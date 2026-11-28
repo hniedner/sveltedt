@@ -42,7 +42,12 @@ pages named, or measured with the command named.
   - A `.editorconfig` outside the root has no file class, so the gate and the pre-commit hook refuse it as a file of
     no class (the `text` step names it): the format rules of a folder are not changed by a file the gate does not
     classify.
-  - ESLint's `complexity` stays at its documented default of 20 (eslint.org, rules/complexity) and is an error.
+  - ESLint's `complexity` is an error: 5 in library code (`src/lib` outside its test files; the owner's decision of
+    2026-11-27, issue #278), its documented default of 20 (eslint.org, rules/complexity) everywhere else. The rule
+    scores functions, those written in a component's markup included, and not `{#if}`, `{#each}` or markup outside a
+    function; PRD-G2 and record 004 put logic in `.ts` and `.svelte.ts` modules, which keeps it where the rule scores
+    it. The lint step checks that each library file gets the rule at 5 and every other file at its canary's 20, and
+    that the canaries for `.ts`, `.svelte.ts` and `.svelte` raise it.
 - **Reopens when:** Biome's Svelte support is stable and has the rules the Svelte checks need.
 
 ## Browser floor

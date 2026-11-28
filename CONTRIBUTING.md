@@ -98,7 +98,9 @@ string, s)`); an alias under a name no ban reads (`const d = document; d.write`,
   linted file and of a path in `src/lib` and `site/src` (`CONFIG_PROBES` in `scripts/check-repo.ts`: a new top-level
   source folder is not probed until it is added there), and blocks when a rule the canaries prove, the settings, the
   linter options, the processor or the parser differ from its extension's canary, or a script ban the `.ts` canary
-  proves is missing. A processor or parser that keeps the real one's name and version, or has none, while changing
+  proves is missing. The difference it expects for `src/lib` files outside their tests is `complexity`, held at 5 (#278)
+  instead of the canaries' 20.
+  A processor or parser that keeps the real one's name and version, or has none, while changing
   what is linted, is not seen by this comparison (measured with eslint-plugin-svelte 3.24.1 and ESLint 10.15.0). TypeScript
   type-checks `scripts/` through `scripts/tsconfig.json`, jscpd finds copied
   code outside tests and components (a file under its 50 tokens or, measured with jscpd 5.4.3, 5 lines cannot hold a clone: it is set

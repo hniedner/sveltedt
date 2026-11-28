@@ -1296,6 +1296,7 @@ const JS_RULES = [
 ];
 const LINT_CANARY_RULES: Record<string, string[]> = {
   ".svelte.ts": [
+    "complexity",
     "@typescript-eslint/no-explicit-any",
     "@typescript-eslint/ban-ts-comment",
     "no-restricted-syntax|assigning innerHTML",
@@ -1333,6 +1334,7 @@ const LINT_CANARY_RULES: Record<string, string[]> = {
     "no-restricted-syntax|a sink name in brackets",
   ],
   ".svelte": [
+    "complexity",
     "@typescript-eslint/no-explicit-any",
     "svelte/no-at-html-tags",
     "@typescript-eslint/ban-ts-comment",
@@ -1383,8 +1385,9 @@ function lintCanaryMisses(canary: EslintRecord): string[] {
 // The canaries prove their rules where they sit. A later config block scoped to the component's folders replaces a
 // rule there (measured: a second no-restricted-syntax block replaces the whole list) while every canary still passes,
 // so each proven rule, settings, linterOptions, processor and parser must match the canary of its extension for every
-// linted file and a path in src/lib and site/src. A block for a whole extension changes its canary too, so each must
-// also hold every script ban the SCRIPT_BANS canary proves one by one (the other canaries plant only some).
+// linted file and a path in src/lib and site/src, except `complexity` for the files of src/lib outside tests (5, #278).
+// A block for a whole extension changes its canary too, so each must also hold every script ban the SCRIPT_BANS
+// canary proves one by one (the other canaries plant only some).
 const SCRIPT_BANS = ".ts";
 const CONFIG_PROBES = Object.keys(LINT_CANARY_RULES).flatMap((ext) =>
   ["src/lib", "site/src"].map((dir) => `${dir}/probe${ext}`),
@@ -1393,6 +1396,10 @@ const CONFIG_PROBES = Object.keys(LINT_CANARY_RULES).flatMap((ext) =>
 // 2026-11-18); for them the canaries' proof expects every other ban, and only that one may be missing.
 const SITE_TESTS = /^site\/.+\.test\.ts$/;
 const LIFTED = "DOMParser (PRD-S2)";
+// Library code, src/lib outside its test files, keeps complexity at 5 (#278, eslint.config.mjs); the canaries prove the
+// rule at 20, so a library file and probe must hold the canary's severity with this limit, every other file the canary's severity and limit.
+const LIBRARY = /^src\/lib\/(?!.*\.test\.ts$)/;
+const LIBRARY_COMPLEXITY = 5;
 function configDrift(canary: EslintRecord, rec: EslintRecord): string[] {
   const severity = (c: { rules: Record<string, unknown> }) =>
     (c.rules["no-restricted-syntax"] as unknown[] | undefined)?.[0];
@@ -1417,8 +1424,12 @@ function configDrift(canary: EslintRecord, rec: EslintRecord): string[] {
     ].filter((r) => !lifted || r !== "no-restricted-syntax");
     const same = (a: unknown, b: unknown) =>
       JSON.stringify(a) === JSON.stringify(b);
+    const expected = (r: string) =>
+      r === "complexity" && LIBRARY.test(probe)
+        ? [(want.rules[r] as unknown[])[0], LIBRARY_COMPLEXITY]
+        : want.rules[r];
     return [
-      ...rules.filter((r) => !same(got.rules[r], want.rules[r])),
+      ...rules.filter((r) => !same(got.rules[r], expected(r))),
       ...(same(got.settings, want.settings) ? [] : ["settings"]),
       ...(same(got.linterOptions, want.linterOptions) ? [] : ["linterOptions"]),
       ...(["processor", "parser"] as const).filter((k) => got[k] !== want[k]),

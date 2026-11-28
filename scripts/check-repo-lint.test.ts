@@ -161,6 +161,28 @@ const COMPLEX = plant(
 test("lint: a function over the complexity limit is a finding", () => {
   finding(COMPLEX, "complexity");
 });
+// #278: library code (src/lib outside its test files) keeps complexity at 5; scripts, the site and tests stay at 20.
+const SIX = `function six(a: number): number {\n${BRANCHES.split("\n").slice(0, 5).join("\n")}\n  return -1;\n}\n`;
+const SIX_COMPONENT = COMPONENT.replace(
+  "</script>",
+  `  ${SIX}  void six;\n</script>`,
+);
+const SIX_LIBRARY = [
+  plant("src/lib/six.ts", `export ${SIX}`),
+  plant("src/lib/connection/six.svelte.ts", `export ${SIX}`),
+  plant("src/lib/parts/Six.svelte", SIX_COMPONENT),
+];
+const SIX_OTHERS = [
+  plant("src/lib/six.test.ts", `export ${SIX}`),
+  plant("scripts/six.ts", `export ${SIX}`),
+  plant("site/src/six.ts", `export ${SIX}`),
+];
+test("lint: a function of complexity 6 is a finding in library code and passes in a library test, a script or the site", () => {
+  for (const f of SIX_LIBRARY) finding(f, "complexity");
+  const lines = shared().split("\n");
+  for (const f of SIX_OTHERS)
+    assert.ok(!lines.some((l) => l.trim().startsWith(`${f}:`)), f);
+});
 const UNUSED = plant(
   "scripts/unused.mjs",
   "// eslint-disable-next-line no-eval\nexport const one = 1;\n",
@@ -583,6 +605,34 @@ test("lint: a config block that changes a proven rule for the component's folder
     [
       '{ files: ["site/**"], settings: { browsers: ["chrome 140"] } }',
       "site/src/probe.ts: settings",
+    ],
+    // complexity is proven for components and rune modules too (#278)
+    [
+      '{ files: ["src/**/*.svelte"], rules: { complexity: ["error", 30] } }',
+      "src/lib/probe.svelte: complexity",
+    ],
+    [
+      '{ files: ["src/**/*.svelte.ts"], rules: { complexity: ["error", 30] } }',
+      "src/lib/probe.svelte.ts: complexity",
+    ],
+    // The library's limit of 5 (#278): set back to 20, set to 20 for one folder, given to its tests or to the site.
+    [
+      '{ files: ["src/lib/**"], rules: { complexity: ["error", 20] } }',
+      "src/lib/probe.ts: complexity",
+    ],
+    [
+      '{ files: ["src/lib/parts/**"], rules: { complexity: ["error", 20] } }',
+      "src/lib/parts/Grid.svelte: complexity",
+      "src/lib/parts/Grid.svelte",
+    ],
+    [
+      '{ files: ["src/lib/**/*.test.ts"], rules: { complexity: ["error", 5] } }',
+      "src/lib/x.test.ts: complexity",
+      "src/lib/x.test.ts",
+    ],
+    [
+      '{ files: ["site/**"], rules: { complexity: ["error", 5] } }',
+      "site/src/probe.ts: complexity",
     ],
     // Each Vitest rule, off for the component's tests only: the tracked test file is compared.
     ...[

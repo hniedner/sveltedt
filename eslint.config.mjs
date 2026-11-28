@@ -213,6 +213,13 @@ export default [
       ],
     },
   },
+  {
+    // Library code (src/lib outside its test files) keeps cyclomatic complexity at 5 or less (#278, the owner's
+    // decision); scripts, the test site and tests keep the 20 above. The lint step expects both (scripts/check-repo.ts).
+    files: ["src/lib/**"],
+    ignores: ["**/*.test.ts"],
+    rules: { complexity: ["error", 5] },
+  },
   // After the TypeScript blocks: the Svelte parser reads components and .svelte.ts runes, TypeScript inside them.
   ...svelte.configs.recommended,
   {
