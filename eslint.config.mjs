@@ -43,9 +43,9 @@ const element =
 const styleProps =
   "use a class (sdt-... in the library), or set el.style properties from an $effect";
 const noFiles =
-  "use classes whose rules sit in the one stylesheet (the library's is src/lib/styles.css, its classes start with sdt-; the site's is site/src/app.css), and an imported module for code";
+  "use classes whose rules sit in the stylesheet of the package (src/lib/styles.css, its classes start with sdt-) or of the site (site/src/app.css), and an imported module for code";
 const sheetClasses =
-  "use classes whose rules sit in the one stylesheet (the package's is src/lib/styles.css and its classes start with sdt-; the site's is site/src/app.css)";
+  "use classes whose rules sit in the stylesheet of the package (src/lib/styles.css, its classes start with sdt-) or of the site (site/src/app.css)";
 // Markup a component may not use. PRD-G2(b): forms the mutation tool does not mutate. PRD-S1: a style attribute
 // in any case on any element (the plugin's svelte/no-inline-styles, not enabled, checks only lowercase style on plain
 // HTML elements), the {style} shorthand and style, link or script elements. PRD-S1 and PRD-B19: no svelte:head.
@@ -83,7 +83,7 @@ const markupBans = [
   ],
   [
     "SvelteStyleElement",
-    "<style> block (PRD-T3, PRD-T15): use classes, and write their rules in the one stylesheet (the library's is src/lib/styles.css, its classes start with sdt-; the site's is site/src/app.css)",
+    "<style> block (PRD-T3, PRD-T15): use classes, and write their rules in the stylesheet of the package (src/lib/styles.css, its classes start with sdt-) or of the site (site/src/app.css)",
   ],
   [
     "SvelteElement[kind='html'][name.name=/^(style|link|script)$/i]",
@@ -340,7 +340,7 @@ export default [
     rules: {
       "no-restricted-imports": internal(
         "(^|/)(parts(/|$)|view\\.svelte)",
-        "a part or view.svelte.ts in a library test, the connection helper or a package entry (record 004): a test mounts DataTable or Pagination; the helper and an entry import neither: pass what the helper needs in as a parameter",
+        "a part or view.svelte.ts in a library test, the connection helper or a package entry (record 004): a test mounts DataTable or Pagination; the helper imports no part (pass what it needs in as a parameter); an entry exports DataTable, Pagination and their types (or createConnection and its types, in the helper's own index), and never imports a part or view.svelte.ts",
       ),
     },
   },
