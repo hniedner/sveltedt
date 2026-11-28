@@ -48,6 +48,9 @@ pages named, or measured with the command named.
     function; PRD-G2 and record 004 put logic in `.ts` and `.svelte.ts` modules, which keeps it where the rule scores
     it. The lint step checks that each library file gets the rule at 5 and every other file at its canary's 20, and
     that the canaries for `.ts`, `.svelte.ts` and `.svelte` raise it.
+  - PRD-S1's rules (`no-eval`, `no-new-func` and typescript-eslint's `no-implied-eval`) are raised by the canaries
+    for `.ts`, `.svelte.ts` and `.svelte` (#276), so a later block that turns one off for components or rune modules
+    makes the lint step could-not-check, as it does for `.ts`.
 - **Reopens when:** Biome's Svelte support is stable and has the rules the Svelte checks need.
 
 ## Browser floor

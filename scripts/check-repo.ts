@@ -1297,6 +1297,10 @@ const JS_RULES = [
 const LINT_CANARY_RULES: Record<string, string[]> = {
   ".svelte.ts": [
     "complexity",
+    "no-eval",
+    "@typescript-eslint/no-implied-eval",
+    "no-new-func",
+    "compat/compat",
     "@typescript-eslint/no-explicit-any",
     "@typescript-eslint/ban-ts-comment",
     "no-restricted-syntax|assigning innerHTML",
@@ -1335,6 +1339,9 @@ const LINT_CANARY_RULES: Record<string, string[]> = {
   ],
   ".svelte": [
     "complexity",
+    "no-eval",
+    "@typescript-eslint/no-implied-eval",
+    "no-new-func",
     "@typescript-eslint/no-explicit-any",
     "svelte/no-at-html-tags",
     "@typescript-eslint/ban-ts-comment",

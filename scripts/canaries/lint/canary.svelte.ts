@@ -9,3 +9,10 @@ export function inject(el: HTMLElement, html: string): void {
 // Twenty optional links: complexity 21, over the limit of 20 that applies to these canary files.
 export const deep = (o: any): unknown =>
   o?.a?.a?.a?.a?.a?.a?.a?.a?.a?.a?.a?.a?.a?.a?.a?.a?.a?.a?.a?.a;
+// PRD-S1 in a rune module: eval, a string timer and new Function; and an API above the browser floor (PRD-E1).
+export const run = (code: string): unknown => [
+  eval(code),
+  setTimeout(code, 1),
+  new Function(code),
+];
+export const idle = new IdleDetector();

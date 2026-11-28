@@ -634,6 +634,19 @@ test("lint: a config block that changes a proven rule for the component's folder
       '{ files: ["site/**"], rules: { complexity: ["error", 5] } }',
       "site/src/probe.ts: complexity",
     ],
+    // PRD-S1's eval rules for components and rune modules, and compat/compat for rune modules (#276)
+    ...[
+      ["svelte", "no-eval"],
+      ["svelte", "no-new-func"],
+      ["svelte", "@typescript-eslint/no-implied-eval"],
+      ["svelte.ts", "no-eval"],
+      ["svelte.ts", "no-new-func"],
+      ["svelte.ts", "@typescript-eslint/no-implied-eval"],
+      ["svelte.ts", "compat/compat"],
+    ].map(([ext, rule]) => [
+      `{ files: ["src/**/*.${ext}"], rules: { "${rule}": "off" } }`,
+      `src/lib/probe.${ext}: ${rule}`,
+    ]),
     // Each Vitest rule, off for the component's tests only: the tracked test file is compared.
     ...[
       "expect-expect",
