@@ -183,6 +183,36 @@ test("lint: a function of complexity 6 is a finding in library code and passes i
   for (const f of SIX_OTHERS)
     assert.ok(!lines.some((l) => l.trim().startsWith(`${f}:`)), f);
 });
+// #276, record 004: a part or view.svelte.ts imported, or exported, from outside src/lib (one file per linted kind),
+// from a library test (the parts' own folder included), from the connection helper or from a package entry. The
+// planted path need not exist: the rule reads the specifier.
+const INTERNAL = [
+  plant(
+    "site/src/part.ts",
+    'export { default as S } from "../../src/lib/parts/Search.svelte";\n',
+  ),
+  plant(
+    "site/src/Part.svelte",
+    '<script lang="ts">\n  import "../../src/lib/parts/Search.svelte";\n</script>\n',
+  ),
+  plant("scripts/view.mjs", 'import "../src/lib/view.svelte.js";\n'),
+  plant("site/public/view.js", 'import "../../src/lib/view.svelte.js";\n'),
+  plant("src/lib/part.test.ts", 'import "./parts/Search.svelte";\n'),
+  plant("src/lib/parts/x.test.ts", 'import "./Search.svelte";\n'),
+  plant("src/lib/connection/x.ts", 'import "../parts/Search.svelte";\n'),
+  plant(
+    "src/lib/index.ts",
+    'export { default as S } from "./parts/Search.svelte";\n',
+  ),
+  plant(
+    "src/lib/connection/index.ts",
+    'export { TableView } from "../view.svelte.js";\n',
+  ),
+];
+test("lint: a part or view.svelte.ts imported from outside src/lib, in a library test, the connection helper or a package entry is a finding", () => {
+  for (const f of INTERNAL) finding(f, "no-restricted-imports");
+  for (const f of INTERNAL) finding(f, "a part or view.svelte.ts");
+});
 const UNUSED = plant(
   "scripts/unused.mjs",
   "// eslint-disable-next-line no-eval\nexport const one = 1;\n",

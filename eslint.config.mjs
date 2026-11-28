@@ -148,6 +148,11 @@ const scriptBans = [
   ],
 ].map(([selector, message]) => ({ selector, message }));
 
+const internal = (regex, message) => [
+  "error",
+  { patterns: [{ regex, message }] },
+];
+
 export default [
   js.configs.recommended,
   {
@@ -262,6 +267,42 @@ export default [
       "vitest/no-focused-tests": "error",
       "vitest/no-disabled-tests": "error",
       "vitest/valid-expect": "error",
+    },
+  },
+  // Record 004's structure (#276): parts/ and view.svelte.ts are the table's own. Every file: no path through
+  // src/lib/ to them (the library's own files import them as ./parts/ and ./view.svelte.js); the second block replaces
+  // the first for library tests, the connection helper and the package entries, which may not import them at all; the
+  // third replaces the second for a part's own folder tests, which may not import a sibling either. Static imports
+  // and export ... from only: ESLint does not read a dynamic import() (eslint.org, rules/no-restricted-imports).
+  {
+    files: ["**/*.ts", "**/*.svelte", "**/*.js", "**/*.mjs"],
+    rules: {
+      "no-restricted-imports": internal(
+        "(^|/)src/lib/(parts(/|$)|view\\.svelte)",
+        "a part or view.svelte.ts from outside src/lib (record 004: internal to the table): mount DataTable or Pagination",
+      ),
+    },
+  },
+  {
+    files: [
+      "src/lib/**/*.test.ts",
+      "src/lib/index.ts",
+      "src/lib/connection/**",
+    ],
+    rules: {
+      "no-restricted-imports": internal(
+        "(^|/)(parts(/|$)|view\\.svelte)",
+        "a part or view.svelte.ts in a library test, the connection helper or a package entry (record 004): a test mounts DataTable or Pagination; an entry exports only what PRD-K3 lists",
+      ),
+    },
+  },
+  {
+    files: ["src/lib/parts/**/*.test.ts"],
+    rules: {
+      "no-restricted-imports": internal(
+        "^\\./|(^|/)(parts(/|$)|view\\.svelte)",
+        "a part or view.svelte.ts in a library test, the connection helper or a package entry (record 004): a test mounts DataTable or Pagination; an entry exports only what PRD-K3 lists",
+      ),
     },
   },
 ];
