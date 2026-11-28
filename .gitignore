@@ -13,3 +13,8 @@ node_modules/
 test-results/
 /.claude/settings.local.json
 .DS_Store
+# IntelliJ IDEA
+.idea/
+*.iml
+*.ipr
+*.iws
