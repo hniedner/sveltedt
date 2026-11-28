@@ -148,6 +148,12 @@ const scriptBans = [
   ],
 ].map(([selector, message]) => ({ selector, message }));
 
+// #276: no module mocking. Each message names what to write instead.
+const moduleMocks = {
+  mock: "vi.mock (#276): pass the dependency in, or spy on one function with vi.spyOn",
+  doMock:
+    "vi.doMock (#276): use inProduction from test/console-spy.ts for esm-env's DEV, or vi.spyOn",
+};
 const internal = (regex, message) => [
   "error",
   { patterns: [{ regex, message }] },
@@ -267,6 +273,17 @@ export default [
       "vitest/no-focused-tests": "error",
       "vitest/no-disabled-tests": "error",
       "vitest/valid-expect": "error",
+      // #276: a module mock replaces the module under test for the whole file, so the test proves the mock.
+      "vitest/no-restricted-vi-methods": ["error", moduleMocks],
+    },
+  },
+  {
+    // The one exception (#213): inProduction mocks esm-env's DEV, which vi.stubEnv does not flip (measured); vi.mock
+    // stays banned here. The rule reads the method, not the module: review keeps vi.doMock here to esm-env. Not a rule
+    // the canaries prove, so the lint step's comparison does not see this block.
+    files: ["test/console-spy.ts"],
+    rules: {
+      "vitest/no-restricted-vi-methods": ["error", { mock: moduleMocks.mock }],
     },
   },
   // Record 004's structure (#276): parts/ and view.svelte.ts are the table's own. Every file: no path through

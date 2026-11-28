@@ -213,6 +213,30 @@ test("lint: a part or view.svelte.ts imported from outside src/lib, in a library
   for (const f of INTERNAL) finding(f, "no-restricted-imports");
   for (const f of INTERNAL) finding(f, "a part or view.svelte.ts");
 });
+// #276: no module mocking; test/console-spy.ts may use vi.doMock (#213), not vi.mock. The other forms of the call
+// (the method read as vitest.mock or vi["doMock"], not only as vi.mock) are planted in the same files.
+const MOCKS = plant(
+  "test/mocks.ts",
+  'import { vi } from "vitest";\nvi.mock("esm-env");\nvi.doMock("esm-env");\n',
+);
+const SPY = plant(
+  "test/console-spy.ts",
+  'import { vi } from "vitest";\nvi.doMock("esm-env");\nvi.mock("esm-env");\n',
+);
+const FORMS = plant(
+  "test/forms.ts",
+  'import { vi, vitest } from "vitest";\nvitest.mock("esm-env");\nvi["doMock"]("esm-env");\n',
+);
+test("lint: vi.mock and vi.doMock are findings, and test/console-spy.ts may use vi.doMock only", () => {
+  for (const f of [MOCKS, SPY, FORMS])
+    finding(f, "vitest/no-restricted-vi-methods vi.mock (#276)");
+  for (const f of [MOCKS, FORMS])
+    finding(f, "vitest/no-restricted-vi-methods vi.doMock (#276)");
+  const spy = shared()
+    .split("\n")
+    .filter((l) => l.trim().startsWith(`${SPY}:`));
+  assert.ok(!spy.some((l) => l.includes("vi.doMock")), spy.join("\n"));
+});
 const UNUSED = plant(
   "scripts/unused.mjs",
   "// eslint-disable-next-line no-eval\nexport const one = 1;\n",

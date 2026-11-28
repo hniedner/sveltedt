@@ -152,7 +152,12 @@ picomatch entry below.
   @vitest/istanbul-lib-coverage and @vitest/istanbul-lib-report 2.1.1, ast-v8-to-istanbul 1.0.8, js-tokens 10.0.0,
   magicast 0.5.5, tinyrainbow 3.2.0. Dependabot moves it with vitest in one group (G11).
 - **@vitest/eslint-plugin 1.6.28:** the Vitest team's lint rules; four are used (no test without an assertion, no
-  expect without a matcher, no focused and no skipped test), each with a canary.
+  expect without a matcher, no focused and no skipped test), each with a canary, and `no-restricted-vi-methods` bans
+  `vi.mock` and `vi.doMock` (#276), with one exception: `test/console-spy.ts` may call `vi.doMock` for esm-env's
+  `DEV` (#213). The rule reads the method, not the module: review keeps that `vi.doMock` to esm-env. That ban and
+  record 004's import boundaries are proven by the lint test's planted rows, not by a canary: a rule the canaries
+  prove must be set alike for every file of its extension, which the one exception is not, and the canaries cannot
+  sit at the paths the import rules name.
 
 ## Component toolchain (build 1a)
 

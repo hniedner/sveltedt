@@ -86,10 +86,11 @@ The checks today:
   `createContextualFragment`, `createRawSnippet`, `DOMParser`, `execCommand("insertHTML")` or `document.write`, no
   constructed or inserted style sheet, no sink name in brackets: PRD-G2, PRD-S1, PRD-S2, PRD-T3 and PRD-B19; no
   `src/lib/parts/` or `view.svelte.ts` imported outside `src/lib`, in a library test (the parts' own folder included),
-  in any file of `src/lib/connection/` or in a package entry (record 004); and no browser API above the PRD-E1 floor,
-  as far as eslint-plugin-compat knows it). One exception: the site's test files
+  in any file of `src/lib/connection/` or in a package entry (record 004); no `vi.mock` or `vi.doMock` (#276); and no
+  browser API above the PRD-E1 floor, as far as eslint-plugin-compat knows it). One exception: the site's test files
   (`site/**/*.test.ts`) may use `DOMParser`, to read the site's own build; PRD-S2 keeps raw HTML out of the component
-  and the site's source, not out of a test of the build. The import bans read static imports and `export ... from`,
+  and the site's source, not out of a test of the build; and `test/console-spy.ts` may call `vi.doMock`, which mocks
+  esm-env's `DEV` for the production rows (#213) and which review keeps to esm-env. The import bans read static imports and `export ... from`,
   not a dynamic `import()`. The bans read names as written
   (with a dot, in brackets as a plain string, or bare) and plain string arguments. They do not catch a name built at
   run time or written as a template literal; a cast or non-null assertion on the object a ban reads
