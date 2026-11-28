@@ -232,6 +232,10 @@ const INTERNAL = [
   plant("site/public/view.js", 'import "../../src/lib/view.svelte.js";\n'),
   plant("src/lib/part.test.ts", 'import "./parts/Search.svelte";\n'),
   plant("src/lib/parts/x.test.ts", 'import "./Search.svelte";\n'),
+  plant("src/lib/parts/y.test.ts", 'import "../view.svelte.js";\n'),
+  plant("src/lib/parts/z.test.ts", 'import "../parts/Search.svelte";\n'),
+  plant("site/p.test.ts", 'import "../src/lib/parts/Search.svelte";\n'),
+  plant("test/p.ts", 'import "../src/lib/parts/Search.svelte";\n'),
   plant("src/lib/connection/x.ts", 'import "../parts/Search.svelte";\n'),
   plant(
     "src/lib/index.ts",
@@ -260,6 +264,19 @@ const FORMS = plant(
   "test/forms.ts",
   'import { vi, vitest } from "vitest";\nvitest.mock("esm-env");\nvi["doMock"]("esm-env");\n',
 );
+// The same ban in a library test and in a site test (the site's block changes no-restricted-syntax only).
+const MOCKS_LIB = plant(
+  "src/lib/m.test.ts",
+  'import { vi } from "vitest";\nvi.mock("esm-env");\n',
+);
+const MOCKS_SITE = plant(
+  "site/m.test.ts",
+  'import { vi } from "vitest";\nvi.mock("esm-env");\n',
+);
+test("lint: vi.mock is a finding in a library test and in a site test", () => {
+  for (const f of [MOCKS_LIB, MOCKS_SITE])
+    finding(f, "vitest/no-restricted-vi-methods vi.mock (#276)");
+});
 test("lint: vi.mock and vi.doMock are findings, and test/console-spy.ts may use vi.doMock only", () => {
   for (const f of [MOCKS, SPY, FORMS])
     finding(f, "vitest/no-restricted-vi-methods vi.mock (#276)");
