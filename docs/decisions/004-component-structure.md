@@ -68,10 +68,10 @@ decision (see Region order).
   `view.svelte.ts` (MEASURED: `git grep -n -e "parts/" -e "view.svelte" b20d582 -- "*.ts" "*.svelte"` lists only
   `src/lib/DataTable.svelte:5`, `src/lib/DataTable.svelte:6` and `src/lib/DataTable.svelte:10`).
 - **Enforced (#276):** ESLint's `no-restricted-imports` refuses `parts/` and `view.svelte.ts` in a file outside
-  `src/lib`, in a library test (the parts' own folder included), in any file of `src/lib/connection/` and in a package
-  entry (`src/lib/index.ts`); it reads static imports and `export ... from`, not a dynamic `import()`. A part may import
-  another part (parts nest, as `HeaderCell` holds `ColumnFilter`, which holds `Search`). The record states no rule
-  between the table and `src/lib/connection/` beyond this one, so none is written.
+  `src/lib`, in a library test (the parts' own folder included; in a part's own tests also any `./` sibling import), in any file
+  of `src/lib/connection/` and in a package entry (`src/lib/index.ts`); it reads static imports and `export ... from`, not a dynamic `import()`. A part may import
+  another part (parts nest, as `HeaderCell` holds `ColumnFilter`, which holds `Search`). The record states no other
+  rule between the table and `src/lib/connection/`, so none is written.
 - **Reopens when:** a part passes about 150 lines (`HeaderCell` 76, `Toolbar` 61 at b20d582), or a feature fits none of
   (1) to (3).
 

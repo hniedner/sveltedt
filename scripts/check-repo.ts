@@ -1403,7 +1403,7 @@ const CONFIG_PROBES = Object.keys(LINT_CANARY_RULES).flatMap((ext) =>
 // 2026-11-18); for them the canaries' proof expects every other ban, and only that one may be missing.
 const SITE_TESTS = /^site\/.+\.test\.ts$/;
 const LIFTED =
-  "DOMParser (PRD-S2): set textContent, or write the value as text in markup ({value})";
+  "DOMParser (PRD-S2): to read markup in a script, test the rendered DOM or the text; to show a value, set textContent";
 // Library code, src/lib outside its test files, keeps complexity at 5 (#278, eslint.config.mjs); the canaries prove the
 // rule at 20, so a library file and probe must hold the canary's severity with this limit, every other file the canary's severity and limit.
 const LIBRARY = /^src\/lib\/(?!.*\.test\.ts$)/;

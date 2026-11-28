@@ -183,9 +183,9 @@ test("lint: a function of complexity 6 is a finding in library code and passes i
   for (const f of SIX_OTHERS)
     assert.ok(!lines.some((l) => l.trim().startsWith(`${f}:`)), f);
 });
-// #276: every ban message reads "<what> (<why>): <what to write instead>" (the reader is often a coding agent): the
-// syntax bans (31), the import boundaries (2) and the module mocks (2). Whether the last part says what to write is
-// review's to judge; this proves each message has one.
+// #276: every ban message of the syntax bans, the import boundaries and the module mocks reads
+// "<what> (<why>): <what to write instead>" (the reader is often a coding agent). This proves each message has that
+// form; it does not prove the text is an instruction, which is review's to judge.
 test("lint: every ban message of the config names what to write instead", async () => {
   const { default: config } = (await import(
     join(here, "..", "eslint.config.mjs")
@@ -214,7 +214,7 @@ test("lint: every ban message of the config names what to write instead", async 
     all.filter((m) => !/^[^()]+ \([^()]+\): \S/.test(m)),
     [],
   );
-  assert.equal(all.length, 35, all.join("\n"));
+  assert.equal(all.length, 36, all.join("\n"));
 });
 // #276, record 004: a part or view.svelte.ts imported, or exported, from outside src/lib (one file per linted kind),
 // from a library test (the parts' own folder included), from the connection helper or from a package entry. The
