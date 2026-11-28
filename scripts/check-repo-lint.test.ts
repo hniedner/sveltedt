@@ -183,6 +183,110 @@ test("lint: a function of complexity 6 is a finding in library code and passes i
   for (const f of SIX_OTHERS)
     assert.ok(!lines.some((l) => l.trim().startsWith(`${f}:`)), f);
 });
+// #276: every ban message of the syntax bans, the import boundaries and the module mocks reads
+// "<what> (<why>): <what to write instead>" (the reader is often a coding agent). This proves each message has that
+// form; it does not prove the text is an instruction, which is review's to judge.
+test("lint: every ban message of the config names what to write instead", async () => {
+  const { default: config } = (await import(
+    join(here, "..", "eslint.config.mjs")
+  )) as { default: { rules?: Record<string, unknown> }[] };
+  const messages = config.flatMap(({ rules = {} }) => [
+    ...(
+      (rules["no-restricted-syntax"] as { message: string }[] | undefined) ?? []
+    )
+      .slice(1)
+      .map((b) => b.message),
+    ...(
+      (
+        rules["no-restricted-imports"] as
+          [string, { patterns: { message: string }[] }] | undefined
+      )?.[1].patterns ?? []
+    ).map((p) => p.message),
+    ...Object.values(
+      (
+        rules["vitest/no-restricted-vi-methods"] as
+          [string, Record<string, string>] | undefined
+      )?.[1] ?? {},
+    ),
+  ]);
+  const all = [...new Set(messages)];
+  assert.deepEqual(
+    all.filter((m) => !/^[^()]+ \([^()]+\): \S/.test(m)),
+    [],
+  );
+  assert.equal(all.length, 36, all.join("\n"));
+});
+// #276, record 004: a part or view.svelte.ts imported, or exported, from outside src/lib (one file per linted kind),
+// from a library test (the parts' own folder included), from the connection helper or from a package entry. The
+// planted path need not exist: the rule reads the specifier.
+const INTERNAL = [
+  plant(
+    "site/src/part.ts",
+    'export { default as S } from "../../src/lib/parts/Search.svelte";\n',
+  ),
+  plant(
+    "site/src/Part.svelte",
+    '<script lang="ts">\n  import "../../src/lib/parts/Search.svelte";\n</script>\n',
+  ),
+  plant("scripts/view.mjs", 'import "../src/lib/view.svelte.js";\n'),
+  plant("site/public/view.js", 'import "../../src/lib/view.svelte.js";\n'),
+  plant("src/lib/part.test.ts", 'import "./parts/Search.svelte";\n'),
+  plant("src/lib/parts/x.test.ts", 'import "./Search.svelte";\n'),
+  plant("src/lib/parts/y.test.ts", 'import "../view.svelte.js";\n'),
+  plant("src/lib/parts/z.test.ts", 'import "../parts/Search.svelte";\n'),
+  plant("site/p.test.ts", 'import "../src/lib/parts/Search.svelte";\n'),
+  plant("test/p.ts", 'import "../src/lib/parts/Search.svelte";\n'),
+  plant("src/lib/connection/x.ts", 'import "../parts/Search.svelte";\n'),
+  plant(
+    "src/lib/index.ts",
+    'export { default as S } from "./parts/Search.svelte";\n',
+  ),
+  plant(
+    "src/lib/connection/index.ts",
+    'export { TableView } from "../view.svelte.js";\n',
+  ),
+];
+test("lint: a part or view.svelte.ts imported from outside src/lib, in a library test, the connection helper or a package entry is a finding", () => {
+  for (const f of INTERNAL) finding(f, "no-restricted-imports");
+  for (const f of INTERNAL) finding(f, "a part or view.svelte.ts");
+});
+// #276: no module mocking; test/console-spy.ts may use vi.doMock (#213), not vi.mock. The other forms of the call
+// (the method read as vitest.mock or vi["doMock"], not only as vi.mock) are planted in the same files.
+const MOCKS = plant(
+  "test/mocks.ts",
+  'import { vi } from "vitest";\nvi.mock("esm-env");\nvi.doMock("esm-env");\n',
+);
+const SPY = plant(
+  "test/console-spy.ts",
+  'import { vi } from "vitest";\nvi.doMock("esm-env");\nvi.mock("esm-env");\n',
+);
+const FORMS = plant(
+  "test/forms.ts",
+  'import { vi, vitest } from "vitest";\nvitest.mock("esm-env");\nvi["doMock"]("esm-env");\n',
+);
+// The same ban in a library test and in a site test (the site's block changes no-restricted-syntax only).
+const MOCKS_LIB = plant(
+  "src/lib/m.test.ts",
+  'import { vi } from "vitest";\nvi.mock("esm-env");\n',
+);
+const MOCKS_SITE = plant(
+  "site/m.test.ts",
+  'import { vi } from "vitest";\nvi.mock("esm-env");\n',
+);
+test("lint: vi.mock is a finding in a library test and in a site test", () => {
+  for (const f of [MOCKS_LIB, MOCKS_SITE])
+    finding(f, "vitest/no-restricted-vi-methods vi.mock (#276)");
+});
+test("lint: vi.mock and vi.doMock are findings, and test/console-spy.ts may use vi.doMock only", () => {
+  for (const f of [MOCKS, SPY, FORMS])
+    finding(f, "vitest/no-restricted-vi-methods vi.mock (#276)");
+  for (const f of [MOCKS, FORMS])
+    finding(f, "vitest/no-restricted-vi-methods vi.doMock (#276)");
+  const spy = shared()
+    .split("\n")
+    .filter((l) => l.trim().startsWith(`${SPY}:`));
+  assert.ok(!spy.some((l) => l.includes("vi.doMock")), spy.join("\n"));
+});
 const UNUSED = plant(
   "scripts/unused.mjs",
   "// eslint-disable-next-line no-eval\nexport const one = 1;\n",
@@ -634,6 +738,19 @@ test("lint: a config block that changes a proven rule for the component's folder
       '{ files: ["site/**"], rules: { complexity: ["error", 5] } }',
       "site/src/probe.ts: complexity",
     ],
+    // PRD-S1's eval rules for components and rune modules, and compat/compat for rune modules (#276)
+    ...[
+      ["svelte", "no-eval"],
+      ["svelte", "no-new-func"],
+      ["svelte", "@typescript-eslint/no-implied-eval"],
+      ["svelte.ts", "no-eval"],
+      ["svelte.ts", "no-new-func"],
+      ["svelte.ts", "@typescript-eslint/no-implied-eval"],
+      ["svelte.ts", "compat/compat"],
+    ].map(([ext, rule]) => [
+      `{ files: ["src/**/*.${ext}"], rules: { "${rule}": "off" } }`,
+      `src/lib/probe.${ext}: ${rule}`,
+    ]),
     // Each Vitest rule, off for the component's tests only: the tracked test file is compared.
     ...[
       "expect-expect",

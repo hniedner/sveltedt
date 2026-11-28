@@ -31,6 +31,21 @@ const linterOptions = {
   reportUnusedDisableDirectives: "error",
 };
 
+// What to write instead, shared by the bans below: every ban message names it (the reader is often a coding agent).
+// Each text holds in a library component, a site component and a script.
+// A text must not contain the text part of a no-restricted-syntax key of LINT_CANARY_RULES (scripts/check-repo.ts), or
+// one ban's message would satisfy another ban's canary; nothing checks this, review does. The markup bans fire only in
+// components.
+const asText =
+  "set textContent, or write the value as text in markup ({value})";
+const element =
+  "take the element with bind:this and pass it to a function in a .ts or .svelte.ts module, run from an $effect";
+const styleProps =
+  "use a class (sdt-... in the library), or set el.style properties from an $effect";
+const noFiles =
+  "use classes whose rules sit in the stylesheet of the package (src/lib/styles.css, its classes start with sdt-) or of the site (site/src/app.css), and an imported module for code";
+const sheetClasses =
+  "use classes whose rules sit in the stylesheet of the package (src/lib/styles.css, its classes start with sdt-) or of the site (site/src/app.css)";
 // Markup a component may not use. PRD-G2(b): forms the mutation tool does not mutate. PRD-S1: a style attribute
 // in any case on any element (the plugin's svelte/no-inline-styles, not enabled, checks only lowercase style on plain
 // HTML elements), the {style} shorthand and style, link or script elements. PRD-S1 and PRD-B19: no svelte:head.
@@ -40,48 +55,61 @@ const markupBans = [
     "SvelteDirective[kind='Class']",
     "class: directive (PRD-G2 b): use a class attribute expression",
   ],
-  ["SvelteDirective[kind='Action']", "use: action (PRD-G2 b)"],
+  ["SvelteDirective[kind='Action']", `use: action (PRD-G2 b): ${element}`],
   [
     "SvelteDirective[kind='Binding']:not([key.name.name='this'])",
-    "bind: other than bind:this (PRD-G2 b)",
+    "bind: other than bind:this (PRD-G2 b): on an element set the attribute it binds (value, checked) and update from oninput or onchange; on a component pass a prop down and a callback up",
   ],
-  ["SvelteStyleDirective", "style: directive (PRD-G2 b, PRD-S1)"],
-  ["SvelteSpreadAttribute", "spread attribute (PRD-G2 b)"],
-  ["SvelteAttachTag", "{@attach} (PRD-G2 b)"],
-  ["SvelteAttribute[key.name=/^style$/i]", "style attribute (PRD-S1)"],
+  [
+    "SvelteStyleDirective",
+    `style: directive (PRD-G2 b, PRD-S1): ${styleProps}`,
+  ],
+  [
+    "SvelteSpreadAttribute",
+    "spread attribute (PRD-G2 b): write each attribute out",
+  ],
+  ["SvelteAttachTag", `{@attach} (PRD-G2 b): ${element}`],
+  [
+    "SvelteAttribute[key.name=/^style$/i]",
+    `style attribute (PRD-S1): ${styleProps}`,
+  ],
   [
     "SvelteShorthandAttribute[key.name=/^style$/i]",
-    "{style} shorthand (PRD-S1)",
+    `{style} shorthand (PRD-S1): ${styleProps}`,
   ],
   [
     "SvelteElement[kind='special'][name.name='svelte:head']",
-    "svelte:head (PRD-S1, PRD-B19)",
+    "svelte:head (PRD-S1, PRD-B19): set the title and meta in the page's own HTML (the application's head)",
   ],
   [
     "SvelteStyleElement",
-    "<style> block (PRD-T3): no CSS ships; use Tailwind classes",
+    "<style> block (PRD-T3, PRD-T15): use classes, and write their rules in the stylesheet of the package (src/lib/styles.css, its classes start with sdt-) or of the site (site/src/app.css)",
   ],
   [
     "SvelteElement[kind='html'][name.name=/^(style|link|script)$/i]",
-    "style, link or script element (PRD-S1)",
+    `style, link or script element (PRD-S1): ${noFiles}`,
   ],
   [
     "SvelteElement[name.name='svelte:element'] > SvelteStartTag > SvelteAttribute[key.name='this'][value.0.value=/^(style|link|script)$/i]",
-    "svelte:element as style, link or script (PRD-S1)",
+    `svelte:element as style, link or script (PRD-S1): ${noFiles}`,
   ],
   [
     "SvelteSpecialDirective[kind='this'][expression.value=/^(style|link|script)$/i]",
-    "svelte:element this={...} as style, link or script (PRD-S1)",
+    `svelte:element this={...} as style, link or script (PRD-S1): ${noFiles}`,
   ],
   [
     ":matches(SvelteAttribute, SvelteShorthandAttribute)[key.name=/^srcdoc$/i]",
-    "srcdoc attribute (PRD-S2)",
+    "srcdoc attribute (PRD-S2): write the page as a file or element, never as a string",
   ],
   [
     ":matches(SvelteAttribute, SvelteShorthandAttribute)[key.name=/^(innerHTML|outerHTML)$/]",
-    "innerHTML or outerHTML attribute (PRD-S2): a custom element sets it as a property",
+    `innerHTML or outerHTML attribute (PRD-S2: a custom element sets it as a property): ${asText}`,
   ],
 ].map(([selector, message]) => ({ selector, message }));
+// The one ban the site's test files may break (below). LIFTED in scripts/check-repo.ts holds this exact text; change
+// both in one commit.
+const DOMPARSER =
+  "DOMParser (PRD-S2): to check markup, assert on the rendered DOM or its text in a site test; to show a value, set textContent";
 // Code no file may hold: every .js, .mjs and .ts file and every component, the repository's scripts included.
 // PRD-S1: no injected style, link or script. PRD-S2: no raw HTML, through a property, an object literal, an
 // attribute, or an inserting or parsing call. PRD-T3 (with PRD-S1): no constructed or inserted style sheet.
@@ -92,61 +120,75 @@ const scriptBans = [
   ],
   [
     "CallExpression[callee.property.name='createElement'][arguments.0.value=/^(style|link|script)$/i]",
-    "createElement of style, link or script (PRD-S1)",
+    `createElement of style, link or script (PRD-S1): ${noFiles}`,
   ],
   [
     "CallExpression[callee.property.name='createElementNS'][arguments.1.value=/^(style|link|script)$/]",
-    "createElementNS of style, link or script (PRD-S1)",
+    `createElementNS of style, link or script (PRD-S1): ${noFiles}`,
   ],
   [
     "CallExpression[callee.property.name='setAttribute'][arguments.0.value=/^(srcdoc|on\\w+)$/i]",
-    "setAttribute srcdoc or an on* handler (PRD-S1, PRD-S2): script or markup from a string",
+    "setAttribute srcdoc or an on* handler (PRD-S1, PRD-S2: script or markup from a string): for a handler pass a function (addEventListener in script, onclick={fn} in markup); for srcdoc write the page as a file or element, never as a string",
   ],
   [
     "AssignmentExpression:matches([left.property.name=/^(innerHTML|outerHTML|srcdoc)$/], [left.property.value=/^(innerHTML|outerHTML|srcdoc)$/])",
-    "assigning innerHTML, outerHTML or srcdoc (PRD-S2)",
+    `assigning innerHTML, outerHTML or srcdoc (PRD-S2): ${asText}`,
   ],
   [
     "ObjectExpression > Property:matches([key.name=/^(innerHTML|outerHTML|srcdoc)$/], [key.value=/^(innerHTML|outerHTML|srcdoc)$/])",
-    "innerHTML, outerHTML or srcdoc in an object literal (PRD-S2)",
+    `innerHTML, outerHTML or srcdoc in an object literal (PRD-S2): ${asText}`,
   ],
   [
     "Identifier[name=/^(setHTMLUnsafe|parseHTMLUnsafe|createContextualFragment)$/]",
-    "setHTMLUnsafe, parseHTMLUnsafe or createContextualFragment (PRD-S2)",
+    `setHTMLUnsafe, parseHTMLUnsafe or createContextualFragment (PRD-S2): ${asText}`,
   ],
-  ["Identifier[name='DOMParser']", "DOMParser (PRD-S2)"],
+  ["Identifier[name='DOMParser']", DOMPARSER],
   [
     "Identifier[name=/^(setHTML|createRawSnippet)$/]",
-    "setHTML or createRawSnippet (PRD-S2): markup from a value",
+    `setHTML or createRawSnippet (PRD-S2: markup from a value): ${asText}`,
   ],
   [
     "Identifier[name=/^(CSSStyleSheet|adoptedStyleSheets)$/]",
-    "constructed or inserted style sheet (PRD-S1, PRD-T3)",
+    `constructed or inserted style sheet (PRD-S1, PRD-T3): ${sheetClasses}`,
   ],
   [
     "MemberExpression[property.name=/^(insertRule|addRule)$/]",
-    "a rule inserted into a style sheet (PRD-S1, PRD-T3)",
+    `a rule inserted into a style sheet (PRD-S1, PRD-T3): ${sheetClasses}`,
   ],
   [
     "MemberExpression[property.name=/^(write|writeln)$/]:matches([object.name=/^(document|ownerDocument|contentDocument)$/], [object.property.name=/^(document|ownerDocument|contentDocument)$/])",
-    "document.write (PRD-S2)",
+    `document.write (PRD-S2): ${asText}`,
   ],
-  ["Identifier[name='insertAdjacentHTML']", "insertAdjacentHTML (PRD-S2)"],
+  [
+    "Identifier[name='insertAdjacentHTML']",
+    "insertAdjacentHTML (PRD-S2): use insertAdjacentText or insertAdjacentElement",
+  ],
   [
     "CallExpression[callee.property.name='execCommand'][arguments.0.value=/^inserthtml$/i]",
-    "execCommand insertHTML (PRD-S2)",
+    `execCommand insertHTML (PRD-S2): ${asText}`,
   ],
   [
     "MemberExpression[property.name='parseHTML']:matches([object.name='Document'], [object.property.name='Document'])",
-    "Document.parseHTML (PRD-S2): markup from a value",
+    `Document.parseHTML (PRD-S2: markup from a value): ${asText}`,
   ],
   // Every sink name of the bans above, in brackets, except innerHTML, outerHTML and srcdoc, whose bans read the quoted
   // form themselves (reading them is allowed): keep the list in step with them.
   [
     "MemberExpression[computed=true][property.value=/^(insertAdjacentHTML|setHTML|setHTMLUnsafe|parseHTML|parseHTMLUnsafe|createContextualFragment|createRawSnippet|DOMParser|write|writeln|execCommand|setAttribute|createElement|createElementNS|CSSStyleSheet|adoptedStyleSheets|insertRule|addRule)$/]",
-    "a sink name in brackets (PRD-S1, PRD-S2, PRD-T3): write it with a dot, so the bans can read it",
+    "a sink name in brackets (PRD-S1, PRD-S2, PRD-T3): do not use the sink; the ban of the same name written with a dot says what to write instead",
   ],
 ].map(([selector, message]) => ({ selector, message }));
+
+// #276: no module mocking. Each message names what to write instead.
+const moduleMocks = {
+  mock: "vi.mock (#276): pass the dependency in, spy on a method of an object or global with vi.spyOn, or for esm-env's DEV use inProduction from test/console-spy.ts",
+  doMock:
+    "vi.doMock (#276): pass the dependency in, spy on a method of an object or global with vi.spyOn, or for esm-env's DEV use inProduction from test/console-spy.ts",
+};
+const internal = (regex, message) => [
+  "error",
+  { patterns: [{ regex, message }] },
+];
 
 export default [
   js.configs.recommended,
@@ -209,7 +251,7 @@ export default [
     rules: {
       "no-restricted-syntax": [
         "error",
-        ...scriptBans.filter((ban) => ban.message !== "DOMParser (PRD-S2)"),
+        ...scriptBans.filter((ban) => ban.message !== DOMPARSER),
       ],
     },
   },
@@ -262,6 +304,53 @@ export default [
       "vitest/no-focused-tests": "error",
       "vitest/no-disabled-tests": "error",
       "vitest/valid-expect": "error",
+      // #276: a module mock replaces the module under test for the whole file, so the test proves the mock.
+      "vitest/no-restricted-vi-methods": ["error", moduleMocks],
+    },
+  },
+  {
+    // The one exception (#213): inProduction mocks esm-env's DEV, which vi.stubEnv does not flip (measured); vi.mock
+    // stays banned here. The rule reads the method, not the module: review keeps vi.doMock here to esm-env. Not a rule
+    // the canaries prove, so the lint step's comparison does not see this block.
+    files: ["test/console-spy.ts"],
+    rules: {
+      "vitest/no-restricted-vi-methods": ["error", { mock: moduleMocks.mock }],
+    },
+  },
+  // Record 004's structure (#276): parts/ and view.svelte.ts are the table's own. Every file: no path through
+  // src/lib/ to them (the library's own files import them as ./parts/ and ./view.svelte.js); the second block replaces
+  // the first for library tests, the connection helper and the package entries, which may not import them at all; the
+  // third replaces the second for a part's own folder tests, which may not import a sibling either. Static imports
+  // and export ... from only: ESLint does not read a dynamic import() (eslint.org, rules/no-restricted-imports).
+  {
+    files: ["**/*.ts", "**/*.svelte", "**/*.js", "**/*.mjs"],
+    rules: {
+      "no-restricted-imports": internal(
+        "(^|/)src/lib/(parts(/|$)|view\\.svelte)",
+        "a part or view.svelte.ts from outside src/lib (record 004: internal to the table): import DataTable or Pagination from the package entry, and test through a mounted DataTable",
+      ),
+    },
+  },
+  {
+    files: [
+      "src/lib/**/*.test.ts",
+      "src/lib/index.ts",
+      "src/lib/connection/**",
+    ],
+    rules: {
+      "no-restricted-imports": internal(
+        "(^|/)(parts(/|$)|view\\.svelte)",
+        "a part or view.svelte.ts in a library test, the connection helper or a package entry (record 004): a test mounts DataTable or Pagination; the helper imports no part (pass what it needs in as a parameter); an entry exports DataTable, Pagination and their types (or createConnection and its types, in the helper's own index), and never imports a part or view.svelte.ts",
+      ),
+    },
+  },
+  {
+    files: ["src/lib/parts/**/*.test.ts"],
+    rules: {
+      "no-restricted-imports": internal(
+        "^\\./|(^|/)(parts(/|$)|view\\.svelte)",
+        "a sibling file, a part or view.svelte.ts in a part's own test (record 004): a test mounts DataTable or Pagination; put shared helpers in test/",
+      ),
     },
   },
 ];

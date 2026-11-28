@@ -21,6 +21,12 @@
   // Twenty optional links: complexity 21, over the limit of 20 that applies to these canary files.
   const deep = (o: typeof rest): unknown =>
     o?.a?.a?.a?.a?.a?.a?.a?.a?.a?.a?.a?.a?.a?.a?.a?.a?.a?.a?.a?.a;
+  // PRD-S1 in a component: eval, a string timer and new Function.
+  const run = (code: string): unknown => [
+    eval(code),
+    setTimeout(code, 1),
+    new Function(code),
+  ];
 </script>
 
 <!-- eslint-disable -->

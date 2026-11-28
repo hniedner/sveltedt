@@ -48,6 +48,11 @@ pages named, or measured with the command named.
     function; PRD-G2 and record 004 put logic in `.ts` and `.svelte.ts` modules, which keeps it where the rule scores
     it. The lint step checks that each library file gets the rule at 5 and every other file at its canary's 20, and
     that the canaries for `.ts`, `.svelte.ts` and `.svelte` raise it.
+  - PRD-S1's rules (`no-eval`, `no-new-func` and typescript-eslint's `no-implied-eval`) are raised by the canaries
+    for `.ts`, `.svelte.ts` and `.svelte` (#276), so a later block that turns one off for components or rune modules
+    makes the lint step could-not-check, as it does for `.ts`.
+  - Every ban message reads `<what> (<why>): <what to write instead>` (#276; the reader is often a coding agent). The
+    lint test checks that form; review judges the last part.
 - **Reopens when:** Biome's Svelte support is stable and has the rules the Svelte checks need.
 
 ## Browser floor
@@ -148,8 +153,18 @@ picomatch entry below.
   install script: @babel/parser, @babel/types and @babel/helper-string-parser 7.29.14, @bcoe/v8-coverage 1.0.2,
   @vitest/istanbul-lib-coverage and @vitest/istanbul-lib-report 2.1.1, ast-v8-to-istanbul 1.0.8, js-tokens 10.0.0,
   magicast 0.5.5, tinyrainbow 3.2.0. Dependabot moves it with vitest in one group (G11).
-- **@vitest/eslint-plugin 1.6.28:** the Vitest team's lint rules; four are used (no test without an assertion, no
-  expect without a matcher, no focused and no skipped test), each with a canary.
+- **@vitest/eslint-plugin 1.6.28:** the Vitest team's lint rules; five are used (no test without an assertion, no
+  expect without a matcher, no focused and no skipped test, each with a canary; and `no-restricted-vi-methods`, the one
+  without a canary, which bans `vi.mock` and `vi.doMock` (#276)), with one exception: `test/console-spy.ts` may call
+  `vi.doMock` for esm-env's `DEV` (#213). The rule reads the method, not the module: review keeps that `vi.doMock` to
+  esm-env. That ban and record 004's import boundaries are proven by the lint test's planted rows, not by a canary: a
+  rule the canaries prove must be set alike for every file of its extension, which the one exception is not, and the
+  canaries cannot sit at the paths the import rules name. Limits, each stated and not caught: the import ban does not
+  read `import.meta.glob`, `vi.importActual` or a `vi` re-exported through a helper; `const { mock } = vi`,
+  `vi.importMock` and `vi.unmock` are not banned; a test in a sub-folder of `src/lib/parts/` is under the parts' own
+  block, but a `../` import of a part from there (`../Search.svelte`) holds no `parts/` and is not caught; the package
+  entries are listed by hand in the files of the second import block; a file under `src/` outside `src/lib` that
+  imports `../lib/parts/X` is covered by neither the library blocks nor the first block.
 
 ## Component toolchain (build 1a)
 

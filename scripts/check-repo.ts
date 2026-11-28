@@ -1297,6 +1297,10 @@ const JS_RULES = [
 const LINT_CANARY_RULES: Record<string, string[]> = {
   ".svelte.ts": [
     "complexity",
+    "no-eval",
+    "@typescript-eslint/no-implied-eval",
+    "no-new-func",
+    "compat/compat",
     "@typescript-eslint/no-explicit-any",
     "@typescript-eslint/ban-ts-comment",
     "no-restricted-syntax|assigning innerHTML",
@@ -1335,6 +1339,9 @@ const LINT_CANARY_RULES: Record<string, string[]> = {
   ],
   ".svelte": [
     "complexity",
+    "no-eval",
+    "@typescript-eslint/no-implied-eval",
+    "no-new-func",
     "@typescript-eslint/no-explicit-any",
     "svelte/no-at-html-tags",
     "@typescript-eslint/ban-ts-comment",
@@ -1395,7 +1402,8 @@ const CONFIG_PROBES = Object.keys(LINT_CANARY_RULES).flatMap((ext) =>
 // The one named exception: the site's test files may use DOMParser to read the site's own build (reviewer's ruling,
 // 2026-11-18); for them the canaries' proof expects every other ban, and only that one may be missing.
 const SITE_TESTS = /^site\/.+\.test\.ts$/;
-const LIFTED = "DOMParser (PRD-S2)";
+const LIFTED =
+  "DOMParser (PRD-S2): to check markup, assert on the rendered DOM or its text in a site test; to show a value, set textContent";
 // Library code, src/lib outside its test files, keeps complexity at 5 (#278, eslint.config.mjs); the canaries prove the
 // rule at 20, so a library file and probe must hold the canary's severity with this limit, every other file the canary's severity and limit.
 const LIBRARY = /^src\/lib\/(?!.*\.test\.ts$)/;
