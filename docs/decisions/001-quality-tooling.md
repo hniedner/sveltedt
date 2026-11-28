@@ -51,6 +51,8 @@ pages named, or measured with the command named.
   - PRD-S1's rules (`no-eval`, `no-new-func` and typescript-eslint's `no-implied-eval`) are raised by the canaries
     for `.ts`, `.svelte.ts` and `.svelte` (#276), so a later block that turns one off for components or rune modules
     makes the lint step could-not-check, as it does for `.ts`.
+  - Every ban message reads `<what> (<why>): <what to write instead>` (#276; the reader is often a coding agent). The
+    lint test checks that form; review judges the last part.
 - **Reopens when:** Biome's Svelte support is stable and has the rules the Svelte checks need.
 
 ## Browser floor

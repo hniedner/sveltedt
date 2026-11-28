@@ -31,6 +31,16 @@ const linterOptions = {
   reportUnusedDisableDirectives: "error",
 };
 
+// What to write instead, shared by the bans below: every ban message names it (the reader is often a coding agent).
+// Each text holds in a library component, a site component and a script. No instead-text may hold a LINT_CANARY_RULES
+// key (scripts/check-repo.ts): a message must not satisfy another ban's canary.
+const asText =
+  "set textContent, or write the value as text in markup ({value})";
+const element = "take the element with bind:this and do the work in an $effect";
+const styleProps = "use a class, or set el.style properties from script";
+const noFiles = "use classes for style and an imported module for code";
+const sheetClasses =
+  "use classes defined in a stylesheet file (the package's is src/lib/styles.css)";
 // Markup a component may not use. PRD-G2(b): forms the mutation tool does not mutate. PRD-S1: a style attribute
 // in any case on any element (the plugin's svelte/no-inline-styles, not enabled, checks only lowercase style on plain
 // HTML elements), the {style} shorthand and style, link or script elements. PRD-S1 and PRD-B19: no svelte:head.
@@ -40,48 +50,61 @@ const markupBans = [
     "SvelteDirective[kind='Class']",
     "class: directive (PRD-G2 b): use a class attribute expression",
   ],
-  ["SvelteDirective[kind='Action']", "use: action (PRD-G2 b)"],
+  ["SvelteDirective[kind='Action']", `use: action (PRD-G2 b): ${element}`],
   [
     "SvelteDirective[kind='Binding']:not([key.name.name='this'])",
-    "bind: other than bind:this (PRD-G2 b)",
+    "bind: other than bind:this (PRD-G2 b): pass the value down as a prop and up through a callback",
   ],
-  ["SvelteStyleDirective", "style: directive (PRD-G2 b, PRD-S1)"],
-  ["SvelteSpreadAttribute", "spread attribute (PRD-G2 b)"],
-  ["SvelteAttachTag", "{@attach} (PRD-G2 b)"],
-  ["SvelteAttribute[key.name=/^style$/i]", "style attribute (PRD-S1)"],
+  [
+    "SvelteStyleDirective",
+    `style: directive (PRD-G2 b, PRD-S1): ${styleProps}`,
+  ],
+  [
+    "SvelteSpreadAttribute",
+    "spread attribute (PRD-G2 b): write each attribute out",
+  ],
+  ["SvelteAttachTag", `{@attach} (PRD-G2 b): ${element}`],
+  [
+    "SvelteAttribute[key.name=/^style$/i]",
+    `style attribute (PRD-S1): ${styleProps}`,
+  ],
   [
     "SvelteShorthandAttribute[key.name=/^style$/i]",
-    "{style} shorthand (PRD-S1)",
+    `{style} shorthand (PRD-S1): ${styleProps}`,
   ],
   [
     "SvelteElement[kind='special'][name.name='svelte:head']",
-    "svelte:head (PRD-S1, PRD-B19)",
+    "svelte:head (PRD-S1, PRD-B19): leave the document head to the application",
   ],
   [
     "SvelteStyleElement",
-    "<style> block (PRD-T3): no CSS ships; use Tailwind classes",
+    "<style> block (PRD-T3, PRD-T15): use classes, and write their rules in a stylesheet file",
   ],
   [
     "SvelteElement[kind='html'][name.name=/^(style|link|script)$/i]",
-    "style, link or script element (PRD-S1)",
+    `style, link or script element (PRD-S1): ${noFiles}`,
   ],
   [
     "SvelteElement[name.name='svelte:element'] > SvelteStartTag > SvelteAttribute[key.name='this'][value.0.value=/^(style|link|script)$/i]",
-    "svelte:element as style, link or script (PRD-S1)",
+    `svelte:element as style, link or script (PRD-S1): ${noFiles}`,
   ],
   [
     "SvelteSpecialDirective[kind='this'][expression.value=/^(style|link|script)$/i]",
-    "svelte:element this={...} as style, link or script (PRD-S1)",
+    `svelte:element this={...} as style, link or script (PRD-S1): ${noFiles}`,
   ],
   [
     ":matches(SvelteAttribute, SvelteShorthandAttribute)[key.name=/^srcdoc$/i]",
-    "srcdoc attribute (PRD-S2)",
+    `srcdoc attribute (PRD-S2): ${asText}`,
   ],
   [
     ":matches(SvelteAttribute, SvelteShorthandAttribute)[key.name=/^(innerHTML|outerHTML)$/]",
-    "innerHTML or outerHTML attribute (PRD-S2): a custom element sets it as a property",
+    `innerHTML or outerHTML attribute (PRD-S2: a custom element sets it as a property): ${asText}`,
   ],
 ].map(([selector, message]) => ({ selector, message }));
+// The one ban the site's test files may break (below). LIFTED in scripts/check-repo.ts holds this exact text; change
+// both in one commit.
+const DOMPARSER =
+  "DOMParser (PRD-S2): set textContent, or write the value as text in markup ({value})";
 // Code no file may hold: every .js, .mjs and .ts file and every component, the repository's scripts included.
 // PRD-S1: no injected style, link or script. PRD-S2: no raw HTML, through a property, an object literal, an
 // attribute, or an inserting or parsing call. PRD-T3 (with PRD-S1): no constructed or inserted style sheet.
@@ -92,53 +115,56 @@ const scriptBans = [
   ],
   [
     "CallExpression[callee.property.name='createElement'][arguments.0.value=/^(style|link|script)$/i]",
-    "createElement of style, link or script (PRD-S1)",
+    `createElement of style, link or script (PRD-S1): ${noFiles}`,
   ],
   [
     "CallExpression[callee.property.name='createElementNS'][arguments.1.value=/^(style|link|script)$/]",
-    "createElementNS of style, link or script (PRD-S1)",
+    `createElementNS of style, link or script (PRD-S1): ${noFiles}`,
   ],
   [
     "CallExpression[callee.property.name='setAttribute'][arguments.0.value=/^(srcdoc|on\\w+)$/i]",
-    "setAttribute srcdoc or an on* handler (PRD-S1, PRD-S2): script or markup from a string",
+    "setAttribute srcdoc or an on* handler (PRD-S1, PRD-S2: script or markup from a string): pass a function (addEventListener, onclick={fn}) and set text with textContent",
   ],
   [
     "AssignmentExpression:matches([left.property.name=/^(innerHTML|outerHTML|srcdoc)$/], [left.property.value=/^(innerHTML|outerHTML|srcdoc)$/])",
-    "assigning innerHTML, outerHTML or srcdoc (PRD-S2)",
+    `assigning innerHTML, outerHTML or srcdoc (PRD-S2): ${asText}`,
   ],
   [
     "ObjectExpression > Property:matches([key.name=/^(innerHTML|outerHTML|srcdoc)$/], [key.value=/^(innerHTML|outerHTML|srcdoc)$/])",
-    "innerHTML, outerHTML or srcdoc in an object literal (PRD-S2)",
+    `innerHTML, outerHTML or srcdoc in an object literal (PRD-S2): ${asText}`,
   ],
   [
     "Identifier[name=/^(setHTMLUnsafe|parseHTMLUnsafe|createContextualFragment)$/]",
-    "setHTMLUnsafe, parseHTMLUnsafe or createContextualFragment (PRD-S2)",
+    `setHTMLUnsafe, parseHTMLUnsafe or createContextualFragment (PRD-S2): ${asText}`,
   ],
-  ["Identifier[name='DOMParser']", "DOMParser (PRD-S2)"],
+  ["Identifier[name='DOMParser']", DOMPARSER],
   [
     "Identifier[name=/^(setHTML|createRawSnippet)$/]",
-    "setHTML or createRawSnippet (PRD-S2): markup from a value",
+    `setHTML or createRawSnippet (PRD-S2: markup from a value): ${asText}`,
   ],
   [
     "Identifier[name=/^(CSSStyleSheet|adoptedStyleSheets)$/]",
-    "constructed or inserted style sheet (PRD-S1, PRD-T3)",
+    `constructed or inserted style sheet (PRD-S1, PRD-T3): ${sheetClasses}`,
   ],
   [
     "MemberExpression[property.name=/^(insertRule|addRule)$/]",
-    "a rule inserted into a style sheet (PRD-S1, PRD-T3)",
+    `a rule inserted into a style sheet (PRD-S1, PRD-T3): ${sheetClasses}`,
   ],
   [
     "MemberExpression[property.name=/^(write|writeln)$/]:matches([object.name=/^(document|ownerDocument|contentDocument)$/], [object.property.name=/^(document|ownerDocument|contentDocument)$/])",
-    "document.write (PRD-S2)",
+    `document.write (PRD-S2): ${asText}`,
   ],
-  ["Identifier[name='insertAdjacentHTML']", "insertAdjacentHTML (PRD-S2)"],
+  [
+    "Identifier[name='insertAdjacentHTML']",
+    "insertAdjacentHTML (PRD-S2): use insertAdjacentText or insertAdjacentElement",
+  ],
   [
     "CallExpression[callee.property.name='execCommand'][arguments.0.value=/^inserthtml$/i]",
-    "execCommand insertHTML (PRD-S2)",
+    `execCommand insertHTML (PRD-S2): ${asText}`,
   ],
   [
     "MemberExpression[property.name='parseHTML']:matches([object.name='Document'], [object.property.name='Document'])",
-    "Document.parseHTML (PRD-S2): markup from a value",
+    `Document.parseHTML (PRD-S2: markup from a value): ${asText}`,
   ],
   // Every sink name of the bans above, in brackets, except innerHTML, outerHTML and srcdoc, whose bans read the quoted
   // form themselves (reading them is allowed): keep the list in step with them.
@@ -220,7 +246,7 @@ export default [
     rules: {
       "no-restricted-syntax": [
         "error",
-        ...scriptBans.filter((ban) => ban.message !== "DOMParser (PRD-S2)"),
+        ...scriptBans.filter((ban) => ban.message !== DOMPARSER),
       ],
     },
   },

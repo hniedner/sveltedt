@@ -183,6 +183,39 @@ test("lint: a function of complexity 6 is a finding in library code and passes i
   for (const f of SIX_OTHERS)
     assert.ok(!lines.some((l) => l.trim().startsWith(`${f}:`)), f);
 });
+// #276: every ban message reads "<what> (<why>): <what to write instead>" (the reader is often a coding agent): the
+// syntax bans (31), the import boundaries (2) and the module mocks (2). Whether the last part says what to write is
+// review's to judge; this proves each message has one.
+test("lint: every ban message of the config names what to write instead", async () => {
+  const { default: config } = (await import(
+    join(here, "..", "eslint.config.mjs")
+  )) as { default: { rules?: Record<string, unknown> }[] };
+  const messages = config.flatMap(({ rules = {} }) => [
+    ...(
+      (rules["no-restricted-syntax"] as { message: string }[] | undefined) ?? []
+    )
+      .slice(1)
+      .map((b) => b.message),
+    ...(
+      (
+        rules["no-restricted-imports"] as
+          [string, { patterns: { message: string }[] }] | undefined
+      )?.[1].patterns ?? []
+    ).map((p) => p.message),
+    ...Object.values(
+      (
+        rules["vitest/no-restricted-vi-methods"] as
+          [string, Record<string, string>] | undefined
+      )?.[1] ?? {},
+    ),
+  ]);
+  const all = [...new Set(messages)];
+  assert.deepEqual(
+    all.filter((m) => !/^[^()]+ \([^()]+\): \S/.test(m)),
+    [],
+  );
+  assert.equal(all.length, 35, all.join("\n"));
+});
 // #276, record 004: a part or view.svelte.ts imported, or exported, from outside src/lib (one file per linted kind),
 // from a library test (the parts' own folder included), from the connection helper or from a package entry. The
 // planted path need not exist: the rule reads the specifier.

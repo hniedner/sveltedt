@@ -87,7 +87,8 @@ The checks today:
   constructed or inserted style sheet, no sink name in brackets: PRD-G2, PRD-S1, PRD-S2, PRD-T3 and PRD-B19; no
   `src/lib/parts/` or `view.svelte.ts` imported outside `src/lib`, in a library test (the parts' own folder included),
   in any file of `src/lib/connection/` or in a package entry (record 004); no `vi.mock` or `vi.doMock` (#276); and no
-  browser API above the PRD-E1 floor, as far as eslint-plugin-compat knows it). One exception: the site's test files
+  browser API above the PRD-E1 floor, as far as eslint-plugin-compat knows it; each ban message ends with what to
+  write instead). One exception: the site's test files
   (`site/**/*.test.ts`) may use `DOMParser`, to read the site's own build; PRD-S2 keeps raw HTML out of the component
   and the site's source, not out of a test of the build; and `test/console-spy.ts` may call `vi.doMock`, which mocks
   esm-env's `DEV` for the production rows (#213) and which review keeps to esm-env. The import bans read static imports and `export ... from`,
