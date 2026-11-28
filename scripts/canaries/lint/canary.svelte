@@ -18,7 +18,7 @@
     el?.setAttribute("STYLE", "color: red");
     if (el) el.innerHTML = html;
   };
-  // Twenty optional links: complexity 21, over the limit of 20 the canaries sit under.
+  // Twenty optional links: complexity 21, over the limit of 20 that applies to these canary files.
   const deep = (o: typeof rest): unknown =>
     o?.a?.a?.a?.a?.a?.a?.a?.a?.a?.a?.a?.a?.a?.a?.a?.a?.a?.a?.a?.a;
 </script>

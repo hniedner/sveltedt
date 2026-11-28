@@ -1397,7 +1397,7 @@ const CONFIG_PROBES = Object.keys(LINT_CANARY_RULES).flatMap((ext) =>
 const SITE_TESTS = /^site\/.+\.test\.ts$/;
 const LIFTED = "DOMParser (PRD-S2)";
 // Library code, src/lib outside its test files, keeps complexity at 5 (#278, eslint.config.mjs); the canaries prove the
-// rule at 20, so a library file and probe must hold the canary's severity with this limit, every other file the canary's.
+// rule at 20, so a library file and probe must hold the canary's severity with this limit, every other file the canary's severity and limit.
 const LIBRARY = /^src\/lib\/(?!.*\.test\.ts$)/;
 const LIBRARY_COMPLEXITY = 5;
 function configDrift(canary: EslintRecord, rec: EslintRecord): string[] {

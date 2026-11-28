@@ -615,7 +615,7 @@ test("lint: a config block that changes a proven rule for the component's folder
       '{ files: ["src/**/*.svelte.ts"], rules: { complexity: ["error", 30] } }',
       "src/lib/probe.svelte.ts: complexity",
     ],
-    // The library's limit of 5 (#278): set back to 20, left out for a folder, given to its tests or to the site.
+    // The library's limit of 5 (#278): set back to 20, set to 20 for one folder, given to its tests or to the site.
     [
       '{ files: ["src/lib/**"], rules: { complexity: ["error", 20] } }',
       "src/lib/probe.ts: complexity",
