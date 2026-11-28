@@ -162,9 +162,9 @@ picomatch entry below.
   canaries cannot sit at the paths the import rules name. Limits, each stated and not caught: the import ban does not
   read `import.meta.glob`, `vi.importActual` or a `vi` re-exported through a helper; `const { mock } = vi`,
   `vi.importMock` and `vi.unmock` are not banned; a test in a sub-folder of `src/lib/parts/` is under the parts' own
-  block, but a `../` import of a part from there (`../Search.svelte`) holds no `parts/` and is not caught (eslint on a
-  planted file); the package entries are listed by hand in the files of the second import block; a
-  file under `src/` outside `src/lib` is not covered by the library blocks.
+  block, but a `../` import of a part from there (`../Search.svelte`) holds no `parts/` and is not caught; the package
+  entries are listed by hand in the files of the second import block; a file under `src/` outside `src/lib` that
+  imports `../lib/parts/X` is covered by neither the library blocks nor the first block.
 
 ## Component toolchain (build 1a)
 

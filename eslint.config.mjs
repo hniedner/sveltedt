@@ -43,9 +43,9 @@ const element =
 const styleProps =
   "use a class (sdt-... in the library), or set el.style properties from an $effect";
 const noFiles =
-  "use classes whose rules sit in the one stylesheet, and an imported module for code";
+  "use classes whose rules sit in the one stylesheet (the library's is src/lib/styles.css, its classes start with sdt-; the site's is site/src/app.css), and an imported module for code";
 const sheetClasses =
-  "use classes whose rules sit in the one stylesheet (the package's is src/lib/styles.css, classes start with sdt-; the site's is site/src/app.css)";
+  "use classes whose rules sit in the one stylesheet (the package's is src/lib/styles.css and its classes start with sdt-; the site's is site/src/app.css)";
 // Markup a component may not use. PRD-G2(b): forms the mutation tool does not mutate. PRD-S1: a style attribute
 // in any case on any element (the plugin's svelte/no-inline-styles, not enabled, checks only lowercase style on plain
 // HTML elements), the {style} shorthand and style, link or script elements. PRD-S1 and PRD-B19: no svelte:head.
@@ -58,7 +58,7 @@ const markupBans = [
   ["SvelteDirective[kind='Action']", `use: action (PRD-G2 b): ${element}`],
   [
     "SvelteDirective[kind='Binding']:not([key.name.name='this'])",
-    "bind: other than bind:this (PRD-G2 b): on an element set the value attribute and update from oninput or onchange; on a component pass a prop down and a callback up",
+    "bind: other than bind:this (PRD-G2 b): on an element set the attribute it binds (value, checked) and update from oninput or onchange; on a component pass a prop down and a callback up",
   ],
   [
     "SvelteStyleDirective",
@@ -83,7 +83,7 @@ const markupBans = [
   ],
   [
     "SvelteStyleElement",
-    "<style> block (PRD-T3, PRD-T15): use classes, and write their rules in the one stylesheet (src/lib/styles.css in the library; classes start with sdt-)",
+    "<style> block (PRD-T3, PRD-T15): use classes, and write their rules in the one stylesheet (the library's is src/lib/styles.css, its classes start with sdt-; the site's is site/src/app.css)",
   ],
   [
     "SvelteElement[kind='html'][name.name=/^(style|link|script)$/i]",
@@ -109,7 +109,7 @@ const markupBans = [
 // The one ban the site's test files may break (below). LIFTED in scripts/check-repo.ts holds this exact text; change
 // both in one commit.
 const DOMPARSER =
-  "DOMParser (PRD-S2): to read markup in a script, test the rendered DOM or the text; to show a value, set textContent";
+  "DOMParser (PRD-S2): to check markup, assert on the rendered DOM or its text in a site test; to show a value, set textContent";
 // Code no file may hold: every .js, .mjs and .ts file and every component, the repository's scripts included.
 // PRD-S1: no injected style, link or script. PRD-S2: no raw HTML, through a property, an object literal, an
 // attribute, or an inserting or parsing call. PRD-T3 (with PRD-S1): no constructed or inserted style sheet.
@@ -340,7 +340,7 @@ export default [
     rules: {
       "no-restricted-imports": internal(
         "(^|/)(parts(/|$)|view\\.svelte)",
-        "a part or view.svelte.ts in a library test, the connection helper or a package entry (record 004): a test mounts DataTable or Pagination; the helper and an entry import neither (PRD-K1's API report lists what an entry exports)",
+        "a part or view.svelte.ts in a library test, the connection helper or a package entry (record 004): a test mounts DataTable or Pagination; the helper and an entry import neither: pass what the helper needs in as a parameter",
       ),
     },
   },
