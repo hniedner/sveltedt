@@ -1296,6 +1296,7 @@ const JS_RULES = [
 ];
 const LINT_CANARY_RULES: Record<string, string[]> = {
   ".svelte.ts": [
+    "complexity",
     "@typescript-eslint/no-explicit-any",
     "@typescript-eslint/ban-ts-comment",
     "no-restricted-syntax|assigning innerHTML",
@@ -1333,6 +1334,7 @@ const LINT_CANARY_RULES: Record<string, string[]> = {
     "no-restricted-syntax|a sink name in brackets",
   ],
   ".svelte": [
+    "complexity",
     "@typescript-eslint/no-explicit-any",
     "svelte/no-at-html-tags",
     "@typescript-eslint/ban-ts-comment",

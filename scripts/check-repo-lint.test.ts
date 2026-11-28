@@ -584,6 +584,15 @@ test("lint: a config block that changes a proven rule for the component's folder
       '{ files: ["site/**"], settings: { browsers: ["chrome 140"] } }',
       "site/src/probe.ts: settings",
     ],
+    // complexity is proven for components and rune modules too (#278)
+    [
+      '{ files: ["src/**/*.svelte"], rules: { complexity: ["error", 30] } }',
+      "src/lib/probe.svelte: complexity",
+    ],
+    [
+      '{ files: ["src/**/*.svelte.ts"], rules: { complexity: ["error", 30] } }',
+      "src/lib/probe.svelte.ts: complexity",
+    ],
     // Each Vitest rule, off for the component's tests only: the tracked test file is compared.
     ...[
       "expect-expect",

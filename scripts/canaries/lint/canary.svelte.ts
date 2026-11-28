@@ -6,3 +6,6 @@ export const off: number = "one";
 export function inject(el: HTMLElement, html: string): void {
   el.innerHTML = html;
 }
+// Twenty optional links: complexity 21, over the limit of 20 the canaries sit under.
+export const deep = (o: any): unknown =>
+  o?.a?.a?.a?.a?.a?.a?.a?.a?.a?.a?.a?.a?.a?.a?.a?.a?.a?.a?.a?.a;
