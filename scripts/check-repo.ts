@@ -2349,6 +2349,25 @@ function emptyRange(range: string): Result {
   return result(NA, `no commit in ${range}`);
 }
 
+/**
+ * Whether a commit of `range` adds a text line or holds a binary file that is not deleted (numstat `-`), merges diffed
+ * against their first parent; null when git cannot say. A range with neither (deletions, text renames, mode changes)
+ * has nothing to leak, and the scanner cannot check it. A binary file may hold a secret the scanner cannot read: it
+ * goes to the scanner, which then refuses it (a pure rename of a binary file too, a stated limit).
+ */
+function addsText(root: string, range: string): boolean | null {
+  const r = spawnSync(
+    "git",
+    [
+      ...["-C", root, "log", "--diff-merges=first-parent", "--numstat"],
+      "--diff-filter=d", // a deleted file adds nothing, and numstat marks a deleted binary file `-` too
+      ...["--format=%x00%H", "--end-of-options", range, "--"],
+    ],
+    { encoding: "utf8", env: childEnv(), maxBuffer: 1 << 28 },
+  );
+  return r.status === 0 ? /^([1-9]\d*|-)\t/m.test(r.stdout) : null;
+}
+
 // The secret scan (G2) of the branch's commits, through the repository's own fail-closed wrapper, inside the one
 // gate command: locally the same range CI scans. A branch with no commit of its own is NOT APPLICABLE.
 function secrets(root: string): Result {
@@ -2366,6 +2385,8 @@ function secrets(root: string): Result {
   if (count.status !== 0)
     return result(CANNOT, `git cannot read the range ${range.range}`);
   if (Number(count.stdout.trim()) === 0) return emptyRange(range.range);
+  if (addsText(root, range.range) === false)
+    return result(PASS, `${range.range}: no text added`);
   const r = spawnSync(
     process.execPath,
     [join(root, "scripts", "scan-secrets.ts"), "git", root, range.range],
@@ -3111,17 +3132,7 @@ function prePush(remote: string | undefined): Result | Stage[] {
     ...ranges.map((r): Stage => [
       `secrets ${r}`,
       () => {
-        const added = git(
-          ...[
-            "log",
-            "--diff-merges=first-parent",
-            "--numstat",
-            "--format=%x00%H",
-          ],
-          ...[r, "--"],
-        );
-        // The scanner cannot check a range that adds no text (only deletions): nothing there to leak.
-        if (added.status === 0 && !/^[1-9]\d*\t/m.test(added.stdout))
+        if (addsText(root, r) === false)
           return result(PASS, `${r}: no text added`);
         return scanResult(
           spawnSync(

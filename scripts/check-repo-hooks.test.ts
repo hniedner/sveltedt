@@ -1148,6 +1148,41 @@ test("pre-push: a tag on commits no remote ref holds is scanned, a tag pushed as
   }
   assert.equal(git(root, "ls-remote", "origin", "v1", "x"), "");
 });
+/**
+ * A fixture whose origin/main already holds the fake scan of `rangeScan` and `extra`, on a branch that deletes `path`.
+ */
+function deletingBranch(
+  path = "AGENTS.md",
+  extra: Record<string, string> = {},
+): string {
+  const root = repo(rangeScan);
+  for (const [p, text] of Object.entries(extra)) put(root, p, text);
+  commit(root, "test: plant the fake scan wrapper");
+  git(root, "update-ref", "refs/remotes/origin/main", "HEAD");
+  remove(path)(root);
+  commit(root, "docs: drop the agents note");
+  return root;
+}
+test("secrets: a branch whose commits only delete passes and says no text was added", () => {
+  assert.match(expect("secrets", deletingBranch(), 0), /no text added/);
+});
+test("secrets: a branch that only deletes a binary file passes and says no text was added", () => {
+  const root = deletingBranch("notes/k.bin", { "notes/k.bin": "t = 1\0\n" });
+  assert.match(expect("secrets", root, 0), /no text added/);
+});
+test("secrets: a branch that deletes and then adds a leak is scanned and the leak is a finding", () => {
+  const root = deletingBranch();
+  put(root, "notes/b.md", "# A leak\n");
+  commit(root, "docs: add a note");
+  assert.match(expect("secrets", root, 1), /^FINDING secrets: /m);
+});
+// Pins: a file git counts as binary (here a NUL byte) may still hold a secret the scanner cannot read: never passed.
+test("secrets: a branch that deletes and adds only a binary file goes to the scanner", () => {
+  const root = deletingBranch();
+  put(root, "notes/k.env", "t = 1\0\n");
+  commit(root, "docs: add a binary note");
+  expect("secrets", root, 3);
+});
 test("pre-push: a range that only deletes passes its secret stage and says no text was added", () => {
   const root = pushable();
   assert.equal(gitPush(root, ["feat/x"]).code, 0);
