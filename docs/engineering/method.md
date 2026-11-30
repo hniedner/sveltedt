@@ -5,7 +5,7 @@ APPROVED by the owner 2026-11-17 11:04; binding; changes only through the change
 REV 1, 2026-11-17, after an adversarial pass (all findings accepted). This method binds every repository of the
 project: the application and each component. It changes only by an owner decision, recorded with its date and
 reason in the change log at the end. How each check works is in the companion file [`gates.md`](gates.md)
-(sections G1-G13). Facts marked *(fetched)* were read from the named page on 2026-11-17.
+(sections G1-G11 and G13; G12 was removed on 2026-11-29). Facts marked *(fetched)* were read from the named page on 2026-11-17.
 
 **Quality first.** Architectural and engineering quality win over pace wherever they conflict (owner, 2026-11-17).
 Cost is measured (section 12) only to plan; it is never a reason to skip a check or accept a weaker design.
@@ -100,7 +100,7 @@ statement's test through the real entry point; a test written to reach it is pad
 reached is the owner's exception, recorded with its reason.
 
 Two checks keep the tests honest:
-- **"Can this test fail?"** For each new test the author names the one-line break that turns it red. The reviewer
+- **"Can this test fail?"** For each new test the author names the one-line break that turns it red. A review
   rejects a test that:
   - asserts only that nothing crashed, or asserts a value it wrote itself;
   - mocks the thing under test;
@@ -124,12 +124,12 @@ Two checks keep the tests honest:
 
 ## 5. KISS and DRY as checks
 
-| Check | The reviewer asks | Fails when |
+| Check | The review asks | Fails when |
 |---|---|---|
 | Second caller | Where is the second real caller of this interface, base class, factory or generic parameter? | It has one. A component repo's public interface is exempt (the section 7 threshold wins there); its internals are not. |
 | Requested setting | Which spec statement asks for this option? | None does |
 | Complexity | Does it pass the linter's complexity limit (ruff `C901`, ESLint `complexity`, clippy `cognitive_complexity`)? | It is over the limit with no recorded reason |
-| Smaller diff | Could the same statements pass with fewer lines or moving parts? | The reviewer shows a smaller way |
+| Smaller diff | Could the same statements pass with fewer lines or moving parts? | A review shows a smaller way |
 | New dependency | Is there a library-first page (section 8)? | There is none |
 | Duplication | Does copy detection on changed files (e.g. jscpd) find a repeat? | A new block repeats an existing one |
 | One source | Is each fact (design tokens, settings list, route list) stated once and derived elsewhere? | A fact is copied by hand |
@@ -257,7 +257,7 @@ Use Rust for one of these only, recorded as a decision with its evidence:
 3. **One parser or exporter shared by server and browser** through WASM. Use wasm-bindgen directly: wasm-pack was
    archived with its organisation in 2025 *(fetched, blog.rust-lang.org)*.
 
-Not Rust: request handling, database or network glue, UI, I/O-bound work, or code the reviewers cannot read. Every Rust
+Not Rust: request handling, database or network glue, UI, I/O-bound work, or code the review cannot read. Every Rust
 repo adds a toolchain, a build matrix and download size.
 
 ## 12. Cost

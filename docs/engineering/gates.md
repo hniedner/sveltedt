@@ -116,8 +116,7 @@ Each wrapper has its own tests showing it refuse every failure listed in its sec
   layer makes the test stale, which is wanted because the test runs every row at its layer.
 - A test id that no spec holds fails.
 - A protected statement (`TIER-`, `DEID-`, `AUD-`, `REF-`) with no test marked `negative=True` fails.
-- Reads the spec files: a spec header without `Field names: yes|no`, or a `yes` spec whose text does not cite the
-  owning field-name statement, fails; a spec folder it cannot read is could-not-check.
+- A spec file it cannot read is could-not-check.
 - Canary: a planted skipped test must fail it; a planted untested statement must be listed on a pull request and
   must fail `--close` and a 1.0 `--release`; a planted deleted test must fail a pull request; `--close` with an
   empty list must exit 2.
@@ -237,7 +236,7 @@ Each wrapper has its own tests showing it refuse every failure listed in its sec
 - The record that counts is CI's `gate` check on the head, written by GitHub and required on main by the ruleset
   (G13 row R1). CI runs every check except `scan-words` (G3): mutation of the step diff on each pull request, the full
   mutation run in the release workflow (G10).
-- The reviewer rules on a head only when its `gate` check is green. A missing, pending or cancelled check is *could
+- A head is reviewed and merged only when its `gate` check is green. A missing, pending or cancelled check is *could
   not check*, never a pass.
 
 ## G10. CI: what "full use of Actions" means
