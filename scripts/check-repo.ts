@@ -2350,8 +2350,10 @@ function emptyRange(range: string): Result {
 }
 
 /**
- * Whether a commit of `range` adds a text line, merges diffed against their first parent; null when git cannot say.
- * The scanner cannot check a range that adds none (only deletions), and there is nothing there to leak.
+ * Whether a commit of `range` adds a text line or a file git counts as binary (numstat `-`), merges diffed against
+ * their first parent; null when git cannot say. A range that adds neither (deletions, renames, mode changes) has
+ * nothing to leak, and the scanner cannot check it. A binary file may hold a secret it cannot read: it goes to the
+ * scanner, which then refuses it.
  */
 function addsText(root: string, range: string): boolean | null {
   const r = spawnSync(
@@ -2362,7 +2364,7 @@ function addsText(root: string, range: string): boolean | null {
     ],
     { encoding: "utf8", env: childEnv(), maxBuffer: 1 << 28 },
   );
-  return r.status === 0 ? /^[1-9]\d*\t/m.test(r.stdout) : null;
+  return r.status === 0 ? /^([1-9]\d*|-)\t/m.test(r.stdout) : null;
 }
 
 // The secret scan (G2) of the branch's commits, through the repository's own fail-closed wrapper, inside the one
