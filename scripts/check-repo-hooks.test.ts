@@ -1148,6 +1148,14 @@ test("pre-push: a tag on commits no remote ref holds is scanned, a tag pushed as
   }
   assert.equal(git(root, "ls-remote", "origin", "v1", "x"), "");
 });
+test("secrets: a branch whose commits only delete passes and says no text was added", () => {
+  const root = repo(rangeScan);
+  commit(root, "test: plant the fake scan wrapper");
+  git(root, "update-ref", "refs/remotes/origin/main", "HEAD");
+  remove("AGENTS.md")(root);
+  commit(root, "docs: drop the agents note");
+  assert.match(expect("secrets", root, 0), /no text added/);
+});
 test("pre-push: a range that only deletes passes its secret stage and says no text was added", () => {
   const root = pushable();
   assert.equal(gitPush(root, ["feat/x"]).code, 0);

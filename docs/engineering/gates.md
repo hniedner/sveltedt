@@ -31,7 +31,9 @@ Each wrapper has its own tests showing it refuse every failure listed in its sec
 - The wrapper computes the commit list itself with `git rev-list`, so a wrong range, a hook run from the wrong
   directory, or the first push of a new branch cannot scan nothing and pass. Probe: gitleaks alone exits 0 on a bad
   range and on a directory that is not a repo.
-- Bytes scanned must be greater than 0 when the commit list is not empty. The config file must exist.
+- Bytes scanned must be greater than 0 when the commit list is not empty. The config file must exist. A range whose
+  commits add no text line (deletions only) has nothing to leak: the gate step and pre-push pass it and say so, without
+  calling the scanner.
 - Canary: a planted fake token in a temporary copy must be found.
 - Runs as the gate step right after the toolchain check, so that a change that fails a later check is still
   scanned, locally and in CI; in pre-commit on the staged files; and at pre-push on the pushed commits and their
