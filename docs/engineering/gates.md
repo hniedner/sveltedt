@@ -32,9 +32,10 @@ Each wrapper has its own tests showing it refuse every failure listed in its sec
   directory, or the first push of a new branch cannot scan nothing and pass. Probe: gitleaks alone exits 0 on a bad
   range and on a directory that is not a repo.
 - Bytes scanned must be greater than 0 when the commit list is not empty. The config file must exist. A range whose
-  commits add no text line and no binary file (deletions, renames or mode changes only) has nothing to leak: the gate
-  step and pre-push pass it and say so, without calling the scanner. A range adding only a binary file goes to the
-  scanner, which reads 0 bytes and cannot check it.
+  commits add no text line and leave no binary file added, changed or renamed (deletions, text renames and mode
+  changes only) has nothing to leak: the gate step and pre-push pass it and say so, without calling the scanner. A
+  range whose only additions are binary files, or a pure rename of one, goes to the scanner, which reads 0 bytes and
+  cannot check it.
 - Canary: a planted fake token in a temporary copy must be found.
 - Runs as the gate step right after the toolchain check, so that a change that fails a later check is still
   scanned, locally and in CI; in pre-commit on the staged files; and at pre-push on the pushed commits and their

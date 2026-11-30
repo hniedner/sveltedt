@@ -2350,16 +2350,17 @@ function emptyRange(range: string): Result {
 }
 
 /**
- * Whether a commit of `range` adds a text line or a file git counts as binary (numstat `-`), merges diffed against
- * their first parent; null when git cannot say. A range that adds neither (deletions, renames, mode changes) has
- * nothing to leak, and the scanner cannot check it. A binary file may hold a secret it cannot read: it goes to the
- * scanner, which then refuses it.
+ * Whether a commit of `range` adds a text line or holds a binary file that is not deleted (numstat `-`), merges diffed
+ * against their first parent; null when git cannot say. A range with neither (deletions, text renames, mode changes)
+ * has nothing to leak, and the scanner cannot check it. A binary file may hold a secret the scanner cannot read: it
+ * goes to the scanner, which then refuses it (a pure rename of a binary file too, a stated limit).
  */
 function addsText(root: string, range: string): boolean | null {
   const r = spawnSync(
     "git",
     [
       ...["-C", root, "log", "--diff-merges=first-parent", "--numstat"],
+      "--diff-filter=d", // a deleted file adds nothing, and numstat marks a deleted binary file `-` too
       ...["--format=%x00%H", "--end-of-options", range, "--"],
     ],
     { encoding: "utf8", env: childEnv(), maxBuffer: 1 << 28 },
