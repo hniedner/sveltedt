@@ -14,11 +14,11 @@ Cost is measured (section 12) only to plan; it is never a reason to skip a check
 
 - **Owner** approves each PRD and decides the principles, the scope, open spec questions, the protected categories (section 3), licences,
   what is public, and releases.
-- **Reviewer** reviews every plan and change against this method and rules on routine questions, giving a reason. It
-  never decides an owner item; it asks one question with a recommendation.
-- **Coordinators** turn rulings into plans, brief the implementers (people or agents), run the gates and report what
-  was measured. A second reviewer attacks a plan before anyone builds on it.
-- **Implementers** write the tests and the code, red first.
+- **Implementer** (one session) plans each non-trivial change with a planning agent, writes the tests and the code,
+  red first, runs the gates and reports what was measured. It rules on routine questions with a reason and never
+  decides an owner item; it asks one question with a recommendation. A change with a new public interface,
+  mechanism, workflow or security surface gets an adversarial read of its plan before it is built.
+- **Review agents** read every change against this method before it merges (section 10).
 
 ## 2. From requirements to code
 
@@ -38,7 +38,7 @@ Cost is measured (section 12) only to plan; it is never a reason to skip a check
    (section 8) and keeps its licence notice.
 2. **Mark the unknown.** If we are not sure a behaviour is wanted, write an `OPEN:` line for the owner. It names the
    test layer its statement would use.
-3. **Review the spec** before any test. The reviewer checks that each statement:
+3. **Review the spec** before any test. The review checks that each statement:
    - can be seen to pass and to fail from outside the code;
    - holds no implementation detail and conflicts with no other statement;
    - gives a reason.
@@ -70,8 +70,7 @@ Cost is measured (section 12) only to plan; it is never a reason to skip a check
    not of a statement, and each names the gate outcome it pins; a test there that proves a spec statement is that
    statement's test and stays in the trace.
    It also checks the two-way table: every statement traces to a PRD requirement, and every "must" requirement has
-   statements. Every spec header says `Field names: yes|no`; a missing header, or a `yes` spec that does not cite
-   the owning field-name statement (section 3), fails.
+   statements.
 
 ## 3. Protected categories: identified data, de-identified data, audit
 
@@ -118,11 +117,10 @@ Two checks keep the tests honest:
     through the wrapper with break 100. A gated file with 0 mutants is could-not-check unless exempted with a reason;
     allowEmpty is refused. Logic stays in .ts/.svelte.ts; every markup expression has a component test that kills its
     mutants.
-  - Python (mutmut), if chosen for the server, is report-only until our wrapper is proven to fail on a planted survivor.
 
   An equivalent mutant carries its reason on the same line. Component tests are inside mutation scope. Real-browser
   tests (components and journeys) and static checks are outside it; each is still proven able to fail: `red-check`
-  shows it red before the change, and its named break is applied once at review to turn it red.
+  shows it red before the change.
 
 ## 5. KISS and DRY as checks
 
@@ -244,9 +242,10 @@ practice is found, the proposal says so. A probe's own result is marked measured
   needs. An issue is scoped so an LLM coding agent finishes it in one day, two at most: a larger one is split before it
   starts, and a written issue that proves too large is narrowed to its first part while the rest gets new issues. A
   milestone is done within seven to ten days from the start of its work, time in which the work stops not counted, and
-  carries a target date only when there is reasonable intel for one. Every milestone ends with a focus checkpoint, a
-  short issue of its own that measures the product against the tooling and the dates against the plan; when it finds the
-  work off course, no new branch starts until the owner has a new plan.
+  carries a target date only when there is reasonable intel for one.
+- **Process serves the product.** A rule, record or check stays only while it directly improves the code's quality,
+  architecture, design or performance, the tests and their set-up (workflows included), or the maintainability or
+  adoptability of the codebase. A review reads the change once per relevant agent; fixes get one re-read.
 
 ## 11. Rust only where it is an advantage
 
@@ -263,13 +262,8 @@ repo adds a toolchain, a build matrix and download size.
 
 ## 12. Cost
 
-Plan with **60-120 minutes of wall time per spec statement**, about 70 % of it review and mutation. This figure is
-inferred, not measured. From the first slice on, a ledger records each statement's start (spec reviewed) and end
-(merged). After ten statements, their median and range replace the figure. A statement that costs more than twice
-the median is raised for review.
-Cost is measured to plan and to spot work that has gone wrong, never to skip a check or accept a weaker design.
-First data point (2026-11-17): the first component spec, 69 statements, prices at 69-138 hours by this figure and
-at 8-11 plan-days by its library-first evaluation. Both figures stay until the ledger measures.
+A plan states its expected size. Cost is used to plan and to spot work that has gone wrong, never to skip a check or
+accept a weaker design. No time ledger is kept.
 
 ## 13. Standing rules
 
@@ -308,3 +302,4 @@ the work keeps fighting is raised with the owner, never bent silently.
 | 2026-11-21 | Section 10: the local gate runs before a pull request is opened (CI's `gate` check is required on main) and every push is scanned first, instead of the local gate running before every push | Owner's decision, 2026-11-19: a branch may be pushed as a backup at any time once the scans pass |
 | 2026-11-21 | Section 2 step 1: a statement is written when its build is next, its example names what is observed; section 10: a change of spec or docs text alone gets one review read | Owner's decision, 2026-11-21: keep the spec investment, raise its return, align with what other top projects do |
 | 2026-11-22 | Section 10: issue and milestone size, target dates only with reasonable intel, and the focus checkpoint | Owner 2026-11-22 |
+| 2026-11-29 | Section 1: one implementing session with planning and review agents replaces the reviewer and coordinator roles; section 2: the unbuilt `Field names` header check removed; section 4: the hand-applied break at review removed (red-check proves a browser test can fail) and the unused Python line dropped; section 10: focus checkpoints removed, the process-serves-the-product rule added; section 12: the time ledger removed; companion: G12 removed, coordinator and checkpoint wording in G6 and G8 | Owner, 2026-11-29: "remove everything that does not directly contributes to production code quality, architecture, design and or perfromance, to quality of tests and the test setup (including github workflows) or in other direct ways improves the maintainability or adoptability of the codebase. Simpler is better." |

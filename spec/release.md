@@ -5,7 +5,6 @@
   workflow and the release record.
 - **Status:** part 1a of the release spec. Later parts add their statements to this file; the trace at the end says
   which requirements the statements so far cover.
-- Field names: no
 - **Scope:** part 1a: the supply-chain rules for the repository's files (PRD-S5); SUP-09 and SUP-10 extend two of
   them to the consumer project's own folder (`consumer/`, `spec/package.md`). The release workflow, the publishing
   path and the release record (PRD-S7, the rest of PRD-S5) come with part 1b.

@@ -100,7 +100,7 @@ Each wrapper has its own tests showing it refuse every failure listed in its sec
   A base that cannot be named or read (no `origin/main` locally, an unknown event in CI, an unreadable commit) is
   could not check. A pull request that changes the readers so that main's own files no longer read is could not
   check; it lands the fixes to those files first, in their own pull request, so its base reads clean.
-- `trace --close <ids>` (the ids the milestone's issues name, run by the coordinator before closing the milestone and
+- `trace --close <ids>` (the ids the milestone's issues name, run before closing the milestone and
   recorded in the closing comment, which no check enforces) exits 1 while any of them is untested; an empty list or
   an id no spec holds is exit 2. `trace --release` runs in the release build: from 1.0 on (a 1.0 release candidate
   counts as 1.0; the 0.1.0 rehearsal prerelease does not) it exits 1 while any statement is untested;
@@ -210,8 +210,7 @@ Each wrapper has its own tests showing it refuse every failure listed in its sec
     and Timeout count as handled, and so does Ignored (a disable comment, its reason already checked), which is listed
     as "ignored with a reason"; any other status (Pending) fails. A
     disable comment without a reason anywhere in a changed file is a finding too. Existing survivors on lines no
-    change touches are not judged: measured 2026-11-22, 18 Survived and 2 NoCoverage mutants in today's `src`,
-    listed in the checkpoint.
+    change touches are not judged: measured 2026-11-22, 18 Survived and 2 NoCoverage mutants in today's `src`.
   - Canary: the copy also holds `scripts/canaries/mutation/` (a planted survivor and a killed mutant) under
     `src/mutation-canary/`, mutated in the same run. The step is could not check unless both are in the report.
   - Seconds, measured locally for whole files: 6 s for `sort.ts`, 7 s for `Pagination.svelte`, 13 s for
@@ -469,59 +468,6 @@ Sources (2026-11-17): *dbot-ecosystems* docs.github.com/en/code-security/dependa
   - The hooks set by `./scripts/setup` (G9). CI is the second run, not a replacement.
   - `repo-setup` (G13): it needs an admin token, which never goes into CI.
   - Each package's name reservation or first publish, by the owner with two-factor authentication (G10).
-
-## G12. Where each rule lives (nothing dropped in the REV 1 cut)
-
-| Rule | Lives in |
-|---|---|
-| Roles: owner decides, reviewer reviews and rules, coordinators plan and run, implementers write | method §1 |
-| Spec: numbered MUST statements with an example and a reason; what, never how; own earlier work ported through the method, third-party code only through §8 | method §2 |
-| `OPEN:` lines go to the owner | method §2 |
-| Spec review before tests (testable, no implementation, no conflict, reason) | method §2 |
-| One test layer per statement (six layers incl. real-browser component and static check); example tables; one behaviour per statement | method §2; mutation split and failure proof §4, G8 |
-| Red for the right reason, by script; re-proven in CI per commit | method §2; G7, G10 |
-| Commit unit = one statement, never a failing commit | method §2 |
-| Trace by results, statement hash, no skip/only/todo | method §2; G6 |
-| PRD first, owner-approved; two-way PRD-statement trace | method §2 steps 0 and 7; G6 |
-| Protected categories TIER/DEID/AUD/REF, owner-only, never below a system a spec was derived from | method §3 |
-| Negative test for every protected statement | method §3; G6 |
-| Security review at protected specs and boundary steps; findings block | method §3 |
-| Protected files: mutation break = 100, equivalents need the owner | method §3; G8 |
-| One coverage rule: 95 % of changed lines | method §4; G4 |
-| Every changed file must appear in the coverage report | method §4; G4 |
-| "Can this test fail?" review; a test with no assertion fails lint | method §4 |
-| Mutation at step boundaries; per-language gateability | method §4; G8 |
-| Equivalent mutants carry a reason on the line | method §4; G8 |
-| KISS and DRY checks (second caller, requested setting, complexity, smaller diff, new dependency, duplication, one source) | method §5 |
-| Component interface exempt from second caller; internals not | method §5 |
-| No check fails open: canary, scanned-something, exit codes, could-not-check blocks | method §6; G1 |
-| Each wrapper's own tests show it refusing | method §6; G1 |
-| Component repo threshold; folder with an import check until then | method §7 |
-| Example SvelteDT, repo `sveltedt`, npm package `@hniedner/sveltedt` | method §7 |
-| Semver, 0.x then 1.0, generated changelog, tags | method §7 |
-| Local link in development, published pin on main and releases | method §7; G5 |
-| Rust components ship prebuilt; release target matrix | method §7; G10 |
-| Library-first one-page evaluation; probe beats README; fetched practice before a non-trivial decision | method §8 |
-| Synthetic data only, reserved identifier shape, checked | method §9; G11 |
-| Secret scan before every push and in CI | method §9; G2, G10 |
-| Private word list before every push, local only, allowlist for the owner's name | method §9; G3, G11 |
-| No back-references; commits use the owner-chosen project address only | method §9; G11 |
-| A pushed leak counts as published: rotate | method §9 |
-| Supply chain: frozen installs, scripts off, dependency review, SECURITY.md, approval for all external contributors, sign-off decision | method §9; G11 |
-| Dependabot: every ecosystem, groups, cooldown, security updates on, no auto-merge | method §9, §10; G11, G13 |
-| Actions pinned by full SHA, enforced by repo setting, kept current by Dependabot | method §9; G10, G13 |
-| Trusted publishing with provenance (npm; PyPI, crates.io where used); owner approves each release | method §1, §7; G10 |
-| CodeQL default setup, extended suite; Scorecard published | method §9, §10; G10, G13 |
-| Main ruleset (PR, required checks, no force push or deletion, merge commits only, no linear history) and CODEOWNERS | method §10; G11, G13 |
-| Local gate first, one command | method §10; G9 |
-| Hooks installed by setup and verified by the gate | method §10; G9 |
-| Gate record not forgeable: CI `gate` check required on main; a missing check is could-not-check | method §10; G9, G13 |
-| CI on in every repo from the first workflow; workflows, matrix rule, cache, concurrency, artifacts, least privilege; mutation jobs on Linux | method §10; G10, G8 |
-| Each repo set up identically by one fail-closed script with read-back | method §6, §10; G13 |
-| Review against the method; finding = severity by impact, rule, trigger; merge commits | method §10 |
-| Rust criteria and costs | method §11 |
-| Cost: 60-120 min per statement, inferred; measured from the first slice | method §12 |
-| Report only what was measured; no reversal without the owner; raise a rule that is being fought | method §13 |
 
 ## G13. Repository setup checklist
 

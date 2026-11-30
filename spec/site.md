@@ -4,7 +4,6 @@
   served by a TypeScript server on Node that uses only `node:http` (PRD section 5.3).
 - **Status:** parts 1 to 7 of the site spec. Later parts add their statements to this file; the trace at the end says
   which requirements the statements so far cover.
-- Field names: no
 - **Scope:** part 1: serving the built site to `GET` requests, the site's imports of SvelteDT, and the list page that
   shows the table with a fixed list of rows. Part 2: the strict policy on the site (the header, SRV-02; the listener,
   the canary page, no inline bootstrap, no violation on any page of the build). Part 3: the site server's start
