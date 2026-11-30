@@ -4,7 +4,6 @@
   pager (section 8).
 - **Status:** the first two groups of statements of the component spec. Later groups add their statements to this file;
   the trace at the end says which requirements the statements so far cover.
-- Field names: no
 - **Scope:** the statements a read-only table needs: rows in the given order with text or snippet cells, the
   loading, failed, empty and busy states, the invalid-input alert, the `heading` and `actions` snippets, the words as
   props, the APG table pattern, no global footprint, and theming by prefixed tokens; the strict-policy rules for

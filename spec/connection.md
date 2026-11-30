@@ -5,7 +5,6 @@
   server-side protocol (PRD-B20).
 - **Status:** part 1 of the helper's spec. Later parts add their statements to this file; the trace at the end says
   which requirements the statements so far cover.
-- Field names: no
 - **Scope:** part 1: the request the helper sends (its keys, its three forms, the query's sort, filters, search,
   offset and limit, `draw`), the return to the first page and "Reset table", the answer it maps and the answers it
   refuses, `onerror`, dropping a superseded answer, aborting a superseded or unmounted request, `busy` and `loading`,

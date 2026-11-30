@@ -5,7 +5,6 @@
   5.3, PRD-W8).
 - **Status:** part 1 of the package spec. Later parts add their statements to this file; the trace at the end says
   which requirements the statements so far cover.
-- Field names: no
 - **Scope:** part 1: the root export of the packed package, what the tarball holds and its licence files (PRD-K2,
   PRD-L1), and the consumer project's install, peer check, type check, stylesheet import, server rendering,
   hydration, server HTML and policy header (PRD-K2, PRD-K4, PRD-T3, PRD-W8, part of PRD-S1). The server-rendered
