@@ -30,8 +30,10 @@
     bind:this={toggle}
     aria-expanded={open}
     aria-controls="advanced-search"
-    onclick={() => (open = !open)}>Advanced search</button
-  >{/snippet}
+    onclick={() => (open = !open)}
+  >
+    Advanced search
+  </button>{/snippet}
 
 {#snippet panels()}<div
     id="advanced-search"
