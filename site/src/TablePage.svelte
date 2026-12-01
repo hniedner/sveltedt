@@ -57,11 +57,12 @@
   );
 </script>
 
-{#snippet open({ row }: { row: Item })}<a href={`#${row.id}`}>Open {row.name}</a
-  >{/snippet}
-{#snippet edit({ row }: { row: Item })}<a href={`#${row.id}-edit`}
-    >Edit {row.name}</a
-  >{/snippet}
+{#snippet open({ row }: { row: Item })}<a href={`#${row.id}`}>
+    Open {row.name}
+  </a>{/snippet}
+{#snippet edit({ row }: { row: Item })}<a href={`#${row.id}-edit`}>
+    Edit {row.name}
+  </a>{/snippet}
 {#snippet heading()}<h1><a href="#all">All orders</a></h1>{/snippet}
 {#snippet actions()}<button type="button">Export</button>{/snippet}
 {#snippet panel()}<div>

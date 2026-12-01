@@ -40,11 +40,11 @@
          its arguments: their number is checked by the types, not here). `columns` stays one derived array, so the
          identity holds only while no input of it changes -->
 
-    <span
-      >{rows.includes(row) && column === columns[1]
+    <span>
+      {rows.includes(row) && column === columns[1]
         ? "given row and column"
-        : "another row or column"}</span
-    >
+        : "another row or column"}
+    </span>
   {/if}
 {/snippet}
 

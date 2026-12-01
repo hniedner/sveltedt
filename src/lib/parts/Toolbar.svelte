@@ -39,8 +39,10 @@
     aria-label={words.clearFilter(badge.text)}
     onclick={() =>
       // Stryker disable next-line OptionalChaining: unreachable fallback, a badge exists only with an onclearfilter (FILT-32)
-      onclearfilter?.({ id: badge.id })}>{badge.text}</button
+      onclearfilter?.({ id: badge.id })}
   >
+    {badge.text}
+  </button>
 {/each}
 {@render criteria?.()}
 {#if badgeList.length > 0}
@@ -48,14 +50,18 @@
     type="button"
     onclick={() =>
       // Stryker disable next-line OptionalChaining: unreachable fallback, the table has an onclearfilters (FILT-32)
-      onclearfilters?.()}>{words.clearFilters}</button
+      onclearfilters?.()}
   >
+    {words.clearFilters}
+  </button>
 {/if}
 {#if resetShown(fault, columns, onreset)}
   <button
     type="button"
     onclick={() =>
       // Stryker disable next-line OptionalChaining: unreachable fallback, the button shows only with an onreset (FILT-30)
-      onreset?.()}>{words.reset}</button
+      onreset?.()}
   >
+    {words.reset}
+  </button>
 {/if}
