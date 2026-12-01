@@ -72,7 +72,7 @@ function mount(props: Partial<DataTableProps<Item>> = {}) {
 const header = (name: string): HTMLElement =>
   screen.getByRole("columnheader", { name: new RegExp(name) });
 
-// @spec("FILT-29", "8587799c")
+// @spec("FILT-29")
 describe("FILT-29", () => {
   it("shows one button named Filter Name in the Name header cell", () => {
     mount();
@@ -105,7 +105,7 @@ const BETA = "Name: contains “Beta”";
 const badgeButtons = (): HTMLElement[] =>
   screen.queryAllByRole("button", { name: /^Clear filter/ });
 
-// @spec("FILT-08", "a23f1fef")
+// @spec("FILT-08")
 describe("FILT-08", () => {
   it("shows one button with the words visible and the same words in its name for an applied text", () => {
     mount({
@@ -150,7 +150,7 @@ const CLEAR_ALL = "Clear column filters";
 const clearAll = (): HTMLElement[] =>
   screen.queryAllByRole("button", { name: CLEAR_ALL });
 
-// @spec("FILT-10", "d4f0090f")
+// @spec("FILT-10")
 describe("FILT-10", () => {
   it.each<[string, Partial<DataTableProps<Item>>, number]>([
     ["no filter", { filters: {} }, 0],
@@ -187,7 +187,7 @@ const RESET = "Reset table";
 const resetButtons = (): HTMLElement[] =>
   screen.queryAllByRole("button", { name: RESET });
 
-// @spec("FILT-30", "a6569b8a")
+// @spec("FILT-30")
 describe("FILT-30", () => {
   const sortableCode = column("code", "Code", { sortable: ["asc", "desc"] });
   it.each<[string, Partial<DataTableProps<Item>>, number]>([
@@ -248,7 +248,7 @@ describe("FILT-30", () => {
   });
 });
 
-// @spec("FILT-33", "a156afc8")
+// @spec("FILT-33")
 describe("FILT-33", () => {
   // The six words of FILT-33 in another language, each shown by the statement of its row
   const foreign: Pick<
@@ -306,7 +306,7 @@ describe("FILT-33", () => {
   });
 });
 
-// @spec("FILT-31", "51ec3cfb")
+// @spec("FILT-31")
 describe("FILT-31", () => {
   // The buttons and the region in document order, up to the region: badges by their words, the rest by their text
   const order = (container: HTMLElement): string[] => {
@@ -377,7 +377,7 @@ describe("FILT-31", () => {
   );
 });
 
-// @spec("EXP-04", "c3a8a4be")
+// @spec("EXP-04")
 describe("EXP-04", () => {
   // The buttons before the status region, by their text, then the status region
   const order = (container: HTMLElement): string[] => {
@@ -440,7 +440,7 @@ describe("EXP-04", () => {
   );
 });
 
-// @spec("EXP-06", "ac5aa681")
+// @spec("EXP-06")
 describe("EXP-06", () => {
   it("renders the panels by the same elements through the alert, a load, a failure, a busy and a stopped state and back", async () => {
     const beta = { name: { kind: "text", text: "Beta" } } as const;
@@ -464,7 +464,7 @@ describe("EXP-06", () => {
   });
 });
 
-// @spec("FILT-26", "58072d25")
+// @spec("FILT-26")
 describe("FILT-26", () => {
   it("emits onreset once with no argument on a press, and calls neither onsort nor onclearfilters", async () => {
     const onreset = vi.fn();
@@ -481,7 +481,7 @@ describe("FILT-26", () => {
   });
 });
 
-// @spec("FILT-25", "55955f9d")
+// @spec("FILT-25")
 describe("FILT-25", () => {
   it("emits onclearfilters once with no argument on a press, and calls no other handler", async () => {
     const { onclearfilters, onclearfilter, onfilter, onsort } = mount({
@@ -499,7 +499,7 @@ describe("FILT-25", () => {
   });
 });
 
-// @spec("FILT-09", "48cff703")
+// @spec("FILT-09")
 describe("FILT-09", () => {
   it("emits onclearfilter once with the column id on a badge press, and calls no other handler", async () => {
     const { onclearfilter, onfilter, onclearfilters, onsort } = mount({
@@ -529,7 +529,7 @@ describe("FILT-09", () => {
   });
 });
 
-// @spec("FILT-22", "dcf9ee27")
+// @spec("FILT-22")
 describe("FILT-22", () => {
   const withEmptyOption = column("status", "Status", {
     filter: {

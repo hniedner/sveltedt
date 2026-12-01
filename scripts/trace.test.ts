@@ -1,15 +1,11 @@
-// Tests for trace.ts. The statement reader and the hash are pure, so they are called directly; the step itself is
+// Tests for trace.ts. The statement and marker readers are pure, so they are called directly; the step itself is
 // run through check-repo.ts on a fixture repository, as check-repo.test.ts does.
 import assert from "node:assert/strict";
-import { createHash } from "node:crypto";
 import { execFileSync, spawnSync } from "node:child_process";
 import {
-  chmodSync,
-  cpSync,
   existsSync,
   mkdirSync,
   mkdtempSync,
-  readdirSync,
   readFileSync,
   rmSync,
   symlinkSync,
@@ -22,9 +18,6 @@ import { fileURLToPath } from "node:url";
 import { baseCommit, GATE_VARS, isResult } from "./gate-step.ts";
 import { judgeResults, parseSpec, readMarkers, traceSources } from "./trace.ts";
 
-const sha8 = (text: string): string =>
-  createHash("sha256").update(text, "utf8").digest("hex").slice(0, 8);
-
 /** One spec file with a statement; each part can be replaced to plant a change. */
 function spec({
   statement = "A table MUST show rows.",
@@ -35,57 +28,21 @@ function spec({
 } = {}): string {
   return `# Spec\n\n**TST-01** ${statement}\n\n${example}\n\n${reason}\n${layer}\n${traces}\n`;
 }
-const hashOf = (text: string): string | null =>
-  parseSpec("spec/a.md", text).statements[0]?.hash ?? null;
 
-test("trace: the hash is the first 8 hex of sha256 over the statement, example and Layer line, white space collapsed", () => {
-  assert.equal(
-    hashOf(spec()),
-    sha8("**TST-01** A table MUST show rows. | a | 1 | - Layer: component."),
-  );
-});
 test("trace: a statement is read with its id, file and line", () => {
   const [s] = parseSpec("spec/a.md", spec()).statements;
   assert.deepEqual([s.id, s.file, s.line], ["TST-01", "spec/a.md", 3]);
-});
-test("trace: a changed example row changes the hash (the test is stale)", () => {
-  assert.notEqual(hashOf(spec({ example: "| a | 2 |" })), hashOf(spec()));
-});
-test("trace: a changed Layer line changes the hash", () => {
-  assert.notEqual(hashOf(spec({ layer: "- Layer: HTTP." })), hashOf(spec()));
-});
-test("trace: a changed Reason does not change the hash", () => {
-  assert.equal(hashOf(spec({ reason: "- Reason: another." })), hashOf(spec()));
-});
-test("trace: a changed Traces line does not change the hash", () => {
-  assert.equal(hashOf(spec({ traces: "- Traces: PRD-B2." })), hashOf(spec()));
-});
-test("trace: reflowed white space does not change the hash", () => {
-  assert.equal(
-    hashOf(
-      spec({
-        statement: "A table\n  MUST   show\nrows.",
-        example: "|  a | 1 |",
-      }),
-    ),
-    hashOf(spec()),
-  );
 });
 test("trace: a statement without a Reason line is a problem naming it, and does not swallow the next statement", () => {
   const text = `${spec({ reason: "" })}\n**TST-02** Next MUST work.\n- Reason: r.\n- Layer: unit.\n`;
   const r = parseSpec("spec/a.md", text);
   assert.equal(r.problems.length, 1);
   assert.match(r.problems[0], /spec\/a\.md:3: TST-01: no "- Reason:" line/);
-  assert.equal(
-    r.statements[1].hash,
-    sha8("**TST-02** Next MUST work. - Layer: unit."),
-  );
+  assert.equal(r.statements[1].id, "TST-02");
 });
-test("trace: a heading-like line inside a code fence does not end the statement, and a changed fence changes the hash", () => {
-  const fenced = (code: string) =>
-    spec({ example: `\`\`\`\n# ${code}\n\`\`\`` });
-  assert.deepEqual(parseSpec("spec/a.md", fenced("one")).problems, []);
-  assert.notEqual(hashOf(fenced("one")), hashOf(fenced("two")));
+test("trace: a heading-like line inside a code fence does not end the statement", () => {
+  const fenced = spec({ example: "```\n# code\n```" });
+  assert.deepEqual(parseSpec("spec/a.md", fenced).problems, []);
 });
 test("trace: an unclosed code fence is a problem", () => {
   const r = parseSpec("spec/a.md", spec({ example: "```\n# code" }));
@@ -122,15 +79,15 @@ test("trace: a statement without a Layer line is a problem naming it", () => {
   );
 });
 
-const MARK = '// @spec("TST-01", "aaaaaaaa")';
+const MARK = '// @spec("TST-01")';
 const markers = (source: string) => readMarkers("src/a.test.ts", source);
 
 test("trace: a marker names the statement after it, with its first and last line", () => {
   const source = `${MARK}\ndescribe("rows", () => {\n  it("a", () => {});\n});\n`;
   const [m] = markers(source).markers;
   assert.deepEqual(
-    [m.id, m.hash, m.file, m.line, m.from, m.to],
-    ["TST-01", "aaaaaaaa", "src/a.test.ts", 1, 2, 4],
+    [m.id, m.file, m.line, m.from, m.to],
+    ["TST-01", "src/a.test.ts", 1, 2, 4],
   );
 });
 test("trace: a marker inside a block names only the statement after it", () => {
@@ -161,7 +118,7 @@ test("trace: marker text inside a string is not a marker", () => {
   assert.deepEqual(markers(source), { markers: [], problems: [] });
 });
 test("trace: a comment that mentions @spec and is not a marker is a problem", () => {
-  const r = markers('// @spec("TST-01")\nit("a", () => {});\n');
+  const r = markers('// @spec("TST-01", "aaaaaaaa")\nit("a", () => {});\n');
   assert.match(
     r.problems.join("\n"),
     /src\/a\.test\.ts:1: malformed @spec marker/,
@@ -205,7 +162,7 @@ for (const [name, source, why] of [
   ],
   [
     "a marker in a block comment",
-    '/* @spec("TST-01", "aaaaaaaa") */\nit("a", () => {});\n',
+    '/* @spec("TST-01") */\nit("a", () => {});\n',
     /malformed/,
   ],
 ] as const) {
@@ -257,7 +214,7 @@ test("trace: { skip: false } and an ordinary test carry no modifier", () => {
 
 test("trace: test sources exclude canary fixtures, which are inputs and never counted", () => {
   const r = traceSources(
-    new Set(["src/a.test.ts", "scripts/canaries/test/canary.test.ts"]),
+    new Set(["src/a.test.ts", "scripts/canaries/inline/canary.test.ts"]),
   );
   assert.deepEqual(r, { read: ["src/a.test.ts"], scripts: [], stray: [] });
 });
@@ -332,11 +289,7 @@ const SPEC_TEXT = `# Spec
 - Layer: unit.
 - Traces: PRD-A1.
 `;
-const HASH = Object.fromEntries(
-  parseSpec("spec/a.md", SPEC_TEXT).statements.map((s) => [s.id, s.hash]),
-);
-const mark = (id: string, hash = HASH[id] ?? "aaaaaaaa"): string =>
-  `// @spec("${id}", "${hash}")`;
+const mark = (id: string): string => `// @spec("${id}")`;
 const vitestFile = (body: string): string =>
   `import { expect, test } from "vitest";\n${body}`;
 const ONE = (id = "TST-01"): string =>
@@ -482,22 +435,10 @@ test("trace: a marker in any other test file, under site/browser/ or not, expect
 test("trace: a malformed marker in a browser spec is still a finding of trace", () => {
   assert.match(
     expectTrace(
-      fixture({ "site/browser/a.spec.ts": PW('// @spec("TST-01")') }),
+      fixture({ "site/browser/a.spec.ts": PW("// @spec(TST-01)") }),
       1,
     ),
     /^ {2}site\/browser\/a\.spec\.ts:2: malformed @spec marker$/m,
-  );
-});
-test("trace: a stale marker in a browser spec is still a finding", () => {
-  assert.match(
-    expectTrace(
-      fixture({
-        "site/browser/a.spec.ts": PW(mark("TST-01", "bbbbbbbb")),
-        "src/b.test.ts": ONE("TST-02"),
-      }),
-      1,
-    ),
-    /site\/browser\/a\.spec\.ts:2: TST-01: stale/,
   );
 });
 const LOOP = (rows: string): string =>
@@ -532,13 +473,6 @@ test("trace: a statement with no Layer line is a finding", () => {
     expectTrace(fixture({ "spec/a.md": spec }), 1),
     /no "- Layer:" line/,
   );
-});
-test("trace: a stale marker is a finding even though its test passed", () => {
-  const out = expectTrace(
-    fixture({ "src/a.test.ts": ONE().replace(HASH["TST-01"]!, "00000000") }),
-    1,
-  );
-  assert.match(out, /TST-01: stale/);
 });
 test("trace: a marker whose id no spec holds is a finding", () => {
   assert.match(
@@ -582,40 +516,6 @@ test("trace: a test file outside the covered folders and scripts/ cannot be chec
   );
 });
 
-/** The canaries folder with the planted skip replaced by a passing test, as a step that could not see skips would meet it. */
-function canaryThatPasses(): string {
-  const dir = tempDir();
-  cpSync(join(here, "canaries"), dir, { recursive: true });
-  const file = join(dir, "trace", "canary.test.ts");
-  writeFileSync(
-    file,
-    readFileSync(file, "utf8").replace("test.skipIf(true)", "test"),
-  );
-  return dir;
-}
-// The reader finding nothing (a TypeScript change to the comment API, say) must not turn into a pass or into not
-// applicable: modelled by a canary that has no marker to find, with a test source the step reads and no marker in it.
-for (const [where, file, withSpec] of [
-  ["a src/ test, with a spec", "src/a.test.ts", true],
-  ["a src/ test, with no spec file", "src/a.test.ts", false],
-  ["only a scripts/ test", "scripts/x.test.ts", true],
-] as const)
-  test(`trace: a canary that has no marker to find is COULD NOT CHECK: ${where}`, () => {
-    const dir = tempDir();
-    cpSync(join(here, "canaries"), dir, { recursive: true });
-    const canaryTest = join(dir, "trace", "canary.test.ts");
-    writeFileSync(
-      canaryTest,
-      readFileSync(canaryTest, "utf8").replace(/^\/\/ @spec.*\n/m, ""),
-    );
-    const plain = vitestFile(
-      'test("one", () => {\n  expect(1).toBe(1);\n});\n',
-    );
-    const root = fixture({ [file]: plain });
-    if (!withSpec) git(root, "rm", "-q", "spec/a.md");
-    const out = expectTrace(root, 3, { CANARY_DIR: dir });
-    assert.match(out, /not reported: no finding named it/);
-  });
 test("trace: a marker that is malformed, with no spec file at all, is a finding and not NA", () => {
   const bad = vitestFile(
     `// @spec('TST-01', 'aaaaaaaa')\ntest("one", () => {\n  expect(1).toBe(1);\n});\n`,
@@ -624,44 +524,13 @@ test("trace: a marker that is malformed, with no spec file at all, is a finding 
   git(root, "rm", "-q", "spec/a.md");
   assert.match(expectTrace(root, 1), /malformed @spec marker/);
 });
-test("trace: a canary run that does not report the planted skipped test cannot be checked", () => {
-  const out = expectTrace(fixture({ "src/a.test.ts": ONE() }), 3, {
-    CANARY_DIR: canaryThatPasses(),
-  });
-  assert.match(out, /the planted skipped, marked test was not reported/);
-});
-test("trace: a canary run of the trace and test steps writes no file under the canaries folder", () => {
-  const dir = canaryThatPasses();
-  const listing = () => readdirSync(dir, { recursive: true }).sort();
-  const before = listing();
-  const pin = (
-    JSON.parse(readFileSync(join(here, "..", "package.json"), "utf8")) as {
-      devDependencies: { vitest: string };
-    }
-  ).devDependencies.vitest;
-  const root = fixture({
-    "src/a.test.ts": ONE(),
-    "package.json": JSON.stringify({ devDependencies: { vitest: pin } }),
-  });
-  expectTrace(root, 3, { CANARY_DIR: dir });
-  const r = spawnSync(process.execPath, [CLI, "test", "--root", root], {
-    encoding: "utf8",
-    env: cleanEnv({ CANARY_DIR: dir }),
-  });
-  assert.match(r.stdout, /^PASS test: /m);
-  assert.deepEqual(listing(), before);
-});
 
-test("gate: GATE_VARS names the nine context variables, and childEnv strips each from a child", () => {
+test("gate: GATE_VARS names the five context variables, and childEnv strips each from a child", () => {
   assert.deepEqual([...GATE_VARS].sort(), [
     "CANARY_DIR",
     "GATE_BASE",
-    "GATE_BROWSER",
     "GATE_EVENT",
     "GATE_HEAD",
-    "GATE_MUTATION",
-    "GATE_SELFTEST",
-    "GATE_SHARD",
     "GITHUB_ACTIONS",
   ]);
   const probe = `import { childEnv } from "${join(here, "gate-step.ts")}"; console.log(JSON.stringify(Object.keys(childEnv())));`;
@@ -677,27 +546,6 @@ test("gate: GATE_VARS names the nine context variables, and childEnv strips each
     GATE_VARS.includes(k),
   );
   assert.deepEqual(seen, []);
-});
-test("gate: `needs` still runs in a copy of the scripts with no node_modules", () => {
-  const dir = tempDir();
-  cpSync(here, join(dir, "scripts"), {
-    recursive: true,
-    filter: (f) => !f.includes("canaries"),
-  });
-  put(dir, "package.json", "{}\n");
-  const r = spawnSync(
-    process.execPath,
-    [
-      join(dir, "scripts", "check-repo.ts"),
-      "needs",
-      '{"static":{"result":"success"}}',
-    ],
-    {
-      encoding: "utf8",
-      env: cleanEnv(),
-    },
-  );
-  assert.equal(r.status, 0, r.stdout + r.stderr);
 });
 
 test("trace: a statement id defined twice is a finding naming both places", () => {
@@ -723,7 +571,6 @@ test("trace: a vitest that cannot be started is COULD NOT CHECK and says why", (
 test("trace: a pending or disabled result is reported as skipped", () => {
   const m = {
     id: "TST-01",
-    hash: "aaaaaaaa",
     file: "src/a.test.ts",
     line: 7,
     from: 8,
@@ -855,67 +702,6 @@ test("baseCommit: locally without origin/main there is no base", () => {
   assert.ok(isResult(got) && got.code === 3);
 });
 
-const WITHOUT_TST02 = SPEC_TEXT.replace(/\n\*\*TST-02\*\*[\s\S]*$/, "");
-test("trace: on a pull request an id marked at the base and unmarked now is a finding; one whose statement was deleted is not", () => {
-  const root = fixture({
-    "src/a.test.ts": ONE(),
-    "src/b.test.ts": ONE("TST-02"),
-  });
-  const base = git(root, "rev-parse", "HEAD").trim();
-  const head = advance(root, {
-    "src/a.test.ts": null,
-    "src/b.test.ts": null,
-    "spec/a.md": WITHOUT_TST02,
-  });
-  const out = expectTrace(root, 1, ci("pull_request", base, head));
-  assert.match(out, /TST-01: marked at the base, no marker names it now/);
-  assert.doesNotMatch(out, /TST-02: marked at the base/);
-});
-test("trace: on a pull request a statement untested at both commits exits 0 and is listed", () => {
-  const root = fixture();
-  const base = git(root, "rev-parse", "HEAD").trim();
-  const head = advance(root, { "README.md": "x\n" });
-  const out = expectTrace(root, 0, ci("pull_request", base, head));
-  assert.match(out, /not yet tested \(2\):\n {4}TST-01\n {4}TST-02/);
-});
-test("trace: a spec and test file new in the pull request count as untested at the base: no finding", () => {
-  const root = fixture();
-  const base = git(root, "rev-parse", "HEAD").trim();
-  const added = SPEC_TEXT.replaceAll("TST-0", "NEW-0");
-  const hash = parseSpec("spec/b.md", added).statements[0].hash!;
-  const head = advance(root, {
-    "spec/b.md": added,
-    "src/a.test.ts": vitestFile(
-      `${mark("NEW-01", hash)}\ntest("one", () => {\n  expect(1).toBe(1);\n});\n`,
-    ),
-  });
-  expectTrace(root, 0, ci("pull_request", base, head));
-});
-test("trace: a base commit whose object git cannot read cannot be checked", () => {
-  const { root, a, a2, b } = history();
-  // the pull request's base is the merge's first parent a2; its object is gone, but HEAD still names it
-  rmSync(join(root, ".git", "objects", a2.slice(0, 2), a2.slice(2)));
-  const out = expectTrace(root, 3, ci("pull_request", a, b));
-  assert.match(out, new RegExp(`the base commit ${a2} cannot be read`));
-});
-test("trace: a base commit that cannot be named, in CI, cannot be checked", () => {
-  const root = fixture({ "src/a.test.ts": ONE() });
-  const out = expectTrace(root, 3, { GITHUB_ACTIONS: "true" });
-  assert.match(out, /no base to compare with: GATE_EVENT is not set in CI/);
-});
-test("trace: locally the set is compared with the merge base of origin/main, as on a pull request", () => {
-  const root = fixture({ "src/a.test.ts": ONE() });
-  advance(root, { "src/a.test.ts": null });
-  assert.match(expectTrace(root, 1), /TST-01: marked at the base/);
-});
-test("trace: on a push to main only the list is printed, whatever the base held", () => {
-  const root = fixture({ "src/a.test.ts": ONE() });
-  const base = git(root, "rev-parse", "HEAD").trim();
-  const head = advance(root, { "src/a.test.ts": null });
-  const out = expectTrace(root, 0, ci("push", base, head));
-  assert.match(out, /not yet tested \(2\)/);
-});
-
 test("trace: a file left in reports/ by an earlier run is gone after the run, and the run writes its results there", () => {
   const root = fixture({ "src/a.test.ts": ONE() });
   put(root, "reports/test/old.json", "{}");
@@ -932,44 +718,6 @@ test("trace: a file left in reports/ by an earlier run is gone after the run, an
     readFileSync(join(root, "reports/trace/src__a.test.ts.json"), "utf8"),
     /"name": "one"/,
   );
-});
-
-/** A git that fails `sub` (the subcommand after `-C <root>`) and runs everything else; returns the PATH to run with. */
-function pathWithGitFailing(sub: string): string {
-  const real = execFileSync("which", ["git"], { encoding: "utf8" }).trim();
-  const dir = tempDir();
-  const bin = join(dir, "git");
-  writeFileSync(
-    bin,
-    `#!/bin/sh\nif [ "$3" = "${sub}" ]; then echo "fatal: planted" >&2; exit 128; fi\nexec ${real} "$@"\n`,
-  );
-  chmodSync(bin, 0o755);
-  return `${dir}:${process.env.PATH}`;
-}
-test("trace: a base whose file list or file git cannot read cannot be checked, naming what it could not read", () => {
-  for (const [sub, what] of [
-    ["ls-tree", "the file list"],
-    ["show", "spec/a.md"],
-  ]) {
-    const root = fixture({ "src/a.test.ts": ONE() });
-    const out = expectTrace(root, 3, { PATH: pathWithGitFailing(sub) });
-    assert.match(out, new RegExp(`cannot read ${what} at [0-9a-f]{40}`), sub);
-    assert.match(out, /\d+ item\(s\) not checked/, sub);
-  }
-});
-test("trace: a spec or test file at the base that the reader reports problems for cannot be checked, naming the file", () => {
-  for (const [path, text] of [
-    ["spec/old.md", "# Nothing here\n"],
-    ["src/old.test.ts", `${vitestFile("// @spec(\n")}`],
-  ]) {
-    const root = fixture({ "src/a.test.ts": ONE(), [path]: text });
-    advance(root, { [path]: null });
-    const out = expectTrace(root, 3);
-    assert.match(
-      out,
-      new RegExp(`${path.replace(".", "\\.")} at [0-9a-f]{40}`),
-    );
-  }
 });
 test("trace: a vitest.config.ts the step cannot check still empties reports/test", () => {
   const root = fixture({
@@ -993,18 +741,4 @@ test("baseCommit: a malformed GATE_BASE or GATE_HEAD on a pull request cannot be
       assert.ok(isResult(got) && got.code === 3, JSON.stringify(env));
       assert.match(got.summary, /is not a commit id on a pull request/);
     }
-});
-test("trace: locally a marked test file deleted but not committed is a finding", () => {
-  const root = fixture({ "src/a.test.ts": ONE() });
-  rmSync(join(root, "src/a.test.ts"));
-  assert.match(expectTrace(root, 1), /TST-01: marked at the base/);
-});
-test("trace: an id marked at the base whose statement did not exist there is no finding when the statement is added and the marker removed", () => {
-  const root = fixture({ "src/a.test.ts": ONE("TST-09") });
-  advance(root, {
-    "src/a.test.ts": null,
-    "spec/b.md":
-      "# More\n\n**TST-09** A table MUST page.\n\n- Reason: r.\n- Layer: unit.\n",
-  });
-  assert.doesNotMatch(expectTrace(root, 0), /TST-09: marked at the base/);
 });

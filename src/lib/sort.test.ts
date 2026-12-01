@@ -77,7 +77,7 @@ function mount(props: Partial<DataTableProps<Item>> = {}) {
 const sortButton = (label: string): HTMLElement =>
   screen.getByRole("button", { name: label });
 
-// @spec("SORT-10", "34feca0a")
+// @spec("SORT-10")
 describe("SORT-10", () => {
   it("shows one sort button in the header cell of the sortable column Name and none in Note's", () => {
     mount({ columns: [name, note] });
@@ -90,7 +90,7 @@ describe("SORT-10", () => {
     expect(within(noteHeader).queryAllByRole("button")).toEqual([]);
   });
 });
-// @spec("SORT-28", "e83715a4")
+// @spec("SORT-28")
 describe("SORT-28", () => {
   const sentence = "Column names that are buttons sort the table.";
   const caption = (): HTMLElement =>
@@ -127,7 +127,7 @@ describe("SORT-28", () => {
     );
   });
 });
-// @spec("SORT-01", "83f710c0")
+// @spec("SORT-01")
 describe("SORT-01", () => {
   it.each([
     ["", "name asc"],
@@ -202,7 +202,7 @@ describe("SORT-02, Shift+click rows", () => {
 });
 // What Firefox does for Shift+Enter and Shift+Space: a keydown with Shift, then a click with no pointer (detail 0)
 // and no shiftKey. The order is [code asc]: with Shift Name joins it, without Shift Name replaces it.
-// @spec("SORT-02", "71005ae9")
+// @spec("SORT-02")
 describe("SORT-02, key-click rows", () => {
   const withShift = [order("code asc, name asc")];
   const withoutShift = [order("name asc")];
@@ -268,7 +268,7 @@ describe("SORT-03, click row", () => {
     expect(onsort).toHaveBeenCalledTimes(1);
   });
 });
-// @spec("SORT-04", "a2edd1fa")
+// @spec("SORT-04")
 describe("SORT-04", () => {
   it.each<[Directions, string, boolean, string]>([
     [["desc"], "", false, "date desc"],
@@ -288,7 +288,7 @@ describe("SORT-04", () => {
     },
   );
 });
-// @spec("SORT-12", "e17aab59")
+// @spec("SORT-12")
 describe("SORT-12", () => {
   it.each([
     ["", "Name", false],
@@ -304,7 +304,7 @@ describe("SORT-12", () => {
     },
   );
 });
-// @spec("SORT-14", "0b194844")
+// @spec("SORT-14")
 describe("SORT-14", () => {
   it("renders the rows in the order given while sort is [name asc]", () => {
     mount({
@@ -324,7 +324,7 @@ describe("SORT-14", () => {
     ).toEqual(["Gamma", "Alpha", "Beta"]);
   });
 });
-// @spec("A11Y-03", "dcf0b4e7")
+// @spec("A11Y-03")
 describe("A11Y-03", () => {
   it.each([
     ["code asc, name desc", "ascending", null],
@@ -342,7 +342,7 @@ describe("A11Y-03", () => {
     },
   );
 });
-// @spec("SORT-09", "f47e537e")
+// @spec("SORT-09")
 describe("SORT-09", () => {
   it.each(["", "name asc", "code asc, name desc"])(
     "names the Name button by its label alone, with no aria-label, with the order [%s]",
@@ -370,7 +370,7 @@ function hiddenContent(header: Element, rank: string | null): string[] {
   );
 }
 
-// @spec("SORT-13", "9454f958")
+// @spec("SORT-13")
 describe("SORT-13", () => {
   it.each([
     ["name asc", "name desc", null],
@@ -409,7 +409,7 @@ const ranks = (): string[][] =>
         .filter((text) => /^\d+$/.test(text)),
     );
 
-// @spec("SORT-05", "a6a7074f")
+// @spec("SORT-05")
 describe("SORT-05", () => {
   it("shows nothing but the arrow in the header of a lone sorted column", () => {
     mount({ sort: order("name desc") });
@@ -435,7 +435,7 @@ describe("SORT-05", () => {
 const HINT =
   "Shift+click, Shift+Enter or Shift+Space adds this column to the sort.";
 
-// @spec("SORT-06", "9e99f312")
+// @spec("SORT-06")
 describe("SORT-06", () => {
   it.each([
     ["name asc", `sorted ascending. ${HINT}`],
@@ -505,7 +505,7 @@ const sortFaults: [keyof typeof SORT_ALERTS, Partial<DataTableProps<Item>>][] =
 
 // A column's sortable with no direction is a type error, as well as SORT-15's alert at run time
 expectTypeOf<readonly []>().not.toExtend<Directions>();
-// @spec("SORT-15", "c4bf5485")
+// @spec("SORT-15")
 describe("SORT-15", () => {
   it.each(sortFaults)(
     "shows only the fixed alert, no table, and logs the code %s",
@@ -636,7 +636,7 @@ describe("SORT-15", () => {
     ]);
   });
 });
-// @spec("SORT-16", "79a0cfe2")
+// @spec("SORT-16")
 describe("SORT-16", () => {
   it.each<[Partial<DataTableProps<Item>>, keyof typeof SORT_ALERTS, string[]]>([
     [{ sort: order("col-z3 asc") }, "sortColumnUnknown", ["col-z3"]],
@@ -674,7 +674,7 @@ function sortWords(text?: string) {
   };
 }
 
-// @spec("SORT-17", "7d8220b7")
+// @spec("SORT-17")
 describe("SORT-17", () => {
   const english = [
     "Column names that are buttons",
@@ -724,7 +724,7 @@ describe("SORT-17", () => {
     },
   );
 });
-// @spec("SORT-23", "235aef4e")
+// @spec("SORT-23")
 describe("SORT-23", () => {
   const texts = ["<img src=x onerror=alert(1)>", "<none>"];
 

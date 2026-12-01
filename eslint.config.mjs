@@ -25,17 +25,14 @@ const shared = {
   "no-implied-eval": "error",
   "no-new-func": "error",
 };
-// No inline configuration: a comment cannot switch a rule off (the lint canary plants one).
+// No inline configuration: a comment cannot switch a rule off.
 const linterOptions = {
   noInlineConfig: true,
   reportUnusedDisableDirectives: "error",
 };
 
 // What to write instead, shared by the bans below: every ban message names it (the reader is often a coding agent).
-// Each text holds in a library component, a site component and a script.
-// A text must not contain the text part of a no-restricted-syntax key of LINT_CANARY_RULES (scripts/check-repo.ts), or
-// one ban's message would satisfy another ban's canary; nothing checks this, review does. The markup bans fire only in
-// components.
+// Each text holds in a library component, a site component and a script. The markup bans fire only in components.
 const asText =
   "set textContent, or write the value as text in markup ({value})";
 const element =
@@ -191,6 +188,8 @@ const internal = (regex, message) => [
 ];
 
 export default [
+  // The consumer project's own code is linted in its own install (CON-09)
+  { ignores: ["consumer/src/**"] },
   js.configs.recommended,
   {
     files: ["**/*.mjs", "**/*.js"],
@@ -210,14 +209,8 @@ export default [
   {
     files: ["**/*.ts", "**/*.svelte"],
     languageOptions: {
-      // The planted canaries sit outside tsconfig.json (relative to this file); they get a default project.
       parserOptions: {
-        projectService: {
-          allowDefaultProject: [
-            "scripts/canaries/*/*.ts",
-            "scripts/canaries/*/*.svelte",
-          ],
-        },
+        projectService: true,
         extraFileExtensions: [".svelte"],
       },
     },
@@ -274,6 +267,11 @@ export default [
     rules: {
       // An HTML comment (<!-- eslint-disable -->) would switch rules off despite noInlineConfig (measured).
       "svelte/comment-directive": "off",
+      // svelte-check type-checks only a script with lang="ts", so every component has one (measured, svelte-check 4.7.8)
+      "svelte/block-lang": [
+        "error",
+        { enforceScriptPresent: true, script: "ts" },
+      ],
       "no-restricted-syntax": ["error", ...scriptBans, ...markupBans],
     },
   },

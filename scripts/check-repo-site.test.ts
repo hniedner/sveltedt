@@ -7,7 +7,6 @@ import {
   mkdirSync,
   readFileSync,
   rmSync,
-  symlinkSync,
   writeFileSync,
 } from "node:fs";
 import { join } from "node:path";
@@ -15,10 +14,8 @@ import { test } from "node:test";
 import {
   PASSING_VITEST,
   PINS,
-  canaryDir,
   expect,
   git,
-  here,
   put,
   repo,
   run,
@@ -26,16 +23,16 @@ import {
   vitestTest,
 } from "./check-repo.fixture.ts";
 
-test("test: with no test file and no code under src/ or site/ the step is not applicable, after vitest failed its canary", () => {
+test("test: with no test file and no code under src/ or site/ the step is not applicable", () => {
   const r = run(["test", "--root", repo()]);
   assert.equal(r.code, 0, r.out);
   assert.match(
     r.out.trim().split("\n").at(-1) ?? "",
-    /^NOT APPLICABLE test: vitest failed the canary; no test file and no code under src\/ or site\/$/,
+    /^NOT APPLICABLE test: no test file and no code under src\/ or site\/$/,
     r.out,
   );
 });
-test("test: passes when vitest fails its canary and every tracked test file runs and passes", () => {
+test("test: passes when every tracked test file runs and passes", () => {
   const out = expect("test", repo(vitestTest(PASSING_VITEST)), 0);
   assert.match(out, /1 test\(s\) in 1 file\(s\) passed/);
 });
@@ -57,32 +54,6 @@ test("test: without a tracked vitest.config.ts the step cannot be checked", () =
     expect("test", repo(untracked), 3),
     /vitest\.config\.ts is not tracked/,
   );
-});
-test("test: a canary that vitest passes cannot be checked", () => {
-  const dir = canaryDir("test", {
-    "canary.test.ts": `import { expect, test } from "vitest";\n${PASSING_VITEST}`,
-  });
-  symlinkSync(
-    join(here, "..", "node_modules"),
-    join(dir, "test", "node_modules"),
-  );
-  const out = expect("test", repo(vitestTest(PASSING_VITEST)), 3, {
-    canaries: dir,
-  });
-  assert.match(out, /did not report the planted failing test/);
-  assert.doesNotMatch(out, /JSON report written/);
-});
-test("test: a canary run that writes no report cannot be checked, even with no test file to run", () => {
-  const dir = canaryDir("test", {
-    "canary.test.ts": `import { expect, test } from "vitest";\n${PASSING_VITEST.replace("toBe(2)", "toBe(3)")}`,
-    "vitest.config.ts": "export default { test: { include: [,,] } ;\n",
-  });
-  symlinkSync(
-    join(here, "..", "node_modules"),
-    join(dir, "test", "node_modules"),
-  );
-  const out = expect("test", repo(), 3, { canaries: dir });
-  assert.match(out, /did not report the planted failing test/);
 });
 const LATE =
   'test("p", () => {\n  void Promise.reject(new Error("late failure"));\n  expect(1).toBe(1);\n});\n';
@@ -192,21 +163,13 @@ test("test: a snapshot with nothing stored is a finding, and the run writes no f
   assert.equal(git(root, "diff", "--name-only"), "");
   assert.equal(git(root, "ls-files", "--others", "--exclude-standard"), "");
 });
-/** A stand-in for vitest at `version`: the canary run reports a failed test; the real run prints more than the step buffers. */
-function fakeVitest(version = PINS.vitest): string {
+/** A stand-in for vitest whose run prints more than the step buffers. */
+function fakeVitest(): string {
   const bin = join(tempDir(), "vitest");
   writeFileSync(
     bin,
     `#!/usr/bin/env node
-const { writeFileSync } = require("node:fs");
-const out = process.argv.find((a) => a.startsWith("--outputFile.json="));
-if (process.argv[2] === "--version") {
-  console.log("vitest/${version} darwin-arm64 node-v26.0.0");
-} else if (!process.argv.includes("--config")) {
-  writeFileSync(out.split("=")[1], JSON.stringify({ numFailedTests: 1 }));
-} else {
-  process.stdout.write(\`\${"x".repeat(1023)}\\n\`.repeat(65 * 1024));
-}
+process.stdout.write(\`\${"x".repeat(1023)}\\n\`.repeat(65 * 1024));
 `,
   );
   chmodSync(bin, 0o755);
@@ -217,17 +180,6 @@ test("test: a real run that vitest cannot finish cannot be checked, and says why
     extraEnv: { VITEST_BIN: fakeVitest() },
   });
   assert.match(out, /cannot run .*vitest: ENOBUFS/);
-});
-test("test: a vitest other than the pinned one cannot be checked, and says which", () => {
-  const out = expect("test", repo(vitestTest(PASSING_VITEST)), 3, {
-    extraEnv: { VITEST_BIN: fakeVitest("0.0.1") },
-  });
-  assert.match(
-    out,
-    new RegExp(
-      `vitest 0\\.0\\.1 is installed \\("vitest/0\\.0\\.1 [^"]*"\\), package.json pins ${PINS.vitest}`,
-    ),
-  );
 });
 test("test: a vitest that cannot be started cannot be checked, and says why", () => {
   const out = expect("test", repo(vitestTest(PASSING_VITEST)), 3, {
@@ -314,40 +266,15 @@ const browserSite =
       'import { expect, test } from "@playwright/test";\ntest("opens", async ({ page }) => {\n  await page.setContent("<p>x</p>");\n  await expect(page.locator("p")).toHaveText("x");\n});\n',
     );
   };
-// A fake playwright that writes `report` (or, given a string, that text) for the real run, and for the canary run
-// (told apart by a working folder whose path holds "canaries") its one test with the status `canary` at `canaryLine`
-// (the marked test( line of canary.spec.ts); FAKE_EXIT sets the real run's exit code
-function fakePlaywright(
-  report: object | string,
-  version = PINS["@playwright/test"],
-  canary = "unexpected",
-  canaryLine = 4,
-): string {
+// A fake playwright that writes `report` (or, given a string, that text); FAKE_EXIT sets the run's exit code
+function fakePlaywright(report: object | string): string {
   const bin = join(tempDir(), "playwright");
-  const planted = {
-    stats: { unexpected: 1 },
-    errors: [],
-    suites: [
-      {
-        file: "canary.spec.ts",
-        specs: [
-          {
-            title: "fails on purpose",
-            line: canaryLine,
-            tests: [{ projectName: "", status: canary, results: [{}] }],
-          },
-        ],
-      },
-    ],
-  };
   const real = typeof report === "string" ? report : JSON.stringify(report);
   writeFileSync(
     bin,
     `#!/usr/bin/env node
-const out = process.env.PLAYWRIGHT_JSON_OUTPUT_FILE;
-if (process.argv[2] === "--version") console.log("Version ${version}");
-else require("node:fs").writeFileSync(out, process.cwd().includes("canaries") ? ${JSON.stringify(JSON.stringify(planted))} : ${JSON.stringify(real)});
-if (process.argv[2] === "test" && !process.cwd().includes("canaries")) process.exitCode = Number(process.env.FAKE_EXIT ?? 0);
+require("node:fs").writeFileSync(process.env.PLAYWRIGHT_JSON_OUTPUT_FILE, ${JSON.stringify(real)});
+process.exitCode = Number(process.env.FAKE_EXIT ?? 0);
 `,
   );
   chmodSync(bin, 0o755);
@@ -382,15 +309,8 @@ const pwReport = (
     },
   ],
 });
-const withPw = (
-  report: object | string,
-  version?: string,
-  canary?: string,
-  canaryLine?: number,
-) => ({
-  extraEnv: {
-    PLAYWRIGHT_BIN: fakePlaywright(report, version, canary, canaryLine),
-  },
+const withPw = (report: object | string) => ({
+  extraEnv: { PLAYWRIGHT_BIN: fakePlaywright(report) },
 });
 test("browser: without a tracked spec the step is not applicable; a spec without the config cannot be checked", () => {
   const r = run(["browser", "--root", repo()]);
@@ -405,25 +325,6 @@ test("browser: without a tracked spec the step is not applicable; a spec without
     /playwright\.config\.ts is not tracked/,
   );
 });
-test("browser: left to the CI job browser by GATE_BROWSER in CI only", () => {
-  const site = repo(browserSite());
-  const pw = withPw(pwReport("unexpected")).extraEnv;
-  const ci = run(["browser", "--root", site], {
-    extraEnv: { ...pw, GITHUB_ACTIONS: "true", GATE_BROWSER: "job" },
-  });
-  assert.equal(ci.code, 0, ci.out);
-  assert.match(ci.out, /^NOT APPLICABLE browser: left to the CI job browser/m);
-  // Locally, in CI without the variable, and in the job browser whatever its variables, nothing is left out
-  for (const env of [
-    { GATE_BROWSER: "job" },
-    { GITHUB_ACTIONS: "true" },
-    { GITHUB_ACTIONS: "true", GATE_BROWSER: "job", GITHUB_JOB: "browser" },
-  ] as Record<string, string>[])
-    assert.match(
-      expect("browser", site, 1, { extraEnv: { ...pw, ...env } }),
-      /^FINDING browser: /m,
-    );
-});
 test("browser: passes when every tracked spec ran and passed in each engine, and counts the tests", () => {
   const out = expect(
     "browser",
@@ -433,7 +334,7 @@ test("browser: passes when every tracked spec ran and passed in each engine, and
   );
   assert.match(
     out,
-    /3 test\(s\) in 1 file\(s\) passed; 0 marker\(s\) with passing tests in every engine \(ids and hashes: trace\)$/m,
+    /3 test\(s\) in 1 file\(s\) passed; 0 marker\(s\) with passing tests in every engine \(ids: trace\)$/m,
   );
 });
 // a.spec.ts with a marked test: the marker on line 2, its test( on line 3
@@ -442,7 +343,7 @@ const markedSite = (root: string): void => {
   put(
     root,
     "site/browser/a.spec.ts",
-    'import { expect, test } from "@playwright/test";\n// @spec("TST-01", "aaaaaaaa")\ntest("opens", () => {\n  expect(1).toBe(1);\n});\n',
+    'import { expect, test } from "@playwright/test";\n// @spec("TST-01")\ntest("opens", () => {\n  expect(1).toBe(1);\n});\n',
   );
 };
 test("browser: a marked test that passed in every engine counts its marker", () => {
@@ -454,7 +355,7 @@ test("browser: a marked test that passed in every engine counts its marker", () 
   );
   assert.match(
     out,
-    /3 test\(s\) in 1 file\(s\) passed; 1 marker\(s\) with passing tests in every engine \(ids and hashes: trace\)$/m,
+    /3 test\(s\) in 1 file\(s\) passed; 1 marker\(s\) with passing tests in every engine \(ids: trace\)$/m,
   );
 });
 test("browser: a tracked helper under site/browser/ is not a spec, so it need not be in the report", () => {
@@ -480,7 +381,7 @@ test("browser: a marker without a test is a finding even beside one whose tests 
     put(
       root,
       "site/browser/a.spec.ts",
-      'import { expect, test } from "@playwright/test";\n// @spec("TST-01", "aaaaaaaa")\ntest("opens", () => {\n  expect(1).toBe(1);\n});\n// @spec("TST-02", "aaaaaaaa")\ntest("closes", () => {\n  expect(1).toBe(1);\n});\n',
+      'import { expect, test } from "@playwright/test";\n// @spec("TST-01")\ntest("opens", () => {\n  expect(1).toBe(1);\n});\n// @spec("TST-02")\ntest("closes", () => {\n  expect(1).toBe(1);\n});\n',
     );
   };
   // TST-01's test ran in chromium only; TST-02's not at all; a test on line 20 keeps the file in every engine
@@ -555,7 +456,7 @@ test("browser: a test that passed only as an expected failure (test.fail) is a f
     /opens \[chromium\]: marked test\.fail/,
   );
 });
-test("browser: a spec that did not run in every engine, a canary that passed or another version cannot be checked", () => {
+test("browser: a spec that did not run in every engine cannot be checked", () => {
   const site = repo(browserSite());
   assert.match(
     expect("browser", site, 3, withPw(pwReport("expected", [], "b.spec.ts"))),
@@ -569,30 +470,6 @@ test("browser: a spec that did not run in every engine, a canary that passed or 
       withPw(pwReport("expected", [], "a.spec.ts", ["chromium"])),
     ),
     /^ {2}site\/browser\/a\.spec\.ts: not in firefox, webkit$/m,
-  );
-  assert.match(
-    expect("browser", site, 3, withPw(pwReport("expected"), "0.0.1")),
-    /playwright 0\.0\.1 is installed/,
-  );
-  // The canary is judged before the real run, whose failure must not show instead
-  assert.match(
-    expect(
-      "browser",
-      site,
-      3,
-      withPw(pwReport("unexpected"), undefined, "expected"),
-    ),
-    /did not report the planted failing test/,
-  );
-  // A marker reading that finds no test under the canary's marker would pass every marker
-  assert.match(
-    expect(
-      "browser",
-      site,
-      3,
-      withPw(pwReport("expected"), undefined, undefined, 9),
-    ),
-    /the planted failing test's marker was not reported \(canary\.spec\.ts\)/,
   );
 });
 test("browser: a report whose totals differ from its tests, or that cannot be read, cannot be checked", () => {

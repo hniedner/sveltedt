@@ -35,7 +35,7 @@ function htmlFiles(folder: string): string[] {
 // A path on the site: one leading slash, no scheme or host
 const SITE_PATH = /^\/(?!\/)/;
 
-// @spec("POL-01", "fc99fbff")
+// @spec("POL-01")
 describe("POL-01", () => {
   const pages = htmlFiles(DIST);
   let server: Server;
@@ -119,7 +119,7 @@ function inlineStep(page: string): { code: number | null; out: string } {
   }
 }
 
-// @spec("POL-03", "91f706eb")
+// @spec("POL-03")
 describe("POL-03", () => {
   const built = existsSync(join(DIST, "index.html"))
     ? readFileSync(join(DIST, "index.html"), "utf8")

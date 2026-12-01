@@ -81,7 +81,7 @@ const realOr = (path: string): string =>
   existsSync(path) ? realpathSync(path) : path;
 
 /** The changed lines under src/ per file, sorted, and the changed paths the reader cannot read. */
-export function sourceChanges(diff: string): {
+function sourceChanges(diff: string): {
   changed: [string, number[]][];
   unreadable: string[];
 } {
@@ -137,7 +137,7 @@ export function judge(diff: string, lcov: string, root: string): Result {
  * contributor's git config (for example `diff.mnemonicPrefix`) cannot hide a file. Shared by the steps that judge
  * the changed lines.
  */
-export function sourceDiff(root: string, base: string): Result | string {
+function sourceDiff(root: string, base: string): Result | string {
   const diff = spawnSync(
     "git",
     [

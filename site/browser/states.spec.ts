@@ -98,7 +98,7 @@ async function show(
   expect(at, "could not check: not at scroll 0").toEqual([0, 0, 0]);
 }
 
-// @spec("A11Y-06", "347adde3")
+// @spec("A11Y-06")
 test.describe("A11Y-06, axe finds no serious or critical violation in any state", () => {
   for (const state of states)
     test(state.name, async ({ page, browserName }, testInfo) => {
@@ -129,7 +129,7 @@ async function expectNoToken(page: Page): Promise<void> {
   expect(tokens.set, "a token has a value").toEqual([]);
 }
 
-// @spec("THEME-03", "79091611")
+// @spec("THEME-03")
 test.describe("THEME-03, the same with no --sdt-* property defined", () => {
   for (const state of states)
     test(state.name, async ({ page, browserName }, testInfo) => {
@@ -139,7 +139,7 @@ test.describe("THEME-03, the same with no --sdt-* property defined", () => {
     });
 });
 
-// @spec("THEME-06", "b49ae54b")
+// @spec("THEME-06")
 test("THEME-06: with no --sdt-* property defined the focused region shows a visible focus indicator", async ({
   page,
   browserName,
@@ -154,7 +154,7 @@ test("THEME-06: with no --sdt-* property defined the focused region shows a visi
   await expectRing(region, unfocused);
 });
 
-// @spec("FOOT-03", "9fae3ded")
+// @spec("FOOT-03")
 test("FOOT-03: mounting, new rows, state changes and unmounting leave the window where it was", async ({
   page,
 }) => {

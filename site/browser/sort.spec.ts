@@ -74,7 +74,7 @@ async function tabTo(
   await expect(button(page, name)).toBeFocused();
 }
 
-// @spec("SORT-02", "71005ae9")
+// @spec("SORT-02")
 test.describe("SORT-02, Shift+Enter and Shift+Space rows", () => {
   const rows = [
     ["code asc", "code asc, name asc"],
@@ -164,7 +164,7 @@ test.describe("SORT-02, Shift+Enter and Shift+Space rows", () => {
   });
 });
 
-// @spec("SORT-03", "8c10d2f7")
+// @spec("SORT-03")
 test.describe("SORT-03, Enter and Space rows", () => {
   for (const key of ["Enter", "Space"])
     test(`${key} on the focused Name button emits exactly one onsort`, async ({
@@ -176,7 +176,7 @@ test.describe("SORT-03, Enter and Space rows", () => {
     });
 });
 
-// @spec("SORT-11", "3cda7850")
+// @spec("SORT-11")
 test.describe("SORT-11, focus stays after Enter", () => {
   const ordered = { sort: parse("name asc"), rows: newRows };
   // Each step with what must be on screen once the table has taken it, checked before focus
@@ -230,7 +230,7 @@ test.describe("SORT-11, focus stays after Enter", () => {
     });
 });
 
-// @spec("SORT-18", "2f828448")
+// @spec("SORT-18")
 test("SORT-18: hovering or focusing a sort button makes nothing appear", async ({
   page,
   browserName,
@@ -246,7 +246,7 @@ test("SORT-18: hovering or focusing a sort button makes nothing appear", async (
   }
 });
 
-// @spec("SORT-20", "cdbb30a2")
+// @spec("SORT-20")
 test.describe("SORT-20, axe on the sort controls", () => {
   for (const order of ["", "code asc, name desc"])
     test(`three sortable columns, order [${order}]`, async ({

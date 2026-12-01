@@ -1,0 +1,12 @@
+# Written by pnpm
+pnpm-lock.yaml
+consumer/pnpm-lock.yaml
+# Planted pages and reports the gate's own tests read byte for byte
+scripts/canaries/
+# Owner-approved text, changed by hand only: a formatter would rewrap it
+docs/PRD.md
+docs/engineering/method.md
+docs/engineering/gates.md
+spec/
+# Third-party files kept byte for byte (site/vendor.test.ts holds them to their published hash)
+site/public/vendor/

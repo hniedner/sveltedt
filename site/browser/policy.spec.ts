@@ -18,7 +18,7 @@ const pages = readdirSync(DIST, { recursive: true, withFileTypes: true })
 if (!pages.includes("index.html"))
   throw new Error(`could not check: no index.html in ${DIST}`);
 
-// @spec("POL-02", "552af556")
+// @spec("POL-02")
 test("POL-02: the canary page's list holds a violation once the page has loaded", async ({
   page,
 }) => {
@@ -35,7 +35,7 @@ test("POL-02: the canary page's list holds a violation once the page has loaded"
     .toBe(true);
 });
 
-// @spec("POL-04", "235dc0cc")
+// @spec("POL-04")
 test.describe("POL-04", () => {
   for (const file of pages.filter((p) => p !== "canary.html")) {
     test(`${file} raises no violation once loaded and what it shows rendered`, async ({

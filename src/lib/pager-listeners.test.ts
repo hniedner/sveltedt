@@ -18,7 +18,7 @@ const pager: PaginationProps = {
 };
 const nextOffset = { offset: 50 };
 
-// @spec("PAGE-32", "3e6a8fe9")
+// @spec("PAGE-32")
 describe("PAGE-32", () => {
   it("holds no listener of its own on document or window while mounted or after unmount", async () => {
     try {

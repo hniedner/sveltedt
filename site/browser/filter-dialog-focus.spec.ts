@@ -19,7 +19,7 @@ const nameButton = (page: Page) =>
 const statusButton = (page: Page) =>
   page.getByRole("button", { name: "Filter Status", exact: true });
 
-// @spec("FILT-11", "51ab9329")
+// @spec("FILT-11")
 test.describe("FILT-11, a filter button's aria-expanded is true exactly while its dialog is open", () => {
   const rows: {
     title: string;
@@ -70,7 +70,7 @@ test.describe("FILT-11, a filter button's aria-expanded is true exactly while it
 
 // The statement's third row, "Filter Kind" focusing "Find Kind options", waits for the find field (FILT-52), which
 // adds the Kind column to this page
-// @spec("FILT-12", "718bce7a")
+// @spec("FILT-12")
 test.describe("FILT-12, opening a filter dialog moves focus to its first field", () => {
   const rows = [
     {
@@ -91,7 +91,7 @@ test.describe("FILT-12, opening a filter dialog moves focus to its first field",
     });
 });
 
-// @spec("FILT-07", "6554ae1c")
+// @spec("FILT-07")
 test("FILT-07, Escape in an open filter dialog closes it and returns focus to its filter button", async ({
   page,
 }) => {
@@ -106,7 +106,7 @@ test("FILT-07, Escape in an open filter dialog closes it and returns focus to it
   await expect(nameButton(page)).toBeFocused();
 });
 
-// @spec("FILT-36", "e86db6c9")
+// @spec("FILT-36")
 test.describe("FILT-36, an Escape that closes a filter dialog does not reach the application's keydown listener", () => {
   const rows: {
     title: string;

@@ -167,7 +167,7 @@ const refusals: [string, () => void | Promise<void>, () => string][] = [
   ],
 ];
 
-// @spec("SRV-05", "1d362e8c")
+// @spec("SRV-05")
 describe("SRV-05", () => {
   it("listens on 127.0.0.1 port 4173, IPv4", async () => {
     withIndex();
@@ -185,7 +185,7 @@ describe("SRV-05", () => {
   });
 });
 
-// @spec("SRV-06", "11469a48")
+// @spec("SRV-06")
 describe("SRV-06", () => {
   it.each(refusals)(
     "with %s before the start, refuses with its one line",
@@ -210,7 +210,7 @@ describe("SRV-06", () => {
   });
 });
 
-// @spec("SRV-07", "5655c5f2")
+// @spec("SRV-07")
 describe("SRV-07", () => {
   it("writes exactly the address line to standard output when it listens", async () => {
     withIndex();

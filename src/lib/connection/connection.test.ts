@@ -116,7 +116,7 @@ function mountJson(options: Partial<ConnectionJsonOptions> = {}) {
   );
 }
 
-// @spec("CONN-01", "a9d7c397")
+// @spec("CONN-01")
 describe("CONN-01", () => {
   it("calls send once on mount with one object holding the request of the initial query and a signal that is not aborted", async () => {
     const { send } = mount();
@@ -146,7 +146,7 @@ const orderOf = (
     [...(request ?? [])].filter(([key]) => key.startsWith("order")),
   );
 
-// @spec("CONN-08", "3387c5ec")
+// @spec("CONN-08")
 describe("CONN-08", () => {
   const MReversed = [M[2], M[1], M[0]] as ConnectionColumn[];
   const rows: [
@@ -199,7 +199,7 @@ describe("CONN-08", () => {
   });
 });
 
-// @spec("CONN-04", "03516454")
+// @spec("CONN-04")
 describe("CONN-04", () => {
   it.each([undefined, "bracketed" as const])(
     "sends a URLSearchParams with bracketed keys, booleans as true and false and numbers as decimal text (form %s)",
@@ -238,7 +238,7 @@ const basePairs: [string, string][] = [
 const byKey = ([a]: [string, string], [b]: [string, string]) =>
   a < b ? -1 : a > b ? 1 : 0;
 
-// @spec("CONN-02", "96921bb8")
+// @spec("CONN-02")
 describe("CONN-02", () => {
   const mapPairs = [
     ...columnPairs(0, "name", "n"),
@@ -284,7 +284,7 @@ describe("CONN-02", () => {
   });
 });
 
-// @spec("CONN-05", "eeaee859")
+// @spec("CONN-05")
 describe("CONN-05", () => {
   const rows: [string, string][] = [
     ["columns[0][data]", "columns[0].data"],
@@ -315,7 +315,7 @@ describe("CONN-05", () => {
   });
 });
 
-// @spec("CONN-06", "fb038033")
+// @spec("CONN-06")
 describe("CONN-06", () => {
   const fixed = { value: "", regex: false };
   const entry = (data: string, name: string) => ({
@@ -381,7 +381,7 @@ describe("CONN-06", () => {
   });
 });
 
-// @spec("CONN-03", "1bdcf223")
+// @spec("CONN-03")
 describe("CONN-03", () => {
   const rows: [string, Partial<ConnectionColumn>, string, string][] = [
     ["as in M", {}, "true", "true"],
@@ -408,7 +408,7 @@ describe("CONN-03", () => {
   );
 });
 
-// @spec("CONN-13", "b0765463")
+// @spec("CONN-13")
 describe("CONN-13", () => {
   const codeDesc = { id: "code", direction: "desc" } as const;
   const sorted = {
@@ -440,7 +440,7 @@ describe("CONN-13", () => {
   });
 });
 
-// @spec("CONN-27", "ffb7e3c2")
+// @spec("CONN-27")
 describe("CONN-27", () => {
   const rows: [number, number, number, number, number][] = [
     // the offset and limit before, the size asked, the start sent, the offset the pager shows
@@ -470,7 +470,7 @@ describe("CONN-27", () => {
 const withoutDraw = (request: URLSearchParams | undefined) =>
   [...(request ?? [])].filter(([key]) => key !== "draw");
 
-// @spec("CONN-24", "1938413e")
+// @spec("CONN-24")
 describe("CONN-24", () => {
   const unmapped = A1({ recordsFiltered: "5x" });
   const rows: [
@@ -527,7 +527,7 @@ const messages = (probe: ReturnType<typeof mount>) =>
     error instanceof Error ? error.message : error,
   );
 
-// @spec("CONN-16", "9f71fc39")
+// @spec("CONN-16")
 describe("CONN-16", () => {
   it("sends nothing and keeps the sort, naming code once, on table.onsort([code asc])", async () => {
     const probe = mount({
@@ -574,7 +574,7 @@ describe("CONN-16", () => {
   });
 });
 
-// @spec("CONN-17", "2ad69801")
+// @spec("CONN-17")
 describe("CONN-17", () => {
   const rows: [string, Body][] = [
     ["A1", A1()],
@@ -623,7 +623,7 @@ describe("CONN-17", () => {
   });
 });
 
-// @spec("CONN-07", "2031b1f6")
+// @spec("CONN-07")
 describe("CONN-07", () => {
   it.each([
     [0, 10],
@@ -651,7 +651,7 @@ describe("CONN-07", () => {
   });
 });
 
-// @spec("CONN-15", "55774a4d")
+// @spec("CONN-15")
 describe("CONN-15", () => {
   it("sends draw 1 on mount, then 2 and 3 for two page changes", async () => {
     const probe = mount();
@@ -722,7 +722,7 @@ const revoked = () => {
   return proxy;
 };
 
-// @spec("CONN-18", "e95098b2")
+// @spec("CONN-18")
 describe("CONN-18", () => {
   const badCounts = [
     -1,
@@ -831,7 +831,7 @@ describe("CONN-18", () => {
 
 const REPORTED = "The answer reports an error.";
 
-// @spec("CONN-19", "47703f94")
+// @spec("CONN-19")
 describe("CONN-19", () => {
   const rows: [string, unknown][] = [
     ["A1 with error 'SQL near WHERE'", A1({ error: "SQL near WHERE" })],
@@ -861,7 +861,7 @@ describe("CONN-19", () => {
   });
 });
 
-// @spec("CONN-21", "0e5b5709")
+// @spec("CONN-21")
 describe("CONN-21", () => {
   const rows: [string, unknown, string | null][] = [
     [
@@ -905,7 +905,7 @@ describe("CONN-21", () => {
   });
 });
 
-// @spec("CONN-26", "4467a69c")
+// @spec("CONN-26")
 describe("CONN-26", () => {
   const rows: [string, unknown, string][] = [
     [
@@ -944,7 +944,7 @@ const sendFailure = (probe: ReturnType<typeof mount>) => ({
   errors: probe.onerror.mock.calls.map(([error]) => error),
 });
 
-// @spec("CONN-20", "728d9b5d")
+// @spec("CONN-20")
 describe("CONN-20", () => {
   const E = new Error("boom");
   it("shows the failed message and nothing of the rejection's text", async () => {
@@ -1024,7 +1024,7 @@ const pagerAt = (offset: number) => ({
 const pagination = () =>
   screen.queryByRole("navigation", { name: "Rows pages" });
 
-// @spec("CONN-25", "9825a667")
+// @spec("CONN-25")
 describe("CONN-25", () => {
   it("has no pager and no Pagination after mount, nothing settled", () => {
     const probe = mount();
@@ -1053,7 +1053,7 @@ describe("CONN-25", () => {
   });
 });
 
-// @spec("CONN-23", "1237693e")
+// @spec("CONN-23")
 describe("CONN-23", () => {
   it("runs the first request as loading, not busy", () => {
     const { connection } = mount();
@@ -1109,7 +1109,7 @@ describe("CONN-23", () => {
   });
 });
 
-// @spec("CONN-22", "a1cab22e")
+// @spec("CONN-22")
 describe("CONN-22", () => {
   const desc = [{ id: "code", direction: "desc" as const }];
   const D2 = D.map((row) => ({ ...row, name: `Other ${row.id}` }));
@@ -1159,7 +1159,7 @@ describe("CONN-22", () => {
 const signalOf = (probe: ReturnType<typeof mount>, n: number) =>
   probe.send.mock.calls[n]?.[0].signal;
 
-// @spec("CONN-30", "24c82141")
+// @spec("CONN-30")
 describe("CONN-30", () => {
   const E = new Error("boom");
   it("aborts the running request when the component unmounts", () => {
@@ -1239,7 +1239,7 @@ describe("CONN-30", () => {
   });
 });
 
-// @spec("CONN-31", "28e8f104")
+// @spec("CONN-31")
 describe("CONN-31", () => {
   it("ignores the AbortError rejection of the request running at unmount", async () => {
     const probe = mount();
@@ -1280,7 +1280,7 @@ describe("CONN-31", () => {
   });
 });
 
-// @spec("CONN-32", "04d4f97e")
+// @spec("CONN-32")
 describe("CONN-32", () => {
   const nameDesc = { id: "name", direction: "desc" } as const;
   const reload = (connection: Connection<Row>) => connection.reload();
@@ -1336,7 +1336,7 @@ describe("CONN-32", () => {
   });
 });
 
-// @spec("CONN-12", "063f03a8")
+// @spec("CONN-12")
 describe("CONN-12", () => {
   it.each(["beta", "a.b", ""])(
     "sends the global search %j as given with regex false",
@@ -1353,7 +1353,7 @@ describe("CONN-12", () => {
 // A text filter
 const text = (value: string) => ({ kind: "text" as const, text: value });
 
-// @spec("CONN-09", "2c3a5b25")
+// @spec("CONN-09")
 describe("CONN-09", () => {
   const rows: [string, ConnectionQuery["filters"], string][] = [
     ["Beta ", { name: text("Beta ") }, "Beta "],
@@ -1381,7 +1381,7 @@ describe("CONN-09", () => {
   });
 });
 
-// @spec("CONN-10", "088b3e10")
+// @spec("CONN-10")
 describe("CONN-10", () => {
   const rows: [string[], string, string][] = [
     [["active"], "^(active)$", "true"],
@@ -1410,7 +1410,7 @@ describe("CONN-10", () => {
   );
 });
 
-// @spec("CONN-28", "a0ae78bf")
+// @spec("CONN-28")
 describe("CONN-28", () => {
   const beta = text("beta");
   // The probe from offset 20 with the first answer settled, as the rows of the spec's table start
@@ -1509,7 +1509,7 @@ describe("CONN-28", () => {
   });
 });
 
-// @spec("CONN-29", "2730161e")
+// @spec("CONN-29")
 describe("CONN-29", () => {
   const filters = { code: text("B") };
   const refused = () => mount({ columns: MNoCode, query: { ...Q0, filters } });

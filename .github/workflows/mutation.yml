@@ -1,0 +1,64 @@
+name: Mutation
+
+# Every mutant of the library (G8), weekly and before a release (run it by hand). It gates nothing: the survivors go
+# into one open issue, which the run updates, and closes when none is left.
+on:
+  schedule:
+    - cron: "17 4 * * 1"
+  workflow_dispatch:
+
+permissions: {}
+
+concurrency:
+  group: ${{ github.workflow }}
+  cancel-in-progress: false
+
+jobs:
+  mutation:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    permissions:
+      contents: read
+      issues: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version-file: .node-version
+          cache: pnpm
+      - name: Install the locked development dependencies
+        run: pnpm install --frozen-lockfile
+      - name: Run StrykerJS
+        run: pnpm exec stryker run
+      - name: File the survivors in one issue
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+        run: |
+          title="Mutation survivors"
+          survivors="$(jq -r '.files | to_entries[] | .key as $f | .value.mutants[]
+            | select(.status == "Survived" or .status == "NoCoverage")
+            | "- \($f):\(.location.start.line) \(.mutatorName) (\(.status))"' reports/mutation/mutation.json)"
+          open="$(gh issue list --state open --search "in:title \"${title}\"" --json number,title \
+            --jq "map(select(.title == \"${title}\")) | .[0].number // empty")"
+          if [ -z "${survivors}" ]; then
+            if [ -n "${open}" ]; then gh issue close "${open}" --comment "No survivor in ${RUN_URL}."; fi
+            exit 0
+          fi
+          body="$(printf 'Survived or uncovered mutants of the weekly run %s (G8). Kill each with a test, or name it equivalent in the review of the fix.\n\n%s\n' "${RUN_URL}" "${survivors}" | head -c 60000)"
+          if [ -n "${open}" ]; then
+            gh issue edit "${open}" --body "${body}"
+          else
+            gh issue create --title "${title}" --body "${body}"
+          fi
+      - name: Upload the report
+        if: ${{ !cancelled() }}
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: mutation-report
+          path: reports/mutation/
+          if-no-files-found: warn

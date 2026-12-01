@@ -1,0 +1,6 @@
+# Every action, first-party ones included, is pinned to a commit hash (zizmor's unpinned-uses audit)
+rules:
+  unpinned-uses:
+    config:
+      policies:
+        "*": hash-pin

@@ -1,15 +1,16 @@
 /tmp/
-# What the gate steps write: the test run's and the trace's reports; coverage will be written here too
+# What the gate steps write: the test run's, the trace's and the mutation run's reports
 /reports/
 /coverage/
-# Every node_modules: the install, the site's workspace link, and the Vite cache Vitest writes beside a canary
-# run (scripts/canaries/test/).
+# Every node_modules: the install and the site's workspace link
 node_modules/
+# StrykerJS's sandbox copies (the mutation workflow)
+.stryker-tmp/
 /site/dist/
 /dist/
 .svelte-kit/
 /consumer/build/
-# Playwright's output folder, beside each config it runs (the browser step and its canary)
+# Playwright's output folder
 test-results/
 /.claude/settings.local.json
 .DS_Store

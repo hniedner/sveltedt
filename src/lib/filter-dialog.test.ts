@@ -11,7 +11,7 @@ interface Item {
 }
 
 // No marker: these are real-browser statements (site/browser/filter-dialog.spec.ts); these rows pin the dialog's markup
-// in the simulated DOM, where red-check and the mutation step can see it. The simulated DOM hides every popover and
+// in the simulated DOM, where unit tests and the mutation run can see it. The simulated DOM hides every popover and
 // never opens one, so a row finds the dialog by its attribute and never by role or name.
 const columns: DataTableColumn<Item>[] = [
   {

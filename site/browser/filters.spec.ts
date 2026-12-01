@@ -2,7 +2,7 @@
 // site/filters.html, which has a text filter on Link and on Region.
 import { expect, test } from "@playwright/test";
 
-// @spec("FILT-56", "99fe3fb0")
+// @spec("FILT-56")
 test.describe("FILT-56, a header cell is named by its label alone", () => {
   for (const [column, name, buttons] of [
     ["Link, with a text filter", "Link", ["Filter Link"]],

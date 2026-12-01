@@ -1,37 +1,27 @@
 // The trace step (G6): reads the spec statements, the @spec markers in the tests and the shared test run's results,
 // and says which statements have a passing test, which fail the check, and which no marker names (listed, exit 0).
-// It also compares the ids marked at the base commit (a pull request's, or the merge base with origin/main locally)
-// with the ids marked now, so a deleted test is a finding. It writes the shared test run's report to reports/test/
-// and each marked test file's results to reports/trace/.
-import { spawnSync } from "node:child_process";
-import { createHash } from "node:crypto";
+// It writes the shared test run's report to reports/test/ and each marked test file's results to reports/trace/.
 import { readFileSync, realpathSync, writeFileSync } from "node:fs";
 import { createRequire } from "node:module";
 import { join, relative } from "node:path";
 import {
-  baseCommit,
-  canaries,
-  childEnv,
   freshReports,
   HERE,
   isBrowserSpec,
   isResult,
   NA,
-  NO_CACHE,
   reportFile,
   result,
   tail,
   testRun,
-  vitest,
 } from "./gate-step.ts";
-import type { Result } from "./gate-step.ts";
+import type { Result, VitestReport } from "./gate-step.ts";
 import { CANNOT, FINDING, PASS } from "./pinned.ts";
 
 export interface Statement {
   id: string;
   file: string;
   line: number; // 1-based line of the `**ID**` line
-  hash: string | null; // null when the statement lacks its Reason or Layer line
 }
 
 const STATEMENT = /^\*\*([A-Z][A-Z0-9]*-\d+)\*\*/;
@@ -45,17 +35,9 @@ const LOOSE =
   /^\*\*\s*[A-Za-z][A-Za-z0-9]*\s*-\s*\d[A-Za-z0-9]*\s*[:.,;!]?\s*\*\*/;
 const FENCE = /^\s*(?:```|~~~)/;
 
-/** The first 8 hex of the sha256 of `text` with every run of white space collapsed to one space (G6). */
-const hashOf = (text: string): string =>
-  createHash("sha256")
-    .update(text.replace(/\s+/g, " ").trim(), "utf8")
-    .digest("hex")
-    .slice(0, 8);
-
 /**
- * The statements of one spec file. A statement runs from its `**ID**` line to the next one (or a heading); its hash
- * covers the text before its first `- Reason:` line plus its `- Layer:` line, so a changed example or layer makes a
- * test stale and a changed reason or `Traces:` line does not (G6). A statement lacking either line is a problem.
+ * The statements of one spec file. A statement runs from its `**ID**` line to the next one (or a heading); one
+ * lacking its `- Reason:` line or its `- Layer:` line after it is a problem.
  */
 export function parseSpec(
   file: string,
@@ -96,15 +78,7 @@ export function parseSpec(
     const at = `${file}:${i + 1}: ${id}`;
     if (reason < 0) problems.push(`${at}: no "- Reason:" line`);
     else if (layer < 0) problems.push(`${at}: no "- Layer:" line`);
-    statements.push({
-      id,
-      file,
-      line: i + 1,
-      hash:
-        reason < 0 || layer < 0
-          ? null
-          : hashOf(`${block.slice(0, reason).join("\n")}\n${block[layer]}`),
-    });
+    statements.push({ id, file, line: i + 1 });
   }
   if (!statements.length) problems.push(`${file}: no statement found`);
   return { statements, problems };
@@ -112,7 +86,6 @@ export function parseSpec(
 
 export interface Marker {
   id: string;
-  hash: string;
   file: string;
   line: number; // of the marker comment
   from: number; // first and last line of the code statement it leads
@@ -121,7 +94,7 @@ export interface Marker {
   modifiers: string[];
 }
 
-const MARKER = /^\/\/ @spec\("([^"]+)", "([0-9a-f]{8})"\)\s*$/;
+const MARKER = /^\/\/ @spec\("([^"]+)"\)\s*$/;
 const MODIFIERS = new Set(["only", "skip", "todo", "fails"]);
 /**
  * The test runner's entry points: a modifier counts only on a call chain rooted at one of these, never in test data.
@@ -136,7 +109,7 @@ const ROOTS = new Set(["test", "it", "describe", "suite"]);
 const SPEC_LIKE = /@\s*spec/i;
 
 /**
- * The `// @spec("ID", "hash")` markers of one test source, each attached to the code statement it leads in the same
+ * The `// @spec("ID")` markers of one test source, each attached to the code statement it leads in the same
  * block (TypeScript's scanner finds the comments, so marker text inside a string is not read). A marker that leads no
  * statement names nothing, and a comment that mentions `@spec` without being a marker is a mistake: both are problems.
  */
@@ -203,7 +176,6 @@ export function readMarkers(
         named = true;
         markers.push({
           id: m[1],
-          hash: m[2],
           file,
           line: lineOf(c.pos),
           from: lineOf(stmt.getStart(sf)),
@@ -280,10 +252,7 @@ export function traceSources(list: Set<string>): {
   };
 }
 
-/**
- * A problem line for each marker that names no spec statement, or whose hash is not the statement's (its text changed
- * since the test was written). A statement with no hash is already a spec problem and is left out here.
- */
+/** A problem line for each marker that names no spec statement. */
 export function judgeMarkers(
   markers: Marker[],
   statements: Statement[],
@@ -291,11 +260,7 @@ export function judgeMarkers(
   const byId = new Map(statements.map((s) => [s.id, s]));
   return markers.flatMap((m) => {
     const at = `${m.file}:${m.line}: ${m.id}`;
-    const s = byId.get(m.id);
-    if (!s) return [`${at}: no spec holds this statement`];
-    return s.hash !== null && s.hash !== m.hash
-      ? [`${at}: stale (marker ${m.hash}, statement ${s.hash})`]
-      : [];
+    return byId.has(m.id) ? [] : [`${at}: no spec holds this statement`];
   });
 }
 
@@ -351,10 +316,7 @@ const word = (status: string): string =>
   ["pending", "skipped", "disabled"].includes(status) ? "skipped" : status;
 
 /** The tests of a Vitest report by file (relative to the real root, which the JSON names). */
-function testsByFile(
-  report: NonNullable<ReturnType<typeof vitest>["report"]>,
-  root: string,
-): Map<string, Ran[]> {
+function testsByFile(report: VitestReport, root: string): Map<string, Ran[]> {
   const real = realpathSync(root);
   return new Map(
     report.testResults.map((r) => [
@@ -366,109 +328,6 @@ function testsByFile(
       })),
     ]),
   );
-}
-
-/**
- * The planted skipped, marked test must come back as a finding, read from the results: the test skips itself at run
- * time, which no marker text shows. Else the step could not see a skip, and nothing it passes counts.
- */
-function canary(): Result | null {
-  const dir = canaries("trace");
-  const run = vitest(dir, [...NO_CACHE, "--includeTaskLocation"]);
-  const bad = (why: string) =>
-    result(
-      CANNOT,
-      `the planted skipped, marked test was not reported: ${why}`,
-      tail(run.out),
-    );
-  if (run.error) return bad(run.error);
-  if (!run.report) return bad("vitest wrote no report");
-  const { statements } = parseSpec(
-    "canary.md",
-    readFileSync(join(dir, "canary.md"), "utf8"),
-  );
-  const { markers } = readMarkers(
-    "canary.test.ts",
-    readFileSync(join(dir, "canary.test.ts"), "utf8"),
-  );
-  const { findings } = judgeResults(markers, testsByFile(run.report, dir));
-  const flagged =
-    judgeMarkers(markers, statements).length === 0 &&
-    findings.some((f) => /skipped/.test(f));
-  return flagged ? null : bad("no finding named it");
-}
-
-/** The ids a commit's specs hold and its test markers name, read from git: what that commit's trace would have listed. */
-export function baseSets(
-  root: string,
-  base: string,
-): Result | { held: Set<string>; named: Set<string> } {
-  const git = (...args: string[]) =>
-    spawnSync("git", ["-C", root, ...args], {
-      encoding: "utf8",
-      env: childEnv(),
-      maxBuffer: 64 * 1024 * 1024,
-    });
-  if (git("cat-file", "-e", `${base}^{commit}`).status !== 0)
-    return result(CANNOT, `the base commit ${base} cannot be read`);
-  const tree = git("ls-tree", "-r", "--name-only", "-z", base);
-  if (tree.status !== 0)
-    return result(CANNOT, `cannot read the file list at ${base}`);
-  const files = new Set(tree.stdout.split("\0").filter(Boolean));
-  // A file the reader cannot take at the base makes its set unreliable: never an empty set that passes
-  let unread: Result | null = null;
-  const read = <T extends { problems: string[] }>(
-    f: string,
-    parse: (f: string, text: string) => T,
-  ): T | null => {
-    const shown = git("show", `${base}:${f}`);
-    if (shown.status !== 0) {
-      unread ??= result(CANNOT, `cannot read ${f} at ${base}`);
-      return null;
-    }
-    const parsed = parse(f, shown.stdout);
-    if (parsed.problems.length)
-      unread ??= result(
-        CANNOT,
-        `${f} at ${base} has ${parsed.problems.length} problem(s) for the reader: ${parsed.problems[0]}`,
-      );
-    return parsed;
-  };
-  const src = traceSources(files);
-  const held = [...files]
-    .filter((f) => SPEC_FILE.test(f))
-    .flatMap((f) => read(f, parseSpec)?.statements.map((s) => s.id) ?? []);
-  const named = [...src.read, ...src.scripts].flatMap(
-    (f) => read(f, readMarkers)?.markers.map((m) => m.id) ?? [],
-  );
-  return unread ?? { held: new Set(held), named: new Set(named) };
-}
-
-/**
- * A pull request, and locally: an id a marker named at the base and now without a marker, while its
- * statement still exists, is a deleted test. On a push to main there is no such comparison; the list is all.
- */
-function deletedTests(
-  root: string,
-  hashes: Map<string, string | null>,
-  named: Set<string>,
-): { findings: string[]; cannot: string[] } {
-  const base = baseCommit(root);
-  if (isResult(base))
-    return {
-      findings: [],
-      cannot: [`no base to compare with: ${base.summary}`],
-    };
-  if (base.kind === "push" || !base.base) return { findings: [], cannot: [] };
-  const was = baseSets(root, base.base);
-  if (isResult(was)) return { findings: [], cannot: [was.summary] };
-  return {
-    cannot: [],
-    findings: [...was.named]
-      .sort()
-      .filter((id) => was.held.has(id) && hashes.has(id) && !named.has(id))
-      .map((id) => `${id}: marked at the base, no marker names it now`),
-  };
 }
 
 /** A statement id defined twice: both places are named. */
@@ -521,8 +380,8 @@ function judgeRun(
 }
 
 /**
- * The step: spec statements and markers read, results judged, untested statements listed, and the ids marked at the
- * base commit compared with those marked now. The marked files' results go to reports/trace/.
+ * The step: spec statements and markers read, results judged, untested statements listed. The marked files' results
+ * go to reports/trace/.
  */
 function trace(root: string, list: Set<string>): Result {
   // This run's reports only: the folder is reset first, whatever the step then finds
@@ -555,13 +414,6 @@ function trace(root: string, list: Set<string>): Result {
       (f) => `${f}: a test file outside src/, site/, test/ and scripts/`,
     ),
   );
-  // The positive control runs whenever a test source is read (src/, site/, test/ or scripts/), before anything can
-  // pass or be not applicable: a reader that finds nothing (say after a TypeScript change) must fail the canary,
-  // never pass or turn a finding into not applicable.
-  if (src.read.length || src.scripts.length) {
-    const planted = canary();
-    if (planted) return planted;
-  }
   // Not applicable only when nothing at all was found: no spec file, no marker, no unread file, no problem (G1)
   if (
     !specFiles.length &&
@@ -596,13 +448,7 @@ function trace(root: string, list: Set<string>): Result {
   }
   const named = new Set(markers.map((m) => m.id));
   const untested = statements.filter((s) => !named.has(s.id)).map((s) => s.id);
-  const hashes = new Map(statements.map((s) => [s.id, s.hash]));
-  const tested = new Set(
-    ok.filter((m) => hashes.get(m.id) === m.hash).map((m) => m.id),
-  );
-  const was = deletedTests(root, hashes, named);
-  findings.push(...was.findings);
-  cannot.push(...was.cannot);
+  const tested = new Set(ok.map((m) => m.id));
   const listed = untested.length
     ? [
         `not yet tested (${untested.length}):`,

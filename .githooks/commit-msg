@@ -1,2 +1,6 @@
 #!/bin/sh
-exec node scripts/check-repo.ts commit-msg "$@"
+# Optional (CONTRIBUTING, "Git hooks"): a conventional header, and no secret in the message (gitleaks' git scan of a
+# commit has missed a token in a message body). CI runs both over the pull request's commits.
+set -eu
+node_modules/.bin/commitlint --edit "$1"
+gitleaks stdin --config scripts/gitleaks.toml --redact --no-banner < "$1"
