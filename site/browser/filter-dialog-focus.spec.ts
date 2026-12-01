@@ -2,7 +2,7 @@
 // site/filter-dialog.html. A dialog is counted by its role and name, never by whether it is visible: an empty popover
 // has no box.
 import { expect, test, type Page } from "@playwright/test";
-import { shiftTabKey } from "./reads.ts";
+import { shiftTabKey, tabKey } from "./reads.ts";
 
 type DialogWindow = Window & {
   __calls: { onfilter: unknown[]; onsort: unknown[]; escapes: number };
@@ -176,5 +176,82 @@ test.describe("FILT-36, an Escape that closes a filter dialog does not reach the
       await page.keyboard.press("Escape");
       await expect(openDialogs(page)).toHaveCount(0);
       expect(await escapes(page)).toBe(row.counted);
+    });
+});
+
+// Opens "Name filter" and waits for its field to take focus, so a key goes where the row says
+async function openName(page: Page) {
+  await nameButton(page).click();
+  await expect(
+    page.getByLabel("Filter Name text"),
+    "could not check: the field has no focus",
+  ).toBeFocused();
+}
+
+// @spec("FILT-20", "2784e59c")
+test("FILT-20, Tab out of an open filter dialog closes it and leaves focus where Tab put it", async ({
+  page,
+  browserName,
+}) => {
+  await page.goto("/filter-dialog.html");
+  await openName(page);
+  await page.keyboard.press(tabKey(browserName));
+  await expect(openDialogs(page)).toHaveCount(0);
+  await expect(statusButton(page)).toBeFocused();
+});
+
+// @spec("FILT-21", "ed49d053")
+test("FILT-21, Shift+Tab from a dialog's first field to its own filter button keeps the dialog open", async ({
+  page,
+  browserName,
+}) => {
+  await page.goto("/filter-dialog.html");
+  await openName(page);
+  await page.keyboard.press(shiftTabKey(browserName));
+  await expect(nameButton(page)).toBeFocused();
+  await expect(
+    page.getByRole("dialog", { name: "Name filter", exact: true }),
+  ).toHaveCount(1);
+});
+
+// @spec("FILT-35", "c3f53fb5")
+test.describe("FILT-35, closing a filter dialog emits nothing for text typed and not yet emitted", () => {
+  const START = new Date("2026-01-01T00:00:00Z");
+  const rows: {
+    closedBy: string;
+    close: (page: Page, browserName: string) => Promise<void>;
+  }[] = [
+    { closedBy: "Escape", close: (page) => page.keyboard.press("Escape") },
+    {
+      closedBy: "a press on the text of a body cell",
+      close: (page) => page.getByRole("cell", { name: "Item 1" }).click(),
+    },
+    {
+      closedBy: "Tab",
+      close: (page, browserName) => page.keyboard.press(tabKey(browserName)),
+    },
+  ];
+  for (const row of rows)
+    test(row.closedBy, async ({ page, browserName }) => {
+      // Page time moves only by runFor, so "100 ms" and "1000 ms" are exact
+      await page.clock.install({ time: START });
+      await page.clock.pauseAt(new Date(START.getTime() + 1000));
+      await page.goto("/filter-dialog.html");
+      await openName(page);
+      await page.keyboard.type("be");
+      await page.clock.runFor(100);
+      await row.close(page, browserName);
+      await expect(
+        openDialogs(page),
+        "could not check: the dialog is open",
+      ).toHaveCount(0);
+      await page.clock.runFor(900);
+      expect(
+        await page.evaluate(
+          () => (window as unknown as DialogWindow).__calls.onfilter,
+        ),
+      ).toEqual([]);
+      await nameButton(page).click();
+      await expect(page.getByLabel("Filter Name text")).toHaveValue("");
     });
 });

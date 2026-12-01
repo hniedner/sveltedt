@@ -66,6 +66,15 @@
     dialog.hidePopover();
     button.focus();
   };
+  // Focus that moves from the dialog or its button to another element closes the dialog (FILT-20); between the two it
+  // stays open (FILT-21). Focus that goes to no element, as on a switch to another window, leaves it open: it returns
+  // where it was
+  const closeOnLeave = (event: FocusEvent) => {
+    const to = event.relatedTarget;
+    if (!open || !(to instanceof Node)) return;
+    if (dialog.contains(to) || button.contains(to)) return;
+    dialog.hidePopover();
+  };
 </script>
 
 <!-- Adapted from ontoprism, frontend/src/lib/components/data-table/DataTableFilterPopover.svelte (Apache License 2.0,
@@ -83,6 +92,7 @@
   aria-expanded={open}
   popovertarget={dialogId}
   onkeydown={closeOnEscape}
+  onfocusout={closeOnLeave}
   ><svg
     aria-hidden="true"
     focusable="false"
@@ -101,6 +111,7 @@
   role="dialog"
   aria-label={words.filterDialog(label)}
   onkeydown={closeOnEscape}
+  onfocusout={closeOnLeave}
   onbeforetoggle={(event) => (open = event.newState === "open")}
   ontoggle={(event) => {
     // The fields render after beforetoggle, so the browser's own focusing found none: focus goes to the first (FILT-12)

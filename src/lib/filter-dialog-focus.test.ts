@@ -189,3 +189,77 @@ describe("FILT-07 and FILT-36, Escape on an open filter dialog in the simulated 
     expect(reached).toBe(true);
   });
 });
+
+// What a browser sends when focus leaves `from` for `to` (null: focus went to no element, as on a window switch)
+function leave(from: Element, to: Element | null) {
+  from.dispatchEvent(
+    new FocusEvent("focusout", { bubbles: true, relatedTarget: to }),
+  );
+}
+
+describe("FILT-20 and FILT-21, focus leaving an open filter dialog in the simulated DOM", () => {
+  const field = (table: Table) =>
+    within(table.container).getByLabelText("Filter Name text");
+  const nameButton = (table: Table) =>
+    within(table.container).getByRole("button", { name: "Filter Name" });
+  const statusButton = (table: Table) =>
+    within(table.container).getByRole("button", { name: "Filter Status" });
+
+  it.each([
+    {
+      from: "the field",
+      to: "the next filter button",
+      hides: 1,
+      leaving: field,
+      going: statusButton,
+    },
+    {
+      from: "the filter button",
+      to: "the next filter button",
+      hides: 1,
+      leaving: nameButton,
+      going: statusButton,
+    },
+    {
+      from: "the field",
+      to: "its own filter button",
+      hides: 0,
+      leaving: field,
+      going: nameButton,
+    },
+    {
+      from: "the filter button",
+      to: "the field",
+      hides: 0,
+      leaving: nameButton,
+      going: field,
+    },
+    {
+      from: "the field",
+      to: "the dialog itself",
+      hides: 0,
+      leaving: field,
+      going: (table: Table) => dialogOf(table, 0),
+    },
+    {
+      from: "the field",
+      to: "no element",
+      hides: 0,
+      leaving: field,
+      going: () => null,
+    },
+  ])("from $from to $to: hidePopover called $hides times", async (row) => {
+    const table = mount();
+    const hide = stubHide(table, 0);
+    await beforeToggle(table, 0, "open");
+    leave(row.leaving(table), row.going(table));
+    expect(hide).toHaveBeenCalledTimes(row.hides);
+  });
+
+  it("focus leaving the filter button of a closed dialog hides nothing", () => {
+    const table = mount();
+    const hide = stubHide(table, 0);
+    leave(nameButton(table), statusButton(table));
+    expect(hide).not.toHaveBeenCalled();
+  });
+});
