@@ -84,6 +84,12 @@
   role="dialog"
   aria-label={words.filterDialog(label)}
   onbeforetoggle={(event) => (open = event.newState === "open")}
+  ontoggle={(event) => {
+    // The fields render after beforetoggle, so the browser's own focusing found none: focus goes to the first (FILT-12)
+    if (event.newState !== "open") return;
+    // Stryker disable next-line OptionalChaining: unreachable fallback, every dialog holds a field, as a categorical filter without options is a fault (FILT-32)
+    event.currentTarget.querySelector("input")?.focus();
+  }}
 >
   {#if open}
     {#if filter.kind === "text"}

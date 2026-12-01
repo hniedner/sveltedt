@@ -56,3 +56,24 @@ test.describe("FILT-11, a filter button's aria-expanded is true exactly while it
       );
     });
 });
+
+// @spec("FILT-12", "718bce7a")
+test.describe("FILT-12, opening a filter dialog moves focus to its first field", () => {
+  const rows = [
+    {
+      press: "Filter Name",
+      focused: (page: Page) => page.getByLabel("Filter Name text"),
+    },
+    {
+      press: "Filter Status",
+      focused: (page: Page) =>
+        page.getByRole("checkbox", { name: "Active", exact: true }),
+    },
+  ];
+  for (const row of rows)
+    test(`press "${row.press}"`, async ({ page }) => {
+      await page.goto("/filter-dialog.html");
+      await page.getByRole("button", { name: row.press, exact: true }).click();
+      await expect(row.focused(page)).toBeFocused();
+    });
+});

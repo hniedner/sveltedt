@@ -1,6 +1,6 @@
 import { render, within } from "@testing-library/svelte";
 import { tick } from "svelte";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import DataTable from "./DataTable.svelte";
 import type { DataTableColumn, DataTableProps } from "./types.ts";
 
@@ -75,5 +75,41 @@ describe("FILT-11, aria-expanded in the simulated DOM", () => {
     expect(button.getAttribute("aria-expanded")).toBe("true");
     await beforeToggle(table, 0, "closed");
     expect(button.getAttribute("aria-expanded")).toBe("false");
+  });
+});
+
+// What a browser sends once it has shown or hidden a popover
+async function toggled(table: Table, index: number, to: string) {
+  dialogOf(table, index).dispatchEvent(
+    Object.assign(new Event("toggle"), { newState: to }),
+  );
+  await tick();
+}
+
+// The simulated DOM refuses focus inside a popover it never shows, so these rows watch the field's focus call
+describe("FILT-12, the first field takes focus in the simulated DOM", () => {
+  it.each([
+    { index: 0, field: "Filter Name text" },
+    { index: 1, field: "Active" },
+  ])("dialog $index: its toggle to open focuses $field", async (row) => {
+    const table = mount();
+    await beforeToggle(table, row.index, "open");
+    const focus = vi.spyOn(
+      within(table.container).getByLabelText(row.field, { exact: true }),
+      "focus",
+    );
+    await toggled(table, row.index, "open");
+    expect(focus).toHaveBeenCalledOnce();
+  });
+
+  it("a toggle to closed focuses nothing", async () => {
+    const table = mount();
+    await beforeToggle(table, 0, "open");
+    const focus = vi.spyOn(
+      within(table.container).getByLabelText("Filter Name text"),
+      "focus",
+    );
+    await toggled(table, 0, "closed");
+    expect(focus).not.toHaveBeenCalled();
   });
 });
