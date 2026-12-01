@@ -267,8 +267,9 @@ Development dependencies on the same terms as the test toolchain.
 
 Two, both for `@stryker-mutator/core` 10.1.1 (the `mutation` step, #136), set in `pnpm-workspace.yaml`:
 
-- `@stryker-mutator/core>minimatch` to 11.0.1 (core asks for `~10.2.4`): GHSA-g3hv-75wg-m249, fixed in 11.0.1. 11.0.1 was
-  published 2026-10-27, past the 3-day release age.
+- `@stryker-mutator/core>minimatch` to 11.0.8 (core asks for `~10.2.4`): GHSA-g3hv-75wg-m249, fixed in 11.0.1, and
+  GHSA-cf2h-pxjq-68xw (quadratic compile time for long wildcard patterns, 11.0.0 to 11.0.6), fixed in 11.0.7. 11.0.8
+  was published 2026-11-11, past the 3-day release age, and is the version the rest of the tree already resolves.
 - `typed-rest-client>qs` to 6.16.1 (typed-rest-client 2.3.1 pins 6.15.1): GHSA-q8mj-m7cp-5q26, GHSA-x5fp-wj9c-mxmx,
   GHSA-4mjr-xmp4-gh2g and GHSA-6pq8-jhm2-2vcw, all fixed by 6.16.1 (published 2026-10-14).
 
