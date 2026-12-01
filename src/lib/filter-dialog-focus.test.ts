@@ -1,0 +1,221 @@
+import { render, within } from "@testing-library/svelte";
+import { tick } from "svelte";
+import { describe, expect, it, vi } from "vitest";
+import DataTable from "./DataTable.svelte";
+import type { DataTableColumn, DataTableProps } from "./types.ts";
+
+interface Item {
+  id: string;
+  name: string;
+}
+
+// No marker: the opening, closing and focus statements are real-browser ones (site/browser/filter-dialog-focus.spec.ts);
+// these rows pin the dialog's handlers in the simulated DOM, where red-check and the mutation step can see them. The
+// simulated DOM never opens a popover and has no showPopover or hidePopover, so a row sends the events a browser would.
+const columns: DataTableColumn<Item>[] = [
+  {
+    id: "name",
+    label: "Name",
+    value: ({ row }) => row.name,
+    filter: { kind: "text" },
+  },
+  {
+    id: "status",
+    label: "Status",
+    value: ({ row }) => row.name,
+    filter: {
+      kind: "categorical",
+      options: [
+        { value: "active", label: "Active" },
+        { value: "inactive", label: "Inactive" },
+      ],
+    },
+  },
+];
+
+function mount(extra: Partial<DataTableProps<Item>> = {}) {
+  return render(DataTable<Item>, {
+    rows: [{ id: "r1", name: "Alpha" }],
+    columns,
+    getRowId: ({ row }: { row: Item }) => row.id,
+    caption: "Orders",
+    regionLabel: "Orders table",
+    onfilter: () => undefined,
+    onclearfilter: () => undefined,
+    onclearfilters: () => undefined,
+    ...extra,
+  });
+}
+
+type Table = ReturnType<typeof mount>;
+
+const dialogOf = (table: Table, index: number) => {
+  const dialog =
+    table.container.querySelectorAll<HTMLElement>("[popover]")[index];
+  if (!dialog) throw new Error(`no dialog ${index}`);
+  return dialog;
+};
+
+// What a browser sends just before it shows or hides a popover
+async function beforeToggle(table: Table, index: number, to: string) {
+  dialogOf(table, index).dispatchEvent(
+    Object.assign(new Event("beforetoggle"), { newState: to }),
+  );
+  await tick();
+}
+
+describe("FILT-11, aria-expanded in the simulated DOM", () => {
+  it("follows the dialog's beforetoggle", async () => {
+    const table = mount();
+    const button = within(table.container).getByRole("button", {
+      name: "Filter Name",
+    });
+    expect(button.getAttribute("aria-expanded")).toBe("false");
+    await beforeToggle(table, 0, "open");
+    expect(button.getAttribute("aria-expanded")).toBe("true");
+    await beforeToggle(table, 0, "closed");
+    expect(button.getAttribute("aria-expanded")).toBe("false");
+  });
+});
+
+// What a browser sends once it has shown or hidden a popover
+async function toggled(table: Table, index: number, to: string) {
+  dialogOf(table, index).dispatchEvent(
+    Object.assign(new Event("toggle"), { newState: to }),
+  );
+  await tick();
+}
+
+// The simulated DOM refuses focus inside a popover it never shows, so these rows watch the field's focus call
+describe("FILT-12, the first field takes focus in the simulated DOM", () => {
+  it.each([
+    { index: 0, field: "Filter Name text" },
+    { index: 1, field: "Active" },
+  ])("dialog $index: its toggle to open focuses $field", async (row) => {
+    const table = mount();
+    await beforeToggle(table, row.index, "open");
+    const focus = vi.spyOn(
+      within(table.container).getByLabelText(row.field, { exact: true }),
+      "focus",
+    );
+    await toggled(table, row.index, "open");
+    expect(focus).toHaveBeenCalledOnce();
+  });
+
+  it("a toggle to closed focuses nothing", async () => {
+    const table = mount();
+    await beforeToggle(table, 0, "open");
+    const focus = vi.spyOn(
+      within(table.container).getByLabelText("Filter Name text"),
+      "focus",
+    );
+    await toggled(table, 0, "closed");
+    expect(focus).not.toHaveBeenCalled();
+  });
+});
+
+// What a key press sends to `target`; returns whether an application listener on `document` received it
+function press(
+  target: Element,
+  key: string,
+  composing: { isComposing?: boolean; keyCode?: number } = {},
+) {
+  const reached = vi.fn();
+  const event = new KeyboardEvent("keydown", {
+    key,
+    bubbles: true,
+    cancelable: true,
+    ...composing,
+  });
+  document.addEventListener("keydown", reached);
+  try {
+    target.dispatchEvent(event);
+  } finally {
+    document.removeEventListener("keydown", reached);
+  }
+  return { event, reached: reached.mock.calls.length > 0 };
+}
+
+// The simulated DOM has no hidePopover, so each row gives the dialog one that records its calls
+function stubHide(table: Table, index: number) {
+  const hide = vi.fn();
+  Object.assign(dialogOf(table, index), { hidePopover: hide });
+  return hide;
+}
+
+describe("FILT-07 and FILT-36, Escape on an open filter dialog in the simulated DOM", () => {
+  it.each([
+    {
+      on: "the field",
+      target: (table: Table) =>
+        within(table.container).getByLabelText("Filter Name text"),
+    },
+    { on: "the dialog", target: (table: Table) => dialogOf(table, 0) },
+    {
+      on: "the filter button",
+      target: (table: Table) =>
+        within(table.container).getByRole("button", { name: "Filter Name" }),
+    },
+  ])(
+    "Escape on $on closes the dialog, focuses its button and goes no further",
+    async (row) => {
+      const table = mount();
+      const hide = stubHide(table, 0);
+      await beforeToggle(table, 0, "open");
+      const { event, reached } = press(row.target(table), "Escape");
+      expect(hide).toHaveBeenCalledOnce();
+      expect(event.defaultPrevented).toBe(true);
+      expect(reached).toBe(false);
+      expect(document.activeElement).toBe(
+        within(table.container).getByRole("button", { name: "Filter Name" }),
+      );
+    },
+  );
+
+  it("Escape on the filter button of a closed dialog is left to the application", () => {
+    const table = mount();
+    const hide = stubHide(table, 0);
+    const { event, reached } = press(
+      within(table.container).getByRole("button", { name: "Filter Name" }),
+      "Escape",
+    );
+    expect(hide).not.toHaveBeenCalled();
+    expect(event.defaultPrevented).toBe(false);
+    expect(reached).toBe(true);
+  });
+
+  // An input method composing text takes Escape to cancel the composition, not to close the dialog; WebKit sends that
+  // keydown after the composition ended, marked only by keyCode 229
+  it.each([
+    { engines: "Chromium and Firefox", composing: { isComposing: true } },
+    { engines: "WebKit", composing: { keyCode: 229 } },
+  ])(
+    "Escape that cancels composed text in the open dialog's field ($engines) is left alone",
+    async (row) => {
+      const table = mount();
+      const hide = stubHide(table, 0);
+      await beforeToggle(table, 0, "open");
+      const { event, reached } = press(
+        within(table.container).getByLabelText("Filter Name text"),
+        "Escape",
+        row.composing,
+      );
+      expect(hide).not.toHaveBeenCalled();
+      expect(event.defaultPrevented).toBe(false);
+      expect(reached).toBe(true);
+    },
+  );
+
+  it("another key in the open dialog's field is left alone", async () => {
+    const table = mount();
+    const hide = stubHide(table, 0);
+    await beforeToggle(table, 0, "open");
+    const { event, reached } = press(
+      within(table.container).getByLabelText("Filter Name text"),
+      "a",
+    );
+    expect(hide).not.toHaveBeenCalled();
+    expect(event.defaultPrevented).toBe(false);
+    expect(reached).toBe(true);
+  });
+});

@@ -44,7 +44,8 @@
   // Ties the button to its dialog, unique per part on the page
   const dialogId = $props.id();
   // The browser holds whether the dialog is open; this mirrors it from the event that precedes every change, so the
-  // fields exist only while it is open and their unsent text and pause go with it
+  // fields exist only while it is open and their unsent text and pause go with it, and the button's aria-expanded
+  // follows it (FILT-11)
   let open = $state(false);
   // What the dialog shows and works from: the applied selection, or the last press `filters` has not answered (FILT-61)
   const picks = new Picks(
@@ -53,6 +54,21 @@
     () => open,
   );
   const isSelected = (value: string) => picks.selected.includes(value);
+  let button: HTMLButtonElement;
+  let dialog: HTMLElement;
+  // Escape in the open dialog, or on its button, closes it and gives focus back to the button (FILT-07); the key goes
+  // no further, so an application's Escape listener on `document` or `window` never acts on a press that only closed
+  // the dialog (FILT-36). While the dialog is closed the key is left to the page, and so is an Escape that cancels
+  // text an input method is composing (WebKit sends that keydown after the composition ended, with keyCode 229 its
+  // only mark)
+  const closeOnEscape = (event: KeyboardEvent) => {
+    if (!open || event.key !== "Escape") return;
+    if (event.isComposing || event.keyCode === 229) return;
+    event.preventDefault();
+    event.stopPropagation();
+    dialog.hidePopover();
+    button.focus();
+  };
 </script>
 
 <!-- Adapted from ontoprism, frontend/src/lib/components/data-table/DataTableFilterPopover.svelte (Apache License 2.0,
@@ -64,9 +80,12 @@
      with `emptyOption` one more for no value, last (FILT-53); a press emits the next selection, in the options' order
      (FILT-04); a press toggles within the selection a press `filters` has not answered (FILT-61) -->
 <button
+  bind:this={button}
   type="button"
   aria-label={words.filterButton(label)}
+  aria-expanded={open}
   popovertarget={dialogId}
+  onkeydown={closeOnEscape}
 >
   <svg
     aria-hidden="true"
@@ -78,12 +97,22 @@
     <path d="M1 2h14l-5.5 6.5V14l-3-1.5V8.5z" fill="currentColor" />
   </svg>
 </button>
+<!-- tabindex -1: a press inside the dialog that lands on no field keeps focus in it, where Escape is heard (FILT-36) -->
 <div
+  bind:this={dialog}
   id={dialogId}
   popover="auto"
+  tabindex="-1"
   role="dialog"
   aria-label={words.filterDialog(label)}
+  onkeydown={closeOnEscape}
   onbeforetoggle={(event) => (open = event.newState === "open")}
+  ontoggle={(event) => {
+    // The fields render after beforetoggle, so the browser's own focusing found none: focus goes to the first (FILT-12)
+    if (event.newState !== "open") return;
+    // Stryker disable next-line OptionalChaining: unreachable fallback, every dialog holds a field, as a categorical filter without options is a fault (FILT-32)
+    event.currentTarget.querySelector("input")?.focus();
+  }}
 >
   {#if open}
     {#if filter.kind === "text"}

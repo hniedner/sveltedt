@@ -17,6 +17,12 @@ export type TableWindow = Window & { __table: { set(props: object): void } };
 export const tabKey = (browserName: string): string =>
   browserName === "webkit" && process.platform === "darwin" ? "Alt+Tab" : "Tab";
 
+// The key that moves focus to the previous stop, for the same reason
+export const shiftTabKey = (browserName: string): string =>
+  browserName === "webkit" && process.platform === "darwin"
+    ? "Alt+Shift+Tab"
+    : "Shift+Tab";
+
 // A11Y-16's visible: rendered and not hidden by display, visibility, opacity or hidden, at any scroll position. The
 // text is what a reader gets; the elements are named by their place in the tree.
 export const visibleNow = (page: Page) =>

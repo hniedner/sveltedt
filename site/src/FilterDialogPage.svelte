@@ -8,11 +8,13 @@
   // The page of the real-browser filter dialog tests (spec/table.md section 11): Name with a text filter and Status with
   // a categorical one, over synthetic rows. `?delay=`, `?enter` and `?max=` set `searchDelay`, `searchOnEnter` and
   // `maxLength` at load, and `?empty` gives Status `emptyOption: true`. A test replaces the applied filters through
-  // window.__table.set and reads every `onfilter` argument from window.__calls.
+  // window.__table.set and reads every `onfilter` and `onsort` argument from window.__calls, and `escapes`, the Escape
+  // keys an application listener on `document` received, added before the table mounts (FILT-36).
   interface Item {
     id: string;
     name: string;
     status: string;
+    code: string;
   }
   const query = new URLSearchParams(location.search);
   const delay = query.get("delay");
@@ -26,7 +28,14 @@
   const table = $state<{
     filters: Record<string, DataTableFilterState>;
   }>({ filters: {} });
-  const calls: { onfilter: unknown[] } = { onfilter: [] };
+  const calls: { onfilter: unknown[]; onsort: unknown[]; escapes: number } = {
+    onfilter: [],
+    onsort: [],
+    escapes: 0,
+  };
+  document.addEventListener("keydown", (event) => {
+    if (event.key === "Escape") calls.escapes += 1;
+  });
   Object.assign(window, {
     __calls: calls,
     __table: {
@@ -39,8 +48,8 @@
   });
 
   const rows: Item[] = [
-    { id: "r1", name: "Item 1", status: "Active" },
-    { id: "r2", name: "Item 2", status: "Inactive" },
+    { id: "r1", name: "Item 1", status: "Active", code: "C-1" },
+    { id: "r2", name: "Item 2", status: "Inactive", code: "C-2" },
   ];
   const columns: DataTableColumn<Item>[] = [
     {
@@ -62,6 +71,12 @@
         emptyOption: query.has("empty"),
       },
     },
+    {
+      id: "code",
+      label: "Code",
+      value: ({ row }) => row.code,
+      sortable: ["asc", "desc"],
+    },
   ];
   const getRowId = ({ row }: { row: Item }): string => row.id;
   const nothing = (): void => undefined;
@@ -79,6 +94,10 @@
     onfilter={(change) => {
       const copy: unknown = structuredClone(change);
       calls.onfilter.push(copy);
+    }}
+    onsort={(next) => {
+      const copy: unknown = structuredClone(next);
+      calls.onsort.push(copy);
     }}
     onclearfilter={nothing}
     onclearfilters={nothing}
