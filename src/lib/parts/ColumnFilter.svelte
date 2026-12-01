@@ -57,10 +57,11 @@
   let button: HTMLButtonElement;
   let dialog: HTMLElement;
   // Escape in the open dialog, or on its button, closes it and gives focus back to the button (FILT-07); the key goes
-  // no further, so an application's own Escape listener never acts on a press that only closed the dialog (FILT-36).
-  // While the dialog is closed the key is left to the page
+  // no further, so an application's Escape listener on `document` or `window` never acts on a press that only closed
+  // the dialog (FILT-36). While the dialog is closed the key is left to the page, and so is an Escape that cancels
+  // text an input method is composing
   const closeOnEscape = (event: KeyboardEvent) => {
-    if (!open || event.key !== "Escape") return;
+    if (!open || event.key !== "Escape" || event.isComposing) return;
     event.preventDefault();
     event.stopPropagation();
     dialog.hidePopover();

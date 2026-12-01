@@ -115,16 +115,20 @@ describe("FILT-12, the first field takes focus in the simulated DOM", () => {
 });
 
 // What a key press sends to `target`; returns whether an application listener on `document` received it
-function press(target: Element, key: string) {
+function press(target: Element, key: string, isComposing = false) {
   const reached = vi.fn();
-  document.addEventListener("keydown", reached);
   const event = new KeyboardEvent("keydown", {
     key,
     bubbles: true,
     cancelable: true,
+    isComposing,
   });
-  target.dispatchEvent(event);
-  document.removeEventListener("keydown", reached);
+  document.addEventListener("keydown", reached);
+  try {
+    target.dispatchEvent(event);
+  } finally {
+    document.removeEventListener("keydown", reached);
+  }
   return { event, reached: reached.mock.calls.length > 0 };
 }
 
@@ -170,6 +174,21 @@ describe("FILT-07 and FILT-36, Escape on an open filter dialog in the simulated 
     const { event, reached } = press(
       within(table.container).getByRole("button", { name: "Filter Name" }),
       "Escape",
+    );
+    expect(hide).not.toHaveBeenCalled();
+    expect(event.defaultPrevented).toBe(false);
+    expect(reached).toBe(true);
+  });
+
+  // An input method composing text takes Escape to cancel the composition, not to close the dialog
+  it("Escape while text is being composed in the open dialog's field is left alone", async () => {
+    const table = mount();
+    const hide = stubHide(table, 0);
+    await beforeToggle(table, 0, "open");
+    const { event, reached } = press(
+      within(table.container).getByLabelText("Filter Name text"),
+      "Escape",
+      true,
     );
     expect(hide).not.toHaveBeenCalled();
     expect(event.defaultPrevented).toBe(false);

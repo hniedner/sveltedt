@@ -68,6 +68,8 @@ test.describe("FILT-11, a filter button's aria-expanded is true exactly while it
     });
 });
 
+// The statement's third row, "Filter Kind" focusing "Find Kind options", waits for the find field (FILT-52), which
+// adds the Kind column to this page
 // @spec("FILT-12", "718bce7a")
 test.describe("FILT-12, opening a filter dialog moves focus to its first field", () => {
   const rows = [
@@ -165,6 +167,24 @@ test.describe("FILT-36, an Escape that closes a filter dialog does not reach the
       counted: 1,
     },
   ];
+  // Beyond the table: a press on the dialog's own edge, which no engine gives to a field, so in every engine focus stays
+  // in the dialog only by its tabindex (the checkbox row shows that only where a pressed checkbox takes no focus)
+  test('after a mouse press on the edge of "Status filter"', async ({
+    page,
+  }) => {
+    await page.goto("/filter-dialog.html");
+    await statusButton(page).click();
+    await page
+      .getByRole("dialog", { name: "Status filter", exact: true })
+      .click({ position: { x: 1, y: 1 } });
+    await expect(
+      openDialogs(page),
+      "could not check: the dialog is not open",
+    ).toHaveCount(1);
+    await page.keyboard.press("Escape");
+    await expect(openDialogs(page)).toHaveCount(0);
+    expect(await escapes(page)).toBe(0);
+  });
   for (const row of rows)
     test(row.title, async ({ page, browserName }) => {
       await page.goto("/filter-dialog.html");
