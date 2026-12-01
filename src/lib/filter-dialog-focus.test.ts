@@ -115,13 +115,17 @@ describe("FILT-12, the first field takes focus in the simulated DOM", () => {
 });
 
 // What a key press sends to `target`; returns whether an application listener on `document` received it
-function press(target: Element, key: string, isComposing = false) {
+function press(
+  target: Element,
+  key: string,
+  composing: { isComposing?: boolean; keyCode?: number } = {},
+) {
   const reached = vi.fn();
   const event = new KeyboardEvent("keydown", {
     key,
     bubbles: true,
     cancelable: true,
-    isComposing,
+    ...composing,
   });
   document.addEventListener("keydown", reached);
   try {
@@ -180,20 +184,27 @@ describe("FILT-07 and FILT-36, Escape on an open filter dialog in the simulated 
     expect(reached).toBe(true);
   });
 
-  // An input method composing text takes Escape to cancel the composition, not to close the dialog
-  it("Escape while text is being composed in the open dialog's field is left alone", async () => {
-    const table = mount();
-    const hide = stubHide(table, 0);
-    await beforeToggle(table, 0, "open");
-    const { event, reached } = press(
-      within(table.container).getByLabelText("Filter Name text"),
-      "Escape",
-      true,
-    );
-    expect(hide).not.toHaveBeenCalled();
-    expect(event.defaultPrevented).toBe(false);
-    expect(reached).toBe(true);
-  });
+  // An input method composing text takes Escape to cancel the composition, not to close the dialog; WebKit sends that
+  // keydown after the composition ended, marked only by keyCode 229
+  it.each([
+    { engines: "Chromium and Firefox", composing: { isComposing: true } },
+    { engines: "WebKit", composing: { keyCode: 229 } },
+  ])(
+    "Escape that cancels composed text in the open dialog's field ($engines) is left alone",
+    async (row) => {
+      const table = mount();
+      const hide = stubHide(table, 0);
+      await beforeToggle(table, 0, "open");
+      const { event, reached } = press(
+        within(table.container).getByLabelText("Filter Name text"),
+        "Escape",
+        row.composing,
+      );
+      expect(hide).not.toHaveBeenCalled();
+      expect(event.defaultPrevented).toBe(false);
+      expect(reached).toBe(true);
+    },
+  );
 
   it("another key in the open dialog's field is left alone", async () => {
     const table = mount();

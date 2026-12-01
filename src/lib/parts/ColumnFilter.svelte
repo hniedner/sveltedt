@@ -59,9 +59,11 @@
   // Escape in the open dialog, or on its button, closes it and gives focus back to the button (FILT-07); the key goes
   // no further, so an application's Escape listener on `document` or `window` never acts on a press that only closed
   // the dialog (FILT-36). While the dialog is closed the key is left to the page, and so is an Escape that cancels
-  // text an input method is composing
+  // text an input method is composing (WebKit sends that keydown after the composition ended, with keyCode 229 its
+  // only mark)
   const closeOnEscape = (event: KeyboardEvent) => {
-    if (!open || event.key !== "Escape" || event.isComposing) return;
+    if (!open || event.key !== "Escape") return;
+    if (event.isComposing || event.keyCode === 229) return;
     event.preventDefault();
     event.stopPropagation();
     dialog.hidePopover();
