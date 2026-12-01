@@ -41,14 +41,14 @@
 {:else}
   <nav class="sdt-pager" aria-label={props.label}>
     {#if sizes.length > 0}
-      <label
-        >{words.sizeLabel}
+      <label>
+        {words.sizeLabel}
         <select value={props.limit} onchange={choose}>
           {#each sizes as size (size)}
             <option value={size}>{words.sizeOption(size)}</option>
           {/each}
-        </select></label
-      >
+        </select>
+      </label>
     {/if}
     <span>{info}</span>
     <button
@@ -56,15 +56,17 @@
       aria-label={words.firstPage}
       aria-disabled={!state.canPrevious}
       onclick={() => step(state.canPrevious, 0)}
-      ><span aria-hidden="true">«</span></button
     >
+      <span aria-hidden="true">«</span>
+    </button>
     <button
       type="button"
       aria-label={words.previousPage}
       aria-disabled={!state.canPrevious}
       onclick={() => step(state.canPrevious, state.previous)}
-      ><span aria-hidden="true">‹</span></button
     >
+      <span aria-hidden="true">‹</span>
+    </button>
     {#each items as item (item)}
       {#if typeof item === "number"}
         <!-- The current page emits only when `offset` is off its own grid offset (PAGE-12, PAGE-27) -->
@@ -74,8 +76,9 @@
           aria-current={item + 1 === state.current ? "page" : undefined}
           onclick={() =>
             step(item * props.limit !== props.offset, item * props.limit)}
-          >{words.pageNumber(item + 1)}</button
         >
+          {words.pageNumber(item + 1)}
+        </button>
       {:else}
         <span aria-hidden="true">…</span>
       {/if}
@@ -85,14 +88,16 @@
       aria-label={words.nextPage}
       aria-disabled={!state.canNext}
       onclick={() => step(state.canNext, state.next)}
-      ><span aria-hidden="true">›</span></button
     >
+      <span aria-hidden="true">›</span>
+    </button>
     <button
       type="button"
       aria-label={words.lastPage}
       aria-disabled={!state.canNext}
       onclick={() => step(state.canNext, state.last)}
-      ><span aria-hidden="true">»</span></button
     >
+      <span aria-hidden="true">»</span>
+    </button>
   </nav>
 {/if}

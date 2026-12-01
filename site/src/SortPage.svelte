@@ -71,8 +71,9 @@
   };
 </script>
 
-{#snippet open({ row }: { row: Item })}<a href={`#${row.id}`}>Open {row.code}</a
-  >{/snippet}
+{#snippet open({ row }: { row: Item })}<a href={`#${row.id}`}>
+    Open {row.code}
+  </a>{/snippet}
 
 <main>
   <h1>Sort</h1>

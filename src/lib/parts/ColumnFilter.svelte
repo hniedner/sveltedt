@@ -86,15 +86,17 @@
   aria-expanded={open}
   popovertarget={dialogId}
   onkeydown={closeOnEscape}
-  ><svg
+>
+  <svg
     aria-hidden="true"
     focusable="false"
     viewBox="0 0 16 16"
     width="12"
     height="12"
-    ><path d="M1 2h14l-5.5 6.5V14l-3-1.5V8.5z" fill="currentColor" /></svg
-  ></button
->
+  >
+    <path d="M1 2h14l-5.5 6.5V14l-3-1.5V8.5z" fill="currentColor" />
+  </svg>
+</button>
 <!-- tabindex -1: a press inside the dialog that lands on no field keeps focus in it, where Escape is heard (FILT-36) -->
 <div
   bind:this={dialog}
