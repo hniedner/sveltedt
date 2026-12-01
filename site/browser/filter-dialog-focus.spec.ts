@@ -1,7 +1,7 @@
 // The filter dialog's opening, closing and focus statements (spec/table.md section 11), against
 // site/filter-dialog.html. A dialog is counted by its role and name, never by whether it is visible: an empty popover
 // has no box.
-import { expect, test, type Page } from "@playwright/test";
+import { expect, test, type Locator, type Page } from "@playwright/test";
 import { shiftTabKey, tabKey } from "./reads.ts";
 
 type DialogWindow = Window & {
@@ -253,5 +253,99 @@ test.describe("FILT-35, closing a filter dialog emits nothing for text typed and
       ).toEqual([]);
       await nameButton(page).click();
       await expect(page.getByLabel("Filter Name text")).toHaveValue("");
+    });
+});
+
+// @spec("FILT-34", "d5d962f5")
+test.describe("FILT-34, the open filter dialog is shown whole, also where the region clips its content", () => {
+  test.use({ viewport: { width: 1280, height: 800 } });
+  test("a region 20 px tall that scrolls, 20 rows; press Filter Name", async ({
+    page,
+  }) => {
+    await page.goto("/filter-dialog.html?rows=20&short");
+    await nameButton(page).click();
+    const dialog = page.getByRole("dialog", {
+      name: "Name filter",
+      exact: true,
+    });
+    const box = await dialog.boundingBox();
+    if (box === null) throw new Error("could not check: the dialog has no box");
+    const region = page.getByRole("region", { name: "Items table" });
+    const clips = await region.evaluate(
+      (element, height) =>
+        element.clientHeight < height &&
+        element.scrollHeight > element.clientHeight,
+      box.height,
+    );
+    expect(
+      clips,
+      "could not check: the region is not lower than the dialog, or does not scroll",
+    ).toBe(true);
+    expect(box.x).toBeGreaterThanOrEqual(0);
+    expect(box.y).toBeGreaterThanOrEqual(0);
+    expect(box.x + box.width).toBeLessThanOrEqual(1280);
+    expect(box.y + box.height).toBeLessThanOrEqual(800);
+    const middle = { x: box.x + box.width / 2, y: box.y + box.height / 2 };
+    const edges = [
+      { x: middle.x, y: box.y + 2 },
+      { x: box.x + box.width - 2, y: middle.y },
+      { x: middle.x, y: box.y + box.height - 2 },
+      { x: box.x + 2, y: middle.y },
+    ];
+    const shown = await dialog.evaluate(
+      (element, points) =>
+        points.map(({ x, y }) => {
+          const hit = document.elementFromPoint(x, y);
+          return hit !== null && element.contains(hit);
+        }),
+      edges,
+    );
+    expect(shown).toEqual([true, true, true, true]);
+  });
+});
+
+// @spec("FILT-06", "b039aaa0")
+test("FILT-06, opening a filter dialog closes any other open filter dialog", async ({
+  page,
+}) => {
+  await page.goto("/filter-dialog.html");
+  await openName(page);
+  await statusButton(page).click();
+  await expect(openDialogs(page)).toHaveCount(1);
+  await expect(openDialogs(page)).toHaveAccessibleName("Status filter");
+});
+
+// @spec("FILT-19", "d86f7466")
+test.describe("FILT-19, a press outside an open filter dialog closes it and acts as a press on what it hits", () => {
+  const rows: {
+    pressOn: string;
+    target: (page: Page) => Locator;
+    sorts: number;
+  }[] = [
+    {
+      pressOn: "the text of a body cell",
+      target: (page) => page.getByRole("cell", { name: "Item 1", exact: true }),
+      sorts: 0,
+    },
+    {
+      pressOn: '"Code"',
+      target: (page) => page.getByRole("button", { name: "Code", exact: true }),
+      sorts: 1,
+    },
+  ];
+  for (const row of rows)
+    test(row.pressOn, async ({ page }) => {
+      await page.goto("/filter-dialog.html");
+      await openName(page);
+      await row.target(page).click();
+      await expect(openDialogs(page)).toHaveCount(0);
+      const calls = await page.evaluate(
+        () => (window as unknown as DialogWindow).__calls,
+      );
+      expect(calls.onfilter).toEqual([]);
+      expect(calls.onsort).toHaveLength(row.sorts);
+      expect(calls.escapes).toBe(0);
+      await expect(nameButton(page)).not.toBeFocused();
+      await expect(page.getByLabel("Filter Name text")).toHaveCount(0);
     });
 });

@@ -2987,7 +2987,7 @@ button, then its filter button, and a filter dialog's markup follows its own fil
 - Traces: PRD-B6, PRD-B7, PRD-A1.
 
 **FILT-34** The open filter dialog MUST be shown whole, also where the region clips its content.
-- Example: a 1280 by 800 CSS px viewport; the table at the top of the page, its region 60 CSS px tall (lower than
+- Example: a 1280 by 800 CSS px viewport; the table at the top of the page, its region 20 CSS px tall (lower than
   the dialog) and scrolling, with 20 rows; press "Filter Name": the dialog's box lies inside the viewport, and at the
   midpoint of each of its four edges, moved 2 px inwards, `document.elementFromPoint` returns the dialog or an
   element inside it. Break that turns it red: the dialog without `popover`, as an absolutely positioned child of
