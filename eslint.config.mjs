@@ -188,8 +188,21 @@ const internal = (regex, message) => [
 ];
 
 export default [
-  // The consumer project's own code is linted in its own install (CON-09)
-  { ignores: ["consumer/src/**"] },
+  // What the builds, the test run and Stryker write; and the consumer project's own code, linted in its own install
+  // (CON-09)
+  {
+    ignores: [
+      "site/dist/**",
+      "dist/**",
+      "reports/**",
+      "coverage/**",
+      "test-results/**",
+      ".svelte-kit/**",
+      ".stryker-tmp/**",
+      "consumer/build/**",
+      "consumer/src/**",
+    ],
+  },
   js.configs.recommended,
   {
     files: ["**/*.mjs", "**/*.js"],
@@ -250,7 +263,7 @@ export default [
   },
   {
     // Library code (src/lib outside its test files) keeps cyclomatic complexity at 5 or less (#278, the owner's
-    // decision); scripts, the test site and tests keep the 20 above. The lint step expects both (scripts/check-repo.ts).
+    // decision); scripts, the test site and tests keep the 20 above.
     files: ["src/lib/**"],
     ignores: ["**/*.test.ts"],
     rules: { complexity: ["error", 5] },
@@ -290,8 +303,7 @@ export default [
     },
   },
   // Vitest's rules fire on test calls imported from "vitest" or used as globals; calls imported from node:test
-  // (scripts/) are left alone. Not scoped by path: a block for test files only would give them a configuration
-  // canary.ts does not prove, which the lint step's self-proof refuses; the rules are silent where no Vitest test is.
+  // (scripts/) are left alone. Not scoped by path: the rules are silent where no Vitest test is.
   {
     files: ["**/*.ts"],
     plugins: { vitest },
@@ -308,8 +320,7 @@ export default [
   },
   {
     // The one exception (#213): inProduction mocks esm-env's DEV, which vi.stubEnv does not flip (measured); vi.mock
-    // stays banned here. The rule reads the method, not the module: review keeps vi.doMock here to esm-env. Not a rule
-    // the canaries prove, so the lint step's comparison does not see this block.
+    // stays banned here. The rule reads the method, not the module: review keeps vi.doMock here to esm-env.
     files: ["test/console-spy.ts"],
     rules: {
       "vitest/no-restricted-vi-methods": ["error", { mock: moduleMocks.mock }],

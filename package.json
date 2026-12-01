@@ -42,7 +42,7 @@
   "scripts": {
     "gate": "pnpm run static && node scripts/check-repo.ts all",
     "static": "prettier --check . && eslint . && pnpm run suppressions && tsc -p scripts && svelte-check --tsconfig ./tsconfig.json --fail-on-warnings && jscpd . && node --test scripts/*.test.ts",
-    "suppressions": "! git grep -nIE 'svelte-ignore|@ts-(expect-error|nocheck)|jscpd:ignore|prettier-ignore|(istanbul|[cv]8|node:coverage)[[:space:]]+ignore|^(<{7}|>{7})( |$)' -- '*.ts' '*.js' '*.mjs' '*.svelte' '*.css' ':!scripts/canaries'",
+    "suppressions": "! git grep -nIE 'svelte-ignore|@ts-(expect-error|nocheck)|jscpd:ignore|prettier-ignore|(istanbul|[cv]8|node:coverage)[[:space:]]+ignore' -- '*.ts' '*.js' '*.mjs' '*.svelte' '*.css' && ! git grep -nIE '^(<{7}|>{7})( |$)'",
     "test": "vitest run",
     "site:build": "vite build --config site/vite.config.ts",
     "site:serve": "node site/server.ts"

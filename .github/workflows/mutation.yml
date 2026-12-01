@@ -43,13 +43,14 @@ jobs:
           survivors="$(jq -r '.files | to_entries[] | .key as $f | .value.mutants[]
             | select(.status == "Survived" or .status == "NoCoverage")
             | "- \($f):\(.location.start.line) \(.mutatorName) (\(.status))"' reports/mutation/mutation.json)"
-          open="$(gh issue list --state open --search "in:title \"${title}\"" --json number,title \
+          open="$(gh issue list --state open --author app/github-actions --search "in:title \"${title}\"" --json number,title \
             --jq "map(select(.title == \"${title}\")) | .[0].number // empty")"
           if [ -z "${survivors}" ]; then
             if [ -n "${open}" ]; then gh issue close "${open}" --comment "No survivor in ${RUN_URL}."; fi
             exit 0
           fi
-          body="$(printf 'Survived or uncovered mutants of the weekly run %s (G8). Kill each with a test, or name it equivalent in the review of the fix.\n\n%s\n' "${RUN_URL}" "${survivors}" | head -c 60000)"
+          body="$(printf 'Survived or uncovered mutants of the weekly run %s (G8). Kill each with a test, or name it equivalent in the review of the fix.\n\n%s\n' "${RUN_URL}" "${survivors}")"
+          body="${body:0:60000}"
           if [ -n "${open}" ]; then
             gh issue edit "${open}" --body "${body}"
           else

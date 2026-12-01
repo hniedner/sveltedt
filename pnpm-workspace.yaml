@@ -8,7 +8,7 @@ packages:
 # No dependency may run an install script (PRD-S5).
 allowBuilds: {}
 strictDepBuilds: true
-# Equal to Dependabot's shortest npm cooldown (semver-patch-days: 3). A younger security fix is listed under
+# Equal to Dependabot's shortest npm cooldown (semver-patch-days: 3), kept equal by hand. A younger security fix is listed under
 # minimumReleaseAgeExclude with its GHSA id on the same line.
 minimumReleaseAge: 4320
 # Temporary, for GHSA-g3hv-75wg-m249, GHSA-cf2h-pxjq-68xw and GHSA-c859-jr93-m5j4 (minimatch) and four qs advisories:

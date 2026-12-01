@@ -32,8 +32,10 @@ Each check has its own tests showing it refuse every failure listed in its secti
 - Pinned gitleaks (`scripts/gitleaks.version`, installed by checksum in CI), with `scripts/gitleaks.toml`. Gitleaks is
   MIT-licensed *(fetched, github.com/gitleaks/gitleaks)*.
 - CI, job `static`: `gitleaks git` over the pull request's commits (or the pushed ones on main), then `gitleaks stdin`
-  over their messages, because the git scan has missed a token in a message body (measured). The step first asserts
-  that `git rev-list --count` of the range is above 0, so a wrong range cannot scan nothing and pass.
+  over their messages, because the git scan has missed a token in a message body (measured). Merge commits are
+  scanned against their first parent, so a conflict resolution is read. The step first asserts that `git rev-list
+  --count` of the range is above 0, so a wrong range cannot scan nothing and pass, and that no `.gitleaksignore`
+  exists; `--ignore-gitleaks-allow` makes an allow comment count for nothing.
 - Optional hooks (G9): the staged change in `pre-commit`, the message in `commit-msg`.
 - GitHub secret scanning and push protection are on (G13 row S1): a second net, not the gate.
 
@@ -70,8 +72,8 @@ Each check has its own tests showing it refuse every failure listed in its secti
 - A statement runs from its `**ID**` line to the next statement or heading; one with no `- Reason:` or no `- Layer:`
   line fails, an id defined twice fails, and a line that looks like an id but is not one (`**tst-01**`) fails. A spec
   file it cannot read, or a file under `spec/` that is not a top-level `.md`, is could not check.
-- A change to a statement's text is read in its diff, together with the tests that name it; a deleted test shows
-  in the diff and in diff-coverage. Before 1.0 a release's notes give the untested count; from 1.0 on a release
+- A change to a statement's text is read in its diff, together with the tests that name it. A deleted test is
+  caught only by review and by the statement reappearing in the *not yet tested* list. Before 1.0 a release's notes give the untested count; from 1.0 on a release
   needs every statement tested (PRD release criteria).
 
 ## G8. `mutation` (weekly and before a release)

@@ -90,7 +90,7 @@ Two checks keep the tests honest:
   - depends on time, order or network;
   - repeats another test's proof.
 
-  A test with no assertion fails the lint step.
+  A test with no assertion fails ESLint (`vitest/expect-expect`).
 - **Mutation testing, weekly and before a release.** StrykerJS mutates the library's `.ts`, `.svelte.ts` and
   `.svelte` files (`mutation`, G8). The run gates no pull request; its survivors are filed in one issue, and each is
   killed by a test or named equivalent in the review of the fix. Logic stays in .ts/.svelte.ts; every markup

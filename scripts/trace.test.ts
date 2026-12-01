@@ -118,7 +118,7 @@ test("trace: marker text inside a string is not a marker", () => {
   assert.deepEqual(markers(source), { markers: [], problems: [] });
 });
 test("trace: a comment that mentions @spec and is not a marker is a problem", () => {
-  const r = markers('// @spec("TST-01", "aaaaaaaa")\nit("a", () => {});\n');
+  const r = markers('// see @spec for the form\nit("a", () => {});\n');
   assert.match(
     r.problems.join("\n"),
     /src\/a\.test\.ts:1: malformed @spec marker/,
@@ -142,12 +142,27 @@ for (const [name, source, why] of [
   ],
   [
     "a marker with a space before the bracket",
-    '// @spec ("TST-01", "aaaaaaaa")\nit("a", () => {});\n',
+    '// @spec ("TST-01")\nit("a", () => {});\n',
     /malformed/,
   ],
   [
     "a marker with another case",
-    '// @Spec("TST-01", "aaaaaaaa")\nit("a", () => {});\n',
+    '// @Spec("TST-01")\nit("a", () => {});\n',
+    /malformed/,
+  ],
+  [
+    "a marker in the old form with a hash",
+    '// @spec("TST-01", "aaaaaaaa")\nit("a", () => {});\n',
+    /malformed/,
+  ],
+  [
+    "a marker with text after it",
+    '// @spec("TST-01") extra\nit("a", () => {});\n',
+    /malformed/,
+  ],
+  [
+    "a marker with an empty id",
+    '// @spec("")\nit("a", () => {});\n',
     /malformed/,
   ],
   [
@@ -518,7 +533,7 @@ test("trace: a test file outside the covered folders and scripts/ cannot be chec
 
 test("trace: a marker that is malformed, with no spec file at all, is a finding and not NA", () => {
   const bad = vitestFile(
-    `// @spec('TST-01', 'aaaaaaaa')\ntest("one", () => {\n  expect(1).toBe(1);\n});\n`,
+    `// @spec('TST-01')\ntest("one", () => {\n  expect(1).toBe(1);\n});\n`,
   );
   const root = fixture({ "src/a.test.ts": bad });
   git(root, "rm", "-q", "spec/a.md");

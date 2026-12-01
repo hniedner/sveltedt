@@ -1,5 +1,5 @@
 // check-repo: the gate's steps that need the product built or run, and `all`, which runs them in order.
-//   node scripts/check-repo.ts <step> [--root <dir>]   one step, or `all` (the second half of `pnpm gate`)
+//   node scripts/check-repo.ts <step>... [--root <dir>]   the named steps in order, or `all` (the second half of `pnpm gate`)
 // The first half of `pnpm gate` is `pnpm run static` (Prettier, ESLint, tsc, svelte-check, jscpd, the gate's own tests),
 // plain tool calls in package.json. Exit codes (docs/engineering/gates.md, G1): 0 pass, 1 finding, 2 usage or crash,
 // 3 could not check. The files the steps read come from `git ls-files`.
@@ -13,9 +13,9 @@ import {
   rmSync,
 } from "node:fs";
 import { tmpdir } from "node:os";
-import { createRequire } from "node:module";
 import { dirname, join, normalize, relative } from "node:path";
 import { fileURLToPath } from "node:url";
+import { parse } from "parse5";
 import type { DefaultTreeAdapterTypes } from "parse5";
 import { CANNOT, FINDING, PASS, USAGE } from "./pinned.ts";
 import {
@@ -146,8 +146,6 @@ function dependencies(root: string): Result {
       );
 }
 
-/** pnpm's release age equals Dependabot's shortest npm cooldown; every exception names its advisory. */
-
 const viteBin = (): string =>
   process.env.VITE_BIN || join(HERE, "..", "node_modules", ".bin", "vite");
 const SITE_CONFIG = "site/vite.config.ts";
@@ -224,10 +222,6 @@ function inlineIn(node: DefaultTreeAdapterTypes.Node, found: string[]): void {
  */
 function inlineScan(folder: string): { file: string; found: string[] }[] {
   if (!existsSync(folder)) return [];
-  // Loaded here, not at the top: the gate's `needs` runs in CI without node_modules
-  const { parse } = createRequire(join(HERE, "..", "package.json"))(
-    "parse5",
-  ) as typeof import("parse5");
   return readdirSync(folder, { recursive: true, withFileTypes: true })
     .filter((e) => e.isFile() && e.name.endsWith(".html"))
     .map((e) => {
@@ -395,11 +389,6 @@ function test(root: string, list: Set<string>): Result {
   );
 }
 
-/**
- * A range without commits: nothing to check locally; in CI, where every event brings a commit, a wrong range. For
- * `commits`, which leaves merges out, a range of merges alone is empty too, and in CI it is reported, never passed.
- */
-
 const PW_CONFIG = "playwright.config.ts";
 const playwrightBin = (): string =>
   process.env.PLAYWRIGHT_BIN ||
@@ -528,7 +517,7 @@ function browser(root: string, list: Set<string>): Result {
 /**
  * The markers of `files` (read in `dir`, a report file being `prefix` + its name) judged with trace's own reading: a
  * marker counts when tests ran under it and each passed as pwBad judges. The markers' own problems (no such statement,
- * a stale hash, a marker out of place) are trace's to report, so readMarkers' problems are not read here.
+ * a marker out of place) are trace's to report, so readMarkers' problems are not read here.
  */
 function pwMarkers(
   dir: string,

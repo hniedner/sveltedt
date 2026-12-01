@@ -87,8 +87,8 @@ headers. Merge, revert and `fixup!` headers are left alone; squash fixups before
   and code ownership cover it; a check that the gate job runs the gate unchanged is planned.
 - Inline suppressions: `pnpm run suppressions` refuses `svelte-ignore`, `@ts-expect-error`, `@ts-nocheck`,
   `jscpd:ignore`, `prettier-ignore` and the coverage hints the V8 provider reads in code files; typescript-eslint's
-  `ban-ts-comment` refuses `@ts-ignore`; ESLint ignores its inline configuration. A gitleaks allow comment, a
-  `.gitleaksignore` and a zizmor ignore comment are not refused; review covers them.
+  `ban-ts-comment` refuses `@ts-ignore`; ESLint ignores its inline configuration. The secret scan ignores gitleaks
+  allow comments and refuses a `.gitleaksignore`. A zizmor ignore comment is not refused; review covers it.
 
 - CodeQL merge protection does not apply to Dependabot pull requests analysed by CodeQL default setup.
 - CodeQL default setup does not scan pull requests from forks.

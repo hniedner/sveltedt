@@ -3,4 +3,4 @@
 # commit has missed a token in a message body). CI runs both over the pull request's commits.
 set -eu
 node_modules/.bin/commitlint --edit "$1"
-gitleaks stdin --config scripts/gitleaks.toml --redact --no-banner < "$1"
+gitleaks stdin --ignore-gitleaks-allow --config scripts/gitleaks.toml --redact --no-banner < "$1"

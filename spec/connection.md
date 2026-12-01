@@ -17,7 +17,7 @@
 ## Conventions
 
 - **Statement form** as in `spec/table.md`: one observable behaviour, an example or example table (the test runs
-  every row), the reason, the layer and a `Traces:` line; each test carries its statement's id and a hash.
+  every row), the reason, the layer and a `Traces:` line; each test carries its statement's id.
 - **Layer.** Every statement here is tested at the component layer: a probe component, mounted in the simulated DOM,
   calls `createConnection` in its script and renders `DataTable` with the returned `table` props and, once `pager`
   is given, `Pagination` with the returned `pager` props. Its `send` is a fake that records each call and returns a

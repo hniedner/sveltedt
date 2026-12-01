@@ -61,7 +61,8 @@ jobs:
           install -m 755 "$(find "${RUNNER_TEMP}/zizmor-unpacked" -type f -name zizmor)" "${RUNNER_TEMP}/zizmor"
       - name: Install the locked development dependencies
         run: pnpm install --frozen-lockfile
-      # A range with no commit would scan nothing and pass: it fails here instead
+      # A range with no commit would scan nothing and pass, and a .gitleaksignore or an allow comment would silence a
+      # finding: both fail here instead. Merge commits are scanned against their first parent (conflict resolutions).
       - name: Secret scan of the commits and their messages
         env:
           # The pull request's commits, or the ones pushed to main
@@ -69,9 +70,11 @@ jobs:
           GATE_HEAD: ${{ github.event.pull_request.head.sha || github.sha }}
         run: |
           test "$(git rev-list --count "${GATE_BASE}..${GATE_HEAD}")" -gt 0
-          gitleaks git --log-opts="${GATE_BASE}..${GATE_HEAD}" --config scripts/gitleaks.toml --redact --no-banner
+          test ! -e .gitleaksignore
+          gitleaks git --log-opts="--diff-merges=first-parent ${GATE_BASE}..${GATE_HEAD}" --ignore-gitleaks-allow \
+            --config scripts/gitleaks.toml --redact --no-banner
           git log --format=%B "${GATE_BASE}..${GATE_HEAD}" |
-            gitleaks stdin --config scripts/gitleaks.toml --redact --no-banner
+            gitleaks stdin --ignore-gitleaks-allow --config scripts/gitleaks.toml --redact --no-banner
       - name: Commit headers
         env:
           # The pull request's commits, or the ones pushed to main
@@ -82,6 +85,11 @@ jobs:
         run: |
           actionlint
           "${RUNNER_TEMP}/zizmor" --offline .github/workflows
+          # Every container image is pinned by digest
+          ! grep -nE '^\s+image: ' .github/workflows/*.yml | grep -v '@sha256:[0-9a-f]\{64\}$'
+      # dependency-review only reports a licence it cannot detect; here it fails
+      - name: Every installed package has a detected licence
+        run: test "$(pnpm licenses list --json | jq 'has("Unknown")')" = false
       - name: Format, lint, types, copies and the gate's own tests
         run: pnpm run static
       - name: Build, package, consumer, tests, trace and changed-line coverage
@@ -89,7 +97,7 @@ jobs:
           # The pull request's commits, or the ones pushed to main
           GATE_BASE: ${{ github.event.pull_request.base.sha || github.event.before }}
           GATE_HEAD: ${{ github.event.pull_request.head.sha || github.sha }}
-          # The trace and diff-coverage steps pick their base commit by the event
+          # The diff-coverage step picks its base commit by the event
           GATE_EVENT: ${{ github.event_name }}
         run: node scripts/check-repo.ts dependencies site inline stylesheet package consumer test trace diff-coverage
       # Also when a step fails: the reports say why. A run that stopped before writing any only warns.

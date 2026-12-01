@@ -271,6 +271,42 @@ test("all: returns the failing step's finding and names the step", () => {
   assert.match(out, /^FINDING dependencies\b/m);
   assert.match(out, /stopped at dependencies/);
 });
+test("several steps stop at the first that does not pass, and the later ones do not run", () => {
+  const bad = pkg((p) => (p.dependencies = { other: "1.0.0" }));
+  const out = expect("stylesheet dependencies site", repo(bad), 1);
+  assert.match(out, /^NOT APPLICABLE stylesheet:/m);
+  assert.match(out, /stopped at dependencies/);
+  assert.doesNotMatch(out, / site:/);
+});
+test("all: a step that could not check stops the run as could not check", () => {
+  const out = expect("all", repo(withSvelteManifest(null)), 3);
+  assert.match(out, /stopped at dependencies/);
+});
+test("a folder that is not a git repository, or tracks nothing, cannot be checked", () => {
+  const empty = tempDir();
+  git(empty, "init", "-q");
+  for (const root of [tempDir(), empty]) {
+    const r = run(["dependencies", "--root", root]);
+    assert.equal(r.code, 3, r.out);
+    assert.match(
+      r.out,
+      /^COULD NOT CHECK dependencies: .*git ls-files failed or lists nothing$/m,
+    );
+  }
+});
+test("a tracked file deleted without git rm is left out, not read", () => {
+  const root = repo(
+    vitestTest('test("adds", () => {\n  expect(1 + 1).toBe(2);\n});\n'),
+  );
+  commit(root, "test: a test");
+  rmSync(join(root, "src", "a.test.ts")); // still listed by git ls-files
+  const r = run(["test", "--root", root]);
+  assert.equal(r.code, 0, r.out);
+  assert.match(
+    r.out,
+    /^NOT APPLICABLE test: no test file and no code under src\/ or site\/$/m,
+  );
+});
 test("several steps run in the order given", () => {
   const out = expect("stylesheet dependencies", repo(), 0);
   assert.ok(out.indexOf(" stylesheet:") < out.indexOf(" dependencies:"), out);
