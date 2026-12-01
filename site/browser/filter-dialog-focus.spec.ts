@@ -2,6 +2,17 @@
 // site/filter-dialog.html. A dialog is counted by its role and name, never by whether it is visible: an empty popover
 // has no box.
 import { expect, test, type Page } from "@playwright/test";
+import { shiftTabKey } from "./reads.ts";
+
+type DialogWindow = Window & {
+  __calls: { onfilter: unknown[]; onsort: unknown[]; escapes: number };
+};
+
+// What the page's application listener on `document` counted
+const escapes = (page: Page) =>
+  page.evaluate(() => (window as unknown as DialogWindow).__calls.escapes);
+// The open filter dialogs: a closed popover is not rendered, so it has no role in the tree
+const openDialogs = (page: Page) => page.getByRole("dialog");
 
 const nameButton = (page: Page) =>
   page.getByRole("button", { name: "Filter Name", exact: true });
@@ -75,5 +86,95 @@ test.describe("FILT-12, opening a filter dialog moves focus to its first field",
       await page.goto("/filter-dialog.html");
       await page.getByRole("button", { name: row.press, exact: true }).click();
       await expect(row.focused(page)).toBeFocused();
+    });
+});
+
+// @spec("FILT-07", "6554ae1c")
+test("FILT-07, Escape in an open filter dialog closes it and returns focus to its filter button", async ({
+  page,
+}) => {
+  await page.goto("/filter-dialog.html");
+  await nameButton(page).click();
+  await expect(
+    page.getByLabel("Filter Name text"),
+    "could not check: the field has no focus",
+  ).toBeFocused();
+  await page.keyboard.press("Escape");
+  await expect(openDialogs(page)).toHaveCount(0);
+  await expect(nameButton(page)).toBeFocused();
+});
+
+// @spec("FILT-36", "e86db6c9")
+test.describe("FILT-36, an Escape that closes a filter dialog does not reach the application's keydown listener", () => {
+  const rows: {
+    title: string;
+    before: (page: Page, browserName: string) => Promise<void>;
+    open: boolean;
+    counted: number;
+  }[] = [
+    {
+      title: 'in "Filter Name text", "Name filter" open',
+      before: async (page) => {
+        await nameButton(page).click();
+        await page.getByLabel("Filter Name text").focus();
+      },
+      open: true,
+      counted: 0,
+    },
+    {
+      title:
+        'on "Filter Name" after Shift+Tab from "Filter Name text", "Name filter" open',
+      before: async (page, browserName) => {
+        await nameButton(page).click();
+        await expect(
+          page.getByLabel("Filter Name text"),
+          "could not check: the field has no focus",
+        ).toBeFocused();
+        await page.keyboard.press(shiftTabKey(browserName));
+        await expect(
+          nameButton(page),
+          "could not check: Shift+Tab did not reach the button",
+        ).toBeFocused();
+      },
+      open: true,
+      counted: 0,
+    },
+    {
+      title:
+        'after a mouse press on the checkbox "Inactive" in "Status filter"',
+      before: async (page) => {
+        await statusButton(page).click();
+        await page
+          .getByRole("checkbox", { name: "Inactive", exact: true })
+          .click();
+      },
+      open: true,
+      counted: 0,
+    },
+    {
+      title: 'on "Code", no dialog open',
+      before: (page) =>
+        page.getByRole("button", { name: "Code", exact: true }).focus(),
+      open: false,
+      counted: 1,
+    },
+    {
+      title: 'on "Filter Name", no dialog open',
+      before: (page) => nameButton(page).focus(),
+      open: false,
+      counted: 1,
+    },
+  ];
+  for (const row of rows)
+    test(row.title, async ({ page, browserName }) => {
+      await page.goto("/filter-dialog.html");
+      await row.before(page, browserName);
+      await expect(
+        openDialogs(page),
+        "could not check: the dialog is not as the row starts",
+      ).toHaveCount(row.open ? 1 : 0);
+      await page.keyboard.press("Escape");
+      await expect(openDialogs(page)).toHaveCount(0);
+      expect(await escapes(page)).toBe(row.counted);
     });
 });

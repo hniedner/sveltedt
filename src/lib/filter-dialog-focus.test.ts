@@ -113,3 +113,79 @@ describe("FILT-12, the first field takes focus in the simulated DOM", () => {
     expect(focus).not.toHaveBeenCalled();
   });
 });
+
+// What a key press sends to `target`; returns whether an application listener on `document` received it
+function press(target: Element, key: string) {
+  const reached = vi.fn();
+  document.addEventListener("keydown", reached);
+  const event = new KeyboardEvent("keydown", {
+    key,
+    bubbles: true,
+    cancelable: true,
+  });
+  target.dispatchEvent(event);
+  document.removeEventListener("keydown", reached);
+  return { event, reached: reached.mock.calls.length > 0 };
+}
+
+// The simulated DOM has no hidePopover, so each row gives the dialog one that records its calls
+function stubHide(table: Table, index: number) {
+  const hide = vi.fn();
+  Object.assign(dialogOf(table, index), { hidePopover: hide });
+  return hide;
+}
+
+describe("FILT-07 and FILT-36, Escape on an open filter dialog in the simulated DOM", () => {
+  it.each([
+    {
+      on: "the field",
+      target: (table: Table) =>
+        within(table.container).getByLabelText("Filter Name text"),
+    },
+    { on: "the dialog", target: (table: Table) => dialogOf(table, 0) },
+    {
+      on: "the filter button",
+      target: (table: Table) =>
+        within(table.container).getByRole("button", { name: "Filter Name" }),
+    },
+  ])(
+    "Escape on $on closes the dialog, focuses its button and goes no further",
+    async (row) => {
+      const table = mount();
+      const hide = stubHide(table, 0);
+      await beforeToggle(table, 0, "open");
+      const { event, reached } = press(row.target(table), "Escape");
+      expect(hide).toHaveBeenCalledOnce();
+      expect(event.defaultPrevented).toBe(true);
+      expect(reached).toBe(false);
+      expect(document.activeElement).toBe(
+        within(table.container).getByRole("button", { name: "Filter Name" }),
+      );
+    },
+  );
+
+  it("Escape on the filter button of a closed dialog is left to the application", () => {
+    const table = mount();
+    const hide = stubHide(table, 0);
+    const { event, reached } = press(
+      within(table.container).getByRole("button", { name: "Filter Name" }),
+      "Escape",
+    );
+    expect(hide).not.toHaveBeenCalled();
+    expect(event.defaultPrevented).toBe(false);
+    expect(reached).toBe(true);
+  });
+
+  it("another key in the open dialog's field is left alone", async () => {
+    const table = mount();
+    const hide = stubHide(table, 0);
+    await beforeToggle(table, 0, "open");
+    const { event, reached } = press(
+      within(table.container).getByLabelText("Filter Name text"),
+      "a",
+    );
+    expect(hide).not.toHaveBeenCalled();
+    expect(event.defaultPrevented).toBe(false);
+    expect(reached).toBe(true);
+  });
+});
