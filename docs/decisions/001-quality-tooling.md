@@ -273,10 +273,10 @@ Two, both for `@stryker-mutator/core` 10.1.1 (the `mutation` step, #136), set in
 - `typed-rest-client>qs` to 6.16.1 (typed-rest-client 2.3.1 pins 6.15.1): GHSA-q8mj-m7cp-5q26, GHSA-x5fp-wj9c-mxmx,
   GHSA-4mjr-xmp4-gh2g and GHSA-6pq8-jhm2-2vcw, all fixed by 6.16.1 (published 2026-10-14).
 
-Why: without them `pnpm audit` reports 5 moderate advisories added by the two packages, and dependency-review fails
-on any. Measured 2026-11-22: a whole-`src` Stryker run (668 mutants keyed by file, position, mutator and replacement)
-gives the same status for every mutant with and without the overrides, and `pnpm audit` after them reports no known
-vulnerabilities. Neither package is reached by the step's use: minimatch matches the `mutate` globs, qs belongs to the
+Why: without them `pnpm audit` reports 6 advisories added by the two packages (5 moderate, 1 high), and
+dependency-review fails on any. Measured 2026-11-22, with minimatch at 11.0.1: a whole-`src` Stryker run (668 mutants
+keyed by file, position, mutator and replacement) gives the same status for every mutant with and without the
+overrides, and `pnpm audit` after them reports no known vulnerabilities. The move to 11.0.8 was not measured again. Neither package is reached by the step's use: minimatch matches the `mutate` globs, qs belongs to the
 dashboard reporter, which the step does not use.
 
 Removal: when `@stryker-mutator/core` no longer resolves a vulnerable minimatch or qs; Dependabot's `stryker` group
