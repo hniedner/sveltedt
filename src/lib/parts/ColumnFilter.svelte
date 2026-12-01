@@ -44,7 +44,8 @@
   // Ties the button to its dialog, unique per part on the page
   const dialogId = $props.id();
   // The browser holds whether the dialog is open; this mirrors it from the event that precedes every change, so the
-  // fields exist only while it is open and their unsent text and pause go with it
+  // fields exist only while it is open and their unsent text and pause go with it, and the button's aria-expanded
+  // follows it (FILT-11)
   let open = $state(false);
   // What the dialog shows and works from: the applied selection, or the last press `filters` has not answered (FILT-61)
   const picks = new Picks(
@@ -66,6 +67,7 @@
 <button
   type="button"
   aria-label={words.filterButton(label)}
+  aria-expanded={open}
   popovertarget={dialogId}
   ><svg
     aria-hidden="true"
