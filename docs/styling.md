@@ -17,3 +17,10 @@ The progress bar's default is the system text colour (`CanvasText`); a brand col
 
 The region's focus indicator is the browser's own focus ring: it has no token, and an application rule that removes
 outlines removes it.
+
+## Example token set
+
+[`site/src/example-tokens.css`](../site/src/example-tokens.css) gives every token above a value, in a light and a dark
+set; the test site uses it. Copy the file into your application, change the values, and set `data-theme="light"` or
+`data-theme="dark"` on the page's root element or on any ancestor of the table. The package's stylesheet defines no
+token itself, so a token your application leaves out takes its fallback.
