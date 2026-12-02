@@ -1108,6 +1108,22 @@ describe("CONN-25", () => {
 
 // @spec("CONN-23")
 describe("CONN-23", () => {
+  it("runs as loading, not busy, after a load refused while a busy request ran", async () => {
+    const probe = mount({
+      columns: MNoCode,
+      query: { sort: [codeAsc], limit: 10 },
+    });
+    probe.connection.table.onsort([nameAsc]);
+    await probe.answer(0, A1());
+    probe.connection.table.onsort([{ id: "name", direction: "desc" }]);
+    // Refused (the initial sort names `code`): failed, while the sort's request runs busy
+    probe.connection.table.onreset();
+    probe.connection.table.onsort([nameAsc]);
+    expect(probe.connection.table).toMatchObject({
+      status: "loading",
+      busy: false,
+    });
+  });
   it("runs the first request as loading, not busy", () => {
     const { connection } = mount();
     expect(connection.table).toMatchObject({ status: "loading", busy: false });

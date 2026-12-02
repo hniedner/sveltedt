@@ -80,7 +80,11 @@ export function createConnection<Row = unknown>(
     controller?.abort();
     controller = new AbortController();
     if (status === "ready") busy = true;
-    else status = "loading";
+    else {
+      // Not busy, even when a load refused while a busy request ran left it set (CONN-23)
+      status = "loading";
+      busy = false;
+    }
     const asked = { sort, filters, search, offset, limit };
     const request = buildRequest(options.columns, asked, sent);
     const { signal } = controller;
