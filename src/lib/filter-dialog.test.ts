@@ -442,6 +442,7 @@ describe("FILT-52 and FILT-18, the find field of a categorical dialog in the sim
   it("shows the noOptions word in place of no matching option", async () => {
     const table = withKind(11);
     await toggle(table, 0, "open");
+    await type(table, "a");
     expect(status(table)?.trim()).toBe("");
     await type(table, "xyz");
     expect(shown(table)).toEqual([]);
@@ -450,13 +451,6 @@ describe("FILT-52 and FILT-18, the find field of a categorical dialog in the sim
     await toggle(own, 0, "open");
     await type(own, "xyz");
     expect(status(own)?.trim()).toBe("Nothing.");
-  });
-
-  it("does not show the noOptions word while an option matches", async () => {
-    const table = withKind(11);
-    await toggle(table, 0, "open");
-    await type(table, "a");
-    expect(table.container.textContent).not.toContain("No options match.");
   });
 
   it("leaves a press to build on every option, the hidden ones included", async () => {
