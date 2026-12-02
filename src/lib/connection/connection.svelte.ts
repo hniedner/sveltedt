@@ -15,12 +15,12 @@ import type {
 
 // Call it in a component's script: onMount must run while that component initialises, and Svelte does not run it on the
 // server (svelte.dev/docs/svelte/lifecycle-hooks). It sends one request on mount and one more for each `pager.onpage`,
-// `pager.onsize`, `table.onsort`, `table.onfilter`, `table.onclearfilter`, `table.onclearfilters`, `table.onsearch` and
-// `reload()` (none when a sort or a filter is refused, CONN-16, CONN-29), and maps each answer; a later request, and
-// unmounting, abort the one still running. It reads `options` when it builds each request, except the query: it is
-// read once, at creation, and then held by the helper. Read `pager` from the returned object, never destructured
-// from it: it is a getter, so a copy would hold the value it had when it was copied. `table` is a plain object, so
-// `const { table } = connection` is fine; read `table.rows`, `table.status`, `table.busy`, `table.sort`,
+// `pager.onsize`, `table.onsort`, `table.onfilter`, `table.onclearfilter`, `table.onclearfilters`, `table.onsearch`,
+// `table.onreset` and `reload()` (none when a sort or a filter is refused, CONN-16, CONN-29), and maps each answer; a
+// later request, and unmounting, abort the one still running. It reads `options` when it builds each request, except
+// the query: it is read once, at creation, and then held by the helper. Read `pager` from the returned object, never
+// destructured from it: it is a getter, so a copy would hold the value it had when it was copied. `table` is a plain
+// object, so `const { table } = connection` is fine; read `table.rows`, `table.status`, `table.busy`, `table.sort`,
 // `table.filters` and `table.search` from it, not destructured.
 export function createConnection<Row = unknown>(
   options: ConnectionOptions,
@@ -32,9 +32,9 @@ export function createConnection<Row = unknown>(
   let busy = $state(false);
   let offset = $state(options.query.offset ?? 0);
   let limit = $state(options.query.limit);
-  let sort = $state.raw<readonly DataTableSortEntry[]>(
-    options.query.sort ?? [],
-  );
+  // The sort of the query, which a reset restores (CONN-14)
+  const initialSort = options.query.sort ?? [];
+  let sort = $state.raw<readonly DataTableSortEntry[]>(initialSort);
   let filters = $state.raw<Readonly<Record<string, DataTableFilterState>>>(
     options.query.filters ?? {},
   );
@@ -144,6 +144,14 @@ export function createConnection<Row = unknown>(
     offset = 0;
     load();
   }
+  // Restores the initial sort and clears the filters and the search; the page size is kept (CONN-14)
+  function onreset(): void {
+    sort = initialSort;
+    filters = {};
+    search = "";
+    offset = 0;
+    load();
+  }
   function onsize(size: number): void {
     offset -= offset % size;
     limit = size;
@@ -178,6 +186,7 @@ export function createConnection<Row = unknown>(
       onclearfilter,
       onclearfilters,
       onsearch,
+      onreset,
     },
     get pager() {
       return (

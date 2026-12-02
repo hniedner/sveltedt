@@ -1548,3 +1548,53 @@ describe("CONN-29", () => {
     expect(messages(probe)).toHaveLength(1);
   });
 });
+
+// @spec("CONN-14")
+describe("CONN-14", () => {
+  const nameAsc = { id: "name", direction: "asc" } as const;
+  const codeDesc = { id: "code", direction: "desc" } as const;
+  const rows: [string, ConnectionQuery["sort"], string[]][] = [
+    ["[name asc]", [nameAsc], ["asc"]],
+    ["[]", [], []],
+  ];
+  it.each(rows)(
+    "sends one request with the initial sort %s, no filter, no search, start 0 and the page size 25 on table.onreset(), the props read before it is settled",
+    async (_label, sort, dir) => {
+      const probe = mount({ query: { ...Q0, sort } });
+      const { table } = probe.connection;
+      // Narrow and order the rows, each intent answered
+      await probe.answer(0, A1());
+      table.onsort([codeDesc]);
+      await probe.answer(1, A1({ draw: 2 }));
+      table.onfilter({ id: "name", state: text("beta") });
+      await probe.answer(2, A1({ draw: 3 }));
+      table.onsearch("x");
+      await probe.answer(3, A1({ draw: 4 }));
+      probe.connection.pager?.onsize(25);
+      await probe.answer(4, A1({ draw: 5 }));
+      probe.connection.pager?.onpage(50);
+      await probe.answer(5, A1({ draw: 6 }));
+      expect(probe.send).toHaveBeenCalledTimes(6);
+      expect(probe.connection.pager).toMatchObject({ offset: 50, limit: 25 });
+
+      table.onreset();
+
+      expect(probe.send).toHaveBeenCalledTimes(7);
+      const request = probe.send.mock.calls[6]?.[0]?.request;
+      expect(request?.get("order[0][column]") ?? undefined).toBe(
+        dir.length > 0 ? "0" : undefined,
+      );
+      expect(request?.get("order[0][dir]") ?? undefined).toBe(dir[0]);
+      expect(request?.has("order[1][column]")).toBe(false);
+      for (const i of [0, 1, 2])
+        expect(request?.get(`columns[${i}][search][value]`)).toBe("");
+      expect(request?.get("search[value]")).toBe("");
+      expect(request?.get("start")).toBe("0");
+      expect(request?.get("length")).toBe("25");
+      expect(table.sort).toEqual(sort);
+      expect(table.filters).toEqual({});
+      expect(table.search).toBe("");
+      expect(probe.connection.pager).toMatchObject({ offset: 0, limit: 25 });
+    },
+  );
+});
