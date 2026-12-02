@@ -60,13 +60,6 @@ const BASE: Files = new Map([
       deploy: job({ "id-token": "write", pages: "write" }),
     }),
   ],
-  [
-    ".github/actions/setup/action.yml",
-    JSON.stringify({
-      name: "setup",
-      runs: { using: "composite", steps: [{ uses: PINNED }] },
-    }),
-  ],
 ]);
 const withFile = (path: string, text: string): Files =>
   new Map(BASE).set(path, text);
@@ -75,11 +68,11 @@ const ciWith = (jobs: object, permissions?: unknown): Files =>
 const findings = (files: Files, id?: string) =>
   analyse(files).findings.filter((f) => id === undefined || f.id === id);
 
-test("the clean base reads its five files and has no finding", () => {
+test("the clean base reads its four workflows and has no finding", () => {
   const r = analyse(BASE);
   assert.deepEqual(r.findings, []);
   assert.deepEqual(r.unreadable, []);
-  assert.equal(r.read, 5);
+  assert.equal(r.read, 4);
 });
 
 // ---- the canary tables: the statements' rows and results, typed by hand from spec/release.md
@@ -88,8 +81,9 @@ const table = (id: string) =>
 test("SUP-01: the row table holds the statement's rows and results", () => {
   assert.deepEqual(table("SUP-01"), [
     ["SUP-01", PINNED, false],
-    ["SUP-01", "./.github/actions/setup", false],
+    ["SUP-01", "./.github/actions/setup", true],
     ["SUP-01", "./tools/x", true],
+    ["SUP-01", "./.github/workflows/d", true],
     ["SUP-01", "actions/checkout@v4", true],
     ["SUP-01", "actions/checkout@main", true],
     ["SUP-01", "actions/checkout@3d3c42e", true],
@@ -206,17 +200,6 @@ probe(
 );
 probe(
   "SUP-01",
-  "an unpinned step of a composite action",
-  withFile(
-    ".github/actions/x/action.yml",
-    JSON.stringify({
-      runs: { using: "composite", steps: [{ uses: "actions/checkout@v4" }] },
-    }),
-  ),
-  ".github/actions/x/action.yml",
-);
-probe(
-  "SUP-01",
   "an unpinned step of a .yaml workflow",
   withFile(
     `${WF}/extra.yaml`,
@@ -224,18 +207,7 @@ probe(
   ),
   `${WF}/extra.yaml`,
 );
-probe(
-  "SUP-01",
-  "an unpinned step of an action.yaml",
-  withFile(
-    ".github/actions/y/action.yaml",
-    JSON.stringify({
-      runs: { using: "composite", steps: [{ uses: "actions/checkout@v4" }] },
-    }),
-  ),
-  ".github/actions/y/action.yaml",
-);
-test("a pinned composite action, a pinned container and a pinned service pass", () => {
+test("a pinned container and a pinned service pass", () => {
   assert.deepEqual(
     findings(
       ciWith({
@@ -249,10 +221,10 @@ test("a pinned composite action, a pinned container and a pinned service pass", 
     [],
   );
 });
-test("a .yaml workflow and an action.yaml are read; other files under .github and elsewhere are not", () => {
+test("a .yaml workflow is read; actions, other files under .github and elsewhere are not (yet)", () => {
   const files = new Map(BASE)
     .set(`${WF}/extra.yaml`, doc({ a: job({}) }))
-    .set(".github/actions/y/action.yaml", "{}")
+    .set(".github/actions/y/action.yaml", "runs: [unclosed")
     .set(".github/dependabot.yml", "updates: [")
     .set(
       "docs/example.yml",
@@ -262,23 +234,111 @@ test("a .yaml workflow and an action.yaml are read; other files under .github an
   const r = analyse(files);
   assert.deepEqual(r.unreadable, []);
   assert.deepEqual(r.findings, []);
-  assert.equal(r.read, 7);
+  assert.equal(r.read, 5);
 });
 
 // ---- a file the scan cannot read is could not check, never a pass
-test("a workflow that does not parse is unreadable, named, and not a pass", () => {
-  const r = analyse(withFile(`${WF}/broken.yml`, "jobs: [unclosed\n  a: : b"));
-  assert.deepEqual(r.unreadable, [`${WF}/broken.yml`]);
-});
-test("a duplicate key is unreadable, because GitHub and a parser may keep different ones", () => {
-  const dup =
-    "on: push\npermissions: {}\npermissions:\n  contents: write\njobs: {}\n";
-  const r = analyse(withFile(`${WF}/dup.yml`, dup));
-  assert.deepEqual(r.unreadable, [`${WF}/dup.yml`]);
-});
-test("a composite action that does not parse is unreadable", () => {
-  const r = analyse(withFile(".github/actions/z/action.yml", "runs: [x"));
-  assert.deepEqual(r.unreadable, [".github/actions/z/action.yml"]);
+/** The files `analyse` could not read, by path (each entry is `<file>: <why>`). */
+const unreadable = (files: Files): string[] =>
+  analyse(files).unreadable.map((u) => u.slice(0, u.indexOf(": ")));
+const UNREADABLE: [string, string, string][] = [
+  [
+    "a workflow that does not parse",
+    `${WF}/broken.yml`,
+    "jobs: [unclosed\n  a: : b",
+  ],
+  [
+    "a duplicate key, because GitHub and a parser may keep different ones",
+    `${WF}/dup.yml`,
+    "on: push\npermissions: {}\npermissions:\n  contents: write\njobs: {}\n",
+  ],
+  [
+    "a second YAML document, whose steps would go unread",
+    `${WF}/two.yml`,
+    `on: push\njobs:\n  a:\n    steps: [{ uses: ${PINNED} }]\n---\njobs:\n  b:\n    steps: [{ uses: actions/checkout@v4 }]\n`,
+  ],
+  ["a workflow with no jobs", `${WF}/nojobs.yml`, "on: push\n"],
+  [
+    "a workflow with an empty jobs mapping",
+    `${WF}/empty-jobs.yml`,
+    "on: push\njobs: {}\n",
+  ],
+  ["an empty workflow file", `${WF}/empty.yml`, ""],
+  ["a workflow that is a list", `${WF}/list.yml`, "- a\n"],
+  [
+    "a merge key, which YAML 1.2 does not merge",
+    `${WF}/merge.yml`,
+    `on: push\njobs:\n  a:\n    steps:\n      - <<: { uses: actions/checkout@v4 }\n`,
+  ],
+  [
+    "an alias bomb",
+    `${WF}/bomb.yml`,
+    `on: push\na: &a [x, x, x, x, x, x, x, x, x, x]\nb: &b [*a, *a, *a, *a, *a, *a, *a, *a, *a, *a]\nc: &c [*b, *b, *b, *b, *b, *b, *b, *b, *b, *b]\nd: [*c, *c, *c, *c, *c, *c, *c, *c, *c, *c]\njobs:\n  x: { runs-on: u }\n`,
+  ],
+];
+for (const [name, file, text] of UNREADABLE)
+  test(`unreadable: ${name} is could not check, never a pass`, () => {
+    assert.deepEqual(unreadable(withFile(file, text)), [file]);
+  });
+
+// ---- shapes GitHub would reject, and real YAML syntax
+probe(
+  "SUP-01",
+  "a step escaping .github/actions with ..",
+  ciWith({ static: job({}, [{ uses: "./.github/actions/../../tools/x" }]) }),
+);
+probe(
+  "SUP-01",
+  "a job-level workflow escaping .github/workflows with ..",
+  ciWith({ call: { uses: "./.github/workflows/../../x.yml" } }),
+);
+probe(
+  "SUP-01",
+  "steps that are a mapping",
+  ciWith({ static: { ...job({}), steps: { uses: "actions/checkout@v4" } } }),
+);
+probe(
+  "SUP-01",
+  "steps that are null",
+  ciWith({ static: { ...job({}), steps: null } }),
+);
+probe(
+  "SUP-01",
+  "a step that is text",
+  ciWith({
+    static: job({}, ["uses: actions/checkout@v4" as unknown as object]),
+  }),
+);
+probe("SUP-01", "a job that is not a mapping", ciWith({ static: "x" }));
+probe(
+  "SUP-01",
+  "a uses that is not text",
+  ciWith({ static: job({}, [{ uses: 5 }]) }),
+);
+probe(
+  "SUP-01",
+  "a container image that is a list",
+  ciWith({ static: { ...job({}), container: ["node:22"] } }),
+);
+probe(
+  "SUP-01",
+  "services that are not a mapping",
+  ciWith({ static: { ...job({}), services: "postgres:17" } }),
+);
+probe(
+  "SUP-01",
+  "a block-style container mapping, unpinned",
+  withFile(
+    `${WF}/ci.yml`,
+    `on: push\npermissions: {}\njobs:\n  static:\n    runs-on: ubuntu-latest\n    container:\n      image: node:22\n      options: --user 1\n    steps:\n      - uses: ${PINNED} # v7.0.1\n`,
+  ),
+);
+test("SUP-01: a pinned uses with a version comment after it passes", () => {
+  const files = withFile(
+    `${WF}/ci.yml`,
+    `on: push\npermissions: {}\njobs:\n  static:\n    runs-on: ubuntu-latest\n    steps:\n      - uses: ${PINNED} # v7.0.1\n`,
+  );
+  assert.deepEqual(analyse(files).findings, []);
 });
 
 // ---- the step over a repository: a fixture is a git repository holding the files the step reads
@@ -306,7 +366,7 @@ const MISSES: Row<Files> = {
 test("check: a clean repository passes with every row found, and says how many files it read", () => {
   const r = check(fixture(BASE));
   assert.equal(r.code, 0, r.details.join("\n"));
-  assert.match(r.summary, /\b5\b/);
+  assert.match(r.summary, /\b4\b/);
 });
 test("check: a repository without a workflow cannot be checked", () => {
   const r = check(fixture(new Map([["README.md", "x"]])));

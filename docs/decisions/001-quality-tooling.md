@@ -233,9 +233,9 @@ Development dependencies on the same terms as the test toolchain.
   `node_modules/$app/tsconfig.json`.
 
 - **yaml 2.9.1** (ISC, exact pin, no dependencies, its own types; owner's approval 2026-12-02): the `supply` step
-  (SUP-01 of `spec/release.md`, later SUP-02, 03, 05 and 08) reads the workflows and actions as YAML 1.2 with unique keys, with the parser
-  GitHub's own `@actions/workflow-parser` uses; a misread file in a supply-chain check would be a false pass, so no
-  hand parser. js-yaml 4.3.2, already in the tree through commitlint, would need `@types/js-yaml` and is not the
+  (SUP-01 of `spec/release.md`, later SUP-02, 03, 05 and 08) reads the workflows as YAML 1.2 with unique keys, with the
+  parser GitHub's own `@actions/workflow-parser` uses; a misread file in a supply-chain check would be a false pass, so
+  no hand parser. js-yaml 4.3.2, already in the tree through commitlint, would need `@types/js-yaml` and is not the
   parser GitHub's tooling uses. Measured 2026-12-02: the pin adds one package and re-keys vite's optional `yaml` peer
   in its dependants (59 lockfile lines). zizmor's `unpinned-uses`, `excessive-permissions` and `adhoc-packages` audits
   stay in CI as a second reader: they have no canaries, not the spec's tables and are not in `pnpm gate`.

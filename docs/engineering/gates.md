@@ -6,9 +6,9 @@ The method states each rule; this file says how each check works. Sections G3, G
 others keep their numbers. Facts marked *(fetched)* were read from the named page on 2026-11-17.
 
 **What runs.** `pnpm gate` = `pnpm run static` (Prettier, ESLint, tsc over `scripts/`, svelte-check, jscpd, and the
-gate's own `node:test` files) followed by `node scripts/check-repo.ts all`, whose steps are `dependencies`, `supply`, `site`,
-`inline`, `stylesheet`, `classes`, `package`, `consumer`, `test`, `trace`, `diff-coverage` and `browser`, in that order,
-stopping at the first that does not pass. `node scripts/check-repo.ts <step>...` runs the named steps. CI runs the
+gate's own `node:test` files) followed by `node scripts/check-repo.ts all`, whose steps are `dependencies`, `supply`,
+`site`, `inline`, `stylesheet`, `classes`, `package`, `consumer`, `test`, `trace`, `diff-coverage` and `browser`, in that
+order, stopping at the first that does not pass. `node scripts/check-repo.ts <step>...` runs the named steps. CI runs the
 same commands plus the secret scan, commitlint, actionlint and zizmor (G10).
 
 ## G1. Our own checks
@@ -23,8 +23,8 @@ A standard tool is judged by its exit code. A check of our own (`scripts/check-*
   *not applicable*, with its reason, when nothing of the step's kind is present (no site, no stylesheet yet, no
   change under `src/`);
 - **a planted canary** where a PRD statement asks for one: the inline-script scan (PRD-W4), the stylesheet scans
-  (PRD-E1 and the theming statements) and the class scan (THEME-08); the diff-coverage reader also reads a planted
-  report first.
+  (PRD-E1 and the theming statements), the class scan (THEME-08) and the workflow scan (SUP-01 of `spec/release.md`);
+  the diff-coverage reader also reads a planted report first.
 
 Each check has its own tests showing it refuse every failure listed in its section.
 
