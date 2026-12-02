@@ -1,4 +1,4 @@
-// check-stylesheet: THEME-01, 02, 04, 12 and 13 (spec/table.md) over the package's stylesheet.
+// check-stylesheet: THEME-01, 02, 04, 12, 13 and 46 (spec/table.md) over the package's stylesheet.
 //   node scripts/check-stylesheet.ts [--root <dir>]
 // Exit codes (docs/engineering/gates.md, G1): 0 pass, 1 finding, 2 usage or crash, 3 could not check.
 import { spawnSync } from "node:child_process";
@@ -221,6 +221,24 @@ export const CANARIES: Canary[] = [
     found: false,
   },
   {
+    id: "THEME-46",
+    row: "a --sdt-* property defined in a rule",
+    css: ".sdt { --sdt-cell-padding-block: 0.25rem }",
+    found: true,
+  },
+  {
+    id: "THEME-46",
+    row: "a --sdt-* property registered by @property",
+    css: "@property --sdt-x { syntax: '*'; inherits: true; initial-value: 1px }",
+    found: true,
+  },
+  {
+    id: "THEME-46",
+    row: "a --sdt-* property read with a fallback",
+    css: ".sdt-compact td { padding-block: var(--sdt-compact-cell-padding-block, 0.25rem) }",
+    found: false,
+  },
+  {
     id: "THEME-04",
     row: "a layer",
     css: "@layer sdt { .sdt-x { color: inherit } }",
@@ -412,6 +430,21 @@ export function analyse(
           message: `${node.type === "rule" ? node.selector : `@${(node as AtRule).name}`}: ${problem}`,
         });
     }
+    // THEME-46: the tokens are the application's, so the stylesheet defines none, by a declaration or by @property
+    if (
+      node.type === "atrule" &&
+      /^property$/i.test(node.name) &&
+      node.params.trim().startsWith("--sdt-")
+    )
+      findings.push({
+        id: "THEME-46",
+        message: `@property ${node.params.trim()} is defined by the stylesheet`,
+      });
+    if (node.type === "decl" && node.prop.startsWith("--sdt-"))
+      findings.push({
+        id: "THEME-46",
+        message: `${node.prop} is defined by the stylesheet`,
+      });
     if (node.type === "atrule" && /^(?:layer|import)$/i.test(node.name))
       findings.push({
         id: "THEME-04",

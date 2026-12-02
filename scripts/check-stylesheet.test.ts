@@ -103,6 +103,18 @@ test("THEME-01: the finding names the property and the colour", () => {
     "color: #333 is not a --sdt-* property with a system-colour fallback",
   ]);
 });
+test("THEME-46: the finding names the property and how it is defined", () => {
+  assert.deepEqual(
+    found(
+      ".sdt { --sdt-a: 1rem } @property --sdt-b { syntax: '*'; inherits: true }",
+      "THEME-46",
+    ),
+    [
+      "--sdt-a is defined by the stylesheet",
+      "@property --sdt-b is defined by the stylesheet",
+    ],
+  );
+});
 test("THEME-01: colour functions of CSS Color 4 and 5 are colours anywhere in a value", () => {
   for (const value of [
     "rgb(0 0 0 / 50%)",
