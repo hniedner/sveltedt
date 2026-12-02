@@ -30,7 +30,8 @@ checks read tracked files: a new file counts once it is added with `git add`.
 - `pnpm run static`: Prettier, ESLint (with the Vitest, Svelte and browser-floor rules in `eslint.config.mjs`; inline
   configuration is ignored), a scan for comments that switch a check off (`pnpm run suppressions`), tsc over
   `scripts/`, svelte-check over everything else, jscpd (`.jscpd.json`), and the gate's own tests
-  (`scripts/*.test.ts`, run by `node --test`).
+  (`scripts/*.test.ts`, run by `node --test`). The ESLint bans hold THEME-07 (no inline style): its test,
+  `scripts/lint-bans.test.ts`, plants each banned form and checks that every file under `src/lib` carries the bans.
 - `node scripts/check-repo.ts all`, the checks of our own (gates.md G1). Each ends with one line: `PASS`, `FINDING`,
   `COULD NOT CHECK`, or `NOT APPLICABLE` when there is nothing of its kind to check. "Could not check" blocks exactly
   like a finding (method section 6). `node scripts/check-repo.ts <step>...` runs the named steps.
