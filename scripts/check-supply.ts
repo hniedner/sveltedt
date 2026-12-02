@@ -5,10 +5,11 @@
 // action) cannot be checked; neither can a repository with no workflow. Every example row of the statements is planted
 // in a copy of the real files first; a row that misses its stated result is could not check. zizmor's unpinned-uses
 // and excessive-permissions audits stay in CI as second readers.
-// Stated limits: a local Docker action's Dockerfile is not read (its `runs.image` other than a pinned `docker://` is a
-// finding); keys are matched by exact case, as GitHub's reader does (an unknown `Uses:` is actionlint's in CI); what a
-// pinned remote action itself uses is not read; a SHA from a fork network passes (zizmor's impostor-commit audit needs
-// network access); the permissions a called reusable workflow's jobs declare are judged in its own file.
+// Stated limits: a local JavaScript action's code (`runs.main`, `pre`, `post`) and a local Docker action's Dockerfile
+// are not read (a `runs.image` other than a pinned `docker://` is a finding); keys are matched by exact case, as
+// GitHub's reader does (an unknown `Uses:` is actionlint's in CI); what a pinned remote action itself uses is not read;
+// a SHA from a fork network passes (zizmor's impostor-commit audit needs network access); the permissions a called
+// reusable workflow's jobs declare are judged in its own file.
 //   node scripts/check-supply.ts [--root <dir>]
 // Exit codes (docs/engineering/gates.md, G1): 0 pass, 1 finding, 2 usage or crash, 3 could not check.
 import { spawnSync } from "node:child_process";
@@ -116,7 +117,8 @@ function permissionProblems(
         !(
           v === "write" &&
           job !== null &&
-          ALLOWED[k]?.includes(`${file} ${job}`)
+          Object.hasOwn(ALLOWED, k) &&
+          ALLOWED[k].includes(`${file} ${job}`)
         ),
     )
     .map(([k, v]) => `${k}: ${JSON.stringify(v)} is not allowed here`);
@@ -206,13 +208,13 @@ function parse(text: string): { doc: unknown } | { why: string } {
     return { why: "not exactly one YAML document" };
   const [doc] = docs;
   if (doc.errors.length) return { why: doc.errors[0].message.split("\n")[0] };
-  let js: unknown;
   try {
-    js = doc.toJS({ maxAliasCount: 1000 }) as unknown;
+    const js = doc.toJS({ maxAliasCount: 1000 }) as unknown;
+    // an alias cycle makes the walk overflow the stack: caught below as unreadable
+    return hasMergeKey(js) ? { why: "a merge key (<<)" } : { doc: js };
   } catch (e) {
     return { why: (e as Error).message.split("\n")[0] };
   }
-  return hasMergeKey(js) ? { why: "a merge key (<<)" } : { doc: js };
 }
 
 /**
@@ -433,13 +435,16 @@ export function check(root: string, rows: Row<Files>[] = ROWS): Result {
     env: childEnv(),
   });
   if (ls.status !== 0) return result(CANNOT, `${root}: git ls-files failed`);
-  const files: Files = new Map(
-    ls.stdout
-      .split("\0")
-      .filter(isRead)
-      .map((f) => [f, readFileSync(join(root, f), "utf8")]),
-  );
+  const files: Files = new Map();
+  const missing: string[] = [];
+  for (const f of ls.stdout.split("\0").filter(isRead))
+    try {
+      files.set(f, readFileSync(join(root, f), "utf8"));
+    } catch (e) {
+      missing.push(`${f}: ${(e as Error).message}`);
+    }
   const { read, workflows, findings, unreadable } = analyse(files);
+  unreadable.unshift(...missing);
   if (unreadable.length)
     return result(
       CANNOT,
@@ -453,7 +458,13 @@ export function check(root: string, rows: Row<Files>[] = ROWS): Result {
       `${findings.length} finding(s)`,
       findings.map((f) => `${f.id} ${f.file}: ${f.message}`),
     );
-  const missed = missedRows(files, rows, (f) => analyse(f).findings.map(label));
+  // a planting the scan cannot read would let a row that must pass pass unread
+  const missed = rows
+    .filter((r) => analyse(r.plant(files)).unreadable.length)
+    .map((r) => `${r.id} row "${r.row}": its planting could not be read`);
+  missed.push(
+    ...missedRows(files, rows, (f) => analyse(f).findings.map(label)),
+  );
   if (missed.length)
     return result(
       CANNOT,

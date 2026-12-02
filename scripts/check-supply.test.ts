@@ -3,7 +3,13 @@
 // asserted (wording is the script's); the id, the file and the exit code are.
 import assert from "node:assert/strict";
 import { execFileSync, spawnSync } from "node:child_process";
-import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import {
+  mkdirSync,
+  mkdtempSync,
+  rmSync,
+  symlinkSync,
+  writeFileSync,
+} from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { after, test } from "node:test";
@@ -378,6 +384,78 @@ probe(
   "a job-level value other than read, write or none",
   ciWith({ static: job({ contents: "admin" }) }),
 );
+probe(
+  "SUP-03",
+  "a scope named like an inherited property (constructor)",
+  ciWith({ static: job({ constructor: "write" }) }),
+);
+for (const v of [null, false, 0, ""])
+  probe(
+    "SUP-03",
+    `a job's permissions ${JSON.stringify(v)}`,
+    ciWith({ static: { ...job(), permissions: v } }),
+  );
+probe(
+  "SUP-03",
+  "a write scope in a job that calls a reusable workflow",
+  new Map(BASE).set(`${WF}/x.yml`, doc({ a: job() })).set(
+    `${WF}/ci.yml`,
+    doc({
+      call: {
+        uses: "./.github/workflows/x.yml",
+        permissions: { packages: "write" },
+      },
+    }),
+  ),
+);
+test("SUP-03: every scope of the table is a finding in every job of the base except where the table allows it", () => {
+  const allowed: Record<string, string[]> = {
+    contents: ["release.yml tag"],
+    "id-token": [
+      "release.yml publish",
+      "release.yml deploy",
+      "scorecard.yml analysis",
+    ],
+    pages: ["release.yml deploy"],
+    "security-events": ["scorecard.yml analysis"],
+    issues: ["mutation.yml survivors"],
+  };
+  for (const [path, text] of BASE) {
+    const file = path.slice(path.lastIndexOf("/") + 1);
+    const jobs = (JSON.parse(text) as { jobs: Record<string, object> }).jobs;
+    for (const id of Object.keys(jobs))
+      for (const [scope, where] of Object.entries(allowed)) {
+        const planted = new Map(BASE).set(
+          path,
+          JSON.stringify({
+            ...(JSON.parse(text) as object),
+            jobs: { ...jobs, [id]: job({ [scope]: "write" }) },
+          }),
+        );
+        assert.equal(
+          findings(planted, "SUP-03").length > 0,
+          !where.includes(`${file} ${id}`),
+          `${scope}: write in ${file} ${id}`,
+        );
+      }
+  }
+});
+test("SUP-01: a nested action is read: its unpinned step is a finding, and a step may use it when clean", () => {
+  const nested = ".github/actions/a/b/action.yml";
+  const user = doc({ static: job({}, [{ uses: "./.github/actions/a/b" }]) });
+  const clean = new Map(BASE)
+    .set(nested, action([{ uses: PINNED }]))
+    .set(`${WF}/ci.yml`, user);
+  assert.deepEqual(analyse(clean).findings, []);
+  const bad = new Map(clean).set(
+    nested,
+    action([{ uses: "actions/checkout@v4" }]),
+  );
+  assert.deepEqual(
+    findings(bad).map((f) => f.file),
+    [nested],
+  );
+});
 test("SUP-02 and SUP-03: read-all, none and {} pass at both levels", () => {
   const files = ciWith(
     {
@@ -418,6 +496,11 @@ const UNREADABLE: [string, string, string][] = [
   ],
   ["an empty workflow file", `${WF}/empty.yml`, ""],
   ["an empty action file", ".github/actions/e/action.yml", ""],
+  [
+    "an alias cycle",
+    `${WF}/cycle.yml`,
+    "on: push\nx: &x [*x]\njobs:\n  a: { runs-on: u }\n",
+  ],
   [
     "a composite action that does not parse",
     ".github/actions/z/action.yml",
@@ -548,6 +631,39 @@ test("check: a repository with an action but no workflow cannot be checked", () 
     ),
   );
   assert.equal(r.code, 3);
+});
+test("check: a step's local action behind a symlinked folder is a finding, not an unread pass", () => {
+  const root = fixture(
+    ciWith({ static: job({}, [{ uses: "./.github/actions/linked" }]) }).set(
+      "elsewhere/action.yml",
+      action([{ uses: "actions/checkout@v4" }]),
+    ),
+  );
+  mkdirSync(join(root, ".github/actions"), { recursive: true });
+  symlinkSync("../../elsewhere", join(root, ".github/actions/linked"));
+  execFileSync("git", ["add", "-A"], { cwd: root });
+  const r = check(root);
+  assert.equal(r.code, 1, r.details.join("\n"));
+  assert.match(r.details.join("\n"), /SUP-01 \.github\/workflows\/ci\.yml/);
+});
+test("check: a tracked workflow missing from the working tree cannot be checked and is named", () => {
+  const root = fixture(withFile(`${WF}/gone.yml`, doc({ a: job() })));
+  rmSync(join(root, `${WF}/gone.yml`));
+  const r = check(root);
+  assert.equal(r.code, 3);
+  assert.match(r.details.join("\n"), /gone\.yml/);
+});
+test("check: a row that must pass but whose planting cannot be read is could not check", () => {
+  const unread: Row<Files> = {
+    id: "SUP-01",
+    row: "an unparsable planting",
+    plant: (f) =>
+      new Map(f).set(".github/actions/canary/action.yml", "runs: ["),
+    found: false,
+  };
+  const r = check(fixture(BASE), [unread]);
+  assert.equal(r.code, 3);
+  assert.match(r.details.join("\n"), /unparsable planting/);
 });
 test("check: a folder that is not a git repository cannot be checked", () => {
   assert.equal(check(join(tmp, "not-a-repository")).code, 3);

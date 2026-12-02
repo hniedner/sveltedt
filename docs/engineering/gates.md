@@ -137,7 +137,9 @@ $0 budget, no self-hosted runners.
   - `gate`: `needs:` every job above, `if: always()`; a shell step fails unless every needed job's result is
     `success` (a `failure`, `cancelled` or `skipped` job fails it). `gate` is the one `ci.yml` check the ruleset
     requires, so adding or removing a job never touches the ruleset.
-- `mutation.yml`, weekly and by hand (G8), with `issues: write` for the survivors' issue.
+- `mutation.yml`, weekly and by hand (G8): the `mutation` job runs Stryker with `contents: read` and uploads the
+  report; the `survivors` job, with `issues: write` only, files the survivors' issue from it and runs no dependency
+  code.
 - `dependency-review.yml`, on `pull_request`: `actions/dependency-review-action` v5, supported on public repos
   *(fetched, dep-review)*. `fail-on-severity: low` (its default); `fail-on-scopes: runtime, development`, because
   development packages run in CI and on our machines *(inferred)*; `allow-licenses` from the licence rule of method §8

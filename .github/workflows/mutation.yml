@@ -60,9 +60,13 @@ jobs:
           RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
         run: |
           title="Mutation survivors"
+          # The report was written where dependency code ran: only entries of the expected form reach the issue text.
           survivors="$(jq -r '.files | to_entries[] | .key as $f | .value.mutants[]
             | select(.status == "Survived" or .status == "NoCoverage")
-            | "- \($f):\(.location.start.line) \(.mutatorName) (\(.status))"' reports/mutation/mutation.json)"
+            | if ($f | test("^src/lib/[A-Za-z0-9._/-]+$")) and (.mutatorName | type == "string" and test("^[A-Za-z]+$"))
+                and (.location.start.line | type == "number")
+              then "- `\($f):\(.location.start.line)` \(.mutatorName) (\(.status))"
+              else "- an entry in an unexpected form: see the report artifact" end' reports/mutation/mutation.json)"
           open="$(gh issue list --state open --author app/github-actions --search "in:title \"${title}\"" --json number,title \
             --jq "map(select(.title == \"${title}\")) | .[0].number // empty")"
           if [ -z "${survivors}" ]; then
