@@ -924,3 +924,148 @@ test.describe("FILT-62, the boxes show the selection the last waiting press emit
     }),
   );
 });
+
+// Kind's option labels in their order (the test page, FILT-52)
+const KINDS = [
+  ..."Alpha Beta Gamma Delta Epsilon Zeta Eta Theta Iota Kappa".split(" "),
+  "Inactive",
+];
+
+// Waits until the dialog shows exactly the checkboxes `names`, in that order
+async function shows(dialog: Locator, names: string[]) {
+  const boxes = dialog.getByRole("checkbox");
+  await expect(boxes).toHaveCount(names.length);
+  for (const [index, name] of names.entries())
+    await expect(boxes.nth(index)).toHaveAccessibleName(name);
+}
+
+// @spec("FILT-52")
+test.describe("FILT-52, a categorical filter's dialog shows a find field exactly while it has more than 10 options", () => {
+  test("Status's 2 options: none", async ({ page }) => {
+    const { dialog } = await openDialog(page, "Status");
+    await shows(dialog, ["Active", "Inactive"]);
+    await expect(dialog.getByRole("searchbox")).toHaveCount(0);
+  });
+
+  for (const row of [
+    { title: "Kind's 11 options", address: undefined, boxes: 11 },
+    {
+      title: "Kind's options k1 to k10 and emptyOption: the option counts",
+      address: "/filter-dialog.html?kind10&empty",
+      boxes: 11,
+    },
+  ])
+    test(`${row.title}: "Find Kind options", before the first checkbox`, async ({
+      page,
+    }) => {
+      const { dialog } = await openDialog(page, "Kind", row.address);
+      await expect(dialog.getByRole("checkbox")).toHaveCount(row.boxes);
+      const find = dialog.getByRole("searchbox", {
+        name: "Find Kind options",
+        exact: true,
+      });
+      await expect(find).toHaveCount(1);
+      const before = await dialog.evaluate((element) => {
+        const field = element.querySelector('input[type="search"]');
+        const box = element.querySelector('input[type="checkbox"]');
+        return (
+          field !== null &&
+          box !== null &&
+          (field.compareDocumentPosition(box) &
+            Node.DOCUMENT_POSITION_FOLLOWING) !==
+            0
+        );
+      });
+      expect(before, "the find field is not before the first checkbox").toBe(
+        true,
+      );
+    });
+});
+
+// Every callback argument the page recorded so far, `onfilter`, `onsort` and `onclearfilter` together
+const callbacks = (page: Page) =>
+  page.evaluate(() => {
+    const calls = (
+      window as unknown as {
+        __calls: Record<"onfilter" | "onsort" | "onclearfilter", unknown[]>;
+      }
+    ).__calls;
+    return [...calls.onfilter, ...calls.onsort, ...calls.onclearfilter];
+  });
+
+// @spec("FILT-18")
+test.describe("FILT-18, typing in a find field narrows the shown options and emits nothing", () => {
+  const rows: {
+    title: string;
+    address?: string;
+    steps: (find: Locator, page: Page, dialog: Locator) => Promise<void>;
+    shown: string[];
+    text?: string;
+  }[] = [
+    {
+      title: 'type "inact"',
+      steps: (find) => find.pressSequentially("inact"),
+      shown: ["Inactive"],
+    },
+    {
+      title: 'type "ALP"',
+      steps: (find) => find.pressSequentially("ALP"),
+      shown: ["Alpha"],
+    },
+    {
+      title: 'type "inact", then clear the field',
+      steps: async (find, _page, dialog) => {
+        await find.pressSequentially("inact");
+        await shows(dialog, ["Inactive"]);
+        await find.clear();
+      },
+      shown: KINDS,
+    },
+    {
+      title: 'type "inact", press Escape, press "Filter Kind"',
+      steps: async (find, page) => {
+        await find.pressSequentially("inact");
+        await page.keyboard.press("Escape");
+        await expect(
+          page.getByRole("dialog"),
+          "could not check: Escape did not close the dialog",
+        ).toHaveCount(0);
+        await page
+          .getByRole("button", { name: "Filter Kind", exact: true })
+          .click();
+        await expect(find).toHaveValue("");
+      },
+      shown: KINDS,
+    },
+    {
+      title: 'type "xyz"',
+      steps: (find) => find.pressSequentially("xyz"),
+      shown: [],
+      text: "No options match.",
+    },
+    {
+      title: 'with emptyOption, type "EMPT"',
+      address: "/filter-dialog.html?empty",
+      steps: (find) => find.pressSequentially("EMPT"),
+      shown: ["(empty)"],
+    },
+  ];
+  for (const row of rows)
+    test(row.title, async ({ page }) => {
+      const { dialog, at } = await openDialog(page, "Kind", row.address, {
+        kind: { kind: "categorical", selected: ["k1"] },
+      });
+      const find = dialog.getByLabel("Find Kind options", { exact: true });
+      await row.steps(find, page, dialog);
+      await at(1000);
+      await shows(dialog, row.shown);
+      if (row.text === undefined)
+        await expect(dialog).not.toContainText("No options match.");
+      else await expect(dialog).toContainText(row.text);
+      if (row.shown.includes("Alpha"))
+        await expect(
+          dialog.getByRole("checkbox", { name: "Alpha", exact: true }),
+        ).toBeChecked();
+      expect(await callbacks(page)).toEqual([]);
+    });
+});

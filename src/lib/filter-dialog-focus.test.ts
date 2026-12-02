@@ -105,6 +105,32 @@ describe("FILT-12, the first field takes focus in the simulated DOM", () => {
     expect(focus).toHaveBeenCalledOnce();
   });
 
+  it("Kind's dialog of 11 options: its toggle to open focuses the find field", async () => {
+    const table = mount({
+      columns: [
+        {
+          id: "kind",
+          label: "Kind",
+          value: ({ row }) => row.name,
+          filter: {
+            kind: "categorical",
+            options: Array.from({ length: 11 }, (_, index) => ({
+              value: `k${String(index + 1)}`,
+              label: `Kind ${String(index + 1)}`,
+            })),
+          },
+        },
+      ],
+    });
+    await beforeToggle(table, 0, "open");
+    const focus = vi.spyOn(
+      within(table.container).getByLabelText("Find Kind options"),
+      "focus",
+    );
+    await toggled(table, 0, "open");
+    expect(focus).toHaveBeenCalledOnce();
+  });
+
   it("a toggle to closed focuses nothing", async () => {
     const table = mount();
     await beforeToggle(table, 0, "open");

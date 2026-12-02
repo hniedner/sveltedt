@@ -74,6 +74,10 @@ export interface DataTableMessages {
   readonly filterDialog: (label: string) => string;
   // The visible label and the name of a text filter's field (FILT-01); FILT-47 lists it, shown by FILT-12
   readonly filterText: (label: string) => string;
+  // The name of a categorical filter's find field (FILT-52; FILT-47 lists it)
+  readonly findOptions: (label: string) => string;
+  // The text in place of a categorical filter's options while its find field matches none (FILT-18; FILT-47 lists it)
+  readonly noOptions: string;
   // The visible words of a text filter's badge (FILT-08)
   readonly badgeText: (
     filter: Readonly<{ label: string; text: string }>,

@@ -21,6 +21,8 @@ export const defaultMessages: DataTableMessages = {
   filterButton: (label) => `Filter ${label}`,
   filterDialog: (label) => `${label} filter`,
   filterText: (label) => `Filter ${label} text`,
+  findOptions: (label) => `Find ${label} options`,
+  noOptions: "No options match.",
   badgeText: ({ label, text }) => `${label}: contains “${text}”`,
   badgeOptions: ({ label, options }) => `${label}: ${options.join(", ")}`,
   clearFilter: (words) => `Clear filter ${words}`,

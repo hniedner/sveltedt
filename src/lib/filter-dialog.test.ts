@@ -344,3 +344,137 @@ describe("FILT-61, presses a categorical dialog waits on, in the simulated DOM",
     },
   );
 });
+
+describe("FILT-52 and FILT-18, the find field of a categorical dialog in the simulated DOM", () => {
+  const greek =
+    "Alpha Beta Gamma Delta Epsilon Zeta Eta Theta Iota Kappa".split(" ");
+  // A table with Kind alone, whose options are k1 "Alpha" onward, `count` of them, the 11th "Inactive"
+  const withKind = (
+    count: number,
+    extra: Partial<DataTableProps<Item>> = {},
+    emptyOption = false,
+  ) =>
+    mount({
+      columns: [
+        {
+          id: "kind",
+          label: "Kind",
+          value: ({ row }) => row.name,
+          filter: {
+            kind: "categorical",
+            options: [...greek, "Inactive"]
+              .slice(0, count)
+              .map((label, index) => ({
+                value: `k${String(index + 1)}`,
+                label,
+              })),
+            emptyOption,
+          },
+        },
+      ],
+      ...extra,
+    });
+  const findOf = (table: { container: HTMLElement }) =>
+    table.container.querySelector<HTMLInputElement>(
+      '[popover] input[type="search"]',
+    );
+  const shown = (table: { container: HTMLElement }) =>
+    [...table.container.querySelectorAll("[popover] label")].map((label) =>
+      label.textContent.trim(),
+    );
+  async function type(table: { container: HTMLElement }, text: string) {
+    const find = findOf(table);
+    if (!find) throw new Error("no find field");
+    await fireEvent.input(find, { target: { value: text } });
+  }
+
+  it.each([
+    [10, false, false],
+    [11, false, true],
+    [10, true, true],
+  ])(
+    "%i options, emptyOption %s: a find field %s, named by findOptions, before the options",
+    async (count, emptyOption, present) => {
+      const table = withKind(count, {}, emptyOption);
+      await toggle(table, 0, "open");
+      const find = findOf(table);
+      expect(find !== null).toBe(present);
+      if (find)
+        expect(table.container.querySelector("[popover] input")).toBe(find);
+      if (find)
+        expect(find.getAttribute("aria-label")).toBe("Find Kind options");
+    },
+  );
+
+  it("is named by the findOptions word", async () => {
+    const table = withKind(11, {
+      messages: { findOptions: (label) => `Search ${label}` },
+    });
+    await toggle(table, 0, "open");
+    expect(findOf(table)?.getAttribute("aria-label")).toBe("Search Kind");
+  });
+
+  it("narrows the options by label, ignoring case, and emits nothing", async () => {
+    const onfilter = vi.fn();
+    const table = withKind(11, { onfilter }, true);
+    await toggle(table, 0, "open");
+    await type(table, "ALP");
+    expect(shown(table)).toEqual(["Alpha"]);
+    await type(table, "inact");
+    expect(shown(table)).toEqual(["Inactive"]);
+    await type(table, "EMPT");
+    expect(shown(table)).toEqual(["(empty)"]);
+    await type(table, "");
+    expect(shown(table)).toEqual([...greek, "Inactive", "(empty)"]);
+    expect(onfilter).not.toHaveBeenCalled();
+  });
+
+  it("shows the noOptions word in place of no matching option", async () => {
+    const table = withKind(11);
+    await toggle(table, 0, "open");
+    await type(table, "xyz");
+    expect(shown(table)).toEqual([]);
+    expect(table.container.querySelector("[popover]")?.textContent).toContain(
+      "No options match.",
+    );
+    const own = withKind(11, { messages: { noOptions: "Nothing." } });
+    await toggle(own, 0, "open");
+    await type(own, "xyz");
+    expect(own.container.querySelector("[popover]")?.textContent).toContain(
+      "Nothing.",
+    );
+  });
+
+  it("does not show the noOptions word while an option matches", async () => {
+    const table = withKind(11);
+    await toggle(table, 0, "open");
+    await type(table, "a");
+    expect(table.container.textContent).not.toContain("No options match.");
+  });
+
+  it("leaves a press to build on every option, the hidden ones included", async () => {
+    const onfilter = vi.fn();
+    const table = withKind(11, {
+      onfilter,
+      filters: { kind: { kind: "categorical", selected: ["k1"] } },
+    });
+    await toggle(table, 0, "open");
+    await type(table, "inact");
+    await fireEvent.click(
+      within(table.container).getByLabelText("Inactive", { exact: true }),
+    );
+    expect(onfilter.mock.calls).toEqual([
+      [{ id: "kind", state: { kind: "categorical", selected: ["k1", "k11"] } }],
+    ]);
+  });
+
+  it("is empty again when the dialog opens again", async () => {
+    const table = withKind(11);
+    await toggle(table, 0, "open");
+    await type(table, "inact");
+    await toggle(table, 0, "closed");
+    await toggle(table, 0, "open");
+    expect(findOf(table)?.value).toBe("");
+    expect(shown(table)).toHaveLength(11);
+  });
+});

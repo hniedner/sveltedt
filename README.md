@@ -104,10 +104,13 @@ There is nothing to install yet. What is on `main` today:
   page). A categorical filter's dialog offers its options as checkboxes in the given order (with `emptyOption: true` one
   more, "(empty)", last, whose value is `''`), each ticked while `filters` selects it, or while a press `filters` has
   not yet answered selects it; a press emits the next selection's values in the options' order through `onfilter` and
-  ticks or unticks its box at once. A press made before `filters` answers the last one builds on it, so quick presses
-  add up; the boxes show `filters` again once it changes to anything but an earlier press's selection, or when the
-  dialog closes. An application that refuses a press, by giving the old selection back or by leaving `filters` as it is,
-  leaves the press shown until the dialog closes. When an answer equals a selection pressed earlier than the last one
+  ticks or unticks its box at once. With more than 10 options, "(empty)" included, a find field "Find <label> options"
+  above them narrows the ones shown to those whose label contains its text, ignoring case; it emits nothing, says "No
+  options match." when none does, and is empty again when the dialog reopens. A press made before `filters` answers
+  the last one builds on it, so quick presses add up; the boxes show `filters` again once it changes to anything but an
+  earlier press's selection, or when the dialog closes. An application that refuses a press, by giving the old
+  selection back or by leaving `filters` as it is, leaves the press shown until the dialog closes. When an answer
+  equals a selection pressed earlier than the last one
   (an application that answers only some presses, after three presses of one box), the boxes may keep showing the quick
   presses until the dialog closes, even after `filters` changes from outside to that earlier selection. Text typed and
   not yet sent (still within the pause, or not yet confirmed with Enter under `searchOnEnter`) is dropped when the
