@@ -1,0 +1,14 @@
+/* SvelteDT's example token set (docs/styling.md): a value for every token of the styling guide's token table, in a
+   light and a dark set. Copy it, change the values, and set `data-theme="light"` or `data-theme="dark"` on the page's
+   root element or on any ancestor of the table. The package's stylesheet defines no token itself (THEME-46): without
+   this file every token takes its system-colour fallback. */
+
+[data-theme="light"] {
+  --sdt-border: #cbd5e1;
+  --sdt-progress: #1d4ed8;
+}
+
+[data-theme="dark"] {
+  --sdt-border: #475569;
+  --sdt-progress: #93c5fd;
+}

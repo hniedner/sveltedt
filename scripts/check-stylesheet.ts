@@ -1,4 +1,5 @@
-// check-stylesheet: THEME-01, 02, 04, 12 and 13 (spec/table.md) over the package's stylesheet.
+// check-stylesheet: THEME-01, 02, 04, 12, 13, 34 and 46 (spec/table.md) over the package's stylesheet and the example
+// token set.
 //   node scripts/check-stylesheet.ts [--root <dir>]
 // Exit codes (docs/engineering/gates.md, G1): 0 pass, 1 finding, 2 usage or crash, 3 could not check.
 import { spawnSync } from "node:child_process";
@@ -221,6 +222,30 @@ export const CANARIES: Canary[] = [
     found: false,
   },
   {
+    id: "THEME-46",
+    row: "a --sdt-* property defined in a rule",
+    css: ".sdt { --sdt-cell-padding-block: 0.25rem }",
+    found: true,
+  },
+  {
+    id: "THEME-46",
+    row: "a --sdt-* property registered by @property",
+    css: "@property --sdt-x { syntax: '*'; inherits: true; initial-value: 1px }",
+    found: true,
+  },
+  {
+    id: "THEME-46",
+    row: "a --sdt-* property defined inside @media",
+    css: "@media (min-width: 1px) { .sdt { --sdt-a: 1px } }",
+    found: true,
+  },
+  {
+    id: "THEME-46",
+    row: "a --sdt-* property read with a fallback",
+    css: ".sdt-compact td { padding-block: var(--sdt-compact-cell-padding-block, 0.25rem) }",
+    found: false,
+  },
+  {
     id: "THEME-04",
     row: "a layer",
     css: "@layer sdt { .sdt-x { color: inherit } }",
@@ -412,6 +437,21 @@ export function analyse(
           message: `${node.type === "rule" ? node.selector : `@${(node as AtRule).name}`}: ${problem}`,
         });
     }
+    // THEME-46: the tokens are the application's, so the stylesheet defines none, by a declaration or by @property
+    if (
+      node.type === "atrule" &&
+      /^property$/i.test(node.name) &&
+      node.params.trim().startsWith("--sdt-")
+    )
+      findings.push({
+        id: "THEME-46",
+        message: `@property ${node.params.trim()} is defined by the stylesheet`,
+      });
+    if (node.type === "decl" && node.prop.startsWith("--sdt-"))
+      findings.push({
+        id: "THEME-46",
+        message: `${node.prop} is defined by the stylesheet`,
+      });
     if (node.type === "atrule" && /^(?:layer|import)$/i.test(node.name))
       findings.push({
         id: "THEME-04",
@@ -553,8 +593,8 @@ export const TOKEN_CANARIES: TokenCanary[] = [
   },
 ];
 
-/** THEME-02: the findings of the token table against the names read, or a string saying why it cannot be checked. */
-export function tokens(read: string[], guide: string): Finding[] | string {
+/** The names of the token table under "## Tokens" (THEME-02), or a string saying why the table cannot be read. */
+export function tokenTable(guide: string): string[] | string {
   const lines = guide.split("\n");
   const start = lines.findIndex((l) => /^## Tokens\s*$/.test(l));
   const table = lines
@@ -573,8 +613,14 @@ export function tokens(read: string[], guide: string): Finding[] | string {
     return "no token table under the heading ## Tokens";
   if (table[0].join() !== "Token,Paints,Fallback")
     return `the token table's columns are ${table[0].join(", ")}, not Token, Paints, Fallback`;
+  return table.slice(2).map((r) => r[0].replace(/`/g, ""));
+}
+
+/** THEME-02: the findings of the token table against the names read, or a string saying why it cannot be checked. */
+export function tokens(read: string[], guide: string): Finding[] | string {
+  const listed = tokenTable(guide);
+  if (typeof listed === "string") return listed;
   if (!read.length) return "0 --sdt-* names read from the stylesheet";
-  const listed = table.slice(2).map((r) => r[0].replace(/`/g, ""));
   const finding = (message: string): Finding => ({ id: "THEME-02", message });
   return [
     ...read
@@ -588,6 +634,121 @@ export function tokens(read: string[], guide: string): Finding[] | string {
         finding(`${n} is in the token table and no declaration reads it`),
       ),
   ];
+}
+
+/** The example token set (THEME-34): the stylesheet of `--sdt-*` values the site ships and the styling guide shows. */
+export const TOKEN_SET = "site/src/example-tokens.css";
+const SET = (light: string, dark: string): string =>
+  `[data-theme="light"] { ${light} }\n[data-theme="dark"] { ${dark} }\n`;
+/** One row of THEME-34's table: the token table's names, the example set's text, and the verdict it must give. */
+export interface TokenSetCanary {
+  row: string;
+  names: string[];
+  css: string;
+  /** The findings' messages, or "cannot" for could-not-check. */
+  expect: string[] | "cannot";
+}
+export const TOKEN_SET_CANARIES: TokenSetCanary[] = [
+  {
+    row: "both sets define every name",
+    names: ["--sdt-border", "--sdt-stripe"],
+    css: SET(
+      "--sdt-border: #767676; --sdt-stripe: #f5f5f5",
+      "--sdt-border: #8a8a8a; --sdt-stripe: #1f1f1f",
+    ),
+    expect: [],
+  },
+  {
+    row: "the dark set leaves a name out",
+    names: ["--sdt-border", "--sdt-stripe"],
+    css: SET(
+      "--sdt-border: #767676; --sdt-stripe: #f5f5f5",
+      "--sdt-border: #8a8a8a",
+    ),
+    expect: ['--sdt-stripe is not defined in the dark set [data-theme="dark"]'],
+  },
+  {
+    row: "no dark set",
+    names: ["--sdt-border"],
+    css: '[data-theme="light"] { --sdt-border: #767676 }',
+    expect: ['--sdt-border is not defined in the dark set [data-theme="dark"]'],
+  },
+  {
+    row: "the light set leaves a name out",
+    names: ["--sdt-border", "--sdt-stripe"],
+    css: SET(
+      "--sdt-border: #767676",
+      "--sdt-border: #8a8a8a; --sdt-stripe: #1f1f1f",
+    ),
+    expect: [
+      '--sdt-stripe is not defined in the light set [data-theme="light"]',
+    ],
+  },
+  {
+    row: "no light set",
+    names: ["--sdt-border"],
+    css: '[data-theme="dark"] { --sdt-border: #8a8a8a }',
+    expect: [
+      '--sdt-border is not defined in the light set [data-theme="light"]',
+    ],
+  },
+  {
+    row: "an empty value defines nothing",
+    names: ["--sdt-border"],
+    css: SET("--sdt-border: #767676", "--sdt-border: "),
+    expect: ['--sdt-border is not defined in the dark set [data-theme="dark"]'],
+  },
+  {
+    row: "a set inside an at-rule is not the set",
+    names: ["--sdt-border"],
+    css: '[data-theme="light"] { --sdt-border: #767676 }\n@media (max-width: 1px) { [data-theme="dark"] { --sdt-border: #8a8a8a } }',
+    expect: ['--sdt-border is not defined in the dark set [data-theme="dark"]'],
+  },
+  {
+    row: "0 names read from the token table",
+    names: [],
+    css: SET("--sdt-border: #767676", "--sdt-border: #8a8a8a"),
+    expect: "cannot",
+  },
+];
+
+export const SETS = ["light", "dark"] as const;
+/**
+ * The values each set of the example token set defines: a set is a top-level rule whose selector is exactly
+ * `[data-theme="<set>"]`; an empty value defines nothing.
+ */
+export function exampleSets(
+  css: string,
+): Record<(typeof SETS)[number], Map<string, string>> {
+  const sets = {
+    light: new Map<string, string>(),
+    dark: new Map<string, string>(),
+  };
+  for (const rule of postcss.parse(css).nodes) {
+    if (rule.type !== "rule") continue;
+    const set = SETS.find(
+      (n) => rule.selector.trim() === `[data-theme="${n}"]`,
+    );
+    if (set)
+      rule.walkDecls(/^--sdt-/, (d) => {
+        if (d.value.trim()) sets[set].set(d.prop, d.value.trim());
+      });
+  }
+  return sets;
+}
+
+/** THEME-34: the token table's names that a set of the example token set does not define, or why it cannot be checked. */
+export function tokenSet(names: string[], css: string): Finding[] | string {
+  if (!names.length) return "0 names read from the token table";
+  const sets = exampleSets(css);
+  return SETS.flatMap((set) =>
+    names
+      .filter((n) => !sets[set].has(n))
+      .map((n) => ({
+        id: "THEME-34",
+        message: `${n} is not defined in the ${set} set [data-theme="${set}"]`,
+      })),
+  );
 }
 
 // ---- the step: the canary tables first, then the tracked files of the repository at `root`
@@ -631,6 +792,13 @@ function missedCanaries(): string[] {
               ? got.length > 0
               : !got.some((f) => f.message === c.expect));
     }).map((c) => `THEME-02: ${c.row}`),
+    ...TOKEN_SET_CANARIES.filter((c) => {
+      const got = tokenSet(c.names, c.css);
+      return c.expect === "cannot"
+        ? typeof got !== "string"
+        : typeof got === "string" ||
+            got.map((f) => f.message).join("\n") !== c.expect.join("\n");
+    }).map((c) => `THEME-34: ${c.row}`),
   ];
 }
 
@@ -661,6 +829,8 @@ export function check(root: string): Result {
     : undefined;
   if (guide === undefined)
     return result(CANNOT, "docs/styling.md is not tracked");
+  if (!tracked.includes(TOKEN_SET))
+    return result(CANNOT, `${TOKEN_SET} is not tracked`);
   const specs = specIds(specFiles.map(text));
   const reads: Reads = { selectors: 0, declarations: 0, rules: 0, tokens: [] };
   const findings = layout(files);
@@ -680,6 +850,15 @@ export function check(root: string): Result {
   }
   const table = tokens(reads.tokens, guide);
   if (typeof table !== "string") findings.push(...table);
+  const listed = tokenTable(guide);
+  const set = tokenSet(
+    typeof listed === "string" ? [] : listed,
+    text(TOKEN_SET),
+  );
+  if (typeof set !== "string")
+    findings.push(
+      ...set.map((x) => ({ ...x, message: `${TOKEN_SET}: ${x.message}` })),
+    );
   const details = findings.map((x) => `${x.id} ${x.message}`);
   if (findings.length)
     return result(FINDING, `${findings.length} finding(s)`, details);
@@ -690,9 +869,10 @@ export function check(root: string): Result {
   if (empty.length)
     return result(CANNOT, `0 ${empty[0][0]}(s) read from the stylesheet`);
   if (typeof table === "string") return result(CANNOT, table);
+  if (typeof set === "string") return result(CANNOT, set);
   return result(
     PASS,
-    `${reads.declarations} declaration(s), ${reads.selectors} selector(s), ${reads.rules} rule(s), ${reads.tokens.length} token name(s) read; canaries found`,
+    `${reads.declarations} declaration(s), ${reads.selectors} selector(s), ${reads.rules} rule(s), ${reads.tokens.length} token name(s) read; ${listed.length} token table name(s) defined in the light and the dark set; canaries found`,
   );
 }
 

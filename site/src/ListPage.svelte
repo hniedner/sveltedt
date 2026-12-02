@@ -7,6 +7,9 @@
   } from "@hniedner/sveltedt";
   import { orders, type Order } from "./orders.ts";
 
+  // A `tokens` value the page does not know, shown instead of the table (VIEW-03); not given for a known one
+  const { unknownTokens }: { unknownTokens?: string } = $props();
+
   const columns: DataTableColumn<Order>[] = [
     {
       id: "name",
@@ -48,23 +51,27 @@
 </script>
 
 <main>
-  <h1>Orders</h1>
-  <DataTable
-    {rows}
-    {columns}
-    {getRowId}
-    caption="Orders"
-    regionLabel="Orders table"
-    {sort}
-    {onsort}
-  />
-  <Pagination
-    {offset}
-    {limit}
-    total={sorted.length}
-    label="Orders pages"
-    sizes={[5, 10, 25]}
-    {onpage}
-    {onsize}
-  />
+  {#if unknownTokens !== undefined}
+    <p>Unknown tokens value: {unknownTokens}</p>
+  {:else}
+    <h1>Orders</h1>
+    <DataTable
+      {rows}
+      {columns}
+      {getRowId}
+      caption="Orders"
+      regionLabel="Orders table"
+      {sort}
+      {onsort}
+    />
+    <Pagination
+      {offset}
+      {limit}
+      total={sorted.length}
+      label="Orders pages"
+      sizes={[5, 10, 25]}
+      {onpage}
+      {onsize}
+    />
+  {/if}
 </main>

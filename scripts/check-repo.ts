@@ -298,12 +298,20 @@ function consumer(root: string, list: Set<string>): Result {
   return scan(root, "check-consumer.ts");
 }
 
-// THEME-01, 02, 04, 12 and 13: check-stylesheet.ts over the stylesheet and the guide. With nothing tracked under
-// src/lib there is no stylesheet to read yet: not applicable.
+// THEME-01, 02, 04, 12, 13, 34 and 46: check-stylesheet.ts over the stylesheet, the guide and the example token set.
+// With nothing tracked under src/lib there is no stylesheet to read yet: not applicable.
 function stylesheet(root: string, list: Set<string>): Result {
   if (![...list].some((f) => f.startsWith("src/lib/")))
     return result(NA, "nothing is tracked under src/lib");
   return scan(root, "check-stylesheet.ts");
+}
+
+// THEME-08: check-classes.ts over the components' class attributes and src/lib/classes.ts. With nothing tracked under
+// src/lib there is no component yet: not applicable.
+function classes(root: string, list: Set<string>): Result {
+  if (![...list].some((f) => f.startsWith("src/lib/")))
+    return result(NA, "nothing is tracked under src/lib");
+  return scan(root, "check-classes.ts");
 }
 
 // Vitest with the one tracked vitest.config.ts: every tracked test file outside scripts/ (node:test files, run by
@@ -633,6 +641,7 @@ const CHECKS: Record<
   site,
   inline,
   stylesheet,
+  classes,
   package: pack,
   consumer,
   test,
