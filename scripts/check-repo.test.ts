@@ -26,7 +26,7 @@ test("dependencies: passes on exact development versions, esm-env and the svelte
 test("dependencies: svelte as the only peer passes", () => {
   expect(
     "dependencies",
-    repo(pkg((p) => (p.peerDependencies = { svelte: "^5.20.0" }))),
+    repo(pkg((p) => (p.peerDependencies = { svelte: "^5.57.1" }))),
     0,
   );
 });
@@ -124,7 +124,7 @@ test("dependencies: a peer other than svelte is a finding", () => {
     "dependencies",
     repo(
       pkg(
-        (p) => (p.peerDependencies = { svelte: "^5.20.0", react: "^19.0.0" }),
+        (p) => (p.peerDependencies = { svelte: "^5.57.1", react: "^19.0.0" }),
       ),
     ),
     1,

@@ -58,7 +58,7 @@ export const PACKAGE: Pkg = {
   type: "module", // as the repository's
   license: "MIT",
   dependencies: { "esm-env": SVELTE_ESM_ENV },
-  peerDependencies: { svelte: "^5.20.0" },
+  peerDependencies: { svelte: "^5.57.1" },
   devDependencies: { typescript: PINS.typescript, vitest: PINS.vitest },
 };
 

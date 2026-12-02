@@ -217,15 +217,16 @@ Development dependencies on the same terms as the test toolchain.
   Svelte consumers resolve with `bundler`, green); CON-04 proves the types for a real consumer.
   The repository's own `exports` stay at `src/lib` for the site's workspace link; the dist exports are
   `publishConfig.exports`, which pnpm (not npm) replaces when it packs, so every statement reads the tarball and the
-  release publishes that tarball (#171). The Svelte peer is `^5.20.0`: the Svelte changelog's `## 5.20.0` lists
-  "feat: SSR-safe ID generation with `$props.id()` (#15185)", which the table's ids need. Limit: no CI run exists at
-  that floor yet (#159), and later fixes to `$props.id()` (5.39.5, 5.45.4) are above it.
+  release publishes that tarball (#171). The Svelte peer was `^5.20.0`: the Svelte changelog's `## 5.20.0` lists
+  "feat: SSR-safe ID generation with `$props.id()` (#15185)", which the table's ids need. Amended 2026-12-02 (owner,
+  #304): it is `^5.57.1`, because no CI run could hold 5.20.0 (SvelteKit 3.4.0 needs 5.57.1) and Svelte releases up to
+  5.55.6 carry known SSR advisories; the consumer pins `svelte` at that floor and CON-16 keeps the two equal.
 
 - **@sveltejs/kit 3.4.0 and @sveltejs/adapter-node 6.0.5** (MIT, exact pins, `consumer/package.json` only; nothing
   ships): the consumer project (CON statements of `spec/package.md`) is a SvelteKit app built for Node, installed with
   its own lockfile and settings (SUP-10). Both are the latest releases past the 3-day cooldown on 2026-11-23 (Kit
   published 2026-11-18); the rest of its tree is the root's pins (vite 8.3.8, vite-plugin-svelte 7.3.1, svelte 5.57.3,
-  typescript 6.0.3, svelte-check 4.7.8); Kit's peers (`svelte ^5.57.1`, `vite ^8.0.12`) are met. A scratch install
+  since 2026-12-02 the peer floor 5.57.1 (CON-16), typescript 6.0.3, svelte-check 4.7.8); Kit's peers (`svelte ^5.57.1`, `vite ^8.0.12`) are met. A scratch install
   resolved 56 packages, 71 MB, every licence on the allow list. Measured the same day with this tree: in nonce mode
   Kit sends exactly the header CON-04 states and its route announcer style hashes to the hash CON-04 names; Kit 3 reads
   its options from `vite.config.js` (a `kit:` namespace is an error) and writes the generated tsconfig under

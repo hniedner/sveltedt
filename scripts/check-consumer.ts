@@ -80,6 +80,8 @@ export interface State {
   types: { real: TypeReport; planted: TypeReport };
   /** `real`: the consumer with the real tarball; `planted`: with a tarball whose peer range is `^6.0.0` (CON-11's second row). */
   peers: { real: PeerReport; planted: PeerReport };
+  /** CON-16: the packed manifest's peer range for svelte, and the Svelte version the copy installed. */
+  floor: { peer: string; installed: string };
 }
 export type Canary = Row<State>;
 
@@ -286,6 +288,40 @@ function peers(s: State): Finding[] {
   ];
 }
 
+/** CON-16: the consumer runs the lowest Svelte the peer range accepts, so CI runs the floor the package declares. */
+function floor(s: State): Finding[] {
+  const { peer, installed } = s.floor;
+  const lowest = /^\^(\d+\.\d+\.\d+)$/.exec(peer)?.[1];
+  const message = !lowest
+    ? `the peer range for svelte is ${peer}, not a caret range of one version`
+    : installed !== lowest
+      ? `the consumer installs svelte ${installed}, not the peer range's lowest version ${lowest} (${peer})`
+      : undefined;
+  return message ? [{ id: "CON-16", message }] : [];
+}
+
+/** CON-16's two values: the packed manifest's peer range for svelte ("none" when it has none) and the Svelte the copy
+ * installed, or why the copy holds none. */
+export function floorOf(
+  copy: string,
+  manifest: { peerDependencies?: Record<string, string> },
+): State["floor"] | string {
+  try {
+    const { version } = JSON.parse(
+      readFileSync(
+        join(copy, "node_modules", "svelte", "package.json"),
+        "utf8",
+      ),
+    ) as { version: string };
+    return {
+      peer: manifest.peerDependencies?.svelte ?? "none",
+      installed: version,
+    };
+  } catch {
+    return "the copy holds no installed svelte";
+  }
+}
+
 /** Every statement over one state, in the spec's order. */
 export function analyse(s: State): Finding[] {
   return [
@@ -296,6 +332,7 @@ export function analyse(s: State): Finding[] {
     ...policy(s),
     ...types(s),
     ...peers(s),
+    ...floor(s),
   ];
 }
 
@@ -427,6 +464,18 @@ export const CANARIES: Canary[] = [
     id: "CON-11",
     row: "a tarball whose peer range for svelte is above the installed version",
     plant: (s) => ({ ...s, peers: { ...s.peers, real: s.peers.planted } }),
+    found: true,
+  },
+  {
+    id: "CON-16",
+    row: "a peer range raised above the Svelte version the consumer installs",
+    plant: (s) => ({ ...s, floor: { ...s.floor, peer: "^5.99.0" } }),
+    found: true,
+  },
+  {
+    id: "CON-16",
+    row: "a consumer that installs a Svelte above the peer range's lowest version",
+    plant: (s) => ({ ...s, floor: { ...s.floor, installed: "5.99.0" } }),
     found: true,
   },
   {
@@ -684,9 +733,11 @@ export async function check(root: string): Promise<Result> {
     const manifest = JSON.parse(
       made.contents.get("package.json")?.toString() ?? "",
     ) as {
-      peerDependencies: Record<string, string>;
+      peerDependencies?: Record<string, string>;
     };
-    manifest.peerDependencies.svelte = "^6.0.0";
+    const floorState = floorOf(copy, manifest);
+    if (typeof floorState === "string") return result(CANNOT, floorState);
+    (manifest.peerDependencies ??= {}).svelte = "^6.0.0";
     const tgz6 = planted(
       new Map(made.contents).set(
         "package.json",
@@ -713,6 +764,7 @@ export async function check(root: string): Promise<Result> {
       listener: readFileSync(join(copy, "static", "csp-listener.js"), "utf8"),
       types: { real: typed, planted: typedPlanted },
       peers: { real: peerReal, planted: peerPlanted },
+      floor: floorState,
       copy: installedCopy,
     });
   } finally {

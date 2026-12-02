@@ -46,7 +46,10 @@ checks read tracked files: a new file counts once it is added with `git add`.
     forms THEME-08 lists.
   - **package:** builds and packs the package and reads the tarball: PKG-01 to PKG-07, publint and attw.
   - **consumer:** installs the tarball into a copy of `consumer/` (a SvelteKit app with Tailwind 4), builds and serves
-    it: CON-01 to CON-05, CON-09 and CON-11.
+    it: CON-01 to CON-05, CON-09, CON-11 and CON-16. The consumer pins `svelte` at the peer floor, the lowest version
+    `package.json`'s `peerDependencies.svelte` accepts (CON-16), so the floor is the Svelte CI runs it on; a raised
+    floor moves the pin in `consumer/package.json` and its lockfile with it. The current Svelte runs in the tests and
+    the site.
   - **test:** Vitest; every tracked test file must run with a passing test, none may fail or be skipped. The same run
     writes the coverage `diff-coverage` reads.
   - **trace:** ties each spec statement (`spec/*.md`) to the tests that prove it, through a `// @spec("<id>")`
