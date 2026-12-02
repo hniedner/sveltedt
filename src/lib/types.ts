@@ -76,7 +76,8 @@ export interface DataTableMessages {
   readonly filterText: (label: string) => string;
   // The name of a categorical filter's find field (FILT-52; FILT-47 lists it)
   readonly findOptions: (label: string) => string;
-  // The text in place of a categorical filter's options while its find field matches none (FILT-18; FILT-47 lists it)
+  // The status message in place of a categorical filter's options while its find field matches none (FILT-18,
+  // FILT-64; FILT-47 lists it)
   readonly noOptions: string;
   // The visible words of a text filter's badge (FILT-08)
   readonly badgeText: (

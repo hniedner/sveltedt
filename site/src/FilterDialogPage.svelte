@@ -3,15 +3,16 @@
     DataTable,
     type DataTableColumn,
     type DataTableFilterState,
+    type DataTableMessages,
   } from "@hniedner/sveltedt";
 
   // The page of the real-browser filter dialog tests (spec/table.md section 11): Name with a text filter, Status and Kind
   // with categorical ones, over synthetic rows. `?delay=`, `?enter` and `?max=` set `searchDelay`, `searchOnEnter` and
   // `maxLength` at load, `?empty` gives Status and Kind `emptyOption: true`, `?kind10` gives Kind only its first ten
-  // options (FILT-52). A test replaces the applied filters through window.__table.set and reads every `onfilter`,
-  // `onsort` and `onclearfilter` argument from window.__calls, and `escapes`, the Escape keys an application listener on
-  // `document` received, added before the table mounts (FILT-36). `onclearfilter` drops the column's filter, as an
-  // application does (FILT-24).
+  // options (FILT-52), and `?words` gives the dialog's words in German (FILT-47). A test replaces the applied filters
+  // through window.__table.set and reads every `onfilter`, `onsort` and `onclearfilter` argument from window.__calls,
+  // and `escapes`, the Escape keys an application listener on `document` received, added before the table mounts
+  // (FILT-36). `onclearfilter` drops the column's filter, as an application does (FILT-24).
   interface Item {
     id: string;
     name: string;
@@ -65,6 +66,17 @@
     ..."Alpha Beta Gamma Delta Epsilon Zeta Eta Theta Iota Kappa".split(" "),
     "Inactive",
   ].map((label, index) => ({ value: `k${String(index + 1)}`, label }));
+  // The words inside a filter dialog in another language (FILT-47)
+  const german: Partial<DataTableMessages> = {
+    filterDialog: (label) => `Filter für ${label}`,
+    filterText: (label) => `Text für ${label}`,
+    findOptions: (label) => `${label} durchsuchen`,
+    noOptions: "Keine Option passt.",
+    emptyOption: "(leer)",
+    pressEnter: "Mit Enter anwenden.",
+    textHiddenCharacter: "Der Text enthält ein verstecktes Zeichen.",
+    textTooLong: (maxLength) => `Höchstens ${String(maxLength)} Zeichen.`,
+  };
   const columns: DataTableColumn<Item>[] = [
     {
       id: "name",
@@ -133,5 +145,6 @@
     searchDelay={settings.searchDelay}
     searchOnEnter={settings.searchOnEnter}
     maxLength={settings.maxLength}
+    messages={query.has("words") ? german : undefined}
   />
 </main>
