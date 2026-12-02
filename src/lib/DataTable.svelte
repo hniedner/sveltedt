@@ -136,7 +136,8 @@
   }
   // A pressed badge goes, so focus moves to its column's filter button, not to the page body (FILT-24). Before the
   // callback, so an application that moves focus itself keeps its choice. A badge shows only while no fault does
-  // (FILT-08), and FILT-32 refuses a filter on a column without one, so the table and the button are there
+  // (FILT-08), and FILT-32 refuses a filter on a column without one and a column filter without onclearfilter, so the
+  // table, the button and the callback are there
   function clearFilter(change: Readonly<{ id: string }>): void {
     // Stryker disable OptionalChaining: unreachable fallbacks, see above
     const index = columns.findIndex((column) => column.id === change.id);
