@@ -134,6 +134,21 @@
       table.focus({ preventScroll: true });
     }
   }
+  // A pressed badge goes, so focus moves to its column's filter button, not to the page body (FILT-24). Before the
+  // callback, so an application that moves focus itself keeps its choice. A badge shows only while no fault does
+  // (FILT-08), and FILT-32 refuses a filter on a column without one and a column filter without onclearfilter, so the
+  // table, the button and the callback are there
+  function clearFilter(change: Readonly<{ id: string }>): void {
+    // Stryker disable OptionalChaining: unreachable fallbacks, see above
+    const index = columns.findIndex((column) => column.id === change.id);
+    table
+      ?.querySelector<HTMLElement>(
+        `thead th:nth-child(${String(index + 1)}) button[popovertarget]`,
+      )
+      ?.focus();
+    onclearfilter?.(change);
+    // Stryker restore OptionalChaining
+  }
   // A button goes with the props: a props flush, where a pre-effect runs before the DOM update. Both are read, so
   // either going reruns it
   $effect.pre(() => {
@@ -164,7 +179,7 @@
     {filters}
     {words}
     {criteria}
-    {onclearfilter}
+    onclearfilter={clearFilter}
     {onclearfilters}
     {onreset}
   />

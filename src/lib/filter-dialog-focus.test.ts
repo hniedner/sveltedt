@@ -311,3 +311,38 @@ describe("FILT-63, a press on the filter button of its open dialog in the simula
     },
   );
 });
+
+describe("FILT-24, a badge press in the simulated DOM", () => {
+  // Status, second of two filtered columns: focus goes by the pressed badge's column
+  it("Status's badge moves focus to Filter Status", () => {
+    const clear = vi.fn();
+    const table = mount({
+      filters: {
+        name: { kind: "text", text: "Beta" },
+        status: { kind: "categorical", selected: ["active"] },
+      },
+      onclearfilter: clear,
+    });
+    within(table.container)
+      .getByRole("button", { name: "Clear filter Status: Active" })
+      .click();
+    expect(clear).toHaveBeenCalledOnce();
+    expect(document.activeElement).toBe(
+      within(table.container).getByRole("button", { name: "Filter Status" }),
+    );
+  });
+
+  it("an onclearfilter that moves focus itself keeps its choice", () => {
+    const own = document.body.appendChild(document.createElement("button"));
+    const table = mount({
+      filters: { name: { kind: "text", text: "Beta" } },
+      onclearfilter: () => own.focus(),
+    });
+    within(table.container)
+      .getByRole("button", { name: "Clear filter Name: contains “Beta”" })
+      .click();
+    const focused = document.activeElement;
+    own.remove();
+    expect(focused).toBe(own);
+  });
+});

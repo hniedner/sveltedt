@@ -5,7 +5,13 @@ import { expect, test, type Locator, type Page } from "@playwright/test";
 import { shiftTabKey, tabKey } from "./reads.ts";
 
 type DialogWindow = Window & {
-  __calls: { onfilter: unknown[]; onsort: unknown[]; escapes: number };
+  __calls: {
+    onfilter: unknown[];
+    onsort: unknown[];
+    onclearfilter: unknown[];
+    escapes: number;
+  };
+  __table: { set(props: object): void };
 };
 
 // What the page's application listener on `document` counted
@@ -427,5 +433,50 @@ test.describe("FILT-19, a press outside an open filter dialog closes it and acts
       expect(calls.escapes).toBe(0);
       await expect(nameButton(page)).not.toBeFocused();
       await expect(page.getByLabel("Filter Name text")).toHaveCount(0);
+    });
+});
+
+// @spec("FILT-24")
+test.describe("FILT-24, after a badge is pressed, focus moves to its column's filter button", () => {
+  const beta = { kind: "text", text: "Beta" };
+  const active = { kind: "categorical", selected: ["active"] };
+  // The second row keeps Name's filter, so the focus goes by the pressed badge's column, not the first filtered one
+  const rows = [
+    {
+      id: "name",
+      filters: { name: beta },
+      badge: "Clear filter Name: contains “Beta”",
+      button: nameButton,
+      left: 0,
+    },
+    {
+      id: "status",
+      filters: { name: beta, status: active },
+      badge: "Clear filter Status: Active",
+      button: statusButton,
+      left: 1,
+    },
+  ];
+  for (const row of rows)
+    test(`${row.badge}: focus it, Enter`, async ({ page }) => {
+      await page.goto("/filter-dialog.html");
+      await page.evaluate(
+        (filters) =>
+          (window as unknown as DialogWindow).__table.set({ filters }),
+        row.filters,
+      );
+      const badge = page.getByRole("button", { name: row.badge, exact: true });
+      await badge.focus();
+      await page.keyboard.press("Enter");
+      await expect(badge).toHaveCount(0);
+      await expect(row.button(page)).toBeFocused();
+      await expect(
+        page.getByRole("button", { name: /^Clear filter / }),
+      ).toHaveCount(row.left);
+      expect(
+        await page.evaluate(
+          () => (window as unknown as DialogWindow).__calls.onclearfilter,
+        ),
+      ).toEqual([{ id: row.id }]);
     });
 });
