@@ -300,6 +300,28 @@ function floor(s: State): Finding[] {
   return message ? [{ id: "CON-16", message }] : [];
 }
 
+/** CON-16's two values: the packed manifest's peer range for svelte ("none" when it has none) and the Svelte the copy
+ * installed, or why the copy holds none. */
+export function floorOf(
+  copy: string,
+  manifest: { peerDependencies?: Record<string, string> },
+): State["floor"] | string {
+  try {
+    const { version } = JSON.parse(
+      readFileSync(
+        join(copy, "node_modules", "svelte", "package.json"),
+        "utf8",
+      ),
+    ) as { version: string };
+    return {
+      peer: manifest.peerDependencies?.svelte ?? "none",
+      installed: version,
+    };
+  } catch {
+    return "the copy holds no installed svelte";
+  }
+}
+
 /** Every statement over one state, in the spec's order. */
 export function analyse(s: State): Finding[] {
   return [
@@ -713,17 +735,8 @@ export async function check(root: string): Promise<Result> {
     ) as {
       peerDependencies: Record<string, string>;
     };
-    const floorState = {
-      peer: manifest.peerDependencies.svelte,
-      installed: (
-        JSON.parse(
-          readFileSync(
-            join(copy, "node_modules", "svelte", "package.json"),
-            "utf8",
-          ),
-        ) as { version: string }
-      ).version,
-    };
+    const floorState = floorOf(copy, manifest);
+    if (typeof floorState === "string") return result(CANNOT, floorState);
     manifest.peerDependencies.svelte = "^6.0.0";
     const tgz6 = planted(
       new Map(made.contents).set(

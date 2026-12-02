@@ -479,7 +479,7 @@ answers, and load the page a press of the pager asks for.
   The consumer's CON-01 to CON-15 then run at the floor; the current Svelte runs in the repository's own tests and the
   test site (the root's pinned `svelte`). Below the floor the consumer does not build: SvelteKit 3.4.0 imports
   `parseCss`, which Svelte 5.20.0 lacks (MEASURED 2026-12-02), so a range lowered with the pin ends as "could not check"
-  in CON-01. Break that turns it red: `peerDependencies.svelte` raised in `package.json`.
+  at the consumer's build. Break that turns it red: `peerDependencies.svelte` raised in `package.json`.
 - Reason: PRD-K2 makes the floor the lowest 5.x that CI runs; a floor no build runs can claim a version whose API the
   package no longer compiles against.
 - Layer: consumer files.

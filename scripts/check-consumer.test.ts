@@ -20,6 +20,7 @@ import {
   analyse,
   check,
   CANARIES,
+  floorOf,
   parsePeerReport,
   parseTypeReport,
   prepare,
@@ -198,6 +199,35 @@ test("CON-16: the copy's Svelte is the peer range's lowest version, and a range 
   assert.deepEqual(at("^5.57.1 || ^6.0.0", "5.57.1"), [
     "the peer range for svelte is ^5.57.1 || ^6.0.0, not a caret range of one version",
   ]);
+  for (const peer of ["5.57.1", "~5.57.1", "^5.57", "^5.57.1-next.0"])
+    assert.deepEqual(at(peer, "5.57.1"), [
+      `the peer range for svelte is ${peer}, not a caret range of one version`,
+    ]);
+});
+test("CON-16: the floor is read from the copy, and a copy without svelte cannot be checked", () => {
+  const dir = mkdtempSync(join(tmpdir(), "floor-"));
+  try {
+    assert.equal(
+      floorOf(dir, { peerDependencies: { svelte: "^5.57.1" } }),
+      "the copy holds no installed svelte",
+    );
+    mkdirSync(join(dir, "node_modules", "svelte"), { recursive: true });
+    writeFileSync(
+      join(dir, "node_modules", "svelte", "package.json"),
+      '{"version":"5.57.1"}',
+    );
+    assert.deepEqual(
+      floorOf(dir, { peerDependencies: { svelte: "^5.57.1" } }),
+      { peer: "^5.57.1", installed: "5.57.1" },
+    );
+    const none = floorOf(dir, {});
+    assert.ok(typeof none !== "string");
+    assert.deepEqual(found({ ...GOOD, floor: none }, "CON-16"), [
+      "the peer range for svelte is none, not a caret range of one version",
+    ]);
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
 });
 test("CON-02: the finding names what the table lacks", () => {
   const home = (html: string): State => ({
