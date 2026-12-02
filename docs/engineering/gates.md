@@ -23,8 +23,8 @@ A standard tool is judged by its exit code. A check of our own (`scripts/check-*
   *not applicable*, with its reason, when nothing of the step's kind is present (no site, no stylesheet yet, no
   change under `src/`);
 - **a planted canary** where a PRD statement asks for one: the inline-script scan (PRD-W4), the stylesheet scans
-  (PRD-E1 and the theming statements), the class scan (THEME-08) and the workflow scan (SUP-01 of `spec/release.md`);
-  the diff-coverage reader also reads a planted report first.
+  (PRD-E1 and the theming statements), the class scan (THEME-08) and the workflow scan (SUP-01 to SUP-03 of
+  `spec/release.md`); the diff-coverage reader also reads a planted report first.
 
 Each check has its own tests showing it refuse every failure listed in its section.
 
@@ -137,7 +137,9 @@ $0 budget, no self-hosted runners.
   - `gate`: `needs:` every job above, `if: always()`; a shell step fails unless every needed job's result is
     `success` (a `failure`, `cancelled` or `skipped` job fails it). `gate` is the one `ci.yml` check the ruleset
     requires, so adding or removing a job never touches the ruleset.
-- `mutation.yml`, weekly and by hand (G8), with `issues: write` for the survivors' issue.
+- `mutation.yml`, weekly and by hand (G8): the `mutation` job runs Stryker with `contents: read` and uploads the
+  report; the `survivors` job, with `issues: write` only, files the survivors' issue from it and runs no dependency
+  code.
 - `dependency-review.yml`, on `pull_request`: `actions/dependency-review-action` v5, supported on public repos
   *(fetched, dep-review)*. `fail-on-severity: low` (its default); `fail-on-scopes: runtime, development`, because
   development packages run in CI and on our machines *(inferred)*; `allow-licenses` from the licence rule of method §8
