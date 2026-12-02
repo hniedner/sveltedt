@@ -60,3 +60,33 @@ test.describe("CON-08", () => {
     ).toBe(true);
   });
 });
+
+// @spec("CON-15")
+test("CON-15: the production connection page shows the rows and pager the packed ./connection helper maps, and loads page 2", async ({
+  page,
+}) => {
+  await page.goto(`${PROD}/connection`);
+  await hydrated(page);
+  const rows = page
+    .getByRole("table", { name: "Orders" })
+    .locator("tbody")
+    .getByRole("row");
+  const pager = page.getByRole("navigation", { name: "Orders pages" });
+  await expect(rows).toHaveText([
+    "Order 07",
+    "Order 03",
+    "Order 15",
+    "Order 01",
+    "Order 20",
+  ]);
+  await expect(pager).toContainText("Showing 1 to 5 of 20 rows");
+  await page.getByRole("button", { name: "Page 2" }).click();
+  await expect(rows).toHaveText([
+    "Order 11",
+    "Order 05",
+    "Order 18",
+    "Order 09",
+    "Order 13",
+  ]);
+  await expect(pager).toContainText("Showing 6 to 10 of 20 rows");
+});

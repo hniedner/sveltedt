@@ -14,6 +14,7 @@
   dependency and that `esm-env` is the only runtime dependency is SUP-04 of `spec/release.md`, not restated here.
   CON-14 states that the component's development warning is absent from the consumer's production build (PRD-D3,
   PRD-B14, in part).
+  CON-15 states that the `./connection` export works in the consumer's production build (PRD-B20, in part).
 
 ## Conventions
 
@@ -437,6 +438,29 @@ hold the fault codes.
 - Layer: consumer files.
 - Traces: PRD-D3, PRD-B14.
 
+**CON-15** The consumer's connection page, built for production, MUST show the rows and the pager that
+`createConnection`, imported from `@hniedner/sveltedt/connection` of the installed package, maps from its `send`'s
+answers, and load the page a press of the pager asks for.
+- Example (consumer browser): the connection page is the consumer's page at `/connection`. It renders a `DataTable`
+  with the caption "Orders" and a `Pagination` labelled "Orders pages" from one `createConnection` with the query
+  `{ limit: 5 }`, whose `send` answers in the page itself, with no server, a hand-written DataTables answer: `draw` as
+  sent, `recordsTotal` and `recordsFiltered` 20, and as `data` the rows `start` to `start + length` of the list page's
+  fixed list. The test opens `/connection` in each engine:
+
+  | Step | The table's body rows (first cells) | The pager |
+  |---|---|---|
+  | once hydrated | "Order 07", "Order 03", "Order 15", "Order 01", "Order 20" | reads "Showing 1 to 5 of 20 rows" |
+  | after a press of "Page 2" | "Order 11", "Order 05", "Order 18", "Order 09", "Order 13" | reads "Showing 6 to 10 of 20 rows" |
+
+  Break that turns it red: the `./connection` entry removed from the packed manifest's `exports` (the consumer's
+  build then cannot resolve the import, and the check reports "could not check").
+- Reason: the helper's module holds runes (`connection.svelte.js`), which the consumer's bundler, not this package's
+  build, compiles; PKG-06 proves the export resolves to files, not that a consumer build compiles them into state that
+  updates the page. The rendering on the server shows no rows, as the helper sends its first request on mount, so the
+  proof is in the browser; a real server and the request's form are `spec/connection.md`'s.
+- Layer: consumer browser.
+- Traces: PRD-B20, PRD-W8.
+
 ## Trace
 
 ### Statement -> PRD
@@ -463,6 +487,7 @@ hold the fault codes.
 | CON-12 | PRD-T11, PRD-W8 |
 | CON-13 | PRD-T11, PRD-T3 |
 | CON-14 | PRD-D3, PRD-B14 |
+| CON-15 | PRD-B20, PRD-W8 |
 
 ### PRD must -> statements
 
@@ -470,10 +495,10 @@ hold the fault codes.
 |---|---|---|
 | PRD-K2 | PKG-01, PKG-02, PKG-03, PKG-04, PKG-05, PKG-06, PKG-07, CON-09, CON-11 | in part (as amended by the owner on 2026-11-17: the consumer's type check, CON-09, replaces the earlier third-party types check): PKG-03 holds the shape of what the build packs; the Svelte peer floor arrives with the CI job at the floor; each further `exports` subpath with its own statement; built with `svelte-package` is shown by the tarball's shape, not stated |
 | PRD-K4 | CON-02, CON-06, CON-08 | in full for what Svelte reports: server rendering without browser globals (CON-02), a re-render after a structural mismatch on the production build (CON-06), every hydration warning in development (CON-08); a text that differs between server and browser is neither warned about nor re-rendered by Svelte, so no test can see it |
-| PRD-W8 | CON-01, CON-02, CON-03, CON-04, CON-05, CON-09, CON-10, CON-11, CON-12 | in part: "its files are the README quick start" comes with PRD-D1 |
+| PRD-W8 | CON-01, CON-02, CON-03, CON-04, CON-05, CON-09, CON-10, CON-11, CON-12, CON-15 | in part: "its files are the README quick start" comes with PRD-D1 |
 | PRD-D3 | CON-14 | in part: the development warning is absent from a production build; the warning itself is STK-10 of `spec/table.md` |
 | PRD-B14 | CON-14 | in part: the rest is section 14 of `spec/table.md` |
-| PRD-B20 | PKG-06 | in part: the rest is `spec/connection.md` |
+| PRD-B20 | PKG-06, CON-15 | in part: the rest is `spec/connection.md` |
 | PRD-L1 | PKG-04 | in part: the files' presence and text in the repository and `"license"` in `package.json` are not this file's |
 | PRD-T3 | PKG-05, CON-10, CON-13 | in part: the export (PKG-05) and the consumer's layered import (CON-10); one static, unlayered stylesheet is THEME-04 of `spec/table.md`; the import line for an application without Tailwind arrives with PRD-D1 |
 | PRD-T11 | CON-12, CON-13 | in part: the Tailwind 4 host; the none and Bootstrap 5.3 hosts are THEME-10 and THEME-11 of `spec/table.md` |
