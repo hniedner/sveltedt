@@ -54,7 +54,7 @@ export const CANARIES: Canary[] = [
 const CLASSES = "src/lib/classes.ts";
 const COMPONENT = /^src\/lib\/.+\.svelte$/;
 // PRD-T7, PRD-T14: a column's own classes, read as `column.class` or `column.headerClass` (the scan has no types: the
-// name `column` stands for a column value); PRD-T8: the row and cell hooks, by name.
+// name `column` stands for a column value); PRD-T8: the row and cell hooks, called by name or on `props`.
 const HOOK_MEMBERS = new Set(["class", "headerClass"]);
 const HOOK_CALLS = new Set(["rowClass", "cellClass"]);
 
@@ -107,7 +107,10 @@ const fromHook = (e: Expr, imported: Set<string>): boolean =>
     e.object.name === "column") ||
   (e.type === "CallExpression" &&
     !!e.callee &&
-    HOOK_CALLS.has(nameOf(e.callee))) ||
+    HOOK_CALLS.has(nameOf(e.callee)) &&
+    (e.callee.type === "Identifier" ||
+      (e.callee.object?.type === "Identifier" &&
+        e.callee.object.name === "props"))) ||
   (e.type === "Identifier" && imported.has(nameOf(e)));
 
 /** One element of a class array: its problem, or undefined when it is a listed form with sdt names. */

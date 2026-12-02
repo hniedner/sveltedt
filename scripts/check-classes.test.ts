@@ -143,6 +143,8 @@ for (const form of [
   "o.class",
   "column['class']",
   "foo()",
+  "o.rowClass({ row })",
+  "o.cellClass({ row })",
   "rowClass",
   'on ? "sdt-a" : "sdt-b"',
   'on || "sdt-x"',
