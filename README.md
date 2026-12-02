@@ -82,7 +82,9 @@ There is nothing to install yet. What is on `main` today:
 - the pager core, a separate `Pagination` component: a labelled `nav` with step buttons and at most seven page
   places (gaps hidden from assistive technology), `aria-current` on the current page, steps that cannot move
   marked `aria-disabled`, a press emitting the page's offset through `onpage`, an optional page-size select
-  emitting through `onsize`, and the alert for invalid input. The test site's list page pages its rows with it;
+  emitting through `onsize`, and for invalid input one fixed alert ("Page navigation cannot be shown.", the
+  `messages` key `invalidInput`) with the cause written once to the console as a code, its English text in
+  development builds only. The test site's list page pages its rows with it;
 - the pager's information line ("Showing 1 to 10 of 57 rows", with "(filtered from 1,000 total rows)" when an
   unfiltered total is given and differs), plain text between the page-size select and the step buttons and not
   announced, and every fixed word of the pager as a `messages` prop with an English default;

@@ -1,8 +1,10 @@
 import { fireEvent, render, screen, within } from "@testing-library/svelte";
 import { describe, expect, it, vi } from "vitest";
-import { defaultPagerMessages } from "./messages.ts";
+import { inProduction, useConsoleErrors } from "../../test/console-spy.ts";
 import Pagination from "./Pagination.svelte";
 import type { PaginationMessages, PaginationProps } from "./types.ts";
+
+const errors = useConsoleErrors();
 
 // Mounts the pager over `offset 0, limit 10, total 95`, labelled "Pages of orders", with handlers that record their
 // calls and pass nothing back
@@ -387,7 +389,10 @@ describe("PAGE-15", () => {
   });
 });
 
-const PAGER_ALERTS = {
+// The alert of PAGE-16 is one fixed text; the cause of each fault is the console line of PAGE-41: its code and its
+// text in development (PAGE-16's table)
+const FIXED = "Page navigation cannot be shown.";
+const PAGER_FAULTS = {
   totalInvalid: "The row total is not a valid number.",
   offsetInvalid: "The page offset is not a valid number.",
   limitInvalid: "The page size is not a valid number.",
@@ -398,25 +403,28 @@ const PAGER_ALERTS = {
   sizeHandlerMissing: "The page-size select has no handler.",
   unfilteredTotalInvalid: "The unfiltered row total is not a valid number.",
 };
+type PagerCode = keyof typeof PAGER_FAULTS;
+const line = (code: PagerCode): string =>
+  `SvelteDT: ${code}: ${PAGER_FAULTS[code]}`;
 const BAD_NUMBERS = [Number.NaN, Number.POSITIVE_INFINITY, 2 ** 53];
 
 // @spec("PAGE-16")
 describe("PAGE-16", () => {
-  it.each<[keyof typeof PAGER_ALERTS, Partial<PaginationProps>]>([
+  it.each<[PagerCode, Partial<PaginationProps>]>([
     ...[-1, 1.5, ...BAD_NUMBERS].map(
-      (total): [keyof typeof PAGER_ALERTS, Partial<PaginationProps>] => [
+      (total): [PagerCode, Partial<PaginationProps>] => [
         "totalInvalid",
         { total },
       ],
     ),
     ...[-25, 2.5, ...BAD_NUMBERS].map(
-      (offset): [keyof typeof PAGER_ALERTS, Partial<PaginationProps>] => [
+      (offset): [PagerCode, Partial<PaginationProps>] => [
         "offsetInvalid",
         { offset },
       ],
     ),
     ...[0, -10, 2.5, ...BAD_NUMBERS].map(
-      (limit): [keyof typeof PAGER_ALERTS, Partial<PaginationProps>] => [
+      (limit): [PagerCode, Partial<PaginationProps>] => [
         "limitInvalid",
         { limit },
       ],
@@ -432,20 +440,22 @@ describe("PAGE-16", () => {
     ["pageHandlerMissing", { onpage: undefined }],
     ["sizeHandlerMissing", { sizes: [10, 25], onsize: undefined }],
     ...[-1, 1.5, ...BAD_NUMBERS].map(
-      (
-        unfilteredTotal,
-      ): [keyof typeof PAGER_ALERTS, Partial<PaginationProps>] => [
+      (unfilteredTotal): [PagerCode, Partial<PaginationProps>] => [
         "unfilteredTotalInvalid",
         { unfilteredTotal },
       ],
     ),
-  ])("shows only the alert %s, no nav, for %o", (key, props) => {
-    const { container } = mount(props);
-    expect(
-      screen.getAllByRole("alert").map((alert) => alert.textContent),
-    ).toEqual([PAGER_ALERTS[key]]);
-    expect(container.querySelector("nav")).toBeNull();
-  });
+  ])(
+    "shows only the fixed alert, no nav, and logs %s for %o",
+    (code, props) => {
+      const { container } = mount(props);
+      expect(
+        screen.getAllByRole("alert").map((alert) => alert.textContent),
+      ).toEqual([FIXED]);
+      expect(container.querySelector("nav")).toBeNull();
+      expect(errors()).toEqual([line(code)]);
+    },
+  );
 
   it.each<[string, Partial<PaginationProps>]>([
     ["no sizes", { onsize: undefined }],
@@ -510,8 +520,8 @@ describe("PAGE-38", () => {
   );
 });
 
-// One input per alert key of PAGE-16, for the rows that show an alert
-const FAULTS: Record<keyof typeof PAGER_ALERTS, Partial<PaginationProps>> = {
+// One input per code of PAGE-16, for the rows that show the alert
+const FAULTS: Record<PagerCode, Partial<PaginationProps>> = {
   totalInvalid: { total: -1 },
   offsetInvalid: { offset: -1 },
   limitInvalid: { limit: 0 },
@@ -523,24 +533,23 @@ const FAULTS: Record<keyof typeof PAGER_ALERTS, Partial<PaginationProps>> = {
   unfilteredTotalInvalid: { unfilteredTotal: -1 },
 };
 
+// A full messages object of non-English words; its type keeps it in step with PaginationMessages (PAGE-19, PAGE-20)
+const foreign: PaginationMessages = {
+  firstPage: "Erste Seite",
+  previousPage: "Vorherige Seite",
+  nextPage: "Nächste Seite",
+  lastPage: "Letzte Seite",
+  pageLabel: (page) => `Seite ${page}`,
+  pageNumber: (page) => `#${page}`,
+  sizeLabel: "Zeilen pro Seite",
+  sizeOption: (size) => `${size} Zeilen`,
+  info: ({ first, last, total }) => `Zeilen ${first} bis ${last} von ${total}`,
+  infoFiltered: (total) => `(gefiltert aus ${total})`,
+  invalidInput: "Seitennavigation nicht verfügbar.",
+};
+
 // @spec("PAGE-19")
 describe("PAGE-19", () => {
-  const foreign: PaginationMessages = {
-    firstPage: "Erste Seite",
-    previousPage: "Vorherige Seite",
-    nextPage: "Nächste Seite",
-    lastPage: "Letzte Seite",
-    pageLabel: (page) => `Seite ${page}`,
-    pageNumber: (page) => `#${page}`,
-    sizeLabel: "Zeilen pro Seite",
-    sizeOption: (size) => `${size} Zeilen`,
-    info: ({ first, last, total }) =>
-      `Zeilen ${first} bis ${last} von ${total}`,
-    infoFiltered: (total) => `(gefiltert aus ${total})`,
-    ...(Object.fromEntries(
-      Object.keys(PAGER_ALERTS).map((key) => [key, `F-${key}`]),
-    ) as typeof PAGER_ALERTS),
-  };
   const english = [
     ...STEPS,
     "Page ",
@@ -586,11 +595,12 @@ describe("PAGE-19", () => {
     for (const word of english) expect(everything()).not.toContain(word);
   });
 
-  it.each(Object.keys(FAULTS) as (keyof typeof PAGER_ALERTS)[])(
-    "shows the given alert word for %s",
-    (key) => {
-      mount({ ...FAULTS[key], messages: foreign });
-      expect(screen.getByRole("alert").textContent).toBe(`F-${key}`);
+  it.each(Object.keys(FAULTS) as PagerCode[])(
+    "shows the given invalidInput word for %s, and not the English default",
+    (code) => {
+      mount({ ...FAULTS[code], messages: foreign });
+      expect(screen.getByRole("alert").textContent).toBe(foreign.invalidInput);
+      expect(everything()).not.toContain(FIXED);
     },
   );
 
@@ -620,14 +630,13 @@ describe("PAGE-19", () => {
 
 // @spec("PAGE-20")
 describe("PAGE-20", () => {
-  // The input that makes the pager show an entry: an alert key's fault, else page 6 with sizes and a filtered total
+  // The input that makes the pager show an entry: a fault for the alert word, else page 6 with sizes and a filtered
+  // total
   const shownBy = (key: keyof PaginationMessages): Partial<PaginationProps> =>
-    key in FAULTS
-      ? FAULTS[key as keyof typeof PAGER_ALERTS]
+    key === "invalidInput"
+      ? FAULTS.totalInvalid
       : { offset: 50, sizes: [10, 25], unfilteredTotal: 1000 };
-  const keys = Object.keys(
-    defaultPagerMessages,
-  ) as (keyof PaginationMessages)[];
+  const keys = Object.keys(foreign) as (keyof PaginationMessages)[];
 
   it.each(
     keys.flatMap((key) =>
@@ -636,8 +645,7 @@ describe("PAGE-20", () => {
       ),
     ),
   )("renders %s given as %j as text", (key, text) => {
-    const entry =
-      typeof defaultPagerMessages[key] === "function" ? () => text : text;
+    const entry = typeof foreign[key] === "function" ? () => text : text;
     mount({
       ...shownBy(key),
       messages: { [key]: entry },
@@ -651,6 +659,86 @@ describe("PAGE-20", () => {
     expect(words).toContain(text);
     expect(document.body.querySelector("img, none")).toBeNull();
   });
+});
+
+// @spec("PAGE-41")
+describe("PAGE-41", () => {
+  it("writes nothing for valid input", () => {
+    mount();
+    expect(errors()).toEqual([]);
+  });
+
+  it("writes one line, once, when the same fault is rerendered", async () => {
+    const { rerender } = mount({ total: -1 });
+    await rerender({ label: "Pages again" });
+    await rerender({ offset: 10 });
+    expect(errors()).toEqual([line("totalInvalid")]);
+  });
+
+  it("writes one line for each change of the fault: a fault, then another fault", async () => {
+    const { rerender } = mount({ total: -1 });
+    await rerender({ total: 95, label: "" });
+    expect(errors()).toEqual([line("totalInvalid"), line("labelEmpty")]);
+  });
+
+  it("writes the same line again after a valid state", async () => {
+    const { rerender } = mount({ total: -1 });
+    await rerender({ total: 95 });
+    await rerender({ total: -1 });
+    expect(errors()).toEqual([line("totalInvalid"), line("totalInvalid")]);
+  });
+
+  it("writes one line for each mounted pager", () => {
+    mount({ total: -1 });
+    mount({ label: "" });
+    expect(errors()).toEqual([line("totalInvalid"), line("labelEmpty")]);
+  });
+
+  // Adjacent pairs in PAGE-16's order of faults: each fails if its two checks swap order
+  it.each<[PagerCode, Partial<PaginationProps>]>([
+    ["totalInvalid", { total: -1, offset: -1 }],
+    ["offsetInvalid", { offset: -1, limit: 0 }],
+    ["limitInvalid", { limit: 0, label: "" }],
+    ["labelEmpty", { label: "", sizes: [0] }],
+    // sizes [0] does not hold the limit 10 either
+    ["sizesInvalid", { sizes: [0] }],
+    ["limitNotInSizes", { sizes: [25], onpage: undefined }],
+    [
+      "pageHandlerMissing",
+      { sizes: [10], onpage: undefined, onsize: undefined },
+    ],
+    [
+      "sizeHandlerMissing",
+      { sizes: [10], onsize: undefined, unfilteredTotal: -1 },
+    ],
+  ])("writes one line naming the first fault, %s, for %o", (code, props) => {
+    mount(props);
+    expect(errors()).toEqual([line(code)]);
+  });
+
+  // The code alone in production: a test-side mock of the constant that esm-env's export conditions decide (CON-14
+  // proves the bundler's own production condition)
+  it.each(Object.keys(FAULTS) as PagerCode[])(
+    "writes only the code in production for %s",
+    async (code) => {
+      await inProduction(async () => {
+        const { render: renderAgain, cleanup } =
+          await import("@testing-library/svelte");
+        const { default: Pager } = await import("./Pagination.svelte");
+        renderAgain(Pager, {
+          offset: 0,
+          limit: 10,
+          total: 95,
+          label: "Pages of orders",
+          onpage: () => {},
+          onsize: () => {},
+          ...FAULTS[code],
+        });
+        cleanup();
+      });
+      expect(errors()).toEqual([`SvelteDT: ${code}`]);
+    },
+  );
 });
 
 // @spec("PAGE-39")

@@ -78,7 +78,7 @@ export function pagerState(
   };
 }
 
-// The alert keys of PAGE-16
+// The codes of PAGE-16, each the console line of PAGE-41
 export type PagerFault =
   | "totalInvalid"
   | "offsetInvalid"
@@ -94,7 +94,7 @@ export const isCount = (value: unknown): boolean =>
   Number.isSafeInteger(value) && (value as number) >= 0;
 const isSize = (value: unknown): boolean => isCount(value) && value !== 0;
 
-// The message key of the first fault, in the order of PAGE-16's table, or null when the input is valid
+// The code of the first fault, in the order of PAGE-16's table, or null when the input is valid
 export function validatePager(input: PaginationProps): PagerFault | null {
   const { offset, limit, total, label, onpage, onsize } = input;
   // sizes given as null is no sizes, as left out (PAGE-15)

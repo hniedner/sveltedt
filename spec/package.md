@@ -418,11 +418,12 @@ without `!`.
 - Traces: PRD-T11, PRD-T3.
 
 **CON-14** The consumer's production client build MUST NOT hold the text of SvelteDT's development warning (STK-10
-of `spec/table.md`) nor the English fault texts of the table's console line (RND-17 of `spec/table.md`), and MUST
-hold the fault codes.
+of `spec/table.md`) nor the English fault texts of the console line of the table and the pager (RND-17 and PAGE-41 of
+`spec/table.md`), and MUST hold the fault codes.
 - Examples (consumer files: the test searches every file of the client build output for "SvelteDT: the sticky header
-  cannot stick", for the console text of one RND-05 row, "Table caption must not be empty.", and for the code
-  `captionEmpty`; the second row shows the search finds the texts when they are there):
+  cannot stick", for the console text of one RND-05 row, "Table caption must not be empty.", and of one PAGE-16 row,
+  "The page size is not a valid number.", and for the codes `captionEmpty` and `limitInvalid`; the second row shows
+  the search finds the texts when they are there):
 
   | Build of the consumer copy | Files holding the texts | Files holding the code |
   |---|---|---|
@@ -430,7 +431,7 @@ hold the fault codes.
   | the same build with the `development` export condition added to the bundler's resolve conditions | at least one, found | at least one, found |
 
   Break that turns it red: the warning, or a fault text, written behind a check that is true in production; the code
-  dropped from the production line. The pager's nine fault texts join the search with the statement of issue #204.
+  dropped from the production line.
 - Reason: `esm-env`'s `DEV` is false under the production condition, so the bundler drops what sits behind it: the
   warning would otherwise reach every user's console and the fault texts would sit in every bundle; the codes stay,
   so a developer who meets a blank table in production has a word to search for.

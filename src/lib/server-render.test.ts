@@ -3,6 +3,7 @@ import { render } from "svelte/server";
 import { describe, expect, it } from "vitest";
 import { useConsoleErrors } from "../../test/console-spy.ts";
 import DataTable from "./DataTable.svelte";
+import Pagination from "./Pagination.svelte";
 import type { DataTableColumn, DataTableProps } from "./types.ts";
 
 interface Item {
@@ -24,6 +25,23 @@ describe("RND-17", () => {
       },
     });
     expect(body).toContain("This table cannot be shown.");
+    expect(errors()).toEqual([]);
+  });
+});
+
+// @spec("PAGE-41")
+describe("PAGE-41", () => {
+  it("writes no console line when the pager with invalid input is rendered on the server", () => {
+    const { body } = render(Pagination, {
+      props: {
+        offset: 0,
+        limit: 10,
+        total: -1,
+        label: "Pages of orders",
+        onpage: () => {},
+      },
+    });
+    expect(body).toContain("Page navigation cannot be shown.");
     expect(errors()).toEqual([]);
   });
 });

@@ -167,8 +167,8 @@ export interface DataTableProps<Row> {
   panels?: Snippet;
 }
 
-// Every fixed word of the pager (PAGE-19): the step names, the page and size words, the information line and the
-// alert texts of PAGE-16
+// Every fixed word of the pager (PAGE-19): the step names, the page and size words, the information line and the one
+// alert text of PAGE-16. The keys are the pager's own: `invalidInput` is also a key of DataTableMessages
 export interface PaginationMessages {
   readonly firstPage: string;
   readonly previousPage: string;
@@ -183,15 +183,8 @@ export interface PaginationMessages {
     range: Readonly<{ first: number; last: number; total: number }>,
   ) => string;
   readonly infoFiltered: (unfilteredTotal: number) => string;
-  readonly totalInvalid: string;
-  readonly offsetInvalid: string;
-  readonly limitInvalid: string;
-  readonly labelEmpty: string;
-  readonly sizesInvalid: string;
-  readonly limitNotInSizes: string;
-  readonly pageHandlerMissing: string;
-  readonly sizeHandlerMissing: string;
-  readonly unfilteredTotalInvalid: string;
+  // The one text of the alert for invalid input (PAGE-16)
+  readonly invalidInput: string;
 }
 
 export interface PaginationProps {

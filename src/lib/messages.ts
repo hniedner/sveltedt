@@ -44,7 +44,7 @@ export const defaultMessages: DataTableMessages = {
   },
 };
 
-// The pager's English words, the information line's included (PAGE-37, PAGE-38), and the alert texts of PAGE-16
+// The pager's English words, the information line's included (PAGE-37, PAGE-38), and the alert text of PAGE-16
 export const defaultPagerMessages: PaginationMessages = {
   firstPage: "First page",
   previousPage: "Previous page",
@@ -58,15 +58,7 @@ export const defaultPagerMessages: PaginationMessages = {
     `Showing ${number.format(first)} to ${number.format(last)} of ${number.format(total)} ${total === 1 ? "row" : "rows"}`,
   infoFiltered: (total) =>
     `(filtered from ${number.format(total)} total ${total === 1 ? "row" : "rows"})`,
-  totalInvalid: "The row total is not a valid number.",
-  offsetInvalid: "The page offset is not a valid number.",
-  limitInvalid: "The page size is not a valid number.",
-  labelEmpty: "Pager label must not be empty.",
-  sizesInvalid: "The page sizes are not valid.",
-  limitNotInSizes: "The page size is not one of the offered sizes.",
-  pageHandlerMissing: "The pager has no page handler.",
-  sizeHandlerMissing: "The page-size select has no handler.",
-  unfilteredTotalInvalid: "The unfiltered row total is not a valid number.",
+  invalidInput: "Page navigation cannot be shown.",
 };
 
 // The defaults with each given entry that is of its default's type and not a blank text; an undefined, null,
