@@ -1,4 +1,4 @@
-import { render, screen } from "@testing-library/svelte";
+import { render, screen, within } from "@testing-library/svelte";
 import { tick } from "svelte";
 import { describe, expect, it, vi } from "vitest";
 import Probe from "../../../test/ConnectionProbe.svelte";
@@ -497,6 +497,16 @@ describe("CONN-24", () => {
       "3",
       1,
     ],
+    [
+      "mount, table.onsort([code desc]), cancelled",
+      async (probe) => {
+        probe.connection.table.onsort([{ id: "code", direction: "desc" }]);
+        probe.connection.table.oncancel();
+        await tick();
+      },
+      "3",
+      1,
+    ],
   ];
   const calls: [string, (connection: Connection<Row>) => void][] = [
     ["reload()", (connection) => connection.reload()],
@@ -520,6 +530,28 @@ describe("CONN-24", () => {
       );
     },
   );
+  it.each(calls)(
+    "%s after a cancel with no answer on screen runs as loading",
+    async (_name, call) => {
+      const probe = mount();
+      probe.connection.table.oncancel();
+      await tick();
+      call(probe.connection);
+      expect(probe.connection.table.status).toBe("loading");
+    },
+  );
+  it("sends the current query again on a press of Try again in the stopped state", async () => {
+    const probe = mount();
+    probe.connection.table.oncancel();
+    await tick();
+    screen.getByRole("button", { name: "Try again" }).click();
+    expect(probe.send).toHaveBeenCalledTimes(2);
+    const request = probe.send.mock.calls[1]?.[0]?.request;
+    expect(request?.get("draw")).toBe("2");
+    expect(withoutDraw(request)).toEqual(
+      withoutDraw(probe.send.mock.calls[0]?.[0]?.request),
+    );
+  });
 });
 
 // The map M without entry 1's `id`, so that no entry serves `code`
@@ -1056,6 +1088,18 @@ describe("CONN-25", () => {
     await probe.answer(0, A1());
     probe.connection.pager?.onpage(10);
     await probe.answer(1, A1({ draw: 2, recordsFiltered: "5x" }));
+    expect(probe.connection.pager).toMatchObject(pagerAt(10));
+    expect(pagination()).not.toBeNull();
+  });
+  it("keeps the pager at the page asked for, with the last totals, after a failed page change retried and cancelled", async () => {
+    const probe = mount();
+    await probe.answer(0, A1());
+    probe.connection.pager?.onpage(10);
+    await probe.answer(1, A1({ draw: 2, recordsFiltered: "5x" }));
+    probe.connection.reload();
+    probe.connection.table.oncancel();
+    await tick();
+    expect(probe.connection.table.status).toBe("stopped");
     expect(probe.connection.pager).toMatchObject(pagerAt(10));
     expect(pagination()).not.toBeNull();
   });
@@ -1604,4 +1648,209 @@ describe("CONN-14", () => {
       expect(probe.connection.pager).toMatchObject({ offset: 0, limit: 25 });
     },
   );
+});
+
+type Mounted = ReturnType<typeof mount>;
+// The query the helper holds, read from its props
+const queryOf = ({ connection }: Mounted) => ({
+  sort: connection.table.sort,
+  filters: connection.table.filters,
+  search: connection.table.search,
+  offset: connection.pager?.offset,
+  limit: connection.pager?.limit,
+});
+// Waits until "Cancel" shows (STATE-17: 6000 ms after the request is sent) and presses it, focused first
+async function pressCancel() {
+  await vi.advanceTimersByTimeAsync(6000);
+  const cancel = screen.getByRole("button", { name: "Cancel" });
+  cancel.focus();
+  cancel.click();
+  await tick();
+}
+const codeDesc = { id: "code", direction: "desc" } as const;
+
+// @spec("CONN-33")
+describe("CONN-33", () => {
+  const Q0query = {
+    sort: [nameAsc],
+    filters: {},
+    search: "",
+    offset: 0,
+    limit: 10,
+  };
+  const rows: [string, (probe: Mounted) => void, number][] = [
+    // the intents after A1, and how many requests they send
+    ["pager.onpage(10)", ({ connection }) => connection.pager?.onpage(10), 1],
+    ["pager.onsize(25)", ({ connection }) => connection.pager?.onsize(25), 1],
+    [
+      "table.onsort([code desc])",
+      ({ connection }) => connection.table.onsort([codeDesc]),
+      1,
+    ],
+    [
+      "table.onfilter(name beta)",
+      ({ connection }) =>
+        connection.table.onfilter({
+          id: "name",
+          state: { kind: "text", text: "beta" },
+        }),
+      1,
+    ],
+    [
+      "table.onsearch('beta')",
+      ({ connection }) => connection.table.onsearch("beta"),
+      1,
+    ],
+    [
+      "table.onsort([code desc]), then table.onsearch('beta')",
+      ({ connection }) => {
+        connection.table.onsort([codeDesc]);
+        connection.table.onsearch("beta");
+      },
+      2,
+    ],
+  ];
+  it.each(rows)(
+    "returns to the answered query after %s, cancelled, and sends nothing",
+    async (_row, intents, sent) => {
+      const probe = mount();
+      await probe.answer(0, A1());
+      intents(probe);
+      probe.connection.table.oncancel();
+      await tick();
+      expect(queryOf(probe)).toEqual(Q0query);
+      expect(probe.connection.table).toMatchObject({
+        status: "ready",
+        busy: false,
+      });
+      expect(probe.connection.table.rows).toBe(D);
+      for (let n = 1; n <= sent; n++)
+        expect(signalOf(probe, n)?.aborted).toBe(true);
+      expect(probe.send).toHaveBeenCalledTimes(1 + sent);
+      expect(probe.onerror).not.toHaveBeenCalled();
+      // The query itself returned, not only the props: the next intent builds on it
+      probe.connection.pager?.onpage(10);
+      const request = probe.send.mock.calls[1 + sent]?.[0]?.request;
+      expect(request?.get("order[0][column]")).toBe("0");
+      expect(request?.get("order[0][dir]")).toBe("asc");
+      expect(request?.get("search[value]")).toBe("");
+      expect(request?.get("columns[0][search][value]")).toBe("");
+      expect(request?.get("start")).toBe("10");
+      expect(request?.get("length")).toBe("10");
+    },
+  );
+  it("returns to the page the answer on screen was asked with", async () => {
+    const probe = mount();
+    await probe.answer(0, A1());
+    probe.connection.pager?.onpage(20);
+    await probe.answer(1, A1({ draw: 2 }));
+    probe.connection.table.onsort([codeDesc]);
+    probe.connection.table.oncancel();
+    await tick();
+    expect(queryOf(probe)).toEqual({ ...Q0query, offset: 20 });
+  });
+  it("returns to the answered query with an answer of 0 rows on screen", async () => {
+    const probe = mount();
+    await probe.answer(0, A1({ recordsFiltered: 0, data: [] }));
+    probe.connection.table.onsearch("x");
+    probe.connection.table.oncancel();
+    await tick();
+    expect(probe.connection.table).toMatchObject({
+      status: "ready",
+      busy: false,
+      search: "",
+    });
+  });
+  it("shows the answered marks, search and page size after a press of Cancel, and moves focus to the table", async () => {
+    vi.useFakeTimers();
+    try {
+      const probe = mount();
+      await probe.answer(0, A1());
+      probe.connection.table.onsort([codeDesc]);
+      probe.connection.table.onsearch("beta");
+      probe.connection.pager?.onsize(25);
+      await tick();
+      const search = screen.getByLabelText<HTMLInputElement>("Search");
+      const size = within(
+        pagination() as HTMLElement,
+      ).getByRole<HTMLSelectElement>("combobox");
+      const name = () => screen.getAllByRole("columnheader")[0];
+      // What was asked shows while it runs
+      expect(search.value).toBe("beta");
+      expect(size.value).toBe("25");
+      expect(name()?.getAttribute("aria-sort")).toBeNull();
+      await pressCancel();
+      expect(name()?.getAttribute("aria-sort")).toBe("ascending");
+      expect(search.value).toBe("");
+      expect(size.value).toBe("10");
+      expect(screen.queryByRole("button", { name: "Cancel" })).toBeNull();
+      expect(document.activeElement).toBe(screen.getByRole("table"));
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+});
+
+// @spec("CONN-34")
+describe("CONN-34", () => {
+  const rows: [
+    string,
+    (probe: Mounted) => Promise<void> | void,
+    number,
+    (probe: Mounted) => void,
+  ][] = [
+    // what runs before the cancel, the index of the request it cancels, and what it keeps
+    [
+      "mount, request 1 running",
+      () => {},
+      0,
+      ({ connection }) => expect(connection.pager).toBeUndefined(),
+    ],
+    [
+      "mount, table.onsort([code desc]) running",
+      ({ connection }) => connection.table.onsort([codeDesc]),
+      1,
+      ({ connection }) => expect(connection.table.sort).toEqual([codeDesc]),
+    ],
+    [
+      "A1, pager.onpage(10) answered by null, reload() running",
+      async (probe) => {
+        await probe.answer(0, A1());
+        probe.connection.pager?.onpage(10);
+        await probe.answer(1, null);
+        probe.connection.reload();
+      },
+      2,
+      ({ connection }) => expect(connection.pager?.offset).toBe(10),
+    ],
+  ];
+  it.each(rows)(
+    "stops and keeps the query after %s, cancelled",
+    async (_row, before, last, kept) => {
+      const probe = mount();
+      await before(probe);
+      const errors = probe.onerror.mock.calls.length;
+      probe.connection.table.oncancel();
+      await tick();
+      expect(probe.connection.table).toMatchObject({
+        status: "stopped",
+        busy: false,
+      });
+      kept(probe);
+      expect(signalOf(probe, last)?.aborted).toBe(true);
+      expect(probe.send).toHaveBeenCalledTimes(last + 1);
+      expect(probe.onerror).toHaveBeenCalledTimes(errors);
+    },
+  );
+  it("shows the stopped state and Try again after a press of Cancel", async () => {
+    vi.useFakeTimers();
+    try {
+      mount();
+      await pressCancel();
+      expect(document.body.textContent).toContain("Loading stopped");
+      expect(screen.getByRole("button", { name: "Try again" })).toBeTruthy();
+    } finally {
+      vi.useRealTimers();
+    }
+  });
 });

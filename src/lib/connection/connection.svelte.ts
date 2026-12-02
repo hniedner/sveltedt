@@ -10,6 +10,7 @@ import { buildRequest, servedIndex, toParams } from "./request.js";
 import type {
   Connection,
   ConnectionOptions,
+  ConnectionQuery,
   ConnectionRequest,
 } from "./types.js";
 
@@ -25,8 +26,8 @@ import type {
 export function createConnection<Row = unknown>(
   options: ConnectionOptions,
 ): Connection<Row> {
-  // The last answer mapped; none before the first
-  let answer = $state.raw<Answer<Row>>();
+  // The last answer mapped, with the query its request was sent with; none before the first
+  let answer = $state.raw<Answer<Row> & { asked: Required<ConnectionQuery> }>();
   let status = $state<DataTableStatus>("loading");
   // True while a request runs with an answer on screen to keep
   let busy = $state(false);
@@ -80,11 +81,8 @@ export function createConnection<Row = unknown>(
     controller = new AbortController();
     if (status === "ready") busy = true;
     else status = "loading";
-    const request = buildRequest(
-      options.columns,
-      { sort, filters, search, offset, limit },
-      sent,
-    );
+    const asked = { sort, filters, search, offset, limit };
+    const request = buildRequest(options.columns, asked, sent);
     const { signal } = controller;
     // A request that fails for any reason ends the same way: not busy, `'failed'`, then one call of `onerror`. The
     // outcome of a request whose signal was aborted (superseded, or running at unmount) is dropped.
@@ -102,7 +100,7 @@ export function createConnection<Row = unknown>(
         if (read instanceof Error) return fail(read);
         controller = undefined;
         busy = false;
-        answer = read;
+        answer = { ...read, asked };
         status = "ready";
       }, fail);
     } catch (thrown) {
@@ -157,6 +155,22 @@ export function createConnection<Row = unknown>(
     limit = size;
     load();
   }
+  // Ends the running request, whose outcome is then dropped as aborted: with an answer on screen the query returns to the
+  // one that answer was asked with and no request is sent (CONN-33); with none, the load stops and keeps the query
+  // (CONN-34). With nothing running it does nothing (CONN-36).
+  function oncancel(): void {
+    if (controller === undefined) return;
+    controller.abort();
+    controller = undefined;
+    if (busy && answer !== undefined) {
+      busy = false;
+      sort = answer.asked.sort;
+      filters = answer.asked.filters;
+      search = answer.asked.search;
+      offset = answer.asked.offset;
+      limit = answer.asked.limit;
+    } else status = "stopped";
+  }
   onMount(() => {
     load();
     return () => controller?.abort();
@@ -187,7 +201,7 @@ export function createConnection<Row = unknown>(
       onclearfilters,
       onsearch,
       onreset,
-      oncancel() {},
+      oncancel,
       onretry: load,
     },
     get pager() {
