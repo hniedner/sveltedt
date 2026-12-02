@@ -157,6 +157,7 @@
       {@const options = offered(filter, words.emptyOption)}
       <!-- A find field above the options while there are more than 10, the option for no value included (FILT-52) -->
       {@const findable = options.length > 10}
+      {@const shown = findable ? narrowed(options, find) : options}
       {#if findable}
         <input
           type="search"
@@ -165,7 +166,7 @@
           oninput={(event) => (find = event.currentTarget.value)}
         />
       {/if}
-      {#each findable ? narrowed(options, find) : options as option (option.value)}
+      {#each shown as option (option.value)}
         <label>
           <input
             type="checkbox"
@@ -189,9 +190,13 @@
           />
           {option.label}
         </label>
-      {:else}
-        <p>{words.noOptions}</p>
       {/each}
+      {#if findable}
+        <!-- Present while the field is, so a screen reader announces the text when no option matches -->
+        <p role="status">
+          {shown.length === 0 ? words.noOptions : ""}
+        </p>
+      {/if}
     {/if}
   {/if}
 </div>

@@ -424,25 +424,32 @@ describe("FILT-52 and FILT-18, the find field of a categorical dialog in the sim
     expect(shown(table)).toEqual(["Inactive"]);
     await type(table, "EMPT");
     expect(shown(table)).toEqual(["(empty)"]);
+    // Within the label, not only at its start
+    await type(table, "eta");
+    expect(shown(table)).toEqual(["Beta", "Zeta", "Eta", "Theta"]);
+    // By the label, not the value (k1 to k11)
+    await type(table, "k");
+    expect(shown(table)).toEqual(["Kappa"]);
     await type(table, "");
     expect(shown(table)).toEqual([...greek, "Inactive", "(empty)"]);
     expect(onfilter).not.toHaveBeenCalled();
   });
 
+  // The text sits in a status region, present while the field is, so a screen reader announces it
+  const status = (table: { container: HTMLElement }) =>
+    table.container.querySelector('[popover] [role="status"]')?.textContent;
+
   it("shows the noOptions word in place of no matching option", async () => {
     const table = withKind(11);
     await toggle(table, 0, "open");
+    expect(status(table)?.trim()).toBe("");
     await type(table, "xyz");
     expect(shown(table)).toEqual([]);
-    expect(table.container.querySelector("[popover]")?.textContent).toContain(
-      "No options match.",
-    );
+    expect(status(table)?.trim()).toBe("No options match.");
     const own = withKind(11, { messages: { noOptions: "Nothing." } });
     await toggle(own, 0, "open");
     await type(own, "xyz");
-    expect(own.container.querySelector("[popover]")?.textContent).toContain(
-      "Nothing.",
-    );
+    expect(status(own)?.trim()).toBe("Nothing.");
   });
 
   it("does not show the noOptions word while an option matches", async () => {
