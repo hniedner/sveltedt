@@ -486,6 +486,30 @@ answers, and load the page a press of the pager asks for.
 - Layer: consumer files.
 - Traces: PRD-K2.
 
+**CON-17** A table the consumer's production server renders with `status` `loading`, or with `busy` true, MUST keep
+its status line through hydration, and hydration MUST NOT move or resize its region.
+- Examples (the status page is the consumer's page at `/status`; it renders a `DataTable` with the caption "Orders"
+  and `status` `loading` and no rows, or with `?busy` the list page's 20 orders, `status` `ready` and `busy` true,
+  neither of which ever settles. The test opens each row's address in each engine with the page's entry scripts held,
+  reads the region's `getBoundingClientRect()` x, y, width and height and the class of the status line, the parent of
+  the element with role `status`, once the stylesheets have loaded and before SvelteKit's announcer exists, then
+  releases the scripts and reads both again once the page is hydrated and two frames have passed):
+
+  | Address | Before hydration | After hydration |
+  |---|---|---|
+  | `/status` | class `sdt-status` | the same class and the same box |
+  | `/status?busy` | class `sdt-status` | the same class and the same box |
+
+  Break that turns it red: the status line's class made to wait for a client-only state (`view.started` alone, which
+  an effect sets after mount): the server renders the line without its room, and the region moves down once the
+  effect runs.
+- Reason: a page whose first answer is still on its way is rendered on the server in `loading`, and one that refetches
+  as it renders in `busy`; STATE-15 and STATE-29 measure only a table mounted in the browser. A line that gained its
+  room at hydration would move the table under a pointer already on its way (PRD-B22). The simulated DOM has no layout,
+  and the test site only mounts, so the proof is the consumer's production build in a real browser.
+- Layer: consumer browser.
+- Traces: PRD-B22.
+
 ## Trace
 
 ### Statement -> PRD
@@ -514,6 +538,7 @@ answers, and load the page a press of the pager asks for.
 | CON-14 | PRD-D3, PRD-B14 |
 | CON-15 | PRD-B20, PRD-W8 |
 | CON-16 | PRD-K2 |
+| CON-17 | PRD-B22 |
 
 ### PRD must -> statements
 
@@ -527,6 +552,7 @@ answers, and load the page a press of the pager asks for.
 | PRD-B20 | PKG-06, CON-15 | in part: the rest is `spec/connection.md` |
 | PRD-L1 | PKG-04 | in part: the files' presence and text in the repository and `"license"` in `package.json` are not this file's |
 | PRD-T3 | PKG-05, CON-10, CON-13 | in part: the export (PKG-05) and the consumer's layered import (CON-10); one static, unlayered stylesheet is THEME-04 of `spec/table.md`; the import line for an application without Tailwind arrives with PRD-D1 |
+| PRD-B22 | CON-17 | in part: hydration of a server-rendered loading or busy table; the rest is section 2 of `spec/table.md` |
 | PRD-T11 | CON-12, CON-13 | in part: the Tailwind 4 host; the none and Bootstrap 5.3 hosts are THEME-10 and THEME-11 of `spec/table.md` |
 | PRD-S1 | CON-03, CON-04, CON-05 | in part: of the server-rendered half, the server HTML, the header and the listener; the zero-violation check of the server half: no statement yet, owner decision pending (CON-07 reserved); the client-rendered half is in `spec/site.md` (POL-01, POL-02, POL-04); the component injecting no `style`, `link` or `script` is `spec/table.md`'s FOOT-04, and its build holding no `eval`, `new Function` or string timers has no statement yet |
 

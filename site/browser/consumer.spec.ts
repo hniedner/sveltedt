@@ -1,8 +1,8 @@
-// The consumer project's statements in a real browser (spec/package.md CON-06, CON-08, CON-10, CON-12, CON-13 and
-// CON-15), in each engine of playwright.config.ts: its production server on 4174 and its development server on 4175,
+// The consumer project's statements in a real browser (spec/package.md CON-06, CON-08, CON-10, CON-12, CON-13, CON-15
+// and CON-17), in each engine of playwright.config.ts: its production server on 4174 and its development server on 4175,
 // both from one copy that the packed package is installed into (scripts/consumer-serve.ts). The development server
 // runs the copy without the import of the package's stylesheet (CON-10's second row).
-import { expect, test, type Page } from "@playwright/test";
+import { expect, test, type Page, type Route } from "@playwright/test";
 import { expectTheme10 } from "./theme-table.ts";
 
 const PROD = "http://127.0.0.1:4174";
@@ -179,4 +179,53 @@ test("CON-13: a [&_td]:p-2 utility on a wrapper sets every body cell's padding t
   });
   expect(utility.length).toBeGreaterThan(0);
   expect(utility.filter((text) => /!\s*important/.test(text))).toEqual([]);
+});
+
+// The region's box and the status line's class (the parent of the element with role status), on the page as it is
+const statusLayout = (page: Page) =>
+  page.getByRole("region", { name: "Orders" }).evaluate((region) => {
+    const box = region.getBoundingClientRect();
+    const line = document.querySelector('[role="status"]')?.parentElement;
+    return {
+      box: [box.x, box.y, box.width, box.height],
+      lineClass: line?.className ?? null,
+    };
+  });
+
+// @spec("CON-17")
+test.describe("CON-17", () => {
+  for (const path of ["/status", "/status?busy"])
+    test(`${path}: hydration keeps the server render's status line and moves nothing`, async ({
+      page,
+    }) => {
+      // The page's entry scripts are held, so the server's HTML is read with no script of the app run on it
+      const held: Route[] = [];
+      let hold = true;
+      await page.route("**/_app/immutable/entry/**", (route) =>
+        hold ? held.push(route) : route.continue(),
+      );
+      await page.goto(`${PROD}${path}`, { waitUntil: "domcontentloaded" });
+      await page.waitForFunction(() =>
+        [
+          ...document.querySelectorAll<HTMLLinkElement>(
+            'link[rel="stylesheet"]',
+          ),
+        ].every((link) => link.sheet !== null),
+      );
+      await expect.poll(() => held.length).toBeGreaterThan(0);
+      expect(await page.locator("#svelte-announcer").count()).toBe(0);
+      const before = await statusLayout(page);
+      hold = false;
+      for (const route of held) await route.continue();
+      await hydrated(page);
+      // Two frames: the effects that hydration scheduled have run and the page is laid out again
+      await page.evaluate(
+        () =>
+          new Promise((done) =>
+            requestAnimationFrame(() => requestAnimationFrame(done)),
+          ),
+      );
+      expect(await statusLayout(page)).toEqual(before);
+      expect(before.lineClass).toBe("sdt-status");
+    });
 });
