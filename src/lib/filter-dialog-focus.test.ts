@@ -325,7 +325,10 @@ describe("FILT-24, a badge press in the simulated DOM", () => {
     },
     {
       column: "Status",
-      filters: { status: { kind: "categorical", selected: ["active"] } },
+      filters: {
+        name: { kind: "text", text: "Beta" },
+        status: { kind: "categorical", selected: ["active"] },
+      },
       badge: "Clear filter Status: Active",
     },
   ])("$column's badge moves focus to its filter button", (row) => {
@@ -338,5 +341,19 @@ describe("FILT-24, a badge press in the simulated DOM", () => {
         name: `Filter ${row.column}`,
       }),
     );
+  });
+
+  it("an onclearfilter that moves focus itself keeps its choice", () => {
+    const own = document.body.appendChild(document.createElement("button"));
+    const table = mount({
+      filters: { name: { kind: "text", text: "Beta" } },
+      onclearfilter: () => own.focus(),
+    });
+    within(table.container)
+      .getByRole("button", { name: "Clear filter Name: contains “Beta”" })
+      .click();
+    const focused = document.activeElement;
+    own.remove();
+    expect(focused).toBe(own);
   });
 });

@@ -138,6 +138,7 @@
   // callback, so an application that moves focus itself keeps its choice. A badge shows only while no fault does
   // (FILT-08), and FILT-32 refuses a filter on a column without one, so the table and the button are there
   function clearFilter(change: Readonly<{ id: string }>): void {
+    // Stryker disable OptionalChaining: unreachable fallbacks, see above
     const index = columns.findIndex((column) => column.id === change.id);
     table
       ?.querySelector<HTMLElement>(
@@ -145,6 +146,7 @@
       )
       ?.focus();
     onclearfilter?.(change);
+    // Stryker restore OptionalChaining
   }
   // A button goes with the props: a props flush, where a pre-effect runs before the DOM update. Both are read, so
   // either going reruns it

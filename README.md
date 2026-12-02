@@ -119,9 +119,10 @@ There is nothing to install yet. What is on `main` today:
   Focus that goes to no element keeps the dialog open: a switch to another window, and a Tab that leaves the page
   (from the last control, or in Safari, whose Tab skips buttons by default). The dialog is a popover, so the region
   never clips it (all proved in Chromium, Firefox and WebKit on the filter dialog page). A clearable badge
-  for each applied filter, "Clear column filters", "Reset table" (while `onreset` is given) and the application's own
-  `criteria` snippet, every header cell named by its column label alone (proved in Chromium, Firefox and WebKit on the
-  test site's filter page), and an invalid filter, `search`, `searchDelay` or `maxLength` prop gets the alert;
+  for each applied filter, whose press moves focus to the column's filter button (proved there too),
+  "Clear column filters", "Reset table" (while `onreset` is given) and the application's own `criteria` snippet, every
+  header cell named by its column label alone (proved in Chromium, Firefox and WebKit on the test site's filter page),
+  and an invalid filter, `search`, `searchDelay` or `maxLength` prop gets the alert;
 - the `panels` snippet, for the application's own panels (an advanced search, batch actions) that a button in its
   `actions` snippet opens: rendered after the toolbar's controls and before the status line, in every state, the
   invalid-input alert's included, with its elements kept when the state changes (proved by component tests). A block
