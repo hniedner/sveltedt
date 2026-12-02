@@ -14,8 +14,13 @@ import { listOf, open } from "./csp.ts";
 const ROOT = join(import.meta.dirname, "..", "..");
 const names = tokenTable(readFileSync(join(ROOT, "docs/styling.md"), "utf8"));
 const sets = exampleSets(readFileSync(join(ROOT, TOKEN_SET), "utf8"));
-// Without names the rows below compare nothing: could not check (an error outside the tests)
-if (typeof names === "string" || !names.length)
+// Without names, or with a cell that is not a token name, the rows below compare nothing: could not check (an error
+// outside the tests)
+if (
+  typeof names === "string" ||
+  !names.length ||
+  !names.every((name) => name.startsWith("--sdt-"))
+)
   throw new Error(`could not check: no token table name (${String(names)})`);
 
 const values = (set: "light" | "dark" | "none"): Record<string, string> =>

@@ -235,6 +235,12 @@ export const CANARIES: Canary[] = [
   },
   {
     id: "THEME-46",
+    row: "a --sdt-* property defined inside @media",
+    css: "@media (min-width: 1px) { .sdt { --sdt-a: 1px } }",
+    found: true,
+  },
+  {
+    id: "THEME-46",
     row: "a --sdt-* property read with a fallback",
     css: ".sdt-compact td { padding-block: var(--sdt-compact-cell-padding-block, 0.25rem) }",
     found: false,
@@ -659,13 +665,44 @@ export const TOKEN_SET_CANARIES: TokenSetCanary[] = [
       "--sdt-border: #767676; --sdt-stripe: #f5f5f5",
       "--sdt-border: #8a8a8a",
     ),
-    expect: ["--sdt-stripe is not defined in the dark set"],
+    expect: ['--sdt-stripe is not defined in the dark set [data-theme="dark"]'],
   },
   {
     row: "no dark set",
     names: ["--sdt-border"],
     css: '[data-theme="light"] { --sdt-border: #767676 }',
-    expect: ["--sdt-border is not defined in the dark set"],
+    expect: ['--sdt-border is not defined in the dark set [data-theme="dark"]'],
+  },
+  {
+    row: "the light set leaves a name out",
+    names: ["--sdt-border", "--sdt-stripe"],
+    css: SET(
+      "--sdt-border: #767676",
+      "--sdt-border: #8a8a8a; --sdt-stripe: #1f1f1f",
+    ),
+    expect: [
+      '--sdt-stripe is not defined in the light set [data-theme="light"]',
+    ],
+  },
+  {
+    row: "no light set",
+    names: ["--sdt-border"],
+    css: '[data-theme="dark"] { --sdt-border: #8a8a8a }',
+    expect: [
+      '--sdt-border is not defined in the light set [data-theme="light"]',
+    ],
+  },
+  {
+    row: "an empty value defines nothing",
+    names: ["--sdt-border"],
+    css: SET("--sdt-border: #767676", "--sdt-border: "),
+    expect: ['--sdt-border is not defined in the dark set [data-theme="dark"]'],
+  },
+  {
+    row: "a set inside an at-rule is not the set",
+    names: ["--sdt-border"],
+    css: '[data-theme="light"] { --sdt-border: #767676 }\n@media (max-width: 1px) { [data-theme="dark"] { --sdt-border: #8a8a8a } }',
+    expect: ['--sdt-border is not defined in the dark set [data-theme="dark"]'],
   },
   {
     row: "0 names read from the token table",
@@ -676,7 +713,10 @@ export const TOKEN_SET_CANARIES: TokenSetCanary[] = [
 ];
 
 export const SETS = ["light", "dark"] as const;
-/** The values each set of the example token set defines: a set is a rule whose selector is exactly `[data-theme="<set>"]`. */
+/**
+ * The values each set of the example token set defines: a set is a top-level rule whose selector is exactly
+ * `[data-theme="<set>"]`; an empty value defines nothing.
+ */
 export function exampleSets(
   css: string,
 ): Record<(typeof SETS)[number], Map<string, string>> {
@@ -684,15 +724,16 @@ export function exampleSets(
     light: new Map<string, string>(),
     dark: new Map<string, string>(),
   };
-  postcss.parse(css).walkRules((rule) => {
+  for (const rule of postcss.parse(css).nodes) {
+    if (rule.type !== "rule") continue;
     const set = SETS.find(
       (n) => rule.selector.trim() === `[data-theme="${n}"]`,
     );
     if (set)
       rule.walkDecls(/^--sdt-/, (d) => {
-        sets[set].set(d.prop, d.value.trim());
+        if (d.value.trim()) sets[set].set(d.prop, d.value.trim());
       });
-  });
+  }
   return sets;
 }
 
@@ -705,7 +746,7 @@ export function tokenSet(names: string[], css: string): Finding[] | string {
       .filter((n) => !sets[set].has(n))
       .map((n) => ({
         id: "THEME-34",
-        message: `${n} is not defined in the ${set} set`,
+        message: `${n} is not defined in the ${set} set [data-theme="${set}"]`,
       })),
   );
 }

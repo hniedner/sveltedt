@@ -221,7 +221,8 @@ test("THEME-34: a set is its rule's exact selector; a name defined elsewhere or 
     [
       {
         id: "THEME-34",
-        message: "--sdt-border is not defined in the dark set",
+        message:
+          '--sdt-border is not defined in the dark set [data-theme="dark"]',
       },
     ],
   );
