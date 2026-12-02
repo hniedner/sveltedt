@@ -1,7 +1,9 @@
-// The consumer project's statements in a real browser (spec/package.md CON-06 and CON-08), in each engine of
-// playwright.config.ts: its production server on 4174 and its development server on 4175, both from one copy that
-// the packed package is installed into (scripts/consumer-serve.ts).
+// The consumer project's statements in a real browser (spec/package.md CON-06, CON-08, CON-10, CON-12, CON-13 and
+// CON-15), in each engine of playwright.config.ts: its production server on 4174 and its development server on 4175,
+// both from one copy that the packed package is installed into (scripts/consumer-serve.ts). The development server
+// runs the copy without the import of the package's stylesheet (CON-10's second row).
 import { expect, test, type Page } from "@playwright/test";
+import { expectTheme10 } from "./theme-table.ts";
 
 const PROD = "http://127.0.0.1:4174";
 const DEV = "http://127.0.0.1:4175";
@@ -89,4 +91,92 @@ test("CON-15: the production connection page shows the rows and pager the packed
     "Order 13",
   ]);
   await expect(pager).toContainText("Showing 6 to 10 of 20 rows");
+});
+
+// Tailwind's Preflight is live on the page: an element no stylesheet of the package styles gets its `border: 0 solid`
+const preflight = (page: Page): Promise<string> =>
+  page.evaluate(() => {
+    const probe = document.body.appendChild(document.createElement("p"));
+    const style = getComputedStyle(probe);
+    const found = `${style.borderTopStyle} ${style.borderTopWidth}`;
+    probe.remove();
+    return found;
+  });
+
+// The caption's bounding box on the list page, as A11Y-13 measures it
+async function captionBox(page: Page, base: string): Promise<number[]> {
+  await page.goto(`${base}/`);
+  await hydrated(page);
+  return page.locator("caption").evaluate((caption) => {
+    const box = caption.getBoundingClientRect();
+    return [box.width, box.height];
+  });
+}
+
+// @spec("CON-10")
+test.describe("CON-10", () => {
+  test("the Tailwind 4 app's one import of the package stylesheet hides the caption", async ({
+    page,
+  }) => {
+    expect(await captionBox(page, PROD)).toEqual([1, 1]);
+  });
+  test("a copy without that import shows the caption larger than 1 by 1 px", async ({
+    page,
+  }) => {
+    const [width, height] = await captionBox(page, DEV);
+    // Tailwind still runs there: only the package's import is gone
+    expect(await preflight(page)).toBe("solid 0px");
+    expect(width > 1 || height > 1).toBe(true);
+  });
+});
+
+// @spec("CON-12")
+test.describe("CON-12", () => {
+  for (const rows of [2, 0])
+    test(`THEME-10's literal table holds in the Tailwind 4 app with Preflight, ${rows} rows`, async ({
+      page,
+    }) => {
+      await page.goto(`${PROD}/theme?rows=${rows}`);
+      await hydrated(page);
+      expect(await preflight(page)).toBe("solid 0px");
+      await expectTheme10(page, rows);
+    });
+});
+
+// @spec("CON-13")
+test("CON-13: a [&_td]:p-2 utility on a wrapper sets every body cell's padding to 8px, with no !important", async ({
+  page,
+}) => {
+  await page.goto(`${PROD}/theme?rows=2&wrap`);
+  await hydrated(page);
+  const paddings = await page
+    .getByRole("table", { name: "Orders" })
+    .locator("td")
+    .evaluateAll((cells) =>
+      cells.map((cell) => {
+        const style = getComputedStyle(cell);
+        return ["top", "right", "bottom", "left"].map((side) =>
+          style.getPropertyValue(`padding-${side}`),
+        );
+      }),
+    );
+  expect(paddings).toEqual(Array(4).fill(["8px", "8px", "8px", "8px"]));
+  // The utility's rules in the app's built CSS that set a padding (Tailwind nests the `td` rule inside the class's)
+  const utility = await page.evaluate(() => {
+    const found: string[] = [];
+    const walk = (rules: CSSRuleList): void => {
+      for (const rule of rules)
+        if (
+          rule instanceof CSSStyleRule &&
+          rule.selectorText.includes("_td") &&
+          rule.cssText.includes("padding")
+        )
+          found.push(rule.cssText);
+        else if ("cssRules" in rule) walk((rule as CSSGroupingRule).cssRules);
+    };
+    for (const sheet of document.styleSheets) walk(sheet.cssRules);
+    return found;
+  });
+  expect(utility.length).toBeGreaterThan(0);
+  expect(utility.filter((text) => /!\s*important/.test(text))).toEqual([]);
 });

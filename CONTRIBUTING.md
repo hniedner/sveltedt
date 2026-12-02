@@ -41,8 +41,8 @@ checks read tracked files: a new file counts once it is added with `git add`.
   - **inline:** no inline script, event handler, `javascript:` URL or `style` element in the built pages (POL-03).
   - **stylesheet:** the `src/lib` stylesheet keeps the theming rules THEME-01, 02, 04, 12 and 13.
   - **package:** builds and packs the package and reads the tarball: PKG-01 to PKG-07, publint and attw.
-  - **consumer:** installs the tarball into a copy of `consumer/` (a SvelteKit app), builds and serves it: CON-01 to
-    CON-05, CON-09 and CON-11.
+  - **consumer:** installs the tarball into a copy of `consumer/` (a SvelteKit app with Tailwind 4), builds and serves
+    it: CON-01 to CON-05, CON-09 and CON-11.
   - **test:** Vitest; every tracked test file must run with a passing test, none may fail or be skipped. The same run
     writes the coverage `diff-coverage` reads.
   - **trace:** ties each spec statement (`spec/*.md`) to the tests that prove it, through a `// @spec("<id>")`

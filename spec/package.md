@@ -163,8 +163,7 @@ conditions `style` and `default`, both naming the same file in the tarball.
   specifier `@hniedner/sveltedt/styles.css` resolves from a JavaScript import, from a CSS `@import`, and from a
   Tailwind 4 `@import ... layer(components)`, landing inside that layer; with `style` alone the JavaScript import
   fails; `default` alone resolved in all three, and `style` stays for tools that resolve CSS by that condition
-  (INFERRED: not measured beyond these three). PRD-T3's probe in the consumer project is still owed: CON-10
-  runs it there.
+  (INFERRED: not measured beyond these three). CON-10 runs PRD-T3's probe in the consumer project.
 - Layer: pack.
 - Traces: PRD-K2, PRD-T3.
 
@@ -373,9 +372,8 @@ public specifier.
   | a copy without the import of `@hniedner/sveltedt/styles.css` | larger than 1 by 1 CSS px, found |
 
   Only the package's stylesheet hides the caption; the second row shows that no rule of the consumer's own files does
-  it instead. Break that turns it red: the import removed. The other two apps' import lines arrive with their own
-  statements. The consumer project arrives with its own build step (PRD-W8); until then this statement is listed as
-  not yet tested.
+  it instead. The second row's copy is the one the development server runs (CON-08), which goes without the import.
+  Break that turns it red: the import removed. The other two apps' import lines arrive with their own statements.
 - Reason: a consumer who installs the package and leaves out the line gets an unstyled table; the consumer project
   must show the line the documentation will tell consumers to write, and show that it is enough.
 - Layer: consumer browser.
@@ -404,7 +402,8 @@ public specifier.
 literal table.
 - Example: the Tailwind 4 app of the consumer project (PRD-W8), its stylesheet as CON-10 states, Tailwind's Preflight
   on, renders THEME-10's table; every row of THEME-10's literal table holds there, and the caption measures at most 1
-  by 1 CSS px. Not yet tested until the consumer project's build step (PRD-W8).
+  by 1 CSS px. Break that turns it red: a table part that sets no border style of its own, which Preflight's
+  `border: 0 solid` then makes `solid` (MEASURED 2026-12-02 on the region and the table, three engines).
 - Reason: the third host of PRD-T11 (a); Preflight is a reset loaded first, as Bootstrap's reboot is.
 - Layer: consumer browser.
 - Traces: PRD-T11, PRD-W8.
@@ -412,7 +411,7 @@ literal table.
 **CON-13** In the consumer's Tailwind 4 app, a utility on a wrapper MUST override the stylesheet's cell padding
 without `!`.
 - Example: the table of THEME-10 inside `<div class="[&_td]:p-2">`: every body cell's padding computes to `8px` on each
-  side; the app's built CSS holds no `!important` for it. Not yet tested until the consumer project's build step.
+  side; the app's built CSS holds no `!important` for it. Break that turns it red: the utility written `[&_td]:p-2!`.
 - Reason: a Tailwind application restyles the table with its own utilities, which the layered import puts above the
   stylesheet (PRD-T11 (b), PRD-T3).
 - Layer: consumer browser.

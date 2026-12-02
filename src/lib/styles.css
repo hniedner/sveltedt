@@ -3,10 +3,13 @@
    rule, which has the specificity of one element (see it) and so wins over a framework's element rule only by coming
    after it, the order PRD-D9 advises. Each rule names the real-browser statement whose test proves it (THEME-13). */
 
+/* No border of its own, also under a reset that gives every element a solid zero border, as Tailwind's Preflight does
+   (CON-12 of spec/package.md) */
 /* @spec("THEME-10") */
 .sdt-region {
   position: relative;
   box-sizing: border-box;
+  border: 0 none;
 }
 
 /* The region scrolls sideways when the table is wider than it (PRD section 5.1); overflow-y then computes to auto too,
@@ -18,6 +21,7 @@
 
 /* @spec("THEME-10") */
 .sdt-table {
+  border: 0 none;
   border-collapse: collapse;
   caption-side: top;
 }

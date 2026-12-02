@@ -21,7 +21,7 @@ import { join } from "node:path";
 import { after, mock, test } from "node:test";
 import { readyLine, spawnGroup, stop } from "./children.ts";
 import { HERE } from "./gate-step.ts";
-import { start } from "./consumer-serve.ts";
+import { IMPORT, start } from "./consumer-serve.ts";
 
 const free = (): Promise<number> =>
   new Promise((resolve) => {
@@ -44,6 +44,7 @@ async function closed(port: number): Promise<boolean> {
   }
   return false;
 }
+const TAILWIND = '@import "tailwindcss";\n';
 // A fake vite that listens on --port after `delay` ms, and a fake build/index.js that listens on PORT after `delay`
 // Every fake ends itself after 20 s, so a server that the code under test fails to stop cannot hold the run open
 const LISTEN = (port: string, delay: number): string =>
@@ -53,6 +54,8 @@ function fake(opts: { dev: string; prod: string }): string {
   after(() => rmSync(copy, { recursive: true, force: true }));
   mkdirSync(join(copy, "node_modules", ".bin"), { recursive: true });
   mkdirSync(join(copy, "build"));
+  mkdirSync(join(copy, "src"));
+  writeFileSync(join(copy, "src", "app.css"), `${TAILWIND}${IMPORT}`);
   const vite = join(copy, "node_modules", ".bin", "vite");
   writeFileSync(vite, `#!/usr/bin/env node\n${opts.dev}\n`);
   chmodSync(vite, 0o755);
@@ -69,7 +72,7 @@ const GOOD = {
 };
 
 test(
-  "start: both servers answer, the mismatch route is planted, and stop ends them",
+  "start: both servers answer, the mismatch route is planted, the stylesheet import is gone, and stop ends them",
   { timeout: 30_000 },
   async () => {
     const copy = fake(GOOD);
@@ -80,6 +83,7 @@ test(
     assert.ok(
       existsSync(join(copy, "src", "routes", "mismatch", "+page.svelte")),
     );
+    assert.equal(readFileSync(join(copy, "src", "app.css"), "utf8"), TAILWIND);
     assert.equal((await fetch(`http://127.0.0.1:${ports.prod}/`)).status, 200);
     started.stop();
     assert.ok(
@@ -128,6 +132,23 @@ test(
     );
   },
 );
+test("the real consumer's app.css holds the line the development server's copy goes without", () => {
+  const css = readFileSync(
+    join(HERE, "..", "consumer", "src", "app.css"),
+    "utf8",
+  );
+  assert.ok(css.includes(IMPORT));
+});
+test("start: a copy whose app.css lacks the stylesheet import starts no server", async () => {
+  const copy = fake(GOOD);
+  writeFileSync(join(copy, "src", "app.css"), TAILWIND);
+  const ports = { dev: await free(), prod: await free() };
+  assert.equal(
+    await start(copy, ports, 5000),
+    "the copy's src/app.css does not import the package's stylesheet",
+  );
+  assert.ok(await closed(ports.dev), "a server was started");
+});
 test(
   "start: the production server is started only after the development server answers, so Playwright's wait on 4174 covers both",
   { timeout: 30_000 },
