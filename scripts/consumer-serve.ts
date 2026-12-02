@@ -12,7 +12,6 @@ import { spawn } from "node:child_process";
 import type { ChildProcess } from "node:child_process";
 import {
   appendFileSync,
-  existsSync,
   mkdirSync,
   mkdtempSync,
   readFileSync,
@@ -133,7 +132,12 @@ export async function start(
     writeFileSync(log, "");
   }
   const css = join(copy, "src", "app.css");
-  const sheet = existsSync(css) ? readFileSync(css, "utf8") : "";
+  let sheet = "";
+  try {
+    sheet = readFileSync(css, "utf8");
+  } catch {
+    // no app.css: the line below says the import is missing
+  }
   if (!sheet.includes(IMPORT))
     return "the copy's src/app.css does not import the package's stylesheet";
   writeFileSync(css, sheet.replace(IMPORT, ""));
