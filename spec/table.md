@@ -2374,11 +2374,12 @@ new `limit` and offset.
 - Layer: component.
 - Traces: PRD-B9.
 
-**PAGE-16** For invalid input the pager MUST render one alert with a fixed message instead of its controls.
-- Examples (the test runs every row and every value in it: one element with `role="alert"` holding the default
-  text, and no `nav` element):
+**PAGE-16** For invalid input the pager MUST render one alert holding the fixed text `invalidInput` ("Page navigation
+cannot be shown.") instead of its controls.
+- Examples (the test runs every row and every value in it: one element with `role="alert"` holding that text, no
+  `nav` element, and the console line of PAGE-41 for the row's code):
 
-  | Invalid input | Message key | Alert text (default) |
+  | Invalid input | Code | Console text (development) |
   |---|---|---|
   | `total` is -1, 1.5, `NaN`, `Infinity` or 2^53 | `totalInvalid` | "The row total is not a valid number." |
   | `offset` is -25, 2.5, `NaN`, `Infinity` or 2^53 | `offsetInvalid` | "The page offset is not a valid number." |
@@ -2417,12 +2418,13 @@ new `limit` and offset.
   | `sizeOption` (a function of the size) | "1,000" for 1000 | PAGE-07, I18N-01 |
   | `info` (a function of `{ first, last, total }`) | "Showing 1 to 10 of 57 rows" | PAGE-37, I18N-01 |
   | `infoFiltered` (a function of the unfiltered total) | "(filtered from 1,000 total rows)" for 1000 | PAGE-38, I18N-01 |
-  | each alert message of PAGE-16 | its default in PAGE-16 | PAGE-16 |
+  | `invalidInput` | "Page navigation cannot be shown." | PAGE-16, for each code |
   | any entry given as `undefined` or `null`, or not of its type (the number 5 for a word; a text for `pageLabel`), or an empty or blank text | that entry's English default | the statement that shows the entry |
 
   The last row is run apart from the full object: one entry of each kind given alone (`undefined`, `null`, a number
   for a word, a text for a function, an empty and a blank text) shows that entry's English default.
-  The gap mark "…" is a symbol hidden from assistive technology (PAGE-11), not a word.
+  The gap mark "…" is a symbol hidden from assistive technology (PAGE-11), not a word. The keys are the pager's own:
+  `invalidInput` is also a key of the table's `messages` (RND-05), and each component reads only its own prop.
 - Reason: consumers translate and reword without forking the component.
 - Layer: component.
 - Traces: PRD-I1, PRD-B26.
@@ -2606,6 +2608,30 @@ document order.
   reading order (WCAG 1.3.2).
 - Layer: component.
 - Traces: PRD-B26, PRD-A3.
+
+**PAGE-41** For invalid input the pager MUST write one `console.error` line naming the fault, once for each change of
+the fault, in the browser only (as RND-17, for the pager).
+- Examples (the test runs every row with a spy on `console.error`; "development" and "production" as in RND-17; the
+  codes and texts are those of PAGE-16's table):
+
+  | Case | `console.error` calls |
+  |---|---|
+  | each code of PAGE-16's table, in development | one: `SvelteDT: <code>: <console text>` |
+  | each code, in production | one: `SvelteDT: <code>` |
+  | valid input | none |
+  | the same fault, props rerendered | still one |
+  | a fault, then another fault | two, one per code |
+  | a fault, then valid input, then the same fault | two |
+  | two mounted pagers with a fault each | one each |
+  | several faults at once (each pair of codes adjacent in PAGE-16's table) | one, naming the first row that applies |
+  | the pager rendered on the server | none |
+
+  The line is for the developer, not a word the pager shows: English only, no entry of `messages`, and it holds no
+  value from the input.
+- Reason: the alert tells the user only that page navigation is missing; the developer needs the cause, and the code
+  is what they search for (RND-17).
+- Layer: component; the server row is a component test in a Node environment.
+- Traces: PRD-B9, PRD-S4.
 
 ## 9. Ids across instances and server rendering (ID)
 
@@ -3847,11 +3873,12 @@ column, before the region.
 - Layer: component.
 - Traces: PRD-B8, PRD-B10.
 
-**COL-25** For invalid column state the table MUST render the alert of RND-05 with the fixed message the examples
-below list.
-- Examples (as RND-05, for the column state; the test runs every row and every value or alternative in it):
+**COL-25** For invalid column state the table MUST render the alert of RND-05 and write the console line of RND-17 for
+the code the examples below list.
+- Examples (as RND-05, for the column state; the test runs every row and every value or alternative in it: one element
+  with `role="alert"` holding `invalidInput`'s text, no `table` element, and the console line of the row):
 
-  | Invalid input | Message key | Alert text (default) |
+  | Invalid input | Code | Console text (development) |
   |---|---|---|
   | `columnState.hidden` is not a list | `columnStateInvalid` | "The column state is not valid." |
   | `hidden` names every given column | `columnStateInvalid` | "The column state is not valid." |
@@ -3859,9 +3886,9 @@ below list.
   | `columnState.order` is given and is not a list | `columnStateInvalid` | "The column state is not valid." |
   | `columnState.widths` is given and is not an object | `columnStateInvalid` | "The column state is not valid." |
 
-  With several faults at once, the faults of RND-05, SORT-15 and FILT-32 win, in that order, then this table's. An id
-  in `hidden` that names no given column, or a column named twice, is no fault: it hides nothing more, and a stored
-  preference often outlives a release that removed a column.
+  With several faults at once, the console line names the faults of RND-05, SORT-15 and FILT-32 first, in that order,
+  then this table's. An id in `hidden` that names no given column, or a column named twice, is no fault: it hides
+  nothing more, and a stored preference often outlives a release that removed a column.
 - Reason: a column state the table cannot show is a wrong table (PRD-B16).
 - Layer: component.
 - Traces: PRD-B16, PRD-B10, PRD-B11, PRD-B12.
@@ -3874,7 +3901,6 @@ below list.
   | `columns` | "Columns", the button and its dialog | COL-24, COL-26 |
   | `hiddenColumn` (a function of the label) | "Code (hidden column)" for "Code" | FILT-23, SORT-08 |
   | `sortSummary` (a function of the order's entries, each `{ label, direction, hidden }`) | "Sort: Code (hidden column) ascending, then Name descending" | SORT-08 |
-  | the alert message of COL-25 | its default in COL-25 | COL-25 |
 
 - Reason: consumers translate and reword without forking the component (PRD-I1).
 - Layer: real browser (Chromium, Firefox, WebKit), since the dialog's name is among the words.
@@ -4397,10 +4423,12 @@ the table's width MUST count it.
 - Layer: real browser (Chromium, Firefox, WebKit).
 - Traces: PRD-B13, PRD-B12.
 
-**SEL-10** For invalid selection input the table MUST render the alert of RND-05 with the fixed message below.
-- Examples (as RND-05, for the selection props; the test runs every row and every alternative in it):
+**SEL-10** For invalid selection input the table MUST render the alert of RND-05 and write the console line of RND-17
+for the code below.
+- Examples (as RND-05, for the selection props; the test runs every row and every alternative in it: one element with
+  `role="alert"` holding `invalidInput`'s text, no `table` element, and the console line of the row):
 
-  | Invalid input | Message key | Alert text (default) |
+  | Invalid input | Code | Console text (development) |
   |---|---|---|
   | `selection` is given and is not an object | `selectionInvalid` | "The row selection is not valid." |
   | `selection.isSelected` or `selection.name` is not a function | `selectionInvalid` | "The row selection is not valid." |
@@ -4408,9 +4436,9 @@ the table's width MUST count it.
   | `selection.name` returns an empty text, a value that is not a text, or throws, for r1 | `selectionInvalid` | "The row selection is not valid." |
   | `selection.isSelected` throws for r1 | `selectionInvalid` | "The row selection is not valid." |
 
-  With several faults at once, the faults of RND-05, SORT-15, FILT-32 and COL-25 win, in that order. The alert holds
-  no value taken from the rows or a thrown error (as RND-09): with a `selection.name` that throws an error saying
-  "token-9", "token-9" is not in the alert.
+  With several faults at once, the console line names the faults of RND-05, SORT-15, FILT-32 and COL-25 first, in that
+  order. The alert and the console line hold no value taken from the rows or a thrown error (as RND-09): with a
+  `selection.name` that throws an error saying "token-9", "token-9" is in neither.
 - Reason: a box with no name or no state misleads, and a box that does nothing is a dead control (PRD-B16, PRD-B3).
 - Layer: component.
 - Traces: PRD-B16, PRD-B13.
@@ -4421,7 +4449,6 @@ the table's width MUST count it.
   | Message | English default | Shown by |
   |---|---|---|
   | `selectPage` | "Select all rows on this page" | SEL-01 |
-  | the alert message of SEL-10 | its default in SEL-10 | SEL-10 |
 
 - Reason: consumers translate and reword without forking the component (PRD-I1).
 - Layer: component.
@@ -4601,14 +4628,17 @@ NOT be fully hidden by the bar, the sticky header or a sticky column, unless it 
 - Layer: real browser (Chromium, Firefox, WebKit).
 - Traces: PRD-B14, PRD-A1.
 
-**STK-11** For invalid sticky input the table MUST render the alert of RND-05 with the fixed message below.
-- Examples (as RND-05; the test runs every value in the row):
+**STK-11** For invalid sticky input the table MUST render the alert of RND-05 and write the console line of RND-17 for
+the code below.
+- Examples (as RND-05; the test runs every value in the row: one element with `role="alert"` holding `invalidInput`'s
+  text, no `table` element, and the console line of the row):
 
-  | Invalid input | Message key | Alert text (default) |
+  | Invalid input | Code | Console text (development) |
   |---|---|---|
   | `stickyTop` is -1, `NaN` or `Infinity` | `stickyTopInvalid` | "The sticky top offset is not a valid number." |
 
-  With several faults at once, the faults of RND-05, SORT-15, FILT-32, COL-25, SEL-10 and CHILD-09 win, in that order.
+  With several faults at once, the console line names the faults of RND-05, SORT-15, FILT-32, COL-25, SEL-10 and
+  CHILD-09 first, in that order.
 - Reason: a header stuck at a wrong place hides rows (PRD-B16).
 - Layer: component.
 - Traces: PRD-B16, PRD-B14.
@@ -4621,12 +4651,6 @@ the region scrolls sideways.
   the scroll container (A11Y-12).
 - Layer: real browser (Chromium, Firefox, WebKit).
 - Traces: PRD-B14.
-
-**STK-15** Every fixed word this section's table shows MUST come from a prop with an English default.
-- Examples (as RND-06): the alert message of STK-11 (STK-11). STK-10's console warning is not shown by the table.
-- Reason: consumers translate and reword without forking the component (PRD-I1).
-- Layer: component.
-- Traces: PRD-I1.
 
 ## 15. Child rows (CHILD, milestone 6)
 
@@ -4795,24 +4819,26 @@ controls of its open detail row, before the next row.
 - Layer: real browser (Chromium, Firefox, WebKit).
 - Traces: PRD-B27, PRD-A3.
 
-**CHILD-09** For invalid child-row input the table MUST render the alert of RND-05 with the fixed message below.
-- Examples (as RND-05; the test runs every row and every alternative in it):
+**CHILD-09** For invalid child-row input the table MUST render the alert of RND-05 and write the console line of RND-17
+for the code below.
+- Examples (as RND-05; the test runs every row and every alternative in it: one element with `role="alert"` holding
+  `invalidInput`'s text, no `table` element, and the console line of the row):
 
-  | Invalid input | Message key | Alert text (default) |
+  | Invalid input | Code | Console text (development) |
   |---|---|---|
   | `detail` is given and `detailName` or `onexpand` is not, or `detailName` is not a function | `detailInvalid` | "The row details are not valid." |
   | `expanded` is given and is not a list | `detailInvalid` | "The row details are not valid." |
   | `detailName` returns an empty text, a value that is not a text, or throws, for r1 | `detailInvalid` | "The row details are not valid." |
 
-  With several faults at once, the faults of RND-05, SORT-15, FILT-32, COL-25 and SEL-10 win, in that order. An id in
-  `expanded` that is on no row of the page is no fault (rows come and go between pages). The alert holds no value taken
-  from the rows or a thrown error (as RND-09).
+  With several faults at once, the console line names the faults of RND-05, SORT-15, FILT-32, COL-25 and SEL-10 first,
+  in that order. An id in `expanded` that is on no row of the page is no fault (rows come and go between pages). The
+  alert and the console line hold no value taken from the rows or a thrown error (as RND-09).
 - Reason: a disclosure button with no name, or one that does nothing, misleads (PRD-B16, PRD-B3).
 - Layer: component.
 - Traces: PRD-B16, PRD-B27.
 
 **CHILD-10** Every fixed word of the child rows MUST come from a prop with an English default.
-- Examples (as RND-06): `detailsColumn` "Details" (CHILD-01); the alert message of CHILD-09 (CHILD-09).
+- Example (as RND-06): `detailsColumn` "Details" (CHILD-01).
 - Reason: consumers translate and reword without forking the component (PRD-I1).
 - Layer: component.
 - Traces: PRD-I1.
@@ -5158,28 +5184,24 @@ names.
 - Layer: real browser (Chromium, Firefox, WebKit).
 - Traces: PRD-T14, PRD-I3.
 
-**THEME-31** For invalid class or alignment input the table MUST render the alert of RND-05 with the fixed message below.
-- Examples (as RND-05; the test runs every row and every value in it):
+**THEME-31** For invalid class or alignment input the table MUST render the alert of RND-05 and write the console line
+of RND-17 for the code below.
+- Examples (as RND-05; the test runs every row and every value in it: one element with `role="alert"` holding
+  `invalidInput`'s text, no `table` element, and the console line of the row):
 
-  | Invalid input | Message key | Alert text (default) |
+  | Invalid input | Code | Console text (development) |
   |---|---|---|
   | a column's `class` or `headerClass` is given and is not a text (5) | `classInvalid` | "A class setting is not valid." |
   | `rowClass` or `cellClass` is given and is not a function (the text "hot") | `classInvalid` | "A class setting is not valid." |
   | `rowClass` or `cellClass` returns a value that is not a text, `undefined` or `null` (5, `false`), or throws, for r1 | `classInvalid` | "A class setting is not valid." |
   | a column's `align` is given and is not one of `'start'`, `'center'`, `'end'` (`'left'`, 5) | `alignInvalid` | "A column alignment is not valid." |
 
-  With several faults at once, the faults of RND-05, SORT-15, FILT-32, COL-25, SEL-10 and CHILD-09 win, in that order,
-  then the rows above in their order. The alert holds no value taken from the rows, the columns or a thrown error (as
-  RND-09).
+  With several faults at once, the console line names the faults of RND-05, SORT-15, FILT-32, COL-25, SEL-10 and
+  CHILD-09 first, in that order, then the rows above in their order. The alert and the console line hold no value taken
+  from the rows, the columns or a thrown error (as RND-09).
 - Reason: a class the application meant to set and the table silently dropped hides a state from the user (PRD-B16).
 - Layer: component.
 - Traces: PRD-B16, PRD-T7, PRD-T8, PRD-T14.
-
-**THEME-32** Every fixed word of the class hooks MUST come from a prop with an English default.
-- Examples (as RND-06): the alert messages of THEME-31 (THEME-31).
-- Reason: consumers translate and reword without forking the component (PRD-I1).
-- Layer: component.
-- Traces: PRD-I1.
 
 ## 18. Tokens, contrast and variants (THEME, milestone 8)
 
@@ -5445,28 +5467,24 @@ pointer.
 - Layer: static check.
 - Traces: PRD-T1.
 
-**THEME-38** For invalid variant input the table MUST render the alert of RND-05 with the fixed message below.
-- Examples (as RND-05; the test runs every row and every value in it):
+**THEME-38** For invalid variant input the table MUST render the alert of RND-05 and write the console line of RND-17
+for the code below.
+- Examples (as RND-05; the test runs every row and every value in it: one element with `role="alert"` holding
+  `invalidInput`'s text, no `table` element, and the console line of the row):
 
-  | Invalid input | Message key | Alert text (default) |
+  | Invalid input | Code | Console text (development) |
   |---|---|---|
   | `density` is given and is not `'normal'` or `'compact'` (`'dense'`, 5) | `densityInvalid` | "The density is not valid." |
   | `striped`, `hover`, `cellBorders` or `orderColumn` is given and is not `true` or `false` (`'yes'`, 1) | `variantInvalid` | "A table variant setting is not valid." |
   | `density 'dense'` and `striped 'yes'` | `densityInvalid` | "The density is not valid." |
   | a column's `align 'left'` and `density 'dense'` | `alignInvalid` | "A column alignment is not valid." |
 
-  With several faults at once, the faults of RND-05, SORT-15, FILT-32, COL-25, SEL-10, CHILD-09 and THEME-31 win, in
-  that order, then the first two rows of this table in their order. `density null` with `striped null` renders no alert,
-  the normal density and no stripe (as not given).
+  With several faults at once, the console line names the faults of RND-05, SORT-15, FILT-32, COL-25, SEL-10, CHILD-09
+  and THEME-31 first, in that order, then the first two rows of this table in their order. `density null` with
+  `striped null` renders no alert, the normal density and no stripe (as not given).
 - Reason: a variant the application meant to set and the table silently dropped changes what users see (PRD-B16).
 - Layer: component.
 - Traces: PRD-B16, PRD-T5, PRD-T6, PRD-T13.
-
-**THEME-39** Every fixed word of the variants MUST come from a prop with an English default.
-- Examples (as RND-06): the alert messages of THEME-38 (THEME-38).
-- Reason: consumers translate and reword without forking the component (PRD-I1).
-- Layer: component.
-- Traces: PRD-I1.
 
 ## Trace
 
@@ -5634,6 +5652,7 @@ pointer.
 | PAGE-38 | PRD-B26, PRD-I1, PRD-I2 |
 | PAGE-39 | PRD-B26, PRD-A4 |
 | PAGE-40 | PRD-B26, PRD-A3 |
+| PAGE-41 | PRD-B9, PRD-S4 |
 | ID-01 | PRD-B18 |
 | ID-02 | PRD-B18 |
 | ID-03 | PRD-B18, PRD-K4 |
@@ -5766,7 +5785,6 @@ pointer.
 | STK-08 | PRD-B14, PRD-A1 |
 | STK-11 | PRD-B16, PRD-B14 |
 | STK-13 | PRD-B14 |
-| STK-15 | PRD-I1 |
 | CHILD-01 | PRD-B27, PRD-A1 |
 | CHILD-02 | PRD-B27 |
 | CHILD-03 | PRD-B27, PRD-B2 |
@@ -5802,7 +5820,6 @@ pointer.
 | THEME-26 | PRD-T14 |
 | THEME-30 | PRD-T14, PRD-I3 |
 | THEME-31 | PRD-B16, PRD-T7, PRD-T8, PRD-T14 |
-| THEME-32 | PRD-I1 |
 | THEME-33 | PRD-T4, PRD-A12 |
 | THEME-17 | PRD-T4, PRD-A12 |
 | THEME-34 | PRD-T4 |
@@ -5823,7 +5840,6 @@ pointer.
 | THEME-48 | PRD-K3 |
 | THEME-49 | PRD-K3 |
 | THEME-38 | PRD-B16, PRD-T5, PRD-T6, PRD-T13 |
-| THEME-39 | PRD-I1 |
 | A11Y-46 | PRD-A9, PRD-A10 |
 | A11Y-37 | PRD-A3 |
 | A11Y-38 | PRD-A3 |
@@ -5865,7 +5881,7 @@ state in their own statements.
 | PRD-B25 | FILT-40, FILT-41, FILT-42, FILT-48, FILT-43, FILT-44, FILT-49, FILT-57, FILT-58, FILT-45, FILT-46, FILT-32, FILT-55, FILT-54 | in full |
 | PRD-B29 | FILT-52, FILT-18, FILT-64, FILT-12, FILT-47 | in full |
 | PRD-B8 | RND-12, FILT-08, FILT-22, FILT-09, FILT-24, FILT-10, FILT-25, FILT-30, FILT-26, FILT-54, FILT-31, FILT-46, FILT-23, FILT-50, FILT-51 | in full |
-| PRD-B9 | PAGE-01 to PAGE-27 except PAGE-19 and PAGE-20 | in full |
+| PRD-B9 | PAGE-41, and PAGE-01 to PAGE-27 except PAGE-19 and PAGE-20 | in full |
 | PRD-B26 | PAGE-37, PAGE-38, PAGE-39, PAGE-40, PAGE-16, PAGE-19, I18N-01 | in full |
 | PRD-B15 | STATE-01, STATE-02, STATE-03, STATE-04, STATE-06, STATE-07, STATE-08, A11Y-15, RND-13, A11Y-05, STATE-20, STATE-21, A11Y-21, STATE-28 | in full |
 | PRD-B16 | RND-05, RND-09, RND-10, RND-13, RND-14, RND-17, STATE-08, EXP-02, EXP-04, SORT-15, SORT-16, STATE-22, STATE-24, FILT-32, FILT-39, COL-25, SEL-10, CHILD-09, THEME-31, THEME-38, STK-11 | in full for the props so far; later groups state the faults of their own props in their own statements |
@@ -5882,13 +5898,13 @@ state in their own statements.
 | PRD-A4 | A11Y-05, A11Y-14, A11Y-15, A11Y-22, A11Y-20, A11Y-26, COL-12, COL-18, PAGE-39, CHILD-15 | in full |
 | PRD-A8 | A11Y-11, THEME-45 | in part: the contrast-theme step of the release (PRD-A5) is the rendered proof in Firefox; WebKit's limit is stated in PRD-D3 |
 | PRD-A10 | A11Y-16, SORT-18, PAGE-28, A11Y-46 | in part: the skip-link and dialog groups state their own controls in their own statements |
-| PRD-I1 | RND-06, SORT-17, PAGE-19, I18N-01, STATE-26, FILT-33, FILT-55, FILT-47, COL-23, COL-30, COL-36, PAGE-37, PAGE-38, SEL-11, CHILD-10, A11Y-47, THEME-32, THEME-39, STK-15 | in part: later groups state their own words in their own statements |
+| PRD-I1 | RND-06, SORT-17, PAGE-19, I18N-01, STATE-26, FILT-33, FILT-55, FILT-47, COL-23, COL-30, COL-36, PAGE-37, PAGE-38, SEL-11, CHILD-10, A11Y-47 | in part: later groups state their own words in their own statements |
 | PRD-A9 | A11Y-36, A11Y-46, A11Y-48 | in full |
 | PRD-I2 | RND-06, SORT-17, I18N-01, FILT-47, COL-30, PAGE-37, PAGE-38 | in part: later groups state the numbers they show in their own statements |
 | PRD-S1 | FOOT-04, THEME-07 | in part: the client-rendered zero-violation half is `spec/site.md`'s (POL-01, POL-02, POL-04); the server-rendered half is `spec/package.md`'s (CON-03 to CON-05), its zero-violation check not yet stated (CON-07 reserved); no `eval`, `new Function` or string timers in the build comes with the built-package scans (PRD-K2) |
 | PRD-S2 | RND-03, RND-04, SORT-23, PAGE-20, STATE-27 | in part: later groups state their own props in their own statements |
 | PRD-S3 | EXP-03 | in part: no network request, cookie or web storage arrive with the strict-policy group |
-| PRD-S4 | RND-09, RND-17, SORT-16, PAGE-16, FILT-39 | in full for the props so far |
+| PRD-S4 | RND-09, RND-17, SORT-16, PAGE-16, PAGE-41, FILT-39 | in full for the props so far |
 | PRD-P2 | PAGE-03 | in part: the large-pages group adds the time budgets |
 | PRD-K4 | ID-03 | in part: the release and site specs prove it on the packed package and in three engines |
 | PRD-T4 | THEME-33, THEME-17, THEME-34, THEME-47 | in full |

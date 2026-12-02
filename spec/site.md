@@ -531,7 +531,7 @@ URL as VIEW-01 to VIEW-03 state them for the list page.
   | `/full.html?pageSize=3&page=2` | r4, r5, r6 |
   | `/full.html?pageSize=3` | r1, r2, r3 |
   | `/full.html?rows=some` | none: the page shows "Unknown rows value: some", and no `table` element (as VIEW-03) |
-  | `/full.html?pageSize=4` | r1 to r4, and the pager shows the alert of PAGE-16 for `limitNotInSizes` |
+  | `/full.html?pageSize=4` | r1 to r4, and the pager shows the alert of PAGE-16 and writes the console line `SvelteDT: limitNotInSizes` (PAGE-41; the site is a production build) |
 
   `rows` takes only `none`; `pageSize` and `page` reach the table and the pager unchecked, so a typo shows by their own
   fault handling, as the `pageSize=4` row shows.

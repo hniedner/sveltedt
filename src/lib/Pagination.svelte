@@ -1,6 +1,7 @@
 <!-- Adapted from ontoprism, frontend/src/lib/components/Pagination.svelte (Apache License 2.0, the owner's own
      project): the nav, the aria-disabled step buttons, the keyed number row and its gaps. -->
 <script lang="ts">
+  import { faultLine } from "./faults.js";
   import { defaultPagerMessages, mergeMessages } from "./messages.js";
   import { pageNumbers, pagerState, validatePager } from "./pager.js";
   import type { PaginationProps } from "./types.js";
@@ -8,6 +9,11 @@
   const props: PaginationProps = $props();
   const words = $derived(mergeMessages(defaultPagerMessages, props.messages));
   const fault = $derived(validatePager(props));
+  // The cause of a fault goes to the developer (PAGE-41), as the table's does (RND-17): once for each change of the
+  // derived code, and never on the server
+  $effect(() => {
+    if (fault !== null) console.error(faultLine(fault));
+  });
   const state = $derived(pagerState(props.offset, props.limit, props.total));
   const items = $derived(pageNumbers(state.page - 1, state.pages));
   const sizes = $derived(props.sizes ?? []);
@@ -37,7 +43,7 @@
 </script>
 
 {#if fault !== null}
-  <div role="alert">{words[fault]}</div>
+  <div role="alert">{words.invalidInput}</div>
 {:else}
   <nav class="sdt-pager" aria-label={props.label}>
     {#if sizes.length > 0}

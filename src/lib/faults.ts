@@ -1,4 +1,5 @@
 import { DEV } from "esm-env";
+import type { PagerFault } from "./pager.ts";
 
 // The codes of SORT-15 and FILT-32. When one of these is the fault, the columns have passed RND-05's checks (id, label,
 // content); their own sort or filter settings may be the fault. So the controls that read the columns (FILT-30) can
@@ -36,12 +37,15 @@ export type TableFault =
   | "rowIdUnreadable"
   | (typeof SORT_FILTER_FAULTS)[number];
 
-// The line of RND-17. The texts are for the developer: English only, no entry of `messages`, and none holds a value
-// from the input (RND-09). They sit behind DEV, so a production bundle drops them and keeps the code (CON-14 is to
-// prove it on the consumer's build; it is not yet tested).
-export function faultLine(code: TableFault): string {
+// The code of each fault of either component: the table's, then the pager's (PAGE-16)
+type FaultCode = TableFault | PagerFault;
+
+// The line of RND-17 for the table and of PAGE-41 for the pager. The texts are for the developer: English only, no
+// entry of `messages`, and none holds a value from the input (RND-09, PAGE-41). They sit behind DEV, so a production
+// bundle drops them and keeps the code (CON-14 is to prove it on the consumer's build; it is not yet tested).
+export function faultLine(code: FaultCode): string {
   if (!DEV) return `SvelteDT: ${code}`;
-  const texts: Record<TableFault, string> = {
+  const texts: Record<FaultCode, string> = {
     captionEmpty: "Table caption must not be empty.",
     regionLabelEmpty: "Table region label must not be empty.",
     noColumns: "Table has no columns.",
@@ -69,6 +73,15 @@ export function faultLine(code: TableFault): string {
     searchInvalid: "The applied search is not valid.",
     searchDelayInvalid: "The search delay is not a valid number.",
     maxLengthInvalid: "The text length limit is not a valid number.",
+    totalInvalid: "The row total is not a valid number.",
+    offsetInvalid: "The page offset is not a valid number.",
+    limitInvalid: "The page size is not a valid number.",
+    labelEmpty: "Pager label must not be empty.",
+    sizesInvalid: "The page sizes are not valid.",
+    limitNotInSizes: "The page size is not one of the offered sizes.",
+    pageHandlerMissing: "The pager has no page handler.",
+    sizeHandlerMissing: "The page-size select has no handler.",
+    unfilteredTotalInvalid: "The unfiltered row total is not a valid number.",
   };
   return `SvelteDT: ${code}: ${texts[code]}`;
 }
