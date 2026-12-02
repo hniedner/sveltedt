@@ -531,9 +531,10 @@ describe("CONN-24", () => {
     },
   );
   it.each(calls)(
-    "%s after a cancel with no answer on screen runs as loading",
+    "%s after a cancelled sort with no answer on screen runs as loading",
     async (_name, call) => {
       const probe = mount();
+      probe.connection.table.onsort([{ id: "code", direction: "desc" }]);
       probe.connection.table.oncancel();
       await tick();
       call(probe.connection);
@@ -1220,6 +1221,12 @@ describe("CONN-30", () => {
     expect(signalOf(probe, 0)?.aborted).toBe(true);
     expect(probe.send).toHaveBeenCalledTimes(1);
   });
+  it("aborts the running request when it is cancelled", () => {
+    const probe = mount();
+    probe.connection.table.oncancel();
+    expect(signalOf(probe, 0)?.aborted).toBe(true);
+    expect(probe.send).toHaveBeenCalledTimes(1);
+  });
   it("does not abort a request that settled when a later one is sent", async () => {
     const probe = mount();
     await probe.answer(0, A1());
@@ -1749,6 +1756,24 @@ describe("CONN-33", () => {
     await tick();
     expect(queryOf(probe)).toEqual({ ...Q0query, offset: 20 });
   });
+  it("returns to ready when a load refused while the request ran had set failed", async () => {
+    const probe = mount({
+      columns: MNoCode,
+      query: { sort: [codeAsc], limit: 10 },
+    });
+    probe.connection.table.onsort([nameAsc]);
+    await probe.answer(0, A1());
+    probe.connection.table.onsort([{ id: "name", direction: "desc" }]);
+    probe.connection.table.onreset();
+    expect(probe.connection.table.status).toBe("failed");
+    probe.connection.table.oncancel();
+    await tick();
+    expect(probe.connection.table).toMatchObject({
+      status: "ready",
+      busy: false,
+      sort: [nameAsc],
+    });
+  });
   it("returns to the answered query with an answer of 0 rows on screen", async () => {
     const probe = mount();
     await probe.answer(0, A1({ recordsFiltered: 0, data: [] }));
@@ -1920,6 +1945,16 @@ describe("CONN-36", () => {
       { status: "stopped", errors: 0, aborted: true },
     ],
     [
+      "A1 on screen, pager.onpage(10), cancelled",
+      {},
+      async (probe) => {
+        await probe.answer(0, A1());
+        probe.connection.pager?.onpage(10);
+        probe.connection.table.oncancel();
+      },
+      { status: "ready", errors: 0, aborted: false },
+    ],
+    [
       "mount with a sort no entry serves",
       { columns: MNoCode, query: { sort: [codeAsc], limit: 10 } },
       () => {},
@@ -1941,6 +1976,13 @@ describe("CONN-36", () => {
       expect(probe.onerror).toHaveBeenCalledTimes(stays.errors);
       expect(probe.send).toHaveBeenCalledTimes(sent);
       expect(signalOf(probe, 0)?.aborted).toBe(stays.aborted);
+      // The rows and the page stay as they were: A1's on its page, none before an answer
+      expect(probe.connection.table.rows).toEqual(
+        stays.status === "ready" ? D : [],
+      );
+      expect(probe.connection.pager?.offset).toBe(
+        stays.status === "ready" ? 0 : undefined,
+      );
     },
   );
 });

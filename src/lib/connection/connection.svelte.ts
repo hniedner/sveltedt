@@ -18,11 +18,11 @@ import type {
 // server (svelte.dev/docs/svelte/lifecycle-hooks). It sends one request on mount and one more for each `pager.onpage`,
 // `pager.onsize`, `table.onsort`, `table.onfilter`, `table.onclearfilter`, `table.onclearfilters`, `table.onsearch`,
 // `table.onreset`, `table.onretry` and `reload()` (none when a sort or a filter is refused, CONN-16, CONN-29), and maps
-// each answer; a later request, `table.oncancel` and unmounting abort the one still running. It reads `options` when it builds each request, except
-// the query: it is read once, at creation, and then held by the helper. Read `pager` from the returned object, never
-// destructured from it: it is a getter, so a copy would hold the value it had when it was copied. `table` is a plain
-// object, so `const { table } = connection` is fine; read `table.rows`, `table.status`, `table.busy`, `table.sort`,
-// `table.filters` and `table.search` from it, not destructured.
+// each answer; a later request, `table.oncancel` and unmounting abort the one still running. It reads `options` when it
+// builds each request, except the query: it is read once, at creation, and then held by the helper. Read `pager` from
+// the returned object, never destructured from it: it is a getter, so a copy would hold the value it had when it was
+// copied. `table` is a plain object, so `const { table } = connection` is fine; read `table.rows`, `table.status`,
+// `table.busy`, `table.sort`, `table.filters` and `table.search` from it, not destructured.
 export function createConnection<Row = unknown>(
   options: ConnectionOptions,
 ): Connection<Row> {
@@ -155,8 +155,8 @@ export function createConnection<Row = unknown>(
     limit = size;
     load();
   }
-  // Ends the running request, whose outcome is then dropped as aborted: with an answer on screen the query returns to the
-  // one that answer was asked with and no request is sent (CONN-33); with none, the load stops and keeps the query
+  // Ends the running request, whose outcome is then dropped as aborted: with an answer on screen the query returns to
+  // the one that answer was asked with and no request is sent (CONN-33); with none, the load stops and keeps the query
   // (CONN-34). With nothing running it does nothing (CONN-36).
   function oncancel(): void {
     if (controller === undefined) return;
@@ -164,6 +164,8 @@ export function createConnection<Row = unknown>(
     controller = undefined;
     if (busy && answer !== undefined) {
       busy = false;
+      // The rows on screen are that answer's again, so a failure written meanwhile (a refused load) no longer holds
+      status = "ready";
       sort = answer.asked.sort;
       filters = answer.asked.filters;
       search = answer.asked.search;
