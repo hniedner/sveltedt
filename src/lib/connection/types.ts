@@ -144,6 +144,6 @@ export interface Connection<Row> {
         >
       >
     | undefined;
-  // Sends the current query again, the page included
+  // Sends the current query again, the page included; `table.onretry` is the same function
   readonly reload: () => void;
 }

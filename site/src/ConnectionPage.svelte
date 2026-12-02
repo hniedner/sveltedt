@@ -53,6 +53,8 @@
     regionLabel="Orders table"
     status={connection.table.status}
     busy={connection.table.busy}
+    oncancel={connection.table.oncancel}
+    onretry={connection.table.onretry}
   />
   {#if connection.pager}
     <Pagination

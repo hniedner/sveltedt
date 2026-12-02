@@ -153,7 +153,11 @@ There is nothing to install yet. What is on `main` today:
   starting filters and search and are read back as `table.filters` and `table.search`, and `table.onsearch` is the
   `onsearch` of `DataTable`; `table.onreset`, the `onreset` of `DataTable`, sends one request with the starting sort,
   no filter, an empty search and the first page, keeping the page size; `reload()` sends the current query again, the
-  page included; each column map entry can say `searchable` and `orderable`; the request goes out in the bracketed
+  page included; `table.oncancel` and `table.onretry` are the `oncancel` and `onretry` of `DataTable`: a cancel aborts
+  the running request and drops its answer or rejection, then, with rows on screen, returns the query (sort, filters,
+  search, page and page size) to the one those rows were asked with and sends nothing, and with none, shows the
+  stopped state and keeps the query; `table.onretry` sends the current query again, as `reload()` does; each column
+  map entry can say `searchable` and `orderable`; the request goes out in the bracketed
   form by default, dotted with `form: "dotted"`, or as the plain object with `form: "json"`; and a sort or filter on a
   column id no map entry serves sends nothing and is reported once through `onerror`. Its tests use answers written by
   hand.
