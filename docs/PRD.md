@@ -57,6 +57,8 @@
   Amended by the owner (2026-11-27 about 17:0x PST, relayed by sveltedt-reviewer: "Yes, held and shown"): PRD-B2's
   internal state gains a categorical filter's selection sent and not yet answered, shown until `filters` answers or
   the dialog closes (#274).
+  Amended by the owner on 2026-12-01 at about 21:00 PST ("yes open the PR"): PRD-B20's answer key `error_code` is
+  `errorCode`, following datatables-backend 0.9.0's rename to DataTables' camelCase wire fields (#283).
   Order: PRD (approved) -> spec -> plan -> tests -> code. Order of work (owner): first perfect SvelteDT with its test
   site, only then move on; the first app starts on 1.0.
 - **Date:** 2026-11-17.
@@ -379,7 +381,7 @@ probe of the helper: a deeply reactive array of 100,000 rows sorted 3.4 times sl
 is used; an answer it cannot map is a failure, never shown as rows (a count or `draw` given as decimal text is read as
 its number), and so is an answer holding a truthy `error` (whatever its counts and rows) and one whose `draw`, when
 given, is not the one sent; a failure reaches the application through `onerror` (a cancelled request's rejection
-excepted; an answer's failure carries the answer's `error_code` when it is a string) and never shows server text on
+excepted; an answer's failure carries the answer's `errorCode` when it is a string) and never shows server text on
 screen (PRD-S4); it passes `oncancel` and `onretry` in the table's props (PRD-B23, PRD-B24): a cancel aborts the request
 in flight through its signal and the helper records that it cancelled it, so that request's later answer or rejection is
 dropped (never shown, `onerror` not called) whatever error the application's `send` raises; when an earlier answer is on
