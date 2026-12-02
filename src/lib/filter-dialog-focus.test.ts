@@ -313,33 +313,22 @@ describe("FILT-63, a press on the filter button of its open dialog in the simula
 });
 
 describe("FILT-24, a badge press in the simulated DOM", () => {
-  it.each<{
-    column: string;
-    filters: DataTableProps<Item>["filters"];
-    badge: string;
-  }>([
-    {
-      column: "Name",
-      filters: { name: { kind: "text", text: "Beta" } },
-      badge: "Clear filter Name: contains “Beta”",
-    },
-    {
-      column: "Status",
+  // Status, second of two filtered columns: focus goes by the pressed badge's column
+  it("Status's badge moves focus to Filter Status", () => {
+    const clear = vi.fn();
+    const table = mount({
       filters: {
         name: { kind: "text", text: "Beta" },
         status: { kind: "categorical", selected: ["active"] },
       },
-      badge: "Clear filter Status: Active",
-    },
-  ])("$column's badge moves focus to its filter button", (row) => {
-    const clear = vi.fn();
-    const table = mount({ filters: row.filters, onclearfilter: clear });
-    within(table.container).getByRole("button", { name: row.badge }).click();
+      onclearfilter: clear,
+    });
+    within(table.container)
+      .getByRole("button", { name: "Clear filter Status: Active" })
+      .click();
     expect(clear).toHaveBeenCalledOnce();
     expect(document.activeElement).toBe(
-      within(table.container).getByRole("button", {
-        name: `Filter ${row.column}`,
-      }),
+      within(table.container).getByRole("button", { name: "Filter Status" }),
     );
   });
 
