@@ -6,6 +6,7 @@
 // computed parser options (minus the project service) and the computed no-restricted-syntax entry of a real file.
 import assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";
+import { existsSync } from "node:fs";
 import { test } from "node:test";
 import { fileURLToPath } from "node:url";
 import { ESLint } from "eslint";
@@ -46,6 +47,16 @@ async function only(file: string, files: string[]) {
     rules: { "no-restricted-syntax": config.rules["no-restricted-syntax"] },
   };
 }
+// The harness takes its config from these real files: a rename must fail here, not lint with another file's config.
+for (const file of [
+  "src/lib/sort.ts",
+  "src/lib/picks.svelte.ts",
+  "src/lib/DataTable.svelte",
+])
+  assert.ok(
+    existsSync(`${ROOT}${file}`),
+    `${file}, the harness's config source, is gone`,
+  );
 const lint = new ESLint({
   cwd: ROOT,
   overrideConfigFile: true,
@@ -112,19 +123,31 @@ test("THEME-07: setting one property of el.style stays allowed", async () => {
   );
 });
 
-// THEME-08 (spec/table.md): the classes scan (scripts/check-classes.ts) reads the classes markup writes; a class
-// written from a script is out of its sight, so the library's own source may not write one there at all.
-const CLASS_WRITE = "a class written from a script (THEME-08)";
+// THEME-08 (spec/table.md): the classes scan (scripts/check-classes.ts) reads markup only; a class handled from a
+// script is out of its sight, so the library's own source may not handle one there at all.
+const CLASS_WRITE =
+  "classList, className or a class attribute set from a script (THEME-08";
 const CLASS_WRITES = [
   'el.classList.add("app-x");',
   'el.classList.toggle("app-x", on);',
+  'el.classList.contains("app-x");',
+  'el?.classList.add("app-x");',
   'el["classList"].add("app-x");',
+  'el[`classList`].add("app-x");',
+  "const { classList } = el;",
   'el.className = "app-x";',
   'el.className += " app-x";',
+  'el.className ||= "app-x";',
   'el["className"] = "app-x";',
+  'el[`className`] = "app-x";',
+  "const { className } = el;",
   'el.setAttribute("class", "app-x");',
   'el.setAttribute("CLASS", "app-x");',
+  'el?.setAttribute("class", "app-x");',
+  'el.setAttribute(`class`, "app-x");',
   'el.setAttributeNS(null, "class", "app-x");',
+  'el.setAttributeNS(null, "CLASS", "app-x");',
+  'el.setAttributeNS(null, `class`, "app-x");',
 ];
 const LIB_PATHS = [
   "src/lib/canary.ts",
@@ -143,12 +166,31 @@ for (const text of CLASS_WRITES)
       );
     });
 
-test("THEME-08: a library test, the site and the scripts may still use classes from a script", async () => {
-  for (const file of [
-    "src/lib/slow-load.test.ts",
-    "site/src/HostPage.svelte",
-    "scripts/check-repo.ts",
-  ])
+test("THEME-08: reading className or the class attribute, and setting another attribute, stay allowed", async () => {
+  assert.deepEqual(
+    await messages(
+      'const c = el.className; el.getAttribute("class"); el.setAttribute("aria-label", x); el.setAttribute("classy", x); el.setAttributeNS(null, "data-class", x); el.setAttribute(`class${n}`, x);',
+      "src/lib/canary.ts",
+    ),
+    [],
+  );
+});
+
+const tracked = (...paths: string[]) =>
+  execFileSync("git", ["ls-files", ...paths], { cwd: ROOT, encoding: "utf8" })
+    .split("\n")
+    .filter((f) => /\.(svelte|ts|js|mjs)$/.test(f));
+
+test("THEME-08: the library's tests, the site and the scripts may still use classes from a script", async () => {
+  const others = [
+    ...tracked("src/lib").filter((f) => f.endsWith(".test.ts")),
+    ...tracked("site", "scripts"),
+  ];
+  assert.ok(
+    others.some((f) => f.startsWith("src/lib/")),
+    "no library test was found",
+  );
+  for (const file of others)
     assert.ok(
       !(await bansOf(file)).some((b) => b.startsWith(CLASS_WRITE)),
       `${file} has the ban "${CLASS_WRITE}"`,

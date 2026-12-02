@@ -176,27 +176,27 @@ const scriptBans = [
   ],
 ].map(([selector, message]) => ({ selector, message }));
 
-// THEME-08: a class written from a script, out of the classes scan's sight; for the library's source only (below).
+// THEME-08: classes handled from a script, out of the classes scan's sight; for the library's source only (below).
+// A name is matched as a string or as a template without substitutions (quasis.0 is then the whole name).
 const classFromScript =
-  "a class written from a script (THEME-08): write it in the markup's class attribute, from state (an sdt- class or a hook prop's value)";
+  "classList, className or a class attribute set from a script (THEME-08: the classes scan reads markup only): write the class in the markup's class attribute, from state (an sdt- class or a hook prop's value)";
+const named = (path, re) =>
+  `:matches([${path}.value=${re}], [${path}.expressions.length=0][${path}.quasis.0.value.cooked=${re}])`;
 const classBans = [
   [
-    "MemberExpression:matches([property.name='classList'], [property.value='classList'])",
-    classFromScript,
+    `MemberExpression[property.name='classList'], MemberExpression${named("property", "/^classList$/")}`,
   ],
   [
-    "AssignmentExpression:matches([left.property.name='className'], [left.property.value='className'])",
-    classFromScript,
+    `AssignmentExpression[left.property.name='className'], AssignmentExpression${named("left.property", "/^className$/")}`,
+  ],
+  ["ObjectPattern > Property[key.name=/^(classList|className)$/]"],
+  [
+    `CallExpression[callee.property.name='setAttribute']${named("arguments.0", "/^class$/i")}`,
   ],
   [
-    "CallExpression[callee.property.name='setAttribute'][arguments.0.value=/^class$/i]",
-    classFromScript,
+    `CallExpression[callee.property.name='setAttributeNS']${named("arguments.1", "/^class$/i")}`,
   ],
-  [
-    "CallExpression[callee.property.name='setAttributeNS'][arguments.1.value=/^class$/i]",
-    classFromScript,
-  ],
-].map(([selector, message]) => ({ selector, message }));
+].map(([selector]) => ({ selector, message: classFromScript }));
 
 // #276: no module mocking. Each message names what to write instead.
 const moduleMocks = {
@@ -313,7 +313,7 @@ export default [
   // THEME-08: the library's source (its tests aside) writes no class from a script; the classes scan
   // (scripts/check-classes.ts) reads only the classes in markup. The second block replaces the first for runes files.
   {
-    files: ["src/lib/**/*.ts"],
+    files: ["src/lib/**/*.ts", "src/lib/**/*.js"],
     ignores: ["**/*.test.ts"],
     rules: { "no-restricted-syntax": ["error", ...scriptBans, ...classBans] },
   },
