@@ -1,5 +1,6 @@
 // check-classes: THEME-08 (spec/table.md) over the component source: every class the component writes is `sdt`, starts
-// with `sdt-`, or comes from a hook prop, in the forms THEME-08 lists.
+// with `sdt-`, or comes from a hook prop, in the forms THEME-08 lists. A `class:` directive's name is read too. Not read,
+// left to the ESLint bans (spread attributes, {@attach}) or to review (classList, className, setAttribute("class")).
 //   node scripts/check-classes.ts [--root <dir>]
 // Exit codes (docs/engineering/gates.md, G1): 0 pass, 1 finding, 2 usage or crash, 3 could not check.
 import { spawnSync } from "node:child_process";
@@ -52,8 +53,8 @@ export const CANARIES: Canary[] = [
 ];
 const CLASSES = "src/lib/classes.ts";
 const COMPONENT = /^src\/lib\/.+\.svelte$/;
-// PRD-T7, PRD-T14: a column's own classes; PRD-T8: the row and cell hooks. The scan has no types: a member `class` or
-// `headerClass` of any object passes, not only of a column value (a stated limit; review covers it).
+// PRD-T7, PRD-T14: a column's own classes, read as `column.class` or `column.headerClass` (the scan has no types: the
+// name `column` stands for a column value); PRD-T8: the row and cell hooks, by name.
 const HOOK_MEMBERS = new Set(["class", "headerClass"]);
 const HOOK_CALLS = new Set(["rowClass", "cellClass"]);
 
@@ -67,11 +68,12 @@ interface Expr {
   expression?: Expr;
   computed?: boolean;
   property?: Expr;
+  object?: Expr;
   name?: string;
   callee?: Expr;
 }
 interface AttributeNode {
-  type: "Attribute";
+  type: "Attribute" | "ClassDirective";
   name: string;
   start: number;
   value:
@@ -99,7 +101,10 @@ const nameOf = (e: Expr): string =>
   (e.type === "Identifier" ? e.name : e.computed ? "" : e.property?.name) ?? "";
 /** A value from the application: a column's class member, a row or cell hook's call, or a name from classes.ts. */
 const fromHook = (e: Expr, imported: Set<string>): boolean =>
-  (e.type === "MemberExpression" && HOOK_MEMBERS.has(nameOf(e))) ||
+  (e.type === "MemberExpression" &&
+    HOOK_MEMBERS.has(nameOf(e)) &&
+    e.object?.type === "Identifier" &&
+    e.object.name === "column") ||
   (e.type === "CallExpression" &&
     !!e.callee &&
     HOOK_CALLS.has(nameOf(e.callee))) ||
@@ -123,6 +128,7 @@ function attribute(
   attr: AttributeNode,
   imported: Set<string>,
 ): string | undefined {
+  if (attr.type === "ClassDirective") return names(attr.name);
   if (attr.value === true) return "a class attribute with no value";
   const parts = Array.isArray(attr.value) ? attr.value : [attr.value];
   if (parts.every((p) => p.type === "Text"))
@@ -139,7 +145,8 @@ function attribute(
   return problems.length ? problems.join("; ") : undefined;
 }
 
-/** Every `class` attribute (any case) in a component's markup: plain elements, svelte:element and components. */
+/** Every `class` attribute (any case) and `class:` directive in a component's markup, at any depth: plain elements,
+ * svelte:element and components. */
 function classAttributes(
   node: unknown,
   out: AttributeNode[] = [],
@@ -147,7 +154,10 @@ function classAttributes(
   if (Array.isArray(node)) for (const n of node) classAttributes(n, out);
   else if (node && typeof node === "object") {
     const n = node as Partial<AttributeNode>;
-    if (n.type === "Attribute" && /^class$/i.test(n.name ?? ""))
+    if (
+      n.type === "ClassDirective" ||
+      (n.type === "Attribute" && /^class$/i.test(n.name ?? ""))
+    )
       out.push(n as AttributeNode);
     for (const v of Object.values(node)) classAttributes(v, out);
   }
@@ -182,7 +192,7 @@ function importedNames(file: string, scripts: (Script | null)[]): Set<string> {
   return out;
 }
 
-/** Every string of src/lib/classes.ts except module specifiers; a template with a substitution cannot be read. */
+/** Every string of src/lib/classes.ts; an import or re-export, or a template with a substitution, cannot be read. */
 function classStrings(source: string): Finding[] {
   const sf = ts.createSourceFile(CLASSES, source, ts.ScriptTarget.Latest, true);
   const out: Finding[] = [];
@@ -193,7 +203,10 @@ function classStrings(source: string): Finding[] {
   });
   const visit = (n: ts.Node): void => {
     if (ts.isImportDeclaration(n) || ts.isExportDeclaration(n)) {
-      if (n.moduleSpecifier) return;
+      if (n.moduleSpecifier)
+        return void out.push(
+          at(n, "classes.ts takes values from another module"),
+        );
     } else if (ts.isStringLiteral(n) || ts.isNoSubstitutionTemplateLiteral(n)) {
       const problem = names(n.text);
       if (problem) out.push(at(n, problem));

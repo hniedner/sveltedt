@@ -10,7 +10,6 @@ import { after, test } from "node:test";
 import { analyse, CANARIES, check } from "./check-classes.ts";
 import { HERE } from "./gate-step.ts";
 
-const ROOT = join(HERE, "..");
 const component = (markup: string, script = ""): string =>
   `<script lang="ts">${script}</script>\n${markup}\n`; // the markup is line 2
 const BASE: Record<string, string> = {
@@ -21,6 +20,21 @@ const findings = (files: Record<string, string>) => analyse(files).findings;
 const inComponent = (markup: string, script = "") =>
   findings({ ...BASE, "src/lib/A.svelte": component(markup, script) });
 
+test("THEME-08: the canary table holds the statement's rows and results", () => {
+  assert.deepEqual(
+    CANARIES.map((c) => [c.row, c.found]),
+    [
+      ['<td class="app-x"></td>', true],
+      ["<td class={`x-${kind}`}></td>", true],
+      ['<td class={["sdt-cell", "app-x"]}></td>', true],
+      ['<td class={{ "app-x": on }}></td>', true],
+      ['<td class={["sdt-cell", end && "sdt-end", column.class]}></td>', false],
+      ['<tr class={["sdt-row", rowClass?.({ row })]}></tr>', false],
+      ['export const stripe = "app-x"; in src/lib/classes.ts', true],
+      ["const c = rowClass({ row }); then <tr class={c}>", true],
+    ],
+  );
+});
 for (const c of CANARIES)
   test(`THEME-08 row: ${c.row} is ${c.found ? "a finding" : "not a finding"}`, () => {
     assert.equal(findings({ ...BASE, ...c.files }).length > 0, c.found);
@@ -93,14 +107,17 @@ test("classes.ts: a template with a substitution cannot be read and is a finding
     [["src/lib/classes.ts", 2]],
   );
 });
-test("classes.ts: module specifiers are not read as classes", () => {
-  assert.deepEqual(
-    findings({
-      "src/lib/classes.ts":
-        'import type { X } from "./app-x.ts";\nexport const a = "sdt-a";\n',
-    }),
-    [],
-  );
+test("classes.ts: an import or a re-export is a finding (its values are not read)", () => {
+  for (const line of [
+    'import { y } from "./other.ts";',
+    'export { w } from "./w.ts";',
+    'export * from "./w.ts";',
+  ])
+    assert.equal(
+      findings({ "src/lib/classes.ts": `${line}\n` }).length,
+      1,
+      line,
+    );
 });
 
 // ---- the forms of a class attribute
@@ -119,6 +136,40 @@ test("a condition with a string literal passes, and its literal is checked", () 
 test("a string literal in an expression passes, and is checked", () => {
   assert.deepEqual(inComponent('<td class={"sdt-x"}></td>'), []);
   assert.equal(inComponent('<td class={"app-x"}></td>').length, 1);
+});
+// Forms THEME-08 does not list, each in an array (or as the whole value where said): each must be a finding
+for (const form of [
+  "column.style",
+  "o.class",
+  "column['class']",
+  "foo()",
+  "rowClass",
+  'on ? "sdt-a" : "sdt-b"',
+  'on || "sdt-x"',
+  "on && column.class",
+  "...xs",
+  ", ",
+  '["sdt-x"]',
+  "`sdt-x`",
+])
+  test(`a form THEME-08 does not list is a finding: [${form}]`, () => {
+    assert.ok(inComponent(`<td class={[${form}]}></td>`).length > 0);
+  });
+test("a class attribute inside a block, a snippet or a child's content is read", () => {
+  const nested = [
+    '{#if on}<td class="app-x"></td>{/if}',
+    '{#each rows as row}<td class="app-x"></td>{/each}',
+    '{#snippet s()}<td class="app-x"></td>{/snippet}',
+    '<Inner><td class="app-x"></td></Inner>',
+    '<svelte:element this="tr"><td class="app-x"></td></svelte:element>',
+  ];
+  for (const markup of nested)
+    assert.equal(inComponent(markup).length, 1, markup);
+  assert.equal(analyse({ "src/lib/A.svelte": component(nested[0]) }).read, 1);
+});
+test("a class: directive is read: an sdt name passes, another is a finding", () => {
+  assert.deepEqual(inComponent("<td class:sdt-on={on}></td>"), []);
+  assert.equal(inComponent("<td class:app-on={on}></td>").length, 1);
 });
 test("column.class outside an array is a finding", () => {
   assert.equal(inComponent("<td class={column.class}></td>").length, 1);
@@ -225,8 +276,4 @@ test("an unknown argument is a usage error, exit 2", () => {
     },
   );
   assert.equal(r.status, 2);
-});
-test("the real source passes the step, every canary row planted in it giving its result", () => {
-  const r = check(ROOT);
-  assert.equal(r.code, 0, `${r.summary}\n${r.details.join("\n")}`);
 });

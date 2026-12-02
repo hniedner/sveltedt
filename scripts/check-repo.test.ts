@@ -198,6 +198,20 @@ test("classes: with nothing tracked under src/lib the step is not applicable", (
     /^NOT APPLICABLE classes: nothing is tracked under src\/lib$/m,
   );
 });
+test("classes: a class without the sdt prefix is a finding that names the statement", () => {
+  const out = expect(
+    "classes",
+    repo((root) =>
+      put(
+        root,
+        "src/lib/A.svelte",
+        '<script lang="ts"></script>\n<td class="app-x"></td>\n',
+      ),
+    ),
+    1,
+  );
+  assert.match(out, /THEME-08 src\/lib\/A\.svelte:2:/);
+});
 test("stylesheet: a stylesheet with a raw colour is a finding that names the statement", () => {
   const out = expect(
     "stylesheet",
