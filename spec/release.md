@@ -15,15 +15,17 @@
   (or an example table: the test runs every row), the reason, the test layer and a `Traces:` line naming the
   requirements of `docs/PRD.md` it serves. It says what happens, never how. Each test carries its statement's id.
 - **Before its test.** A statement may land before the test that proves it; what an untested statement blocks is
-  the method's rule (section 2, step 7). SUP-01 and SUP-04 are checked by the gate (steps `supply` and
-  `dependencies`); the other checks of this part are built in a later step.
+  the method's rule (section 2, step 7). SUP-01 to SUP-04 are checked by the gate (steps `supply` and
+  `dependencies`); SUP-03's rows for the release workflow's jobs hold from the start and are first exercised when
+  `release.yml` exists. The other checks of this part are built in a later step.
 - **Test layers.**
   - **static check**: a scan of the repository's files, run in the gate, behind a wrapper that must find a planted
     canary. Each scan reports how many files it read; when it reads none, or a file it needs is missing, it reports
     "could not check", which blocks like a finding (PRD rule 4.0).
 - **The workflows** are the files under `.github/workflows/`; the actions of this repository are those under
   `.github/actions/`.
-- **Jobs, by workflow file and job id.** `ci.yml`: `static`, `browser`, `gate`. `mutation.yml`: `mutation`. `dependency-review.yml`: `dependency-review`.
+- **Jobs, by workflow file and job id.** `ci.yml`: `static`, `browser`, `gate`. `mutation.yml`: `mutation`, `survivors`
+  (**the survivors job**: files the survivors in one issue). `dependency-review.yml`: `dependency-review`.
   `scorecard.yml`: `analysis` (**the scorecard job**). `release.yml` (written with part 1b): `tag` (**the tag job**:
   creates the version tag and the GitHub release), `publish` (**the publish job**: runs `npm publish`), `deploy`
   (**the deploy job**: deploys the public site to GitHub Pages).
@@ -44,16 +46,16 @@
 
 **SUP-01** Every action and reusable workflow a workflow uses from outside this repository MUST be pinned by a full
 40-character commit SHA, and every container image by its `sha256` digest.
-- Examples (the scan reads the workflows; a local path passes only when it names a workflow file the scan reads; the
-  actions of this repository are read in a later step, and until then a step that uses one is a finding; the test runs
-  every row as a canary in workflow files):
+- Examples (the scan reads the workflows and the actions of this repository; a local path passes only when it names
+  an action or a workflow file the scan reads; the test runs every row as a canary: a workflow file, an action or
+  both):
 
   | `uses:` value | Result |
   |---|---|
   | `actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1` | passes |
-  | `./.github/actions/setup` (an action in this repository, not read yet) | finding |
-  | `./tools/x` (a local action outside `.github/actions/`) | finding |
-  | a step's `./.github/workflows/d` (an action beside the workflows) | finding |
+  | `./.github/actions/setup` (an action in this repository, whose `action.yml` the scan reads) | passes |
+  | `./tools/x` (a local action outside `.github/actions/`, which the scan does not read) | finding |
+  | a step's `./.github/workflows/d` (an action beside the workflows, which the scan does not read) | finding |
   | `actions/checkout@v4` | finding |
   | `actions/checkout@main` | finding |
   | `actions/checkout@3d3c42e` (a short SHA) | finding |
@@ -65,6 +67,11 @@
   | a job's `services:` entry with `image: postgres:17` | finding |
   | `container:` or `services:` image `node@sha256:` followed by 64 hex characters | passes |
   | image `node:22@sha256:` followed by 64 hex characters (tag and digest, as Dependabot writes it) | passes |
+  | `./.github/actions/none` (no `action.yml` there that the scan reads: missing, or behind a symlinked folder) | finding |
+  | a composite action under `.github/actions/` whose step uses `actions/checkout@v4` | finding |
+  | an action's `runs.image: docker://node:22` | finding |
+  | an action's `runs.image: Dockerfile` (the Dockerfile's base image is not read) | finding |
+  | an action's `runs.image: docker://node@sha256:` followed by 64 hex characters | passes |
 
 - Reason: a tag or branch can be moved to new code after review; a full SHA or digest cannot.
 - Layer: static check.
@@ -100,11 +107,13 @@ allowed in no job.
   | `id-token: write` | the publish job, the deploy job (GitHub Pages needs it) and the scorecard job |
   | `pages: write` | the deploy job |
   | `security-events: write` | the scorecard job |
+  | `issues: write` | the survivors job |
 
   The scorecard job as it is on `main` (`security-events: write`, `id-token: write`) passes. Canaries:
   `contents: write` in `ci.yml`'s `static` job is a finding; `id-token: write` in the tag job is a finding;
-  `pages: write` in the publish job is a finding; `packages: write`, `pull-requests: write`, `issues: write`,
-  `actions: write` or `attestations: write` in any job is a finding; a job's `permissions: write-all` is a finding.
+  `pages: write` in the publish job is a finding; `issues: write` in the mutation job is a finding; `packages: write`,
+  `pull-requests: write`, `actions: write` or `attestations: write` in any job, and `issues: write` in any job but the
+  survivors job, is a finding; a job's `permissions: write-all` is a finding.
 - Reason: the token that can create a tag cannot publish, and the token that can publish cannot write to the
   repository; a leak in one job costs only that job's power.
 - Layer: static check.
