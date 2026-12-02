@@ -1,20 +1,22 @@
 import { render } from "@testing-library/svelte";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import {
   footprintProps,
   footprintStates,
   type FootprintRow,
+  slowLoadRun,
 } from "../../test/footprint.ts";
 import DataTable from "./DataTable.svelte";
 
 // @spec("FOOT-01")
 describe("FOOT-01", () => {
+  const root = document.documentElement;
+  const snapshot = (): string[] => [
+    ...[...root.attributes].map(({ name, value }) => `${name}=${value}`),
+    root.style.cssText,
+  ];
+
   it("leaves the root element's attributes and inline style unchanged through mount, every state and unmount", async () => {
-    const root = document.documentElement;
-    const snapshot = (): string[] => [
-      ...[...root.attributes].map(({ name, value }) => `${name}=${value}`),
-      root.style.cssText,
-    ];
     const before = snapshot();
     const { rerender, unmount } = render(
       DataTable<FootprintRow>,
@@ -27,5 +29,23 @@ describe("FOOT-01", () => {
     }
     unmount();
     expect(snapshot()).toEqual(before);
+  });
+
+  it("leaves them unchanged through the slow-load run: the indicator, Cancel, stopped and failed with Try again", async () => {
+    vi.useFakeTimers();
+    try {
+      const before = snapshot();
+      const { container, rerender, unmount } = render(
+        DataTable<FootprintRow>,
+        footprintProps(),
+      );
+      await slowLoadRun(rerender, container, () => {
+        expect(snapshot()).toEqual(before);
+      });
+      unmount();
+      expect(snapshot()).toEqual(before);
+    } finally {
+      vi.useRealTimers();
+    }
   });
 });

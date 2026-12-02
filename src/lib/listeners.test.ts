@@ -4,6 +4,7 @@ import {
   footprintProps,
   footprintStates,
   type FootprintRow,
+  slowLoadRun,
   watchListeners,
 } from "../../test/footprint.ts";
 import DataTable from "./DataTable.svelte";
@@ -42,6 +43,30 @@ describe("FOOT-02", () => {
       unmount();
       expect(own()).toEqual([]);
     } finally {
+      vi.restoreAllMocks();
+    }
+  });
+
+  it("holds no listener of its own through the slow-load run, with a press on Cancel and on each Try again", async () => {
+    vi.useFakeTimers();
+    try {
+      const own = watchListeners();
+      const { container, rerender, unmount } = render(
+        DataTable<FootprintRow>,
+        footprintProps(),
+      );
+      await slowLoadRun(rerender, container, async (button) => {
+        if (button !== null) {
+          // A real press focuses the button first, so the focus hand-off runs when the next stop removes it
+          button.focus();
+          await fireEvent.click(button);
+        }
+        expect(own()).toEqual([]);
+      });
+      unmount();
+      expect(own()).toEqual([]);
+    } finally {
+      vi.useRealTimers();
       vi.restoreAllMocks();
     }
   });

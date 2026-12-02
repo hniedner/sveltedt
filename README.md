@@ -69,6 +69,8 @@ There is nothing to install yet. What is on `main` today:
   focus leaves it. If the window loses focus right after the move, for example when the user switches window, the table
   gives up that focus while it is still the active element and focus lands on the page body. With invalid input there is
   no table, so a focused button that goes then leaves focus on the page body;
+- the four words of a slow load ("Still loading", "Cancel", "Loading stopped", "Try again") as the `messages` keys
+  `stillLoading`, `cancel`, `stopped` and `retry`, shown as plain text;
 - every fixed word as a `messages` prop with an English default;
 - sort by column header: a click emits the next whole order through `onsort`, Shift+click adds a column, the
   table shows the order it is given (`aria-sort` on the lead column, a hidden direction mark and rank, a button named
