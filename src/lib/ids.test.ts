@@ -1,6 +1,6 @@
 import { render } from "@testing-library/svelte";
 import { DEV } from "esm-env";
-import { flushSync, hydrate, unmount } from "svelte";
+import { flushSync, hydrate, tick, unmount } from "svelte";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import IdPage from "../../test/IdPage.svelte";
 import { serverBody } from "../../test/server-html.ts";
@@ -77,19 +77,32 @@ function idChanges(
   );
 }
 
+// The four instances mounted in the browser, each table's filter dialog open so the field inside it renders too. The
+// simulated DOM never opens a popover; the event is what a browser sends before it shows one.
+async function mounted(): Promise<Map<string, Element>> {
+  const { container } = render(IdPage);
+  for (const dialog of container.querySelectorAll("[popover]"))
+    dialog.dispatchEvent(
+      Object.assign(new Event("beforetoggle"), { newState: "open" }),
+    );
+  await tick();
+  return instances(container);
+}
+
 // @spec("ID-01")
 describe("ID-01", () => {
-  it("gives the two tables and the two pagers no shared id, and no id twice in the document", () => {
-    const { container } = render(IdPage);
-    const byInstance = instances(container);
+  it("gives the two tables and the two pagers no shared id, and no id twice in the document", async () => {
+    const byInstance = await mounted();
     expect([...byInstance.keys()]).toEqual([
       "table-1",
       "table-2",
       "pager-1",
       "pager-2",
     ]);
+    // Each table's ids: the sort descriptions, the search field, its hint and both alerts, the filter dialog and the
+    // field inside it with its hint. The pager holds none today (the ID section allows that); one it gains is checked.
     for (const name of ["table-1", "table-2"])
-      expect(ids(byInstance.get(name) as Element).length).toBeGreaterThan(0);
+      expect(ids(byInstance.get(name) as Element).length).toBe(9);
     // Disjoint across the instances, and no id twice anywhere in the document
     expect(repeated([...byInstance.values()].flatMap(ids))).toEqual([]);
     expect(repeated(ids(document.body))).toEqual([]);
@@ -98,9 +111,8 @@ describe("ID-01", () => {
 
 // @spec("ID-02")
 describe("ID-02", () => {
-  it("lets every id reference of each instance name an element inside that same instance", () => {
-    const { container } = render(IdPage);
-    for (const [name, element] of instances(container)) {
+  it("lets every id reference of each instance name an element inside that same instance", async () => {
+    for (const [name, element] of await mounted()) {
       const named = referenced(element);
       if (name.startsWith("table")) expect(named.length).toBeGreaterThan(0);
       const outside = named.filter((entry) => {
@@ -166,10 +178,48 @@ describe("ID-03", () => {
       "pager-1",
       "pager-2",
     ]);
-    expect(before["table-1"]?.length).toBeGreaterThan(0);
-    expect(before["table-2"]?.length).toBeGreaterThan(0);
+    // Each table's server render holds the search field's two alerts and the references to them
+    for (const name of ["table-1", "table-2"])
+      expect(
+        before[name]?.filter((entry) => /-(hidden|long)$/.test(entry)),
+      ).toHaveLength(4);
     expect(idChanges(before, after)).toEqual([]);
     expect(console).toEqual([]);
+  });
+
+  it("reports a server render whose one sort button names another description than the browser's", async () => {
+    // The plant: the second table's first sort button names an id the browser does not give it, on the server only
+    let original = "";
+    const { before, after } = await hydrated((body) => {
+      const second = body.indexOf('data-instance="table-2"');
+      const at = body.indexOf(
+        '<button type="button" aria-describedby="',
+        second,
+      );
+      original =
+        /aria-describedby="([^"]+-sort-0)"/.exec(body.slice(at))?.[1] ?? "";
+      expect(original).not.toBe("");
+      return (
+        body.slice(0, at) +
+        body
+          .slice(at)
+          .replace(
+            `aria-describedby="${original}"`,
+            'aria-describedby="planted"',
+          )
+      );
+    });
+    expect(idChanges(before, after)).toEqual([
+      `table-2: aria-describedby=planted -> aria-describedby=${original}`,
+    ]);
+  });
+
+  it("hears Svelte report a server render whose markup differs from the browser's", async () => {
+    // The canary of the console check above: an element the browser does not render, before the first caption
+    const { console } = await hydrated((body) =>
+      body.replace("<caption", "<p>planted</p><caption"),
+    );
+    expect(console.length).toBeGreaterThan(0);
   });
 
   it("reports a server render whose one description id differs from the client's", async () => {

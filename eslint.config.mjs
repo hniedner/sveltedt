@@ -274,7 +274,8 @@ export default [
   {
     // The site's test files read the site's own build with DOMParser: PRD-S2 keeps raw HTML out of the component and
     // the site's source, not out of a test of the build. Only that one ban is lifted (reviewer's ruling, 2026-11-18).
-    // The ID-03 test reads the server's render the same way before it hydrates it (#148).
+    // The ID-03 test reads the server's render the same way before it hydrates it (#148); no test file is published
+    // (package.json `files` drops dist/**/*.test.*), so PRD-S2 still holds for what a consumer runs.
     files: ["site/**/*.test.ts", "src/lib/ids.test.ts"],
     rules: {
       "no-restricted-syntax": [
