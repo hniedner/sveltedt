@@ -590,7 +590,7 @@ describe("CONN-17", () => {
     ["A1 with error null", A1({ error: null })],
     ["A1 with error false", A1({ error: false })],
     ["A1 with error 0", A1({ error: 0 })],
-    ["A1 with error_code 'X'", A1({ error_code: "X" })],
+    ["A1 with errorCode 'X'", A1({ errorCode: "X" })],
     [
       "A1 with an extra field and each row holding DT_RowId",
       A1({
@@ -837,14 +837,14 @@ describe("CONN-19", () => {
     ["A1 with error 'SQL near WHERE'", A1({ error: "SQL near WHERE" })],
     ["A1 with error true", A1({ error: true })],
     [
-      "an answer of 0 rows with error and error_code",
+      "an answer of 0 rows with error and errorCode",
       {
         draw: 1,
         recordsTotal: 0,
         recordsFiltered: 0,
         data: [],
         error: "x",
-        error_code: "invalid_filter",
+        errorCode: "invalid_filter",
       },
     ],
     ["{ error: 'x' } alone", { error: "x" }],
@@ -865,34 +865,35 @@ describe("CONN-19", () => {
 describe("CONN-21", () => {
   const rows: [string, unknown, string | null][] = [
     [
-      "A1 with error and error_code 'TIMEOUT'",
-      A1({ error: "x", error_code: "TIMEOUT" }),
+      "A1 with error and errorCode 'TIMEOUT'",
+      A1({ error: "x", errorCode: "TIMEOUT" }),
       "TIMEOUT",
     ],
+    ["A1 with error and errorCode 42", A1({ error: "x", errorCode: 42 }), null],
+    ["A1 with error and no errorCode", A1({ error: "x" }), null],
     [
-      "A1 with error and error_code 42",
-      A1({ error: "x", error_code: 42 }),
+      "A1 with error and the old name error_code 'TIMEOUT'",
+      A1({ error: "x", error_code: "TIMEOUT" }),
       null,
     ],
-    ["A1 with error and no error_code", A1({ error: "x" }), null],
     [
-      "A1 without recordsTotal, with error_code 'TIMEOUT'",
-      { ...A1without("recordsTotal"), error_code: "TIMEOUT" },
+      "A1 without recordsTotal, with errorCode 'TIMEOUT'",
+      { ...A1without("recordsTotal"), errorCode: "TIMEOUT" },
       "TIMEOUT",
     ],
     [
-      "A1 without data, with error_code 'TIMEOUT'",
-      { ...A1without("data"), error_code: "TIMEOUT" },
+      "A1 without data, with errorCode 'TIMEOUT'",
+      { ...A1without("data"), errorCode: "TIMEOUT" },
       "TIMEOUT",
     ],
     [
-      "A1 without recordsFiltered, with error_code 'TIMEOUT'",
-      { ...A1without("recordsFiltered"), error_code: "TIMEOUT" },
+      "A1 without recordsFiltered, with errorCode 'TIMEOUT'",
+      { ...A1without("recordsFiltered"), errorCode: "TIMEOUT" },
       "TIMEOUT",
     ],
     [
-      "A1 with draw 2, with error_code 'TIMEOUT'",
-      A1({ draw: 2, error_code: "TIMEOUT" }),
+      "A1 with draw 2, with errorCode 'TIMEOUT'",
+      A1({ draw: 2, errorCode: "TIMEOUT" }),
       "TIMEOUT",
     ],
     ["{ error: 'x' } alone", { error: "x" }, null],
@@ -919,8 +920,8 @@ describe("CONN-26", () => {
       "leak-41",
     ],
     [
-      "A1 with error and error_code invalid_filter",
-      A1({ error: "x", error_code: "invalid_filter" }),
+      "A1 with error and errorCode invalid_filter",
+      A1({ error: "x", errorCode: "invalid_filter" }),
       "invalid_filter",
     ],
   ];

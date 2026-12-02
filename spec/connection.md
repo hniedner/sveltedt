@@ -345,7 +345,7 @@ id (as CONN-16, for the filters).
   | A1 with `draw: '1'` or `draw: '01'`, or without `draw` | the same: a `draw` given as text is read as its decimal number |
   | A1 with `recordsFiltered: '57'` and `recordsTotal: '1000'` | the same: `pager.total` the number 57, `pager.unfilteredTotal` 1000 |
   | A1 with `recordsFiltered: '057'` | the same: `pager.total` 57 |
-  | A1 with `error: ''`, `error: null`, `error: false`, `error: 0` or `error_code: 'X'` | the same: no error |
+  | A1 with `error: ''`, `error: null`, `error: false`, `error: 0` or `errorCode: 'X'` | the same: no error |
   | A1 with an extra field `debug: 1`, each row holding `DT_RowId` | the same; each row as given |
 
 - Reason: rows are passed on as given, never deeply reactive (PRD-B20, MEASURED 2026-11-17 in the PRD); the filtered
@@ -391,7 +391,7 @@ data.
   |---|---|
   | A1 with `error: 'SQL near WHERE'` | `'failed'` |
   | A1 with `error: true` | `'failed'` |
-  | `{ draw: 1, recordsTotal: 0, recordsFiltered: 0, data: [], error: 'x', error_code: 'invalid_filter' }` | `'failed'`, not `'ready'` with the empty text |
+  | `{ draw: 1, recordsTotal: 0, recordsFiltered: 0, data: [], error: 'x', errorCode: 'invalid_filter' }` | `'failed'`, not `'ready'` with the empty text |
   | `{ error: 'x' }` alone (no `draw`, counts or `data`) | `'failed'` |
 
   In each row `onerror` receives an `Error` whose message is `The answer reports an error.`, which holds no text from
@@ -410,7 +410,7 @@ data.
   |---|---|
   | A1 with `error: 'SQL near WHERE'` | `SQL near WHERE` |
   | A1 with `error: true` and `data` `[{ id: 'x1', name: 'leak-41' }]` | `leak-41` |
-  | A1 with `error: 'x'`, `error_code: 'invalid_filter'` | `invalid_filter` |
+  | A1 with `error: 'x'`, `errorCode: 'invalid_filter'` | `invalid_filter` |
 
   In every row the document holds the failed message (`messages.failed`, "The data could not be loaded.").
 
@@ -434,16 +434,17 @@ data.
 - Layer: component.
 - Traces: PRD-B20.
 
-**CONN-21** The `Error` of an answer's failure MUST carry `code`: the answer's `error_code` when that is a string,
+**CONN-21** The `Error` of an answer's failure MUST carry `code`: the answer's `errorCode` when that is a string,
 else `null`.
 - Examples (the test runs every row):
 
   | Answer | `code` |
   |---|---|
-  | A1 with `error: 'x'`, `error_code: 'TIMEOUT'` | `'TIMEOUT'` |
-  | A1 with `error: 'x'`, `error_code: 42` | `null` |
+  | A1 with `error: 'x'`, `errorCode: 'TIMEOUT'` | `'TIMEOUT'` |
+  | A1 with `error: 'x'`, `errorCode: 42` | `null` |
   | A1 with `error: 'x'` | `null` |
-  | A1 without `recordsTotal`, with `error_code: 'TIMEOUT'` | `'TIMEOUT'` |
+  | A1 with `error: 'x'`, `error_code: 'TIMEOUT'` (the name before datatables-backend 0.9.0) | `null` |
+  | A1 without `recordsTotal`, with `errorCode: 'TIMEOUT'` | `'TIMEOUT'` |
   | `{ error: 'x' }` alone | `null` |
 
 - Reason: the application can tell a refusal it knows from any other without reading server text (PRD-B20); the

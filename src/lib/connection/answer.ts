@@ -16,7 +16,7 @@ function readCount(value: unknown): number | undefined {
 
 const MISMATCH = "The answer does not match the request";
 // The Error of a refused answer. The message is fixed words, never text from the answer; `code` is the answer's
-// `error_code` when it is a string, else `null`.
+// `errorCode` when it is a string, else `null`.
 const failure = (message: string, code: unknown): Error =>
   Object.assign(new Error(message), {
     code: typeof code === "string" ? code : null,
@@ -27,22 +27,22 @@ const mismatch = (reason: string, code: unknown = null): Error =>
 function read<Row>(body: unknown, sent: number): Answer<Row> | Error {
   if (typeof body !== "object" || body === null)
     return mismatch("it is not an object");
-  const { data, draw, error, error_code, recordsFiltered, recordsTotal } =
+  const { data, draw, error, errorCode, recordsFiltered, recordsTotal } =
     body as {
       data?: unknown;
       draw?: unknown;
       error?: unknown;
-      error_code?: unknown;
+      errorCode?: unknown;
       recordsFiltered?: unknown;
       recordsTotal?: unknown;
     };
-  if (error) return failure("The answer reports an error.", error_code);
-  if (!Array.isArray(data)) return mismatch("data is not a list", error_code);
+  if (error) return failure("The answer reports an error.", errorCode);
+  if (!Array.isArray(data)) return mismatch("data is not a list", errorCode);
   return counted(
     data as readonly Row[],
     { draw, recordsFiltered, recordsTotal },
     sent,
-    error_code,
+    errorCode,
   );
 }
 

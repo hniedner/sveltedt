@@ -139,7 +139,7 @@ There is nothing to install yet. What is on `main` today:
   `pager.onpage` with the rows kept while busy. An answer it cannot map (its message names the check that failed), an
   answer with a truthy `error` (the server's text counts), and a `send` that rejects, throws or returns no promise each
   show the failed state and reach `onerror` once, and no server text is shown. An answer's failure carries `code`, a
-  string or `null` (the answer's `error_code` when it is a string); a rejection is your `send`'s own error, passed as it
+  string or `null` (the answer's `errorCode` when it is a string); a rejection is your `send`'s own error, passed as it
   is; if your transport's errors carry a string `code` (axios does), tell them apart in `send`. To show your own text
   for a code, pass it as `messages.failed` of `DataTable`. The answer or rejection of a superseded request, or of one
   running at unmount, is dropped, and its signal is aborted. Its sort intent (`table.onsort`) and page-size intent
