@@ -176,6 +176,28 @@ const scriptBans = [
   ],
 ].map(([selector, message]) => ({ selector, message }));
 
+// THEME-08: a class written from a script, out of the classes scan's sight; for the library's source only (below).
+const classFromScript =
+  "a class written from a script (THEME-08): write it in the markup's class attribute, from state (an sdt- class or a hook prop's value)";
+const classBans = [
+  [
+    "MemberExpression:matches([property.name='classList'], [property.value='classList'])",
+    classFromScript,
+  ],
+  [
+    "AssignmentExpression:matches([left.property.name='className'], [left.property.value='className'])",
+    classFromScript,
+  ],
+  [
+    "CallExpression[callee.property.name='setAttribute'][arguments.0.value=/^class$/i]",
+    classFromScript,
+  ],
+  [
+    "CallExpression[callee.property.name='setAttributeNS'][arguments.1.value=/^class$/i]",
+    classFromScript,
+  ],
+].map(([selector, message]) => ({ selector, message }));
+
 // #276: no module mocking. Each message names what to write instead.
 const moduleMocks = {
   mock: "vi.mock (#276): pass the dependency in, spy on a method of an object or global with vi.spyOn, or for esm-env's DEV use inProduction from test/console-spy.ts",
@@ -286,6 +308,25 @@ export default [
         { enforceScriptPresent: true, script: "ts" },
       ],
       "no-restricted-syntax": ["error", ...scriptBans, ...markupBans],
+    },
+  },
+  // THEME-08: the library's source (its tests aside) writes no class from a script; the classes scan
+  // (scripts/check-classes.ts) reads only the classes in markup. The second block replaces the first for runes files.
+  {
+    files: ["src/lib/**/*.ts"],
+    ignores: ["**/*.test.ts"],
+    rules: { "no-restricted-syntax": ["error", ...scriptBans, ...classBans] },
+  },
+  {
+    files: ["src/lib/**/*.svelte", "src/lib/**/*.svelte.ts"],
+    ignores: ["**/*.test.ts"],
+    rules: {
+      "no-restricted-syntax": [
+        "error",
+        ...scriptBans,
+        ...markupBans,
+        ...classBans,
+      ],
     },
   },
   // PRD-E1: browser APIs above the support floor, in TypeScript and components (the Node scripts use none). It flags only part of
