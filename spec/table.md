@@ -3131,8 +3131,13 @@ case, and MUST NOT emit anything or change the selection.
 - Traces: PRD-B19, PRD-B6, PRD-B7.
 
 **FILT-20** Tab out of an open filter dialog MUST close it and leave focus where Tab put it.
-- Example: press "Filter Name", press Tab: no element with role `dialog` is open, and focus is on "Filter Status",
-  the next control after "Filter Name".
+- Examples (the test runs every row; after the keys no element with role `dialog` is open):
+
+  | Keys | Focus after |
+  |---|---|
+  | press "Filter Name", Tab | "Filter Status", the next control after "Filter Name" |
+  | press "Filter Status", Shift+Tab to "Filter Status" (FILT-21), Shift+Tab | "Filter Name", the control before it |
+
 - Reason: a dialog left open after Tab can cover the newly focused control (WCAG 2.4.11).
 - Layer: real browser (Chromium, Firefox, WebKit).
 - Traces: PRD-B6, PRD-B7, PRD-A1.

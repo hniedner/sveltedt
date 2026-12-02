@@ -209,15 +209,45 @@ async function openName(page: Page) {
 }
 
 // @spec("FILT-20")
-test("FILT-20, Tab out of an open filter dialog closes it and leaves focus where Tab put it", async ({
-  page,
-  browserName,
-}) => {
-  await page.goto("/filter-dialog.html");
-  await openName(page);
-  await page.keyboard.press(tabKey(browserName));
-  await expect(openDialogs(page)).toHaveCount(0);
-  await expect(statusButton(page)).toBeFocused();
+test.describe("FILT-20, Tab out of an open filter dialog closes it and leaves focus where Tab put it", () => {
+  const rows: {
+    keys: string;
+    steps: (page: Page, browserName: string) => Promise<void>;
+    focused: (page: Page) => Locator;
+  }[] = [
+    {
+      keys: 'press "Filter Name", Tab',
+      steps: async (page, browserName) => {
+        await openName(page);
+        await page.keyboard.press(tabKey(browserName));
+      },
+      focused: statusButton,
+    },
+    {
+      keys: 'press "Filter Status", Shift+Tab, Shift+Tab',
+      steps: async (page, browserName) => {
+        await statusButton(page).click();
+        await expect(
+          page.getByRole("checkbox", { name: "Active", exact: true }),
+          "could not check: the first checkbox has no focus",
+        ).toBeFocused();
+        await page.keyboard.press(shiftTabKey(browserName));
+        await expect(
+          statusButton(page),
+          "could not check: Shift+Tab did not reach the button",
+        ).toBeFocused();
+        await page.keyboard.press(shiftTabKey(browserName));
+      },
+      focused: nameButton,
+    },
+  ];
+  for (const row of rows)
+    test(row.keys, async ({ page, browserName }) => {
+      await page.goto("/filter-dialog.html");
+      await row.steps(page, browserName);
+      await expect(openDialogs(page)).toHaveCount(0);
+      await expect(row.focused(page)).toBeFocused();
+    });
 });
 
 // @spec("FILT-21")
