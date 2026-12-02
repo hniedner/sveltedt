@@ -103,8 +103,7 @@ const markupBans = [
     `innerHTML or outerHTML attribute (PRD-S2: a custom element sets it as a property): ${asText}`,
   ],
 ].map(([selector, message]) => ({ selector, message }));
-// The one ban the site's test files may break (below). LIFTED in scripts/check-repo.ts holds this exact text; change
-// both in one commit.
+// The one ban the site's test files and the hydration test of ID-03 may break (below)
 const DOMPARSER =
   "DOMParser (PRD-S2): to check markup, assert on the rendered DOM or its text in a site test; to show a value, set textContent";
 // Code no file may hold: every .js, .mjs and .ts file and every component, the repository's scripts included.
@@ -275,7 +274,8 @@ export default [
   {
     // The site's test files read the site's own build with DOMParser: PRD-S2 keeps raw HTML out of the component and
     // the site's source, not out of a test of the build. Only that one ban is lifted (reviewer's ruling, 2026-11-18).
-    files: ["site/**/*.test.ts"],
+    // The ID-03 test reads the server's render the same way before it hydrates it (#148).
+    files: ["site/**/*.test.ts", "src/lib/ids.test.ts"],
     rules: {
       "no-restricted-syntax": [
         "error",
