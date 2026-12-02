@@ -3,3 +3,9 @@
    (`@source "../node_modules/@hniedner/sveltedt"`): in this workspace that link leads to the repository root,
    so Tailwind would read every tracked text. The consumer's form is to be proven by the consumer project (CON-10), which reads only the packed files. */
 @source "../node_modules/@hniedner/sveltedt/src/lib";
+
+/* The filter dialog page's `?short`: a region lower than the filter dialog (24 CSS px with a text field) that
+   scrolls (FILT-34) */
+.short .sdt-region {
+  height: 20px;
+}

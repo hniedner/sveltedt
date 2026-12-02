@@ -1,8 +1,8 @@
 // The filter dialog's opening, closing and focus statements (spec/table.md section 11), against
 // site/filter-dialog.html. A dialog is counted by its role and name, never by whether it is visible: an empty popover
 // has no box.
-import { expect, test, type Page } from "@playwright/test";
-import { shiftTabKey } from "./reads.ts";
+import { expect, test, type Locator, type Page } from "@playwright/test";
+import { shiftTabKey, tabKey } from "./reads.ts";
 
 type DialogWindow = Window & {
   __calls: { onfilter: unknown[]; onsort: unknown[]; escapes: number };
@@ -196,5 +196,236 @@ test.describe("FILT-36, an Escape that closes a filter dialog does not reach the
       await page.keyboard.press("Escape");
       await expect(openDialogs(page)).toHaveCount(0);
       expect(await escapes(page)).toBe(row.counted);
+    });
+});
+
+// Opens "Name filter" and waits for its field to take focus, so a key goes where the row says
+async function openName(page: Page) {
+  await nameButton(page).click();
+  await expect(
+    page.getByLabel("Filter Name text"),
+    "could not check: the field has no focus",
+  ).toBeFocused();
+}
+
+// @spec("FILT-20")
+test.describe("FILT-20, Tab out of an open filter dialog closes it and leaves focus where Tab put it", () => {
+  const rows: {
+    keys: string;
+    steps: (page: Page, browserName: string) => Promise<void>;
+    focused: (page: Page) => Locator;
+  }[] = [
+    {
+      keys: 'press "Filter Name", Tab',
+      steps: async (page, browserName) => {
+        await openName(page);
+        await page.keyboard.press(tabKey(browserName));
+      },
+      focused: statusButton,
+    },
+    {
+      keys: 'press "Filter Status", Shift+Tab, Shift+Tab',
+      steps: async (page, browserName) => {
+        await statusButton(page).click();
+        await expect(
+          page.getByRole("checkbox", { name: "Active", exact: true }),
+          "could not check: the first checkbox has no focus",
+        ).toBeFocused();
+        await page.keyboard.press(shiftTabKey(browserName));
+        await expect(
+          statusButton(page),
+          "could not check: Shift+Tab did not reach the button",
+        ).toBeFocused();
+        await page.keyboard.press(shiftTabKey(browserName));
+      },
+      focused: nameButton,
+    },
+  ];
+  for (const row of rows)
+    test(row.keys, async ({ page, browserName }) => {
+      await page.goto("/filter-dialog.html");
+      await row.steps(page, browserName);
+      await expect(openDialogs(page)).toHaveCount(0);
+      await expect(row.focused(page)).toBeFocused();
+    });
+});
+
+// @spec("FILT-21")
+test("FILT-21, Shift+Tab from a dialog's first field to its own filter button keeps the dialog open", async ({
+  page,
+  browserName,
+}) => {
+  await page.goto("/filter-dialog.html");
+  await openName(page);
+  await page.keyboard.press(shiftTabKey(browserName));
+  await expect(nameButton(page)).toBeFocused();
+  await expect(
+    page.getByRole("dialog", { name: "Name filter", exact: true }),
+  ).toHaveCount(1);
+});
+
+// @spec("FILT-63")
+test.describe("FILT-63, a press on the filter button of its open dialog closes it and keeps focus on the button", () => {
+  const rows: {
+    by: string;
+    press: (page: Page, browserName: string) => Promise<void>;
+  }[] = [
+    { by: "pointer", press: (page) => nameButton(page).click() },
+    ...["Enter", "Space"].map((key) => ({
+      by: key,
+      press: async (page: Page, browserName: string) => {
+        await page.keyboard.press(shiftTabKey(browserName));
+        await expect(
+          nameButton(page),
+          "could not check: Shift+Tab did not reach the button",
+        ).toBeFocused();
+        await page.keyboard.press(key);
+      },
+    })),
+  ];
+  for (const row of rows)
+    test(`second press by ${row.by}`, async ({ page, browserName }) => {
+      await page.goto("/filter-dialog.html");
+      await openName(page);
+      await row.press(page, browserName);
+      await expect(openDialogs(page)).toHaveCount(0);
+      await expect(nameButton(page)).toBeFocused();
+      await expect(nameButton(page)).toHaveAttribute("aria-expanded", "false");
+    });
+});
+
+// @spec("FILT-35")
+test.describe("FILT-35, closing a filter dialog emits nothing for text typed and not yet emitted", () => {
+  const START = new Date("2026-01-01T00:00:00Z");
+  const rows: {
+    closedBy: string;
+    close: (page: Page, browserName: string) => Promise<void>;
+  }[] = [
+    { closedBy: "Escape", close: (page) => page.keyboard.press("Escape") },
+    {
+      closedBy: "a press on the text of a body cell",
+      close: (page) => page.getByRole("cell", { name: "Item 1" }).click(),
+    },
+    {
+      closedBy: "Tab",
+      close: (page, browserName) => page.keyboard.press(tabKey(browserName)),
+    },
+  ];
+  for (const row of rows)
+    test(row.closedBy, async ({ page, browserName }) => {
+      // Page time moves only by runFor, so "100 ms" and "1000 ms" are exact
+      await page.clock.install({ time: START });
+      await page.clock.pauseAt(new Date(START.getTime() + 1000));
+      await page.goto("/filter-dialog.html");
+      await openName(page);
+      await page.keyboard.type("be");
+      await page.clock.runFor(100);
+      await row.close(page, browserName);
+      await expect(
+        openDialogs(page),
+        "could not check: the dialog is open",
+      ).toHaveCount(0);
+      await page.clock.runFor(900);
+      expect(
+        await page.evaluate(
+          () => (window as unknown as DialogWindow).__calls.onfilter,
+        ),
+      ).toEqual([]);
+      await nameButton(page).click();
+      await expect(page.getByLabel("Filter Name text")).toHaveValue("");
+    });
+});
+
+// @spec("FILT-34")
+test.describe("FILT-34, the open filter dialog is shown whole, also where the region clips its content", () => {
+  test.use({ viewport: { width: 1280, height: 800 } });
+  test("a region 20 px tall that scrolls, 20 rows; press Filter Name", async ({
+    page,
+  }) => {
+    await page.goto("/filter-dialog.html?rows=20&short");
+    await nameButton(page).click();
+    const dialog = page.getByRole("dialog", {
+      name: "Name filter",
+      exact: true,
+    });
+    const box = await dialog.boundingBox();
+    if (box === null) throw new Error("could not check: the dialog has no box");
+    const region = page.getByRole("region", { name: "Items table" });
+    const clips = await region.evaluate(
+      (element, height) =>
+        element.clientHeight < height &&
+        element.scrollHeight > element.clientHeight,
+      box.height,
+    );
+    expect(
+      clips,
+      "could not check: the region is not lower than the dialog, or does not scroll",
+    ).toBe(true);
+    expect(box.x).toBeGreaterThanOrEqual(0);
+    expect(box.y).toBeGreaterThanOrEqual(0);
+    expect(box.x + box.width).toBeLessThanOrEqual(1280);
+    expect(box.y + box.height).toBeLessThanOrEqual(800);
+    const middle = { x: box.x + box.width / 2, y: box.y + box.height / 2 };
+    const edges = [
+      { x: middle.x, y: box.y + 2 },
+      { x: box.x + box.width - 2, y: middle.y },
+      { x: middle.x, y: box.y + box.height - 2 },
+      { x: box.x + 2, y: middle.y },
+    ];
+    const shown = await dialog.evaluate(
+      (element, points) =>
+        points.map(({ x, y }) => {
+          const hit = document.elementFromPoint(x, y);
+          return hit !== null && element.contains(hit);
+        }),
+      edges,
+    );
+    expect(shown).toEqual([true, true, true, true]);
+  });
+});
+
+// @spec("FILT-06")
+test("FILT-06, opening a filter dialog closes any other open filter dialog", async ({
+  page,
+}) => {
+  await page.goto("/filter-dialog.html");
+  await openName(page);
+  await statusButton(page).click();
+  await expect(openDialogs(page)).toHaveCount(1);
+  await expect(openDialogs(page)).toHaveAccessibleName("Status filter");
+});
+
+// @spec("FILT-19")
+test.describe("FILT-19, a press outside an open filter dialog closes it and acts as a press on what it hits", () => {
+  const rows: {
+    pressOn: string;
+    target: (page: Page) => Locator;
+    sorts: number;
+  }[] = [
+    {
+      pressOn: "the text of a body cell",
+      target: (page) => page.getByRole("cell", { name: "Item 1", exact: true }),
+      sorts: 0,
+    },
+    {
+      pressOn: '"Code"',
+      target: (page) => page.getByRole("button", { name: "Code", exact: true }),
+      sorts: 1,
+    },
+  ];
+  for (const row of rows)
+    test(row.pressOn, async ({ page }) => {
+      await page.goto("/filter-dialog.html");
+      await openName(page);
+      await row.target(page).click();
+      await expect(openDialogs(page)).toHaveCount(0);
+      const calls = await page.evaluate(
+        () => (window as unknown as DialogWindow).__calls,
+      );
+      expect(calls.onfilter).toEqual([]);
+      expect(calls.onsort).toHaveLength(row.sorts);
+      expect(calls.escapes).toBe(0);
+      await expect(nameButton(page)).not.toBeFocused();
+      await expect(page.getByLabel("Filter Name text")).toHaveCount(0);
     });
 });

@@ -2986,7 +2986,7 @@ button, then its filter button, and a filter dialog's markup follows its own fil
 - Traces: PRD-B6, PRD-B7, PRD-A1.
 
 **FILT-34** The open filter dialog MUST be shown whole, also where the region clips its content.
-- Example: a 1280 by 800 CSS px viewport; the table at the top of the page, its region 60 CSS px tall (lower than
+- Example: a 1280 by 800 CSS px viewport; the table at the top of the page, its region 20 CSS px tall (lower than
   the dialog) and scrolling, with 20 rows; press "Filter Name": the dialog's box lies inside the viewport, and at the
   midpoint of each of its four edges, moved 2 px inwards, `document.elementFromPoint` returns the dialog or an
   element inside it. Break that turns it red: the dialog without `popover`, as an absolutely positioned child of
@@ -3131,8 +3131,13 @@ case, and MUST NOT emit anything or change the selection.
 - Traces: PRD-B19, PRD-B6, PRD-B7.
 
 **FILT-20** Tab out of an open filter dialog MUST close it and leave focus where Tab put it.
-- Example: press "Filter Name", press Tab: no element with role `dialog` is open, and focus is on "Filter Status",
-  the next control after "Filter Name".
+- Examples (the test runs every row; after the keys no element with role `dialog` is open):
+
+  | Keys | Focus after |
+  |---|---|
+  | press "Filter Name", Tab | "Filter Status", the next control after "Filter Name" |
+  | press "Filter Status", Shift+Tab to "Filter Status" (FILT-21), Shift+Tab | "Filter Name", the control before it |
+
 - Reason: a dialog left open after Tab can cover the newly focused control (WCAG 2.4.11).
 - Layer: real browser (Chromium, Firefox, WebKit).
 - Traces: PRD-B6, PRD-B7, PRD-A1.
@@ -3140,6 +3145,21 @@ case, and MUST NOT emit anything or change the selection.
 **FILT-21** Shift+Tab from a dialog's first field to its own filter button MUST keep the dialog open.
 - Example: press "Filter Name", press Shift+Tab: focus is on "Filter Name" and "Name filter" is still open.
 - Reason: the button belongs to the dialog, so going back to it is not leaving.
+- Layer: real browser (Chromium, Firefox, WebKit).
+- Traces: PRD-B6, PRD-B7, PRD-A1.
+
+**FILT-63** A press on the filter button of its open dialog MUST close the dialog and keep focus on the button.
+- Examples (the test runs every row; press "Filter Name", then press "Filter Name" again as the row says; after it
+  no element with role `dialog` is open, focus is on "Filter Name", and its `aria-expanded` is "false"):
+
+  | Second press by |
+  |---|
+  | pointer |
+  | Enter, after Shift+Tab to "Filter Name" (FILT-21) |
+  | Space, after Shift+Tab to "Filter Name" (FILT-21) |
+
+- Reason: the button that opened the dialog is where the user expects to close it; the dialog has no close button of
+  its own (owner, 2026-12-01).
 - Layer: real browser (Chromium, Firefox, WebKit).
 - Traces: PRD-B6, PRD-B7, PRD-A1.
 
@@ -3577,7 +3597,7 @@ and Date (id `date`), in that order, all three sortable, with no filter unless t
 - Layer: real browser (Chromium, Firefox, WebKit).
 - Traces: PRD-B10, PRD-A1.
 
-**COL-27** The column chooser MUST close as a filter dialog closes (FILT-07, FILT-19, FILT-20, FILT-06).
+**COL-27** The column chooser MUST close as a filter dialog closes (FILT-07, FILT-19, FILT-20, FILT-06, FILT-63).
 - Examples (the test runs every row; "Columns" pressed first; afterwards no dialog named "Columns" is open and
   "Columns" has `aria-expanded="false"`):
 
@@ -5541,6 +5561,7 @@ pointer.
 | FILT-36 | PRD-B19, PRD-B6, PRD-B7 |
 | FILT-20 | PRD-B6, PRD-B7, PRD-A1 |
 | FILT-21 | PRD-B6, PRD-B7, PRD-A1 |
+| FILT-63 | PRD-B6, PRD-B7, PRD-A1 |
 | FILT-35 | PRD-B6, PRD-B2 |
 | FILT-08 | PRD-B8, PRD-A1 |
 | FILT-22 | PRD-B7, PRD-B8 |
@@ -5724,8 +5745,8 @@ state in their own statements.
 | PRD-B3 | RND-02, RND-08, RND-05, RND-07, RND-11, RND-12, SORT-10, SORT-15, STATE-17, STATE-23, FILT-29, FILT-30 | in full |
 | PRD-B4 | SORT-10, SORT-01, SORT-02, SORT-03, SORT-04, SORT-12, SORT-15, SORT-26, SORT-27 | in full |
 | PRD-B5 | SORT-09, SORT-13, SORT-05, SORT-06, SORT-07, SORT-08, A11Y-35, SORT-28 | in full |
-| PRD-B6 | FILT-01, FILT-27, FILT-28, FILT-13, FILT-14, FILT-03, FILT-15, FILT-16, FILT-05, FILT-29, FILT-37, FILT-02, FILT-34, FILT-11, FILT-12, FILT-06, FILT-19, FILT-07, FILT-20, FILT-21, FILT-35, FILT-36, FILT-32, FILT-41, FILT-42, FILT-43, FILT-44, FILT-48, FILT-49, FILT-57, FILT-58, FILT-59, FILT-60 | in full |
-| PRD-B7 | FILT-17, FILT-04, FILT-29, FILT-02, FILT-11, FILT-12, FILT-06, FILT-19, FILT-07, FILT-20, FILT-21, FILT-36, FILT-22, FILT-32, FILT-52, FILT-53, FILT-47, FILT-18, FILT-61, FILT-62 | in full for the columns so far |
+| PRD-B6 | FILT-01, FILT-27, FILT-28, FILT-13, FILT-14, FILT-03, FILT-15, FILT-16, FILT-05, FILT-29, FILT-37, FILT-02, FILT-34, FILT-11, FILT-12, FILT-06, FILT-19, FILT-07, FILT-20, FILT-21, FILT-63, FILT-35, FILT-36, FILT-32, FILT-41, FILT-42, FILT-43, FILT-44, FILT-48, FILT-49, FILT-57, FILT-58, FILT-59, FILT-60 | in full |
+| PRD-B7 | FILT-17, FILT-04, FILT-29, FILT-02, FILT-11, FILT-12, FILT-06, FILT-19, FILT-07, FILT-20, FILT-21, FILT-63, FILT-36, FILT-22, FILT-32, FILT-52, FILT-53, FILT-47, FILT-18, FILT-61, FILT-62 | in full for the columns so far |
 | PRD-B10 | COL-01, COL-24, COL-02, COL-05, COL-06, COL-03, COL-04, SORT-07, SORT-26, FILT-23, FILT-51, COL-25, COL-29, COL-26, COL-27, COL-28, SORT-27 | in full |
 | PRD-B11 | COL-09, COL-08, COL-10, COL-11, COL-12, COL-30, COL-25, COL-13, COL-14, COL-15, COL-16, COL-17, COL-18, COL-19, COL-20, SEL-09, STK-07, CHILD-08 | in full |
 | PRD-B12 | COL-21, COL-22, COL-31, COL-32, COL-33, COL-34, COL-35, COL-36, COL-25, COL-37, SEL-12, CHILD-12 | in full |
@@ -5750,7 +5771,7 @@ state in their own statements.
 | PRD-B22 | STATE-09, STATE-10, STATE-11, STATE-12, STATE-13, STATE-14, STATE-15, STATE-29, STATE-16, STATE-26, FOOT-05, A11Y-25, A11Y-20, A11Y-32 | in part: not under the sticky header arrives with the later sticky branch; colours from tokens: THEME-01, which reaches every colour of the stylesheet |
 | PRD-B23 | STATE-11, STATE-15, STATE-16, STATE-17, STATE-18, STATE-19, STATE-26, A11Y-25, A11Y-27, A11Y-28, A11Y-31 | in full |
 | PRD-B24 | STATE-18, STATE-19, STATE-20, STATE-21, STATE-22, STATE-23, STATE-24, STATE-25, STATE-26, STATE-28, A11Y-21, A11Y-23, A11Y-25, A11Y-26, A11Y-29, A11Y-30, A11Y-32 | in full |
-| PRD-A1 | A11Y-06, A11Y-07, A11Y-16, A11Y-18, THEME-03, THEME-06, SORT-09, SORT-13, SORT-18, SORT-19, SORT-20, SORT-21, SORT-22, PAGE-09, PAGE-11, PAGE-04, PAGE-24, PAGE-28, PAGE-29, PAGE-30, PAGE-34, PAGE-35, A11Y-25, THEME-15, FILT-13, FILT-15, FILT-02, FILT-34, FILT-11, FILT-12, FILT-07, FILT-20, FILT-21, FILT-08, FILT-48, COL-26, COL-27, COL-08, COL-10, COL-13, COL-21, COL-32, SEL-01, SEL-06, CHILD-01, A11Y-43, A11Y-44, A11Y-39, A11Y-40, A11Y-41, A11Y-42, A11Y-45, A11Y-49, I18N-02, THEME-43, THEME-44, STK-08, FILT-56 | in part: "with none" (no tokens) is THEME-03, THEME-06, SORT-21, SORT-22, PAGE-34 and PAGE-35; "with the example tokens" is THEME-17 and THEME-33, the browser check a later theming branch's; target size is A11Y-39; the remaining criteria of PRD section 4.3 arrive with the controls they concern |
+| PRD-A1 | A11Y-06, A11Y-07, A11Y-16, A11Y-18, THEME-03, THEME-06, SORT-09, SORT-13, SORT-18, SORT-19, SORT-20, SORT-21, SORT-22, PAGE-09, PAGE-11, PAGE-04, PAGE-24, PAGE-28, PAGE-29, PAGE-30, PAGE-34, PAGE-35, A11Y-25, THEME-15, FILT-13, FILT-15, FILT-02, FILT-34, FILT-11, FILT-12, FILT-07, FILT-20, FILT-21, FILT-63, FILT-08, FILT-48, COL-26, COL-27, COL-08, COL-10, COL-13, COL-21, COL-32, SEL-01, SEL-06, CHILD-01, A11Y-43, A11Y-44, A11Y-39, A11Y-40, A11Y-41, A11Y-42, A11Y-45, A11Y-49, I18N-02, THEME-43, THEME-44, STK-08, FILT-56 | in part: "with none" (no tokens) is THEME-03, THEME-06, SORT-21, SORT-22, PAGE-34 and PAGE-35; "with the example tokens" is THEME-17 and THEME-33, the browser check a later theming branch's; target size is A11Y-39; the remaining criteria of PRD section 4.3 arrive with the controls they concern |
 | PRD-A2 | A11Y-01, A11Y-13, A11Y-09, A11Y-12, A11Y-08, A11Y-02, A11Y-04, A11Y-03, SORT-06, SORT-08, A11Y-35, STK-09, SORT-28, FILT-56 | in full |
 | PRD-A3 | A11Y-12, A11Y-08, A11Y-10, FOOT-03, RND-14, SORT-11, PAGE-10, PAGE-05, PAGE-21, PAGE-06, PAGE-23, A11Y-17, A11Y-19, PAGE-33, STATE-25, A11Y-23, A11Y-24, A11Y-27, A11Y-28, A11Y-29, A11Y-30, A11Y-31, FILT-24, FILT-31, EXP-04, FILT-45, FILT-50, COL-29, COL-11, PAGE-40, CHILD-07, CHILD-13, CHILD-16, A11Y-37, A11Y-38, A11Y-48, I18N-03 | in part: focus and no-scroll after the intents of later groups, and the place of the sort buttons and "Reset table" in the Tab order, arrive as the later groups' own statements |
 | PRD-A4 | A11Y-05, A11Y-14, A11Y-15, A11Y-22, A11Y-20, A11Y-26, COL-12, COL-18, PAGE-39, CHILD-15 | in full |

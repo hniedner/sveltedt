@@ -47,10 +47,14 @@
     },
   });
 
-  const rows: Item[] = [
-    { id: "r1", name: "Item 1", status: "Active", code: "C-1" },
-    { id: "r2", name: "Item 2", status: "Inactive", code: "C-2" },
-  ];
+  // `?rows=` gives that many rows, and `?short` a region 20 CSS px tall that scrolls (FILT-34)
+  const count = Number(query.get("rows") ?? 2);
+  const rows: Item[] = Array.from({ length: count }, (_, index) => ({
+    id: `r${String(index + 1)}`,
+    name: `Item ${String(index + 1)}`,
+    status: index % 2 === 0 ? "Active" : "Inactive",
+    code: `C-${String(index + 1)}`,
+  }));
   const columns: DataTableColumn<Item>[] = [
     {
       id: "name",
@@ -82,7 +86,7 @@
   const nothing = (): void => undefined;
 </script>
 
-<main>
+<main class={[query.has("short") && "short"]}>
   <h1>Filter dialog</h1>
   <DataTable
     {rows}
