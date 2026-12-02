@@ -1,5 +1,7 @@
 // consumer-serve: the consumer project's production server (port 4174) and development server (port 4175), from one
-// copy that the packed package is installed into (check-consumer's `prepare`), for the browser tests (CON-06, CON-08).
+// copy that the packed package is installed into (check-consumer's `prepare`), for the browser tests (CON-06, CON-08,
+// CON-10, CON-12, CON-13, CON-15). The production server runs the build `prepare` made; the development server compiles
+// the copy's sources as they are when it starts, so the plants below reach only it.
 // Playwright starts its webServer before any global setup, so the command that serves also prepares.
 //   node scripts/consumer-serve.ts [--root <dir>]
 // It prints one line when both servers answer and then runs until it is stopped. Exit codes: 2 usage, 3 could not
@@ -10,8 +12,10 @@ import { spawn } from "node:child_process";
 import type { ChildProcess } from "node:child_process";
 import {
   appendFileSync,
+  existsSync,
   mkdirSync,
   mkdtempSync,
+  readFileSync,
   realpathSync,
   rmSync,
   writeFileSync,
@@ -31,6 +35,10 @@ export const MISMATCH = `<script lang="ts">
 
 <img {src} alt="x" />
 `;
+
+/** CON-10's second row: the line of the app's stylesheet that the development server's copy goes without. */
+export const IMPORT =
+  '@import "@hniedner/sveltedt/styles.css" layer(components);\n';
 
 /** A server process with the last lines it printed and why it could not be started, if it could not. */
 interface Server {
@@ -109,7 +117,8 @@ async function wait(
 }
 
 /**
- * Plants the mismatch route in `copy`, starts the development server and waits for it on both routes (the first request
+ * Plants the mismatch route in `copy` and removes the import of the package's stylesheet from its app.css (or returns
+ * why it could not), starts the development server and waits for it on both routes (the first request
  * compiles a route), then starts the production server and waits for it: so when 4174 answers, so does 4175. A stop
  * function and a promise of why a server died later, or what failed.
  */
@@ -123,6 +132,11 @@ export async function start(
     mkdirSync(dirname(log), { recursive: true });
     writeFileSync(log, "");
   }
+  const css = join(copy, "src", "app.css");
+  const sheet = existsSync(css) ? readFileSync(css, "utf8") : "";
+  if (!sheet.includes(IMPORT))
+    return "the copy's src/app.css does not import the package's stylesheet";
+  writeFileSync(css, sheet.replace(IMPORT, ""));
   mkdirSync(join(copy, "src", "routes", "mismatch"), { recursive: true });
   writeFileSync(
     join(copy, "src", "routes", "mismatch", "+page.svelte"),
