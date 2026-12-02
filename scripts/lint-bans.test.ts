@@ -25,10 +25,14 @@ type Config = {
 };
 const configOf = async (file: string): Promise<Config> =>
   (await real.calculateConfigForFile(file)) as Config;
-const bansOf = async (file: string): Promise<string[]> =>
-  ((await configOf(file)).rules["no-restricted-syntax"] as Entry[])
-    .slice(1)
-    .map((e) => (typeof e === "string" ? "" : (e.message ?? "")));
+/** The ban messages of a file's computed no-restricted-syntax; none unless the rule is an error (2). */
+async function bansOf(file: string): Promise<string[]> {
+  const [severity, ...bans] = (await configOf(file)).rules[
+    "no-restricted-syntax"
+  ] as [Linter.RuleSeverity, ...Entry[]];
+  if (severity !== 2 && severity !== "error") return [];
+  return bans.map((e) => (typeof e === "string" ? "" : (e.message ?? "")));
+}
 
 async function only(file: string, files: string[]) {
   const config = await configOf(file);
