@@ -754,3 +754,82 @@ describe("FOOT-05", () => {
     expect(vi.getTimerCount()).toBe(0);
   });
 });
+
+// The two states that show this group's four words: loading at 6000 ms with `oncancel` ("Still loading", "Cancel"),
+// and stopped with `onretry` ("Loading stopped", "Try again")
+async function showWords(
+  key: "stillLoading" | "cancel" | "stopped" | "retry",
+  messages: DataTableProps<Item>["messages"],
+): Promise<HTMLElement> {
+  const callback = (): void => {};
+  if (key === "stillLoading" || key === "cancel") {
+    const table = mount({ status: "loading", oncancel: callback, messages });
+    await table.at(6000);
+    return table.container;
+  }
+  return mount({ status: "stopped", onretry: callback, messages }).container;
+}
+
+// @spec("STATE-26")
+describe("STATE-26", () => {
+  const foreign = {
+    stillLoading: "Lädt noch",
+    cancel: "Abbrechen",
+    stopped: "Laden angehalten",
+    retry: "Erneut versuchen",
+  };
+  const english = ["Still loading", "Cancel", "Loading stopped", "Try again"];
+
+  it.each<[keyof typeof foreign, (container: HTMLElement) => string]>([
+    [
+      "stillLoading",
+      (container) => within(container).getByRole("status").textContent,
+    ],
+    [
+      "cancel",
+      (container) =>
+        within(container).getByRole("button", { name: "Abbrechen" })
+          .textContent,
+    ],
+    // STATE-20's spanning cell
+    ["stopped", (container) => within(container).getByRole("cell").textContent],
+    [
+      "retry",
+      (container) =>
+        within(container).getByRole("button", { name: "Erneut versuchen" })
+          .textContent,
+    ],
+  ])(
+    "shows the given %s word where its statement says, and no English default",
+    async (key, where) => {
+      const container = await showWords(key, foreign);
+      expect(where(container)).toContain(foreign[key]);
+      const page = [
+        document.body.textContent,
+        ...[...document.body.querySelectorAll("*")].flatMap((element) =>
+          [...element.attributes].map((attribute) => attribute.value),
+        ),
+      ].join("\n");
+      for (const word of english) expect(page).not.toContain(word);
+    },
+  );
+});
+
+// @spec("STATE-27")
+describe("STATE-27", () => {
+  const keys = ["stillLoading", "cancel", "stopped", "retry"] as const;
+  const texts = ["<img src=x onerror=alert(1)>", "<none>"];
+
+  it.each(keys.flatMap((key) => texts.map((text) => [key, text] as const)))(
+    "renders the %s message %s as text, never as markup",
+    async (key, text) => {
+      const container = await showWords(key, { [key]: text });
+      const shown =
+        key === "cancel" || key === "retry"
+          ? [within(container).getByRole("button", { name: text })]
+          : within(container).getAllByText(text);
+      expect(shown.length).toBeGreaterThan(0);
+      expect(container.querySelector("img, none")).toBeNull();
+    },
+  );
+});

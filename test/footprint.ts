@@ -1,6 +1,6 @@
-import { render } from "@testing-library/svelte";
+import { render, within } from "@testing-library/svelte";
 import type { Component } from "svelte";
-import { vi } from "vitest";
+import { expect, vi } from "vitest";
 import type { DataTableProps } from "../src/lib/types.ts";
 import ListenerControl from "./ListenerControl.svelte";
 
@@ -42,6 +42,28 @@ export const footprintStates: Partial<DataTableProps<FootprintRow>>[] = [
   { busy: true },
   { columns: [] },
 ];
+
+// The slow-load run of FOOT-01 and FOOT-02, under fake timers, after a mount with status ready: loading with
+// `oncancel` to the progress indicator at 1000 ms and to the still-loading text with "Cancel" at 6000 ms, then
+// stopped and failed, each with "Try again". `stop` runs at each of the four stops, given that stop's button if any.
+export async function slowLoadRun(
+  rerender: (props: DataTableProps<FootprintRow>) => Promise<void>,
+  container: HTMLElement,
+  stop: (button: HTMLElement | null) => void | Promise<void>,
+): Promise<void> {
+  const callbacks = { oncancel: () => {}, onretry: () => {} };
+  await rerender(footprintProps({ status: "loading", ...callbacks }));
+  await vi.advanceTimersByTimeAsync(1000);
+  expect(container.querySelector("[data-sdt-progress]")).not.toBeNull();
+  await stop(null);
+  await vi.advanceTimersByTimeAsync(5000);
+  expect(container.textContent).toContain("Still loading");
+  await stop(within(container).getByRole("button", { name: "Cancel" }));
+  for (const status of ["stopped", "failed"] as const) {
+    await rerender(footprintProps({ status, ...callbacks }));
+    await stop(within(container).getByRole("button", { name: "Try again" }));
+  }
+}
 
 // Wraps addEventListener and removeEventListener on document and window, then mounts and unmounts the control to
 // measure what Svelte itself delegates to the document; the control handles every event type the measured component
