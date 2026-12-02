@@ -62,6 +62,18 @@ export const PACKAGE: Pkg = {
   devDependencies: { typescript: PINS.typescript, vitest: PINS.vitest },
 };
 
+const CLEAN_WORKFLOW = `name: CI
+on: [push]
+permissions: {}
+jobs:
+  static:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+`;
+
 /** A repository whose every step passes or is not applicable; `change` plants the break before the files are staged. */
 export function repo(change: (root: string) => void = () => {}): string {
   const root = tempDir();
@@ -71,6 +83,8 @@ export function repo(change: (root: string) => void = () => {}): string {
     NOTICE: "Fixture\nadapted from vincjo/datatables\n",
     ".gitignore": "/tmp/\n/node_modules\n/reports/\n/coverage/\n",
     "package.json": `${JSON.stringify(PACKAGE, null, 2)}\n`,
+    // One clean workflow, so the supply step (SUP-01) has a file to read
+    ".github/workflows/ci.yml": CLEAN_WORKFLOW,
   };
   for (const [path, text] of Object.entries(files)) put(root, path, text);
   // Like a real checkout after `pnpm install` (ignored, never tracked).
