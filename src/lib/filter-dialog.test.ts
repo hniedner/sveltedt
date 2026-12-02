@@ -233,6 +233,25 @@ describe("FILT-66, the Enter that ends a composition in a text filter's field", 
   );
 });
 
+// No marker: FILT-65 is a real-browser statement (site/browser/search.spec.ts); these rows pin the dialog's
+// default-prevented Enter in the simulated DOM, where the mutation run can see it
+describe("FILT-65, Enter on a checkbox of a filter dialog in the simulated DOM", () => {
+  it.each([
+    { key: "Enter", mark: {}, prevented: true },
+    { key: "Enter", mark: { isComposing: true }, prevented: false },
+    { key: "Enter", mark: { keyCode: 229 }, prevented: false },
+    { key: " ", mark: {}, prevented: false },
+  ])(
+    "key $key with $mark: default prevented $prevented",
+    async ({ key, mark, prevented }) => {
+      const table = mount();
+      await toggle(table, 1, "open");
+      const box = within(table.container).getByLabelText("Active");
+      expect(await fireEvent.keyDown(box, { key, ...mark })).toBe(!prevented);
+    },
+  );
+});
+
 describe("FILT-17, a categorical filter's checkboxes in the simulated DOM", () => {
   const boxes = (table: { container: HTMLElement }) =>
     [...table.container.querySelectorAll<HTMLInputElement>("[popover] input")]

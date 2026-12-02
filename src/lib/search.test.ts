@@ -611,8 +611,9 @@ describe("FILT-66", () => {
 // No marker: FILT-65 is a real-browser statement (site/browser/search.spec.ts); this row pins its default-prevented
 // Enter in the simulated DOM, where the mutation run can see it
 describe("FILT-65 in the simulated DOM", () => {
-  it("prevents the default of Enter in the search field", async () => {
+  it("prevents the default of Enter in the search field, and of no other key", async () => {
     const table = mount();
     expect(await fireEvent.keyDown(table.field, { key: "Enter" })).toBe(false);
+    expect(await fireEvent.keyDown(table.field, { key: "a" })).toBe(true);
   });
 });

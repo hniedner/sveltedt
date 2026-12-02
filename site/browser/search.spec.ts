@@ -1,7 +1,8 @@
 // The statements of the global search that need an engine (spec/table.md, the global search: FILT-65, FILT-67 and
 // FILT-68), against site/filter-dialog.html with `?search`, which shows the search field. The real clock runs: a test
-// waits for a call rather than moving time.
-import { expect, test, type Page } from "@playwright/test";
+// waits for a call rather than moving time; where only Enter may apply, `?delay=60000` keeps the pause from applying.
+import AxeBuilder from "@axe-core/playwright";
+import { expect, test, type Page, type TestInfo } from "@playwright/test";
 import { axeClean, paste } from "./reads.ts";
 
 type SearchWindow = Window & {
@@ -29,7 +30,7 @@ const searchField = (page: Page) =>
 // @spec("FILT-65")
 test.describe("FILT-65, Enter in the search field or a text filter's field does not submit the form", () => {
   for (const row of [
-    { name: "Search", address: "/filter-dialog.html?search&form" },
+    { name: "Search", address: "/filter-dialog.html?search&form&delay=60000" },
     {
       name: "Search, with searchOnEnter",
       address: "/filter-dialog.html?search&form&enter",
@@ -53,7 +54,7 @@ test.describe("FILT-65, Enter in the search field or a text filter's field does 
     });
 
   test("Filter Name text, in Name's open dialog", async ({ page }) => {
-    await page.goto("/filter-dialog.html?form");
+    await page.goto("/filter-dialog.html?form&delay=60000");
     await page
       .getByRole("button", { name: "Filter Name", exact: true })
       .click();
@@ -75,6 +76,32 @@ test.describe("FILT-65, Enter in the search field or a text filter's field does 
       "could not check: Enter in Note did not submit",
     ).toBe(1);
   });
+
+  // Kind has 11 options, so its dialog shows the find field (FILT-52); Status's checkboxes are the other fields there
+  for (const row of [
+    {
+      name: "Find Kind options",
+      button: "Filter Kind",
+      field: "Find Kind options",
+    },
+    { name: "the checkbox Active", button: "Filter Status", field: "Active" },
+  ])
+    test(`${row.name}, in its open dialog`, async ({ page }) => {
+      await page.goto("/filter-dialog.html?form");
+      await page.getByRole("button", { name: row.button, exact: true }).click();
+      const field = page.getByLabel(row.field, { exact: true });
+      await expect(
+        field,
+        "could not check: the dialog holds no field",
+      ).toHaveCount(1);
+      await field.press("Enter");
+      expect((await calls(page)).submits).toBe(0);
+      await page.getByLabel("Note").press("Enter");
+      expect(
+        (await calls(page)).submits,
+        "could not check: Enter in Note did not submit",
+      ).toBe(1);
+    });
 });
 
 // @spec("FILT-67")
@@ -100,22 +127,39 @@ test.describe("FILT-67, focus stays in the search field while the result arrives
         table,
         "could not check: the table did not start loading",
       ).toHaveAttribute("aria-busy", "true");
-      await set(page, { search: "Item 1", ...row.end });
+      await set(page, { search: "Item 1", count: 1, ...row.end });
       await expect(
         table,
         "could not check: the result did not arrive",
       ).toHaveAttribute("aria-busy", "false");
+      await expect(
+        table.getByRole("row"),
+        "could not check: the rows did not change",
+      ).toHaveCount(2);
       await expect(field).toBeFocused();
       await expect(field).toHaveValue("Item 1");
     });
 });
+
+// axe on the page (axeClean), and its label rule passed on the search field itself, so the run covered the field
+async function axeWithField(page: Page, testInfo: TestInfo) {
+  await axeClean(page, testInfo);
+  const field = await new AxeBuilder({ page })
+    .include('.sdt input[type="search"]')
+    .withRules(["label"])
+    .analyze();
+  expect(
+    field.passes.flatMap((rule) => rule.nodes),
+    "could not check: axe's label rule did not pass on the search field",
+  ).toHaveLength(1);
+}
 
 // @spec("FILT-68")
 test.describe("FILT-68, axe finds no serious or critical violation with the search field shown", () => {
   test("Search empty", async ({ page }, testInfo) => {
     await page.goto("/filter-dialog.html?search");
     await expect(searchField(page)).toHaveValue("");
-    await axeClean(page, testInfo, "label");
+    await axeWithField(page, testInfo);
   });
 
   test("searchOnEnter, with its hint", async ({ page }, testInfo) => {
@@ -123,7 +167,7 @@ test.describe("FILT-68, axe finds no serious or critical violation with the sear
     await expect(searchField(page)).toHaveAccessibleDescription(
       "Press Enter to apply.",
     );
-    await axeClean(page, testInfo, "label");
+    await axeWithField(page, testInfo);
   });
 
   test("a refused text, with both messages", async ({ page }, testInfo) => {
@@ -131,7 +175,9 @@ test.describe("FILT-68, axe finds no serious or critical violation with the sear
     const field = searchField(page);
     await paste(page, field, `a\u0001${"x".repeat(300)}`);
     await expect(field).toHaveAttribute("aria-invalid", "true");
-    await expect(page.getByRole("alert")).toHaveCount(2);
-    await axeClean(page, testInfo, "label");
+    await expect(field).toHaveAccessibleDescription(
+      /hidden character.*Use at most 255 characters\./,
+    );
+    await axeWithField(page, testInfo);
   });
 });

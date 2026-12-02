@@ -12,10 +12,10 @@
   // options (FILT-52), and `?words` gives the dialog's words in German (FILT-47). `?search` gives `onsearch`, so the
   // search field shows (FILT-65 to FILT-68), and `?form` puts the table in a form with a text field "Note" and a submit
   // button "Save", whose submits are counted and go nowhere (FILT-65). A test replaces the applied filters, `search`,
-  // `busy` and `status` through window.__table.set and reads every `onfilter`, `onsort`, `onclearfilter` and
-  // `onsearch` argument from window.__calls, with `submits` and `escapes`, the Escape keys an application listener on
-  // `document` received, added before the table mounts (FILT-36). `onclearfilter` drops the column's filter, as an
-  // application does (FILT-24).
+  // `busy`, `status` and `count` (the number of rows) through window.__table.set and reads every `onfilter`, `onsort`,
+  // `onclearfilter` and `onsearch` argument from window.__calls, with `submits` and `escapes`, the Escape keys an
+  // application listener on `document` received, added before the table mounts (FILT-36). `onclearfilter` drops the
+  // column's filter, as an application does (FILT-24).
   interface Item {
     id: string;
     name: string;
@@ -37,7 +37,15 @@
     search: string;
     busy: boolean;
     status: "loading" | "ready";
-  }>({ filters: {}, search: "", busy: false, status: "ready" });
+    count: number;
+  }>({
+    filters: {},
+    search: "",
+    busy: false,
+    status: "ready",
+    // `?rows=` gives that many rows at load, and `?short` a region 20 CSS px tall that scrolls (FILT-34)
+    count: Number(query.get("rows") ?? 2),
+  });
   const calls: {
     onfilter: unknown[];
     onsort: unknown[];
@@ -67,15 +75,15 @@
     },
   });
 
-  // `?rows=` gives that many rows, and `?short` a region 20 CSS px tall that scrolls (FILT-34)
-  const count = Number(query.get("rows") ?? 2);
-  const rows: Item[] = Array.from({ length: count }, (_, index) => ({
-    id: `r${String(index + 1)}`,
-    name: `Item ${String(index + 1)}`,
-    status: index % 2 === 0 ? "Active" : "Inactive",
-    kind: "Alpha",
-    code: `C-${String(index + 1)}`,
-  }));
+  const rows: Item[] = $derived(
+    Array.from({ length: table.count }, (_, index) => ({
+      id: `r${String(index + 1)}`,
+      name: `Item ${String(index + 1)}`,
+      status: index % 2 === 0 ? "Active" : "Inactive",
+      kind: "Alpha",
+      code: `C-${String(index + 1)}`,
+    })),
+  );
   // Kind's options (FILT-52): k1 "Alpha" to k10 "Kappa", the Greek letter names in order, and k11 "Inactive"
   const kinds = [
     ..."Alpha Beta Gamma Delta Epsilon Zeta Eta Theta Iota Kappa".split(" "),

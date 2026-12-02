@@ -73,6 +73,13 @@
     dialog.hidePopover();
     button.focus();
   };
+  // Enter on a field of the dialog (the find field, a checkbox) does not submit a form the table sits in, as Enter in a
+  // text filter's field does not (FILT-65); an Enter that ends a composition is the input method's (FILT-66)
+  const keepFormOnEnter = (event: KeyboardEvent) => {
+    if (event.key !== "Enter" || event.isComposing || event.keyCode === 229)
+      return;
+    if (event.target instanceof HTMLInputElement) event.preventDefault();
+  };
   // Focus that moves from the dialog or its button to another element closes the dialog (FILT-20); between the two it
   // stays open (FILT-21). Focus that goes to no element, as on a switch to another window, leaves it open: it returns
   // where it was
@@ -127,7 +134,10 @@
   tabindex="-1"
   role="dialog"
   aria-label={words.filterDialog(label)}
-  onkeydown={closeOnEscape}
+  onkeydown={(event) => {
+    closeOnEscape(event);
+    keepFormOnEnter(event);
+  }}
   onfocusout={closeOnLeave}
   onbeforetoggle={(event) => {
     open = event.newState === "open";
