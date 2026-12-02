@@ -19,7 +19,7 @@ const columns: DataTableColumn<FootprintRow>[] = ["Code", "Name", "Date"].map(
   }),
 );
 
-// @spec("SORT-24", "564f92e6")
+// @spec("SORT-24")
 describe("SORT-24", () => {
   it("holds no listener of its own on document or window through presses, a new order and unmount", async () => {
     try {

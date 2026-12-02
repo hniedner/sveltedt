@@ -11,7 +11,7 @@ interface Item {
 
 const errors = useConsoleErrors();
 
-// @spec("RND-17", "048e2060")
+// @spec("RND-17")
 describe("RND-17", () => {
   it("writes no console line when the table with invalid input is rendered on the server", () => {
     const { body } = render(DataTable<Item>, {

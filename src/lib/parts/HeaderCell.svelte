@@ -65,12 +65,14 @@
       aria-describedby={describedBy}
       {onkeydown}
       {onblur}
-      onclick={onpress}>{column.label}</button
-    >{#if state.direction}<span aria-hidden="true"
-        >{arrow(state.direction)}</span
-      >{/if}{#if state.rank !== null}<span aria-hidden="true"
-        >{words.sortRank(state.rank)}</span
-      >{/if}
+      onclick={onpress}
+    >
+      {column.label}
+    </button>{#if state.direction}<span aria-hidden="true">
+        {arrow(state.direction)}
+      </span>{/if}{#if state.rank !== null}<span aria-hidden="true">
+        {words.sortRank(state.rank)}
+      </span>{/if}
   {:else}
     {column.label}
   {/if}{#if column.filter}<ColumnFilter

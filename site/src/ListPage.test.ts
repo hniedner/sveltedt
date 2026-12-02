@@ -11,7 +11,7 @@ function firstCells(): string[] {
     .map((row) => within(row).getAllByRole("cell")[0]?.textContent ?? "");
 }
 
-// @spec("LIST-01", "ba29e454")
+// @spec("LIST-01")
 describe("LIST-01", () => {
   it("shows one table, named by its caption, with one body row per entry of the fixed list", () => {
     render(ListPage);
@@ -27,7 +27,7 @@ describe("LIST-01", () => {
   });
 });
 
-// @spec("LIST-02", "beb6972b")
+// @spec("LIST-02")
 describe("LIST-02", () => {
   it("shows the rows in the order of the fixed list", () => {
     render(ListPage);
@@ -58,7 +58,7 @@ describe("LIST-02", () => {
   });
 });
 
-// @spec("LIST-03", "e57de09c")
+// @spec("LIST-03")
 describe("LIST-03", () => {
   it("sorts the Order column ascending, descending, then back to the fixed order on three presses", async () => {
     render(ListPage);
@@ -75,7 +75,7 @@ describe("LIST-03", () => {
   });
 });
 
-// @spec("LIST-04", "0c947dfa")
+// @spec("LIST-04")
 describe("LIST-04", () => {
   it("pages its rows, back to page 1 on a sort, on a size change to the page that holds the first row shown", async () => {
     render(ListPage);

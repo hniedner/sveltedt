@@ -3,6 +3,11 @@
 Library-first evaluations (method section 8) for the repository's own checks. Facts were read on 2026-11-17 from the
 pages named, or measured with the command named.
 
+**2026-12-01 (owner, the streamlining plan):** the gate now calls the standard tools directly and keeps wrappers only
+for its own checks (gates.md). The hooks are optional and checked by nobody; the licence check is
+dependency-review's allow list; the commit header rule is commitlint (below). The sections are kept as the record of
+each choice.
+
 ## Hook runner
 
 - **Need:** hooks installed by a setup step, verified by the gate (method section 10; companion G9).
@@ -119,11 +124,16 @@ pages named, or measured with the command named.
 Source: apache.org/legal/resolved.html. Category B "may be, under certain conditions, included".
 
 **The allowed list**, stated once here; `dependency-review.yml`'s `allow-licenses` is equal to it: 0BSD, Apache-2.0,
-BlueOak-1.0.0, BSD-2-Clause, BSD-2-Clause-Views, BSD-3-Clause, CC-BY-4.0, CC0-1.0, ISC, MIT, MPL-2.0. Another
+BlueOak-1.0.0, BSD-2-Clause, BSD-2-Clause-Views, BSD-3-Clause, CC-BY-4.0, CC0-1.0, ISC, MIT, MPL-2.0, Python-2.0.
+Another
 Category A licence or a listed Category B one
 joins both in one commit. Measured with `pnpm licenses list` on 2026-11-17: every development dependency is one of these.
-The gate's licences step reads the list there and fails a licence pnpm cannot detect. Known limit: a licence written
+CI fails a licence pnpm cannot detect (ci.yml, since 2026-12-01; dependency-review only reports one). Known limit: a licence written
 as an SPDX expression (`MIT OR CC0-1.0`) fails its exact match, though dependency-review accepts it (issue #7).
+
+Python-2.0 joined the list by the owner's decision, 2026-12-01, for argparse 2.0.1 (through js-yaml under
+commitlint; development only), matching datatables-backend's list. The Python Software Foundation License is
+Category A (FETCHED, apache.org/legal/resolved.html, 2026-12-01).
 
 BSD-2-Clause-Views joined the list by the owner's decision, 2026-11-17, for uri-js 4.4.1 (through ajv under eslint;
 development only). It is BSD-2-Clause plus a disclaimer that the views are the authors' own. Category A as a variant
@@ -267,16 +277,20 @@ Development dependencies on the same terms as the test toolchain.
 
 Two, both for `@stryker-mutator/core` 10.1.1 (the `mutation` step, #136), set in `pnpm-workspace.yaml`:
 
-- `@stryker-mutator/core>minimatch` to 11.0.1 (core asks for `~10.2.4`): GHSA-g3hv-75wg-m249, fixed in 11.0.1. 11.0.1 was
-  published 2026-10-27, past the 3-day release age.
+- `@stryker-mutator/core>minimatch` to 11.0.8 (core asks for `~10.2.4`): GHSA-g3hv-75wg-m249, fixed in 11.0.1, and
+  GHSA-cf2h-pxjq-68xw (quadratic compile time for long wildcard patterns, 11.0.0 to 11.0.6), fixed in 11.0.7, and
+  GHSA-c859-jr93-m5j4 (`minimatch.escape()` output matches more or less than its input, up to 11.0.7), fixed in 11.0.8.
+  11.0.8 was published 2026-11-11, past the 3-day release age, and is the version the rest of the tree already
+  resolves.
 - `typed-rest-client>qs` to 6.16.1 (typed-rest-client 2.3.1 pins 6.15.1): GHSA-q8mj-m7cp-5q26, GHSA-x5fp-wj9c-mxmx,
   GHSA-4mjr-xmp4-gh2g and GHSA-6pq8-jhm2-2vcw, all fixed by 6.16.1 (published 2026-10-14).
 
-Why: without them `pnpm audit` reports 5 moderate advisories added by the two packages, and dependency-review fails
-on any. Measured 2026-11-22: a whole-`src` Stryker run (668 mutants keyed by file, position, mutator and replacement)
-gives the same status for every mutant with and without the overrides, and `pnpm audit` after them reports no known
-vulnerabilities. Neither package is reached by the step's use: minimatch matches the `mutate` globs, qs belongs to the
-dashboard reporter, which the step does not use.
+Why: without them `pnpm audit` reports 7 advisories added by the two packages (6 moderate, 1 high), and
+dependency-review fails on any. Measured 2026-11-22, with minimatch at 11.0.1: a whole-`src` Stryker run (668 mutants
+keyed by file, position, mutator and replacement) gives the same status for every mutant with and without the
+overrides, and `pnpm audit` after them reports no known vulnerabilities. The move to 11.0.8 was not measured again.
+Neither package is reached by the step's use: minimatch matches the `mutate` globs, qs belongs to the dashboard
+reporter, which the step does not use.
 
 Removal: when `@stryker-mutator/core` no longer resolves a vulnerable minimatch or qs; Dependabot's `stryker` group
 shows it. The earlier override (minimatch 11.0.8 under typescript-estree) came out with typescript-eslint 8.73.0.
@@ -301,6 +315,10 @@ shows it. The earlier override (minimatch 11.0.8 under typescript-estree) came o
   header of the wrong shape is refused with that list. No document copies the list.
 - **Reopens when:** the release workflow's changelog generator is chosen; its parser then sets the rule, and a
   test proves that the types its configuration knows equal `TYPES`.
+- **2026-12-01:** reopened by the owner's streamlining plan: commitlint 21 with `@commitlint/config-conventional`
+  (`commitlint.config.mjs`) replaces the header rule and its ~175 lines; the body and footer line limits are off,
+  so Dependabot's bodies pass, and `subject-case` is off, as the header rule had none. Cost: 83 packages in the
+  lockfile, development only.
 
 ## Reuse check against ontoprism
 

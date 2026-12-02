@@ -18,7 +18,6 @@ export interface Result {
   summary: string;
   details: string[];
 }
-export type Check = (root: string, list: Set<string>) => Result;
 export const result = (
   code: number,
   summary: string,
@@ -35,18 +34,14 @@ export const errorCode = (
 ): string | undefined => e?.code;
 
 /**
- * The variables that change a step's context (`inCI()`, `canaries()`, the range, the CI hand-offs of the browser, mutation and selftest steps). `childEnv()` strips them, so a child
+ * The variables that change a step's context (`inCI()`, `canaries()`, the range). `childEnv()` strips them, so a child
  * started with `env: childEnv()` never sees them; a spawn that passes no `env` inherits them.
  */
 export const GATE_VARS: readonly string[] = [
   "CANARY_DIR",
   "GATE_BASE",
-  "GATE_BROWSER",
   "GATE_EVENT",
   "GATE_HEAD",
-  "GATE_MUTATION",
-  "GATE_SELFTEST",
-  "GATE_SHARD",
   "GITHUB_ACTIONS",
 ];
 
@@ -65,8 +60,8 @@ export function childEnv(): NodeJS.ProcessEnv {
 
 export const HERE = dirname(fileURLToPath(import.meta.url));
 // Test seams held here, unset in normal use: CANARY_DIR (planted folders) and VITEST_BIN (a fake vitest). An empty
-// value counts as unset in each. The other seams (<NAME>_BIN via binaryOf in pinned.ts, SVELTE_CHECK_BIN, JSCPD_BIN,
-// VITE_BIN, PLAYWRIGHT_BIN, ESLINT_CONFIG) are read in check-repo.ts.
+// value counts as unset in each. The other seams (PNPM_BIN via binaryOf in pinned.ts, VITE_BIN, PLAYWRIGHT_BIN) are
+// read where they are used.
 export const canaries = (step: string): string =>
   join(process.env.CANARY_DIR || join(HERE, "canaries"), step);
 
@@ -107,9 +102,6 @@ export interface VitestReport {
     }[];
   }[];
 }
-
-/** Flags for a canary run: Vitest's two caches would write under the canaries folder, which a run must leave as is. */
-export const NO_CACHE = ["--cache=false", "--fsModuleCache=false"];
 
 export const BROWSER_DIR = "site/browser/";
 /** A spec the browser step runs and judges, markers included: one rule for that step and for trace's hand-off. */
@@ -180,29 +172,6 @@ export function vitest(
 
 export function inCI(): boolean {
   return process.env.GITHUB_ACTIONS === "true";
-}
-
-/** The commits the branch adds: GATE_BASE..GATE_HEAD in CI, after the merge base with origin/main locally. */
-export function commitRange(root: string): Result | { range: string } {
-  const base = process.env.GATE_BASE;
-  // In CI the range must come from the event; the local fallback would scan other commits than the event brought.
-  if (inCI() && !base) return result(CANNOT, "GATE_BASE is not set in CI");
-  if (base) {
-    if (/^0+$/.test(base))
-      return result(CANNOT, "GATE_BASE is all zeros: no base commit");
-    return { range: `${base}..${process.env.GATE_HEAD || "HEAD"}` };
-  }
-  const r = spawnSync(
-    "git",
-    ["-C", root, "merge-base", "refs/remotes/origin/main", "HEAD"],
-    {
-      encoding: "utf8",
-      env: childEnv(),
-    },
-  );
-  if (r.status !== 0)
-    return result(CANNOT, "no merge base with origin/main (fetch it first)");
-  return { range: `${r.stdout.trim()}..HEAD` };
 }
 
 /**

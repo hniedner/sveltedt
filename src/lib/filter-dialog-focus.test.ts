@@ -10,7 +10,7 @@ interface Item {
 }
 
 // No marker: the opening, closing and focus statements are real-browser ones (site/browser/filter-dialog-focus.spec.ts);
-// these rows pin the dialog's handlers in the simulated DOM, where red-check and the mutation step can see them. The
+// these rows pin the dialog's handlers in the simulated DOM, where unit tests and the mutation run can see them. The
 // simulated DOM never opens a popover and has no showPopover or hidePopover, so a row sends the events a browser would.
 const columns: DataTableColumn<Item>[] = [
   {
@@ -115,16 +115,24 @@ describe("FILT-12, the first field takes focus in the simulated DOM", () => {
 });
 
 // What a key press sends to `target`; returns whether an application listener on `document` received it
-function press(target: Element, key: string) {
+function press(
+  target: Element,
+  key: string,
+  composing: { isComposing?: boolean; keyCode?: number } = {},
+) {
   const reached = vi.fn();
-  document.addEventListener("keydown", reached);
   const event = new KeyboardEvent("keydown", {
     key,
     bubbles: true,
     cancelable: true,
+    ...composing,
   });
-  target.dispatchEvent(event);
-  document.removeEventListener("keydown", reached);
+  document.addEventListener("keydown", reached);
+  try {
+    target.dispatchEvent(event);
+  } finally {
+    document.removeEventListener("keydown", reached);
+  }
   return { event, reached: reached.mock.calls.length > 0 };
 }
 
@@ -175,6 +183,28 @@ describe("FILT-07 and FILT-36, Escape on an open filter dialog in the simulated 
     expect(event.defaultPrevented).toBe(false);
     expect(reached).toBe(true);
   });
+
+  // An input method composing text takes Escape to cancel the composition, not to close the dialog; WebKit sends that
+  // keydown after the composition ended, marked only by keyCode 229
+  it.each([
+    { engines: "Chromium and Firefox", composing: { isComposing: true } },
+    { engines: "WebKit", composing: { keyCode: 229 } },
+  ])(
+    "Escape that cancels composed text in the open dialog's field ($engines) is left alone",
+    async (row) => {
+      const table = mount();
+      const hide = stubHide(table, 0);
+      await beforeToggle(table, 0, "open");
+      const { event, reached } = press(
+        within(table.container).getByLabelText("Filter Name text"),
+        "Escape",
+        row.composing,
+      );
+      expect(hide).not.toHaveBeenCalled();
+      expect(event.defaultPrevented).toBe(false);
+      expect(reached).toBe(true);
+    },
+  );
 
   it("another key in the open dialog's field is left alone", async () => {
     const table = mount();

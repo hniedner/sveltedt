@@ -30,7 +30,7 @@ async function tabToToggle(page: Page, browserName: string): Promise<void> {
   await expectHidden(page);
 }
 
-// @spec("PANEL-01", "1ccfb03c")
+// @spec("PANEL-01")
 test.describe("PANEL-01, Enter and Space on the toggle show and hide its panel", () => {
   for (const key of ["Enter", "Space"])
     test(`${key} shows the panel, then hides it`, async ({
@@ -49,7 +49,7 @@ test.describe("PANEL-01, Enter and Space on the toggle show and hide its panel",
     });
 });
 
-// @spec("PANEL-02", "c9e8493a")
+// @spec("PANEL-02")
 test.describe("PANEL-02, the panel's Close puts focus back on the toggle", () => {
   for (const key of ["Enter", "Space"])
     test(`${key} on Close`, async ({ page, browserName }) => {

@@ -104,7 +104,7 @@ async function openNameApplied(page: Page) {
   return opened;
 }
 
-// @spec("FILT-02", "70479fab")
+// @spec("FILT-02")
 test.describe("FILT-02, a press on a filter button opens one named dialog", () => {
   for (const [label, name] of [
     ["Name", "Name filter"],
@@ -124,7 +124,7 @@ test.describe("FILT-02, a press on a filter button opens one named dialog", () =
     });
 });
 
-// @spec("FILT-01", "1ad86d58")
+// @spec("FILT-01")
 test.describe("FILT-01, a text filter emits once typing pauses", () => {
   test("type beta; at 399 ms none", async ({ page }) => {
     const { field, at, calls } = await openName(page);
@@ -189,7 +189,7 @@ test.describe("FILT-01, a text filter emits once typing pauses", () => {
   });
 });
 
-// @spec("FILT-27", "5eb3ec59")
+// @spec("FILT-27")
 test.describe("FILT-27, Enter in a text filter's field emits at once", () => {
   test("type beta; at 100 ms Enter: one call, still one at 600 ms", async ({
     page,
@@ -211,7 +211,7 @@ test.describe("FILT-27, Enter in a text filter's field emits at once", () => {
   });
 });
 
-// @spec("FILT-28", "e81fa6c6")
+// @spec("FILT-28")
 test.describe("FILT-28, with searchOnEnter a text filter emits only on Enter", () => {
   test("type beta; at 1000 ms no call; Enter: one call", async ({ page }) => {
     const { field, at, calls } = await openName(
@@ -226,7 +226,7 @@ test.describe("FILT-28, with searchOnEnter a text filter emits only on Enter", (
   });
 });
 
-// @spec("FILT-14", "d75ab885")
+// @spec("FILT-14")
 test("FILT-14, a text filter's field has autocomplete off", async ({
   page,
 }) => {
@@ -263,7 +263,7 @@ async function typePaddedBeta(page: Page) {
   return opened;
 }
 
-// @spec("FILT-59", "b7f553dc")
+// @spec("FILT-59")
 test.describe("FILT-59, a text filter emits its text without outer white space", () => {
   test("type ' beta '; at 400 ms one call with beta", async ({ page }) => {
     await typePaddedBeta(page);
@@ -314,7 +314,7 @@ test.describe("FILT-59, a text filter emits its text without outer white space",
   });
 });
 
-// @spec("FILT-60", "74a3f411")
+// @spec("FILT-60")
 test("FILT-60, a filter field keeps typed white space when filters echoes the trimmed text", async ({
   page,
 }) => {
@@ -337,7 +337,7 @@ async function sentBetax(page: Page) {
   return opened;
 }
 
-// @spec("FILT-37", "d417b14c")
+// @spec("FILT-37")
 test.describe("FILT-37, a text filter's field takes the applied text and keeps its own until it is sent", () => {
   test("beta applied; open the dialog: reads beta", async ({ page }) => {
     const { field } = await openName(page, undefined, {
@@ -391,7 +391,7 @@ test.describe("FILT-37, a text filter's field takes the applied text and keeps i
   });
 });
 
-// @spec("FILT-05", "98b7be79")
+// @spec("FILT-05")
 test("FILT-05, a text filter's field keeps newer typing when filters changes", async ({
   page,
 }) => {
@@ -415,7 +415,7 @@ test("FILT-05, a text filter's field keeps newer typing when filters changes", a
   ]);
 });
 
-// @spec("FILT-13", "69cb5f4e")
+// @spec("FILT-13")
 test.describe("FILT-13, under searchOnEnter a text filter's field says Press Enter to apply", () => {
   test("searchOnEnter true: the description contains the hint", async ({
     page,
@@ -488,7 +488,7 @@ async function put(page: Page, field: Locator, entry: Entry) {
   );
 }
 
-// @spec("FILT-03", "c2636ac6")
+// @spec("FILT-03")
 test.describe("FILT-03, a text filter emits nothing for text it refuses after trimming", () => {
   for (const entry of REFUSED)
     test(`${entry.title}: at 400 ms and on Enter no call`, async ({ page }) => {
@@ -551,7 +551,7 @@ const REASONS: Alerting[] = [
   { title: "paste beta, U+0009: none", pasted: "beta\t", alerts: [] },
 ];
 
-// @spec("FILT-15", "b19335cf")
+// @spec("FILT-15")
 test.describe("FILT-15, refused filter text is marked invalid with one alert per reason", () => {
   for (const row of REASONS)
     test(row.title, async ({ page }) => {
@@ -588,7 +588,7 @@ test.describe("FILT-15, refused filter text is marked invalid with one alert per
     });
 });
 
-// @spec("FILT-16", "4e99d60e")
+// @spec("FILT-16")
 test.describe("FILT-16, a key that makes the filter text valid removes the mark and alerts", () => {
   const rows: (Entry & { reads: string; sent: string })[] = [
     {
@@ -639,7 +639,7 @@ test.describe("FILT-16, a key that makes the filter text valid removes the mark 
     });
 });
 
-// @spec("FILT-17", "4a8b17f8")
+// @spec("FILT-17")
 test.describe("FILT-17, a categorical filter offers its options as checkboxes that show the selection `filters` holds", () => {
   const selected = (...values: string[]) => ({
     status: { kind: "categorical", selected: values },
@@ -713,7 +713,7 @@ const statusCall = (selected: string[]) => ({
   state: { kind: "categorical", selected },
 });
 
-// @spec("FILT-04", "fe910161")
+// @spec("FILT-04")
 test.describe("FILT-04, each toggle of a categorical option emits the next selection at once", () => {
   const rows = [
     { before: [], press: "Inactive", after: ["inactive"] },
@@ -737,7 +737,7 @@ test.describe("FILT-04, each toggle of a categorical option emits the next selec
     });
 });
 
-// @spec("FILT-53", "ebf9eefe")
+// @spec("FILT-53")
 test.describe("FILT-53, a categorical filter with emptyOption offers one more option last, whose value is empty", () => {
   const names = ["Active", "Inactive", "(empty)"];
   const rows = [
@@ -859,7 +859,7 @@ async function play(page: Page, steps: Step[]) {
   return opened;
 }
 
-// @spec("FILT-61", "a95a98bf")
+// @spec("FILT-61")
 test.describe("FILT-61, a press toggles within the selection the last waiting press emitted", () => {
   const rows: { steps: Step[]; calls: string[][] }[] = [
     { steps: ["Active", "Inactive"], calls: [[a, i], [a]] },
@@ -896,7 +896,7 @@ test.describe("FILT-61, a press toggles within the selection the last waiting pr
     });
 });
 
-// @spec("FILT-62", "d37be37d")
+// @spec("FILT-62")
 test.describe("FILT-62, the boxes show the selection the last waiting press emitted", () => {
   const rows: { steps: Step[]; checked: string[] }[] = [
     { steps: ["Active"], checked: ["Active", "Inactive"] },

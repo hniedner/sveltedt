@@ -1330,21 +1330,20 @@ and spread attributes are not mutated, and markup takes no disable comment.
 mutated attribute expressions; (c) each `{@render}` call site and `bind:this` has a component test whose named break
 (drop or swap the argument) is applied once at review and recorded; (d) every markup expression has a component test
 that kills its mutants; (e) class strings in `.ts` are either asserted by a component test or marked with a disable
-comment naming the real-browser test that proves the style, reviewed. Everything Stryker mutates is gated at break 100
-at step boundaries. The gate wrapper refuses a gated file with 0 mutants and any `allowEmpty` setting, because both pass
-silently (MEASURED), and fails as *could not check* when a file's mutant count falls below its recorded count (a Stryker
-or Svelte upgrade can drop mutants silently, INFERRED). An equivalent mutant is recorded with its reason on the same
-line and reviewed. Real-browser tests stay outside mutation (the Vitest runner has no browser mode, READ by that probe).
+comment naming the real-browser test that proves the style, reviewed. Stryker mutates the whole library weekly and
+before each release; the run gates no pull request, and its survived or uncovered mutants are filed in one issue, each
+killed by a test or recorded as equivalent with its reason and reviewed (owner, 2026-12-01: a per-change mutation gate
+cost a wrapper and a CI job for findings a weekly run gives a few days later). Real-browser tests stay outside mutation (the Vitest runner has no browser mode, READ by that probe).
 
-- **Reason:** A test that cannot fail proves nothing; "break 100" claims only what is mutated.
+- **Reason:** A test that cannot fail proves nothing; the survivors' issue claims only what is mutated.
 - **Priority:** must
 
 #### PRD-G3
 
-One local command, `pnpm gate`, runs format, lint, types, all tests (real-browser tests in Chromium only), coverage,
-mutation at step boundaries, trace, size, API report, docs test and the secret scan. CI (GitHub Actions on every pull
-request and on main, required by the main ruleset) runs the same except the private word scan, with real-browser tests
-in Chromium, Firefox and WebKit.
+One local command, `pnpm gate`, runs format, lint, types, all tests (real-browser tests in Chromium, Firefox and
+WebKit), coverage and trace; the size, API report and docs test checks join it when they are built (PRD-P2 to P5,
+PRD-K1, PRD-D2). CI (GitHub Actions on every pull request and on main, required by the main ruleset) runs the same
+plus the secret scan and the commit-header check; mutation runs weekly and before a release (PRD-G2).
 
 - **Reason:** The gate record that counts is the one GitHub writes.
 - **Priority:** must
@@ -1584,24 +1583,24 @@ and, in tabs, the component code, the server handler and the last request and re
 
 #### PRD-W11
 
-Request and answer fixtures, recorded once over PRD-W3's synthetic dataset from five DataTables server-side backends:
+Request and answer fixtures, recorded once over PRD-W3's synthetic dataset from four DataTables server-side backends:
 `yajra/laravel-datatables-oracle` (PHP), the `ssp.class.php` helper of DataTables' server-side examples (PHP),
-django-rest-framework-datatables (Python), DataTables.AspNet (.NET) and spring-data-jpa-datatables (Java). Each fixture
+django-rest-framework-datatables (Python) and spring-data-jpa-datatables (Java). Each fixture
 set states its backend, the backend's version and licence, and the one pinned DataTables client whose requests every set
 records (2.3 or later, named in the fixture sets, in the protocol form the connection helper covers; a new client pin or
 a new backend version is a new recording; requests of 1.x clients, which lack `order[i][name]`, are not recorded), and
 holds, per backend: a first page, a sort, a column search, a global search value as the client sends it, an error answer
 as the body the backend returns together with its HTTP status, and the answer fields that backend adds; the request as
 sent (query string, form body, or the dotted or JSON form a backend needs) and the answer body as returned, with no
-headers, hosts or paths; each with its backend's licence notice (MIT for four, Apache-2.0 for
-spring-data-jpa-datatables); checked in after the synthetic-shape check and the word scan; contract tests run the
+headers, hosts or paths; each with its backend's licence notice (MIT for three, Apache-2.0 for
+spring-data-jpa-datatables); checked in after the synthetic-shape check; contract tests run the
 helper's request serialiser and answer mapper against every set.
 
-- **Reason:** The switch is proven against what real backends send and expect, not against our own endpoint. The five
+- **Reason:** The switch is proven against what real backends send and expect, not against our own endpoint. The four
   cover the most used backend (the Packagist package `yajra/laravel-datatables-oracle`, about 1.27 million installs a
-  month), the reference helper, a Python package with 153,612 downloads a month (pypistats), a .NET package archived
-  since 2024-01-08, and the one backend that reads only dotted names or a JSON body (registry figures, licences and the
-  archived state FETCHED 2026-11-18).
+  month), the reference helper, a Python package with 153,612 downloads a month (pypistats), and the one backend that
+  reads only dotted names or a JSON body (registry figures and licences FETCHED 2026-11-18). DataTables.AspNet (.NET),
+  archived since 2024-01-08, was dropped on 2026-12-01: a recording of it gives no future signal (owner).
 - **Priority:** must
 
 **Later:** (PRD-X1, header drag to reorder, moved into 1.0 by the owner: B11 b); PRD-X2 fit width to content; PRD-X3 columns sticky at the inline end;
@@ -1667,8 +1666,8 @@ module runs in the browser, since Pages has no server.
 1. Every must is met and traces to statements whose tests ran and passed in every engine they name; the trace check is
    green; no skipped test and no open check result (rule 4.0).
 2. Q1-Q7 are answered and in the spec.
-3. `pnpm gate` and CI green at the release commit: G1 coverage, G2 mutation, P2-P5 budgets, K1 API report
-   reviewed, K2 checks, D2 docs test.
+3. `pnpm gate` and CI green at the release commit: G1 coverage, P2-P5 budgets, K1 API report reviewed, K2 checks, D2
+   docs test; the G2 mutation run on the release commit leaves no survivor without a recorded reason.
 4. Section 4.3 holds: AX 0 serious or critical, and S1 holds on every page of the site and the consumer project, in
    Chromium, Firefox and WebKit.
 5. The CI-driven screen-reader runs of PRD-A5 are green on the release commit, and the one hand listening before 1.0
@@ -1698,7 +1697,7 @@ The first app starts on 1.0; production use by it is not a criterion.
 
 After 0.1.0, one feature group per 0.x minor: the local data source (0.2), then the column chooser, reorder and
 resize, then selection and child rows, then the sticky layout, then the performance and memory budgets, the
-five-backend recordings and the full migration guide. Section 6 stays the bar for 1.0.
+four-backend recordings and the full migration guide. Section 6 stays the bar for 1.0.
 
 For A5 in 0.1.0: if the CI-driven screen-reader runs of #179 and #180 are not reliable by then, 0.1.0 ships with the
 statement "verified by automated checks in Chromium, Firefox and WebKit; screen-reader runs not yet done".

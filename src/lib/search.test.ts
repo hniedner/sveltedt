@@ -67,7 +67,7 @@ function mount(extra: Partial<DataTableProps<Item>> = {}) {
   };
 }
 
-// @spec("FILT-40", "1c536137")
+// @spec("FILT-40")
 describe("FILT-40", () => {
   it("shows one field named Search with autocomplete off while onsearch is given", () => {
     render(DataTable<Item>, props());
@@ -88,7 +88,7 @@ describe("FILT-40", () => {
   });
 });
 
-// @spec("FILT-41", "261b6b17")
+// @spec("FILT-41")
 describe("FILT-41", () => {
   it("emits once at 400 ms of typing pause, not at 399 ms", async () => {
     const table = mount();
@@ -153,7 +153,7 @@ describe("FILT-41", () => {
   });
 });
 
-// @spec("FILT-44", "343d3f01")
+// @spec("FILT-44")
 describe("FILT-44", () => {
   it("shows the applied search at the mount", () => {
     expect(mount({ search: "beta" }).field.value).toBe("beta");
@@ -195,7 +195,7 @@ describe("FILT-44", () => {
   });
 });
 
-// @spec("FILT-49", "5e8bc62f")
+// @spec("FILT-49")
 describe("FILT-49", () => {
   it("keeps newer typing when the search changes to the text emitted before it", async () => {
     const table = mount();
@@ -223,7 +223,7 @@ describe("FILT-49", () => {
   });
 });
 
-// @spec("FILT-57", "414c7cd1")
+// @spec("FILT-57")
 describe("FILT-57", () => {
   it("emits the typed text without its outer spaces", async () => {
     const table = mount();
@@ -269,7 +269,7 @@ describe("FILT-57", () => {
   });
 });
 
-// @spec("FILT-58", "cce56526")
+// @spec("FILT-58")
 describe("FILT-58", () => {
   it("keeps the typed spaces when search becomes the trimmed text", async () => {
     const table = mount();
@@ -285,7 +285,7 @@ describe("FILT-58", () => {
   });
 });
 
-// @spec("FILT-42", "902c2e39")
+// @spec("FILT-42")
 describe("FILT-42", () => {
   const refused: [string, string, Partial<DataTableProps<Item>>?][] = [
     ["a control character U+0001", "a\u0001"],
@@ -338,7 +338,7 @@ function described(field: HTMLElement): string[] {
     .map((id) => document.getElementById(id)?.textContent ?? "");
 }
 
-// @spec("FILT-48", "b1827535")
+// @spec("FILT-48")
 describe("FILT-48", () => {
   it.each([
     ["a control character", "a\u0001", {}, [HIDDEN]],
@@ -407,7 +407,7 @@ describe("FILT-48", () => {
   });
 });
 
-// @spec("FILT-43", "d9a4df9f")
+// @spec("FILT-43")
 describe("FILT-43", () => {
   it.each([
     [true, ["Press Enter to apply."]],
@@ -428,7 +428,7 @@ describe("FILT-43", () => {
   });
 });
 
-// @spec("FILT-55", "acbb139a")
+// @spec("FILT-55")
 describe("FILT-55", () => {
   // The four words of the search in another language, each shown by the statement of its row
   const foreign: Pick<
@@ -481,7 +481,7 @@ const withFilter = (extra: Partial<DataTableProps<Item>> = {}) => ({
   ...extra,
 });
 
-// @spec("FILT-46", "0011d453")
+// @spec("FILT-46")
 describe("FILT-46", () => {
   it("leaves the field's text and calls only onclearfilters", async () => {
     const onclearfilters = vi.fn();
@@ -495,7 +495,7 @@ describe("FILT-46", () => {
   });
 });
 
-// @spec("FILT-54", "ee45db73")
+// @spec("FILT-54")
 describe("FILT-54", () => {
   it("leaves the field's text until search changes", async () => {
     const onreset = vi.fn();
@@ -509,7 +509,7 @@ describe("FILT-54", () => {
   });
 });
 
-// @spec("FILT-45", "263812a7")
+// @spec("FILT-45")
 describe("FILT-45", () => {
   it("puts the field after the actions and before the badges, the panels and the region", () => {
     const { container } = render(CriteriaTable, {

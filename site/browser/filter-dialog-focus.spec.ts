@@ -19,7 +19,7 @@ const nameButton = (page: Page) =>
 const statusButton = (page: Page) =>
   page.getByRole("button", { name: "Filter Status", exact: true });
 
-// @spec("FILT-11", "51ab9329")
+// @spec("FILT-11")
 test.describe("FILT-11, a filter button's aria-expanded is true exactly while its dialog is open", () => {
   const rows: {
     title: string;
@@ -68,7 +68,9 @@ test.describe("FILT-11, a filter button's aria-expanded is true exactly while it
     });
 });
 
-// @spec("FILT-12", "718bce7a")
+// The statement's third row, "Filter Kind" focusing "Find Kind options", waits for the find field (FILT-52), which
+// adds the Kind column to this page
+// @spec("FILT-12")
 test.describe("FILT-12, opening a filter dialog moves focus to its first field", () => {
   const rows = [
     {
@@ -89,7 +91,7 @@ test.describe("FILT-12, opening a filter dialog moves focus to its first field",
     });
 });
 
-// @spec("FILT-07", "6554ae1c")
+// @spec("FILT-07")
 test("FILT-07, Escape in an open filter dialog closes it and returns focus to its filter button", async ({
   page,
 }) => {
@@ -104,7 +106,7 @@ test("FILT-07, Escape in an open filter dialog closes it and returns focus to it
   await expect(nameButton(page)).toBeFocused();
 });
 
-// @spec("FILT-36", "e86db6c9")
+// @spec("FILT-36")
 test.describe("FILT-36, an Escape that closes a filter dialog does not reach the application's keydown listener", () => {
   const rows: {
     title: string;
@@ -165,6 +167,24 @@ test.describe("FILT-36, an Escape that closes a filter dialog does not reach the
       counted: 1,
     },
   ];
+  // Beyond the table: a press on the dialog's own edge, which no engine gives to a field, so in every engine focus stays
+  // in the dialog only by its tabindex (the checkbox row shows that only where a pressed checkbox takes no focus)
+  test('after a mouse press on the edge of "Status filter"', async ({
+    page,
+  }) => {
+    await page.goto("/filter-dialog.html");
+    await statusButton(page).click();
+    await page
+      .getByRole("dialog", { name: "Status filter", exact: true })
+      .click({ position: { x: 1, y: 1 } });
+    await expect(
+      openDialogs(page),
+      "could not check: the dialog is not open",
+    ).toHaveCount(1);
+    await page.keyboard.press("Escape");
+    await expect(openDialogs(page)).toHaveCount(0);
+    expect(await escapes(page)).toBe(0);
+  });
   for (const row of rows)
     test(row.title, async ({ page, browserName }) => {
       await page.goto("/filter-dialog.html");
@@ -188,7 +208,7 @@ async function openName(page: Page) {
   ).toBeFocused();
 }
 
-// @spec("FILT-20", "2784e59c")
+// @spec("FILT-20")
 test("FILT-20, Tab out of an open filter dialog closes it and leaves focus where Tab put it", async ({
   page,
   browserName,
@@ -200,7 +220,7 @@ test("FILT-20, Tab out of an open filter dialog closes it and leaves focus where
   await expect(statusButton(page)).toBeFocused();
 });
 
-// @spec("FILT-21", "ed49d053")
+// @spec("FILT-21")
 test("FILT-21, Shift+Tab from a dialog's first field to its own filter button keeps the dialog open", async ({
   page,
   browserName,
@@ -214,7 +234,7 @@ test("FILT-21, Shift+Tab from a dialog's first field to its own filter button ke
   ).toHaveCount(1);
 });
 
-// @spec("FILT-35", "c3f53fb5")
+// @spec("FILT-35")
 test.describe("FILT-35, closing a filter dialog emits nothing for text typed and not yet emitted", () => {
   const START = new Date("2026-01-01T00:00:00Z");
   const rows: {
@@ -256,7 +276,7 @@ test.describe("FILT-35, closing a filter dialog emits nothing for text typed and
     });
 });
 
-// @spec("FILT-34", "d5d962f5")
+// @spec("FILT-34")
 test.describe("FILT-34, the open filter dialog is shown whole, also where the region clips its content", () => {
   test.use({ viewport: { width: 1280, height: 800 } });
   test("a region 20 px tall that scrolls, 20 rows; press Filter Name", async ({
@@ -304,7 +324,7 @@ test.describe("FILT-34, the open filter dialog is shown whole, also where the re
   });
 });
 
-// @spec("FILT-06", "b039aaa0")
+// @spec("FILT-06")
 test("FILT-06, opening a filter dialog closes any other open filter dialog", async ({
   page,
 }) => {
@@ -315,7 +335,7 @@ test("FILT-06, opening a filter dialog closes any other open filter dialog", asy
   await expect(openDialogs(page)).toHaveAccessibleName("Status filter");
 });
 
-// @spec("FILT-19", "d86f7466")
+// @spec("FILT-19")
 test.describe("FILT-19, a press outside an open filter dialog closes it and acts as a press on what it hits", () => {
   const rows: {
     pressOn: string;

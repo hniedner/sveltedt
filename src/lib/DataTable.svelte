@@ -185,8 +185,10 @@
     {#if cancel}<button
         bind:this={cancelButton}
         type="button"
-        onclick={() => cancel()}>{words.cancel}</button
-      >{/if}
+        onclick={() => cancel()}
+      >
+        {words.cancel}
+      </button>{/if}
     {#if view.shown && fault === null}<div
         class="sdt-progress"
         data-sdt-progress
@@ -212,11 +214,11 @@
         aria-busy={busy || status === "loading"}
         onblur={(event) => event.currentTarget.removeAttribute("tabindex")}
       >
-        <caption class="sdt-caption"
-          >{caption}{#if columns.some((column) => column.sortable)}{SPACE}<span
-              >{words.sortableHint}</span
-            >{/if}</caption
-        >
+        <caption class="sdt-caption">
+          {caption}{#if columns.some((column) => column.sortable)}{SPACE}<span>
+              {words.sortableHint}
+            </span>{/if}
+        </caption>
         <thead>
           <tr class="sdt-head-row">
             {#each columns as column, index (column.id)}
@@ -241,27 +243,26 @@
           <!-- STATE-20: stopped shows one spanning cell and no rows; loading and failed leave the body empty and
              show their message outside the table (STATE-01, STATE-02, STATE-06, STATE-07) -->
           {#if status === "stopped"}
-            <tr
-              ><td class="sdt-cell" colspan={columns.length}>{words.stopped}</td
-              ></tr
-            >
+            <tr>
+              <td class="sdt-cell" colspan={columns.length}>{words.stopped}</td>
+            </tr>
           {:else if status === "ready"}
             {#each rows as row (getRowId({ row }))}
               <tr class="sdt-row">
                 {#each columns as column (column.id)}
-                  <td class="sdt-cell"
-                    >{#if typeof column.cell === "function"}{@render column.cell(
+                  <td class="sdt-cell">
+                    {#if typeof column.cell === "function"}{@render column.cell(
                         { row, column },
-                      )}{:else}{textOf(column, row)}{/if}</td
-                  >
+                      )}{:else}{textOf(column, row)}{/if}
+                  </td>
                 {/each}
               </tr>
             {:else}
-              <tr
-                ><td class="sdt-cell sdt-empty" colspan={columns.length}>
-                  {words.empty}</td
-                ></tr
-              >
+              <tr>
+                <td class="sdt-cell sdt-empty" colspan={columns.length}>
+                  {words.empty}
+                </td>
+              </tr>
             {/each}
           {/if}
         </tbody>
@@ -270,15 +271,17 @@
     {#if retry}<button
         bind:this={retryButton}
         type="button"
-        onclick={() => retry()}>{words.retry}</button
-      >{/if}
+        onclick={() => retry()}
+      >
+        {words.retry}
+      </button>{/if}
     <!-- The sort buttons' descriptions, outside the table so they are no header text -->
     <div hidden>
       {#each columns as column, index (column.id)}
         {#if column.sortable}
-          <span id={`${uid}-sort-${index}`}
-            >{words.sortDescription(sortState(order, column.id))}</span
-          >
+          <span id={`${uid}-sort-${index}`}>
+            {words.sortDescription(sortState(order, column.id))}
+          </span>
         {/if}
       {/each}
     </div>

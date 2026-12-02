@@ -18,8 +18,7 @@
 
 - **Statement form.** Each statement is one observable behaviour: an id, one MUST or MUST NOT sentence, an example
   (or an example table: the test runs every row), the reason, the test layer and a `Traces:` line naming the
-  requirements of `docs/PRD.md` it serves. It says what happens, never how. Each test carries its statement's id and
-  a hash of the statement text.
+  requirements of `docs/PRD.md` it serves. It says what happens, never how. Each test carries its statement's id.
 - **Before its test.** A statement may land before the test that proves it; what an untested statement blocks is
   the method's rule (section 2, step 7).
 - **Queries.** A test finds elements by role, accessible name and visible text, may read the tag, the ARIA and HTML

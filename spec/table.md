@@ -20,8 +20,7 @@ to the consumer as one callback (stated with the statements that add user action
 
 - **Statement form.** Each statement is one observable behaviour: an id, one MUST or MUST NOT sentence, an example
   (or an example table: the test runs every row), the reason, the test layer and a `Traces:` line naming the
-  requirements of `docs/PRD.md` it serves. It says what happens, never how. Each test carries its statement's id and
-  a hash of the statement text.
+  requirements of `docs/PRD.md` it serves. It says what happens, never how. Each test carries its statement's id.
 - **Test layers.**
   - **component**: the component mounted in a simulated DOM.
   - **real browser**: the component mounted on a test-site page in a real engine, in Chromium, Firefox and WebKit

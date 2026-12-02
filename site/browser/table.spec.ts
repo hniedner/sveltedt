@@ -98,7 +98,7 @@ async function expectNoStop(page: Page, browserName: string): Promise<void> {
   expect(await tabFromExport(page, browserName)).toBe("After the table");
 }
 
-// @spec("A11Y-12", "00a0cf42")
+// @spec("A11Y-12")
 test.describe("A11Y-12, the region is in the Tab order exactly while its content overflows", () => {
   test("3 short columns in 1280 px: no", async ({ page, browserName }) => {
     await start(page, 1280);
@@ -178,7 +178,7 @@ const pressUntil =
     return reached(position);
   };
 
-// @spec("A11Y-08", "c33a1c9f")
+// @spec("A11Y-08")
 test("A11Y-08: the arrow keys scroll the focused region sideways", async ({
   page,
   browserName,
@@ -205,7 +205,7 @@ test("A11Y-08: the arrow keys scroll the focused region sideways", async ({
     .toBe(true);
 });
 
-// @spec("A11Y-07", "17996113")
+// @spec("A11Y-07")
 test("A11Y-07: the region shows a visible focus indicator when focused by keyboard", async ({
   page,
   browserName,
@@ -218,7 +218,7 @@ test("A11Y-07: the region shows a visible focus indicator when focused by keyboa
   await expectRing(region(page), unfocused);
 });
 
-// @spec("A11Y-13", "ee07066b")
+// @spec("A11Y-13")
 test("A11Y-13: the caption is hidden visually and still names the table", async ({
   page,
 }) => {
@@ -257,7 +257,7 @@ async function startVisible(page: Page) {
   return before;
 }
 
-// @spec("A11Y-16", "1044412e")
+// @spec("A11Y-16")
 test.describe("A11Y-16, hovering or focusing makes nothing appear", () => {
   async function hoverAll(page: Page, cells: Locator): Promise<void> {
     const before = await startVisible(page);
@@ -302,7 +302,7 @@ test.describe("A11Y-16, hovering or focusing makes nothing appear", () => {
   });
 });
 
-// @spec("A11Y-10", "0681da42")
+// @spec("A11Y-10")
 test.describe("A11Y-10, the Tab order follows the reading order", () => {
   // The table fits, so the region is no stop (A11Y-12 proves where it sits when it is). Tab on from the start of the page,
   // which must have focus on the body
@@ -348,7 +348,7 @@ test.describe("A11Y-10, the Tab order follows the reading order", () => {
   });
 });
 
-// @spec("EXP-05", "989838dd")
+// @spec("EXP-05")
 test.describe("EXP-05, a block in the panels snippet is as wide as the region and lies above it", () => {
   const box = async (locator: Locator) => {
     const found = await locator.boundingBox();

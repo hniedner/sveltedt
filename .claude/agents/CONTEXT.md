@@ -10,8 +10,8 @@ and `docs/engineering/gates.md` (how each check works). Where this page and the 
    a reason and an example; every statement traces to a requirement (section 2, steps 0-3).
 3. Outside-in, test first: the acceptance test at the outermost layer that can prove the statement, shown red for
    the right reason, then TDD inward; one statement is one commit (section 2, steps 4-6).
-4. At least 95 % of changed lines covered, without padding; every test must be able to fail; mutation testing at
-   step boundaries (section 4).
+4. At least 95 % of changed lines covered, without padding; every test must be able to fail; the weekly
+   mutation run's survivors are killed (section 4).
 5. No check may pass without having checked: "could not check" blocks like a finding (section 6).
 6. KISS and DRY are review checks: no setting, abstraction or dependency without a statement that asks for it
    (section 5).

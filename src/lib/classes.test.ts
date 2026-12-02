@@ -45,7 +45,7 @@ const SEVEN = [
   "sdt-pager",
 ];
 
-// @spec("THEME-09", "f89d6c59")
+// @spec("THEME-09")
 describe("THEME-09", () => {
   const rowsOfTable = [
     ["status 'ready', 3 rows, 2 columns", {}, [1, 1, 1, 2, 3, 6, 0]],
@@ -106,7 +106,7 @@ describe("THEME-09", () => {
   });
 });
 
-// @spec("THEME-48", "bf7e32c1")
+// @spec("THEME-48")
 describe("THEME-48", () => {
   const FOUR = ["sdt-region", "sdt-caption", "sdt-sr-only", "sdt-empty"];
 
@@ -130,7 +130,7 @@ describe("THEME-48", () => {
   });
 });
 
-// @spec("THEME-49", "c62d237e")
+// @spec("THEME-49")
 describe("THEME-49", () => {
   it("puts sdt-cell on the one cell that holds the stopped message", () => {
     render(SnippetsTable, { ...base, rows: rows(2), status: "stopped" });

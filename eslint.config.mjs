@@ -25,17 +25,14 @@ const shared = {
   "no-implied-eval": "error",
   "no-new-func": "error",
 };
-// No inline configuration: a comment cannot switch a rule off (the lint canary plants one).
+// No inline configuration: a comment cannot switch a rule off.
 const linterOptions = {
   noInlineConfig: true,
   reportUnusedDisableDirectives: "error",
 };
 
 // What to write instead, shared by the bans below: every ban message names it (the reader is often a coding agent).
-// Each text holds in a library component, a site component and a script.
-// A text must not contain the text part of a no-restricted-syntax key of LINT_CANARY_RULES (scripts/check-repo.ts), or
-// one ban's message would satisfy another ban's canary; nothing checks this, review does. The markup bans fire only in
-// components.
+// Each text holds in a library component, a site component and a script. The markup bans fire only in components.
 const asText =
   "set textContent, or write the value as text in markup ({value})";
 const element =
@@ -191,6 +188,21 @@ const internal = (regex, message) => [
 ];
 
 export default [
+  // What the builds, the test run and Stryker write; and the consumer project's own code, linted in its own install
+  // (CON-09)
+  {
+    ignores: [
+      "site/dist/**",
+      "dist/**",
+      "reports/**",
+      "coverage/**",
+      "test-results/**",
+      ".svelte-kit/**",
+      ".stryker-tmp/**",
+      "consumer/build/**",
+      "consumer/src/**",
+    ],
+  },
   js.configs.recommended,
   {
     files: ["**/*.mjs", "**/*.js"],
@@ -210,14 +222,8 @@ export default [
   {
     files: ["**/*.ts", "**/*.svelte"],
     languageOptions: {
-      // The planted canaries sit outside tsconfig.json (relative to this file); they get a default project.
       parserOptions: {
-        projectService: {
-          allowDefaultProject: [
-            "scripts/canaries/*/*.ts",
-            "scripts/canaries/*/*.svelte",
-          ],
-        },
+        projectService: true,
         extraFileExtensions: [".svelte"],
       },
     },
@@ -257,7 +263,7 @@ export default [
   },
   {
     // Library code (src/lib outside its test files) keeps cyclomatic complexity at 5 or less (#278, the owner's
-    // decision); scripts, the test site and tests keep the 20 above. The lint step expects both (scripts/check-repo.ts).
+    // decision); scripts, the test site and tests keep the 20 above.
     files: ["src/lib/**"],
     ignores: ["**/*.test.ts"],
     rules: { complexity: ["error", 5] },
@@ -274,6 +280,11 @@ export default [
     rules: {
       // An HTML comment (<!-- eslint-disable -->) would switch rules off despite noInlineConfig (measured).
       "svelte/comment-directive": "off",
+      // svelte-check type-checks only a script with lang="ts", so every component has one (measured, svelte-check 4.7.8)
+      "svelte/block-lang": [
+        "error",
+        { enforceScriptPresent: true, script: "ts" },
+      ],
       "no-restricted-syntax": ["error", ...scriptBans, ...markupBans],
     },
   },
@@ -292,8 +303,7 @@ export default [
     },
   },
   // Vitest's rules fire on test calls imported from "vitest" or used as globals; calls imported from node:test
-  // (scripts/) are left alone. Not scoped by path: a block for test files only would give them a configuration
-  // canary.ts does not prove, which the lint step's self-proof refuses; the rules are silent where no Vitest test is.
+  // (scripts/) are left alone. Not scoped by path: the rules are silent where no Vitest test is.
   {
     files: ["**/*.ts"],
     plugins: { vitest },
@@ -310,8 +320,7 @@ export default [
   },
   {
     // The one exception (#213): inProduction mocks esm-env's DEV, which vi.stubEnv does not flip (measured); vi.mock
-    // stays banned here. The rule reads the method, not the module: review keeps vi.doMock here to esm-env. Not a rule
-    // the canaries prove, so the lint step's comparison does not see this block.
+    // stays banned here. The rule reads the method, not the module: review keeps vi.doMock here to esm-env.
     files: ["test/console-spy.ts"],
     rules: {
       "vitest/no-restricted-vi-methods": ["error", { mock: moduleMocks.mock }],

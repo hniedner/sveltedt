@@ -361,7 +361,7 @@ export function packed(
   root: string,
   dir: string,
 ): { contents: Contents; tgz: string } | string {
-  // A private copy of what the package is built from: runs at once (selftest runs the test files in parallel) share
+  // A private copy of what the package is built from: runs at once (node --test runs the test files in parallel) share
   // no dist/, and nothing is written into the repository
   const pkg = join(dir, "pkg");
   for (const f of [

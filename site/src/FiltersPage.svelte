@@ -34,8 +34,9 @@
   const nothing = (): void => undefined;
 </script>
 
-{#snippet open({ row }: { row: Item })}<a href={`#${row.id}`}>Open {row.name}</a
-  >{/snippet}
+{#snippet open({ row }: { row: Item })}<a href={`#${row.id}`}>
+    Open {row.name}
+  </a>{/snippet}
 
 <main>
   <h1>Filters</h1>

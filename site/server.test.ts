@@ -48,7 +48,7 @@ async function serve(
   return { server, dist };
 }
 
-// @spec("SRV-01", "2a6879d3")
+// @spec("SRV-01")
 describe("SRV-01", () => {
   let server: Server;
   beforeAll(async () => {
@@ -85,7 +85,7 @@ describe("SRV-01", () => {
   });
 });
 
-// @spec("SRV-04", "4c9f2a74")
+// @spec("SRV-04")
 describe("SRV-04", () => {
   // Each row's link, its target written relative to the link, planted before its own server starts
   const symbolic = (link: string, target: string) => (dist: string) =>
@@ -148,7 +148,7 @@ describe("SRV-04", () => {
   );
 });
 
-// @spec("SRV-03", "65a24eb7")
+// @spec("SRV-03")
 describe("SRV-03", () => {
   const kinds = [
     ["index.html", "text/html; charset=utf-8"],
@@ -170,7 +170,7 @@ describe("SRV-03", () => {
 
 const STRICT = "default-src 'self'; script-src 'self'; style-src 'self'";
 
-// @spec("SRV-02", "e2b280d6")
+// @spec("SRV-02")
 describe("SRV-02", () => {
   let server: Server;
   beforeAll(async () => {
@@ -224,7 +224,7 @@ const FIXED = "07 03 15 01 20 11 05 18 09 13 02 17 06 14 10 19 04 12 16 08"
 const rowsOf = (ids: string[]) =>
   ids.map((id) => ({ id, name: `Order ${id.slice(1)}` }));
 
-// @spec("API-01", "70b6d18c")
+// @spec("API-01")
 describe("API-01", () => {
   let server: Server;
   beforeAll(async () => {
@@ -257,7 +257,7 @@ describe("API-01", () => {
   );
 });
 
-// @spec("API-02", "6212b706")
+// @spec("API-02")
 describe("API-02", () => {
   let server: Server;
   beforeAll(async () => {
@@ -276,7 +276,7 @@ describe("API-02", () => {
 
 const ASC = FIXED.toSorted();
 
-// @spec("API-03", "57953d80")
+// @spec("API-03")
 describe("API-03", () => {
   let server: Server;
   beforeAll(async () => {
@@ -328,7 +328,7 @@ describe("API-03", () => {
   });
 });
 
-// @spec("API-04", "c0ffa84c")
+// @spec("API-04")
 describe("API-04", () => {
   let server: Server;
   beforeAll(async () => {
@@ -389,7 +389,7 @@ describe("API-04", () => {
   });
 });
 
-// @spec("API-05", "808081f5")
+// @spec("API-05")
 describe("API-05", () => {
   let server: Server;
   beforeAll(async () => {

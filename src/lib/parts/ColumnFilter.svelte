@@ -57,10 +57,13 @@
   let button: HTMLButtonElement;
   let dialog: HTMLElement;
   // Escape in the open dialog, or on its button, closes it and gives focus back to the button (FILT-07); the key goes
-  // no further, so an application's own Escape listener never acts on a press that only closed the dialog (FILT-36).
-  // While the dialog is closed the key is left to the page
+  // no further, so an application's Escape listener on `document` or `window` never acts on a press that only closed
+  // the dialog (FILT-36). While the dialog is closed the key is left to the page, and so is an Escape that cancels
+  // text an input method is composing (WebKit sends that keydown after the composition ended, with keyCode 229 its
+  // only mark)
   const closeOnEscape = (event: KeyboardEvent) => {
     if (!open || event.key !== "Escape") return;
+    if (event.isComposing || event.keyCode === 229) return;
     event.preventDefault();
     event.stopPropagation();
     dialog.hidePopover();
@@ -93,15 +96,17 @@
   popovertarget={dialogId}
   onkeydown={closeOnEscape}
   onfocusout={closeOnLeave}
-  ><svg
+>
+  <svg
     aria-hidden="true"
     focusable="false"
     viewBox="0 0 16 16"
     width="12"
     height="12"
-    ><path d="M1 2h14l-5.5 6.5V14l-3-1.5V8.5z" fill="currentColor" /></svg
-  ></button
->
+  >
+    <path d="M1 2h14l-5.5 6.5V14l-3-1.5V8.5z" fill="currentColor" />
+  </svg>
+</button>
 <!-- tabindex -1: a press inside the dialog that lands on no field keeps focus in it, where Escape is heard (FILT-36) -->
 <div
   bind:this={dialog}
