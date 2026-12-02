@@ -209,6 +209,30 @@ describe("FILT-01, a text filter's field in the simulated DOM", () => {
   });
 });
 
+// @spec("FILT-66")
+describe("FILT-66, the Enter that ends a composition in a text filter's field", () => {
+  it.each([
+    { engines: "Chromium and Firefox", mark: { isComposing: true } },
+    { engines: "WebKit", mark: { keyCode: 229, isComposing: false } },
+  ])(
+    "applies nothing, and the next Enter applies ($engines)",
+    async ({ mark }) => {
+      const onfilter = vi.fn();
+      const table = mount({ onfilter, searchOnEnter: true });
+      await toggle(table, 0, "open");
+      const field = fieldOf(table) as HTMLElement;
+      for (const value of ["べ", "ベ", "ベー", "ベータ"])
+        await fireEvent.input(field, { target: { value } });
+      await fireEvent.keyDown(field, { key: "Enter", ...mark });
+      expect(onfilter).not.toHaveBeenCalled();
+      await fireEvent.keyDown(field, { key: "Enter" });
+      expect(onfilter.mock.calls).toEqual([
+        [{ id: "name", state: { kind: "text", text: "ベータ" } }],
+      ]);
+    },
+  );
+});
+
 describe("FILT-17, a categorical filter's checkboxes in the simulated DOM", () => {
   const boxes = (table: { container: HTMLElement }) =>
     [...table.container.querySelectorAll<HTMLInputElement>("[popover] input")]

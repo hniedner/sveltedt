@@ -2,6 +2,7 @@
 // dialog is a popover, and an empty popover has no box, so a test counts the dialog by its role and name and never asks
 // whether it is visible.
 import { expect, test, type Locator, type Page } from "@playwright/test";
+import { paste } from "./reads.ts";
 
 type DialogWindow = Window & {
   __calls: { onfilter: unknown[] };
@@ -233,25 +234,6 @@ test("FILT-14, a text filter's field has autocomplete off", async ({
   const { field } = await openName(page);
   await expect(field).toHaveAttribute("autocomplete", "off");
 });
-
-// Puts `value` into the field with one paste from the clipboard, as a user's paste does, and checks the engine kept
-// every character. Not `insertText` or `fill`: Firefox drops U+0001 and U+007F from both. Chromium refuses a clipboard
-// write without a grant; Firefox and WebKit throw on that grant, so only Chromium gets it. Each engine keeps its own
-// clipboard in a headless run (MEASURED on macOS), but a headed run may overwrite the developer's own clipboard: run
-// headless to keep it. The per-row check at the end stays because Chromium's clipboard carries over between tests in
-// one worker, so a failed write would paste the previous test's text
-async function paste(page: Page, field: Locator, value: string) {
-  const context = page.context();
-  if (context.browser()?.browserType().name() === "chromium")
-    await context.grantPermissions(["clipboard-write"]);
-  await page.evaluate((text) => navigator.clipboard.writeText(text), value);
-  await field.focus();
-  await page.keyboard.press("ControlOrMeta+V");
-  await expect(
-    field,
-    "could not check: the engine dropped a pasted character",
-  ).toHaveValue(value);
-}
 
 // Types " beta " into Name's field and lets the pause pass: FILT-59's first row, and where FILT-60 starts. Asserts the
 // one call, with the text trimmed, and hands back what the test goes on with

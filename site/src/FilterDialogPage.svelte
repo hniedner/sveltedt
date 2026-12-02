@@ -9,10 +9,13 @@
   // The page of the real-browser filter dialog tests (spec/table.md section 11): Name with a text filter, Status and Kind
   // with categorical ones, over synthetic rows. `?delay=`, `?enter` and `?max=` set `searchDelay`, `searchOnEnter` and
   // `maxLength` at load, `?empty` gives Status and Kind `emptyOption: true`, `?kind10` gives Kind only its first ten
-  // options (FILT-52), and `?words` gives the dialog's words in German (FILT-47). A test replaces the applied filters
-  // through window.__table.set and reads every `onfilter`, `onsort` and `onclearfilter` argument from window.__calls,
-  // and `escapes`, the Escape keys an application listener on `document` received, added before the table mounts
-  // (FILT-36). `onclearfilter` drops the column's filter, as an application does (FILT-24).
+  // options (FILT-52), and `?words` gives the dialog's words in German (FILT-47). `?search` gives `onsearch`, so the
+  // search field shows (FILT-65 to FILT-68), and `?form` puts the table in a form with a text field "Note" and a submit
+  // button "Save", whose submits are counted and go nowhere (FILT-65). A test replaces the applied filters, `search`,
+  // `busy` and `status` through window.__table.set and reads every `onfilter`, `onsort`, `onclearfilter` and
+  // `onsearch` argument from window.__calls, with `submits` and `escapes`, the Escape keys an application listener on
+  // `document` received, added before the table mounts (FILT-36). `onclearfilter` drops the column's filter, as an
+  // application does (FILT-24).
   interface Item {
     id: string;
     name: string;
@@ -31,13 +34,25 @@
 
   const table = $state<{
     filters: Record<string, DataTableFilterState>;
-  }>({ filters: {} });
+    search: string;
+    busy: boolean;
+    status: "loading" | "ready";
+  }>({ filters: {}, search: "", busy: false, status: "ready" });
   const calls: {
     onfilter: unknown[];
     onsort: unknown[];
     onclearfilter: unknown[];
+    onsearch: string[];
+    submits: number;
     escapes: number;
-  } = { onfilter: [], onsort: [], onclearfilter: [], escapes: 0 };
+  } = {
+    onfilter: [],
+    onsort: [],
+    onclearfilter: [],
+    onsearch: [],
+    submits: 0,
+    escapes: 0,
+  };
   document.addEventListener("keydown", (event) => {
     if (event.key === "Escape") calls.escapes += 1;
   });
@@ -118,8 +133,7 @@
   const nothing = (): void => undefined;
 </script>
 
-<main class={[query.has("short") && "short"]}>
-  <h1>Filter dialog</h1>
+{#snippet items()}
   <DataTable
     {rows}
     {columns}
@@ -127,6 +141,9 @@
     caption="Items"
     regionLabel="Items table"
     filters={table.filters}
+    search={table.search}
+    busy={table.busy}
+    status={table.status}
     onfilter={(change) => {
       const copy: unknown = structuredClone(change);
       calls.onfilter.push(copy);
@@ -142,9 +159,30 @@
       );
     }}
     onclearfilters={nothing}
+    onsearch={query.has("search")
+      ? (text: string) => calls.onsearch.push(text)
+      : undefined}
     searchDelay={settings.searchDelay}
     searchOnEnter={settings.searchOnEnter}
     maxLength={settings.maxLength}
     messages={query.has("words") ? german : undefined}
   />
+{/snippet}
+
+<main class={[query.has("short") && "short"]}>
+  <h1>Filter dialog</h1>
+  {#if query.has("form")}
+    <form
+      onsubmit={(event) => {
+        event.preventDefault();
+        calls.submits += 1;
+      }}
+    >
+      <label>Note <input name="note" /></label>
+      {@render items()}
+      <button>Save</button>
+    </form>
+  {:else}
+    {@render items()}
+  {/if}
 </main>

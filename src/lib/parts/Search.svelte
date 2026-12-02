@@ -59,7 +59,13 @@
       .join(" ") || undefined}
     oninput={(event) => box.input(event.currentTarget.value)}
     onkeydown={(event) => {
-      if (event.key === "Enter") box.apply();
+      // Enter that ends an input method's composition confirms the characters and is left to the page (FILT-66);
+      // WebKit sends it after the composition ended, with keyCode 229 its only mark
+      if (event.key !== "Enter" || event.isComposing || event.keyCode === 229)
+        return;
+      // Enter applies the text and does not submit a form the table sits in (FILT-65)
+      event.preventDefault();
+      box.apply();
     }}
   />
   {#if searchOnEnter}<div id="{id}-hint">{words.pressEnter}</div>{/if}

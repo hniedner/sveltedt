@@ -553,3 +553,66 @@ describe("FILT-45", () => {
     ]);
   });
 });
+
+// The Enter that ends an input method's composition, as each engine marks its keydown
+const marks = [
+  { engines: "Chromium and Firefox", mark: { isComposing: true } },
+  { engines: "WebKit", mark: { keyCode: 229, isComposing: false } },
+];
+
+// @spec("FILT-66")
+describe("FILT-66", () => {
+  // An input method composes "ベータ", one input event per change, the last at 0 ms; then Enter ends the composition
+  async function compose(
+    table: ReturnType<typeof mount>,
+    mark: { isComposing?: boolean; keyCode?: number },
+  ) {
+    for (const value of ["べ", "ベ", "ベー", "ベータ"])
+      await table.paste(value);
+    // Left to the page: the input method takes it to confirm the characters
+    expect(
+      await fireEvent.keyDown(table.field, { key: "Enter", ...mark }),
+    ).toBe(true);
+  }
+
+  it.each(marks)(
+    "applies nothing under searchOnEnter ($engines)",
+    async ({ mark }) => {
+      const table = mount({ searchOnEnter: true });
+      await compose(table, mark);
+      await table.at(1000);
+      expect(table.onsearch).not.toHaveBeenCalled();
+    },
+  );
+
+  it.each(marks)(
+    "applies on the next Enter under searchOnEnter ($engines)",
+    async ({ mark }) => {
+      const table = mount({ searchOnEnter: true });
+      await compose(table, mark);
+      await table.enter();
+      expect(table.onsearch.mock.calls).toEqual([["ベータ"]]);
+    },
+  );
+
+  it.each(marks)(
+    "leaves the pause to apply the text ($engines)",
+    async ({ mark }) => {
+      const table = mount();
+      await compose(table, mark);
+      await table.at(100);
+      expect(table.onsearch).not.toHaveBeenCalled();
+      await table.at(400);
+      expect(table.onsearch.mock.calls).toEqual([["ベータ"]]);
+    },
+  );
+});
+
+// No marker: FILT-65 is a real-browser statement (site/browser/search.spec.ts); this row pins its default-prevented
+// Enter in the simulated DOM, where the mutation run can see it
+describe("FILT-65 in the simulated DOM", () => {
+  it("prevents the default of Enter in the search field", async () => {
+    const table = mount();
+    expect(await fireEvent.keyDown(table.field, { key: "Enter" })).toBe(false);
+  });
+});

@@ -1,5 +1,5 @@
-// What the real-browser specs share: the key that moves focus on, A11Y-16's read, the axe run, the focus ring's read
-// and the wait for two frames.
+// What the real-browser specs share: the key that moves focus on, A11Y-16's read, the axe run, the focus ring's read,
+// the wait for two frames and a paste.
 import AxeBuilder from "@axe-core/playwright";
 import {
   expect,
@@ -130,3 +130,22 @@ export const settled = (page: Page) =>
         requestAnimationFrame(() => requestAnimationFrame(() => done())),
       ),
   );
+
+// Puts `value` into the field with one paste from the clipboard, as a user's paste does, and checks the engine kept
+// every character. Not `insertText` or `fill`: Firefox drops U+0001 and U+007F from both. Chromium refuses a clipboard
+// write without a grant; Firefox and WebKit throw on that grant, so only Chromium gets it. Each engine keeps its own
+// clipboard in a headless run (MEASURED on macOS), but a headed run may overwrite the developer's own clipboard: run
+// headless to keep it. The per-row check at the end stays because Chromium's clipboard carries over between tests in
+// one worker, so a failed write would paste the previous test's text
+export async function paste(page: Page, field: Locator, value: string) {
+  const context = page.context();
+  if (context.browser()?.browserType().name() === "chromium")
+    await context.grantPermissions(["clipboard-write"]);
+  await page.evaluate((text) => navigator.clipboard.writeText(text), value);
+  await field.focus();
+  await page.keyboard.press("ControlOrMeta+V");
+  await expect(
+    field,
+    "could not check: the engine dropped a pasted character",
+  ).toHaveValue(value);
+}
