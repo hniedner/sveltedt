@@ -5,16 +5,18 @@
     type DataTableFilterState,
   } from "@hniedner/sveltedt";
 
-  // The page of the real-browser filter dialog tests (spec/table.md section 11): Name with a text filter and Status with
-  // a categorical one, over synthetic rows. `?delay=`, `?enter` and `?max=` set `searchDelay`, `searchOnEnter` and
-  // `maxLength` at load, and `?empty` gives Status `emptyOption: true`. A test replaces the applied filters through
-  // window.__table.set and reads every `onfilter`, `onsort` and `onclearfilter` argument from window.__calls, and
-  // `escapes`, the Escape keys an application listener on `document` received, added before the table mounts (FILT-36).
-  // `onclearfilter` drops the column's filter, as an application does (FILT-24).
+  // The page of the real-browser filter dialog tests (spec/table.md section 11): Name with a text filter, Status and Kind
+  // with categorical ones, over synthetic rows. `?delay=`, `?enter` and `?max=` set `searchDelay`, `searchOnEnter` and
+  // `maxLength` at load, `?empty` gives Status and Kind `emptyOption: true`, `?kind10` gives Kind only its first ten
+  // options (FILT-52). A test replaces the applied filters through window.__table.set and reads every `onfilter`,
+  // `onsort` and `onclearfilter` argument from window.__calls, and `escapes`, the Escape keys an application listener on
+  // `document` received, added before the table mounts (FILT-36). `onclearfilter` drops the column's filter, as an
+  // application does (FILT-24).
   interface Item {
     id: string;
     name: string;
     status: string;
+    kind: string;
     code: string;
   }
   const query = new URLSearchParams(location.search);
@@ -55,8 +57,14 @@
     id: `r${String(index + 1)}`,
     name: `Item ${String(index + 1)}`,
     status: index % 2 === 0 ? "Active" : "Inactive",
+    kind: "Alpha",
     code: `C-${String(index + 1)}`,
   }));
+  // Kind's options (FILT-52): k1 "Alpha" to k10 "Kappa", the Greek letter names in order, and k11 "Inactive"
+  const kinds = [
+    ..."Alpha Beta Gamma Delta Epsilon Zeta Eta Theta Iota Kappa".split(" "),
+    "Inactive",
+  ].map((label, index) => ({ value: `k${String(index + 1)}`, label }));
   const columns: DataTableColumn<Item>[] = [
     {
       id: "name",
@@ -74,6 +82,16 @@
           { value: "active", label: "Active" },
           { value: "inactive", label: "Inactive" },
         ],
+        emptyOption: query.has("empty"),
+      },
+    },
+    {
+      id: "kind",
+      label: "Kind",
+      value: ({ row }) => row.kind,
+      filter: {
+        kind: "categorical",
+        options: kinds.slice(0, query.has("kind10") ? 10 : 11),
         emptyOption: query.has("empty"),
       },
     },

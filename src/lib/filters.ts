@@ -21,6 +21,16 @@ export function offered(
     : [...filter.options];
 }
 
+// The options whose label contains `find`, ignoring case, in their order (FILT-18). Adapted from ontoprism,
+// frontend/src/lib/components/data-table/DataTableFilterPopover.svelte (Apache License 2.0, the owner's own project)
+export function narrowed<Option extends { label: string }>(
+  options: readonly Option[],
+  find: string,
+): Option[] {
+  const text = find.toLowerCase();
+  return options.filter((option) => option.label.toLowerCase().includes(text));
+}
+
 // One badge of an applied filter: the column's id and the badge's visible words (FILT-08)
 export interface Badge {
   id: string;

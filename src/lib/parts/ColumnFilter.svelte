@@ -5,7 +5,7 @@
     DataTableMessages,
     DataTableProps,
   } from "../types.js";
-  import { offered, toggled } from "../filters.js";
+  import { narrowed, offered, toggled } from "../filters.js";
   import { Picks } from "../picks.svelte.js";
   import Search from "./Search.svelte";
 
@@ -23,6 +23,8 @@
       | "filterButton"
       | "filterDialog"
       | "filterText"
+      | "findOptions"
+      | "noOptions"
       | "emptyOption"
       | "pressEnter"
       | "textHiddenCharacter"
@@ -47,6 +49,8 @@
   // fields exist only while it is open and their unsent text and pause go with it, and the button's aria-expanded
   // follows it (FILT-11)
   let open = $state(false);
+  // The find field's text: it narrows the options shown, never the selection, and goes with the dialog (FILT-18)
+  let find = $state("");
   // What the dialog shows and works from: the applied selection, or the last press `filters` has not answered (FILT-61)
   const picks = new Picks(
     // Stryker disable next-line ArrayDeclaration: a value that is no option is never shown or emitted (toggled keeps option values)
@@ -93,7 +97,8 @@
      and class, given this column's applied text (FILT-01). A categorical filter's options are one checkbox each,
      checked while its value is selected, or while a press `filters` has not answered selects it (FILT-17, FILT-62),
      with `emptyOption` one more for no value, last (FILT-53); a press emits the next selection, in the options' order
-     (FILT-04); a press toggles within the selection a press `filters` has not answered (FILT-61) -->
+     (FILT-04); a press toggles within the selection a press `filters` has not answered (FILT-61). Over 10 options a
+     find field narrows the ones shown (FILT-52, FILT-18); a press still builds on all of them -->
 <button
   bind:this={button}
   type="button"
@@ -124,7 +129,10 @@
   aria-label={words.filterDialog(label)}
   onkeydown={closeOnEscape}
   onfocusout={closeOnLeave}
-  onbeforetoggle={(event) => (open = event.newState === "open")}
+  onbeforetoggle={(event) => {
+    open = event.newState === "open";
+    find = "";
+  }}
   ontoggle={(event) => {
     // The fields render after beforetoggle, so the browser's own focusing found none: focus goes to the first (FILT-12)
     if (event.newState !== "open") return;
@@ -147,7 +155,18 @@
       />
     {:else}
       {@const options = offered(filter, words.emptyOption)}
-      {#each options as option (option.value)}
+      <!-- A find field above the options while there are more than 10, the option for no value included (FILT-52) -->
+      {@const findable = options.length > 10}
+      {@const shown = findable ? narrowed(options, find) : options}
+      {#if findable}
+        <input
+          type="search"
+          aria-label={words.findOptions(label)}
+          value={find}
+          oninput={(event) => (find = event.currentTarget.value)}
+        />
+      {/if}
+      {#each shown as option (option.value)}
         <label>
           <input
             type="checkbox"
@@ -171,6 +190,8 @@
           />
           {option.label}
         </label>
+      {:else}
+        <p>{words.noOptions}</p>
       {/each}
     {/if}
   {/if}

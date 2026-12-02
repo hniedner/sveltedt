@@ -206,7 +206,7 @@ decision (see Region order).
 
 ## Origin of reused code
 
-Three files are adapted from the owner's public repository github.com/hniedner/ontoprism (Apache-2.0, no NOTICE file),
+Four files are adapted from the owner's public repository github.com/hniedner/ontoprism (Apache-2.0, no NOTICE file),
 read at its `main` (`e4f05c25`, as record 001 does). Each carries a header comment that names its source and the
 licence.
 
@@ -217,6 +217,9 @@ licence.
 - `src/lib/parts/ColumnFilter.svelte`, from the same `DataTableFilterPopover.svelte`: the dialog named "<label>
   filter", and one checkbox per option, checked while its value is selected, a press building the next selection
   (changed: the options' order, and the box shows `selected`, or a press `filters` has not answered (FILT-62)).
+- `src/lib/filters.ts` (`narrowed`), from the same `DataTableFilterPopover.svelte`: the find field's match, an option's
+  label containing the text, ignoring case (changed: the field shows only over 10 options (FILT-52), and a press builds
+  on every option, the hidden ones included).
 
 The code is the owner's own, so `NOTICE` has no entry for it. Where an adaptation differs from its source, the
 statement in `spec/table.md` that asks for the difference is the reason.

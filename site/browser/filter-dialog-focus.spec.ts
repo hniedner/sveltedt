@@ -74,8 +74,6 @@ test.describe("FILT-11, a filter button's aria-expanded is true exactly while it
     });
 });
 
-// The statement's third row, "Filter Kind" focusing "Find Kind options", waits for the find field (FILT-52), which
-// adds the Kind column to this page
 // @spec("FILT-12")
 test.describe("FILT-12, opening a filter dialog moves focus to its first field", () => {
   const rows = [
@@ -87,6 +85,10 @@ test.describe("FILT-12, opening a filter dialog moves focus to its first field",
       press: "Filter Status",
       focused: (page: Page) =>
         page.getByRole("checkbox", { name: "Active", exact: true }),
+    },
+    {
+      press: "Filter Kind",
+      focused: (page: Page) => page.getByLabel("Find Kind options"),
     },
   ];
   for (const row of rows)
