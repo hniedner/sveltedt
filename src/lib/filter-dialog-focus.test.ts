@@ -311,3 +311,32 @@ describe("FILT-63, a press on the filter button of its open dialog in the simula
     },
   );
 });
+
+describe("FILT-24, a badge press in the simulated DOM", () => {
+  it.each<{
+    column: string;
+    filters: DataTableProps<Item>["filters"];
+    badge: string;
+  }>([
+    {
+      column: "Name",
+      filters: { name: { kind: "text", text: "Beta" } },
+      badge: "Clear filter Name: contains “Beta”",
+    },
+    {
+      column: "Status",
+      filters: { status: { kind: "categorical", selected: ["active"] } },
+      badge: "Clear filter Status: Active",
+    },
+  ])("$column's badge moves focus to its filter button", (row) => {
+    const clear = vi.fn();
+    const table = mount({ filters: row.filters, onclearfilter: clear });
+    within(table.container).getByRole("button", { name: row.badge }).click();
+    expect(clear).toHaveBeenCalledOnce();
+    expect(document.activeElement).toBe(
+      within(table.container).getByRole("button", {
+        name: `Filter ${row.column}`,
+      }),
+    );
+  });
+});

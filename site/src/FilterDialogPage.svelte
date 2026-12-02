@@ -8,8 +8,9 @@
   // The page of the real-browser filter dialog tests (spec/table.md section 11): Name with a text filter and Status with
   // a categorical one, over synthetic rows. `?delay=`, `?enter` and `?max=` set `searchDelay`, `searchOnEnter` and
   // `maxLength` at load, and `?empty` gives Status `emptyOption: true`. A test replaces the applied filters through
-  // window.__table.set and reads every `onfilter` and `onsort` argument from window.__calls, and `escapes`, the Escape
-  // keys an application listener on `document` received, added before the table mounts (FILT-36).
+  // window.__table.set and reads every `onfilter`, `onsort` and `onclearfilter` argument from window.__calls, and
+  // `escapes`, the Escape keys an application listener on `document` received, added before the table mounts (FILT-36).
+  // `onclearfilter` drops the column's filter, as an application does (FILT-24).
   interface Item {
     id: string;
     name: string;
@@ -28,11 +29,12 @@
   const table = $state<{
     filters: Record<string, DataTableFilterState>;
   }>({ filters: {} });
-  const calls: { onfilter: unknown[]; onsort: unknown[]; escapes: number } = {
-    onfilter: [],
-    onsort: [],
-    escapes: 0,
-  };
+  const calls: {
+    onfilter: unknown[];
+    onsort: unknown[];
+    onclearfilter: unknown[];
+    escapes: number;
+  } = { onfilter: [], onsort: [], onclearfilter: [], escapes: 0 };
   document.addEventListener("keydown", (event) => {
     if (event.key === "Escape") calls.escapes += 1;
   });
@@ -103,7 +105,12 @@
       const copy: unknown = structuredClone(next);
       calls.onsort.push(copy);
     }}
-    onclearfilter={nothing}
+    onclearfilter={(change: { id: string }) => {
+      calls.onclearfilter.push({ ...change });
+      table.filters = Object.fromEntries(
+        Object.entries(table.filters).filter(([id]) => id !== change.id),
+      );
+    }}
     onclearfilters={nothing}
     searchDelay={settings.searchDelay}
     searchOnEnter={settings.searchOnEnter}
