@@ -1,0 +1,232 @@
+// Tests for check-classes.ts (THEME-08). analyse() is a pure function of a map of paths to text, so the forms are
+// called directly; the step's exit codes are run once each through the script, the rest through check() on fixture
+// git repositories. The messages are not asserted (wording is the script's), the file and the line are.
+import assert from "node:assert/strict";
+import { execFileSync, spawnSync } from "node:child_process";
+import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { dirname, join } from "node:path";
+import { after, test } from "node:test";
+import { analyse, CANARIES, check } from "./check-classes.ts";
+import { HERE } from "./gate-step.ts";
+
+const ROOT = join(HERE, "..");
+const component = (markup: string, script = ""): string =>
+  `<script lang="ts">${script}</script>\n${markup}\n`; // the markup is line 2
+const BASE: Record<string, string> = {
+  "src/lib/Base.svelte": component('<td class="sdt-x"></td>'),
+};
+const findings = (files: Record<string, string>) => analyse(files).findings;
+/** The findings of one component holding `markup` (and `script`), next to a passing one. */
+const inComponent = (markup: string, script = "") =>
+  findings({ ...BASE, "src/lib/A.svelte": component(markup, script) });
+
+for (const c of CANARIES)
+  test(`THEME-08 row: ${c.row} is ${c.found ? "a finding" : "not a finding"}`, () => {
+    assert.equal(findings({ ...BASE, ...c.files }).length > 0, c.found);
+  });
+
+// ---- names imported from src/lib/classes.ts
+const CLASSES = 'export const stripe = "sdt-stripe";\n';
+test("a name imported from classes.ts passes, from a component and from parts/", () => {
+  assert.deepEqual(
+    findings({
+      "src/lib/classes.ts": CLASSES,
+      "src/lib/A.svelte": component(
+        "<tr class={[stripe]}></tr>",
+        'import { stripe } from "./classes.js";',
+      ),
+      "src/lib/parts/B.svelte": component(
+        "<tr class={[stripe]}></tr>",
+        'import { stripe } from "../classes.js";',
+      ),
+    }),
+    [],
+  );
+});
+test("an import alias records the local name: the alias passes, the original name does not", () => {
+  const files = (use: string) => ({
+    "src/lib/classes.ts": CLASSES,
+    "src/lib/A.svelte": component(
+      `<tr class={[${use}]}></tr>`,
+      'import { stripe as s } from "./classes.js";',
+    ),
+  });
+  assert.deepEqual(findings(files("s")), []);
+  assert.equal(findings(files("stripe")).length, 1);
+});
+test("a name imported from another module is a finding", () => {
+  assert.equal(
+    inComponent(
+      "<tr class={[stripe]}></tr>",
+      'import { stripe } from "./other.js";',
+    ).length,
+    1,
+  );
+});
+test("a member of a namespace import of classes.ts is a finding", () => {
+  assert.equal(
+    inComponent(
+      "<tr class={[c.stripe]}></tr>",
+      'import * as c from "./classes.js";',
+    ).length,
+    1,
+  );
+});
+
+// ---- classes.ts
+test("classes.ts: an sdt string and a template without a substitution pass", () => {
+  assert.deepEqual(
+    findings({
+      "src/lib/classes.ts":
+        'export const a = "sdt sdt-a";\nexport const b = `sdt-b`;\n',
+    }),
+    [],
+  );
+});
+test("classes.ts: a template with a substitution cannot be read and is a finding, with its line", () => {
+  assert.deepEqual(
+    findings({
+      "src/lib/classes.ts":
+        'const k = "sdt-a";\nexport const t = `sdt-${k}`;\n',
+    }).map((f) => [f.file, f.line]),
+    [["src/lib/classes.ts", 2]],
+  );
+});
+test("classes.ts: module specifiers are not read as classes", () => {
+  assert.deepEqual(
+    findings({
+      "src/lib/classes.ts":
+        'import type { X } from "./app-x.ts";\nexport const a = "sdt-a";\n',
+    }),
+    [],
+  );
+});
+
+// ---- the forms of a class attribute
+test("a hook prop in an array passes: headerClass, column?.class, props.rowClass?.() and cellClass()", () => {
+  assert.deepEqual(
+    inComponent(
+      '<th class={["sdt-h", column.headerClass, column?.class, props.rowClass?.({ row }), cellClass({ row })]}></th>',
+    ),
+    [],
+  );
+});
+test("a condition with a string literal passes, and its literal is checked", () => {
+  assert.deepEqual(inComponent('<td class={[on && "sdt-on"]}></td>'), []);
+  assert.equal(inComponent('<td class={[on && "app-on"]}></td>').length, 1);
+});
+test("a string literal in an expression passes, and is checked", () => {
+  assert.deepEqual(inComponent('<td class={"sdt-x"}></td>'), []);
+  assert.equal(inComponent('<td class={"app-x"}></td>').length, 1);
+});
+test("column.class outside an array is a finding", () => {
+  assert.equal(inComponent("<td class={column.class}></td>").length, 1);
+});
+test("a boolean class, a mixed text and tag, and an upper-case CLASS are findings", () => {
+  assert.equal(inComponent("<td class></td>").length, 1);
+  assert.equal(inComponent('<td class="sdt-{x}"></td>').length, 1);
+  assert.equal(inComponent('<td CLASS="app-x"></td>').length, 1);
+});
+test("sdt and sdt-* pass, a name that only starts with sdt is a finding", () => {
+  assert.deepEqual(inComponent('<td class="sdt"></td>'), []);
+  assert.deepEqual(inComponent('<td class="sdt-a sdt-b"></td>'), []);
+  assert.equal(inComponent('<td class="sdtx"></td>').length, 1);
+  assert.equal(inComponent('<td class="sdt-a app-b"></td>').length, 1);
+});
+test("a finding names the file and the line", () => {
+  assert.deepEqual(
+    findings({
+      ...BASE,
+      "src/lib/parts/A.svelte": `<script lang="ts"></script>\n<p></p>\n<td class="app-x"></td>\n`,
+    }).map((f) => [f.file, f.line]),
+    [["src/lib/parts/A.svelte", 3]],
+  );
+});
+test("the class attributes read are counted, on elements, svelte:element and components, in every component", () => {
+  assert.equal(
+    analyse({
+      "src/lib/A.svelte": component(
+        '<td class="sdt-a"></td><svelte:element this="td" class="sdt-b"></svelte:element><Inner class="sdt-c" />',
+      ),
+      "src/lib/parts/B.svelte": component(
+        "<td class={[on && 'sdt-d']}></td><p></p>",
+      ),
+    }).read,
+    4,
+  );
+});
+
+// ---- the step over a repository: a fixture is a git repository holding the files the step reads
+const tmp = mkdtempSync(join(tmpdir(), "check-classes-"));
+after(() => rmSync(tmp, { recursive: true, force: true }));
+let n = 0;
+function fixture(files: Record<string, string>): string {
+  const root = join(tmp, `repo${n++}`);
+  for (const [f, text] of Object.entries(files)) {
+    mkdirSync(dirname(join(root, f)), { recursive: true });
+    writeFileSync(join(root, f), text);
+  }
+  execFileSync("git", ["init", "-q"], { cwd: root });
+  execFileSync("git", ["add", "-A"], { cwd: root });
+  return root;
+}
+const run = (root: string): { status: number | null; out: string } => {
+  const r = spawnSync(
+    process.execPath,
+    [join(HERE, "check-classes.ts"), "--root", root],
+    { encoding: "utf8" },
+  );
+  return { status: r.status, out: r.stdout };
+};
+
+test("the step passes on a component of sdt classes with no classes.ts tracked, exit 0, and says how many class attributes it read", () => {
+  const r = run(fixture(BASE));
+  assert.equal(r.status, 0, r.out);
+  assert.match(r.out, /^PASS check-classes: .*1 class attribute\(s\) read/m);
+});
+test("the step exits 1 and lists the finding with its file when a class is not sdt", () => {
+  const r = run(
+    fixture({
+      ...BASE,
+      "src/lib/A.svelte": component('<td class="app-x"></td>'),
+    }),
+  );
+  assert.equal(r.status, 1, r.out);
+  assert.match(r.out, /src\/lib\/A\.svelte/);
+});
+test("the step exits 3, could not check, when it read 0 class attributes", () => {
+  const r = run(fixture({ "src/lib/A.svelte": component("<td></td>") }));
+  assert.equal(r.status, 3, r.out);
+  assert.match(
+    r.out,
+    /^COULD NOT CHECK check-classes: 0 class attribute\(s\) read/m,
+  );
+});
+test("a tracked classes.ts holding a non-sdt string is a finding of the step", () => {
+  const r = check(
+    fixture({
+      ...BASE,
+      "src/lib/classes.ts": 'export const stripe = "app-x";\n',
+    }),
+  );
+  assert.equal(r.code, 1);
+  assert.match(r.details.join("\n"), /src\/lib\/classes\.ts/);
+});
+test("a folder that is not a git repository cannot be checked", () => {
+  assert.equal(check(join(tmp, "not-a-repository")).code, 3);
+});
+test("an unknown argument is a usage error, exit 2", () => {
+  const r = spawnSync(
+    process.execPath,
+    [join(HERE, "check-classes.ts"), "--nope"],
+    {
+      encoding: "utf8",
+    },
+  );
+  assert.equal(r.status, 2);
+});
+test("the real source passes the step, every canary row planted in it giving its result", () => {
+  const r = check(ROOT);
+  assert.equal(r.code, 0, `${r.summary}\n${r.details.join("\n")}`);
+});

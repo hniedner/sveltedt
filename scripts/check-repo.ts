@@ -306,6 +306,14 @@ function stylesheet(root: string, list: Set<string>): Result {
   return scan(root, "check-stylesheet.ts");
 }
 
+// THEME-08: check-classes.ts over the components' class attributes and src/lib/classes.ts. With nothing tracked under
+// src/lib there is no component yet: not applicable.
+function classes(root: string, list: Set<string>): Result {
+  if (![...list].some((f) => f.startsWith("src/lib/")))
+    return result(NA, "nothing is tracked under src/lib");
+  return scan(root, "check-classes.ts");
+}
+
 // Vitest with the one tracked vitest.config.ts: every tracked test file outside scripts/ (node:test files, run by
 // `pnpm run static`) and site/browser/ must have run with at least one passing test, no test may fail or be skipped,
 // and vitest itself must exit 0 (an unhandled error is not in the JSON report).
@@ -633,6 +641,7 @@ const CHECKS: Record<
   site,
   inline,
   stylesheet,
+  classes,
   package: pack,
   consumer,
   test,
