@@ -116,7 +116,7 @@ const cellsOf = (rows: number): Values[] =>
         cell(false),
       ];
 
-// @spec("THEME-10", "7738e132")
+// @spec("THEME-10")
 test.describe("THEME-10", () => {
   for (const host of HOSTS)
     for (const rows of [2, 0]) {
@@ -160,7 +160,7 @@ test.describe("THEME-10", () => {
     }
 });
 
-// @spec("THEME-11", "996aaba2")
+// @spec("THEME-11")
 test.describe("THEME-11", () => {
   for (const host of ["none", "bootstrap"]) {
     test(`on the ${host} host: an application rule of a class and an element overrides the cell padding`, async ({

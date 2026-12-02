@@ -159,7 +159,7 @@ const stoppedState: [string, Partial<DataTableProps<Item>>][] = [
 ];
 const sixStates = [...fiveStates, ...stoppedState];
 
-// @spec("A11Y-01", "500332d8")
+// @spec("A11Y-01")
 describe("A11Y-01", () => {
   it("names a table that shows a sort button by the caption text, a space and the hint of SORT-28", () => {
     show({
@@ -182,7 +182,7 @@ describe("A11Y-01", () => {
   });
 });
 
-// @spec("A11Y-09", "1ea0bceb")
+// @spec("A11Y-09")
 describe("A11Y-09", () => {
   it("sits inside a region named by regionLabel", () => {
     show();
@@ -193,7 +193,7 @@ describe("A11Y-09", () => {
   });
 });
 
-// @spec("A11Y-02", "bb579ca8")
+// @spec("A11Y-02")
 describe("A11Y-02", () => {
   it("makes every column header a th with scope col", () => {
     show({ columns: [idColumn, nameColumn, noteColumn] });
@@ -209,7 +209,7 @@ describe("A11Y-02", () => {
   });
 });
 
-// @spec("RND-08", "770b0327")
+// @spec("RND-08")
 describe("RND-08", () => {
   it("shows what value returns for { row } as the text of a cell of a column without a cell snippet", () => {
     const value = vi.fn(({ row }: { row: Item }) => row.name);
@@ -227,7 +227,7 @@ describe("RND-08", () => {
   });
 });
 
-// @spec("RND-02", "218989a0")
+// @spec("RND-02")
 describe("RND-02", () => {
   it("renders the cell snippet, called with one object { row, column }, in each of its cells", () => {
     render(CellSnippetTable, {
@@ -253,7 +253,7 @@ const twentyFive: Item[] = Array.from({ length: 25 }, (_, index) => {
   return { id, name: `Name ${id}` };
 });
 
-// @spec("RND-01", "4b6167be")
+// @spec("RND-01")
 describe("RND-01", () => {
   it.each([
     [
@@ -286,7 +286,7 @@ function bodyRow(id: string): HTMLElement {
   return row;
 }
 
-// @spec("RND-15", "93c4507b")
+// @spec("RND-15")
 describe("RND-15", () => {
   it("renders each row by the same element after new row objects arrive with the same ids in another order", async () => {
     const make = (ids: string[]): Item[] =>
@@ -303,7 +303,7 @@ describe("RND-15", () => {
   });
 });
 
-// @spec("RND-16", "03866104")
+// @spec("RND-16")
 describe("RND-16", () => {
   const cityColumn: DataTableColumn<Item> = {
     id: "city",
@@ -353,7 +353,7 @@ describe("RND-16", () => {
   });
 });
 
-// @spec("STATE-03", "bbe099c5")
+// @spec("STATE-03")
 describe("STATE-03", () => {
   it.each([false, true])(
     "with status ready, busy %s and no rows, shows the empty message in one cell spanning every column",
@@ -372,7 +372,7 @@ describe("STATE-03", () => {
   );
 });
 
-// @spec("STATE-20", "9e3a1a6c")
+// @spec("STATE-20")
 describe("STATE-20", () => {
   it.each<[string, Item[], string[], DataTableColumn<Item>[]]>([
     ["no rows", [], [], [idColumn, nameColumn, noteColumn]],
@@ -404,7 +404,7 @@ describe("STATE-20", () => {
   );
 });
 
-// @spec("STATE-21", "57aa083a")
+// @spec("STATE-21")
 describe("STATE-21", () => {
   it.each<[string, Item[]]>([
     ["no rows", []],
@@ -420,7 +420,7 @@ describe("STATE-21", () => {
   });
 });
 
-// @spec("RND-03", "37a55b4d")
+// @spec("RND-03")
 describe("RND-03", () => {
   const places: [
     string,
@@ -708,7 +708,7 @@ const rnd05Rows: [string, Partial<DataTableProps<Item>>, FaultCode][] = [
   ],
 ];
 
-// @spec("RND-05", "d6ffc969")
+// @spec("RND-05")
 describe("RND-05", () => {
   it.each(rnd05Rows)(
     "shows only the one fixed alert, no table, and logs the code, when %s",
@@ -766,7 +766,7 @@ describe("RND-05", () => {
   });
 });
 
-// @spec("RND-09", "109c463a")
+// @spec("RND-09")
 describe("RND-09", () => {
   it.each<[string, Partial<DataTableProps<Item>>, FaultCode, string[]]>([
     [
@@ -814,7 +814,7 @@ describe("RND-09", () => {
   );
 });
 
-// @spec("RND-10", "2943a803")
+// @spec("RND-10")
 describe("RND-10", () => {
   it("still renders the heading snippet beside the alert", () => {
     const component = showWithSnippets({ columns: [], withHeading: true });
@@ -826,7 +826,7 @@ describe("RND-10", () => {
   });
 });
 
-// @spec("EXP-02", "15dd3831")
+// @spec("EXP-02")
 describe("EXP-02", () => {
   it.each(sixStates)("renders the actions snippet in %s", (_state, props) => {
     showWithSnippets({ ...props, withActions: true });
@@ -836,7 +836,7 @@ describe("EXP-02", () => {
   });
 });
 
-// @spec("STATE-01", "e9669674")
+// @spec("STATE-01")
 describe("STATE-01", () => {
   it("with status loading and no rows, shows the loading message and not the empty message", () => {
     show({ status: "loading", rows: [] });
@@ -845,7 +845,7 @@ describe("STATE-01", () => {
   });
 });
 
-// @spec("STATE-02", "f207ffc8")
+// @spec("STATE-02")
 describe("STATE-02", () => {
   it("with status failed and no rows, shows the failed message and not the empty message", () => {
     show({ status: "failed", rows: [] });
@@ -854,7 +854,7 @@ describe("STATE-02", () => {
   });
 });
 
-// @spec("STATE-06", "a563c7c4")
+// @spec("STATE-06")
 describe("STATE-06", () => {
   it.each([false, true])(
     "with status loading and busy %s, shows the loading message and none of the rows",
@@ -867,7 +867,7 @@ describe("STATE-06", () => {
   );
 });
 
-// @spec("STATE-07", "2cfeee35")
+// @spec("STATE-07")
 describe("STATE-07", () => {
   it("with status failed, shows the failed message and none of the rows", () => {
     show({ status: "failed", rows: threeRows });
@@ -877,7 +877,7 @@ describe("STATE-07", () => {
   });
 });
 
-// @spec("STATE-04", "c14f993d")
+// @spec("STATE-04")
 describe("STATE-04", () => {
   it.each<[DataTableStatus, boolean, string]>([
     ["ready", false, "false"],
@@ -905,7 +905,7 @@ describe("STATE-04", () => {
   });
 });
 
-// @spec("STATE-05", "5fe71223")
+// @spec("STATE-05")
 describe("STATE-05", () => {
   it("with status ready and busy, keeps showing the 25 rows it was given", () => {
     show({ status: "ready", busy: true, rows: manyRows(25) });
@@ -913,7 +913,7 @@ describe("STATE-05", () => {
   });
 });
 
-// @spec("A11Y-05", "28e1349a")
+// @spec("A11Y-05")
 describe("A11Y-05", () => {
   it.each<[DataTableStatus, boolean, number, string]>([
     ["ready", false, 2, "2 rows displayed"],
@@ -934,7 +934,7 @@ describe("A11Y-05", () => {
   );
 });
 
-// @spec("A11Y-14", "5a9bec79")
+// @spec("A11Y-14")
 describe("A11Y-14", () => {
   it("rerendered from ready to loading, shows the loading message in the status element that was there before", async () => {
     const { rerender } = render(DataTable<Item>, state({}));
@@ -966,7 +966,7 @@ describe("A11Y-14", () => {
   });
 });
 
-// @spec("A11Y-15", "2588c0ed")
+// @spec("A11Y-15")
 describe("A11Y-15", () => {
   it("rerendered from loading to failed, holds the failed message in the alert", async () => {
     const { rerender } = render(DataTable<Item>, state({ status: "loading" }));
@@ -975,7 +975,7 @@ describe("A11Y-15", () => {
   });
 });
 
-// @spec("A11Y-21", "d7a4d068")
+// @spec("A11Y-21")
 describe("A11Y-21", () => {
   it.each<[string, Partial<DataTableProps<Item>> | null]>([
     ["mounted stopped", null],
@@ -998,7 +998,7 @@ describe("A11Y-21", () => {
   });
 });
 
-// @spec("A11Y-22", "eb8dfc31")
+// @spec("A11Y-22")
 describe("A11Y-22", () => {
   it.each<[string, Partial<DataTableProps<Item>>[], boolean[]]>([
     [
@@ -1040,7 +1040,7 @@ describe("A11Y-22", () => {
   );
 });
 
-// @spec("STATE-08", "a828368a")
+// @spec("STATE-08")
 describe("STATE-08", () => {
   it.each<[DataTableStatus, unknown, string]>([
     ["loading", undefined, LOADING],
@@ -1061,7 +1061,7 @@ describe("STATE-08", () => {
   );
 });
 
-// @spec("STATE-28", "3b8cc640")
+// @spec("STATE-28")
 describe("STATE-28", () => {
   it.each<[string, Partial<DataTableProps<Item>>[], boolean[]]>([
     [
@@ -1101,7 +1101,7 @@ describe("STATE-28", () => {
   );
 });
 
-// @spec("STATE-23", "3f97102f")
+// @spec("STATE-23")
 describe("STATE-23", () => {
   it.each<[DataTableStatus, boolean, boolean, boolean]>([
     ["stopped", false, true, true],
@@ -1140,7 +1140,7 @@ describe("STATE-23", () => {
   );
 });
 
-// @spec("STATE-24", "768017fd")
+// @spec("STATE-24")
 describe("STATE-24", () => {
   it.each<DataTableStatus>(["stopped", "failed"])(
     "with status %s and invalid input, shows the one alert, no table and no Try again",
@@ -1157,7 +1157,7 @@ describe("STATE-24", () => {
   );
 });
 
-// @spec("STATE-25", "5f0b20b4")
+// @spec("STATE-25")
 describe("STATE-25", () => {
   it.each<DataTableStatus>(["stopped", "failed"])(
     "with status %s, puts Try again outside the region and after it",
@@ -1174,7 +1174,7 @@ describe("STATE-25", () => {
   );
 });
 
-// @spec("A11Y-23", "76417191")
+// @spec("A11Y-23")
 describe("A11Y-23", () => {
   it("puts Try again outside the failed notice and after it", () => {
     show({ status: "failed", onretry: () => {} });
@@ -1188,7 +1188,7 @@ describe("A11Y-23", () => {
   });
 });
 
-// @spec("STATE-22", "f2c984f4")
+// @spec("STATE-22")
 describe("STATE-22", () => {
   it.each<[string, unknown]>([
     ["undefined", undefined],
@@ -1211,7 +1211,7 @@ describe("STATE-22", () => {
   );
 });
 
-// @spec("RND-06", "d2591ea5")
+// @spec("RND-06")
 describe("RND-06", () => {
   // Only the words of RND-06: the other statements own the rest (SORT-17, STATE-26, FILT-47)
   const foreign: Pick<
@@ -1312,7 +1312,7 @@ describe("RND-06", () => {
   );
 });
 
-// @spec("RND-13", "42e9a9a7")
+// @spec("RND-13")
 describe("RND-13", () => {
   it.each<[DataTableStatus, boolean, string[]]>([
     ["loading", false, [LOADING]],
@@ -1377,7 +1377,7 @@ describe("RND-13", () => {
   });
 });
 
-// @spec("RND-17", "048e2060")
+// @spec("RND-17")
 describe("RND-17", () => {
   const bad: Partial<DataTableProps<Item>> = { columns: [] };
 
@@ -1434,7 +1434,7 @@ describe("RND-17", () => {
   );
 });
 
-// @spec("RND-14", "ca53efc4")
+// @spec("RND-14")
 describe("RND-14", () => {
   it.each(sixStates)(
     "renders the heading before the region, or before the alert, in %s",
@@ -1450,7 +1450,7 @@ describe("RND-14", () => {
   );
 });
 
-// @spec("EXP-01", "d8229d47")
+// @spec("EXP-01")
 describe("EXP-01", () => {
   it.each(sixStates)(
     "offers no export or download control of its own in %s",
@@ -1464,7 +1464,7 @@ describe("EXP-01", () => {
   );
 });
 
-// @spec("EXP-03", "510011e7")
+// @spec("EXP-03")
 describe("EXP-03", () => {
   it("starts no download during mount, every state and a pass of the focus through the table", async () => {
     // A spy in place of Node's URL.createObjectURL, the one the simulated DOM uses
@@ -1494,7 +1494,7 @@ describe("EXP-03", () => {
   });
 });
 
-// @spec("RND-07", "9b9433bb")
+// @spec("RND-07")
 describe("RND-07", () => {
   it("shows no sort button for the columns Name and Note, neither sortable", () => {
     show({ columns: [nameColumn, noteColumn] });
@@ -1506,7 +1506,7 @@ describe("RND-07", () => {
   });
 });
 
-// @spec("RND-11", "505ee36c")
+// @spec("RND-11")
 describe("RND-11", () => {
   it("shows no filter button for the columns Name and Note, neither with a filter", () => {
     show({ columns: [nameColumn, noteColumn] });
@@ -1516,7 +1516,7 @@ describe("RND-11", () => {
   });
 });
 
-// @spec("RND-12", "f3696064")
+// @spec("RND-12")
 describe("RND-12", () => {
   it.each<[string, Partial<DataTableProps<Item>>]>([
     ...fiveStates,
@@ -1530,7 +1530,7 @@ describe("RND-12", () => {
   );
 });
 
-// @spec("A11Y-04", "550c2ce1")
+// @spec("A11Y-04")
 describe("A11Y-04", () => {
   it("has no grid role and no focusable row or cell, 25 rows with a link in a cell snippet", () => {
     const { container } = render(CellSnippetTable, { rows: manyRows(25) });
@@ -1618,7 +1618,7 @@ type Broken<T> = T extends (...args: infer A) => unknown
         }[keyof T]
       : never;
 
-// @spec("RND-18", "c28e0dbf")
+// @spec("RND-18")
 describe("RND-18", () => {
   const given: Item[] = [
     { id: "r1", name: "Beta" },

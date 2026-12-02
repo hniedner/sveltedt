@@ -15,7 +15,7 @@ const pager: PaginationProps = {
 };
 const nextOffset = { offset: 50 };
 
-// @spec("PAGE-31", "c9b7243e")
+// @spec("PAGE-31")
 describe("PAGE-31", () => {
   it("leaves the root element's attributes and inline style unchanged through mount, a rerender and unmount", async () => {
     const root = document.documentElement;

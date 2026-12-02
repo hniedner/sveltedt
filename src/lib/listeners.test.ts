@@ -8,7 +8,7 @@ import {
 } from "../../test/footprint.ts";
 import DataTable from "./DataTable.svelte";
 
-// @spec("FOOT-02", "97327221")
+// @spec("FOOT-02")
 describe("FOOT-02", () => {
   it("holds no listener of its own on document or window while mounted or after unmount", async () => {
     try {

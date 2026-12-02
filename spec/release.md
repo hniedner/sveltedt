@@ -13,8 +13,7 @@
 
 - **Statement form.** Each statement is one observable behaviour: an id, one MUST or MUST NOT sentence, an example
   (or an example table: the test runs every row), the reason, the test layer and a `Traces:` line naming the
-  requirements of `docs/PRD.md` it serves. It says what happens, never how. Each test carries its statement's id and
-  a hash of the statement text.
+  requirements of `docs/PRD.md` it serves. It says what happens, never how. Each test carries its statement's id.
 - **Before its test.** A statement may land before the test that proves it; what an untested statement blocks is
   the method's rule (section 2, step 7). The checks of this part are built in a later step, each only once what it
   reads exists on `main`: the lockfile and the package manager's settings (SUP-05, SUP-06), the release workflow
@@ -26,7 +25,7 @@
     "could not check", which blocks like a finding (PRD rule 4.0).
 - **The workflows** are the files under `.github/workflows/`; the actions of this repository are those under
   `.github/actions/`.
-- **Jobs, by workflow file and job id.** `ci.yml`: `static`, `selftest`, `browser`, `mutation`, `gate`. `dependency-review.yml`: `dependency-review`.
+- **Jobs, by workflow file and job id.** `ci.yml`: `static`, `browser`, `gate`. `mutation.yml`: `mutation`. `dependency-review.yml`: `dependency-review`.
   `scorecard.yml`: `analysis` (**the scorecard job**). `release.yml` (written with part 1b): `tag` (**the tag job**:
   creates the version tag and the GitHub release), `publish` (**the publish job**: runs `npm publish`), `deploy`
   (**the deploy job**: deploys the public site to GitHub Pages).

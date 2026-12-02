@@ -3,6 +3,11 @@
 Library-first evaluations (method section 8) for the repository's own checks. Facts were read on 2026-11-17 from the
 pages named, or measured with the command named.
 
+**2026-12-01 (owner, the streamlining plan):** the gate now calls the standard tools directly and keeps wrappers only
+for its own checks (gates.md). The hooks are optional and checked by nobody; the licence check is
+dependency-review's allow list; the commit header rule is commitlint (below). The sections are kept as the record of
+each choice.
+
 ## Hook runner
 
 - **Need:** hooks installed by a setup step, verified by the gate (method section 10; companion G9).
@@ -119,11 +124,16 @@ pages named, or measured with the command named.
 Source: apache.org/legal/resolved.html. Category B "may be, under certain conditions, included".
 
 **The allowed list**, stated once here; `dependency-review.yml`'s `allow-licenses` is equal to it: 0BSD, Apache-2.0,
-BlueOak-1.0.0, BSD-2-Clause, BSD-2-Clause-Views, BSD-3-Clause, CC-BY-4.0, CC0-1.0, ISC, MIT, MPL-2.0. Another
+BlueOak-1.0.0, BSD-2-Clause, BSD-2-Clause-Views, BSD-3-Clause, CC-BY-4.0, CC0-1.0, ISC, MIT, MPL-2.0, Python-2.0.
+Another
 Category A licence or a listed Category B one
 joins both in one commit. Measured with `pnpm licenses list` on 2026-11-17: every development dependency is one of these.
-The gate's licences step reads the list there and fails a licence pnpm cannot detect. Known limit: a licence written
+CI fails a licence pnpm cannot detect (ci.yml, since 2026-12-01; dependency-review only reports one). Known limit: a licence written
 as an SPDX expression (`MIT OR CC0-1.0`) fails its exact match, though dependency-review accepts it (issue #7).
+
+Python-2.0 joined the list by the owner's decision, 2026-12-01, for argparse 2.0.1 (through js-yaml under
+commitlint; development only), matching datatables-backend's list. The Python Software Foundation License is
+Category A (FETCHED, apache.org/legal/resolved.html, 2026-12-01).
 
 BSD-2-Clause-Views joined the list by the owner's decision, 2026-11-17, for uri-js 4.4.1 (through ajv under eslint;
 development only). It is BSD-2-Clause plus a disclaimer that the views are the authors' own. Category A as a variant
@@ -305,6 +315,10 @@ shows it. The earlier override (minimatch 11.0.8 under typescript-estree) came o
   header of the wrong shape is refused with that list. No document copies the list.
 - **Reopens when:** the release workflow's changelog generator is chosen; its parser then sets the rule, and a
   test proves that the types its configuration knows equal `TYPES`.
+- **2026-12-01:** reopened by the owner's streamlining plan: commitlint 21 with `@commitlint/config-conventional`
+  (`commitlint.config.mjs`) replaces the header rule and its ~175 lines; the body and footer line limits are off,
+  so Dependabot's bodies pass, and `subject-case` is off, as the header rule had none. Cost: 83 packages in the
+  lockfile, development only.
 
 ## Reuse check against ontoprism
 

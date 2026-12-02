@@ -40,7 +40,9 @@
   ],
   "packageManager": "pnpm@12.19.0",
   "scripts": {
-    "gate": "node scripts/check-repo.ts all",
+    "gate": "pnpm run static && node scripts/check-repo.ts all",
+    "static": "prettier --check . && eslint . && pnpm run suppressions && tsc -p scripts && svelte-check --tsconfig ./tsconfig.json --fail-on-warnings && jscpd . && node --test scripts/*.test.ts",
+    "suppressions": "! git grep -nIE 'svelte-ignore|@ts-(expect-error|nocheck)|jscpd:ignore|prettier-ignore|(istanbul|[cv]8|node:coverage)[[:space:]]+ignore' -- '*.ts' '*.js' '*.mjs' '*.svelte' '*.css' && ! git grep -nIE '^(<{7}|>{7})( |$)'",
     "test": "vitest run",
     "site:build": "vite build --config site/vite.config.ts",
     "site:serve": "node site/server.ts"
@@ -59,6 +61,8 @@
   "devDependencies": {
     "@arethetypeswrong/cli": "0.18.5",
     "@axe-core/playwright": "4.14.1",
+    "@commitlint/cli": "21.3.0",
+    "@commitlint/config-conventional": "21.3.0",
     "@eslint/js": "10.0.1",
     "@playwright/test": "1.65.1",
     "@stryker-mutator/core": "10.1.1",

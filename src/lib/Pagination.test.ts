@@ -76,7 +76,7 @@ const hasNote = (): boolean => nav().textContent.includes("filtered from");
 
 const STEPS = ["First page", "Previous page", "Next page", "Last page"];
 
-// @spec("PAGE-09", "b2e86c2c")
+// @spec("PAGE-09")
 describe("PAGE-09", () => {
   it("is exactly one nav element named by its label", () => {
     mount();
@@ -87,7 +87,7 @@ describe("PAGE-09", () => {
   });
 });
 
-// @spec("PAGE-10", "e506a7de")
+// @spec("PAGE-10")
 describe("PAGE-10", () => {
   it("orders the select, First, Previous, the numbers, Next and Last", () => {
     mount({ offset: 100, limit: 10, total: 200, sizes: [10, 25] });
@@ -105,7 +105,7 @@ describe("PAGE-10", () => {
   });
 });
 
-// @spec("PAGE-01", "1f97322b")
+// @spec("PAGE-01")
 describe("PAGE-01", () => {
   it.each([
     ["First page", 0],
@@ -126,7 +126,7 @@ describe("PAGE-01", () => {
   );
 });
 
-// @spec("PAGE-02", "d5eaa755")
+// @spec("PAGE-02")
 describe("PAGE-02", () => {
   it.each([
     [1, 1, "1"],
@@ -145,7 +145,7 @@ describe("PAGE-02", () => {
   });
 });
 
-// @spec("PAGE-11", "1c83f221")
+// @spec("PAGE-11")
 describe("PAGE-11", () => {
   it("draws each gap as an aria-hidden … outside any button", () => {
     mount({ offset: 100, limit: 10, total: 200 });
@@ -158,7 +158,7 @@ describe("PAGE-11", () => {
   });
 });
 
-// @spec("PAGE-17", "42d136f9")
+// @spec("PAGE-17")
 describe("PAGE-17", () => {
   it.each([
     [1, "1"],
@@ -172,7 +172,7 @@ describe("PAGE-17", () => {
   });
 });
 
-// @spec("PAGE-18", "c238a5f5")
+// @spec("PAGE-18")
 describe("PAGE-18", () => {
   it.each([
     [26, 25],
@@ -189,7 +189,7 @@ describe("PAGE-18", () => {
   );
 });
 
-// @spec("PAGE-25", "fc092594")
+// @spec("PAGE-25")
 describe("PAGE-25", () => {
   it.each([
     [100, 95, "1 … 6 7 8 9 10"],
@@ -207,7 +207,7 @@ describe("PAGE-25", () => {
   );
 });
 
-// @spec("PAGE-26", "1e18e4f8")
+// @spec("PAGE-26")
 describe("PAGE-26", () => {
   it.each([
     [100, 95, 90],
@@ -225,7 +225,7 @@ describe("PAGE-26", () => {
   );
 });
 
-// @spec("PAGE-27", "100349df")
+// @spec("PAGE-27")
 describe("PAGE-27", () => {
   it.each<[number, number, number, number, string | null, string, number]>([
     [25, 10, 95, 3, "1 2 3 4 5 … 10", "First page", 0],
@@ -253,7 +253,7 @@ describe("PAGE-27", () => {
   );
 });
 
-// @spec("PAGE-04", "60fec150")
+// @spec("PAGE-04")
 describe("PAGE-04", () => {
   it("marks Page 2 and nothing else with aria-current", () => {
     mount({ offset: 25, limit: 25, total: 130 });
@@ -262,7 +262,7 @@ describe("PAGE-04", () => {
   });
 });
 
-// @spec("PAGE-12", "03a695a6")
+// @spec("PAGE-12")
 describe("PAGE-12", () => {
   it("emits nothing for a press on the current page at its own offset", async () => {
     const { onpage, onsize } = mount({ offset: 25, limit: 25, total: 130 });
@@ -272,7 +272,7 @@ describe("PAGE-12", () => {
   });
 });
 
-// @spec("PAGE-05", "4f1295b7")
+// @spec("PAGE-05")
 describe("PAGE-05", () => {
   it.each<[Partial<PaginationProps>, string[]]>([
     [{ offset: 0 }, ["First page", "Previous page"]],
@@ -297,7 +297,7 @@ describe("PAGE-05", () => {
   });
 });
 
-// @spec("PAGE-13", "bb09aa83")
+// @spec("PAGE-13")
 describe("PAGE-13", () => {
   it.each([
     [0, ["First page", "Previous page"]],
@@ -310,7 +310,7 @@ describe("PAGE-13", () => {
   });
 });
 
-// @spec("PAGE-22", "0ee69ca9")
+// @spec("PAGE-22")
 describe("PAGE-22", () => {
   const props = { offset: 20, sizes: [10, 25, 50] };
 
@@ -334,7 +334,7 @@ describe("PAGE-22", () => {
   });
 });
 
-// @spec("PAGE-08", "55968793")
+// @spec("PAGE-08")
 describe("PAGE-08", () => {
   it("with total 0 shows exactly one page button, Page 1, as the current page", () => {
     mount({ offset: 0, limit: 25, total: 0 });
@@ -346,7 +346,7 @@ describe("PAGE-08", () => {
   });
 });
 
-// @spec("PAGE-07", "0a863ab2")
+// @spec("PAGE-07")
 describe("PAGE-07", () => {
   it("offers exactly the given sizes in order, named rows per page, with limit selected", () => {
     const sizes = [10, 25, 50, 100, 250, 500, 1000];
@@ -362,7 +362,7 @@ describe("PAGE-07", () => {
   });
 });
 
-// @spec("PAGE-14", "5efc1301")
+// @spec("PAGE-14")
 describe("PAGE-14", () => {
   it("emits onsize(50) once when 50 is chosen, and no onpage", async () => {
     const { onpage, onsize } = mount({ limit: 25, sizes: [10, 25, 50] });
@@ -374,7 +374,7 @@ describe("PAGE-14", () => {
   });
 });
 
-// @spec("PAGE-15", "ae65f3d6")
+// @spec("PAGE-15")
 describe("PAGE-15", () => {
   it.each<[string, Partial<PaginationProps>]>([
     ["no sizes prop", {}],
@@ -400,7 +400,7 @@ const PAGER_ALERTS = {
 };
 const BAD_NUMBERS = [Number.NaN, Number.POSITIVE_INFINITY, 2 ** 53];
 
-// @spec("PAGE-16", "df108f5e")
+// @spec("PAGE-16")
 describe("PAGE-16", () => {
   it.each<[keyof typeof PAGER_ALERTS, Partial<PaginationProps>]>([
     ...[-1, 1.5, ...BAD_NUMBERS].map(
@@ -471,7 +471,7 @@ describe("PAGE-16", () => {
   });
 });
 
-// @spec("PAGE-37", "2fc2897d")
+// @spec("PAGE-37")
 describe("PAGE-37", () => {
   it.each<[number, number, string]>([
     [0, 57, "Showing 1 to 10 of 57 rows"],
@@ -492,7 +492,7 @@ describe("PAGE-37", () => {
   );
 });
 
-// @spec("PAGE-38", "66cd1522")
+// @spec("PAGE-38")
 describe("PAGE-38", () => {
   it.each<[number, number | undefined, string]>([
     [57, 1000, "Showing 1 to 10 of 57 rows (filtered from 1,000 total rows)"],
@@ -523,7 +523,7 @@ const FAULTS: Record<keyof typeof PAGER_ALERTS, Partial<PaginationProps>> = {
   unfilteredTotalInvalid: { unfilteredTotal: -1 },
 };
 
-// @spec("PAGE-19", "edda19c9")
+// @spec("PAGE-19")
 describe("PAGE-19", () => {
   const foreign: PaginationMessages = {
     firstPage: "Erste Seite",
@@ -618,7 +618,7 @@ describe("PAGE-19", () => {
   );
 });
 
-// @spec("PAGE-20", "5b2aca46")
+// @spec("PAGE-20")
 describe("PAGE-20", () => {
   // The input that makes the pager show an entry: an alert key's fault, else page 6 with sizes and a filtered total
   const shownBy = (key: keyof PaginationMessages): Partial<PaginationProps> =>
@@ -653,7 +653,7 @@ describe("PAGE-20", () => {
   });
 });
 
-// @spec("PAGE-39", "19afc27d")
+// @spec("PAGE-39")
 describe("PAGE-39", () => {
   it("holds the line in an element that, up to the nav, has no aria-live and no live role", async () => {
     const { rerender } = mount({ offset: 0, limit: 10, total: 57 });
@@ -677,7 +677,7 @@ describe("PAGE-39", () => {
   });
 });
 
-// @spec("PAGE-40", "e030c81e")
+// @spec("PAGE-40")
 describe("PAGE-40", () => {
   it.each<[string, number[]]>([
     ["sizes [10, 25]", [10, 25]],

@@ -7,7 +7,7 @@ import {
 } from "../../test/footprint.ts";
 import DataTable from "./DataTable.svelte";
 
-// @spec("FOOT-01", "32ef14db")
+// @spec("FOOT-01")
 describe("FOOT-01", () => {
   it("leaves the root element's attributes and inline style unchanged through mount, every state and unmount", async () => {
     const root = document.documentElement;

@@ -316,7 +316,7 @@ const faults: [string, Props, keyof typeof TEXTS][] = [
   ),
 ];
 
-// @spec("FILT-32", "0f49c459")
+// @spec("FILT-32")
 describe("FILT-32", () => {
   it.each(faults)(
     "with %s shows only the fixed alert, no table, and logs the code",
@@ -466,7 +466,7 @@ describe("FILT-32", () => {
   });
 });
 
-// @spec("FILT-39", "09d4b557")
+// @spec("FILT-39")
 describe("FILT-39", () => {
   it.each<[Props, keyof typeof TEXTS, string[]]>([
     [

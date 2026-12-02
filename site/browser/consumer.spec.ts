@@ -14,7 +14,7 @@ const hydrated = (page: Page) =>
     timeout: 20_000,
   });
 
-// @spec("CON-06", "8f20c907")
+// @spec("CON-06")
 test("CON-06: the production list page hydrates in place: its table is the one the parser built", async ({
   page,
 }) => {
@@ -46,7 +46,7 @@ async function warnings(page: Page, path: string): Promise<string[]> {
   return written.filter((text) => text.includes("[svelte] hydration_"));
 }
 
-// @spec("CON-08", "025361dc")
+// @spec("CON-08")
 test.describe("CON-08", () => {
   test("the real list page raises no hydration warning", async ({ page }) => {
     expect(await warnings(page, "/")).toEqual([]);

@@ -215,7 +215,7 @@ console.log(JSON.stringify({
 }));
 `;
 
-// @spec("I18N-01", "f3ba2b4e")
+// @spec("I18N-01")
 describe("I18N-01", () => {
   it.each(ROWS)(
     "%s(%j) shows its English default %j",

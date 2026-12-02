@@ -53,7 +53,7 @@ function mount(first: Partial<DataTableProps<Item>>) {
   };
 }
 
-// @spec("STATE-09", "2bf569f2")
+// @spec("STATE-09")
 describe("STATE-09", () => {
   it("shows the indicator at 1000 ms of loading, not at 999 ms", async () => {
     const table = mount({ status: "loading" });
@@ -155,7 +155,7 @@ describe("STATE-15 and STATE-29, the status line's class in the simulated DOM", 
   );
 });
 
-// @spec("STATE-10", "fe290072")
+// @spec("STATE-10")
 describe("STATE-10", () => {
   // Mounted loading, so the indicator appears at 1000 ms; the answer comes at `answerAt`
   it.each([
@@ -207,7 +207,7 @@ describe("STATE-10", () => {
   });
 });
 
-// @spec("STATE-11", "75ae94f3")
+// @spec("STATE-11")
 describe("STATE-11", () => {
   it("hides the indicator from assistive technology and puts nothing focusable in it", async () => {
     const table = mount({ status: "loading", oncancel: () => {} });
@@ -229,7 +229,7 @@ describe("STATE-11", () => {
   });
 });
 
-// @spec("STATE-12", "e4b5242e")
+// @spec("STATE-12")
 describe("STATE-12", () => {
   it("shows the text at 6000 ms of loading, not at 5999 ms", async () => {
     const table = mount({ status: "loading" });
@@ -314,7 +314,7 @@ function watchAdditions(table: ReturnType<typeof mount>, words: string) {
   };
 }
 
-// @spec("STATE-17", "aa4c0297")
+// @spec("STATE-17")
 describe("STATE-17", () => {
   const oncancel = (): void => {};
   const cancel = (container: HTMLElement): HTMLElement | null =>
@@ -364,7 +364,7 @@ describe("STATE-17", () => {
   });
 });
 
-// @spec("STATE-18", "fd6fa1b5")
+// @spec("STATE-18")
 describe("STATE-18", () => {
   it.each<["Cancel" | "Try again", Partial<DataTableProps<Item>>, number]>([
     ["Cancel", { status: "loading" }, 6000],
@@ -386,7 +386,7 @@ describe("STATE-18", () => {
   });
 });
 
-// @spec("STATE-19", "129b94cd")
+// @spec("STATE-19")
 describe("STATE-19", () => {
   const press = async (container: HTMLElement, name: string): Promise<void> => {
     await fireEvent.click(within(container).getByRole("button", { name }));
@@ -436,7 +436,7 @@ describe("STATE-19", () => {
   });
 });
 
-// @spec("A11Y-20", "42a3ade6")
+// @spec("A11Y-20")
 describe("A11Y-20", () => {
   it("says the text once when busy joins loading and the load goes on", async () => {
     const table = mount({ status: "loading" });
@@ -491,7 +491,7 @@ describe("A11Y-20", () => {
   });
 });
 
-// @spec("A11Y-26", "50ad1535")
+// @spec("A11Y-26")
 describe("A11Y-26", () => {
   const loading: Partial<DataTableProps<Item>> = { status: "loading" };
   const stopped: Partial<DataTableProps<Item>> = { status: "stopped" };
@@ -690,7 +690,7 @@ describe("A11Y-30, the focus move of a focused Try again in the simulated DOM", 
   });
 });
 
-// @spec("FOOT-05", "f912a945")
+// @spec("FOOT-05")
 describe("FOOT-05", () => {
   const oncancel = (): void => {};
   // Mounted loading; `answered`: ready with two rows arrives at 1100 ms; the table is unmounted at `unmountAt`

@@ -157,7 +157,7 @@ async function setBusy(page: Page, busy: boolean): Promise<void> {
   await expect(table(page)).toHaveAttribute("aria-busy", String(busy));
 }
 
-// @spec("A11Y-28", "1f207c4c")
+// @spec("A11Y-28")
 test.describe("A11Y-28", () => {
   const consumer: [string, string, object][] = [
     ["status 'ready' with 25 rows", "ready", { status: "ready", rows: rows25 }],
@@ -183,7 +183,7 @@ test.describe("A11Y-28", () => {
     });
 });
 
-// @spec("A11Y-30", "4eff370c")
+// @spec("A11Y-30")
 test.describe("A11Y-30", () => {
   const consumer: [string, string, string, object][] = [
     ["stopped", "loading", "loading", { status: "loading" }],
@@ -217,7 +217,7 @@ test.describe("A11Y-30", () => {
     });
 });
 
-// @spec("STATE-15", "8c82c7f5")
+// @spec("STATE-15")
 test.describe("STATE-15", () => {
   test("moves nothing when the indicator, the still-loading text and Cancel appear: mounted with status 'loading'", async ({
     page,
@@ -273,7 +273,7 @@ test.describe("STATE-15", () => {
   });
 });
 
-// @spec("STATE-29", "1e92145d")
+// @spec("STATE-29")
 test.describe("STATE-29", () => {
   test("keeps no empty line above the region until the first load: status 'ready' with 25 rows, never loading or busy", async ({
     page,
@@ -325,7 +325,7 @@ test.describe("STATE-29", () => {
   });
 });
 
-// @spec("A11Y-32", "a688baf2")
+// @spec("A11Y-32")
 test.describe("A11Y-32", () => {
   test("shows the still-loading text once: status 'loading' at 6000 ms", async ({
     page,
@@ -390,7 +390,7 @@ const seek = async (page: Page, ms: number) => {
 const reduced = (page: Page) =>
   page.evaluate(() => matchMedia("(prefers-reduced-motion: reduce)").matches);
 
-// @spec("STATE-13", "b6eb09ff")
+// @spec("STATE-13")
 test.describe("STATE-13", () => {
   test.use({ reducedMotion: "no-preference" });
   test("moves the indicator for 5 seconds after it appears and not after: status 'loading'", async ({
@@ -418,7 +418,7 @@ test.describe("STATE-13", () => {
   });
 });
 
-// @spec("STATE-14", "830fa296")
+// @spec("STATE-14")
 test.describe("STATE-14", () => {
   test.use({ reducedMotion: "reduce" });
   test("keeps the indicator still at 1000 ms and at 6000 ms: status 'loading'", async ({

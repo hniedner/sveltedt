@@ -10,7 +10,7 @@ interface Item {
 }
 
 // No marker: the opening, closing and focus statements are real-browser ones (site/browser/filter-dialog-focus.spec.ts);
-// these rows pin the dialog's handlers in the simulated DOM, where red-check and the mutation step can see them. The
+// these rows pin the dialog's handlers in the simulated DOM, where unit tests and the mutation run can see them. The
 // simulated DOM never opens a popover and has no showPopover or hidePopover, so a row sends the events a browser would.
 const columns: DataTableColumn<Item>[] = [
   {

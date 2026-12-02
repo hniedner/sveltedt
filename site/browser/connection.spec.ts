@@ -39,7 +39,7 @@ function routeRequests(page: Page): URL[] {
 const rowsOf = (page: Page) =>
   page.getByRole("table", { name: "Orders" }).locator("tbody").getByRole("row");
 
-// @spec("CPAGE-01", "0bc0843b")
+// @spec("CPAGE-01")
 test("CPAGE-01: the connection page shows the first page, loaded with one route request", async ({
   page,
 }) => {
@@ -55,7 +55,7 @@ test("CPAGE-01: the connection page shows the first page, loaded with one route 
   ]).toEqual(["1", "0", "10"]);
 });
 
-// @spec("CPAGE-02", "8b758a09")
+// @spec("CPAGE-02")
 test("CPAGE-02: pressing a page of the pager loads that page with one more route request", async ({
   page,
 }) => {
@@ -79,7 +79,7 @@ test("CPAGE-02: pressing a page of the pager loads that page with one more route
   ]).toEqual(["2", "10", "10"]);
 });
 
-// @spec("CPAGE-03", "b7453b1f")
+// @spec("CPAGE-03")
 test("CPAGE-03: the connection page raises no violation once its first page of rows is shown", async ({
   page,
 }) => {
@@ -89,7 +89,7 @@ test("CPAGE-03: the connection page raises no violation once its first page of r
   expect(list, `violations: ${JSON.stringify(list)}`).toEqual([]);
 });
 
-// @spec("CPAGE-04", "67c26a72")
+// @spec("CPAGE-04")
 test("CPAGE-04: pressing the Order header loads the first page in that order with one more route request", async ({
   page,
 }) => {
@@ -119,7 +119,7 @@ test("CPAGE-04: pressing the Order header loads the first page in that order wit
   ]).toEqual(["3", "0", "10", "1", "asc"]);
 });
 
-// @spec("CPAGE-05", "5809732e")
+// @spec("CPAGE-05")
 test("CPAGE-05: choosing a size loads the page of that size that holds the first row shown", async ({
   page,
 }) => {
