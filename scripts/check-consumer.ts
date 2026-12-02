@@ -733,11 +733,11 @@ export async function check(root: string): Promise<Result> {
     const manifest = JSON.parse(
       made.contents.get("package.json")?.toString() ?? "",
     ) as {
-      peerDependencies: Record<string, string>;
+      peerDependencies?: Record<string, string>;
     };
     const floorState = floorOf(copy, manifest);
     if (typeof floorState === "string") return result(CANNOT, floorState);
-    manifest.peerDependencies.svelte = "^6.0.0";
+    (manifest.peerDependencies ??= {}).svelte = "^6.0.0";
     const tgz6 = planted(
       new Map(made.contents).set(
         "package.json",
