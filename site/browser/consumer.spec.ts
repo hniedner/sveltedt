@@ -93,6 +93,16 @@ test("CON-15: the production connection page shows the rows and pager the packed
   await expect(pager).toContainText("Showing 6 to 10 of 20 rows");
 });
 
+// Tailwind's Preflight is live on the page: an element no stylesheet of the package styles gets its `border: 0 solid`
+const preflight = (page: Page): Promise<string> =>
+  page.evaluate(() => {
+    const probe = document.body.appendChild(document.createElement("p"));
+    const style = getComputedStyle(probe);
+    const found = `${style.borderTopStyle} ${style.borderTopWidth}`;
+    probe.remove();
+    return found;
+  });
+
 // The caption's bounding box on the list page, as A11Y-13 measures it
 async function captionBox(page: Page, base: string): Promise<number[]> {
   await page.goto(`${base}/`);
@@ -108,14 +118,14 @@ test.describe("CON-10", () => {
   test("the Tailwind 4 app's one import of the package stylesheet hides the caption", async ({
     page,
   }) => {
-    const [width, height] = await captionBox(page, PROD);
-    expect(width).toBeLessThanOrEqual(1);
-    expect(height).toBeLessThanOrEqual(1);
+    expect(await captionBox(page, PROD)).toEqual([1, 1]);
   });
   test("a copy without that import shows the caption larger than 1 by 1 px", async ({
     page,
   }) => {
     const [width, height] = await captionBox(page, DEV);
+    // Tailwind still runs there: only the package's import is gone
+    expect(await preflight(page)).toBe("solid 0px");
     expect(width > 1 || height > 1).toBe(true);
   });
 });
@@ -128,6 +138,7 @@ test.describe("CON-12", () => {
     }) => {
       await page.goto(`${PROD}/theme?rows=${rows}`);
       await hydrated(page);
+      expect(await preflight(page)).toBe("solid 0px");
       await expectTheme10(page, rows);
     });
 });
@@ -150,12 +161,16 @@ test("CON-13: a [&_td]:p-2 utility on a wrapper sets every body cell's padding t
       }),
     );
   expect(paddings).toEqual(Array(4).fill(["8px", "8px", "8px", "8px"]));
-  // The utility's own rules in the app's built CSS (Tailwind nests the `td` rule inside the class's), as text
+  // The utility's rules in the app's built CSS that set a padding (Tailwind nests the `td` rule inside the class's)
   const utility = await page.evaluate(() => {
     const found: string[] = [];
     const walk = (rules: CSSRuleList): void => {
       for (const rule of rules)
-        if (rule instanceof CSSStyleRule && rule.selectorText.includes("p-2"))
+        if (
+          rule instanceof CSSStyleRule &&
+          rule.selectorText.includes("_td") &&
+          rule.cssText.includes("padding")
+        )
           found.push(rule.cssText);
         else if ("cssRules" in rule) walk((rule as CSSGroupingRule).cssRules);
     };

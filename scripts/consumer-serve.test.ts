@@ -132,6 +132,13 @@ test(
     );
   },
 );
+test("the real consumer's app.css holds the line the development server's copy goes without", () => {
+  const css = readFileSync(
+    join(HERE, "..", "consumer", "src", "app.css"),
+    "utf8",
+  );
+  assert.ok(css.includes(IMPORT));
+});
 test("start: a copy whose app.css lacks the stylesheet import starts no server", async () => {
   const copy = fake(GOOD);
   writeFileSync(join(copy, "src", "app.css"), TAILWIND);
