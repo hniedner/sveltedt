@@ -56,6 +56,9 @@ const dialogOf = (table: Table, index: number) => {
   return dialog;
 };
 
+const nameButton = (table: Table) =>
+  within(table.container).getByRole("button", { name: "Filter Name" });
+
 // What a browser sends just before it shows or hides a popover
 async function beforeToggle(table: Table, index: number, to: string) {
   dialogOf(table, index).dispatchEvent(
@@ -230,8 +233,6 @@ function leave(from: Element, to: Element | null) {
 describe("FILT-20 and FILT-21, focus leaving an open filter dialog in the simulated DOM", () => {
   const field = (table: Table) =>
     within(table.container).getByLabelText("Filter Name text");
-  const nameButton = (table: Table) =>
-    within(table.container).getByRole("button", { name: "Filter Name" });
   const statusButton = (table: Table) =>
     within(table.container).getByRole("button", { name: "Filter Status" });
 
@@ -292,4 +293,21 @@ describe("FILT-20 and FILT-21, focus leaving an open filter dialog in the simula
     leave(nameButton(table), statusButton(table));
     expect(hide).not.toHaveBeenCalled();
   });
+});
+
+describe("FILT-63, a press on the filter button of its open dialog in the simulated DOM", () => {
+  it.each([
+    { state: "open", focused: 1 },
+    { state: "closed", focused: 0 },
+  ])(
+    "dialog $state: a press focuses the button $focused times",
+    async (row) => {
+      const table = mount();
+      await beforeToggle(table, 0, row.state);
+      const button = nameButton(table);
+      const focus = vi.spyOn(button, "focus");
+      button.click();
+      expect(focus).toHaveBeenCalledTimes(row.focused);
+    },
+  );
 });

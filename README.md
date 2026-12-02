@@ -114,7 +114,8 @@ There is nothing to install yet. What is on `main` today:
   dialog closes. The filter button's `aria-expanded` follows its dialog, and opening a dialog closes any other one and
   moves focus to its first field. Escape in the open dialog, or on its button, closes it, returns focus to the button
   and goes no further: an application's own Escape listener on the page never sees it. Tab out of the dialog, or a
-  press outside it, closes it (the press still acts on what it hits); Shift+Tab back to its button keeps it open.
+  press outside it, closes it (the press still acts on what it hits); a press on its button closes it and keeps focus
+  there; Shift+Tab back to its button keeps it open.
   Focus that goes to no element keeps the dialog open: a switch to another window, and a Tab that leaves the page
   (from the last control, or in Safari, whose Tab skips buttons by default). The dialog is a popover, so the region
   never clips it (all proved in Chromium, Firefox and WebKit on the filter dialog page). A clearable badge
@@ -154,10 +155,10 @@ There is nothing to install yet. What is on `main` today:
   `/api/orders`, pages them with `Pagination`, sorts them by the Order column and changes the page size, proved in
   Chromium, Firefox and WebKit.
 
-Not yet: the categorical filter's find field, the filter dialog's focus, closing and placement (the dialog shows at the
-window's top-left corner on a page with Tailwind's base styles, centred without them, with no frame of its own), column
-features, selection, the rest of the connection helper (reset; cancel and retry) and the published package. The order is
-in the [milestones](https://github.com/hniedner/sveltedt/milestones).
+Not yet: the categorical filter's find field, the filter dialog's placement (the dialog shows at the window's top-left
+corner on a page with Tailwind's base styles, centred without them, with no frame of its own, and in a window 320 px
+wide it can cover its own button), column features, selection, the rest of the connection helper (reset; cancel and
+retry) and the published package. The order is in the [milestones](https://github.com/hniedner/sveltedt/milestones).
 
 The install steps arrive with the package files and the consumer project that installs them
 ([spec/package.md](spec/package.md)). Until then the badges above show the Svelte and TypeScript versions the tests run

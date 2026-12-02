@@ -78,6 +78,12 @@
     if (dialog.contains(to) || button.contains(to)) return;
     dialog.hidePopover();
   };
+  // A press on the button of the open dialog closes it and leaves focus on the button (FILT-63). WebKit does not focus
+  // a pressed button, so focus would stay in the closing dialog and fall to the body; the press runs before the
+  // browser closes the dialog, while focus moving to the button keeps it open (FILT-21)
+  const keepFocusOnClose = () => {
+    if (open) button.focus();
+  };
 </script>
 
 <!-- Adapted from ontoprism, frontend/src/lib/components/data-table/DataTableFilterPopover.svelte (Apache License 2.0,
@@ -96,6 +102,7 @@
   popovertarget={dialogId}
   onkeydown={closeOnEscape}
   onfocusout={closeOnLeave}
+  onclick={keepFocusOnClose}
 >
   <svg
     aria-hidden="true"

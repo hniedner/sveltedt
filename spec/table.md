@@ -3143,6 +3143,21 @@ case, and MUST NOT emit anything or change the selection.
 - Layer: real browser (Chromium, Firefox, WebKit).
 - Traces: PRD-B6, PRD-B7, PRD-A1.
 
+**FILT-63** A press on the filter button of its open dialog MUST close the dialog and keep focus on the button.
+- Examples (the test runs every row; press "Filter Name", then press "Filter Name" again as the row says; after it
+  no element with role `dialog` is open, focus is on "Filter Name", and its `aria-expanded` is "false"):
+
+  | Second press by |
+  |---|
+  | pointer |
+  | Enter, after Shift+Tab to "Filter Name" (FILT-21) |
+  | Space, after Shift+Tab to "Filter Name" (FILT-21) |
+
+- Reason: the button that opened the dialog is where the user expects to close it; the dialog has no close button of
+  its own (owner, 2026-12-01).
+- Layer: real browser (Chromium, Firefox, WebKit).
+- Traces: PRD-B6, PRD-B7, PRD-A1.
+
 **FILT-35** Closing a filter dialog MUST emit nothing for text typed and not yet emitted.
 - Examples (the test runs every row; type "be" in "Filter Name text" with `filters` holding no filter for Name,
   then close at 100 ms; at 1000 ms no `onfilter` call; pressing "Filter Name" again shows an empty field):
@@ -3577,7 +3592,7 @@ and Date (id `date`), in that order, all three sortable, with no filter unless t
 - Layer: real browser (Chromium, Firefox, WebKit).
 - Traces: PRD-B10, PRD-A1.
 
-**COL-27** The column chooser MUST close as a filter dialog closes (FILT-07, FILT-19, FILT-20, FILT-06).
+**COL-27** The column chooser MUST close as a filter dialog closes (FILT-07, FILT-19, FILT-20, FILT-06, FILT-63).
 - Examples (the test runs every row; "Columns" pressed first; afterwards no dialog named "Columns" is open and
   "Columns" has `aria-expanded="false"`):
 
@@ -5541,6 +5556,7 @@ pointer.
 | FILT-36 | PRD-B19, PRD-B6, PRD-B7 |
 | FILT-20 | PRD-B6, PRD-B7, PRD-A1 |
 | FILT-21 | PRD-B6, PRD-B7, PRD-A1 |
+| FILT-63 | PRD-B6, PRD-B7, PRD-A1 |
 | FILT-35 | PRD-B6, PRD-B2 |
 | FILT-08 | PRD-B8, PRD-A1 |
 | FILT-22 | PRD-B7, PRD-B8 |
@@ -5724,7 +5740,7 @@ state in their own statements.
 | PRD-B3 | RND-02, RND-08, RND-05, RND-07, RND-11, RND-12, SORT-10, SORT-15, STATE-17, STATE-23, FILT-29, FILT-30 | in full |
 | PRD-B4 | SORT-10, SORT-01, SORT-02, SORT-03, SORT-04, SORT-12, SORT-15, SORT-26, SORT-27 | in full |
 | PRD-B5 | SORT-09, SORT-13, SORT-05, SORT-06, SORT-07, SORT-08, A11Y-35, SORT-28 | in full |
-| PRD-B6 | FILT-01, FILT-27, FILT-28, FILT-13, FILT-14, FILT-03, FILT-15, FILT-16, FILT-05, FILT-29, FILT-37, FILT-02, FILT-34, FILT-11, FILT-12, FILT-06, FILT-19, FILT-07, FILT-20, FILT-21, FILT-35, FILT-36, FILT-32, FILT-41, FILT-42, FILT-43, FILT-44, FILT-48, FILT-49, FILT-57, FILT-58, FILT-59, FILT-60 | in full |
+| PRD-B6 | FILT-01, FILT-27, FILT-28, FILT-13, FILT-14, FILT-03, FILT-15, FILT-16, FILT-05, FILT-29, FILT-37, FILT-02, FILT-34, FILT-11, FILT-12, FILT-06, FILT-19, FILT-07, FILT-20, FILT-21, FILT-63, FILT-63, FILT-63, FILT-35, FILT-36, FILT-32, FILT-41, FILT-42, FILT-43, FILT-44, FILT-48, FILT-49, FILT-57, FILT-58, FILT-59, FILT-60 | in full |
 | PRD-B7 | FILT-17, FILT-04, FILT-29, FILT-02, FILT-11, FILT-12, FILT-06, FILT-19, FILT-07, FILT-20, FILT-21, FILT-36, FILT-22, FILT-32, FILT-52, FILT-53, FILT-47, FILT-18, FILT-61, FILT-62 | in full for the columns so far |
 | PRD-B10 | COL-01, COL-24, COL-02, COL-05, COL-06, COL-03, COL-04, SORT-07, SORT-26, FILT-23, FILT-51, COL-25, COL-29, COL-26, COL-27, COL-28, SORT-27 | in full |
 | PRD-B11 | COL-09, COL-08, COL-10, COL-11, COL-12, COL-30, COL-25, COL-13, COL-14, COL-15, COL-16, COL-17, COL-18, COL-19, COL-20, SEL-09, STK-07, CHILD-08 | in full |

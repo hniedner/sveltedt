@@ -234,6 +234,36 @@ test("FILT-21, Shift+Tab from a dialog's first field to its own filter button ke
   ).toHaveCount(1);
 });
 
+// @spec("FILT-63")
+test.describe("FILT-63, a press on the filter button of its open dialog closes it and keeps focus on the button", () => {
+  const rows: {
+    by: string;
+    press: (page: Page, browserName: string) => Promise<void>;
+  }[] = [
+    { by: "pointer", press: (page) => nameButton(page).click() },
+    ...["Enter", "Space"].map((key) => ({
+      by: key,
+      press: async (page: Page, browserName: string) => {
+        await page.keyboard.press(shiftTabKey(browserName));
+        await expect(
+          nameButton(page),
+          "could not check: Shift+Tab did not reach the button",
+        ).toBeFocused();
+        await page.keyboard.press(key);
+      },
+    })),
+  ];
+  for (const row of rows)
+    test(`second press by ${row.by}`, async ({ page, browserName }) => {
+      await page.goto("/filter-dialog.html");
+      await openName(page);
+      await row.press(page, browserName);
+      await expect(openDialogs(page)).toHaveCount(0);
+      await expect(nameButton(page)).toBeFocused();
+      await expect(nameButton(page)).toHaveAttribute("aria-expanded", "false");
+    });
+});
+
 // @spec("FILT-35")
 test.describe("FILT-35, closing a filter dialog emits nothing for text typed and not yet emitted", () => {
   const START = new Date("2026-01-01T00:00:00Z");
