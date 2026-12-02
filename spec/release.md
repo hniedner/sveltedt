@@ -15,10 +15,8 @@
   (or an example table: the test runs every row), the reason, the test layer and a `Traces:` line naming the
   requirements of `docs/PRD.md` it serves. It says what happens, never how. Each test carries its statement's id.
 - **Before its test.** A statement may land before the test that proves it; what an untested statement blocks is
-  the method's rule (section 2, step 7). The checks of this part are built in a later step, each only once what it
-  reads exists on `main`: the lockfile and the package manager's settings (SUP-05, SUP-06), the release workflow
-  (SUP-03's rows for its jobs), and a package manifest that is publishable, without `"private": true`, which the
-  packaging change makes it (SUP-04). Nothing obliges the pull request that adds those files to build the check.
+  the method's rule (section 2, step 7). SUP-01 and SUP-04 are checked by the gate (steps `supply` and
+  `dependencies`); the other checks of this part are built in a later step.
 - **Test layers.**
   - **static check**: a scan of the repository's files, run in the gate, behind a wrapper that must find a planted
     canary. Each scan reports how many files it read; when it reads none, or a file it needs is missing, it reports
@@ -46,13 +44,16 @@
 
 **SUP-01** Every action and reusable workflow a workflow uses from outside this repository MUST be pinned by a full
 40-character commit SHA, and every container image by its `sha256` digest.
-- Examples (the scan reads the workflows and the actions of this repository; the test runs every row as a canary in a
-  workflow file):
+- Examples (the scan reads the workflows; a local path passes only when it names a workflow file the scan reads; the
+  actions of this repository are read in a later step, and until then a step that uses one is a finding; the test runs
+  every row as a canary in workflow files):
 
   | `uses:` value | Result |
   |---|---|
   | `actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1` | passes |
-  | `./.github/actions/setup` (an action in this repository) | passes |
+  | `./.github/actions/setup` (an action in this repository, not read yet) | finding |
+  | `./tools/x` (a local action outside `.github/actions/`) | finding |
+  | a step's `./.github/workflows/d` (an action beside the workflows) | finding |
   | `actions/checkout@v4` | finding |
   | `actions/checkout@main` | finding |
   | `actions/checkout@3d3c42e` (a short SHA) | finding |

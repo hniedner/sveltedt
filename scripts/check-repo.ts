@@ -282,6 +282,9 @@ function scan(root: string, script: string): Result {
   );
 }
 
+// SUP-01: check-supply.ts over the workflows and actions. No workflow tracked is could not check.
+const supply = (root: string): Result => scan(root, "check-supply.ts");
+
 // PKG-01 to 05 and 07: check-package.ts builds the package, packs it and reads the tarball. With nothing tracked under
 // src/lib there is nothing to build: not applicable.
 function pack(root: string, list: Set<string>): Result {
@@ -638,6 +641,7 @@ const CHECKS: Record<
   (root: string, list: Set<string>) => Result | Promise<Result>
 > = {
   dependencies,
+  supply,
   site,
   inline,
   stylesheet,
