@@ -190,13 +190,9 @@
           />
           {option.label}
         </label>
+      {:else}
+        <p>{words.noOptions}</p>
       {/each}
-      {#if findable}
-        <!-- Present while the field is, so a screen reader announces the text when no option matches -->
-        <p role="status">
-          {shown.length === 0 ? words.noOptions : ""}
-        </p>
-      {/if}
     {/if}
   {/if}
 </div>

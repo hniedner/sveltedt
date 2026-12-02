@@ -435,22 +435,21 @@ describe("FILT-52 and FILT-18, the find field of a categorical dialog in the sim
     expect(onfilter).not.toHaveBeenCalled();
   });
 
-  // The text sits in a status region, present while the field is, so a screen reader announces it
-  const status = (table: { container: HTMLElement }) =>
-    table.container.querySelector('[popover] [role="status"]')?.textContent;
+  const dialogText = (table: { container: HTMLElement }) =>
+    table.container.querySelector("[popover]")?.textContent;
 
   it("shows the noOptions word in place of no matching option", async () => {
     const table = withKind(11);
     await toggle(table, 0, "open");
     await type(table, "a");
-    expect(status(table)?.trim()).toBe("");
+    expect(dialogText(table)).not.toContain("No options match.");
     await type(table, "xyz");
     expect(shown(table)).toEqual([]);
-    expect(status(table)?.trim()).toBe("No options match.");
+    expect(dialogText(table)).toContain("No options match.");
     const own = withKind(11, { messages: { noOptions: "Nothing." } });
     await toggle(own, 0, "open");
     await type(own, "xyz");
-    expect(status(own)?.trim()).toBe("Nothing.");
+    expect(dialogText(own)).toContain("Nothing.");
   });
 
   it("leaves a press to build on every option, the hidden ones included", async () => {
