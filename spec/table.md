@@ -61,7 +61,7 @@ to the consumer as one callback (stated with the statements that add user action
   RND-05. **The failed notice** is the element of A11Y-15 that holds the failed message (it also has
   `role="alert"`; a test tells the two apart by their text). **The live count** is the polite live region of A11Y-05,
   an element with `aria-live="polite"` and no role. **The status region** is the element with `role="status"` of
-  A11Y-14, which is not atomic (`aria-atomic="false"`), so a reader says what is added to it and not all it holds.
+  A11Y-14 outside the filter dialogs (a dialog holds its own, FILT-64), which is not atomic (`aria-atomic="false"`), so a reader says what is added to it and not all it holds.
   They are two elements, and both are in the document in every state, the alert's included, where both are empty. A
   test finds the live count by its attribute, `[aria-live="polite"]:not([role])` within the component,
   one of the three elements a test finds by an attribute, because the count has no role of its own. **The progress
@@ -3080,6 +3080,29 @@ case, and MUST NOT emit anything or change the selection.
 - Layer: real browser (Chromium, Firefox, WebKit).
 - Traces: PRD-B29, PRD-B2, PRD-B7.
 
+**FILT-64** While a find field matches no option, its dialog MUST say so in a status message: the text "No options
+match." of FILT-18 inside an element with role `status` that is in the dialog whenever the find field is, and is empty
+while an option is shown.
+- Examples (the test runs every row; Kind of FILT-52; press "Filter Kind", then the steps):
+
+  | Steps | The dialog's element with role `status` |
+  |---|---|
+  | none | there, empty |
+  | type "a" | there, empty (options shown) |
+  | type "xyz" | the same element, holding "No options match." |
+  | type "xyz", then clear the field | the same element, empty |
+
+  Status's dialog (2 options, no find field) holds no element with role `status`.
+- Reason: a search that returns nothing is a status message (WCAG 2.2 SC 4.1.3; FETCHED 2026-12-01, W3C's
+  Understanding page names "No results returned"), so a screen-reader user typing in the field learns the list is
+  empty without leaving it. A live region announces changes to content it already held (A11Y-14's reason), so the
+  element is there before the text; the visible text is the message, with no hidden copy. Practice: GOV.UK's
+  accessible-autocomplete announces "No search results" from a `role="status"` region rendered before its text
+  (FETCHED 2026-12-01, src/status.js). Limit: the test proves the role and that the element held no text before;
+  whether a reader speaks it is not tested, and typing on while the text stays the same announces nothing again.
+- Layer: real browser (Chromium, Firefox, WebKit).
+- Traces: PRD-B29, PRD-A1.
+
 **FILT-06** Opening a filter dialog MUST close any other open filter dialog.
 - Example: with "Name filter" open, press "Filter Status": exactly one element with role `dialog` is open, named
   "Status filter".
@@ -5562,6 +5585,7 @@ pointer.
 | FILT-20 | PRD-B6, PRD-B7, PRD-A1 |
 | FILT-21 | PRD-B6, PRD-B7, PRD-A1 |
 | FILT-63 | PRD-B6, PRD-B7, PRD-A1 |
+| FILT-64 | PRD-B29, PRD-A1 |
 | FILT-35 | PRD-B6, PRD-B2 |
 | FILT-08 | PRD-B8, PRD-A1 |
 | FILT-22 | PRD-B7, PRD-B8 |
@@ -5758,7 +5782,7 @@ state in their own statements.
 | PRD-A11 | STK-04, A11Y-40, A11Y-41, A11Y-42, A11Y-49, THEME-42 | in full, by the clipping check of PRD section 4.3, which tests overlap between controls only |
 | PRD-B27 | CHILD-01, CHILD-02, CHILD-03, CHILD-04, CHILD-05, CHILD-14, CHILD-15, CHILD-11, CHILD-06, CHILD-07, CHILD-13, CHILD-08, CHILD-12, CHILD-16, CHILD-09, CHILD-10 | in full |
 | PRD-B25 | FILT-40, FILT-41, FILT-42, FILT-48, FILT-43, FILT-44, FILT-49, FILT-57, FILT-58, FILT-45, FILT-46, FILT-32, FILT-55, FILT-54 | in full |
-| PRD-B29 | FILT-52, FILT-18, FILT-12, FILT-47 | in full |
+| PRD-B29 | FILT-52, FILT-18, FILT-64, FILT-12, FILT-47 | in full |
 | PRD-B8 | RND-12, FILT-08, FILT-22, FILT-09, FILT-24, FILT-10, FILT-25, FILT-30, FILT-26, FILT-54, FILT-31, FILT-46, FILT-23, FILT-50, FILT-51 | in full |
 | PRD-B9 | PAGE-01 to PAGE-27 except PAGE-19 and PAGE-20 | in full |
 | PRD-B26 | PAGE-37, PAGE-38, PAGE-39, PAGE-40, PAGE-16, PAGE-19, I18N-01 | in full |
@@ -5771,7 +5795,7 @@ state in their own statements.
 | PRD-B22 | STATE-09, STATE-10, STATE-11, STATE-12, STATE-13, STATE-14, STATE-15, STATE-29, STATE-16, STATE-26, FOOT-05, A11Y-25, A11Y-20, A11Y-32 | in part: not under the sticky header arrives with the later sticky branch; colours from tokens: THEME-01, which reaches every colour of the stylesheet |
 | PRD-B23 | STATE-11, STATE-15, STATE-16, STATE-17, STATE-18, STATE-19, STATE-26, A11Y-25, A11Y-27, A11Y-28, A11Y-31 | in full |
 | PRD-B24 | STATE-18, STATE-19, STATE-20, STATE-21, STATE-22, STATE-23, STATE-24, STATE-25, STATE-26, STATE-28, A11Y-21, A11Y-23, A11Y-25, A11Y-26, A11Y-29, A11Y-30, A11Y-32 | in full |
-| PRD-A1 | A11Y-06, A11Y-07, A11Y-16, A11Y-18, THEME-03, THEME-06, SORT-09, SORT-13, SORT-18, SORT-19, SORT-20, SORT-21, SORT-22, PAGE-09, PAGE-11, PAGE-04, PAGE-24, PAGE-28, PAGE-29, PAGE-30, PAGE-34, PAGE-35, A11Y-25, THEME-15, FILT-13, FILT-15, FILT-02, FILT-34, FILT-11, FILT-12, FILT-07, FILT-20, FILT-21, FILT-63, FILT-08, FILT-48, COL-26, COL-27, COL-08, COL-10, COL-13, COL-21, COL-32, SEL-01, SEL-06, CHILD-01, A11Y-43, A11Y-44, A11Y-39, A11Y-40, A11Y-41, A11Y-42, A11Y-45, A11Y-49, I18N-02, THEME-43, THEME-44, STK-08, FILT-56 | in part: "with none" (no tokens) is THEME-03, THEME-06, SORT-21, SORT-22, PAGE-34 and PAGE-35; "with the example tokens" is THEME-17 and THEME-33, the browser check a later theming branch's; target size is A11Y-39; the remaining criteria of PRD section 4.3 arrive with the controls they concern |
+| PRD-A1 | A11Y-06, A11Y-07, A11Y-16, A11Y-18, THEME-03, THEME-06, SORT-09, SORT-13, SORT-18, SORT-19, SORT-20, SORT-21, SORT-22, PAGE-09, PAGE-11, PAGE-04, PAGE-24, PAGE-28, PAGE-29, PAGE-30, PAGE-34, PAGE-35, A11Y-25, THEME-15, FILT-13, FILT-15, FILT-02, FILT-34, FILT-11, FILT-12, FILT-07, FILT-20, FILT-21, FILT-63, FILT-08, FILT-48, COL-26, COL-27, COL-08, COL-10, COL-13, COL-21, COL-32, SEL-01, SEL-06, CHILD-01, A11Y-43, A11Y-44, A11Y-39, A11Y-40, A11Y-41, A11Y-42, A11Y-45, A11Y-49, I18N-02, THEME-43, THEME-44, STK-08, FILT-56, FILT-64 | in part: "with none" (no tokens) is THEME-03, THEME-06, SORT-21, SORT-22, PAGE-34 and PAGE-35; "with the example tokens" is THEME-17 and THEME-33, the browser check a later theming branch's; target size is A11Y-39; the remaining criteria of PRD section 4.3 arrive with the controls they concern |
 | PRD-A2 | A11Y-01, A11Y-13, A11Y-09, A11Y-12, A11Y-08, A11Y-02, A11Y-04, A11Y-03, SORT-06, SORT-08, A11Y-35, STK-09, SORT-28, FILT-56 | in full |
 | PRD-A3 | A11Y-12, A11Y-08, A11Y-10, FOOT-03, RND-14, SORT-11, PAGE-10, PAGE-05, PAGE-21, PAGE-06, PAGE-23, A11Y-17, A11Y-19, PAGE-33, STATE-25, A11Y-23, A11Y-24, A11Y-27, A11Y-28, A11Y-29, A11Y-30, A11Y-31, FILT-24, FILT-31, EXP-04, FILT-45, FILT-50, COL-29, COL-11, PAGE-40, CHILD-07, CHILD-13, CHILD-16, A11Y-37, A11Y-38, A11Y-48, I18N-03 | in part: focus and no-scroll after the intents of later groups, and the place of the sort buttons and "Reset table" in the Tab order, arrive as the later groups' own statements |
 | PRD-A4 | A11Y-05, A11Y-14, A11Y-15, A11Y-22, A11Y-20, A11Y-26, COL-12, COL-18, PAGE-39, CHILD-15 | in full |
