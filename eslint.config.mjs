@@ -189,7 +189,7 @@ const classBans = [
   [
     `AssignmentExpression[left.property.name='className'], AssignmentExpression${named("left.property", "/^className$/")}`,
   ],
-  ["ObjectPattern > Property[key.name=/^(classList|className)$/]"],
+  ["ObjectPattern > Property[computed=false][key.name='classList']"],
   [
     `CallExpression[callee.property.name='setAttribute']${named("arguments.0", "/^class$/i")}`,
   ],

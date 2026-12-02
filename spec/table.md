@@ -1475,10 +1475,11 @@ table.
   it reports "could not check".
 
   The scan reads markup only, so the source under `src/lib` (its tests aside) handles no class from a script: ESLint
-  bans any use of `classList`, an assignment to `className`, a `classList` or `className` taken by destructuring, and
-  `setAttribute` or `setAttributeNS` with the name `class` in any case, as a string or a template without
-  substitutions, with a dot or in brackets. `scripts/lint-bans.test.ts` plants each form in a `.ts`, a `.svelte.ts` and
-  a `.svelte` file. A name reached through a variable or `Object.assign` is left to review.
+  bans any use of `classList` (with a dot, in brackets or destructured), an assignment to `className` (with a dot or
+  in brackets), and `setAttribute` or `setAttributeNS` with the name `class` in any case. A name in brackets or a
+  call's argument counts as a string or a template without substitutions. `scripts/lint-bans.test.ts` plants each
+  form in a `.ts`, a `.svelte.ts` and a `.svelte` file. A name reached through a variable, `Object.assign`, or a
+  destructuring assignment to `className` is left to review.
 - Reason: one prefix keeps the component's classes from colliding with an application's or a framework's (PRD-T15),
   and the application's own classes enter only where it put them.
 - Layer: static check.

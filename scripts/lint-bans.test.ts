@@ -140,7 +140,6 @@ const CLASS_WRITES = [
   'el.className ||= "app-x";',
   'el["className"] = "app-x";',
   'el[`className`] = "app-x";',
-  "const { className } = el;",
   'el.setAttribute("class", "app-x");',
   'el.setAttribute("CLASS", "app-x");',
   'el?.setAttribute("class", "app-x");',
@@ -166,10 +165,10 @@ for (const text of CLASS_WRITES)
       );
     });
 
-test("THEME-08: reading className or the class attribute, and setting another attribute, stay allowed", async () => {
+test("THEME-08: reading className (destructured too) or the class attribute, and setting another attribute, stay allowed", async () => {
   assert.deepEqual(
     await messages(
-      'const c = el.className; el.getAttribute("class"); el.setAttribute("aria-label", x); el.setAttribute("classy", x); el.setAttributeNS(null, "data-class", x); el.setAttribute(`class${n}`, x);',
+      'const c = el.className; const { className } = el; let { className: k } = $props(); el.getAttribute("class"); el.setAttribute("aria-label", x); el.setAttribute("classy", x); el.setAttributeNS(null, "data-class", x); el.setAttribute(`class${n}`, x);',
       "src/lib/canary.ts",
     ),
     [],
