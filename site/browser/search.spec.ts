@@ -95,7 +95,11 @@ test.describe("FILT-65, Enter in the search field or a text filter's field does 
         "could not check: the dialog holds no field",
       ).toHaveCount(1);
       await field.press("Enter");
-      expect((await calls(page)).submits).toBe(0);
+      expect(await calls(page)).toEqual({
+        onsearch: [],
+        onfilter: [],
+        submits: 0,
+      });
       await page.getByLabel("Note").press("Enter");
       expect(
         (await calls(page)).submits,

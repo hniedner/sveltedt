@@ -115,7 +115,8 @@ There is nothing to install yet. What is on `main` today:
   after `filters` changes from outside to that earlier selection. Text typed and not yet sent (still within the pause,
   or not yet confirmed with Enter under `searchOnEnter`) is dropped when the dialog closes. The filter button's
   `aria-expanded` follows its dialog, and opening a dialog closes any other one and moves focus to its first field.
-  Enter on a field of a dialog never submits a `<form>` the table sits in.
+  Enter on a field of a dialog, other than one that ends an input method's composition, never submits a `<form>`
+  the table sits in.
   Escape in the open dialog, or on its button, closes it, returns focus to the button and goes no further: an
   application's own Escape listener on the page never sees it. Tab out of the dialog, or a press outside it, closes it
   (the press still acts on what it hits); a press on its button closes it and keeps focus there; Shift+Tab back to its
