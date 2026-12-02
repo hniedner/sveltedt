@@ -498,13 +498,20 @@ describe("CONN-24", () => {
       1,
     ],
   ];
-  it.each(rows)(
-    "sends the current query again with the next draw after %s",
-    async (_row, settle, draw, same) => {
+  const calls: [string, (connection: Connection<Row>) => void][] = [
+    ["reload()", (connection) => connection.reload()],
+    ["table.onretry()", (connection) => connection.table.onretry()],
+  ];
+  const cases = calls.flatMap(([name, call]) =>
+    rows.map(([row, ...rest]) => [name, row, call, ...rest] as const),
+  );
+  it.each(cases)(
+    "%s sends the current query again with the next draw after %s",
+    async (_name, _row, call, settle, draw, same) => {
       const probe = mount();
       await settle(probe);
       const before = probe.send.mock.calls.length;
-      probe.connection.reload();
+      call(probe.connection);
       expect(probe.send).toHaveBeenCalledTimes(before + 1);
       const request = probe.send.mock.calls[before]?.[0]?.request;
       expect(request?.get("draw")).toBe(draw);

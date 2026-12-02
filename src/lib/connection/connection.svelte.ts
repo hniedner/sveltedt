@@ -187,6 +187,8 @@ export function createConnection<Row = unknown>(
       onclearfilters,
       onsearch,
       onreset,
+      oncancel() {},
+      onretry: load,
     },
     get pager() {
       return (

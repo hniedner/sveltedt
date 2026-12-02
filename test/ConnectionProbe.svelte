@@ -86,6 +86,8 @@
   onclearfilters={connection.table.onclearfilters}
   search={connection.table.search}
   onsearch={connection.table.onsearch}
+  oncancel={connection.table.oncancel}
+  onretry={connection.table.onretry}
 />
 {#if connection.pager}
   <Pagination
