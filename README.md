@@ -149,7 +149,8 @@ There is nothing to install yet. What is on `main` today:
   the search go out as given, a categorical filter as an anchored alternation of its escaped values with `regex=true`
   (a server that ignores `regex` and matches by substring finds no row), `query.filters` and `query.search` give the
   starting filters and search and are read back as `table.filters` and `table.search`, and `table.onsearch` is the
-  `onsearch` of `DataTable`; `reload()` sends the current query again, the
+  `onsearch` of `DataTable`; `table.onreset`, the `onreset` of `DataTable`, sends one request with the starting sort,
+  no filter, an empty search and the first page, keeping the page size; `reload()` sends the current query again, the
   page included; each column map entry can say `searchable` and `orderable`; the request goes out in the bracketed
   form by default, dotted with `form: "dotted"`, or as the plain object with `form: "json"`; and a sort or filter on a
   column id no map entry serves sends nothing and is reported once through `onerror`. Its tests use answers written by
@@ -160,7 +161,7 @@ There is nothing to install yet. What is on `main` today:
 
 Not yet: the filter dialog's placement (the dialog shows at the window's top-left
 corner on a page with Tailwind's base styles, centred without them, with no frame of its own, and in a window 320 px
-wide it can cover its own button), column features, selection, the rest of the connection helper (reset; cancel and
+wide it can cover its own button), column features, selection, the rest of the connection helper (cancel and
 retry) and the published package. The order is in the [milestones](https://github.com/hniedner/sveltedt/milestones).
 
 The install steps arrive with the package files and the consumer project that installs them

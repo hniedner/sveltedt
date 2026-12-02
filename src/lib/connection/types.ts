@@ -117,6 +117,7 @@ export interface Connection<Row> {
         | "onclearfilter"
         | "onclearfilters"
         | "onsearch"
+        | "onreset"
       >
     >
   > & {
