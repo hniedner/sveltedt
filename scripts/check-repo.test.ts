@@ -246,8 +246,45 @@ test("all: passes when every step passes, and counts a step that was not applica
   const out = expect("all", repo(), 0);
   assert.match(
     out,
-    /^PASS check-repo: 1 step\(s\) passed, 10 not applicable: site, inline, stylesheet, classes, package, consumer, test, trace, diff-coverage, browser$/m,
+    /^PASS check-repo: 2 step\(s\) passed, 10 not applicable: site, inline, stylesheet, classes, package, consumer, test, trace, diff-coverage, browser$/m,
   );
+});
+test("all: the supply step runs right after dependencies", () => {
+  const out = expect("all", repo(), 0);
+  const ran = [...out.matchAll(/^(?:PASS|NOT APPLICABLE) ([\w-]+):/gm)].map(
+    (m) => m[1],
+  );
+  assert.deepEqual(ran.slice(0, 3), ["dependencies", "supply", "site"]);
+});
+test("supply: a workflow with an unpinned action is a finding of the step (SUP-01)", () => {
+  const out = expect(
+    "supply",
+    repo((root) =>
+      put(
+        root,
+        ".github/workflows/ci.yml",
+        "on: [push]\npermissions: {}\njobs:\n  a:\n    runs-on: ubuntu-latest\n    steps:\n      - uses: actions/checkout@v4\n",
+      ),
+    ),
+    1,
+  );
+  assert.match(out, /SUP-01 \.github\/workflows\/ci\.yml/);
+});
+test("supply: with no workflow tracked the step cannot check", () => {
+  expect("supply", repo(remove(".github/workflows/ci.yml")), 3);
+});
+test("all: every step of all except browser is in the command of ci.yml's static job, in order", () => {
+  const usage = run(["no-such-step"]).out;
+  const steps = /one or more of (.+)$/m.exec(usage)![1].split(", ");
+  const ci = readFileSync(join(here, "..", ".github/workflows/ci.yml"), "utf8");
+  const listed = /run: node scripts\/check-repo\.ts (dependencies [^\n]*)$/m
+    .exec(ci)![1]
+    .split(" ");
+  assert.deepEqual(
+    listed,
+    steps.filter((s) => s !== "browser"),
+  );
+  assert.ok(steps.includes("supply"), "supply is a step of all");
 });
 test("all: test, trace and diff-coverage share one vitest run", () => {
   // A wrapper around the real vitest that counts its runs

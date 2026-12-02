@@ -6,7 +6,7 @@ The method states each rule; this file says how each check works. Sections G3, G
 others keep their numbers. Facts marked *(fetched)* were read from the named page on 2026-11-17.
 
 **What runs.** `pnpm gate` = `pnpm run static` (Prettier, ESLint, tsc over `scripts/`, svelte-check, jscpd, and the
-gate's own `node:test` files) followed by `node scripts/check-repo.ts all`, whose steps are `dependencies`, `site`,
+gate's own `node:test` files) followed by `node scripts/check-repo.ts all`, whose steps are `dependencies`, `supply`, `site`,
 `inline`, `stylesheet`, `classes`, `package`, `consumer`, `test`, `trace`, `diff-coverage` and `browser`, in that order,
 stopping at the first that does not pass. `node scripts/check-repo.ts <step>...` runs the named steps. CI runs the
 same commands plus the secret scan, commitlint, actionlint and zizmor (G10).
