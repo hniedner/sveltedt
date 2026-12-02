@@ -450,6 +450,9 @@ describe("FILT-52 and FILT-18, the find field of a categorical dialog in the sim
     expect(shown(table)).toEqual([]);
     expect(status(table)).toBe(region);
     expect(region?.textContent.trim()).toBe("No options match.");
+    await type(table, "");
+    expect(status(table)).toBe(region);
+    expect(region?.textContent.trim()).toBe("");
     const own = withKind(11, { messages: { noOptions: "Nothing." } });
     await toggle(own, 0, "open");
     await type(own, "xyz");

@@ -58,10 +58,11 @@ to the consumer as one callback (stated with the statements that add user action
 - **Pager places.** The pager shows page numbers and gaps; each counts as one place. "Page n" is a page number
   button. A row such as `1 … 4 5 6 … 20` lists the places in order.
 - **The region** is the element with `role="region"` that holds the table (A11Y-09). **The alert** is the alert of
-  RND-05. **The failed notice** is the element of A11Y-15 that holds the failed message (it also has
-  `role="alert"`; a test tells the two apart by their text). **The live count** is the polite live region of A11Y-05,
-  an element with `aria-live="polite"` and no role. **The status region** is the element with `role="status"` of
-  A11Y-14 outside the filter dialogs (a dialog holds its own, FILT-64), which is not atomic (`aria-atomic="false"`), so a reader says what is added to it and not all it holds.
+  RND-05. **The failed notice** is the element of A11Y-15 that holds the failed message (it also has `role="alert"`; a
+  test tells the two apart by their text). **The live count** is the polite live region of A11Y-05, an element with
+  `aria-live="polite"` and no role. **The status region** is the element with `role="status"` of A11Y-14 outside the
+  filter dialogs (a dialog holds its own, FILT-64), which is not atomic (`aria-atomic="false"`), so a reader says what
+  is added to it and not all it holds.
   They are two elements, and both are in the document in every state, the alert's included, where both are empty. A
   test finds the live count by its attribute, `[aria-live="polite"]:not([role])` within the component,
   one of the three elements a test finds by an attribute, because the count has no role of its own. **The progress
@@ -3412,7 +3413,7 @@ for the code the examples below list.
   | `filterDialog` (a function of the label) | "Name filter" for "Name" | FILT-02 |
   | `filterText` (a function of the label) | "Filter Name text" | FILT-12 |
   | `findOptions` (a function of the label) | "Find Kind options" for "Kind" | FILT-52 |
-  | `noOptions` | "No options match." | FILT-18 |
+  | `noOptions` | "No options match." | FILT-18, FILT-64 |
   | `emptyOption` | "(empty)" | FILT-53, with Status's `emptyOption: true` |
   | `pressEnter` | "Press Enter to apply." | FILT-13 |
   | `textHiddenCharacter` | "The text contains a hidden character, often from pasted text. Clear the field and type the text again." | FILT-15 |

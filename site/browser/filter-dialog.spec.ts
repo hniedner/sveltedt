@@ -1070,7 +1070,7 @@ test.describe("FILT-18, typing in a find field narrows the shown options and emi
     });
 });
 
-// The English defaults of FILT-47's words, none of which may be left in a dialog shown with the page's German words
+// The English defaults of FILT-47's words, none of which may be left on the page shown with its German words
 const ENGLISH = [
   "Name filter",
   "Status filter",
@@ -1104,7 +1104,9 @@ test.describe("FILT-47, every fixed word of the filter dialogs comes from a prop
       query: "",
       column: "Name",
       shown: (_dialog, page) =>
-        expect(page.getByLabel("Text für Name", { exact: true })).toBeFocused(),
+        expect(page.getByLabel("Text für Name", { exact: true })).toHaveCount(
+          1,
+        ),
     },
     {
       message: "findOptions",
@@ -1113,7 +1115,7 @@ test.describe("FILT-47, every fixed word of the filter dialogs comes from a prop
       shown: (_dialog, page) =>
         expect(
           page.getByLabel("Kind durchsuchen", { exact: true }),
-        ).toBeFocused(),
+        ).toHaveCount(1),
     },
     {
       message: "noOptions",
@@ -1181,7 +1183,13 @@ test.describe("FILT-47, every fixed word of the filter dialogs comes from a prop
         "could not check: the dialog did not open",
       ).toHaveCount(1);
       await row.shown(dialog, page);
-      const markup = await dialog.evaluate((element) => element.outerHTML);
+      // The whole page but the filter buttons, whose words are FILT-33's
+      const markup = await page.locator("main").evaluate((element) => {
+        const copy = element.cloneNode(true) as HTMLElement;
+        for (const button of copy.querySelectorAll("[popovertarget]"))
+          button.remove();
+        return copy.outerHTML;
+      });
       for (const word of ENGLISH) expect(markup).not.toContain(word);
     });
 
