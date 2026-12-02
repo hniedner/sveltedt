@@ -298,8 +298,8 @@ function consumer(root: string, list: Set<string>): Result {
   return scan(root, "check-consumer.ts");
 }
 
-// THEME-01, 02, 04, 12, 13 and 46: check-stylesheet.ts over the stylesheet and the guide. With nothing tracked under
-// src/lib there is no stylesheet to read yet: not applicable.
+// THEME-01, 02, 04, 12, 13, 34 and 46: check-stylesheet.ts over the stylesheet, the guide and the example token set.
+// With nothing tracked under src/lib there is no stylesheet to read yet: not applicable.
 function stylesheet(root: string, list: Set<string>): Result {
   if (![...list].some((f) => f.startsWith("src/lib/")))
     return result(NA, "nothing is tracked under src/lib");

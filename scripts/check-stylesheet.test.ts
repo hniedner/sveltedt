@@ -15,7 +15,10 @@ import {
   LAYOUT_CANARIES,
   layout,
   TOKEN_CANARIES,
+  TOKEN_SET,
+  TOKEN_SET_CANARIES,
   tokens,
+  tokenSet,
 } from "./check-stylesheet.ts";
 
 const found = (css: string, id: string): string[] =>
@@ -199,6 +202,31 @@ test("THEME-02: the names a stylesheet reads are collected from every var(), onc
   );
 });
 
+for (const c of TOKEN_SET_CANARIES)
+  test(`THEME-34 row: ${c.row}`, () => {
+    const got = tokenSet(c.names, c.css);
+    if (c.expect === "cannot") assert.equal(typeof got, "string");
+    else
+      assert.deepEqual(
+        got,
+        c.expect.map((message) => ({ id: "THEME-34", message })),
+      );
+  });
+test("THEME-34: a set is its rule's exact selector; a name defined elsewhere or only read does not count", () => {
+  assert.deepEqual(
+    tokenSet(
+      ["--sdt-border"],
+      '[data-theme="light"] { --sdt-border: #767676 } .dark { --sdt-border: #8a8a8a } [data-theme="dark"] { color: var(--sdt-border, red) }',
+    ),
+    [
+      {
+        id: "THEME-34",
+        message: "--sdt-border is not defined in the dark set",
+      },
+    ],
+  );
+});
+
 // ---- the step over a repository: a fixture is a git repository holding the files the step reads
 const SPEC_TEXT = `# Spec
 
@@ -227,8 +255,11 @@ function fixture(files: Record<string, string>): string {
   execFileSync("git", ["add", "-A"], { cwd: root });
   return root;
 }
+const GOOD_SET =
+  '[data-theme="light"] { --sdt-border: #767676 }\n[data-theme="dark"] { --sdt-border: #8a8a8a }\n';
 const GOOD = {
   "src/lib/styles.css": GOOD_SHEET,
+  [TOKEN_SET]: GOOD_SET,
   "spec/table.md": SPEC_TEXT,
   "docs/styling.md": GUIDE,
 };
@@ -246,7 +277,7 @@ test("the step passes on a stylesheet that every statement accepts, exit 0, and 
   assert.equal(r.status, 0, r.out);
   assert.match(
     r.out,
-    /PASS check-stylesheet: 1 declaration\(s\), 1 selector\(s\), 1 rule\(s\), 1 token name\(s\) read; canaries found/,
+    /PASS check-stylesheet: 1 declaration\(s\), 1 selector\(s\), 1 rule\(s\), 1 token name\(s\) read; 1 token table name\(s\) defined in the light and the dark set; canaries found/,
   );
 });
 test("the step exits 1 with each finding listed when a statement finds one", () => {
@@ -266,6 +297,26 @@ test("the step exits 3 when the token table cannot be read", () => {
   const r = run(fixture(files));
   assert.equal(r.status, 3, r.out);
   assert.match(r.out, /COULD NOT CHECK check-stylesheet: .*docs\/styling\.md/);
+});
+test("THEME-34: a token table name the dark set leaves out is a finding of the step", () => {
+  const r = check(
+    fixture({
+      ...GOOD,
+      [TOKEN_SET]: '[data-theme="light"] { --sdt-border: #767676 }\n',
+    }),
+  );
+  assert.equal(r.code, 1);
+  assert.match(
+    r.details.join("\n"),
+    /THEME-34 site\/src\/example-tokens\.css: --sdt-border is not defined in the dark set/,
+  );
+});
+test("THEME-34: no example token set tracked cannot be checked", () => {
+  const files: Record<string, string> = { ...GOOD };
+  delete files[TOKEN_SET];
+  const r = check(fixture(files));
+  assert.equal(r.code, 3);
+  assert.match(r.summary, /site\/src\/example-tokens\.css is not tracked/);
 });
 test("a marker names a statement the tracked specs hold, and only a real-browser one passes", () => {
   const sheet = (id: string): string =>
