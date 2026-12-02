@@ -106,26 +106,25 @@ There is nothing to install yet. What is on `main` today:
   not yet answered selects it; a press emits the next selection's values in the options' order through `onfilter` and
   ticks or unticks its box at once. With more than 10 options, "(empty)" included, a find field "Find <label> options"
   above them narrows the ones shown to those whose label contains its text, ignoring case; it emits nothing, says "No
-  options match." when none does, and is empty again when the dialog reopens. A press made before `filters` answers
-  the last one builds on it, so quick presses add up; the boxes show `filters` again once it changes to anything but an
-  earlier press's selection, or when the dialog closes. An application that refuses a press, by giving the old
-  selection back or by leaving `filters` as it is, leaves the press shown until the dialog closes. When an answer
-  equals a selection pressed earlier than the last one (an application that answers only some presses, after three
-  presses of one box), the boxes may keep showing the quick presses until the dialog closes, even after `filters`
-  changes from outside to that earlier selection. Text typed and not yet sent (still within the pause, or not yet
-  confirmed with Enter under `searchOnEnter`) is dropped when the
-  dialog closes. The filter button's `aria-expanded` follows its dialog, and opening a dialog closes any other one and
-  moves focus to its first field. Escape in the open dialog, or on its button, closes it, returns focus to the button
-  and goes no further: an application's own Escape listener on the page never sees it. Tab out of the dialog, or a
-  press outside it, closes it (the press still acts on what it hits); a press on its button closes it and keeps focus
-  there; Shift+Tab back to its button keeps it open.
-  Focus that goes to no element keeps the dialog open: a switch to another window, and a Tab that leaves the page
-  (from the last control, or in Safari, whose Tab skips buttons by default). The dialog is a popover, so the region
-  never clips it (all proved in Chromium, Firefox and WebKit on the filter dialog page). A clearable badge
-  for each applied filter, whose press moves focus to the column's filter button (proved there too),
-  "Clear column filters", "Reset table" (while `onreset` is given) and the application's own `criteria` snippet, every
-  header cell named by its column label alone (proved in Chromium, Firefox and WebKit on the test site's filter page),
-  and an invalid filter, `search`, `searchDelay` or `maxLength` prop gets the alert;
+  options match." when none does (in a status region, for screen readers), and is empty again when the dialog reopens. A
+  press made before `filters` answers the last one builds on it, so quick presses add up; the boxes show `filters` again
+  once it changes to anything but an earlier press's selection, or when the dialog closes. An application that refuses a
+  press, by giving the old selection back or by leaving `filters` as it is, leaves the press shown until the dialog
+  closes. When an answer equals a selection pressed earlier than the last one (an application that answers only some
+  presses, after three presses of one box), the boxes may keep showing the quick presses until the dialog closes, even
+  after `filters` changes from outside to that earlier selection. Text typed and not yet sent (still within the pause,
+  or not yet confirmed with Enter under `searchOnEnter`) is dropped when the dialog closes. The filter button's
+  `aria-expanded` follows its dialog, and opening a dialog closes any other one and moves focus to its first field.
+  Escape in the open dialog, or on its button, closes it, returns focus to the button and goes no further: an
+  application's own Escape listener on the page never sees it. Tab out of the dialog, or a press outside it, closes it
+  (the press still acts on what it hits); a press on its button closes it and keeps focus there; Shift+Tab back to its
+  button keeps it open. Focus that goes to no element keeps the dialog open: a switch to another window, and a Tab that
+  leaves the page (from the last control, or in Safari, whose Tab skips buttons by default). The dialog is a popover, so
+  the region never clips it (all proved in Chromium, Firefox and WebKit on the filter dialog page). A clearable badge
+  for each applied filter, whose press moves focus to the column's filter button (proved there too), "Clear column
+  filters", "Reset table" (while `onreset` is given) and the application's own `criteria` snippet, every header cell
+  named by its column label alone (proved in Chromium, Firefox and WebKit on the test site's filter page), and an
+  invalid filter, `search`, `searchDelay` or `maxLength` prop gets the alert;
 - the `panels` snippet, for the application's own panels (an advanced search, batch actions) that a button in its
   `actions` snippet opens: rendered after the toolbar's controls and before the status line, in every state, the
   invalid-input alert's included, with its elements kept when the state changes (proved by component tests). A block

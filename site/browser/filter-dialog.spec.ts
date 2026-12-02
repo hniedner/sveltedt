@@ -1069,3 +1069,200 @@ test.describe("FILT-18, typing in a find field narrows the shown options and emi
       expect(await callbacks(page)).toEqual([]);
     });
 });
+
+// The English defaults of FILT-47's words, none of which may be left on the page shown with its German words
+const ENGLISH = [
+  "Name filter",
+  "Status filter",
+  "Kind filter",
+  "Filter Name text",
+  "Find Kind options",
+  "No options match",
+  "(empty)",
+  "Press Enter",
+  "hidden character",
+  "Use at most",
+];
+
+// @spec("FILT-47")
+test.describe("FILT-47, every fixed word of the filter dialogs comes from a prop", () => {
+  const rows: {
+    message: string;
+    query: string;
+    column: string;
+    // The given word, where the statement of its row shows it
+    shown: (dialog: Locator, page: Page) => Promise<void>;
+  }[] = [
+    {
+      message: "filterDialog",
+      query: "",
+      column: "Name",
+      shown: (dialog) => expect(dialog).toHaveAccessibleName("Filter für Name"),
+    },
+    {
+      message: "filterText",
+      query: "",
+      column: "Name",
+      shown: (_dialog, page) =>
+        expect(page.getByLabel("Text für Name", { exact: true })).toHaveCount(
+          1,
+        ),
+    },
+    {
+      message: "findOptions",
+      query: "",
+      column: "Kind",
+      shown: (_dialog, page) =>
+        expect(
+          page.getByLabel("Kind durchsuchen", { exact: true }),
+        ).toHaveCount(1),
+    },
+    {
+      message: "noOptions",
+      query: "",
+      column: "Kind",
+      shown: async (dialog) => {
+        await dialog
+          .getByLabel("Kind durchsuchen", { exact: true })
+          .pressSequentially("xyz");
+        await expect(dialog).toContainText("Keine Option passt.");
+      },
+    },
+    {
+      message: "emptyOption",
+      query: "&empty",
+      column: "Status",
+      shown: (dialog) =>
+        expect(
+          dialog.getByRole("checkbox", { name: "(leer)", exact: true }),
+        ).toHaveCount(1),
+    },
+    {
+      message: "pressEnter",
+      query: "&enter",
+      column: "Name",
+      shown: (dialog) =>
+        expect(dialog.getByLabel("Text für Name")).toHaveAccessibleDescription(
+          "Mit Enter anwenden.",
+        ),
+    },
+    {
+      message: "textHiddenCharacter",
+      query: "",
+      column: "Name",
+      shown: async (dialog, page) => {
+        const field = dialog.getByLabel("Text für Name");
+        await paste(page, field, "a\u0001");
+        await expect(field).toHaveAccessibleDescription(
+          "Der Text enthält ein verstecktes Zeichen.",
+        );
+      },
+    },
+    {
+      message: "textTooLong",
+      query: "",
+      column: "Name",
+      shown: async (dialog) => {
+        const field = dialog.getByLabel("Text für Name");
+        await field.fill("x".repeat(256));
+        await expect(field).toHaveAccessibleDescription(
+          "Höchstens 255 Zeichen.",
+        );
+      },
+    },
+  ];
+  for (const row of rows)
+    test(`shows the given ${row.message} word`, async ({ page }) => {
+      await page.goto(`/filter-dialog.html?words${row.query}`);
+      await page
+        .getByRole("button", { name: `Filter ${row.column}`, exact: true })
+        .click();
+      const dialog = page.getByRole("dialog");
+      await expect(
+        dialog,
+        "could not check: the dialog did not open",
+      ).toHaveCount(1);
+      await row.shown(dialog, page);
+      // The whole page but the filter buttons, whose words are FILT-33's
+      const markup = await page.locator("main").evaluate((element) => {
+        const copy = element.cloneNode(true) as HTMLElement;
+        for (const button of copy.querySelectorAll("[popovertarget]"))
+          button.remove();
+        return copy.outerHTML;
+      });
+      for (const word of ENGLISH) expect(markup).not.toContain(word);
+    });
+
+  // textTooLong's English default, in the runtime's own locale and in de-DE
+  const tooLong = async (page: Page, max: number) => {
+    const { field } = await openName(page, `/filter-dialog.html?max=${max}`);
+    await field.fill("x".repeat(max + 1));
+    return field;
+  };
+  test("textTooLong for 255: Use at most 255 characters.", async ({ page }) => {
+    await expect(await tooLong(page, 255)).toHaveAccessibleDescription(
+      "Use at most 255 characters.",
+    );
+  });
+  test("textTooLong for 1000: Use at most 1,000 characters.", async ({
+    page,
+  }) => {
+    await expect(await tooLong(page, 1000)).toHaveAccessibleDescription(
+      "Use at most 1,000 characters.",
+    );
+  });
+  test.describe("under the locale de-DE", () => {
+    test.use({ locale: "de-DE" });
+    test("textTooLong for 1000: still Use at most 1,000 characters.", async ({
+      page,
+    }) => {
+      const field = await tooLong(page, 1000);
+      expect(
+        await page.evaluate(() => (1000).toLocaleString()),
+        "could not check: the locale does not group 1000 as 1.000",
+      ).toBe("1.000");
+      await expect(field).toHaveAccessibleDescription(
+        "Use at most 1,000 characters.",
+      );
+    });
+  });
+});
+
+// @spec("FILT-64")
+test.describe("FILT-64, a find field that matches no option says so in a status message", () => {
+  const rows: { steps: string; typed: string[]; holds: string }[] = [
+    { steps: "none", typed: [], holds: "" },
+    { steps: 'type "a"', typed: ["a"], holds: "" },
+    { steps: 'type "xyz"', typed: ["xyz"], holds: "No options match." },
+    {
+      steps: 'type "xyz", then clear the field',
+      typed: ["xyz", ""],
+      holds: "",
+    },
+  ];
+  for (const row of rows)
+    test(row.steps, async ({ page }) => {
+      const { dialog } = await openDialog(page, "Kind");
+      const status = dialog.getByRole("status");
+      await expect(status).toHaveCount(1);
+      await expect(status).toHaveText("");
+      // Marks the element, so the row can tell it is the same one after the steps
+      await status.evaluate((element) => {
+        element.setAttribute("data-row-mark", "");
+      });
+      const find = dialog.getByLabel("Find Kind options", { exact: true });
+      for (const text of row.typed)
+        if (text === "") await find.clear();
+        else await find.pressSequentially(text);
+      await expect(status).toHaveText(row.holds);
+      await expect(status).toHaveAttribute("data-row-mark", "");
+    });
+
+  test("Status's dialog, no find field: no element with role status", async ({
+    page,
+  }) => {
+    const { dialog } = await openDialog(page, "Status");
+    await expect(dialog.getByRole("checkbox")).toHaveCount(2);
+    await expect(dialog.getByRole("status")).toHaveCount(0);
+  });
+});

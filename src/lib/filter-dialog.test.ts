@@ -435,21 +435,34 @@ describe("FILT-52 and FILT-18, the find field of a categorical dialog in the sim
     expect(onfilter).not.toHaveBeenCalled();
   });
 
-  const dialogText = (table: { container: HTMLElement }) =>
-    table.container.querySelector("[popover]")?.textContent;
+  // The dialog's status element, which holds the noOptions word (FILT-64)
+  const status = (table: { container: HTMLElement }) =>
+    table.container.querySelector('[popover] [role="status"]');
 
-  it("shows the noOptions word in place of no matching option", async () => {
+  it("says no option matches in a status element there before the text", async () => {
     const table = withKind(11);
     await toggle(table, 0, "open");
+    const region = status(table);
+    expect(region?.textContent.trim()).toBe("");
     await type(table, "a");
-    expect(dialogText(table)).not.toContain("No options match.");
+    expect(region?.textContent.trim()).toBe("");
     await type(table, "xyz");
     expect(shown(table)).toEqual([]);
-    expect(dialogText(table)).toContain("No options match.");
+    expect(status(table)).toBe(region);
+    expect(region?.textContent.trim()).toBe("No options match.");
+    await type(table, "");
+    expect(status(table)).toBe(region);
+    expect(region?.textContent.trim()).toBe("");
     const own = withKind(11, { messages: { noOptions: "Nothing." } });
     await toggle(own, 0, "open");
     await type(own, "xyz");
-    expect(dialogText(own)).toContain("Nothing.");
+    expect(status(own)?.textContent.trim()).toBe("Nothing.");
+  });
+
+  it("has no status element without a find field", async () => {
+    const table = withKind(10);
+    await toggle(table, 0, "open");
+    expect(status(table)).toBeNull();
   });
 
   it("leaves a press to build on every option, the hidden ones included", async () => {
