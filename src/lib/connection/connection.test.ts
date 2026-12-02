@@ -1854,3 +1854,93 @@ describe("CONN-34", () => {
     }
   });
 });
+
+// @spec("CONN-35")
+describe("CONN-35", () => {
+  const rows: [string, (probe: Mounted) => Promise<void>][] = [
+    ["with A1", (probe) => probe.answer(0, A1())],
+    [
+      "rejecting with an AbortError",
+      (probe) => probe.fail(0, new DOMException("stopped", "AbortError")),
+    ],
+    ["rejecting with Error('x')", (probe) => probe.fail(0, new Error("x"))],
+    ["with null", (probe) => probe.answer(0, null)],
+  ];
+  it.each(rows)(
+    "drops the outcome of request 1, cancelled on mount, settling %s",
+    async (_row, settle) => {
+      const probe = mount();
+      probe.connection.table.oncancel();
+      await settle(probe);
+      expect(probe.connection.table.status).toBe("stopped");
+      expect(probe.connection.pager).toBeUndefined();
+      expect(probe.onerror).not.toHaveBeenCalled();
+    },
+  );
+  it("drops the answer of a cancelled page change with A1 on screen", async () => {
+    const probe = mount();
+    await probe.answer(0, A1());
+    probe.connection.pager?.onpage(10);
+    probe.connection.table.oncancel();
+    const D2 = [{ id: "x1", name: "Other" }];
+    await probe.answer(1, A1({ draw: 2, data: D2 }));
+    expect(probe.connection.table.status).toBe("ready");
+    expect(probe.connection.table.rows).toBe(D);
+    expect(probe.connection.pager?.offset).toBe(0);
+    expect(probe.onerror).not.toHaveBeenCalled();
+  });
+});
+
+// @spec("CONN-36")
+describe("CONN-36", () => {
+  const rows: [
+    string,
+    Partial<ConnectionParamsOptions>,
+    (probe: Mounted) => Promise<void> | void,
+    // the signal of request 1: none sent when the sort is refused
+    { status: string; errors: number; aborted: boolean | undefined },
+  ][] = [
+    // the options, what runs before the cancel, and the state that stays
+    [
+      "A1 on screen",
+      {},
+      (probe) => probe.answer(0, A1()),
+      { status: "ready", errors: 0, aborted: false },
+    ],
+    [
+      "request 1 rejected",
+      {},
+      (probe) => probe.fail(0, new Error("x")),
+      { status: "failed", errors: 1, aborted: false },
+    ],
+    [
+      "mount, cancelled",
+      {},
+      ({ connection }) => connection.table.oncancel(),
+      { status: "stopped", errors: 0, aborted: true },
+    ],
+    [
+      "mount with a sort no entry serves",
+      { columns: MNoCode, query: { sort: [codeAsc], limit: 10 } },
+      () => {},
+      { status: "failed", errors: 1, aborted: undefined },
+    ],
+  ];
+  it.each(rows)(
+    "changes nothing and sends nothing after %s",
+    async (_row, options, before, stays) => {
+      const probe = mount(options);
+      await before(probe);
+      const sent = probe.send.mock.calls.length;
+      probe.connection.table.oncancel();
+      await tick();
+      expect(probe.connection.table).toMatchObject({
+        status: stays.status,
+        busy: false,
+      });
+      expect(probe.onerror).toHaveBeenCalledTimes(stays.errors);
+      expect(probe.send).toHaveBeenCalledTimes(sent);
+      expect(signalOf(probe, 0)?.aborted).toBe(stays.aborted);
+    },
+  );
+});
