@@ -3,16 +3,16 @@
 - **Name:** `createConnection`, the connection helper of SvelteDT (`@hniedner/sveltedt/connection`, PKG-06 of
   `spec/package.md`), which connects `DataTable` and `Pagination` to a server that speaks the DataTables
   server-side protocol (PRD-B20).
-- **Status:** part 1 of the helper's spec. Later parts add their statements to this file; the trace at the end says
+- **Status:** parts 1 and 2 of the helper's spec. Later parts add their statements to this file; the trace at the end says
   which requirements the statements so far cover.
 - **Scope:** part 1: the request the helper sends (its keys, its three forms, the query's sort, filters, search,
   offset and limit, `draw`), the return to the first page and "Reset table", the answer it maps and the answers it
   refuses, `onerror`, dropping a superseded answer, aborting a superseded or unmounted request, `busy` and `loading`,
   the pager props before the first answer, `reload()`, and the empty option of a categorical filter (in CONN-10; the id
-  CONN-11 stays unused). Later parts: cancel, the stopped state, `onretry` and writing the query (PRD-B23, PRD-B24),
-  which this part leaves out; this part's text holds 31 statements, and later parts add theirs; the first page loaded on
-  the server, which needs the site's server route; and the contract tests against the recorded backends (PRD-W11), which
-  need fixtures not yet recorded.
+  CONN-11 stays unused). Part 2 (section 3): cancel, the stopped state and `onretry` (PRD-B23, PRD-B24). The text of
+  both parts holds 35 statements. Later parts: writing the query; the first page loaded on the server, which needs the
+  site's server route; and the contract tests against the recorded backends (PRD-W11), which need fixtures not yet
+  recorded.
 
 ## Conventions
 
@@ -36,7 +36,8 @@
   `{ id, direction }`, lead first (default `[]`); `filters` the applied filter of each column id (default `{}`);
   `search` the global search text (default `""`); `offset` (default 0) and `limit` (required) the pager's.
 - **What it returns:** `{ table, pager, query, reload }`. `table` holds `rows`, `status`, `busy`, `sort`, `filters`,
-  `search`, `onsort`, `onfilter`, `onclearfilter`, `onclearfilters`, `onreset` and `onsearch`; `pager` holds
+  `search`, `onsort`, `onfilter`, `onclearfilter`, `onclearfilters`, `onreset`, `onsearch`, `oncancel` and `onretry`
+(section 3); `pager` holds
   `offset`, `limit`, `total`, `unfilteredTotal`, `onpage` and `onsize`, or is `undefined` (CONN-25); `query` reads
   the current query. A column id is "served" when a map entry's `id` is that id; the first such entry serves it.
   A sort entry without an `id` is served by no entry.
@@ -482,7 +483,7 @@ is still running, and MUST NOT be aborted once it has settled.
 
 - Reason: a request whose result will not be used need not run on. This is best practice with no PRD sentence behind
   it (DEP-59), traced to PRD-B20. One signal covers both triggers: the helper aborts it whether a later request or
-  the unmount ends the request's use. TanStack Query aborts the signal of a query that is out of date or inactive,
+  the unmount ends the request's use; a cancel aborts it too (CONN-33, CONN-34). TanStack Query aborts the signal of a query that is out of date or inactive,
   and React's guide asks an effect's cleanup to "either abort the fetch or ignore its result" (FETCHED 2026-11-24);
   DataTables lets a superseded server-side request run (DEP-59). A refused intent sends nothing, so it aborts
   nothing (CONN-16). The test calls the documented `unmount` that Testing Library's `render` returns.
@@ -541,17 +542,22 @@ state that call set (`'loading'`), never overwritten by the failure that called 
 - Layer: component.
 - Traces: PRD-B20, PRD-B15.
 
-**CONN-24** `reload()` MUST send the current query again, with the next `draw`, when every column id of its sort and
-filters is served (else CONN-16, or CONN-29 for a filter).
-- Examples (the test runs every row; `reload()` called once, after the settles named):
+**CONN-24** `reload()` and `table.onretry()` MUST each send the current query again, with the next `draw`, when every
+column id of its sort and filters is served (else CONN-16, or CONN-29 for a filter).
+- Examples (the test runs every row, once with `reload()` and once with `table.onretry()`, called once after the
+  settles named):
 
-  | Before `reload()` | The request it sends |
+  | Before the call | The request it sends |
   |---|---|
   | A1 | `draw=2`; every other pair as in request 1 |
   | request 1 answered by an answer it cannot map (CONN-18) | `draw=2`; every other pair as in request 1 |
   | A1, then `pager.onpage(10)` answered by an answer it cannot map | `draw=3`; every other pair as in request 2, `start=10` included |
+  | mount, `table.onsort([code desc])`, cancelled (CONN-34) | `draw=3`; `order[0][column]=1`, `order[0][dir]=desc`; `table.status` `'loading'` |
 
-- Reason: the application retries a failed or stale page without changing what the user chose (PRD-B20). After a
+  With the stopped state on screen (mount, cancelled), a press of "Try again" in the probe sends one request, `draw=2`.
+
+- Reason: the application retries a failed, stopped or stale page without changing what the user chose (PRD-B20);
+  `table.onretry` is the `onretry` of `DataTable`, so "Try again" does what `reload()` does. After a
   failed page change the query keeps the page asked for (CONN-25), so `reload()` sends that page again. DataTables'
   `ajax.reload()` returns to the first page unless its `resetPaging` is `false` (FETCHED 2026-11-24,
   datatables.net/reference/api/ajax.reload()); `reload()` here is a retry, as PRD-B20 says.
@@ -567,15 +573,102 @@ filters is served (else CONN-16, or CONN-29 for a filter).
   | the first request fails | `undefined` | none |
   | A1 | `offset` 0, `limit` 10, `total` 57, `unfilteredTotal` 1000 | shown |
   | A1, then `pager.onpage(10)` answered by an answer it cannot map (CONN-18) | `offset` 10, `limit` 10, `total` 57, `unfilteredTotal` 1000 | shown |
+  | the row above, then `reload()`, cancelled (CONN-34) | `offset` 10, `limit` 10, `total` 57, `unfilteredTotal` 1000 | shown |
 
-  After a failed page change the pager stays at the page asked for, with the totals of the last answer mapped.
+  After a failed or stopped page change the pager stays at the page asked for, with the totals of the last answer mapped.
 
 - Reason: the pager has no state for a total not yet known, so the application shows it only once its props exist
   (PRD-B20, PRD-B9). A retry (`reload()`, CONN-24) sends the page that failed, as DataTables
   keeps the start of a failed page change (FETCHED 2026-11-23, DataTablesSrc ad98978, js/core/page.ts l.58-64), and
-  the failed state shows no rows that the pager could contradict (STATE-07 in `spec/table.md`).
+  the failed and the stopped states show no rows that the pager could contradict (STATE-07 and STATE-20 in
+  `spec/table.md`).
 - Layer: component.
 - Traces: PRD-B20, PRD-B9.
+
+## 3. Cancel and Try again (CONN)
+
+These statements add `table.oncancel` and `table.onretry`, the `oncancel` and `onretry` of `DataTable` (PRD-B23,
+PRD-B24); `table.onretry` is in CONN-24. A request is "cancelled" when `table.oncancel()` is called while it runs.
+In the outside-in rows the probe passes both to `DataTable`, the test runs with fake timers, waits 6000 ms after the
+request is sent, until "Cancel" shows (STATE-17 in `spec/table.md`), and presses it.
+
+**CONN-33** `table.oncancel()` while a request runs with an answer on screen MUST abort that request's signal, set
+`table.busy` `false`, return the query to the one the answer on screen was asked with, and send no request.
+- Examples (the test runs every row; A1 on screen, from Q0, then the intents named, unsettled, then
+  `table.oncancel()`):
+
+  | Intents | After the cancel |
+  |---|---|
+  | `pager.onpage(10)` | `pager.offset` 0 |
+  | `pager.onsize(25)` | `pager.limit` 10 |
+  | `table.onsort([code desc])` | `table.sort` `[name asc]` |
+  | `table.onfilter({ id: 'name', state: { kind: 'text', text: 'beta' } })` | `table.filters` `{}` |
+  | `table.onsearch('beta')` | `table.search` `""` |
+  | `table.onsort([code desc])`, then `table.onsearch('beta')` | `table.sort` `[name asc]`, `table.search` `""`; both signals aborted |
+
+  In every row: `table.status` `'ready'`, `busy` false, `table.rows === D`, the signal of the last request aborted,
+  `send` not called again, `onerror` not called; then `pager.onpage(10)` sends `order[0][column]=0`,
+  `search[value]=` and `start=10`: the query returned, not only the props. With A1 answered after
+  `pager.onpage(20)`, then `table.onsort([code desc])`, cancelled: `pager.offset` 20, sort `[name asc]`. With an answer
+  of 0 rows on screen, `table.onsearch('x')`, cancelled: `'ready'`, `busy` false, `table.search` `""`.
+  Outside in: A1 on screen, `table.onsort([code desc])` and `table.onsearch('beta')`, "Cancel" pressed: Name's header
+  has `aria-sort="ascending"`, the search box holds `""`, the pager's size select reads 10; "Cancel" is gone and focus
+  is on the table (A11Y-28 in `spec/table.md`).
+- Reason: the rows on screen stay the answer, so the marks, boxes and pager must say what that answer was asked
+  with (PRD-B20: "so the sort and filter marks and the filter boxes match the rows"); the return is to what is already
+  shown, so it needs no request.
+- Layer: component.
+- Traces: PRD-B20, PRD-B23.
+
+**CONN-34** `table.oncancel()` while a request runs with no answer on screen MUST abort that request's signal, set
+`table.status` `'stopped'`, keep the query, and send no request.
+- Examples (the test runs every row; then `table.oncancel()`):
+
+  | Before the cancel | After it |
+  |---|---|
+  | mount, request 1 running | `'stopped'`, `pager` `undefined` |
+  | mount, `table.onsort([code desc])` running | `'stopped'`, `table.sort` `[code desc]` |
+  | A1, `pager.onpage(10)` answered by `null`, `reload()` running | `'stopped'`, `pager.offset` 10 |
+
+  In every row: `busy` false, the signal of the last request aborted, `send` not called again, `onerror` not called.
+  Outside in: mount, "Cancel" pressed: the document holds "Loading stopped" and "Try again".
+- Reason: with nothing on screen there is no answered query to return to; the stopped state says the user ended the
+  load and keeps what was asked, so "Try again" sends it (PRD-B20, PRD-B24).
+- Layer: component.
+- Traces: PRD-B20, PRD-B24.
+
+**CONN-35** The answer or rejection of a cancelled request MUST change nothing and MUST NOT call `onerror`.
+- Examples (the test runs every row; the request settles after the cancel):
+
+  | Cancelled | It settles | `table` and `pager` |
+  |---|---|---|
+  | mount, request 1 running | with A1 | `'stopped'`, `pager` `undefined` |
+  | mount, request 1 running | rejects with a `DOMException` named `AbortError` | `'stopped'` |
+  | mount, request 1 running | rejects with `Error('x')` | `'stopped'` |
+  | mount, request 1 running | with `null` | `'stopped'` |
+  | A1 on screen, `pager.onpage(10)` running | with A1 with `draw: 2` and data D2 | `'ready'`, `rows === D`, `pager.offset` 0 |
+
+  In every row `onerror` is not called.
+- Reason: the user chose to stop; a transport may reject an aborted request with any error, or answer anyway, and
+  neither is the user's failure nor the rows asked for (PRD-B20: "dropped ... whatever error the application's `send`
+  raises").
+- Layer: component.
+- Traces: PRD-B20.
+
+**CONN-36** `table.oncancel()` while no request runs MUST change nothing and send nothing.
+- Examples (the test runs every row):
+
+  | Before the cancel | After it |
+  |---|---|
+  | A1 on screen | `'ready'`, `busy` false; request 1's signal not aborted |
+  | request 1 rejected | `'failed'`; `onerror` called once, as before |
+  | mount, cancelled | `'stopped'` |
+  | mount with a sort no entry serves (CONN-16) | `'failed'`; `onerror` called once, as before |
+
+  In every row `send` is not called again.
+- Reason: a press can arrive after the answer that ends the wait; it must not stop, fail or return anything then.
+- Layer: component.
+- Traces: PRD-B20.
 
 ## Trace
 
@@ -614,18 +707,24 @@ filters is served (else CONN-16, or CONN-29 for a filter).
 | CONN-30 | PRD-B20 |
 | CONN-31 | PRD-B20 |
 | CONN-32 | PRD-B20 |
+| CONN-33 | PRD-B20, PRD-B23 |
+| CONN-34 | PRD-B20, PRD-B24 |
+| CONN-35 | PRD-B20 |
+| CONN-36 | PRD-B20 |
 
 ### PRD must -> statements
 
 | PRD id | Statements | Coverage |
 |---|---|---|
-| PRD-B20 | CONN-01 to CONN-10, CONN-12 to CONN-32 | in part: the export path is PKG-06 of `spec/package.md`; cancel, the stopped state and `onretry`, reading and writing the query, and the first page loaded on the server come with later parts |
+| PRD-B20 | CONN-01 to CONN-10, CONN-12 to CONN-36 | in part: the export path is PKG-06 of `spec/package.md`; reading and writing the query, and the first page loaded on the server come with later parts |
 | PRD-B4 | CONN-08, CONN-13 | in part: the rest is `spec/table.md`'s |
 | PRD-B6 | CONN-09 | in part: the rest is `spec/table.md`'s |
 | PRD-B7 | CONN-10 | in part: the rest is `spec/table.md`'s |
 | PRD-B8 | CONN-14, CONN-28 | in part: the rest is `spec/table.md`'s |
 | PRD-B9 | CONN-07, CONN-18, CONN-25, CONN-27 | in part: the rest is `spec/table.md`'s |
 | PRD-B15 | CONN-19, CONN-23 | in part: the rest is `spec/table.md`'s |
+| PRD-B23 | CONN-33 | in part: the rest is `spec/table.md`'s |
+| PRD-B24 | CONN-34 | in part: the rest is `spec/table.md`'s |
 | PRD-B25 | CONN-12, CONN-28 | in part: the rest is `spec/table.md`'s |
 | PRD-B26 | CONN-17 | in part: the rest is `spec/table.md`'s |
 | PRD-S4 | CONN-26 | in part: the rest is `spec/table.md`'s |
