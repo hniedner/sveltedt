@@ -452,12 +452,15 @@ answers, and load the page a press of the pager asks for.
   | once hydrated | "Order 07", "Order 03", "Order 15", "Order 01", "Order 20" | reads "Showing 1 to 5 of 20 rows" |
   | after a press of "Page 2" | "Order 11", "Order 05", "Order 18", "Order 09", "Order 13" | reads "Showing 6 to 10 of 20 rows" |
 
-  Break that turns it red: the `./connection` entry removed from the packed manifest's `exports` (the consumer's
-  build then cannot resolve the import, and the check reports "could not check").
+  Breaks that turn it red: `onpage` left off the page's `Pagination` (it then shows its invalid-input alert in
+  place of the pager, so the first row's pager fails, and no other consumer test does); the `./connection` entry
+  removed from the packed manifest's `exports` (the consumer's build then cannot resolve the import, and the check
+  reports "could not check"). How the helper maps the two counts is `spec/connection.md`'s; equal counts here do not
+  tell them apart.
 - Reason: the helper's module holds runes (`connection.svelte.js`), which the consumer's bundler, not this package's
   build, compiles; PKG-06 proves the export resolves to files, not that a consumer build compiles them into state that
-  updates the page. The rendering on the server shows no rows, as the helper sends its first request on mount, so the
-  proof is in the browser; a real server and the request's form are `spec/connection.md`'s.
+  updates the page. The helper sends its first request on mount, which runs only in the browser, so the proof is
+  there; a real server and the request's form are `spec/connection.md`'s.
 - Layer: consumer browser.
 - Traces: PRD-B20, PRD-W8.
 

@@ -80,7 +80,7 @@ test("CON-15: the production connection page shows the rows and pager the packed
     "Order 20",
   ]);
   await expect(pager).toContainText("Showing 1 to 5 of 20 rows");
-  await page.getByRole("button", { name: "Page 2" }).click();
+  await page.getByRole("button", { name: "Page 2", exact: true }).click();
   await expect(rows).toHaveText([
     "Order 11",
     "Order 05",
