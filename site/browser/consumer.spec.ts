@@ -1,6 +1,6 @@
 // The consumer project's statements in a real browser (spec/package.md CON-06, CON-08, CON-10, CON-12, CON-13, CON-15
-// and CON-17), in each engine of playwright.config.ts: its production server on 4174 and its development server on 4175,
-// both from one copy that the packed package is installed into (scripts/consumer-serve.ts). The development server
+// and CON-17), in each engine of playwright.config.ts: its production server on 4174 and its development server on
+// 4175, both from one copy that the packed package is installed into (scripts/consumer-serve.ts). The development server
 // runs the copy without the import of the package's stylesheet (CON-10's second row).
 import { expect, test, type Page, type Route } from "@playwright/test";
 import { expectTheme10 } from "./theme-table.ts";
@@ -181,11 +181,14 @@ test("CON-13: a [&_td]:p-2 utility on a wrapper sets every body cell's padding t
   expect(utility.filter((text) => /!\s*important/.test(text))).toEqual([]);
 });
 
-// The region's box and the status line's class (the parent of the element with role status), on the page as it is
+// The region's box and the class of its table's status line (the parent of the element with role status beside the
+// region), on the page as it is
 const statusLayout = (page: Page) =>
   page.getByRole("region", { name: "Orders" }).evaluate((region) => {
     const box = region.getBoundingClientRect();
-    const line = document.querySelector('[role="status"]')?.parentElement;
+    const line = region.parentElement?.querySelector(
+      ':scope > div > [role="status"]',
+    )?.parentElement;
     return {
       box: [box.x, box.y, box.width, box.height],
       lineClass: line?.className ?? null,
@@ -215,6 +218,7 @@ test.describe("CON-17", () => {
       await expect.poll(() => held.length).toBeGreaterThan(0);
       expect(await page.locator("#svelte-announcer").count()).toBe(0);
       const before = await statusLayout(page);
+      expect(before.lineClass).toBe("sdt-status");
       hold = false;
       for (const route of held) await route.continue();
       await hydrated(page);
@@ -226,6 +230,5 @@ test.describe("CON-17", () => {
           ),
       );
       expect(await statusLayout(page)).toEqual(before);
-      expect(before.lineClass).toBe("sdt-status");
     });
 });

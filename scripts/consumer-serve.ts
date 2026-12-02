@@ -1,7 +1,7 @@
 // consumer-serve: the consumer project's production server (port 4174) and development server (port 4175), from one
 // copy that the packed package is installed into (check-consumer's `prepare`), for the browser tests (CON-06, CON-08,
-// CON-10, CON-12, CON-13, CON-15, CON-17). The production server runs the build `prepare` made; the development server compiles
-// the copy's sources as they are when it starts, so the plants below reach only it.
+// CON-10, CON-12, CON-13, CON-15, CON-17). The production server runs the build `prepare` made; the development server
+// compiles the copy's sources as they are when it starts, so the plants below reach only it.
 // Playwright starts its webServer before any global setup, so the command that serves also prepares.
 //   node scripts/consumer-serve.ts [--root <dir>]
 // It prints one line when both servers answer and then runs until it is stopped. Exit codes: 2 usage, 3 could not

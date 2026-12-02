@@ -16,6 +16,8 @@
   PRD-B14, in part).
   CON-15 states that the `./connection` export works in the consumer's production build (PRD-B20, in part).
   CON-16 states that the consumer runs the Svelte peer floor (PRD-K2).
+  CON-17 states that a server-rendered loading or busy table keeps its status line through hydration (PRD-B22, in
+  part).
 
 ## Conventions
 
