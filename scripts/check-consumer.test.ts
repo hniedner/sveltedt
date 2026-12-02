@@ -32,7 +32,7 @@ const UNMET = [
   "Issues with peer dependencies found",
   "",
   "✕ unmet peer svelte",
-  "  Installed: 5.57.3",
+  "  Installed: 5.57.1",
   "  Wanted:",
   "    ^6.0.0:",
   "      @hniedner/sveltedt@0.0.0",
@@ -57,11 +57,11 @@ const FILES = new Map([
 const GOOD: State = {
   listener: LISTENER,
   before: {
-    manifest: '{"devDependencies":{"svelte":"5.57.3"}}\n',
+    manifest: '{"devDependencies":{"svelte":"5.57.1"}}\n',
     lock: "lockfileVersion: '9.0'\n",
   },
   after: {
-    manifest: '{"devDependencies":{"svelte":"5.57.3"}}\n',
+    manifest: '{"devDependencies":{"svelte":"5.57.1"}}\n',
     lock: "lockfileVersion: '9.0'\n",
   },
   copy: {
@@ -95,6 +95,7 @@ const GOOD: State = {
       ],
     },
   },
+  floor: { peer: "^5.57.1", installed: "5.57.1" },
 };
 const found = (s: State, id: string): string[] =>
   analyse(s)
@@ -184,6 +185,19 @@ test("CON-11: the peer report is read, and none when pnpm gave no report", () =>
   );
   assert.equal(parsePeerReport({ status: null, stdout: "" }), undefined);
   assert.equal(parsePeerReport({ status: null, stdout: OK }), undefined);
+});
+test("CON-16: the copy's Svelte is the peer range's lowest version, and a range of another form is a finding", () => {
+  const at = (peer: string, installed: string): string[] =>
+    found({ ...GOOD, floor: { peer, installed } }, "CON-16");
+  assert.deepEqual(at("^5.57.1", "5.57.3"), [
+    "the consumer installs svelte 5.57.3, not the peer range's lowest version 5.57.1 (^5.57.1)",
+  ]);
+  assert.deepEqual(at(">=5.57.1", "5.57.1"), [
+    "the peer range for svelte is >=5.57.1, not a caret range of one version",
+  ]);
+  assert.deepEqual(at("^5.57.1 || ^6.0.0", "5.57.1"), [
+    "the peer range for svelte is ^5.57.1 || ^6.0.0, not a caret range of one version",
+  ]);
 });
 test("CON-02: the finding names what the table lacks", () => {
   const home = (html: string): State => ({

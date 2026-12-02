@@ -9,12 +9,13 @@
   PRD-L1), and the consumer project's install, peer check, type check, stylesheet import, server rendering,
   hydration, server HTML and policy header (PRD-K2, PRD-K4, PRD-T3, PRD-W8, part of PRD-S1). The server-rendered
   zero-violation check waits for the owner's decision on PRD-S1 (CON-07 is reserved for it). Part 1 also states the
-  `./styles.css` export (PKG-05) and the `./connection` export (PKG-06). Further `exports` subpaths,
-  the Svelte peer floor and the README quick start come with later parts. The rule that `svelte` is the only peer
+  `./styles.css` export (PKG-05) and the `./connection` export (PKG-06). Further `exports` subpaths and the README
+  quick start come with later parts. The rule that `svelte` is the only peer
   dependency and that `esm-env` is the only runtime dependency is SUP-04 of `spec/release.md`, not restated here.
   CON-14 states that the component's development warning is absent from the consumer's production build (PRD-D3,
   PRD-B14, in part).
   CON-15 states that the `./connection` export works in the consumer's production build (PRD-B20, in part).
+  CON-16 states that the consumer runs the Svelte peer floor (PRD-K2).
 
 ## Conventions
 
@@ -463,6 +464,27 @@ answers, and load the page a press of the pager asks for.
 - Layer: consumer browser.
 - Traces: PRD-B20, PRD-W8.
 
+**CON-16** The consumer copy MUST install the lowest Svelte version the packed manifest's peer range accepts.
+- Examples (the check reads `peerDependencies.svelte` of the tarball's `package.json`, which must be a caret range of
+  one version, and the version of `svelte` installed in the copy of CON-01; the second and third rows are canaries
+  planted in the state the check reads, each must be found):
+
+  | Peer range | Installed Svelte | Result |
+  |---|---|---|
+  | `^5.57.1` | 5.57.1 | passes |
+  | `^5.99.0` (raised above the consumer's pin) | 5.57.1 | finding |
+  | `^5.57.1` | 5.99.0 (the consumer moved on, the floor did not) | finding |
+  | `>=5.57.1` or `^5.57.1 \|\| ^6.0.0` | 5.57.1 | finding: not a caret range of one version |
+
+  The consumer's CON-01 to CON-15 then run at the floor; the current Svelte runs in the repository's own tests and the
+  test site (the root's pinned `svelte`). Below the floor the consumer does not build: SvelteKit 3.4.0 imports
+  `parseCss`, which Svelte 5.20.0 lacks (MEASURED 2026-12-02), so a range lowered with the pin ends as "could not check"
+  in CON-01. Break that turns it red: `peerDependencies.svelte` raised in `package.json`.
+- Reason: PRD-K2 makes the floor the lowest 5.x that CI runs; a floor no build runs can claim a version whose API the
+  package no longer compiles against.
+- Layer: consumer files.
+- Traces: PRD-K2.
+
 ## Trace
 
 ### Statement -> PRD
@@ -490,12 +512,13 @@ answers, and load the page a press of the pager asks for.
 | CON-13 | PRD-T11, PRD-T3 |
 | CON-14 | PRD-D3, PRD-B14 |
 | CON-15 | PRD-B20, PRD-W8 |
+| CON-16 | PRD-K2 |
 
 ### PRD must -> statements
 
 | PRD id | Statements | Coverage |
 |---|---|---|
-| PRD-K2 | PKG-01, PKG-02, PKG-03, PKG-04, PKG-05, PKG-06, PKG-07, CON-09, CON-11 | in part (as amended by the owner on 2026-11-17: the consumer's type check, CON-09, replaces the earlier third-party types check): PKG-03 holds the shape of what the build packs; the Svelte peer floor arrives with the CI job at the floor; each further `exports` subpath with its own statement; built with `svelte-package` is shown by the tarball's shape, not stated |
+| PRD-K2 | PKG-01, PKG-02, PKG-03, PKG-04, PKG-05, PKG-06, PKG-07, CON-09, CON-11, CON-16 | in part (as amended by the owner on 2026-11-17: the consumer's type check, CON-09, replaces the earlier third-party types check): PKG-03 holds the shape of what the build packs; CON-16 runs the consumer at the Svelte peer floor; each further `exports` subpath with its own statement; built with `svelte-package` is shown by the tarball's shape, not stated |
 | PRD-K4 | CON-02, CON-06, CON-08 | in full for what Svelte reports: server rendering without browser globals (CON-02), a re-render after a structural mismatch on the production build (CON-06), every hydration warning in development (CON-08); a text that differs between server and browser is neither warned about nor re-rendered by Svelte, so no test can see it |
 | PRD-W8 | CON-01, CON-02, CON-03, CON-04, CON-05, CON-09, CON-10, CON-11, CON-12, CON-15 | in part: "its files are the README quick start" comes with PRD-D1 |
 | PRD-D3 | CON-14 | in part: the development warning is absent from a production build; the warning itself is STK-10 of `spec/table.md` |

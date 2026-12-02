@@ -118,11 +118,11 @@ manifest declares for it, and `svelte` MUST be its only peer dependency.
 
   | `package.json` | Result |
   |---|---|
-  | `dependencies` `{ "esm-env": "^1.2.1" }`, `peerDependencies` `{ "svelte": "^5.20.0" }` | passes |
+  | `dependencies` `{ "esm-env": "^1.2.1" }`, `peerDependencies` `{ "svelte": "^5.57.1" }` | passes |
   | no `dependencies`, the same peer | finding |
   | `dependencies` `{ "esm-env": "^1.3.0" }`, the same peer | finding |
   | `dependencies` `{ "esm-env": "^1.2.1", "clsx": "^2.0.0" }`, the same peer | finding |
-  | `dependencies` `{ "esm-env": "^1.2.1" }`, `peerDependencies` `{ "svelte": "^5.20.0", "tailwindcss": "^4.0.0" }` | finding |
+  | `dependencies` `{ "esm-env": "^1.2.1" }`, `peerDependencies` `{ "svelte": "^5.57.1", "tailwindcss": "^4.0.0" }` | finding |
   | `dependencies` `{ "esm-env": "^1.2.1" }`, `optionalDependencies` `{ "x": "1.0.0" }`, the same peer | finding |
   | `dependencies` `{ "esm-env": "^1.2.1" }`, no `peerDependencies` | finding |
   | the first row's manifest, with Svelte's manifest declaring no `esm-env` | could not check |
