@@ -9,3 +9,8 @@
 .short .sdt-region {
   height: 20px;
 }
+
+/* The list page's dark view (VIEW-01): the page's own colours follow the example token set's dark set */
+[data-theme="dark"] {
+  color-scheme: dark;
+}

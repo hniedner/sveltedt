@@ -40,7 +40,8 @@ checks read tracked files: a new file counts once it is added with `git add`.
   - **site:** Vite builds the test site into `site/dist` (as `pnpm site:build` does); the site's HTTP tests read it,
     so run `pnpm site:build` before running them on their own.
   - **inline:** no inline script, event handler, `javascript:` URL or `style` element in the built pages (POL-03).
-  - **stylesheet:** the `src/lib` stylesheet keeps the theming rules THEME-01, 02, 04, 12 and 13.
+  - **stylesheet:** the `src/lib` stylesheet keeps the theming rules THEME-01, 02, 04, 12, 13 and 46, and the example
+    token set defines every token (THEME-34).
   - **package:** builds and packs the package and reads the tarball: PKG-01 to PKG-07, publint and attw.
   - **consumer:** installs the tarball into a copy of `consumer/` (a SvelteKit app with Tailwind 4), builds and serves
     it: CON-01 to CON-05, CON-09 and CON-11.

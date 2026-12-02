@@ -209,6 +209,11 @@ test("stylesheet: a stylesheet with a raw colour is a finding that names the sta
         "docs/styling.md",
         "## Tokens\n\n| Token | Paints | Fallback |\n|---|---|---|\n| `--sdt-a` | x | `Canvas` |\n",
       );
+      put(
+        root,
+        "site/src/example-tokens.css",
+        '[data-theme="light"] { --sdt-a: #fff }\n[data-theme="dark"] { --sdt-a: #000 }\n',
+      );
     }),
     1,
   );
