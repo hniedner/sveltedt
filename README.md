@@ -91,9 +91,9 @@ There is nothing to install yet. What is on `main` today:
   character or is longer than `maxLength` (255 by default, counted in code points, not bytes) is not emitted: the
   field is marked invalid, with a message of its own for each condition. It shows the applied `search`, and keeps newer typing when `search` changes.
   An application that wants another field leaves out `onsearch` and renders its own, and then has neither the pause,
-  the trimming, the refusal nor the newer-typing rule. Limits: an application that applies `search` only after the
-  answer arrives should still pass the new text at once, as the connection helper does; Enter inside the
-  application's own `<form>` submits that form; Enter that confirms an IME composition applies the search;
+  the trimming, the refusal nor the newer-typing rule. Enter in the field never submits a `<form>` the table sits in,
+  and Enter that ends an input method's composition does not apply the search. Limit: an application that applies
+  `search` only after the answer arrives should still pass the new text at once, as the connection helper does;
 - the filter controls, driven by the application's `filters`: a button "Filter <label>" in the header cell of each
   filtered column, which opens the column's filter dialog, a popover named "<label> filter". A text filter's field in
   it emits through `onfilter` by the search field's rules (the pause, at once on Enter, on Enter only with
@@ -115,6 +115,8 @@ There is nothing to install yet. What is on `main` today:
   after `filters` changes from outside to that earlier selection. Text typed and not yet sent (still within the pause,
   or not yet confirmed with Enter under `searchOnEnter`) is dropped when the dialog closes. The filter button's
   `aria-expanded` follows its dialog, and opening a dialog closes any other one and moves focus to its first field.
+  Enter on a field of a dialog, other than one that ends an input method's composition, never submits a `<form>`
+  the table sits in.
   Escape in the open dialog, or on its button, closes it, returns focus to the button and goes no further: an
   application's own Escape listener on the page never sees it. Tab out of the dialog, or a press outside it, closes it
   (the press still acts on what it hits); a press on its button closes it and keeps focus there; Shift+Tab back to its

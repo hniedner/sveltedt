@@ -3431,7 +3431,8 @@ for the code the examples below list.
 These statements add `search`, the applied search text (default `""`), and `onsearch(text)` (PRD-B25). The search
 field follows the same rules as a text filter's field (PRD-B6), with `onsearch(text)` in place of `onfilter`; it is
 not in a dialog, so its statements are tested in the simulated DOM, with time moved by fake timers, counted from the
-first key, keys taking no time and a control character pasted, as in section 11. "Search" is the field found by role
+first key, keys taking no time and a control character pasted, as in section 11, except FILT-65, FILT-67 and FILT-68,
+which need an engine. "Search" is the field found by role
 `searchbox` and that name. What matches the text is the data source's (PRD-B25).
 
 Tested under FOOT-05 and FOOT-02, whose examples do not list the search field: a pending search pause leaves no
@@ -3577,6 +3578,78 @@ snippet and before the region, in document order.
   the top; WCAG 1.3.2).
 - Layer: component.
 - Traces: PRD-B25, PRD-A3.
+
+**FILT-65** Enter in the search field or in a field of a filter dialog MUST NOT submit a form the table sits in (the
+Enter that ends a composition is the input method's, FILT-66).
+- Examples (the test runs every row; the table sits in the application's `form`, which holds a submit button and
+  whose `submit` handler counts calls; type "beta" in the field, where it is a text field, then press Enter; the
+  counts right after):
+
+  | Field | Submits | Emitted |
+  |---|---|---|
+  | "Search" | 0 | one `onsearch` call `('beta')` |
+  | "Search", with `searchOnEnter` | 0 | one `onsearch` call `('beta')` |
+  | "Filter Name text", in Name's open dialog | 0 | one `onfilter` call with "beta" |
+  | "Find Kind options", in Kind's open dialog (FILT-52) | 0 | none |
+  | the checkbox "Active", in Status's open dialog | 0 | none |
+
+  Enter in a text field of the application in the same form submits it once: the engine submits on Enter there.
+- Reason: Enter in a search box applies the search (FILT-41), and in a filter dialog it acts on the dialog; submitting
+  the application's form would send it or leave the page (each engine submits on Enter in a checkbox too, MEASURED
+  2026-12-01). DataTables prevents it too (its search input's `keypress` handler; FETCHED DataTablesSrc 78b3c90,
+  js/features/search.ts l.134-139, 2026-12-01).
+- Layer: real browser (Chromium, Firefox, WebKit): only an engine submits a form on Enter.
+- Traces: PRD-B25, PRD-B6.
+
+**FILT-66** Enter that ends an input method's composition in the search field or in a text filter's field MUST NOT
+apply the field's text.
+- Examples (the test runs every row, each with both marks; an input method composes "ベータ" in the field, each
+  change an input event, the last at 0 ms; then the marked Enter ends the composition: its `keydown` has `isComposing`
+  true, as in Chromium and Firefox, or `keyCode` 229 with `isComposing` false, as an engine sends it when
+  `compositionend` came first (FETCHED MDN, Element: keydown event, "keydown events with IME", 2026-12-01); "press
+  Enter" in the steps is a plain Enter, the user's own):
+
+  | Field and setting | Steps after the marked Enter | Calls |
+  |---|---|---|
+  | "Search", `searchOnEnter` | none | none |
+  | "Search", `searchOnEnter` | press Enter | one: `('ベータ')` |
+  | "Search" | at 100 ms the check; then at 400 ms | none at 100 ms; one `('ベータ')` at 400 ms: the pause still applies the text |
+  | "Filter Name text", `searchOnEnter` | none, then press Enter | none, then one `onfilter` call with "ベータ" |
+
+- Reason: that Enter confirms the characters, not the search; a search on it would query a word the user may still
+  be writing, and under `searchOnEnter` the next Enter, the user's own, applies it (PRD-B6). DataTables applies on
+  that Enter (DEP-69).
+- Layer: component: no test driver composes text through an input method in the three engines, so the test sends the
+  `keydown` each engine sends.
+- Traces: PRD-B25, PRD-B6.
+
+**FILT-67** While the result of a search arrives, focus MUST stay in the search field.
+- Examples (the test runs every row; type "Item 1" in "Search"; at 400 ms one call `('Item 1')`; then the steps; after
+  them focus is on "Search", which reads "Item 1"):
+
+  | Steps |
+  |---|
+  | `busy` becomes true; then `search` becomes "Item 1", `rows` the one row "Item 1" and `busy` false |
+  | `status` becomes `'loading'`; then `search` becomes "Item 1", `rows` the one row "Item 1" and `status` `'ready'` |
+
+- Reason: the user may type on while the rows reload; focus that leaves the field would lose those keys (WCAG 2.4.3,
+  3.2.2).
+- Layer: real browser (Chromium, Firefox, WebKit): focus.
+- Traces: PRD-B25, PRD-A1.
+
+**FILT-68** axe MUST find no serious or critical violation with the search field shown.
+- Examples (as A11Y-06, for the search field; the test runs every row, at scroll 0; an axe *incomplete* item is listed
+  for the maintainer's manual contrast review and never counts as a pass):
+
+  | State |
+  |---|
+  | "Search" empty |
+  | `searchOnEnter`, with "Press Enter to apply." |
+  | paste "a", U+0001 and 300 times "x", with `maxLength` 255: both messages, `aria-invalid="true"` |
+
+- Reason: an automated check catches regressions in the field's name, description and contrast (PRD-A1).
+- Layer: real browser (Chromium, Firefox, WebKit).
+- Traces: PRD-B25, PRD-A1.
 
 ## 12. Columns: hiding and the column chooser (COL, milestone 5)
 
