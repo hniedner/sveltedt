@@ -176,6 +176,28 @@ const scriptBans = [
   ],
 ].map(([selector, message]) => ({ selector, message }));
 
+// THEME-08: classes handled from a script, out of the classes scan's sight; for the library's source only (below).
+// A name is matched as a string or as a template without substitutions (quasis.0 is then the whole name).
+const classFromScript =
+  "classList, className or a class attribute set from a script (THEME-08: the classes scan reads markup only): write the class in the markup's class attribute, from state (an sdt- class or a hook prop's value)";
+const named = (path, re) =>
+  `:matches([${path}.value=${re}], [${path}.expressions.length=0][${path}.quasis.0.value.cooked=${re}])`;
+const classBans = [
+  [
+    `MemberExpression[property.name='classList'], MemberExpression${named("property", "/^classList$/")}`,
+  ],
+  [
+    `AssignmentExpression[left.property.name='className'], AssignmentExpression${named("left.property", "/^className$/")}`,
+  ],
+  ["ObjectPattern > Property[computed=false][key.name='classList']"],
+  [
+    `CallExpression[callee.property.name='setAttribute']${named("arguments.0", "/^class$/i")}`,
+  ],
+  [
+    `CallExpression[callee.property.name='setAttributeNS']${named("arguments.1", "/^class$/i")}`,
+  ],
+].map(([selector]) => ({ selector, message: classFromScript }));
+
 // #276: no module mocking. Each message names what to write instead.
 const moduleMocks = {
   mock: "vi.mock (#276): pass the dependency in, spy on a method of an object or global with vi.spyOn, or for esm-env's DEV use inProduction from test/console-spy.ts",
@@ -286,6 +308,25 @@ export default [
         { enforceScriptPresent: true, script: "ts" },
       ],
       "no-restricted-syntax": ["error", ...scriptBans, ...markupBans],
+    },
+  },
+  // THEME-08: the library's source (its tests aside) writes no class from a script; the classes scan
+  // (scripts/check-classes.ts) reads only the classes in markup. The second block replaces the first for runes files.
+  {
+    files: ["src/lib/**/*.ts", "src/lib/**/*.js"],
+    ignores: ["**/*.test.ts"],
+    rules: { "no-restricted-syntax": ["error", ...scriptBans, ...classBans] },
+  },
+  {
+    files: ["src/lib/**/*.svelte", "src/lib/**/*.svelte.ts"],
+    ignores: ["**/*.test.ts"],
+    rules: {
+      "no-restricted-syntax": [
+        "error",
+        ...scriptBans,
+        ...markupBans,
+        ...classBans,
+      ],
     },
   },
   // PRD-E1: browser APIs above the support floor, in TypeScript and components (the Node scripts use none). It flags only part of

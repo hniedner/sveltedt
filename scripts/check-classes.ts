@@ -1,6 +1,7 @@
 // check-classes: THEME-08 (spec/table.md) over the component source: every class the component writes is `sdt`, starts
 // with `sdt-`, or comes from a hook prop, in the forms THEME-08 lists. A `class:` directive's name is read too. Not read,
-// left to the ESLint bans (spread attributes, {@attach}) or to review (classList, className, setAttribute("class")).
+// left to the ESLint bans: spread attributes, {@attach}, and classes handled from a script (classList, className,
+// setAttribute("class"); THEME-08, scripts/lint-bans.test.ts).
 //   node scripts/check-classes.ts [--root <dir>]
 // Exit codes (docs/engineering/gates.md, G1): 0 pass, 1 finding, 2 usage or crash, 3 could not check.
 import { spawnSync } from "node:child_process";
