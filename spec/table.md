@@ -3887,9 +3887,8 @@ the code the examples below list.
   | `columnState.widths` is given and is not an object | `columnStateInvalid` | "The column state is not valid." |
 
   With several faults at once, the console line names the faults of RND-05, SORT-15 and FILT-32 first, in that order,
-  then this table's. An id
-  in `hidden` that names no given column, or a column named twice, is no fault: it hides nothing more, and a stored
-  preference often outlives a release that removed a column.
+  then this table's. An id in `hidden` that names no given column, or a column named twice, is no fault: it hides
+  nothing more, and a stored preference often outlives a release that removed a column.
 - Reason: a column state the table cannot show is a wrong table (PRD-B16).
 - Layer: component.
 - Traces: PRD-B16, PRD-B10, PRD-B11, PRD-B12.
@@ -5481,8 +5480,8 @@ for the code below.
   | a column's `align 'left'` and `density 'dense'` | `alignInvalid` | "A column alignment is not valid." |
 
   With several faults at once, the console line names the faults of RND-05, SORT-15, FILT-32, COL-25, SEL-10, CHILD-09
-  and THEME-31 first, in that order, then the first two rows of this table in their order. `density null` with `striped null` renders no alert,
-  the normal density and no stripe (as not given).
+  and THEME-31 first, in that order, then the first two rows of this table in their order. `density null` with
+  `striped null` renders no alert, the normal density and no stripe (as not given).
 - Reason: a variant the application meant to set and the table silently dropped changes what users see (PRD-B16).
 - Layer: component.
 - Traces: PRD-B16, PRD-T5, PRD-T6, PRD-T13.
@@ -5882,7 +5881,7 @@ state in their own statements.
 | PRD-B25 | FILT-40, FILT-41, FILT-42, FILT-48, FILT-43, FILT-44, FILT-49, FILT-57, FILT-58, FILT-45, FILT-46, FILT-32, FILT-55, FILT-54 | in full |
 | PRD-B29 | FILT-52, FILT-18, FILT-64, FILT-12, FILT-47 | in full |
 | PRD-B8 | RND-12, FILT-08, FILT-22, FILT-09, FILT-24, FILT-10, FILT-25, FILT-30, FILT-26, FILT-54, FILT-31, FILT-46, FILT-23, FILT-50, FILT-51 | in full |
-| PRD-B9 | PAGE-01 to PAGE-27 except PAGE-19 and PAGE-20, PAGE-41 | in full |
+| PRD-B9 | PAGE-41, and PAGE-01 to PAGE-27 except PAGE-19 and PAGE-20 | in full |
 | PRD-B26 | PAGE-37, PAGE-38, PAGE-39, PAGE-40, PAGE-16, PAGE-19, I18N-01 | in full |
 | PRD-B15 | STATE-01, STATE-02, STATE-03, STATE-04, STATE-06, STATE-07, STATE-08, A11Y-15, RND-13, A11Y-05, STATE-20, STATE-21, A11Y-21, STATE-28 | in full |
 | PRD-B16 | RND-05, RND-09, RND-10, RND-13, RND-14, RND-17, STATE-08, EXP-02, EXP-04, SORT-15, SORT-16, STATE-22, STATE-24, FILT-32, FILT-39, COL-25, SEL-10, CHILD-09, THEME-31, THEME-38, STK-11 | in full for the props so far; later groups state the faults of their own props in their own statements |

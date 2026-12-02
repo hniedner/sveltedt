@@ -725,16 +725,19 @@ describe("PAGE-41", () => {
         const { render: renderAgain, cleanup } =
           await import("@testing-library/svelte");
         const { default: Pager } = await import("./Pagination.svelte");
-        renderAgain(Pager, {
-          offset: 0,
-          limit: 10,
-          total: 95,
-          label: "Pages of orders",
-          onpage: () => {},
-          onsize: () => {},
-          ...FAULTS[code],
-        });
-        cleanup();
+        try {
+          renderAgain(Pager, {
+            offset: 0,
+            limit: 10,
+            total: 95,
+            label: "Pages of orders",
+            onpage: () => {},
+            onsize: () => {},
+            ...FAULTS[code],
+          });
+        } finally {
+          cleanup();
+        }
       });
       expect(errors()).toEqual([`SvelteDT: ${code}`]);
     },

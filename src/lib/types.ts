@@ -168,7 +168,8 @@ export interface DataTableProps<Row> {
 }
 
 // Every fixed word of the pager (PAGE-19): the step names, the page and size words, the information line and the one
-// alert text of PAGE-16. The keys are the pager's own: `invalidInput` is also a key of DataTableMessages
+// alert text of PAGE-16. The keys are the pager's own: `invalidInput` is also a key of DataTableMessages, so one object
+// passed to both components shows the same alert text in both; pass each its own text to tell them apart
 export interface PaginationMessages {
   readonly firstPage: string;
   readonly previousPage: string;

@@ -37,12 +37,15 @@ export type TableFault =
   | "rowIdUnreadable"
   | (typeof SORT_FILTER_FAULTS)[number];
 
+// The code of each fault of either component: the table's, then the pager's (PAGE-16)
+type FaultCode = TableFault | PagerFault;
+
 // The line of RND-17 for the table and of PAGE-41 for the pager. The texts are for the developer: English only, no
 // entry of `messages`, and none holds a value from the input (RND-09, PAGE-41). They sit behind DEV, so a production
 // bundle drops them and keeps the code (CON-14 is to prove it on the consumer's build; it is not yet tested).
-export function faultLine(code: TableFault | PagerFault): string {
+export function faultLine(code: FaultCode): string {
   if (!DEV) return `SvelteDT: ${code}`;
-  const texts: Record<TableFault | PagerFault, string> = {
+  const texts: Record<FaultCode, string> = {
     captionEmpty: "Table caption must not be empty.",
     regionLabelEmpty: "Table region label must not be empty.",
     noColumns: "Table has no columns.",
