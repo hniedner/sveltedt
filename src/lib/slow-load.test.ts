@@ -780,30 +780,38 @@ describe("STATE-26", () => {
   };
   const english = ["Still loading", "Cancel", "Loading stopped", "Try again"];
 
-  it.each<[keyof typeof foreign, (container: HTMLElement) => string]>([
-    [
-      "stillLoading",
-      (container) => within(container).getByRole("status").textContent,
-    ],
+  const status = (container: HTMLElement): string =>
+    within(container).getByRole("status").textContent;
+
+  it.each<[keyof typeof foreign, (container: HTMLElement) => string[]]>([
+    ["stillLoading", (container) => [status(container)]],
     [
       "cancel",
-      (container) =>
+      (container) => [
         within(container).getByRole("button", { name: "Abbrechen" })
           .textContent,
+      ],
     ],
-    // STATE-20's spanning cell
-    ["stopped", (container) => within(container).getByRole("cell").textContent],
+    // STATE-20's spanning cell, and the status element's copy (A11Y-26)
+    [
+      "stopped",
+      (container) => [
+        within(container).getByRole("cell").textContent,
+        status(container),
+      ],
+    ],
     [
       "retry",
-      (container) =>
+      (container) => [
         within(container).getByRole("button", { name: "Erneut versuchen" })
           .textContent,
+      ],
     ],
   ])(
     "shows the given %s word where its statement says, and no English default",
     async (key, where) => {
       const container = await showWords(key, foreign);
-      expect(where(container)).toContain(foreign[key]);
+      for (const text of where(container)) expect(text).toContain(foreign[key]);
       const page = [
         document.body.textContent,
         ...[...document.body.querySelectorAll("*")].flatMap((element) =>

@@ -45,7 +45,8 @@ export const footprintStates: Partial<DataTableProps<FootprintRow>>[] = [
 
 // The slow-load run of FOOT-01 and FOOT-02, under fake timers, after a mount with status ready: loading with
 // `oncancel` to the progress indicator at 1000 ms and to the still-loading text with "Cancel" at 6000 ms, then
-// stopped and failed, each with "Try again". `stop` runs at each of the four stops, given that stop's button if any.
+// stopped and failed, each with "Try again", then ready with rows, which removes "Try again". `stop` runs at each of
+// the five stops, given that stop's button if any.
 export async function slowLoadRun(
   rerender: (props: DataTableProps<FootprintRow>) => Promise<void>,
   container: HTMLElement,
@@ -63,6 +64,11 @@ export async function slowLoadRun(
     await rerender(footprintProps({ status, ...callbacks }));
     await stop(within(container).getByRole("button", { name: "Try again" }));
   }
+  await rerender(footprintProps(callbacks));
+  expect(
+    within(container).queryByRole("button", { name: "Try again" }),
+  ).toBeNull();
+  await stop(null);
 }
 
 // Wraps addEventListener and removeEventListener on document and window, then mounts and unmounts the control to

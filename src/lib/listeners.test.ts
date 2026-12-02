@@ -57,7 +57,7 @@ describe("FOOT-02", () => {
       );
       await slowLoadRun(rerender, container, async (button) => {
         if (button !== null) {
-          // A real press focuses the button first, so the focus hand-off of a removed button runs too
+          // A real press focuses the button first, so the focus hand-off runs when the next stop removes it
           button.focus();
           await fireEvent.click(button);
         }
