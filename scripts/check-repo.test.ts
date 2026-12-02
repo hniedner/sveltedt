@@ -190,6 +190,28 @@ test("stylesheet: with nothing tracked under src/lib the step is not applicable"
     /^NOT APPLICABLE stylesheet: nothing is tracked under src\/lib$/m,
   );
 });
+test("classes: with nothing tracked under src/lib the step is not applicable", () => {
+  const r = run(["classes", "--root", repo()]);
+  assert.equal(r.code, 0, r.out);
+  assert.match(
+    r.out,
+    /^NOT APPLICABLE classes: nothing is tracked under src\/lib$/m,
+  );
+});
+test("classes: a class without the sdt prefix is a finding that names the statement", () => {
+  const out = expect(
+    "classes",
+    repo((root) =>
+      put(
+        root,
+        "src/lib/A.svelte",
+        '<script lang="ts"></script>\n<td class="app-x"></td>\n',
+      ),
+    ),
+    1,
+  );
+  assert.match(out, /THEME-08 src\/lib\/A\.svelte:2:/);
+});
 test("stylesheet: a stylesheet with a raw colour is a finding that names the statement", () => {
   const out = expect(
     "stylesheet",
@@ -224,7 +246,7 @@ test("all: passes when every step passes, and counts a step that was not applica
   const out = expect("all", repo(), 0);
   assert.match(
     out,
-    /^PASS check-repo: 1 step\(s\) passed, 9 not applicable: site, inline, stylesheet, package, consumer, test, trace, diff-coverage, browser$/m,
+    /^PASS check-repo: 1 step\(s\) passed, 10 not applicable: site, inline, stylesheet, classes, package, consumer, test, trace, diff-coverage, browser$/m,
   );
 });
 test("all: test, trace and diff-coverage share one vitest run", () => {

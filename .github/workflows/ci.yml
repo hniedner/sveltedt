@@ -99,7 +99,7 @@ jobs:
           GATE_HEAD: ${{ github.event.pull_request.head.sha || github.sha }}
           # The diff-coverage step picks its base commit by the event
           GATE_EVENT: ${{ github.event_name }}
-        run: node scripts/check-repo.ts dependencies site inline stylesheet package consumer test trace diff-coverage
+        run: node scripts/check-repo.ts dependencies site inline stylesheet classes package consumer test trace diff-coverage
       # Also when a step fails: the reports say why. A run that stopped before writing any only warns.
       - name: Upload the reports
         if: ${{ !cancelled() }}
