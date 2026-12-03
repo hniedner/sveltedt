@@ -2,6 +2,7 @@
 import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
 import {
+  mkdirSync,
   mkdtempSync,
   readdirSync,
   readFileSync,
@@ -12,7 +13,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { after, test } from "node:test";
 import { packed } from "./check-package.ts";
-import { childEnv, isResult } from "./gate-step.ts";
+import { childEnv } from "./gate-step.ts";
 import { CANNOT } from "./pinned.ts";
 import { build, versionLine } from "./preview.ts";
 
@@ -72,27 +73,48 @@ test("PREV-01: the build takes the scripts and the stylesheet from the tarball",
 // A scratch repository with one commit, tagged with `tags`; its short commit id
 function repo(name: string, tags: string[]): { dir: string; commit: string } {
   const dir = join(scratch, name);
-  const git = (...args: string[]) =>
-    spawnSync("git", ["-C", dir, ...args], {
+  // Set up without the developer's signing, hooks or templates; a step that fails is "could not check"
+  const git = (...args: string[]): string => {
+    const r = spawnSync("git", ["-C", dir, ...args], {
       encoding: "utf8",
       env: childEnv(),
     });
-  spawnSync("git", ["init", "-q", dir], { env: childEnv() });
+    assert.equal(
+      r.status,
+      0,
+      `could not check: git ${args.join(" ")}: ${r.stderr}`,
+    );
+    return r.stdout.trim();
+  };
+  mkdirSync(dir);
+  git("init", "-q", "--template=");
   writeFileSync(join(dir, "a.txt"), "a\n");
   git("add", "a.txt");
-  git(
-    "-c",
+  const config = [
     "user.name=t",
-    "-c",
     "user.email=t@example.com",
-    "commit",
-    "-q",
-    "-m",
-    "a",
-  );
-  for (const tag of tags) git("tag", tag);
-  return { dir, commit: git("rev-parse", "--short", "HEAD").stdout.trim() };
+    "commit.gpgsign=false",
+    "tag.gpgsign=false",
+    "core.hooksPath=/dev/null",
+  ];
+  git(...config.flatMap((c) => ["-c", c]), "commit", "-q", "-m", "a");
+  for (const tag of tags) git(...config.flatMap((c) => ["-c", c]), "tag", tag);
+  return { dir, commit: git("rev-parse", "--short", "HEAD") };
 }
+
+// The refusal's summary, failing when versionLine gave a line
+function refusal(line: ReturnType<typeof versionLine>): string {
+  assert.ok(
+    typeof line !== "string",
+    `a refusal, not "${typeof line === "string" ? line : ""}"`,
+  );
+  assert.equal(line.code, CANNOT);
+  return line.summary;
+}
+const dirty = (dir: string): string => {
+  writeFileSync(join(dir, "a.txt"), "changed\n");
+  return dir;
+};
 
 // @spec("PREV-02")
 test("PREV-02: the preview names the version HEAD carries and refuses a list for another", () => {
@@ -104,13 +126,26 @@ test("PREV-02: the preview names the version HEAD carries and refuses a list for
     versionLine(repo("rehearsal", ["v0.1.0-rehearsal.0"]).dir, "0.1.0"),
     "The release preview of v0.1.0-rehearsal.0.",
   );
+  assert.equal(
+    versionLine(repo("two", ["v0.0.9", "v0.1.0"]).dir, "0.1.0"),
+    "The release preview of v0.1.0.",
+  );
   const bare = repo("bare", ["other"]);
   assert.equal(
     versionLine(bare.dir, "0.1.0"),
     `The release preview of commit ${bare.commit} (no version tag); the list is for v0.1.0.`,
   );
-  const refused = versionLine(repo("next", ["v0.2.0"]).dir, "0.1.0");
-  assert.ok(typeof refused !== "string" && isResult(refused), "a refusal");
-  assert.equal(refused.code, CANNOT);
-  assert.equal(refused.summary, "The list is for v0.1.0, HEAD is v0.2.0.");
+  const changed = repo("changed", []);
+  assert.equal(
+    versionLine(dirty(changed.dir), "0.1.0"),
+    `The release preview of commit ${changed.commit} (no version tag, uncommitted changes); the list is for v0.1.0.`,
+  );
+  assert.equal(
+    refusal(versionLine(repo("next", ["v0.2.0"]).dir, "0.1.0")),
+    "The list is for v0.1.0, HEAD is v0.2.0.",
+  );
+  assert.equal(
+    refusal(versionLine(dirty(repo("edited", ["v0.1.0"]).dir), "0.1.0")),
+    "HEAD is v0.1.0, but tracked files have uncommitted changes.",
+  );
 });

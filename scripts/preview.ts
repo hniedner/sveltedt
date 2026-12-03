@@ -17,7 +17,8 @@ import {
 } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
-import { release } from "../site/src/release.ts";
+import { pathToFileURL } from "node:url";
+import type { Release } from "../site/src/release.ts";
 import { startSite } from "../site/server.ts";
 import { packed, run } from "./check-package.ts";
 import type { Contents } from "./check-package.ts";
@@ -56,13 +57,16 @@ export function build(
     ["build", "--config", "site/vite.config.ts"],
     copy,
   );
-  return vite.status === 0
-    ? join(copy, "site", "dist")
-    : result(
-        CANNOT,
-        `vite build exited ${vite.status ?? "without a status"} in the preview copy`,
-        tail(`${vite.stdout}${vite.stderr}`),
-      );
+  if (vite.status === 0) return join(copy, "site", "dist");
+  // A missing binary, the timeout or a full output buffer leave no status and put the cause in `error`
+  const how = vite.error
+    ? `could not run: ${vite.error.message}`
+    : `exited ${vite.status ?? `by signal ${vite.signal ?? "unknown"}`}`;
+  return result(
+    CANNOT,
+    `vite build ${how} in the preview copy`,
+    tail(`${vite.stdout}${vite.stderr}`),
+  );
 }
 
 const git = (root: string, ...args: string[]) =>
@@ -72,26 +76,47 @@ const git = (root: string, ...args: string[]) =>
   });
 
 /**
- * PREV-02: the line that names what is previewed: the `v*` tag at HEAD whose version (before any prerelease part) is
- * the release list's, else HEAD's commit when it carries no `v*` tag; a refusal when its tags name other versions.
+ * PREV-02: the line that names what is previewed, or the refusal. The list's version is a plain x.y.z; a `v*` tag at
+ * HEAD matches it when the tag, without any prerelease part, is `v` and that version. A matching tag with uncommitted
+ * changes in tracked files is refused (the build would not be the tag's); without a `v*` tag the line names the commit
+ * and says when the tree has uncommitted changes.
  */
 export function versionLine(root: string, version: string): string | Result {
-  const tags = git(root, "tag", "--points-at", "HEAD", "--list", "v*");
-  const commit = git(root, "rev-parse", "--short", "HEAD");
-  if (tags.status !== 0 || commit.status !== 0)
-    return result(CANNOT, `${root}: git could not read HEAD`);
-  const found = tags.stdout.split("\n").filter(Boolean);
+  const reads = [
+    git(root, "tag", "--points-at", "HEAD", "--list", "v*"),
+    git(root, "rev-parse", "--short", "HEAD"),
+    git(root, "status", "--porcelain", "--untracked-files=no"),
+  ];
+  const failed = reads.find((r) => r.status !== 0);
+  if (failed)
+    return result(
+      CANNOT,
+      `${root}: git could not read HEAD`,
+      tail(failed.error?.message ?? failed.stderr),
+    );
+  const [tags, commit, status] = reads.map((r) => r.stdout.trim());
+  const found = (tags ?? "").split("\n").filter(Boolean);
+  const dirty = Boolean(status);
   const match = found.find((t) => t.replace(/-.*$/, "") === `v${version}`);
+  if (match && dirty)
+    return result(
+      CANNOT,
+      `HEAD is ${match}, but tracked files have uncommitted changes.`,
+    );
   if (match) return `The release preview of ${match}.`;
   if (found.length)
     return result(
       CANNOT,
       `The list is for v${version}, HEAD is ${found.join(", ")}.`,
     );
-  return `The release preview of commit ${commit.stdout.trim()} (no version tag); the list is for v${version}.`;
+  return `The release preview of commit ${commit ?? ""} (no version tag${dirty ? ", uncommitted changes" : ""}); the list is for v${version}.`;
 }
 
 async function preview(root: string): Promise<Result> {
+  // The list of the checkout being previewed, not of this script's own
+  const { release } = (await import(
+    pathToFileURL(join(root, "site", "src", "release.ts")).href
+  )) as { release: Release };
   const line = versionLine(root, release.version);
   if (typeof line !== "string") return line;
   const dir = mkdtempSync(join(tmpdir(), "sdt-preview-"));
@@ -101,13 +126,22 @@ async function preview(root: string): Promise<Result> {
     if (typeof made === "string") return result(CANNOT, made);
     const folder = build(root, join(dir, "build"), made.contents);
     if (typeof folder !== "string") return folder;
-    console.log(line);
     const server = await startSite(folder);
     return server
-      ? result(PASS, "New in this release: http://127.0.0.1:4173/new.html")
+      ? result(PASS, "New in this release: http://127.0.0.1:4173/new.html", [
+          line,
+        ])
       : result(CANNOT, "the site did not start (see above)");
+  } catch (e) {
+    return result(CANNOT, `the preview failed: ${(e as Error).message}`, [
+      String((e as Error).stack),
+    ]);
   } finally {
-    rmSync(dir, { recursive: true, force: true });
+    try {
+      rmSync(dir, { recursive: true, force: true });
+    } catch (e) {
+      console.log(`  could not remove ${dir}: ${(e as Error).message}`);
+    }
   }
 }
 

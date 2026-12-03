@@ -18,20 +18,48 @@ export interface Release {
   features: Feature[];
 }
 
+// Each sentence is true of the views it links: where a test page only records a press, the sentence says so.
 export const release: Release = {
   version: "0.1.0",
   features: [
     {
+      name: "The table",
+      sentence:
+        "Rows with a caption, text or snippet cells and a region that scrolls sideways when the table is wider than the page.",
+      views: [
+        { label: "The table page", href: "/table.html", shows: "All orders" },
+        {
+          label: "A table of 30 columns",
+          href: "/table.html?cols=30",
+          shows: "All orders",
+        },
+      ],
+    },
+    {
       name: "Sorting",
       sentence:
-        "Press a column name to sort the rows by it; Shift+click adds a column to the sort.",
-      views: [{ label: "The sort page", href: "/sort.html", shows: "Sort" }],
+        "Press a column name to sort by it; Shift+click adds a column to the sort. On the connection page the server sorts by Order. The sort page shows the indicators and records each press without sorting.",
+      views: [
+        {
+          label: "Sorting on the connection page",
+          href: "/connection.html",
+          shows: "Order 07",
+        },
+        { label: "The sort page", href: "/sort.html", shows: "Sort" },
+      ],
     },
     {
       name: "The pager",
       sentence:
-        "Move between pages and choose how many rows a page shows; the pager says which rows show.",
-      views: [{ label: "The pager page", href: "/pager.html", shows: "Pager" }],
+        "Move between pages and choose how many rows a page shows; the pager says which rows show. On the connection page it pages through the server's rows; the pager page records each press without paging.",
+      views: [
+        {
+          label: "Paging on the connection page",
+          href: "/connection.html",
+          shows: "Order 07",
+        },
+        { label: "The pager page", href: "/pager.html", shows: "Pager" },
+      ],
     },
     {
       name: "The table's states",
@@ -59,7 +87,7 @@ export const release: Release = {
     {
       name: "Slow loads",
       sentence:
-        "After a second of loading the table shows a progress bar, and from 6 seconds it says “Still loading” and offers Cancel. This test page never finishes loading and only counts a press of Cancel.",
+        "After a second of loading the table shows a progress bar, and from 6 seconds it says “Still loading” and offers Cancel. This test page never finishes loading and only records a press of Cancel.",
       views: [
         {
           label: "The slow-load page",
@@ -71,7 +99,7 @@ export const release: Release = {
     {
       name: "The connection helper",
       sentence:
-        "createConnection talks to a server that answers DataTables' server-side protocol: the page, the sort and the page size go to the test site's own route.",
+        "createConnection talks to a server that answers DataTables' server-side protocol: the page, the sort and the page size go to the test site's own route, and a failed load offers Try again.",
       views: [
         {
           label: "The connection page",
@@ -88,7 +116,7 @@ export const release: Release = {
     {
       name: "Column filters",
       sentence:
-        "Text and choice filters per column, set in a dialog opened from the column's filter button and shown as badges that clear them.",
+        "Text and choice filters per column, set in a dialog opened from the column's filter button. These test pages record what is applied without filtering the rows.",
       views: [
         { label: "The filters page", href: "/filters.html", shows: "Filters" },
         {
@@ -101,7 +129,7 @@ export const release: Release = {
     {
       name: "The global search",
       sentence:
-        "A search field over the whole table, applied after a short pause or at once on Enter.",
+        "A search field over the whole table, applied after a short pause or at once on Enter. This test page records the search without filtering the rows.",
       views: [
         {
           label: "The search field",
@@ -111,9 +139,21 @@ export const release: Release = {
       ],
     },
     {
+      name: "Actions and panels",
+      sentence:
+        "The table's actions and panels snippets hold the application's own controls; here a button opens and closes a panel.",
+      views: [
+        {
+          label: "The panels page",
+          href: "/panels.html",
+          shows: "Advanced search",
+        },
+      ],
+    },
+    {
       name: "The stylesheet and its tokens",
       sentence:
-        "One stylesheet, @hniedner/sveltedt/styles.css, whose colours and sizes are --sdt-* tokens; it works with Tailwind, without it and beside Bootstrap.",
+        "One stylesheet, @hniedner/sveltedt/styles.css, whose colours and sizes are --sdt-* tokens; the test site shows it with the light and dark example tokens, with none, on a page without Tailwind and beside Bootstrap.",
       views: [
         { label: "Light example tokens", href: "/", shows: "Order 07" },
         {

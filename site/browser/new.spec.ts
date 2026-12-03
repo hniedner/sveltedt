@@ -39,6 +39,7 @@ test("NEW-03: each link of the new page opens a view that shows its text", async
         page
           .getByText(view.shows, { exact: true })
           .or(page.getByLabel(view.shows, { exact: true }))
+          .filter({ visible: true })
           .first(),
         `${feature.name}: ${view.label} shows "${view.shows}"`,
       ).toBeVisible();

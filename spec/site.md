@@ -823,12 +823,15 @@ its name as a heading, its sentence and one link per entry link, named by its la
   - the level-1 heading reads "New in this release"; the level-2 headings read the two names in order;
   - each sentence is shown; the links read the three labels, each `href` as given.
   - Break that turns it red: the page renders the first link of each entry only.
+- Each sentence is true of the views it links; where a test page only records a press, the sentence says so (a
+  review reads it; no test can).
 - Reason: the owner reads the list and opens each feature's example from it (PRD-S7).
 - Layer: component.
 - Traces: PRD-S7.
 
 **NEW-02** Every entry of the release list MUST have at least one link, and every link's `href` MUST be a site path
-whose path part names an HTML page of the build folder (`/` names `index.html`).
+whose path part names an HTML page of the build folder (`/` names `index.html`). A site path starts with one `/`;
+`//` and `/\` name another host.
 - Examples (the test runs every row against the build folder):
 
   | Release list | Then |
@@ -838,6 +841,7 @@ whose path part names an HTML page of the build folder (`/` names `index.html`).
   | plus a link `/nope.html` | a finding naming the link |
   | plus a link `https://example.com/` | a finding naming the link |
   | plus a link `sort.html` (no leading `/`) | a finding naming the link |
+  | plus a link `//example.com/sort.html` | a finding naming the link |
   | plus a link `/?tokens=dark` | no finding |
 
 - Reason: a dangling entry would send the owner to no view during acceptance (PRD-S7). A query key cannot be checked
@@ -869,18 +873,25 @@ that shows the link's `shows` text.
 - Layer: static check (node:test).
 - Traces: PRD-S7.
 
-**PREV-02** The preview MUST say which version it shows and refuse a list written for another version.
+**PREV-02** The preview MUST name the version it shows, and MUST refuse when HEAD's version tag names another version
+than the release list's or the tree differs from the tag.
+- The list's version is a plain x.y.z. A `v*` tag at HEAD matches it when the tag without its prerelease part (from the
+  first `-`) is `v` and that version. "Uncommitted changes" are changes to tracked files.
 - Examples (the test runs every row in a scratch git repository; the release list's version is 0.1.0):
 
   | HEAD | The preview's line or refusal |
   |---|---|
-  | carries the tag `v0.1.0` | "The release preview of v0.1.0." |
-  | carries no `v*` tag, commit `abc1234` | "The release preview of commit abc1234 (no version tag); the list is for v0.1.0." |
-  | carries the tag `v0.2.0` | refused, exit 3: "The list is for v0.1.0, HEAD is v0.2.0." |
+  | tagged `v0.1.0` | "The release preview of v0.1.0." |
+  | tagged `v0.1.0-rehearsal.0` | "The release preview of v0.1.0-rehearsal.0." |
+  | tagged `v0.0.9` and `v0.1.0` | "The release preview of v0.1.0." |
+  | no `v*` tag, commit `abc1234` | "The release preview of commit abc1234 (no version tag); the list is for v0.1.0." |
+  | no `v*` tag, uncommitted changes | "The release preview of commit abc1234 (no version tag, uncommitted changes); the list is for v0.1.0." |
+  | tagged `v0.2.0` | refused, exit 3: "The list is for v0.1.0, HEAD is v0.2.0." |
+  | tagged `v0.1.0`, uncommitted changes | refused, exit 3: "HEAD is v0.1.0, but tracked files have uncommitted changes." |
 
   - Break that turns it red: the version read from `package.json` (0.0.0).
-- Reason: the owner is told the version he accepts (PRD-S7); a list left from the last release would show old
-  features as new.
+- Reason: the owner is told the version he accepts, and accepts what the tag holds (PRD-S7); a list left from the last
+  release would show old features as new. Without a tag (a development run) the line says what is shown.
 - Layer: static check (node:test).
 - Traces: PRD-S7.
 
