@@ -671,7 +671,6 @@ whose section has a `- **Priority:**` line of must, should or later.
 
   | PRD id | What it is in 0.1.0 |
   |---|---|
-  | PRD-S7 | the release workflow (#171), set up for trusted publishing (#164), and the owner's acceptance (#167) |
   | PRD-G1 | in part: the changed-lines floor of 95 % (the gate's coverage step); the release-wide floor over `src/lib` is not yet a check of its own |
   | PRD-G3 | `pnpm gate` and CI's `gate` |
   | PRD-D7 | `CONTRIBUTING.md` |

@@ -94,7 +94,15 @@ const BASE: Files = new Map([
     doc({
       static: job({ contents: "read" }),
       gate: job({}, [{ run: "true" }]),
+      release: {
+        uses: "./.github/workflows/tag.yml",
+        permissions: { contents: "write", actions: "write", checks: "read" },
+      },
     }),
+  ],
+  [
+    `${WF}/tag.yml`,
+    doc({ tag: job({ contents: "write", actions: "write", checks: "read" }) }),
   ],
   [
     `${WF}/mutation.yml`,
@@ -116,8 +124,9 @@ const BASE: Files = new Map([
   [
     `${WF}/release.yml`,
     doc({
-      tag: job({ contents: "write" }),
+      build: job({ contents: "read" }),
       publish: job({ "id-token": "write" }),
+      finish: job({ contents: "write" }),
       deploy: job({ "id-token": "write", pages: "write" }),
     }),
   ],
@@ -143,11 +152,11 @@ const CI = { static: job({ contents: "read" }) };
 const findings = (files: Files, id?: string) =>
   analyse(files).findings.filter((f) => id === undefined || f.id === id);
 
-test("the clean base reads its five workflows, the Dependabot file and both settings files, and has no finding", () => {
+test("the clean base reads its six workflows, the Dependabot file and both settings files, and has no finding", () => {
   const r = analyse(BASE);
   assert.deepEqual(r.findings, []);
   assert.deepEqual(r.unreadable, []);
-  assert.equal(r.read, 8);
+  assert.equal(r.read, 9);
 });
 
 // ---- the canary tables: the statements' rows and results, typed by hand from spec/release.md
@@ -192,8 +201,19 @@ test("SUP-03: the row table holds the statement's rows and results", () => {
   assert.deepEqual(table("SUP-03"), [
     ["SUP-03", "the scorecard job as on main", false],
     ["SUP-03", "issues: write in the survivors job", false],
+    [
+      "SUP-03",
+      "the tag job with contents: write, actions: write and checks: read",
+      false,
+    ],
+    [
+      "SUP-03",
+      "the release caller with contents: write, actions: write and checks: read",
+      false,
+    ],
     ["SUP-03", "contents: write in ci.yml static", true],
     ["SUP-03", "id-token: write in the tag job", true],
+    ["SUP-03", "contents: write in the publish job", true],
     ["SUP-03", "pages: write in the publish job", true],
     ["SUP-03", "issues: write in the mutation job", true],
     ["SUP-03", "packages: write in ci.yml static", true],
@@ -1440,8 +1460,8 @@ test("a .yaml workflow and an action.yaml are read; other files under .github an
   const r = analyse(files);
   assert.deepEqual(r.unreadable, []);
   assert.deepEqual(r.findings, []);
-  // BASE's eight files and the two extra workflow-side files; the Dependabot file is read now, so it is no longer a decoy
-  assert.equal(r.read, 10);
+  // BASE's nine files and the two extra workflow-side files; the Dependabot file is read now, so it is no longer a decoy
+  assert.equal(r.read, 11);
 });
 probe(
   "SUP-01",
@@ -1574,7 +1594,8 @@ probe(
 );
 test("SUP-03: every scope of the table is a finding in every job of the base except where the table allows it", () => {
   const allowed: Record<string, string[]> = {
-    contents: ["release.yml tag"],
+    contents: ["tag.yml tag", "ci.yml release", "release.yml finish"],
+    actions: ["tag.yml tag", "ci.yml release"],
     "id-token": [
       "release.yml publish",
       "release.yml deploy",
@@ -1962,7 +1983,7 @@ const MISSES: Row<Files> = {
 test("check: a clean repository passes with every row found, and says how many files it read", () => {
   const r = check(fixture(BASE));
   assert.equal(r.code, 0, r.details.join("\n"));
-  assert.match(r.summary, /^8 file\(s\) read, 5 of them workflows/);
+  assert.match(r.summary, /^9 file\(s\) read, 6 of them workflows/);
 });
 test("check: a repository without the package manager's settings cannot be checked, and the file is named", () => {
   const r = check(fixture(new Map([...BASE].filter(([p]) => p !== SETTINGS))));

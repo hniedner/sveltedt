@@ -35,7 +35,6 @@ export function put(root: string, path: string, text: string | Buffer): void {
 
 export interface Pkg {
   name: string;
-  private?: boolean;
   type?: string;
   license: string;
   packageManager?: string;
@@ -55,7 +54,6 @@ export const SVELTE_ESM_ENV = (
 ).dependencies["esm-env"];
 export const PACKAGE: Pkg = {
   name: "@hniedner/sveltedt",
-  private: true,
   type: "module", // as the repository's
   license: "MIT",
   packageManager: "pnpm@12.19.0", // SUP-06: an exact pnpm 12

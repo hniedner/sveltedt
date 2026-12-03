@@ -7,10 +7,6 @@ import { childEnv } from "./gate-step.ts";
 
 export const IN_RELEASE: readonly (readonly [id: string, what: string])[] = [
   [
-    "PRD-S7",
-    "the release workflow (#171), set up for trusted publishing (#164), and the owner's acceptance (#167)",
-  ],
-  [
     "PRD-G1",
     "in part: the changed-lines floor of 95 % (the gate's coverage step); the release-wide floor over `src/lib` is not yet a check of its own",
   ],

@@ -1,0 +1,89 @@
+name: Tag
+
+# Tags a release and starts the release run on the tag (spec/release.md REL-01 to REL-03). Called by ci.yml's `release`
+# job after `gate` passed on a push to main; or started by hand on main with the kind `rehearsal` or `release`, which
+# is how the rehearsal and the first release begin (an automatic run releases nothing before a stable version has a
+# published release). It pushes no commit. A tag created with GITHUB_TOKEN starts no `push` run, hence the dispatch.
+# Recovery: when the dispatch failed after the tag and the draft exist, `gh workflow run release.yml --ref v<version>`;
+# a re-run of this job resumes a tag it made at the same commit.
+on:
+  workflow_call:
+  workflow_dispatch:
+    inputs:
+      kind:
+        description: "rehearsal (a prerelease under the dist-tag rehearsal) or release; the first entry stops the run"
+        required: true
+        type: choice
+        options: [choose one, rehearsal, release]
+
+permissions: {}
+
+jobs:
+  tag:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: write # creates the tag and the draft release
+      actions: write # starts release.yml on the tag
+      checks: read # a run by hand: the commit's `gate` passed
+    # One tag job at a time; a newer one replaces one still pending (it would find main moved on anyway)
+    concurrency:
+      group: release-tag
+      cancel-in-progress: false
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0 # the history and the tags since the last release
+          persist-credentials: false
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version-file: .node-version
+          package-manager-cache: false
+      - name: Tag the release and start the release run
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          EVENT: ${{ github.event_name }}
+          REF: ${{ github.ref }}
+          SHA: ${{ github.sha }}
+          KIND: ${{ inputs.kind }}
+        run: |
+          set -euo pipefail
+          if [ "$EVENT" = workflow_dispatch ]; then
+            [ "$REF" = refs/heads/main ] || { echo "Start the tag run on main, not $REF."; exit 1; }
+            case "$KIND" in rehearsal | release) ;; *) echo "Choose the kind: rehearsal or release."; exit 1 ;; esac
+            passed=$(gh api "repos/$GH_REPO/commits/$SHA/check-runs?check_name=gate" \
+              --jq '[.check_runs[] | select(.conclusion == "success")] | length')
+            [ "$passed" -gt 0 ] || { echo "gate has not passed on $SHA."; exit 1; }
+          fi
+          head=$(git ls-remote origin refs/heads/main | cut -f1)
+          if [ "$head" != "$SHA" ]; then
+            echo "main has moved on to $head: that commit's run releases." | tee -a "$GITHUB_STEP_SUMMARY"
+            exit 0
+          fi
+          published=$(gh release list --exclude-drafts --exclude-pre-releases --limit 1000 \
+            --json tagName --jq '.[].tagName' | tr '\n' ' ')
+          if [ "$EVENT" != workflow_dispatch ] && [ -z "${published// /}" ]; then
+            echo "No release is published yet: the first one is started by hand." | tee -a "$GITHUB_STEP_SUMMARY"
+            exit 0
+          fi
+          args=(--notes "$RUNNER_TEMP/notes.md" --published "$published")
+          if [ "$KIND" = rehearsal ]; then args+=(--prerelease rehearsal); fi
+          out=$(node scripts/release-version.ts "${args[@]}")
+          if [ -z "$out" ]; then
+            echo "No shipped feat, fix or perf commit since the last release: no release." | tee -a "$GITHUB_STEP_SUMMARY"
+            exit 0
+          fi
+          version=${out#version=}
+          tag="v$version"
+          # release-version.ts gives a version whose tag is free, or one already at this commit (a re-run)
+          if [ "$(git rev-parse -q --verify "refs/tags/$tag^{commit}" || true)" != "$SHA" ]; then
+            gh api -X POST "repos/$GH_REPO/git/refs" -f ref="refs/tags/$tag" -f sha="$SHA" --jq .ref
+          fi
+          if ! gh release view "$tag" > /dev/null 2>&1; then
+            flags=()
+            if [[ "$version" == *-* ]]; then flags+=(--prerelease); fi
+            gh release create "$tag" --draft --verify-tag --title "$tag" --notes-file "$RUNNER_TEMP/notes.md" "${flags[@]}"
+          fi
+          gh workflow run release.yml --ref "$tag"
+          echo "Tagged $tag on $SHA, drafted its release and started release.yml on it." | tee -a "$GITHUB_STEP_SUMMARY"

@@ -141,10 +141,6 @@ test("dependencies: optional and bundled dependencies would ship", () => {
   assert.match(out, /optionalDependencies: a/);
   assert.match(out, /bundledDependencies: b/);
 });
-test("dependencies: a package.json not marked private is a finding", () => {
-  // Until the packaging pull request, a stray publish must fail on the manifest.
-  expect("dependencies", repo(pkg((p) => delete p.private)), 1);
-});
 test("dependencies: a package.json that is not JSON cannot be checked", () => {
   expect(
     "dependencies",

@@ -226,6 +226,23 @@ function links(c: Contents): Finding[] {
   );
 }
 
+const REPOSITORY = "git+https://github.com/hniedner/sveltedt.git";
+/** REL-08 of spec/release.md: the repository URL npm's provenance matches, and nothing that stops a publish. */
+function publishable(c: Contents): Finding[] {
+  const m = manifest(c) ?? {};
+  const r = m.repository;
+  return [
+    ...(isObject(r) && r.url === REPOSITORY
+      ? []
+      : [
+          `repository is ${JSON.stringify(r ?? null)}, not { url: "${REPOSITORY}" }`,
+        ]),
+    ...("private" in m
+      ? [`"private": ${JSON.stringify(m.private)} is set`]
+      : []),
+  ].map((message) => ({ id: "REL-08", message }));
+}
+
 /** Every statement over one tarball's contents, in the spec's order. */
 export function analyse(c: Contents, repo: Repo): Finding[] {
   return [
@@ -236,6 +253,7 @@ export function analyse(c: Contents, repo: Repo): Finding[] {
     ...connection(c),
     ...imports(c),
     ...links(c),
+    ...publishable(c),
   ];
 }
 
@@ -255,6 +273,17 @@ const withExport = (c: Contents, subpath: string, value: unknown): Contents => {
 };
 
 export const CANARIES: Canary[] = [
+  ...(
+    [
+      ["no repository", "repository", undefined],
+      ['"private": true', "private", true],
+    ] as [string, string, unknown][]
+  ).map(([row, field, value]): Canary => ({
+    id: "REL-08",
+    row,
+    plant: (c) => withField(c, field, value),
+    found: true,
+  })),
   ...(
     [
       ["dependencies", { "esm-env": "npm:esm-env@1.2.2" }, false],
