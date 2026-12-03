@@ -567,8 +567,8 @@ button and page them with a `Pagination` labelled "Orders pages".
   | the page size 25 chosen | "Order 20" to "Order 01" | reads "Showing 1 to 20 of 20 rows" |
 
   Breaks that turn it red: the page's `onsort` left out (the table is replaced by its invalid-input alert); its rows
-  not sliced to the page (20 rows after the page size 10); the offset kept when the size grows (no row on page 2 of
-  25).
+  not sliced to the page (20 rows after the page size 10); the offset kept when the size grows (rows 11 to 20 only
+  after the size 25).
 - Reason: the README quick start shows this page (DOC-01) as the first table a reader writes; this test proves that the
   code the reader copies sorts and pages with the installed package, not only that it renders.
 - Layer: consumer browser.

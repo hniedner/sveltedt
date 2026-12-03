@@ -28,12 +28,12 @@ import {
   scriptMain,
 } from "./gate-step.ts";
 import type { Result, Row } from "./gate-step.ts";
-
-// CON-02: the list page's caption; its column is sortable (CON-18), so the table's hidden sort sentence follows "Orders"
-const CAPTION = "Orders Column names that are buttons sort the table.";
 import { packed, planted, run } from "./check-package.ts";
 import type { Contents } from "./check-package.ts";
 import { binaryOf, CANNOT, FINDING, PASS } from "./pinned.ts";
+
+// CON-02: the list page's caption; its column is sortable (CON-18), so the table's hidden sort sentence follows "Orders"
+const CAPTION = "Orders Column names that are buttons sort the table.";
 
 export interface Finding {
   id: string;
