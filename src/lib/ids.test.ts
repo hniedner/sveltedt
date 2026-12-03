@@ -193,14 +193,13 @@ describe("ID-03", () => {
     const { before, after } = await hydrated((body) => {
       const second = body.indexOf('data-instance="table-2"');
       // Its first reference to a sort description is its first sort button's, whatever the button's other attributes
-      const at = second;
       original =
-        /aria-describedby="([^"]+-sort-0)"/.exec(body.slice(at))?.[1] ?? "";
+        /aria-describedby="([^"]+-sort-0)"/.exec(body.slice(second))?.[1] ?? "";
       expect(original).not.toBe("");
       return (
-        body.slice(0, at) +
+        body.slice(0, second) +
         body
-          .slice(at)
+          .slice(second)
           .replace(
             `aria-describedby="${original}"`,
             'aria-describedby="planted"',

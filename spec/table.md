@@ -1568,7 +1568,7 @@ the computed value that the literal table of its test states.
   | each badge and the search field, with `--sdt-control-border` set on the root element | `border-*-color` is the token's value |
 
   "Cancel" is an item of the status line's flex box, so its `display` is its own row. The pager's controls are
-  PAGE-36's, the sort buttons SORT-25's; the filter dialog's fields are measured with the dialog's own statement. Bootstrap 5.3 styles `[type=button]` and `[type=search]` with the same
+  PAGE-36's, the sort buttons SORT-25's; the filter dialog's fields are #334's. Bootstrap 5.3 styles `[type=button]` and `[type=search]` with the same
   specificity as the stylesheet's one class (THEME-12), so in the reverse load order (the stylesheet first) their
   `appearance` is Bootstrap's, for these controls, the sort buttons and the pager's buttons alike: a stated limit, as
   PRD-D9 advises the order of THEME-10; the tests of THEME-51, SORT-25 and PAGE-36 load the stylesheet last. The Tailwind 4 host of PRD-T11

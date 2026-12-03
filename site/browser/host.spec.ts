@@ -213,7 +213,7 @@ test.describe("THEME-51", () => {
         ),
       );
       const token = sides("border-*-color", ["rgb(1, 2, 3)"]);
-      await expectEach(toolbar.first(), token, 1);
+      await expectEach(toolbar, token, 4);
       await expectEach(page.getByRole("searchbox"), token, 1);
     });
     test(`on the ${host.name} host: "Try again" has its values`, async ({
@@ -283,9 +283,8 @@ test.describe("PAGE-36", () => {
         },
         1,
       );
-      // Every engine holds a select's line-height at normal, and WebKit its padding at 0 and its corners at 5px, whatever a
-      // stylesheet says
-      // (MEASURED 2026-12-03); its font family, font size and colour are the parent's
+      // Every engine holds a select's line-height at normal, and WebKit its padding at 0 and its corners at 5px,
+      // whatever a stylesheet says (MEASURED 2026-12-03); its font family, font size and colour are the parent's
       await expectEach(
         pager.getByRole("combobox"),
         {
