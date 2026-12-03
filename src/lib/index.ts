@@ -1,3 +1,9 @@
+/**
+ * `@hniedner/sveltedt`: the table and the pager. Their look comes from the stylesheet `@hniedner/sveltedt/styles.css`,
+ * whose tokens and classes are in [the styling guide](https://github.com/hniedner/sveltedt/blob/main/docs/styling.md).
+ *
+ * @module sveltedt
+ */
 export { default as DataTable } from "./DataTable.svelte";
 export { default as Pagination } from "./Pagination.svelte";
 export type {
