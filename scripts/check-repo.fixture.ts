@@ -80,6 +80,18 @@ jobs:
       - uses: actions/dependency-review-action@bbc44d14a204704ccc493733616cd1e93a0321ec
 `;
 
+/** Dependabot's configuration as JSON, which is YAML: the root's npm and the actions, no consumer folder (SUP-09 does not apply). */
+const DEPENDABOT = JSON.stringify({
+  version: 2,
+  updates: ["npm", "github-actions"].map((ecosystem) => ({
+    "package-ecosystem": ecosystem,
+    directory: "/",
+    schedule: { interval: "weekly" },
+    cooldown: { "default-days": 7 },
+    groups: { all: { "applies-to": "version-updates", patterns: ["*"] } },
+  })),
+});
+
 /** A repository whose every step passes or is not applicable; `change` plants the break before the files are staged. */
 export function repo(change: (root: string) => void = () => {}): string {
   const root = tempDir();
@@ -91,6 +103,8 @@ export function repo(change: (root: string) => void = () => {}): string {
     "package.json": `${JSON.stringify(PACKAGE, null, 2)}\n`,
     // One clean workflow, so the supply step has a file to read, with the dependency review (SUP-08)
     ".github/workflows/ci.yml": CLEAN_WORKFLOW,
+    // Dependabot: npm for the root and GitHub Actions, each with a cooldown and a group for version updates (SUP-07)
+    ".github/dependabot.yml": DEPENDABOT,
     // The package manager's settings: no install script runs (SUP-06)
     "pnpm-workspace.yaml": "allowBuilds: {}\nstrictDepBuilds: true\n",
   };

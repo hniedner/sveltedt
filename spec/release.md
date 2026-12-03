@@ -15,9 +15,9 @@
   (or an example table: the test runs every row), the reason, the test layer and a `Traces:` line naming the
   requirements of `docs/PRD.md` it serves. It says what happens, never how. Each test carries its statement's id.
 - **Before its test.** A statement may land before the test that proves it; what an untested statement blocks is
-  the method's rule (section 2, step 7). SUP-01 to SUP-06, SUP-08 and SUP-10 are checked by the gate
-  (steps `supply` and `dependencies`); SUP-03's rows for the release workflow's jobs hold from the start and are first
-  exercised when `release.yml` exists. The other checks of this part are built in a later step.
+  the method's rule (section 2, step 7). SUP-01 to SUP-10 are checked by the gate (steps `supply` and
+  `dependencies`); SUP-03's rows for the release workflow's jobs hold from the start and are first exercised when
+  `release.yml` exists.
 - **Test layers.**
   - **static check**: a scan of the repository's files, run in the gate, behind a wrapper that must find a planted
     canary. Each scan reports how many files it read; when it reads none, or a file it needs is missing, it reports
@@ -336,6 +336,28 @@ cooldown whose every day field is at least 1, and grouped version updates.
   | a cooldown of `default-days: 0` | finding |
   | an `npm` cooldown of `semver-patch-days: 3` and no other field | passes |
   | an `npm` cooldown of `default-days: 0` and `semver-patch-days: 3` | finding |
+  | the `github-actions` cooldown with `semver-major-days: 30` | finding (GitHub Actions reads `default-days` only) |
+  | the `npm` entry with `open-pull-requests-limit: 0` | finding (version updates turned off) |
+  | the `npm` entry with `target-branch: next` | finding (a key the scan does not read) |
+  | the `npm` entry with an `ignore` entry `dependency-name: "*"` | finding (every update ignored) |
+  | the `npm` entry with `directories: ["/*"]` only | finding (a glob is not read as covering) |
+  | the `npm` entry with an `ignore` entry `dependency-name: vite` | finding (an ignore also stops security updates) |
+  | an `npm` cooldown of `default-days: 7` and `exclude: ["*"]` | finding (every dependency taken out of the delay) |
+  | a further `npm` entry for `/site` without `cooldown` | finding (every entry is judged) |
+
+  An entry covers a folder for an ecosystem when its `package-ecosystem` is that ecosystem and its `directory`, or one
+  of its `directories`, is the folder (one trailing `/` ignored). Every entry is judged, under the statement of each
+  required folder it covers (SUP-07 when it covers none). Its `package-ecosystem` is `npm` or `github-actions`; it has
+  either a `directory` or a non-empty `directories` list of folders, not both. Its keys may only be
+  `package-ecosystem`, `directory`, `directories`, `schedule`, `commit-message`, `cooldown`, `groups`, `ignore` and
+  `open-pull-requests-limit` (at least 1). The one allowed `ignore` is `dependency-name: svelte` in the `npm` entry
+  for `/consumer` alone (CON-16): Dependabot's `ignore` stops security updates too. Its `cooldown` holds at least one
+  of `default-days`, `semver-major-days`, `semver-minor-days` and `semver-patch-days` (for GitHub Actions
+  `default-days`), each a whole number of at least 1, and no other field (`include` and `exclude` take dependencies
+  out of the delay). The file holds only `version: 2` and an `updates` list of mappings; another key, or a tracked
+  `.github/dependabot.yaml` beside it, is a finding. A missing or unreadable file, or one without `version: 2` or an
+  `updates` list of mappings, is "could not check". Stated limits: the schedule's interval and the groups' patterns
+  are not judged.
 
 - Reason: grouped, delayed updates keep the review load small and let a bad release be withdrawn before it lands.
 - Layer: static check.
@@ -394,9 +416,11 @@ whose every day field is at least 1, and grouped version updates.
   | no `npm` entry covering `/consumer` | finding |
   | the `/consumer` entry without `cooldown` | finding |
   | the `/consumer` entry without a group for version updates | finding |
+  | the `/consumer` entry with an `ignore` entry `dependency-name: svelte` | passes (CON-16 holds Svelte at the peer floor; a Svelte alert there is fixed by raising the floor) |
 
-  When the repository has no `consumer/package.json`, the check reports "could not check". Break that turns it red:
-  the `/consumer` entry removed from the configuration.
+  The statement applies when the repository tracks `consumer/package.json` or `consumer/pnpm-workspace.yaml`, as
+  SUP-10; with neither, it does not apply. Break that turns it red: the `/consumer` entry removed from the
+  configuration.
 - Reason: the consumer project has its own manifest and lockfile (CON-01 of `spec/package.md`), which the root's
   entry does not cover; its framework and build tools need the same delayed, grouped updates as the root's.
 - Layer: static check.

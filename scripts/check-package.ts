@@ -192,6 +192,40 @@ function notices(c: Contents, repo: Repo): Finding[] {
   });
 }
 
+// A path (relative, absolute, home, Windows drive or UNC), a local protocol, or a tarball's file name without a protocol
+const LINK =
+  /^(?:link:|file:|workspace:|portal:|catalog:|git\+file:|[./\\]|~\/|[a-z]:[\\/])|^[^:]*\.(?:tgz|tar\.gz|tar)$/i;
+/** The specifier itself: whitespace trimmed and an `npm:<name>@` alias unwrapped, as a package manager reads it. */
+const specifier = (v: string): string =>
+  v.trim().replace(/^npm:(?:@[^/@]+\/)?[^@]+@/i, "");
+
+/** PKG-08: no dependency a consumer installs is a local or workspace link. devDependencies are never installed. */
+function links(c: Contents): Finding[] {
+  const m = manifest(c) ?? {};
+  return ["dependencies", "optionalDependencies", "peerDependencies"].flatMap(
+    (field): Finding[] => {
+      const deps = m[field];
+      if (deps === undefined) return [];
+      if (
+        !isObject(deps) ||
+        !Object.values(deps).every((v) => typeof v === "string")
+      )
+        return [
+          {
+            id: "PKG-08",
+            message: `${field} is not a mapping of names to strings`,
+          },
+        ];
+      return Object.entries(deps as Record<string, string>)
+        .filter(([, v]) => LINK.test(specifier(v)))
+        .map(([name, v]) => ({
+          id: "PKG-08",
+          message: `${field}.${name} is ${v}, a local or workspace link`,
+        }));
+    },
+  );
+}
+
 /** Every statement over one tarball's contents, in the spec's order. */
 export function analyse(c: Contents, repo: Repo): Finding[] {
   return [
@@ -201,8 +235,13 @@ export function analyse(c: Contents, repo: Repo): Finding[] {
     ...styles(c),
     ...connection(c),
     ...imports(c),
+    ...links(c),
   ];
 }
+
+/** The packed manifest with `field` set to `value`. */
+const withField = (c: Contents, field: string, value: unknown): Contents =>
+  put(c, "package.json", JSON.stringify({ ...manifest(c), [field]: value }));
 
 /** The packed manifest with `exports[subpath]` replaced, or removed when `value` is undefined. */
 const withExport = (c: Contents, subpath: string, value: unknown): Contents => {
@@ -216,6 +255,27 @@ const withExport = (c: Contents, subpath: string, value: unknown): Contents => {
 };
 
 export const CANARIES: Canary[] = [
+  ...(
+    [
+      ["dependencies", { "esm-env": "npm:esm-env@1.2.2" }, false],
+      ["dependencies", { "esm-env": "~1.2.1" }, false],
+      ["dependencies", { "esm-env": "npm:esm-env@workspace:*" }, true],
+      ["dependencies", { "esm-env": "workspace:^" }, true],
+      ["dependencies", { "esm-env": "link:../esm-env" }, true],
+      ["dependencies", { "esm-env": "file:../esm-env-1.2.1.tgz" }, true],
+      ["dependencies", { "esm-env": "./esm-env" }, true],
+      ["dependencies", { "esm-env": "catalog:" }, true],
+      ["optionalDependencies", { x: "portal:../x" }, true],
+      ["peerDependencies", { svelte: "workspace:*" }, true],
+      ["dependencies", ["esm-env"], true],
+      ["devDependencies", { x: "workspace:*" }, false],
+    ] as [string, unknown, boolean][]
+  ).map(([field, value, found]): Canary => ({
+    id: "PKG-08",
+    row: `${field} ${JSON.stringify(value)}`,
+    plant: (c) => withField(c, field, value),
+    found,
+  })),
   ...(
     [
       ["dist/A.svelte", 'import { x } from "./messages.ts";', true],

@@ -112,6 +112,107 @@ test("PKG-07: only .svelte and .js files are run, declarations are not", () => {
   ]);
   assert.deepEqual(runnable(new Map([["dist/a.d.ts", Buffer.from("x")]])), []);
 });
+
+const withFields = (extra: Record<string, unknown>): Contents =>
+  new Map(GOOD).set(
+    "package.json",
+    Buffer.from(JSON.stringify({ ...MANIFEST, ...extra })),
+  );
+
+test("PKG-08: a package with ordinary dependencies and peer dependencies gives no finding at all", () => {
+  const c = withFields({
+    dependencies: { "esm-env": "^1.2.1" },
+    peerDependencies: { svelte: "^5.57.1" },
+  });
+  assert.deepEqual(analyse(c, REPO), []);
+});
+
+const LINK_ROWS: [string, string, string][] = [
+  ["dependencies", "esm-env", "workspace:^"],
+  ["dependencies", "esm-env", "link:../esm-env"],
+  ["dependencies", "esm-env", "file:../esm-env-1.2.1.tgz"],
+  ["dependencies", "esm-env", "./esm-env"],
+  ["dependencies", "esm-env", "catalog:"],
+  ["optionalDependencies", "x", "portal:../x"],
+  ["peerDependencies", "svelte", "workspace:*"],
+  ["dependencies", "x", "git+file:///srv/x.git"],
+  ["dependencies", "x", "/srv/x"],
+  ["dependencies", "x", "~/x"],
+  ["dependencies", "x", "../x"],
+  ["dependencies", "x", " link:../x"],
+  ["dependencies", "x", "LINK:../x"],
+  ["dependencies", "x", "C:\\x"],
+  ["dependencies", "x", "c:/x"],
+  ["dependencies", "x", "\\\\srv\\x"],
+  ["dependencies", "x", "x-1.0.0.tgz"],
+  ["dependencies", "x", "npm:x@file:../x"],
+  ["dependencies", "x", "npm:@scope/x@workspace:*"],
+];
+for (const [field, name, value] of LINK_ROWS)
+  test(`PKG-08: ${field} ${name} ${value} is a finding naming the field, the name and the value`, () => {
+    const c = withFields({ [field]: { [name]: value } });
+    assert.deepEqual(found(c, "PKG-08"), [
+      `${field}.${name} is ${value}, a local or workspace link`,
+    ]);
+  });
+
+for (const value of [
+  "^1.2.1",
+  "~1.2.1",
+  "npm:esm-env@1.2.2",
+  "npm:@scope/esm-env@~1.2.2",
+  "https://example.test/esm-env",
+  "https://example.test/dir/file:x/esm-env-1.2.1.tgz",
+  "1.2.1 || link:x",
+])
+  test(`PKG-08: dependencies esm-env ${value} is not a link`, () => {
+    assert.deepEqual(
+      found(withFields({ dependencies: { "esm-env": value } }), "PKG-08"),
+      [],
+    );
+  });
+
+test("PKG-08: a link in devDependencies is not read, and one in dependencies beside it is still found", () => {
+  assert.deepEqual(
+    found(withFields({ devDependencies: { x: "workspace:*" } }), "PKG-08"),
+    [],
+  );
+  assert.deepEqual(
+    found(
+      withFields({
+        devDependencies: { x: "workspace:*" },
+        dependencies: { y: "link:../y" },
+      }),
+      "PKG-08",
+    ),
+    ["dependencies.y is link:../y, a local or workspace link"],
+  );
+});
+
+test("PKG-08: every link in every field read is reported, in field order and then key order", () => {
+  const c = withFields({
+    dependencies: { a: "link:../a", ok: "^1.0.0", b: "workspace:^" },
+    peerDependencies: { c: "file:../c" },
+  });
+  assert.deepEqual(found(c, "PKG-08"), [
+    "dependencies.a is link:../a, a local or workspace link",
+    "dependencies.b is workspace:^, a local or workspace link",
+    "peerDependencies.c is file:../c, a local or workspace link",
+  ]);
+});
+
+for (const [field, bad] of [
+  ["dependencies", ["esm-env"]],
+  ["peerDependencies", "svelte"],
+  ["optionalDependencies", null],
+  ["dependencies", { "esm-env": 1 }],
+] as [string, unknown][])
+  test(`PKG-08: ${field} ${JSON.stringify(bad)} is a finding: not a mapping of names to strings`, () => {
+    assert.deepEqual(found(withFields({ [field]: bad }), "PKG-08"), [
+      `${field} is not a mapping of names to strings`,
+    ]);
+  });
+
 test("PKG-05: a condition besides style and default, and two different files, are findings", () => {
   const manifest = (styles: unknown): Contents =>
     new Map(GOOD).set(
@@ -357,6 +458,20 @@ test("a package whose files list lets the tests in is a finding of check(), the 
   );
   // The build is private to the run: two runs at once (node --test runs the test files in parallel) share no dist
   assert.ok(!existsSync(join(root, "dist")));
+});
+test("PKG-08: a link: dependency in the repository's manifest is packed as written and is a finding of check()", () => {
+  const m = JSON.parse(readFileSync(join(ROOT, "package.json"), "utf8")) as {
+    dependencies: Record<string, string>;
+  };
+  m.dependencies["planted"] = "link:../planted";
+  const r = check(packageCopy(JSON.stringify(m)));
+  assert.equal(r.code, FINDING, r.summary);
+  assert.deepEqual(
+    r.details.filter((d) => d.startsWith("PKG-08")),
+    [
+      "PKG-08 dependencies.planted is link:../planted, a local or workspace link",
+    ],
+  );
 });
 test("PKG-07: a .ts value import and an inline-type import in a src/lib module are findings of the built package", () => {
   // Pins the build's output: svelte-package keeps the `.ts` ending because `rewriteRelativeImportExtensions` is not set;
