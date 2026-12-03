@@ -224,6 +224,8 @@ const SUP05: [label: string, found: boolean][] = [
   ["pnpm --dir test install", true],
   ["pnpm --filter app gate", true],
   ["pnpm --filter-prod app gate", true],
+  ["pnpm test --filter=app", true],
+  ["pnpm install --frozen-lockfile -Csub", true],
   ["npm run build --workspaces", true],
   ["npm test -ws", true],
   ["npm audit fix", true],
@@ -234,11 +236,14 @@ const SUP05: [label: string, found: boolean][] = [
   ["pnpm install # --frozen-lockfile", true],
   ["echo setup # note \\ then pnpm add left-pad on the next line", true],
   ['echo "a then # " && pnpm add left-pad on the next line', true],
+  ["echo \\ #; pnpm add left-pad", true],
   ["npm_config_lockfile=false pnpm install --frozen-lockfile", true],
   ['a step with env: {npm_config_lockfile: "false"}', true],
   ['a job container with env: {npm_config_lockfile: "false"}', true],
   ["a job container with options: -e npm_config_lockfile=false", true],
   ["export npm_config_lockfile", true],
+  ["export pnpm\\_config_dangerously_allow_all_builds=true", true],
+  ["a step with env: {XDG_CONFIG_HOME: ci}", true],
   ['echo "lockfile: false" >> pnpm-workspace.yaml', true],
   ['echo "$SETTING" >> "$GITHUB_ENV"', true],
   ["pnpm ${{ inputs.cmd }}", true],
@@ -334,6 +339,55 @@ const SUP08: [label: string, variants: Files[], found: boolean][] = [
     true,
   ],
   [
+    "the step with fail-on-severity: low, fail-on-scopes: runtime, development, allow-licenses and allow-ghsas",
+    [
+      dr({
+        step: {
+          with: {
+            "fail-on-severity": "low",
+            "fail-on-scopes": "runtime, development",
+            "allow-licenses": "MIT",
+            "allow-ghsas": "GHSA-fc5q-39xc-vjpf",
+          },
+        },
+      }),
+    ],
+    false,
+  ],
+  [
+    "the step with fail-on-severity: critical",
+    [dr({ step: { with: { "fail-on-severity": "critical" } } })],
+    true,
+  ],
+  [
+    "the step with base-ref and head-ref",
+    [dr({ step: { with: { "base-ref": "main", "head-ref": "main" } } })],
+    true,
+  ],
+  [
+    'that job with env: {INPUT_WARN-ONLY: "true"}',
+    [
+      dr({ job: { env: { "INPUT_WARN-ONLY": "true" } } }),
+      dr({ step: { env: { "INPUT_WARN-ONLY": "true" } } }),
+    ],
+    true,
+  ],
+  [
+    "that job with name: review, and another job with name: dependency-review",
+    [
+      dr({ job: { name: "review" } }).set(
+        `${WF}/ci.yml`,
+        doc({ static: { ...job(), name: "dependency-review" } }),
+      ),
+    ],
+    true,
+  ],
+  [
+    "a second job dependency-review, in another workflow, with an if: condition",
+    [withFile(`${WF}/b.yml`, drWorkflow({ job: { if: "false" } }))],
+    true,
+  ],
+  [
     "the step with a config-file",
     [dr({ step: { with: { "config-file": "./.github/dr.yml" } } })],
     true,
@@ -367,7 +421,10 @@ test("SUP-08: the row table holds the statement's rows and results", () => {
     SUP08.map(([label, , found]) => ["SUP-08", label, found]),
   );
 });
-for (const [label, variants, found] of SUP08)
+// the canary rows run each row once; the direct runs add the base case and each row's other variants
+for (const [label, variants, found] of SUP08.filter(
+  ([, v, found]) => !found || v.length > 1,
+))
   for (const [i, files] of variants.entries())
     test(`SUP-08 direct: ${label}${variants.length > 1 ? ` [variant ${i + 1}]` : ""} is ${found ? "a finding" : "not a finding"}`, () => {
       assert.deepEqual(analyse(files).unreadable, []);
@@ -388,13 +445,44 @@ test("SUP-08: the review step's inputs are read without regard to case, as the r
     { "Warn-Only": true },
     { "CONFIG-FILE": "./x.yml" },
     { "License-Check": false },
-    { "warn-only": false, "Warn-Only": true },
+    // the later key would win: only the case-clash rule finds this
+    { "Warn-Only": true, "warn-only": false },
   ])
     assert.notDeepEqual(
       findings(dr({ step: { with: w } }), "SUP-08"),
       [],
       JSON.stringify(w),
     );
+});
+
+test("SUP-08: explicit safe values pass: warn-only false, the checks true, continue-on-error false", () => {
+  const files = dr({
+    job: { "continue-on-error": false },
+    step: {
+      "continue-on-error": false,
+      with: {
+        "warn-only": "false",
+        "vulnerability-check": true,
+        "license-check": "true",
+      },
+    },
+  });
+  assert.deepEqual(findings(files, "SUP-08"), []);
+});
+test("SUP-08: a look-alike action, an input expression, a push-only string trigger and a workflow input env are findings", () => {
+  for (const files of [
+    dr({ step: { uses: `evil/dependency-review-action@${SHA}` } }),
+    dr({ step: { with: { "allow-ghsas": "${{ vars.GHSAS }}" } } }),
+    dr({ on: "push" }),
+    withFile(
+      DRP,
+      JSON.stringify({
+        ...JSON.parse(drWorkflow()),
+        env: { "INPUT_WARN-ONLY": "true" },
+      }),
+    ),
+  ])
+    assert.notDeepEqual(findings(files, "SUP-08"), []);
 });
 
 for (const r of ROWS)
@@ -679,7 +767,6 @@ test("SUP-03: every scope of the table is a finding in every job of the base exc
   };
   for (const [path, text] of BASE) {
     if (!path.startsWith(WF)) continue;
-    if (!path.startsWith(WF)) continue;
     const file = path.slice(path.lastIndexOf("/") + 1);
     const jobs = (JSON.parse(text) as { jobs: Record<string, object> }).jobs;
     for (const id of Object.keys(jobs))
@@ -904,6 +991,20 @@ const SUP05_FINDS = [
   "pnpm install --frozen-lockfile --ignore-workspace",
   "pnpm --filter=app gate",
   "npm run x --workspace=a",
+  // each workspace option after a subcommand that fetches nothing
+  "pnpm test -w",
+  "pnpm test -r",
+  "pnpm test --recursive",
+  "pnpm test --dir=x",
+  "npm test --prefix=x",
+  "pnpm test --cwd=x",
+  "pnpm test -rw",
+  "export pnpm_config_lockfile=false",
+  // a quote open over two lines before the #
+  'echo "a\nb\n# " ; pnpm add left-pad',
+  // a continued line joins the # to a word
+  "echo a\\\n#b && pnpm add left-pad",
+  "install -D x.yaml ~/.config/pnpm/config.yaml",
 ];
 const SUP05_PASSES = [
   "pnpm install \\\n  --frozen-lockfile",
@@ -935,6 +1036,8 @@ const SUP05_PASSES = [
   "corepack disable",
   "# pnpm install, a comment",
   '# pnpm install, a comment before a quote\necho "x"',
+  // a quote inside a comment opens nothing
+  "# it's a comment\npnpm test # then pnpm add x",
 ];
 for (const run of SUP05_FINDS)
   for (const [where, files] of [
@@ -958,7 +1061,12 @@ test('SUP-05: pnpm/action-setup passes with run_install false or "false" and an 
     { version: "11.6.2" },
   ])
     assert.deepEqual(findings(setupCi(w), "SUP-05"), [], JSON.stringify(w));
-  for (const w of [{ version: "11" }, { version: "^11" }, { Version: "11" }])
+  for (const w of [
+    { version: "11" },
+    { version: "^11" },
+    { Version: "11" },
+    { Version: "11", version: "11.6.2" },
+  ])
     assert.notDeepEqual(findings(setupCi(w), "SUP-05"), [], JSON.stringify(w));
   assert.notDeepEqual(
     findings(
@@ -967,6 +1075,22 @@ test('SUP-05: pnpm/action-setup passes with run_install false or "false" and an 
     ),
     [],
   );
+});
+test("SUP-05: an env that cannot be read or names GITHUB_ENV, and container options that may set the package manager, are findings", () => {
+  const img = `node@${DIGEST}`;
+  for (const extra of [
+    { steps: [{ run: "true", env: "${{ fromJSON(vars.E) }}" }] },
+    { steps: [{ run: "true", env: { F: "${{ github.env }}" } }] },
+    { steps: [{ run: "true", env: { pnpm_config_lockfile: "false" } }] },
+    { container: { image: img, env: "${{ fromJSON(vars.E) }}" } },
+    { container: { image: img, options: ["-e", "npm_config_lockfile=false"] } },
+    { container: { image: img, options: "--env-file ci.env" } },
+  ])
+    assert.notDeepEqual(
+      findings(ciWith({ ...CI, canary: { ...job(), ...extra } }), "SUP-05"),
+      [],
+      JSON.stringify(extra),
+    );
 });
 test("SUP-05: a run value that is not text is a finding", () => {
   assert.notDeepEqual(
