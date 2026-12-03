@@ -52,7 +52,7 @@
     {#if sizes.length > 0}
       <label>
         {words.sizeLabel}
-        <select value={props.limit} onchange={choose}>
+        <select class="sdt-field" value={props.limit} onchange={choose}>
           {#each sizes as size (size)}
             <option value={size}>{words.sizeOption(size)}</option>
           {/each}
@@ -61,6 +61,7 @@
     {/if}
     <span>{info}</span>
     <button
+      class="sdt-button"
       type="button"
       aria-label={words.firstPage}
       aria-disabled={!state.canPrevious}
@@ -69,6 +70,7 @@
       <span aria-hidden="true">«</span>
     </button>
     <button
+      class="sdt-button"
       type="button"
       aria-label={words.previousPage}
       aria-disabled={!state.canPrevious}
@@ -80,6 +82,7 @@
       {#if typeof item === "number"}
         <!-- The current page emits only when `offset` is off its own grid offset (PAGE-12, PAGE-27) -->
         <button
+          class="sdt-button"
           type="button"
           aria-label={words.pageLabel(item + 1)}
           aria-current={item + 1 === state.current ? "page" : undefined}
@@ -97,6 +100,7 @@
       {/if}
     {/each}
     <button
+      class="sdt-button"
       type="button"
       aria-label={words.nextPage}
       aria-disabled={!state.canNext}
@@ -105,6 +109,7 @@
       <span aria-hidden="true">›</span>
     </button>
     <button
+      class="sdt-button"
       type="button"
       aria-label={words.lastPage}
       aria-disabled={!state.canNext}

@@ -113,3 +113,59 @@
     animation: none;
   }
 }
+
+/* The controls' classes are internal (THEME-50); an application restyles a control with a rule of a public class and
+   an element, which beats these one-class rules in any load order (docs/styling.md). Every button and field takes the
+   page's font and a box of its own, whatever a framework loaded before gave it */
+/* @spec("THEME-51") */
+.sdt-button,
+.sdt-field {
+  box-sizing: border-box;
+  margin: 0;
+  padding: 0.25rem 0.5rem;
+  font: inherit;
+  color: inherit;
+  background: transparent;
+  border: 1px solid var(--sdt-control-border, CanvasText);
+  border-radius: 0.25rem;
+}
+
+/* @spec("THEME-51") */
+.sdt-button {
+  appearance: none;
+}
+
+/* A field keeps the engine's own look (the select its arrow), also under a framework that sets another on a search
+   field */
+/* @spec("THEME-51") */
+.sdt-field {
+  appearance: auto;
+}
+
+/* The sort button reads as the header's text; its minimum size keeps a short label at 24 by 24 px (A11Y-39) */
+/* @spec("SORT-25") */
+.sdt-sort {
+  appearance: none;
+  box-sizing: border-box;
+  min-inline-size: 24px;
+  min-block-size: 24px;
+  margin: 0;
+  padding: 0;
+  font: inherit;
+  color: inherit;
+  text-align: inherit;
+  background: transparent;
+  border: 0 none;
+}
+
+/* @spec("PAGE-36") */
+.sdt-pager {
+  box-sizing: border-box;
+}
+
+/* The current page, found by its documented ARIA state (PRD-K3); :where() keeps the specificity at one class */
+/* @spec("PAGE-36") */
+.sdt-button:where([aria-current="page"]) {
+  font-weight: bold;
+  border-width: 2px;
+}

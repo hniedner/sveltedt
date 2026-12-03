@@ -45,6 +45,7 @@
 <div>
   <label for={id}>{label}</label>
   <input
+    class="sdt-field"
     {id}
     type="search"
     autocomplete="off"
