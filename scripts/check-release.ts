@@ -6,7 +6,8 @@
 // `shell`): rewording such a line is a finding until this file names the new line, which is the point (the guard was
 // reviewed as written). Every rule needs a canary row that makes it fire, and every row its stated result, planted in a
 // copy of the real files; otherwise the scan could not check.
-// Stated limits: a registry change by a command other than a package manager's (`curl` to the registry, a third-party
+// Stated limits: the shell around the named lines is not modelled (a line that makes them dead code, such as an early
+// `exit 0` or a guard turned into a string, passes; the publish step alone is compared whole); a registry change by a command other than a package manager's (`curl` to the registry, a third-party
 // publish action), a write to GitHub's API by other means than `gh api` (`curl`, an action), the manifests of other
 // packages and npm credentials under other names than those of REL-06 are not read; what the `gh` and `git` commands
 // do beyond the lines named is not modelled.
@@ -42,7 +43,11 @@ const keys = (x: unknown): string => Object.keys(m(x)).sort().join(" ");
 const code = (text: string): string =>
   text
     .split(/\r?\n/)
-    .map((l) => l.replace(/(?:^|\s)#.*$/, ""))
+    .map((l) => {
+      // a quote or backslash before the `#` may make it part of a string: the line is kept whole (fail closed)
+      const at = l.search(/(?:^|\s)#/);
+      return at < 0 || /["'`\\]/.test(l.slice(0, at)) ? l : l.slice(0, at);
+    })
     .join("\n");
 /** The code of a step's `run:`, its whitespace collapsed. */
 const run = (s: Map_ | undefined): string =>
@@ -152,6 +157,21 @@ const TAG_CREATE =
   'gh api -X POST "repos/$GH_REPO/git/refs" -f ref="refs/tags/$tag" -f sha="$SHA"';
 const DRAFT = 'gh release create "$tag" --draft --verify-tag';
 const DISPATCH = 'gh workflow run release.yml --ref "$tag"';
+/** The publish step's whole run, comments aside: nothing else runs where the OIDC token can be had. */
+const PUBLISH_RUN = [
+  "set -euo pipefail",
+  "npm_version=$(npm ls --global --json --depth 0 | jq -r .dependencies.npm.version)",
+  `if ! [[ "$npm_version" =~ ^[0-9]+\\.[0-9]+\\.[0-9]+$ ]] || ! printf '%s\\n' 11.5.1 "$npm_version" | sort -V -C; then`,
+  'echo "Trusted publishing needs version 11.5.1 or later, not $npm_version."',
+  "exit 1",
+  "fi",
+  "flags=()",
+  'if [[ "$VERSION" == *-* ]]; then',
+  'id="${VERSION#*-}"',
+  'flags+=(--tag "${id%%.*}")',
+  "fi",
+  'npm publish "./tarball/$TARBALL" "${flags[@]}"',
+].join(" ");
 const PRERELEASE_TAG =
   'if [[ "$VERSION" == *-* ]]; then id="${VERSION#*-}" flags+=(--tag "${id%%.*}") fi';
 
@@ -279,6 +299,7 @@ const RULES: Rule[] = [
       const j = m(m(v.ci.jobs).release);
       return (
         list(j.needs).includes("gate") &&
+        j.uses === "./.github/workflows/tag.yml" &&
         flat(j.if) ===
           "github.event_name == 'push' && github.ref == 'refs/heads/main'"
       );
@@ -348,6 +369,7 @@ const RULES: Rule[] = [
     "the tag job creates the tag v<version>, then the draft release, then starts the release run on the tag",
     (v) =>
       m(tagging(v)?.env).SHA === "${{ github.sha }}" &&
+      m(tagging(v)?.env).GH_REPO === "${{ github.repository }}" &&
       m(tagging(v)?.env).VERSION === "${{ steps.version.outputs.version }}" &&
       !("continue-on-error" in (tagging(v) ?? {})) &&
       inOrder(run(tagging(v)), 'tag="v$VERSION"', TAG_CREATE, DRAFT, DISPATCH),
@@ -516,15 +538,15 @@ const RULES: Rule[] = [
   [
     "REL-05",
     RELEASE,
-    "the publish job runs no repository code: only the actions download-artifact and setup-node, no container",
+    "the publish job runs no repository code: the actions download-artifact and setup-node, then the publish step as written, no container",
     (v) =>
       !("container" in relJob(v, "publish")) &&
-      steps(relJob(v, "publish")).every(
-        (s) =>
-          !("uses" in s) ||
-          /^actions\/(?:download-artifact|setup-node)@[0-9a-f]{40}$/.test(
-            usesOf(s),
-          ),
+      steps(relJob(v, "publish")).every((s) =>
+        "uses" in s
+          ? /^actions\/(?:download-artifact|setup-node)@[0-9a-f]{40}$/.test(
+              usesOf(s),
+            )
+          : run(s) === PUBLISH_RUN,
       ),
   ],
   [
@@ -835,6 +857,14 @@ const REL01: Table = [
         call: { uses: "hniedner/sveltedt/.github/workflows/tag.yml@main" },
       }),
   ],
+  [
+    "the release caller uses tag.yml of another repository",
+    true,
+    CI,
+    (d) =>
+      void (jobIn(d, "release").uses =
+        "other/repo/.github/workflows/tag.yml@main"),
+  ],
 ];
 const REL03: Table = [
   [
@@ -919,6 +949,18 @@ const REL03: Table = [
     true,
     T,
     addStep("tag", { run: "gh --repo x/y workflow run ci.yml" }),
+  ],
+  [
+    "a git push after a string holding #",
+    true,
+    T,
+    addStep("tag", { run: 'echo "a #b"; git push origin HEAD:main' }),
+  ],
+  [
+    "the tag step's GH_REPO another repository",
+    true,
+    T,
+    onStep("tag", runs("gh workflow run"), "env", { GH_REPO: "other/repo" }),
   ],
 ];
 const REL04: Table = [
@@ -1116,6 +1158,35 @@ const REL05: Table = [
     true,
     R,
     (d) => void (jobIn(d, "publish")["runs-on"] = "ubuntu-mine"),
+  ],
+  [
+    "a publish after a string holding #",
+    true,
+    R,
+    edit(
+      "publish",
+      "set -euo pipefail",
+      'set -euo pipefail\necho "x #y"; npm publish ./evil.tgz',
+    ),
+  ],
+  [
+    "another flag added to the array before the publish",
+    true,
+    R,
+    edit(
+      "publish",
+      'npm publish "./tarball',
+      'flags+=(--tag latest)\nnpm publish "./tarball',
+    ),
+  ],
+  [
+    "a run step before the publish step",
+    true,
+    R,
+    (d) => {
+      const j = jobIn(d, "publish");
+      j.steps = [{ run: "npx evil-pkg" }, ...steps(j)];
+    },
   ],
 ];
 const REL06: Table = [
