@@ -36,6 +36,10 @@ const REPO: Repo = {
 const MANIFEST = {
   name: "@hniedner/sveltedt",
   type: "module",
+  repository: {
+    type: "git",
+    url: "git+https://github.com/hniedner/sveltedt.git",
+  },
   exports: {
     ".": { types: "./dist/index.d.ts", svelte: "./dist/index.js" },
     "./styles.css": {
@@ -75,6 +79,43 @@ test("the synthetic good package gives no finding, and every canary row gives it
 for (const k of CANARIES)
   test(`${k.id} row: ${k.row} is ${k.found ? "a finding" : "not a finding"}`, () => {
     assert.equal(found(k.plant(GOOD), k.id).length > 0, k.found);
+  });
+
+// REL-08 of spec/release.md, over the same packed manifest
+const REPO_URL = "git+https://github.com/hniedner/sveltedt.git";
+for (const [row, change, isFound] of [
+  [
+    "the repository as an object with the exact URL",
+    { repository: { type: "git", url: REPO_URL } },
+    false,
+  ],
+  ["no repository", { repository: undefined }, true],
+  ["the repository as a string", { repository: REPO_URL }, true],
+  [
+    "the URL in other case",
+    {
+      repository: {
+        type: "git",
+        url: REPO_URL.replace("hniedner", "HNiedner"),
+      },
+    },
+    true,
+  ],
+  [
+    "the URL without git+",
+    { repository: { type: "git", url: REPO_URL.slice(4) } },
+    true,
+  ],
+  ['"private": true', { private: true }, true],
+  ['"private": false', { private: false }, true],
+] as [string, object, boolean][])
+  test(`REL-08: ${row} is ${isFound ? "a finding" : "not a finding"}`, () => {
+    const m = {
+      ...JSON.parse(GOOD.get("package.json")?.toString() ?? "{}"),
+      ...change,
+    } as object;
+    const c = new Map(GOOD).set("package.json", Buffer.from(JSON.stringify(m)));
+    assert.equal(found(c, "REL-08").length > 0, isFound);
   });
 
 test("PKG-01: the finding names the condition and the path", () => {

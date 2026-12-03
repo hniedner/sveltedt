@@ -1,8 +1,11 @@
 {
   "name": "@hniedner/sveltedt",
-  "private": true,
   "version": "0.0.0",
   "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/hniedner/sveltedt.git"
+  },
   "type": "module",
   "exports": {
     ".": {
