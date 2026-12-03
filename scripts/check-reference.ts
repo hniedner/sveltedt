@@ -156,7 +156,8 @@ export function check(root: string): Result {
 export function write(root: string): Result {
   return withPages(root, (generated) => {
     const target = join(root, REFERENCE);
-    // Written beside the old reference first, so a failed write leaves the old one in place
+    // Written beside the old reference first, so a failed write of a page leaves the old one in place (a failed swap
+    // below leaves no docs/api/: git restores it)
     const next = `${target}.next`;
     rmSync(next, { recursive: true, force: true });
     for (const [p, text] of generated) {
