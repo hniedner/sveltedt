@@ -9,8 +9,8 @@
   PRD-L1), and the consumer project's install, peer check, type check, stylesheet import, server rendering,
   hydration, server HTML and policy header (PRD-K2, PRD-K4, PRD-T3, PRD-W8, part of PRD-S1). The server-rendered
   zero-violation check waits for the owner's decision on PRD-S1 (CON-07 is reserved for it). Part 1 also states the
-  `./styles.css` export (PKG-05) and the `./connection` export (PKG-06). Further `exports` subpaths and the README
-  quick start come with later parts. The rule that `svelte` is the only peer
+  `./styles.css` export (PKG-05) and the `./connection` export (PKG-06). Further `exports` subpaths come with later
+  parts. The rule that `svelte` is the only peer
   dependency and that `esm-env` is the only runtime dependency is SUP-04 of `spec/release.md`, not restated here.
   CON-14 states that the component's development warning is absent from the consumer's production build (PRD-D3,
   PRD-B14, in part).
@@ -18,6 +18,8 @@
   CON-16 states that the consumer runs the Svelte peer floor (PRD-K2).
   CON-17 states that a server-rendered loading or busy table keeps its status line through hydration (PRD-B22, in
   part).
+  CON-18 and DOC-01 state the README quick start: the list page it shows sorts and pages, and its blocks equal the
+  consumer project's files (PRD-D1, in part).
 
 ## Conventions
 
@@ -44,7 +46,8 @@
   and a test reads. "The listener's list" is that array. Being the same bytes, it is proven able to see a violation by
   POL-02 of the site spec.
 - **The list page** is the consumer's page at `/`. It renders a `DataTable` with the caption "Orders" and the same
-  fixed list of 20 rows, in the same order, as the site's list page (LIST-01, LIST-02 of `spec/site.md`).
+  fixed list of 20 rows, in the same order until a sort, as the site's list page (LIST-01, LIST-02 of `spec/site.md`),
+  and sorts and pages them (CON-18).
 - **Hydrated.** The consumer's root layout adds the attribute `data-hydrated` to `body` once it has mounted in the
   browser; a page is hydrated when `body` has that attribute.
 - **Data.** Example data is synthetic.
@@ -281,9 +284,10 @@ consumer project, and leave the committed consumer project unchanged.
 
 **CON-02** The consumer's server-rendered list page MUST hold the table with the 20 rows of its fixed list.
 - Example: `GET /` to the consumer's production server: status 200, and the HTML of the body, read without running
-  any script, holds exactly one `table`, whose `caption` reads "Orders", with 20 body rows whose first cells read the
-  fixed list's entries in its order ("Order 07", "Order 03", ... "Order 08", as LIST-02 of `spec/site.md`). Break
-  that turns it red: the component reads `window` while it renders.
+  any script, holds exactly one `table`, whose `caption` reads "Orders" and then the table's hidden sort sentence
+  ("Column names that are buttons sort the table.", its column being sortable, CON-18), with 20 body rows whose first
+  cells read the fixed list's entries in its order ("Order 07", "Order 03", ... "Order 08", as LIST-02 of
+  `spec/site.md`). Break that turns it red: the component reads `window` while it renders.
 - Reason: most Svelte applications render on the server. A render that touches a browser global (`window`,
   `document`, `localStorage`) throws there, and the page then holds no table, so this example is also the proof that
   the component renders without browser globals (PRD-K4).
@@ -547,6 +551,66 @@ its status line through hydration, and hydration MUST NOT move or resize its reg
 - Layer: consumer browser.
 - Traces: PRD-B22.
 
+**CON-18** The consumer's list page, built for production, MUST sort its rows by a press of the Order column's sort
+button and page them with a `Pagination` labelled "Orders pages".
+- Example (consumer browser): the list page passes its fixed list to the table sorted by the order it is given and
+  sliced to the pager's page, as the site's list page does (LIST-03, LIST-04 of `spec/site.md`), with the page sizes 10
+  and 25 and 25 first. The test opens `/` in each engine and takes these steps in order:
+
+  | Step | The table's body rows (first cells) | The pager |
+  |---|---|---|
+  | once hydrated | the 20 rows of CON-02 | reads "Showing 1 to 20 of 20 rows" |
+  | a press of the sort button "Order" | "Order 01" to "Order 20" | |
+  | a second press | "Order 20" to "Order 01" | |
+  | the page size 10 chosen | "Order 20" to "Order 11" | reads "Showing 1 to 10 of 20 rows" |
+  | a press of "Page 2" | "Order 10" to "Order 01" | reads "Showing 11 to 20 of 20 rows" |
+  | the page size 25 chosen | "Order 20" to "Order 01" | reads "Showing 1 to 20 of 20 rows" |
+
+  Breaks that turn it red: the page's `onsort` left out (the table is replaced by its invalid-input alert); its rows
+  not sliced to the page (20 rows after the page size 10); the offset kept when the size grows (rows 11 to 20 only
+  after the size 25).
+- Reason: the README quick start shows this page (DOC-01) as the first table a reader writes; this test proves that the
+  code the reader copies sorts and pages with the installed package, not only that it renders.
+- Layer: consumer browser.
+- Traces: PRD-D1, PRD-W8.
+
+## 3. The README quick start (DOC)
+
+**DOC-01** Each file the table names MUST appear in its document as a fenced code block whose text equals the file's
+text and whose opening fence is the first non-blank line after the line `<!-- quick start: <file> -->`.
+- Examples (the first table is the real one; the test reads the real documents and files, then runs the canary rows
+  on a planted document `D.md` that lists the file `a.css`):
+
+  | Document | File |
+  |---|---|
+  | `README.md` | `consumer/src/app.css` |
+  | `README.md` | `consumer/src/routes/+layout.svelte` |
+  | `README.md` | `consumer/src/routes/+page.svelte` |
+  | `README.md` | `consumer/src/lib/orders.ts` |
+  | `docs/styling.md` | `consumer/src/app.css` |
+
+  | `D.md` | Result |
+  |---|---|
+  | the marker, then a block equal to `a.css` | passes |
+  | the marker, a blank line, then a block of four backticks equal to `a.css` | passes |
+  | the block with one character changed | finding: the block differs |
+  | the block with a blank line added at its end | finding: the block differs |
+  | the block with no marker | finding: no block marked `a.css` |
+  | a line of prose between the marker and the block | finding: no code block after the marker |
+  | the marker, then a fence that is never closed | finding: no code block after the marker |
+  | a second marker for `a.css` whose block differs | finding at that marker's line |
+  | a marker for `a.csss`, which the table does not list | finding: the file is not listed for `D.md` |
+  | a second block after `<!-- quick start: a.css  -->` (two spaces before `-->`) | finding: not a well-formed marker |
+
+  The marker is an HTML comment, so neither GitHub nor npm shows it. Break that turns it red: one character changed in
+  the README's page block.
+- Reason: setup is where adoption fails (PRD-D1); a quick start copied by hand drifts from the project the consumer
+  tests run, and a reader then copies code nobody ran. The styling guide's Tailwind block is held too, so the two
+  copies of the import lines cannot part.
+- Layer: static check (as `spec/release.md` defines it; the canary rows are its planted canaries, and a missing
+  document or file stops the test with an error).
+- Traces: PRD-D1, PRD-W8.
+
 ## Trace
 
 ### Statement -> PRD
@@ -577,6 +641,8 @@ its status line through hydration, and hydration MUST NOT move or resize its reg
 | CON-15 | PRD-B20, PRD-W8 |
 | CON-16 | PRD-K2 |
 | CON-17 | PRD-B22 |
+| CON-18 | PRD-D1, PRD-W8 |
+| DOC-01 | PRD-D1, PRD-W8 |
 
 ### PRD must -> statements
 
@@ -584,17 +650,18 @@ its status line through hydration, and hydration MUST NOT move or resize its reg
 |---|---|---|
 | PRD-K2 | PKG-01, PKG-02, PKG-03, PKG-04, PKG-05, PKG-06, PKG-07, PKG-08, CON-09, CON-11, CON-16 | in part (as amended by the owner on 2026-11-17: the consumer's type check, CON-09, replaces the earlier third-party types check): PKG-03 holds the shape of what the build packs; CON-16 runs the consumer at the Svelte peer floor; each further `exports` subpath with its own statement; built with `svelte-package` is shown by the tarball's shape, not stated |
 | PRD-K4 | CON-02, CON-06, CON-08 | in full for what Svelte reports: server rendering without browser globals (CON-02), a re-render after a structural mismatch on the production build (CON-06), every hydration warning in development (CON-08); a text that differs between server and browser is neither warned about nor re-rendered by Svelte, so no test can see it |
-| PRD-W8 | CON-01, CON-02, CON-03, CON-04, CON-05, CON-09, CON-10, CON-11, CON-12, CON-15 | in part: "its files are the README quick start" comes with PRD-D1 |
+| PRD-W8 | CON-01, CON-02, CON-03, CON-04, CON-05, CON-09, CON-10, CON-11, CON-12, CON-15, CON-18, DOC-01 | in part: the Tailwind 4 app only; the plain and Bootstrap 5.3 apps and the control run are #342 and #343 |
+| PRD-D1 | DOC-01, CON-18 | in part: the Tailwind lines, the layout, the list page and its data; the plain import line is held to the plain app's files with #342 |
 | PRD-D3 | CON-14 | in part: the development warning is absent from a production build; the warning itself is STK-10 of `spec/table.md` |
 | PRD-B14 | CON-14 | in part: the rest is section 14 of `spec/table.md` |
 | PRD-B20 | PKG-06, CON-15 | in part: the rest is `spec/connection.md` |
 | PRD-L1 | PKG-04 | in part: the files' presence and text in the repository and `"license"` in `package.json` are not this file's |
-| PRD-T3 | PKG-05, CON-10, CON-13 | in part: the export (PKG-05) and the consumer's layered import (CON-10); one static, unlayered stylesheet is THEME-04 of `spec/table.md`; the import line for an application without Tailwind arrives with PRD-D1 |
+| PRD-T3 | PKG-05, CON-10, CON-13 | in part: the export (PKG-05) and the consumer's layered import (CON-10); one static, unlayered stylesheet is THEME-04 of `spec/table.md`; the import line for an application without Tailwind is held to an app with #342 |
 | PRD-B22 | CON-17 | in part: hydration of a server-rendered loading or busy table; the rest is section 2 of `spec/table.md` |
 | PRD-T11 | CON-12, CON-13 | in part: the Tailwind 4 host; the none and Bootstrap 5.3 hosts are THEME-10 and THEME-11 of `spec/table.md` |
 | PRD-S1 | CON-03, CON-04, CON-05 | in part: of the server-rendered half, the server HTML, the header and the listener; the zero-violation check of the server half: no statement yet, owner decision pending (CON-07 reserved); the client-rendered half is in `spec/site.md` (POL-01, POL-02, POL-04); the component injecting no `style`, `link` or `script` is `spec/table.md`'s FOOT-04, and its build holding no `eval`, `new Function` or string timers has no statement yet |
 
-PRD musts touched by this file and left to later parts: PRD-K2, PRD-W8, PRD-S1, PRD-T3, PRD-T11, PRD-D3 and PRD-B14
+PRD musts touched by this file and left to later parts: PRD-K2, PRD-W8, PRD-D1, PRD-S1, PRD-T3, PRD-T11, PRD-D3 and PRD-B14
 (as above). PRD-W9's
 three engines for the consumer's browser statements are carried by the consumer browser layer; their CI wiring is the
 gates'.

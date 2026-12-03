@@ -16,6 +16,8 @@ stylesheet's and wins by coming later, and a rule of a class and an element wins
 
 In a Tailwind 4 application, import it into the components layer of your main CSS file, after Tailwind:
 
+<!-- quick start: consumer/src/app.css -->
+
 ```css
 @import "tailwindcss";
 @import "@hniedner/sveltedt/styles.css" layer(components);
