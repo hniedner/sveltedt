@@ -825,7 +825,7 @@ when it shows, with `aria-expanded` saying which and focus staying on the toggle
 - Layer: real browser.
 - Traces: PRD-B31, PRD-D4.
 
-## 10. The release preview (NEW, PREV, milestone 5)
+## 10. The release preview (NEW, PREV, SWEEP, milestone 5)
 
 - "The release list" is the data of `site/src/release.ts`: the version it describes and, in order, one entry per new
   feature of that release, each with a name, one sentence and its links. A link has a label, a site path (`href`,
@@ -834,7 +834,9 @@ when it shows, with `aria-expanded` saying which and focus staying on the toggle
 - "The preview" is `node scripts/preview.ts`: it packs the package (as `scripts/check-package.ts` does), builds the
   site in a copy whose `@hniedner/sveltedt` is that tarball, and serves the build as the site's start does (SRV-05 to
   SRV-07). The owner opens it before approving a release (PRD-S7).
-- Checking every view the new page links (policy, console, axe in three engines) is the release sweep of #169.
+- "The release sweep" is SWEEP-01: every view the new page links, checked in the browser step on the site's build.
+  The commit a release is tagged from has passed the gate (tag.yml), so the sweep has run on the release's views; the
+  preview's own build differs only in taking the package from the tarball, which PREV-01 checks.
 
 **NEW-01** The new page MUST show the heading "New in this release" and, for each entry of the release list in order,
 its name as a heading, its sentence and one link per entry link, named by its label and leading to its `href`.
@@ -913,6 +915,26 @@ than the release list's or the tree differs from the tag.
 - Layer: static check (node:test).
 - Traces: PRD-S7.
 
+**SWEEP-01** Every view the release list links MUST, opened at its `href`, raise no policy violation, log no console
+error and have no serious or critical axe violation; the connection page, with and without `?fail`, MUST have no axe
+violation at all, and `/connection.html?fail` MUST log exactly one console error, its `onerror` logging the planned
+rejection.
+- Example (the test runs every distinct `href` of the release list, in each engine; a console error is a console
+  message of type error or an uncaught page error, counted from before the page opens): in POL-04's order of reads,
+  the page shows the link's `shows` text (as NEW-03 finds it); the listener's list holds 0 entries; axe passes as the
+  browser specs run it (a rule passed inside the table, or the pager on the pager page); the console errors are those
+  named above, read after axe.
+  - Breaks that turn it red, each in the three engines: a `style` attribute on the panels page's toggle (a policy
+    violation); a `console.error` at the top of the sort page's script (a console error); a button with no name on
+    the slow page (axe's critical `button-name`).
+  - The dark view sets its background and text colour (`Canvas`, `CanvasText`): left to the canvas, axe took the
+    background for white and Firefox's light text failed `color-contrast` (MEASURED; Chromium and WebKit left it
+    unchecked).
+- Reason: single statements prove single views; a late change can break an earlier view, and the release asks the
+  strict policy and axe clean in Chromium, Firefox and WebKit on every view the owner accepts (PRD-S7, PRD-S1).
+- Layer: real browser.
+- Traces: PRD-S7, PRD-S1.
+
 ## Trace
 
 ### Statement -> PRD
@@ -963,6 +985,7 @@ than the release list's or the tree differs from the tag.
 | NEW-03 | PRD-S7, PRD-S1 |
 | PREV-01 | PRD-S7 |
 | PREV-02 | PRD-S7 |
+| SWEEP-01 | PRD-S7, PRD-S1 |
 
 ### PRD must -> statements
 
@@ -971,8 +994,8 @@ than the release list's or the tree differs from the tag.
 | PRD-W1 | IMP-01 | in full |
 | PRD-W4 | SRV-02, POL-01, POL-02, POL-03, POL-04, VIEW-04, FULL-06, API-05, CPAGE-03 | in part: SRV-02 binds every response, the JSON endpoint's included, but its examples show page paths only; API-05 proves the header on the route's responses |
 | PRD-W5 | SRV-01, SRV-03, SRV-04, LIST-01, LIST-02, LIST-03, LIST-04 | in part: sort by more than one column, both filter kinds, clear and reset, sizes up to 1000 (PRD-P6) and the fixed 48 px app bar come with later parts |
-| PRD-S1 | POL-01, POL-02, POL-04, VIEW-04, FULL-06, CPAGE-03, NEW-03 | in part: the client-rendered half, on every HTML page of the site's build; the server-rendered half comes with the consumer project (PRD-W8) |
-| PRD-S7 | NEW-01, NEW-02, NEW-03, PREV-01, PREV-02 | in part: the preview and its "New in this release" page; the workflow's statements are in `spec/release.md`, and the owner's acceptance is his step |
+| PRD-S1 | POL-01, POL-02, POL-04, VIEW-04, FULL-06, CPAGE-03, NEW-03, SWEEP-01 | in part: the client-rendered half, on every HTML page of the site's build; the server-rendered half comes with the consumer project (PRD-W8) |
+| PRD-S7 | NEW-01, NEW-02, NEW-03, PREV-01, PREV-02, SWEEP-01 | in part: the preview and its "New in this release" page; the workflow's statements are in `spec/release.md`, and the owner's acceptance is his step |
 | PRD-W6 | FULL-01, FULL-02, FULL-03, FULL-04, FULL-05, FULL-06 | in part: the table that `spec/table.md` sections 16 and 18 run on; the page's answers to intents other than the sort and its loading and failed states come with the part that brings the JSON endpoint and the dataset; the rest of PRD-W6 comes later |
 | PRD-W7 | VIEW-01, VIEW-02, VIEW-03, VIEW-04, FULL-03 | in part: the token set, the density and the variants (`hover` on shows its surface once a later theming branch states it); `dir=rtl`, the spacing view, the planted slowdowns and two tables on one page come with the parts that need them |
 | PRD-T4 | VIEW-01 | in part: the site ships the set; its values and pairs are `spec/table.md`'s THEME-17, THEME-33 and THEME-34 |
