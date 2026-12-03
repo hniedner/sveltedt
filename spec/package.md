@@ -485,9 +485,10 @@ of `spec/table.md`) nor the English fault texts of the console line of the table
 answers, and load the page a press of the pager asks for.
 - Example (consumer browser): the connection page is the consumer's page at `/connection`. It renders a `DataTable`
   with the caption "Orders" and a `Pagination` labelled "Orders pages" from one `createConnection` with the query
-  `{ limit: 5 }`, whose `send` answers in the page itself, with no server, a hand-written DataTables answer: `draw` as
-  sent, `recordsTotal` and `recordsFiltered` 20, and as `data` the rows `start` to `start + length` of the list page's
-  fixed list. The test opens `/connection` in each engine:
+  `{ limit: 5 }`, whose `send` fetches the request in the bracketed form from the page's own route
+  `/connection/orders`, which answers from the list page's fixed list (CON-19); with no search and no filter: `draw` as
+  sent, `recordsTotal` and `recordsFiltered` 20, and as `data` the rows `start` to `start + length` of that list. The
+  test opens `/connection` in each engine:
 
   | Step | The table's body rows (first cells) | The pager |
   |---|---|---|
@@ -502,7 +503,7 @@ answers, and load the page a press of the pager asks for.
 - Reason: the helper's module holds runes (`connection.svelte.js`), which the consumer's bundler, not this package's
   build, compiles; PKG-06 proves the export resolves to files, not that a consumer build compiles them into state that
   updates the page. The helper sends its first request on mount, which runs only in the browser, so the proof is
-  there; a real server and the request's form are `spec/connection.md`'s.
+  there; the request's form is `spec/connection.md`'s.
 - Layer: consumer browser.
 - Traces: PRD-B20, PRD-W8.
 
@@ -574,6 +575,46 @@ button and page them with a `Pagination` labelled "Orders pages".
 - Layer: consumer browser.
 - Traces: PRD-D1, PRD-W8.
 
+**CON-19** The consumer's connection page, built for production, MUST send its global search and the Order column's
+text filter to its route `/connection/orders` and show the rows and counts the route answers for them; the route MUST
+refuse a request whose paging it cannot answer with HTTP 400, and the page MUST then show the failed state with
+"Try again".
+- Examples (consumer browser): the page of CON-15, its Order column with a text filter and the helper's `search`,
+  `onsearch`, `filters`, `onfilter`, `onclearfilter`, `onclearfilters`, `onreset`, `oncancel` and `onretry` passed to
+  `DataTable`. The route reads `search[value]` and `columns[1][search][value]` and keeps the rows whose name contains
+  both, ignoring case. The test opens `/connection` in each engine and takes these steps in order:
+
+  | Step | The table's body rows (first cells) | The pager |
+  |---|---|---|
+  | once the first page shows | 5 rows | |
+  | "order 1" typed in the search field "Search", then Enter | "Order 15", "Order 11", "Order 18", "Order 13", "Order 17" | reads "Showing 1 to 5 of 10 rows (filtered from 20 total rows)" |
+  | the button "Filter Order" pressed, "0" typed in the field "Filter Order text" of the dialog "Order filter", then Enter | "Order 10" | reads "Showing 1 to 1 of 1 row (filtered from 20 total rows)" |
+  | the Order filter's clear button pressed (its name starts "Clear filter Order") | the rows of the second step | reads "Showing 1 to 5 of 10 rows (filtered from 20 total rows)" |
+
+  The route's paging values are whole numbers written in one to nine digits; a request sent straight to the route:
+
+  | Query | Answer |
+  |---|---|
+  | `draw=1&start=0&length=0` | HTTP 400 |
+  | `draw=1&start=0&length=101` | HTTP 400 |
+  | `draw=1&start=-1&length=5` | HTTP 400 |
+  | `draw=&start=0&length=5` | HTTP 400 |
+  | `draw=1&start=1e1&length=5` | HTTP 400 |
+  | `draw=1&start=0&length=100` | HTTP 200, the 20 rows |
+
+  With every request to the route answered HTTP 400 and the body "Invalid paging.", the page shows "The data could
+  not be loaded." and not the body's text; once the route answers again, a press of "Try again" shows 5 rows.
+
+  The page holds no rows of its own, so every row shown is the route's answer. Breaks that turn it red: `onsearch`
+  left off the page's `DataTable` (no search field shows); the route not reading the column's search (the third step
+  still shows the second step's rows); `filters` left off (no clear button shows); the route's cap of 100 removed;
+  `onretry` left off (no "Try again" shows).
+- Reason: the README section "Connect a server" shows this page and its route (DOC-01) as the reader's first server
+  connection; this test proves that the search and the filter the reader copies reach a server and come back as rows,
+  that the route refuses what it cannot answer, and that the page recovers, with the installed package.
+- Layer: consumer browser.
+- Traces: PRD-D1, PRD-B20, PRD-W8.
+
 ## 3. The README quick start (DOC)
 
 **DOC-01** Each file the table names MUST appear in its document as a fenced code block whose text equals the file's
@@ -587,6 +628,8 @@ text and whose opening fence is the first non-blank line after the line `<!-- qu
   | `README.md` | `consumer/src/routes/+layout.svelte` |
   | `README.md` | `consumer/src/routes/+page.svelte` |
   | `README.md` | `consumer/src/lib/orders.ts` |
+  | `README.md` | `consumer/src/routes/connection/+page.svelte` |
+  | `README.md` | `consumer/src/routes/connection/orders/+server.ts` |
   | `docs/styling.md` | `consumer/src/app.css` |
 
   | `D.md` | Result |
@@ -606,7 +649,8 @@ text and whose opening fence is the first non-blank line after the line `<!-- qu
   the README's page block.
 - Reason: setup is where adoption fails (PRD-D1); a quick start copied by hand drifts from the project the consumer
   tests run, and a reader then copies code nobody ran. The styling guide's Tailwind block is held too, so the two
-  copies of the import lines cannot part.
+  copies of the import lines cannot part; so are the page and route of the section "Connect a server", which CON-19
+  runs.
 - Layer: static check (as `spec/release.md` defines it; the canary rows are its planted canaries, and a missing
   document or file stops the test with an error).
 - Traces: PRD-D1, PRD-W8.
@@ -642,6 +686,7 @@ text and whose opening fence is the first non-blank line after the line `<!-- qu
 | CON-16 | PRD-K2 |
 | CON-17 | PRD-B22 |
 | CON-18 | PRD-D1, PRD-W8 |
+| CON-19 | PRD-D1, PRD-B20, PRD-W8 |
 | DOC-01 | PRD-D1, PRD-W8 |
 
 ### PRD must -> statements
@@ -650,11 +695,11 @@ text and whose opening fence is the first non-blank line after the line `<!-- qu
 |---|---|---|
 | PRD-K2 | PKG-01, PKG-02, PKG-03, PKG-04, PKG-05, PKG-06, PKG-07, PKG-08, CON-09, CON-11, CON-16 | in part (as amended by the owner on 2026-11-17: the consumer's type check, CON-09, replaces the earlier third-party types check): PKG-03 holds the shape of what the build packs; CON-16 runs the consumer at the Svelte peer floor; each further `exports` subpath with its own statement; built with `svelte-package` is shown by the tarball's shape, not stated |
 | PRD-K4 | CON-02, CON-06, CON-08 | in full for what Svelte reports: server rendering without browser globals (CON-02), a re-render after a structural mismatch on the production build (CON-06), every hydration warning in development (CON-08); a text that differs between server and browser is neither warned about nor re-rendered by Svelte, so no test can see it |
-| PRD-W8 | CON-01, CON-02, CON-03, CON-04, CON-05, CON-09, CON-10, CON-11, CON-12, CON-15, CON-18, DOC-01 | in part: the Tailwind 4 app only; the plain and Bootstrap 5.3 apps and the control run are #342 and #343 |
-| PRD-D1 | DOC-01, CON-18 | in part: the Tailwind lines, the layout, the list page and its data; the plain import line is held to the plain app's files with #342 |
+| PRD-W8 | CON-01, CON-02, CON-03, CON-04, CON-05, CON-09, CON-10, CON-11, CON-12, CON-15, CON-18, CON-19, DOC-01 | in part: the Tailwind 4 app only; the plain and Bootstrap 5.3 apps and the control run are #342 and #343 |
+| PRD-D1 | DOC-01, CON-18, CON-19 | in part: the Tailwind lines, the layout, the list page and its data, and the connection page and its route; the plain import line is held to the plain app's files with #342 |
 | PRD-D3 | CON-14 | in part: the development warning is absent from a production build; the warning itself is STK-10 of `spec/table.md` |
 | PRD-B14 | CON-14 | in part: the rest is section 14 of `spec/table.md` |
-| PRD-B20 | PKG-06, CON-15 | in part: the rest is `spec/connection.md` |
+| PRD-B20 | PKG-06, CON-15, CON-19 | in part: the rest is `spec/connection.md` |
 | PRD-L1 | PKG-04 | in part: the files' presence and text in the repository and `"license"` in `package.json` are not this file's |
 | PRD-T3 | PKG-05, CON-10, CON-13 | in part: the export (PKG-05) and the consumer's layered import (CON-10); one static, unlayered stylesheet is THEME-04 of `spec/table.md`; the import line for an application without Tailwind is held to an app with #342 |
 | PRD-B22 | CON-17 | in part: hydration of a server-rendered loading or busy table; the rest is section 2 of `spec/table.md` |

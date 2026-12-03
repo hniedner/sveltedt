@@ -1,10 +1,13 @@
 // DOC-01 of spec/package.md: each code block that a document marks with `<!-- quick start: <file> -->` equals that
-// file of the consumer project, so the quick start cannot drift from the project the consumer test runs.
+// file of the consumer project, so the quick start and the server section cannot drift from the project the consumer
+// test runs.
 export const QUICK_START: readonly (readonly [doc: string, file: string])[] = [
   ["README.md", "consumer/src/app.css"],
   ["README.md", "consumer/src/routes/+layout.svelte"],
   ["README.md", "consumer/src/routes/+page.svelte"],
   ["README.md", "consumer/src/lib/orders.ts"],
+  ["README.md", "consumer/src/routes/connection/+page.svelte"],
+  ["README.md", "consumer/src/routes/connection/orders/+server.ts"],
   ["docs/styling.md", "consumer/src/app.css"],
 ];
 
