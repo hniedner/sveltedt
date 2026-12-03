@@ -17,7 +17,7 @@ import {
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { packed, run } from "./check-package.ts";
-import { result, scriptMain, tail } from "./gate-step.ts";
+import { COLOUR, result, scriptMain, tail } from "./gate-step.ts";
 import type { Result } from "./gate-step.ts";
 import { CANNOT, FINDING, PASS } from "./pinned.ts";
 
@@ -80,6 +80,8 @@ function generate(root: string, dir: string): Result | Map<string, string> {
       "--hideBreadcrumbs",
       // The type svelte2tsx gives a component; the component's own comment links its props instead (REF-02)
       ...["--intentionallyNotExported", "$$IsomorphicComponent"],
+      // REF-03: an export or member without a description is a warning, which the next option makes an error
+      "--validation.notDocumented",
       "--treatWarningsAsErrors",
     ],
     root,
@@ -91,13 +93,20 @@ function generate(root: string, dir: string): Result | Map<string, string> {
     );
   const said = tail(typedoc.stdout + typedoc.stderr);
   // TypeDoc's exit codes 3 (CompileError) and 4 (ValidationError, also a warning under --treatWarningsAsErrors, such
-  // as a {@link} that resolves to nothing): it read the declarations and refused them, the source's fault
-  if (typedoc.status === 3 || typedoc.status === 4)
+  // as a {@link} that resolves to nothing or an undescribed member): it read the declarations and refused them, the
+  // source's fault. Every warning and error is listed with TypeDoc's count, not a tail: a new interface can lack many
+  // descriptions at once
+  if (typedoc.status === 3 || typedoc.status === 4) {
+    const lines = (typedoc.stdout + typedoc.stderr)
+      .replace(COLOUR, "")
+      .split("\n")
+      .filter((l) => /^\[(?:warning|error)\]/.test(l));
     return result(
       FINDING,
       `typedoc exited ${typedoc.status}: fix what it names in src/lib, then run ${WRITE}`,
-      said,
+      lines.length ? lines : said,
     );
+  }
   if (typedoc.status !== 0)
     return result(CANNOT, `typedoc exited ${typedoc.status}`, said);
   const pages = filesOf(out);

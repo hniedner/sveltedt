@@ -21,8 +21,8 @@
   CON-18 and DOC-01 state the README quick start: the list page it shows sorts and pages, and its blocks equal the
   consumer project's files (PRD-D1, in part).
   DOC-02 states the README section "What 0.1.0 does not do yet" against the PRD's musts (PRD section 6.1, item 12).
-  REF-01 and REF-02 state the API reference generated from the packed declarations (PRD-D2, in part), which is also
-  PRD-K1's report of the exports (REF-01); REF-04 states the docs' links (PRD-D2, in part).
+  REF-01 to REF-03 state the API reference generated from the packed declarations and its descriptions, and REF-04
+  the docs' links (PRD-D2, in part); REF-01 is also PRD-K1's report of the exports.
 
 ## Conventions
 
@@ -753,6 +753,35 @@ link to the component's props type.
 - Layer: static check of the reference that REF-01 holds to the declarations.
 - Traces: PRD-D2.
 
+**REF-03** Every export of `.` and `./connection` in the packed declarations, and every member that TypeDoc's
+`validation.notDocumented` reads in them (each prop, callback prop, snippet prop and snippet argument member, message
+key and nested object member of an exported interface or type alias), MUST carry a description; and the reference MUST
+show a description of the members whose own comment it does not print.
+- Examples (the first row is the real repository; the others run on a copy of it; the check is REF-01's step):
+
+  | Copy | Result |
+  |---|---|
+  | the repository as it is | passes |
+  | the description of `DataTableProps.caption` removed | finding naming `DataTableProps.caption` |
+  | the description of `DataTableProps.onsort` written as a `//` comment | finding naming `DataTableProps.onsort` |
+  | the description of `DataTableMessages.loading` removed | finding naming it |
+  | the description of `cell`'s argument member `row` removed in one arm of `DataTableColumn` | finding naming `row` |
+  | the description of `ConnectionQuery.limit` removed | finding naming it |
+  | the description of `createConnection` removed | finding naming it |
+  | ten members undescribed | finding naming all ten and the count |
+
+  On the real reference: `docs/api/sveltedt.md`'s entry of `DataTableColumn` describes `value` and `cell`, and
+  `docs/api/connection.md`'s entry of `ConnectionRequest` describes a `columns` entry's `data` (the plugin prints no
+  comment of a member inside a union arm of an intersection or of an array's element type, so the enclosing comment
+  says it). Break that turns it red: the description of `DataTableProps.caption` removed.
+- Reason: a reference with undescribed props is worse than none (PRD-D2); the check makes the gap a failure, read from
+  what the tarball ships. Stated limits: a callback's parameters, and the members of their types, are not checked
+  (TypeDoc reads nothing under a parameter), so each callback's description names its arguments; a comment holding
+  only tags counts as a description; tokens are CSS, not in the declarations: their descriptions are the Paints column
+  of the styling guide's token table (THEME-47), and the API report shows them when PRD-K1's CSS section joins it.
+- Layer: pack.
+- Traces: PRD-D2.
+
 **REF-04** Every link and image of a tracked Markdown file whose target is relative, or starts with
 `https://github.com/hniedner/sveltedt/blob/main/`, MUST name a tracked file or a directory holding one (the
 repository root included); when it has a `#fragment` and names a Markdown file (or none, for the same file), the
@@ -837,6 +866,7 @@ fragment MUST be empty, `top`, one of that file's heading anchors, or an `id` or
 | DOC-02 | none: PRD section 6.1, item 12 |
 | REF-01 | PRD-D2, PRD-K1 |
 | REF-02 | PRD-D2 |
+| REF-03 | PRD-D2 |
 | REF-04 | PRD-D2 |
 
 ### PRD must -> statements
@@ -848,7 +878,7 @@ fragment MUST be empty, `top`, one of that file's heading anchors, or an `id` or
 | PRD-W8 | CON-01, CON-02, CON-03, CON-04, CON-05, CON-09, CON-10, CON-11, CON-12, CON-15, CON-18, CON-19, DOC-01 | in part: the Tailwind 4 app only; the plain and Bootstrap 5.3 apps and the control run are #342 and #343 |
 | PRD-D1 | DOC-01, CON-18, CON-19 | in part: the Tailwind lines, the layout, the list page and its data, and the connection page and its route; the plain import line is held to the plain app's files with #342 |
 | PRD-K1 | REF-01 | in part: the report of the exported types, held to the packed declarations; the default words (not exported) and the CSS section (the `--sdt-*` names and the public classes, with its canary) are not in it yet, and REF-01's "file TypeDoc does not write" row changes when they join it; runes, generics and no `any` are not stated here |
-| PRD-D2 | REF-01, REF-02, REF-04 | in part: the reference generated from the types and held to them, and the docs' relative links resolved; that every export, prop, callback, snippet and message key has a description is #156's second part; the tokens are described in the styling guide's token table (THEME-47 of `spec/table.md`), not yet in the API report, which shows them when PRD-K1's CSS section joins it |
+| PRD-D2 | REF-01, REF-02, REF-03, REF-04 | in part: the reference generated from the types and held to them, every export, prop, callback, snippet and message key described, and the docs' relative links resolved; the tokens are described in the styling guide's token table (THEME-47 of `spec/table.md`), not yet in the API report, which shows them when PRD-K1's CSS section joins it |
 | PRD-D3 | CON-14 | in part: the development warning is absent from a production build; the warning itself is STK-10 of `spec/table.md` |
 | PRD-B14 | CON-14 | in part: the rest is section 14 of `spec/table.md` |
 | PRD-B20 | PKG-06, CON-15, CON-19 | in part: the rest is `spec/connection.md` |
