@@ -1,5 +1,4 @@
-// The consumer's fixed list of 20 synthetic orders, in the order the list page shows them (LIST-02 of spec/site.md).
-// The order is neither ascending nor descending, so a table that sorted the rows would show them differently.
+// 20 example orders, in no particular order. Your rows come from your own data; each needs a unique, stable id.
 export interface Order {
   id: string;
   name: string;

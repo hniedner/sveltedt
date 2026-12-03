@@ -1,5 +1,5 @@
-// The consumer project's statements in a real browser (spec/package.md CON-06, CON-08, CON-10, CON-12, CON-13, CON-15
-// and CON-17), in each engine of playwright.config.ts: its production server on 4174 and its development server on
+// The consumer project's statements in a real browser (spec/package.md CON-06, CON-08, CON-10, CON-12, CON-13, CON-15,
+// CON-17 and CON-18), in each engine of playwright.config.ts: its production server on 4174 and its development server on
 // 4175, both from one copy that the packed package is installed into (scripts/consumer-serve.ts). The development server
 // runs the copy without the import of the package's stylesheet (CON-10's second row).
 import { expect, test, type Page, type Route } from "@playwright/test";
@@ -91,6 +91,48 @@ test("CON-15: the production connection page shows the rows and pager the packed
     "Order 13",
   ]);
   await expect(pager).toContainText("Showing 6 to 10 of 20 rows");
+});
+
+// "Order 01" to "Order 20" counted up from `from`, or down when `to` is below it
+const numbered = (from: number, to: number): string[] =>
+  Array.from({ length: Math.abs(to - from) + 1 }, (_, i) => {
+    const n = from + (to < from ? -i : i);
+    return `Order ${String(n).padStart(2, "0")}`;
+  });
+
+// @spec("CON-18")
+test("CON-18: the production list page sorts its rows by the Order header and pages them", async ({
+  page,
+}) => {
+  await page.goto(`${PROD}/`);
+  await hydrated(page);
+  const rows = page
+    .getByRole("table", { name: "Orders" })
+    .locator("tbody")
+    .getByRole("row");
+  const pager = page.getByRole("navigation", { name: "Orders pages" });
+  const sort = page.getByRole("button", { name: "Order", exact: true });
+  // The fixed list's order (CON-02, LIST-02 of spec/site.md): neither ascending nor descending
+  await expect(rows).toHaveText(
+    "07 03 15 01 20 11 05 18 09 13 02 17 06 14 10 19 04 12 16 08"
+      .split(" ")
+      .map((n) => `Order ${n}`),
+  );
+  await expect(pager).toContainText("Showing 1 to 20 of 20 rows");
+  await sort.click();
+  await expect(rows).toHaveText(numbered(1, 20));
+  await sort.click();
+  await expect(rows).toHaveText(numbered(20, 1));
+  await pager.getByRole("combobox").selectOption("10");
+  await expect(rows).toHaveText(numbered(20, 11));
+  await expect(pager).toContainText("Showing 1 to 10 of 20 rows");
+  await pager.getByRole("button", { name: "Page 2", exact: true }).click();
+  await expect(rows).toHaveText(numbered(10, 1));
+  await expect(pager).toContainText("Showing 11 to 20 of 20 rows");
+  // A larger size on page 2: the page that holds the first row shown, here the first
+  await pager.getByRole("combobox").selectOption("25");
+  await expect(rows).toHaveText(numbered(20, 1));
+  await expect(pager).toContainText("Showing 1 to 20 of 20 rows");
 });
 
 // Tailwind's Preflight is live on the page: an element no stylesheet of the package styles gets its `border: 0 solid`

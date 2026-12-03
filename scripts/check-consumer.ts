@@ -32,6 +32,9 @@ import { packed, planted, run } from "./check-package.ts";
 import type { Contents } from "./check-package.ts";
 import { binaryOf, CANNOT, FINDING, PASS } from "./pinned.ts";
 
+// CON-02: the list page's caption; its column is sortable (CON-18), so the table's hidden sort sentence follows "Orders"
+const CAPTION = "Orders Column names that are buttons sort the table.";
+
 export interface Finding {
   id: string;
   message: string;
@@ -176,8 +179,8 @@ function listPage(s: State): Finding[] {
     found.push(`the list page holds ${tables.length} tables, not 1`);
   else {
     const caption = elements(html, "caption").map(textOf)[0];
-    if (caption !== "Orders")
-      found.push(`the table's caption reads "${caption}", not "Orders"`);
+    if (caption !== CAPTION)
+      found.push(`the table's caption reads "${caption}", not "${CAPTION}"`);
     const cells = firstCells(html);
     if (cells.length !== 20)
       found.push(`the list page holds ${cells.length} body rows, not 20`);
@@ -697,6 +700,13 @@ export function prepare(root: string, dir: string): Prepared | Result {
   }
 }
 
+/** CON-09's canary: the list page with a number where the table's rows go, or undefined if it has no `rows={visible}`. */
+export function plantRows(source: string): string | undefined {
+  return source.includes("rows={visible}")
+    ? source.replace("rows={visible}", "rows={42}")
+    : undefined;
+}
+
 export async function check(root: string): Promise<Result> {
   const dir = mkdtempSync(join(tmpdir(), "consumer-"));
   try {
@@ -709,7 +719,13 @@ export async function check(root: string): Promise<Result> {
     const typed = typeCheck(copy);
     const page = join(copy, "src", "routes", "+page.svelte");
     const source = readFileSync(page, "utf8");
-    writeFileSync(page, source.replace("rows={orders}", "rows={42}"));
+    const plantedPage = plantRows(source);
+    if (plantedPage === undefined)
+      return result(
+        CANNOT,
+        "CON-09's canary found no rows={visible} in the list page",
+      );
+    writeFileSync(page, plantedPage);
     const typedPlanted = typeCheck(copy);
     writeFileSync(page, source);
     if (!typed || !typedPlanted)
