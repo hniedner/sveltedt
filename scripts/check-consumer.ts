@@ -175,9 +175,10 @@ function listPage(s: State): Finding[] {
   if (tables.length !== 1)
     found.push(`the list page holds ${tables.length} tables, not 1`);
   else {
+    // The list page's column is sortable (CON-18), so the caption ends with the table's hidden sort sentence
     const caption = elements(html, "caption").map(textOf)[0];
-    if (caption !== "Orders")
-      found.push(`the table's caption reads "${caption}", not "Orders"`);
+    if (caption !== CAPTION)
+      found.push(`the table's caption reads "${caption}", not "${CAPTION}"`);
     const cells = firstCells(html);
     if (cells.length !== 20)
       found.push(`the list page holds ${cells.length} body rows, not 20`);
@@ -697,6 +698,8 @@ export function prepare(root: string, dir: string): Prepared | Result {
   }
 }
 
+const CAPTION = "Orders Column names that are buttons sort the table.";
+
 export async function check(root: string): Promise<Result> {
   const dir = mkdtempSync(join(tmpdir(), "consumer-"));
   try {
@@ -709,7 +712,13 @@ export async function check(root: string): Promise<Result> {
     const typed = typeCheck(copy);
     const page = join(copy, "src", "routes", "+page.svelte");
     const source = readFileSync(page, "utf8");
-    writeFileSync(page, source.replace("rows={orders}", "rows={42}"));
+    // CON-09's canary: a number where the table's rows go
+    if (!source.includes("rows={visible}"))
+      return result(
+        CANNOT,
+        "CON-09's canary found no rows={visible} in the list page",
+      );
+    writeFileSync(page, source.replace("rows={visible}", "rows={42}"));
     const typedPlanted = typeCheck(copy);
     writeFileSync(page, source);
     if (!typed || !typedPlanted)

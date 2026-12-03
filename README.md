@@ -17,9 +17,148 @@ DataTables' JavaScript API. It is styled by one stylesheet and prefixed tokens t
 server-side backend working through a connection helper and maps its options with a migration guide. SvelteDT is an
 independent project, not affiliated with or endorsed by DataTables.
 
+## Quick start
+
+Nothing is published yet: these steps work once 0.1.0 is on npm. The package is `@hniedner/sveltedt` (npm refused the
+bare name `sveltedt` as too similar to an existing package); if npm grants the bare name later, the package moves there
+and `@hniedner/sveltedt` is deprecated with a pointer to it. Every block below that is a file of the
+[consumer project](consumer/), a SvelteKit app the tests install the packed package into and run in Chromium, Firefox
+and WebKit, is checked to equal that file, so the code runs as shown.
+
+Add the package to a SvelteKit app (SvelteKit bundles development dependencies into the app's server build):
+
+```sh
+pnpm add -D @hniedner/sveltedt
+```
+
+Import the stylesheet once. In an application without Tailwind, import it in the root layout:
+
+```js
+import "@hniedner/sveltedt/styles.css";
+```
+
+The consumer project has no app without Tailwind yet, so no test runs that line. In a Tailwind 4 application, import
+it into the components layer of the main CSS file, `src/app.css`, after Tailwind:
+
+<!-- quick start: consumer/src/app.css -->
+
+```css
+@import "tailwindcss";
+@import "@hniedner/sveltedt/styles.css" layer(components);
+```
+
+and import that file in the root layout, `src/routes/+layout.svelte`:
+
+<!-- quick start: consumer/src/routes/+layout.svelte -->
+
+```svelte
+<script lang="ts">
+  import type { Snippet } from "svelte";
+  import "../app.css";
+
+  let { children }: { children: Snippet } = $props();
+</script>
+
+{@render children()}
+```
+
+A first table, `src/routes/+page.svelte`, with a sortable column and a pager:
+
+<!-- quick start: consumer/src/routes/+page.svelte -->
+
+```svelte
+<script lang="ts">
+  import { DataTable, Pagination } from "@hniedner/sveltedt";
+  import type { DataTableColumn, DataTableSortEntry } from "@hniedner/sveltedt";
+  import { orders } from "../lib/orders.ts";
+  import type { Order } from "../lib/orders.ts";
+
+  const columns: DataTableColumn<Order>[] = [
+    {
+      id: "name",
+      label: "Order",
+      value: ({ row }) => row.name,
+      sortable: ["asc", "desc"],
+    },
+  ];
+
+  // The table shows the rows it is given and reports what the user asks for; the page sorts and pages them.
+  let sort = $state<DataTableSortEntry[]>([]);
+  let offset = $state(0);
+  let limit = $state(25);
+
+  function onsort(next: DataTableSortEntry[]): void {
+    sort = next;
+    offset = 0;
+  }
+  function onpage(next: number): void {
+    offset = next;
+  }
+  function onsize(next: number): void {
+    offset -= offset % next;
+    limit = next;
+  }
+
+  const sorted = $derived(
+    sort[0] === undefined
+      ? orders
+      : orders.toSorted(
+          (a, b) =>
+            a.name.localeCompare(b.name) *
+            (sort[0]?.direction === "desc" ? -1 : 1),
+        ),
+  );
+  const visible = $derived(sorted.slice(offset, offset + limit));
+</script>
+
+<DataTable
+  rows={visible}
+  {columns}
+  getRowId={({ row }) => row.id}
+  caption="Orders"
+  regionLabel="Orders"
+  {sort}
+  {onsort}
+/>
+<Pagination
+  {offset}
+  {limit}
+  total={sorted.length}
+  sizes={[10, 25]}
+  label="Orders pages"
+  {onpage}
+  {onsize}
+/>
+```
+
+Its rows, `src/lib/orders.ts`:
+
+<!-- quick start: consumer/src/lib/orders.ts -->
+
+```ts
+// 20 example orders, in no particular order. Your rows come from your own data; each needs a unique, stable id.
+export interface Order {
+  id: string;
+  name: string;
+}
+
+const NUMBERS = "07 03 15 01 20 11 05 18 09 13 02 17 06 14 10 19 04 12 16 08";
+
+export const orders: readonly Order[] = NUMBERS.split(" ").map((number) => ({
+  id: `o${number}`,
+  name: `Order ${number}`,
+}));
+```
+
+The table keeps no copy of the data: it shows the rows, the sort and the page it is given, and reports what the user
+asks for through `onsort`, `onpage` and `onsize`; the page answers. With a server, the server sorts and pages instead,
+and the connection helper (`@hniedner/sveltedt/connection`, below) turns those requests into DataTables server-side
+requests and their answers back into rows. A section on connecting a server comes before 0.1.0, the full guide for
+server implementers after it. Tokens, colours and classes are in [the styling guide](docs/styling.md).
+
 ## Status: pre-release
 
-There is nothing to install yet. What is on `main` today:
+Nothing is published yet. What is on `main` today:
 
 - the read-only table: rows in the order given, text or snippet cells, a caption and a labelled region; every
   function and snippet it calls for a row or a cell takes one object (`value({ row })`, `getRowId({ row })`, a
@@ -183,13 +322,10 @@ There is nothing to install yet. What is on `main` today:
 
 Not yet: the filter dialog's placement (the dialog shows at the window's top-left
 corner on a page with Tailwind's base styles, centred without them, with no frame of its own, and in a window 320 px
-wide it can cover its own button), column features, selection, the rest of the connection helper (cancel and
-retry) and the published package. The order is in the [milestones](https://github.com/hniedner/sveltedt/milestones).
+wide it can cover its own button), column features, selection and the published package. The order is in the [milestones](https://github.com/hniedner/sveltedt/milestones).
 
-The install steps arrive with the package files and the consumer project that installs them
-([spec/package.md](spec/package.md)). Until then the badges above show the Svelte and TypeScript versions the tests run
-with; once the package states its supported peer range, the badges will show that range instead. The npm package will
-be `@hniedner/sveltedt` (npm refused the bare name `sveltedt` as too similar to an existing package).
+The badges above show the Svelte and TypeScript versions the tests run with; once the package states its supported
+peer range, the badges will show that range instead.
 
 ## See it running
 

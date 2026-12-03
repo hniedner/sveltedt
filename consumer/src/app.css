@@ -1,4 +1,2 @@
-/* The consumer's Tailwind 4 app (PRD-W8): Tailwind first, then the package's stylesheet in the components layer, as
-   PRD-T3 tells a Tailwind 4 application to write (CON-10 of spec/package.md). */
 @import "tailwindcss";
 @import "@hniedner/sveltedt/styles.css" layer(components);
