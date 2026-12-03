@@ -62,6 +62,13 @@ export const PACKAGE: Pkg = {
   devDependencies: { typescript: PINS.typescript, vitest: PINS.vitest },
 };
 
+/** A file of the repository itself, so the release workflows of the fixture follow the real ones. */
+export const realFile = (path: string): string =>
+  readFileSync(join(here, "..", path), "utf8");
+const REAL_CI = realFile(".github/workflows/ci.yml");
+/** ci.yml's `release` job, the last job of the real file: the caller of tag.yml (REL-01). */
+const RELEASE_JOB = REAL_CI.slice(REAL_CI.indexOf("\n  release:\n") + 1);
+
 const CLEAN_WORKFLOW = `name: CI
 on: [push, pull_request]
 permissions: {}
@@ -76,7 +83,11 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/dependency-review-action@bbc44d14a204704ccc493733616cd1e93a0321ec
-`;
+  gate:
+    runs-on: ubuntu-latest
+    steps:
+      - run: "true"
+${RELEASE_JOB}`;
 
 /** Dependabot's configuration as JSON, which is YAML: the root's npm and the actions, no consumer folder (SUP-09 does not apply). */
 const DEPENDABOT = JSON.stringify({
@@ -103,6 +114,10 @@ export function repo(change: (root: string) => void = () => {}): string {
     ".github/workflows/ci.yml": CLEAN_WORKFLOW,
     // Dependabot: npm for the root and GitHub Actions, each with a cooldown and a group for version updates (SUP-07)
     ".github/dependabot.yml": DEPENDABOT,
+    // The release workflows and the Node version, as the repository's (REL-01 to REL-07)
+    ".github/workflows/tag.yml": realFile(".github/workflows/tag.yml"),
+    ".github/workflows/release.yml": realFile(".github/workflows/release.yml"),
+    ".node-version": realFile(".node-version"),
     // The package manager's settings: no install script runs (SUP-06)
     "pnpm-workspace.yaml": "allowBuilds: {}\nstrictDepBuilds: true\n",
   };

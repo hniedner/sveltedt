@@ -13,6 +13,7 @@ import {
   here,
   pkg,
   put,
+  realFile,
   remove,
   repo,
   run,
@@ -266,8 +267,33 @@ test("supply: a workflow with an unpinned action is a finding of the step (SUP-0
   );
   assert.match(out, /SUP-01 \.github\/workflows\/ci\.yml/);
 });
+test("supply: a release workflow that breaks a release statement is a finding of the step (REL-04)", () => {
+  const out = expect(
+    "supply",
+    repo((root) =>
+      put(
+        root,
+        ".github/workflows/release.yml",
+        realFile(".github/workflows/release.yml").replace(
+          "on:\n  workflow_dispatch:",
+          "on:\n  push:\n  workflow_dispatch:",
+        ),
+      ),
+    ),
+    1,
+  );
+  assert.match(out, /REL-04 \.github\/workflows\/release\.yml/);
+});
 test("supply: with no workflow tracked the step cannot check", () => {
-  expect("supply", repo(remove(".github/workflows/ci.yml")), 3);
+  expect(
+    "supply",
+    repo((root) =>
+      ["ci", "tag", "release"].forEach((w) =>
+        remove(`.github/workflows/${w}.yml`)(root),
+      ),
+    ),
+    3,
+  );
 });
 test("all: every step of all except browser is in the command of ci.yml's static job, in order", () => {
   const usage = run(["no-such-step"]).out;
