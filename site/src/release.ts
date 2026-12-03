@@ -25,13 +25,17 @@ export const release: Release = {
     {
       name: "The table",
       sentence:
-        "Rows with a caption, text or snippet cells and a region that scrolls sideways when the table is wider than the page.",
+        "Rows with a caption, text or snippet cells (here a link in each row) and a region that scrolls sideways when the table is wider than the page.",
       views: [
-        { label: "The table page", href: "/table.html", shows: "All orders" },
+        {
+          label: "A table with a link in each row",
+          href: "/table.html?link",
+          shows: "Open Item 25",
+        },
         {
           label: "A table of 30 columns",
           href: "/table.html?cols=30",
-          shows: "All orders",
+          shows: "Column 30",
         },
       ],
     },
