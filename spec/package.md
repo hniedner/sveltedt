@@ -576,25 +576,42 @@ button and page them with a `Pagination` labelled "Orders pages".
 - Traces: PRD-D1, PRD-W8.
 
 **CON-19** The consumer's connection page, built for production, MUST send its global search and the Order column's
-text filter to its route `/connection/orders`, and show the rows and counts the route answers for them.
-- Example (consumer browser): the page of CON-15, its Order column with a text filter and the helper's `search`,
+text filter to its route `/connection/orders` and show the rows and counts the route answers for them; the route MUST
+refuse a request whose paging it cannot answer with HTTP 400, and the page MUST then show the failed state with
+"Try again".
+- Examples (consumer browser): the page of CON-15, its Order column with a text filter and the helper's `search`,
   `onsearch`, `filters`, `onfilter`, `onclearfilter`, `onclearfilters`, `onreset`, `oncancel` and `onretry` passed to
   `DataTable`. The route reads `search[value]` and `columns[1][search][value]` and keeps the rows whose name contains
-  both, ignoring case; it refuses a `draw` or `start` that is not a whole number 0 or more, or a `length` that is not
-  one 1 or more, with HTTP 400. The test opens `/connection` in each engine and takes these steps in order:
+  both, ignoring case. The test opens `/connection` in each engine and takes these steps in order:
 
   | Step | The table's body rows (first cells) | The pager |
   |---|---|---|
   | once the first page shows | 5 rows | |
   | "order 1" typed in the search field "Search", then Enter | "Order 15", "Order 11", "Order 18", "Order 13", "Order 17" | reads "Showing 1 to 5 of 10 rows (filtered from 20 total rows)" |
-  | "0" typed in the field "Filter Order text" of the dialog "Filter Order" opens, then Enter | "Order 10" | reads "Showing 1 to 1 of 1 row (filtered from 20 total rows)" |
+  | the button "Filter Order" pressed, "0" typed in the field "Filter Order text" of the dialog "Order filter", then Enter | "Order 10" | reads "Showing 1 to 1 of 1 row (filtered from 20 total rows)" |
+  | the Order filter's clear button pressed (its name starts "Clear filter Order") | the rows of the second step | reads "Showing 1 to 5 of 10 rows (filtered from 20 total rows)" |
 
-  The page holds no rows of its own, so every row shown is the route's answer. Breaks that turn it red: `onsearch` left
-  off the page's `DataTable` (no search field shows); the route not reading the column's search (the second step's
-  rows after the third).
+  The route's paging values are whole numbers written in one to nine digits; a request sent straight to the route:
+
+  | Query | Answer |
+  |---|---|
+  | `draw=1&start=0&length=0` | HTTP 400 |
+  | `draw=1&start=0&length=101` | HTTP 400 |
+  | `draw=1&start=-1&length=5` | HTTP 400 |
+  | `draw=&start=0&length=5` | HTTP 400 |
+  | `draw=1&start=1e1&length=5` | HTTP 400 |
+  | `draw=1&start=0&length=100` | HTTP 200, the 20 rows |
+
+  With every request to the route answered HTTP 400 and the body "Invalid paging.", the page shows "The data could
+  not be loaded." and not the body's text; once the route answers again, a press of "Try again" shows 5 rows.
+
+  The page holds no rows of its own, so every row shown is the route's answer. Breaks that turn it red: `onsearch`
+  left off the page's `DataTable` (no search field shows); the route not reading the column's search (the third step
+  still shows the second step's rows); `filters` left off (no clear button shows); the route's cap of 100 removed;
+  `onretry` left off (no "Try again" shows).
 - Reason: the README section "Connect a server" shows this page and its route (DOC-01) as the reader's first server
   connection; this test proves that the search and the filter the reader copies reach a server and come back as rows,
-  with the installed package.
+  that the route refuses what it cannot answer, and that the page recovers, with the installed package.
 - Layer: consumer browser.
 - Traces: PRD-D1, PRD-B20, PRD-W8.
 

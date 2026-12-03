@@ -5,12 +5,9 @@ import { error, json } from "@sveltejs/kit";
 import type { RequestHandler } from "@sveltejs/kit";
 import { orders } from "../../../lib/orders.ts";
 
-// A whole number, 0 or more, or undefined for anything else
+// A whole number written in one to nine digits, as a number; undefined for anything else
 function whole(text: string | null): number | undefined {
-  const number = Number(text);
-  return text !== null && Number.isSafeInteger(number) && number >= 0
-    ? number
-    : undefined;
+  return text !== null && /^\d{1,9}$/.test(text) ? Number(text) : undefined;
 }
 
 export const GET: RequestHandler = ({ url }) => {
@@ -18,7 +15,8 @@ export const GET: RequestHandler = ({ url }) => {
   const draw = whole(query.get("draw"));
   const start = whole(query.get("start"));
   const length = whole(query.get("length"));
-  if (draw === undefined || start === undefined || !length)
+  // Refuse what the page never sends, a page of more than 100 rows included
+  if (draw === undefined || start === undefined || !length || length > 100)
     error(400, "Invalid paging.");
   const search = (query.get("search[value]") ?? "").toLowerCase();
   const name = (query.get("columns[1][search][value]") ?? "").toLowerCase();

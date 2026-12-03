@@ -93,6 +93,9 @@ test("CON-15: the production connection page shows the rows and pager the packed
   await expect(pager).toContainText("Showing 6 to 10 of 20 rows");
 });
 
+// The first page of the search "order 1": the 10 names that contain it, in the fixed list's order
+const SEARCHED = ["Order 15", "Order 11", "Order 18", "Order 13", "Order 17"];
+
 // @spec("CON-19")
 test("CON-19: the production connection page's search and text filter reach its route, which answers with the matching rows", async ({
   page,
@@ -111,13 +114,7 @@ test("CON-19: the production connection page's search and text filter reach its 
   const search = page.getByRole("searchbox", { name: "Search", exact: true });
   await search.fill("order 1");
   await search.press("Enter");
-  await expect(rows).toHaveText([
-    "Order 15",
-    "Order 11",
-    "Order 18",
-    "Order 13",
-    "Order 17",
-  ]);
+  await expect(rows).toHaveText(SEARCHED);
   await expect(pager).toContainText(
     "Showing 1 to 5 of 10 rows (filtered from 20 total rows)",
   );
@@ -129,6 +126,58 @@ test("CON-19: the production connection page's search and text filter reach its 
   await expect(pager).toContainText(
     "Showing 1 to 1 of 1 row (filtered from 20 total rows)",
   );
+  await page.getByRole("button", { name: /^Clear filter Order/ }).click();
+  await expect(rows).toHaveText(SEARCHED);
+  await expect(pager).toContainText(
+    "Showing 1 to 5 of 10 rows (filtered from 20 total rows)",
+  );
+});
+
+// @spec("CON-19")
+test.describe("CON-19, the route refuses a request it cannot answer", () => {
+  for (const query of [
+    "draw=1&start=0&length=0",
+    "draw=1&start=0&length=101",
+    "draw=1&start=-1&length=5",
+    "draw=&start=0&length=5",
+    "draw=1&start=1e1&length=5",
+  ])
+    test(`${query}: HTTP 400`, async ({ request }) => {
+      const answer = await request.get(`${PROD}/connection/orders?${query}`);
+      expect(answer.status()).toBe(400);
+    });
+  test("draw=1&start=0&length=100: HTTP 200, the 20 rows", async ({
+    request,
+  }) => {
+    const answer = await request.get(
+      `${PROD}/connection/orders?draw=1&start=0&length=100`,
+    );
+    expect(answer.status()).toBe(200);
+    expect(((await answer.json()) as { data: unknown[] }).data).toHaveLength(
+      20,
+    );
+  });
+});
+
+// @spec("CON-19")
+test("CON-19: a refused request shows the failed state, and Try again loads the page", async ({
+  page,
+}) => {
+  await page.route("**/connection/orders?*", (route) =>
+    route.fulfill({ status: 400, body: "Invalid paging." }),
+  );
+  await page.goto(`${PROD}/connection`);
+  await hydrated(page);
+  await expect(page.getByText("The data could not be loaded.")).toBeVisible();
+  await expect(page.getByText("Invalid paging.")).toHaveCount(0);
+  await page.unroute("**/connection/orders?*");
+  await page.getByRole("button", { name: "Try again", exact: true }).click();
+  await expect(
+    page
+      .getByRole("table", { name: "Orders" })
+      .locator("tbody")
+      .getByRole("row"),
+  ).toHaveCount(5);
 });
 
 // "Order 01" to "Order 20" counted up from `from`, or down when `to` is below it

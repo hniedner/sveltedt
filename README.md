@@ -249,12 +249,9 @@ import { error, json } from "@sveltejs/kit";
 import type { RequestHandler } from "@sveltejs/kit";
 import { orders } from "../../../lib/orders.ts";
 
-// A whole number, 0 or more, or undefined for anything else
+// A whole number written in one to nine digits, as a number; undefined for anything else
 function whole(text: string | null): number | undefined {
-  const number = Number(text);
-  return text !== null && Number.isSafeInteger(number) && number >= 0
-    ? number
-    : undefined;
+  return text !== null && /^\d{1,9}$/.test(text) ? Number(text) : undefined;
 }
 
 export const GET: RequestHandler = ({ url }) => {
@@ -262,7 +259,8 @@ export const GET: RequestHandler = ({ url }) => {
   const draw = whole(query.get("draw"));
   const start = whole(query.get("start"));
   const length = whole(query.get("length"));
-  if (draw === undefined || start === undefined || !length)
+  // Refuse what the page never sends, a page of more than 100 rows included
+  if (draw === undefined || start === undefined || !length || length > 100)
     error(400, "Invalid paging.");
   const search = (query.get("search[value]") ?? "").toLowerCase();
   const name = (query.get("columns[1][search][value]") ?? "").toLowerCase();
@@ -279,16 +277,23 @@ export const GET: RequestHandler = ({ url }) => {
 };
 ```
 
-The search goes out as `search[value]`, the Order column's filter as `columns[1][search][value]`, both as typed; the
-page as `start` and `length`. The answer holds `draw` as sent, `recordsTotal` (all rows), `recordsFiltered` (the rows
-that match) and `data` (the rows of the page).
+The search goes out as `search[value]`, the Order column's filter as `columns[1][search][value]`, each as the text
+the user applied; the page as `start` and `length`. The answer holds `draw` as sent, `recordsTotal` (all rows),
+`recordsFiltered` (the rows that match) and `data` (the rows of the page).
 
-A server refuses what it cannot answer, such as an invalid page or a filter it does not accept: with an HTTP error
-status, as this route does, or with HTTP 200 and an answer whose `error` is set, optionally with a string `errorCode`.
-The helper reports either once to `onerror` and the table shows its failed state with "Try again"; no text from the
-server is shown. For words of your own, keep the error's `code` (an answer's `errorCode`, or `null`) in `onerror` and
-pass the text you choose for it as `messages.failed` of `DataTable`. The full guide for server implementers comes
-after 0.1.0.
+Everything in the request comes from the browser, and anyone can send it by hand. When your route reads a database,
+pass the search texts as bound parameters, never as part of the query's text; take a sort column by its index from a
+list of columns your server holds, never by the name the request sends; never run a pattern the request sends (a
+categorical filter sends one with `regex=true`) without a limit on its cost; cap the page size, as this route does at
+100; and check access as on every other route of your app.
+
+A server refuses what it cannot answer, such as an invalid page or a filter it does not accept, in one of two ways:
+with an HTTP error status, as this route does, or with HTTP 200 and an answer whose `error` is set. The helper reports
+either once to `onerror`, and the table shows its failed state with "Try again"; no text from the server is shown.
+For words of your own, pass the text you choose as `messages.failed` of `DataTable`. To choose by the kind of failure,
+read it in `onerror`: an answer with `error` arrives as an error whose `code` is the answer's `errorCode` when that is
+a string, else `null`; an HTTP error arrives as what your `send` throws, so give that error what you need (this page's
+`send` throws a plain `Error` that names the status). The full guide for server implementers comes after 0.1.0.
 
 ## Status: pre-release
 
