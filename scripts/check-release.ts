@@ -1,12 +1,15 @@
 // check-release: the static checks of REL-01 and REL-03 to REL-07 of spec/release.md over the release path: ci.yml's
-// `release` caller, tag.yml and release.yml (each needed), every other workflow and action, the package manifest's
-// scripts and `.node-version` (needed), read with check-supply's YAML reader. Most of the release logic is shell in
-// `run:` blocks, so a rule about it names the line that carries it: rewording such a line is a finding until this file
-// names the new line, which is the point (the guard was reviewed as written). Every rule has a canary row planted in a
-// copy of the real files; a row that misses its stated result is could not check.
+// `release` caller, tag.yml and release.yml, every other workflow and action, the package manifest's scripts and
+// `.node-version` (all but the other workflows and actions needed), read with check-supply's YAML reader. Most of the
+// release logic is shell in `run:` blocks, so a rule about it names the line that carries it, read without comments
+// (from a `#` that starts a word), and the step that carries it must always run (no `if`, `continue-on-error` or
+// `shell`): rewording such a line is a finding until this file names the new line, which is the point (the guard was
+// reviewed as written). Every rule needs a canary row that makes it fire, and every row its stated result, planted in a
+// copy of the real files; otherwise the scan could not check.
 // Stated limits: a registry change by a command other than a package manager's (`curl` to the registry, a third-party
-// publish action) and a write to GitHub's API by other means than `gh api` (`curl`, an action) are not read; what the
-// `gh` and `git` commands do beyond the lines named is not modelled.
+// publish action), a write to GitHub's API by other means than `gh api` (`curl`, an action), the manifests of other
+// packages and npm credentials under other names than those of REL-06 are not read; what the `gh` and `git` commands
+// do beyond the lines named is not modelled.
 //   node scripts/check-release.ts [--root <dir>]
 // Exit codes (docs/engineering/gates.md, G1): 0 pass, 1 finding, 2 usage or crash, 3 could not check.
 import { commands, isMap, parse, scanRepo } from "./check-supply.ts";
@@ -35,8 +38,18 @@ const list = (x: unknown): unknown[] =>
 const steps = (job: Map_): Map_[] =>
   Array.isArray(job.steps) ? job.steps.filter(isMap) : [];
 const keys = (x: unknown): string => Object.keys(m(x)).sort().join(" ");
-/** The text of a step's `run:`, its whitespace collapsed. */
-const run = (s: Map_ | undefined): string => flat(s?.run);
+/** Shell text without its comments: a `#` that starts a word ends the line (a needle in a comment is not there). */
+const code = (text: string): string =>
+  text
+    .split(/\r?\n/)
+    .map((l) => l.replace(/(?:^|\s)#.*$/, ""))
+    .join("\n");
+/** The code of a step's `run:`, its whitespace collapsed. */
+const run = (s: Map_ | undefined): string =>
+  typeof s?.run === "string" ? flat(code(s.run)) : "";
+/** A step or job that always runs and fails its job when it fails: no `if`, `continue-on-error` or `shell`. */
+const plain = (x: Map_ | undefined): boolean =>
+  !!x && !["if", "continue-on-error", "shell"].some((k) => k in x);
 /** True when every needle is in `text`, each after the one before. */
 function inOrder(text: string, ...needles: string[]): boolean {
   let at = 0;
@@ -47,7 +60,9 @@ function inOrder(text: string, ...needles: string[]): boolean {
   }
   return true;
 }
-const usesOf = (s: Map_): string => (typeof s.uses === "string" ? s.uses : "");
+/** A step's `uses:`, in lower case as GitHub matches it. */
+const usesOf = (s: Map_): string =>
+  typeof s.uses === "string" ? s.uses.toLowerCase() : "";
 
 /** One `run:` block or manifest script: where it is (`<file base> <job>`), and its lines (`\` continuations joined). */
 interface Run {
@@ -66,7 +81,9 @@ interface View {
   texts: [string, string][];
 }
 const lines = (text: string): string[] =>
-  text.replace(/\\\r?\n/g, " ").split(/\r?\n/);
+  code(text)
+    .replace(/\\\r?\n/g, " ")
+    .split(/\r?\n/);
 
 // The tag job's steps: the guards (`decide`), the version, the tagging (the step that starts the release run)
 const tagJob = (v: View): Map_ => m(m(v.tag.jobs).tag);
@@ -88,22 +105,27 @@ const finishRun = (v: View): string =>
 
 /** A command of a run: its file, `<where>: <command>`. */
 type Hit = [file: string, at: string];
-/** The commands of every run that match `re`; a line is cut at `&&`, `||`, `;` and `|`. */
-const matching = (v: View, re: RegExp): Hit[] =>
+/** The commands of every run that match `re`; a line is cut at `&&`, `||`, `;` and `|` unless `whole`. */
+const matching = (v: View, re: RegExp, whole = false): Hit[] =>
   v.runs.flatMap((r) =>
     r.lines
-      .flatMap((l) => l.split(/&&|\|\||[;|]/))
+      .flatMap((l) => (whole ? [l] : l.split(/&&|\|\||[;|]/)))
       .filter((l) => re.test(l))
       .map((l): Hit => [r.file, `${r.where}: ${flat(l)}`]),
   );
-/** The files of the hits that are not `wanted`; `need` when `wanted` is not among them. */
+/**
+ * The files of the hits that are not `wanted`. With `need` (exactly one is wanted): also of every wanted hit after the
+ * first, and `need` when none is wanted.
+ */
 function only(
   hits: Hit[],
   wanted: (at: string) => boolean,
   need?: string,
 ): string[] {
   const bad = hits.filter(([, at]) => !wanted(at)).map(([f]) => f);
-  return need && !hits.some(([, at]) => wanted(at)) ? [...bad, need] : bad;
+  const good = hits.filter(([, at]) => wanted(at)).map(([f]) => f);
+  if (!need) return bad;
+  return [...bad, ...good.slice(1), ...(good.length ? [] : [need])];
 }
 
 // REL-05: the subcommands of a package manager that change the registry (yarn's under `yarn npm`)
@@ -112,17 +134,20 @@ const REGISTRY = new Set(
     " ",
   ),
 );
+/** Every package-manager command with a word of REGISTRY anywhere in it (an option's value cannot hide it). */
 const registryCommands = (v: View): Hit[] =>
   v.runs.flatMap((r) =>
     commands(r.lines.join("\n"))
-      .map((w) => w.filter((x) => !x.startsWith("-")))
-      .filter((w) => REGISTRY.has(w[w[1] === "npm" ? 2 : 1] ?? ""))
+      .filter((w) => w.slice(1).some((x) => REGISTRY.has(x)))
       .map((w): Hit => [r.file, `${r.where}: ${w.join(" ")}`]),
   );
 
-/** A `gh api` line that writes: an explicit method other than GET, or a field or input (which makes it a POST). */
+/** A `gh api` line that may write: any method option, field or input (a field makes it a POST), short flags joined. */
 const API_WRITE =
-  /\bgh\s+api\b(?=.*(?:\s(?:-X|--method)[\s=]*(?!GET\b)[A-Z]|\s(?:-f|-F|--field|--raw-field|--input)(?:[\s=]|$)))/;
+  /\bgh\b.*\bapi\b.*(?:\s-[a-zA-Z]*[fFX]|\s--(?:method|field|raw-field|input)\b)/;
+/** A `gh` command with subcommand `sub` (global options may come first). */
+const gh = (sub: string): RegExp =>
+  new RegExp(`\\bgh\\b[^|;&]*\\b${sub.replace(/ /g, "\\s+")}\\b`);
 const TAG_CREATE =
   'gh api -X POST "repos/$GH_REPO/git/refs" -f ref="refs/tags/$tag" -f sha="$SHA"';
 const DRAFT = 'gh release create "$tag" --draft --verify-tag';
@@ -237,7 +262,7 @@ const RULES: Rule[] = [
       ...only(
         v.jobs
           .filter(([, , j]) =>
-            /^\.\/\.github\/workflows\/tag\.ya?ml(?:@|$)/.test(String(j.uses)),
+            /\.github\/workflows\/tag\.ya?ml(?:@|$)/i.test(String(j.uses)),
           )
           .map(([f, w]): Hit => [f, w]),
         (w) => w === "ci.yml release",
@@ -262,10 +287,12 @@ const RULES: Rule[] = [
   [
     "REL-01",
     TAG,
-    "the guards read the run's own event, ref, commit and kind",
+    "the guards always run and read the run's own event, ref, commit and kind",
     (v) => {
       const env = m(decide(v)?.env);
       return (
+        plain(decide(v)) &&
+        !("continue-on-error" in tagJob(v)) &&
         env.EVENT === "${{ github.event_name }}" &&
         env.REF === "${{ github.ref }}" &&
         env.SHA === "${{ github.sha }}" &&
@@ -310,7 +337,7 @@ const RULES: Rule[] = [
     "the one write to GitHub's API by gh api creates the tag at the validated commit, in the tag job",
     (v) =>
       only(
-        matching(v, API_WRITE),
+        matching(v, API_WRITE, true),
         (at) => at === `tag.yml tag: ${TAG_CREATE} --jq .ref`,
         TAG,
       ),
@@ -320,6 +347,9 @@ const RULES: Rule[] = [
     TAG,
     "the tag job creates the tag v<version>, then the draft release, then starts the release run on the tag",
     (v) =>
+      m(tagging(v)?.env).SHA === "${{ github.sha }}" &&
+      m(tagging(v)?.env).VERSION === "${{ steps.version.outputs.version }}" &&
+      !("continue-on-error" in (tagging(v) ?? {})) &&
       inOrder(run(tagging(v)), 'tag="v$VERSION"', TAG_CREATE, DRAFT, DISPATCH),
   ],
   [
@@ -337,7 +367,7 @@ const RULES: Rule[] = [
     "only the tag job starts a workflow run, the release run on its tag",
     (v) =>
       only(
-        matching(v, /\bgh\s+workflow\s+run\b/),
+        matching(v, gh("workflow run")),
         (at) => at === `tag.yml tag: ${DISPATCH}`,
         TAG,
       ),
@@ -383,6 +413,11 @@ const RULES: Rule[] = [
           run(x) === 'git merge-base --is-ancestor "$GITHUB_SHA" origin/main',
       );
       return (
+        plain(relJob(v, "build")) &&
+        s
+          .slice(0, s.indexOf(pack(v)!) + 1)
+          .every((x) => !("continue-on-error" in x || "shell" in x)) &&
+        [s[0], s[onMain], pack(v)].every(plain) &&
         checkout > 0 &&
         m(s[checkout].with)["fetch-depth"] === 0 &&
         onMain > checkout &&
@@ -474,27 +509,31 @@ const RULES: Rule[] = [
     RELEASE,
     "the publish job runs on a GitHub-hosted runner",
     (v) =>
-      /^(?:ubuntu|windows|macos)-[0-9a-z.-]+$/.test(
+      /^(?:ubuntu-(?:latest|\d\d\.\d\d)(?:-arm)?|windows-(?:latest|\d{4})|macos-(?:latest|\d+))$/.test(
         String(relJob(v, "publish")["runs-on"]),
       ),
   ],
   [
     "REL-05",
     RELEASE,
-    "the publish job runs no repository code: no checkout, no local action, no container",
+    "the publish job runs no repository code: only the actions download-artifact and setup-node, no container",
     (v) =>
       !("container" in relJob(v, "publish")) &&
-      !steps(relJob(v, "publish")).some(
+      steps(relJob(v, "publish")).every(
         (s) =>
-          usesOf(s).startsWith("actions/checkout@") ||
-          usesOf(s).startsWith("./"),
+          !("uses" in s) ||
+          /^actions\/(?:download-artifact|setup-node)@[0-9a-f]{40}$/.test(
+            usesOf(s),
+          ),
       ),
   ],
   [
     "REL-05",
     RELEASE,
-    "the publish job stops before publishing with an npm older than 11.5.1",
+    "the publish step always runs and stops before publishing with an npm older than 11.5.1",
     (v) =>
+      steps(relJob(v, "publish")).every(plain) &&
+      !("if" in relJob(v, "publish")) &&
       inOrder(
         publishRun(v),
         "printf '%s\\n' 11.5.1 \"$npm_version\" | sort -V -C; then",
@@ -561,8 +600,9 @@ const RULES: Rule[] = [
     WF,
     "every GitHub release is created as a draft",
     (v) =>
-      only(matching(v, /\bgh\s+release\s+create\b/), (at) =>
-        /\s--draft(?:\s|$)/.test(at),
+      only(
+        matching(v, gh("release create")),
+        (at) => /\s--draft(?:\s|$)/.test(at) && !at.includes("--draft="),
       ),
   ],
   [
@@ -570,8 +610,12 @@ const RULES: Rule[] = [
     WF,
     "only the finish job edits or publishes a GitHub release",
     (v) =>
-      only(matching(v, /\bgh\s+release\s+edit\b|--draft[=\s]+false/), (at) =>
-        at.startsWith("release.yml finish: "),
+      only(
+        matching(
+          v,
+          new RegExp(`${gh("release edit").source}|--draft[=\\s]+(?!-)`),
+        ),
+        (at) => at.startsWith("release.yml finish: "),
       ),
   ],
   [
@@ -602,7 +646,7 @@ export function analyse(files: Files): {
       unreadable.push(`${file}: ${"why" in p ? p.why : "not a mapping"}`);
     else docs.set(file, p.doc);
   }
-  for (const f of [CI, TAG, RELEASE, NODE])
+  for (const f of [CI, TAG, RELEASE, NODE, MANIFEST])
     if (!files.has(f)) unreadable.push(`${f}: not tracked`);
   let scripts: Map_ = {};
   try {
@@ -681,6 +725,15 @@ const addStep =
     j.steps = [...steps(j), s];
   };
 type Table = [row: string, found: boolean, file: string, f: Bend][];
+/** Sets `key` to `value` on the first step of job `id` that `pick` accepts. */
+const onStep =
+  (id: string, pick: (s: Map_) => boolean, key: string, value: unknown): Bend =>
+  (d) => {
+    const s = steps(jobIn(d, id)).find(pick);
+    if (s) s[key] = value;
+  };
+const runs = (text: string) => (s: Map_) =>
+  typeof s.run === "string" && s.run.includes(text);
 const T = TAG;
 const R = RELEASE;
 const DECIDE_LINE = (needle: string): Bend => edit("tag", needle, ":");
@@ -761,6 +814,27 @@ const REL01: Table = [
     T,
     edit("tag", "set -euo pipefail", "set -euo pipefail # strict"),
   ],
+  [
+    "a guard commented out",
+    true,
+    T,
+    edit("tag", '[ "$active" = 0 ] || stop', '# [ "$active" = 0 ] || stop'),
+  ],
+  [
+    "the decide step continues on error",
+    true,
+    T,
+    onStep("tag", (s) => s.id === "decide", "continue-on-error", true),
+  ],
+  [
+    "another workflow calls tag.yml by its remote name",
+    true,
+    WF + "canary.yml",
+    (d) =>
+      void (d.jobs = {
+        call: { uses: "hniedner/sveltedt/.github/workflows/tag.yml@main" },
+      }),
+  ],
 ];
 const REL03: Table = [
   [
@@ -820,6 +894,32 @@ const REL03: Table = [
     CI,
     addStep("static", { run: 'gh api "repos/$GH_REPO/releases" --jq length' }),
   ],
+  [
+    "the tag step's SHA from an input",
+    true,
+    T,
+    onStep("tag", runs("gh workflow run"), "env", { SHA: "${{ inputs.sha }}" }),
+  ],
+  [
+    "a gh api write with joined short flags",
+    true,
+    T,
+    addStep("tag", {
+      run: "gh api repos/x/git/refs -fref=refs/heads/x -fsha=abc",
+    }),
+  ],
+  [
+    "a gh api write with a pipe in --jq before its field",
+    true,
+    CI,
+    addStep("static", { run: "gh api repos/x/y --jq '.a | .b' -f sha=Z" }),
+  ],
+  [
+    "a workflow run with a global option first",
+    true,
+    T,
+    addStep("tag", { run: "gh --repo x/y workflow run ci.yml" }),
+  ],
 ];
 const REL04: Table = [
   [
@@ -878,6 +978,18 @@ const REL04: Table = [
         )?.with,
       ).name = "other"),
   ],
+  [
+    "the on-main step continues on error",
+    true,
+    R,
+    onStep("build", runs("merge-base"), "continue-on-error", true),
+  ],
+  [
+    "the on-main step with if: false",
+    true,
+    R,
+    onStep("build", runs("merge-base"), "if", "false"),
+  ],
 ];
 const REL05: Table = [
   [
@@ -886,7 +998,12 @@ const REL05: Table = [
     CI,
     addStep("static", { run: "npm publish ./x.tgz" }),
   ],
-  ["a pnpm publish in a manifest script", true, MANIFEST, () => undefined],
+  [
+    "a pnpm publish in a manifest script",
+    true,
+    MANIFEST,
+    (d) => void (d.scripts = { ...m(d.scripts), release: "pnpm publish" }),
+  ],
   [
     "npm dist-tag in the finish job",
     true,
@@ -962,6 +1079,44 @@ const REL05: Table = [
         )?.with,
       )["node-version"] = "20"),
   ],
+  [
+    "a publish whose option value comes first",
+    true,
+    R,
+    addStep("publish", { run: "npm --tag beta publish ./x.tgz" }),
+  ],
+  [
+    "--tag=latest appended to the publish",
+    true,
+    R,
+    edit("publish", '"${flags[@]}"', '"${flags[@]}" --tag=latest'),
+  ],
+  [
+    "the publish step with if: false",
+    true,
+    R,
+    onStep("publish", runs("npm publish"), "if", "false"),
+  ],
+  [
+    "the npm floor commented out",
+    true,
+    R,
+    edit("publish", 'if ! [[ "$npm_version"', '# if ! [[ "$npm_version"'),
+  ],
+  [
+    "Actions/Checkout in the publish job",
+    true,
+    R,
+    addStep("publish", {
+      uses: "Actions/Checkout@3d3c42e5aac5ba805825da76410c181273ba90b1",
+    }),
+  ],
+  [
+    "the publish job on a custom label",
+    true,
+    R,
+    (d) => void (jobIn(d, "publish")["runs-on"] = "ubuntu-mine"),
+  ],
 ];
 const REL06: Table = [
   [
@@ -992,6 +1147,18 @@ const REL06: Table = [
     true,
     CI,
     (d) => void (jobIn(d, "release").secrets = "inherit"),
+  ],
+  [
+    "NPM_TOKEN in a step's env",
+    true,
+    CI,
+    addStep("static", { run: "true", env: { NPM_TOKEN: "x" } }),
+  ],
+  [
+    "_authToken in a run",
+    true,
+    CI,
+    addStep("static", { run: "echo //registry.example/:_authToken=x" }),
   ],
 ];
 const REL07: Table = [
@@ -1037,6 +1204,12 @@ const REL07: Table = [
     R,
     edit("finish", "--draft=false --latest", "--draft=false"),
   ],
+  [
+    "a release created with --draft=0",
+    true,
+    T,
+    edit("tag", " --draft --verify-tag", " --draft=0 --verify-tag"),
+  ],
 ];
 // the manifest's row plants a publishing script (its Bend is unused)
 const tableRows = (id: string, table: Table): Row<Files>[] =>
@@ -1044,17 +1217,7 @@ const tableRows = (id: string, table: Table): Row<Files>[] =>
     id,
     row,
     found,
-    plant:
-      file === MANIFEST
-        ? (files) => {
-            const p = m(JSON.parse(files.get(MANIFEST) ?? "{}"));
-            p.scripts = {
-              ...m(p.scripts),
-              release: "pnpm publish --no-git-checks",
-            };
-            return new Map([...files, [MANIFEST, JSON.stringify(p)]]);
-          }
-        : bend(file, f),
+    plant: bend(file, f), // the manifest is JSON, which the YAML reader reads
   }));
 const NODE_ROWS: Row<Files>[] = [
   {
@@ -1063,12 +1226,16 @@ const NODE_ROWS: Row<Files>[] = [
     found: true,
     plant: (f) => new Map([...f, [NODE, "20.11.0\n"]]),
   },
-  {
+  ...[
+    ["22.13.9", true],
+    ["22.14.0", false],
+    ["22.15.0", false],
+  ].map(([version, found]) => ({
     id: "REL-05",
-    row: ".node-version 22.14.0",
-    found: false,
-    plant: (f) => new Map([...f, [NODE, "22.14.0\n"]]),
-  },
+    row: `.node-version ${version}`,
+    found: found as boolean,
+    plant: (f: Files) => new Map([...f, [NODE, `${version}\n`]]),
+  })),
 ];
 export const ROWS: Row<Files>[] = [
   ...tableRows("REL-01", REL01),
@@ -1080,15 +1247,28 @@ export const ROWS: Row<Files>[] = [
   ...tableRows("REL-07", REL07),
 ];
 
+/** The rules no row with `found` makes fire: a rule without a canary is unproven. */
+function unproven(files: Files, rows: Row<Files>[]): string[] {
+  const fired = new Set(
+    rows
+      .filter((r) => r.found)
+      .flatMap((r) => analyse(r.plant(files)).findings.map((f) => f.message)),
+  );
+  return RULES.filter(([, , what]) => !fired.has(what)).map(
+    ([id, , what]) => `${id} rule "${what}": no canary row finds it`,
+  );
+}
+
 export const check = (root: string, rows: Row<Files>[] = ROWS): Result =>
   scanRepo(
     root,
     isRead,
     (files) => {
       const a = analyse(files);
-      return { ...a, summary: `${a.read} file(s) read` };
+      return { ...a, summary: `${a.read} file(s) read, ${RULES.length} rules` };
     },
     rows,
+    (files) => unproven(files, rows),
   );
 
 await scriptMain("check-release", import.meta.url, check);

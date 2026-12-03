@@ -1408,7 +1408,7 @@ export interface Scan {
 }
 /**
  * The shared frame of check-supply and check-release: reads the tracked files `isRead` names, scans them, and runs
- * `rows`, each planted in a copy. Could not check first (an unreadable file, nothing read, a planting the scan cannot
+ * `rows`, each planted in a copy (and `unproven` lists the rules no row proves). Could not check first (an unreadable file, nothing read, a planting the scan cannot
  * read, a row that misses its stated result), then a finding of the real files.
  */
 export function scanRepo(
@@ -1416,6 +1416,7 @@ export function scanRepo(
   isRead: (file: string) => boolean,
   scan: (files: Files) => Scan,
   rows: Row<Files>[],
+  unproven: (files: Files) => string[] = () => [],
 ): Result {
   const ls = spawnSync("git", ["-C", root, "ls-files", "-z"], {
     encoding: "utf8",
@@ -1449,7 +1450,10 @@ export function scanRepo(
   const missed = rows
     .filter((r) => scan(r.plant(files)).unreadable.length)
     .map((r) => `${r.id} row "${r.row}": its planting could not be read`);
-  missed.push(...missedRows(files, rows, (f) => scan(f).findings.map(label)));
+  missed.push(
+    ...missedRows(files, rows, (f) => scan(f).findings.map(label)),
+    ...unproven(files),
+  );
   if (missed.length)
     return result(
       CANNOT,
