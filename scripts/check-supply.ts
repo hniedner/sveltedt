@@ -433,7 +433,7 @@ const envProblems = (env: unknown): string[] =>
           ...(CONFIG.test(k) || /^XDG_CONFIG_HOME$/i.test(k)
             ? [`env ${k} sets the package manager`]
             : []),
-          ...(typeof v === "string" && /github\.env\b/.test(v)
+          ...(typeof v === "string" && /\$\{\{[^}]*\benv\b/i.test(v)
             ? [`env ${k} names the GITHUB_ENV file`]
             : []),
         ]);
@@ -446,8 +446,9 @@ const containerProblems = (c: unknown): string[] =>
         ...envProblems(c.env).map((p) => `container ${p}`),
         ...("options" in c &&
         (typeof c.options !== "string" ||
-          CONFIG.test(c.options) ||
-          c.options.includes("--env-file"))
+          /\bp?npm_config_|XDG_CONFIG_HOME|--env-file/i.test(
+            c.options.replace(/[\\"'`]/g, ""),
+          ))
           ? ["container options may set the package manager"]
           : []),
       ]
@@ -568,7 +569,12 @@ function reviewFindings(workflows: [string, Map_][]): Finding[] {
       .filter(
         ([id, job]) =>
           id === "dependency-review" ||
-          (isMap(job) && job.name === "dependency-review"),
+          // a name GitHub may report as the check dependency-review: judged, so never a decoy
+          (isMap(job) &&
+            "name" in job &&
+            (typeof job.name !== "string" ||
+              job.name.includes("${{") ||
+              job.name.trim().toLowerCase() === "dependency-review")),
       )
       .map(([id, job]) => [file, reviewProblem(doc, id, job)] as const),
   );

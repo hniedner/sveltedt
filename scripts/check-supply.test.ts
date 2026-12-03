@@ -474,6 +474,16 @@ test("SUP-08: a look-alike action, an input expression, a push-only string trigg
     dr({ step: { uses: `evil/dependency-review-action@${SHA}` } }),
     dr({ step: { with: { "allow-ghsas": "${{ vars.GHSAS }}" } } }),
     dr({ on: "push" }),
+    dr({ job: { name: "review" } }),
+    dr({ step: { with: { "fail-on-scopes": "runtime" } } }),
+    // a full review under another id, or a job whose name may report as the check
+    withFile(
+      `${WF}/b.yml`,
+      drWorkflow({ id: "x", job: { name: "dependency-review" } }),
+    ),
+    ...["${{ 'dependency-review' }}", "Dependency-Review "].map((name) =>
+      withFile(`${WF}/b.yml`, doc({ x: { ...job(), name } })),
+    ),
     withFile(
       DRP,
       JSON.stringify({
@@ -1005,6 +1015,7 @@ const SUP05_FINDS = [
   // a continued line joins the # to a word
   "echo a\\\n#b && pnpm add left-pad",
   "install -D x.yaml ~/.config/pnpm/config.yaml",
+  "export XDG_CONFIG_HOME=$PWD/cfg",
 ];
 const SUP05_PASSES = [
   "pnpm install \\\n  --frozen-lockfile",
@@ -1081,10 +1092,14 @@ test("SUP-05: an env that cannot be read or names GITHUB_ENV, and container opti
   for (const extra of [
     { steps: [{ run: "true", env: "${{ fromJSON(vars.E) }}" }] },
     { steps: [{ run: "true", env: { F: "${{ github.env }}" } }] },
+    { steps: [{ run: "true", env: { F: "${{ github['env'] }}" } }] },
+    { steps: [{ run: "true", env: { F: "${{ GITHUB.ENV }}" } }] },
     { steps: [{ run: "true", env: { pnpm_config_lockfile: "false" } }] },
     { container: { image: img, env: "${{ fromJSON(vars.E) }}" } },
     { container: { image: img, options: ["-e", "npm_config_lockfile=false"] } },
     { container: { image: img, options: "--env-file ci.env" } },
+    { container: { image: img, options: "-e XDG_CONFIG_HOME=/w/cfg" } },
+    { container: { image: img, options: '-e "npm_con""fig_lockfile=false"' } },
   ])
     assert.notDeepEqual(
       findings(ciWith({ ...CI, canary: { ...job(), ...extra } }), "SUP-05"),
