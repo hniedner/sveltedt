@@ -46,9 +46,14 @@ test.describe("POL-04", () => {
         await expect(
           page.getByRole("table").locator("tbody").getByRole("row"),
         ).toHaveCount(20);
+      // Any other page shows a table's region, an alert or (the pager page) a pager's nav
       else
         await expect(
-          page.getByRole("region").or(page.getByRole("alert")).first(),
+          page
+            .getByRole("region")
+            .or(page.getByRole("alert"))
+            .or(page.getByRole("navigation"))
+            .first(),
         ).toBeVisible();
       const list = await listOf(page);
       expect(list, `violations: ${JSON.stringify(list)}`).toEqual([]);
