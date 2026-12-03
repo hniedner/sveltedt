@@ -38,6 +38,7 @@ export interface Pkg {
   private?: boolean;
   type?: string;
   license: string;
+  packageManager?: string;
   devDependencies: Record<string, string>;
   dependencies?: Record<string, string>;
   peerDependencies?: Record<string, string>;
@@ -57,6 +58,7 @@ export const PACKAGE: Pkg = {
   private: true,
   type: "module", // as the repository's
   license: "MIT",
+  packageManager: "pnpm@12.19.0", // SUP-06: an exact pnpm 12
   dependencies: { "esm-env": SVELTE_ESM_ENV },
   peerDependencies: { svelte: "^5.57.1" },
   devDependencies: { typescript: PINS.typescript, vitest: PINS.vitest },
@@ -89,6 +91,8 @@ export function repo(change: (root: string) => void = () => {}): string {
     "package.json": `${JSON.stringify(PACKAGE, null, 2)}\n`,
     // One clean workflow, so the supply step has a file to read, with the dependency review (SUP-08)
     ".github/workflows/ci.yml": CLEAN_WORKFLOW,
+    // The package manager's settings: no install script runs (SUP-06)
+    "pnpm-workspace.yaml": "allowBuilds: {}\nstrictDepBuilds: true\n",
   };
   for (const [path, text] of Object.entries(files)) put(root, path, text);
   // Like a real checkout after `pnpm install` (ignored, never tracked).

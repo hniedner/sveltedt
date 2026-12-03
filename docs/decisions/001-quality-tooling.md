@@ -96,8 +96,8 @@ each choice.
 - **pnpm 12.19.0**, pinned in `packageManager`.
 - **`pmOnFail: ignore`.** Without it pnpm 12 writes a leading boot document into `pnpm-lock.yaml` (pnpm.io,
   package_json). Measured: the same install without the setting produced a lockfile of two YAML documents. A
-  two-document lockfile is invisible to GitHub's dependency graph (companion G11), so the gate's `toolchain` step
-  checks the pnpm version instead.
+  two-document lockfile is invisible to GitHub's dependency graph (companion G11). The version is held by
+  `packageManager` alone, which SUP-06 requires to be an exact pnpm 12 (the build rules it reads are pnpm 12's).
 - **No allowed build scripts; `strictDepBuilds: true`** (PRD-S5).
 - **`minimumReleaseAge: 4320`** (3 days).
   - pnpm re-applies the age to every lockfile entry on each install (pnpm.io, settings, `trustLockfile`). It
