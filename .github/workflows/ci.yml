@@ -28,6 +28,12 @@ jobs:
         with:
           node-version-file: .node-version
           cache: pnpm
+      # REL-09: a commit of this change that would release needs docs/release-summary.md rewritten in this change
+      - name: Check the release summary of the range
+        run: node scripts/release-version.ts --since "$GATE_BASE"
+        env:
+          # The pull request's base, or main before the push
+          GATE_BASE: ${{ github.event.pull_request.base.sha || github.event.before }}
       - name: Install the pinned gitleaks
         run: |
           version="$(sed -n 's/^version //p' scripts/gitleaks.version)"

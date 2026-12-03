@@ -1,7 +1,7 @@
-// Tests for check-release.ts (REL-01 and REL-03 to REL-07 of spec/release.md). Every violation is planted in a copy of
-// the repository's real workflow files (one change, staged in a scratch git repository) and found through the
-// script's command line, the way the gate runs it. Messages are not asserted (wording is the script's); the id, the
-// file and the exit code are.
+// Tests for check-release.ts (REL-01, REL-03 to REL-07 and REL-09's step of spec/release.md). Every violation is
+// planted in a copy of the repository's real workflow files (one change, staged in a scratch git repository) and found
+// through the script's command line, the way the gate runs it. Messages are not asserted (wording is the script's); the
+// id, the file and the exit code are.
 import assert from "node:assert/strict";
 import { execFileSync, spawnSync } from "node:child_process";
 import {
@@ -76,6 +76,35 @@ function planted(...edits: Edit[]): Files {
     );
   }
   return files;
+}
+// REL-09: the `static` job's step that runs the release-summary check on the pull request's own range
+const SUMMARY_STEP = `      - name: Check the release summary of the range
+        run: node scripts/release-version.ts --since "$GATE_BASE"
+        env:
+          GATE_BASE: \${{ github.event.pull_request.base.sha || github.event.before }}
+`;
+const AFTER_CHECKOUT = "          persist-credentials: false\n";
+/** The real files with the REL-09 step in `static` exactly as the statement has it: present once, whatever ci.yml holds. */
+function withSummaryStep(...edits: [from: string, to: string][]): Files {
+  const files = real();
+  let ci = files.get(CI)!;
+  const own = ci.match(
+    / {6}- name: Check the release summary[^\n]*\n(?: {8}.*\n)+/,
+  );
+  if (own) ci = ci.replace(own[0], "");
+  assert.ok(
+    ci.includes(AFTER_CHECKOUT),
+    "ci.yml's static job has no checkout to insert after",
+  );
+  ci = ci.replace(AFTER_CHECKOUT, () => AFTER_CHECKOUT + SUMMARY_STEP);
+  for (const [from, to] of edits) {
+    assert.ok(SUMMARY_STEP.includes(from), `the step no longer holds: ${from}`);
+    ci = ci.replace(
+      SUMMARY_STEP,
+      SUMMARY_STEP.replace(from, () => to),
+    );
+  }
+  return files.set(CI, ci);
 }
 const FIRST_ENV = "          GH_TOKEN: ${{ github.token }}\n";
 
@@ -180,6 +209,75 @@ for (const [name, id, file, edits] of VIOLATIONS)
     const r = run(fixture(planted(...edits)));
     assert.equal(r.code, 1, r.out);
     assert.match(r.out, new RegExp(`${id} ${file.replaceAll(".", "\\.")}`));
+    assert.match(r.out.trim().split("\n").at(-1)!, /^FINDING check-release\b/);
+  });
+
+// ---- REL-09: the static job runs the summary check on its range
+const REL09: [name: string, files: () => Files][] = [
+  [
+    "the step is missing from the static job",
+    () => {
+      const files = withSummaryStep();
+      return files.set(CI, files.get(CI)!.replace(SUMMARY_STEP, ""));
+    },
+  ],
+  [
+    "the step has an if:",
+    () =>
+      withSummaryStep([
+        "        run:",
+        "        if: github.event_name == 'pull_request'\n        run:",
+      ]),
+  ],
+  [
+    "the step has an extra env key",
+    () =>
+      withSummaryStep([
+        "          GATE_BASE:",
+        "          OTHER: x\n          GATE_BASE:",
+      ]),
+  ],
+  [
+    "the step runs a changed command",
+    () => withSummaryStep(['--since "$GATE_BASE"', '--since "HEAD~1"']),
+  ],
+
+  [
+    "GATE_BASE is another value",
+    () =>
+      withSummaryStep([
+        "github.event.pull_request.base.sha || github.event.before",
+        "github.event.before",
+      ]),
+  ],
+  [
+    "the step has no GATE_BASE env",
+    () =>
+      withSummaryStep([
+        "        env:\n          GATE_BASE: ${{ github.event.pull_request.base.sha || github.event.before }}\n",
+        "",
+      ]),
+  ],
+  [
+    "the step moved to the browser job",
+    () => {
+      const files = withSummaryStep();
+      const ci = files.get(CI)!.replace(SUMMARY_STEP, "");
+      const at = ci.indexOf("\n  browser:");
+      const steps = ci.indexOf("    steps:\n", at) + "    steps:\n".length;
+      return files.set(CI, ci.slice(0, steps) + SUMMARY_STEP + ci.slice(steps));
+    },
+  ],
+];
+test("REL-09: the step exactly as the statement has it passes", () => {
+  const r = run(fixture(withSummaryStep()));
+  assert.equal(r.code, 0, r.out);
+});
+for (const [name, files] of REL09)
+  test(`REL-09: ${name} is a finding naming ci.yml`, () => {
+    const r = run(fixture(files()));
+    assert.equal(r.code, 1, r.out);
+    assert.match(r.out, /REL-09 \.github\/workflows\/ci\.yml/);
     assert.match(r.out.trim().split("\n").at(-1)!, /^FINDING check-release\b/);
   });
 
