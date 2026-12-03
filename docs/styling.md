@@ -48,12 +48,15 @@ outlines removes it.
 
 ## Token pairs
 
-A colour you set on a token should keep at least this contrast ratio against its background (WCAG 1.4.11):
+A colour you set on a token should keep at least this contrast ratio against its background (WCAG 1.4.3 for text,
+1.4.11 for the rest):
 
-| Foreground role                                                                               | Foreground token       | Background role | Background token | Ratio |
-| --------------------------------------------------------------------------------------------- | ---------------------- | --------------- | ---------------- | ----- |
-| the progress indicator                                                                        | `--sdt-progress`       | the surface     | none             | 3     |
-| the border of a button or a field (not the sort buttons), "Cancel" and "Try again" among them | `--sdt-control-border` | the surface     | none             | 3     |
+| Foreground role                                                                               | Foreground token       | Background role                | Background token          | Ratio |
+| --------------------------------------------------------------------------------------------- | ---------------------- | ------------------------------ | ------------------------- | ----- |
+| the progress indicator                                                                        | `--sdt-progress`       | the surface                    | none                      | 3     |
+| the border of a button or a field (not the sort buttons), "Cancel" and "Try again" among them | `--sdt-control-border` | the surface                    | none                      | 3     |
+| the filter dialog's text                                                                      | `--sdt-dialog-text`    | the filter dialog's background | `--sdt-dialog-background` | 4.5   |
+| the filter dialog's border                                                                    | `--sdt-control-border` | the filter dialog's background | `--sdt-dialog-background` | 3     |
 
 The table paints no background of its own: the surface is your page's background (`Canvas` unless you set one), so
 check each pair against it.
