@@ -7,43 +7,46 @@ import {
   existsSync,
   mkdtempSync,
   readFileSync,
+  realpathSync,
   rmSync,
   symlinkSync,
   writeFileSync,
 } from "node:fs";
+import { spawnSync } from "node:child_process";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { after, test } from "node:test";
-import { HERE } from "./gate-step.ts";
+import { PACK_INPUTS } from "./check-package.ts";
+import { childEnv, HERE } from "./gate-step.ts";
 import type { Result } from "./gate-step.ts";
-import { CANNOT, FINDING, PASS } from "./pinned.ts";
-import { check, write } from "./check-reference.ts";
+import { CANNOT, FINDING, PASS, USAGE } from "./pinned.ts";
+import { check, PAGES, write } from "./check-reference.ts";
 
 const ROOT = join(HERE, "..");
 const WRITE_COMMAND = "node scripts/check-reference.ts --write";
-const INPUTS = [
-  "package.json",
-  "LICENSE",
-  "NOTICE",
-  "README.md",
-  "svelte.config.js",
-  "tsconfig.json",
-  "src/lib",
-];
 
-const tmp = mkdtempSync(join(tmpdir(), "reference-"));
+// The real path: node names the entry script by it, and a script's main runs only when the names match (scriptMain)
+const tmp = realpathSync(mkdtempSync(join(tmpdir(), "reference-")));
 after(() => rmSync(tmp, { recursive: true, force: true }));
 
 let copies = 0;
 /** A copy of the repository holding what the package build reads and docs/api, sharing the repository's node_modules. */
-function copyOfRepo(): string {
+function copyOfRepo(modules = true): string {
   const dir = join(tmp, `copy${String(++copies)}`);
-  for (const f of [...INPUTS, "docs/api"])
+  for (const f of [...PACK_INPUTS, "docs/api", "scripts"])
     if (existsSync(join(ROOT, f)))
       cpSync(join(ROOT, f), join(dir, f), { recursive: true });
-  symlinkSync(join(ROOT, "node_modules"), join(dir, "node_modules"));
+  if (modules)
+    symlinkSync(join(ROOT, "node_modules"), join(dir, "node_modules"));
   return dir;
 }
+const page = (dir: string, p: string): string =>
+  readFileSync(join(dir, "docs/api", p), "utf8");
+const BROKEN = [
+  "src/lib/DataTable.svelte",
+  "{@link DataTableProps}",
+  "{@link NoSuchProps}",
+] as const;
 /** Replace `from` by `to` in a file of the copy; the replacement must happen, or the row would test nothing. */
 function change(dir: string, file: string, from: string, to: string): void {
   const text = readFileSync(join(dir, file), "utf8");
@@ -65,7 +68,10 @@ function assertFinding(r: Result): void {
 test("REF-01: the repository's docs/api equals what TypeDoc writes from the packed declarations, and the pass names the files compared", () => {
   const r = check(ROOT);
   assert.equal(r.code, PASS, `${r.summary}\n${r.details.join("\n")}`);
-  assert.match(r.summary, /\b[1-9]\d* files?\b/);
+  assert.deepEqual(
+    r.details,
+    PAGES.map((p) => `docs/api/${p}`),
+  );
 });
 
 test("REF-01: a prop renamed in src/lib/types.ts is a finding naming docs/api/sveltedt.md", () => {
@@ -123,14 +129,42 @@ test("REF-01: docs/api/connection.md deleted is a finding naming it", () => {
   );
 });
 
-test("REF-01: docs/api absent is could not check, not a finding or a pass", () => {
+test("REF-01: docs/api absent is a finding naming each file TypeDoc writes", () => {
   const dir = copyOfRepo();
   rmSync(join(dir, "docs/api"), { recursive: true, force: true });
   const r = check(dir);
+  assertFinding(r);
+  for (const p of PAGES)
+    assert.ok(
+      named(r).some((d) => d.includes(`docs/api/${p}`)),
+      `no finding names docs/api/${p}: ${r.details.join("\n")}`,
+    );
+});
+
+test("REF-01: a {@link} that resolves to nothing is a finding with TypeDoc's message, and --write leaves docs/api as it was", () => {
+  const dir = copyOfRepo();
+  change(dir, ...BROKEN);
+  const r = check(dir);
+  assertFinding(r);
+  assert.ok(
+    r.details.some((d) => d.includes("NoSuchProps")),
+    r.details.join("\n"),
+  );
+  const before = PAGES.map((p) => page(dir, p));
+  const w = write(dir);
+  assert.equal(w.code, FINDING, `${w.summary}\n${w.details.join("\n")}`);
+  assert.deepEqual(
+    PAGES.map((p) => page(dir, p)),
+    before,
+  );
+});
+
+test("REF-01: without node_modules (TypeDoc not installed) the check could not check, never passes", () => {
+  const r = check(copyOfRepo(false));
   assert.equal(r.code, CANNOT, `${r.summary}\n${r.details.join("\n")}`);
 });
 
-test("REF-01: after a change and the rewrite, the check passes and the reference holds the change", () => {
+test("REF-01: after the changes of the rows above, the rewrite makes the check pass and leaves no stale file", () => {
   const dir = copyOfRepo();
   change(
     dir,
@@ -138,41 +172,81 @@ test("REF-01: after a change and the rewrite, the check passes and the reference
     "regionLabel: string;",
     "regionName: string;",
   );
-  assert.equal(check(dir).code, FINDING, "the change is not a finding first");
+  writeFileSync(join(dir, "docs/api/extra.md"), "# Extra\n");
+  rmSync(join(dir, "docs/api/connection.md"));
+  assert.equal(check(dir).code, FINDING, "the changes are not a finding first");
   const w = write(dir);
   assert.equal(w.code, PASS, `${w.summary}\n${w.details.join("\n")}`);
-  assert.ok(
-    readFileSync(join(dir, "docs/api/sveltedt.md"), "utf8").includes(
-      "regionName",
-    ),
-  );
+  assert.ok(page(dir, "sveltedt.md").includes("regionName"));
+  assert.ok(!existsSync(join(dir, "docs/api/extra.md")), "extra.md is left");
+  assert.ok(existsSync(join(dir, "docs/api/connection.md")));
   const r = check(dir);
   assert.equal(r.code, PASS, `${r.summary}\n${r.details.join("\n")}`);
 });
 
-/** The text of every entry headed `### <name>` in docs/api/sveltedt.md (a type alias and a const may share the name). */
-function entries(index: string, name: string): string {
-  const lines = index.split("\n");
-  const out: string[] = [];
-  let inside = false;
-  for (const line of lines) {
-    if (/^#{1,3} /.test(line)) inside = line === `### ${name}`;
-    if (inside) out.push(line);
+test("REF-01: the command line exits 1 on drift, rewrites only the --root it is given with --write, then exits 0", () => {
+  const dir = copyOfRepo();
+  change(
+    dir,
+    "src/lib/types.ts",
+    "regionLabel: string;",
+    "regionName: string;",
+  );
+  const own = page(ROOT, "sveltedt.md");
+  const cli = (...args: string[]) =>
+    spawnSync(
+      process.execPath,
+      [join(dir, "scripts/check-reference.ts"), ...args],
+      { cwd: tmp, encoding: "utf8", env: childEnv() },
+    );
+  assert.equal(cli("--root", dir).status, FINDING);
+  const w = cli("--root", dir, "--write");
+  assert.equal(w.status, PASS, w.stdout + w.stderr);
+  assert.ok(page(dir, "sveltedt.md").includes("regionName"));
+  assert.equal(page(ROOT, "sveltedt.md"), own);
+  assert.equal(cli("--write", "--root", dir).status, PASS);
+  assert.equal(cli("--root", dir).status, PASS);
+  const u = cli("--bogus");
+  assert.equal(u.status, USAGE);
+  assert.match(u.stdout, /\[--write\]/);
+});
+
+/** The text of each entry headed `### <name>` in a page; a type alias and a const share the name, so there may be two. */
+function entries(text: string, name: string): string[] {
+  const found: string[][] = [];
+  let current: string[] | undefined;
+  for (const line of text.split("\n")) {
+    if (/^#{1,3} /.test(line)) {
+      current = line === `### ${name}` ? [] : undefined;
+      if (current) found.push(current);
+    }
+    current?.push(line);
   }
-  return out.join("\n");
+  return found.map((e) => e.join("\n"));
 }
 
-const LINKS: [string, string][] = [
-  ["DataTable", "[DataTableProps](#datatableprops)"],
-  ["Pagination", "[PaginationProps](#paginationprops)"],
-];
-for (const [component, link] of LINKS)
-  test(`REF-02: the entry of ${component} in docs/api/sveltedt.md holds ${link}`, () => {
-    const index = readFileSync(join(ROOT, "docs/api/sveltedt.md"), "utf8");
-    const entry = entries(index, component);
+// The components the root export names, read from its source
+const COMPONENTS = [
+  ...readFileSync(join(ROOT, "src/lib/index.ts"), "utf8").matchAll(
+    /export \{ default as (\w+) \} from "\.\/\w+\.svelte";/g,
+  ),
+].map((m) => m[1] ?? "");
+
+test("REF-02: the root export names the components DataTable and Pagination", () => {
+  assert.deepEqual(COMPONENTS, ["DataTable", "Pagination"]);
+});
+for (const component of COMPONENTS) {
+  const link = `[${component}Props](#${component.toLowerCase()}props)`;
+  test(`REF-02: every entry of ${component} in docs/api/sveltedt.md holds ${link}`, () => {
+    const found = entries(page(ROOT, "sveltedt.md"), component);
     assert.ok(
-      entry !== "",
+      found.length > 0,
       `docs/api/sveltedt.md has no "### ${component}" entry`,
     );
-    assert.ok(entry.includes(link), `the entry of ${component} lacks ${link}`);
+    for (const entry of found)
+      assert.ok(
+        entry.includes(link),
+        `an entry of ${component} lacks ${link}:\n${entry}`,
+      );
   });
+}

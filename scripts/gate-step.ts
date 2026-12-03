@@ -299,19 +299,22 @@ const WORD: Record<number, string> = {
 };
 /**
  * The program of a `check-*.ts` script: `node scripts/<name>.ts [--root <dir>]`, run only when the script itself is the
- * entry point (not when a test imports its checks). Prints the details and one last line `<WORD> <name>: <summary>`;
+ * entry point (not when a test imports its checks). `flags` are switches the script reads itself from `process.argv`;
+ * they are allowed anywhere except as the value of `--root`. Prints the details and one last line `<WORD> <name>: <summary>`;
  * the exit code is the result's, or 2 for a wrong argument or a crash.
  */
 export async function scriptMain(
   name: string,
   scriptUrl: string,
   check: (root: string) => Result | Promise<Result>,
+  flags: readonly string[] = [],
 ): Promise<void> {
   if (process.argv[1] !== fileURLToPath(scriptUrl)) return;
-  const argv = process.argv.slice(2);
+  const argv = process.argv.slice(2).filter((a) => !flags.includes(a));
   const at = argv.indexOf("--root");
   if (argv.length !== (at >= 0 ? 2 : 0) || (at >= 0 && !argv[at + 1])) {
-    console.log(`USAGE ${name}: node scripts/${name}.ts [--root <dir>]`);
+    const usage = [...flags.map((f) => `[${f}]`), "[--root <dir>]"].join(" ");
+    console.log(`USAGE ${name}: node scripts/${name}.ts ${usage}`);
     process.exitCode = USAGE;
     return;
   }

@@ -284,6 +284,15 @@ Development dependencies on the same terms as the test toolchain.
 - **Removed when** no picomatch at or below 4.0.7 is left in `pnpm-lock.yaml` (`pnpm why picomatch`), or a fixed
   version is released: the commit that moves the lockfile removes the id from `dependency-review.yml` and this entry.
 
+- **GHSA-g3hv-75wg-m249** (minimatch >= 7.0.0 < 11.0.1, denial of service from a crafted glob pattern, moderate) and
+  **GHSA-c859-jr93-m5j4** (minimatch >= 7.4.0 <= 11.0.7, `minimatch.escape()` output matches more or less than its
+  input, moderate), reached through typedoc 0.28.20 (the API reference, decision 005), which asks for `^10.2.5` and
+  resolves 10.2.6; development only. Owner's decision, 2026-12-03: allowed by their ids in `dependency-review.yml`.
+  Why, measured on 2026-12-03: no fixed 10.x exists, and the override to 11.0.8 used for Stryker breaks TypeDoc
+  (`mini.matchOne is not a function`); TypeDoc matches only the globs of `scripts/check-reference.ts`'s fixed options
+  and its own defaults, never outside input, and its code calls no `escape()`. Removal: when typedoc resolves a fixed
+  minimatch; Dependabot's `typedoc` group shows it.
+
 ## Overrides
 
 Two, both for `@stryker-mutator/core` 10.1.1 (the `mutation` step, #136), set in `pnpm-workspace.yaml`:

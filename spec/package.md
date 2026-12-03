@@ -621,13 +621,16 @@ options `scripts/check-reference.ts` sets.
 
   | Copy | Result |
   |---|---|
-  | the repository as it is | passes, naming the files compared |
+  | the repository as it is | passes, naming each file compared |
   | a prop renamed in `src/lib/types.ts` | finding naming `docs/api/sveltedt.md` |
   | a field renamed in `src/lib/connection/types.ts` only | finding naming `docs/api/connection.md` and no other file |
   | a file added to `docs/api/` that TypeDoc does not write | finding naming that file |
   | `docs/api/connection.md` deleted | finding naming it |
-  | `docs/api/` absent | could not check |
-  | a change as above, then `node scripts/check-reference.ts --write` | passes |
+  | `docs/api/` absent | finding naming each file TypeDoc writes |
+  | a `{@link}` in a comment of `src/lib` that resolves to nothing | finding with TypeDoc's message |
+  | no `node_modules` (TypeDoc not installed) | could not check |
+  | the changes of the rows above, then `node scripts/check-reference.ts --write` | passes, and `docs/api/` holds no file TypeDoc does not write |
+  | the broken `{@link}`, then `--write` | finding, and `docs/api/` is left as it was |
 
   Every finding names the command that rewrites the reference. Break that turns it red: a prop renamed in
   `src/lib/types.ts` with the reference left as it was.

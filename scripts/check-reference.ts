@@ -3,24 +3,31 @@
 //   node scripts/check-reference.ts [--write] [--root <dir>]   --write regenerates docs/api/ instead of comparing
 // Exit codes (docs/engineering/gates.md, G1): 0 pass, 1 finding, 2 usage or crash, 3 could not check.
 import {
-  cpSync,
   existsSync,
+  mkdirSync,
   mkdtempSync,
   readdirSync,
   readFileSync,
+  renameSync,
   rmSync,
   statSync,
   symlinkSync,
   writeFileSync,
 } from "node:fs";
 import { tmpdir } from "node:os";
-import { join } from "node:path";
+import { dirname, join } from "node:path";
 import { packed, run } from "./check-package.ts";
 import { result, scriptMain, tail } from "./gate-step.ts";
 import type { Result } from "./gate-step.ts";
 import { CANNOT, FINDING, PASS } from "./pinned.ts";
 
 export const REFERENCE = "docs/api";
+/** The pages TypeDoc writes for the two exports: fewer means an entry point was lost, not that the types changed. */
+export const PAGES: readonly string[] = [
+  "README.md",
+  "connection.md",
+  "sveltedt.md",
+];
 const WRITE = "node scripts/check-reference.ts --write";
 
 // Pinned here, not read from the repository's tsconfig: the generated text depends on the program TypeDoc builds
@@ -46,17 +53,20 @@ function filesOf(dir: string): Map<string, string> {
   return files;
 }
 
-/** TypeDoc's Markdown for the packed declarations of `root`, written to a scratch folder, or the reason it failed. */
-function generate(root: string, dir: string): string | { out: string } {
+/** TypeDoc's pages for the packed declarations of `root`, or the result that stops the step. */
+function generate(root: string, dir: string): Result | Map<string, string> {
+  const typedocBin = join(root, "node_modules", ".bin", "typedoc");
+  if (!existsSync(typedocBin))
+    return result(CANNOT, "typedoc is not installed: run pnpm install");
   const made = packed(root, dir);
-  if (typeof made === "string") return made;
+  if (typeof made === "string") return result(CANNOT, made);
   const pkg = join(dir, "unpacked", "package");
   // `svelte`'s types, which the declarations import
   symlinkSync(join(root, "node_modules"), join(pkg, "node_modules"));
   writeFileSync(join(pkg, "tsconfig.json"), JSON.stringify(TSCONFIG));
   const out = join(dir, "reference");
   const typedoc = run(
-    join(root, "node_modules", ".bin", "typedoc"),
+    typedocBin,
     [
       ...["--plugin", "typedoc-plugin-markdown"],
       ...["--tsconfig", join(pkg, "tsconfig.json")],
@@ -74,63 +84,97 @@ function generate(root: string, dir: string): string | { out: string } {
     ],
     root,
   );
+  if (typedoc.status === null)
+    return result(
+      CANNOT,
+      `typedoc did not finish: ${typedoc.error?.message ?? `killed by ${typedoc.signal ?? "a signal"}`}`,
+    );
+  const said = tail(typedoc.stdout + typedoc.stderr);
+  // TypeDoc's exit codes 3 (CompileError) and 4 (ValidationError, also a warning under --treatWarningsAsErrors, such
+  // as a {@link} that resolves to nothing): it read the declarations and refused them, the source's fault
+  if (typedoc.status === 3 || typedoc.status === 4)
+    return result(
+      FINDING,
+      `typedoc exited ${typedoc.status}: fix what it names in src/lib, then run ${WRITE}`,
+      said,
+    );
   if (typedoc.status !== 0)
-    return `typedoc exited ${typedoc.status ?? "without a status"}: ${tail(typedoc.stdout + typedoc.stderr).join(" | ")}`;
-  return { out };
+    return result(CANNOT, `typedoc exited ${typedoc.status}`, said);
+  const pages = filesOf(out);
+  const lost = PAGES.filter((p) => !pages.has(p));
+  if (lost.length) return result(CANNOT, `typedoc wrote no ${lost.join(", ")}`);
+  return pages;
 }
 
-/** Runs `use` on the generated reference of `root` in a scratch folder that is removed afterwards. */
-function withReference(
+/** Runs `use` on the generated pages of `root` in a scratch folder that is removed afterwards. */
+function withPages(
   root: string,
-  use: (generated: Map<string, string>, out: string) => Result,
+  use: (generated: Map<string, string>) => Result,
 ): Result {
   const dir = mkdtempSync(join(tmpdir(), "reference-"));
   try {
-    const made = generate(root, dir);
-    if (typeof made === "string") return result(CANNOT, made);
-    const generated = filesOf(made.out);
-    if (!generated.size) return result(CANNOT, "typedoc wrote no file");
-    return use(generated, made.out);
+    const generated = generate(root, dir);
+    return generated instanceof Map ? use(generated) : generated;
   } finally {
     rmSync(dir, { recursive: true, force: true });
   }
 }
 
+/** One line per file that differs between the generated pages and the files under docs/api/. */
+function differences(
+  generated: Map<string, string>,
+  kept: Map<string, string>,
+): string[] {
+  const paths = [...new Set([...generated.keys(), ...kept.keys()])].sort();
+  return paths.flatMap((p) => {
+    const at = `${REFERENCE}/${p}`;
+    if (!kept.has(p)) return [`${at}: missing; typedoc writes it`];
+    if (!generated.has(p)) return [`${at}: extra; typedoc does not write it`];
+    return kept.get(p) === generated.get(p)
+      ? []
+      : [`${at}: differs from what typedoc writes`];
+  });
+}
+
 export function check(root: string): Result {
-  const kept = filesOf(join(root, REFERENCE));
-  if (!kept.size) return result(CANNOT, `${REFERENCE}/ holds no file`);
-  return withReference(root, (generated) => {
-    const paths = [...new Set([...generated.keys(), ...kept.keys()])].sort();
-    const findings = paths.flatMap((p) => {
-      const at = `${REFERENCE}/${p}`;
-      if (!kept.has(p)) return [`${at}: missing; typedoc writes it`];
-      if (!generated.has(p)) return [`${at}: extra; typedoc does not write it`];
-      return kept.get(p) === generated.get(p)
-        ? []
-        : [`${at}: differs from what typedoc writes`];
-    });
+  return withPages(root, (generated) => {
+    const findings = differences(generated, filesOf(join(root, REFERENCE)));
     return findings.length
       ? result(
           FINDING,
           `${findings.length} file(s) differ from the types; run ${WRITE}`,
           findings,
         )
-      : result(PASS, `${paths.length} file(s) equal what typedoc writes`);
+      : result(
+          PASS,
+          `${generated.size} file(s) equal what typedoc writes`,
+          [...generated.keys()].sort().map((p) => `${REFERENCE}/${p}`),
+        );
   });
 }
 
 export function write(root: string): Result {
-  return withReference(root, (generated, out) => {
-    rmSync(join(root, REFERENCE), { recursive: true, force: true });
-    cpSync(out, join(root, REFERENCE), { recursive: true });
-    return result(PASS, `${generated.size} file(s) written to ${REFERENCE}/`);
+  return withPages(root, (generated) => {
+    const target = join(root, REFERENCE);
+    // Written beside the old reference first, so a failed write leaves the old one in place
+    const next = `${target}.next`;
+    rmSync(next, { recursive: true, force: true });
+    for (const [p, text] of generated) {
+      mkdirSync(dirname(join(next, p)), { recursive: true });
+      writeFileSync(join(next, p), text);
+    }
+    rmSync(target, { recursive: true, force: true });
+    renameSync(next, target);
+    const left = differences(generated, filesOf(target));
+    return left.length
+      ? result(CANNOT, `${REFERENCE}/ does not hold what was written`, left)
+      : result(PASS, `${generated.size} file(s) written to ${REFERENCE}/`);
   });
 }
 
-const writing = process.argv.indexOf("--write");
-if (writing >= 2) process.argv.splice(writing, 1);
 await scriptMain(
   "check-reference",
   import.meta.url,
-  writing >= 2 ? write : check,
+  process.argv.slice(2).includes("--write") ? write : check,
+  ["--write"],
 );
