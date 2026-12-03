@@ -238,6 +238,8 @@ one way, proved by keyboard in Chromium, Firefox and WebKit (`spec/site.md`, sec
 - What it must do: [the product requirements](docs/PRD.md), and where it departs from DataTables and why:
   [departures](docs/departures.md).
 - What each part does, sentence by sentence: [the component spec](spec/table.md).
+- How to import and theme it: [the styling guide](docs/styling.md) (the tokens, their contrast pairs and the public
+  classes).
 - How it is built: [the engineering method](docs/engineering/method.md) and
   [how each check works](docs/engineering/gates.md).
 
