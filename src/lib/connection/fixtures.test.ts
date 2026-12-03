@@ -75,13 +75,13 @@ const STATES = [
 
 const errors = useConsoleErrors();
 
-// The request `send` receives on mount for `query` in `form`; the probe's table must accept the state
+// The request `send` receives on mount for the state in `form`; the probe's table must accept the state
 function sent(
-  query: ConnectionQuery,
+  { name, query }: (typeof STATES)[number],
   form: "bracketed" | "dotted" | "json",
 ): unknown {
   const send = vi.fn(() => new Promise<never>(() => {}));
-  render(Probe, {
+  const { unmount } = render(Probe, {
     options: {
       form,
       send,
@@ -91,7 +91,8 @@ function sent(
     } as ConnectionOptions,
     onconnect: () => {},
   });
-  expect(errors()).toEqual([]);
+  unmount();
+  expect(errors(), `${name}, ${form}`).toEqual([]);
   expect(send).toHaveBeenCalledTimes(1);
   return (send.mock.calls[0] as unknown as [{ request: unknown }])[0].request;
 }
@@ -102,22 +103,57 @@ const params = (request: unknown) => {
   return { pairs: [...p.entries()], body: p.toString() };
 };
 
+// The plain object the pairs stand for: each key split at `[`, `]` and `.`, a number naming a list index, every value
+// text; and the JSON form with its numbers and booleans as text and without its empty lists (no pair stands for one),
+// to compare with it
+function parsed(pairs: [string, string][]): unknown {
+  const root: Record<string, unknown> = {};
+  for (const [key, value] of pairs) {
+    const path = key.match(/[^.[\]]+/g) ?? [];
+    let node = root;
+    path.slice(0, -1).forEach((part, i) => {
+      node[part] ??= /^\d+$/.test(path[i + 1] ?? "") ? [] : {};
+      node = node[part] as Record<string, unknown>;
+    });
+    node[path.at(-1) ?? ""] = value;
+  }
+  return root;
+}
+const asText = (json: unknown): unknown =>
+  JSON.parse(JSON.stringify(json), (_, v: unknown) =>
+    typeof v === "number" || typeof v === "boolean"
+      ? String(v)
+      : Array.isArray(v) && v.length === 0
+        ? undefined
+        : v,
+  );
+
+// The file's text: JSON with two spaces, each `[key, value]` pair on one line so that its diff reads one line per pair
+const fileText = (set: unknown): string =>
+  `${JSON.stringify(set, null, 2).replace(
+    /\[\n\s+("(?:[^"\\]|\\.)*"),\n\s+("(?:[^"\\]|\\.)*")\n\s+\]/g,
+    "[$1, $2]",
+  )}\n`;
+
 // @spec("CONN-37")
 describe("CONN-37", () => {
   it("the requests sent on mount equal the checked-in fixture set", async () => {
     const set = {
       statement: "CONN-37",
       columns: COLUMNS,
-      states: STATES.map(({ name, query }) => ({
-        name,
-        query,
-        bracketed: params(sent(query, "bracketed")),
-        dotted: params(sent(query, "dotted")),
-        json: sent(query, "json"),
+      states: STATES.map((state) => ({
+        name: state.name,
+        query: state.query,
+        bracketed: params(sent(state, "bracketed")),
+        dotted: params(sent(state, "dotted")),
+        json: sent(state, "json"),
       })),
     };
-    await expect(`${JSON.stringify(set, null, 2)}\n`).toMatchFileSnapshot(
-      FIXTURE,
-    );
+    // Each of the other two forms parses to the JSON form, as the statement says of the file
+    for (const { bracketed, dotted, json } of set.states) {
+      expect(parsed(bracketed.pairs)).toEqual(asText(json));
+      expect(parsed(dotted.pairs)).toEqual(asText(json));
+    }
+    await expect(fileText(set)).toMatchFileSnapshot(FIXTURE);
   });
 });

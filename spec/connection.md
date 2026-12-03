@@ -241,11 +241,14 @@ that state in `test/fixtures/connection-requests.json`.
   | characters form encoding changes | Name's text `Zoë`, search `a+b&c=d%` |
 
   The file is one JSON object: `statement` (`"CONN-37"`), `columns` (the map) and `states`, a list of `{ name,
-  query, bracketed, dotted, json }` in the order of the table. `bracketed` and `dotted` each hold `pairs`, the
-  key-value pairs in the order sent, and `body`, their form-encoded text as `URLSearchParams.toString()` writes it
-  (a space as `+`, `|` as `%7C`); `json` is the plain object of CONN-06, which is also what each of the other two forms
-  parses to, with its numbers and booleans as their text (`"1"`, `"true"`). An empty value is sent as `key=`, so a
-  parser must keep blank values. The test fails when the requests sent and the file differ; `pnpm test
+  query, bracketed, dotted, json }` in the order of the table. `query` is the state as the helper was given it, in
+  the shapes of "The query" above, for a reader of the file; the request is what a backend checks. `bracketed` and
+  `dotted` each hold `pairs`, a list of `[key, value]` lists of two texts in the order sent, and `body`, their
+  form-encoded text as `URLSearchParams.toString()` writes it (a space as `+`, `|` as `%7C`); `json` is the plain
+  object of CONN-06. Each of the other two forms parses to `json`, with its numbers and booleans as their text
+  (`"1"`, `"true"`) and without its empty lists (`order` with no sort sends no key, CONN-08), when a key is split at
+  `[`, `]` and `.` and a number names a list index; the test checks this.
+  An empty value is sent as `key=`, so a parser must keep blank values. The test fails when the requests sent and the file differ; `pnpm test
   src/lib/connection/fixtures.test.ts -u` rewrites the file, and its diff is reviewed as a change of what the helper
   sends. A state the probe's table refuses (an error on the console) fails the test before the file is compared.
 - Reason: datatables-backend's tests read this file at a pinned SvelteDT commit and parse each request, so its 1.0
