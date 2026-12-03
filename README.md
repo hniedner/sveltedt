@@ -19,22 +19,22 @@ independent project, not affiliated with or endorsed by DataTables.
 
 ## Quick start
 
-Nothing is published yet: these steps work once 0.1.0 is on npm. The package is `@hniedner/sveltedt` (npm refused the
+Nothing is published yet: these steps work once 0.1.0 is on npm. The package is `@coding_doc/sveltedt` (npm refused the
 bare name `sveltedt` as too similar to an existing package); if npm grants the bare name later, the package moves there
-and `@hniedner/sveltedt` is deprecated with a pointer to it. Every block below that is a file of the
+and `@coding_doc/sveltedt` is deprecated with a pointer to it. Every block below that is a file of the
 [consumer project](consumer/), a SvelteKit app the tests install the packed package into and run in Chromium, Firefox
 and WebKit, is checked to equal that file, so the code runs as shown.
 
 Add the package to a SvelteKit app (SvelteKit bundles development dependencies into the app's server build):
 
 ```sh
-pnpm add -D @hniedner/sveltedt
+pnpm add -D @coding_doc/sveltedt
 ```
 
 Import the stylesheet once. In an application without Tailwind, import it in the root layout:
 
 ```js
-import "@hniedner/sveltedt/styles.css";
+import "@coding_doc/sveltedt/styles.css";
 ```
 
 The consumer project has no app without Tailwind yet, so no test runs that line. In a Tailwind 4 application, import
@@ -44,7 +44,7 @@ it into the components layer of the main CSS file, `src/app.css`, after Tailwind
 
 ```css
 @import "tailwindcss";
-@import "@hniedner/sveltedt/styles.css" layer(components);
+@import "@coding_doc/sveltedt/styles.css" layer(components);
 ```
 
 and import that file in the root layout, `src/routes/+layout.svelte`:
@@ -68,8 +68,11 @@ A first table, `src/routes/+page.svelte`, with a sortable column and a pager:
 
 ```svelte
 <script lang="ts">
-  import { DataTable, Pagination } from "@hniedner/sveltedt";
-  import type { DataTableColumn, DataTableSortEntry } from "@hniedner/sveltedt";
+  import { DataTable, Pagination } from "@coding_doc/sveltedt";
+  import type {
+    DataTableColumn,
+    DataTableSortEntry,
+  } from "@coding_doc/sveltedt";
   import { orders } from "../lib/orders.ts";
   import type { Order } from "../lib/orders.ts";
 
@@ -152,7 +155,7 @@ export const orders: readonly Order[] = NUMBERS.split(" ").map((number) => ({
 
 The table keeps no copy of the data: it shows the rows, the sort and the page it is given, and reports what the user
 asks for through `onsort`, `onpage` and `onsize`; the page answers. With a server, the server sorts and pages instead,
-and the connection helper (`@hniedner/sveltedt/connection`, below) turns those requests into DataTables server-side
+and the connection helper (`@coding_doc/sveltedt/connection`, below) turns those requests into DataTables server-side
 requests and their answers back into rows, as the next section shows. Tokens, colours and classes are in
 [the styling guide](docs/styling.md).
 
@@ -166,9 +169,9 @@ loads its rows from a route of its own, five to a page, with the global search a
 
 ```svelte
 <script lang="ts">
-  import { DataTable, Pagination } from "@hniedner/sveltedt";
-  import type { DataTableColumn } from "@hniedner/sveltedt";
-  import { createConnection } from "@hniedner/sveltedt/connection";
+  import { DataTable, Pagination } from "@coding_doc/sveltedt";
+  import type { DataTableColumn } from "@coding_doc/sveltedt";
+  import { createConnection } from "@coding_doc/sveltedt/connection";
   import type { Order } from "../../lib/orders.ts";
 
   const columns: DataTableColumn<Order>[] = [
@@ -430,7 +433,7 @@ Nothing is published yet. What is on `main` today:
   line, so wrap a panel in a block element; opening or closing a panel moves the status line and the table, as any
   content above them does; with a panel open, Tab reaches "Cancel" only after the panel's controls; the table moves no
   focus when a panel opens or closes (see "A button that opens a panel" below);
-- the connection helper, exported as `@hniedner/sveltedt/connection`: `createConnection` sends the first request through
+- the connection helper, exported as `@coding_doc/sveltedt/connection`: `createConnection` sends the first request through
   the application's `send({ request, signal })`, maps the answer to rows and totals, and changes page through
   `pager.onpage` with the rows kept while busy. An answer it cannot map (its message names the check that failed), an
   answer with a truthy `error` (the server's text counts), and a `send` that rejects, throws or returns no promise each

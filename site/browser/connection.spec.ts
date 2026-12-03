@@ -1,5 +1,5 @@
 // The connection page against the site's own server (spec/site.md, section 8), in each engine of playwright.config.ts:
-// the page loads its rows through the helper of `@hniedner/sveltedt/connection`.
+// the page loads its rows through the helper of `@coding_doc/sveltedt/connection`.
 import { expect, test, type Page } from "@playwright/test";
 import { listOf, open } from "./csp.ts";
 import { axeClean } from "./reads.ts";

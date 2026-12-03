@@ -1,6 +1,6 @@
 # Styling guide
 
-SvelteDT ships one stylesheet, `@hniedner/sveltedt/styles.css`. It reads the tokens below and works without any of them:
+SvelteDT ships one stylesheet, `@coding_doc/sveltedt/styles.css`. It reads the tokens below and works without any of them:
 each has a fallback.
 
 ## Import
@@ -8,7 +8,7 @@ each has a fallback.
 In an application without Tailwind, import the stylesheet once, for example in the root layout:
 
 ```js
-import "@hniedner/sveltedt/styles.css";
+import "@coding_doc/sveltedt/styles.css";
 ```
 
 Import it after any framework or reset and before your own rules: a single-class rule of yours then ties with the
@@ -20,7 +20,7 @@ In a Tailwind 4 application, import it into the components layer of your main CS
 
 ```css
 @import "tailwindcss";
-@import "@hniedner/sveltedt/styles.css" layer(components);
+@import "@coding_doc/sveltedt/styles.css" layer(components);
 ```
 
 Inside that layer the stylesheet loses to Tailwind's utilities and to any unlayered CSS, yours or a third party's.

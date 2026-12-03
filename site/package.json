@@ -3,6 +3,6 @@
   "private": true,
   "type": "module",
   "dependencies": {
-    "@hniedner/sveltedt": "workspace:*"
+    "@coding_doc/sveltedt": "workspace:*"
   }
 }

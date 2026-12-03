@@ -4,7 +4,7 @@
     Pagination,
     type DataTableColumn,
     type DataTableProps,
-  } from "@hniedner/sveltedt";
+  } from "@coding_doc/sveltedt";
 
   // The page of the host-independence statements (THEME-10, THEME-11): the table of THEME-10 over synthetic rows, as
   // many as ?rows= says (default 2); with ?app it sits inside an element with class app and a second table follows

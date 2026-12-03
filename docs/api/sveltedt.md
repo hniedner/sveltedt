@@ -1,6 +1,6 @@
 # sveltedt
 
-`@hniedner/sveltedt`: the table and the pager. Their look comes from the stylesheet `@hniedner/sveltedt/styles.css`,
+`@coding_doc/sveltedt`: the table and the pager. Their look comes from the stylesheet `@coding_doc/sveltedt/styles.css`,
 whose tokens and classes are in [the styling guide](https://github.com/hniedner/sveltedt/blob/main/docs/styling.md).
 
 ## Interfaces

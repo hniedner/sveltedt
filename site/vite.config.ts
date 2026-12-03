@@ -15,7 +15,7 @@ const packageStylesheet = (): Plugin => ({
       type: "asset",
       fileName: "sdt/styles.css",
       source: readFileSync(
-        fileURLToPath(import.meta.resolve("@hniedner/sveltedt/styles.css")),
+        fileURLToPath(import.meta.resolve("@coding_doc/sveltedt/styles.css")),
       ),
     });
   },

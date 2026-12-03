@@ -4,7 +4,7 @@
     type DataTableColumn,
     type DataTableFilterState,
     type DataTableMessages,
-  } from "@hniedner/sveltedt";
+  } from "@coding_doc/sveltedt";
 
   // The page of the real-browser filter dialog tests (spec/table.md section 11): Name with a text filter, Status and Kind
   // with categorical ones, over synthetic rows. `?delay=`, `?enter` and `?max=` set `searchDelay`, `searchOnEnter` and

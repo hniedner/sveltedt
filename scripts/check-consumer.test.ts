@@ -38,7 +38,7 @@ const UNMET = [
   "  Installed: 5.57.1",
   "  Wanted:",
   "    ^6.0.0:",
-  "      @hniedner/sveltedt@0.0.0",
+  "      @coding_doc/sveltedt@0.0.0",
 ].join("\n");
 const NUMBERS =
   "07 03 15 01 20 11 05 18 09 13 02 17 06 14 10 19 04 12 16 08".split(" ");
@@ -54,7 +54,7 @@ const policy = (nonce: string): string =>
   `default-src 'self'; script-src 'self' 'nonce-${nonce}'; style-src 'self'; style-src-attr 'unsafe-hashes' 'sha256-S8qMpvofolR8Mpjy4kQvEm7m1q8clzU4dfDH0AmvZjo=' 'report-sample'`;
 const COPY = "/tmp/copy";
 const FILES = new Map([
-  ["package.json", Buffer.from('{"name":"@hniedner/sveltedt"}')],
+  ["package.json", Buffer.from('{"name":"@coding_doc/sveltedt"}')],
   ["dist/index.js", Buffer.from("export {};\n")],
 ]);
 const GOOD: State = {
@@ -69,11 +69,11 @@ const GOOD: State = {
   },
   copy: {
     dir: COPY,
-    real: `${COPY}/node_modules/.pnpm/@hniedner+sveltedt@file+x.tgz/node_modules/@hniedner/sveltedt`,
+    real: `${COPY}/node_modules/.pnpm/@coding_doc+sveltedt@file+x.tgz/node_modules/@coding_doc/sveltedt`,
     files: FILES,
     tarball: FILES,
-    lock: "'@hniedner/sveltedt@file:../x/hniedner-sveltedt-0.0.0.tgz':\n",
-    tarballName: "hniedner-sveltedt-0.0.0.tgz",
+    lock: "'@coding_doc/sveltedt@file:../x/coding_doc-sveltedt-0.0.0.tgz':\n",
+    tarballName: "coding_doc-sveltedt-0.0.0.tgz",
   },
   http: {
     home: { status: 200, csp: policy("N1"), html: shell(SCRIPTS) },
@@ -122,7 +122,7 @@ test("CON-01: each finding names what is wrong", () => {
     "the installed package resolves to /repo/dist, outside /tmp/copy/node_modules/.pnpm/",
     "the installed package lacks package.json",
     "the installed package lacks dist/index.js",
-    "the copy's lockfile does not record hniedner-sveltedt-0.0.0.tgz as the source of @hniedner/sveltedt",
+    "the copy's lockfile does not record coding_doc-sveltedt-0.0.0.tgz as the source of @coding_doc/sveltedt",
   ]);
 });
 
@@ -166,13 +166,13 @@ test("CON-11: an issue that names the package is a finding; an issue naming only
     peers: { ...GOOD.peers, real: GOOD.peers.planted },
   };
   assert.deepEqual(found(bad, "CON-11"), [
-    "pnpm peers check reports an issue that names @hniedner/sveltedt: ✕ unmet peer svelte",
+    "pnpm peers check reports an issue that names @coding_doc/sveltedt: ✕ unmet peer svelte",
   ]);
   const other: State = {
     ...GOOD,
     peers: {
       ...GOOD.peers,
-      real: { status: 1, text: UNMET.replace("@hniedner/sveltedt", "other") },
+      real: { status: 1, text: UNMET.replace("@coding_doc/sveltedt", "other") },
     },
   };
   assert.deepEqual(found(other, "CON-11"), []);
@@ -323,8 +323,8 @@ test("CON-01: an extra installed file, one missing tarball marker and one change
     "the installed package holds src/lib/index.ts, not in the tarball",
   ]);
   for (const lock of [
-    "'@hniedner/sveltedt@file:../x/other.tgz':\n",
-    "hniedner-sveltedt-0.0.0.tgz\n",
+    "'@coding_doc/sveltedt@file:../x/other.tgz':\n",
+    "coding_doc-sveltedt-0.0.0.tgz\n",
   ])
     assert.equal(found(copy({ lock }), "CON-01").length, 1, lock);
   const after = (a: Partial<State["after"]>): State => ({
@@ -531,7 +531,7 @@ test("prepare: a copy that holds no installed package is could not check", () =>
     );
     assert.match(
       r.summary,
-      /^the copy holds no installed @hniedner\/sveltedt$/,
+      /^the copy holds no installed @coding_doc\/sveltedt$/,
     );
   } finally {
     delete process.env.PNPM_BIN;
@@ -542,7 +542,7 @@ test("the verdict: pass on the good state, finding on a real defect even when a 
   assert.equal(verdict(GOOD).code, PASS);
   const bad: State = {
     ...GOOD,
-    after: { ...GOOD.after, lock: "@hniedner/sveltedt\n" },
+    after: { ...GOOD.after, lock: "@coding_doc/sveltedt\n" },
   };
   const r = verdict(bad);
   assert.equal(r.code, 1);

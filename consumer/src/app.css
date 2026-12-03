@@ -1,2 +1,2 @@
 @import "tailwindcss";
-@import "@hniedner/sveltedt/styles.css" layer(components);
+@import "@coding_doc/sveltedt/styles.css" layer(components);
