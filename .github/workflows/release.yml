@@ -1,0 +1,151 @@
+name: Release
+
+# Publishes the version of a tag v<version> to npm by trusted publishing (no token is stored) after the owner's approval
+# in the `npm` environment, then makes its draft GitHub release public (spec/release.md REL-04 to REL-07). tag.yml
+# starts it by a dispatch on the tag it created; npm's trusted publisher names this file. Before approving, the owner
+# has accepted the release preview (PRD-S7); a declined release is rejected in the environment, never left waiting.
+on:
+  workflow_dispatch:
+
+permissions: {}
+
+# One run per tag, never cancelled while it runs; a second start on the same tag waits behind it
+concurrency:
+  group: release-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  # Packs the tarball of the tag's commit with the tag's version, and checks it before anyone approves
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      contents: read
+    outputs:
+      version: ${{ steps.pack.outputs.version }}
+      tarball: ${{ steps.pack.outputs.tarball }}
+      node: ${{ steps.pack.outputs.node }}
+    steps:
+      - name: The run is on a tag v<version>
+        env:
+          REF: ${{ github.ref }}
+        run: |
+          [[ "$REF" =~ ^refs/tags/v[0-9]+\.[0-9]+\.[0-9]+(-[a-z]+\.[0-9]+)?$ ]] ||
+            { echo "A release runs on a tag v<version>, not on $REF."; exit 1; }
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0 # origin/main, for the check below
+          persist-credentials: false
+      - name: The tag's commit is on main
+        run: git merge-base --is-ancestor "$GITHUB_SHA" origin/main
+      # The version comes from package.json's packageManager. No cache in a release build.
+      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version-file: .node-version
+          package-manager-cache: false
+      - name: Install the locked development dependencies
+        run: pnpm install --frozen-lockfile
+      - name: Build and pack with the tag's version
+        id: pack
+        env:
+          TAG: ${{ github.ref_name }}
+        run: |
+          set -euo pipefail
+          version="${TAG#v}"
+          jq --arg v "$version" '.version = $v' package.json > "$RUNNER_TEMP/package.json"
+          mv "$RUNNER_TEMP/package.json" package.json
+          pnpm exec svelte-package -i src/lib -o dist
+          mkdir "$RUNNER_TEMP/pack"
+          pnpm pack --pack-destination "$RUNNER_TEMP/pack"
+          tarball=$(cd "$RUNNER_TEMP/pack" && ls -- *.tgz)
+          {
+            echo "version=$version"
+            echo "tarball=$tarball"
+            echo "node=$(cat .node-version)"
+          } >> "$GITHUB_OUTPUT"
+      # REL-04 and REL-08 on the tarball that is published, then the package checks on a fresh pack of the same tree
+      - name: Check the tarball
+        env:
+          VERSION: ${{ steps.pack.outputs.version }}
+          TARBALL: ${{ steps.pack.outputs.tarball }}
+        run: |
+          set -euo pipefail
+          tar -xOzf "$RUNNER_TEMP/pack/$TARBALL" package/package.json |
+            jq -e --arg v "$VERSION" '.version == $v
+              and .repository.url == "git+https://github.com/hniedner/sveltedt.git" and (has("private") | not)'
+          node scripts/check-repo.ts package
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: tarball
+          path: ${{ runner.temp }}/pack/${{ steps.pack.outputs.tarball }}
+          if-no-files-found: error
+
+  # Waits for the owner's approval in the `npm` environment. Runs no repository code: it downloads the build job's
+  # tarball and hands it to npm. It cannot write to the repository.
+  publish:
+    needs: build
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    environment:
+      name: npm
+      url: https://www.npmjs.com/package/@hniedner/sveltedt
+    permissions:
+      id-token: write # the OIDC token npm exchanges for a publish, which also signs the provenance
+    steps:
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: tarball
+          path: tarball
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: ${{ needs.build.outputs.node }}
+          package-manager-cache: false
+      - name: Publish to npm
+        env:
+          VERSION: ${{ needs.build.outputs.version }}
+          TARBALL: ${{ needs.build.outputs.tarball }}
+        run: |
+          set -euo pipefail
+          # Trusted publishing needs npm 11.5.1 or later: the version of the npm that came with this Node
+          npm_version=$(npm ls --global --json --depth 0 | jq -r .dependencies.npm.version)
+          if ! [[ "$npm_version" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]] || ! printf '%s\n' 11.5.1 "$npm_version" | sort -V -C; then
+            echo "Trusted publishing needs version 11.5.1 or later, not $npm_version."
+            exit 1
+          fi
+          # A prerelease never moves `latest`: it goes under the dist-tag of its identifier (0.1.0-rehearsal.0: rehearsal)
+          flags=()
+          if [[ "$VERSION" == *-* ]]; then
+            id="${VERSION#*-}"
+            flags+=(--tag "${id%%.*}")
+          fi
+          npm publish "./tarball/$TARBALL" "${flags[@]}"
+
+  # Attaches the tarball to the draft and makes the release public, only after the publish succeeded. If it fails, the
+  # package is on npm and the release stays a draft: re-run this job.
+  finish:
+    needs: [build, publish]
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: write # uploads to the draft release and publishes it
+    steps:
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: tarball
+          path: tarball
+      - name: Attach the tarball and publish the release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          TAG: ${{ github.ref_name }}
+          VERSION: ${{ needs.build.outputs.version }}
+          TARBALL: ${{ needs.build.outputs.tarball }}
+        run: |
+          set -euo pipefail
+          gh release upload "$TAG" "tarball/$TARBALL" --clobber
+          if [[ "$VERSION" == *-* ]]; then
+            gh release edit "$TAG" --draft=false --prerelease
+          else
+            gh release edit "$TAG" --draft=false --latest
+          fi

@@ -160,3 +160,15 @@ jobs:
           echo "needed jobs: ${RESULTS}"
           test "$(echo "${RESULTS}" | tr ' ' '\n' | grep -cvx success)" = 0
           test -n "${RESULTS}"
+
+  # On a push to main, after gate: tags a release when one is due and starts it (tag.yml; spec/release.md REL-01). The
+  # caller grants every scope the called job uses.
+  release:
+    needs: [gate]
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    permissions:
+      contents: write # tag.yml creates the tag and the draft release
+      actions: write # tag.yml starts release.yml on the tag
+      checks: read # tag.yml reads gate's result on a run by hand
+    # zizmor asks for the `$/...` form, which actionlint rejects (rhysd/actionlint#711)
+    uses: ./.github/workflows/tag.yml # zizmor: ignore[self-repository]
