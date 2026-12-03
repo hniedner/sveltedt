@@ -163,14 +163,12 @@ describe("CONN-37", () => {
 });
 
 // The answer set of CONN-38: datatables-backend's answers to the requests of CONN-37, copied byte for byte from that
-// repository at the pin below. To take a new set: copy the file from the new pin, then update the pin and the spec.
+// repository at the pin CONN-38 names (hniedner/datatables-backend 49afc7122650a4629018e67a489aa2d21c91a21b,
+// tests/fixtures/sveltedt/answers.json). To take a new set: copy the file from the new pin, then update this checksum,
+// the commit above and the statement.
 const ANSWERS = "../../../test/fixtures/datatables-backend-answers.json";
-const PIN = {
-  repository: "hniedner/datatables-backend",
-  commit: "49afc7122650a4629018e67a489aa2d21c91a21b",
-  path: "tests/fixtures/sveltedt/answers.json",
-  sha256: "bbf66c48e87fe958786f52cf5755a03a0e133ef218f690a488e34b762055537b",
-};
+const PINNED_SHA256 =
+  "bbf66c48e87fe958786f52cf5755a03a0e133ef218f690a488e34b762055537b";
 // PRD-E2's user-error codes, in the order of CONN-38's example table
 const CODES = [
   "invalid_filter",
@@ -183,10 +181,11 @@ const CODES = [
   "page_out_of_range",
 ];
 
-const text = (path: string): string =>
-  readFileSync(fileURLToPath(new URL(path, import.meta.url)), "utf8");
+// The file's bytes, and their checksum
+const bytes = (path: string): Buffer =>
+  readFileSync(fileURLToPath(new URL(path, import.meta.url)));
 const sha256 = (path: string): string =>
-  createHash("sha256").update(text(path)).digest("hex");
+  createHash("sha256").update(bytes(path)).digest("hex");
 
 interface Reply {
   status: number;
@@ -220,6 +219,7 @@ async function answered({ status, body }: Reply) {
     onconnect: (c: Connection<unknown>) => (connection = c),
   });
   await vi.waitFor(() => expect(connection?.table.busy).toBe(false));
+  expect(errors()).toEqual([]);
   const { table, pager } = connection as Connection<unknown>;
   const seen = { table: { ...table }, pager: pager && { ...pager } };
   unmount();
@@ -228,15 +228,21 @@ async function answered({ status, body }: Reply) {
 
 // @spec("CONN-38")
 describe("CONN-38", () => {
-  const set = JSON.parse(text(ANSWERS)) as AnswerSet;
+  const set = JSON.parse(bytes(ANSWERS).toString("utf8")) as AnswerSet;
 
-  it("the answer set is the copy at its pin, answering the requests of CONN-37 in their order", () => {
-    expect(sha256(ANSWERS)).toBe(PIN.sha256);
+  it("the answer set is the copy at its pin (else copy it again from the pin)", () => {
+    expect(sha256(ANSWERS)).toBe(PINNED_SHA256);
+  });
+  it("the answer set answers CONN-37's current requests (else datatables-backend answers them again)", () => {
     expect(set.requests.sha256).toBe(sha256(FIXTURE));
-    expect(set.answers.map((a) => a.state)).toEqual(STATES.map((s) => s.name));
-    expect(set.refusals.map((r) => r.refusal)).toEqual([
-      ...CODES,
-      "malformed (422)",
+  });
+  it("the answers and refusals are those of the statement's table, in its order", () => {
+    expect(set.answers.map((a) => [a.state, a.status])).toEqual(
+      STATES.map((s) => [s.name, 200]),
+    );
+    expect(set.refusals.map((r) => [r.refusal, r.status])).toEqual([
+      ...CODES.map((code) => [code, 200]),
+      ["malformed (422)", 422],
     ]);
   });
 
@@ -266,9 +272,7 @@ describe("CONN-38", () => {
   );
 
   it("the 422 is a failure through the transport's rejection", async () => {
-    const malformed = set.refusals[8] as Reply;
-    expect(malformed.status).toBe(422);
-    const { table, onerror, rejection } = await answered(malformed);
+    const { table, onerror, rejection } = await answered(set.refusals[8]);
     expect(table.status).toBe("failed");
     expect(onerror).toHaveBeenCalledExactlyOnceWith(rejection);
   });
