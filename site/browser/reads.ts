@@ -39,37 +39,42 @@ export const visibleNow = (page: Page) =>
     return { text: document.body.innerText, elements: shown.map(place) };
   });
 
-// Runs axe on the page. Pass: no serious or critical violation, and a rule passed on a node inside .sdt (a mustPass
-// rule too, when named). Finding: the violations, printed with their rule ids. Could not check: no such pass.
-// Incomplete items are attached for manual review and never count as a pass. The guard is weak by design: the node
-// inside .sdt may be a heading or the status node, not the table itself
+// Runs axe on the page. Pass: no serious or critical violation, and a rule passed on a node inside the component, an
+// element matching `within` (a mustPass rule too, when named). Finding: the violations, printed with their rule ids.
+// Could not check: no such pass. Incomplete items are attached for manual review and never count as a pass. The guard
+// is weak by design: the node inside `within` may be a heading or the status node, not the table itself; a test that
+// needs a rule to have passed on a given control reads `results.passes` itself
 export async function axeClean(
   page: Page,
   testInfo: TestInfo,
   mustPass?: string,
+  within = ".sdt",
 ) {
   const results = await new AxeBuilder({ page }).analyze();
   await testInfo.attach("axe-incomplete", {
     body: JSON.stringify(results.incomplete, null, 2),
     contentType: "application/json",
   });
-  // The passes of the rules asked for (all rules when none is named) that touch a node inside .sdt
+  // The passes of the rules asked for (all rules when none is named) that touch a node inside `within`
   const passedInside = (id?: string) =>
     page.evaluate(
-      (targets) =>
-        targets.some((t) => document.querySelector(t)?.closest(".sdt")),
-      results.passes
-        .filter((rule) => id === undefined || rule.id === id)
-        .flatMap((rule) => rule.nodes.map((node) => String(node.target[0]))),
+      ([targets, scope]) =>
+        targets.some((t) => document.querySelector(t)?.closest(scope)),
+      [
+        results.passes
+          .filter((rule) => id === undefined || rule.id === id)
+          .flatMap((rule) => rule.nodes.map((node) => String(node.target[0]))),
+        within,
+      ] as const,
     );
   expect(
     await passedInside(),
-    "could not check: axe passed nothing inside .sdt",
+    `could not check: axe passed nothing inside ${within}`,
   ).toBe(true);
   if (mustPass !== undefined)
     expect(
       await passedInside(mustPass),
-      `could not check: ${mustPass} passed nothing inside .sdt`,
+      `could not check: ${mustPass} passed nothing inside ${within}`,
     ).toBe(true);
   expect(
     results.violations
@@ -122,22 +127,22 @@ export async function expectRing(
   expect(focused).not.toEqual(unfocused);
 }
 
-// No token of the package stylesheet has a value on any element of .sdt: the names are read from the loaded sheet;
-// could not check when it gave none
-export async function expectNoToken(page: Page): Promise<void> {
-  const tokens = await page.evaluate(() => {
+// No token of the package stylesheet has a value on any element of `scope` or inside it (.sdt unless named): the names
+// are read from the loaded sheet; could not check when it gave none
+export async function expectNoToken(page: Page, scope = ".sdt"): Promise<void> {
+  const tokens = await page.evaluate((within) => {
     const sheet = [...document.styleSheets].find((s) =>
       s.href?.endsWith("/sdt/styles.css"),
     );
     const text = [...(sheet?.cssRules ?? [])].map((r) => r.cssText).join("\n");
     const names = [...new Set(text.match(/--sdt-[\w-]+/g))];
     const set = names.flatMap((name) =>
-      [...document.querySelectorAll(".sdt, .sdt *")]
+      [...document.querySelectorAll(`:is(${within}), :is(${within}) *`)]
         .filter((el) => getComputedStyle(el).getPropertyValue(name) !== "")
         .map((el) => `${name} on ${el.tagName}`),
     );
     return { names: names.length, set };
-  });
+  }, scope);
   expect(tokens.names, "could not check: no token name read").toBeGreaterThan(
     0,
   );
