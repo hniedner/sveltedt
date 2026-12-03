@@ -35,10 +35,12 @@
 - **A package-manager command** starts at a word `pnpm`, `pn`, `pnpx`, `pnx`, `npm`, `npx`, `yarn`, `yarnpkg` or
   `corepack` (also as the last part of a path) anywhere in a line of a `run:` block or of a script of the package
   manifest (also after `sudo`, `env` or `$(`), and ends at the line's end or its next `&&`, `||`, `;`, `|` or `&`; a
-  line ending in `\` goes on in the next. A `#` that starts a word ends the line when no quote comes before it. The
-  words after `corepack enable` or `corepack disable` name package managers and run nothing. Its subcommand is its
-  first word not starting with `-`, skipping the value of `-C`, `--dir`, `--filter` and `-F`; an option before it
-  other than those, `-r`, `-s`, `-g`, their long forms, or one written `--name=value`, makes it unreadable: a finding.
+  line ending in `\` goes on in the next, unless the `\` is in a comment. A `#` that starts a word ends the line
+  when no quote comes before it. The words after `corepack enable` or `corepack disable` name package managers and
+  run nothing. Its subcommand is its first word not starting with `-`; an option before it other than `-s`, `-g` and
+  their long forms makes it unreadable, and an option that picks another package of the workspace (`-C`, `--dir`,
+  `--filter`, `-F`, `-r`, `-w`, `--workspace`, `--prefix`, `--cwd`, also written `--name=value`) is a finding
+  anywhere in the command: the scan reads the root package manifest only.
 - **An install** is a step that may fetch packages: every package-manager command except those known to fetch
   nothing, and the `pnpm/action-setup` action. Known to fetch nothing: the subcommands `run`, `exec` (pnpm), `test`,
   `licenses`, `publish`, `pack`, `why`, `list`, `ls`, `audit` (without `fix` or `--fix`), `view`, `help`, `store
@@ -46,7 +48,9 @@
   and yarn), and `corepack enable` or `disable`. So an install the scan does not know (`pnpm update`, `pnpm fetch`,
   `npm install-test`, a missing subcommand, one holding `$`) is a finding, never an unread pass; so is any use of an
   installer of another ecosystem (`go`, `uv`, `uvx`, `pip`, `pip3`, `pipx`, `cargo`, `gem`, `bun`, `bunx`, `deno`,
-  `brew`, `apt`, `apt-get`), any `${{` in `run:` text, and a step's `shell:` other than `bash` or `sh`. **A tool
+  `brew`, `apt`, `apt-get`), any `${{` in `run:` text, a step's `shell:` other than `bash` or `sh`, and a
+  package-manager setting by environment (an `npm_config_` or `pnpm_config_` name in `run:` text or in a workflow's,
+  job's or step's `env:`) or a written `.npmrc`. **A tool
   install** is `install`, `i` or `add` with `--global` or `-g` (not yarn), `pnpm dlx`, `yarn dlx`, `npx`, `pnpx`,
   `pnx`, `npm exec`, `corepack prepare` or the `pnpm/action-setup` action (which installs pnpm itself). Its packages
   are the values of `--package` or `-p` or, with none, its first word after the subcommand not starting with `-`
@@ -209,14 +213,17 @@ install MUST name an exact version.
   | `pnpm install --frozen-lockfile --config.lockfile=false` | finding |
   | `pnpm install --frozen-lockfile left-pad` | finding (a package named) |
   | `npm --prefix test install` | finding (an option before the subcommand that the scan does not read) |
-  | `pnpm --dir test install` | finding (an install, not `test`) |
-  | `pnpm --filter app gate` | passes (a script of the package manifest) |
+  | `pnpm --dir test install` | finding (another package of the workspace) |
+  | `pnpm --filter app gate` | finding (another package's script, not read) |
   | `npm audit fix` | finding |
   | `npx pnpm@11.6.2 add left-pad` | finding (the pinned pnpm runs an install) |
   | `corepack enable pnpm` | passes (not an install) |
   | `go install example.com/tool@latest` | finding (an installer of another ecosystem) |
   | `yarnpkg add left-pad` | finding |
   | `pnpm install # --frozen-lockfile` | finding (the flag is a comment) |
+  | `echo setup # note \` then `pnpm add left-pad` on the next line | finding (a comment does not continue) |
+  | `npm_config_lockfile=false pnpm install --frozen-lockfile` | finding |
+  | a step with `env: {npm_config_lockfile: "false"}` | finding |
   | `pnpm ${{ inputs.cmd }}` | finding |
   | `pnpm update` where the package manifest has a script `update` | finding (the built-in runs) |
   | a package manifest script `lint: npx publint` | finding |

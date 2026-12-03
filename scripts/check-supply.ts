@@ -12,7 +12,7 @@
 // reusable workflow's jobs declare are judged in its own file. SUP-05 reads `run:` text as the spec's Conventions
 // define a package-manager command, failing closed (an unknown subcommand is a finding), and the root package
 // manifest's scripts and packageManager the same way; without the manifest, `pnpm <script>` is a finding. A heredoc, a
-// called script file, `eval`, a command name held in a variable (`$PM install`), a job's `defaults.run.shell` and a
+// called script file, `eval`, a command name held in a variable (`$PM install`), the manifests of the workspace's other packages, a job's `defaults.run.shell` and a
 // third-party action that installs (other than pnpm/action-setup) are not read so.
 //   node scripts/check-supply.ts [--root <dir>]
 // Exit codes (docs/engineering/gates.md, G1): 0 pass, 1 finding, 2 usage or crash, 3 could not check.
@@ -158,16 +158,13 @@ const BUILTIN = new Set(
     " ",
   ),
 );
-const VALUED = new Set(["-C", "--dir", "--filter", "-F"]);
+/** Options that pick another package of the workspace, whose manifest the scan does not read: a finding. */
+const WORKSPACE =
+  /^(?:-C|--dir|--filter|-F|-r|--recursive|-w|--workspace-root|--workspace|--prefix|--cwd)(?:=|$)/;
 /** Options without a value the scan reads before a subcommand; any other one makes the subcommand unreadable. */
-const BEFORE = new Set([
-  "-r",
-  "--recursive",
-  "-s",
-  "--silent",
-  "-g",
-  "--global",
-]);
+const BEFORE = new Set(["-s", "--silent", "-g", "--global"]);
+/** A package-manager setting by environment, or a written settings file: it can undo a frozen install. */
+const CONFIG = /^p?npm_config_/i;
 const EXACT = /^\d+\.\d+\.\d+$/;
 const EXACT_PACKAGE = /^(?:@[^/@\s]+\/)?[^@\s/]+@\d+\.\d+\.\d+$/;
 const EXACT_PNPM = /^pnpm@\d+\.\d+\.\d+(?:\+sha\d+\.[0-9a-f]+)?$/;
@@ -199,10 +196,19 @@ function uncomment(line: string): string {
 
 /** The package-manager commands of shell text, each as its words from the package-manager name on. */
 function commands(text: string): string[][] {
-  return text
-    .replace(/\\\r?\n/g, " ")
-    .split(/\r?\n/)
-    .flatMap((line) => uncomment(line).split(/&&|\|\||[;|&]/))
+  // a trailing \ continues a line, but not one that ends in a comment (the shell ends a comment at the newline)
+  const lines: string[] = [];
+  let carry = "";
+  for (const raw of text.split(/\r?\n/)) {
+    const line = uncomment(raw);
+    if (line === raw && line.endsWith("\\")) carry += `${line.slice(0, -1)} `;
+    else {
+      lines.push(carry + line);
+      carry = "";
+    }
+  }
+  return [...lines, carry]
+    .flatMap((line) => line.split(/&&|\|\||[;|&]/))
     .flatMap((segment) => {
       const words = segment.split(/[\s()`"']+|\$\(/).filter(Boolean);
       const found: string[][] = [];
@@ -221,17 +227,12 @@ function commands(text: string): string[][] {
 
 /** The index in `rest` of a command's subcommand; -1 when there is none, -2 when an unknown option comes first. */
 function subcommandAt(rest: string[]): number {
-  for (let i = 0; i < rest.length; i++) {
-    const w = rest[i];
-    if (VALUED.has(w)) i++;
-    else if (!w.startsWith("-")) return i;
-    else if (!BEFORE.has(w) && !w.includes("=")) return -2;
+  for (const [i, w] of rest.entries()) {
+    if (!w.startsWith("-")) return i;
+    if (!BEFORE.has(w)) return -2;
   }
   return -1;
 }
-/** The words that are not options nor the value of a `VALUED` option. */
-const plain = (words: string[]): string[] =>
-  words.filter((w, i) => !w.startsWith("-") && !VALUED.has(words[i - 1]));
 
 /** A tool install's packages: the `--package`/`-p` values, else its first (`first`) or every word not an option. */
 function packages(args: string[], first: boolean): string[] {
@@ -282,7 +283,7 @@ function fetchesNothing(pm: string, sub: string, after: string[]): boolean {
 /** A frozen dependency install: `--frozen-lockfile`, no other lockfile or config option, and no package named. */
 const frozen = (rest: string[], at: number): boolean =>
   rest.includes("--frozen-lockfile") &&
-  !plain(rest.slice(at + 1)).length &&
+  !rest.slice(at + 1).some((w) => !w.startsWith("-")) &&
   rest.every(
     (f) =>
       f === "--frozen-lockfile" ||
@@ -313,14 +314,21 @@ function installKind(
     : null;
 }
 
+/** Why a command cannot be judged: another ecosystem's installer, or another package of the workspace. */
+function unreadable(pm: string, rest: string[]): string | null {
+  if (OTHER.has(pm))
+    return "an installer of another ecosystem, which the scan does not judge";
+  return rest.some((w) => WORKSPACE.test(w))
+    ? "it picks another package of the workspace, which the scan does not read"
+    : null;
+}
+
 /** SUP-05: why one package-manager command is not a frozen dependency install or a pinned tool install, or null. */
 function commandProblem(words: string[], m: Manifest): string | null {
   const [pm, ...rest] = words;
   const say = (why: string | null) => why && `"${words.join(" ")}": ${why}`;
-  if (OTHER.has(pm))
-    return say(
-      "an installer of another ecosystem, which the scan does not judge",
-    );
+  const unread = unreadable(pm, rest);
+  if (unread) return say(unread);
   const dollar = rest.some((w) => w.includes("$"));
   if (pm === "npx" || pm === "pnpx" || pm === "pnx")
     return say(dollar ? DOLLAR : runnerProblem(rest, m));
@@ -382,6 +390,8 @@ function runProblems(s: Map_, m: Manifest): string[] {
     found.push(
       `shell ${JSON.stringify(s.shell)}, which the scan does not read`,
     );
+  if (/\bp?npm_config_\w*=|\.npmrc\b/i.test(s.run))
+    found.push("a package-manager setting set or written in run text");
   if (s.run.includes("${{"))
     found.push("an expression in run text cannot be read");
   for (const c of commands(s.run)) {
@@ -391,12 +401,23 @@ function runProblems(s: Map_, m: Manifest): string[] {
   return found;
 }
 
+/** SUP-05: a package-manager setting in an `env:` mapping (of a workflow, a job or a step). */
+const envProblems = (env: unknown): string[] =>
+  isMap(env)
+    ? Object.keys(env)
+        .filter((k) => CONFIG.test(k))
+        .map((k) => `env ${k} sets the package manager`)
+    : [];
+
 /** SUP-05: the install problems of a list of steps, each with where it is. */
 function installProblems(steps: unknown, where: string, m: Manifest): string[] {
   if (!Array.isArray(steps)) return [];
   return steps.flatMap((s: unknown, i) => {
     if (!isMap(s)) return [];
-    const found = "run" in s ? runProblems(s, m) : [];
+    const found = [
+      ...("run" in s ? runProblems(s, m) : []),
+      ...envProblems(s.env),
+    ];
     if (
       typeof s.uses === "string" &&
       /^pnpm\/action-setup(?:@|$)/i.test(s.uses)
@@ -454,6 +475,7 @@ function workflow(
     }
     out.push(...stepProblems(job.steps, at, files));
     sup05.push(...installProblems(job.steps, at, scripts));
+    sup05.push(...envProblems(job.env).map((p) => at + p));
     sup03.push(
       ...permissionProblems(job.permissions, base, id).map((m) => at + m),
     );
@@ -464,7 +486,7 @@ function workflow(
     ),
     ...out.map(as("SUP-01")),
     ...sup03.map(as("SUP-03")),
-    ...sup05.map(as("SUP-05")),
+    ...[...envProblems(doc.env), ...sup05].map(as("SUP-05")),
   ];
 }
 
@@ -792,13 +814,27 @@ const SUP05_ROWS: [string, boolean, (string | Planted)?][] = [
   ["pnpm install --frozen-lockfile left-pad", true],
   ["npm --prefix test install", true],
   ["pnpm --dir test install", true],
-  ["pnpm --filter app gate", false],
+  ["pnpm --filter app gate", true],
   ["npm audit fix", true],
   ["npx pnpm@11.6.2 add left-pad", true],
   ["corepack enable pnpm", false],
   ["go install example.com/tool@latest", true],
   ["yarnpkg add left-pad", true],
   ["pnpm install # --frozen-lockfile", true],
+  [
+    "echo setup # note \\ then pnpm add left-pad on the next line",
+    true,
+    "echo setup # note \\\npnpm add left-pad",
+  ],
+  ["npm_config_lockfile=false pnpm install --frozen-lockfile", true],
+  [
+    'a step with env: {npm_config_lockfile: "false"}',
+    true,
+    steps({
+      run: "pnpm install --frozen-lockfile",
+      env: { npm_config_lockfile: "false" },
+    }),
+  ],
   ["pnpm ${{ inputs.cmd }}", true],
   [
     "pnpm update where the package manifest has a script update",
