@@ -506,9 +506,10 @@ to the helper as the answer of its first request, MUST give the result its row s
   commit `49afc7122650a4629018e67a489aa2d21c91a21b` (its pull request #382), sha256
   `bbf66c48e87fe958786f52cf5755a03a0e133ef218f690a488e34b762055537b`. The test fails when the file's checksum is not
   the pin's, when the set's `requests.sha256` is not the checksum of CONN-37's file (the requests changed, so the
-  set must be answered again), or when its states, refusals or statuses are not those of the table. The pin is a full commit
-  hash, moved on purpose only, never a branch: a new set is copied from a new pin, which this statement and the test
-  then name. When datatables-backend tags v1.0.0 with this file unchanged, the pin moves to that release.
+  set must be answered again), or when its states, refusals or statuses are not those of the table. The pin is a
+  full commit hash, moved on purpose only, never a branch: a new set is copied from a new pin, which this statement
+  and the test then name. When datatables-backend tags v1.0.0 with this file unchanged, the pin moves to that
+  release.
 - Reason: the answer mapper is proven against what a real backend sends for the requests the helper really sends
   (CONN-37), so a change of the wire on either side fails a test in both repositories (PRD-B20).
 - Layer: component.
