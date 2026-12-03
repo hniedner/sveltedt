@@ -1,4 +1,4 @@
-// Tests for check-supply.ts (SUP-01 to SUP-03). analyse() is a pure function of a map of paths to text, so the forms
+// Tests for check-supply.ts (SUP-01 to SUP-03 and SUP-05). analyse() is a pure function of a map of paths to text, so the forms
 // are called directly; the step's exit codes are run through check() on fixture git repositories. The messages are not
 // asserted (wording is the script's); the id, the file and the exit code are.
 import assert from "node:assert/strict";
@@ -23,6 +23,7 @@ const DIGEST =
   "sha256:1507cbfc550a63a6b7396791ca4f00df17beb56342d2447b3f106c306f525579";
 const PINNED = `actions/checkout@${SHA}`;
 const WF = ".github/workflows";
+const SETUP = `pnpm/action-setup@${SHA}`;
 
 /** A workflow file as text; JSON is YAML, so the nesting needs no indentation. */
 const doc = (jobs: object, permissions: unknown = {}): string =>
@@ -66,6 +67,8 @@ const BASE: Files = new Map([
       deploy: job({ "id-token": "write", pages: "write" }),
     }),
   ],
+  // the package manifest, read for its script names only (`pnpm gate`)
+  ["package.json", JSON.stringify({ scripts: { gate: "true" } })],
 ]);
 const withFile = (path: string, text: string): Files =>
   new Map(BASE).set(path, text);
@@ -79,7 +82,7 @@ const CI = { static: job({ contents: "read" }) };
 const findings = (files: Files, id?: string) =>
   analyse(files).findings.filter((f) => id === undefined || f.id === id);
 
-test("the clean base reads its four workflows and has no finding", () => {
+test("the clean base reads its five workflows and has no finding", () => {
   const r = analyse(BASE);
   assert.deepEqual(r.findings, []);
   assert.deepEqual(r.unreadable, []);
@@ -140,6 +143,160 @@ test("SUP-03: the row table holds the statement's rows and results", () => {
     ["SUP-03", "write-all in ci.yml static", true],
   ]);
 });
+// ---- SUP-05: the spec rows, typed once here; the table test and the direct tests below both use them
+type Step = { run: string } | { setup: Record<string, unknown> | undefined };
+/** One row of SUP-05: its label (the Step cell without backticks), the step it plants and the stated result. */
+const SUP05: [label: string, step: Step, found: boolean][] = [
+  [
+    "pnpm install --frozen-lockfile",
+    { run: "pnpm install --frozen-lockfile" },
+    false,
+  ],
+  ["pnpm install", { run: "pnpm install" }, true],
+  [
+    "pnpm install --no-frozen-lockfile",
+    { run: "pnpm install --no-frozen-lockfile" },
+    true,
+  ],
+  [
+    "pnpm install --lockfile-only",
+    { run: "pnpm install --lockfile-only" },
+    true,
+  ],
+  [
+    "pnpm install --frozen-lockfile=false",
+    { run: "pnpm install --frozen-lockfile=false" },
+    true,
+  ],
+  [
+    "pnpm install --frozen-lockfile $FLAGS",
+    { run: "pnpm install --frozen-lockfile $FLAGS" },
+    true,
+  ],
+  ["pnpm -C site install", { run: "pnpm -C site install" }, true],
+  [
+    "pnpm/action-setup with run_install: true",
+    { setup: { run_install: true } },
+    true,
+  ],
+  ["pnpm i", { run: "pnpm i" }, true],
+  ["pnpm add left-pad", { run: "pnpm add left-pad" }, true],
+  [
+    "pnpm add left-pad@1.3.0 (a dependency install, even at an exact version)",
+    { run: "pnpm add left-pad@1.3.0" },
+    true,
+  ],
+  ["pnpm/action-setup with version: 10", { setup: { version: 10 } }, true],
+  [
+    "pnpm/action-setup with no version (it reads the exact packageManager of package.json)",
+    { setup: undefined },
+    false,
+  ],
+  [
+    "curl -fsSL -o x.tgz <url> then sha256sum -c (a checksum-pinned download)",
+    {
+      run: "curl -fsSL -o x.tgz https://example.test/x.tgz\nsha256sum -c x.tgz.sha256",
+    },
+    false,
+  ],
+  ["npm install", { run: "npm install" }, true],
+  ["npm ci", { run: "npm ci" }, true],
+  ["yarn install", { run: "yarn install" }, true],
+  [
+    "npm install --global npm@11.6.2 (a tool at a pinned version, not a dependency)",
+    { run: "npm install --global npm@11.6.2" },
+    false,
+  ],
+  [
+    "npm install --global npm@latest",
+    { run: "npm install --global npm@latest" },
+    true,
+  ],
+  [
+    "npm install --global npm@^11",
+    { run: "npm install --global npm@^11" },
+    true,
+  ],
+  ["pnpm dlx publint@0.3.12", { run: "pnpm dlx publint@0.3.12" }, false],
+  ["npx publint@0.3.12", { run: "npx publint@0.3.12" }, false],
+  [
+    "npx -p publint@0.3.12 publint",
+    { run: "npx -p publint@0.3.12 publint" },
+    false,
+  ],
+  ["pnpm dlx publint", { run: "pnpm dlx publint" }, true],
+  ["npx publint", { run: "npx publint" }, true],
+  [
+    "npx -p publint publint@0.3.12",
+    { run: "npx -p publint publint@0.3.12" },
+    true,
+  ],
+  ["npm exec publint", { run: "npm exec publint" }, true],
+  [
+    "corepack prepare pnpm@11.6.2 --activate",
+    { run: "corepack prepare pnpm@11.6.2 --activate" },
+    false,
+  ],
+  [
+    "corepack prepare pnpm@latest --activate",
+    { run: "corepack prepare pnpm@latest --activate" },
+    true,
+  ],
+  ["echo ready && sudo npm ci", { run: "echo ready && sudo npm ci" }, true],
+  ["pnpm update", { run: "pnpm update" }, true],
+  ["pnpm $CMD", { run: "pnpm $CMD" }, true],
+  ["npm publish", { run: "npm publish" }, false],
+  ["pnpm gate", { run: "pnpm gate" }, false],
+  ["pnpm run build", { run: "pnpm run build" }, false],
+  ["pnpm exec playwright test", { run: "pnpm exec playwright test" }, false],
+  ["corepack enable", { run: "corepack enable" }, false],
+  [
+    `test "$(pnpm licenses list --json | jq 'has("Unknown")')" = false`,
+    {
+      run: `test "$(pnpm licenses list --json | jq 'has("Unknown")')" = false`,
+    },
+    false,
+  ],
+];
+/** ci.yml with one extra job `canary` holding the step, alone or inside a multi-line run. */
+const sup05Files = (step: Step, multi: boolean): Files =>
+  ciWith({
+    ...CI,
+    canary: job({}, [
+      { uses: PINNED },
+      "run" in step
+        ? {
+            run: multi ? `echo before\n${step.run}\necho after` : step.run,
+          }
+        : {
+            uses: SETUP,
+            ...(step.setup ? { with: step.setup } : {}),
+          },
+    ]),
+  });
+test("SUP-05: the row table holds the statement's rows and results", () => {
+  assert.deepEqual(
+    table("SUP-05"),
+    SUP05.flatMap(([label, step, found]) =>
+      "run" in step
+        ? [
+            ["SUP-05", label, found],
+            ["SUP-05", `${label} (in a multi-line run)`, found],
+          ]
+        : [["SUP-05", label, found]],
+    ),
+  );
+});
+for (const [label, step, found] of SUP05)
+  for (const multi of "run" in step ? [false, true] : [false])
+    test(`SUP-05 direct: ${label}${multi ? " (in a multi-line run)" : ""} is ${found ? "a finding" : "not a finding"}`, () => {
+      const files = sup05Files(step, multi);
+      assert.deepEqual(analyse(files).unreadable, []);
+      const hit = findings(files, "SUP-05");
+      assert.equal(hit.length > 0, found, JSON.stringify(hit));
+      if (found) assert.ok(hit.every((f) => f.file === `${WF}/ci.yml`));
+    });
+
 for (const r of ROWS)
   test(`${r.id} row: ${r.row} is ${r.found ? "a finding" : "not a finding"}`, () => {
     const got = analyse(r.plant(BASE));
@@ -421,6 +578,7 @@ test("SUP-03: every scope of the table is a finding in every job of the base exc
     issues: ["mutation.yml survivors"],
   };
   for (const [path, text] of BASE) {
+    if (!path.startsWith(WF)) continue;
     const file = path.slice(path.lastIndexOf("/") + 1);
     const jobs = (JSON.parse(text) as { jobs: Record<string, object> }).jobs;
     for (const id of Object.keys(jobs))
@@ -593,6 +751,59 @@ test("SUP-01: a pinned uses with a version comment after it passes", () => {
   assert.deepEqual(analyse(files).findings, []);
 });
 
+// ---- SUP-05 beyond the rows: the forms the Conventions define
+const runCi = (run: string): Files =>
+  ciWith({ ...CI, canary: job({}, [{ uses: PINNED }, { run }]) });
+probe(
+  "SUP-05",
+  "a run line continued with a trailing backslash",
+  runCi("pnpm \\\n  install"),
+);
+probe(
+  "SUP-05",
+  "an install after a variable assignment",
+  runCi("VAR=1 pnpm i"),
+);
+probe(
+  "SUP-05",
+  "an install in $( ) inside a quoted command",
+  runCi('echo "$(npm ci)"'),
+);
+probe("SUP-05", "an unknown subcommand (pnpm fetch)", runCi("pnpm fetch"));
+probe("SUP-05", "a bare yarn", runCi("yarn"));
+probe(
+  "SUP-05",
+  "an unfrozen install after a frozen one on the same line",
+  runCi("pnpm install --frozen-lockfile && pnpm install"),
+);
+probe(
+  "SUP-05",
+  "pnpm i in a composite action",
+  withFile(
+    ".github/actions/x/action.yml",
+    action([{ run: "pnpm i", shell: "bash" }]),
+  ),
+  ".github/actions/x/action.yml",
+);
+test("SUP-05: a frozen install in a composite action, a frozen install followed by another command, and pnpm/action-setup at an exact version pass", () => {
+  const composite = withFile(
+    ".github/actions/x/action.yml",
+    action([{ run: "pnpm install --frozen-lockfile", shell: "bash" }]),
+  );
+  assert.deepEqual(findings(composite, "SUP-05"), []);
+  assert.deepEqual(
+    findings(
+      runCi("pnpm install --frozen-lockfile && pnpm run build"),
+      "SUP-05",
+    ),
+    [],
+  );
+  assert.deepEqual(
+    findings(sup05Files({ setup: { version: "11.6.2" } }, false), "SUP-05"),
+    [],
+  );
+});
+
 // ---- the step over a repository: a fixture is a git repository holding the files the step reads
 const tmp = mkdtempSync(join(tmpdir(), "check-supply-"));
 after(() => rmSync(tmp, { recursive: true, force: true }));
@@ -678,6 +889,11 @@ test("check: a real violation is a finding naming the id and the file", () => {
   assert.equal(r.code, 1);
   assert.match(r.details.join("\n"), /SUP-01 \.github\/workflows\/ci\.yml/);
 });
+test("check: an unfrozen install is a finding naming SUP-05 and the file", () => {
+  const r = check(fixture(runCi("pnpm install")));
+  assert.equal(r.code, 1);
+  assert.match(r.details.join("\n"), /SUP-05 \.github\/workflows\/ci\.yml/);
+});
 test("check: a row that misses its stated result is could not check, and names the row", () => {
   const r = check(fixture(BASE), [MISSES]);
   assert.equal(r.code, 3);
@@ -707,7 +923,7 @@ test("check: the script run from the command line exits 1 on a finding and 0 whe
 });
 
 // ---- the repository's own files
-test("SUP-01 to SUP-03: the repository's own workflows and actions pass", () => {
+test("SUP-01 to SUP-03 and SUP-05: the repository's own workflows and actions pass", () => {
   const r = check(join(HERE, ".."));
   assert.equal(r.code, 0, [r.summary, ...r.details].join("\n"));
 });

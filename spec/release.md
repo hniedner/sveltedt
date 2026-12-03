@@ -15,7 +15,7 @@
   (or an example table: the test runs every row), the reason, the test layer and a `Traces:` line naming the
   requirements of `docs/PRD.md` it serves. It says what happens, never how. Each test carries its statement's id.
 - **Before its test.** A statement may land before the test that proves it; what an untested statement blocks is
-  the method's rule (section 2, step 7). SUP-01 to SUP-04 are checked by the gate (steps `supply` and
+  the method's rule (section 2, step 7). SUP-01 to SUP-05 are checked by the gate (steps `supply` and
   `dependencies`); SUP-03's rows for the release workflow's jobs hold from the start and are first exercised when
   `release.yml` exists. The other checks of this part are built in a later step.
 - **Test layers.**
@@ -32,12 +32,23 @@
 - **The package manifest** is the `package.json` whose `name` is `@hniedner/sveltedt`; **the lockfile** is
   `pnpm-lock.yaml` at the repository root; **the package manager's settings** are `pnpm-workspace.yaml` at the root.
 - **Exact version.** A version written as three numbers, `11.6.2`; `11`, `^11`, `~11.6` and `latest` are not exact.
-- **An install** is a step that fetches packages: a package-manager command `install`, `i`, `add`, `ci`, `dlx`,
-  `npx` or `corepack prepare`, or the `pnpm/action-setup` action. **A tool install** is one with `--global`, `pnpm
-  dlx`, `npx`, `corepack prepare` or the `pnpm/action-setup` action (which installs pnpm itself); the action's
-  `run_install: true` and every other install are dependency installs. Commands that fetch nothing (`pnpm run`,
-  `pnpm exec`, `pnpm gate`, `corepack enable`, `npm publish`) and a download pinned by a checksum (`curl` and
-  `sha256sum`) are not installs.
+- **A package-manager command** starts at a word `pnpm`, `pn`, `pnpx`, `pnx`, `npm`, `npx`, `yarn` or `corepack`
+  anywhere in a line of a `run:` block (also after `sudo`, `env`, `$(` or a variable assignment) and ends at the line's
+  end or its next `&&`, `||`, `;`, `|` or `&`; a line ending in `\` goes on in the next. Its subcommand is its first
+  word not starting with `-`, skipping the value of `-C`, `--dir`, `--filter` and `-F`.
+- **An install** is a step that may fetch packages: every package-manager command except those known to fetch
+  nothing, and the `pnpm/action-setup` action. Known to fetch nothing: the subcommands `run`, `exec` (pnpm), `test`,
+  `licenses`, `publish`, `pack`, `why`, `list`, `ls`, `audit`, `view`, `help`, `store path`, `config get`, a script
+  name of the package manifest (pnpm and yarn), and `corepack enable`. So an install the scan does not know (`pnpm
+  update`, `pnpm fetch`, `npm install-test`, a missing subcommand, one holding `$`) is a finding, never an unread
+  pass. **A tool install** is `install`, `i` or `add` with `--global` or `-g`, `pnpm dlx`, `yarn dlx`, `npx`, `pnpx`,
+  `pnx`, `npm exec`, `corepack prepare` or the `pnpm/action-setup` action (which installs pnpm itself). Its packages
+  are the values of `--package` or `-p` or, with none, its first word after the subcommand not starting with `-`
+  (`dlx`, `npx`, `pnpx`, `pnx`, `npm exec`), or every such word (the others). The action's `run_install: true` and
+  every other install are dependency installs; only `pnpm install` and `pnpm i` can be frozen. A word holding `$` in an
+  install is a finding: its value cannot be read. A download pinned by a checksum (`curl` and `sha256sum`) is not an
+  install. Stated limits: a heredoc, a called script file, `eval`, and a step's `shell:` other than the default are
+  not read as above.
 - **Data.** Example values are synthetic.
 - **Ids.** A statement keeps its id while its meaning stays. A new behaviour takes the next free number in its group.
   A requirement id from `docs/PRD.md` is written `PRD-S5`.
@@ -156,6 +167,9 @@ install MUST name an exact version.
   | `pnpm install` | finding |
   | `pnpm install --no-frozen-lockfile` | finding |
   | `pnpm install --lockfile-only` | finding |
+  | `pnpm install --frozen-lockfile=false` | finding |
+  | `pnpm install --frozen-lockfile $FLAGS` | finding (`$FLAGS` cannot be read) |
+  | `pnpm -C site install` | finding |
   | `pnpm/action-setup` with `run_install: true` | finding |
   | `pnpm i` | finding |
   | `pnpm add left-pad` | finding |
@@ -169,10 +183,24 @@ install MUST name an exact version.
   | `npm install --global npm@11.6.2` (a tool at a pinned version, not a dependency) | passes |
   | `npm install --global npm@latest` | finding |
   | `npm install --global npm@^11` | finding |
-  | `pnpm dlx publint@0.3.12` or `npx publint@0.3.12` | passes |
-  | `pnpm dlx publint` or `npx publint` | finding |
+  | `pnpm dlx publint@0.3.12` | passes |
+  | `npx publint@0.3.12` | passes |
+  | `npx -p publint@0.3.12 publint` | passes |
+  | `pnpm dlx publint` | finding |
+  | `npx publint` | finding |
+  | `npx -p publint publint@0.3.12` | finding (the package is `publint`, unversioned) |
+  | `npm exec publint` | finding |
+  | `corepack prepare pnpm@11.6.2 --activate` | passes |
+  | `corepack prepare pnpm@latest --activate` | finding |
+  | `echo ready && sudo npm ci` | finding |
+  | `pnpm update` | finding (not known to fetch nothing) |
+  | `pnpm $CMD` | finding |
   | `npm publish` | passes (not an install) |
-  | `pnpm gate`, `pnpm run build`, `pnpm exec playwright test`, `corepack enable` | passes (not installs) |
+  | `pnpm gate` | passes (a script of the package manifest) |
+  | `pnpm run build` | passes (not an install) |
+  | `pnpm exec playwright test` | passes (not an install) |
+  | `corepack enable` | passes (not an install) |
+  | `test "$(pnpm licenses list --json \| jq 'has("Unknown")')" = false` | passes (not an install) |
 
 - Reason: development dependencies stay locked (PRD-S5): an install that may rewrite the lockfile, or a tool at a
   floating version, can pull code nobody reviewed.
