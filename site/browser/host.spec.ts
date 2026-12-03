@@ -283,13 +283,14 @@ test.describe("PAGE-36", () => {
         },
         1,
       );
-      // Every engine holds a select's line-height at normal, and WebKit its padding at 0 and its corners at 5px,
-      // whatever a stylesheet says (MEASURED 2026-12-03); its font family, font size and colour are the parent's
+      // Every engine holds a select's line-height at normal, and WebKit on macOS its padding at 0 and its corners at
+      // 5px, whatever a stylesheet says (MEASURED 2026-12-03; WebKit on Linux, CI's, keeps them); its font family, font
+      // size and colour are the parent's
       await expectEach(
         pager.getByRole("combobox"),
         {
           ...control("inline-block", "auto"),
-          ...(browserName === "webkit"
+          ...(browserName === "webkit" && process.platform === "darwin"
             ? {
                 ...sides("padding-*", ["0px"]),
                 ...Object.fromEntries(

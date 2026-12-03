@@ -2586,11 +2586,11 @@ the computed value that the literal table of its test states.
   | each button of the pager and its page-size `select` | THEME-10's properties of the region, `appearance`, `border-*-color`, `border-*-radius` and `background-color` |
   | the current page's button (`aria-current="page"`) | the same, and `font-weight` |
   | every element above but the page-size `select`, and the element that holds the information line (PAGE-37) | `font-family`, `font-size`, `line-height` and `color` equal those of its parent element |
-  | the page-size `select` | `font-family`, `font-size` and `color` equal those of its parent element; `line-height` is `normal`; in WebKit, padding 0 and `border-*-radius` 5px |
+  | the page-size `select` | `font-family`, `font-size` and `color` equal those of its parent element; `line-height` is `normal`; in WebKit on macOS, padding 0 and `border-*-radius` 5px |
 
   The page-size `select` keeps the engine's own look (`appearance: auto`, its arrow), and every engine then holds its
-  `line-height` at `normal` and WebKit its padding at 0 and its corners at 5px, whatever a stylesheet says (MEASURED
-  2026-12-03); the select's row states this.
+  `line-height` at `normal`, and WebKit on macOS its padding at 0 and its corners at 5px, whatever a stylesheet says
+  (MEASURED 2026-12-03; WebKit on Linux, which CI runs, keeps the stylesheet's); the select's row states this.
 - Reason: the pager must look the same whatever the application loaded first, as THEME-10 states for the table
   (PRD-T11 (a)).
 - Layer: real browser (Chromium, Firefox, WebKit).
