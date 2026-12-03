@@ -741,6 +741,9 @@ const SUP07: [label: string, found: boolean][] = [
   ["the npm entry with target-branch: next", true],
   ['the npm entry with an ignore entry dependency-name: "*"', true],
   ['the npm entry with directories: ["/*"] only', true],
+  ["the npm entry with an ignore entry dependency-name: vite", true],
+  ['an npm cooldown of default-days: 7 and exclude: ["*"]', true],
+  ["a further npm entry for /site without cooldown", true],
 ];
 test("SUP-07: the row table holds the statement's rows and results", () => {
   assert.deepEqual(
@@ -861,21 +864,20 @@ test("SUP-07: GitHub Actions reads default-days only; a cooldown without it, or 
       JSON.stringify(bad),
     );
 });
-test("SUP-07: an ignore entry holds only a dependency-name without a star; open-pull-requests-limit is at least 1", () => {
+test("SUP-07: the only ignore is svelte in the npm entry for /consumer alone; open-pull-requests-limit is at least 1", () => {
+  const ignore = (name: string) => ({ ignore: [{ "dependency-name": name }] });
+  const consumerWith = (o: object) =>
+    withDependabot([npm("/"), gha("/"), npm("/consumer", o)]);
+  assert.deepEqual(analyse(consumerWith(ignore("svelte"))).findings, []);
   const npmWith = (o: object) =>
     withDependabot([npm("/", o), gha("/"), npm("/consumer")]);
-  assert.deepEqual(
-    findings(npmWith({ ignore: [{ "dependency-name": "svelte" }] }), "SUP-07"),
-    [],
-  );
   assert.deepEqual(
     findings(npmWith({ "open-pull-requests-limit": 1 }), "SUP-07"),
     [],
   );
   for (const bad of [
-    { ignore: [{ "dependency-name": "svelte", versions: ["6.x"] }] },
-    { ignore: [{ "dependency-name": "sv*" }] },
-    { ignore: [{ "update-types": ["version-update:semver-major"] }] },
+    ignore("svelte"),
+    ignore(""),
     { "open-pull-requests-limit": -1 },
     { "open-pull-requests-limit": "5" },
   ])
@@ -883,6 +885,124 @@ test("SUP-07: an ignore entry holds only a dependency-name without a star; open-
       findings(npmWith(bad), "SUP-07").length,
       1,
       JSON.stringify(bad),
+    );
+  for (const bad of [
+    ignore("vite"),
+    { ignore: [{ "dependency-name": "svelte", versions: ["6.x"] }] },
+    { ignore: [{ "update-types": ["version-update:semver-major"] }] },
+    { ignore: "svelte" },
+  ])
+    assert.deepEqual(
+      where(consumerWith(bad), "SUP-09"),
+      [`SUP-09 ${DEPENDABOT}`],
+      JSON.stringify(bad),
+    );
+  // the folder must be /consumer alone: an entry also covering / may not ignore svelte
+  assert.equal(
+    findings(
+      withDependabot([
+        npm("/", {
+          directory: undefined,
+          directories: ["/", "/consumer"],
+          ...ignore("svelte"),
+        }),
+        gha("/"),
+      ]),
+    ).length,
+    2,
+  );
+});
+test("SUP-07: every key outside the allow-list is a finding, and each allowed key passes", () => {
+  for (const key of [
+    "allow",
+    "versioning-strategy",
+    "registries",
+    "labels",
+    "rebase-strategy",
+    "insecure-external-code-execution",
+  ])
+    assert.deepEqual(
+      where(
+        withDependabot([npm("/", { [key]: "x" }), gha("/"), npm("/consumer")]),
+        "SUP-07",
+      ),
+      [`SUP-07 ${DEPENDABOT}`],
+      key,
+    );
+  const all = npm("/consumer", {
+    "commit-message": { prefix: "build" },
+    ignore: [{ "dependency-name": "svelte" }],
+    "open-pull-requests-limit": 5,
+  });
+  assert.deepEqual(
+    analyse(withDependabot([npm("/"), gha("/"), all])).findings,
+    [],
+  );
+});
+test("SUP-07: every entry is judged, not only those covering a required folder; one covering two folders is judged under both ids", () => {
+  const clean = [npm("/"), gha("/"), npm("/consumer")];
+  for (const extra of [
+    npm("/site", { cooldown: undefined }),
+    gha("/site", { "target-branch": "x" }),
+    entry("docker", "/"),
+    entry("NPM", "/consumer"),
+    { directory: "/" },
+  ])
+    assert.deepEqual(
+      where(withDependabot([...clean, extra]), "SUP-07"),
+      [`SUP-07 ${DEPENDABOT}`],
+      JSON.stringify(extra),
+    );
+  assert.deepEqual(
+    where(withDependabot([...clean, npm("/site")]), "SUP-07"),
+    [],
+  );
+  const both = npm("/", {
+    directory: undefined,
+    directories: ["/", "/consumer"],
+    cooldown: undefined,
+  });
+  assert.deepEqual(
+    findings(withDependabot([both, gha("/")])).map((f) => f.id),
+    ["SUP-07", "SUP-09"],
+  );
+});
+test("SUP-07: an entry needs one directory or a non-empty list of directories, not both", () => {
+  const clean = [gha("/"), npm("/consumer")];
+  for (const bend of [
+    { directory: ["/"] },
+    { directory: 5 },
+    { directory: "" },
+    { directory: undefined, directories: "/" },
+    { directory: undefined, directories: [] },
+    { directory: undefined, directories: [1, "/"] },
+    { directories: ["/"] },
+  ])
+    assert.ok(
+      where(withDependabot([npm("/", bend), ...clean]), "SUP-07").length >= 1,
+      JSON.stringify(bend),
+    );
+});
+test("SUP-07: a tracked .github/dependabot.yaml beside the .yml is a finding on it", () => {
+  assert.deepEqual(
+    where(withFile(".github/dependabot.yaml", dependabot()), "SUP-07"),
+    ["SUP-07 .github/dependabot.yaml"],
+  );
+});
+test("SUP-07: an updates item that is not a mapping, or a file that is not safe YAML, cannot be checked", () => {
+  const entries = JSON.stringify([npm("/"), gha("/"), npm("/consumer")]);
+  for (const text of [
+    `{"version": 2, "updates": [null, ${entries.slice(1)}}`,
+    `{"version": 2, "updates": ["npm", ${entries.slice(1)}}`,
+    `version: 2\nversion: 2\nupdates: ${entries}\n`,
+    `x: &x {version: 2}\n<<: *x\nupdates: ${entries}\n`,
+    `${dependabot()}\n---\n${dependabot()}\n`,
+    `%YAML 1.1\n---\n${dependabot()}\n`,
+  ])
+    assert.deepEqual(
+      unreadableFiles(withFile(DEPENDABOT, text)),
+      [DEPENDABOT],
+      text,
     );
 });
 
@@ -1856,6 +1976,12 @@ test("check: a repository without the Dependabot file cannot be checked, and the
   );
   assert.equal(r.code, 3);
   assert.match([r.summary, ...r.details].join("\n"), /dependabot\.yml/);
+});
+test("check: SUP-09's rows plant their own consumer project, so a repository without one passes with every row found", () => {
+  const r = check(
+    fixture(new Map([...BASE].filter(([p]) => !p.startsWith("consumer/")))),
+  );
+  assert.equal(r.code, 0, r.details.join("\n"));
 });
 test("check: a Dependabot finding names SUP-07 and the file; a missing /consumer entry names SUP-09", () => {
   const root = check(fixture(withDependabot([npm("/")])));

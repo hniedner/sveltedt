@@ -44,6 +44,7 @@ import {
 } from "./supply-config.ts";
 import {
   DEPENDABOT,
+  DEPENDABOT_YAML,
   dependabotProblems,
   SUP07,
   SUP09,
@@ -745,9 +746,13 @@ function configFindings(
   findings.push(
     ...otherProblems(files).map(([file, m]) => tagged("SUP-06", file)(m)),
   );
-  const config = files.has(DEPENDABOT)
-    ? parse(files.get(DEPENDABOT) ?? "")
-    : { why: "not tracked" };
+  const configText = files.get(DEPENDABOT);
+  const config =
+    configText === undefined ? { why: "not tracked" } : parse(configText);
+  if (files.has(DEPENDABOT_YAML))
+    findings.push(
+      tagged("SUP-07", DEPENDABOT_YAML)("a second configuration, not read"),
+    );
   const consumer =
     files.has("consumer/package.json") || files.has(`consumer/${SETTINGS}`);
   const judged =
@@ -1385,7 +1390,13 @@ export function check(root: string, rows: Row<Files>[] = ROWS): Result {
   const missing: string[] = [];
   for (const f of ls.stdout
     .split("\0")
-    .filter((f) => isRead(f) || isSettingsFile(f) || f === DEPENDABOT))
+    .filter(
+      (f) =>
+        isRead(f) ||
+        isSettingsFile(f) ||
+        f === DEPENDABOT ||
+        f === DEPENDABOT_YAML,
+    ))
     try {
       files.set(f, readFileSync(join(root, f), "utf8"));
     } catch (e) {

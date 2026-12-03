@@ -70,7 +70,8 @@ updates:
       semver-major-days: 30
       semver-minor-days: 7
       semver-patch-days: 3
-    # Svelte stays at the package's peer floor (CON-16): it moves by hand with the peer range, never by Dependabot.
+    # Svelte stays at the package's peer floor (CON-16). This ignore stops its security updates too: a Svelte alert
+    # here is fixed by raising the peer floor, which moves this pin with it.
     ignore:
       - dependency-name: svelte
     groups:

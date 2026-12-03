@@ -221,7 +221,8 @@ Development dependencies on the same terms as the test toolchain.
   "feat: SSR-safe ID generation with `$props.id()` (#15185)", which the table's ids need. Amended 2026-12-02 (owner,
   #304): it is `^5.57.1`, because no CI run could hold 5.20.0 (SvelteKit 3.4.0 needs 5.57.1) and Svelte releases up to
   5.55.6 carry known SSR advisories; the consumer pins `svelte` at that floor and CON-16 keeps the two equal.
-  Dependabot's `/consumer` entry (SUP-09) therefore ignores `svelte`: it moves by hand, with the peer range.
+  Dependabot's `/consumer` entry (SUP-09) therefore ignores `svelte`, which stops its security updates there too:
+  a Svelte alert in `consumer/` is fixed by raising the peer floor, which moves the pin with it.
 
 - **@sveltejs/kit 3.4.0 and @sveltejs/adapter-node 6.0.5** (MIT, exact pins, `consumer/package.json` only; nothing
   ships): the consumer project (CON statements of `spec/package.md`) is a SvelteKit app built for Node, installed with

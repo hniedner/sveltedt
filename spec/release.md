@@ -341,15 +341,22 @@ cooldown whose every day field is at least 1, and grouped version updates.
   | the `npm` entry with `target-branch: next` | finding (a key the scan does not read) |
   | the `npm` entry with an `ignore` entry `dependency-name: "*"` | finding (every update ignored) |
   | the `npm` entry with `directories: ["/*"]` only | finding (a glob is not read as covering) |
+  | the `npm` entry with an `ignore` entry `dependency-name: vite` | finding (an ignore also stops security updates) |
+  | an `npm` cooldown of `default-days: 7` and `exclude: ["*"]` | finding (every dependency taken out of the delay) |
+  | a further `npm` entry for `/site` without `cooldown` | finding (every entry is judged) |
 
   An entry covers a folder for an ecosystem when its `package-ecosystem` is that ecosystem and its `directory`, or
-  one of its `directories`, is the folder (one trailing `/` ignored). Every covering entry is judged. Its keys may
-  only be `package-ecosystem`, `directory`, `directories`, `schedule`, `commit-message`, `cooldown`, `groups`,
-  `ignore` and `open-pull-requests-limit` (at least 1); each `ignore` entry holds only a `dependency-name` without
-  `*`. Its `cooldown` holds at least one of `default-days`, `semver-major-days`, `semver-minor-days` and
-  `semver-patch-days` (for GitHub Actions `default-days`, and only it), each a whole number of at least 1. The file
-  holds only `version: 2` and an `updates` list; another key is a finding. A missing or unreadable file, or one
-  without `version: 2` or an `updates` list, is "could not check".
+  one of its `directories`, is the folder (one trailing `/` ignored). Every entry is judged, under the statement of
+  each required folder it covers (SUP-07 when it covers none). Its `package-ecosystem` is `npm` or `github-actions`; it has either
+  a `directory` or a non-empty `directories` list, not both. Its keys may only be `package-ecosystem`, `directory`,
+  `directories`, `schedule`, `commit-message`, `cooldown`, `groups`, `ignore` and `open-pull-requests-limit` (at
+  least 1). The one allowed `ignore` is `dependency-name: svelte` in the `npm` entry for `/consumer` alone (CON-16):
+  Dependabot's `ignore` stops security updates too. Its `cooldown` holds at least one of `default-days`,
+  `semver-major-days`, `semver-minor-days` and `semver-patch-days` (for GitHub Actions `default-days`), each a whole
+  number of at least 1, and no other field (`include` and `exclude` take dependencies out of the delay). The file
+  holds only `version: 2` and an `updates` list of mappings; another key, or a tracked `.github/dependabot.yaml`
+  beside it, is a finding. A missing or unreadable file, or one without `version: 2` or an `updates` list of
+  mappings, is "could not check". Stated limits: the schedule's interval and the groups' patterns are not judged.
 
 - Reason: grouped, delayed updates keep the review load small and let a bad release be withdrawn before it lands.
 - Layer: static check.
@@ -408,7 +415,7 @@ whose every day field is at least 1, and grouped version updates.
   | no `npm` entry covering `/consumer` | finding |
   | the `/consumer` entry without `cooldown` | finding |
   | the `/consumer` entry without a group for version updates | finding |
-  | the `/consumer` entry with an `ignore` entry `dependency-name: svelte` | passes (CON-16 holds Svelte at the peer floor) |
+  | the `/consumer` entry with an `ignore` entry `dependency-name: svelte` | passes (CON-16 holds Svelte at the peer floor; a Svelte alert there is fixed by raising the floor) |
 
   The statement applies when the repository tracks `consumer/package.json` or `consumer/pnpm-workspace.yaml`, as
   SUP-10; with neither, it does not apply. Break that turns it red: the `/consumer` entry removed from the
