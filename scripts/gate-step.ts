@@ -29,6 +29,16 @@ export const result = (
 });
 export const isResult = (x: object): x is Result => "code" in x;
 
+/** The files git tracks under `root`, by their path in it, or the result that stops a step that reads them. */
+export function trackedFiles(root: string): string[] | Result {
+  const ls = spawnSync("git", ["-C", root, "ls-files", "-z"], {
+    encoding: "utf8",
+  });
+  return ls.status === 0
+    ? ls.stdout.split("\0").filter(Boolean)
+    : result(CANNOT, `${root}: git ls-files failed`);
+}
+
 export const errorCode = (
   e: NodeJS.ErrnoException | undefined,
 ): string | undefined => e?.code;
