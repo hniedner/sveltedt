@@ -197,10 +197,9 @@ for (const c of TOKEN_CANARIES)
 for (const c of GUIDE_CANARIES)
   test(`THEME-47 row: ${c.row}`, () => {
     assert.deepEqual(
-      guideTables(c.guide).map((f) => f.message),
-      c.expect,
+      guideTables(c.guide),
+      c.expect.map((message) => ({ id: "THEME-47", message })),
     );
-    for (const f of guideTables(c.guide)) assert.equal(f.id, "THEME-47");
   });
 test("THEME-02: the names a stylesheet reads are collected from every var(), once each, fallbacks included", () => {
   assert.deepEqual(
@@ -318,6 +317,14 @@ test("THEME-47: a guide without the token-pair table is a finding of the step", 
   assert.match(
     r.details.join("\n"),
     /THEME-47 docs\/styling\.md: no table under the heading ## Token pairs/,
+  );
+});
+test("THEME-47: a guide without the token table is a finding of the step, not could-not-check", () => {
+  const r = check(fixture({ ...GOOD, "docs/styling.md": PAIRS }));
+  assert.equal(r.code, 1, r.summary);
+  assert.match(
+    r.details.join("\n"),
+    /THEME-47 docs\/styling\.md: no table under the heading ## Tokens/,
   );
 });
 test("THEME-34: a token table name the dark set leaves out is a finding of the step", () => {

@@ -33,8 +33,8 @@ Set a token on any ancestor of the table and the pager (or on `:root`) to change
 | `--sdt-progress`       | the progress indicator's bar                                                           | `CanvasText` |
 | `--sdt-control-border` | the border of the buttons and fields of the table and the pager (not the sort buttons) | `CanvasText` |
 
-Each fallback is a CSS system colour, which follows the user's light or dark scheme and forced-colours mode, so the
-table is readable with no token set. The progress bar's default is the system text colour (`CanvasText`).
+Each fallback is a CSS system colour, which takes the page's `color-scheme` (set `color-scheme: light dark` to follow
+the user's light or dark preference) and the user's forced-colours palette, so the table is readable with no token set. The progress bar's default is the system text colour (`CanvasText`).
 
 The region's focus indicator is the browser's own focus ring: it has no token, and an application rule that removes
 outlines removes it.

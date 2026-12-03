@@ -694,9 +694,29 @@ export const GUIDE_CANARIES: {
     ],
   },
   {
+    row: "the token-pair table with Ratio renamed Contrast",
+    guide: GUIDE_TOKENS + GUIDE_PAIRS.replace("Ratio", "Contrast"),
+    expect: [
+      "the columns under ## Token pairs are Foreground role, Foreground token, Background role, Background token, Contrast, not Foreground role, Foreground token, Background role, Background token, Ratio",
+    ],
+  },
+  {
+    row: "the heading Token pairs (WCAG)",
+    guide: GUIDE_TOKENS + GUIDE_PAIRS.replace("pairs", "pairs (WCAG)"),
+    expect: ["no table under the heading ## Token pairs"],
+  },
+  {
     row: "no heading Tokens",
     guide: GUIDE_PAIRS,
     expect: ["no table under the heading ## Tokens"],
+  },
+  {
+    row: "a token table with no heading above it",
+    guide: GUIDE_TOKENS.replace("## Tokens\n", ""),
+    expect: [
+      "no table under the heading ## Tokens",
+      "no table under the heading ## Token pairs",
+    ],
   },
 ];
 
