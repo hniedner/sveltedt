@@ -968,18 +968,22 @@ test("SUP-07: every entry is judged, not only those covering a required folder; 
   );
 });
 test("SUP-07: an entry needs one directory or a non-empty list of directories, not both", () => {
-  const clean = [gha("/"), npm("/consumer")];
+  const clean = [npm("/"), gha("/"), npm("/consumer")];
+  const site = (bend: object) =>
+    where(withDependabot([...clean, npm("/site", bend)]), "SUP-07");
+  assert.deepEqual(site({}), []);
   for (const bend of [
-    { directory: ["/"] },
+    { directory: ["/site"] },
     { directory: 5 },
     { directory: "" },
-    { directory: undefined, directories: "/" },
+    { directory: undefined, directories: "/site" },
     { directory: undefined, directories: [] },
-    { directory: undefined, directories: [1, "/"] },
-    { directories: ["/"] },
+    { directory: undefined, directories: [1, "/site"] },
+    { directories: ["/site"] },
   ])
-    assert.ok(
-      where(withDependabot([npm("/", bend), ...clean]), "SUP-07").length >= 1,
+    assert.deepEqual(
+      site(bend),
+      [`SUP-07 ${DEPENDABOT}`],
       JSON.stringify(bend),
     );
 });
