@@ -9,10 +9,11 @@
   offset and limit, `draw`), the return to the first page and "Reset table", the answer it maps and the answers it
   refuses, `onerror`, dropping a superseded answer, aborting a superseded or unmounted request, `busy` and `loading`,
   the pager props before the first answer, `reload()`, the empty option of a categorical filter (in CONN-10; the id
-  CONN-11 stays unused), and the checked-in set of the requests it sends (CONN-37). Part 2 (section 3): cancel, the
-  stopped state and `onretry` (PRD-B23, PRD-B24). The text of both parts holds 36 statements. Later parts: writing
-  the query; the first page loaded on the server, which needs the site's server route; and the contract tests against
-  the recorded backends (PRD-W11), which need recordings not yet made.
+  CONN-11 stays unused), the checked-in set of the requests it sends (CONN-37) and datatables-backend's answers to
+  them (CONN-38). Part 2 (section 3): cancel, the stopped state and `onretry` (PRD-B23, PRD-B24). The text of both
+  parts holds 37 statements. Later parts: writing the query; the first page loaded on the server, which needs the
+  site's server route; and the contract tests against the recorded backends (PRD-W11), which need recordings not yet
+  made.
 
 ## Conventions
 
@@ -490,6 +491,30 @@ else `null`.
 - Layer: component.
 - Traces: PRD-B20.
 
+**CONN-38** Each answer of datatables-backend's answer set in `test/fixtures/datatables-backend-answers.json`, given
+to the helper as the answer of its first request, MUST give the result its row states.
+- Examples (the test runs every row; `send` resolves with the answer's `body` when its `status` is 2xx and rejects
+  otherwise, as the options say):
+
+  | Answer of the set | Result |
+  |---|---|
+  | each entry of `answers`, one per state of CONN-37 in its order | `'ready'`; `table.rows` its `data` itself, `pager.total` its `recordsFiltered`, `pager.unfilteredTotal` its `recordsTotal`; `onerror` not called |
+  | each of the first eight entries of `refusals`: `invalid_filter`, `invalid_character`, `value_too_long`, `too_many_words`, `request_too_large`, `invalid_date`, `invalid_number`, `page_out_of_range` (PRD-E2's codes), each status 200 with an `error` | `'failed'`; `onerror` once, message `The answer reports an error.`, `code` that code (CONN-19, CONN-21) |
+  | the ninth, `malformed (422)` | `'failed'`; `onerror` once, with the rejection (CONN-20) |
+
+  The file is a byte-for-byte copy of `tests/fixtures/sveltedt/answers.json` of hniedner/datatables-backend at
+  commit `49afc7122650a4629018e67a489aa2d21c91a21b` (its pull request #382), sha256
+  `bbf66c48e87fe958786f52cf5755a03a0e133ef218f690a488e34b762055537b`. The test fails when the file's checksum is not
+  the pin's, when the set's `requests.sha256` is not the checksum of CONN-37's file (the requests changed, so the
+  set must be answered again), or when its states, refusals or statuses are not those of the table. The pin is a
+  full commit hash, moved on purpose only, never a branch: a new set is copied from a new pin, which this statement
+  and the test then name. When datatables-backend tags v1.0.0 with this file unchanged, the pin moves to that
+  release.
+- Reason: the answer mapper is proven against what a real backend sends for the requests the helper really sends
+  (CONN-37), so a change of the wire on either side fails a test in both repositories (PRD-B20).
+- Layer: component.
+- Traces: PRD-B20.
+
 **CONN-22** The answer or rejection of a request that a later request superseded MUST change nothing and MUST NOT call
 `onerror`.
 - Examples (the test runs every row; request 1 is sent, then a later intent sends request 2, as the row says; D2 is a
@@ -756,12 +781,13 @@ request is sent, until "Cancel" shows (STATE-17 in `spec/table.md`), and presses
 | CONN-35 | PRD-B20 |
 | CONN-36 | PRD-B20 |
 | CONN-37 | PRD-B20 |
+| CONN-38 | PRD-B20 |
 
 ### PRD must -> statements
 
 | PRD id | Statements | Coverage |
 |---|---|---|
-| PRD-B20 | CONN-01 to CONN-10, CONN-12 to CONN-37 | in part: the export path is PKG-06 of `spec/package.md`; reading and writing the query, and the first page loaded on the server come with later parts |
+| PRD-B20 | CONN-01 to CONN-10, CONN-12 to CONN-38 | in part: the export path is PKG-06 of `spec/package.md`; reading and writing the query, and the first page loaded on the server come with later parts |
 | PRD-B4 | CONN-08, CONN-13 | in part: the rest is `spec/table.md`'s |
 | PRD-B6 | CONN-09 | in part: the rest is `spec/table.md`'s |
 | PRD-B7 | CONN-10 | in part: the rest is `spec/table.md`'s |
