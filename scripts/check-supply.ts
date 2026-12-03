@@ -699,7 +699,9 @@ function parse(
   // a %YAML 1.1 directive would read `yes` as true; a %TAG one renames tags: neither is how GitHub or pnpm reads
   if (
     doc.directives.yaml.explicit ||
-    Object.keys(doc.directives.tags).length > 1
+    Object.entries(doc.directives.tags).some(
+      ([h, t]) => h !== "!!" || t !== "tag:yaml.org,2002:",
+    )
   )
     return { why: "a YAML directive" };
   if (doc.errors.length) return { why: doc.errors[0].message.split("\n")[0] };
@@ -765,13 +767,15 @@ export function analyse(files: Files): {
         file: SETTINGS,
         message,
       })),
-      ...otherProblems(files).map(([file, message]) => ({
-        id: "SUP-06",
-        file,
-        message,
-      })),
     );
   }
+  findings.push(
+    ...otherProblems(files).map(([file, message]) => ({
+      id: "SUP-06",
+      file,
+      message,
+    })),
+  );
 
   findings.push(
     ...scriptProblems(scripts).map((message) => ({

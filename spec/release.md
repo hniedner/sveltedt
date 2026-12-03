@@ -301,7 +301,7 @@ install MUST name an exact version.
   `overrides`; any other key is a finding, because it is not read (`packages`, `pmOnFail`, the two release-age keys
   and `overrides` are allowed and not judged here: none lets a dependency's script run). These rules are pnpm 12's,
   so the package manifest's `packageManager` is an exact pnpm 12. A missing or unreadable settings file, or one with
-  a YAML directive (`%YAML`, `%TAG`), is "could not check". Stated limits: the user's and the runner's global
+  a YAML directive (`%YAML`, `%TAG`; so is every file this part's scans read), is "could not check". Stated limits: the user's and the runner's global
   settings, a manifest's `pnpm` field (pnpm 12 does not read it), whether a reason says why, and a project's own
   install hooks (`postinstall`, `prepare`), read in a later step.
 - Reason: an install script runs with the developer's and the runner's rights before any test or review.

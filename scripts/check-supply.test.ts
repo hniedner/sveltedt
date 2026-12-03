@@ -394,6 +394,15 @@ test("SUP-06: a settings file that is not one mapping cannot be checked", () => 
     [SETTINGS],
   );
 });
+test("SUP-06: a .npmrc and the packageManager are judged even when the settings file cannot be read", () => {
+  const files = withFile(SETTINGS, "%YAML 1.1\n---\na: 1\n")
+    .set(".npmrc", "")
+    .set("package.json", "{}");
+  assert.deepEqual(
+    findings(files, "SUP-06").map((f) => f.file),
+    [".npmrc", "package.json"],
+  );
+});
 test("SUP-06: a .npmrc or pnpmfile in any folder is a finding", () => {
   for (const f of [
     ".npmrc",
@@ -430,6 +439,7 @@ test("unreadable: a YAML directive makes a file could not check (a %YAML 1.1 rea
   for (const [file, text] of [
     [SETTINGS, "%YAML 1.1\n---\nstrictDepBuilds: yes\nallowBuilds: {}\n"],
     [SETTINGS, "%TAG !x! tag:x,2000:\n---\nstrictDepBuilds: true\n"],
+    [SETTINGS, "%TAG !! tag:x,2000:\n---\nstrictDepBuilds: true\n"],
     [`${WF}/ci.yml`, `%YAML 1.2\n---\n${doc(CI)}`],
   ])
     assert.deepEqual(
