@@ -108,7 +108,11 @@ minor, anything else the patch.
    job then waits in the `npm` environment for the owner's approval.
 3. Before approving a minor or major release, the owner accepts its preview (the test site built from the release
    candidate, with its "New in this release" page). A fix release may be approved at once. Approve only a run on
-   the tag the draft release names.
+   the tag the draft release names. To start the preview: `git fetch --tags`, a worktree at `v<version>`,
+   `pnpm install --frozen-lockfile`, then `node scripts/preview.ts`. It packs the tag's sources (with the repository's
+   version field, not the release run's tarball), builds the site against that tarball, prints the version and serves
+   http://127.0.0.1:4173/new.html until stopped (4173 must be free). It refuses when the list in
+   `site/src/release.ts`, which the pull requests of each release rewrite, is for another version than the tag.
 4. On approval the tarball is published to npm with provenance (a prerelease under the dist-tag of its identifier),
    and the draft release gets the tarball and is published.
 

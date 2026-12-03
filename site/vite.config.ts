@@ -2,23 +2,27 @@ import { svelte } from "@sveltejs/vite-plugin-svelte";
 import tailwindcss from "@tailwindcss/vite";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
+import { fileURLToPath } from "node:url";
 import { defineConfig, type Plugin } from "vite";
 
 // Writes the package's stylesheet to the build folder as the file the package ships, unbundled and unminified: the host
-// pages of THEME-10 link it as a static file
+// pages of THEME-10 link it as a static file. Read through the package's export, so the release preview's copy
+// (scripts/preview.ts, PREV-01) writes the tarball's file and the workspace writes src/lib's
 const packageStylesheet = (): Plugin => ({
   name: "package-stylesheet",
   generateBundle() {
     this.emitFile({
       type: "asset",
       fileName: "sdt/styles.css",
-      source: readFileSync(join(import.meta.dirname, "../src/lib/styles.css")),
+      source: readFileSync(
+        fileURLToPath(import.meta.resolve("@hniedner/sveltedt/styles.css")),
+      ),
     });
   },
 });
 
 // Builds the pages of site/ (index, canary, sort, sort-plain, pager, pager-plain, filters, filter-dialog, slow,
-// slow-plain, table, table-plain, connection, panels and the four host pages) and what they load into site/dist, the
+// slow-plain, table, table-plain, connection, panels, new and the four host pages) and what they load into site/dist, the
 // folder site/server.ts serves.
 // The Svelte options come from the repository's one svelte.config.js.
 export default defineConfig({
@@ -45,6 +49,7 @@ export default defineConfig({
         join(import.meta.dirname, "table-plain.html"),
         join(import.meta.dirname, "connection.html"),
         join(import.meta.dirname, "panels.html"),
+        join(import.meta.dirname, "new.html"),
         join(import.meta.dirname, "host-none.html"),
         join(import.meta.dirname, "host-bootstrap.html"),
         join(import.meta.dirname, "host-none-app.html"),
