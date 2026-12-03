@@ -93,7 +93,10 @@ There is nothing to install yet. What is on `main` today:
   development builds only. The test site's list page pages its rows with it. Proved in Chromium, Firefox and
   WebKit on the test site's pager page (`/pager.html`): the places of 2^53 - 1 pages show within one second; focus
   stays on the step button, the page number or the page-size select once the new offset or size arrives; the
-  select's name is visible text; mounting, paging and unmounting leave the window where it was;
+  select's name is visible text; mounting, paging and unmounting leave the window where it was; hovering or
+  focusing a control makes nothing appear; every control shows a visible focus indicator when focused by keyboard;
+  axe finds no serious or critical violation with 20 pages, with none, and on the alert; with no token defined
+  (`/pager-plain.html`, the package stylesheet alone) axe still finds none and the indicator still shows;
 - the pager's information line ("Showing 1 to 10 of 57 rows", with "(filtered from 1,000 total rows)" when an
   unfiltered total is given and differs), plain text between the page-size select and the step buttons and not
   announced, and every fixed word of the pager as a `messages` prop with an English default;
