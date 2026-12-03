@@ -1,4 +1,4 @@
-// check-supply: SUP-01, SUP-02 and SUP-03 of spec/release.md over the repository's workflows
+// check-supply: SUP-01, SUP-02, SUP-03 and SUP-05 of spec/release.md over the repository's workflows
 // (`.github/workflows/*.yml|yaml`) and actions (`.github/actions/**/action.yml|yaml`), read as YAML 1.2 by `yaml`, the
 // parser of GitHub's own @actions/workflow-parser (docs/decisions/001-quality-tooling.md). A file that does not parse,
 // holds a duplicate key, a merge key or more than one document, or has no `jobs` (a workflow) or `runs` mapping (an
@@ -9,7 +9,11 @@
 // are not read (a `runs.image` other than a pinned `docker://` is a finding); keys are matched by exact case, as
 // GitHub's reader does (an unknown `Uses:` is actionlint's in CI); what a pinned remote action itself uses is not read;
 // a SHA from a fork network passes (zizmor's impostor-commit audit needs network access); the permissions a called
-// reusable workflow's jobs declare are judged in its own file.
+// reusable workflow's jobs declare are judged in its own file. SUP-05 reads `run:` text as the spec's Conventions
+// define a package-manager command, failing closed (an unknown subcommand is a finding), and the root package
+// manifest's scripts and packageManager the same way; without the manifest, `pnpm <script>` is a finding. A heredoc, a
+// called script file, `eval`, a command name held in a variable (`$PM install`), the manifests of the workspace's other packages, a job's `defaults.run.shell` and a
+// third-party action that installs (other than pnpm/action-setup) are not read so.
 //   node scripts/check-supply.ts [--root <dir>]
 // Exit codes (docs/engineering/gates.md, G1): 0 pass, 1 finding, 2 usage or crash, 3 could not check.
 import { spawnSync } from "node:child_process";
@@ -138,12 +142,314 @@ function stepProblems(steps: unknown, where: string, files: Files): string[] {
   });
 }
 
+// ---- SUP-05: the installs of `run:` text, of the manifest's scripts and of the pnpm/action-setup action (spec
+// Conventions, "A package-manager command" and "An install")
+const PM = new Set("pnpm pn pnpx pnx npm npx yarn yarnpkg corepack".split(" "));
+/** Installers of other ecosystems: never judged, so every use is a finding. */
+const OTHER = new Set(
+  "go uv uvx pip pip3 pipx cargo gem bun bunx deno brew apt apt-get".split(" "),
+);
+const FETCH_NOTHING = new Set(
+  "run test licenses publish pack why list ls audit view help".split(" "),
+);
+/** pnpm's and yarn's own commands: a manifest script of the same name never runs, the built-in does. */
+const BUILTIN = new Set(
+  "add install i update up upgrade fetch import rebuild rb remove rm uninstall un dlx create init link ln unlink patch patch-commit deploy dedupe prune env setup self-update audit exec run test".split(
+    " ",
+  ),
+);
+/** Options that pick another package of the workspace, whose manifest the scan does not read: a finding. */
+const WORKSPACE =
+  /^(?:-C|--dir|--filter|-F|-r|--recursive|-w|--workspace-root|--workspace|--prefix|--cwd)(?:=|$)/;
+/** Options without a value the scan reads before a subcommand; any other one makes the subcommand unreadable. */
+const BEFORE = new Set(["-s", "--silent", "-g", "--global"]);
+/** A package-manager setting by environment, or a written settings file: it can undo a frozen install. */
+const CONFIG = /^p?npm_config_/i;
+const EXACT = /^\d+\.\d+\.\d+$/;
+const EXACT_PACKAGE = /^(?:@[^/@\s]+\/)?[^@\s/]+@\d+\.\d+\.\d+$/;
+const EXACT_PNPM = /^pnpm@\d+\.\d+\.\d+(?:\+sha\d+\.[0-9a-f]+)?$/;
+const DOLLAR = "a word holding $ cannot be read";
+
+/** The package manifest's parts SUP-05 reads; an unreadable manifest has no script and no packageManager. */
+interface Manifest {
+  scripts: Map<string, string>;
+  packageManager: unknown;
+}
+function manifest(text: string | undefined): Manifest {
+  try {
+    const m = JSON.parse(text ?? "{}") as Map_;
+    const scripts = isMap(m.scripts) ? Object.entries(m.scripts) : [];
+    return {
+      scripts: new Map(scripts.map(([k, v]) => [k, String(v)])),
+      packageManager: m.packageManager,
+    };
+  } catch {
+    return { scripts: new Map(), packageManager: undefined };
+  }
+}
+
+/** A line without its comment: from a `#` that starts a word, when no quote comes before it (else kept: fail closed). */
+function uncomment(line: string): string {
+  const at = line.search(/(?:^|\s)#/);
+  return at < 0 || /["'`]/.test(line.slice(0, at)) ? line : line.slice(0, at);
+}
+
+/** The package-manager commands of shell text, each as its words from the package-manager name on. */
+function commands(text: string): string[][] {
+  // a trailing \ continues a line, but not one that ends in a comment (the shell ends a comment at the newline)
+  const lines: string[] = [];
+  let carry = "";
+  for (const raw of text.split(/\r?\n/)) {
+    const line = uncomment(raw);
+    if (line === raw && line.endsWith("\\")) carry += `${line.slice(0, -1)} `;
+    else {
+      lines.push(carry + line);
+      carry = "";
+    }
+  }
+  return [...lines, carry]
+    .flatMap((line) => line.split(/&&|\|\||[;|&]/))
+    .flatMap((segment) => {
+      const words = segment.split(/[\s()`"']+|\$\(/).filter(Boolean);
+      const found: string[][] = [];
+      for (let i = 0; i < words.length; i++) {
+        const name = words[i].slice(words[i].lastIndexOf("/") + 1);
+        if (OTHER.has(name)) found.push([name]);
+        if (!PM.has(name)) continue;
+        found.push([name === "yarnpkg" ? "yarn" : name, ...words.slice(i + 1)]);
+        // `corepack enable pnpm`: the words after it name package managers, they run nothing
+        if (name === "corepack" && /^(?:en|dis)able$/.test(words[i + 1] ?? ""))
+          break;
+      }
+      return found;
+    });
+}
+
+/** The index in `rest` of a command's subcommand; -1 when there is none, -2 when an unknown option comes first. */
+function subcommandAt(rest: string[]): number {
+  for (const [i, w] of rest.entries()) {
+    if (!w.startsWith("-")) return i;
+    if (!BEFORE.has(w)) return -2;
+  }
+  return -1;
+}
+
+/** A tool install's packages: the `--package`/`-p` values, else its first (`first`) or every word not an option. */
+function packages(args: string[], first: boolean): string[] {
+  const named: string[] = [];
+  args.forEach((w, i) => {
+    if (w === "-p" || w === "--package") named.push(args[i + 1] ?? "");
+    else if (w.startsWith("--package="))
+      named.push(w.slice("--package=".length));
+  });
+  if (named.length) return named;
+  const words = args.filter(
+    (w, i) =>
+      !w.startsWith("-") && args[i - 1] !== "-p" && args[i - 1] !== "--package",
+  );
+  return first ? words.slice(0, 1) : words;
+}
+function toolProblem(p: string[]): string | null {
+  if (!p.length) return "a tool install that names no package";
+  const loose = p.filter((x) => !EXACT_PACKAGE.test(x));
+  return loose.length
+    ? `a tool install of ${loose.join(", ")}, not at an exact version`
+    : null;
+}
+/** `dlx`, `npx`, `npm exec`: its packages, and the command a package manager it runs is given (`npx pnpm@x add y`). */
+function runnerProblem(args: string[], m: Manifest): string | null {
+  const p = toolProblem(packages(args, true));
+  if (p) return p;
+  const at = args.findIndex(
+    (w, i) =>
+      !w.startsWith("-") && args[i - 1] !== "-p" && args[i - 1] !== "--package",
+  );
+  const name = (args[at] ?? "").replace(/(.)@.*$/, "$1");
+  return PM.has(name) ? commandProblem([name, ...args.slice(at + 1)], m) : null;
+}
+
+/** Known to fetch nothing (spec Conventions), apart from the manifest's script names. */
+function fetchesNothing(pm: string, sub: string, after: string[]): boolean {
+  if (pm === "corepack") return sub === "enable" || sub === "disable";
+  if (sub === "audit")
+    return !after.includes("fix") && !after.includes("--fix");
+  return (
+    FETCH_NOTHING.has(sub) ||
+    (sub === "exec" && (pm === "pnpm" || pm === "pn")) ||
+    (sub === "store" && after[0] === "path") ||
+    (sub === "config" && after[0] === "get")
+  );
+}
+/** A frozen dependency install: `--frozen-lockfile`, no other lockfile or config option, and no package named. */
+const frozen = (rest: string[], at: number): boolean =>
+  rest.includes("--frozen-lockfile") &&
+  !rest.slice(at + 1).some((w) => !w.startsWith("-")) &&
+  rest.every(
+    (f) =>
+      f === "--frozen-lockfile" ||
+      !(
+        f.includes("lockfile") ||
+        f.startsWith("--config.") ||
+        f === "--resolution-only"
+      ),
+  );
+/** Which kind of install a subcommand is: a tool install (`first`: judge its first package only), a pnpm dependency
+ * install that can be frozen, or null (any other: a finding). */
+function installKind(
+  pm: string,
+  sub: string,
+  rest: string[],
+): "tool-first" | "tool-all" | "frozen" | null {
+  if (
+    (pm === "npm" && (sub === "exec" || sub === "x")) ||
+    (sub === "dlx" && pm !== "npm" && pm !== "corepack")
+  )
+    return "tool-first";
+  if (pm === "corepack") return sub === "prepare" ? "tool-all" : null;
+  const global = rest.includes("-g") || rest.includes("--global");
+  if (pm !== "yarn" && ["install", "i", "add"].includes(sub) && global)
+    return "tool-all";
+  return (pm === "pnpm" || pm === "pn") && (sub === "install" || sub === "i")
+    ? "frozen"
+    : null;
+}
+
+/** Why a command cannot be judged: another ecosystem's installer, or another package of the workspace. */
+function unreadable(pm: string, rest: string[]): string | null {
+  if (OTHER.has(pm))
+    return "an installer of another ecosystem, which the scan does not judge";
+  return rest.some((w) => WORKSPACE.test(w))
+    ? "it picks another package of the workspace, which the scan does not read"
+    : null;
+}
+
+/** SUP-05: why one package-manager command is not a frozen dependency install or a pinned tool install, or null. */
+function commandProblem(words: string[], m: Manifest): string | null {
+  const [pm, ...rest] = words;
+  const say = (why: string | null) => why && `"${words.join(" ")}": ${why}`;
+  const unread = unreadable(pm, rest);
+  if (unread) return say(unread);
+  const dollar = rest.some((w) => w.includes("$"));
+  if (pm === "npx" || pm === "pnpx" || pm === "pnx")
+    return say(dollar ? DOLLAR : runnerProblem(rest, m));
+  const at = subcommandAt(rest);
+  if (at === -2)
+    return say("an option before the subcommand that the scan does not read");
+  const sub = rest.at(at);
+  if (at === -1 || sub === undefined) return say("no subcommand");
+  const after = rest.slice(at + 1);
+  if (fetchesNothing(pm, sub, after)) return null;
+  if (dollar) return say(DOLLAR);
+  const kind = installKind(pm, sub, rest);
+  if (kind === "frozen")
+    return frozen(rest, at)
+      ? null
+      : say("an install that may change the lockfile");
+  if (kind === "tool-first") return say(runnerProblem(after, m));
+  if (kind === "tool-all") return say(toolProblem(packages(after, false)));
+  if (
+    (pm === "pnpm" || pm === "pn" || pm === "yarn") &&
+    !BUILTIN.has(sub) &&
+    m.scripts.has(sub)
+  )
+    return null;
+  return say("an install, or a subcommand not known to fetch nothing");
+}
+
+/** SUP-05: the pnpm/action-setup action's problem: it installs dependencies, or pnpm at a version that is not exact. */
+function setupProblem(step: Map_, m: Manifest): string | null {
+  const raw = step.with ?? {};
+  if (!isMap(raw))
+    return "pnpm/action-setup with a `with` that is not a mapping";
+  // the runner reads input names without regard to case
+  const w = new Map(Object.entries(raw).map(([k, v]) => [k.toLowerCase(), v]));
+  if (w.size !== Object.keys(raw).length)
+    return "pnpm/action-setup with two inputs that differ only in case";
+  const install = w.get("run_install");
+  if (w.has("run_install") && install !== false && install !== "false")
+    return `pnpm/action-setup with run_install ${JSON.stringify(install)}`;
+  if (w.has("package_json_file"))
+    return "pnpm/action-setup reading a manifest other than the package manifest";
+  if (w.has("version")) {
+    const v = w.get("version");
+    return typeof v === "string" && EXACT.test(v)
+      ? null
+      : `pnpm/action-setup with version ${JSON.stringify(v)}, not exact`;
+  }
+  return typeof m.packageManager === "string" &&
+    EXACT_PNPM.test(m.packageManager)
+    ? null
+    : `pnpm/action-setup with no version, and the package manifest's packageManager ${JSON.stringify(m.packageManager ?? null)} is not an exact pnpm`;
+}
+
+/** SUP-05: the problems of one `run:` step's text and shell. */
+function runProblems(s: Map_, m: Manifest): string[] {
+  if (typeof s.run !== "string") return ["a run value that is not text"];
+  const found: string[] = [];
+  if ("shell" in s && s.shell !== "bash" && s.shell !== "sh")
+    found.push(
+      `shell ${JSON.stringify(s.shell)}, which the scan does not read`,
+    );
+  if (/\bp?npm_config_\w*=|\.npmrc\b/i.test(s.run))
+    found.push("a package-manager setting set or written in run text");
+  if (s.run.includes("${{"))
+    found.push("an expression in run text cannot be read");
+  for (const c of commands(s.run)) {
+    const p = commandProblem(c, m);
+    if (p) found.push(p);
+  }
+  return found;
+}
+
+/** SUP-05: a package-manager setting in an `env:` mapping (of a workflow, a job or a step). */
+const envProblems = (env: unknown): string[] =>
+  isMap(env)
+    ? Object.keys(env)
+        .filter((k) => CONFIG.test(k))
+        .map((k) => `env ${k} sets the package manager`)
+    : [];
+
+/** SUP-05: the install problems of a list of steps, each with where it is. */
+function installProblems(steps: unknown, where: string, m: Manifest): string[] {
+  if (!Array.isArray(steps)) return [];
+  return steps.flatMap((s: unknown, i) => {
+    if (!isMap(s)) return [];
+    const found = [
+      ...("run" in s ? runProblems(s, m) : []),
+      ...envProblems(s.env),
+    ];
+    if (
+      typeof s.uses === "string" &&
+      /^pnpm\/action-setup(?:@|$)/i.test(s.uses)
+    ) {
+      const p = setupProblem(s, m);
+      if (p) found.push(p);
+    }
+    return found.map((p) => `${where}step ${i + 1}: ${p}`);
+  });
+}
+
+/** SUP-05: the problems of the package manifest's scripts: `pnpm <script>` runs them, a frozen install its hooks. */
+const scriptProblems = (m: Manifest): string[] =>
+  [...m.scripts].flatMap(([name, body]) =>
+    commands(body).flatMap((c) => {
+      const p = commandProblem(c, m);
+      return p ? [`script ${name}: ${p}`] : [];
+    }),
+  );
+
 /** The findings of one parsed workflow. */
-function workflow(file: string, doc: Map_, files: Files): Finding[] {
+function workflow(
+  file: string,
+  doc: Map_,
+  files: Files,
+  scripts: Manifest,
+): Finding[] {
   const base = file.slice(file.lastIndexOf("/") + 1);
   const as = (id: string) => (message: string) => ({ id, file, message });
   const out: string[] = [];
   const sup03: string[] = [];
+  const sup05: string[] = [];
   for (const [id, job] of Object.entries(doc.jobs as Map_)) {
     const at = `job ${id}: `;
     if (!isMap(job)) {
@@ -168,6 +474,8 @@ function workflow(file: string, doc: Map_, files: Files): Finding[] {
         }
     }
     out.push(...stepProblems(job.steps, at, files));
+    sup05.push(...installProblems(job.steps, at, scripts));
+    sup05.push(...envProblems(job.env).map((p) => at + p));
     sup03.push(
       ...permissionProblems(job.permissions, base, id).map((m) => at + m),
     );
@@ -178,11 +486,22 @@ function workflow(file: string, doc: Map_, files: Files): Finding[] {
     ),
     ...out.map(as("SUP-01")),
     ...sup03.map(as("SUP-03")),
+    ...[...envProblems(doc.env), ...sup05].map(as("SUP-05")),
   ];
 }
 
 /** The findings of one parsed action: its composite steps and its Docker image (a Dockerfile is not read). */
-function action(file: string, runs: Map_, files: Files): Finding[] {
+function action(
+  file: string,
+  runs: Map_,
+  files: Files,
+  scripts: Manifest,
+): Finding[] {
+  const installs = installProblems(runs.steps, "", scripts).map((message) => ({
+    id: "SUP-05",
+    file,
+    message,
+  }));
   const found = stepProblems(runs.steps, "", files);
   if ("image" in runs) {
     const image = runs.image;
@@ -192,7 +511,10 @@ function action(file: string, runs: Map_, files: Files): Finding[] {
         : `runs.image ${JSON.stringify(image)} is not a pinned docker:// image`;
     if (p) found.push(p);
   }
-  return found.map((message) => ({ id: "SUP-01", file, message }));
+  return [
+    ...found.map((message) => ({ id: "SUP-01", file, message })),
+    ...installs,
+  ];
 }
 
 /** True when a mapping anywhere in `x` holds a YAML merge key, which YAML 1.2 does not merge but GitHub might. */
@@ -231,6 +553,7 @@ export function analyse(files: Files): {
   let workflows = 0;
   const findings: Finding[] = [];
   const unreadable: string[] = [];
+  const scripts = manifest(files.get("package.json"));
   for (const [file, text] of files) {
     if (!isRead(file)) continue;
     const parsed = parse(text);
@@ -247,10 +570,17 @@ export function analyse(files: Files): {
     if (isWorkflow) workflows++;
     findings.push(
       ...(isWorkflow
-        ? workflow(file, doc as Map_, files)
-        : action(file, body, files)),
+        ? workflow(file, doc as Map_, files, scripts)
+        : action(file, body, files, scripts)),
     );
   }
+  findings.push(
+    ...scriptProblems(scripts).map((message) => ({
+      id: "SUP-05",
+      file: "package.json",
+      message,
+    })),
+  );
   return { read, workflows, findings, unreadable };
 }
 
@@ -411,6 +741,166 @@ const SUP03: [string, boolean, Planted][] = [
   ),
   ["write-all in ci.yml static", true, scoped("ci.yml", "static", "write-all")],
 ];
+const SETUP = `pnpm/action-setup@${SHA}`;
+/** A package manifest naming the script `gate` and an exact pnpm; `extra` bends it. */
+const manifestOf = (extra: object = {}): Planted => ({
+  "package.json": JSON.stringify({
+    scripts: { gate: "true" },
+    packageManager: "pnpm@11.6.2",
+    ...extra,
+  }),
+});
+const steps = (...s: object[]): Planted => ({
+  ...manifestOf(),
+  [CANARY]: flow({ a: job({ steps: s }) }),
+});
+const setup = (w?: object, uses = SETUP): Planted =>
+  steps({ uses, ...(w ? { with: w } : {}) });
+/** SUP-05's rows in the spec's order: [label, found, run text (the label when left out) or a planting]. */
+const SUP05_ROWS: [string, boolean, (string | Planted)?][] = [
+  ["pnpm install --frozen-lockfile", false],
+  ["pnpm install", true],
+  ["pnpm install --no-frozen-lockfile", true],
+  ["pnpm install --lockfile-only", true],
+  ["pnpm install --frozen-lockfile=false", true],
+  ["pnpm install --frozen-lockfile $FLAGS", true],
+  ["pnpm -C site install", true],
+  [
+    "pnpm/action-setup with run_install: true",
+    true,
+    setup({ run_install: true }),
+  ],
+  ["pnpm i", true],
+  ["pnpm add left-pad", true],
+  [
+    "pnpm add left-pad@1.3.0 (a dependency install, even at an exact version)",
+    true,
+    "pnpm add left-pad@1.3.0",
+  ],
+  ["pnpm/action-setup with version: 10", true, setup({ version: 10 })],
+  [
+    "pnpm/action-setup with no version (it reads the exact packageManager of package.json)",
+    false,
+    setup(),
+  ],
+  [
+    "curl -fsSL -o x.tgz <url> then sha256sum -c (a checksum-pinned download)",
+    false,
+    `curl -fsSL -o x.tgz https://example.com/x.tgz\necho "${"0".repeat(64)}  x.tgz" | sha256sum -c`,
+  ],
+  ["npm install", true],
+  ["npm ci", true],
+  ["yarn install", true],
+  [
+    "npm install --global npm@11.6.2 (a tool at a pinned version, not a dependency)",
+    false,
+    "npm install --global npm@11.6.2",
+  ],
+  ["npm install --global npm@latest", true],
+  ["npm install --global npm@^11", true],
+  ["pnpm dlx publint@0.3.12", false],
+  ["npx publint@0.3.12", false],
+  ["npx -p publint@0.3.12 publint", false],
+  ["pnpm dlx publint", true],
+  ["npx publint", true],
+  ["npx -p publint publint@0.3.12", true],
+  ["npm exec publint", true],
+  ["corepack prepare pnpm@11.6.2 --activate", false],
+  ["corepack prepare pnpm@latest --activate", true],
+  ["echo ready && sudo npm ci", true],
+  ["pnpm update", true],
+  ["pnpm $CMD", true],
+  ["pnpm install --frozen-lockfile --config.lockfile=false", true],
+  ["pnpm install --frozen-lockfile left-pad", true],
+  ["npm --prefix test install", true],
+  ["pnpm --dir test install", true],
+  ["pnpm --filter app gate", true],
+  ["npm audit fix", true],
+  ["npx pnpm@11.6.2 add left-pad", true],
+  ["corepack enable pnpm", false],
+  ["go install example.com/tool@latest", true],
+  ["yarnpkg add left-pad", true],
+  ["pnpm install # --frozen-lockfile", true],
+  [
+    "echo setup # note \\ then pnpm add left-pad on the next line",
+    true,
+    "echo setup # note \\\npnpm add left-pad",
+  ],
+  ["npm_config_lockfile=false pnpm install --frozen-lockfile", true],
+  [
+    'a step with env: {npm_config_lockfile: "false"}',
+    true,
+    steps({
+      run: "pnpm install --frozen-lockfile",
+      env: { npm_config_lockfile: "false" },
+    }),
+  ],
+  ["pnpm ${{ inputs.cmd }}", true],
+  [
+    "pnpm update where the package manifest has a script update",
+    true,
+    {
+      ...steps({ run: "pnpm update" }),
+      ...manifestOf({ scripts: { update: "true" } }),
+    },
+  ],
+  [
+    "a package manifest script lint: npx publint",
+    true,
+    manifestOf({ scripts: { gate: "true", lint: "npx publint" } }),
+  ],
+  [
+    "a step with shell: python {0}",
+    true,
+    steps({ run: "print(1)", shell: "python {0}" }),
+  ],
+  [
+    "Pnpm/Action-Setup with run_install: true",
+    true,
+    setup({ run_install: true }, `Pnpm/Action-Setup@${SHA}`),
+  ],
+  [
+    "pnpm/action-setup with RUN_INSTALL: true",
+    true,
+    setup({ RUN_INSTALL: true }),
+  ],
+  [
+    "pnpm/action-setup with no version and packageManager pnpm@11",
+    true,
+    { ...setup(), ...manifestOf({ packageManager: "pnpm@11" }) },
+  ],
+  [
+    "pnpm i in a composite action",
+    true,
+    {
+      [CANARY_ACTION]: runs({
+        using: "composite",
+        steps: [{ run: "pnpm i", shell: "bash" }],
+      }),
+    },
+  ],
+  ["npm publish", false],
+  ["pnpm gate", false],
+  ["pnpm run build", false],
+  ["pnpm exec playwright test", false],
+  ["corepack enable", false],
+  [`test "$(pnpm licenses list --json | jq 'has("Unknown")')" = false`, false],
+];
+/** `pnpm gate` is judged against a planted manifest that names the script. */
+/** Each run row is planted alone and inside a multi-line `run:`; a planting is planted once. */
+const SUP05: [string, boolean, Planted][] = SUP05_ROWS.flatMap(
+  ([row, found, run = row]): [string, boolean, Planted][] =>
+    typeof run !== "string"
+      ? [[row, found, run]]
+      : [
+          [row, found, steps({ run })],
+          [
+            `${row} (in a multi-line run)`,
+            found,
+            steps({ run: `echo start\n${run}\necho done` }),
+          ],
+        ],
+);
 const rows = (id: string, table: [string, boolean, Planted][]): Row<Files>[] =>
   table.map(([row, found, planted]) => ({
     id,
@@ -422,6 +912,7 @@ export const ROWS: Row<Files>[] = [
   ...rows("SUP-01", SUP01),
   ...rows("SUP-02", SUP02),
   ...rows("SUP-03", SUP03),
+  ...rows("SUP-05", SUP05),
 ];
 
 const label = (f: Finding) => ({
@@ -437,7 +928,9 @@ export function check(root: string, rows: Row<Files>[] = ROWS): Result {
   if (ls.status !== 0) return result(CANNOT, `${root}: git ls-files failed`);
   const files: Files = new Map();
   const missing: string[] = [];
-  for (const f of ls.stdout.split("\0").filter(isRead))
+  for (const f of ls.stdout
+    .split("\0")
+    .filter((f) => isRead(f) || f === "package.json"))
     try {
       files.set(f, readFileSync(join(root, f), "utf8"));
     } catch (e) {
