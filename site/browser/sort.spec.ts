@@ -258,19 +258,30 @@ test("SORT-18: hovering or focusing a sort button makes nothing appear", async (
   }
 });
 
-// @spec("SORT-19")
-test("SORT-19: a sort button focused by keyboard shows a visible focus indicator", async ({
-  page,
-  browserName,
-}) => {
-  await start(page, "");
+// Tab to "Name" and read its ring, unsorted and sorted (it is the second key of [code asc, name desc])
+async function nameRing(
+  page: Page,
+  browserName: string,
+  order: string,
+  path?: string,
+): Promise<void> {
+  await start(page, order, path);
+  if (path !== undefined) await expectNoToken(page);
   const unfocused = await ring(button(page, "Name"));
   await tabTo(page, "Name", browserName);
   await expectRing(button(page, "Name"), unfocused);
-});
+}
 
-// SORT-20's states; SORT-21 runs them again with no token defined
+// SORT-20's states; SORT-21 runs them again with no token defined, and SORT-19 and SORT-22 read the ring in each
 const axeOrders = ["", "code asc, name desc"];
+
+// @spec("SORT-19")
+test.describe("SORT-19, a sort button focused by keyboard shows a visible focus indicator", () => {
+  for (const order of axeOrders)
+    test(`order [${order}]`, async ({ page, browserName }) => {
+      await nameRing(page, browserName, order);
+    });
+});
 
 // @spec("SORT-20")
 test.describe("SORT-20, axe on the sort controls", () => {
@@ -299,18 +310,20 @@ test.describe("SORT-21, axe on the sort controls with no --sdt-* property define
     }, testInfo) => {
       await start(page, order, "/sort-plain.html");
       await expectNoToken(page);
-      await axeClean(page, testInfo, "color-contrast");
+      const results = await axeClean(page, testInfo, "color-contrast");
+      // Checked on the sort buttons themselves, not only on other text of the table
+      const contrast = results.passes.find((r) => r.id === "color-contrast");
+      const html = contrast?.nodes.map((node) => node.html).join("");
+      expect(html).toMatch(
+        /Code\s*<\/button>.*Name\s*<\/button>.*Region\s*<\/button>/s,
+      );
     });
 });
 
 // @spec("SORT-22")
-test("SORT-22: with no --sdt-* property defined a sort button focused by keyboard shows a visible focus indicator", async ({
-  page,
-  browserName,
-}) => {
-  await start(page, "", "/sort-plain.html");
-  await expectNoToken(page);
-  const unfocused = await ring(button(page, "Name"));
-  await tabTo(page, "Name", browserName);
-  await expectRing(button(page, "Name"), unfocused);
+test.describe("SORT-22, with no --sdt-* property defined a sort button focused by keyboard shows a visible focus indicator", () => {
+  for (const order of axeOrders)
+    test(`order [${order}]`, async ({ page, browserName }) => {
+      await nameRing(page, browserName, order, "/sort-plain.html");
+    });
 });

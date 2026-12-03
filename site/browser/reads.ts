@@ -79,10 +79,10 @@ export async function axeClean(
   return results;
 }
 
-// An element's outline (the region's, a sort button's) as the browser computes it. The statement also accepts a box shadow; no engine's own ring is
-// one, so a rule that moves the indicator to a shadow extends this read
-export const ring = (region: Locator) =>
-  region.evaluate((element) => {
+// An element's outline (the region's, a sort button's) as the browser computes it. The statement also accepts a box
+// shadow; no engine's own ring is one, so a rule that moves the indicator to a shadow extends this read
+export const ring = (target: Locator) =>
+  target.evaluate((element) => {
     const style = getComputedStyle(element);
     return {
       style: style.outlineStyle,
@@ -108,14 +108,14 @@ function alphaOf(color: string): number {
 // A11Y-07's and THEME-06's read of the keyboard-focused region, and SORT-19's and SORT-22's of a sort button: it
 // matches :focus-visible, and its ring is drawn, wide enough, not transparent and not the unfocused one
 export async function expectRing(
-  region: Locator,
+  target: Locator,
   unfocused: Awaited<ReturnType<typeof ring>>,
 ): Promise<void> {
   expect(
-    await region.evaluate((element) => element.matches(":focus-visible")),
-    "could not check: the region does not match :focus-visible",
+    await target.evaluate((element) => element.matches(":focus-visible")),
+    "could not check: the focused element does not match :focus-visible",
   ).toBe(true);
-  const focused = await ring(region);
+  const focused = await ring(target);
   expect(focused.style).not.toBe("none");
   expect(focused.width).toBeGreaterThanOrEqual(1);
   expect(alphaOf(focused.color)).toBeGreaterThan(0);
