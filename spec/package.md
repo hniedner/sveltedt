@@ -210,6 +210,41 @@ each naming a file the tarball holds.
 - Layer: pack.
 - Traces: PRD-K2.
 
+**PKG-08** A dependency of the packed manifest MUST NOT use a local or workspace link.
+- Examples (the first row is the real tarball; the others are canaries, each a packed manifest planted in a copy of
+  the tarball's contents):
+
+  | In the packed manifest | Result |
+  |---|---|
+  | the real tarball's | passes |
+  | `dependencies` `{ "esm-env": "npm:esm-env@1.2.2" }` | passes |
+  | `dependencies` `{ "esm-env": "~1.2.1" }` | passes |
+  | `dependencies` `{ "esm-env": "workspace:^" }` | finding |
+  | `dependencies` `{ "esm-env": "link:../esm-env" }` | finding |
+  | `dependencies` `{ "esm-env": "file:../esm-env-1.2.1.tgz" }` | finding |
+  | `dependencies` `{ "esm-env": "./esm-env" }` | finding |
+  | `dependencies` `{ "esm-env": "catalog:" }` | finding |
+  | `dependencies` `{ "esm-env": "npm:esm-env@workspace:*" }` | finding |
+  | `optionalDependencies` `{ "x": "portal:../x" }` | finding |
+  | `peerDependencies` `{ "svelte": "workspace:*" }` | finding |
+  | `dependencies` `["esm-env"]` (not a mapping of names to strings) | finding |
+  | `devDependencies` `{ "x": "workspace:*" }` | passes: not read |
+
+  The fields read are `dependencies`, `optionalDependencies` and `peerDependencies`; a field that is absent passes.
+  A value is read with surrounding whitespace removed and an `npm:<name>@` alias unwrapped. It is a link when it
+  starts with `link:`, `file:`, `workspace:`, `portal:`, `catalog:` or `git+file:` (in any case), with `.`, `/`, `\`
+  or `~/`, or with a drive letter and `:\` or `:/`, or when it holds no `:` and ends in `.tgz`, `.tar.gz` or `.tar`
+  (a tarball's file name; a tarball URL is not a link). When the packed manifest cannot be read, the check reports
+  "could not check". Break that turns it red: a `link:` dependency in the repository's manifest, which pnpm packs as
+  written.
+- Reason: a consumer's package manager cannot resolve a path on our disk or a workspace or catalog of ours, so a
+  published package holding one cannot be installed. pnpm rewrites `workspace:` and `catalog:` when it packs but
+  leaves `link:`, `file:`, `portal:`, `git+file:` and a path as written (MEASURED 2026-12-03, pnpm 12.19.0), so the
+  check reads the tarball, not the repository's manifest (which SUP-04 of `spec/release.md` reads).
+  `devDependencies` are never installed by a consumer.
+- Layer: pack.
+- Traces: PRD-K2.
+
 ## 2. The consumer project (CON)
 
 **CON-01** The consumer test MUST install SvelteDT with the package manager from the tarball into a copy of the
@@ -525,6 +560,7 @@ its status line through hydration, and hydration MUST NOT move or resize its reg
 | PKG-05 | PRD-K2, PRD-T3 |
 | PKG-06 | PRD-K2, PRD-B20 |
 | PKG-07 | PRD-K2 |
+| PKG-08 | PRD-K2 |
 | CON-01 | PRD-W8 |
 | CON-02 | PRD-K4, PRD-W8 |
 | CON-03 | PRD-S1, PRD-W8 |
@@ -546,7 +582,7 @@ its status line through hydration, and hydration MUST NOT move or resize its reg
 
 | PRD id | Statements | Coverage |
 |---|---|---|
-| PRD-K2 | PKG-01, PKG-02, PKG-03, PKG-04, PKG-05, PKG-06, PKG-07, CON-09, CON-11, CON-16 | in part (as amended by the owner on 2026-11-17: the consumer's type check, CON-09, replaces the earlier third-party types check): PKG-03 holds the shape of what the build packs; CON-16 runs the consumer at the Svelte peer floor; each further `exports` subpath with its own statement; built with `svelte-package` is shown by the tarball's shape, not stated |
+| PRD-K2 | PKG-01, PKG-02, PKG-03, PKG-04, PKG-05, PKG-06, PKG-07, PKG-08, CON-09, CON-11, CON-16 | in part (as amended by the owner on 2026-11-17: the consumer's type check, CON-09, replaces the earlier third-party types check): PKG-03 holds the shape of what the build packs; CON-16 runs the consumer at the Svelte peer floor; each further `exports` subpath with its own statement; built with `svelte-package` is shown by the tarball's shape, not stated |
 | PRD-K4 | CON-02, CON-06, CON-08 | in full for what Svelte reports: server rendering without browser globals (CON-02), a re-render after a structural mismatch on the production build (CON-06), every hydration warning in development (CON-08); a text that differs between server and browser is neither warned about nor re-rendered by Svelte, so no test can see it |
 | PRD-W8 | CON-01, CON-02, CON-03, CON-04, CON-05, CON-09, CON-10, CON-11, CON-12, CON-15 | in part: "its files are the README quick start" comes with PRD-D1 |
 | PRD-D3 | CON-14 | in part: the development warning is absent from a production build; the warning itself is STK-10 of `spec/table.md` |

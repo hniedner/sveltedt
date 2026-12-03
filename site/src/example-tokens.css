@@ -6,9 +6,11 @@
 [data-theme="light"] {
   --sdt-border: #cbd5e1;
   --sdt-progress: #1d4ed8;
+  --sdt-control-border: #64748b;
 }
 
 [data-theme="dark"] {
   --sdt-border: #475569;
   --sdt-progress: #93c5fd;
+  --sdt-control-border: #94a3b8;
 }

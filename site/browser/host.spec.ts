@@ -1,6 +1,7 @@
-// THEME-10 and THEME-11: the table looks the same whatever the application loaded first (spec/table.md section 6).
+// THEME-10, THEME-11, THEME-51, SORT-25 and PAGE-36: the table and its controls look the same whatever the application
+// loaded first (spec/table.md sections 6 to 8).
 // Each host is its own page load: the package's stylesheet alone, or Bootstrap 5.3's compiled CSS first.
-import { expect, test, type Page } from "@playwright/test";
+import { expect, test, type Locator, type Page } from "@playwright/test";
 import { expectTheme10 } from "./theme-table.ts";
 
 // The package's stylesheet is served as the file the package ships, unbundled, beside the application's file
@@ -86,4 +87,222 @@ test("the list page's cells have the stylesheet's padding", async ({
   expect(
     await cell.evaluate((element) => getComputedStyle(element).padding),
   ).toBe("8px 12px");
+});
+
+// THEME-51, SORT-25 and PAGE-36: the controls' literal tables (spec/table.md sections 6, 7 and 8), measured on both
+// hosts as THEME-10 measures the table
+type Values = Record<string, string>;
+const SIDES = ["top", "right", "bottom", "left"];
+const sides = (name: string, values: string[]): Values =>
+  Object.fromEntries(
+    SIDES.map((side, index) => [
+      name.replaceAll("*", side),
+      values[index % values.length],
+    ]),
+  );
+const CORNERS = ["top-left", "top-right", "bottom-right", "bottom-left"];
+const TRANSPARENT = "rgba(0, 0, 0, 0)";
+// The border colour of a control: `--sdt-control-border`'s fallback, CanvasText, black in each engine's light scheme
+const CANVAS_TEXT = "rgb(0, 0, 0)";
+const control = (
+  display: string,
+  appearance: string,
+  border = "1px",
+): Values => ({
+  display,
+  position: "static",
+  "box-sizing": "border-box",
+  ...sides("margin-*", ["0px"]),
+  ...sides("padding-*", ["4px", "8px"]),
+  ...sides("border-*-width", [border]),
+  ...sides("border-*-style", ["solid"]),
+  ...sides("border-*-color", [CANVAS_TEXT]),
+  ...Object.fromEntries(
+    CORNERS.map((corner) => [`border-${corner}-radius`, "4px"]),
+  ),
+  "background-color": TRANSPARENT,
+  appearance,
+});
+const sortButton: Values = {
+  display: "inline-block",
+  position: "static",
+  "box-sizing": "border-box",
+  ...sides("margin-*", ["0px"]),
+  ...sides("padding-*", ["0px"]),
+  ...sides("border-*-width", ["0px"]),
+  ...sides("border-*-style", ["none"]),
+  appearance: "none",
+  "text-align": "start",
+  "min-width": "24px",
+  "min-height": "24px",
+  "background-color": TRANSPARENT,
+};
+const nav: Values = {
+  display: "block",
+  position: "static",
+  "box-sizing": "border-box",
+  ...sides("margin-*", ["0px"]),
+  ...sides("padding-*", ["0px"]),
+  ...sides("border-*-width", ["0px"]),
+  ...sides("border-*-style", ["none"]),
+};
+
+// Each element's computed value of each property the expected values name, and whether its font-family, font-size,
+// line-height and color (or the named ones of them) equal its parent's
+const FONT = ["font-family", "font-size", "line-height", "color"];
+const measured = (locator: Locator, names: string[], font: string[]) =>
+  locator.evaluateAll(
+    (elements, [wanted, inherited]) =>
+      elements.map((element) => {
+        const style = getComputedStyle(element);
+        const parent = getComputedStyle(element.parentElement as Element);
+        return {
+          values: Object.fromEntries(
+            wanted.map((name) => [name, style.getPropertyValue(name)]),
+          ),
+          font: inherited.every(
+            (name) =>
+              style.getPropertyValue(name) === parent.getPropertyValue(name),
+          ),
+        };
+      }),
+    [names, font],
+  );
+async function expectEach(
+  locator: Locator,
+  expected: Values,
+  count: number,
+  font = FONT,
+) {
+  const found = await measured(locator, Object.keys(expected), font);
+  expect(found).toEqual(Array(count).fill({ values: expected, font: true }));
+}
+const sheetsIn = async (page: Page, host: (typeof HOSTS)[number]) =>
+  expect(await sheetsOf(page)).toEqual([...host.before, PACKAGE_SHEET]);
+
+// @spec("THEME-51")
+test.describe("THEME-51", () => {
+  for (const host of HOSTS) {
+    test(`on the ${host.name} host: the badges, "Clear column filters", "Reset table", the filter buttons and the search field have their values`, async ({
+      page,
+    }) => {
+      await page.goto(`/host-${host.page}.html?controls`);
+      await expect(page.getByRole("table", { name: "Orders" })).toBeAttached();
+      await sheetsIn(page, host);
+      const button = control("inline-block", "none");
+      // Two badges ("Clear filter ..."), "Clear column filters", "Reset table"
+      const toolbar = page.getByRole("button", {
+        name: /^(Clear filter |Clear column filters$|Reset table$)/,
+      });
+      await expectEach(toolbar, button, 4);
+      await expectEach(
+        page.getByRole("button", { name: /^Filter / }),
+        button,
+        2,
+      );
+      await expectEach(
+        page.getByRole("searchbox"),
+        control("inline-block", "auto"),
+        1,
+      );
+      // The token, set on the root element, paints the border
+      await page.evaluate(() =>
+        document.documentElement.style.setProperty(
+          "--sdt-control-border",
+          "rgb(1, 2, 3)",
+        ),
+      );
+      const token = sides("border-*-color", ["rgb(1, 2, 3)"]);
+      await expectEach(toolbar, token, 4);
+      await expectEach(page.getByRole("searchbox"), token, 1);
+    });
+    test(`on the ${host.name} host: "Try again" has its values`, async ({
+      page,
+    }) => {
+      await page.goto(`/host-${host.page}.html?failed`);
+      await sheetsIn(page, host);
+      await expectEach(
+        page.getByRole("button", { name: "Try again" }),
+        control("inline-block", "none"),
+        1,
+      );
+    });
+    test(`on the ${host.name} host: "Cancel", a flex item of the status line, has its values`, async ({
+      page,
+    }) => {
+      await page.clock.install();
+      await page.goto(`/host-${host.page}.html?loading`);
+      await sheetsIn(page, host);
+      await page.clock.runFor(6000);
+      await expectEach(
+        page.getByRole("button", { name: "Cancel" }),
+        control("block", "none"),
+        1,
+      );
+    });
+  }
+});
+
+// @spec("SORT-25")
+test.describe("SORT-25", () => {
+  for (const host of HOSTS)
+    test(`on the ${host.name} host: each sort button has its values`, async ({
+      page,
+    }) => {
+      await page.goto(`/host-${host.page}.html?controls`);
+      await sheetsIn(page, host);
+      await expectEach(
+        page
+          .getByRole("columnheader")
+          .getByRole("button", { name: /^(Id|Name)$/ }),
+        sortButton,
+        2,
+      );
+    });
+});
+
+// @spec("PAGE-36")
+test.describe("PAGE-36", () => {
+  for (const host of HOSTS)
+    test(`on the ${host.name} host: the pager's nav, buttons, select and information line have their values`, async ({
+      page,
+      browserName,
+    }) => {
+      await page.goto(`/host-${host.page}.html?pager`);
+      await sheetsIn(page, host);
+      const pager = page.getByRole("navigation", { name: "Pages" });
+      await expectEach(pager, nav, 1);
+      const button = control("inline-block", "none");
+      // First, previous, page 2, page 3, next, last
+      await expectEach(pager.locator("button:not([aria-current])"), button, 6);
+      await expectEach(
+        pager.locator('button[aria-current="page"]'),
+        {
+          ...control("inline-block", "none", "2px"),
+          "font-weight": "700",
+        },
+        1,
+      );
+      // Every engine holds a select's line-height at normal, and WebKit on macOS its padding at 0 and its corners at
+      // 5px, whatever a stylesheet says (MEASURED 2026-12-03; WebKit on Linux, CI's, keeps them); its font family, font
+      // size and colour are the parent's
+      await expectEach(
+        pager.getByRole("combobox"),
+        {
+          ...control("inline-block", "auto"),
+          ...(browserName === "webkit" && process.platform === "darwin"
+            ? {
+                ...sides("padding-*", ["0px"]),
+                ...Object.fromEntries(
+                  CORNERS.map((corner) => [`border-${corner}-radius`, "5px"]),
+                ),
+              }
+            : {}),
+          "line-height": "normal",
+        },
+        1,
+        ["font-family", "font-size", "color"],
+      );
+      await expectEach(pager.getByText(/^Showing /), {}, 1);
+    });
 });

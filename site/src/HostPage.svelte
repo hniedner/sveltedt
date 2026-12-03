@@ -1,9 +1,16 @@
 <script lang="ts">
-  import { DataTable, type DataTableColumn } from "@hniedner/sveltedt";
+  import {
+    DataTable,
+    Pagination,
+    type DataTableColumn,
+    type DataTableProps,
+  } from "@hniedner/sveltedt";
 
   // The page of the host-independence statements (THEME-10, THEME-11): the table of THEME-10 over synthetic rows, as
   // many as ?rows= says (default 2); with ?app it sits inside an element with class app and a second table follows
-  // outside it (THEME-11)
+  // outside it (THEME-11). The controls' statements (THEME-51, SORT-25, PAGE-36) add: ?controls, both columns sortable
+  // and filtered, with "Reset table" and the search field; ?failed, "Try again"; ?loading, loading with `oncancel`;
+  // ?pager, a Pagination beside the table
   interface Item {
     id: string;
     name: string;
@@ -18,11 +25,54 @@
     { id: "id", label: "Id", value: ({ row }) => row.id },
     { id: "name", label: "Name", value: ({ row }) => row.name },
   ];
+  const nothing = () => undefined;
+  const controls = params.has("controls");
+  const shown: DataTableColumn<Item>[] = controls
+    ? [
+        { ...columns[0], sortable: ["asc", "desc"], filter: { kind: "text" } },
+        {
+          ...columns[1],
+          sortable: ["asc", "desc"],
+          filter: {
+            kind: "categorical",
+            options: [{ value: "a", label: "Active" }],
+          },
+        },
+      ]
+    : columns;
+  const filters: DataTableProps<Item>["filters"] = controls
+    ? {
+        id: { kind: "text", text: "r" },
+        name: { kind: "categorical", selected: ["a"] },
+      }
+    : null;
+  const ifControls = controls ? nothing : undefined;
+  const status: DataTableProps<Item>["status"] = params.has("failed")
+    ? "failed"
+    : params.has("loading")
+      ? "loading"
+      : "ready";
   const getRowId = ({ row }: { row: Item }): string => row.id;
 </script>
 
 {#snippet table(caption: string, regionLabel: string)}
-  <DataTable {rows} {columns} {getRowId} {caption} {regionLabel} />
+  <DataTable
+    {rows}
+    columns={shown}
+    {getRowId}
+    {caption}
+    {regionLabel}
+    {status}
+    {filters}
+    onfilter={ifControls}
+    onclearfilter={ifControls}
+    onclearfilters={ifControls}
+    onreset={ifControls}
+    onsort={ifControls}
+    onsearch={ifControls}
+    onretry={status === "failed" ? nothing : undefined}
+    oncancel={status === "loading" ? nothing : undefined}
+  />
 {/snippet}
 
 {#if params.has("app")}
@@ -30,4 +80,15 @@
   {@render table("Other", "Other table")}
 {:else}
   {@render table("Orders", "Orders table")}
+{/if}
+{#if params.has("pager")}
+  <Pagination
+    label="Pages"
+    offset={0}
+    limit={10}
+    total={25}
+    sizes={[10, 25]}
+    onpage={nothing}
+    onsize={nothing}
+  />
 {/if}

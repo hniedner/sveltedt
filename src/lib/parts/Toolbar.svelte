@@ -35,6 +35,7 @@
 {#each badgeList as badge (badge.id)}
   <!-- A badge exists only for a column with a filter, so the table has an onclearfilter (FILT-32) -->
   <button
+    class="sdt-button"
     type="button"
     aria-label={words.clearFilter(badge.text)}
     onclick={() =>
@@ -47,6 +48,7 @@
 {@render criteria?.()}
 {#if badgeList.length > 0}
   <button
+    class="sdt-button"
     type="button"
     onclick={() =>
       // Stryker disable next-line OptionalChaining: unreachable fallback, the table has an onclearfilters (FILT-32)
@@ -57,6 +59,7 @@
 {/if}
 {#if resetShown(fault, columns, onreset)}
   <button
+    class="sdt-button"
     type="button"
     onclick={() =>
       // Stryker disable next-line OptionalChaining: unreachable fallback, the button shows only with an onreset (FILT-30)

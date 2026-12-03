@@ -107,6 +107,7 @@
      (FILT-04); a press toggles within the selection a press `filters` has not answered (FILT-61). Over 10 options a
      find field narrows the ones shown (FILT-52, FILT-18); a press still builds on all of them -->
 <button
+  class="sdt-button"
   bind:this={button}
   type="button"
   aria-label={words.filterButton(label)}
@@ -170,6 +171,7 @@
       {@const shown = findable ? narrowed(options, find) : options}
       {#if findable}
         <input
+          class="sdt-field"
           type="search"
           aria-label={words.findOptions(label)}
           value={find}

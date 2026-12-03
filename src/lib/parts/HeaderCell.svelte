@@ -61,6 +61,7 @@
   {#if column.sortable}
     <!-- The table emits the next order and shows only the one it is given (SORT-12) -->
     <button
+      class="sdt-sort"
       type="button"
       aria-describedby={describedBy}
       {onkeydown}
