@@ -1,10 +1,14 @@
-// release-version: REL-02 of spec/release.md. Run in the repository by the tag job:
+// release-version: REL-02 and REL-09 of spec/release.md. Run in the repository by the tag job:
 //   node scripts/release-version.ts --notes <file> [--published "<tags>"] [--prerelease <identifier>]
 // `--published` lists the tags of the published GitHub releases. The base is the newest published stable one on
 // HEAD's history; the commits since it that change a shipped file (spec/release.md REL-02) decide the next version.
-// Prints `version=<x>` and writes the release notes to <file> when there is a release; prints nothing and writes no
-// file when there is none. Exit codes (docs/engineering/gates.md, G1): 0 done, 2 usage, 3 could not check (not a
-// git repository, a shallow clone, a published release whose tag is not on HEAD's history, git failed).
+// Prints `version=<x>` and writes the release notes (the summary of docs/release-summary.md, then the grouped list) to
+// <file> when there is a release; prints nothing and writes no file when there is none. CI's `static` job runs
+//   node scripts/release-version.ts --since <rev>
+// over a pull request's or push's own commits: when one of <rev>..HEAD would release, the summary must have its shape
+// and differ between <rev> and HEAD (REL-09). Exit codes (docs/engineering/gates.md, G1): 0 done, 1 finding (the
+// summary), 2 usage, 3 could not check (not a git repository, a shallow clone, a published release whose tag is not on
+// HEAD's history, an unknown <rev>, git failed).
 import { spawnSync } from "node:child_process";
 import { writeFileSync } from "node:fs";
 import { parseArgs } from "node:util";
@@ -17,6 +21,11 @@ const SHIPPED = ["src/lib", "package.json", "LICENSE", "NOTICE", "README.md"];
 const UNPACKED = ["scripts", "devDependencies", "packageManager", "prettier"];
 // A conventional header: type, optional scope, optional `!`, subject (commitlint enforces the form on main)
 const HEADER = /^(\w+)(?:\(([^)]*)\))?(!)?: (.+)$/;
+// The written summary the notes open with (REL-09); not a shipped file, so changing it releases nothing
+const SUMMARY = "docs/release-summary.md";
+// A denial of a breaking change: "not breaking", "not a breaking change", "non-breaking", "no breaking changes"
+const NOT_BREAKING = /\b(?:not|non|no)(?:[- ]a)?[- ]breaking\b/i;
+const SECTIONS = ["What changed for adopters", "Upgrade impact", "Security"];
 const GROUPS = [
   ["feat", "Added"],
   ["", "Changed"],
@@ -26,7 +35,8 @@ const GROUPS = [
 
 type Version = [number, number, number];
 interface Options {
-  notes: string;
+  notes?: string;
+  since?: string;
   published: string[];
   prerelease?: string;
 }
@@ -51,23 +61,36 @@ const lines = (text: string): string[] => text.split("\n").filter(Boolean);
 /** The options, or null after printing the usage error. */
 function options(argv: string[]): Options | null {
   try {
-    const { notes, published, prerelease } = parseArgs({
+    const { notes, since, published, prerelease } = parseArgs({
       args: argv,
       options: {
         notes: { type: "string" },
+        since: { type: "string" },
         published: { type: "string" },
         prerelease: { type: "string" },
       },
       strict: true,
     }).values;
-    if (notes && (prerelease === undefined || IDENTIFIER.test(prerelease)))
+    if (
+      since &&
+      notes === undefined &&
+      published === undefined &&
+      prerelease === undefined
+    )
+      return { since, published: [] };
+    if (
+      notes &&
+      since === undefined &&
+      (prerelease === undefined || IDENTIFIER.test(prerelease))
+    )
       return { notes, published: (published ?? "").split(/\s+/), prerelease };
   } catch (e) {
     console.error(`usage: ${(e as Error).message}`);
     return null;
   }
   console.error(
-    'usage: node scripts/release-version.ts --notes <file> [--published "<tags>"] [--prerelease <a-z identifier>]',
+    'usage: node scripts/release-version.ts --notes <file> [--published "<tags>"] [--prerelease <a-z identifier>]\n' +
+      "   or: node scripts/release-version.ts --since <rev>",
   );
   return null;
 }
@@ -77,8 +100,7 @@ function since(published: string[]): {
   base: Version | null;
   commits: Commit[];
 } {
-  if (git("rev-parse", "--is-shallow-repository").trim() !== "false")
-    throw new Error("a shallow clone holds only part of the history");
+  notShallow();
   const merged = new Set(lines(git("tag", "--merged", "HEAD", "--list", "v*")));
   const stable = published.filter((t) => STABLE.test(t));
   const lost = stable.filter((t) => !merged.has(t));
@@ -93,7 +115,16 @@ function since(published: string[]): {
       .map((m) => [Number(m[1]), Number(m[2]), Number(m[3])] as Version)
       .sort((a, b) => a[0] - b[0] || a[1] - b[1] || a[2] - b[2])
       .at(-1) ?? null;
-  const range = base ? `v${base.join(".")}..HEAD` : "HEAD";
+  return { base, commits: shipped(base ? `v${base.join(".")}..HEAD` : "HEAD") };
+}
+
+function notShallow(): void {
+  if (git("rev-parse", "--is-shallow-repository").trim() !== "false")
+    throw new Error("a shallow clone holds only part of the history");
+}
+
+/** The commits of `range` that change a shipped file, merge commits left out. */
+function shipped(range: string): Commit[] {
   // NUL ends each record; the unit separator splits the hash from the message
   const log = git(
     "log",
@@ -112,7 +143,7 @@ function since(published: string[]): {
       const [sha, text] = r.split("\x1f");
       return { sha, text: text.trim() };
     });
-  return { base, commits: commits.filter((c) => shipsSomething(c.sha)) };
+  return commits.filter((c) => shipsSomething(c.sha));
 }
 
 /** The manifest at `rev` without the fields that are not packed; none when the commit or the file is missing. */
@@ -200,19 +231,128 @@ function next(base: Version | null, r: Released, o: Options): string {
   return `${v.join(".")}-${o.prerelease}.${n}`;
 }
 
+/**
+ * What is wrong with the summary at HEAD for a release of `r` since `from` (null: no base), or null when nothing is:
+ * missing, not the three sections in order each with text, a Security section with neither an id nor `None`, a
+ * breaking release whose Upgrade impact does not say so (only once a stable version is `released`: before the first
+ * release there is nothing to break), or the file the same at `from` and HEAD.
+ */
+function summaryFinding(
+  r: Released,
+  from: string | null,
+  released: boolean,
+): string | null {
+  // git failing throws (could not check); only a file absent from HEAD is the finding
+  if (git("ls-tree", "--name-only", "HEAD", "--", SUMMARY).trim() === "")
+    return `${SUMMARY} is missing`;
+  const parts = git("show", `HEAD:${SUMMARY}`).split(/^## /m);
+  const heads = parts.slice(1).map((p) => p.split("\n")[0].trim());
+  if (parts[0].trim() !== "" || heads.join("|") !== SECTIONS.join("|"))
+    return `${SUMMARY} must hold exactly the sections ${SECTIONS.map((x) => `"## ${x}"`).join(", ")}, in that order, not ${heads.map((x) => `"## ${x}"`).join(", ") || "none"}${parts[0].trim() ? " after other text" : ""}`;
+  const body = (i: number): string =>
+    parts[i + 1].slice(parts[i + 1].indexOf("\n") + 1).trim();
+  const empty = SECTIONS.find((_, i) => body(i) === "");
+  if (empty) return `${SUMMARY}: the section "${empty}" has no text`;
+  if (
+    !/\b(?:GHSA(?:-[23456789cfghjmpqrvwx]{4}){3}|CVE-\d{4}-\d{4,})\b|^None\.?$/m.test(
+      body(2),
+    )
+  )
+    return `${SUMMARY}: the Security section names no GHSA- or CVE- id and does not say None`;
+  if (
+    released &&
+    r.breaking &&
+    !body(1)
+      .split(/[.\n]/)
+      .some(
+        (sentence) =>
+          /breaking/i.test(sentence) && !NOT_BREAKING.test(sentence),
+      )
+  )
+    return `${SUMMARY}: a released commit is breaking, and no sentence of the Upgrade impact section says "breaking" without denying it (as "not breaking" or "non-breaking" do)`;
+  if (from !== null) {
+    const d = spawnSync("git", [
+      "diff",
+      "--quiet",
+      from,
+      "HEAD",
+      "--",
+      SUMMARY,
+    ]);
+    if (d.status === 0) return `${SUMMARY} not rewritten since ${from}`;
+    if (d.status !== 1) throw new Error(`git diff: ${String(d.stderr).trim()}`);
+  }
+  return null;
+}
+
+const releases = (r: Released): boolean =>
+  [...r.lines.values()].some((l) => l.length > 0);
+
+/**
+ * The pull request check: the shipped commits of <rev>..HEAD that release need a summary rewritten in that range. A
+ * shipped commit without a conventional header releases nothing here; commitlint fails it over the same range in the
+ * same job. Prints what it read.
+ */
+function checkRange(rev: string): number {
+  notShallow();
+  const known = spawnSync("git", [
+    "rev-parse",
+    "--verify",
+    "--quiet",
+    `${rev}^{commit}`,
+  ]);
+  if (known.status !== 0)
+    throw new Error(
+      `${rev} is not a commit of this clone (an all-zero "before" is a branch's first push; a force push drops the old tip)`,
+    );
+  const count = git("rev-list", "--count", `${rev}..HEAD`).trim();
+  const commits = shipped(`${rev}..HEAD`);
+  const r = released(commits);
+  if (!releases(r)) {
+    console.log(
+      `PASS release-summary: ${count} commit(s) in ${rev}..HEAD, ${commits.length} change a shipped file, none releases`,
+    );
+    return 0;
+  }
+  // A stable version tagged on HEAD's history: a breaking change breaks it (REL-09)
+  const stable = lines(git("tag", "--merged", "HEAD", "--list", "v*")).some(
+    (t) => STABLE.test(t),
+  );
+  const finding = summaryFinding(r, rev, stable);
+  if (finding === null) {
+    console.log(
+      `PASS release-summary: ${count} commit(s) in ${rev}..HEAD release, and ${SUMMARY} is rewritten in them`,
+    );
+    return 0;
+  }
+  console.error(`finding: ${finding}`);
+  return 1;
+}
+
 function main(argv: string[]): number {
   const opts = options(argv);
   if (!opts) return 2;
   try {
+    if (opts.since !== undefined) return checkRange(opts.since);
     const { base, commits } = since(opts.published);
     const r = released(commits);
-    if ([...r.lines.values()].every((l) => l.length === 0)) return 0;
+    if (!releases(r)) return 0;
+    const finding = summaryFinding(
+      r,
+      base && `v${base.join(".")}`,
+      base !== null,
+    );
+    if (finding !== null) {
+      console.error(`finding: ${finding}`);
+      return 1;
+    }
     const version = next(base, r, opts);
-    const notes = [...r.lines]
+    const groups = [...r.lines]
       .filter(([, l]) => l.length > 0)
-      .map(([g, l]) => `## ${g}\n${l.join("\n")}\n`)
+      .map(([g, l]) => `### ${g}\n${l.join("\n")}\n`)
       .join("\n");
-    writeFileSync(opts.notes, notes);
+    const summary = git("show", `HEAD:${SUMMARY}`).trimEnd();
+    writeFileSync(opts.notes!, `${summary}\n\n## All changes\n\n${groups}`);
     console.log(`version=${version}`);
     return 0;
   } catch (e) {

@@ -17,8 +17,8 @@
   requirements of `docs/PRD.md` it serves. It says what happens, never how. Each test carries its statement's id.
 - **Before its test.** A statement may land before the test that proves it; what an untested statement blocks is
   the method's rule (section 2, step 7). SUP-01 to SUP-10 are checked by the gate (steps `supply` and
-  `dependencies`). REL-02 is tested by its behaviour test and REL-08 by the `package` step; the other REL
-  statements are checked by the `supply` step (`scripts/check-release.ts`).
+  `dependencies`). REL-02 is tested by its behaviour test and REL-08 by the `package` step; REL-09 by its behaviour
+  test and the `supply` step; the other REL statements are checked by the `supply` step (`scripts/check-release.ts`).
 - **Test layers.**
   - **static check**: a scan of the repository's files, run in the gate, behind a wrapper that must find a planted
     canary. Each scan reports how many files it read; when it reads none, or a file it needs is missing, it reports
@@ -474,7 +474,8 @@ the packages of the reviewed allow-list.
 run of a push to `main`, or when started by hand on `main` with the kind `rehearsal` or `release` chosen; it MUST
 release nothing when `main` has moved past that commit, while a release run is open, or while the draft release of
 an earlier commit exists, and an automatic run MUST release nothing while no stable version has a published release.
-A run by hand that releases nothing fails; an automatic one says why and passes.
+A run by hand that releases nothing fails; an automatic one says why and passes, except for a summary finding
+(REL-09).
 - Examples: a merge to `main` before the first release tags nothing; the owner starts the rehearsal by hand with
   the kind `rehearsal` and gets `v0.1.0-rehearsal.0`; a run started on another branch, or with no kind, fails before
   any tag; two merges a minute apart: the first run finds `main` moved and stops, the second releases both; a merge
@@ -489,8 +490,8 @@ A run by hand that releases nothing fails; an automatic one says why and passes.
 commit's history, by this table; a commit that changes no shipped file (a `package.json` change counts only when it
 changes a field other than `scripts`, `devDependencies`, `packageManager` and `prettier`), or whose header is none
 of `feat`, `fix` and `perf` and marks no breaking change, releases nothing; the release notes list the released
-headers under Added, Changed (a breaking change of another type), Fixed and Performance. A published stable
-release whose tag is not on the commit's history, or a shallow clone, cannot be checked.
+headers under Added, Changed (a breaking change of another type), Fixed and Performance, after the summary (REL-09).
+A published stable release whose tag is not on the commit's history, or a shallow clone, cannot be checked.
 - Examples (the test builds each history in a scratch repository):
 
   | Base | Commits since it | Next version |
@@ -520,7 +521,7 @@ release whose tag is not on the commit's history, or a shallow clone, cannot be 
 - Traces: PRD-S7.
 
 **REL-03** The tag job MUST push no commit; it MUST create the tag `v<version>` at the validated commit, then a
-draft GitHub release of it with the notes of REL-02, then start the release run on that tag; it MUST start no
+draft GitHub release of it with the notes of REL-09, then start the release run on that tag; it MUST start no
 release run for a tag whose release is published.
 - Example: after `v0.1.1` is tagged, the Releases page shows a draft "v0.1.1" and the Actions page a Release run on
   `v0.1.1`; `main` has no new commit.
@@ -567,6 +568,40 @@ and no `private` field.
 - Layer: static check of the packed tarball (the `package` step).
 - Traces: PRD-S7.
 
+**REL-09** When there is a release, its notes MUST open with the text of `docs/release-summary.md` (the summary),
+followed by `## All changes` and the list of REL-02 one heading level down; the summary MUST hold exactly the
+sections `## What changed for adopters`, `## Upgrade impact` and `## Security`, in that order, each with text; the
+Security section MUST name a `GHSA-` or `CVE-` id or say `None`; when a released commit is breaking and a stable
+version exists (the tag job: a base; the pull-request check: a stable `v*` tag on the history), the Upgrade impact
+section MUST have a sentence that says "breaking" without denying it ("not breaking", "non-breaking", "no breaking
+changes" deny it); and when there is a base, the file MUST differ between the
+base's tag and the commit. Otherwise the tag job MUST release nothing and fail (also an automatic run, the exception
+to REL-01's "passes"), with the reason in its log. The same rule MUST hold for every pull request and push to `main`
+over its own commits: when one of them would release (REL-02), the summary has the shape and differs between the
+range's base and its head, or the `static` job fails.
+- Examples (the test builds each history in a scratch repository):
+
+  | Range | Summary | Result |
+  |---|---|---|
+  | no base, `feat` | shaped | `0.1.0`; the notes are the summary, `## All changes`, `### Added` |
+  | no base, `feat` | missing | finding (exit 1), no notes, no version |
+  | no base, `feat` | sections out of order, one empty, or a fourth section | finding |
+  | no base, `feat` | Security says neither an id nor `None` | finding |
+  | base `v0.1.0`, `fix!` | Upgrade impact "None." or "Not breaking." | finding |
+  | no base, `refactor!` | Upgrade impact "Not breaking." | `0.1.0` (nothing released to break) |
+  | base `v0.1.0`, `fix` | unchanged since `v0.1.0` | finding: "not rewritten since v0.1.0" |
+  | base `v0.1.0`, `fix` | changed since `v0.1.0` | `0.1.1` with the summary |
+  | base `v0.1.0`, `docs` only | unchanged | no release, no finding |
+  | pull request with a `fix` | unchanged in its range | finding |
+  | pull request with a `fix` | changed in its range | pass |
+  | pull request with a `docs` commit only | unchanged | pass |
+- Reason: PRD-S7 and PRD-K3: a release's notes say in words what changed, what an upgrade costs and which
+  vulnerabilities it fixes (OpenSSF `release_notes`, `release_notes_vulns`); a generated list alone does not. Checking
+  each pull request's own commits forces the change that ships to bring its words, and blames no pull request for
+  the state of `main`.
+- Layer: behaviour test of `scripts/release-version.ts`; static check that the `static` job runs it on its range.
+- Traces: PRD-S7, PRD-K3.
+
 ## Trace
 
 ### Statement -> PRD
@@ -591,6 +626,7 @@ and no `private` field.
 | REL-06 | PRD-S7 |
 | REL-07 | PRD-S7 |
 | REL-08 | PRD-S7 |
+| REL-09 | PRD-S7, PRD-K3 |
 
 ### PRD must -> statements
 
@@ -598,6 +634,6 @@ and no `private` field.
 |---|---|---|
 | PRD-S5 | SUP-01, SUP-02, SUP-03, SUP-04, SUP-05, SUP-06, SUP-07, SUP-08, SUP-09, SUP-10 | in part: "development dependencies locked, installs frozen" is SUP-05; the repository settings (secret scanning with push protection, Dependabot alerts and security updates, read-only default token, the required checks) are read by the owner into the release record |
 
-| PRD-S7 | REL-01, REL-02, REL-03, REL-04, REL-05, REL-06, REL-07, REL-08 | in part: the trusted-publisher set-up, the rehearsal, the owner's preview and approval and the release record are the owner's steps |
+| PRD-S7 | REL-01, REL-02, REL-03, REL-04, REL-05, REL-06, REL-07, REL-08, REL-09 | in part: the trusted-publisher set-up, the rehearsal, the owner's preview and approval and the release record are the owner's steps |
 
-PRD musts of the release path left to later parts: PRD-K3's changelog and version rules.
+PRD musts of the release path left to later parts: PRD-K3's version rules (REL-09 covers its release notes).

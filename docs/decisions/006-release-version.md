@@ -48,5 +48,6 @@ rule changes.
 Departure from datatables-backend: there a feature bumps the patch below 1.0; here it bumps the minor, because PRD-S7
 treats a fix release (approved at once) apart from a minor release (approved after the owner's preview).
 
-**Reopens when** the release notes need more than a grouped list of headers (#260's written summary may), or when a
-second package in this repository needs releasing.
+**Reopens when** a second package in this repository needs releasing. The release notes needed more than a grouped
+list of headers (#260): the script now opens them with the written summary of `docs/release-summary.md` and checks it
+(REL-09), a few lines more, so the decision stands.
