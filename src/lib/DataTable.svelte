@@ -54,9 +54,12 @@
     keyShift = null;
     return shift;
   }
-  // A sort button's press emits the next order (SORT-12). A sort button exists only for a sortable column, and the table
-  // has an onsort whenever a column is sortable (RND-05), so neither fallback below can be reached
+  // A sort button's press focuses it, without scrolling, also where a click does not (A11Y-19, A11Y-17), before the
+  // callback so an application that moves focus itself keeps its choice; then it emits the next order (SORT-12). A sort
+  // button exists only for a sortable column, and the table has an onsort whenever a column is sortable (RND-05), so
+  // neither fallback below can be reached
   function press(column: DataTableColumn<Row>, event: MouseEvent): void {
+    (event.currentTarget as HTMLElement).focus({ preventScroll: true });
     // Stryker disable OptionalChaining,ArrayDeclaration: unreachable fallbacks, see above
     onsort?.(
       nextOrder(order, column.id, column.sortable ?? [], shiftOf(event)),

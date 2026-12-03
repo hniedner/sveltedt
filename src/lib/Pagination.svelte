@@ -29,8 +29,11 @@
         : ""),
   );
 
-  // A step that cannot move stays a focusable button and emits nothing (PAGE-05, PAGE-13)
-  function step(can: boolean, offset: number): void {
+  // A pressed button takes focus, without scrolling, also where a click does not give it (A11Y-19, A11Y-17), before the
+  // callback so an application that moves focus itself keeps its choice. A step that cannot move stays a focusable
+  // button and emits nothing (PAGE-05, PAGE-13)
+  function step(event: MouseEvent, can: boolean, offset: number): void {
+    (event.currentTarget as HTMLElement).focus({ preventScroll: true });
     if (can) props.onpage(offset);
   }
 
@@ -61,7 +64,7 @@
       type="button"
       aria-label={words.firstPage}
       aria-disabled={!state.canPrevious}
-      onclick={() => step(state.canPrevious, 0)}
+      onclick={(event) => step(event, state.canPrevious, 0)}
     >
       <span aria-hidden="true">«</span>
     </button>
@@ -69,7 +72,7 @@
       type="button"
       aria-label={words.previousPage}
       aria-disabled={!state.canPrevious}
-      onclick={() => step(state.canPrevious, state.previous)}
+      onclick={(event) => step(event, state.canPrevious, state.previous)}
     >
       <span aria-hidden="true">‹</span>
     </button>
@@ -80,8 +83,12 @@
           type="button"
           aria-label={words.pageLabel(item + 1)}
           aria-current={item + 1 === state.current ? "page" : undefined}
-          onclick={() =>
-            step(item * props.limit !== props.offset, item * props.limit)}
+          onclick={(event) =>
+            step(
+              event,
+              item * props.limit !== props.offset,
+              item * props.limit,
+            )}
         >
           {words.pageNumber(item + 1)}
         </button>
@@ -93,7 +100,7 @@
       type="button"
       aria-label={words.nextPage}
       aria-disabled={!state.canNext}
-      onclick={() => step(state.canNext, state.next)}
+      onclick={(event) => step(event, state.canNext, state.next)}
     >
       <span aria-hidden="true">›</span>
     </button>
@@ -101,7 +108,7 @@
       type="button"
       aria-label={words.lastPage}
       aria-disabled={!state.canNext}
-      onclick={() => step(state.canNext, state.last)}
+      onclick={(event) => step(event, state.canNext, state.last)}
     >
       <span aria-hidden="true">»</span>
     </button>
