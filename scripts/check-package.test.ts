@@ -112,6 +112,84 @@ test("PKG-07: only .svelte and .js files are run, declarations are not", () => {
   ]);
   assert.deepEqual(runnable(new Map([["dist/a.d.ts", Buffer.from("x")]])), []);
 });
+
+const withFields = (extra: Record<string, unknown>): Contents =>
+  new Map(GOOD).set(
+    "package.json",
+    Buffer.from(JSON.stringify({ ...MANIFEST, ...extra })),
+  );
+
+test("PKG-08: a package with ordinary dependencies and peer dependencies gives no finding at all", () => {
+  const c = withFields({
+    dependencies: { "esm-env": "^1.2.1" },
+    peerDependencies: { svelte: "^5.57.1" },
+  });
+  assert.deepEqual(analyse(c, REPO), []);
+});
+
+const LINK_ROWS: [string, string, string][] = [
+  ["dependencies", "esm-env", "workspace:^"],
+  ["dependencies", "esm-env", "link:../esm-env"],
+  ["dependencies", "esm-env", "file:../esm-env-1.2.1.tgz"],
+  ["dependencies", "esm-env", "./esm-env"],
+  ["dependencies", "esm-env", "catalog:"],
+  ["optionalDependencies", "x", "portal:../x"],
+  ["peerDependencies", "svelte", "workspace:*"],
+  ["dependencies", "x", "git+file:///srv/x.git"],
+  ["dependencies", "x", "/srv/x"],
+  ["dependencies", "x", "~/x"],
+  ["dependencies", "x", "../x"],
+];
+for (const [field, name, value] of LINK_ROWS)
+  test(`PKG-08: ${field} ${name} ${value} is a finding naming the field, the name and the value`, () => {
+    const c = withFields({ [field]: { [name]: value } });
+    assert.deepEqual(found(c, "PKG-08"), [
+      `${field}.${name} is ${value}, a local or workspace link`,
+    ]);
+  });
+
+for (const value of [
+  "^1.2.1",
+  "npm:esm-env@1.2.2",
+  "https://example.test/dir/file:x/esm-env-1.2.1.tgz",
+  "1.2.1 || link:x",
+])
+  test(`PKG-08: dependencies esm-env ${value} is not a link`, () => {
+    assert.deepEqual(
+      found(withFields({ dependencies: { "esm-env": value } }), "PKG-08"),
+      [],
+    );
+  });
+
+test("PKG-08: a link in devDependencies is not read, and one in dependencies beside it is still found", () => {
+  assert.deepEqual(
+    found(withFields({ devDependencies: { x: "workspace:*" } }), "PKG-08"),
+    [],
+  );
+  assert.deepEqual(
+    found(
+      withFields({
+        devDependencies: { x: "workspace:*" },
+        dependencies: { y: "link:../y" },
+      }),
+      "PKG-08",
+    ),
+    ["dependencies.y is link:../y, a local or workspace link"],
+  );
+});
+
+for (const [field, bad] of [
+  ["dependencies", ["esm-env"]],
+  ["peerDependencies", "svelte"],
+  ["optionalDependencies", null],
+  ["dependencies", { "esm-env": 1 }],
+] as [string, unknown][])
+  test(`PKG-08: ${field} ${JSON.stringify(bad)} is a finding: not a mapping of names to strings`, () => {
+    assert.deepEqual(found(withFields({ [field]: bad }), "PKG-08"), [
+      `${field} is not a mapping of names to strings`,
+    ]);
+  });
+
 test("PKG-05: a condition besides style and default, and two different files, are findings", () => {
   const manifest = (styles: unknown): Contents =>
     new Map(GOOD).set(
