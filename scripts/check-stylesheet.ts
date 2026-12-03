@@ -712,7 +712,7 @@ export const GUIDE_CANARIES: {
   },
   {
     row: "a token table with no heading above it",
-    guide: GUIDE_TOKENS.replace("## Tokens\n", ""),
+    guide: GUIDE_TOKENS.replace(/^#.*\n/gm, ""),
     expect: [
       "no table under the heading ## Tokens",
       "no table under the heading ## Token pairs",
