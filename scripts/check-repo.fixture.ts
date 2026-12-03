@@ -79,6 +79,9 @@ jobs:
       contents: read
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+      - run: node scripts/release-version.ts --since "$GATE_BASE"
+        env:
+          GATE_BASE: \${{ github.event.pull_request.base.sha || github.event.before }}
   dependency-review:
     runs-on: ubuntu-latest
     steps:
@@ -114,7 +117,7 @@ export function repo(change: (root: string) => void = () => {}): string {
     ".github/workflows/ci.yml": CLEAN_WORKFLOW,
     // Dependabot: npm for the root and GitHub Actions, each with a cooldown and a group for version updates (SUP-07)
     ".github/dependabot.yml": DEPENDABOT,
-    // The release workflows and the Node version, as the repository's (REL-01 to REL-07)
+    // The release workflows and the Node version, as the repository's (REL-01 to REL-07; REL-09's step is in ci.yml)
     ".github/workflows/tag.yml": realFile(".github/workflows/tag.yml"),
     ".github/workflows/release.yml": realFile(".github/workflows/release.yml"),
     ".node-version": realFile(".node-version"),

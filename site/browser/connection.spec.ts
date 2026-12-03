@@ -2,6 +2,7 @@
 // the page loads its rows through the helper of `@hniedner/sveltedt/connection`.
 import { expect, test, type Page } from "@playwright/test";
 import { listOf, open } from "./csp.ts";
+import { axeClean } from "./reads.ts";
 
 const FIRST_PAGE = [
   "Order 07",
@@ -153,4 +154,35 @@ test("CPAGE-05: choosing a size loads the page of that size that holds the first
     query?.get("start"),
     query?.get("length"),
   ]).toEqual(["4", "10", "10"]);
+});
+
+// @spec("CPAGE-06")
+test("CPAGE-06: with ?fail the page shows the failed state, and Try again loads the first page", async ({
+  page,
+}, testInfo) => {
+  const requests = routeRequests(page);
+  const errors: string[] = [];
+  page.on("console", (message) => {
+    if (message.type() === "error") errors.push(message.text());
+  });
+  await open(page, "/connection.html?fail");
+  await expect(page.getByRole("alert")).toHaveText(
+    "The data could not be loaded.",
+  );
+  const retry = page.getByRole("button", { name: "Try again" });
+  await expect(retry).toBeVisible();
+  await expect(rowsOf(page)).toHaveCount(0);
+  expect(requests).toHaveLength(0);
+  expect(errors, "the page's onerror logs the rejection once").toHaveLength(1);
+  const results = await axeClean(page, testInfo);
+  expect(results.violations.map((v) => `${v.id} (${v.impact})`)).toEqual([]);
+  await retry.click();
+  await expect(rowsOf(page)).toHaveText(FIRST_PAGE);
+  expect(requests).toHaveLength(1);
+  const query = requests[0]?.searchParams;
+  expect([
+    query?.get("draw"),
+    query?.get("start"),
+    query?.get("length"),
+  ]).toEqual(["2", "0", "10"]); // the call that failed used draw 1
 });

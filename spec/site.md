@@ -686,6 +686,9 @@ policy.
 - It renders `DataTable` (caption "Orders", one column "Order" showing `name`, sortable both ways, row id `id`) with
   the returned table props, `sort` and `onsort` included, and, once the pager props are given, `Pagination` ("Orders
   pages", `sizes` 5, 10 and 25) after the table with the returned pager props, `onsize` included.
+- With the URL parameter `fail` (present, any value), the page's `send` rejects its first call with an `Error` before
+  sending anything; every later call fetches as above. The page shows the failed state the way a server that refuses
+  would leave it, without a request the browser logs as failed.
 - "A route request" is a request of the page to `/api/orders`, read through the engine's request events, which are
   attached before the page is opened.
 - Layer: real browser, in Chromium, Firefox and WebKit.
@@ -756,6 +759,21 @@ shown, with one more route request.
   (PRD-B20, PRD-B9).
 - Layer: real browser.
 - Traces: PRD-B20, PRD-B9.
+
+**CPAGE-06** With `?fail`, the connection page MUST show the failed state with "Try again", and pressing it MUST load
+the first page with one route request.
+- Example: open `/connection.html?fail`.
+  - The alert reads "The data could not be loaded.", the button "Try again" is shown, the table shows no body row,
+    no route request was sent, and the console holds exactly one error, the page's `onerror` logging the rejection.
+  - axe reports no violation on the page.
+  - Press "Try again": exactly one route request is sent, with `draw=2` (the call that failed used draw 1),
+    `start=0` and `length=10`, and the first cells read as CPAGE-01's.
+  - Break that turns it red: `?fail` ignored (CPAGE-01's rows are shown at once and the alert never shows).
+- Reason: the owner's acceptance of the helper's failure handling needs a view that fails on purpose and recovers
+  through "Try again" (#140, #145), and the failed state's controls stay accessible (PRD-B20). The one console
+  error is the one the release sweep (#169) expects on this view.
+- Layer: real browser.
+- Traces: PRD-B20.
 
 ## 9. The panels page (PANEL, milestone 4)
 
@@ -937,6 +955,7 @@ than the release list's or the tree differs from the tag.
 | CPAGE-03 | PRD-S1, PRD-W4 |
 | CPAGE-04 | PRD-B20, PRD-B4 |
 | CPAGE-05 | PRD-B20, PRD-B9 |
+| CPAGE-06 | PRD-B20 |
 | PANEL-01 | PRD-B31, PRD-D4 |
 | PANEL-02 | PRD-B31, PRD-D4 |
 | NEW-01 | PRD-S7 |
@@ -958,7 +977,7 @@ than the release list's or the tree differs from the tag.
 | PRD-W7 | VIEW-01, VIEW-02, VIEW-03, VIEW-04, FULL-03 | in part: the token set, the density and the variants (`hover` on shows its surface once a later theming branch states it); `dir=rtl`, the spacing view, the planted slowdowns and two tables on one page come with the parts that need them |
 | PRD-T4 | VIEW-01 | in part: the site ships the set; its values and pairs are `spec/table.md`'s THEME-17, THEME-33 and THEME-34 |
 | PRD-W2 | API-01, API-02, API-03, API-04, API-05 | in part: the route answers the first part of the endpoint, with paging, one ordering column, a refusal of malformed requests and a fixed list; search, column search, further order entries and the query function behind it come with later parts |
-| PRD-B20 | CPAGE-01, CPAGE-02, CPAGE-04, CPAGE-05 | in part: the connection page shows the helper loading, paging, sorting and changing the page size of a fixed list through the route; filters on that page come with the helper's later parts |
+| PRD-B20 | CPAGE-01, CPAGE-02, CPAGE-04, CPAGE-05, CPAGE-06 | in part: the connection page shows the helper loading, paging, sorting, changing the page size of a fixed list through the route and recovering from a failed load; filters on that page come with the helper's later parts |
 | PRD-W9 | SRV-05, SRV-06, SRV-07 | in part, enabling only: SRV-05 to SRV-07 give the real-browser runs one known address; none of W9's own text (the runs, the three engines, CI, the consumer project's journeys, P2) is proven until a statement proves it |
 | PRD-B31 | PANEL-01, PANEL-02 | in part: the panels page shows an application's toggle and panel; the slot itself is spec/table.md's EXP-04 to EXP-06 |
 | PRD-D4 | PANEL-01, PANEL-02 | in part: the README links the panels page's source; quoting the source waits for a check that holds a quote to its file |
