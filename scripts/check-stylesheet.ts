@@ -722,8 +722,19 @@ export const GUIDE_CANARIES: {
   },
   {
     row: "the --sdt-border row with a blank Paints cell",
-    guide: GUIDE_TOKENS.replace("| x |", "|  |") + GUIDE_PAIRS,
+    guide:
+      GUIDE_TOKENS.replace("| `--sdt-border` | x |", "| `--sdt-border` |  |") +
+      GUIDE_PAIRS,
     expect: ["--sdt-border has a blank Paints cell"],
+  },
+  {
+    row: "a second token row, --sdt-progress, with a blank Paints cell",
+    guide:
+      GUIDE_TOKENS.replace(
+        "| `--sdt-border` | x | `GrayText` |",
+        "| `--sdt-border` | x | `GrayText` |\n| `--sdt-progress` |   | `CanvasText` |",
+      ) + GUIDE_PAIRS,
+    expect: ["--sdt-progress has a blank Paints cell"],
   },
   {
     row: "a token table with no heading above it",

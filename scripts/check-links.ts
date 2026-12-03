@@ -13,9 +13,10 @@ import { CANNOT, FINDING, PASS } from "./pinned.ts";
 
 export const OWN = "https://github.com/hniedner/sveltedt/blob/main/";
 const md = new MarkdownIt({ html: true });
-const ANCHOR = /<a\s[^>]*?\b(?:id|name)="([^"]+)"/g;
-// A reference definition, which markdown-it resolves into the links that use it and keeps as no token of its own
-const DEFINITION = /^ {0,3}\[(?:[^\]\\]|\\.)+\]:\s*(?:<([^>]*)>|(\S+))/;
+// Bounded, so a long run of `<a ` without `>` cannot make the match slow
+const ANCHOR = /<a\s[^>]{0,500}?\b(?:id|name)=["']([^"']+)["']/g;
+// The fragments GitHub resolves on every page: the top of it
+const TOP = new Set(["", "top"]);
 
 interface Link {
   readonly line: number;
@@ -57,27 +58,50 @@ function anchorsOf(tokens: readonly Token[]): Set<string> {
   return anchors;
 }
 
-/** Every link and reference definition of a Markdown text, with its 1-based line. */
-function linksOf(text: string, tokens: readonly Token[]): Link[] {
+/**
+ * The first line from `from` (0-based) that holds `href` as written, else `from`: the counted line can fall short,
+ * as a code span that wraps hides its line break from markdown-it's tokens.
+ */
+function lineOf(lines: readonly string[], from: number, href: string): number {
+  const written = [href, md.normalizeLinkText(href)];
+  for (let i = from; i < lines.length; i++)
+    if (written.some((w) => lines[i].includes(w))) return i;
+  return from;
+}
+
+/** Every link, image and reference definition of a Markdown text, with its 1-based line. */
+function linksOf(
+  text: string,
+  tokens: readonly Token[],
+  references: Readonly<Record<string, { href: string }>>,
+): Link[] {
+  const lines = text.split("\n");
   const links: Link[] = [];
-  const covered = new Set<number>();
+  // A table cell's inline token has no line of its own: it takes the line of the row it is in
+  let block = 0;
   for (const t of tokens) {
-    if (!t.map) continue;
-    for (let l = t.map[0]; l < t.map[1]; l++) covered.add(l);
+    if (t.map) block = t.map[0];
     if (t.type !== "inline") continue;
-    // A link's line is its paragraph's first line plus the line breaks before it; a code span that wraps hides one
-    // break from this count, so the line can then be one short
-    let line = t.map[0] + 1;
+    let line = block;
     for (const c of t.children ?? []) {
       if (c.type === "softbreak" || c.type === "hardbreak") line++;
-      const href = c.type === "link_open" ? c.attrGet("href") : null;
-      if (href !== null) links.push({ line, href });
+      const href =
+        c.type === "link_open"
+          ? c.attrGet("href")
+          : c.type === "image"
+            ? c.attrGet("src")
+            : null;
+      if (href !== null)
+        links.push({ line: lineOf(lines, line, href) + 1, href });
     }
   }
-  text.split("\n").forEach((l, i) => {
-    const d = covered.has(i) ? null : DEFINITION.exec(l);
-    if (d) links.push({ line: i + 1, href: md.normalizeLink(d[1] ?? d[2]) });
-  });
+  // Definitions as markdown-it read them (in lists and quotes too); the line is the one that names the label
+  for (const [label, { href }] of Object.entries(references)) {
+    const at = lines.findIndex((l) =>
+      l.toLowerCase().includes(`[${label.toLowerCase()}]:`),
+    );
+    links.push({ line: at + 1 || 1, href });
+  }
   return links;
 }
 
@@ -89,6 +113,15 @@ function pathOf(file: string, href: string): string | null {
   return posix.join(posix.dirname(file), href);
 }
 
+/** `text` with its percent-escapes decoded, or null when one is not UTF-8. */
+function decoded(text: string): string | null {
+  try {
+    return decodeURIComponent(text);
+  } catch {
+    return null;
+  }
+}
+
 export function check(root: string): Result {
   const files = trackedFiles(root);
   if (isResult(files)) return files;
@@ -98,7 +131,9 @@ export function check(root: string): Result {
   const parsed = new Map(
     docs.map((f) => {
       const text = readFileSync(join(root, f), "utf8");
-      return [f, { text, tokens: md.parse(text, {}) }];
+      const env: { references?: Record<string, { href: string }> } = {};
+      const tokens = md.parse(text, env);
+      return [f, { text, tokens, references: env.references ?? {} }];
     }),
   );
   const anchors = new Map<string, Set<string>>();
@@ -108,27 +143,37 @@ export function check(root: string): Result {
     return a;
   };
   const exists = (p: string): boolean =>
-    tracked.has(p) || [...tracked].some((t) => t.startsWith(`${p}/`));
+    p === "." ||
+    tracked.has(p) ||
+    [...tracked].some((t) => t.startsWith(`${p}/`));
   const findings: string[] = [];
   let read = 0;
   let checked = 0;
-  for (const [file, { text, tokens }] of parsed)
-    for (const { line, href } of linksOf(text, tokens)) {
+  for (const [file, { text, tokens, references }] of parsed)
+    for (const { line, href } of linksOf(text, tokens, references)) {
       read++;
       const hash = href.indexOf("#");
-      const before = hash < 0 ? href : href.slice(0, hash);
+      const before = (hash < 0 ? href : href.slice(0, hash)).replace(
+        /\?.*$/,
+        "",
+      );
       const target = before ? pathOf(file, before) : file;
       if (target === null) continue;
       checked++;
       const shown = `${file}:${String(line)}: ${md.normalizeLinkText(href)}`;
-      const named = posix
-        .normalize(decodeURIComponent(target))
-        .replace(/\/$/, "");
+      const path = decoded(target);
+      const fragment = hash < 0 ? null : decoded(href.slice(hash + 1));
+      if (path === null || (hash >= 0 && fragment === null)) {
+        findings.push(`${shown}: a percent-escape that is not UTF-8`);
+        continue;
+      }
+      const named = posix.normalize(path).replace(/\/$/, "");
       if (!exists(named)) findings.push(`${shown}: no tracked file or folder`);
       else if (
-        hash >= 0 &&
+        fragment !== null &&
         named.endsWith(".md") &&
-        !anchorsIn(named).has(decodeURIComponent(href.slice(hash + 1)))
+        !TOP.has(fragment) &&
+        !anchorsIn(named).has(fragment)
       )
         findings.push(`${shown}: no such anchor in ${named}`);
     }

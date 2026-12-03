@@ -753,37 +753,48 @@ link to the component's props type.
 - Layer: static check of the reference that REF-01 holds to the declarations.
 - Traces: PRD-D2.
 
-**REF-04** Every link of a tracked Markdown file whose target is relative, or starts with
-`https://github.com/hniedner/sveltedt/blob/main/`, MUST name a tracked file or a directory holding one; when it has a
-`#fragment` and names a Markdown file (or none, for the same file), the fragment MUST be one of that file's heading
-anchors or an `id` or `name` of an `<a>` element in it.
-- Definitions: links and reference definitions as a CommonMark parser reads them, so code blocks and code spans hold
-  none; a heading's anchor is GitHub's: its text in lower case, every character but letters, digits, `-`, `_` and the
-  space dropped, each space a `-`, and the second and later repeats of an anchor in a file suffixed `-1`, `-2`.
+**REF-04** Every link and image of a tracked Markdown file whose target is relative, or starts with
+`https://github.com/hniedner/sveltedt/blob/main/`, MUST name a tracked file or a directory holding one (the
+repository root included); when it has a `#fragment` and names a Markdown file (or none, for the same file), the
+fragment MUST be empty, `top`, one of that file's heading anchors, or an `id` or `name` of an `<a>` element in it.
+- Definitions: links, images and reference definitions as a CommonMark parser reads them, so code blocks and code
+  spans hold none, and table cells, lists and quotes hold them; a query string (`?...`) is not part of the path; a
+  percent-escape is decoded, and one that is not UTF-8 is a finding; a heading's anchor is GitHub's: the text it
+  shows (code spans as their text, emphasis and link markup dropped) in lower case, every character but letters,
+  digits, `-`, `_` and the space dropped, each space a `-`, and the second and later repeats of an anchor in a file
+  suffixed `-1`, `-2`; a fragment is compared as written, case included.
 - Examples (the first row is the real repository; the others on a planted repository with tracked `a.md` and `b.md`):
 
   | Planted in `a.md` | Result |
   |---|---|
-  | the real repository | passes, naming the count of links checked |
+  | the real repository | passes, naming the count of relative links checked |
   | `[x](b.md)` | passes |
   | `[x](missing.md)` | finding `a.md:<line>: missing.md` |
   | `[x](c.md)`, `c.md` present but not tracked | finding |
-  | `[x](sub/)`, `sub/` holding a tracked file | passes |
-  | `[x](b.md#two-words)`, `b.md` has `## Two words` | passes |
-  | `[x](b.md#gone)` | finding |
+  | `[x](sub/)`, `sub/` holding a tracked file; `[x](.)` | passes |
+  | `[x](../b.md)`, above the root | finding |
+  | `[x](b%20c.md)`, `b c.md` tracked | passes |
+  | `[x](b%FF.md)` | finding, not a crash |
+  | `[x](b.md?plain=1)` | passes |
+  | `[x](b.md#two-words)`, `b.md` has `## Two words`; `[x](b.md#the-foo-option)`, `b.md` has ``## The `foo` option`` | passes |
+  | `[x](b.md#gone)`, `[x](b.md#Two-words)` | finding |
+  | `[x](b.md#)`, `[x](#top)` | passes |
   | `[x](#x-1)`, `a.md` has two `## X` headings | passes |
-  | `[x](#y)`, `a.md` has `<a id="y"></a>` | passes |
-  | `[x]: missing.md` and `[x][x]` | finding |
+  | `[x](#y)`, `a.md` has `<a id="y"></a>` or `<a id='y'></a>` | passes |
+  | `[x]: missing.md` and `[x][x]`; the definition inside a list item or a quote | finding |
+  | `![i](missing.png)`; `[t](missing.md)` in a table cell | finding |
   | `[x](https://github.com/hniedner/sveltedt/blob/main/missing.md)` | finding |
   | `[x](missing.md)` in a code fence, or in a code span that wraps to the next line | passes |
+  | a link after a code span that wraps over three lines | its finding names the link's own line |
   | `[x](https://example.com/)`, `[x](mailto:a@example.com)` | passes (not checked) |
-  | no tracked Markdown file | could not check |
+  | no tracked Markdown file; a folder that is no git repository | could not check |
   | tracked Markdown files holding no link | could not check |
 
   Break that turns it red: a link to a renamed file in the real `README.md`.
 - Reason: a broken link in the docs sends the reader nowhere (PRD-D2); a link check kept to the repository's own
-  files runs offline. Stated limits: HTML `href`s and remote links are not checked; a fragment into a non-Markdown
-  file is not checked.
+  files runs offline. Stated limits: HTML `href` and `src` attributes, autolinks (`<...>`) and remote links are not
+  checked; a fragment into a non-Markdown file is not checked; a definition's line is the first line naming its
+  label.
 - Layer: static check.
 - Traces: PRD-D2.
 

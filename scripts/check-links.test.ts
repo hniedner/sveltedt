@@ -20,6 +20,14 @@ import { CANNOT, FINDING, PASS } from "./pinned.ts";
 import { check } from "./check-links.ts";
 
 const ROOT = join(HERE, "..");
+// The planted repositories ignore the user's and the system's git config (excludes, init templates)
+const GIT = {
+  env: {
+    ...process.env,
+    GIT_CONFIG_GLOBAL: "/dev/null",
+    GIT_CONFIG_SYSTEM: "/dev/null",
+  },
+};
 const tmp = mkdtempSync(join(tmpdir(), "links-"));
 after(() => rmSync(tmp, { recursive: true, force: true }));
 
@@ -37,9 +45,9 @@ function plant(
     }
   };
   mkdirSync(dir, { recursive: true });
-  execFileSync("git", ["init", "-q"], { cwd: dir });
+  execFileSync("git", ["init", "-q"], { cwd: dir, ...GIT });
   put(tracked);
-  execFileSync("git", ["add", "-A"], { cwd: dir });
+  execFileSync("git", ["add", "-A"], { cwd: dir, ...GIT });
   put(untracked);
   return dir;
 }
@@ -61,13 +69,13 @@ function assertFinding(r: Result, at: string): void {
 test("REF-04: the real repository passes, and the summary names the count of links checked", () => {
   const r = check(ROOT);
   assertPass(r);
-  assert.match(r.summary, /\b[1-9]\d*\b/);
+  assert.match(r.summary, /^[1-9]\d* relative link\(s\) in /);
 });
 
 test("REF-04: a link to a tracked file passes, and the summary names the 1 link checked", () => {
   const r = check(two("[x](b.md)\n"));
   assertPass(r);
-  assert.match(r.summary, /\b1\b/);
+  assert.match(r.summary, /^1 relative link\(s\) in /);
 });
 
 test("REF-04: a link to a file that does not exist is a finding `a.md:<line>: <target>`", () => {
@@ -108,8 +116,8 @@ test("REF-04: a fragment is a heading anchor of the file named, by GitHub's rule
   assertPass(check(two("[x](b.md#two-words)\n[y](b.md#qa-whats-new-v2)\n", b)));
   assertFinding(check(two("[x](b.md#gone)\n", b)), "a.md:1: b.md#gone");
   assertFinding(
-    check(two("[x](b.md#Two-words-x)\n", b)),
-    "a.md:1: b.md#Two-words-x",
+    check(two("[x](b.md#Two-words)\n", b)),
+    "a.md:1: b.md#Two-words",
   );
 });
 
@@ -160,7 +168,7 @@ test("REF-04: a link in a code fence, or in a code span that wraps to the next l
   );
   const r = check(dir);
   assertPass(r);
-  assert.match(r.summary, /\b1\b/);
+  assert.match(r.summary, /^1 relative link\(s\) in /);
 });
 
 test("REF-04: a remote or mailto link passes without being checked", () => {
@@ -185,8 +193,8 @@ test("REF-04: a link of the real README.md to a renamed file is a finding naming
     .split("\0")
     .filter(Boolean);
   for (const f of tracked) cpSync(join(ROOT, f), join(dir, f));
-  execFileSync("git", ["init", "-q"], { cwd: dir });
-  execFileSync("git", ["add", "-A"], { cwd: dir });
+  execFileSync("git", ["init", "-q"], { cwd: dir, ...GIT });
+  execFileSync("git", ["add", "-A"], { cwd: dir, ...GIT });
   assertPass(check(dir));
   const readme = readFileSync(join(dir, "README.md"), "utf8");
   const link = /\]\((?!https?:|mailto:|#)([^)#\s]+)/.exec(readme);
@@ -197,4 +205,73 @@ test("REF-04: a link of the real README.md to a renamed file is a finding naming
   );
   assertFinding(check(dir), `README.md:`);
   assertFinding(check(dir), `${link[1]}-renamed`);
+});
+
+test("REF-04: a heading's anchor is made from the text it shows: code spans, emphasis, links and setext headings", () => {
+  const b =
+    "# B\n\n## The `foo` option\n\n## An *em* and a [link](a.md)\n\nSetext Title\n------------\n";
+  assertPass(
+    check(
+      two(
+        "[x](b.md#the-foo-option)\n[y](b.md#an-em-and-a-link)\n[z](b.md#setext-title)\n",
+        b,
+      ),
+    ),
+  );
+});
+
+test("REF-04: after a code span that wraps over lines, a finding names the line the link is on", () => {
+  assertFinding(
+    check(two("See `code that\nwraps\nagain` and [x](missing.md)\n")),
+    "a.md:3: missing.md",
+  );
+});
+
+test("REF-04: links in a table cell, images, and definitions in a list or a quote are checked", () => {
+  assertFinding(
+    check(two("| c |\n|---|\n| [t](missing.md) |\n")),
+    "a.md:3: missing.md",
+  );
+  assertFinding(
+    check(two("# A\n\n![i](missing.png)\n")),
+    "a.md:3: missing.png",
+  );
+  assertFinding(
+    check(two("- item\n\n  [x]: missing.md\n")),
+    "a.md:3: missing.md",
+  );
+  assertFinding(check(two("> [y]: missing.md\n")), "a.md:1: missing.md");
+});
+
+test("REF-04: a percent-escaped path resolves; one that is not UTF-8 is a finding, not a crash", () => {
+  assertPass(check(plant({ "a.md": "[x](b%20c.md)\n", "b c.md": "# B\n" })));
+  assertFinding(check(two("[x](b%FF.md)\n")), "a.md:1: ");
+  assertFinding(check(two("[x](b.md#%C0)\n")), "a.md:1: ");
+  const cafe = check(two("[x](b.md#caf%C3%A9)\n", "# B\n\n## Café\n"));
+  assertPass(cafe);
+});
+
+test("REF-04: the root, a query string, `#`, `#top` and a single-quoted <a id> resolve; a path above the root does not", () => {
+  assertPass(
+    check(
+      plant({
+        "a.md":
+          "[r](.)\n[q](b.md?plain=1)\n[t](b.md#)\n[u](#top)\n[v](#y)\n<a id='y'></a>\n",
+        "b.md": "# B\n",
+        "docs/c.md": "[r](../)\n",
+      }),
+    ),
+  );
+  assertFinding(check(two("[x](../b.md)\n")), "a.md:1: ../b.md");
+  assertFinding(
+    check(plant({ "b.md": "# B\n", "docs/c.md": "[x](../../b.md)\n" })),
+    "docs/c.md:1: ../../b.md",
+  );
+});
+
+test("REF-04: a folder that is not a git repository could not be checked", () => {
+  const dir = join(tmp, "not-git");
+  mkdirSync(dir);
+  writeFileSync(join(dir, "a.md"), "[x](b.md)\n");
+  assert.equal(check(dir).code, CANNOT);
 });

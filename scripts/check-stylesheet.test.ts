@@ -343,7 +343,7 @@ test("THEME-47: a token whose Paints cell is blank (empty, or only spaces) is a 
     assert.equal(r.code, 1, `blank "${blank}": ${r.summary}`);
     assert.match(
       r.details.join("\n"),
-      /THEME-47 docs\/styling\.md: .*--sdt-border/,
+      /THEME-47 docs\/styling\.md: --sdt-border has a blank Paints cell/,
     );
   }
 });
