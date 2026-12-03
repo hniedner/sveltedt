@@ -36,7 +36,7 @@
 - **A stable version** is three numbers (`0.2.1`); **a prerelease** adds `-<identifier>.<number>`
   (`0.1.0-rehearsal.0`). **A published release** is a GitHub release that is not a draft. **The shipped files** are
   those the packed package is made of: `src/lib/`, `package.json`, `LICENSE`, `NOTICE` and `README.md`.
-- **The package manifest** is the `package.json` whose `name` is `@hniedner/sveltedt`; **the lockfile** is
+- **The package manifest** is the `package.json` whose `name` is `@coding_doc/sveltedt`; **the lockfile** is
   `pnpm-lock.yaml` at the repository root; **the package manager's settings** are `pnpm-workspace.yaml` at the root.
 - **Exact version.** A version written as three numbers, `11.6.2`; `11`, `^11`, `~11.6` and `latest` are not exact.
 - **A package-manager command** starts at a word `pnpm`, `pn`, `pnpx`, `pnx`, `npm`, `npx`, `yarn`, `yarnpkg` or

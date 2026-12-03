@@ -8,7 +8,7 @@ so far still uses Tailwind 4 classes until that change.
   says how each check works. Read them before planning a change.
 - **The gate:** `pnpm gate` (`pnpm run static`, then `node scripts/check-repo.ts all`). Report its last line as it
   is; `COULD NOT CHECK` is not a pass.
-- **The package name** will be `@hniedner/sveltedt` (npm refused the bare name).
+- **The package name** will be `@coding_doc/sveltedt` (npm refused the bare name).
 - **Order of work:** product requirements ([docs/PRD.md](docs/PRD.md), approved), then specs (`spec/`; a test marks
   its statement with `// @spec("ID")`, gates.md G6), then tests, then code (method section 2). Do not build
   what no requirement asks for.

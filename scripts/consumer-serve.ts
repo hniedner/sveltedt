@@ -37,7 +37,7 @@ export const MISMATCH = `<script lang="ts">
 
 /** CON-10's second row: the line of the app's stylesheet that the development server's copy goes without. */
 export const IMPORT =
-  '@import "@hniedner/sveltedt/styles.css" layer(components);\n';
+  '@import "@coding_doc/sveltedt/styles.css" layer(components);\n';
 
 /** A server process with the last lines it printed and why it could not be started, if it could not. */
 interface Server {

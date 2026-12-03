@@ -39,7 +39,7 @@ export interface Finding {
   id: string;
   message: string;
 }
-const NAME = "@hniedner/sveltedt";
+const NAME = "@coding_doc/sveltedt";
 
 /** What the checkout's committed consumer files held, as text. */
 export interface Committed {
@@ -662,7 +662,7 @@ export function verdict(s: State): Result {
 export interface Prepared {
   made: { contents: Contents; tgz: string };
   copy: string;
-  /** Where the copy's node_modules/@hniedner/sveltedt link leads. */
+  /** Where the copy's node_modules/@coding_doc/sveltedt link leads. */
   real: string;
 }
 

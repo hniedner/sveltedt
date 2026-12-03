@@ -157,7 +157,7 @@ export const release: Release = {
     {
       name: "The stylesheet and its tokens",
       sentence:
-        "One stylesheet, @hniedner/sveltedt/styles.css, whose colours and sizes are --sdt-* tokens; the test site shows it with the light and dark example tokens, with none, on a page without Tailwind and beside Bootstrap.",
+        "One stylesheet, @coding_doc/sveltedt/styles.css, whose colours and sizes are --sdt-* tokens; the test site shows it with the light and dark example tokens, with none, on a page without Tailwind and beside Bootstrap.",
       views: [
         { label: "Light example tokens", href: "/", shows: "Order 07" },
         {

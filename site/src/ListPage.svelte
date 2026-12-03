@@ -4,7 +4,7 @@
     Pagination,
     type DataTableColumn,
     type DataTableSortEntry,
-  } from "@hniedner/sveltedt";
+  } from "@coding_doc/sveltedt";
   import { orders, type Order } from "./orders.ts";
 
   // A `tokens` value the page does not know, shown instead of the table (VIEW-03); not given for a known one

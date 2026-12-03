@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { Pagination, type PaginationMessages } from "@hniedner/sveltedt";
+  import { Pagination, type PaginationMessages } from "@coding_doc/sveltedt";
 
   // The page of the real-browser pager tests (spec/table.md section 8): one Pagination. It never pages by itself: a
   // test passes the consumer's steps (offset, limit, total, sizes, messages, mounted) through window.__pager.set and

@@ -53,7 +53,7 @@ export const SVELTE_ESM_ENV = (
   ) as { dependencies: Record<string, string> }
 ).dependencies["esm-env"];
 export const PACKAGE: Pkg = {
-  name: "@hniedner/sveltedt",
+  name: "@coding_doc/sveltedt",
   type: "module", // as the repository's
   license: "MIT",
   packageManager: "pnpm@12.19.0", // SUP-06: an exact pnpm 12

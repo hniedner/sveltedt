@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { DataTable, type DataTableColumn } from "@hniedner/sveltedt";
+  import { DataTable, type DataTableColumn } from "@coding_doc/sveltedt";
 
   // The panels page: a button in the `actions` snippet opens and closes a panel in the `panels` snippet, as the
   // WAI-ARIA disclosure pattern describes. The table keeps no open state and moves no focus, so this page does both:

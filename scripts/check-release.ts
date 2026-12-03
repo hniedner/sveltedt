@@ -1069,7 +1069,7 @@ const REL05: Table = [
     true,
     R,
     addStep("finish", {
-      run: "npm dist-tag add @hniedner/sveltedt@1.0.0 latest",
+      run: "npm dist-tag add @coding_doc/sveltedt@1.0.0 latest",
     }),
   ],
   [

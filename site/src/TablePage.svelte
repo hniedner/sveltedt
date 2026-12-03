@@ -3,7 +3,7 @@
     DataTable,
     type DataTableColumn,
     type DataTableStatus,
-  } from "@hniedner/sveltedt";
+  } from "@coding_doc/sveltedt";
   // The page of the real-browser tests of the table (keyboard, focus, states, scroll), served twice, as table.html and
   // table-plain.html: a table of ?cols= columns (default 3) and ?rows= rows (default 25), "Name" first. With ?link the
   // first column's cell is a link "Open <name>", with ?edit the second column's is "Edit <name>", with ?heading a link
