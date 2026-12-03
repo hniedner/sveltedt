@@ -517,7 +517,9 @@ Not yet scheduled:
   server-rendered page waits for a decision on the requirement's text.
 - **The server implementer guide** (PRD-D6): until then the [connection spec](spec/connection.md) states the requests
   the helper sends and the answers it reads.
-- **The API report** (PRD-K1), a checked-in record of the exported types that fails CI on an unreviewed change.
+- **The default words and the CSS names in the API report** (PRD-K1): the [API reference](docs/api/README.md) is the
+  report of the exported types and fails CI on an unreviewed change; the default-word map, the stylesheet's `--sdt-*`
+  names and the public classes are not in it yet.
 - **A public documentation site** (PRD-W10) on GitHub Pages; until then the documents live in this repository.
 - **A `CHANGELOG.md` and upgrade notes** (PRD-D5): 0.1.0 is the first release, so there is nothing to upgrade from.
 

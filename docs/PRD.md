@@ -1253,9 +1253,10 @@ Touch works in emulated iOS Safari and Android Chrome.
 #### PRD-K1
 
 Svelte 5 runes; generic over the row type; callback props and snippets; no `any` in exported types. An API report of
-every export, including the default-word map, is checked in and CI fails on an unreviewed change. Tool: API Extractor on
-the emitted declarations if a spec-time probe shows it reads `svelte-package` output (INFERRED); otherwise a normalised
-snapshot of the emitted `.d.ts` files plus the default-word map. The API report has a CSS section generated from the
+every export, including the default-word map, is checked in and CI fails on an unreviewed change. The report is the
+API reference of PRD-D2, generated from the packed declarations; the default-word map is added to it. One tool for
+both (owner, 2026-12-03): API Extractor read the `svelte-package` output in a probe, but is not run beside the
+reference. The API report has a CSS section generated from the
 stylesheet (the `--sdt-*` names it reads) and from the markup (the public classes it writes, PRD-K3); it fails on an
 unreviewed change like the rest, and a canary (a planted renamed class) must turn it red.
 
