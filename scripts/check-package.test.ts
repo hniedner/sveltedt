@@ -139,6 +139,14 @@ const LINK_ROWS: [string, string, string][] = [
   ["dependencies", "x", "/srv/x"],
   ["dependencies", "x", "~/x"],
   ["dependencies", "x", "../x"],
+  ["dependencies", "x", " link:../x"],
+  ["dependencies", "x", "LINK:../x"],
+  ["dependencies", "x", "C:\\x"],
+  ["dependencies", "x", "c:/x"],
+  ["dependencies", "x", "\\\\srv\\x"],
+  ["dependencies", "x", "x-1.0.0.tgz"],
+  ["dependencies", "x", "npm:x@file:../x"],
+  ["dependencies", "x", "npm:@scope/x@workspace:*"],
 ];
 for (const [field, name, value] of LINK_ROWS)
   test(`PKG-08: ${field} ${name} ${value} is a finding naming the field, the name and the value`, () => {
@@ -150,7 +158,10 @@ for (const [field, name, value] of LINK_ROWS)
 
 for (const value of [
   "^1.2.1",
+  "~1.2.1",
   "npm:esm-env@1.2.2",
+  "npm:@scope/esm-env@~1.2.2",
+  "https://example.test/esm-env",
   "https://example.test/dir/file:x/esm-env-1.2.1.tgz",
   "1.2.1 || link:x",
 ])
@@ -176,6 +187,18 @@ test("PKG-08: a link in devDependencies is not read, and one in dependencies bes
     ),
     ["dependencies.y is link:../y, a local or workspace link"],
   );
+});
+
+test("PKG-08: every link in every field read is reported, in field order and then key order", () => {
+  const c = withFields({
+    dependencies: { a: "link:../a", ok: "^1.0.0", b: "workspace:^" },
+    peerDependencies: { c: "file:../c" },
+  });
+  assert.deepEqual(found(c, "PKG-08"), [
+    "dependencies.a is link:../a, a local or workspace link",
+    "dependencies.b is workspace:^, a local or workspace link",
+    "peerDependencies.c is file:../c, a local or workspace link",
+  ]);
 });
 
 for (const [field, bad] of [
@@ -435,6 +458,20 @@ test("a package whose files list lets the tests in is a finding of check(), the 
   );
   // The build is private to the run: two runs at once (node --test runs the test files in parallel) share no dist
   assert.ok(!existsSync(join(root, "dist")));
+});
+test("PKG-08: a link: dependency in the repository's manifest is packed as written and is a finding of check()", () => {
+  const m = JSON.parse(readFileSync(join(ROOT, "package.json"), "utf8")) as {
+    dependencies: Record<string, string>;
+  };
+  m.dependencies["planted"] = "link:../planted";
+  const r = check(packageCopy(JSON.stringify(m)));
+  assert.equal(r.code, FINDING, r.summary);
+  assert.deepEqual(
+    r.details.filter((d) => d.startsWith("PKG-08")),
+    [
+      "PKG-08 dependencies.planted is link:../planted, a local or workspace link",
+    ],
+  );
 });
 test("PKG-07: a .ts value import and an inline-type import in a src/lib module are findings of the built package", () => {
   // Pins the build's output: svelte-package keeps the `.ts` ending because `rewriteRelativeImportExtensions` is not set;

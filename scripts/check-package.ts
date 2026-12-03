@@ -192,7 +192,12 @@ function notices(c: Contents, repo: Repo): Finding[] {
   });
 }
 
-const LINK = /^(?:link:|file:|workspace:|portal:|catalog:|git\+file:|[./~])/;
+// A path (relative, absolute, home, Windows drive or UNC), a local protocol, or a tarball's file name without a protocol
+const LINK =
+  /^(?:link:|file:|workspace:|portal:|catalog:|git\+file:|[./\\]|~\/|[a-z]:[\\/])|^[^:]*\.(?:tgz|tar\.gz|tar)$/i;
+/** The specifier itself: whitespace trimmed and an `npm:<name>@` alias unwrapped, as a package manager reads it. */
+const specifier = (v: string): string =>
+  v.trim().replace(/^npm:(?:@[^/@]+\/)?[^@]+@/i, "");
 
 /** PKG-08: no dependency a consumer installs is a local or workspace link. devDependencies are never installed. */
 function links(c: Contents): Finding[] {
@@ -212,7 +217,7 @@ function links(c: Contents): Finding[] {
           },
         ];
       return Object.entries(deps as Record<string, string>)
-        .filter(([, v]) => LINK.test(v))
+        .filter(([, v]) => LINK.test(specifier(v)))
         .map(([name, v]) => ({
           id: "PKG-08",
           message: `${field}.${name} is ${v}, a local or workspace link`,
@@ -253,6 +258,8 @@ export const CANARIES: Canary[] = [
   ...(
     [
       ["dependencies", { "esm-env": "npm:esm-env@1.2.2" }, false],
+      ["dependencies", { "esm-env": "~1.2.1" }, false],
+      ["dependencies", { "esm-env": "npm:esm-env@workspace:*" }, true],
       ["dependencies", { "esm-env": "workspace:^" }, true],
       ["dependencies", { "esm-env": "link:../esm-env" }, true],
       ["dependencies", { "esm-env": "file:../esm-env-1.2.1.tgz" }, true],

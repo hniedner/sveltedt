@@ -218,20 +218,25 @@ each naming a file the tarball holds.
   |---|---|
   | the real tarball's | passes |
   | `dependencies` `{ "esm-env": "npm:esm-env@1.2.2" }` | passes |
+  | `dependencies` `{ "esm-env": "~1.2.1" }` | passes |
   | `dependencies` `{ "esm-env": "workspace:^" }` | finding |
   | `dependencies` `{ "esm-env": "link:../esm-env" }` | finding |
   | `dependencies` `{ "esm-env": "file:../esm-env-1.2.1.tgz" }` | finding |
   | `dependencies` `{ "esm-env": "./esm-env" }` | finding |
   | `dependencies` `{ "esm-env": "catalog:" }` | finding |
+  | `dependencies` `{ "esm-env": "npm:esm-env@workspace:*" }` | finding |
   | `optionalDependencies` `{ "x": "portal:../x" }` | finding |
   | `peerDependencies` `{ "svelte": "workspace:*" }` | finding |
   | `dependencies` `["esm-env"]` (not a mapping of names to strings) | finding |
   | `devDependencies` `{ "x": "workspace:*" }` | passes: not read |
 
   The fields read are `dependencies`, `optionalDependencies` and `peerDependencies`; a field that is absent passes.
-  A value is a link when it starts with `link:`, `file:`, `workspace:`, `portal:`, `catalog:`, `git+file:`, `.`, `/`
-  or `~`. When the packed manifest cannot be read, the check reports "could not check". Break that turns it red: a
-  `link:` dependency in the repository's manifest, which pnpm packs as written.
+  A value is read with surrounding whitespace removed and an `npm:<name>@` alias unwrapped. It is a link when it
+  starts with `link:`, `file:`, `workspace:`, `portal:`, `catalog:` or `git+file:` (in any case), with `.`, `/`, `\`
+  or `~/`, or with a drive letter and `:\` or `:/`, or when it holds no `:` and ends in `.tgz`, `.tar.gz` or `.tar`
+  (a tarball's file name; a tarball URL is not a link). When the packed manifest cannot be read, the check reports
+  "could not check". Break that turns it red: a `link:` dependency in the repository's manifest, which pnpm packs as
+  written.
 - Reason: a consumer's package manager cannot resolve a path on our disk or a workspace or catalog of ours, so a
   published package holding one cannot be installed. pnpm rewrites `workspace:` and `catalog:` when it packs but
   leaves `link:`, `file:`, `portal:`, `git+file:` and a path as written (MEASURED 2026-12-03, pnpm 12.19.0), so the
