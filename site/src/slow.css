@@ -7,3 +7,8 @@
 .tall {
   block-size: 200vh;
 }
+
+/* ?cols=: a column is at least this wide, so 30 columns are at least 3600 px, wider than a 600 px viewport */
+.wide th {
+  min-width: 120px;
+}
