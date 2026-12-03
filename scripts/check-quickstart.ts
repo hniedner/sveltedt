@@ -9,6 +9,7 @@ export const QUICK_START: readonly (readonly [doc: string, file: string])[] = [
 ];
 
 const MARKER = /^<!-- quick start: (\S+) -->$/;
+const NEAR = /<!--\s*quick start/i;
 const FENCE = /^(`{3,})[\w-]*$/;
 
 /** The text of the fenced block whose opening fence is the first non-blank line from `from`, or undefined. */
@@ -34,9 +35,13 @@ export function quickStart(
     const seen = new Set<string>();
     const lines = text.split("\n");
     lines.forEach((line, index) => {
-      const file = MARKER.exec(line)?.[1];
-      if (file === undefined) return;
       const at = `${doc}:${index + 1}`;
+      const file = MARKER.exec(line)?.[1];
+      if (file === undefined) {
+        if (NEAR.test(line))
+          findings.push(`${at}: the line is not a well-formed marker`);
+        return;
+      }
       if (!listed.has(file)) {
         findings.push(
           `${at}: the marker names ${file}, which DOC-01 does not list for ${doc}`,

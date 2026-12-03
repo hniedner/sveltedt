@@ -80,6 +80,11 @@ const ROWS: { row: string; doc: string; expect: string[] }[] = [
       "D.md:8: the marker names a.csss, which DOC-01 does not list for D.md",
     ],
   },
+  {
+    row: "a mistyped marker before a second block",
+    doc: `${GOOD}\n<!-- quick start: a.css  -->\n\n${"```"}css\na {}\n${"```"}\n`,
+    expect: ["D.md:8: the line is not a well-formed marker"],
+  },
 ];
 
 for (const r of ROWS)

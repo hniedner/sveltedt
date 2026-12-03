@@ -46,7 +46,8 @@
   and a test reads. "The listener's list" is that array. Being the same bytes, it is proven able to see a violation by
   POL-02 of the site spec.
 - **The list page** is the consumer's page at `/`. It renders a `DataTable` with the caption "Orders" and the same
-  fixed list of 20 rows, in the same order, as the site's list page (LIST-01, LIST-02 of `spec/site.md`).
+  fixed list of 20 rows, in the same order until a sort, as the site's list page (LIST-01, LIST-02 of `spec/site.md`),
+  and sorts and pages them (CON-18).
 - **Hydrated.** The consumer's root layout adds the attribute `data-hydrated` to `body` once it has mounted in the
   browser; a page is hydrated when `body` has that attribute.
 - **Data.** Example data is synthetic.
@@ -283,10 +284,10 @@ consumer project, and leave the committed consumer project unchanged.
 
 **CON-02** The consumer's server-rendered list page MUST hold the table with the 20 rows of its fixed list.
 - Example: `GET /` to the consumer's production server: status 200, and the HTML of the body, read without running
-  any script, holds exactly one `table`, whose `caption` reads "Orders" and then the table's hidden sort sentence ("Column names
-  that are buttons sort the table.", its column being sortable, CON-18), with 20 body rows whose first cells read the
-  fixed list's entries in its order ("Order 07", "Order 03", ... "Order 08", as LIST-02 of `spec/site.md`). Break
-  that turns it red: the component reads `window` while it renders.
+  any script, holds exactly one `table`, whose `caption` reads "Orders" and then the table's hidden sort sentence
+  ("Column names that are buttons sort the table.", its column being sortable, CON-18), with 20 body rows whose first
+  cells read the fixed list's entries in its order ("Order 07", "Order 03", ... "Order 08", as LIST-02 of
+  `spec/site.md`). Break that turns it red: the component reads `window` while it renders.
 - Reason: most Svelte applications render on the server. A render that touches a browser global (`window`,
   `document`, `localStorage`) throws there, and the page then holds no table, so this example is also the proof that
   the component renders without browser globals (PRD-K4).
@@ -563,9 +564,11 @@ button and page them with a `Pagination` labelled "Orders pages".
   | a second press | "Order 20" to "Order 01" | |
   | the page size 10 chosen | "Order 20" to "Order 11" | reads "Showing 1 to 10 of 20 rows" |
   | a press of "Page 2" | "Order 10" to "Order 01" | reads "Showing 11 to 20 of 20 rows" |
+  | the page size 25 chosen | "Order 20" to "Order 01" | reads "Showing 1 to 20 of 20 rows" |
 
-  Breaks that turn it red: the page's `onsort` left out (the header has no sort button); its rows not sliced to the
-  page (20 rows after the page size 10).
+  Breaks that turn it red: the page's `onsort` left out (the table is replaced by its invalid-input alert); its rows
+  not sliced to the page (20 rows after the page size 10); the offset kept when the size grows (no row on page 2 of
+  25).
 - Reason: the README quick start shows this page (DOC-01) as the first table a reader writes; this test proves that the
   code the reader copies sorts and pages with the installed package, not only that it renders.
 - Layer: consumer browser.
@@ -597,6 +600,7 @@ text and whose opening fence is the first non-blank line after the line `<!-- qu
   | the marker, then a fence that is never closed | finding: no code block after the marker |
   | a second marker for `a.css` whose block differs | finding at that marker's line |
   | a marker for `a.csss`, which the table does not list | finding: the file is not listed for `D.md` |
+  | a second block after `<!-- quick start: a.css  -->` (two spaces before `-->`) | finding: not a well-formed marker |
 
   The marker is an HTML comment, so neither GitHub nor npm shows it. Break that turns it red: one character changed in
   the README's page block.

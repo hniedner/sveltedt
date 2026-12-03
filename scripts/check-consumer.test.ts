@@ -8,6 +8,7 @@ import {
   cpSync,
   mkdirSync,
   mkdtempSync,
+  readFileSync,
   rmSync,
   symlinkSync,
   writeFileSync,
@@ -19,6 +20,7 @@ import { PASS } from "./pinned.ts";
 import {
   analyse,
   check,
+  plantRows,
   CANARIES,
   floorOf,
   parsePeerReport,
@@ -258,6 +260,19 @@ test("CON-02: the finding names what the table lacks", () => {
       'the table\'s caption reads "Other Column names that are buttons sort the table.", not "Orders Column names that are buttons sort the table."',
     ],
   );
+  // A caption without the sort sentence: the column not sortable
+  assert.equal(
+    found(home(page().replace(/ <span>.*<\/span>/, "")), "CON-02").length,
+    1,
+  );
+});
+test("CON-09: the canary plants rows={42} in the real list page, and finds nothing to plant in a page without rows={visible}", () => {
+  const real = readFileSync(
+    join(HERE, "..", "consumer", "src", "routes", "+page.svelte"),
+    "utf8",
+  );
+  assert.match(plantRows(real) ?? "", /rows=\{42\}/);
+  assert.equal(plantRows(real.replace("rows={visible}", "{rows}")), undefined);
 });
 test("CON-03: a style attribute is a finding that names the page and the element; text 'style=' in a cell is not", () => {
   const styled = (html: string): State => ({

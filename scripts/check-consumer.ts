@@ -28,6 +28,9 @@ import {
   scriptMain,
 } from "./gate-step.ts";
 import type { Result, Row } from "./gate-step.ts";
+
+// CON-02: the list page's caption; its column is sortable (CON-18), so the table's hidden sort sentence follows "Orders"
+const CAPTION = "Orders Column names that are buttons sort the table.";
 import { packed, planted, run } from "./check-package.ts";
 import type { Contents } from "./check-package.ts";
 import { binaryOf, CANNOT, FINDING, PASS } from "./pinned.ts";
@@ -175,7 +178,6 @@ function listPage(s: State): Finding[] {
   if (tables.length !== 1)
     found.push(`the list page holds ${tables.length} tables, not 1`);
   else {
-    // The list page's column is sortable (CON-18), so the caption ends with the table's hidden sort sentence
     const caption = elements(html, "caption").map(textOf)[0];
     if (caption !== CAPTION)
       found.push(`the table's caption reads "${caption}", not "${CAPTION}"`);
@@ -698,7 +700,12 @@ export function prepare(root: string, dir: string): Prepared | Result {
   }
 }
 
-const CAPTION = "Orders Column names that are buttons sort the table.";
+/** CON-09's canary: the list page with a number where the table's rows go, or undefined if it has no `rows={visible}`. */
+export function plantRows(source: string): string | undefined {
+  return source.includes("rows={visible}")
+    ? source.replace("rows={visible}", "rows={42}")
+    : undefined;
+}
 
 export async function check(root: string): Promise<Result> {
   const dir = mkdtempSync(join(tmpdir(), "consumer-"));
@@ -712,13 +719,13 @@ export async function check(root: string): Promise<Result> {
     const typed = typeCheck(copy);
     const page = join(copy, "src", "routes", "+page.svelte");
     const source = readFileSync(page, "utf8");
-    // CON-09's canary: a number where the table's rows go
-    if (!source.includes("rows={visible}"))
+    const plantedPage = plantRows(source);
+    if (plantedPage === undefined)
       return result(
         CANNOT,
         "CON-09's canary found no rows={visible} in the list page",
       );
-    writeFileSync(page, source.replace("rows={visible}", "rows={42}"));
+    writeFileSync(page, plantedPage);
     const typedPlanted = typeCheck(copy);
     writeFileSync(page, source);
     if (!typed || !typedPlanted)

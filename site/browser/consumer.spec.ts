@@ -112,7 +112,12 @@ test("CON-18: the production list page sorts its rows by the Order header and pa
     .getByRole("row");
   const pager = page.getByRole("navigation", { name: "Orders pages" });
   const sort = page.getByRole("button", { name: "Order", exact: true });
-  await expect(rows).toHaveCount(20);
+  // The fixed list's order (CON-02, LIST-02 of spec/site.md): neither ascending nor descending
+  await expect(rows).toHaveText(
+    "07 03 15 01 20 11 05 18 09 13 02 17 06 14 10 19 04 12 16 08"
+      .split(" ")
+      .map((n) => `Order ${n}`),
+  );
   await expect(pager).toContainText("Showing 1 to 20 of 20 rows");
   await sort.click();
   await expect(rows).toHaveText(numbered(1, 20));
@@ -124,6 +129,10 @@ test("CON-18: the production list page sorts its rows by the Order header and pa
   await pager.getByRole("button", { name: "Page 2", exact: true }).click();
   await expect(rows).toHaveText(numbered(10, 1));
   await expect(pager).toContainText("Showing 11 to 20 of 20 rows");
+  // A larger size on page 2: the page that holds the first row shown, here the first
+  await pager.getByRole("combobox").selectOption("25");
+  await expect(rows).toHaveText(numbered(20, 1));
+  await expect(pager).toContainText("Showing 1 to 20 of 20 rows");
 });
 
 // Tailwind's Preflight is live on the page: an element no stylesheet of the package styles gets its `border: 0 solid`
