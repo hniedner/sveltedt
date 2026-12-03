@@ -85,6 +85,9 @@ headers. Merge, revert and `fixup!` headers are left alone; squash fixups before
 - **One statement, one commit**, holding its tests and its code, so no commit holds a failing test.
 - **Coverage and mutation:** at least 95 % of changed lines covered; the weekly mutation run's survivors are killed
   by tests (method section 4).
+- **The connection helper's request fixtures.** A change of what the helper sends turns CONN-37 red: rewrite
+  `test/fixtures/connection-requests.json` with `pnpm test src/lib/connection/fixtures.test.ts -u` and review its diff,
+  since datatables-backend's tests read that file at a pinned commit, which its session then moves.
 - **Synthetic data only.** No real data, names or hosts in code, tests or fixtures (method section 9).
 - **Pull requests** merge with a merge commit after review against the method. Nothing merges automatically.
 
