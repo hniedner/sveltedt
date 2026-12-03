@@ -228,7 +228,8 @@ const focused = (page: Page) =>
   );
 const exportButton = (page: Page) => named(page, "Export");
 
-// A focus move deferred to a timer or a frame runs only when the paused clock moves: this runs it past both
+// A focus move deferred to a timer or a frame runs only when the paused clock moves: this runs it past both. A move
+// deferred by more than 50 ms is not seen (a stated limit)
 const afterFrames = (page: Page) => page.clock.runFor(50);
 
 // From the start of the page (nothing focused), in a table that fits its viewport, the text of the element each of `count` Tab presses reaches
