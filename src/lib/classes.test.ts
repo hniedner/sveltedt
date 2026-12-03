@@ -175,8 +175,9 @@ describe("THEME-50", () => {
     onsort: () => undefined,
     onsearch: () => undefined,
   };
-  // Every button carries exactly one of the two button classes, and sdt-sort sits on the sort buttons only
-  const buttonsHoldOneClass = (sortButtons: Element[]) => {
+  // Every button carries exactly one of the two button classes, so the buttons number the two classes' sum, and
+  // sdt-sort sits on the sort buttons only
+  const buttonsHoldOneClass = (sortButtons: Element[] = []) => {
     const buttons = [...document.querySelectorAll("button")];
     expect(
       buttons.every(
@@ -185,16 +186,20 @@ describe("THEME-50", () => {
           button.classList.contains("sdt-sort"),
       ),
     ).toBe(true);
+    expect(buttons).toHaveLength(
+      withClass("sdt-button").length + withClass("sdt-sort").length,
+    );
     expect(withClass("sdt-sort")).toEqual(sortButtons);
   };
+  const sortButtons = () => [
+    screen.getByRole("button", { name: "a" }),
+    screen.getByRole("button", { name: "b" }),
+  ];
 
   it("classes the controls of a ready table with sort, filters, reset and search", () => {
     render(DataTable<Item>, { ...base, ...controls });
     expect(counts(THREE)).toEqual([6, 2, 1]);
-    buttonsHoldOneClass([
-      screen.getByRole("button", { name: "a" }),
-      screen.getByRole("button", { name: "b" }),
-    ]);
+    buttonsHoldOneClass(sortButtons());
     expect(withClass("sdt-field")).toEqual([screen.getByRole("searchbox")]);
   });
 
@@ -207,6 +212,7 @@ describe("THEME-50", () => {
       );
     await tick();
     expect(counts(THREE)).toEqual([6, 2, 3]);
+    buttonsHoldOneClass(sortButtons());
     expect(withClass("sdt-field")).toEqual([
       ...document.querySelectorAll('input[type="search"]'),
     ]);
@@ -215,6 +221,7 @@ describe("THEME-50", () => {
   it('classes "Try again"', () => {
     render(DataTable<Item>, { ...base, status: "failed", onretry: () => {} });
     expect(counts(THREE)).toEqual([1, 0, 0]);
+    buttonsHoldOneClass();
     expect(withClass("sdt-button")).toEqual([
       screen.getByRole("button", { name: "Try again" }),
     ]);
@@ -230,6 +237,7 @@ describe("THEME-50", () => {
       });
       await vi.advanceTimersByTimeAsync(6000);
       expect(counts(THREE)).toEqual([1, 0, 0]);
+      buttonsHoldOneClass();
       expect(withClass("sdt-button")).toEqual([
         screen.getByRole("button", { name: "Cancel" }),
       ]);
@@ -249,6 +257,7 @@ describe("THEME-50", () => {
       onsize: () => undefined,
     });
     expect(counts(THREE)).toEqual([7, 0, 1]);
+    buttonsHoldOneClass();
     expect(withClass("sdt-button")).toEqual(screen.getAllByRole("button"));
     expect(withClass("sdt-field")).toEqual([screen.getByRole("combobox")]);
   });

@@ -192,10 +192,8 @@ describe("ID-03", () => {
     let original = "";
     const { before, after } = await hydrated((body) => {
       const second = body.indexOf('data-instance="table-2"');
-      const at = body.indexOf(
-        '<button class="sdt-sort" type="button" aria-describedby="',
-        second,
-      );
+      // Its first reference to a sort description is its first sort button's, whatever the button's other attributes
+      const at = second;
       original =
         /aria-describedby="([^"]+-sort-0)"/.exec(body.slice(at))?.[1] ?? "";
       expect(original).not.toBe("");

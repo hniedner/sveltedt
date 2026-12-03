@@ -80,8 +80,8 @@ to the consumer as one callback (stated with the statements that add user action
   attributes, the ancestors and the descendants of an element so found, and may assert that the component holds no
   element of a named tag or selector, and may read a checkbox's `checked` and `indeterminate` properties; never a test
   id or a class, except THEME-09 and THEME-49, which test the public classes of PRD-K3 themselves, THEME-48 and
-  THEME-50, which test where the stylesheet's internal classes sit, and THEME-23, THEME-24, THEME-27, THEME-28 and THEME-29, which test the classes the
-  hook props write and the THEME-09 classes beside them. The unmarked component and server-render rows of STATE-15 and
+  THEME-50, which test where the stylesheet's internal classes sit, and THEME-23, THEME-24, THEME-27, THEME-28 and
+  THEME-29, which test the classes the hook props write and the THEME-09 classes beside them. The unmarked component and server-render rows of STATE-15 and
   STATE-29 read the status line's class `sdt-status`: the room it keeps can be seen only in a real browser, and the
   simulated DOM and the server render show only the class. The classes `sdt-status`, `sdt-progress` and `sdt-stopped`
   are internal: they are not among the public classes of PRD-K3.
@@ -1541,7 +1541,7 @@ THEME-09 requires of every body cell; this pins the stopped state's counts.
 
   | Props | `sdt-button` | `sdt-sort` | `sdt-field` |
   |---|---|---|---|
-  | `status 'ready'`, 2 rows, two sortable columns, a text filter on the first and a categorical one of 11 options on the second, both applied, with `onfilter`, `onclearfilter`, `onclearfilters`, `onreset`, `onsort` and `onsearch` (2 badges, "Clear filters", "Reset table", 2 filter buttons) | 6 | 2 | 1 |
+  | `status 'ready'`, 2 rows, two sortable columns, a text filter on the first and a categorical one of 11 options on the second, both applied, with `onfilter`, `onclearfilter`, `onclearfilters`, `onreset`, `onsort` and `onsearch` (2 badges, "Clear column filters", "Reset table", 2 filter buttons; the search field) | 6 | 2 | 1 |
   | the row above with both filter dialogs open (the text filter's field and the find field of FILT-52) | 6 | 2 | 3 |
   | `status 'failed'`, 2 columns, `onretry` ("Try again") | 1 | 0 | 0 |
   | `status 'loading'`, 2 columns, `oncancel`, at 6000 ms ("Cancel", STATE-17) | 1 | 0 | 0 |
@@ -1562,14 +1562,16 @@ the computed value that the literal table of its test states.
 
   | Element | Properties |
   |---|---|
-  | each badge, "Clear filters", "Reset table", "Try again", "Cancel" and each filter button | THEME-10's properties of the region, `appearance`, `border-*-color` |
+  | each badge, "Clear column filters", "Reset table", "Try again", "Cancel" and each filter button | THEME-10's properties of the region, `appearance`, `border-*-color`, `border-*-radius`, `background-color` |
   | the search field | the same |
-  | every element above | `font-family`, `font-size` and `line-height` equal those of its parent element |
+  | every element above | `font-family`, `font-size`, `line-height` and `color` equal those of its parent element |
+  | each badge and the search field, with `--sdt-control-border` set on the root element | `border-*-color` is the token's value |
 
   "Cancel" is an item of the status line's flex box, so its `display` is its own row. The pager's controls are
-  PAGE-36's, the sort buttons SORT-25's. Bootstrap 5.3 styles `[type=button]` and `[type=search]` with the same
+  PAGE-36's, the sort buttons SORT-25's; the filter dialog's fields are measured with the dialog's own statement. Bootstrap 5.3 styles `[type=button]` and `[type=search]` with the same
   specificity as the stylesheet's one class (THEME-12), so in the reverse load order (the stylesheet first) their
-  `appearance` is Bootstrap's: a stated limit, as PRD-D9 advises the order of THEME-10. The Tailwind 4 host of PRD-T11
+  `appearance` is Bootstrap's, for these controls, the sort buttons and the pager's buttons alike: a stated limit, as
+  PRD-D9 advises the order of THEME-10; the tests of THEME-51, SORT-25 and PAGE-36 load the stylesheet last. The Tailwind 4 host of PRD-T11
   measures the table only (CON-12): a stated limit for the controls.
 - Reason: the controls must look the same whatever the application loaded first, as THEME-10 states for the table
   (PRD-T11 (a)); an unstyled button kept the engine's 11 px `system-ui` font on the "none" host and took the page's
@@ -2118,8 +2120,8 @@ computed value that the literal table of its test states.
 
   | Element | Properties |
   |---|---|
-  | each sort button (SORT-10) | THEME-10's properties of the region, `appearance`, `text-align`, `min-width` and `min-height` |
-  | each sort button | `font-family`, `font-size` and `line-height` equal those of its parent element |
+  | each sort button (SORT-10) | THEME-10's properties of the region, `appearance`, `text-align`, `min-width`, `min-height` and `background-color` |
+  | each sort button | `font-family`, `font-size`, `line-height` and `color` equal those of its parent element |
 
 - Reason: the sort controls must look the same whatever the application loaded first, as THEME-10 states for the
   table (PRD-T11 (a)). The sort button has no padding, so its minimum size keeps a short label's button at A11Y-39's
@@ -2581,13 +2583,14 @@ the computed value that the literal table of its test states.
   | Element | Properties |
   |---|---|
   | the pager's `nav` | THEME-10's properties of the region |
-  | each button of the pager and its page-size `select` | THEME-10's properties of the region, `appearance` and `border-*-color` |
+  | each button of the pager and its page-size `select` | THEME-10's properties of the region, `appearance`, `border-*-color`, `border-*-radius` and `background-color` |
   | the current page's button (`aria-current="page"`) | the same, and `font-weight` |
-  | every element above, and the element that holds the information line (PAGE-37) | `font-family`, `font-size` and `line-height` equal those of its parent element |
+  | every element above but the page-size `select`, and the element that holds the information line (PAGE-37) | `font-family`, `font-size`, `line-height` and `color` equal those of its parent element |
+  | the page-size `select` | `font-family`, `font-size` and `color` equal those of its parent element; `line-height` is `normal`; in WebKit, padding 0 and `border-*-radius` 5px |
 
   The page-size `select` keeps the engine's own look (`appearance: auto`, its arrow), and every engine then holds its
-  `line-height` at `normal` and WebKit its padding at 0, whatever a stylesheet says (MEASURED 2026-12-03): its row
-  states `line-height` `normal` and, in WebKit, padding 0, and only its `font-family` and `font-size` equal its parent's.
+  `line-height` at `normal` and WebKit its padding at 0 and its corners at 5px, whatever a stylesheet says (MEASURED
+  2026-12-03); the select's row states this.
 - Reason: the pager must look the same whatever the application loaded first, as THEME-10 states for the table
   (PRD-T11 (a)).
 - Layer: real browser (Chromium, Firefox, WebKit).
@@ -5891,6 +5894,8 @@ for the code below.
 | THEME-46 | PRD-T1 |
 | THEME-48 | PRD-K3 |
 | THEME-49 | PRD-K3 |
+| THEME-50 | PRD-T11, PRD-K3 |
+| THEME-51 | PRD-T11 |
 | THEME-38 | PRD-B16, PRD-T5, PRD-T6, PRD-T13 |
 | A11Y-46 | PRD-A9, PRD-A10 |
 | A11Y-37 | PRD-A3 |
@@ -5968,12 +5973,12 @@ state in their own statements.
 | PRD-T2 | THEME-03, THEME-06, SORT-21, SORT-22, PAGE-34, PAGE-35, THEME-15 | in part: the later sticky branch states "the header is opaque over rows" |
 | PRD-T3 | THEME-04, FOOT-04 | in part: the export path is PKG-05 and the consumer's layered import CON-10, both of `spec/package.md`; the documented import lines arrive with PRD-D1; the built-package half runs once the package is built (PRD-K2) |
 | PRD-T15 | THEME-04, THEME-08, FOOT-04 | in part: the built-package half runs once the package is built (PRD-K2); the hook props' own classes are stated with PRD-T7, PRD-T8 and PRD-T14 |
-| PRD-T11 | THEME-10, THEME-11, SORT-25, PAGE-36, THEME-16 | in part: the Tailwind 4 host is CON-12 and CON-13 of `spec/package.md`; the sort buttons (SORT-25) and the pager (PAGE-36) land with their own milestones; the fields, the sort marks, the dialogs (the chooser, the grips and the separators: THEME-16) and the progress indicator add their own statements as THEME-10 for them; the owner's checkpoint at the end of the walking-skeleton milestone is the plan's |
+| PRD-T11 | THEME-10, THEME-11, THEME-50, THEME-51, SORT-25, PAGE-36, THEME-16 | in part: the Tailwind 4 host is CON-12 and CON-13 of `spec/package.md`, which measure the table only; the filter dialog, its options and the disabled pager buttons are #334's; the sort marks, the dialogs (the chooser, the grips and the separators: THEME-16) and the progress indicator add their own statements as THEME-10 for them; the owner's checkpoint at the end of the walking-skeleton milestone is the plan's |
 | PRD-T16 | THEME-12 | in full |
 | PRD-T7 | THEME-23, THEME-31 | in full |
 | PRD-T8 | THEME-24, THEME-28, THEME-29, THEME-31 | in full |
 | PRD-T14 | THEME-27, THEME-26, THEME-30, THEME-31 | in full |
-| PRD-K3 | THEME-09, THEME-48, THEME-49, RND-18 | in part: the public classes on their elements and the one-object argument of the functions and snippets in the props; the documented ARIA state selectors and what counts as breaking are not stated yet |
+| PRD-K3 | THEME-09, THEME-48, THEME-49, THEME-50, RND-18 | in part: the public classes on their elements (THEME-09, THEME-49; THEME-48 and THEME-50 pin internal classes) and the one-object argument of the functions and snippets in the props; the documented ARIA state selectors and what counts as breaking are not stated yet |
 | PRD-G2 | THEME-07 | in part: rule (b) for `style:` only; the other forms and rules (a), (c) to (e) come with the gate statements |
 | PRD-G4 | THEME-13, THEME-14 | in part: a rule that only the consumer project's tests can prove gets its marker statement with the consumer project |
 
