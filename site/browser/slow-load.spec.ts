@@ -228,13 +228,23 @@ const focused = (page: Page) =>
   );
 const exportButton = (page: Page) => named(page, "Export");
 
-// From the start of the page (nothing focused), the text of the element each of `count` Tab presses reaches
+// A focus move deferred to a timer or a frame runs only when the paused clock moves: this runs it past both
+const afterFrames = (page: Page) => page.clock.runFor(50);
+
+// From the start of the page (nothing focused), in a table that fits its viewport, the text of the element each of `count` Tab presses reaches
 async function tabFromStart(
   page: Page,
   browserName: string,
   count: number,
 ): Promise<string[]> {
   expect(await focused(page), "could not check: not at the start").toBe("body");
+  const fits = await page
+    .getByRole("region", { name: "Orders table" })
+    .evaluate(
+      (el) =>
+        el.scrollWidth <= el.clientWidth && el.scrollHeight <= el.clientHeight,
+    );
+  expect(fits, "could not check: the region scrolls").toBe(true);
   const reached: string[] = [];
   for (let press = 0; press < count; press += 1) {
     await page.keyboard.press(tabKey(browserName));
@@ -295,10 +305,12 @@ test.describe("A11Y-27", () => {
   }) => {
     await open(page);
     await page.clock.runFor(5000);
+    await expect(named(page, "Cancel")).toHaveCount(0);
     await exportButton(page).focus();
     await expect(exportButton(page)).toBeFocused();
     await page.clock.runFor(1000);
     await expect(named(page, "Cancel")).toBeVisible();
+    await afterFrames(page);
     await expect(exportButton(page)).toBeFocused();
   });
 
@@ -306,8 +318,11 @@ test.describe("A11Y-27", () => {
     page,
   }) => {
     await open(page);
-    await page.clock.runFor(6000);
+    await page.clock.runFor(5000);
+    await expect(named(page, "Cancel")).toHaveCount(0);
+    await page.clock.runFor(1000);
     await expect(named(page, "Cancel")).toBeVisible();
+    await afterFrames(page);
     expect(await focused(page)).toBe("body");
   });
 });
@@ -323,23 +338,31 @@ test.describe("A11Y-29", () => {
       page,
     }) => {
       await open(page, `/slow.html?status=${first}`);
-      await drawn(page, first);
+      // Try again is shown in each stopped or failed step and gone in each loading one, so it appears or returns
+      const shown = async (status: string) => {
+        await drawn(page, status);
+        await expect(named(page, "Try again")).toHaveCount(
+          status === "loading" ? 0 : 1,
+        );
+      };
+      await shown(first);
       await exportButton(page).focus();
       await expect(exportButton(page)).toBeFocused();
       for (const status of steps) {
         await set(page, { status });
-        await drawn(page, status);
-        if (status !== "loading")
-          await expect(named(page, "Try again")).toBeVisible();
+        await shown(status);
+        await afterFrames(page);
         await expect(exportButton(page)).toBeFocused();
       }
     });
 });
 
-// The states of A11Y-25 and THEME-15, each opened on `path` and drawn, with the window and the region at scroll 0
-const slowStates: [string, (page: Page, path: string) => Promise<void>][] = [
+// The states of A11Y-25 and THEME-15, each with the button it shows, opened on `path` and drawn
+type SlowState = [string, string, (page: Page, path: string) => Promise<void>];
+const slowStates: SlowState[] = [
   [
     "status 'loading' at 6000 ms",
+    "Cancel",
     async (page, path) => {
       await open(page, path);
       await page.clock.runFor(6000);
@@ -350,6 +373,7 @@ const slowStates: [string, (page: Page, path: string) => Promise<void>][] = [
   ],
   [
     "status 'ready', 25 rows, busy true at 6000 ms",
+    "Cancel",
     async (page, path) => {
       await openReady(page, path);
       await setBusy(page, true);
@@ -358,16 +382,15 @@ const slowStates: [string, (page: Page, path: string) => Promise<void>][] = [
       await expect(named(page, "Cancel")).toBeVisible();
     },
   ],
-  ...["stopped", "failed"].map(
-    (status): [string, (page: Page, path: string) => Promise<void>] => [
-      `status '${status}'`,
-      async (page, path) => {
-        await open(page, `${path}?status=${status}`);
-        await drawn(page, status);
-        await expect(named(page, "Try again")).toBeVisible();
-      },
-    ],
-  ),
+  ...["stopped", "failed"].map((status): SlowState => [
+    `status '${status}'`,
+    "Try again",
+    async (page, path) => {
+      await open(page, `${path}?status=${status}`);
+      await drawn(page, status);
+      await expect(named(page, "Try again")).toBeVisible();
+    },
+  ]),
 ];
 // At scroll 0, and the page's clock running again: axe waits on timers, which the paused clock never fires. Nothing of
 // these states changes after 6000 ms (the last of the slow-load times), so the running clock leaves them as drawn
@@ -383,7 +406,7 @@ const readyForAxe = async (page: Page) => {
 
 // @spec("A11Y-25")
 test.describe("A11Y-25, axe finds no serious or critical violation in the slow-load states", () => {
-  for (const [name, show] of slowStates)
+  for (const [name, , show] of slowStates)
     test(name, async ({ page }, testInfo) => {
       await show(page, "/slow.html");
       await readyForAxe(page);
@@ -393,12 +416,23 @@ test.describe("A11Y-25, axe finds no serious or critical violation in the slow-l
 
 // @spec("THEME-15")
 test.describe("THEME-15, the same with no --sdt-* property defined", () => {
-  for (const [name, show] of slowStates)
+  for (const [name, button, show] of slowStates)
     test(name, async ({ page }, testInfo) => {
       await show(page, "/slow-plain.html");
       await readyForAxe(page);
       await expectNoToken(page);
-      await axeClean(page, testInfo, "color-contrast");
+      const results = await axeClean(page, testInfo, "color-contrast");
+      // The reason names the two buttons: the contrast rule must have passed on the one this state shows
+      const passed = await named(page, button).evaluate(
+        (el, targets) => targets.some((t) => document.querySelector(t) === el),
+        (
+          results.passes.find((rule) => rule.id === "color-contrast")?.nodes ??
+          []
+        ).map((node) => String(node.target[0])),
+      );
+      expect(passed, `could not check: no contrast pass on ${button}`).toBe(
+        true,
+      );
     });
 });
 
