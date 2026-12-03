@@ -153,8 +153,142 @@ export const orders: readonly Order[] = NUMBERS.split(" ").map((number) => ({
 The table keeps no copy of the data: it shows the rows, the sort and the page it is given, and reports what the user
 asks for through `onsort`, `onpage` and `onsize`; the page answers. With a server, the server sorts and pages instead,
 and the connection helper (`@hniedner/sveltedt/connection`, below) turns those requests into DataTables server-side
-requests and their answers back into rows. A section on connecting a server comes before 0.1.0, the full guide for
-server implementers after it. Tokens, colours and classes are in [the styling guide](docs/styling.md).
+requests and their answers back into rows, as the next section shows. Tokens, colours and classes are in
+[the styling guide](docs/styling.md).
+
+## Connect a server
+
+The connection helper sends the table's requests in the form of DataTables' server-side processing, so a backend
+that already answers DataTables keeps working. This page of the consumer project, `src/routes/connection/+page.svelte`,
+loads its rows from a route of its own, five to a page, with the global search and a text filter on the Order column:
+
+<!-- quick start: consumer/src/routes/connection/+page.svelte -->
+
+```svelte
+<script lang="ts">
+  import { DataTable, Pagination } from "@hniedner/sveltedt";
+  import type { DataTableColumn } from "@hniedner/sveltedt";
+  import { createConnection } from "@hniedner/sveltedt/connection";
+  import type { Order } from "../../lib/orders.ts";
+
+  const columns: DataTableColumn<Order>[] = [
+    {
+      id: "name",
+      label: "Order",
+      value: ({ row }) => row.name,
+      filter: { kind: "text" },
+    },
+  ];
+
+  // The transport: the request goes to the route beside this page; a non-2xx answer or a body that is not JSON
+  // rejects, and the table then shows its failed state.
+  async function send({
+    request,
+    signal,
+  }: {
+    request: URLSearchParams;
+    signal: AbortSignal;
+  }): Promise<unknown> {
+    const answer = await fetch(`/connection/orders?${request}`, { signal });
+    if (!answer.ok) throw new Error(`The route answered ${answer.status}.`);
+    return answer.json();
+  }
+
+  // Entry i of this list is the server's column i; `id` names the table column it serves.
+  const connection = createConnection<Order>({
+    send,
+    columns: [
+      { data: "id", name: "id" },
+      { data: "name", name: "name", id: "name" },
+    ],
+    query: { limit: 5 },
+    onerror: (error) => console.error(error),
+  });
+</script>
+
+<DataTable
+  rows={connection.table.rows}
+  {columns}
+  getRowId={({ row }) => row.id}
+  caption="Orders"
+  regionLabel="Orders"
+  status={connection.table.status}
+  busy={connection.table.busy}
+  search={connection.table.search}
+  onsearch={connection.table.onsearch}
+  filters={connection.table.filters}
+  onfilter={connection.table.onfilter}
+  onclearfilter={connection.table.onclearfilter}
+  onclearfilters={connection.table.onclearfilters}
+  onreset={connection.table.onreset}
+  oncancel={connection.table.oncancel}
+  onretry={connection.table.onretry}
+/>
+{#if connection.pager}
+  <Pagination
+    offset={connection.pager.offset}
+    limit={connection.pager.limit}
+    total={connection.pager.total}
+    unfilteredTotal={connection.pager.unfilteredTotal}
+    onpage={connection.pager.onpage}
+    onsize={connection.pager.onsize}
+    label="Orders pages"
+  />
+{/if}
+```
+
+The route, `src/routes/connection/orders/+server.ts`, stands in for your backend:
+
+<!-- quick start: consumer/src/routes/connection/orders/+server.ts -->
+
+```ts
+// A DataTables server-side route over the 20 example orders: it reads the request the connection helper sends,
+// matches the global search and the Order column's search as text that the name contains, ignoring case, and answers
+// one page of the matching rows. Your route queries your own data store instead.
+import { error, json } from "@sveltejs/kit";
+import type { RequestHandler } from "@sveltejs/kit";
+import { orders } from "../../../lib/orders.ts";
+
+// A whole number, 0 or more, or undefined for anything else
+function whole(text: string | null): number | undefined {
+  const number = Number(text);
+  return text !== null && Number.isSafeInteger(number) && number >= 0
+    ? number
+    : undefined;
+}
+
+export const GET: RequestHandler = ({ url }) => {
+  const query = url.searchParams;
+  const draw = whole(query.get("draw"));
+  const start = whole(query.get("start"));
+  const length = whole(query.get("length"));
+  if (draw === undefined || start === undefined || !length)
+    error(400, "Invalid paging.");
+  const search = (query.get("search[value]") ?? "").toLowerCase();
+  const name = (query.get("columns[1][search][value]") ?? "").toLowerCase();
+  const matching = orders.filter((order) => {
+    const text = order.name.toLowerCase();
+    return text.includes(search) && text.includes(name);
+  });
+  return json({
+    draw,
+    recordsTotal: orders.length,
+    recordsFiltered: matching.length,
+    data: matching.slice(start, start + length),
+  });
+};
+```
+
+The search goes out as `search[value]`, the Order column's filter as `columns[1][search][value]`, both as typed; the
+page as `start` and `length`. The answer holds `draw` as sent, `recordsTotal` (all rows), `recordsFiltered` (the rows
+that match) and `data` (the rows of the page).
+
+A server refuses what it cannot answer, such as an invalid page or a filter it does not accept: with an HTTP error
+status, as this route does, or with HTTP 200 and an answer whose `error` is set, optionally with a string `errorCode`.
+The helper reports either once to `onerror` and the table shows its failed state with "Try again"; no text from the
+server is shown. For words of your own, keep the error's `code` (an answer's `errorCode`, or `null`) in `onerror` and
+pass the text you choose for it as `messages.failed` of `DataTable`. The full guide for server implementers comes
+after 0.1.0.
 
 ## Status: pre-release
 

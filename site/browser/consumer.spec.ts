@@ -1,7 +1,7 @@
 // The consumer project's statements in a real browser (spec/package.md CON-06, CON-08, CON-10, CON-12, CON-13, CON-15,
-// CON-17 and CON-18), in each engine of playwright.config.ts: its production server on 4174 and its development server on
-// 4175, both from one copy that the packed package is installed into (scripts/consumer-serve.ts). The development server
-// runs the copy without the import of the package's stylesheet (CON-10's second row).
+// CON-17, CON-18 and CON-19), in each engine of playwright.config.ts: its production server on 4174 and its development
+// server on 4175, both from one copy that the packed package is installed into (scripts/consumer-serve.ts). The
+// development server runs the copy without the import of the package's stylesheet (CON-10's second row).
 import { expect, test, type Page, type Route } from "@playwright/test";
 import { expectTheme10 } from "./theme-table.ts";
 
@@ -91,6 +91,44 @@ test("CON-15: the production connection page shows the rows and pager the packed
     "Order 13",
   ]);
   await expect(pager).toContainText("Showing 6 to 10 of 20 rows");
+});
+
+// @spec("CON-19")
+test("CON-19: the production connection page's search and text filter reach its route, which answers with the matching rows", async ({
+  page,
+}) => {
+  await page.goto(`${PROD}/connection`);
+  await hydrated(page);
+  const rows = page
+    .getByRole("table", { name: "Orders" })
+    .locator("tbody")
+    .getByRole("row");
+  const pager = page.getByRole("navigation", { name: "Orders pages" });
+  await expect(
+    rows,
+    "could not check: the first page did not arrive",
+  ).toHaveCount(5);
+  const search = page.getByRole("searchbox", { name: "Search", exact: true });
+  await search.fill("order 1");
+  await search.press("Enter");
+  await expect(rows).toHaveText([
+    "Order 15",
+    "Order 11",
+    "Order 18",
+    "Order 13",
+    "Order 17",
+  ]);
+  await expect(pager).toContainText(
+    "Showing 1 to 5 of 10 rows (filtered from 20 total rows)",
+  );
+  await page.getByRole("button", { name: "Filter Order", exact: true }).click();
+  const filter = page.getByLabel("Filter Order text");
+  await filter.fill("0");
+  await filter.press("Enter");
+  await expect(rows).toHaveText(["Order 10"]);
+  await expect(pager).toContainText(
+    "Showing 1 to 1 of 1 row (filtered from 20 total rows)",
+  );
 });
 
 // "Order 01" to "Order 20" counted up from `from`, or down when `to` is below it
