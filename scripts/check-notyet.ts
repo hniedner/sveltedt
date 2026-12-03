@@ -34,14 +34,34 @@ const HEADING = "## What 0.1.0 does not do yet";
 const PRD_ID = /PRD-[A-Z]+\d+/g;
 const STATEMENT = /^\*\*([A-Z][A-Z0-9]*-\d+)\*\*/;
 
-/** Each PRD requirement's id and whether its priority is must, in PRD order. */
-function priorities(prd: string): Map<string, boolean> {
-  const found = new Map<string, boolean>();
+/**
+ * Each PRD requirement's id and whether its priority is must, in PRD order, and a problem for each `#### PRD-` heading
+ * that is not a bare id or whose section lacks a `- **Priority:**` line of must, should or later.
+ */
+function priorities(prd: string): {
+  musts: Map<string, boolean>;
+  problems: string[];
+} {
+  const musts = new Map<string, boolean>();
+  const problems: string[] = [];
   for (const section of prd.split(/^#### /m).slice(1)) {
-    const id = /^(PRD-[A-Z]+\d+)\s*$/m.exec(section.split("\n")[0] ?? "")?.[1];
-    if (id) found.set(id, /^- \*\*Priority:\*\* must\b/m.test(section));
+    const heading = section.split("\n")[0] ?? "";
+    if (!heading.startsWith("PRD-")) continue;
+    const id = /^(PRD-[A-Z]+\d+)\s*$/.exec(heading)?.[1];
+    const priority = /^- \*\*Priority:\*\* (must|should|later)\s*$/m.exec(
+      section,
+    )?.[1];
+    if (!id)
+      problems.push(
+        `docs/PRD.md: "#### ${heading}" is not a requirement heading`,
+      );
+    else if (!priority)
+      problems.push(
+        `${id}: no "- **Priority:**" line of must, should or later`,
+      );
+    else musts.set(id, priority === "must");
   }
-  return found;
+  return { musts, problems };
 }
 
 /** The statements whose `- Traces:` line names each PRD id. */
@@ -83,7 +103,8 @@ export function notYet(input: NotYetInput): string[] {
   const isTested = (id: string): boolean =>
     new RegExp(`\\b${id}\\b`).test(tests) ||
     input.stylesheet.includes(`/* @spec("${id}") */`);
-  const musts = priorities(input.prd);
+  const { musts, problems } = priorities(input.prd);
+  findings.push(...problems);
   const byPrd = traced(input.specs);
   for (const [id, must] of musts)
     if (

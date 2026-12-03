@@ -471,14 +471,15 @@ peer range, the badges will show that range instead.
 stylesheet. What it does not do yet is listed here, in the order planned (the
 [milestones](https://github.com/hniedner/sveltedt/milestones)), with the reason each part is absent. After 0.1.0 each
 0.x minor release adds one feature group. The ids name requirements of the [product requirements](docs/PRD.md); a check
-fails when a required feature has no test and is missing from this list.
+fails when a required feature that no test names is missing from this list (a feature tested in part is listed by
+hand).
 
 Planned, in this order:
 
 - **A local data source** (PRD-B21, [#133]), in 0.2: sorting, filtering and paging rows the browser already holds.
   Until then the server, or the application's own code, sorts, filters and pages.
-- **The import line for an application without Tailwind** is not yet run by a consumer app in CI ([#342], 0.2); it is
-  checked by hand at the rehearsal prerelease ([#166]).
+- **The import line for an application without Tailwind** is not yet run by a consumer app in CI ([#342], 0.2); it is to
+  be checked by hand at the rehearsal prerelease ([#166]).
 - **Columns** (PRD-B10, PRD-B11, PRD-B12, PRD-A7; [#89] to [#92]): the column chooser, hiding, reordering and
   resizing, each with a way that needs no drag. They come as one group after the local data source.
 - **Row selection and child rows** (PRD-B13, PRD-B27; [#95], [#97], [#98]): the group after columns.
@@ -504,7 +505,7 @@ Planned, in this order:
   PRD-W3): 0.1.0 renders every row it is given, with no virtualisation, but its speed with 1,000 rows and its bundle
   size are not yet held to a budget.
 - **Recorded exchanges with four DataTables backends, and the migration guide from DataTables** (PRD-W11, PRD-D8;
-  [#248] to [#252]): the connection helper's tests use answers written by hand.
+  [#248] to [#250], [#252]): the connection helper's tests use answers written by hand.
 
 Not yet scheduled:
 
@@ -544,6 +545,7 @@ Not planned (owner's decisions; each may follow if adopters ask):
 [#179]: https://github.com/hniedner/sveltedt/issues/179
 [#181]: https://github.com/hniedner/sveltedt/issues/181
 [#248]: https://github.com/hniedner/sveltedt/issues/248
+[#250]: https://github.com/hniedner/sveltedt/issues/250
 [#252]: https://github.com/hniedner/sveltedt/issues/252
 [#309]: https://github.com/hniedner/sveltedt/issues/309
 [#342]: https://github.com/hniedner/sveltedt/issues/342
