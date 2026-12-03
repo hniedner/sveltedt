@@ -882,7 +882,7 @@ and package).
 
 **Releases are automatic (owner, 2026-11-17, amending REV 7):** after CI has passed on a push to `main`, the release
 workflow works out the next version from the conventional commit messages, creates the version tag `v<version>` and the
-GitHub release with the changelog generated from those commits; it pushes no commit to `main`. The publish happens in a
+GitHub release with the release notes below; it pushes no commit to `main`. The publish happens in a
 workflow run on that version tag, never in a run on `main`, and publishes the build of that tag. Its publish job runs in
 the `npm` environment, which admits only `v*` tags and has the owner as required reviewer, and waits for the owner's
 approval: a fix release may be approved at once, a minor or major release only after the owner has accepted its preview
@@ -890,6 +890,11 @@ and the PRD-A5 checks for it are green. Versions stay at 0.x until the owner dec
 version is chosen by a library-first evaluation that includes the owner's existing release workflow; whichever it is, it
 runs only `npm publish` (with `--tag` for a prerelease) and moves no dist-tag. The workflow files reference no npm token
 (static check); the npm setting is recorded in the release record.
+
+**Release notes (owner, 2026-11-25):** every release's notes open with a written summary: what changed for adopters,
+the upgrade impact (breaking or not, and the steps an adopter takes), and the fixed vulnerabilities with their advisory
+or CVE ids, or "none". The list generated from the release's commits follows it. A release without a summary written
+for it does not start.
 
 **Break-glass:** if the workflow cannot publish and a security fix cannot wait, the owner publishes by hand with
 two-factor authentication (the setting "only affects traditional token authentication", and under it maintainers publish
@@ -1302,7 +1307,8 @@ attributes are documented as stable selectors instead of state classes: `aria-so
 (guaranteed by this row; PRD-B9). Every other `sdt-*` class is internal, and the docs say so. A change to a token's
 fallback value is a minor with a changelog line. A consumer that passes its own words is untouched by a default-word
 change. Deprecation: in a minor, with a documented replacement and a development-only warning; removal only in the next
-major. Changelog generated from commits; an upgrade note per major.
+major. Release notes: a written summary with the upgrade impact, then the list generated from commits (PRD-S7); an
+upgrade note per major.
 
 - **Reason:** Consumers' tests find controls by role and name. A small listed set of classes is documented API and
   everything else internal, with custom properties as the stable surface (Svelte Flow, DataTables, MUI X; AG Grid warns
