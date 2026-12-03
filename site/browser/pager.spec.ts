@@ -24,8 +24,8 @@ const button = (page: Page, name: string) =>
 const nav = (page: Page) =>
   page.getByRole("navigation", { name: "Items pages" });
 
-async function start(page: Page, props: object, query = ""): Promise<void> {
-  await page.goto(`/pager.html${query}`);
+async function start(page: Page, props: object): Promise<void> {
+  await page.goto("/pager.html");
   await set(page, props);
   await expect(nav(page)).toBeVisible();
 }
@@ -47,8 +47,9 @@ test("PAGE-03: the places of 2^53 - 1 pages show within one second of the mount"
 }) => {
   await page.goto("/pager.html?unmounted");
   await expect(nav(page)).toHaveCount(0);
-  // Measured in the page, from the mount call until the last place is rendered and visible; a pager that visits every
-  // page blocks the mount call itself, so the elapsed time includes it
+  // Measured in the page, from the mount call until the last place is in the tree and not hidden by CSS (checked once a
+  // frame, before paint); a pager that visits every page blocks the mount call itself, so the elapsed time includes
+  // it, and a page blocked for good fails at the test's timeout
   const elapsed = await page.evaluate(
     () =>
       new Promise<number>((done) => {
@@ -78,15 +79,20 @@ test("PAGE-03: the places of 2^53 - 1 pages show within one second of the mount"
 
 // @spec("PAGE-21")
 test.describe("PAGE-21, focus stays on the step button pressed with Enter", () => {
+  // Offset before, the button, the new offset (null: none), whether the button is aria-disabled before and after
   const rows = [
-    [30, "Next page", 40, false],
-    [80, "Next page", 90, true],
-    [30, "First page", 0, true],
-    [90, "Next page", null, true],
+    [30, "Next page", 40, false, false],
+    [80, "Next page", 90, false, true],
+    [30, "First page", 0, false, true],
+    [90, "Next page", null, true, true],
   ] as const;
-  for (const [before, name, after, disabled] of rows)
+  for (const [before, name, after, disabledBefore, disabled] of rows)
     test(`offset ${before}, Enter on ${name}`, async ({ page }) => {
       await start(page, { offset: before, limit: 10, total: 95 });
+      await expect(button(page, name)).toHaveAttribute(
+        "aria-disabled",
+        String(disabledBefore),
+      );
       await enter(page, name, after === null ? [] : [after]);
       if (after !== null) {
         await set(page, { offset: after });
@@ -111,10 +117,9 @@ test("PAGE-06: a focused page number keeps focus when a new offset moves it", as
   const numbers = () => nav(page).getByRole("button", { name: /^Page / });
   await expect(numbers()).toHaveText(["1", "2", "3", "4", "5", "20"]);
   await expect(nav(page).getByText("…")).toHaveCount(1);
+  // The button's place on screen: its left edge
   const place = (name: string) =>
-    button(page, name).evaluate((b) =>
-      [...(b.parentElement?.children ?? [])].indexOf(b),
-    );
+    button(page, name).evaluate((b) => b.getBoundingClientRect().left);
   const before = await place("Page 5");
   await enter(page, "Page 5", [40]);
   await set(page, { offset: 40 });
@@ -137,6 +142,7 @@ test("PAGE-23: the page-size select keeps focus once the consumer passes the new
   await expect(select).toBeFocused();
   await select.selectOption("50");
   await expect.poll(() => sizes(page)).toEqual([50]);
+  await expect(select).toBeFocused();
   await set(page, { limit: 50, offset: 0 });
   await expect(button(page, "Page 1")).toHaveAttribute("aria-current", "page");
   await expect(select).toBeFocused();
@@ -160,31 +166,48 @@ test.describe("PAGE-24, the page-size select's name is visible text", () => {
       const holder = nav(page).locator("label");
       await expect(holder).toHaveCount(1);
       const read = await holder.evaluate((element) => {
-        const box = element.getBoundingClientRect();
-        const pager = element.closest("nav")?.getBoundingClientRect();
-        // The width of the label's own text, without the select it also holds
+        const pager = element.closest("nav");
+        // The label's own text, without the select it also holds
         const text = [...element.childNodes].find(
           (node) =>
             node.nodeType === Node.TEXT_NODE && node.textContent?.trim(),
         );
         const range = document.createRange();
         if (text) range.selectNodeContents(text);
-        const style = getComputedStyle(element);
-        const inside = (outer: DOMRect | undefined) =>
+        const glyphs = range.getBoundingClientRect();
+        const inside = (box: DOMRect, outer: DOMRect | undefined) =>
           outer !== undefined &&
           box.left >= outer.left &&
           box.right <= outer.right &&
           box.top >= outer.top &&
           box.bottom <= outer.bottom;
+        const viewport = new DOMRect(0, 0, innerWidth, innerHeight);
+        const pagerBox = pager?.getBoundingClientRect();
+        const box = element.getBoundingClientRect();
+        // The label and every ancestor up to the nav: none clips it or makes it transparent
+        const chain: Element[] = [];
+        for (let el: Element | null = element; el; el = el.parentElement) {
+          chain.push(el);
+          if (el === pager) break;
+        }
+        const hiders = chain.flatMap((el) => {
+          const style = getComputedStyle(el);
+          return [
+            ["auto", ""].includes(style.clip) ? [] : [`clip on ${el.tagName}`],
+            style.clipPath === "none" ? [] : [`clip-path on ${el.tagName}`],
+            Number(style.opacity) > 0 ? [] : [`opacity on ${el.tagName}`],
+          ].flat();
+        });
         return {
           text: text?.textContent?.trim(),
-          inViewport: inside(new DOMRect(0, 0, innerWidth, innerHeight)),
-          inPager: inside(pager),
-          wideEnough: box.width >= range.getBoundingClientRect().width,
-          textWidth: range.getBoundingClientRect().width,
-          clip: style.clip,
-          clipPath: style.clipPath,
-          color: style.color,
+          textWidth: glyphs.width,
+          labelInViewport: inside(box, viewport),
+          labelInPager: inside(box, pagerBox),
+          textInViewport: inside(glyphs, viewport),
+          textInPager: inside(glyphs, pagerBox),
+          wideEnough: box.width >= glyphs.width,
+          hiders,
+          color: getComputedStyle(element).color,
         };
       });
       expect(read.text).toBe(word);
@@ -193,12 +216,13 @@ test.describe("PAGE-24, the page-size select's name is visible text", () => {
         "could not check: the text has no width",
       ).toBeGreaterThan(0);
       expect(read).toMatchObject({
-        inViewport: true,
-        inPager: true,
+        labelInViewport: true,
+        labelInPager: true,
+        textInViewport: true,
+        textInPager: true,
         wideEnough: true,
-        clipPath: "none",
+        hiders: [],
       });
-      expect(["auto", ""]).toContain(read.clip);
       expect(alphaOf(read.color)).toBeGreaterThan(0);
     });
 });
@@ -211,8 +235,18 @@ test("PAGE-33: mounting the pager, a new offset and unmounting leave the window 
   const where = () => page.evaluate(() => [scrollX, scrollY]);
   await page.evaluate(() => scrollTo(0, 1200));
   expect(await where(), "could not check: not at 1200").toEqual([0, 1200]);
+  // Every scroll event from here on (after the frames that deliver the event of the scroll to 1200): catches a smooth
+  // or late scroll, and one that comes back to 1200
+  await settled(page);
+  await page.evaluate(() => {
+    const win = window as unknown as { __scrolls: number };
+    win.__scrolls = 0;
+    addEventListener("scroll", () => (win.__scrolls += 1));
+  });
+  const scrolls = () =>
+    page.evaluate(() => (window as unknown as { __scrolls: number }).__scrolls);
   const steps: [object, () => Promise<void>][] = [
-    [{ mounted: true }, () => expect(nav(page)).toBeAttached()],
+    [{ mounted: true }, () => expect(button(page, "Page 1")).toBeVisible()],
     [
       { offset: 40 },
       () =>
@@ -225,5 +259,6 @@ test("PAGE-33: mounting the pager, a new offset and unmounting leave the window 
     await took();
     await settled(page);
     expect(await where()).toEqual([0, 1200]);
+    expect(await scrolls()).toBe(0);
   }
 });
