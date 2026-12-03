@@ -1227,8 +1227,9 @@ the lockfile, versions recorded per release; CI also runs the browser specs in t
 says so; `eslint-plugin-compat` with that floor flags JavaScript APIs above it. The stylesheet uses no CSS nesting and
 no feature above the floor, except inside an `@supports` block whose behaviour below it is stated and tested in a real
 browser (owner, 2026-12-03, for the filter dialog's placement by anchor positioning), checked statically; a canary file
-using a feature above the floor outside `@supports` and a nested rule must turn the check red (the tool is chosen at spec time; the candidate doiuse calls its own detection "quite naive", FETCHED
-2026-11-18, so the canary is what proves it). The support statement says the floor versions are covered by those checks
+using a feature above the floor outside `@supports` and a nested rule must turn the check red (the tool is chosen at
+spec time; the candidate doiuse calls its own detection "quite naive", FETCHED 2026-11-18, so the canary is what proves
+it). The support statement says the floor versions are covered by those checks
 only. Raising the floor is a major release.
 
 - **Reason:** Claim only what is proven, and say how. The floor is the Popover API's, which the filter dialogs and the

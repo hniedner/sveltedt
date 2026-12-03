@@ -86,11 +86,29 @@ test.describe("FILT-69", () => {
           expectWhole(found);
         });
 
-      test('?low, press "Filter Kind": its bottom edge at the button\'s top edge, next to it, whole', async ({
+      test('the table moved down, press "Filter Kind": its bottom edge at the button\'s top edge, next to it, whole', async ({
         page,
       }) => {
-        await page.goto("/filter-dialog.html?low");
+        await page.goto("/filter-dialog.html");
+        // The page's main element grows at its top, through the CSSOM, until the button's bottom edge is 50 px above the
+        // viewport's, whatever the fonts make of the header's height
+        await page
+          .getByRole("button", { name: "Filter Kind", exact: true })
+          .evaluate((button) => {
+            const main = button.closest("main");
+            if (main === null) throw new Error("could not check: no main");
+            const room =
+              document.documentElement.clientHeight -
+              button.getBoundingClientRect().bottom;
+            main.style.paddingTop = `${String(room - 50)}px`;
+          });
         const found = await openAndMeasure(page, "Kind");
+        expect(
+          Math.abs(
+            found.view.height - (found.button.y + found.button.height) - 50,
+          ),
+          "could not check: the button is not 50 px above the viewport's bottom",
+        ).toBeLessThanOrEqual(TOLERANCE);
         expect(
           Math.abs(found.box.y + found.box.height - found.button.y),
         ).toBeLessThanOrEqual(TOLERANCE);
@@ -98,7 +116,7 @@ test.describe("FILT-69", () => {
         expectWhole(found);
       });
 
-      test('?many, press "Filter Kind": centred, no taller than the viewport less 16 px, whole, its list scrolls', async ({
+      test('?many, press "Filter Kind": centred, no taller than the viewport less 16 px, whole, it scrolls', async ({
         page,
       }) => {
         await page.goto("/filter-dialog.html?many");
@@ -108,12 +126,14 @@ test.describe("FILT-69", () => {
           found.view.height - 16 + TOLERANCE,
         );
         expectWhole(found);
+        // Only a box that scrolls keeps a scroll position set on it
         expect(
-          await found.dialog.evaluate(
-            (element) => element.scrollHeight > element.clientHeight,
-          ),
-          "the list does not scroll",
-        ).toBe(true);
+          await found.dialog.evaluate((element) => {
+            element.scrollTop = 50;
+            return element.scrollTop;
+          }),
+          "the dialog does not scroll",
+        ).toBeGreaterThan(0);
       });
 
       test('the stylesheet\'s @supports rule deleted, press "Filter Kind": centred, whole', async ({
@@ -122,26 +142,33 @@ test.describe("FILT-69", () => {
         await page.goto("/filter-dialog.html");
         // A browser below anchor positioning (PRD-E1) skips the rule: delete it through the CSSOM
         await page.evaluate(() => {
+          // Every @supports rule on anchor positioning that holds the dialog's class, counted
           const drop = (container: {
             cssRules: CSSRuleList;
             deleteRule(index: number): void;
-          }): boolean => {
-            for (const [index, rule] of [...container.cssRules].entries()) {
+          }): number => {
+            let dropped = 0;
+            for (const [index, rule] of [
+              ...[...container.cssRules].entries(),
+            ].reverse()) {
               if (
                 rule instanceof CSSSupportsRule &&
+                rule.conditionText.includes("position-area") &&
                 rule.cssText.includes(".sdt-dialog")
               ) {
                 container.deleteRule(index);
-                return true;
-              }
-              if (rule instanceof CSSGroupingRule && drop(rule)) return true;
+                dropped += 1;
+              } else if (rule instanceof CSSGroupingRule) dropped += drop(rule);
             }
-            return false;
+            return dropped;
           };
-          const found = [...document.styleSheets].some(drop);
-          if (!found)
+          const dropped = [...document.styleSheets].reduce(
+            (sum, sheet) => sum + drop(sheet),
+            0,
+          );
+          if (dropped !== 1)
             throw new Error(
-              "could not find the rule: no @supports rule holds .sdt-dialog",
+              `could not check: ${String(dropped)} @supports rules on anchor positioning hold .sdt-dialog, not 1`,
             );
         });
         const found = await openAndMeasure(page, "Kind");

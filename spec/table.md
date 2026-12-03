@@ -1592,6 +1592,7 @@ each property listed for them below, the computed value that the literal table o
   | each option label | `display` (`flex`), `align-items`, `min-height` (24px) |
   | the text filter's field | THEME-51's values for the search field |
   | the open dialog, with `--sdt-dialog-background`, `--sdt-dialog-text` and `--sdt-control-border` set on the root element | `background-color`, `color` and `border-*-color` are the tokens' values |
+  | the open dialog, with `color` rgb(9, 9, 9) on the root element | `color` is still `CanvasText` |
 
   A system colour's expected value is the computed value of an element the test gives that colour through the CSSOM
   on the same page: the engines and platforms differ (`GrayText` MEASURED 2026-12-03 on macOS: rgb(128, 128, 128)
@@ -1725,7 +1726,7 @@ real-browser statement.
   | `@charset "utf-8";` and nothing else | could not check: content and 0 rules |
 
   A rule is a style rule (also inside `@media`, `@supports` or `@container`), a `@keyframes` block (its keyframe
-  selectors are not rules), a `@font-face` or a `@property` rule. The check reads the stylesheet of THEME-04 and
+  selectors are not rules), a `@font-face`, a `@property` or a `@position-try` rule. The check reads the stylesheet of THEME-04 and
   reports how many rules it read; while that stylesheet does not exist it reports "not applicable: no stylesheet".
   It lands in the walking-skeleton milestone, once the stylesheet and the gate's trace check exist, and is not yet
   tested until then.
@@ -3117,8 +3118,8 @@ viewport where it has not or where the browser lacks anchor positioning; it MUST
   | Page | Press | The open dialog |
   |---|---|---|
   | the table at the top | "Filter Name", "Filter Kind" | its top edge at the button's bottom edge (within 1 px), next to it, whole |
-  | `?low`: the table near the viewport's bottom | "Filter Kind" | its bottom edge at the button's top edge (within 1 px), next to it, whole |
-  | `?many`: Kind with 40 options | "Filter Kind" | centred in the viewport (each pair of opposite gaps within 1 px), no taller than the viewport less 16 px, whole; its list scrolls |
+  | the table moved down through the CSSOM until the button's bottom edge is 50 px above the viewport's | "Filter Kind" | its bottom edge at the button's top edge (within 1 px), next to it, whole |
+  | `?many`: Kind with 40 options | "Filter Kind" | centred in the viewport (each pair of opposite gaps within 1 px), no taller than the viewport less 1rem (16 px at the default font size), whole; it scrolls (a `scrollTop` set reads back) |
   | the table at the top, the stylesheet's `@supports` rule deleted through the CSSOM | "Filter Kind" | centred, whole |
 
   The last row stands for a browser below anchor positioning (PRD-E1). Limits (stated, not tested): Chrome 129 to 132
@@ -5340,6 +5341,8 @@ the paint order and THEME-33 its pairs; that branch also states the browser chec
   | the focus ring, a row box's border and its checked mark | the surface, the stripe, the hover surface, the selected surface, the sorted-column surface of rank 1, 2 and 3 or later | 3 |
   | a sort mark, a column separator, the focus ring, the header hover outline | the header surface | 3 |
   | the progress indicator, the boundary of "Cancel" and of "Try again" | the surface | 3 |
+  | the filter dialog's text | the filter dialog's background | 4.5 |
+  | the filter dialog's border | the filter dialog's background | 3 |
 
 - Reason: the PRD names these pairs for 1.4.3 and 1.4.11 (section 4.3); a table that drops one leaves a pair no check
   reads (PRD-T4, PRD-A12). Each cell shows one opaque surface (THEME-41), so "selected over stripe" is the selected

@@ -217,14 +217,15 @@ async function openName(page: Page) {
 }
 
 // A pointer press on a target outside the open dialog, after proof that the dialog does not cover its click point: the
-// point (the middle of the target's box, where `click` presses) is outside the dialog's box, and the element there is
-// the target or inside it
+// point (4 px into the target's box from its start, mid-height, where the press goes) is outside the dialog's box, which
+// opens under its button, and the element there is the target or inside it
 async function pressOutsideDialog(page: Page, target: Locator) {
   const aim = await target.boundingBox();
   const dialog = await openDialogs(page).boundingBox();
   if (aim === null || dialog === null)
     throw new Error("could not check: the target or the dialog has no box");
-  const point = { x: aim.x + aim.width / 2, y: aim.y + aim.height / 2 };
+  const position = { x: 4, y: aim.height / 2 };
+  const point = { x: aim.x + position.x, y: aim.y + position.y };
   expect(
     point.x < dialog.x ||
       point.x > dialog.x + dialog.width ||
@@ -239,7 +240,7 @@ async function pressOutsideDialog(page: Page, target: Locator) {
     }, point),
     "the dialog or something else covers the click point",
   ).toBe(true);
-  await target.click();
+  await target.click({ position });
 }
 
 // @spec("FILT-20")

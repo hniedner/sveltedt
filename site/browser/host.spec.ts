@@ -306,6 +306,11 @@ test.describe("THEME-52", () => {
           control("inline-block", "auto"),
           kind.startsWith("text") ? 1 : 0,
         );
+        // A colour the page sets is not the dialog's: it keeps its own
+        await page.evaluate(() =>
+          document.documentElement.style.setProperty("color", "rgb(9, 9, 9)"),
+        );
+        await expectEach(dialog, { color: text }, 1, []);
         // The three tokens, set on the root element, paint the dialog
         await page.evaluate(() => {
           const root = document.documentElement.style;

@@ -15,8 +15,7 @@
   // `busy`, `status` and `count` (the number of rows) through window.__table.set and reads every `onfilter`, `onsort`,
   // `onclearfilter` and `onsearch` argument from window.__calls, with `submits` and `escapes`, the Escape keys an
   // application listener on `document` received, added before the table mounts (FILT-36). `onclearfilter` drops the
-  // column's filter, as an application does (FILT-24). `?low` moves the table down until "Filter Kind" is about 50 CSS px
-  // above the viewport's bottom edge, and `?many` gives Kind 40 options (FILT-69).
+  // column's filter, as an application does (FILT-24). `?many` gives Kind 40 options (FILT-69).
   interface Item {
     id: string;
     name: string;
@@ -188,7 +187,7 @@
   />
 {/snippet}
 
-<main class={[query.has("short") && "short", query.has("low") && "low"]}>
+<main class={[query.has("short") && "short"]}>
   <h1>Filter dialog</h1>
   {#if query.has("form")}
     <form

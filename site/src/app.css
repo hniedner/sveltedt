@@ -10,18 +10,6 @@
   height: 20px;
 }
 
-/* The filter dialog page's `?low`: the table near the viewport's bottom, so "Filter Kind" sits about 50 CSS px above the
-   bottom edge (FILT-69). The header row is taller at a narrow width, where its cells wrap: the offsets are measured at
-   1280 and at 320 CSS px wide */
-.low {
-  padding-top: calc(100dvh - 105px);
-}
-@media (width < 40rem) {
-  .low {
-    padding-top: calc(100dvh - 129px);
-  }
-}
-
 /* The list page's dark view (VIEW-01): the page's own colours follow the example token set's dark set */
 [data-theme="dark"] {
   color-scheme: dark;
