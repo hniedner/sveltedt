@@ -459,12 +459,95 @@ Nothing is published yet. What is on `main` today:
   `/api/orders`, pages them with `Pagination`, sorts them by the Order column and changes the page size, proved in
   Chromium, Firefox and WebKit.
 
-Not yet: the filter dialog's placement (the dialog shows at the window's top-left
-corner on a page with Tailwind's base styles, centred without them, with no frame of its own, and in a window 320 px
-wide it can cover its own button), column features, selection and the published package. The order is in the [milestones](https://github.com/hniedner/sveltedt/milestones).
+Not yet: column features, selection and the published package; see
+[What 0.1.0 does not do yet](#what-010-does-not-do-yet).
 
 The badges above show the Svelte and TypeScript versions the tests run with; once the package states its supported
 peer range, the badges will show that range instead.
+
+## What 0.1.0 does not do yet
+
+0.1.0 is a first release: the server-driven table with sort, pager, search and filters, the connection helper and the
+stylesheet. What it does not do yet is listed here, in the order planned (the
+[milestones](https://github.com/hniedner/sveltedt/milestones)), with the reason each part is absent. After 0.1.0 each
+0.x minor release adds one feature group. The ids name requirements of the [product requirements](docs/PRD.md); a check
+fails when a required feature has no test and is missing from this list.
+
+Planned, in this order:
+
+- **A local data source** (PRD-B21, [#133]), in 0.2: sorting, filtering and paging rows the browser already holds.
+  Until then the server, or the application's own code, sorts, filters and pages.
+- **The import line for an application without Tailwind** is not yet run by a consumer app in CI ([#342], 0.2); it is
+  checked by hand at the rehearsal prerelease ([#166]).
+- **Columns** (PRD-B10, PRD-B11, PRD-B12, PRD-A7; [#89] to [#92]): the column chooser, hiding, reordering and
+  resizing, each with a way that needs no drag. They come as one group after the local data source.
+- **Row selection and child rows** (PRD-B13, PRD-B27; [#95], [#97], [#98]): the group after columns.
+- **The sticky header and sticky columns** (PRD-B14; [#104], [#173]): they need the column and selection columns in
+  place first.
+- **Accessibility beyond the automated checks**: forced colours (PRD-A8), 200 % zoom, 320 px width and text spacing
+  (PRD-A11), right-to-left (PRD-I3), the "Skip past table" link (PRD-A9), the contrast check over the token pairs
+  (PRD-A12), the target size of every control (PRD-A6), and the criterion-by-criterion proof of PRD section 4.3
+  ([#100], [#120], [#309]). 0.1.0 claims that axe finds no serious or critical violation in Chromium, Firefox and
+  WebKit, not that every WCAG 2.2 AA criterion is proved.
+- **Screen-reader runs** (PRD-A5, [#179]): 0.1.0 is verified by automated checks in Chromium, Firefox and WebKit;
+  screen-reader runs are not yet done.
+- **Branded browsers** (PRD-E1, [#181]): the tests run Playwright's Chromium, Firefox and WebKit at the versions in
+  the lockfile; branded Chrome and Edge and real Safari are not yet run.
+- **Styling hooks and variants** (PRD-T7, PRD-T8, PRD-T13, PRD-T14, PRD-T10; [#111], [#118]): a column's `class`,
+  `align` and `headerClass`, `rowClass` and `cellClass`, `orderColumn`, and the striped, hover, bordered and compact
+  variants. Until then the public classes of the [styling guide](docs/styling.md) are the hooks.
+- **A Bootstrap 5.3 consumer app** (PRD-W8, [#343]): the packed package is run in a Tailwind 4 SvelteKit app, not yet
+  in a Bootstrap page.
+- **The test site's page with every feature** (PRD-W6, [#172]) and its check that the site imports SvelteDT only
+  through the package's exports (PRD-W1): the page needs the features above, and the import check is not yet built.
+- **Speed, size and memory budgets** (PRD-P1, PRD-P3, PRD-P4, PRD-P5, PRD-P6, and the 50,000-row dataset they run on,
+  PRD-W3): 0.1.0 renders every row it is given, with no virtualisation, but its speed with 1,000 rows and its bundle
+  size are not yet held to a budget.
+- **Recorded exchanges with four DataTables backends, and the migration guide from DataTables** (PRD-W11, PRD-D8;
+  [#248] to [#252]): the connection helper's tests use answers written by hand.
+
+Not yet scheduled:
+
+- **Column footers** (PRD-B28).
+- **The connection helper's writable query and a first page loaded on the server** (PRD-B20): 0.1.0's helper reads the
+  query once, when it is created, and loads the first page in the browser.
+- **A zero-violation check of the strict policy on a server-rendered page** (PRD-S1): the consumer project's server
+  HTML and policy header are checked, and the test site's pages are checked for zero violations; the check of the
+  server-rendered page waits for a decision on the requirement's text.
+- **The server implementer guide** (PRD-D6): until then the [connection spec](spec/connection.md) states the requests
+  the helper sends and the answers it reads.
+- **The API report** (PRD-K1), a checked-in record of the exported types that fails CI on an unreviewed change.
+- **A public documentation site** (PRD-W10) on GitHub Pages; until then the documents live in this repository.
+- **A `CHANGELOG.md` and upgrade notes** (PRD-D5): 0.1.0 is the first release, so there is nothing to upgrade from.
+
+Not planned (owner's decisions; each may follow if adopters ask):
+
+- **A `layout` option**: the table keeps one fixed order of its parts, takes the application's content through
+  snippets, and the application places the pager.
+- **An advanced-search builder** (conditions combined with and/or): it stays the application's (PRD section 5.2),
+  shown in the `panels` snippet; a separate optional component may follow.
+
+[#89]: https://github.com/hniedner/sveltedt/issues/89
+[#92]: https://github.com/hniedner/sveltedt/issues/92
+[#95]: https://github.com/hniedner/sveltedt/issues/95
+[#97]: https://github.com/hniedner/sveltedt/issues/97
+[#98]: https://github.com/hniedner/sveltedt/issues/98
+[#100]: https://github.com/hniedner/sveltedt/issues/100
+[#104]: https://github.com/hniedner/sveltedt/issues/104
+[#111]: https://github.com/hniedner/sveltedt/issues/111
+[#118]: https://github.com/hniedner/sveltedt/issues/118
+[#120]: https://github.com/hniedner/sveltedt/issues/120
+[#133]: https://github.com/hniedner/sveltedt/issues/133
+[#166]: https://github.com/hniedner/sveltedt/issues/166
+[#172]: https://github.com/hniedner/sveltedt/issues/172
+[#173]: https://github.com/hniedner/sveltedt/issues/173
+[#179]: https://github.com/hniedner/sveltedt/issues/179
+[#181]: https://github.com/hniedner/sveltedt/issues/181
+[#248]: https://github.com/hniedner/sveltedt/issues/248
+[#252]: https://github.com/hniedner/sveltedt/issues/252
+[#309]: https://github.com/hniedner/sveltedt/issues/309
+[#342]: https://github.com/hniedner/sveltedt/issues/342
+[#343]: https://github.com/hniedner/sveltedt/issues/343
 
 ## See it running
 
