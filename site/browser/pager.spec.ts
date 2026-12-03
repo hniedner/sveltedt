@@ -1,7 +1,13 @@
 // The pager statements about speed, focus, scroll and look that need a real engine (spec/table.md section 8), against
 // site/pager.html and, with no token defined, site/pager-plain.html: a test passes the consumer's steps through
 // window.__pager and reads the emits from window.__pages and window.__sizes.
-import { expect, test, type Locator, type Page } from "@playwright/test";
+import {
+  expect,
+  test,
+  type Locator,
+  type Page,
+  type TestInfo,
+} from "@playwright/test";
 import {
   alphaOf,
   axeClean,
@@ -316,6 +322,7 @@ test("PAGE-28: hovering or focusing a control of the pager makes nothing appear"
   for (let index = 0; index < 10; index++) {
     const control = controls(page).nth(index);
     await control.hover();
+    await settled(page);
     expect(
       await control.evaluate((el) => el.matches(":hover")),
       `could not check: control ${index + 1} is not hovered`,
@@ -324,7 +331,15 @@ test("PAGE-28: hovering or focusing a control of the pager makes nothing appear"
       await visibleNow(page),
       `after hovering control ${index + 1}`,
     ).toEqual(before);
+    // Focus alone: the mouse leaves the pager first (the page's top left corner is the heading's margin)
+    await page.mouse.move(0, 0);
+    await settled(page);
+    expect(
+      await visibleNow(page),
+      `after moving the mouse off control ${index + 1}`,
+    ).toEqual(before);
     await tabTo(page, control, browserName);
+    await settled(page);
     expect(
       await visibleNow(page),
       `after focusing control ${index + 1}`,
@@ -332,17 +347,23 @@ test("PAGE-28: hovering or focusing a control of the pager makes nothing appear"
   }
 });
 
-// PAGE-29's rows; PAGE-35 runs them again with no token defined. Each row: its name, the pager's props, the control,
-// and the control's aria-disabled (null: a page number or the select, which have none)
+// PAGE-29's rows (the page numbers: the current page 11 and page 12); PAGE-35 runs them again with no token defined.
+// Each row: its name, the pager's props, the control, and the control's aria-disabled (null: a page number or the
+// select, which have none)
 const ringRows = [
-  ...["First page", "Previous page", "Page 12", "Next page", "Last page"].map(
-    (name) => ({
-      row: `${name} on page 11`,
-      props: page11,
-      control: (page: Page) => button(page, name),
-      disabled: name.startsWith("Page") ? null : "false",
-    }),
-  ),
+  ...[
+    "First page",
+    "Previous page",
+    "Page 11",
+    "Page 12",
+    "Next page",
+    "Last page",
+  ].map((name) => ({
+    row: `${name} on page 11`,
+    props: page11,
+    control: (page: Page) => button(page, name),
+    disabled: name.startsWith("Page") ? null : "false",
+  })),
   ...["First page", "Previous page"].map((name) => ({
     row: `${name} on page 1`,
     props: { ...page11, offset: 0 },
@@ -382,12 +403,37 @@ test.describe("PAGE-29, a control of the pager focused by keyboard shows a visib
     });
 });
 
-// PAGE-30's states, on the page with tokens; PAGE-34 runs them again with no token defined. The alert is PAGE-16's,
-// for a total of -1
-const axeStates = [
-  { state: "20 pages on page 11, with sizes", props: page11, alert: false },
-  { state: "total 0", props: { offset: 0, limit: 10, total: 0 }, alert: false },
-  { state: "the alert of PAGE-16", props: { total: -1 }, alert: true },
+// PAGE-30's states, on the pager page (the site's Tailwind with its Preflight, no token defined); PAGE-34 runs them
+// again on the page with the package stylesheet alone. The alert is PAGE-16's, for a total of -1. Each state names the
+// passes that show axe analysed the pager's own controls: per rule, the patterns its passed nodes' HTML must match
+// (contrast on a page number: axe reported no contrast pass on a step button, whose only text is an aria-hidden glyph)
+const axeStates: {
+  state: string;
+  props: object;
+  alert: boolean;
+  passes: Record<string, RegExp[]>;
+}[] = [
+  {
+    state: "20 pages on page 11, with sizes",
+    props: page11,
+    alert: false,
+    passes: {
+      "button-name": [/aria-label="First page"/, /aria-label="Page 12"/],
+      "color-contrast": [/aria-label="Page 12"/, /<select/],
+    },
+  },
+  {
+    state: "total 0",
+    props: { offset: 0, limit: 10, total: 0 },
+    alert: false,
+    passes: { "color-contrast": [/Showing 0 to 0 of 0 rows/] },
+  },
+  {
+    state: "the alert of PAGE-16",
+    props: { total: -1 },
+    alert: true,
+    passes: { "color-contrast": [/role="alert"/] },
+  },
 ];
 
 // Show the state at scroll 0: the nav, or the alert and no nav
@@ -413,12 +459,32 @@ async function showState(
 // The component's own nodes: the pager's nav, or its alert
 const PAGER = '.sdt-pager, [role="alert"]';
 
+// axe as A11Y-06 runs it, and the state's passes on the pager's own controls
+async function expectAxe(
+  page: Page,
+  testInfo: TestInfo,
+  state: (typeof axeStates)[number],
+): Promise<void> {
+  const results = await axeClean(page, testInfo, "color-contrast", PAGER);
+  for (const [rule, patterns] of Object.entries(state.passes)) {
+    const html = results.passes
+      .filter((r) => r.id === rule)
+      .flatMap((r) => r.nodes.map((node) => node.html))
+      .join("\n");
+    for (const pattern of patterns)
+      expect(
+        html,
+        `could not check: ${rule} did not pass on ${pattern}`,
+      ).toMatch(pattern);
+  }
+}
+
 // @spec("PAGE-30")
 test.describe("PAGE-30, axe finds no serious or critical violation in any state of the pager", () => {
   for (const state of axeStates)
     test(state.state, async ({ page }, testInfo) => {
       await showState(page, state);
-      await axeClean(page, testInfo, undefined, PAGER);
+      await expectAxe(page, testInfo, state);
     });
 });
 
@@ -428,7 +494,7 @@ test.describe("PAGE-34, the same with no --sdt-* property defined", () => {
     test(state.state, async ({ page }, testInfo) => {
       await showState(page, state, "/pager-plain.html");
       await expectNoToken(page, "main");
-      await axeClean(page, testInfo, "color-contrast", PAGER);
+      await expectAxe(page, testInfo, state);
     });
 });
 

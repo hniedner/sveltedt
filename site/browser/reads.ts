@@ -42,7 +42,8 @@ export const visibleNow = (page: Page) =>
 // Runs axe on the page. Pass: no serious or critical violation, and a rule passed on a node inside the component, an
 // element matching `within` (a mustPass rule too, when named). Finding: the violations, printed with their rule ids.
 // Could not check: no such pass. Incomplete items are attached for manual review and never count as a pass. The guard
-// is weak by design: the node inside .sdt may be a heading or the status node, not the table itself
+// is weak by design: the node inside `within` may be a heading or the status node, not the table itself; a test that
+// needs a rule to have passed on a given control reads `results.passes` itself
 export async function axeClean(
   page: Page,
   testInfo: TestInfo,
@@ -54,7 +55,7 @@ export async function axeClean(
     body: JSON.stringify(results.incomplete, null, 2),
     contentType: "application/json",
   });
-  // The passes of the rules asked for (all rules when none is named) that touch a node inside .sdt
+  // The passes of the rules asked for (all rules when none is named) that touch a node inside `within`
   const passedInside = (id?: string) =>
     page.evaluate(
       ([targets, scope]) =>
@@ -136,7 +137,7 @@ export async function expectNoToken(page: Page, scope = ".sdt"): Promise<void> {
     const text = [...(sheet?.cssRules ?? [])].map((r) => r.cssText).join("\n");
     const names = [...new Set(text.match(/--sdt-[\w-]+/g))];
     const set = names.flatMap((name) =>
-      [...document.querySelectorAll(`${within}, ${within} *`)]
+      [...document.querySelectorAll(`:is(${within}), :is(${within}) *`)]
         .filter((el) => getComputedStyle(el).getPropertyValue(name) !== "")
         .map((el) => `${name} on ${el.tagName}`),
     );
