@@ -314,3 +314,21 @@ test("REF-04: the same target twice, the second after a wrapped code span, names
 test("REF-04: a data-id or aria-name of an <a> element is no anchor", () => {
   assertFinding(check(two('<a data-id="y"></a>\n\n[x](#y)\n')), "a.md:3: #y");
 });
+
+test("REF-04: a reference link whose text or paragraph writes its target is still one link, at the definition", () => {
+  for (const a of [
+    "[missing.md][r]\n\n[r]: missing.md\n",
+    "see missing.md here: [x][x]\n\n[x]: missing.md\n",
+  ]) {
+    const r = check(two(a));
+    assertFinding(r, "a.md:3: missing.md");
+    assert.equal(r.details.length, 1, shown(r));
+  }
+});
+
+test("REF-04: a line that continues a paragraph is no definition, so the definition's line is the real one", () => {
+  assertFinding(
+    check(two("[x][x]\n\nText\n[x]: not.md\n\n[x]: missing.md\n")),
+    "a.md:6: missing.md",
+  );
+});

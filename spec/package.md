@@ -795,7 +795,9 @@ fragment MUST be empty, `top`, one of that file's heading anchors, or an `id` or
   Break that turns it red: a link to a renamed file in the real `README.md`.
 - Reason: a broken link in the docs sends the reader nowhere (PRD-D2); a link check kept to the repository's own
   files runs offline. Stated limits: HTML `href` and `src` attributes, autolinks (`<...>`) and remote links are not
-  checked; a fragment into a non-Markdown file is not checked; the same target twice on one line counts once.
+  checked; a fragment into a non-Markdown file is not checked; the same target twice on one line counts once, and a
+  link whose target a reference definition also names is checked once, at the definition's line; a definition whose
+  label spans lines is reported at line 1.
 - Layer: static check.
 - Traces: PRD-D2.
 

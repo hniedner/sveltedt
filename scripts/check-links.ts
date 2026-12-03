@@ -64,14 +64,24 @@ function anchorsOf(tokens: readonly Token[]): Set<string> {
 const labelKey = (label: string): string =>
   label.trim().replace(/\s+/g, " ").toLowerCase().toUpperCase();
 
-/** The 0-based line of each reference label's definition: the first line outside code blocks that defines it. */
+// The blocks a definition is never inside: it cannot interrupt a paragraph, and leaves no token of its own
+const LEAVES = new Set([
+  "paragraph_open",
+  "heading_open",
+  "fence",
+  "code_block",
+  "html_block",
+  "table_open",
+]);
+
+/** The 0-based line of each reference label's definition: the first line outside other blocks that defines it. */
 function definitionLines(
   lines: readonly string[],
   tokens: readonly Token[],
 ): Map<string, number> {
   const code = new Set<number>();
   for (const t of tokens)
-    if (t.map && (t.type === "fence" || t.type === "code_block"))
+    if (t.map && LEAVES.has(t.type))
       for (let l = t.map[0]; l < t.map[1]; l++) code.add(l);
   const defined = new Map<string, number>();
   lines.forEach((l, i) => {
@@ -105,8 +115,7 @@ function linksOf(
     if (t.map) block = t.map[0];
     if (t.type !== "inline") continue;
     // Where the href is written: the counted line can fall short, as a code span that wraps hides its line break, so
-    // the search goes on from the counted line or past the last match, whichever is later. A link that uses a
-    // definition has no href written in its text: the definition's entry stands for it. Any other link whose href is
+    // the search goes on from the counted line or past the last match, whichever is later. A link whose href is
     // written another way (entities, escapes) keeps its counted line.
     let line = block;
     let at = { line: block, column: 0 };
@@ -120,11 +129,13 @@ function linksOf(
             : null;
       if (href === null) continue;
       if (line > at.line) at = { line, column: 0 };
+      // A target that a definition names is checked once, at the definition's line
+      if (definedHrefs.has(href)) continue;
       const found = find(lines, at, [href, md.normalizeLinkText(href)]);
       if (found !== null && found.line < (t.map?.[1] ?? block + 1)) {
         at = found;
         add(at.line, href);
-      } else if (!definedHrefs.has(href)) add(line, href);
+      } else add(line, href);
     }
   }
   return [...links.values()];
