@@ -64,8 +64,10 @@
   Amended by the owner on 2026-12-03 at about 11:45 PST ("follow the advise from the advisor unless you recommend
   against it"): PRD-S7 step (3) sets the trusted publisher's environment name to `npm` (#171 security review, #164).
   Amended by the owner on 2026-12-03 ("given the we have zero response from the npmjs team - lets abandon
-  @hniedner/sveltedt and use @cooding_doc/sveltedt"; the account is `coding_doc`): the npm package is
-  `@coding_doc/sveltedt`, published from the account `coding_doc`, which owns its scope (#364).
+  @hniedner/sveltedt and use @cooding_doc/sveltedt" [sic: the account is `coding_doc`]): the npm package is
+  `@coding_doc/sveltedt`, in the user scope of the npm account `coding_doc`, which publishes it (#364). With it, from
+  #364's security review and for the owner's reading of the diff: PRD-S7 step (1) turns on "disallow tokens" on the
+  new package right after its hand publish, instead of at step (5), and closes the old package to token publishing.
   Order: PRD (approved) -> spec -> plan -> tests -> code. Order of work (owner): first perfect SvelteDT with its test
   site, only then move on; the first app starts on 1.0.
 - **Date:** 2026-11-17.
@@ -854,11 +856,15 @@ Behaviour under Trusted Types enforcement is measured, then claimed or documente
 
 Publishing, in this order (npm facts READ, docs.npmjs.com trusted publishers, 2026-11-17).
 
-(1) The owner publishes the placeholder `@coding_doc/sveltedt@0.0.0` by hand from the account `coding_doc`: a trusted
-publisher is configured in the settings of a package that exists (READ, docs.npmjs.com trusted-publishers, 2026-12-03).
-It stays on `latest` until the first real release replaces it. The owner deprecates the earlier placeholder
-`@hniedner/sveltedt@0.0.0` (published by hand 2026-11-17, MEASURED by `npm view`) with a message that points to
-`@coding_doc/sveltedt`.
+(1) The owner publishes the placeholder `@coding_doc/sveltedt@0.0.0` by hand from the account `coding_doc`, with
+`--access public` (a scoped package is otherwise restricted): a trusted publisher is configured in the settings of a
+package that exists (READ, docs.npmjs.com trusted-publishers, 2026-12-03). It stays on `latest` until the first real
+release replaces it. Right after, on that package, the owner turns on "Require two-factor authentication and disallow
+tokens" and revokes any token of `coding_doc`: trusted publishers "will continue to work normally, as they use OIDC
+tokens" (READ, same page). From `coding_doc`, a maintainer of it, the owner deprecates every version of the earlier
+placeholder `@hniedner/sveltedt` (`0.0.0-stage` and `0.0.0`, published by hand on 2026-11-17, MEASURED by `npm
+view`) with a message that points to `@coding_doc/sveltedt`, and turns on the same setting there, so nobody can publish
+to it with a token.
 
 (2) The release workflow is merged: GitHub-hosted runner, npm CLI 11.5.1+, Node 22.14.0+, `repository.url` matching the
 repo exactly, the workflow file name recorded exactly (both case-sensitive).
@@ -884,9 +890,9 @@ recreated. The rehearsal is a prerelease, not a release: it proves the publishin
 `npm install @coding_doc/sveltedt` never selects it, so the release duties (A5 protocol, G1 release coverage, criteria of
 section 6) do not apply to it.
 
-(5) The owner turns on "Require two-factor authentication and disallow tokens" and revokes any token. From then on every
-release, except a break-glass, is published only by the release workflow, with provenance (automatic for a public repo
-and package).
+(5) The owner checks that "Require two-factor authentication and disallow tokens" is still on (set in step (1)) and that
+no token exists. From then on every release, except a break-glass, is published only by the release workflow, with
+provenance (automatic for a public repo and package).
 
 **Releases are automatic (owner, 2026-11-17, amending REV 7):** after CI has passed on a push to `main`, the release
 workflow works out the next version from the conventional commit messages, creates the version tag `v<version>` and the
