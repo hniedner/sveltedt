@@ -278,8 +278,16 @@ function scan(root: string, script: string): Result {
   );
 }
 
-// SUP-01 to SUP-03, SUP-05 and SUP-08: check-supply.ts over the workflows and actions. No workflow tracked is could not check.
-const supply = (root: string): Result => scan(root, "check-supply.ts");
+// SUP-01 to SUP-10: check-supply.ts over the workflows, actions and package-manager files (no workflow tracked is could
+// not check); then REL-01 and REL-03 to REL-07: check-release.ts over the release path.
+function supply(root: string): Result {
+  const s = scan(root, "check-supply.ts");
+  if (s.code !== PASS) return s;
+  const r = scan(root, "check-release.ts");
+  return r.code === PASS
+    ? result(PASS, `${s.summary}; release path: ${r.summary}`)
+    : r;
+}
 
 // PKG-01 to PKG-08: check-package.ts builds the package, packs it and reads the tarball. With nothing tracked under
 // src/lib there is nothing to build: not applicable.

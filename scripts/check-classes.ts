@@ -4,12 +4,11 @@
 // setAttribute("class"); THEME-08, scripts/lint-bans.test.ts).
 //   node scripts/check-classes.ts [--root <dir>]
 // Exit codes (docs/engineering/gates.md, G1): 0 pass, 1 finding, 2 usage or crash, 3 could not check.
-import { spawnSync } from "node:child_process";
 import { readFileSync } from "node:fs";
 import { join, posix } from "node:path";
 import { parse } from "svelte/compiler";
 import ts from "typescript";
-import { result, scriptMain } from "./gate-step.ts";
+import { isResult, result, scriptMain, trackedFiles } from "./gate-step.ts";
 import type { Result } from "./gate-step.ts";
 import { CANNOT, FINDING, PASS } from "./pinned.ts";
 
@@ -253,13 +252,10 @@ export function analyse(files: Record<string, string>): {
 }
 
 export function check(root: string): Result {
-  const ls = spawnSync("git", ["-C", root, "ls-files", "-z"], {
-    encoding: "utf8",
-  });
-  if (ls.status !== 0) return result(CANNOT, `${root}: git ls-files failed`);
+  const tracked = trackedFiles(root);
+  if (isResult(tracked)) return tracked;
   const source = Object.fromEntries(
-    ls.stdout
-      .split("\0")
+    tracked
       .filter((f) => f === CLASSES || COMPONENT.test(f))
       .map((f) => [f, readFileSync(join(root, f), "utf8")]),
   );

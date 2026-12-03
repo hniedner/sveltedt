@@ -327,6 +327,26 @@ test("THEME-47: a guide without the token table is a finding of the step, not co
     /THEME-47 docs\/styling\.md: no table under the heading ## Tokens/,
   );
 });
+test("THEME-47: a token whose Paints cell is blank (empty, or only spaces) is a finding of the step naming the token", () => {
+  const paints = "| `--sdt-border` | x | `GrayText` |";
+  assert.ok(GUIDE.includes(paints), "the guide has no row to blank");
+  for (const blank of ["", "   "]) {
+    const r = check(
+      fixture({
+        ...GOOD,
+        "docs/styling.md": GUIDE.replace(
+          paints,
+          `| \`--sdt-border\` |${blank}| \`GrayText\` |`,
+        ),
+      }),
+    );
+    assert.equal(r.code, 1, `blank "${blank}": ${r.summary}`);
+    assert.match(
+      r.details.join("\n"),
+      /THEME-47 docs\/styling\.md: --sdt-border has a blank Paints cell/,
+    );
+  }
+});
 test("THEME-34: a token table name the dark set leaves out is a finding of the step", () => {
   const r = check(
     fixture({
