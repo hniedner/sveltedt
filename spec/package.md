@@ -22,7 +22,7 @@
   consumer project's files (PRD-D1, in part).
   DOC-02 states the README section "What 0.1.0 does not do yet" against the PRD's musts (PRD section 6.1, item 12).
   REF-01 and REF-02 state the API reference generated from the packed declarations (PRD-D2, in part), which is also
-  PRD-K1's report of the exports (REF-01).
+  PRD-K1's report of the exports (REF-01); REF-04 states the docs' links (PRD-D2, in part).
 
 ## Conventions
 
@@ -753,6 +753,54 @@ link to the component's props type.
 - Layer: static check of the reference that REF-01 holds to the declarations.
 - Traces: PRD-D2.
 
+**REF-04** Every link and image of a tracked Markdown file whose target is relative, or starts with
+`https://github.com/hniedner/sveltedt/blob/main/`, MUST name a tracked file or a directory holding one (the
+repository root included); when it has a `#fragment` and names a Markdown file (or none, for the same file), the
+fragment MUST be empty, `top`, one of that file's heading anchors, or an `id` or `name` of an `<a>` element in it.
+- Definitions: links, images and reference definitions as a CommonMark parser reads them, so code blocks and code
+  spans hold none, and table cells, lists and quotes hold them; a query string (`?...`) is not part of the path; a
+  percent-escape is decoded, and one that is not UTF-8 is a finding; a heading's anchor is GitHub's: the text it
+  shows (code spans as their text, emphasis and link markup dropped) in lower case, every character but letters,
+  digits, `-`, `_` and the space dropped, each space a `-`, and the second and later repeats of an anchor in a file
+  suffixed `-1`, `-2`; a fragment is compared as written, case included.
+- Examples (the first row is the real repository; the others on a planted repository with tracked `a.md` and `b.md`):
+
+  | Planted in `a.md` | Result |
+  |---|---|
+  | the real repository | passes, naming the count of relative links checked |
+  | `[x](b.md)` | passes |
+  | `[x](missing.md)` | finding `a.md:<line>: missing.md` |
+  | `[x](c.md)`, `c.md` present but not tracked | finding |
+  | `[x](sub/)`, `sub/` holding a tracked file; `[x](.)` | passes |
+  | `[x](../b.md)`, above the root | finding |
+  | `[x](b%20c.md)`, `b c.md` tracked | passes |
+  | `[x](b%FF.md)` | finding, not a crash |
+  | `[x](b.md?plain=1)` | passes |
+  | `[x](b.md#two-words)`, `b.md` has `## Two words`; `[x](b.md#the-foo-option)`, `b.md` has ``## The `foo` option`` | passes |
+  | `[x](b.md#gone)`, `[x](b.md#Two-words)` | finding |
+  | `[x](b.md#)`, `[x](#top)` | passes |
+  | `[x](#x-1)`, `a.md` has two `## X` headings | passes |
+  | `[x](#y)`, `a.md` has `<a id="y"></a>` or `<a id='y'></a>` | passes |
+  | `[x]: missing.md` and `[x][x]`; the definition inside a list item or a quote | one finding, at the definition's line |
+  | `[a](missing.md)`, a wrapped code span, `[b](missing.md)` on the next line | a finding at each link's line |
+  | `[x](#y)`, `a.md` has `<a data-id="y"></a>` | finding |
+  | `![i](missing.png)`; `[t](missing.md)` in a table cell | finding |
+  | `[x](https://github.com/hniedner/sveltedt/blob/main/missing.md)` | finding |
+  | `[x](missing.md)` in a code fence, or in a code span that wraps to the next line | passes |
+  | a link after a code span that wraps over three lines | its finding names the link's own line |
+  | `[x](https://example.com/)`, `[x](mailto:a@example.com)` | passes (not checked) |
+  | no tracked Markdown file; a folder that is no git repository | could not check |
+  | tracked Markdown files holding no link | could not check |
+
+  Break that turns it red: a link to a renamed file in the real `README.md`.
+- Reason: a broken link in the docs sends the reader nowhere (PRD-D2); a link check kept to the repository's own
+  files runs offline. Stated limits: HTML `href` and `src` attributes, autolinks (`<...>`) and remote links are not
+  checked; a fragment into a non-Markdown file is not checked; the same target twice on one line counts once, and a
+  link whose target a reference definition also names is checked once, at the definition's line; a definition whose
+  label spans lines is reported at line 1.
+- Layer: static check.
+- Traces: PRD-D2.
+
 ## Trace
 
 ### Statement -> PRD
@@ -789,6 +837,7 @@ link to the component's props type.
 | DOC-02 | none: PRD section 6.1, item 12 |
 | REF-01 | PRD-D2, PRD-K1 |
 | REF-02 | PRD-D2 |
+| REF-04 | PRD-D2 |
 
 ### PRD must -> statements
 
@@ -799,7 +848,7 @@ link to the component's props type.
 | PRD-W8 | CON-01, CON-02, CON-03, CON-04, CON-05, CON-09, CON-10, CON-11, CON-12, CON-15, CON-18, CON-19, DOC-01 | in part: the Tailwind 4 app only; the plain and Bootstrap 5.3 apps and the control run are #342 and #343 |
 | PRD-D1 | DOC-01, CON-18, CON-19 | in part: the Tailwind lines, the layout, the list page and its data, and the connection page and its route; the plain import line is held to the plain app's files with #342 |
 | PRD-K1 | REF-01 | in part: the report of the exported types, held to the packed declarations; the default words (not exported) and the CSS section (the `--sdt-*` names and the public classes, with its canary) are not in it yet, and REF-01's "file TypeDoc does not write" row changes when they join it; runes, generics and no `any` are not stated here |
-| PRD-D2 | REF-01, REF-02 | in part: the reference generated from the types and held to them; that every export, prop, callback, snippet, message key and token has a description, and that the docs' relative links resolve, is #156 |
+| PRD-D2 | REF-01, REF-02, REF-04 | in part: the reference generated from the types and held to them, and the docs' relative links resolved; that every export, prop, callback, snippet and message key has a description is #156's second part; the tokens are described in the styling guide's token table (THEME-47 of `spec/table.md`), not yet in the API report, which shows them when PRD-K1's CSS section joins it |
 | PRD-D3 | CON-14 | in part: the development warning is absent from a production build; the warning itself is STK-10 of `spec/table.md` |
 | PRD-B14 | CON-14 | in part: the rest is section 14 of `spec/table.md` |
 | PRD-B20 | PKG-06, CON-15, CON-19 | in part: the rest is `spec/connection.md` |
