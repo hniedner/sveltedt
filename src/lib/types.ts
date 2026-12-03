@@ -112,7 +112,10 @@ export interface DataTableMessages {
   readonly empty: string;
   /** The message when the user stopped the load (status `'stopped'`). */
   readonly stopped: string;
-  /** Added to the status message while a load or a busy refresh still runs after 5 seconds. */
+  /**
+   * Added to the status message once a load or a busy refresh has shown its progress indicator for 5 seconds (the
+   * indicator shows after 1 second), while it still runs.
+   */
   readonly stillLoading: string;
   /** The label of the button that stops a running load (`oncancel`). */
   readonly cancel: string;
@@ -219,22 +222,26 @@ export interface DataTableProps<Row> {
   /** The filters the server applied, by column id; null or absent: none. */
   filters?: Readonly<Record<string, DataTableFilterState>> | null;
   /**
-   * Called with the column id and its next filter state; it, `onclearfilter` and `onclearfilters` are required while
-   * any column has a filter.
+   * Called with `{ id, state }`: the column id and its next filter state; it, `onclearfilter` and `onclearfilters`
+   * are required while any column has a filter.
    */
   onfilter?: (
     change: Readonly<{ id: string; state: DataTableFilterState }>,
   ) => void;
-  /** Called with the column id when a filter's badge is cleared. */
+  /** Called with `{ id }`, the column id, when a filter's badge is cleared. */
   onclearfilter?: (change: Readonly<{ id: string }>) => void;
   /** Called with no argument on a press of "Clear column filters". */
   onclearfilters?: () => void;
   /**
    * Called with no argument on a press of "Reset table"; the button shows while this is given and a column is
-   * sortable or filtered, and no invalid-input alert shows but one about the sort or the filter props.
+   * sortable or offers a filter (applied or not), and no invalid-input alert shows but one about the sort or the
+   * filter props.
    */
   onreset?: () => void;
-  /** The application's own criteria controls: between the filter badges and "Clear column filters". */
+  /**
+   * The application's own criteria controls: between the filter badges and "Clear column filters"; shown also while
+   * the invalid-input alert shows.
+   */
   criteria?: Snippet;
   /** Called with the search text; the search field shows while this is given and the input is valid. */
   onsearch?: (text: string) => void;

@@ -407,7 +407,7 @@ test("REF-03: ten members undescribed is a finding naming all ten and the count"
   for (const name of named) assertNames(r, name);
   assert.equal(undescribed(r).length, 10, r.details.join("\n"));
   assert.ok(
-    [r.summary, ...r.details].some((l) => /\b10\b/.test(l)),
+    r.details.some((l) => /Found 0 errors and 10 warnings$/.test(l)),
     `no line names the count 10: ${r.summary}\n${r.details.join("\n")}`,
   );
 });
@@ -427,20 +427,31 @@ test("REF-03: the real docs/api/sveltedt.md entry of DataTableColumn describes v
   const found = entries(page(ROOT, "sveltedt.md"), "DataTableColumn");
   assert.equal(found.length, 1, "no single ### DataTableColumn entry");
   const text = prose(found[0] ?? "");
+  // One list item per member, its name then a description: a mention in a sentence is not a description
   for (const name of ["value", "cell"])
     assert.match(
       text,
-      new RegExp(`\`${name}[^\`]*\``),
-      `the prose of the entry has no \`${name}\` code span:\n${text}`,
+      new RegExp(`^- \`${name}[^\`]*\`: \\S`, "m"),
+      `the prose of the entry has no list item describing \`${name}\`:\n${text}`,
     );
-});
-test("REF-03: the real docs/api/connection.md entry of ConnectionRequest describes a columns entry's data in prose", () => {
-  const found = entries(page(ROOT, "connection.md"), "ConnectionRequest");
-  assert.equal(found.length, 1, "no single ### ConnectionRequest entry");
-  const text = prose(found[0] ?? "");
   assert.match(
     text,
-    /`data[^`]*`/,
-    `the prose of the entry has no \`data\` code span:\n${text}`,
+    /^- `cell`: .*`row`.*`column`/m,
+    "the cell item does not describe its argument's row and column",
   );
+});
+test("REF-03: the real docs/api/connection.md entry of ConnectionRequest describes each field of a columns entry", () => {
+  const found = entries(page(ROOT, "connection.md"), "ConnectionRequest");
+  assert.equal(found.length, 1, "no single ### ConnectionRequest entry");
+  // The text of the `columns` member: from its heading to the next member's
+  const member = /^##### columns\n([\s\S]*?)(?=^##### |$(?![\s\S]))/m.exec(
+    found[0] ?? "",
+  );
+  const text = prose(member?.[1] ?? "");
+  for (const name of ["data", "name", "searchable", "orderable", "search"])
+    assert.match(
+      text,
+      new RegExp(`\`${name}\``),
+      `the columns member's description does not name \`${name}\`:\n${text}`,
+    );
 });

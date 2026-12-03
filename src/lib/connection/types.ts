@@ -68,7 +68,7 @@ export interface ConnectionRequest {
    * One entry per column map entry, in its order: `data`, `name`, `searchable` and `orderable` as the map gives them
    * (`name` `""` and the booleans `true` when not given), and `search`, the column's filter: a text filter's text with
    * `regex` false, a categorical filter's selected values as the pattern `^(v1|v2)$` (each escaped) with `regex` true,
-   * or `""` and false without a filter.
+   * or `""` and false without a filter or with no option selected.
    */
   readonly columns: readonly {
     /** The map entry's `data`. */
@@ -81,7 +81,7 @@ export interface ConnectionRequest {
     readonly orderable: boolean;
     /** The column's filter. */
     readonly search: {
-      /** A text filter's text, a categorical filter's pattern, or `""` without a filter. */
+      /** A text filter's text, a categorical filter's pattern, or `""` without a filter or a selected option. */
       readonly value: string;
       /** True for a categorical filter's pattern, else false. */
       readonly regex: boolean;

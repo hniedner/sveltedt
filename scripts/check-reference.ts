@@ -100,7 +100,7 @@ function generate(root: string, dir: string): Result | Map<string, string> {
     const lines = (typedoc.stdout + typedoc.stderr)
       .replace(COLOUR, "")
       .split("\n")
-      .filter((l) => /^\[(?:warning|error)\]|^Found \d+ errors? and/.test(l));
+      .filter((l) => /^\[(?:warning|error)\]/.test(l));
     return result(
       FINDING,
       `typedoc exited ${typedoc.status}: fix what it names in src/lib, then run ${WRITE}`,

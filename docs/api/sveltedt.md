@@ -276,7 +276,8 @@ The rank shown beside a sorted column's name while two or more columns are sorte
 
 > `readonly` **stillLoading**: `string`
 
-Added to the status message while a load or a busy refresh still runs after 5 seconds.
+Added to the status message once a load or a busy refresh has shown its progress indicator for 5 seconds (the
+indicator shows after 1 second), while it still runs.
 
 ##### stopped
 
@@ -349,7 +350,8 @@ The columns, in this order.
 
 > `optional` **criteria?**: `Snippet`\<\[\]\>
 
-The application's own criteria controls: between the filter badges and "Clear column filters".
+The application's own criteria controls: between the filter badges and "Clear column filters"; shown also while
+the invalid-input alert shows.
 
 ##### filters?
 
@@ -410,7 +412,7 @@ text shows, a busy refresh included; the table stops nothing itself and ignores 
 
 > `optional` **onclearfilter?**: (`change`) => `void`
 
-Called with the column id when a filter's badge is cleared.
+Called with `{ id }`, the column id, when a filter's badge is cleared.
 
 ###### Parameters
 
@@ -436,8 +438,8 @@ Called with no argument on a press of "Clear column filters".
 
 > `optional` **onfilter?**: (`change`) => `void`
 
-Called with the column id and its next filter state; it, `onclearfilter` and `onclearfilters` are required while
-any column has a filter.
+Called with `{ id, state }`: the column id and its next filter state; it, `onclearfilter` and `onclearfilters`
+are required while any column has a filter.
 
 ###### Parameters
 
@@ -454,7 +456,8 @@ any column has a filter.
 > `optional` **onreset?**: () => `void`
 
 Called with no argument on a press of "Reset table"; the button shows while this is given and a column is
-sortable or filtered, and no invalid-input alert shows but one about the sort or the filter props.
+sortable or offers a filter (applied or not), and no invalid-input alert shows but one about the sort or the
+filter props.
 
 ###### Returns
 

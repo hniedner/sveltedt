@@ -374,7 +374,7 @@ The request as the plain object of the JSON form (`form: "json"`) a DataTables 2
 One entry per column map entry, in its order: `data`, `name`, `searchable` and `orderable` as the map gives them
 (`name` `""` and the booleans `true` when not given), and `search`, the column's filter: a text filter's text with
 `regex` false, a categorical filter's selected values as the pattern `^(v1|v2)$` (each escaped) with `regex` true,
-or `""` and false without a filter.
+or `""` and false without a filter or with no option selected.
 
 ##### draw
 
