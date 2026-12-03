@@ -3,11 +3,12 @@
 - **Name:** the path from a merged pull request to a published package: the workflows, the repository files they
   depend on (`package.json`, the lockfile and package-manager settings, the Dependabot configuration), the release
   workflow and the release record.
-- **Status:** part 1a of the release spec. Later parts add their statements to this file; the trace at the end says
-  which requirements the statements so far cover.
+- **Status:** parts 1a and 1b of the release spec. Later parts add their statements to this file; the trace at the
+  end says which requirements the statements so far cover.
 - **Scope:** part 1a: the supply-chain rules for the repository's files (PRD-S5); SUP-09 and SUP-10 extend two of
-  them to the consumer project's own folder (`consumer/`, `spec/package.md`). The release workflow, the publishing
-  path and the release record (PRD-S7, the rest of PRD-S5) come with part 1b.
+  them to the consumer project's own folder (`consumer/`, `spec/package.md`). Part 1b: the release workflow and the
+  publishing path (PRD-S7). The release record (the rest of PRD-S5 and PRD-S7) comes with the trusted-publisher
+  set-up.
 
 ## Conventions
 
@@ -16,8 +17,8 @@
   requirements of `docs/PRD.md` it serves. It says what happens, never how. Each test carries its statement's id.
 - **Before its test.** A statement may land before the test that proves it; what an untested statement blocks is
   the method's rule (section 2, step 7). SUP-01 to SUP-10 are checked by the gate (steps `supply` and
-  `dependencies`); SUP-03's rows for the release workflow's jobs hold from the start and are first exercised when
-  `release.yml` exists.
+  `dependencies`). REL-02 and REL-08 are tested from the start; the static checks of the other REL statements
+  follow in their own pull request.
 - **Test layers.**
   - **static check**: a scan of the repository's files, run in the gate, behind a wrapper that must find a planted
     canary. Each scan reports how many files it read; when it reads none, or a file it needs is missing, it reports
@@ -26,9 +27,15 @@
   `.github/actions/`.
 - **Jobs, by workflow file and job id.** `ci.yml`: `static`, `browser`, `gate`. `mutation.yml`: `mutation`, `survivors`
   (**the survivors job**: files the survivors in one issue). `dependency-review.yml`: `dependency-review`.
-  `scorecard.yml`: `analysis` (**the scorecard job**). `release.yml` (written with part 1b): `tag` (**the tag job**:
-  creates the version tag and the GitHub release), `publish` (**the publish job**: runs `npm publish`), `deploy`
-  (**the deploy job**: deploys the public site to GitHub Pages).
+  `scorecard.yml`: `analysis` (**the scorecard job**). `ci.yml` also has `release` (**the release caller**: on a push
+  to `main`, calls `tag.yml` after `gate`). `tag.yml`: `tag` (**the tag job**: creates the version tag and the draft
+  GitHub release, and starts the release run on the tag). `release.yml`: `build` (**the build job**: packs the
+  tarball of the tag), `publish` (**the publish job**: runs `npm publish`), `finish` (**the finish job**: attaches
+  the tarball and publishes the GitHub release), `deploy` (**the deploy job**, not written yet: deploys the public
+  site to GitHub Pages).
+- **A stable version** is three numbers (`0.2.1`); **a prerelease** adds `-<identifier>.<number>`
+  (`0.1.0-rehearsal.0`). **A published release** is a GitHub release that is not a draft. **The shipped files** are
+  those the packed package is made of: `src/lib/`, `package.json`, `LICENSE`, `NOTICE` and `README.md`.
 - **The package manifest** is the `package.json` whose `name` is `@hniedner/sveltedt`; **the lockfile** is
   `pnpm-lock.yaml` at the repository root; **the package manager's settings** are `pnpm-workspace.yaml` at the root.
 - **Exact version.** A version written as three numbers, `11.6.2`; `11`, `^11`, `~11.6` and `latest` are not exact.
@@ -137,17 +144,21 @@ allowed in no job.
 
   | Scope | Allowed only in |
   |---|---|
-  | `contents: write` | the tag job |
+  | `contents: write` | the tag job, the release caller and the finish job |
+  | `actions: write` | the tag job and the release caller (it starts the release run on the tag) |
   | `id-token: write` | the publish job, the deploy job (GitHub Pages needs it) and the scorecard job |
   | `pages: write` | the deploy job |
   | `security-events: write` | the scorecard job |
   | `issues: write` | the survivors job |
 
-  The scorecard job as it is on `main` (`security-events: write`, `id-token: write`) passes. Canaries:
+  A job that calls a reusable workflow grants it every scope the called jobs use, so the release caller holds the tag
+  job's scopes. The scorecard job as it is on `main` (`security-events: write`, `id-token: write`) passes; the tag
+  job and the release caller with `contents: write`, `actions: write` and `checks: read` pass. Canaries:
   `contents: write` in `ci.yml`'s `static` job is a finding; `id-token: write` in the tag job is a finding;
-  `pages: write` in the publish job is a finding; `issues: write` in the mutation job is a finding; `packages: write`,
-  `pull-requests: write`, `actions: write` or `attestations: write` in any job, and `issues: write` in any job but the
-  survivors job, is a finding; a job's `permissions: write-all` is a finding.
+  `contents: write` in the publish job is a finding; `pages: write` in the publish job is a finding; `issues: write`
+  in the mutation job is a finding; `packages: write`, `pull-requests: write`, `actions: write` or
+  `attestations: write` in any other job, and `issues: write` in any job but the survivors job, is a finding; a job's
+  `permissions: write-all` is a finding.
 - Reason: the token that can create a tag cannot publish, and the token that can publish cannot write to the
   repository; a leak in one job costs only that job's power.
 - Layer: static check.
@@ -400,7 +411,7 @@ cooldown whose every day field is at least 1, and grouped version updates.
   an `INPUT_` name in the step's, job's or workflow's `env:`.
 
 - Reason: a new or changed dependency is reviewed before it can merge; the `main` ruleset requires a check of that
-  name, and the release record of part 1b records that setting.
+  name, and the release record records that setting.
 - Layer: static check.
 - Traces: PRD-S5.
 
@@ -456,6 +467,95 @@ the packages of the reviewed allow-list.
 - Layer: static check.
 - Traces: PRD-S5.
 
+## 2. Release workflow (REL)
+
+**REL-01** The tag job MUST run only for a commit on `main` whose `gate` passed: automatically after `gate` in the
+run of a push to `main`, or when started by hand on `main` with the kind `rehearsal` or `release` chosen; it MUST
+release nothing when `main` has moved past that commit, and an automatic run MUST release nothing while no stable
+version has a published release.
+- Examples: a merge to `main` before the first release tags nothing; the owner starts the rehearsal by hand with
+  the kind `rehearsal` and gets `v0.1.0-rehearsal.0`; a run started on another branch, or with no kind, stops before
+  any tag; two merges a minute apart: the first run finds `main` moved and stops, the second releases both.
+- Reason: the first release and the rehearsal are the owner's to start; the tag ruleset makes every `v*` tag
+  permanent, so a tag made by mistake can never be taken back.
+- Layer: static check.
+- Traces: PRD-S7.
+
+**REL-02** The next version MUST follow from the shipped commits since the newest published stable release on the
+commit's history, by this table; a commit that changes no shipped file, or whose header is none of `feat`, `fix`
+and `perf`, releases nothing, and the release notes list the released headers under Added, Fixed and Performance.
+- Examples (the test builds each history in a scratch repository):
+
+  | Base | Commits since it | Next version |
+  |---|---|---|
+  | none | `feat`, `fix` | `0.1.0` |
+  | none | `docs` only | no release |
+  | `0.1.0` | `fix` or `perf` | `0.1.1` |
+  | `0.1.0` | `feat` | `0.2.0` |
+  | `0.1.0` | `fix!`, or a `BREAKING CHANGE:` footer | `0.2.0` (below 1.0 a breaking change bumps the minor) |
+  | `1.0.0` | `feat!` | `2.0.0` |
+  | `1.0.0` | `feat` | `1.1.0` |
+  | `0.1.0` | `docs`, `test`, `chore`, `ci`, `style`, `build`, `refactor`, a revert, a `fixup!` | no release |
+  | `0.1.0` | `feat(gate)` changing only `scripts/`, `fix(docs)` changing only `spec/` | no release |
+  | `0.1.0` | `fix` changing only `README.md` | `0.1.1` |
+  | `0.1.0` and `0.2.0` | `fix` | `0.2.1` |
+  | `0.1.0`, a published `0.2.0-rehearsal.0` | `fix` | `0.2.0` (a prerelease is never the base) |
+  | `0.1.0`, `v0.2.0` tagged and declined | `feat` (in `0.2.0`), `fix` | `0.2.1`, its notes holding both |
+  | `0.1.0`, `v0.2.0` tagged at the commit, not published | `feat` | `0.2.0` (a re-run resumes) |
+  | none, kind `rehearsal` | `feat` | `0.1.0-rehearsal.0`; with that tag on an earlier commit, `0.1.0-rehearsal.1` |
+
+- Reason: PRD-S7 separates a fix release, approved at once, from a minor release, approved after the owner's preview;
+  a change to the gate or the docs is no new package; a declined release's changes must reach the next notes.
+- Layer: behaviour test of `scripts/release-version.ts` on scratch repositories.
+- Traces: PRD-S7.
+
+**REL-03** The tag job MUST push no commit; it MUST create the tag `v<version>` at the validated commit, then a
+draft GitHub release of it with the notes of REL-02, then start the release run on that tag.
+- Example: after `v0.1.1` is tagged, the Releases page shows a draft "v0.1.1" and the Actions page a Release run on
+  `v0.1.1`; `main` has no new commit.
+- Reason: PRD-S7 ("it pushes no commit to `main`"); immutable releases lock a tag only when its release is published,
+  so the draft keeps a declined release from locking anything more than its tag.
+- Layer: static check.
+- Traces: PRD-S7.
+
+**REL-04** The release run MUST publish only from a tag `v<version>` whose commit is on `main`, and only the tarball
+its build job packed from that commit with the tag's version, the repository URL and no `private` field in its
+manifest.
+- Example: a release run started on a branch, or on a tag whose commit is not on `main`, stops in the build job.
+- Reason: what is published is exactly the tagged, gated source (PRD-S7 "publishes the build of that tag").
+- Layer: static check.
+- Traces: PRD-S7.
+
+**REL-05** The only command that changes the registry MUST be one `npm publish ./<tarball>` in the publish job,
+with `--tag <identifier>` for every prerelease; the publish job MUST run in the `npm` environment on a GitHub-hosted
+runner with Node 22.14.0 or later and npm 11.5.1 or later, and run no repository code.
+- Example: `0.1.0-rehearsal.0` publishes with `--tag rehearsal`; `0.1.1` without `--tag`, which sets `latest`.
+- Reason: npm's trusted publishing conditions (PRD-S7 step 2); a prerelease must never move `latest`; the environment
+  is where the owner's approval waits.
+- Layer: static check.
+- Traces: PRD-S7.
+
+**REL-06** A workflow MUST NOT reference an npm token.
+- Examples: `NPM_TOKEN`, `NODE_AUTH_TOKEN`, `_authToken` or a `secrets.` name in a publish path is a finding.
+- Reason: PRD-S7 publishes by trusted publishing only; a stored token is a credential that outlives a run.
+- Layer: static check.
+- Traces: PRD-S7.
+
+**REL-07** The GitHub release MUST stay a draft until `npm publish` has succeeded; its tarball is attached while it
+is a draft, and then it is published (as the latest release for a stable version, as a prerelease otherwise).
+- Example: the owner rejects the approval: `npm` is unchanged and the release stays a draft.
+- Reason: immutable releases: once published, a release's tag and assets are locked; a draft is not.
+- Layer: static check.
+- Traces: PRD-S7.
+
+**REL-08** The packed manifest MUST have `repository.url` exactly `git+https://github.com/hniedner/sveltedt.git`
+and no `private` field.
+- Examples: a missing `repository`, the URL in other case or without `git+`, or `"private": true` is a finding.
+- Reason: npm's provenance needs the repository URL to match the repository exactly, case included; a private package
+  cannot be published.
+- Layer: static check of the packed tarball (the `package` step).
+- Traces: PRD-S7.
+
 ## Trace
 
 ### Statement -> PRD
@@ -472,11 +572,21 @@ the packages of the reviewed allow-list.
 | SUP-08 | PRD-S5 |
 | SUP-09 | PRD-S5 |
 | SUP-10 | PRD-S5 |
+| REL-01 | PRD-S7 |
+| REL-02 | PRD-S7 |
+| REL-03 | PRD-S7 |
+| REL-04 | PRD-S7 |
+| REL-05 | PRD-S7 |
+| REL-06 | PRD-S7 |
+| REL-07 | PRD-S7 |
+| REL-08 | PRD-S7 |
 
 ### PRD must -> statements
 
 | PRD id | Statements | Coverage |
 |---|---|---|
-| PRD-S5 | SUP-01, SUP-02, SUP-03, SUP-04, SUP-05, SUP-06, SUP-07, SUP-08, SUP-09, SUP-10 | in part: "development dependencies locked, installs frozen" is SUP-05; the repository settings (secret scanning with push protection, Dependabot alerts and security updates, read-only default token, the required checks) are read by the owner into the release record of part 1b |
+| PRD-S5 | SUP-01, SUP-02, SUP-03, SUP-04, SUP-05, SUP-06, SUP-07, SUP-08, SUP-09, SUP-10 | in part: "development dependencies locked, installs frozen" is SUP-05; the repository settings (secret scanning with push protection, Dependabot alerts and security updates, read-only default token, the required checks) are read by the owner into the release record |
 
-PRD musts of the release path left to later parts: PRD-S7, and PRD-K3's changelog and version rules.
+| PRD-S7 | REL-01, REL-02, REL-03, REL-04, REL-05, REL-06, REL-07, REL-08 | in part: the trusted-publisher set-up, the rehearsal, the owner's preview and approval and the release record are the owner's steps |
+
+PRD musts of the release path left to later parts: PRD-K3's changelog and version rules.

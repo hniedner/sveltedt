@@ -114,7 +114,8 @@ const isMap = (x: unknown): x is Map_ =>
 
 // SUP-03's table: the workflow file and job id where each write scope is allowed
 const ALLOWED: Record<string, string[]> = {
-  contents: ["release.yml tag"],
+  contents: ["tag.yml tag", "ci.yml release", "release.yml finish"],
+  actions: ["tag.yml tag", "ci.yml release"],
   "id-token": [
     "release.yml publish",
     "release.yml deploy",
@@ -970,11 +971,24 @@ const SUP03: [string, boolean, Planted][] = [
     false,
     scoped("mutation.yml", "survivors", { issues: "write" }),
   ],
+  ...[
+    ["the tag job", "tag.yml", "tag"],
+    ["the release caller", "ci.yml", "release"],
+  ].map(([who, file, id]): [string, boolean, Planted] => [
+    `${who} with contents: write, actions: write and checks: read`,
+    false,
+    scoped(file, id, { contents: "write", actions: "write", checks: "read" }),
+  ]),
   inStatic("contents"),
   [
     "id-token: write in the tag job",
     true,
-    scoped("release.yml", "tag", { "id-token": "write" }),
+    scoped("tag.yml", "tag", { "id-token": "write" }),
+  ],
+  [
+    "contents: write in the publish job",
+    true,
+    scoped("release.yml", "publish", { contents: "write" }),
   ],
   [
     "pages: write in the publish job",
