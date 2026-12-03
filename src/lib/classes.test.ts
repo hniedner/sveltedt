@@ -146,7 +146,13 @@ describe("THEME-49", () => {
 
 // @spec("THEME-50")
 describe("THEME-50", () => {
-  const THREE = ["sdt-button", "sdt-sort", "sdt-field"];
+  const FIVE = [
+    "sdt-button",
+    "sdt-sort",
+    "sdt-field",
+    "sdt-dialog",
+    "sdt-option",
+  ];
   const sortable = (id: string, filter: DataTableColumn<Item>["filter"]) => ({
     ...column(id),
     sortable: ["asc", "desc"] as const,
@@ -198,12 +204,28 @@ describe("THEME-50", () => {
 
   it("classes the controls of a ready table with sort, filters, reset and search", () => {
     render(DataTable<Item>, { ...base, ...controls });
-    expect(counts(THREE)).toEqual([6, 2, 1]);
+    expect(counts(FIVE)).toEqual([6, 2, 1, 2, 0]);
     buttonsHoldOneClass(sortButtons());
     expect(withClass("sdt-field")).toEqual([screen.getByRole("searchbox")]);
   });
 
-  it("classes the fields of both open filter dialogs", async () => {
+  // The filter dialogs are the elements with the role dialog, each named for its column; a closed popover is hidden
+  const filterDialogs = () => screen.getAllByRole("dialog", { hidden: true });
+  const labelsInDialogs = () =>
+    filterDialogs().flatMap((dialog) => [
+      ...dialog.querySelectorAll("label:has(input[type=checkbox])"),
+    ]);
+
+  it("puts sdt-dialog on each filter dialog, closed ones included, and nowhere else", () => {
+    render(DataTable<Item>, { ...base, ...controls });
+    expect(filterDialogs().map((dialog) => dialog.ariaLabel)).toEqual([
+      "a filter",
+      "b filter",
+    ]);
+    expect(withClass("sdt-dialog")).toEqual(filterDialogs());
+  });
+
+  it("classes the fields of both open filter dialogs, and each option label inside them", async () => {
     const table = render(DataTable<Item>, { ...base, ...controls });
     // The simulated DOM never opens a popover: send what a browser sends before it shows one
     for (const dialog of table.container.querySelectorAll("[popover]"))
@@ -211,16 +233,20 @@ describe("THEME-50", () => {
         Object.assign(new Event("beforetoggle"), { newState: "open" }),
       );
     await tick();
-    expect(counts(THREE)).toEqual([6, 2, 3]);
+    expect(counts(FIVE)).toEqual([6, 2, 3, 2, 11]);
     buttonsHoldOneClass(sortButtons());
     expect(withClass("sdt-field")).toEqual([
       ...document.querySelectorAll('input[type="search"]'),
     ]);
+    // The 11 options of "b" are the option labels there are, and each carries sdt-option; no other element does
+    expect(labelsInDialogs()).toHaveLength(11);
+    expect(withClass("sdt-option")).toEqual(labelsInDialogs());
+    expect(withClass("sdt-dialog")).toEqual(filterDialogs());
   });
 
   it('classes "Try again"', () => {
     render(DataTable<Item>, { ...base, status: "failed", onretry: () => {} });
-    expect(counts(THREE)).toEqual([1, 0, 0]);
+    expect(counts(FIVE)).toEqual([1, 0, 0, 0, 0]);
     buttonsHoldOneClass();
     expect(withClass("sdt-button")).toEqual([
       screen.getByRole("button", { name: "Try again" }),
@@ -236,7 +262,7 @@ describe("THEME-50", () => {
         oncancel: () => {},
       });
       await vi.advanceTimersByTimeAsync(6000);
-      expect(counts(THREE)).toEqual([1, 0, 0]);
+      expect(counts(FIVE)).toEqual([1, 0, 0, 0, 0]);
       buttonsHoldOneClass();
       expect(withClass("sdt-button")).toEqual([
         screen.getByRole("button", { name: "Cancel" }),
@@ -256,7 +282,7 @@ describe("THEME-50", () => {
       onpage: () => undefined,
       onsize: () => undefined,
     });
-    expect(counts(THREE)).toEqual([7, 0, 1]);
+    expect(counts(FIVE)).toEqual([7, 0, 1, 0, 0]);
     buttonsHoldOneClass();
     expect(withClass("sdt-button")).toEqual(screen.getAllByRole("button"));
     expect(withClass("sdt-field")).toEqual([screen.getByRole("combobox")]);

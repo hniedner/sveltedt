@@ -129,6 +129,7 @@
 </button>
 <!-- tabindex -1: a press inside the dialog that lands on no field keeps focus in it, where Escape is heard (FILT-36) -->
 <div
+  class="sdt-dialog"
   bind:this={dialog}
   id={dialogId}
   popover="auto"
@@ -179,7 +180,7 @@
         />
       {/if}
       {#each shown as option (option.value)}
-        <label>
+        <label class="sdt-option">
           <input
             type="checkbox"
             checked={isSelected(option.value)}

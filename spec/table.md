@@ -1534,21 +1534,24 @@ THEME-09 requires of every body cell; this pins the stopped state's counts.
 
 **THEME-50** Every `button` that the table or a `Pagination` renders MUST carry exactly one of the internal classes
 `sdt-button` and `sdt-sort`, the sort button (SORT-10) `sdt-sort` and every other `sdt-button`; every `input` of type
-`search` and the page-size `select` MUST carry `sdt-field`.
+`search` and the page-size `select` MUST carry `sdt-field`; each filter dialog (FILT-02) MUST carry `sdt-dialog`, and
+each option's `label` inside it (FILT-04) `sdt-option`.
 - Examples (the test runs every row and counts the elements carrying each class; it also checks that each element with
   `sdt-sort` is a sort button, that no element carries both button classes, and that the count of `button` elements
-  equals the sum of the two):
+  equals the sum of the two; each element with `sdt-dialog` is a filter dialog, and each option's `label` inside one
+  carries `sdt-option`):
 
-  | Props | `sdt-button` | `sdt-sort` | `sdt-field` |
-  |---|---|---|---|
-  | `status 'ready'`, 2 rows, two sortable columns, a text filter on the first and a categorical one of 11 options on the second, both applied, with `onfilter`, `onclearfilter`, `onclearfilters`, `onreset`, `onsort` and `onsearch` (2 badges, "Clear column filters", "Reset table", 2 filter buttons; the search field) | 6 | 2 | 1 |
-  | the row above with both filter dialogs open (the text filter's field and the find field of FILT-52) | 6 | 2 | 3 |
-  | `status 'failed'`, 2 columns, `onretry` ("Try again") | 1 | 0 | 0 |
-  | `status 'loading'`, 2 columns, `oncancel`, at 6000 ms ("Cancel", STATE-17) | 1 | 0 | 0 |
-  | a `Pagination` with `offset 0, limit 10, total 25`, `sizes [10, 25]` (first, previous, 3 pages, next, last; the size `select`) | 7 | 0 | 1 |
+  | Props | `sdt-button` | `sdt-sort` | `sdt-field` | `sdt-dialog` | `sdt-option` |
+  |---|---|---|---|---|---|
+  | `status 'ready'`, 2 rows, two sortable columns, a text filter on the first and a categorical one of 11 options on the second, both applied, with `onfilter`, `onclearfilter`, `onclearfilters`, `onreset`, `onsort` and `onsearch` (2 badges, "Clear column filters", "Reset table", 2 filter buttons; the search field; the two closed dialogs, which exist while closed) | 6 | 2 | 1 | 2 | 0 |
+  | the row above with both filter dialogs open (the text filter's field and the find field of FILT-52; the 11 option labels) | 6 | 2 | 3 | 2 | 11 |
+  | `status 'failed'`, 2 columns, `onretry` ("Try again") | 1 | 0 | 0 | 0 | 0 |
+  | `status 'loading'`, 2 columns, `oncancel`, at 6000 ms ("Cancel", STATE-17) | 1 | 0 | 0 | 0 | 0 |
+  | a `Pagination` with `offset 0, limit 10, total 25`, `sizes [10, 25]` (first, previous, 3 pages, next, last; the size `select`) | 7 | 0 | 1 | 0 | 0 |
 
 - Reason: a selector of the stylesheet has one class at most (THEME-12), so the controls need a class to be styled
-  (THEME-51, SORT-25, PAGE-36); one class per kind keeps the stylesheet short. The three classes are internal (PRD-K3):
+  (THEME-51, THEME-52, SORT-25, PAGE-36, FILT-69); one class per kind keeps the stylesheet short. The classes are
+  internal (PRD-K3):
   an application restyles the controls with a rule of a public class and an element, which beats a one-class rule in
   any load order (`docs/styling.md`).
 - Layer: component.
@@ -1568,7 +1571,7 @@ the computed value that the literal table of its test states.
   | each badge and the search field, with `--sdt-control-border` set on the root element | `border-*-color` is the token's value |
 
   "Cancel" is an item of the status line's flex box, so its `display` is its own row. The pager's controls are
-  PAGE-36's, the sort buttons SORT-25's; the filter dialog's fields are #334's. Bootstrap 5.3 styles `[type=button]` and `[type=search]` with the same
+  PAGE-36's, the sort buttons SORT-25's; the filter dialog and its fields are THEME-52's. Bootstrap 5.3 styles `[type=button]` and `[type=search]` with the same
   specificity as the stylesheet's one class (THEME-12), so in the reverse load order (the stylesheet first) their
   `appearance` is Bootstrap's, for these controls, the sort buttons and the pager's buttons alike: a stated limit, as
   PRD-D9 advises the order of THEME-10; the tests of THEME-51, SORT-25 and PAGE-36 load the stylesheet last. The Tailwind 4 host of PRD-T11
@@ -1576,6 +1579,27 @@ the computed value that the literal table of its test states.
 - Reason: the controls must look the same whatever the application loaded first, as THEME-10 states for the table
   (PRD-T11 (a)); an unstyled button kept the engine's 11 px `system-ui` font on the "none" host and took the page's
   font under Bootstrap 5.3 (MEASURED 2026-12-02, WebKit).
+- Layer: real browser (Chromium, Firefox, WebKit).
+- Traces: PRD-T11.
+
+**THEME-52** On each host page of THEME-10, the open filter dialog, its option labels and its fields MUST have, for
+each property listed for them below, the computed value that the literal table of its test states.
+- Example (as THEME-51, on its page with the controls; each of the two filter dialogs opened in turn):
+
+  | Element | Properties |
+  |---|---|
+  | the open dialog | `box-sizing`, `padding-*`, `border-*-width`, `border-*-style`, `border-*-radius`, `border-*-color` (`CanvasText`), `background-color` (`Canvas`), `color` (`CanvasText`) |
+  | each option label | `display` (`flex`), `align-items`, `min-height` (24px) |
+  | the text filter's field | THEME-51's values for the search field |
+  | the open dialog, with `--sdt-dialog-background`, `--sdt-dialog-text` and `--sdt-control-border` set on the root element | `background-color`, `color` and `border-*-color` are the tokens' values |
+
+  A system colour's expected value is the computed value of an element the test gives that colour through the CSSOM
+  on the same page: the engines and platforms differ (`GrayText` MEASURED 2026-12-03 on macOS: rgb(128, 128, 128)
+  Chromium, rgb(109, 109, 109) Firefox, rgba(0, 0, 0, 0.247) WebKit); the rule still fails without its declaration
+  wherever the reference differs from the value the element would inherit.
+- Reason: the dialog must look the same whatever the application loaded first (PRD-T11 (a)); under Tailwind 4's base
+  styles it had no border or padding (MEASURED 2026-12-03). The two colour tokens come as a pair, so a dark
+  background never meets the light scheme's `CanvasText`.
 - Layer: real browser (Chromium, Firefox, WebKit).
 - Traces: PRD-T11.
 
@@ -2587,6 +2611,7 @@ the computed value that the literal table of its test states.
   | the current page's button (`aria-current="page"`) | the same, and `font-weight` |
   | every element above but the page-size `select`, and the element that holds the information line (PAGE-37) | `font-family`, `font-size`, `line-height` and `color` equal those of its parent element |
   | the page-size `select` | `font-family`, `font-size` and `color` equal those of its parent element; `line-height` is `normal`; in WebKit on macOS, padding 0 and `border-*-radius` 5px |
+  | each step button with `aria-disabled="true"` (first and previous) | `color` and `border-*-color` are `GrayText`, by THEME-52's reference element; with `--sdt-control-disabled` set on the root element, the token's value |
 
   The page-size `select` keeps the engine's own look (`appearance: auto`, its arrow), and every engine then holds its
   `line-height` at `normal`, and WebKit on macOS its padding at 0 and its corners at 5px, whatever a stylesheet says
@@ -3081,6 +3106,29 @@ button, then its filter button, and a filter dialog's markup follows its own fil
   element inside it. Break that turns it red: the dialog without `popover`, as an absolutely positioned child of
   Name's header cell, which the region clips.
 - Reason: a dialog cut off by the region hides its own field (PRD-A1, WCAG 2.4.11).
+- Layer: real browser (Chromium, Firefox, WebKit).
+- Traces: PRD-B6, PRD-A1.
+
+**FILT-69** The open filter dialog MUST lie next to its button where the viewport has room for it, and centred in the
+viewport where it has not or where the browser lacks anchor positioning; it MUST be shown whole in each case.
+- Examples (the filter dialog page under Tailwind 4; the test runs every row at 320 by 700 and at 1280 by 800 CSS px;
+  "whole" is FILT-34's check of the four edges; "next to" means the dialog's box overlaps the button's horizontal span):
+
+  | Page | Press | The open dialog |
+  |---|---|---|
+  | the table at the top | "Filter Name", "Filter Kind" | its top edge at the button's bottom edge (within 1 px), next to it, whole |
+  | `?low`: the table near the viewport's bottom | "Filter Kind" | its bottom edge at the button's top edge (within 1 px), next to it, whole |
+  | `?many`: Kind with 40 options | "Filter Kind" | centred in the viewport (each pair of opposite gaps within 1 px), no taller than the viewport less 16 px, whole; its list scrolls |
+  | the table at the top, the stylesheet's `@supports` rule deleted through the CSSOM | "Filter Kind" | centred, whole |
+
+  The last row stands for a browser below anchor positioning (PRD-E1). Limits (stated, not tested): Chrome 129 to 132
+  pass the `@supports` condition without the popover's implicit anchor, so the dialog takes its static position there;
+  Firefox 159 keeps the dialog's place when the region scrolls sideways under the open dialog, so it can move past the
+  viewport's edge (MEASURED 2026-12-03, 56 px at 320 wide).
+- Reason: a dialog far from its button breaks the link between the two that a sighted user relies on; under Tailwind 4's
+  base styles it opened at the window's top-left (MEASURED 2026-12-03, all three engines). Leading tables place the
+  column filter under its button and flip or shift it to stay visible (MUI X, AG Grid, Mantine React Table, PrimeVue,
+  DataTables ColumnControl, FETCHED 2026-12-03, all by script); CSS anchor positioning does the same without script.
 - Layer: real browser (Chromium, Firefox, WebKit).
 - Traces: PRD-B6, PRD-A1.
 
@@ -5728,6 +5776,7 @@ for the code below.
 | FILT-05 | PRD-B6 |
 | FILT-02 | PRD-B6, PRD-B7, PRD-A1 |
 | FILT-34 | PRD-B6, PRD-A1 |
+| FILT-69 | PRD-B6, PRD-A1 |
 | FILT-11 | PRD-B6, PRD-B7, PRD-A1 |
 | FILT-12 | PRD-B6, PRD-B7, PRD-A1, PRD-B29 |
 | FILT-52 | PRD-B29, PRD-B7 |
@@ -5896,6 +5945,7 @@ for the code below.
 | THEME-49 | PRD-K3 |
 | THEME-50 | PRD-T11, PRD-K3 |
 | THEME-51 | PRD-T11 |
+| THEME-52 | PRD-T11 |
 | THEME-38 | PRD-B16, PRD-T5, PRD-T6, PRD-T13 |
 | A11Y-46 | PRD-A9, PRD-A10 |
 | A11Y-37 | PRD-A3 |
@@ -5923,7 +5973,7 @@ state in their own statements.
 | PRD-B3 | RND-02, RND-08, RND-05, RND-07, RND-11, RND-12, SORT-10, SORT-15, STATE-17, STATE-23, FILT-29, FILT-30 | in full |
 | PRD-B4 | SORT-10, SORT-01, SORT-02, SORT-03, SORT-04, SORT-12, SORT-15, SORT-26, SORT-27 | in full |
 | PRD-B5 | SORT-09, SORT-13, SORT-05, SORT-06, SORT-07, SORT-08, A11Y-35, SORT-28 | in full |
-| PRD-B6 | FILT-01, FILT-27, FILT-28, FILT-13, FILT-14, FILT-03, FILT-15, FILT-16, FILT-05, FILT-29, FILT-37, FILT-02, FILT-34, FILT-11, FILT-12, FILT-06, FILT-19, FILT-07, FILT-20, FILT-21, FILT-63, FILT-35, FILT-36, FILT-32, FILT-41, FILT-42, FILT-43, FILT-44, FILT-48, FILT-49, FILT-57, FILT-58, FILT-59, FILT-60 | in full |
+| PRD-B6 | FILT-01, FILT-27, FILT-28, FILT-13, FILT-14, FILT-03, FILT-15, FILT-16, FILT-05, FILT-29, FILT-37, FILT-02, FILT-34, FILT-69, FILT-11, FILT-12, FILT-06, FILT-19, FILT-07, FILT-20, FILT-21, FILT-63, FILT-35, FILT-36, FILT-32, FILT-41, FILT-42, FILT-43, FILT-44, FILT-48, FILT-49, FILT-57, FILT-58, FILT-59, FILT-60 | in full |
 | PRD-B7 | FILT-17, FILT-04, FILT-29, FILT-02, FILT-11, FILT-12, FILT-06, FILT-19, FILT-07, FILT-20, FILT-21, FILT-63, FILT-36, FILT-22, FILT-32, FILT-52, FILT-53, FILT-47, FILT-18, FILT-61, FILT-62 | in full for the columns so far |
 | PRD-B10 | COL-01, COL-24, COL-02, COL-05, COL-06, COL-03, COL-04, SORT-07, SORT-26, FILT-23, FILT-51, COL-25, COL-29, COL-26, COL-27, COL-28, SORT-27 | in full |
 | PRD-B11 | COL-09, COL-08, COL-10, COL-11, COL-12, COL-30, COL-25, COL-13, COL-14, COL-15, COL-16, COL-17, COL-18, COL-19, COL-20, SEL-09, STK-07, CHILD-08 | in full |
@@ -5949,7 +5999,7 @@ state in their own statements.
 | PRD-B22 | STATE-09, STATE-10, STATE-11, STATE-12, STATE-13, STATE-14, STATE-15, STATE-29, STATE-16, STATE-26, FOOT-05, A11Y-25, A11Y-20, A11Y-32 | in part: not under the sticky header arrives with the later sticky branch; colours from tokens: THEME-01, which reaches every colour of the stylesheet; hydration of a server-rendered loading or busy table: CON-17 of `spec/package.md` |
 | PRD-B23 | STATE-11, STATE-15, STATE-16, STATE-17, STATE-18, STATE-19, STATE-26, A11Y-25, A11Y-27, A11Y-28, A11Y-31 | in full |
 | PRD-B24 | STATE-18, STATE-19, STATE-20, STATE-21, STATE-22, STATE-23, STATE-24, STATE-25, STATE-26, STATE-28, A11Y-21, A11Y-23, A11Y-25, A11Y-26, A11Y-29, A11Y-30, A11Y-32 | in full |
-| PRD-A1 | A11Y-06, A11Y-07, A11Y-16, A11Y-18, THEME-03, THEME-06, SORT-09, SORT-13, SORT-18, SORT-19, SORT-20, SORT-21, SORT-22, PAGE-09, PAGE-11, PAGE-04, PAGE-24, PAGE-28, PAGE-29, PAGE-30, PAGE-34, PAGE-35, A11Y-25, THEME-15, FILT-13, FILT-15, FILT-02, FILT-34, FILT-11, FILT-12, FILT-07, FILT-20, FILT-21, FILT-63, FILT-08, FILT-48, COL-26, COL-27, COL-08, COL-10, COL-13, COL-21, COL-32, SEL-01, SEL-06, CHILD-01, A11Y-43, A11Y-44, A11Y-39, A11Y-40, A11Y-41, A11Y-42, A11Y-45, A11Y-49, I18N-02, THEME-43, THEME-44, STK-08, FILT-56, FILT-64 | in part: "with none" (no tokens) is THEME-03, THEME-06, SORT-21, SORT-22, PAGE-34 and PAGE-35; "with the example tokens" is THEME-17 and THEME-33, the browser check a later theming branch's; target size is A11Y-39; the remaining criteria of PRD section 4.3 arrive with the controls they concern |
+| PRD-A1 | A11Y-06, A11Y-07, A11Y-16, A11Y-18, THEME-03, THEME-06, SORT-09, SORT-13, SORT-18, SORT-19, SORT-20, SORT-21, SORT-22, PAGE-09, PAGE-11, PAGE-04, PAGE-24, PAGE-28, PAGE-29, PAGE-30, PAGE-34, PAGE-35, A11Y-25, THEME-15, FILT-13, FILT-15, FILT-02, FILT-34, FILT-69, FILT-11, FILT-12, FILT-07, FILT-20, FILT-21, FILT-63, FILT-08, FILT-48, COL-26, COL-27, COL-08, COL-10, COL-13, COL-21, COL-32, SEL-01, SEL-06, CHILD-01, A11Y-43, A11Y-44, A11Y-39, A11Y-40, A11Y-41, A11Y-42, A11Y-45, A11Y-49, I18N-02, THEME-43, THEME-44, STK-08, FILT-56, FILT-64 | in part: "with none" (no tokens) is THEME-03, THEME-06, SORT-21, SORT-22, PAGE-34 and PAGE-35; "with the example tokens" is THEME-17 and THEME-33, the browser check a later theming branch's; target size is A11Y-39; the remaining criteria of PRD section 4.3 arrive with the controls they concern |
 | PRD-A2 | A11Y-01, A11Y-13, A11Y-09, A11Y-12, A11Y-08, A11Y-02, A11Y-04, A11Y-03, SORT-06, SORT-08, A11Y-35, STK-09, SORT-28, FILT-56 | in full |
 | PRD-A3 | A11Y-12, A11Y-08, A11Y-10, FOOT-03, RND-14, SORT-11, PAGE-10, PAGE-05, PAGE-21, PAGE-06, PAGE-23, A11Y-17, A11Y-19, PAGE-33, STATE-25, A11Y-23, A11Y-24, A11Y-27, A11Y-28, A11Y-29, A11Y-30, A11Y-31, FILT-24, FILT-31, EXP-04, FILT-45, FILT-50, COL-29, COL-11, PAGE-40, CHILD-07, CHILD-13, CHILD-16, A11Y-37, A11Y-38, A11Y-48, I18N-03 | in part: focus and no-scroll after the intents of later groups, and the place of the sort buttons and "Reset table" in the Tab order, arrive as the later groups' own statements |
 | PRD-A4 | A11Y-05, A11Y-14, A11Y-15, A11Y-22, A11Y-20, A11Y-26, COL-12, COL-18, PAGE-39, CHILD-15 | in full |
@@ -5973,7 +6023,7 @@ state in their own statements.
 | PRD-T2 | THEME-03, THEME-06, SORT-21, SORT-22, PAGE-34, PAGE-35, THEME-15 | in part: the later sticky branch states "the header is opaque over rows" |
 | PRD-T3 | THEME-04, FOOT-04 | in part: the export path is PKG-05 and the consumer's layered import CON-10, both of `spec/package.md`; the documented import lines arrive with PRD-D1; the built-package half runs once the package is built (PRD-K2) |
 | PRD-T15 | THEME-04, THEME-08, FOOT-04 | in part: the built-package half runs once the package is built (PRD-K2); the hook props' own classes are stated with PRD-T7, PRD-T8 and PRD-T14 |
-| PRD-T11 | THEME-10, THEME-11, THEME-50, THEME-51, SORT-25, PAGE-36, THEME-16 | in part: the Tailwind 4 host is CON-12 and CON-13 of `spec/package.md`, which measure the table only; the filter dialog, its options and the disabled pager buttons are #334's; the sort marks, the dialogs (the chooser, the grips and the separators: THEME-16) and the progress indicator add their own statements as THEME-10 for them; the owner's checkpoint at the end of the walking-skeleton milestone is the plan's |
+| PRD-T11 | THEME-10, THEME-11, THEME-50, THEME-51, THEME-52, SORT-25, PAGE-36, THEME-16 | in part: the Tailwind 4 host is CON-12 and CON-13 of `spec/package.md`, which measure the table only; the sort marks, the dialogs (the chooser, the grips and the separators: THEME-16) and the progress indicator add their own statements as THEME-10 for them; the owner's checkpoint at the end of the walking-skeleton milestone is the plan's |
 | PRD-T16 | THEME-12 | in full |
 | PRD-T7 | THEME-23, THEME-31 | in full |
 | PRD-T8 | THEME-24, THEME-28, THEME-29, THEME-31 | in full |

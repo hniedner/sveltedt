@@ -15,7 +15,8 @@
   // `busy`, `status` and `count` (the number of rows) through window.__table.set and reads every `onfilter`, `onsort`,
   // `onclearfilter` and `onsearch` argument from window.__calls, with `submits` and `escapes`, the Escape keys an
   // application listener on `document` received, added before the table mounts (FILT-36). `onclearfilter` drops the
-  // column's filter, as an application does (FILT-24).
+  // column's filter, as an application does (FILT-24). `?low` moves the table down until "Filter Kind" is about 50 CSS px
+  // above the viewport's bottom edge, and `?many` gives Kind 40 options (FILT-69).
   interface Item {
     id: string;
     name: string;
@@ -89,6 +90,14 @@
     ..."Alpha Beta Gamma Delta Epsilon Zeta Eta Theta Iota Kappa".split(" "),
     "Inactive",
   ].map((label, index) => ({ value: `k${String(index + 1)}`, label }));
+  // `?many`: Kind's first 11 options and 29 more
+  const manyKinds = [
+    ...kinds,
+    ...Array.from({ length: 29 }, (_, index) => ({
+      value: `k${String(index + 12)}`,
+      label: `Option ${String(index + 12)}`,
+    })),
+  ];
   // The words inside a filter dialog in another language (FILT-47)
   const german: Partial<DataTableMessages> = {
     filterDialog: (label) => `Filter für ${label}`,
@@ -126,7 +135,9 @@
       value: ({ row }) => row.kind,
       filter: {
         kind: "categorical",
-        options: kinds.slice(0, query.has("kind10") ? 10 : 11),
+        options: query.has("many")
+          ? manyKinds
+          : kinds.slice(0, query.has("kind10") ? 10 : 11),
         emptyOption: query.has("empty"),
       },
     },
@@ -177,7 +188,7 @@
   />
 {/snippet}
 
-<main class={[query.has("short") && "short"]}>
+<main class={[query.has("short") && "short", query.has("low") && "low"]}>
   <h1>Filter dialog</h1>
   {#if query.has("form")}
     <form

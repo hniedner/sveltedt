@@ -1,4 +1,4 @@
-// THEME-10, THEME-11, THEME-51, SORT-25 and PAGE-36: the table and its controls look the same whatever the application
+// THEME-10, THEME-11, THEME-51, THEME-52, SORT-25 and PAGE-36: the table and its controls look the same whatever the application
 // loaded first (spec/table.md sections 6 to 8).
 // Each host is its own page load: the package's stylesheet alone, or Bootstrap 5.3's compiled CSS first.
 import { expect, test, type Locator, type Page } from "@playwright/test";
@@ -243,6 +243,89 @@ test.describe("THEME-51", () => {
   }
 });
 
+// A system colour as the page computes it: the value of an element the test gives the colour through the CSSOM (the
+// engines and platforms differ, and the site's CSP refuses a style attribute but allows the CSSOM)
+const systemColour = (page: Page, name: string) =>
+  page.evaluate((colour) => {
+    const element = document.createElement("div");
+    element.style.color = colour;
+    document.body.append(element);
+    const computed = getComputedStyle(element).color;
+    element.remove();
+    return computed;
+  }, name);
+
+// @spec("THEME-52")
+test.describe("THEME-52", () => {
+  const dialogs = [
+    { kind: "text filter's", button: "Filter Id", name: "Id filter" },
+    {
+      kind: "categorical filter's",
+      button: "Filter Name",
+      name: "Name filter",
+    },
+  ];
+  for (const host of HOSTS)
+    for (const { kind, button, name } of dialogs)
+      test(`on the ${host.name} host: the open ${kind} dialog, its options and its field have their values`, async ({
+        page,
+      }) => {
+        await page.goto(`/host-${host.page}.html?controls`);
+        await sheetsIn(page, host);
+        await page.getByRole("button", { name: button, exact: true }).click();
+        const dialog = page.getByRole("dialog", { name, exact: true });
+        await expect(dialog).toBeVisible();
+        const canvas = await systemColour(page, "Canvas");
+        const text = await systemColour(page, "CanvasText");
+        await expectEach(
+          dialog,
+          {
+            "box-sizing": "border-box",
+            ...sides("padding-*", ["8px"]),
+            ...sides("border-*-width", ["1px"]),
+            ...sides("border-*-style", ["solid"]),
+            ...sides("border-*-color", [text]),
+            ...Object.fromEntries(
+              CORNERS.map((corner) => [`border-${corner}-radius`, "4px"]),
+            ),
+            "background-color": canvas,
+            color: text,
+          },
+          1,
+          [],
+        );
+        // The text filter has a field and no option, the categorical one its one option "Active"
+        await expectEach(
+          dialog.locator("label:has(input[type=checkbox])"),
+          { display: "flex", "align-items": "center", "min-height": "24px" },
+          kind.startsWith("text") ? 0 : 1,
+          [],
+        );
+        await expectEach(
+          dialog.getByRole("searchbox"),
+          control("inline-block", "auto"),
+          kind.startsWith("text") ? 1 : 0,
+        );
+        // The three tokens, set on the root element, paint the dialog
+        await page.evaluate(() => {
+          const root = document.documentElement.style;
+          root.setProperty("--sdt-dialog-background", "rgb(4, 5, 6)");
+          root.setProperty("--sdt-dialog-text", "rgb(7, 8, 9)");
+          root.setProperty("--sdt-control-border", "rgb(1, 2, 3)");
+        });
+        await expectEach(
+          dialog,
+          {
+            "background-color": "rgb(4, 5, 6)",
+            color: "rgb(7, 8, 9)",
+            ...sides("border-*-color", ["rgb(1, 2, 3)"]),
+          },
+          1,
+          [],
+        );
+      });
+});
+
 // @spec("SORT-25")
 test.describe("SORT-25", () => {
   for (const host of HOSTS)
@@ -263,7 +346,7 @@ test.describe("SORT-25", () => {
 
 // @spec("PAGE-36")
 test.describe("PAGE-36", () => {
-  for (const host of HOSTS)
+  for (const host of HOSTS) {
     test(`on the ${host.name} host: the pager's nav, buttons, select and information line have their values`, async ({
       page,
       browserName,
@@ -273,8 +356,12 @@ test.describe("PAGE-36", () => {
       const pager = page.getByRole("navigation", { name: "Pages" });
       await expectEach(pager, nav, 1);
       const button = control("inline-block", "none");
-      // First, previous, page 2, page 3, next, last
-      await expectEach(pager.locator("button:not([aria-current])"), button, 6);
+      // Page 2, page 3, next, last: the step buttons that cannot act (first, previous) are measured below
+      await expectEach(
+        pager.locator('button:not([aria-current]):not([aria-disabled="true"])'),
+        button,
+        4,
+      );
       await expectEach(
         pager.locator('button[aria-current="page"]'),
         {
@@ -305,4 +392,28 @@ test.describe("PAGE-36", () => {
       );
       await expectEach(pager.getByText(/^Showing /), {}, 1);
     });
+    test(`on the ${host.name} host: the aria-disabled step buttons are grey, from the token when it is set`, async ({
+      page,
+    }) => {
+      await page.goto(`/host-${host.page}.html?pager`);
+      await sheetsIn(page, host);
+      const disabled = page
+        .getByRole("navigation", { name: "Pages" })
+        .locator('button[aria-disabled="true"]');
+      // First and previous, at offset 0
+      const grey = await systemColour(page, "GrayText");
+      const colours = (value: string): Values => ({
+        color: value,
+        ...sides("border-*-color", [value]),
+      });
+      await expectEach(disabled, colours(grey), 2, []);
+      await page.evaluate(() =>
+        document.documentElement.style.setProperty(
+          "--sdt-control-disabled",
+          "rgb(10, 20, 30)",
+        ),
+      );
+      await expectEach(disabled, colours("rgb(10, 20, 30)"), 2, []);
+    });
+  }
 });
