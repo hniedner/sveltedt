@@ -104,7 +104,7 @@ const params = (request: unknown) => {
 };
 
 // The plain object the pairs stand for: each key split at `[`, `]` and `.`, a number naming a list index, every value
-// text; and the JSON form with its numbers and booleans as text and without its empty lists (no pair stands for one),
+// text; and the JSON form with its numbers and booleans as text and without an empty `order` (no sort sends no key),
 // to compare with it
 function parsed(pairs: [string, string][]): unknown {
   const root: Record<string, unknown> = {};
@@ -120,10 +120,10 @@ function parsed(pairs: [string, string][]): unknown {
   return root;
 }
 const asText = (json: unknown): unknown =>
-  JSON.parse(JSON.stringify(json), (_, v: unknown) =>
+  JSON.parse(JSON.stringify(json), (k, v: unknown) =>
     typeof v === "number" || typeof v === "boolean"
       ? String(v)
-      : Array.isArray(v) && v.length === 0
+      : k === "order" && Array.isArray(v) && v.length === 0
         ? undefined
         : v,
   );

@@ -246,9 +246,9 @@ that state in `test/fixtures/connection-requests.json`.
   `dotted` each hold `pairs`, a list of `[key, value]` lists of two texts in the order sent, and `body`, their
   form-encoded text as `URLSearchParams.toString()` writes it (a space as `+`, `|` as `%7C`); `json` is the plain
   object of CONN-06. Each of the other two forms parses to `json`, with its numbers and booleans as their text
-  (`"1"`, `"true"`) and without its empty lists (`order` with no sort sends no key, CONN-08), when a key is split at
-  `[`, `]` and `.` and a number names a list index; the test checks this.
-  An empty value is sent as `key=`, so a parser must keep blank values. The test fails when the requests sent and the file differ; `pnpm test
+  (`"1"`, `"true"`) and without an empty `order` (no sort sends no order key, CONN-08), when a key is split at
+  `[`, `]` and `.` and a number names a list index; the test checks this. An empty value is sent as `key=`, so a
+  parser must keep blank values. The test fails when the requests sent and the file differ; `pnpm test
   src/lib/connection/fixtures.test.ts -u` rewrites the file, and its diff is reviewed as a change of what the helper
   sends. A state the probe's table refuses (an error on the console) fails the test before the file is compared.
 - Reason: datatables-backend's tests read this file at a pinned SvelteDT commit and parse each request, so its 1.0
