@@ -11,10 +11,6 @@ export const IN_RELEASE: readonly (readonly [id: string, what: string])[] = [
     "in part: the changed-lines floor of 95 % (the gate's coverage step); the release-wide floor over `src/lib` is not yet a check of its own",
   ],
   ["PRD-G3", "`pnpm gate` and CI's `gate`"],
-  [
-    "PRD-D2",
-    "the API reference generated from the types (#157) and its docs test (#156)",
-  ],
   ["PRD-D7", "`CONTRIBUTING.md`"],
 ];
 

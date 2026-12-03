@@ -445,6 +445,17 @@ export const run = (cmd: string, args: string[], cwd: string) =>
     timeout: 300_000, // not forever
   });
 
+/** What the package build reads from the repository: `packed()` copies these and nothing else. */
+export const PACK_INPUTS: readonly string[] = [
+  "package.json",
+  "LICENSE",
+  "NOTICE",
+  "README.md",
+  "svelte.config.js",
+  "tsconfig.json",
+  "src/lib",
+];
+
 /** Build with svelte-package, pack with pnpm, unpack: the tarball's contents, or the reason none could be read. */
 export function packed(
   root: string,
@@ -453,15 +464,7 @@ export function packed(
   // A private copy of what the package is built from: runs at once (node --test runs the test files in parallel) share
   // no dist/, and nothing is written into the repository
   const pkg = join(dir, "pkg");
-  for (const f of [
-    "package.json",
-    "LICENSE",
-    "NOTICE",
-    "README.md",
-    "svelte.config.js",
-    "tsconfig.json",
-    "src/lib",
-  ])
+  for (const f of PACK_INPUTS)
     if (existsSync(join(root, f)))
       cpSync(join(root, f), join(pkg, f), { recursive: true });
   if (existsSync(join(root, "node_modules")))
