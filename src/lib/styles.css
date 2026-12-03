@@ -169,3 +169,62 @@
   font-weight: bold;
   border-width: 2px;
 }
+
+/* The filter dialog: a box of its own over the page, which a framework's reset leaves without border or padding. Its
+   colours come as a pair, so a dark background never meets the light scheme's text colour. Centred in the viewport and
+   no larger than it, its content scrolling, as the browser places a popover, also under a reset that zeroes every
+   margin: the placement of a browser without anchor positioning (PRD-E1) and the last resort of the rule below */
+/* @spec("THEME-52") */
+.sdt-dialog {
+  box-sizing: border-box;
+  max-inline-size: min(20rem, calc(100vw - 1rem));
+  max-block-size: calc(100dvh - 1rem);
+  overflow: auto;
+  margin: auto;
+  padding: 0.5rem;
+  color: var(--sdt-dialog-text, CanvasText);
+  background-color: var(--sdt-dialog-background, Canvas);
+  border: 1px solid var(--sdt-control-border, CanvasText);
+  border-radius: 0.25rem;
+}
+
+/* Where the browser anchors a popover to the button that opens it, the dialog opens under its button; above it where
+   the room below is short; across the viewport's width where it is wider than the room beside its button; centred
+   where nothing else fits. The explicit margin, inset and anchor serve engines whose defaults differ (FILT-69) */
+@supports (position-area: block-end) and (position-anchor: auto) {
+  /* @spec("FILT-69") */
+  .sdt-dialog {
+    margin: 0;
+    inset: auto;
+    position-anchor: auto;
+    position-area: block-end span-inline-end;
+    position-try-fallbacks:
+      flip-block,
+      block-end span-all,
+      block-start span-all,
+      --sdt-centre;
+  }
+
+  /* @spec("FILT-69") */
+  @position-try --sdt-centre {
+    position-area: none;
+    inset: 0;
+    margin: auto;
+  }
+}
+
+/* An option's box and its label on one line, each option on its own, at least 24 px tall (A11Y-39) */
+/* @spec("THEME-52") */
+.sdt-option {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  min-block-size: 1.5rem;
+}
+
+/* A step button that cannot move, found by its ARIA state as the current page is (PAGE-05) */
+/* @spec("PAGE-36") */
+.sdt-button:where([aria-disabled="true"]) {
+  color: var(--sdt-control-disabled, GrayText);
+  border-color: var(--sdt-control-disabled, GrayText);
+}
