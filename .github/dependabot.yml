@@ -56,3 +56,27 @@ updates:
       npm-security:
         applies-to: security-updates
         patterns: ["*"]
+  # The consumer project (spec/package.md) has its own manifest and lockfile, which the entry above does not cover
+  # (SUP-09). Same cooldown as the root's npm entry.
+  - package-ecosystem: npm
+    directory: /consumer
+    schedule:
+      interval: weekly
+    commit-message:
+      prefix: build
+      include: scope
+    cooldown:
+      default-days: 7
+      semver-major-days: 30
+      semver-minor-days: 7
+      semver-patch-days: 3
+    # Svelte stays at the package's peer floor (CON-16): it moves by hand with the peer range, never by Dependabot.
+    ignore:
+      - dependency-name: svelte
+    groups:
+      consumer-minor-and-patch:
+        applies-to: version-updates
+        update-types: [minor, patch]
+      consumer-security:
+        applies-to: security-updates
+        patterns: ["*"]

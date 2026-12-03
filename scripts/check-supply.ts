@@ -1,4 +1,4 @@
-// check-supply: SUP-01 to SUP-03, SUP-05, SUP-06, SUP-08 and SUP-10 of spec/release.md over the repository's workflows
+// check-supply: SUP-01 to SUP-03 and SUP-05 to SUP-10 of spec/release.md over the repository's workflows
 // (`.github/workflows/*.yml|yaml`) and actions (`.github/actions/**/action.yml|yaml`), read as YAML 1.2 by `yaml`, the
 // parser of GitHub's own @actions/workflow-parser (docs/decisions/001-quality-tooling.md). A file that does not parse,
 // holds a duplicate key, a merge key or more than one document, or has no `jobs` (a workflow) or `runs` mapping (an
@@ -20,7 +20,8 @@
 // `env`, and the step's inputs against an allow-list; the values of `allow-licenses` and `allow-ghsas` are the reviewed
 // exceptions of decision 001 and are not judged here, and the action's pin is SUP-01's. SUP-06 and SUP-10 read the
 // package manager's settings (`pnpm-workspace.yaml` at the root and in `consumer/`, could not check when missing or
-// unreadable) and the manifests in supply-config.ts.
+// unreadable) and the manifests in supply-config.ts; SUP-07 and SUP-09 read `.github/dependabot.yml` (could not check
+// when missing, unreadable, or without `version: 2` and an `updates` list) in supply-dependabot.ts.
 //   node scripts/check-supply.ts [--root <dir>]
 // Exit codes (docs/engineering/gates.md, G1): 0 pass, 1 finding, 2 usage or crash, 3 could not check.
 import { spawnSync } from "node:child_process";
@@ -41,6 +42,12 @@ import {
   SUP06,
   SUP10,
 } from "./supply-config.ts";
+import {
+  DEPENDABOT,
+  dependabotProblems,
+  SUP07,
+  SUP09,
+} from "./supply-dependabot.ts";
 
 /** The tracked files read, by repository path. */
 export type Files = Map<string, string>;
@@ -721,8 +728,8 @@ function parse(
 }
 
 /**
- * SUP-06 and SUP-10: the findings of the package manager's settings and the manifests, pushed onto `findings` and
- * `unreadable`; returns how many of those files were read.
+ * SUP-06, SUP-07, SUP-09 and SUP-10: the findings of the package manager's settings, the manifests and the Dependabot
+ * configuration, pushed onto `findings` and `unreadable`; returns how many of those files were read.
  */
 function configFindings(
   files: Files,
@@ -738,6 +745,18 @@ function configFindings(
   findings.push(
     ...otherProblems(files).map(([file, m]) => tagged("SUP-06", file)(m)),
   );
+  const config = files.has(DEPENDABOT)
+    ? parse(files.get(DEPENDABOT) ?? "")
+    : { why: "not tracked" };
+  const consumer =
+    files.has("consumer/package.json") || files.has(`consumer/${SETTINGS}`);
+  const judged =
+    "why" in config ? config.why : dependabotProblems(config.doc, consumer);
+  if (typeof judged === "string") unreadable.push(`${DEPENDABOT}: ${judged}`);
+  else {
+    read++;
+    findings.push(...judged.map(([id, m]) => tagged(id, DEPENDABOT)(m)));
+  }
   // the root's settings, and the consumer's when its manifest or settings are tracked
   for (const [id, dir] of PROJECTS) {
     const name = dir + SETTINGS;
@@ -1345,6 +1364,8 @@ export const ROWS: Row<Files>[] = [
   ...rows("SUP-03", SUP03),
   ...rows("SUP-05", SUP05),
   ...rows("SUP-06", SUP06),
+  ...rows("SUP-07", SUP07),
+  ...rows("SUP-09", SUP09),
   ...rows("SUP-10", SUP10),
   ...rows("SUP-08", SUP08, (f) => !WORKFLOW.test(f)),
 ];
@@ -1364,7 +1385,7 @@ export function check(root: string, rows: Row<Files>[] = ROWS): Result {
   const missing: string[] = [];
   for (const f of ls.stdout
     .split("\0")
-    .filter((f) => isRead(f) || isSettingsFile(f)))
+    .filter((f) => isRead(f) || isSettingsFile(f) || f === DEPENDABOT))
     try {
       files.set(f, readFileSync(join(root, f), "utf8"));
     } catch (e) {
