@@ -1,6 +1,8 @@
-// The slow-load statements that need an engine (spec/table.md section 3: A11Y-28, A11Y-30), against site/slow.html. The clock is
-// Playwright's, paused before the page loads: page time moves only by runFor, so "6000 ms" is exact.
+// The slow-load statements that need an engine (spec/table.md sections 2 and 3, and THEME-15), against site/slow.html
+// and site/slow-plain.html, which defines no token. The clock is Playwright's, paused before the page loads: page time
+// moves only by runFor, so "6000 ms" is exact.
 import { expect, test, type Locator, type Page } from "@playwright/test";
+import { axeClean, expectNoToken, tabKey } from "./reads.ts";
 
 type SlowWindow = Window & {
   __calls: { cancel: number; retry: number };
@@ -145,8 +147,8 @@ async function drawn(page: Page, state: string): Promise<void> {
 }
 
 // The page mounted `ready` with 25 rows, nothing loading, and drawn so
-async function openReady(page: Page): Promise<void> {
-  await open(page, "/slow.html?status=ready");
+async function openReady(page: Page, path = "/slow.html"): Promise<void> {
+  await open(page, `${path}?status=ready`);
   await set(page, { rows: rows25 });
   await drawn(page, "ready");
   await expect(table(page)).toHaveAttribute("aria-busy", "false");
@@ -214,6 +216,189 @@ test.describe("A11Y-30", () => {
       await expect(retry).toHaveCount(0);
       await expect(table(page)).toBeFocused();
       expect(await scrolls(page)).toEqual(scrolled);
+    });
+});
+
+// The focused element's text with its white space collapsed, or "body" when nothing is focused
+const focused = (page: Page) =>
+  page.evaluate(() =>
+    document.activeElement === document.body
+      ? "body"
+      : (document.activeElement?.textContent ?? "").replace(/\s+/g, " ").trim(),
+  );
+const exportButton = (page: Page) => named(page, "Export");
+
+// From the start of the page (nothing focused), the text of the element each of `count` Tab presses reaches
+async function tabFromStart(
+  page: Page,
+  browserName: string,
+  count: number,
+): Promise<string[]> {
+  expect(await focused(page), "could not check: not at the start").toBe("body");
+  const reached: string[] = [];
+  for (let press = 0; press < count; press += 1) {
+    await page.keyboard.press(tabKey(browserName));
+    reached.push(await focused(page));
+  }
+  return reached;
+}
+
+// @spec("A11Y-24")
+test.describe("A11Y-24", () => {
+  for (const status of ["stopped", "failed"])
+    test(`Tab reaches Try again after the actions: status '${status}', a table that fits its viewport`, async ({
+      page,
+      browserName,
+    }) => {
+      await open(page, `/slow.html?status=${status}`);
+      await drawn(page, status);
+      await expect(named(page, "Try again")).toBeVisible();
+      expect(await tabFromStart(page, browserName, 3)).toEqual([
+        "All orders",
+        "Export",
+        "Try again",
+      ]);
+    });
+});
+
+// @spec("A11Y-31")
+test.describe("A11Y-31", () => {
+  test("Tab reaches Cancel after the actions and before the controls in the cells: status 'ready', rows Beta and Gamma, busy true, at 6000 ms", async ({
+    page,
+    browserName,
+  }) => {
+    await open(page, "/slow.html?status=ready");
+    await set(page, {
+      rows: [
+        { id: "b", name: "Beta" },
+        { id: "g", name: "Gamma" },
+      ],
+    });
+    await expect(page.getByRole("link", { name: "Open Gamma" })).toBeVisible();
+    await setBusy(page, true);
+    await page.clock.runFor(6000);
+    await expect(named(page, "Cancel")).toBeVisible();
+    expect(await tabFromStart(page, browserName, 5)).toEqual([
+      "All orders",
+      "Export",
+      "Cancel",
+      "Open Beta",
+      "Open Gamma",
+    ]);
+  });
+});
+
+// @spec("A11Y-27")
+test.describe("A11Y-27", () => {
+  test("Cancel takes no focus when it appears: Export focused at 5000 ms", async ({
+    page,
+  }) => {
+    await open(page);
+    await page.clock.runFor(5000);
+    await exportButton(page).focus();
+    await expect(exportButton(page)).toBeFocused();
+    await page.clock.runFor(1000);
+    await expect(named(page, "Cancel")).toBeVisible();
+    await expect(exportButton(page)).toBeFocused();
+  });
+
+  test("Cancel takes no focus when it appears: nothing focused", async ({
+    page,
+  }) => {
+    await open(page);
+    await page.clock.runFor(6000);
+    await expect(named(page, "Cancel")).toBeVisible();
+    expect(await focused(page)).toBe("body");
+  });
+});
+
+// @spec("A11Y-29")
+test.describe("A11Y-29", () => {
+  const rows: [string, ...string[]][] = [
+    ["loading", "stopped"],
+    ["stopped", "loading", "failed"],
+  ];
+  for (const [first, ...steps] of rows)
+    test(`Try again takes no focus when it appears or returns: status '${[first, ...steps].join("', then '")}'`, async ({
+      page,
+    }) => {
+      await open(page, `/slow.html?status=${first}`);
+      await drawn(page, first);
+      await exportButton(page).focus();
+      await expect(exportButton(page)).toBeFocused();
+      for (const status of steps) {
+        await set(page, { status });
+        await drawn(page, status);
+        if (status !== "loading")
+          await expect(named(page, "Try again")).toBeVisible();
+        await expect(exportButton(page)).toBeFocused();
+      }
+    });
+});
+
+// The states of A11Y-25 and THEME-15, each opened on `path` and drawn, with the window and the region at scroll 0
+const slowStates: [string, (page: Page, path: string) => Promise<void>][] = [
+  [
+    "status 'loading' at 6000 ms",
+    async (page, path) => {
+      await open(page, path);
+      await page.clock.runFor(6000);
+      await expect(indicator(page)).toHaveCount(1);
+      await expect(page.getByRole("status")).toContainText("Still loading");
+      await expect(named(page, "Cancel")).toBeVisible();
+    },
+  ],
+  [
+    "status 'ready', 25 rows, busy true at 6000 ms",
+    async (page, path) => {
+      await openReady(page, path);
+      await setBusy(page, true);
+      await page.clock.runFor(6000);
+      await expect(page.getByRole("status")).toContainText("Still loading");
+      await expect(named(page, "Cancel")).toBeVisible();
+    },
+  ],
+  ...["stopped", "failed"].map(
+    (status): [string, (page: Page, path: string) => Promise<void>] => [
+      `status '${status}'`,
+      async (page, path) => {
+        await open(page, `${path}?status=${status}`);
+        await drawn(page, status);
+        await expect(named(page, "Try again")).toBeVisible();
+      },
+    ],
+  ),
+];
+// At scroll 0, and the page's clock running again: axe waits on timers, which the paused clock never fires. Nothing of
+// these states changes after 6000 ms (the last of the slow-load times), so the running clock leaves them as drawn
+const readyForAxe = async (page: Page) => {
+  await page.clock.resume();
+  expect(await scrolls(page), "could not check: not at scroll 0").toEqual({
+    x: 0,
+    y: 0,
+    left: 0,
+    top: 0,
+  });
+};
+
+// @spec("A11Y-25")
+test.describe("A11Y-25, axe finds no serious or critical violation in the slow-load states", () => {
+  for (const [name, show] of slowStates)
+    test(name, async ({ page }, testInfo) => {
+      await show(page, "/slow.html");
+      await readyForAxe(page);
+      await axeClean(page, testInfo);
+    });
+});
+
+// @spec("THEME-15")
+test.describe("THEME-15, the same with no --sdt-* property defined", () => {
+  for (const [name, show] of slowStates)
+    test(name, async ({ page }, testInfo) => {
+      await show(page, "/slow-plain.html");
+      await readyForAxe(page);
+      await expectNoToken(page);
+      await axeClean(page, testInfo, "color-contrast");
     });
 });
 
