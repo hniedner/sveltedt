@@ -89,6 +89,8 @@ export function repo(change: (root: string) => void = () => {}): string {
     "package.json": `${JSON.stringify(PACKAGE, null, 2)}\n`,
     // One clean workflow, so the supply step has a file to read, with the dependency review (SUP-08)
     ".github/workflows/ci.yml": CLEAN_WORKFLOW,
+    // The package manager's settings: no install script runs (SUP-06)
+    "pnpm-workspace.yaml": "allowBuilds: {}\nstrictDepBuilds: true\n",
   };
   for (const [path, text] of Object.entries(files)) put(root, path, text);
   // Like a real checkout after `pnpm install` (ignored, never tracked).

@@ -1,4 +1,4 @@
-// Tests for check-supply.ts (SUP-01 to SUP-03, SUP-05 and SUP-08). analyse() is a pure function of a map of paths to text, so the forms
+// Tests for check-supply.ts (SUP-01 to SUP-03, SUP-05, SUP-06 and SUP-08). analyse() is a pure function of a map of paths to text, so the forms
 // are called directly; the step's exit codes are run through check() on fixture git repositories. The messages are not
 // asserted (wording is the script's); the id, the file and the exit code are.
 import assert from "node:assert/strict";
@@ -55,7 +55,10 @@ const job = (permissions?: unknown, steps: object[] = [{ uses: PINNED }]) => ({
   steps,
 });
 /** Every file read is clean, and every job-level write scope sits where the SUP-03 table allows it. */
+const SETTINGS = "pnpm-workspace.yaml";
+const CLEAN_SETTINGS = "allowBuilds: {}\nstrictDepBuilds: true\n";
 const BASE: Files = new Map([
+  [SETTINGS, CLEAN_SETTINGS],
   [
     `${WF}/ci.yml`,
     doc({
@@ -110,11 +113,11 @@ const CI = { static: job({ contents: "read" }) };
 const findings = (files: Files, id?: string) =>
   analyse(files).findings.filter((f) => id === undefined || f.id === id);
 
-test("the clean base reads its five workflows and has no finding", () => {
+test("the clean base reads its five workflows and the settings, and has no finding", () => {
   const r = analyse(BASE);
   assert.deepEqual(r.findings, []);
   assert.deepEqual(r.unreadable, []);
-  assert.equal(r.read, 5);
+  assert.equal(r.read, 6);
 });
 
 // ---- the canary tables: the statements' rows and results, typed by hand from spec/release.md
@@ -220,6 +223,9 @@ const SUP05: [label: string, found: boolean][] = [
   ["pnpm $CMD", true],
   ["pnpm install --frozen-lockfile --config.lockfile=false", true],
   ["pnpm install --frozen-lockfile left-pad", true],
+  ["pnpm install --frozen-lockfile --dangerously-allow-all-builds", true],
+  ["pnpm install --frozen-lockfile --allow-build=esbuild", true],
+  ["pnpm install --frozen-lockfile --offline", false],
   ["npm --prefix test install", true],
   ["pnpm --dir test install", true],
   ["pnpm --filter app gate", true],
@@ -278,6 +284,117 @@ test("SUP-05: the row table holds the statement's rows and results", () => {
     ),
   );
 });
+const SUP06: [label: string, found: boolean][] = [
+  [
+    "no package allowed, and an unlisted package with a script fails the install",
+    false,
+  ],
+  ["esbuild allowed, with the reason its script must run beside it", false],
+  [
+    "esbuild allowed as the first entry, with its reason on the line above",
+    false,
+  ],
+  ["esbuild allowed with no reason", true],
+  ["esbuild allowed, with a blank line between it and the reason above", true],
+  ["every package allowed", true],
+  ["dangerouslyAllowAllBuilds: false", false],
+  [
+    "an unlisted package with a script only warned about, the install going on",
+    true,
+  ],
+  ["strictDepBuilds not written", true],
+  ["esbuild refused (set to false) with no reason", false],
+  ["esbuild left undecided (any value other than true or false)", true],
+  ["a name holding * allowed, with a reason", true],
+  ["the allow-list written as a flow mapping, {esbuild: true}", true],
+  ["a permissions setting", true],
+  ["an include setting", true],
+  ["a configDependencies setting", true],
+  ["a pnpmfile setting", true],
+  ["a tracked .npmrc at the root", true],
+  ["a tracked .pnpmfile.cjs at the root", true],
+];
+test("SUP-06: the row table holds the statement's rows and results", () => {
+  assert.deepEqual(
+    table("SUP-06"),
+    SUP06.map(([label, found]) => ["SUP-06", label, found]),
+  );
+});
+/** The findings of BASE with its settings file replaced by `text`. */
+const settings = (text: string) =>
+  findings(withFile(SETTINGS, text), "SUP-06").length;
+const ALLOWED = (entries: string) =>
+  `strictDepBuilds: true\nallowBuilds:\n${entries}`;
+test("SUP-06: an allowed entry's reason is read beside its value or directly above it, never elsewhere", () => {
+  // passes
+  for (const ok of [
+    "  esbuild: true # ships its binary by a postinstall\n",
+    "  # ships its binary by a postinstall\n  esbuild: true\n",
+    "  sharp: false\n  # ships its binary\n  esbuild: true\n",
+    '  "esbuild#x": true # a quoted key holding #\n',
+    "  esbuild@0.25.0: true # an exact version\n",
+    "  esbuild: false\n  other: false\n",
+  ])
+    assert.equal(settings(ALLOWED(ok)), 0, ok);
+  // findings
+  for (const bad of [
+    "  esbuild: true\n",
+    "  esbuild: true #\n",
+    "  esbuild: true # reason\n  sharp: true\n",
+    "  # reason\n\n  esbuild: true\n",
+    "  #\n  esbuild: true\n",
+    '  "esbuild # not a comment": true\n',
+    "  esbuild: yes # YAML 1.2 reads yes as text\n",
+    '  esbuild: "true" # text, not a boolean\n',
+    "  esbuild: set this to true or false\n",
+    "  esbuild:\n",
+  ])
+    assert.equal(settings(ALLOWED(bad)), 1, bad);
+});
+test("SUP-06: the allow-list and the strict setting must have their safe form", () => {
+  for (const bad of [
+    "strictDepBuilds: true\nallowBuilds: []\n",
+    "strictDepBuilds: true\nallowBuilds:\n",
+    "strictDepBuilds: true\nallowBuilds: {esbuild: false}\n",
+    "strictDepBuilds: false\nallowBuilds: {}\n",
+    'strictDepBuilds: "true"\nallowBuilds: {}\n',
+    "strictDepBuilds: true\nallowBuilds: {}\ndangerouslyAllowAllBuilds: true\n",
+    'strictDepBuilds: true\nallowBuilds: {}\ndangerouslyAllowAllBuilds: "false"\n',
+    "strictDepBuilds: true\nallowBuilds: {}\nonlyBuiltDependencies: [esbuild]\n",
+    "strictDepBuilds: true\nallowBuilds: {}\ndangerously-allow-all-builds: true\n",
+  ])
+    assert.ok(settings(bad) >= 1, bad);
+  // the root's real keys, every allowed one
+  assert.equal(
+    settings(
+      "pmOnFail: ignore\npackages: [site]\nallowBuilds: {}\nstrictDepBuilds: true\n" +
+        "dangerouslyAllowAllBuilds: false\nminimumReleaseAge: 4320\n" +
+        "minimumReleaseAgeExclude: [x]\noverrides: {a: 1.0.0}\n",
+    ),
+    0,
+  );
+  assert.equal(settings("strictDepBuilds: true\n"), 0, "allowBuilds missing");
+});
+test("SUP-06: a settings file that is not one mapping cannot be checked", () => {
+  for (const bad of ["- a\n", "allowBuilds: [\n", "a: 1\na: 2\n"])
+    assert.deepEqual(
+      analyse(withFile(SETTINGS, bad)).unreadable.map((u) => u.split(":")[0]),
+      [SETTINGS],
+      bad,
+    );
+  assert.deepEqual(
+    analyse(new Map([...BASE].filter(([p]) => p !== SETTINGS))).unreadable.map(
+      (u) => u.split(":")[0],
+    ),
+    [SETTINGS],
+  );
+});
+test("SUP-06: a .npmrc or pnpmfile at the root is a finding; one elsewhere is not read by this statement", () => {
+  for (const f of [".npmrc", ".pnpmfile.cjs", ".pnpmfile.mjs"])
+    assert.equal(findings(withFile(f, ""), "SUP-06").length, 1, f);
+  assert.equal(findings(withFile("docs/.npmrc", ""), "SUP-06").length, 0);
+});
+
 const on = (pull_request: unknown) => ({ pull_request });
 const ALL_TYPES = ["opened", "synchronize", "reopened"];
 const dr = (o: Parameters<typeof drWorkflow>[0]): Files =>
@@ -632,7 +749,7 @@ test("a .yaml workflow and an action.yaml are read; other files under .github an
   const r = analyse(files);
   assert.deepEqual(r.unreadable, []);
   assert.deepEqual(r.findings, []);
-  assert.equal(r.read, 7);
+  assert.equal(r.read, 8);
 });
 probe(
   "SUP-01",
@@ -1155,6 +1272,16 @@ test("check: a clean repository passes with every row found, and says how many f
   assert.equal(r.code, 0, r.details.join("\n"));
   assert.match(r.summary, /\b5\b/);
 });
+test("check: a repository without the package manager's settings cannot be checked, and the file is named", () => {
+  const r = check(fixture(new Map([...BASE].filter(([p]) => p !== SETTINGS))));
+  assert.equal(r.code, 3);
+  assert.match([r.summary, ...r.details].join("\n"), /pnpm-workspace\.yaml/);
+});
+test("check: a tracked .npmrc is read and is a finding naming SUP-06", () => {
+  const r = check(fixture(withFile(".npmrc", "ignore-scripts=false\n")));
+  assert.equal(r.code, 1);
+  assert.match(r.details.join("\n"), /SUP-06 \.npmrc/);
+});
 test("check: a repository without a workflow cannot be checked", () => {
   const r = check(fixture(new Map([["README.md", "x"]])));
   assert.equal(r.code, 3);
@@ -1252,7 +1379,7 @@ test("check: the script run from the command line exits 1 on a finding and 0 whe
 });
 
 // ---- the repository's own files
-test("SUP-01 to SUP-03, SUP-05 and SUP-08: the repository's own workflows and actions pass", () => {
+test("SUP-01 to SUP-03, SUP-05, SUP-06 and SUP-08: the repository's own workflows and actions pass", () => {
   const r = check(join(HERE, ".."));
   assert.equal(r.code, 0, [r.summary, ...r.details].join("\n"));
 });

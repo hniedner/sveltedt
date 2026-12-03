@@ -15,7 +15,7 @@
   (or an example table: the test runs every row), the reason, the test layer and a `Traces:` line naming the
   requirements of `docs/PRD.md` it serves. It says what happens, never how. Each test carries its statement's id.
 - **Before its test.** A statement may land before the test that proves it; what an untested statement blocks is
-  the method's rule (section 2, step 7). SUP-01 to SUP-05 and SUP-08 are checked by the gate (steps `supply` and
+  the method's rule (section 2, step 7). SUP-01 to SUP-06 and SUP-08 are checked by the gate (steps `supply` and
   `dependencies`); SUP-03's rows for the release workflow's jobs hold from the start and are first exercised when
   `release.yml` exists. The other checks of this part are built in a later step.
 - **Test layers.**
@@ -65,8 +65,9 @@
   manager, the command given to it is judged too. The action passes with an exact `version`, or with none when the
   package manifest's `packageManager` is an exact pnpm; its input names are read without regard to case, and
   `package_json_file` is a finding. The action's `run_install: true` and every other install are dependency
-  installs; only `pnpm install` and `pnpm i` can be frozen: with `--frozen-lockfile`, no other option naming the
-  lockfile, no `--config.` option and no package. A word holding `$` in an install is a finding: its value cannot be
+  installs; only `pnpm install` and `pnpm i` can be frozen: with `--frozen-lockfile`, no option other than
+  `--offline`, `--prefer-offline`, `--ignore-scripts`, `-s` and `--silent` (so an option naming the lockfile, a
+  `--config.` option or one that lets install scripts run is a finding), and no package. A word holding `$` in an install is a finding: its value cannot be
   read. A download pinned by a checksum (`curl` and `sha256sum`) is not an install. Stated limits: a heredoc, a
   called script file, `eval`, a command name held in a variable (`$PM install`), a job's `defaults.run.shell`, an
   action other than `pnpm/action-setup` that installs, and a `PATH` change (`GITHUB_PATH`) are not read as above.
@@ -219,6 +220,9 @@ install MUST name an exact version.
   | `pnpm $CMD` | finding |
   | `pnpm install --frozen-lockfile --config.lockfile=false` | finding |
   | `pnpm install --frozen-lockfile left-pad` | finding (a package named) |
+  | `pnpm install --frozen-lockfile --dangerously-allow-all-builds` | finding (it lets every install script run) |
+  | `pnpm install --frozen-lockfile --allow-build=esbuild` | finding |
+  | `pnpm install --frozen-lockfile --offline` | passes |
   | `npm --prefix test install` | finding (an option before the subcommand that the scan does not read) |
   | `pnpm --dir test install` | finding (another package of the workspace) |
   | `pnpm --filter app gate` | finding (another package's script, not read) |
@@ -272,13 +276,27 @@ install MUST name an exact version.
   |---|---|
   | no package allowed, and an unlisted package with a script fails the install | passes |
   | `esbuild` allowed, with the reason its script must run beside it | passes |
+  | `esbuild` allowed as the first entry, with its reason on the line above | passes |
   | `esbuild` allowed with no reason | finding |
+  | `esbuild` allowed, with a blank line between it and the reason above | finding |
   | every package allowed | finding |
+  | `dangerouslyAllowAllBuilds: false` | passes |
   | an unlisted package with a script only warned about, the install going on | finding |
+  | `strictDepBuilds` not written | finding (its default is pnpm's, which may change) |
   | `esbuild` refused (set to `false`) with no reason | passes: refusing needs no reason |
+  | `esbuild` left undecided (any value other than `true` or `false`) | finding |
+  | a name holding `*` allowed, with a reason | finding |
+  | the allow-list written as a flow mapping, `{esbuild: true}` | finding (no reason can stand beside an entry) |
+  | a `permissions` setting | finding (its build permission overrides the allow-list and is not read) |
+  | an `include`, `configDependencies` or `pnpmfile` setting | finding (settings or hooks from elsewhere) |
+  | a tracked `.npmrc` or `.pnpmfile.cjs` at the root | finding |
 
-  The allow-list is the settings' build allow-list; each allowed entry carries its reason in a non-empty comment on
-  the same line or the line above.
+  The allow-list is the settings' `allowBuilds`, a block mapping (or `{}`, or missing); each allowed entry carries its
+  reason in a non-empty comment after its value on the same line, or on the line directly above it.
+  `strictDepBuilds: true` is written. The settings may hold only `packages`, `pmOnFail`, `allowBuilds`,
+  `strictDepBuilds`, `dangerouslyAllowAllBuilds` (`false` only), `minimumReleaseAge`, `minimumReleaseAgeExclude` and
+  `overrides`; any other key is a finding, because it is not read. A missing or unreadable settings file is "could
+  not check".
 - Reason: an install script runs with the developer's and the runner's rights before any test or review.
 - Layer: static check.
 - Traces: PRD-S5.

@@ -1,4 +1,4 @@
-// check-supply: SUP-01, SUP-02, SUP-03, SUP-05 and SUP-08 of spec/release.md over the repository's workflows
+// check-supply: SUP-01, SUP-02, SUP-03, SUP-05, SUP-06 and SUP-08 of spec/release.md over the repository's workflows
 // (`.github/workflows/*.yml|yaml`) and actions (`.github/actions/**/action.yml|yaml`), read as YAML 1.2 by `yaml`, the
 // parser of GitHub's own @actions/workflow-parser (docs/decisions/001-quality-tooling.md). A file that does not parse,
 // holds a duplicate key, a merge key or more than one document, or has no `jobs` (a workflow) or `runs` mapping (an
@@ -18,16 +18,25 @@
 // the workflow itself fetched or the repository holds, both in review. SUP-08 reads every job whose id or `name` is
 // `dependency-review`: its workflow's trigger, its own and its review step's `if`, `continue-on-error`, `needs` and
 // `env`, and the step's inputs against an allow-list; the values of `allow-licenses` and `allow-ghsas` are the reviewed
-// exceptions of decision 001 and are not judged here, and the action's pin is SUP-01's.
+// exceptions of decision 001 and are not judged here, and the action's pin is SUP-01's. SUP-06 reads the package
+// manager's settings (`pnpm-workspace.yaml`, could not check when missing or unreadable) in supply-config.ts.
 //   node scripts/check-supply.ts [--root <dir>]
 // Exit codes (docs/engineering/gates.md, G1): 0 pass, 1 finding, 2 usage or crash, 3 could not check.
 import { spawnSync } from "node:child_process";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
-import { parseAllDocuments } from "yaml";
+import { isMap as isYamlMap, parseAllDocuments } from "yaml";
+import type { Document } from "yaml";
 import { childEnv, missedRows, result, scriptMain } from "./gate-step.ts";
 import type { Result, Row } from "./gate-step.ts";
 import { CANNOT, FINDING, PASS } from "./pinned.ts";
+import {
+  isSettingsFile,
+  rootFileProblems,
+  SETTINGS,
+  settingsProblems,
+  SUP06,
+} from "./supply-config.ts";
 
 /** The tracked files read, by repository path. */
 export type Files = Map<string, string>;
@@ -293,19 +302,19 @@ function fetchesNothing(pm: string, sub: string, after: string[]): boolean {
     (sub === "config" && after[0] === "get")
   );
 }
-/** A frozen dependency install: `--frozen-lockfile`, no other lockfile or config option, and no package named. */
+/** The options a frozen install may carry beside `--frozen-lockfile`: none changes the lockfile or lets a script run. */
+const FROZEN_OPTIONS = new Set([
+  "--frozen-lockfile",
+  "--offline",
+  "--prefer-offline",
+  "--ignore-scripts",
+  "-s",
+  "--silent",
+]);
+/** A frozen dependency install: `--frozen-lockfile`, no option outside FROZEN_OPTIONS, and no package named. */
 const frozen = (rest: string[], at: number): boolean =>
   rest.includes("--frozen-lockfile") &&
-  !rest.slice(at + 1).some((w) => !w.startsWith("-")) &&
-  rest.every(
-    (f) =>
-      f === "--frozen-lockfile" ||
-      !(
-        f.includes("lockfile") ||
-        f.startsWith("--config.") ||
-        f === "--resolution-only"
-      ),
-  );
+  rest.every((w, i) => i === at || FROZEN_OPTIONS.has(w));
 /** Which kind of install a subcommand is: a tool install (`first`: judge its first package only), a pnpm dependency
  * install that can be frozen, or null (any other: a finding). */
 function installKind(
@@ -680,7 +689,9 @@ const hasMergeKey = (x: unknown): boolean =>
     : isMap(x) && ("<<" in x || Object.values(x).some((v) => hasMergeKey(v)));
 
 /** One file as a single YAML 1.2 document with unique keys and no merge key, or why it cannot be read so. */
-function parse(text: string): { doc: unknown } | { why: string } {
+function parse(
+  text: string,
+): { doc: unknown; document: Document } | { why: string } {
   const docs = parseAllDocuments(text, { uniqueKeys: true });
   if (!Array.isArray(docs) || docs.length !== 1)
     return { why: "not exactly one YAML document" };
@@ -689,7 +700,9 @@ function parse(text: string): { doc: unknown } | { why: string } {
   try {
     const js = doc.toJS({ maxAliasCount: 1000 }) as unknown;
     // an alias cycle makes the walk overflow the stack: caught below as unreadable
-    return hasMergeKey(js) ? { why: "a merge key (<<)" } : { doc: js };
+    return hasMergeKey(js)
+      ? { why: "a merge key (<<)" }
+      : { doc: js, document: doc };
   } catch (e) {
     return { why: (e as Error).message.split("\n")[0] };
   }
@@ -733,6 +746,28 @@ export function analyse(files: Files): {
     if (isWorkflow) parsedWorkflows.push([file, doc as Map_]);
   }
   if (workflows) findings.push(...reviewFindings(parsedWorkflows));
+  const text = files.get(SETTINGS) ?? "";
+  const settings = files.has(SETTINGS) ? parse(text) : { why: "not tracked" };
+  const top = "why" in settings ? null : settings.document.contents;
+  if ("why" in settings) unreadable.push(`${SETTINGS}: ${settings.why}`);
+  else if (!isYamlMap(top)) unreadable.push(`${SETTINGS}: not a mapping`);
+  else {
+    read++;
+    findings.push(
+      ...settingsProblems(top, text).map((message) => ({
+        id: "SUP-06",
+        file: SETTINGS,
+        message,
+      })),
+    );
+  }
+  findings.push(
+    ...rootFileProblems(files).map(([file, message]) => ({
+      id: "SUP-06",
+      file,
+      message,
+    })),
+  );
   findings.push(
     ...scriptProblems(scripts).map((message) => ({
       id: "SUP-05",
@@ -971,6 +1006,9 @@ const SUP05_ROWS: [string, boolean, (string | Planted)?][] = [
   ["pnpm $CMD", true],
   ["pnpm install --frozen-lockfile --config.lockfile=false", true],
   ["pnpm install --frozen-lockfile left-pad", true],
+  ["pnpm install --frozen-lockfile --dangerously-allow-all-builds", true],
+  ["pnpm install --frozen-lockfile --allow-build=esbuild", true],
+  ["pnpm install --frozen-lockfile --offline", false],
   ["npm --prefix test install", true],
   ["pnpm --dir test install", true],
   ["pnpm --filter app gate", true],
@@ -1274,6 +1312,7 @@ export const ROWS: Row<Files>[] = [
   ...rows("SUP-02", SUP02),
   ...rows("SUP-03", SUP03),
   ...rows("SUP-05", SUP05),
+  ...rows("SUP-06", SUP06),
   ...rows("SUP-08", SUP08, (f) => !WORKFLOW.test(f)),
 ];
 
@@ -1292,7 +1331,7 @@ export function check(root: string, rows: Row<Files>[] = ROWS): Result {
   const missing: string[] = [];
   for (const f of ls.stdout
     .split("\0")
-    .filter((f) => isRead(f) || f === "package.json"))
+    .filter((f) => isRead(f) || isSettingsFile(f) || f === "package.json"))
     try {
       files.set(f, readFileSync(join(root, f), "utf8"));
     } catch (e) {
