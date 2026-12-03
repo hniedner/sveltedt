@@ -12,3 +12,5 @@ spec/
 site/public/vendor/
 # Written by its test (CONN-37) byte for byte, read by datatables-backend's tests
 test/fixtures/connection-requests.json
+# Copied byte for byte from datatables-backend at its pin (CONN-38), its checksum checked by the test
+test/fixtures/datatables-backend-answers.json

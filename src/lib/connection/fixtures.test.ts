@@ -1,8 +1,12 @@
 import { render } from "@testing-library/svelte";
+import { createHash } from "node:crypto";
+import { readFileSync } from "node:fs";
+import { fileURLToPath } from "node:url";
 import { describe, expect, it, vi } from "vitest";
 import { useConsoleErrors } from "../../../test/console-spy.ts";
 import Probe from "../../../test/ConnectionProbe.svelte";
 import type {
+  Connection,
   ConnectionColumn,
   ConnectionOptions,
   ConnectionQuery,
@@ -155,5 +159,121 @@ describe("CONN-37", () => {
       expect(parsed(dotted.pairs)).toEqual(asText(json));
     }
     await expect(fileText(set)).toMatchFileSnapshot(FIXTURE);
+  });
+});
+
+// The answer set of CONN-38: datatables-backend's answers to the requests of CONN-37, copied byte for byte from that
+// repository at the pin CONN-38 names (hniedner/datatables-backend 49afc7122650a4629018e67a489aa2d21c91a21b,
+// tests/fixtures/sveltedt/answers.json). To take a new set: copy the file from the new pin, then update this checksum,
+// the commit above and the statement.
+const ANSWERS = "../../../test/fixtures/datatables-backend-answers.json";
+const PINNED_SHA256 =
+  "bbf66c48e87fe958786f52cf5755a03a0e133ef218f690a488e34b762055537b";
+// PRD-E2's user-error codes, in the order of CONN-38's example table
+const CODES = [
+  "invalid_filter",
+  "invalid_character",
+  "value_too_long",
+  "too_many_words",
+  "request_too_large",
+  "invalid_date",
+  "invalid_number",
+  "page_out_of_range",
+];
+
+// The file's bytes, and their checksum
+const bytes = (path: string): Buffer =>
+  readFileSync(fileURLToPath(new URL(path, import.meta.url)));
+const sha256 = (path: string): string =>
+  createHash("sha256").update(bytes(path)).digest("hex");
+
+interface Reply {
+  status: number;
+  body: { data?: unknown; recordsFiltered?: number; recordsTotal?: number };
+}
+interface AnswerSet {
+  requests: { sha256: string };
+  answers: (Reply & { state: string })[];
+  refusals: (Reply & { refusal: string })[];
+}
+
+// The connection after its first request was answered by `reply` through a transport that, as the spec's `send`
+// does, resolves with the body of a 2xx status and rejects for any other
+async function answered({ status, body }: Reply) {
+  const rejection = new Error(`HTTP ${status}`);
+  const send = vi.fn(() =>
+    status >= 200 && status < 300
+      ? Promise.resolve(body)
+      : Promise.reject(rejection),
+  );
+  const onerror = vi.fn();
+  let connection: Connection<unknown> | undefined;
+  const { unmount } = render(Probe, {
+    options: {
+      form: "json",
+      send,
+      onerror,
+      columns: COLUMNS,
+      query: STATES[0].query,
+    } as ConnectionOptions,
+    onconnect: (c: Connection<unknown>) => (connection = c),
+  });
+  await vi.waitFor(() => expect(connection?.table.busy).toBe(false));
+  expect(errors()).toEqual([]);
+  const { table, pager } = connection as Connection<unknown>;
+  const seen = { table: { ...table }, pager: pager && { ...pager } };
+  unmount();
+  return { ...seen, onerror, rejection };
+}
+
+// @spec("CONN-38")
+describe("CONN-38", () => {
+  const set = JSON.parse(bytes(ANSWERS).toString("utf8")) as AnswerSet;
+
+  it("the answer set is the copy at its pin (else copy it again from the pin)", () => {
+    expect(sha256(ANSWERS)).toBe(PINNED_SHA256);
+  });
+  it("the answer set answers CONN-37's current requests (else datatables-backend answers them again)", () => {
+    expect(set.requests.sha256).toBe(sha256(FIXTURE));
+  });
+  it("the answers and refusals are those of the statement's table, in its order", () => {
+    expect(set.answers.map((a) => [a.state, a.status])).toEqual(
+      STATES.map((s) => [s.name, 200]),
+    );
+    expect(set.refusals.map((r) => [r.refusal, r.status])).toEqual([
+      ...CODES.map((code) => [code, 200]),
+      ["malformed (422)", 422],
+    ]);
+  });
+
+  it.each(set.answers.map((a) => [a.state, a] as const))(
+    "the answer to %s is mapped: its rows and counts",
+    async (_, answer) => {
+      const { table, pager, onerror } = await answered(answer);
+      expect(table.status).toBe("ready");
+      expect(table.rows).toBe(answer.body.data);
+      expect(pager?.total).toBe(answer.body.recordsFiltered);
+      expect(pager?.unfilteredTotal).toBe(answer.body.recordsTotal);
+      expect(onerror).not.toHaveBeenCalled();
+    },
+  );
+
+  it.each(set.refusals.slice(0, 8).map((r) => [r.refusal, r] as const))(
+    "the refusal %s is a failure carrying its code",
+    async (code, refusal) => {
+      const { table, onerror } = await answered(refusal);
+      expect(table.status).toBe("failed");
+      expect(onerror).toHaveBeenCalledOnce();
+      expect(onerror.mock.calls[0]?.[0]).toMatchObject({
+        message: "The answer reports an error.",
+        code,
+      });
+    },
+  );
+
+  it("the 422 is a failure through the transport's rejection", async () => {
+    const { table, onerror, rejection } = await answered(set.refusals[8]);
+    expect(table.status).toBe("failed");
+    expect(onerror).toHaveBeenCalledExactlyOnceWith(rejection);
   });
 });
