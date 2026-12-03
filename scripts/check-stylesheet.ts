@@ -1,5 +1,5 @@
-// check-stylesheet: THEME-01, 02, 04, 12, 13, 34 and 46 (spec/table.md) over the package's stylesheet and the example
-// token set.
+// check-stylesheet: THEME-01, 02, 04, 12, 13, 34, 46 and 47 (spec/table.md) over the package's stylesheet, the example
+// token set and the styling guide.
 //   node scripts/check-stylesheet.ts [--root <dir>]
 // Exit codes (docs/engineering/gates.md, G1): 0 pass, 1 finding, 2 usage or crash, 3 could not check.
 import { spawnSync } from "node:child_process";
@@ -593,10 +593,28 @@ export const TOKEN_CANARIES: TokenCanary[] = [
   },
 ];
 
-/** The names of the token table under "## Tokens" (THEME-02), or a string saying why the table cannot be read. */
-export function tokenTable(guide: string): string[] | string {
+/** The styling guide's two tables (THEME-47): each a level-2 heading's exact text and its table's columns. */
+const GUIDE_TABLES = [
+  ["Tokens", ["Token", "Paints", "Fallback"]],
+  [
+    "Token pairs",
+    [
+      "Foreground role",
+      "Foreground token",
+      "Background role",
+      "Background token",
+      "Ratio",
+    ],
+  ],
+] as const;
+
+/** The body rows of the table under a heading of the guide, or a string saying why the table cannot be read. */
+function guideTable(
+  guide: string,
+  [heading, columns]: (typeof GUIDE_TABLES)[number],
+): string[][] | string {
   const lines = guide.split("\n");
-  const start = lines.findIndex((l) => /^## Tokens\s*$/.test(l));
+  const start = lines.findIndex((l) => l.trimEnd() === `## ${heading}`);
   const table = lines
     .slice(start + 1)
     .filter(
@@ -610,11 +628,77 @@ export function tokenTable(guide: string): string[] | string {
         .map((c) => c.trim()),
     );
   if (start < 0 || !table.length)
-    return "no token table under the heading ## Tokens";
-  if (table[0].join() !== "Token,Paints,Fallback")
-    return `the token table's columns are ${table[0].join(", ")}, not Token, Paints, Fallback`;
-  return table.slice(2).map((r) => r[0].replace(/`/g, ""));
+    return `no table under the heading ## ${heading}`;
+  if (table[0].join() !== columns.join())
+    return `the columns under ## ${heading} are ${table[0].join(", ")}, not ${columns.join(", ")}`;
+  return table.slice(2);
 }
+
+/** The names of the token table under "## Tokens" (THEME-02), or a string saying why the table cannot be read. */
+export function tokenTable(guide: string): string[] | string {
+  const rows = guideTable(guide, GUIDE_TABLES[0]);
+  return typeof rows === "string"
+    ? rows
+    : rows.map((r) => r[0].replace(/`/g, ""));
+}
+
+/** THEME-47: a finding for each of the guide's two tables that is missing or has other columns. */
+export function guideTables(guide: string): Finding[] {
+  return GUIDE_TABLES.map((t) => guideTable(guide, t))
+    .filter((r): r is string => typeof r === "string")
+    .map((message) => ({ id: "THEME-47", message }));
+}
+
+const PAIR_HEAD =
+  "| Foreground role | Foreground token | Background role | Background token | Ratio |\n|---|---|---|---|---|\n";
+const GUIDE_PAIRS = `## Token pairs\n\n${PAIR_HEAD}| a | \`--sdt-border\` | b | none | 3 |\n`;
+const GUIDE_TOKENS = GUIDE_TABLE("| `--sdt-border` | x | `GrayText` |").replace(
+  /## Token pairs[\s\S]*$/,
+  "",
+);
+/** One row of THEME-47's table: the guide's text and the findings' messages it must give (none: it passes). */
+export const GUIDE_CANARIES: {
+  row: string;
+  guide: string;
+  expect: string[];
+}[] = [
+  {
+    row: "both tables under their headings, with their columns",
+    guide: GUIDE_TOKENS + GUIDE_PAIRS,
+    expect: [],
+  },
+  {
+    row: "no heading Token pairs",
+    guide: GUIDE_TOKENS,
+    expect: ["no table under the heading ## Token pairs"],
+  },
+  {
+    row: "Token pairs as a level-3 heading",
+    guide: GUIDE_TOKENS + `#${GUIDE_PAIRS}`,
+    expect: ["no table under the heading ## Token pairs"],
+  },
+  {
+    row: "the heading Token pairs with text and no table",
+    guide: `${GUIDE_TOKENS}## Token pairs\n\nText.\n`,
+    expect: ["no table under the heading ## Token pairs"],
+  },
+  {
+    row: "the token-pair table without the column Ratio",
+    guide:
+      GUIDE_TOKENS +
+      GUIDE_PAIRS.replace(" Ratio |", "")
+        .replace("---|\n|", "\n|")
+        .replace(" 3 |", ""),
+    expect: [
+      "the columns under ## Token pairs are Foreground role, Foreground token, Background role, Background token, not Foreground role, Foreground token, Background role, Background token, Ratio",
+    ],
+  },
+  {
+    row: "no heading Tokens",
+    guide: GUIDE_PAIRS,
+    expect: ["no table under the heading ## Tokens"],
+  },
+];
 
 /** THEME-02: the findings of the token table against the names read, or a string saying why it cannot be checked. */
 export function tokens(read: string[], guide: string): Finding[] | string {
@@ -792,6 +876,12 @@ function missedCanaries(): string[] {
               ? got.length > 0
               : !got.some((f) => f.message === c.expect));
     }).map((c) => `THEME-02: ${c.row}`),
+    ...GUIDE_CANARIES.filter(
+      (c) =>
+        guideTables(c.guide)
+          .map((f) => f.message)
+          .join("\n") !== c.expect.join("\n"),
+    ).map((c) => `THEME-47: ${c.row}`),
     ...TOKEN_SET_CANARIES.filter((c) => {
       const got = tokenSet(c.names, c.css);
       return c.expect === "cannot"
@@ -848,6 +938,12 @@ export function check(root: string): Result {
       ...one.findings.map((x) => ({ ...x, message: `${f}: ${x.message}` })),
     );
   }
+  findings.push(
+    ...guideTables(guide).map((x) => ({
+      ...x,
+      message: `docs/styling.md: ${x.message}`,
+    })),
+  );
   const table = tokens(reads.tokens, guide);
   if (typeof table !== "string") findings.push(...table);
   const listed = tokenTable(guide);
