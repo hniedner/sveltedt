@@ -27,7 +27,6 @@ const text = (folder: string, ending: string): string =>
     .map((f) => readFileSync(join(folder, f), "utf8"))
     .join("\n");
 
-// @spec("PREV-01")
 test("PREV-01: the build takes the scripts and the stylesheet from the tarball", () => {
   const made = packed(ROOT, join(scratch, "pack"));
   assert.ok(
@@ -116,7 +115,6 @@ const dirty = (dir: string): string => {
   return dir;
 };
 
-// @spec("PREV-02")
 test("PREV-02: the preview names the version HEAD carries and refuses a list for another", () => {
   assert.equal(
     versionLine(repo("tagged", ["v0.1.0"]).dir, "0.1.0"),

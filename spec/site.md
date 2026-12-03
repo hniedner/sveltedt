@@ -871,15 +871,14 @@ whose path part names an HTML page of the build folder (`/` names `index.html`).
 **NEW-03** The new page MUST raise no policy violation and no axe violation, and each of its links MUST lead to a view
 that shows the link's `shows` text.
 - Example: open `/new.html`. In POL-04's order of reads the listener's list holds 0 entries; axe reports no violation
-  inside `main`. Then, in Chromium, open every link's `href` in turn: the text (or a control labelled by it) is
+  inside `main`. Then open every link's `href` in turn: the text (or a control labelled by it) is
   visible within the default timeout.
   - Breaks that turn it red: a `style` attribute on the page's `main` (INFERRED to report in each engine; run by
     hand); a link `/table.html?status=empty` with `shows` "No data." (the unknown status shows the invalid-input
     alert instead).
 - Reason: the page is the owner's entry to the release; a link whose query is misspelt opens a default or faulty
   view that NEW-02 cannot see (PRD-S7, PRD-S1).
-- Layer: real browser (the policy and axe reads in three engines; the links in Chromium, since they test the list,
-  not an engine).
+- Layer: real browser.
 - Traces: PRD-S7, PRD-S1.
 
 **PREV-01** The preview's build MUST take the package from the tarball, its scripts and its stylesheet both.

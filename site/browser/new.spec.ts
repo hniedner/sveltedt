@@ -1,5 +1,5 @@
 // The "New in this release" page (spec/site.md, section 10, NEW-03), in each engine of playwright.config.ts: no policy
-// violation and no axe violation; in Chromium, every link of the release list opens a view that shows its text.
+// violation and no axe violation, and every link of the release list opens a view that shows its text.
 import { expect, test } from "@playwright/test";
 import { release } from "../src/release.ts";
 import { listOf, open } from "./csp.ts";
@@ -21,12 +21,7 @@ test("NEW-03: the new page raises no policy or axe violation", async ({
 // @spec("NEW-03")
 test("NEW-03: each link of the new page opens a view that shows its text", async ({
   page,
-  browserName,
 }) => {
-  test.skip(
-    browserName !== "chromium",
-    "the links test the list, not an engine",
-  );
   await open(page, "/new.html");
   for (const feature of release.features)
     for (const view of feature.views) {
