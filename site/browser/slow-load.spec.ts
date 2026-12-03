@@ -545,13 +545,13 @@ test.describe("STATE-16", () => {
         for (let node: Node | null = el; node; node = walker.nextNode()) {
           const range = document.createRange();
           range.selectNodeContents(node);
-          all.push(
-            edges(
-              node instanceof Element
-                ? node.getBoundingClientRect()
-                : range.getBoundingClientRect(),
-            ),
-          );
+          const rect =
+            node instanceof Element
+              ? node.getBoundingClientRect()
+              : range.getBoundingClientRect();
+          // A descendant with no box (a comment, collapsed white space) has nothing to overlap
+          if (node === el || rect.width > 0 || rect.height > 0)
+            all.push(edges(rect));
         }
         return all;
       };
@@ -569,6 +569,8 @@ test.describe("STATE-16", () => {
         if (!el) throw new Error("an element of the page is missing");
         return edges(el.getBoundingClientRect());
       };
+      const region = document.querySelector('[role="region"]');
+      if (!region) throw new Error("no region on the page");
       return {
         moving: {
           indicator: own(document.querySelector("[data-sdt-progress]")),
@@ -576,19 +578,28 @@ test.describe("STATE-16", () => {
           Cancel: own(button("Cancel")),
         },
         fixed: {
-          region: box(document.querySelector('[role="region"]')),
+          region: box(region),
           "All orders": box(link),
           Export: box(button("Export")),
         },
         width: document.documentElement.clientWidth,
+        scrolled: region.scrollLeft - (region.scrollWidth - region.clientWidth),
       };
     });
+    // Still at its right end when the boxes are read, in a viewport no wider than the example's
+    expect(read.scrolled).toBeGreaterThanOrEqual(-1);
+    expect(read.width).toBeGreaterThan(500);
+    expect(read.width).toBeLessThanOrEqual(600);
     const meets = (a: number[], b: number[]) =>
       a[0] < b[2] && b[0] < a[2] && a[1] < b[3] && b[1] < a[3];
     for (const [name, boxes] of Object.entries(read.moving)) {
       expect(boxes[0][2] - boxes[0][0], `${name} has no width`).toBeGreaterThan(
         1,
       );
+      expect(
+        boxes[0][3] - boxes[0][1],
+        `${name} has no height`,
+      ).toBeGreaterThan(1);
       for (const one of boxes) {
         for (const [other, fixed] of Object.entries(read.fixed))
           expect(meets(one, fixed), `${name} overlaps ${other}`).toBe(false);
@@ -611,8 +622,20 @@ test.describe("FOOT-03", () => {
     page,
   }) => {
     await open(page);
-    await scrollPast(page);
+    // The window scrolled 300 px past the paragraph after the table, room for the failed notice and the stopped row
+    // the steps add: every control of the component stays above the viewport, so a move to any of them would show
+    await page.evaluate(() => {
+      const after = Array.from(document.querySelectorAll("p")).find(
+        (p) => p.textContent === "After the table.",
+      );
+      if (!after) throw new Error("no paragraph after the table");
+      window.scrollTo(0, scrollY + after.getBoundingClientRect().top + 300);
+    });
     const where = () => page.evaluate(() => [scrollX, scrollY]);
+    const above = () =>
+      page.evaluate(
+        () => document.querySelector(".sdt")?.getBoundingClientRect().bottom,
+      );
     const first = await where();
     // Each step with what shows it happened
     const steps: [string, () => Promise<void>][] = [
@@ -644,6 +667,9 @@ test.describe("FOOT-03", () => {
       await took();
       await afterFrames(page);
       expect(await where(), `after ${step}`).toEqual(first);
+      expect(await above(), `could not check: ${step} is in view`).toBeLessThan(
+        0,
+      );
     }
   });
 });
