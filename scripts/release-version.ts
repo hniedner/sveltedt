@@ -262,9 +262,14 @@ function summaryFinding(
   if (
     released &&
     r.breaking &&
-    (!/breaking/i.test(body(1)) || NOT_BREAKING.test(body(1)))
+    !body(1)
+      .split(/[.\n]/)
+      .some(
+        (sentence) =>
+          /breaking/i.test(sentence) && !NOT_BREAKING.test(sentence),
+      )
   )
-    return `${SUMMARY}: a released commit is breaking, and the Upgrade impact section does not say so`;
+    return `${SUMMARY}: a released commit is breaking, and no sentence of the Upgrade impact section says "breaking" without denying it (as "not breaking" or "non-breaking" do)`;
   if (from !== null) {
     const d = spawnSync("git", [
       "diff",

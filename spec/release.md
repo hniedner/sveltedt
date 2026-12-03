@@ -573,7 +573,8 @@ followed by `## All changes` and the list of REL-02 one heading level down; the 
 sections `## What changed for adopters`, `## Upgrade impact` and `## Security`, in that order, each with text; the
 Security section MUST name a `GHSA-` or `CVE-` id or say `None`; when a released commit is breaking and a stable
 version exists (the tag job: a base; the pull-request check: a stable `v*` tag on the history), the Upgrade impact
-section MUST say "breaking" and not "not breaking"; and when there is a base, the file MUST differ between the
+section MUST have a sentence that says "breaking" without denying it ("not breaking", "non-breaking", "no breaking
+changes" deny it); and when there is a base, the file MUST differ between the
 base's tag and the commit. Otherwise the tag job MUST release nothing and fail (also an automatic run, the exception
 to REL-01's "passes"), with the reason in its log. The same rule MUST hold for every pull request and push to `main`
 over its own commits: when one of them would release (REL-02), the summary has the shape and differs between the

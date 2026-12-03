@@ -106,7 +106,7 @@ holds exactly three sections:
 - `## What changed for adopters`: the props, snippets, events, messages, stylesheet tokens and connection-helper
   changes an adopter sees, in words, not commit headers.
 - `## Upgrade impact`: breaking or not, and the steps an adopter takes. When a released commit is breaking, it says
-  "breaking" (and not "not breaking").
+  "breaking" in a sentence that does not deny it ("not breaking", "non-breaking").
 - `## Security`: each fixed vulnerability with its `GHSA-` or `CVE-` id, or `None`.
 
 It describes everything since the last published release: after a declined release, extend the text rather than

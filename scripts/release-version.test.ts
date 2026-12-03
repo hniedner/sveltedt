@@ -54,6 +54,11 @@ const VARIANTS: Record<string, string | null> = {
   upNotA: section(GOOD_WHAT, "This is not a breaking change.", "None."),
   upNon: section(GOOD_WHAT, "A non-breaking release.", "None."),
   upNo: section(GOOD_WHAT, "No breaking changes.", "None."),
+  upMixedAside: section(
+    GOOD_WHAT,
+    "Breaking: the foo option is removed. The bar rename is non-breaking.",
+    "None.",
+  ),
   upNotMixed: section(
     GOOD_WHAT,
     "Not breaking for most; the removed option is a breaking change.",
@@ -573,6 +578,12 @@ const TAG_PASSES: [string, string, string, string][] = [
   [
     "a breaking release whose Upgrade impact says breaking",
     "feat: a; tag v0.1.0; fix!: b; summary upBreaking",
+    "v0.1.0",
+    "0.2.0",
+  ],
+  [
+    "a breaking sentence beside a non-breaking aside",
+    "feat: a; tag v0.1.0; fix!: b; summary upMixedAside",
     "v0.1.0",
     "0.2.0",
   ],
