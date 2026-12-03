@@ -373,6 +373,7 @@ time it has loaded and its table has rendered.
   | Page | The page shows |
   |---|---|
   | `index.html` (`GET /`) | the table's 20 body rows (LIST-01) |
+  | `new.html`, the new page of section 10 (it holds no table) | the heading "New in this release" |
   | any other `.html` file of the build except `canary.html`, at its path | at least one region of a table (A11Y-09) or the alert of RND-05 |
 
   Break that turns it red: a `style` attribute on an element inside the `body` of the list page's `index.html`.
