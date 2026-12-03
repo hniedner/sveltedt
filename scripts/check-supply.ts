@@ -738,10 +738,10 @@ function configFindings(
   findings.push(
     ...otherProblems(files).map(([file, m]) => tagged("SUP-06", file)(m)),
   );
-  // the root's settings, and the consumer's when it has a tracked manifest
+  // the root's settings, and the consumer's when its manifest or settings are tracked
   for (const [id, dir] of PROJECTS) {
-    if (dir && !files.has(`${dir}package.json`)) continue;
     const name = dir + SETTINGS;
+    if (dir && !files.has(`${dir}package.json`) && !files.has(name)) continue;
     const text = files.get(name) ?? "";
     const settings = files.has(name) ? parse(text) : { why: "not tracked" };
     const contents = "why" in settings ? null : settings.document.contents;

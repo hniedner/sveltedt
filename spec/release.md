@@ -296,6 +296,9 @@ install MUST name an exact version.
   | a `postinstall` script in the package manifest | finding (pnpm runs a project's own install hooks) |
   | a `prepare` script in the manifest of a package of the workspace | finding |
   | a `packages` entry with a glob, `packages/*` | finding (its packages' manifests are not known) |
+  | `devEngines.packageManager` pnpm 9.15.9 beside an exact pnpm 12 `packageManager` | finding (pnpm and `pnpm/action-setup` take it first) |
+  | a tracked `pnpm-workspace.yaml` in another folder | finding (an install there reads it) |
+  | a tracked `package.yaml` | finding (a manifest the scan does not read) |
 
   The allow-list is the settings' `allowBuilds`, a block mapping (or `{}`, or missing); each allowed entry carries its
   reason in a comment holding a letter after its value on the same line, or on the line directly above it.
@@ -303,7 +306,9 @@ install MUST name an exact version.
   `strictDepBuilds`, `dangerouslyAllowAllBuilds` (`false` only), `minimumReleaseAge`, `minimumReleaseAgeExclude` and
   `overrides`; any other key is a finding, because it is not read (`packages`, `pmOnFail`, the two release-age keys
   and `overrides` are allowed and not judged here: none lets a dependency's script run). These rules are pnpm 12's,
-  so the package manifest's `packageManager` is an exact pnpm 12. The projects of the workspace (the root and each
+  so the package manifest's `packageManager` is an exact pnpm 12 and it has no `devEngines.packageManager`. A
+  settings file other than this one and the consumer's (SUP-10), and a manifest written as `package.yaml`, `package.yml`
+  or `package.json5`, is a finding. The projects of the workspace (the root and each
   `packages` entry, a literal folder holding a tracked `package.json`) have no install hook (`pnpm:devPreinstall`,
   `preinstall`, `install`, `postinstall`, `preprepare`, `prepare`, `postprepare`): pnpm runs them on every install,
   whatever the allow-list says. A missing or unreadable settings file, or one with a YAML directive (`%YAML`,
@@ -410,9 +415,12 @@ the packages of the reviewed allow-list.
   | every package allowed | finding |
   | an unlisted package with a script only warned about, the install going on | finding |
   | a `postinstall` script in `consumer/package.json` | finding |
+  | the consumer's `packageManager` `pnpm@9.15.9` | finding |
+  | a `packages` entry with a glob in the consumer's settings | finding |
   | the file missing | could not check |
 
-  The statement applies when the repository tracks `consumer/package.json`; without it, it does not apply. The
+  The statement applies when the repository tracks `consumer/package.json` or `consumer/pnpm-workspace.yaml`; with
+  neither, it does not apply. The
   consumer's manifest and its `packages` entries are judged as the root's in SUP-06 (an exact pnpm 12, no install
   hook).
 

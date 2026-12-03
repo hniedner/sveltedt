@@ -329,6 +329,12 @@ const SUP06: [label: string, found: boolean][] = [
   ["a postinstall script in the root manifest", true],
   ["a prepare script in a workspace package's manifest", true],
   ["a packages entry with a glob, packages/*", true],
+  [
+    "devEngines.packageManager pnpm 9.15.9 beside an exact pnpm 12 packageManager",
+    true,
+  ],
+  ["a tracked pnpm-workspace.yaml in another folder", true],
+  ["a tracked package.yaml", true],
 ];
 test("SUP-06: the row table holds the statement's rows and results", () => {
   assert.deepEqual(
@@ -420,6 +426,17 @@ test("SUP-06: a .npmrc and the packageManager are judged even when the settings 
     findings(files, "SUP-06").map((f) => f.file),
     [".npmrc", "package.json"],
   );
+});
+test("SUP-06: a workspace settings file outside the root and consumer/, or a manifest in another format, is a finding", () => {
+  for (const f of [
+    "site/pnpm-workspace.yaml",
+    "pnpm-workspace.yml",
+    "package.yaml",
+    "package.yml",
+    "consumer/package.yaml",
+    "site/package.json5",
+  ])
+    assert.deepEqual(where(withFile(f, ""), "SUP-06"), [`SUP-06 ${f}`], f);
 });
 test("SUP-06: a .npmrc or pnpmfile in any folder is a finding", () => {
   for (const f of [
@@ -528,6 +545,8 @@ const SUP10: [label: string, found: boolean][] = [
     true,
   ],
   ["a postinstall script in consumer/package.json", true],
+  ["the consumer's packageManager pnpm@9.15.9", true],
+  ["a packages entry with a glob in the consumer's settings", true],
 ];
 test("SUP-10: the row table holds the statement's rows and results", () => {
   assert.deepEqual(
@@ -542,7 +561,7 @@ const where = (files: Files, id: string) =>
 const unreadableFiles = (files: Files) =>
   analyse(files).unreadable.map((u) => u.split(":")[0]);
 
-test("SUP-10 applies only when consumer/package.json is tracked: without it nothing is found or flagged, and with it the settings are required", () => {
+test("SUP-10 applies when consumer/package.json or consumer/pnpm-workspace.yaml is tracked: without both nothing is found or flagged", () => {
   const noConsumer = new Map(
     [...BASE].filter(([p]) => !p.startsWith("consumer/")),
   );
@@ -553,6 +572,50 @@ test("SUP-10 applies only when consumer/package.json is tracked: without it noth
     BASE.get(CONSUMER_MANIFEST)!,
   );
   assert.deepEqual(unreadableFiles(withManifest), [CONSUMER_SETTINGS]);
+  // the settings without the manifest: the manifest is a finding, never a silent skip
+  const withSettings = new Map(noConsumer).set(
+    CONSUMER_SETTINGS,
+    CLEAN_SETTINGS,
+  );
+  assert.deepEqual(where(withSettings, "SUP-10"), [
+    `SUP-10 ${CONSUMER_MANIFEST}`,
+  ]);
+});
+test("SUP-10: a consumer packages entry without a tracked manifest is a finding on the consumer's settings", () => {
+  assert.deepEqual(
+    where(
+      withFile(CONSUMER_SETTINGS, `${CLEAN_SETTINGS}packages: [app]\n`),
+      "SUP-10",
+    ),
+    [`SUP-10 ${CONSUMER_SETTINGS}`],
+  );
+});
+test("SUP-06 and SUP-10: a devEngines.packageManager in a project's manifest is a finding, whatever its form", () => {
+  const pm = { packageManager: "pnpm@12.19.0" };
+  for (const devEngines of [
+    { packageManager: { name: "pnpm", version: "9.15.9" } },
+    { packageManager: { name: "pnpm", version: "12.19.0" } },
+    { packageManager: [{ name: "pnpm", version: "9.15.9" }] },
+    "pnpm",
+  ]) {
+    assert.equal(
+      onRoot({ ...pm, devEngines }).length,
+      1,
+      JSON.stringify(devEngines),
+    );
+    assert.deepEqual(
+      where(
+        withFile(CONSUMER_MANIFEST, manifest({ ...pm, devEngines })),
+        "SUP-10",
+      ),
+      [`SUP-10 ${CONSUMER_MANIFEST}`],
+      JSON.stringify(devEngines),
+    );
+  }
+  assert.deepEqual(
+    onRoot({ ...pm, devEngines: { runtime: { name: "node" } } }),
+    [],
+  );
 });
 
 test("SUP-10: a consumer settings file that is missing, not one mapping or holding a YAML directive cannot be checked", () => {
@@ -1034,7 +1097,7 @@ test("a .yaml workflow and an action.yaml are read; other files under .github an
   const r = analyse(files);
   assert.deepEqual(r.unreadable, []);
   assert.deepEqual(r.findings, []);
-  // BASE's eight files and the two extra workflow-side files; the Dependabot file is read now, so it is no longer a decoy
+  // BASE's seven files and the two extra ones
   assert.equal(r.read, 9);
 });
 probe(

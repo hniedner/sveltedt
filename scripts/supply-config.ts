@@ -1,18 +1,19 @@
-// supply-config: SUP-06 and SUP-10 of spec/release.md, the package manager's settings (`pnpm-workspace.yaml` at the root
-// and in `consumer/`), for check-supply.ts. pnpm 12 runs a dependency's install script only when `allowBuilds` allows
-// it or `dangerouslyAllowAllBuilds` is on; `strictDepBuilds` makes an unlisted script fail the install. Those rules
-// are pnpm 12's, so each project's manifest must name an exact pnpm 12 in `packageManager` (an older pnpm ignores
-// them, and pnpm 9 runs every script). The settings may hold only the keys this file reads or knows to be harmless;
-// any other key is a finding, so a setting pnpm adds later (or one such as `permissions`, `include`,
-// `configDependencies` or `pnpmfile`, which bring permissions, settings or hooks from elsewhere) is never an unread
-// pass. A tracked `.npmrc` or pnpmfile anywhere is a finding for the same reason. The projects of a workspace (its
-// folder and each `packages` entry, named literally) may not have install hooks of their own (`preinstall`,
-// `postinstall`, `prepare`, ...), which pnpm runs on every install whatever `allowBuilds` says. `pmOnFail`,
-// `minimumReleaseAge`, `minimumReleaseAgeExclude` and `overrides` are allowed and not judged here: none lets a script
-// run. The consumer's files are SUP-10's and are read only when `consumer/package.json` is tracked. Stated limits:
-// the user's and the runner's global pnpm settings are not read, nor settings by environment (SUP-05 reads those in
-// the workflows), nor the `pnpm` field of a manifest (pnpm 12 no longer reads it: its CHANGELOG, 12.x "Running
-// scripts and commands"), nor a comment that is a reason in form but not in content.
+// supply-config: SUP-06 and SUP-10 of spec/release.md, the package manager's settings (`pnpm-workspace.yaml` at the
+// root and in `consumer/`), for check-supply.ts. pnpm 12 runs a dependency's install script only when `allowBuilds`
+// allows it or `dangerouslyAllowAllBuilds` is on; `strictDepBuilds` makes an unlisted script fail the install. Those
+// rules are pnpm 12's, so each project's manifest must name an exact pnpm 12 in `packageManager` and hold no
+// `devEngines.packageManager`, which pnpm and pnpm/action-setup take first (an older pnpm ignores the rules, and pnpm
+// 9 runs every script). The settings may hold only the keys this file reads or knows to be harmless; any other key is
+// a finding, so a setting pnpm adds later (or one such as `permissions`, `include`, `configDependencies` or
+// `pnpmfile`, which bring permissions, settings or hooks from elsewhere) is never an unread pass. A tracked `.npmrc`,
+// pnpmfile, other workspace file or `package.yaml`/`package.json5` manifest anywhere is a finding for the same reason.
+// The projects of a workspace (its folder and each `packages` entry, a folder holding a tracked manifest) may not
+// have install hooks of their own (`preinstall`, `postinstall`, `prepare`, ...), which pnpm runs on every install
+// whatever `allowBuilds` says. `pmOnFail`, `minimumReleaseAge`, `minimumReleaseAgeExclude` and `overrides` are allowed
+// and not judged here: none lets a script run. The consumer's files are SUP-10's and are read when its manifest or
+// settings are tracked. Stated limits: the user's and the runner's global pnpm settings are not read, nor settings by
+// environment (SUP-05 reads those in the workflows), nor the `pnpm` field of a manifest (pnpm 12 no longer reads it:
+// its CHANGELOG, 12.x "Running scripts and commands"), nor a comment that is a reason in form but not in content.
 import { isMap, isScalar, isSeq } from "yaml";
 import type { Pair, YAMLMap } from "yaml";
 
@@ -22,13 +23,16 @@ export const PROJECTS = [
   ["SUP-06", ""],
   ["SUP-10", "consumer/"],
 ] as const;
-const OTHER_SETTINGS = /(?:^|\/)(?:\.npmrc|\.pnpmfile\.[cm]js)$/;
+/** Settings, hooks or manifests the scan does not read: `.npmrc`, a pnpmfile, a workspace file (outside PROJECTS) and a
+ * manifest in another format, which pnpm reads in place of `package.json`. */
+const OTHER_SETTINGS =
+  /(?:^|\/)(?:\.npmrc|\.pnpmfile\.[cm]js|pnpm-workspace\.ya?ml|package\.ya?ml|package\.json5)$/;
+const isProjectSettings = (f: string): boolean =>
+  PROJECTS.some(([, dir]) => f === dir + SETTINGS);
 const MANIFEST = /(?:^|\/)package\.json$/;
 /** The tracked files SUP-06 and SUP-10 read: the settings, every other settings or hook file, and the manifests. */
 export const isSettingsFile = (f: string): boolean =>
-  PROJECTS.some(([, dir]) => f === dir + SETTINGS) ||
-  OTHER_SETTINGS.test(f) ||
-  MANIFEST.test(f);
+  OTHER_SETTINGS.test(f) || MANIFEST.test(f);
 
 const KEYS = new Set([
   "packages",
@@ -53,8 +57,6 @@ const HOOKS = new Set([
   "prepare",
   "postprepare",
 ]);
-/** A folder path of plain names: no glob, no negation, no `.` or `..` part. */
-const LITERAL_FOLDER = /^(?!.*(?:^|\/)\.\.?(?:\/|$))[\w.@-]+(?:\/[\w.@-]+)*$/;
 /** The text of the line that holds `offset`, from `offset` to its end. */
 const restOfLine = (text: string, offset: number): string =>
   text.slice(offset, (text.indexOf("\n", offset) + 1 || text.length + 1) - 1);
@@ -116,21 +118,21 @@ export function settingsProblems(top: YAMLMap, text: string): string[] {
 }
 
 /** A manifest's parsed JSON as a record, or null when it cannot be read as one. */
+const isRecord = (x: unknown): x is Record<string, unknown> =>
+  typeof x === "object" && x !== null && !Array.isArray(x);
 function record(text: string | undefined): Record<string, unknown> | null {
   try {
     const m = JSON.parse(text ?? "") as unknown;
-    return typeof m === "object" && m !== null && !Array.isArray(m)
-      ? (m as Record<string, unknown>)
-      : null;
+    return isRecord(m) ? m : null;
   } catch {
     return null;
   }
 }
 
-/** SUP-06: every tracked `.npmrc` or pnpmfile, as [file, message]. */
+/** SUP-06: every tracked file of OTHER_SETTINGS, as [file, message]. */
 export const otherProblems = (files: Map<string, string>): [string, string][] =>
   [...files.keys()]
-    .filter((f) => OTHER_SETTINGS.test(f))
+    .filter((f) => OTHER_SETTINGS.test(f) && !isProjectSettings(f))
     .map((f) => [
       f,
       "settings or hooks outside the settings file, which the scan does not read",
@@ -172,6 +174,16 @@ export function projectProblems(
       root,
       `packageManager ${JSON.stringify(m.packageManager)} is not an exact pnpm 12, whose build rules the scan reads`,
     ]);
+  // pnpm and pnpm/action-setup take devEngines.packageManager before packageManager: it could pick an older pnpm
+  if (
+    m &&
+    m.devEngines !== undefined &&
+    (!isRecord(m.devEngines) || "packageManager" in m.devEngines)
+  )
+    found.push([
+      root,
+      "devEngines.packageManager may pick a pnpm other than packageManager",
+    ]);
   const projects = [root];
   const packages = top?.get("packages", true);
   const list: unknown =
@@ -181,12 +193,8 @@ export function projectProblems(
   else
     for (const p of list as unknown[]) {
       const manifest = `${dir}${String(p)}/package.json`;
-      if (
-        typeof p === "string" &&
-        LITERAL_FOLDER.test(p) &&
-        files.has(manifest)
-      )
-        projects.push(manifest);
+      // a glob, a negation or a `./` path never names a tracked file, so only a literal folder passes
+      if (typeof p === "string" && files.has(manifest)) projects.push(manifest);
       else
         found.push([
           dir + SETTINGS,
@@ -335,6 +343,22 @@ export const SUP06: [string, boolean, Record<string, string>][] = [
     true,
     plain("allowBuilds: {}\nstrictDepBuilds: true\npackages: ['packages/*']\n"),
   ],
+  [
+    "devEngines.packageManager pnpm 9.15.9 beside an exact pnpm 12 packageManager",
+    true,
+    {
+      "package.json": JSON.stringify({
+        packageManager: "pnpm@12.19.0",
+        devEngines: { packageManager: { name: "pnpm", version: "9.15.9" } },
+      }),
+    },
+  ],
+  [
+    "a tracked pnpm-workspace.yaml in another folder",
+    true,
+    { "tools/pnpm-workspace.yaml": "allowBuilds: {}\nstrictDepBuilds: true\n" },
+  ],
+  ["a tracked package.yaml", true, { "tools/package.yaml": "name: x\n" }],
 ];
 /** A consumer project whose settings are `text`: SUP-10's rows plant one, so they apply in a repository without one. */
 const consumer = (text: string) => ({
@@ -374,5 +398,20 @@ export const SUP10: [string, boolean, Record<string, string>][] = [
         scripts: { postinstall: "node install.js" },
       }),
     },
+  ],
+  [
+    "the consumer's packageManager pnpm@9.15.9",
+    true,
+    {
+      ...consumer("allowBuilds: {}\nstrictDepBuilds: true\n"),
+      "consumer/package.json": JSON.stringify({
+        packageManager: "pnpm@9.15.9",
+      }),
+    },
+  ],
+  [
+    "a packages entry with a glob in the consumer's settings",
+    true,
+    consumer("allowBuilds: {}\nstrictDepBuilds: true\npackages: ['app/*']\n"),
   ],
 ];
