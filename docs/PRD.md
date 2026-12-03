@@ -63,15 +63,22 @@
   SvelteKit 3 accepts and above every Svelte advisory known that day (#304).
   Amended by the owner on 2026-12-03 at about 11:45 PST ("follow the advise from the advisor unless you recommend
   against it"): PRD-S7 step (3) sets the trusted publisher's environment name to `npm` (#171 security review, #164).
+  Amended by the owner on 2026-12-03 ("given the we have zero response from the npmjs team - lets abandon
+  @hniedner/sveltedt and use @cooding_doc/sveltedt" [sic: the account is `coding_doc`]): the npm package is
+  `@coding_doc/sveltedt`, in the user scope of the npm account `coding_doc`, which publishes it (#364). With it, from
+  #364's security review and for the owner's reading of the diff: PRD-S7 step (1) turns on "disallow tokens" on the
+  new package right after its hand publish, instead of at step (5), and closes the old package to token publishing.
   Order: PRD (approved) -> spec -> plan -> tests -> code. Order of work (owner): first perfect SvelteDT with its test
   site, only then move on; the first app starts on 1.0.
 - **Date:** 2026-11-17.
 - **Priority (owner, binding):** quality over speed: architecture and engineering quality, accessibility,
   correctness, a clean public interface, documentation. Effort is reported, never a reason to cut scope.
-- **Settled (owner):** licence MIT, "Copyright (c) 2026 R. Hannes Niedner"; npm package `@hniedner/sveltedt` (npm
-  refuses the bare name `sveltedt` as too similar to `svelte`, MEASURED 2026-11-17; the bare name is the one the owner
-  wants and asks npm support for later; if granted, it is published and the scoped package deprecated with a pointer;
-  repo and brand are unchanged);
+- **Settled (owner):** licence MIT, "Copyright (c) 2026 R. Hannes Niedner"; npm package `@coding_doc/sveltedt`
+  (owner, 2026-12-03; it replaces `@hniedner/sveltedt`: npm support has not answered whether `coding_doc` may keep
+  publishing under the scope `@hniedner`; npm refuses the bare name `sveltedt` as too similar to `svelte`, MEASURED
+  2026-11-17; the bare name is the one the owner wants and asked npm support for on 2026-11-23, unanswered on
+  2026-12-03; if granted, it is published and the scoped package deprecated with a pointer; repo and brand are
+  unchanged);
   repo `hniedner/sveltedt` (public, under a personal account: GitHub-hosted standard runners are free for public repos
   and draw on no organisation's minutes); CI on: GitHub Actions in full and every Dependabot option; releases through a
   CI workflow with npm provenance (PRD-S7 gives the one-time first-publish order and the break-glass).
@@ -849,8 +856,15 @@ Behaviour under Trusted Types enforcement is measured, then claimed or documente
 
 Publishing, in this order (npm facts READ, docs.npmjs.com trusted publishers, 2026-11-17).
 
-(1) DONE 2026-11-17: the owner published the placeholder `@hniedner/sveltedt@0.0.0` by hand (MEASURED by `npm view`: on
-`latest`, Apache-2.0, maintainer `hniedner`). It stays on `latest` until the first real release replaces it.
+(1) The owner publishes the placeholder `@coding_doc/sveltedt@0.0.0` by hand from the account `coding_doc`, with
+`--access public` (a scoped package is otherwise restricted): a trusted publisher is configured in the settings of a
+package that exists (READ, docs.npmjs.com trusted-publishers, 2026-12-03). It stays on `latest` until the first real
+release replaces it. Right after, on that package, the owner turns on "Require two-factor authentication and disallow
+tokens" and revokes any token of `coding_doc`: trusted publishers "will continue to work normally, as they use OIDC
+tokens" (READ, same page). From `coding_doc`, a maintainer of it, the owner deprecates every version of the earlier
+placeholder `@hniedner/sveltedt` (`0.0.0-stage` and `0.0.0`, published by hand on 2026-11-17, MEASURED by `npm
+view`) with a message that points to `@coding_doc/sveltedt`, and turns on the same setting there, so nobody can publish
+to it with a token.
 
 (2) The release workflow is merged: GitHub-hosted runner, npm CLI 11.5.1+, Node 22.14.0+, `repository.url` matching the
 repo exactly, the workflow file name recorded exactly (both case-sensitive).
@@ -873,12 +887,12 @@ that declares the `npm` environment, so that run would publish past both.
 (4) Within 2 days the workflow publishes the rehearsal `0.1.0-rehearsal.0` under the dist-tag `rehearsal`; that first
 publish validates and binds the configuration, which otherwise expires, cannot be edited, and must be deleted and
 recreated. The rehearsal is a prerelease, not a release: it proves the publishing path only,
-`npm install @hniedner/sveltedt` never selects it, so the release duties (A5 protocol, G1 release coverage, criteria of
+`npm install @coding_doc/sveltedt` never selects it, so the release duties (A5 protocol, G1 release coverage, criteria of
 section 6) do not apply to it.
 
-(5) The owner turns on "Require two-factor authentication and disallow tokens" and revokes any token. From then on every
-release, except a break-glass, is published only by the release workflow, with provenance (automatic for a public repo
-and package).
+(5) The owner checks that "Require two-factor authentication and disallow tokens" is still on (set in step (1)) and that
+no token exists. From then on every release, except a break-glass, is published only by the release workflow, with
+provenance (automatic for a public repo and package).
 
 **Releases are automatic (owner, 2026-11-17, amending REV 7):** after CI has passed on a push to `main`, the release
 workflow works out the next version from the conventional commit messages, creates the version tag `v<version>` and the

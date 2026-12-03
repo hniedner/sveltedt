@@ -1,6 +1,9 @@
 <script lang="ts">
-  import { DataTable, Pagination } from "@hniedner/sveltedt";
-  import type { DataTableColumn, DataTableSortEntry } from "@hniedner/sveltedt";
+  import { DataTable, Pagination } from "@coding_doc/sveltedt";
+  import type {
+    DataTableColumn,
+    DataTableSortEntry,
+  } from "@coding_doc/sveltedt";
   import { orders } from "../lib/orders.ts";
   import type { Order } from "../lib/orders.ts";
 

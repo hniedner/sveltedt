@@ -35,7 +35,7 @@ const REPO: Repo = {
   notice: Buffer.from("Notices\n"),
 };
 const MANIFEST = {
-  name: "@hniedner/sveltedt",
+  name: "@coding_doc/sveltedt",
   type: "module",
   repository: {
     type: "git",

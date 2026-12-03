@@ -4,7 +4,7 @@
     type DataTableColumn,
     type DataTableSortEntry,
     type DataTableStatus,
-  } from "@hniedner/sveltedt";
+  } from "@coding_doc/sveltedt";
 
   // The page of the real-browser sort tests: three sortable columns over synthetic rows. It never sorts: a test
   // passes the consumer's steps (sort, rows, status, busy) through window.__table and reads every onsort call from

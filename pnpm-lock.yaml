@@ -133,7 +133,7 @@ importers:
 
   site:
     dependencies:
-      '@hniedner/sveltedt':
+      '@coding_doc/sveltedt':
         specifier: workspace:*
         version: link:..
 

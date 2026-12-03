@@ -1,7 +1,7 @@
 <script lang="ts">
-  import { DataTable, Pagination } from "@hniedner/sveltedt";
-  import type { DataTableColumn } from "@hniedner/sveltedt";
-  import { createConnection } from "@hniedner/sveltedt/connection";
+  import { DataTable, Pagination } from "@coding_doc/sveltedt";
+  import type { DataTableColumn } from "@coding_doc/sveltedt";
+  import { createConnection } from "@coding_doc/sveltedt/connection";
   import type { Order } from "../../lib/orders.ts";
 
   const columns: DataTableColumn<Order>[] = [

@@ -177,7 +177,7 @@ first one.
 **A matrix only where it proves something.**
 - Browser engines: method §2 requires Chromium, Firefox and WebKit for real-browser tests.
 - Rust release targets: each prebuilt package (method §7) is built and tested on its own OS and architecture.
-- `@hniedner/sveltedt`'s Svelte peer range: its lowest and highest allowed Svelte versions, because the range is a public
+- `@coding_doc/sveltedt`'s Svelte peer range: its lowest and highest allowed Svelte versions, because the range is a public
   promise *(inferred)*.
 - Nothing else. The server pins one Python (3.14, method §8) and the build pins one Node LTS, so a runtime-version
   matrix would test versions nobody runs. No OS matrix for JS or Python: the engines are the variable, and the server
@@ -225,7 +225,7 @@ gate, and uploads the package; the mutation run (G8) is started by hand before t
 `publish` runs in the environment `npm`, whose required reviewer is the owner (method §1: the owner decides
 releases); required reviewers are
 available on public repos on every plan *(fetched, environments)*.
-- npm, `@hniedner/sveltedt`: trusted publishing over OIDC; npm CLI 11.5.1+ and Node 22.14.0+; GitHub-hosted runner; the
+- npm, `@coding_doc/sveltedt`: trusted publishing over OIDC; npm CLI 11.5.1+ and Node 22.14.0+; GitHub-hosted runner; the
   workflow file name entered exactly; provenance is generated automatically for a public package from a public repo
   *(fetched, npm-tp; npm-prov)*. Afterwards the package is set to "Require two-factor authentication and disallow
   tokens". A new trusted publisher must publish within 2 days or it expires *(fetched, npm-tp)*.
