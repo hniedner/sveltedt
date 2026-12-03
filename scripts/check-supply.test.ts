@@ -1,4 +1,4 @@
-// Tests for check-supply.ts (SUP-01 to SUP-03, SUP-05, SUP-06 and SUP-08). analyse() is a pure function of a map of paths to text, so the forms
+// Tests for check-supply.ts (SUP-01 to SUP-03, SUP-05, SUP-06, SUP-08 and SUP-10). analyse() is a pure function of a map of paths to text, so the forms
 // are called directly; the step's exit codes are run through check() on fixture git repositories. The messages are not
 // asserted (wording is the script's); the id, the file and the exit code are.
 import assert from "node:assert/strict";
@@ -57,8 +57,19 @@ const job = (permissions?: unknown, steps: object[] = [{ uses: PINNED }]) => ({
 /** Every file read is clean, and every job-level write scope sits where the SUP-03 table allows it. */
 const SETTINGS = "pnpm-workspace.yaml";
 const CLEAN_SETTINGS = "allowBuilds: {}\nstrictDepBuilds: true\n";
+const CONSUMER_SETTINGS = "consumer/pnpm-workspace.yaml";
+const CONSUMER_MANIFEST = "consumer/package.json";
 const BASE: Files = new Map([
   [SETTINGS, CLEAN_SETTINGS],
+  // the consumer project: its own manifest (SUP-10: an exact pnpm 12, no install hook) and its own settings
+  [
+    CONSUMER_MANIFEST,
+    JSON.stringify({
+      scripts: { build: "true" },
+      packageManager: "pnpm@12.19.0",
+    }),
+  ],
+  [CONSUMER_SETTINGS, CLEAN_SETTINGS],
   [
     `${WF}/ci.yml`,
     doc({
@@ -113,11 +124,11 @@ const CI = { static: job({ contents: "read" }) };
 const findings = (files: Files, id?: string) =>
   analyse(files).findings.filter((f) => id === undefined || f.id === id);
 
-test("the clean base reads its five workflows and the settings, and has no finding", () => {
+test("the clean base reads its five workflows and both settings files, and has no finding", () => {
   const r = analyse(BASE);
   assert.deepEqual(r.findings, []);
   assert.deepEqual(r.unreadable, []);
-  assert.equal(r.read, 6);
+  assert.equal(r.read, 7);
 });
 
 // ---- the canary tables: the statements' rows and results, typed by hand from spec/release.md
@@ -315,6 +326,15 @@ const SUP06: [label: string, found: boolean][] = [
   ["a tracked .npmrc in any folder", true],
   ["a tracked .pnpmfile.cjs at the root", true],
   ["packageManager pnpm@9.15.9", true],
+  ["a postinstall script in the root manifest", true],
+  ["a prepare script in a workspace package's manifest", true],
+  ["a packages entry with a glob, packages/*", true],
+  [
+    "devEngines.packageManager pnpm 9.15.9 beside an exact pnpm 12 packageManager",
+    true,
+  ],
+  ["a tracked pnpm-workspace.yaml in another folder", true],
+  ["a tracked package.yaml", true],
 ];
 test("SUP-06: the row table holds the statement's rows and results", () => {
   assert.deepEqual(
@@ -372,12 +392,16 @@ test("SUP-06: the allow-list and the strict setting must have their safe form", 
     "strictDepBuilds: true\nallowBuilds: {}\ndangerously-allow-all-builds: true\n",
   ])
     assert.ok(settings(bad) >= 1, bad);
-  // every allowed key
+  // every allowed key, with a workspace package that has a manifest and no install hook
   const all =
     "pmOnFail: ignore\npackages: [site]\nallowBuilds: {}\nstrictDepBuilds: true\n" +
     "dangerouslyAllowAllBuilds: false\nminimumReleaseAge: 4320\n" +
     "minimumReleaseAgeExclude: [x]\noverrides: {a: 1.0.0}\n";
-  assert.deepEqual(findings(withFile(SETTINGS, all), "SUP-06"), []);
+  const site = withFile(SETTINGS, all).set(
+    "site/package.json",
+    JSON.stringify({ scripts: { build: "vite build" } }),
+  );
+  assert.deepEqual(findings(site, "SUP-06"), []);
   assert.equal(settings("strictDepBuilds: true\n"), 0, "allowBuilds missing");
 });
 test("SUP-06: a settings file that is not one mapping cannot be checked", () => {
@@ -402,6 +426,17 @@ test("SUP-06: a .npmrc and the packageManager are judged even when the settings 
     findings(files, "SUP-06").map((f) => f.file),
     [".npmrc", "package.json"],
   );
+});
+test("SUP-06: a workspace settings file outside the root and consumer/, or a manifest in another format, is a finding", () => {
+  for (const f of [
+    "site/pnpm-workspace.yaml",
+    "pnpm-workspace.yml",
+    "package.yaml",
+    "package.yml",
+    "consumer/package.yaml",
+    "site/package.json5",
+  ])
+    assert.deepEqual(where(withFile(f, ""), "SUP-06"), [`SUP-06 ${f}`], f);
 });
 test("SUP-06: a .npmrc or pnpmfile in any folder is a finding", () => {
   for (const f of [
@@ -435,6 +470,233 @@ test("SUP-06: the root manifest must name an exact pnpm 12", () => {
     true,
   );
 });
+test("SUP-06: every install hook of a project is a finding; other scripts are not", () => {
+  for (const hook of [
+    "pnpm:devPreinstall",
+    "preinstall",
+    "install",
+    "postinstall",
+    "preprepare",
+    "prepare",
+    "postprepare",
+  ])
+    assert.equal(
+      onRoot({
+        packageManager: "pnpm@12.19.0",
+        scripts: { [hook]: "node x.js" },
+      }).length,
+      1,
+      hook,
+    );
+  assert.equal(
+    onRoot({ packageManager: "pnpm@12.19.0", scripts: ["postinstall"] }).length,
+    1,
+    "scripts not a mapping",
+  );
+  assert.deepEqual(
+    onRoot({
+      packageManager: "pnpm@12.19.0",
+      scripts: { build: "x", install2: "y" },
+    }),
+    [],
+  );
+});
+test("SUP-06: a packages entry must be a literal folder holding a tracked manifest, whose hooks are read", () => {
+  const ws = (packages: string, extra: [string, string][] = []) =>
+    findings(
+      new Map([
+        ...withFile(SETTINGS, `${CLEAN_SETTINGS}packages: ${packages}\n`),
+        ...extra,
+      ]),
+      "SUP-06",
+    );
+  const member: [string, string] = ["app/package.json", manifest({})];
+  assert.deepEqual(ws("[app]", [member]), []);
+  for (const bad of [
+    "[app]",
+    "['app/*']",
+    "['**']",
+    "['../app']",
+    "['./app']",
+    "['!app']",
+    "[1]",
+    "app",
+  ])
+    assert.equal(ws(bad, bad === "[app]" ? [] : [member]).length, 1, bad);
+  assert.equal(
+    ws("[app]", [
+      ["app/package.json", manifest({ scripts: { postinstall: "x" } })],
+    ]).length,
+    1,
+  );
+  assert.equal(ws("[app]", [["app/package.json", "not json"]]).length, 1);
+});
+// ---- SUP-10: the spec rows' labels and results (the first cell, backticks removed), then the rules the rows leave out
+// the SUP-10 row "the file missing" is could not check, tested below through analyse and check, not a canary row
+const SUP10: [label: string, found: boolean][] = [
+  [
+    "esbuild refused (set to false), and an unlisted package with a script fails the install",
+    false,
+  ],
+  ["esbuild allowed with no reason", true],
+  ["every package allowed", true],
+  [
+    "an unlisted package with a script only warned about, the install going on",
+    true,
+  ],
+  ["a postinstall script in consumer/package.json", true],
+  ["the consumer's packageManager pnpm@9.15.9", true],
+  ["a packages entry with a glob in the consumer's settings", true],
+];
+test("SUP-10: the row table holds the statement's rows and results", () => {
+  assert.deepEqual(
+    table("SUP-10"),
+    SUP10.map(([label, found]) => ["SUP-10", label, found]),
+  );
+});
+
+/** The ids and files of the findings of `id`, to assert where the finding lands as well as that it exists. */
+const where = (files: Files, id: string) =>
+  findings(files, id).map((f) => `${f.id} ${f.file}`);
+const unreadableFiles = (files: Files) =>
+  analyse(files).unreadable.map((u) => u.split(":")[0]);
+
+test("SUP-10 applies when consumer/package.json or consumer/pnpm-workspace.yaml is tracked: without both nothing is found or flagged", () => {
+  const noConsumer = new Map(
+    [...BASE].filter(([p]) => !p.startsWith("consumer/")),
+  );
+  assert.deepEqual(findings(noConsumer, "SUP-10"), []);
+  assert.deepEqual(analyse(noConsumer).unreadable, []);
+  const withManifest = new Map(noConsumer).set(
+    CONSUMER_MANIFEST,
+    BASE.get(CONSUMER_MANIFEST)!,
+  );
+  assert.deepEqual(unreadableFiles(withManifest), [CONSUMER_SETTINGS]);
+  // the settings without the manifest: the manifest is a finding, never a silent skip
+  const withSettings = new Map(noConsumer).set(
+    CONSUMER_SETTINGS,
+    CLEAN_SETTINGS,
+  );
+  assert.deepEqual(where(withSettings, "SUP-10"), [
+    `SUP-10 ${CONSUMER_MANIFEST}`,
+  ]);
+});
+test("SUP-10: a consumer packages entry without a tracked manifest is a finding on the consumer's settings", () => {
+  assert.deepEqual(
+    where(
+      withFile(CONSUMER_SETTINGS, `${CLEAN_SETTINGS}packages: [app]\n`),
+      "SUP-10",
+    ),
+    [`SUP-10 ${CONSUMER_SETTINGS}`],
+  );
+});
+test("SUP-06 and SUP-10: a devEngines.packageManager in a project's manifest is a finding, whatever its form", () => {
+  const pm = { packageManager: "pnpm@12.19.0" };
+  for (const devEngines of [
+    { packageManager: { name: "pnpm", version: "9.15.9" } },
+    { packageManager: { name: "pnpm", version: "12.19.0" } },
+    { packageManager: [{ name: "pnpm", version: "9.15.9" }] },
+    "pnpm",
+  ]) {
+    assert.equal(
+      onRoot({ ...pm, devEngines }).length,
+      1,
+      JSON.stringify(devEngines),
+    );
+    assert.deepEqual(
+      where(
+        withFile(CONSUMER_MANIFEST, manifest({ ...pm, devEngines })),
+        "SUP-10",
+      ),
+      [`SUP-10 ${CONSUMER_MANIFEST}`],
+      JSON.stringify(devEngines),
+    );
+  }
+  assert.deepEqual(
+    onRoot({ ...pm, devEngines: { runtime: { name: "node" } } }),
+    [],
+  );
+});
+
+test("SUP-10: a consumer settings file that is missing, not one mapping or holding a YAML directive cannot be checked", () => {
+  assert.deepEqual(
+    unreadableFiles(
+      new Map([...BASE].filter(([p]) => p !== CONSUMER_SETTINGS)),
+    ),
+    [CONSUMER_SETTINGS],
+    "missing",
+  );
+  for (const text of ["%YAML 1.1\n---\nallowBuilds: {}\n", "[a, b]\n"])
+    assert.deepEqual(
+      unreadableFiles(withFile(CONSUMER_SETTINGS, text)),
+      [CONSUMER_SETTINGS],
+      text,
+    );
+});
+test("SUP-10: the consumer's settings are judged as SUP-06 judges the root's, under the id SUP-10 and the consumer's file", () => {
+  const consumer = (text: string) =>
+    where(withFile(CONSUMER_SETTINGS, text), "SUP-10");
+  assert.deepEqual(consumer(CLEAN_SETTINGS), []);
+  for (const bad of [
+    "allowBuilds: {}\n", // strictDepBuilds not written
+    "strictDepBuilds: true\nallowBuilds:\n  esbuild: true\n", // no reason
+    "strictDepBuilds: true\ndangerouslyAllowAllBuilds: true\n",
+    "strictDepBuilds: true\nallowBuilds: {}\nhoistPattern: ['*']\n", // a key not read
+    "strictDepBuilds: true\nallowBuilds: {}\npackages: ['app/*']\n", // a glob
+  ])
+    assert.deepEqual(consumer(bad), [`SUP-10 ${CONSUMER_SETTINGS}`], bad);
+  // an allowed entry with its reason beside it passes
+  assert.deepEqual(
+    consumer(
+      "strictDepBuilds: true\nallowBuilds:\n  esbuild: true # its script must run beside it\n",
+    ),
+    [],
+  );
+});
+test("SUP-10: the rules do not cross: the root's settings are SUP-06 only, the consumer's are SUP-10 only", () => {
+  const badRoot = withFile(SETTINGS, "allowBuilds: {}\n");
+  assert.equal(findings(badRoot, "SUP-06").length, 1);
+  assert.deepEqual(findings(badRoot, "SUP-10"), []);
+  const badConsumer = withFile(CONSUMER_SETTINGS, "allowBuilds: {}\n");
+  assert.equal(findings(badConsumer, "SUP-10").length, 1);
+  assert.deepEqual(findings(badConsumer, "SUP-06"), []);
+});
+test("SUP-10: the consumer's manifest names an exact pnpm 12 and has no install hook, as the root's does", () => {
+  const onConsumer = (o: object) =>
+    where(withFile(CONSUMER_MANIFEST, manifest(o)), "SUP-10");
+  assert.deepEqual(onConsumer({ packageManager: "pnpm@12.0.0" }), []);
+  for (const pm of [undefined, "pnpm@9.15.9", "pnpm@12", "npm@12.0.0"])
+    assert.deepEqual(
+      onConsumer({ packageManager: pm }),
+      [`SUP-10 ${CONSUMER_MANIFEST}`],
+      String(pm),
+    );
+  for (const hook of ["prepare", "preinstall", "install", "postinstall"])
+    assert.deepEqual(
+      onConsumer({
+        packageManager: "pnpm@12.19.0",
+        scripts: { [hook]: "node x.js" },
+      }),
+      [`SUP-10 ${CONSUMER_MANIFEST}`],
+      hook,
+    );
+  assert.deepEqual(
+    onConsumer({ packageManager: "pnpm@12.19.0", scripts: { build: "x" } }),
+    [],
+  );
+});
+test("SUP-10: a package of the consumer's own workspace is read for install hooks, relative to the consumer's folder", () => {
+  const files = (scripts: object) =>
+    withFile(CONSUMER_SETTINGS, `${CLEAN_SETTINGS}packages: [app]\n`).set(
+      "consumer/app/package.json",
+      manifest({ scripts }),
+    );
+  assert.deepEqual(where(files({ build: "x" }), "SUP-10"), []);
+  assert.deepEqual(where(files({ postinstall: "x" }), "SUP-10"), [
+    "SUP-10 consumer/app/package.json",
+  ]);
+});
+
 test("unreadable: a YAML directive makes a file could not check (a %YAML 1.1 reads yes as true)", () => {
   for (const [file, text] of [
     [SETTINGS, "%YAML 1.1\n---\nstrictDepBuilds: yes\nallowBuilds: {}\n"],
@@ -835,7 +1097,8 @@ test("a .yaml workflow and an action.yaml are read; other files under .github an
   const r = analyse(files);
   assert.deepEqual(r.unreadable, []);
   assert.deepEqual(r.findings, []);
-  assert.equal(r.read, 8);
+  // BASE's seven files and the two extra ones
+  assert.equal(r.read, 9);
 });
 probe(
   "SUP-01",
@@ -1356,7 +1619,7 @@ const MISSES: Row<Files> = {
 test("check: a clean repository passes with every row found, and says how many files it read", () => {
   const r = check(fixture(BASE));
   assert.equal(r.code, 0, r.details.join("\n"));
-  assert.match(r.summary, /^6 file\(s\) read, 5 of them workflows/);
+  assert.match(r.summary, /^7 file\(s\) read, 5 of them workflows/);
 });
 test("check: a repository without the package manager's settings cannot be checked, and the file is named", () => {
   const r = check(fixture(new Map([...BASE].filter(([p]) => p !== SETTINGS))));
@@ -1372,6 +1635,19 @@ test("check: a tracked .npmrc is read and is a finding naming SUP-06", () => {
   const r = check(fixture(withFile(".npmrc", "ignore-scripts=false\n")));
   assert.equal(r.code, 1);
   assert.match(r.details.join("\n"), /SUP-06 \.npmrc/);
+});
+test("check: a consumer settings finding names SUP-10 and its file; a missing consumer settings file cannot be checked", () => {
+  const bad = check(fixture(withFile(CONSUMER_SETTINGS, "allowBuilds: {}\n")));
+  assert.equal(bad.code, 1);
+  assert.match(bad.details.join("\n"), /SUP-10 consumer\/pnpm-workspace\.yaml/);
+  const gone = check(
+    fixture(new Map([...BASE].filter(([p]) => p !== CONSUMER_SETTINGS))),
+  );
+  assert.equal(gone.code, 3);
+  assert.match(
+    [gone.summary, ...gone.details].join("\n"),
+    /consumer\/pnpm-workspace\.yaml/,
+  );
 });
 test("check: a repository without a workflow cannot be checked", () => {
   const r = check(fixture(new Map([["README.md", "x"]])));
@@ -1470,7 +1746,7 @@ test("check: the script run from the command line exits 1 on a finding and 0 whe
 });
 
 // ---- the repository's own files
-test("SUP-01 to SUP-03, SUP-05, SUP-06 and SUP-08: the repository's own workflows and actions pass", () => {
+test("SUP-01 to SUP-03, SUP-05, SUP-06, SUP-08 and SUP-10: the repository's own workflows and actions pass", () => {
   const r = check(join(HERE, ".."));
   assert.equal(r.code, 0, [r.summary, ...r.details].join("\n"));
 });

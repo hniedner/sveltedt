@@ -15,9 +15,9 @@
   (or an example table: the test runs every row), the reason, the test layer and a `Traces:` line naming the
   requirements of `docs/PRD.md` it serves. It says what happens, never how. Each test carries its statement's id.
 - **Before its test.** A statement may land before the test that proves it; what an untested statement blocks is
-  the method's rule (section 2, step 7). SUP-01 to SUP-06 and SUP-08 are checked by the gate (steps `supply` and
-  `dependencies`); SUP-03's rows for the release workflow's jobs hold from the start and are first exercised when
-  `release.yml` exists. The other checks of this part are built in a later step.
+  the method's rule (section 2, step 7). SUP-01 to SUP-06, SUP-08 and SUP-10 are checked by the gate
+  (steps `supply` and `dependencies`); SUP-03's rows for the release workflow's jobs hold from the start and are first
+  exercised when `release.yml` exists. The other checks of this part are built in a later step.
 - **Test layers.**
   - **static check**: a scan of the repository's files, run in the gate, behind a wrapper that must find a planted
     canary. Each scan reports how many files it read; when it reads none, or a file it needs is missing, it reports
@@ -293,6 +293,12 @@ install MUST name an exact version.
   | an allowed entry whose line above is that entry commented out, `# esbuild: true` | finding |
   | a tracked `.npmrc` in any folder, or a `.pnpmfile.cjs` | finding |
   | the package manifest's `packageManager` `pnpm@9.15.9` | finding (an older pnpm ignores these settings) |
+  | a `postinstall` script in the package manifest | finding (pnpm runs a project's own install hooks) |
+  | a `prepare` script in the manifest of a package of the workspace | finding |
+  | a `packages` entry with a glob, `packages/*` | finding (its packages' manifests are not known) |
+  | `devEngines.packageManager` pnpm 9.15.9 beside an exact pnpm 12 `packageManager` | finding (pnpm and `pnpm/action-setup` take it first) |
+  | a tracked `pnpm-workspace.yaml` in another folder | finding (an install there reads it) |
+  | a tracked `package.yaml` | finding (a manifest the scan does not read) |
 
   The allow-list is the settings' `allowBuilds`, a block mapping (or `{}`, or missing); each allowed entry carries its
   reason in a comment holding a letter after its value on the same line, or on the line directly above it.
@@ -300,10 +306,14 @@ install MUST name an exact version.
   `strictDepBuilds`, `dangerouslyAllowAllBuilds` (`false` only), `minimumReleaseAge`, `minimumReleaseAgeExclude` and
   `overrides`; any other key is a finding, because it is not read (`packages`, `pmOnFail`, the two release-age keys
   and `overrides` are allowed and not judged here: none lets a dependency's script run). These rules are pnpm 12's,
-  so the package manifest's `packageManager` is an exact pnpm 12. A missing or unreadable settings file, or one with
-  a YAML directive (`%YAML`, `%TAG`; so is every file this part's scans read), is "could not check". Stated limits: the user's and the runner's global
-  settings, a manifest's `pnpm` field (pnpm 12 does not read it), whether a reason says why, and a project's own
-  install hooks (`postinstall`, `prepare`), read in a later step.
+  so the package manifest's `packageManager` is an exact pnpm 12 and it has no `devEngines.packageManager`. A
+  settings file other than this one and the consumer's (SUP-10), and a manifest written as `package.yaml`, `package.yml`
+  or `package.json5`, is a finding. The projects of the workspace (the root and each
+  `packages` entry, a literal folder holding a tracked `package.json`) have no install hook (`pnpm:devPreinstall`,
+  `preinstall`, `install`, `postinstall`, `preprepare`, `prepare`, `postprepare`): pnpm runs them on every install,
+  whatever the allow-list says. A missing or unreadable settings file, or one with a YAML directive (`%YAML`,
+  `%TAG`; so is every file this part's scans read), is "could not check". Stated limits: the user's and the runner's
+  global settings, a manifest's `pnpm` field (pnpm 12 does not read it), and whether a reason says why.
 - Reason: an install script runs with the developer's and the runner's rights before any test or review.
 - Layer: static check.
 - Traces: PRD-S5.
@@ -404,7 +414,15 @@ the packages of the reviewed allow-list.
   | `esbuild` allowed with no reason | finding |
   | every package allowed | finding |
   | an unlisted package with a script only warned about, the install going on | finding |
+  | a `postinstall` script in `consumer/package.json` | finding |
+  | the consumer's `packageManager` `pnpm@9.15.9` | finding |
+  | a `packages` entry with a glob in the consumer's settings | finding |
   | the file missing | could not check |
+
+  The statement applies when the repository tracks `consumer/package.json` or `consumer/pnpm-workspace.yaml`; with
+  neither, it does not apply. The
+  consumer's manifest and its `packages` entries are judged as the root's in SUP-06 (an exact pnpm 12, no install
+  hook).
 
   Break that turns it red: `esbuild: true` with no reason in the consumer's settings.
 - Reason: with settings like the root's (no build allowed, unlisted builds failing) the consumer's install refuses
