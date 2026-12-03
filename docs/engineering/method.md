@@ -134,8 +134,8 @@ refusing.
 - **Example: SvelteDT**, the table component. Its repo is `sveltedt`; its npm package is `@hniedner/sveltedt`,
   because npm refused the bare name as too similar to an existing package.
 - **Versions follow semver.** `0.x` while the interface settles, `1.0.0` once the application ships on it. A breaking
-  change is a major version with an upgrade note. The changelog is generated from commit messages, and each release
-  is a tag.
+  change is a major version with an upgrade note. Each release is a tag; its notes open with a written summary
+  (PRD-S7), followed by the list generated from commit messages.
 - **During development** the application uses a local checkout of the component:
   - pnpm `workspace:` *(fetched, pnpm.io)*;
   - for a Python server, a uv editable path source *(fetched, docs.astral.sh)*;

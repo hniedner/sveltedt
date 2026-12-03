@@ -894,7 +894,7 @@ runs only `npm publish` (with `--tag` for a prerelease) and moves no dist-tag. T
 **Release notes (owner, 2026-11-25):** every release's notes open with a written summary: what changed for adopters,
 the upgrade impact (breaking or not, and the steps an adopter takes), and the fixed vulnerabilities with their advisory
 or CVE ids, or "none". The list generated from the release's commits follows it. A release without a summary written
-for it does not start.
+for it is not tagged: the release workflow stops before it creates the tag.
 
 **Break-glass:** if the workflow cannot publish and a security fix cannot wait, the owner publishes by hand with
 two-factor authentication (the setting "only affects traditional token authentication", and under it maintainers publish
@@ -1305,10 +1305,10 @@ component's root element), `sdt-table` (the `table`), `sdt-head-row` (the header
 attributes are documented as stable selectors instead of state classes: `aria-sort` on the lead sorted header (PRD-A2),
 `aria-busy` on the table while loading (PRD-B15), and `aria-current="page"` on the pager's current numbered place
 (guaranteed by this row; PRD-B9). Every other `sdt-*` class is internal, and the docs say so. A change to a token's
-fallback value is a minor with a changelog line. A consumer that passes its own words is untouched by a default-word
-change. Deprecation: in a minor, with a documented replacement and a development-only warning; removal only in the next
-major. Release notes: a written summary with the upgrade impact, then the list generated from commits (PRD-S7); an
-upgrade note per major.
+fallback value is a minor, named in the release notes. A consumer that passes its own words is untouched by a
+default-word change. Deprecation: in a minor, with a documented replacement and a development-only warning; removal
+only in the next major. Release notes: a written summary with the upgrade impact, then the list generated from commits
+(PRD-S7); a separate upgrade note per major.
 
 - **Reason:** Consumers' tests find controls by role and name. A small listed set of classes is documented API and
   everything else internal, with custom properties as the stable surface (Svelte Flow, DataTables, MUI X; AG Grid warns
@@ -1424,7 +1424,8 @@ Examples are the test site's pages, quoted from its source.
 
 #### PRD-D5
 
-`SECURITY.md` (private vulnerability reporting, the support promise), `CHANGELOG.md`, upgrade notes.
+`SECURITY.md` (private vulnerability reporting, the support promise), the release notes of each GitHub release
+(PRD-S7) as the changelog, upgrade notes.
 
 - **Reason:** Public-repo duties.
 - **Priority:** must
