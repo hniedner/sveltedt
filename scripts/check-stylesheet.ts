@@ -2,14 +2,13 @@
 // token set and the styling guide.
 //   node scripts/check-stylesheet.ts [--root <dir>]
 // Exit codes (docs/engineering/gates.md, G1): 0 pass, 1 finding, 2 usage or crash, 3 could not check.
-import { spawnSync } from "node:child_process";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import postcss, { list } from "postcss";
 import type { AtRule, ChildNode, Node, Rule } from "postcss";
 import selectorParser from "postcss-selector-parser";
 import { parse } from "svelte/compiler";
-import { result, scriptMain } from "./gate-step.ts";
+import { isResult, result, scriptMain, trackedFiles } from "./gate-step.ts";
 import type { Result } from "./gate-step.ts";
 import { CANNOT, FINDING, PASS } from "./pinned.ts";
 import { parseSpec } from "./trace.ts";
@@ -642,11 +641,22 @@ export function tokenTable(guide: string): string[] | string {
     : rows.map((r) => r[0].replace(/`/g, ""));
 }
 
-/** THEME-47: a finding for each of the guide's two tables that is missing or has other columns. */
+/** THEME-47: a finding for each of the guide's two tables that is missing or has other columns, and for each token
+ * row whose Paints cell, the token's description, is blank. */
 export function guideTables(guide: string): Finding[] {
-  return GUIDE_TABLES.map((t) => guideTable(guide, t))
-    .filter((r): r is string => typeof r === "string")
-    .map((message) => ({ id: "THEME-47", message }));
+  const tokenRows = guideTable(guide, GUIDE_TABLES[0]);
+  const blank =
+    typeof tokenRows === "string"
+      ? []
+      : tokenRows
+          .filter((r) => !r[1])
+          .map((r) => `${r[0].replace(/`/g, "")} has a blank Paints cell`);
+  return [
+    ...GUIDE_TABLES.map((t) => guideTable(guide, t)).filter(
+      (r): r is string => typeof r === "string",
+    ),
+    ...blank,
+  ].map((message) => ({ id: "THEME-47", message }));
 }
 
 const PAIR_HEAD =
@@ -709,6 +719,11 @@ export const GUIDE_CANARIES: {
     row: "no heading Tokens",
     guide: GUIDE_PAIRS,
     expect: ["no table under the heading ## Tokens"],
+  },
+  {
+    row: "the --sdt-border row with a blank Paints cell",
+    guide: GUIDE_TOKENS.replace("| x |", "|  |") + GUIDE_PAIRS,
+    expect: ["--sdt-border has a blank Paints cell"],
   },
   {
     row: "a token table with no heading above it",
@@ -920,11 +935,8 @@ export function check(root: string): Result {
       "a canary row did not give its stated result",
       missed,
     );
-  const ls = spawnSync("git", ["-C", root, "ls-files", "-z"], {
-    encoding: "utf8",
-  });
-  if (ls.status !== 0) return result(CANNOT, `${root}: git ls-files failed`);
-  const tracked = ls.stdout.split("\0").filter(Boolean);
+  const tracked = trackedFiles(root);
+  if (isResult(tracked)) return tracked;
   const text = (f: string): string => readFileSync(join(root, f), "utf8");
   const files = Object.fromEntries(
     tracked
