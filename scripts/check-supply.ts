@@ -1,4 +1,4 @@
-// check-supply: SUP-01, SUP-02, SUP-03, SUP-05, SUP-06 and SUP-08 of spec/release.md over the repository's workflows
+// check-supply: SUP-01 to SUP-03, SUP-05, SUP-06, SUP-08 and SUP-10 of spec/release.md over the repository's workflows
 // (`.github/workflows/*.yml|yaml`) and actions (`.github/actions/**/action.yml|yaml`), read as YAML 1.2 by `yaml`, the
 // parser of GitHub's own @actions/workflow-parser (docs/decisions/001-quality-tooling.md). A file that does not parse,
 // holds a duplicate key, a merge key or more than one document, or has no `jobs` (a workflow) or `runs` mapping (an
@@ -18,8 +18,9 @@
 // the workflow itself fetched or the repository holds, both in review. SUP-08 reads every job whose id or `name` is
 // `dependency-review`: its workflow's trigger, its own and its review step's `if`, `continue-on-error`, `needs` and
 // `env`, and the step's inputs against an allow-list; the values of `allow-licenses` and `allow-ghsas` are the reviewed
-// exceptions of decision 001 and are not judged here, and the action's pin is SUP-01's. SUP-06 reads the package
-// manager's settings (`pnpm-workspace.yaml`, could not check when missing or unreadable) in supply-config.ts.
+// exceptions of decision 001 and are not judged here, and the action's pin is SUP-01's. SUP-06 and SUP-10 read the
+// package manager's settings (`pnpm-workspace.yaml` at the root and in `consumer/`, could not check when missing or
+// unreadable) and the manifests in supply-config.ts.
 //   node scripts/check-supply.ts [--root <dir>]
 // Exit codes (docs/engineering/gates.md, G1): 0 pass, 1 finding, 2 usage or crash, 3 could not check.
 import { spawnSync } from "node:child_process";
@@ -32,10 +33,13 @@ import type { Result, Row } from "./gate-step.ts";
 import { CANNOT, FINDING, PASS } from "./pinned.ts";
 import {
   isSettingsFile,
+  otherProblems,
+  projectProblems,
+  PROJECTS,
   SETTINGS,
   settingsProblems,
   SUP06,
-  otherProblems,
+  SUP10,
 } from "./supply-config.ts";
 
 /** The tracked files read, by repository path. */
@@ -717,6 +721,47 @@ function parse(
 }
 
 /**
+ * SUP-06 and SUP-10: the findings of the package manager's settings and the manifests, pushed onto `findings` and
+ * `unreadable`; returns how many of those files were read.
+ */
+function configFindings(
+  files: Files,
+  findings: Finding[],
+  unreadable: string[],
+): number {
+  let read = 0;
+  const tagged = (id: string, file: string) => (message: string) => ({
+    id,
+    file,
+    message,
+  });
+  findings.push(
+    ...otherProblems(files).map(([file, m]) => tagged("SUP-06", file)(m)),
+  );
+  // the root's settings, and the consumer's when it has a tracked manifest
+  for (const [id, dir] of PROJECTS) {
+    if (dir && !files.has(`${dir}package.json`)) continue;
+    const name = dir + SETTINGS;
+    const text = files.get(name) ?? "";
+    const settings = files.has(name) ? parse(text) : { why: "not tracked" };
+    const contents = "why" in settings ? null : settings.document.contents;
+    const top = isYamlMap(contents) ? contents : null;
+    if ("why" in settings) unreadable.push(`${name}: ${settings.why}`);
+    else if (!top) unreadable.push(`${name}: not a mapping`);
+    else {
+      read++;
+      findings.push(...settingsProblems(top, text).map(tagged(id, name)));
+    }
+    findings.push(
+      ...projectProblems(dir, files, top).map(([file, m]) =>
+        tagged(id, file)(m),
+      ),
+    );
+  }
+  return read;
+}
+
+/**
  * The workflows and actions among `files`: how many workflows and files were read, their findings, and each file that
  * could not be read, as `<file>: <why>`. A workflow needs a non-empty `jobs` mapping, an action a `runs` mapping.
  */
@@ -754,29 +799,7 @@ export function analyse(files: Files): {
     if (isWorkflow) parsedWorkflows.push([file, doc as Map_]);
   }
   if (workflows) findings.push(...reviewFindings(parsedWorkflows));
-  const text = files.get(SETTINGS) ?? "";
-  const settings = files.has(SETTINGS) ? parse(text) : { why: "not tracked" };
-  const top = "why" in settings ? null : settings.document.contents;
-  if ("why" in settings) unreadable.push(`${SETTINGS}: ${settings.why}`);
-  else if (!isYamlMap(top)) unreadable.push(`${SETTINGS}: not a mapping`);
-  else {
-    read++;
-    findings.push(
-      ...settingsProblems(top, text).map((message) => ({
-        id: "SUP-06",
-        file: SETTINGS,
-        message,
-      })),
-    );
-  }
-  findings.push(
-    ...otherProblems(files).map(([file, message]) => ({
-      id: "SUP-06",
-      file,
-      message,
-    })),
-  );
-
+  read += configFindings(files, findings, unreadable);
   findings.push(
     ...scriptProblems(scripts).map((message) => ({
       id: "SUP-05",
@@ -1322,6 +1345,7 @@ export const ROWS: Row<Files>[] = [
   ...rows("SUP-03", SUP03),
   ...rows("SUP-05", SUP05),
   ...rows("SUP-06", SUP06),
+  ...rows("SUP-10", SUP10),
   ...rows("SUP-08", SUP08, (f) => !WORKFLOW.test(f)),
 ];
 
@@ -1340,7 +1364,7 @@ export function check(root: string, rows: Row<Files>[] = ROWS): Result {
   const missing: string[] = [];
   for (const f of ls.stdout
     .split("\0")
-    .filter((f) => isRead(f) || isSettingsFile(f) || f === "package.json"))
+    .filter((f) => isRead(f) || isSettingsFile(f)))
     try {
       files.set(f, readFileSync(join(root, f), "utf8"));
     } catch (e) {

@@ -24,7 +24,7 @@ A standard tool is judged by its exit code. A check of our own (`scripts/check-*
   change under `src/`);
 - **a planted canary** where a PRD statement asks for one: the inline-script scan (PRD-W4), the stylesheet scans
   (PRD-E1 and the theming statements), the class scan (THEME-08) and the workflow and settings scan (SUP-01 to
-  SUP-03, SUP-05, SUP-06 and SUP-08 of `spec/release.md`); the diff-coverage reader also reads a planted report first.
+  SUP-03, SUP-05, SUP-06, SUP-08 and SUP-10 of `spec/release.md`); the diff-coverage reader also reads a planted report first.
 
 Each check has its own tests showing it refuse every failure listed in its section.
 
