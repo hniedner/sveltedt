@@ -32,23 +32,33 @@
 - **The package manifest** is the `package.json` whose `name` is `@hniedner/sveltedt`; **the lockfile** is
   `pnpm-lock.yaml` at the repository root; **the package manager's settings** are `pnpm-workspace.yaml` at the root.
 - **Exact version.** A version written as three numbers, `11.6.2`; `11`, `^11`, `~11.6` and `latest` are not exact.
-- **A package-manager command** starts at a word `pnpm`, `pn`, `pnpx`, `pnx`, `npm`, `npx`, `yarn` or `corepack`
-  anywhere in a line of a `run:` block (also after `sudo`, `env`, `$(` or a variable assignment) and ends at the line's
-  end or its next `&&`, `||`, `;`, `|` or `&`; a line ending in `\` goes on in the next. Its subcommand is its first
-  word not starting with `-`, skipping the value of `-C`, `--dir`, `--filter` and `-F`.
+- **A package-manager command** starts at a word `pnpm`, `pn`, `pnpx`, `pnx`, `npm`, `npx`, `yarn`, `yarnpkg` or
+  `corepack` (also as the last part of a path) anywhere in a line of a `run:` block or of a script of the package
+  manifest (also after `sudo`, `env` or `$(`), and ends at the line's end or its next `&&`, `||`, `;`, `|` or `&`; a
+  line ending in `\` goes on in the next. A `#` that starts a word ends the line when no quote comes before it. The
+  words after `corepack enable` or `corepack disable` name package managers and run nothing. Its subcommand is its
+  first word not starting with `-`, skipping the value of `-C`, `--dir`, `--filter` and `-F`; an option before it
+  other than those, `-r`, `-s`, `-g`, their long forms, or one written `--name=value`, makes it unreadable: a finding.
 - **An install** is a step that may fetch packages: every package-manager command except those known to fetch
   nothing, and the `pnpm/action-setup` action. Known to fetch nothing: the subcommands `run`, `exec` (pnpm), `test`,
-  `licenses`, `publish`, `pack`, `why`, `list`, `ls`, `audit`, `view`, `help`, `store path`, `config get`, a script
-  name of the package manifest (pnpm and yarn), and `corepack enable`. So an install the scan does not know (`pnpm
-  update`, `pnpm fetch`, `npm install-test`, a missing subcommand, one holding `$`) is a finding, never an unread
-  pass. **A tool install** is `install`, `i` or `add` with `--global` or `-g`, `pnpm dlx`, `yarn dlx`, `npx`, `pnpx`,
+  `licenses`, `publish`, `pack`, `why`, `list`, `ls`, `audit` (without `fix` or `--fix`), `view`, `help`, `store
+  path`, `config get`, a script name of the package manifest that is not a built-in command of pnpm or yarn (pnpm
+  and yarn), and `corepack enable` or `disable`. So an install the scan does not know (`pnpm update`, `pnpm fetch`,
+  `npm install-test`, a missing subcommand, one holding `$`) is a finding, never an unread pass; so is any use of an
+  installer of another ecosystem (`go`, `uv`, `uvx`, `pip`, `pip3`, `pipx`, `cargo`, `gem`, `bun`, `bunx`, `deno`,
+  `brew`, `apt`, `apt-get`), any `${{` in `run:` text, and a step's `shell:` other than `bash` or `sh`. **A tool
+  install** is `install`, `i` or `add` with `--global` or `-g` (not yarn), `pnpm dlx`, `yarn dlx`, `npx`, `pnpx`,
   `pnx`, `npm exec`, `corepack prepare` or the `pnpm/action-setup` action (which installs pnpm itself). Its packages
   are the values of `--package` or `-p` or, with none, its first word after the subcommand not starting with `-`
-  (`dlx`, `npx`, `pnpx`, `pnx`, `npm exec`), or every such word (the others). The action's `run_install: true` and
-  every other install are dependency installs; only `pnpm install` and `pnpm i` can be frozen. A word holding `$` in an
-  install is a finding: its value cannot be read. A download pinned by a checksum (`curl` and `sha256sum`) is not an
-  install. Stated limits: a heredoc, a called script file, `eval`, and a step's `shell:` other than the default are
-  not read as above.
+  (`dlx`, `npx`, `pnpx`, `pnx`, `npm exec`), or every such word (the others); when that first package is a package
+  manager, the command given to it is judged too. The action passes with an exact `version`, or with none when the
+  package manifest's `packageManager` is an exact pnpm; its input names are read without regard to case, and
+  `package_json_file` is a finding. The action's `run_install: true` and every other install are dependency
+  installs; only `pnpm install` and `pnpm i` can be frozen: with `--frozen-lockfile`, no other option naming the
+  lockfile, no `--config.` option and no package. A word holding `$` in an install is a finding: its value cannot be
+  read. A download pinned by a checksum (`curl` and `sha256sum`) is not an install. Stated limits: a heredoc, a
+  called script file, `eval`, a command name held in a variable (`$PM install`), a job's `defaults.run.shell` and an
+  action other than `pnpm/action-setup` that installs are not read as above.
 - **Data.** Example values are synthetic.
 - **Ids.** A statement keeps its id while its meaning stays. A new behaviour takes the next free number in its group.
   A requirement id from `docs/PRD.md` is written `PRD-S5`.
@@ -159,7 +169,8 @@ manifest declares for it, and `svelte` MUST be its only peer dependency.
 
 **SUP-05** Every dependency install in a workflow MUST install from the committed lockfile unchanged, and every tool
 install MUST name an exact version.
-- Examples (the test runs every row as a step of a canary workflow, alone and inside a multi-line `run:` block):
+- Examples (the test runs every row as a canary; a command row as a step of a canary workflow, alone and inside a
+  multi-line `run:` block):
 
   | Step | Result |
   |---|---|
@@ -195,6 +206,25 @@ install MUST name an exact version.
   | `echo ready && sudo npm ci` | finding |
   | `pnpm update` | finding (not known to fetch nothing) |
   | `pnpm $CMD` | finding |
+  | `pnpm install --frozen-lockfile --config.lockfile=false` | finding |
+  | `pnpm install --frozen-lockfile left-pad` | finding (a package named) |
+  | `npm --prefix test install` | finding (an option before the subcommand that the scan does not read) |
+  | `pnpm --dir test install` | finding (an install, not `test`) |
+  | `pnpm --filter app gate` | passes (a script of the package manifest) |
+  | `npm audit fix` | finding |
+  | `npx pnpm@11.6.2 add left-pad` | finding (the pinned pnpm runs an install) |
+  | `corepack enable pnpm` | passes (not an install) |
+  | `go install example.com/tool@latest` | finding (an installer of another ecosystem) |
+  | `yarnpkg add left-pad` | finding |
+  | `pnpm install # --frozen-lockfile` | finding (the flag is a comment) |
+  | `pnpm ${{ inputs.cmd }}` | finding |
+  | `pnpm update` where the package manifest has a script `update` | finding (the built-in runs) |
+  | a package manifest script `lint: npx publint` | finding |
+  | a step with `shell: python {0}` | finding |
+  | `Pnpm/Action-Setup` with `run_install: true` | finding |
+  | `pnpm/action-setup` with `RUN_INSTALL: true` | finding |
+  | `pnpm/action-setup` with no version and `packageManager` `pnpm@11` | finding |
+  | `pnpm i` in a composite action | finding |
   | `npm publish` | passes (not an install) |
   | `pnpm gate` | passes (a script of the package manifest) |
   | `pnpm run build` | passes (not an install) |

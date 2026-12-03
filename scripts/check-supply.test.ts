@@ -68,7 +68,13 @@ const BASE: Files = new Map([
     }),
   ],
   // the package manifest, read for its script names only (`pnpm gate`)
-  ["package.json", JSON.stringify({ scripts: { gate: "true" } })],
+  [
+    "package.json",
+    JSON.stringify({
+      scripts: { gate: "true" },
+      packageManager: "pnpm@11.6.2",
+    }),
+  ],
 ]);
 const withFile = (path: string, text: string): Files =>
   new Map(BASE).set(path, text);
@@ -143,160 +149,96 @@ test("SUP-03: the row table holds the statement's rows and results", () => {
     ["SUP-03", "write-all in ci.yml static", true],
   ]);
 });
-// ---- SUP-05: the spec rows, typed once here; the table test and the direct tests below both use them
-type Step = { run: string } | { setup: Record<string, unknown> | undefined };
-/** One row of SUP-05: its label (the Step cell without backticks), the step it plants and the stated result. */
-const SUP05: [label: string, step: Step, found: boolean][] = [
-  [
-    "pnpm install --frozen-lockfile",
-    { run: "pnpm install --frozen-lockfile" },
-    false,
-  ],
-  ["pnpm install", { run: "pnpm install" }, true],
-  [
-    "pnpm install --no-frozen-lockfile",
-    { run: "pnpm install --no-frozen-lockfile" },
-    true,
-  ],
-  [
-    "pnpm install --lockfile-only",
-    { run: "pnpm install --lockfile-only" },
-    true,
-  ],
-  [
-    "pnpm install --frozen-lockfile=false",
-    { run: "pnpm install --frozen-lockfile=false" },
-    true,
-  ],
-  [
-    "pnpm install --frozen-lockfile $FLAGS",
-    { run: "pnpm install --frozen-lockfile $FLAGS" },
-    true,
-  ],
-  ["pnpm -C site install", { run: "pnpm -C site install" }, true],
-  [
-    "pnpm/action-setup with run_install: true",
-    { setup: { run_install: true } },
-    true,
-  ],
-  ["pnpm i", { run: "pnpm i" }, true],
-  ["pnpm add left-pad", { run: "pnpm add left-pad" }, true],
+// ---- SUP-05: the spec rows and results, typed from spec/release.md; a command row is planted twice, the second time
+// inside a multi-line run, a row that plants a manifest, an action or another step once
+const SUP05: [label: string, found: boolean][] = [
+  ["pnpm install --frozen-lockfile", false],
+  ["pnpm install", true],
+  ["pnpm install --no-frozen-lockfile", true],
+  ["pnpm install --lockfile-only", true],
+  ["pnpm install --frozen-lockfile=false", true],
+  ["pnpm install --frozen-lockfile $FLAGS", true],
+  ["pnpm -C site install", true],
+  ["pnpm/action-setup with run_install: true", true],
+  ["pnpm i", true],
+  ["pnpm add left-pad", true],
   [
     "pnpm add left-pad@1.3.0 (a dependency install, even at an exact version)",
-    { run: "pnpm add left-pad@1.3.0" },
     true,
   ],
-  ["pnpm/action-setup with version: 10", { setup: { version: 10 } }, true],
+  ["pnpm/action-setup with version: 10", true],
   [
     "pnpm/action-setup with no version (it reads the exact packageManager of package.json)",
-    { setup: undefined },
     false,
   ],
   [
     "curl -fsSL -o x.tgz <url> then sha256sum -c (a checksum-pinned download)",
-    {
-      run: "curl -fsSL -o x.tgz https://example.test/x.tgz\nsha256sum -c x.tgz.sha256",
-    },
     false,
   ],
-  ["npm install", { run: "npm install" }, true],
-  ["npm ci", { run: "npm ci" }, true],
-  ["yarn install", { run: "yarn install" }, true],
+  ["npm install", true],
+  ["npm ci", true],
+  ["yarn install", true],
   [
     "npm install --global npm@11.6.2 (a tool at a pinned version, not a dependency)",
-    { run: "npm install --global npm@11.6.2" },
     false,
   ],
+  ["npm install --global npm@latest", true],
+  ["npm install --global npm@^11", true],
+  ["pnpm dlx publint@0.3.12", false],
+  ["npx publint@0.3.12", false],
+  ["npx -p publint@0.3.12 publint", false],
+  ["pnpm dlx publint", true],
+  ["npx publint", true],
+  ["npx -p publint publint@0.3.12", true],
+  ["npm exec publint", true],
+  ["corepack prepare pnpm@11.6.2 --activate", false],
+  ["corepack prepare pnpm@latest --activate", true],
+  ["echo ready && sudo npm ci", true],
+  ["pnpm update", true],
+  ["pnpm $CMD", true],
+  ["pnpm install --frozen-lockfile --config.lockfile=false", true],
+  ["pnpm install --frozen-lockfile left-pad", true],
+  ["npm --prefix test install", true],
+  ["pnpm --dir test install", true],
+  ["pnpm --filter app gate", false],
+  ["npm audit fix", true],
+  ["npx pnpm@11.6.2 add left-pad", true],
+  ["corepack enable pnpm", false],
+  ["go install example.com/tool@latest", true],
+  ["yarnpkg add left-pad", true],
+  ["pnpm install # --frozen-lockfile", true],
+  ["pnpm ${{ inputs.cmd }}", true],
+  ["pnpm update where the package manifest has a script update", true],
+  ["a package manifest script lint: npx publint", true],
+  ["a step with shell: python {0}", true],
+  ["Pnpm/Action-Setup with run_install: true", true],
+  ["pnpm/action-setup with RUN_INSTALL: true", true],
+  ["pnpm/action-setup with no version and packageManager pnpm@11", true],
+  ["pnpm i in a composite action", true],
+  ["npm publish", false],
+  ["pnpm gate", false],
+  ["pnpm run build", false],
+  ["pnpm exec playwright test", false],
+  ["corepack enable", false],
   [
-    "npm install --global npm@latest",
-    { run: "npm install --global npm@latest" },
-    true,
-  ],
-  [
-    "npm install --global npm@^11",
-    { run: "npm install --global npm@^11" },
-    true,
-  ],
-  ["pnpm dlx publint@0.3.12", { run: "pnpm dlx publint@0.3.12" }, false],
-  ["npx publint@0.3.12", { run: "npx publint@0.3.12" }, false],
-  [
-    "npx -p publint@0.3.12 publint",
-    { run: "npx -p publint@0.3.12 publint" },
-    false,
-  ],
-  ["pnpm dlx publint", { run: "pnpm dlx publint" }, true],
-  ["npx publint", { run: "npx publint" }, true],
-  [
-    "npx -p publint publint@0.3.12",
-    { run: "npx -p publint publint@0.3.12" },
-    true,
-  ],
-  ["npm exec publint", { run: "npm exec publint" }, true],
-  [
-    "corepack prepare pnpm@11.6.2 --activate",
-    { run: "corepack prepare pnpm@11.6.2 --activate" },
-    false,
-  ],
-  [
-    "corepack prepare pnpm@latest --activate",
-    { run: "corepack prepare pnpm@latest --activate" },
-    true,
-  ],
-  ["echo ready && sudo npm ci", { run: "echo ready && sudo npm ci" }, true],
-  ["pnpm update", { run: "pnpm update" }, true],
-  ["pnpm $CMD", { run: "pnpm $CMD" }, true],
-  ["npm publish", { run: "npm publish" }, false],
-  ["pnpm gate", { run: "pnpm gate" }, false],
-  ["pnpm run build", { run: "pnpm run build" }, false],
-  ["pnpm exec playwright test", { run: "pnpm exec playwright test" }, false],
-  ["corepack enable", { run: "corepack enable" }, false],
-  [
-    `test "$(pnpm licenses list --json | jq 'has("Unknown")')" = false`,
-    {
-      run: `test "$(pnpm licenses list --json | jq 'has("Unknown")')" = false`,
-    },
+    'test "$(pnpm licenses list --json | jq \'has("Unknown")\')" = false',
     false,
   ],
 ];
-/** ci.yml with one extra job `canary` holding the step, alone or inside a multi-line run. */
-const sup05Files = (step: Step, multi: boolean): Files =>
-  ciWith({
-    ...CI,
-    canary: job({}, [
-      { uses: PINNED },
-      "run" in step
-        ? {
-            run: multi ? `echo before\n${step.run}\necho after` : step.run,
-          }
-        : {
-            uses: SETUP,
-            ...(step.setup ? { with: step.setup } : {}),
-          },
-    ]),
-  });
+const once = /action-setup|manifest|shell:|composite/i;
 test("SUP-05: the row table holds the statement's rows and results", () => {
   assert.deepEqual(
     table("SUP-05"),
-    SUP05.flatMap(([label, step, found]) =>
-      "run" in step
-        ? [
+    SUP05.flatMap(([label, found]) =>
+      once.test(label)
+        ? [["SUP-05", label, found]]
+        : [
             ["SUP-05", label, found],
             ["SUP-05", `${label} (in a multi-line run)`, found],
-          ]
-        : [["SUP-05", label, found]],
+          ],
     ),
   );
 });
-for (const [label, step, found] of SUP05)
-  for (const multi of "run" in step ? [false, true] : [false])
-    test(`SUP-05 direct: ${label}${multi ? " (in a multi-line run)" : ""} is ${found ? "a finding" : "not a finding"}`, () => {
-      const files = sup05Files(step, multi);
-      assert.deepEqual(analyse(files).unreadable, []);
-      const hit = findings(files, "SUP-05");
-      assert.equal(hit.length > 0, found, JSON.stringify(hit));
-      if (found) assert.ok(hit.every((f) => f.file === `${WF}/ci.yml`));
-    });
-
 for (const r of ROWS)
   test(`${r.id} row: ${r.row} is ${r.found ? "a finding" : "not a finding"}`, () => {
     const got = analyse(r.plant(BASE));
@@ -751,55 +693,135 @@ test("SUP-01: a pinned uses with a version comment after it passes", () => {
   assert.deepEqual(analyse(files).findings, []);
 });
 
-// ---- SUP-05 beyond the rows: the forms the Conventions define
+// ---- SUP-05 beyond the rows: forms the Conventions define, each judged in ci.yml and in a composite action
 const runCi = (run: string): Files =>
   ciWith({ ...CI, canary: job({}, [{ uses: PINNED }, { run }]) });
-probe(
-  "SUP-05",
-  "a run line continued with a trailing backslash",
-  runCi("pnpm \\\n  install"),
-);
-probe(
-  "SUP-05",
-  "an install after a variable assignment",
-  runCi("VAR=1 pnpm i"),
-);
-probe(
-  "SUP-05",
-  "an install in $( ) inside a quoted command",
-  runCi('echo "$(npm ci)"'),
-);
-probe("SUP-05", "an unknown subcommand (pnpm fetch)", runCi("pnpm fetch"));
-probe("SUP-05", "a bare yarn", runCi("yarn"));
-probe(
-  "SUP-05",
-  "an unfrozen install after a frozen one on the same line",
-  runCi("pnpm install --frozen-lockfile && pnpm install"),
-);
-probe(
-  "SUP-05",
-  "pnpm i in a composite action",
-  withFile(
-    ".github/actions/x/action.yml",
-    action([{ run: "pnpm i", shell: "bash" }]),
-  ),
-  ".github/actions/x/action.yml",
-);
-test("SUP-05: a frozen install in a composite action, a frozen install followed by another command, and pnpm/action-setup at an exact version pass", () => {
-  const composite = withFile(
-    ".github/actions/x/action.yml",
-    action([{ run: "pnpm install --frozen-lockfile", shell: "bash" }]),
-  );
-  assert.deepEqual(findings(composite, "SUP-05"), []);
-  assert.deepEqual(
+const ACTION = ".github/actions/x/action.yml";
+const runAction = (run: string): Files =>
+  withFile(ACTION, action([{ run, shell: "bash" }]));
+const SUP05_FINDS = [
+  "pnpm \\\n  install",
+  "pnpm install --frozen-lockfile \\\n  --no-frozen-lockfile",
+  "pnpm install --frozen-lockfile \\\r\n  --no-frozen-lockfile",
+  "VAR=1 pnpm i",
+  'echo "$(npm ci)"',
+  "./node_modules/.bin/pnpm i",
+  "/usr/bin/npm ci",
+  "pnpm fetch",
+  "yarn",
+  "pnpm run build || pnpm install",
+  "pnpm install --frozen-lockfile && pnpm install",
+  "pnpm -C publish install",
+  "pnpm --filter run install",
+  "pnpm add -g left-pad",
+  "pnpm add -g a@1.0.0 b",
+  "pnpm add --global a@1.0.0 b@latest",
+  "yarn add -g a@1.0.0",
+  "npx $T@1.0.0",
+  "pnpx $PKG@1.0.0",
+  "pnpm dlx $X@1.0.0",
+  "npm install -g npm@$V",
+  "npx -p a@1.0.0 -p b b",
+  "npx --yes publint",
+  "npx -p",
+  "pnpm store prune",
+  "pnpm store",
+  "pnpm config set x y",
+  "npm gate",
+  "corepack use pnpm@latest",
+  "pnpm install --fix-lockfile --frozen-lockfile",
+  "pnpm install --frozen-lockfile=true",
+  "pnpm install --frozen-lockfile --no-lockfile",
+  "npx -y pnpm@10.0.0 add left-pad",
+  "pnpm dlx pnpm@10.0.0 install",
+  "pnpm audit --fix",
+  "uvx zizmor .github",
+  "pip install zizmor",
+  // a # after a quote is kept, so the line is read: fail closed
+  'echo "x" # pnpm',
+];
+const SUP05_PASSES = [
+  "pnpm install \\\n  --frozen-lockfile",
+  "pnpm install --frozen-lockfile; echo $HOME",
+  'pnpm install --frozen-lockfile | tee "$LOG"',
+  "pnpm install --frozen-lockfile & wait",
+  "pnpm install --frozen-lockfile && pnpm run build",
+  "pnpm -C site run build",
+  "pnpm --filter app gate",
+  "pnpm --dir=site install --frozen-lockfile",
+  "npm i -g npm@1.2.3",
+  "pnpm add -g a@1.0.0",
+  "pnpm -g add a@1.0.0",
+  "npx --package=a@1.0.0 a",
+  "npx --package a@1.0.0 a",
+  "npx -y publint@0.3.12",
+  "pnpm dlx -p a@1.0.0 a",
+  "npx -p a@1.0.0 a b",
+  "pnpm run build --mode $MODE",
+  'pnpm exec playwright test "$FILE"',
+  "pnpm test",
+  "pnpm pack",
+  "pnpm why x",
+  "pnpm list",
+  "pnpm ls",
+  "pnpm audit",
+  "pnpm view x",
+  "pnpm help",
+  "pnpm store path",
+  "pnpm config get x",
+  "yarn gate",
+  "corepack disable",
+  "# pnpm install, a comment",
+];
+for (const run of SUP05_FINDS)
+  for (const [where, files] of [
+    ["ci.yml", runCi(run)],
+    ["an action", runAction(run)],
+  ] as const)
+    test(`SUP-05 probe: ${JSON.stringify(run)} is a finding in ${where}`, () => {
+      assert.notDeepEqual(findings(files, "SUP-05"), []);
+    });
+for (const run of SUP05_PASSES)
+  test(`SUP-05 probe: ${JSON.stringify(run)} passes`, () => {
+    assert.deepEqual(findings(runCi(run), "SUP-05"), []);
+    assert.deepEqual(findings(runAction(run), "SUP-05"), []);
+  });
+const setupCi = (w: object): Files =>
+  ciWith({ ...CI, canary: job({}, [{ uses: SETUP, with: w }]) });
+test('SUP-05: pnpm/action-setup passes with run_install false or "false" and an exact version, not with a loose one', () => {
+  for (const w of [
+    { run_install: false },
+    { run_install: "false" },
+    { version: "11.6.2" },
+  ])
+    assert.deepEqual(findings(setupCi(w), "SUP-05"), [], JSON.stringify(w));
+  for (const w of [{ version: "11" }, { version: "^11" }, { Version: "11" }])
+    assert.notDeepEqual(findings(setupCi(w), "SUP-05"), [], JSON.stringify(w));
+  assert.notDeepEqual(
     findings(
-      runCi("pnpm install --frozen-lockfile && pnpm run build"),
+      ciWith({ ...CI, canary: job({}, [{ uses: SETUP, with: "x" }]) }),
       "SUP-05",
     ),
     [],
   );
-  assert.deepEqual(
-    findings(sup05Files({ setup: { version: "11.6.2" } }, false), "SUP-05"),
+});
+test("SUP-05: a run value that is not text is a finding", () => {
+  assert.notDeepEqual(
+    findings(ciWith({ ...CI, canary: job({}, [{ run: 5 }]) }), "SUP-05"),
+    [],
+  );
+});
+test("SUP-05: without a package manifest, pnpm gate and pnpm/action-setup with no version are findings", () => {
+  const bare = (f: Files) => {
+    const m = new Map(f);
+    m.delete("package.json");
+    return m;
+  };
+  assert.notDeepEqual(findings(bare(runCi("pnpm gate")), "SUP-05"), []);
+  assert.notDeepEqual(findings(bare(setupCi({})), "SUP-05"), []);
+  assert.deepEqual(findings(setupCi({}), "SUP-05"), []);
+  assert.notDeepEqual(
+    findings(runCi("pnpm gate").set("package.json", "{"), "SUP-05"),
     [],
   );
 });
