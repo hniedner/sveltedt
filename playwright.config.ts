@@ -15,7 +15,8 @@ export default defineConfig({
   forbidOnly: true,
   retries: 0,
   workers: 1,
-  use: { baseURL: "http://127.0.0.1:4173" },
+  // A failed test keeps its trace (#217): its page, requests and console, the only evidence of a rare failure
+  use: { baseURL: "http://127.0.0.1:4173", trace: "retain-on-failure" },
   projects: ENGINES,
   // Never a server already listening: it would test whatever holds the port, not this build. The consumer's servers
   // (4174 production, 4175 development) come from one copy the command prepares itself: Playwright starts a webServer
