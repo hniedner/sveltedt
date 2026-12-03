@@ -5,8 +5,10 @@
   // test passes the consumer's steps (offset, limit, total, sizes, messages, mounted) through window.__pager.set and
   // reads every onpage and onsize call from window.__pages and window.__sizes. ?long puts 2000 px above and below the
   // pager and leaves it unmounted until a test sets mounted (PAGE-33, as FOOT-03); ?unmounted only leaves it unmounted
-  // (PAGE-03)
+  // (PAGE-03); ?nofocus stops the browser's own focus-on-click, as WebKit on macOS does not give it (A11Y-19)
   const params = new URLSearchParams(location.search);
+  if (params.has("nofocus"))
+    addEventListener("mousedown", (event) => event.preventDefault(), true);
   const pager = $state<{
     offset: number;
     limit: number;

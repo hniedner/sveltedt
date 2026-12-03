@@ -1154,8 +1154,9 @@ own focus indicator.
   | press each of "First page", "Previous page", "Next page", "Last page" and a page number |
   | choose another page size |
 
-  Later groups state their own intents in their own statements. Break that turns it red: the table calls `scrollIntoView` on its first row when
-  new rows arrive, or the pager scrolls itself into view after a press.
+  Later groups state their own intents in their own statements. Breaks that turn it red: the table calls `scrollIntoView` on its first row when
+  new rows arrive, the pager scrolls itself into view after a press, or the focus call of A11Y-19 lacks `preventScroll`
+  (the test also presses "Name" and "Next page" half below the window's edge on the page of A11Y-19).
 - Reason: users keep their place; a jump after a sort or a page change loses it.
 - Layer: real browser (Chromium, Firefox, WebKit).
 - Traces: PRD-A3.
