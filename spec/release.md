@@ -53,8 +53,9 @@
   `brew`, `apt`, `apt-get`), any `${{` in `run:` text, a step's `shell:` other than `bash` or `sh`, a
   package-manager setting by environment (an `npm_config_` or `pnpm_config_` name anywhere in `run:` text, read with
   its quotes and backslashes dropped as the shell drops them; that name or `XDG_CONFIG_HOME` as a key of a workflow's,
-  job's, job container's or step's `env:`; a `github.env` in an `env:` value; an `env:` that is not a mapping; a job
-  container's `options` that are not text, name such a setting or hold `--env-file`), and any mention in `run:` text
+  job's, job container's or step's `env:`; an expression naming `env` (`github.env`) in an `env:` value; an `env:`
+  that is not a mapping; a job container's `options` that are not text, or name such a setting or `XDG_CONFIG_HOME`
+  or hold `--env-file`), and any mention in `run:` text
   of `.npmrc`, `.pnpmfile`, `pnpm-workspace.yaml`, `.config/pnpm`, `XDG_CONFIG_HOME` or `GITHUB_ENV` (a write to one
   of them can change how a later install runs). **A tool
   install** is `install`, `i` or `add` with `--global` or `-g` (not yarn), `pnpm dlx`, `yarn dlx`, `npx`, `pnpx`,
@@ -334,7 +335,8 @@ cooldown whose every day field is at least 1, and grouped version updates.
   | no workflow using `actions/dependency-review-action` | finding |
   | the step only in a workflow on `push` | finding |
 
-  Every job whose id or `name` is `dependency-review` is judged. The review step's inputs may only be
+  Every job whose id is `dependency-review`, or whose `name` may report as it (in any case or spacing, an expression,
+  not text), is judged. The review step's inputs may only be
   `fail-on-severity: low`, `fail-on-scopes` holding `runtime` and `development`, `allow-licenses` and `allow-ghsas`
   (the reviewed exceptions of decision 001, not judged here), `warn-only: false`, `vulnerability-check: true` and
   `license-check: true`; input names are read without regard to case, a value holding `${{` is a finding, and so is
