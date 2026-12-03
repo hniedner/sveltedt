@@ -57,8 +57,8 @@ checks read tracked files: a new file counts once it is added with `git add`.
     spec holds is a finding; statements no marker names are listed as not yet tested (gates.md G6).
   - **diff-coverage:** at least 95 % of the changed lines under `src/` are covered (gates.md G4).
   - **browser:** Playwright runs `site/browser/` in Chromium, Firefox and WebKit against the built site, and judges
-    the specs' markers. A failed consumer test keeps its Playwright trace in `test-results/`, beside
-    `consumer-serve.log`; never attach a local trace or log to an issue (they can hold local paths).
+    the specs' markers. A failed test keeps its Playwright trace in `test-results/`, beside the consumer
+    servers' `consumer-serve.log`; never attach a local trace or log to an issue (they can hold local paths).
 
 CI (`.github/workflows/ci.yml`) runs the same plus the secret scan of the commits and their messages, commitlint over
 their headers, actionlint and zizmor; its `gate` check is required on `main`. Mutation testing runs weekly
