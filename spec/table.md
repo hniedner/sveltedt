@@ -1571,11 +1571,12 @@ the computed value that the literal table of its test states.
   | each badge and the search field, with `--sdt-control-border` set on the root element | `border-*-color` is the token's value |
 
   "Cancel" is an item of the status line's flex box, so its `display` is its own row. The pager's controls are
-  PAGE-36's, the sort buttons SORT-25's; the filter dialog and its fields are THEME-52's. Bootstrap 5.3 styles `[type=button]` and `[type=search]` with the same
-  specificity as the stylesheet's one class (THEME-12), so in the reverse load order (the stylesheet first) their
-  `appearance` is Bootstrap's, for these controls, the sort buttons and the pager's buttons alike: a stated limit, as
-  PRD-D9 advises the order of THEME-10; the tests of THEME-51, SORT-25 and PAGE-36 load the stylesheet last. The Tailwind 4 host of PRD-T11
-  measures the table only (CON-12): a stated limit for the controls.
+  PAGE-36's, the sort buttons SORT-25's; the filter dialog and its fields are THEME-52's. Bootstrap 5.3 styles
+  `[type=button]` and `[type=search]` with the same specificity as the stylesheet's one class (THEME-12), so in the
+  reverse load order (the stylesheet first) their `appearance` is Bootstrap's, for these controls, the sort buttons and
+  the pager's buttons alike: a stated limit, as PRD-D9 advises the order of THEME-10; the tests of THEME-51, SORT-25
+  and PAGE-36 load the stylesheet last. The Tailwind 4 host of PRD-T11 measures the table only (CON-12): a stated
+  limit for the controls.
 - Reason: the controls must look the same whatever the application loaded first, as THEME-10 states for the table
   (PRD-T11 (a)); an unstyled button kept the engine's 11 px `system-ui` font on the "none" host and took the page's
   font under Bootstrap 5.3 (MEASURED 2026-12-02, WebKit).
@@ -1592,12 +1593,13 @@ each property listed for them below, the computed value that the literal table o
   | each option label | `display` (`flex`), `align-items`, `min-height` (24px) |
   | the text filter's field | THEME-51's values for the search field |
   | the open dialog, with `--sdt-dialog-background`, `--sdt-dialog-text` and `--sdt-control-border` set on the root element | `background-color`, `color` and `border-*-color` are the tokens' values |
-  | the open dialog, with `color` rgb(9, 9, 9) on the root element | `color` is still `CanvasText` |
 
   A system colour's expected value is the computed value of an element the test gives that colour through the CSSOM
   on the same page: the engines and platforms differ (`GrayText` MEASURED 2026-12-03 on macOS: rgb(128, 128, 128)
   Chromium, rgb(109, 109, 109) Firefox, rgba(0, 0, 0, 0.247) WebKit); the rule still fails without its declaration
-  wherever the reference differs from the value the element would inherit.
+  wherever the reference differs from the value the element would inherit. The browser's own popover style already
+  gives the dialog `Canvas` and `CanvasText`, so only the tokens' row proves the colour declarations; the fallbacks
+  restate that default.
 - Reason: the dialog must look the same whatever the application loaded first (PRD-T11 (a)); under Tailwind 4's base
   styles it had no border or padding (MEASURED 2026-12-03). The two colour tokens come as a pair, so a dark
   background never meets the light scheme's `CanvasText`.
@@ -1726,7 +1728,7 @@ real-browser statement.
   | `@charset "utf-8";` and nothing else | could not check: content and 0 rules |
 
   A rule is a style rule (also inside `@media`, `@supports` or `@container`), a `@keyframes` block (its keyframe
-  selectors are not rules), a `@font-face`, a `@property` or a `@position-try` rule. The check reads the stylesheet of THEME-04 and
+  selectors are not rules), a `@font-face` or a `@property` rule. The check reads the stylesheet of THEME-04 and
   reports how many rules it read; while that stylesheet does not exist it reports "not applicable: no stylesheet".
   It lands in the walking-skeleton milestone, once the stylesheet and the gate's trace check exist, and is not yet
   tested until then.

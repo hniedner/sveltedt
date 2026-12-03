@@ -53,8 +53,8 @@ order. Restyle the controls that way:
 
 These selectors also reach controls of your own: `.sdt button` every button of your snippets inside the table, and
 `.sdt > button` and `.sdt input[type="search"]` those your `heading`, `actions`, `criteria` and `panels` snippets put
-directly in the table's root, and `.sdt-th label` every label of your own header content. Give such a control a class of your own and a more specific rule. "Cancel" has no such
-selector yet.
+directly in the table's root, and `.sdt-th label` every label of your own header content. Give such a control a class
+of your own and a more specific rule. "Cancel" has no such selector yet.
 
 ## Filter dialog placement
 
