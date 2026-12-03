@@ -1,18 +1,23 @@
 // supply-config: SUP-06 of spec/release.md, the package manager's settings (`pnpm-workspace.yaml`), for check-supply.ts.
-// pnpm (12.19, the packageManager of this repository) runs a dependency's install script only when `allowBuilds`
-// allows it or `dangerouslyAllowAllBuilds` is on; `strictDepBuilds` makes an unlisted script fail the install. The
-// settings may hold only the keys this file reads or knows to be harmless; any other key is a finding, so a setting
-// pnpm adds later (or one such as `permissions`, `include`, `configDependencies` or `pnpmfile`, which bring
-// permissions, settings or hooks from elsewhere) is never an unread pass. A tracked `.npmrc` or pnpmfile at the root
-// is a finding for the same reason. Stated limits: the user's and the runner's global pnpm settings are not read, nor
-// settings by environment (SUP-05 reads those in the workflows).
+// pnpm 12 runs a dependency's install script only when `allowBuilds` allows it or `dangerouslyAllowAllBuilds` is on;
+// `strictDepBuilds` makes an unlisted script fail the install. Those rules are pnpm 12's, so the root manifest's
+// `packageManager` must name a pnpm 12 (an older pnpm ignores them, and pnpm 9 runs every script). The settings may
+// hold only the keys this file reads or knows to be harmless; any other key is a finding, so a setting pnpm adds later
+// (or one such as `permissions`, `include`, `configDependencies` or `pnpmfile`, which bring permissions, settings or
+// hooks from elsewhere) is never an unread pass. A tracked `.npmrc` or pnpmfile anywhere is a finding for the same
+// reason. `packages`, `pmOnFail`, `minimumReleaseAge`, `minimumReleaseAgeExclude` and `overrides` are allowed and not
+// judged here: none lets a dependency's script run. Stated limits: the user's and the runner's global pnpm settings are not read, nor settings
+// by environment (SUP-05 reads those in the workflows), nor the `pnpm` field of a manifest (pnpm 12 no longer reads
+// it: its CHANGELOG, 12.x "Running scripts and commands"), nor a comment that is a reason in form but not in content,
+// nor a project's own install hooks (`postinstall`, `prepare`, ...) in its manifest.
 import { isMap, isScalar } from "yaml";
 import type { Pair, YAMLMap } from "yaml";
 
 export const SETTINGS = "pnpm-workspace.yaml";
-const ROOT_FILES = [".npmrc", ".pnpmfile.cjs", ".pnpmfile.mjs"];
+const OTHER_SETTINGS = /(?:^|\/)(?:\.npmrc|\.pnpmfile\.[cm]js)$/;
+/** The tracked files SUP-06 reads besides the package manifest: the settings and every other settings or hook file. */
 export const isSettingsFile = (f: string): boolean =>
-  f === SETTINGS || ROOT_FILES.includes(f);
+  f === SETTINGS || OTHER_SETTINGS.test(f);
 
 const KEYS = new Set([
   "packages",
@@ -24,18 +29,17 @@ const KEYS = new Set([
   "minimumReleaseAgeExclude",
   "overrides",
 ]);
-const REASON = /^[ \t]*#[ \t]*\S/;
-
+/** A comment line's text holding a letter, and not an allow-list entry commented out (`# esbuild: true`). */
+const REASON =
+  /^[ \t]*#(?![ \t]*[^\s:]+[ \t]*:[ \t]*(?:true|false)\b)[^\n]*\p{L}/u;
+const EXACT_PNPM_12 = /^pnpm@12\.\d+\.\d+(?:\+sha\d+\.[0-9a-f]+)?$/;
 /** The text of the line that holds `offset`, from `offset` to its end. */
 const restOfLine = (text: string, offset: number): string =>
   text.slice(offset, (text.indexOf("\n", offset) + 1 || text.length + 1) - 1);
 
-/** The line directly above the one holding `offset`, or "" on the first line. */
-function lineAbove(text: string, offset: number): string {
-  const start = text.lastIndexOf("\n", offset - 1);
-  if (start < 0) return "";
-  return text.slice(text.lastIndexOf("\n", start - 1) + 1, start);
-}
+/** The line directly above the one holding `offset` ("" on the first line). */
+const lineAbove = (text: string, offset: number): string =>
+  text.slice(0, offset).split("\n").at(-2) ?? "";
 
 /** Why one `allowBuilds` entry is not allowed as written, or null. */
 function entryProblem(pair: Pair, text: string): string | null {
@@ -89,14 +93,35 @@ export function settingsProblems(top: YAMLMap, text: string): string[] {
   return found;
 }
 
-/** SUP-06: the findings of the tracked files other than the settings: a root `.npmrc` or pnpmfile. */
-export const rootFileProblems = (
-  files: Map<string, string>,
-): [string, string][] =>
-  ROOT_FILES.filter((f) => files.has(f)).map((f) => [
-    f,
-    "settings or hooks outside the settings file, which the scan does not read",
-  ]);
+/** A manifest's parsed JSON as a record, or null when it cannot be read as one. */
+function record(text: string | undefined): Record<string, unknown> | null {
+  try {
+    const m = JSON.parse(text ?? "") as unknown;
+    return typeof m === "object" && m !== null && !Array.isArray(m)
+      ? (m as Record<string, unknown>)
+      : null;
+  } catch {
+    return null;
+  }
+}
+
+/** SUP-06: the findings outside the settings, as [file, message]: every tracked `.npmrc` or pnpmfile, and the
+ * package manifest's packageManager when it is not an exact pnpm 12. */
+export function otherProblems(files: Map<string, string>): [string, string][] {
+  const found: [string, string][] = [...files.keys()]
+    .filter((f) => OTHER_SETTINGS.test(f))
+    .map((f) => [
+      f,
+      "settings or hooks outside the settings file, which the scan does not read",
+    ]);
+  const pm = record(files.get("package.json"))?.packageManager;
+  if (typeof pm !== "string" || !EXACT_PNPM_12.test(pm))
+    found.push([
+      "package.json",
+      `packageManager ${JSON.stringify(pm)} is not an exact pnpm 12, whose build rules the scan reads`,
+    ]);
+  return found;
+}
 
 // ---- SUP-06's example rows: [label, found, files planted over a copy of the real files]
 const allowed = (entries: string, extra = ""): string =>
@@ -196,6 +221,16 @@ export const SUP06: [string, boolean, Record<string, string>][] = [
     true,
     plain("allowBuilds: {}\nstrictDepBuilds: true\npnpmfile: [hooks.cjs]\n"),
   ],
-  ["a tracked .npmrc at the root", true, { ".npmrc": "" }],
+  [
+    "the line above the entry is that entry commented out",
+    true,
+    plain(allowed("  # esbuild: true\n  esbuild: true\n")),
+  ],
+  ["a tracked .npmrc in any folder", true, { "docs/.npmrc": "" }],
   ["a tracked .pnpmfile.cjs at the root", true, { ".pnpmfile.cjs": "" }],
+  [
+    "packageManager pnpm@9.15.9",
+    true,
+    { "package.json": JSON.stringify({ packageManager: "pnpm@9.15.9" }) },
+  ],
 ];

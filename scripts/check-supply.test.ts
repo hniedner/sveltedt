@@ -92,12 +92,12 @@ const BASE: Files = new Map([
     }),
   ],
   [DRP, drWorkflow()],
-  // the package manifest, read for its script names only (`pnpm gate`)
+  // the package manifest, read for its script names (`pnpm gate`) and packageManager (SUP-06: a pnpm 12)
   [
     "package.json",
     JSON.stringify({
       scripts: { gate: "true" },
-      packageManager: "pnpm@11.6.2",
+      packageManager: "pnpm@12.19.0",
     }),
   ],
 ]);
@@ -311,8 +311,10 @@ const SUP06: [label: string, found: boolean][] = [
   ["an include setting", true],
   ["a configDependencies setting", true],
   ["a pnpmfile setting", true],
-  ["a tracked .npmrc at the root", true],
+  ["the line above the entry is that entry commented out", true],
+  ["a tracked .npmrc in any folder", true],
   ["a tracked .pnpmfile.cjs at the root", true],
+  ["packageManager pnpm@9.15.9", true],
 ];
 test("SUP-06: the row table holds the statement's rows and results", () => {
   assert.deepEqual(
@@ -348,6 +350,12 @@ test("SUP-06: an allowed entry's reason is read beside its value or directly abo
     '  esbuild: "true" # text, not a boolean\n',
     "  esbuild: set this to true or false\n",
     "  esbuild:\n",
+    "  # esbuild: true\n  esbuild: true\n",
+    "  #!\n  esbuild: true\n",
+    "  esbuild: true # 42\n",
+    '  "@scope/*": true # every package of the scope\n',
+    '  "es*": true # a pattern\n',
+    "  ? [a]\n  : true # a key that is not a name\n",
   ])
     assert.equal(settings(ALLOWED(bad)), 1, bad);
 });
@@ -364,15 +372,12 @@ test("SUP-06: the allow-list and the strict setting must have their safe form", 
     "strictDepBuilds: true\nallowBuilds: {}\ndangerously-allow-all-builds: true\n",
   ])
     assert.ok(settings(bad) >= 1, bad);
-  // the root's real keys, every allowed one
-  assert.equal(
-    settings(
-      "pmOnFail: ignore\npackages: [site]\nallowBuilds: {}\nstrictDepBuilds: true\n" +
-        "dangerouslyAllowAllBuilds: false\nminimumReleaseAge: 4320\n" +
-        "minimumReleaseAgeExclude: [x]\noverrides: {a: 1.0.0}\n",
-    ),
-    0,
-  );
+  // every allowed key
+  const all =
+    "pmOnFail: ignore\npackages: [site]\nallowBuilds: {}\nstrictDepBuilds: true\n" +
+    "dangerouslyAllowAllBuilds: false\nminimumReleaseAge: 4320\n" +
+    "minimumReleaseAgeExclude: [x]\noverrides: {a: 1.0.0}\n";
+  assert.deepEqual(findings(withFile(SETTINGS, all), "SUP-06"), []);
   assert.equal(settings("strictDepBuilds: true\n"), 0, "allowBuilds missing");
 });
 test("SUP-06: a settings file that is not one mapping cannot be checked", () => {
@@ -389,10 +394,81 @@ test("SUP-06: a settings file that is not one mapping cannot be checked", () => 
     [SETTINGS],
   );
 });
-test("SUP-06: a .npmrc or pnpmfile at the root is a finding; one elsewhere is not read by this statement", () => {
-  for (const f of [".npmrc", ".pnpmfile.cjs", ".pnpmfile.mjs"])
+test("SUP-06: a .npmrc or pnpmfile in any folder is a finding", () => {
+  for (const f of [
+    ".npmrc",
+    ".pnpmfile.cjs",
+    ".pnpmfile.mjs",
+    "docs/.npmrc",
+    "site/.pnpmfile.mjs",
+  ])
     assert.equal(findings(withFile(f, ""), "SUP-06").length, 1, f);
-  assert.equal(findings(withFile("docs/.npmrc", ""), "SUP-06").length, 0);
+  assert.equal(findings(withFile("docs/x.npmrc", ""), "SUP-06").length, 0);
+});
+const manifest = (o: object) => JSON.stringify(o);
+const onRoot = (o: object) =>
+  findings(withFile("package.json", manifest(o)), "SUP-06");
+test("SUP-06: the root manifest must name an exact pnpm 12", () => {
+  for (const pm of ["pnpm@12.0.0", "pnpm@12.19.0+sha512.0a1b"])
+    assert.deepEqual(onRoot({ packageManager: pm }), [], pm);
+  for (const pm of [
+    undefined,
+    12,
+    "pnpm@9.15.9",
+    "pnpm@13.0.0",
+    "pnpm@12",
+    "pnpm@^12.0.0",
+    "npm@12.0.0",
+  ])
+    assert.equal(onRoot({ packageManager: pm }).length, 1, String(pm));
+  assert.equal(
+    findings(withFile("package.json", "{"), "SUP-06").length >= 1,
+    true,
+  );
+});
+test("unreadable: a YAML directive makes a file could not check (a %YAML 1.1 reads yes as true)", () => {
+  for (const [file, text] of [
+    [SETTINGS, "%YAML 1.1\n---\nstrictDepBuilds: yes\nallowBuilds: {}\n"],
+    [SETTINGS, "%TAG !x! tag:x,2000:\n---\nstrictDepBuilds: true\n"],
+    [`${WF}/ci.yml`, `%YAML 1.2\n---\n${doc(CI)}`],
+  ])
+    assert.deepEqual(
+      analyse(withFile(file, text)).unreadable.map((u) => u.split(":")[0]),
+      [file],
+      text,
+    );
+  assert.deepEqual(
+    analyse(withFile(SETTINGS, `---\n${CLEAN_SETTINGS}`)).unreadable,
+    [],
+  );
+});
+const FROZEN = "pnpm install --frozen-lockfile";
+test("SUP-05: a frozen install passes with each listed option, and with several", () => {
+  for (const opt of [
+    "--offline",
+    "--prefer-offline",
+    "--ignore-scripts",
+    "-s",
+    "--silent",
+    "--offline --ignore-scripts -s",
+  ])
+    assert.deepEqual(findings(runCi(`${FROZEN} ${opt}`), "SUP-05"), [], opt);
+  assert.deepEqual(
+    findings(runCi("pnpm -s install --frozen-lockfile"), "SUP-05"),
+    [],
+  );
+});
+test("SUP-05: any option outside the list makes a frozen install a finding, before or after the subcommand", () => {
+  for (const run of [
+    `${FROZEN} --force`,
+    `${FROZEN} --prod`,
+    `${FROZEN} --registry=http://x`,
+    `${FROZEN} --store-dir=x`,
+    `${FROZEN} --ignore-workspace`,
+    `${FROZEN} --no-frozen-lockfile`,
+    "pnpm --force install --frozen-lockfile",
+  ])
+    assert.equal(findings(runCi(run), "SUP-05").length, 1, run);
 });
 
 const on = (pull_request: unknown) => ({ pull_request });
@@ -1270,12 +1346,17 @@ const MISSES: Row<Files> = {
 test("check: a clean repository passes with every row found, and says how many files it read", () => {
   const r = check(fixture(BASE));
   assert.equal(r.code, 0, r.details.join("\n"));
-  assert.match(r.summary, /\b5\b/);
+  assert.match(r.summary, /^6 file\(s\) read, 5 of them workflows/);
 });
 test("check: a repository without the package manager's settings cannot be checked, and the file is named", () => {
   const r = check(fixture(new Map([...BASE].filter(([p]) => p !== SETTINGS))));
   assert.equal(r.code, 3);
   assert.match([r.summary, ...r.details].join("\n"), /pnpm-workspace\.yaml/);
+});
+test("check: a settings finding names SUP-06 and the settings file", () => {
+  const r = check(fixture(withFile(SETTINGS, "allowBuilds: {}\n")));
+  assert.equal(r.code, 1);
+  assert.match(r.details.join("\n"), /SUP-06 pnpm-workspace\.yaml/);
 });
 test("check: a tracked .npmrc is read and is a finding naming SUP-06", () => {
   const r = check(fixture(withFile(".npmrc", "ignore-scripts=false\n")));

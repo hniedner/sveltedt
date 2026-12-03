@@ -67,10 +67,11 @@
   `package_json_file` is a finding. The action's `run_install: true` and every other install are dependency
   installs; only `pnpm install` and `pnpm i` can be frozen: with `--frozen-lockfile`, no option other than
   `--offline`, `--prefer-offline`, `--ignore-scripts`, `-s` and `--silent` (so an option naming the lockfile, a
-  `--config.` option or one that lets install scripts run is a finding), and no package. A word holding `$` in an install is a finding: its value cannot be
-  read. A download pinned by a checksum (`curl` and `sha256sum`) is not an install. Stated limits: a heredoc, a
-  called script file, `eval`, a command name held in a variable (`$PM install`), a job's `defaults.run.shell`, an
-  action other than `pnpm/action-setup` that installs, and a `PATH` change (`GITHUB_PATH`) are not read as above.
+  `--config.` option or one that lets install scripts run is a finding), and no package. A word holding `$` in an
+  install is a finding: its value cannot be read. A download pinned by a checksum (`curl` and `sha256sum`) is not an
+  install. Stated limits: a heredoc, a called script file, `eval`, a command name held in a variable (`$PM install`),
+  a job's `defaults.run.shell`, an action other than `pnpm/action-setup` that installs, and a `PATH` change
+  (`GITHUB_PATH`) are not read as above.
 - **Data.** Example values are synthetic.
 - **Ids.** A statement keeps its id while its meaning stays. A new behaviour takes the next free number in its group.
   A requirement id from `docs/PRD.md` is written `PRD-S5`.
@@ -289,14 +290,20 @@ install MUST name an exact version.
   | the allow-list written as a flow mapping, `{esbuild: true}` | finding (no reason can stand beside an entry) |
   | a `permissions` setting | finding (its build permission overrides the allow-list and is not read) |
   | an `include`, `configDependencies` or `pnpmfile` setting | finding (settings or hooks from elsewhere) |
-  | a tracked `.npmrc` or `.pnpmfile.cjs` at the root | finding |
+  | an allowed entry whose line above is that entry commented out, `# esbuild: true` | finding |
+  | a tracked `.npmrc` in any folder, or a `.pnpmfile.cjs` | finding |
+  | the package manifest's `packageManager` `pnpm@9.15.9` | finding (an older pnpm ignores these settings) |
 
   The allow-list is the settings' `allowBuilds`, a block mapping (or `{}`, or missing); each allowed entry carries its
-  reason in a non-empty comment after its value on the same line, or on the line directly above it.
+  reason in a comment holding a letter after its value on the same line, or on the line directly above it.
   `strictDepBuilds: true` is written. The settings may hold only `packages`, `pmOnFail`, `allowBuilds`,
   `strictDepBuilds`, `dangerouslyAllowAllBuilds` (`false` only), `minimumReleaseAge`, `minimumReleaseAgeExclude` and
-  `overrides`; any other key is a finding, because it is not read. A missing or unreadable settings file is "could
-  not check".
+  `overrides`; any other key is a finding, because it is not read (`packages`, `pmOnFail`, the two release-age keys
+  and `overrides` are allowed and not judged here: none lets a dependency's script run). These rules are pnpm 12's,
+  so the package manifest's `packageManager` is an exact pnpm 12. A missing or unreadable settings file, or one with
+  a YAML directive (`%YAML`, `%TAG`), is "could not check". Stated limits: the user's and the runner's global
+  settings, a manifest's `pnpm` field (pnpm 12 does not read it), whether a reason says why, and a project's own
+  install hooks (`postinstall`, `prepare`), read in a later step.
 - Reason: an install script runs with the developer's and the runner's rights before any test or review.
 - Layer: static check.
 - Traces: PRD-S5.

@@ -38,6 +38,7 @@ export interface Pkg {
   private?: boolean;
   type?: string;
   license: string;
+  packageManager?: string;
   devDependencies: Record<string, string>;
   dependencies?: Record<string, string>;
   peerDependencies?: Record<string, string>;
@@ -57,6 +58,7 @@ export const PACKAGE: Pkg = {
   private: true,
   type: "module", // as the repository's
   license: "MIT",
+  packageManager: "pnpm@12.19.0", // SUP-06: an exact pnpm 12
   dependencies: { "esm-env": SVELTE_ESM_ENV },
   peerDependencies: { svelte: "^5.57.1" },
   devDependencies: { typescript: PINS.typescript, vitest: PINS.vitest },

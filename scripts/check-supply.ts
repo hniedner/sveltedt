@@ -32,10 +32,10 @@ import type { Result, Row } from "./gate-step.ts";
 import { CANNOT, FINDING, PASS } from "./pinned.ts";
 import {
   isSettingsFile,
-  rootFileProblems,
   SETTINGS,
   settingsProblems,
   SUP06,
+  otherProblems,
 } from "./supply-config.ts";
 
 /** The tracked files read, by repository path. */
@@ -696,6 +696,12 @@ function parse(
   if (!Array.isArray(docs) || docs.length !== 1)
     return { why: "not exactly one YAML document" };
   const [doc] = docs;
+  // a %YAML 1.1 directive would read `yes` as true; a %TAG one renames tags: neither is how GitHub or pnpm reads
+  if (
+    doc.directives.yaml.explicit ||
+    Object.keys(doc.directives.tags).length > 1
+  )
+    return { why: "a YAML directive" };
   if (doc.errors.length) return { why: doc.errors[0].message.split("\n")[0] };
   try {
     const js = doc.toJS({ maxAliasCount: 1000 }) as unknown;
@@ -759,15 +765,14 @@ export function analyse(files: Files): {
         file: SETTINGS,
         message,
       })),
+      ...otherProblems(files).map(([file, message]) => ({
+        id: "SUP-06",
+        file,
+        message,
+      })),
     );
   }
-  findings.push(
-    ...rootFileProblems(files).map(([file, message]) => ({
-      id: "SUP-06",
-      file,
-      message,
-    })),
-  );
+
   findings.push(
     ...scriptProblems(scripts).map((message) => ({
       id: "SUP-05",
@@ -940,7 +945,7 @@ const SETUP = `pnpm/action-setup@${SHA}`;
 const manifestOf = (extra: object = {}): Planted => ({
   "package.json": JSON.stringify({
     scripts: { gate: "true" },
-    packageManager: "pnpm@11.6.2",
+    packageManager: "pnpm@12.19.0",
     ...extra,
   }),
 });
