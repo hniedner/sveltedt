@@ -139,7 +139,7 @@ jobs:
         run: pnpm install --frozen-lockfile
       - name: Build the site and run the browser step
         run: node scripts/check-repo.ts site browser
-      # Also when the browser step fails: a failed consumer test's trace and the consumer servers' log (#217). The log is
+      # Also when the browser step fails: a failed test's trace and the consumer servers' log (#217). The log is
       # written on every run that reaches the web servers, so a folder without it is an error, not a warning.
       - name: Upload the browser step's results
         if: ${{ !cancelled() }}
