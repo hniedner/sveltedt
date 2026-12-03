@@ -73,8 +73,8 @@ loses only time.
 
 A commit header is conventional: `<type>(<scope>): <subject>`, at most 100 characters, with the types of
 `@commitlint/config-conventional` (`build`, `chore`, `ci`, `docs`, `feat`, `fix`, `perf`, `refactor`, `revert`,
-`style`, `test`); `!` before the colon marks a breaking change. The release version and changelog come from these
-headers. Merge, revert and `fixup!` headers are left alone; squash fixups before the pull request.
+`style`, `test`); `!` before the colon marks a breaking change. The release version and the list of changes in the
+release notes come from these headers. Merge, revert and `fixup!` headers are left alone; squash fixups before the pull request.
 
 ## How a change is made
 
@@ -93,10 +93,24 @@ headers. Merge, revert and `fixup!` headers are left alone; squash fixups before
 
 ## How a release is made
 
-Releases come from the commit headers (`spec/release.md`, REL-01 to REL-08; PRD-S7). Only `feat`, `fix` and `perf`
+Releases come from the commit headers (`spec/release.md`, REL-01 to REL-09; PRD-S7). Only `feat`, `fix` and `perf`
 commits, and breaking changes of any type, that change a shipped file (`src/lib/`, `LICENSE`, `NOTICE`,
 `README.md`, or a packed field of `package.json`) make a release; below 1.0 a feature or a breaking change bumps the
 minor, anything else the patch.
+
+**The release summary.** Every release's notes open with `docs/release-summary.md`, followed by the list of its
+commits. A pull request with a commit that would release rewrites that file, or CI's `static` job fails. The file
+holds exactly three sections:
+
+- `## What changed for adopters`: the props, snippets, events, messages, stylesheet tokens and connection-helper
+  changes an adopter sees, in words, not commit headers.
+- `## Upgrade impact`: breaking or not, and the steps an adopter takes. When a released commit is breaking, it says
+  "breaking" (and not "not breaking").
+- `## Security`: each fixed vulnerability with its `GHSA-` or `CVE-` id, or `None`.
+
+It describes everything since the last published release: after a declined release, extend the text rather than
+replace it. Write one line per paragraph or list item (a release body shows each line break), use absolute links,
+and leave version numbers out where the text can do without (a declined release moves the version on).
 
 1. After `gate` passes on a push to `main`, CI's `release` job (`.github/workflows/tag.yml`) works out the version,
    creates the tag `v<version>` and a draft GitHub release with the notes, and starts the Release workflow on the
@@ -107,8 +121,8 @@ minor, anything else the patch.
 2. The Release workflow (`.github/workflows/release.yml`) packs the tarball of the tag and checks it; its publish
    job then waits in the `npm` environment for the owner's approval.
 3. Before approving a minor or major release, the owner accepts its preview (the test site built from the release
-   candidate, with its "New in this release" page). A fix release may be approved at once. Approve only a run on
-   the tag the draft release names.
+   candidate, with its "New in this release" page) and reads the draft release's notes. A fix release may be approved
+   at once. Approve only a run on the tag the draft release names.
 4. On approval the tarball is published to npm with provenance (a prerelease under the dist-tag of its identifier),
    and the draft release gets the tarball and is published.
 

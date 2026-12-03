@@ -1,5 +1,5 @@
-// check-release: the static checks of REL-01 and REL-03 to REL-07 of spec/release.md over the release path: ci.yml's
-// `release` caller, tag.yml and release.yml, every other workflow and action, the package manifest's scripts and
+// check-release: the static checks of REL-01, REL-03 to REL-07 and REL-09's pull-request check of spec/release.md over
+// the release path: ci.yml's `release` caller and the `static` job's summary check, tag.yml and release.yml, every other workflow and action, the package manifest's scripts and
 // `.node-version` (all but the other workflows and actions needed), read with check-supply's YAML reader. Most of the
 // release logic is shell in `run:` blocks, so a rule about it names the line that carries it, read without comments
 // (from a `#` that starts a word), and the step that carries it must always run (no `if`, `continue-on-error` or
@@ -172,6 +172,9 @@ const PUBLISH_RUN = [
   "fi",
   'npm publish "./tarball/$TARBALL" "${flags[@]}"',
 ].join(" ");
+const SUMMARY_CHECK = 'node scripts/release-version.ts --since "$GATE_BASE"';
+const GATE_BASE =
+  "${{ github.event.pull_request.base.sha || github.event.before }}";
 const PRERELEASE_TAG =
   'if [[ "$VERSION" == *-* ]]; then id="${VERSION#*-}" flags+=(--tag "${id%%.*}") fi';
 
@@ -649,6 +652,20 @@ const RULES: Rule[] = [
         finishRun(v),
         'gh release upload "$TAG" "tarball/$TARBALL"',
         'if [[ "$VERSION" == *-* ]]; then gh release edit "$TAG" --draft=false --prerelease else gh release edit "$TAG" --draft=false --latest fi',
+      ),
+  ],
+  // ---- REL-09: every pull request and push to main checks the release summary over its own commits
+  [
+    "REL-09",
+    CI,
+    "the static job checks the release summary over the change's own commits",
+    (v) =>
+      steps(m(m(v.ci.jobs).static)).some(
+        (s) =>
+          plain(s) &&
+          run(s) === SUMMARY_CHECK &&
+          keys(s.env) === "GATE_BASE" &&
+          m(s.env).GATE_BASE === GATE_BASE,
       ),
   ],
 ];
@@ -1282,6 +1299,32 @@ const REL07: Table = [
     edit("tag", " --draft --verify-tag", " --draft=0 --verify-tag"),
   ],
 ];
+const SUMMARY_STEP = (s: Map_): boolean => runs("release-version.ts")(s);
+const REL09: Table = [
+  [
+    "the summary check removed",
+    true,
+    CI,
+    (d) =>
+      void (jobIn(d, "static").steps = steps(jobIn(d, "static")).filter(
+        (s) => !SUMMARY_STEP(s),
+      )),
+  ],
+  [
+    "the summary check with an if",
+    true,
+    CI,
+    onStep("static", SUMMARY_STEP, "if", "github.event_name == 'push'"),
+  ],
+  [
+    "the summary check over another range",
+    true,
+    CI,
+    onStep("static", SUMMARY_STEP, "env", {
+      GATE_BASE: "${{ github.event.before }}",
+    }),
+  ],
+];
 // the manifest's row plants a publishing script (its Bend is unused)
 const tableRows = (id: string, table: Table): Row<Files>[] =>
   table.map(([row, found, file, f]) => ({
@@ -1316,6 +1359,7 @@ export const ROWS: Row<Files>[] = [
   ...NODE_ROWS,
   ...tableRows("REL-06", REL06),
   ...tableRows("REL-07", REL07),
+  ...tableRows("REL-09", REL09),
 ];
 
 /** The rules no row with `found` makes fire: a rule without a canary is unproven. */
