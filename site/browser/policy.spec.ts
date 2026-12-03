@@ -46,6 +46,11 @@ test.describe("POL-04", () => {
         await expect(
           page.getByRole("table").locator("tbody").getByRole("row"),
         ).toHaveCount(20);
+      // The new page lists the release's features and holds no table (section 10)
+      else if (file === "new.html")
+        await expect(
+          page.getByRole("heading", { level: 1, name: "New in this release" }),
+        ).toBeVisible();
       // Any other page shows a table's region, an alert or (the pager page) a pager's nav
       else
         await expect(
