@@ -245,8 +245,14 @@ test("REF-04: links in a table cell, images, and definitions in a list or a quot
 
 test("REF-04: a percent-escaped path resolves; one that is not UTF-8 is a finding, not a crash", () => {
   assertPass(check(plant({ "a.md": "[x](b%20c.md)\n", "b c.md": "# B\n" })));
-  assertFinding(check(two("[x](b%FF.md)\n")), "a.md:1: ");
-  assertFinding(check(two("[x](b.md#%C0)\n")), "a.md:1: ");
+  assertFinding(
+    check(two("[x](b%FF.md)\n")),
+    "a.md:1: b%FF.md: a percent-escape that is not UTF-8",
+  );
+  assertFinding(
+    check(two("[x](b.md#%C0)\n")),
+    "a.md:1: b.md#%C0: a percent-escape that is not UTF-8",
+  );
   const cafe = check(two("[x](b.md#caf%C3%A9)\n", "# B\n\n## Café\n"));
   assertPass(cafe);
 });
@@ -274,4 +280,37 @@ test("REF-04: a folder that is not a git repository could not be checked", () =>
   mkdirSync(dir);
   writeFileSync(join(dir, "a.md"), "[x](b.md)\n");
   assert.equal(check(dir).code, CANNOT);
+});
+
+test("REF-04: a reference link and its definition are one link, at the definition's line", () => {
+  const r = check(two("[x][x] and ![i][x]\n\n[x]: missing.md\n"));
+  assertFinding(r, "a.md:3: missing.md");
+  assert.equal(r.details.length, 1, shown(r));
+  const above = check(two("[x]: missing.md\n\n[x][x]\n"));
+  assert.equal(above.details.length, 1, shown(above));
+});
+
+test("REF-04: a definition's line is the line that defines it, not an earlier mention, a code block or another spelling", () => {
+  assertFinding(
+    check(two("Text [x]: here\n\n- [x]: missing.md\n")),
+    "a.md:3: missing.md",
+  );
+  assertFinding(
+    check(two("```\n[x]: ok.md\n```\n\n[x]: missing.md\n")),
+    "a.md:5: missing.md",
+  );
+  assertFinding(
+    check(two("[Foo  Bar][foo bar]\n\n[foo  bar]: missing.md\n")),
+    "a.md:3: missing.md",
+  );
+});
+
+test("REF-04: the same target twice, the second after a wrapped code span, names each link's own line", () => {
+  const r = check(two("[a](missing.md) and `code\nspan` [b](missing.md)\n"));
+  assertFinding(r, "a.md:1: missing.md");
+  assertFinding(r, "a.md:2: missing.md");
+});
+
+test("REF-04: a data-id or aria-name of an <a> element is no anchor", () => {
+  assertFinding(check(two('<a data-id="y"></a>\n\n[x](#y)\n')), "a.md:3: #y");
 });

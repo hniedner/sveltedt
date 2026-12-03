@@ -781,7 +781,9 @@ fragment MUST be empty, `top`, one of that file's heading anchors, or an `id` or
   | `[x](b.md#)`, `[x](#top)` | passes |
   | `[x](#x-1)`, `a.md` has two `## X` headings | passes |
   | `[x](#y)`, `a.md` has `<a id="y"></a>` or `<a id='y'></a>` | passes |
-  | `[x]: missing.md` and `[x][x]`; the definition inside a list item or a quote | finding |
+  | `[x]: missing.md` and `[x][x]`; the definition inside a list item or a quote | one finding, at the definition's line |
+  | `[a](missing.md)`, a wrapped code span, `[b](missing.md)` on the next line | a finding at each link's line |
+  | `[x](#y)`, `a.md` has `<a data-id="y"></a>` | finding |
   | `![i](missing.png)`; `[t](missing.md)` in a table cell | finding |
   | `[x](https://github.com/hniedner/sveltedt/blob/main/missing.md)` | finding |
   | `[x](missing.md)` in a code fence, or in a code span that wraps to the next line | passes |
@@ -793,8 +795,7 @@ fragment MUST be empty, `top`, one of that file's heading anchors, or an `id` or
   Break that turns it red: a link to a renamed file in the real `README.md`.
 - Reason: a broken link in the docs sends the reader nowhere (PRD-D2); a link check kept to the repository's own
   files runs offline. Stated limits: HTML `href` and `src` attributes, autolinks (`<...>`) and remote links are not
-  checked; a fragment into a non-Markdown file is not checked; a definition's line is the first line naming its
-  label.
+  checked; a fragment into a non-Markdown file is not checked; the same target twice on one line counts once.
 - Layer: static check.
 - Traces: PRD-D2.
 

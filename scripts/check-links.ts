@@ -14,7 +14,9 @@ import { CANNOT, FINDING, PASS } from "./pinned.ts";
 export const OWN = "https://github.com/hniedner/sveltedt/blob/main/";
 const md = new MarkdownIt({ html: true });
 // Bounded, so a long run of `<a ` without `>` cannot make the match slow
-const ANCHOR = /<a\s[^>]{0,500}?\b(?:id|name)=["']([^"']+)["']/g;
+const ANCHOR = /<a\s[^>]{0,500}?(?<=\s)(?:id|name)\s*=\s*["']([^"']+)["']/g;
+// A reference definition's opening, inside quotes and list items too: its label
+const DEFINED = /^\s*(?:>\s*)*(?:(?:[-*+]|\d+[.)])\s+)?\[((?:[^\]\\]|\\.)+)\]:/;
 // The fragments GitHub resolves on every page: the top of it
 const TOP = new Set(["", "top"]);
 
@@ -58,31 +60,56 @@ function anchorsOf(tokens: readonly Token[]): Set<string> {
   return anchors;
 }
 
-/**
- * The first line from `from` (0-based) that holds `href` as written, else `from`: the counted line can fall short,
- * as a code span that wraps hides its line break from markdown-it's tokens.
- */
-function lineOf(lines: readonly string[], from: number, href: string): number {
-  const written = [href, md.normalizeLinkText(href)];
-  for (let i = from; i < lines.length; i++)
-    if (written.some((w) => lines[i].includes(w))) return i;
-  return from;
+/** A reference label as markdown-it keys it: whitespace collapsed, case folded. */
+const labelKey = (label: string): string =>
+  label.trim().replace(/\s+/g, " ").toLowerCase().toUpperCase();
+
+/** The 0-based line of each reference label's definition: the first line outside code blocks that defines it. */
+function definitionLines(
+  lines: readonly string[],
+  tokens: readonly Token[],
+): Map<string, number> {
+  const code = new Set<number>();
+  for (const t of tokens)
+    if (t.map && (t.type === "fence" || t.type === "code_block"))
+      for (let l = t.map[0]; l < t.map[1]; l++) code.add(l);
+  const defined = new Map<string, number>();
+  lines.forEach((l, i) => {
+    const m = code.has(i) ? null : DEFINED.exec(l);
+    const key = m ? labelKey(m[1]) : null;
+    if (key !== null && !defined.has(key)) defined.set(key, i);
+  });
+  return defined;
 }
 
-/** Every link, image and reference definition of a Markdown text, with its 1-based line. */
+/** Every link, image and reference definition of a Markdown text, with its 1-based line, each once. */
 function linksOf(
   text: string,
   tokens: readonly Token[],
   references: Readonly<Record<string, { href: string }>>,
 ): Link[] {
   const lines = text.split("\n");
-  const links: Link[] = [];
+  const links = new Map<string, Link>();
+  const add = (line: number, href: string): void => {
+    links.set(`${String(line)} ${href}`, { line: line + 1, href });
+  };
+  const defined = definitionLines(lines, tokens);
+  const definedHrefs = new Set<string>();
+  for (const [label, { href }] of Object.entries(references)) {
+    add(defined.get(label) ?? 0, href);
+    definedHrefs.add(href);
+  }
   // A table cell's inline token has no line of its own: it takes the line of the row it is in
   let block = 0;
   for (const t of tokens) {
     if (t.map) block = t.map[0];
     if (t.type !== "inline") continue;
+    // Where the href is written: the counted line can fall short, as a code span that wraps hides its line break, so
+    // the search goes on from the counted line or past the last match, whichever is later. A link that uses a
+    // definition has no href written in its text: the definition's entry stands for it. Any other link whose href is
+    // written another way (entities, escapes) keeps its counted line.
     let line = block;
+    let at = { line: block, column: 0 };
     for (const c of t.children ?? []) {
       if (c.type === "softbreak" || c.type === "hardbreak") line++;
       const href =
@@ -91,18 +118,32 @@ function linksOf(
           : c.type === "image"
             ? c.attrGet("src")
             : null;
-      if (href !== null)
-        links.push({ line: lineOf(lines, line, href) + 1, href });
+      if (href === null) continue;
+      if (line > at.line) at = { line, column: 0 };
+      const found = find(lines, at, [href, md.normalizeLinkText(href)]);
+      if (found !== null && found.line < (t.map?.[1] ?? block + 1)) {
+        at = found;
+        add(at.line, href);
+      } else if (!definedHrefs.has(href)) add(line, href);
     }
   }
-  // Definitions as markdown-it read them (in lists and quotes too); the line is the one that names the label
-  for (const [label, { href }] of Object.entries(references)) {
-    const at = lines.findIndex((l) =>
-      l.toLowerCase().includes(`[${label.toLowerCase()}]:`),
-    );
-    links.push({ line: at + 1 || 1, href });
+  return [...links.values()];
+}
+
+/** The first place at or after `from` where one of `written` stands, past its text; or null. */
+function find(
+  lines: readonly string[],
+  from: { line: number; column: number },
+  written: readonly string[],
+): { line: number; column: number } | null {
+  for (let i = from.line; i < lines.length; i++) {
+    const start = i === from.line ? from.column : 0;
+    for (const w of written) {
+      const c = lines[i].indexOf(w, start);
+      if (c >= 0) return { line: i, column: c + w.length };
+    }
   }
-  return links;
+  return null;
 }
 
 /** The repository path a link names, or null when the link is remote and not checked. */
@@ -160,7 +201,8 @@ export function check(root: string): Result {
       const target = before ? pathOf(file, before) : file;
       if (target === null) continue;
       checked++;
-      const shown = `${file}:${String(line)}: ${md.normalizeLinkText(href)}`;
+      // As written where it can be decoded, else as markdown-it holds it
+      const shown = `${file}:${String(line)}: ${decoded(href) === null ? href : md.normalizeLinkText(href)}`;
       const path = decoded(target);
       const fragment = hash < 0 ? null : decoded(href.slice(hash + 1));
       if (path === null || (hash >= 0 && fragment === null)) {
