@@ -1,212 +1,331 @@
 import type { Snippet } from "svelte";
 
-// A column shows its `cell` snippet when it has one, else the text `value({ row })` returns; it has at least one of
-// the two (RND-05 refuses a column with neither, for callers the type does not reach).
+/**
+ * One column of the table. A cell shows the column's `cell` snippet when it has one, else the text that `value`
+ * returns for the row; a column has at least one of the two (the table refuses a column with neither, for callers the
+ * type does not reach).
+ *
+ * - `value({ row })`: the cell's text for the row.
+ * - `cell`: a snippet that renders the cell; its argument holds the `row` and this `column`.
+ */
 export type DataTableColumn<Row> = {
+  /** The column's id, unique among the columns; sort entries and filters name the column by it. */
   readonly id: string;
+  /** The column's name, shown in its header cell. */
   readonly label: string;
-  // The directions a press steps through, in this order, at least one; absent: the column is not sortable
+  /** The directions a sort press steps through, in this order, at least one; absent: the column is not sortable. */
   readonly sortable?: readonly [SortDirection, ...SortDirection[]];
-  // The filter the column offers; absent or null: none (FILT-32)
+  /** The filter the column offers; absent or null: none. */
   readonly filter?: DataTableFilter | null;
 } & (
   | {
+      /** The cell's text for the row. */
       readonly value: (context: { readonly row: Row }) => string;
+      /** Renders the cell in place of `value`'s text. */
       readonly cell?: Snippet<
-        [{ readonly row: Row; readonly column: DataTableColumn<Row> }]
+        [
+          {
+            /** The row of the cell. */
+            readonly row: Row;
+            /** This column. */
+            readonly column: DataTableColumn<Row>;
+          },
+        ]
       >;
     }
   | {
+      /** The cell's text for the row. */
       readonly value?: (context: { readonly row: Row }) => string;
+      /** Renders the cell in place of `value`'s text. */
       readonly cell: Snippet<
-        [{ readonly row: Row; readonly column: DataTableColumn<Row> }]
+        [
+          {
+            /** The row of the cell. */
+            readonly row: Row;
+            /** This column. */
+            readonly column: DataTableColumn<Row>;
+          },
+        ]
       >;
     }
 );
 
+/** A sort direction: ascending or descending. */
 export type SortDirection = "asc" | "desc";
 
-// One option of a categorical filter; neither value nor label is empty (FILT-32)
+/** One option of a categorical filter; neither its value nor its label is empty. */
 export interface DataTableFilterOption {
+  /** What the filter state holds while the option is selected. */
   readonly value: string;
+  /** What the option shows. */
   readonly label: string;
 }
 
-// A text filter, or a categorical one that may offer one more option for "no value" (FILT-53)
+/** A column's filter: a text filter, or a categorical one that may offer one more option for "no value". */
 export type DataTableFilter =
-  | { readonly kind: "text" }
   | {
+      /** A text filter: one field. */
+      readonly kind: "text";
+    }
+  | {
+      /** A categorical filter: a list of options to select. */
       readonly kind: "categorical";
+      /** The options offered, in this order. */
       readonly options: readonly DataTableFilterOption[];
+      /** Offers one more option, for rows with no value, whose value is `''`; default false. */
       readonly emptyOption?: boolean;
     };
 
-// The applied filter of one column; `selected` holds option values, `''` for the option of FILT-53
+/** The applied filter of one column. */
 export type DataTableFilterState =
-  | { readonly kind: "text"; readonly text: string }
-  | { readonly kind: "categorical"; readonly selected: readonly string[] };
+  | {
+      /** A text filter's state. */
+      readonly kind: "text";
+      /** The text applied. */
+      readonly text: string;
+    }
+  | {
+      /** A categorical filter's state. */
+      readonly kind: "categorical";
+      /** The values of the selected options; `''` for the option for "no value". */
+      readonly selected: readonly string[];
+    };
 
-// One entry of the order, the lead first
+/** One entry of the sort order; the order lists the lead column first. */
 export interface DataTableSortEntry {
+  /** The id of the sorted column. */
   readonly id: string;
+  /** The column's direction. */
   readonly direction: SortDirection;
 }
 
-// Every fixed word of the table (RND-06, SORT-17): the state messages, the live count, the sort words and the alert
-// texts of RND-05 and SORT-15
+/**
+ * Every fixed word of the table: the state messages, the live count, the sort words, the filter and search words and
+ * the alert texts. The `messages` prop replaces any of the English defaults.
+ */
 export interface DataTableMessages {
+  /** The status message while the rows load. */
   readonly loading: string;
+  /** The alert when the rows could not be loaded (status `'failed'`). */
   readonly failed: string;
+  /** The body's message when the table is ready with no rows. */
   readonly empty: string;
+  /** The message when the user stopped the load (status `'stopped'`). */
   readonly stopped: string;
+  /**
+   * Added to the status message once a load or a busy refresh has shown its progress indicator for 5 seconds (the
+   * indicator shows after 1 second), while it still runs.
+   */
   readonly stillLoading: string;
+  /** The label of the button that stops a running load (`oncancel`). */
   readonly cancel: string;
+  /** The label of the button that loads again (`onretry`). */
   readonly retry: string;
+  /** The live count that announces the rows shown, called with their number. */
   readonly rowCount: (count: number) => string;
-  // The one text of the alert for invalid input (RND-05)
+  /** The one text of the alert for invalid input (props the table cannot show). */
   readonly invalidInput: string;
+  /** Added to the caption while any column is sortable: says that the column names that are buttons sort. */
   readonly sortableHint: string;
-  // The label of a categorical filter's option for "no value" (FILT-47)
+  /** The label of a categorical filter's option for "no value". */
   readonly emptyOption: string;
-  // The name of a column's filter button (FILT-29)
+  /** The name of a column's filter button, called with the column's label. */
   readonly filterButton: (label: string) => string;
-  // The name of a column's filter dialog (FILT-02; FILT-47 lists it)
+  /** The name of a column's filter dialog, called with the column's label. */
   readonly filterDialog: (label: string) => string;
-  // The visible label and the name of a text filter's field (FILT-01); FILT-47 lists it, shown by FILT-12
+  /** The visible label and the name of a text filter's field, called with the column's label. */
   readonly filterText: (label: string) => string;
-  // The name of a categorical filter's find field (FILT-52; FILT-47 lists it)
+  /** The name of a categorical filter's find field, called with the column's label. */
   readonly findOptions: (label: string) => string;
-  // The status message in place of a categorical filter's options while its find field matches none (FILT-18,
-  // FILT-64; FILT-47 lists it)
+  /** The status message in place of a categorical filter's options while its find field matches none. */
   readonly noOptions: string;
-  // The visible words of a text filter's badge (FILT-08)
+  /** The visible words of a text filter's badge, called with the column's label and the applied text. */
   readonly badgeText: (
     filter: Readonly<{ label: string; text: string }>,
   ) => string;
-  // The visible words of a categorical filter's badge; `options` are the selected options' labels (FILT-22)
+  /**
+   * The visible words of a categorical filter's badge, called with the column's label and the selected options'
+   * labels.
+   */
   readonly badgeOptions: (
     filter: Readonly<{ label: string; options: readonly string[] }>,
   ) => string;
-  // The name of a badge's button: "Clear filter" and the badge's words (FILT-08)
+  /** The name of a badge's button, called with the badge's words. */
   readonly clearFilter: (words: string) => string;
-  // The button that clears every applied filter (FILT-10)
+  /** The label of the button that clears every applied filter. */
   readonly clearFilters: string;
-  // The button that asks the application to restore the order and the filters (FILT-30)
+  /** The label of the button that asks the application to restore the order and the filters (`onreset`). */
   readonly reset: string;
-  // The visible label and the name of the global search field (FILT-40)
+  /** The visible label and the name of the global search field. */
   readonly searchLabel: string;
-  // The hint under `searchOnEnter`, for the search field (FILT-43) and a text filter's field (FILT-13)
+  /** The hint under the search field and a text filter's field while `searchOnEnter` is set. */
   readonly pressEnter: string;
-  // The search field's refusal of a control character in its text (FILT-48)
+  /** The refusal of a search or filter text that holds a control character. */
   readonly textHiddenCharacter: string;
-  // The search field's refusal of a text longer than `maxLength` (FILT-48)
+  /** The refusal of a search or filter text longer than `maxLength`, called with `maxLength`. */
   readonly textTooLong: (maxLength: number) => string;
+  /** The rank shown beside a sorted column's name while two or more columns are sorted, called with the rank. */
   readonly sortRank: (rank: number) => string;
-  // `rank` is the column's place while two or more columns are sorted, else null (SORT-06)
+  /**
+   * The description of a sort button, called with the column's direction (null: not sorted) and its rank (null
+   * unless two or more columns are sorted).
+   */
   readonly sortDescription: (
     state: Readonly<{ direction: SortDirection | null; rank: number | null }>,
   ) => string;
 }
 
-// Where the rows stand: on their way (`loading`), shown (`ready`), not arrived (`failed`) or the load ended by the
-// user before an answer (`stopped`)
+/**
+ * Where the rows stand: on their way (`loading`), shown (`ready`), not arrived (`failed`) or the load ended by the
+ * user before an answer (`stopped`).
+ */
 export type DataTableStatus = "loading" | "ready" | "failed" | "stopped";
 
+/**
+ * The props of `DataTable`. The table shows the rows, the order and the filters it is given and never sorts or
+ * filters the rows itself; the application (or the connection helper) answers each callback.
+ */
 export interface DataTableProps<Row> {
+  /** The rows to show, in this order. */
   rows: readonly Row[];
+  /** The columns, in this order. */
   columns: readonly DataTableColumn<Row>[];
-  // A string or a finite number; 1 and "1" are the same id (RND-05)
+  /** The row's id: a string or a finite number, unique among the rows; 1 and "1" are the same id. */
   getRowId: (context: { readonly row: Row }) => string | number;
+  /** The table's caption, which names it. */
   caption: string;
+  /** The name of the scrolling region that holds the table. */
   regionLabel: string;
-  // Default "ready"
+  /** Where the rows stand; default `'ready'`. */
   status?: DataTableStatus;
-  // A newer answer is on its way while the rows shown stay; default false
+  /** A newer answer is on its way while the rows shown stay; default false. */
   busy?: boolean;
-  // Replaces any of the English defaults; an entry that is not of its default's type is ignored (RND-06)
+  /**
+   * Replaces any of the English defaults; an entry that is undefined, null, not of its default's type or a blank text
+   * keeps the default.
+   */
   messages?: Partial<DataTableMessages>;
-  // The order the server applied, the lead first; the table shows it and never reorders the rows; null is no order
+  /** The order the server applied, the lead first; null or absent: no order. */
   sort?: readonly DataTableSortEntry[] | null;
-  // Called with the whole next order on a sort press; required while any column is sortable (SORT-15)
+  /** Called with the whole next order on a sort press; required while any column is sortable. */
   onsort?: (next: DataTableSortEntry[]) => void;
-  // Called with no argument on a press of "Cancel", which shows after the status element while the still-loading
-  // text shows, a busy refresh included; the table stops nothing itself and ignores what this returns (PRD-B23)
+  /**
+   * Called with no argument on a press of "Cancel", which shows beside the status message while the still-loading
+   * text shows, a busy refresh included; the table stops nothing itself and ignores what this returns.
+   */
   oncancel?: () => void;
-  // Called with no argument on a press of "Try again", which shows while stopped or failed and the input is valid,
-  // never beside the invalid-input alert; the table ignores what this returns (PRD-B24)
+  /**
+   * Called with no argument on a press of "Try again", which shows while the status is stopped or failed and the
+   * input is valid; the table ignores what this returns.
+   */
   onretry?: () => void;
-  // The filters the server applied, by column id; the table shows them and never filters the rows itself
+  /** The filters the server applied, by column id; null or absent: none. */
   filters?: Readonly<Record<string, DataTableFilterState>> | null;
-  // Called with the column and its next filter; with onclearfilter and onclearfilters required while any column has a filter (FILT-32)
+  /**
+   * Called with `{ id, state }`: the column id and its next filter state; it, `onclearfilter` and `onclearfilters`
+   * are required while any column has a filter.
+   */
   onfilter?: (
     change: Readonly<{ id: string; state: DataTableFilterState }>,
   ) => void;
+  /** Called with `{ id }`, the column id, when a filter's badge is cleared. */
   onclearfilter?: (change: Readonly<{ id: string }>) => void;
+  /** Called with no argument on a press of "Clear column filters". */
   onclearfilters?: () => void;
-  // Called on a press of "Reset table"; the button shows while it is given, a column is sortable or filtered, and no
-  // fault but one of SORT-15 or FILT-32 shows (FILT-30)
+  /**
+   * Called with no argument on a press of "Reset table"; the button shows while this is given and a column is
+   * sortable or offers a filter (applied or not), and no invalid-input alert shows but one about the sort or the
+   * filter props.
+   */
   onreset?: () => void;
-  // The application's own criteria controls: between the badges and "Clear column filters", also while the alert
-  // shows (FILT-31)
+  /**
+   * The application's own criteria controls: between the filter badges and "Clear column filters"; shown also while
+   * the invalid-input alert shows.
+   */
   criteria?: Snippet;
-  // Called with the search text; the search field shows while it is given and no fault shows (FILT-40)
+  /** Called with the search text; the search field shows while this is given and the input is valid. */
   onsearch?: (text: string) => void;
-  // The applied global search; null is not given, as `sort` (FILT-32)
+  /** The applied global search; null or absent: none. */
   search?: string | null;
-  // Milliseconds of typing pause before a filter or the search emits; a whole number, 0 or more (FILT-32)
+  /**
+   * Milliseconds of typing pause before a filter field or the search field emits; a whole number, 0 or more; default
+   * 400.
+   */
   searchDelay?: number;
-  // A text filter's field and the search field emit only on Enter, not after a pause; default false (FILT-28,
-  // FILT-41)
+  /** A text filter's field and the search field emit only on Enter, not after a pause; default false. */
   searchOnEnter?: boolean;
-  // The longest text a filter field or the search field accepts, in code points; a whole number, 1 or more (FILT-32,
-  // FILT-42)
+  /**
+   * The longest text a filter field or the search field accepts, in code points; a whole number, 1 or more; default
+   * 255.
+   */
   maxLength?: number;
+  /** Rendered first, above the search field and the toolbar: the application's heading for the table. */
   heading?: Snippet;
+  /** Rendered after `heading`: the application's own actions. */
   actions?: Snippet;
-  // The application's own panels: after the toolbar and before the status line, in every state (EXP-04)
+  /** The application's own panels: after the toolbar and before the status line, in every state. */
   panels?: Snippet;
 }
 
-// Every fixed word of the pager (PAGE-19): the step names, the page and size words, the information line and the one
-// alert text of PAGE-16. The keys are the pager's own: `invalidInput` is also a key of DataTableMessages, so one object
-// passed to both components shows the same alert text in both; pass each its own text to tell them apart
+/**
+ * Every fixed word of the pager: the step names, the page and size words, the information line and the alert text.
+ * The keys are the pager's own: `invalidInput` is also a key of {@link DataTableMessages}, so one object passed to both
+ * components shows the same alert text in both; pass each its own text to tell them apart.
+ */
 export interface PaginationMessages {
+  /** The name of the step to the first page. */
   readonly firstPage: string;
+  /** The name of the step to the previous page. */
   readonly previousPage: string;
+  /** The name of the step to the next page. */
   readonly nextPage: string;
+  /** The name of the step to the last page. */
   readonly lastPage: string;
+  /** The name of a page's button, called with the page number. */
   readonly pageLabel: (page: number) => string;
+  /** The visible text of a page's button, called with the page number. */
   readonly pageNumber: (page: number) => string;
+  /** The label of the page-size select. */
   readonly sizeLabel: string;
+  /** The text of a page-size option, called with the size. */
   readonly sizeOption: (size: number) => string;
-  // `first` and `last` are 0 when the page holds no row (PAGE-37)
+  /**
+   * The information line, called with the first and the last row shown (both 0 when the page holds no row) and the
+   * total.
+   */
   readonly info: (
     range: Readonly<{ first: number; last: number; total: number }>,
   ) => string;
+  /** Added to the information line while the total differs from `unfilteredTotal`, called with `unfilteredTotal`. */
   readonly infoFiltered: (unfilteredTotal: number) => string;
-  // The one text of the alert for invalid input (PAGE-16)
+  /** The one text of the alert for invalid input (props the pager cannot show). */
   readonly invalidInput: string;
 }
 
+/** The props of `Pagination`. */
 export interface PaginationProps {
-  // Where the shown page starts, a row index
+  /** Where the shown page starts, a row index. */
   offset: number;
-  // The page size
+  /** The page size. */
   limit: number;
-  // The row count the pages cover
+  /** The row count the pages cover. */
   total: number;
-  // Names the pager's nav landmark
+  /** Names the pager's nav landmark. */
   label: string;
-  // The page sizes offered; none or empty: no page-size select
+  /** The page sizes offered; absent or empty: no page-size select. */
   sizes?: readonly number[];
-  // Called with the offset of the page pressed
+  /** Called with the offset of the page pressed. */
   onpage: (offset: number) => void;
-  // Called with the size chosen; required while `sizes` is not empty (PAGE-16)
+  /** Called with the size chosen; required while `sizes` is not empty. */
   onsize?: (size: number) => void;
-  // The row count before filtering, as the server reports it; the information line names it when it differs from
-  // `total` (PAGE-38); null (from a JSON answer) is taken as not given
+  /**
+   * The row count before filtering, as the server reports it; the information line names it while it differs from
+   * `total`; null (from a JSON answer) is taken as not given.
+   */
   unfilteredTotal?: number;
-  // Replaces any of the English defaults; an entry that is undefined, null, not of its default's type or a blank
-  // text keeps the default (PAGE-19)
+  /**
+   * Replaces any of the English defaults; an entry that is undefined, null, not of its default's type or a blank text
+   * keeps the default.
+   */
   messages?: Partial<PaginationMessages>;
 }
