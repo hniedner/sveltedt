@@ -15,7 +15,7 @@
   (or an example table: the test runs every row), the reason, the test layer and a `Traces:` line naming the
   requirements of `docs/PRD.md` it serves. It says what happens, never how. Each test carries its statement's id.
 - **Before its test.** A statement may land before the test that proves it; what an untested statement blocks is
-  the method's rule (section 2, step 7). SUP-01 to SUP-05 are checked by the gate (steps `supply` and
+  the method's rule (section 2, step 7). SUP-01 to SUP-05 and SUP-08 are checked by the gate (steps `supply` and
   `dependencies`); SUP-03's rows for the release workflow's jobs hold from the start and are first exercised when
   `release.yml` exists. The other checks of this part are built in a later step.
 - **Test layers.**
@@ -35,12 +35,14 @@
 - **A package-manager command** starts at a word `pnpm`, `pn`, `pnpx`, `pnx`, `npm`, `npx`, `yarn`, `yarnpkg` or
   `corepack` (also as the last part of a path) anywhere in a line of a `run:` block or of a script of the package
   manifest (also after `sudo`, `env` or `$(`), and ends at the line's end or its next `&&`, `||`, `;`, `|` or `&`; a
-  line ending in `\` goes on in the next, unless the `\` is in a comment. A `#` that starts a word ends the line
-  when no quote comes before it. The words after `corepack enable` or `corepack disable` name package managers and
-  run nothing. Its subcommand is its first word not starting with `-`; an option before it other than `-s`, `-g` and
-  their long forms makes it unreadable, and an option that picks another package of the workspace (`-C`, `--dir`,
-  `--filter`, `-F`, `-r`, `-w`, `--workspace`, `--prefix`, `--cwd`, also written `--name=value`) is a finding
-  anywhere in the command: the scan reads the root package manifest only.
+  line ending in `\` goes on in the next, unless the `\` is in a comment. A `#` that starts a word ends the line when
+  no quote or backslash comes before it, outside a comment, in the `run:` block or script. The words after `corepack
+  enable` or `corepack disable` name package managers and run nothing. Its subcommand is its first word not starting
+  with `-`; an option before it other than `-s`, `-g` and their long forms makes it unreadable, and an option that
+  picks another package of the workspace or changes which packages it reads (`-C`, `--dir`, `-F`, `-r`, `--recursive`,
+  `-w`, `--prefix`, `--cwd`, and every long option holding `filter` or `workspace`, such as `--filter-prod`,
+  `--workspaces` or `--ignore-workspace`; also written `--name=value`), and a short option of more than one letter
+  (`-ws`, `-rw`, `-Csub`), is a finding anywhere in the command: the scan reads the root package manifest only.
 - **An install** is a step that may fetch packages: every package-manager command except those known to fetch
   nothing, and the `pnpm/action-setup` action. Known to fetch nothing: the subcommands `run`, `exec` (pnpm), `test`,
   `licenses`, `publish`, `pack`, `why`, `list`, `ls`, `audit` (without `fix` or `--fix`), `view`, `help`, `store
@@ -48,9 +50,14 @@
   and yarn), and `corepack enable` or `disable`. So an install the scan does not know (`pnpm update`, `pnpm fetch`,
   `npm install-test`, a missing subcommand, one holding `$`) is a finding, never an unread pass; so is any use of an
   installer of another ecosystem (`go`, `uv`, `uvx`, `pip`, `pip3`, `pipx`, `cargo`, `gem`, `bun`, `bunx`, `deno`,
-  `brew`, `apt`, `apt-get`), any `${{` in `run:` text, a step's `shell:` other than `bash` or `sh`, and a
-  package-manager setting by environment (an `npm_config_` or `pnpm_config_` name in `run:` text or in a workflow's,
-  job's or step's `env:`) or a written `.npmrc`. **A tool
+  `brew`, `apt`, `apt-get`), any `${{` in `run:` text, a step's `shell:` other than `bash` or `sh`, a
+  package-manager setting by environment (an `npm_config_` or `pnpm_config_` name anywhere in `run:` text, read with
+  its quotes and backslashes dropped as the shell drops them; that name or `XDG_CONFIG_HOME` as a key of a workflow's,
+  job's, job container's or step's `env:`; an expression naming `env` (`github.env`) in an `env:` value; an `env:`
+  that is not a mapping; a job container's `options` that are not text, or name such a setting or `XDG_CONFIG_HOME`
+  or hold `--env-file`), and any mention in `run:` text
+  of `.npmrc`, `.pnpmfile`, `pnpm-workspace.yaml`, `.config/pnpm`, `XDG_CONFIG_HOME` or `GITHUB_ENV` (a write to one
+  of them can change how a later install runs). **A tool
   install** is `install`, `i` or `add` with `--global` or `-g` (not yarn), `pnpm dlx`, `yarn dlx`, `npx`, `pnpx`,
   `pnx`, `npm exec`, `corepack prepare` or the `pnpm/action-setup` action (which installs pnpm itself). Its packages
   are the values of `--package` or `-p` or, with none, its first word after the subcommand not starting with `-`
@@ -61,8 +68,8 @@
   installs; only `pnpm install` and `pnpm i` can be frozen: with `--frozen-lockfile`, no other option naming the
   lockfile, no `--config.` option and no package. A word holding `$` in an install is a finding: its value cannot be
   read. A download pinned by a checksum (`curl` and `sha256sum`) is not an install. Stated limits: a heredoc, a
-  called script file, `eval`, a command name held in a variable (`$PM install`), a job's `defaults.run.shell` and an
-  action other than `pnpm/action-setup` that installs are not read as above.
+  called script file, `eval`, a command name held in a variable (`$PM install`), a job's `defaults.run.shell`, an
+  action other than `pnpm/action-setup` that installs, and a `PATH` change (`GITHUB_PATH`) are not read as above.
 - **Data.** Example values are synthetic.
 - **Ids.** A statement keeps its id while its meaning stays. A new behaviour takes the next free number in its group.
   A requirement id from `docs/PRD.md` is written `PRD-S5`.
@@ -215,6 +222,11 @@ install MUST name an exact version.
   | `npm --prefix test install` | finding (an option before the subcommand that the scan does not read) |
   | `pnpm --dir test install` | finding (another package of the workspace) |
   | `pnpm --filter app gate` | finding (another package's script, not read) |
+  | `pnpm --filter-prod app gate` | finding |
+  | `pnpm test --filter=app` | finding |
+  | `pnpm install --frozen-lockfile -Csub` | finding |
+  | `npm run build --workspaces` | finding |
+  | `npm test -ws` | finding |
   | `npm audit fix` | finding |
   | `npx pnpm@11.6.2 add left-pad` | finding (the pinned pnpm runs an install) |
   | `corepack enable pnpm` | passes (not an install) |
@@ -222,8 +234,17 @@ install MUST name an exact version.
   | `yarnpkg add left-pad` | finding |
   | `pnpm install # --frozen-lockfile` | finding (the flag is a comment) |
   | `echo setup # note \` then `pnpm add left-pad` on the next line | finding (a comment does not continue) |
+  | `echo "a` then `# " && pnpm add left-pad` on the next line | finding (the `#` is inside a quote) |
+  | `echo \ #; pnpm add left-pad` | finding (the space is escaped, so the `#` starts no comment) |
   | `npm_config_lockfile=false pnpm install --frozen-lockfile` | finding |
   | a step with `env: {npm_config_lockfile: "false"}` | finding |
+  | a job container with `env: {npm_config_lockfile: "false"}` | finding |
+  | a job container with `options: -e npm_config_lockfile=false` | finding |
+  | `export npm_config_lockfile` | finding (a setting by environment, its value set elsewhere) |
+  | `export pnpm\_config_dangerously_allow_all_builds=true` | finding (the shell drops the backslash) |
+  | a step with `env: {XDG_CONFIG_HOME: ci}` | finding (pnpm reads its settings from there) |
+  | `echo "lockfile: false" >> pnpm-workspace.yaml` | finding |
+  | `echo "$SETTING" >> "$GITHUB_ENV"` | finding (a later step's environment, unread) |
   | `pnpm ${{ inputs.cmd }}` | finding |
   | `pnpm update` where the package manifest has a script `update` | finding (the built-in runs) |
   | a package manifest script `lint: npx publint` | finding |
@@ -300,9 +321,26 @@ cooldown whose every day field is at least 1, and grouped version updates.
   | a `types:` list on `pull_request` that omits any one of `opened`, `synchronize`, `reopened` (for example `[opened, synchronize]`) | finding (that pull request event is not reviewed) |
   | the step or its job with `continue-on-error: true` | finding |
   | the step with `warn-only: true` | finding |
+  | the step with `fail-on-severity: low`, `fail-on-scopes: runtime, development`, `allow-licenses` and `allow-ghsas` | passes |
+  | the step with `fail-on-severity: critical` | finding |
+  | the step with `base-ref` and `head-ref` | finding (a diff of one commit with itself is empty) |
+  | that job with `env: {INPUT_WARN-ONLY: "true"}` | finding |
+  | that job with `name: review`, and another job with `name: dependency-review` | finding (the other job reports the required check) |
+  | a second job `dependency-review`, in another workflow, with an `if:` condition | finding |
+  | the step with a `config-file` | finding (its settings are not in the workflow) |
+  | the step with `vulnerability-check: false` | finding |
+  | the step with `license-check: false` | finding |
+  | that job with `needs:` | finding (a failed needed job skips it, and a skipped check passes) |
   | the step only in a workflow on `pull_request_target` | finding |
   | no workflow using `actions/dependency-review-action` | finding |
   | the step only in a workflow on `push` | finding |
+
+  Every job whose id is `dependency-review`, or whose `name` may report as it (in any case or spacing, an expression,
+  not text), is judged. The review step's inputs may only be
+  `fail-on-severity: low`, `fail-on-scopes` holding `runtime` and `development`, `allow-licenses` and `allow-ghsas`
+  (the reviewed exceptions of decision 001, not judged here), `warn-only: false`, `vulnerability-check: true` and
+  `license-check: true`; input names are read without regard to case, a value holding `${{` is a finding, and so is
+  an `INPUT_` name in the step's, job's or workflow's `env:`.
 
 - Reason: a new or changed dependency is reviewed before it can merge; the `main` ruleset requires a check of that
   name, and the release record of part 1b records that setting.
