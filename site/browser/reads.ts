@@ -93,7 +93,7 @@ export const ring = (target: Locator) =>
 
 // The alpha of a computed colour: rgb() and rgba() (comma or space separated), and color(<space> ...) with or without
 // "/ alpha". A form it cannot read is a test to fix, never a pass
-function alphaOf(color: string): number {
+export function alphaOf(color: string): number {
   const slash = /^(?:rgb|rgba|color)\([^/)]*\/\s*([\d.]+)(%?)\s*\)$/.exec(
     color,
   );
