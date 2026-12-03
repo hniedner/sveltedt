@@ -1,6 +1,14 @@
-// The sort statements that need an engine's own key handling (spec/table.md section 7), against site/sort.html.
+// The sort statements that need a real engine (spec/table.md section 7), against site/sort.html and, with no token
+// defined, site/sort-plain.html.
 import { expect, test, type Page } from "@playwright/test";
-import { axeClean, tabKey, visibleNow } from "./reads.ts";
+import {
+  axeClean,
+  expectNoToken,
+  expectRing,
+  ring,
+  tabKey,
+  visibleNow,
+} from "./reads.ts";
 
 type Order = { id: string; direction: "asc" | "desc" }[];
 type SortWindow = Window & {
@@ -30,8 +38,12 @@ const newRows = Array.from({ length: 25 }, (_, index) => {
   return { id: `n${n}`, code: `N${n}`, name: `New ${n}`, region: "North" };
 });
 
-async function start(page: Page, order: string): Promise<void> {
-  await page.goto("/sort.html");
+async function start(
+  page: Page,
+  order: string,
+  path = "/sort.html",
+): Promise<void> {
+  await page.goto(path);
   await set(page, { sort: parse(order) });
   await expect(button(page, "Name")).toBeVisible();
 }
@@ -246,9 +258,23 @@ test("SORT-18: hovering or focusing a sort button makes nothing appear", async (
   }
 });
 
+// @spec("SORT-19")
+test("SORT-19: a sort button focused by keyboard shows a visible focus indicator", async ({
+  page,
+  browserName,
+}) => {
+  await start(page, "");
+  const unfocused = await ring(button(page, "Name"));
+  await tabTo(page, "Name", browserName);
+  await expectRing(button(page, "Name"), unfocused);
+});
+
+// SORT-20's states; SORT-21 runs them again with no token defined
+const axeOrders = ["", "code asc, name desc"];
+
 // @spec("SORT-20")
 test.describe("SORT-20, axe on the sort controls", () => {
-  for (const order of ["", "code asc, name desc"])
+  for (const order of axeOrders)
     test(`three sortable columns, order [${order}]`, async ({
       page,
     }, testInfo) => {
@@ -263,4 +289,28 @@ test.describe("SORT-20, axe on the sort controls", () => {
       // The name is the content: an aria-label on a sort button would show in the analysed HTML (SORT-09)
       expect(html).not.toContain("aria-label");
     });
+});
+
+// @spec("SORT-21")
+test.describe("SORT-21, axe on the sort controls with no --sdt-* property defined", () => {
+  for (const order of axeOrders)
+    test(`three sortable columns, order [${order}]`, async ({
+      page,
+    }, testInfo) => {
+      await start(page, order, "/sort-plain.html");
+      await expectNoToken(page);
+      await axeClean(page, testInfo, "color-contrast");
+    });
+});
+
+// @spec("SORT-22")
+test("SORT-22: with no --sdt-* property defined a sort button focused by keyboard shows a visible focus indicator", async ({
+  page,
+  browserName,
+}) => {
+  await start(page, "", "/sort-plain.html");
+  await expectNoToken(page);
+  const unfocused = await ring(button(page, "Name"));
+  await tabTo(page, "Name", browserName);
+  await expectRing(button(page, "Name"), unfocused);
 });

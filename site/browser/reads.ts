@@ -1,5 +1,5 @@
 // What the real-browser specs share: the key that moves focus on, A11Y-16's read, the axe run, the focus ring's read,
-// the wait for two frames and a paste.
+// the check that no token is defined, the wait for two frames and a paste.
 import AxeBuilder from "@axe-core/playwright";
 import {
   expect,
@@ -79,7 +79,7 @@ export async function axeClean(
   return results;
 }
 
-// The region's outline as the browser computes it. The statement also accepts a box shadow; no engine's own ring is
+// An element's outline (the region's, a sort button's) as the browser computes it. The statement also accepts a box shadow; no engine's own ring is
 // one, so a rule that moves the indicator to a shadow extends this read
 export const ring = (region: Locator) =>
   region.evaluate((element) => {
@@ -105,8 +105,8 @@ function alphaOf(color: string): number {
   throw new Error(`could not check: no alpha read from the colour ${color}`);
 }
 
-// A11Y-07's and THEME-06's read of the keyboard-focused region: it matches :focus-visible, and its ring is drawn, wide
-// enough, not transparent and not the unfocused one
+// A11Y-07's and THEME-06's read of the keyboard-focused region, and SORT-19's and SORT-22's of a sort button: it
+// matches :focus-visible, and its ring is drawn, wide enough, not transparent and not the unfocused one
 export async function expectRing(
   region: Locator,
   unfocused: Awaited<ReturnType<typeof ring>>,
@@ -120,6 +120,28 @@ export async function expectRing(
   expect(focused.width).toBeGreaterThanOrEqual(1);
   expect(alphaOf(focused.color)).toBeGreaterThan(0);
   expect(focused).not.toEqual(unfocused);
+}
+
+// No token of the package stylesheet has a value on any element of .sdt: the names are read from the loaded sheet;
+// could not check when it gave none
+export async function expectNoToken(page: Page): Promise<void> {
+  const tokens = await page.evaluate(() => {
+    const sheet = [...document.styleSheets].find((s) =>
+      s.href?.endsWith("/sdt/styles.css"),
+    );
+    const text = [...(sheet?.cssRules ?? [])].map((r) => r.cssText).join("\n");
+    const names = [...new Set(text.match(/--sdt-[\w-]+/g))];
+    const set = names.flatMap((name) =>
+      [...document.querySelectorAll(".sdt, .sdt *")]
+        .filter((el) => getComputedStyle(el).getPropertyValue(name) !== "")
+        .map((el) => `${name} on ${el.tagName}`),
+    );
+    return { names: names.length, set };
+  });
+  expect(tokens.names, "could not check: no token name read").toBeGreaterThan(
+    0,
+  );
+  expect(tokens.set, "a token has a value").toEqual([]);
 }
 
 // Two frames later: pending effects, observers and paint have run (a resize observer's callback is one use)

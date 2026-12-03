@@ -3,7 +3,14 @@
 // or after the progress indicator and the still-loading text, which A11Y-25 owns.
 import { expect, test, type Page } from "@playwright/test";
 import { open } from "./csp.ts";
-import { axeClean, expectRing, ring, settled, tabKey } from "./reads.ts";
+import {
+  axeClean,
+  expectNoToken,
+  expectRing,
+  ring,
+  settled,
+  tabKey,
+} from "./reads.ts";
 import type { TableWindow } from "./reads.ts";
 
 const exportButton = (page: Page) =>
@@ -106,28 +113,6 @@ test.describe("A11Y-06, axe finds no serious or critical violation in any state"
       await axeClean(page, testInfo);
     });
 });
-
-// No token of the package stylesheet has a value on any element of .sdt: the names are read from the loaded sheet;
-// could not check when it gave none
-async function expectNoToken(page: Page): Promise<void> {
-  const tokens = await page.evaluate(() => {
-    const sheet = [...document.styleSheets].find((s) =>
-      s.href?.endsWith("/sdt/styles.css"),
-    );
-    const text = [...(sheet?.cssRules ?? [])].map((r) => r.cssText).join("\n");
-    const names = [...new Set(text.match(/--sdt-[\w-]+/g))];
-    const set = names.flatMap((name) =>
-      [...document.querySelectorAll(".sdt, .sdt *")]
-        .filter((el) => getComputedStyle(el).getPropertyValue(name) !== "")
-        .map((el) => `${name} on ${el.tagName}`),
-    );
-    return { names: names.length, set };
-  });
-  expect(tokens.names, "could not check: no token name read").toBeGreaterThan(
-    0,
-  );
-  expect(tokens.set, "a token has a value").toEqual([]);
-}
 
 // @spec("THEME-03")
 test.describe("THEME-03, the same with no --sdt-* property defined", () => {
