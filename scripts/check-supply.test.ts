@@ -1,4 +1,4 @@
-// Tests for check-supply.ts (SUP-01 to SUP-03 and SUP-05). analyse() is a pure function of a map of paths to text, so the forms
+// Tests for check-supply.ts (SUP-01 to SUP-03, SUP-05 and SUP-08). analyse() is a pure function of a map of paths to text, so the forms
 // are called directly; the step's exit codes are run through check() on fixture git repositories. The messages are not
 // asserted (wording is the script's); the id, the file and the exit code are.
 import assert from "node:assert/strict";
@@ -24,6 +24,27 @@ const DIGEST =
 const PINNED = `actions/checkout@${SHA}`;
 const WF = ".github/workflows";
 const SETUP = `pnpm/action-setup@${SHA}`;
+const DRP = `${WF}/dependency-review.yml`;
+const DR = `actions/dependency-review-action@${SHA}`;
+
+/** The SUP-08 workflow: one job `dependency-review` on every pull request; each argument bends one thing. */
+function drWorkflow(
+  o: { on?: unknown; id?: string; job?: object; step?: object } = {},
+): string {
+  return JSON.stringify({
+    name: "dependency review",
+    on: o.on ?? { pull_request: null },
+    permissions: {},
+    jobs: {
+      [o.id ?? "dependency-review"]: {
+        "runs-on": "ubuntu-latest",
+        permissions: { contents: "read" },
+        ...o.job,
+        steps: [{ uses: PINNED }, { uses: DR, ...o.step }],
+      },
+    },
+  });
+}
 
 /** A workflow file as text; JSON is YAML, so the nesting needs no indentation. */
 const doc = (jobs: object, permissions: unknown = {}): string =>
@@ -67,6 +88,7 @@ const BASE: Files = new Map([
       deploy: job({ "id-token": "write", pages: "write" }),
     }),
   ],
+  [DRP, drWorkflow()],
   // the package manifest, read for its script names only (`pnpm gate`)
   [
     "package.json",
@@ -92,7 +114,7 @@ test("the clean base reads its five workflows and has no finding", () => {
   const r = analyse(BASE);
   assert.deepEqual(r.findings, []);
   assert.deepEqual(r.unreadable, []);
-  assert.equal(r.read, 4);
+  assert.equal(r.read, 5);
 });
 
 // ---- the canary tables: the statements' rows and results, typed by hand from spec/release.md
@@ -251,6 +273,130 @@ test("SUP-05: the row table holds the statement's rows and results", () => {
     ),
   );
 });
+const on = (pull_request: unknown) => ({ pull_request });
+const ALL_TYPES = ["opened", "synchronize", "reopened"];
+const dr = (o: Parameters<typeof drWorkflow>[0]): Files =>
+  withFile(DRP, drWorkflow(o));
+/** One row of SUP-08: its label (the Workflows cell without backticks), the variants it covers and the stated result. */
+const SUP08: [label: string, variants: Files[], found: boolean][] = [
+  [
+    "one workflow on pull_request, with no filter, whose job dependency-review runs a step using actions/dependency-review-action",
+    [BASE],
+    false,
+  ],
+  ["the same with the job id review", [dr({ id: "review" })], true],
+  [
+    "that workflow with a paths filter on its pull_request trigger",
+    [dr({ on: on({ paths: ["src/**"] }) })],
+    true,
+  ],
+  [
+    "that workflow with a branches filter on its pull_request trigger",
+    [dr({ on: on({ branches: ["main"] }) })],
+    true,
+  ],
+  [
+    "that job with an if: condition",
+    [dr({ job: { if: "github.actor != 'x'" } })],
+    true,
+  ],
+  [
+    "the review step with an if: condition",
+    [dr({ step: { if: "github.actor != 'x'" } })],
+    true,
+  ],
+  [
+    "a paths-ignore or branches-ignore filter",
+    [
+      dr({ on: on({ "paths-ignore": ["docs/**"] }) }),
+      dr({ on: on({ "branches-ignore": ["wip/**"] }) }),
+    ],
+    true,
+  ],
+  [
+    "a types: list on pull_request that omits any one of opened, synchronize, reopened (for example [opened, synchronize])",
+    ALL_TYPES.map((t) =>
+      dr({ on: on({ types: ALL_TYPES.filter((x) => x !== t) }) }),
+    ),
+    true,
+  ],
+  [
+    "the step or its job with continue-on-error: true",
+    [
+      dr({ step: { "continue-on-error": true } }),
+      dr({ job: { "continue-on-error": true } }),
+    ],
+    true,
+  ],
+  [
+    "the step with warn-only: true",
+    [dr({ step: { with: { "warn-only": true } } })],
+    true,
+  ],
+  [
+    "the step with a config-file",
+    [dr({ step: { with: { "config-file": "./.github/dr.yml" } } })],
+    true,
+  ],
+  [
+    "the step with vulnerability-check: false",
+    [dr({ step: { with: { "vulnerability-check": false } } })],
+    true,
+  ],
+  [
+    "the step with license-check: false",
+    [dr({ step: { with: { "license-check": false } } })],
+    true,
+  ],
+  ["that job with needs:", [dr({ job: { needs: "other" } })], true],
+  [
+    "the step only in a workflow on pull_request_target",
+    [dr({ on: { pull_request_target: null } })],
+    true,
+  ],
+  [
+    "no workflow using actions/dependency-review-action",
+    [new Map([...BASE].filter(([p]) => p !== DRP))],
+    true,
+  ],
+  ["the step only in a workflow on push", [dr({ on: { push: null } })], true],
+];
+test("SUP-08: the row table holds the statement's rows and results", () => {
+  assert.deepEqual(
+    table("SUP-08"),
+    SUP08.map(([label, , found]) => ["SUP-08", label, found]),
+  );
+});
+for (const [label, variants, found] of SUP08)
+  for (const [i, files] of variants.entries())
+    test(`SUP-08 direct: ${label}${variants.length > 1 ? ` [variant ${i + 1}]` : ""} is ${found ? "a finding" : "not a finding"}`, () => {
+      assert.deepEqual(analyse(files).unreadable, []);
+      const hit = findings(files, "SUP-08");
+      assert.equal(hit.length > 0, found, JSON.stringify(hit));
+    });
+test("SUP-08: a pull_request types list holding all three events (and more) passes, as do the string and list triggers", () => {
+  for (const o of [
+    on({ types: [...ALL_TYPES, "labeled"] }),
+    ["pull_request"],
+    "pull_request",
+  ])
+    assert.deepEqual(findings(dr({ on: o }), "SUP-08"), [], JSON.stringify(o));
+});
+
+test("SUP-08: the review step's inputs are read without regard to case, as the runner reads them", () => {
+  for (const w of [
+    { "Warn-Only": true },
+    { "CONFIG-FILE": "./x.yml" },
+    { "License-Check": false },
+    { "warn-only": false, "Warn-Only": true },
+  ])
+    assert.notDeepEqual(
+      findings(dr({ step: { with: w } }), "SUP-08"),
+      [],
+      JSON.stringify(w),
+    );
+});
+
 for (const r of ROWS)
   test(`${r.id} row: ${r.row} is ${r.found ? "a finding" : "not a finding"}`, () => {
     const got = analyse(r.plant(BASE));
@@ -388,7 +534,7 @@ test("a .yaml workflow and an action.yaml are read; other files under .github an
   const r = analyse(files);
   assert.deepEqual(r.unreadable, []);
   assert.deepEqual(r.findings, []);
-  assert.equal(r.read, 6);
+  assert.equal(r.read, 7);
 });
 probe(
   "SUP-01",
@@ -532,6 +678,7 @@ test("SUP-03: every scope of the table is a finding in every job of the base exc
     issues: ["mutation.yml survivors"],
   };
   for (const [path, text] of BASE) {
+    if (!path.startsWith(WF)) continue;
     if (!path.startsWith(WF)) continue;
     const file = path.slice(path.lastIndexOf("/") + 1);
     const jobs = (JSON.parse(text) as { jobs: Record<string, object> }).jobs;
@@ -867,7 +1014,7 @@ const MISSES: Row<Files> = {
 test("check: a clean repository passes with every row found, and says how many files it read", () => {
   const r = check(fixture(BASE));
   assert.equal(r.code, 0, r.details.join("\n"));
-  assert.match(r.summary, /\b4\b/);
+  assert.match(r.summary, /\b5\b/);
 });
 test("check: a repository without a workflow cannot be checked", () => {
   const r = check(fixture(new Map([["README.md", "x"]])));
@@ -932,6 +1079,11 @@ test("check: an unfrozen install is a finding naming SUP-05 and the file", () =>
   assert.equal(r.code, 1);
   assert.match(r.details.join("\n"), /SUP-05 \.github\/workflows\/ci\.yml/);
 });
+test("check: a repository without the dependency review is a finding naming SUP-08", () => {
+  const r = check(fixture(new Map([...BASE].filter(([p]) => p !== DRP))));
+  assert.equal(r.code, 1);
+  assert.match(r.details.join("\n"), /SUP-08/);
+});
 test("check: a row that misses its stated result is could not check, and names the row", () => {
   const r = check(fixture(BASE), [MISSES]);
   assert.equal(r.code, 3);
@@ -961,7 +1113,7 @@ test("check: the script run from the command line exits 1 on a finding and 0 whe
 });
 
 // ---- the repository's own files
-test("SUP-01 to SUP-03 and SUP-05: the repository's own workflows and actions pass", () => {
+test("SUP-01 to SUP-03, SUP-05 and SUP-08: the repository's own workflows and actions pass", () => {
   const r = check(join(HERE, ".."));
   assert.equal(r.code, 0, [r.summary, ...r.details].join("\n"));
 });

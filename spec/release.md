@@ -15,7 +15,7 @@
   (or an example table: the test runs every row), the reason, the test layer and a `Traces:` line naming the
   requirements of `docs/PRD.md` it serves. It says what happens, never how. Each test carries its statement's id.
 - **Before its test.** A statement may land before the test that proves it; what an untested statement blocks is
-  the method's rule (section 2, step 7). SUP-01 to SUP-05 are checked by the gate (steps `supply` and
+  the method's rule (section 2, step 7). SUP-01 to SUP-05 and SUP-08 are checked by the gate (steps `supply` and
   `dependencies`); SUP-03's rows for the release workflow's jobs hold from the start and are first exercised when
   `release.yml` exists. The other checks of this part are built in a later step.
 - **Test layers.**
@@ -312,6 +312,10 @@ cooldown whose every day field is at least 1, and grouped version updates.
   | a `types:` list on `pull_request` that omits any one of `opened`, `synchronize`, `reopened` (for example `[opened, synchronize]`) | finding (that pull request event is not reviewed) |
   | the step or its job with `continue-on-error: true` | finding |
   | the step with `warn-only: true` | finding |
+  | the step with a `config-file` | finding (its settings are not in the workflow) |
+  | the step with `vulnerability-check: false` | finding |
+  | the step with `license-check: false` | finding |
+  | that job with `needs:` | finding (a failed needed job skips it, and a skipped check passes) |
   | the step only in a workflow on `pull_request_target` | finding |
   | no workflow using `actions/dependency-review-action` | finding |
   | the step only in a workflow on `push` | finding |

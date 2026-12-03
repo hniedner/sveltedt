@@ -1,4 +1,4 @@
-// check-supply: SUP-01, SUP-02, SUP-03 and SUP-05 of spec/release.md over the repository's workflows
+// check-supply: SUP-01, SUP-02, SUP-03, SUP-05 and SUP-08 of spec/release.md over the repository's workflows
 // (`.github/workflows/*.yml|yaml`) and actions (`.github/actions/**/action.yml|yaml`), read as YAML 1.2 by `yaml`, the
 // parser of GitHub's own @actions/workflow-parser (docs/decisions/001-quality-tooling.md). A file that does not parse,
 // holds a duplicate key, a merge key or more than one document, or has no `jobs` (a workflow) or `runs` mapping (an
@@ -362,15 +362,20 @@ function commandProblem(words: string[], m: Manifest): string | null {
   return say("an install, or a subcommand not known to fetch nothing");
 }
 
+/** A step's `with` inputs by lower-case name, as the runner reads them; null when not a mapping or two names differ
+ * only in case. */
+function inputs(step: Map_): Map<string, unknown> | null {
+  const raw = step.with ?? {};
+  if (!isMap(raw)) return null;
+  const w = new Map(Object.entries(raw).map(([k, v]) => [k.toLowerCase(), v]));
+  return w.size === Object.keys(raw).length ? w : null;
+}
+
 /** SUP-05: the pnpm/action-setup action's problem: it installs dependencies, or pnpm at a version that is not exact. */
 function setupProblem(step: Map_, m: Manifest): string | null {
-  const raw = step.with ?? {};
-  if (!isMap(raw))
-    return "pnpm/action-setup with a `with` that is not a mapping";
-  // the runner reads input names without regard to case
-  const w = new Map(Object.entries(raw).map(([k, v]) => [k.toLowerCase(), v]));
-  if (w.size !== Object.keys(raw).length)
-    return "pnpm/action-setup with two inputs that differ only in case";
+  const w = inputs(step);
+  if (!w)
+    return "pnpm/action-setup with a `with` that is not a mapping, or two inputs that differ only in case";
   const install = w.get("run_install");
   if (w.has("run_install") && install !== false && install !== "false")
     return `pnpm/action-setup with run_install ${JSON.stringify(install)}`;
@@ -456,6 +461,56 @@ const scriptProblems = (m: Manifest): string[] =>
       return p ? [`script ${name}: ${p}`] : [];
     }),
   );
+
+// ---- SUP-08: a job `dependency-review` runs actions/dependency-review-action on every pull request
+const FILTERS = ["paths", "paths-ignore", "branches", "branches-ignore"];
+function onEveryPullRequest(on: unknown): boolean {
+  if (on === "pull_request") return true;
+  if (Array.isArray(on)) return on.includes("pull_request");
+  if (!isMap(on) || !("pull_request" in on)) return false;
+  const pr = on.pull_request;
+  if (pr === null) return true;
+  if (!isMap(pr) || FILTERS.some((k) => k in pr)) return false;
+  if (!("types" in pr)) return true;
+  const types: unknown[] = Array.isArray(pr.types) ? pr.types : [pr.types];
+  return ["opened", "synchronize", "reopened"].every((t) => types.includes(t));
+}
+/** Neither skipped by a condition nor allowed to fail. */
+const unconditional = (x: Map_): boolean =>
+  !("if" in x) &&
+  (!("continue-on-error" in x) || x["continue-on-error"] === false);
+const isSet = (v: unknown, value: boolean): boolean =>
+  v === value || v === String(value);
+/** The review step, unconditional, with its checks on; input names are read without regard to case, as the runner does. */
+function reviewStepOk(s: unknown): boolean {
+  if (
+    !isMap(s) ||
+    typeof s.uses !== "string" ||
+    !s.uses.startsWith("actions/dependency-review-action@")
+  )
+    return false;
+  const w = inputs(s);
+  return (
+    w !== null &&
+    unconditional(s) &&
+    (!w.has("warn-only") || isSet(w.get("warn-only"), false)) &&
+    !w.has("config-file") &&
+    ["vulnerability-check", "license-check"].every(
+      (k) => !w.has(k) || isSet(w.get(k), true),
+    )
+  );
+}
+/** SUP-08: why this workflow does not run the dependency review on every pull request, or null. */
+function reviewProblem(doc: Map_): string | null {
+  const job = (doc.jobs as Map_)["dependency-review"];
+  if (!isMap(job)) return "its job dependency-review is not a mapping";
+  if (!onEveryPullRequest(doc.on)) return "not run on every pull_request";
+  if (!unconditional(job) || "needs" in job)
+    return "its job dependency-review may be skipped or fail unseen";
+  return Array.isArray(job.steps) && job.steps.some(reviewStepOk)
+    ? null
+    : "no step runs actions/dependency-review-action unconditionally with its checks on";
+}
 
 /** The findings of one parsed workflow. */
 function workflow(
@@ -577,6 +632,8 @@ export function analyse(files: Files): {
   const findings: Finding[] = [];
   const unreadable: string[] = [];
   const scripts = manifest(files.get("package.json"));
+  /** SUP-08: each workflow that has a job dependency-review, and why it does not pass (null: it passes). */
+  const reviews: [string, string | null][] = [];
   for (const [file, text] of files) {
     if (!isRead(file)) continue;
     const parsed = parse(text);
@@ -596,7 +653,15 @@ export function analyse(files: Files): {
         ? workflow(file, doc as Map_, files, scripts)
         : action(file, body, files, scripts)),
     );
+    if (isWorkflow && "dependency-review" in body)
+      reviews.push([file, reviewProblem(doc as Map_)]);
   }
+  if (workflows && !reviews.some(([, why]) => why === null))
+    findings.push({
+      id: "SUP-08",
+      file: ".github/workflows",
+      message: `no job dependency-review runs actions/dependency-review-action on every pull request (${reviews.map(([f, why]) => `${f}: ${why}`).join("; ") || "no workflow has that job"})`,
+    });
   findings.push(
     ...scriptProblems(scripts).map((message) => ({
       id: "SUP-05",
@@ -963,18 +1028,128 @@ const SUP05: [string, boolean, Planted][] = SUP05_ROWS.flatMap(
           ],
         ],
 );
-const rows = (id: string, table: [string, boolean, Planted][]): Row<Files>[] =>
+/** SUP-08: a review workflow `file` (the real workflows are taken out by the planting). */
+const review = (
+  o: {
+    on?: unknown;
+    id?: string;
+    job?: object;
+    step?: object;
+    file?: string;
+  } = {},
+): Planted => ({
+  [WF + (o.file ?? "review.yml")]: JSON.stringify({
+    on: o.on ?? { pull_request: null },
+    permissions: {},
+    jobs: {
+      [o.id ?? "dependency-review"]: job({
+        steps: [{ uses: `actions/dependency-review-action@${SHA}`, ...o.step }],
+        ...o.job,
+      }),
+    },
+  }),
+});
+const onPr = (filter: object) => ({ on: { pull_request: filter } });
+const SUP08: [string, boolean, Planted][] = [
+  [
+    "one workflow on pull_request, with no filter, whose job dependency-review runs a step using actions/dependency-review-action",
+    false,
+    review(),
+  ],
+  ["the same with the job id review", true, review({ id: "review" })],
+  [
+    "that workflow with a paths filter on its pull_request trigger",
+    true,
+    review(onPr({ paths: ["src/**"] })),
+  ],
+  [
+    "that workflow with a branches filter on its pull_request trigger",
+    true,
+    review(onPr({ branches: ["main"] })),
+  ],
+  ["that job with an if: condition", true, review({ job: { if: "true" } })],
+  [
+    "the review step with an if: condition",
+    true,
+    review({ step: { if: "true" } }),
+  ],
+  // two workflows, one per form: the row is found only when neither passes
+  [
+    "a paths-ignore or branches-ignore filter",
+    true,
+    {
+      ...review(onPr({ "paths-ignore": ["docs/**"] })),
+      ...review({ ...onPr({ "branches-ignore": ["x"] }), file: "b.yml" }),
+    },
+  ],
+  [
+    "a types: list on pull_request that omits any one of opened, synchronize, reopened (for example [opened, synchronize])",
+    true,
+    review(onPr({ types: ["opened", "synchronize"] })),
+  ],
+  [
+    "the step or its job with continue-on-error: true",
+    true,
+    {
+      ...review({ step: { "continue-on-error": true } }),
+      ...review({ job: { "continue-on-error": true }, file: "b.yml" }),
+    },
+  ],
+  [
+    "the step with warn-only: true",
+    true,
+    review({ step: { with: { "warn-only": true } } }),
+  ],
+  [
+    "the step with a config-file",
+    true,
+    review({ step: { with: { "config-file": "./.github/review.yml" } } }),
+  ],
+  [
+    "the step with vulnerability-check: false",
+    true,
+    review({ step: { with: { "vulnerability-check": false } } }),
+  ],
+  [
+    "the step with license-check: false",
+    true,
+    review({ step: { with: { "license-check": false } } }),
+  ],
+  ["that job with needs:", true, review({ job: { needs: "build" } })],
+  [
+    "the step only in a workflow on pull_request_target",
+    true,
+    review({ on: { pull_request_target: null } }),
+  ],
+  [
+    "no workflow using actions/dependency-review-action",
+    true,
+    { [`${WF}review.yml`]: flow({ "dependency-review": job() }) },
+  ],
+  ["the step only in a workflow on push", true, review({ on: ["push"] })],
+];
+/** A statement's rows, each planted in a copy of the files `keep` holds (SUP-08's take the real workflows out). */
+const rows = (
+  id: string,
+  table: [string, boolean, Planted][],
+  keep: (file: string) => boolean = () => true,
+): Row<Files>[] =>
   table.map(([row, found, planted]) => ({
     id,
     row,
     found,
-    plant: (files) => new Map([...files, ...Object.entries(planted)]),
+    plant: (files) =>
+      new Map([
+        ...[...files].filter(([f]) => keep(f)),
+        ...Object.entries(planted),
+      ]),
   }));
 export const ROWS: Row<Files>[] = [
   ...rows("SUP-01", SUP01),
   ...rows("SUP-02", SUP02),
   ...rows("SUP-03", SUP03),
   ...rows("SUP-05", SUP05),
+  ...rows("SUP-08", SUP08, (f) => !WORKFLOW.test(f)),
 ];
 
 const label = (f: Finding) => ({
