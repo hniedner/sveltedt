@@ -20,6 +20,7 @@
   part).
   CON-18 and DOC-01 state the README quick start: the list page it shows sorts and pages, and its blocks equal the
   consumer project's files (PRD-D1, in part).
+  DOC-02 states the README section "What 0.1.0 does not do yet" against the PRD's musts (PRD section 6.1, item 12).
 
 ## Conventions
 
@@ -615,7 +616,7 @@ refuse a request whose paging it cannot answer with HTTP 400, and the page MUST 
 - Layer: consumer browser.
 - Traces: PRD-D1, PRD-B20, PRD-W8.
 
-## 3. The README quick start (DOC)
+## 3. The README's checked parts (DOC)
 
 **DOC-01** Each file the table names MUST appear in its document as a fenced code block whose text equals the file's
 text and whose opening fence is the first non-blank line after the line `<!-- quick start: <file> -->`.
@@ -655,6 +656,61 @@ text and whose opening fence is the first non-blank line after the line `<!-- qu
   document or file stops the test with an error).
 - Traces: PRD-D1, PRD-W8.
 
+**DOC-02** Every PRD requirement whose priority is must and none of whose statements is named by a test MUST have its
+id in the README section "What 0.1.0 does not do yet" or in the table of musts in 0.1.0 without a statement test,
+below; every id in that table MUST be a PRD must, and every `#### PRD-` heading of `docs/PRD.md` MUST be a bare id
+whose section has a `- **Priority:**` line of must, should or later.
+- Definitions: a requirement's statements are those whose `- Traces:` line in a `spec/*.md` file names its id; a
+  statement is named by a test when its id appears as a whole word in a tracked test file (`*.test.*` or `*.spec.*`
+  ending in `.js`, `.ts`, `.mjs`, `.mts`, `.cjs` or `.cts`) outside `scripts/canaries/`, other than DOC-02's own test,
+  or in a `/* @spec("ID") */` marker of `src/lib/styles.css`; a requirement's priority is the `**Priority:**` line of
+  its `#### PRD-...` section in `docs/PRD.md`; only `spec/*.md` files directly in `spec/` are read; the README section
+  runs from the line `## What 0.1.0 does not do yet` to the next line that starts with `## `.
+- Examples. The table of musts in 0.1.0 without a statement test (the test holds the same rows):
+
+  | PRD id | What it is in 0.1.0 |
+  |---|---|
+  | PRD-S7 | the release workflow (#171), set up for trusted publishing (#164), and the owner's acceptance (#167) |
+  | PRD-G1 | in part: the changed-lines floor of 95 % (the gate's coverage step); the release-wide floor over `src/lib` is not yet a check of its own |
+  | PRD-G3 | `pnpm gate` and CI's `gate` |
+  | PRD-D2 | the API reference generated from the types (#157) and its docs test (#156) |
+  | PRD-D7 | `CONTRIBUTING.md` |
+
+  The canary rows run on a planted PRD with the musts `PRD-X1` to `PRD-X4` and the should `PRD-X5`, a planted spec
+  whose `TST-01` traces `PRD-X1` and whose `TST-02` traces `PRD-X2` and `PRD-X5`, a planted test file naming `TST-01`,
+  and the table row `PRD-X3`:
+
+  | Planted README and table | Result |
+  |---|---|
+  | the section names `PRD-X2` and `PRD-X4` | passes |
+  | the section names `PRD-X4` only | finding: `PRD-X2` is a must with no test, listed in neither place |
+  | the section names `PRD-X2` only | finding: `PRD-X4` (no statement at all), likewise |
+  | `PRD-X4` named in the README outside the section, and `PRD-X2` in it | finding for `PRD-X4` |
+  | no section, the table row only | findings for `PRD-X2` and `PRD-X4`, and one that the section is missing |
+  | `TST-01` named by a comment in the stylesheet, not a marker, and the test file empty; the section names `PRD-X2` and `PRD-X4` | finding for `PRD-X1` |
+  | `TST-01` in a stylesheet marker, the test file empty; the section names `PRD-X2` and `PRD-X4` | passes |
+  | a `- Traces:` line naming `PRD-X4` under a `## ` heading that follows `TST-01`; the section names `PRD-X2` | finding for `PRD-X4` |
+  | `PRD-X4` named after the section's end; the section names `PRD-X2` | finding for `PRD-X4` |
+  | `PRD-X4` named in a `### ` heading inside the section | passes |
+  | the test file names `TST-010` and `XTST-01`, not `TST-01` | finding for `PRD-X1` |
+  | `PRD-X5` (should) holds `- **Priority:** must` inside a line of its text | passes |
+  | a section `PRD-X6` whose priority is `must-not`, and a heading `#### PRD-X7 (draft)` | a finding for each |
+  | the table also holds `PRD-X5`, and `PRD-X9` | findings: `PRD-X5` is not a must; `PRD-X9` is no PRD requirement |
+
+  On a planted repository: an id named only by `scripts/canaries/`, by DOC-02's own test, by a `.svelte` test file, by
+  an untracked test file or under a spec in `spec/sub/` does not count; a tracked `*.spec.mjs` naming it does.
+  The must `PRD-X3`, which has no statement, passes by its table row in every row; the should `PRD-X5` needs no
+  entry. Break that turns it red: one id removed from the real README section.
+- Reason: a first release tells its readers what is missing so they do not find it in production (PRD section 6.1,
+  item 12); a list kept by hand drifts as the PRD and the tests change, and this check catches a must that nobody
+  tested and nobody listed. Stated limits: "named by a test" is a text match, so an id in a test file's comment counts;
+  any mention of an id inside the README section counts, whatever the line says about it;
+  a must with one tested statement and an untested part passes without an entry, so those parts are listed by hand
+  (the coverage column of each spec's trace says what is "in part"); a table row whose requirement has since gained a
+  tested statement stays until someone removes it.
+- Layer: static check (the canary rows are its planted canaries; a missing document stops the test with an error).
+- Traces: PRD section 6.1, item 12 (no PRD requirement states the list).
+
 ## Trace
 
 ### Statement -> PRD
@@ -688,6 +744,7 @@ text and whose opening fence is the first non-blank line after the line `<!-- qu
 | CON-18 | PRD-D1, PRD-W8 |
 | CON-19 | PRD-D1, PRD-B20, PRD-W8 |
 | DOC-01 | PRD-D1, PRD-W8 |
+| DOC-02 | none: PRD section 6.1, item 12 |
 
 ### PRD must -> statements
 
