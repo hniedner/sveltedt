@@ -365,6 +365,10 @@ const consumer = (text: string) => ({
   "consumer/package.json": JSON.stringify({ packageManager: "pnpm@12.19.0" }),
   [`consumer/${SETTINGS}`]: text,
 });
+/** A clean consumer project, which SUP-09's rows plant so they apply in a repository without one. */
+export const CONSUMER_PROJECT = consumer(
+  "allowBuilds: {}\nstrictDepBuilds: true\n",
+);
 export const SUP10: [string, boolean, Record<string, string>][] = [
   [
     "esbuild refused (set to false), and an unlisted package with a script fails the install",
