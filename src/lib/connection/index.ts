@@ -1,3 +1,9 @@
+/**
+ * `@hniedner/sveltedt/connection`: the connection helper, which connects `DataTable` and `Pagination` to a server that
+ * speaks the DataTables server-side protocol.
+ *
+ * @module connection
+ */
 export { createConnection } from "./connection.svelte.js";
 export type {
   Connection,

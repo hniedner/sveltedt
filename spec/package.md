@@ -20,6 +20,7 @@
   part).
   CON-18 and DOC-01 state the README quick start: the list page it shows sorts and pages, and its blocks equal the
   consumer project's files (PRD-D1, in part).
+  REF-01 and REF-02 state the API reference generated from the packed declarations (PRD-D2, in part).
 
 ## Conventions
 
@@ -611,6 +612,45 @@ text and whose opening fence is the first non-blank line after the line `<!-- qu
   document or file stops the test with an error).
 - Traces: PRD-D1, PRD-W8.
 
+## 4. The API reference (REF)
+
+**REF-01** The files under `docs/api/` MUST equal, byte for byte and file for file, the Markdown that TypeDoc with
+typedoc-plugin-markdown writes from the packed package's declarations of the exports `.` and `./connection`, with the
+options `scripts/check-reference.ts` sets.
+- Examples (the first row is the real repository; the others run on a copy of it):
+
+  | Copy | Result |
+  |---|---|
+  | the repository as it is | passes, naming the files compared |
+  | a prop renamed in `src/lib/types.ts` | finding naming `docs/api/sveltedt.md` |
+  | a field renamed in `src/lib/connection/types.ts` only | finding naming `docs/api/connection.md` and no other file |
+  | a file added to `docs/api/` that TypeDoc does not write | finding naming that file |
+  | `docs/api/connection.md` deleted | finding naming it |
+  | `docs/api/` absent | could not check |
+  | a change as above, then `node scripts/check-reference.ts --write` | passes |
+
+  Every finding names the command that rewrites the reference. Break that turns it red: a prop renamed in
+  `src/lib/types.ts` with the reference left as it was.
+- Reason: one source for the reference (PRD-D2); a reference kept by hand drifts from the types a consumer compiles
+  against. It is read from the packed declarations, so it shows what the tarball ships, not the source.
+- Layer: pack.
+- Traces: PRD-D2.
+
+**REF-02** In `docs/api/sveltedt.md`, the entry of each component the root export names MUST hold a description with a
+link to the component's props type.
+- Examples:
+
+  | Component | Link |
+  |---|---|
+  | `DataTable` | `[DataTableProps](#datatableprops)` |
+  | `Pagination` | `[PaginationProps](#paginationprops)` |
+
+  A component's own declaration (`$$IsomorphicComponent`, `Component`) names no props, so this link is the reader's
+  route from the component to its props.
+- Reason: the reader looks a component up by its name and must reach its props from there (PRD-D2).
+- Layer: static check of the reference that REF-01 holds to the declarations.
+- Traces: PRD-D2.
+
 ## Trace
 
 ### Statement -> PRD
@@ -643,6 +683,8 @@ text and whose opening fence is the first non-blank line after the line `<!-- qu
 | CON-17 | PRD-B22 |
 | CON-18 | PRD-D1, PRD-W8 |
 | DOC-01 | PRD-D1, PRD-W8 |
+| REF-01 | PRD-D2 |
+| REF-02 | PRD-D2 |
 
 ### PRD must -> statements
 
@@ -652,6 +694,7 @@ text and whose opening fence is the first non-blank line after the line `<!-- qu
 | PRD-K4 | CON-02, CON-06, CON-08 | in full for what Svelte reports: server rendering without browser globals (CON-02), a re-render after a structural mismatch on the production build (CON-06), every hydration warning in development (CON-08); a text that differs between server and browser is neither warned about nor re-rendered by Svelte, so no test can see it |
 | PRD-W8 | CON-01, CON-02, CON-03, CON-04, CON-05, CON-09, CON-10, CON-11, CON-12, CON-15, CON-18, DOC-01 | in part: the Tailwind 4 app only; the plain and Bootstrap 5.3 apps and the control run are #342 and #343 |
 | PRD-D1 | DOC-01, CON-18 | in part: the Tailwind lines, the layout, the list page and its data; the plain import line is held to the plain app's files with #342 |
+| PRD-D2 | REF-01, REF-02 | in part: the reference generated from the types and held to them; that every export, prop, callback, snippet, message key and token has a description, and that the docs' relative links resolve, is #156 |
 | PRD-D3 | CON-14 | in part: the development warning is absent from a production build; the warning itself is STK-10 of `spec/table.md` |
 | PRD-B14 | CON-14 | in part: the rest is section 14 of `spec/table.md` |
 | PRD-B20 | PKG-06, CON-15 | in part: the rest is `spec/connection.md` |
@@ -661,7 +704,7 @@ text and whose opening fence is the first non-blank line after the line `<!-- qu
 | PRD-T11 | CON-12, CON-13 | in part: the Tailwind 4 host; the none and Bootstrap 5.3 hosts are THEME-10 and THEME-11 of `spec/table.md` |
 | PRD-S1 | CON-03, CON-04, CON-05 | in part: of the server-rendered half, the server HTML, the header and the listener; the zero-violation check of the server half: no statement yet, owner decision pending (CON-07 reserved); the client-rendered half is in `spec/site.md` (POL-01, POL-02, POL-04); the component injecting no `style`, `link` or `script` is `spec/table.md`'s FOOT-04, and its build holding no `eval`, `new Function` or string timers has no statement yet |
 
-PRD musts touched by this file and left to later parts: PRD-K2, PRD-W8, PRD-D1, PRD-S1, PRD-T3, PRD-T11, PRD-D3 and PRD-B14
+PRD musts touched by this file and left to later parts: PRD-K2, PRD-W8, PRD-D1, PRD-D2, PRD-S1, PRD-T3, PRD-T11, PRD-D3 and PRD-B14
 (as above). PRD-W9's
 three engines for the consumer's browser statements are carried by the consumer browser layer; their CI wiring is the
 gates'.

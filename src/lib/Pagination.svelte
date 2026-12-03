@@ -1,5 +1,9 @@
 <!-- Adapted from ontoprism, frontend/src/lib/components/Pagination.svelte (Apache License 2.0, the owner's own
      project): the nav, the aria-disabled step buttons, the keyed number row and its gaps. -->
+<!--
+@component
+The pager. Its props are {@link PaginationProps}.
+-->
 <script lang="ts">
   import { faultLine } from "./faults.js";
   import { defaultPagerMessages, mergeMessages } from "./messages.js";

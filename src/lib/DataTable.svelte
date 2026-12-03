@@ -1,3 +1,7 @@
+<!--
+@component
+The data table. Its props are {@link DataTableProps}.
+-->
 <script lang="ts" generics="Row">
   import { untrack } from "svelte";
   import { faultLine } from "./faults.js";
