@@ -184,7 +184,8 @@ test.describe("PAGE-24, the page-size select's name is visible text", () => {
         const viewport = new DOMRect(0, 0, innerWidth, innerHeight);
         const pagerBox = pager?.getBoundingClientRect();
         const box = element.getBoundingClientRect();
-        // The label and every ancestor up to the nav: none clips it or makes it transparent
+        // The label and every ancestor up to the nav: none clips it, makes it transparent or hides it. Not read: other
+        // ways to paint nothing (a transparent text fill, a filter, a mask)
         const chain: Element[] = [];
         for (let el: Element | null = element; el; el = el.parentElement) {
           chain.push(el);
@@ -196,6 +197,9 @@ test.describe("PAGE-24, the page-size select's name is visible text", () => {
             ["auto", ""].includes(style.clip) ? [] : [`clip on ${el.tagName}`],
             style.clipPath === "none" ? [] : [`clip-path on ${el.tagName}`],
             Number(style.opacity) > 0 ? [] : [`opacity on ${el.tagName}`],
+            style.visibility === "visible"
+              ? []
+              : [`visibility on ${el.tagName}`],
           ].flat();
         });
         return {
