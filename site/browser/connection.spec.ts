@@ -161,6 +161,10 @@ test("CPAGE-06: with ?fail the page shows the failed state, and Try again loads 
   page,
 }, testInfo) => {
   const requests = routeRequests(page);
+  const errors: string[] = [];
+  page.on("console", (message) => {
+    if (message.type() === "error") errors.push(message.text());
+  });
   await open(page, "/connection.html?fail");
   await expect(page.getByRole("alert")).toHaveText(
     "The data could not be loaded.",
@@ -169,6 +173,7 @@ test("CPAGE-06: with ?fail the page shows the failed state, and Try again loads 
   await expect(retry).toBeVisible();
   await expect(rowsOf(page)).toHaveCount(0);
   expect(requests).toHaveLength(0);
+  expect(errors, "the page's onerror logs the rejection once").toHaveLength(1);
   const results = await axeClean(page, testInfo);
   expect(results.violations.map((v) => `${v.id} (${v.impact})`)).toEqual([]);
   await retry.click();

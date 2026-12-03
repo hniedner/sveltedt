@@ -762,14 +762,15 @@ shown, with one more route request.
 **CPAGE-06** With `?fail`, the connection page MUST show the failed state with "Try again", and pressing it MUST load
 the first page with one route request.
 - Example: open `/connection.html?fail`.
-  - The alert reads "The data could not be loaded.", the button "Try again" is shown, the table shows no body row, and
-    no route request was sent.
+  - The alert reads "The data could not be loaded.", the button "Try again" is shown, the table shows no body row,
+    no route request was sent, and the console holds exactly one error, the page's `onerror` logging the rejection.
   - axe reports no violation on the page.
   - Press "Try again": exactly one route request is sent, with `draw=2` (the call that failed used draw 1),
     `start=0` and `length=10`, and the first cells read as CPAGE-01's.
   - Break that turns it red: `?fail` ignored (CPAGE-01's rows are shown at once and the alert never shows).
 - Reason: the owner's acceptance of the helper's failure handling needs a view that fails on purpose and recovers
-  through "Try again" (#140, #145); the failed state's controls stay accessible (PRD-B20, PRD-B15).
+  through "Try again" (#140, #145), and the failed state's controls stay accessible (PRD-B20). The one console
+  error is the one the release sweep (#169) expects on this view.
 - Layer: real browser.
 - Traces: PRD-B20.
 
