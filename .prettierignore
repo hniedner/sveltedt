@@ -10,3 +10,5 @@ docs/engineering/gates.md
 spec/
 # Third-party files kept byte for byte (site/vendor.test.ts holds them to their published hash)
 site/public/vendor/
+# Written by its test (CONN-37) byte for byte, read by datatables-backend's tests
+test/fixtures/connection-requests.json

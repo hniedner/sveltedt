@@ -8,11 +8,11 @@
 - **Scope:** part 1: the request the helper sends (its keys, its three forms, the query's sort, filters, search,
   offset and limit, `draw`), the return to the first page and "Reset table", the answer it maps and the answers it
   refuses, `onerror`, dropping a superseded answer, aborting a superseded or unmounted request, `busy` and `loading`,
-  the pager props before the first answer, `reload()`, and the empty option of a categorical filter (in CONN-10; the id
-  CONN-11 stays unused). Part 2 (section 3): cancel, the stopped state and `onretry` (PRD-B23, PRD-B24). The text of
-  both parts holds 35 statements. Later parts: writing the query; the first page loaded on the server, which needs the
-  site's server route; and the contract tests against the recorded backends (PRD-W11), which need fixtures not yet
-  recorded.
+  the pager props before the first answer, `reload()`, the empty option of a categorical filter (in CONN-10; the id
+  CONN-11 stays unused), and the checked-in set of the requests it sends (CONN-37). Part 2 (section 3): cancel, the
+  stopped state and `onretry` (PRD-B23, PRD-B24). The text of both parts holds 36 statements. Later parts: writing
+  the query; the first page loaded on the server, which needs the site's server route; and the contract tests against
+  the recorded backends (PRD-W11), which need recordings not yet made.
 
 ## Conventions
 
@@ -217,6 +217,41 @@ selected, `""` and `false`.
 - Reason: the search box emits plain text; what matches is the server's (PRD-B25).
 - Layer: component.
 - Traces: PRD-B20, PRD-B25.
+
+**CONN-37** For each state of the fixture set, `send` MUST receive on mount, in each form, the request recorded for
+that state in `test/fixtures/connection-requests.json`.
+- Examples (the test runs every row; the map is M with a fourth entry `{ data: 'note', searchable: false,
+  orderable: false }`, no name and no id; unless a row says otherwise, the query is Q0):
+
+  | State | Query |
+  |---|---|
+  | first page | Q0 |
+  | a later page and another page size | offset 50, limit 25 |
+  | a sort | sort `[code desc]` |
+  | a two-key sort | sort `[code desc, name asc]` |
+  | no sort | sort `[]` |
+  | a column text filter | Name's text `Beta` |
+  | a categorical filter | Status `['active', 'inactive']` |
+  | a categorical value holding `\|` | Status `['a\|b']` |
+  | categorical values with escaped characters | Status `['a.b', 'x-(1)', '*+?[]{}\\$^']` (JavaScript text) |
+  | the empty option alone | Status `['']` |
+  | the empty option with a value | Status `['active', '']` |
+  | a global search | search `beta` |
+  | white space kept | Name's text `  Beta  Gamma `, Status `[' x  y ']`, search ` a b ` |
+  | characters form encoding changes | Name's text `Zoë`, search `a+b&c=d%` |
+
+  The file is one JSON object: `statement` (`"CONN-37"`), `columns` (the map) and `states`, a list of `{ name,
+  query, bracketed, dotted, json }` in the order of the table. `bracketed` and `dotted` each hold `pairs`, the
+  key-value pairs in the order sent, and `body`, their form-encoded text as `URLSearchParams.toString()` writes it
+  (a space as `+`, `|` as `%7C`); `json` is the plain object of CONN-06, which is also what each of the other two forms
+  parses to, with its numbers and booleans as their text (`"1"`, `"true"`). An empty value is sent as `key=`, so a
+  parser must keep blank values. The test fails when the requests sent and the file differ; `pnpm test
+  src/lib/connection/fixtures.test.ts -u` rewrites the file, and its diff is reviewed as a change of what the helper
+  sends. A state the probe's table refuses (an error on the console) fails the test before the file is compared.
+- Reason: datatables-backend's tests read this file at a pinned SvelteDT commit and parse each request, so its 1.0
+  is proven against what the helper really sends and a change of the wire shows on both sides (PRD-B20).
+- Layer: component.
+- Traces: PRD-B20.
 
 **CONN-13** A sort intent MUST set the query at once, with offset 0, and send one request for it.
 - Examples (the test runs every row; from offset 20, limit 10, the first answer settled unless a row says otherwise;
@@ -717,12 +752,13 @@ request is sent, until "Cancel" shows (STATE-17 in `spec/table.md`), and presses
 | CONN-34 | PRD-B20, PRD-B24 |
 | CONN-35 | PRD-B20 |
 | CONN-36 | PRD-B20 |
+| CONN-37 | PRD-B20 |
 
 ### PRD must -> statements
 
 | PRD id | Statements | Coverage |
 |---|---|---|
-| PRD-B20 | CONN-01 to CONN-10, CONN-12 to CONN-36 | in part: the export path is PKG-06 of `spec/package.md`; reading and writing the query, and the first page loaded on the server come with later parts |
+| PRD-B20 | CONN-01 to CONN-10, CONN-12 to CONN-37 | in part: the export path is PKG-06 of `spec/package.md`; reading and writing the query, and the first page loaded on the server come with later parts |
 | PRD-B4 | CONN-08, CONN-13 | in part: the rest is `spec/table.md`'s |
 | PRD-B6 | CONN-09 | in part: the rest is `spec/table.md`'s |
 | PRD-B7 | CONN-10 | in part: the rest is `spec/table.md`'s |

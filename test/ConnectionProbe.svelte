@@ -36,6 +36,7 @@
     "a/b",
     "*+?[]{}\\$^",
     "a|b",
+    " x  y ",
   ].map((value) => ({ value, label: value }));
   const columns: DataTableColumn<Row>[] = [
     {
