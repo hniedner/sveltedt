@@ -63,7 +63,7 @@ export const PACKAGE: Pkg = {
 };
 
 const CLEAN_WORKFLOW = `name: CI
-on: [push]
+on: [push, pull_request]
 permissions: {}
 jobs:
   static:
@@ -72,6 +72,10 @@ jobs:
       contents: read
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+  dependency-review:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/dependency-review-action@bbc44d14a204704ccc493733616cd1e93a0321ec
 `;
 
 /** A repository whose every step passes or is not applicable; `change` plants the break before the files are staged. */
@@ -83,7 +87,7 @@ export function repo(change: (root: string) => void = () => {}): string {
     NOTICE: "Fixture\nadapted from vincjo/datatables\n",
     ".gitignore": "/tmp/\n/node_modules\n/reports/\n/coverage/\n",
     "package.json": `${JSON.stringify(PACKAGE, null, 2)}\n`,
-    // One clean workflow, so the supply step (SUP-01) has a file to read
+    // One clean workflow, so the supply step has a file to read, with the dependency review (SUP-08)
     ".github/workflows/ci.yml": CLEAN_WORKFLOW,
   };
   for (const [path, text] of Object.entries(files)) put(root, path, text);
