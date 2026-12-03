@@ -1,4 +1,4 @@
-// check-supply: SUP-01, SUP-02, SUP-03 and SUP-05 of spec/release.md over the repository's workflows
+// check-supply: SUP-01, SUP-02, SUP-03, SUP-05 and SUP-08 of spec/release.md over the repository's workflows
 // (`.github/workflows/*.yml|yaml`) and actions (`.github/actions/**/action.yml|yaml`), read as YAML 1.2 by `yaml`, the
 // parser of GitHub's own @actions/workflow-parser (docs/decisions/001-quality-tooling.md). A file that does not parse,
 // holds a duplicate key, a merge key or more than one document, or has no `jobs` (a workflow) or `runs` mapping (an
@@ -12,8 +12,13 @@
 // reusable workflow's jobs declare are judged in its own file. SUP-05 reads `run:` text as the spec's Conventions
 // define a package-manager command, failing closed (an unknown subcommand is a finding), and the root package
 // manifest's scripts and packageManager the same way; without the manifest, `pnpm <script>` is a finding. A heredoc, a
-// called script file, `eval`, a command name held in a variable (`$PM install`), the manifests of the workspace's other packages, a job's `defaults.run.shell` and a
-// third-party action that installs (other than pnpm/action-setup) are not read so.
+// called script file, `eval`, a command name held in a variable (`$PM install`), the manifests of the workspace's other
+// packages, a job's `defaults.run.shell` and a third-party action that installs (other than pnpm/action-setup) are not
+// read so; nor is a PATH change (GITHUB_PATH, used in ci.yml for checksum-pinned tools): what it puts first is a file
+// the workflow itself fetched or the repository holds, both in review. SUP-08 reads every job whose id or `name` is
+// `dependency-review`: its workflow's trigger, its own and its review step's `if`, `continue-on-error`, `needs` and
+// `env`, and the step's inputs against an allow-list; the values of `allow-licenses` and `allow-ghsas` are the reviewed
+// exceptions of decision 001 and are not judged here, and the action's pin is SUP-01's.
 //   node scripts/check-supply.ts [--root <dir>]
 // Exit codes (docs/engineering/gates.md, G1): 0 pass, 1 finding, 2 usage or crash, 3 could not check.
 import { spawnSync } from "node:child_process";
@@ -158,13 +163,18 @@ const BUILTIN = new Set(
     " ",
   ),
 );
-/** Options that pick another package of the workspace, whose manifest the scan does not read: a finding. */
+/** Options that pick another package of the workspace, whose manifest the scan does not read, or change which packages
+ * it reads (every long option holding `filter` or `workspace`), and a short option of more than one letter (`-ws`,
+ * `-rw`, `-Csub`): a finding. */
 const WORKSPACE =
-  /^(?:-C|--dir|--filter|-F|-r|--recursive|-w|--workspace-root|--workspace|--prefix|--cwd)(?:=|$)/;
+  /^(?:(?:-C|-F|-r|-w|--dir|--recursive|--prefix|--cwd|--[\w-]*(?:filter|workspace)[\w-]*)(?:=|$)|-[A-Za-z][^-])/;
 /** Options without a value the scan reads before a subcommand; any other one makes the subcommand unreadable. */
 const BEFORE = new Set(["-s", "--silent", "-g", "--global"]);
-/** A package-manager setting by environment, or a written settings file: it can undo a frozen install. */
-const CONFIG = /^p?npm_config_/i;
+/** A package-manager setting by environment: it can undo a frozen install. */
+const CONFIG = /\bp?npm_config_/i;
+/** In run text, a setting by environment, or a file whose write can change a later install's settings. */
+const SETTING =
+  /\bp?npm_config_|\.npmrc\b|\.pnpmfile\b|pnpm-workspace\.ya?ml|\.config\/pnpm|XDG_CONFIG_HOME|GITHUB_ENV\b/i;
 const EXACT = /^\d+\.\d+\.\d+$/;
 const EXACT_PACKAGE = /^(?:@[^/@\s]+\/)?[^@\s/]+@\d+\.\d+\.\d+$/;
 const EXACT_PNPM = /^pnpm@\d+\.\d+\.\d+(?:\+sha\d+\.[0-9a-f]+)?$/;
@@ -188,19 +198,22 @@ function manifest(text: string | undefined): Manifest {
   }
 }
 
-/** A line without its comment: from a `#` that starts a word, when no quote comes before it (else kept: fail closed). */
-function uncomment(line: string): string {
-  const at = line.search(/(?:^|\s)#/);
-  return at < 0 || /["'`]/.test(line.slice(0, at)) ? line : line.slice(0, at);
-}
+/** A quote or a backslash: a `#` after one may be inside a word or a string. */
+const QUOTE = /["'`\\]/;
 
 /** The package-manager commands of shell text, each as its words from the package-manager name on. */
 function commands(text: string): string[][] {
-  // a trailing \ continues a line, but not one that ends in a comment (the shell ends a comment at the newline)
+  // a trailing \ continues a line, but not one that ends in a comment (the shell ends a comment at the newline). A #
+  // that starts a word ends the line only when no quote or backslash came before it in the text outside a comment: a
+  // quote may still be open or a space escaped, so the rest is kept (fail closed).
   const lines: string[] = [];
   let carry = "";
+  let quoted = false;
   for (const raw of text.split(/\r?\n/)) {
-    const line = uncomment(raw);
+    const at = raw.search(/(?:^|\s)#/);
+    const line =
+      at < 0 || quoted || QUOTE.test(raw.slice(0, at)) ? raw : raw.slice(0, at);
+    quoted ||= QUOTE.test(line);
     if (line === raw && line.endsWith("\\")) carry += `${line.slice(0, -1)} `;
     else {
       lines.push(carry + line);
@@ -356,15 +369,20 @@ function commandProblem(words: string[], m: Manifest): string | null {
   return say("an install, or a subcommand not known to fetch nothing");
 }
 
+/** A step's `with` inputs by lower-case name, as the runner reads them; null when not a mapping or two names differ
+ * only in case. */
+function inputs(step: Map_): Map<string, unknown> | null {
+  const raw = step.with ?? {};
+  if (!isMap(raw)) return null;
+  const w = new Map(Object.entries(raw).map(([k, v]) => [k.toLowerCase(), v]));
+  return w.size === Object.keys(raw).length ? w : null;
+}
+
 /** SUP-05: the pnpm/action-setup action's problem: it installs dependencies, or pnpm at a version that is not exact. */
 function setupProblem(step: Map_, m: Manifest): string | null {
-  const raw = step.with ?? {};
-  if (!isMap(raw))
-    return "pnpm/action-setup with a `with` that is not a mapping";
-  // the runner reads input names without regard to case
-  const w = new Map(Object.entries(raw).map(([k, v]) => [k.toLowerCase(), v]));
-  if (w.size !== Object.keys(raw).length)
-    return "pnpm/action-setup with two inputs that differ only in case";
+  const w = inputs(step);
+  if (!w)
+    return "pnpm/action-setup with a `with` that is not a mapping, or two inputs that differ only in case";
   const install = w.get("run_install");
   if (w.has("run_install") && install !== false && install !== "false")
     return `pnpm/action-setup with run_install ${JSON.stringify(install)}`;
@@ -390,8 +408,11 @@ function runProblems(s: Map_, m: Manifest): string[] {
     found.push(
       `shell ${JSON.stringify(s.shell)}, which the scan does not read`,
     );
-  if (/\bp?npm_config_\w*=|\.npmrc\b/i.test(s.run))
-    found.push("a package-manager setting set or written in run text");
+  // the shell drops quotes and backslashes inside a word (`pnpm\_config_x`)
+  if (SETTING.test(s.run.replace(/[\\"'`]/g, "")))
+    found.push(
+      "run text names a package-manager setting, its settings file or GITHUB_ENV",
+    );
   if (s.run.includes("${{"))
     found.push("an expression in run text cannot be read");
   for (const c of commands(s.run)) {
@@ -401,12 +422,36 @@ function runProblems(s: Map_, m: Manifest): string[] {
   return found;
 }
 
-/** SUP-05: a package-manager setting in an `env:` mapping (of a workflow, a job or a step). */
+/** SUP-05: an `env:` (of a workflow, a job, a container or a step) that is not a mapping, sets the package manager or
+ * its settings folder, or names the GITHUB_ENV file. */
 const envProblems = (env: unknown): string[] =>
-  isMap(env)
-    ? Object.keys(env)
-        .filter((k) => CONFIG.test(k))
-        .map((k) => `env ${k} sets the package manager`)
+  env === undefined
+    ? []
+    : !isMap(env)
+      ? ["env is not a mapping and cannot be read"]
+      : Object.entries(env).flatMap(([k, v]) => [
+          ...(CONFIG.test(k) || /^XDG_CONFIG_HOME$/i.test(k)
+            ? [`env ${k} sets the package manager`]
+            : []),
+          ...(typeof v === "string" && /\$\{\{[^}]*\benv\b/i.test(v)
+            ? [`env ${k} names the GITHUB_ENV file`]
+            : []),
+        ]);
+
+/** SUP-05: a job container's package-manager settings, in its `env:` or its `options` (`-e npm_config_x=y`, an
+ * `--env-file` the scan does not read, or options that are not text). */
+const containerProblems = (c: unknown): string[] =>
+  isMap(c)
+    ? [
+        ...envProblems(c.env).map((p) => `container ${p}`),
+        ...("options" in c &&
+        (typeof c.options !== "string" ||
+          /\bp?npm_config_|XDG_CONFIG_HOME|--env-file/i.test(
+            c.options.replace(/[\\"'`]/g, ""),
+          ))
+          ? ["container options may set the package manager"]
+          : []),
+      ]
     : [];
 
 /** SUP-05: the install problems of a list of steps, each with where it is. */
@@ -437,6 +482,113 @@ const scriptProblems = (m: Manifest): string[] =>
       return p ? [`script ${name}: ${p}`] : [];
     }),
   );
+
+// ---- SUP-08: a job `dependency-review` runs actions/dependency-review-action on every pull request
+const FILTERS = ["paths", "paths-ignore", "branches", "branches-ignore"];
+function onEveryPullRequest(on: unknown): boolean {
+  if (on === "pull_request") return true;
+  if (Array.isArray(on)) return on.includes("pull_request");
+  if (!isMap(on) || !("pull_request" in on)) return false;
+  const pr = on.pull_request;
+  if (pr === null) return true;
+  if (!isMap(pr) || FILTERS.some((k) => k in pr)) return false;
+  if (!("types" in pr)) return true;
+  const types: unknown[] = Array.isArray(pr.types) ? pr.types : [pr.types];
+  return ["opened", "synchronize", "reopened"].every((t) => types.includes(t));
+}
+/** Neither skipped by a condition nor allowed to fail. */
+const unconditional = (x: Map_): boolean =>
+  !("if" in x) &&
+  (!("continue-on-error" in x) || x["continue-on-error"] === false);
+const isSet = (v: unknown, value: boolean): boolean =>
+  v === value || v === String(value);
+const scopes = (v: unknown): string[] =>
+  typeof v === "string" ? v.split(",").map((x) => x.trim()) : [];
+/** The review step's allowed inputs and values; any other input (`base-ref`, `config-file`, ...) is a finding. */
+const REVIEW_INPUTS: Record<string, (v: unknown) => boolean> = {
+  "fail-on-severity": (v) => v === "low",
+  "fail-on-scopes": (v) =>
+    scopes(v).includes("runtime") && scopes(v).includes("development"),
+  "allow-licenses": () => true,
+  "allow-ghsas": () => true,
+  "warn-only": (v) => isSet(v, false),
+  "vulnerability-check": (v) => isSet(v, true),
+  "license-check": (v) => isSet(v, true),
+};
+/** An `env:` that may set an action's input (`INPUT_WARN-ONLY`) or cannot be read. */
+const inputEnv = (env: unknown): boolean =>
+  env !== undefined &&
+  (!isMap(env) || Object.keys(env).some((k) => /^input_/i.test(k)));
+/** The review step: unconditional, no input env, only allowed inputs (names read without regard to case, as the
+ * runner reads them) and no expression in their values. */
+function reviewStepOk(s: unknown): boolean {
+  if (
+    !isMap(s) ||
+    typeof s.uses !== "string" ||
+    !s.uses.startsWith("actions/dependency-review-action@")
+  )
+    return false;
+  const w = inputs(s);
+  return (
+    w !== null &&
+    unconditional(s) &&
+    !inputEnv(s.env) &&
+    [...w].every(
+      ([k, v]) =>
+        Object.hasOwn(REVIEW_INPUTS, k) &&
+        !String(v).includes("${{") &&
+        REVIEW_INPUTS[k](v),
+    )
+  );
+}
+/** SUP-08: why job `id` of this workflow, whose id or name is dependency-review, does not run the dependency review
+ * on every pull request under the check name dependency-review, or null. */
+function reviewProblem(doc: Map_, id: string, job: unknown): string | null {
+  if (id !== "dependency-review")
+    return `job ${id} reports as dependency-review`;
+  if (!isMap(job)) return "its job dependency-review is not a mapping";
+  if ("name" in job && job.name !== "dependency-review")
+    return "its job dependency-review reports under another name";
+  if (!onEveryPullRequest(doc.on)) return "not run on every pull_request";
+  if (
+    !unconditional(job) ||
+    "needs" in job ||
+    inputEnv(job.env) ||
+    inputEnv(doc.env)
+  )
+    return "its job dependency-review may be skipped, fail unseen or have its inputs set by env";
+  return Array.isArray(job.steps) && job.steps.some(reviewStepOk)
+    ? null
+    : "no step runs actions/dependency-review-action unconditionally with its checks on";
+}
+
+/** SUP-08: one finding unless some job has the id or name dependency-review and every such job passes. */
+function reviewFindings(workflows: [string, Map_][]): Finding[] {
+  const reviews = workflows.flatMap(([file, doc]) =>
+    Object.entries(doc.jobs as Map_)
+      .filter(
+        ([id, job]) =>
+          id === "dependency-review" ||
+          // a name GitHub may report as the check dependency-review: judged, so never a decoy
+          (isMap(job) &&
+            "name" in job &&
+            (typeof job.name !== "string" ||
+              job.name.includes("${{") ||
+              job.name.trim().toLowerCase() === "dependency-review")),
+      )
+      .map(([id, job]) => [file, reviewProblem(doc, id, job)] as const),
+  );
+  const failed = reviews.filter(([, why]) => why !== null);
+  return reviews.length && !failed.length
+    ? []
+    : [
+        {
+          id: "SUP-08",
+          file: ".github/workflows",
+          message: `not every job dependency-review runs actions/dependency-review-action on every pull request (${failed.map(([f, why]) => `${f}: ${why}`).join("; ") || "no workflow has that job"})`,
+        },
+      ];
+}
 
 /** The findings of one parsed workflow. */
 function workflow(
@@ -475,7 +627,11 @@ function workflow(
     }
     out.push(...stepProblems(job.steps, at, files));
     sup05.push(...installProblems(job.steps, at, scripts));
-    sup05.push(...envProblems(job.env).map((p) => at + p));
+    sup05.push(
+      ...[...envProblems(job.env), ...containerProblems(job.container)].map(
+        (p) => at + p,
+      ),
+    );
     sup03.push(
       ...permissionProblems(job.permissions, base, id).map((m) => at + m),
     );
@@ -554,6 +710,7 @@ export function analyse(files: Files): {
   const findings: Finding[] = [];
   const unreadable: string[] = [];
   const scripts = manifest(files.get("package.json"));
+  const parsedWorkflows: [string, Map_][] = [];
   for (const [file, text] of files) {
     if (!isRead(file)) continue;
     const parsed = parse(text);
@@ -573,7 +730,9 @@ export function analyse(files: Files): {
         ? workflow(file, doc as Map_, files, scripts)
         : action(file, body, files, scripts)),
     );
+    if (isWorkflow) parsedWorkflows.push([file, doc as Map_]);
   }
+  if (workflows) findings.push(...reviewFindings(parsedWorkflows));
   findings.push(
     ...scriptProblems(scripts).map((message) => ({
       id: "SUP-05",
@@ -815,6 +974,11 @@ const SUP05_ROWS: [string, boolean, (string | Planted)?][] = [
   ["npm --prefix test install", true],
   ["pnpm --dir test install", true],
   ["pnpm --filter app gate", true],
+  ["pnpm --filter-prod app gate", true],
+  ["pnpm test --filter=app", true],
+  ["pnpm install --frozen-lockfile -Csub", true],
+  ["npm run build --workspaces", true],
+  ["npm test -ws", true],
   ["npm audit fix", true],
   ["npx pnpm@11.6.2 add left-pad", true],
   ["corepack enable pnpm", false],
@@ -826,6 +990,12 @@ const SUP05_ROWS: [string, boolean, (string | Planted)?][] = [
     true,
     "echo setup # note \\\npnpm add left-pad",
   ],
+  [
+    'echo "a then # " && pnpm add left-pad on the next line',
+    true,
+    'echo "a\n# " && pnpm add left-pad',
+  ],
+  ["echo \\ #; pnpm add left-pad", true],
   ["npm_config_lockfile=false pnpm install --frozen-lockfile", true],
   [
     'a step with env: {npm_config_lockfile: "false"}',
@@ -835,6 +1005,46 @@ const SUP05_ROWS: [string, boolean, (string | Planted)?][] = [
       env: { npm_config_lockfile: "false" },
     }),
   ],
+  [
+    'a job container with env: {npm_config_lockfile: "false"}',
+    true,
+    {
+      [CANARY]: flow({
+        a: job({
+          container: {
+            image: `node@${DIGEST}`,
+            env: { npm_config_lockfile: "false" },
+          },
+        }),
+      }),
+    },
+  ],
+  [
+    "a job container with options: -e npm_config_lockfile=false",
+    true,
+    {
+      [CANARY]: flow({
+        a: job({
+          container: {
+            image: `node@${DIGEST}`,
+            options: "-e npm_config_lockfile=false",
+          },
+        }),
+      }),
+    },
+  ],
+  ["export npm_config_lockfile", true],
+  ["export pnpm\\_config_dangerously_allow_all_builds=true", true],
+  [
+    "a step with env: {XDG_CONFIG_HOME: ci}",
+    true,
+    steps({
+      run: "pnpm install --frozen-lockfile",
+      env: { XDG_CONFIG_HOME: "ci" },
+    }),
+  ],
+  ['echo "lockfile: false" >> pnpm-workspace.yaml', true],
+  ['echo "$SETTING" >> "$GITHUB_ENV"', true],
   ["pnpm ${{ inputs.cmd }}", true],
   [
     "pnpm update where the package manifest has a script update",
@@ -901,18 +1111,170 @@ const SUP05: [string, boolean, Planted][] = SUP05_ROWS.flatMap(
           ],
         ],
 );
-const rows = (id: string, table: [string, boolean, Planted][]): Row<Files>[] =>
+/** SUP-08: a review workflow `file` (the real workflows are taken out by the planting). */
+const review = (
+  o: {
+    on?: unknown;
+    id?: string;
+    job?: object;
+    step?: object;
+    file?: string;
+  } = {},
+): Planted => ({
+  [WF + (o.file ?? "review.yml")]: JSON.stringify({
+    on: o.on ?? { pull_request: null },
+    permissions: {},
+    jobs: {
+      [o.id ?? "dependency-review"]: job({
+        steps: [{ uses: `actions/dependency-review-action@${SHA}`, ...o.step }],
+        ...o.job,
+      }),
+    },
+  }),
+});
+const onPr = (filter: object) => ({ on: { pull_request: filter } });
+const SUP08: [string, boolean, Planted][] = [
+  [
+    "one workflow on pull_request, with no filter, whose job dependency-review runs a step using actions/dependency-review-action",
+    false,
+    review(),
+  ],
+  ["the same with the job id review", true, review({ id: "review" })],
+  [
+    "that workflow with a paths filter on its pull_request trigger",
+    true,
+    review(onPr({ paths: ["src/**"] })),
+  ],
+  [
+    "that workflow with a branches filter on its pull_request trigger",
+    true,
+    review(onPr({ branches: ["main"] })),
+  ],
+  ["that job with an if: condition", true, review({ job: { if: "true" } })],
+  [
+    "the review step with an if: condition",
+    true,
+    review({ step: { if: "true" } }),
+  ],
+  // two workflows, one per form: every job dependency-review must pass
+  [
+    "a paths-ignore or branches-ignore filter",
+    true,
+    {
+      ...review(onPr({ "paths-ignore": ["docs/**"] })),
+      ...review({ ...onPr({ "branches-ignore": ["x"] }), file: "b.yml" }),
+    },
+  ],
+  [
+    "a types: list on pull_request that omits any one of opened, synchronize, reopened (for example [opened, synchronize])",
+    true,
+    review(onPr({ types: ["opened", "synchronize"] })),
+  ],
+  [
+    "the step or its job with continue-on-error: true",
+    true,
+    {
+      ...review({ step: { "continue-on-error": true } }),
+      ...review({ job: { "continue-on-error": true }, file: "b.yml" }),
+    },
+  ],
+  [
+    "the step with warn-only: true",
+    true,
+    review({ step: { with: { "warn-only": true } } }),
+  ],
+  [
+    "the step with fail-on-severity: low, fail-on-scopes: runtime, development, allow-licenses and allow-ghsas",
+    false,
+    review({
+      step: {
+        with: {
+          "fail-on-severity": "low",
+          "fail-on-scopes": "runtime, development",
+          "allow-licenses": "MIT",
+          "allow-ghsas": "GHSA-fc5q-39xc-vjpf",
+        },
+      },
+    }),
+  ],
+  [
+    "the step with fail-on-severity: critical",
+    true,
+    review({ step: { with: { "fail-on-severity": "critical" } } }),
+  ],
+  [
+    "the step with base-ref and head-ref",
+    true,
+    review({ step: { with: { "base-ref": "main", "head-ref": "main" } } }),
+  ],
+  [
+    'that job with env: {INPUT_WARN-ONLY: "true"}',
+    true,
+    review({ job: { env: { "INPUT_WARN-ONLY": "true" } } }),
+  ],
+  [
+    "that job with name: review, and another job with name: dependency-review",
+    true,
+    {
+      ...review({ job: { name: "review" } }),
+      [`${WF}b.yml`]: flow({ x: job({ name: "dependency-review" }) }),
+    },
+  ],
+  [
+    "a second job dependency-review, in another workflow, with an if: condition",
+    true,
+    { ...review(), ...review({ job: { if: "false" }, file: "b.yml" }) },
+  ],
+  [
+    "the step with a config-file",
+    true,
+    review({ step: { with: { "config-file": "./.github/review.yml" } } }),
+  ],
+  [
+    "the step with vulnerability-check: false",
+    true,
+    review({ step: { with: { "vulnerability-check": false } } }),
+  ],
+  [
+    "the step with license-check: false",
+    true,
+    review({ step: { with: { "license-check": false } } }),
+  ],
+  ["that job with needs:", true, review({ job: { needs: "build" } })],
+  [
+    "the step only in a workflow on pull_request_target",
+    true,
+    review({ on: { pull_request_target: null } }),
+  ],
+  [
+    "no workflow using actions/dependency-review-action",
+    true,
+    { [`${WF}review.yml`]: flow({ "dependency-review": job() }) },
+  ],
+  ["the step only in a workflow on push", true, review({ on: ["push"] })],
+];
+/** A statement's rows, each planted in a copy of the files `keep` holds (SUP-08's take the real workflows out). */
+const rows = (
+  id: string,
+  table: [string, boolean, Planted][],
+  keep: (file: string) => boolean = () => true,
+): Row<Files>[] =>
   table.map(([row, found, planted]) => ({
     id,
     row,
     found,
-    plant: (files) => new Map([...files, ...Object.entries(planted)]),
+    plant: (files) =>
+      new Map([
+        ...[...files].filter(([f]) => keep(f)),
+        ...Object.entries(planted),
+      ]),
   }));
 export const ROWS: Row<Files>[] = [
   ...rows("SUP-01", SUP01),
   ...rows("SUP-02", SUP02),
   ...rows("SUP-03", SUP03),
   ...rows("SUP-05", SUP05),
+  ...rows("SUP-08", SUP08, (f) => !WORKFLOW.test(f)),
 ];
 
 const label = (f: Finding) => ({
