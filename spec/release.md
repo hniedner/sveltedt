@@ -155,7 +155,8 @@ allowed in no job.
   job's scopes. The scorecard job as it is on `main` (`security-events: write`, `id-token: write`) passes; the tag
   job and the release caller with `contents: write`, `actions: write` and `checks: read` pass. Canaries:
   `contents: write` in `ci.yml`'s `static` job is a finding; `id-token: write` in the tag job is a finding;
-  `contents: write` in the publish job is a finding; `pages: write` in the publish job is a finding; `issues: write`
+  `contents: write` in the publish job is a finding; `contents: write` in a `release.yml` job named `tag` is a
+  finding; `pages: write` in the publish job is a finding; `issues: write`
   in the mutation job is a finding; `packages: write`, `pull-requests: write`, `actions: write` or
   `attestations: write` in any other job, and `issues: write` in any job but the survivors job, is a finding; a job's
   `permissions: write-all` is a finding.
@@ -471,19 +472,25 @@ the packages of the reviewed allow-list.
 
 **REL-01** The tag job MUST run only for a commit on `main` whose `gate` passed: automatically after `gate` in the
 run of a push to `main`, or when started by hand on `main` with the kind `rehearsal` or `release` chosen; it MUST
-release nothing when `main` has moved past that commit, and an automatic run MUST release nothing while no stable
-version has a published release.
+release nothing when `main` has moved past that commit, while a release run is open, or while the draft release of
+an earlier commit exists, and an automatic run MUST release nothing while no stable version has a published release.
+A run by hand that releases nothing fails; an automatic one says why and passes.
 - Examples: a merge to `main` before the first release tags nothing; the owner starts the rehearsal by hand with
-  the kind `rehearsal` and gets `v0.1.0-rehearsal.0`; a run started on another branch, or with no kind, stops before
-  any tag; two merges a minute apart: the first run finds `main` moved and stops, the second releases both.
+  the kind `rehearsal` and gets `v0.1.0-rehearsal.0`; a run started on another branch, or with no kind, fails before
+  any tag; two merges a minute apart: the first run finds `main` moved and stops, the second releases both; a merge
+  while `v0.2.0` waits for approval tags nothing, and the next merge after it is published releases the rest.
 - Reason: the first release and the rehearsal are the owner's to start; the tag ruleset makes every `v*` tag
-  permanent, so a tag made by mistake can never be taken back.
+  permanent, so a tag made by mistake can never be taken back; two releases waiting at once could be approved in the
+  wrong order and move `latest` back.
 - Layer: static check.
 - Traces: PRD-S7.
 
 **REL-02** The next version MUST follow from the shipped commits since the newest published stable release on the
-commit's history, by this table; a commit that changes no shipped file, or whose header is none of `feat`, `fix`
-and `perf`, releases nothing, and the release notes list the released headers under Added, Fixed and Performance.
+commit's history, by this table; a commit that changes no shipped file (a `package.json` change counts only when it
+changes a field other than `scripts`, `devDependencies`, `packageManager` and `prettier`), or whose header is none
+of `feat`, `fix` and `perf` and marks no breaking change, releases nothing; the release notes list the released
+headers under Added, Changed (a breaking change of another type), Fixed and Performance. A published stable
+release whose tag is not on the commit's history, or a shallow clone, cannot be checked.
 - Examples (the test builds each history in a scratch repository):
 
   | Base | Commits since it | Next version |
@@ -498,6 +505,9 @@ and `perf`, releases nothing, and the release notes list the released headers un
   | `0.1.0` | `docs`, `test`, `chore`, `ci`, `style`, `build`, `refactor`, a revert, a `fixup!` | no release |
   | `0.1.0` | `feat(gate)` changing only `scripts/`, `fix(docs)` changing only `spec/` | no release |
   | `0.1.0` | `fix` changing only `README.md` | `0.1.1` |
+  | `0.1.0` | `feat(gate)` changing only `scripts` in `package.json` | no release |
+  | `0.1.0` | `fix` changing `peerDependencies` | `0.1.1` |
+  | `0.1.0` | `refactor(table)!`, or a `chore` with a `BREAKING CHANGE:` footer | `0.2.0`, under Changed |
   | `0.1.0` and `0.2.0` | `fix` | `0.2.1` |
   | `0.1.0`, a published `0.2.0-rehearsal.0` | `fix` | `0.2.0` (a prerelease is never the base) |
   | `0.1.0`, `v0.2.0` tagged and declined | `feat` (in `0.2.0`), `fix` | `0.2.1`, its notes holding both |
@@ -510,7 +520,8 @@ and `perf`, releases nothing, and the release notes list the released headers un
 - Traces: PRD-S7.
 
 **REL-03** The tag job MUST push no commit; it MUST create the tag `v<version>` at the validated commit, then a
-draft GitHub release of it with the notes of REL-02, then start the release run on that tag.
+draft GitHub release of it with the notes of REL-02, then start the release run on that tag; it MUST start no
+release run for a tag whose release is published.
 - Example: after `v0.1.1` is tagged, the Releases page shows a draft "v0.1.1" and the Actions page a Release run on
   `v0.1.1`; `main` has no new commit.
 - Reason: PRD-S7 ("it pushes no commit to `main`"); immutable releases lock a tag only when its release is published,
@@ -519,8 +530,8 @@ draft GitHub release of it with the notes of REL-02, then start the release run 
 - Traces: PRD-S7.
 
 **REL-04** The release run MUST publish only from a tag `v<version>` whose commit is on `main`, and only the tarball
-its build job packed from that commit with the tag's version, the repository URL and no `private` field in its
-manifest.
+its build job packed from that commit with the tag's version and checked by the package checks
+(`spec/package.md` part 1 and REL-08).
 - Example: a release run started on a branch, or on a tag whose commit is not on `main`, stops in the build job.
 - Reason: what is published is exactly the tagged, gated source (PRD-S7 "publishes the build of that tag").
 - Layer: static check.

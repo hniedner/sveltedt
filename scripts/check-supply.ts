@@ -991,6 +991,11 @@ const SUP03: [string, boolean, Planted][] = [
     scoped("release.yml", "publish", { contents: "write" }),
   ],
   [
+    "contents: write in a release.yml job named tag",
+    true,
+    scoped("release.yml", "tag", { contents: "write" }),
+  ],
+  [
     "pages: write in the publish job",
     true,
     scoped("release.yml", "publish", { pages: "write" }),

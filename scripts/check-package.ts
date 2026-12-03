@@ -17,7 +17,7 @@ import {
   writeFileSync,
 } from "node:fs";
 import { tmpdir } from "node:os";
-import { dirname, join } from "node:path";
+import { basename, dirname, join } from "node:path";
 import {
   childEnv,
   COLOUR,
@@ -671,9 +671,12 @@ export function check(root: string): Result {
     const found = tools.flatMap(([name, got]) =>
       (got ?? []).map((l) => `${name} ${l}`),
     );
-    return found.length
-      ? result(FINDING, `${found.length} finding(s)`, found)
-      : result(PASS, `${v.summary}; publint and attw report nothing`);
+    if (found.length)
+      return result(FINDING, `${found.length} finding(s)`, found);
+    // The release build publishes this very tarball (spec/release.md REL-04): kept only when it passed
+    const keep = process.env.PACKAGE_KEEP_DIR;
+    if (keep) cpSync(made.tgz, join(keep, basename(made.tgz)));
+    return result(PASS, `${v.summary}; publint and attw report nothing`);
   } finally {
     rmSync(dir, { recursive: true, force: true });
   }

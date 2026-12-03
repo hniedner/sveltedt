@@ -94,25 +94,31 @@ headers. Merge, revert and `fixup!` headers are left alone; squash fixups before
 ## How a release is made
 
 Releases come from the commit headers (`spec/release.md`, REL-01 to REL-08; PRD-S7). Only `feat`, `fix` and `perf`
-commits that change a shipped file (`src/lib/`, `package.json`, `LICENSE`, `NOTICE`, `README.md`) make a release;
-below 1.0 a feature or a breaking change bumps the minor, anything else the patch.
+commits, and breaking changes of any type, that change a shipped file (`src/lib/`, `LICENSE`, `NOTICE`,
+`README.md`, or a packed field of `package.json`) make a release; below 1.0 a feature or a breaking change bumps the
+minor, anything else the patch.
 
 1. After `gate` passes on a push to `main`, CI's `release` job (`.github/workflows/tag.yml`) works out the version,
    creates the tag `v<version>` and a draft GitHub release with the notes, and starts the Release workflow on the
    tag. It pushes no commit. Until a first stable version has a published release it does nothing: the owner starts
    the rehearsal and the first release by hand (Actions, Tag, "Run workflow" on `main`, kind `rehearsal` or
-   `release`).
+   `release`). While a release run is open or an earlier draft release exists, it releases nothing; the next merge
+   after that release is published releases the rest (or start the Tag workflow by hand).
 2. The Release workflow (`.github/workflows/release.yml`) packs the tarball of the tag and checks it; its publish
    job then waits in the `npm` environment for the owner's approval.
 3. Before approving a minor or major release, the owner accepts its preview (the test site built from the release
-   candidate, with its "New in this release" page). A fix release may be approved at once.
+   candidate, with its "New in this release" page). A fix release may be approved at once. Approve only a run on
+   the tag the draft release names.
 4. On approval the tarball is published to npm with provenance (a prerelease under the dist-tag of its identifier),
    and the draft release gets the tarball and is published.
 
-A declined release is **rejected** in the environment, never left waiting. Its tag stays (`v*` tags can be neither
-moved nor deleted), its draft stays unpublished, and its changes go into the next release's notes under the next
-free version. If a run stops after the tag was created, re-run the Tag job (it resumes the tag at the same commit) or
-start the release by hand: `gh workflow run release.yml --ref v<version>`. If the finish job fails, the package is on
+A declined release is **rejected** in the environment, never left waiting, and its draft is deleted
+(`gh release delete v<version>`, which keeps the tag). Its tag stays (`v*` tags can be neither moved nor deleted),
+and its changes go into the next release's notes under the next free version. A release run that failed for good
+(say, a package check finding) is handled the same way: delete its draft, fix, and the next release takes its
+changes. If a run stops after the tag was
+created, re-run the Tag job while `main` is still at that commit (it resumes the tag), or start the release by hand:
+`gh workflow run release.yml --ref v<version>`. If the finish job fails, the package is on
 npm and the release is still a draft: re-run that job. The break-glass (a hand publish with two-factor
 authentication when the workflow cannot publish and a security fix cannot wait) is PRD-S7's.
 
