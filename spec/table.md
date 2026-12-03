@@ -6042,7 +6042,7 @@ state in their own statements.
 - Accessibility beyond the read-only table: PRD-A5, PRD-A7.
 - Large pages, size and memory: PRD-P1, PRD-P3, PRD-P4, PRD-P5.
 - Browsers: PRD-E1.
-- Packaging: PRD-K1, PRD-K2 (in part in `spec/package.md`).
+- Packaging: PRD-K1 and PRD-K2 (in part in `spec/package.md`).
 - Gate: PRD-G1, PRD-G3 (PRD-G2 in part, see above).
 - Documentation: PRD-D1, PRD-D2, PRD-D3 and PRD-D9 (in part, see above), PRD-D4, PRD-D5, PRD-D6, PRD-D7, PRD-D8.
 - Licence: PRD-L1.
