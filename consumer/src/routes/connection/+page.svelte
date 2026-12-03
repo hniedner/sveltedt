@@ -1,25 +1,35 @@
 <script lang="ts">
-  // The connection page (CON-15 of spec/package.md): the helper of the packed `./connection` export, with a `send` that
-  // answers in the page a hand-written DataTables answer from the fixed list, so no server is needed.
   import { DataTable, Pagination } from "@hniedner/sveltedt";
   import type { DataTableColumn } from "@hniedner/sveltedt";
   import { createConnection } from "@hniedner/sveltedt/connection";
-  import { orders } from "../../lib/orders.ts";
   import type { Order } from "../../lib/orders.ts";
 
   const columns: DataTableColumn<Order>[] = [
-    { id: "name", label: "Order", value: ({ row }) => row.name },
-  ];
-  const connection = createConnection<Order>({
-    send: ({ request }) => {
-      const start = Number(request.get("start"));
-      return Promise.resolve({
-        draw: Number(request.get("draw")),
-        recordsTotal: orders.length,
-        recordsFiltered: orders.length,
-        data: orders.slice(start, start + Number(request.get("length"))),
-      });
+    {
+      id: "name",
+      label: "Order",
+      value: ({ row }) => row.name,
+      filter: { kind: "text" },
     },
+  ];
+
+  // The transport: the request goes to the route beside this page; a non-2xx answer or a body that is not JSON
+  // rejects, and the table then shows its failed state.
+  async function send({
+    request,
+    signal,
+  }: {
+    request: URLSearchParams;
+    signal: AbortSignal;
+  }): Promise<unknown> {
+    const answer = await fetch(`/connection/orders?${request}`, { signal });
+    if (!answer.ok) throw new Error(`The route answered ${answer.status}.`);
+    return answer.json();
+  }
+
+  // Entry i of this list is the server's column i; `id` names the table column it serves.
+  const connection = createConnection<Order>({
+    send,
     columns: [
       { data: "id", name: "id" },
       { data: "name", name: "name", id: "name" },
@@ -37,6 +47,15 @@
   regionLabel="Orders"
   status={connection.table.status}
   busy={connection.table.busy}
+  search={connection.table.search}
+  onsearch={connection.table.onsearch}
+  filters={connection.table.filters}
+  onfilter={connection.table.onfilter}
+  onclearfilter={connection.table.onclearfilter}
+  onclearfilters={connection.table.onclearfilters}
+  onreset={connection.table.onreset}
+  oncancel={connection.table.oncancel}
+  onretry={connection.table.onretry}
 />
 {#if connection.pager}
   <Pagination

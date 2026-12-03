@@ -20,6 +20,7 @@
   part).
   CON-18 and DOC-01 state the README quick start: the list page it shows sorts and pages, and its blocks equal the
   consumer project's files (PRD-D1, in part).
+  DOC-02 states the README section "What 0.1.0 does not do yet" against the PRD's musts (PRD section 6.1, item 12).
   REF-01 and REF-02 state the API reference generated from the packed declarations (PRD-D2, in part).
 
 ## Conventions
@@ -486,9 +487,10 @@ of `spec/table.md`) nor the English fault texts of the console line of the table
 answers, and load the page a press of the pager asks for.
 - Example (consumer browser): the connection page is the consumer's page at `/connection`. It renders a `DataTable`
   with the caption "Orders" and a `Pagination` labelled "Orders pages" from one `createConnection` with the query
-  `{ limit: 5 }`, whose `send` answers in the page itself, with no server, a hand-written DataTables answer: `draw` as
-  sent, `recordsTotal` and `recordsFiltered` 20, and as `data` the rows `start` to `start + length` of the list page's
-  fixed list. The test opens `/connection` in each engine:
+  `{ limit: 5 }`, whose `send` fetches the request in the bracketed form from the page's own route
+  `/connection/orders`, which answers from the list page's fixed list (CON-19); with no search and no filter: `draw` as
+  sent, `recordsTotal` and `recordsFiltered` 20, and as `data` the rows `start` to `start + length` of that list. The
+  test opens `/connection` in each engine:
 
   | Step | The table's body rows (first cells) | The pager |
   |---|---|---|
@@ -503,7 +505,7 @@ answers, and load the page a press of the pager asks for.
 - Reason: the helper's module holds runes (`connection.svelte.js`), which the consumer's bundler, not this package's
   build, compiles; PKG-06 proves the export resolves to files, not that a consumer build compiles them into state that
   updates the page. The helper sends its first request on mount, which runs only in the browser, so the proof is
-  there; a real server and the request's form are `spec/connection.md`'s.
+  there; the request's form is `spec/connection.md`'s.
 - Layer: consumer browser.
 - Traces: PRD-B20, PRD-W8.
 
@@ -575,7 +577,47 @@ button and page them with a `Pagination` labelled "Orders pages".
 - Layer: consumer browser.
 - Traces: PRD-D1, PRD-W8.
 
-## 3. The README quick start (DOC)
+**CON-19** The consumer's connection page, built for production, MUST send its global search and the Order column's
+text filter to its route `/connection/orders` and show the rows and counts the route answers for them; the route MUST
+refuse a request whose paging it cannot answer with HTTP 400, and the page MUST then show the failed state with
+"Try again".
+- Examples (consumer browser): the page of CON-15, its Order column with a text filter and the helper's `search`,
+  `onsearch`, `filters`, `onfilter`, `onclearfilter`, `onclearfilters`, `onreset`, `oncancel` and `onretry` passed to
+  `DataTable`. The route reads `search[value]` and `columns[1][search][value]` and keeps the rows whose name contains
+  both, ignoring case. The test opens `/connection` in each engine and takes these steps in order:
+
+  | Step | The table's body rows (first cells) | The pager |
+  |---|---|---|
+  | once the first page shows | 5 rows | |
+  | "order 1" typed in the search field "Search", then Enter | "Order 15", "Order 11", "Order 18", "Order 13", "Order 17" | reads "Showing 1 to 5 of 10 rows (filtered from 20 total rows)" |
+  | the button "Filter Order" pressed, "0" typed in the field "Filter Order text" of the dialog "Order filter", then Enter | "Order 10" | reads "Showing 1 to 1 of 1 row (filtered from 20 total rows)" |
+  | the Order filter's clear button pressed (its name starts "Clear filter Order") | the rows of the second step | reads "Showing 1 to 5 of 10 rows (filtered from 20 total rows)" |
+
+  The route's paging values are whole numbers written in one to nine digits; a request sent straight to the route:
+
+  | Query | Answer |
+  |---|---|
+  | `draw=1&start=0&length=0` | HTTP 400 |
+  | `draw=1&start=0&length=101` | HTTP 400 |
+  | `draw=1&start=-1&length=5` | HTTP 400 |
+  | `draw=&start=0&length=5` | HTTP 400 |
+  | `draw=1&start=1e1&length=5` | HTTP 400 |
+  | `draw=1&start=0&length=100` | HTTP 200, the 20 rows |
+
+  With every request to the route answered HTTP 400 and the body "Invalid paging.", the page shows "The data could
+  not be loaded." and not the body's text; once the route answers again, a press of "Try again" shows 5 rows.
+
+  The page holds no rows of its own, so every row shown is the route's answer. Breaks that turn it red: `onsearch`
+  left off the page's `DataTable` (no search field shows); the route not reading the column's search (the third step
+  still shows the second step's rows); `filters` left off (no clear button shows); the route's cap of 100 removed;
+  `onretry` left off (no "Try again" shows).
+- Reason: the README section "Connect a server" shows this page and its route (DOC-01) as the reader's first server
+  connection; this test proves that the search and the filter the reader copies reach a server and come back as rows,
+  that the route refuses what it cannot answer, and that the page recovers, with the installed package.
+- Layer: consumer browser.
+- Traces: PRD-D1, PRD-B20, PRD-W8.
+
+## 3. The README's checked parts (DOC)
 
 **DOC-01** Each file the table names MUST appear in its document as a fenced code block whose text equals the file's
 text and whose opening fence is the first non-blank line after the line `<!-- quick start: <file> -->`.
@@ -588,6 +630,8 @@ text and whose opening fence is the first non-blank line after the line `<!-- qu
   | `README.md` | `consumer/src/routes/+layout.svelte` |
   | `README.md` | `consumer/src/routes/+page.svelte` |
   | `README.md` | `consumer/src/lib/orders.ts` |
+  | `README.md` | `consumer/src/routes/connection/+page.svelte` |
+  | `README.md` | `consumer/src/routes/connection/orders/+server.ts` |
   | `docs/styling.md` | `consumer/src/app.css` |
 
   | `D.md` | Result |
@@ -607,10 +651,65 @@ text and whose opening fence is the first non-blank line after the line `<!-- qu
   the README's page block.
 - Reason: setup is where adoption fails (PRD-D1); a quick start copied by hand drifts from the project the consumer
   tests run, and a reader then copies code nobody ran. The styling guide's Tailwind block is held too, so the two
-  copies of the import lines cannot part.
+  copies of the import lines cannot part; so are the page and route of the section "Connect a server", which CON-19
+  runs.
 - Layer: static check (as `spec/release.md` defines it; the canary rows are its planted canaries, and a missing
   document or file stops the test with an error).
 - Traces: PRD-D1, PRD-W8.
+
+**DOC-02** Every PRD requirement whose priority is must and none of whose statements is named by a test MUST have its
+id in the README section "What 0.1.0 does not do yet" or in the table of musts in 0.1.0 without a statement test,
+below; every id in that table MUST be a PRD must, and every `#### PRD-` heading of `docs/PRD.md` MUST be a bare id
+whose section has a `- **Priority:**` line of must, should or later.
+- Definitions: a requirement's statements are those whose `- Traces:` line in a `spec/*.md` file names its id; a
+  statement is named by a test when its id appears as a whole word in a tracked test file (`*.test.*` or `*.spec.*`
+  ending in `.js`, `.ts`, `.mjs`, `.mts`, `.cjs` or `.cts`) outside `scripts/canaries/`, other than DOC-02's own test,
+  or in a `/* @spec("ID") */` marker of `src/lib/styles.css`; a requirement's priority is the `**Priority:**` line of
+  its `#### PRD-...` section in `docs/PRD.md`; only `spec/*.md` files directly in `spec/` are read; the README section
+  runs from the line `## What 0.1.0 does not do yet` to the next line that starts with `## `.
+- Examples. The table of musts in 0.1.0 without a statement test (the test holds the same rows):
+
+  | PRD id | What it is in 0.1.0 |
+  |---|---|
+  | PRD-S7 | the release workflow (#171), set up for trusted publishing (#164), and the owner's acceptance (#167) |
+  | PRD-G1 | in part: the changed-lines floor of 95 % (the gate's coverage step); the release-wide floor over `src/lib` is not yet a check of its own |
+  | PRD-G3 | `pnpm gate` and CI's `gate` |
+  | PRD-D7 | `CONTRIBUTING.md` |
+
+  The canary rows run on a planted PRD with the musts `PRD-X1` to `PRD-X4` and the should `PRD-X5`, a planted spec
+  whose `TST-01` traces `PRD-X1` and whose `TST-02` traces `PRD-X2` and `PRD-X5`, a planted test file naming `TST-01`,
+  and the table row `PRD-X3`:
+
+  | Planted README and table | Result |
+  |---|---|
+  | the section names `PRD-X2` and `PRD-X4` | passes |
+  | the section names `PRD-X4` only | finding: `PRD-X2` is a must with no test, listed in neither place |
+  | the section names `PRD-X2` only | finding: `PRD-X4` (no statement at all), likewise |
+  | `PRD-X4` named in the README outside the section, and `PRD-X2` in it | finding for `PRD-X4` |
+  | no section, the table row only | findings for `PRD-X2` and `PRD-X4`, and one that the section is missing |
+  | `TST-01` named by a comment in the stylesheet, not a marker, and the test file empty; the section names `PRD-X2` and `PRD-X4` | finding for `PRD-X1` |
+  | `TST-01` in a stylesheet marker, the test file empty; the section names `PRD-X2` and `PRD-X4` | passes |
+  | a `- Traces:` line naming `PRD-X4` under a `## ` heading that follows `TST-01`; the section names `PRD-X2` | finding for `PRD-X4` |
+  | `PRD-X4` named after the section's end; the section names `PRD-X2` | finding for `PRD-X4` |
+  | `PRD-X4` named in a `### ` heading inside the section | passes |
+  | the test file names `TST-010` and `XTST-01`, not `TST-01` | finding for `PRD-X1` |
+  | `PRD-X5` (should) holds `- **Priority:** must` inside a line of its text | passes |
+  | a section `PRD-X6` whose priority is `must-not`, and a heading `#### PRD-X7 (draft)` | a finding for each |
+  | the table also holds `PRD-X5`, and `PRD-X9` | findings: `PRD-X5` is not a must; `PRD-X9` is no PRD requirement |
+
+  On a planted repository: an id named only by `scripts/canaries/`, by DOC-02's own test, by a `.svelte` test file, by
+  an untracked test file or under a spec in `spec/sub/` does not count; a tracked `*.spec.mjs` naming it does.
+  The must `PRD-X3`, which has no statement, passes by its table row in every row; the should `PRD-X5` needs no
+  entry. Break that turns it red: one id removed from the real README section.
+- Reason: a first release tells its readers what is missing so they do not find it in production (PRD section 6.1,
+  item 12); a list kept by hand drifts as the PRD and the tests change, and this check catches a must that nobody
+  tested and nobody listed. Stated limits: "named by a test" is a text match, so an id in a test file's comment counts;
+  any mention of an id inside the README section counts, whatever the line says about it;
+  a must with one tested statement and an untested part passes without an entry, so those parts are listed by hand
+  (the coverage column of each spec's trace says what is "in part"); a table row whose requirement has since gained a
+  tested statement stays until someone removes it.
+- Layer: static check (the canary rows are its planted canaries; a missing document stops the test with an error).
+- Traces: PRD section 6.1, item 12 (no PRD requirement states the list).
 
 ## 4. The API reference (REF)
 
@@ -685,7 +784,9 @@ link to the component's props type.
 | CON-16 | PRD-K2 |
 | CON-17 | PRD-B22 |
 | CON-18 | PRD-D1, PRD-W8 |
+| CON-19 | PRD-D1, PRD-B20, PRD-W8 |
 | DOC-01 | PRD-D1, PRD-W8 |
+| DOC-02 | none: PRD section 6.1, item 12 |
 | REF-01 | PRD-D2 |
 | REF-02 | PRD-D2 |
 
@@ -695,12 +796,12 @@ link to the component's props type.
 |---|---|---|
 | PRD-K2 | PKG-01, PKG-02, PKG-03, PKG-04, PKG-05, PKG-06, PKG-07, PKG-08, CON-09, CON-11, CON-16 | in part (as amended by the owner on 2026-11-17: the consumer's type check, CON-09, replaces the earlier third-party types check): PKG-03 holds the shape of what the build packs; CON-16 runs the consumer at the Svelte peer floor; each further `exports` subpath with its own statement; built with `svelte-package` is shown by the tarball's shape, not stated |
 | PRD-K4 | CON-02, CON-06, CON-08 | in full for what Svelte reports: server rendering without browser globals (CON-02), a re-render after a structural mismatch on the production build (CON-06), every hydration warning in development (CON-08); a text that differs between server and browser is neither warned about nor re-rendered by Svelte, so no test can see it |
-| PRD-W8 | CON-01, CON-02, CON-03, CON-04, CON-05, CON-09, CON-10, CON-11, CON-12, CON-15, CON-18, DOC-01 | in part: the Tailwind 4 app only; the plain and Bootstrap 5.3 apps and the control run are #342 and #343 |
-| PRD-D1 | DOC-01, CON-18 | in part: the Tailwind lines, the layout, the list page and its data; the plain import line is held to the plain app's files with #342 |
+| PRD-W8 | CON-01, CON-02, CON-03, CON-04, CON-05, CON-09, CON-10, CON-11, CON-12, CON-15, CON-18, CON-19, DOC-01 | in part: the Tailwind 4 app only; the plain and Bootstrap 5.3 apps and the control run are #342 and #343 |
+| PRD-D1 | DOC-01, CON-18, CON-19 | in part: the Tailwind lines, the layout, the list page and its data, and the connection page and its route; the plain import line is held to the plain app's files with #342 |
 | PRD-D2 | REF-01, REF-02 | in part: the reference generated from the types and held to them; that every export, prop, callback, snippet, message key and token has a description, and that the docs' relative links resolve, is #156 |
 | PRD-D3 | CON-14 | in part: the development warning is absent from a production build; the warning itself is STK-10 of `spec/table.md` |
 | PRD-B14 | CON-14 | in part: the rest is section 14 of `spec/table.md` |
-| PRD-B20 | PKG-06, CON-15 | in part: the rest is `spec/connection.md` |
+| PRD-B20 | PKG-06, CON-15, CON-19 | in part: the rest is `spec/connection.md` |
 | PRD-L1 | PKG-04 | in part: the files' presence and text in the repository and `"license"` in `package.json` are not this file's |
 | PRD-T3 | PKG-05, CON-10, CON-13 | in part: the export (PKG-05) and the consumer's layered import (CON-10); one static, unlayered stylesheet is THEME-04 of `spec/table.md`; the import line for an application without Tailwind is held to an app with #342 |
 | PRD-B22 | CON-17 | in part: hydration of a server-rendered loading or busy table; the rest is section 2 of `spec/table.md` |
