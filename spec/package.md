@@ -21,7 +21,8 @@
   CON-18 and DOC-01 state the README quick start: the list page it shows sorts and pages, and its blocks equal the
   consumer project's files (PRD-D1, in part).
   DOC-02 states the README section "What 0.1.0 does not do yet" against the PRD's musts (PRD section 6.1, item 12).
-  REF-01 and REF-02 state the API reference generated from the packed declarations (PRD-D2, in part).
+  REF-01 and REF-02 state the API reference generated from the packed declarations (PRD-D2, in part), which is also
+  PRD-K1's report of the exports (REF-01).
 
 ## Conventions
 
@@ -736,7 +737,7 @@ options `scripts/check-reference.ts` sets.
 - Reason: one source for the reference (PRD-D2); a reference kept by hand drifts from the types a consumer compiles
   against. It is read from the packed declarations, so it shows what the tarball ships, not the source.
 - Layer: pack.
-- Traces: PRD-D2, PRD-K1 (the report of the exported types: one tool for both, owner 2026-12-03).
+- Traces: PRD-D2, PRD-K1.
 
 **REF-02** In `docs/api/sveltedt.md`, the entry of each component the root export names MUST hold a description with a
 link to the component's props type.
@@ -798,7 +799,7 @@ link to the component's props type.
 | PRD-K4 | CON-02, CON-06, CON-08 | in full for what Svelte reports: server rendering without browser globals (CON-02), a re-render after a structural mismatch on the production build (CON-06), every hydration warning in development (CON-08); a text that differs between server and browser is neither warned about nor re-rendered by Svelte, so no test can see it |
 | PRD-W8 | CON-01, CON-02, CON-03, CON-04, CON-05, CON-09, CON-10, CON-11, CON-12, CON-15, CON-18, CON-19, DOC-01 | in part: the Tailwind 4 app only; the plain and Bootstrap 5.3 apps and the control run are #342 and #343 |
 | PRD-D1 | DOC-01, CON-18, CON-19 | in part: the Tailwind lines, the layout, the list page and its data, and the connection page and its route; the plain import line is held to the plain app's files with #342 |
-| PRD-K1 | REF-01 | in part: the report of the exported types, held to the packed declarations; the default-word map and the CSS section (the `--sdt-*` names and the public classes, with its canary) are not in it yet; runes, generics and no `any` are not stated here |
+| PRD-K1 | REF-01 | in part: the report of the exported types, held to the packed declarations; the default words (not exported) and the CSS section (the `--sdt-*` names and the public classes, with its canary) are not in it yet, and REF-01's "file TypeDoc does not write" row changes when they join it; runes, generics and no `any` are not stated here |
 | PRD-D2 | REF-01, REF-02 | in part: the reference generated from the types and held to them; that every export, prop, callback, snippet, message key and token has a description, and that the docs' relative links resolve, is #156 |
 | PRD-D3 | CON-14 | in part: the development warning is absent from a production build; the warning itself is STK-10 of `spec/table.md` |
 | PRD-B14 | CON-14 | in part: the rest is section 14 of `spec/table.md` |
