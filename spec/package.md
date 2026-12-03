@@ -662,10 +662,10 @@ below; every id in that table MUST be a PRD must, and every `#### PRD-` heading 
 whose section has a `- **Priority:**` line of must, should or later.
 - Definitions: a requirement's statements are those whose `- Traces:` line in a `spec/*.md` file names its id; a
   statement is named by a test when its id appears as a whole word in a tracked test file (`*.test.*` or `*.spec.*`
-  ending in `.js`, `.ts`, `.mjs`, `.mts`, `.cjs` or `.cts`) outside `scripts/canaries/`, other than DOC-02's own test, or in a `/* @spec("ID") */` marker of
-  `src/lib/styles.css`; a requirement's priority is the `**Priority:**` line of its `#### PRD-...` section in
-  `docs/PRD.md`; only `spec/*.md` files directly in `spec/` are read; the README section runs from the line `## What 0.1.0 does not do yet` to the next line that starts
-  with `## `.
+  ending in `.js`, `.ts`, `.mjs`, `.mts`, `.cjs` or `.cts`) outside `scripts/canaries/`, other than DOC-02's own test,
+  or in a `/* @spec("ID") */` marker of `src/lib/styles.css`; a requirement's priority is the `**Priority:**` line of
+  its `#### PRD-...` section in `docs/PRD.md`; only `spec/*.md` files directly in `spec/` are read; the README section
+  runs from the line `## What 0.1.0 does not do yet` to the next line that starts with `## `.
 - Examples. The table of musts in 0.1.0 without a statement test (the test holds the same rows):
 
   | PRD id | What it is in 0.1.0 |
@@ -693,7 +693,7 @@ whose section has a `- **Priority:**` line of must, should or later.
   | `PRD-X4` named after the section's end; the section names `PRD-X2` | finding for `PRD-X4` |
   | `PRD-X4` named in a `### ` heading inside the section | passes |
   | the test file names `TST-010` and `XTST-01`, not `TST-01` | finding for `PRD-X1` |
-  | `PRD-X5` (should) holds a line `Priority: must` in its text | passes |
+  | `PRD-X5` (should) holds `- **Priority:** must` inside a line of its text | passes |
   | a section `PRD-X6` whose priority is `must-not`, and a heading `#### PRD-X7 (draft)` | a finding for each |
   | the table also holds `PRD-X5`, and `PRD-X9` | findings: `PRD-X5` is not a must; `PRD-X9` is no PRD requirement |
 

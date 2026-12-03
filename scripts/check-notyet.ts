@@ -3,6 +3,7 @@
 import { execFileSync } from "node:child_process";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
+import { childEnv } from "./gate-step.ts";
 
 export const IN_RELEASE: readonly (readonly [id: string, what: string])[] = [
   [
@@ -130,6 +131,7 @@ export function repoInput(root: string): NotYetInput {
   const tracked = execFileSync("git", ["ls-files"], {
     cwd: root,
     encoding: "utf8",
+    env: childEnv(),
   }).split("\n");
   const pick = (keep: (f: string) => boolean): Record<string, string> =>
     Object.fromEntries(tracked.filter(keep).map((f) => [f, read(f)]));

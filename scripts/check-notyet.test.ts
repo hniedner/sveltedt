@@ -12,6 +12,7 @@ import {
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { test } from "node:test";
+import { GIT_ENV } from "./check-repo.fixture.ts";
 import { HERE } from "./gate-step.ts";
 import { IN_RELEASE, notYet, repoInput } from "./check-notyet.ts";
 import type { NotYetInput } from "./check-notyet.ts";
@@ -129,11 +130,11 @@ const ROWS: { row: string; change: Partial<NotYetInput>; expect: string[] }[] =
       expect: [untested("PRD-X1")],
     },
     {
-      row: "PRD-X5 (should) holds a line Priority: must in its text",
+      row: "PRD-X5 (should) holds `- **Priority:** must` inside a line of its text",
       change: {
         prd: `${BASE.prd}`.replace(
           "Text of PRD-X5.",
-          "Text of PRD-X5.\nPriority: must",
+          "Text of PRD-X5, see - **Priority:** must",
         ),
       },
       expect: [],
@@ -183,13 +184,13 @@ test("DOC-02: the repo input reads tracked spec/*.md and test files, not canarie
       mkdirSync(dirname(join(root, file)), { recursive: true });
       writeFileSync(join(root, file), text);
     }
-    execFileSync("git", ["init", "-q"], { cwd: root });
-    execFileSync("git", ["add", "."], { cwd: root });
+    execFileSync("git", ["init", "-q"], { cwd: root, env: GIT_ENV });
+    execFileSync("git", ["add", "."], { cwd: root, env: GIT_ENV });
     writeFileSync(join(root, "src/c.test.ts"), "// TST-01\n");
     const read = { ...repoInput(root), table: [] };
     assert.deepEqual(notYet(read), [untested("PRD-X1"), untested("PRD-X2")]);
     writeFileSync(join(root, "src/d.spec.mjs"), "// TST-01\n");
-    execFileSync("git", ["add", "src/d.spec.mjs"], { cwd: root });
+    execFileSync("git", ["add", "src/d.spec.mjs"], { cwd: root, env: GIT_ENV });
     assert.deepEqual(notYet({ ...repoInput(root), table: [] }), [
       untested("PRD-X2"),
     ]);
