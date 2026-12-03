@@ -7,10 +7,16 @@
   --sdt-border: #cbd5e1;
   --sdt-progress: #1d4ed8;
   --sdt-control-border: #64748b;
+  --sdt-control-disabled: #94a3b8;
+  --sdt-dialog-background: #f8fafc;
+  --sdt-dialog-text: #0f172a;
 }
 
 [data-theme="dark"] {
   --sdt-border: #475569;
   --sdt-progress: #93c5fd;
   --sdt-control-border: #94a3b8;
+  --sdt-control-disabled: #64748b;
+  --sdt-dialog-background: #1e293b;
+  --sdt-dialog-text: #f1f5f9;
 }

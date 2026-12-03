@@ -1224,10 +1224,12 @@ given row is present (PRD-P1); 250 or fewer new rows show at once; a page render
 Support: Chrome and Edge 114+, Firefox 128+, Safari 17+. CI tests Playwright's Chromium, Firefox and WebKit pinned by
 the lockfile, versions recorded per release; CI also runs the browser specs in the branded Chrome and Edge channels
 (#181), and in real Safari if #180 shows it can be driven; otherwise WebKit stands for Safari and the support statement
-says so; `eslint-plugin-compat` with that floor flags JavaScript APIs above it. The stylesheet uses no feature above the
-floor and no CSS nesting, checked statically; a canary file using a feature above the floor and a nested rule must turn
-the check red (the tool is chosen at spec time; the candidate doiuse calls its own detection "quite naive", FETCHED
-2026-11-18, so the canary is what proves it). The support statement says the floor versions are covered by those checks
+says so; `eslint-plugin-compat` with that floor flags JavaScript APIs above it. The stylesheet uses no CSS nesting and
+no feature above the floor, except inside an `@supports` block whose behaviour below it is stated and tested in a real
+browser (owner, 2026-12-03, for the filter dialog's placement by anchor positioning), checked statically; a canary file
+using a feature above the floor outside `@supports` and a nested rule must turn the check red (the tool is chosen at
+spec time; the candidate doiuse calls its own detection "quite naive", FETCHED 2026-11-18, so the canary is what proves
+it). The support statement says the floor versions are covered by those checks
 only. Raising the floor is a major release.
 
 - **Reason:** Claim only what is proven, and say how. The floor is the Popover API's, which the filter dialogs and the

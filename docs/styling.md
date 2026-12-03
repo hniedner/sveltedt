@@ -29,27 +29,36 @@ Inside that layer the stylesheet loses to Tailwind's utilities and to any unlaye
 
 Set a token on any ancestor of the table and the pager (or on `:root`) to change what it paints.
 
-| Token                  | Paints                                                                                 | Fallback     |
-| ---------------------- | -------------------------------------------------------------------------------------- | ------------ |
-| `--sdt-border`         | the divider between two data rows                                                      | `GrayText`   |
-| `--sdt-progress`       | the progress indicator's bar                                                           | `CanvasText` |
-| `--sdt-control-border` | the border of the buttons and fields of the table and the pager (not the sort buttons) | `CanvasText` |
+| Token                     | Paints                                                                                                           | Fallback     |
+| ------------------------- | ---------------------------------------------------------------------------------------------------------------- | ------------ |
+| `--sdt-border`            | the divider between two data rows                                                                                | `GrayText`   |
+| `--sdt-progress`          | the progress indicator's bar                                                                                     | `CanvasText` |
+| `--sdt-control-border`    | the border of the buttons and fields of the table and the pager (not the sort buttons), and of the filter dialog | `CanvasText` |
+| `--sdt-control-disabled`  | the text and border of the pager's step buttons that cannot move                                                 | `GrayText`   |
+| `--sdt-dialog-background` | the filter dialog's background                                                                                   | `Canvas`     |
+| `--sdt-dialog-text`       | the filter dialog's text                                                                                         | `CanvasText` |
 
 Each fallback is a CSS system colour, which takes the page's `color-scheme` (set `color-scheme: light dark` to follow
 the user's light or dark preference) and the user's forced-colours palette, so the table is readable with no token
 set. The progress bar's default is the system text colour (`CanvasText`).
+
+Set the two dialog tokens together: a dark background with the fallback text colour, which is dark under a light
+`color-scheme`, is unreadable.
 
 The region's focus indicator is the browser's own focus ring: it has no token, and an application rule that removes
 outlines removes it.
 
 ## Token pairs
 
-A colour you set on a token should keep at least this contrast ratio against its background (WCAG 1.4.11):
+A colour you set on a token should keep at least this contrast ratio against its background (WCAG 1.4.3 for text,
+1.4.11 for the rest):
 
-| Foreground role                                                                               | Foreground token       | Background role | Background token | Ratio |
-| --------------------------------------------------------------------------------------------- | ---------------------- | --------------- | ---------------- | ----- |
-| the progress indicator                                                                        | `--sdt-progress`       | the surface     | none             | 3     |
-| the border of a button or a field (not the sort buttons), "Cancel" and "Try again" among them | `--sdt-control-border` | the surface     | none             | 3     |
+| Foreground role                                                                               | Foreground token       | Background role                | Background token          | Ratio |
+| --------------------------------------------------------------------------------------------- | ---------------------- | ------------------------------ | ------------------------- | ----- |
+| the progress indicator                                                                        | `--sdt-progress`       | the surface                    | none                      | 3     |
+| the border of a button or a field (not the sort buttons), "Cancel" and "Try again" among them | `--sdt-control-border` | the surface                    | none                      | 3     |
+| the filter dialog's text                                                                      | `--sdt-dialog-text`    | the filter dialog's background | `--sdt-dialog-background` | 4.5   |
+| the filter dialog's border                                                                    | `--sdt-control-border` | the filter dialog's background | `--sdt-dialog-background` | 3     |
 
 The table paints no background of its own: the surface is your page's background (`Canvas` unless you set one), so
 check each pair against it.
@@ -72,14 +81,28 @@ change in any release.
 The stylesheet's selectors have one class at most, so a rule of a public class and an element beats them in any load
 order. Restyle the controls that way:
 
-| Controls                                                                 | Selector                                 |
-| ------------------------------------------------------------------------ | ---------------------------------------- |
-| the sort buttons and the filter buttons in the header                    | `.sdt-th button`                         |
-| the filter badges, "Clear column filters", "Reset table" and "Try again" | `.sdt > button`                          |
-| the search field and the filter dialogs' text and find fields            | `.sdt input[type="search"]`              |
-| the pager's buttons and its page-size select                             | `.sdt-pager button`, `.sdt-pager select` |
+| Controls                                                                 | Selector                                   |
+| ------------------------------------------------------------------------ | ------------------------------------------ |
+| the sort buttons and the filter buttons in the header                    | `.sdt-th button`                           |
+| the filter badges, "Clear column filters", "Reset table" and "Try again" | `.sdt > button`                            |
+| the search field and the filter dialogs' text and find fields            | `.sdt input[type="search"]`                |
+| the pager's buttons and its page-size select                             | `.sdt-pager button`, `.sdt-pager select`   |
+| the filter dialogs and their option labels                               | `.sdt-th [role="dialog"]`, `.sdt-th label` |
 
 These selectors also reach controls of your own: `.sdt button` every button of your snippets inside the table, and
 `.sdt > button` and `.sdt input[type="search"]` those your `heading`, `actions`, `criteria` and `panels` snippets put
-directly in the table's root. Give such a control a class of your own and a more specific rule. "Cancel" has no such
-selector yet.
+directly in the table's root, and `.sdt-th label` every label of your own header content. Give such a control a class
+of your own and a more specific rule. "Cancel" has no such selector yet.
+
+## Filter dialog placement
+
+A filter dialog opens under its button, or above it near the bottom of the window, and centred in the window when it
+is too tall for either. This uses CSS anchor positioning (Chrome 133, Firefox 147, Safari 26); an older browser shows
+the dialog centred in the window. Two limits: Chrome 129 to 132 recognise anchor positioning but not the dialog's link
+to its button, so the dialog can open away from its button there; and Firefox keeps the dialog's place when the table
+is scrolled sideways under the open dialog, so it can move past the window's edge.
+
+## Reordering the parts
+
+Reordering the table's parts with CSS (flex or grid `order`, grid placement) separates what is seen from the focus
+and reading order (WCAG 1.3.2, 2.4.3) and is not supported. Spacing and alignment through the public classes are.

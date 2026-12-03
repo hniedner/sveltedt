@@ -2,7 +2,7 @@
 // site/filter-dialog.html. A dialog is counted by its role and name, never by whether it is visible: an empty popover
 // has no box.
 import { expect, test, type Locator, type Page } from "@playwright/test";
-import { shiftTabKey, tabKey } from "./reads.ts";
+import { edgesShown, shiftTabKey, tabKey } from "./reads.ts";
 
 type DialogWindow = Window & {
   __calls: {
@@ -216,6 +216,33 @@ async function openName(page: Page) {
   ).toBeFocused();
 }
 
+// A pointer press on a target outside the open dialog, after proof that the dialog does not cover its click point: the
+// point (4 px into the target's box from its start, mid-height, where the press goes) is outside the dialog's box, which
+// opens under its button, and the element there is the target or inside it
+async function pressOutsideDialog(page: Page, target: Locator) {
+  const aim = await target.boundingBox();
+  const dialog = await openDialogs(page).boundingBox();
+  if (aim === null || dialog === null)
+    throw new Error("could not check: the target or the dialog has no box");
+  const position = { x: 4, y: aim.height / 2 };
+  const point = { x: aim.x + position.x, y: aim.y + position.y };
+  expect(
+    point.x < dialog.x ||
+      point.x > dialog.x + dialog.width ||
+      point.y < dialog.y ||
+      point.y > dialog.y + dialog.height,
+    "the click point lies inside the dialog's box",
+  ).toBe(true);
+  expect(
+    await target.evaluate((element, { x, y }) => {
+      const hit = document.elementFromPoint(x, y);
+      return hit !== null && element.contains(hit);
+    }, point),
+    "the dialog or something else covers the click point",
+  ).toBe(true);
+  await target.click({ position });
+}
+
 // @spec("FILT-20")
 test.describe("FILT-20, Tab out of an open filter dialog closes it and leaves focus where Tab put it", () => {
   const rows: {
@@ -312,7 +339,8 @@ test.describe("FILT-35, closing a filter dialog emits nothing for text typed and
     { closedBy: "Escape", close: (page) => page.keyboard.press("Escape") },
     {
       closedBy: "a press on the text of a body cell",
-      close: (page) => page.getByRole("cell", { name: "Item 1" }).click(),
+      close: (page) =>
+        pressOutsideDialog(page, page.getByRole("cell", { name: "Item 1" })),
     },
     {
       closedBy: "Tab",
@@ -373,21 +401,7 @@ test.describe("FILT-34, the open filter dialog is shown whole, also where the re
     expect(box.y).toBeGreaterThanOrEqual(0);
     expect(box.x + box.width).toBeLessThanOrEqual(1280);
     expect(box.y + box.height).toBeLessThanOrEqual(800);
-    const middle = { x: box.x + box.width / 2, y: box.y + box.height / 2 };
-    const edges = [
-      { x: middle.x, y: box.y + 2 },
-      { x: box.x + box.width - 2, y: middle.y },
-      { x: middle.x, y: box.y + box.height - 2 },
-      { x: box.x + 2, y: middle.y },
-    ];
-    const shown = await dialog.evaluate(
-      (element, points) =>
-        points.map(({ x, y }) => {
-          const hit = document.elementFromPoint(x, y);
-          return hit !== null && element.contains(hit);
-        }),
-      edges,
-    );
+    const shown = await edgesShown(dialog, box);
     expect(shown).toEqual([true, true, true, true]);
   });
 });
@@ -425,7 +439,7 @@ test.describe("FILT-19, a press outside an open filter dialog closes it and acts
     test(row.pressOn, async ({ page }) => {
       await page.goto("/filter-dialog.html");
       await openName(page);
-      await row.target(page).click();
+      await pressOutsideDialog(page, row.target(page));
       await expect(openDialogs(page)).toHaveCount(0);
       const calls = await page.evaluate(
         () => (window as unknown as DialogWindow).__calls,

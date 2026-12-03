@@ -1,5 +1,5 @@
 // What the real-browser specs share: the key that moves focus on, A11Y-16's read, the axe run, the focus ring's read,
-// the check that no token is defined, the wait for two frames and a paste.
+// the check that no token is defined, the wait for two frames, a paste and the dialog edge check.
 import AxeBuilder from "@axe-core/playwright";
 import {
   expect,
@@ -176,3 +176,26 @@ export async function paste(page: Page, field: Locator, value: string) {
     "could not check: the engine dropped a pasted character",
   ).toHaveValue(value);
 }
+
+// FILT-34's four-edge check: whether the element at a point 2 px inside each edge of the dialog's box (top, right,
+// bottom, left, the middle of the other axis) is the dialog or something in it, so nothing covers or clips the dialog
+export const edgesShown = (
+  dialog: Locator,
+  box: { x: number; y: number; width: number; height: number },
+): Promise<boolean[]> => {
+  const middle = { x: box.x + box.width / 2, y: box.y + box.height / 2 };
+  const edges = [
+    { x: middle.x, y: box.y + 2 },
+    { x: box.x + box.width - 2, y: middle.y },
+    { x: middle.x, y: box.y + box.height - 2 },
+    { x: box.x + 2, y: middle.y },
+  ];
+  return dialog.evaluate(
+    (element, points) =>
+      points.map(({ x, y }) => {
+        const hit = document.elementFromPoint(x, y);
+        return hit !== null && element.contains(hit);
+      }),
+    edges,
+  );
+};
