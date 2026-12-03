@@ -1,0 +1,7 @@
+/* The sort page's ?long (A11Y-17): the window scrolls well away from both ends, and only by what the test does */
+* {
+  overflow-anchor: none;
+}
+.spacer {
+  height: 2000px;
+}

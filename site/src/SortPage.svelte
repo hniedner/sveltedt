@@ -8,13 +8,17 @@
 
   // The page of the real-browser sort tests: three sortable columns over synthetic rows. It never sorts: a test
   // passes the consumer's steps (sort, rows, status, busy) through window.__table and reads every onsort call from
-  // window.__sorts.
+  // window.__sorts. ?long puts 2000 px above and below the table (A11Y-17); ?nofocus stops the browser's own
+  // focus-on-click, as WebKit on macOS does not give it (A11Y-19)
   interface Item {
     id: string;
     code: string;
     name: string;
     region: string;
   }
+  const params = new URLSearchParams(location.search);
+  if (params.has("nofocus"))
+    addEventListener("mousedown", (event) => event.preventDefault(), true);
   const regions = ["North", "South", "East", "West", "Central"];
   const initial: Item[] = Array.from({ length: 25 }, (_, index) => {
     const number = String(index + 1).padStart(2, "0");
@@ -75,8 +79,7 @@
     Open {row.code}
   </a>{/snippet}
 
-<main>
-  <h1>Sort</h1>
+{#snippet view()}
   <DataTable
     rows={table.rows}
     {columns}
@@ -88,4 +91,15 @@
     busy={table.busy}
     {onsort}
   />
+{/snippet}
+
+<main>
+  <h1>Sort</h1>
+  {#if params.has("long")}
+    <div class="spacer"></div>
+    {@render view()}
+    <div class="spacer"></div>
+  {:else}
+    {@render view()}
+  {/if}
 </main>
