@@ -34,7 +34,7 @@ evaluation). Facts were fetched on 2026-12-03 from the page named (FETCHED), rea
   (FETCHED, git-cliff.org/docs/configuration/bump); prerelease numbering is not documented, so a wrapper is needed
   for it; filtering by shipped paths would be `--include-path` (INFERRED, not fetched). Met with glue.
   datatables-backend uses it (as a binary).
-- **Build it ourselves:** `scripts/release-version.ts`, about 170 lines with Node's built-ins and `git`. commitlint
+- **Build it ourselves:** `scripts/release-version.ts`, about 220 lines with Node's built-ins and `git`. commitlint
   already holds every header on `main` to the conventional form, so the parse is one regular expression.
 
 ## Decision
@@ -42,7 +42,7 @@ evaluation). Facts were fetched on 2026-12-03 from the page named (FETCHED), rea
 Build it ourselves. The tool runs in the one job that can create tags; with the script, that job installs nothing
 and runs nothing but Node and git. Every candidate that fits needs our own glue for at least the prerelease number,
 and the glue plus the configuration is close to the script's size, while the script's every rule is a REL-02 row
-(MEASURED: 27 tests on scratch repositories). Lasting cost: the script and its tests, changed only when the version
+(MEASURED: its tests run every row on scratch repositories). Lasting cost: the script and its tests, changed only when the version
 rule changes.
 
 Departure from datatables-backend: there a feature bumps the patch below 1.0; here it bumps the minor, because PRD-S7
