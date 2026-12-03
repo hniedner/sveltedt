@@ -5403,14 +5403,16 @@ contrast, in the light and in the dark set.
 - Traces: PRD-T4.
 
 **THEME-47** The styling guide `docs/styling.md` MUST hold the token table and the token-pair table, each a Markdown
-table under its own heading.
+table under its own heading, and every row of the token table MUST have a Paints cell that is not blank.
 - Example: under "Tokens", the columns Token, Paints and Fallback, one row per `--sdt-*` name (THEME-02); under "Token
   pairs", the columns Foreground role, Foreground token, Background role, Background token and Ratio (THEME-33). A
   missing heading or column is a finding of this check and "could not check" for THEME-02 and THEME-33; the headings
-  are level 2 with exactly that text, and the test plants a guide missing "Token pairs" as a canary.
-- Reason: the checks read the tables from one known place; PRD-D9 puts the token table in the styling guide.
+  are level 2 with exactly that text, and the test plants a guide missing "Token pairs" as a canary. A planted guide
+  whose `--sdt-border` row has a blank Paints cell is a finding naming `--sdt-border`.
+- Reason: the checks read the tables from one known place; PRD-D9 puts the token table in the styling guide, and the
+  Paints cell is the token's description (PRD-D2).
 - Layer: static check.
-- Traces: PRD-D9, PRD-T4.
+- Traces: PRD-D9, PRD-T4, PRD-D2.
 
 **THEME-19** `density 'compact'` MUST lower the body and header cells' padding and MUST change no other property of
 THEME-10's named set.
@@ -5932,7 +5934,7 @@ for the code below.
 | THEME-33 | PRD-T4, PRD-A12 |
 | THEME-17 | PRD-T4, PRD-A12 |
 | THEME-34 | PRD-T4 |
-| THEME-47 | PRD-D9, PRD-T4 |
+| THEME-47 | PRD-D9, PRD-T4, PRD-D2 |
 | THEME-41 | PRD-T6, PRD-T13, PRD-A12 |
 | THEME-19 | PRD-T5 |
 | THEME-20 | PRD-T6 |
@@ -6044,7 +6046,7 @@ state in their own statements.
 - Browsers: PRD-E1.
 - Packaging: PRD-K1 and PRD-K2 (in part in `spec/package.md`).
 - Gate: PRD-G1, PRD-G3 (PRD-G2 in part, see above).
-- Documentation: PRD-D1, PRD-D2, PRD-D3 and PRD-D9 (in part, see above), PRD-D4, PRD-D5, PRD-D6, PRD-D7, PRD-D8.
+- Documentation: PRD-D1 and PRD-D2 (in part in `spec/package.md`), PRD-D3 and PRD-D9 (in part, see above), PRD-D4, PRD-D5, PRD-D6, PRD-D7, PRD-D8.
 - Licence: PRD-L1.
 - Supply chain and publishing: PRD-S5, PRD-S7.
 - Test site and consumer project: PRD-W1, PRD-W2, PRD-W3, PRD-W4, PRD-W5, PRD-W6, PRD-W7, PRD-W8, PRD-W9, PRD-W10.
