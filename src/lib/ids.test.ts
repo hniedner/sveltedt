@@ -193,7 +193,7 @@ describe("ID-03", () => {
     const { before, after } = await hydrated((body) => {
       const second = body.indexOf('data-instance="table-2"');
       const at = body.indexOf(
-        '<button type="button" aria-describedby="',
+        '<button class="sdt-sort" type="button" aria-describedby="',
         second,
       );
       original =

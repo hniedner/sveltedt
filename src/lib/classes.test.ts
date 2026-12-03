@@ -1,5 +1,6 @@
 import { render, screen, within } from "@testing-library/svelte";
-import { describe, expect, it } from "vitest";
+import { tick } from "svelte";
+import { describe, expect, it, vi } from "vitest";
 import SnippetsTable from "../../test/SnippetsTable.svelte";
 import DataTable from "./DataTable.svelte";
 import Pagination from "./Pagination.svelte";
@@ -140,5 +141,115 @@ describe("THEME-49", () => {
         name: "Loading stopped",
       }),
     ]);
+  });
+});
+
+// @spec("THEME-50")
+describe("THEME-50", () => {
+  const THREE = ["sdt-button", "sdt-sort", "sdt-field"];
+  const sortable = (id: string, filter: DataTableColumn<Item>["filter"]) => ({
+    ...column(id),
+    sortable: ["asc", "desc"] as const,
+    filter,
+  });
+  const controls: Partial<DataTableProps<Item>> = {
+    rows: rows(2),
+    columns: [
+      sortable("a", { kind: "text" }),
+      sortable("b", {
+        kind: "categorical",
+        options: Array.from({ length: 11 }, (_, index) => ({
+          value: `v${index}`,
+          label: `Option ${index}`,
+        })),
+      }),
+    ],
+    filters: {
+      a: { kind: "text", text: "x" },
+      b: { kind: "categorical", selected: ["v1"] },
+    },
+    onfilter: () => undefined,
+    onclearfilter: () => undefined,
+    onclearfilters: () => undefined,
+    onreset: () => undefined,
+    onsort: () => undefined,
+    onsearch: () => undefined,
+  };
+  // Every button carries exactly one of the two button classes, and sdt-sort sits on the sort buttons only
+  const buttonsHoldOneClass = (sortButtons: Element[]) => {
+    const buttons = [...document.querySelectorAll("button")];
+    expect(
+      buttons.every(
+        (button) =>
+          button.classList.contains("sdt-button") !==
+          button.classList.contains("sdt-sort"),
+      ),
+    ).toBe(true);
+    expect(withClass("sdt-sort")).toEqual(sortButtons);
+  };
+
+  it("classes the controls of a ready table with sort, filters, reset and search", () => {
+    render(DataTable<Item>, { ...base, ...controls });
+    expect(counts(THREE)).toEqual([6, 2, 1]);
+    buttonsHoldOneClass([
+      screen.getByRole("button", { name: "a" }),
+      screen.getByRole("button", { name: "b" }),
+    ]);
+    expect(withClass("sdt-field")).toEqual([screen.getByRole("searchbox")]);
+  });
+
+  it("classes the fields of both open filter dialogs", async () => {
+    const table = render(DataTable<Item>, { ...base, ...controls });
+    // The simulated DOM never opens a popover: send what a browser sends before it shows one
+    for (const dialog of table.container.querySelectorAll("[popover]"))
+      dialog.dispatchEvent(
+        Object.assign(new Event("beforetoggle"), { newState: "open" }),
+      );
+    await tick();
+    expect(counts(THREE)).toEqual([6, 2, 3]);
+    expect(withClass("sdt-field")).toEqual([
+      ...document.querySelectorAll('input[type="search"]'),
+    ]);
+  });
+
+  it('classes "Try again"', () => {
+    render(DataTable<Item>, { ...base, status: "failed", onretry: () => {} });
+    expect(counts(THREE)).toEqual([1, 0, 0]);
+    expect(withClass("sdt-button")).toEqual([
+      screen.getByRole("button", { name: "Try again" }),
+    ]);
+  });
+
+  it('classes "Cancel" at 6000 ms of loading', async () => {
+    vi.useFakeTimers();
+    try {
+      render(DataTable<Item>, {
+        ...base,
+        status: "loading",
+        oncancel: () => {},
+      });
+      await vi.advanceTimersByTimeAsync(6000);
+      expect(counts(THREE)).toEqual([1, 0, 0]);
+      expect(withClass("sdt-button")).toEqual([
+        screen.getByRole("button", { name: "Cancel" }),
+      ]);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it("classes the pager's buttons and its page-size select", () => {
+    render(Pagination, {
+      label: "Pages of orders",
+      offset: 0,
+      limit: 10,
+      total: 25,
+      sizes: [10, 25],
+      onpage: () => undefined,
+      onsize: () => undefined,
+    });
+    expect(counts(THREE)).toEqual([7, 0, 1]);
+    expect(withClass("sdt-button")).toEqual(screen.getAllByRole("button"));
+    expect(withClass("sdt-field")).toEqual([screen.getByRole("combobox")]);
   });
 });

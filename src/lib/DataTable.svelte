@@ -201,6 +201,7 @@
         </div>{/if}
     </div>
     {#if cancel}<button
+        class="sdt-button"
         bind:this={cancelButton}
         type="button"
         onclick={() => cancel()}
@@ -287,6 +288,7 @@
       </table>
     </div>
     {#if retry}<button
+        class="sdt-button"
         bind:this={retryButton}
         type="button"
         onclick={() => retry()}
