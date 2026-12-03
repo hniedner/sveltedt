@@ -916,20 +916,24 @@ than the release list's or the tree differs from the tag.
 - Traces: PRD-S7.
 
 **SWEEP-01** Every view the release list links MUST, opened at its `href`, raise no policy violation, log no console
-error and have no serious or critical axe violation; the connection page, with and without `?fail`, MUST have no axe
-violation at all, and `/connection.html?fail` MUST log exactly one console error, its `onerror` logging the planned
-rejection.
-- Example (the test runs every distinct `href` of the release list, in each engine; a console error is a console
-  message of type error or an uncaught page error, counted from before the page opens): in POL-04's order of reads,
-  the page shows the link's `shows` text (as NEW-03 finds it); the listener's list holds 0 entries; axe passes as the
-  browser specs run it (a rule passed inside the table, or the pager on the pager page); the console errors are those
-  named above, read after axe.
-  - Breaks that turn it red, each in the three engines: a `style` attribute on the panels page's toggle (a policy
-    violation); a `console.error` at the top of the sort page's script (a console error); a button with no name on
-    the slow page (axe's critical `button-name`).
+error, fail no request and have no serious or critical axe violation; the connection page, with and without `?fail`,
+MUST have no axe violation at all, and `/connection.html?fail` MUST log exactly one console error, its `onerror`
+logging the planned rejection.
+- Example (the test runs every distinct `href` of the release list, in each engine; from before the page opens it
+  counts as a console error a console message of type error or an uncaught page error, and as a failed request an
+  answer of 400 or more or a request with no answer): the response carries the strict policy and the listener's list
+  exists (POL-04); the page shows the link's `shows` text (as NEW-03 finds it); axe passes as the browser specs run it
+  (a rule passed inside the table, or the pager on the pager page); then, two frames later, the listener's list holds
+  0 entries, no request failed and the console errors are those named above.
+  - Breaks that turn it red, each in the three engines: `style="--planted: 1"` on the panels page's toggle (a policy
+    violation); a `console.error` at the top of the sort page's script (a console error); an `img` of a missing file
+    on the pager page (a failed request); a button with no name on the slow page (axe's critical `button-name`).
   - The dark view sets its background and text colour (`Canvas`, `CanvasText`): left to the canvas, axe took the
     background for white and Firefox's light text failed `color-contrast` (MEASURED; Chromium and WebKit left it
     unchecked).
+- Scope: the state a view opens in. It presses nothing, and does not wait for a state that comes later on a timer (the
+  progress bar after a second, "Still loading" after 6): `spec/table.md` A11Y-06 and A11Y-25 run axe in those states;
+  their policy and console are not swept.
 - Reason: single statements prove single views; a late change can break an earlier view, and the release asks the
   strict policy and axe clean in Chromium, Firefox and WebKit on every view the owner accepts (PRD-S7, PRD-S1).
 - Layer: real browser.
