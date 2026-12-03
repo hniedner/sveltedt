@@ -17,8 +17,8 @@
   requirements of `docs/PRD.md` it serves. It says what happens, never how. Each test carries its statement's id.
 - **Before its test.** A statement may land before the test that proves it; what an untested statement blocks is
   the method's rule (section 2, step 7). SUP-01 to SUP-10 are checked by the gate (steps `supply` and
-  `dependencies`). REL-02 and REL-08 are tested from the start; the static checks of the other REL statements
-  follow in their own pull request.
+  `dependencies`). REL-02 is tested by its behaviour test and REL-08 by the `package` step; the other REL
+  statements are checked by the `supply` step (`scripts/check-release.ts`).
 - **Test layers.**
   - **static check**: a scan of the repository's files, run in the gate, behind a wrapper that must find a planted
     canary. Each scan reports how many files it read; when it reads none, or a file it needs is missing, it reports
