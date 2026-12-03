@@ -158,13 +158,17 @@ const BUILTIN = new Set(
     " ",
   ),
 );
-/** Options that pick another package of the workspace, whose manifest the scan does not read: a finding. */
+/** Options that pick another package of the workspace, whose manifest the scan does not read, or change which packages
+ * it reads (every long option holding `filter` or `workspace`): a finding. */
 const WORKSPACE =
-  /^(?:-C|--dir|--filter|-F|-r|--recursive|-w|--workspace-root|--workspace|--prefix|--cwd)(?:=|$)/;
+  /^(?:-C|-F|-r|-w|-ws|--dir|--recursive|--prefix|--cwd|--[\w-]*(?:filter|workspace)[\w-]*)(?:=|$)/;
 /** Options without a value the scan reads before a subcommand; any other one makes the subcommand unreadable. */
 const BEFORE = new Set(["-s", "--silent", "-g", "--global"]);
-/** A package-manager setting by environment, or a written settings file: it can undo a frozen install. */
-const CONFIG = /^p?npm_config_/i;
+/** A package-manager setting by environment: it can undo a frozen install. */
+const CONFIG = /\bp?npm_config_/i;
+/** In run text, a setting by environment, or a file whose write can change a later install's settings. */
+const SETTING =
+  /\bp?npm_config_|\.npmrc\b|\.pnpmfile\b|pnpm-workspace\.ya?ml|GITHUB_ENV\b/i;
 const EXACT = /^\d+\.\d+\.\d+$/;
 const EXACT_PACKAGE = /^(?:@[^/@\s]+\/)?[^@\s/]+@\d+\.\d+\.\d+$/;
 const EXACT_PNPM = /^pnpm@\d+\.\d+\.\d+(?:\+sha\d+\.[0-9a-f]+)?$/;
@@ -188,19 +192,21 @@ function manifest(text: string | undefined): Manifest {
   }
 }
 
-/** A line without its comment: from a `#` that starts a word, when no quote comes before it (else kept: fail closed). */
-function uncomment(line: string): string {
-  const at = line.search(/(?:^|\s)#/);
-  return at < 0 || /["'`]/.test(line.slice(0, at)) ? line : line.slice(0, at);
-}
+const QUOTE = /["'`]/;
 
 /** The package-manager commands of shell text, each as its words from the package-manager name on. */
 function commands(text: string): string[][] {
-  // a trailing \ continues a line, but not one that ends in a comment (the shell ends a comment at the newline)
+  // a trailing \ continues a line, but not one that ends in a comment (the shell ends a comment at the newline). A #
+  // that starts a word ends the line only when no quote came before it in the text: a quote may still be open, so
+  // the rest is kept (fail closed).
   const lines: string[] = [];
   let carry = "";
+  let quoted = false;
   for (const raw of text.split(/\r?\n/)) {
-    const line = uncomment(raw);
+    const at = raw.search(/(?:^|\s)#/);
+    const line =
+      at < 0 || quoted || QUOTE.test(raw.slice(0, at)) ? raw : raw.slice(0, at);
+    quoted ||= QUOTE.test(line);
     if (line === raw && line.endsWith("\\")) carry += `${line.slice(0, -1)} `;
     else {
       lines.push(carry + line);
@@ -390,8 +396,10 @@ function runProblems(s: Map_, m: Manifest): string[] {
     found.push(
       `shell ${JSON.stringify(s.shell)}, which the scan does not read`,
     );
-  if (/\bp?npm_config_\w*=|\.npmrc\b/i.test(s.run))
-    found.push("a package-manager setting set or written in run text");
+  if (SETTING.test(s.run))
+    found.push(
+      "run text names a package-manager setting, its settings file or GITHUB_ENV",
+    );
   if (s.run.includes("${{"))
     found.push("an expression in run text cannot be read");
   for (const c of commands(s.run)) {
@@ -407,6 +415,17 @@ const envProblems = (env: unknown): string[] =>
     ? Object.keys(env)
         .filter((k) => CONFIG.test(k))
         .map((k) => `env ${k} sets the package manager`)
+    : [];
+
+/** SUP-05: a job container's package-manager settings, in its `env:` or its `options` (`-e npm_config_x=y`). */
+const containerProblems = (c: unknown): string[] =>
+  isMap(c)
+    ? [
+        ...envProblems(c.env).map((p) => `container ${p}`),
+        ...(typeof c.options === "string" && CONFIG.test(c.options)
+          ? ["container options set the package manager"]
+          : []),
+      ]
     : [];
 
 /** SUP-05: the install problems of a list of steps, each with where it is. */
@@ -475,7 +494,11 @@ function workflow(
     }
     out.push(...stepProblems(job.steps, at, files));
     sup05.push(...installProblems(job.steps, at, scripts));
-    sup05.push(...envProblems(job.env).map((p) => at + p));
+    sup05.push(
+      ...[...envProblems(job.env), ...containerProblems(job.container)].map(
+        (p) => at + p,
+      ),
+    );
     sup03.push(
       ...permissionProblems(job.permissions, base, id).map((m) => at + m),
     );
@@ -815,6 +838,9 @@ const SUP05_ROWS: [string, boolean, (string | Planted)?][] = [
   ["npm --prefix test install", true],
   ["pnpm --dir test install", true],
   ["pnpm --filter app gate", true],
+  ["pnpm --filter-prod app gate", true],
+  ["npm run build --workspaces", true],
+  ["npm test -ws", true],
   ["npm audit fix", true],
   ["npx pnpm@11.6.2 add left-pad", true],
   ["corepack enable pnpm", false],
@@ -826,6 +852,11 @@ const SUP05_ROWS: [string, boolean, (string | Planted)?][] = [
     true,
     "echo setup # note \\\npnpm add left-pad",
   ],
+  [
+    'echo "a then # " && pnpm add left-pad on the next line',
+    true,
+    'echo "a\n# " && pnpm add left-pad',
+  ],
   ["npm_config_lockfile=false pnpm install --frozen-lockfile", true],
   [
     'a step with env: {npm_config_lockfile: "false"}',
@@ -835,6 +866,37 @@ const SUP05_ROWS: [string, boolean, (string | Planted)?][] = [
       env: { npm_config_lockfile: "false" },
     }),
   ],
+  [
+    'a job container with env: {npm_config_lockfile: "false"}',
+    true,
+    {
+      [CANARY]: flow({
+        a: job({
+          container: {
+            image: `node@${DIGEST}`,
+            env: { npm_config_lockfile: "false" },
+          },
+        }),
+      }),
+    },
+  ],
+  [
+    "a job container with options: -e npm_config_lockfile=false",
+    true,
+    {
+      [CANARY]: flow({
+        a: job({
+          container: {
+            image: `node@${DIGEST}`,
+            options: "-e npm_config_lockfile=false",
+          },
+        }),
+      }),
+    },
+  ],
+  ["export npm_config_lockfile", true],
+  ['echo "lockfile: false" >> pnpm-workspace.yaml', true],
+  ['echo "$SETTING" >> "$GITHUB_ENV"', true],
   ["pnpm ${{ inputs.cmd }}", true],
   [
     "pnpm update where the package manifest has a script update",

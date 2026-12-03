@@ -201,6 +201,9 @@ const SUP05: [label: string, found: boolean][] = [
   ["npm --prefix test install", true],
   ["pnpm --dir test install", true],
   ["pnpm --filter app gate", true],
+  ["pnpm --filter-prod app gate", true],
+  ["npm run build --workspaces", true],
+  ["npm test -ws", true],
   ["npm audit fix", true],
   ["npx pnpm@11.6.2 add left-pad", true],
   ["corepack enable pnpm", false],
@@ -208,8 +211,14 @@ const SUP05: [label: string, found: boolean][] = [
   ["yarnpkg add left-pad", true],
   ["pnpm install # --frozen-lockfile", true],
   ["echo setup # note \\ then pnpm add left-pad on the next line", true],
+  ['echo "a then # " && pnpm add left-pad on the next line', true],
   ["npm_config_lockfile=false pnpm install --frozen-lockfile", true],
   ['a step with env: {npm_config_lockfile: "false"}', true],
+  ['a job container with env: {npm_config_lockfile: "false"}', true],
+  ["a job container with options: -e npm_config_lockfile=false", true],
+  ["export npm_config_lockfile", true],
+  ['echo "lockfile: false" >> pnpm-workspace.yaml', true],
+  ['echo "$SETTING" >> "$GITHUB_ENV"', true],
   ["pnpm ${{ inputs.cmd }}", true],
   ["pnpm update where the package manifest has a script update", true],
   ["a package manifest script lint: npx publint", true],
@@ -228,7 +237,7 @@ const SUP05: [label: string, found: boolean][] = [
     false,
   ],
 ];
-const once = /action-setup|manifest|shell:|composite|env:/i;
+const once = /action-setup|manifest|shell:|composite|env:|options:/i;
 test("SUP-05: the row table holds the statement's rows and results", () => {
   assert.deepEqual(
     table("SUP-05"),
@@ -739,6 +748,15 @@ const SUP05_FINDS = [
   "echo lockfile=false >> .npmrc && pnpm install --frozen-lockfile",
   // a # after a quote is kept, so the line is read: fail closed
   'echo "x" # pnpm',
+  // ... also when the quote is on an earlier line
+  "echo 'a\n# ' ; pnpm add left-pad",
+  'echo "x"\n# pnpm add left-pad',
+  "declare -x NPM_CONFIG_LOCKFILE",
+  "cp hooks.cjs .pnpmfile.cjs && pnpm install --frozen-lockfile",
+  "yq -i '.x = 1' pnpm-workspace.yml",
+  "pnpm install --frozen-lockfile --ignore-workspace",
+  "pnpm --filter=app gate",
+  "npm run x --workspace=a",
 ];
 const SUP05_PASSES = [
   "pnpm install \\\n  --frozen-lockfile",
@@ -769,6 +787,7 @@ const SUP05_PASSES = [
   "yarn gate",
   "corepack disable",
   "# pnpm install, a comment",
+  '# pnpm install, a comment before a quote\necho "x"',
 ];
 for (const run of SUP05_FINDS)
   for (const [where, files] of [
