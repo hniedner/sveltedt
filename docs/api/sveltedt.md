@@ -7,25 +7,37 @@ whose tokens and classes are in [the styling guide](https://github.com/hniedner/
 
 ### DataTableFilterOption
 
+One option of a categorical filter; neither its value nor its label is empty.
+
 #### Properties
 
 ##### label
 
 > `readonly` **label**: `string`
 
+What the option shows.
+
 ##### value
 
 > `readonly` **value**: `string`
 
+What the filter state holds while the option is selected.
+
 ***
 
 ### DataTableMessages
+
+Every fixed word of the table: the state messages, the live count, the sort words, the filter and search words and
+the alert texts. The `messages` prop replaces any of the English defaults.
 
 #### Properties
 
 ##### badgeOptions
 
 > `readonly` **badgeOptions**: (`filter`) => `string`
+
+The visible words of a categorical filter's badge, called with the column's label and the selected options'
+labels.
 
 ###### Parameters
 
@@ -41,6 +53,8 @@ whose tokens and classes are in [the styling guide](https://github.com/hniedner/
 
 > `readonly` **badgeText**: (`filter`) => `string`
 
+The visible words of a text filter's badge, called with the column's label and the applied text.
+
 ###### Parameters
 
 ###### filter
@@ -55,9 +69,13 @@ whose tokens and classes are in [the styling guide](https://github.com/hniedner/
 
 > `readonly` **cancel**: `string`
 
+The label of the button that stops a running load (`oncancel`).
+
 ##### clearFilter
 
 > `readonly` **clearFilter**: (`words`) => `string`
+
+The name of a badge's button, called with the badge's words.
 
 ###### Parameters
 
@@ -73,21 +91,31 @@ whose tokens and classes are in [the styling guide](https://github.com/hniedner/
 
 > `readonly` **clearFilters**: `string`
 
+The label of the button that clears every applied filter.
+
 ##### empty
 
 > `readonly` **empty**: `string`
+
+The body's message when the table is ready with no rows.
 
 ##### emptyOption
 
 > `readonly` **emptyOption**: `string`
 
+The label of a categorical filter's option for "no value".
+
 ##### failed
 
 > `readonly` **failed**: `string`
 
+The alert when the rows could not be loaded (status `'failed'`).
+
 ##### filterButton
 
 > `readonly` **filterButton**: (`label`) => `string`
+
+The name of a column's filter button, called with the column's label.
 
 ###### Parameters
 
@@ -103,6 +131,8 @@ whose tokens and classes are in [the styling guide](https://github.com/hniedner/
 
 > `readonly` **filterDialog**: (`label`) => `string`
 
+The name of a column's filter dialog, called with the column's label.
+
 ###### Parameters
 
 ###### label
@@ -116,6 +146,8 @@ whose tokens and classes are in [the styling guide](https://github.com/hniedner/
 ##### filterText
 
 > `readonly` **filterText**: (`label`) => `string`
+
+The visible label and the name of a text filter's field, called with the column's label.
 
 ###### Parameters
 
@@ -131,6 +163,8 @@ whose tokens and classes are in [the styling guide](https://github.com/hniedner/
 
 > `readonly` **findOptions**: (`label`) => `string`
 
+The name of a categorical filter's find field, called with the column's label.
+
 ###### Parameters
 
 ###### label
@@ -145,29 +179,43 @@ whose tokens and classes are in [the styling guide](https://github.com/hniedner/
 
 > `readonly` **invalidInput**: `string`
 
+The one text of the alert for invalid input (props the table cannot show).
+
 ##### loading
 
 > `readonly` **loading**: `string`
+
+The status message while the rows load.
 
 ##### noOptions
 
 > `readonly` **noOptions**: `string`
 
+The status message in place of a categorical filter's options while its find field matches none.
+
 ##### pressEnter
 
 > `readonly` **pressEnter**: `string`
+
+The hint under the search field and a text filter's field while `searchOnEnter` is set.
 
 ##### reset
 
 > `readonly` **reset**: `string`
 
+The label of the button that asks the application to restore the order and the filters (`onreset`).
+
 ##### retry
 
 > `readonly` **retry**: `string`
 
+The label of the button that loads again (`onretry`).
+
 ##### rowCount
 
 > `readonly` **rowCount**: (`count`) => `string`
+
+The live count that announces the rows shown, called with their number.
 
 ###### Parameters
 
@@ -183,13 +231,20 @@ whose tokens and classes are in [the styling guide](https://github.com/hniedner/
 
 > `readonly` **searchLabel**: `string`
 
+The visible label and the name of the global search field.
+
 ##### sortableHint
 
 > `readonly` **sortableHint**: `string`
 
+Added to the caption while any column is sortable: says that the column names that are buttons sort.
+
 ##### sortDescription
 
 > `readonly` **sortDescription**: (`state`) => `string`
+
+The description of a sort button, called with the column's direction (null: not sorted) and its rank (null
+unless two or more columns are sorted).
 
 ###### Parameters
 
@@ -205,6 +260,8 @@ whose tokens and classes are in [the styling guide](https://github.com/hniedner/
 
 > `readonly` **sortRank**: (`rank`) => `string`
 
+The rank shown beside a sorted column's name while two or more columns are sorted, called with the rank.
+
 ###### Parameters
 
 ###### rank
@@ -219,17 +276,26 @@ whose tokens and classes are in [the styling guide](https://github.com/hniedner/
 
 > `readonly` **stillLoading**: `string`
 
+Added to the status message once a load or a busy refresh has shown its progress indicator for 5 seconds (the
+indicator shows after 1 second), while it still runs.
+
 ##### stopped
 
 > `readonly` **stopped**: `string`
+
+The message when the user stopped the load (status `'stopped'`).
 
 ##### textHiddenCharacter
 
 > `readonly` **textHiddenCharacter**: `string`
 
+The refusal of a search or filter text that holds a control character.
+
 ##### textTooLong
 
 > `readonly` **textTooLong**: (`maxLength`) => `string`
+
+The refusal of a search or filter text longer than `maxLength`, called with `maxLength`.
 
 ###### Parameters
 
@@ -245,6 +311,9 @@ whose tokens and classes are in [the styling guide](https://github.com/hniedner/
 
 ### DataTableProps
 
+The props of `DataTable`. The table shows the rows, the order and the filters it is given and never sorts or
+filters the rows itself; the application (or the connection helper) answers each callback.
+
 #### Type Parameters
 
 ##### Row
@@ -257,29 +326,44 @@ whose tokens and classes are in [the styling guide](https://github.com/hniedner/
 
 > `optional` **actions?**: `Snippet`\<\[\]\>
 
+Rendered after `heading`: the application's own actions.
+
 ##### busy?
 
 > `optional` **busy?**: `boolean`
+
+A newer answer is on its way while the rows shown stay; default false.
 
 ##### caption
 
 > **caption**: `string`
 
+The table's caption, which names it.
+
 ##### columns
 
 > **columns**: readonly [`DataTableColumn`](#datatablecolumn)\<`Row`\>[]
+
+The columns, in this order.
 
 ##### criteria?
 
 > `optional` **criteria?**: `Snippet`\<\[\]\>
 
+The application's own criteria controls: between the filter badges and "Clear column filters"; shown also while
+the invalid-input alert shows.
+
 ##### filters?
 
 > `optional` **filters?**: `Readonly`\<`Record`\<`string`, [`DataTableFilterState`](#datatablefilterstate)\>\> \| `null`
 
+The filters the server applied, by column id; null or absent: none.
+
 ##### getRowId
 
 > **getRowId**: (`context`) => `string` \| `number`
+
+The row's id: a string or a finite number, unique among the rows; 1 and "1" are the same id.
 
 ###### Parameters
 
@@ -297,17 +381,28 @@ whose tokens and classes are in [the styling guide](https://github.com/hniedner/
 
 > `optional` **heading?**: `Snippet`\<\[\]\>
 
+Rendered first, above the search field and the toolbar: the application's heading for the table.
+
 ##### maxLength?
 
 > `optional` **maxLength?**: `number`
+
+The longest text a filter field or the search field accepts, in code points; a whole number, 1 or more; default
+255.
 
 ##### messages?
 
 > `optional` **messages?**: `Partial`\<[`DataTableMessages`](#datatablemessages)\>
 
+Replaces any of the English defaults; an entry that is undefined, null, not of its default's type or a blank text
+keeps the default.
+
 ##### oncancel?
 
 > `optional` **oncancel?**: () => `void`
+
+Called with no argument on a press of "Cancel", which shows beside the status message while the still-loading
+text shows, a busy refresh included; the table stops nothing itself and ignores what this returns.
 
 ###### Returns
 
@@ -316,6 +411,8 @@ whose tokens and classes are in [the styling guide](https://github.com/hniedner/
 ##### onclearfilter?
 
 > `optional` **onclearfilter?**: (`change`) => `void`
+
+Called with `{ id }`, the column id, when a filter's badge is cleared.
 
 ###### Parameters
 
@@ -331,6 +428,8 @@ whose tokens and classes are in [the styling guide](https://github.com/hniedner/
 
 > `optional` **onclearfilters?**: () => `void`
 
+Called with no argument on a press of "Clear column filters".
+
 ###### Returns
 
 `void`
@@ -338,6 +437,9 @@ whose tokens and classes are in [the styling guide](https://github.com/hniedner/
 ##### onfilter?
 
 > `optional` **onfilter?**: (`change`) => `void`
+
+Called with `{ id, state }`: the column id and its next filter state; it, `onclearfilter` and `onclearfilters`
+are required while any column has a filter.
 
 ###### Parameters
 
@@ -353,6 +455,10 @@ whose tokens and classes are in [the styling guide](https://github.com/hniedner/
 
 > `optional` **onreset?**: () => `void`
 
+Called with no argument on a press of "Reset table"; the button shows while this is given and a column is
+sortable or offers a filter (applied or not), and no invalid-input alert shows but one about the sort or the
+filter props.
+
 ###### Returns
 
 `void`
@@ -361,6 +467,9 @@ whose tokens and classes are in [the styling guide](https://github.com/hniedner/
 
 > `optional` **onretry?**: () => `void`
 
+Called with no argument on a press of "Try again", which shows while the status is stopped or failed and the
+input is valid; the table ignores what this returns.
+
 ###### Returns
 
 `void`
@@ -368,6 +477,8 @@ whose tokens and classes are in [the styling guide](https://github.com/hniedner/
 ##### onsearch?
 
 > `optional` **onsearch?**: (`text`) => `void`
+
+Called with the search text; the search field shows while this is given and the input is valid.
 
 ###### Parameters
 
@@ -383,6 +494,8 @@ whose tokens and classes are in [the styling guide](https://github.com/hniedner/
 
 > `optional` **onsort?**: (`next`) => `void`
 
+Called with the whole next order on a sort press; required while any column is sortable.
+
 ###### Parameters
 
 ###### next
@@ -397,37 +510,56 @@ whose tokens and classes are in [the styling guide](https://github.com/hniedner/
 
 > `optional` **panels?**: `Snippet`\<\[\]\>
 
+The application's own panels: after the toolbar and before the status line, in every state.
+
 ##### regionLabel
 
 > **regionLabel**: `string`
+
+The name of the scrolling region that holds the table.
 
 ##### rows
 
 > **rows**: readonly `Row`[]
 
+The rows to show, in this order.
+
 ##### search?
 
 > `optional` **search?**: `string` \| `null`
+
+The applied global search; null or absent: none.
 
 ##### searchDelay?
 
 > `optional` **searchDelay?**: `number`
 
+Milliseconds of typing pause before a filter field or the search field emits; a whole number, 0 or more; default
+400.
+
 ##### searchOnEnter?
 
 > `optional` **searchOnEnter?**: `boolean`
+
+A text filter's field and the search field emit only on Enter, not after a pause; default false.
 
 ##### sort?
 
 > `optional` **sort?**: readonly [`DataTableSortEntry`](#datatablesortentry)[] \| `null`
 
+The order the server applied, the lead first; null or absent: no order.
+
 ##### status?
 
 > `optional` **status?**: [`DataTableStatus`](#datatablestatus)
 
+Where the rows stand; default `'ready'`.
+
 ***
 
 ### DataTableSortEntry
+
+One entry of the sort order; the order lists the lead column first.
 
 #### Properties
 
@@ -435,13 +567,21 @@ whose tokens and classes are in [the styling guide](https://github.com/hniedner/
 
 > `readonly` **direction**: [`SortDirection`](#sortdirection)
 
+The column's direction.
+
 ##### id
 
 > `readonly` **id**: `string`
 
+The id of the sorted column.
+
 ***
 
 ### PaginationMessages
+
+Every fixed word of the pager: the step names, the page and size words, the information line and the alert text.
+The keys are the pager's own: `invalidInput` is also a key of [DataTableMessages](#datatablemessages), so one object passed to both
+components shows the same alert text in both; pass each its own text to tell them apart.
 
 #### Properties
 
@@ -449,9 +589,14 @@ whose tokens and classes are in [the styling guide](https://github.com/hniedner/
 
 > `readonly` **firstPage**: `string`
 
+The name of the step to the first page.
+
 ##### info
 
 > `readonly` **info**: (`range`) => `string`
+
+The information line, called with the first and the last row shown (both 0 when the page holds no row) and the
+total.
 
 ###### Parameters
 
@@ -467,6 +612,8 @@ whose tokens and classes are in [the styling guide](https://github.com/hniedner/
 
 > `readonly` **infoFiltered**: (`unfilteredTotal`) => `string`
 
+Added to the information line while the total differs from `unfilteredTotal`, called with `unfilteredTotal`.
+
 ###### Parameters
 
 ###### unfilteredTotal
@@ -481,17 +628,25 @@ whose tokens and classes are in [the styling guide](https://github.com/hniedner/
 
 > `readonly` **invalidInput**: `string`
 
+The one text of the alert for invalid input (props the pager cannot show).
+
 ##### lastPage
 
 > `readonly` **lastPage**: `string`
+
+The name of the step to the last page.
 
 ##### nextPage
 
 > `readonly` **nextPage**: `string`
 
+The name of the step to the next page.
+
 ##### pageLabel
 
 > `readonly` **pageLabel**: (`page`) => `string`
+
+The name of a page's button, called with the page number.
 
 ###### Parameters
 
@@ -507,6 +662,8 @@ whose tokens and classes are in [the styling guide](https://github.com/hniedner/
 
 > `readonly` **pageNumber**: (`page`) => `string`
 
+The visible text of a page's button, called with the page number.
+
 ###### Parameters
 
 ###### page
@@ -521,13 +678,19 @@ whose tokens and classes are in [the styling guide](https://github.com/hniedner/
 
 > `readonly` **previousPage**: `string`
 
+The name of the step to the previous page.
+
 ##### sizeLabel
 
 > `readonly` **sizeLabel**: `string`
 
+The label of the page-size select.
+
 ##### sizeOption
 
 > `readonly` **sizeOption**: (`size`) => `string`
+
+The text of a page-size option, called with the size.
 
 ###### Parameters
 
@@ -543,27 +706,40 @@ whose tokens and classes are in [the styling guide](https://github.com/hniedner/
 
 ### PaginationProps
 
+The props of `Pagination`.
+
 #### Properties
 
 ##### label
 
 > **label**: `string`
 
+Names the pager's nav landmark.
+
 ##### limit
 
 > **limit**: `number`
+
+The page size.
 
 ##### messages?
 
 > `optional` **messages?**: `Partial`\<[`PaginationMessages`](#paginationmessages)\>
 
+Replaces any of the English defaults; an entry that is undefined, null, not of its default's type or a blank text
+keeps the default.
+
 ##### offset
 
 > **offset**: `number`
 
+Where the shown page starts, a row index.
+
 ##### onpage
 
 > **onpage**: (`offset`) => `void`
+
+Called with the offset of the page pressed.
 
 ###### Parameters
 
@@ -579,6 +755,8 @@ whose tokens and classes are in [the styling guide](https://github.com/hniedner/
 
 > `optional` **onsize?**: (`size`) => `void`
 
+Called with the size chosen; required while `sizes` is not empty.
+
 ###### Parameters
 
 ###### size
@@ -593,13 +771,20 @@ whose tokens and classes are in [the styling guide](https://github.com/hniedner/
 
 > `optional` **sizes?**: readonly `number`[]
 
+The page sizes offered; absent or empty: no page-size select.
+
 ##### total
 
 > **total**: `number`
 
+The row count the pages cover.
+
 ##### unfilteredTotal?
 
 > `optional` **unfilteredTotal?**: `number`
+
+The row count before filtering, as the server reports it; the information line names it while it differs from
+`total`; null (from a JSON answer) is taken as not given.
 
 ## Type Aliases
 
@@ -621,6 +806,13 @@ The data table. Its props are [DataTableProps](#datatableprops).
 
 > **DataTableColumn**\<`Row`\> = `object` & (\{ `cell?`: `Snippet`\<\[\{ `column`: [`DataTableColumn`](#datatablecolumn)\<`Row`\>; `row`: `Row`; \}\]\>; `value`: (`context`) => `string`; \} \| \{ `cell`: `Snippet`\<\[\{ `column`: [`DataTableColumn`](#datatablecolumn)\<`Row`\>; `row`: `Row`; \}\]\>; `value?`: (`context`) => `string`; \})
 
+One column of the table. A cell shows the column's `cell` snippet when it has one, else the text that `value`
+returns for the row; a column has at least one of the two (the table refuses a column with neither, for callers the
+type does not reach).
+
+- `value({ row })`: the cell's text for the row.
+- `cell`: a snippet that renders the cell; its argument holds the `row` and this `column`.
+
 #### Type Parameters
 
 ##### Row
@@ -633,17 +825,25 @@ The data table. Its props are [DataTableProps](#datatableprops).
 
 > `readonly` `optional` **filter?**: [`DataTableFilter`](#datatablefilter) \| `null`
 
+The filter the column offers; absent or null: none.
+
 ##### id
 
 > `readonly` **id**: `string`
+
+The column's id, unique among the columns; sort entries and filters name the column by it.
 
 ##### label
 
 > `readonly` **label**: `string`
 
+The column's name, shown in its header cell.
+
 ##### sortable?
 
 > `readonly` `optional` **sortable?**: readonly \[[`SortDirection`](#sortdirection), `...SortDirection[]`\]
+
+The directions a sort press steps through, in this order, at least one; absent: the column is not sortable.
 
 ***
 
@@ -651,17 +851,96 @@ The data table. Its props are [DataTableProps](#datatableprops).
 
 > **DataTableFilter** = \{ `kind`: `"text"`; \} \| \{ `emptyOption?`: `boolean`; `kind`: `"categorical"`; `options`: readonly [`DataTableFilterOption`](#datatablefilteroption)[]; \}
 
+A column's filter: a text filter, or a categorical one that may offer one more option for "no value".
+
+#### Union Members
+
+##### Type Literal
+
+\{ `kind`: `"text"`; \}
+
+###### kind
+
+> `readonly` **kind**: `"text"`
+
+A text filter: one field.
+
+***
+
+##### Type Literal
+
+\{ `emptyOption?`: `boolean`; `kind`: `"categorical"`; `options`: readonly [`DataTableFilterOption`](#datatablefilteroption)[]; \}
+
+###### emptyOption?
+
+> `readonly` `optional` **emptyOption?**: `boolean`
+
+Offers one more option, for rows with no value, whose value is `''`; default false.
+
+###### kind
+
+> `readonly` **kind**: `"categorical"`
+
+A categorical filter: a list of options to select.
+
+###### options
+
+> `readonly` **options**: readonly [`DataTableFilterOption`](#datatablefilteroption)[]
+
+The options offered, in this order.
+
 ***
 
 ### DataTableFilterState
 
 > **DataTableFilterState** = \{ `kind`: `"text"`; `text`: `string`; \} \| \{ `kind`: `"categorical"`; `selected`: readonly `string`[]; \}
 
+The applied filter of one column.
+
+#### Union Members
+
+##### Type Literal
+
+\{ `kind`: `"text"`; `text`: `string`; \}
+
+###### kind
+
+> `readonly` **kind**: `"text"`
+
+A text filter's state.
+
+###### text
+
+> `readonly` **text**: `string`
+
+The text applied.
+
+***
+
+##### Type Literal
+
+\{ `kind`: `"categorical"`; `selected`: readonly `string`[]; \}
+
+###### kind
+
+> `readonly` **kind**: `"categorical"`
+
+A categorical filter's state.
+
+###### selected
+
+> `readonly` **selected**: readonly `string`[]
+
+The values of the selected options; `''` for the option for "no value".
+
 ***
 
 ### DataTableStatus
 
 > **DataTableStatus** = `"loading"` \| `"ready"` \| `"failed"` \| `"stopped"`
+
+Where the rows stand: on their way (`loading`), shown (`ready`), not arrived (`failed`) or the load ended by the
+user before an answer (`stopped`).
 
 ***
 
@@ -676,6 +955,8 @@ The pager. Its props are [PaginationProps](#paginationprops).
 ### SortDirection
 
 > **SortDirection** = `"asc"` \| `"desc"`
+
+A sort direction: ascending or descending.
 
 ## Variables
 
