@@ -79,8 +79,8 @@ to the consumer as one callback (stated with the statements that add user action
 - **Queries.** A test finds elements by role, accessible name and visible text, may read the tag, the ARIA and HTML
   attributes, the ancestors and the descendants of an element so found, and may assert that the component holds no
   element of a named tag or selector, and may read a checkbox's `checked` and `indeterminate` properties; never a test
-  id or a class, except THEME-09, THEME-48 and THEME-49, which test the public
-  classes of PRD-K3 themselves, and THEME-23, THEME-24, THEME-27, THEME-28 and THEME-29, which test the classes the
+  id or a class, except THEME-09 and THEME-49, which test the public classes of PRD-K3 themselves, THEME-48 and
+  THEME-50, which test where the stylesheet's internal classes sit, and THEME-23, THEME-24, THEME-27, THEME-28 and THEME-29, which test the classes the
   hook props write and the THEME-09 classes beside them. The unmarked component and server-render rows of STATE-15 and
   STATE-29 read the status line's class `sdt-status`: the room it keeps can be seen only in a real browser, and the
   simulated DOM and the server render show only the class. The classes `sdt-status`, `sdt-progress` and `sdt-stopped`
@@ -1514,7 +1514,8 @@ data row, `sdt-cell` on every body cell, and `sdt-pager` on the pager's `nav`.
   `aria-live="polite"` and no role. The same props with 0 rows: the one element with `sdt-empty` is the `td` of the
   empty message, and with 2 rows no element has `sdt-empty`. No other element carries one of the four classes.
 - Reason: a selector of the stylesheet has one class at most (THEME-12), so the region, the caption, the live count and
-  the empty cell need a class of their own; like the seven of THEME-09 they are public interface (PRD-K3).
+  the empty cell need a class of their own. Unlike the seven of THEME-09 they are internal: PRD-K3 names seven public
+  classes and calls every other `sdt-*` class internal, so moving one of the four is no breaking change.
 - Layer: component.
 - Traces: PRD-K3.
 
@@ -1530,6 +1531,51 @@ THEME-09 requires of every body cell; this pins the stopped state's counts.
   (PRD-K3).
 - Layer: component.
 - Traces: PRD-K3.
+
+**THEME-50** Every `button` that the table or a `Pagination` renders MUST carry exactly one of the internal classes
+`sdt-button` and `sdt-sort`, the sort button (SORT-10) `sdt-sort` and every other `sdt-button`; every `input` of type
+`search` and the page-size `select` MUST carry `sdt-field`.
+- Examples (the test runs every row and counts the elements carrying each class; it also checks that each element with
+  `sdt-sort` is a sort button, that no element carries both button classes, and that the count of `button` elements
+  equals the sum of the two):
+
+  | Props | `sdt-button` | `sdt-sort` | `sdt-field` |
+  |---|---|---|---|
+  | `status 'ready'`, 2 rows, two sortable columns, a text filter on the first and a categorical one of 11 options on the second, both applied, with `onfilter`, `onclearfilter`, `onclearfilters`, `onreset`, `onsort` and `onsearch` (2 badges, "Clear filters", "Reset table", 2 filter buttons) | 6 | 2 | 1 |
+  | the row above with both filter dialogs open (the text filter's field and the find field of FILT-52) | 6 | 2 | 3 |
+  | `status 'failed'`, 2 columns, `onretry` ("Try again") | 1 | 0 | 0 |
+  | `status 'loading'`, 2 columns, `oncancel`, at 6000 ms ("Cancel", STATE-17) | 1 | 0 | 0 |
+  | a `Pagination` with `offset 0, limit 10, total 25`, `sizes [10, 25]` (first, previous, 3 pages, next, last; the size `select`) | 7 | 0 | 1 |
+
+- Reason: a selector of the stylesheet has one class at most (THEME-12), so the controls need a class to be styled
+  (THEME-51, SORT-25, PAGE-36); one class per kind keeps the stylesheet short. The three classes are internal (PRD-K3):
+  an application restyles the controls with a rule of a public class and an element, which beats a one-class rule in
+  any load order (`docs/styling.md`).
+- Layer: component.
+- Traces: PRD-T11, PRD-K3.
+
+**THEME-51** On each host page of THEME-10, the table's controls MUST have, for each property listed for them below,
+the computed value that the literal table of its test states.
+- Example (as THEME-10, for the controls: its host pages, its order check and its rule for the expected values; the
+  table has the controls of THEME-50's first row, and on pages of their own `status 'failed'` with `onretry` and
+  `status 'loading'` with `oncancel` at 6000 ms, the test's clock installed before the page loads):
+
+  | Element | Properties |
+  |---|---|
+  | each badge, "Clear filters", "Reset table", "Try again", "Cancel" and each filter button | THEME-10's properties of the region, `appearance`, `border-*-color` |
+  | the search field | the same |
+  | every element above | `font-family`, `font-size` and `line-height` equal those of its parent element |
+
+  "Cancel" is an item of the status line's flex box, so its `display` is its own row. The pager's controls are
+  PAGE-36's, the sort buttons SORT-25's. Bootstrap 5.3 styles `[type=button]` and `[type=search]` with the same
+  specificity as the stylesheet's one class (THEME-12), so in the reverse load order (the stylesheet first) their
+  `appearance` is Bootstrap's: a stated limit, as PRD-D9 advises the order of THEME-10. The Tailwind 4 host of PRD-T11
+  measures the table only (CON-12): a stated limit for the controls.
+- Reason: the controls must look the same whatever the application loaded first, as THEME-10 states for the table
+  (PRD-T11 (a)); an unstyled button kept the engine's 11 px `system-ui` font on the "none" host and took the page's
+  font under Bootstrap 5.3 (MEASURED 2026-12-02, WebKit).
+- Layer: real browser (Chromium, Firefox, WebKit).
+- Traces: PRD-T11.
 
 **THEME-10** On each host page, every element of the table MUST have, for each property of PRD-T11's named set
 listed for it below, the computed value that the literal table of its test states.
@@ -2072,11 +2118,12 @@ computed value that the literal table of its test states.
 
   | Element | Properties |
   |---|---|
-  | each sort button (SORT-10) | THEME-10's properties of the region, `appearance` and `text-align` |
+  | each sort button (SORT-10) | THEME-10's properties of the region, `appearance`, `text-align`, `min-width` and `min-height` |
   | each sort button | `font-family`, `font-size` and `line-height` equal those of its parent element |
 
 - Reason: the sort controls must look the same whatever the application loaded first, as THEME-10 states for the
-  table (PRD-T11 (a)).
+  table (PRD-T11 (a)). The sort button has no padding, so its minimum size keeps a short label's button at A11Y-39's
+  24 by 24 px.
 - Layer: real browser (Chromium, Firefox, WebKit).
 - Traces: PRD-T11.
 
@@ -2534,9 +2581,13 @@ the computed value that the literal table of its test states.
   | Element | Properties |
   |---|---|
   | the pager's `nav` | THEME-10's properties of the region |
-  | each button of the pager and its page-size `select` | THEME-10's properties of the region, and `appearance` |
+  | each button of the pager and its page-size `select` | THEME-10's properties of the region, `appearance` and `border-*-color` |
+  | the current page's button (`aria-current="page"`) | the same, and `font-weight` |
   | every element above, and the element that holds the information line (PAGE-37) | `font-family`, `font-size` and `line-height` equal those of its parent element |
 
+  The page-size `select` keeps the engine's own look (`appearance: auto`, its arrow), and every engine then holds its
+  `line-height` at `normal` and WebKit its padding at 0, whatever a stylesheet says (MEASURED 2026-12-03): its row
+  states `line-height` `normal` and, in WebKit, padding 0, and only its `font-family` and `font-size` equal its parent's.
 - Reason: the pager must look the same whatever the application loaded first, as THEME-10 states for the table
   (PRD-T11 (a)).
 - Layer: real browser (Chromium, Firefox, WebKit).
