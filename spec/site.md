@@ -2,7 +2,7 @@
 
 - **Name:** the test site in `site/`, a private package that shows SvelteDT on pages a real browser can open. It is
   served by a TypeScript server on Node that uses only `node:http` (PRD section 5.3).
-- **Status:** parts 1 to 7 of the site spec. Later parts add their statements to this file; the trace at the end says
+- **Status:** parts 1 to 8 of the site spec. Later parts add their statements to this file; the trace at the end says
   which requirements the statements so far cover.
 - **Scope:** part 1: serving the built site to `GET` requests, the site's imports of SvelteDT, and the list page that
   shows the table with a fixed list of rows. Part 2: the strict policy on the site (the header, SRV-02; the listener,
@@ -11,7 +11,8 @@
   part). Part 5: the full page, in part: the table that `spec/table.md` sections 16 and 18 run on. Part 6:
   the first part of PRD-W2's endpoint (the route of section 7) and the connection page that the connection helper
   loads through it (section 8). Part 7: the panels page (section 9), the example of a button that opens a panel in the
-  table's `panels` snippet. Other request methods (beyond the header SRV-02 puts on every response), the rest of the
+  table's `panels` snippet. Part 8: the release preview and its "New in this release" page (section 10). Other
+  request methods (beyond the header SRV-02 puts on every response), the rest of the
   JSON endpoint, the dataset and the other views of PRD-W7 come with later parts.
 
 ## Conventions
@@ -372,6 +373,7 @@ time it has loaded and its table has rendered.
   | Page | The page shows |
   |---|---|
   | `index.html` (`GET /`) | the table's 20 body rows (LIST-01) |
+  | `new.html`, the new page of section 10 (it holds no table) | the heading "New in this release" |
   | any other `.html` file of the build except `canary.html`, at its path | at least one region of a table (A11Y-09) or the alert of RND-05 |
 
   Break that turns it red: a `style` attribute on an element inside the `body` of the list page's `index.html`.
@@ -685,6 +687,9 @@ policy.
 - It renders `DataTable` (caption "Orders", one column "Order" showing `name`, sortable both ways, row id `id`) with
   the returned table props, `sort` and `onsort` included, and, once the pager props are given, `Pagination` ("Orders
   pages", `sizes` 5, 10 and 25) after the table with the returned pager props, `onsize` included.
+- With the URL parameter `fail` (present, any value), the page's `send` rejects its first call with an `Error` before
+  sending anything; every later call fetches as above. The page shows the failed state the way a server that refuses
+  would leave it, without a request the browser logs as failed.
 - "A route request" is a request of the page to `/api/orders`, read through the engine's request events, which are
   attached before the page is opened.
 - Layer: real browser, in Chromium, Firefox and WebKit.
@@ -756,6 +761,21 @@ shown, with one more route request.
 - Layer: real browser.
 - Traces: PRD-B20, PRD-B9.
 
+**CPAGE-06** With `?fail`, the connection page MUST show the failed state with "Try again", and pressing it MUST load
+the first page with one route request.
+- Example: open `/connection.html?fail`.
+  - The alert reads "The data could not be loaded.", the button "Try again" is shown, the table shows no body row,
+    no route request was sent, and the console holds exactly one error, the page's `onerror` logging the rejection.
+  - axe reports no violation on the page.
+  - Press "Try again": exactly one route request is sent, with `draw=2` (the call that failed used draw 1),
+    `start=0` and `length=10`, and the first cells read as CPAGE-01's.
+  - Break that turns it red: `?fail` ignored (CPAGE-01's rows are shown at once and the alert never shows).
+- Reason: the owner's acceptance of the helper's failure handling needs a view that fails on purpose and recovers
+  through "Try again" (#140, #145), and the failed state's controls stay accessible (PRD-B20). The one console
+  error is the one the release sweep (#169) expects on this view.
+- Layer: real browser.
+- Traces: PRD-B20.
+
 ## 9. The panels page (PANEL, milestone 4)
 
 - The panels page is the build's `panels.html`, served at `/panels.html`: the example of a button that opens a panel
@@ -805,6 +825,94 @@ when it shows, with `aria-expanded` saying which and focus staying on the toggle
 - Layer: real browser.
 - Traces: PRD-B31, PRD-D4.
 
+## 10. The release preview (NEW, PREV, milestone 5)
+
+- "The release list" is the data of `site/src/release.ts`: the version it describes and, in order, one entry per new
+  feature of that release, each with a name, one sentence and its links. A link has a label, a site path (`href`,
+  starting with `/`, optionally with a query) and `shows`, a text the view it leads to shows.
+- "The new page" is the build's `new.html`, served at `/new.html`, built from the release list.
+- "The preview" is `node scripts/preview.ts`: it packs the package (as `scripts/check-package.ts` does), builds the
+  site in a copy whose `@hniedner/sveltedt` is that tarball, and serves the build as the site's start does (SRV-05 to
+  SRV-07). The owner opens it before approving a release (PRD-S7).
+- Checking every view the new page links (policy, console, axe in three engines) is the release sweep of #169.
+
+**NEW-01** The new page MUST show the heading "New in this release" and, for each entry of the release list in order,
+its name as a heading, its sentence and one link per entry link, named by its label and leading to its `href`.
+- Example: the page component mounted with a list of two entries, the first with two links, the second with one:
+  - the level-1 heading reads "New in this release"; the level-2 headings read the two names in order;
+  - each sentence is shown; the links read the three labels, each `href` as given.
+  - Break that turns it red: the page renders the first link of each entry only.
+- Each sentence is true of the views it links; where a test page only records a press, the sentence says so (a
+  review reads it; no test can).
+- Reason: the owner reads the list and opens each feature's example from it (PRD-S7).
+- Layer: component.
+- Traces: PRD-S7.
+
+**NEW-02** Every entry of the release list MUST have at least one link, and every link's `href` MUST be a site path
+whose path part names an HTML page of the build folder (`/` names `index.html`). A site path starts with one `/`;
+`//` and `/\` name another host.
+- Examples (the test runs every row against the build folder):
+
+  | Release list | Then |
+  |---|---|
+  | the real list | no finding |
+  | plus an entry with no link | a finding naming the entry |
+  | plus a link `/nope.html` | a finding naming the link |
+  | plus a link `https://example.com/` | a finding naming the link |
+  | plus a link `sort.html` (no leading `/`) | a finding naming the link |
+  | plus a link `//example.com/sort.html` | a finding naming the link |
+  | plus a link `/?tokens=dark` | no finding |
+
+- Reason: a dangling entry would send the owner to no view during acceptance (PRD-S7). A query key cannot be checked
+  here; NEW-03 opens every link.
+- Layer: unit test over the build folder.
+- Traces: PRD-S7.
+
+**NEW-03** The new page MUST raise no policy violation and no axe violation, and each of its links MUST lead to a view
+that shows the link's `shows` text.
+- Example: open `/new.html`. In POL-04's order of reads the listener's list holds 0 entries; axe reports no violation
+  inside `main`. Then open every link's `href` in turn: the text (or a control labelled by it) is
+  visible within the default timeout.
+  - Breaks that turn it red: a `style` attribute on the page's `main` (INFERRED to report in each engine; run by
+    hand); a link `/table.html?status=empty` with `shows` "No data." (the unknown status shows the invalid-input
+    alert instead).
+- Reason: the page is the owner's entry to the release; a link whose query is misspelt opens a default or faulty
+  view that NEW-02 cannot see (PRD-S7, PRD-S1).
+- Layer: real browser.
+- Traces: PRD-S7, PRD-S1.
+
+**PREV-01** The preview's build MUST take the package from the tarball, its scripts and its stylesheet both.
+- Example: the build given tarball contents whose `dist/styles.css` gains the declaration
+  `:root{--sdt-preview-marker:1}` and whose `dist/messages.js` reads "Try again (preview marker)" for "Try again":
+  - the build folder's `sdt/styles.css` and a stylesheet under `assets/` hold `--sdt-preview-marker`;
+  - a script under `assets/` holds "Try again (preview marker)".
+  - Break that turns it red: the build made in the repository's site (the workspace package).
+- Reason: the owner accepts what will be published, not the workspace (PRD-S7).
+- Layer: static check (node:test).
+- Traces: PRD-S7.
+
+**PREV-02** The preview MUST name the version it shows, and MUST refuse when HEAD's version tag names another version
+than the release list's or the tree differs from the tag.
+- The list's version is a plain x.y.z. A `v*` tag at HEAD matches it when the tag without its prerelease part (from the
+  first `-`) is `v` and that version. "Uncommitted changes" are changes to tracked files.
+- Examples (the test runs every row in a scratch git repository; the release list's version is 0.1.0):
+
+  | HEAD | The preview's line or refusal |
+  |---|---|
+  | tagged `v0.1.0` | "The release preview of v0.1.0." |
+  | tagged `v0.1.0-rehearsal.0` | "The release preview of v0.1.0-rehearsal.0." |
+  | tagged `v0.0.9` and `v0.1.0` | "The release preview of v0.1.0." |
+  | no `v*` tag, commit `abc1234` | "The release preview of commit abc1234 (no version tag); the list is for v0.1.0." |
+  | no `v*` tag, uncommitted changes | "The release preview of commit abc1234 (no version tag, uncommitted changes); the list is for v0.1.0." |
+  | tagged `v0.2.0` | refused, exit 3: "The list is for v0.1.0, HEAD is v0.2.0." |
+  | tagged `v0.1.0`, uncommitted changes | refused, exit 3: "HEAD is v0.1.0, but tracked files have uncommitted changes." |
+
+  - Break that turns it red: the version read from `package.json` (0.0.0).
+- Reason: the owner is told the version he accepts, and accepts what the tag holds (PRD-S7); a list left from the last
+  release would show old features as new. Without a tag (a development run) the line says what is shown.
+- Layer: static check (node:test).
+- Traces: PRD-S7.
+
 ## Trace
 
 ### Statement -> PRD
@@ -847,8 +955,14 @@ when it shows, with `aria-expanded` saying which and focus staying on the toggle
 | CPAGE-03 | PRD-S1, PRD-W4 |
 | CPAGE-04 | PRD-B20, PRD-B4 |
 | CPAGE-05 | PRD-B20, PRD-B9 |
+| CPAGE-06 | PRD-B20 |
 | PANEL-01 | PRD-B31, PRD-D4 |
 | PANEL-02 | PRD-B31, PRD-D4 |
+| NEW-01 | PRD-S7 |
+| NEW-02 | PRD-S7 |
+| NEW-03 | PRD-S7, PRD-S1 |
+| PREV-01 | PRD-S7 |
+| PREV-02 | PRD-S7 |
 
 ### PRD must -> statements
 
@@ -857,12 +971,13 @@ when it shows, with `aria-expanded` saying which and focus staying on the toggle
 | PRD-W1 | IMP-01 | in full |
 | PRD-W4 | SRV-02, POL-01, POL-02, POL-03, POL-04, VIEW-04, FULL-06, API-05, CPAGE-03 | in part: SRV-02 binds every response, the JSON endpoint's included, but its examples show page paths only; API-05 proves the header on the route's responses |
 | PRD-W5 | SRV-01, SRV-03, SRV-04, LIST-01, LIST-02, LIST-03, LIST-04 | in part: sort by more than one column, both filter kinds, clear and reset, sizes up to 1000 (PRD-P6) and the fixed 48 px app bar come with later parts |
-| PRD-S1 | POL-01, POL-02, POL-04, VIEW-04, FULL-06, CPAGE-03 | in part: the client-rendered half, on every HTML page of the site's build; the server-rendered half comes with the consumer project (PRD-W8) |
+| PRD-S1 | POL-01, POL-02, POL-04, VIEW-04, FULL-06, CPAGE-03, NEW-03 | in part: the client-rendered half, on every HTML page of the site's build; the server-rendered half comes with the consumer project (PRD-W8) |
+| PRD-S7 | NEW-01, NEW-02, NEW-03, PREV-01, PREV-02 | in part: the preview and its "New in this release" page; the workflow's statements are in `spec/release.md`, and the owner's acceptance is his step |
 | PRD-W6 | FULL-01, FULL-02, FULL-03, FULL-04, FULL-05, FULL-06 | in part: the table that `spec/table.md` sections 16 and 18 run on; the page's answers to intents other than the sort and its loading and failed states come with the part that brings the JSON endpoint and the dataset; the rest of PRD-W6 comes later |
 | PRD-W7 | VIEW-01, VIEW-02, VIEW-03, VIEW-04, FULL-03 | in part: the token set, the density and the variants (`hover` on shows its surface once a later theming branch states it); `dir=rtl`, the spacing view, the planted slowdowns and two tables on one page come with the parts that need them |
 | PRD-T4 | VIEW-01 | in part: the site ships the set; its values and pairs are `spec/table.md`'s THEME-17, THEME-33 and THEME-34 |
 | PRD-W2 | API-01, API-02, API-03, API-04, API-05 | in part: the route answers the first part of the endpoint, with paging, one ordering column, a refusal of malformed requests and a fixed list; search, column search, further order entries and the query function behind it come with later parts |
-| PRD-B20 | CPAGE-01, CPAGE-02, CPAGE-04, CPAGE-05 | in part: the connection page shows the helper loading, paging, sorting and changing the page size of a fixed list through the route; filters on that page come with the helper's later parts |
+| PRD-B20 | CPAGE-01, CPAGE-02, CPAGE-04, CPAGE-05, CPAGE-06 | in part: the connection page shows the helper loading, paging, sorting, changing the page size of a fixed list through the route and recovering from a failed load; filters on that page come with the helper's later parts |
 | PRD-W9 | SRV-05, SRV-06, SRV-07 | in part, enabling only: SRV-05 to SRV-07 give the real-browser runs one known address; none of W9's own text (the runs, the three engines, CI, the consumer project's journeys, P2) is proven until a statement proves it |
 | PRD-B31 | PANEL-01, PANEL-02 | in part: the panels page shows an application's toggle and panel; the slot itself is spec/table.md's EXP-04 to EXP-06 |
 | PRD-D4 | PANEL-01, PANEL-02 | in part: the README links the panels page's source; quoting the source waits for a check that holds a quote to its file |
