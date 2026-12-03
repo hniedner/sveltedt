@@ -52,7 +52,6 @@ interface PackageJson {
   optionalDependencies?: Record<string, string>;
   bundledDependencies?: string[] | boolean;
   bundleDependencies?: string[] | boolean;
-  private?: boolean;
 }
 
 /** The tracked files, less those deleted from the working tree without `git rm` (nothing left to read). */
@@ -86,11 +85,8 @@ const devRangeProblems = (pkg: PackageJson): string[] =>
     .filter(([, v]) => !EXACT.test(v))
     .map(([n, v]) => `devDependencies: ${n} is "${v}", not an exact version`);
 
-/** Private, exact development dependencies; what ships is `esm-env` and a svelte peer (PRD-S5, SUP-04). */
+/** Exact development dependencies; what ships is `esm-env` and a svelte peer (PRD-S5, SUP-04). */
 function packageProblems(pkg: PackageJson, esmEnv: string): string[] {
-  // Until the packaging pull request removes it with its statement, a stray publish fails on the manifest.
-  const open =
-    pkg.private === true ? [] : ['package.json: not "private": true'];
   const ranges = devRangeProblems(pkg);
   // SUP-04: `esm-env`, with the range the installed Svelte declares, and nothing else
   const given = pkg.dependencies ?? {};
@@ -122,7 +118,7 @@ function packageProblems(pkg: PackageJson, esmEnv: string): string[] {
       .filter((n) => n !== "svelte")
       .map((n) => `peerDependencies: ${n} would ship; only svelte may`),
   ];
-  return [...open, ...ranges, ...deps, ...runtime, ...peers];
+  return [...ranges, ...deps, ...runtime, ...peers];
 }
 
 // What ships is `esm-env` and a svelte peer (PRD-S5, SUP-04), and development dependencies are exact.
