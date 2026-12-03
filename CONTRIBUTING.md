@@ -114,7 +114,9 @@ minor, anything else the patch.
 
 A declined release is **rejected** in the environment, never left waiting, and its draft is deleted
 (`gh release delete v<version>`, which keeps the tag). Its tag stays (`v*` tags can be neither moved nor deleted),
-and its changes go into the next release's notes under the next free version. If a run stops after the tag was
+and its changes go into the next release's notes under the next free version. A release run that failed for good
+(say, a package check finding) is handled the same way: delete its draft, fix, and the next release takes its
+changes. If a run stops after the tag was
 created, re-run the Tag job while `main` is still at that commit (it resumes the tag), or start the release by hand:
 `gh workflow run release.yml --ref v<version>`. If the finish job fails, the package is on
 npm and the release is still a draft: re-run that job. The break-glass (a hand publish with two-factor

@@ -74,7 +74,7 @@ jobs:
           # A draft of an earlier commit is a release still waiting, or a declined one whose draft was not deleted
           for t in $(jq -r '.[] | select(.isDraft) | .tagName' <<< "$releases"); do
             [ "$(git rev-parse -q --verify "refs/tags/$t^{commit}" || true)" = "$SHA" ] ||
-              stop "The draft release $t is open: publish it, or delete the draft of a declined release."
+              stop "The draft release $t is open: publish it, or delete the draft of a declined or failed release."
           done
           published=$(jq -r '[.[] | select((.isDraft or .isPrerelease) | not) | .tagName] | join(" ")' <<< "$releases")
           [ -n "$published" ] || [ "$EVENT" = workflow_dispatch ] ||
