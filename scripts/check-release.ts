@@ -1,6 +1,7 @@
 // check-release: the static checks of REL-01, REL-03 to REL-07 and REL-09's pull-request check of spec/release.md over
-// the release path: ci.yml's `release` caller and the `static` job's summary check, tag.yml and release.yml, every other workflow and action, the package manifest's scripts and
-// `.node-version` (all but the other workflows and actions needed), read with check-supply's YAML reader. Most of the
+// the release path: ci.yml's `release` caller and the `static` job's summary check, tag.yml and release.yml, every
+// other workflow and action, the package manifest's scripts and `.node-version` (all but the other workflows and
+// actions needed), read with check-supply's YAML reader. Most of the
 // release logic is shell in `run:` blocks, so a rule about it names the line that carries it, read without comments
 // (from a `#` that starts a word), and the step that carries it must always run (no `if`, `continue-on-error` or
 // `shell`): rewording such a line is a finding until this file names the new line, which is the point (the guard was

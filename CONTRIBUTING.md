@@ -73,8 +73,9 @@ loses only time.
 
 A commit header is conventional: `<type>(<scope>): <subject>`, at most 100 characters, with the types of
 `@commitlint/config-conventional` (`build`, `chore`, `ci`, `docs`, `feat`, `fix`, `perf`, `refactor`, `revert`,
-`style`, `test`); `!` before the colon marks a breaking change. The release version and the list of changes in the
-release notes come from these headers. Merge, revert and `fixup!` headers are left alone; squash fixups before the pull request.
+`style`, `test`); `!` before the colon marks a breaking change. The release version and the list of changes in
+the release notes come from these headers. Merge, revert and `fixup!` headers are left alone; squash fixups before
+the pull request.
 
 ## How a change is made
 
@@ -110,7 +111,8 @@ holds exactly three sections:
 
 It describes everything since the last published release: after a declined release, extend the text rather than
 replace it. Write one line per paragraph or list item (a release body shows each line break), use absolute links,
-and leave version numbers out where the text can do without (a declined release moves the version on).
+and leave version numbers out where the text can do without (a declined release moves the version on). CI checks
+that the file changed and has its shape, not that it is true: the pull request's review reads it.
 
 1. After `gate` passes on a push to `main`, CI's `release` job (`.github/workflows/tag.yml`) works out the version,
    creates the tag `v<version>` and a draft GitHub release with the notes, and starts the Release workflow on the

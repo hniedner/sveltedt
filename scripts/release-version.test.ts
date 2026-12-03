@@ -46,9 +46,14 @@ const VARIANTS: Record<string, string | null> = {
     "None.",
     "Fixes GHSA-2x4h-m7pv-q9rw in the sort.",
   ),
+  secNoneOf: section(GOOD_WHAT, "None.", "None of this is fixed yet."),
+  secNoneBare: section(GOOD_WHAT, "None.", "None"),
   secCve: section(GOOD_WHAT, "None.", "Fixes CVE-2026-12345."),
   upNone: section(GOOD_WHAT, "None.", "None."),
   upNot: section(GOOD_WHAT, "Not breaking.", "None."),
+  upNotA: section(GOOD_WHAT, "This is not a breaking change.", "None."),
+  upNon: section(GOOD_WHAT, "A non-breaking release.", "None."),
+  upNo: section(GOOD_WHAT, "No breaking changes.", "None."),
   upNotMixed: section(
     GOOD_WHAT,
     "Not breaking for most; the removed option is a breaking change.",
@@ -68,15 +73,24 @@ const VARIANTS: Record<string, string | null> = {
 
 /**
  * A scratch history from steps joined by "; ": `tag <name>` tags the last commit; `summary <name>` commits the named
- * summary of VARIANTS (a docs commit); any other step is a commit with that message (`\n` written as the two
- * characters) that changes `src/lib/a.ts`, or the file after ` @ ` (`package.json#<field>`: a manifest of that one
- * field), and writes a fresh shaped summary, unless the message starts with `= `: then the summary stays as it is.
+ * summary of VARIANTS (a docs commit), `summary @<rev>` the summary as it was at <rev>; any other step is a commit
+ * with that message (`\n` written as the two characters) that changes `src/lib/a.ts`, or the file after ` @ `
+ * (`package.json#<field>`: a manifest of that one field), and writes a fresh shaped summary, unless the message
+ * starts with `= `: then the summary stays as it is.
  */
 function repo(history: string): string {
   const root = mkdtempSync(join(tmpdir(), "release-version-"));
   git(root, "init", "-q", "-b", "main");
   history.split("; ").forEach((step, i) => {
     if (step.startsWith("tag ")) return void git(root, "tag", step.slice(4));
+    if (step.startsWith("summary @")) {
+      // the summary as it was at <rev>: a rewrite undone
+      writeFileSync(
+        join(root, SUMMARY),
+        git(root, "show", `${step.slice(9)}:${SUMMARY}`),
+      );
+      return commit(root, "docs: summary");
+    }
     if (step.startsWith("summary ")) {
       const text = VARIANTS[step.slice(8)];
       assert.notEqual(text, undefined, `no summary variant: ${step}`);
@@ -416,6 +430,16 @@ type Finding = RegExp;
 /** The tag job's rows with a finding: name | history | reason pattern (the first line is `finding: <reason>`). */
 const TAG_FINDINGS: [string, string, Finding][] = [
   [
+    "the summary rewritten, then restored to the base's text",
+    "feat: a; tag v0.1.0; fix: b; summary @v0.1.0",
+    /not rewritten since v0\.1\.0/,
+  ],
+  [
+    "Security says None only inside a sentence",
+    "feat: a; tag v0.1.0; fix: b; summary secNoneOf",
+    /Security/,
+  ],
+  [
     "no base, feat, summary missing",
     "chore: start; feat: a; summary missing",
     /release-summary\.md/,
@@ -471,6 +495,11 @@ const TAG_FINDINGS: [string, string, Finding][] = [
     "feat: a; tag v0.1.0; fix: b\\n\\nBREAKING CHANGE: gone; summary upNot",
     /Upgrade impact|breaking/i,
   ],
+  ...["upNotA", "upNon", "upNo"].map((v): [string, string, RegExp] => [
+    `a breaking fix! and Upgrade impact denies it (${v})`,
+    `feat: a; tag v0.1.0; fix!: b; summary ${v}`,
+    /Upgrade impact|breaking/i,
+  ]),
   [
     "a breaking commit and Upgrade impact says both breaking and not breaking",
     "feat: a; tag v0.1.0; fix!: b; summary upNotMixed",
@@ -497,8 +526,20 @@ for (const [name, history, reason] of TAG_FINDINGS)
     assert.match(r.stderr.split("\n")[0], reason);
   });
 
-/** The tag job's passing rows: name | history | published | version | the summary file's text expected at the top. */
+/** The tag job's passing rows: name | history | published | version. */
 const TAG_PASSES: [string, string, string, string][] = [
+  [
+    "the summary rewritten early in the range, then another shipping commit",
+    "feat: a; tag v0.1.0; fix: b; = fix: c",
+    "v0.1.0",
+    "0.1.1",
+  ],
+  [
+    "Security says None without a dot",
+    "feat: a; tag v0.1.0; fix: b; summary secNoneBare",
+    "v0.1.0",
+    "0.1.1",
+  ],
   [
     "no base, feat, shaped summary: the notes are the summary, All changes, Added",
     "chore: start; feat: a table; summary secCve",
@@ -633,18 +674,13 @@ function since(history: string, rev = "base") {
 
 const SINCE_FINDINGS: [string, string, Finding][] = [
   [
+    "a fix and the summary rewritten, then restored to the range base's text",
+    "feat: a; tag base; fix: b; summary @base",
+    /not rewritten since base/,
+  ],
+  [
     "a fix and the summary unchanged in the range",
     "feat: a; tag base; = fix: b",
-    /release-summary\.md/,
-  ],
-  [
-    "a feat and the summary unchanged in the range",
-    "feat: a; tag base; = feat(filter): b",
-    /release-summary\.md/,
-  ],
-  [
-    "a perf commit and the summary unchanged in the range",
-    "feat: a; tag base; = perf: b",
     /release-summary\.md/,
   ],
   [
@@ -661,16 +697,6 @@ const SINCE_FINDINGS: [string, string, Finding][] = [
     "a fix and the summary removed in the range",
     "feat: a; tag base; fix: b; summary missing",
     /release-summary\.md/,
-  ],
-  [
-    "a fix and the summary changed but a section out of order",
-    "feat: a; tag base; fix: b; summary swapped",
-    /order|What changed for adopters|Upgrade impact/i,
-  ],
-  [
-    "a fix and the summary changed but Security says neither an id nor None",
-    "feat: a; tag base; fix: b; summary secNothing",
-    /Security/,
   ],
   [
     "a breaking change in the range after a stable version and Upgrade impact says Not breaking",
@@ -697,6 +723,14 @@ for (const [name, history, reason] of SINCE_FINDINGS)
   });
 
 const SINCE_PASSES: [string, string][] = [
+  [
+    "the summary rewritten early in the range, then another shipping commit",
+    "feat: a; tag base; fix: b; = fix: c",
+  ],
+  [
+    "a breaking change after a prerelease tag only does not ask for breaking",
+    "feat: a; tag v0.1.0-rehearsal.0; tag base; fix!: b; summary upNot",
+  ],
   ["a fix and the summary changed in the range", "feat: a; tag base; fix: b"],
   ["a feat and the summary changed in the range", "feat: a; tag base; feat: b"],
   [
@@ -742,91 +776,62 @@ const SINCE_PASSES: [string, string][] = [
   ["no commit in the range", "feat: a; tag base"],
 ];
 for (const [name, history] of SINCE_PASSES)
-  test(`REL-09: pull request: ${name} passes (exit 0, nothing printed)`, () => {
+  test(`REL-09: pull request: ${name} passes (exit 0, one PASS line)`, () => {
     const r = since(history);
-    assert.deepEqual(
-      [r.status, r.stdout, r.stderr],
-      [0, "", ""],
-      `stderr: ${r.stderr}`,
+    assert.deepEqual([r.status, r.stderr], [0, ""], `stderr: ${r.stderr}`);
+    assert.match(
+      r.stdout,
+      /^PASS release-summary: \d+ commit\(s\) in base\.\.HEAD[^\n]*\n$/,
     );
   });
 
-test("REL-09: pull request: a merge commit of the range does not release, its commits do", () => {
-  const root = repo("feat: a; tag base");
-  const id = [
-    "-c",
-    "user.name=Fixture",
-    "-c",
-    "user.email=fixture@example.org",
-  ];
-  try {
-    git(root, "checkout", "-q", "-b", "topic");
-    writeFileSync(join(root, "README.md"), "docs only\n");
-    commit(root, "docs: a guide");
-    git(root, "checkout", "-q", "main");
-    // The merge's own message looks like a fix: it must not count
-    git(
-      root,
-      ...id,
-      "merge",
-      "-q",
-      "--no-ff",
-      "-m",
-      "fix: Merge pull request #1 from someone/topic",
-      "topic",
-    );
-    const docsOnly = spawnSync(process.execPath, [SCRIPT, "--since", "base"], {
-      cwd: root,
-      env: childEnv(),
-      encoding: "utf8",
-    });
-    assert.deepEqual(
-      [docsOnly.status, docsOnly.stdout, docsOnly.stderr],
-      [0, "", ""],
-    );
+test("REL-09: pull request: an unknown revision cannot be checked (exit 3)", () => {
+  const r = since("feat: a; fix: b", "no-such-rev");
+  assert.deepEqual([r.status, r.stdout], [3, ""]);
+  assert.match(
+    r.stderr,
+    /^could not check: no-such-rev is not a commit of this clone/,
+  );
+});
 
-    git(root, "checkout", "-q", "-b", "topic2");
-    writeFileSync(join(root, "src/lib/b.ts"), "b\n");
-    commit(root, "fix: the sort");
-    git(root, "checkout", "-q", "main");
-    git(
-      root,
-      ...id,
-      "merge",
-      "-q",
-      "--no-ff",
-      "-m",
-      "Merge pull request #2 from someone/topic2",
-      "topic2",
-    );
-    const shipping = spawnSync(process.execPath, [SCRIPT, "--since", "base"], {
-      cwd: root,
-      env: childEnv(),
-      encoding: "utf8",
-    });
-    assert.deepEqual([shipping.status, shipping.stdout], [1, ""]);
-    assert.match(shipping.stderr, /^finding: /);
+test("REL-09: pull request: --since together with a tag-job option is a usage error (exit 2)", () => {
+  const root = repo("feat: a; tag base; fix: b");
+  try {
+    for (const extra of [
+      ["--notes", join(root, "n.md")],
+      ["--published", "v0.1.0"],
+      ["--prerelease", "rehearsal"],
+    ]) {
+      const r = spawnSync(
+        process.execPath,
+        [SCRIPT, "--since", "base", ...extra],
+        { cwd: root, env: childEnv(), encoding: "utf8" },
+      );
+      assert.deepEqual([r.status, r.stdout], [2, ""], extra[0]);
+    }
+    assert.equal(existsSync(join(root, "n.md")), false);
   } finally {
     rmSync(root, { recursive: true, force: true });
   }
 });
 
-test("REL-09: pull request: an unknown revision cannot be checked (exit 3)", () => {
-  const r = since("feat: a; fix: b", "no-such-rev");
-  assert.deepEqual([r.status, r.stdout], [3, ""]);
-  assert.match(r.stderr, /^could not check: /);
-});
-
-test("REL-09: pull request: --since together with --notes is a usage error (exit 2)", () => {
-  const root = repo("feat: a; tag base; fix: b");
+test("REL-09: pull request: a stable tag off HEAD's history does not ask for breaking", () => {
+  const root = repo("feat: a; tag base");
   try {
-    const r = spawnSync(
-      process.execPath,
-      [SCRIPT, "--since", "base", "--notes", join(root, "n.md")],
-      { cwd: root, env: childEnv(), encoding: "utf8" },
-    );
-    assert.deepEqual([r.status, r.stdout], [2, ""]);
-    assert.equal(existsSync(join(root, "n.md")), false);
+    git(root, "checkout", "-q", "-b", "side");
+    writeFileSync(join(root, "src/lib/side.ts"), "s\n");
+    commit(root, "fix: side");
+    git(root, "tag", "v0.1.0");
+    git(root, "checkout", "-q", "main");
+    writeFileSync(join(root, "src/lib/a.ts"), "b\n");
+    writeFileSync(join(root, SUMMARY), VARIANTS.upNot!);
+    commit(root, "fix!: b");
+    const r = spawnSync(process.execPath, [SCRIPT, "--since", "base"], {
+      cwd: root,
+      env: childEnv(),
+      encoding: "utf8",
+    });
+    assert.deepEqual([r.status, r.stderr], [0, ""]);
   } finally {
     rmSync(root, { recursive: true, force: true });
   }

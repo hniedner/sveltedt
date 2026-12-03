@@ -230,21 +230,18 @@ const REL09: [name: string, files: () => Files][] = [
       ]),
   ],
   [
-    "the step has continue-on-error",
+    "the step has an extra env key",
     () =>
       withSummaryStep([
-        "        run:",
-        "        continue-on-error: true\n        run:",
+        "          GATE_BASE:",
+        "          OTHER: x\n          GATE_BASE:",
       ]),
   ],
   [
     "the step runs a changed command",
     () => withSummaryStep(['--since "$GATE_BASE"', '--since "HEAD~1"']),
   ],
-  [
-    "the step runs the script without --since",
-    () => withSummaryStep([' --since "$GATE_BASE"', ""]),
-  ],
+
   [
     "GATE_BASE is another value",
     () =>

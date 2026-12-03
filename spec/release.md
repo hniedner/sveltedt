@@ -474,7 +474,8 @@ the packages of the reviewed allow-list.
 run of a push to `main`, or when started by hand on `main` with the kind `rehearsal` or `release` chosen; it MUST
 release nothing when `main` has moved past that commit, while a release run is open, or while the draft release of
 an earlier commit exists, and an automatic run MUST release nothing while no stable version has a published release.
-A run by hand that releases nothing fails; an automatic one says why and passes.
+A run by hand that releases nothing fails; an automatic one says why and passes, except for a summary finding
+(REL-09).
 - Examples: a merge to `main` before the first release tags nothing; the owner starts the rehearsal by hand with
   the kind `rehearsal` and gets `v0.1.0-rehearsal.0`; a run started on another branch, or with no kind, fails before
   any tag; two merges a minute apart: the first run finds `main` moved and stops, the second releases both; a merge
@@ -489,8 +490,8 @@ A run by hand that releases nothing fails; an automatic one says why and passes.
 commit's history, by this table; a commit that changes no shipped file (a `package.json` change counts only when it
 changes a field other than `scripts`, `devDependencies`, `packageManager` and `prettier`), or whose header is none
 of `feat`, `fix` and `perf` and marks no breaking change, releases nothing; the release notes list the released
-headers under Added, Changed (a breaking change of another type), Fixed and Performance. A published stable
-release whose tag is not on the commit's history, or a shallow clone, cannot be checked.
+headers under Added, Changed (a breaking change of another type), Fixed and Performance, after the summary (REL-09).
+A published stable release whose tag is not on the commit's history, or a shallow clone, cannot be checked.
 - Examples (the test builds each history in a scratch repository):
 
   | Base | Commits since it | Next version |

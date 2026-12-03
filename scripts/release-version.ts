@@ -23,6 +23,8 @@ const UNPACKED = ["scripts", "devDependencies", "packageManager", "prettier"];
 const HEADER = /^(\w+)(?:\(([^)]*)\))?(!)?: (.+)$/;
 // The written summary the notes open with (REL-09); not a shipped file, so changing it releases nothing
 const SUMMARY = "docs/release-summary.md";
+// A denial of a breaking change: "not breaking", "not a breaking change", "non-breaking", "no breaking changes"
+const NOT_BREAKING = /\b(?:not|non|no)(?:[- ]a)?[- ]breaking\b/i;
 const SECTIONS = ["What changed for adopters", "Upgrade impact", "Security"];
 const GROUPS = [
   ["feat", "Added"],
@@ -240,11 +242,10 @@ function summaryFinding(
   from: string | null,
   released: boolean,
 ): string | null {
-  const at = spawnSync("git", ["show", `HEAD:${SUMMARY}`], {
-    encoding: "utf8",
-  });
-  if (at.status !== 0) return `${SUMMARY} is missing`;
-  const parts = at.stdout.split(/^## /m);
+  // git failing throws (could not check); only a file absent from HEAD is the finding
+  if (git("ls-tree", "--name-only", "HEAD", "--", SUMMARY).trim() === "")
+    return `${SUMMARY} is missing`;
+  const parts = git("show", `HEAD:${SUMMARY}`).split(/^## /m);
   const heads = parts.slice(1).map((p) => p.split("\n")[0].trim());
   if (parts[0].trim() !== "" || heads.join("|") !== SECTIONS.join("|"))
     return `${SUMMARY} must hold exactly the sections ${SECTIONS.map((x) => `"## ${x}"`).join(", ")}, in that order, not ${heads.map((x) => `"## ${x}"`).join(", ") || "none"}${parts[0].trim() ? " after other text" : ""}`;
@@ -261,7 +262,7 @@ function summaryFinding(
   if (
     released &&
     r.breaking &&
-    (!/breaking/i.test(body(1)) || /not breaking/i.test(body(1)))
+    (!/breaking/i.test(body(1)) || NOT_BREAKING.test(body(1)))
   )
     return `${SUMMARY}: a released commit is breaking, and the Upgrade impact section does not say so`;
   if (from !== null) {
@@ -282,18 +283,43 @@ function summaryFinding(
 const releases = (r: Released): boolean =>
   [...r.lines.values()].some((l) => l.length > 0);
 
-/** The pull request check: the shipped commits of <rev>..HEAD that release need a summary rewritten in that range. */
+/**
+ * The pull request check: the shipped commits of <rev>..HEAD that release need a summary rewritten in that range. A
+ * shipped commit without a conventional header releases nothing here; commitlint fails it over the same range in the
+ * same job. Prints what it read.
+ */
 function checkRange(rev: string): number {
   notShallow();
-  git("rev-parse", "--verify", "--quiet", `${rev}^{commit}`);
-  const r = released(shipped(`${rev}..HEAD`));
-  if (!releases(r)) return 0;
+  const known = spawnSync("git", [
+    "rev-parse",
+    "--verify",
+    "--quiet",
+    `${rev}^{commit}`,
+  ]);
+  if (known.status !== 0)
+    throw new Error(
+      `${rev} is not a commit of this clone (an all-zero "before" is a branch's first push; a force push drops the old tip)`,
+    );
+  const count = git("rev-list", "--count", `${rev}..HEAD`).trim();
+  const commits = shipped(`${rev}..HEAD`);
+  const r = released(commits);
+  if (!releases(r)) {
+    console.log(
+      `PASS release-summary: ${count} commit(s) in ${rev}..HEAD, ${commits.length} change a shipped file, none releases`,
+    );
+    return 0;
+  }
   // A stable version tagged on HEAD's history: a breaking change breaks it (REL-09)
   const stable = lines(git("tag", "--merged", "HEAD", "--list", "v*")).some(
     (t) => STABLE.test(t),
   );
   const finding = summaryFinding(r, rev, stable);
-  if (finding === null) return 0;
+  if (finding === null) {
+    console.log(
+      `PASS release-summary: ${count} commit(s) in ${rev}..HEAD release, and ${SUMMARY} is rewritten in them`,
+    );
+    return 0;
+  }
   console.error(`finding: ${finding}`);
   return 1;
 }
