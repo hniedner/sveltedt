@@ -6,6 +6,7 @@ import {
   cpSync,
   existsSync,
   mkdtempSync,
+  readdirSync,
   readFileSync,
   rmSync,
   symlinkSync,
@@ -81,41 +82,46 @@ for (const k of CANARIES)
     assert.equal(found(k.plant(GOOD), k.id).length > 0, k.found);
   });
 
-// REL-08 of spec/release.md, over the same packed manifest
+// REL-08 of spec/release.md, over the same packed manifest: each row's findings, by the field they name
 const REPO_URL = "git+https://github.com/hniedner/sveltedt.git";
-for (const [row, change, isFound] of [
-  [
-    "the repository as an object with the exact URL",
-    { repository: { type: "git", url: REPO_URL } },
-    false,
-  ],
-  ["no repository", { repository: undefined }, true],
-  ["the repository as a string", { repository: REPO_URL }, true],
+const url = (u: unknown) => ({ repository: { type: "git", url: u } });
+for (const [row, change, causes] of [
+  ["the repository as an object with the exact URL", url(REPO_URL), []],
+  ["no repository", { repository: undefined }, ["repository"]],
+  ["repository null", { repository: null }, ["repository"]],
+  ["the repository as a string", { repository: REPO_URL }, ["repository"]],
   [
     "the URL in other case",
-    {
-      repository: {
-        type: "git",
-        url: REPO_URL.replace("hniedner", "HNiedner"),
-      },
-    },
-    true,
+    url(REPO_URL.replace("hniedner", "HNiedner")),
+    ["repository"],
   ],
+  ["the URL without git+", url(REPO_URL.slice(4)), ["repository"]],
+  ["the URL without .git", url(REPO_URL.slice(0, -4)), ["repository"]],
   [
-    "the URL without git+",
-    { repository: { type: "git", url: REPO_URL.slice(4) } },
-    true,
+    "an ssh URL",
+    url("git+ssh://git@github.com/hniedner/sveltedt.git"),
+    ["repository"],
   ],
-  ['"private": true', { private: true }, true],
-  ['"private": false', { private: false }, true],
-] as [string, object, boolean][])
-  test(`REL-08: ${row} is ${isFound ? "a finding" : "not a finding"}`, () => {
+  ["no URL", url(undefined), ["repository"]],
+  ['"private": true', { private: true }, ["private"]],
+  ['"private": false', { private: false }, ["private"]],
+  [
+    '"private": null and no repository',
+    { private: null, repository: undefined },
+    ["repository", "private"],
+  ],
+] as [string, object, string[]][])
+  test(`REL-08: ${row} gives ${causes.length ? causes.join(" and ") + " findings" : "no finding"}`, () => {
     const m = {
       ...JSON.parse(GOOD.get("package.json")?.toString() ?? "{}"),
       ...change,
     } as object;
     const c = new Map(GOOD).set("package.json", Buffer.from(JSON.stringify(m)));
-    assert.equal(found(c, "REL-08").length > 0, isFound);
+    const got = found(c, "REL-08");
+    assert.equal(got.length, causes.length, got.join("\n"));
+    causes.forEach((cause, i) =>
+      assert.match(got[i], new RegExp(`^"?${cause}`)),
+    );
   });
 
 test("PKG-01: the finding names the condition and the path", () => {
@@ -563,14 +569,24 @@ test("a pnpm that makes no tarball is could not check", () => {
     delete process.env.PNPM_BIN;
   }
 });
-test("the script builds, packs and reads the real package, and passes", () => {
-  const r = spawnSync(
-    process.execPath,
-    [join(HERE, "check-package.ts"), "--root", join(HERE, "..")],
-    { encoding: "utf8" },
-  );
-  assert.equal(r.status, 0, r.stdout);
-  assert.match(r.stdout, /^PASS check-package: /m);
+test("the script builds, packs and reads the real package, passes, and keeps that tarball where PACKAGE_KEEP_DIR says", () => {
+  // The release build publishes the kept tarball, so what is published is what was checked (REL-04)
+  const keep = mkdtempSync(join(tmpdir(), "package-keep-"));
+  try {
+    const r = spawnSync(
+      process.execPath,
+      [join(HERE, "check-package.ts"), "--root", join(HERE, "..")],
+      { encoding: "utf8", env: { ...process.env, PACKAGE_KEEP_DIR: keep } },
+    );
+    assert.equal(r.status, 0, r.stdout);
+    assert.match(r.stdout, /^PASS check-package: /m);
+    assert.deepEqual(
+      readdirSync(keep).filter((f) => f.endsWith(".tgz")).length,
+      1,
+    );
+  } finally {
+    rmSync(keep, { recursive: true, force: true });
+  }
 });
 test("a root that cannot build is could not check, exit 3", () => {
   const root = mkdtempSync(join(tmpdir(), "package-test-"));

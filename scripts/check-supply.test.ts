@@ -214,6 +214,7 @@ test("SUP-03: the row table holds the statement's rows and results", () => {
     ["SUP-03", "contents: write in ci.yml static", true],
     ["SUP-03", "id-token: write in the tag job", true],
     ["SUP-03", "contents: write in the publish job", true],
+    ["SUP-03", "contents: write in a release.yml job named tag", true],
     ["SUP-03", "pages: write in the publish job", true],
     ["SUP-03", "issues: write in the mutation job", true],
     ["SUP-03", "packages: write in ci.yml static", true],
