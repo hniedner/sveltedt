@@ -146,9 +146,13 @@ async function drawn(page: Page, state: string): Promise<void> {
   }
 }
 
-// The page mounted `ready` with 25 rows, nothing loading, and drawn so
-async function openReady(page: Page, path = "/slow.html"): Promise<void> {
-  await open(page, `${path}?status=ready`);
+// The page mounted `ready` with 25 rows, nothing loading, and drawn so; `more` adds to its query
+async function openReady(
+  page: Page,
+  path = "/slow.html",
+  more = "",
+): Promise<void> {
+  await open(page, `${path}?status=ready${more}`);
   await set(page, { rows: rows25 });
   await drawn(page, "ready");
   await expect(table(page)).toHaveAttribute("aria-busy", "false");
@@ -490,6 +494,157 @@ test.describe("STATE-15", () => {
     expect(notice).toBeGreaterThan(0);
     const after = await boxes(page);
     expect(after.region[1] - first.region[1]).toBeCloseTo(notice, 1);
+  });
+});
+
+// @spec("STATE-16")
+test.describe("STATE-16", () => {
+  test("keeps the indicator, the still-loading text and Cancel off the region and the controls, in the viewport: 30 columns in 600 px, busy, region scrolled to its right end, at 6000 ms", async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width: 600, height: 720 });
+    await openReady(page, "/slow.html", "&cols=30");
+    await setBusy(page, true);
+    // The region scrolled to its right end, and it did scroll: the table is wider than the region
+    const scroll = await page
+      .getByRole("region", { name: "Orders table" })
+      .evaluate((region) => {
+        region.scrollLeft = region.scrollWidth;
+        return {
+          left: region.scrollLeft,
+          end: region.scrollWidth - region.clientWidth,
+        };
+      });
+    expect(
+      scroll.left,
+      "could not check: the region does not scroll",
+    ).toBeGreaterThan(0);
+    expect(scroll.left).toBeGreaterThanOrEqual(scroll.end - 1);
+    await page.clock.runFor(6000);
+    await expect(indicator(page)).toHaveCount(1);
+    await expect(page.getByRole("status")).toContainText("Still loading");
+    await expect(named(page, "Cancel")).toBeVisible();
+    // Playwright's clock does not move the document timeline (see `seek`): the indicator's 5 s of motion, which end at
+    // 6000 ms, are ended here, so its box is the full one it rests at
+    await indicator(page).evaluate((bar) => {
+      for (const animation of bar.getAnimations()) animation.finish();
+    });
+    // For each of the three, its box and the boxes of its descendants, text included, as [left, top, right, bottom];
+    // and the boxes of the region, "All orders" and "Export"
+    const read = await page.evaluate(() => {
+      const edges = (box: DOMRect) => [
+        box.left,
+        box.top,
+        box.right,
+        box.bottom,
+      ];
+      const own = (el: Element | null | undefined) => {
+        if (!el) throw new Error("an element of the page is missing");
+        const walker = document.createTreeWalker(el, NodeFilter.SHOW_ALL);
+        const all: number[][] = [];
+        for (let node: Node | null = el; node; node = walker.nextNode()) {
+          const range = document.createRange();
+          range.selectNodeContents(node);
+          all.push(
+            edges(
+              node instanceof Element
+                ? node.getBoundingClientRect()
+                : range.getBoundingClientRect(),
+            ),
+          );
+        }
+        return all;
+      };
+      const status = document.querySelector('[role="status"]');
+      const span = Array.from(status?.querySelectorAll("span") ?? []).find(
+        (el) => el.textContent.includes("Still loading"),
+      );
+      const buttons = Array.from(document.querySelectorAll("button"));
+      const button = (name: string) =>
+        buttons.find((b) => b.textContent.trim() === name);
+      const link = Array.from(document.querySelectorAll("a")).find(
+        (a) => a.textContent.trim() === "All orders",
+      );
+      const box = (el: Element | null | undefined) => {
+        if (!el) throw new Error("an element of the page is missing");
+        return edges(el.getBoundingClientRect());
+      };
+      return {
+        moving: {
+          indicator: own(document.querySelector("[data-sdt-progress]")),
+          "still-loading text": own(span),
+          Cancel: own(button("Cancel")),
+        },
+        fixed: {
+          region: box(document.querySelector('[role="region"]')),
+          "All orders": box(link),
+          Export: box(button("Export")),
+        },
+        width: document.documentElement.clientWidth,
+      };
+    });
+    const meets = (a: number[], b: number[]) =>
+      a[0] < b[2] && b[0] < a[2] && a[1] < b[3] && b[1] < a[3];
+    for (const [name, boxes] of Object.entries(read.moving)) {
+      expect(boxes[0][2] - boxes[0][0], `${name} has no width`).toBeGreaterThan(
+        1,
+      );
+      for (const one of boxes) {
+        for (const [other, fixed] of Object.entries(read.fixed))
+          expect(meets(one, fixed), `${name} overlaps ${other}`).toBe(false);
+        expect(
+          one[0],
+          `${name} starts left of the viewport`,
+        ).toBeGreaterThanOrEqual(0);
+        expect(
+          one[2],
+          `${name} ends right of the viewport`,
+        ).toBeLessThanOrEqual(read.width);
+      }
+    }
+  });
+});
+
+// @spec("FOOT-03")
+test.describe("FOOT-03", () => {
+  test("leaves the window where it was through the indicator, the still-loading text with Cancel, stopped and failed with Try again", async ({
+    page,
+  }) => {
+    await open(page);
+    await scrollPast(page);
+    const where = () => page.evaluate(() => [scrollX, scrollY]);
+    const first = await where();
+    // Each step with what shows it happened
+    const steps: [string, () => Promise<void>][] = [
+      [
+        "the indicator",
+        async () => {
+          await page.clock.runFor(1000);
+          await expect(indicator(page)).toHaveCount(1);
+        },
+      ],
+      [
+        "the still-loading text with Cancel",
+        async () => {
+          await page.clock.runFor(5000);
+          await expect(page.getByRole("status")).toContainText("Still loading");
+          await expect(named(page, "Cancel")).toHaveCount(1);
+        },
+      ],
+      ...["stopped", "failed"].map((status): [string, () => Promise<void>] => [
+        `${status} with Try again`,
+        async () => {
+          await set(page, { status });
+          await drawn(page, status);
+          await expect(named(page, "Try again")).toHaveCount(1);
+        },
+      ]),
+    ];
+    for (const [step, took] of steps) {
+      await took();
+      await afterFrames(page);
+      expect(await where(), `after ${step}`).toEqual(first);
+    }
   });
 });
 
