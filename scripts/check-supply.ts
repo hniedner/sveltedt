@@ -108,8 +108,8 @@ function imageProblem(image: unknown): string | null {
     : `image "${image}" is not pinned by a sha256 digest`;
 }
 
-type Map_ = Record<string, unknown>;
-const isMap = (x: unknown): x is Map_ =>
+export type Map_ = Record<string, unknown>;
+export const isMap = (x: unknown): x is Map_ =>
   typeof x === "object" && x !== null && !Array.isArray(x);
 
 // SUP-03's table: the workflow file and job id where each write scope is allowed
@@ -224,7 +224,7 @@ function manifest(text: string | undefined): Manifest {
 const QUOTE = /["'`\\]/;
 
 /** The package-manager commands of shell text, each as its words from the package-manager name on. */
-function commands(text: string): string[][] {
+export function commands(text: string): string[][] {
   // a trailing \ continues a line, but not one that ends in a comment (the shell ends a comment at the newline). A #
   // that starts a word ends the line only when no quote or backslash came before it in the text outside a comment: a
   // quote may still be open or a space escaped, so the rest is kept (fail closed).
@@ -702,7 +702,7 @@ const hasMergeKey = (x: unknown): boolean =>
     : isMap(x) && ("<<" in x || Object.values(x).some((v) => hasMergeKey(v)));
 
 /** One file as a single YAML 1.2 document with unique keys and no merge key, or why it cannot be read so. */
-function parse(
+export function parse(
   text: string,
 ): { doc: unknown; document: Document } | { why: string } {
   const docs = parseAllDocuments(text, { uniqueKeys: true });
@@ -1399,7 +1399,24 @@ const label = (f: Finding) => ({
   message: `${f.file}: ${f.message}`,
 });
 
-export function check(root: string, rows: Row<Files>[] = ROWS): Result {
+/** What a scan of the files read gives: its findings, the files it could not read, why it read nothing, its summary. */
+export interface Scan {
+  findings: Finding[];
+  unreadable: string[];
+  empty?: string;
+  summary: string;
+}
+/**
+ * The shared frame of check-supply and check-release: reads the tracked files `isRead` names, scans them, and runs
+ * `rows`, each planted in a copy. Could not check first (an unreadable file, nothing read, a planting the scan cannot
+ * read, a row that misses its stated result), then a finding of the real files.
+ */
+export function scanRepo(
+  root: string,
+  isRead: (file: string) => boolean,
+  scan: (files: Files) => Scan,
+  rows: Row<Files>[],
+): Result {
   const ls = spawnSync("git", ["-C", root, "ls-files", "-z"], {
     encoding: "utf8",
     env: childEnv(),
@@ -1407,21 +1424,13 @@ export function check(root: string, rows: Row<Files>[] = ROWS): Result {
   if (ls.status !== 0) return result(CANNOT, `${root}: git ls-files failed`);
   const files: Files = new Map();
   const missing: string[] = [];
-  for (const f of ls.stdout
-    .split("\0")
-    .filter(
-      (f) =>
-        isRead(f) ||
-        isSettingsFile(f) ||
-        f === DEPENDABOT ||
-        f === DEPENDABOT_YAML,
-    ))
+  for (const f of ls.stdout.split("\0").filter(isRead))
     try {
       files.set(f, readFileSync(join(root, f), "utf8"));
     } catch (e) {
       missing.push(`${f}: ${(e as Error).message}`);
     }
-  const { read, workflows, findings, unreadable } = analyse(files);
+  const { findings, unreadable, empty, summary } = scan(files);
   unreadable.unshift(...missing);
   if (unreadable.length)
     return result(
@@ -1429,7 +1438,7 @@ export function check(root: string, rows: Row<Files>[] = ROWS): Result {
       `${unreadable.length} file(s) could not be read`,
       unreadable,
     );
-  if (!workflows) return result(CANNOT, "0 workflow(s) read");
+  if (empty) return result(CANNOT, empty);
   if (findings.length)
     return result(
       FINDING,
@@ -1438,11 +1447,9 @@ export function check(root: string, rows: Row<Files>[] = ROWS): Result {
     );
   // a planting the scan cannot read would let a row that must pass pass unread
   const missed = rows
-    .filter((r) => analyse(r.plant(files)).unreadable.length)
+    .filter((r) => scan(r.plant(files)).unreadable.length)
     .map((r) => `${r.id} row "${r.row}": its planting could not be read`);
-  missed.push(
-    ...missedRows(files, rows, (f) => analyse(f).findings.map(label)),
-  );
+  missed.push(...missedRows(files, rows, (f) => scan(f).findings.map(label)));
   if (missed.length)
     return result(
       CANNOT,
@@ -1451,7 +1458,27 @@ export function check(root: string, rows: Row<Files>[] = ROWS): Result {
     );
   return result(
     PASS,
-    `${read} file(s) read, ${workflows} of them workflows; ${rows.length} canary row(s) gave their stated result`,
+    `${summary}; ${rows.length} canary row(s) gave their stated result`,
+  );
+}
+
+export function check(root: string, rows: Row<Files>[] = ROWS): Result {
+  return scanRepo(
+    root,
+    (f) =>
+      isRead(f) ||
+      isSettingsFile(f) ||
+      f === DEPENDABOT ||
+      f === DEPENDABOT_YAML,
+    (files) => {
+      const a = analyse(files);
+      return {
+        ...a,
+        empty: a.workflows ? undefined : "0 workflow(s) read",
+        summary: `${a.read} file(s) read, ${a.workflows} of them workflows`,
+      };
+    },
+    rows,
   );
 }
 
