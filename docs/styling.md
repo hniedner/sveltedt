@@ -3,6 +3,26 @@
 SvelteDT ships one stylesheet, `@hniedner/sveltedt/styles.css`. It reads the tokens below and works without any of them:
 each has a fallback.
 
+## Import
+
+In an application without Tailwind, import the stylesheet once, for example in the root layout:
+
+```js
+import "@hniedner/sveltedt/styles.css";
+```
+
+Import it after any framework or reset and before your own rules: a single-class rule of yours then ties with the
+stylesheet's and wins by coming later, and a rule of a class and an element wins in any order (see "Classes").
+
+In a Tailwind 4 application, import it into the components layer of your main CSS file, after Tailwind:
+
+```css
+@import "tailwindcss";
+@import "@hniedner/sveltedt/styles.css" layer(components);
+```
+
+Inside that layer the stylesheet loses to Tailwind's utilities and to any unlayered CSS, yours or a third party's.
+
 ## Tokens
 
 Set a token on any ancestor of the table and the pager (or on `:root`) to change what it paints.
@@ -13,11 +33,24 @@ Set a token on any ancestor of the table and the pager (or on `:root`) to change
 | `--sdt-progress`       | the progress indicator's bar                                                           | `CanvasText` |
 | `--sdt-control-border` | the border of the buttons and fields of the table and the pager (not the sort buttons) | `CanvasText` |
 
-The progress bar's default is the system text colour (`CanvasText`); a brand colour set on `--sdt-progress` should keep
-3:1 against the background (WCAG 1.4.11), as should one set on `--sdt-control-border`.
+Each fallback is a CSS system colour, which takes the page's `color-scheme` (set `color-scheme: light dark` to follow
+the user's light or dark preference) and the user's forced-colours palette, so the table is readable with no token
+set. The progress bar's default is the system text colour (`CanvasText`).
 
 The region's focus indicator is the browser's own focus ring: it has no token, and an application rule that removes
 outlines removes it.
+
+## Token pairs
+
+A colour you set on a token should keep at least this contrast ratio against its background (WCAG 1.4.11):
+
+| Foreground role                                                                               | Foreground token       | Background role | Background token | Ratio |
+| --------------------------------------------------------------------------------------------- | ---------------------- | --------------- | ---------------- | ----- |
+| the progress indicator                                                                        | `--sdt-progress`       | the surface     | none             | 3     |
+| the border of a button or a field (not the sort buttons), "Cancel" and "Try again" among them | `--sdt-control-border` | the surface     | none             | 3     |
+
+The table paints no background of its own: the surface is your page's background (`Canvas` unless you set one), so
+check each pair against it.
 
 ## Example token set
 

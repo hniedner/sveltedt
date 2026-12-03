@@ -12,6 +12,8 @@ import {
   CANARIES,
   check,
   CANARY_SPECS,
+  GUIDE_CANARIES,
+  guideTables,
   LAYOUT_CANARIES,
   layout,
   TOKEN_CANARIES,
@@ -192,6 +194,13 @@ for (const c of TOKEN_CANARIES)
         c.expect === "pass" ? [] : [{ id: "THEME-02", message: c.expect }],
       );
   });
+for (const c of GUIDE_CANARIES)
+  test(`THEME-47 row: ${c.row}`, () => {
+    assert.deepEqual(
+      guideTables(c.guide),
+      c.expect.map((message) => ({ id: "THEME-47", message })),
+    );
+  });
 test("THEME-02: the names a stylesheet reads are collected from every var(), once each, fallbacks included", () => {
   assert.deepEqual(
     analyse(
@@ -239,8 +248,9 @@ const SPEC_TEXT = `# Spec
 - Reason: r.
 - Layer: static check.
 `;
-const GUIDE =
-  "## Tokens\n\n| Token | Paints | Fallback |\n|---|---|---|\n| `--sdt-border` | x | `GrayText` |\n";
+const PAIRS =
+  "## Token pairs\n\n| Foreground role | Foreground token | Background role | Background token | Ratio |\n|---|---|---|---|---|\n| a | `--sdt-border` | b | none | 3 |\n";
+const GUIDE = `## Tokens\n\n| Token | Paints | Fallback |\n|---|---|---|\n| \`--sdt-border\` | x | \`GrayText\` |\n\n${PAIRS}`;
 const GOOD_SHEET =
   '/* @spec("THEME-10") */\n.sdt-x { border-color: var(--sdt-border, GrayText) }\n';
 const tmp = mkdtempSync(join(tmpdir(), "check-stylesheet-"));
@@ -298,6 +308,24 @@ test("the step exits 3 when the token table cannot be read", () => {
   const r = run(fixture(files));
   assert.equal(r.status, 3, r.out);
   assert.match(r.out, /COULD NOT CHECK check-stylesheet: .*docs\/styling\.md/);
+});
+test("THEME-47: a guide without the token-pair table is a finding of the step", () => {
+  const r = check(
+    fixture({ ...GOOD, "docs/styling.md": GUIDE.replace(PAIRS, "") }),
+  );
+  assert.equal(r.code, 1, r.summary);
+  assert.match(
+    r.details.join("\n"),
+    /THEME-47 docs\/styling\.md: no table under the heading ## Token pairs/,
+  );
+});
+test("THEME-47: a guide without the token table is a finding of the step, not could-not-check", () => {
+  const r = check(fixture({ ...GOOD, "docs/styling.md": PAIRS }));
+  assert.equal(r.code, 1, r.summary);
+  assert.match(
+    r.details.join("\n"),
+    /THEME-47 docs\/styling\.md: no table under the heading ## Tokens/,
+  );
 });
 test("THEME-34: a token table name the dark set leaves out is a finding of the step", () => {
   const r = check(
