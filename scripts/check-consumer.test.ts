@@ -16,12 +16,14 @@ import {
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { HERE, isResult } from "./gate-step.ts";
-import { PASS } from "./pinned.ts";
+import { CANNOT, PASS } from "./pinned.ts";
 import {
   analyse,
   check,
   plantRows,
   CANARIES,
+  clientFiles,
+  faultTexts,
   floorOf,
   parsePeerReport,
   parseTypeReport,
@@ -99,6 +101,20 @@ const GOOD: State = {
     },
   },
   floor: { peer: "^5.57.1", installed: "5.57.1" },
+  client: {
+    files: new Map([
+      [
+        "_app/immutable/chunks/a.js",
+        'const c="captionEmpty";const f=e=>`SvelteDT: ${e}`;',
+      ],
+      ["_app/immutable/chunks/b.js", "const l='limitInvalid';"],
+    ]),
+    texts: new Map([
+      ["captionEmpty", "Table caption must not be empty."],
+      ["limitInvalid", "The page size is not a valid number."],
+    ]),
+    unread: [],
+  },
 };
 const found = (s: State, id: string): string[] =>
   analyse(s)
@@ -558,4 +574,93 @@ test("the script installs the real packed package into a copy of the real consum
   );
   assert.equal(r.status, 0, r.stdout);
   assert.match(r.stdout, /^PASS check-consumer: /m);
+});
+
+test("CON-14: the texts are read from faultLine in src/lib/faults.ts, every one of them", () => {
+  const { texts, unread } = faultTexts(
+    readFileSync(new URL("../src/lib/faults.ts", import.meta.url), "utf8"),
+  );
+  assert.deepEqual(unread, []);
+  assert.equal(texts.get("captionEmpty"), "Table caption must not be empty.");
+  assert.equal(
+    texts.get("limitInvalid"),
+    "The page size is not a valid number.",
+  );
+  assert.ok(texts.size >= 30, `only ${texts.size} texts read`);
+});
+
+test("CON-14: a texts entry the search could miss is unread, and only faultLine's texts count", () => {
+  const read = faultTexts(`
+    const texts = { other: "Not a fault text." };
+    function faultLine(code) {
+      const texts = {
+        plain: "A plain text.",
+        wrapped: ("A wrapped text." as string),
+        "quoted-key": "A text.",
+        joined: "A " + "text.",
+        templated: \`A \${code}.\`,
+        curly: "A column’s text.",
+        quote: 'A "quoted" text.',
+      } satisfies Record<string, string>;
+      return texts[code];
+    }`);
+  assert.deepEqual(
+    [...read.texts],
+    [
+      ["plain", "A plain text."],
+      ["wrapped", "A wrapped text."],
+    ],
+  );
+  assert.equal(read.unread.length, 5);
+  assert.deepEqual(faultTexts("const texts = { a: 'x' };"), {
+    texts: new Map(),
+    unread: [],
+  });
+});
+
+test("CON-14: the client files are every .js file under the folder, nested ones included", () => {
+  const dir = mkdtempSync(join(tmpdir(), "con14-client-"));
+  try {
+    mkdirSync(join(dir, "_app", "immutable", "chunks"), { recursive: true });
+    writeFileSync(join(dir, "_app", "immutable", "chunks", "x.js"), "x");
+    writeFileSync(join(dir, "_app", "immutable", "chunks", "x.js.gz"), "x");
+    writeFileSync(join(dir, "csp-listener.js"), "y");
+    writeFileSync(join(dir, "manifest.json"), "{}");
+    assert.deepEqual(
+      [...clientFiles(dir).keys()].sort(),
+      [join("_app", "immutable", "chunks", "x.js"), "csp-listener.js"].sort(),
+    );
+    assert.equal(clientFiles(join(dir, "none")).size, 0);
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+test("CON-14: each finding names the file and the text, or the missing code", () => {
+  const kept: State = {
+    ...GOOD,
+    client: {
+      ...GOOD.client,
+      files: new Map([
+        [
+          "_app/immutable/chunks/a.js",
+          'const c="captionEmpty",t="Table caption must not be empty.";',
+        ],
+      ]),
+    },
+  };
+  assert.deepEqual(found(kept, "CON-14"), [
+    'no file of the client build holds "SvelteDT: "',
+    '_app/immutable/chunks/a.js holds the development text "Table caption must not be empty."',
+    "no file of the client build holds the code limitInvalid",
+  ]);
+});
+
+test("CON-14: no text read, an unread entry or no client file is could not check", () => {
+  for (const client of [
+    { ...GOOD.client, texts: new Map<string, string>() },
+    { ...GOOD.client, unread: ['joined: "A " + "text."'] },
+    { ...GOOD.client, files: new Map<string, string>() },
+  ])
+    assert.equal(verdict({ ...GOOD, client }).code, CANNOT);
 });
