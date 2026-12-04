@@ -1,4 +1,4 @@
-// release-version: REL-02 and REL-09 of spec/release.md. Run in the repository by the tag job:
+// release-version: REL-02, REL-09 and REL-10 of spec/release.md. Run in the repository by the tag job:
 //   node scripts/release-version.ts --notes <file> [--published "<tags>"] [--prerelease <identifier>]
 // `--published` lists the tags of the published GitHub releases. The base is the newest published stable one on
 // HEAD's history; the commits since it that change a shipped file (spec/release.md REL-02) decide the next version.
@@ -6,11 +6,14 @@
 // <file> when there is a release; prints nothing and writes no file when there is none. CI's `static` job runs
 //   node scripts/release-version.ts --since <rev>
 // over a pull request's or push's own commits: when one of <rev>..HEAD would release, the summary must have its shape
-// and differ between <rev> and HEAD (REL-09). Exit codes (docs/engineering/gates.md, G1): 0 done, 1 finding (the
-// summary), 2 usage, 3 could not check (not a git repository, a shallow clone, a published release whose tag is not on
-// HEAD's history, an unknown <rev>, git failed).
+// and differ between <rev> and HEAD (REL-09), and the release list must be for the version that release would get
+// (REL-10). Exit codes (docs/engineering/gates.md, G1): 0 done, 1 finding (the summary or the release list), 2 usage,
+// 3 could not check (not a git repository, a shallow clone, a published release whose tag is not on HEAD's history,
+// an unknown <rev>, git failed, a release list that does not load or has uncommitted changes).
 import { spawnSync } from "node:child_process";
-import { writeFileSync } from "node:fs";
+import { existsSync, writeFileSync } from "node:fs";
+import { join } from "node:path";
+import { pathToFileURL } from "node:url";
 import { parseArgs } from "node:util";
 
 const STABLE = /^v(\d+)\.(\d+)\.(\d+)$/;
@@ -23,6 +26,8 @@ const UNPACKED = ["scripts", "devDependencies", "packageManager", "prettier"];
 const HEADER = /^(\w+)(?:\(([^)]*)\))?(!)?: (.+)$/;
 // The written summary the notes open with (REL-09); not a shipped file, so changing it releases nothing
 const SUMMARY = "docs/release-summary.md";
+// The release list the preview's "New in this release" page is built from (REL-10, spec/site.md section 10)
+const LIST = "site/src/release.ts";
 // A denial of a breaking change: "not breaking", "not a breaking change", "non-breaking", "no breaking changes"
 const NOT_BREAKING = /\b(?:not|non|no)(?:[- ]a)?[- ]breaking\b/i;
 const SECTIONS = ["What changed for adopters", "Upgrade impact", "Security"];
@@ -289,11 +294,58 @@ const releases = (r: Released): boolean =>
   [...r.lines.values()].some((l) => l.length > 0);
 
 /**
- * The pull request check: the shipped commits of <rev>..HEAD that release need a summary rewritten in that range. A
+ * REL-10: the version HEAD's release would get (REL-02 over the shipped commits since the newest stable tag on HEAD's
+ * history, every such tag taken as published), and what is wrong with the release list for it, or null.
+ */
+async function listCheck(): Promise<{
+  version: string;
+  finding: string | null;
+}> {
+  // A tag at HEAD is this release's own, made by an earlier run of the tag job: resumed (REL-02), never the base
+  const atHead = new Set(lines(git("tag", "--points-at", "HEAD")));
+  const { base, commits } = since(
+    lines(git("tag", "--merged", "HEAD", "--list", "v*")).filter(
+      (t) => !atHead.has(t),
+    ),
+  );
+  const version = next(base, released(commits), { published: [] });
+  const root = git("rev-parse", "--show-toplevel").trim();
+  // The list is read from the working tree, as the preview reads it (PREV-02): it must be the commit's
+  if (git("-C", root, "status", "--porcelain", "--", LIST).trim() !== "")
+    throw new Error(
+      `${LIST} has uncommitted changes; the check reads the commit's list`,
+    );
+  const file = join(root, LIST);
+  if (!existsSync(file))
+    return {
+      version,
+      finding: `${LIST} is missing; this range's release would be ${version}`,
+    };
+  let listed: unknown;
+  try {
+    const m = (await import(pathToFileURL(file).href)) as {
+      release?: { version?: unknown } | null;
+    };
+    listed = m.release?.version;
+  } catch (e) {
+    throw new Error(`${LIST} does not load: ${String(e)}`, { cause: e });
+  }
+  if (typeof listed !== "string")
+    throw new Error(`${LIST} exports no release with a version string`);
+  const finding =
+    listed === version
+      ? null
+      : `${LIST} is for ${listed}; this range's release would be ${version}: rewrite the release list for it`;
+  return { version, finding };
+}
+
+/**
+ * The pull request check: the shipped commits of <rev>..HEAD that release need a summary rewritten in that range and a
+ * release list for their version (REL-10). A
  * shipped commit without a conventional header releases nothing here; commitlint fails it over the same range in the
  * same job. Prints what it read.
  */
-function checkRange(rev: string): number {
+async function checkRange(rev: string): Promise<number> {
   notShallow();
   const known = spawnSync("git", [
     "rev-parse",
@@ -319,21 +371,22 @@ function checkRange(rev: string): number {
     (t) => STABLE.test(t),
   );
   const finding = summaryFinding(r, rev, stable);
-  if (finding === null) {
-    console.log(
-      `PASS release-summary: ${count} commit(s) in ${rev}..HEAD release, and ${SUMMARY} is rewritten in them`,
-    );
-    return 0;
+  const list = finding === null ? await listCheck() : null;
+  if (list === null || list.finding !== null) {
+    console.error(`finding: ${finding ?? list?.finding}`);
+    return 1;
   }
-  console.error(`finding: ${finding}`);
-  return 1;
+  console.log(
+    `PASS release-summary: ${count} commit(s) in ${rev}..HEAD release, ${SUMMARY} is rewritten in them, and ${LIST} is for ${list.version}`,
+  );
+  return 0;
 }
 
-function main(argv: string[]): number {
+async function main(argv: string[]): Promise<number> {
   const opts = options(argv);
   if (!opts) return 2;
   try {
-    if (opts.since !== undefined) return checkRange(opts.since);
+    if (opts.since !== undefined) return await checkRange(opts.since);
     const { base, commits } = since(opts.published);
     const r = released(commits);
     if (!releases(r)) return 0;
@@ -361,4 +414,4 @@ function main(argv: string[]): number {
   }
 }
 
-process.exitCode = main(process.argv.slice(2));
+process.exitCode = await main(process.argv.slice(2));
