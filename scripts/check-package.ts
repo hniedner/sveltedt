@@ -332,7 +332,16 @@ export function nodeImport(c: Contents, folder: string): NodeImport {
   );
   writeFileSync(join(folder, "probe.js"), PROBE);
   const r = run(process.execPath, ["probe.js"], folder);
-  return { status: r.status, stdout: r.stdout ?? "", stderr: r.stderr ?? "" };
+  // A run that did not finish says why: a timeout, a signal or a node that could not start
+  const why =
+    r.status === null
+      ? `node did not finish: ${r.error?.message ?? `killed by ${r.signal ?? "a signal"}`}\n`
+      : "";
+  return {
+    status: r.status,
+    stdout: r.stdout ?? "",
+    stderr: why + (r.stderr ?? ""),
+  };
 }
 
 /**
@@ -347,13 +356,13 @@ export function nodeImportFindings(
   if (r.status === null) return undefined;
   const finding = (message: string): Finding[] => [{ id: "PKG-11", message }];
   if (r.status !== 0) {
+    // The thrown error's own line ("Error [ERR_X]: ...", "SyntaxError: ..."), the last one, not a stack frame or path
+    const line = r.stderr
+      .split("\n")
+      .findLast((l) => /^\w*Error\b[^:]*:/.test(l))
+      ?.trim();
     const said =
-      /\bERR_[A-Z_]+\b/.exec(r.stderr)?.[0] ??
-      r.stderr
-        .split("\n")
-        .find((l) => /Error\b/.test(l))
-        ?.trim() ??
-      `exit ${r.status}`;
+      (line && /\bERR_[A-Z_]+\b/.exec(line)?.[0]) ?? line ?? `exit ${r.status}`;
     return finding(`the import failed: ${said}`);
   }
   let out: unknown;
@@ -382,7 +391,7 @@ export function nodeImportFindings(
  * PKG-11 on the real contents, then its two canary rows: the manifest with `./query` under `svelte`, run for real, and
  * the real run read against another folder (an answer resolved outside the folder's own install). Undefined: passed.
  */
-function nodeImportCheck(c: Contents, dir: string): Result | undefined {
+export function nodeImportCheck(c: Contents, dir: string): Result | undefined {
   const runIn = (contents: Contents, name: string) => {
     const folder = join(dir, name);
     mkdirSync(folder);
@@ -415,7 +424,10 @@ function nodeImportCheck(c: Contents, dir: string): Result | undefined {
     )
       ? ""
       : "PKG-11 ./query under svelte: ERR_PACKAGE_PATH_NOT_EXPORTED not found",
-    nodeImportFindings(real.r, join(dir, "elsewhere"))?.length
+    // The real answer read against another real folder: an install that resolved elsewhere
+    nodeImportFindings(real.r, svelte.folder)?.some((f) =>
+      f.message.startsWith("resolved to "),
+    )
       ? ""
       : "PKG-11 the answer read as resolved outside the folder: not found",
   ].filter(Boolean);

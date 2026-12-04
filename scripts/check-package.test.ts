@@ -5,6 +5,7 @@ import { spawnSync } from "node:child_process";
 import {
   cpSync,
   existsSync,
+  mkdirSync,
   mkdtempSync,
   readdirSync,
   readFileSync,
@@ -25,6 +26,7 @@ import {
   check,
   missedCanaries,
   nodeImport,
+  nodeImportCheck,
   nodeImportFindings,
   planted,
   publintProblems,
@@ -351,75 +353,58 @@ test("PKG-06: a condition besides types and svelte, an absent set and a file the
     ["dist/connection/missing.js is not in the tarball"],
   );
 });
-// PKG-09 and PKG-10: each row of the statement's table, run as a canary planted in a copy of the good manifest
-for (const [id, subpath, files] of [
-  [
-    "PKG-09",
-    "./local",
-    { types: "index.d.ts", other: "svelte", file: "index.js" },
-  ],
-  [
-    "PKG-10",
-    "./query",
-    { types: "query.d.ts", other: "default", file: "query.js" },
-  ],
-] as const) {
-  const other = id === "PKG-09" ? "default" : "svelte";
-  const planted = (value: unknown): Contents =>
-    new Map(GOOD).set(
-      "package.json",
-      Buffer.from(
-        JSON.stringify({
-          exports: {
-            ...MANIFEST.exports,
-            [subpath]: value,
-          },
-        }),
-      ),
-    );
-  const path = (name: string) => `./dist/local/${name}`;
-  const wanted = files.other;
-  test(`${id}: the real manifest's ${subpath} passes`, () => {
-    assert.deepEqual(found(GOOD, id), []);
-  });
-  test(`${id}: ${subpath} absent is a finding`, () => {
-    assert.ok(found(planted(undefined), id).length > 0);
-  });
-  test(`${id}: ${other} in place of ${wanted} is a finding`, () => {
-    assert.ok(
-      found(
-        planted({ types: path(files.types), [other]: path(files.file) }),
-        id,
-      ).length > 0,
-    );
-  });
-  test(`${id}: the types of another file, which the tarball holds, are a finding`, () => {
-    const another =
-      id === "PKG-09" ? "./dist/connection/index.d.ts" : path("index.d.ts");
-    assert.ok(
-      found(planted({ types: another, [wanted]: path(files.file) }), id)
-        .length > 0,
-    );
-  });
-  test(`${id}: an extra condition and a file the tarball lacks are findings`, () => {
-    assert.ok(
-      found(
-        planted({
-          types: path(files.types),
-          [wanted]: path(files.file),
-          import: path(files.file),
-        }),
-        id,
-      ).length > 0,
-    );
-    assert.ok(
-      found(
-        planted({ types: path("missing.d.ts"), [wanted]: path("missing.js") }),
-        id,
-      ).length > 0,
-    );
-  });
-}
+// PKG-09 and PKG-10: the rows of each table run as canaries (above); these pin what only the pairing finds, by its
+// message, and that a broken set of conditions is reported as such before any pairing is read
+const withPath = (subpath: string, value: unknown): Contents =>
+  new Map(GOOD).set(
+    "package.json",
+    Buffer.from(
+      JSON.stringify({ exports: { ...MANIFEST.exports, [subpath]: value } }),
+    ),
+  );
+test("PKG-09: ./local's types naming another file the tarball holds is one finding that names both files", () => {
+  assert.deepEqual(
+    found(
+      withPath("./local", {
+        types: "./dist/connection/index.d.ts",
+        svelte: "./dist/local/index.js",
+      }),
+      "PKG-09",
+    ),
+    [
+      "types is ./dist/connection/index.d.ts, not ./dist/local/index.d.ts, the declarations of ./dist/local/index.js",
+    ],
+  );
+});
+test("PKG-10: ./query's types naming the wrapper's declarations is one finding that names both files", () => {
+  assert.deepEqual(
+    found(
+      withPath("./query", {
+        types: "./dist/local/index.d.ts",
+        default: "./dist/local/query.js",
+      }),
+      "PKG-10",
+    ),
+    [
+      "types is ./dist/local/index.d.ts, not ./dist/local/query.d.ts, the declarations of ./dist/local/query.js",
+    ],
+  );
+});
+test("PKG-10: svelte in place of default is reported as the conditions, not as a pairing", () => {
+  assert.deepEqual(
+    found(
+      withPath("./query", {
+        types: "./dist/local/query.d.ts",
+        svelte: "./dist/local/query.js",
+      }),
+      "PKG-10",
+    ),
+    [
+      "no default condition",
+      "the condition svelte is neither types nor default",
+    ],
+  );
+});
 
 // PKG-11: the findings over what one plain node process printed, over hand-made answers
 const PROBE = "/nonexistent/probe";
@@ -447,6 +432,10 @@ test("PKG-11: a path resolved outside the folder's node_modules is one finding",
       "/nonexistent/other/node_modules/@coding_doc/sveltedt/dist/local/query.js",
     ).href,
     pathToFileURL(join(PROBE, "dist/local/query.js")).href,
+    // The right package, another of its files: an index that re-exports the module, which PKG-10's pairing allows
+    pathToFileURL(
+      join(PROBE, "node_modules/@coding_doc/sveltedt/dist/local/index.js"),
+    ).href,
   ])
     assert.equal(nodeImportFindings(answer({ resolved }), PROBE)?.length, 1);
 });
@@ -481,6 +470,22 @@ test("PKG-11: another failure of the import, with no error code, is a finding th
       message: "the import failed: SyntaxError: Unexpected token '='",
     },
   ]);
+});
+test("PKG-11: the error named is the thrown error's own line, not a path or a source line that holds the word", () => {
+  const found = nodeImportFindings(
+    {
+      status: 1,
+      stdout: "",
+      stderr:
+        "file:///x/node_modules/@coding_doc/sveltedt/dist/ErrorBoundary.js:3\n" +
+        "  throw new TypeError('boom'); // an Error: here\n\nTypeError: boom\n    at file:///x/Error.js:3:9\n",
+    },
+    PROBE,
+  );
+  assert.deepEqual(
+    found?.map((f) => f.message),
+    ["the import failed: TypeError: boom"],
+  );
 });
 for (const [row, change] of [
   ["rows r0, r2", { rows: ["r0", "r2"] }],
@@ -555,6 +560,63 @@ test("PKG-11: a manifest with svelte in place of default fails the import with E
   );
   assert.equal(found?.length, 1);
   assert.match(found?.[0]?.message ?? "", /ERR_PACKAGE_PATH_NOT_EXPORTED/);
+});
+
+const GOOD_QUERY = {
+  types: "./dist/local/query.d.ts",
+  default: "./dist/local/query.js",
+};
+test("PKG-11: under a folder whose manifest bears the package's own name, the import still resolves to the folder's install", () => {
+  // Node resolves a package's own name to itself first (self-reference): without the probe's own manifest, this
+  // parent's self.js, a wrong answer, would be imported
+  const parent = mkdtempSync(join(tmpdir(), "node-import-self-"));
+  try {
+    writeFileSync(
+      join(parent, "package.json"),
+      JSON.stringify({
+        name: "@coding_doc/sveltedt",
+        type: "module",
+        exports: { "./query": "./self.js" },
+      }),
+    );
+    writeFileSync(
+      join(parent, "self.js"),
+      "export const createLocalQuery = () => () => ({ rows: [], total: 0, unfilteredTotal: 0 });\n",
+    );
+    const folder = join(parent, "probe");
+    mkdirSync(folder);
+    assert.deepEqual(
+      nodeImportFindings(nodeImport(probeContents(GOOD_QUERY), folder), folder),
+      [],
+    );
+  } finally {
+    rmSync(parent, { recursive: true, force: true });
+  }
+});
+const checkProbe = (c: Contents) => {
+  const dir = mkdtempSync(join(tmpdir(), "node-import-check-"));
+  try {
+    return nodeImportCheck(c, dir);
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+};
+const withQueryJs = (text: string): Contents =>
+  new Map(probeContents(GOOD_QUERY)).set(
+    "dist/local/query.js",
+    Buffer.from(text + QUERY_JS),
+  );
+test("PKG-11 in the check: the good contents pass, with both canary rows found", () => {
+  assert.equal(checkProbe(probeContents(GOOD_QUERY)), undefined);
+});
+test("PKG-11 in the check: a module that imports a file the tarball lacks is a finding", () => {
+  const r = checkProbe(withQueryJs('import "./nope.js";\n'));
+  assert.equal(r?.code, FINDING);
+  assert.match(r?.details.join("\n") ?? "", /PKG-11 .*ERR_MODULE_NOT_FOUND/);
+});
+test("PKG-11 in the check: output that is not the answer alone cannot be checked", () => {
+  const r = checkProbe(withQueryJs('console.log("loaded");\n'));
+  assert.equal(r?.code, CANNOT);
 });
 
 test("PKG-04: the finding names the file and how it differs", () => {

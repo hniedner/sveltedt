@@ -393,59 +393,71 @@ test.describe("CON-17", () => {
 test("CON-48: the production local page shows the server's first page of the packed ./local source, hydrates the same row elements, and answers the pager and the sort header", async ({
   page,
 }) => {
-  // The page's entry scripts are held, so the server's HTML is read with no script of the app run on it
-  const held: Route[] = [];
-  let hold = true;
-  await page.route("**/_app/immutable/entry/**", (route) =>
-    hold ? held.push(route) : route.continue(),
-  );
-  await page.goto(`${PROD}/local`, { waitUntil: "domcontentloaded" });
-  await page.waitForFunction(() =>
-    [
-      ...document.querySelectorAll<HTMLLinkElement>('link[rel="stylesheet"]'),
-    ].every((link) => link.sheet !== null),
-  );
-  await expect.poll(() => held.length).toBeGreaterThan(0);
-  expect(await page.locator("#svelte-announcer").count()).toBe(0);
   const rows = page
     .getByRole("table", { name: "Orders" })
     .locator("tbody")
     .getByRole("row");
   const pager = page.getByRole("navigation", { name: "Orders pages" });
   const first = ["Order 07", "Order 03", "Order 15", "Order 01", "Order 20"];
-  await expect(rows).toHaveText(first);
-  await expect(pager).toContainText("Showing 1 to 5 of 20 rows");
-  const handles = await rows.elementHandles();
-  expect(handles).toHaveLength(first.length);
-  hold = false;
-  for (const route of held) await route.continue();
-  await hydrated(page);
-  // Two frames: the effects that hydration scheduled have run and the page is laid out again
-  await page.evaluate(
-    () =>
-      new Promise((done) =>
-        requestAnimationFrame(() => requestAnimationFrame(done)),
-      ),
+  // The page's entry scripts are held, so the server's HTML is read with no script of the app run on it
+  const held: Route[] = [];
+  let hold = true;
+  await page.route("**/_app/immutable/entry/**", (route) =>
+    hold ? held.push(route) : route.continue(),
   );
-  await expect(rows).toHaveText(first);
-  await expect(pager).toContainText("Showing 1 to 5 of 20 rows");
-  for (const [i, handle] of handles.entries())
-    expect(
-      await rows.nth(i).evaluate((row, held) => row === held, handle),
-      `row ${i} is the element the server's HTML held`,
-    ).toBe(true);
-  await page.getByRole("button", { name: "Page 2", exact: true }).click();
-  await expect(rows).toHaveText([
-    "Order 11",
-    "Order 05",
-    "Order 18",
-    "Order 09",
-    "Order 13",
-  ]);
-  await expect(pager).toContainText("Showing 6 to 10 of 20 rows");
-  await page.getByRole("button", { name: "Order", exact: true }).click();
-  await expect(rows).toHaveText(numbered(1, 5));
-  await expect(pager).toContainText("Showing 1 to 5 of 20 rows");
+  const handles =
+    await test.step("the server's HTML holds the first page", async () => {
+      await page.goto(`${PROD}/local`, { waitUntil: "domcontentloaded" });
+      await page.waitForFunction(() =>
+        [
+          ...document.querySelectorAll<HTMLLinkElement>(
+            'link[rel="stylesheet"]',
+          ),
+        ].every((link) => link.sheet !== null),
+      );
+      await expect.poll(() => held.length).toBeGreaterThan(0);
+      expect(await page.locator("#svelte-announcer").count()).toBe(0);
+      await expect(rows).toHaveText(first);
+      await expect(pager).toContainText("Showing 1 to 5 of 20 rows");
+      const found = await rows.elementHandles();
+      expect(found).toHaveLength(first.length);
+      return found;
+    });
+  await test.step("hydration keeps the same row elements", async () => {
+    hold = false;
+    for (const route of held) await route.continue();
+    await hydrated(page);
+    // Two frames: the effects that hydration scheduled have run and the page is laid out again
+    await page.evaluate(
+      () =>
+        new Promise((done) =>
+          requestAnimationFrame(() => requestAnimationFrame(done)),
+        ),
+    );
+    await expect(rows).toHaveText(first);
+    await expect(pager).toContainText("Showing 1 to 5 of 20 rows");
+    for (const [i, handle] of handles.entries())
+      expect(
+        await rows.nth(i).evaluate((row, held) => row === held, handle),
+        `row ${i} is the element the server's HTML held`,
+      ).toBe(true);
+  });
+  await test.step("a press of Page 2 shows the second page", async () => {
+    await page.getByRole("button", { name: "Page 2", exact: true }).click();
+    await expect(rows).toHaveText([
+      "Order 11",
+      "Order 05",
+      "Order 18",
+      "Order 09",
+      "Order 13",
+    ]);
+    await expect(pager).toContainText("Showing 6 to 10 of 20 rows");
+  });
+  await test.step("a press of the sort header sorts and goes to the first page", async () => {
+    await page.getByRole("button", { name: "Order", exact: true }).click();
+    await expect(rows).toHaveText(numbered(1, 5));
+    await expect(pager).toContainText("Showing 1 to 5 of 20 rows");
+  });
 });
 
 // @spec("CON-29")

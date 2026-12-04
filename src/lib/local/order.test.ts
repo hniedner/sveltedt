@@ -1,6 +1,10 @@
 // @vitest-environment node
 import { describe, expect, it } from "vitest";
-import { COLLATION_PAIRS, show } from "../../../test/collation-pairs.ts";
+import {
+  COLLATION_PAIRS,
+  expectedOrders,
+  show,
+} from "../../../test/collation-pairs.ts";
 import { createLocalQuery } from "./query.ts";
 import type { DataTableQuery } from "../types.ts";
 import type { LocalColumn, LocalQueryOptions } from "./query.ts";
@@ -144,16 +148,11 @@ describe("LOCAL-11", () => {
   const table = COLLATION_PAIRS;
   it.each(table)("%j and %j under %s: %s", (first, second, locale, result) => {
     const label = `${show(first)} / ${show(second)}`;
-    // Both given orders: before puts the first value first either way; a tie keeps the given order
-    const firstThenSecond = order([first, second], "asc", {}, locale);
-    const secondThenFirst = order([second, first], "asc", {}, locale);
-    if (result === "before") {
-      expect([label, firstThenSecond]).toEqual([label, ["a", "b"]]);
-      expect([label, secondThenFirst]).toEqual([label, ["b", "a"]]);
-    } else {
-      expect([label, firstThenSecond]).toEqual([label, ["a", "b"]]);
-      expect([label, secondThenFirst]).toEqual([label, ["a", "b"]]);
-    }
+    const got = {
+      firstThenSecond: order([first, second], "asc", {}, locale),
+      secondThenFirst: order([second, first], "asc", {}, locale),
+    };
+    expect([label, got]).toEqual([label, expectedOrders(result)]);
   });
 });
 

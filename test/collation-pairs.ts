@@ -4,6 +4,15 @@ export type Result = "before" | "tie";
 /** First value, second value, the locale, and the result of ordering the two ascending. */
 export type Pair = [string, string, string, Result];
 
+/**
+ * The ids, rows a and b given in that order, of the ascending order a result means, in both given orders: "before"
+ * puts the first value first either way, a tie keeps the given order.
+ */
+export const expectedOrders = (result: Result) => ({
+  firstThenSecond: ["a", "b"],
+  secondThenFirst: result === "before" ? ["b", "a"] : ["a", "b"],
+});
+
 const pair = (
   first: string,
   second: string,
