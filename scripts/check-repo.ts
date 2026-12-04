@@ -33,6 +33,7 @@ import {
 } from "./gate-step.ts";
 import type { Result } from "./gate-step.ts";
 import { check as diffCoverage } from "./diff-coverage.ts";
+import { privateTemp, reportLitter } from "./no-litter.ts";
 import { check as trace, judgeResults, readMarkers } from "./trace.ts";
 import type { Ran } from "./trace.ts";
 
@@ -711,6 +712,9 @@ async function main(argv: string[]): Promise<number> {
   );
 }
 
+// Every step runs in a temp folder of its own, judged after the last (#370): a step that passed but left an entry
+// there makes the run a finding; a run that already failed keeps its code and still names what was left
+const litter = privateTemp("check-repo");
 try {
   process.exitCode = await main(process.argv.slice(2));
 } catch (e) {
@@ -718,4 +722,7 @@ try {
     `USAGE check-repo: crashed: ${(e as Error | undefined)?.stack ?? String(e)}`,
   );
   process.exitCode = USAGE;
+} finally {
+  const left = reportLitter(litter());
+  if (process.exitCode === PASS) process.exitCode = left;
 }

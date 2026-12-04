@@ -2,7 +2,13 @@
 // and asserts the exit code and the word its last line starts with; a usage case asserts exit 2.
 
 import assert from "node:assert/strict";
-import { chmodSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import {
+  chmodSync,
+  readdirSync,
+  readFileSync,
+  rmSync,
+  writeFileSync,
+} from "node:fs";
 import { join } from "node:path";
 import { test } from "node:test";
 import {
@@ -18,6 +24,7 @@ import {
   repo,
   run,
   tempDir,
+  PASSING_VITEST,
   vitestTest,
 } from "./check-repo.fixture.ts";
 
@@ -347,6 +354,28 @@ test("all: test, trace and diff-coverage share one vitest run", () => {
   assert.match(out, /^PASS trace: .*1 marker\(s\)/m);
   assert.match(out, /^PASS diff-coverage: 1\/1 changed lines covered/m);
   assert.equal(readFileSync(calls, "utf8").trim().split("\n").length, 1);
+});
+test("a step whose tools leave an entry in the temp folder makes the run a litter finding, and the entry is gone (#370)", () => {
+  // A vitest that leaves a file in its TMPDIR, then runs the real one: the step itself passes
+  const own = tempDir();
+  const wrapper = join(tempDir(), "vitest");
+  const real = join(here, "..", "node_modules", ".bin", "vitest");
+  writeFileSync(
+    wrapper,
+    `#!/bin/sh\ntouch "$TMPDIR/left-1"\nexec "${real}" "$@"\n`,
+  );
+  chmodSync(wrapper, 0o755);
+  const r = run(["test", "--root", repo(vitestTest(PASSING_VITEST))], {
+    extraEnv: { VITEST_BIN: wrapper, TMPDIR: own },
+  });
+  assert.equal(r.code, 1, r.out);
+  assert.match(r.out, /^PASS test: /m);
+  assert.match(r.out, /^ {2}left-1$/m);
+  assert.match(
+    r.out.trim().split("\n").at(-1)!,
+    /^FINDING litter: 1 temp entr\(ies\) left by check-repo$/,
+  );
+  assert.deepEqual(readdirSync(own), []);
 });
 test("all: returns the failing step's finding and names the step", () => {
   const out = expect(

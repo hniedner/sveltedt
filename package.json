@@ -44,7 +44,7 @@
   "packageManager": "pnpm@12.19.0",
   "scripts": {
     "gate": "pnpm run static && node scripts/check-repo.ts all",
-    "static": "prettier --check . && eslint . && pnpm run suppressions && tsc -p scripts && svelte-check --tsconfig ./tsconfig.json --fail-on-warnings && jscpd . && node --test scripts/*.test.ts",
+    "static": "prettier --check . && eslint . && pnpm run suppressions && tsc -p scripts && svelte-check --tsconfig ./tsconfig.json --fail-on-warnings && jscpd . && node scripts/no-litter.ts node --test scripts/*.test.ts",
     "suppressions": "! git grep -nIE 'svelte-ignore|@ts-(expect-error|nocheck)|jscpd:ignore|prettier-ignore|(istanbul|[cv]8|node:coverage)[[:space:]]+ignore' -- '*.ts' '*.js' '*.mjs' '*.svelte' '*.css' && ! git grep -nIE '^(<{7}|>{7})( |$)'",
     "test": "vitest run",
     "site:build": "vite build --config site/vite.config.ts",
