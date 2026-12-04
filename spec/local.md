@@ -1,26 +1,26 @@
 # The local data source: spec
 
-- **Name:** the local data source of SvelteDT (PRD-B21): a pure query function, `createQuery`, and later its reactive
-  wrapper. It sorts, filters, searches and pages rows the application holds, in the browser, on a Node server and in
+- **Name:** the local data source of SvelteDT (PRD-B21): a pure query function, `createQuery`, and its reactive
+  wrapper, `createLocalSource`. It sorts, filters, searches and pages rows the application holds, in the browser, on a Node server and in
   tests.
-- **Status:** parts 1 to 4 of the source's spec: the query function's shape, its page and its refusals; the order;
-  the filters and the global search; what a later query reuses. Later parts add their statements to this file; the
+- **Status:** parts 1 to 5 of the source's spec: the query function's shape, its page and its refusals; the order;
+  the filters and the global search; what a later query reuses; the reactive wrapper. Later parts add their statements to this file; the
   trace at the end says which requirements the statements so far cover.
 - **Scope:** part 1: the options and the query the function reads, the page it returns, a bad query, bad options,
   and a sort or filter on a column the map lacks. Part 2: the order of the rows, by each value's type, a collator for
   the given locale and the column map's `value`, `type` and `sortValue`. Part 3: the text and categorical filters,
   the global search, the text they read and the map's `filterValue` and `searchable`. Part 4: which values of the rows
-  a later query of the same function reads again. Later parts: the reactive wrapper (part 5), the export paths
-  (`spec/package.md`).
+  a later query of the same function reads again. Part 5 (section 7): the reactive wrapper, which holds a query
+  for `DataTable` and `Pagination`. Later parts: the export paths (`spec/package.md`).
   The decision to build the source rather than adopt a library is `docs/decisions/008-local-data-source.md`.
 
 ## Conventions
 
 - **Statement form** as in `spec/table.md`: one observable behaviour, an example or example table (the test runs
   every row), the reason, the layer and a `Traces:` line; each test carries its statement's id.
-- **Layer.** Every statement is tested at the public interface: a test in the `node` environment imports
-  `createQuery` from `src/lib/local/query.ts` and calls it, except LOCAL-07, which runs the file in a plain Node
-  process.
+- **Layer.** Every statement of sections 1 to 6 is tested at the public interface: a test in the `node` environment
+  imports `createQuery` from `src/lib/local/query.ts` and calls it, except LOCAL-07, which runs the file in a plain
+  Node process. Section 7 states its own layer.
 - **The options.** `createQuery({ rows, columns, locale })` reads `rows`, a list of the application's row objects;
   `columns`, the column map: an object whose own keys are column ids, each holding an entry `{ value, type,
   sortValue, filterValue, searchable }`, every field optional, the three functions taking one object `{ row }`
@@ -684,6 +684,158 @@ the last answered query's reads again the search text of every column that one o
 - Layer: public interface.
 - Traces: PRD-B21, PRD-P4.
 
+## 7. The reactive wrapper (LOCAL)
+
+`createLocalSource({ rows, columns, locale, query, onerror })` holds a query over rows the application holds and
+answers each change at once, through `createQuery`, with the props of `DataTable` and `Pagination` (PRD-B21). It reads
+`columns`, `locale` and `query` once, at creation; `onerror` at each failure. `rows` is a function returning the list:
+the wrapper calls it at creation and again whenever what it reads changes, before the page updates; a page whose rows
+come from a `load` function or a prop passes `() => data.rows`. It returns `{ table, pager }`: `table` holds `rows`,
+`status`, `busy`, `searchDelay`, `sort`, `filters`, `search` and the intents `onsort`, `onfilter`, `onclearfilter`,
+`onclearfilters`, `onsearch` and `onreset`; `pager` holds `offset`, `limit`, `total`, `unfilteredTotal`, `onpage` and
+`onsize`, or is `undefined`. A **failure** is anything `createQuery` or `rows` throws.
+
+- **Layer.** Every statement is tested at the component layer, except LOCAL-34: a probe component, mounted in the
+  simulated DOM, calls `createLocalSource` in its script with `rows` reading its own `$state.raw` list, and renders
+  `DataTable` with the returned `table` props and, while `pager` is given, `Pagination` with the `pager` props. Its
+  `onerror` records each call. LOCAL-34 renders the probe on the server and hydrates that body.
+- **Examples.** R is the 25 rows `{ id: 'r0' }` to `{ id: 'r24' }`; the map `{ id: {}, obj: { value: () => ({}), searchable: false } }`
+  (`obj` holds a value no sort orders, LOCAL-10, and the search skips it); the locale `'en'`; the initial query `{ limit: 10 }` unless a row
+  gives another. The table's columns are `id` (sortable, a text filter) and `obj` (sortable). A page is written as
+  its first and last row; the pager's line as its text.
+
+**LOCAL-33** The wrapper MUST give, at creation, the first page of its query: `table.rows` that page, `status`
+`'ready'`, `busy` false, `searchDelay` 0, `sort`, `filters` and `search` the query's (their defaults when not given),
+and `pager` the query's `offset` and `limit` with the answer's `total` and `unfilteredTotal`; `table` has no `oncancel`
+and no `onretry`.
+- Examples: R, `{ limit: 10 }`: rows r0 to r9, the first of them R's first object (`===`), "Showing 1 to 10 of 25
+  rows", the live count "10 rows displayed", no "Cancel" or "Try again" button; `{ limit: 10, offset: undefined }`,
+  then the page size 25: rows r0 to r24, "Showing 1 to 25 of 25 rows"; with `{ sort: [{ id: 'id', direction: 'desc' }], search: 'r1', limit: 5 }`: rows
+  r19 to r15, "Showing 1 to 5 of 11 rows (filtered from 25 total rows)", the search field holding "r1".
+- Reason: the same table and pager props as the connection helper without its transport (PRD-B21); the computation
+  is synchronous, so there is no loading state, nothing to cancel and nothing to retry, and a search applies as the
+  user types (PRD-B6).
+- Layer: component.
+- Traces: PRD-B21, PRD-B6, PRD-B26.
+
+**LOCAL-34** The server-rendered page MUST show the first page, and hydrating it MUST keep the same rows and pager
+without calling `onerror`.
+- Examples: R, `{ limit: 10 }`: the server body holds rows r0 to r9 and "Showing 1 to 10 of 25 rows"; hydrated, the
+  same, `onerror` never called. R, `{ sort: [{ id: 'obj', direction: 'asc' }], limit: 10 }`: the server body holds
+  the failed notice, no pager and no "Try again"; hydrated, the same, `onerror` called once in the browser.
+- Reason: no effect runs on the server, so the first page is computed at creation, on the server and in the browser
+  alike (PRD section 5.3).
+- Layer: component (server render, then hydration).
+- Traces: PRD-B21.
+
+**LOCAL-35** Each intent MUST change the held query by the rule the connection helper follows and show its answer at
+once: a sort, a filter, clearing one or all filters and the search go to the first page; a page size keeps the page
+holding the first row shown; a reset restores the initial sort and clears the filters and the search, keeping the size.
+- Examples (from R, `{ limit: 10 }`, each row in order):
+
+  | Intent | Rows | Pager line |
+  |---|---|---|
+  | page 3 | r20 to r24 | Showing 21 to 25 of 25 rows |
+  | sort id descending | r24 to r15 | Showing 1 to 10 of 25 rows |
+  | page 2 | r14 to r5 | Showing 11 to 20 of 25 rows |
+  | size 25 | r24 to r0 | Showing 1 to 25 of 25 rows |
+  | text filter id "r1" | r19 to r1 | Showing 1 to 11 of 11 rows (filtered from 25 total rows) |
+  | clear all filters | r24 to r0 | Showing 1 to 25 of 25 rows |
+  | text filter id "r1" | r19 to r1 | Showing 1 to 11 of 11 rows (filtered from 25 total rows) |
+  | search "r19" | r19 | Showing 1 to 1 of 1 row (filtered from 25 total rows) |
+  | clear the filter | r19 | Showing 1 to 1 of 1 row (filtered from 25 total rows) |
+  | reset | r0 to r24 | Showing 1 to 25 of 25 rows |
+
+  On "page 2" the live count reads "10 rows displayed" before and after: a page change that keeps the count is not
+  announced (A11Y-05 announces the count, not the page).
+- Reason: one set of query rules for every helper (PRD-B21: "the same table props, pager props and query").
+- Layer: component.
+- Traces: PRD-B21.
+
+**LOCAL-36** An intent whose query fails MUST call `onerror` once with the failure and change nothing: the rows,
+`sort`, `filters`, `search`, the pager and `status` stay as they were.
+- Examples (from R, `{ limit: 10 }`, page 2 shown): sort by `obj` (the failure names `obj`); `onfilter` for the id
+  `'nope'`, which the map lacks. Each: `onerror` called once with an `Error`, rows r10 to r19, "Showing 11 to 20 of 25
+  rows", `status` `'ready'`, `table.sort` `[]`.
+- Reason: a refused change leaves the table as the user saw it, as the connection helper's refused sort does.
+- Layer: component.
+- Traces: PRD-B21.
+
+**LOCAL-37** A failure at creation MUST give `status` `'failed'`, no rows and no `pager`, and then call `onerror`
+once, during creation, before the source is returned; without `onerror` it MUST write the failure with one
+`console.error`.
+- Examples (each row a creation; R unless the row says otherwise):
+
+  | Failure | `onerror` receives |
+  |---|---|
+  | locale `'x-invalid-tag-!!'` | an `Error` |
+  | query `{ limit: 0 }` | an `Error` |
+  | query `{ sort: [{ id: 'obj', direction: 'asc' }], limit: 10 }` | an `Error` |
+  | `rows` throws the string `'down'` | `'down'`, as it is |
+  | `rows` returns `'abc'` | an `Error` |
+  | `rows` returns a new list at each call, its row 3 holding `id` `{}`, sorted by `id` | an `Error` |
+
+  Each: the failed notice, no row, no pager, no "Try again" button, `onerror` called once before the probe's script
+  ends; the first row without `onerror`: one `console.error` call with the failure.
+- Reason: the failure is the rows' or the query's, the same at every try, so the table shows it and offers no retry
+  (PRD-B15).
+- Layer: component.
+- Traces: PRD-B21, PRD-B15.
+
+**LOCAL-38** A new list from `rows` MUST be answered with the held query (its sort, filters, search and size) before
+the page updates; `rows` returning the same list again MUST read no row.
+- Examples: from R sorted id descending with the text filter "r1", the list becomes R's first 15 rows: rows r14 to r1
+  (6 rows: r1, r10 to r14), "Showing 1 to 6 of 6 rows (filtered from 15 total rows)". The probe sets its list to a new
+  list with the same rows, then to the same list object: the first is answered, the second reads no row (an `id`
+  getter on the rows counts its reads).
+- Reason: PRD-B21: a change of the rows recomputes all of it; the probe's rows are its own state, as a page's from
+  `load`.
+- Layer: component.
+- Traces: PRD-B21.
+
+**LOCAL-39** The page MUST start at the first page when the initial offset is at or past the total; after a new list,
+at the last page when the held offset is at or past the new total; an offset within the total MUST stay as it is.
+- Examples (10 a page unless given):
+
+  | Rows at creation | Initial offset | New list | Offset after |
+  |---|---|---|---|
+  | 25 rows | 30 | - | 0 |
+  | 25 rows | 20 | - | 20 |
+  | 25 rows | 5 | - | 5 |
+  | none | 0 | - | 0 |
+  | 30 rows | 20 | 20 rows | 10 |
+  | 30 rows | 20 | 25 rows | 20 |
+  | 30 rows | 20 | 18 rows | 10 |
+  | 40 rows | 30 | 25 rows | 20 |
+  | 25 rows | 5 | 12 rows | 5 |
+  | 30 rows | 20 | none | 0 |
+  | 60 rows, limit 50 | 50 | 25 rows | 0 |
+
+- Reason: a page past the end shows nothing; the initial rule is DataTables' (`setStartPosition`), the new-rows rule
+  departs from it (DEP-70): the last page is the one the user was nearest.
+- Layer: component.
+- Traces: PRD-B21.
+
+**LOCAL-40** A new list that fails MUST give the state of LOCAL-37 and call `onerror` once; a later list that is
+answered, or an intent that is answered, MUST give `status` `'ready'` again. While failed, an intent that fails calls
+`onerror` once and changes nothing.
+- Examples: from R, the list becomes one whose row 3 holds `id` `{}` while sorted by `id`: failed, `onerror` once;
+  then R again: rows r0 to r9, `'ready'`. Created sorted by `obj` (failed): sort by `id` gives r0 to r9, `'ready'`.
+  Created with the locale `'x-invalid-tag-!!'`: every intent calls `onerror` once and the table stays failed. An
+  `onerror` that appends the failure to a `$state` list the probe shows, and `rows` that starts throwing after mount:
+  `onerror` once, the list shows one entry, no update loop.
+- Reason: the rows can be corrected without recreating the table; a deterministic failure is reported, not retried.
+- Layer: component.
+- Traces: PRD-B21, PRD-B15.
+
+**LOCAL-41** The given list MUST stay as it was and MUST NOT be read for its entries reactively: a list changed in
+place is not read again, even a deeply reactive one.
+- Examples: the probe holds R in a deep `$state` list and pushes a 26th row into it: the pager still says "of 25
+  rows" and R's length is 26 only through the push (the source added nothing).
+- Reason: rows are kept as given, never deeply reactive (PRD-P4: no copy of the rows); a new list is the change.
+- Layer: component.
+- Traces: PRD-B21, PRD-P4.
+
 ## Trace
 
 ### Statement -> PRD
@@ -722,15 +874,26 @@ the last answered query's reads again the search text of every column that one o
 | LOCAL-30 | PRD-B21, PRD-P4 |
 | LOCAL-31 | PRD-B21, PRD-P4 |
 | LOCAL-32 | PRD-B21, PRD-P4 |
+| LOCAL-33 | PRD-B21, PRD-B6, PRD-B26 |
+| LOCAL-34 | PRD-B21 |
+| LOCAL-35 | PRD-B21 |
+| LOCAL-36 | PRD-B21 |
+| LOCAL-37 | PRD-B21, PRD-B15 |
+| LOCAL-38 | PRD-B21 |
+| LOCAL-39 | PRD-B21 |
+| LOCAL-40 | PRD-B21, PRD-B15 |
+| LOCAL-41 | PRD-B21, PRD-P4 |
 
 ### PRD must -> statements
 
 | PRD id | Statements | Coverage |
 |---|---|---|
-| PRD-B21 | LOCAL-01 to LOCAL-32 | in part: the wrapper and the export paths come with later parts |
+| PRD-B21 | LOCAL-01 to LOCAL-41 | in part: the export paths come with a later part |
 | PRD-S4 | LOCAL-10, LOCAL-15, LOCAL-16, LOCAL-24, LOCAL-28 | in part: the table's refusals are `spec/table.md`'s |
-| PRD-B26 | LOCAL-01, LOCAL-23 | in part: the rest is `spec/table.md`'s |
+| PRD-B26 | LOCAL-01, LOCAL-23, LOCAL-33 | in part: the rest is `spec/table.md`'s |
 | PRD-B25 | LOCAL-23 | in part: the search field is `spec/table.md`'s |
 | PRD-B7 | LOCAL-26 | in part: the filter's options are `spec/table.md`'s |
-| PRD-P4 | LOCAL-29 to LOCAL-32 | in part: the budgets, the Int32Array check and the memory test come with a later milestone |
+| PRD-P4 | LOCAL-29 to LOCAL-32, LOCAL-41 | in part: the budgets, the Int32Array check and the memory test come with a later milestone |
+| PRD-B6 | LOCAL-33 | in part: the search field's timing is `spec/table.md`'s |
+| PRD-B15 | LOCAL-37, LOCAL-40 | in part: the failed state is `spec/table.md`'s |
 | PRD-K2 | LOCAL-07 | in part: the export path's conditions are `spec/package.md`'s |
