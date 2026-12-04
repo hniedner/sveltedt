@@ -71,17 +71,30 @@ for (const { label, presses, cells } of SORTS) {
   });
 }
 
-// @spec("LPAGE-03")
-test("LPAGE-03: typing north in Search shows only the items that hold it, and the pager says how many of all", async ({
-  page,
-}) => {
-  await open(page, "/local.html");
-  await search(page).fill("north");
-  await expect(firstCells(page)).toHaveText(NORTH);
-  await expect(pager(page)).toContainText(
-    "Showing 1 to 5 of 5 rows (filtered from 25 total rows)",
-  );
-});
+// The rows of LPAGE-03: the text typed, the first cells and the pager's line
+const SEARCHES = [
+  {
+    text: "north",
+    cells: NORTH,
+    line: "Showing 1 to 5 of 5 rows (filtered from 25 total rows)",
+  },
+  {
+    text: "37.50",
+    cells: names([4, 6, 5]),
+    line: "Showing 1 to 3 of 3 rows (filtered from 25 total rows)",
+  },
+];
+for (const { text, cells, line } of SEARCHES) {
+  // @spec("LPAGE-03")
+  test(`LPAGE-03: typing ${text} in Search shows only the items that hold it, and the pager says how many of all`, async ({
+    page,
+  }) => {
+    await open(page, "/local.html");
+    await search(page).fill(text);
+    await expect(firstCells(page)).toHaveText(cells);
+    await expect(pager(page)).toContainText(line);
+  });
+}
 
 // @spec("LPAGE-04")
 test("LPAGE-04: the (empty) option of the Region filter shows only the items with no region", async ({
