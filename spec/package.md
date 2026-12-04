@@ -28,6 +28,8 @@
   PRD-W8, in part); CON-31 to CON-38 its checks over files and HTTP, as the plain app's, CON-42 its Bootstrap version
   and CON-43 its load order, CON-39 to CON-41 its hydration, THEME-10's table and THEME-11's override in a browser
   (PRD-W8, PRD-T11, PRD-K4, PRD-T3, PRD-D9, in part).
+  CON-44 states that the Tailwind 4 and plain apps' builds hold none of the Bootstrap app's own rules (PRD-W8, in
+  part).
   REF-01 to REF-03 state the API reference generated from the packed declarations and its descriptions, and REF-04
   the docs' links (PRD-D2, in part); REF-01 is also PRD-K1's report of the exports.
 
@@ -65,7 +67,8 @@
   `consumer/bootstrap/`, the Bootstrap app, which loads Bootstrap 5.3's CSS before the package's stylesheet (the host
   "Bootstrap 5.3"); each member has its own manifest, configuration, page shell, listener, root layout and list page.
   "The consumer" in CON-01 to CON-19 is the Tailwind 4 app; CON-20 to CON-30 name the plain app, and CON-31 to
-  CON-38, CON-42 and CON-43 the Bootstrap app. Each member's list page is its page at `/`, as the list page.
+  CON-38, CON-42 and CON-43 the Bootstrap app; CON-44 reads the other two apps' builds. Each member's list page is its
+  page at `/`, as the list page.
   Limit: Node's lookup from a member reaches the Tailwind 4 app's install, so CON-27 and CON-38 hold that their builds
   have no Tailwind.
 - **Data.** Example data is synthetic.
@@ -899,6 +902,31 @@ stylesheet's padding.
 - Layer: consumer browser.
 - Traces: PRD-T11, PRD-D9, PRD-W8.
 
+### The Bootstrap app's CSS stays in its app (CON-44)
+
+CON-44 reads the other two apps' builds; it sits after the Bootstrap app's statements because its marks are CON-43's.
+
+**CON-44** The production client CSS of the Tailwind 4 app and of the plain app MUST NOT hold Bootstrap 5.3's compiled
+CSS or the Bootstrap app's `src/app.css`, as read by their marks.
+- Examples (every `.css` file under each of the two apps' `build/client`; the marks are CON-43's, `--bs-blue:#0d6efd`
+  of Bootstrap 5.3's compiled CSS and `.app td` of the Bootstrap app's `src/app.css`, which a passing CON-43 finds in
+  the Bootstrap app's own build; the canary rows are planted in a copy of the state, as CON-27's):
+
+  | Client CSS | Result |
+  |---|---|
+  | the two apps' production builds | neither mark in any file |
+  | one file of the plain app's planted with `.app td{padding:4px}` | finding |
+  | one file of the Tailwind 4 app's planted with `--bs-blue:#0d6efd` | finding |
+
+  The could-not-check cases are CON-27's: no `.css` file in the plain app's build, or Tailwind's marks not in the
+  Tailwind 4 app's. No other app writes a rule of the class `app`, so `.app td` is the Bootstrap app's alone. Break
+  that turns it red: the plain app's root layout importing the Bootstrap app's `src/app.css`.
+- Reason: PRD-W8's three apps share no CSS, so each shows its host alone; the apps sit in one workspace, so a relative
+  import or Node's lookup can reach another app's files. Tailwind's output in the other two apps is CON-27's and
+  CON-38's; the plain app has no CSS of its own yet (its hook page of PRD-D9 adds some).
+- Layer: consumer files.
+- Traces: PRD-W8.
+
 ## 3. The README's checked parts (DOC)
 
 **DOC-01** Each file the table names MUST appear in its document as a fenced code block whose text equals the file's
@@ -1227,6 +1255,7 @@ fragment MUST be empty, `top`, one of that file's heading anchors, or an `id` or
 | CON-38 | PRD-W8 |
 | CON-42 | PRD-T11, PRD-W8 |
 | CON-43 | PRD-T11, PRD-W8 |
+| CON-44 | PRD-W8 |
 | CON-39 | PRD-K4 |
 | CON-40 | PRD-T11, PRD-T3, PRD-W8 |
 | CON-41 | PRD-T11, PRD-D9, PRD-W8 |
@@ -1247,7 +1276,7 @@ fragment MUST be empty, `top`, one of that file's heading anchors, or an `id` or
 |---|---|---|
 | PRD-K2 | PKG-01, PKG-02, PKG-03, PKG-04, PKG-05, PKG-06, PKG-07, PKG-08, CON-09, CON-11, CON-16, CON-25, CON-26, CON-36, CON-37 | in part (as amended by the owner on 2026-11-17: the consumer's type check, CON-09, replaces the earlier third-party types check): PKG-03 holds the shape of what the build packs; CON-16 runs the consumer at the Svelte peer floor; each further `exports` subpath with its own statement; built with `svelte-package` is shown by the tarball's shape, not stated |
 | PRD-K4 | CON-02, CON-06, CON-08, CON-21, CON-28, CON-32, CON-39 | in full for what Svelte reports: server rendering without browser globals (CON-02, CON-21, CON-32), a re-render after a structural mismatch on the production build (CON-06, CON-28, CON-39), every hydration warning in development (CON-08, the Tailwind 4 app); a text that differs between server and browser is neither warned about nor re-rendered by Svelte, so no test can see it |
-| PRD-W8 | CON-01, CON-02, CON-03, CON-04, CON-05, CON-09, CON-10, CON-11, CON-12, CON-15, CON-18, CON-19, CON-20, CON-21, CON-22, CON-23, CON-24, CON-25, CON-26, CON-27, CON-29, CON-30, CON-31, CON-32, CON-33, CON-34, CON-35, CON-36, CON-37, CON-38, CON-40, CON-41, CON-42, CON-43, DOC-01, DOC-03, DOC-04, DOC-05, DOC-06 | in part: the three apps (none, Bootstrap 5.3, Tailwind 4), each with its install, server HTML, policy header, listener, hydration and type check; the plain app's control run (CON-30); the README's blocks equal to the apps' files (DOC-01, DOC-03 to DOC-06); that the apps share no CSS is held only for Tailwind's output (CON-27, CON-38), and no statement checks the rest |
+| PRD-W8 | CON-01, CON-02, CON-03, CON-04, CON-05, CON-09, CON-10, CON-11, CON-12, CON-15, CON-18, CON-19, CON-20, CON-21, CON-22, CON-23, CON-24, CON-25, CON-26, CON-27, CON-29, CON-30, CON-31, CON-32, CON-33, CON-34, CON-35, CON-36, CON-37, CON-38, CON-40, CON-41, CON-42, CON-43, CON-44, DOC-01, DOC-03, DOC-04, DOC-05, DOC-06 | in part: the three apps (none, Bootstrap 5.3, Tailwind 4), each with its install, server HTML, policy header, listener, hydration and type check; the plain app's control run (CON-30); the README's blocks equal to the apps' files (DOC-01, DOC-03 to DOC-06); that the apps share no CSS is held for Tailwind's output (CON-27, CON-38) and the Bootstrap app's own rules (CON-44), not yet for the plain app's own rules, which come with its hook page (PRD-D9) |
 | PRD-D1 | DOC-01, DOC-03, DOC-04, DOC-05, DOC-06, CON-18, CON-19 | in part: the Tailwind lines, the three layouts, the list page and its data (the plain and Bootstrap apps' too, DOC-04 and DOC-06), and the connection page and its route |
 | PRD-K1 | REF-01 | in part: the report of the exported types, held to the packed declarations; the default words (not exported) and the CSS section (the `--sdt-*` names and the public classes, with its canary) are not in it yet, and REF-01's "file TypeDoc does not write" row changes when they join it; runes, generics and no `any` are not stated here |
 | PRD-D2 | REF-01, REF-02, REF-03, REF-04 | in part: the reference generated from the types and held to them, every export, prop, callback, snippet and message key described, and the docs' relative links resolved; the tokens are described in the styling guide's token table (THEME-47 of `spec/table.md`), not yet in the API report, which shows them when PRD-K1's CSS section joins it |
