@@ -297,7 +297,7 @@ either once to `onerror`, and the table shows its failed state with "Try again";
 For words of your own, pass the text you choose as `messages.failed` of `DataTable`. To choose by the kind of failure,
 read it in `onerror`: an answer with `error` arrives as an error whose `code` is the answer's `errorCode` when that is
 a string, else `null`; an HTTP error arrives as what your `send` throws, so give that error what you need (this page's
-`send` throws a plain `Error` that names the status). The full guide for server implementers comes after 0.1.0.
+`send` throws a plain `Error` that names the status). The full guide for server implementers is not part of 0.1.0.
 
 ## Status: 0.1.0
 
@@ -465,7 +465,7 @@ release notes say when. What 0.1.0 does not do yet is listed in
   `/api/orders`, pages them with `Pagination`, sorts them by the Order column and changes the page size, proved in
   Chromium, Firefox and WebKit.
 
-Not yet: column features, selection and the published package; see
+Not yet: column features and selection; see
 [What 0.1.0 does not do yet](#what-010-does-not-do-yet).
 
 The badges above show the Svelte and TypeScript versions the tests run with; the package supports Svelte 5.57.1 or a
@@ -484,8 +484,8 @@ Planned, in this order:
 
 - **A local data source** (PRD-B21, [#133]), in 0.2: sorting, filtering and paging rows the browser already holds.
   Until then the server, or the application's own code, sorts, filters and pages.
-- **The import line for an application without Tailwind** is not yet run by a consumer app in CI ([#342], 0.2); it is to
-  be checked by hand at the rehearsal prerelease ([#166]).
+- **The import line for an application without Tailwind** is not yet run by a consumer app in CI ([#342], 0.2); it was
+  checked by hand at the 0.1.0 rehearsal ([#166]).
 - **Columns** (PRD-B10, PRD-B11, PRD-B12, PRD-A7; [#89] to [#92]): the column chooser, hiding, reordering and
   resizing, each with a way that needs no drag. They come as one group after the local data source.
 - **Row selection and child rows** (PRD-B13, PRD-B27; [#95], [#97], [#98]): the group after columns.
