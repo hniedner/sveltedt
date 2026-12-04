@@ -33,21 +33,26 @@ import {
 } from "./consumer-serve.ts";
 import type { Ports } from "./consumer-serve.ts";
 
-const free = (): Promise<number> =>
-  new Promise((resolve) => {
-    const s = createServer().listen(0, "127.0.0.1", () => {
-      const { port } = s.address() as { port: number };
-      s.close(() => resolve(port));
-    });
-  });
-// Five free ports, one per server of `start`
-const fivePorts = async (): Promise<Ports> => ({
-  prod: await free(),
-  dev: await free(),
-  plainProd: await free(),
-  plainDev: await free(),
-  control: await free(),
-});
+// Five distinct free ports, one per server of `start`: all five are held open until each is chosen, so the system
+// cannot hand the same port out twice (a port closed at once can come back on the next ask)
+async function fivePorts(): Promise<Ports> {
+  const held = await Promise.all(
+    Array.from(
+      { length: 5 },
+      () =>
+        new Promise<ReturnType<typeof createServer>>((resolve) => {
+          const s = createServer().listen(0, "127.0.0.1", () => resolve(s));
+        }),
+    ),
+  );
+  const [prod, dev, plainProd, plainDev, control] = held.map(
+    (s) => (s.address() as { port: number }).port,
+  ) as [number, number, number, number, number];
+  await Promise.all(
+    held.map((s) => new Promise((resolve) => s.close(resolve))),
+  );
+  return { prod, dev, plainProd, plainDev, control };
+}
 // True once nothing answers on any of `p`'s ports
 const allClosed = async (p: Ports): Promise<boolean> =>
   (await Promise.all(Object.values(p).map(closed))).every(Boolean);
@@ -123,7 +128,10 @@ test(
     const copy = fake(GOOD);
     const ports = await fivePorts();
     const started = await start(copy, ports, 5000);
-    assert.ok(typeof started !== "string", "the servers did not start");
+    assert.ok(
+      typeof started !== "string",
+      `the servers did not start: ${typeof started === "string" ? started : ""}`,
+    );
     after(() => started.stop()); // a failed assertion below must not leave the servers holding the run open
     assert.ok(
       existsSync(join(copy, "src", "routes", "mismatch", "+page.svelte")),
@@ -202,7 +210,10 @@ test(
     });
     const ports = await fivePorts();
     const started = await start(copy, ports, 5000);
-    assert.ok(typeof started !== "string", "the servers did not start");
+    assert.ok(
+      typeof started !== "string",
+      `the servers did not start: ${typeof started === "string" ? started : ""}`,
+    );
     after(() => started.stop());
     const at = (name: string): number =>
       Number(readFileSync(join(copy, name), "utf8"));
@@ -222,7 +233,10 @@ test(
     const copy = fake(GOOD);
     const ports = await fivePorts();
     const started = await start(copy, ports, 5000);
-    assert.ok(typeof started !== "string", "the servers did not start");
+    assert.ok(
+      typeof started !== "string",
+      `the servers did not start: ${typeof started === "string" ? started : ""}`,
+    );
     after(() => started.stop());
     // Each fake answers with its folder and kind, so each port is shown to be its own server
     const body = async (port: number): Promise<string> =>
@@ -423,7 +437,10 @@ test(
     writeFileSync(stale, "earlier run\n");
     const ports = await fivePorts();
     const started = await start(copy, ports, 5000, log);
-    assert.ok(typeof started !== "string", "the servers did not start");
+    assert.ok(
+      typeof started !== "string",
+      `the servers did not start: ${typeof started === "string" ? started : ""}`,
+    );
     after(() => started.stop());
     const text = await holds(log, ["dev warning", "prod up", "dev at"]);
     started.stop();
@@ -445,7 +462,10 @@ test(
     );
     // Another run empties the log it finds
     const again = await start(fake(GOOD), await fivePorts(), 5000, stale);
-    assert.ok(typeof again !== "string", "the servers did not start");
+    assert.ok(
+      typeof again !== "string",
+      `the servers did not start: ${typeof again === "string" ? again : ""}`,
+    );
     after(() => again.stop());
     again.stop();
     assert.ok(
@@ -494,7 +514,10 @@ test(
       prod: `${LISTEN("process.env.PORT", 0)} setTimeout(() => process.exit(7), 3000);`,
     });
     const started = await start(copy, await fivePorts(), 5000);
-    assert.ok(typeof started !== "string", "the servers did not start");
+    assert.ok(
+      typeof started !== "string",
+      `the servers did not start: ${typeof started === "string" ? started : ""}`,
+    );
     after(() => started.stop());
     assert.equal(await started.died, "the production server exited with 7");
   },
@@ -514,7 +537,10 @@ test(
       dev: `${GOOD.dev} setInterval(() => console.log("late"), 200);`,
     });
     const started = await start(copy, await fivePorts(), 5000, log);
-    assert.ok(typeof started !== "string", "the servers did not start");
+    assert.ok(
+      typeof started !== "string",
+      `the servers did not start: ${typeof started === "string" ? started : ""}`,
+    );
     after(() => started.stop());
     // A directory in the log's place: the next append fails
     rmSync(log);
