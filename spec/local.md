@@ -3,14 +3,15 @@
 - **Name:** the local data source of SvelteDT (PRD-B21): a pure query function, `createQuery`, and later its reactive
   wrapper. It sorts, filters, searches and pages rows the application holds, in the browser, on a Node server and in
   tests.
-- **Status:** parts 1 to 3 of the source's spec: the query function's shape, its page and its refusals; the order;
-  the filters and the global search. Later parts add their statements to this file; the trace at the end says which
-  requirements the statements so far cover.
+- **Status:** parts 1 to 4 of the source's spec: the query function's shape, its page and its refusals; the order;
+  the filters and the global search; what a later query reuses. Later parts add their statements to this file; the
+  trace at the end says which requirements the statements so far cover.
 - **Scope:** part 1: the options and the query the function reads, the page it returns, a bad query, bad options,
   and a sort or filter on a column the map lacks. Part 2: the order of the rows, by each value's type, a collator for
   the given locale and the column map's `value`, `type` and `sortValue`. Part 3: the text and categorical filters,
-  the global search, the text they read and the map's `filterValue` and `searchable`. Later parts: what a later query
-  reuses (part 4), the reactive wrapper (part 5), the export paths (`spec/package.md`).
+  the global search, the text they read and the map's `filterValue` and `searchable`. Part 4: which values of the rows
+  a later query of the same function reads again. Later parts: the reactive wrapper (part 5), the export paths
+  (`spec/package.md`).
   The decision to build the source rather than adopt a library is `docs/decisions/008-local-data-source.md`.
 
 ## Conventions
@@ -35,7 +36,7 @@
 - **A refusal** is a thrown `Error` whose message names what it refuses: an option, a field of the query, or a column
   id. No message holds a value of any row (PRD-S4); part 1 reads no row value, so the statements that trace PRD-S4
   start in part 2. A refusal leaves the function as it was: the next query is answered as if the refused one had not
-  been asked.
+  been asked, though the sort values the refused query read for a whole column are not read again (LOCAL-29).
 - **Examples.** R is a list of 25 rows `{ id: 'r0' }` to `{ id: 'r24' }`, in that order; M is the map `{ id: {} }`.
   Unless a row says otherwise, the options are `{ rows: R, columns: M, locale: 'en' }`. A page is written as the ids
   of its rows.
@@ -599,6 +600,90 @@ column id, the field and the index of the row, with the thrown value as its `cau
 - Layer: public interface.
 - Traces: PRD-B21, PRD-S4.
 
+## 6. What a later query reuses (LOCAL)
+
+A query function keeps, between the queries it answers, each sorted column's ranks, the order of the last answered
+sort and the positions of the rows that passed the last answered filters and search: integers, never a row's value or
+text (PRD-B21, PRD-P4). What it reads again is seen by counting the calls of the map's functions. Examples of this
+section: rows a `{ v: 2, w: 'x' }`, b `{ v: 1, w: 'y' }`, c `{ v: 3, w: 'x' }`; the map `{ v: { sortValue: Sv,
+filterValue: Fv }, w: { sortValue: Sw, filterValue: Fw } }`, each function returning the row's `v` or `w` (`Fv` as
+text) and counting its calls; the locale `'en'`. A query is written as its fields; `limit` is 2 unless it is given.
+Two queries are **alike** when their sorts hold the same `{ id, direction }` entries in the same order, their filters
+the same column ids with the same kind and the same text or the same selected values in the same order (in any key
+order of `filters`), and their searches the same text.
+
+The sequence below runs on one function, in order; the counts are the calls each query makes.
+
+| # | Query | Page | `total` | Sv | Sw | Fv | Fw |
+|---|---|---|---|---|---|---|---|
+| 1 | sort v asc | b, a | 3 | 3 | 0 | 0 | 0 |
+| 2 | sort v asc, offset 2 | c | 3 | 0 | 0 | 0 | 0 |
+| 3 | sort v desc | c, a | 3 | 0 | 0 | 0 | 0 |
+| 4 | sort w asc, v desc | c, a | 3 | 0 | 3 | 0 | 0 |
+| 5 | sort w asc, v desc; filter w text 'x' | c, a | 2 | 0 | 0 | 0 | 3 |
+| 6 | as 5, offset 1 | a | 2 | 0 | 0 | 0 | 0 |
+| 7 | sort v asc; filter w text 'x' | a, c | 2 | 0 | 0 | 0 | 0 |
+| 8 | sort v asc; filter v text '2' | a | 1 | 0 | 0 | 3 | 0 |
+| 9 | sort v asc; filter w text 'x' | a, c | 2 | 0 | 0 | 0 | 3 |
+| 10 | sort by `'z'` (refused, LOCAL-05) | - | - | 0 | 0 | 0 | 0 |
+| 11 | sort v asc; filter w text 'x'; offset 1 | c | 2 | 0 | 0 | 0 | 0 |
+| 12 | sort v asc; filter w selection `['x']` | a, c | 2 | 0 | 0 | 0 | 3 |
+| 13 | sort v asc; filter w selection `['y']` | b | 1 | 0 | 0 | 0 | 3 |
+| 14 | sort v asc; filter v selection `['y']` | none | 0 | 0 | 0 | 3 | 0 |
+| 15 | sort w asc, v asc | a, c | 3 | 0 | 0 | 0 | 0 |
+| 16 | sort w asc, v desc | c, a | 3 | 0 | 0 | 0 | 0 |
+| 17 | limit 3 | a, b, c | 3 | 0 | 0 | 0 | 0 |
+| 18 | limit 1 | a | 3 | 0 | 0 | 0 | 0 |
+| 19 | search 'y' | b | 1 | 0 | 0 | 3 | 3 |
+| 20 | (nothing but the limit) | a, b | 3 | 0 | 0 | 0 | 0 |
+
+**LOCAL-29** Within one query function, a column's sort values (its `sortValue`, else its `value`, else the row's
+property) MUST be read once per row, by the first query that reads them for every row; no later query of the function
+MUST read them again, whichever direction or place in the sort it gives the column.
+- Examples: the sequence's queries 1, 3, 4, 7, 15 and 16 (Sv and Sw called 3 times each, in all). With the map `{ v: { value:
+  V } }`, V counting: sort v asc calls V 3 times; sort v desc, and then sort v asc again, none. With rows a, b, c
+  holding `v` 1, `{}`, 3 and `w` 1, 2, 3, the sort w asc, v asc is refused (LOCAL-10) after Sw is called 3 times, and
+  the next sort w desc calls Sw none.
+- Reason: PRD-B21: a sort change recomputes the order and the ranks of a newly sorted column only, so a column's
+  values (an application's function each) are read once however often the user sorts by it.
+- Layer: public interface.
+- Traces: PRD-B21, PRD-P4.
+
+**LOCAL-30** A query alike the last query the function answered, its `offset` or `limit` aside, MUST read no value of
+any row: it calls none of the map's functions and reads no row's property. A refused query is not answered, so the
+query after it is compared with the last query answered before it.
+- Examples: the sequence's queries 2, 6, 11 and 18 call nothing. With rows a, b, c holding `v` 2, 1, 3 and `w` 'x',
+  `{}`, 'x' and the map `{ v: { value: V }, w: {} }`: sort v asc with the text filter '2' on v gives a (V called 6
+  times); sort v desc with the text filter 'x' on w is refused (LOCAL-24); the first query again gives a, total 1,
+  and calls V none. After `{ filters: { v: { kind: 'text', text: '2' }, w:
+  { kind: 'categorical', selected: ['x'] } }, search: 'x' }`, the same with `filters` written `{ w: ..., v: ... }`
+  and `offset: 1` calls nothing. With rows of a class whose getter `v` counts its reads and the map `{ v: {} }`, after
+  sort v asc with search '2', a page change reads no `v`.
+- Reason: PRD-B21: the source keeps the positions of its sorted and filtered rows between page changes, so paging is
+  a slice (PRD-P4's page-change budget).
+- Layer: public interface.
+- Traces: PRD-B21, PRD-P4.
+
+**LOCAL-31** A query whose filters and search are alike the last answered query's, its sort aside, MUST read no
+search text: it calls no `filterValue`, and reads no value for a filter or the search.
+- Examples: the sequence's queries 7, 15, 16, 17 and 20 (filters and search alike, or none in both, and nothing
+  read). With the map `{ v: {
+  value: V } }`, after sort v asc with the text filter '1' or '2' on v (V called 6 times: 3 for the order, 3 for the
+  filter), sort v desc with the same filter calls V none.
+- Reason: PRD-B21: a sort change recomputes the order and the positions, not which rows pass.
+- Layer: public interface.
+- Traces: PRD-B21, PRD-P4.
+
+**LOCAL-32** The function MUST keep no search text between queries: a query whose filters or search are not alike
+the last answered query's reads again the search text of every column that one of its filters or its search reads.
+- Examples: the sequence's queries 5, 8, 9, 12, 13, 14 and 19: query 9 returns to query 7's filter, and Fw is called 3
+  times again; query 13 changes only the selected value, and query 14 only the column. The search 'x' after the
+  search 'y' calls Fv and Fw 3 times each.
+- Reason: PRD-P4: search text is built per search and kept nowhere; a text cache measured 1.6 to 4.3 times the rows'
+  own size.
+- Layer: public interface.
+- Traces: PRD-B21, PRD-P4.
+
 ## Trace
 
 ### Statement -> PRD
@@ -633,14 +718,19 @@ column id, the field and the index of the row, with the thrown value as its `cau
 | LOCAL-26 | PRD-B21, PRD-B7 |
 | LOCAL-27 | PRD-B21 |
 | LOCAL-28 | PRD-B21, PRD-S4 |
+| LOCAL-29 | PRD-B21, PRD-P4 |
+| LOCAL-30 | PRD-B21, PRD-P4 |
+| LOCAL-31 | PRD-B21, PRD-P4 |
+| LOCAL-32 | PRD-B21, PRD-P4 |
 
 ### PRD must -> statements
 
 | PRD id | Statements | Coverage |
 |---|---|---|
-| PRD-B21 | LOCAL-01 to LOCAL-28 | in part: the reuse between queries, the wrapper and the export paths come with later parts |
+| PRD-B21 | LOCAL-01 to LOCAL-32 | in part: the wrapper and the export paths come with later parts |
 | PRD-S4 | LOCAL-10, LOCAL-15, LOCAL-16, LOCAL-24, LOCAL-28 | in part: the table's refusals are `spec/table.md`'s |
 | PRD-B26 | LOCAL-01, LOCAL-23 | in part: the rest is `spec/table.md`'s |
 | PRD-B25 | LOCAL-23 | in part: the search field is `spec/table.md`'s |
 | PRD-B7 | LOCAL-26 | in part: the filter's options are `spec/table.md`'s |
+| PRD-P4 | LOCAL-29 to LOCAL-32 | in part: the budgets, the Int32Array check and the memory test come with a later milestone |
 | PRD-K2 | LOCAL-07 | in part: the export path's conditions are `spec/package.md`'s |

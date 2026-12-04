@@ -394,14 +394,14 @@ function rankColumn(keys: readonly Key[], collator: Intl.Collator): Int32Array {
 function sortedPositions(
   entries: readonly { readonly rank: Int32Array; readonly sign: number }[],
   count: number,
-): number[] {
+): Int32Array {
   const tie = entries[0].sign;
   const compare = (a: number, b: number): number => {
     for (const { rank, sign } of entries)
       if (rank[a] !== rank[b]) return sign * (rank[a] - rank[b]);
     return tie * (a - b);
   };
-  return Array.from({ length: count }, (_, index) => index).sort(compare);
+  return Int32Array.from({ length: count }, (_, index) => index).sort(compare);
 }
 
 // ---- The smart search. escapeRegex, diacritics and the word rules of parseSearch are adapted from DataTables 3.1.5
@@ -619,6 +619,51 @@ function rowTests<Row>(
   return tests.filter((test) => test !== undefined);
 }
 
+// ---- What a later query reuses (LOCAL-29 to LOCAL-32): the order of the last answered sort and the positions of the
+// rows that passed its filters and search, in that order, each under a key of the query parts it was computed from
+
+interface Kept {
+  readonly sort: string;
+  readonly order: Int32Array;
+  readonly filters: string;
+  readonly positions: Int32Array;
+}
+// No key is '': every key is a JSON list
+const NOTHING_KEPT: Kept = {
+  sort: "",
+  order: new Int32Array(0),
+  filters: "",
+  positions: new Int32Array(0),
+};
+
+const sortKey = (read: Required<DataTableQuery>): string =>
+  JSON.stringify(read.sort.map(({ id, direction }) => [id, direction]));
+const stateKey = (state: DataTableFilterState): unknown =>
+  state.kind === "text" ? state.text : state.selected;
+// The filters in any key order, and the search, alike when their keys are equal
+const filterKey = (read: Required<DataTableQuery>): string =>
+  JSON.stringify([
+    read.search,
+    Object.keys(read.filters)
+      .sort()
+      .map((id) => [id, read.filters[id].kind, stateKey(read.filters[id])]),
+  ]);
+
+// The positions of the order that pass every test; the order itself when none applies
+const passing = (order: Int32Array, tests: readonly RowTest[]): Int32Array =>
+  tests.length === 0
+    ? order
+    : order.filter((index) => tests.every((test) => test(index)));
+
+// The kept positions in the given order, without testing a row again (LOCAL-31)
+function within(order: Int32Array, kept: Kept): Int32Array {
+  if (order === kept.order) return kept.positions;
+  if (kept.positions.length === order.length) return order;
+  const passed = new Uint8Array(order.length);
+  for (const index of kept.positions) passed[index] = 1;
+  return order.filter((index) => passed[index] === 1);
+}
+
 /**
  * Creates the query function of the local data source over the given rows (PRD-B21). It answers a query with one
  * page, the count of rows that pass its filters and search, and the count of all rows. A bad option or query, or a
@@ -628,6 +673,11 @@ function rowTests<Row>(
  * the selected values: a server that reads the query from a request caps `limit`, the length of the search and filter
  * texts and the number of selected values first, as it would for a database (the table's field holds at most 255
  * characters).
+ *
+ * Between queries the function keeps integers only (4 bytes per row each): the ranks of each column sorted so far,
+ * the order of the last sort and the positions of the rows that passed the last filters and search. A column's
+ * values for the order (`sortValue` or `value`) are read once; a page change reads no row's value; a change of the
+ * filters or the search reads the search texts again (`filterValue` or `value`), built per query and kept nowhere.
  */
 export function createQuery<Row>(
   options: LocalQueryOptions<Row>,
@@ -652,29 +702,49 @@ export function createQuery<Row>(
     numeric: true,
     sensitivity: "accent",
   });
+  // Each sorted column's ranks, read once a query has read all its rows (LOCAL-29)
+  const ranks = new Map<string, Int32Array>();
+  const rankOf = (id: string): Int32Array => {
+    let rank = ranks.get(id);
+    if (rank === undefined) {
+      rank = rankColumn(sortKeys(rows, id, columns[id]), collator);
+      ranks.set(id, rank);
+    }
+    return rank;
+  };
   // The positions of the rows in the sort's order, or in the given order with no sort
-  const ordered = (read: Required<DataTableQuery>): number[] => {
-    if (read.sort.length === 0) return rows.map((_, index) => index);
-    const entries = read.sort.map(({ id, direction }) => ({
-      rank: rankColumn(sortKeys(rows, id, columns[id]), collator),
-      sign: direction === "asc" ? 1 : -1,
-    }));
-    return sortedPositions(entries, rows.length);
+  const ordered = (read: Required<DataTableQuery>): Int32Array =>
+    read.sort.length === 0
+      ? Int32Array.from(rows, (_, index) => index)
+      : sortedPositions(
+          read.sort.map(({ id, direction }) => ({
+            rank: rankOf(id),
+            sign: direction === "asc" ? 1 : -1,
+          })),
+          rows.length,
+        );
+  let kept = NOTHING_KEPT;
+  // What the query needs, from what the last answered query left: a new order only for a new sort, the rows tested
+  // only for new filters or search (LOCAL-30 to LOCAL-32)
+  const next = (read: Required<DataTableQuery>): Kept => {
+    const [sort, filters] = [sortKey(read), filterKey(read)];
+    const order = sort === kept.sort ? kept.order : ordered(read);
+    const positions =
+      filters === kept.filters
+        ? within(order, kept)
+        : passing(order, rowTests(rows, columns, read));
+    return { sort, order, filters, positions };
   };
   return (query) => {
     const read = readQuery(query);
     checkIds(read, columns);
     checkFilters(read.filters);
-    const positions = ordered(read);
-    const tests = rowTests(rows, columns, read);
-    const kept = positions.filter((index) =>
-      tests.every((test) => test(index)),
-    );
+    // Kept once the query is answered, so the query after a refused one is compared with the last answered one
+    kept = next(read);
+    const page = kept.positions.subarray(read.offset, read.offset + read.limit);
     return {
-      rows: kept
-        .slice(read.offset, read.offset + read.limit)
-        .map((position) => rows[position]),
-      total: kept.length,
+      rows: Array.from(page, (position) => rows[position]),
+      total: kept.positions.length,
       unfilteredTotal: rows.length,
     };
   };
