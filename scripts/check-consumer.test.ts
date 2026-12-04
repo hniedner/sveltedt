@@ -1076,6 +1076,53 @@ test("CON-43: the Bootstrap app's list page links a stylesheet of its build with
   assert.deepEqual(found(absolute, "CON-43"), []);
 });
 
+// ---- CON-44: the other two apps' builds, read for the Bootstrap app's marks
+test("CON-44: neither the Tailwind 4 app's nor the plain app's client CSS holds the Bootstrap app's own rules", () => {
+  assert.deepEqual(found(GOOD, "CON-44"), []);
+  const file = "_app/immutable/assets/1.css";
+  assert.deepEqual(
+    found(
+      {
+        ...GOOD,
+        plain: {
+          ...GOOD.plain,
+          css: new Map([[file, ".app td{padding:4px}"]]),
+        },
+      },
+      "CON-44",
+    ),
+    [
+      `the plain app's ${file} holds a rule of the Bootstrap app's own CSS (.app td)`,
+    ],
+  );
+  assert.deepEqual(
+    found(
+      {
+        ...GOOD,
+        tailwindCss: new Map([
+          ...GOOD.tailwindCss,
+          [file, ":root{--bs-blue:#0d6efd}"],
+        ]),
+      },
+      "CON-44",
+    ),
+    [
+      `the Tailwind 4 app's ${file} holds a rule of the Bootstrap app's own CSS (--bs-blue:#0d6efd)`,
+    ],
+  );
+  // The Bootstrap app's own build is not read: it holds both marks
+  assert.deepEqual(found(withBootstrap({}), "CON-44"), []);
+  // The two canary rows plant one mark each, one in each app
+  assert.deepEqual(
+    CANARIES.filter((k) => k.id === "CON-44").map((k) =>
+      found(k.plant(GOOD), "CON-44").map((m) =>
+        /^the (plain|Tailwind 4) app's .* \((.+)\)$/.exec(m)?.slice(1),
+      ),
+    ),
+    [[["plain", ".app td"]], [["Tailwind 4", "--bs-blue:#0d6efd"]]],
+  );
+});
+
 test("could not check: the Bootstrap app's guards name it", () => {
   const r = verdict(withBootstrap({ css: new Map() }));
   assert.equal(r.code, CANNOT);
