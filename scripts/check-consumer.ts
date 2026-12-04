@@ -1313,7 +1313,7 @@ function peerReports(
 // CON-11's planted peer range for svelte, above any Svelte 5 the consumer installs
 const RAISED = "^6.0.0";
 
-/** The tarball with its peer range for svelte raised to ^6.0.0 (CON-11's and CON-26's planted row). */
+/** The tarball with its peer range for svelte raised to ^6.0.0 (CON-11's, CON-26's and CON-37's planted row). */
 function raisedPeer(
   made: Prepared["made"],
   manifest: { peerDependencies?: Record<string, string> },
