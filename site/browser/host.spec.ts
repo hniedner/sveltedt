@@ -2,7 +2,7 @@
 // loaded first (spec/table.md sections 6 to 8).
 // Each host is its own page load: the package's stylesheet alone, or Bootstrap 5.3's compiled CSS first.
 import { expect, test, type Locator, type Page } from "@playwright/test";
-import { expectTheme10 } from "./theme-table.ts";
+import { cellPadding, expectTheme10 } from "./theme-table.ts";
 
 // The package's stylesheet is served as the file the package ships, unbundled, beside the application's file
 const PACKAGE_SHEET = "/sdt/styles.css";
@@ -53,23 +53,11 @@ test.describe("THEME-11", () => {
         PACKAGE_SHEET,
         APP_SHEET,
       ]);
-      const padding = (name: string) =>
-        page
-          .getByRole("region", { name })
-          .getByRole("cell")
-          .evaluateAll((cells) =>
-            cells.map((cell) => {
-              const style = getComputedStyle(cell);
-              return ["top", "right", "bottom", "left"].map((side) =>
-                style.getPropertyValue(`padding-${side}`),
-              );
-            }),
-          );
       // Four body cells each: two rows of two columns
-      expect(await padding("Orders table")).toEqual(
+      expect(await cellPadding(page, "Orders table")).toEqual(
         Array(4).fill(["4px", "4px", "4px", "4px"]),
       );
-      expect(await padding("Other table")).toEqual(
+      expect(await cellPadding(page, "Other table")).toEqual(
         Array(4).fill(["8px", "12px", "8px", "12px"]),
       );
     });

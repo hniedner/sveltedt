@@ -509,8 +509,6 @@ Planned, in this order:
 - **Styling hooks and variants** (PRD-T7, PRD-T8, PRD-T13, PRD-T14, PRD-T10; [#111], [#118]): a column's `class`,
   `align` and `headerClass`, `rowClass` and `cellClass`, `orderColumn`, and the striped, hover, bordered and compact
   variants. Until then the public classes of the [styling guide](docs/styling.md) are the hooks.
-- **A Bootstrap 5.3 consumer app** (PRD-W8, [#343]): the packed package is run in a SvelteKit app without Tailwind and
-  in a Tailwind 4 one, not yet in a Bootstrap page.
 - **The test site's page with every feature** (PRD-W6, [#172]) and its check that the site imports SvelteDT only
   through the package's exports (PRD-W1): the page needs the features above, and the import check is not yet built.
 - **Speed, size and memory budgets** (PRD-P1, PRD-P3, PRD-P4, PRD-P5, PRD-P6, and the 50,000-row dataset they run on,
@@ -561,7 +559,6 @@ Not planned (owner's decisions; each may follow if adopters ask):
 [#250]: https://github.com/hniedner/sveltedt/issues/250
 [#252]: https://github.com/hniedner/sveltedt/issues/252
 [#309]: https://github.com/hniedner/sveltedt/issues/309
-[#343]: https://github.com/hniedner/sveltedt/issues/343
 
 ## See it running
 
