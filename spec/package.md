@@ -24,6 +24,8 @@
   CON-20 to CON-30, DOC-03 and DOC-04 state the plain app (no Tailwind) of PRD-W8: the earlier checks that apply to
   every app, the control run of its policy allowance, and its import line and files in the README (PRD-W8, PRD-D1,
   PRD-T3, in part).
+  DOC-05 and DOC-06 state the Bootstrap 5.3 app's import lines in the styling guide and its list page and list (PRD-D1,
+  PRD-W8, in part); its checks in a browser and over HTTP come with their own statements.
   REF-01 to REF-03 state the API reference generated from the packed declarations and its descriptions, and REF-04
   the docs' links (PRD-D2, in part); REF-01 is also PRD-K1's report of the exports.
 
@@ -57,9 +59,11 @@
 - **Hydrated.** A page is hydrated when SvelteKit's route announcer, `#svelte-announcer`, which only the browser renders
   once the app has started, is in the document.
 - **The consumer project** is a pnpm workspace in `consumer/` with one lockfile: its root is the Tailwind 4 app, and its
-  one member, `consumer/plain/`, is the plain app, which has no Tailwind (the host "none" of PRD-T11) and has its own
-  manifest, configuration, page shell, listener, root layout and list page. "The consumer" in CON-01 to CON-19 is the
-  Tailwind 4 app; CON-20 to CON-30 name the plain app. The plain app's list page is its page at `/`, as the list page.
+  two members are `consumer/plain/`, the plain app, which has no Tailwind (the host "none" of PRD-T11), and
+  `consumer/bootstrap/`, the Bootstrap app, which loads Bootstrap 5.3's CSS before the package's stylesheet (the host
+  "Bootstrap 5.3"); each member has its own manifest, configuration, page shell, listener, root layout and list page.
+  "The consumer" in CON-01 to CON-19 is the Tailwind 4 app; CON-20 to CON-30 name the plain app. The plain app's list
+  page is its page at `/`, as the list page.
   Limit: Node's lookup from the plain app reaches the Tailwind 4 app's install, so CON-27 holds that its build has no
   Tailwind.
 - **Data.** Example data is synthetic.
@@ -266,7 +270,9 @@ each naming a file the tarball holds.
 consumer project, and leave the committed consumer project unchanged.
 - Examples (the test copies the files git tracks under `consumer/`, and nothing else, to a temporary folder, installs
   the copy from its copied lockfile unchanged, then adds the tarball with one package-manager command that takes the
-  package from the tarball's path, not from the registry (`pnpm add -D --prefer-offline` and the tarball's path;
+  package from the tarball's path, not from the registry (`pnpm add -D --prefer-offline` and the tarball's path, with
+  `-w` at the workspace root, which pnpm requires there once the workspace has two members: ERR_PNPM_ADDING_TO_ROOT,
+  MEASURED 2026-12-04, pnpm 12.19.0;
   `--offline` fails on a clean runner, whose metadata cache is empty after a frozen install: "Failed to resolve ... in
   package mirror", MEASURED 2026-11-23, pnpm 12.19.0); the first three rows are read after that, the others are
   canaries, each planted in a copy, which must be found):
@@ -881,6 +887,37 @@ start shows.
 - Layer: static check.
 - Traces: PRD-D1, PRD-W8.
 
+**DOC-05** As DOC-03, for the Bootstrap app's file: docs/styling.md MUST hold
+`consumer/bootstrap/src/routes/+layout.svelte` as the block after its marker.
+- Examples: DOC-01's rules and canary rows, with the table:
+
+  | Document | File |
+  |---|---|
+  | `docs/styling.md` | `consumer/bootstrap/src/routes/+layout.svelte` |
+
+  DOC-01's, DOC-03's and DOC-05's tables are read in one pass, as DOC-03 says. Break that turns it red: one character
+  changed in the styling guide's block of that file.
+- Reason: the styling guide tells an application to import the stylesheet after any framework and before its own rules
+  (PRD-D9); this block shows that order beside Bootstrap 5.3, and holds it to the layout the Bootstrap app runs. The
+  README keeps its two import blocks (the plain and Tailwind lines), which a reader without a framework needs first.
+- Layer: static check, as DOC-01.
+- Traces: PRD-D1, PRD-W8.
+
+**DOC-06** As DOC-04: each of the Bootstrap app's list page and list MUST equal the Tailwind 4 app's file that the
+README's quick start shows.
+- Examples: DOC-04's rows, read with the Bootstrap app's files:
+
+  | Bootstrap app file | Equals |
+  |---|---|
+  | `consumer/bootstrap/src/routes/+page.svelte` | `consumer/src/routes/+page.svelte` (a README block of DOC-01) |
+  | `consumer/bootstrap/src/lib/orders.ts` | `consumer/src/lib/orders.ts` (likewise) |
+
+  Break that turns it red: one character changed in the Bootstrap app's list page.
+- Reason: as DOC-04's, for the Bootstrap app: the code a reader copies from the README is what the Bootstrap app runs
+  beside Bootstrap's CSS.
+- Layer: static check.
+- Traces: PRD-D1, PRD-W8.
+
 ## 4. The API reference (REF)
 
 **REF-01** The files under `docs/api/` MUST equal, byte for byte and file for file, the Markdown that TypeDoc with
@@ -1047,6 +1084,8 @@ fragment MUST be empty, `top`, one of that file's heading anchors, or an `id` or
 | DOC-02 | none: PRD section 6.1, item 12 |
 | DOC-03 | PRD-D1, PRD-W8 |
 | DOC-04 | PRD-D1, PRD-W8 |
+| DOC-05 | PRD-D1, PRD-W8 |
+| DOC-06 | PRD-D1, PRD-W8 |
 | REF-01 | PRD-D2, PRD-K1 |
 | REF-02 | PRD-D2 |
 | REF-03 | PRD-D2 |
@@ -1058,8 +1097,8 @@ fragment MUST be empty, `top`, one of that file's heading anchors, or an `id` or
 |---|---|---|
 | PRD-K2 | PKG-01, PKG-02, PKG-03, PKG-04, PKG-05, PKG-06, PKG-07, PKG-08, CON-09, CON-11, CON-16, CON-25, CON-26 | in part (as amended by the owner on 2026-11-17: the consumer's type check, CON-09, replaces the earlier third-party types check): PKG-03 holds the shape of what the build packs; CON-16 runs the consumer at the Svelte peer floor; each further `exports` subpath with its own statement; built with `svelte-package` is shown by the tarball's shape, not stated |
 | PRD-K4 | CON-02, CON-06, CON-08, CON-21, CON-28 | in full for what Svelte reports: server rendering without browser globals (CON-02, CON-21), a re-render after a structural mismatch on the production build (CON-06, CON-28), every hydration warning in development (CON-08, the Tailwind 4 app); a text that differs between server and browser is neither warned about nor re-rendered by Svelte, so no test can see it |
-| PRD-W8 | CON-01, CON-02, CON-03, CON-04, CON-05, CON-09, CON-10, CON-11, CON-12, CON-15, CON-18, CON-19, CON-20, CON-21, CON-22, CON-23, CON-24, CON-25, CON-26, CON-27, CON-29, CON-30, DOC-01, DOC-03, DOC-04 | in part: the Tailwind 4 app and the plain app with the control run; the Bootstrap 5.3 app is #343 |
-| PRD-D1 | DOC-01, DOC-03, DOC-04, CON-18, CON-19 | in part: the Tailwind lines, the two layouts, the list page and its data (the plain app's too, DOC-04), and the connection page and its route |
+| PRD-W8 | CON-01, CON-02, CON-03, CON-04, CON-05, CON-09, CON-10, CON-11, CON-12, CON-15, CON-18, CON-19, CON-20, CON-21, CON-22, CON-23, CON-24, CON-25, CON-26, CON-27, CON-29, CON-30, DOC-01, DOC-03, DOC-04, DOC-05, DOC-06 | in part: the Tailwind 4 app and the plain app with the control run; of the Bootstrap 5.3 app, its import lines and files (DOC-05, DOC-06); its checks are #343 |
+| PRD-D1 | DOC-01, DOC-03, DOC-04, DOC-05, DOC-06, CON-18, CON-19 | in part: the Tailwind lines, the three layouts, the list page and its data (the plain and Bootstrap apps' too, DOC-04 and DOC-06), and the connection page and its route |
 | PRD-K1 | REF-01 | in part: the report of the exported types, held to the packed declarations; the default words (not exported) and the CSS section (the `--sdt-*` names and the public classes, with its canary) are not in it yet, and REF-01's "file TypeDoc does not write" row changes when they join it; runes, generics and no `any` are not stated here |
 | PRD-D2 | REF-01, REF-02, REF-03, REF-04 | in part: the reference generated from the types and held to them, every export, prop, callback, snippet and message key described, and the docs' relative links resolved; the tokens are described in the styling guide's token table (THEME-47 of `spec/table.md`), not yet in the API report, which shows them when PRD-K1's CSS section joins it |
 | PRD-D3 | CON-14, CON-30 | in part: the development warning is absent from a production build, and the control run names an allowance that is no longer needed (CON-30); the warning itself is STK-10 of `spec/table.md` |

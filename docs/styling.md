@@ -24,6 +24,23 @@ In an application without Tailwind, import the stylesheet once, for example in t
 Import it after any framework or reset and before your own rules: a single-class rule of yours then ties with the
 stylesheet's and wins by coming later, and a rule of a class and an element wins in any order (see "Classes").
 
+Beside Bootstrap 5.3, for example, import Bootstrap's CSS first, then the stylesheet, then your own CSS:
+
+<!-- quick start: consumer/bootstrap/src/routes/+layout.svelte -->
+
+```svelte
+<script lang="ts">
+  import type { Snippet } from "svelte";
+  import "bootstrap/dist/css/bootstrap.min.css";
+  import "@coding_doc/sveltedt/styles.css";
+  import "../app.css";
+
+  let { children }: { children: Snippet } = $props();
+</script>
+
+{@render children()}
+```
+
 In a Tailwind 4 application, import it into the components layer of your main CSS file, after Tailwind:
 
 <!-- quick start: consumer/src/app.css -->

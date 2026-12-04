@@ -442,7 +442,7 @@ whose every day field is at least 1, and grouped version updates.
 the packages of the reviewed allow-list.
 - Examples (the scan reads `consumer/pnpm-workspace.yaml`, the consumer's own settings file, which the root's settings
   do not reach because the consumer is not a member of the root's workspace (it is a workspace of its own, with the
-  member `consumer/plain/`); each row is judged as in SUP-06; the test runs every row as a canary):
+  members `consumer/plain/` and `consumer/bootstrap/`); each row is judged as in SUP-06; the test runs every row as a canary):
 
   | `consumer/pnpm-workspace.yaml` | Result |
   |---|---|

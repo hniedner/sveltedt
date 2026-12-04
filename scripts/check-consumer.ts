@@ -991,6 +991,18 @@ export function verdict(s: State): Result {
   );
 }
 
+/**
+ * CON-01's add of the tarball `tgz` as a development dependency; at the workspace root (`root`) with pnpm's `-w`, which
+ * a workspace of more than one member requires there (ERR_PNPM_ADDING_TO_ROOT, MEASURED 2026-12-04, pnpm 12.19.0).
+ */
+const addTarball = (tgz: string, root: boolean): string[] => [
+  "add",
+  "-D",
+  "--prefer-offline",
+  ...(root ? ["-w"] : []),
+  tgz,
+];
+
 /** The packed package installed into a built copy of the consumer, as the checks and the browser tests read it. */
 export interface Prepared {
   made: { contents: Contents; tgz: string };
@@ -1012,7 +1024,6 @@ export function prepare(root: string, dir: string): Prepared | Result {
     return result(CANNOT, "no file is tracked under consumer/");
   const plain = join(copy, "plain");
   const pnpm = binaryOf("pnpm");
-  const add = ["add", "-D", "--prefer-offline", made.tgz];
   const steps: [string, string, string[], string][] = [
     [
       "pnpm install",
@@ -1020,8 +1031,8 @@ export function prepare(root: string, dir: string): Prepared | Result {
       ["install", "--frozen-lockfile", "--prefer-offline"],
       copy,
     ],
-    ["pnpm add", pnpm, add, copy],
-    ["pnpm add in plain/", pnpm, add, plain],
+    ["pnpm add", pnpm, addTarball(made.tgz, true), copy],
+    ["pnpm add in plain/", pnpm, addTarball(made.tgz, false), plain],
     // The build writes SvelteKit's generated tsconfig, which the consumer's extends (CON-09)
     ["vite build", join(copy, "node_modules", ".bin", "vite"), ["build"], copy],
     [
@@ -1112,7 +1123,7 @@ function peerReports(
   const pnpm = binaryOf("pnpm");
   const peersCheck = () => peerReport(copy, project);
   const real = peersCheck();
-  const added = run(pnpm, ["add", "-D", "--prefer-offline", tgz], app);
+  const added = run(pnpm, addTarball(tgz, app === copy), app);
   const planted = added.status === 0 ? peersCheck() : undefined;
   if (!real || !planted)
     return result(
