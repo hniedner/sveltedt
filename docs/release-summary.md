@@ -1,17 +1,12 @@
 ## What changed for adopters
 
-The first release of SvelteDT: a server-driven, accessible data table for Svelte 5 that runs under a strict content-security policy.
+The local data source, for rows the application holds instead of a server.
 
-- The table: columns, text or snippet cells, a caption, and the loading, failed, empty, busy and stopped states, with a progress indicator and a "Still loading" note on slow loads.
-- Sorting by one or more columns, the pager with a page-size choice, the global search and the column filters.
-- The connection helper, which talks to a server that answers DataTables' server-side protocol.
-- One stylesheet, `@coding_doc/sveltedt/styles.css`, with prefixed tokens that work with any CSS approach, Tailwind 4 included.
-
-What this release does not do yet is listed in the README: [What 0.1.0 does not do yet](https://github.com/hniedner/sveltedt/blob/v0.1.0/README.md#what-010-does-not-do-yet).
+- Its query function, `createQuery`: it takes the rows, a column map and a locale, and answers a query with one page of rows and the counts the pager shows. A bad query or column map is refused with a message that names it and holds no row value. The same function runs in the browser, on a Node server and in tests.
 
 ## Upgrade impact
 
-Not breaking. This release replaces the empty placeholder `0.0.0`; there is nothing to migrate. Install it with `npm install @coding_doc/sveltedt` and follow the README's quick start.
+Not breaking. Nothing changes for code written for 0.1.0.
 
 ## Security
 

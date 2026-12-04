@@ -376,9 +376,10 @@ export default [
   },
   // Record 004's structure (#276): parts/ and view.svelte.ts are the table's own. Every file: no path through
   // src/lib/ to them (the library's own files import them as ./parts/ and ./view.svelte.js); the second block replaces
-  // the first for library tests, the connection helper and the package entries, which may not import them at all; the
-  // third replaces the second for a part's own folder tests, which may not import a sibling either. Static imports
-  // and export ... from only: ESLint does not read a dynamic import() (eslint.org, rules/no-restricted-imports).
+  // the first for library tests, the connection helper, the local data source and the package entries, which may not
+  // import them at all; the third replaces the second for a part's own folder tests, which may not import a sibling
+  // either. Static imports and export ... from only: ESLint does not read a dynamic import() (eslint.org,
+  // rules/no-restricted-imports).
   {
     files: ["**/*.ts", "**/*.svelte", "**/*.js", "**/*.mjs"],
     rules: {
@@ -393,11 +394,12 @@ export default [
       "src/lib/**/*.test.ts",
       "src/lib/index.ts",
       "src/lib/connection/**",
+      "src/lib/local/**",
     ],
     rules: {
       "no-restricted-imports": internal(
         "(^|/)(parts(/|$)|view\\.svelte)",
-        "a part or view.svelte.ts in a library test, the connection helper or a package entry (record 004): a test mounts DataTable or Pagination; the helper imports no part (pass what it needs in as a parameter); an entry exports DataTable, Pagination and their types (or createConnection and its types, in the helper's own index), and never imports a part or view.svelte.ts",
+        "a part or view.svelte.ts in a library test, the connection helper, the local data source or a package entry (record 004): a test mounts DataTable or Pagination; a helper imports no part (pass what it needs in as a parameter); an entry exports DataTable, Pagination and their types (or createConnection and its types, in the helper's own index), and never imports a part or view.svelte.ts",
       ),
     },
   },
