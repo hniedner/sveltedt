@@ -8,7 +8,7 @@ import type {
 } from "../types.ts";
 import { nextQuery } from "../intents.js";
 import type { HeldQuery, QueryIntent } from "../intents.ts";
-import { createQuery } from "./query.js";
+import { createLocalQuery } from "./query.js";
 import type { LocalColumns, LocalPage } from "./query.ts";
 
 /** The options of `createLocalSource`. */
@@ -21,9 +21,9 @@ export interface LocalSourceOptions<Row> {
    * `'loading'` until they arrive.
    */
   readonly rows: () => readonly Row[];
-  /** The column map, as `createQuery`'s; read once, at creation. */
+  /** The column map, as `createLocalQuery`'s; read once, at creation. */
   readonly columns: LocalColumns<Row>;
-  /** The BCP 47 language tag whose collation orders text, as `createQuery`'s; read once, at creation. */
+  /** The BCP 47 language tag whose collation orders text, as `createLocalQuery`'s; read once, at creation. */
   readonly locale: string;
   /** The initial query, read once, at creation, and then held. */
   readonly query: DataTableQuery;
@@ -102,7 +102,7 @@ export function createLocalSource<Row = unknown>(
   const open = (got: Read<Row>): ((q: DataTableQuery) => LocalPage<Row>) => {
     try {
       if ("failure" in got) throw got.failure;
-      return createQuery({ rows: got.list, columns, locale });
+      return createLocalQuery({ rows: got.list, columns, locale });
     } catch (failure) {
       return () => {
         throw failure;

@@ -33,11 +33,11 @@ export interface LocalColumn<Row> {
   readonly searchable?: boolean;
 }
 
-/** The column map: an entry for each column id, read by `createQuery` and `createLocalSource`. */
+/** The column map: an entry for each column id, read by `createLocalQuery` and `createLocalSource`. */
 export type LocalColumns<Row> = Readonly<Record<string, LocalColumn<Row>>>;
 
 /**
- * The options of `createQuery`, read once: for other rows, another map or another locale, create a new query
+ * The options of `createLocalQuery`, read once: for other rows, another map or another locale, create a new query
  * function. The rows are kept as given and must not be changed while the function is in use.
  */
 export interface LocalQueryOptions<Row> {
@@ -681,7 +681,7 @@ function within(order: Int32Array, kept: Kept): Int32Array {
  * values for the order (`sortValue` or `value`) are read once; a page change reads no row's value; a change of the
  * filters or the search reads the search texts again (`filterValue` or `value`), built per query and kept nowhere.
  */
-export function createQuery<Row>(
+export function createLocalQuery<Row>(
   options: LocalQueryOptions<Row>,
 ): (query: DataTableQuery) => LocalPage<Row> {
   checkOptions(options);

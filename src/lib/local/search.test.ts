@@ -1,6 +1,6 @@
 // @vitest-environment node
 import { describe, expect, it } from "vitest";
-import { createQuery } from "./query.ts";
+import { createLocalQuery } from "./query.ts";
 import type { DataTableFilterState, DataTableQuery } from "../types.ts";
 import type { LocalColumn, LocalQueryOptions } from "./query.ts";
 
@@ -39,7 +39,8 @@ const build = (
   entry: LocalColumn<Row> = {},
   locale = "en",
   columns: Record<string, LocalColumn<Row>> = { v: entry },
-) => createQuery<Row>(bad<LocalQueryOptions<Row>>({ rows, columns, locale }));
+) =>
+  createLocalQuery<Row>(bad<LocalQueryOptions<Row>>({ rows, columns, locale }));
 
 /** The ids of the page that `query` gives over rows holding `values` in column v. */
 const found = (

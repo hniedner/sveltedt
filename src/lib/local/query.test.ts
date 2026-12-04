@@ -1,6 +1,6 @@
 // @vitest-environment node
 import { describe, expect, it } from "vitest";
-import { createQuery } from "./query.ts";
+import { createLocalQuery } from "./query.ts";
 import type { DataTableQuery } from "../types.ts";
 import type { LocalColumn, LocalQueryOptions } from "./query.ts";
 
@@ -54,7 +54,11 @@ describe("LOCAL-01", () => {
     ],
   ];
   it.each(rows)("pages %s", (_row, source, q, page, count) => {
-    const query = createQuery<Row>({ rows: source, columns: M, locale: "en" });
+    const query = createLocalQuery<Row>({
+      rows: source,
+      columns: M,
+      locale: "en",
+    });
     const answer = query(q as unknown as DataTableQuery);
     expect(ids(answer.rows)).toEqual(page);
     expect(answer.total).toBe(count);
@@ -65,7 +69,7 @@ describe("LOCAL-01", () => {
 // @spec("LOCAL-02")
 describe("LOCAL-02", () => {
   it("returns the given row objects themselves", () => {
-    const page = createQuery<Row>(options())({ limit: 10 }).rows;
+    const page = createLocalQuery<Row>(options())({ limit: 10 }).rows;
     expect(page).toHaveLength(10);
     expect(page[0]).toBe(R[0]);
     expect(page[9]).toBe(R[9]);
@@ -81,7 +85,7 @@ describe("LOCAL-03", () => {
     "limit %i: a new list each time, and the given list unchanged",
     (limit, page) => {
       const source = [...R];
-      const run = createQuery<Row>(options({ rows: source }));
+      const run = createLocalQuery<Row>(options({ rows: source }));
       const first = run({ limit }).rows;
       expect(first).not.toBe(source);
       first.length = 0;
@@ -138,13 +142,13 @@ describe("LOCAL-04", () => {
   ];
 
   it.each(rows)("refuses %s, naming %s", (_row, q, named) => {
-    const run = createQuery<Row>(options());
+    const run = createLocalQuery<Row>(options());
     const error = refusal(() => run(bad<DataTableQuery>(q)));
     expect(error.message).toContain(named);
   });
 
   it("still answers a good query after a refusal", () => {
-    const run = createQuery<Row>(options());
+    const run = createLocalQuery<Row>(options());
     refusal(() => run(bad<DataTableQuery>({ limit: 0 })));
     expect(ids(run({ offset: 5, limit: 2 }).rows)).toEqual(["r5", "r6"]);
   });
@@ -194,7 +198,7 @@ describe("LOCAL-05", () => {
   ];
 
   it.each(rows)("refuses %s", (_row, q, id, kind) => {
-    const run = createQuery<Row>(options({ columns: MAP }));
+    const run = createLocalQuery<Row>(options({ columns: MAP }));
     const message = refusal(() => run(bad<DataTableQuery>(q))).message;
     expect(message).toContain(id);
     expect(message.toLowerCase()).toContain(kind);
@@ -204,7 +208,7 @@ describe("LOCAL-05", () => {
   });
 
   it("does not refuse a sort and a filter on columns the map holds", () => {
-    const run = createQuery<Row>(options({ columns: MAP }));
+    const run = createLocalQuery<Row>(options({ columns: MAP }));
     const answer = run(
       bad<DataTableQuery>({
         sort: [
@@ -242,7 +246,7 @@ describe("LOCAL-06", () => {
   ];
 
   it.each(rows)("refuses %s", (_row, over, named) => {
-    const error = refusal(() => createQuery<Row>(options(over)));
+    const error = refusal(() => createLocalQuery<Row>(options(over)));
     for (const word of named) expect(error.message).toContain(word);
   });
 
@@ -253,7 +257,7 @@ describe("LOCAL-06", () => {
     ["locale 'tr'", { locale: "tr" }],
   ];
   it.each(accepted)("does not refuse %s", (_row, over) => {
-    const run = createQuery<Row>(options(over));
+    const run = createLocalQuery<Row>(options(over));
     expect(run({ limit: 10 }).unfilteredTotal).toBe(25);
   });
 });

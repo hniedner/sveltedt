@@ -1,6 +1,6 @@
 # The local data source: spec
 
-- **Name:** the local data source of SvelteDT (PRD-B21): a pure query function, `createQuery`, and its reactive
+- **Name:** the local data source of SvelteDT (PRD-B21): a pure query function, `createLocalQuery`, and its reactive
   wrapper, `createLocalSource`. It sorts, filters, searches and pages rows the application holds, in the browser, on
   a Node server and in tests.
 - **Status:** parts 1 to 5 of the source's spec: the query function's shape, its page and its refusals; the order;
@@ -19,9 +19,9 @@
 - **Statement form** as in `spec/table.md`: one observable behaviour, an example or example table (the test runs
   every row), the reason, the layer and a `Traces:` line; each test carries its statement's id.
 - **Layer.** Every statement of sections 1 to 6 is tested at the public interface: a test in the `node` environment
-  imports `createQuery` from `src/lib/local/query.ts` and calls it, except LOCAL-07, which runs the file in a plain
+  imports `createLocalQuery` from `src/lib/local/query.ts` and calls it, except LOCAL-07, which runs the file in a plain
   Node process. Section 7 states its own layer.
-- **The options.** `createQuery({ rows, columns, locale })` reads `rows`, a list of the application's row objects;
+- **The options.** `createLocalQuery({ rows, columns, locale })` reads `rows`, a list of the application's row objects;
   `columns`, the column map: an object whose own keys are column ids, each holding an entry `{ value, type,
   sortValue, filterValue, searchable }`, every field optional, the three functions taking one object `{ row }`
   (`spec/table.md`, Conventions, "One object argument"); and `locale`, a BCP 47 language tag. It returns the function
@@ -124,7 +124,7 @@ key, naming the id and whether it is a sort or a filter.
 - Layer: public interface.
 - Traces: PRD-B21.
 
-**LOCAL-06** `createQuery` MUST refuse options whose rows are not a list of objects, whose column map or one of its
+**LOCAL-06** `createLocalQuery` MUST refuse options whose rows are not a list of objects, whose column map or one of its
 entries is not an object, or whose locale is not a well-formed BCP 47 language tag, naming the option or the column
 id, and the index of the first row that is not an object.
 - Examples:
@@ -150,7 +150,7 @@ id, and the index of the first row that is not an object.
 **LOCAL-07** The query module MUST load and answer in a plain Node process on its own, with no bundler, no Svelte and
 no other file of the package.
 - Example: a copy of `src/lib/local/query.ts`, alone in an empty folder, imported by `node` (the Node the tests run
-  on), answers `createQuery({ rows: R, columns: M, locale: 'en' })({ limit: 2 })` with r0, r1, total 25,
+  on), answers `createLocalQuery({ rows: R, columns: M, locale: 'en' })({ limit: 2 })` with r0, r1, total 25,
   unfilteredTotal 25.
 - Reason: the same function runs in the browser, on a Node server and in tests (PRD-B21, PRD-K2's `default`
   condition), and the site's server uses it (PRD 5.3). Alone in a folder, any import of Svelte or of another file
@@ -240,7 +240,7 @@ compatibility forms do not, so such values tie.
 - Layer: public interface.
 - Traces: PRD-B21.
 
-**LOCAL-12** `createQuery` MUST refuse a well-formed locale that no collator of the host supports, naming `locale`.
+**LOCAL-12** `createLocalQuery` MUST refuse a well-formed locale that no collator of the host supports, naming `locale`.
 - Examples: `'zz'` and `'qaa'` are refused; `'en-ZZ'` (a supported language in an unknown region) and `'de-DE'` are
   not.
 - Reason: `Intl.Collator` given an unsupported locale orders by the host's own locale without a word (MEASURED
@@ -359,8 +359,8 @@ itself, is empty; a declared type reads that value.
 - Layer: public interface.
 - Traces: PRD-B21.
 
-**LOCAL-19** `createQuery` MUST refuse a column entry whose `value`, `sortValue` or `filterValue` is given and not a
-function, whose `type` is given and not `'string'`, `'number'` or `'date'`, or whose `searchable` is given and not a
+**LOCAL-19** `createLocalQuery` MUST refuse a column entry whose `value`, `sortValue` or `filterValue` is given and not
+a function, whose `type` is given and not `'string'`, `'number'` or `'date'`, or whose `searchable` is given and not a
 boolean, naming the column id and the field; the map and its entries MUST be read once, at creation, each field as
 `entry[field]` reads it.
 - Examples (map `{ v: entry }`):
@@ -374,10 +374,10 @@ boolean, naming the column id and the field; the map and its entries MUST be rea
   | `{ searchable: 'no' }`, `{ searchable: 0 }`, `{ searchable: null }` | `"v"`, `searchable` |
 
   `{ value: undefined, type: undefined }` is not refused. Rows a, b hold `v` '3.14', '3.2': with the entry
-  `Object.create({ type: 'number' })` ascending a, b; with `{ type: 'number' }` and then, after `createQuery`, the
+  `Object.create({ type: 'number' })` ascending a, b; with `{ type: 'number' }` and then, after `createLocalQuery`, the
   entry's `type` set to `'string'`, a key `w: {}` added and `v` deleted from the map, a sort by `v` still gives a, b. Likewise
   `Object.create({ searchable: false })` keeps `v` out of the search, and with `{ searchable: false, filterValue: () =>
-  'x' }` set, after `createQuery`, to `searchable: true` and another `filterValue`, the search 'x' still finds no
+  'x' }` set, after `createLocalQuery`, to `searchable: true` and another `filterValue`, the search 'x' still finds no
   row and the text filter 'x' still finds every row.
 - Reason: a field of the wrong shape would fail, or be ignored, at the first sort, far from the mistake; the type
   does not reach a JavaScript caller. A map read once is the map the check passed, and the order a later query
@@ -687,13 +687,13 @@ the last answered query's reads again the search text of every column that one o
 ## 7. The reactive wrapper (LOCAL)
 
 `createLocalSource({ rows, columns, locale, query, onerror })` holds a query over rows the application holds and
-answers each change at once, through `createQuery`, with the props of `DataTable` and `Pagination` (PRD-B21). It reads
-`columns`, `locale` and `query` once, at creation; `onerror` at each failure. `rows` is a function returning the list:
+answers each change at once, through `createLocalQuery`, with the props of `DataTable` and `Pagination` (PRD-B21). It
+reads `columns`, `locale` and `query` once, at creation; `onerror` at each failure. `rows` is a function returning the list:
 the wrapper calls it at creation and again whenever what it reads changes, before the page updates; a page whose rows
 come from a `load` function or a prop passes `() => data.rows`. It returns `{ table, pager }`: `table` holds `rows`,
 `status`, `busy`, `searchDelay`, `sort`, `filters`, `search` and the intents `onsort`, `onfilter`, `onclearfilter`,
 `onclearfilters`, `onsearch` and `onreset`; `pager` holds `offset`, `limit`, `total`, `unfilteredTotal`, `onpage` and
-`onsize`, or is `undefined`. A **failure** is anything `createQuery` or `rows` throws.
+`onsize`, or is `undefined`. A **failure** is anything `createLocalQuery` or `rows` throws.
 
 - **Layer.** Every statement is tested at the component layer: a probe component, mounted in the simulated DOM, calls
   `createLocalSource` in its script with `rows` reading its own `$state.raw` list, and renders `DataTable` with the

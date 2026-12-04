@@ -1,6 +1,6 @@
 // @vitest-environment node
 import { describe, expect, it } from "vitest";
-import { createQuery } from "./query.ts";
+import { createLocalQuery } from "./query.ts";
 import type { DataTableQuery } from "../types.ts";
 import type { LocalColumn, LocalQueryOptions } from "./query.ts";
 
@@ -28,7 +28,8 @@ const build = (
   entry: LocalColumn<Row> = {},
   locale = "en",
   columns: Record<string, LocalColumn<Row>> = { v: entry },
-) => createQuery<Row>(bad<LocalQueryOptions<Row>>({ rows, columns, locale }));
+) =>
+  createLocalQuery<Row>(bad<LocalQueryOptions<Row>>({ rows, columns, locale }));
 
 /** The ids of the page that sorting `values` gives, with the entry of column v and the locale. */
 function order(
@@ -210,11 +211,13 @@ describe("LOCAL-12", () => {
   const options = (locale: string) =>
     bad<LocalQueryOptions<Row>>({ rows: [], columns: { v: {} }, locale });
   it.each(["zz", "qaa"])("refuses %s, naming locale", (locale) => {
-    const message = refusal(() => createQuery<Row>(options(locale))).message;
+    const message = refusal(() =>
+      createLocalQuery<Row>(options(locale)),
+    ).message;
     expect(message).toContain("locale");
   });
   it.each(["en-ZZ", "de-DE"])("accepts %s", (locale) => {
-    const query = createQuery<Row>(options(locale));
+    const query = createLocalQuery<Row>(options(locale));
     expect(query({ limit: 10 }).rows).toEqual([]);
   });
 });
@@ -240,7 +243,7 @@ describe("LOCAL-14", () => {
   const a = [1, 2, 1, 2, 1, 2];
   const b = ["x", "y", "y", "x", "x", "x"];
   const rows: Row[] = a.map((value, i) => ({ id: `r${i}`, a: value, b: b[i] }));
-  const query = createQuery<Row>(
+  const query = createLocalQuery<Row>(
     bad<LocalQueryOptions<Row>>({
       rows,
       columns: { a: {}, b: {} },
@@ -534,7 +537,7 @@ describe("LOCAL-19", () => {
   ];
   it.each(table)("refuses %s", (_row, entry, field) => {
     const message = refusal(() =>
-      createQuery<Row>(
+      createLocalQuery<Row>(
         bad<LocalQueryOptions<Row>>({
           rows: [],
           columns: { v: entry },
@@ -556,7 +559,7 @@ describe("LOCAL-19", () => {
   it("reads the map once, at creation", () => {
     const entry: { type?: string } = { type: "number" };
     const columns: Record<string, unknown> = { v: entry };
-    const query = createQuery<Row>(
+    const query = createLocalQuery<Row>(
       bad<LocalQueryOptions<Row>>({
         rows: rowsOf(["3.14", "3.2"]),
         columns,
