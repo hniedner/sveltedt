@@ -73,7 +73,8 @@ export interface Page {
   csp: string;
   html: string;
 }
-export interface State {
+/** What the checks read: the Tailwind 4 app's parts, and one part per member app (MEMBERS), keyed by its key. */
+export interface State extends Record<MemberKey, App> {
   before: Committed;
   after: Committed;
   copy: Copy;
@@ -91,14 +92,12 @@ export interface State {
   client: { files: Map<string, string> } & FaultTexts;
   /** CON-27's control: the .css files of the Tailwind 4 app's production client build, which must show both marks. */
   tailwindCss: Map<string, string>;
-  /** The plain app, read as the Tailwind 4 app is (CON-20 to CON-26), and its client CSS (CON-27). */
-  plain: Plain;
 }
-/** What the checks read of the plain app, the copy's plain/ (CON-20 to CON-27). */
-export interface Plain {
-  /** The checkout's consumer/plain/package.json before and after the test. */
+/** What the checks read of one member app, the copy's folder named by its key (the plain app: CON-20 to CON-27). */
+export interface App {
+  /** The checkout's consumer/<key>/package.json before and after the test. */
   manifest: { before: string; after: string };
-  /** Where plain/node_modules/@coding_doc/sveltedt leads, and the files it holds. */
+  /** Where <key>/node_modules/@coding_doc/sveltedt leads, and the files it holds. */
   real: string;
   files: Contents;
   listener: string;
@@ -109,6 +108,52 @@ export interface Plain {
   css: Map<string, string>;
 }
 export type Canary = Row<State>;
+
+/**
+ * A member app of the consumer's workspace (PRD-W8), checked as the Tailwind 4 app is: its key (its folder under
+ * consumer/ and its part of the state), the word that names it in findings, and the ids of its statements.
+ */
+type MemberKey = "plain";
+export interface Member {
+  key: MemberKey;
+  label: string;
+  ids: {
+    install: string;
+    list: string;
+    style: string;
+    policy: string;
+    listener: string;
+    types: string;
+    peers: string;
+    css: string;
+  };
+}
+// Every member by its key: a key left out does not compile, and none can appear twice
+const MEMBER_BY_KEY: Record<MemberKey, Omit<Member, "key">> = {
+  plain: {
+    label: "plain",
+    ids: {
+      install: "CON-20",
+      list: "CON-21",
+      style: "CON-22",
+      policy: "CON-23",
+      listener: "CON-24",
+      types: "CON-25",
+      peers: "CON-26",
+      css: "CON-27",
+    },
+  },
+};
+export const MEMBERS: readonly Member[] = (
+  Object.keys(MEMBER_BY_KEY) as MemberKey[]
+).map((key) => ({ key, ...MEMBER_BY_KEY[key] }));
+
+/** One value per member, by its key, from a read that cannot fail. */
+const byMember = <T>(read: (m: Member) => T): Record<MemberKey, T> =>
+  Object.fromEntries(MEMBERS.map((m) => [m.key, read(m)])) as Record<
+    MemberKey,
+    T
+  >;
 
 /** The dependency fields of the committed manifest `file` that name the package. */
 function names(manifest: string, file: string): string[] {
@@ -172,14 +217,16 @@ function install(s: State): Finding[] {
   return found.map((message) => ({ id: "CON-01", message }));
 }
 
-/** CON-20: the plain app's committed manifest names not the package and is unchanged; its install is the tarball's. */
-function plainInstall(s: State): Finding[] {
-  const { manifest, real, files } = s.plain;
-  const found = names(manifest.after, "consumer/plain/package.json");
+/** CON-20 for the plain app: a member's committed manifest names not the package and is unchanged; its install is the
+ * tarball's. */
+function memberInstall(s: State, m: Member): Finding[] {
+  const { manifest, real, files } = s[m.key];
+  const file = `consumer/${m.key}/package.json`;
+  const found = names(manifest.after, file);
   if (manifest.after !== manifest.before)
-    found.push("the test changed consumer/plain/package.json");
-  found.push(...asTarball("the plain app's", real, files, s));
-  return found.map((message) => ({ id: "CON-20", message }));
+    found.push(`the test changed ${file}`);
+  found.push(...asTarball(`the ${m.label} app's`, real, files, s));
+  return found.map((message) => ({ id: m.ids.install, message }));
 }
 
 /** CON-09 or CON-25: an app's type check reports no error, with SvelteDT's types from the installed package. */
@@ -462,18 +509,32 @@ function production(s: State): Finding[] {
 // CON-27: Tailwind 4's output opens its theme layer with the first and names its own properties with the second
 const TAILWIND = ["@layer theme", "--tw-"];
 
-/** CON-27: no .css file of the plain app's production client build holds Tailwind's output. */
-const noTailwind = (s: State): Finding[] =>
-  [...s.plain.css].flatMap(([path, body]) =>
+/** CON-27 for the plain app: no .css file of a member's production client build holds Tailwind's output. */
+const noTailwind = (s: State, m: Member): Finding[] =>
+  [...s[m.key].css].flatMap(([path, body]) =>
     TAILWIND.filter((mark) => body.includes(mark)).map((mark) => ({
-      id: "CON-27",
+      id: m.ids.css,
       message: `${path} holds Tailwind's output (${mark})`,
     })),
   );
 
+/** A member's statements, as the Tailwind 4 app's earlier ones read, in the spec's order. */
+function memberFindings(s: State, m: Member): Finding[] {
+  const app = s[m.key];
+  return [
+    ...memberInstall(s, m),
+    ...listPage(app.http, m.ids.list),
+    ...noStyle(app.http, m.ids.style),
+    ...policy(app.http, m.ids.policy),
+    ...listenerFirst(app.http, app.listener, m.ids.listener),
+    ...types(app.types, m.ids.types),
+    ...peers(app.peers, m.ids.peers),
+    ...noTailwind(s, m),
+  ];
+}
+
 /** Every statement over one state, in the spec's order. */
 export function analyse(s: State): Finding[] {
-  const { plain } = s;
   return [
     ...install(s),
     ...listPage(s.http, "CON-02"),
@@ -484,14 +545,7 @@ export function analyse(s: State): Finding[] {
     ...peers(s.peers, "CON-11"),
     ...production(s),
     ...floor(s),
-    ...plainInstall(s),
-    ...listPage(plain.http, "CON-21"),
-    ...noStyle(plain.http, "CON-22"),
-    ...policy(plain.http, "CON-23"),
-    ...listenerFirst(plain.http, plain.listener, "CON-24"),
-    ...types(plain.types, "CON-25"),
-    ...peers(plain.peers, "CON-26"),
-    ...noTailwind(s),
+    ...MEMBERS.flatMap((m) => memberFindings(s, m)),
   ];
 }
 
@@ -701,32 +755,29 @@ export const CANARIES: Canary[] = [
     },
     found: true,
   },
-  ...plainCanaries(),
+  ...MEMBERS.flatMap(memberCanaries),
 ];
 
-/** One canary row per plain statement read from files or HTTP (CON-20 to CON-27), each planted in the plain part. */
-function plainCanaries(): Canary[] {
+/** One canary row per member statement read from files or HTTP (the plain app: CON-20 to CON-27), each planted in the
+ * member's part. */
+function memberCanaries(m: Member): Canary[] {
   const row = (
     id: string,
     text: string,
-    part: (p: Plain) => Partial<Plain>,
+    part: (p: App) => Partial<App>,
   ): Canary => ({
     id,
     row: text,
-    plant: (s) => ({ ...s, plain: { ...s.plain, ...part(s.plain) } }),
+    plant: (s) => ({ ...s, [m.key]: { ...s[m.key], ...part(s[m.key]) } }),
     found: true,
   });
-  const page = (
-    p: Plain,
-    which: keyof Plain["http"],
-    change: Partial<Page>,
-  ) => ({
+  const page = (p: App, which: keyof App["http"], change: Partial<Page>) => ({
     http: { ...p.http, [which]: { ...p.http[which], ...change } },
   });
   return [
     row(
-      "CON-20",
-      `${NAME} named in the committed consumer/plain/package.json`,
+      m.ids.install,
+      `${NAME} named in the committed consumer/${m.key}/package.json`,
       // Before and after alike: only the naming, not a changed file, can give the finding
       () => {
         const named = JSON.stringify({
@@ -735,45 +786,51 @@ function plainCanaries(): Canary[] {
         return { manifest: { before: named, after: named } };
       },
     ),
-    row("CON-21", "no table in the plain app's list page", (p) =>
+    row(m.ids.list, `no table in the ${m.label} app's list page`, (p) =>
       page(p, "home", { html: "<p>Internal Error</p>" }),
     ),
-    row("CON-22", "a style attribute in the plain app's 404 page", (p) =>
-      page(p, "missing", { html: '<div style="display: contents"></div>' }),
-    ),
-    row("CON-23", "'unsafe-inline' added to the plain app's style-src", (p) =>
-      page(p, "home", {
-        csp: p.http.home.csp.replace(
-          "style-src 'self'",
-          "style-src 'self' 'unsafe-inline'",
-        ),
-      }),
+    row(
+      m.ids.style,
+      `a style attribute in the ${m.label} app's 404 page`,
+      (p) =>
+        page(p, "missing", { html: '<div style="display: contents"></div>' }),
     ),
     row(
-      "CON-24",
-      "the plain app's listener after the framework's bootstrap script",
+      m.ids.policy,
+      `'unsafe-inline' added to the ${m.label} app's style-src`,
+      (p) =>
+        page(p, "home", {
+          csp: p.http.home.csp.replace(
+            "style-src 'self'",
+            "style-src 'self' 'unsafe-inline'",
+          ),
+        }),
+    ),
+    row(
+      m.ids.listener,
+      `the ${m.label} app's listener after the framework's bootstrap script`,
       (p) =>
         page(p, "home", {
           html: `<html><head><script nonce="n">boot()</script><script src="/csp-listener.js"></script></head><body>${p.http.home.html}</body></html>`,
         }),
     ),
     row(
-      "CON-25",
-      "the type report of a plain page that passes rows={42} to DataTable, as the real run plants it",
+      m.ids.types,
+      `the type report of a ${m.label} page that passes rows={42} to DataTable, as the real run plants it`,
       (p) => ({
         types: { ...p.types, real: p.types.planted },
       }),
     ),
     row(
-      "CON-26",
-      "a tarball whose peer range is above the plain app's Svelte",
+      m.ids.peers,
+      `a tarball whose peer range is above the ${m.label} app's Svelte`,
       (p) => ({
         peers: { ...p.peers, real: p.peers.planted },
       }),
     ),
     row(
-      "CON-27",
-      "Tailwind's theme layer in a file of the plain client CSS",
+      m.ids.css,
+      `Tailwind's theme layer in a file of the ${m.label} client CSS`,
       (p) => ({
         css: new Map(p.css).set("planted.css", "@layer theme{}"),
       }),
@@ -930,24 +987,30 @@ async function serve(
   }
 }
 
-/** Why the plain app's part cannot be checked, or undefined: the guards the Tailwind 4 app's part has, and its CSS. */
-function plainUnread(s: State): string | undefined {
-  const p = s.plain;
+/** Why a member's part cannot be checked, or undefined: the guards the Tailwind 4 app's part has, and its CSS. */
+function memberUnread(s: State, m: Member): string | undefined {
+  const p = s[m.key];
+  const app = `the ${m.label} app`;
   if (p.http.missing.status !== 404)
-    return `the plain app's /no-such-page answered ${p.http.missing.status}`;
+    return `${app}'s /no-such-page answered ${p.http.missing.status}`;
   if (!p.types.real.files || !p.types.planted.files)
-    return "the type check read no file of the plain app";
+    return `the type check read no file of ${app}`;
   if (p.peers.planted.status === 0)
-    return "pnpm peers check did not report the planted peer range in the plain app";
-  if (!p.css.size) return "the plain app's client build holds no .css file";
-  // The marks are read from Tailwind's real output, so a Tailwind that wrote other ones cannot pass CON-27 unseen
+    return `pnpm peers check did not report the planted peer range in ${app}`;
+  if (!p.css.size) return `${app}'s client build holds no .css file`;
+  return undefined;
+}
+
+/** Why CON-27's marks cannot be trusted, or undefined: they are read from Tailwind's real output, so a Tailwind that
+ * wrote other ones cannot pass CON-27 unseen. */
+function marksUnseen(s: State): string | undefined {
   const bodies = [...s.tailwindCss.values()];
   const unseen = TAILWIND.filter(
     (mark) => !bodies.some((b) => b.includes(mark)),
   );
-  if (unseen.length)
-    return `the Tailwind 4 app's client CSS holds no ${unseen.join(" and no ")}: CON-27's marks are not Tailwind's output`;
-  return undefined;
+  return unseen.length
+    ? `the Tailwind 4 app's client CSS holds no ${unseen.join(" and no ")}: CON-27's marks are not Tailwind's output`
+    : undefined;
 }
 
 /** The verdict on one state: the statements, then the canary rows that show they can fail. */
@@ -969,8 +1032,12 @@ export function verdict(s: State): Result {
     );
   if (!s.client.files.size)
     return result(CANNOT, "the consumer's client build holds no .js file");
-  const plain = plainUnread(s);
-  if (plain) return result(CANNOT, plain);
+  for (const m of MEMBERS) {
+    const why = memberUnread(s, m);
+    if (why) return result(CANNOT, why);
+  }
+  const marks = marksUnseen(s);
+  if (marks) return result(CANNOT, marks);
   const findings = analyse(s);
   if (findings.length)
     return result(
@@ -1007,14 +1074,14 @@ const addTarball = (tgz: string, root: boolean): string[] => [
 export interface Prepared {
   made: { contents: Contents; tgz: string };
   copy: string;
-  /** Where the copy's node_modules/@coding_doc/sveltedt link leads, and plain/node_modules/@coding_doc/sveltedt's. */
+  /** Where the copy's node_modules/@coding_doc/sveltedt link leads, and each member's <key>/node_modules one. */
   real: string;
-  plainReal: string;
+  reals: Record<MemberKey, string>;
 }
 
 /**
- * Pack, copy the tracked consumer/, install from its lockfile, add the tarball to the Tailwind 4 app and to the plain
- * app, build both: or why one step could not run.
+ * Pack, copy the tracked consumer/, install from its lockfile, add the tarball to the Tailwind 4 app and to each member
+ * app, build them: or why one step could not run.
  */
 export function prepare(root: string, dir: string): Prepared | Result {
   const made = packed(root, dir);
@@ -1022,7 +1089,6 @@ export function prepare(root: string, dir: string): Prepared | Result {
   const copy = join(dir, "copy");
   if (!copyTracked(root, copy))
     return result(CANNOT, "no file is tracked under consumer/");
-  const plain = join(copy, "plain");
   const pnpm = binaryOf("pnpm");
   const steps: [string, string, string[], string][] = [
     [
@@ -1032,15 +1098,20 @@ export function prepare(root: string, dir: string): Prepared | Result {
       copy,
     ],
     ["pnpm add", pnpm, addTarball(made.tgz, true), copy],
-    ["pnpm add in plain/", pnpm, addTarball(made.tgz, false), plain],
+    ...MEMBERS.map((m): [string, string, string[], string] => [
+      `pnpm add in ${m.key}/`,
+      pnpm,
+      addTarball(made.tgz, false),
+      join(copy, m.key),
+    ]),
     // The build writes SvelteKit's generated tsconfig, which the consumer's extends (CON-09)
     ["vite build", join(copy, "node_modules", ".bin", "vite"), ["build"], copy],
-    [
-      "vite build in plain/",
-      join(plain, "node_modules", ".bin", "vite"),
+    ...MEMBERS.map((m): [string, string, string[], string] => [
+      `vite build in ${m.key}/`,
+      join(copy, m.key, "node_modules", ".bin", "vite"),
       ["build"],
-      plain,
-    ],
+      join(copy, m.key),
+    ]),
   ];
   for (const [name, cmd, args, cwd] of steps) {
     const r = run(cmd, args, cwd);
@@ -1060,10 +1131,17 @@ export function prepare(root: string, dir: string): Prepared | Result {
   };
   const real = linked(copy);
   if (!real) return result(CANNOT, `the copy holds no installed ${NAME}`);
-  const plainReal = linked(plain);
-  if (!plainReal)
-    return result(CANNOT, `the copy's plain app holds no installed ${NAME}`);
-  return { made, copy, real, plainReal };
+  const reals = {} as Prepared["reals"];
+  for (const m of MEMBERS) {
+    const linkedTo = linked(join(copy, m.key));
+    if (!linkedTo)
+      return result(
+        CANNOT,
+        `the copy's ${m.label} app holds no installed ${NAME}`,
+      );
+    reals[m.key] = linkedTo;
+  }
+  return { made, copy, real, reals };
 }
 
 /** CON-09's canary: the list page with a number where the table's rows go, or undefined if it has no `rows={visible}`. */
@@ -1154,7 +1232,9 @@ function raisedPeer(
   );
 }
 
-const PLAIN_MANIFEST = join("consumer", "plain", "package.json");
+/** A member's committed manifest in the checkout, consumer/<key>/package.json. */
+const memberManifest = (root: string, m: Member): string =>
+  readFileSync(join(root, "consumer", m.key, "package.json"), "utf8");
 
 export async function check(root: string): Promise<Result> {
   const dir = mkdtempSync(join(tmpdir(), "consumer-"));
@@ -1163,18 +1243,28 @@ export async function check(root: string): Promise<Result> {
     if (isResult(prepared)) return prepared;
     // After the preparation, which reads nothing but the tracked files: a missing lockfile ends it, not this read
     const before = committed(root);
-    const plainBefore = readFileSync(join(root, PLAIN_MANIFEST), "utf8");
-    const { made, copy, real, plainReal } = prepared;
-    const plain = join(copy, "plain");
+    // Each member's parts, read in the order the steps must run in; a loop that can fail sets every key or returns
+    type ByMember<T> = Record<MemberKey, T>;
+    const manifestsBefore = byMember((m) => memberManifest(root, m));
+    const { made, copy, real, reals } = prepared;
+    const folder = (m: Member): string => join(copy, m.key);
     const typed = typeReports(copy, "CON-09");
     if (isResult(typed)) return typed;
-    const plainTyped = typeReports(plain, "CON-25");
-    if (isResult(plainTyped)) return plainTyped;
+    const memberTypes = {} as ByMember<State["types"]>;
+    for (const m of MEMBERS) {
+      const t = typeReports(folder(m), m.ids.types);
+      if (isResult(t)) return t;
+      memberTypes[m.key] = t;
+    }
     const http = await serve(copy, "Tailwind 4 app's");
     if (typeof http === "string") return result(CANNOT, http);
-    const plainHttp = await serve(plain, "plain app's");
-    if (typeof plainHttp === "string") return result(CANNOT, plainHttp);
-    // What the real tarball installed, read before CON-11 and CON-26 replace it with a planted one
+    const memberHttp = {} as ByMember<State["http"]>;
+    for (const m of MEMBERS) {
+      const h = await serve(folder(m), `${m.label} app's`);
+      if (typeof h === "string") return result(CANNOT, h);
+      memberHttp[m.key] = h;
+    }
+    // What the real tarball installed, read before CON-11 and the members' peer checks replace it with a planted one
     const installedCopy: Copy = {
       dir: realpathSync(copy),
       real,
@@ -1183,7 +1273,7 @@ export async function check(root: string): Promise<Result> {
       lock: readFileSync(join(copy, "pnpm-lock.yaml"), "utf8"),
       tarballName: made.tgz.slice(dir.length + 1),
     };
-    const plainFiles = readTree(plainReal);
+    const memberFiles = byMember((m) => readTree(reals[m.key]));
     const manifest = JSON.parse(
       made.contents.get("package.json")?.toString() ?? "",
     ) as {
@@ -1194,10 +1284,31 @@ export async function check(root: string): Promise<Result> {
     const tgz6 = raisedPeer(made, manifest, dir);
     const peerState = peerReports(copy, PROJECTS.tailwind, copy, tgz6);
     if (isResult(peerState)) return peerState;
-    // After the Tailwind 4 app holds the raised peer range: the plain app's real report then names no issue only if the
-    // filter keeps the other project's issues out of it, so a filter that did not would be a CON-26 finding, not a pass
-    const plainPeers = peerReports(copy, PROJECTS.plain, plain, tgz6);
-    if (isResult(plainPeers)) return plainPeers;
+    // In order, each after the apps before it hold the raised peer range: a member's real report then names no issue
+    // only if the filter keeps the other projects' issues out of it, so a filter that did not would be a finding of
+    // that member's peer statement, not a pass
+    const memberPeers = {} as ByMember<State["peers"]>;
+    for (const m of MEMBERS) {
+      const p = peerReports(copy, PROJECTS[m.key], folder(m), tgz6);
+      if (isResult(p)) return p;
+      memberPeers[m.key] = p;
+    }
+    const apps = byMember((m): App => ({
+      manifest: {
+        before: manifestsBefore[m.key],
+        after: memberManifest(root, m),
+      },
+      real: reals[m.key],
+      files: memberFiles[m.key],
+      listener: readFileSync(
+        join(folder(m), "static", "csp-listener.js"),
+        "utf8",
+      ),
+      http: memberHttp[m.key],
+      types: memberTypes[m.key],
+      peers: memberPeers[m.key],
+      css: clientFiles(join(folder(m), "build", "client"), ".css"),
+    }));
     return verdict({
       before,
       after: committed(root),
@@ -1214,22 +1325,7 @@ export async function check(root: string): Promise<Result> {
         ),
       },
       tailwindCss: clientFiles(join(copy, "build", "client"), ".css"),
-      plain: {
-        manifest: {
-          before: plainBefore,
-          after: readFileSync(join(root, PLAIN_MANIFEST), "utf8"),
-        },
-        real: plainReal,
-        files: plainFiles,
-        listener: readFileSync(
-          join(plain, "static", "csp-listener.js"),
-          "utf8",
-        ),
-        http: plainHttp,
-        types: plainTyped,
-        peers: plainPeers,
-        css: clientFiles(join(plain, "build", "client"), ".css"),
-      },
+      ...apps,
     });
   } finally {
     rmSync(dir, { recursive: true, force: true });
