@@ -1,11 +1,13 @@
-// check-stylesheet: THEME-01, 02, 04, 12, 13, 34, 46 and 47 (spec/table.md) over the package's stylesheet, the example
-// token set and the styling guide.
+// check-stylesheet: THEME-01, 02, 04, 12, 13, 34, 46, 47 and 57 (spec/table.md) over the package's stylesheet, the
+// example token set and the styling guide.
 //   node scripts/check-stylesheet.ts [--root <dir>]
 // Exit codes (docs/engineering/gates.md, G1): 0 pass, 1 finding, 2 usage or crash, 3 could not check.
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
-import postcss, { list } from "postcss";
-import type { AtRule, ChildNode, Node, Rule } from "postcss";
+import css from "@eslint/css";
+import { Linter } from "eslint";
+import postcss, { CssSyntaxError, list } from "postcss";
+import type { AtRule, ChildNode, Node, Root, Rule } from "postcss";
 import selectorParser from "postcss-selector-parser";
 import { parse } from "svelte/compiler";
 import { isResult, result, scriptMain, trackedFiles } from "./gate-step.ts";
@@ -482,7 +484,7 @@ export function analyse(
           });
     }
   });
-  return { reads, findings };
+  return { reads, findings: [...findings, ...floorFindings(css)] };
 }
 
 /** One row of THEME-04's source table: the tracked files it plants (path to text) and whether it must be found. */
@@ -902,6 +904,150 @@ function specIds(texts: string[]): Map<string, boolean> {
   return ids;
 }
 
+// ---- THEME-57: the stylesheet stays inside Baseline 2022 and holds no nested rule
+/** The year of the baseline THEME-57 reads; it stays below the PRD-E1 floor (the year test holds it to LAST_RELEASE). */
+export const BASELINE_YEAR = 2022;
+/** The last release each browser shipped in a year (MDN browser data), the versions that year's baseline means. */
+export const LAST_RELEASE: Record<
+  number,
+  Record<"chrome" | "edge" | "firefox" | "safari", number>
+> = { 2022: { chrome: 108, edge: 108, firefox: 108, safari: 16.2 } };
+
+/** One example row of THEME-57: the stylesheet it plants and the message fragment the finding must hold (null: none). */
+export interface FloorCanary {
+  row: string;
+  css: string;
+  expect: string | null;
+}
+const floorRow = (css: string, expect: string | null): FloorCanary => ({
+  row: css,
+  css,
+  expect,
+});
+export const FLOOR_CANARIES: FloorCanary[] = [
+  floorRow(".sdt-x { field-sizing: content }", "Property 'field-sizing'"),
+  floorRow(".sdt-x { display: ruby }", "Value 'ruby' of property 'display'"),
+  floorRow(".sdt-x { inline-size: round(10.5px, 1px) }", "Function 'round'"),
+  floorRow(
+    "@starting-style { .sdt-x { opacity: 0 } }",
+    "At-rule '@starting-style'",
+  ),
+  floorRow(".sdt-x:user-invalid { color: inherit }", "Selector 'user-invalid'"),
+  floorRow(
+    "@media (scripting: enabled) { .sdt-x { color: inherit } }",
+    "Media condition 'scripting'",
+  ),
+  floorRow(".sdt-x { inline-size: 1rcap }", "Unit 'rcap'"),
+  floorRow(".sdt-a { & .sdt-b { color: inherit } }", "a nested rule"),
+  floorRow(".sdt-a { .sdt-b { color: inherit } }", "a nested rule"),
+  floorRow(
+    ".sdt-a { @media (min-width: 1px) { color: inherit } }",
+    "a nested rule",
+  ),
+  floorRow(
+    "@supports (anchor-name: --a) { .sdt-a { & .sdt-b { color: inherit } } }",
+    "a nested rule",
+  ),
+  floorRow(
+    "/* eslint-disable */ .sdt-x { field-sizing: content }",
+    "Property 'field-sizing'",
+  ),
+  floorRow(
+    "@supports not (position-area: block-end) { .sdt-x { field-sizing: content } }",
+    "Property 'field-sizing'",
+  ),
+  floorRow(
+    "@supports (anchor-name: --a) { .sdt-x { color: inherit } } .sdt-y { field-sizing: content }",
+    "Property 'field-sizing'",
+  ),
+  // ESLint gives a parse error as a message without a rule: "Parsing error: Missing closing }" (measured)
+  floorRow(".sdt-x { inline-size: round(", "Parsing error"),
+  floorRow(
+    "@supports (position-area: block-end) { .sdt-x { position-try-fallbacks: flip-block } }",
+    null,
+  ),
+  floorRow(".sdt-x { clip: rect(0, 0, 0, 0) }", null),
+  floorRow(".sdt-x { inset-inline: 0; max-block-size: 100dvh }", null),
+];
+const linter = new Linter({ configType: "flat" });
+// Inline configuration is off: a comment in the stylesheet cannot switch the rule off
+const FLOOR_CONFIG: Linter.Config[] = [
+  {
+    files: ["**/*.css"],
+    language: "css/css",
+    plugins: { css },
+    linterOptions: { noInlineConfig: true },
+    rules: {
+      // clip: CSS 2.1, in every browser; deprecated, so it has no Baseline year
+      "css/use-baseline": [
+        "error",
+        { available: BASELINE_YEAR, allowProperties: ["clip"] },
+      ],
+    },
+  },
+];
+/** A place in the stylesheet's text, as postcss and ESLint both give it (1-based). */
+interface At {
+  line: number;
+  column: number;
+}
+const atOrAfter = (a: At, b: At): boolean =>
+  a.line > b.line || (a.line === b.line && a.column >= b.column);
+/** The source ranges of the `@supports` blocks a browser below the floor skips: none of them, nor any enclosing
+ * `@supports`, has `not` in its condition. */
+function exempt(root: Root): [At, At][] {
+  const ranges: [At, At][] = [];
+  root.walkAtRules(/^supports$/i, (at) => {
+    for (let p: Node | undefined = at; p; p = p.parent)
+      if (p.type === "atrule" && /\bnot\b/i.test((p as AtRule).params)) return;
+    if (at.source?.start && at.source.end)
+      ranges.push([at.source.start, at.source.end]);
+  });
+  return ranges;
+}
+const hasRuleAncestor = (node: Node): boolean => {
+  for (let p = node.parent; p; p = p.parent) if (p.type === "rule") return true;
+  return false;
+};
+/** THEME-57: each nested rule, and each message of `use-baseline` outside an exempt `@supports` block; a message
+ * without a rule (a parse error, an ignored inline comment) is a finding wherever it is. */
+export function floorFindings(text: string): Finding[] {
+  const found = (at: At, message: string) => ({
+    id: "THEME-57",
+    message: `${at.line}:${at.column} ${message}`,
+  });
+  const findings: Finding[] = [];
+  let ranges: [At, At][] = [];
+  try {
+    const root = postcss.parse(text);
+    ranges = exempt(root);
+    root.walk((node) => {
+      if (
+        (node.type === "rule" || node.type === "atrule") &&
+        hasRuleAncestor(node)
+      )
+        findings.push(
+          found(node.source?.start ?? { line: 0, column: 0 }, "a nested rule"),
+        );
+    });
+  } catch (error) {
+    if (!(error instanceof CssSyntaxError)) throw error;
+    findings.push(
+      found(
+        { line: error.line ?? 0, column: error.column ?? 0 },
+        `Parsing error: ${error.reason}`,
+      ),
+    );
+  }
+  for (const m of linter.verify(text, FLOOR_CONFIG, { filename: "styles.css" }))
+    if (
+      m.ruleId === null ||
+      !ranges.some(([start, end]) => atOrAfter(m, start) && atOrAfter(end, m))
+    )
+      findings.push(found(m, m.message));
+  return findings;
+}
+
 /** The canary rows that did not give their stated result, as text. */
 function missedCanaries(): string[] {
   const hit = (id: string, css: string): boolean =>
@@ -928,6 +1074,12 @@ function missedCanaries(): string[] {
           .map((f) => f.message)
           .join("\n") !== c.expect.join("\n"),
     ).map((c) => `THEME-47: ${c.row}`),
+    ...FLOOR_CANARIES.filter((c) => {
+      const got = floorFindings(c.css).map((f) => f.message);
+      return c.expect === null
+        ? got.length > 0
+        : !got.some((m) => m.includes(c.expect as string));
+    }).map((c) => `THEME-57: ${c.row}`),
     ...TOKEN_SET_CANARIES.filter((c) => {
       const got = tokenSet(c.names, c.css);
       return c.expect === "cannot"

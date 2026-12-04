@@ -2,19 +2,30 @@
 // the step's exit codes are run once each through the script.
 import assert from "node:assert/strict";
 import { execFileSync, spawnSync } from "node:child_process";
-import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import {
+  mkdirSync,
+  mkdtempSync,
+  readFileSync,
+  rmSync,
+  writeFileSync,
+} from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { after, test } from "node:test";
+import { ESLint } from "eslint";
 import { HERE } from "./gate-step.ts";
 import {
   analyse,
+  BASELINE_YEAR,
   CANARIES,
   check,
   CANARY_SPECS,
+  FLOOR_CANARIES,
+  floorFindings,
   GUIDE_CANARIES,
   guideTables,
   LAYOUT_CANARIES,
+  LAST_RELEASE,
   layout,
   TOKEN_CANARIES,
   TOKEN_SET,
@@ -32,6 +43,73 @@ for (const c of CANARIES)
   test(`${c.id} row: ${c.row} is ${c.found ? "a finding" : "not a finding"}`, () => {
     assert.equal(found(c.css, c.id).length > 0, c.found);
   });
+
+// ---- THEME-57: Baseline 2022 and no nesting. A finding reads `<line>:<column> <message>`.
+for (const c of FLOOR_CANARIES)
+  test(`THEME-57 row: ${c.row} is ${c.expect === null ? "not a finding" : `a finding: ${c.expect}`}`, () => {
+    const got = floorFindings(c.css);
+    assert.ok(
+      got.every((f) => f.id === "THEME-57"),
+      "every finding has the id THEME-57",
+    );
+    if (c.expect === null) assert.deepEqual(got, []);
+    else
+      assert.ok(
+        got.some((f) => f.message.includes(c.expect as string)),
+        `no finding holds "${c.expect}": ${JSON.stringify(got)}`,
+      );
+  });
+test("THEME-57: the finding names the line and the column, then the message", () => {
+  const got = floorFindings(
+    ".sdt-x { color: inherit }\n.sdt-y { field-sizing: content }",
+  );
+  assert.equal(got.length, 1);
+  assert.match(got[0].message, /^2:\d+ Property 'field-sizing' /);
+});
+test("THEME-57: a parse error inside an exempt @supports block is still a finding", () => {
+  const got = floorFindings(
+    "@supports (anchor-name: --a) { .sdt-x { inline-size: attr(data-w type(<length>)) } }",
+  );
+  assert.ok(
+    got.some((f) => f.message.includes("Parsing error")),
+    JSON.stringify(got),
+  );
+});
+test("THEME-57: the step's analysis reports the findings", () => {
+  assert.ok(
+    found(".sdt-x { field-sizing: content }", "THEME-57").some((m) =>
+      m.includes("Property 'field-sizing'"),
+    ),
+  );
+});
+test("THEME-57: the baseline year is no later than the floor, by the last releases of that year", async () => {
+  // The floor as ESLint applies it to the package's source (eslint-plugin-compat's settings.browsers)
+  const config = (await new ESLint({
+    cwd: join(HERE, ".."),
+  }).calculateConfigForFile("src/lib/index.ts")) as {
+    settings?: { browsers?: string[] };
+  };
+  const browsers: string[] | undefined = config.settings?.browsers;
+  assert.ok(browsers, "eslint.config.mjs sets no browsers for src/lib");
+  const last = LAST_RELEASE[BASELINE_YEAR];
+  assert.ok(last, `LAST_RELEASE has no entry for ${BASELINE_YEAR}`);
+  for (const name of ["chrome", "edge", "firefox", "safari"] as const) {
+    const query: string =
+      browsers.find((q: string) => q.startsWith(`${name} `)) ?? "";
+    assert.ok(query, `no floor for ${name}`);
+    const floor = Number(query.split(">=")[1]);
+    assert.ok(
+      floor >= last[name],
+      `${name} floor ${floor} is below ${BASELINE_YEAR}'s last release ${last[name]}`,
+    );
+  }
+});
+test("THEME-57 guard: the package stylesheet gives no finding", () => {
+  assert.deepEqual(
+    floorFindings(readFileSync(join(HERE, "..", "src/lib/styles.css"), "utf8")),
+    [],
+  );
+});
 
 test("THEME-12: the finding names the selector and its specificity", () => {
   assert.deepEqual(found(".sdt-a .sdt-b { color: inherit }", "THEME-12"), [
