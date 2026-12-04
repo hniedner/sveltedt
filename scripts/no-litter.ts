@@ -54,15 +54,11 @@ export function privateTemp(label = "the run"): () => Result {
   };
 }
 
-/**
- * Prints what was left (details first) under the run's own verdict `word`: FINDING when the run had passed, else the
- * word it already ended with, so the last line keeps naming the run's verdict. A pass prints nothing. Returns the
- * litter's code.
- */
-export function reportLitter(r: Result, word = "FINDING"): number {
+/** Prints a finding as the gate does (details first); a pass prints nothing. Returns the exit code. */
+export function reportLitter(r: Result): number {
   if (r.code === PASS) return PASS;
   for (const d of r.details) console.log(`  ${d}`);
-  console.log(`${word} litter: ${r.summary}`);
+  console.log(`FINDING litter: ${r.summary}`);
   return r.code;
 }
 
