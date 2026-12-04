@@ -16,29 +16,28 @@ const isSortEntry = (entry: unknown): boolean =>
 // No type guard on purpose: Array.isArray would widen a readonly array to any[]
 const isList = (value: unknown): boolean => Array.isArray(value);
 
-// What validateTable reads: the table's props, and the words its filter checks compare (FILT-32)
-type TableInput<Row> = Pick<
-  DataTableProps<Row>,
-  | "rows"
-  | "columns"
-  | "getRowId"
-  | "caption"
-  | "regionLabel"
-  | "status"
-  | "sort"
-  | "onsort"
-  | "filters"
-  | "onfilter"
-  | "onclearfilter"
-  | "onclearfilters"
-  | "search"
-  | "searchDelay"
-  | "maxLength"
-> & { emptyOption: string };
-
 // The code of the first fault, in the order of RND-05's table, SORT-15's, FILT-32's and then THEME-31's, or null when the
 // input is valid
-export function validateTable<Row>(input: TableInput<Row>): TableFault | null {
+export function validateTable<Row>(
+  input: Pick<
+    DataTableProps<Row>,
+    | "rows"
+    | "columns"
+    | "getRowId"
+    | "caption"
+    | "regionLabel"
+    | "status"
+    | "sort"
+    | "onsort"
+    | "filters"
+    | "onfilter"
+    | "onclearfilter"
+    | "onclearfilters"
+    | "search"
+    | "searchDelay"
+    | "maxLength"
+  > & { emptyOption: string },
+): TableFault | null {
   const { rows, columns, getRowId, caption, regionLabel, status } = input;
   // The sort faults come after every fault of RND-05's table (SORT-15), the filter faults after those (FILT-32)
   return (
@@ -88,7 +87,9 @@ export function validateTable<Row>(input: TableInput<Row>): TableFault | null {
 }
 
 // The faults of the props after RND-05's table, each group after the one before
-const propFault = <Row>(input: TableInput<Row>): TableFault | null =>
+const propFault = <Row>(
+  input: Parameters<typeof validateTable<Row>>[0],
+): TableFault | null =>
   sortFault(input.columns, input.sort, input.onsort) ??
   filterFault(input) ??
   searchFault(input) ??
