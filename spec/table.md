@@ -81,13 +81,12 @@ to the consumer as one callback (stated with the statements that add user action
   element of a named tag or selector, and may read a checkbox's `checked` and `indeterminate` properties; never a test
   id or a class, except THEME-09 and THEME-49, which test the public classes of PRD-K3 themselves, THEME-48 and
   THEME-50, which test where the stylesheet's internal classes sit, and THEME-23, THEME-24, THEME-27, THEME-28,
-  THEME-29, THEME-53 and THEME-54, which test the classes the hook props write and the THEME-09 classes beside them. A
-  component test without a statement's marker may read the internal alignment classes `sdt-center` and `sdt-end`,
-  which a column's `align` writes: the alignment they give is THEME-26's real-browser test, and the component test
-  lets the markup's mutants be killed. The unmarked component and server-render
-  rows of STATE-15 and STATE-29 read the status line's class `sdt-status`: the room it keeps can be seen only in a real
-  browser, and the simulated DOM and the server render show only the class. The classes `sdt-status`, `sdt-progress` and
-  `sdt-stopped` are internal: they are not among the public classes of PRD-K3.
+  THEME-29, THEME-53 and THEME-54, which test the classes the hook props write and the THEME-09 classes beside them. One
+  component test of a column's `align`, which carries no statement's id since THEME-26 is tested in a real browser, may
+  read the internal alignment classes `sdt-center` and `sdt-end` it writes, so the markup's mutants can be killed. The
+  unmarked component and server-render rows of STATE-15 and STATE-29 read the status line's class `sdt-status`: the room
+  it keeps can be seen only in a real browser, and the simulated DOM and the server render show only the class. The
+  classes `sdt-status`, `sdt-progress` and `sdt-stopped` are internal: they are not among the public classes of PRD-K3.
 - **Words.** Quoted words are the English defaults. Every fixed word is a prop (RND-06, SORT-17, PAGE-19).
 - **One object argument.** Every function in the props of `DataTable` and `Pagination`, and every snippet among them
   that receives anything, takes at most ONE argument: an object, read-only in its type, whose fields a later release
@@ -5191,8 +5190,9 @@ the given columns in data rows. A hook, class or alignment given as
 `undefined` or `null` counts as not given. In the examples the rows are r1 `{ id: 'r1', name: 'Beta', code: 'B-2' }` and r2
 `{ id: 'r2', name: 'alpha', code: 'A-1' }` and the columns Name and Code.
 
-This group is built before the column, selection and child-row groups (COL, SEL, CHILD) of the earlier milestones.
-What it states about them is split into THEME-53 to THEME-55, which the last of those groups to be built tests.
+Out of milestone order, this group is built before the column, selection and child-row groups (COL, milestone 5; SEL
+and CHILD, milestone 6). What it states about them is split into THEME-53 to THEME-55, which the last of those groups
+to be built tests.
 
 FILT-30 covers this group's faults ("exactly while"): "Reset table" stays while the alert shows `classInvalid`
 (THEME-31, THEME-56) or `alignInvalid` (THEME-31), since the columns have passed RND-05's checks there and the rule
