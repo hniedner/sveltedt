@@ -26,6 +26,8 @@ import {
   faultTexts,
   floorOf,
   parsePeerReport,
+  peerReport,
+  PROJECTS,
   parseTypeReport,
   prepare,
   verdict,
@@ -117,6 +119,9 @@ const GOOD: State = {
     ]),
   },
   floor: { peer: "^5.57.1", installed: "5.57.1" },
+  tailwindCss: new Map([
+    ["_app/immutable/assets/0.css", "@layer theme{:root{--tw-font:x}}"],
+  ]),
   client: {
     files: new Map([
       [
@@ -505,7 +510,7 @@ function bare(fakeVite: boolean): {
   const pnpm = join(root, "fake-pnpm");
   writeFileSync(
     pnpm,
-    `#!/bin/sh\ncase "$1" in pack) exec pnpm "$@";; $FAIL_STEP) exit 1;; *) exit 0;; esac\n`.replace(
+    `#!/bin/sh\nif [ "$1" = "\${FAIL_IN_PLAIN:-none}" ] && [ "$(basename "$PWD")" = plain ]; then exit 1; fi\ncase "$1" in pack) exec pnpm "$@";; $FAIL_STEP) exit 1;; *) exit 0;; esac\n`.replace(
       "$FAIL_STEP",
       '"${FAIL_STEP:-none}"',
     ),
@@ -864,5 +869,205 @@ test("clientFiles reads the .css files when asked, nested ones included", () => 
     );
   } finally {
     rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+// ---- Review fixes for the plain app (part 2 of #342)
+test("CON-21 to CON-24 read the plain app's pages as CON-02 to CON-05 read the Tailwind 4 app's: the same findings under the plain ids", () => {
+  const ids: Record<string, string> = {
+    "CON-02": "CON-21",
+    "CON-03": "CON-22",
+    "CON-04": "CON-23",
+    "CON-05": "CON-24",
+  };
+  const variants: [string, State["http"]][] = [
+    [
+      "19 rows",
+      {
+        ...HTTP,
+        home: {
+          ...HTTP.home,
+          html: shell(SCRIPTS).replace("<tr><td>Order 08</td></tr>", ""),
+        },
+      },
+    ],
+    [
+      "a style attribute on the list page",
+      {
+        ...HTTP,
+        home: {
+          ...HTTP.home,
+          html: shell(SCRIPTS).replace("<table>", '<table style="x">'),
+        },
+      },
+    ],
+    [
+      "no nonce",
+      {
+        ...HTTP,
+        home: { ...HTTP.home, csp: HTTP.home.csp.replace(/ 'nonce-\w+'/, "") },
+      },
+    ],
+    [
+      "no style-src-attr",
+      {
+        ...HTTP,
+        again: {
+          ...HTTP.again,
+          csp: HTTP.again.csp.replace(/; style-src-attr[^;]*/, ""),
+        },
+      },
+    ],
+    [
+      "a listener with a type attribute",
+      {
+        ...HTTP,
+        home: {
+          ...HTTP.home,
+          html: shell(
+            SCRIPTS.replace(
+              '<script src="/csp-listener.js">',
+              '<script type="module" src="/csp-listener.js">',
+            ),
+          ),
+        },
+      },
+    ],
+    [
+      "a script before the listener",
+      {
+        ...HTTP,
+        home: {
+          ...HTTP.home,
+          html: shell(`<script src="/a.js"></script>${SCRIPTS}`),
+        },
+      },
+    ],
+  ];
+  const pick = (s: State, want: string[]) =>
+    analyse(s)
+      .filter((f) => want.includes(f.id))
+      .map((f) => `${ids[f.id] ?? f.id} ${f.message}`);
+  for (const [name, http] of variants) {
+    const tailwind = pick({ ...GOOD, http }, Object.keys(ids));
+    assert.ok(
+      tailwind.length > 0,
+      `${name}: the Tailwind 4 app's checks found nothing`,
+    );
+    assert.deepEqual(
+      pick(withPlain({ http }), Object.values(ids)),
+      tailwind,
+      name,
+    );
+  }
+});
+
+test("CON-20: a plain manifest changed by the test, or an extra or missing installed file, is a finding of its own", () => {
+  const changed = withPlain({
+    manifest: { before: PLAIN_MANIFEST, after: `${PLAIN_MANIFEST}\n` },
+  });
+  assert.deepEqual(found(changed, "CON-20"), [
+    "the test changed consumer/plain/package.json",
+  ]);
+  assert.deepEqual(
+    found(
+      withPlain({ files: new Map(FILES).set("extra.js", Buffer.from("")) }),
+      "CON-20",
+    ),
+    ["the plain app's installed package holds extra.js, not in the tarball"],
+  );
+  const fewer = new Map(FILES);
+  fewer.delete("dist/index.js");
+  assert.deepEqual(found(withPlain({ files: fewer }), "CON-20"), [
+    "the plain app's installed package lacks dist/index.js",
+  ]);
+});
+
+test("could not check: the Tailwind 4 app's own CSS without one of CON-27's marks", () => {
+  const r = verdict({
+    ...GOOD,
+    tailwindCss: new Map([["0.css", "@layer theme{}"]]),
+  });
+  assert.equal(r.code, CANNOT);
+  assert.equal(
+    r.summary,
+    "the Tailwind 4 app's client CSS holds no --tw-: CON-27's marks are not Tailwind's output",
+  );
+});
+
+test("CON-11 and CON-26: each peer check is run for its project alone, named as the consumer's manifests name them", () => {
+  const consumer = join(HERE, "..", "consumer");
+  const name = (dir: string): string =>
+    (
+      JSON.parse(readFileSync(join(dir, "package.json"), "utf8")) as {
+        name: string;
+      }
+    ).name;
+  assert.equal(PROJECTS.tailwind, name(consumer));
+  assert.equal(PROJECTS.plain, name(join(consumer, "plain")));
+  // A pnpm that reports only for exactly `--filter <project> peers check`
+  const dir = mkdtempSync(join(tmpdir(), "peer-filter-"));
+  after(() => rmSync(dir, { recursive: true, force: true }));
+  const pnpm = join(dir, "pnpm");
+  writeFileSync(
+    pnpm,
+    `#!/bin/sh\n[ "$*" = "--filter $WANT peers check" ] && echo "${OK}"\nexit 0\n`,
+  );
+  chmodSync(pnpm, 0o755);
+  process.env.PNPM_BIN = pnpm;
+  try {
+    for (const project of Object.values(PROJECTS)) {
+      process.env.WANT = project;
+      assert.deepEqual(peerReport(dir, project), {
+        status: 0,
+        text: `${OK}\n`,
+      });
+      assert.equal(peerReport(dir, "another"), undefined);
+    }
+  } finally {
+    delete process.env.PNPM_BIN;
+    delete process.env.WANT;
+  }
+});
+
+test("prepare: a failing pnpm add in the plain app is could not check and names it", () => {
+  const { root, out, env } = bare(true);
+  env();
+  process.env.FAIL_IN_PLAIN = "add";
+  try {
+    const r = prepare(root, out);
+    assert.ok(isResult(r), "the preparation went on after a failed step");
+    assert.match(
+      r.summary,
+      /^pnpm add in plain\/ exited 1 in the consumer copy/,
+    );
+  } finally {
+    delete process.env.PNPM_BIN;
+    delete process.env.FAIL_STEP;
+    delete process.env.FAIL_IN_PLAIN;
+  }
+});
+
+test("prepare: a plain app that holds no installed package is could not check and names it", () => {
+  const { root, out, env } = bare(true);
+  // The Tailwind 4 app holds one (a folder in place of pnpm's link), the plain app none
+  const pkg = join(root, "consumer", "node_modules", "@coding_doc", "sveltedt");
+  mkdirSync(pkg, { recursive: true });
+  writeFileSync(join(pkg, "package.json"), "{}\n");
+  spawnSync("git", ["add", "-f", "consumer"], { cwd: root });
+  env();
+  try {
+    const r = prepare(root, out);
+    assert.ok(
+      isResult(r),
+      "the preparation passed without the plain app's package",
+    );
+    assert.equal(
+      r.summary,
+      "the copy's plain app holds no installed @coding_doc/sveltedt",
+    );
+  } finally {
+    delete process.env.PNPM_BIN;
+    delete process.env.FAIL_STEP;
   }
 });

@@ -434,9 +434,9 @@ public specifier.
 - Traces: PRD-T3, PRD-W8.
 
 **CON-11** The package manager's peer check in the consumer copy MUST report no issue that names `@coding_doc/sveltedt`.
-- Examples (the test runs `pnpm peers check` for the Tailwind 4 app alone, `pnpm --filter sveltedt-consumer peers
-  check`, so that the plain app's issues are CON-26's, in the copy of CON-01 after the tarball is added and reads the issues of
-  its report that name `@coding_doc/sveltedt`; when the command gives no report, the check reports "could not check";
+- Examples (the test runs the peer check for the Tailwind 4 app alone, `pnpm --filter sveltedt-consumer peers check`,
+  in the copy of CON-01 after the tarball is added, and reads the issues of its report that name `@coding_doc/sveltedt`;
+  the plain app's issues are CON-26's; when the command gives no report, the check reports "could not check";
   the second row is a canary, a tarball whose packed manifest is planted with the range, added to its own copy, which
   must be found):
 
@@ -638,7 +638,8 @@ refuse a request whose paging it cannot answer with HTTP 400, and the page MUST 
 
 The plain app is PRD-W8's app without Tailwind (convention "The consumer project"). Each of CON-20 to CON-26 states
 for it what the earlier statement it names states for the Tailwind 4 app, with that statement's examples, could-not-
-check cases, reason and layer, read on the plain app's folder (`plain/` of the copy), its production server; only what differs is written here.
+check cases, reason and layer, read on the plain app's folder (`plain/` of the copy) and its production server; only
+what differs is written here.
 
 **CON-20** As CON-01, for the plain app: its installed SvelteDT MUST be the tarball's, and the test MUST leave its
 committed manifest unchanged.
@@ -696,6 +697,7 @@ every other script of the page.
   | the plain app's production build | neither `@layer theme` nor `--tw-` in any file |
   | one file planted with `@layer theme{` | finding |
   | no `.css` file in the build | could not check |
+  | the Tailwind 4 app's own client CSS (the control, read in the same run) without one of the two marks | could not check: the marks are not Tailwind's output |
 
   Break that turns it red: `@import "tailwindcss";` added to a stylesheet the plain app imports.
 - Reason: the plain app is a member of the consumer's workspace, so Node's lookup from it reaches the Tailwind app's
