@@ -19,22 +19,33 @@ const hydrated = (page: Page) =>
     timeout: 20_000,
   });
 
-// True when the list page at `base`, once hydrated, still holds the table the parser built from the server's HTML
+// True when the list page at `base`, once hydrated, still holds the table the parser built from the server's HTML: the
+// first table was seen while the document was still loading (so the server sent it, not a client render) and is the one
 async function hydratesInPlace(page: Page, base: string): Promise<boolean> {
-  // The first table the parser inserts, held before any script of the page runs
+  // The first table the parser inserts, held before any script of the page runs, with the document's state then
   await page.addInitScript(() => {
-    const seen = window as unknown as { __first?: Element };
+    const seen = window as unknown as { __first?: Element; __state?: string };
     const watch = new MutationObserver(() => {
       seen.__first ??= document.querySelector("table") ?? undefined;
-      if (seen.__first) watch.disconnect();
+      if (seen.__first) {
+        seen.__state = document.readyState;
+        watch.disconnect();
+      }
     });
     watch.observe(document, { childList: true, subtree: true });
   });
   await page.goto(`${base}/`);
   await hydrated(page);
   return page.evaluate(() => {
-    const first = (window as unknown as { __first?: Element }).__first;
-    return first !== undefined && first === document.querySelector("table");
+    const { __first: first, __state: state } = window as unknown as {
+      __first?: Element;
+      __state?: string;
+    };
+    return (
+      state === "loading" &&
+      first !== undefined &&
+      first === document.querySelector("table")
+    );
   });
 }
 
@@ -420,6 +431,19 @@ test("CON-30: without the allowance, the plain app raises one style-src-attr vio
       ? "the allowance is no longer needed: remove it (PRD-D3, sveltejs/kit#11747)"
       : "a PRD-S1 failure: more than the route announcer's one style-src-attr violation",
   ).toBe(1);
+  // The one entry is an inline style, and the route announcer carries the style attribute it came from
+  expect(
+    await page.evaluate(() =>
+      (
+        window as unknown as { __csp: { directive: string; blocked: string }[] }
+      ).__csp
+        .filter((entry) => entry.directive === "style-src-attr")
+        .map((entry) => entry.blocked),
+    ),
+  ).toEqual(["inline"]);
+  expect(
+    await page.locator("#svelte-announcer").getAttribute("style"),
+  ).not.toBeNull();
   // A link added after hydration: SvelteKit's router takes any link of the document. The mark on the window and the
   // URL show that the navigation stayed on this page's window, not a full load with a fresh listener's list
   await page.evaluate(() => {

@@ -134,6 +134,16 @@ async function wait(
   return `${server.name} did not answer within ${ms / 1000} s`;
 }
 
+/** True when something answers at `url` at all, whatever its status. */
+async function answers(url: string): Promise<boolean> {
+  try {
+    await fetch(url, { signal: AbortSignal.timeout(2000) });
+    return true;
+  } catch {
+    return false;
+  }
+}
+
 /** Removes `line` from `file`, or says why it could not. */
 function without(
   file: string,
@@ -160,34 +170,38 @@ function without(
 function control(copy: string): string | undefined {
   const plain = join(copy, "plain");
   const dir = join(copy, "plain-control");
-  for (const f of [
-    "package.json",
-    "vite.config.js",
-    "tsconfig.json",
-    "src",
-    "static",
-  ])
-    cpSync(join(plain, f), join(dir, f), { recursive: true });
-  const removed = without(
-    join(dir, "vite.config.js"),
-    ALLOWANCE,
-    "the plain app's vite.config.js holds no style-src-attr entry",
-  );
-  if (removed) return removed;
-  mkdirSync(join(dir, "src", "routes", "second"), { recursive: true });
-  writeFileSync(join(dir, "src", "routes", "second", "+page.svelte"), SECOND);
+  try {
+    for (const f of [
+      "package.json",
+      "vite.config.js",
+      "tsconfig.json",
+      "src",
+      "static",
+    ])
+      cpSync(join(plain, f), join(dir, f), { recursive: true });
+    const removed = without(
+      join(dir, "vite.config.js"),
+      ALLOWANCE,
+      "the plain app's vite.config.js holds no style-src-attr entry",
+    );
+    if (removed) return removed;
+    mkdirSync(join(dir, "src", "routes", "second"), { recursive: true });
+    writeFileSync(join(dir, "src", "routes", "second", "+page.svelte"), SECOND);
+  } catch (e) {
+    return `the control could not be made: ${(e as Error).message}`;
+  }
+  // A time limit inside Playwright's for the whole start, so a hung build is named here, not by Playwright
   const built = spawnSync(
     join(plain, "node_modules", ".bin", "vite"),
     ["build"],
-    {
-      cwd: dir,
-      env: childEnv(),
-      encoding: "utf8",
-    },
+    { cwd: dir, env: childEnv(), encoding: "utf8", timeout: 120_000 },
   );
-  return built.status === 0
-    ? undefined
-    : `the control's build exited ${built.status ?? built.error?.message ?? "without a status"}`;
+  if (built.status === 0) return undefined;
+  const said = `${built.stdout ?? ""}${built.stderr ?? ""}`
+    .split("\n")
+    .filter(Boolean)
+    .slice(-5);
+  return `the control's build exited ${built.status ?? built.error?.message ?? built.signal ?? "without a status"}${said.length ? `: ${said.join(" | ")}` : ""}`;
 }
 
 /** One server to launch: its name, command, folder, environment and the addresses that must answer before the next. */
@@ -253,6 +267,7 @@ export async function start(
   ports: Ports = PORTS,
   ms = 60_000,
   log?: string,
+  launched: ChildProcess[] = [],
 ): Promise<{ stop: () => void; died: Promise<string> } | string> {
   if (log) {
     mkdirSync(dirname(log), { recursive: true });
@@ -277,11 +292,20 @@ export async function start(
     join(copy, "src", "routes", "mismatch", "+page.svelte"),
     MISMATCH,
   );
+  // Each child goes into `launched` as it starts, so the caller can stop it while start still waits
   const servers: Server[] = [];
   const stop = (): void => {
-    for (const s of servers) s.child.kill();
+    for (const child of launched) child.kill();
   };
+  let report: (why: string) => void = () => undefined;
+  const died = new Promise<string>((resolve) => (report = resolve));
   for (const spec of specs(copy, ports)) {
+    // A port that answers before its server starts is held by another process, which the tests would then read
+    const [first] = spec.urls;
+    if (first && (await answers(first))) {
+      stop();
+      return `${spec.name}'s port already answers: another process holds ${new URL(first).port}`;
+    }
     const server = launch(
       spec.name,
       spec.cmd,
@@ -291,17 +315,21 @@ export async function start(
       log,
     );
     servers.push(server);
+    launched.push(server.child);
+    server.child.on("exit", () =>
+      report(`${server.name} ${ended(server) ?? "stopped"}`),
+    );
     let problem: string | undefined;
     for (const url of spec.urls) problem ??= await wait(url, server, ms);
+    // A server that answered and then ended while a later one started is a failed start too
+    problem ??= servers
+      .map((s) => (ended(s) ? `${s.name} ${ended(s)}` : undefined))
+      .find(Boolean);
     if (problem) {
       stop();
       return problem;
     }
   }
-  const died = new Promise<string>((resolve) => {
-    for (const s of servers)
-      s.child.on("exit", () => resolve(`${s.name} ${ended(s) ?? "stopped"}`));
-  });
   return { stop, died };
 }
 
@@ -318,9 +346,10 @@ async function main(argv: string[]): Promise<number> {
       ? resolve(argv[at + 1])
       : join(dirname(fileURLToPath(import.meta.url)), "..");
   const dir = mkdtempSync(join(tmpdir(), "consumer-serve-"));
-  let stop = (): void => undefined;
+  // Filled by start as each server starts: a stop during start-up ends the servers it has launched
+  const launched: ChildProcess[] = [];
   const clean = (): void => {
-    stop();
+    for (const child of launched) child.kill();
     rmSync(dir, { recursive: true, force: true });
   };
   // Before the preparation: Playwright ends a webServer with SIGKILL unless gracefulShutdown names SIGTERM
@@ -343,9 +372,9 @@ async function main(argv: string[]): Promise<number> {
     PORTS,
     undefined,
     join(root, "test-results", "consumer-serve.log"),
+    launched,
   );
   if (typeof started === "string") return fail(started);
-  stop = started.stop;
   console.log(
     `The consumer: http://127.0.0.1:${PORTS.prod}/ and its development server http://127.0.0.1:${PORTS.dev}/; the plain app http://127.0.0.1:${PORTS.plainProd}/, its development server http://127.0.0.1:${PORTS.plainDev}/ and its control http://127.0.0.1:${PORTS.control}/`,
   );

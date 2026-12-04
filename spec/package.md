@@ -730,12 +730,13 @@ stylesheet in its root layout.
 a first load of its list page and none on a client-side navigation that follows (the control run of PRD-W8).
 - Examples (the control is a copy of the plain app whose policy configuration lacks the `style-src-attr` entry, built
   for production, with a planted second route `/second`; the test runs in each engine and counts the listener's
-  entries whose `effectiveDirective` is `style-src-attr`; each count is taken once a style attribute the test sets
-  itself has given its own entry, so every earlier event has arrived, and that entry is not counted):
+  entries whose `effectiveDirective` is `style-src-attr`; each count is taken once an image the test asks for from a
+  host of its own, which the policy blocks, has given its own entry (an `img-src` one, not counted), so every earlier
+  event has arrived):
 
   | Step | Entries |
   |---|---|
-  | `/` opened, once hydrated | exactly 1 |
+  | `/` opened, once hydrated | exactly 1, an inline style, and SvelteKit's route announcer has a `style` attribute |
   | a press of a link to `/second`, added after hydration; the window of `/` is still the page's (a client-side navigation) and `/second` shows | still exactly 1 |
 
   On a first load with no entry the test fails with "the allowance is no longer needed: remove it (PRD-D3,

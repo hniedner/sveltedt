@@ -18,6 +18,8 @@ import {
 import { tmpdir } from "node:os";
 import { pathToFileURL } from "node:url";
 import { join } from "node:path";
+import type { ChildProcess } from "node:child_process";
+import { createServer as createHttpServer } from "node:http";
 import { after, mock, test } from "node:test";
 import { readyLine, spawnGroup, stop } from "./children.ts";
 import { HERE } from "./gate-step.ts";
@@ -25,6 +27,7 @@ import {
   ALLOWANCE,
   IMPORT,
   PLAIN_IMPORT,
+  PORTS,
   SECOND,
   start,
 } from "./consumer-serve.ts";
@@ -66,7 +69,7 @@ const TAILWIND = '@import "tailwindcss";\n';
 // A fake vite that listens on --port after `delay` ms, and a fake build/index.js that listens on PORT after `delay`
 // Every fake ends itself after 20 s, so a server that the code under test fails to stop cannot hold the run open
 const LISTEN = (port: string, delay: number): string =>
-  `setTimeout(() => process.exit(0), 20000); setTimeout(() => import("node:http").then((h) => h.createServer((q, r) => r.end("ok")).listen(Number(${port}), "127.0.0.1")), ${delay});`;
+  `setTimeout(() => process.exit(0), 20000); setTimeout(() => import("node:http").then((h) => h.createServer((q, r) => r.end(require("node:path").basename(process.cwd()) + (process.argv.includes("dev") ? " dev" : " prod"))).listen(Number(${port}), "127.0.0.1")), ${delay});`;
 // The plain app's root layout and policy configuration as the fakes hold them: the import and the allowance in place
 const LAYOUT = `<script lang="ts">\n${PLAIN_IMPORT}</script>\n`;
 const CONFIG = `export default {\n  csp: {\n    "style-src": ["self"],\n    "style-src-attr": [\n      "unsafe-hashes",\n    ],\n  },\n};\n`;
@@ -99,7 +102,7 @@ function fake(opts: {
   const plainVite = join(plain, "node_modules", ".bin", "vite");
   writeFileSync(
     plainVite,
-    `#!/usr/bin/env node\nif (process.argv[2] === "build") { const fs = require("node:fs"); fs.mkdirSync("build", { recursive: true }); fs.writeFileSync("build/index.js", ${JSON.stringify(own.prod)}); } else { ${own.dev} }\n`,
+    `#!/usr/bin/env node\nif (process.argv[2] === "build") { const fs = require("node:fs"); fs.writeFileSync("built-with", (fs.existsSync("src/routes/second/+page.svelte") ? "second" : "no second") + (fs.readFileSync("vite.config.js", "utf8").includes("style-src-attr") ? ", allowance" : ", no allowance")); fs.mkdirSync("build", { recursive: true }); fs.writeFileSync("build/index.js", ${JSON.stringify(own.prod)}); } else { ${own.dev} }\n`,
   );
   chmodSync(plainVite, 0o755);
   return copy;
@@ -221,8 +224,12 @@ test(
     const started = await start(copy, ports, 5000);
     assert.ok(typeof started !== "string", "the servers did not start");
     after(() => started.stop());
-    for (const port of [ports.plainProd, ports.plainDev, ports.control])
-      assert.equal((await fetch(`http://127.0.0.1:${port}/`)).status, 200);
+    // Each fake answers with its folder and kind, so each port is shown to be its own server
+    const body = async (port: number): Promise<string> =>
+      (await fetch(`http://127.0.0.1:${port}/`)).text();
+    assert.equal(await body(ports.plainProd), "plain prod");
+    assert.equal(await body(ports.plainDev), "plain dev");
+    assert.equal(await body(ports.control), "plain-control prod");
     const read = (...path: string[]): string =>
       readFileSync(join(copy, ...path), "utf8");
     assert.equal(
@@ -239,6 +246,102 @@ test(
       SECOND,
     );
     assert.ok(existsSync(join(copy, ...control, "build", "index.js")));
+    // What the build saw: the route planted and the allowance gone before it ran
+    assert.equal(read(...control, "built-with"), "second, no allowance");
+  },
+);
+test(
+  "start: a control whose plain files cannot be copied, or whose vite cannot be started, starts no server and says why",
+  { timeout: 30_000 },
+  async () => {
+    const rows: [string, (copy: string) => void, RegExp][] = [
+      [
+        "no static folder",
+        (copy) => rmSync(join(copy, "plain", "static"), { recursive: true }),
+        /^the control could not be made: .*ENOENT/,
+      ],
+      [
+        "no vite",
+        (copy) => rmSync(join(copy, "plain", "node_modules", ".bin", "vite")),
+        /^the control's build exited .*ENOENT/,
+      ],
+    ];
+    for (const [name, plant, message] of rows) {
+      const copy = fake(GOOD);
+      plant(copy);
+      const ports = await fivePorts();
+      const r = await start(copy, ports, 5000);
+      if (typeof r !== "string") r.stop();
+      assert.equal(typeof r, "string", name);
+      assert.match(r as string, message, name);
+      assert.ok(await allClosed(ports), `${name}: a server was started`);
+    }
+  },
+);
+test(
+  "start: a port that already answers before its server starts is could not start, and the servers launched before it end",
+  { timeout: 30_000 },
+  async () => {
+    const ports = await fivePorts();
+    const held = createHttpServer((_, r) => r.end("other")).listen(
+      ports.plainProd,
+      "127.0.0.1",
+    );
+    after(() => held.close());
+    await new Promise((r) => held.once("listening", r));
+    const r = await start(fake(GOOD), ports, 5000);
+    if (typeof r !== "string") r.stop();
+    assert.equal(
+      r,
+      `the plain production server's port already answers: another process holds ${ports.plainProd}`,
+    );
+    held.close();
+    assert.ok(await allClosed(ports), "a server was left");
+  },
+);
+test(
+  "start: a server that answered and then ended while a later one started is a failed start",
+  { timeout: 30_000 },
+  async () => {
+    const ports = await fivePorts();
+    const r = await start(
+      fake({
+        ...GOOD,
+        plain: {
+          // The plain development server answers, then ends while the slower production servers start
+          dev: `${GOOD.dev} setTimeout(() => process.exit(5), 300);`,
+          prod: LISTEN("process.env.PORT", 800),
+        },
+      }),
+      ports,
+      5000,
+    );
+    if (typeof r !== "string") r.stop();
+    assert.equal(r, "the plain development server exited with 5");
+    assert.ok(await allClosed(ports), "a server was left");
+  },
+);
+test(
+  "start: the caller's list holds each server as it starts, so a stop during start-up ends them",
+  { timeout: 30_000 },
+  async () => {
+    const ports = await fivePorts();
+    const launched: ChildProcess[] = [];
+    // The last server never answers 200, so start waits while four servers run
+    const pending = start(
+      fake({ ...GOOD, prod: HELD("process.env.PORT", "prod-bound") }),
+      ports,
+      10_000,
+      undefined,
+      launched,
+    );
+    for (let i = 0; i < 100 && launched.length < 5; i++)
+      await new Promise((r) => setTimeout(r, 100));
+    assert.equal(launched.length, 5);
+    for (const child of launched) child.kill();
+    const r = await pending;
+    assert.equal(typeof r, "string");
+    assert.ok(await allClosed(ports), "a server was left");
   },
 );
 test("the real plain app's layout and policy configuration hold the import and the allowance that the copies go without", () => {
@@ -492,6 +595,9 @@ test(
     const text = await holds(log, [
       "the development server: ",
       "the production server: ",
+      "the plain development server: ",
+      "the plain production server: ",
+      "the control server: ",
     ]);
     child.kill("SIGTERM");
     assert.equal(await code, 0);
@@ -503,7 +609,12 @@ test(
       readdirSync(mine).filter((n) => n.startsWith("consumer-serve-")),
       [],
     );
-    await assert.rejects(fetch("http://127.0.0.1:4174/"));
+    assert.match(text, /^\S+ the plain development server: /m);
+    assert.match(text, /^\S+ the plain production server: /m);
+    assert.match(text, /^\S+ the control server: /m);
+    // Every server ended with the program, so the next run finds its ports free
+    for (const port of Object.values(PORTS))
+      await assert.rejects(fetch(`http://127.0.0.1:${port}/`), String(port));
   },
 );
 test(
