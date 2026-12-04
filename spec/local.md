@@ -11,7 +11,8 @@
   the given locale and the column map's `value`, `type` and `sortValue`. Part 3: the text and categorical filters,
   the global search, the text they read and the map's `filterValue` and `searchable`. Part 4: which values of the rows
   a later query of the same function reads again. Part 5 (section 7): the reactive wrapper, which holds a query
-  for `DataTable` and `Pagination`. Later parts: the export paths (`spec/package.md`).
+  for `DataTable` and `Pagination`. The export paths, a plain Node import of the packed query function and the wrapper
+  in a consumer's build are PKG-09 to PKG-11 and CON-48 of `spec/package.md`.
   The decision to build the source rather than adopt a library is `docs/decisions/008-local-data-source.md`.
 
 ## Conventions
@@ -20,7 +21,7 @@
   every row), the reason, the layer and a `Traces:` line; each test carries its statement's id.
 - **Layer.** Every statement of sections 1 to 6 is tested at the public interface: a test in the `node` environment
   imports `createLocalQuery` from `src/lib/local/query.ts` and calls it, except LOCAL-07, which runs the file in a plain
-  Node process. Section 7 states its own layer.
+  Node process, and LOCAL-42, which runs it in a browser. Section 7 states its own layer.
 - **The options.** `createLocalQuery({ rows, columns, locale })` reads `rows`, a list of the application's row objects;
   `columns`, the column map: an object whose own keys are column ids, each holding an entry `{ value, type,
   sortValue, filterValue, searchable }`, every field optional, the three functions taking one object `{ row }`
@@ -235,9 +236,21 @@ compatibility forms do not, so such values tie.
 
 - Reason: PRD-B21 (1) and DEP-20: an explicit locale orders text alike on the server and in the browser; digit groups
   by value put "item2" before "item10"; the table is B21's full list of what ties, measured 2026-12-04 in Node 26.13.1
-  (ICU 79.1). Whether every supported browser's ICU agrees is checked on the site's data by the consumer test of the
-  export paths (PRD 5.3).
+  (ICU 79.1). Whether every supported browser's ICU agrees is LOCAL-42.
 - Layer: public interface.
+- Traces: PRD-B21.
+
+**LOCAL-42** In a browser, each row of LOCAL-11's table MUST give the result it gives in Node.
+- Example: the test loads `src/lib/local/query.ts`, its types removed, into an empty page of each browser the site's
+  browser tests run, and orders each pair of LOCAL-11's table in both given orders with `createLocalQuery` under the
+  row's locale; each row gives its result ("before" or "tie"), as in Node.
+  Break that turns it red: a planted row 'a' before 'a', which holds in no engine, as a row on which an engine's ICU
+  data disagrees with Node's would.
+- Reason: PRD-B21 (1) orders text alike on the server and in the browser only where their ICU data agree (INFERRED in
+  the PRD); a server-rendered first page that a browser orders otherwise changes its rows when the page hydrates.
+  The site's and the consumer's example rows differ only in digits and cannot show a difference, so the proof is
+  LOCAL-11's own table. A row on which a supported engine disagrees becomes a stated limit in the README.
+- Layer: public interface, in a browser.
 - Traces: PRD-B21.
 
 **LOCAL-12** `createLocalQuery` MUST refuse a well-formed locale that no collator of the host supports, naming `locale`.
@@ -891,12 +904,13 @@ place is not read again, even a deeply reactive one.
 | LOCAL-39 | PRD-B21 |
 | LOCAL-40 | PRD-B21, PRD-B15 |
 | LOCAL-41 | PRD-B21, PRD-P4 |
+| LOCAL-42 | PRD-B21 |
 
 ### PRD must -> statements
 
 | PRD id | Statements | Coverage |
 |---|---|---|
-| PRD-B21 | LOCAL-01 to LOCAL-41 | in part: the export paths come with a later part |
+| PRD-B21 | LOCAL-01 to LOCAL-42 | in part: the export paths are PKG-09 to PKG-11 and CON-48 of `spec/package.md`; the site's page and the docs come with later parts |
 | PRD-S4 | LOCAL-10, LOCAL-15, LOCAL-16, LOCAL-24, LOCAL-28 | in part: the table's refusals are `spec/table.md`'s |
 | PRD-B26 | LOCAL-01, LOCAL-23, LOCAL-33 | in part: the rest is `spec/table.md`'s |
 | PRD-B25 | LOCAL-23 | in part: the search field is `spec/table.md`'s |
@@ -904,4 +918,4 @@ place is not read again, even a deeply reactive one.
 | PRD-P4 | LOCAL-29 to LOCAL-32, LOCAL-41 | in part: the budgets, the Int32Array check and the memory test come with a later milestone |
 | PRD-B6 | LOCAL-33 | in part: the search field's timing is `spec/table.md`'s |
 | PRD-B15 | LOCAL-37, LOCAL-40 | in part: the failed state is `spec/table.md`'s |
-| PRD-K2 | LOCAL-07 | in part: the export path's conditions are `spec/package.md`'s |
+| PRD-K2 | LOCAL-07 | in part: the export paths' conditions are PKG-09 and PKG-10 of `spec/package.md` |
