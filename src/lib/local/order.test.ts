@@ -311,9 +311,10 @@ describe("LOCAL-15", () => {
       "0x10",
       "Infinity",
       "1e3",
+      "1e999",
     ];
     expect(order(values, "asc", entry)).toEqual(
-      ofIds("d e g j k l m h i a b f c n"),
+      ofIds("d e g j k l m o h i a b f c n"),
     );
   });
   it.each([
@@ -360,6 +361,8 @@ describe("LOCAL-16", () => {
     ["2024-01-05T10:00:00.0009Z", "2024-01-05T10:00:00.000Z"],
     ["2024-02-29", "2024-02-29T00:00:00.000Z"],
     ["2024-01-01T24:00:00Z", "2024-01-02T00:00:00.000Z"],
+    ["2024-01-01 24:00:00.0000Z", "2024-01-02T00:00:00.000Z"],
+    ["2024-01-01T24:00:00+02:00", "2024-01-01T22:00:00.000Z"],
   ];
   // Between the dates a millisecond before and after its time: anything else, empty included, moves it
   it.each(readsAs)("reads %s as %s", (text, iso) => {
@@ -473,6 +476,17 @@ describe("LOCAL-18", () => {
     expect(ids(build(given)(sortBy("asc")).rows)).toEqual(ofIds("b a c"));
   });
 
+  it("reads a property through the row's prototype chain", () => {
+    const proto = { v: "z" };
+    const given: Row[] = ["a", "b", "c"].map((id) => {
+      const row = Object.create(proto) as Row;
+      row.id = id;
+      return row;
+    });
+    given[1].v = "a";
+    expect(ids(build(given)(sortBy("asc")).rows)).toEqual(ofIds("b a c"));
+  });
+
   it("reads a name every object inherits as empty unless the row holds it", () => {
     const given = bad<Row[]>([
       { id: "a" },
@@ -529,5 +543,24 @@ describe("LOCAL-19", () => {
   it("does not refuse undefined fields", () => {
     const query = build(rowsOf([2, 1]), { value: undefined, type: undefined });
     expect(ids(query(sortBy("asc")).rows)).toEqual(["b", "a"]);
+  });
+  it("reads an entry's inherited field", () => {
+    const entry = Object.create({ type: "number" }) as LocalColumn<Row>;
+    expect(order(["3.14", "3.2"], "asc", entry)).toEqual(["a", "b"]);
+  });
+  it("reads the map once, at creation", () => {
+    const entry: { type?: string } = { type: "number" };
+    const columns: Record<string, unknown> = { v: entry };
+    const query = createQuery<Row>(
+      bad<LocalQueryOptions<Row>>({
+        rows: rowsOf(["3.14", "3.2"]),
+        columns,
+        locale: "en",
+      }),
+    );
+    entry.type = "string";
+    columns.w = {};
+    delete columns.v;
+    expect(ids(query(sortBy("asc")).rows)).toEqual(["a", "b"]);
   });
 });

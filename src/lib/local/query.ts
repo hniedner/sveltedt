@@ -264,10 +264,15 @@ const isIsoDate = (fields: RegExpExecArray | null): boolean =>
 const parseIsoDate = (text: string): number =>
   isIsoDate(ISO_DATE.exec(text)) ? Date.parse(text) : NaN;
 
-// Decimal text: a sign, digits, a point and an exponent; hexadecimal, Infinity and blank text are no number here
+// Decimal text of a finite number: a sign, digits, a point and an exponent; hexadecimal, Infinity, '1e999' and blank
+// text are no number here
 const DECIMAL = /^[+-]?(?:\d+\.?\d*|\.\d+)(?:e[+-]?\d+)?$/i;
 const textNumber = (text: string): Key =>
-  numberKey(DECIMAL.test(text.trim()) ? Number(text) : NaN);
+  numberKey(
+    DECIMAL.test(text.trim()) && Number.isFinite(Number(text))
+      ? Number(text)
+      : NaN,
+  );
 const READERS: Readonly<Record<string, Reader>> = {
   number: (value) =>
     typeof value === "string"
@@ -296,8 +301,9 @@ function compareKeys(a: Key, b: Key, collator: Intl.Collator): number {
     : order(a[1], b[1]);
 }
 
-// The row's property of the id, its class's accessors included (a Svelte class's $state field is one); a name that
-// every object inherits from Object.prototype is no column's value unless the row holds it itself
+// The row's property of the id, read through its prototype chain, so a getter of its class counts (a Svelte class's
+// $state field is one); a name that every object inherits from Object.prototype is no column's value unless the row
+// holds it itself
 const property = (row: object, id: string): unknown =>
   Object.hasOwn(row, id) || !(id in Object.prototype)
     ? (row as Readonly<Record<string, unknown>>)[id]
@@ -377,9 +383,19 @@ export function createQuery<Row>(
 ): (query: DataTableQuery) => LocalPage<Row> {
   checkOptions(options);
   const { rows } = options;
-  // The map read once: a later change to it or its entries changes nothing here
-  const columns = Object.fromEntries(
-    Object.entries(options.columns).map(([id, entry]) => [id, { ...entry }]),
+  // The map read once: a later change to it or its entries changes nothing here. Each field is read as checkEntry
+  // read it, so an entry's inherited field counts
+  const columns: Record<string, LocalColumn<Row>> = Object.fromEntries(
+    Object.entries(options.columns).map(([id, entry]) => [
+      id,
+      {
+        value: entry.value,
+        type: entry.type,
+        sortValue: entry.sortValue,
+        filterValue: entry.filterValue,
+        searchable: entry.searchable,
+      },
+    ]),
   );
   const collator = new Intl.Collator(options.locale, {
     numeric: true,

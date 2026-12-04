@@ -278,15 +278,15 @@ on every entry MUST keep the given order, reversed when the lead entry is descen
 - Traces: PRD-B21.
 
 **LOCAL-15** A column whose entry declares `type: 'number'` MUST order its values as numbers: numbers and bigints as
-they are, a string of decimal text (white space around it, a sign, digits, a point and an exponent) by `Number()`,
-any other string (blank, hexadecimal, `'Infinity'`, a formatted number) as empty; a value of any other kind is refused
+they are, a string of decimal text (white space around it, a sign, digits, a point and an exponent) by `Number()` when
+that is finite, any other string (blank, hexadecimal, `'Infinity'`, `'1e999'`, a formatted number) as empty; a value of any other kind is refused
 as in LOCAL-10.
-- Example: a to n hold '3.14', '3.2', ' 10 ', 'n/a', '', 7, null, '-2', 1n, '1,234', ' ', '0x10', 'Infinity', '1e3':
-  ascending d, e, g, j, k, l, m, h, i, a, b, f, c, n. Under `type: 'number'`, b holding true or `new Date(0)` is
+- Example: a to o hold '3.14', '3.2', ' 10 ', 'n/a', '', 7, null, '-2', 1n, '1,234', ' ', '0x10', 'Infinity', '1e3',
+  '1e999': ascending d, e, g, j, k, l, m, o, h, i, a, b, f, c, n. Under `type: 'number'`, b holding true or `new Date(0)` is
   refused as LOCAL-10's rows.
 - Reason: PRD-B21 (2) and DEP-19: numbers held as text need a declared type to order by value ("3.2" before "3.14" as
   text, after it as numbers); text that is no number has no place among numbers, so it is empty, as a missing value.
-  Only decimal text counts, so text that reads as a number by accident ('0x10', 'Infinity') is no number either.
+  Only decimal text counts, so text that reads as a number by accident ('0x10', 'Infinity', '1e999') is no number either.
 - Layer: public interface.
 - Traces: PRD-B21, PRD-S4.
 
@@ -305,7 +305,8 @@ any other kind is refused as in LOCAL-10.
   | '2024-01-05T10:00Z' | 2024-01-05T10:00:00.000Z |
   | '2024', '2024-02', '+002024-01-05' | 2024-01-01, 2024-02-01, 2024-01-05, each at 00:00 UTC |
   | '2024-01-05 10:00:00.0019Z', '2024-01-05T10:00:00.0009Z' | 2024-01-05T10:00:00.001Z, 2024-01-05T10:00:00.000Z |
-  | '2024-02-29', '2024-01-01T24:00:00Z' | 2024-02-29, 2024-01-02, each at 00:00 UTC |
+  | '2024-02-29', '2024-01-01T24:00:00Z', '2024-01-01 24:00:00.0000Z' | 2024-02-29, 2024-01-02, 2024-01-02, each at 00:00 UTC |
+  | '2024-01-01T24:00:00+02:00' | 2024-01-01T22:00:00.000Z |
   | '2024-1-5', '2024-02-30', '2023-02-29', '2024-00-10', '2024-01-00', '2024-01-01T24:30:00Z', '2024-01-01T10:60:00Z', '2024-01-01T10:00:60Z', '2024-01-05T10:00:00+24:00', '-000000-01-01' | empty |
 
 - Reason: dates held as text need a declared type (DEP-20: as text, "2024-01-05" ties "2024-1-5"); only the ISO format
@@ -331,8 +332,8 @@ the text `String(value)` gives, by LOCAL-11's collator; a value of any other kin
 - Traces: PRD-B21.
 
 **LOCAL-18** The value a column sorts by MUST be `sortValue({ row })` when the entry gives `sortValue`, else
-`value({ row })` when it gives `value`, else the row's property of the column id, a getter of the row's class
-included; a missing property, and a name that every object inherits from `Object.prototype` and the row does not hold
+`value({ row })` when it gives `value`, else the row's property of the column id, read through its prototype chain (so
+a getter of its class counts); a missing property, and a name that every object inherits from `Object.prototype` and the row does not hold
 itself, is empty; a declared type reads that value.
 - Examples (a to c hold `v` 'low', 'high', 'mid' and `n` 1, 3, 2):
 
@@ -344,18 +345,21 @@ itself, is empty; a declared type reads that value.
   | `{ value: ({ row }) => row.v, sortValue: ({ row }) => row.n }` | a, c, b |
   | `{ type: 'number', sortValue: ({ row }) => String(-row.n) }` | b, c, a (as text: a, c, b) |
 
-  Rows of a class whose getter `v` returns 'low', 'high', 'mid': ascending b, a, c. With the map `{ toString: {} }`,
+  Rows of a class whose getter `v` returns 'low', 'high', 'mid': ascending b, a, c. Rows made by
+  `Object.create({ v: 'z' })`, with `v` 'a' only on b: a and c read 'z', ascending b, a, c. With the map `{ toString: {} }`,
   rows a {}, b `{ toString: 'x' }` and c {}: a and c are empty, ascending a, c, b. The functions receive the row
   object itself.
 - Reason: the value to sort by is often not the value held (a status sorted by severity); `sortValue` gives it without
-  changing what the filters and the search read (part 3). A getter of the row's class is the row's data (a Svelte class
+  changing what the filters and the search read (part 3). The prototype chain is read as the property access `row[id]`
+  reads it, so a getter of the row's class is the row's data (a Svelte class
   keeps a `$state` field as one); a name every object inherits is not, so a column id such as `toString` reads no
   function (as LOCAL-05).
 - Layer: public interface.
 - Traces: PRD-B21.
 
 **LOCAL-19** `createQuery` MUST refuse a column entry whose `value` or `sortValue` is given and not a function, or whose
-`type` is given and not `'string'`, `'number'` or `'date'`, naming the column id and the field.
+`type` is given and not `'string'`, `'number'` or `'date'`, naming the column id and the field; the map and its
+entries MUST be read once, at creation, each field as `entry[field]` reads it.
 - Examples (map `{ v: entry }`):
 
   | Entry | Message names |
@@ -364,9 +368,12 @@ itself, is empty; a declared type reads that value.
   | `{ sortValue: 5 }`, `{ sortValue: {} }` | `"v"`, `sortValue` |
   | `{ type: 'numeric' }`, `{ type: null }`, `{ type: 'Number' }` | `"v"`, `type` |
 
-  `{ value: undefined, type: undefined }` is not refused.
+  `{ value: undefined, type: undefined }` is not refused. Rows a, b hold `v` '3.14', '3.2': with the entry
+  `Object.create({ type: 'number' })` ascending a, b; with `{ type: 'number' }` and then, after `createQuery`, the
+  entry's `type` set to `'string'`, a key `w: {}` added and `v` deleted from the map, a sort by `v` still gives a, b.
 - Reason: a field of the wrong shape would fail, or be ignored, at the first sort, far from the mistake; the type
-  does not reach a JavaScript caller. The filters' fields are refused with the statements that read them (part 3).
+  does not reach a JavaScript caller. A map read once is the map the check passed, and the order a later query
+  reuses (part 4) cannot go stale. The filters' fields are refused with the statements that read them (part 3).
 - Layer: public interface.
 - Traces: PRD-B21.
 
