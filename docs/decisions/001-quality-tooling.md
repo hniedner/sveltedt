@@ -73,6 +73,30 @@ each choice.
   `new CloseWatcher()`, `Promise.withResolvers()` or `[].toSorted()`, even with `lintAllEsApis`. The support
   statement says so; the real-browser tests of PRD-E1 are the proof for the floor browsers.
 
+## Stylesheet floor
+
+- **Need:** PRD-E1: the stylesheet uses no CSS nesting and, outside `@supports`, no feature above the same floor,
+  checked statically with a canary (THEME-57, #412).
+- **Candidates** (fetched and measured 2026-12-04 on the shipped stylesheet and a canary of 7 features above the floor):
+  - doiuse 6.0.6 (regex matching over caniuse data; its README calls the detection "quite naive"; no `@supports`
+    handling): it caught nesting only, missing `position-area`, `text-wrap`, `field-sizing`, `light-dark()`,
+    `@starting-style` and `interpolate-size`, and reported "partial support" for `clip-path` and multi-column
+    layout in the shipped sheet. stylelint-no-unsupported-browser-features 8.1.2 wraps doiuse and adds stylelint.
+  - @eslint/css 2.0.1, rule `use-baseline` (the ESLint team's; css-tree parser, web-features data): it caught all 7
+    and one row of each kind (property, value, function, at-rule, selector, media condition, unit).
+  - A walker of our own over @mdn/browser-compat-data: exact versions, about 200 lines of matching to maintain.
+- **Decision** (owner, 2026-12-04): @eslint/css with `available: 2022`, run by `scripts/check-stylesheet.ts` through
+  ESLint's `Linter` with inline configuration off; a message inside an `@supports` block is dropped unless a block
+  around it has `not` in its condition. Its dependency entry is under postcss below.
+- **Why 2022:** the rule takes a Baseline year, not versions. Baseline 2022 is what the last releases of 2022 shipped
+  (Chrome 108, Edge 108, Firefox 108, Safari 16.2, from MDN's browser data), all below the floor; 2023 would admit
+  Chrome 120. A test ties the year's last releases to the eslint-plugin-compat floor. The year is stricter than the
+  floor, so a feature inside the floor but Baseline later (`:has()`, `@container`) needs an allow-list entry with its
+  fetched versions; today the list holds `clip` (deprecated, so it has no Baseline year).
+- **Measured limit:** only a declaration's top-level value is read: `round()`, `rcap` or `ruby` inside `calc()`, `min()`
+  or a `var()` fallback pass, as do at-rule descriptors; a feature web-features does not map passes unseen. The
+  support statement says the stylesheet check has these limits.
+
 ## Duplication
 
 - **Need:** copy detection, a new block repeating an existing one fails (method section 5).
@@ -205,6 +229,15 @@ Development dependencies on the same terms as the test toolchain.
   (THEME-13 reads them) and has no specificity; css-tree adds two packages and its colour data lags. Values are read
   with postcss's own `list.space` and `list.comma`, so no value parser is added. Dependabot moves both in
   `npm-minor-and-patch`.
+
+- **@eslint/css 2.0.1** (Apache-2.0, exact pin): THEME-57's floor check (Stylesheet floor above). It adds three
+  packages: @eslint/css, @eslint/css-tree 4.1.5 (MIT) and mdn-data 2.38.1 (CC0-1.0); @eslint/core and
+  @eslint/plugin-kit were already in the lockfile at the same versions. Checked 2026-12-04 against the registry:
+  released 2026-10-15, 2026-11-30 and 2026-11-20, past the cooldown; each carries npm provenance from its project's
+  release workflow (eslint/css, eslint/csstree, mdn/data); none has an install script. The css-tree objection under
+  postcss stands for the values THEME-01 reads: @eslint/css-tree is only the parser inside `use-baseline`, and every
+  other stylesheet check still reads postcss. Leaving it costs only `floorFindings` in `scripts/check-stylesheet.ts`.
+  Dependabot moves it in `npm-minor-and-patch`.
 
 - **@sveltejs/package 3.0.3, publint 0.3.25 and @arethetypeswrong/cli 0.18.5** (MIT, exact pins): the package step
   (PKG-01 to 05 and 07) builds `src/lib` with `svelte-package`, packs with `pnpm pack` and reads the tarball; publint
