@@ -21,8 +21,9 @@
   CON-18 and DOC-01 state the README quick start: the list page it shows sorts and pages, and its blocks equal the
   consumer project's files (PRD-D1, in part).
   DOC-02 states the README section "What 0.1.0 does not do yet" against the PRD's musts (PRD section 6.1, item 12).
-  DOC-03 and DOC-04 hold the README's import line for an application without Tailwind, and its list page and list, to
-  the plain app's files (PRD-D1, PRD-W8, in part).
+  CON-20 to CON-27, DOC-03 and DOC-04 state the plain app (no Tailwind) of PRD-W8: the earlier checks of the files and
+  the server that apply to every app, and its import line and files in the README (PRD-W8, PRD-D1,
+  PRD-T3, in part).
   REF-01 to REF-03 state the API reference generated from the packed declarations and its descriptions, and REF-04
   the docs' links (PRD-D2, in part); REF-01 is also PRD-K1's report of the exports.
 
@@ -57,7 +58,9 @@
   browser; a page is hydrated when `body` has that attribute.
 - **The consumer project** is a pnpm workspace in `consumer/` with one lockfile: its root is the Tailwind 4 app, and its
   one member, `consumer/plain/`, is the plain app, which has no Tailwind (PRD-W8's first host) and has its own manifest,
-  configuration, page shell, listener, root layout and pages. "The consumer" in CON-01 to CON-19 is the Tailwind 4 app.
+  configuration, page shell, listener, root layout and pages. "The consumer" in CON-01 to CON-19 is the Tailwind 4 app;
+  CON-20 to CON-27 name the plain app. The plain app's list page is its page at `/`, as the list page. Limit: Node's
+  lookup from the plain app reaches the Tailwind 4 app's install, so CON-27 holds that its build has no Tailwind.
 - **Data.** Example data is synthetic.
 - **Ids.** A statement keeps its id while its meaning stays. A new behaviour takes the next free number in its group.
   A requirement id from `docs/PRD.md` is written `PRD-K2`. CON-07 is reserved for the server-rendered zero-violation
@@ -430,7 +433,8 @@ public specifier.
 - Traces: PRD-T3, PRD-W8.
 
 **CON-11** The package manager's peer check in the consumer copy MUST report no issue that names `@coding_doc/sveltedt`.
-- Examples (the test runs `pnpm peers check` in the copy of CON-01 after the tarball is added and reads the issues of
+- Examples (the test runs `pnpm peers check` for the Tailwind 4 app alone, `pnpm --filter sveltedt-consumer peers
+  check`, so that the plain app's issues are CON-26's, in the copy of CON-01 after the tarball is added and reads the issues of
   its report that name `@coding_doc/sveltedt`; when the command gives no report, the check reports "could not check";
   the second row is a canary, a tarball whose packed manifest is planted with the range, added to its own copy, which
   must be found):
@@ -629,6 +633,76 @@ refuse a request whose paging it cannot answer with HTTP 400, and the page MUST 
 - Layer: consumer browser.
 - Traces: PRD-D1, PRD-B20, PRD-W8.
 
+### The plain app (CON-20 to CON-27)
+
+The plain app is PRD-W8's app without Tailwind (convention "The consumer project"). Each of CON-20 to CON-26 states
+for it what the earlier statement it names states for the Tailwind 4 app, with that statement's examples, could-not-
+check cases, reason and layer, read on the plain app's folder (`plain/` of the copy), its production server; only what differs is written here.
+
+**CON-20** As CON-01, for the plain app: its installed SvelteDT MUST be the tarball's, and the test MUST leave its
+committed manifest unchanged.
+- Examples: after the copy's install, the tarball is added in the copy's `plain/` with the same command form as CON-01;
+  the copy's `plain/node_modules/@coding_doc/sveltedt`, links followed, lies under the copy's `node_modules/.pnpm/` and
+  holds exactly the tarball's files with the same names and bytes; `consumer/plain/package.json` in the checkout has the
+  same bytes after the test as before it and does not name `@coding_doc/sveltedt`. Canary: `@coding_doc/sveltedt` named
+  in the committed `consumer/plain/package.json`, found. The committed lockfile is CON-01's.
+- Layer: consumer files.
+- Traces: PRD-W8.
+
+**CON-21** As CON-02: the plain app's server-rendered list page MUST hold the table with the 20 rows of its fixed list.
+- Example: CON-02's, on the plain app's production server. Canary: a page that holds no table, found.
+- Layer: consumer HTTP.
+- Traces: PRD-K4, PRD-W8.
+
+**CON-22** As CON-03: the plain app's server-rendered HTML MUST NOT hold a `style` attribute.
+- Examples: CON-03's two rows, on the plain app's production server. Canary: a `style` attribute in its 404 page, found.
+- Layer: consumer HTTP.
+- Traces: PRD-S1, PRD-W8.
+
+**CON-23** As CON-04: the plain app server's HTML responses MUST each carry the strict policy with one fresh nonce in
+`script-src` and, as its only other addition, the `style-src-attr` allowance of PRD-W8.
+- Examples: CON-04's three rows, on the plain app's production server. Canary: `'unsafe-inline'` added to `style-src`,
+  found.
+- Layer: consumer HTTP.
+- Traces: PRD-W8, PRD-S1.
+
+**CON-24** As CON-05: the plain app's list page MUST load the listener from its own origin so that it runs before
+every other script of the page.
+- Example: CON-05's, on the plain app's production server, its listener being the copy's `plain/static/csp-listener.js`.
+  Canary: the listener placed after the framework's bootstrap script, found.
+- Layer: consumer HTTP.
+- Traces: PRD-W8, PRD-S1.
+
+**CON-25** As CON-09: the plain app's type check MUST pass with SvelteDT's types resolved from the installed package.
+- Examples: CON-09's two rows, run in the copy's `plain/` with its own `vite.config.js` and `tsconfig.json`.
+- Layer: consumer files.
+- Traces: PRD-K2, PRD-W8.
+
+**CON-26** As CON-11: the package manager's peer check of the plain app MUST report no issue that names
+`@coding_doc/sveltedt`.
+- Examples: CON-11's two rows, the check run for the plain app alone (`pnpm --filter sveltedt-consumer-plain peers
+  check`, as CON-11's run is for the Tailwind 4 app alone), the planted tarball added in `plain/`. Its unmet peer also
+  catches a plain app whose Svelte pin was left below a raised peer floor.
+- Layer: consumer files.
+- Traces: PRD-K2, PRD-W8.
+
+**CON-27** The plain app's production client build MUST hold no stylesheet output of Tailwind.
+- Examples (every `.css` file under the plain app's `build/client`; Tailwind 4's output starts its theme layer with
+  `@layer theme` and names its own properties `--tw-`):
+
+  | Plain client CSS | Result |
+  |---|---|
+  | the plain app's production build | neither `@layer theme` nor `--tw-` in any file |
+  | one file planted with `@layer theme{` | finding |
+  | no `.css` file in the build | could not check |
+
+  Break that turns it red: `@import "tailwindcss";` added to a stylesheet the plain app imports.
+- Reason: the plain app is a member of the consumer's workspace, so Node's lookup from it reaches the Tailwind app's
+  install and an import of Tailwind would build there (MEASURED 2026-12-03); without Tailwind installed, a reader's
+  application would fail on that import. This keeps the plain app what PRD-W8 calls it: no Tailwind.
+- Layer: consumer files.
+- Traces: PRD-W8.
+
 ## 3. The README's checked parts (DOC)
 
 **DOC-01** Each file the table names MUST appear in its document as a fenced code block whose text equals the file's
@@ -750,7 +824,7 @@ start shows.
 
   Break that turns it red: one character changed in the plain app's list page.
 - Reason: PRD-W8 makes the README quick start equal the plain app's files; with DOC-01 this holds the README's list page
-  and list to the plain app's too, so the code a reader copies is the plain app's, which has no Tailwind.
+  and list to the plain app's too, so the code a reader copies is what CON-21 serves without Tailwind.
 - Layer: static check.
 - Traces: PRD-D1, PRD-W8.
 
@@ -905,6 +979,14 @@ fragment MUST be empty, `top`, one of that file's heading anchors, or an `id` or
 | CON-17 | PRD-B22 |
 | CON-18 | PRD-D1, PRD-W8 |
 | CON-19 | PRD-D1, PRD-B20, PRD-W8 |
+| CON-20 | PRD-W8 |
+| CON-21 | PRD-K4, PRD-W8 |
+| CON-22 | PRD-S1, PRD-W8 |
+| CON-23 | PRD-W8, PRD-S1 |
+| CON-24 | PRD-W8, PRD-S1 |
+| CON-25 | PRD-K2, PRD-W8 |
+| CON-26 | PRD-K2, PRD-W8 |
+| CON-27 | PRD-W8 |
 | DOC-01 | PRD-D1, PRD-W8 |
 | DOC-02 | none: PRD section 6.1, item 12 |
 | DOC-03 | PRD-D1, PRD-W8 |
@@ -918,9 +1000,9 @@ fragment MUST be empty, `top`, one of that file's heading anchors, or an `id` or
 
 | PRD id | Statements | Coverage |
 |---|---|---|
-| PRD-K2 | PKG-01, PKG-02, PKG-03, PKG-04, PKG-05, PKG-06, PKG-07, PKG-08, CON-09, CON-11, CON-16 | in part (as amended by the owner on 2026-11-17: the consumer's type check, CON-09, replaces the earlier third-party types check): PKG-03 holds the shape of what the build packs; CON-16 runs the consumer at the Svelte peer floor; each further `exports` subpath with its own statement; built with `svelte-package` is shown by the tarball's shape, not stated |
-| PRD-K4 | CON-02, CON-06, CON-08 | in full for what Svelte reports: server rendering without browser globals (CON-02), a re-render after a structural mismatch on the production build (CON-06), every hydration warning in development (CON-08); a text that differs between server and browser is neither warned about nor re-rendered by Svelte, so no test can see it |
-| PRD-W8 | CON-01, CON-02, CON-03, CON-04, CON-05, CON-09, CON-10, CON-11, CON-12, CON-15, CON-18, CON-19, DOC-01, DOC-03, DOC-04 | in part: the Tailwind 4 app; of the plain app, its files held to the README (DOC-03, DOC-04), its checks and the control run to come with #342; the Bootstrap 5.3 app is #343 |
+| PRD-K2 | PKG-01, PKG-02, PKG-03, PKG-04, PKG-05, PKG-06, PKG-07, PKG-08, CON-09, CON-11, CON-16, CON-25, CON-26 | in part (as amended by the owner on 2026-11-17: the consumer's type check, CON-09, replaces the earlier third-party types check): PKG-03 holds the shape of what the build packs; CON-16 runs the consumer at the Svelte peer floor; each further `exports` subpath with its own statement; built with `svelte-package` is shown by the tarball's shape, not stated |
+| PRD-K4 | CON-02, CON-06, CON-08, CON-21 | in full for what Svelte reports: server rendering without browser globals (CON-02, CON-21), a re-render after a structural mismatch on the production build (CON-06), every hydration warning in development (CON-08, the Tailwind 4 app); a text that differs between server and browser is neither warned about nor re-rendered by Svelte, so no test can see it |
+| PRD-W8 | CON-01, CON-02, CON-03, CON-04, CON-05, CON-09, CON-10, CON-11, CON-12, CON-15, CON-18, CON-19, CON-20, CON-21, CON-22, CON-23, CON-24, CON-25, CON-26, CON-27, DOC-01, DOC-03, DOC-04 | in part: the Tailwind 4 app; the plain app's files, server and types; its browser checks and the control run to come with #342; the Bootstrap 5.3 app is #343 |
 | PRD-D1 | DOC-01, DOC-03, DOC-04, CON-18, CON-19 | in part: the Tailwind lines, the two layouts, the list page and its data (the plain app's too, DOC-04), and the connection page and its route |
 | PRD-K1 | REF-01 | in part: the report of the exported types, held to the packed declarations; the default words (not exported) and the CSS section (the `--sdt-*` names and the public classes, with its canary) are not in it yet, and REF-01's "file TypeDoc does not write" row changes when they join it; runes, generics and no `any` are not stated here |
 | PRD-D2 | REF-01, REF-02, REF-03, REF-04 | in part: the reference generated from the types and held to them, every export, prop, callback, snippet and message key described, and the docs' relative links resolved; the tokens are described in the styling guide's token table (THEME-47 of `spec/table.md`), not yet in the API report, which shows them when PRD-K1's CSS section joins it |
@@ -928,10 +1010,10 @@ fragment MUST be empty, `top`, one of that file's heading anchors, or an `id` or
 | PRD-B14 | CON-14 | in part: the rest is section 14 of `spec/table.md` |
 | PRD-B20 | PKG-06, CON-15, CON-19 | in part: the rest is `spec/connection.md` |
 | PRD-L1 | PKG-04 | in part: the files' presence and text in the repository and `"license"` in `package.json` are not this file's |
-| PRD-T3 | PKG-05, CON-10, CON-13 | in part: the export (PKG-05) and the consumer's layered import (CON-10); one static, unlayered stylesheet is THEME-04 of `spec/table.md`; the import line for an application without Tailwind is held to an app with #342 |
+| PRD-T3 | PKG-05, CON-10, CON-13 | in part: the export (PKG-05) and the consumer's layered import (CON-10); one static, unlayered stylesheet is THEME-04 of `spec/table.md`; the plain app's import line runs in a browser with #342's next part |
 | PRD-B22 | CON-17 | in part: hydration of a server-rendered loading or busy table; the rest is section 2 of `spec/table.md` |
 | PRD-T11 | CON-12, CON-13 | in part: the Tailwind 4 host; the none and Bootstrap 5.3 hosts are THEME-10 and THEME-11 of `spec/table.md` |
-| PRD-S1 | CON-03, CON-04, CON-05 | in part: of the server-rendered half, the server HTML, the header and the listener; the zero-violation check of the server half: no statement yet, owner decision pending (CON-07 reserved); the client-rendered half is in `spec/site.md` (POL-01, POL-02, POL-04); the component injecting no `style`, `link` or `script` is `spec/table.md`'s FOOT-04, and its build holding no `eval`, `new Function` or string timers has no statement yet |
+| PRD-S1 | CON-03, CON-04, CON-05, CON-22, CON-23, CON-24 | in part: of the server-rendered half, the server HTML, the header and the listener, in both apps; the zero-violation check of the server half: no statement yet, owner decision pending (CON-07 reserved); the client-rendered half is in `spec/site.md` (POL-01, POL-02, POL-04); the component injecting no `style`, `link` or `script` is `spec/table.md`'s FOOT-04, and its build holding no `eval`, `new Function` or string timers has no statement yet |
 
 PRD musts touched by this file and left to later parts: PRD-K1, PRD-K2, PRD-W8, PRD-D1, PRD-D2, PRD-S1, PRD-T3, PRD-T11, PRD-D3 and PRD-B14
 (as above). PRD-W9's
