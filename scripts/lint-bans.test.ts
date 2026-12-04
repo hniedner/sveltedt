@@ -438,12 +438,12 @@ test("RND-04 and FOOT-04: every tracked component source file is linted with the
   }
 });
 
-// The site's test files and ID-03's hydration test may parse markup with DOMParser, and lose no other ban; any other
-// test file keeps that ban too
-test("RND-04: only the DOMParser ban is lifted, and only for the site's tests and ID-03's", async () => {
+// The site's test files and the hydration tests' planting helper may parse markup with DOMParser, and lose no other
+// ban; any other file keeps that ban too, the hydration tests themselves included
+test("RND-04: only the DOMParser ban is lifted, and only for the site's tests and the planting helper", async () => {
   const domParser = "DOMParser (PRD-S2)";
   const others = bansFor(TS).filter((b) => b !== domParser);
-  for (const file of ["site/server.test.ts", "src/lib/ids.test.ts"]) {
+  for (const file of ["site/server.test.ts", "test/server-html.ts"]) {
     const bans = await bansOf(file);
     assert.ok(!bans.some((b) => b.startsWith(domParser)), `${file}: DOMParser`);
     for (const ban of others)
@@ -452,7 +452,12 @@ test("RND-04: only the DOMParser ban is lifted, and only for the site's tests an
         `${file} lacks "${ban}"`,
       );
   }
-  for (const file of ["src/lib/sort.test.ts", "scripts/trace.test.ts"])
+  for (const file of [
+    "src/lib/sort.test.ts",
+    "scripts/trace.test.ts",
+    "src/lib/ids.test.ts",
+    "src/lib/local/source.test.ts",
+  ])
     assert.ok(
       (await bansOf(file)).some((b) => b.startsWith(domParser)),
       `${file} lacks the DOMParser ban`,

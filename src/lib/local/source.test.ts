@@ -8,7 +8,7 @@ import type {
   ProbeRow as Row,
 } from "../../../test/local-probe.ts";
 import { useConsoleErrors } from "../../../test/console-spy.ts";
-import { serverBody } from "../../../test/server-html.ts";
+import { plant, serverBody } from "../../../test/server-html.ts";
 import type { DataTableQuery } from "../types.ts";
 
 // The examples of spec/local.md, section 7: R, the map and the locale 'en' are the probe's
@@ -155,12 +155,7 @@ describe("LOCAL-34", () => {
         options: { query },
       });
       const target = document.body.appendChild(document.createElement("div"));
-      target.append(
-        ...new DOMParser().parseFromString(
-          `<!doctype html><body>${body}`,
-          "text/html",
-        ).body.childNodes,
-      );
+      plant(target, body);
       const shown = (): unknown =>
         answered
           ? [ids(target), line(target)]

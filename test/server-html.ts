@@ -30,3 +30,14 @@ export async function serverBody(
     await server.close();
   }
 }
+
+// Puts a server body into `target` as a browser gets the page: parsed inside a body, so that its leading comment, one of
+// Svelte's hydration marks, lands in the body and not before it. The one file that may parse markup (PRD-S2 keeps raw
+// HTML out of what a consumer runs; no file under test/ is published).
+export function plant(target: HTMLElement, body: string): void {
+  const page = new DOMParser().parseFromString(
+    `<!doctype html><body>${body}`,
+    "text/html",
+  );
+  target.append(...page.body.childNodes);
+}
