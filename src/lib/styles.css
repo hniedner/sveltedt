@@ -197,6 +197,8 @@
   background-color: var(--sdt-dialog-background, Canvas);
   border: 1px solid var(--sdt-control-border, CanvasText);
   border-radius: 0.25rem;
+  /* Inside the header cell: a column's align is its data's, not the dialog's (THEME-26) */
+  text-align: start;
 }
 
 /* Where the browser anchors a popover to the button that opens it, the dialog opens under its button; above it where

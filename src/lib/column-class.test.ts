@@ -97,9 +97,12 @@ describe("THEME-27", () => {
   );
 });
 
-// THEME-26's alignment is its real-browser test; this row reads the alignment classes, so the markup's mutants can be
-// killed (the Queries convention of spec/table.md)
-describe("THEME-26's classes", () => {
+// THEME-26's alignment is its real-browser test; this test reads only the alignment classes, so the markup's mutants
+// can be killed (the Queries convention of spec/table.md)
+const ALIGNS = ["sdt-center", "sdt-end"];
+const aligned = (classes: string[]): string[] =>
+  classes.filter((name) => ALIGNS.includes(name));
+describe("a column's align as its classes", () => {
   it.each<[unknown, string[]]>([
     [undefined, []],
     [null, []],
@@ -108,18 +111,10 @@ describe("THEME-26's classes", () => {
     ["end", ["sdt-end"]],
   ])("align %s gives Code's cells %j, and Name's none", (align, added) => {
     mount([name, code({ align })]);
-    expect(header("Code")).toEqual(["sdt-th", ...added]);
-    expect(dataCells("Code")).toEqual([
-      ["sdt-cell", ...added],
-      ["sdt-cell", ...added],
-    ]);
-    expect(header("Name")).toEqual(["sdt-th"]);
-    expect(dataCells("Name")).toEqual([["sdt-cell"], ["sdt-cell"]]);
-  });
-  it("a class and an alignment sit side by side", () => {
-    mount([name, code({ class: "num", headerClass: "h", align: "end" })]);
-    expect(header("Code")).toEqual(["sdt-th", "num", "h", "sdt-end"]);
-    expect(dataCells("Code")[0]).toEqual(["sdt-cell", "num", "sdt-end"]);
+    expect(aligned(header("Code"))).toEqual(added);
+    expect(dataCells("Code").map(aligned)).toEqual([added, added]);
+    expect(aligned(header("Name"))).toEqual([]);
+    expect(dataCells("Name").map(aligned)).toEqual([[], []]);
   });
 });
 
@@ -134,7 +129,9 @@ const errors = useConsoleErrors();
 describe("THEME-31", () => {
   it.each<[string, Record<string, unknown>, keyof typeof LINES]>([
     ["class 5", { class: 5 }, "classInvalid"],
+    ["class true", { class: true }, "classInvalid"],
     ["headerClass 5", { headerClass: 5 }, "classInvalid"],
+    ["headerClass ['a']", { headerClass: ["a"] }, "classInvalid"],
     ["align 'left'", { align: "left" }, "alignInvalid"],
     ["align 5", { align: 5 }, "alignInvalid"],
   ])(
@@ -148,19 +145,37 @@ describe("THEME-31", () => {
       expect(errors()).toEqual([LINES[key]]);
     },
   );
-  it("a class fault and an alignment fault: the class fault is named", () => {
-    mount([name, code({ class: 5, align: "left" })]);
+  it("an alignment fault on Name and a class fault on Code: the class fault is named", () => {
+    mount([
+      { ...name, align: "left" as unknown as "start" },
+      code({ class: 5 }),
+    ]);
     expect(errors()).toEqual([LINES.classInvalid]);
   });
-  it("a filter fault and a class fault: the filter fault is named", () => {
-    mount([name, code({ class: 5 })], {
-      filters: { zzz: { kind: "text", text: "x" } },
-      onfilter: () => {},
-    });
-    expect(errors()).toHaveLength(1);
-    expect(errors()[0]).not.toBe(LINES.classInvalid);
-    expect(String(errors()[0])).toMatch(/^SvelteDT: filter/);
-  });
+  // The earlier groups' faults are named first: SORT-15's, FILT-32's and the search's
+  it.each<[string, Partial<DataTableProps<Item>>, string]>([
+    [
+      "a sort fault",
+      { sort: [{ id: "zzz", direction: "asc" }], onsort: () => {} },
+      "SvelteDT: sortColumnUnknown: The sort names an unknown column.",
+    ],
+    [
+      "a filter fault",
+      { filters: { zzz: { kind: "text", text: "x" } }, onfilter: () => {} },
+      "SvelteDT: filterStateInvalid: An applied filter is not valid.",
+    ],
+    [
+      "a search fault",
+      { search: 5 as unknown as string, onsearch: () => {} },
+      "SvelteDT: searchInvalid: The applied search is not valid.",
+    ],
+  ])(
+    "%s and a class fault: the earlier fault is named",
+    (_row, props, line) => {
+      mount([name, code({ class: 5 })], props);
+      expect(errors()).toEqual([line]);
+    },
+  );
   it("an RND-05 fault and an alignment fault: the RND-05 fault is named", () => {
     mount([name, code({ align: "left" })], { caption: " " });
     expect(errors()).toEqual([

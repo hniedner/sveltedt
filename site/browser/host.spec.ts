@@ -96,6 +96,20 @@ test.describe("THEME-26", () => {
       expect(await alignOf(page, "Code")).toEqual(Array(3).fill(expected));
       expect(await alignOf(page, "Name")).toEqual(Array(3).fill("start"));
     });
+  for (const align of ["center", "end"])
+    test(`Code's align ${align}: its open filter dialog aligns start`, async ({
+      page,
+    }) => {
+      await page.goto(`/host-none.html?align=${align}`);
+      await page
+        .getByRole("button", { name: "Filter Code", exact: true })
+        .click();
+      const dialog = page.getByRole("dialog");
+      await expect(dialog).toBeVisible();
+      expect(
+        await dialog.evaluate((element) => getComputedStyle(element).textAlign),
+      ).toBe("start");
+    });
 });
 
 // The list page takes the stylesheet through the package's export, as a consumer's application does, beside its own

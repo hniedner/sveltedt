@@ -5274,7 +5274,10 @@ and the replacement of a row by a new object, and an unchanged row MUST keep its
   | `'center'` | `center` | `start` |
   | `'end'` | `end` | `start` |
 
+  With `'center'` or `'end'` and a text filter on Code, Code's filter dialog, open, computes `start`: it sits inside the
+  header cell and aligns its fields and words as every dialog does.
 - Reason: DataTables' `dt-left`, `dt-center` and `dt-right`; logical values turn with right-to-left (PRD-T14, PRD-I3).
+  The alignment is the column's data's, not its controls'.
 - Layer: real browser (Chromium, Firefox, WebKit), since the computed style comes from the package's stylesheet.
 - Traces: PRD-T14.
 

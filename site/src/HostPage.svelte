@@ -11,7 +11,7 @@
   // outside it (THEME-11). The controls' statements (THEME-51, SORT-25, PAGE-36) add: ?controls, both columns sortable
   // and filtered, with "Reset table" and the search field; ?failed, "Try again"; ?loading, loading with `oncancel`;
   // ?pager, a Pagination beside the table. THEME-26 adds ?align=<value>: the columns Name and Code, Code's align the
-  // value ("absent" leaves it out; "null" and "undefined" give those values)
+  // value ("absent" leaves it out; "null" and "undefined" give those values), and a text filter on Code
   interface Item {
     id: string;
     name: string;
@@ -47,7 +47,7 @@
         name: { kind: "categorical", selected: ["a"] },
       }
     : null;
-  const ifControls = controls ? nothing : undefined;
+  const ifControls = controls || params.has("align") ? nothing : undefined;
   const status: DataTableProps<Item>["status"] = params.has("failed")
     ? "failed"
     : params.has("loading")
@@ -64,7 +64,8 @@
     id: "code",
     label: "Code",
     value: getRowId,
-    ...(GIVEN[align ?? ""] ?? { align }),
+    filter: { kind: "text" },
+    ...(Object.hasOwn(GIVEN, align ?? "") ? GIVEN[align ?? ""] : { align }),
   } as DataTableColumn<Item>;
 </script>
 
