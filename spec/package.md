@@ -21,6 +21,8 @@
   CON-18 and DOC-01 state the README quick start: the list page it shows sorts and pages, and its blocks equal the
   consumer project's files (PRD-D1, in part).
   DOC-02 states the README section "What 0.1.0 does not do yet" against the PRD's musts (PRD section 6.1, item 12).
+  DOC-03 and DOC-04 hold the README's import line for an application without Tailwind, and its list page and list, to
+  the plain app's files (PRD-D1, PRD-W8, in part).
   REF-01 to REF-03 state the API reference generated from the packed declarations and its descriptions, and REF-04
   the docs' links (PRD-D2, in part); REF-01 is also PRD-K1's report of the exports.
 
@@ -51,8 +53,12 @@
 - **The list page** is the consumer's page at `/`. It renders a `DataTable` with the caption "Orders" and the same
   fixed list of 20 rows, in the same order until a sort, as the site's list page (LIST-01, LIST-02 of `spec/site.md`),
   and sorts and pages them (CON-18).
-- **Hydrated.** The consumer's root layout adds the attribute `data-hydrated` to `body` once it has mounted in the
-  browser; a page is hydrated when `body` has that attribute.
+- **Hydrated.** A page is hydrated when SvelteKit's route announcer, `#svelte-announcer`, which only the browser renders
+  once the app has started, is in the document.
+- **The consumer project** is a pnpm workspace in `consumer/` with one lockfile: its root is the Tailwind 4 app, and its
+  one member, `consumer/plain/`, is the plain app, which has no Tailwind (the host "none" of PRD-T11) and has its own
+  manifest, configuration, page shell, listener, root layout and list page. "The consumer" in CON-01 to CON-19 is the
+  Tailwind 4 app.
 - **Data.** Example data is synthetic.
 - **Ids.** A statement keeps its id while its meaning stays. A new behaviour takes the next free number in its group.
   A requirement id from `docs/PRD.md` is written `PRD-K2`. CON-07 is reserved for the server-rendered zero-violation
@@ -717,6 +723,38 @@ whose section has a `- **Priority:**` line of must, should or later.
 - Layer: static check (the canary rows are its planted canaries; a missing document stops the test with an error).
 - Traces: PRD section 6.1, item 12 (no PRD requirement states the list).
 
+**DOC-03** As DOC-01, for the plain app's file: README.md and docs/styling.md MUST each hold
+`consumer/plain/src/routes/+layout.svelte` as the block after its marker.
+- Examples: DOC-01's rules and canary rows, with the table:
+
+  | Document | File |
+  |---|---|
+  | `README.md` | `consumer/plain/src/routes/+layout.svelte` |
+  | `docs/styling.md` | `consumer/plain/src/routes/+layout.svelte` |
+
+  DOC-01's and DOC-03's tables are read in one pass: a marker that neither lists for its document is a finding. Break
+  that turns it red: one character changed in the README's block of that file.
+- Reason: PRD-D1 holds the import line for an application without Tailwind to the plain app's files, so the line the
+  README gives is the one the plain app holds.
+- Layer: static check, as DOC-01.
+- Traces: PRD-D1, PRD-W8.
+
+**DOC-04** Each of the plain app's list page and list MUST equal the Tailwind 4 app's file that the README's quick
+start shows.
+- Examples:
+
+  | Plain app file | Equals |
+  |---|---|
+  | `consumer/plain/src/routes/+page.svelte` | `consumer/src/routes/+page.svelte` (a README block of DOC-01) |
+  | `consumer/plain/src/lib/orders.ts` | `consumer/src/lib/orders.ts` (likewise) |
+  | a planted pair whose first file has one character changed, or one of whose files is missing | finding, naming the pair or the missing file |
+
+  Break that turns it red: one character changed in the plain app's list page.
+- Reason: PRD-W8 makes the README quick start equal the plain app's files; with DOC-01 this holds the README's list page
+  and list to the plain app's too, so the code a reader copies is the plain app's, which has no Tailwind.
+- Layer: static check.
+- Traces: PRD-D1, PRD-W8.
+
 ## 4. The API reference (REF)
 
 **REF-01** The files under `docs/api/` MUST equal, byte for byte and file for file, the Markdown that TypeDoc with
@@ -870,6 +908,8 @@ fragment MUST be empty, `top`, one of that file's heading anchors, or an `id` or
 | CON-19 | PRD-D1, PRD-B20, PRD-W8 |
 | DOC-01 | PRD-D1, PRD-W8 |
 | DOC-02 | none: PRD section 6.1, item 12 |
+| DOC-03 | PRD-D1, PRD-W8 |
+| DOC-04 | PRD-D1, PRD-W8 |
 | REF-01 | PRD-D2, PRD-K1 |
 | REF-02 | PRD-D2 |
 | REF-03 | PRD-D2 |
@@ -881,8 +921,8 @@ fragment MUST be empty, `top`, one of that file's heading anchors, or an `id` or
 |---|---|---|
 | PRD-K2 | PKG-01, PKG-02, PKG-03, PKG-04, PKG-05, PKG-06, PKG-07, PKG-08, CON-09, CON-11, CON-16 | in part (as amended by the owner on 2026-11-17: the consumer's type check, CON-09, replaces the earlier third-party types check): PKG-03 holds the shape of what the build packs; CON-16 runs the consumer at the Svelte peer floor; each further `exports` subpath with its own statement; built with `svelte-package` is shown by the tarball's shape, not stated |
 | PRD-K4 | CON-02, CON-06, CON-08 | in full for what Svelte reports: server rendering without browser globals (CON-02), a re-render after a structural mismatch on the production build (CON-06), every hydration warning in development (CON-08); a text that differs between server and browser is neither warned about nor re-rendered by Svelte, so no test can see it |
-| PRD-W8 | CON-01, CON-02, CON-03, CON-04, CON-05, CON-09, CON-10, CON-11, CON-12, CON-15, CON-18, CON-19, DOC-01 | in part: the Tailwind 4 app only; the plain and Bootstrap 5.3 apps and the control run are #342 and #343 |
-| PRD-D1 | DOC-01, CON-18, CON-19 | in part: the Tailwind lines, the layout, the list page and its data, and the connection page and its route; the plain import line is held to the plain app's files with #342 |
+| PRD-W8 | CON-01, CON-02, CON-03, CON-04, CON-05, CON-09, CON-10, CON-11, CON-12, CON-15, CON-18, CON-19, DOC-01, DOC-03, DOC-04 | in part: the Tailwind 4 app; of the plain app, its files held to the README (DOC-03, DOC-04), its checks and the control run to come with #342; the Bootstrap 5.3 app is #343 |
+| PRD-D1 | DOC-01, DOC-03, DOC-04, CON-18, CON-19 | in part: the Tailwind lines, the two layouts, the list page and its data (the plain app's too, DOC-04), and the connection page and its route |
 | PRD-K1 | REF-01 | in part: the report of the exported types, held to the packed declarations; the default words (not exported) and the CSS section (the `--sdt-*` names and the public classes, with its canary) are not in it yet, and REF-01's "file TypeDoc does not write" row changes when they join it; runes, generics and no `any` are not stated here |
 | PRD-D2 | REF-01, REF-02, REF-03, REF-04 | in part: the reference generated from the types and held to them, every export, prop, callback, snippet and message key described, and the docs' relative links resolved; the tokens are described in the styling guide's token table (THEME-47 of `spec/table.md`), not yet in the API report, which shows them when PRD-K1's CSS section joins it |
 | PRD-D3 | CON-14 | in part: the development warning is absent from a production build; the warning itself is STK-10 of `spec/table.md` |

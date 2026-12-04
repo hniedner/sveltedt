@@ -5,10 +5,20 @@ each has a fallback.
 
 ## Import
 
-In an application without Tailwind, import the stylesheet once, for example in the root layout:
+In an application without Tailwind, import the stylesheet once, for example in the root layout,
+`src/routes/+layout.svelte`:
 
-```js
-import "@coding_doc/sveltedt/styles.css";
+<!-- quick start: consumer/plain/src/routes/+layout.svelte -->
+
+```svelte
+<script lang="ts">
+  import type { Snippet } from "svelte";
+  import "@coding_doc/sveltedt/styles.css";
+
+  let { children }: { children: Snippet } = $props();
+</script>
+
+{@render children()}
 ```
 
 Import it after any framework or reset and before your own rules: a single-class rule of yours then ties with the
