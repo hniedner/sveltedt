@@ -68,6 +68,9 @@
   `@coding_doc/sveltedt`, in the user scope of the npm account `coding_doc`, which publishes it (#364). With it, from
   #364's security review and for the owner's reading of the diff: PRD-S7 step (1) turns on "disallow tokens" on the
   new package right after its hand publish, instead of at step (5), and closes the old package to token publishing.
+  Amended by the owner on 2026-12-04 (his choice "Ship 0.2.0 now"): 0.2.0, released that day, carries a column's
+  `class`, `headerClass` and `align` (PRD-T14 in part); the local data source (PRD-B21) moves from 0.2 to 0.3 (section
+  6.1's order of minors).
   Order: PRD (approved) -> spec -> plan -> tests -> code. Order of work (owner): first perfect SvelteDT with its test
   site, only then move on; the first app starts on 1.0.
 - **Date:** 2026-11-17.
@@ -1732,9 +1735,10 @@ The first app starts on 1.0; production use by it is not a criterion.
 13. Published by the release workflow with provenance (PRD-S7).
 14. The owner's acceptance of the release preview (PRD-S7).
 
-After 0.1.0, one feature group per 0.x minor: the local data source (0.2), then the column chooser, reorder and
-resize, then selection and child rows, then the sticky layout, then the performance and memory budgets, the
-four-backend recordings and the full migration guide. Section 6 stays the bar for 1.0.
+After 0.1.0, one feature group per 0.x minor: a column's classes and alignment (0.2, released 2026-12-04), the
+local data source (0.3), then the column chooser, reorder and resize, then selection and child rows, then the sticky
+layout, then the performance and memory budgets, the four-backend recordings and the full migration guide. Section 6
+stays the bar for 1.0.
 
 For A5 in 0.1.0: if the CI-driven screen-reader runs of #179 and #180 are not reliable by then, 0.1.0 ships with the
 statement "verified by automated checks in Chromium, Firefox and WebKit; screen-reader runs not yet done".
