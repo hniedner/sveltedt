@@ -4,6 +4,8 @@ import type {
   DataTableSortEntry,
   DataTableStatus,
 } from "../types.ts";
+import { nextQuery } from "../intents.js";
+import type { QueryIntent } from "../intents.ts";
 import { readAnswer } from "./answer.js";
 import type { Answer } from "./answer.ts";
 import { buildRequest, servedIndex, toParams } from "./request.js";
@@ -116,54 +118,33 @@ export function createConnection<Row = unknown>(
       fail(thrown);
     }
   }
-  function onpage(next: number): void {
-    offset = next;
+  // Applies an intent's rule to the query held here (the rules are shared with the other helpers) and sends it
+  function apply(intent: QueryIntent): void {
+    ({ sort, filters, search, offset, limit } = nextQuery(
+      { sort, filters, search, offset, limit },
+      intent,
+    ));
     load();
   }
+  const onpage = (next: number): void => apply({ kind: "page", offset: next });
   function onsort(next: DataTableSortEntry[]): void {
     const refused = refusal(next);
     if (refused !== undefined) return options.onerror(refused);
-    sort = next;
-    offset = 0;
-    load();
+    apply({ kind: "sort", sort: next });
   }
   function onfilter(change: { id: string; state: DataTableFilterState }): void {
     const refused = refusal([], [change.id]);
     if (refused !== undefined) return options.onerror(refused);
-    filters = { ...filters, [change.id]: change.state };
-    offset = 0;
-    load();
+    apply({ kind: "filter", ...change });
   }
-  function onclearfilter(change: { id: string }): void {
-    filters = Object.fromEntries(
-      Object.entries(filters).filter(([id]) => id !== change.id),
-    );
-    offset = 0;
-    load();
-  }
-  function onclearfilters(): void {
-    filters = {};
-    offset = 0;
-    load();
-  }
-  function onsearch(text: string): void {
-    search = text;
-    offset = 0;
-    load();
-  }
+  const onclearfilter = (change: { id: string }): void =>
+    apply({ kind: "clearfilter", id: change.id });
+  const onclearfilters = (): void => apply({ kind: "clearfilters" });
+  const onsearch = (text: string): void =>
+    apply({ kind: "search", search: text });
   // Restores the initial sort and clears the filters and the search; the page size is kept (CONN-14)
-  function onreset(): void {
-    sort = initialSort;
-    filters = {};
-    search = "";
-    offset = 0;
-    load();
-  }
-  function onsize(size: number): void {
-    offset -= offset % size;
-    limit = size;
-    load();
-  }
+  const onreset = (): void => apply({ kind: "reset", sort: initialSort });
+  const onsize = (size: number): void => apply({ kind: "size", limit: size });
   // Ends the running request, whose outcome is then dropped as aborted: with an answer on screen the query returns to
   // the one that answer was asked with and no request is sent (CONN-33); with none, the load stops and keeps the query
   // (CONN-34). With nothing running it does nothing (CONN-36).

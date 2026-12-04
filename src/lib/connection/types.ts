@@ -1,6 +1,7 @@
 import type {
   DataTableFilterState,
   DataTableProps,
+  DataTableQueryProps,
   DataTableSortEntry,
   PaginationProps,
   SortDirection,
@@ -178,33 +179,12 @@ export interface Connection<Row> {
    * The props of `DataTable` the helper holds: pass each to the table's prop of the same name, beside the
    * application's own (columns, caption and the rest).
    */
-  readonly table: Readonly<
-    Required<
-      Pick<
-        DataTableProps<Row>,
-        | "rows"
-        | "status"
-        | "busy"
-        | "onfilter"
-        | "onclearfilter"
-        | "onclearfilters"
-        | "onsearch"
-        | "onreset"
-        | "oncancel"
-        | "onretry"
+  readonly table: DataTableQueryProps<Row> &
+    Readonly<
+      Required<
+        Pick<DataTableProps<Row>, "status" | "busy" | "oncancel" | "onretry">
       >
-    >
-  > & {
-    // Written out, not picked: the prop's `null` is not a value the helper produces
-    /** The applied order, the lead first. */
-    readonly sort: readonly DataTableSortEntry[];
-    /** Sends the next order. */
-    readonly onsort: NonNullable<DataTableProps<Row>["onsort"]>;
-    /** The applied filters, by column id. */
-    readonly filters: Readonly<Record<string, DataTableFilterState>>;
-    /** The applied global search text. */
-    readonly search: string;
-  };
+    >;
   /** The props of `Pagination` once an answer is mapped; `undefined` before the first answer. */
   readonly pager:
     | Readonly<
