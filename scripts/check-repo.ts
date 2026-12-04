@@ -33,6 +33,7 @@ import {
 } from "./gate-step.ts";
 import type { Result } from "./gate-step.ts";
 import { check as diffCoverage } from "./diff-coverage.ts";
+import { privateTemp, reportLitter } from "./no-litter.ts";
 import { check as trace, judgeResults, readMarkers } from "./trace.ts";
 import type { Ran } from "./trace.ts";
 
@@ -658,9 +659,11 @@ const CHECKS: Record<
   browser,
 };
 
+let verdict = ""; // the last verdict line printed, printed again after a failed run's litter
 function report(name: string, r: Result): number {
   for (const d of r.details) console.log(`  ${d}`);
-  console.log(`${WORD[r.code]} ${name}: ${r.summary}`);
+  verdict = `${WORD[r.code]} ${name}: ${r.summary}`;
+  console.log(verdict);
   return r.code === NA ? PASS : r.code;
 }
 
@@ -711,11 +714,22 @@ async function main(argv: string[]): Promise<number> {
   );
 }
 
+// Every step runs in a temp folder of its own, judged after the last (#370): a step that passed but left an entry
+// there makes the run a finding; a run that already failed keeps its code and its verdict as the last line, the
+// entries named above it (a Ctrl-C of the run itself skips the judge and leaves its sdt- folder)
+const litter = privateTemp("check-repo");
 try {
   process.exitCode = await main(process.argv.slice(2));
 } catch (e) {
-  console.log(
-    `USAGE check-repo: crashed: ${(e as Error | undefined)?.stack ?? String(e)}`,
-  );
+  verdict = `USAGE check-repo: crashed: ${(e as Error | undefined)?.stack ?? String(e)}`;
+  console.log(verdict);
   process.exitCode = USAGE;
+} finally {
+  const r = litter();
+  if (process.exitCode === PASS) process.exitCode = reportLitter(r);
+  else if (r.code !== PASS) {
+    for (const d of r.details) console.log(`  ${d}`);
+    console.log(`  litter: ${r.summary}`);
+    console.log(verdict); // the run's own verdict stays the last line
+  }
 }

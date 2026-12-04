@@ -456,10 +456,15 @@ test("a root that cannot be prepared is could not check, whatever consumer files
 // `pack` for real: the failing steps and the missing package are reached without a registry
 function bare(fakeVite: boolean): {
   root: string;
+  out: string;
   env: (fail?: string) => void;
 } {
   const root = mkdtempSync(join(tmpdir(), "consumer-prep-"));
-  after(() => rmSync(root, { recursive: true, force: true }));
+  const out = mkdtempSync(join(tmpdir(), "consumer-prep-out-")); // prepare() packs and copies into it
+  after(() => {
+    rmSync(root, { recursive: true, force: true });
+    rmSync(out, { recursive: true, force: true });
+  });
   const real = join(HERE, "..");
   for (const f of [
     "src",
@@ -493,6 +498,7 @@ function bare(fakeVite: boolean): {
   spawnSync("git", ["add", "-f", "consumer"], { cwd: root });
   return {
     root,
+    out,
     env: (fail = "none") => {
       process.env.PNPM_BIN = pnpm;
       process.env.FAIL_STEP = fail;
@@ -501,13 +507,10 @@ function bare(fakeVite: boolean): {
 }
 for (const step of ["install", "add"])
   test(`prepare: a failing pnpm ${step} is could not check and stops the preparation`, () => {
-    const { root, env } = bare(true);
+    const { root, out, env } = bare(true);
     env(step);
     try {
-      const r = prepare(
-        root,
-        mkdtempSync(join(tmpdir(), "consumer-prep-out-")),
-      );
+      const r = prepare(root, out);
       assert.ok(isResult(r), "the preparation went on after a failed step");
       assert.equal(r.code, 3);
       assert.match(
@@ -520,7 +523,7 @@ for (const step of ["install", "add"])
     }
   });
 test("prepare: a failing build is could not check without the registry hint", () => {
-  const { root, env } = bare(true);
+  const { root, out, env } = bare(true);
   writeFileSync(
     join(root, "consumer", "node_modules", ".bin", "vite"),
     "#!/bin/sh\nexit 1\n",
@@ -528,7 +531,7 @@ test("prepare: a failing build is could not check without the registry hint", ()
   spawnSync("git", ["add", "-f", "consumer"], { cwd: root });
   env();
   try {
-    const r = prepare(root, mkdtempSync(join(tmpdir(), "consumer-prep-out-")));
+    const r = prepare(root, out);
     assert.ok(isResult(r), "the preparation went on after a failed build");
     assert.match(r.summary, /^vite build exited 1 in the consumer copy$/);
   } finally {
@@ -537,10 +540,10 @@ test("prepare: a failing build is could not check without the registry hint", ()
   }
 });
 test("prepare: a copy that holds no installed package is could not check", () => {
-  const { root, env } = bare(true);
+  const { root, out, env } = bare(true);
   env();
   try {
-    const r = prepare(root, mkdtempSync(join(tmpdir(), "consumer-prep-out-")));
+    const r = prepare(root, out);
     assert.ok(
       isResult(r),
       "the preparation passed without an installed package",
