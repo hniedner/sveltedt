@@ -52,6 +52,18 @@
     query: { limit: 10 },
   });
   const getRowId = ({ row }: { row: Item }): string => row.id;
+  // Classes from the item, as Tailwind utilities from the page's own source (LPAGE-06): an item with no region marks
+  // its row, an amount of 250 or more its Amount cell
+  const rowClass = ({ row }: { row: Item }): string | undefined =>
+    row.region === "" ? "bg-amber-100" : undefined;
+  const cellClass = ({
+    row,
+    column,
+  }: {
+    row: Item;
+    column: DataTableColumn<Item>;
+  }): string | undefined =>
+    column.id === "amount" && row.amount >= 250 ? "font-bold" : undefined;
 </script>
 
 <main>
@@ -60,6 +72,8 @@
     rows={source.table.rows}
     {columns}
     {getRowId}
+    {rowClass}
+    {cellClass}
     caption="Items"
     regionLabel="Items table"
     status={source.table.status}

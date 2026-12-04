@@ -81,13 +81,15 @@ test("CPAGE-02: pressing a page of the pager loads that page with one more route
 });
 
 // @spec("CPAGE-03")
-test("CPAGE-03: the connection page raises no violation once its first page of rows is shown", async ({
+test("CPAGE-03: the connection page raises no violation once its first page of rows is shown, and has no axe violation", async ({
   page,
-}) => {
+}, testInfo) => {
   await open(page, "/connection.html");
   await expect(rowsOf(page)).toHaveCount(10);
   const list = await listOf(page);
   expect(list, `violations: ${JSON.stringify(list)}`).toEqual([]);
+  const results = await axeClean(page, testInfo);
+  expect(results.violations.map((v) => `${v.id} (${v.impact})`)).toEqual([]);
 });
 
 // @spec("CPAGE-04")

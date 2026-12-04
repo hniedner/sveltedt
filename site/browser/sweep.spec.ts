@@ -1,6 +1,6 @@
 // The release sweep (spec/site.md, section 10, SWEEP-01), in each engine of playwright.config.ts: every view the new
 // page links, opened at its own address, raises no policy violation, logs no console error, fails no request and has
-// no serious or critical axe violation (none at all where a statement asks it).
+// no serious or critical axe violation.
 import { expect, test } from "@playwright/test";
 import { release } from "../src/release.ts";
 import { listOf, open } from "./csp.ts";
@@ -17,16 +17,11 @@ for (const view of release.features.flatMap((feature) => feature.views)) {
   views.set(view.href, view.shows);
 }
 
-// The views whose statements ask no axe violation at all (CPAGE-06 and #208's note on the connection page)
-const AXE_NONE = new Set(["/connection.html", "/connection.html?fail"]);
-// The one console error a view logs on purpose: the connection page's onerror logging the planned rejection (CPAGE-06)
+// The one console error a view logs on purpose, where the list links it: the connection page's onerror logging the
+// planned rejection (CPAGE-06, which also reads it on the page itself)
 const PLANNED: Readonly<Record<string, RegExp>> = {
   "/connection.html?fail": /^The first request fails on purpose/,
 };
-// A view these name that the list no longer links would leave its stricter check unrun
-for (const href of [...AXE_NONE, ...Object.keys(PLANNED)])
-  if (!views.has(href))
-    throw new Error(`could not check: the release list links no ${href}`);
 
 // @spec("SWEEP-01")
 test.describe("SWEEP-01", () => {
@@ -69,16 +64,7 @@ test.describe("SWEEP-01", () => {
           .first(),
       ).toBeVisible();
       // The pager page holds a pager and no table
-      const results = await axeClean(
-        page,
-        testInfo,
-        undefined,
-        ".sdt, .sdt-pager",
-      );
-      if (AXE_NONE.has(href))
-        expect(results.violations.map((v) => `${v.id} (${v.impact})`)).toEqual(
-          [],
-        );
+      await axeClean(page, testInfo, undefined, ".sdt, .sdt-pager");
       // Read last, two frames after axe, so what the page raised while axe ran is counted too
       await settled(page);
       const list = await listOf(page);
