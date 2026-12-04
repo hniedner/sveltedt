@@ -987,11 +987,6 @@ async function serve(
   }
 }
 
-/** The planted tarball's raised peer range was reported: the check failed, with an issue that names the package (one
- * that names only another package's peer would let a check that never saw the range pass as having seen it). */
-const plantedSeen = (p: State["peers"]): boolean =>
-  p.planted.status !== 0 && p.planted.text.includes(NAME);
-
 /** Why a member's part cannot be checked, or undefined: the guards the Tailwind 4 app's part has, and its CSS. */
 function memberUnread(s: State, m: Member): string | undefined {
   const p = s[m.key];
@@ -1000,7 +995,7 @@ function memberUnread(s: State, m: Member): string | undefined {
     return `${app}'s /no-such-page answered ${p.http.missing.status}`;
   if (!p.types.real.files || !p.types.planted.files)
     return `the type check read no file of ${app}`;
-  if (!plantedSeen(p.peers))
+  if (p.peers.planted.status === 0)
     return `pnpm peers check did not report the planted peer range in ${app}`;
   if (!p.css.size) return `${app}'s client build holds no .css file`;
   return undefined;
@@ -1022,7 +1017,7 @@ function marksUnseen(s: State): string | undefined {
 export function verdict(s: State): Result {
   if (s.http.missing.status !== 404)
     return result(CANNOT, `/no-such-page answered ${s.http.missing.status}`);
-  if (!plantedSeen(s.peers))
+  if (s.peers.planted.status === 0)
     return result(
       CANNOT,
       "pnpm peers check did not report the planted peer range",

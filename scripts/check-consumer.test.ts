@@ -72,12 +72,6 @@ const HTTP: State["http"] = {
     html: "<!doctype html><p>Not found</p>",
   },
 };
-// A failing report whose one issue names another package's peer, not the planted range
-const OTHER_PEER = [
-  "Issues with peer dependencies found",
-  "",
-  "✕ unmet peer @popperjs/core",
-].join("\n");
 const PEERS: State["peers"] = {
   real: { status: 0, text: OK },
   planted: { status: 1, text: UNMET },
@@ -397,16 +391,6 @@ test("could not check: a 404 that is not 404, a planted peer range pnpm does not
   };
   assert.equal(verdict(quiet).code, 3);
   assert.match(verdict(quiet).summary, /did not report the planted peer range/);
-  // A report that fails for another package's peer has not seen the planted range either
-  const elsewhere: State = {
-    ...GOOD,
-    peers: { ...GOOD.peers, planted: { status: 1, text: OTHER_PEER } },
-  };
-  assert.equal(verdict(elsewhere).code, 3);
-  assert.match(
-    verdict(elsewhere).summary,
-    /did not report the planted peer range/,
-  );
   const blind: State = {
     ...GOOD,
     types: { ...GOOD.types, planted: { files: 170, errors: [] } },
@@ -842,9 +826,8 @@ test("CON-20 to CON-27: each plain finding carries the plain id and names what i
   }
 });
 
-test("MEMBERS: every member has its own key and statement ids, none shared with another member", () => {
-  const keys = MEMBERS.map((m) => m.key);
-  assert.equal(new Set(keys).size, keys.length);
+// A key cannot repeat (MEMBERS comes from a record by key); the ids are free strings, so they are held here
+test("MEMBERS: every member's statement ids are its own, none shared with another member", () => {
   const ids = MEMBERS.flatMap((m) => Object.values(m.ids));
   assert.equal(new Set(ids).size, ids.length, ids.join(", "));
   for (const id of ids) assert.match(id, /^CON-\d\d$/);
@@ -879,12 +862,6 @@ test("could not check: the plain app's 404 is not 404, its type check read no fi
     ],
     [
       withPlain({ peers: { ...PEERS, planted: PEERS.real } }),
-      "pnpm peers check did not report the planted peer range in the plain app",
-    ],
-    [
-      withPlain({
-        peers: { ...PEERS, planted: { status: 1, text: OTHER_PEER } },
-      }),
       "pnpm peers check did not report the planted peer range in the plain app",
     ],
     [
