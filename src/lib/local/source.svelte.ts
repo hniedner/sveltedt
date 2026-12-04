@@ -18,7 +18,8 @@ export interface LocalSourceOptions<Row> {
    * page updates, whenever what it reads changes; a new list is computed again, the same list is not. A list changed
    * in place is not seen: give a new list. The rows are kept as given, never made reactive. Rows that arrive later
    * (a fetch) start as an empty list, which the table shows as an empty, ready table: pass `DataTable` the `status`
-   * `'loading'` until they arrive.
+   * `'loading'` until they arrive. It must only read: setting state in it throws Svelte's `state_unsafe_mutation`,
+   * which the source reports as a failure to read the rows.
    */
   readonly rows: () => readonly Row[];
   /** The column map, as `createLocalQuery`'s; read once, at creation. */
@@ -31,7 +32,9 @@ export interface LocalSourceOptions<Row> {
    * Called once for each failure: a query the rows cannot answer (an unknown column id, a value a sort cannot order,
    * a bad query or locale), new rows that fail, a `rows` function that throws. Not given: the failure goes to
    * `console.error`. `table.status` is `'failed'` before the call when the failure leaves no page. A failure at
-   * creation is reported before `createLocalSource` returns. Stated limit: it must not throw.
+   * creation is reported before `createLocalSource` returns. Stated limit: it must not throw. Optional, unlike the
+   * connection helper's: every failure here is the rows' or the query's, the same at each try, and the table shows it,
+   * while the helper's failures come from a network and a server the application must hear about.
    */
   readonly onerror?: (error: unknown) => void;
 }
@@ -47,7 +50,10 @@ export interface LocalSource<Row> {
     /** A search applies as the user types. */
     readonly searchDelay: 0;
   };
-  /** The props of `Pagination` once a query is answered; `undefined` while the source has failed. */
+  /**
+   * The props of `Pagination` once a query is answered; `undefined` while the source has failed, at any time (the
+   * connection helper's `pager` is `undefined` only before its first answer).
+   */
   readonly pager: PaginationQueryProps | undefined;
 }
 

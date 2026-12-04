@@ -27,6 +27,7 @@ test("DOC-01: the table lists the quick start's files in README.md and the styli
     ["README.md", "consumer/src/lib/orders.ts"],
     ["README.md", "consumer/src/routes/connection/+page.svelte"],
     ["README.md", "consumer/src/routes/connection/orders/+server.ts"],
+    ["README.md", "consumer/src/routes/local/+page.svelte"],
     ["docs/styling.md", "consumer/src/app.css"],
   ]);
 });

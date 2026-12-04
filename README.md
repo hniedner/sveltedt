@@ -308,6 +308,192 @@ read it in `onerror`: an answer with `error` arrives as an error whose `code` is
 a string, else `null`; an HTTP error arrives as what your `send` throws, so give that error what you need (this page's
 `send` throws a plain `Error` that names the status). The full guide for server implementers is not part of 0.1.0.
 
+## Rows the application holds
+
+New in 0.3.0: the local data source sorts, filters, searches and pages rows your page already holds, with the same
+table and pager props as the connection helper and no request. This page of the consumer project,
+`src/routes/local/+page.svelte`, shows the 20 example orders five to a page:
+
+<!-- quick start: consumer/src/routes/local/+page.svelte -->
+
+```svelte
+<script lang="ts">
+  import { DataTable, Pagination } from "@coding_doc/sveltedt";
+  import type { DataTableColumn } from "@coding_doc/sveltedt";
+  import { createLocalSource } from "@coding_doc/sveltedt/local";
+  import { orders } from "../../lib/orders.ts";
+  import type { Order } from "../../lib/orders.ts";
+
+  const columns: DataTableColumn<Order>[] = [
+    {
+      id: "name",
+      label: "Order",
+      value: ({ row }) => row.name,
+      sortable: ["asc", "desc"],
+    },
+  ];
+
+  // The rows the application holds, sorted, filtered, searched and paged in the browser, and on the server for the
+  // first page. `rows` is read again when what it reads changes; here the list is fixed.
+  const source = createLocalSource<Order>({
+    rows: () => orders,
+    columns: { name: {} },
+    locale: "en",
+    query: { limit: 5 },
+  });
+</script>
+
+<DataTable
+  rows={source.table.rows}
+  {columns}
+  getRowId={({ row }) => row.id}
+  caption="Orders"
+  regionLabel="Orders"
+  status={source.table.status}
+  busy={source.table.busy}
+  searchDelay={source.table.searchDelay}
+  sort={source.table.sort}
+  onsort={source.table.onsort}
+  search={source.table.search}
+  onsearch={source.table.onsearch}
+  filters={source.table.filters}
+  onfilter={source.table.onfilter}
+  onclearfilter={source.table.onclearfilter}
+  onclearfilters={source.table.onclearfilters}
+  onreset={source.table.onreset}
+/>
+{#if source.pager}
+  <Pagination
+    offset={source.pager.offset}
+    limit={source.pager.limit}
+    total={source.pager.total}
+    unfilteredTotal={source.pager.unfilteredTotal}
+    onpage={source.pager.onpage}
+    onsize={source.pager.onsize}
+    label="Orders pages"
+  />
+{/if}
+```
+
+`createLocalSource`, from `@coding_doc/sveltedt/local`, takes:
+
+- `rows`, a function that returns the list: it is called again whenever what it reads changes, so rows from a `load`
+  function or a prop (`rows: () => data.rows`) update the table. A list changed in place is not seen: give a new list.
+  The function must only read; setting state in it is reported as a failure to read the rows.
+- `columns`, the column map: an entry for each column id that a sort, a filter or the search reads, each field
+  optional. `value` gives the value to sort and search by (default: the row's property of that id; unlike the table
+  column's `value`, it is the value, not the text the cell shows); `type` (`"number"`, `"date"` or `"string"`) reads
+  values held as text; `sortValue` sorts by another value; `filterValue` gives the text that filters and the search
+  match; `searchable: false` keeps the column out of the search.
+- `locale`, the language whose collation orders text ("item2" before "item10", case ignored).
+- `query`, the initial sort, filters, search, offset and page size (`limit`, required); `onerror`, optional.
+
+The search follows DataTables' smart search: words in any order, quoted phrases, `!` to exclude a word, case and
+accents ignored. The order and the search depart from DataTables where [departures](docs/departures.md) DEP-18 to
+DEP-21 and DEP-70 say. Every option is in the API reference: [the wrapper](docs/api/local.md) and
+[the query function](docs/api/query.md).
+
+A value is searched by its own text, not by the text its cell shows. A number shown formatted needs a `filterValue`
+that gives the shown text, as the test site's local page does (`/local.html`):
+
+```ts
+const amount = (row: Item): string => row.amount.toFixed(2);
+// The cell shows "12.50"; the number's own text is "12.5", so only with this a search for "12.50" finds the row
+const columns = {
+  amount: { filterValue: ({ row }: { row: Item }) => amount(row) },
+};
+```
+
+Likewise a boolean shown as an icon or as "Yes" and "No" is found by "true" and "false" unless it gets a
+`filterValue` or `searchable: false`, and a date is searched as `String(date)`, which depends on the time zone, so a
+server and a browser in different zones can match different rows; a `filterValue` gives a fixed text.
+
+**Rows that arrive later.** The source answers the rows it is given at once, so an empty list shows as an empty, ready
+table. While your rows are on their way, pass `DataTable` the `status` `"loading"` in place of the source's, and leave
+the pager out (until then it would read "Showing 0 to 0 of 0 rows"); when the rows never arrive, pass `"failed"`
+(proved by LOCAL-43 of the [local data source's spec](spec/local.md)):
+
+```svelte
+<script lang="ts">
+  import { onMount } from "svelte";
+  import { DataTable, Pagination } from "@coding_doc/sveltedt";
+  import type { DataTableColumn } from "@coding_doc/sveltedt";
+  import { createLocalSource } from "@coding_doc/sveltedt/local";
+  import type { Order } from "../../lib/orders.ts";
+
+  const columns: DataTableColumn<Order>[] = [
+    { id: "name", label: "Order", value: ({ row }) => row.name },
+  ];
+
+  let orders = $state.raw<Order[]>([]);
+  let fetched = $state<"loading" | "failed" | "done">("loading");
+  onMount(() => {
+    fetch("/orders.json")
+      .then((answer) => {
+        if (!answer.ok) throw new Error(`The route answered ${answer.status}.`);
+        return answer.json();
+      })
+      .then((rows: Order[]) => {
+        orders = rows;
+        fetched = "done";
+      })
+      .catch((error: unknown) => {
+        console.error(error);
+        fetched = "failed";
+      });
+  });
+
+  const source = createLocalSource<Order>({
+    rows: () => orders,
+    columns: { name: {} },
+    locale: "en",
+    query: { limit: 5 },
+  });
+</script>
+
+<DataTable
+  rows={source.table.rows}
+  {columns}
+  getRowId={({ row }) => row.id}
+  caption="Orders"
+  regionLabel="Orders"
+  status={fetched === "done" ? source.table.status : fetched}
+  searchDelay={source.table.searchDelay}
+  search={source.table.search}
+  onsearch={source.table.onsearch}
+/>
+{#if fetched === "done" && source.pager}
+  <Pagination
+    offset={source.pager.offset}
+    limit={source.pager.limit}
+    total={source.pager.total}
+    unfilteredTotal={source.pager.unfilteredTotal}
+    onpage={source.pager.onpage}
+    label="Orders pages"
+  />
+{/if}
+```
+
+Rows from a SvelteKit `load` function need none of this: the server-rendered page already holds them.
+
+**Failures.** A sort the values cannot order, a filter on a column the map lacks, a `rows` function that throws or
+new rows that fail go to `onerror`, or to the console without it. `onerror` is optional here and required in the
+connection helper: these failures are the rows' or the query's, the same at every try, and the table shows them,
+while the helper's come from a network and a server your application must hear about. A refused change leaves the
+table as it was. With no page to show (a failure at creation, or new rows that fail), `status` is `"failed"` and
+`pager` is `undefined`, at any time; the connection helper's `pager` is `undefined` only before its first answer, so a
+page that switches from one to the other keeps the `{#if source.pager}` around `Pagination`. The table offers no "Try
+again": the source answers again when new rows arrive or a later change is answered.
+
+**On a server.** The query function, `createLocalQuery` from `@coding_doc/sveltedt/query`, runs in plain Node with no
+bundler and no Svelte: it takes the rows, the column map and the locale, and answers a query with one page and the
+two counts the pager shows. The test site's route `/api/orders` answers the connection page with it. A search's cost
+grows with the rows times the searchable cells times the words of the search text, and on a server the client chooses
+that text: 10,000 rows of 3 columns took 149 ms for a search of 1,000 words (2 KB) and 565 ms for 4,000 words (8 KB),
+about 70 ns per row, cell and word (measured in Node), so 16 KB over 100,000 rows would take some 10 seconds. A server
+route that passes a client's query to `createLocalQuery` caps the length of its search and filter texts first; the
+table's own fields send at most 255 characters (`maxLength`).
+
 ## Status: 0.1.0
 
 0.1.0 is the first release, published to npm with provenance on 2026-12-04. Below 1.0 a minor version may break; the
@@ -501,10 +687,8 @@ hand).
 
 Planned, in this order:
 
-- **A local data source** (PRD-B21, [#133]), in 0.2: sorting, filtering and paging rows the browser already holds.
-  Until then the server, or the application's own code, sorts, filters and pages.
 - **Columns** (PRD-B10, PRD-B11, PRD-B12, PRD-A7; [#89] to [#92]): the column chooser, hiding, reordering and
-  resizing, each with a way that needs no drag. They come as one group after the local data source.
+  resizing, each with a way that needs no drag. They come as one group, after the local data source of 0.3.0.
 - **Row selection and child rows** (PRD-B13, PRD-B27; [#95], [#97], [#98]): the group after columns.
 - **The sticky header and sticky columns** (PRD-B14; [#104], [#173]): they need the column and selection columns in
   place first.
@@ -513,6 +697,9 @@ Planned, in this order:
   (PRD-A12), the target size of every control (PRD-A6), and the criterion-by-criterion proof of PRD section 4.3
   ([#100], [#120], [#309]). 0.1.0 claims that axe finds no serious or critical violation in Chromium, Firefox and
   WebKit, not that every WCAG 2.2 AA criterion is proved.
+- **Announcing a local page that keeps its row count** ([#414]): with the local data source, a page change, or a
+  search, filter or sort that leaves the number of rows on the page unchanged, is not announced; the live count
+  changes only with that number, as the source never sets `busy`.
 - **Screen-reader runs** (PRD-A5, [#179]): 0.1.0 is verified by automated checks in Chromium, Firefox and WebKit;
   screen-reader runs are not yet done.
 - **The browser floor and real Safari** (PRD-E1, [#181]): the tests run in the browsers' current versions, not in
@@ -561,7 +748,6 @@ Not planned (owner's decisions; each may follow if adopters ask):
 [#104]: https://github.com/hniedner/sveltedt/issues/104
 [#118]: https://github.com/hniedner/sveltedt/issues/118
 [#120]: https://github.com/hniedner/sveltedt/issues/120
-[#133]: https://github.com/hniedner/sveltedt/issues/133
 [#172]: https://github.com/hniedner/sveltedt/issues/172
 [#173]: https://github.com/hniedner/sveltedt/issues/173
 [#179]: https://github.com/hniedner/sveltedt/issues/179
@@ -571,6 +757,7 @@ Not planned (owner's decisions; each may follow if adopters ask):
 [#252]: https://github.com/hniedner/sveltedt/issues/252
 [#309]: https://github.com/hniedner/sveltedt/issues/309
 [#400]: https://github.com/hniedner/sveltedt/issues/400
+[#414]: https://github.com/hniedner/sveltedt/issues/414
 
 ## See it running
 
@@ -584,8 +771,9 @@ pnpm site:serve
 ```
 
 Then open <http://127.0.0.1:4173>, or <http://127.0.0.1:4173/connection.html> for the page whose rows come from the
-site's route `/api/orders` through the connection helper, or <http://127.0.0.1:4173/panels.html> for a button that opens
-a panel. The list page takes the example token set's light set by default; add `?tokens=dark` for the dark set or
+site's route `/api/orders` through the connection helper, or <http://127.0.0.1:4173/local.html> for the page whose
+items the local data source sorts, filters, searches and pages in the browser, or
+<http://127.0.0.1:4173/panels.html> for a button that opens a panel. The list page takes the example token set's light set by default; add `?tokens=dark` for the dark set or
 `?tokens=none` for no token at all ([styling guide](docs/styling.md)). The site listens on that address only and
 sends the strict content-security policy (`default-src 'self'; script-src 'self'; style-src 'self'`) with every
 answer.

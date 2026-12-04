@@ -26,7 +26,10 @@ The text that the column's filters and the global search match, in place of the 
 with no value, which the categorical filter's option for no value keeps. Without it, a string is its own text; a
 number, bigint or boolean is `String(value)`; a `Date` is `String(date)`, which depends on the host's time zone,
 so a server and a browser in different zones can match different rows; `''`, null, undefined, NaN and an invalid
-date are empty; a value of any other kind makes a filter or search that reads the column throw.
+date are empty; a value of any other kind makes a filter or search that reads the column throw. A number the cell
+shows formatted is searched by its own text: a cell showing "1,234.50" for 1234.5 is found by "1234.5", not by
+"1,234.50", unless `filterValue` returns the shown text. Likewise a boolean shown as an icon or "Yes"/"No" is found
+by "true" and "false" unless it gets a `filterValue` or `searchable: false`.
 
 ###### Parameters
 

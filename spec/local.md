@@ -762,8 +762,10 @@ holding the first row shown; a reset restores the initial sort and clears the fi
 
   Created sorted id descending: after a text filter, and the given query object's `sort` emptied, a reset shows r24
   to r15 again ("Showing 1 to 10 of 25 rows"): the initial sort is read once, at creation.
-  On "page 2" the live count reads "10 rows displayed" before and after: a page change that keeps the count is not
-  announced (A11Y-05 announces the count, not the page).
+  On "page 2" the live count reads "10 rows displayed" before and after; so it does from R's first page, `{ limit: 10
+  }`, for the search "r1" and for the text filter id "r1" (each: r1 and r10 to r18, "Showing 1 to 10 of 11 rows
+  (filtered from 25 total rows)"). A page change, search or filter that keeps the count is not announced (A11Y-05
+  announces the count, not the page; the source never sets `busy`). Stated limit, in the README.
 - Reason: one set of query rules for every helper (PRD-B21: "the same table props, pager props and query").
 - Layer: component.
 - Traces: PRD-B21.
@@ -857,6 +859,21 @@ place is not read again, even a deeply reactive one.
 - Layer: component.
 - Traces: PRD-B21, PRD-P4.
 
+**LOCAL-43** A page whose rows arrive later, and which passes `DataTable` the `status` `'loading'` in place of the
+source's and shows no pager until they arrive, MUST show the loading state, then the rows' first page; passing
+`'failed'` when they never arrive MUST show the failed state; the source MUST NOT call `onerror` for either.
+- Examples: a probe whose `rows` returns its `$state.raw` list, empty at first, and fills it when its `load` resolves;
+  it passes `status={fetched === 'done' ? source.table.status : fetched}`, where `fetched` is `'loading'`, then
+  `'done'` or `'failed'`, and renders `Pagination` only once `fetched` is `'done'`. Before `load` settles: "Loading
+  data…" in the status element, an empty live count, no row and no pager. `load` resolves with R: rows r0 to r9,
+  "Showing 1 to 10 of 25 rows", the live count "10 rows displayed". `load` rejects: the failed notice, an empty live
+  count, no pager and no "Try again" button. `onerror` never called.
+- Reason: the source answers the rows it is given at once, so an empty list is an empty, ready table; the page knows
+  that its rows are still on their way (PRD-B21). This is the README's pattern; a `rows` function that may return
+  `undefined` to mean "loading" waits for an adopter's request (widening the type later breaks no caller).
+- Layer: component (the probe `test/LocalFetchProbe.svelte`).
+- Traces: PRD-B21, PRD-B15.
+
 ## Trace
 
 ### Statement -> PRD
@@ -905,17 +922,18 @@ place is not read again, even a deeply reactive one.
 | LOCAL-40 | PRD-B21, PRD-B15 |
 | LOCAL-41 | PRD-B21, PRD-P4 |
 | LOCAL-42 | PRD-B21 |
+| LOCAL-43 | PRD-B21, PRD-B15 |
 
 ### PRD must -> statements
 
 | PRD id | Statements | Coverage |
 |---|---|---|
-| PRD-B21 | LOCAL-01 to LOCAL-42 | in part: the export paths are PKG-09 to PKG-11 and CON-48 of `spec/package.md`; the site's page is LPAGE-01 to LPAGE-04 of `spec/site.md`; the docs come with a later part |
+| PRD-B21 | LOCAL-01 to LOCAL-43 | in part: the export paths are PKG-09 to PKG-11 and CON-48 of `spec/package.md`; the site's page is LPAGE-01 to LPAGE-05 of `spec/site.md`; the README's local section shows the consumer's local page (DOC-01) |
 | PRD-S4 | LOCAL-10, LOCAL-15, LOCAL-16, LOCAL-24, LOCAL-28 | in part: the table's refusals are `spec/table.md`'s |
 | PRD-B26 | LOCAL-01, LOCAL-23, LOCAL-33 | in part: the rest is `spec/table.md`'s |
 | PRD-B25 | LOCAL-23 | in part: the search field is `spec/table.md`'s |
 | PRD-B7 | LOCAL-26 | in part: the filter's options are `spec/table.md`'s |
 | PRD-P4 | LOCAL-29 to LOCAL-32, LOCAL-41 | in part: the budgets, the Int32Array check and the memory test come with a later milestone |
 | PRD-B6 | LOCAL-33 | in part: the search field's timing is `spec/table.md`'s |
-| PRD-B15 | LOCAL-37, LOCAL-40 | in part: the failed state is `spec/table.md`'s |
+| PRD-B15 | LOCAL-37, LOCAL-40, LOCAL-43 | in part: the failed state is `spec/table.md`'s |
 | PRD-K2 | LOCAL-07 | in part: the export paths' conditions are PKG-09 and PKG-10 of `spec/package.md` |
