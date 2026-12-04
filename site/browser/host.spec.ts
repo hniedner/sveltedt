@@ -1,4 +1,4 @@
-// THEME-10, THEME-11, THEME-51, THEME-52, SORT-25 and PAGE-36: the table and its controls look the same whatever the application
+// THEME-10, THEME-11, THEME-26, THEME-51, THEME-52, SORT-25 and PAGE-36: the table and its controls look the same whatever the application
 // loaded first (spec/table.md sections 6 to 8).
 // Each host is its own page load: the package's stylesheet alone, or Bootstrap 5.3's compiled CSS first.
 import { expect, test, type Locator, type Page } from "@playwright/test";
@@ -62,6 +62,40 @@ test.describe("THEME-11", () => {
       );
     });
   }
+});
+
+// The computed text-align of a column's header cell and its data cells in the table "Orders"
+const alignOf = (page: Page, label: string): Promise<string[]> =>
+  page.getByRole("table", { name: "Orders" }).evaluate((table, name) => {
+    const heads = [...table.querySelectorAll("thead th")];
+    const at = heads.findIndex((th) => th.textContent?.trim() === name);
+    const cells = [...table.querySelectorAll("tbody tr")].map(
+      (tr) => tr.children[at],
+    );
+    return [heads[at], ...cells].map((cell) =>
+      cell ? getComputedStyle(cell).textAlign : "none",
+    );
+  }, label);
+
+// @spec("THEME-26")
+test.describe("THEME-26", () => {
+  for (const [align, expected] of [
+    ["absent", "start"],
+    ["undefined", "start"],
+    ["null", "start"],
+    ["start", "start"],
+    ["center", "center"],
+    ["end", "end"],
+  ])
+    test(`Code's align ${align}: its header and data cells align ${expected}, Name's start`, async ({
+      page,
+    }) => {
+      await page.goto(`/host-none.html?align=${align}`);
+      await expect(page.getByRole("table", { name: "Orders" })).toBeAttached();
+      // The header cell and the two data cells
+      expect(await alignOf(page, "Code")).toEqual(Array(3).fill(expected));
+      expect(await alignOf(page, "Name")).toEqual(Array(3).fill("start"));
+    });
 });
 
 // The list page takes the stylesheet through the package's export, as a consumer's application does, beside its own

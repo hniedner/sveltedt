@@ -63,6 +63,17 @@
   text-align: start;
 }
 
+/* A column's align (THEME-26): after the rule above, which they tie with, so they win by order */
+/* @spec("THEME-26") */
+.sdt-center {
+  text-align: center;
+}
+
+/* @spec("THEME-26") */
+.sdt-end {
+  text-align: end;
+}
+
 /* The default row divider (docs/departures.md): on the cells of every data row but the last */
 /* @spec("THEME-10") */
 :where(.sdt-row:not(:last-child)) > .sdt-cell {

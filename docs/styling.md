@@ -122,6 +122,28 @@ depth in the table, a cell snippet's included, and `.sdt > button` reaches a but
 and a header holds only the column's `label` text. Give such a control a class of your own and a more specific rule.
 "Cancel" has no such selector yet.
 
+## Column classes and alignment
+
+A column's `class` adds its classes, as given, to the column's header cell and to each of its body cells, beside the
+table's own; `headerClass` adds classes to the header cell only, after `class`. A column's `align`, `"start"` (the
+default), `"center"` or `"end"`, sets the inline alignment of its header cell and body cells; `"start"` and `"end"`
+follow the text direction.
+
+```ts
+const columns = [
+  { id: "name", label: "Name", value: ({ row }) => row.name },
+  {
+    id: "total",
+    label: "Total",
+    value: ({ row }) => row.total,
+    class: "num",
+    align: "end",
+  },
+];
+```
+
+A rule for such a class follows the load-order rule under "Import".
+
 ## Filter dialog placement
 
 A filter dialog opens under its button, or above it near the bottom of the window, and centred in the window when it

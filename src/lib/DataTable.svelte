@@ -273,7 +273,14 @@ The data table. Its props are {@link DataTableProps}.
             {#each rows as row (getRowId({ row }))}
               <tr class="sdt-row">
                 {#each columns as column (column.id)}
-                  <td class="sdt-cell">
+                  <td
+                    class={[
+                      "sdt-cell",
+                      column.class,
+                      column.align === "center" && "sdt-center",
+                      column.align === "end" && "sdt-end",
+                    ]}
+                  >
                     {#if typeof column.cell === "function"}{@render column.cell(
                         { row, column },
                       )}{:else}{textOf(column, row)}{/if}
