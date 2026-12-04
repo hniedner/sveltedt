@@ -20,9 +20,9 @@ export default defineConfig({
   projects: ENGINES,
   // Never a server already listening: it would test whatever holds the port, not this build. The consumer's servers
   // (the Tailwind 4 app's 4174 production and 4175 development, the plain app's 4176 and 4177, its control 4178, the
-  // Bootstrap app's 4179) come
-  // from one copy the command prepares itself (Playwright starts a webServer before any global setup); 4174 starts
-  // last, so Playwright's wait on it covers the others, and the command refuses a port that already answers.
+  // Bootstrap app's 4179) come from one copy the command prepares itself (Playwright starts a webServer before any
+  // global setup); 4174 starts last, so Playwright's wait on it covers the others, and the command refuses a port that
+  // already answers.
   webServer: [
     {
       command: "node site/server.ts",

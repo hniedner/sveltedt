@@ -346,7 +346,8 @@ test(
   async () => {
     const ports = await freePorts();
     const launched: ChildProcess[] = [];
-    // The last server never answers 200, so start waits while four servers run
+    // The last server never answers 200, so start waits while the others run; it is launched, held, as the last one
+    const all = Object.keys(ports).length;
     const pending = start(
       fake({ ...GOOD, prod: HELD("process.env.PORT", "prod-bound") }),
       ports,
@@ -354,9 +355,9 @@ test(
       undefined,
       launched,
     );
-    for (let i = 0; i < 100 && launched.length < 5; i++)
+    for (let i = 0; i < 100 && launched.length < all; i++)
       await new Promise((r) => setTimeout(r, 100));
-    assert.equal(launched.length, 5);
+    assert.equal(launched.length, all);
     for (const child of launched) child.kill();
     const r = await pending;
     assert.equal(typeof r, "string");

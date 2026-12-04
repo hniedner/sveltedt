@@ -1,12 +1,12 @@
 // The consumer project's statements in a real browser (spec/package.md CON-06, CON-08, CON-10, CON-12, CON-13, CON-15,
-// CON-17, CON-18, CON-19, CON-28 to CON-30 and CON-39 to CON-41), in each engine of playwright.config.ts, from one copy that the
-// packed package is installed into (scripts/consumer-serve.ts): the Tailwind 4 app's production server on 4174 and its
+// CON-17, CON-18, CON-19, CON-28 to CON-30 and CON-39 to CON-41), in each engine of playwright.config.ts, from one copy
+// that the packed package is installed into (scripts/consumer-serve.ts): the Tailwind 4 app's production server on 4174 and its
 // development server on 4175, which runs the copy without the import of the package's stylesheet (CON-10's second
 // row); the plain app's production server on 4176 and its development server on 4177, likewise without its layout's
 // import (CON-29's second row); on 4178 the control, the plain app built without its style-src-attr allowance; and on
 // 4179 the Bootstrap app's production server.
 import { expect, test, type Page, type Route } from "@playwright/test";
-import { expectTheme10 } from "./theme-table.ts";
+import { cellPadding, expectTheme10 } from "./theme-table.ts";
 
 const PROD = "http://127.0.0.1:4174";
 const DEV = "http://127.0.0.1:4175";
@@ -505,23 +505,11 @@ test("CON-41: in the Bootstrap app, the app's .app td rule overrides the cell pa
   await page.goto(`${BOOTSTRAP}/theme?app`);
   await hydrated(page);
   expect(await bootstrapLive(page)).toBe("#0d6efd");
-  const padding = (name: string) =>
-    page
-      .getByRole("region", { name })
-      .getByRole("cell")
-      .evaluateAll((cells) =>
-        cells.map((cell) => {
-          const style = getComputedStyle(cell);
-          return ["top", "right", "bottom", "left"].map((side) =>
-            style.getPropertyValue(`padding-${side}`),
-          );
-        }),
-      );
   // Four body cells each: two rows of two columns
-  expect(await padding("Orders table")).toEqual(
+  expect(await cellPadding(page, "Orders table")).toEqual(
     Array(4).fill(["4px", "4px", "4px", "4px"]),
   );
-  expect(await padding("Other table")).toEqual(
+  expect(await cellPadding(page, "Other table")).toEqual(
     Array(4).fill(["8px", "12px", "8px", "12px"]),
   );
 });

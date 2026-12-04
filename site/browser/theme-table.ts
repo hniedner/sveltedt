@@ -1,6 +1,6 @@
 // THEME-10's literal table (spec/table.md section 6) and its measure, shared by every host: the none and Bootstrap 5.3
 // pages of the test site (host.spec.ts) and the consumer's Tailwind 4 and Bootstrap apps (consumer.spec.ts, CON-12 and
-// CON-40).
+// CON-40); and THEME-11's measure of the cell padding, shared by host.spec.ts and CON-41.
 import { expect, type Page } from "@playwright/test";
 
 type Values = Record<string, string>;
@@ -130,3 +130,18 @@ export async function expectTheme10(page: Page, rows: number): Promise<void> {
     [1, 1],
   ]);
 }
+
+// THEME-11's measure: the four paddings of each body cell of the table in the region `name`, top, right, bottom, left
+export const cellPadding = (page: Page, name: string): Promise<string[][]> =>
+  page
+    .getByRole("region", { name })
+    .getByRole("cell")
+    .evaluateAll((cells) =>
+      cells.map((cell) => {
+        const style = getComputedStyle(cell);
+        // Written out: the function runs in the page, where this module's SIDES does not exist
+        return ["top", "right", "bottom", "left"].map((side) =>
+          style.getPropertyValue(`padding-${side}`),
+        );
+      }),
+    );
