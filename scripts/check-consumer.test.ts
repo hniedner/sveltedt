@@ -705,13 +705,13 @@ test("CON-14: no text read, an unread entry or no client file is could not check
     assert.equal(verdict({ ...GOOD, client }).code, CANNOT);
 });
 
-// ---- The plain app (CON-20 to CON-26, CON-30): its own part of the state, read under its own ids
+// ---- The plain app (CON-20 to CON-27): its own part of the state, read under its own ids
 const withPlain = (part: Partial<State["plain"]>): State => ({
   ...GOOD,
   plain: { ...GOOD.plain, ...part },
 });
 
-test("CON-20 to CON-26 and CON-30: each plain finding carries the plain id and names what is wrong, and no Tailwind id", () => {
+test("CON-20 to CON-27: each plain finding carries the plain id and names what is wrong, and no Tailwind id", () => {
   const cases: [State, string, string[]][] = [
     [
       withPlain({
@@ -793,7 +793,7 @@ test("CON-20 to CON-26 and CON-30: each plain finding carries the plain id and n
     ],
     [
       withPlain({ css: new Map([["a.css", "@layer theme{:root{--tw-x:0}}"]]) }),
-      "CON-30",
+      "CON-27",
       [
         "a.css holds Tailwind's output (@layer theme)",
         "a.css holds Tailwind's output (--tw-)",
@@ -819,7 +819,7 @@ test("the canaries hold a row for each plain statement read from files or HTTP",
     "CON-24",
     "CON-25",
     "CON-26",
-    "CON-30",
+    "CON-27",
   ])
     assert.ok(ids.has(id), id);
 });

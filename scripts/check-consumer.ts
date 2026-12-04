@@ -89,10 +89,10 @@ export interface State {
   floor: { peer: string; installed: string };
   /** CON-14: the production client build's .js files by path, and what faults.ts gives for each fault code. */
   client: { files: Map<string, string> } & FaultTexts;
-  /** The plain app, read as the Tailwind 4 app is (CON-20 to CON-26), and its client CSS (CON-30). */
+  /** The plain app, read as the Tailwind 4 app is (CON-20 to CON-26), and its client CSS (CON-27). */
   plain: Plain;
 }
-/** What the checks read of the plain app, the copy's plain/ (CON-20 to CON-26, CON-30). */
+/** What the checks read of the plain app, the copy's plain/ (CON-20 to CON-27). */
 export interface Plain {
   /** The checkout's consumer/plain/package.json before and after the test. */
   manifest: { before: string; after: string };
@@ -457,14 +457,14 @@ function production(s: State): Finding[] {
   return found.map((message) => ({ id: "CON-14", message }));
 }
 
-// CON-30: Tailwind 4's output opens its theme layer with the first and names its own properties with the second
+// CON-27: Tailwind 4's output opens its theme layer with the first and names its own properties with the second
 const TAILWIND = ["@layer theme", "--tw-"];
 
-/** CON-30: no .css file of the plain app's production client build holds Tailwind's output. */
+/** CON-27: no .css file of the plain app's production client build holds Tailwind's output. */
 const noTailwind = (s: State): Finding[] =>
   [...s.plain.css].flatMap(([path, body]) =>
     TAILWIND.filter((mark) => body.includes(mark)).map((mark) => ({
-      id: "CON-30",
+      id: "CON-27",
       message: `${path} holds Tailwind's output (${mark})`,
     })),
   );
@@ -700,7 +700,7 @@ export const CANARIES: Canary[] = [
   ...plainCanaries(),
 ];
 
-/** One canary row per plain statement read from files or HTTP (CON-20 to CON-26, CON-30), each planted in the plain part. */
+/** One canary row per plain statement read from files or HTTP (CON-20 to CON-27), each planted in the plain part. */
 function plainCanaries(): Canary[] {
   const row = (
     id: string,
@@ -767,7 +767,7 @@ function plainCanaries(): Canary[] {
       }),
     ),
     row(
-      "CON-30",
+      "CON-27",
       "Tailwind's theme layer in a file of the plain client CSS",
       (p) => ({
         css: new Map(p.css).set("planted.css", "@layer theme{}"),
@@ -793,7 +793,7 @@ function readTree(dir: string): Contents {
   return files;
 }
 
-/** Every file ending in `ext` (CON-14: .js, CON-30: .css) of a production client build by its path under `dir`, as
+/** Every file ending in `ext` (CON-14: .js, CON-27: .css) of a production client build by its path under `dir`, as
  * text; none when there is no such folder. */
 export function clientFiles(dir: string, ext = ".js"): Map<string, string> {
   const files = new Map<string, string>();

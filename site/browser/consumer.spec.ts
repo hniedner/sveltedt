@@ -1,9 +1,9 @@
 // The consumer project's statements in a real browser (spec/package.md CON-06, CON-08, CON-10, CON-12, CON-13, CON-15,
-// CON-17, CON-18, CON-19, CON-27, CON-28 and CON-29), in each engine of playwright.config.ts, from one copy that the
+// CON-17, CON-18, CON-19, CON-28, CON-29 and CON-30), in each engine of playwright.config.ts, from one copy that the
 // packed package is installed into (scripts/consumer-serve.ts): the Tailwind 4 app's production server on 4174 and its
 // development server on 4175, which runs the copy without the import of the package's stylesheet (CON-10's second
 // row); the plain app's production server on 4176 and its development server on 4177, likewise without its layout's
-// import (CON-28's second row); and on 4178 the control, the plain app built without its style-src-attr allowance.
+// import (CON-29's second row); and on 4178 the control, the plain app built without its style-src-attr allowance.
 import { expect, test, type Page, type Route } from "@playwright/test";
 import { expectTheme10 } from "./theme-table.ts";
 
@@ -45,8 +45,8 @@ test("CON-06: the production list page hydrates in place: its table is the one t
   expect(await hydratesInPlace(page, PROD)).toBe(true);
 });
 
-// @spec("CON-27")
-test("CON-27: the plain app's production list page hydrates in place: its table is the one the parser built", async ({
+// @spec("CON-28")
+test("CON-28: the plain app's production list page hydrates in place: its table is the one the parser built", async ({
   page,
 }) => {
   expect(await hydratesInPlace(page, PLAIN)).toBe(true);
@@ -376,8 +376,8 @@ test.describe("CON-17", () => {
     });
 });
 
-// @spec("CON-28")
-test.describe("CON-28", () => {
+// @spec("CON-29")
+test.describe("CON-29", () => {
   test("the plain app's one import of the package stylesheet in its root layout hides the caption", async ({
     page,
   }) => {
@@ -407,8 +407,8 @@ const attrEntries = (page: Page, host: string): Promise<number> =>
     return list.filter((entry) => entry.directive === "style-src-attr").length;
   }, `https://${host}.invalid`);
 
-// @spec("CON-29")
-test("CON-29: without the allowance, the plain app raises one style-src-attr violation on a first load and none on a client-side navigation", async ({
+// @spec("CON-30")
+test("CON-30: without the allowance, the plain app raises one style-src-attr violation on a first load and none on a client-side navigation", async ({
   page,
 }) => {
   await page.goto(`${CONTROL}/`);

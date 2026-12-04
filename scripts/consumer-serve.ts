@@ -1,8 +1,8 @@
 // consumer-serve: the consumer project's servers, from one copy that the packed package is installed into
 // (check-consumer's `prepare`), for the browser tests: the Tailwind 4 app's production server (port 4174) and
 // development server (4175) for CON-06, CON-08, CON-10, CON-12, CON-13, CON-15, CON-17, CON-18 and CON-19; the plain
-// app's production server (4176) and development server (4177) for CON-27 and CON-28; and the control (4178), the plain
-// app built without its style-src-attr allowance, for CON-29. A production server runs the build `prepare` made; a
+// app's production server (4176) and development server (4177) for CON-28 and CON-29; and the control (4178), the plain
+// app built without its style-src-attr allowance, for CON-30. A production server runs the build `prepare` made; a
 // development server compiles the copy's sources as they are when it starts, so the plants below reach only it.
 // Playwright starts its webServer before any global setup, so the command that serves also prepares.
 //   node scripts/consumer-serve.ts [--root <dir>]
@@ -49,13 +49,13 @@ export const MISMATCH = `<script lang="ts">
 export const IMPORT =
   '@import "@coding_doc/sveltedt/styles.css" layer(components);\n';
 
-/** CON-28's second row: the line of the plain app's root layout that its development server's copy goes without. */
+/** CON-29's second row: the line of the plain app's root layout that its development server's copy goes without. */
 export const PLAIN_IMPORT = '  import "@coding_doc/sveltedt/styles.css";\n';
 
-/** CON-29: the style-src-attr entry of the plain app's policy configuration, which the control goes without. */
+/** CON-30: the style-src-attr entry of the plain app's policy configuration, which the control goes without. */
 export const ALLOWANCE = /\n[ \t]*"style-src-attr": \[[^\]]*\],/;
 
-/** CON-29's second route, planted in the control only, the target of its client-side navigation. */
+/** CON-30's second route, planted in the control only, the target of its client-side navigation. */
 export const SECOND = "<h1>Second</h1>\n";
 
 /** A server process with the last lines it printed and why it could not be started, if it could not. */
@@ -153,7 +153,7 @@ function without(
 }
 
 /**
- * CON-29's control: plain/ copied to plain-control/ (its modules resolve to the copy's root install, the same versions
+ * CON-30's control: plain/ copied to plain-control/ (its modules resolve to the copy's root install, the same versions
  * and tarball), the style-src-attr entry removed from its configuration, the route /second planted, and built with the
  * plain app's vite. Why it could not be made, or undefined.
  */
