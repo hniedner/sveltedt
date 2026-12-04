@@ -87,8 +87,8 @@ export interface State {
   peers: { real: PeerReport; planted: PeerReport };
   /** CON-16: the packed manifest's peer range for svelte, and the Svelte version the copy installed. */
   floor: { peer: string; installed: string };
-  /** CON-14: the production client build's .js files by path, and each fault code's English text as faults.ts holds it. */
-  client: { files: Map<string, string>; texts: Map<string, string> };
+  /** CON-14: the production client build's .js files by path, and what faults.ts gives for each fault code. */
+  client: { files: Map<string, string> } & FaultTexts;
 }
 export type Canary = Row<State>;
 
@@ -329,44 +329,80 @@ export function floorOf(
   }
 }
 
+/** What CON-14 reads from src/lib/faults.ts: each fault code with its English text, and the entries it could not read. */
+export interface FaultTexts {
+  texts: Map<string, string>;
+  /** Properties of `texts` that are not a plain name with a plain printable-ASCII string without `"` or `\`: such a
+   * text could reach the bundle escaped or split, where a substring search would not see it. */
+  unread: string[];
+}
+
 /**
- * CON-14's texts: each fault code with its English text, read from the `texts` object of src/lib/faults.ts, so a new
- * fault is covered without a copied list. Empty when no such object is found.
+ * CON-14's texts: the `texts` object inside `faultLine` of src/lib/faults.ts, read with TypeScript's parser, so a new
+ * fault is covered without a copied list. Nothing read when `faultLine` holds no such object.
  */
-export function faultTexts(source: string): Map<string, string> {
-  const texts = new Map<string, string>();
-  const visit = (node: ts.Node): void => {
+export function faultTexts(source: string): FaultTexts {
+  const read: FaultTexts = { texts: new Map(), unread: [] };
+  const plain = (text: string) =>
+    /^[\x20-\x7e]+$/.test(text) && !/["\\]/.test(text);
+  const unwrap = (e: ts.Expression): ts.Expression =>
+    ts.isParenthesizedExpression(e) ||
+    ts.isAsExpression(e) ||
+    ts.isSatisfiesExpression(e)
+      ? unwrap(e.expression)
+      : e;
+  const readObject = (object: ts.ObjectLiteralExpression): void => {
+    for (const p of object.properties) {
+      const value =
+        ts.isPropertyAssignment(p) && ts.isIdentifier(p.name)
+          ? unwrap(p.initializer)
+          : undefined;
+      if (value && ts.isStringLiteralLike(value) && plain(value.text))
+        read.texts.set((p.name as ts.Identifier).text, value.text);
+      else read.unread.push(p.getText());
+    }
+  };
+  const visit = (node: ts.Node, inFaultLine: boolean): void => {
+    const here =
+      inFaultLine ||
+      (ts.isFunctionDeclaration(node) && node.name?.text === "faultLine");
     if (
+      here &&
       ts.isVariableDeclaration(node) &&
       ts.isIdentifier(node.name) &&
       node.name.text === "texts" &&
-      node.initializer &&
-      ts.isObjectLiteralExpression(node.initializer)
+      node.initializer
     ) {
-      for (const p of node.initializer.properties)
-        if (
-          ts.isPropertyAssignment(p) &&
-          ts.isIdentifier(p.name) &&
-          ts.isStringLiteralLike(p.initializer)
-        )
-          texts.set(p.name.text, p.initializer.text);
+      const object = unwrap(node.initializer);
+      if (ts.isObjectLiteralExpression(object)) readObject(object);
+      else read.unread.push(node.getText());
       return;
     }
-    ts.forEachChild(node, visit);
+    ts.forEachChild(node, (child) => visit(child, here));
   };
-  visit(ts.createSourceFile("faults.ts", source, ts.ScriptTarget.Latest));
-  return texts;
+  visit(
+    ts.createSourceFile("faults.ts", source, ts.ScriptTarget.Latest, true),
+    false,
+  );
+  return read;
 }
 
-/** CON-14: the production client build holds no fault text and every fault code. */
+// faultLine's production line starts with this; its presence shows the line, with its code, reached the bundle
+const PRODUCTION_LINE = "SvelteDT: ";
+
+/** CON-14: the production client build holds no fault text, faultLine's production line, and every code as a string. */
 function production(s: State): Finding[] {
   const { files, texts } = s.client;
+  const bodies = [...files.values()];
   const found: string[] = [];
+  if (!bodies.some((body) => body.includes(PRODUCTION_LINE)))
+    found.push(`no file of the client build holds "${PRODUCTION_LINE}"`);
   for (const [code, text] of texts) {
     for (const [path, body] of files)
       if (body.includes(text))
         found.push(`${path} holds the development text "${text}"`);
-    if (![...files.values()].some((body) => body.includes(code)))
+    const quoted = new RegExp(`["'\`]${code}["'\`]`);
+    if (!bodies.some((body) => quoted.test(body)))
       found.push(`no file of the client build holds the code ${code}`);
   }
   return found.map((message) => ({ id: "CON-14", message }));
@@ -556,6 +592,23 @@ export const CANARIES: Canary[] = [
   },
   {
     id: "CON-14",
+    row: "faultLine's production line dropped from the production client build",
+    plant: (s) => ({
+      ...s,
+      client: {
+        ...s.client,
+        files: new Map(
+          [...s.client.files].map(([path, body]) => [
+            path,
+            body.replaceAll(PRODUCTION_LINE, ""),
+          ]),
+        ),
+      },
+    }),
+    found: true,
+  },
+  {
+    id: "CON-14",
     row: "a fault code dropped from the production client build",
     plant: (s) => {
       const code = [...s.client.texts.keys()][0] ?? "";
@@ -594,7 +647,7 @@ function readTree(dir: string): Contents {
 }
 
 /** CON-14: every .js file of the production client build by its path under `dir`, as text; none when there is no such folder. */
-function clientFiles(dir: string): Map<string, string> {
+export function clientFiles(dir: string): Map<string, string> {
   const files = new Map<string, string>();
   if (!existsSync(dir)) return files;
   for (const [path, bytes] of readTree(dir))
@@ -731,8 +784,12 @@ export function verdict(s: State): Result {
     );
   if (!s.types.real.files || !s.types.planted.files)
     return result(CANNOT, "the type check read no file of the consumer copy");
-  if (!s.client.texts.size)
-    return result(CANNOT, "no fault text read from src/lib/faults.ts");
+  if (!s.client.texts.size || s.client.unread.length)
+    return result(
+      CANNOT,
+      "src/lib/faults.ts: faultLine's texts could not be read in full",
+      s.client.unread,
+    );
   if (!s.client.files.size)
     return result(CANNOT, "the consumer's client build holds no .js file");
   const findings = analyse(s);
@@ -881,7 +938,7 @@ export async function check(root: string): Promise<Result> {
       copy: installedCopy,
       client: {
         files: clientFiles(join(copy, "build", "client")),
-        texts: faultTexts(
+        ...faultTexts(
           readFileSync(join(root, "src", "lib", "faults.ts"), "utf8"),
         ),
       },

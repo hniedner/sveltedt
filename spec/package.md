@@ -463,22 +463,28 @@ without `!`.
 - Traces: PRD-T11, PRD-T3.
 
 **CON-14** The consumer's production client build MUST NOT hold the English fault texts of the console line of the
-table and the pager (RND-17 and PAGE-41 of `spec/table.md`), and MUST hold every fault code. When SvelteDT's
-development warning of STK-10 exists, its text joins the texts.
-- Examples (consumer files: the test reads each fault code and its text from the `texts` object of
-  `src/lib/faults.ts`, so a new fault is covered, and reads every `.js` file under the build's `client/` folder):
+table and the pager (RND-17 and PAGE-41 of `spec/table.md`), and MUST hold that line's production form
+(`SvelteDT: ` and the code) and every fault code as a string. SvelteDT has no development warning yet; STK-10's must be
+added to this check when it is built.
+- Examples (consumer files: the test reads each fault code and its text from the `texts` object inside `faultLine` in
+  `src/lib/faults.ts`, so a new fault is covered, and reads every `.js` file under the build's `client/` folder; a
+  code counts when it stands in quotes):
 
-  | Client build | Then |
+  | Client build, or what `faults.ts` gives | Then |
   |---|---|
-  | the consumer's production build | no file holds a text; every code is in some file |
+  | the consumer's production build | no file holds a text; `SvelteDT: ` and every code are in some file |
   | one text planted into a file of it | a finding naming the file and the text |
+  | `SvelteDT: ` removed from every file of it | a finding |
   | one code removed from every file of it | a finding naming the code |
-  | no text read from `faults.ts`, or no `.js` file in the build | could not check |
+  | a `texts` entry that is not a plain name with a plain string of printable ASCII without `"` or `\` (a bundler could write it escaped or split) | could not check, naming the entry |
+  | no text read, or no `.js` file in the build | could not check |
 
   Break that turns it red: a fault text written behind a check that is true in production (measured: with
-  `faultLine`'s `!DEV` return made unreachable, the check names every text in the chunk that holds it).
+  `faultLine`'s `!DEV` return made unreachable, the check names all 35 texts in the chunk that holds them).
+  Limits: the texts are searched as written, so a bundler that splits one string literal would hide it; only `.js`
+  files are read, which is what the consumer's build emits as script.
 - Reason: `esm-env`'s `DEV` is false under the production condition, so the bundler drops what sits behind it: the
-  warning would otherwise reach every user's console and the fault texts would sit in every bundle; the codes stay,
+  fault texts would otherwise sit in every bundle (and a development warning reach every user's console); the codes stay,
   so a developer who meets a blank table in production has a word to search for.
 - Layer: consumer files.
 - Traces: PRD-D3, PRD-B14.
