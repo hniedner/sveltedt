@@ -1,17 +1,24 @@
 // DOC-01 of spec/package.md: the real documents pass, and each canary row gives its finding.
 import assert from "node:assert/strict";
-import { readFileSync } from "node:fs";
+import { existsSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { test } from "node:test";
 import { HERE } from "./gate-step.ts";
-import { QUICK_START, quickStart } from "./check-quickstart.ts";
+import {
+  DOC_01,
+  DOC_03,
+  DOC_04,
+  QUICK_START,
+  quickStart,
+  sameFiles,
+} from "./check-quickstart.ts";
 
 const ROOT = join(HERE, "..");
 const readRepo = (file: string): string =>
   readFileSync(join(ROOT, file), "utf8");
 
 test("DOC-01: the table lists the quick start's files in README.md and the styling guide's Tailwind block", () => {
-  assert.deepEqual(QUICK_START, [
+  assert.deepEqual(DOC_01, [
     ["README.md", "consumer/src/app.css"],
     ["README.md", "consumer/src/routes/+layout.svelte"],
     ["README.md", "consumer/src/routes/+page.svelte"],
@@ -22,7 +29,7 @@ test("DOC-01: the table lists the quick start's files in README.md and the styli
   ]);
 });
 
-test("DOC-01: every block of the real README.md and docs/styling.md equals its consumer file", () => {
+test("DOC-01 and DOC-03: every block of the real README.md and docs/styling.md equals its consumer file", () => {
   const docs = Object.fromEntries(
     [...new Set(QUICK_START.map(([doc]) => doc))].map((doc) => [
       doc,
@@ -30,6 +37,61 @@ test("DOC-01: every block of the real README.md and docs/styling.md equals its c
     ]),
   );
   assert.deepEqual(quickStart(docs, readRepo), []);
+});
+
+// DOC-03: the plain app's root layout, which holds the import line for an application without Tailwind
+const PLAIN_LAYOUT = "consumer/plain/src/routes/+layout.svelte";
+
+test("DOC-03: README.md and docs/styling.md each hold the plain app's root layout, and the checker reads both tables", () => {
+  assert.deepEqual(DOC_03, [
+    ["README.md", PLAIN_LAYOUT],
+    ["docs/styling.md", PLAIN_LAYOUT],
+  ]);
+  assert.deepEqual(QUICK_START, [...DOC_01, ...DOC_03]);
+});
+
+test("DOC-03: one character changed in the README's plain layout block is a finding at its marker", () => {
+  const readme = readRepo("README.md");
+  const lines = readme.split("\n");
+  const at = lines.indexOf(`<!-- quick start: ${PLAIN_LAYOUT} -->`);
+  assert.ok(at >= 0, `README.md has no marker for ${PLAIN_LAYOUT}`);
+  const changed = readme.replace(
+    `<!-- quick start: ${PLAIN_LAYOUT} -->\n\n\`\`\`svelte\n<script`,
+    `<!-- quick start: ${PLAIN_LAYOUT} -->\n\n\`\`\`svelte\n<scrypt`,
+  );
+  assert.notEqual(changed, readme, "the plant did not change the block");
+  assert.deepEqual(quickStart({ "README.md": changed }, readRepo), [
+    `README.md:${at + 1}: the block after the marker differs from ${PLAIN_LAYOUT}`,
+  ]);
+});
+
+test("DOC-04: the plain app's list page and list are the quick start's files, which the README shows", () => {
+  assert.deepEqual(DOC_04, [
+    [
+      "consumer/plain/src/routes/+page.svelte",
+      "consumer/src/routes/+page.svelte",
+    ],
+    ["consumer/plain/src/lib/orders.ts", "consumer/src/lib/orders.ts"],
+  ]);
+  for (const [, shown] of DOC_04)
+    assert.ok(
+      DOC_01.some(([doc, file]) => doc === "README.md" && file === shown),
+      `${shown} is not a README block of DOC-01`,
+    );
+  const read = (file: string): string =>
+    existsSync(join(ROOT, file)) ? readRepo(file) : "";
+  assert.deepEqual(sameFiles(read), []);
+});
+
+test("DOC-04 rows: equal files pass; one character changed, or a missing file, is a finding", () => {
+  const files: Record<string, string> = { "p.ts": "x\n", "q.ts": "x\n" };
+  const pairs = [["p.ts", "q.ts"]] as const;
+  const read = (f: string): string => files[f] ?? "";
+  assert.deepEqual(sameFiles(read, pairs), []);
+  files["p.ts"] = "y\n";
+  assert.deepEqual(sameFiles(read, pairs), ["p.ts differs from q.ts"]);
+  delete files["p.ts"];
+  assert.deepEqual(sameFiles(read, pairs), ["p.ts differs from q.ts"]);
 });
 
 const FILES: Record<string, string> = { "a.css": "a {\n  color: red;\n}\n" };

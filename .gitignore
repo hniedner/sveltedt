@@ -10,6 +10,7 @@ node_modules/
 /dist/
 .svelte-kit/
 /consumer/build/
+/consumer/plain/build/
 # Playwright's output folder
 test-results/
 /.claude/settings.local.json
