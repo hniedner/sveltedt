@@ -26,6 +26,7 @@ import {
   faultTexts,
   floorOf,
   parsePeerReport,
+  MEMBERS,
   peerReport,
   PROJECTS,
   parseTypeReport,
@@ -498,8 +499,11 @@ function bare(fakeVite: boolean): {
   ])
     cpSync(join(real, f), join(root, f), { recursive: true });
   symlinkSync(join(real, "node_modules"), join(root, "node_modules"));
-  // The Tailwind 4 app at consumer/ and the plain app at consumer/plain/, each with its own fake vite
-  for (const app of ["consumer", join("consumer", "plain")]) {
+  // The Tailwind 4 app at consumer/ and each member app in its folder, each with its own fake vite
+  for (const app of [
+    "consumer",
+    ...MEMBERS.map((m) => join("consumer", m.key)),
+  ]) {
     mkdirSync(join(root, app, "node_modules", ".bin"), { recursive: true });
     writeFileSync(join(root, app, "package.json"), "{}\n");
     const vite = join(root, app, "node_modules", ".bin", "vite");
@@ -820,6 +824,13 @@ test("CON-20 to CON-27: each plain finding carries the plain id and names what i
       id,
     );
   }
+});
+
+// A key cannot repeat (MEMBERS comes from a record by key); the ids are free strings, so they are held here
+test("MEMBERS: every member's statement ids are its own, none shared with another member", () => {
+  const ids = MEMBERS.flatMap((m) => Object.values(m.ids));
+  assert.equal(new Set(ids).size, ids.length, ids.join(", "));
+  for (const id of ids) assert.match(id, /^CON-\d\d$/);
 });
 
 test("the canaries hold a row for each plain statement read from files or HTTP", () => {
