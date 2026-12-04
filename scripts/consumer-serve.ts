@@ -1,17 +1,20 @@
-// consumer-serve: the consumer project's production server (port 4174) and development server (port 4175), from one
-// copy that the packed package is installed into (check-consumer's `prepare`), for the browser tests (CON-06, CON-08,
-// CON-10, CON-12, CON-13, CON-15, CON-17, CON-18, CON-19). The production server runs the build `prepare` made; the
+// consumer-serve: the consumer project's servers, from one copy that the packed package is installed into
+// (check-consumer's `prepare`), for the browser tests: the Tailwind 4 app's production server (port 4174) and
+// development server (4175) for CON-06, CON-08, CON-10, CON-12, CON-13, CON-15, CON-17, CON-18 and CON-19; the plain
+// app's production server (4176) and development server (4177) for CON-28 and CON-29; and the control (4178), the plain
+// app built without its style-src-attr allowance, for CON-30. A production server runs the build `prepare` made; a
 // development server compiles the copy's sources as they are when it starts, so the plants below reach only it.
 // Playwright starts its webServer before any global setup, so the command that serves also prepares.
 //   node scripts/consumer-serve.ts [--root <dir>]
-// It prints one line when both servers answer and then runs until it is stopped. Exit codes: 2 usage, 3 could not
-// prepare or start. Every line of both servers also goes, timed and with the copy's path replaced, to
+// It prints one line when every server answers and then runs until it is stopped. Exit codes: 2 usage, 3 could not
+// prepare or start. Every line of every server also goes, timed and with the copy's path replaced, to
 // <root>/test-results/consumer-serve.log (#217), beside the trace of a failed test; a line that cannot be written is
 // reported on stderr and skipped.
-import { spawn } from "node:child_process";
+import { spawn, spawnSync } from "node:child_process";
 import type { ChildProcess } from "node:child_process";
 import {
   appendFileSync,
+  cpSync,
   mkdirSync,
   mkdtempSync,
   readFileSync,
@@ -26,7 +29,14 @@ import { prepare } from "./check-consumer.ts";
 import { childEnv, isResult } from "./gate-step.ts";
 import { CANNOT, USAGE } from "./pinned.ts";
 
-export const PORTS = { prod: 4174, dev: 4175 };
+export const PORTS = {
+  prod: 4174,
+  dev: 4175,
+  plainProd: 4176,
+  plainDev: 4177,
+  control: 4178,
+};
+export type Ports = typeof PORTS;
 /** CON-08's second row: a route whose `img` has another `src` on the server than in the browser. */
 export const MISMATCH = `<script lang="ts">
   const src = typeof window === "undefined" ? "/a.png" : "/b.png";
@@ -38,6 +48,15 @@ export const MISMATCH = `<script lang="ts">
 /** CON-10's second row: the line of the app's stylesheet that the development server's copy goes without. */
 export const IMPORT =
   '@import "@coding_doc/sveltedt/styles.css" layer(components);\n';
+
+/** CON-29's second row: the line of the plain app's root layout that its development server's copy goes without. */
+export const PLAIN_IMPORT = '  import "@coding_doc/sveltedt/styles.css";\n';
+
+/** CON-30: the style-src-attr entry of the plain app's policy configuration, which the control goes without. */
+export const ALLOWANCE = /\n[ \t]*"style-src-attr": \[[^\]]*\],/;
+
+/** CON-30's second route, planted in the control only, the target of its client-side navigation. */
+export const SECOND = "<h1>Second</h1>\n";
 
 /** A server process with the last lines it printed and why it could not be started, if it could not. */
 interface Server {
@@ -115,76 +134,202 @@ async function wait(
   return `${server.name} did not answer within ${ms / 1000} s`;
 }
 
+/** True when something answers at `url` at all, whatever its status. */
+async function answers(url: string): Promise<boolean> {
+  try {
+    await fetch(url, { signal: AbortSignal.timeout(2000) });
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+/** Removes `line` from `file`, or says why it could not. */
+function without(
+  file: string,
+  line: string | RegExp,
+  what: string,
+): string | undefined {
+  let text = "";
+  try {
+    text = readFileSync(file, "utf8");
+  } catch {
+    // no such file: the line below says the line is missing
+  }
+  const kept = text.replace(line, "");
+  if (kept === text) return what;
+  writeFileSync(file, kept);
+  return undefined;
+}
+
 /**
- * Plants the mismatch route in `copy` and removes the import of the package's stylesheet from its app.css (or returns
- * why it could not), starts the development server and waits for it on both routes (the first request
- * compiles a route), then starts the production server and waits for it: so when 4174 answers, so does 4175. A stop
- * function and a promise of why a server died later, or what failed.
+ * CON-30's control: plain/ copied to plain-control/ (its modules resolve to the copy's root install, the same versions
+ * and tarball), the style-src-attr entry removed from its configuration, the route /second planted, and built with the
+ * plain app's vite. Why it could not be made, or undefined.
+ */
+function control(copy: string): string | undefined {
+  const plain = join(copy, "plain");
+  const dir = join(copy, "plain-control");
+  try {
+    for (const f of [
+      "package.json",
+      "vite.config.js",
+      "tsconfig.json",
+      "src",
+      "static",
+    ])
+      cpSync(join(plain, f), join(dir, f), { recursive: true });
+    const removed = without(
+      join(dir, "vite.config.js"),
+      ALLOWANCE,
+      "the plain app's vite.config.js holds no style-src-attr entry",
+    );
+    if (removed) return removed;
+    mkdirSync(join(dir, "src", "routes", "second"), { recursive: true });
+    writeFileSync(join(dir, "src", "routes", "second", "+page.svelte"), SECOND);
+  } catch (e) {
+    return `the control could not be made: ${(e as Error).message}`;
+  }
+  // A time limit, so a hung build ends with its own message (Playwright's webServer limit may still come first)
+  const built = spawnSync(
+    join(plain, "node_modules", ".bin", "vite"),
+    ["build"],
+    { cwd: dir, env: childEnv(), encoding: "utf8", timeout: 120_000 },
+  );
+  if (built.status === 0) return undefined;
+  const said = `${built.stdout ?? ""}${built.stderr ?? ""}`
+    .split("\n")
+    .filter(Boolean)
+    .slice(-5);
+  return `the control's build exited ${built.status ?? built.error?.message ?? built.signal ?? "without a status"}${said.length ? `: ${said.join(" | ")}` : ""}`;
+}
+
+/** One server to launch: its name, command, folder, environment and the addresses that must answer before the next. */
+interface Spec {
+  name: string;
+  cmd: string;
+  args: string[];
+  cwd: string;
+  env: NodeJS.ProcessEnv;
+  urls: string[];
+}
+
+/** The servers in their launch order; the Tailwind 4 app's production server last, as Playwright waits on it alone. */
+function specs(copy: string, ports: Ports): Spec[] {
+  const plain = join(copy, "plain");
+  const dev = (
+    name: string,
+    cwd: string,
+    port: number,
+    paths: string[],
+  ): Spec => ({
+    name,
+    cmd: join(cwd, "node_modules", ".bin", "vite"),
+    args: [
+      "dev",
+      "--host",
+      "127.0.0.1",
+      "--port",
+      String(port),
+      "--strictPort",
+    ],
+    cwd,
+    env: childEnv(),
+    urls: paths.map((p) => `http://127.0.0.1:${port}${p}`),
+  });
+  const prod = (name: string, cwd: string, port: number): Spec => ({
+    name,
+    cmd: process.execPath,
+    args: ["build"],
+    cwd,
+    env: { ...childEnv(), HOST: "127.0.0.1", PORT: String(port) },
+    urls: [`http://127.0.0.1:${port}/`],
+  });
+  return [
+    // The first request compiles a route: both are asked for once before the tests start
+    dev("the development server", copy, ports.dev, ["/", "/mismatch"]),
+    dev("the plain development server", plain, ports.plainDev, ["/"]),
+    prod("the plain production server", plain, ports.plainProd),
+    prod("the control server", join(copy, "plain-control"), ports.control),
+    prod("the production server", copy, ports.prod),
+  ];
+}
+
+/**
+ * Plants what the development servers and the control need (the Tailwind 4 app's mismatch route and its app.css
+ * without the package's stylesheet; the plain app's layout without its import; the control, built), or returns why it
+ * could not; then launches the servers one by one, each once the one before answers, the Tailwind 4 app's production
+ * server last: so when 4174 answers, so do the others. A stop function and a promise of why a server died later, or
+ * what failed.
  */
 export async function start(
   copy: string,
-  ports = PORTS,
+  ports: Ports = PORTS,
   ms = 60_000,
   log?: string,
+  launched: ChildProcess[] = [],
 ): Promise<{ stop: () => void; died: Promise<string> } | string> {
   if (log) {
     mkdirSync(dirname(log), { recursive: true });
     writeFileSync(log, "");
   }
-  const css = join(copy, "src", "app.css");
-  let sheet = "";
-  try {
-    sheet = readFileSync(css, "utf8");
-  } catch {
-    // no app.css: the line below says the import is missing
-  }
-  if (!sheet.includes(IMPORT))
-    return "the copy's src/app.css does not import the package's stylesheet";
-  writeFileSync(css, sheet.replace(IMPORT, ""));
+  // The control first: it is a copy of the plain app as it is, its import included
+  const planted =
+    without(
+      join(copy, "src", "app.css"),
+      IMPORT,
+      "the copy's src/app.css does not import the package's stylesheet",
+    ) ??
+    control(copy) ??
+    without(
+      join(copy, "plain", "src", "routes", "+layout.svelte"),
+      PLAIN_IMPORT,
+      "the plain app's root layout does not import the package's stylesheet",
+    );
+  if (planted) return planted;
   mkdirSync(join(copy, "src", "routes", "mismatch"), { recursive: true });
   writeFileSync(
     join(copy, "src", "routes", "mismatch", "+page.svelte"),
     MISMATCH,
   );
-  const dev = launch(
-    "the development server",
-    join(copy, "node_modules", ".bin", "vite"),
-    ["dev", "--host", "127.0.0.1", "--port", String(ports.dev), "--strictPort"],
-    copy,
-    childEnv(),
-    log,
-  );
-  let prod: Server | undefined;
+  // Each child goes into `launched` as it starts, so the caller can stop it while start still waits
+  const servers: Server[] = [];
   const stop = (): void => {
-    dev.child.kill();
-    prod?.child.kill();
+    for (const child of launched) child.kill();
   };
-  let problem = await wait(`http://127.0.0.1:${ports.dev}/`, dev, ms);
-  problem ??= await wait(`http://127.0.0.1:${ports.dev}/mismatch`, dev, ms);
-  if (!problem) {
-    prod = launch(
-      "the production server",
-      process.execPath,
-      ["build"],
-      copy,
-      {
-        ...childEnv(),
-        HOST: "127.0.0.1",
-        PORT: String(ports.prod),
-      },
+  let report: (why: string) => void = () => undefined;
+  const died = new Promise<string>((resolve) => (report = resolve));
+  for (const spec of specs(copy, ports)) {
+    // A port that answers before its server starts is held by another process, which the tests would then read
+    const [first] = spec.urls;
+    if (first && (await answers(first))) {
+      stop();
+      return `${spec.name}'s port already answers: another process holds ${new URL(first).port}`;
+    }
+    const server = launch(
+      spec.name,
+      spec.cmd,
+      spec.args,
+      spec.cwd,
+      spec.env,
       log,
     );
-    problem = await wait(`http://127.0.0.1:${ports.prod}/`, prod, ms);
+    servers.push(server);
+    launched.push(server.child);
+    server.child.on("exit", () =>
+      report(`${server.name} ${ended(server) ?? "stopped"}`),
+    );
+    let problem: string | undefined;
+    for (const url of spec.urls) problem ??= await wait(url, server, ms);
+    // A server that answered and then ended while a later one started is a failed start too
+    problem ??= servers
+      .map((s) => (ended(s) ? `${s.name} ${ended(s)}` : undefined))
+      .find(Boolean);
+    if (problem) {
+      stop();
+      return problem;
+    }
   }
-  if (problem || !prod) {
-    stop();
-    return problem ?? "the production server was not started";
-  }
-  const servers = [dev, prod];
-  const died = new Promise<string>((resolve) => {
-    for (const s of servers)
-      s.child.on("exit", () => resolve(`${s.name} ${ended(s) ?? "stopped"}`));
-  });
   return { stop, died };
 }
 
@@ -201,9 +346,10 @@ async function main(argv: string[]): Promise<number> {
       ? resolve(argv[at + 1])
       : join(dirname(fileURLToPath(import.meta.url)), "..");
   const dir = mkdtempSync(join(tmpdir(), "consumer-serve-"));
-  let stop = (): void => undefined;
+  // Filled by start as each server starts: a stop during start-up ends the servers it has launched
+  const launched: ChildProcess[] = [];
   const clean = (): void => {
-    stop();
+    for (const child of launched) child.kill();
     rmSync(dir, { recursive: true, force: true });
   };
   // Before the preparation: Playwright ends a webServer with SIGKILL unless gracefulShutdown names SIGTERM
@@ -226,11 +372,11 @@ async function main(argv: string[]): Promise<number> {
     PORTS,
     undefined,
     join(root, "test-results", "consumer-serve.log"),
+    launched,
   );
   if (typeof started === "string") return fail(started);
-  stop = started.stop;
   console.log(
-    `The consumer: http://127.0.0.1:${PORTS.prod}/ and its development server http://127.0.0.1:${PORTS.dev}/`,
+    `The consumer: http://127.0.0.1:${PORTS.prod}/ and its development server http://127.0.0.1:${PORTS.dev}/; the plain app http://127.0.0.1:${PORTS.plainProd}/, its development server http://127.0.0.1:${PORTS.plainDev}/ and its control http://127.0.0.1:${PORTS.control}/`,
   );
   return fail(await started.died);
 }

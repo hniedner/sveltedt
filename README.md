@@ -22,8 +22,8 @@ independent project, not affiliated with or endorsed by DataTables.
 The package is `@coding_doc/sveltedt` on npm, 0.1.0 the first release (npm refused the bare name `sveltedt` as too
 similar to an existing package); if npm grants the bare name later, the package moves there and `@coding_doc/sveltedt`
 is deprecated with a pointer to it. Every block below that is a file of the
-[consumer project](consumer/), a SvelteKit app the tests install the packed package into and run in Chromium, Firefox
-and WebKit, is checked to equal that file, so the code runs as shown.
+[consumer project](consumer/), two SvelteKit apps (one without Tailwind, one with Tailwind 4) the tests install the
+packed package into and run in Chromium, Firefox and WebKit, is checked to equal that file, so the code runs as shown.
 
 Add the package to a SvelteKit app (SvelteKit bundles development dependencies into the app's server build):
 
@@ -47,9 +47,7 @@ Import the stylesheet once. In an application without Tailwind, import it in the
 {@render children()}
 ```
 
-That layout is the consumer project's app without Tailwind, which the tests install the packed package into, build,
-serve and type-check; its checks in a browser come with [#342](https://github.com/hniedner/sveltedt/issues/342). In a
-Tailwind 4 application, import it into the components layer of the main CSS file, `src/app.css`, after Tailwind:
+In a Tailwind 4 application, import it into the components layer of the main CSS file, `src/app.css`, after Tailwind:
 
 <!-- quick start: consumer/src/app.css -->
 
@@ -511,8 +509,8 @@ Planned, in this order:
 - **Styling hooks and variants** (PRD-T7, PRD-T8, PRD-T13, PRD-T14, PRD-T10; [#111], [#118]): a column's `class`,
   `align` and `headerClass`, `rowClass` and `cellClass`, `orderColumn`, and the striped, hover, bordered and compact
   variants. Until then the public classes of the [styling guide](docs/styling.md) are the hooks.
-- **A Bootstrap 5.3 consumer app** (PRD-W8, [#343]): the packed package is run in a Tailwind 4 SvelteKit app, not yet
-  in a Bootstrap page.
+- **A Bootstrap 5.3 consumer app** (PRD-W8, [#343]): the packed package is run in a SvelteKit app without Tailwind and
+  in a Tailwind 4 one, not yet in a Bootstrap page.
 - **The test site's page with every feature** (PRD-W6, [#172]) and its check that the site imports SvelteDT only
   through the package's exports (PRD-W1): the page needs the features above, and the import check is not yet built.
 - **Speed, size and memory budgets** (PRD-P1, PRD-P3, PRD-P4, PRD-P5, PRD-P6, and the 50,000-row dataset they run on,

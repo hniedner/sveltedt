@@ -1,12 +1,17 @@
 // The consumer project's statements in a real browser (spec/package.md CON-06, CON-08, CON-10, CON-12, CON-13, CON-15,
-// CON-17, CON-18 and CON-19), in each engine of playwright.config.ts: its production server on 4174 and its development
-// server on 4175, both from one copy that the packed package is installed into (scripts/consumer-serve.ts). The
-// development server runs the copy without the import of the package's stylesheet (CON-10's second row).
+// CON-17, CON-18, CON-19, CON-28, CON-29 and CON-30), in each engine of playwright.config.ts, from one copy that the
+// packed package is installed into (scripts/consumer-serve.ts): the Tailwind 4 app's production server on 4174 and its
+// development server on 4175, which runs the copy without the import of the package's stylesheet (CON-10's second
+// row); the plain app's production server on 4176 and its development server on 4177, likewise without its layout's
+// import (CON-29's second row); and on 4178 the control, the plain app built without its style-src-attr allowance.
 import { expect, test, type Page, type Route } from "@playwright/test";
 import { expectTheme10 } from "./theme-table.ts";
 
 const PROD = "http://127.0.0.1:4174";
 const DEV = "http://127.0.0.1:4175";
+const PLAIN = "http://127.0.0.1:4176";
+const PLAIN_DEV = "http://127.0.0.1:4177";
+const CONTROL = "http://127.0.0.1:4178";
 // SvelteKit's route announcer is rendered by the client only: its element is the sign that the page is hydrated
 const hydrated = (page: Page) =>
   page.waitForSelector("#svelte-announcer", {
@@ -14,26 +19,48 @@ const hydrated = (page: Page) =>
     timeout: 20_000,
   });
 
+// True when the list page at `base`, once hydrated, still holds the table the parser built from the server's HTML: the
+// first table was seen while the document was still loading (so the server sent it, not a client render) and is the one
+async function hydratesInPlace(page: Page, base: string): Promise<boolean> {
+  // The first table the parser inserts, held before any script of the page runs, with the document's state then
+  await page.addInitScript(() => {
+    const seen = window as unknown as { __first?: Element; __state?: string };
+    const watch = new MutationObserver(() => {
+      seen.__first ??= document.querySelector("table") ?? undefined;
+      if (seen.__first) {
+        seen.__state = document.readyState;
+        watch.disconnect();
+      }
+    });
+    watch.observe(document, { childList: true, subtree: true });
+  });
+  await page.goto(`${base}/`);
+  await hydrated(page);
+  return page.evaluate(() => {
+    const { __first: first, __state: state } = window as unknown as {
+      __first?: Element;
+      __state?: string;
+    };
+    return (
+      state === "loading" &&
+      first !== undefined &&
+      first === document.querySelector("table")
+    );
+  });
+}
+
 // @spec("CON-06")
 test("CON-06: the production list page hydrates in place: its table is the one the parser built", async ({
   page,
 }) => {
-  // The first table the parser inserts, held before any script of the page runs
-  await page.addInitScript(() => {
-    const seen = window as unknown as { __first?: Element };
-    const watch = new MutationObserver(() => {
-      seen.__first ??= document.querySelector("table") ?? undefined;
-      if (seen.__first) watch.disconnect();
-    });
-    watch.observe(document, { childList: true, subtree: true });
-  });
-  await page.goto(`${PROD}/`);
-  await hydrated(page);
-  const same = await page.evaluate(() => {
-    const first = (window as unknown as { __first?: Element }).__first;
-    return first !== undefined && first === document.querySelector("table");
-  });
-  expect(same).toBe(true);
+  expect(await hydratesInPlace(page, PROD)).toBe(true);
+});
+
+// @spec("CON-28")
+test("CON-28: the plain app's production list page hydrates in place: its table is the one the parser built", async ({
+  page,
+}) => {
+  expect(await hydratesInPlace(page, PLAIN)).toBe(true);
 });
 
 // The hydration warnings the page's scripts wrote to the console, from the start until the page is hydrated
@@ -358,4 +385,84 @@ test.describe("CON-17", () => {
       );
       expect(await statusLayout(page)).toEqual(before);
     });
+});
+
+// @spec("CON-29")
+test.describe("CON-29", () => {
+  test("the plain app's one import of the package stylesheet in its root layout hides the caption", async ({
+    page,
+  }) => {
+    expect(await captionBox(page, PLAIN)).toEqual([1, 1]);
+  });
+  test("a copy of the plain app without that import shows the caption larger than 1 by 1 px", async ({
+    page,
+  }) => {
+    const [width, height] = await captionBox(page, PLAIN_DEV);
+    expect(width > 1 || height > 1).toBe(true);
+  });
+});
+
+// The listener's style-src-attr entries, read once every earlier event has arrived: the test asks for an image the
+// policy blocks (a sentinel, on a host of its own, so its event is known by its blocked address) and waits for its
+// event, which the browser queues after every earlier one; the sentinel's own entry is an img-src one
+const attrEntries = (page: Page, host: string): Promise<number> =>
+  page.evaluate(async (sentinel) => {
+    await new Promise<void>((done) => {
+      document.addEventListener("securitypolicyviolation", (event) => {
+        if (event.blockedURI.startsWith(sentinel)) done();
+      });
+      new Image().src = `${sentinel}/sentinel.png`;
+    });
+    const list = (window as unknown as { __csp: { directive: string }[] })
+      .__csp;
+    return list.filter((entry) => entry.directive === "style-src-attr").length;
+  }, `https://${host}.invalid`);
+
+// @spec("CON-30")
+test("CON-30: without the allowance, the plain app raises one style-src-attr violation on a first load and none on a client-side navigation", async ({
+  page,
+}) => {
+  await page.goto(`${CONTROL}/`);
+  await hydrated(page);
+  const first = await attrEntries(page, "first");
+  expect(
+    first,
+    first === 0
+      ? "the allowance is no longer needed: remove it (PRD-D3, sveltejs/kit#11747)"
+      : "a PRD-S1 failure: more than the route announcer's one style-src-attr violation",
+  ).toBe(1);
+  // The one entry is an inline style, and the route announcer carries the style attribute it came from
+  expect(
+    await page.evaluate(() =>
+      (
+        window as unknown as { __csp: { directive: string; blocked: string }[] }
+      ).__csp
+        .filter((entry) => entry.directive === "style-src-attr")
+        .map((entry) => entry.blocked),
+    ),
+  ).toEqual(["inline"]);
+  expect(
+    await page.locator("#svelte-announcer").getAttribute("style"),
+  ).not.toBeNull();
+  // A link added after hydration: SvelteKit's router takes any link of the document. The mark on the window and the
+  // URL show that the navigation stayed on this page's window, not a full load with a fresh listener's list
+  await page.evaluate(() => {
+    (window as unknown as { __kept?: boolean }).__kept = true;
+    const link = document.body.appendChild(document.createElement("a"));
+    link.href = "/second";
+    link.textContent = "To the second page";
+  });
+  await page.getByRole("link", { name: "To the second page" }).click();
+  await expect(page.getByRole("heading", { name: "Second" })).toBeVisible();
+  expect(page.url()).toBe(`${CONTROL}/second`);
+  expect(
+    await page.evaluate(
+      () => (window as unknown as { __kept?: boolean }).__kept,
+    ),
+    "the navigation was a full load, not a client-side one",
+  ).toBe(true);
+  expect(
+    await attrEntries(page, "second"),
+    "a PRD-S1 failure: a style-src-attr violation on a client-side navigation",
+  ).toBe(1);
 });

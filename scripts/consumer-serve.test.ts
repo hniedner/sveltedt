@@ -18,18 +18,44 @@ import {
 import { tmpdir } from "node:os";
 import { pathToFileURL } from "node:url";
 import { join } from "node:path";
+import type { ChildProcess } from "node:child_process";
+import { createServer as createHttpServer } from "node:http";
 import { after, mock, test } from "node:test";
 import { readyLine, spawnGroup, stop } from "./children.ts";
 import { HERE } from "./gate-step.ts";
-import { IMPORT, start } from "./consumer-serve.ts";
+import {
+  ALLOWANCE,
+  IMPORT,
+  PLAIN_IMPORT,
+  PORTS,
+  SECOND,
+  start,
+} from "./consumer-serve.ts";
+import type { Ports } from "./consumer-serve.ts";
 
-const free = (): Promise<number> =>
-  new Promise((resolve) => {
-    const s = createServer().listen(0, "127.0.0.1", () => {
-      const { port } = s.address() as { port: number };
-      s.close(() => resolve(port));
-    });
-  });
+// Five distinct free ports, one per server of `start`: all five are held open until each is chosen, so the system
+// cannot hand the same port out twice (a port closed at once can come back on the next ask)
+async function fivePorts(): Promise<Ports> {
+  const held = await Promise.all(
+    Array.from(
+      { length: 5 },
+      () =>
+        new Promise<ReturnType<typeof createServer>>((resolve) => {
+          const s = createServer().listen(0, "127.0.0.1", () => resolve(s));
+        }),
+    ),
+  );
+  const [prod, dev, plainProd, plainDev, control] = held.map(
+    (s) => (s.address() as { port: number }).port,
+  ) as [number, number, number, number, number];
+  await Promise.all(
+    held.map((s) => new Promise((resolve) => s.close(resolve))),
+  );
+  return { prod, dev, plainProd, plainDev, control };
+}
+// True once nothing answers on any of `p`'s ports
+const allClosed = async (p: Ports): Promise<boolean> =>
+  (await Promise.all(Object.values(p).map(closed))).every(Boolean);
 // True once nothing answers on `port` (polled for 3 s: a stopped server takes a moment to go)
 async function closed(port: number): Promise<boolean> {
   for (let i = 0; i < 30; i++) {
@@ -48,8 +74,17 @@ const TAILWIND = '@import "tailwindcss";\n';
 // A fake vite that listens on --port after `delay` ms, and a fake build/index.js that listens on PORT after `delay`
 // Every fake ends itself after 20 s, so a server that the code under test fails to stop cannot hold the run open
 const LISTEN = (port: string, delay: number): string =>
-  `setTimeout(() => process.exit(0), 20000); setTimeout(() => import("node:http").then((h) => h.createServer((q, r) => r.end("ok")).listen(Number(${port}), "127.0.0.1")), ${delay});`;
-function fake(opts: { dev: string; prod: string }): string {
+  `setTimeout(() => process.exit(0), 20000); setTimeout(() => import("node:http").then((h) => h.createServer((q, r) => r.end(require("node:path").basename(process.cwd()) + (process.argv.includes("dev") ? " dev" : " prod"))).listen(Number(${port}), "127.0.0.1")), ${delay});`;
+// The plain app's root layout and policy configuration as the fakes hold them: the import and the allowance in place
+const LAYOUT = `<script lang="ts">\n${PLAIN_IMPORT}</script>\n`;
+const CONFIG = `export default {\n  csp: {\n    "style-src": ["self"],\n    "style-src-attr": [\n      "unsafe-hashes",\n    ],\n  },\n};\n`;
+// A copy with the Tailwind 4 app at its root and the plain app in plain/; the plain app's fake vite also builds: with
+// `build` it writes build/index.js, which serves as `plain.prod` does (the control is built that way)
+function fake(opts: {
+  dev: string;
+  prod: string;
+  plain?: { dev: string; prod: string };
+}): string {
   const copy = mkdtempSync(join(tmpdir(), "serve-test-"));
   after(() => rmSync(copy, { recursive: true, force: true }));
   mkdirSync(join(copy, "node_modules", ".bin"), { recursive: true });
@@ -60,6 +95,21 @@ function fake(opts: { dev: string; prod: string }): string {
   writeFileSync(vite, `#!/usr/bin/env node\n${opts.dev}\n`);
   chmodSync(vite, 0o755);
   writeFileSync(join(copy, "build", "index.js"), opts.prod);
+  const plain = join(copy, "plain");
+  const own = opts.plain ?? GOOD;
+  for (const d of ["node_modules/.bin", "build", "src/routes", "static"])
+    mkdirSync(join(plain, d), { recursive: true });
+  writeFileSync(join(plain, "src", "routes", "+layout.svelte"), LAYOUT);
+  writeFileSync(join(plain, "vite.config.js"), CONFIG);
+  writeFileSync(join(plain, "package.json"), "{}\n");
+  writeFileSync(join(plain, "tsconfig.json"), "{}\n");
+  writeFileSync(join(plain, "build", "index.js"), own.prod);
+  const plainVite = join(plain, "node_modules", ".bin", "vite");
+  writeFileSync(
+    plainVite,
+    `#!/usr/bin/env node\nif (process.argv[2] === "build") { const fs = require("node:fs"); fs.writeFileSync("built-with", (fs.existsSync("src/routes/second/+page.svelte") ? "second" : "no second") + (fs.readFileSync("vite.config.js", "utf8").includes("style-src-attr") ? ", allowance" : ", no allowance")); fs.mkdirSync("build", { recursive: true }); fs.writeFileSync("build/index.js", ${JSON.stringify(own.prod)}); } else { ${own.dev} }\n`,
+  );
+  chmodSync(plainVite, 0o755);
   return copy;
 }
 // A server that listens on `port` but answers 503, so `wait` keeps polling, and writes `stamp` once it listens. It
@@ -76,9 +126,12 @@ test(
   { timeout: 30_000 },
   async () => {
     const copy = fake(GOOD);
-    const ports = { dev: await free(), prod: await free() };
+    const ports = await fivePorts();
     const started = await start(copy, ports, 5000);
-    assert.ok(typeof started !== "string", "the servers did not start");
+    assert.ok(
+      typeof started !== "string",
+      `the servers did not start: ${typeof started === "string" ? started : ""}`,
+    );
     after(() => started.stop()); // a failed assertion below must not leave the servers holding the run open
     assert.ok(
       existsSync(join(copy, "src", "routes", "mismatch", "+page.svelte")),
@@ -86,14 +139,7 @@ test(
     assert.equal(readFileSync(join(copy, "src", "app.css"), "utf8"), TAILWIND);
     assert.equal((await fetch(`http://127.0.0.1:${ports.prod}/`)).status, 200);
     started.stop();
-    assert.ok(
-      await closed(ports.dev),
-      "the development server still answers after stop",
-    );
-    assert.ok(
-      await closed(ports.prod),
-      "the production server still answers after stop",
-    );
+    assert.ok(await allClosed(ports), "a server still answers after stop");
   },
 );
 test(
@@ -101,14 +147,11 @@ test(
   { timeout: 30_000 },
   async () => {
     const failed = async (opts: typeof GOOD, ms: number): Promise<string> => {
-      const ports = { dev: await free(), prod: await free() };
+      const ports = await fivePorts();
       const r = await start(fake(opts), ports, ms);
       if (typeof r !== "string") r.stop(); // a start that should have failed must not hold the run open
       assert.equal(typeof r, "string");
-      assert.ok(
-        (await closed(ports.dev)) && (await closed(ports.prod)),
-        "a failed start left a server",
-      );
+      assert.ok(await allClosed(ports), "a failed start left a server");
       return r as string;
     };
     assert.equal(
@@ -142,7 +185,7 @@ test("the real consumer's app.css holds the line the development server's copy g
 test("start: a copy whose app.css lacks the stylesheet import starts no server", async () => {
   const copy = fake(GOOD);
   writeFileSync(join(copy, "src", "app.css"), TAILWIND);
-  const ports = { dev: await free(), prod: await free() };
+  const ports = await fivePorts();
   assert.equal(
     await start(copy, ports, 5000),
     "the copy's src/app.css does not import the package's stylesheet",
@@ -150,24 +193,222 @@ test("start: a copy whose app.css lacks the stylesheet import starts no server",
   assert.ok(await closed(ports.dev), "a server was started");
 });
 test(
-  "start: the production server is started only after the development server answers, so Playwright's wait on 4174 covers both",
+  "start: the Tailwind 4 app's production server is started only after every other server answers, so Playwright's wait on 4174 covers them all",
   { timeout: 30_000 },
   async () => {
     const stamp = (name: string): string =>
       `require("node:fs").writeFileSync("${name}", String(Date.now()));`;
+    // Each plain fake stamps a file named after its folder, beside the copy's root: plain, plain-control
+    const own = `require("node:fs").writeFileSync("../" + require("node:path").basename(process.cwd()) + "-up", String(Date.now()));`;
     const copy = fake({
       dev: `setTimeout(() => { ${stamp("dev-up")} ${GOOD.dev} }, 500);`,
       prod: `${stamp("prod-up")} ${GOOD.prod}`,
+      plain: {
+        dev: `setTimeout(() => { ${stamp("../plain-dev-up")} ${GOOD.dev} }, 300);`,
+        prod: `setTimeout(() => { ${own} ${GOOD.prod} }, 300);`,
+      },
     });
-    const ports = { dev: await free(), prod: await free() };
+    const ports = await fivePorts();
     const started = await start(copy, ports, 5000);
-    assert.ok(typeof started !== "string", "the servers did not start");
+    assert.ok(
+      typeof started !== "string",
+      `the servers did not start: ${typeof started === "string" ? started : ""}`,
+    );
     after(() => started.stop());
     const at = (name: string): number =>
       Number(readFileSync(join(copy, name), "utf8"));
-    assert.ok(at("prod-up") >= at("dev-up"));
+    for (const other of [
+      "dev-up",
+      "plain-dev-up",
+      "plain-up",
+      "plain-control-up",
+    ])
+      assert.ok(at("prod-up") >= at(other), other);
   },
 );
+test(
+  "start: the plain app's servers and the control answer; the plain layout goes without its import; the control is the plain app with its import, without the allowance, with /second, built",
+  { timeout: 30_000 },
+  async () => {
+    const copy = fake(GOOD);
+    const ports = await fivePorts();
+    const started = await start(copy, ports, 5000);
+    assert.ok(
+      typeof started !== "string",
+      `the servers did not start: ${typeof started === "string" ? started : ""}`,
+    );
+    after(() => started.stop());
+    // Each fake answers with its folder and kind, so each port is shown to be its own server
+    const body = async (port: number): Promise<string> =>
+      (await fetch(`http://127.0.0.1:${port}/`)).text();
+    assert.equal(await body(ports.plainProd), "plain prod");
+    assert.equal(await body(ports.plainDev), "plain dev");
+    assert.equal(await body(ports.control), "plain-control prod");
+    const read = (...path: string[]): string =>
+      readFileSync(join(copy, ...path), "utf8");
+    assert.equal(
+      read("plain", "src", "routes", "+layout.svelte"),
+      LAYOUT.replace(PLAIN_IMPORT, ""),
+    );
+    const control = ["plain-control"];
+    assert.equal(read(...control, "src", "routes", "+layout.svelte"), LAYOUT);
+    const config = read(...control, "vite.config.js");
+    assert.ok(!ALLOWANCE.test(config) && !config.includes("style-src-attr"));
+    assert.ok(config.includes('"style-src": ["self"]'));
+    assert.equal(
+      read(...control, "src", "routes", "second", "+page.svelte"),
+      SECOND,
+    );
+    assert.ok(existsSync(join(copy, ...control, "build", "index.js")));
+    // What the build saw: the route planted and the allowance gone before it ran
+    assert.equal(read(...control, "built-with"), "second, no allowance");
+  },
+);
+test(
+  "start: a control whose plain files cannot be copied, or whose vite cannot be started, starts no server and says why",
+  { timeout: 30_000 },
+  async () => {
+    const rows: [string, (copy: string) => void, RegExp][] = [
+      [
+        "no static folder",
+        (copy) => rmSync(join(copy, "plain", "static"), { recursive: true }),
+        /^the control could not be made: .*ENOENT/,
+      ],
+      [
+        "no vite",
+        (copy) => rmSync(join(copy, "plain", "node_modules", ".bin", "vite")),
+        /^the control's build exited .*ENOENT/,
+      ],
+    ];
+    for (const [name, plant, message] of rows) {
+      const copy = fake(GOOD);
+      plant(copy);
+      const ports = await fivePorts();
+      const r = await start(copy, ports, 5000);
+      if (typeof r !== "string") r.stop();
+      assert.equal(typeof r, "string", name);
+      assert.match(r as string, message, name);
+      assert.ok(await allClosed(ports), `${name}: a server was started`);
+    }
+  },
+);
+test(
+  "start: a port that already answers before its server starts is could not start, and the servers launched before it end",
+  { timeout: 30_000 },
+  async () => {
+    const ports = await fivePorts();
+    const held = createHttpServer((_, r) => r.end("other")).listen(
+      ports.plainProd,
+      "127.0.0.1",
+    );
+    after(() => held.close());
+    await new Promise((r) => held.once("listening", r));
+    const r = await start(fake(GOOD), ports, 5000);
+    if (typeof r !== "string") r.stop();
+    assert.equal(
+      r,
+      `the plain production server's port already answers: another process holds ${ports.plainProd}`,
+    );
+    held.close();
+    assert.ok(await allClosed(ports), "a server was left");
+  },
+);
+test(
+  "start: a server that answered and then ended while a later one started is a failed start",
+  { timeout: 30_000 },
+  async () => {
+    const ports = await fivePorts();
+    const r = await start(
+      fake({
+        ...GOOD,
+        plain: {
+          // The plain development server answers, then ends while the slower production servers start
+          dev: `${GOOD.dev} setTimeout(() => process.exit(5), 300);`,
+          prod: LISTEN("process.env.PORT", 800),
+        },
+      }),
+      ports,
+      5000,
+    );
+    if (typeof r !== "string") r.stop();
+    assert.equal(r, "the plain development server exited with 5");
+    assert.ok(await allClosed(ports), "a server was left");
+  },
+);
+test(
+  "start: the caller's list holds each server as it starts, so a stop during start-up ends them",
+  { timeout: 30_000 },
+  async () => {
+    const ports = await fivePorts();
+    const launched: ChildProcess[] = [];
+    // The last server never answers 200, so start waits while four servers run
+    const pending = start(
+      fake({ ...GOOD, prod: HELD("process.env.PORT", "prod-bound") }),
+      ports,
+      10_000,
+      undefined,
+      launched,
+    );
+    for (let i = 0; i < 100 && launched.length < 5; i++)
+      await new Promise((r) => setTimeout(r, 100));
+    assert.equal(launched.length, 5);
+    for (const child of launched) child.kill();
+    const r = await pending;
+    assert.equal(typeof r, "string");
+    assert.ok(await allClosed(ports), "a server was left");
+  },
+);
+test("the real plain app's layout and policy configuration hold the import and the allowance that the copies go without", () => {
+  const plain = join(HERE, "..", "consumer", "plain");
+  assert.ok(
+    readFileSync(
+      join(plain, "src", "routes", "+layout.svelte"),
+      "utf8",
+    ).includes(PLAIN_IMPORT),
+  );
+  const config = readFileSync(join(plain, "vite.config.js"), "utf8");
+  assert.match(config, ALLOWANCE);
+  // The entry removed, the rest of the policy stays
+  assert.ok(config.replace(ALLOWANCE, "").includes('"style-src": ["self"]'));
+});
+test("start: a plain layout without the import, a plain configuration without the allowance, or a control that does not build starts no server", async () => {
+  const rows: [string, (copy: string) => void, string][] = [
+    [
+      "layout",
+      (copy) =>
+        writeFileSync(
+          join(copy, "plain", "src", "routes", "+layout.svelte"),
+          "<p></p>\n",
+        ),
+      "the plain app's root layout does not import the package's stylesheet",
+    ],
+    [
+      "config",
+      (copy) =>
+        writeFileSync(
+          join(copy, "plain", "vite.config.js"),
+          "export default {};\n",
+        ),
+      "the plain app's vite.config.js holds no style-src-attr entry",
+    ],
+    [
+      "build",
+      (copy) =>
+        writeFileSync(
+          join(copy, "plain", "node_modules", ".bin", "vite"),
+          "#!/bin/sh\nexit 1\n",
+        ),
+      "the control's build exited 1",
+    ],
+  ];
+  for (const [name, plant, message] of rows) {
+    const copy = fake(GOOD);
+    plant(copy);
+    const ports = await fivePorts();
+    assert.equal(await start(copy, ports, 5000), message, name);
+    assert.ok(await allClosed(ports), `${name}: a server was started`);
+  }
+});
 // The text of `file` once it holds every one of `parts` (polled for 3 s: pipe data can trail the HTTP answer), else what
 // it holds; "" while there is no such file
 async function holds(file: string, parts: string[]): Promise<string> {
@@ -194,9 +435,12 @@ test(
     const stale = join(logs, "stale", "consumer-serve.log");
     mkdirSync(join(logs, "stale"));
     writeFileSync(stale, "earlier run\n");
-    const ports = { dev: await free(), prod: await free() };
+    const ports = await fivePorts();
     const started = await start(copy, ports, 5000, log);
-    assert.ok(typeof started !== "string", "the servers did not start");
+    assert.ok(
+      typeof started !== "string",
+      `the servers did not start: ${typeof started === "string" ? started : ""}`,
+    );
     after(() => started.stop());
     const text = await holds(log, ["dev warning", "prod up", "dev at"]);
     started.stop();
@@ -217,13 +461,11 @@ test(
       "the log holds the copy's real path",
     );
     // Another run empties the log it finds
-    const again = await start(
-      fake(GOOD),
-      { dev: await free(), prod: await free() },
-      5000,
-      stale,
+    const again = await start(fake(GOOD), await fivePorts(), 5000, stale);
+    assert.ok(
+      typeof again !== "string",
+      `the servers did not start: ${typeof again === "string" ? again : ""}`,
     );
-    assert.ok(typeof again !== "string", "the servers did not start");
     after(() => again.stop());
     again.stop();
     assert.ok(
@@ -243,11 +485,7 @@ test(
     ): Promise<string> => {
       const copy = fake(opts);
       if (bare) rmSync(join(copy, "node_modules", ".bin", "vite"));
-      const r = await start(
-        copy,
-        { dev: await free(), prod: await free() },
-        ms,
-      );
+      const r = await start(copy, await fivePorts(), ms);
       if (typeof r !== "string") r.stop();
       assert.equal(typeof r, "string");
       return r as string;
@@ -275,12 +513,11 @@ test(
       // Margin for a loaded runner: it dies at 3 s so prod is surely ready first
       prod: `${LISTEN("process.env.PORT", 0)} setTimeout(() => process.exit(7), 3000);`,
     });
-    const started = await start(
-      copy,
-      { dev: await free(), prod: await free() },
-      5000,
+    const started = await start(copy, await fivePorts(), 5000);
+    assert.ok(
+      typeof started !== "string",
+      `the servers did not start: ${typeof started === "string" ? started : ""}`,
     );
-    assert.ok(typeof started !== "string", "the servers did not start");
     after(() => started.stop());
     assert.equal(await started.died, "the production server exited with 7");
   },
@@ -299,13 +536,11 @@ test(
       // A line every 200 ms until the fake ends: some append lands after the swap however long start took
       dev: `${GOOD.dev} setInterval(() => console.log("late"), 200);`,
     });
-    const started = await start(
-      copy,
-      { dev: await free(), prod: await free() },
-      5000,
-      log,
+    const started = await start(copy, await fivePorts(), 5000, log);
+    assert.ok(
+      typeof started !== "string",
+      `the servers did not start: ${typeof started === "string" ? started : ""}`,
     );
-    assert.ok(typeof started !== "string", "the servers did not start");
     after(() => started.stop());
     // A directory in the log's place: the next append fails
     rmSync(log);
@@ -338,7 +573,7 @@ test(
     ];
     for (const { name, opts, stamp } of rows) {
       const copy = fake(opts);
-      const ports = { dev: await free(), prod: await free() };
+      const ports = await fivePorts();
       const url = pathToFileURL(join(HERE, "consumer-serve.ts")).href;
       const child = spawnGroup(
         process.execPath,
@@ -356,10 +591,7 @@ test(
         `${name}: the fake did not bind within 3 s`,
       );
       await stop(child);
-      assert.ok(
-        (await closed(ports.dev)) && (await closed(ports.prod)),
-        `${name}: a listener is left`,
-      );
+      assert.ok(await allClosed(ports), `${name}: a listener is left`);
     }
   },
 );
@@ -389,6 +621,9 @@ test(
     const text = await holds(log, [
       "the development server: ",
       "the production server: ",
+      "the plain development server: ",
+      "the plain production server: ",
+      "the control server: ",
     ]);
     child.kill("SIGTERM");
     assert.equal(await code, 0);
@@ -400,7 +635,12 @@ test(
       readdirSync(mine).filter((n) => n.startsWith("consumer-serve-")),
       [],
     );
-    await assert.rejects(fetch("http://127.0.0.1:4174/"));
+    assert.match(text, /^\S+ the plain development server: /m);
+    assert.match(text, /^\S+ the plain production server: /m);
+    assert.match(text, /^\S+ the control server: /m);
+    // Every server ended with the program, so the next run finds its ports free
+    for (const port of Object.values(PORTS))
+      await assert.rejects(fetch(`http://127.0.0.1:${port}/`), String(port));
   },
 );
 test(
