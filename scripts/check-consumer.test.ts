@@ -16,12 +16,13 @@ import {
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { HERE, isResult } from "./gate-step.ts";
-import { PASS } from "./pinned.ts";
+import { CANNOT, PASS } from "./pinned.ts";
 import {
   analyse,
   check,
   plantRows,
   CANARIES,
+  faultTexts,
   floorOf,
   parsePeerReport,
   parseTypeReport,
@@ -99,6 +100,16 @@ const GOOD: State = {
     },
   },
   floor: { peer: "^5.57.1", installed: "5.57.1" },
+  client: {
+    files: new Map([
+      ["_app/immutable/chunks/a.js", 'const c="captionEmpty";'],
+      ["_app/immutable/chunks/b.js", 'const l="limitInvalid";'],
+    ]),
+    texts: new Map([
+      ["captionEmpty", "Table caption must not be empty."],
+      ["limitInvalid", "The page size is not a valid number."],
+    ]),
+  },
 };
 const found = (s: State, id: string): string[] =>
   analyse(s)
@@ -558,4 +569,44 @@ test("the script installs the real packed package into a copy of the real consum
   );
   assert.equal(r.status, 0, r.stdout);
   assert.match(r.stdout, /^PASS check-consumer: /m);
+});
+
+test("CON-14: the texts are read from src/lib/faults.ts, one per fault code", () => {
+  const texts = faultTexts(
+    readFileSync(new URL("../src/lib/faults.ts", import.meta.url), "utf8"),
+  );
+  assert.equal(texts.get("captionEmpty"), "Table caption must not be empty.");
+  assert.equal(
+    texts.get("limitInvalid"),
+    "The page size is not a valid number.",
+  );
+  assert.ok(texts.size >= 30, `only ${texts.size} texts read`);
+  assert.equal(faultTexts("const other = { a: 'x' };").size, 0);
+});
+
+test("CON-14: each finding names the file and the text, or the missing code", () => {
+  const kept: State = {
+    ...GOOD,
+    client: {
+      ...GOOD.client,
+      files: new Map([
+        [
+          "_app/immutable/chunks/a.js",
+          'const c="captionEmpty: Table caption must not be empty.";',
+        ],
+      ]),
+    },
+  };
+  assert.deepEqual(found(kept, "CON-14"), [
+    '_app/immutable/chunks/a.js holds the development text "Table caption must not be empty."',
+    "no file of the client build holds the code limitInvalid",
+  ]);
+});
+
+test("CON-14: no text read or no client file is could not check", () => {
+  for (const client of [
+    { ...GOOD.client, texts: new Map<string, string>() },
+    { ...GOOD.client, files: new Map<string, string>() },
+  ])
+    assert.equal(verdict({ ...GOOD, client }).code, CANNOT);
 });

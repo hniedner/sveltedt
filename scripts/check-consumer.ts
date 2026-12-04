@@ -5,6 +5,7 @@
 import { spawn, spawnSync } from "node:child_process";
 import {
   copyFileSync,
+  existsSync,
   mkdirSync,
   mkdtempSync,
   readdirSync,
@@ -18,6 +19,7 @@ import { createServer } from "node:net";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { parse } from "parse5";
+import ts from "typescript";
 import type { DefaultTreeAdapterTypes as Tree } from "parse5";
 import {
   childEnv,
@@ -85,6 +87,8 @@ export interface State {
   peers: { real: PeerReport; planted: PeerReport };
   /** CON-16: the packed manifest's peer range for svelte, and the Svelte version the copy installed. */
   floor: { peer: string; installed: string };
+  /** CON-14: the production client build's .js files by path, and each fault code's English text as faults.ts holds it. */
+  client: { files: Map<string, string>; texts: Map<string, string> };
 }
 export type Canary = Row<State>;
 
@@ -325,6 +329,49 @@ export function floorOf(
   }
 }
 
+/**
+ * CON-14's texts: each fault code with its English text, read from the `texts` object of src/lib/faults.ts, so a new
+ * fault is covered without a copied list. Empty when no such object is found.
+ */
+export function faultTexts(source: string): Map<string, string> {
+  const texts = new Map<string, string>();
+  const visit = (node: ts.Node): void => {
+    if (
+      ts.isVariableDeclaration(node) &&
+      ts.isIdentifier(node.name) &&
+      node.name.text === "texts" &&
+      node.initializer &&
+      ts.isObjectLiteralExpression(node.initializer)
+    ) {
+      for (const p of node.initializer.properties)
+        if (
+          ts.isPropertyAssignment(p) &&
+          ts.isIdentifier(p.name) &&
+          ts.isStringLiteralLike(p.initializer)
+        )
+          texts.set(p.name.text, p.initializer.text);
+      return;
+    }
+    ts.forEachChild(node, visit);
+  };
+  visit(ts.createSourceFile("faults.ts", source, ts.ScriptTarget.Latest));
+  return texts;
+}
+
+/** CON-14: the production client build holds no fault text and every fault code. */
+function production(s: State): Finding[] {
+  const { files, texts } = s.client;
+  const found: string[] = [];
+  for (const [code, text] of texts) {
+    for (const [path, body] of files)
+      if (body.includes(text))
+        found.push(`${path} holds the development text "${text}"`);
+    if (![...files.values()].some((body) => body.includes(code)))
+      found.push(`no file of the client build holds the code ${code}`);
+  }
+  return found.map((message) => ({ id: "CON-14", message }));
+}
+
 /** Every statement over one state, in the spec's order. */
 export function analyse(s: State): Finding[] {
   return [
@@ -335,6 +382,7 @@ export function analyse(s: State): Finding[] {
     ...policy(s),
     ...types(s),
     ...peers(s),
+    ...production(s),
     ...floor(s),
   ];
 }
@@ -490,6 +538,42 @@ export const CANARIES: Canary[] = [
     }),
     found: true,
   },
+  {
+    id: "CON-14",
+    row: "a fault's English text kept in a file of the production client build",
+    plant: (s) => {
+      const [path, body] = [...s.client.files][0] ?? ["none.js", ""];
+      const text = [...s.client.texts.values()][0] ?? "";
+      return {
+        ...s,
+        client: {
+          ...s.client,
+          files: new Map(s.client.files).set(path, `${body}"${text}"`),
+        },
+      };
+    },
+    found: true,
+  },
+  {
+    id: "CON-14",
+    row: "a fault code dropped from the production client build",
+    plant: (s) => {
+      const code = [...s.client.texts.keys()][0] ?? "";
+      return {
+        ...s,
+        client: {
+          ...s.client,
+          files: new Map(
+            [...s.client.files].map(([path, body]) => [
+              path,
+              body.replaceAll(code, ""),
+            ]),
+          ),
+        },
+      };
+    },
+    found: true,
+  },
 ];
 
 /** The first lines a failed command printed, without colour, for the details of a could-not-check. */
@@ -506,6 +590,15 @@ function readTree(dir: string): Contents {
   for (const f of readdirSync(dir, { recursive: true, encoding: "utf8" }))
     if (!statSync(join(dir, f)).isDirectory())
       files.set(f, readFileSync(join(dir, f)));
+  return files;
+}
+
+/** CON-14: every .js file of the production client build by its path under `dir`, as text; none when there is no such folder. */
+function clientFiles(dir: string): Map<string, string> {
+  const files = new Map<string, string>();
+  if (!existsSync(dir)) return files;
+  for (const [path, bytes] of readTree(dir))
+    if (path.endsWith(".js")) files.set(path, bytes.toString("utf8"));
   return files;
 }
 
@@ -638,6 +731,10 @@ export function verdict(s: State): Result {
     );
   if (!s.types.real.files || !s.types.planted.files)
     return result(CANNOT, "the type check read no file of the consumer copy");
+  if (!s.client.texts.size)
+    return result(CANNOT, "no fault text read from src/lib/faults.ts");
+  if (!s.client.files.size)
+    return result(CANNOT, "the consumer's client build holds no .js file");
   const findings = analyse(s);
   if (findings.length)
     return result(
@@ -782,6 +879,12 @@ export async function check(root: string): Promise<Result> {
       peers: { real: peerReal, planted: peerPlanted },
       floor: floorState,
       copy: installedCopy,
+      client: {
+        files: clientFiles(join(copy, "build", "client")),
+        texts: faultTexts(
+          readFileSync(join(root, "src", "lib", "faults.ts"), "utf8"),
+        ),
+      },
     });
   } finally {
     rmSync(dir, { recursive: true, force: true });

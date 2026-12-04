@@ -12,8 +12,8 @@
   `./styles.css` export (PKG-05) and the `./connection` export (PKG-06). Further `exports` subpaths come with later
   parts. The rule that `svelte` is the only peer
   dependency and that `esm-env` is the only runtime dependency is SUP-04 of `spec/release.md`, not restated here.
-  CON-14 states that the component's development warning is absent from the consumer's production build (PRD-D3,
-  PRD-B14, in part).
+  CON-14 states that the components' development-only fault texts are absent from the consumer's production build,
+  and their codes present (PRD-D3, PRD-B14, in part).
   CON-15 states that the `./connection` export works in the consumer's production build (PRD-B20, in part).
   CON-16 states that the consumer runs the Svelte peer floor (PRD-K2).
   CON-17 states that a server-rendered loading or busy table keeps its status line through hydration (PRD-B22, in
@@ -462,21 +462,21 @@ without `!`.
 - Layer: consumer browser.
 - Traces: PRD-T11, PRD-T3.
 
-**CON-14** The consumer's production client build MUST NOT hold the text of SvelteDT's development warning (STK-10
-of `spec/table.md`) nor the English fault texts of the console line of the table and the pager (RND-17 and PAGE-41 of
-`spec/table.md`), and MUST hold the fault codes.
-- Examples (consumer files: the test searches every file of the client build output for "SvelteDT: the sticky header
-  cannot stick", for the console text of one RND-05 row, "Table caption must not be empty.", and of one PAGE-16 row,
-  "The page size is not a valid number.", and for the codes `captionEmpty` and `limitInvalid`; the second row shows
-  the search finds the texts when they are there):
+**CON-14** The consumer's production client build MUST NOT hold the English fault texts of the console line of the
+table and the pager (RND-17 and PAGE-41 of `spec/table.md`), and MUST hold every fault code. When SvelteDT's
+development warning of STK-10 exists, its text joins the texts.
+- Examples (consumer files: the test reads each fault code and its text from the `texts` object of
+  `src/lib/faults.ts`, so a new fault is covered, and reads every `.js` file under the build's `client/` folder):
 
-  | Build of the consumer copy | Files holding the texts | Files holding the code |
-  |---|---|---|
-  | its production build | none | at least one, found |
-  | the same build with the `development` export condition added to the bundler's resolve conditions | at least one, found | at least one, found |
+  | Client build | Then |
+  |---|---|
+  | the consumer's production build | no file holds a text; every code is in some file |
+  | one text planted into a file of it | a finding naming the file and the text |
+  | one code removed from every file of it | a finding naming the code |
+  | no text read from `faults.ts`, or no `.js` file in the build | could not check |
 
-  Break that turns it red: the warning, or a fault text, written behind a check that is true in production; the code
-  dropped from the production line.
+  Break that turns it red: a fault text written behind a check that is true in production (measured: with
+  `faultLine`'s `!DEV` return made unreachable, the check names every text in the chunk that holds it).
 - Reason: `esm-env`'s `DEV` is false under the production condition, so the bundler drops what sits behind it: the
   warning would otherwise reach every user's console and the fault texts would sit in every bundle; the codes stay,
   so a developer who meets a blank table in production has a word to search for.
