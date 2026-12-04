@@ -17,6 +17,12 @@ export type DataTableColumn<Row> = {
   readonly sortable?: readonly [SortDirection, ...SortDirection[]];
   /** The filter the column offers; absent or null: none. */
   readonly filter?: DataTableFilter | null;
+  /** Classes for the column's header cell and each of its body cells, added as given beside the table's own. */
+  readonly class?: string | null;
+  /** Classes for the column's header cell only, after `class`. */
+  readonly headerClass?: string | null;
+  /** The inline alignment of the column's header and body cells; absent or null: `"start"`. */
+  readonly align?: "start" | "center" | "end" | null;
 } & (
   | {
       /** The cell's text for the row. */

@@ -63,6 +63,17 @@
   text-align: start;
 }
 
+/* A column's align (THEME-26): after the rule above, which they tie with, so they win by order */
+/* @spec("THEME-26") */
+.sdt-center {
+  text-align: center;
+}
+
+/* @spec("THEME-26") */
+.sdt-end {
+  text-align: end;
+}
+
 /* The default row divider (docs/departures.md): on the cells of every data row but the last */
 /* @spec("THEME-10") */
 :where(.sdt-row:not(:last-child)) > .sdt-cell {
@@ -186,6 +197,8 @@
   background-color: var(--sdt-dialog-background, Canvas);
   border: 1px solid var(--sdt-control-border, CanvasText);
   border-radius: 0.25rem;
+  /* Inside the header cell: a column's align is its data's, not the dialog's (THEME-26) */
+  text-align: start;
 }
 
 /* Where the browser anchors a popover to the button that opens it, the dialog opens under its button; above it where

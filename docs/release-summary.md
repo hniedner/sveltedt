@@ -1,17 +1,18 @@
 ## What changed for adopters
 
-The first release of SvelteDT: a server-driven, accessible data table for Svelte 5 that runs under a strict content-security policy.
+A column can now carry its own classes and alignment:
 
-- The table: columns, text or snippet cells, a caption, and the loading, failed, empty, busy and stopped states, with a progress indicator and a "Still loading" note on slow loads.
-- Sorting by one or more columns, the pager with a page-size choice, the global search and the column filters.
-- The connection helper, which talks to a server that answers DataTables' server-side protocol.
-- One stylesheet, `@coding_doc/sveltedt/styles.css`, with prefixed tokens that work with any CSS approach, Tailwind 4 included.
-
-What this release does not do yet is listed in the README: [What 0.1.0 does not do yet](https://github.com/hniedner/sveltedt/blob/v0.1.0/README.md#what-010-does-not-do-yet).
+- `class` adds classes, as given, to the column's header cell and to each of its body cells; `headerClass` adds
+  classes to the header cell only, after `class`.
+- `align` (`"start"`, the default, `"center"` or `"end"`) sets the inline alignment of the column's header and body
+  cells; `"start"` and `"end"` follow the text direction. A column's filter dialog keeps its own alignment.
+- A `class` or `headerClass` that is not a string, or an `align` that is not one of the three values, shows the
+  table's invalid-input alert and logs `classInvalid` or `alignInvalid`. "Reset table" stays in that alert state, as
+  it does for a sort or filter fault, while `onreset` is given and a column is sortable or has a filter.
 
 ## Upgrade impact
 
-Not breaking. This release replaces the empty placeholder `0.0.0`; there is nothing to migrate. Install it with `npm install @coding_doc/sveltedt` and follow the README's quick start.
+Not breaking. The three column properties are new and optional; a table that does not set them renders as before.
 
 ## Security
 

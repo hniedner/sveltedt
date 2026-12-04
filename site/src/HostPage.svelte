@@ -10,7 +10,8 @@
   // many as ?rows= says (default 2); with ?app it sits inside an element with class app and a second table follows
   // outside it (THEME-11). The controls' statements (THEME-51, SORT-25, PAGE-36) add: ?controls, both columns sortable
   // and filtered, with "Reset table" and the search field; ?failed, "Try again"; ?loading, loading with `oncancel`;
-  // ?pager, a Pagination beside the table
+  // ?pager, a Pagination beside the table. THEME-26 adds ?align=<value>: the columns Name and Code, Code's align the
+  // value ("absent" leaves it out; "null" and "undefined" give those values), and a text filter on Code
   interface Item {
     id: string;
     name: string;
@@ -46,19 +47,32 @@
         name: { kind: "categorical", selected: ["a"] },
       }
     : null;
-  const ifControls = controls ? nothing : undefined;
+  const ifControls = controls || params.has("align") ? nothing : undefined;
   const status: DataTableProps<Item>["status"] = params.has("failed")
     ? "failed"
     : params.has("loading")
       ? "loading"
       : "ready";
   const getRowId = ({ row }: { row: Item }): string => row.id;
+  const align = params.get("align");
+  const GIVEN: Record<string, object> = {
+    absent: {},
+    null: { align: null },
+    undefined: { align: undefined },
+  };
+  const code = {
+    id: "code",
+    label: "Code",
+    value: getRowId,
+    filter: { kind: "text" },
+    ...(Object.hasOwn(GIVEN, align ?? "") ? GIVEN[align ?? ""] : { align }),
+  } as DataTableColumn<Item>;
 </script>
 
 {#snippet table(caption: string, regionLabel: string)}
   <DataTable
     {rows}
-    columns={shown}
+    columns={align === null ? shown : [columns[1], code]}
     {getRowId}
     {caption}
     {regionLabel}
