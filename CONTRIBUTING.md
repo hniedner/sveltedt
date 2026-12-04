@@ -59,6 +59,8 @@ checks read tracked files: a new file counts once it is added with `git add`.
   - **browser:** Playwright runs `site/browser/` in Chromium, Firefox and WebKit against the built site, and judges
     the specs' markers. A failed test keeps its Playwright trace in `test-results/`, beside the consumer
     servers' `consumer-serve.log`; never attach a local trace or log to an issue (they can hold local paths).
+    On macOS, Playwright's Firefox has rarely failed to launch or to reach a running local server; CI on Linux has
+    not shown it (#217). Rerun it; if a test fails any other way, keep `test-results/` and open an issue.
 
 CI (`.github/workflows/ci.yml`) runs the same plus the secret scan of the commits and their messages, commitlint over
 their headers, actionlint and zizmor; its `gate` check is required on `main`. Mutation testing runs weekly
