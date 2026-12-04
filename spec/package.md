@@ -67,7 +67,8 @@
   `consumer/bootstrap/`, the Bootstrap app, which loads Bootstrap 5.3's CSS before the package's stylesheet (the host
   "Bootstrap 5.3"); each member has its own manifest, configuration, page shell, listener, root layout and list page.
   "The consumer" in CON-01 to CON-19 is the Tailwind 4 app; CON-20 to CON-30 name the plain app, and CON-31 to
-  CON-38, CON-42 and CON-43 the Bootstrap app. Each member's list page is its page at `/`, as the list page.
+  CON-38, CON-42 and CON-43 the Bootstrap app; CON-44 reads the other two apps' builds. Each member's list page is its
+  page at `/`, as the list page.
   Limit: Node's lookup from a member reaches the Tailwind 4 app's install, so CON-27 and CON-38 hold that their builds
   have no Tailwind.
 - **Data.** Example data is synthetic.
@@ -901,10 +902,12 @@ stylesheet's padding.
 - Layer: consumer browser.
 - Traces: PRD-T11, PRD-D9, PRD-W8.
 
-### The apps share no CSS (CON-44)
+### The Bootstrap app's CSS stays in its app (CON-44)
 
-**CON-44** The production client CSS of the Tailwind 4 app and of the plain app MUST NOT hold a rule of the Bootstrap
-app's own CSS.
+CON-44 reads the other two apps' builds; it sits after the Bootstrap app's statements because its marks are CON-43's.
+
+**CON-44** The production client CSS of the Tailwind 4 app and of the plain app MUST NOT hold Bootstrap 5.3's compiled
+CSS or the Bootstrap app's `src/app.css`, as read by their marks.
 - Examples (every `.css` file under each of the two apps' `build/client`; the marks are CON-43's, `--bs-blue:#0d6efd`
   of Bootstrap 5.3's compiled CSS and `.app td` of the Bootstrap app's `src/app.css`, which a passing CON-43 finds in
   the Bootstrap app's own build; the canary rows are planted in a copy of the state, as CON-27's):
@@ -915,7 +918,9 @@ app's own CSS.
   | one file of the plain app's planted with `.app td{padding:4px}` | finding |
   | one file of the Tailwind 4 app's planted with `--bs-blue:#0d6efd` | finding |
 
-  Break that turns it red: the plain app's root layout importing the Bootstrap app's `src/app.css`.
+  The could-not-check cases are CON-27's: no `.css` file in the plain app's build, or Tailwind's marks not in the
+  Tailwind 4 app's. No other app writes a rule of the class `app`, so `.app td` is the Bootstrap app's alone. Break
+  that turns it red: the plain app's root layout importing the Bootstrap app's `src/app.css`.
 - Reason: PRD-W8's three apps share no CSS, so each shows its host alone; the apps sit in one workspace, so a relative
   import or Node's lookup can reach another app's files. Tailwind's output in the other two apps is CON-27's and
   CON-38's; the plain app has no CSS of its own yet (its hook page of PRD-D9 adds some).

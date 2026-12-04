@@ -547,7 +547,9 @@ const bootstrapVersion = (s: State): Finding[] =>
 
 // CON-43: a mark of each source the Bootstrap app's root layout imports, in its order (PRD-D9): Bootstrap 5.3's compiled
 // CSS, the package's stylesheet, the app's own rule. Vite bundles the three into one file and keeps their order.
-const LOAD_ORDER = ["--bs-blue:#0d6efd", ".sdt-", ".app td"];
+const BOOTSTRAP_MARK = "--bs-blue:#0d6efd";
+const APP_MARK = ".app td";
+const LOAD_ORDER = [BOOTSTRAP_MARK, ".sdt-", APP_MARK];
 
 /** CON-43: the Bootstrap app's served list page links a stylesheet of its own build holding the three, unlayered. */
 function bootstrapOrder(s: State): Finding[] {
@@ -575,7 +577,7 @@ function bootstrapOrder(s: State): Finding[] {
 
 // CON-44: the Bootstrap app's own rules, CON-43's marks of Bootstrap 5.3's compiled CSS and of its src/app.css, which a
 // passing CON-43 finds in its own build
-const BOOTSTRAP_OWN = [LOAD_ORDER[0], LOAD_ORDER[2]];
+const BOOTSTRAP_OWN = [BOOTSTRAP_MARK, APP_MARK];
 
 /** CON-44: no .css file of the Tailwind 4 app's or the plain app's production client build holds one of them. */
 const noBootstrap = (s: State): Finding[] =>

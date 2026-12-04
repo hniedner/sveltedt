@@ -947,7 +947,7 @@ test("clientFiles reads the .css files when asked, nested ones included", () => 
   }
 });
 
-// ---- The Bootstrap app (CON-31 to CON-38, CON-42, CON-43, and CON-44 for the other two apps): its own part of the state, read under its own ids
+// ---- The Bootstrap app (CON-31 to CON-38, CON-42, CON-43): its own part of the state, read under its own ids
 const withBootstrap = (part: Partial<State["bootstrap"]>): State => ({
   ...GOOD,
   bootstrap: { ...GOOD.bootstrap, ...part },
@@ -1076,6 +1076,7 @@ test("CON-43: the Bootstrap app's list page links a stylesheet of its build with
   assert.deepEqual(found(absolute, "CON-43"), []);
 });
 
+// ---- CON-44: the other two apps' builds, read for the Bootstrap app's marks
 test("CON-44: neither the Tailwind 4 app's nor the plain app's client CSS holds the Bootstrap app's own rules", () => {
   assert.deepEqual(found(GOOD, "CON-44"), []);
   const file = "_app/immutable/assets/1.css";
@@ -1109,18 +1110,16 @@ test("CON-44: neither the Tailwind 4 app's nor the plain app's client CSS holds 
       `the Tailwind 4 app's ${file} holds a rule of the Bootstrap app's own CSS (--bs-blue:#0d6efd)`,
     ],
   );
-  // The Bootstrap app's own build holds both marks and gives no CON-44 finding
+  // The Bootstrap app's own build is not read: it holds both marks
   assert.deepEqual(found(withBootstrap({}), "CON-44"), []);
-  // Each of the two apps has a canary row, each planting one of the two marks
-  const rows = CANARIES.filter((k) => k.id === "CON-44").map((k) => k.row);
-  assert.equal(rows.length, 2);
-  assert.ok(
-    rows.some((r) => /plain/.test(r) && r.includes(".app td")),
-    rows.join(" | "),
-  );
-  assert.ok(
-    rows.some((r) => /Tailwind 4/.test(r) && r.includes("--bs-blue:#0d6efd")),
-    rows.join(" | "),
+  // The two canary rows plant one mark each, one in each app
+  assert.deepEqual(
+    CANARIES.filter((k) => k.id === "CON-44").map((k) =>
+      found(k.plant(GOOD), "CON-44").map((m) =>
+        /^the (plain|Tailwind 4) app's .* \((.+)\)$/.exec(m)?.slice(1),
+      ),
+    ),
+    [[["plain", ".app td"]], [["Tailwind 4", "--bs-blue:#0d6efd"]]],
   );
 });
 
