@@ -62,6 +62,8 @@ smart-search builder and its filter-text step with their MIT notice (in the port
 - The rank-array engine was faster in every measured operation, and only it keeps PRD-P4's memory design.
 - A migrating adopter gets DataTables' own search behaviour, quirks included.
 - Exit cost: none for the engine (ours); the port becomes ours once ported.
+- The template's maintenance, advisory and per-statement fit lines were not filled per candidate: every library
+  candidate fails PRD-S5 before them, and the statements are written branch by branch (`spec/local.md`).
 
 **Reopens when:** a requirement needs fuzzy search, grouping or faceting, or the first-sort budget (PRD-P4,
 milestone 10) cannot be met with the rank arrays.
