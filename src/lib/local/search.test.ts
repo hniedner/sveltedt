@@ -1,0 +1,422 @@
+// @vitest-environment node
+import { describe, expect, it } from "vitest";
+import { createQuery } from "./query.ts";
+import type { DataTableFilterState, DataTableQuery } from "../types.ts";
+import type { LocalColumn, LocalQueryOptions } from "./query.ts";
+
+// The examples of spec/local.md part 5: rows { id, v } named a, b, c, ... in the given order, the map { v: {} }, the
+// locale 'en'; a text filter t is { filters: { v: { kind: 'text', text: t } }, limit: 100 }, a selection s is
+// { filters: { v: { kind: 'categorical', selected: s } }, limit: 100 }, a search t is { search: t, limit: 100 }
+type Row = { id: string; [key: string]: unknown };
+
+const letter = (i: number) => String.fromCharCode(97 + i);
+const rowsOf = (values: readonly unknown[]): Row[] =>
+  values.map((v, i) => ({ id: letter(i), v }));
+const ids = (rows: readonly Row[]) => rows.map((row) => row.id);
+/** "a b" as ids, "none" as no row, "all" as the first n rows. */
+const answer = (text: string, n: number): string[] =>
+  text === "none"
+    ? []
+    : text === "all"
+      ? Array.from({ length: n }, (_, i) => letter(i))
+      : text.split(" ");
+
+// A JavaScript caller's value the types reject
+const bad = <T>(value: unknown) => value as T;
+const text = (t: string): DataTableQuery => ({
+  filters: { v: { kind: "text", text: t } },
+  limit: 100,
+});
+const selection = (selected: readonly string[]): DataTableQuery => ({
+  filters: { v: { kind: "categorical", selected } },
+  limit: 100,
+});
+const search = (t: string): DataTableQuery => ({ search: t, limit: 100 });
+const all: DataTableQuery = { limit: 100 };
+
+const build = (
+  rows: Row[],
+  entry: LocalColumn<Row> = {},
+  locale = "en",
+  columns: Record<string, LocalColumn<Row>> = { v: entry },
+) => createQuery<Row>(bad<LocalQueryOptions<Row>>({ rows, columns, locale }));
+
+/** The ids of the page that `query` gives over rows holding `values` in column v. */
+const found = (
+  values: readonly unknown[],
+  query: DataTableQuery,
+  entry: LocalColumn<Row> = {},
+  locale = "en",
+): string[] => ids(build(rowsOf(values), entry, locale)(query).rows);
+
+/** What a call throws, as an Error; it fails the test when the call does not throw. */
+function refusal(call: () => unknown): Error {
+  let thrown: unknown;
+  try {
+    call();
+  } catch (error) {
+    thrown = error;
+  }
+  expect(thrown).toBeInstanceOf(Error);
+  return thrown as Error;
+}
+
+// @spec("LOCAL-20")
+describe("LOCAL-20", () => {
+  const values = [
+    "Red apple",
+    "red pear",
+    "Pipe",
+    "Café",
+    "naïve",
+    "x-y",
+    '50"',
+    "",
+  ];
+  const table: [string, string][] = [
+    ["red", "a b"],
+    ["RED", "a b"],
+    ["apple red", "a"],
+    ["RED APPLE", "a"],
+    ['"red apple', "a"],
+    ['"red apple"', "a"],
+    ["“red apple”", "a"],
+    ['"apple red"', "none"],
+    ["x.y", "none"],
+    [".*", "none"],
+    ["ear", "b"],
+    ["!red", "c d e f g h"],
+    ["red !pear", "a"],
+    ['!"red apple"', "b c d e f g h"],
+    ["cafe", "d"],
+    ["CAFÉ", "d"],
+    ["naive", "e"],
+    ["x-y", "f"],
+    ["!-", "a b c d e g h"],
+    ['50"', "g"],
+    ['!50"', "a b c d e f h"],
+    ["!r", "all"],
+    ["", "all"],
+    ["   ", "all"],
+    ['"', "all"],
+    ['""', "all"],
+    ["!", "all"],
+  ];
+  it.each(table)("text filter %j keeps %s", (filter, expected) => {
+    expect(found(values, text(filter))).toEqual(answer(expected, 8));
+  });
+});
+
+// @spec("LOCAL-21")
+describe("LOCAL-21", () => {
+  const values = ["IŞIK", "ışık", "Diyarbakır", "İstanbul", "istanbul"];
+  const table: [string, string][] = [
+    ["ışık", "a b"],
+    ["isik", "a b"],
+    ["IŞIK", "a b"],
+    ["DIYARBAKIR", "c"],
+    ["istanbul", "d e"],
+    ["İSTANBUL", "d e"],
+  ];
+  it.each(table)("text filter %j keeps %s", (filter, expected) => {
+    expect(found(values, text(filter))).toEqual(answer(expected, 5));
+  });
+  it.each(table)("locale tr: text filter %j keeps %s", (filter, expected) => {
+    expect(found(values, text(filter), {}, "tr")).toEqual(answer(expected, 5));
+  });
+  it("applies to the search as to a filter", () => {
+    expect(found(values, search("isik"))).toEqual(["a", "b"]);
+    expect(found(values, search("DIYARBAKIR"))).toEqual(["c"]);
+  });
+});
+
+// @spec("LOCAL-22")
+describe("LOCAL-22", () => {
+  const values = [
+    "red\napple",
+    "red\r\napple",
+    "red\u2028apple",
+    "red\u2029apple",
+    "redapple",
+  ];
+  const table: [string, string][] = [
+    ['"red apple"', "a b c d"],
+    ['"red\r\napple"', "a b c d"],
+    ["red\napple", "a b c d e"],
+    ["red\u2029apple", "a b c d e"],
+    ["red\u2028apple", "a b c d e"],
+  ];
+  it.each(table)("text filter %j keeps %s", (filter, expected) => {
+    expect(found(values, text(filter))).toEqual(answer(expected, 5));
+  });
+  it.each(table)("search %j keeps %s", (filter, expected) => {
+    expect(found(values, search(filter))).toEqual(answer(expected, 5));
+  });
+});
+
+// @spec("LOCAL-23")
+describe("LOCAL-23", () => {
+  const rows: Row[] = [
+    { id: "a", name: "apple", colour: "red", note: "sweet" },
+    { id: "b", name: "pear", colour: "green", note: "red" },
+    { id: "c", name: "pipe", colour: "grey", note: "pipe" },
+  ];
+  const query = () =>
+    build(rows, {}, "en", {
+      name: {},
+      colour: {},
+      note: { searchable: false },
+    });
+  const colour = (t: string): Record<string, DataTableFilterState> => ({
+    colour: { kind: "text", text: t },
+  });
+  const table: [string, Partial<DataTableQuery>, string, number][] = [
+    ["search red", { search: "red" }, "a", 1],
+    ["search apple red", { search: "apple red" }, "a", 1],
+    ["phrase across two columns", { search: '"apple red"' }, "none", 0],
+    ["phrase over a double gap", { search: '"apple  red"' }, "none", 0],
+    ["phrase with a trailing gap", { search: '"apple "' }, "none", 0],
+    ["search !pipe", { search: "!pipe" }, "a b", 2],
+    ["search !sweet !p", { search: "!sweet !p" }, "a b c", 3],
+    ["filter and search p", { filters: colour("gr"), search: "p" }, "b c", 2],
+    [
+      "filter and search pear",
+      { filters: colour("gr"), search: "pear" },
+      "b",
+      1,
+    ],
+    [
+      "a filter on a column that is not searchable",
+      { filters: { note: { kind: "text", text: "red" } } },
+      "b",
+      1,
+    ],
+    [
+      "sorted, paged search",
+      {
+        sort: [{ id: "name", direction: "desc" }],
+        search: "pe",
+        offset: 1,
+        limit: 1,
+      },
+      "b",
+      2,
+    ],
+  ];
+  it.each(table)("%s", (_row, partial, expected, total) => {
+    const page = query()({ limit: 100, ...partial });
+    expect(ids(page.rows)).toEqual(answer(expected, 3));
+    expect(page.total).toBe(total);
+    expect(page.unfilteredTotal).toBe(3);
+  });
+});
+
+// @spec("LOCAL-24")
+describe("LOCAL-24", () => {
+  const date = new Date(Date.UTC(2024, 0, 15, 12));
+  // [the value, texts that find it, texts that do not]
+  const table: [string, unknown, string[], string[]][] = [
+    ["number 42", 42, ["42"], ["42.0"]],
+    ["bigint 10n", 10n, ["10"], ["10n"]],
+    ["-0", -0, ["0"], ["-0"]],
+    ["1e21", 1e21, ["1e+21"], ["1e21"]],
+    ["2.50", 2.5, ["2.5"], ["2.50"]],
+    ["true", true, ["true"], ["yes"]],
+    ["false", false, ["false"], ["yes"]],
+    ["a date", date, ["2024", `"${String(date)}"`], ["2024-01-15"]],
+    ["NaN", NaN, ["!nan"], ["nan", "invalid"]],
+    ["an invalid date", new Date("x"), ["!nan"], ["nan", "invalid"]],
+  ];
+  const foundBy = table.flatMap(([row, value, yes]) =>
+    yes.map((t): [string, string, unknown] => [row, t, value]),
+  );
+  const missed = table.flatMap(([row, value, , no]) =>
+    no.map((t): [string, string, unknown] => [row, t, value]),
+  );
+  it.each(foundBy)("%s is found by %j", (_row, t, value) => {
+    // A second row that the text must not find; for a "!" word it is the row holding the word
+    const decoy = t.startsWith("!") ? t.slice(1) : "zzz";
+    expect(found([value, decoy], text(t))).toEqual(["a"]);
+  });
+  it.each(missed)("%s is not found by %j", (_row, t, value) => {
+    expect(found([value], text(t))).toEqual([]);
+  });
+
+  it("reads filterValue, not the value", () => {
+    const entry: LocalColumn<Row> = {
+      filterValue: ({ row }) => (row.v === 1 ? "one" : ""),
+    };
+    expect(found([1, 2], text("one"), entry)).toEqual(["a"]);
+    expect(found([1, 2], text("1"), entry)).toEqual([]);
+  });
+
+  it("reads value, never sortValue", () => {
+    const entry: LocalColumn<Row> = {
+      value: ({ row }) => row.w,
+      sortValue: ({ row }) => row.n,
+    };
+    const rows: Row[] = [{ id: "a", w: "kiwi", n: 1 }];
+    expect(ids(build(rows, entry)(text("kiwi")).rows)).toEqual(["a"]);
+    expect(ids(build(rows, entry)(text("1")).rows)).toEqual([]);
+  });
+
+  describe("a value of another kind", () => {
+    const rows = () => rowsOf(["x", { secret: "s3cr3t" }, "y"]);
+    const remedyOf = (message: string) => {
+      expect(message).toContain('"v"');
+      expect(message).toContain("object");
+      expect(message).toMatch(/\b1\b/);
+      expect(message).toContain("filterValue");
+      expect(message).not.toContain("s3cr3t");
+    };
+    it("refuses a text filter that reads it, then answers", () => {
+      const query = build(rows());
+      remedyOf(refusal(() => query(text("x"))).message);
+      expect(ids(query(all).rows)).toEqual(["a", "b", "c"]);
+    });
+    it("refuses a search that reads it, naming searchable too", () => {
+      const query = build(rows());
+      const message = refusal(() => query(search("x"))).message;
+      remedyOf(message);
+      expect(message).toContain("searchable");
+      expect(ids(query(all).rows)).toEqual(["a", "b", "c"]);
+    });
+    it("answers a text filter or a search with no word, and an empty selection", () => {
+      const query = build(rows());
+      expect(ids(query(text("!x")).rows)).toEqual(["a", "b", "c"]);
+      expect(ids(query(search("!x")).rows)).toEqual(["a", "b", "c"]);
+      expect(ids(query(selection([])).rows)).toEqual(["a", "b", "c"]);
+    });
+    it("refuses a filterValue that returns no string", () => {
+      const query = build(
+        rowsOf(["x", "y"]),
+        bad<LocalColumn<Row>>({ filterValue: () => 5 }),
+      );
+      const message = refusal(() => query(text("x"))).message;
+      expect(message).toContain('"v"');
+      expect(message).toContain("filterValue");
+      expect(message).toContain("number");
+      expect(message).toMatch(/\b0\b/);
+      expect(ids(query(all).rows)).toEqual(["a", "b"]);
+    });
+  });
+});
+
+// @spec("LOCAL-25")
+describe("LOCAL-25", () => {
+  const values = ["", null, NaN, "xy"];
+  const table: [string, string][] = [
+    ["x", "d"],
+    ["!x", "all"],
+    ["!xy", "a b c"],
+    ["x !xy", "none"],
+  ];
+  it.each(table)("text filter %j keeps %s", (filter, expected) => {
+    expect(found(values, text(filter))).toEqual(answer(expected, 4));
+  });
+  it.each(table)("search %j keeps %s", (filter, expected) => {
+    expect(found(values, search(filter))).toEqual(answer(expected, 4));
+  });
+});
+
+// @spec("LOCAL-26")
+describe("LOCAL-26", () => {
+  const values = [
+    "Red",
+    "red",
+    "Green",
+    "",
+    null,
+    undefined,
+    "Café",
+    3,
+    true,
+    NaN,
+    "İstanbul",
+  ];
+  const table: [string, string[], string][] = [
+    ["red", ["red"], "a b"],
+    ["RED and green", ["RED", "green"], "a b c"],
+    ["the empty text", [""], "d e f j"],
+    ["red and the empty text", ["red", ""], "a b d e f j"],
+    ["cafe", ["cafe"], "g"],
+    ["3", ["3"], "h"],
+    ["true", ["true"], "i"],
+    ["istanbul", ["istanbul"], "k"],
+    ["a prefix", ["re"], "none"],
+    ["3.0", ["3.0"], "none"],
+    ["a leading space", [" red"], "none"],
+  ];
+  it.each(table)("selecting %s", (_row, selected, expected) => {
+    expect(found(values, selection(selected))).toEqual(answer(expected, 11));
+  });
+  it("treats an empty selection as no filter", () => {
+    const page = build(rowsOf(values))(selection([]));
+    expect(ids(page.rows)).toEqual(answer("all", 11));
+    expect(page.total).toBe(11);
+  });
+});
+
+// @spec("LOCAL-27")
+describe("LOCAL-27", () => {
+  const states: [string, unknown][] = [
+    ["null", null],
+    ["a string", "x"],
+    ["an empty object", {}],
+    ["an unknown kind", { kind: "range" }],
+    ["a text filter without text", { kind: "text" }],
+    ["a text filter with a number", { kind: "text", text: 3 }],
+    ["a categorical filter without a list", { kind: "categorical" }],
+    [
+      "a categorical filter with a string",
+      { kind: "categorical", selected: "a" },
+    ],
+    [
+      "a categorical filter with a number",
+      { kind: "categorical", selected: [1] },
+    ],
+  ];
+  it.each(states)("refuses %s, then answers", (_row, state) => {
+    const query = build(rowsOf(["x", "y", "z"]));
+    const message = refusal(() =>
+      query(bad<DataTableQuery>({ filters: { v: state }, limit: 10 })),
+    ).message;
+    expect(message).toContain('"v"');
+    expect(message).toContain("filter");
+    const page = query({ limit: 10 });
+    expect(ids(page.rows)).toEqual(["a", "b", "c"]);
+    expect(page.total).toBe(3);
+  });
+});
+
+// @spec("LOCAL-28")
+describe("LOCAL-28", () => {
+  const thrown = new Error("s3cr3t");
+  const throwsForB = ({ row }: { row: Row }) => {
+    if (row.id === "b") throw thrown;
+    return String(row.v);
+  };
+  const sortV: DataTableQuery = {
+    sort: [{ id: "v", direction: "asc" }],
+    limit: 100,
+  };
+  const table: [string, string, LocalColumn<Row>, DataTableQuery][] = [
+    ["value", "sort", { value: throwsForB }, sortV],
+    ["value", "text filter", { value: throwsForB }, text("1")],
+    ["value", "search", { value: throwsForB }, search("1")],
+    ["sortValue", "sort", { sortValue: throwsForB }, sortV],
+    ["filterValue", "text filter", { filterValue: throwsForB }, text("1")],
+    ["filterValue", "search", { filterValue: throwsForB }, search("1")],
+    ["filterValue", "selection", { filterValue: throwsForB }, selection(["1"])],
+  ];
+  it.each(table)("a throwing %s on a %s", (field, _kind, entry, query) => {
+    const run = build(rowsOf([1, 2]), entry);
+    const error = refusal(() => run(query));
+    expect(error.message).toContain('"v"');
+    expect(error.message).toContain(field);
+    expect(error.message).toMatch(/\b1\b/);
+    expect(error.message).not.toContain("s3cr3t");
+    expect(error.cause).toBe(thrown);
+    expect(ids(run(all).rows)).toEqual(["a", "b"]);
+  });
+});

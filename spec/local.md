@@ -3,13 +3,14 @@
 - **Name:** the local data source of SvelteDT (PRD-B21): a pure query function, `createQuery`, and later its reactive
   wrapper. It sorts, filters, searches and pages rows the application holds, in the browser, on a Node server and in
   tests.
-- **Status:** parts 1 and 2 of the source's spec: the query function's shape, its page and its refusals; the order.
-  Later parts add their statements to this file; the trace at the end says which requirements the statements so far
-  cover.
+- **Status:** parts 1 to 3 of the source's spec: the query function's shape, its page and its refusals; the order;
+  the filters and the global search. Later parts add their statements to this file; the trace at the end says which
+  requirements the statements so far cover.
 - **Scope:** part 1: the options and the query the function reads, the page it returns, a bad query, bad options,
   and a sort or filter on a column the map lacks. Part 2: the order of the rows, by each value's type, a collator for
-  the given locale and the column map's `value`, `type` and `sortValue`. Later parts: the filters and the global
-  search (part 3), each with the refusal of a column entry's fields it reads, what a later query reuses (part 4), the reactive wrapper (part 5), the export paths (`spec/package.md`).
+  the given locale and the column map's `value`, `type` and `sortValue`. Part 3: the text and categorical filters,
+  the global search, the text they read and the map's `filterValue` and `searchable`. Later parts: what a later query
+  reuses (part 4), the reactive wrapper (part 5), the export paths (`spec/package.md`).
   The decision to build the source rather than adopt a library is `docs/decisions/008-local-data-source.md`.
 
 ## Conventions
@@ -357,25 +358,228 @@ itself, is empty; a declared type reads that value.
 - Layer: public interface.
 - Traces: PRD-B21.
 
-**LOCAL-19** `createQuery` MUST refuse a column entry whose `value` or `sortValue` is given and not a function, or whose
-`type` is given and not `'string'`, `'number'` or `'date'`, naming the column id and the field; the map and its
-entries MUST be read once, at creation, each field as `entry[field]` reads it.
+**LOCAL-19** `createQuery` MUST refuse a column entry whose `value`, `sortValue` or `filterValue` is given and not a
+function, whose `type` is given and not `'string'`, `'number'` or `'date'`, or whose `searchable` is given and not a
+boolean, naming the column id and the field; the map and its entries MUST be read once, at creation, each field as
+`entry[field]` reads it.
 - Examples (map `{ v: entry }`):
 
   | Entry | Message names |
   |---|---|
   | `{ value: 'name' }`, `{ value: null }` | `"v"`, `value` |
   | `{ sortValue: 5 }`, `{ sortValue: {} }` | `"v"`, `sortValue` |
+  | `{ filterValue: 'name' }`, `{ filterValue: null }` | `"v"`, `filterValue` |
   | `{ type: 'numeric' }`, `{ type: null }`, `{ type: 'Number' }` | `"v"`, `type` |
+  | `{ searchable: 'no' }`, `{ searchable: 0 }`, `{ searchable: null }` | `"v"`, `searchable` |
 
   `{ value: undefined, type: undefined }` is not refused. Rows a, b hold `v` '3.14', '3.2': with the entry
   `Object.create({ type: 'number' })` ascending a, b; with `{ type: 'number' }` and then, after `createQuery`, the
   entry's `type` set to `'string'`, a key `w: {}` added and `v` deleted from the map, a sort by `v` still gives a, b.
 - Reason: a field of the wrong shape would fail, or be ignored, at the first sort, far from the mistake; the type
   does not reach a JavaScript caller. A map read once is the map the check passed, and the order a later query
-  reuses (part 4) cannot go stale. The filters' fields are refused with the statements that read them (part 3).
+  reuses (part 4) cannot go stale. `searchable: 'no'` would be read as true and search a column the application meant
+  to keep out.
 - Layer: public interface.
 - Traces: PRD-B21.
+
+## 5. The filters and the search (LOCAL)
+
+Examples of this part: rows `{ id, v }` named a, b, c, ... as in part 4, the map `{ v: {} }` and the locale `'en'`
+unless a row says otherwise. A text filter `t` is the query `{ filters: { v: { kind: 'text', text: t } }, limit: 100
+}`; a selection `s` is `{ filters: { v: { kind: 'categorical', selected: s } }, limit: 100 }`; a search `t` is
+`{ search: t, limit: 100 }`. An answer is written as the ids of its rows; "all" is every row. DataTables means
+DataTables 3.1.5, its source's search builder run in Node on the same rows (MEASURED 2026-12-04).
+
+**LOCAL-20** A text filter MUST keep the rows whose search text (LOCAL-24) matches the filter's text as DataTables'
+smart search does: the text splits at spaces into words, a word in straight or curly double quotes is one phrase
+with its spaces, and each word must occur in the search text, in any order, ignoring case and diacritics; a word
+after a leading `!` must not occur, when that word, with each of `/ . * + ? | ( ) [ ] { } \ $ ^ -` behind a backslash,
+is longer than one character; every character means itself. A text that leaves no word (empty, white space only,
+`"`, `""`, `!`, `!x`) is no filter.
+- Examples (a to h hold 'Red apple', 'red pear', 'Pipe', 'Café', 'naïve', 'x-y', '50"', ''):
+
+  | Text filter | Rows |
+  |---|---|
+  | 'red', 'RED' | a, b |
+  | 'apple red', 'RED APPLE', '"red apple' (a quote that closes nothing) | a |
+  | '"red apple"', '“red apple”' | a |
+  | '"apple red"', 'x.y', '.*' | none |
+  | 'ear' | b |
+  | '!red' | c, d, e, f, g, h |
+  | 'red !pear' | a |
+  | '!"red apple"' | b, c, d, e, f, g, h |
+  | 'cafe', 'CAFÉ' | d |
+  | 'naive' | e |
+  | 'x-y' | f |
+  | '!-' | a, b, c, d, e, g, h |
+  | '50"' (a quote inside a word is dropped) | g |
+  | '!50"' | a, b, c, d, e, f, h |
+  | '!r', '', '   ', '"', '""', '!' | all |
+
+- Reason: PRD-B21: a column's text filter is DataTables' smart search, quirks included, so a migrating user's searches
+  find what they found (every row above gives DataTables' answer; DataTables' manual states none of the quirks, so
+  the rules are its source's, `filterCreateSearch`, ported with its MIT notice). The server side shares the grammar
+  (the backend's PRD-F35), so a table finds the same rows whichever source it has.
+- Layer: public interface.
+- Traces: PRD-B21.
+
+**LOCAL-21** The search MUST treat the dotted and the dotless i alike: `ı` and `İ` match `i` and `I`, in the text and
+in the search text, in every locale.
+- Examples (a to e hold 'IŞIK', 'ışık', 'Diyarbakır', 'İstanbul', 'istanbul'):
+
+  | Text filter | Rows | DataTables |
+  |---|---|---|
+  | 'ışık', 'isik', 'IŞIK' | a, b | b; a; a |
+  | 'DIYARBAKIR' | c | none |
+  | 'istanbul', 'İSTANBUL' | d, e | d, e |
+
+  The locale `'tr'` answers the same.
+- Reason: DEP-21 (PRD-B21 (3)): a user finds the word whichever i they typed; DataTables' case folding never maps `ı`
+  to `i`.
+- Layer: public interface.
+- Traces: PRD-B21.
+
+**LOCAL-22** A line break (LF, CR, CR LF), U+2028 and U+2029 MUST each count as one space, in the text searched and in
+the filter's or search's text.
+- Examples (a to e hold `'red\napple'`, `'red\r\napple'`, `'red\u2028apple'`, `'red\u2029apple'`, 'redapple'):
+
+  | Text filter | Rows |
+  |---|---|
+  | '"red apple"' | a, b, c, d |
+  | `'red\napple'`, `'red\u2029apple'` | a, b, c, d, e (the words red and apple) |
+
+  DataTables gives a, c for '"red apple"' and no row for `'red\u2029apple'`: it makes CR, LF and U+2028 each a space
+  (so CR LF two) and keeps U+2029, and a text holding U+2029 matches no search there, not even 'red'.
+- Reason: DEP-18 (PRD-B21 (4)): a row is found by its words whatever separates them; the server side splits a search
+  at the same five characters (the backend's SPEC-F7.3), so both sources answer alike.
+- Layer: public interface.
+- Traces: PRD-B21.
+
+**LOCAL-23** The global search MUST keep the rows that match its text by LOCAL-20 to LOCAL-22 over the search texts of
+the row's searchable columns (the map's entries without `searchable: false`): each word may match a different column,
+no word or phrase matches across two columns, and a `!` word excludes a row when it occurs in any of them. Filters and
+the search MUST combine: a row is kept when it passes every filter and the search; `total` counts the kept rows, the
+page holds them in the sort's order. A filter reads its column whatever its `searchable`.
+- Examples (a `{ name: 'apple', colour: 'red', note: 'sweet' }`, b `{ name: 'pear', colour: 'green', note: 'red' }`,
+  c `{ name: 'pipe', colour: 'grey', note: 'pipe' }`; map `{ name: {}, colour: {}, note: { searchable: false } }`):
+
+  | Query (with `limit: 100`) | Rows | `total` |
+  |---|---|---|
+  | `search: 'red'` | a | 1 |
+  | `search: 'apple red'` | a | 1 |
+  | `search: '"apple red"'`, `search: '"apple  red"'`, `search: '"apple "'` | none | 0 |
+  | `search: '!pipe'`, `search: '!sweet !p'` | a, b; a, b, c | 2; 3 |
+  | `filters: { colour: { kind: 'text', text: 'gr' } }, search: 'p'` | b, c | 2 |
+  | `filters: { colour: { kind: 'text', text: 'gr' } }, search: 'pear'` | b | 1 |
+  | `filters: { note: { kind: 'text', text: 'red' } }` | b | 1 |
+  | `sort: [{ id: 'name', direction: 'desc' }], search: 'pe', offset: 1, limit: 1` | b | 2 |
+
+  `unfilteredTotal` is 3 in every row. DataTables joins the cells with two spaces, so it finds a for '"apple  red"'
+  and '"apple "'.
+- Reason: PRD-B21 and PRD-B25: the global search is the smart search over all the row's columns that the application
+  lets it read; keeping each cell apart means a phrase is found where it is written, not across the gap between two
+  cells. Filters and search narrowing together is DataTables' and the server side's rule.
+- Layer: public interface.
+- Traces: PRD-B21, PRD-B25, PRD-B26.
+
+**LOCAL-24** A column's search text MUST be `filterValue({ row })` when its entry gives `filterValue`; else the
+column's value (LOCAL-18's `value` or property, never `sortValue`) as text: a string as it is; a number, bigint or
+boolean as `String(value)`; a valid `Date` as `String(date)`; `''`, null, undefined, NaN and an invalid date as the
+empty text. Another kind of value, or a `filterValue` that returns no string, MUST be refused when a filter or the
+search that applies reads it, naming the column id, the `typeof` word, the first row's index and the remedy
+(`filterValue`, or `searchable: false` for the search); the message holds no row value.
+- Examples (a text filter on `v`; the last column: a text filter that finds the row, and one that does not):
+
+  | `v` holds (entry `{}`) | Found by | Not found by |
+  |---|---|---|
+  | 42 | '42' | '42.0' |
+  | 10n | '10' | '10n' |
+  | -0, 1e21, 2.50 | '0', '1e+21', '2.5' | '-0', '2.50' |
+  | true, false | 'true', 'false' | 'yes' |
+  | `new Date(Date.UTC(2024, 0, 15, 12))` | '2024', the quoted `String()` of that date | '2024-01-15' |
+  | NaN, `new Date('x')` | '!nan' | 'nan', 'invalid' |
+
+  With the entry `{ filterValue: ({ row }) => (row.v === 1 ? 'one' : '') }`, rows a, b holding 1, 2: 'one' finds a,
+  '1' finds none. With `{ value: ({ row }) => row.w, sortValue: ({ row }) => row.n }` and a `{ w: 'kiwi', n: 1 }`:
+  'kiwi' finds a, '1' finds none. Rows a, b, c holding 'x', `{ secret: 's3cr3t' }`, 'y': the text filter 'x' is
+  refused naming `"v"`, `object`, row 1 and `filterValue`; the search 'x' likewise, naming `searchable` too; the text
+  filter '!x' and the search '!x' (no word) and the selection `[]` are answered. With
+  `{ filterValue: () => 5 }` the text filter 'x' is refused naming `"v"`, `filterValue`, `number` and row 0. No
+  message holds `s3cr3t`.
+- Reason: PRD-B21 follows DataTables, whose search reads a value's `toString()` (booleans as "true" and "false", a
+  date as `Date.toString()`: owner, 2026-12-04, "dates are searchable without a filterValue"). Stated limit: a date's
+  text depends on the host's time zone, so a server and a browser in different zones can match different rows; a
+  `filterValue` gives a fixed text. The empty values are those of the order (LOCAL-13), where DataTables would search
+  "NaN" and "Invalid Date". An object's text ("[object Object]") would let a search for "object" find every row, so
+  it is refused with the remedy; the row's index finds the row without the message carrying its value (PRD-S4).
+- Layer: public interface.
+- Traces: PRD-B21, PRD-S4.
+
+**LOCAL-25** An empty search text MUST hold no word: a word never matches it, and a `!` word does not exclude it.
+- Examples (a to d hold '', null, NaN, 'xy'):
+
+  | Text filter, or search | Rows |
+  |---|---|
+  | 'x' | d |
+  | '!x' (one character: no filter) | all |
+  | '!xy' | a, b, c |
+  | 'x !xy' | none |
+
+- Reason: PRD-B21 asks for empty values in search; DataTables' search text of an empty cell is the empty text, which
+  holds no word and so passes every `!` word (measured), as on the server side (the backend's SPEC-F5.2).
+- Layer: public interface.
+- Traces: PRD-B21.
+
+**LOCAL-26** A categorical filter MUST keep the rows whose search text (LOCAL-24) equals one of the selected values,
+ignoring case and diacritics as the search does (LOCAL-20 to LOCAL-22); `''` selected MUST keep the rows whose search
+text is empty; an empty selection is no filter.
+- Examples (a to j hold 'Red', 'red', 'Green', '', null, undefined, 'Café', 3, true, NaN; k holds 'İstanbul'):
+
+  | Selection | Rows |
+  |---|---|
+  | `['red']` | a, b |
+  | `['RED', 'green']` | a, b, c |
+  | `['']` | d, e, f, j |
+  | `['red', '']` | a, b, d, e, f, j |
+  | `['cafe']`, `['3']`, `['true']`, `['istanbul']` | g; h; i; k |
+  | `['re']`, `['3.0']`, `[' red']` | none |
+  | `[]` | all, `total` 11 |
+
+- Reason: PRD-B7 and PRD-B21: a categorical filter matches only its given values, and the option for "no value"
+  matches rows without one; the connection helper sends a selection as an anchored case-insensitive match
+  (`spec/connection.md`, CONN-10) and DataTables folds diacritics in it, so a server and the local source keep the
+  same rows; NaN and an invalid date have no value here, as in the order. An empty selection sends nothing there
+  either (FILT-08 of `spec/table.md`).
+- Layer: public interface.
+- Traces: PRD-B21, PRD-B7.
+
+**LOCAL-27** `query(q)` MUST refuse a filter whose state is not a text filter `{ kind: 'text', text }` with a text, or
+a categorical filter `{ kind: 'categorical', selected }` with a list of texts, naming the column id and that it is a
+filter.
+- Examples (the query `{ filters: { v: state }, limit: 10 }`): each of `null`, `'x'`, `{}`, `{ kind: 'range' }`,
+  `{ kind: 'text' }`, `{ kind: 'text', text: 3 }`, `{ kind: 'categorical' }`, `{ kind: 'categorical', selected: 'a' }`,
+  `{ kind: 'categorical', selected: [1] }` is refused naming `"v"` and the filter. After a refusal the same function
+  answers `{ limit: 10 }` with all rows.
+- Reason: a state of the wrong shape would match all rows or none without a word; the type does not reach a
+  JavaScript caller or a state read from a URL.
+- Layer: public interface.
+- Traces: PRD-B21.
+
+**LOCAL-28** When a column's `value`, `sortValue` or `filterValue` throws, `query(q)` MUST throw an `Error` naming the
+column id, the field and the index of the row, with the thrown value as its `cause` and none of its message.
+- Examples (rows a, b holding `v` 1, 2; the function throws `new Error('s3cr3t')` for b):
+
+  | Entry | Query | Message names |
+  |---|---|---|
+  | `{ value: f }` | sort by v; text filter '1'; search '1' | `"v"`, `value`, row 1 |
+  | `{ sortValue: f }` | sort by v | `"v"`, `sortValue`, row 1 |
+  | `{ filterValue: f }` | text filter '1'; search '1'; selection `['1']` | `"v"`, `filterValue`, row 1 |
+
+  No message holds `s3cr3t`; `cause` is the thrown error. The same function answers a query that reads no `v`.
+- Reason: the application's function may put a row value in its message (PRD-S4: messages reach screenshots and
+  logs); the source's own message names where it failed, and the cause stays for a developer's debugger.
+- Layer: public interface.
+- Traces: PRD-B21, PRD-S4.
 
 ## Trace
 
@@ -402,12 +606,23 @@ entries MUST be read once, at creation, each field as `entry[field]` reads it.
 | LOCAL-17 | PRD-B21 |
 | LOCAL-18 | PRD-B21 |
 | LOCAL-19 | PRD-B21 |
+| LOCAL-20 | PRD-B21 |
+| LOCAL-21 | PRD-B21 |
+| LOCAL-22 | PRD-B21 |
+| LOCAL-23 | PRD-B21, PRD-B25, PRD-B26 |
+| LOCAL-24 | PRD-B21, PRD-S4 |
+| LOCAL-25 | PRD-B21 |
+| LOCAL-26 | PRD-B21, PRD-B7 |
+| LOCAL-27 | PRD-B21 |
+| LOCAL-28 | PRD-B21, PRD-S4 |
 
 ### PRD must -> statements
 
 | PRD id | Statements | Coverage |
 |---|---|---|
-| PRD-B21 | LOCAL-01 to LOCAL-19 | in part: the filters and search, the reuse between queries, the wrapper and the export paths come with later parts |
-| PRD-S4 | LOCAL-10, LOCAL-15, LOCAL-16 | in part: the source's other refusals of row data come with later parts; the table's are `spec/table.md`'s |
-| PRD-B26 | LOCAL-01 | in part: the rest is `spec/table.md`'s |
+| PRD-B21 | LOCAL-01 to LOCAL-28 | in part: the reuse between queries, the wrapper and the export paths come with later parts |
+| PRD-S4 | LOCAL-10, LOCAL-15, LOCAL-16, LOCAL-24, LOCAL-28 | in part: the table's refusals are `spec/table.md`'s |
+| PRD-B26 | LOCAL-01, LOCAL-23 | in part: the rest is `spec/table.md`'s |
+| PRD-B25 | LOCAL-23 | in part: the search field is `spec/table.md`'s |
+| PRD-B7 | LOCAL-26 | in part: the filter's options are `spec/table.md`'s |
 | PRD-K2 | LOCAL-07 | in part: the export path's conditions are `spec/package.md`'s |
