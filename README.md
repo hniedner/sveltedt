@@ -484,9 +484,11 @@ Browsers: Chrome and Edge 114 or later, Firefox 128 or later, Safari 17 or later
 Playwright's Chromium, Firefox and WebKit at the versions in the lockfile, in the stable Google Chrome and Microsoft
 Edge of CI's Linux runner, and in WebKit on a macOS runner. Real Safari is not run: Playwright cannot drive it, so
 WebKit stands for it. The floor versions themselves are covered only by static checks, not by a test run in them: one
-flags some JavaScript APIs above them (eslint-plugin-compat); the other flags CSS nesting and, outside `@supports`,
-CSS features newer than Baseline 2022 in the stylesheet (ESLint's `use-baseline`), reading only a declaration's
-top-level value, not what `calc()` or a `var()` fallback holds.
+flags some JavaScript APIs above them (eslint-plugin-compat); the other flags CSS nesting in the stylesheet, and CSS
+features newer than Baseline 2022 (the `use-baseline` rule of `@eslint/css`) except inside an `@supports` block whose
+condition has no `not` (each rule in such a block names a real-browser statement). It reads only a declaration's
+top-level value, so a feature inside `calc()`, `min()` or a `var()` fallback, or among an at-rule's descriptors, is not
+seen, nor is a feature the rule's data does not list.
 
 ## What 0.1.0 does not do yet
 
@@ -514,8 +516,8 @@ Planned, in this order:
 - **Screen-reader runs** (PRD-A5, [#179]): 0.1.0 is verified by automated checks in Chromium, Firefox and WebKit;
   screen-reader runs are not yet done.
 - **The browser floor and real Safari** (PRD-E1, [#181]): the tests run in the browsers' current versions, not in
-  Chrome and Edge 114, Firefox 128 or Safari 17, which static checks cover only in part; WebKit stands for Safari,
-  which Playwright cannot drive.
+  Chrome and Edge 114, Firefox 128 or Safari 17; those floor versions are covered only in part, by static checks of
+  the JavaScript APIs and the stylesheet; WebKit stands for Safari, which Playwright cannot drive.
 - **Styling hooks and variants** (PRD-T7, PRD-T8, PRD-T13, PRD-T14, PRD-T10; [#111], [#118]): a column's `class`,
   `align` and `headerClass`, `rowClass` and `cellClass`, `orderColumn`, and the striped, hover, bordered and compact
   variants. Until then the public classes of the [styling guide](docs/styling.md) are the hooks.
