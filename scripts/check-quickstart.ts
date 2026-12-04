@@ -1,6 +1,7 @@
-// DOC-01 and DOC-03 of spec/package.md: each code block that a document marks with `<!-- quick start: <file> -->`
-// equals that file of the consumer project, so the quick start and the server section cannot drift from the project the
-// consumer test runs. DOC-04: the plain app's list page and list equal the quick start's.
+// DOC-01, DOC-03 and DOC-05 of spec/package.md: each code block that a document marks with
+// `<!-- quick start: <file> -->` equals that file of the consumer project, so the quick start and the server section
+// cannot drift from the project the consumer test runs. DOC-04 and DOC-06: the plain and Bootstrap apps' list page and
+// list equal the quick start's.
 type Rows = readonly (readonly [doc: string, file: string])[];
 
 export const DOC_01: Rows = [
@@ -19,11 +20,18 @@ export const DOC_03: Rows = [
   ["docs/styling.md", "consumer/plain/src/routes/+layout.svelte"],
 ];
 
-// One table for the checker: a marker that no row lists for its document is a finding, so the two are read together
-export const QUICK_START: Rows = [...DOC_01, ...DOC_03];
+// DOC-05: the Bootstrap app's root layout, which shows the import order the styling guide advises beside a framework
+export const DOC_05: Rows = [
+  ["docs/styling.md", "consumer/bootstrap/src/routes/+layout.svelte"],
+];
+
+// One table for the checker: a marker that no row lists for its document is a finding, so the three are read together
+export const QUICK_START: Rows = [...DOC_01, ...DOC_03, ...DOC_05];
 
 // DOC-04: each plain app file equals the Tailwind app's file that the README's quick start shows (DOC-01)
-export const DOC_04: readonly (readonly [plain: string, shown: string])[] = [
+type Pairs = readonly (readonly [app: string, shown: string])[];
+
+export const DOC_04: Pairs = [
   [
     "consumer/plain/src/routes/+page.svelte",
     "consumer/src/routes/+page.svelte",
@@ -31,18 +39,27 @@ export const DOC_04: readonly (readonly [plain: string, shown: string])[] = [
   ["consumer/plain/src/lib/orders.ts", "consumer/src/lib/orders.ts"],
 ];
 
-/** DOC-04's findings: each file that `read` finds missing (undefined), and each pair whose two files differ. */
+// DOC-06: each Bootstrap app file equals the Tailwind app's file that the README's quick start shows (DOC-01)
+export const DOC_06: Pairs = [
+  [
+    "consumer/bootstrap/src/routes/+page.svelte",
+    "consumer/src/routes/+page.svelte",
+  ],
+  ["consumer/bootstrap/src/lib/orders.ts", "consumer/src/lib/orders.ts"],
+];
+
+/** DOC-04's or DOC-06's findings: each file that `read` finds missing (undefined), and each pair whose two files differ. */
 export function sameFiles(
   read: (file: string) => string | undefined,
   pairs = DOC_04,
 ): string[] {
-  return pairs.flatMap(([plain, shown]) => {
-    const [a, b] = [read(plain), read(shown)];
-    const missing = [plain, shown]
+  return pairs.flatMap(([app, shown]) => {
+    const [a, b] = [read(app), read(shown)];
+    const missing = [app, shown]
       .filter((_, i) => [a, b][i] === undefined)
       .map((file) => `${file} is missing`);
     if (missing.length) return missing;
-    return a === b ? [] : [`${plain} differs from ${shown}`];
+    return a === b ? [] : [`${app} differs from ${shown}`];
   });
 }
 
@@ -82,7 +99,7 @@ export function quickStart(
       }
       if (!listed.has(file)) {
         findings.push(
-          `${at}: the marker names ${file}, which DOC-01 and DOC-03 do not list for ${doc}`,
+          `${at}: the marker names ${file}, which DOC-01, DOC-03 and DOC-05 do not list for ${doc}`,
         );
         return;
       }

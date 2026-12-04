@@ -1,4 +1,4 @@
-// DOC-01, DOC-03 and DOC-04 of spec/package.md: the real documents and files pass, and each canary row gives its finding.
+// DOC-01 and DOC-03 to DOC-06 of spec/package.md: the real documents and files pass, and each canary row gives its finding.
 import assert from "node:assert/strict";
 import { existsSync, readFileSync } from "node:fs";
 import { join } from "node:path";
@@ -8,6 +8,8 @@ import {
   DOC_01,
   DOC_03,
   DOC_04,
+  DOC_05,
+  DOC_06,
   QUICK_START,
   quickStart,
   sameFiles,
@@ -29,7 +31,7 @@ test("DOC-01: the table lists the quick start's files in README.md and the styli
   ]);
 });
 
-test("DOC-01 and DOC-03: every block of the real README.md and docs/styling.md equals its consumer file", () => {
+test("DOC-01, DOC-03 and DOC-05: every block of the real README.md and docs/styling.md equals its consumer file", () => {
   const docs = Object.fromEntries(
     [...new Set(QUICK_START.map(([doc]) => doc))].map((doc) => [
       doc,
@@ -41,7 +43,6 @@ test("DOC-01 and DOC-03: every block of the real README.md and docs/styling.md e
 
 // DOC-03: the plain app's root layout, which holds the import line for an application without Tailwind
 const PLAIN_LAYOUT = "consumer/plain/src/routes/+layout.svelte";
-const PLAIN_MARKER = `<!-- quick start: ${PLAIN_LAYOUT} -->`;
 
 test("DOC-03: the table lists the plain app's root layout in README.md and docs/styling.md", () => {
   assert.deepEqual(DOC_03, [
@@ -50,25 +51,37 @@ test("DOC-03: the table lists the plain app's root layout in README.md and docs/
   ]);
 });
 
-for (const doc of ["README.md", "docs/styling.md"]) {
-  // The real document with the first character of the block after the plain marker changed, or the marker taken out
-  const text = readRepo(doc);
-  const lines = text.split("\n");
-  const at = lines.indexOf(PLAIN_MARKER);
-  test(`DOC-03: one character changed in ${doc}'s plain layout block is a finding at its marker`, () => {
-    assert.ok(at >= 0, `${doc} has no marker for ${PLAIN_LAYOUT}`);
+// DOC-05: the Bootstrap app's root layout, which shows the import order the styling guide advises beside a framework
+const BOOTSTRAP_LAYOUT = "consumer/bootstrap/src/routes/+layout.svelte";
+
+test("DOC-05: the table lists the Bootstrap app's root layout in docs/styling.md", () => {
+  assert.deepEqual(DOC_05, [["docs/styling.md", BOOTSTRAP_LAYOUT]]);
+});
+
+const LAYOUTS = [
+  ["DOC-03", "README.md", PLAIN_LAYOUT],
+  ["DOC-03", "docs/styling.md", PLAIN_LAYOUT],
+  ["DOC-05", "docs/styling.md", BOOTSTRAP_LAYOUT],
+] as const;
+for (const [id, doc, layout] of LAYOUTS) {
+  // The real document with the first character of the block after the layout's marker changed, or the marker taken out
+  const marker = `<!-- quick start: ${layout} -->`;
+  const lines = readRepo(doc).split("\n");
+  const at = lines.indexOf(marker);
+  test(`${id}: one character changed in ${doc}'s block of ${layout} is a finding at its marker`, () => {
+    assert.ok(at >= 0, `${doc} has no marker for ${layout}`);
     const open = lines.findIndex((l, i) => i > at && l.startsWith("```"));
     const changed = lines.map((l, i) =>
       i === open + 1 ? `X${l.slice(1)}` : l,
     );
     assert.deepEqual(quickStart({ [doc]: changed.join("\n") }, readRepo), [
-      `${doc}:${at + 1}: the block after the marker differs from ${PLAIN_LAYOUT}`,
+      `${doc}:${at + 1}: the block after the marker differs from ${layout}`,
     ]);
   });
-  test(`DOC-03: ${doc} without the plain layout's marker is a finding`, () => {
-    const without = lines.filter((l) => l !== PLAIN_MARKER).join("\n");
+  test(`${id}: ${doc} without the marker of ${layout} is a finding`, () => {
+    const without = lines.filter((l) => l !== marker).join("\n");
     assert.deepEqual(quickStart({ [doc]: without }, readRepo), [
-      `${doc} has no block marked ${PLAIN_LAYOUT}`,
+      `${doc} has no block marked ${layout}`,
     ]);
   });
 }
@@ -91,6 +104,17 @@ test("DOC-04: the plain app's list page and list are the quick start's files, wh
       `${shown} is not a README block of DOC-01`,
     );
   assert.deepEqual(sameFiles(readIfAny), []);
+});
+
+test("DOC-06: the Bootstrap app's list page and list are the quick start's files, which the README shows", () => {
+  assert.deepEqual(DOC_06, [
+    [
+      "consumer/bootstrap/src/routes/+page.svelte",
+      "consumer/src/routes/+page.svelte",
+    ],
+    ["consumer/bootstrap/src/lib/orders.ts", "consumer/src/lib/orders.ts"],
+  ]);
+  assert.deepEqual(sameFiles(readIfAny, DOC_06), []);
 });
 
 test("DOC-04 rows: equal files pass; a changed or missing file is a finding, each pair on its own", () => {
@@ -167,7 +191,7 @@ const ROWS: { row: string; doc: string; expect: string[] }[] = [
     row: "a marker for a file the table does not list for the document",
     doc: `${GOOD}\n${marked("a.csss", "a {}\n")}`,
     expect: [
-      "D.md:8: the marker names a.csss, which DOC-01 and DOC-03 do not list for D.md",
+      "D.md:8: the marker names a.csss, which DOC-01, DOC-03 and DOC-05 do not list for D.md",
     ],
   },
   {
