@@ -332,17 +332,22 @@ export function nodeImport(c: Contents, folder: string): NodeImport {
   );
   writeFileSync(join(folder, "probe.js"), PROBE);
   const r = run(process.execPath, ["probe.js"], folder);
-  // A run that did not finish says why: a timeout, a signal or a node that could not start
-  const why =
-    r.status === null
-      ? `node did not finish: ${r.error?.message ?? `killed by ${r.signal ?? "a signal"}`}\n`
-      : "";
   return {
     status: r.status,
     stdout: r.stdout ?? "",
-    stderr: why + (r.stderr ?? ""),
+    stderr: unfinished(r) + (r.stderr ?? ""),
   };
 }
+
+/** Why a run did not finish (a timeout, a signal, a node that could not start) as a line; "" when it finished. */
+export const unfinished = (r: {
+  status: number | null;
+  error?: Error;
+  signal?: string | null;
+}): string =>
+  r.status === null
+    ? `node did not finish: ${r.error?.message ?? `killed by ${r.signal ?? "a signal"}`}\n`
+    : "";
 
 /**
  * PKG-11's findings on one run in `folder`: [] when it resolved to `folder`'s

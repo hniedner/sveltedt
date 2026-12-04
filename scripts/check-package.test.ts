@@ -28,6 +28,7 @@ import {
   nodeImport,
   nodeImportCheck,
   nodeImportFindings,
+  unfinished,
   planted,
   publintProblems,
   runnable,
@@ -606,6 +607,17 @@ const withQueryJs = (text: string): Contents =>
     "dist/local/query.js",
     Buffer.from(text + QUERY_JS),
   );
+test("PKG-11: a run that did not finish says why: the spawn error, else the signal; a finished run says nothing", () => {
+  assert.equal(
+    unfinished({ status: null, error: new Error("spawnSync node ETIMEDOUT") }),
+    "node did not finish: spawnSync node ETIMEDOUT\n",
+  );
+  assert.equal(
+    unfinished({ status: null, signal: "SIGKILL" }),
+    "node did not finish: killed by SIGKILL\n",
+  );
+  assert.equal(unfinished({ status: 1, signal: null }), "");
+});
 test("PKG-11 in the check: the good contents pass, with both canary rows found", () => {
   assert.equal(checkProbe(probeContents(GOOD_QUERY)), undefined);
 });
