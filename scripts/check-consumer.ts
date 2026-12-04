@@ -579,21 +579,26 @@ function bootstrapOrder(s: State): Finding[] {
 // passing CON-43 finds in its own build
 const BOOTSTRAP_OWN = [BOOTSTRAP_MARK, APP_MARK];
 
-/** CON-44: no .css file of the Tailwind 4 app's or the plain app's production client build holds one of them. */
-const noBootstrap = (s: State): Finding[] =>
-  (
-    [
-      ["Tailwind 4", s.tailwindCss],
-      ["plain", s.plain.css],
-    ] as const
-  ).flatMap(([app, css]) =>
+/** CON-44 or CON-47: no .css file of the named apps' production client builds holds one of the `owner` app's marks. */
+const noneOf = (
+  id: string,
+  owner: string,
+  marks: readonly string[],
+  apps: readonly (readonly [string, Map<string, string>])[],
+): Finding[] =>
+  apps.flatMap(([app, css]) =>
     [...css].flatMap(([path, body]) =>
-      BOOTSTRAP_OWN.filter((mark) => body.includes(mark)).map((mark) => ({
-        id: "CON-44",
-        message: `the ${app} app's ${path} holds a rule of the Bootstrap app's own CSS (${mark})`,
-      })),
+      marks
+        .filter((mark) => body.includes(mark))
+        .map((mark) => ({
+          id,
+          message: `the ${app} app's ${path} holds a rule of the ${owner} app's own CSS (${mark})`,
+        })),
     ),
   );
+
+// CON-47: the plain app's own rule, its hook page's (CON-45), which its own build must hold for the mark to be trusted
+const PLAIN_MARK = ".global-hook";
 
 /** A member's statements, as the Tailwind 4 app's earlier ones read, in the spec's order. */
 function memberFindings(s: State, m: Member): Finding[] {
@@ -625,7 +630,19 @@ export function analyse(s: State): Finding[] {
     ...MEMBERS.flatMap((m) => memberFindings(s, m)),
     ...bootstrapVersion(s),
     ...bootstrapOrder(s),
-    ...noBootstrap(s),
+    ...noneOf("CON-44", "Bootstrap", BOOTSTRAP_OWN, [
+      ["Tailwind 4", s.tailwindCss],
+      ["plain", s.plain.css],
+    ]),
+    ...noneOf(
+      "CON-47",
+      "plain",
+      [PLAIN_MARK],
+      [
+        ["Tailwind 4", s.tailwindCss],
+        ["Bootstrap", s.bootstrap.css],
+      ],
+    ),
   ];
 }
 
@@ -885,6 +902,33 @@ export const CANARIES: Canary[] = [
       tailwindCss: new Map(s.tailwindCss).set(
         "planted.css",
         ":root{--bs-blue:#0d6efd}",
+      ),
+    }),
+    found: true,
+  },
+  {
+    id: "CON-47",
+    row: "one file of the Bootstrap app's client CSS planted with .global-hook{padding:4px}",
+    plant: (s) => ({
+      ...s,
+      bootstrap: {
+        ...s.bootstrap,
+        css: new Map(s.bootstrap.css).set(
+          "planted.css",
+          ".global-hook{padding:4px}",
+        ),
+      },
+    }),
+    found: true,
+  },
+  {
+    id: "CON-47",
+    row: "one file of the Tailwind 4 app's client CSS planted with .global-hook{padding:4px}",
+    plant: (s) => ({
+      ...s,
+      tailwindCss: new Map(s.tailwindCss).set(
+        "planted.css",
+        ".global-hook{padding:4px}",
       ),
     }),
     found: true,
@@ -1183,6 +1227,11 @@ export function verdict(s: State): Result {
     );
   const marks = marksUnseen(s);
   if (marks) return result(CANNOT, marks);
+  if (![...s.plain.css.values()].some((body) => body.includes(PLAIN_MARK)))
+    return result(
+      CANNOT,
+      `the plain app's client CSS holds no ${PLAIN_MARK}: CON-47's mark is not its own rule`,
+    );
   const findings = analyse(s);
   if (findings.length)
     return result(

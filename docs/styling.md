@@ -22,7 +22,12 @@ In an application without Tailwind, import the stylesheet once, for example in t
 ```
 
 Import it after any framework or reset and before your own rules: a single-class rule of yours then ties with the
-stylesheet's and wins by coming later, and a rule of a class and an element wins in any order (see "Classes").
+stylesheet's and wins by coming later (loaded before the stylesheet, it loses), and a rule of a class and an element
+wins in any order (see "Classes").
+
+Svelte scopes a component's `<style>` block to the elements that component renders, and the table's cells are not
+among them. A rule there for a class you give the table, such as a column's `class`, reaches no cell, and Svelte drops
+it from the build; write it as `:global(.your-class)`.
 
 Beside Bootstrap 5.3, for example, import Bootstrap's CSS first, then the stylesheet, then your own CSS:
 

@@ -1,10 +1,10 @@
 // The consumer project's statements in a real browser (spec/package.md CON-06, CON-08, CON-10, CON-12, CON-13, CON-15,
-// CON-17, CON-18, CON-19, CON-28 to CON-30 and CON-39 to CON-41), in each engine of playwright.config.ts, from one copy
-// that the packed package is installed into (scripts/consumer-serve.ts): the Tailwind 4 app's production server on 4174
-// and its development server on 4175, which runs the copy without the import of the package's stylesheet (CON-10's
-// second row); the plain app's production server on 4176 and its development server on 4177, likewise without its layout's
-// import (CON-29's second row); on 4178 the control, the plain app built without its style-src-attr allowance; and on
-// 4179 the Bootstrap app's production server.
+// CON-17, CON-18, CON-19, CON-28 to CON-30, CON-39 to CON-41, CON-45 and CON-46), in each engine of playwright.config.ts,
+// from one copy that the packed package is installed into (scripts/consumer-serve.ts): the Tailwind 4 app's production
+// server on 4174 and its development server on 4175, which runs the copy without the import of the package's stylesheet
+// (CON-10's second row); the plain app's production server on 4176 and its development server on 4177, likewise without
+// its layout's import (CON-29's second row); on 4178 the control, the plain app built without its style-src-attr
+// allowance; and on 4179 the Bootstrap app's production server.
 import { expect, test, type Page, type Route } from "@playwright/test";
 import { cellPadding, expectTheme10 } from "./theme-table.ts";
 
@@ -512,4 +512,67 @@ test("CON-41: in the Bootstrap app, the app's .app td rule overrides the cell pa
   expect(await cellPadding(page, "Other table")).toEqual(
     Array(4).fill(["8px", "12px", "8px", "12px"]),
   );
+});
+
+// The plain app's /hook page (CON-45, CON-46): the body cells of its table "Hooks", row by row, the Scoped column's then
+// the Global's, once hydrated; and for each of the document's style sheets, in order, whether it holds the hook rule
+const hookPadding = async (page: Page): Promise<string[][]> => {
+  await hydrated(page);
+  return cellPadding(page, "Hooks");
+};
+const hookSheets = (page: Page): Promise<boolean[]> =>
+  page.evaluate(() =>
+    [...document.styleSheets].map((sheet) =>
+      [...sheet.cssRules].some((rule) => rule.cssText.includes(".global-hook")),
+    ),
+  );
+const STYLESHEET = ["8px", "12px", "8px", "12px"];
+const HOOK = ["4px", "4px", "4px", "4px"];
+
+// @spec("CON-45")
+test.describe("CON-45", () => {
+  test("the page's CSS linked after the package's stylesheet, as built: the one-class hook rule wins", async ({
+    page,
+  }) => {
+    await page.goto(`${PLAIN}/hook`);
+    expect(await hookSheets(page)).toEqual([false, true]);
+    const cells = await hookPadding(page);
+    expect([cells[1], cells[3]]).toEqual([HOOK, HOOK]);
+  });
+  test("the page's CSS linked before the package's stylesheet: the stylesheet's rule wins", async ({
+    page,
+  }) => {
+    // The served page with its two stylesheet links swapped: the same files of the build, the hook's first
+    let links: string[] = [];
+    await page.route(`${PLAIN}/hook`, async (route) => {
+      const response = await route.fetch();
+      const html = await response.text();
+      links = html.match(/<link\b[^>]*\brel="stylesheet"[^>]*>/g) ?? [];
+      const [first, second] = links;
+      await route.fulfill({
+        response,
+        body:
+          links.length === 2 && first !== undefined && second !== undefined
+            ? html
+                .replace(first, "\u0000")
+                .replace(second, first)
+                .replace("\u0000", second)
+            : html,
+      });
+    });
+    await page.goto(`${PLAIN}/hook`);
+    // Could not check unless the page linked two sheets, and the swap reached the document: the page's CSS is the first
+    expect(links, "the stylesheet links /hook is served with").toHaveLength(2);
+    expect(await hookSheets(page)).toEqual([true, false]);
+    const cells = await hookPadding(page);
+    expect([cells[1], cells[3]]).toEqual([STYLESHEET, STYLESHEET]);
+  });
+});
+
+// @spec("CON-46")
+test("CON-46: in the plain app, a hook class styled in a page's <style> block reaches the cells only with :global(...)", async ({
+  page,
+}) => {
+  await page.goto(`${PLAIN}/hook`);
+  expect(await hookPadding(page)).toEqual([STYLESHEET, HOOK, STYLESHEET, HOOK]);
 });

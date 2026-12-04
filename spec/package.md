@@ -30,6 +30,9 @@
   (PRD-W8, PRD-T11, PRD-K4, PRD-T3, PRD-D9, in part).
   CON-44 states that the Tailwind 4 and plain apps' builds hold none of the Bootstrap app's own rules (PRD-W8, in
   part).
+  CON-45 and CON-46 state the plain app's hook page: a single-class hook rule in both load orders, and a hook rule in a
+  component's `<style>` block, scoped and with `:global(...)` (PRD-D9, in part); CON-47 that the other two apps' builds
+  hold none of its rules (PRD-W8, in part).
   REF-01 to REF-03 state the API reference generated from the packed declarations and its descriptions, and REF-04
   the docs' links (PRD-D2, in part); REF-01 is also PRD-K1's report of the exports.
 
@@ -67,8 +70,8 @@
   `consumer/bootstrap/`, the Bootstrap app, which loads Bootstrap 5.3's CSS before the package's stylesheet (the host
   "Bootstrap 5.3"); each member has its own manifest, configuration, page shell, listener, root layout and list page.
   "The consumer" in CON-01 to CON-19 is the Tailwind 4 app; CON-20 to CON-30 name the plain app, and CON-31 to
-  CON-38, CON-42 and CON-43 the Bootstrap app; CON-44 reads the other two apps' builds. Each member's list page is its
-  page at `/`, as the list page.
+  CON-38, CON-42 and CON-43 the Bootstrap app; CON-44 and CON-47 read two apps' builds; CON-45 and CON-46 open the plain
+  app's hook page. Each member's list page is its page at `/`, as the list page.
   Limit: Node's lookup from a member reaches the Tailwind 4 app's install, so CON-27 and CON-38 hold that their builds
   have no Tailwind.
 - **Data.** Example data is synthetic.
@@ -923,7 +926,60 @@ CSS or the Bootstrap app's `src/app.css`, as read by their marks.
   that turns it red: the plain app's root layout importing the Bootstrap app's `src/app.css`.
 - Reason: PRD-W8's three apps share no CSS, so each shows its host alone; the apps sit in one workspace, so a relative
   import or Node's lookup can reach another app's files. Tailwind's output in the other two apps is CON-27's and
-  CON-38's; the plain app has no CSS of its own yet (its hook page of PRD-D9 adds some).
+  CON-38's; the plain app's own rule is CON-47's.
+- Layer: consumer files.
+- Traces: PRD-W8.
+
+### The plain app's hook page (CON-45 to CON-47)
+
+**The hook page** is the plain app's page at `/hook`. It renders a `DataTable` with the caption "Hooks", two rows and
+two columns: "Scoped", whose `class` is `scoped-hook`, and "Global", whose `class` is `global-hook`. The page's own
+`<style>` block styles both classes with `padding: 4px`, `.scoped-hook` as an ordinary rule and `.global-hook` written
+`:global(.global-hook)`. The stylesheet's cell padding (`.sdt-cell`, `8px 12px` at the default font size) is a rule of
+one class, as the stylesheet's selectors have one class at most (PRD-T16), so the `:global(...)` rule ties with it.
+
+**CON-45** On the hook page, the `:global(...)` hook rule of one class MUST win over the stylesheet's cell padding when
+the page's CSS loads after the stylesheet, and MUST lose to it when the page's CSS loads first.
+- Examples (the plain app's production server, in each engine; the four sides of each Global body cell):
+
+  | The page's style sheets, in document order | Global cells |
+  |---|---|
+  | as built: the root layout's (the stylesheet), then the page's | `4px` on each side |
+  | the same two files with their `<link>` elements swapped in the served HTML | `8px 12px` |
+
+  The second row could not check unless the served page links exactly two style sheets and the document then holds
+  the page's rule in its first. Break that turns the first row red: the stylesheet's cell rule given a second class.
+- Reason: PRD-D9 promises both outcomes of a single-class hook and advises importing the stylesheet before the
+  application's own rules; this shows the tie and its order in a SvelteKit build, where a page's CSS is linked after
+  its layouts'.
+- Layer: consumer browser.
+- Traces: PRD-D9.
+
+**CON-46** On the hook page, a hook class styled by an ordinary rule of the page's `<style>` block MUST NOT reach a cell
+the table renders, and the same class written with `:global(...)` MUST.
+- Example: the plain app's production server, `/hook`, in each engine: the Scoped body cells keep the stylesheet's
+  `8px 12px` and the Global body cells compute `4px` on each side. Break that turns it red: `:global(...)` removed
+  from the Global rule (Svelte scopes it and drops it from the build, as the Scoped one).
+- Reason: Svelte scopes a component's styles to the elements that component renders, and the cells are the
+  table's; a hook that silently does nothing is the support question PRD-D9 anticipates.
+- Layer: consumer browser.
+- Traces: PRD-D9.
+
+**CON-47** The production client CSS of the Tailwind 4 app and of the Bootstrap app MUST NOT hold the plain app's own
+rule, as read by its mark.
+- Examples (every `.css` file under each of the two apps' `build/client`; the mark is `.global-hook`, the hook page's
+  rule, which the plain app's own client CSS must hold; the canary rows are planted in a copy of the state, as
+  CON-44's):
+
+  | Client CSS | Result |
+  |---|---|
+  | the two apps' production builds | the mark in no file |
+  | one file of the Bootstrap app's planted with `.global-hook{padding:4px}` | finding |
+  | one file of the Tailwind 4 app's planted with `.global-hook{padding:4px}` | finding |
+
+  Could not check: the plain app's client CSS without the mark. No other app writes a rule of the class
+  `global-hook`. Break that turns it red: the Bootstrap app's `src/app.css` holding a `.global-hook` rule.
+- Reason: as CON-44's, for the plain app's own CSS, which its hook page brings.
 - Layer: consumer files.
 - Traces: PRD-W8.
 
@@ -1256,6 +1312,9 @@ fragment MUST be empty, `top`, one of that file's heading anchors, or an `id` or
 | CON-42 | PRD-T11, PRD-W8 |
 | CON-43 | PRD-T11, PRD-W8 |
 | CON-44 | PRD-W8 |
+| CON-45 | PRD-D9 |
+| CON-46 | PRD-D9 |
+| CON-47 | PRD-W8 |
 | CON-39 | PRD-K4 |
 | CON-40 | PRD-T11, PRD-T3, PRD-W8 |
 | CON-41 | PRD-T11, PRD-D9, PRD-W8 |
@@ -1276,7 +1335,7 @@ fragment MUST be empty, `top`, one of that file's heading anchors, or an `id` or
 |---|---|---|
 | PRD-K2 | PKG-01, PKG-02, PKG-03, PKG-04, PKG-05, PKG-06, PKG-07, PKG-08, CON-09, CON-11, CON-16, CON-25, CON-26, CON-36, CON-37 | in part (as amended by the owner on 2026-11-17: the consumer's type check, CON-09, replaces the earlier third-party types check): PKG-03 holds the shape of what the build packs; CON-16 runs the consumer at the Svelte peer floor; each further `exports` subpath with its own statement; built with `svelte-package` is shown by the tarball's shape, not stated |
 | PRD-K4 | CON-02, CON-06, CON-08, CON-21, CON-28, CON-32, CON-39 | in full for what Svelte reports: server rendering without browser globals (CON-02, CON-21, CON-32), a re-render after a structural mismatch on the production build (CON-06, CON-28, CON-39), every hydration warning in development (CON-08, the Tailwind 4 app); a text that differs between server and browser is neither warned about nor re-rendered by Svelte, so no test can see it |
-| PRD-W8 | CON-01, CON-02, CON-03, CON-04, CON-05, CON-09, CON-10, CON-11, CON-12, CON-15, CON-18, CON-19, CON-20, CON-21, CON-22, CON-23, CON-24, CON-25, CON-26, CON-27, CON-29, CON-30, CON-31, CON-32, CON-33, CON-34, CON-35, CON-36, CON-37, CON-38, CON-40, CON-41, CON-42, CON-43, CON-44, DOC-01, DOC-03, DOC-04, DOC-05, DOC-06 | in part: the three apps (none, Bootstrap 5.3, Tailwind 4), each with its install, server HTML, policy header, listener, hydration and type check; the plain app's control run (CON-30); the README's blocks equal to the apps' files (DOC-01, DOC-03 to DOC-06); that the apps share no CSS is held for Tailwind's output (CON-27, CON-38) and the Bootstrap app's own rules (CON-44), not yet for the plain app's own rules, which come with its hook page (PRD-D9) |
+| PRD-W8 | CON-01, CON-02, CON-03, CON-04, CON-05, CON-09, CON-10, CON-11, CON-12, CON-15, CON-18, CON-19, CON-20, CON-21, CON-22, CON-23, CON-24, CON-25, CON-26, CON-27, CON-29, CON-30, CON-31, CON-32, CON-33, CON-34, CON-35, CON-36, CON-37, CON-38, CON-40, CON-41, CON-42, CON-43, CON-44, CON-47, DOC-01, DOC-03, DOC-04, DOC-05, DOC-06 | in part: the three apps (none, Bootstrap 5.3, Tailwind 4), each with its install, server HTML, policy header, listener, hydration and type check; the plain app's control run (CON-30); the README's blocks equal to the apps' files (DOC-01, DOC-03 to DOC-06); that the apps share no CSS is held for Tailwind's output (CON-27, CON-38), the Bootstrap app's own rules (CON-44) and the plain app's own rules (CON-47) |
 | PRD-D1 | DOC-01, DOC-03, DOC-04, DOC-05, DOC-06, CON-18, CON-19 | in part: the Tailwind lines, the three layouts, the list page and its data (the plain and Bootstrap apps' too, DOC-04 and DOC-06), and the connection page and its route |
 | PRD-K1 | REF-01 | in part: the report of the exported types, held to the packed declarations; the default words (not exported) and the CSS section (the `--sdt-*` names and the public classes, with its canary) are not in it yet, and REF-01's "file TypeDoc does not write" row changes when they join it; runes, generics and no `any` are not stated here |
 | PRD-D2 | REF-01, REF-02, REF-03, REF-04 | in part: the reference generated from the types and held to them, every export, prop, callback, snippet and message key described, and the docs' relative links resolved; the tokens are described in the styling guide's token table (THEME-47 of `spec/table.md`), not yet in the API report, which shows them when PRD-K1's CSS section joins it |
@@ -1287,9 +1346,10 @@ fragment MUST be empty, `top`, one of that file's heading anchors, or an `id` or
 | PRD-T3 | PKG-05, CON-10, CON-13, CON-29, CON-40 | in part: the export (PKG-05), the Tailwind 4 app's layered import (CON-10), the plain app's import (CON-29) and the Bootstrap app's (CON-40); one static, unlayered stylesheet is THEME-04 of `spec/table.md` |
 | PRD-B22 | CON-17 | in part: hydration of a server-rendered loading or busy table; the rest is section 2 of `spec/table.md` |
 | PRD-T11 | CON-12, CON-13, CON-40, CON-41, CON-42, CON-43 | in part: the Tailwind 4 host; the Bootstrap 5.3 host in a SvelteKit app (CON-40 to CON-43); the none and Bootstrap 5.3 hosts are THEME-10 and THEME-11 of `spec/table.md` |
+| PRD-D9 | CON-41, CON-45, CON-46 | in part: an application's rule of a class and an element on the Bootstrap host (CON-41), a single-class hook rule in both load orders (CON-45) and a hook rule in a component's `<style>` block, scoped and with `:global(...)` (CON-46); the rest is THEME-11 and THEME-47 of `spec/table.md` and the styling guide |
 | PRD-S1 | CON-03, CON-04, CON-05, CON-22, CON-23, CON-24, CON-33, CON-34, CON-35 | in part: of the server-rendered half, the server HTML, the header and the listener, in the three apps; the zero-violation check of the server half: no statement yet, owner decision pending (CON-07 reserved); the client-rendered half is in `spec/site.md` (POL-01, POL-02, POL-04); the component injecting no `style`, `link` or `script` is `spec/table.md`'s FOOT-04, and its build holding no `eval`, `new Function` or string timers has no statement yet |
 
-PRD musts touched by this file and left to later parts: PRD-K1, PRD-K2, PRD-W8, PRD-D1, PRD-D2, PRD-S1, PRD-T3, PRD-T11, PRD-D3 and PRD-B14
+PRD musts touched by this file and left to later parts: PRD-K1, PRD-K2, PRD-W8, PRD-D1, PRD-D2, PRD-D9, PRD-S1, PRD-T3, PRD-T11, PRD-D3 and PRD-B14
 (as above). PRD-W9's
 three engines for the consumer's browser statements are carried by the consumer browser layer; their CI wiring is the
 gates'.
