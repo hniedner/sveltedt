@@ -1,5 +1,6 @@
 // @vitest-environment node
 import { describe, expect, it } from "vitest";
+import { COLLATION_PAIRS, show } from "../../../test/collation-pairs.ts";
 import { createLocalQuery } from "./query.ts";
 import type { DataTableQuery } from "../types.ts";
 import type { LocalColumn, LocalQueryOptions } from "./query.ts";
@@ -140,57 +141,7 @@ describe("LOCAL-10", () => {
 
 // @spec("LOCAL-11")
 describe("LOCAL-11", () => {
-  type Pair = [string, string, string, "before" | "tie"];
-  const pair = (
-    first: string,
-    second: string,
-    result: "before" | "tie",
-    locale = "en",
-  ): Pair => [first, second, locale, result];
-  const pairs = (
-    firsts: string[],
-    seconds: string[],
-    result: "before" | "tie",
-  ) => firsts.map((first, i) => pair(first, seconds[i], result));
-
-  const table: Pair[] = [
-    pair("item2", "item10", "before"),
-    pair("a b", "ab", "before"),
-    pair("a-b", "ab", "before"),
-    pair("e", "é", "before"),
-    pair("3.2", "3.14", "before"),
-    pair("-2", "-10", "before"),
-    ...pairs(
-      ["ss", "ae", "s", "x2", "1", "1/2"],
-      ["ß", "æ", "ſ", "x²", "①", "½"],
-      "before",
-    ),
-    ...pairs(
-      ["Apple", "１０", "ＡＢＣ", "ｶ", "か"],
-      ["apple", "10", "ABC", "カ", "カ"],
-      "tie",
-    ),
-    ...pairs(
-      ["ﬁ", "ﬀ", "ﬆ", "Ǆ", "ℌ", "ⓐ", "𝐀"],
-      ["fi", "ff", "st", "DŽ", "H", "a", "A"],
-      "tie",
-    ),
-    ...pairs(
-      ["a\u00A0b", "e\u0301", "007", "a\u200Bb", "a\u00ADb", "٣"],
-      ["a b", "é", "7", "ab", "ab", "3"],
-      "tie",
-    ),
-    pair("i", "ı", "before"),
-    pair("ı", "i", "before", "tr"),
-    pair("IŞIK", "ışık", "tie", "tr"),
-    pair("İ", "i", "tie", "tr"),
-    pair("Istanbul", "istanbul", "before", "tr"),
-  ];
-  const show = (text: string) =>
-    text.replace(
-      /[^\x21-\x7e]/gu,
-      (c) => `\\u{${c.codePointAt(0)!.toString(16)}}`,
-    );
+  const table = COLLATION_PAIRS;
   it.each(table)("%j and %j under %s: %s", (first, second, locale, result) => {
     const label = `${show(first)} / ${show(second)}`;
     // Both given orders: before puts the first value first either way; a tie keeps the given order
