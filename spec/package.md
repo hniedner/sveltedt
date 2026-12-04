@@ -648,16 +648,19 @@ committed manifest unchanged.
   holds exactly the tarball's files with the same names and bytes; `consumer/plain/package.json` in the checkout has the
   same bytes after the test as before it and does not name `@coding_doc/sveltedt`. Canary: `@coding_doc/sveltedt` named
   in the committed `consumer/plain/package.json`, found. The committed lockfile is CON-01's.
+- Reason: as CON-01's, for the plain app (PRD-W8's app without Tailwind).
 - Layer: consumer files.
 - Traces: PRD-W8.
 
 **CON-21** As CON-02: the plain app's server-rendered list page MUST hold the table with the 20 rows of its fixed list.
 - Example: CON-02's, on the plain app's production server. Canary: a page that holds no table, found.
+- Reason: as CON-02's, for the plain app (PRD-W8's app without Tailwind).
 - Layer: consumer HTTP.
 - Traces: PRD-K4, PRD-W8.
 
 **CON-22** As CON-03: the plain app's server-rendered HTML MUST NOT hold a `style` attribute.
 - Examples: CON-03's two rows, on the plain app's production server. Canary: a `style` attribute in its 404 page, found.
+- Reason: as CON-03's, for the plain app (PRD-W8's app without Tailwind).
 - Layer: consumer HTTP.
 - Traces: PRD-S1, PRD-W8.
 
@@ -665,6 +668,7 @@ committed manifest unchanged.
 `script-src` and, as its only other addition, the `style-src-attr` allowance of PRD-W8.
 - Examples: CON-04's three rows, on the plain app's production server. Canary: `'unsafe-inline'` added to `style-src`,
   found.
+- Reason: as CON-04's, for the plain app (PRD-W8's app without Tailwind).
 - Layer: consumer HTTP.
 - Traces: PRD-W8, PRD-S1.
 
@@ -672,11 +676,13 @@ committed manifest unchanged.
 every other script of the page.
 - Example: CON-05's, on the plain app's production server, its listener being the copy's `plain/static/csp-listener.js`.
   Canary: the listener placed after the framework's bootstrap script, found.
+- Reason: as CON-05's, for the plain app (PRD-W8's app without Tailwind).
 - Layer: consumer HTTP.
 - Traces: PRD-W8, PRD-S1.
 
 **CON-25** As CON-09: the plain app's type check MUST pass with SvelteDT's types resolved from the installed package.
 - Examples: CON-09's two rows, run in the copy's `plain/` with its own `vite.config.js` and `tsconfig.json`.
+- Reason: as CON-09's, for the plain app (PRD-W8's app without Tailwind).
 - Layer: consumer files.
 - Traces: PRD-K2, PRD-W8.
 
@@ -685,6 +691,7 @@ every other script of the page.
 - Examples: CON-11's two rows, the check run for the plain app alone (`pnpm --filter sveltedt-consumer-plain peers
   check`, as CON-11's run is for the Tailwind 4 app alone), the planted tarball added in `plain/`. Its unmet peer also
   catches a plain app whose Svelte pin was left below a raised peer floor.
+- Reason: as CON-11's, for the plain app (PRD-W8's app without Tailwind).
 - Layer: consumer files.
 - Traces: PRD-K2, PRD-W8.
 
