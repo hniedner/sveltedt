@@ -6,8 +6,8 @@
 // development server compiles the copy's sources as they are when it starts, so the plants below reach only it.
 // Playwright starts its webServer before any global setup, so the command that serves also prepares.
 //   node scripts/consumer-serve.ts [--root <dir>]
-// It prints one line when both servers answer and then runs until it is stopped. Exit codes: 2 usage, 3 could not
-// prepare or start. Every line of both servers also goes, timed and with the copy's path replaced, to
+// It prints one line when every server answers and then runs until it is stopped. Exit codes: 2 usage, 3 could not
+// prepare or start. Every line of every server also goes, timed and with the copy's path replaced, to
 // <root>/test-results/consumer-serve.log (#217), beside the trace of a failed test; a line that cannot be written is
 // reported on stderr and skipped.
 import { spawn, spawnSync } from "node:child_process";
@@ -190,7 +190,7 @@ function control(copy: string): string | undefined {
   } catch (e) {
     return `the control could not be made: ${(e as Error).message}`;
   }
-  // A time limit inside Playwright's for the whole start, so a hung build is named here, not by Playwright
+  // A time limit, so a hung build ends with its own message (Playwright's webServer limit may still come first)
   const built = spawnSync(
     join(plain, "node_modules", ".bin", "vite"),
     ["build"],
