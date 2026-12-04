@@ -26,7 +26,8 @@
   PRD-T3, in part).
   DOC-05 and DOC-06 state the Bootstrap 5.3 app's import lines in the styling guide and its list page and list (PRD-D1,
   PRD-W8, in part); CON-31 to CON-38 its checks over files and HTTP, as the plain app's, CON-42 its Bootstrap version
-  and CON-43 its load order (PRD-W8, PRD-T11, in part); its browser checks come with their own statements.
+  and CON-43 its load order, CON-39 to CON-41 its hydration, THEME-10's table and THEME-11's override in a browser
+  (PRD-W8, PRD-T11, in part).
   REF-01 to REF-03 state the API reference generated from the packed declarations and its descriptions, and REF-04
   the docs' links (PRD-D2, in part); REF-01 is also PRD-K1's report of the exports.
 
@@ -70,8 +71,7 @@
 - **Data.** Example data is synthetic.
 - **Ids.** A statement keeps its id while its meaning stays. A new behaviour takes the next free number in its group.
   A requirement id from `docs/PRD.md` is written `PRD-K2`. CON-07 is reserved for the server-rendered zero-violation
-  statement, which waits for the owner's decision on PRD-S1, and CON-39 to CON-41 for the Bootstrap app's browser
-  statements (its CON-28, CON-12 and THEME-11), which come with their test; a reserved id is not free.
+  statement, which waits for the owner's decision on PRD-S1; a reserved id is not free.
 - **One milestone per statement.** Every example of a statement can be run inside the milestone that owns the
   statement. A part written for a later milestone never adds a row, a path or a page to an earlier statement; it
   writes a new statement with the next free id in its own group, which may cite the earlier one ("as PKG-01, for the
@@ -435,7 +435,7 @@ public specifier.
 
   Only the package's stylesheet hides the caption; the second row shows that no rule of the consumer's own files does
   it instead. The second row's copy is the one the development server runs (CON-08), which goes without the import.
-  Break that turns it red: the import removed. The other two apps' import lines arrive with their own statements.
+  Break that turns it red: the import removed. The other two apps' import lines are CON-29's and CON-40's.
 - Reason: a consumer who installs the package and leaves out the line gets an unstyled table; the consumer project
   must show the line the documentation will tell consumers to write, and show that it is enough.
 - Layer: consumer browser.
@@ -766,7 +766,7 @@ a first load of its list page and none on a client-side navigation that follows 
 - Layer: consumer browser.
 - Traces: PRD-W8, PRD-D3.
 
-### The Bootstrap app (CON-31 to CON-38, CON-42, CON-43)
+### The Bootstrap app (CON-31 to CON-43)
 
 The Bootstrap app is PRD-W8's app with Bootstrap 5.3 (convention "The consumer project"). Each of CON-31 to CON-38
 states for it what the plain app's statement it names states, with that statement's examples, could-not-check cases,
@@ -868,6 +868,36 @@ then the package's, then the app's own, with no layer.
   canary also shows that a list page served by another app's server is found.
 - Layer: consumer HTTP.
 - Traces: PRD-T11, PRD-W8.
+
+**CON-39** As CON-28: the Bootstrap app's list page, built for production, MUST hydrate in place.
+- Example: CON-06's, on the Bootstrap app's production server, in each engine.
+- Reason: as CON-06's, for the Bootstrap app.
+- Layer: consumer browser.
+- Traces: PRD-K4.
+
+**CON-40** As CON-12: in the Bootstrap app, with Bootstrap 5.3 in force, every element of the table MUST have the
+computed values of THEME-10's literal table.
+- Example: the Bootstrap app's production server, `/theme?rows=2` and `/theme?rows=0`, in each engine: the root's
+  `--bs-blue` computes to `#0d6efd` (Bootstrap 5.3's compiled CSS is in force), then every row of THEME-10's literal
+  table holds and the caption measures at most 1 by 1 CSS px. The app's own rule (`.app td`) matches nothing on these
+  pages. Breaks that turn it red: Bootstrap's import removed from the root layout (no `--bs-blue`); the package's
+  import removed (the caption larger than 1 by 1 CSS px and the cell padding Bootstrap's, as CON-29's second row).
+- Reason: PRD-T11 (a) on the Bootstrap 5.3 host in a SvelteKit app, whose bundler joins the three imports; THEME-10's
+  values are the same on every host, so the Bootstrap check is what makes this page the Bootstrap host and not a second
+  "none". It is also the Bootstrap app's import check, as CON-10 and CON-29 are the other apps'.
+- Layer: consumer browser.
+- Traces: PRD-T11, PRD-T3, PRD-W8.
+
+**CON-41** As THEME-11, in the Bootstrap app: the app's rule of a class and an element on a body cell MUST override the
+stylesheet's padding.
+- Example: the Bootstrap app's production server, `/theme?app`, in each engine: with `--bs-blue` computing to
+  `#0d6efd`, the four body cells of the table inside `.app` compute `4px` on each side, and those of the table
+  "Other table" outside it keep the stylesheet's `8px 12px`. Break that turns it red: the app's rule removed from
+  `src/app.css`.
+- Reason: PRD-T11 (b) on the Bootstrap 5.3 host: an application restyles the table with an ordinary rule loaded after
+  the stylesheet (PRD-D9), as THEME-11 shows on the test site's page.
+- Layer: consumer browser.
+- Traces: PRD-T11, PRD-D9, PRD-W8.
 
 ## 3. The README's checked parts (DOC)
 
@@ -1197,6 +1227,9 @@ fragment MUST be empty, `top`, one of that file's heading anchors, or an `id` or
 | CON-38 | PRD-W8 |
 | CON-42 | PRD-T11, PRD-W8 |
 | CON-43 | PRD-T11, PRD-W8 |
+| CON-39 | PRD-K4 |
+| CON-40 | PRD-T11, PRD-T3, PRD-W8 |
+| CON-41 | PRD-T11, PRD-D9, PRD-W8 |
 | DOC-01 | PRD-D1, PRD-W8 |
 | DOC-02 | none: PRD section 6.1, item 12 |
 | DOC-03 | PRD-D1, PRD-W8 |
@@ -1213,8 +1246,8 @@ fragment MUST be empty, `top`, one of that file's heading anchors, or an `id` or
 | PRD id | Statements | Coverage |
 |---|---|---|
 | PRD-K2 | PKG-01, PKG-02, PKG-03, PKG-04, PKG-05, PKG-06, PKG-07, PKG-08, CON-09, CON-11, CON-16, CON-25, CON-26, CON-36, CON-37 | in part (as amended by the owner on 2026-11-17: the consumer's type check, CON-09, replaces the earlier third-party types check): PKG-03 holds the shape of what the build packs; CON-16 runs the consumer at the Svelte peer floor; each further `exports` subpath with its own statement; built with `svelte-package` is shown by the tarball's shape, not stated |
-| PRD-K4 | CON-02, CON-06, CON-08, CON-21, CON-28, CON-32 | in full for what Svelte reports: server rendering without browser globals (CON-02, CON-21, CON-32), a re-render after a structural mismatch on the production build (CON-06, CON-28), every hydration warning in development (CON-08, the Tailwind 4 app); a text that differs between server and browser is neither warned about nor re-rendered by Svelte, so no test can see it |
-| PRD-W8 | CON-01, CON-02, CON-03, CON-04, CON-05, CON-09, CON-10, CON-11, CON-12, CON-15, CON-18, CON-19, CON-20, CON-21, CON-22, CON-23, CON-24, CON-25, CON-26, CON-27, CON-29, CON-30, CON-31, CON-32, CON-33, CON-34, CON-35, CON-36, CON-37, CON-38, CON-42, CON-43, DOC-01, DOC-03, DOC-04, DOC-05, DOC-06 | in part: the Tailwind 4 app and the plain app with the control run; the Bootstrap 5.3 app's files and HTTP checks; its browser checks are #343 |
+| PRD-K4 | CON-02, CON-06, CON-08, CON-21, CON-28, CON-32, CON-39 | in full for what Svelte reports: server rendering without browser globals (CON-02, CON-21, CON-32), a re-render after a structural mismatch on the production build (CON-06, CON-28, CON-39), every hydration warning in development (CON-08, the Tailwind 4 app); a text that differs between server and browser is neither warned about nor re-rendered by Svelte, so no test can see it |
+| PRD-W8 | CON-01, CON-02, CON-03, CON-04, CON-05, CON-09, CON-10, CON-11, CON-12, CON-15, CON-18, CON-19, CON-20, CON-21, CON-22, CON-23, CON-24, CON-25, CON-26, CON-27, CON-29, CON-30, CON-31, CON-32, CON-33, CON-34, CON-35, CON-36, CON-37, CON-38, CON-40, CON-41, CON-42, CON-43, DOC-01, DOC-03, DOC-04, DOC-05, DOC-06 | in part: the three apps, the plain app with the control run; |
 | PRD-D1 | DOC-01, DOC-03, DOC-04, DOC-05, DOC-06, CON-18, CON-19 | in part: the Tailwind lines, the three layouts, the list page and its data (the plain and Bootstrap apps' too, DOC-04 and DOC-06), and the connection page and its route |
 | PRD-K1 | REF-01 | in part: the report of the exported types, held to the packed declarations; the default words (not exported) and the CSS section (the `--sdt-*` names and the public classes, with its canary) are not in it yet, and REF-01's "file TypeDoc does not write" row changes when they join it; runes, generics and no `any` are not stated here |
 | PRD-D2 | REF-01, REF-02, REF-03, REF-04 | in part: the reference generated from the types and held to them, every export, prop, callback, snippet and message key described, and the docs' relative links resolved; the tokens are described in the styling guide's token table (THEME-47 of `spec/table.md`), not yet in the API report, which shows them when PRD-K1's CSS section joins it |
@@ -1222,9 +1255,9 @@ fragment MUST be empty, `top`, one of that file's heading anchors, or an `id` or
 | PRD-B14 | CON-14 | in part: the rest is section 14 of `spec/table.md` |
 | PRD-B20 | PKG-06, CON-15, CON-19 | in part: the rest is `spec/connection.md` |
 | PRD-L1 | PKG-04 | in part: the files' presence and text in the repository and `"license"` in `package.json` are not this file's |
-| PRD-T3 | PKG-05, CON-10, CON-13, CON-29 | in part: the export (PKG-05), the Tailwind 4 app's layered import (CON-10) and the plain app's import (CON-29); one static, unlayered stylesheet is THEME-04 of `spec/table.md` |
+| PRD-T3 | PKG-05, CON-10, CON-13, CON-29, CON-40 | in part: the export (PKG-05), the Tailwind 4 app's layered import (CON-10), the plain app's import (CON-29) and the Bootstrap app's (CON-40); one static, unlayered stylesheet is THEME-04 of `spec/table.md` |
 | PRD-B22 | CON-17 | in part: hydration of a server-rendered loading or busy table; the rest is section 2 of `spec/table.md` |
-| PRD-T11 | CON-12, CON-13, CON-42, CON-43 | in part: the Tailwind 4 host; the Bootstrap 5.3 app's version and load order (CON-42, CON-43); the none and Bootstrap 5.3 hosts are THEME-10 and THEME-11 of `spec/table.md` |
+| PRD-T11 | CON-12, CON-13, CON-40, CON-41, CON-42, CON-43 | in part: the Tailwind 4 host; the Bootstrap 5.3 host in a SvelteKit app (CON-40 to CON-43); the none and Bootstrap 5.3 hosts are THEME-10 and THEME-11 of `spec/table.md` |
 | PRD-S1 | CON-03, CON-04, CON-05, CON-22, CON-23, CON-24, CON-33, CON-34, CON-35 | in part: of the server-rendered half, the server HTML, the header and the listener, in the three apps; the zero-violation check of the server half: no statement yet, owner decision pending (CON-07 reserved); the client-rendered half is in `spec/site.md` (POL-01, POL-02, POL-04); the component injecting no `style`, `link` or `script` is `spec/table.md`'s FOOT-04, and its build holding no `eval`, `new Function` or string timers has no statement yet |
 
 PRD musts touched by this file and left to later parts: PRD-K1, PRD-K2, PRD-W8, PRD-D1, PRD-D2, PRD-S1, PRD-T3, PRD-T11, PRD-D3 and PRD-B14

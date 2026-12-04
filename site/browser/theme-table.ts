@@ -1,5 +1,6 @@
 // THEME-10's literal table (spec/table.md section 6) and its measure, shared by every host: the none and Bootstrap 5.3
-// pages of the test site (host.spec.ts) and the consumer's Tailwind 4 app (consumer.spec.ts, CON-12).
+// pages of the test site (host.spec.ts) and the consumer's Tailwind 4 and Bootstrap apps (consumer.spec.ts, CON-12 and
+// CON-40).
 import { expect, type Page } from "@playwright/test";
 
 type Values = Record<string, string>;

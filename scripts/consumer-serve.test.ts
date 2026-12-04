@@ -33,25 +33,25 @@ import {
 } from "./consumer-serve.ts";
 import type { Ports } from "./consumer-serve.ts";
 
-// Five distinct free ports, one per server of `start`: all five are held open until each is chosen, so the system
+// Six distinct free ports, one per server of `start`: all six are held open until each is chosen, so the system
 // cannot hand the same port out twice (a port closed at once can come back on the next ask)
-async function fivePorts(): Promise<Ports> {
+async function freePorts(): Promise<Ports> {
   const held = await Promise.all(
     Array.from(
-      { length: 5 },
+      { length: 6 },
       () =>
         new Promise<ReturnType<typeof createServer>>((resolve) => {
           const s = createServer().listen(0, "127.0.0.1", () => resolve(s));
         }),
     ),
   );
-  const [prod, dev, plainProd, plainDev, control] = held.map(
+  const [prod, dev, plainProd, plainDev, control, bootstrap] = held.map(
     (s) => (s.address() as { port: number }).port,
-  ) as [number, number, number, number, number];
+  ) as [number, number, number, number, number, number];
   await Promise.all(
     held.map((s) => new Promise((resolve) => s.close(resolve))),
   );
-  return { prod, dev, plainProd, plainDev, control };
+  return { prod, dev, plainProd, plainDev, control, bootstrap };
 }
 // True once nothing answers on any of `p`'s ports
 const allClosed = async (p: Ports): Promise<boolean> =>
@@ -110,6 +110,9 @@ function fake(opts: {
     `#!/usr/bin/env node\nif (process.argv[2] === "build") { const fs = require("node:fs"); fs.writeFileSync("built-with", (fs.existsSync("src/routes/second/+page.svelte") ? "second" : "no second") + (fs.readFileSync("vite.config.js", "utf8").includes("style-src-attr") ? ", allowance" : ", no allowance")); fs.mkdirSync("build", { recursive: true }); fs.writeFileSync("build/index.js", ${JSON.stringify(own.prod)}); } else { ${own.dev} }\n`,
   );
   chmodSync(plainVite, 0o755);
+  // The Bootstrap app: a production server only, as the plain app's
+  mkdirSync(join(copy, "bootstrap", "build"), { recursive: true });
+  writeFileSync(join(copy, "bootstrap", "build", "index.js"), own.prod);
   return copy;
 }
 // A server that listens on `port` but answers 503, so `wait` keeps polling, and writes `stamp` once it listens. It
@@ -126,7 +129,7 @@ test(
   { timeout: 30_000 },
   async () => {
     const copy = fake(GOOD);
-    const ports = await fivePorts();
+    const ports = await freePorts();
     const started = await start(copy, ports, 5000);
     assert.ok(
       typeof started !== "string",
@@ -147,7 +150,7 @@ test(
   { timeout: 30_000 },
   async () => {
     const failed = async (opts: typeof GOOD, ms: number): Promise<string> => {
-      const ports = await fivePorts();
+      const ports = await freePorts();
       const r = await start(fake(opts), ports, ms);
       if (typeof r !== "string") r.stop(); // a start that should have failed must not hold the run open
       assert.equal(typeof r, "string");
@@ -185,7 +188,7 @@ test("the real consumer's app.css holds the line the development server's copy g
 test("start: a copy whose app.css lacks the stylesheet import starts no server", async () => {
   const copy = fake(GOOD);
   writeFileSync(join(copy, "src", "app.css"), TAILWIND);
-  const ports = await fivePorts();
+  const ports = await freePorts();
   assert.equal(
     await start(copy, ports, 5000),
     "the copy's src/app.css does not import the package's stylesheet",
@@ -208,7 +211,7 @@ test(
         prod: `setTimeout(() => { ${own} ${GOOD.prod} }, 300);`,
       },
     });
-    const ports = await fivePorts();
+    const ports = await freePorts();
     const started = await start(copy, ports, 5000);
     assert.ok(
       typeof started !== "string",
@@ -222,6 +225,7 @@ test(
       "plain-dev-up",
       "plain-up",
       "plain-control-up",
+      "bootstrap-up",
     ])
       assert.ok(at("prod-up") >= at(other), other);
   },
@@ -231,7 +235,7 @@ test(
   { timeout: 30_000 },
   async () => {
     const copy = fake(GOOD);
-    const ports = await fivePorts();
+    const ports = await freePorts();
     const started = await start(copy, ports, 5000);
     assert.ok(
       typeof started !== "string",
@@ -244,6 +248,7 @@ test(
     assert.equal(await body(ports.plainProd), "plain prod");
     assert.equal(await body(ports.plainDev), "plain dev");
     assert.equal(await body(ports.control), "plain-control prod");
+    assert.equal(await body(ports.bootstrap), "bootstrap prod");
     const read = (...path: string[]): string =>
       readFileSync(join(copy, ...path), "utf8");
     assert.equal(
@@ -283,7 +288,7 @@ test(
     for (const [name, plant, message] of rows) {
       const copy = fake(GOOD);
       plant(copy);
-      const ports = await fivePorts();
+      const ports = await freePorts();
       const r = await start(copy, ports, 5000);
       if (typeof r !== "string") r.stop();
       assert.equal(typeof r, "string", name);
@@ -296,7 +301,7 @@ test(
   "start: a port that already answers before its server starts is could not start, and the servers launched before it end",
   { timeout: 30_000 },
   async () => {
-    const ports = await fivePorts();
+    const ports = await freePorts();
     const held = createHttpServer((_, r) => r.end("other")).listen(
       ports.plainProd,
       "127.0.0.1",
@@ -317,7 +322,7 @@ test(
   "start: a server that answered and then ended while a later one started is a failed start",
   { timeout: 30_000 },
   async () => {
-    const ports = await fivePorts();
+    const ports = await freePorts();
     const r = await start(
       fake({
         ...GOOD,
@@ -339,7 +344,7 @@ test(
   "start: the caller's list holds each server as it starts, so a stop during start-up ends them",
   { timeout: 30_000 },
   async () => {
-    const ports = await fivePorts();
+    const ports = await freePorts();
     const launched: ChildProcess[] = [];
     // The last server never answers 200, so start waits while four servers run
     const pending = start(
@@ -404,7 +409,7 @@ test("start: a plain layout without the import, a plain configuration without th
   for (const [name, plant, message] of rows) {
     const copy = fake(GOOD);
     plant(copy);
-    const ports = await fivePorts();
+    const ports = await freePorts();
     assert.equal(await start(copy, ports, 5000), message, name);
     assert.ok(await allClosed(ports), `${name}: a server was started`);
   }
@@ -435,7 +440,7 @@ test(
     const stale = join(logs, "stale", "consumer-serve.log");
     mkdirSync(join(logs, "stale"));
     writeFileSync(stale, "earlier run\n");
-    const ports = await fivePorts();
+    const ports = await freePorts();
     const started = await start(copy, ports, 5000, log);
     assert.ok(
       typeof started !== "string",
@@ -461,7 +466,7 @@ test(
       "the log holds the copy's real path",
     );
     // Another run empties the log it finds
-    const again = await start(fake(GOOD), await fivePorts(), 5000, stale);
+    const again = await start(fake(GOOD), await freePorts(), 5000, stale);
     assert.ok(
       typeof again !== "string",
       `the servers did not start: ${typeof again === "string" ? again : ""}`,
@@ -485,7 +490,7 @@ test(
     ): Promise<string> => {
       const copy = fake(opts);
       if (bare) rmSync(join(copy, "node_modules", ".bin", "vite"));
-      const r = await start(copy, await fivePorts(), ms);
+      const r = await start(copy, await freePorts(), ms);
       if (typeof r !== "string") r.stop();
       assert.equal(typeof r, "string");
       return r as string;
@@ -513,7 +518,7 @@ test(
       // Margin for a loaded runner: it dies at 3 s so prod is surely ready first
       prod: `${LISTEN("process.env.PORT", 0)} setTimeout(() => process.exit(7), 3000);`,
     });
-    const started = await start(copy, await fivePorts(), 5000);
+    const started = await start(copy, await freePorts(), 5000);
     assert.ok(
       typeof started !== "string",
       `the servers did not start: ${typeof started === "string" ? started : ""}`,
@@ -536,7 +541,7 @@ test(
       // A line every 200 ms until the fake ends: some append lands after the swap however long start took
       dev: `${GOOD.dev} setInterval(() => console.log("late"), 200);`,
     });
-    const started = await start(copy, await fivePorts(), 5000, log);
+    const started = await start(copy, await freePorts(), 5000, log);
     assert.ok(
       typeof started !== "string",
       `the servers did not start: ${typeof started === "string" ? started : ""}`,
@@ -573,7 +578,7 @@ test(
     ];
     for (const { name, opts, stamp } of rows) {
       const copy = fake(opts);
-      const ports = await fivePorts();
+      const ports = await freePorts();
       const url = pathToFileURL(join(HERE, "consumer-serve.ts")).href;
       const child = spawnGroup(
         process.execPath,
@@ -623,6 +628,7 @@ test(
       "the production server: ",
       "the plain development server: ",
       "the plain production server: ",
+      "the Bootstrap production server: ",
       "the control server: ",
     ]);
     child.kill("SIGTERM");
@@ -638,6 +644,8 @@ test(
     assert.match(text, /^\S+ the plain development server: /m);
     assert.match(text, /^\S+ the plain production server: /m);
     assert.match(text, /^\S+ the control server: /m);
+    assert.match(text, /^\S+ the Bootstrap production server: /m);
+    assert.equal(PORTS.bootstrap, 4179);
     // Every server ended with the program, so the next run finds its ports free
     for (const port of Object.values(PORTS))
       await assert.rejects(fetch(`http://127.0.0.1:${port}/`), String(port));
