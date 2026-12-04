@@ -465,8 +465,8 @@ Nothing usable is published yet (0.0.0 only holds the name). What is on `main` t
 Not yet: column features, selection and the published package; see
 [What 0.1.0 does not do yet](#what-010-does-not-do-yet).
 
-The badges above show the Svelte and TypeScript versions the tests run with; the package supports Svelte 5.57.1 or
-later (its peer range in `package.json`).
+The badges above show the Svelte and TypeScript versions the tests run with; the package supports Svelte 5.57.1 or a
+later Svelte 5 (its peer range in `package.json`).
 
 ## What 0.1.0 does not do yet
 
