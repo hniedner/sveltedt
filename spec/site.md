@@ -989,13 +989,13 @@ order, and a page of the pager the next page in it.
 - Layer: real browser.
 - Traces: PRD-B21.
 
-**LPAGE-03** Typing in the local page's search MUST show at once only the items whose text holds it, and the pager
-MUST say how many of all.
+**LPAGE-03** Typing in the local page's search MUST show only the items whose text holds it, and the pager MUST say
+how many of all.
 - Example: open `/local.html`, type `north` in "Search". The first cells read Item 8, 4, 24, 16, 12; the pager reads
   "Showing 1 to 5 of 5 rows (filtered from 25 total rows)".
   - Break that turns it red: `onsearch` not passed to `DataTable` (the field is then not shown).
-- Reason: the source searches every searchable column, ignoring case, with no delay since it makes no request
-  (PRD-B21, PRD-B6).
+- Reason: the source searches every searchable column, ignoring case; its `searchDelay` is 0 since it makes no request
+  (PRD-B21, PRD-B6). That the search applies with no delay is not timed here.
 - Layer: real browser.
 - Traces: PRD-B21.
 
@@ -1010,7 +1010,7 @@ region.
 
 **LPAGE-05** The local page MUST raise no policy violation and have no axe violation, opened and after a search.
 - Example, in POL-04's order of reads: the response carries the strict policy; the listener's list exists; the page
-  has loaded; LPAGE-01's rows are shown; axe reports no violation (any impact) in the table and the pager. Then type
+  has loaded; LPAGE-01's rows are shown; axe reports no violation (any impact) on the page. Then type
   `north` as in LPAGE-03; once its 5 rows are shown, axe again reports no violation and the listener's list holds 0
   entries.
   - Break that turns it red: a `style` attribute on the page's `main` (INFERRED to raise a report in each engine; run

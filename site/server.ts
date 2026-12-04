@@ -1,11 +1,14 @@
 // The test site's server, on Node's own http module. At start it reads every file of the build folder into a map
 // from URL path to contents; a request is answered only by a lookup in that map, so no request text ever becomes a
-// file path. The one exception is the route /api/orders, which answers from the site's fixed list and reads no file.
+// file path. The one exception is the route /api/orders, which answers from the site's fixed list through the local
+// data source's query function and reads no file.
 // Start it after the site's build with: node site/server.ts (it serves the folder dist beside this file)
 import { existsSync, readdirSync, readFileSync } from "node:fs";
 import { createServer, type Server, type ServerResponse } from "node:http";
 import { extname, join, relative, sep } from "node:path";
-import { orders, type Order } from "./src/orders.ts";
+import { createLocalQuery } from "@coding_doc/sveltedt/query";
+import type { DataTableSortEntry } from "@coding_doc/sveltedt";
+import { orders } from "./src/orders.ts";
 
 const TYPES: Readonly<Record<string, string>> = {
   ".html": "text/html; charset=utf-8",
@@ -43,9 +46,17 @@ function readBuild(buildFolder: string): Map<string, BuiltFile> {
   return files;
 }
 
-// The fixed list ordered by `order[0]` when it names column 0 or 1 as `asc` or `desc` and sends that column as
-// orderable, else as it is. The literals are matched first, so no request text is ever used as a key.
-function ordered(query: URLSearchParams): readonly Order[] {
+// The local data source's query function over the fixed list: the site's query module (PRD 5.3), which orders and
+// pages the route's answers
+const answer = createLocalQuery({
+  rows: orders,
+  columns: { id: {}, name: {} },
+  locale: "en",
+});
+
+// The order `order[0]` asks for when it names column 0 or 1 as `asc` or `desc` and sends that column as orderable,
+// else none (the fixed order). The literals are matched first, so no request text is ever used as a key.
+function sortOf(query: URLSearchParams): DataTableSortEntry[] {
   const column = query.get("order[0][column]");
   const direction = query.get("order[0][dir]");
   if (
@@ -53,10 +64,8 @@ function ordered(query: URLSearchParams): readonly Order[] {
     (direction !== "asc" && direction !== "desc") ||
     query.get(`columns[${column}][orderable]`) !== "true"
   )
-    return orders;
-  const key: keyof Order = column === "0" ? "id" : "name";
-  const ascending = orders.toSorted((a, b) => a[key].localeCompare(b[key]));
-  return direction === "asc" ? ascending : ascending.toReversed();
+    return [];
+  return [{ id: column === "0" ? "id" : "name", direction }];
 }
 
 // A count the route accepts: the decimal text of a safe non-negative integer, else undefined
@@ -111,12 +120,13 @@ function answerOrders(query: URLSearchParams, response: ServerResponse): void {
     refuseRequest(response);
     return;
   }
+  const page = answer({ sort: sortOf(query), offset: start, limit: length });
   response.writeHead(200, { "Content-Type": "application/json" }).end(
     JSON.stringify({
       draw,
-      recordsTotal: orders.length,
-      recordsFiltered: orders.length,
-      data: ordered(query).slice(start, start + length),
+      recordsTotal: page.unfilteredTotal,
+      recordsFiltered: page.total,
+      data: page.rows,
     }),
   );
 }
