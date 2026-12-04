@@ -1,6 +1,7 @@
 import { render, screen } from "@testing-library/svelte";
 import { describe, expect, it, vi } from "vitest";
 import { useConsoleErrors } from "../../test/console-spy.ts";
+import HookHost from "../../test/HookHost.svelte";
 import DataTable from "./DataTable.svelte";
 import type { DataTableColumn, DataTableProps } from "./types.ts";
 
@@ -160,6 +161,55 @@ describe("THEME-28", () => {
   });
 });
 
+// The host whose reactive state the hooks read, with its setters typed (cast: the component instance's exports)
+const host = (hook: string) => {
+  const { component } = render(HookHost, { initialRows: rows, hook });
+  return component as unknown as {
+    setHot(id: string): void;
+    setRows(next: Item[]): void;
+  };
+};
+const hotClass = (list: string[][]): boolean[] =>
+  list.map((tokens) => tokens.includes("hot"));
+
+// @spec("THEME-29")
+describe("THEME-29", () => {
+  it("rowClass reading hot: hot becoming r2 moves hot from r1's tr to r2's", async () => {
+    const component = host("rowHot");
+    expect(hotClass(trs())).toEqual([true, false]);
+    component.setHot("r2");
+    await vi.waitFor(() => expect(hotClass(trs())).toEqual([false, true]));
+  });
+  it("cellClass reading hot: hot becoming r2 moves hot from r1's Code cell to r2's", async () => {
+    const component = host("cellHot");
+    expect(hotClass(cells("Code"))).toEqual([true, false]);
+    component.setHot("r2");
+    await vi.waitFor(() =>
+      expect(hotClass(cells("Code"))).toEqual([false, true]),
+    );
+    expect(hotClass(cells("Name"))).toEqual([false, false]);
+  });
+  it("rowClass: r2 replaced by a new object, r1 the same: r1's tr keeps hot, r2's gains new", async () => {
+    const component = host("rowNew");
+    expect(trs()).toEqual([["hot", "sdt-row"], ["sdt-row"]]);
+    component.setRows([r1, { id: "r2", name: "gamma", code: "A-1" }]);
+    await vi.waitFor(() =>
+      expect(trs()).toEqual([
+        ["hot", "sdt-row"],
+        ["new", "sdt-row"],
+      ]),
+    );
+  });
+  it("cellClass: r2 replaced by a new object: r1's Name cell holds no new, r2's gains it", async () => {
+    const component = host("cellNew");
+    expect(cells("Name")).toEqual([["sdt-cell"], ["sdt-cell"]]);
+    component.setRows([r1, { id: "r2", name: "gamma", code: "A-1" }]);
+    await vi.waitFor(() =>
+      expect(cells("Name")).toEqual([["sdt-cell"], ["sdt-cell", "new"]]),
+    );
+  });
+});
+
 const FIXED = "This table cannot be shown.";
 const CLASS_INVALID = "SvelteDT: classInvalid: A class setting is not valid.";
 // A thrown error's message, which must reach neither the alert nor the console
@@ -232,5 +282,25 @@ describe("THEME-56", () => {
       screen.getAllByRole("alert").map((alert) => alert.textContent),
     ).toEqual([FIXED]);
     expect(errors()).toEqual([CLASS_INVALID]);
+  });
+});
+
+// Beyond THEME-56's rows: a hook that starts throwing after a change of the state it reads is the same fault, shown
+// by the alert, with no uncaught error
+describe("a hook that starts throwing after a state change", () => {
+  it("shows the fixed alert in place of the table and logs classInvalid", async () => {
+    const component = host("rowThrowsLater");
+    expect(screen.queryByRole("alert")).toBeNull();
+    component.setHot("r2");
+    await vi.waitFor(() =>
+      expect(
+        screen.getAllByRole("alert").map((alert) => alert.textContent),
+      ).toEqual([FIXED]),
+    );
+    expect(screen.queryByRole("table")).toBeNull();
+    expect(errors()).toEqual([CLASS_INVALID]);
+    expect(JSON.stringify(vi.mocked(console.error).mock.calls)).not.toContain(
+      BOOM,
+    );
   });
 });

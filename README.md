@@ -507,9 +507,9 @@ Planned, in this order:
   screen-reader runs are not yet done.
 - **Branded browsers** (PRD-E1, [#181]): the tests run Playwright's Chromium, Firefox and WebKit at the versions in
   the lockfile; branded Chrome and Edge and real Safari are not yet run.
-- **Styling hooks and variants** (PRD-T7, PRD-T8, PRD-T13, PRD-T14, PRD-T10; [#111], [#118]): a column's `class`,
-  `align` and `headerClass`, `rowClass` and `cellClass`, `orderColumn`, and the striped, hover, bordered and compact
-  variants. Until then the public classes of the [styling guide](docs/styling.md) are the hooks.
+- **Styling variants, and the sort mark at an aligned edge** (PRD-T13, PRD-T10, PRD-T14 in part; [#118], [#400]):
+  `orderColumn`, the striped, hover, bordered and compact variants, and the sort mark at the edge a column's `align`
+  names. Until then the public classes and the class hooks of the [styling guide](docs/styling.md) style the table.
 - **The test site's page with every feature** (PRD-W6, [#172]) and its check that the site imports SvelteDT only
   through the package's exports (PRD-W1): the page needs the features above, and the import check is not yet built.
 - **Speed, size and memory budgets** (PRD-P1, PRD-P3, PRD-P4, PRD-P5, PRD-P6, and the 50,000-row dataset they run on,
@@ -548,7 +548,6 @@ Not planned (owner's decisions; each may follow if adopters ask):
 [#98]: https://github.com/hniedner/sveltedt/issues/98
 [#100]: https://github.com/hniedner/sveltedt/issues/100
 [#104]: https://github.com/hniedner/sveltedt/issues/104
-[#111]: https://github.com/hniedner/sveltedt/issues/111
 [#118]: https://github.com/hniedner/sveltedt/issues/118
 [#120]: https://github.com/hniedner/sveltedt/issues/120
 [#133]: https://github.com/hniedner/sveltedt/issues/133
@@ -560,6 +559,7 @@ Not planned (owner's decisions; each may follow if adopters ask):
 [#250]: https://github.com/hniedner/sveltedt/issues/250
 [#252]: https://github.com/hniedner/sveltedt/issues/252
 [#309]: https://github.com/hniedner/sveltedt/issues/309
+[#400]: https://github.com/hniedner/sveltedt/issues/400
 
 ## See it running
 
