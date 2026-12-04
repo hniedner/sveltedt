@@ -10,7 +10,11 @@
   height: 20px;
 }
 
-/* The list page's dark view (VIEW-01): the page's own colours follow the example token set's dark set */
+/* The list page's dark view (VIEW-01): the page's own colours follow the example token set's dark set. The background
+   and text are set, not left to the canvas, so axe reads the colours a reader sees (it takes an unset background for
+   white and reported the light text as failing contrast) */
 [data-theme="dark"] {
   color-scheme: dark;
+  background: Canvas;
+  color: CanvasText;
 }
