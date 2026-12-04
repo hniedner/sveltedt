@@ -224,6 +224,8 @@ describe("LOCAL-06", () => {
   const rows: [string, Record<string, unknown>, string[]][] = [
     ["rows {}", { rows: {} }, ["rows"]],
     ["rows null", { rows: null }, ["rows"]],
+    ["a null row", { rows: [{ id: "r0" }, null] }, ["rows", "row 1"]],
+    ["a text row", { rows: [{ id: "r0" }, "r1"] }, ["rows", "row 1"]],
     ["columns []", { columns: [] }, ["columns"]],
     ["columns null", { columns: null }, ["columns"]],
     ["columns 'id'", { columns: "id" }, ["columns"]],
