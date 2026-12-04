@@ -957,11 +957,27 @@ export const FLOOR_CANARIES: FloorCanary[] = [
     "Property 'field-sizing'",
   ),
   floorRow(
+    "@supports not (position-area: block-end) { @supports (anchor-name: --a) { .sdt-x { field-sizing: content } } }",
+    "Property 'field-sizing'",
+  ),
+  floorRow(
+    "@supports (anchor-name: --a) { @supports not (position-area: block-end) { .sdt-x { field-sizing: content } } }",
+    "Property 'field-sizing'",
+  ),
+  floorRow(
     "@supports (anchor-name: --a) { .sdt-x { color: inherit } } .sdt-y { field-sizing: content }",
+    "Property 'field-sizing'",
+  ),
+  floorRow(
+    ".sdt-y { field-sizing: content } @supports (anchor-name: --a) { .sdt-x { color: inherit } }",
     "Property 'field-sizing'",
   ),
   // ESLint gives a parse error as a message without a rule: "Parsing error: Missing closing }" (measured)
   floorRow(".sdt-x { inline-size: round(", "Parsing error"),
+  floorRow(
+    "@supports (anchor-name: --a) { .sdt-x { field-sizing: content } }",
+    null,
+  ),
   floorRow(
     "@supports (position-area: block-end) { .sdt-x { position-try-fallbacks: flip-block } }",
     null,
@@ -993,34 +1009,40 @@ interface At {
 }
 const atOrAfter = (a: At, b: At): boolean =>
   a.line > b.line || (a.line === b.line && a.column >= b.column);
-/** The source ranges of the `@supports` blocks a browser below the floor skips: none of them, nor any enclosing
- * `@supports`, has `not` in its condition. */
-function exempt(root: Root): [At, At][] {
-  const ranges: [At, At][] = [];
+/** The source ranges of the `@supports` blocks: those with `not` in their condition, and the others. */
+function supportsRanges(root: Root): Record<"plain" | "negated", [At, At][]> {
+  const ranges = { plain: [] as [At, At][], negated: [] as [At, At][] };
   root.walkAtRules(/^supports$/i, (at) => {
-    for (let p: Node | undefined = at; p; p = p.parent)
-      if (p.type === "atrule" && /\bnot\b/i.test((p as AtRule).params)) return;
     if (at.source?.start && at.source.end)
-      ranges.push([at.source.start, at.source.end]);
+      ranges[/\bnot\b/i.test(at.params) ? "negated" : "plain"].push([
+        at.source.start,
+        at.source.end,
+      ]);
   });
   return ranges;
 }
+const within = (m: At, ranges: [At, At][]): boolean =>
+  ranges.some(([start, end]) => atOrAfter(m, start) && atOrAfter(end, m));
 const hasRuleAncestor = (node: Node): boolean => {
   for (let p = node.parent; p; p = p.parent) if (p.type === "rule") return true;
   return false;
 };
-/** THEME-57: each nested rule, and each message of `use-baseline` outside an exempt `@supports` block; a message
- * without a rule (a parse error, an ignored inline comment) is a finding wherever it is. */
+/** THEME-57: each nested rule, and each message of `use-baseline` outside an `@supports` block or inside one with
+ * `not` in its condition (a browser below the floor runs that block); a message without a rule (a parse error, an
+ * ignored inline comment) is a finding wherever it is. */
 export function floorFindings(text: string): Finding[] {
   const found = (at: At, message: string) => ({
     id: "THEME-57",
     message: `${at.line}:${at.column} ${message}`,
   });
   const findings: Finding[] = [];
-  let ranges: [At, At][] = [];
+  let ranges: Record<"plain" | "negated", [At, At][]> = {
+    plain: [],
+    negated: [],
+  };
   try {
     const root = postcss.parse(text);
-    ranges = exempt(root);
+    ranges = supportsRanges(root);
     root.walk((node) => {
       if (
         (node.type === "rule" || node.type === "atrule") &&
@@ -1042,7 +1064,8 @@ export function floorFindings(text: string): Finding[] {
   for (const m of linter.verify(text, FLOOR_CONFIG, { filename: "styles.css" }))
     if (
       m.ruleId === null ||
-      !ranges.some(([start, end]) => atOrAfter(m, start) && atOrAfter(end, m))
+      !within(m, ranges.plain) ||
+      within(m, ranges.negated)
     )
       findings.push(found(m, m.message));
   return findings;

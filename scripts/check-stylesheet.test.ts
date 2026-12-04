@@ -66,6 +66,14 @@ test("THEME-57: the finding names the line and the column, then the message", ()
   assert.equal(got.length, 1);
   assert.match(got[0].message, /^2:\d+ Property 'field-sizing' /);
 });
+test("THEME-57: a nested rule's finding names its own line and column", () => {
+  assert.deepEqual(
+    floorFindings(".sdt-a {\n  .sdt-b { color: inherit } }").map(
+      (f) => f.message,
+    ),
+    ["2:3 a nested rule"],
+  );
+});
 test("THEME-57: a parse error inside an exempt @supports block is still a finding", () => {
   const got = floorFindings(
     "@supports (anchor-name: --a) { .sdt-x { inline-size: attr(data-w type(<length>)) } }",
@@ -373,11 +381,15 @@ test("the step exits 1 with each finding listed when a statement finds one", () 
   const r = run(
     fixture({
       ...GOOD,
-      "src/lib/styles.css": `${GOOD_SHEET}.sdt-y { color: #333 }\n`,
+      "src/lib/styles.css": `${GOOD_SHEET}.sdt-y { color: #333; field-sizing: content }\n`,
     }),
   );
   assert.equal(r.status, 1, r.out);
   assert.match(r.out, /THEME-01 .*color: #333/);
+  assert.match(
+    r.out,
+    /THEME-57 src\/lib\/styles\.css: \d+:\d+ Property 'field-sizing'/,
+  );
   assert.match(r.out, /THEME-13 .*\.sdt-y: no marker comment/);
 });
 test("the step exits 3 when the token table cannot be read", () => {
