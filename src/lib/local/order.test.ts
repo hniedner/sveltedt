@@ -1,6 +1,11 @@
 // @vitest-environment node
 import { describe, expect, it } from "vitest";
-import { createQuery } from "./query.ts";
+import {
+  COLLATION_PAIRS,
+  expectedOrders,
+  show,
+} from "../../../test/collation-pairs.ts";
+import { createLocalQuery } from "./query.ts";
 import type { DataTableQuery } from "../types.ts";
 import type { LocalColumn, LocalQueryOptions } from "./query.ts";
 
@@ -28,7 +33,8 @@ const build = (
   entry: LocalColumn<Row> = {},
   locale = "en",
   columns: Record<string, LocalColumn<Row>> = { v: entry },
-) => createQuery<Row>(bad<LocalQueryOptions<Row>>({ rows, columns, locale }));
+) =>
+  createLocalQuery<Row>(bad<LocalQueryOptions<Row>>({ rows, columns, locale }));
 
 /** The ids of the page that sorting `values` gives, with the entry of column v and the locale. */
 function order(
@@ -139,69 +145,14 @@ describe("LOCAL-10", () => {
 
 // @spec("LOCAL-11")
 describe("LOCAL-11", () => {
-  type Pair = [string, string, string, "before" | "tie"];
-  const pair = (
-    first: string,
-    second: string,
-    result: "before" | "tie",
-    locale = "en",
-  ): Pair => [first, second, locale, result];
-  const pairs = (
-    firsts: string[],
-    seconds: string[],
-    result: "before" | "tie",
-  ) => firsts.map((first, i) => pair(first, seconds[i], result));
-
-  const table: Pair[] = [
-    pair("item2", "item10", "before"),
-    pair("a b", "ab", "before"),
-    pair("a-b", "ab", "before"),
-    pair("e", "é", "before"),
-    pair("3.2", "3.14", "before"),
-    pair("-2", "-10", "before"),
-    ...pairs(
-      ["ss", "ae", "s", "x2", "1", "1/2"],
-      ["ß", "æ", "ſ", "x²", "①", "½"],
-      "before",
-    ),
-    ...pairs(
-      ["Apple", "１０", "ＡＢＣ", "ｶ", "か"],
-      ["apple", "10", "ABC", "カ", "カ"],
-      "tie",
-    ),
-    ...pairs(
-      ["ﬁ", "ﬀ", "ﬆ", "Ǆ", "ℌ", "ⓐ", "𝐀"],
-      ["fi", "ff", "st", "DŽ", "H", "a", "A"],
-      "tie",
-    ),
-    ...pairs(
-      ["a\u00A0b", "e\u0301", "007", "a\u200Bb", "a\u00ADb", "٣"],
-      ["a b", "é", "7", "ab", "ab", "3"],
-      "tie",
-    ),
-    pair("i", "ı", "before"),
-    pair("ı", "i", "before", "tr"),
-    pair("IŞIK", "ışık", "tie", "tr"),
-    pair("İ", "i", "tie", "tr"),
-    pair("Istanbul", "istanbul", "before", "tr"),
-  ];
-  const show = (text: string) =>
-    text.replace(
-      /[^\x21-\x7e]/gu,
-      (c) => `\\u{${c.codePointAt(0)!.toString(16)}}`,
-    );
+  const table = COLLATION_PAIRS;
   it.each(table)("%j and %j under %s: %s", (first, second, locale, result) => {
     const label = `${show(first)} / ${show(second)}`;
-    // Both given orders: before puts the first value first either way; a tie keeps the given order
-    const firstThenSecond = order([first, second], "asc", {}, locale);
-    const secondThenFirst = order([second, first], "asc", {}, locale);
-    if (result === "before") {
-      expect([label, firstThenSecond]).toEqual([label, ["a", "b"]]);
-      expect([label, secondThenFirst]).toEqual([label, ["b", "a"]]);
-    } else {
-      expect([label, firstThenSecond]).toEqual([label, ["a", "b"]]);
-      expect([label, secondThenFirst]).toEqual([label, ["a", "b"]]);
-    }
+    const got = {
+      firstThenSecond: order([first, second], "asc", {}, locale),
+      secondThenFirst: order([second, first], "asc", {}, locale),
+    };
+    expect([label, got]).toEqual([label, expectedOrders(result)]);
   });
 });
 
@@ -210,11 +161,13 @@ describe("LOCAL-12", () => {
   const options = (locale: string) =>
     bad<LocalQueryOptions<Row>>({ rows: [], columns: { v: {} }, locale });
   it.each(["zz", "qaa"])("refuses %s, naming locale", (locale) => {
-    const message = refusal(() => createQuery<Row>(options(locale))).message;
+    const message = refusal(() =>
+      createLocalQuery<Row>(options(locale)),
+    ).message;
     expect(message).toContain("locale");
   });
   it.each(["en-ZZ", "de-DE"])("accepts %s", (locale) => {
-    const query = createQuery<Row>(options(locale));
+    const query = createLocalQuery<Row>(options(locale));
     expect(query({ limit: 10 }).rows).toEqual([]);
   });
 });
@@ -240,7 +193,7 @@ describe("LOCAL-14", () => {
   const a = [1, 2, 1, 2, 1, 2];
   const b = ["x", "y", "y", "x", "x", "x"];
   const rows: Row[] = a.map((value, i) => ({ id: `r${i}`, a: value, b: b[i] }));
-  const query = createQuery<Row>(
+  const query = createLocalQuery<Row>(
     bad<LocalQueryOptions<Row>>({
       rows,
       columns: { a: {}, b: {} },
@@ -534,7 +487,7 @@ describe("LOCAL-19", () => {
   ];
   it.each(table)("refuses %s", (_row, entry, field) => {
     const message = refusal(() =>
-      createQuery<Row>(
+      createLocalQuery<Row>(
         bad<LocalQueryOptions<Row>>({
           rows: [],
           columns: { v: entry },
@@ -556,7 +509,7 @@ describe("LOCAL-19", () => {
   it("reads the map once, at creation", () => {
     const entry: { type?: string } = { type: "number" };
     const columns: Record<string, unknown> = { v: entry };
-    const query = createQuery<Row>(
+    const query = createLocalQuery<Row>(
       bad<LocalQueryOptions<Row>>({
         rows: rowsOf(["3.14", "3.2"]),
         columns,

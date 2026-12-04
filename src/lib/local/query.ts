@@ -1,6 +1,13 @@
 // The local data source's query function (PRD-B21, spec/local.md): rows the application holds in, one page out. Pure
 // and free of module state, so a server shares nothing between requests. One file whose relative imports are
 // type-only, so a plain Node process loads it from source (LOCAL-07).
+/**
+ * `@coding_doc/sveltedt/query`: the local data source's query function, which sorts, filters, searches and pages rows
+ * the application holds, with no Svelte: the same function runs in the browser, on a Node server and in tests. Its
+ * reactive wrapper for `DataTable` and `Pagination` is `@coding_doc/sveltedt/local`.
+ *
+ * @module query
+ */
 import type { DataTableFilterState, DataTableQuery } from "../types.ts";
 
 /** How the local data source reads one column, by the column's id in the column map. Every field is optional. */
@@ -33,11 +40,11 @@ export interface LocalColumn<Row> {
   readonly searchable?: boolean;
 }
 
-/** The column map: an entry for each column id, read by `createQuery` and `createLocalSource`. */
+/** The column map: an entry for each column id, read by `createLocalQuery` and `createLocalSource`. */
 export type LocalColumns<Row> = Readonly<Record<string, LocalColumn<Row>>>;
 
 /**
- * The options of `createQuery`, read once: for other rows, another map or another locale, create a new query
+ * The options of `createLocalQuery`, read once: for other rows, another map or another locale, create a new query
  * function. The rows are kept as given and must not be changed while the function is in use.
  */
 export interface LocalQueryOptions<Row> {
@@ -681,7 +688,7 @@ function within(order: Int32Array, kept: Kept): Int32Array {
  * values for the order (`sortValue` or `value`) are read once; a page change reads no row's value; a change of the
  * filters or the search reads the search texts again (`filterValue` or `value`), built per query and kept nowhere.
  */
-export function createQuery<Row>(
+export function createLocalQuery<Row>(
   options: LocalQueryOptions<Row>,
 ): (query: DataTableQuery) => LocalPage<Row> {
   checkOptions(options);

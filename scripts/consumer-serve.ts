@@ -1,7 +1,7 @@
 // consumer-serve: the consumer project's servers, from one copy that the packed package is installed into
 // (check-consumer's `prepare`), for the browser tests: the Tailwind 4 app's production server (port 4174) and
-// development server (4175) for CON-06, CON-08, CON-10, CON-12, CON-13, CON-15, CON-17, CON-18 and CON-19; the plain
-// app's production server (4176) and development server (4177) for CON-28, CON-29, CON-45 and CON-46; the control
+// development server (4175) for CON-06, CON-08, CON-10, CON-12, CON-13, CON-15, CON-17, CON-18, CON-19 and CON-48; the
+// plain app's production server (4176) and development server (4177) for CON-28, CON-29, CON-45 and CON-46; the control
 // (4178), the plain app built without its style-src-attr allowance, for CON-30; and the Bootstrap app's production
 // server (4179) for CON-39 to CON-41. A production server runs the build `prepare` made; a development server compiles
 // the copy's sources as they are when it starts, so the plants below reach only it.

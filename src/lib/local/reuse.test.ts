@@ -1,6 +1,6 @@
 // @vitest-environment node
 import { describe, expect, it } from "vitest";
-import { createQuery } from "./query.ts";
+import { createLocalQuery } from "./query.ts";
 import type { DataTableQuery } from "../types.ts";
 
 // The examples of spec/local.md part 6: rows a { v: 2, w: 'x' }, b { v: 1, w: 'y' }, c { v: 3, w: 'x' }; the map
@@ -19,7 +19,7 @@ const ids = (rows: readonly Row[]) => rows.map((row) => row.id);
 /** A query function over `rows` with the section's counting map, and the calls made since the last `take`. */
 function counted(rows: Row[] = abc) {
   const calls: Calls = { Sv: 0, Sw: 0, Fv: 0, Fw: 0 };
-  const query = createQuery<Row>({
+  const query = createLocalQuery<Row>({
     rows,
     locale: "en",
     columns: {
@@ -44,7 +44,7 @@ function counted(rows: Row[] = abc) {
 /** The calls of a counting map that has only column v, whose `value` is V. */
 function countedV(rows: Row[] = abc) {
   let V = 0;
-  const query = createQuery<Row>({
+  const query = createLocalQuery<Row>({
     rows,
     locale: "en",
     columns: { v: { value: ({ row }) => (V++, row.v) } },
@@ -260,7 +260,7 @@ describe("LOCAL-29", () => {
 describe("LOCAL-30", () => {
   it("compares the query after a refusal raised while filtering with the last answered one", () => {
     let V = 0;
-    const query = createQuery<Row>({
+    const query = createLocalQuery<Row>({
       rows: [
         { id: "a", v: 2, w: "x" },
         { id: "b", v: 1, w: {} },
@@ -322,7 +322,7 @@ describe("LOCAL-30", () => {
       new Counted("c", 1),
       new Counted("d", 22),
     ];
-    const query = createQuery<Counted>({
+    const query = createLocalQuery<Counted>({
       rows,
       columns: { v: {} },
       locale: "en",

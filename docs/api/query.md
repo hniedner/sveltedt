@@ -1,0 +1,211 @@
+# query
+
+`@coding_doc/sveltedt/query`: the local data source's query function, which sorts, filters, searches and pages rows
+the application holds, with no Svelte: the same function runs in the browser, on a Node server and in tests. Its
+reactive wrapper for `DataTable` and `Pagination` is `@coding_doc/sveltedt/local`.
+
+## Interfaces
+
+### LocalColumn
+
+How the local data source reads one column, by the column's id in the column map. Every field is optional.
+
+#### Type Parameters
+
+##### Row
+
+`Row`
+
+#### Properties
+
+##### filterValue?
+
+> `readonly` `optional` **filterValue?**: (`context`) => `string`
+
+The text that the column's filters and the global search match, in place of the value's text; `''` for a row
+with no value, which the categorical filter's option for no value keeps. Without it, a string is its own text; a
+number, bigint or boolean is `String(value)`; a `Date` is `String(date)`, which depends on the host's time zone,
+so a server and a browser in different zones can match different rows; `''`, null, undefined, NaN and an invalid
+date are empty; a value of any other kind makes a filter or search that reads the column throw.
+
+###### Parameters
+
+###### context
+
+###### row
+
+`Row`
+
+###### Returns
+
+`string`
+
+##### searchable?
+
+> `readonly` `optional` **searchable?**: `boolean`
+
+Whether the global search reads this column; default true. The column's own filter reads it either way.
+
+##### sortValue?
+
+> `readonly` `optional` **sortValue?**: (`context`) => `unknown`
+
+The value to sort by, in place of `value`; filters and the search still read `value`. Read as `value` is.
+
+###### Parameters
+
+###### context
+
+###### row
+
+`Row`
+
+###### Returns
+
+`unknown`
+
+##### type?
+
+> `readonly` `optional` **type?**: `"string"` \| `"number"` \| `"date"`
+
+How a sort reads the value; default each value's own kind. `'number'` reads decimal text as a number (other text
+is empty), `'date'` reads ISO 8601 text (other text, and a date outside the calendar, is empty), `'string'`
+compares the text of a string, number, bigint or boolean.
+
+##### value?
+
+> `readonly` `optional` **value?**: (`context`) => `unknown`
+
+The value to sort, filter and search by; default the row's property of the column's id (a getter of the row's
+class included, a name every object inherits excluded). Unlike the table
+column's `value`, which gives the text a cell shows, this is the value itself. Without a `type`, a sort reads a
+number, bigint, boolean, `Date` or string by its own kind; `''`, null, undefined, NaN and an invalid date are
+empty and sort first; a value of any other kind makes a sort by the column throw.
+
+###### Parameters
+
+###### context
+
+###### row
+
+`Row`
+
+###### Returns
+
+`unknown`
+
+***
+
+### LocalPage
+
+One answer: the table's `rows`, and the pager's `total` and `unfilteredTotal`.
+
+#### Type Parameters
+
+##### Row
+
+`Row`
+
+#### Properties
+
+##### rows
+
+> `readonly` **rows**: `Row`[]
+
+The page: at most `limit` rows from `offset`, a new list of the given row objects.
+
+##### total
+
+> `readonly` **total**: `number`
+
+The number of rows that pass the query's filters and search.
+
+##### unfilteredTotal
+
+> `readonly` **unfilteredTotal**: `number`
+
+The number of all rows.
+
+***
+
+### LocalQueryOptions
+
+The options of `createLocalQuery`, read once: for other rows, another map or another locale, create a new query
+function. The rows are kept as given and must not be changed while the function is in use.
+
+#### Type Parameters
+
+##### Row
+
+`Row`
+
+#### Properties
+
+##### columns
+
+> `readonly` **columns**: [`LocalColumns`](#localcolumns)\<`Row`\>
+
+The column map: an entry for each column id that a query sorts or filters by, or the search reads.
+
+##### locale
+
+> `readonly` **locale**: `string`
+
+The BCP 47 language tag whose collation orders text: digit groups by value, accents and punctuation counted,
+case, width and kana ignored. A tag the host's `Intl.Collator` does not support throws.
+
+##### rows
+
+> `readonly` **rows**: readonly `Row`[]
+
+The row objects, in their given order.
+
+## Type Aliases
+
+### LocalColumns
+
+> **LocalColumns**\<`Row`\> = `Readonly`\<`Record`\<`string`, [`LocalColumn`](#localcolumn)\<`Row`\>\>\>
+
+The column map: an entry for each column id, read by `createLocalQuery` and `createLocalSource`.
+
+#### Type Parameters
+
+##### Row
+
+`Row`
+
+## Functions
+
+### createLocalQuery()
+
+> **createLocalQuery**\<`Row`\>(`options`): (`query`) => [`LocalPage`](#localpage)\<`Row`\>
+
+Creates the query function of the local data source over the given rows (PRD-B21). It answers a query with one
+page, the count of rows that pass its filters and search, and the count of all rows. A bad option or query, or a
+sort or filter on a column id the map lacks, throws an `Error` that names it.
+
+The function answers any query, and its time grows with the rows times the words of the search and the filters and
+the selected values: a server that reads the query from a request caps `limit`, the length of the search and filter
+texts and the number of selected values first, as it would for a database (the table's field holds at most 255
+characters).
+
+Between queries the function keeps integers only (4 bytes per row each): the ranks of each column sorted so far,
+the order of the last sort and the positions of the rows that passed the last filters and search. A column's
+values for the order (`sortValue` or `value`) are read once; a page change reads no row's value; a change of the
+filters or the search reads the search texts again (`filterValue` or `value`), built per query and kept nowhere.
+
+#### Type Parameters
+
+##### Row
+
+`Row`
+
+#### Parameters
+
+##### options
+
+[`LocalQueryOptions`](#localqueryoptions)\<`Row`\>
+
+#### Returns
+
+(`query`) => [`LocalPage`](#localpage)\<`Row`\>
