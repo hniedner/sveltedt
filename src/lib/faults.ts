@@ -1,10 +1,10 @@
 import { DEV } from "esm-env";
 import type { PagerFault } from "./pager.ts";
 
-// The codes of SORT-15 and FILT-32. When one of these is the fault, the columns have passed RND-05's checks (id, label,
-// content); their own sort or filter settings may be the fault. So the controls that read the columns (FILT-30) can
-// still show. A new SORT or FILT code goes in this array, not in the union below.
-export const SORT_FILTER_FAULTS = [
+// The codes of SORT-15, FILT-32 and THEME-31. When one of these is the fault, the columns have passed RND-05's checks
+// (id, label, content); their own sort, filter, class or alignment settings may be the fault. So the controls that read
+// the columns (FILT-30) can still show. A new code of these groups goes in this array, not in the union below.
+export const KEEPS_RESET = [
   "sortableInvalid",
   "sortHandlerMissing",
   "sortInvalid",
@@ -18,9 +18,11 @@ export const SORT_FILTER_FAULTS = [
   "searchInvalid",
   "searchDelayInvalid",
   "maxLengthInvalid",
+  "classInvalid",
+  "alignInvalid",
 ] as const;
 
-// The code of each fault of the table: RND-05's table, then SORT-15's, then FILT-32's
+// The code of each fault of the table: RND-05's table, then SORT-15's, FILT-32's and THEME-31's
 export type TableFault =
   | "captionEmpty"
   | "regionLabelEmpty"
@@ -35,7 +37,7 @@ export type TableFault =
   | "rowIdEmpty"
   | "rowIdDuplicate"
   | "rowIdUnreadable"
-  | (typeof SORT_FILTER_FAULTS)[number];
+  | (typeof KEEPS_RESET)[number];
 
 // The code of each fault of either component: the table's, then the pager's (PAGE-16)
 type FaultCode = TableFault | PagerFault;
@@ -73,6 +75,8 @@ export function faultLine(code: FaultCode): string {
     searchInvalid: "The applied search is not valid.",
     searchDelayInvalid: "The search delay is not a valid number.",
     maxLengthInvalid: "The text length limit is not a valid number.",
+    classInvalid: "A class setting is not valid.",
+    alignInvalid: "A column alignment is not valid.",
     totalInvalid: "The row total is not a valid number.",
     offsetInvalid: "The page offset is not a valid number.",
     limitInvalid: "The page size is not a valid number.",

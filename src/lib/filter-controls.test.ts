@@ -230,6 +230,23 @@ describe("FILT-30", () => {
       },
       1,
     ],
+    // Section 17 of the spec: a class or alignment fault keeps it, the columns having passed RND-05's checks
+    [
+      "Code sortable, onreset given, and a class fault of THEME-31",
+      {
+        columns: [{ ...sortableCode, class: 5 as unknown as string }],
+        onreset: vi.fn(),
+      },
+      1,
+    ],
+    [
+      "Code sortable, onreset given, and an alignment fault of THEME-31",
+      {
+        columns: [{ ...sortableCode, align: "left" as unknown as "start" }],
+        onreset: vi.fn(),
+      },
+      1,
+    ],
   ])(
     "with %s shows the button as often as the row says",
     (_row, props, shown) => {

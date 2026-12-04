@@ -16,7 +16,8 @@ const isSortEntry = (entry: unknown): boolean =>
 // No type guard on purpose: Array.isArray would widen a readonly array to any[]
 const isList = (value: unknown): boolean => Array.isArray(value);
 
-// The code of the first fault, in the order of RND-05's table, SORT-15's and then FILT-32's, or null when the input is valid
+// The code of the first fault, in the order of RND-05's table, SORT-15's, FILT-32's and then THEME-31's, or null when the
+// input is valid
 export function validateTable<Row>(
   input: Pick<
     DataTableProps<Row>,
@@ -81,10 +82,47 @@ export function validateTable<Row>(
       ["rowsNotList", () => !isList(rows) && status === "ready"],
     ]) ??
     rowFault(rows, getRowId) ??
-    sortFault(input.columns, input.sort, input.onsort) ??
-    filterFault(input) ??
-    searchFault(input)
+    propFault(input)
   );
+}
+
+// The faults of the props after RND-05's table, each group after the one before
+const propFault = <Row>(
+  input: Parameters<typeof validateTable<Row>>[0],
+): TableFault | null =>
+  sortFault(input.columns, input.sort, input.onsort) ??
+  filterFault(input) ??
+  searchFault(input) ??
+  classFault(input.columns);
+
+const ALIGNS: readonly unknown[] = ["start", "center", "end"];
+// A setting given as undefined or null counts as not given (section 17 of the spec)
+const given = (value: unknown): boolean =>
+  value !== undefined && value !== null;
+
+// THEME-31's faults. They stay after SORT-15's, FILT-32's and the search's; COL-25's, SEL-10's and CHILD-09's go before
+// this call (THEME-55), THEME-38's after it.
+function classFault<Row>(
+  columns: DataTableProps<Row>["columns"],
+): TableFault | null {
+  const notText = (value: unknown): boolean =>
+    given(value) && typeof value !== "string";
+  return firstFault<TableFault>([
+    [
+      "classInvalid",
+      () =>
+        columns.some(
+          (column) => notText(column.class) || notText(column.headerClass),
+        ),
+    ],
+    [
+      "alignInvalid",
+      () =>
+        columns.some(
+          (column) => given(column.align) && !ALIGNS.includes(column.align),
+        ),
+    ],
+  ]);
 }
 
 // A row's id in its text form, so the number 1 and the string "1" are one id; null when it cannot be read

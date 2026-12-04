@@ -49,7 +49,13 @@
 
 <!-- aria-sort on the lead column's header only (A11Y-03) -->
 <th
-  class="sdt-th"
+  class={[
+    "sdt-th",
+    column.class,
+    column.headerClass,
+    column.align === "center" && "sdt-center",
+    column.align === "end" && "sdt-end",
+  ]}
   scope="col"
   aria-label={column.label}
   aria-sort={order[0]?.id !== column.id

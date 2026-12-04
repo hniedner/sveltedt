@@ -1016,11 +1016,29 @@ type does not reach).
 
 #### Type Declaration
 
+##### align?
+
+> `readonly` `optional` **align?**: `"start"` \| `"center"` \| `"end"` \| `null`
+
+The inline alignment of the column's header and body cells; absent or null: `"start"`.
+
+##### class?
+
+> `readonly` `optional` **class?**: `string` \| `null`
+
+Classes for the column's header cell and each of its body cells, added as given beside the table's own.
+
 ##### filter?
 
 > `readonly` `optional` **filter?**: [`DataTableFilter`](#datatablefilter) \| `null`
 
 The filter the column offers; absent or null: none.
+
+##### headerClass?
+
+> `readonly` `optional` **headerClass?**: `string` \| `null`
+
+Classes for the column's header cell only, after `class`.
 
 ##### id
 
