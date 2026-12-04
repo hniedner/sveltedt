@@ -388,10 +388,10 @@ table and pager props as the connection helper and no request. This page of the 
 - `locale`, the language whose collation orders text ("item2" before "item10", case ignored).
 - `query`, the initial sort, filters, search, offset and page size (`limit`, required); `onerror`, optional.
 
-The search follows DataTables' smart search: words in any order, quoted phrases, `!` to exclude a word, case and
-accents ignored. The order and the search depart from DataTables where [departures](docs/departures.md) DEP-18 to
-DEP-21 say, and the page that new rows leave where DEP-70 says. Every option is in the API reference: [the wrapper](docs/api/local.md) and
-[the query function](docs/api/query.md).
+The search follows DataTables' smart search: words in any order, quoted phrases, `!` to exclude a word, case and accents
+ignored. The order and the search depart from DataTables where [departures](docs/departures.md) DEP-18 to DEP-21 say,
+and the page that new rows leave where DEP-70 says. Every option is in the API reference: [the
+wrapper](docs/api/local.md) and [the query function](docs/api/query.md).
 
 A value is searched by its own text, not by the text its cell shows. A number shown formatted needs a `filterValue`
 that gives the shown text, as the test site's local page does (`/local.html`):
@@ -476,15 +476,15 @@ the pager out (until then it would read "Showing 0 to 0 of 0 rows"); when the ro
 
 Rows from a SvelteKit `load` function need none of this: the server-rendered page already holds them.
 
-**Failures.** A sort the values cannot order, a filter on a column the map lacks, a `rows` function that throws or
-new rows that fail go to `onerror`, or to the console without it. `onerror` is optional here and required in the
-connection helper: a failure here comes from your page's own rows, column map or query, which the console shows while
-you develop it, while the helper's come at run time from a network and a server your application must handle. A
-refused change (a sort or a filter) leaves the table as it was and shows nothing, so give `onerror` when the page must
-tell the user. With no page to show (a failure at creation, or new rows that fail), `status` is `"failed"` and the
-table shows its failed notice, and `pager` is `undefined`, at any time; the connection helper's `pager` is `undefined` only before its first answer, so a
-page that switches from one to the other keeps the `{#if source.pager}` around `Pagination`. The table offers no "Try
-again": the source answers again when new rows arrive or a later change is answered.
+**Failures.** A sort the values cannot order, a filter on a column the map lacks, a `rows` function that throws or new
+rows that fail go to `onerror`, or to the console without it. `onerror` is optional here and required in the connection
+helper: a failure here comes from your page's own rows, column map or query, which the console shows while you develop
+it, while the helper's come at run time from a network and a server your application must handle. A refused change (a
+sort or a filter) leaves the table as it was and shows nothing, so give `onerror` when the page must tell the user. With
+no page to show (a failure at creation, or new rows that fail), `status` is `"failed"` and the table shows its failed
+notice, and `pager` is `undefined`, at any time; the connection helper's `pager` is `undefined` only before its first
+answer, so a page that switches from one to the other keeps the `{#if source.pager}` around `Pagination`. The table
+offers no "Try again": the source answers again when new rows arrive or a later change is answered.
 
 **On a server.** The query function, `createLocalQuery` from `@coding_doc/sveltedt/query`, runs in plain Node with no
 bundler and no Svelte: it takes the rows, the column map and the locale, and answers a query with one page and the
@@ -773,11 +773,11 @@ pnpm site:serve
 ```
 
 Then open <http://127.0.0.1:4173>, or <http://127.0.0.1:4173/connection.html> for the page whose rows come from the
-site's route `/api/orders` through the connection helper, or <http://127.0.0.1:4173/local.html> for the page whose
-items the local data source sorts, filters, searches and pages in the browser, or
-<http://127.0.0.1:4173/panels.html> for a button that opens a panel. The list page takes the example token set's
-light set by default; add `?tokens=dark` for the dark set or `?tokens=none` for no token at all ([styling guide](docs/styling.md)). The site listens on that address only and
-sends the strict content-security policy (`default-src 'self'; script-src 'self'; style-src 'self'`) with every
+site's route `/api/orders` through the connection helper, or <http://127.0.0.1:4173/local.html> for the page whose items
+the local data source sorts, filters, searches and pages in the browser, or <http://127.0.0.1:4173/panels.html> for a
+button that opens a panel. The list page takes the example token set's light set by default; add `?tokens=dark` for the
+dark set or `?tokens=none` for no token at all ([styling guide](docs/styling.md)). The site listens on that address only
+and sends the strict content-security policy (`default-src 'self'; script-src 'self'; style-src 'self'`) with every
 answer.
 
 The browser tests open the built site in Chromium, Firefox and WebKit (stop `pnpm site:serve` first: they start the
