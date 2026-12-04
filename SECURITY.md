@@ -16,5 +16,4 @@ Each report is acknowledged. The fix and the disclosure of the vulnerability are
 
 ## Supported versions
 
-No version has been released yet. The support promise (which versions receive security fixes, and how fast a report
-is acknowledged) is published here with the first release.
+Only the latest release on npm receives security fixes.
