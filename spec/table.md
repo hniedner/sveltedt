@@ -1688,7 +1688,8 @@ without its pseudo-elements, and a declaration MUST NOT carry `!important`.
 **THEME-57** The package's stylesheet MUST NOT hold a nested rule (a rule or an at-rule inside a rule), and outside an
 `@supports` block MUST NOT use a feature that is not Baseline 2022, as ESLint's `@eslint/css` rule `use-baseline`
 with `available: 2022` reads it, except the features of the check's allow-list, each inside the PRD-E1 floor by its
-fetched versions (today `clip`). A block whose condition, or an enclosing `@supports`'s, holds `not` is not exempt.
+fetched versions (today `clip`). Nothing inside an `@supports` block whose condition holds `not` is exempt, whatever
+block encloses it.
 - Examples (the check runs every row against a canary stylesheet holding it; a finding row must give the finding
   named, so a parse error does not stand for it):
 
@@ -1707,19 +1708,24 @@ fetched versions (today `clip`). A block whose condition, or an enclosing `@supp
   | `@supports (anchor-name: --a) { .sdt-a { & .sdt-b { color: inherit } } }` | finding: a nested rule |
   | `/* eslint-disable */ .sdt-x { field-sizing: content }` | finding: Property 'field-sizing' |
   | `@supports not (position-area: block-end) { .sdt-x { field-sizing: content } }` | finding: Property 'field-sizing' |
+  | `@supports not (position-area: block-end) { @supports (anchor-name: --a) { .sdt-x { field-sizing: content } } }` | finding: Property 'field-sizing' |
+  | `@supports (anchor-name: --a) { @supports not (position-area: block-end) { .sdt-x { field-sizing: content } } }` | finding: Property 'field-sizing' |
   | `@supports (anchor-name: --a) { .sdt-x { color: inherit } } .sdt-y { field-sizing: content }` | finding: Property 'field-sizing' |
+  | `.sdt-y { field-sizing: content } @supports (anchor-name: --a) { .sdt-x { color: inherit } }` | finding: Property 'field-sizing' |
   | `.sdt-x { inline-size: round(` | finding: the parse error |
+  | `@supports (anchor-name: --a) { .sdt-x { field-sizing: content } }` | passes |
   | `@supports (position-area: block-end) { .sdt-x { position-try-fallbacks: flip-block } }` | passes |
   | `.sdt-x { clip: rect(0, 0, 0, 0) }` | passes (allow-list) |
   | `.sdt-x { inset-inline: 0; max-block-size: 100dvh }` | passes |
 
-  The check reads the stylesheet of THEME-04 and reports every message of the rule; one without a rule (a parse
-  error, an inline configuration comment, which the check does not obey) is a finding too. Limits: only a
-  declaration's top-level value is read, so a function, unit or word inside `calc()`, `min()` or a `var()` fallback,
-  and an at-rule's descriptors (`@font-face`, `@property`), pass unread; a feature web-features does not map passes
-  unseen; a parse error is a finding even inside `@supports`. The year is stricter than the floor: Baseline 2022 is
-  what Chrome 108, Edge 108, Firefox 108 and Safari 16.2 shipped (the last releases of 2022), all below the floor, so
-  a feature inside the floor that became Baseline later (such as `:has()`) is a finding until the allow-list names it.
+  The check reads the stylesheet of THEME-04 and reports every message of the rule; one without a rule (a parse error,
+  an inline configuration comment, which the check does not obey) is a finding too. Limits: only a declaration's
+  top-level value is read, so a function, unit or word inside `calc()`, `min()` or a `var()` fallback, and an at-rule's
+  descriptors (`@font-face`, `@property`), pass unread; a feature web-features does not map passes unseen; a parse error
+  is a finding even inside `@supports`; any condition without `not` exempts its block, whose rules answer to the
+  real-browser statement their markers name (THEME-13). The year is stricter than the floor: Baseline 2022 is what
+  Chrome 108, Edge 108, Firefox 108 and Safari 16.2 shipped (the last releases of 2022), all below the floor, so a
+  feature inside the floor that became Baseline later (such as `:has()`) is a finding until the allow-list names it.
 - Reason: PRD-E1's stylesheet half, checked statically; a browser below the floor is not run. The exception is for
   features above the floor whose block a browser below it skips, which a `not` condition reverses; nesting is never
   exempt, and also counts against THEME-12's specificity.
