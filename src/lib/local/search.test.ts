@@ -101,9 +101,15 @@ describe("LOCAL-20", () => {
     ['"', "all"],
     ['""', "all"],
     ["!", "all"],
+    ['“red apple"', "none"],
   ];
   it.each(table)("text filter %j keeps %s", (filter, expected) => {
     expect(found(values, text(filter))).toEqual(answer(expected, 8));
+  });
+  it("removes the combining marks of text already decomposed", () => {
+    const decomposed = ["Cafe\u0301 au lait", "Cafe"];
+    expect(found(decomposed, text('"cafe au"'))).toEqual(["a"]);
+    expect(found(decomposed, text("CAFÉ"))).toEqual(["a", "b"]);
   });
 });
 
@@ -135,22 +141,23 @@ describe("LOCAL-22", () => {
   const values = [
     "red\napple",
     "red\r\napple",
+    "red\rapple",
     "red\u2028apple",
     "red\u2029apple",
     "redapple",
   ];
   const table: [string, string][] = [
-    ['"red apple"', "a b c d"],
-    ['"red\r\napple"', "a b c d"],
-    ["red\napple", "a b c d e"],
-    ["red\u2029apple", "a b c d e"],
-    ["red\u2028apple", "a b c d e"],
+    ['"red apple"', "a b c d e"],
+    ['"red\r\napple"', "a b c d e"],
+    ["red\napple", "all"],
+    ["red\u2029apple", "all"],
+    ["red\u2028apple", "all"],
   ];
   it.each(table)("text filter %j keeps %s", (filter, expected) => {
-    expect(found(values, text(filter))).toEqual(answer(expected, 5));
+    expect(found(values, text(filter))).toEqual(answer(expected, 6));
   });
   it.each(table)("search %j keeps %s", (filter, expected) => {
-    expect(found(values, search(filter))).toEqual(answer(expected, 5));
+    expect(found(values, search(filter))).toEqual(answer(expected, 6));
   });
 });
 
@@ -178,6 +185,8 @@ describe("LOCAL-23", () => {
     ["phrase with a trailing gap", { search: '"apple "' }, "none", 0],
     ["search !pipe", { search: "!pipe" }, "a b", 2],
     ["search !sweet !p", { search: "!sweet !p" }, "a b c", 3],
+    ["search !red", { search: "!red" }, "b c", 2],
+    ["search !green", { search: "!green" }, "a c", 2],
     ["filter and search p", { filters: colour("gr"), search: "p" }, "b c", 2],
     [
       "filter and search pear",
@@ -208,6 +217,23 @@ describe("LOCAL-23", () => {
     expect(ids(page.rows)).toEqual(answer(expected, 3));
     expect(page.total).toBe(total);
     expect(page.unfilteredTotal).toBe(3);
+  });
+  it("reads no value of a column that is not searchable", () => {
+    const secret = rows.map((row, i) =>
+      i === 0 ? { ...row, note: { secret: "s3cr3t" } } : row,
+    );
+    const run = build(secret, {}, "en", {
+      name: {},
+      colour: {},
+      note: { searchable: false },
+    });
+    expect(ids(run({ search: "apple", limit: 100 }).rows)).toEqual(["a"]);
+    const message = refusal(() =>
+      run({ filters: { note: { kind: "text", text: "x" } }, limit: 100 }),
+    ).message;
+    expect(message).toContain('"note"');
+    expect(message).not.toContain("searchable");
+    expect(message).not.toContain("s3cr3t");
   });
 });
 
@@ -248,6 +274,14 @@ describe("LOCAL-24", () => {
     };
     expect(found([1, 2], text("one"), entry)).toEqual(["a"]);
     expect(found([1, 2], text("1"), entry)).toEqual([]);
+  });
+
+  it("folds a filterValue's text as the search does", () => {
+    const entry: LocalColumn<Row> = { filterValue: ({ row }) => String(row.v) };
+    const values = ["Café", "red\napple"];
+    expect(found(values, text("cafe"), entry)).toEqual(["a"]);
+    expect(found(values, selection(["CAFE"]), entry)).toEqual(["a"]);
+    expect(found(values, text('"red apple"'), entry)).toEqual(["b"]);
   });
 
   it("reads value, never sortValue", () => {
@@ -344,6 +378,7 @@ describe("LOCAL-26", () => {
     ["true", ["true"], "i"],
     ["istanbul", ["istanbul"], "k"],
     ["a prefix", ["re"], "none"],
+    ["a suffix", ["ed"], "none"],
     ["3.0", ["3.0"], "none"],
     ["a leading space", [" red"], "none"],
   ];
@@ -354,6 +389,18 @@ describe("LOCAL-26", () => {
     const page = build(rowsOf(values))(selection([]));
     expect(ids(page.rows)).toEqual(answer("all", 11));
     expect(page.total).toBe(11);
+  });
+  it("matches a value holding regular expression characters as text", () => {
+    const values = ["C++", "a (b)", "x.y", "xzy"];
+    expect(found(values, selection(["C++"]))).toEqual(["a"]);
+    expect(found(values, selection(["a (b)"]))).toEqual(["b"]);
+    expect(found(values, selection(["x.y"]))).toEqual(["c"]);
+  });
+  it("ignores diacritics of text already decomposed", () => {
+    expect(found(["Café", "Cafe\u0301"], selection(["cafe"]))).toEqual([
+      "a",
+      "b",
+    ]);
   });
 });
 
@@ -375,6 +422,16 @@ describe("LOCAL-27", () => {
       "a categorical filter with a number",
       { kind: "categorical", selected: [1] },
     ],
+    [
+      "a categorical filter with a text and a number",
+      { kind: "categorical", selected: ["a", 1] },
+    ],
+    [
+      "a categorical filter with a hole",
+      { kind: "categorical", selected: new Array(2) },
+    ],
+    ["a kind that is a list", { kind: ["text"], text: "x" }],
+    ["an inherited kind", { kind: "toString", text: "x" }],
   ];
   it.each(states)("refuses %s, then answers", (_row, state) => {
     const query = build(rowsOf(["x", "y", "z"]));
@@ -418,5 +475,43 @@ describe("LOCAL-28", () => {
     expect(error.message).not.toContain("s3cr3t");
     expect(error.cause).toBe(thrown);
     expect(ids(run(all).rows)).toEqual(["a", "b"]);
+  });
+  it.each([sortV, text("1")])("a throwing getter of the row: %j", (query) => {
+    class ClassRow {
+      readonly id: string;
+      constructor(id: string) {
+        this.id = id;
+      }
+      get v(): string {
+        if (this.id === "b") throw thrown;
+        return "1";
+      }
+    }
+    const run = build(bad<Row[]>([new ClassRow("a"), new ClassRow("b")]));
+    const error = refusal(() => run(query));
+    expect(error.message).toContain('"v"');
+    expect(error.message).toContain("value");
+    expect(error.message).toMatch(/\b1\b/);
+    expect(error.message).not.toContain("s3cr3t");
+    expect(error.cause).toBe(thrown);
+  });
+});
+
+// @spec("LOCAL-19")
+describe("LOCAL-19: filterValue and searchable read once", () => {
+  it("reads an inherited searchable", () => {
+    const entry = bad<LocalColumn<Row>>(Object.create({ searchable: false }));
+    expect(found(["x"], search("x"), entry)).toEqual([]);
+  });
+  it("keeps searchable and filterValue as they were at creation", () => {
+    const entry: { searchable: boolean; filterValue: () => string } = {
+      searchable: false,
+      filterValue: () => "x",
+    };
+    const run = build(rowsOf([1, 2]), entry);
+    entry.searchable = true;
+    entry.filterValue = () => "y";
+    expect(ids(run(search("x")).rows)).toEqual([]);
+    expect(ids(run(text("x")).rows)).toEqual(["a", "b"]);
   });
 });

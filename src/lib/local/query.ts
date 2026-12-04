@@ -348,7 +348,7 @@ function accessor<Row>(
 ): Accessor<Row> {
   const field = fields.find((name) => entry[name] !== undefined);
   return field === undefined
-    ? (row) => property(row as object, id)
+    ? callFor(id, "value", ({ row }) => property(row as object, id))
     : callFor(id, field, entry[field] as Callback<Row>);
 }
 
@@ -408,19 +408,16 @@ function sortedPositions(
 // (dataTables.mjs: reRegexCharacters and escapeRegex, _normalize, filterCreateSearch's smart branch, _filterString),
 // MIT License, Copyright SpryMedia Limited and other contributors (full text in NOTICE). Adapted: each word is
 // matched within one cell rather than over the cells joined (LOCAL-23); line breaks, U+2028 and U+2029 are spaces
-// (DEP-18); the dotless i is i (DEP-21); no HTML entities are decoded.
+// (DEP-18); the dotless i is i (DEP-21); combining marks are removed from decomposed text too; no HTML entities are
+// decoded.
 
 // DataTables' escape set: / . * + ? | ( ) [ ] { } \ $ ^ -
 const escapeRegex = (text: string): string =>
   text.replace(/[/.*+?|()[\]{}\\$^-]/g, "\\$&");
 
-// Decomposed, without its combining marks when decomposing changed the text's length (DataTables' _normalize)
-function diacritics(text: string): string {
-  const decomposed = text.normalize("NFD");
-  return decomposed.length === text.length
-    ? decomposed
-    : decomposed.replace(/[\u0300-\u036f]/g, "");
-}
+// Decomposed, without its combining marks (DataTables' _normalize, which keeps the marks of text already decomposed)
+const diacritics = (text: string): string =>
+  text.normalize("NFD").replace(/[\u0300-\u036f]/g, "");
 
 // The text as the search reads it, in a cell and in the search text alike (LOCAL-20 to LOCAL-22); İ loses its dot
 // to diacritics
@@ -544,14 +541,17 @@ const FILTER_SHAPES: Readonly<
   categorical: [
     "selected",
     (value) =>
-      Array.isArray(value) && value.every((item) => typeof item === "string"),
+      Array.isArray(value) &&
+      Array.from(value).every((item) => typeof item === "string"),
   ],
 };
 
 const isFilterState = (state: unknown): boolean => {
   const shape =
-    isRecord(state) && Object.hasOwn(FILTER_SHAPES, state.kind as string)
-      ? FILTER_SHAPES[state.kind as string]
+    isRecord(state) &&
+    typeof state.kind === "string" &&
+    Object.hasOwn(FILTER_SHAPES, state.kind)
+      ? FILTER_SHAPES[state.kind]
       : undefined;
   return shape !== undefined && shape[1]((state as never)[shape[0]]);
 };
@@ -624,8 +624,10 @@ function rowTests<Row>(
  * page, the count of rows that pass its filters and search, and the count of all rows. A bad option or query, or a
  * sort or filter on a column id the map lacks, throws an `Error` that names it.
  *
- * The function answers any page size: a server that reads the query from a request caps `limit` first, as it would
- * for a database.
+ * The function answers any query, and its time grows with the rows times the words of the search and the filters and
+ * the selected values: a server that reads the query from a request caps `limit`, the length of the search and filter
+ * texts and the number of selected values first, as it would for a database (the table's field holds at most 255
+ * characters).
  */
 export function createQuery<Row>(
   options: LocalQueryOptions<Row>,

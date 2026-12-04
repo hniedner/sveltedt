@@ -374,7 +374,10 @@ boolean, naming the column id and the field; the map and its entries MUST be rea
 
   `{ value: undefined, type: undefined }` is not refused. Rows a, b hold `v` '3.14', '3.2': with the entry
   `Object.create({ type: 'number' })` ascending a, b; with `{ type: 'number' }` and then, after `createQuery`, the
-  entry's `type` set to `'string'`, a key `w: {}` added and `v` deleted from the map, a sort by `v` still gives a, b.
+  entry's `type` set to `'string'`, a key `w: {}` added and `v` deleted from the map, a sort by `v` still gives a, b. Likewise
+  `Object.create({ searchable: false })` keeps `v` out of the search, and with `{ searchable: false, filterValue: () =>
+  'x' }` set, after `createQuery`, to `searchable: true` and another `filterValue`, the search 'x' still finds no
+  row and the text filter 'x' still finds every row.
 - Reason: a field of the wrong shape would fail, or be ignored, at the first sort, far from the mistake; the type
   does not reach a JavaScript caller. A map read once is the map the check passed, and the order a later query
   reuses (part 4) cannot go stale. `searchable: 'no'` would be read as true and search a column the application meant
@@ -384,7 +387,7 @@ boolean, naming the column id and the field; the map and its entries MUST be rea
 
 ## 5. The filters and the search (LOCAL)
 
-Examples of this part: rows `{ id, v }` named a, b, c, ... as in part 4, the map `{ v: {} }` and the locale `'en'`
+Examples of this section: rows `{ id, v }` named a, b, c, ... as in section 4, the map `{ v: {} }` and the locale `'en'`
 unless a row says otherwise. A text filter `t` is the query `{ filters: { v: { kind: 'text', text: t } }, limit: 100
 }`; a selection `s` is `{ filters: { v: { kind: 'categorical', selected: s } }, limit: 100 }`; a search `t` is
 `{ search: t, limit: 100 }`. An answer is written as the ids of its rows; "all" is every row. DataTables means
@@ -415,6 +418,11 @@ is longer than one character; every character means itself. A text that leaves n
   | '50"' (a quote inside a word is dropped) | g |
   | '!50"' | a, b, c, d, e, f, h |
   | '!r', '', '   ', '"', '""', '!' | all |
+  | '“red apple"' (a curly quote that a straight one closes: it searches `“red apple`) | none |
+
+  Combining marks are removed from text already decomposed too: rows a, b holding `'Cafe\u0301 au lait'` (e and a
+  combining accent) and 'Cafe': '"cafe au"' finds a, 'CAFÉ' finds a and b (DataTables keeps the marks of decomposed
+  text and finds none for '"cafe au"').
 
 - Reason: PRD-B21: a column's text filter is DataTables' smart search, quirks included, so a migrating user's searches
   find what they found (every row above gives DataTables' answer; DataTables' manual states none of the quirks, so
@@ -441,14 +449,15 @@ in the search text, in every locale.
 
 **LOCAL-22** A line break (LF, CR, CR LF), U+2028 and U+2029 MUST each count as one space, in the text searched and in
 the filter's or search's text.
-- Examples (a to e hold `'red\napple'`, `'red\r\napple'`, `'red\u2028apple'`, `'red\u2029apple'`, 'redapple'):
+- Examples (a to f hold `'red\napple'`, `'red\r\napple'`, `'red\rapple'`, `'red\u2028apple'`, `'red\u2029apple'`,
+  'redapple'):
 
   | Text filter | Rows |
   |---|---|
-  | '"red apple"' | a, b, c, d |
-  | `'red\napple'`, `'red\u2029apple'` | a, b, c, d, e (the words red and apple) |
+  | '"red apple"', `'"red\r\napple"'` | a, b, c, d, e |
+  | `'red\napple'`, `'red\u2029apple'` | all (the words red and apple) |
 
-  DataTables gives a, c for '"red apple"' and no row for `'red\u2029apple'`: it makes CR, LF and U+2028 each a space
+  DataTables gives a, c, d for '"red apple"' and no row for `'red\u2029apple'`: it makes CR, LF and U+2028 each a space
   (so CR LF two) and keeps U+2029, and a text holding U+2029 matches no search there, not even 'red'.
 - Reason: DEP-18 (PRD-B21 (4)): a row is found by its words whatever separates them; the server side splits a search
   at the same five characters (the backend's SPEC-F7.3), so both sources answer alike.
@@ -469,12 +478,14 @@ page holds them in the sort's order. A filter reads its column whatever its `sea
   | `search: 'apple red'` | a | 1 |
   | `search: '"apple red"'`, `search: '"apple  red"'`, `search: '"apple "'` | none | 0 |
   | `search: '!pipe'`, `search: '!sweet !p'` | a, b; a, b, c | 2; 3 |
+  | `search: '!red'`, `search: '!green'` | b, c; a, c | 2; 2 |
   | `filters: { colour: { kind: 'text', text: 'gr' } }, search: 'p'` | b, c | 2 |
   | `filters: { colour: { kind: 'text', text: 'gr' } }, search: 'pear'` | b | 1 |
   | `filters: { note: { kind: 'text', text: 'red' } }` | b | 1 |
   | `sort: [{ id: 'name', direction: 'desc' }], search: 'pe', offset: 1, limit: 1` | b | 2 |
 
-  `unfilteredTotal` is 3 in every row. DataTables joins the cells with two spaces, so it finds a for '"apple  red"'
+  `unfilteredTotal` is 3 in every row. With a's `note` `{ secret: 's3cr3t' }`, the search 'apple' still finds a,
+  and the text filter 'x' on `note` is refused as LOCAL-24 says. DataTables joins the cells with two spaces, so it finds a for '"apple  red"'
   and '"apple "'.
 - Reason: PRD-B21 and PRD-B25: the global search is the smart search over all the row's columns that the application
   lets it read; keeping each cell apart means a phrase is found where it is written, not across the gap between two
@@ -500,7 +511,8 @@ search that applies reads it, naming the column id, the `typeof` word, the first
   | NaN, `new Date('x')` | '!nan' | 'nan', 'invalid' |
 
   With the entry `{ filterValue: ({ row }) => (row.v === 1 ? 'one' : '') }`, rows a, b holding 1, 2: 'one' finds a,
-  '1' finds none. With `{ value: ({ row }) => row.w, sortValue: ({ row }) => row.n }` and a `{ w: 'kiwi', n: 1 }`:
+  '1' finds none. With `{ filterValue: ({ row }) => row.v }`, rows a, b holding 'Café', `'red\napple'`: 'cafe' and
+  the selection `['CAFE']` find a, '"red apple"' finds b. With `{ value: ({ row }) => row.w, sortValue: ({ row }) => row.n }` and a `{ w: 'kiwi', n: 1 }`:
   'kiwi' finds a, '1' finds none. Rows a, b, c holding 'x', `{ secret: 's3cr3t' }`, 'y': the text filter 'x' is
   refused naming `"v"`, `object`, row 1 and `filterValue`; the search 'x' likewise, naming `searchable` too; the text
   filter '!x' and the search '!x' (no word) and the selection `[]` are answered. With
@@ -542,8 +554,11 @@ text is empty; an empty selection is no filter.
   | `['']` | d, e, f, j |
   | `['red', '']` | a, b, d, e, f, j |
   | `['cafe']`, `['3']`, `['true']`, `['istanbul']` | g; h; i; k |
-  | `['re']`, `['3.0']`, `[' red']` | none |
+  | `['re']`, `['ed']`, `['3.0']`, `[' red']` | none |
   | `[]` | all, `total` 11 |
+
+  Rows a to d holding 'C++', 'a (b)', 'x.y', 'xzy': `['C++']`, `['a (b)']` and `['x.y']` each keep their own row
+  only. Rows a, b holding 'Café' and `'Cafe\u0301'` (decomposed): `['cafe']` keeps both.
 
 - Reason: PRD-B7 and PRD-B21: a categorical filter matches only its given values, and the option for "no value"
   matches rows without one; the connection helper sends a selection as an anchored case-insensitive match
@@ -558,14 +573,16 @@ a categorical filter `{ kind: 'categorical', selected }` with a list of texts, n
 filter.
 - Examples (the query `{ filters: { v: state }, limit: 10 }`): each of `null`, `'x'`, `{}`, `{ kind: 'range' }`,
   `{ kind: 'text' }`, `{ kind: 'text', text: 3 }`, `{ kind: 'categorical' }`, `{ kind: 'categorical', selected: 'a' }`,
-  `{ kind: 'categorical', selected: [1] }` is refused naming `"v"` and the filter. After a refusal the same function
+  `{ kind: 'categorical', selected: [1] }`, `{ kind: 'categorical', selected: ['a', 1] }`, a `selected` list with a
+  hole (`new Array(2)`), `{ kind: ['text'], text: 'x' }` and `{ kind: 'toString', text: 'x' }` is refused naming `"v"`
+  and the filter. After a refusal the same function
   answers `{ limit: 10 }` with all rows.
 - Reason: a state of the wrong shape would match all rows or none without a word; the type does not reach a
   JavaScript caller or a state read from a URL.
 - Layer: public interface.
 - Traces: PRD-B21.
 
-**LOCAL-28** When a column's `value`, `sortValue` or `filterValue` throws, `query(q)` MUST throw an `Error` naming the
+**LOCAL-28** When a column's `value`, `sortValue` or `filterValue`, or the row's property it reads by default, throws, `query(q)` MUST throw an `Error` naming the
 column id, the field and the index of the row, with the thrown value as its `cause` and none of its message.
 - Examples (rows a, b holding `v` 1, 2; the function throws `new Error('s3cr3t')` for b):
 
@@ -574,6 +591,7 @@ column id, the field and the index of the row, with the thrown value as its `cau
   | `{ value: f }` | sort by v; text filter '1'; search '1' | `"v"`, `value`, row 1 |
   | `{ sortValue: f }` | sort by v | `"v"`, `sortValue`, row 1 |
   | `{ filterValue: f }` | text filter '1'; search '1'; selection `['1']` | `"v"`, `filterValue`, row 1 |
+  | `{}`, rows of a class whose getter `v` is f | sort by v; text filter '1' | `"v"`, `value`, row 1 |
 
   No message holds `s3cr3t`; `cause` is the thrown error. The same function answers a query that reads no `v`.
 - Reason: the application's function may put a row value in its message (PRD-S4: messages reach screenshots and
