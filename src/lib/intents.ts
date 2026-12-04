@@ -67,7 +67,11 @@ const RULES: Rules = {
   }),
 };
 
-/** The query after `intent`; `query` is left as it is. */
+/**
+ * The query after `intent`; `query` is left as it is. A table of rules, not a switch: library code keeps its
+ * complexity at 5 or less. TypeScript cannot pair a rule with its intent through the key, hence the one cast; the
+ * `Rules` type makes each rule take its own kind and requires a rule for every kind.
+ */
 export const nextQuery = (query: HeldQuery, intent: QueryIntent): HeldQuery =>
   (RULES[intent.kind] as (q: HeldQuery, i: QueryIntent) => HeldQuery)(
     query,
