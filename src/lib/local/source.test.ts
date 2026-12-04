@@ -9,6 +9,7 @@ import type {
 } from "../../../test/local-probe.ts";
 import { useConsoleErrors } from "../../../test/console-spy.ts";
 import { plant, serverBody } from "../../../test/server-html.ts";
+import { flag } from "../../../test/flag.svelte.ts";
 import type { DataTableQuery } from "../types.ts";
 
 // The examples of spec/local.md, section 7: R, the map and the locale 'en' are the probe's
@@ -130,7 +131,9 @@ describe("LOCAL-33", () => {
   it("shows the first row as the given object, the live count and no Cancel or Try again", () => {
     const list = R();
     const { probe } = mount({}, list);
-    expect(probe.source().table.rows[0]).toBe(list[0]);
+    const { table } = probe.source();
+    expect(table.rows[0]).toBe(list[0]);
+    expect([table.sort, table.filters, table.search]).toEqual([[], {}, ""]);
     expect(live()).toBe("10 rows displayed");
     expect(screen.queryByRole("button", { name: "Cancel" })).toBeNull();
     expect(screen.queryByRole("button", { name: "Try again" })).toBeNull();
@@ -168,6 +171,9 @@ describe("LOCAL-34", () => {
         ? [range(0, 9), "Showing 1 to 10 of 25 rows"]
         : [true, null, false];
       expect(shown()).toEqual(expected);
+      const node = (): Element | null =>
+        target.querySelector(answered ? "tbody tr" : '[role="alert"]');
+      const kept = node();
       const onerror = vi.fn();
       const app = hydrate(Probe, {
         target,
@@ -176,6 +182,7 @@ describe("LOCAL-34", () => {
       await tick();
       expect(shown()).toEqual(expected);
       expect(onerror).toHaveBeenCalledTimes(answered ? 0 : 1);
+      expect(node()).toBe(kept);
       await unmount(app);
       target.remove();
     },
@@ -247,6 +254,15 @@ describe("LOCAL-35", () => {
         line: info,
       });
     }
+  });
+  it("resets to the initial sort, read once at creation", async () => {
+    const query = { sort: [{ id: "id", direction: "desc" }], limit: 10 };
+    mount({ query: query as DataTableQuery });
+    await filterId("r1");
+    query.sort = [];
+    await click("Reset table");
+    expect(ids()).toEqual(range(24, 15));
+    expect(line()).toBe("Showing 1 to 10 of 25 rows");
   });
 });
 
@@ -367,14 +383,17 @@ describe("LOCAL-38", () => {
       limit: 10,
     };
     const list = all.slice(0, 15);
-    const { probe } = mount({ query, rows: (l) => l }, all);
+    const rows = vi.fn((l: readonly Row[]) => l);
+    const { probe } = mount({ query, rows }, all);
+    expect(rows).toHaveBeenCalledTimes(1);
+    const created = reads;
     probe.setRows([...list]);
     await tick();
+    expect(reads).toBeGreaterThan(created);
     expect(ids()).toEqual(["r14", "r13", "r12", "r11", "r10", "r1"]);
     expect(line()).toBe(
       "Showing 1 to 6 of 6 rows (filtered from 15 total rows)",
     );
-    expect(reads).toBeGreaterThan(0);
     // `rows` runs again and returns the list it returned last
     const kept = [...list];
     probe.setRows(kept);
@@ -390,6 +409,7 @@ describe("LOCAL-38", () => {
 describe("LOCAL-39", () => {
   const rows: [number, number, number | null, number, number?][] = [
     [25, 30, null, 0],
+    [25, 25, null, 0],
     [25, 20, null, 20],
     [25, 5, null, 5],
     [0, 0, null, 0],
@@ -410,6 +430,12 @@ describe("LOCAL-39", () => {
         await tick();
       }
       expect(probe.source().pager?.offset).toBe(after);
+      const total = next ?? count;
+      const last = Math.min(after + limit, total);
+      expect(ids()).toEqual(total === 0 ? [] : range(after, last - 1));
+      expect(line()).toBe(
+        `Showing ${total === 0 ? 0 : after + 1} to ${last} of ${total} rows`,
+      );
     },
   );
 });
@@ -427,10 +453,17 @@ describe("LOCAL-40", () => {
     probe.setRows(unsortable());
     await tick();
     expect(screen.queryAllByText(FAILED).length).toBeGreaterThan(0);
+    expect(ids()).toEqual([]);
+    expect(probe.source().pager).toBeUndefined();
+    expect(probe.source().table.status).toBe("failed");
+    expect(screen.queryByRole("button", { name: "Try again" })).toBeNull();
+    probe.touch();
+    await tick();
     expect(onerror).toHaveBeenCalledTimes(1);
     probe.setRows(R());
     await tick();
     expect(ids()).toEqual(range(0, 9));
+    expect(line()).toBe("Showing 1 to 10 of 25 rows");
     expect(probe.source().table.status).toBe("ready");
   });
   it("answers an intent that works while failed", async () => {
@@ -485,6 +518,21 @@ describe("LOCAL-40", () => {
     await tick();
     expect(onerror).toHaveBeenCalledTimes(1);
     expect(screen.getByTestId("failures").textContent).toBe("1");
+    throwing = false;
+    probe.touch();
+    await tick();
+    expect(ids()).toEqual(range(0, 9));
+    expect(probe.source().table.status).toBe("ready");
+  });
+  it("answers the rows an onerror at creation switches to", () => {
+    flag.on = false;
+    mount({
+      rows: (list) => (flag.on ? list : [{ id: {} }]),
+      query: { sort: [{ id: "id", direction: "asc" }], limit: 10 },
+      onerror: () => (flag.on = true),
+    });
+    expect(ids()).toEqual(range(0, 9));
+    expect(screen.queryAllByText(FAILED)).toHaveLength(0);
   });
 });
 

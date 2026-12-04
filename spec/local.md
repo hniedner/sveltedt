@@ -1,11 +1,11 @@
 # The local data source: spec
 
 - **Name:** the local data source of SvelteDT (PRD-B21): a pure query function, `createQuery`, and its reactive
-  wrapper, `createLocalSource`. It sorts, filters, searches and pages rows the application holds, in the browser, on a Node server and in
-  tests.
+  wrapper, `createLocalSource`. It sorts, filters, searches and pages rows the application holds, in the browser, on
+  a Node server and in tests.
 - **Status:** parts 1 to 5 of the source's spec: the query function's shape, its page and its refusals; the order;
-  the filters and the global search; what a later query reuses; the reactive wrapper. Later parts add their statements to this file; the
-  trace at the end says which requirements the statements so far cover.
+  the filters and the global search; what a later query reuses; the reactive wrapper. Later parts add their
+  statements to this file; the trace at the end says which requirements the statements so far cover.
 - **Scope:** part 1: the options and the query the function reads, the page it returns, a bad query, bad options,
   and a sort or filter on a column the map lacks. Part 2: the order of the rows, by each value's type, a collator for
   the given locale and the column map's `value`, `type` and `sortValue`. Part 3: the text and categorical filters,
@@ -695,23 +695,24 @@ come from a `load` function or a prop passes `() => data.rows`. It returns `{ ta
 `onclearfilters`, `onsearch` and `onreset`; `pager` holds `offset`, `limit`, `total`, `unfilteredTotal`, `onpage` and
 `onsize`, or is `undefined`. A **failure** is anything `createQuery` or `rows` throws.
 
-- **Layer.** Every statement is tested at the component layer, except LOCAL-34: a probe component, mounted in the
-  simulated DOM, calls `createLocalSource` in its script with `rows` reading its own `$state.raw` list, and renders
-  `DataTable` with the returned `table` props and, while `pager` is given, `Pagination` with the `pager` props. Its
-  `onerror` records each call. LOCAL-34 renders the probe on the server and hydrates that body.
-- **Examples.** R is the 25 rows `{ id: 'r0' }` to `{ id: 'r24' }`; the map `{ id: {}, obj: { value: () => ({}), searchable: false } }`
-  (`obj` holds a value no sort orders, LOCAL-10, and the search skips it); the locale `'en'`; the initial query `{ limit: 10 }` unless a row
-  gives another. The table's columns are `id` (sortable, a text filter) and `obj` (sortable). A page is written as
-  its first and last row; the pager's line as its text.
+- **Layer.** Every statement is tested at the component layer: a probe component, mounted in the simulated DOM, calls
+  `createLocalSource` in its script with `rows` reading its own `$state.raw` list, and renders `DataTable` with the
+  returned `table` props and, while `pager` is given, `Pagination` with the `pager` props and the sizes 5, 10, 25
+  and 50. Its `onerror` records each call. LOCAL-34 renders the probe on the server first and hydrates that body.
+- **Examples.** R is the 25 rows `{ id: 'r0' }` to `{ id: 'r24' }`; the map `{ id: {}, obj: { value: () => ({}),
+  searchable: false } }` (`obj` holds a value no sort orders, LOCAL-10, and the search skips it); the locale `'en'`; the
+  initial query `{ limit: 10 }` unless a row gives another. The table's columns are `id` (sortable, a text filter) and
+  `obj` (sortable). A page is written as its first and last row; the pager's line as its text.
 
 **LOCAL-33** The wrapper MUST give, at creation, the first page of its query: `table.rows` that page, `status`
 `'ready'`, `busy` false, `searchDelay` 0, `sort`, `filters` and `search` the query's (their defaults when not given),
 and `pager` the query's `offset` and `limit` with the answer's `total` and `unfilteredTotal`; `table` has no `oncancel`
 and no `onretry`.
-- Examples: R, `{ limit: 10 }`: rows r0 to r9, the first of them R's first object (`===`), "Showing 1 to 10 of 25
-  rows", the live count "10 rows displayed", no "Cancel" or "Try again" button; `{ limit: 10, offset: undefined }`,
-  then the page size 25: rows r0 to r24, "Showing 1 to 25 of 25 rows"; with `{ sort: [{ id: 'id', direction: 'desc' }], search: 'r1', limit: 5 }`: rows
-  r19 to r15, "Showing 1 to 5 of 11 rows (filtered from 25 total rows)", the search field holding "r1".
+- Examples: R, `{ limit: 10 }`: rows r0 to r9, the first of them R's first object (`===`), "Showing 1 to 10 of 25 rows",
+  the live count "10 rows displayed", no "Cancel" or "Try again" button; `{ limit: 10, offset: undefined }`, then the
+  page size 25: rows r0 to r24, "Showing 1 to 25 of 25 rows"; with `{ sort: [{ id: 'id', direction: 'desc' }], search:
+  'r1', limit: 5 }`: rows r19 to r15, "Showing 1 to 5 of 11 rows (filtered from 25 total rows)", the search field
+  holding "r1".
 - Reason: the same table and pager props as the connection helper without its transport (PRD-B21); the computation
   is synchronous, so there is no loading state, nothing to cancel and nothing to retry, and a search applies as the
   user types (PRD-B6).
@@ -746,6 +747,8 @@ holding the first row shown; a reset restores the initial sort and clears the fi
   | clear the filter | r19 | Showing 1 to 1 of 1 row (filtered from 25 total rows) |
   | reset | r0 to r24 | Showing 1 to 25 of 25 rows |
 
+  Created sorted id descending: after a text filter, and the given query object's `sort` emptied, a reset shows r24
+  to r15 again ("Showing 1 to 10 of 25 rows"): the initial sort is read once, at creation.
   On "page 2" the live count reads "10 rows displayed" before and after: a page change that keeps the count is not
   announced (A11Y-05 announces the count, not the page).
 - Reason: one set of query rules for every helper (PRD-B21: "the same table props, pager props and query").
@@ -784,7 +787,8 @@ once, during creation, before the source is returned; without `onerror` it MUST 
 
 **LOCAL-38** A new list from `rows` MUST be answered with the held query (its sort, filters, search and size) before
 the page updates; `rows` returning the same list again MUST read no row.
-- Examples: from R sorted id descending with the text filter "r1", the list becomes R's first 15 rows: rows r14 to r1
+- Examples: at creation in the browser `rows` is called once. From R sorted id descending with the text filter "r1",
+  the list becomes R's first 15 rows: rows r14 to r1
   (6 rows: r1, r10 to r14), "Showing 1 to 6 of 6 rows (filtered from 15 total rows)". The probe sets its list to a new
   list with the same rows, then to the same list object: the first is answered, the second reads no row (an `id`
   getter on the rows counts its reads).
@@ -800,6 +804,7 @@ at the last page when the held offset is at or past the new total; an offset wit
   | Rows at creation | Initial offset | New list | Offset after |
   |---|---|---|---|
   | 25 rows | 30 | - | 0 |
+  | 25 rows | 25 | - | 0 |
   | 25 rows | 20 | - | 20 |
   | 25 rows | 5 | - | 5 |
   | none | 0 | - | 0 |
@@ -821,7 +826,10 @@ answered, or an intent that is answered, MUST give `status` `'ready'` again. Whi
 `onerror` once and changes nothing.
 - Examples: from R, the list becomes one whose row 3 holds `id` `{}` while sorted by `id`: failed, `onerror` once;
   then R again: rows r0 to r9, `'ready'`. Created sorted by `obj` (failed): sort by `id` gives r0 to r9, `'ready'`.
-  Created with the locale `'x-invalid-tag-!!'`: every intent calls `onerror` once and the table stays failed. An
+  Created with the locale `'x-invalid-tag-!!'`: every intent calls `onerror` once and the table stays failed. `rows`
+  that throws after mount, then returns R again: failed, then r0 to r9, `'ready'`. While failed on a list, `rows`
+  returning that list again calls no `onerror`. An `onerror` that, at creation, makes `rows` return R: r0 to r9,
+  `'ready'`. An
   `onerror` that appends the failure to a `$state` list the probe shows, and `rows` that starts throwing after mount:
   `onerror` once, the list shows one entry, no update loop.
 - Reason: the rows can be corrected without recreating the table; a deterministic failure is reported, not retried.

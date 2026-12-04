@@ -311,8 +311,9 @@ export interface DataTableQuery {
 /**
  * The props of `DataTable` that carry the rows and the applied query (order, filters, search) and take its changes,
  * for a helper that holds the query. It leaves out the loading state (`status`, `busy`, `oncancel`, `onretry`) and
- * `searchDelay`, which a helper adds as fits its source (the connection helper's `table` adds the first four). Pass
- * each to the table's prop of the same name, beside the application's own (columns, caption and the rest).
+ * `searchDelay`, which a helper adds as fits its source (the connection helper's `table` adds the first four, the local
+ * data source's `status`, `busy` and `searchDelay`). Pass each to the table's prop of the same name, beside the
+ * application's own (columns, caption and the rest).
  */
 export interface DataTableQueryProps<Row> extends Readonly<
   Required<
