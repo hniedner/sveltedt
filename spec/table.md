@@ -1685,6 +1685,47 @@ without its pseudo-elements, and a declaration MUST NOT carry `!important`.
 - Layer: static check.
 - Traces: PRD-T16.
 
+**THEME-57** The package's stylesheet MUST NOT hold a nested rule (a rule or an at-rule inside a rule), and outside an
+`@supports` block MUST NOT use a feature that is not Baseline 2022, as ESLint's `@eslint/css` rule `use-baseline`
+with `available: 2022` reads it, except the features of the check's allow-list, each inside the PRD-E1 floor by its
+fetched versions (today `clip`). A block whose condition, or an enclosing `@supports`'s, holds `not` is not exempt.
+- Examples (the check runs every row against a canary stylesheet holding it; a finding row must give the finding
+  named, so a parse error does not stand for it):
+
+  | Rule in a canary stylesheet | Result |
+  |---|---|
+  | `.sdt-x { field-sizing: content }` | finding: Property 'field-sizing' |
+  | `.sdt-x { display: ruby }` | finding: Value 'ruby' of property 'display' |
+  | `.sdt-x { inline-size: round(10.5px, 1px) }` | finding: Function 'round' |
+  | `@starting-style { .sdt-x { opacity: 0 } }` | finding: At-rule '@starting-style' |
+  | `.sdt-x:user-invalid { color: inherit }` | finding: Selector 'user-invalid' |
+  | `@media (scripting: enabled) { .sdt-x { color: inherit } }` | finding: Media condition 'scripting' |
+  | `.sdt-x { inline-size: 1rcap }` | finding: Unit 'rcap' |
+  | `.sdt-a { & .sdt-b { color: inherit } }` | finding: a nested rule |
+  | `.sdt-a { .sdt-b { color: inherit } }` | finding: a nested rule |
+  | `.sdt-a { @media (min-width: 1px) { color: inherit } }` | finding: a nested rule |
+  | `@supports (anchor-name: --a) { .sdt-a { & .sdt-b { color: inherit } } }` | finding: a nested rule |
+  | `/* eslint-disable */ .sdt-x { field-sizing: content }` | finding: Property 'field-sizing' |
+  | `@supports not (position-area: block-end) { .sdt-x { field-sizing: content } }` | finding: Property 'field-sizing' |
+  | `@supports (anchor-name: --a) { .sdt-x { color: inherit } } .sdt-y { field-sizing: content }` | finding: Property 'field-sizing' |
+  | `.sdt-x { inline-size: round(` | finding: the parse error |
+  | `@supports (position-area: block-end) { .sdt-x { position-try-fallbacks: flip-block } }` | passes |
+  | `.sdt-x { clip: rect(0, 0, 0, 0) }` | passes (allow-list) |
+  | `.sdt-x { inset-inline: 0; max-block-size: 100dvh }` | passes |
+
+  The check reads the stylesheet of THEME-04 and reports every message of the rule; one without a rule (a parse
+  error, an inline configuration comment, which the check does not obey) is a finding too. Limits: only a
+  declaration's top-level value is read, so a function, unit or word inside `calc()`, `min()` or a `var()` fallback,
+  and an at-rule's descriptors (`@font-face`, `@property`), pass unread; a feature web-features does not map passes
+  unseen; a parse error is a finding even inside `@supports`. The year is stricter than the floor: Baseline 2022 is
+  what Chrome 108, Edge 108, Firefox 108 and Safari 16.2 shipped (the last releases of 2022), all below the floor, so
+  a feature inside the floor that became Baseline later (such as `:has()`) is a finding until the allow-list names it.
+- Reason: PRD-E1's stylesheet half, checked statically; a browser below the floor is not run. The exception is for
+  features above the floor whose block a browser below it skips, which a `not` condition reverses; nesting is never
+  exempt, and also counts against THEME-12's specificity.
+- Layer: static check.
+- Traces: PRD-E1.
+
 **THEME-07** The component source MUST NOT give an element a `style` attribute, in markup or through
 `setAttribute`, nor a `style:` directive.
 - Examples (each row, placed in a canary file, is a finding of the ban that names it; that the component source,
@@ -5987,6 +6028,7 @@ for the code below.
 | THEME-54 | PRD-T8 |
 | THEME-55 | PRD-B16 |
 | THEME-56 | PRD-B16, PRD-T8 |
+| THEME-57 | PRD-E1 |
 | THEME-33 | PRD-T4, PRD-A12 |
 | THEME-17 | PRD-T4, PRD-A12 |
 | THEME-34 | PRD-T4 |
@@ -6088,6 +6130,7 @@ state in their own statements.
 | PRD-T15 | THEME-04, THEME-08, FOOT-04 | in part: the built-package half runs once the package is built (PRD-K2); the hook props' own classes are stated with PRD-T7, PRD-T8 and PRD-T14 |
 | PRD-T11 | THEME-10, THEME-11, THEME-50, THEME-51, THEME-52, SORT-25, PAGE-36, THEME-16 | in part: the Tailwind 4 host is CON-12 and CON-13 of `spec/package.md`, and the Bootstrap 5.3 host in a SvelteKit app CON-40 and CON-41, which measure the table only; the sort marks, the dialogs (the chooser, the grips and the separators: THEME-16) and the progress indicator add their own statements as THEME-10 for them; the owner's checkpoint at the end of the walking-skeleton milestone is the plan's |
 | PRD-T16 | THEME-12 | in full |
+| PRD-E1 | THEME-57 | in part: the stylesheet's static check; the JavaScript floor is eslint-plugin-compat's (docs/decisions/001-quality-tooling.md), and the browser runs are CI's jobs, neither stated here |
 | PRD-T7 | THEME-23, THEME-31 | in full |
 | PRD-T8 | THEME-24, THEME-28, THEME-29, THEME-53, THEME-54, THEME-56 | in full |
 | PRD-T14 | THEME-27, THEME-26, THEME-30, THEME-31 | in full |
@@ -6099,7 +6142,6 @@ state in their own statements.
 
 - Accessibility beyond the read-only table: PRD-A5, PRD-A7.
 - Large pages, size and memory: PRD-P1, PRD-P3, PRD-P4, PRD-P5.
-- Browsers: PRD-E1.
 - Packaging: PRD-K1 and PRD-K2 (in part in `spec/package.md`).
 - Gate: PRD-G1, PRD-G3 (PRD-G2 in part, see above).
 - Documentation: PRD-D1 and PRD-D2 (in part in `spec/package.md`), PRD-D3 and PRD-D9 (in part, see above), PRD-D4, PRD-D5, PRD-D6, PRD-D7, PRD-D8.
