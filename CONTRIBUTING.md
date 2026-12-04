@@ -22,7 +22,7 @@ pnpm gate
 
 It needs Node (the major version in `.node-version`), pnpm (the version in `package.json`'s `packageManager`), the
 browsers of the pinned Playwright (`pnpm exec playwright install`; on Linux with `--with-deps`) and 127.0.0.1:4173
-to 4178 free (stop `pnpm site:serve` first; 4174 to 4178 are the consumer project's servers). The `consumer` step installs from the npm registry or a warm pnpm store. The
+to 4179 free (stop `pnpm site:serve` first; 4174 to 4179 are the consumer project's servers). The `consumer` step installs from the npm registry or a warm pnpm store. The
 checks read tracked files: a new file counts once it is added with `git add`.
 
 `pnpm gate` is two halves:

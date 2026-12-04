@@ -1,8 +1,9 @@
 // consumer-serve: the consumer project's servers, from one copy that the packed package is installed into
 // (check-consumer's `prepare`), for the browser tests: the Tailwind 4 app's production server (port 4174) and
 // development server (4175) for CON-06, CON-08, CON-10, CON-12, CON-13, CON-15, CON-17, CON-18 and CON-19; the plain
-// app's production server (4176) and development server (4177) for CON-28 and CON-29; and the control (4178), the plain
-// app built without its style-src-attr allowance, for CON-30. A production server runs the build `prepare` made; a
+// app's production server (4176) and development server (4177) for CON-28 and CON-29; the control (4178), the plain
+// app built without its style-src-attr allowance, for CON-30; and the Bootstrap app's production server (4179) for
+// CON-39 to CON-41. A production server runs the build `prepare` made; a
 // development server compiles the copy's sources as they are when it starts, so the plants below reach only it.
 // Playwright starts its webServer before any global setup, so the command that serves also prepares.
 //   node scripts/consumer-serve.ts [--root <dir>]
@@ -35,6 +36,7 @@ export const PORTS = {
   plainProd: 4176,
   plainDev: 4177,
   control: 4178,
+  bootstrap: 4179,
 };
 export type Ports = typeof PORTS;
 /** CON-08's second row: a route whose `img` has another `src` on the server than in the browser. */
@@ -251,6 +253,11 @@ function specs(copy: string, ports: Ports): Spec[] {
     dev("the plain development server", plain, ports.plainDev, ["/"]),
     prod("the plain production server", plain, ports.plainProd),
     prod("the control server", join(copy, "plain-control"), ports.control),
+    prod(
+      "the Bootstrap production server",
+      join(copy, "bootstrap"),
+      ports.bootstrap,
+    ),
     prod("the production server", copy, ports.prod),
   ];
 }
@@ -376,7 +383,7 @@ async function main(argv: string[]): Promise<number> {
   );
   if (typeof started === "string") return fail(started);
   console.log(
-    `The consumer: http://127.0.0.1:${PORTS.prod}/ and its development server http://127.0.0.1:${PORTS.dev}/; the plain app http://127.0.0.1:${PORTS.plainProd}/, its development server http://127.0.0.1:${PORTS.plainDev}/ and its control http://127.0.0.1:${PORTS.control}/`,
+    `The consumer: http://127.0.0.1:${PORTS.prod}/ and its development server http://127.0.0.1:${PORTS.dev}/; the plain app http://127.0.0.1:${PORTS.plainProd}/, its development server http://127.0.0.1:${PORTS.plainDev}/ and its control http://127.0.0.1:${PORTS.control}/; the Bootstrap app http://127.0.0.1:${PORTS.bootstrap}/`,
   );
   return fail(await started.died);
 }

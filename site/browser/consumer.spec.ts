@@ -1,17 +1,19 @@
 // The consumer project's statements in a real browser (spec/package.md CON-06, CON-08, CON-10, CON-12, CON-13, CON-15,
-// CON-17, CON-18, CON-19, CON-28, CON-29 and CON-30), in each engine of playwright.config.ts, from one copy that the
-// packed package is installed into (scripts/consumer-serve.ts): the Tailwind 4 app's production server on 4174 and its
-// development server on 4175, which runs the copy without the import of the package's stylesheet (CON-10's second
-// row); the plain app's production server on 4176 and its development server on 4177, likewise without its layout's
-// import (CON-29's second row); and on 4178 the control, the plain app built without its style-src-attr allowance.
+// CON-17, CON-18, CON-19, CON-28 to CON-30 and CON-39 to CON-41), in each engine of playwright.config.ts, from one copy
+// that the packed package is installed into (scripts/consumer-serve.ts): the Tailwind 4 app's production server on 4174
+// and its development server on 4175, which runs the copy without the import of the package's stylesheet (CON-10's
+// second row); the plain app's production server on 4176 and its development server on 4177, likewise without its layout's
+// import (CON-29's second row); on 4178 the control, the plain app built without its style-src-attr allowance; and on
+// 4179 the Bootstrap app's production server.
 import { expect, test, type Page, type Route } from "@playwright/test";
-import { expectTheme10 } from "./theme-table.ts";
+import { cellPadding, expectTheme10 } from "./theme-table.ts";
 
 const PROD = "http://127.0.0.1:4174";
 const DEV = "http://127.0.0.1:4175";
 const PLAIN = "http://127.0.0.1:4176";
 const PLAIN_DEV = "http://127.0.0.1:4177";
 const CONTROL = "http://127.0.0.1:4178";
+const BOOTSTRAP = "http://127.0.0.1:4179";
 // SvelteKit's route announcer is rendered by the client only: its element is the sign that the page is hydrated
 const hydrated = (page: Page) =>
   page.waitForSelector("#svelte-announcer", {
@@ -465,4 +467,49 @@ test("CON-30: without the allowance, the plain app raises one style-src-attr vio
     await attrEntries(page, "second"),
     "a PRD-S1 failure: a style-src-attr violation on a client-side navigation",
   ).toBe(1);
+});
+
+// Bootstrap 5.3's compiled CSS is in force on the page: its root variable, which no other stylesheet sets. THEME-10's
+// values hold on a page without Bootstrap too, so without this a Bootstrap app that lost its import would still pass.
+const bootstrapLive = (page: Page): Promise<string> =>
+  page.evaluate(() =>
+    getComputedStyle(document.documentElement)
+      .getPropertyValue("--bs-blue")
+      .trim(),
+  );
+
+// @spec("CON-39")
+test("CON-39: the Bootstrap app's production list page hydrates in place: its table is the one the parser built", async ({
+  page,
+}) => {
+  expect(await hydratesInPlace(page, BOOTSTRAP)).toBe(true);
+});
+
+// @spec("CON-40")
+test.describe("CON-40", () => {
+  for (const rows of [2, 0])
+    test(`THEME-10's literal table holds in the Bootstrap app, Bootstrap 5.3 loaded first, ${rows} rows`, async ({
+      page,
+    }) => {
+      await page.goto(`${BOOTSTRAP}/theme?rows=${rows}`);
+      await hydrated(page);
+      expect(await bootstrapLive(page)).toBe("#0d6efd");
+      await expectTheme10(page, rows);
+    });
+});
+
+// @spec("CON-41")
+test("CON-41: in the Bootstrap app, the app's .app td rule overrides the cell padding; a table outside .app keeps the stylesheet's", async ({
+  page,
+}) => {
+  await page.goto(`${BOOTSTRAP}/theme?app`);
+  await hydrated(page);
+  expect(await bootstrapLive(page)).toBe("#0d6efd");
+  // Four body cells each: two rows of two columns
+  expect(await cellPadding(page, "Orders table")).toEqual(
+    Array(4).fill(["4px", "4px", "4px", "4px"]),
+  );
+  expect(await cellPadding(page, "Other table")).toEqual(
+    Array(4).fill(["8px", "12px", "8px", "12px"]),
+  );
 });
