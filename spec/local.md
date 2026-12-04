@@ -910,7 +910,7 @@ place is not read again, even a deeply reactive one.
 
 | PRD id | Statements | Coverage |
 |---|---|---|
-| PRD-B21 | LOCAL-01 to LOCAL-42 | in part: the export paths are PKG-09 to PKG-11 and CON-48 of `spec/package.md`; the site's page and the docs come with later parts |
+| PRD-B21 | LOCAL-01 to LOCAL-42 | in part: the export paths are PKG-09 to PKG-11 and CON-48 of `spec/package.md`; the site's page is LPAGE-01 to LPAGE-04 of `spec/site.md`; the docs come with a later part |
 | PRD-S4 | LOCAL-10, LOCAL-15, LOCAL-16, LOCAL-24, LOCAL-28 | in part: the table's refusals are `spec/table.md`'s |
 | PRD-B26 | LOCAL-01, LOCAL-23, LOCAL-33 | in part: the rest is `spec/table.md`'s |
 | PRD-B25 | LOCAL-23 | in part: the search field is `spec/table.md`'s |

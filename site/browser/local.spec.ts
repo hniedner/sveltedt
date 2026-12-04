@@ -1,0 +1,132 @@
+// The local page against the site's own server (spec/site.md, section 11), in each engine of playwright.config.ts:
+// the page pages, sorts, searches and filters the items it holds, through the wrapper of
+// `@coding_doc/sveltedt/local`, with no data request.
+import { expect, test, type Page } from "@playwright/test";
+import { listOf, open } from "./csp.ts";
+import { axeClean } from "./reads.ts";
+
+const names = (numbers: number[]) => numbers.map((n) => `Item ${n}`);
+const FIRST_PAGE = names([1, 8, 15, 22, 4, 11, 18, 25, 7, 14]);
+const NORTH = names([8, 4, 24, 16, 12]);
+
+// The page's data requests (a request of the site's route /api/orders), collected from now on: call it before the page
+// is opened, so no request is missed
+function dataRequests(page: Page): URL[] {
+  const requests: URL[] = [];
+  page.on("request", (request) => {
+    const url = new URL(request.url());
+    if (url.pathname === "/api/orders") requests.push(url);
+  });
+  return requests;
+}
+// The "Name" cells of the body rows, in order
+const firstCells = (page: Page) =>
+  page
+    .getByRole("table", { name: "Items" })
+    .locator("tbody")
+    .getByRole("row")
+    .getByRole("cell", { name: /^Item \d+$/ });
+const pager = (page: Page) =>
+  page.getByRole("navigation", { name: "Items pages" });
+const search = (page: Page) =>
+  page.getByRole("searchbox", { name: "Search", exact: true });
+
+// @spec("LPAGE-01")
+test("LPAGE-01: the local page shows the first 10 items in their given order, with no data request", async ({
+  page,
+}) => {
+  const requests = dataRequests(page);
+  await open(page, "/local.html");
+  await expect(firstCells(page)).toHaveText(FIRST_PAGE);
+  await expect(pager(page)).toContainText("Showing 1 to 10 of 25 rows");
+  expect(requests).toHaveLength(0);
+});
+
+const SORTS: { presses: string[]; cells: string[]; label: string }[] = [
+  {
+    label: "Name",
+    presses: ["Name"],
+    cells: names([1, 2, 3, 4, 5, 6, 7, 8, 9, 10]),
+  },
+  {
+    label: "Name, then Page 2",
+    presses: ["Name", "Page 2"],
+    cells: names([11, 12, 13, 14, 15, 16, 17, 18, 19, 20]),
+  },
+  {
+    label: "Amount",
+    presses: ["Amount"],
+    cells: names([25, 3, 6, 9, 12, 15, 18, 21, 24, 2]),
+  },
+];
+for (const { label, presses, cells } of SORTS) {
+  // @spec("LPAGE-02")
+  test(`LPAGE-02: pressing ${label} shows the first cells in that order`, async ({
+    page,
+  }) => {
+    await open(page, "/local.html");
+    for (const press of presses)
+      await page.getByRole("button", { name: press, exact: true }).click();
+    await expect(firstCells(page)).toHaveText(cells);
+  });
+}
+
+// The rows of LPAGE-03: the text typed, the first cells and the pager's line
+const SEARCHES = [
+  {
+    text: "north",
+    cells: NORTH,
+    line: "Showing 1 to 5 of 5 rows (filtered from 25 total rows)",
+  },
+  {
+    text: "37.50",
+    cells: names([4, 6, 5]),
+    line: "Showing 1 to 3 of 3 rows (filtered from 25 total rows)",
+  },
+];
+for (const { text, cells, line } of SEARCHES) {
+  // @spec("LPAGE-03")
+  test(`LPAGE-03: typing ${text} in Search shows only the items that hold it, and the pager says how many of all`, async ({
+    page,
+  }) => {
+    await open(page, "/local.html");
+    await search(page).fill(text);
+    await expect(firstCells(page)).toHaveText(cells);
+    await expect(pager(page)).toContainText(line);
+  });
+}
+
+// @spec("LPAGE-04")
+test("LPAGE-04: the (empty) option of the Region filter shows only the items with no region", async ({
+  page,
+}) => {
+  await open(page, "/local.html");
+  await page
+    .getByRole("button", { name: "Filter Region", exact: true })
+    .click();
+  await page
+    .getByRole("dialog", { name: "Region filter", exact: true })
+    .getByRole("checkbox", { name: "(empty)", exact: true })
+    .click();
+  await expect(firstCells(page)).toHaveText(names([15, 25, 10, 20, 5]));
+  await expect(pager(page)).toContainText(
+    "Showing 1 to 5 of 5 rows (filtered from 25 total rows)",
+  );
+});
+
+// @spec("LPAGE-05")
+test("LPAGE-05: the local page raises no violation and has no axe violation, opened and after a search", async ({
+  page,
+}, testInfo) => {
+  await open(page, "/local.html");
+  await expect(firstCells(page)).toHaveText(FIRST_PAGE);
+  await expect(pager(page)).toBeVisible();
+  const opened = await axeClean(page, testInfo);
+  expect(opened.violations.map((v) => `${v.id} (${v.impact})`)).toEqual([]);
+  await search(page).fill("north");
+  await expect(firstCells(page)).toHaveText(NORTH);
+  const searched = await axeClean(page, testInfo);
+  expect(searched.violations.map((v) => `${v.id} (${v.impact})`)).toEqual([]);
+  const list = await listOf(page);
+  expect(list, `violations: ${JSON.stringify(list)}`).toEqual([]);
+});

@@ -1,0 +1,90 @@
+<script lang="ts">
+  import {
+    DataTable,
+    Pagination,
+    type DataTableColumn,
+  } from "@coding_doc/sveltedt";
+  import { createLocalSource } from "@coding_doc/sveltedt/local";
+  import { items, type Item } from "./items.ts";
+
+  // The local data source over the page's items (spec/site.md, section 11): it sorts, filters, searches and pages them
+  // in the browser, with the same table and pager props as the connection helper and no request
+  const amount = (row: Item): string => row.amount.toFixed(2);
+  const columns: DataTableColumn<Item>[] = [
+    {
+      id: "name",
+      label: "Name",
+      value: ({ row }) => row.name,
+      sortable: ["asc", "desc"],
+      filter: { kind: "text" },
+    },
+    {
+      id: "region",
+      label: "Region",
+      value: ({ row }) => row.region,
+      sortable: ["asc", "desc"],
+      filter: {
+        kind: "categorical",
+        options: ["North", "South", "East", "West"].map((region) => ({
+          value: region,
+          label: region,
+        })),
+        emptyOption: true,
+      },
+    },
+    {
+      id: "amount",
+      label: "Amount",
+      value: ({ row }) => amount(row),
+      sortable: ["asc", "desc"],
+      align: "end",
+    },
+  ];
+  const source = createLocalSource<Item>({
+    rows: () => items,
+    // The search matches the amount as the cell shows it ("12.50"), not the number's own text ("12.5")
+    columns: {
+      name: {},
+      region: {},
+      amount: { filterValue: ({ row }) => amount(row) },
+    },
+    locale: "en",
+    query: { limit: 10 },
+  });
+  const getRowId = ({ row }: { row: Item }): string => row.id;
+</script>
+
+<main>
+  <h1>Local data</h1>
+  <DataTable
+    rows={source.table.rows}
+    {columns}
+    {getRowId}
+    caption="Items"
+    regionLabel="Items table"
+    status={source.table.status}
+    busy={source.table.busy}
+    searchDelay={source.table.searchDelay}
+    sort={source.table.sort}
+    onsort={source.table.onsort}
+    search={source.table.search}
+    onsearch={source.table.onsearch}
+    filters={source.table.filters}
+    onfilter={source.table.onfilter}
+    onclearfilter={source.table.onclearfilter}
+    onclearfilters={source.table.onclearfilters}
+    onreset={source.table.onreset}
+  />
+  {#if source.pager}
+    <Pagination
+      offset={source.pager.offset}
+      limit={source.pager.limit}
+      total={source.pager.total}
+      unfilteredTotal={source.pager.unfilteredTotal}
+      sizes={[5, 10, 25]}
+      onpage={source.pager.onpage}
+      onsize={source.pager.onsize}
+      label="Items pages"
+    />
+  {/if}
+</main>

@@ -23,6 +23,14 @@ export const release: Release = {
   version: "0.3.0",
   features: [
     {
+      name: "The local data source",
+      sentence:
+        "createLocalSource sorts, filters, searches and pages rows the page holds, in the browser, with the same table and pager props as the connection helper; its query function, createLocalQuery, also orders and pages the test site's own route.",
+      views: [
+        { label: "The local page", href: "/local.html", shows: "Item 22" },
+      ],
+    },
+    {
       name: "The table",
       sentence:
         "Rows with a caption, text or snippet cells (here a link in each row) and a region that scrolls sideways when the table is wider than the page.",
