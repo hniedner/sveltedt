@@ -1,4 +1,4 @@
-// DOC-01 of spec/package.md: the real documents pass, and each canary row gives its finding.
+// DOC-01, DOC-03 and DOC-04 of spec/package.md: the real documents and files pass, and each canary row gives its finding.
 import assert from "node:assert/strict";
 import { existsSync, readFileSync } from "node:fs";
 import { join } from "node:path";
@@ -41,29 +41,41 @@ test("DOC-01 and DOC-03: every block of the real README.md and docs/styling.md e
 
 // DOC-03: the plain app's root layout, which holds the import line for an application without Tailwind
 const PLAIN_LAYOUT = "consumer/plain/src/routes/+layout.svelte";
+const PLAIN_MARKER = `<!-- quick start: ${PLAIN_LAYOUT} -->`;
 
-test("DOC-03: README.md and docs/styling.md each hold the plain app's root layout, and the checker reads both tables", () => {
+test("DOC-03: the table lists the plain app's root layout in README.md and docs/styling.md", () => {
   assert.deepEqual(DOC_03, [
     ["README.md", PLAIN_LAYOUT],
     ["docs/styling.md", PLAIN_LAYOUT],
   ]);
-  assert.deepEqual(QUICK_START, [...DOC_01, ...DOC_03]);
 });
 
-test("DOC-03: one character changed in the README's plain layout block is a finding at its marker", () => {
-  const readme = readRepo("README.md");
-  const lines = readme.split("\n");
-  const at = lines.indexOf(`<!-- quick start: ${PLAIN_LAYOUT} -->`);
-  assert.ok(at >= 0, `README.md has no marker for ${PLAIN_LAYOUT}`);
-  const changed = readme.replace(
-    `<!-- quick start: ${PLAIN_LAYOUT} -->\n\n\`\`\`svelte\n<script`,
-    `<!-- quick start: ${PLAIN_LAYOUT} -->\n\n\`\`\`svelte\n<scrypt`,
-  );
-  assert.notEqual(changed, readme, "the plant did not change the block");
-  assert.deepEqual(quickStart({ "README.md": changed }, readRepo), [
-    `README.md:${at + 1}: the block after the marker differs from ${PLAIN_LAYOUT}`,
-  ]);
-});
+for (const doc of ["README.md", "docs/styling.md"]) {
+  // The real document with the first character of the block after the plain marker changed, or the marker taken out
+  const text = readRepo(doc);
+  const lines = text.split("\n");
+  const at = lines.indexOf(PLAIN_MARKER);
+  test(`DOC-03: one character changed in ${doc}'s plain layout block is a finding at its marker`, () => {
+    assert.ok(at >= 0, `${doc} has no marker for ${PLAIN_LAYOUT}`);
+    const open = lines.findIndex((l, i) => i > at && l.startsWith("```"));
+    const changed = lines.map((l, i) =>
+      i === open + 1 ? `X${l.slice(1)}` : l,
+    );
+    assert.deepEqual(quickStart({ [doc]: changed.join("\n") }, readRepo), [
+      `${doc}:${at + 1}: the block after the marker differs from ${PLAIN_LAYOUT}`,
+    ]);
+  });
+  test(`DOC-03: ${doc} without the plain layout's marker is a finding`, () => {
+    const without = lines.filter((l) => l !== PLAIN_MARKER).join("\n");
+    assert.deepEqual(quickStart({ [doc]: without }, readRepo), [
+      `${doc} has no block marked ${PLAIN_LAYOUT}`,
+    ]);
+  });
+}
+
+// A repository file's text, or undefined when there is no such file
+const readIfAny = (file: string): string | undefined =>
+  existsSync(join(ROOT, file)) ? readRepo(file) : undefined;
 
 test("DOC-04: the plain app's list page and list are the quick start's files, which the README shows", () => {
   assert.deepEqual(DOC_04, [
@@ -78,20 +90,34 @@ test("DOC-04: the plain app's list page and list are the quick start's files, wh
       DOC_01.some(([doc, file]) => doc === "README.md" && file === shown),
       `${shown} is not a README block of DOC-01`,
     );
-  const read = (file: string): string =>
-    existsSync(join(ROOT, file)) ? readRepo(file) : "";
-  assert.deepEqual(sameFiles(read), []);
+  assert.deepEqual(sameFiles(readIfAny), []);
 });
 
-test("DOC-04 rows: equal files pass; one character changed, or a missing file, is a finding", () => {
-  const files: Record<string, string> = { "p.ts": "x\n", "q.ts": "x\n" };
-  const pairs = [["p.ts", "q.ts"]] as const;
-  const read = (f: string): string => files[f] ?? "";
+test("DOC-04 rows: equal files pass; a changed or missing file is a finding, each pair on its own", () => {
+  const files: Record<string, string> = {
+    "p.ts": "x\n",
+    "q.ts": "x\n",
+    "r.ts": "z\n",
+    "s.ts": "z\n",
+  };
+  const pairs = [
+    ["p.ts", "q.ts"],
+    ["r.ts", "s.ts"],
+  ] as const;
+  const read = (f: string): string | undefined => files[f];
   assert.deepEqual(sameFiles(read, pairs), []);
-  files["p.ts"] = "y\n";
-  assert.deepEqual(sameFiles(read, pairs), ["p.ts differs from q.ts"]);
+  files["r.ts"] = "y\n";
+  assert.deepEqual(sameFiles(read, pairs), ["r.ts differs from s.ts"]);
   delete files["p.ts"];
-  assert.deepEqual(sameFiles(read, pairs), ["p.ts differs from q.ts"]);
+  assert.deepEqual(sameFiles(read, pairs), [
+    "p.ts is missing",
+    "r.ts differs from s.ts",
+  ]);
+  delete files["q.ts"];
+  assert.deepEqual(sameFiles(read, pairs).slice(0, 2), [
+    "p.ts is missing",
+    "q.ts is missing",
+  ]);
 });
 
 const FILES: Record<string, string> = { "a.css": "a {\n  color: red;\n}\n" };
@@ -141,7 +167,7 @@ const ROWS: { row: string; doc: string; expect: string[] }[] = [
     row: "a marker for a file the table does not list for the document",
     doc: `${GOOD}\n${marked("a.csss", "a {}\n")}`,
     expect: [
-      "D.md:8: the marker names a.csss, which DOC-01 does not list for D.md",
+      "D.md:8: the marker names a.csss, which DOC-01 and DOC-03 do not list for D.md",
     ],
   },
   {
