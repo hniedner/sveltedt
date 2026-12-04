@@ -269,7 +269,9 @@ each naming a file the tarball holds.
 consumer project, and leave the committed consumer project unchanged.
 - Examples (the test copies the files git tracks under `consumer/`, and nothing else, to a temporary folder, installs
   the copy from its copied lockfile unchanged, then adds the tarball with one package-manager command that takes the
-  package from the tarball's path, not from the registry (`pnpm add -D --prefer-offline` and the tarball's path;
+  package from the tarball's path, not from the registry (`pnpm add -D --prefer-offline` and the tarball's path, with
+  `-w` at the workspace root, which pnpm requires there once the workspace has two members: ERR_PNPM_ADDING_TO_ROOT,
+  MEASURED 2026-12-04, pnpm 12.19.0;
   `--offline` fails on a clean runner, whose metadata cache is empty after a frozen install: "Failed to resolve ... in
   package mirror", MEASURED 2026-11-23, pnpm 12.19.0); the first three rows are read after that, the others are
   canaries, each planted in a copy, which must be found):
