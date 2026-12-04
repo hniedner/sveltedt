@@ -264,11 +264,22 @@ describe("LOCAL-35", () => {
     async (_intent, act) => {
       mount();
       expect(live()).toBe("10 rows displayed");
+      // A polite live region announces a change of its content: none is made
+      const changes: MutationRecord[] = [];
+      const watch = new MutationObserver((records) => changes.push(...records));
+      watch.observe(document.querySelector('[aria-live="polite"]') as Node, {
+        childList: true,
+        characterData: true,
+        subtree: true,
+      });
       await act();
       expect(ids()).toEqual(["r1", ...range(10, 18)]);
       expect(line()).toBe(
         "Showing 1 to 10 of 11 rows (filtered from 25 total rows)",
       );
+      changes.push(...watch.takeRecords());
+      watch.disconnect();
+      expect(changes).toEqual([]);
       expect(live()).toBe("10 rows displayed");
     },
   );
@@ -348,6 +359,16 @@ describe("LOCAL-37", () => {
       "rows that return text",
       { rows: () => "abc" as never },
       (e) => expect(e).toBeInstanceOf(Error),
+    ],
+    [
+      "rows that set state",
+      {
+        rows: (list) => {
+          flag.on = true;
+          return list;
+        },
+      },
+      (e) => expect(String(e)).toContain("state_unsafe_mutation"),
     ],
     [
       "a new list with one unsortable id",
@@ -572,31 +593,33 @@ describe("LOCAL-43", () => {
   // The probe's `load`, settled by the test
   function mountFetch() {
     const onerror = vi.fn<(error: unknown) => void>();
-    const settle: {
-      resolve?: (rows: Row[]) => void;
-      reject?: (error: unknown) => void;
-    } = {};
+    let settle:
+      | { resolve: (rows: Row[]) => void; reject: (error: unknown) => void }
+      | undefined;
     const load = () =>
       new Promise<Row[]>((resolve, reject) => {
-        Object.assign(settle, { resolve, reject });
+        settle = { resolve, reject };
       });
     render(FetchProbe, { load, onerror });
+    // The probe calls `load` once it is mounted
+    if (!settle) throw new Error("The probe did not call load");
     return { onerror, settle };
   }
   const loadingShown = (): void => {
     expect(screen.getByRole("status").textContent).toContain("Loading data…");
     expect(live()).toBeNull();
     expect(ids()).toEqual([]);
-    expect(line()).toBe("");
+    expect(screen.queryByRole("navigation")).toBeNull();
   };
   it("shows the loading state, then the first page once the rows arrive", async () => {
     const { onerror, settle } = mountFetch();
     await tick();
     loadingShown();
-    settle.resolve?.(R());
+    settle.resolve(R());
     await vi.waitFor(() => {
       expect(ids()).toEqual(range(0, 9));
     });
+    expect(screen.getByRole("navigation")).toBeTruthy();
     expect(line()).toBe("Showing 1 to 10 of 25 rows");
     expect(live()).toBe("10 rows displayed");
     expect(screen.queryByText("Loading data…")).toBeNull();
@@ -606,11 +629,11 @@ describe("LOCAL-43", () => {
     const { onerror, settle } = mountFetch();
     await tick();
     loadingShown();
-    settle.reject?.(new Error("down"));
+    settle.reject(new Error("down"));
     await vi.waitFor(() => {
       expect(screen.getByText(FAILED)).toBeTruthy();
     });
-    expect(line()).toBe("");
+    expect(screen.queryByRole("navigation")).toBeNull();
     expect(live()).toBeNull();
     expect(screen.queryByRole("button", { name: "Try again" })).toBeNull();
     expect(onerror).not.toHaveBeenCalled();

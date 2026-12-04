@@ -791,6 +791,7 @@ once, during creation, before the source is returned; without `onerror` it MUST 
   | query `{ sort: [{ id: 'obj', direction: 'asc' }], limit: 10 }` | an `Error` |
   | `rows` throws the string `'down'` | `'down'`, as it is |
   | `rows` returns `'abc'` | an `Error` |
+  | `rows` sets a `$state` value | Svelte's `state_unsafe_mutation` error |
   | `rows` returns a new list at each call, its row 3 holding `id` `{}`, sorted by `id` | an `Error` |
 
   Each: the failed notice, no row, no pager, no "Try again" button, `onerror` called once before the probe's script

@@ -33,8 +33,9 @@ export interface LocalSourceOptions<Row> {
    * a bad query or locale), new rows that fail, a `rows` function that throws. Not given: the failure goes to
    * `console.error`. `table.status` is `'failed'` before the call when the failure leaves no page. A failure at
    * creation is reported before `createLocalSource` returns. Stated limit: it must not throw. Optional, unlike the
-   * connection helper's: every failure here is the rows' or the query's, the same at each try, and the table shows it,
-   * while the helper's failures come from a network and a server the application must hear about.
+   * connection helper's: a failure here comes from the page's own rows, column map or query, which the console shows
+   * during development, while the helper's come at run time from a network and a server. A refused change shows
+   * nothing on the table: give `onerror` when the page must tell the user.
    */
   readonly onerror?: (error: unknown) => void;
 }
