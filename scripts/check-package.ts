@@ -257,6 +257,40 @@ export function analyse(c: Contents, repo: Repo): Finding[] {
   ];
 }
 
+/** What one plain `node` process printed for PKG-11's import of `@coding_doc/sveltedt/query`. */
+export interface NodeImport {
+  /** The exit status; null when the process did not start or was killed. */
+  status: number | null;
+  /** On success one JSON line: `{ "resolved": <import.meta.resolve's URL>, "rows": [ids], "total", "unfilteredTotal" }`. */
+  stdout: string;
+  stderr: string;
+}
+
+/**
+ * PKG-11: lays out `c` under `<folder>/node_modules/@coding_doc/sveltedt/` beside a `package.json` named `probe`, and
+ * runs `node` in `folder` on a script that imports `createLocalQuery` from `@coding_doc/sveltedt/query` and answers
+ * `{ limit: 2 }` over the 25 rows r0 to r24 (`columns: { id: {} }`, `locale: 'en'`).
+ */
+export function nodeImport(c: Contents, folder: string): NodeImport {
+  void c;
+  void folder;
+  return { status: null, stdout: "", stderr: "not built yet" };
+}
+
+/**
+ * PKG-11's findings on one run in `folder`: [] when it resolved to `folder`'s
+ * `node_modules/@coding_doc/sveltedt/dist/local/query.js` and answered r0, r1, 25, 25; one finding naming the error code
+ * or the difference otherwise; undefined (could not check) when node did not run or printed nothing readable.
+ */
+export function nodeImportFindings(
+  r: NodeImport,
+  folder: string,
+): Finding[] | undefined {
+  void r;
+  void folder;
+  return undefined;
+}
+
 /** The packed manifest with `field` set to `value`. */
 const withField = (c: Contents, field: string, value: unknown): Contents =>
   put(c, "package.json", JSON.stringify({ ...manifest(c), [field]: value }));
