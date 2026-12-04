@@ -37,7 +37,8 @@ Import the stylesheet once. In an application without Tailwind, import it in the
 import "@coding_doc/sveltedt/styles.css";
 ```
 
-The consumer project has no app without Tailwind yet, so no test runs that line. In a Tailwind 4 application, import
+The consumer project has no app without Tailwind yet, so no test runs that line; it was checked by hand at the 0.1.0
+rehearsal ([#166](https://github.com/hniedner/sveltedt/issues/166)). In a Tailwind 4 application, import
 it into the components layer of the main CSS file, `src/app.css`, after Tailwind:
 
 <!-- quick start: consumer/src/app.css -->
