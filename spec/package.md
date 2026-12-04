@@ -708,6 +708,7 @@ every other script of the page.
 
 **CON-28** As CON-06: the plain app's list page, built for production, MUST hydrate in place.
 - Example: CON-06's, on the plain app's production server, in each engine.
+- Reason: as CON-06's, for the plain app (PRD-W8's app without Tailwind).
 - Layer: consumer browser.
 - Traces: PRD-K4.
 
