@@ -18,7 +18,7 @@
 - **Before its test.** A statement may land before the test that proves it; what an untested statement blocks is
   the method's rule (section 2, step 7). SUP-01 to SUP-10 are checked by the gate (steps `supply` and
   `dependencies`). REL-02 is tested by its behaviour test and REL-08 by the `package` step; REL-09 by its behaviour
-  test and the `supply` step; the other REL statements are checked by the `supply` step (`scripts/check-release.ts`).
+  test and the `supply` step, REL-10 by its behaviour test; the other REL statements are checked by the `supply` step (`scripts/check-release.ts`).
 - **Test layers.**
   - **static check**: a scan of the repository's files, run in the gate, behind a wrapper that must find a planted
     canary. Each scan reports how many files it read; when it reads none, or a file it needs is missing, it reports
@@ -602,6 +602,31 @@ range's base and its head, or the `static` job fails.
 - Layer: behaviour test of `scripts/release-version.ts`; static check that the `static` job runs it on its range.
 - Traces: PRD-S7, PRD-K3.
 
+**REL-10** For every pull request and push to `main`, over its own commits: when one of them would release (REL-02),
+the version of the release list (`site/src/release.ts`, `spec/site.md` section 10) MUST be the version that release
+would get, or the `static` job fails with both versions in its log. The release counts every shipped commit since the
+newest stable `v*` tag on the head's history, not only the range's, and computes the version by REL-02 with those
+tags taken as published; a missing release list is a finding.
+- Examples (the test builds each history in a scratch repository):
+
+  | Tags on the history | Commits | Release list | Result |
+  |---|---|---|---|
+  | `v0.1.0` | a `feat` in the range | `0.2.0` | pass |
+  | `v0.1.0` | a `feat` in the range | `0.1.0` | finding: the list is for 0.1.0, the release would be 0.2.0 |
+  | `v0.1.0` | a `fix` in the range | `0.1.1` | pass |
+  | `v0.1.0` | a `fix` in the range | `0.2.0` | finding |
+  | `v0.1.0` | a `feat` before the range, a `fix` in it | `0.2.0` | pass (one release holds both) |
+  | none | a `feat` in the range | `0.1.0` | pass |
+  | `v0.1.0` | a `docs` commit only in the range | `0.1.0`, or none | pass (no release, the list is not read) |
+  | `v0.1.0` | a `fix` in the range | none | finding |
+- Reason: PRD-S7's owner acceptance: the preview of a release shows its "New in this release" page, and PREV-02
+  refuses a tag whose version is not the list's; 0.2.0 was tagged with the list still at 0.1.0. Checking the change
+  that releases makes it bring its list. A stable tag whose release was declined counts as published here: a `feat`
+  after it asks for the next minor where the tag job gives the next patch (REL-02), and PREV-02 still refuses that
+  preview (stated limit; the GitHub releases are not read by the `static` job).
+- Layer: behaviour test of `scripts/release-version.ts`; the `static` job's step is REL-09's.
+- Traces: PRD-S7.
+
 ## Trace
 
 ### Statement -> PRD
@@ -627,6 +652,7 @@ range's base and its head, or the `static` job fails.
 | REL-07 | PRD-S7 |
 | REL-08 | PRD-S7 |
 | REL-09 | PRD-S7, PRD-K3 |
+| REL-10 | PRD-S7 |
 
 ### PRD must -> statements
 
@@ -634,6 +660,6 @@ range's base and its head, or the `static` job fails.
 |---|---|---|
 | PRD-S5 | SUP-01, SUP-02, SUP-03, SUP-04, SUP-05, SUP-06, SUP-07, SUP-08, SUP-09, SUP-10 | in part: "development dependencies locked, installs frozen" is SUP-05; the repository settings (secret scanning with push protection, Dependabot alerts and security updates, read-only default token, the required checks) are read by the owner into the release record |
 
-| PRD-S7 | REL-01, REL-02, REL-03, REL-04, REL-05, REL-06, REL-07, REL-08, REL-09 | in part: the trusted-publisher set-up, the rehearsal, the owner's preview and approval and the release record are the owner's steps |
+| PRD-S7 | REL-01, REL-02, REL-03, REL-04, REL-05, REL-06, REL-07, REL-08, REL-09, REL-10 | in part: the trusted-publisher set-up, the rehearsal, the owner's preview and approval and the release record are the owner's steps |
 
 PRD musts of the release path left to later parts: PRD-K3's version rules (REL-09 covers its release notes).
