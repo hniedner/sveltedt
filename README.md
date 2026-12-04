@@ -484,7 +484,7 @@ Browsers: Chrome and Edge 114 or later, Firefox 128 or later, Safari 17 or later
 Playwright's Chromium, Firefox and WebKit at the versions in the lockfile, in the stable Google Chrome and Microsoft
 Edge of CI's Linux runner, and in WebKit on a macOS runner. Real Safari is not run: Playwright cannot drive it, so
 WebKit stands for it. The floor versions themselves are covered only by a static check that flags some JavaScript APIs
-above them (eslint-plugin-compat), not by a test run in them.
+above them (eslint-plugin-compat), not by a test run in them; the stylesheet is not yet checked against them.
 
 ## What 0.1.0 does not do yet
 
@@ -511,8 +511,9 @@ Planned, in this order:
   WebKit, not that every WCAG 2.2 AA criterion is proved.
 - **Screen-reader runs** (PRD-A5, [#179]): 0.1.0 is verified by automated checks in Chromium, Firefox and WebKit;
   screen-reader runs are not yet done.
-- **The browser floor and real Safari** (PRD-E1, [#181]): the tests run in current browsers, not in Chrome and Edge
-  114, Firefox 128 or Safari 17, and in WebKit standing for Safari, which Playwright cannot drive.
+- **The browser floor and real Safari** (PRD-E1, [#181]): the tests run in the browsers' current versions, not in
+  Chrome and Edge 114, Firefox 128 or Safari 17; the stylesheet has no static check against that floor yet; WebKit
+  stands for Safari, which Playwright cannot drive.
 - **Styling hooks and variants** (PRD-T7, PRD-T8, PRD-T13, PRD-T14, PRD-T10; [#111], [#118]): a column's `class`,
   `align` and `headerClass`, `rowClass` and `cellClass`, `orderColumn`, and the striped, hover, bordered and compact
   variants. Until then the public classes of the [styling guide](docs/styling.md) are the hooks.
