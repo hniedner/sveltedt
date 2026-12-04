@@ -28,7 +28,8 @@ jobs:
         with:
           node-version-file: .node-version
           cache: pnpm
-      # REL-09: a commit of this change that would release needs docs/release-summary.md rewritten in this change
+      # REL-09: a commit of this change that would release needs docs/release-summary.md rewritten in this change;
+      # REL-10: and site/src/release.ts's version set to the version that release would get
       - name: Check the release summary of the range
         run: node scripts/release-version.ts --since "$GATE_BASE"
         env:
