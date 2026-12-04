@@ -1785,9 +1785,9 @@ statement "verified by automated checks in Chromium, Firefox and WebKit; screen-
    plural and number functions, and right-to-left, all in 1.0 (PRD-I1 to I3). No translations are bundled: a consumer
    can translate the one exported default-word map in a single pass with a language model, so shipping unreviewed
    translations would add maintenance and no value. The docs show that recipe (PRD-D2 lists every key).
-4. **Support promise?** ANSWERED (owner, 2026-11-17): security fixes for the latest minor and for the previous major
-   for 6 months after a new one; vulnerability reports acknowledged within 7 days; no other promise; issues before
-   pull requests. It is published in `SECURITY.md` with the first release (PRD-D5).
+4. **Support promise?** ANSWERED (owner, 2026-11-17; changed by the owner on 2026-12-03: "we use the same values as
+   for the datatables_backend project"): only the latest release on npm receives security fixes, as datatables-backend
+   promises for PyPI; no other promise; issues before pull requests. It is published in `SECURITY.md` (PRD-D5).
 5. **Publish the site as a public demo?** ANSWERED (owner, 2026-11-17): yes, ONE public site on the repo's GitHub
    Pages, deployed by CI from each release tag, holding the documentation and the examples gallery with live
    tables. It is modelled on the jQuery DataTables site, the owner's "greatest inspiration" (READ, datatables.net,

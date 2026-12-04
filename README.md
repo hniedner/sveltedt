@@ -618,8 +618,9 @@ one way, proved by keyboard in Chromium, Firefox and WebKit (`spec/site.md`, sec
 
 ## Contributing and security
 
-Contributions follow [CONTRIBUTING.md](CONTRIBUTING.md), which also sets up the checks (`pnpm gate`). Report a
-vulnerability privately as [SECURITY.md](SECURITY.md) says.
+Report a bug or ask for a feature in [the issue tracker](https://github.com/hniedner/sveltedt/issues). Contributions
+follow [CONTRIBUTING.md](CONTRIBUTING.md), which also sets up the checks (`pnpm gate`). Report a vulnerability
+privately as [SECURITY.md](SECURITY.md) says.
 
 ## Licence
 
