@@ -271,6 +271,22 @@ export interface DataTableProps<Row> {
   actions?: Snippet;
   /** The application's own panels: after the toolbar and before the status line, in every state. */
   panels?: Snippet;
+  /**
+   * Classes for a body row's `tr`, beside the table's own: a string, or undefined or null for none. Called again when
+   * the row is a new object or reactive state it reads changes; it must only read.
+   */
+  rowClass?:
+    ((context: { readonly row: Row }) => string | null | undefined) | null;
+  /**
+   * Classes for a body cell's `td`, after the column's `class`: a string, or undefined or null for none. `column` is
+   * the column definition given. Called again as `rowClass` is; it must only read.
+   */
+  cellClass?:
+    | ((context: {
+        readonly row: Row;
+        readonly column: DataTableColumn<Row>;
+      }) => string | null | undefined)
+    | null;
 }
 
 /**

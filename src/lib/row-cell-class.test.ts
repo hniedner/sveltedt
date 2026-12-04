@@ -1,0 +1,213 @@
+import { render, screen } from "@testing-library/svelte";
+import { describe, expect, it, vi } from "vitest";
+import { useConsoleErrors } from "../../test/console-spy.ts";
+import DataTable from "./DataTable.svelte";
+import type { DataTableColumn, DataTableProps } from "./types.ts";
+
+// Section 17 of spec/table.md, part B (the function hooks): r1 and r2, and the columns Name and Code
+interface Item {
+  id: string;
+  name: string;
+  code: string;
+}
+const r1: Item = { id: "r1", name: "Beta", code: "B-2" };
+const r2: Item = { id: "r2", name: "alpha", code: "A-1" };
+const rows: Item[] = [r1, r2];
+const name: DataTableColumn<Item> = {
+  id: "name",
+  label: "Name",
+  value: ({ row }) => row.name,
+};
+const code: DataTableColumn<Item> = {
+  id: "code",
+  label: "Code",
+  value: ({ row }) => row.code,
+};
+
+// The hooks are passed as unknown values, as a plain JavaScript caller may pass anything (cast: no type is asserted)
+type Hooks = { rowClass?: unknown; cellClass?: unknown };
+const mount = (
+  hooks: Hooks,
+  props: Partial<DataTableProps<Item>> = {},
+  columns: DataTableColumn<Item>[] = [name, code],
+) =>
+  render(DataTable<Item>, {
+    rows,
+    columns,
+    getRowId: ({ row }: { row: Item }) => row.id,
+    caption: "Orders",
+    regionLabel: "Orders table",
+    ...props,
+    ...(hooks as Partial<DataTableProps<Item>>),
+  });
+
+// The data rows' class token lists, and a column's data cells' token lists, read from the page by role
+const trs = (): string[][] =>
+  screen
+    .getAllByRole("row")
+    .slice(1)
+    .map((tr) => [...tr.classList]);
+const cells = (label: string): string[][] => {
+  const index = screen
+    .getAllByRole("columnheader")
+    .findIndex((th) => th.textContent?.trim() === label);
+  return screen
+    .getAllByRole("row")
+    .slice(1)
+    .map((tr) => [...(tr.querySelectorAll("td")[index]?.classList ?? [])]);
+};
+
+const errors = useConsoleErrors();
+
+// @spec("THEME-24")
+describe("THEME-24", () => {
+  it.each<[string, (context: { row: Item }) => string | undefined | null]>([
+    ["''", ({ row }) => (row.name === "Beta" ? "hot" : "")],
+    ["undefined", ({ row }) => (row.name === "Beta" ? "hot" : undefined)],
+    ["null", ({ row }) => (row.name === "Beta" ? "hot" : null)],
+  ])(
+    "a result of %s for r2: r1's tr holds hot and sdt-row, r2's sdt-row only, no alert",
+    (_row, rowClass) => {
+      mount({ rowClass });
+      expect(trs()).toEqual([["sdt-row", "hot"], ["sdt-row"]]);
+      expect(screen.queryByRole("alert")).toBeNull();
+    },
+  );
+  it("'x  y' lands as x and y on both rows, after sdt-row", () => {
+    mount({ rowClass: () => "x  y" });
+    expect(trs()).toEqual([
+      ["sdt-row", "x", "y"],
+      ["sdt-row", "x", "y"],
+    ]);
+  });
+  it("is called for each data row, each call with one object holding the row", () => {
+    const rowClass = vi.fn<(context: { row: Item }) => string>(() => "");
+    mount({ rowClass });
+    const calls = rowClass.mock.calls;
+    expect(calls.length).toBeGreaterThan(0);
+    for (const call of calls) expect(call).toHaveLength(1);
+    expect(new Set(calls.map(([{ row }]) => row.id))).toEqual(
+      new Set(["r1", "r2"]),
+    );
+  });
+  it("is not called with status ready and no rows", () => {
+    const rowClass = vi.fn(() => "");
+    mount({ rowClass }, { rows: [], status: "ready" });
+    expect(rowClass).not.toHaveBeenCalled();
+  });
+  it.each([undefined, null])("%s counts as not given", (rowClass) => {
+    mount({ rowClass });
+    expect(trs()).toEqual([["sdt-row"], ["sdt-row"]]);
+    expect(screen.queryByRole("alert")).toBeNull();
+  });
+});
+
+// @spec("THEME-28")
+describe("THEME-28", () => {
+  const low =
+    (empty: string | undefined) =>
+    ({ row, column }: { row: Item; column: DataTableColumn<Item> }) =>
+      column.id === "code" && row.code.startsWith("A") ? "low" : empty;
+  const numCode = { ...code, class: "num" };
+
+  it.each<[string, string | undefined]>([
+    ["''", ""],
+    ["undefined", undefined],
+  ])(
+    "result %s elsewhere: r2's Code cell holds num before low, the other cells no low, no alert",
+    (_row, empty) => {
+      mount({ cellClass: low(empty) }, {}, [name, numCode]);
+      expect(cells("Code")).toEqual([
+        ["sdt-cell", "num"],
+        ["sdt-cell", "num", "low"],
+      ]);
+      expect(cells("Name")).toEqual([["sdt-cell"], ["sdt-cell"]]);
+      expect(screen.queryByRole("alert")).toBeNull();
+    },
+  );
+  it("is called with one object holding one of the 4 pairs, each pair at least once", () => {
+    const cellClass = vi.fn<
+      (context: { row: Item; column: DataTableColumn<Item> }) => string
+    >(() => "");
+    mount({ cellClass }, {}, [name, numCode]);
+    const calls = cellClass.mock.calls;
+    for (const call of calls) expect(call).toHaveLength(1);
+    const pairs = calls.map(([{ row, column }]) => `${row.id}/${column.id}`);
+    expect(new Set(pairs)).toEqual(
+      new Set(["r1/name", "r1/code", "r2/name", "r2/code"]),
+    );
+  });
+  it("sees the column definition given, the same object", () => {
+    const seen: DataTableColumn<Item>[] = [];
+    mount(
+      {
+        cellClass: ({ column }: { column: DataTableColumn<Item> }) => {
+          seen.push(column);
+          return "";
+        },
+      },
+      {},
+      [name, numCode],
+    );
+    expect(seen.length).toBeGreaterThan(0);
+    for (const column of seen) expect([name, numCode]).toContain(column);
+  });
+  it.each([undefined, null])("%s counts as not given", (cellClass) => {
+    mount({ cellClass });
+    expect(cells("Code")).toEqual([["sdt-cell"], ["sdt-cell"]]);
+    expect(screen.queryByRole("alert")).toBeNull();
+  });
+});
+
+const FIXED = "This table cannot be shown.";
+const CLASS_INVALID = "SvelteDT: classInvalid: A class setting is not valid.";
+// A thrown error's message, which must reach neither the alert nor the console
+const BOOM = "boom-7f3a-secret";
+const forR1 =
+  (bad: () => string) =>
+  ({ row }: { row: Item }) =>
+    row.id === "r1" ? bad() : "";
+const throws = (): string => {
+  throw new Error(BOOM);
+};
+
+// @spec("THEME-56")
+describe("THEME-56", () => {
+  const allConsoleText = (): string =>
+    JSON.stringify(vi.mocked(console.error).mock.calls);
+  it.each<[string, Hooks]>([
+    ["rowClass 'hot' (not a function)", { rowClass: "hot" }],
+    ["cellClass 'hot' (not a function)", { cellClass: "hot" }],
+    ["rowClass returning 5 for r1", { rowClass: forR1(() => 5 as never) }],
+    [
+      "rowClass returning false for r1",
+      { rowClass: forR1(() => false as never) },
+    ],
+    ["rowClass throwing for r1", { rowClass: forR1(throws) }],
+    ["cellClass returning 5 for r1", { cellClass: forR1(() => 5 as never) }],
+    [
+      "cellClass returning false for r1",
+      { cellClass: forR1(() => false as never) },
+    ],
+    ["cellClass throwing for r1", { cellClass: forR1(throws) }],
+  ])(
+    "%s: only the fixed alert, no table, the classInvalid line, and no given value in either",
+    (_row, hooks) => {
+      const { container } = mount(hooks);
+      expect(
+        screen.getAllByRole("alert").map((alert) => alert.textContent),
+      ).toEqual([FIXED]);
+      expect(container.querySelector("table")).toBeNull();
+      expect(errors()).toEqual([CLASS_INVALID]);
+      for (const given of [BOOM, "Beta", "B-2", "alpha", "A-1", "hot"])
+        expect(allConsoleText()).not.toContain(given);
+    },
+  );
+  it("with a column align 'left' as well, the line names classInvalid", () => {
+    mount({ rowClass: "hot" }, {}, [
+      { ...name, align: "left" as unknown as "start" },
+      code,
+    ]);
+    expect(errors()).toEqual([CLASS_INVALID]);
+  });
+});

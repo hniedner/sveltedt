@@ -36,7 +36,7 @@ export function validateTable<Row>(
     | "search"
     | "searchDelay"
     | "maxLength"
-  > & { emptyOption: string },
+  > & { emptyOption: string; hookFault: () => boolean },
 ): TableFault | null {
   const { rows, columns, getRowId, caption, regionLabel, status } = input;
   // The sort faults come after every fault of RND-05's table (SORT-15), the filter faults after those (FILT-32)
@@ -93,17 +93,58 @@ const propFault = <Row>(
   sortFault(input.columns, input.sort, input.onsort) ??
   filterFault(input) ??
   searchFault(input) ??
-  classFault(input.columns);
+  classFault(input.columns, input.hookFault);
 
 const ALIGNS: readonly unknown[] = ["start", "center", "end"];
 // A setting given as undefined or null counts as not given (section 17 of the spec)
 const given = (value: unknown): boolean =>
   value !== undefined && value !== null;
 
-// THEME-31's faults. They stay after SORT-15's, FILT-32's and the search's; COL-25's, SEL-10's and CHILD-09's go before
-// this call (THEME-55), THEME-38's after it.
+// THEME-56: a class hook given that is not a function, or, for the rows a ready table shows, a call that throws or
+// returns anything but a text, undefined or null. A hook that writes state throws too (Svelte's state_unsafe_mutation,
+// since the caller runs this in a $derived)
+export function hooksInvalid<Row>(
+  input: Pick<
+    DataTableProps<Row>,
+    "rows" | "columns" | "status" | "rowClass" | "cellClass"
+  >,
+): boolean {
+  const hooks: unknown[] = [input.rowClass, input.cellClass];
+  if (hooks.some((hook) => given(hook) && typeof hook !== "function"))
+    return true;
+  return (
+    input.status === "ready" &&
+    isList(input.rows) &&
+    isList(input.columns) &&
+    resultsInvalid(input)
+  );
+}
+
+// A hook's call for a shown row or cell that throws or returns no class
+function resultsInvalid<Row>({
+  rows,
+  columns,
+  rowClass,
+  cellClass,
+}: Parameters<typeof hooksInvalid<Row>>[0]): boolean {
+  const notClass = (value: unknown): boolean =>
+    given(value) && typeof value !== "string";
+  try {
+    return rows.some(
+      (row) =>
+        notClass(rowClass?.({ row })) ||
+        columns.some((column) => notClass(cellClass?.({ row, column }))),
+    );
+  } catch {
+    return true;
+  }
+}
+
+// THEME-31's faults, with THEME-56's as classInvalid. They stay after SORT-15's, FILT-32's and the search's; COL-25's,
+// SEL-10's and CHILD-09's go before this call (THEME-55), THEME-38's after it.
 function classFault<Row>(
   columns: DataTableProps<Row>["columns"],
+  hookFault: () => boolean,
 ): TableFault | null {
   const notText = (value: unknown): boolean =>
     given(value) && typeof value !== "string";
@@ -113,7 +154,7 @@ function classFault<Row>(
       () =>
         columns.some(
           (column) => notText(column.class) || notText(column.headerClass),
-        ),
+        ) || hookFault(),
     ],
     [
       "alignInvalid",

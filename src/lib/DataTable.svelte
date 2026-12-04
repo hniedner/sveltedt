@@ -11,7 +11,7 @@ The data table. Its props are {@link DataTableProps}.
   import Toolbar from "./parts/Toolbar.svelte";
   import { nextOrder, sortState } from "./sort.js";
   import type { DataTableColumn, DataTableProps } from "./types.js";
-  import { validateTable } from "./validate.js";
+  import { hooksInvalid, validateTable } from "./validate.js";
   import { TableView } from "./view.svelte.js";
 
   const {
@@ -41,6 +41,8 @@ The data table. Its props are {@link DataTableProps}.
     heading,
     actions,
     panels,
+    rowClass,
+    cellClass,
   }: DataTableProps<Row> = $props();
   // The caption text and the hint (SORT-28) are one name: Svelte trims a bare space beside a tag, so it is a value
   const SPACE = " ";
@@ -79,6 +81,11 @@ The data table. Its props are {@link DataTableProps}.
   const words = $derived(mergeMessages(defaultMessages, messages));
   // null is no order (SORT-15)
   const order = $derived(sort ?? []);
+  // THEME-56 in its own derived: a change of state a hook reads runs the hooks again here, and the checks below only
+  // when the answer changes. The fault shows before the markup calls a hook, so a hook that throws never reaches it
+  const hookFault = $derived(
+    hooksInvalid({ rows, columns, status, rowClass, cellClass }),
+  );
   const fault = $derived(
     validateTable({
       rows,
@@ -97,6 +104,7 @@ The data table. Its props are {@link DataTableProps}.
       searchDelay,
       maxLength,
       emptyOption: words.emptyOption,
+      hookFault: () => hookFault,
     }),
   );
   // The cause of a fault goes to the developer (RND-17). `fault` is a derived code, so the effect runs again only when
@@ -271,12 +279,13 @@ The data table. Its props are {@link DataTableProps}.
             </tr>
           {:else if status === "ready"}
             {#each rows as row (getRowId({ row }))}
-              <tr class="sdt-row">
+              <tr class={["sdt-row", rowClass?.({ row })]}>
                 {#each columns as column (column.id)}
                   <td
                     class={[
                       "sdt-cell",
                       column.class,
+                      cellClass?.({ row, column }),
                       column.align === "center" && "sdt-center",
                       column.align === "end" && "sdt-end",
                     ]}
