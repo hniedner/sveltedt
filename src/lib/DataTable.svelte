@@ -41,6 +41,8 @@ The data table. Its props are {@link DataTableProps}.
     heading,
     actions,
     panels,
+    rowClass,
+    cellClass,
   }: DataTableProps<Row> = $props();
   // The caption text and the hint (SORT-28) are one name: Svelte trims a bare space beside a tag, so it is a value
   const SPACE = " ";
@@ -96,6 +98,8 @@ The data table. Its props are {@link DataTableProps}.
       search,
       searchDelay,
       maxLength,
+      rowClass,
+      cellClass,
       emptyOption: words.emptyOption,
     }),
   );
@@ -271,12 +275,13 @@ The data table. Its props are {@link DataTableProps}.
             </tr>
           {:else if status === "ready"}
             {#each rows as row (getRowId({ row }))}
-              <tr class="sdt-row">
+              <tr class={["sdt-row", rowClass?.({ row })]}>
                 {#each columns as column (column.id)}
                   <td
                     class={[
                       "sdt-cell",
                       column.class,
+                      cellClass?.({ row, column }),
                       column.align === "center" && "sdt-center",
                       column.align === "end" && "sdt-end",
                     ]}

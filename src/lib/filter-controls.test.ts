@@ -247,6 +247,17 @@ describe("FILT-30", () => {
       },
       1,
     ],
+    [
+      "Code sortable, onreset given, and a cellClass that throws (THEME-56)",
+      {
+        columns: [sortableCode],
+        onreset: vi.fn(),
+        cellClass: () => {
+          throw new Error("boom");
+        },
+      },
+      1,
+    ],
   ])(
     "with %s shows the button as often as the row says",
     (_row, props, shown) => {

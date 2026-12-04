@@ -340,6 +340,13 @@ A newer answer is on its way while the rows shown stay; default false.
 
 The table's caption, which names it.
 
+##### cellClass?
+
+> `optional` **cellClass?**: ((`context`) => `string` \| `null` \| `undefined`) \| `null`
+
+Classes for a body cell's `td`, after the column's `class`: a string, or undefined or null for none. `column` is
+the column definition given. Called, and held to the same rules, as `rowClass`.
+
 ##### columns
 
 > **columns**: readonly [`DataTableColumn`](#datatablecolumn)\<`Row`\>[]
@@ -517,6 +524,15 @@ The application's own panels: after the toolbar and before the status line, in e
 > **regionLabel**: `string`
 
 The name of the scrolling region that holds the table.
+
+##### rowClass?
+
+> `optional` **rowClass?**: ((`context`) => `string` \| `null` \| `undefined`) \| `null`
+
+Classes for a body row's `tr`, beside the table's own: a string, or undefined or null for none. Called again, and
+more than once per row, when the row is a new object or reactive state it reads changes; it must only read, and
+give the same answer for the same row and state. A result of another type, or a throw, shows the invalid-input
+alert.
 
 ##### rows
 
