@@ -483,8 +483,12 @@ later Svelte 5 (its peer range in `package.json`).
 Browsers: Chrome and Edge 114 or later, Firefox 128 or later, Safari 17 or later. The browser tests run in
 Playwright's Chromium, Firefox and WebKit at the versions in the lockfile, in the stable Google Chrome and Microsoft
 Edge of CI's Linux runner, and in WebKit on a macOS runner. Real Safari is not run: Playwright cannot drive it, so
-WebKit stands for it. The floor versions themselves are covered only by a static check that flags some JavaScript APIs
-above them (eslint-plugin-compat), not by a test run in them; the stylesheet is not yet checked against them.
+WebKit stands for it. The floor versions themselves are covered only by static checks, not by a test run in them: one
+flags some JavaScript APIs above them (eslint-plugin-compat); the other flags CSS nesting in the stylesheet, and CSS
+features newer than Baseline 2022 (the `use-baseline` rule of `@eslint/css`) except inside an `@supports` block whose
+condition has no `not` (each rule in such a block names a real-browser statement). It reads only a declaration's
+top-level value, so a feature inside `calc()`, `min()` or a `var()` fallback, or among an at-rule's descriptors, is not
+seen, nor is a feature the rule's data does not list.
 
 ## What 0.1.0 does not do yet
 
@@ -512,8 +516,8 @@ Planned, in this order:
 - **Screen-reader runs** (PRD-A5, [#179]): 0.1.0 is verified by automated checks in Chromium, Firefox and WebKit;
   screen-reader runs are not yet done.
 - **The browser floor and real Safari** (PRD-E1, [#181]): the tests run in the browsers' current versions, not in
-  Chrome and Edge 114, Firefox 128 or Safari 17; the stylesheet has no static check against that floor yet; WebKit
-  stands for Safari, which Playwright cannot drive.
+  Chrome and Edge 114, Firefox 128 or Safari 17; those floor versions are covered only in part, by static checks of
+  the JavaScript APIs and the stylesheet; WebKit stands for Safari, which Playwright cannot drive.
 - **Styling variants, and the sort mark at an aligned edge** (PRD-T13, PRD-T10, PRD-T14 in part; [#118], [#400]):
   `orderColumn`, the striped, hover, bordered and compact variants, and the sort mark at the edge a column's `align`
   names. Until then the public classes and the class hooks of the [styling guide](docs/styling.md) style the table.
