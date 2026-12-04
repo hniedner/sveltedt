@@ -22,8 +22,8 @@ independent project, not affiliated with or endorsed by DataTables.
 Nothing usable is published yet (0.0.0 only holds the name): these steps work once 0.1.0 is on npm. The package is `@coding_doc/sveltedt` (npm refused the
 bare name `sveltedt` as too similar to an existing package); if npm grants the bare name later, the package moves there
 and `@coding_doc/sveltedt` is deprecated with a pointer to it. Every block below that is a file of the
-[consumer project](consumer/), a SvelteKit app the tests install the packed package into and run in Chromium, Firefox
-and WebKit, is checked to equal that file, so the code runs as shown.
+[consumer project](consumer/), two SvelteKit apps (one without Tailwind, one with Tailwind 4) the tests install the
+packed package into and run in Chromium, Firefox and WebKit, is checked to equal that file, so the code runs as shown.
 
 Add the package to a SvelteKit app (SvelteKit bundles development dependencies into the app's server build):
 
@@ -31,15 +31,23 @@ Add the package to a SvelteKit app (SvelteKit bundles development dependencies i
 pnpm add -D @coding_doc/sveltedt
 ```
 
-Import the stylesheet once. In an application without Tailwind, import it in the root layout:
+Import the stylesheet once. In an application without Tailwind, import it in the root layout,
+`src/routes/+layout.svelte`:
 
-```js
-import "@coding_doc/sveltedt/styles.css";
+<!-- quick start: consumer/plain/src/routes/+layout.svelte -->
+
+```svelte
+<script lang="ts">
+  import type { Snippet } from "svelte";
+  import "@coding_doc/sveltedt/styles.css";
+
+  let { children }: { children: Snippet } = $props();
+</script>
+
+{@render children()}
 ```
 
-The consumer project has no app without Tailwind yet, so no test runs that line; it was checked by hand at the 0.1.0
-rehearsal ([#166](https://github.com/hniedner/sveltedt/issues/166)). In a Tailwind 4 application, import
-it into the components layer of the main CSS file, `src/app.css`, after Tailwind:
+In a Tailwind 4 application, import it into the components layer of the main CSS file, `src/app.css`, after Tailwind:
 
 <!-- quick start: consumer/src/app.css -->
 
@@ -482,8 +490,6 @@ Planned, in this order:
 
 - **A local data source** (PRD-B21, [#133]), in 0.2: sorting, filtering and paging rows the browser already holds.
   Until then the server, or the application's own code, sorts, filters and pages.
-- **The import line for an application without Tailwind** is not yet run by a consumer app in CI ([#342], 0.2); it is to
-  be checked by hand at the rehearsal prerelease ([#166]).
 - **Columns** (PRD-B10, PRD-B11, PRD-B12, PRD-A7; [#89] to [#92]): the column chooser, hiding, reordering and
   resizing, each with a way that needs no drag. They come as one group after the local data source.
 - **Row selection and child rows** (PRD-B13, PRD-B27; [#95], [#97], [#98]): the group after columns.
@@ -501,8 +507,8 @@ Planned, in this order:
 - **Styling hooks and variants** (PRD-T7, PRD-T8, PRD-T13, PRD-T14, PRD-T10; [#111], [#118]): a column's `class`,
   `align` and `headerClass`, `rowClass` and `cellClass`, `orderColumn`, and the striped, hover, bordered and compact
   variants. Until then the public classes of the [styling guide](docs/styling.md) are the hooks.
-- **A Bootstrap 5.3 consumer app** (PRD-W8, [#343]): the packed package is run in a Tailwind 4 SvelteKit app, not yet
-  in a Bootstrap page.
+- **A Bootstrap 5.3 consumer app** (PRD-W8, [#343]): the packed package is run in a SvelteKit app without Tailwind and
+  in a Tailwind 4 one, not yet in a Bootstrap page.
 - **The test site's page with every feature** (PRD-W6, [#172]) and its check that the site imports SvelteDT only
   through the package's exports (PRD-W1): the page needs the features above, and the import check is not yet built.
 - **Speed, size and memory budgets** (PRD-P1, PRD-P3, PRD-P4, PRD-P5, PRD-P6, and the 50,000-row dataset they run on,
@@ -545,7 +551,6 @@ Not planned (owner's decisions; each may follow if adopters ask):
 [#118]: https://github.com/hniedner/sveltedt/issues/118
 [#120]: https://github.com/hniedner/sveltedt/issues/120
 [#133]: https://github.com/hniedner/sveltedt/issues/133
-[#166]: https://github.com/hniedner/sveltedt/issues/166
 [#172]: https://github.com/hniedner/sveltedt/issues/172
 [#173]: https://github.com/hniedner/sveltedt/issues/173
 [#179]: https://github.com/hniedner/sveltedt/issues/179
@@ -554,7 +559,6 @@ Not planned (owner's decisions; each may follow if adopters ask):
 [#250]: https://github.com/hniedner/sveltedt/issues/250
 [#252]: https://github.com/hniedner/sveltedt/issues/252
 [#309]: https://github.com/hniedner/sveltedt/issues/309
-[#342]: https://github.com/hniedner/sveltedt/issues/342
 [#343]: https://github.com/hniedner/sveltedt/issues/343
 
 ## See it running
