@@ -92,8 +92,10 @@ export interface State extends Record<MemberKey, App> {
   client: { files: Map<string, string> } & FaultTexts;
   /** CON-27's control: the .css files of the Tailwind 4 app's production client build, which must show both marks. */
   tailwindCss: Map<string, string>;
+  /** CON-42: the version of bootstrap that the copy's Bootstrap app installed ("" when it holds none). */
+  bootstrapVersion: string;
 }
-/** What the checks read of one member app, the copy's folder named by its key (the plain app: CON-20 to CON-27). */
+/** What the checks read of one member app, the copy's folder named by its key (its ids in MEMBER_BY_KEY). */
 export interface App {
   /** The checkout's consumer/<key>/package.json before and after the test. */
   manifest: { before: string; after: string };
@@ -113,7 +115,7 @@ export type Canary = Row<State>;
  * A member app of the consumer's workspace (PRD-W8), checked as the Tailwind 4 app is: its key (its folder under
  * consumer/ and its part of the state), the word that names it in findings, and the ids of its statements.
  */
-type MemberKey = "plain";
+type MemberKey = "plain" | "bootstrap";
 export interface Member {
   key: MemberKey;
   label: string;
@@ -141,6 +143,19 @@ const MEMBER_BY_KEY: Record<MemberKey, Omit<Member, "key">> = {
       types: "CON-25",
       peers: "CON-26",
       css: "CON-27",
+    },
+  },
+  bootstrap: {
+    label: "Bootstrap",
+    ids: {
+      install: "CON-31",
+      list: "CON-32",
+      style: "CON-33",
+      policy: "CON-34",
+      listener: "CON-35",
+      types: "CON-36",
+      peers: "CON-37",
+      css: "CON-38",
     },
   },
 };
@@ -217,7 +232,7 @@ function install(s: State): Finding[] {
   return found.map((message) => ({ id: "CON-01", message }));
 }
 
-/** CON-20 for the plain app: a member's committed manifest names not the package and is unchanged; its install is the
+/** CON-20 or CON-31: a member's committed manifest names not the package and is unchanged; its install is the
  * tarball's. */
 function memberInstall(s: State, m: Member): Finding[] {
   const { manifest, real, files } = s[m.key];
@@ -380,7 +395,7 @@ function listenerFirst(
   return found.map((message) => ({ id, message }));
 }
 
-/** CON-11 or CON-26: no issue of `pnpm peers check` names the package; an issue naming only others is not the statement's. */
+/** CON-11, CON-26 or CON-37: no issue of `pnpm peers check` names the package; an issue naming only others is not the statement's. */
 function peers(p: State["peers"], id: string): Finding[] {
   const { status, text } = p.real;
   if (status === 0 || !text.includes(NAME)) return [];
@@ -509,7 +524,7 @@ function production(s: State): Finding[] {
 // CON-27: Tailwind 4's output opens its theme layer with the first and names its own properties with the second
 const TAILWIND = ["@layer theme", "--tw-"];
 
-/** CON-27 for the plain app: no .css file of a member's production client build holds Tailwind's output. */
+/** CON-27 or CON-38: no .css file of a member's production client build holds Tailwind's output. */
 const noTailwind = (s: State, m: Member): Finding[] =>
   [...s[m.key].css].flatMap(([path, body]) =>
     TAILWIND.filter((mark) => body.includes(mark)).map((mark) => ({
@@ -517,6 +532,45 @@ const noTailwind = (s: State, m: Member): Finding[] =>
       message: `${path} holds Tailwind's output (${mark})`,
     })),
   );
+
+/** CON-42: the Bootstrap app runs Bootstrap 5.3, the host PRD-T11 names, whatever an update of its pin brings. */
+const bootstrapVersion = (s: State): Finding[] =>
+  /^5\.3\.\d+$/.test(s.bootstrapVersion)
+    ? []
+    : [
+        {
+          id: "CON-42",
+          message: `the Bootstrap app installs bootstrap ${s.bootstrapVersion}, not a 5.3 release (PRD-T11)`,
+        },
+      ];
+
+// CON-43: a mark of each source the Bootstrap app's root layout imports, in its order (PRD-D9): Bootstrap 5.3's compiled
+// CSS, the package's stylesheet, the app's own rule. Vite bundles the three into one file and keeps their order.
+const LOAD_ORDER = ["--bs-blue:#0d6efd", ".sdt-", ".app td"];
+
+/** CON-43: the Bootstrap app's served list page links a stylesheet of its own build holding the three, unlayered. */
+function bootstrapOrder(s: State): Finding[] {
+  const { http, css } = s.bootstrap;
+  const ordered = (body: string): boolean => {
+    const at = LOAD_ORDER.map((mark) => body.indexOf(mark));
+    return (
+      !body.includes("@layer") &&
+      at.every((i, n) => i >= 0 && (n === 0 || i > (at[n - 1] ?? i)))
+    );
+  };
+  const linked = elements(http.home.html, "link")
+    .filter((l) => attr(l, "rel") === "stylesheet")
+    .map((l) => css.get((attr(l, "href") ?? "").replace(/^\.?\//, "")));
+  return linked.some((body) => body !== undefined && ordered(body))
+    ? []
+    : [
+        {
+          id: "CON-43",
+          message:
+            "the Bootstrap app's list page links no stylesheet of its build that holds Bootstrap's rules, then the package's, then its own, unlayered",
+        },
+      ];
+}
 
 /** A member's statements, as the Tailwind 4 app's earlier ones read, in the spec's order. */
 function memberFindings(s: State, m: Member): Finding[] {
@@ -546,6 +600,8 @@ export function analyse(s: State): Finding[] {
     ...production(s),
     ...floor(s),
     ...MEMBERS.flatMap((m) => memberFindings(s, m)),
+    ...bootstrapVersion(s),
+    ...bootstrapOrder(s),
   ];
 }
 
@@ -756,9 +812,38 @@ export const CANARIES: Canary[] = [
     found: true,
   },
   ...MEMBERS.flatMap(memberCanaries),
+  {
+    id: "CON-42",
+    row: "bootstrap 6.0.0 installed in the Bootstrap app",
+    plant: (s) => ({ ...s, bootstrapVersion: "6.0.0" }),
+    found: true,
+  },
+  {
+    id: "CON-43",
+    row: "the Bootstrap app's linked stylesheet wrapped in an @layer",
+    plant: (s) => ({
+      ...s,
+      bootstrap: {
+        ...s.bootstrap,
+        css: new Map(
+          [...s.bootstrap.css].map(([path, body]) => [
+            path,
+            `@layer x{${body}}`,
+          ]),
+        ),
+      },
+    }),
+    found: true,
+  },
+  {
+    id: "CON-43",
+    row: "the plain app's list page served in the Bootstrap app's place",
+    plant: (s) => ({ ...s, bootstrap: { ...s.bootstrap, http: s.plain.http } }),
+    found: true,
+  },
 ];
 
-/** One canary row per member statement read from files or HTTP (the plain app: CON-20 to CON-27), each planted in the
+/** One canary row per member statement read from files or HTTP (CON-20 to CON-27, CON-31 to CON-38), each planted in the
  * member's part. */
 function memberCanaries(m: Member): Canary[] {
   const row = (
@@ -987,6 +1072,13 @@ async function serve(
   }
 }
 
+/** The planted tarball's raised peer range was reported: the check failed, naming the package and that range (a
+ * failure for another package's peer, or another range, would let a check that never saw it pass as having seen it). */
+const plantedSeen = (p: State["peers"]): boolean =>
+  p.planted.status !== 0 &&
+  p.planted.text.includes(NAME) &&
+  p.planted.text.includes(RAISED);
+
 /** Why a member's part cannot be checked, or undefined: the guards the Tailwind 4 app's part has, and its CSS. */
 function memberUnread(s: State, m: Member): string | undefined {
   const p = s[m.key];
@@ -995,7 +1087,7 @@ function memberUnread(s: State, m: Member): string | undefined {
     return `${app}'s /no-such-page answered ${p.http.missing.status}`;
   if (!p.types.real.files || !p.types.planted.files)
     return `the type check read no file of ${app}`;
-  if (p.peers.planted.status === 0)
+  if (!plantedSeen(p.peers))
     return `pnpm peers check did not report the planted peer range in ${app}`;
   if (!p.css.size) return `${app}'s client build holds no .css file`;
   return undefined;
@@ -1017,7 +1109,7 @@ function marksUnseen(s: State): string | undefined {
 export function verdict(s: State): Result {
   if (s.http.missing.status !== 404)
     return result(CANNOT, `/no-such-page answered ${s.http.missing.status}`);
-  if (s.peers.planted.status === 0)
+  if (!plantedSeen(s.peers))
     return result(
       CANNOT,
       "pnpm peers check did not report the planted peer range",
@@ -1036,6 +1128,11 @@ export function verdict(s: State): Result {
     const why = memberUnread(s, m);
     if (why) return result(CANNOT, why);
   }
+  if (!s.bootstrapVersion)
+    return result(
+      CANNOT,
+      "the copy's Bootstrap app holds no installed bootstrap",
+    );
   const marks = marksUnseen(s);
   if (marks) return result(CANNOT, marks);
   const findings = analyse(s);
@@ -1177,6 +1274,7 @@ function typeReports(app: string, id: string): State["types"] | Result {
 export const PROJECTS = {
   tailwind: "sveltedt-consumer",
   plain: "sveltedt-consumer-plain",
+  bootstrap: "sveltedt-consumer-bootstrap",
 } as const;
 
 /** The peer report of one project of the workspace at `copy`, the check run for it alone, or undefined without one. */
@@ -1189,7 +1287,7 @@ export const peerReport = (
   );
 
 /**
- * CON-11's or CON-26's two peer reports for one project of the copy's workspace: with the real tarball, then with `tgz`
+ * CON-11's, CON-26's or CON-37's two peer reports for one project of the copy's workspace: with the real tarball, then with `tgz`
  * (a raised peer range) added in its folder `app`.
  */
 function peerReports(
@@ -1212,7 +1310,10 @@ function peerReports(
   return { real, planted };
 }
 
-/** The tarball with its peer range for svelte raised to ^6.0.0 (CON-11's and CON-26's planted row). */
+// CON-11's planted peer range for svelte, above any Svelte 5 the consumer installs
+const RAISED = "^6.0.0";
+
+/** The tarball with its peer range for svelte raised to ^6.0.0 (CON-11's, CON-26's and CON-37's planted row). */
 function raisedPeer(
   made: Prepared["made"],
   manifest: { peerDependencies?: Record<string, string> },
@@ -1220,7 +1321,7 @@ function raisedPeer(
 ): string {
   const raised = {
     ...manifest,
-    peerDependencies: { ...manifest.peerDependencies, svelte: "^6.0.0" },
+    peerDependencies: { ...manifest.peerDependencies, svelte: RAISED },
   };
   return planted(
     new Map(made.contents).set(
@@ -1230,6 +1331,16 @@ function raisedPeer(
     dir,
     "peer6",
   );
+}
+
+/** The version of the package `name` installed in the app folder `app`, or "" when it holds none. */
+export function installedVersion(app: string, name: string): string {
+  const manifest = join(app, "node_modules", name, "package.json");
+  if (!existsSync(manifest)) return "";
+  const { version } = JSON.parse(readFileSync(manifest, "utf8")) as {
+    version?: unknown;
+  };
+  return typeof version === "string" ? version : "";
 }
 
 /** A member's committed manifest in the checkout, consumer/<key>/package.json. */
@@ -1325,6 +1436,7 @@ export async function check(root: string): Promise<Result> {
         ),
       },
       tailwindCss: clientFiles(join(copy, "build", "client"), ".css"),
+      bootstrapVersion: installedVersion(join(copy, "bootstrap"), "bootstrap"),
       ...apps,
     });
   } finally {
