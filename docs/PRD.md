@@ -71,6 +71,8 @@
   Amended by the owner on 2026-12-04 (his choice "Ship 0.2.0 now"): 0.2.0, released that day, carries a column's
   `class`, `headerClass` and `align` (PRD-T14 in part); the local data source (PRD-B21) moves from 0.2 to 0.3 (section
   6.1's order of minors).
+  Amended by the owner on 2026-12-04 at about 11:25 PST (his choice "WebKit on macOS (Recommended)"): PRD-E1's Safari
+  proof is Playwright's WebKit on a macOS runner, since Playwright cannot drive real Safari (#181).
   Order: PRD (approved) -> spec -> plan -> tests -> code. Order of work (owner): first perfect SvelteDT with its test
   site, only then move on; the first app starts on 1.0.
 - **Date:** 2026-11-17.
@@ -1253,8 +1255,9 @@ given row is present (PRD-P1); 250 or fewer new rows show at once; a page render
 
 Support: Chrome and Edge 114+, Firefox 128+, Safari 17+. CI tests Playwright's Chromium, Firefox and WebKit pinned by
 the lockfile, versions recorded per release; CI also runs the browser specs in the branded Chrome and Edge channels
-(#181), and in real Safari if #180 shows it can be driven; otherwise WebKit stands for Safari and the support statement
-says so; `eslint-plugin-compat` with that floor flags JavaScript APIs above it. The stylesheet uses no CSS nesting and
+and in WebKit on a macOS runner (#181), the versions recorded per run; WebKit stands for Safari, which Playwright
+cannot drive, and the support statement says so; `eslint-plugin-compat` with that floor flags JavaScript APIs above
+it. The stylesheet uses no CSS nesting and
 no feature above the floor, except inside an `@supports` block whose behaviour below it is stated and tested in a real
 browser (owner, 2026-12-03, for the filter dialog's placement by anchor positioning), checked statically; a canary file
 using a feature above the floor outside `@supports` and a nested rule must turn the check red (the tool is chosen at

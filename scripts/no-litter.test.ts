@@ -66,6 +66,13 @@ test("the shared caches of Node and Playwright are not litter", () => {
   assert.equal(r.code, 0, r.out);
   assert.deepEqual(r.left, []);
 });
+test("the files the branded browsers write on Linux are not litter; a name like them is", () => {
+  const r = wrap('touch "$TMPDIR/cv_debug.log" "$TMPDIR/.ses"');
+  assert.equal(r.code, 0, r.out);
+  assert.deepEqual(r.left, []);
+  const other = wrap('touch "$TMPDIR/cv_debug.log.1" "$TMPDIR/.session"');
+  assert.match(other.out, /^FINDING litter: 2 temp entr\(ies\) left by sh$/m);
+});
 test("a command killed by a signal or that cannot start never passes", () => {
   const killed = wrap("kill -TERM $$");
   assert.equal(killed.code, 1, killed.out);
