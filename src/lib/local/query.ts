@@ -1,7 +1,7 @@
 // The local data source's query function (PRD-B21, spec/local.md): rows the application holds in, one page out. Pure
 // and free of module state, so a server shares nothing between requests. One file whose relative imports are
 // type-only, so a plain Node process loads it from source (LOCAL-07).
-import type { DataTableQuery } from "../types.ts";
+import type { DataTableFilterState, DataTableQuery } from "../types.ts";
 
 /** How the local data source reads one column, by the column's id in the column map. Every field is optional. */
 export interface LocalColumn<Row> {
@@ -21,9 +21,15 @@ export interface LocalColumn<Row> {
   readonly type?: "string" | "number" | "date";
   /** The value to sort by, in place of `value`; filters and the search still read `value`. Read as `value` is. */
   readonly sortValue?: (context: { readonly row: Row }) => unknown;
-  /** The text that the column's filter and the global search match, in place of the value's text. */
+  /**
+   * The text that the column's filters and the global search match, in place of the value's text; `''` for a row
+   * with no value, which the categorical filter's option for no value keeps. Without it, a string is its own text; a
+   * number, bigint or boolean is `String(value)`; a `Date` is `String(date)`, which depends on the host's time zone,
+   * so a server and a browser in different zones can match different rows; `''`, null, undefined, NaN and an invalid
+   * date are empty; a value of any other kind makes a filter or search that reads the column throw.
+   */
   readonly filterValue?: (context: { readonly row: Row }) => string;
-  /** Whether the global search reads this column; default true. */
+  /** Whether the global search reads this column; default true. The column's own filter reads it either way. */
   readonly searchable?: boolean;
 }
 
@@ -89,7 +95,9 @@ const ENTRY_FIELDS: readonly (readonly [
 ])[] = [
   ["value", isFunction, "a function"],
   ["sortValue", isFunction, "a function"],
+  ["filterValue", isFunction, "a function"],
   ["type", (value) => TYPES.includes(value), "'string', 'number' or 'date'"],
+  ["searchable", (value) => typeof value === "boolean", "true or false"],
 ];
 
 function checkEntry(id: string, entry: unknown): void {
@@ -309,13 +317,39 @@ const property = (row: object, id: string): unknown =>
     ? (row as Readonly<Record<string, unknown>>)[id]
     : undefined;
 
-// The value a column sorts by (LOCAL-18): sortValue, else value, else the row's property of the id
-function sortAccessor<Row>(
+type Callback<Row> = (context: { readonly row: Row }) => unknown;
+type Accessor<Row> = (row: Row, index: number) => unknown;
+
+// The application's function called for one row; what it throws becomes the cause of an Error that names the column,
+// the field and the row, never the thrown message, which may hold a row value (LOCAL-28, PRD-S4)
+function callFor<Row>(
+  id: string,
+  field: string,
+  read: Callback<Row>,
+): Accessor<Row> {
+  return (row, index) => {
+    try {
+      return read({ row });
+    } catch (cause) {
+      throw new Error(
+        `The ${field} of the column id ${JSON.stringify(id)} threw at row ${index}.`,
+        { cause },
+      );
+    }
+  };
+}
+
+// The value a column reads by the first of the fields its entry gives, else the row's property of the id: sortValue
+// or value for the order (LOCAL-18), value for the filters and the search (LOCAL-24)
+function accessor<Row>(
   id: string,
   entry: LocalColumn<Row>,
-): (row: Row) => unknown {
-  const read = entry.sortValue ?? entry.value;
-  return read ? (row) => read({ row }) : (row) => property(row as object, id);
+  fields: readonly ("sortValue" | "value")[],
+): Accessor<Row> {
+  const field = fields.find((name) => entry[name] !== undefined);
+  return field === undefined
+    ? (row) => property(row as object, id)
+    : callFor(id, field, entry[field] as Callback<Row>);
 }
 
 // One key per row, or a refusal naming the column, the kind and the first row holding it (LOCAL-10, PRD-S4)
@@ -324,10 +358,10 @@ function sortKeys<Row>(
   id: string,
   entry: LocalColumn<Row>,
 ): Key[] {
-  const value = sortAccessor(id, entry);
+  const value = accessor(id, entry, ["sortValue", "value"]);
   const reader = entry.type === undefined ? ownKey : READERS[entry.type];
   return rows.map((row, index) => {
-    const held = value(row);
+    const held = value(row, index);
     const key = isEmpty(held) ? EMPTY_KEY : reader(held);
     if (key === undefined)
       refuse(
@@ -370,6 +404,221 @@ function sortedPositions(
   return Array.from({ length: count }, (_, index) => index).sort(compare);
 }
 
+// ---- The smart search. escapeRegex, diacritics and the word rules of parseSearch are adapted from DataTables 3.1.5
+// (dataTables.mjs: reRegexCharacters and escapeRegex, _normalize, filterCreateSearch's smart branch, _filterString),
+// MIT License, Copyright SpryMedia Limited and other contributors (full text in NOTICE). Adapted: each word is
+// matched within one cell rather than over the cells joined (LOCAL-23); line breaks, U+2028 and U+2029 are spaces
+// (DEP-18); the dotless i is i (DEP-21); no HTML entities are decoded.
+
+// DataTables' escape set: / . * + ? | ( ) [ ] { } \ $ ^ -
+const escapeRegex = (text: string): string =>
+  text.replace(/[/.*+?|()[\]{}\\$^-]/g, "\\$&");
+
+// Decomposed, without its combining marks when decomposing changed the text's length (DataTables' _normalize)
+function diacritics(text: string): string {
+  const decomposed = text.normalize("NFD");
+  return decomposed.length === text.length
+    ? decomposed
+    : decomposed.replace(/[\u0300-\u036f]/g, "");
+}
+
+// The text as the search reads it, in a cell and in the search text alike (LOCAL-20 to LOCAL-22); İ loses its dot
+// to diacritics
+const fold = (text: string): string =>
+  diacritics(text.replace(/\r\n|[\r\n\u2028\u2029]/g, " ")).replace(
+    /\u0131/g,
+    "i",
+  );
+
+// Words that must occur, and words that must not, as case-insensitive patterns of escaped text
+interface Words {
+  readonly include: readonly RegExp[];
+  readonly exclude: readonly RegExp[];
+}
+const pattern = (escaped: string): RegExp => new RegExp(escaped, "i");
+
+// A word in straight or curly double quotes is a phrase; a quote that closes nothing stays
+const PHRASES: Readonly<Record<string, RegExp>> = {
+  '"': /^"(.*)"$/,
+  "\u201C": /^\u201C(.*)\u201D$/,
+};
+const unquote = (word: string): string =>
+  (Object.hasOwn(PHRASES, word.charAt(0))
+    ? PHRASES[word.charAt(0)].exec(word)?.[1]
+    : undefined) ?? word;
+
+// One part of the search text: a `!` word excludes only when longer than one character once escaped, and keeps its
+// inner quotes; another word drops them; an empty word is none
+function wordOf(part: string): {
+  readonly exclude: boolean;
+  readonly word: string;
+} {
+  const exclude = part.charAt(0) === "!";
+  const word = unquote(exclude ? part.substring(1) : part);
+  if (exclude) return { exclude, word: word.length > 1 ? word : "" };
+  return { exclude, word: word.replace(/"/g, "") };
+}
+
+// The words of a search text, split at spaces, a quoted phrase one word (LOCAL-20)
+function parseSearch(text: string): Words {
+  const words = (
+    escapeRegex(fold(text)).match(/!?["\u201C][^"\u201D]+["\u201D]|[^ ]+/g) ??
+    []
+  )
+    .map(wordOf)
+    .filter(({ word }) => word !== "");
+  const of = (exclude: boolean) =>
+    words
+      .filter((word) => word.exclude === exclude)
+      .map(({ word }) => pattern(word));
+  return { include: of(false), exclude: of(true) };
+}
+
+const applies = (words: Words): boolean =>
+  words.include.length + words.exclude.length > 0;
+
+// Whether the cells hold every word and none excluded, each word within one cell (LOCAL-20, LOCAL-23)
+const holds = (words: Words, cells: readonly string[]): boolean =>
+  words.include.every((word) => cells.some((cell) => word.test(cell))) &&
+  !words.exclude.some((word) => cells.some((cell) => word.test(cell)));
+
+// ---- The search text of a column (LOCAL-24)
+const TEXT_KINDS: readonly string[] = ["string", "number", "bigint", "boolean"];
+// A value's text, or undefined for a kind that has none
+const valueText = (value: unknown): string | undefined =>
+  isEmpty(value)
+    ? ""
+    : value instanceof Date || TEXT_KINDS.includes(typeof value)
+      ? String(value)
+      : undefined;
+
+// Each row's text from the entry's filterValue, which must return a text
+function filterTexts<Row>(
+  rows: readonly Row[],
+  id: string,
+  read: Callback<Row>,
+): string[] {
+  const call = callFor(id, "filterValue", read);
+  return rows.map((row, index) => {
+    const text = call(row, index);
+    if (typeof text !== "string")
+      refuse(
+        `The filterValue of the column id ${JSON.stringify(id)} returned a value of kind ${typeof text} (row ${index}); ` +
+          "it must return a text.",
+      );
+    return text as string;
+  });
+}
+
+// Each row's folded search text of the column, or a refusal naming the column, the kind and the first row holding
+// one with no text, and the remedy (PRD-S4)
+function searchTexts<Row>(
+  rows: readonly Row[],
+  id: string,
+  entry: LocalColumn<Row>,
+  remedy: string,
+): string[] {
+  if (entry.filterValue !== undefined)
+    return filterTexts(rows, id, entry.filterValue).map(fold);
+  const value = accessor(id, entry, ["value"]);
+  return rows.map((row, index) => {
+    const held = value(row, index);
+    const text = valueText(held);
+    if (text === undefined)
+      refuse(
+        `The column id ${JSON.stringify(id)} cannot search a value of kind ${typeof held} (row ${index}); give its ` +
+          `entry a filterValue that returns its text${remedy}.`,
+      );
+    return fold(text as string);
+  });
+}
+
+// ---- The filters and the search: a test per row for each that applies (LOCAL-23)
+type RowTest = (index: number) => boolean;
+type Columns<Row> = Readonly<Record<string, LocalColumn<Row>>>;
+
+const FILTER_SHAPES: Readonly<
+  Record<string, readonly [string, (value: unknown) => boolean]>
+> = {
+  text: ["text", (value) => typeof value === "string"],
+  categorical: [
+    "selected",
+    (value) =>
+      Array.isArray(value) && value.every((item) => typeof item === "string"),
+  ],
+};
+
+const isFilterState = (state: unknown): boolean => {
+  const shape =
+    isRecord(state) && Object.hasOwn(FILTER_SHAPES, state.kind as string)
+      ? FILTER_SHAPES[state.kind as string]
+      : undefined;
+  return shape !== undefined && shape[1]((state as never)[shape[0]]);
+};
+
+// A refusal of a filter state that is neither shape (LOCAL-27)
+function checkFilters(filters: Readonly<Record<string, unknown>>): void {
+  const id = Object.keys(filters).find((key) => !isFilterState(filters[key]));
+  if (id !== undefined)
+    refuse(
+      `The filter of the column id ${JSON.stringify(id)} must be { kind: 'text', text } with a text, or ` +
+        "{ kind: 'categorical', selected } with a list of texts.",
+    );
+}
+
+// A column filter's test, or none when it does not apply: a text without a word, an empty selection (LOCAL-26)
+function filterTest<Row>(
+  rows: readonly Row[],
+  id: string,
+  entry: LocalColumn<Row>,
+  state: DataTableFilterState,
+): RowTest | undefined {
+  if (state.kind === "text") {
+    const words = parseSearch(state.text);
+    if (!applies(words)) return undefined;
+    const texts = searchTexts(rows, id, entry, "");
+    return (index) => holds(words, [texts[index]]);
+  }
+  if (state.selected.length === 0) return undefined;
+  const selected = state.selected.map((value) =>
+    pattern(`^${escapeRegex(fold(value))}$`),
+  );
+  const texts = searchTexts(rows, id, entry, "");
+  return (index) => selected.some((value) => value.test(texts[index]));
+}
+
+// The global search's test over the searchable columns, or none when its text holds no word
+function searchTest<Row>(
+  rows: readonly Row[],
+  columns: Columns<Row>,
+  search: string,
+): RowTest | undefined {
+  const words = parseSearch(search);
+  if (!applies(words)) return undefined;
+  const cells = Object.entries(columns)
+    .filter(([, entry]) => entry.searchable !== false)
+    .map(([id, entry]) =>
+      searchTexts(rows, id, entry, ", or searchable: false"),
+    );
+  return (index) =>
+    holds(
+      words,
+      cells.map((texts) => texts[index]),
+    );
+}
+
+function rowTests<Row>(
+  rows: readonly Row[],
+  columns: Columns<Row>,
+  read: Required<DataTableQuery>,
+): RowTest[] {
+  const tests = Object.entries(read.filters).map(([id, state]) =>
+    filterTest(rows, id, columns[id], state),
+  );
+  tests.push(searchTest(rows, columns, read.search));
+  return tests.filter((test) => test !== undefined);
+}
+
 /**
  * Creates the query function of the local data source over the given rows (PRD-B21). It answers a query with one
  * page, the count of rows that pass its filters and search, and the count of all rows. A bad option or query, or a
@@ -401,23 +650,29 @@ export function createQuery<Row>(
     numeric: true,
     sensitivity: "accent",
   });
-  const page = (read: Required<DataTableQuery>): Row[] => {
-    const end = read.offset + read.limit;
-    if (read.sort.length === 0) return rows.slice(read.offset, end);
+  // The positions of the rows in the sort's order, or in the given order with no sort
+  const ordered = (read: Required<DataTableQuery>): number[] => {
+    if (read.sort.length === 0) return rows.map((_, index) => index);
     const entries = read.sort.map(({ id, direction }) => ({
       rank: rankColumn(sortKeys(rows, id, columns[id]), collator),
       sign: direction === "asc" ? 1 : -1,
     }));
-    return sortedPositions(entries, rows.length)
-      .slice(read.offset, end)
-      .map((position) => rows[position]);
+    return sortedPositions(entries, rows.length);
   };
   return (query) => {
     const read = readQuery(query);
     checkIds(read, columns);
+    checkFilters(read.filters);
+    const positions = ordered(read);
+    const tests = rowTests(rows, columns, read);
+    const kept = positions.filter((index) =>
+      tests.every((test) => test(index)),
+    );
     return {
-      rows: page(read),
-      total: rows.length,
+      rows: kept
+        .slice(read.offset, read.offset + read.limit)
+        .map((position) => rows[position]),
+      total: kept.length,
       unfilteredTotal: rows.length,
     };
   };
