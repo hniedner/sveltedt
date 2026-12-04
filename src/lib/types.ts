@@ -234,8 +234,8 @@ export interface DataTableProps<Row> {
   onclearfilters?: () => void;
   /**
    * Called with no argument on a press of "Reset table"; the button shows while this is given and a column is
-   * sortable or offers a filter (applied or not), and no invalid-input alert shows but one about the sort or the
-   * filter props.
+   * sortable or offers a filter (applied or not), and no invalid-input alert shows but one about the sort, filter or
+   * search props.
    */
   onreset?: () => void;
   /**

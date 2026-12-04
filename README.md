@@ -7,7 +7,7 @@
 [![tested with Svelte](https://img.shields.io/github/package-json/dependency-version/hniedner/sveltedt/dev/svelte?label=tested%20with%20Svelte)](package.json)
 [![TypeScript](https://img.shields.io/github/package-json/dependency-version/hniedner/sveltedt/dev/typescript?label=TypeScript)](package.json)
 
-A data table for Svelte 5, inspired by DataTables, built to be accessible and usable under a strict content-security
+A data table for Svelte 5 (5.57.1 or later), inspired by DataTables, built to be accessible and usable under a strict content-security
 policy.
 
 SvelteDT brings the utility of DataTables (datatables.net) to Svelte 5: a data table for server-side and client-side
@@ -19,7 +19,7 @@ independent project, not affiliated with or endorsed by DataTables.
 
 ## Quick start
 
-Nothing is published yet: these steps work once 0.1.0 is on npm. The package is `@coding_doc/sveltedt` (npm refused the
+Nothing usable is published yet (0.0.0 only holds the name): these steps work once 0.1.0 is on npm. The package is `@coding_doc/sveltedt` (npm refused the
 bare name `sveltedt` as too similar to an existing package); if npm grants the bare name later, the package moves there
 and `@coding_doc/sveltedt` is deprecated with a pointer to it. Every block below that is a file of the
 [consumer project](consumer/), a SvelteKit app the tests install the packed package into and run in Chromium, Firefox
@@ -300,7 +300,7 @@ a string, else `null`; an HTTP error arrives as what your `send` throws, so give
 
 ## Status: pre-release
 
-Nothing is published yet. What is on `main` today:
+Nothing usable is published yet (0.0.0 only holds the name). What is on `main` today:
 
 - the read-only table: rows in the order given, text or snippet cells, a caption and a labelled region; every
   function and snippet it calls for a row or a cell takes one object (`value({ row })`, `getRowId({ row })`, a
@@ -465,8 +465,8 @@ Nothing is published yet. What is on `main` today:
 Not yet: column features, selection and the published package; see
 [What 0.1.0 does not do yet](#what-010-does-not-do-yet).
 
-The badges above show the Svelte and TypeScript versions the tests run with; once the package states its supported
-peer range, the badges will show that range instead.
+The badges above show the Svelte and TypeScript versions the tests run with; the package supports Svelte 5.57.1 or a
+later Svelte 5 (its peer range in `package.json`).
 
 ## What 0.1.0 does not do yet
 
