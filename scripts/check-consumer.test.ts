@@ -137,6 +137,7 @@ const GOOD: State = {
     peers: PEERS,
     css: new Map([
       ["_app/immutable/assets/0.css", ".sdt-caption{clip-path:inset(50%)}"],
+      ["_app/immutable/assets/5.css", ".global-hook{padding:4px}"],
     ]),
   },
   bootstrap: {
@@ -1120,6 +1121,65 @@ test("CON-44: neither the Tailwind 4 app's nor the plain app's client CSS holds 
       ),
     ),
     [[["plain", ".app td"]], [["Tailwind 4", "--bs-blue:#0d6efd"]]],
+  );
+});
+
+// ---- CON-47: the other two apps' builds, read for the plain app's own rule
+test("CON-47: neither the Tailwind 4 app's nor the Bootstrap app's client CSS holds the plain app's own rule", () => {
+  assert.deepEqual(found(GOOD, "CON-47"), []);
+  const file = "_app/immutable/assets/1.css";
+  assert.deepEqual(
+    found(
+      withBootstrap({
+        css: new Map([
+          ...GOOD.bootstrap.css,
+          [file, ".global-hook{padding:4px}"],
+        ]),
+      }),
+      "CON-47",
+    ),
+    [
+      `the Bootstrap app's ${file} holds a rule of the plain app's own CSS (.global-hook)`,
+    ],
+  );
+  assert.deepEqual(
+    found(
+      {
+        ...GOOD,
+        tailwindCss: new Map([
+          ...GOOD.tailwindCss,
+          [file, ".global-hook{padding:4px}"],
+        ]),
+      },
+      "CON-47",
+    ),
+    [
+      `the Tailwind 4 app's ${file} holds a rule of the plain app's own CSS (.global-hook)`,
+    ],
+  );
+  // The two canary rows plant the mark once in each app
+  assert.deepEqual(
+    CANARIES.filter((k) => k.id === "CON-47").map((k) =>
+      found(k.plant(GOOD), "CON-47").map(
+        (m) => /^the (Bootstrap|Tailwind 4) app's /.exec(m)?.[1],
+      ),
+    ),
+    [["Bootstrap"], ["Tailwind 4"]],
+  );
+});
+
+test("could not check: the plain app's client CSS without CON-47's mark", () => {
+  const r = verdict({
+    ...GOOD,
+    plain: {
+      ...GOOD.plain,
+      css: new Map([["0.css", ".sdt-caption{clip-path:inset(50%)}"]]),
+    },
+  });
+  assert.equal(r.code, CANNOT);
+  assert.equal(
+    r.summary,
+    "the plain app's client CSS holds no .global-hook: CON-47's mark is not its own rule",
   );
 });
 

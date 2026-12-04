@@ -346,10 +346,10 @@ export default [
     files: ["**/*.ts", "**/*.svelte"],
     settings: {
       browsers: [
-        "chrome >= 111",
-        "edge >= 111",
+        "chrome >= 114",
+        "edge >= 114",
         "firefox >= 128",
-        "safari >= 16.4",
+        "safari >= 17",
       ],
     },
   },

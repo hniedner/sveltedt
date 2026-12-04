@@ -480,6 +480,12 @@ Not yet: column features and selection; see
 The badges above show the Svelte and TypeScript versions the tests run with; the package supports Svelte 5.57.1 or a
 later Svelte 5 (its peer range in `package.json`).
 
+Browsers: Chrome and Edge 114 or later, Firefox 128 or later, Safari 17 or later. The browser tests run in
+Playwright's Chromium, Firefox and WebKit at the versions in the lockfile, in the stable Google Chrome and Microsoft
+Edge of CI's Linux runner, and in WebKit on a macOS runner. Real Safari is not run: Playwright cannot drive it, so
+WebKit stands for it. The floor versions themselves are covered only by a static check that flags some JavaScript APIs
+above them (eslint-plugin-compat), not by a test run in them; the stylesheet is not yet checked against them.
+
 ## What 0.1.0 does not do yet
 
 0.1.0 is a first release: the server-driven table with sort, pager, search and filters, the connection helper and the
@@ -505,8 +511,9 @@ Planned, in this order:
   WebKit, not that every WCAG 2.2 AA criterion is proved.
 - **Screen-reader runs** (PRD-A5, [#179]): 0.1.0 is verified by automated checks in Chromium, Firefox and WebKit;
   screen-reader runs are not yet done.
-- **Branded browsers** (PRD-E1, [#181]): the tests run Playwright's Chromium, Firefox and WebKit at the versions in
-  the lockfile; branded Chrome and Edge and real Safari are not yet run.
+- **The browser floor and real Safari** (PRD-E1, [#181]): the tests run in the browsers' current versions, not in
+  Chrome and Edge 114, Firefox 128 or Safari 17; the stylesheet has no static check against that floor yet; WebKit
+  stands for Safari, which Playwright cannot drive.
 - **Styling variants, and the sort mark at an aligned edge** (PRD-T13, PRD-T10, PRD-T14 in part; [#118], [#400]):
   `orderColumn`, the striped, hover, bordered and compact variants, and the sort mark at the edge a column's `align`
   names. Until then the public classes and the class hooks of the [styling guide](docs/styling.md) style the table.

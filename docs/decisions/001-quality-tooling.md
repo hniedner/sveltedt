@@ -62,8 +62,9 @@ each choice.
 
 ## Browser floor
 
-- **Need:** PRD-E1: JavaScript APIs above the support floor (Chrome and Edge 111, Firefox 128, Safari 16.4) are
-  flagged, and the support statement says the floor is covered by that check only.
+- **Need:** PRD-E1: JavaScript APIs above the support floor (Chrome and Edge 114, Firefox 128, Safari 17, raised from
+  111 and 16.4 by the owner on 2026-11-19; the check followed on 2026-12-04, #181) are flagged, and the support
+  statement says the floor is covered by that check only.
 - **Decision:** eslint-plugin-compat 7.0.2, recommended, with the floor in `settings.browsers` (no browserslist file
   to classify), on every `.ts` and `.svelte` file; the TypeScript scripts run on Node and raise nothing, and the
   `.mjs` and `.js` files (scripts and configuration) are not checked by it.

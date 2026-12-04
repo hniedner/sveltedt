@@ -11,6 +11,7 @@ import {
 } from "node:fs";
 import { join } from "node:path";
 import { test } from "node:test";
+import { parse } from "yaml";
 import {
   SVELTE_ESM_ENV,
   commit,
@@ -311,9 +312,47 @@ test("all: every step of all except browser is in the command of ci.yml's static
     .split(" ");
   assert.deepEqual(
     listed,
-    steps.filter((s) => s !== "browser"),
+    steps.filter((s) => !["browser", "branded", "webkit"].includes(s)),
   );
   assert.ok(steps.includes("supply"), "supply is a step of all");
+});
+test("all: runs neither branded nor webkit, which are their own steps", () => {
+  const out = expect("all", repo(), 0);
+  assert.doesNotMatch(out, /\b(branded|webkit)\b/);
+});
+const ciJobs = (): Record<
+  string,
+  { needs?: string[]; steps?: { run?: string }[] }
+> =>
+  (
+    parse(
+      readFileSync(join(here, "..", ".github/workflows/ci.yml"), "utf8"),
+    ) as {
+      jobs: Record<string, { needs?: string[]; steps?: { run?: string }[] }>;
+    }
+  ).jobs;
+const gateCommand = (job: { steps?: { run?: string }[] }): string[] =>
+  (job.steps ?? []).flatMap((s) =>
+    /^node scripts\/check-repo\.ts .*$/m.test(s.run ?? "")
+      ? [s.run!.trim()]
+      : [],
+  );
+test("ci.yml: the branded and webkit steps each have a job, and the gate job needs every job that runs the runner", () => {
+  const jobs = ciJobs();
+  for (const command of [
+    "node scripts/check-repo.ts site branded",
+    "node scripts/check-repo.ts site webkit",
+  ]) {
+    assert.ok(
+      Object.values(jobs).some((j) => gateCommand(j).includes(command)),
+      `no job runs ${command}`,
+    );
+  }
+  const runners = Object.keys(jobs).filter(
+    (name) => gateCommand(jobs[name]).length > 0,
+  );
+  assert.ok(runners.length >= 4, `runner jobs: ${runners.join(", ")}`);
+  assert.deepEqual([...(jobs.gate.needs ?? [])].sort(), runners.sort());
 });
 test("all: test, trace and diff-coverage share one vitest run", () => {
   // A wrapper around the real vitest that counts its runs

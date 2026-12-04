@@ -1,5 +1,6 @@
 // check-repo: the gate's steps that need the product built or run, and `all`, which runs them in order.
 //   node scripts/check-repo.ts <step>... [--root <dir>]   the named steps in order, or `all` (the second half of `pnpm gate`)
+// `all` leaves out branded and webkit, which CI runs in jobs of their own.
 // The first half of `pnpm gate` is `pnpm run static` (Prettier, ESLint, tsc, svelte-check, jscpd, the gate's own tests),
 // plain tool calls in package.json. Exit codes (docs/engineering/gates.md, G1): 0 pass, 1 finding, 2 usage or crash,
 // 3 could not check. The files the steps read come from `git ls-files`.
@@ -298,7 +299,7 @@ function pack(root: string, list: Set<string>): Result {
   return scan(root, "check-package.ts");
 }
 
-// CON-01 to 05, 09, 11, 14, 16, 20 to 27, 31 to 38, 42 to 44: check-consumer.ts installs the packed package into a copy
+// CON-01 to 05, 09, 11, 14, 16, 20 to 27, 31 to 38, 42 to 44, 47: check-consumer.ts installs the packed package into a copy
 // of consumer/ (the Tailwind 4 app, the plain app and the Bootstrap app) and tests it.
 // With no tracked consumer project there is nothing to install into: not applicable.
 function consumer(root: string, list: Set<string>): Result {
@@ -414,8 +415,12 @@ const playwrightBin = (): string =>
 // cannot be checked
 const PORT_TAKEN = "is already used, make sure that nothing is running";
 const NO_BROWSER = "Executable doesn't exist at";
-// Every tracked spec must run in each of the three engines the method names
+// A branded channel (Chrome, Edge) not installed where Playwright looks for it
+const NO_CHANNEL = "Chromium distribution";
+// Every tracked spec must run in each project of its step: the three engines the method names (browser); the shipped
+// Chrome and Edge of CI's Linux runner (branded) and WebKit alone on its macOS runner (webkit), both PRD-E1
 const ENGINES = ["chromium", "firefox", "webkit"];
+const BRANDED = ["chrome", "msedge"];
 interface PwTest {
   projectName: string;
   status: string;
@@ -443,14 +448,23 @@ interface PwRun {
   out: string;
 }
 
-/** One Playwright run in `cwd`: its JSON report (null when it wrote none or none readable), exit status and output. */
-function playwright(cwd: string): PwRun {
+/**
+ * One Playwright run of `projects` in `cwd`: its JSON report (null when it wrote none or none readable), exit status
+ * and output.
+ */
+function playwright(cwd: string, projects: string[]): PwRun {
   const dir = mkdtempSync(join(tmpdir(), "playwright-"));
   try {
     const file = join(dir, "report.json");
     const r = spawnSync(
       playwrightBin(),
-      ["test", "--config", PW_CONFIG, "--reporter=json"],
+      [
+        "test",
+        "--config",
+        PW_CONFIG,
+        "--reporter=json",
+        ...projects.flatMap((p) => ["--project", p]),
+      ],
       {
         cwd,
         encoding: "utf8",
@@ -494,14 +508,20 @@ function pwCannot(run: PwRun): Result | null {
   if (errors.length)
     return result(CANNOT, "playwright could not run", tail(errors.join("\n")));
   const missing = pwTests(run.report.suites).filter(([, , t]) =>
-    t.results.some((r) => r.error?.message?.includes(NO_BROWSER)),
+    t.results.some(
+      (r) =>
+        r.error?.message?.includes(NO_BROWSER) ||
+        r.error?.message?.includes(NO_CHANNEL),
+    ),
   );
-  if (missing.length)
+  if (missing.length) {
+    const names = [...new Set(missing.map(([, , t]) => t.projectName))];
     return result(
       CANNOT,
-      "a browser is not installed: run pnpm exec playwright install",
-      [...new Set(missing.map(([, , t]) => t.projectName))],
+      `a browser is not installed: run pnpm exec playwright install ${names.join(" ")}`,
+      names,
     );
+  }
   return null;
 }
 
@@ -519,17 +539,20 @@ const pwBad = ([file, title, t]: PwRow): string[] => {
   return [`${head}: ${why.slice(0, 3).join(" / ")}`];
 };
 
-function browser(root: string, list: Set<string>): Result {
-  const specs = [...list].filter(isBrowserSpec);
-  if (!specs.length)
-    return result(
-      NA,
-      `no tracked spec under ${BROWSER_DIR}: no browser test to run`,
-    );
-  if (!list.has(PW_CONFIG))
-    return result(CANNOT, `${PW_CONFIG} is not tracked`, specs);
-  return pwJudge(playwright(root), specs, root);
-}
+/** The browser specs run in `projects`, each tracked spec required in each of them. */
+const browserIn =
+  (projects: string[]) =>
+  (root: string, list: Set<string>): Result => {
+    const specs = [...list].filter(isBrowserSpec);
+    if (!specs.length)
+      return result(
+        NA,
+        `no tracked spec under ${BROWSER_DIR}: no browser test to run`,
+      );
+    if (!list.has(PW_CONFIG))
+      return result(CANNOT, `${PW_CONFIG} is not tracked`, specs);
+    return pwJudge(playwright(root, projects), specs, root, projects);
+  };
 
 /**
  * The markers of `files` (read in `dir`, a report file being `prefix` + its name) judged with trace's own reading: a
@@ -541,6 +564,7 @@ function pwMarkers(
   files: string[],
   rows: PwRow[],
   prefix: string,
+  projects: string[],
 ) {
   const ran = new Map<string, Ran[]>();
   for (const row of rows) {
@@ -554,7 +578,7 @@ function pwMarkers(
     (f) => readMarkers(f, readFileSync(join(dir, f), "utf8")).markers,
   );
   const judged = judgeResults(markers, ran);
-  // A marker counts only when its tests ran in each engine, as every spec must
+  // A marker counts only when its tests ran in each project of the step, as every spec must
   const thin = judged.ok.flatMap((m) => {
     const engines = new Set(
       rows
@@ -564,7 +588,7 @@ function pwMarkers(
         )
         .map(([, , t]) => t.projectName),
     );
-    const not = ENGINES.filter((e) => !engines.has(e));
+    const not = projects.filter((e) => !engines.has(e));
     return not.length
       ? [`${m.file}:${m.line}: ${m.id}: not in ${not.join(", ")}`]
       : [];
@@ -580,7 +604,12 @@ function pwMarkers(
  * The real run's result: every tracked spec in each engine, the report's totals, then each test, then the exit, then
  * the specs' markers.
  */
-function pwJudge(run: PwRun, specs: string[], root: string): Result {
+function pwJudge(
+  run: PwRun,
+  specs: string[],
+  root: string,
+  projects: string[],
+): Result {
   const stopped = pwCannot(run);
   if (stopped) return stopped;
   // pwCannot answers for a run without a report
@@ -592,7 +621,7 @@ function pwJudge(run: PwRun, specs: string[], root: string): Result {
         .filter(([file]) => `${BROWSER_DIR}${file}` === f)
         .map(([, , t]) => t.projectName),
     );
-    const not = ENGINES.filter((e) => !ran.has(e));
+    const not = projects.filter((e) => !ran.has(e));
     return not.length ? [`${f}: not in ${not.join(", ")}`] : [];
   });
   if (missed.length)
@@ -621,7 +650,7 @@ function pwJudge(run: PwRun, specs: string[], root: string): Result {
       `playwright exited ${run.status} with every test passed`,
       tail(run.out),
     );
-  const marked = pwMarkers(root, specs, tests, BROWSER_DIR);
+  const marked = pwMarkers(root, specs, tests, BROWSER_DIR, projects);
   if (marked.findings.length)
     return result(
       FINDING,
@@ -657,8 +686,12 @@ const CHECKS: Record<
   test,
   trace,
   "diff-coverage": diffCoverage,
-  browser,
+  browser: browserIn(ENGINES),
+  branded: browserIn(BRANDED),
+  webkit: browserIn(["webkit"]),
 };
+// Steps only CI runs, each in its own job: a maintainer's machine need not have Edge, and `browser` runs WebKit there
+const CI_ONLY = new Set(["branded", "webkit"]);
 
 let verdict = ""; // the last verdict line printed, printed again after a failed run's litter
 function report(name: string, r: Result): number {
@@ -675,7 +708,9 @@ async function main(argv: string[]): Promise<number> {
     return report("check-repo", result(USAGE, "--root needs a folder"));
   const names = argv.filter((_, i) => at < 0 || (i !== at && i !== at + 1));
   const steps =
-    names.length === 1 && names[0] === "all" ? Object.keys(CHECKS) : names;
+    names.length === 1 && names[0] === "all"
+      ? Object.keys(CHECKS).filter((n) => !CI_ONLY.has(n))
+      : names;
   const unknown = steps.filter((n) => !CHECKS[n]);
   if (!steps.length || unknown.length)
     return report(
