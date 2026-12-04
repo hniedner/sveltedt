@@ -2,7 +2,7 @@
 
 - **Name:** the test site in `site/`, a private package that shows SvelteDT on pages a real browser can open. It is
   served by a TypeScript server on Node that uses only `node:http` (PRD section 5.3).
-- **Status:** parts 1 to 8 of the site spec. Later parts add their statements to this file; the trace at the end says
+- **Status:** parts 1 to 9 of the site spec. Later parts add their statements to this file; the trace at the end says
   which requirements the statements so far cover.
 - **Scope:** part 1: serving the built site to `GET` requests, the site's imports of SvelteDT, and the list page that
   shows the table with a fixed list of rows. Part 2: the strict policy on the site (the header, SRV-02; the listener,
@@ -11,7 +11,8 @@
   part). Part 5: the full page, in part: the table that `spec/table.md` sections 16 and 18 run on. Part 6:
   the first part of PRD-W2's endpoint (the route of section 7) and the connection page that the connection helper
   loads through it (section 8). Part 7: the panels page (section 9), the example of a button that opens a panel in the
-  table's `panels` snippet. Part 8: the release preview and its "New in this release" page (section 10). Other
+  table's `panels` snippet. Part 8: the release preview and its "New in this release" page (section 10). Part 9: the
+  local data source's query function behind the route (section 7) and the local page (section 11). Other
   request methods (beyond the header SRV-02 puts on every response), the rest of the
   JSON endpoint, the dataset and the other views of PRD-W7 come with later parts.
 
@@ -573,7 +574,10 @@ URL as VIEW-01 to VIEW-03 state them for the list page.
   - a search or column search is not read;
   - order entries after `order[0]` are not read (the fixed list has no ties);
   - ids order as names do, so whether column 0 or 1 is read cannot be told apart on this data;
-  - the ordering and paging are the route's own, not PRD-B21's query function (PRD 5.3);
+  - the route orders and pages with PRD-B21's query function, `createLocalQuery` imported from
+    `@coding_doc/sveltedt/query` (PRD 5.3, part 9); on the fixed list its answers equal any correct ordering's, so no
+    row tells it from the route's own sort, and a review reads the import. The release preview (PREV-01) serves this
+    server file, so its route runs the workspace's query function, not the tarball's;
   - it reads the bracketed form only; a dotted or JSON request is not read.
 - Layer: HTTP (`siteServer` on a port the system assigns).
 
@@ -939,6 +943,83 @@ logging the planned rejection.
 - Layer: real browser.
 - Traces: PRD-S7, PRD-S1.
 
+## 11. The local page (LPAGE, part 9)
+
+- The local page is the build's `local.html`, served at `/local.html`: the example of the local data source (PRD-B21),
+  whose wrapper sorts, filters, searches and pages rows the page holds, in the browser.
+- "The items" are 25 synthetic rows `{ id, name, region, amount }`, given in this order of `name`: Item 1, 8, 15, 22,
+  4, 11, 18, 25, 7, 14, 21, 3, 10, 17, 24, 6, 13, 20, 2, 9, 16, 23, 5, 12, 19. For Item n: `region` is `''` when n is
+  a multiple of 5, else North, South, East or West for n modulo 4 = 0, 1, 2 or 3; `amount` is ((17n modulo 25) + 1)
+  times 12.5. So each region, and no region, holds 5 items.
+- Its script calls `createLocalSource`, imported from `@coding_doc/sveltedt/local`, with `rows` returning the items,
+  the locale `'en'`, the query `{ limit: 10 }` and the column map: `name`, `region`, and `amount` with a
+  `filterValue` giving the text the cell shows (two decimals).
+- It renders `DataTable` (caption "Items", region "Items table", row id `id`) with every table prop the source returns,
+  and columns "Name" (sortable both ways, a text filter), "Region" (sortable both ways, a categorical filter of North,
+  South, East and West with `emptyOption`) and "Amount" (sortable both ways, aligned to the end, two decimals); and,
+  once the pager props are given, `Pagination` ("Items pages", `sizes` 5, 10 and 25) after the table with every pager
+  prop the source returns.
+- "A data request" is a request of the page to the site's route `/api/orders`, read through the engine's request
+  events, attached before the page is opened. "The first cells" are the "Name" cells of the body rows, in order.
+- Layer: real browser, in Chromium, Firefox and WebKit.
+
+**LPAGE-01** The local page MUST show the first 10 items in their given order, with no data request.
+- Example: open `/local.html`. The first cells read Item 1, 8, 15, 22, 4, 11, 18, 25, 7, 14; the pager "Items pages"
+  reads "Showing 1 to 10 of 25 rows"; no data request was sent.
+  - Break that turns it red: the page given the items as `rows` without the source (25 body rows).
+- Reason: this is where a person sees the wrapper page rows the application holds, imported through its export path
+  (PRD-B21).
+- Layer: real browser.
+- Traces: PRD-B21.
+
+**LPAGE-02** Pressing a column's header on the local page MUST show the first page of all the items in that column's
+order, and a page of the pager the next page in it.
+- Examples (the test runs every row; open `/local.html`, then press, in order):
+
+  | Press | The first cells |
+  |---|---|
+  | "Name" | Item 1 to Item 10 |
+  | "Name", then "Page 2" | Item 11 to Item 20 |
+  | "Amount" | Item 25, 3, 6, 9, 12, 15, 18, 21, 24, 2 |
+
+  - "Item 2" sorts before "Item 10": text compared character by character would put Item 10 to Item 19 after Item 1.
+  - Breaks that turn it red: `onsort` not passed to `DataTable`; `onpage` not passed to `Pagination`.
+- Reason: the source sorts all rows before it pages, text by a collation that orders digit groups by value, a number
+  by its value (PRD-B21).
+- Layer: real browser.
+- Traces: PRD-B21.
+
+**LPAGE-03** Typing in the local page's search MUST show at once only the items whose text holds it, and the pager
+MUST say how many of all.
+- Example: open `/local.html`, type `north` in "Search". The first cells read Item 8, 4, 24, 16, 12; the pager reads
+  "Showing 1 to 5 of 5 rows (filtered from 25 total rows)".
+  - Break that turns it red: `onsearch` not passed to `DataTable` (the field is then not shown).
+- Reason: the source searches every searchable column, ignoring case, with no delay since it makes no request
+  (PRD-B21, PRD-B6).
+- Layer: real browser.
+- Traces: PRD-B21.
+
+**LPAGE-04** Selecting the option for no value in the local page's "Region" filter MUST show only the items with no
+region.
+- Example: open `/local.html`, press "Filter Region" and, in the dialog "Region filter", the checkbox "(empty)". The
+  first cells read Item 15, 25, 10, 20, 5; the pager reads "Showing 1 to 5 of 5 rows (filtered from 25 total rows)".
+  - Break that turns it red: `onfilter` not passed to `DataTable`.
+- Reason: a categorical filter's option for no value keeps the rows whose value is empty (PRD-B21, PRD-B29).
+- Layer: real browser.
+- Traces: PRD-B21.
+
+**LPAGE-05** The local page MUST raise no policy violation and have no axe violation, opened and after a search.
+- Example, in POL-04's order of reads: the response carries the strict policy; the listener's list exists; the page
+  has loaded; LPAGE-01's rows are shown; axe reports no violation (any impact) in the table and the pager. Then type
+  `north` as in LPAGE-03; once its 5 rows are shown, axe again reports no violation and the listener's list holds 0
+  entries.
+  - Break that turns it red: a `style` attribute on the page's `main` (INFERRED to raise a report in each engine; run
+    by hand).
+- Reason: the release asks the strict policy and axe clean on the page in Chromium, Firefox and WebKit (PRD-S1); the
+  sweep (SWEEP-01) reads only the state a view opens in, and serious or critical impacts only.
+- Layer: real browser.
+- Traces: PRD-S1, PRD-W4.
+
 ## Trace
 
 ### Statement -> PRD
@@ -990,23 +1071,29 @@ logging the planned rejection.
 | PREV-01 | PRD-S7 |
 | PREV-02 | PRD-S7 |
 | SWEEP-01 | PRD-S7, PRD-S1 |
+| LPAGE-01 | PRD-B21 |
+| LPAGE-02 | PRD-B21 |
+| LPAGE-03 | PRD-B21 |
+| LPAGE-04 | PRD-B21 |
+| LPAGE-05 | PRD-S1, PRD-W4 |
 
 ### PRD must -> statements
 
 | PRD id | Statements | Coverage |
 |---|---|---|
 | PRD-W1 | IMP-01 | in full |
-| PRD-W4 | SRV-02, POL-01, POL-02, POL-03, POL-04, VIEW-04, FULL-06, API-05, CPAGE-03 | in part: SRV-02 binds every response, the JSON endpoint's included, but its examples show page paths only; API-05 proves the header on the route's responses |
+| PRD-W4 | SRV-02, POL-01, POL-02, POL-03, POL-04, VIEW-04, FULL-06, API-05, CPAGE-03, LPAGE-05 | in part: SRV-02 binds every response, the JSON endpoint's included, but its examples show page paths only; API-05 proves the header on the route's responses |
 | PRD-W5 | SRV-01, SRV-03, SRV-04, LIST-01, LIST-02, LIST-03, LIST-04 | in part: sort by more than one column, both filter kinds, clear and reset, sizes up to 1000 (PRD-P6) and the fixed 48 px app bar come with later parts |
-| PRD-S1 | POL-01, POL-02, POL-04, VIEW-04, FULL-06, CPAGE-03, NEW-03, SWEEP-01 | in part: the client-rendered half, on every HTML page of the site's build; the server-rendered half comes with the consumer project (PRD-W8) |
+| PRD-S1 | POL-01, POL-02, POL-04, VIEW-04, FULL-06, CPAGE-03, NEW-03, SWEEP-01, LPAGE-05 | in part: the client-rendered half, on every HTML page of the site's build; the server-rendered half comes with the consumer project (PRD-W8) |
 | PRD-S7 | NEW-01, NEW-02, NEW-03, PREV-01, PREV-02, SWEEP-01 | in part: the preview and its "New in this release" page; the workflow's statements are in `spec/release.md`, and the owner's acceptance is his step |
 | PRD-W6 | FULL-01, FULL-02, FULL-03, FULL-04, FULL-05, FULL-06 | in part: the table that `spec/table.md` sections 16 and 18 run on; the page's answers to intents other than the sort and its loading and failed states come with the part that brings the JSON endpoint and the dataset; the rest of PRD-W6 comes later |
 | PRD-W7 | VIEW-01, VIEW-02, VIEW-03, VIEW-04, FULL-03 | in part: the token set, the density and the variants (`hover` on shows its surface once a later theming branch states it); `dir=rtl`, the spacing view, the planted slowdowns and two tables on one page come with the parts that need them |
 | PRD-T4 | VIEW-01 | in part: the site ships the set; its values and pairs are `spec/table.md`'s THEME-17, THEME-33 and THEME-34 |
-| PRD-W2 | API-01, API-02, API-03, API-04, API-05 | in part: the route answers the first part of the endpoint, with paging, one ordering column, a refusal of malformed requests and a fixed list; search, column search, further order entries and the query function behind it come with later parts |
+| PRD-W2 | API-01, API-02, API-03, API-04, API-05 | in part: the route answers the first part of the endpoint, with paging, one ordering column, a refusal of malformed requests and a fixed list; search, column search and further order entries come with later parts; part 9 orders and pages with PRD-B21's query function, as PRD 5.3 asks, which a review reads (section 7) |
 | PRD-B20 | CPAGE-01, CPAGE-02, CPAGE-04, CPAGE-05, CPAGE-06 | in part: the connection page shows the helper loading, paging, sorting, changing the page size of a fixed list through the route and recovering from a failed load; filters on that page come with the helper's later parts |
 | PRD-W9 | SRV-05, SRV-06, SRV-07 | in part, enabling only: SRV-05 to SRV-07 give the real-browser runs one known address; none of W9's own text (the runs, the three engines, CI, the consumer project's journeys, P2) is proven until a statement proves it |
 | PRD-B31 | PANEL-01, PANEL-02 | in part: the panels page shows an application's toggle and panel; the slot itself is spec/table.md's EXP-04 to EXP-06 |
+| PRD-B21 | LPAGE-01, LPAGE-02, LPAGE-03, LPAGE-04 | in part: the local page shows the wrapper sorting, searching, filtering and paging the site's items; the source's own statements are `spec/local.md`'s |
 | PRD-D4 | PANEL-01, PANEL-02 | in part: the README links the panels page's source; quoting the source waits for a check that holds a quote to its file |
 
 PRD musts of the site left to later parts: PRD-W2 (in part), PRD-W3, PRD-W6 and PRD-W7 (in part, see above), PRD-W8,
