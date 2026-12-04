@@ -676,8 +676,8 @@ function within(order: Int32Array, kept: Kept): Int32Array {
  *
  * Between queries the function keeps integers only (4 bytes per row each): the ranks of each column sorted so far,
  * the order of the last sort and the positions of the rows that passed the last filters and search. A column's
- * `sortValue` or `value` is read once for its order; a page change reads no row's value; a change of the filters or
- * the search reads the search texts again, built per query and kept nowhere.
+ * values for the order (`sortValue` or `value`) are read once; a page change reads no row's value; a change of the
+ * filters or the search reads the search texts again (`filterValue` or `value`), built per query and kept nowhere.
  */
 export function createQuery<Row>(
   options: LocalQueryOptions<Row>,

@@ -62,6 +62,9 @@ const desc = (id: string) => ({ id, direction: "desc" as const });
 const text = (id: string, t: string) => ({
   [id]: { kind: "text" as const, text: t },
 });
+const selection = (id: string, selected: string[]) => ({
+  [id]: { kind: "categorical" as const, selected },
+});
 const q = (query: Partial<DataTableQuery>): DataTableQuery => ({
   limit: 2,
   ...query,
@@ -150,6 +153,51 @@ const sequence: {
     total: 2,
     calls: {},
   },
+  {
+    n: 12,
+    query: q({ sort: [asc("v")], filters: selection("w", ["x"]) }),
+    page: ["a", "c"],
+    total: 2,
+    calls: { Fw: 3 },
+  },
+  {
+    n: 13,
+    query: q({ sort: [asc("v")], filters: selection("w", ["y"]) }),
+    page: ["b"],
+    total: 1,
+    calls: { Fw: 3 },
+  },
+  {
+    n: 14,
+    query: q({ sort: [asc("v")], filters: selection("v", ["y"]) }),
+    page: [],
+    total: 0,
+    calls: { Fv: 3 },
+  },
+  {
+    n: 15,
+    query: q({ sort: [asc("w"), asc("v")] }),
+    page: ["a", "c"],
+    total: 3,
+    calls: {},
+  },
+  {
+    n: 16,
+    query: q({ sort: [asc("w"), desc("v")] }),
+    page: ["c", "a"],
+    total: 3,
+    calls: {},
+  },
+  { n: 17, query: q({ limit: 3 }), page: ["a", "b", "c"], total: 3, calls: {} },
+  { n: 18, query: q({ limit: 1 }), page: ["a"], total: 3, calls: {} },
+  {
+    n: 19,
+    query: q({ search: "y" }),
+    page: ["b"],
+    total: 1,
+    calls: { Fv: 3, Fw: 3 },
+  },
+  { n: 20, query: q({}), page: ["a", "b"], total: 3, calls: {} },
 ];
 
 // @spec("LOCAL-29")
@@ -212,6 +260,32 @@ describe("LOCAL-29", () => {
 
 // @spec("LOCAL-30")
 describe("LOCAL-30", () => {
+  it("compares the query after a refusal raised while filtering with the last answered one", () => {
+    let V = 0;
+    const query = createQuery<Row>({
+      rows: [
+        { id: "a", v: 2, w: "x" },
+        { id: "b", v: 1, w: {} },
+        { id: "c", v: 3, w: "x" },
+      ],
+      locale: "en",
+      columns: { v: { value: ({ row }) => (V++, row.v) }, w: {} },
+    });
+    const first = q({ sort: [asc("v")], filters: text("v", "2") });
+    expect(ids(query(first).rows)).toEqual(["a"]);
+    expect(V).toBe(6);
+    expect(() =>
+      query(q({ sort: [desc("v")], filters: text("w", "x") })),
+    ).toThrow(/"w"/);
+    V = 0;
+    const again = query(first);
+    expect({ page: ids(again.rows), total: again.total, V }).toEqual({
+      page: ["a"],
+      total: 1,
+      V: 0,
+    });
+  });
+
   const both = {
     v: { kind: "text" as const, text: "2" },
     w: { kind: "categorical" as const, selected: ["x"] },

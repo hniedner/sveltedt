@@ -36,7 +36,7 @@
 - **A refusal** is a thrown `Error` whose message names what it refuses: an option, a field of the query, or a column
   id. No message holds a value of any row (PRD-S4); part 1 reads no row value, so the statements that trace PRD-S4
   start in part 2. A refusal leaves the function as it was: the next query is answered as if the refused one had not
-  been asked.
+  been asked, though the sort values the refused query read for a whole column are not read again (LOCAL-29).
 - **Examples.** R is a list of 25 rows `{ id: 'r0' }` to `{ id: 'r24' }`, in that order; M is the map `{ id: {} }`.
   Unless a row says otherwise, the options are `{ rows: R, columns: M, locale: 'en' }`. A page is written as the ids
   of its rows.
@@ -627,11 +627,20 @@ The sequence below runs on one function, in order; the counts are the calls each
 | 9 | sort v asc; filter w text 'x' | a, c | 2 | 0 | 0 | 0 | 3 |
 | 10 | sort by `'z'` (refused, LOCAL-05) | - | - | 0 | 0 | 0 | 0 |
 | 11 | sort v asc; filter w text 'x'; offset 1 | c | 2 | 0 | 0 | 0 | 0 |
+| 12 | sort v asc; filter w selection `['x']` | a, c | 2 | 0 | 0 | 0 | 3 |
+| 13 | sort v asc; filter w selection `['y']` | b | 1 | 0 | 0 | 0 | 3 |
+| 14 | sort v asc; filter v selection `['y']` | none | 0 | 0 | 0 | 3 | 0 |
+| 15 | sort w asc, v asc | a, c | 3 | 0 | 0 | 0 | 0 |
+| 16 | sort w asc, v desc | c, a | 3 | 0 | 0 | 0 | 0 |
+| 17 | limit 3 | a, b, c | 3 | 0 | 0 | 0 | 0 |
+| 18 | limit 1 | a | 3 | 0 | 0 | 0 | 0 |
+| 19 | search 'y' | b | 1 | 0 | 0 | 3 | 3 |
+| 20 | (nothing but the limit) | a, b | 3 | 0 | 0 | 0 | 0 |
 
 **LOCAL-29** Within one query function, a column's sort values (its `sortValue`, else its `value`, else the row's
 property) MUST be read once per row, by the first query that reads them for every row; no later query of the function
 MUST read them again, whichever direction or place in the sort it gives the column.
-- Examples: the sequence's queries 1, 3, 4 and 7 (Sv and Sw called 3 times each, in all). With the map `{ v: { value:
+- Examples: the sequence's queries 1, 3, 4, 7, 15 and 16 (Sv and Sw called 3 times each, in all). With the map `{ v: { value:
   V } }`, V counting: sort v asc calls V 3 times; sort v desc, and then sort v asc again, none. With rows a, b, c
   holding `v` 1, `{}`, 3 and `w` 1, 2, 3, the sort w asc, v asc is refused (LOCAL-10) after Sw is called 3 times, and
   the next sort w desc calls Sw none.
@@ -643,7 +652,10 @@ MUST read them again, whichever direction or place in the sort it gives the colu
 **LOCAL-30** A query alike the last query the function answered, its `offset` or `limit` aside, MUST read no value of
 any row: it calls none of the map's functions and reads no row's property. A refused query is not answered, so the
 query after it is compared with the last query answered before it.
-- Examples: the sequence's queries 2, 6 and 11 call nothing. After `{ filters: { v: { kind: 'text', text: '2' }, w:
+- Examples: the sequence's queries 2, 6, 11 and 18 call nothing. With rows a, b, c holding `v` 2, 1, 3 and `w` 'x',
+  `{}`, 'x' and the map `{ v: { value: V }, w: {} }`: sort v asc with the text filter '2' on v gives a (V called 6
+  times); sort v desc with the text filter 'x' on w is refused (LOCAL-24); the first query again gives a, total 1,
+  and calls V none. After `{ filters: { v: { kind: 'text', text: '2' }, w:
   { kind: 'categorical', selected: ['x'] } }, search: 'x' }`, the same with `filters` written `{ w: ..., v: ... }`
   and `offset: 1` calls nothing. With rows of a class whose getter `v` counts its reads and the map `{ v: {} }`, after
   sort v asc with search '2', a page change reads no `v`.
@@ -654,7 +666,8 @@ query after it is compared with the last query answered before it.
 
 **LOCAL-31** A query whose filters and search are alike the last answered query's, its sort aside, MUST read no
 search text: it calls no `filterValue`, and reads no value for a filter or the search.
-- Examples: the sequence's query 7 (Fw not called, the filtered rows kept in the new order). With the map `{ v: {
+- Examples: the sequence's queries 7, 15, 16, 17 and 20 (filters and search alike, or none in both, and nothing
+  read). With the map `{ v: {
   value: V } }`, after sort v asc with the text filter '1' or '2' on v (V called 6 times: 3 for the order, 3 for the
   filter), sort v desc with the same filter calls V none.
 - Reason: PRD-B21: a sort change recomputes the order and the positions, not which rows pass.
@@ -663,8 +676,9 @@ search text: it calls no `filterValue`, and reads no value for a filter or the s
 
 **LOCAL-32** The function MUST keep no search text between queries: a query whose filters or search are not alike
 the last answered query's reads again the search text of every column that one of its filters or its search reads.
-- Examples: the sequence's queries 5, 8 and 9: query 9 returns to query 7's filter, and Fw is called 3 times again.
-  The search 'x' after the search 'y' calls Fv and Fw 3 times each.
+- Examples: the sequence's queries 5, 8, 9, 12, 13, 14 and 19: query 9 returns to query 7's filter, and Fw is called 3
+  times again; query 13 changes only the selected value, and query 14 only the column. The search 'x' after the
+  search 'y' calls Fv and Fw 3 times each.
 - Reason: PRD-P4: search text is built per search and kept nowhere; a text cache measured 1.6 to 4.3 times the rows'
   own size.
 - Layer: public interface.
