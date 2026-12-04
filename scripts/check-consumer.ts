@@ -1,5 +1,5 @@
 // check-consumer: the statements of spec/package.md part 2 (CON) over a copy of `consumer/` that the packed package is
-// installed into.
+// installed into: the Tailwind 4 app at its root, and the plain app (no Tailwind) in its member plain/.
 //   node scripts/check-consumer.ts [--root <dir>]
 // Exit codes (docs/engineering/gates.md, G1): 0 pass, 1 finding, 2 usage or crash, 3 could not check.
 import { spawn, spawnSync } from "node:child_process";
@@ -89,42 +89,79 @@ export interface State {
   floor: { peer: string; installed: string };
   /** CON-14: the production client build's .js files by path, and what faults.ts gives for each fault code. */
   client: { files: Map<string, string> } & FaultTexts;
+  /** CON-27's control: the .css files of the Tailwind 4 app's production client build, which must show both marks. */
+  tailwindCss: Map<string, string>;
+  /** The plain app, read as the Tailwind 4 app is (CON-20 to CON-26), and its client CSS (CON-27). */
+  plain: Plain;
+}
+/** What the checks read of the plain app, the copy's plain/ (CON-20 to CON-27). */
+export interface Plain {
+  /** The checkout's consumer/plain/package.json before and after the test. */
+  manifest: { before: string; after: string };
+  /** Where plain/node_modules/@coding_doc/sveltedt leads, and the files it holds. */
+  real: string;
+  files: Contents;
+  listener: string;
+  http: State["http"];
+  types: State["types"];
+  peers: State["peers"];
+  /** The .css files of its production client build by path. */
+  css: Map<string, string>;
 }
 export type Canary = Row<State>;
 
-/** CON-01: nothing committed names the package, the test left the committed files alone, and the copy holds the tarball. */
-function install(s: State): Finding[] {
-  const found: string[] = [];
-  const m = JSON.parse(s.after.manifest) as Record<string, unknown>;
-  for (const field of [
+/** The dependency fields of the committed manifest `file` that name the package. */
+function names(manifest: string, file: string): string[] {
+  const m = JSON.parse(manifest) as Record<string, unknown>;
+  return [
     "dependencies",
     "devDependencies",
     "peerDependencies",
     "optionalDependencies",
-  ]) {
-    const deps = m[field];
-    if (typeof deps === "object" && deps !== null && NAME in deps)
-      found.push(`consumer/package.json names ${NAME} in ${field}`);
+  ]
+    .filter((field) => {
+      const deps = m[field];
+      return typeof deps === "object" && deps !== null && NAME in deps;
+    })
+    .map((field) => `${file} names ${NAME} in ${field}`);
+}
+
+/** An installed package (`whose` names whose it is) is the tarball's files, linked from the copy's store. */
+function asTarball(
+  whose: string,
+  real: string,
+  files: Contents,
+  s: State,
+): string[] {
+  const found: string[] = [];
+  const store = `${s.copy.dir}/node_modules/.pnpm/`;
+  if (!real.startsWith(store))
+    found.push(
+      `${whose} installed package resolves to ${real}, outside ${store}`,
+    );
+  for (const [path, bytes] of s.copy.tarball) {
+    const got = files.get(path);
+    if (!got) found.push(`${whose} installed package lacks ${path}`);
+    else if (!got.equals(bytes))
+      found.push(`${whose} installed ${path} differs from the tarball's`);
   }
+  for (const path of files.keys())
+    if (!s.copy.tarball.has(path))
+      found.push(
+        `${whose} installed package holds ${path}, not in the tarball`,
+      );
+  return found;
+}
+
+/** CON-01: nothing committed names the package, the test left the committed files alone, and the copy holds the tarball. */
+function install(s: State): Finding[] {
+  const found = names(s.after.manifest, "consumer/package.json");
   if (s.after.lock.includes(NAME))
     found.push(`consumer/pnpm-lock.yaml names ${NAME}`);
   if (s.after.manifest !== s.before.manifest || s.after.lock !== s.before.lock)
     found.push("the test changed a committed consumer file");
   const { copy } = s;
-  const store = `${copy.dir}/node_modules/.pnpm/`;
-  if (!copy.real.startsWith(store))
-    found.push(
-      `the installed package resolves to ${copy.real}, outside ${store}`,
-    );
-  for (const [path, bytes] of copy.tarball) {
-    const got = copy.files.get(path);
-    if (!got) found.push(`the installed package lacks ${path}`);
-    else if (!got.equals(bytes))
-      found.push(`the installed ${path} differs from the tarball's`);
-  }
-  for (const path of copy.files.keys())
-    if (!copy.tarball.has(path))
-      found.push(`the installed package holds ${path}, not in the tarball`);
+  found.push(...asTarball("the", copy.real, copy.files, s));
   if (
     !copy.lock.includes(`${NAME}@file:`) ||
     !copy.lock.includes(copy.tarballName)
@@ -135,9 +172,19 @@ function install(s: State): Finding[] {
   return found.map((message) => ({ id: "CON-01", message }));
 }
 
-/** CON-09: the type check of the copy reports no error, with SvelteDT's types from the installed package. */
-const types = (s: State): Finding[] =>
-  s.types.real.errors.map((message) => ({ id: "CON-09", message }));
+/** CON-20: the plain app's committed manifest names not the package and is unchanged; its install is the tarball's. */
+function plainInstall(s: State): Finding[] {
+  const { manifest, real, files } = s.plain;
+  const found = names(manifest.after, "consumer/plain/package.json");
+  if (manifest.after !== manifest.before)
+    found.push("the test changed consumer/plain/package.json");
+  found.push(...asTarball("the plain app's", real, files, s));
+  return found.map((message) => ({ id: "CON-20", message }));
+}
+
+/** CON-09 or CON-25: an app's type check reports no error, with SvelteDT's types from the installed package. */
+const types = (t: State["types"], id: string): Finding[] =>
+  t.real.errors.map((message) => ({ id, message }));
 
 const nodes = (n: Tree.Node): Tree.Node[] => [
   n,
@@ -172,13 +219,13 @@ const ORDERS = "07 03 15 01 20 11 05 18 09 13 02 17 06 14 10 19 04 12 16 08"
   .split(" ")
   .map((n) => `Order ${n}`);
 
-/** CON-02: the list page holds one table named "Orders" with the 20 rows of the fixed list, in its order. */
-function listPage(s: State): Finding[] {
-  const html = s.http.home.html;
+/** CON-02 or CON-21: the list page holds one table named "Orders" with the 20 rows of the fixed list, in its order. */
+function listPage(http: State["http"], id: string): Finding[] {
+  const html = http.home.html;
   const tables = elements(html, "table");
   const found: string[] = [];
-  if (s.http.home.status !== 200)
-    found.push(`the list page answered ${s.http.home.status}, not 200`);
+  if (http.home.status !== 200)
+    found.push(`the list page answered ${http.home.status}, not 200`);
   if (tables.length !== 1)
     found.push(`the list page holds ${tables.length} tables, not 1`);
   else {
@@ -195,15 +242,15 @@ function listPage(s: State): Finding[] {
         );
     });
   }
-  return found.map((message) => ({ id: "CON-02", message }));
+  return found.map((message) => ({ id, message }));
 }
 
-/** CON-03: no element of the server's HTML, as a parser reads it, has a `style` attribute. */
-function noStyle(s: State): Finding[] {
+/** CON-03 or CON-22: no element of the server's HTML, as a parser reads it, has a `style` attribute. */
+function noStyle(http: State["http"], id: string): Finding[] {
   return (
     [
-      ["list", s.http.home],
-      ["404", s.http.missing],
+      ["list", http.home],
+      ["404", http.missing],
     ] as const
   ).flatMap(([name, { html }]) =>
     nodes(parse(html))
@@ -212,7 +259,7 @@ function noStyle(s: State): Finding[] {
           "attrs" in n && n.attrs.some((a) => a.name === "style"),
       )
       .map((n) => ({
-        id: "CON-03",
+        id,
         message: `the ${name} page has a style attribute on <${n.tagName}>`,
       })),
   );
@@ -226,14 +273,14 @@ const STRICT = [
   "style-src-attr 'unsafe-hashes' 'sha256-S8qMpvofolR8Mpjy4kQvEm7m1q8clzU4dfDH0AmvZjo=' 'report-sample'",
 ];
 
-/** CON-04: each HTML answer carries the strict policy with one fresh nonce in `script-src` and no other addition. */
-function policy(s: State): Finding[] {
+/** CON-04 or CON-23: each HTML answer carries the strict policy with one fresh nonce in `script-src` and no other addition. */
+function policy(http: State["http"], id: string): Finding[] {
   const found: string[] = [];
   const nonces: string[] = [];
   for (const [name, { csp }] of [
-    ["list", s.http.home],
-    ["second list", s.http.again],
-    ["404", s.http.missing],
+    ["list", http.home],
+    ["second list", http.again],
+    ["404", http.missing],
   ] as const) {
     nonces.push(NONCE.exec(csp)?.[0] ?? "");
     const shape = csp
@@ -249,7 +296,7 @@ function policy(s: State): Finding[] {
   }
   if (new Set(nonces).size !== nonces.length)
     found.push("two responses carry the same nonce");
-  return found.map((message) => ({ id: "CON-04", message }));
+  return found.map((message) => ({ id, message }));
 }
 
 const attr = (n: Tree.Element, name: string): string | undefined =>
@@ -257,10 +304,14 @@ const attr = (n: Tree.Element, name: string): string | undefined =>
 const show = (n: Tree.Element): string =>
   `<script ${n.attrs.map((a) => `${a.name}="${a.value}"`).join(" ")}>`;
 
-/** CON-05: the list page loads the listener from its own origin as a plain script, before every other script. */
-function listenerFirst(s: State): Finding[] {
+/** CON-05 or CON-24: the list page loads the listener from its own origin as a plain script, before every other script. */
+function listenerFirst(
+  http: State["http"],
+  listener: string,
+  id: string,
+): Finding[] {
   const found: string[] = [];
-  const scripts = elements(s.http.home.html, "script");
+  const scripts = elements(http.home.html, "script");
   const at = scripts.findIndex((n) => attr(n, "src") === "/csp-listener.js");
   if (at < 0)
     found.push(
@@ -274,22 +325,22 @@ function listenerFirst(s: State): Finding[] {
       if (attr(n, "type") !== "module" || attr(n, "async") !== undefined)
         found.push(`a script comes before the listener: ${show(n)}`);
   }
-  const { status, html } = s.http.listener;
+  const { status, html } = http.listener;
   if (status !== 200)
     found.push(`the server answers /csp-listener.js with ${status}, not 200`);
-  else if (html !== s.listener)
+  else if (html !== listener)
     found.push("/csp-listener.js is not the bytes of the listener");
-  return found.map((message) => ({ id: "CON-05", message }));
+  return found.map((message) => ({ id, message }));
 }
 
-/** CON-11: no issue of `pnpm peers check` names the package; an issue that names only others is not this statement's. */
-function peers(s: State): Finding[] {
-  const { status, text } = s.peers.real;
+/** CON-11 or CON-26: no issue of `pnpm peers check` names the package; an issue naming only others is not the statement's. */
+function peers(p: State["peers"], id: string): Finding[] {
+  const { status, text } = p.real;
   if (status === 0 || !text.includes(NAME)) return [];
   const issue = text.split("\n").find((l) => l.startsWith("✕")) ?? "an issue";
   return [
     {
-      id: "CON-11",
+      id,
       message: `pnpm peers check reports an issue that names ${NAME}: ${issue}`,
     },
   ];
@@ -408,18 +459,39 @@ function production(s: State): Finding[] {
   return found.map((message) => ({ id: "CON-14", message }));
 }
 
+// CON-27: Tailwind 4's output opens its theme layer with the first and names its own properties with the second
+const TAILWIND = ["@layer theme", "--tw-"];
+
+/** CON-27: no .css file of the plain app's production client build holds Tailwind's output. */
+const noTailwind = (s: State): Finding[] =>
+  [...s.plain.css].flatMap(([path, body]) =>
+    TAILWIND.filter((mark) => body.includes(mark)).map((mark) => ({
+      id: "CON-27",
+      message: `${path} holds Tailwind's output (${mark})`,
+    })),
+  );
+
 /** Every statement over one state, in the spec's order. */
 export function analyse(s: State): Finding[] {
+  const { plain } = s;
   return [
     ...install(s),
-    ...listPage(s),
-    ...listenerFirst(s),
-    ...noStyle(s),
-    ...policy(s),
-    ...types(s),
-    ...peers(s),
+    ...listPage(s.http, "CON-02"),
+    ...listenerFirst(s.http, s.listener, "CON-05"),
+    ...noStyle(s.http, "CON-03"),
+    ...policy(s.http, "CON-04"),
+    ...types(s.types, "CON-09"),
+    ...peers(s.peers, "CON-11"),
     ...production(s),
     ...floor(s),
+    ...plainInstall(s),
+    ...listPage(plain.http, "CON-21"),
+    ...noStyle(plain.http, "CON-22"),
+    ...policy(plain.http, "CON-23"),
+    ...listenerFirst(plain.http, plain.listener, "CON-24"),
+    ...types(plain.types, "CON-25"),
+    ...peers(plain.peers, "CON-26"),
+    ...noTailwind(s),
   ];
 }
 
@@ -428,13 +500,15 @@ export const CANARIES: Canary[] = [
     (field): Canary => ({
       id: "CON-01",
       row: `${NAME} named in ${field} of the committed consumer/package.json`,
-      plant: (s) => ({
-        ...s,
-        after: {
-          ...s.after,
-          manifest: JSON.stringify({ [field]: { [NAME]: "link:.." } }),
-        },
-      }),
+      // Before and after alike: only the naming, not a changed file, can give the finding
+      plant: (s) => {
+        const manifest = JSON.stringify({ [field]: { [NAME]: "link:.." } });
+        return {
+          ...s,
+          before: { ...s.before, manifest },
+          after: { ...s.after, manifest },
+        };
+      },
       found: true,
     }),
   ),
@@ -627,7 +701,85 @@ export const CANARIES: Canary[] = [
     },
     found: true,
   },
+  ...plainCanaries(),
 ];
+
+/** One canary row per plain statement read from files or HTTP (CON-20 to CON-27), each planted in the plain part. */
+function plainCanaries(): Canary[] {
+  const row = (
+    id: string,
+    text: string,
+    part: (p: Plain) => Partial<Plain>,
+  ): Canary => ({
+    id,
+    row: text,
+    plant: (s) => ({ ...s, plain: { ...s.plain, ...part(s.plain) } }),
+    found: true,
+  });
+  const page = (
+    p: Plain,
+    which: keyof Plain["http"],
+    change: Partial<Page>,
+  ) => ({
+    http: { ...p.http, [which]: { ...p.http[which], ...change } },
+  });
+  return [
+    row(
+      "CON-20",
+      `${NAME} named in the committed consumer/plain/package.json`,
+      // Before and after alike: only the naming, not a changed file, can give the finding
+      () => {
+        const named = JSON.stringify({
+          devDependencies: { [NAME]: "link:../.." },
+        });
+        return { manifest: { before: named, after: named } };
+      },
+    ),
+    row("CON-21", "no table in the plain app's list page", (p) =>
+      page(p, "home", { html: "<p>Internal Error</p>" }),
+    ),
+    row("CON-22", "a style attribute in the plain app's 404 page", (p) =>
+      page(p, "missing", { html: '<div style="display: contents"></div>' }),
+    ),
+    row("CON-23", "'unsafe-inline' added to the plain app's style-src", (p) =>
+      page(p, "home", {
+        csp: p.http.home.csp.replace(
+          "style-src 'self'",
+          "style-src 'self' 'unsafe-inline'",
+        ),
+      }),
+    ),
+    row(
+      "CON-24",
+      "the plain app's listener after the framework's bootstrap script",
+      (p) =>
+        page(p, "home", {
+          html: `<html><head><script nonce="n">boot()</script><script src="/csp-listener.js"></script></head><body>${p.http.home.html}</body></html>`,
+        }),
+    ),
+    row(
+      "CON-25",
+      "the type report of a plain page that passes rows={42} to DataTable, as the real run plants it",
+      (p) => ({
+        types: { ...p.types, real: p.types.planted },
+      }),
+    ),
+    row(
+      "CON-26",
+      "a tarball whose peer range is above the plain app's Svelte",
+      (p) => ({
+        peers: { ...p.peers, real: p.peers.planted },
+      }),
+    ),
+    row(
+      "CON-27",
+      "Tailwind's theme layer in a file of the plain client CSS",
+      (p) => ({
+        css: new Map(p.css).set("planted.css", "@layer theme{}"),
+      }),
+    ),
+  ];
+}
 
 /** The first lines a failed command printed, without colour, for the details of a could-not-check. */
 const lines = (r: { stdout: string; stderr: string }): string[] =>
@@ -646,12 +798,13 @@ function readTree(dir: string): Contents {
   return files;
 }
 
-/** CON-14: every .js file of the production client build by its path under `dir`, as text; none when there is no such folder. */
-export function clientFiles(dir: string): Map<string, string> {
+/** Every file ending in `ext` (CON-14: .js, CON-27: .css) of a production client build by its path under `dir`, as
+ * text; none when there is no such folder. */
+export function clientFiles(dir: string, ext = ".js"): Map<string, string> {
   const files = new Map<string, string>();
   if (!existsSync(dir)) return files;
   for (const [path, bytes] of readTree(dir))
-    if (path.endsWith(".js")) files.set(path, bytes.toString("utf8"));
+    if (path.endsWith(ext)) files.set(path, bytes.toString("utf8"));
   return files;
 }
 
@@ -744,8 +897,12 @@ const answer = async (url: string): Promise<Page> => {
   };
 };
 
-/** The consumer's production server on a free port, asked for the three pages; the server is stopped afterwards. */
-async function serve(copy: string): Promise<State["http"] | string> {
+/** An app's production server on a free port, asked for the three pages; the server is stopped afterwards. `name`
+ * names the app in what it returns when it could not ask. */
+async function serve(
+  copy: string,
+  name: string,
+): Promise<State["http"] | string> {
   const port = await freePort();
   const server = spawn(process.execPath, ["build"], {
     cwd: copy,
@@ -763,14 +920,34 @@ async function serve(copy: string): Promise<State["http"] | string> {
           listener: await answer(`${base}/csp-listener.js`),
         };
       } catch {
-        if (server.exitCode !== null) return "the consumer server exited";
+        if (server.exitCode !== null) return `the ${name} server exited`;
         await new Promise((r) => setTimeout(r, 250));
       }
     }
-    return "the consumer server did not answer within 15 s";
+    return `the ${name} server did not answer within 15 s`;
   } finally {
     server.kill();
   }
+}
+
+/** Why the plain app's part cannot be checked, or undefined: the guards the Tailwind 4 app's part has, and its CSS. */
+function plainUnread(s: State): string | undefined {
+  const p = s.plain;
+  if (p.http.missing.status !== 404)
+    return `the plain app's /no-such-page answered ${p.http.missing.status}`;
+  if (!p.types.real.files || !p.types.planted.files)
+    return "the type check read no file of the plain app";
+  if (p.peers.planted.status === 0)
+    return "pnpm peers check did not report the planted peer range in the plain app";
+  if (!p.css.size) return "the plain app's client build holds no .css file";
+  // The marks are read from Tailwind's real output, so a Tailwind that wrote other ones cannot pass CON-27 unseen
+  const bodies = [...s.tailwindCss.values()];
+  const unseen = TAILWIND.filter(
+    (mark) => !bodies.some((b) => b.includes(mark)),
+  );
+  if (unseen.length)
+    return `the Tailwind 4 app's client CSS holds no ${unseen.join(" and no ")}: CON-27's marks are not Tailwind's output`;
+  return undefined;
 }
 
 /** The verdict on one state: the statements, then the canary rows that show they can fail. */
@@ -792,6 +969,8 @@ export function verdict(s: State): Result {
     );
   if (!s.client.files.size)
     return result(CANNOT, "the consumer's client build holds no .js file");
+  const plain = plainUnread(s);
+  if (plain) return result(CANNOT, plain);
   const findings = analyse(s);
   if (findings.length)
     return result(
@@ -816,30 +995,44 @@ export function verdict(s: State): Result {
 export interface Prepared {
   made: { contents: Contents; tgz: string };
   copy: string;
-  /** Where the copy's node_modules/@coding_doc/sveltedt link leads. */
+  /** Where the copy's node_modules/@coding_doc/sveltedt link leads, and plain/node_modules/@coding_doc/sveltedt's. */
   real: string;
+  plainReal: string;
 }
 
-/** Pack, copy the tracked consumer/, install from its lockfile, add the tarball, build: or why one step could not run. */
+/**
+ * Pack, copy the tracked consumer/, install from its lockfile, add the tarball to the Tailwind 4 app and to the plain
+ * app, build both: or why one step could not run.
+ */
 export function prepare(root: string, dir: string): Prepared | Result {
   const made = packed(root, dir);
   if (typeof made === "string") return result(CANNOT, made);
   const copy = join(dir, "copy");
   if (!copyTracked(root, copy))
     return result(CANNOT, "no file is tracked under consumer/");
+  const plain = join(copy, "plain");
   const pnpm = binaryOf("pnpm");
-  const steps: [string, string, string[]][] = [
+  const add = ["add", "-D", "--prefer-offline", made.tgz];
+  const steps: [string, string, string[], string][] = [
     [
       "pnpm install",
       pnpm,
       ["install", "--frozen-lockfile", "--prefer-offline"],
+      copy,
     ],
-    ["pnpm add", pnpm, ["add", "-D", "--prefer-offline", made.tgz]],
+    ["pnpm add", pnpm, add, copy],
+    ["pnpm add in plain/", pnpm, add, plain],
     // The build writes SvelteKit's generated tsconfig, which the consumer's extends (CON-09)
-    ["vite build", join(copy, "node_modules", ".bin", "vite"), ["build"]],
+    ["vite build", join(copy, "node_modules", ".bin", "vite"), ["build"], copy],
+    [
+      "vite build in plain/",
+      join(plain, "node_modules", ".bin", "vite"),
+      ["build"],
+      plain,
+    ],
   ];
-  for (const [name, cmd, args] of steps) {
-    const r = run(cmd, args, copy);
+  for (const [name, cmd, args, cwd] of steps) {
+    const r = run(cmd, args, cwd);
     if (r.status !== 0)
       return result(
         CANNOT,
@@ -847,11 +1040,19 @@ export function prepare(root: string, dir: string): Prepared | Result {
         lines(r),
       );
   }
-  try {
-    return { made, copy, real: realpathSync(join(copy, "node_modules", NAME)) };
-  } catch {
-    return result(CANNOT, `the copy holds no installed ${NAME}`);
-  }
+  const linked = (app: string): string | undefined => {
+    try {
+      return realpathSync(join(app, "node_modules", NAME));
+    } catch {
+      return undefined;
+    }
+  };
+  const real = linked(copy);
+  if (!real) return result(CANNOT, `the copy holds no installed ${NAME}`);
+  const plainReal = linked(plain);
+  if (!plainReal)
+    return result(CANNOT, `the copy's plain app holds no installed ${NAME}`);
+  return { made, copy, real, plainReal };
 }
 
 /** CON-09's canary: the list page with a number where the table's rows go, or undefined if it has no `rows={visible}`. */
@@ -861,6 +1062,89 @@ export function plantRows(source: string): string | undefined {
     : undefined;
 }
 
+/** CON-09's or CON-25's two type reports for an app folder: its own, then with rows={42} planted in its list page. */
+function typeReports(app: string, id: string): State["types"] | Result {
+  const real = typeCheck(app);
+  const page = join(app, "src", "routes", "+page.svelte");
+  const source = readFileSync(page, "utf8");
+  const plantedPage = plantRows(source);
+  if (plantedPage === undefined)
+    return result(
+      CANNOT,
+      `${id}'s canary found no rows={visible} in the list page`,
+    );
+  writeFileSync(page, plantedPage);
+  const planted = typeCheck(app);
+  writeFileSync(page, source);
+  if (!real || !planted)
+    return result(
+      CANNOT,
+      `svelte-check exited without a report in the consumer copy (${id})`,
+    );
+  return { real, planted };
+}
+
+/** The workspace projects of the consumer copy, by the `name` of their manifests: CON-11's and CON-26's. */
+export const PROJECTS = {
+  tailwind: "sveltedt-consumer",
+  plain: "sveltedt-consumer-plain",
+} as const;
+
+/** The peer report of one project of the workspace at `copy`, the check run for it alone, or undefined without one. */
+export const peerReport = (
+  copy: string,
+  project: string,
+): PeerReport | undefined =>
+  parsePeerReport(
+    run(binaryOf("pnpm"), ["--filter", project, "peers", "check"], copy),
+  );
+
+/**
+ * CON-11's or CON-26's two peer reports for one project of the copy's workspace: with the real tarball, then with `tgz`
+ * (a raised peer range) added in its folder `app`.
+ */
+function peerReports(
+  copy: string,
+  project: string,
+  app: string,
+  tgz: string,
+): State["peers"] | Result {
+  const pnpm = binaryOf("pnpm");
+  const peersCheck = () => peerReport(copy, project);
+  const real = peersCheck();
+  const added = run(pnpm, ["add", "-D", "--prefer-offline", tgz], app);
+  const planted = added.status === 0 ? peersCheck() : undefined;
+  if (!real || !planted)
+    return result(
+      CANNOT,
+      `pnpm peers check gave no report for ${project} in the consumer copy`,
+      lines(added),
+    );
+  return { real, planted };
+}
+
+/** The tarball with its peer range for svelte raised to ^6.0.0 (CON-11's and CON-26's planted row). */
+function raisedPeer(
+  made: Prepared["made"],
+  manifest: { peerDependencies?: Record<string, string> },
+  dir: string,
+): string {
+  const raised = {
+    ...manifest,
+    peerDependencies: { ...manifest.peerDependencies, svelte: "^6.0.0" },
+  };
+  return planted(
+    new Map(made.contents).set(
+      "package.json",
+      Buffer.from(JSON.stringify(raised)),
+    ),
+    dir,
+    "peer6",
+  );
+}
+
+const PLAIN_MANIFEST = join("consumer", "plain", "package.json");
+
 export async function check(root: string): Promise<Result> {
   const dir = mkdtempSync(join(tmpdir(), "consumer-"));
   try {
@@ -868,28 +1152,18 @@ export async function check(root: string): Promise<Result> {
     if (isResult(prepared)) return prepared;
     // After the preparation, which reads nothing but the tracked files: a missing lockfile ends it, not this read
     const before = committed(root);
-    const { made, copy, real } = prepared;
-    const pnpm = binaryOf("pnpm");
-    const typed = typeCheck(copy);
-    const page = join(copy, "src", "routes", "+page.svelte");
-    const source = readFileSync(page, "utf8");
-    const plantedPage = plantRows(source);
-    if (plantedPage === undefined)
-      return result(
-        CANNOT,
-        "CON-09's canary found no rows={visible} in the list page",
-      );
-    writeFileSync(page, plantedPage);
-    const typedPlanted = typeCheck(copy);
-    writeFileSync(page, source);
-    if (!typed || !typedPlanted)
-      return result(
-        CANNOT,
-        "svelte-check exited without a report in the consumer copy",
-      );
-    const http = await serve(copy);
+    const plainBefore = readFileSync(join(root, PLAIN_MANIFEST), "utf8");
+    const { made, copy, real, plainReal } = prepared;
+    const plain = join(copy, "plain");
+    const typed = typeReports(copy, "CON-09");
+    if (isResult(typed)) return typed;
+    const plainTyped = typeReports(plain, "CON-25");
+    if (isResult(plainTyped)) return plainTyped;
+    const http = await serve(copy, "Tailwind 4 app's");
     if (typeof http === "string") return result(CANNOT, http);
-    // What the real tarball installed, read before CON-11 replaces it with a planted one
+    const plainHttp = await serve(plain, "plain app's");
+    if (typeof plainHttp === "string") return result(CANNOT, plainHttp);
+    // What the real tarball installed, read before CON-11 and CON-26 replace it with a planted one
     const installedCopy: Copy = {
       dir: realpathSync(copy),
       real,
@@ -898,8 +1172,7 @@ export async function check(root: string): Promise<Result> {
       lock: readFileSync(join(copy, "pnpm-lock.yaml"), "utf8"),
       tarballName: made.tgz.slice(dir.length + 1),
     };
-    // CON-11: the peer check of the real tarball, then of one whose peer range for svelte is above the installed version
-    const peerReal = parsePeerReport(run(pnpm, ["peers", "check"], copy));
+    const plainFiles = readTree(plainReal);
     const manifest = JSON.parse(
       made.contents.get("package.json")?.toString() ?? "",
     ) as {
@@ -907,33 +1180,20 @@ export async function check(root: string): Promise<Result> {
     };
     const floorState = floorOf(copy, manifest);
     if (typeof floorState === "string") return result(CANNOT, floorState);
-    (manifest.peerDependencies ??= {}).svelte = "^6.0.0";
-    const tgz6 = planted(
-      new Map(made.contents).set(
-        "package.json",
-        Buffer.from(JSON.stringify(manifest)),
-      ),
-      dir,
-      "peer6",
-    );
-    const added = run(pnpm, ["add", "-D", "--prefer-offline", tgz6], copy);
-    const peerPlanted =
-      added.status === 0
-        ? parsePeerReport(run(pnpm, ["peers", "check"], copy))
-        : undefined;
-    if (!peerReal || !peerPlanted)
-      return result(
-        CANNOT,
-        "pnpm peers check gave no report in the consumer copy",
-        lines(added),
-      );
+    const tgz6 = raisedPeer(made, manifest, dir);
+    const peerState = peerReports(copy, PROJECTS.tailwind, copy, tgz6);
+    if (isResult(peerState)) return peerState;
+    // After the Tailwind 4 app holds the raised peer range: the plain app's real report then names no issue only if the
+    // filter keeps the other project's issues out of it, so a filter that did not would be a CON-26 finding, not a pass
+    const plainPeers = peerReports(copy, PROJECTS.plain, plain, tgz6);
+    if (isResult(plainPeers)) return plainPeers;
     return verdict({
       before,
       after: committed(root),
       http,
       listener: readFileSync(join(copy, "static", "csp-listener.js"), "utf8"),
-      types: { real: typed, planted: typedPlanted },
-      peers: { real: peerReal, planted: peerPlanted },
+      types: typed,
+      peers: peerState,
       floor: floorState,
       copy: installedCopy,
       client: {
@@ -941,6 +1201,23 @@ export async function check(root: string): Promise<Result> {
         ...faultTexts(
           readFileSync(join(root, "src", "lib", "faults.ts"), "utf8"),
         ),
+      },
+      tailwindCss: clientFiles(join(copy, "build", "client"), ".css"),
+      plain: {
+        manifest: {
+          before: plainBefore,
+          after: readFileSync(join(root, PLAIN_MANIFEST), "utf8"),
+        },
+        real: plainReal,
+        files: plainFiles,
+        listener: readFileSync(
+          join(plain, "static", "csp-listener.js"),
+          "utf8",
+        ),
+        http: plainHttp,
+        types: plainTyped,
+        peers: plainPeers,
+        css: clientFiles(join(plain, "build", "client"), ".css"),
       },
     });
   } finally {
