@@ -25,6 +25,7 @@ import {
   clientFiles,
   faultTexts,
   floorOf,
+  installedVersion,
   parsePeerReport,
   MEMBERS,
   peerReport,
@@ -72,6 +73,12 @@ const HTTP: State["http"] = {
     html: "<!doctype html><p>Not found</p>",
   },
 };
+// A failing report whose one issue names another package's peer, not the planted range
+const OTHER_PEER = [
+  "Issues with peer dependencies found",
+  "",
+  "✕ unmet peer @popperjs/core",
+].join("\n");
 const PEERS: State["peers"] = {
   real: { status: 0, text: OK },
   planted: { status: 1, text: UNMET },
@@ -86,6 +93,19 @@ const TYPES: State["types"] = {
   },
 };
 const PLAIN_MANIFEST = '{"devDependencies":{"svelte":"5.57.1"}}\n';
+// The Bootstrap app's one client stylesheet, as Vite bundles its root layout's three imports, and its list page linking it
+const BOOTSTRAP_CSS_FILE = "_app/immutable/assets/0.B5.css";
+const BOOTSTRAP_CSS =
+  ":root,[data-bs-theme=light]{--bs-blue:#0d6efd}tbody,td,tfoot,th,thead,tr{border-style:solid}.sdt-caption{clip-path:inset(50%)}.app td{padding:4px}";
+const BOOTSTRAP_HTTP: State["http"] = {
+  ...HTTP,
+  home: {
+    ...HTTP.home,
+    html: shell(
+      `${SCRIPTS}<link href="./${BOOTSTRAP_CSS_FILE}" rel="stylesheet">`,
+    ),
+  },
+};
 const GOOD: State = {
   listener: LISTENER,
   before: {
@@ -119,6 +139,17 @@ const GOOD: State = {
       ["_app/immutable/assets/0.css", ".sdt-caption{clip-path:inset(50%)}"],
     ]),
   },
+  bootstrap: {
+    manifest: { before: PLAIN_MANIFEST, after: PLAIN_MANIFEST },
+    real: `${COPY}/node_modules/.pnpm/@coding_doc+sveltedt@file+x.tgz/node_modules/@coding_doc/sveltedt`,
+    files: FILES,
+    listener: LISTENER,
+    http: BOOTSTRAP_HTTP,
+    types: TYPES,
+    peers: PEERS,
+    css: new Map([[BOOTSTRAP_CSS_FILE, BOOTSTRAP_CSS]]),
+  },
+  bootstrapVersion: "5.3.9",
   floor: { peer: "^5.57.1", installed: "5.57.1" },
   tailwindCss: new Map([
     ["_app/immutable/assets/0.css", "@layer theme{:root{--tw-font:x}}"],
@@ -391,6 +422,25 @@ test("could not check: a 404 that is not 404, a planted peer range pnpm does not
   };
   assert.equal(verdict(quiet).code, 3);
   assert.match(verdict(quiet).summary, /did not report the planted peer range/);
+  // A report that fails for another package's peer has not seen the planted range either
+  const elsewhere: State = {
+    ...GOOD,
+    peers: { ...GOOD.peers, planted: { status: 1, text: OTHER_PEER } },
+  };
+  assert.equal(verdict(elsewhere).code, 3);
+  assert.match(
+    verdict(elsewhere).summary,
+    /did not report the planted peer range/,
+  );
+  // One that names the package for another range than the planted one has not seen it either
+  const other: State = {
+    ...GOOD,
+    peers: {
+      ...GOOD.peers,
+      planted: { status: 1, text: UNMET.replace("^6.0.0", "^5.99.0") },
+    },
+  };
+  assert.equal(verdict(other).code, 3);
   const blind: State = {
     ...GOOD,
     types: { ...GOOD.types, planted: { files: 170, errors: [] } },
@@ -865,6 +915,12 @@ test("could not check: the plain app's 404 is not 404, its type check read no fi
       "pnpm peers check did not report the planted peer range in the plain app",
     ],
     [
+      withPlain({
+        peers: { ...PEERS, planted: { status: 1, text: OTHER_PEER } },
+      }),
+      "pnpm peers check did not report the planted peer range in the plain app",
+    ],
+    [
       withPlain({ css: new Map() }),
       "the plain app's client build holds no .css file",
     ],
@@ -889,6 +945,144 @@ test("clientFiles reads the .css files when asked, nested ones included", () => 
   } finally {
     rmSync(dir, { recursive: true, force: true });
   }
+});
+
+// ---- The Bootstrap app (CON-31 to CON-38, CON-42, CON-43): its own part of the state, read under its own ids
+const withBootstrap = (part: Partial<State["bootstrap"]>): State => ({
+  ...GOOD,
+  bootstrap: { ...GOOD.bootstrap, ...part },
+});
+
+test("the canaries hold a row for each Bootstrap statement read from files or HTTP", () => {
+  const ids = new Set(CANARIES.map((k) => k.id));
+  for (let n = 31; n <= 38; n++) assert.ok(ids.has(`CON-${n}`), `CON-${n}`);
+  for (const id of ["CON-42", "CON-43"]) assert.ok(ids.has(id), id);
+  // CON-43's rows reach its order and layer rule, not only the lookup of the linked file
+  assert.ok(
+    CANARIES.some((k) => k.id === "CON-43" && /layer/.test(k.row)),
+    "no CON-43 canary row plants a layer",
+  );
+});
+
+test("CON-31 to CON-38: each Bootstrap finding carries the Bootstrap id and names the Bootstrap app", () => {
+  assert.deepEqual(found(withBootstrap({ real: "/repo/dist" }), "CON-31"), [
+    `the Bootstrap app's installed package resolves to /repo/dist, outside ${COPY}/node_modules/.pnpm/`,
+  ]);
+  const other = withBootstrap({ listener: "other\n" });
+  assert.equal(found(other, "CON-35").length, 1);
+  assert.deepEqual(found(other, "CON-24"), []);
+  assert.deepEqual(
+    found(
+      withBootstrap({
+        css: new Map([[BOOTSTRAP_CSS_FILE, `${BOOTSTRAP_CSS}--tw-x`]]),
+      }),
+      "CON-38",
+    ),
+    [`${BOOTSTRAP_CSS_FILE} holds Tailwind's output (--tw-)`],
+  );
+});
+
+test("CON-42: the Bootstrap app's installed Bootstrap is a 5.3 release", () => {
+  const at = (version: string): string[] =>
+    found({ ...GOOD, bootstrapVersion: version }, "CON-42");
+  assert.deepEqual(at("5.3.9"), []);
+  assert.deepEqual(at("5.3.10"), []);
+  for (const version of ["6.0.0", "5.4.0", "5.30.0"])
+    assert.deepEqual(at(version), [
+      `the Bootstrap app installs bootstrap ${version}, not a 5.3 release (PRD-T11)`,
+    ]);
+});
+
+test("CON-42's read: the version an app folder installed, or none", () => {
+  const app = mkdtempSync(join(tmpdir(), "installed-"));
+  try {
+    assert.equal(installedVersion(app, "bootstrap"), "");
+    const dir = join(app, "node_modules", "bootstrap");
+    mkdirSync(dir, { recursive: true });
+    writeFileSync(join(dir, "package.json"), '{"version":"6.0.0"}');
+    assert.equal(installedVersion(app, "bootstrap"), "6.0.0");
+    writeFileSync(join(dir, "package.json"), '{"version":6}');
+    assert.equal(installedVersion(app, "bootstrap"), "");
+  } finally {
+    rmSync(app, { recursive: true, force: true });
+  }
+});
+
+test("could not check: no bootstrap installed in the copy's Bootstrap app", () => {
+  const r = verdict({ ...GOOD, bootstrapVersion: "" });
+  assert.equal(r.code, CANNOT);
+  assert.equal(
+    r.summary,
+    "the copy's Bootstrap app holds no installed bootstrap",
+  );
+});
+
+test("CON-43: the Bootstrap app's list page links a stylesheet of its build with Bootstrap's rules, then the package's, then its own", () => {
+  const message =
+    "the Bootstrap app's list page links no stylesheet of its build that holds Bootstrap's rules, then the package's, then its own, unlayered";
+  const css = (body: string) =>
+    found(
+      withBootstrap({ css: new Map([[BOOTSTRAP_CSS_FILE, body]]) }),
+      "CON-43",
+    );
+  assert.deepEqual(css(BOOTSTRAP_CSS), []);
+  // The package's rules before Bootstrap's, the app's before the package's, no Bootstrap, or a layer around them
+  const [bs, pkg, app] = [
+    ":root,[data-bs-theme=light]{--bs-blue:#0d6efd}",
+    ".sdt-caption{clip-path:inset(50%)}",
+    ".app td{padding:4px}",
+  ];
+  for (const body of [
+    pkg + bs + app,
+    bs + app + pkg,
+    pkg + app,
+    `@layer base{${bs}}${pkg}${app}`,
+  ])
+    assert.deepEqual(css(body), [message], body);
+  // The plain app's page in its place: it links a file the Bootstrap build does not hold
+  assert.deepEqual(found(withBootstrap({ http: HTTP }), "CON-43"), [message]);
+  // Another stylesheet linked beside it changes nothing; the file linked only for preloading is not a stylesheet
+  const linking = (links: string): State =>
+    withBootstrap({
+      http: {
+        ...BOOTSTRAP_HTTP,
+        home: { ...BOOTSTRAP_HTTP.home, html: shell(`${SCRIPTS}${links}`) },
+      },
+    });
+  const good = `./${BOOTSTRAP_CSS_FILE}`;
+  assert.deepEqual(
+    found(
+      linking(
+        `<link href="./other.css" rel="stylesheet"><link href="${good}" rel="stylesheet">`,
+      ),
+      "CON-43",
+    ),
+    [],
+  );
+  assert.deepEqual(
+    found(linking(`<link href="${good}" rel="preload" as="style">`), "CON-43"),
+    [message],
+  );
+  // The real file name read with an absolute path, as SvelteKit writes when paths.relative is false
+  const absolute = withBootstrap({
+    http: {
+      ...BOOTSTRAP_HTTP,
+      home: {
+        ...BOOTSTRAP_HTTP.home,
+        html: BOOTSTRAP_HTTP.home.html.replace("./_app", "/_app"),
+      },
+    },
+  });
+  assert.deepEqual(found(absolute, "CON-43"), []);
+});
+
+test("could not check: the Bootstrap app's guards name it", () => {
+  const r = verdict(withBootstrap({ css: new Map() }));
+  assert.equal(r.code, CANNOT);
+  assert.equal(
+    r.summary,
+    "the Bootstrap app's client build holds no .css file",
+  );
 });
 
 // ---- Review fixes for the plain app (part 2 of #342)
