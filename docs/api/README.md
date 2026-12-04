@@ -1,4 +1,4 @@
-# @hniedner/sveltedt
+# @coding_doc/sveltedt
 
 ## Modules
 

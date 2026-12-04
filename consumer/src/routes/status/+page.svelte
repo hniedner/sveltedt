@@ -2,8 +2,8 @@
   // CON-17 of spec/package.md: a table rendered on the server with `status` loading, or with ?busy a ready table of the
   // list page's orders with `busy` true; neither ever settles, so the test reads it before and after hydration
   import { page } from "$app/state";
-  import { DataTable } from "@hniedner/sveltedt";
-  import type { DataTableColumn } from "@hniedner/sveltedt";
+  import { DataTable } from "@coding_doc/sveltedt";
+  import type { DataTableColumn } from "@coding_doc/sveltedt";
   import { orders } from "../../lib/orders.ts";
   import type { Order } from "../../lib/orders.ts";
 

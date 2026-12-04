@@ -3,8 +3,8 @@
     DataTable,
     Pagination,
     type DataTableColumn,
-  } from "@hniedner/sveltedt";
-  import { createConnection } from "@hniedner/sveltedt/connection";
+  } from "@coding_doc/sveltedt";
+  import { createConnection } from "@coding_doc/sveltedt/connection";
   import type { Order } from "./orders.ts";
 
   const columns: DataTableColumn<Order>[] = [

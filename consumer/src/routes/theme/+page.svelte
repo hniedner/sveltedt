@@ -2,8 +2,8 @@
   // THEME-10's table in the Tailwind 4 app (CON-12 of spec/package.md): as many rows as ?rows= says (default 2); with
   // ?wrap it sits inside a wrapper whose Tailwind utility sets the body cells' padding (CON-13)
   import { page } from "$app/state";
-  import { DataTable } from "@hniedner/sveltedt";
-  import type { DataTableColumn } from "@hniedner/sveltedt";
+  import { DataTable } from "@coding_doc/sveltedt";
+  import type { DataTableColumn } from "@coding_doc/sveltedt";
 
   interface Item {
     id: string;

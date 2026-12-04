@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { DataTable, type DataTableColumn } from "@hniedner/sveltedt";
+  import { DataTable, type DataTableColumn } from "@coding_doc/sveltedt";
 
   // The page of the real-browser filter tests: a sortable Name, a sortable Region with a text filter and a Link with a
   // text filter, over synthetic rows. Nothing sorts or filters here; the handlers the table requires do nothing.

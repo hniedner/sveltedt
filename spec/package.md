@@ -1,6 +1,6 @@
 # The package and the consumer project: package spec
 
-- **Name:** what a consumer gets: the packed package (the tarball of `@hniedner/sveltedt`) and the consumer project
+- **Name:** what a consumer gets: the packed package (the tarball of `@coding_doc/sveltedt`) and the consumer project
   in `consumer/`, a SvelteKit app with server rendering that takes SvelteDT from that tarball (CON-01) (PRD section
   5.3, PRD-W8).
 - **Status:** part 1 of the package spec. Later parts add their statements to this file; the trace at the end says
@@ -169,7 +169,7 @@ conditions `style` and `default`, both naming the same file in the tarball.
   When the manifest cannot be read, the check reports "could not check".
 - Reason: one import line serves every host. MEASURED 2026-11-18 in a probe (three packed stubs installed with pnpm
   12.19.0, built with Vite 8.3.8 and, for Tailwind, `@tailwindcss/vite` 4.3.5): with `style` and `default` the
-  specifier `@hniedner/sveltedt/styles.css` resolves from a JavaScript import, from a CSS `@import`, and from a
+  specifier `@coding_doc/sveltedt/styles.css` resolves from a JavaScript import, from a CSS `@import`, and from a
   Tailwind 4 `@import ... layer(components)`, landing inside that layer; with `style` alone the JavaScript import
   fails; `default` alone resolved in all three, and `style` stays for tools that resolve CSS by that condition
   (INFERRED: not measured beyond these three). CON-10 runs PRD-T3's probe in the consumer project.
@@ -264,20 +264,20 @@ consumer project, and leave the committed consumer project unchanged.
 
   | What is read | Result |
   |---|---|
-  | the copy's `node_modules/@hniedner/sveltedt`, links followed | lies under the copy's `node_modules/.pnpm/`, and holds exactly the tarball's files, with the same names and bytes |
-  | the copy's lockfile | records the tarball as the source of `@hniedner/sveltedt` |
-  | `consumer/package.json` and `consumer/pnpm-lock.yaml` in the checkout | the same bytes after the test as before it, and neither names `@hniedner/sveltedt` |
-  | `@hniedner/sveltedt` named in the committed `consumer/package.json` (any dependency field) | finding |
+  | the copy's `node_modules/@coding_doc/sveltedt`, links followed | lies under the copy's `node_modules/.pnpm/`, and holds exactly the tarball's files, with the same names and bytes |
+  | the copy's lockfile | records the tarball as the source of `@coding_doc/sveltedt` |
+  | `consumer/package.json` and `consumer/pnpm-lock.yaml` in the checkout | the same bytes after the test as before it, and neither names `@coding_doc/sveltedt` |
+  | `@coding_doc/sveltedt` named in the committed `consumer/package.json` (any dependency field) | finding |
   | the copy's installed package resolving to a folder of the repository outside the copy | finding |
 
   The copy includes the consumer's own tracked package-manager settings (SUP-10 of `spec/release.md`). When the copy
-  holds no installed `@hniedner/sveltedt`, the check reports "could not check". Break that turns it red: the committed
-  `consumer/package.json` given `"@hniedner/sveltedt": "link:.."`.
+  holds no installed `@coding_doc/sveltedt`, the check reports "could not check". Break that turns it red: the committed
+  `consumer/package.json` given `"@coding_doc/sveltedt": "link:.."`.
 - Reason: a package is tested as a consumer gets it: packed, then installed by the package manager into a project of its
   own; a linked install reads the repository instead, so broken `exports`, missing files or types that only resolve
   inside the repository pass unseen. The committed project names no tarball, so its frozen install never meets a tarball
   whose checksum changes with every build, and no `file:` entry is committed. A reader of the README quick start adds
-  the package the same way, with the same command form (`pnpm add -D @hniedner/sveltedt`): as a development dependency,
+  the package the same way, with the same command form (`pnpm add -D @coding_doc/sveltedt`): as a development dependency,
   which the Node adapter bundles into the app's server build ("Development dependencies will be bundled into your app",
   READ, svelte.dev/docs/kit/adapter-node); the Svelte documentation recommends neither form (READ, its packaging, FAQ
   and adapter pages), so this one is stated here once. The two installs run in the consumer test itself; if they ever
@@ -407,14 +407,14 @@ other script of the page.
 **CON-10** The component's styles MUST apply in the consumer through one import of the package's stylesheet by its
 public specifier.
 - Examples (in the Tailwind 4 app of the consumer project (PRD-W8), whose stylesheet holds `@import "tailwindcss";` and
-  then `@import "@hniedner/sveltedt/styles.css" layer(components);`, as PRD-T3 tells a Tailwind 4 application to write;
+  then `@import "@coding_doc/sveltedt/styles.css" layer(components);`, as PRD-T3 tells a Tailwind 4 application to write;
   the test opens `/` in each engine and measures the caption as A11Y-13 of `spec/table.md` does; the second row is a
   canary, a copy without the second import, which must be found):
 
   | Consumer | Caption |
   |---|---|
   | the real consumer project | visually hidden: its bounding box at most 1 by 1 CSS px |
-  | a copy without the import of `@hniedner/sveltedt/styles.css` | larger than 1 by 1 CSS px, found |
+  | a copy without the import of `@coding_doc/sveltedt/styles.css` | larger than 1 by 1 CSS px, found |
 
   Only the package's stylesheet hides the caption; the second row shows that no rule of the consumer's own files does
   it instead. The second row's copy is the one the development server runs (CON-08), which goes without the import.
@@ -424,16 +424,16 @@ public specifier.
 - Layer: consumer browser.
 - Traces: PRD-T3, PRD-W8.
 
-**CON-11** The package manager's peer check in the consumer copy MUST report no issue that names `@hniedner/sveltedt`.
+**CON-11** The package manager's peer check in the consumer copy MUST report no issue that names `@coding_doc/sveltedt`.
 - Examples (the test runs `pnpm peers check` in the copy of CON-01 after the tarball is added and reads the issues of
-  its report that name `@hniedner/sveltedt`; when the command gives no report, the check reports "could not check";
+  its report that name `@coding_doc/sveltedt`; when the command gives no report, the check reports "could not check";
   the second row is a canary, a tarball whose packed manifest is planted with the range, added to its own copy, which
   must be found):
 
   | `peerDependencies.svelte` of the added tarball | `pnpm peers check` |
   |---|---|
-  | the real tarball's range | no issue names `@hniedner/sveltedt` |
-  | a range above the Svelte version the copy installs (`^6.0.0` against 5.x) | an unmet peer `svelte` wanted by `@hniedner/sveltedt`, found |
+  | the real tarball's range | no issue names `@coding_doc/sveltedt` |
+  | a range above the Svelte version the copy installs (`^6.0.0` against 5.x) | an unmet peer `svelte` wanted by `@coding_doc/sveltedt`, found |
 
   An issue that names only the consumer's own packages is not this statement's. Break that turns it red: the packed
   manifest's peer range raised above the Svelte version the consumer's lockfile holds.
@@ -484,7 +484,7 @@ of `spec/table.md`) nor the English fault texts of the console line of the table
 - Traces: PRD-D3, PRD-B14.
 
 **CON-15** The consumer's connection page, built for production, MUST show the rows and the pager that
-`createConnection`, imported from `@hniedner/sveltedt/connection` of the installed package, maps from its `send`'s
+`createConnection`, imported from `@coding_doc/sveltedt/connection` of the installed package, maps from its `send`'s
 answers, and load the page a press of the pager asks for.
 - Example (consumer browser): the connection page is the consumer's page at `/connection`. It renders a `DataTable`
   with the caption "Orders" and a `Pagination` labelled "Orders pages" from one `createConnection` with the query

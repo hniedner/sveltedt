@@ -3,7 +3,7 @@
     DataTable,
     type DataTableColumn,
     type DataTableStatus,
-  } from "@hniedner/sveltedt";
+  } from "@coding_doc/sveltedt";
 
   // The page of the real-browser slow-load tests: it mounts loading, or in the status `?status=` names, with both
   // callbacks passed (Cancel shows from 6 seconds of loading, Try again once `status` is stopped or failed), so the

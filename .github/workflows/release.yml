@@ -80,7 +80,7 @@ jobs:
     timeout-minutes: 10
     environment:
       name: npm
-      url: https://www.npmjs.com/package/@hniedner/sveltedt
+      url: https://www.npmjs.com/package/@coding_doc/sveltedt
     permissions:
       id-token: write # the OIDC token npm exchanges for a publish, which also signs the provenance
     steps:

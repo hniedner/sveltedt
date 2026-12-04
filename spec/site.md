@@ -219,11 +219,11 @@ output when it listens, and MUST write nothing there when it refuses.
 **IMP-01** The site's source MUST import SvelteDT only through the package's public exports.
 - Examples (the scan covers every `.ts`, `.mts`, `.cts`, `.js`, `.mjs`, `.cjs` and `.svelte` file under `site/` except
   its build folder and `node_modules`, the site's Vite and TypeScript configuration included, and every `.css` file
-  there, whose `@import` rules it reads as imports. An import of SvelteDT is a specifier that is `@hniedner/sveltedt` or
-  starts with `@hniedner/sveltedt/`, or a relative path that resolves, as written and without following links, into the
+  there, whose `@import` rules it reads as imports. An import of SvelteDT is a specifier that is `@coding_doc/sveltedt` or
+  starts with `@coding_doc/sveltedt/`, or a relative path that resolves, as written and without following links, into the
   repository's `src/` folder or into the package's build output (`dist/`), or to the repository root or a folder above
   it (which holds the repository's own `src/`); a relative path to anything else, such as a shared test fixture, is not
-  one. It is allowed only when it is written `@hniedner/sveltedt` or `@hniedner/sveltedt/` plus a subpath the `exports`
+  one. It is allowed only when it is written `@coding_doc/sveltedt` or `@coding_doc/sveltedt/` plus a subpath the `exports`
   field of the repository's root `package.json` names, and when no alias or `paths` entry redirects that name. The test
   runs every row as a canary that must be found; each file canary is planted in `site/src/`, where `../../` reaches the
   repository root):
@@ -235,12 +235,12 @@ output when it listens, and MUST write nothing there when it refuses.
   | `await import('../../src/lib/Pagination.svelte')` in a `.ts` file |
   | `import { DataTable } from '../../dist/index.js'` in a `.ts` file |
   | `import { DataTable } from '../../src/lib/DataTable.svelte'` inside the `<script>` of a `.svelte` file |
-  | `import { DataTable } from '@hniedner/sveltedt/src/lib/DataTable.svelte'`, a subpath `exports` does not name |
-  | an alias in the site's Vite configuration that points `@hniedner/sveltedt` at a folder of the repository |
-  | a `paths` entry in the site's TypeScript configuration that points `@hniedner/sveltedt` at a folder of the repository |
+  | `import { DataTable } from '@coding_doc/sveltedt/src/lib/DataTable.svelte'`, a subpath `exports` does not name |
+  | an alias in the site's Vite configuration that points `@coding_doc/sveltedt` at a folder of the repository |
+  | a `paths` entry in the site's TypeScript configuration that points `@coding_doc/sveltedt` at a folder of the repository |
   | `@import '../../src/lib/styles.css';` in a `.css` file |
 
-  A site that imports only `@hniedner/sveltedt` and `@hniedner/sveltedt/styles.css` and resolves them as a consumer
+  A site that imports only `@coding_doc/sveltedt` and `@coding_doc/sveltedt/styles.css` and resolves them as a consumer
   does, with no alias, passes. The scan reports how many files it read; with no root `package.json`, no `exports`
   field in it, or no file read, it reports "could not check", which blocks like a finding.
 - Reason: the site may use only what a consumer can; a deep import hides a missing or broken export, and the site
@@ -678,7 +678,7 @@ policy.
 ## 8. The connection page (CPAGE, milestone 3)
 
 - The connection page is the build's `connection.html`, served at `/connection.html`.
-- Its script calls `createConnection`, imported from `@hniedner/sveltedt/connection`, with:
+- Its script calls `createConnection`, imported from `@coding_doc/sveltedt/connection`, with:
   - the map F;
   - the query `{ limit: 10 }`;
   - an `onerror`;
@@ -832,7 +832,7 @@ when it shows, with `aria-expanded` saying which and focus staying on the toggle
   starting with `/`, optionally with a query) and `shows`, a text the view it leads to shows.
 - "The new page" is the build's `new.html`, served at `/new.html`, built from the release list.
 - "The preview" is `node scripts/preview.ts`: it packs the package (as `scripts/check-package.ts` does), builds the
-  site in a copy whose `@hniedner/sveltedt` is that tarball, and serves the build as the site's start does (SRV-05 to
+  site in a copy whose `@coding_doc/sveltedt` is that tarball, and serves the build as the site's start does (SRV-05 to
   SRV-07). The owner opens it before approving a release (PRD-S7).
 - "The release sweep" is SWEEP-01: every view the new page links, checked in the browser step on the site's build.
   The commit a release is tagged from has passed the gate (tag.yml), so the sweep has run on the release's views; the

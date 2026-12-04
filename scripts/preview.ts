@@ -1,7 +1,7 @@
 // preview: the test site built from the packed package and served for the owner's acceptance before a release
 // (spec/site.md section 10, PREV-01 and PREV-02; PRD-S7). Run it in a checkout of the release's tag:
 //   node scripts/preview.ts [--root <dir>]
-// It packs the package, builds the site in a scratch copy whose @hniedner/sveltedt is that tarball, prints what it
+// It packs the package, builds the site in a scratch copy whose @coding_doc/sveltedt is that tarball, prints what it
 // previews and serves the build as `pnpm site:serve` does (127.0.0.1:4173) until it is stopped. Exit codes
 // (docs/engineering/gates.md, G1): 2 usage, 3 could not pack, build or start, or the release list is for another
 // version than HEAD's tag.
@@ -27,7 +27,7 @@ import type { Result } from "./gate-step.ts";
 import { CANNOT, PASS } from "./pinned.ts";
 
 /**
- * PREV-01: the site built in a copy under `dir` whose `@hniedner/sveltedt` holds `contents` (the tarball's files);
+ * PREV-01: the site built in a copy under `dir` whose `@coding_doc/sveltedt` holds `contents` (the tarball's files);
  * its build folder. Every other package of the copy is a link to the repository's own node_modules, so nothing is
  * installed; the site and svelte.config.js are copied without node_modules and dist.
  */
@@ -47,7 +47,7 @@ export function build(
   for (const entry of readdirSync(join(root, "node_modules")))
     if (entry !== ".bin")
       symlinkSync(join(root, "node_modules", entry), join(modules, entry));
-  const pkg = join(modules, "@hniedner", "sveltedt");
+  const pkg = join(modules, "@coding_doc", "sveltedt");
   for (const [path, bytes] of contents) {
     mkdirSync(dirname(join(pkg, path)), { recursive: true });
     writeFileSync(join(pkg, path), bytes);

@@ -131,7 +131,7 @@ refusing.
   - it is more than a helper.
 
   Until then it lives in a folder of its consumer, with a check that it imports nothing else from there.
-- **Example: SvelteDT**, the table component. Its repo is `sveltedt`; its npm package is `@hniedner/sveltedt`,
+- **Example: SvelteDT**, the table component. Its repo is `sveltedt`; its npm package is `@coding_doc/sveltedt`,
   because npm refused the bare name as too similar to an existing package.
 - **Versions follow semver.** `0.x` while the interface settles, `1.0.0` once the application ships on it. A breaking
   change is a major version with an upgrade note. Each release is a tag; its notes open with a written summary
