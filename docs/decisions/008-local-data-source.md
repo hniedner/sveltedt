@@ -31,9 +31,10 @@ Facts were measured in a Node probe (MEASURED), read in a package's published so
   and no phrase, match-sorter has two dependencies); none is a row model.
 - **DataTables 3.1.5, as a port source for its search builder only** (MIT, "Copyright SpryMedia Limited and other
   contributors", no dependencies, READ): about 55 lines. Its documented behaviour does not state the quirks its source
-  has (curly quotes delimit a phrase; `!x` excludes only when `x` is longer than one character after escaping; cells
-  join with two spaces, so a phrase never crosses two cells), so writing the rules from the manual would miss them.
-  Dropped from the port: HTML-entity decoding, which needs the DOM.
+  has (curly quotes delimit a phrase; `!x` excludes only when `x` is longer than one character after escaping; the
+  global search reads the cells joined with two spaces, so a phrase holding two spaces can cross two cells), so
+  writing the rules from the manual would miss them. Adapted in the port: each word is matched within one cell
+  (`spec/local.md`, LOCAL-23). Dropped from the port: HTML-entity decoding, which needs the DOM.
 - **Build it ourselves:** a pure TypeScript engine (rank arrays per sorted column, the sorted order and the filtered
   positions as `Int32Array`s) and a thin Svelte wrapper. About 350 to 500 lines of code and as many of tests
   (INFERRED); the probe ran in Node and matched TanStack's output order on four sorts at both sizes (MEASURED).
@@ -64,6 +65,11 @@ smart-search builder and its filter-text step with their MIT notice (in the port
 - Exit cost: none for the engine (ours); the port becomes ours once ported.
 - The template's maintenance, advisory and per-statement fit lines were not filled per candidate: every library
   candidate fails PRD-S5 before them, and the statements are written branch by branch (`spec/local.md`).
+
+- Search without a text cache (PRD-P4 keeps no search text between queries), MEASURED 2026-12-04 in Node 26.13.1 on
+  an Apple M4 Max, five columns of synthetic rows, median of six warm runs: the global search `beta "gamma 1" !zeta`
+  takes 7.8 ms at 10,000 rows and 70 ms at 100,000; a text filter on one column 2.1 ms and 20 ms; a categorical
+  filter 1.6 ms and 16 ms. The browser budget is PRD-P4's test in milestone 10.
 
 **Reopens when:** a requirement needs fuzzy search, grouping or faceting, or the first-sort budget (PRD-P4,
 milestone 10) cannot be met with the rank arrays.
