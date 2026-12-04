@@ -290,18 +290,27 @@ const BANNED: [string, string, string, string][] = [
   ["RND-04", "<iframe {srcdoc}></iframe>", SRCDOC_ATTRIBUTE, SVELTE],
   ["RND-04", "el.srcdoc = x;", ASSIGN, TS],
   ["RND-04", 'el.setAttribute("srcdoc", x);', SET_SRCDOC, TS],
+  ["RND-04", 'el.setAttribute("onclick", x);', SET_SRCDOC, TS],
+  ["RND-04", 'Object.assign(el, { "innerHTML": x });', IN_OBJECT, TS],
+  ["RND-04", "iframe.contentDocument.write(x);", WRITE, TS],
+  ["RND-04", "ownerDocument.write(x);", WRITE, TS],
   [
     "RND-04",
     "<my-element innerHTML={x}></my-element>",
     "innerHTML or outerHTML attribute (PRD-S2",
     SVELTE,
   ],
-  [
-    "RND-04",
+  ...[
     'el["insertAdjacentHTML"]("beforeend", x);',
+    'document["write"](x);',
+    'el["setAttribute"]("srcdoc", x);',
+    'el["setHTML"](x);',
+  ].map((text): [string, string, string, string] => [
+    "RND-04",
+    text,
     "a sink name in brackets (PRD-S1, PRD-S2, PRD-T3)",
     TS,
-  ],
+  ]),
   [
     "FOOT-04",
     "<svelte:head><title>x</title></svelte:head>",
@@ -327,6 +336,13 @@ const BANNED: [string, string, string, string][] = [
   ["FOOT-04", 'document.createElement("style");', CREATE, TS],
   ["FOOT-04", 'document.createElement("link");', CREATE, TS],
   ["FOOT-04", 'document.createElement("script");', CREATE, TS],
+  ["FOOT-04", 'document.createElement("STYLE");', CREATE, TS],
+  [
+    "FOOT-04",
+    'document["createElement"]("script");',
+    "a sink name in brackets (PRD-S1, PRD-S2, PRD-T3)",
+    TS,
+  ],
   [
     "FOOT-04",
     'document.createElementNS("http://www.w3.org/2000/svg", "script");',
@@ -362,13 +378,18 @@ const CLEAN: [string, string, string][] = [
   ["RND-04", 'el.insertAdjacentText("beforeend", x);', TS],
   ["RND-04", "doc.write(x); stream.writeln(x);", TS],
   ["RND-04", 'document.execCommand("copy");', TS],
-  ["RND-04", "range.cloneContents(); el.getHTML();", TS],
+  ["RND-04", "range.cloneContents(); el.getHTML(); el.setText(x);", TS],
+  ["RND-04", "new Parser().parse(x); Document.parse(x);", TS],
+  ["RND-04", 'el.setAttribute("data-on", x); parser.parseHTML(x);', TS],
   ["RND-04", '<iframe src="/page.html" title="x"></iframe>', SVELTE],
   ["RND-04", 'el.setAttribute("aria-label", x); const d = el.srcdoc;', TS],
   ["RND-04", "<my-element textContent={x}></my-element>", SVELTE],
   ["FOOT-04", "<title>x</title><p>x</p>", SVELTE],
   ["FOOT-04", '<a rel="noopener" href={x}>x</a>', SVELTE],
   ["FOOT-04", '<svelte:element this="p"></svelte:element>', SVELTE],
+  ["FOOT-04", "<svelte:element this={tag}></svelte:element>", SVELTE],
+  ["FOOT-04", '<svelte:element this={"p"}></svelte:element>', SVELTE],
+  ["FOOT-04", "<svelte:window onresize={f} /><svelte:body />", SVELTE],
   ["FOOT-04", 'document.createElement("div");', TS],
   [
     "FOOT-04",
@@ -386,9 +407,18 @@ for (const [id, text, path] of CLEAN)
     );
   });
 
+// The bans each kind of component source must carry: every ban a row above names for that kind of file
+const bansFor = (kind: string) => [
+  ...new Set(
+    BANNED.filter(([, , ban, path]) => path === kind && ban !== AT_HTML).map(
+      ([, , ban]) => ban,
+    ),
+  ),
+];
+
 test("RND-04 and FOOT-04: every tracked component source file is linted with their bans", async () => {
-  const script = [ASSIGN, IN_OBJECT, UNSAFE, SET_HTML, WRITE, CREATE, SHEET];
-  const markup = [SRCDOC_ATTRIBUTE, ELEMENT, "svelte:head (PRD-S1, PRD-B19)"];
+  const script = bansFor(TS);
+  const markup = bansFor(SVELTE);
   assert.ok(sources.length > 0, "no component source file was found");
   for (const file of sources) {
     const bans = await bansOf(file);
@@ -406,4 +436,25 @@ test("RND-04 and FOOT-04: every tracked component source file is linted with the
       `${file} lacks ${AT_HTML} as an error`,
     );
   }
+});
+
+// The site's test files and ID-03's hydration test may parse markup with DOMParser, and lose no other ban; any other
+// test file keeps that ban too
+test("RND-04: only the DOMParser ban is lifted, and only for the site's tests and ID-03's", async () => {
+  const domParser = "DOMParser (PRD-S2)";
+  const others = bansFor(TS).filter((b) => b !== domParser);
+  for (const file of ["site/server.test.ts", "src/lib/ids.test.ts"]) {
+    const bans = await bansOf(file);
+    assert.ok(!bans.some((b) => b.startsWith(domParser)), `${file}: DOMParser`);
+    for (const ban of others)
+      assert.ok(
+        bans.some((b) => b.startsWith(ban)),
+        `${file} lacks "${ban}"`,
+      );
+  }
+  for (const file of ["src/lib/sort.test.ts", "scripts/trace.test.ts"])
+    assert.ok(
+      (await bansOf(file)).some((b) => b.startsWith(domParser)),
+      `${file} lacks the DOMParser ban`,
+    );
 });
