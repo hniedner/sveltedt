@@ -13,6 +13,8 @@ export type {
   DataTableFilterState,
   DataTableMessages,
   DataTableProps,
+  DataTableQuery,
+  DataTableQueryProps,
   DataTableSortEntry,
   DataTableStatus,
   PaginationMessages,

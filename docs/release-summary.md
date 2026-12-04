@@ -1,22 +1,17 @@
 ## What changed for adopters
 
-A column can now carry its own classes and alignment, and rows and cells their own classes from your data:
+The local data source, for rows the application holds instead of a server.
 
-- `class` adds classes, as given, to the column's header cell and to each of its body cells; `headerClass` adds
-  classes to the header cell only, after `class`.
-- `align` (`"start"`, the default, `"center"` or `"end"`) sets the inline alignment of the column's header and body
-  cells; `"start"` and `"end"` follow the text direction. A column's filter dialog keeps its own alignment.
-- A `class` or `headerClass` that is not a string, or an `align` that is not one of the three values, shows the
-  table's invalid-input alert and logs `classInvalid` or `alignInvalid`. "Reset table" stays in that alert state, as
-  it does for a sort or filter fault, while `onreset` is given and a column is sortable or has a filter.
-- `rowClass({ row })` adds classes to a body row's `tr`, and `cellClass({ row, column })` to a body cell's `td`,
-  after the column's `class`. Each returns a string, or `undefined` or `null` for none, and the table calls it again
-  when a row is a new object or reactive state it reads changes. A hook that is not a function, returns anything else
-  or throws shows the same alert and logs `classInvalid`; "Reset table" stays there too.
+- Its query function, `createQuery`: it takes the rows, a column map and a locale, and answers a query with one page of rows and the counts the pager shows. A bad query or column map is refused with a message that names it and holds no row value. The same function runs in the browser, on a Node server and in tests.
+- Sorting in `createQuery`, by one column or several: each value by its own kind (numbers, dates, booleans, text), text by a collator for the given locale ("item2" before "item10", case ignored), empty values first, and tied rows in DataTables' order. A column can declare its type (`number`, `date` or `string`) for values held as text, or give a `sortValue`. A locale the host cannot collate is refused rather than replaced by the host's own.
+- Filters and the global search in `createQuery`, as DataTables' smart search: words in any order, quoted phrases, `!` to exclude, case and accents ignored, the dotted and the dotless i alike. A categorical filter keeps the selected values, and its option for "no value" the rows without one. A column can give a `filterValue`, the text its filters and the search match, or keep the search out with `searchable: false`; dates are searched as `String(date)`, which depends on the time zone. An error the application's own column function throws is passed on as the `cause` of one that names the column and the row.
+- `createQuery` reuses its work between the queries of one function: a column's sort values are read once, a page change reads no row, and a sort change under the same filters and search does not filter again. It keeps only integers between queries (4 bytes per row for each sorted column, the order and the filtered rows), never a copy of a row or its text.
+- `DataTableQuery`, the query shape that the connection helper and the local data source read, exported from the package root. `ConnectionQuery` is now another name for it.
+- On `DataTable`, `rowClass({ row })` adds classes to a body row's `tr` and `cellClass({ row, column })` to a body cell's `td`, after the column's `class`, from your data: each returns a string, or `undefined` or `null` for none, and is called again when a row is a new object or reactive state it reads changes. A hook that is not a function, returns anything else or throws shows the invalid-input alert and logs `classInvalid`; "Reset table" stays there, as for the column's `class`.
 
 ## Upgrade impact
 
-Not breaking. The three column properties and the two table properties are new and optional; a table that does not set them renders as before.
+Not breaking. Nothing changes for code written for 0.1.0.
 
 ## Security
 

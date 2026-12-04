@@ -1,7 +1,7 @@
 import type {
-  DataTableFilterState,
   DataTableProps,
-  DataTableSortEntry,
+  DataTableQuery,
+  DataTableQueryProps,
   PaginationProps,
   SortDirection,
 } from "../types.ts";
@@ -33,18 +33,7 @@ export interface ConnectionColumn {
  * The query. The helper reads the whole query once, at creation, and then holds the live query: read it back from
  * `table.sort`, `table.filters`, `table.search` and `pager` (`pager` is `undefined` before the first answer).
  */
-export interface ConnectionQuery {
-  /** The order, the lead first; default none. */
-  readonly sort?: readonly DataTableSortEntry[];
-  /** The applied filter of each column, by table column id; default none. */
-  readonly filters?: Readonly<Record<string, DataTableFilterState>>;
-  /** The global search text, sent as given; default `""`. */
-  readonly search?: string;
-  /** Where the first page starts, a row index; default 0. */
-  readonly offset?: number;
-  /** The page size. */
-  readonly limit: number;
-}
+export type ConnectionQuery = DataTableQuery;
 
 /**
  * The request as the plain object of the JSON form (`form: "json"`) a DataTables 2.x client builds, without its
@@ -178,33 +167,12 @@ export interface Connection<Row> {
    * The props of `DataTable` the helper holds: pass each to the table's prop of the same name, beside the
    * application's own (columns, caption and the rest).
    */
-  readonly table: Readonly<
-    Required<
-      Pick<
-        DataTableProps<Row>,
-        | "rows"
-        | "status"
-        | "busy"
-        | "onfilter"
-        | "onclearfilter"
-        | "onclearfilters"
-        | "onsearch"
-        | "onreset"
-        | "oncancel"
-        | "onretry"
+  readonly table: DataTableQueryProps<Row> &
+    Readonly<
+      Required<
+        Pick<DataTableProps<Row>, "status" | "busy" | "oncancel" | "onretry">
       >
-    >
-  > & {
-    // Written out, not picked: the prop's `null` is not a value the helper produces
-    /** The applied order, the lead first. */
-    readonly sort: readonly DataTableSortEntry[];
-    /** Sends the next order. */
-    readonly onsort: NonNullable<DataTableProps<Row>["onsort"]>;
-    /** The applied filters, by column id. */
-    readonly filters: Readonly<Record<string, DataTableFilterState>>;
-    /** The applied global search text. */
-    readonly search: string;
-  };
+    >;
   /** The props of `Pagination` once an answer is mapped; `undefined` before the first answer. */
   readonly pager:
     | Readonly<

@@ -1,0 +1,751 @@
+// The local data source's query function (PRD-B21, spec/local.md): rows the application holds in, one page out. Pure
+// and free of module state, so a server shares nothing between requests. One file whose relative imports are
+// type-only, so a plain Node process loads it from source (LOCAL-07).
+import type { DataTableFilterState, DataTableQuery } from "../types.ts";
+
+/** How the local data source reads one column, by the column's id in the column map. Every field is optional. */
+export interface LocalColumn<Row> {
+  /**
+   * The value to sort, filter and search by; default the row's property of the column's id (a getter of the row's
+   * class included, a name every object inherits excluded). Unlike the table
+   * column's `value`, which gives the text a cell shows, this is the value itself. Without a `type`, a sort reads a
+   * number, bigint, boolean, `Date` or string by its own kind; `''`, null, undefined, NaN and an invalid date are
+   * empty and sort first; a value of any other kind makes a sort by the column throw.
+   */
+  readonly value?: (context: { readonly row: Row }) => unknown;
+  /**
+   * How a sort reads the value; default each value's own kind. `'number'` reads decimal text as a number (other text
+   * is empty), `'date'` reads ISO 8601 text (other text, and a date outside the calendar, is empty), `'string'`
+   * compares the text of a string, number, bigint or boolean.
+   */
+  readonly type?: "string" | "number" | "date";
+  /** The value to sort by, in place of `value`; filters and the search still read `value`. Read as `value` is. */
+  readonly sortValue?: (context: { readonly row: Row }) => unknown;
+  /**
+   * The text that the column's filters and the global search match, in place of the value's text; `''` for a row
+   * with no value, which the categorical filter's option for no value keeps. Without it, a string is its own text; a
+   * number, bigint or boolean is `String(value)`; a `Date` is `String(date)`, which depends on the host's time zone,
+   * so a server and a browser in different zones can match different rows; `''`, null, undefined, NaN and an invalid
+   * date are empty; a value of any other kind makes a filter or search that reads the column throw.
+   */
+  readonly filterValue?: (context: { readonly row: Row }) => string;
+  /** Whether the global search reads this column; default true. The column's own filter reads it either way. */
+  readonly searchable?: boolean;
+}
+
+/**
+ * The options of `createQuery`, read once: for other rows, another map or another locale, create a new query
+ * function. The rows are kept as given and must not be changed while the function is in use.
+ */
+export interface LocalQueryOptions<Row> {
+  /** The row objects, in their given order. */
+  readonly rows: readonly Row[];
+  /** The column map: an entry for each column id that a query sorts or filters by, or the search reads. */
+  readonly columns: Readonly<Record<string, LocalColumn<Row>>>;
+  /**
+   * The BCP 47 language tag whose collation orders text: digit groups by value, accents and punctuation counted,
+   * case, width and kana ignored. A tag the host's `Intl.Collator` does not support throws.
+   */
+  readonly locale: string;
+}
+
+/** One answer: the table's `rows`, and the pager's `total` and `unfilteredTotal`. */
+export interface LocalPage<Row> {
+  /** The page: at most `limit` rows from `offset`, a new list of the given row objects. */
+  readonly rows: Row[];
+  /** The number of rows that pass the query's filters and search. */
+  readonly total: number;
+  /** The number of all rows. */
+  readonly unfilteredTotal: number;
+}
+
+const isRecord = (value: unknown): value is Readonly<Record<string, unknown>> =>
+  typeof value === "object" && value !== null && !Array.isArray(value);
+const isCount = (value: unknown): boolean =>
+  Number.isSafeInteger(value) && (value as number) >= 0;
+const isSortEntry = (entry: unknown): boolean =>
+  isRecord(entry) &&
+  typeof entry.id === "string" &&
+  (entry.direction === "asc" || entry.direction === "desc");
+
+// A well-formed BCP 47 tag: Intl reads it, where a malformed one makes it throw (for a string, only a RangeError, by
+// ECMA-402); whether a collator supports it is the order's (spec/local.md part 2)
+function isLocale(value: unknown): boolean {
+  if (typeof value !== "string") return false;
+  try {
+    Intl.getCanonicalLocales(value);
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+const refuse = (message: string): never => {
+  throw new Error(message);
+};
+
+const isFunction = (value: unknown): boolean => typeof value === "function";
+const TYPES: readonly unknown[] = ["string", "number", "date"];
+
+// Each field of a column entry that the order reads: its check and the words of a refusal (LOCAL-19)
+const ENTRY_FIELDS: readonly (readonly [
+  keyof LocalColumn<unknown>,
+  (value: unknown) => boolean,
+  string,
+])[] = [
+  ["value", isFunction, "a function"],
+  ["sortValue", isFunction, "a function"],
+  ["filterValue", isFunction, "a function"],
+  ["type", (value) => TYPES.includes(value), "'string', 'number' or 'date'"],
+  ["searchable", (value) => typeof value === "boolean", "true or false"],
+];
+
+function checkEntry(id: string, entry: unknown): void {
+  if (!isRecord(entry))
+    refuse(
+      `The column map entry of the column id ${JSON.stringify(id)} must be an object.`,
+    );
+  for (const [field, check, words] of ENTRY_FIELDS) {
+    const value = (entry as Readonly<Record<string, unknown>>)[field];
+    if (value !== undefined && !check(value))
+      refuse(
+        `The ${field} of the column id ${JSON.stringify(id)} must be ${words}.`,
+      );
+  }
+}
+
+function checkRows(rows: unknown): void {
+  if (!Array.isArray(rows)) refuse("The option rows must be a list.");
+  const index = (rows as unknown[]).findIndex(
+    (row) => typeof row !== "object" || row === null,
+  );
+  if (index !== -1)
+    refuse(`The option rows must hold row objects; row ${index} does not.`);
+}
+
+function checkOptions<Row>(options: LocalQueryOptions<Row>): void {
+  checkRows(options.rows);
+  if (!isRecord(options.columns))
+    refuse(
+      "The option columns must be an object of column entries by column id.",
+    );
+  for (const id of Object.keys(options.columns))
+    checkEntry(id, options.columns[id]);
+  checkLocale(options.locale);
+}
+
+function checkLocale(locale: unknown): void {
+  if (!isLocale(locale))
+    refuse("The option locale must be a BCP 47 language tag.");
+  // An unsupported locale would order by the host's own without a word (LOCAL-12)
+  if (Intl.Collator.supportedLocalesOf(locale as string).length === 0)
+    refuse(
+      "The option locale names a language that this host's Intl.Collator does not support.",
+    );
+}
+
+// Each field of the query, in the order a refusal names them: its default, its check and the words of a refusal
+const QUERY_FIELDS: readonly (readonly [
+  keyof DataTableQuery,
+  unknown,
+  (value: unknown) => boolean,
+  string,
+])[] = [
+  ["offset", 0, isCount, "a whole number of 0 or more"],
+  [
+    "limit",
+    undefined,
+    (value) => isCount(value) && value !== 0,
+    "a whole number of 1 or more",
+  ],
+  [
+    "sort",
+    [],
+    (value) => Array.isArray(value) && value.every(isSortEntry),
+    "a list of { id, direction } entries, direction 'asc' or 'desc'",
+  ],
+  ["filters", {}, isRecord, "an object of filter states by column id"],
+  ["search", "", (value) => typeof value === "string", "a text"],
+];
+
+// The query with its defaults, or a refusal naming its first field that is not of its shape
+function readQuery(query: unknown): Required<DataTableQuery> {
+  if (!isRecord(query)) refuse("The query must be an object.");
+  const read: Record<string, unknown> = {};
+  for (const [field, fallback, check, words] of QUERY_FIELDS) {
+    const value = (query as Readonly<Record<string, unknown>>)[field];
+    read[field] = value === undefined ? fallback : value;
+    if (!check(read[field])) refuse(`The query's ${field} must be ${words}.`);
+  }
+  return read as unknown as Required<DataTableQuery>;
+}
+
+// A refusal when the sort or the filters name a column id that is not an own key of the map
+function checkIds(query: Required<DataTableQuery>, columns: object): void {
+  const unmapped = (ids: readonly string[]) =>
+    ids.find((id) => !Object.hasOwn(columns, id));
+  const sorted = unmapped(query.sort.map((entry) => entry.id));
+  if (sorted !== undefined)
+    refuse(
+      `The column map has no entry for the sort's column id ${JSON.stringify(sorted)}.`,
+    );
+  const filtered = unmapped(Object.keys(query.filters));
+  if (filtered !== undefined)
+    refuse(
+      `The column map has no entry for the filter's column id ${JSON.stringify(filtered)}.`,
+    );
+}
+
+// A sort key: the place of the value's kind in a mixed column (LOCAL-09), and what is compared within that kind
+type Key = readonly [kind: number, value: unknown];
+const [EMPTY, BOOLEAN, NUMBER, DATE, STRING] = [0, 1, 2, 3, 4];
+const EMPTY_KEY: Key = [EMPTY, 0];
+// A reader gives undefined for a kind it does not take; the sort refuses that value (LOCAL-10)
+type Reader = (value: unknown) => Key | undefined;
+
+// `includes` finds NaN too (SameValueZero)
+const EMPTIES: readonly unknown[] = ["", null, undefined, NaN];
+const isEmpty = (value: unknown): boolean =>
+  EMPTIES.includes(value) ||
+  (value instanceof Date && Number.isNaN(value.getTime()));
+const numberKey = (value: number | bigint): Key =>
+  Number.isNaN(value) ? EMPTY_KEY : [NUMBER, value];
+const dateKey = (time: number): Key =>
+  Number.isNaN(time) ? EMPTY_KEY : [DATE, time];
+
+const KINDS: Readonly<Record<string, number>> = {
+  boolean: BOOLEAN,
+  number: NUMBER,
+  bigint: NUMBER,
+  string: STRING,
+};
+// Each value by its own kind (LOCAL-08)
+const ownKey: Reader = (value) =>
+  value instanceof Date
+    ? [DATE, value.getTime()]
+    : (typeof value) in KINDS
+      ? [KINDS[typeof value], value]
+      : undefined;
+
+// ECMAScript's date time string format, a space allowed for the T and any digits in the fraction (LOCAL-16), with its
+// fields captured: 1 year, 2 month, 3 day, 4 hour, 5 minute, 6 second, 7 fraction, 8 and 9 the offset
+const ISO_DATE =
+  /^([+-]\d{6}|\d{4})(?:-(\d{2})(?:-(\d{2})(?:[T ](\d{2}):(\d{2})(?::(\d{2})(\.\d+)?)?(?:Z|[+-](\d{2}):(\d{2}))?)?)?)?$/;
+// Each captured field's lowest and highest value
+const ISO_RANGES: readonly (readonly [number, number, number])[] = [
+  [2, 1, 12],
+  [3, 1, 31],
+  [4, 0, 24],
+  [5, 0, 59],
+  [6, 0, 59],
+  [8, 0, 23],
+  [9, 0, 59],
+];
+const inRanges = (fields: RegExpExecArray): boolean =>
+  ISO_RANGES.every(
+    ([at, lowest, highest]) =>
+      fields[at] === undefined ||
+      (Number(fields[at]) >= lowest && Number(fields[at]) <= highest),
+  );
+function dayExists(fields: RegExpExecArray): boolean {
+  if (fields[3] === undefined) return true;
+  const date = new Date(0);
+  date.setUTCFullYear(
+    Number(fields[1]),
+    Number(fields[2]) - 1,
+    Number(fields[3]),
+  );
+  return date.getUTCDate() === Number(fields[3]);
+}
+// 24 is only the end of a day: 24:00, 24:00:00 or 24:00:00.000
+const endsDay = (fields: RegExpExecArray): boolean =>
+  fields[4] !== "24" ||
+  /^0000\.0+$/.test(`${fields[5]}${fields[6] ?? "00"}${fields[7] ?? ".0"}`);
+// Engines differ on text outside the calendar or the clock (2024-02-30 is 1 March in V8 and Firefox, NaN in WebKit;
+// MEASURED 2026-12-04), so it is empty here; within them, every engine reads the format alike
+const isIsoDate = (fields: RegExpExecArray | null): boolean =>
+  fields !== null &&
+  fields[1] !== "-000000" &&
+  inRanges(fields) &&
+  dayExists(fields) &&
+  endsDay(fields);
+const parseIsoDate = (text: string): number =>
+  isIsoDate(ISO_DATE.exec(text)) ? Date.parse(text) : NaN;
+
+// Decimal text of a finite number: a sign, digits, a point and an exponent; hexadecimal, Infinity, '1e999' and blank
+// text are no number here
+const DECIMAL = /^[+-]?(?:\d+\.?\d*|\.\d+)(?:e[+-]?\d+)?$/i;
+const textNumber = (text: string): Key =>
+  numberKey(
+    DECIMAL.test(text.trim()) && Number.isFinite(Number(text))
+      ? Number(text)
+      : NaN,
+  );
+const READERS: Readonly<Record<string, Reader>> = {
+  number: (value) =>
+    typeof value === "string"
+      ? textNumber(value)
+      : KINDS[typeof value] === NUMBER
+        ? numberKey(value as number | bigint)
+        : undefined,
+  date: (value) =>
+    value instanceof Date
+      ? dateKey(value.getTime())
+      : typeof value === "string"
+        ? dateKey(parseIsoDate(value))
+        : undefined,
+  // Text, numbers, bigints and booleans; an object's text says nothing of its order, a date's depends on the zone
+  string: (value) =>
+    (typeof value) in KINDS ? [STRING, String(value)] : undefined,
+};
+
+const order = (a: unknown, b: unknown): number =>
+  (a as number) < (b as number) ? -1 : (a as number) > (b as number) ? 1 : 0;
+
+function compareKeys(a: Key, b: Key, collator: Intl.Collator): number {
+  if (a[0] !== b[0]) return a[0] - b[0];
+  return a[0] === STRING
+    ? collator.compare(a[1] as string, b[1] as string)
+    : order(a[1], b[1]);
+}
+
+// The row's property of the id, read through its prototype chain, so a getter of its class counts (a Svelte class's
+// $state field is one); a name that every object inherits from Object.prototype is no column's value unless the row
+// holds it itself
+const property = (row: object, id: string): unknown =>
+  Object.hasOwn(row, id) || !(id in Object.prototype)
+    ? (row as Readonly<Record<string, unknown>>)[id]
+    : undefined;
+
+type Callback<Row> = (context: { readonly row: Row }) => unknown;
+type Accessor<Row> = (row: Row, index: number) => unknown;
+
+// The application's function called for one row; what it throws becomes the cause of an Error that names the column,
+// the field and the row, never the thrown message, which may hold a row value (LOCAL-28, PRD-S4)
+function callFor<Row>(
+  id: string,
+  field: string,
+  read: Callback<Row>,
+): Accessor<Row> {
+  return (row, index) => {
+    try {
+      return read({ row });
+    } catch (cause) {
+      throw new Error(
+        `The ${field} of the column id ${JSON.stringify(id)} threw at row ${index}.`,
+        { cause },
+      );
+    }
+  };
+}
+
+// The value a column reads by the first of the fields its entry gives, else the row's property of the id: sortValue
+// or value for the order (LOCAL-18), value for the filters and the search (LOCAL-24)
+function accessor<Row>(
+  id: string,
+  entry: LocalColumn<Row>,
+  fields: readonly ("sortValue" | "value")[],
+): Accessor<Row> {
+  const field = fields.find((name) => entry[name] !== undefined);
+  return field === undefined
+    ? callFor(id, "value", ({ row }) => property(row as object, id))
+    : callFor(id, field, entry[field] as Callback<Row>);
+}
+
+// One key per row, or a refusal naming the column, the kind and the first row holding it (LOCAL-10, PRD-S4)
+function sortKeys<Row>(
+  rows: readonly Row[],
+  id: string,
+  entry: LocalColumn<Row>,
+): Key[] {
+  const value = accessor(id, entry, ["sortValue", "value"]);
+  const reader = entry.type === undefined ? ownKey : READERS[entry.type];
+  return rows.map((row, index) => {
+    const held = value(row, index);
+    const key = isEmpty(held) ? EMPTY_KEY : reader(held);
+    if (key === undefined)
+      refuse(
+        `The column id ${JSON.stringify(id)} cannot sort a value of kind ${typeof held} (row ${index})` +
+          `${entry.type === undefined ? "" : ` as type '${entry.type}'`}; give its entry a sortValue that returns a ` +
+          "number, bigint, boolean, date or string.",
+      );
+    return key as Key;
+  });
+}
+
+// Each row's rank in the column's ascending order; rows whose keys compare equal share a rank
+function rankColumn(keys: readonly Key[], collator: Intl.Collator): Int32Array {
+  const ascending = keys
+    .map((_, index) => index)
+    .sort((a, b) => compareKeys(keys[a], keys[b], collator));
+  const rank = new Int32Array(keys.length);
+  for (let place = 1; place < ascending.length; place++) {
+    const [before, at] = [ascending[place - 1], ascending[place]];
+    rank[at] =
+      compareKeys(keys[before], keys[at], collator) === 0
+        ? rank[before]
+        : place;
+  }
+  return rank;
+}
+
+// The positions of the rows in the sort's order: each entry orders the ties of the ones before it; rows tied on
+// every entry keep the given order, reversed when the lead entry is descending (LOCAL-13, LOCAL-14)
+function sortedPositions(
+  entries: readonly { readonly rank: Int32Array; readonly sign: number }[],
+  count: number,
+): Int32Array {
+  const tie = entries[0].sign;
+  const compare = (a: number, b: number): number => {
+    for (const { rank, sign } of entries)
+      if (rank[a] !== rank[b]) return sign * (rank[a] - rank[b]);
+    return tie * (a - b);
+  };
+  return Int32Array.from({ length: count }, (_, index) => index).sort(compare);
+}
+
+// ---- The smart search. escapeRegex, diacritics and the word rules of parseSearch are adapted from DataTables 3.1.5
+// (dataTables.mjs: reRegexCharacters and escapeRegex, _normalize, filterCreateSearch's smart branch, _filterString),
+// MIT License, Copyright SpryMedia Limited and other contributors (full text in NOTICE). Adapted: each word is
+// matched within one cell rather than over the cells joined (LOCAL-23); line breaks, U+2028 and U+2029 are spaces
+// (DEP-18); the dotless i is i (DEP-21); combining marks are removed from decomposed text too; no HTML entities are
+// decoded.
+
+// DataTables' escape set: / . * + ? | ( ) [ ] { } \ $ ^ -
+const escapeRegex = (text: string): string =>
+  text.replace(/[/.*+?|()[\]{}\\$^-]/g, "\\$&");
+
+// Decomposed, without its combining marks (DataTables' _normalize, which keeps the marks of text already decomposed)
+const diacritics = (text: string): string =>
+  text.normalize("NFD").replace(/[\u0300-\u036f]/g, "");
+
+// The text as the search reads it, in a cell and in the search text alike (LOCAL-20 to LOCAL-22); İ loses its dot
+// to diacritics
+const fold = (text: string): string =>
+  diacritics(text.replace(/\r\n|[\r\n\u2028\u2029]/g, " ")).replace(
+    /\u0131/g,
+    "i",
+  );
+
+// Words that must occur, and words that must not, as case-insensitive patterns of escaped text
+interface Words {
+  readonly include: readonly RegExp[];
+  readonly exclude: readonly RegExp[];
+}
+const pattern = (escaped: string): RegExp => new RegExp(escaped, "i");
+
+// A word in straight or curly double quotes is a phrase; a quote that closes nothing stays
+const PHRASES: Readonly<Record<string, RegExp>> = {
+  '"': /^"(.*)"$/,
+  "\u201C": /^\u201C(.*)\u201D$/,
+};
+const unquote = (word: string): string =>
+  (Object.hasOwn(PHRASES, word.charAt(0))
+    ? PHRASES[word.charAt(0)].exec(word)?.[1]
+    : undefined) ?? word;
+
+// One part of the search text: a `!` word excludes only when longer than one character once escaped, and keeps its
+// inner quotes; another word drops them; an empty word is none
+function wordOf(part: string): {
+  readonly exclude: boolean;
+  readonly word: string;
+} {
+  const exclude = part.charAt(0) === "!";
+  const word = unquote(exclude ? part.substring(1) : part);
+  if (exclude) return { exclude, word: word.length > 1 ? word : "" };
+  return { exclude, word: word.replace(/"/g, "") };
+}
+
+// The words of a search text, split at spaces, a quoted phrase one word (LOCAL-20)
+function parseSearch(text: string): Words {
+  const words = (
+    escapeRegex(fold(text)).match(/!?["\u201C][^"\u201D]+["\u201D]|[^ ]+/g) ??
+    []
+  )
+    .map(wordOf)
+    .filter(({ word }) => word !== "");
+  const of = (exclude: boolean) =>
+    words
+      .filter((word) => word.exclude === exclude)
+      .map(({ word }) => pattern(word));
+  return { include: of(false), exclude: of(true) };
+}
+
+const applies = (words: Words): boolean =>
+  words.include.length + words.exclude.length > 0;
+
+// Whether the cells hold every word and none excluded, each word within one cell (LOCAL-20, LOCAL-23)
+const holds = (words: Words, cells: readonly string[]): boolean =>
+  words.include.every((word) => cells.some((cell) => word.test(cell))) &&
+  !words.exclude.some((word) => cells.some((cell) => word.test(cell)));
+
+// ---- The search text of a column (LOCAL-24)
+const TEXT_KINDS: readonly string[] = ["string", "number", "bigint", "boolean"];
+// A value's text, or undefined for a kind that has none
+const valueText = (value: unknown): string | undefined =>
+  isEmpty(value)
+    ? ""
+    : value instanceof Date || TEXT_KINDS.includes(typeof value)
+      ? String(value)
+      : undefined;
+
+// Each row's text from the entry's filterValue, which must return a text
+function filterTexts<Row>(
+  rows: readonly Row[],
+  id: string,
+  read: Callback<Row>,
+): string[] {
+  const call = callFor(id, "filterValue", read);
+  return rows.map((row, index) => {
+    const text = call(row, index);
+    if (typeof text !== "string")
+      refuse(
+        `The filterValue of the column id ${JSON.stringify(id)} returned a value of kind ${typeof text} (row ${index}); ` +
+          "it must return a text.",
+      );
+    return text as string;
+  });
+}
+
+// Each row's folded search text of the column, or a refusal naming the column, the kind and the first row holding
+// one with no text, and the remedy (PRD-S4)
+function searchTexts<Row>(
+  rows: readonly Row[],
+  id: string,
+  entry: LocalColumn<Row>,
+  remedy: string,
+): string[] {
+  if (entry.filterValue !== undefined)
+    return filterTexts(rows, id, entry.filterValue).map(fold);
+  const value = accessor(id, entry, ["value"]);
+  return rows.map((row, index) => {
+    const held = value(row, index);
+    const text = valueText(held);
+    if (text === undefined)
+      refuse(
+        `The column id ${JSON.stringify(id)} cannot search a value of kind ${typeof held} (row ${index}); give its ` +
+          `entry a filterValue that returns its text${remedy}.`,
+      );
+    return fold(text as string);
+  });
+}
+
+// ---- The filters and the search: a test per row for each that applies (LOCAL-23)
+type RowTest = (index: number) => boolean;
+type Columns<Row> = Readonly<Record<string, LocalColumn<Row>>>;
+
+const FILTER_SHAPES: Readonly<
+  Record<string, readonly [string, (value: unknown) => boolean]>
+> = {
+  text: ["text", (value) => typeof value === "string"],
+  categorical: [
+    "selected",
+    (value) =>
+      Array.isArray(value) &&
+      Array.from(value).every((item) => typeof item === "string"),
+  ],
+};
+
+const isFilterState = (state: unknown): boolean => {
+  const shape =
+    isRecord(state) &&
+    typeof state.kind === "string" &&
+    Object.hasOwn(FILTER_SHAPES, state.kind)
+      ? FILTER_SHAPES[state.kind]
+      : undefined;
+  return shape !== undefined && shape[1]((state as never)[shape[0]]);
+};
+
+// A refusal of a filter state that is neither shape (LOCAL-27)
+function checkFilters(filters: Readonly<Record<string, unknown>>): void {
+  const id = Object.keys(filters).find((key) => !isFilterState(filters[key]));
+  if (id !== undefined)
+    refuse(
+      `The filter of the column id ${JSON.stringify(id)} must be { kind: 'text', text } with a text, or ` +
+        "{ kind: 'categorical', selected } with a list of texts.",
+    );
+}
+
+// A column filter's test, or none when it does not apply: a text without a word, an empty selection (LOCAL-26)
+function filterTest<Row>(
+  rows: readonly Row[],
+  id: string,
+  entry: LocalColumn<Row>,
+  state: DataTableFilterState,
+): RowTest | undefined {
+  if (state.kind === "text") {
+    const words = parseSearch(state.text);
+    if (!applies(words)) return undefined;
+    const texts = searchTexts(rows, id, entry, "");
+    return (index) => holds(words, [texts[index]]);
+  }
+  if (state.selected.length === 0) return undefined;
+  const selected = state.selected.map((value) =>
+    pattern(`^${escapeRegex(fold(value))}$`),
+  );
+  const texts = searchTexts(rows, id, entry, "");
+  return (index) => selected.some((value) => value.test(texts[index]));
+}
+
+// The global search's test over the searchable columns, or none when its text holds no word
+function searchTest<Row>(
+  rows: readonly Row[],
+  columns: Columns<Row>,
+  search: string,
+): RowTest | undefined {
+  const words = parseSearch(search);
+  if (!applies(words)) return undefined;
+  const cells = Object.entries(columns)
+    .filter(([, entry]) => entry.searchable !== false)
+    .map(([id, entry]) =>
+      searchTexts(rows, id, entry, ", or searchable: false"),
+    );
+  return (index) =>
+    holds(
+      words,
+      cells.map((texts) => texts[index]),
+    );
+}
+
+function rowTests<Row>(
+  rows: readonly Row[],
+  columns: Columns<Row>,
+  read: Required<DataTableQuery>,
+): RowTest[] {
+  const tests = Object.entries(read.filters).map(([id, state]) =>
+    filterTest(rows, id, columns[id], state),
+  );
+  tests.push(searchTest(rows, columns, read.search));
+  return tests.filter((test) => test !== undefined);
+}
+
+// ---- What a later query reuses (LOCAL-29 to LOCAL-32): the order of the last answered sort and the positions of the
+// rows that passed its filters and search, in that order, each under a key of the query parts it was computed from
+
+interface Kept {
+  readonly sort: string;
+  readonly order: Int32Array;
+  readonly filters: string;
+  readonly positions: Int32Array;
+}
+// No key is '': every key is a JSON list
+const NOTHING_KEPT: Kept = {
+  sort: "",
+  order: new Int32Array(0),
+  filters: "",
+  positions: new Int32Array(0),
+};
+
+const sortKey = (read: Required<DataTableQuery>): string =>
+  JSON.stringify(read.sort.map(({ id, direction }) => [id, direction]));
+const stateKey = (state: DataTableFilterState): unknown =>
+  state.kind === "text" ? state.text : state.selected;
+// The filters in any key order, and the search, alike when their keys are equal
+const filterKey = (read: Required<DataTableQuery>): string =>
+  JSON.stringify([
+    read.search,
+    Object.keys(read.filters)
+      .sort()
+      .map((id) => [id, read.filters[id].kind, stateKey(read.filters[id])]),
+  ]);
+
+// The positions of the order that pass every test; the order itself when none applies
+const passing = (order: Int32Array, tests: readonly RowTest[]): Int32Array =>
+  tests.length === 0
+    ? order
+    : order.filter((index) => tests.every((test) => test(index)));
+
+// The kept positions in the given order, without testing a row again (LOCAL-31)
+function within(order: Int32Array, kept: Kept): Int32Array {
+  if (order === kept.order) return kept.positions;
+  if (kept.positions.length === order.length) return order;
+  const passed = new Uint8Array(order.length);
+  for (const index of kept.positions) passed[index] = 1;
+  return order.filter((index) => passed[index] === 1);
+}
+
+/**
+ * Creates the query function of the local data source over the given rows (PRD-B21). It answers a query with one
+ * page, the count of rows that pass its filters and search, and the count of all rows. A bad option or query, or a
+ * sort or filter on a column id the map lacks, throws an `Error` that names it.
+ *
+ * The function answers any query, and its time grows with the rows times the words of the search and the filters and
+ * the selected values: a server that reads the query from a request caps `limit`, the length of the search and filter
+ * texts and the number of selected values first, as it would for a database (the table's field holds at most 255
+ * characters).
+ *
+ * Between queries the function keeps integers only (4 bytes per row each): the ranks of each column sorted so far,
+ * the order of the last sort and the positions of the rows that passed the last filters and search. A column's
+ * values for the order (`sortValue` or `value`) are read once; a page change reads no row's value; a change of the
+ * filters or the search reads the search texts again (`filterValue` or `value`), built per query and kept nowhere.
+ */
+export function createQuery<Row>(
+  options: LocalQueryOptions<Row>,
+): (query: DataTableQuery) => LocalPage<Row> {
+  checkOptions(options);
+  const { rows } = options;
+  // The map read once: a later change to it or its entries changes nothing here. Each field is read as checkEntry
+  // read it, so an entry's inherited field counts
+  const columns: Record<string, LocalColumn<Row>> = Object.fromEntries(
+    Object.entries(options.columns).map(([id, entry]) => [
+      id,
+      {
+        value: entry.value,
+        type: entry.type,
+        sortValue: entry.sortValue,
+        filterValue: entry.filterValue,
+        searchable: entry.searchable,
+      },
+    ]),
+  );
+  const collator = new Intl.Collator(options.locale, {
+    numeric: true,
+    sensitivity: "accent",
+  });
+  // Each sorted column's ranks, read once a query has read all its rows (LOCAL-29)
+  const ranks = new Map<string, Int32Array>();
+  const rankOf = (id: string): Int32Array => {
+    let rank = ranks.get(id);
+    if (rank === undefined) {
+      rank = rankColumn(sortKeys(rows, id, columns[id]), collator);
+      ranks.set(id, rank);
+    }
+    return rank;
+  };
+  // The positions of the rows in the sort's order, or in the given order with no sort
+  const ordered = (read: Required<DataTableQuery>): Int32Array =>
+    read.sort.length === 0
+      ? Int32Array.from(rows, (_, index) => index)
+      : sortedPositions(
+          read.sort.map(({ id, direction }) => ({
+            rank: rankOf(id),
+            sign: direction === "asc" ? 1 : -1,
+          })),
+          rows.length,
+        );
+  let kept = NOTHING_KEPT;
+  // What the query needs, from what the last answered query left: a new order only for a new sort, the rows tested
+  // only for new filters or search (LOCAL-30 to LOCAL-32)
+  const next = (read: Required<DataTableQuery>): Kept => {
+    const [sort, filters] = [sortKey(read), filterKey(read)];
+    const order = sort === kept.sort ? kept.order : ordered(read);
+    const positions =
+      filters === kept.filters
+        ? within(order, kept)
+        : passing(order, rowTests(rows, columns, read));
+    return { sort, order, filters, positions };
+  };
+  return (query) => {
+    const read = readQuery(query);
+    checkIds(read, columns);
+    checkFilters(read.filters);
+    // Kept once the query is answered, so the query after a refused one is compared with the last answered one
+    kept = next(read);
+    const page = kept.positions.subarray(read.offset, read.offset + read.limit);
+    return {
+      rows: Array.from(page, (position) => rows[position]),
+      total: kept.positions.length,
+      unfilteredTotal: rows.length,
+    };
+  };
+}

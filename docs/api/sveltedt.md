@@ -573,6 +573,201 @@ Where the rows stand; default `'ready'`.
 
 ***
 
+### DataTableQuery
+
+A query over a table's rows: the order, the filters and the search the table applies, and the page the pager shows.
+The connection helper and the local data source read it in this shape.
+
+#### Properties
+
+##### filters?
+
+> `readonly` `optional` **filters?**: `Readonly`\<`Record`\<`string`, [`DataTableFilterState`](#datatablefilterstate)\>\>
+
+The applied filter of each column, by column id; default none.
+
+##### limit
+
+> `readonly` **limit**: `number`
+
+The page size.
+
+##### offset?
+
+> `readonly` `optional` **offset?**: `number`
+
+Where the page starts, a row index; default 0.
+
+##### search?
+
+> `readonly` `optional` **search?**: `string`
+
+The global search text; default `""`.
+
+##### sort?
+
+> `readonly` `optional` **sort?**: readonly [`DataTableSortEntry`](#datatablesortentry)[]
+
+The order, the lead first; default none.
+
+***
+
+### DataTableQueryProps
+
+The props of `DataTable` that carry the rows and the applied query (order, filters, search) and take its changes,
+for a helper that holds the query. It leaves out the loading state (`status`, `busy`, `oncancel`, `onretry`) and
+`searchDelay`, which a helper adds as fits its source (the connection helper's `table` adds the first four). Pass
+each to the table's prop of the same name, beside the application's own (columns, caption and the rest).
+
+#### Extends
+
+- `Readonly`\<`Required`\<`Pick`\<[`DataTableProps`](#datatableprops)\<`Row`\>, `"rows"` \| `"onfilter"` \| `"onclearfilter"` \| `"onclearfilters"` \| `"onsearch"` \| `"onreset"`\>\>\>
+
+#### Type Parameters
+
+##### Row
+
+`Row`
+
+#### Properties
+
+##### filters
+
+> `readonly` **filters**: `Readonly`\<`Record`\<`string`, [`DataTableFilterState`](#datatablefilterstate)\>\>
+
+The applied filters, by column id.
+
+##### onclearfilter
+
+> `readonly` **onclearfilter**: (`change`) => `void`
+
+Called with `{ id }`, the column id, when a filter's badge is cleared.
+
+###### Parameters
+
+###### change
+
+`Readonly`\<\{ `id`: `string`; \}\>
+
+###### Returns
+
+`void`
+
+###### Inherited from
+
+`Readonly.onclearfilter`
+
+##### onclearfilters
+
+> `readonly` **onclearfilters**: () => `void`
+
+Called with no argument on a press of "Clear column filters".
+
+###### Returns
+
+`void`
+
+###### Inherited from
+
+`Readonly.onclearfilters`
+
+##### onfilter
+
+> `readonly` **onfilter**: (`change`) => `void`
+
+Called with `{ id, state }`: the column id and its next filter state; it, `onclearfilter` and `onclearfilters`
+are required while any column has a filter.
+
+###### Parameters
+
+###### change
+
+`Readonly`\<\{ `id`: `string`; `state`: [`DataTableFilterState`](#datatablefilterstate); \}\>
+
+###### Returns
+
+`void`
+
+###### Inherited from
+
+`Readonly.onfilter`
+
+##### onreset
+
+> `readonly` **onreset**: () => `void`
+
+Called with no argument on a press of "Reset table"; the button shows while this is given and a column is
+sortable or offers a filter (applied or not), and no invalid-input alert shows but one about the sort, filter or
+search props.
+
+###### Returns
+
+`void`
+
+###### Inherited from
+
+`Readonly.onreset`
+
+##### onsearch
+
+> `readonly` **onsearch**: (`text`) => `void`
+
+Called with the search text; the search field shows while this is given and the input is valid.
+
+###### Parameters
+
+###### text
+
+`string`
+
+###### Returns
+
+`void`
+
+###### Inherited from
+
+`Readonly.onsearch`
+
+##### onsort
+
+> `readonly` **onsort**: (`next`) => `void`
+
+Takes the next order.
+
+###### Parameters
+
+###### next
+
+[`DataTableSortEntry`](#datatablesortentry)[]
+
+###### Returns
+
+`void`
+
+##### rows
+
+> `readonly` **rows**: readonly `Row`[]
+
+The rows to show, in this order.
+
+###### Inherited from
+
+`Readonly.rows`
+
+##### search
+
+> `readonly` **search**: `string`
+
+The applied global search text.
+
+##### sort
+
+> `readonly` **sort**: readonly [`DataTableSortEntry`](#datatablesortentry)[]
+
+The applied order, the lead first.
+
+***
+
 ### DataTableSortEntry
 
 One entry of the sort order; the order lists the lead column first.

@@ -305,7 +305,7 @@ const TYPES = "src/lib/types.ts";
 const CONNECTION_TYPES = "src/lib/connection/types.ts";
 const PROPS = "export interface DataTableProps<Row>";
 const MESSAGES = "export interface DataTableMessages";
-const QUERY = "export interface ConnectionQuery";
+const COLUMN_ENTRY = "export interface ConnectionColumn";
 /** The lines of the finding that TypeDoc's notDocumented validation wrote. */
 const undescribed = (r: Result): string[] =>
   r.details.filter((d) => d.includes("does not have any documentation"));
@@ -339,12 +339,12 @@ test("REF-03: the description of DataTableProps.onsort written as a // comment i
   assertNames(r, "DataTableProps.onsort");
 });
 
-test("REF-03: the description removed of DataTableMessages.loading, of cell's argument member row in one arm of DataTableColumn, of ConnectionQuery.limit and of createConnection is a finding naming each", () => {
+test("REF-03: the description removed of DataTableMessages.loading, of cell's argument member row in one arm of DataTableColumn, of ConnectionColumn.data and of createConnection is a finding naming each", () => {
   const dir = copyOfRepo();
   undescribe(dir, TYPES, "readonly loading: string;", MESSAGES);
   // The `row` of the `cell` snippet's argument (not the `row` of `value`'s context), in the first arm
   undescribe(dir, TYPES, "readonly row: Row;", "readonly cell?: Snippet<");
-  undescribe(dir, CONNECTION_TYPES, "readonly limit: number;", QUERY);
+  undescribe(dir, CONNECTION_TYPES, "readonly data: string;", COLUMN_ENTRY);
   undescribe(
     dir,
     "src/lib/connection/connection.svelte.ts",
@@ -354,7 +354,7 @@ test("REF-03: the description removed of DataTableMessages.loading, of cell's ar
   assertFinding(r);
   for (const name of [
     "DataTableMessages.loading",
-    "ConnectionQuery.limit",
+    "ConnectionColumn.data",
     "createConnection",
     "row",
   ])
@@ -370,7 +370,11 @@ test("REF-03: ten members undescribed is a finding naming all ten and the count"
       "DataTableProps",
       PROPS,
       [
-        ["rows", "rows: readonly Row[];"],
+        // Not `rows`: DataTableQueryProps picks it, so its description would be missing twice
+        [
+          "getRowId",
+          "getRowId: (context: { readonly row: Row }) => string | number;",
+        ],
         ["columns", "columns: readonly DataTableColumn<Row>[];"],
         ["caption", "caption: string;"],
         ["regionLabel", "regionLabel: string;"],
@@ -389,11 +393,11 @@ test("REF-03: ten members undescribed is a finding naming all ten and the count"
     ],
     [
       CONNECTION_TYPES,
-      "ConnectionQuery",
-      QUERY,
+      "ConnectionColumn",
+      COLUMN_ENTRY,
       [
-        ["limit", "readonly limit: number;"],
-        ["offset", "readonly offset?: number;"],
+        ["data", "readonly data: string;"],
+        ["name", "readonly name?: string;"],
       ],
     ],
   ] as const)
