@@ -22,7 +22,8 @@ What `createLocalSource` returns: the props of `DataTable` and, once a query is 
 
 > `readonly` **pager**: `Readonly`\<`Required`\<`Pick`\<[`PaginationProps`](sveltedt.md#paginationprops), `"offset"` \| `"limit"` \| `"total"` \| `"unfilteredTotal"` \| `"onpage"` \| `"onsize"`\>\>\> \| `undefined`
 
-The props of `Pagination` once a query is answered; `undefined` while the source has failed.
+The props of `Pagination` once a query is answered; `undefined` while the source has failed, at any time (the
+connection helper's `pager` is `undefined` only before its first answer).
 
 ##### table
 
@@ -83,7 +84,10 @@ The BCP 47 language tag whose collation orders text, as `createLocalQuery`'s; re
 Called once for each failure: a query the rows cannot answer (an unknown column id, a value a sort cannot order,
 a bad query or locale), new rows that fail, a `rows` function that throws. Not given: the failure goes to
 `console.error`. `table.status` is `'failed'` before the call when the failure leaves no page. A failure at
-creation is reported before `createLocalSource` returns. Stated limit: it must not throw.
+creation is reported before `createLocalSource` returns. Stated limit: it must not throw. Optional, unlike the
+connection helper's: a failure here comes from the page's own rows, column map or query, which the console shows
+during development, while the helper's come at run time from a network and a server. A refused change shows
+nothing on the table: give `onerror` when the page must tell the user.
 
 ###### Parameters
 
@@ -109,7 +113,8 @@ Returns the row objects, in their given order: `() => data.rows`. Called once at
 page updates, whenever what it reads changes; a new list is computed again, the same list is not. A list changed
 in place is not seen: give a new list. The rows are kept as given, never made reactive. Rows that arrive later
 (a fetch) start as an empty list, which the table shows as an empty, ready table: pass `DataTable` the `status`
-`'loading'` until they arrive.
+`'loading'` until they arrive. It must only read: setting state in it throws Svelte's `state_unsafe_mutation`,
+which the source reports as a failure to read the rows.
 
 ###### Returns
 

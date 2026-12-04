@@ -1089,6 +1089,7 @@ text and whose opening fence is the first non-blank line after the line `<!-- qu
   | `README.md` | `consumer/src/lib/orders.ts` |
   | `README.md` | `consumer/src/routes/connection/+page.svelte` |
   | `README.md` | `consumer/src/routes/connection/orders/+server.ts` |
+  | `README.md` | `consumer/src/routes/local/+page.svelte` |
   | `docs/styling.md` | `consumer/src/app.css` |
 
   | `D.md` | Result |

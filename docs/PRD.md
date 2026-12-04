@@ -1763,7 +1763,7 @@ statement "verified by automated checks in Chromium, Firefox and WebKit; screen-
   library decision's adversarial re-run: TanStack Table 9 given the same comparator re-sorted 100,000 rows descending
   after an ascending sort, the rank reused, in 117.9 ms against 17.5 ms for the evaluation's own rank-cache probe
   engine, and by two columns in 268.6 ms against 71.7 ms, in the same order, with 120.7 MB of heap above the data
-  against 9.6 MB), to be recorded in `docs/decisions/002-local-data-source.md` before B21's spec. The component is built
+  against 9.6 MB), to be recorded in `docs/decisions/008-local-data-source.md` before B21's spec. The component is built
   test-first, and it starts from the owner's own earlier Svelte 5 table (server-driven, native table, no runtime
   dependency), ported through the method: its tests first, then its code, with its inline styles replaced to meet the
   strict policy (owner, 2026-11-17: reuse instead of rebuilding to an equivalent result). What that table lacks is

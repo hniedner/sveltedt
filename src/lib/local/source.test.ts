@@ -2,6 +2,7 @@ import { fireEvent, render, screen } from "@testing-library/svelte";
 import { hydrate, tick, unmount } from "svelte";
 import { describe, expect, it, vi } from "vitest";
 import Probe from "../../../test/LocalSourceProbe.svelte";
+import FetchProbe from "../../../test/LocalFetchProbe.svelte";
 import type {
   ProbeHandoff,
   ProbeOptions as Options,
@@ -255,6 +256,33 @@ describe("LOCAL-35", () => {
       });
     }
   });
+  it.each([
+    ["search r1", () => search("r1")],
+    ["text filter id r1", () => filterId("r1")],
+  ])(
+    "leaves the live count unchanged after a %s that still fills the page",
+    async (_intent, act) => {
+      mount();
+      expect(live()).toBe("10 rows displayed");
+      // A polite live region announces a change of its content: none is made
+      const changes: MutationRecord[] = [];
+      const watch = new MutationObserver((records) => changes.push(...records));
+      watch.observe(document.querySelector('[aria-live="polite"]') as Node, {
+        childList: true,
+        characterData: true,
+        subtree: true,
+      });
+      await act();
+      expect(ids()).toEqual(["r1", ...range(10, 18)]);
+      expect(line()).toBe(
+        "Showing 1 to 10 of 11 rows (filtered from 25 total rows)",
+      );
+      changes.push(...watch.takeRecords());
+      watch.disconnect();
+      expect(changes).toEqual([]);
+      expect(live()).toBe("10 rows displayed");
+    },
+  );
   it("resets to the initial sort, read once at creation", async () => {
     const query = { sort: [{ id: "id", direction: "desc" }], limit: 10 };
     mount({ query: query as DataTableQuery });
@@ -331,6 +359,16 @@ describe("LOCAL-37", () => {
       "rows that return text",
       { rows: () => "abc" as never },
       (e) => expect(e).toBeInstanceOf(Error),
+    ],
+    [
+      "rows that set state",
+      {
+        rows: (list) => {
+          flag.on = true;
+          return list;
+        },
+      },
+      (e) => expect(String(e)).toContain("state_unsafe_mutation"),
     ],
     [
       "a new list with one unsortable id",
@@ -547,5 +585,57 @@ describe("LOCAL-41", () => {
     expect(screen.getByTestId("length").textContent).toBe("26");
     expect(line()).toBe("Showing 1 to 10 of 25 rows");
     expect(probe.source().table.rows).toHaveLength(10);
+  });
+});
+
+// @spec("LOCAL-43")
+describe("LOCAL-43", () => {
+  // The probe's `load`, settled by the test
+  function mountFetch() {
+    const onerror = vi.fn<(error: unknown) => void>();
+    let settle:
+      | { resolve: (rows: Row[]) => void; reject: (error: unknown) => void }
+      | undefined;
+    const load = () =>
+      new Promise<Row[]>((resolve, reject) => {
+        settle = { resolve, reject };
+      });
+    render(FetchProbe, { load, onerror });
+    // The probe calls `load` once it is mounted
+    if (!settle) throw new Error("The probe did not call load");
+    return { onerror, settle };
+  }
+  const loadingShown = (): void => {
+    expect(screen.getByRole("status").textContent).toContain("Loading data…");
+    expect(live()).toBeNull();
+    expect(ids()).toEqual([]);
+    expect(screen.queryByRole("navigation")).toBeNull();
+  };
+  it("shows the loading state, then the first page once the rows arrive", async () => {
+    const { onerror, settle } = mountFetch();
+    await tick();
+    loadingShown();
+    settle.resolve(R());
+    await vi.waitFor(() => {
+      expect(ids()).toEqual(range(0, 9));
+    });
+    expect(screen.getByRole("navigation")).toBeTruthy();
+    expect(line()).toBe("Showing 1 to 10 of 25 rows");
+    expect(live()).toBe("10 rows displayed");
+    expect(screen.queryByText("Loading data…")).toBeNull();
+    expect(onerror).not.toHaveBeenCalled();
+  });
+  it("shows the failed notice when the rows never arrive", async () => {
+    const { onerror, settle } = mountFetch();
+    await tick();
+    loadingShown();
+    settle.reject(new Error("down"));
+    await vi.waitFor(() => {
+      expect(screen.getByText(FAILED)).toBeTruthy();
+    });
+    expect(screen.queryByRole("navigation")).toBeNull();
+    expect(live()).toBeNull();
+    expect(screen.queryByRole("button", { name: "Try again" })).toBeNull();
+    expect(onerror).not.toHaveBeenCalled();
   });
 });
