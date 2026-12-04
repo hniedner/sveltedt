@@ -388,11 +388,11 @@ test("a step that fails and litters keeps its own code, and the entry is still n
   assert.equal(r.code, 3, r.out); // a vitest that wrote no report cannot be checked
   assert.match(r.out, /^COULD NOT CHECK test: /m);
   assert.match(r.out, /^ {2}left-2$/m);
+  // The last line keeps the run's own verdict word
   assert.match(
     r.out.trim().split("\n").at(-1)!,
-    /^ {2}litter: 1 temp entr\(ies\) left by check-repo$/,
+    /^COULD NOT CHECK litter: 1 temp entr\(ies\) left by check-repo$/,
   );
-  assert.doesNotMatch(r.out, /^FINDING litter/m);
   assert.deepEqual(readdirSync(own), []);
 });
 test("all: returns the failing step's finding and names the step", () => {

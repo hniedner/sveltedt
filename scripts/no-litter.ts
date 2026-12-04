@@ -55,20 +55,22 @@ export function privateTemp(label = "the run"): () => Result {
 }
 
 /**
- * Prints a finding (details first); a pass prints nothing. Returns the exit code. When the run already ended with a
- * verdict of its own (`verdict` false), the litter is printed as a detail line, so the last line stays that verdict.
+ * Prints what was left (details first) under the run's own verdict `word`: FINDING when the run had passed, else the
+ * word it already ended with, so the last line keeps naming the run's verdict. A pass prints nothing. Returns the
+ * litter's code.
  */
-export function reportLitter(r: Result, verdict = true): number {
+export function reportLitter(r: Result, word = "FINDING"): number {
   if (r.code === PASS) return PASS;
   for (const d of r.details) console.log(`  ${d}`);
-  console.log(
-    verdict ? `FINDING litter: ${r.summary}` : `  litter: ${r.summary}`,
-  );
+  console.log(`${word} litter: ${r.summary}`);
   return r.code;
 }
 
 // realpath: import.meta.url is resolved and argv[1] is not, so a checkout reached through a symlink would skip the run
-if (realpathSync(process.argv[1]) === fileURLToPath(import.meta.url)) {
+if (
+  process.argv[1] &&
+  realpathSync(process.argv[1]) === fileURLToPath(import.meta.url)
+) {
   const [cmd, ...args] = process.argv.slice(2);
   if (!cmd) {
     console.log(
@@ -81,7 +83,7 @@ if (realpathSync(process.argv[1]) === fileURLToPath(import.meta.url)) {
     for (const s of ["SIGINT", "SIGTERM", "SIGHUP"]) process.on(s, () => {});
     const r = spawnSync(cmd, args, { stdio: "inherit" });
     const ended = r.error || r.status === null;
-    const litter = reportLitter(done(), !ended && r.status === 0);
+    const litter = reportLitter(done()); // the command's output has no verdict line to keep last
     // A run that was killed or never started has not passed, whatever it left
     if (ended)
       console.log(

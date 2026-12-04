@@ -3,6 +3,7 @@
 import assert from "node:assert/strict";
 import { spawn, spawnSync } from "node:child_process";
 import {
+  chmodSync,
   existsSync,
   mkdirSync,
   mkdtempSync,
@@ -54,8 +55,7 @@ test("a clean command passes with its own exit code, and prints no litter line",
 test("a command that fails and litters keeps its exit code and still names the entry", () => {
   const r = wrap('touch "$TMPDIR/x-1"; exit 3');
   assert.equal(r.code, 3, r.out);
-  assert.match(r.out, /^ {2}litter: 1 temp entr\(ies\) left by sh$/m);
-  assert.doesNotMatch(r.out, /^FINDING litter/m); // the command's own verdict stays the last word
+  assert.match(r.out, /^FINDING litter: 1 temp entr\(ies\) left by sh$/m);
   assert.deepEqual(r.left, []);
 });
 test("the shared caches of Node and Playwright are not litter", () => {
@@ -79,12 +79,18 @@ test("a signal to the wrapper itself (Ctrl-C, a cancel) still judges and removes
   const own = mkdtempSync(join(mine, "t-"));
   const child = spawn(
     process.execPath,
-    [CLI, "sh", "-c", 'touch "$TMPDIR/x-1"; sleep 1'],
+    [CLI, "sh", "-c", 'touch "$TMPDIR/x-1"; sleep 2'],
     { env: { ...process.env, TMPDIR: own } },
   );
   let out = "";
   child.stdout.on("data", (b: Buffer) => (out += String(b)));
-  setTimeout(() => child.kill("SIGTERM"), 400);
+  // Signalled once the command runs (its entry exists), so the wrapper is past its start and holds its handlers
+  const poll = setInterval(() => {
+    if (readdirSync(own).some((n) => existsSync(join(own, n, "x-1")))) {
+      clearInterval(poll);
+      child.kill("SIGTERM");
+    }
+  }, 20);
   const code = await new Promise((done) => child.on("exit", done));
   assert.equal(code, 1, out);
   assert.match(out, /^ {2}x-1$/m);
@@ -153,5 +159,20 @@ test("privateTemp: a folder that cannot be read when judged is a finding, and TM
   assert.equal(r.code, 1);
   assert.match(r.summary, /could not be judged or removed/);
   assert.deepEqual(r.details, []);
+  assert.equal(after, mine);
+});
+test("privateTemp: a folder that cannot be removed is a finding that still names what was left", () => {
+  // Not as root, which removes a read-only folder (CI's static job runs as the runner user)
+  let locked = "";
+  const { r, after } = judged(mine, (d) => {
+    locked = join(d, "x-1");
+    mkdirSync(join(locked, "y"), { recursive: true });
+    chmodSync(locked, 0o500); // y cannot be unlinked from it
+  });
+  chmodSync(locked, 0o700);
+  rmSync(dirname(locked), { recursive: true, force: true });
+  assert.equal(r.code, 1);
+  assert.match(r.summary, /could not be judged or removed/);
+  assert.deepEqual(r.details, ["x-1"]);
   assert.equal(after, mine);
 });
