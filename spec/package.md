@@ -70,7 +70,8 @@
 - **Data.** Example data is synthetic.
 - **Ids.** A statement keeps its id while its meaning stays. A new behaviour takes the next free number in its group.
   A requirement id from `docs/PRD.md` is written `PRD-K2`. CON-07 is reserved for the server-rendered zero-violation
-  statement, which waits for the owner's decision on PRD-S1; a reserved id is not free.
+  statement, which waits for the owner's decision on PRD-S1, and CON-39 to CON-41 for the Bootstrap app's browser
+  statements (its CON-28, CON-12 and THEME-11), which come with their test; a reserved id is not free.
 - **One milestone per statement.** Every example of a statement can be run inside the milestone that owns the
   statement. A part written for a later milestone never adds a row, a path or a page to an earlier statement; it
   writes a new statement with the next free id in its own group, which may cite the earlier one ("as PKG-01, for the
@@ -443,7 +444,9 @@ public specifier.
 **CON-11** The package manager's peer check in the consumer copy MUST report no issue that names `@coding_doc/sveltedt`.
 - Examples (the test runs the peer check for the Tailwind 4 app alone, `pnpm --filter sveltedt-consumer peers check`,
   in the copy of CON-01 after the tarball is added, and reads the issues of its report that name `@coding_doc/sveltedt`;
-  the plain app's issues are CON-26's; when the command gives no report, the check reports "could not check";
+  the plain app's issues are CON-26's; when the command gives no report, or the planted run does not fail with an
+  issue that names `@coding_doc/sveltedt` and the planted range (a failure for another package's peer, or another
+  range, has not seen it), the check reports "could not check";
   the second row is a canary, a tarball whose packed manifest is planted with the range, added to its own copy, which
   must be found):
 
@@ -816,9 +819,7 @@ package.
 `@coding_doc/sveltedt`.
 - Examples: CON-11's two rows, the check run for the Bootstrap app alone (`pnpm --filter sveltedt-consumer-bootstrap
   peers check`), after the plain app's, so both other apps then hold the planted range. Its unmet peer also catches a
-  Bootstrap app whose Svelte pin was left below a raised peer floor. In every app, the planted run counts as seen only
-  when it fails with an issue that names `@coding_doc/sveltedt`: a failure for another package's peer (Bootstrap's
-  `@popperjs/core`, say) is "could not check".
+  Bootstrap app whose Svelte pin was left below a raised peer floor.
 - Reason: as CON-11's, for the Bootstrap app.
 - Layer: consumer files.
 - Traces: PRD-K2, PRD-W8.
@@ -837,7 +838,7 @@ package.
   |---|---|
   | `5.3.9` (the pinned one) or `5.3.10` | passes |
   | `6.0.0`, `5.4.0` or `5.30.0` | finding |
-  | none installed | finding |
+  | none installed | could not check |
 
   Canary: `6.0.0`, found. Break that turns it red: the app's pin moved to a Bootstrap 6 release.
 - Reason: PRD-T11 names Bootstrap 5.3 as the host. Dependabot proposes the consumer's updates, a major one in its own
@@ -858,13 +859,13 @@ then the package's, then the app's own, with no layer.
   | the real build | passes |
   | the package's rules before Bootstrap's, or the app's before the package's | finding |
   | no Bootstrap rule | finding |
-  | Bootstrap's rules inside an `@layer` | finding |
+  | an `@layer` anywhere in the file, as around the real file (a canary) | finding |
   | the plain app's list page in the Bootstrap app's place, which links a file the Bootstrap build does not hold | finding (the canary) |
 
   Break that turns it red: Bootstrap's import moved after the package's in the root layout.
 - Reason: PRD-T11 loads Bootstrap 5.3 unlayered first, then the stylesheet, then the application's rules, the order
-  PRD-D9 advises; the stylesheet's row rule wins over Bootstrap's element rules only by coming later (THEME-10). The
-  check also ties what CON-32 to CON-35 read to the Bootstrap app's own server.
+  PRD-D9 advises; the stylesheet's row rule wins over Bootstrap's element rules only by coming later (THEME-10). Its
+  canary also shows that a list page served by another app's server is found.
 - Layer: consumer HTTP.
 - Traces: PRD-T11, PRD-W8.
 

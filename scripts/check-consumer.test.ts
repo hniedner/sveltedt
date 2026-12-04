@@ -431,6 +431,15 @@ test("could not check: a 404 that is not 404, a planted peer range pnpm does not
     verdict(elsewhere).summary,
     /did not report the planted peer range/,
   );
+  // One that names the package for another range than the planted one has not seen it either
+  const other: State = {
+    ...GOOD,
+    peers: {
+      ...GOOD.peers,
+      planted: { status: 1, text: UNMET.replace("^6.0.0", "^5.99.0") },
+    },
+  };
+  assert.equal(verdict(other).code, 3);
   const blind: State = {
     ...GOOD,
     types: { ...GOOD.types, planted: { files: 170, errors: [] } },
@@ -947,6 +956,11 @@ test("the canaries hold a row for each Bootstrap statement read from files or HT
   const ids = new Set(CANARIES.map((k) => k.id));
   for (let n = 31; n <= 38; n++) assert.ok(ids.has(`CON-${n}`), `CON-${n}`);
   for (const id of ["CON-42", "CON-43"]) assert.ok(ids.has(id), id);
+  // CON-43's rows reach its order and layer rule, not only the lookup of the linked file
+  assert.ok(
+    CANARIES.some((k) => k.id === "CON-43" && /layer/.test(k.row)),
+    "no CON-43 canary row plants a layer",
+  );
 });
 
 test("CON-31 to CON-38: each Bootstrap finding carries the Bootstrap id and names the Bootstrap app", () => {
@@ -976,9 +990,15 @@ test("CON-42: the Bootstrap app's installed Bootstrap is a 5.3 release", () => {
     assert.deepEqual(at(version), [
       `the Bootstrap app installs bootstrap ${version}, not a 5.3 release (PRD-T11)`,
     ]);
-  assert.deepEqual(at(""), [
-    "the Bootstrap app installs bootstrap none, not a 5.3 release (PRD-T11)",
-  ]);
+});
+
+test("could not check: no bootstrap installed in the copy's Bootstrap app", () => {
+  const r = verdict({ ...GOOD, bootstrapVersion: "" });
+  assert.equal(r.code, CANNOT);
+  assert.equal(
+    r.summary,
+    "the copy's Bootstrap app holds no installed bootstrap",
+  );
 });
 
 test("CON-43: the Bootstrap app's list page links a stylesheet of its build with Bootstrap's rules, then the package's, then its own", () => {
