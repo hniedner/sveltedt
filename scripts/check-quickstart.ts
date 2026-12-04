@@ -1,6 +1,6 @@
-// DOC-01 and DOC-03 of spec/package.md: each code block that a document marks with `<!-- quick start: <file> -->` equals that
-// file of the consumer project, so the quick start and the server section cannot drift from the project the consumer
-// test runs.
+// DOC-01 and DOC-03 of spec/package.md: each code block that a document marks with `<!-- quick start: <file> -->`
+// equals that file of the consumer project, so the quick start and the server section cannot drift from the project the
+// consumer test runs. DOC-04: the plain app's list page and list equal the quick start's.
 type Rows = readonly (readonly [doc: string, file: string])[];
 
 export const DOC_01: Rows = [
@@ -31,14 +31,19 @@ export const DOC_04: readonly (readonly [plain: string, shown: string])[] = [
   ["consumer/plain/src/lib/orders.ts", "consumer/src/lib/orders.ts"],
 ];
 
-/** DOC-04's findings: each pair whose two files, read through `read`, differ. */
+/** DOC-04's findings: each file that `read` finds missing (undefined), and each pair whose two files differ. */
 export function sameFiles(
-  read: (file: string) => string,
+  read: (file: string) => string | undefined,
   pairs = DOC_04,
 ): string[] {
-  return pairs
-    .filter(([plain, shown]) => read(plain) !== read(shown))
-    .map(([plain, shown]) => `${plain} differs from ${shown}`);
+  return pairs.flatMap(([plain, shown]) => {
+    const [a, b] = [read(plain), read(shown)];
+    const missing = [plain, shown]
+      .filter((_, i) => [a, b][i] === undefined)
+      .map((file) => `${file} is missing`);
+    if (missing.length) return missing;
+    return a === b ? [] : [`${plain} differs from ${shown}`];
+  });
 }
 
 const MARKER = /^<!-- quick start: (\S+) -->$/;
@@ -77,7 +82,7 @@ export function quickStart(
       }
       if (!listed.has(file)) {
         findings.push(
-          `${at}: the marker names ${file}, which DOC-01 does not list for ${doc}`,
+          `${at}: the marker names ${file}, which DOC-01 and DOC-03 do not list for ${doc}`,
         );
         return;
       }

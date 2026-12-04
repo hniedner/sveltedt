@@ -298,7 +298,7 @@ function pack(root: string, list: Set<string>): Result {
   return scan(root, "check-package.ts");
 }
 
-// CON-01 to 05, 09, 11, 14, 16, 20 to 26 and 30: check-consumer.ts installs the packed package into a copy of consumer/
+// CON-01 to 05, 09, 11, 14, 16, 20 to 27: check-consumer.ts installs the packed package into a copy of consumer/
 // (the Tailwind 4 app and the plain app) and tests it.
 // With no tracked consumer project there is nothing to install into: not applicable.
 function consumer(root: string, list: Set<string>): Result {

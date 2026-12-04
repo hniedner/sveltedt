@@ -54,13 +54,14 @@
 - **The list page** is the consumer's page at `/`. It renders a `DataTable` with the caption "Orders" and the same
   fixed list of 20 rows, in the same order until a sort, as the site's list page (LIST-01, LIST-02 of `spec/site.md`),
   and sorts and pages them (CON-18).
-- **Hydrated.** The consumer's root layout adds the attribute `data-hydrated` to `body` once it has mounted in the
-  browser; a page is hydrated when `body` has that attribute.
+- **Hydrated.** A page is hydrated when SvelteKit's route announcer, `#svelte-announcer`, which only the browser renders
+  once the app has started, is in the document.
 - **The consumer project** is a pnpm workspace in `consumer/` with one lockfile: its root is the Tailwind 4 app, and its
-  one member, `consumer/plain/`, is the plain app, which has no Tailwind (PRD-W8's first host) and has its own manifest,
-  configuration, page shell, listener, root layout and pages. "The consumer" in CON-01 to CON-19 is the Tailwind 4 app;
-  CON-20 to CON-30 name the plain app. The plain app's list page is its page at `/`, as the list page. Limit: Node's
-  lookup from the plain app reaches the Tailwind 4 app's install, so CON-27 holds that its build has no Tailwind.
+  one member, `consumer/plain/`, is the plain app, which has no Tailwind (the host "none" of PRD-T11) and has its own
+  manifest, configuration, page shell, listener, root layout and list page. "The consumer" in CON-01 to CON-19 is the
+  Tailwind 4 app; CON-20 to CON-30 name the plain app. The plain app's list page is its page at `/`, as the list page.
+  Limit: Node's lookup from the plain app reaches the Tailwind 4 app's install, so CON-27 holds that its build has no
+  Tailwind.
 - **Data.** Example data is synthetic.
 - **Ids.** A statement keeps its id while its meaning stays. A new behaviour takes the next free number in its group.
   A requirement id from `docs/PRD.md` is written `PRD-K2`. CON-07 is reserved for the server-rendered zero-violation
@@ -433,9 +434,9 @@ public specifier.
 - Traces: PRD-T3, PRD-W8.
 
 **CON-11** The package manager's peer check in the consumer copy MUST report no issue that names `@coding_doc/sveltedt`.
-- Examples (the test runs `pnpm peers check` for the Tailwind 4 app alone, `pnpm --filter sveltedt-consumer peers
-  check`, so that the plain app's issues are CON-26's, in the copy of CON-01 after the tarball is added and reads the issues of
-  its report that name `@coding_doc/sveltedt`; when the command gives no report, the check reports "could not check";
+- Examples (the test runs the peer check for the Tailwind 4 app alone, `pnpm --filter sveltedt-consumer peers check`,
+  in the copy of CON-01 after the tarball is added, and reads the issues of its report that name `@coding_doc/sveltedt`;
+  the plain app's issues are CON-26's; when the command gives no report, the check reports "could not check";
   the second row is a canary, a tarball whose packed manifest is planted with the range, added to its own copy, which
   must be found):
 
@@ -696,6 +697,7 @@ every other script of the page.
   | the plain app's production build | neither `@layer theme` nor `--tw-` in any file |
   | one file planted with `@layer theme{` | finding |
   | no `.css` file in the build | could not check |
+  | the Tailwind 4 app's own client CSS (the control, read in the same run) without one of the two marks | could not check: the marks are not Tailwind's output |
 
   Break that turns it red: `@import "tailwindcss";` added to a stylesheet the plain app imports.
 - Reason: the plain app is a member of the consumer's workspace, so Node's lookup from it reaches the Tailwind app's
@@ -744,7 +746,6 @@ a first load of its list page and none on a client-side navigation that follows 
   allowance raises none is CON-07's, which stays reserved.
 - Layer: consumer browser.
 - Traces: PRD-W8, PRD-D3.
-
 
 ## 3. The README's checked parts (DOC)
 
@@ -863,7 +864,7 @@ start shows.
   |---|---|
   | `consumer/plain/src/routes/+page.svelte` | `consumer/src/routes/+page.svelte` (a README block of DOC-01) |
   | `consumer/plain/src/lib/orders.ts` | `consumer/src/lib/orders.ts` (likewise) |
-  | a planted pair whose first file has one character changed, or is missing | finding |
+  | a planted pair whose first file has one character changed, or one of whose files is missing | finding, naming the pair or the missing file |
 
   Break that turns it red: one character changed in the plain app's list page.
 - Reason: PRD-W8 makes the README quick start equal the plain app's files; with DOC-01 this holds the README's list page
