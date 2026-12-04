@@ -57,7 +57,8 @@
   once the app has started, is in the document.
 - **The consumer project** is a pnpm workspace in `consumer/` with one lockfile: its root is the Tailwind 4 app, and its
   one member, `consumer/plain/`, is the plain app, which has no Tailwind (the host "none" of PRD-T11) and has its own
-  manifest, configuration, page shell, listener, root layout and list page. "The consumer" in CON-01 to CON-19 is the Tailwind 4 app.
+  manifest, configuration, page shell, listener, root layout and list page. "The consumer" in CON-01 to CON-19 is the
+  Tailwind 4 app.
 - **Data.** Example data is synthetic.
 - **Ids.** A statement keeps its id while its meaning stays. A new behaviour takes the next free number in its group.
   A requirement id from `docs/PRD.md` is written `PRD-K2`. CON-07 is reserved for the server-rendered zero-violation
