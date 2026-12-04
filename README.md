@@ -31,15 +31,26 @@ Add the package to a SvelteKit app (SvelteKit bundles development dependencies i
 pnpm add -D @coding_doc/sveltedt
 ```
 
-Import the stylesheet once. In an application without Tailwind, import it in the root layout:
+Import the stylesheet once. In an application without Tailwind, import it in the root layout,
+`src/routes/+layout.svelte`:
 
-```js
-import "@coding_doc/sveltedt/styles.css";
+<!-- quick start: consumer/plain/src/routes/+layout.svelte -->
+
+```svelte
+<script lang="ts">
+  import type { Snippet } from "svelte";
+  import "@coding_doc/sveltedt/styles.css";
+
+  let { children }: { children: Snippet } = $props();
+</script>
+
+{@render children()}
 ```
 
-The consumer project has no app without Tailwind yet, so no test runs that line; it was checked by hand at the 0.1.0
-rehearsal ([#166](https://github.com/hniedner/sveltedt/issues/166)). In a Tailwind 4 application, import
-it into the components layer of the main CSS file, `src/app.css`, after Tailwind:
+That layout is the consumer project's app without Tailwind; no test runs it yet
+([#342](https://github.com/hniedner/sveltedt/issues/342)). Its import line was checked by hand at the 0.1.0 rehearsal
+([#166](https://github.com/hniedner/sveltedt/issues/166)). In a Tailwind 4 application, import it into the components
+layer of the main CSS file, `src/app.css`, after Tailwind:
 
 <!-- quick start: consumer/src/app.css -->
 
