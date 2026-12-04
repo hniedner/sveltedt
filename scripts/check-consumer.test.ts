@@ -25,6 +25,7 @@ import {
   clientFiles,
   faultTexts,
   floorOf,
+  installedVersion,
   parsePeerReport,
   MEMBERS,
   peerReport,
@@ -992,6 +993,21 @@ test("CON-42: the Bootstrap app's installed Bootstrap is a 5.3 release", () => {
     ]);
 });
 
+test("CON-42's read: the version an app folder installed, or none", () => {
+  const app = mkdtempSync(join(tmpdir(), "installed-"));
+  try {
+    assert.equal(installedVersion(app, "bootstrap"), "");
+    const dir = join(app, "node_modules", "bootstrap");
+    mkdirSync(dir, { recursive: true });
+    writeFileSync(join(dir, "package.json"), '{"version":"6.0.0"}');
+    assert.equal(installedVersion(app, "bootstrap"), "6.0.0");
+    writeFileSync(join(dir, "package.json"), '{"version":6}');
+    assert.equal(installedVersion(app, "bootstrap"), "");
+  } finally {
+    rmSync(app, { recursive: true, force: true });
+  }
+});
+
 test("could not check: no bootstrap installed in the copy's Bootstrap app", () => {
   const r = verdict({ ...GOOD, bootstrapVersion: "" });
   assert.equal(r.code, CANNOT);
@@ -1025,6 +1041,28 @@ test("CON-43: the Bootstrap app's list page links a stylesheet of its build with
     assert.deepEqual(css(body), [message], body);
   // The plain app's page in its place: it links a file the Bootstrap build does not hold
   assert.deepEqual(found(withBootstrap({ http: HTTP }), "CON-43"), [message]);
+  // Another stylesheet linked beside it changes nothing; the file linked only for preloading is not a stylesheet
+  const linking = (links: string): State =>
+    withBootstrap({
+      http: {
+        ...BOOTSTRAP_HTTP,
+        home: { ...BOOTSTRAP_HTTP.home, html: shell(`${SCRIPTS}${links}`) },
+      },
+    });
+  const good = `./${BOOTSTRAP_CSS_FILE}`;
+  assert.deepEqual(
+    found(
+      linking(
+        `<link href="./other.css" rel="stylesheet"><link href="${good}" rel="stylesheet">`,
+      ),
+      "CON-43",
+    ),
+    [],
+  );
+  assert.deepEqual(
+    found(linking(`<link href="${good}" rel="preload" as="style">`), "CON-43"),
+    [message],
+  );
   // The real file name read with an absolute path, as SvelteKit writes when paths.relative is false
   const absolute = withBootstrap({
     http: {

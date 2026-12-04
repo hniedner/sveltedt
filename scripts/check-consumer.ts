@@ -1334,7 +1334,7 @@ function raisedPeer(
 }
 
 /** The version of the package `name` installed in the app folder `app`, or "" when it holds none. */
-function installedVersion(app: string, name: string): string {
+export function installedVersion(app: string, name: string): string {
   const manifest = join(app, "node_modules", name, "package.json");
   if (!existsSync(manifest)) return "";
   const { version } = JSON.parse(readFileSync(manifest, "utf8")) as {
