@@ -9,7 +9,7 @@ others keep their numbers. Facts marked *(fetched)* were read from the named pag
 gate's own `node:test` files) followed by `node scripts/check-repo.ts all`, whose steps are `dependencies`, `supply`,
 `site`, `inline`, `stylesheet`, `classes`, `package`, `consumer`, `test`, `trace`, `diff-coverage` and `browser`, in that
 order, stopping at the first that does not pass. `node scripts/check-repo.ts <step>...` runs the named steps. CI runs the
-same commands plus the secret scan, commitlint, the release-summary check (REL-09), actionlint and zizmor (G10).
+same commands plus the secret scan, commitlint, the release-summary and release-list check (REL-09, REL-10), actionlint and zizmor (G10).
 
 ## G1. Our own checks
 
@@ -132,8 +132,8 @@ $0 budget, no self-hosted runners.
 **Workflows in every repo.**
 - `ci.yml`, on `pull_request` and on `push` to main (main's run also fills the cache that pull requests may read
   *(fetched, caching)*). Jobs:
-  - `static`: the secret scan (G2), commitlint and the release-summary check (`release-version.ts --since`, REL-09)
-    over the change's commits, actionlint and zizmor (pinned binaries,
+  - `static`: the secret scan (G2), commitlint and the release-summary and release-list check
+    (`release-version.ts --since`, REL-09 and REL-10) over the change's commits, actionlint and zizmor (pinned binaries,
     installed by checksum; zizmor's `unpinned-uses` audit requires a hash pin for every action, `.github/zizmor.yml`),
     `pnpm run static`, then `check-repo.ts` with every step but `browser`. The steps' reports (`reports/`) are
     uploaded as one artifact, also when the job fails.

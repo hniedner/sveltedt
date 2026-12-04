@@ -98,7 +98,7 @@ the pull request.
 
 ## How a release is made
 
-Releases come from the commit headers (`spec/release.md`, REL-01 to REL-09; PRD-S7). Only `feat`, `fix` and `perf`
+Releases come from the commit headers (`spec/release.md`, REL-01 to REL-10; PRD-S7). Only `feat`, `fix` and `perf`
 commits, and breaking changes of any type, that change a shipped file (`src/lib/`, `LICENSE`, `NOTICE`,
 `README.md`, or a packed field of `package.json`) make a release; below 1.0 a feature or a breaking change bumps the
 minor, anything else the patch.
@@ -112,6 +112,9 @@ holds exactly three sections:
 - `## Upgrade impact`: breaking or not, and the steps an adopter takes. When a released commit is breaking, it says
   "breaking" in a sentence that does not deny it ("not breaking", "non-breaking").
 - `## Security`: each fixed vulnerability with its `GHSA-` or `CVE-` id, or `None`.
+
+**The release list.** The same pull request sets the `version` of `site/src/release.ts` (the "New in this release"
+page of the release preview) to the version the release will get, or the `static` job fails with both versions.
 
 It describes everything since the last published release: after a declined release, extend the text rather than
 replace it. Write one line per paragraph or list item (a release body shows each line break), use absolute links,
