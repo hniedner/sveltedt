@@ -33,6 +33,9 @@ export interface LocalColumn<Row> {
   readonly searchable?: boolean;
 }
 
+/** The column map: an entry for each column id, read by `createQuery` and `createLocalSource`. */
+export type LocalColumns<Row> = Readonly<Record<string, LocalColumn<Row>>>;
+
 /**
  * The options of `createQuery`, read once: for other rows, another map or another locale, create a new query
  * function. The rows are kept as given and must not be changed while the function is in use.
@@ -41,7 +44,7 @@ export interface LocalQueryOptions<Row> {
   /** The row objects, in their given order. */
   readonly rows: readonly Row[];
   /** The column map: an entry for each column id that a query sorts or filters by, or the search reads. */
-  readonly columns: Readonly<Record<string, LocalColumn<Row>>>;
+  readonly columns: LocalColumns<Row>;
   /**
    * The BCP 47 language tag whose collation orders text: digit groups by value, accents and punctuation counted,
    * case, width and kana ignored. A tag the host's `Intl.Collator` does not support throws.
@@ -532,7 +535,6 @@ function searchTexts<Row>(
 
 // ---- The filters and the search: a test per row for each that applies (LOCAL-23)
 type RowTest = (index: number) => boolean;
-type Columns<Row> = Readonly<Record<string, LocalColumn<Row>>>;
 
 const FILTER_SHAPES: Readonly<
   Record<string, readonly [string, (value: unknown) => boolean]>
@@ -590,7 +592,7 @@ function filterTest<Row>(
 // The global search's test over the searchable columns, or none when its text holds no word
 function searchTest<Row>(
   rows: readonly Row[],
-  columns: Columns<Row>,
+  columns: LocalColumns<Row>,
   search: string,
 ): RowTest | undefined {
   const words = parseSearch(search);
@@ -609,7 +611,7 @@ function searchTest<Row>(
 
 function rowTests<Row>(
   rows: readonly Row[],
-  columns: Columns<Row>,
+  columns: LocalColumns<Row>,
   read: Required<DataTableQuery>,
 ): RowTest[] {
   const tests = Object.entries(read.filters).map(([id, state]) =>

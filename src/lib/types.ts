@@ -339,6 +339,19 @@ export interface DataTableQueryProps<Row> extends Readonly<
 }
 
 /**
+ * The props of `Pagination` that carry the page and the counts and take the page and size changes, for a helper that
+ * holds the query. Pass each to the pager's prop of the same name, beside the application's own (`label`, `sizes`).
+ */
+export type PaginationQueryProps = Readonly<
+  Required<
+    Pick<
+      PaginationProps,
+      "offset" | "limit" | "total" | "unfilteredTotal" | "onpage" | "onsize"
+    >
+  >
+>;
+
+/**
  * Every fixed word of the pager: the step names, the page and size words, the information line and the alert text.
  * The keys are the pager's own: `invalidInput` is also a key of {@link DataTableMessages}, so one object passed to both
  * components shows the same alert text in both; pass each its own text to tell them apart.

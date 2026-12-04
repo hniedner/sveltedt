@@ -1181,6 +1181,15 @@ The pager. Its props are [PaginationProps](#paginationprops).
 
 ***
 
+### PaginationQueryProps
+
+> **PaginationQueryProps** = `Readonly`\<`Required`\<`Pick`\<[`PaginationProps`](#paginationprops), `"offset"` \| `"limit"` \| `"total"` \| `"unfilteredTotal"` \| `"onpage"` \| `"onsize"`\>\>\>
+
+The props of `Pagination` that carry the page and the counts and take the page and size changes, for a helper that
+holds the query. Pass each to the pager's prop of the same name, beside the application's own (`label`, `sizes`).
+
+***
+
 ### SortDirection
 
 > **SortDirection** = `"asc"` \| `"desc"`

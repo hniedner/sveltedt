@@ -19,5 +19,6 @@ export type {
   DataTableStatus,
   PaginationMessages,
   PaginationProps,
+  PaginationQueryProps,
   SortDirection,
 } from "./types.ts";
