@@ -1,7 +1,9 @@
 // THEME-07 (spec/table.md): the component source gives no element a style attribute, in markup or through
 // setAttribute, nor a style: directive. THEME-08, its script half: the library's source writes no class from a script.
-// The mechanism is the no-restricted-syntax bans of eslint.config.mjs; this file plants each row of the statement and
-// lints it with the bans as configured, so a ban dropped or broken goes red.
+// RND-04: no raw-HTML path. FOOT-04: no injected style, link or script element, style sheet or head content.
+// The mechanism is the no-restricted-syntax bans of eslint.config.mjs (and, for {@html}, eslint-plugin-svelte's
+// no-at-html-tags); this file plants each row of the statement and lints it with the bans as configured, so a ban
+// dropped or broken goes red, and a near miss per ban must stay clean, so a ban that fires on everything goes red too.
 // The full config cannot lint a virtual path (typescript-eslint's project service), so the lint here takes only the
 // computed parser options (minus the project service) and the computed no-restricted-syntax entry of a real file.
 import assert from "node:assert/strict";
@@ -11,6 +13,7 @@ import { test } from "node:test";
 import { fileURLToPath } from "node:url";
 import { ESLint } from "eslint";
 import type { Linter } from "eslint";
+import svelte from "eslint-plugin-svelte";
 
 const ROOT = fileURLToPath(new URL("..", import.meta.url));
 const real = new ESLint({ cwd: ROOT });
@@ -36,15 +39,23 @@ async function bansOf(file: string): Promise<string[]> {
   return bans.map((e) => (typeof e === "string" ? "" : (e.message ?? "")));
 }
 
+// RND-04's ban of {@html}: the Svelte plugin's rule, as the real config sets it
+const AT_HTML = "svelte/no-at-html-tags";
 async function only(file: string, files: string[]) {
   const config = await configOf(file);
   const parserOptions = { ...config.languageOptions.parserOptions };
   delete parserOptions.projectService;
   delete parserOptions.project;
+  const rules: Config["rules"] = {
+    "no-restricted-syntax": config.rules["no-restricted-syntax"],
+  };
+  if (config.rules[AT_HTML] !== undefined)
+    rules[AT_HTML] = config.rules[AT_HTML];
   return {
     files,
+    plugins: { svelte },
     languageOptions: { ...config.languageOptions, parserOptions },
-    rules: { "no-restricted-syntax": config.rules["no-restricted-syntax"] },
+    rules,
   };
 }
 // The harness takes its config from these real files: a rename must fail here, not lint with another file's config.
@@ -67,7 +78,7 @@ const lint = new ESLint({
     await only("src/lib/DataTable.svelte", ["**/*.svelte"]),
   ],
 });
-async function messages(text: string, filePath: string) {
+async function findings(text: string, filePath: string) {
   const [r] = await lint.lintText(text, { filePath: `${ROOT}${filePath}` });
   assert.ok(r, "ESLint returned no result");
   assert.deepEqual(
@@ -75,8 +86,12 @@ async function messages(text: string, filePath: string) {
     [],
     `${filePath} did not lint`,
   );
-  return r.messages.filter((m) => m.ruleId === "no-restricted-syntax");
+  return r.messages;
 }
+const messages = async (text: string, filePath: string) =>
+  (await findings(text, filePath)).filter(
+    (m) => m.ruleId === "no-restricted-syntax",
+  );
 
 const MARKUP: [string, string, string][] = [
   ['<p style="color: red"></p>', STYLE_ATTRIBUTE, "src/lib/Canary.svelte"],
@@ -217,4 +232,229 @@ test("THEME-07: every tracked component source file is linted with the bans for 
         `${file} lacks the ban "${ban}"`,
       );
   }
+});
+
+// RND-04 and FOOT-04 (spec/table.md): each row of the statement, and each further form the config bans, is a finding
+// of the ban named (the start of its message, or the rule id for {@html}) in the file kind it is written for.
+const ASSIGN = "assigning innerHTML, outerHTML or srcdoc (PRD-S2)";
+const IN_OBJECT =
+  "innerHTML, outerHTML or srcdoc in an object literal (PRD-S2)";
+const UNSAFE =
+  "setHTMLUnsafe, parseHTMLUnsafe or createContextualFragment (PRD-S2)";
+const SET_HTML = "setHTML or createRawSnippet (PRD-S2";
+const WRITE = "document.write (PRD-S2)";
+const SRCDOC_ATTRIBUTE = "srcdoc attribute (PRD-S2)";
+const SET_SRCDOC = "setAttribute srcdoc or an on* handler (PRD-S1, PRD-S2";
+const ELEMENT = "style, link or script element (PRD-S1)";
+const CREATE = "createElement of style, link or script (PRD-S1)";
+const SHEET = "constructed or inserted style sheet (PRD-S1, PRD-T3)";
+const TS = "src/lib/canary.ts";
+const SVELTE = "src/lib/Canary.svelte";
+const BANNED: [string, string, string, string][] = [
+  ["RND-04", "{@html x}", AT_HTML, SVELTE],
+  ["RND-04", "el.innerHTML = x;", ASSIGN, TS],
+  ["RND-04", 'el["innerHTML"] = x;', ASSIGN, TS],
+  ["RND-04", "el.outerHTML = x;", ASSIGN, TS],
+  ["RND-04", "Object.assign(el, { innerHTML: x });", IN_OBJECT, TS],
+  ["RND-04", "Object.assign(el, { outerHTML: x });", IN_OBJECT, TS],
+  ["RND-04", "Object.assign(el, { srcdoc: x });", IN_OBJECT, TS],
+  [
+    "RND-04",
+    'el.insertAdjacentHTML("beforeend", x);',
+    "insertAdjacentHTML (PRD-S2)",
+    TS,
+  ],
+  ["RND-04", "document.write(x);", WRITE, TS],
+  ["RND-04", "document.writeln(x);", WRITE, TS],
+  ["RND-04", "window.document.write(x);", WRITE, TS],
+  ["RND-04", "el.ownerDocument.write(x);", WRITE, TS],
+  [
+    "RND-04",
+    'document.execCommand("insertHTML", false, x);',
+    "execCommand insertHTML (PRD-S2)",
+    TS,
+  ],
+  ["RND-04", "range.createContextualFragment(x);", UNSAFE, TS],
+  [
+    "RND-04",
+    'new DOMParser().parseFromString(x, "text/html");',
+    "DOMParser (PRD-S2)",
+    TS,
+  ],
+  ["RND-04", "Document.parseHTML(x);", "Document.parseHTML (PRD-S2", TS],
+  ["RND-04", "Document.parseHTMLUnsafe(x);", UNSAFE, TS],
+  ["RND-04", "el.setHTML(x);", SET_HTML, TS],
+  ["RND-04", "el.setHTMLUnsafe(x);", UNSAFE, TS],
+  ["RND-04", "createRawSnippet(() => ({ render: () => x }));", SET_HTML, TS],
+  ["RND-04", "<iframe srcdoc={x}></iframe>", SRCDOC_ATTRIBUTE, SVELTE],
+  ["RND-04", "<iframe {srcdoc}></iframe>", SRCDOC_ATTRIBUTE, SVELTE],
+  ["RND-04", "el.srcdoc = x;", ASSIGN, TS],
+  ["RND-04", 'el.setAttribute("srcdoc", x);', SET_SRCDOC, TS],
+  ["RND-04", 'el.setAttribute("onclick", x);', SET_SRCDOC, TS],
+  ["RND-04", 'Object.assign(el, { "innerHTML": x });', IN_OBJECT, TS],
+  ["RND-04", "iframe.contentDocument.write(x);", WRITE, TS],
+  ["RND-04", "ownerDocument.write(x);", WRITE, TS],
+  [
+    "RND-04",
+    "<my-element innerHTML={x}></my-element>",
+    "innerHTML or outerHTML attribute (PRD-S2",
+    SVELTE,
+  ],
+  ...[
+    'el["insertAdjacentHTML"]("beforeend", x);',
+    'document["write"](x);',
+    'el["setAttribute"]("srcdoc", x);',
+    'el["setHTML"](x);',
+  ].map((text): [string, string, string, string] => [
+    "RND-04",
+    text,
+    "a sink name in brackets (PRD-S1, PRD-S2, PRD-T3)",
+    TS,
+  ]),
+  [
+    "FOOT-04",
+    "<svelte:head><title>x</title></svelte:head>",
+    "svelte:head (PRD-S1, PRD-B19)",
+    SVELTE,
+  ],
+  ["FOOT-04", '<link rel="stylesheet" href={x} />', ELEMENT, SVELTE],
+  ["FOOT-04", "<div><script src={x}></script></div>", ELEMENT, SVELTE],
+  ["FOOT-04", "<div><style></style></div>", ELEMENT, SVELTE],
+  ["FOOT-04", "<style></style>", "<style> block (PRD-T3, PRD-T15)", SVELTE],
+  [
+    "FOOT-04",
+    '<svelte:element this="style"></svelte:element>',
+    "svelte:element as style, link or script (PRD-S1)",
+    SVELTE,
+  ],
+  [
+    "FOOT-04",
+    '<svelte:element this={"script"}></svelte:element>',
+    "svelte:element this={...} as style, link or script (PRD-S1)",
+    SVELTE,
+  ],
+  ["FOOT-04", 'document.createElement("style");', CREATE, TS],
+  ["FOOT-04", 'document.createElement("link");', CREATE, TS],
+  ["FOOT-04", 'document.createElement("script");', CREATE, TS],
+  ["FOOT-04", 'document.createElement("STYLE");', CREATE, TS],
+  [
+    "FOOT-04",
+    'document["createElement"]("script");',
+    "a sink name in brackets (PRD-S1, PRD-S2, PRD-T3)",
+    TS,
+  ],
+  [
+    "FOOT-04",
+    'document.createElementNS("http://www.w3.org/2000/svg", "script");',
+    "createElementNS of style, link or script (PRD-S1)",
+    TS,
+  ],
+  ["FOOT-04", "new CSSStyleSheet();", SHEET, TS],
+  ["FOOT-04", "document.adoptedStyleSheets = [sheet];", SHEET, TS],
+  [
+    "FOOT-04",
+    "sheet.insertRule(rule);",
+    "a rule inserted into a style sheet (PRD-S1, PRD-T3)",
+    TS,
+  ],
+];
+for (const [id, text, ban, path] of BANNED)
+  test(`${id} row: ${text} in ${path} is a finding of "${ban}"`, async () => {
+    const found = await findings(text, path);
+    assert.ok(
+      found.some((m) =>
+        ban === AT_HTML ? m.ruleId === AT_HTML : m.message.startsWith(ban),
+      ),
+      JSON.stringify(found.map((m) => m.message.slice(0, 60))),
+    );
+  });
+
+// A near miss of each ban stays clean: a ban that fires on everything goes red here
+const CLEAN: [string, string, string][] = [
+  ["RND-04", "<p>{x}</p>", SVELTE],
+  ["RND-04", "el.textContent = x; const h = el.innerHTML;", TS],
+  ["RND-04", 'el["textContent"] = x; const o = el["outerHTML"];', TS],
+  ["RND-04", "Object.assign(el, { textContent: x });", TS],
+  ["RND-04", 'el.insertAdjacentText("beforeend", x);', TS],
+  ["RND-04", "doc.write(x); stream.writeln(x);", TS],
+  ["RND-04", 'document.execCommand("copy");', TS],
+  ["RND-04", "range.cloneContents(); el.getHTML(); el.setText(x);", TS],
+  ["RND-04", "new Parser().parse(x); Document.parse(x);", TS],
+  ["RND-04", 'el.setAttribute("data-on", x); parser.parseHTML(x);', TS],
+  ["RND-04", '<iframe src="/page.html" title="x"></iframe>', SVELTE],
+  ["RND-04", 'el.setAttribute("aria-label", x); const d = el.srcdoc;', TS],
+  ["RND-04", "<my-element textContent={x}></my-element>", SVELTE],
+  ["FOOT-04", "<title>x</title><p>x</p>", SVELTE],
+  ["FOOT-04", '<a rel="noopener" href={x}>x</a>', SVELTE],
+  ["FOOT-04", '<svelte:element this="p"></svelte:element>', SVELTE],
+  ["FOOT-04", "<svelte:element this={tag}></svelte:element>", SVELTE],
+  ["FOOT-04", '<svelte:element this={"p"}></svelte:element>', SVELTE],
+  ["FOOT-04", "<svelte:window onresize={f} /><svelte:body />", SVELTE],
+  ["FOOT-04", 'document.createElement("div");', TS],
+  [
+    "FOOT-04",
+    'document.createElementNS("http://www.w3.org/2000/svg", "svg");',
+    TS,
+  ],
+  ["FOOT-04", "const n = document.styleSheets.length;", TS],
+  ["FOOT-04", "list.insert(rule); const r = sheet.cssRules;", TS],
+];
+for (const [id, text, path] of CLEAN)
+  test(`${id}: ${text} in ${path} stays clean`, async () => {
+    assert.deepEqual(
+      (await findings(text, path)).map((m) => m.message.slice(0, 60)),
+      [],
+    );
+  });
+
+// The bans each kind of component source must carry: every ban a row above names for that kind of file
+const bansFor = (kind: string) => [
+  ...new Set(
+    BANNED.filter(([, , ban, path]) => path === kind && ban !== AT_HTML).map(
+      ([, , ban]) => ban,
+    ),
+  ),
+];
+
+test("RND-04 and FOOT-04: every tracked component source file is linted with their bans", async () => {
+  const script = bansFor(TS);
+  const markup = bansFor(SVELTE);
+  assert.ok(sources.length > 0, "no component source file was found");
+  for (const file of sources) {
+    const bans = await bansOf(file);
+    const svelteFile = file.endsWith(".svelte");
+    for (const ban of svelteFile ? [...script, ...markup] : script)
+      assert.ok(
+        bans.some((b) => b.startsWith(ban)),
+        `${file} lacks the ban "${ban}"`,
+      );
+    if (!svelteFile) continue;
+    const entry = (await configOf(file)).rules[AT_HTML];
+    const severity = Array.isArray(entry) ? entry[0] : entry;
+    assert.ok(
+      severity === 2 || severity === "error",
+      `${file} lacks ${AT_HTML} as an error`,
+    );
+  }
+});
+
+// The site's test files and ID-03's hydration test may parse markup with DOMParser, and lose no other ban; any other
+// test file keeps that ban too
+test("RND-04: only the DOMParser ban is lifted, and only for the site's tests and ID-03's", async () => {
+  const domParser = "DOMParser (PRD-S2)";
+  const others = bansFor(TS).filter((b) => b !== domParser);
+  for (const file of ["site/server.test.ts", "src/lib/ids.test.ts"]) {
+    const bans = await bansOf(file);
+    assert.ok(!bans.some((b) => b.startsWith(domParser)), `${file}: DOMParser`);
+    for (const ban of others)
+      assert.ok(
+        bans.some((b) => b.startsWith(ban)),
+        `${file} lacks "${ban}"`,
+      );
+  }
+  for (const file of ["src/lib/sort.test.ts", "scripts/trace.test.ts"])
+    assert.ok(
+      (await bansOf(file)).some((b) => b.startsWith(domParser)),
+      `${file} lacks the DOMParser ban`,
+    );
 });
