@@ -74,7 +74,7 @@ export interface Page {
   html: string;
 }
 /** What the checks read: the Tailwind 4 app's parts, and one part per member app (MEMBERS), keyed by its key. */
-export interface State extends Record<Member["key"], App> {
+export interface State extends Record<MemberKey, App> {
   before: Committed;
   after: Committed;
   copy: Copy;
@@ -113,8 +113,9 @@ export type Canary = Row<State>;
  * A member app of the consumer's workspace (PRD-W8), checked as the Tailwind 4 app is: its key (its folder under
  * consumer/ and its part of the state), the word that names it in findings, and the ids of its statements.
  */
+type MemberKey = "plain";
 export interface Member {
-  key: "plain";
+  key: MemberKey;
   label: string;
   ids: {
     install: string;
@@ -127,9 +128,9 @@ export interface Member {
     css: string;
   };
 }
-export const MEMBERS: readonly Member[] = [
-  {
-    key: "plain",
+// Every member by its key: a key left out does not compile, and none can appear twice
+const MEMBER_BY_KEY: Record<MemberKey, Omit<Member, "key">> = {
+  plain: {
     label: "plain",
     ids: {
       install: "CON-20",
@@ -142,7 +143,17 @@ export const MEMBERS: readonly Member[] = [
       css: "CON-27",
     },
   },
-];
+};
+export const MEMBERS: readonly Member[] = (
+  Object.keys(MEMBER_BY_KEY) as MemberKey[]
+).map((key) => ({ key, ...MEMBER_BY_KEY[key] }));
+
+/** One value per member, by its key, from a read that cannot fail. */
+const byMember = <T>(read: (m: Member) => T): Record<MemberKey, T> =>
+  Object.fromEntries(MEMBERS.map((m) => [m.key, read(m)])) as Record<
+    MemberKey,
+    T
+  >;
 
 /** The dependency fields of the committed manifest `file` that name the package. */
 function names(manifest: string, file: string): string[] {
@@ -1070,7 +1081,7 @@ export interface Prepared {
   copy: string;
   /** Where the copy's node_modules/@coding_doc/sveltedt link leads, and each member's <key>/node_modules one. */
   real: string;
-  reals: Record<Member["key"], string>;
+  reals: Record<MemberKey, string>;
 }
 
 /**
@@ -1237,10 +1248,9 @@ export async function check(root: string): Promise<Result> {
     if (isResult(prepared)) return prepared;
     // After the preparation, which reads nothing but the tracked files: a missing lockfile ends it, not this read
     const before = committed(root);
-    // Each member's parts, filled in the order the reads must run in; every key is set before verdict reads it
-    type ByMember<T> = Record<Member["key"], T>;
-    const manifestsBefore = {} as ByMember<string>;
-    for (const m of MEMBERS) manifestsBefore[m.key] = memberManifest(root, m);
+    // Each member's parts, read in the order the steps must run in; a loop that can fail sets every key or returns
+    type ByMember<T> = Record<MemberKey, T>;
+    const manifestsBefore = byMember((m) => memberManifest(root, m));
     const { made, copy, real, reals } = prepared;
     const folder = (m: Member): string => join(copy, m.key);
     const typed = typeReports(copy, "CON-09");
@@ -1268,8 +1278,7 @@ export async function check(root: string): Promise<Result> {
       lock: readFileSync(join(copy, "pnpm-lock.yaml"), "utf8"),
       tarballName: made.tgz.slice(dir.length + 1),
     };
-    const memberFiles = {} as ByMember<Contents>;
-    for (const m of MEMBERS) memberFiles[m.key] = readTree(reals[m.key]);
+    const memberFiles = byMember((m) => readTree(reals[m.key]));
     const manifest = JSON.parse(
       made.contents.get("package.json")?.toString() ?? "",
     ) as {
@@ -1289,24 +1298,22 @@ export async function check(root: string): Promise<Result> {
       if (isResult(p)) return p;
       memberPeers[m.key] = p;
     }
-    const apps = {} as ByMember<App>;
-    for (const m of MEMBERS)
-      apps[m.key] = {
-        manifest: {
-          before: manifestsBefore[m.key],
-          after: memberManifest(root, m),
-        },
-        real: reals[m.key],
-        files: memberFiles[m.key],
-        listener: readFileSync(
-          join(folder(m), "static", "csp-listener.js"),
-          "utf8",
-        ),
-        http: memberHttp[m.key],
-        types: memberTypes[m.key],
-        peers: memberPeers[m.key],
-        css: clientFiles(join(folder(m), "build", "client"), ".css"),
-      };
+    const apps = byMember((m): App => ({
+      manifest: {
+        before: manifestsBefore[m.key],
+        after: memberManifest(root, m),
+      },
+      real: reals[m.key],
+      files: memberFiles[m.key],
+      listener: readFileSync(
+        join(folder(m), "static", "csp-listener.js"),
+        "utf8",
+      ),
+      http: memberHttp[m.key],
+      types: memberTypes[m.key],
+      peers: memberPeers[m.key],
+      css: clientFiles(join(folder(m), "build", "client"), ".css"),
+    }));
     return verdict({
       before,
       after: committed(root),

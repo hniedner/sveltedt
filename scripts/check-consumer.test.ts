@@ -842,6 +842,14 @@ test("CON-20 to CON-27: each plain finding carries the plain id and names what i
   }
 });
 
+test("MEMBERS: every member has its own key and statement ids, none shared with another member", () => {
+  const keys = MEMBERS.map((m) => m.key);
+  assert.equal(new Set(keys).size, keys.length);
+  const ids = MEMBERS.flatMap((m) => Object.values(m.ids));
+  assert.equal(new Set(ids).size, ids.length, ids.join(", "));
+  for (const id of ids) assert.match(id, /^CON-\d\d$/);
+});
+
 test("the canaries hold a row for each plain statement read from files or HTTP", () => {
   const ids = new Set(CANARIES.map((k) => k.id));
   for (const id of [
