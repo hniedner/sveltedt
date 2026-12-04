@@ -117,10 +117,11 @@ jobs:
 
   # The real-browser tests in the three engines, on the site the gate's site step builds. Run in Playwright's own image
   # (browsers and system packages inside, the example of playwright.dev/docs/ci): an apt mirror stall in the install step
-  # made runs flaky. The tag must equal the pinned @playwright/test (Dependabot moves both).
+  # made runs flaky. The tag must equal the pinned @playwright/test (Dependabot moves both). The limit leaves room over
+  # the ~12-minute runs of 2026-12-03, which grow with every browser test.
   browser:
     runs-on: ubuntu-latest
-    timeout-minutes: 15
+    timeout-minutes: 25
     container:
       image: mcr.microsoft.com/playwright:v1.65.1-noble@sha256:1507cbfc550a63a6b7396791ca4f00df17beb56342d2447b3f106c306f525579
       options: --user 1001
