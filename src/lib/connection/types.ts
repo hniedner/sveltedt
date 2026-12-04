@@ -2,7 +2,7 @@ import type {
   DataTableProps,
   DataTableQuery,
   DataTableQueryProps,
-  PaginationProps,
+  PaginationQueryProps,
   SortDirection,
 } from "../types.ts";
 
@@ -174,21 +174,7 @@ export interface Connection<Row> {
       >
     >;
   /** The props of `Pagination` once an answer is mapped; `undefined` before the first answer. */
-  readonly pager:
-    | Readonly<
-        Required<
-          Pick<
-            PaginationProps,
-            | "offset"
-            | "limit"
-            | "total"
-            | "unfilteredTotal"
-            | "onpage"
-            | "onsize"
-          >
-        >
-      >
-    | undefined;
+  readonly pager: PaginationQueryProps | undefined;
   /** Sends the current query again, the page included; `table.onretry` is the same function. */
   readonly reload: () => void;
 }

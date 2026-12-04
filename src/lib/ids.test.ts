@@ -3,7 +3,7 @@ import { DEV } from "esm-env";
 import { flushSync, hydrate, tick, unmount } from "svelte";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import IdPage from "../../test/IdPage.svelte";
-import { serverBody } from "../../test/server-html.ts";
+import { plant as put, serverBody } from "../../test/server-html.ts";
 
 // The attributes whose value names ids, one or more split at white space (ID-02); popovertarget is the filter button's
 const references = [
@@ -142,13 +142,7 @@ describe("ID-03", () => {
   async function hydrated(plant: (body: string) => string = (body) => body) {
     const body = plant(await serverBody("IdPage.svelte"));
     target = document.body.appendChild(document.createElement("div"));
-    // The page as a browser gets it: the server's markup parsed inside a body, so that its leading comment, one of
-    // Svelte's hydration marks, lands in the body and not before it
-    const page = new DOMParser().parseFromString(
-      `<!doctype html><body>${body}`,
-      "text/html",
-    );
-    target.append(...page.body.childNodes);
+    put(target, body);
     const before = snapshot(target);
     const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
     const error = vi.spyOn(console, "error").mockImplementation(() => {});

@@ -1,0 +1,203 @@
+import { untrack } from "svelte";
+import type {
+  DataTableFilterState,
+  DataTableQuery,
+  DataTableQueryProps,
+  DataTableSortEntry,
+  PaginationQueryProps,
+} from "../types.ts";
+import { nextQuery } from "../intents.js";
+import type { HeldQuery, QueryIntent } from "../intents.ts";
+import { createQuery } from "./query.js";
+import type { LocalColumns, LocalPage } from "./query.ts";
+
+/** The options of `createLocalSource`. */
+export interface LocalSourceOptions<Row> {
+  /**
+   * Returns the row objects, in their given order: `() => data.rows`. Called once at creation and again, before the
+   * page updates, whenever what it reads changes; a new list is computed again, the same list is not. A list changed
+   * in place is not seen: give a new list. The rows are kept as given, never made reactive. Rows that arrive later
+   * (a fetch) start as an empty list, which the table shows as an empty, ready table: pass `DataTable` the `status`
+   * `'loading'` until they arrive.
+   */
+  readonly rows: () => readonly Row[];
+  /** The column map, as `createQuery`'s; read once, at creation. */
+  readonly columns: LocalColumns<Row>;
+  /** The BCP 47 language tag whose collation orders text, as `createQuery`'s; read once, at creation. */
+  readonly locale: string;
+  /** The initial query, read once, at creation, and then held. */
+  readonly query: DataTableQuery;
+  /**
+   * Called once for each failure: a query the rows cannot answer (an unknown column id, a value a sort cannot order,
+   * a bad query or locale), new rows that fail, a `rows` function that throws. Not given: the failure goes to
+   * `console.error`. `table.status` is `'failed'` before the call when the failure leaves no page. A failure at
+   * creation is reported before `createLocalSource` returns. Stated limit: it must not throw.
+   */
+  readonly onerror?: (error: unknown) => void;
+}
+
+/** What `createLocalSource` returns: the props of `DataTable` and, once a query is answered, of `Pagination`. */
+export interface LocalSource<Row> {
+  /** The props of `DataTable` the source holds: pass each to the table's prop of the same name. */
+  readonly table: DataTableQueryProps<Row> & {
+    /** `'ready'` while a page is answered, `'failed'` while none is: the source never loads, so never `'loading'`. */
+    readonly status: "ready" | "failed";
+    /** Never busy: each change is answered at once. */
+    readonly busy: false;
+    /** A search applies as the user types. */
+    readonly searchDelay: 0;
+  };
+  /** The props of `Pagination` once a query is answered; `undefined` while the source has failed. */
+  readonly pager: PaginationQueryProps | undefined;
+}
+
+// One read of the application's rows: the list, or what reading it threw
+type Read<Row> =
+  { readonly list: readonly Row[] } | { readonly failure: unknown };
+// Where the page starts once the answer's total is known
+type Place = (offset: number, total: number, limit: number) => number;
+
+// An initial offset at or past the total starts at the first page (DataTables' setStartPosition)
+const atStart: Place = (offset, total) => (offset < total ? offset : 0);
+// New rows that leave the offset at or past the total show the last page
+const atLast: Place = (offset, total, limit) =>
+  offset < total ? offset : Math.max(0, Math.ceil(total / limit) - 1) * limit;
+const asAsked: Place = (offset) => offset;
+
+// The query with each default applied, field by field (a field given as undefined takes its default too)
+const hold = (query: DataTableQuery): HeldQuery => ({
+  sort: query.sort ?? [],
+  filters: query.filters ?? {},
+  search: query.search ?? "",
+  offset: query.offset ?? 0,
+  limit: query.limit,
+});
+
+/**
+ * Sorts, filters, searches and pages rows the application holds, for `DataTable` and `Pagination` (PRD-B21): the same
+ * table and pager props as the connection helper, without its transport, each change computed at once.
+ *
+ * Call it in a component's script: it reads `rows` again in an `$effect.pre`, which must be created while that
+ * component initialises. On the server it computes the first page at creation, so the server-rendered page shows it.
+ *
+ * Read `pager` and `table`'s values from the returned object, never destructured: they are getters.
+ */
+export function createLocalSource<Row = unknown>(
+  options: LocalSourceOptions<Row>,
+): LocalSource<Row> {
+  const { columns, locale, query } = options;
+  // Untracked, so an `onerror` that reads or sets state never makes the reading of the rows depend on it
+  const report = (error: unknown): void =>
+    untrack(() =>
+      options.onerror ? options.onerror(error) : console.error(error),
+    );
+  const read = (): Read<Row> => {
+    try {
+      return { list: options.rows() };
+    } catch (failure) {
+      return { failure };
+    }
+  };
+  // The query function over a read, or one that throws why there is none
+  const open = (got: Read<Row>): ((q: DataTableQuery) => LocalPage<Row>) => {
+    try {
+      if ("failure" in got) throw got.failure;
+      return createQuery({ rows: got.list, columns, locale });
+    } catch (failure) {
+      return () => {
+        throw failure;
+      };
+    }
+  };
+  // What `rows` gives, read again when what it reads changes; a derived value, so it never throws
+  const got = $derived.by(read);
+  // The read last answered, the list it gave (undefined when reading it threw) and the query function over it
+  let seen = untrack(() => got);
+  let rows = "list" in seen ? seen.list : undefined;
+  let run = untrack(() => open(seen));
+  let held = $state.raw(hold(query));
+  // The answered page; none while the source has failed
+  let page = $state.raw<LocalPage<Row>>();
+  const initialSort = held.sort;
+  // Answers the query `ask` gives, at the offset `place` gives, and holds it; a failure is reported and `fail` says
+  // what it changes
+  function settle(ask: () => HeldQuery, place: Place, fail: () => void): void {
+    try {
+      let asked = ask();
+      let answer = run(asked);
+      const offset = place(asked.offset, answer.total, asked.limit);
+      if (offset !== asked.offset) answer = run((asked = { ...asked, offset }));
+      [held, page] = [asked, answer];
+    } catch (failure) {
+      fail();
+      report(failure);
+    }
+  }
+  const failed = (): void => {
+    page = undefined;
+  };
+  untrack(() => settle(() => held, atStart, failed));
+  // An intent's failure changes nothing
+  const apply = (intent: QueryIntent): void =>
+    settle(
+      () => nextQuery(held, intent),
+      asAsked,
+      () => {},
+    );
+  // Answers a new read: a new list, or a failure to read one; the same list again changes nothing
+  function adopt(next: Read<Row>): void {
+    if (next === seen) return;
+    seen = next;
+    if ("list" in next && next.list === rows) return;
+    rows = "list" in next ? next.list : undefined;
+    run = open(next);
+    settle(() => held, atLast, failed);
+  }
+  // Its first run, at once, finds creation's read, unless an `onerror` at creation changed what `rows` reads
+  $effect.pre(() => {
+    const next = got;
+    untrack(() => adopt(next));
+  });
+  return {
+    table: {
+      get rows() {
+        return page?.rows ?? [];
+      },
+      get status() {
+        return page ? "ready" : "failed";
+      },
+      busy: false,
+      searchDelay: 0,
+      get sort() {
+        return held.sort;
+      },
+      get filters() {
+        return held.filters;
+      },
+      get search() {
+        return held.search;
+      },
+      onsort: (sort: DataTableSortEntry[]) => apply({ kind: "sort", sort }),
+      onfilter: (change: { id: string; state: DataTableFilterState }) =>
+        apply({ kind: "filter", ...change }),
+      onclearfilter: ({ id }: { id: string }) =>
+        apply({ kind: "clearfilter", id }),
+      onclearfilters: () => apply({ kind: "clearfilters" }),
+      onsearch: (search: string) => apply({ kind: "search", search }),
+      // Restores the initial sort and clears the filters and the search; the page size is kept
+      onreset: () => apply({ kind: "reset", sort: initialSort }),
+    },
+    get pager() {
+      return (
+        page && {
+          offset: held.offset,
+          limit: held.limit,
+          total: page.total,
+          unfilteredTotal: page.unfilteredTotal,
+          onpage: (offset: number) => apply({ kind: "page", offset }),
+          onsize: (limit: number) => apply({ kind: "size", limit }),
+        }
+      );
+    },
+  };
+}

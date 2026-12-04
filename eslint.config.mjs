@@ -103,7 +103,7 @@ const markupBans = [
     `innerHTML or outerHTML attribute (PRD-S2: a custom element sets it as a property): ${asText}`,
   ],
 ].map(([selector, message]) => ({ selector, message }));
-// The one ban the site's test files and the hydration test of ID-03 may break (below)
+// The one ban the site's test files and the planting helper of the hydration tests may break (below)
 const DOMPARSER =
   "DOMParser (PRD-S2): to check markup, assert on the rendered DOM or its text in a site test; to show a value, set textContent";
 // Code no file may hold: every .js, .mjs and .ts file and every component, the repository's scripts included.
@@ -283,9 +283,9 @@ export default [
   {
     // The site's test files read the site's own build with DOMParser: PRD-S2 keeps raw HTML out of the component and
     // the site's source, not out of a test of the build. Only that one ban is lifted (reviewer's ruling, 2026-11-18).
-    // The ID-03 test reads the server's render the same way before it hydrates it (#148); no test file is published
-    // (package.json `files` drops dist/**/*.test.*), so PRD-S2 still holds for what a consumer runs.
-    files: ["site/**/*.test.ts", "src/lib/ids.test.ts"],
+    // The hydration tests (ID-03, LOCAL-34) plant the server's render the same way, through the one helper in
+    // test/server-html.ts, outside src/lib (owner, 2026-12-04, #379), so no file under src/lib is exempt.
+    files: ["site/**/*.test.ts", "test/server-html.ts"],
     rules: {
       "no-restricted-syntax": [
         "error",
