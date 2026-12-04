@@ -200,10 +200,8 @@ const sequence: {
   { n: 20, query: q({}), page: ["a", "b"], total: 3, calls: {} },
 ];
 
+// The sequence serves LOCAL-29 to LOCAL-32; a statement carries one marker, so it is filed under the first
 // @spec("LOCAL-29")
-// @spec("LOCAL-30")
-// @spec("LOCAL-31")
-// @spec("LOCAL-32")
 describe("LOCAL-29 to LOCAL-32: the sequence of what a later query reuses", () => {
   it("answers each query with its page and total and the calls the table gives", () => {
     const { query, take } = counted();
