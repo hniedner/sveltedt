@@ -1,5 +1,6 @@
 // check-consumer: the statements of spec/package.md part 2 (CON) over a copy of `consumer/` that the packed package is
-// installed into: the Tailwind 4 app at its root, and the plain app (no Tailwind) in its member plain/.
+// installed into: the Tailwind 4 app at its root, the plain app (no Tailwind) in its member plain/ and the Bootstrap app
+// in its member bootstrap/.
 //   node scripts/check-consumer.ts [--root <dir>]
 // Exit codes (docs/engineering/gates.md, G1): 0 pass, 1 finding, 2 usage or crash, 3 could not check.
 import { spawn, spawnSync } from "node:child_process";
@@ -572,6 +573,26 @@ function bootstrapOrder(s: State): Finding[] {
       ];
 }
 
+// CON-44: the Bootstrap app's own rules, CON-43's marks of Bootstrap 5.3's compiled CSS and of its src/app.css, which a
+// passing CON-43 finds in its own build
+const BOOTSTRAP_OWN = [LOAD_ORDER[0], LOAD_ORDER[2]];
+
+/** CON-44: no .css file of the Tailwind 4 app's or the plain app's production client build holds one of them. */
+const noBootstrap = (s: State): Finding[] =>
+  (
+    [
+      ["Tailwind 4", s.tailwindCss],
+      ["plain", s.plain.css],
+    ] as const
+  ).flatMap(([app, css]) =>
+    [...css].flatMap(([path, body]) =>
+      BOOTSTRAP_OWN.filter((mark) => body.includes(mark)).map((mark) => ({
+        id: "CON-44",
+        message: `the ${app} app's ${path} holds a rule of the Bootstrap app's own CSS (${mark})`,
+      })),
+    ),
+  );
+
 /** A member's statements, as the Tailwind 4 app's earlier ones read, in the spec's order. */
 function memberFindings(s: State, m: Member): Finding[] {
   const app = s[m.key];
@@ -602,6 +623,7 @@ export function analyse(s: State): Finding[] {
     ...MEMBERS.flatMap((m) => memberFindings(s, m)),
     ...bootstrapVersion(s),
     ...bootstrapOrder(s),
+    ...noBootstrap(s),
   ];
 }
 
@@ -839,6 +861,30 @@ export const CANARIES: Canary[] = [
     id: "CON-43",
     row: "the plain app's list page served in the Bootstrap app's place",
     plant: (s) => ({ ...s, bootstrap: { ...s.bootstrap, http: s.plain.http } }),
+    found: true,
+  },
+  {
+    id: "CON-44",
+    row: "one file of the plain app's client CSS planted with .app td{padding:4px}",
+    plant: (s) => ({
+      ...s,
+      plain: {
+        ...s.plain,
+        css: new Map(s.plain.css).set("planted.css", ".app td{padding:4px}"),
+      },
+    }),
+    found: true,
+  },
+  {
+    id: "CON-44",
+    row: "one file of the Tailwind 4 app's client CSS planted with --bs-blue:#0d6efd",
+    plant: (s) => ({
+      ...s,
+      tailwindCss: new Map(s.tailwindCss).set(
+        "planted.css",
+        ":root{--bs-blue:#0d6efd}",
+      ),
+    }),
     found: true,
   },
 ];
