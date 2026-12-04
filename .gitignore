@@ -11,6 +11,7 @@ node_modules/
 .svelte-kit/
 /consumer/build/
 /consumer/plain/build/
+/consumer/bootstrap/build/
 # Playwright's output folder
 test-results/
 /.claude/settings.local.json
