@@ -132,8 +132,9 @@ not an object, or whose locale is not a well-formed BCP 47 language tag, naming 
 
   `columns: {}`, and the locales `'en'`, `'de-DE'` and `'tr'`, are not refused.
 - Reason: options of the wrong shape would fail later, at the first query, far from the mistake; refusing at creation
-  names it where it is made. Without a valid locale the order would fall back to the host's, which differs between a
-  server and a browser (PRD-B21's explicit locale). The type does not reach a JavaScript caller.
+  names it where it is made. A missing or malformed locale cannot be the explicit locale PRD-B21's order needs, so
+  that a server and a browser order alike; which locales the order supports is part 2's. The type does not reach a
+  JavaScript caller.
 - Layer: public interface.
 - Traces: PRD-B21.
 

@@ -52,7 +52,8 @@ const isSortEntry = (entry: unknown): boolean =>
   typeof entry.id === "string" &&
   (entry.direction === "asc" || entry.direction === "desc");
 
-// A well-formed BCP 47 tag: Intl reads it, where a malformed one makes it throw a RangeError
+// A well-formed BCP 47 tag: Intl reads it, where a malformed one makes it throw (for a string, only a RangeError, by
+// ECMA-402); whether a collator supports it is the order's (spec/local.md part 2)
 function isLocale(value: unknown): boolean {
   if (typeof value !== "string") return false;
   try {
