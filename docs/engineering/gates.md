@@ -152,8 +152,9 @@ $0 budget, no self-hosted runners.
     `ubuntu-latest` image installs, through Playwright's `chrome` and `msedge` channels (PRD-E1). No container: the
     Playwright image has neither browser and its user 1001 cannot install them *(fetched, playwright-browsers,
     runner-images)*. Branded channels run Chrome's new headless mode, which differs from the headless shell the
-    `chromium` project runs. The job writes both versions to its summary; the image moves them weekly, so a failure
-    only here on an unchanged commit is read against the recorded versions, not retried.
+    `chromium` project runs. The job writes both versions to its summary. The image updates them, so a failure only
+    here on an unchanged commit is read against the recorded versions, not retried; it blocks merges like any finding
+    until the spec or the component is fixed, and making it non-blocking is the owner's decision.
   - `webkit-macos`: `check-repo.ts site webkit` on a `macos-15` runner, the specs in Playwright's WebKit, the
     closest run to Safari that Playwright offers *(fetched, playwright-browsers)*; Playwright cannot drive real Safari,
     so WebKit stands for it (PRD-E1, owner 2026-12-04). The job writes the macOS version to its summary.

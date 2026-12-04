@@ -497,6 +497,29 @@ test("browser: a marker whose tests did not run in every engine cannot be checke
     /^ {2}site\/browser\/a\.spec\.ts:2: TST-01: not in firefox, webkit$/m,
   );
 });
+test("branded: a marker counts when its tests ran in chrome and msedge, and not when they missed one", () => {
+  const both = pwReport("expected", [], "a.spec.ts", ["chrome", "msedge"]);
+  assert.match(
+    expect("branded", repo(markedSite), 0, withPw(both)),
+    /1 marker\(s\) with passing tests in every engine/,
+  );
+  const marked = pwReport("expected", [], "a.spec.ts", ["chrome"]);
+  const other = pwReport("expected", [], "a.spec.ts", ["chrome", "msedge"], 9);
+  const report = {
+    ...marked,
+    stats: { expected: 3 },
+    suites: [
+      {
+        file: "a.spec.ts",
+        specs: [...marked.suites[0].specs, ...other.suites[0].specs],
+      },
+    ],
+  };
+  assert.match(
+    expect("branded", repo(markedSite), 3, withPw(report)),
+    /^ {2}site\/browser\/a\.spec\.ts:2: TST-01: not in msedge$/m,
+  );
+});
 test("browser: a failed or skipped test is a finding that names it, its engine and its reason", () => {
   for (const status of ["unexpected", "skipped"]) {
     const out = expect(
@@ -614,7 +637,7 @@ test("browser: a browser that is not installed cannot be checked, and says how t
   });
   assert.match(
     out,
-    /a browser is not installed: run pnpm exec playwright install/,
+    /a browser is not installed: run pnpm exec playwright install chromium firefox webkit$/m,
   );
   assert.match(out, /^ {2}chromium$/m);
 });

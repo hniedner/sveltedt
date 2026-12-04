@@ -189,7 +189,8 @@ jobs:
           if-no-files-found: error
 
   # The browser specs in Playwright's WebKit on macOS, the closest run to Safari Playwright offers; it cannot drive real
-  # Safari, so WebKit stands for it (PRD-E1, owner 2026-12-04).
+  # Safari, so WebKit stands for it (PRD-E1, owner 2026-12-04). No container on macOS: WebKit comes from Playwright's CDN
+  # at the locked version, over TLS without a checksum; the job holds a read-only token and no secret.
   webkit-macos:
     runs-on: macos-15
     timeout-minutes: 25

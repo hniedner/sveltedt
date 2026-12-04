@@ -1256,7 +1256,8 @@ given row is present (PRD-P1); 250 or fewer new rows show at once; a page render
 Support: Chrome and Edge 114+, Firefox 128+, Safari 17+. CI tests Playwright's Chromium, Firefox and WebKit pinned by
 the lockfile, versions recorded per release; CI also runs the browser specs in the branded Chrome and Edge channels
 and in WebKit on a macOS runner (#181), the versions recorded per run; WebKit stands for Safari, which Playwright
-cannot drive, and the support statement says so; `eslint-plugin-compat` with that floor flags JavaScript APIs above it. The stylesheet uses no CSS nesting and
+cannot drive, and the support statement says so; `eslint-plugin-compat` with that floor flags JavaScript APIs above
+it. The stylesheet uses no CSS nesting and
 no feature above the floor, except inside an `@supports` block whose behaviour below it is stated and tested in a real
 browser (owner, 2026-12-03, for the filter dialog's placement by anchor positioning), checked statically; a canary file
 using a feature above the floor outside `@supports` and a nested rule must turn the check red (the tool is chosen at
