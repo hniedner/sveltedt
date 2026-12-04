@@ -28,9 +28,9 @@ export const DOC_05: Rows = [
 // One table for the checker: a marker that no row lists for its document is a finding, so the three are read together
 export const QUICK_START: Rows = [...DOC_01, ...DOC_03, ...DOC_05];
 
-// DOC-04: each plain app file equals the Tailwind app's file that the README's quick start shows (DOC-01)
 type Pairs = readonly (readonly [app: string, shown: string])[];
 
+// DOC-04: each plain app file equals the Tailwind app's file that the README's quick start shows (DOC-01)
 export const DOC_04: Pairs = [
   [
     "consumer/plain/src/routes/+page.svelte",
@@ -51,7 +51,7 @@ export const DOC_06: Pairs = [
 /** DOC-04's or DOC-06's findings: each file that `read` finds missing (undefined), and each pair whose two files differ. */
 export function sameFiles(
   read: (file: string) => string | undefined,
-  pairs = DOC_04,
+  pairs: Pairs,
 ): string[] {
   return pairs.flatMap(([app, shown]) => {
     const [a, b] = [read(app), read(shown)];

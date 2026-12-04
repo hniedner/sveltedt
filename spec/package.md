@@ -61,8 +61,9 @@
 - **The consumer project** is a pnpm workspace in `consumer/` with one lockfile: its root is the Tailwind 4 app, and its
   two members are `consumer/plain/`, the plain app, which has no Tailwind (the host "none" of PRD-T11), and
   `consumer/bootstrap/`, the Bootstrap app, which loads Bootstrap 5.3's CSS before the package's stylesheet (the host
-  "Bootstrap 5.3"); each member has its own manifest, configuration, page shell, listener, root layout and list page. "The consumer" in CON-01 to CON-19 is the
-  Tailwind 4 app; CON-20 to CON-30 name the plain app. The plain app's list page is its page at `/`, as the list page.
+  "Bootstrap 5.3"); each member has its own manifest, configuration, page shell, listener, root layout and list page.
+  "The consumer" in CON-01 to CON-19 is the Tailwind 4 app; CON-20 to CON-30 name the plain app. The plain app's list
+  page is its page at `/`, as the list page.
   Limit: Node's lookup from the plain app reaches the Tailwind 4 app's install, so CON-27 holds that its build has no
   Tailwind.
 - **Data.** Example data is synthetic.

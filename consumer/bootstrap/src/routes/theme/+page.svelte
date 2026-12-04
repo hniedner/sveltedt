@@ -1,7 +1,7 @@
 <script lang="ts">
-  // THEME-10's table in the Bootstrap app (CON-40 of spec/package.md): as many rows as ?rows= says (default 2); with
-  // ?app it sits inside an element of class `app`, whose rule in src/app.css sets the body cells' padding, and a second
-  // table follows outside it (THEME-11, CON-41)
+  // THEME-10's table in the Bootstrap app: as many rows as ?rows= says (default 2); with ?app it sits inside an element
+  // of class `app`, whose rule in src/app.css sets the body cells' padding, and a second table follows outside it
+  // (THEME-11)
   import { page } from "$app/state";
   import { DataTable } from "@coding_doc/sveltedt";
   import type { DataTableColumn } from "@coding_doc/sveltedt";

@@ -90,6 +90,15 @@ for (const [id, doc, layout] of LAYOUTS) {
 const readIfAny = (file: string): string | undefined =>
   existsSync(join(ROOT, file)) ? readRepo(file) : undefined;
 
+// Each file a pair is held to is one the README's quick start shows (a README block of DOC-01)
+const shownInReadme = (pairs: typeof DOC_04): void => {
+  for (const [, shown] of pairs)
+    assert.ok(
+      DOC_01.some(([doc, file]) => doc === "README.md" && file === shown),
+      `${shown} is not a README block of DOC-01`,
+    );
+};
+
 test("DOC-04: the plain app's list page and list are the quick start's files, which the README shows", () => {
   assert.deepEqual(DOC_04, [
     [
@@ -98,12 +107,8 @@ test("DOC-04: the plain app's list page and list are the quick start's files, wh
     ],
     ["consumer/plain/src/lib/orders.ts", "consumer/src/lib/orders.ts"],
   ]);
-  for (const [, shown] of DOC_04)
-    assert.ok(
-      DOC_01.some(([doc, file]) => doc === "README.md" && file === shown),
-      `${shown} is not a README block of DOC-01`,
-    );
-  assert.deepEqual(sameFiles(readIfAny), []);
+  shownInReadme(DOC_04);
+  assert.deepEqual(sameFiles(readIfAny, DOC_04), []);
 });
 
 test("DOC-06: the Bootstrap app's list page and list are the quick start's files, which the README shows", () => {
@@ -114,10 +119,11 @@ test("DOC-06: the Bootstrap app's list page and list are the quick start's files
     ],
     ["consumer/bootstrap/src/lib/orders.ts", "consumer/src/lib/orders.ts"],
   ]);
+  shownInReadme(DOC_06);
   assert.deepEqual(sameFiles(readIfAny, DOC_06), []);
 });
 
-test("DOC-04 rows: equal files pass; a changed or missing file is a finding, each pair on its own", () => {
+test("DOC-04 and DOC-06 rows: equal files pass; a changed or missing file is a finding, each pair on its own", () => {
   const files: Record<string, string> = {
     "p.ts": "x\n",
     "q.ts": "x\n",
