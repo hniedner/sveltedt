@@ -8,8 +8,11 @@ others keep their numbers. Facts marked *(fetched)* were read from the named pag
 **What runs.** `pnpm gate` = `pnpm run static` (Prettier, ESLint, tsc over `scripts/`, svelte-check, jscpd, and the
 gate's own `node:test` files) followed by `node scripts/check-repo.ts all`, whose steps are `dependencies`, `supply`,
 `site`, `inline`, `stylesheet`, `classes`, `package`, `consumer`, `test`, `trace`, `diff-coverage` and `browser`, in that
-order, stopping at the first that does not pass. `node scripts/check-repo.ts <step>...` runs the named steps. CI runs the
-same commands plus the secret scan, commitlint, the release-summary and release-list check (REL-09, REL-10), actionlint and zizmor (G10).
+order, stopping at the first that does not pass. `node scripts/check-repo.ts <step>...` runs the named steps; two
+steps run only when named, in CI: `branded` (the browser specs in Google Chrome and Microsoft Edge) and `webkit` (in
+WebKit alone, for the macOS job), since a maintainer's machine need not have Edge and `browser` already runs WebKit
+there. CI runs the same commands plus the secret scan, commitlint, the release-summary and release-list check (REL-09,
+REL-10), actionlint and zizmor (G10).
 
 ## G1. Our own checks
 
@@ -119,6 +122,8 @@ CI is on in every repo (owner, 2026-11-17 11:06). Sources, read 2026-11-17 and c
 - *dep-review* github.com/actions/dependency-review-action · *scorecard* github.com/ossf/scorecard-action ·
   *playwright-ci* playwright.dev/docs/ci · *playwright-docker* playwright.dev/docs/docker · *setup-uv*
   docs.astral.sh/uv/guides/integration/github
+- Read 2026-12-04: *playwright-browsers* playwright.dev/docs/browsers · *runner-images*
+  github.com/actions/runner-images (images/ubuntu/Ubuntu2404-Readme.md, images/macos/macos-15-arm64-Readme.md)
 - *npm-tp* docs.npmjs.com/trusted-publishers · *npm-prov* docs.npmjs.com/generating-provenance-statements · *pypi-tp*
   docs.pypi.org/trusted-publishers/adding-a-publisher · *pypi-action* github.com/pypa/gh-action-pypi-publish ·
   *crates-tp* blog.rust-lang.org/2025/07/11/crates-io-development-update-2025-07
@@ -135,7 +140,7 @@ $0 budget, no self-hosted runners.
   - `static`: the secret scan (G2), commitlint and the release-summary and release-list check
     (`release-version.ts --since`, REL-09 and REL-10) over the change's commits, actionlint and zizmor (pinned binaries,
     installed by checksum; zizmor's `unpinned-uses` audit requires a hash pin for every action, `.github/zizmor.yml`),
-    `pnpm run static`, then `check-repo.ts` with every step but `browser`. The steps' reports (`reports/`) are
+    `pnpm run static`, then `check-repo.ts` with every step of `all` but `browser`. The steps' reports (`reports/`) are
     uploaded as one artifact, also when the job fails.
   - `browser`: real-browser component tests and journey tests, `check-repo.ts site browser`, one job running
     Playwright's three projects `chromium`, `firefox` and `webkit`. The step requires every spec in each engine and
@@ -143,6 +148,15 @@ $0 budget, no self-hosted runners.
     by tag and digest, `--user 1001` as in its CI example) with the engines inside *(fetched, playwright-ci,
     playwright-docker)*. Its tag must equal the `@playwright/test` pin: Dependabot does not update an image under
     `container:`, so the `@playwright/test` pull request edits the tag and digest by hand.
+  - `branded`: `check-repo.ts site branded`, the browser specs in the stable Google Chrome and Microsoft Edge that the
+    `ubuntu-latest` image installs, through Playwright's `chrome` and `msedge` channels (PRD-E1). No container: the
+    Playwright image has neither browser and its user 1001 cannot install them *(fetched, playwright-browsers,
+    runner-images)*. Branded channels run Chrome's new headless mode, which differs from the headless shell the
+    `chromium` project runs. The job writes both versions to its summary; the image moves them weekly, so a failure
+    only here on an unchanged commit is read against the recorded versions, not retried.
+  - `webkit-macos`: `check-repo.ts site webkit` on a `macos-15` runner, the specs in Playwright's WebKit, the
+    closest run to Safari that Playwright offers *(fetched, playwright-browsers)*; Playwright cannot drive real Safari,
+    so WebKit stands for it (PRD-E1, owner 2026-12-04). The job writes the macOS version to its summary.
   - `gate`: `needs:` every job above, `if: always()`; a shell step fails unless every needed job's result is
     `success` (a `failure`, `cancelled` or `skipped` job fails it). `gate` is the one `ci.yml` check the ruleset
     requires, so adding or removing a job never touches the ruleset.
@@ -183,7 +197,8 @@ without a CodeQL result, and what the rule does on a pull request from a fork is
 first one.
 
 **A matrix only where it proves something.**
-- Browser engines: method §2 requires Chromium, Firefox and WebKit for real-browser tests.
+- Browser engines: method §2 requires Chromium, Firefox and WebKit for real-browser tests; PRD-E1 adds the branded
+  Chrome and Edge channels and WebKit on macOS, each a job of its own (above), not a matrix.
 - Rust release targets: each prebuilt package (method §7) is built and tested on its own OS and architecture.
 - `@coding_doc/sveltedt`'s Svelte peer range: its lowest and highest allowed Svelte versions, because the range is a public
   promise *(inferred)*.

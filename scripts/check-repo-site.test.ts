@@ -258,7 +258,7 @@ const browserSite =
     put(
       root,
       "playwright.config.ts",
-      `import { defineConfig } from "@playwright/test";\nexport default defineConfig({ testDir: "site/browser", projects: [{ name: "chromium", use: { browserName: "chromium" } }]${webServer} });\n`,
+      `import { defineConfig } from "@playwright/test";\nexport default defineConfig({ testDir: "site/browser", projects: ["chromium", "firefox", "webkit"].map((browserName) => ({ name: browserName, use: { browserName } }))${webServer} });\n`,
     );
     put(
       root,
@@ -273,7 +273,9 @@ function fakePlaywright(report: object | string): string {
   writeFileSync(
     bin,
     `#!/usr/bin/env node
-require("node:fs").writeFileSync(process.env.PLAYWRIGHT_JSON_OUTPUT_FILE, ${JSON.stringify(real)});
+const fs = require("node:fs");
+if (process.env.FAKE_ARGV) fs.writeFileSync(process.env.FAKE_ARGV, JSON.stringify(process.argv.slice(2)));
+fs.writeFileSync(process.env.PLAYWRIGHT_JSON_OUTPUT_FILE, ${JSON.stringify(real)});
 process.exitCode = Number(process.env.FAKE_EXIT ?? 0);
 `,
   );
@@ -336,6 +338,81 @@ test("browser: passes when every tracked spec ran and passed in each engine, and
     out,
     /3 test\(s\) in 1 file\(s\) passed; 0 marker\(s\) with passing tests in every engine \(ids: trace\)$/m,
   );
+});
+/** The `--project` names the step passed to the fake playwright, in order. */
+function projectsPassed(step: string, report: object, root: string): string[] {
+  const argvFile = join(tempDir(), "argv");
+  const out = expect(step, root, 0, {
+    extraEnv: { ...withPw(report).extraEnv, FAKE_ARGV: argvFile },
+  });
+  assert.match(out, /passed/);
+  const argv = JSON.parse(readFileSync(argvFile, "utf8")) as string[];
+  return argv.flatMap((a, i) => (argv[i - 1] === "--project" ? [a] : []));
+}
+test("browser, branded and webkit: each runs Playwright in exactly its engines", () => {
+  const site = repo(browserSite());
+  const engines = {
+    browser: ["chromium", "firefox", "webkit"],
+    branded: ["chrome", "msedge"],
+    webkit: ["webkit"],
+  };
+  for (const [step, list] of Object.entries(engines)) {
+    const report = pwReport("expected", [], "a.spec.ts", list);
+    assert.deepEqual(projectsPassed(step, report, site), list, step);
+  }
+});
+test("branded: passes when the spec ran and passed in chrome and msedge, and counts the tests", () => {
+  const report = pwReport("expected", [], "a.spec.ts", ["chrome", "msedge"]);
+  assert.match(
+    expect("branded", repo(browserSite()), 0, withPw(report)),
+    /2 test\(s\) in 1 file\(s\) passed/,
+  );
+});
+test("branded: a spec that ran in chrome only cannot be checked, and the output says not in msedge", () => {
+  const report = pwReport("expected", [], "a.spec.ts", ["chrome"]);
+  assert.match(
+    expect("branded", repo(browserSite()), 3, withPw(report)),
+    /^ {2}site\/browser\/a\.spec\.ts: not in msedge$/m,
+  );
+});
+test("branded: a spec that ran only in the three engines of browser cannot be checked", () => {
+  assert.match(
+    expect("branded", repo(browserSite()), 3, withPw(pwReport("expected"))),
+    /^ {2}site\/browser\/a\.spec\.ts: not in chrome, msedge$/m,
+  );
+});
+test("webkit: passes with a webkit-only report", () => {
+  const report = pwReport("expected", [], "a.spec.ts", ["webkit"]);
+  assert.match(
+    expect("webkit", repo(browserSite()), 0, withPw(report)),
+    /1 test\(s\) in 1 file\(s\) passed/,
+  );
+});
+test("browser: a report from the branded engines only does not pass the browser step", () => {
+  const report = pwReport("expected", [], "a.spec.ts", ["chrome", "msedge"]);
+  assert.match(
+    expect("browser", repo(browserSite()), 3, withPw(report)),
+    /^ {2}site\/browser\/a\.spec\.ts: not in chromium, firefox, webkit$/m,
+  );
+});
+// Playwright 1.65.1's own message for a channel that is not installed, measured verbatim
+const MISSING_MSEDGE =
+  "browserType.launch: Chromium distribution 'msedge' is not found at /opt/microsoft/msedge/msedge\nRun \"npx playwright install msedge\"";
+test("branded: a branded browser that is not installed cannot be checked, and says how to install it", () => {
+  const report = pwReport("expected", [], "a.spec.ts", ["chrome", "msedge"]);
+  const tests = report.suites[0].specs[0].tests;
+  tests[1] = {
+    ...tests[1],
+    status: "unexpected",
+    results: [{ error: { message: MISSING_MSEDGE } }],
+  };
+  report.stats = { expected: 1, unexpected: 1 };
+  const out = expect("branded", repo(browserSite()), 3, withPw(report));
+  assert.match(
+    out,
+    /a browser is not installed: run pnpm exec playwright install msedge/,
+  );
+  assert.match(out, /^ {2}msedge$/m);
 });
 // a.spec.ts with a marked test: the marker on line 2, its test( on line 3
 const markedSite = (root: string): void => {
