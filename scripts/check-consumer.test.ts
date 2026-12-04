@@ -72,6 +72,12 @@ const HTTP: State["http"] = {
     html: "<!doctype html><p>Not found</p>",
   },
 };
+// A failing report whose one issue names another package's peer, not the planted range
+const OTHER_PEER = [
+  "Issues with peer dependencies found",
+  "",
+  "✕ unmet peer @popperjs/core",
+].join("\n");
 const PEERS: State["peers"] = {
   real: { status: 0, text: OK },
   planted: { status: 1, text: UNMET },
@@ -391,6 +397,16 @@ test("could not check: a 404 that is not 404, a planted peer range pnpm does not
   };
   assert.equal(verdict(quiet).code, 3);
   assert.match(verdict(quiet).summary, /did not report the planted peer range/);
+  // A report that fails for another package's peer has not seen the planted range either
+  const elsewhere: State = {
+    ...GOOD,
+    peers: { ...GOOD.peers, planted: { status: 1, text: OTHER_PEER } },
+  };
+  assert.equal(verdict(elsewhere).code, 3);
+  assert.match(
+    verdict(elsewhere).summary,
+    /did not report the planted peer range/,
+  );
   const blind: State = {
     ...GOOD,
     types: { ...GOOD.types, planted: { files: 170, errors: [] } },
@@ -862,6 +878,12 @@ test("could not check: the plain app's 404 is not 404, its type check read no fi
     ],
     [
       withPlain({ peers: { ...PEERS, planted: PEERS.real } }),
+      "pnpm peers check did not report the planted peer range in the plain app",
+    ],
+    [
+      withPlain({
+        peers: { ...PEERS, planted: { status: 1, text: OTHER_PEER } },
+      }),
       "pnpm peers check did not report the planted peer range in the plain app",
     ],
     [
