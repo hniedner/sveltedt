@@ -122,6 +122,48 @@ depth in the table, a cell snippet's included, and `.sdt > button` reaches a but
 and a header holds only the column's `label` text. Give such a control a class of your own and a more specific rule.
 "Cancel" has no such selector yet.
 
+## Column classes and alignment
+
+A column's `class` adds its classes, as given, to the column's header cell and to each of its body cells, beside the
+table's own; `headerClass` adds classes to the header cell only, after `class`. A column's `align`, `"start"` (the
+default), `"center"` or `"end"`, sets the inline alignment of its header cell and body cells; `"start"` and `"end"`
+follow the text direction.
+
+```ts
+const columns = [
+  { id: "name", label: "Name", value: ({ row }) => row.name },
+  {
+    id: "total",
+    label: "Total",
+    value: ({ row }) => row.total,
+    class: "num",
+    align: "end",
+  },
+];
+```
+
+A rule for such a class follows the load-order rule under "Import".
+
+## Row and cell classes
+
+`rowClass({ row })` gives classes for a body row's `tr`, and `cellClass({ row, column })` for a body cell's `td`,
+after the column's `class`; `column` is the column definition, the same object a `cell` snippet gets. Each returns a
+string of classes, or `undefined` or `null` for none, and the table's own classes stay. The table calls them again
+when a row is a new object or reactive state they read changes, so a row whose data changed is passed as a new object.
+
+```ts
+const rowClass = ({ row }) => (row.overdue ? "overdue" : undefined);
+const cellClass = ({ row, column }) =>
+  column.id === "total" && row.total < 0 ? "negative" : undefined;
+```
+
+Return class names your application picks, as above, not values taken from the data: a value such as a status text
+lands as classes and can name any class on the page.
+
+A hook must only read the row and state, never change them, and it runs where the table renders, on the server too.
+One that is not a function, throws or returns anything else (a number, `false`) shows the invalid-input alert and logs
+`classInvalid`.
+
 ## Filter dialog placement
 
 A filter dialog opens under its button, or above it near the bottom of the window, and centred in the window when it
