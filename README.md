@@ -19,9 +19,9 @@ independent project, not affiliated with or endorsed by DataTables.
 
 ## Quick start
 
-Nothing usable is published yet (0.0.0 only holds the name): these steps work once 0.1.0 is on npm. The package is `@coding_doc/sveltedt` (npm refused the
-bare name `sveltedt` as too similar to an existing package); if npm grants the bare name later, the package moves there
-and `@coding_doc/sveltedt` is deprecated with a pointer to it. Every block below that is a file of the
+The package is `@coding_doc/sveltedt` on npm, 0.1.0 the first release (npm refused the bare name `sveltedt` as too
+similar to an existing package); if npm grants the bare name later, the package moves there and `@coding_doc/sveltedt`
+is deprecated with a pointer to it. Every block below that is a file of the
 [consumer project](consumer/), a SvelteKit app the tests install the packed package into and run in Chromium, Firefox
 and WebKit, is checked to equal that file, so the code runs as shown.
 
@@ -299,9 +299,11 @@ read it in `onerror`: an answer with `error` arrives as an error whose `code` is
 a string, else `null`; an HTTP error arrives as what your `send` throws, so give that error what you need (this page's
 `send` throws a plain `Error` that names the status). The full guide for server implementers comes after 0.1.0.
 
-## Status: pre-release
+## Status: 0.1.0
 
-Nothing usable is published yet (0.0.0 only holds the name). What is on `main` today:
+0.1.0 is the first release, published to npm with provenance on 2026-12-04. Below 1.0 a minor version may break; the
+release notes say when. What 0.1.0 does not do yet is listed in
+[What 0.1.0 does not do yet](#what-010-does-not-do-yet). What 0.1.0 holds:
 
 - the read-only table: rows in the order given, text or snippet cells, a caption and a labelled region; every
   function and snippet it calls for a row or a cell takes one object (`value({ row })`, `getRowId({ row })`, a
