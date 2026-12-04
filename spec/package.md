@@ -881,7 +881,7 @@ computed values of THEME-10's literal table.
   `--bs-blue` computes to `#0d6efd` (Bootstrap 5.3's compiled CSS is in force), then every row of THEME-10's literal
   table holds and the caption measures at most 1 by 1 CSS px. The app's own rule (`.app td`) matches nothing on these
   pages. Breaks that turn it red: Bootstrap's import removed from the root layout (no `--bs-blue`); the package's
-  import removed (the caption larger than 1 by 1 CSS px and the cell padding Bootstrap's, as CON-29's second row).
+  import removed (the caption larger than 1 by 1 CSS px, as CON-29's second row; MEASURED 2026-12-04).
 - Reason: PRD-T11 (a) on the Bootstrap 5.3 host in a SvelteKit app, whose bundler joins the three imports; THEME-10's
   values are the same on every host, so the Bootstrap check is what makes this page the Bootstrap host and not a second
   "none". It is also the Bootstrap app's import check, as CON-10 and CON-29 are the other apps'.
