@@ -1,7 +1,7 @@
 import type {
   LocalSource,
   LocalSourceOptions,
-} from "../src/lib/local/source.svelte.ts";
+} from "../src/lib/local/index.ts";
 import type { DataTableQuery } from "../src/lib/types.ts";
 
 // The types of test/LocalSourceProbe.svelte, in a .ts file so the typed lint rules can see them

@@ -1,6 +1,13 @@
 // The local data source's query function (PRD-B21, spec/local.md): rows the application holds in, one page out. Pure
 // and free of module state, so a server shares nothing between requests. One file whose relative imports are
 // type-only, so a plain Node process loads it from source (LOCAL-07).
+/**
+ * `@coding_doc/sveltedt/query`: the local data source's query function, which sorts, filters, searches and pages rows
+ * the application holds, with no Svelte: the same function runs in the browser, on a Node server and in tests. Its
+ * reactive wrapper for `DataTable` and `Pagination` is `@coding_doc/sveltedt/local`.
+ *
+ * @module query
+ */
 import type { DataTableFilterState, DataTableQuery } from "../types.ts";
 
 /** How the local data source reads one column, by the column's id in the column map. Every field is optional. */

@@ -11,6 +11,7 @@ import {
   mkdtempSync,
   readdirSync,
   readFileSync,
+  realpathSync,
   rmSync,
   statSync,
   symlinkSync,
@@ -18,12 +19,14 @@ import {
 } from "node:fs";
 import { tmpdir } from "node:os";
 import { basename, dirname, join } from "node:path";
+import { pathToFileURL } from "node:url";
 import {
   childEnv,
   COLOUR,
   missedRows,
   result,
   scriptMain,
+  tail,
 } from "./gate-step.ts";
 import type { Row } from "./gate-step.ts";
 import type { Result } from "./gate-step.ts";
@@ -243,6 +246,34 @@ function publishable(c: Contents): Finding[] {
   ].map((message) => ({ id: "REL-08", message }));
 }
 
+/**
+ * PKG-09, PKG-10: `subpath` has exactly `types` and `runtime`, the runtime a file the tarball holds and `types` that
+ * file's declarations: a types file of another module passes publint, attw and a file check alike.
+ */
+function paired(
+  c: Contents,
+  subpath: string,
+  runtime: "svelte" | "default",
+): string[] {
+  const found = conditions(c, subpath, ["types", runtime]);
+  if (found.length) return found;
+  const s = (manifest(c)?.exports as Record<string, Record<string, string>>)[
+    subpath
+  ];
+  const want = s[runtime].replace(/\.js$/, ".d.ts");
+  return s.types === want
+    ? []
+    : [`types is ${s.types}, not ${want}, the declarations of ${s[runtime]}`];
+}
+
+/** PKG-09: `./local`, the wrapper (runes), under `types` and `svelte`. */
+const local = (c: Contents): Finding[] =>
+  paired(c, "./local", "svelte").map((message) => ({ id: "PKG-09", message }));
+
+/** PKG-10: `./query`, the query function (no Svelte), under `types` and `default`. */
+const query = (c: Contents): Finding[] =>
+  paired(c, "./query", "default").map((message) => ({ id: "PKG-10", message }));
+
 /** Every statement over one tarball's contents, in the spec's order. */
 export function analyse(c: Contents, repo: Repo): Finding[] {
   return [
@@ -253,9 +284,25 @@ export function analyse(c: Contents, repo: Repo): Finding[] {
     ...connection(c),
     ...imports(c),
     ...links(c),
+    ...local(c),
+    ...query(c),
     ...publishable(c),
   ];
 }
+
+const PACKAGE = "@coding_doc/sveltedt";
+// PKG-11's script and the answer it must print: rows r0, r1, total 25, unfilteredTotal 25
+const PROBE = `import { createLocalQuery } from "${PACKAGE}/query";
+const rows = Array.from({ length: 25 }, (_, i) => ({ id: "r" + i }));
+const page = createLocalQuery({ rows, columns: { id: {} }, locale: "en" })({ limit: 2 });
+console.log(JSON.stringify({
+  resolved: import.meta.resolve("${PACKAGE}/query"),
+  rows: page.rows.map((row) => row.id),
+  total: page.total,
+  unfilteredTotal: page.unfilteredTotal,
+}));
+`;
+const ANSWER = JSON.stringify([["r0", "r1"], 25, 25]);
 
 /** What one plain `node` process printed for PKG-11's import of `@coding_doc/sveltedt/query`. */
 export interface NodeImport {
@@ -272,9 +319,20 @@ export interface NodeImport {
  * `{ limit: 2 }` over the 25 rows r0 to r24 (`columns: { id: {} }`, `locale: 'en'`).
  */
 export function nodeImport(c: Contents, folder: string): NodeImport {
-  void c;
-  void folder;
-  return { status: null, stdout: "", stderr: "not built yet" };
+  const pkg = join(folder, "node_modules", ...PACKAGE.split("/"));
+  for (const [path, bytes] of c) {
+    mkdirSync(dirname(join(pkg, path)), { recursive: true });
+    writeFileSync(join(pkg, path), bytes);
+  }
+  // Its own name: a folder under the package's own manifest would resolve the import to the package itself
+  // (self-reference), the repository's source, whatever the tarball holds
+  writeFileSync(
+    join(folder, "package.json"),
+    JSON.stringify({ name: "probe", private: true, type: "module" }),
+  );
+  writeFileSync(join(folder, "probe.js"), PROBE);
+  const r = run(process.execPath, ["probe.js"], folder);
+  return { status: r.status, stdout: r.stdout ?? "", stderr: r.stderr ?? "" };
 }
 
 /**
@@ -286,9 +344,84 @@ export function nodeImportFindings(
   r: NodeImport,
   folder: string,
 ): Finding[] | undefined {
-  void r;
-  void folder;
-  return undefined;
+  if (r.status === null) return undefined;
+  const finding = (message: string): Finding[] => [{ id: "PKG-11", message }];
+  if (r.status !== 0) {
+    const said =
+      /\bERR_[A-Z_]+\b/.exec(r.stderr)?.[0] ??
+      r.stderr
+        .split("\n")
+        .find((l) => /Error\b/.test(l))
+        ?.trim() ??
+      `exit ${r.status}`;
+    return finding(`the import failed: ${said}`);
+  }
+  let out: unknown;
+  try {
+    out = JSON.parse(r.stdout);
+  } catch {
+    return undefined;
+  }
+  if (!isObject(out) || typeof out.resolved !== "string") return undefined;
+  // import.meta.resolve gives the real path: a temporary folder on macOS is under a symlink (/var -> /private/var)
+  const base = existsSync(folder) ? realpathSync(folder) : folder;
+  const want = pathToFileURL(
+    join(base, "node_modules", ...PACKAGE.split("/"), "dist/local/query.js"),
+  ).href;
+  if (out.resolved !== want)
+    return finding(`resolved to ${out.resolved}, not ${want}`);
+  const answer = JSON.stringify([out.rows, out.total, out.unfilteredTotal]);
+  return answer === ANSWER
+    ? []
+    : finding(
+        `answered ${answer} (rows, total, unfilteredTotal), not ${ANSWER}`,
+      );
+}
+
+/**
+ * PKG-11 on the real contents, then its two canary rows: the manifest with `./query` under `svelte`, run for real, and
+ * the real run read against another folder (an answer resolved outside the folder's own install). Undefined: passed.
+ */
+function nodeImportCheck(c: Contents, dir: string): Result | undefined {
+  const runIn = (contents: Contents, name: string) => {
+    const folder = join(dir, name);
+    mkdirSync(folder);
+    return { folder, r: nodeImport(contents, folder) };
+  };
+  const real = runIn(c, "node-import");
+  const found = nodeImportFindings(real.r, real.folder);
+  if (found === undefined)
+    return result(
+      CANNOT,
+      "node printed no answer of the ./query import to read",
+      tail(real.r.stdout + real.r.stderr),
+    );
+  if (found.length)
+    return result(
+      FINDING,
+      `${found.length} finding(s)`,
+      found.map((f) => `${f.id} ${f.message}`),
+    );
+  const svelte = runIn(
+    withExport(c, "./query", {
+      types: "./dist/local/query.d.ts",
+      svelte: "./dist/local/query.js",
+    }),
+    "node-import-svelte",
+  );
+  const missed = [
+    nodeImportFindings(svelte.r, svelte.folder)?.some((f) =>
+      f.message.includes("ERR_PACKAGE_PATH_NOT_EXPORTED"),
+    )
+      ? ""
+      : "PKG-11 ./query under svelte: ERR_PACKAGE_PATH_NOT_EXPORTED not found",
+    nodeImportFindings(real.r, join(dir, "elsewhere"))?.length
+      ? ""
+      : "PKG-11 the answer read as resolved outside the folder: not found",
+  ].filter(Boolean);
+  return missed.length
+    ? result(CANNOT, "a canary row did not give its stated result", missed)
+    : undefined;
 }
 
 /** The packed manifest with `field` set to `value`. */
@@ -414,6 +547,44 @@ export const CANARIES: Canary[] = [
     id: "PKG-06",
     row,
     plant: (c) => withExport(c, "./connection", value),
+    found: true,
+  })),
+  ...(
+    [
+      ["./local", "PKG-09", "absent", undefined],
+      [
+        "./local",
+        "PKG-09",
+        "default in place of svelte",
+        { types: "./dist/local/index.d.ts", default: "./dist/local/index.js" },
+      ],
+      [
+        "./local",
+        "PKG-09",
+        "the types of another file",
+        {
+          types: "./dist/connection/index.d.ts",
+          svelte: "./dist/local/index.js",
+        },
+      ],
+      ["./query", "PKG-10", "absent", undefined],
+      [
+        "./query",
+        "PKG-10",
+        "svelte in place of default",
+        { types: "./dist/local/query.d.ts", svelte: "./dist/local/query.js" },
+      ],
+      [
+        "./query",
+        "PKG-10",
+        "the types of another file",
+        { types: "./dist/local/index.d.ts", default: "./dist/local/query.js" },
+      ],
+    ] as [string, string, string, unknown][]
+  ).map(([subpath, id, row, value]): Canary => ({
+    id,
+    row: `${subpath}: ${row}`,
+    plant: (c) => withExport(c, subpath, value),
     found: true,
   })),
   ...[
@@ -689,6 +860,8 @@ export function check(root: string): Result {
     if (typeof made === "string") return result(CANNOT, made);
     const v = verdict(made.contents, repo);
     if (v.code !== PASS) return v;
+    const probed = nodeImportCheck(made.contents, dir);
+    if (probed) return probed;
     const missed = toolRows(root, made.contents, dir);
     if (missed.length)
       return result(
@@ -710,7 +883,10 @@ export function check(root: string): Result {
     // The release build publishes this very tarball (spec/release.md REL-04): kept only when it passed
     const keep = process.env.PACKAGE_KEEP_DIR;
     if (keep) cpSync(made.tgz, join(keep, basename(made.tgz)));
-    return result(PASS, `${v.summary}; publint and attw report nothing`);
+    return result(
+      PASS,
+      `${v.summary}; node imports ./query; publint and attw report nothing`,
+    );
   } finally {
     rmSync(dir, { recursive: true, force: true });
   }

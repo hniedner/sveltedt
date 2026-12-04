@@ -6,8 +6,8 @@
   import { untrack } from "svelte";
   import DataTable from "../src/lib/DataTable.svelte";
   import Pagination from "../src/lib/Pagination.svelte";
-  import { createLocalSource } from "../src/lib/local/source.svelte.ts";
-  import type { LocalSource } from "../src/lib/local/source.svelte.ts";
+  import { createLocalSource } from "../src/lib/local/index.ts";
+  import type { LocalSource } from "../src/lib/local/index.ts";
   import type { DataTableColumn } from "../src/lib/types.ts";
   import type { ProbeOptions, ProbeRow } from "./local-probe.ts";
 

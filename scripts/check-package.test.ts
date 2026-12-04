@@ -465,6 +465,23 @@ test("PKG-11: ERR_PACKAGE_PATH_NOT_EXPORTED on stderr with exit 1 is a finding t
   assert.equal(found?.[0]?.id, "PKG-11");
   assert.match(found?.[0]?.message ?? "", /ERR_PACKAGE_PATH_NOT_EXPORTED/);
 });
+test("PKG-11: another failure of the import, with no error code, is a finding that names its error line", () => {
+  const found = nodeImportFindings(
+    {
+      status: 1,
+      stdout: "",
+      stderr:
+        "file:///x/dist/local/query.js:3\n    const = 1;\n          ^\n\nSyntaxError: Unexpected token '='\n",
+    },
+    PROBE,
+  );
+  assert.deepEqual(found, [
+    {
+      id: "PKG-11",
+      message: "the import failed: SyntaxError: Unexpected token '='",
+    },
+  ]);
+});
 for (const [row, change] of [
   ["rows r0, r2", { rows: ["r0", "r2"] }],
   ["no rows", { rows: [] }],
