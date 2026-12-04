@@ -36,46 +36,10 @@ Sends the current query again, the page included; `table.onretry` is the same fu
 
 ##### table
 
-> `readonly` **table**: `Readonly`\<`Required`\<`Pick`\<[`DataTableProps`](sveltedt.md#datatableprops)\<`Row`\>, `"rows"` \| `"status"` \| `"busy"` \| `"onfilter"` \| `"onclearfilter"` \| `"onclearfilters"` \| `"onsearch"` \| `"onreset"` \| `"oncancel"` \| `"onretry"`\>\>\> & `object`
+> `readonly` **table**: [`DataTableQueryProps`](sveltedt.md#datatablequeryprops)\<`Row`\> & `Readonly`\<`Required`\<`Pick`\<[`DataTableProps`](sveltedt.md#datatableprops)\<`Row`\>, `"status"` \| `"busy"` \| `"oncancel"` \| `"onretry"`\>\>\>
 
 The props of `DataTable` the helper holds: pass each to the table's prop of the same name, beside the
 application's own (columns, caption and the rest).
-
-###### Type Declaration
-
-###### filters
-
-> `readonly` **filters**: `Readonly`\<`Record`\<`string`, [`DataTableFilterState`](sveltedt.md#datatablefilterstate)\>\>
-
-The applied filters, by column id.
-
-###### onsort
-
-> `readonly` **onsort**: (`next`) => `void`
-
-Sends the next order.
-
-###### Parameters
-
-###### next
-
-[`DataTableSortEntry`](sveltedt.md#datatablesortentry)[]
-
-###### Returns
-
-`void`
-
-###### search
-
-> `readonly` **search**: `string`
-
-The applied global search text.
-
-###### sort
-
-> `readonly` **sort**: readonly [`DataTableSortEntry`](sveltedt.md#datatablesortentry)[]
-
-The applied order, the lead first.
 
 ***
 

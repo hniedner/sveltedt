@@ -268,6 +268,36 @@ export interface DataTableProps<Row> {
 }
 
 /**
+ * The props of `DataTable` that a helper holding the query passes on, without those of a transport: the rows, the
+ * applied query and the callbacks that change it. The connection helper's `table` is these and its transport's
+ * (`status`, `busy`, `oncancel`, `onretry`). Pass each to the table's prop of the same name, beside the application's
+ * own (columns, caption and the rest).
+ */
+export interface DataTableQueryProps<Row> extends Readonly<
+  Required<
+    Pick<
+      DataTableProps<Row>,
+      | "rows"
+      | "onfilter"
+      | "onclearfilter"
+      | "onclearfilters"
+      | "onsearch"
+      | "onreset"
+    >
+  >
+> {
+  // Written out, not picked: the prop's `null` is not a value a helper produces
+  /** The applied order, the lead first. */
+  readonly sort: readonly DataTableSortEntry[];
+  /** Takes the next order. */
+  readonly onsort: NonNullable<DataTableProps<Row>["onsort"]>;
+  /** The applied filters, by column id. */
+  readonly filters: Readonly<Record<string, DataTableFilterState>>;
+  /** The applied global search text. */
+  readonly search: string;
+}
+
+/**
  * Every fixed word of the pager: the step names, the page and size words, the information line and the alert text.
  * The keys are the pager's own: `invalidInput` is also a key of {@link DataTableMessages}, so one object passed to both
  * components shows the same alert text in both; pass each its own text to tell them apart.

@@ -370,7 +370,11 @@ test("REF-03: ten members undescribed is a finding naming all ten and the count"
       "DataTableProps",
       PROPS,
       [
-        ["rows", "rows: readonly Row[];"],
+        // Not `rows`: DataTableQueryProps picks it, so its description would be missing twice
+        [
+          "getRowId",
+          "getRowId: (context: { readonly row: Row }) => string | number;",
+        ],
         ["columns", "columns: readonly DataTableColumn<Row>[];"],
         ["caption", "caption: string;"],
         ["regionLabel", "regionLabel: string;"],
