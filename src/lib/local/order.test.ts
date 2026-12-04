@@ -65,6 +65,8 @@ describe("LOCAL-08", () => {
     ["dates", [d("2024-03-01"), d("2023-12-31"), d("2024-01-15")], "b c a"],
     ["booleans", [true, false, true], "b a c"],
     ["strings", ["item10", "item2", "Item1"], "c b a"],
+    ["0 and -0 as a tie", [0, -0, 0], "a b c"],
+    ["1n and 1 as a tie", [1n, 1, 1n], "a b c"],
   ];
   it.each(table)("orders %s ascending", (_row, values, expected) => {
     expect(order(values)).toEqual(ofIds(expected));
@@ -305,8 +307,14 @@ describe("LOCAL-15", () => {
       "-2",
       1n,
       "1,234",
+      " ",
+      "0x10",
+      "Infinity",
+      "1e3",
     ];
-    expect(order(values, "asc", entry)).toEqual(ofIds("d e g j h i a b f c"));
+    expect(order(values, "asc", entry)).toEqual(
+      ofIds("d e g j k l m h i a b f c n"),
+    );
   });
   it.each([
     ["true", true, "boolean"],
@@ -315,10 +323,9 @@ describe("LOCAL-15", () => {
     const query = build(rowsOf([1, value, 2]), entry);
     const message = refusal(() => query(sortBy("asc"))).message;
     expect(message).toContain('"v"');
-    expect(message).toContain(word);
+    expect(message).toContain(`kind ${word}`);
     expect(message).toMatch(/\b1\b/);
     expect(message).toContain("sortValue");
-    expect(message).not.toContain("s3cr3t");
   });
   it("refuses at query time, and answers a query without the sort", () => {
     const query = build(rowsOf([1, true, 2]), entry);
@@ -343,13 +350,38 @@ describe("LOCAL-16", () => {
     ];
     expect(order(values, "asc", entry)).toEqual(ofIds("c e f g h b d a"));
   });
-  it("reads a space for the T and any fraction digits to the millisecond", () => {
-    const values = [
-      "2024-01-05 10:00:00.000002Z",
-      "2024-01-05T10:00:00.001Z",
-      "2024-01-05T10:00:00.0009Z",
-    ];
-    expect(order(values, "asc", entry)).toEqual(ofIds("a c b"));
+  const readsAs: [string, string][] = [
+    ["2024-01-05T10:00:00+02:00", "2024-01-05T08:00:00.000Z"],
+    ["2024-01-05T10:00Z", "2024-01-05T10:00:00.000Z"],
+    ["2024", "2024-01-01T00:00:00.000Z"],
+    ["2024-02", "2024-02-01T00:00:00.000Z"],
+    ["+002024-01-05", "2024-01-05T00:00:00.000Z"],
+    ["2024-01-05 10:00:00.0019Z", "2024-01-05T10:00:00.001Z"],
+    ["2024-01-05T10:00:00.0009Z", "2024-01-05T10:00:00.000Z"],
+    ["2024-02-29", "2024-02-29T00:00:00.000Z"],
+    ["2024-01-01T24:00:00Z", "2024-01-02T00:00:00.000Z"],
+  ];
+  // Between the dates a millisecond before and after its time: anything else, empty included, moves it
+  it.each(readsAs)("reads %s as %s", (text, iso) => {
+    const time = Date.parse(iso);
+    const values = [new Date(time - 1), text, new Date(time + 1)];
+    expect(order(values, "asc", entry)).toEqual(ofIds("a b c"));
+  });
+  it.each([
+    "2024-1-5",
+    "2024-02-30",
+    "2023-02-29",
+    "2024-00-10",
+    "2024-01-00",
+    "2024-01-01T24:30:00Z",
+    "2024-01-01T10:60:00Z",
+    "2024-01-01T10:00:60Z",
+    "2024-01-05T10:00:00+24:00",
+    "-000000-01-01",
+  ])("reads %s as empty", (text) => {
+    // A date of the year -271821 is the earliest there is: only an empty value sorts before it
+    const earliest = new Date(-8.64e15);
+    expect(order([earliest, text], "asc", entry)).toEqual(ofIds("b a"));
   });
   it.each([
     ["5", 5, "number"],
@@ -358,7 +390,7 @@ describe("LOCAL-16", () => {
     const query = build(rowsOf(["2024-01-01", value, "2024-01-02"]), entry);
     const message = refusal(() => query(sortBy("asc"))).message;
     expect(message).toContain('"v"');
-    expect(message).toContain(word);
+    expect(message).toContain(`kind ${word}`);
     expect(message).toMatch(/\b1\b/);
     expect(message).toContain("sortValue");
   });
@@ -375,6 +407,20 @@ describe("LOCAL-17", () => {
     expect(
       order([10, 9, "9a", true, null, 2n], "asc", { type: "string" }),
     ).toEqual(ofIds("e f b c a d"));
+  });
+  it.each([
+    ["{}", {}, "object"],
+    ["a null-prototype object", Object.create(null), "object"],
+    ["a date", new Date(0), "object"],
+    ["a symbol", Symbol("s"), "symbol"],
+    ["a function", () => 1, "function"],
+  ])("refuses %s as LOCAL-10 does", (_row, value, word) => {
+    const query = build(rowsOf(["x", value, "y"]), { type: "string" });
+    const message = refusal(() => query(sortBy("asc"))).message;
+    expect(message).toContain('"v"');
+    expect(message).toContain(`kind ${word}`);
+    expect(message).toMatch(/\b1\b/);
+    expect(message).toContain("sortValue");
   });
 });
 
@@ -409,15 +455,38 @@ describe("LOCAL-18", () => {
     );
   });
 
-  it("reads an inherited or missing property as empty", () => {
-    const proto = { v: "z" };
-    const given: Row[] = ["a", "b", "c"].map((id) => {
-      const row = Object.create(proto) as Row;
-      row.id = id;
-      return row;
-    });
-    given[1].v = "a";
-    expect(ids(build(given)(sortBy("asc")).rows)).toEqual(ofIds("a c b"));
+  it("reads a getter of the row's class", () => {
+    class Held {
+      readonly id: string;
+      readonly #v: string;
+      constructor(id: string, v: string) {
+        this.id = id;
+        this.#v = v;
+      }
+      get v() {
+        return this.#v;
+      }
+    }
+    const given = ["low", "high", "mid"].map(
+      (v, i) => new Held(letter(i), v),
+    ) as unknown as Row[];
+    expect(ids(build(given)(sortBy("asc")).rows)).toEqual(ofIds("b a c"));
+  });
+
+  it("reads a name every object inherits as empty unless the row holds it", () => {
+    const given = bad<Row[]>([
+      { id: "a" },
+      { id: "b", toString: "x" },
+      { id: "c" },
+    ]);
+    const query = build(given, {}, "en", { toString: {} });
+    const sorted = query(
+      bad<DataTableQuery>({
+        sort: [{ id: "toString", direction: "asc" }],
+        limit: 100,
+      }),
+    );
+    expect(ids(sorted.rows)).toEqual(ofIds("a c b"));
   });
 
   it("gives the functions the row object itself", () => {

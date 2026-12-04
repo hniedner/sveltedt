@@ -122,13 +122,15 @@ key, naming the id and whether it is a sort or a filter.
 - Layer: public interface.
 - Traces: PRD-B21.
 
-**LOCAL-06** `createQuery` MUST refuse options whose rows are not a list, whose column map or one of its entries is
-not an object, or whose locale is not a well-formed BCP 47 language tag, naming the option or the column id.
+**LOCAL-06** `createQuery` MUST refuse options whose rows are not a list of objects, whose column map or one of its
+entries is not an object, or whose locale is not a well-formed BCP 47 language tag, naming the option or the column
+id, and the index of the first row that is not an object.
 - Examples:
 
   | Options (others as the Examples convention) | Message names |
   |---|---|
   | `rows: {}`, `rows: null` | `rows` |
+  | `rows: [{ id: 'r0' }, null]`, `rows: [{ id: 'r0' }, 'r1']` | `rows` and row 1 |
   | `columns: []`, `columns: null`, `columns: 'id'` | `columns` |
   | `columns: { id: null }`, `columns: { id: 'x' }`, `columns: { id: [] }` | `"id"` |
   | `locale: undefined`, `locale: 5`, `locale: ''`, `locale: 'x'`, `locale: 'en_US'` | `locale` |
@@ -276,44 +278,62 @@ on every entry MUST keep the given order, reversed when the lead entry is descen
 - Traces: PRD-B21.
 
 **LOCAL-15** A column whose entry declares `type: 'number'` MUST order its values as numbers: numbers and bigints as
-they are, a string by `Number()` of its trimmed text, a string that is blank or not a number as empty; a value of any
-other kind is refused as in LOCAL-10.
-- Example: a to j hold '3.14', '3.2', ' 10 ', 'n/a', '', 7, null, '-2', 1n, '1,234': ascending d, e, g, j, h, i, a,
-  b, f, c. Under `type: 'number'`, b holding true or `new Date(0)` is refused as LOCAL-10's rows.
+they are, a string of decimal text (white space around it, a sign, digits, a point and an exponent) by `Number()`,
+any other string (blank, hexadecimal, `'Infinity'`, a formatted number) as empty; a value of any other kind is refused
+as in LOCAL-10.
+- Example: a to n hold '3.14', '3.2', ' 10 ', 'n/a', '', 7, null, '-2', 1n, '1,234', ' ', '0x10', 'Infinity', '1e3':
+  ascending d, e, g, j, k, l, m, h, i, a, b, f, c, n. Under `type: 'number'`, b holding true or `new Date(0)` is
+  refused as LOCAL-10's rows.
 - Reason: PRD-B21 (2) and DEP-19: numbers held as text need a declared type to order by value ("3.2" before "3.14" as
   text, after it as numbers); text that is no number has no place among numbers, so it is empty, as a missing value.
+  Only decimal text counts, so text that reads as a number by accident ('0x10', 'Infinity') is no number either.
 - Layer: public interface.
 - Traces: PRD-B21, PRD-S4.
 
 **LOCAL-16** A column whose entry declares `type: 'date'` MUST order its values as dates: a `Date` by its time, a
 string in ECMAScript's date time string format (ISO 8601: `2024-01-05`, `2024-01-05T10:00:00Z`) by the time it gives,
-with a space allowed in place of the `T` and any number of digits in the fraction of a second (read to the
-millisecond), any other string, and a date the format cannot hold, as empty; a value of any other kind is refused as in
-LOCAL-10.
+with a space allowed in place of the `T` and any number of digits in the fraction of a second (cut to the
+millisecond); any other string, and one whose date or time is outside the calendar or the clock, as empty; a value of
+any other kind is refused as in LOCAL-10.
 - Examples: a to h hold '2024-01-05', '2023-12-31T23:00:00Z', 'not a date', `new Date('2024-01-01')`, '',
-  '2024-13-01', '01/02/2024', null: ascending c, e, f, g, h, b, d, a. a to c hold '2024-01-05 10:00:00.000002Z',
-  '2024-01-05T10:00:00.001Z', '2024-01-05T10:00:00.0009Z': ascending a, c, b (a and c tie at the millisecond). Under
-  `type: 'date'`, with a and c holding '2024-01-01' and '2024-01-02', b holding 5 or true is refused as
-  LOCAL-10's rows.
+  '2024-13-01', '01/02/2024', null: ascending c, e, f, g, h, b, d, a. Under `type: 'date'`, with a and c holding
+  '2024-01-01' and '2024-01-02', b holding 5 or true is refused as LOCAL-10's rows. Each text reads as:
+
+  | Text | Reads as |
+  |---|---|
+  | '2024-01-05T10:00:00+02:00' | 2024-01-05T08:00:00.000Z |
+  | '2024-01-05T10:00Z' | 2024-01-05T10:00:00.000Z |
+  | '2024', '2024-02', '+002024-01-05' | 2024-01-01, 2024-02-01, 2024-01-05, each at 00:00 UTC |
+  | '2024-01-05 10:00:00.0019Z', '2024-01-05T10:00:00.0009Z' | 2024-01-05T10:00:00.001Z, 2024-01-05T10:00:00.000Z |
+  | '2024-02-29', '2024-01-01T24:00:00Z' | 2024-02-29, 2024-01-02, each at 00:00 UTC |
+  | '2024-1-5', '2024-02-30', '2023-02-29', '2024-00-10', '2024-01-00', '2024-01-01T24:30:00Z', '2024-01-01T10:60:00Z', '2024-01-01T10:00:60Z', '2024-01-05T10:00:00+24:00', '-000000-01-01' | empty |
+
 - Reason: dates held as text need a declared type (DEP-20: as text, "2024-01-05" ties "2024-1-5"); only the ISO format
   reads the same on every host, where `Date.parse` of other text depends on the engine; a database's timestamp (a
   space for the `T`) and a microsecond fraction are read alike too (MEASURED 2026-12-04: Node 26.13.1, Chromium 159,
-  Firefox 159 and WebKit 27.2 give the same time for each). A date-only text is UTC, a date
+  Firefox 159 and WebKit 27.2 give the same time for each row above that is not empty). Outside the calendar or the
+  clock the engines differ ('2024-02-30' is 1 March in Node, Chromium and Firefox and none in WebKit; Firefox alone
+  reads '2024-00-10', WebKit alone a 60th second; MEASURED the same day), so such text is empty. A date-only text is
+  UTC, a date
   and time without an offset is local time (ECMAScript), so text with and without an offset compares by the host's
   time zone; giving every value an offset avoids it.
 - Layer: public interface.
 - Traces: PRD-B21, PRD-S4.
 
-**LOCAL-17** A column whose entry declares `type: 'string'` MUST order its values that are not empty as the text
-`String(value)` gives, by LOCAL-11's collator.
-- Example: a to f hold 10, 9, '9a', true, null, 2n: ascending e, f, b, c, a, d.
-- Reason: a column of codes held as numbers, or of mixed values, ordered as the text the table shows.
+**LOCAL-17** A column whose entry declares `type: 'string'` MUST order its strings, numbers, bigints and booleans as
+the text `String(value)` gives, by LOCAL-11's collator; a value of any other kind is refused as in LOCAL-10.
+- Example: a to f hold 10, 9, '9a', true, null, 2n: ascending e, f, b, c, a, d. Under `type: 'string'`, b holding
+  `{}`, `Object.create(null)`, `new Date(0)`, `Symbol('s')` or `() => 1` is refused as LOCAL-10's rows.
+- Reason: a column of codes held as numbers, or of mixed values, ordered as the text the table shows. An object's text
+  ("[object Object]", or a promise's from a `sortValue` written `async`) says nothing of its order, and a date's
+  depends on the time zone, so they are refused, as without a type.
 - Layer: public interface.
 - Traces: PRD-B21.
 
 **LOCAL-18** The value a column sorts by MUST be `sortValue({ row })` when the entry gives `sortValue`, else
-`value({ row })` when it gives `value`, else the row's own property of the column id (an inherited or missing one is
-empty); a declared type reads that value.
+`value({ row })` when it gives `value`, else the row's property of the column id, a getter of the row's class
+included; a missing property, and a name that every object inherits from `Object.prototype` and the row does not hold
+itself, is empty; a declared type reads that value.
 - Examples (a to c hold `v` 'low', 'high', 'mid' and `n` 1, 3, 2):
 
   | Entry of `v` | Ascending |
@@ -324,11 +344,13 @@ empty); a declared type reads that value.
   | `{ value: ({ row }) => row.v, sortValue: ({ row }) => row.n }` | a, c, b |
   | `{ type: 'number', sortValue: ({ row }) => String(-row.n) }` | b, c, a (as text: a, c, b) |
 
-  Rows made by `Object.create({ v: 'z' })` with own `v` only on b ('a'): a and c are empty, ascending a, c, b. The
-  functions receive the row object itself.
+  Rows of a class whose getter `v` returns 'low', 'high', 'mid': ascending b, a, c. With the map `{ toString: {} }`,
+  rows a {}, b `{ toString: 'x' }` and c {}: a and c are empty, ascending a, c, b. The functions receive the row
+  object itself.
 - Reason: the value to sort by is often not the value held (a status sorted by severity); `sortValue` gives it without
-  changing what the filters and the search read (part 3). An inherited property is not the row's data, so a name every
-  object inherits gives no value (as LOCAL-05).
+  changing what the filters and the search read (part 3). A getter of the row's class is the row's data (a Svelte class
+  keeps a `$state` field as one); a name every object inherits is not, so a column id such as `toString` reads no
+  function (as LOCAL-05).
 - Layer: public interface.
 - Traces: PRD-B21.
 

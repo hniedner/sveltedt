@@ -6,15 +6,17 @@ import type { DataTableQuery } from "../types.ts";
 /** How the local data source reads one column, by the column's id in the column map. Every field is optional. */
 export interface LocalColumn<Row> {
   /**
-   * The value to sort, filter and search by; default the row's own property of the column's id. Unlike the table
+   * The value to sort, filter and search by; default the row's property of the column's id (a getter of the row's
+   * class included, a name every object inherits excluded). Unlike the table
    * column's `value`, which gives the text a cell shows, this is the value itself. Without a `type`, a sort reads a
    * number, bigint, boolean, `Date` or string by its own kind; `''`, null, undefined, NaN and an invalid date are
    * empty and sort first; a value of any other kind makes a sort by the column throw.
    */
   readonly value?: (context: { readonly row: Row }) => unknown;
   /**
-   * How a sort reads the value; default each value's own kind. `'number'` reads text as a number (text that is no
-   * number is empty), `'date'` reads ISO 8601 text, `'string'` compares `String(value)`.
+   * How a sort reads the value; default each value's own kind. `'number'` reads decimal text as a number (other text
+   * is empty), `'date'` reads ISO 8601 text (other text, and a date outside the calendar, is empty), `'string'`
+   * compares the text of a string, number, bigint or boolean.
    */
   readonly type?: "string" | "number" | "date";
   /** The value to sort by, in place of `value`; filters and the search still read `value`. Read as `value` is. */
@@ -30,7 +32,7 @@ export interface LocalColumn<Row> {
  * function. The rows are kept as given and must not be changed while the function is in use.
  */
 export interface LocalQueryOptions<Row> {
-  /** The rows, in their given order. */
+  /** The row objects, in their given order. */
   readonly rows: readonly Row[];
   /** The column map: an entry for each column id that a query sorts or filters by, or the search reads. */
   readonly columns: Readonly<Record<string, LocalColumn<Row>>>;
@@ -104,8 +106,17 @@ function checkEntry(id: string, entry: unknown): void {
   }
 }
 
+function checkRows(rows: unknown): void {
+  if (!Array.isArray(rows)) refuse("The option rows must be a list.");
+  const index = (rows as unknown[]).findIndex(
+    (row) => typeof row !== "object" || row === null,
+  );
+  if (index !== -1)
+    refuse(`The option rows must hold row objects; row ${index} does not.`);
+}
+
 function checkOptions<Row>(options: LocalQueryOptions<Row>): void {
-  if (!Array.isArray(options.rows)) refuse("The option rows must be a list.");
+  checkRows(options.rows);
   if (!isRecord(options.columns))
     refuse(
       "The option columns must be an object of column entries by column id.",
@@ -208,15 +219,55 @@ const ownKey: Reader = (value) =>
       ? [KINDS[typeof value], value]
       : undefined;
 
-// ECMAScript's date time string format, a space allowed for the T and any digits in the fraction (LOCAL-16): the text
-// every engine's Date.parse reads alike; other text it reads by engine, so it is empty here
+// ECMAScript's date time string format, a space allowed for the T and any digits in the fraction (LOCAL-16), with its
+// fields captured: 1 year, 2 month, 3 day, 4 hour, 5 minute, 6 second, 7 fraction, 8 and 9 the offset
 const ISO_DATE =
-  /^(?:[+-]\d{6}|\d{4})(?:-\d{2}(?:-\d{2}(?:[T ]\d{2}:\d{2}(?::\d{2}(?:\.\d+)?)?(?:Z|[+-]\d{2}:\d{2})?)?)?)?$/;
+  /^([+-]\d{6}|\d{4})(?:-(\d{2})(?:-(\d{2})(?:[T ](\d{2}):(\d{2})(?::(\d{2})(\.\d+)?)?(?:Z|[+-](\d{2}):(\d{2}))?)?)?)?$/;
+// Each captured field's lowest and highest value
+const ISO_RANGES: readonly (readonly [number, number, number])[] = [
+  [2, 1, 12],
+  [3, 1, 31],
+  [4, 0, 24],
+  [5, 0, 59],
+  [6, 0, 59],
+  [8, 0, 23],
+  [9, 0, 59],
+];
+const inRanges = (fields: RegExpExecArray): boolean =>
+  ISO_RANGES.every(
+    ([at, lowest, highest]) =>
+      fields[at] === undefined ||
+      (Number(fields[at]) >= lowest && Number(fields[at]) <= highest),
+  );
+function dayExists(fields: RegExpExecArray): boolean {
+  if (fields[3] === undefined) return true;
+  const date = new Date(0);
+  date.setUTCFullYear(
+    Number(fields[1]),
+    Number(fields[2]) - 1,
+    Number(fields[3]),
+  );
+  return date.getUTCDate() === Number(fields[3]);
+}
+// 24 is only the end of a day: 24:00, 24:00:00 or 24:00:00.000
+const endsDay = (fields: RegExpExecArray): boolean =>
+  fields[4] !== "24" ||
+  /^0000\.0+$/.test(`${fields[5]}${fields[6] ?? "00"}${fields[7] ?? ".0"}`);
+// Engines differ on text outside the calendar or the clock (2024-02-30 is 1 March in V8 and Firefox, NaN in WebKit;
+// MEASURED 2026-12-04), so it is empty here; within them, every engine reads the format alike
+const isIsoDate = (fields: RegExpExecArray | null): boolean =>
+  fields !== null &&
+  fields[1] !== "-000000" &&
+  inRanges(fields) &&
+  dayExists(fields) &&
+  endsDay(fields);
 const parseIsoDate = (text: string): number =>
-  ISO_DATE.test(text) ? Date.parse(text) : NaN;
+  isIsoDate(ISO_DATE.exec(text)) ? Date.parse(text) : NaN;
 
+// Decimal text: a sign, digits, a point and an exponent; hexadecimal, Infinity and blank text are no number here
+const DECIMAL = /^[+-]?(?:\d+\.?\d*|\.\d+)(?:e[+-]?\d+)?$/i;
 const textNumber = (text: string): Key =>
-  numberKey(text.trim() === "" ? NaN : Number(text));
+  numberKey(DECIMAL.test(text.trim()) ? Number(text) : NaN);
 const READERS: Readonly<Record<string, Reader>> = {
   number: (value) =>
     typeof value === "string"
@@ -230,7 +281,9 @@ const READERS: Readonly<Record<string, Reader>> = {
       : typeof value === "string"
         ? dateKey(parseIsoDate(value))
         : undefined,
-  string: (value) => [STRING, String(value)],
+  // Text, numbers, bigints and booleans; an object's text says nothing of its order, a date's depends on the zone
+  string: (value) =>
+    (typeof value) in KINDS ? [STRING, String(value)] : undefined,
 };
 
 const order = (a: unknown, b: unknown): number =>
@@ -243,18 +296,20 @@ function compareKeys(a: Key, b: Key, collator: Intl.Collator): number {
     : order(a[1], b[1]);
 }
 
-// The value a column sorts by (LOCAL-18): sortValue, else value, else the row's own property of the id
+// The row's property of the id, its class's accessors included (a Svelte class's $state field is one); a name that
+// every object inherits from Object.prototype is no column's value unless the row holds it itself
+const property = (row: object, id: string): unknown =>
+  Object.hasOwn(row, id) || !(id in Object.prototype)
+    ? (row as Readonly<Record<string, unknown>>)[id]
+    : undefined;
+
+// The value a column sorts by (LOCAL-18): sortValue, else value, else the row's property of the id
 function sortAccessor<Row>(
   id: string,
   entry: LocalColumn<Row>,
 ): (row: Row) => unknown {
   const read = entry.sortValue ?? entry.value;
-  return read
-    ? (row) => read({ row })
-    : (row) =>
-        Object.hasOwn(row as object, id)
-          ? (row as Readonly<Record<string, unknown>>)[id]
-          : undefined;
+  return read ? (row) => read({ row }) : (row) => property(row as object, id);
 }
 
 // One key per row, or a refusal naming the column, the kind and the first row holding it (LOCAL-10, PRD-S4)
@@ -321,7 +376,11 @@ export function createQuery<Row>(
   options: LocalQueryOptions<Row>,
 ): (query: DataTableQuery) => LocalPage<Row> {
   checkOptions(options);
-  const { rows, columns } = options;
+  const { rows } = options;
+  // The map read once: a later change to it or its entries changes nothing here
+  const columns = Object.fromEntries(
+    Object.entries(options.columns).map(([id, entry]) => [id, { ...entry }]),
+  );
   const collator = new Intl.Collator(options.locale, {
     numeric: true,
     sensitivity: "accent",
