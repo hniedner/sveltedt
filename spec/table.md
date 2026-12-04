@@ -80,10 +80,11 @@ to the consumer as one callback (stated with the statements that add user action
   attributes, the ancestors and the descendants of an element so found, and may assert that the component holds no
   element of a named tag or selector, and may read a checkbox's `checked` and `indeterminate` properties; never a test
   id or a class, except THEME-09 and THEME-49, which test the public classes of PRD-K3 themselves, THEME-48 and
-  THEME-50, which test where the stylesheet's internal classes sit, and THEME-23, THEME-24, THEME-27, THEME-28 and
-  THEME-29, which test the classes the hook props write and the THEME-09 classes beside them. The unmarked component
-  row of THEME-26 reads the alignment classes `sdt-center` and `sdt-end`: the alignment they give is THEME-26's
-  real-browser test, and the component row lets the markup's mutants be killed. The unmarked component and server-render
+  THEME-50, which test where the stylesheet's internal classes sit, and THEME-23, THEME-24, THEME-27, THEME-28,
+  THEME-29, THEME-53 and THEME-54, which test the classes the hook props write and the THEME-09 classes beside them. A
+  component test without a statement's marker may read the internal alignment classes `sdt-center` and `sdt-end`,
+  which a column's `align` writes: the alignment they give is THEME-26's real-browser test, and the component test
+  lets the markup's mutants be killed. The unmarked component and server-render
   rows of STATE-15 and STATE-29 read the status line's class `sdt-status`: the room it keeps can be seen only in a real
   browser, and the simulated DOM and the server render show only the class. The classes `sdt-status`, `sdt-progress` and
   `sdt-stopped` are internal: they are not among the public classes of PRD-K3.
@@ -5190,9 +5191,12 @@ the given columns in data rows. A hook, class or alignment given as
 `undefined` or `null` counts as not given. In the examples the rows are r1 `{ id: 'r1', name: 'Beta', code: 'B-2' }` and r2
 `{ id: 'r2', name: 'alpha', code: 'A-1' }` and the columns Name and Code.
 
-FILT-30 covers this group's faults ("exactly while"): "Reset table" stays while the alert shows `classInvalid` or
-`alignInvalid` of THEME-31, since the columns have passed RND-05's checks there and the rule reads them; this group's
-build adds that row to FILT-30's test.
+This group is built before the column, selection and child-row groups (COL, SEL, CHILD) of the earlier milestones.
+What it states about them is split into THEME-53 to THEME-55, which the last of those groups to be built tests.
+
+FILT-30 covers this group's faults ("exactly while"): "Reset table" stays while the alert shows `classInvalid`
+(THEME-31, THEME-56) or `alignInvalid` (THEME-31), since the columns have passed RND-05's checks there and the rule
+reads them; this group's build adds that row to FILT-30's test.
 
 **THEME-23** A column's `class` MUST appear, as given, on that column's header cell and on each of its data cells.
 - Examples (the test runs every row; the class tokens read with `classList`):
@@ -5306,8 +5310,9 @@ line of RND-17 for the code below.
   | a column's `align` is given and is not one of `'start'`, `'center'`, `'end'` (`'left'`, 5) | `alignInvalid` | "A column alignment is not valid." |
 
   With several faults at once, the console line names the faults of RND-05, SORT-15 and FILT-32 first, in that order,
-  then the rows above in their order (the later groups' faults: THEME-55; the hooks' faults, of the same code:
-  THEME-56). The alert and the console line hold no value taken from the rows or the columns (as RND-09).
+  then the rows above in their order; a fault of THEME-56 counts as `classInvalid`, before `alignInvalid` (the order
+  with the column, selection and child-row faults: THEME-55). The alert and the console line hold no value taken from
+  the rows or the columns (as RND-09).
 - Reason: a class the application meant to set and the table silently dropped hides a state from the user (PRD-B16).
 - Layer: component.
 - Traces: PRD-B16, PRD-T7, PRD-T14.
@@ -5316,7 +5321,7 @@ line of RND-17 for the code below.
 - Example: `rowClass: ({ row }) => row.name === 'Beta' ? 'hot' : ''`, `detail` given and `expanded` `['r1']`: r1's
   `tr` holds `hot`, its detail row (CHILD) holds no `hot`.
 - Reason: a hook marks the data row it is called for (PRD-T8); a detail row is the row's expansion, not a data row.
-  Split from THEME-24, whose other rows run before child rows exist.
+  Split from THEME-24, whose other rows this group's build runs before child rows are built.
 - Layer: component.
 - Traces: PRD-T8.
 
@@ -5324,16 +5329,16 @@ line of RND-17 for the code below.
 - Example: `cellClass: () => 'low'` and `selection` given: every data cell of Name and Code holds `low`; no box cell
   (SEL) holds it, and `cellClass` is never called with the box column.
 - Reason: `cellClass` is called for the cells of the given columns (PRD-T8); the box column is the table's own. Split
-  from THEME-28, whose other rows run before selection exists.
+  from THEME-28, whose other rows this group's build runs before selection is built.
 - Layer: component.
 - Traces: PRD-T8.
 
 **THEME-55** With several faults at once, the console line MUST name the faults of RND-05, SORT-15, FILT-32, COL-25,
-SEL-10 and CHILD-09 first, in that order, then THEME-31's.
+SEL-10 and CHILD-09 first, in that order, then `classInvalid` (THEME-31, THEME-56) and then `alignInvalid` (THEME-31).
 - Example: a column-chooser fault of COL-25, a selection fault of SEL-10 or a child-row fault of CHILD-09 given with a
   column `class` of 5: the console line names the COL-25, SEL-10 or CHILD-09 code, not `classInvalid`.
-- Reason: as THEME-31's order; split from it, since COL-25, SEL-10 and CHILD-09 are built later. The last of those
-  groups tests it.
+- Reason: as THEME-31's order; split from it, since this group is built before COL-25, SEL-10 and CHILD-09. The last of
+  those groups to be built tests it.
 - Layer: component.
 - Traces: PRD-B16.
 
@@ -5352,8 +5357,6 @@ line of RND-17 for `classInvalid`, as THEME-31.
   Split from THEME-31: the column props and the function hooks are built apart.
 - Layer: component.
 - Traces: PRD-B16, PRD-T8.
-- Layer: component.
-- Traces: PRD-B16.
 
 ## 18. Tokens, contrast and variants (THEME, milestone 8)
 
@@ -5635,9 +5638,9 @@ for the code below.
   | `density 'dense'` and `striped 'yes'` | `densityInvalid` | "The density is not valid." |
   | a column's `align 'left'` and `density 'dense'` | `alignInvalid` | "A column alignment is not valid." |
 
-  With several faults at once, the console line names the faults of RND-05, SORT-15, FILT-32, COL-25, SEL-10, CHILD-09
-  and THEME-31 first, in that order, then the first two rows of this table in their order. `density null` with
-  `striped null` renders no alert, the normal density and no stripe (as not given).
+  With several faults at once, the console line names the faults of RND-05, SORT-15, FILT-32, COL-25, SEL-10, CHILD-09,
+  THEME-31 and THEME-56 first, in THEME-55's order, then the first two rows of this table in their order.
+  `density null` with `striped null` renders no alert, the normal density and no stripe (as not given).
 - Reason: a variant the application meant to set and the table silently dropped changes what users see (PRD-B16).
 - Layer: component.
 - Traces: PRD-B16, PRD-T5, PRD-T6, PRD-T13.
