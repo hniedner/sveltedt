@@ -1,0 +1,508 @@
+import { fireEvent, render, screen } from "@testing-library/svelte";
+import { hydrate, tick, unmount } from "svelte";
+import { describe, expect, it, vi } from "vitest";
+import Probe from "../../../test/LocalSourceProbe.svelte";
+import type {
+  ProbeHandoff,
+  ProbeOptions as Options,
+  ProbeRow as Row,
+} from "../../../test/local-probe.ts";
+import { useConsoleErrors } from "../../../test/console-spy.ts";
+import { serverBody } from "../../../test/server-html.ts";
+import type { DataTableQuery } from "../types.ts";
+
+// The examples of spec/local.md, section 7: R, the map and the locale 'en' are the probe's
+const R = (n = 25): Row[] =>
+  Array.from({ length: n }, (_, i) => ({ id: `r${i}` }));
+const errors = useConsoleErrors();
+
+function mount(options: Options = {}, initial: Row[] = R(), deep = false) {
+  const onerror = vi.fn<(error: unknown) => void>();
+  const view = render(Probe, {
+    initial,
+    deep,
+    options: { query: { limit: 10 }, onerror, ...options },
+  });
+  return { ...view, onerror, probe: view.component as unknown as ProbeHandoff };
+}
+
+// What the page shows: the ids of the rows, the pager's line, the live count
+const range = (from: number, to: number): string[] =>
+  Array.from({ length: Math.abs(to - from) + 1 }, (_, i) => {
+    return `r${from + (to < from ? -i : i)}`;
+  });
+const ids = (root: ParentNode = document.body): string[] =>
+  [...root.querySelectorAll("tbody tr")]
+    .map((tr) => tr.querySelector("td")?.textContent ?? "")
+    .filter((text) => /^r\d+$/.test(text));
+const line = (root: ParentNode = document.body): string =>
+  [...root.querySelectorAll("nav span")]
+    .map((span) => span.textContent.trim())
+    .filter((text) => text.startsWith("Showing"))
+    .join("");
+const live = (): string | null =>
+  screen.queryByText(/rows? displayed$/)?.textContent ?? null;
+// The precondition of a test that drives the pager: the first page is there, so a missing control is not the red
+const firstPage = (): void => {
+  expect(line()).toMatch(/^Showing 1 to /);
+};
+const FAILED = "The data could not be loaded.";
+
+// The intents, driven through the table's and the pager's own controls
+const click = (name: string | RegExp) =>
+  fireEvent.click(screen.getByRole("button", { name }));
+const sortBy = (label: string) => click(label);
+const page = (n: number) => click(`Page ${n}`);
+const size = (n: number) =>
+  fireEvent.change(screen.getByRole("combobox"), {
+    target: { value: String(n) },
+  });
+const search = (text: string) =>
+  fireEvent.input(screen.getByRole("searchbox"), { target: { value: text } });
+// The filter dialog is a popover that the simulated DOM never opens: open it as the browser's toggle does
+async function filterId(text: string) {
+  document
+    .querySelector("[popover]")
+    ?.dispatchEvent(
+      Object.assign(new Event("beforetoggle"), { newState: "open" }),
+    );
+  await tick();
+  await fireEvent.input(
+    document.querySelector('[popover] input[type="search"]') as Element,
+    { target: { value: text } },
+  );
+}
+
+// @spec("LOCAL-33")
+describe("LOCAL-33", () => {
+  const rows: [
+    string,
+    DataTableQuery,
+    (() => Promise<unknown>) | null,
+    string[],
+    string,
+    string,
+  ][] = [
+    [
+      "R, limit 10",
+      { limit: 10 },
+      null,
+      range(0, 9),
+      "Showing 1 to 10 of 25 rows",
+      "",
+    ],
+    [
+      "limit 10, offset undefined, then size 25",
+      { limit: 10, offset: undefined },
+      () => size(25),
+      range(0, 24),
+      "Showing 1 to 25 of 25 rows",
+      "",
+    ],
+    [
+      "sort id desc, search r1, limit 5",
+      { sort: [{ id: "id", direction: "desc" }], search: "r1", limit: 5 },
+      null,
+      range(19, 15),
+      "Showing 1 to 5 of 11 rows (filtered from 25 total rows)",
+      "r1",
+    ],
+  ];
+  it.each(rows)(
+    "gives the first page of %s",
+    async (_row, query, act, shown, info, searched) => {
+      const { probe } = mount({ query });
+      firstPage();
+      await act?.();
+      expect(ids()).toEqual(shown);
+      expect(line()).toBe(info);
+      expect(screen.getByRole<HTMLInputElement>("searchbox").value).toBe(
+        searched,
+      );
+      const { table } = probe.source();
+      expect(table.status).toBe("ready");
+      expect(table.busy).toBe(false);
+      expect(table.searchDelay).toBe(0);
+      expect(table).not.toHaveProperty("oncancel");
+      expect(table).not.toHaveProperty("onretry");
+    },
+  );
+  it("shows the first row as the given object, the live count and no Cancel or Try again", () => {
+    const list = R();
+    const { probe } = mount({}, list);
+    expect(probe.source().table.rows[0]).toBe(list[0]);
+    expect(live()).toBe("10 rows displayed");
+    expect(screen.queryByRole("button", { name: "Cancel" })).toBeNull();
+    expect(screen.queryByRole("button", { name: "Try again" })).toBeNull();
+  });
+});
+
+// @spec("LOCAL-34")
+describe("LOCAL-34", () => {
+  const rows: [string, DataTableQuery, boolean][] = [
+    ["a first page", { limit: 10 }, true],
+    [
+      "a failed query",
+      { sort: [{ id: "obj", direction: "asc" }], limit: 10 },
+      false,
+    ],
+  ];
+  it.each(rows)(
+    "keeps the server render of %s through hydration",
+    async (_row, query, answered) => {
+      const body = await serverBody("LocalSourceProbe.svelte", {
+        initial: R(),
+        options: { query },
+      });
+      const target = document.body.appendChild(document.createElement("div"));
+      target.append(
+        ...new DOMParser().parseFromString(
+          `<!doctype html><body>${body}`,
+          "text/html",
+        ).body.childNodes,
+      );
+      const shown = (): unknown =>
+        answered
+          ? [ids(target), line(target)]
+          : [
+              target.textContent.includes(FAILED),
+              target.querySelector("nav"),
+              target.textContent.includes("Try again"),
+            ];
+      const expected = answered
+        ? [range(0, 9), "Showing 1 to 10 of 25 rows"]
+        : [true, null, false];
+      expect(shown()).toEqual(expected);
+      const onerror = vi.fn();
+      const app = hydrate(Probe, {
+        target,
+        props: { initial: R(), options: { query, onerror } },
+      });
+      await tick();
+      expect(shown()).toEqual(expected);
+      expect(onerror).toHaveBeenCalledTimes(answered ? 0 : 1);
+      await unmount(app);
+      target.remove();
+    },
+  );
+});
+
+// @spec("LOCAL-35")
+describe("LOCAL-35", () => {
+  const steps: [string, () => Promise<unknown>, string[], string][] = [
+    ["page 3", () => page(3), range(20, 24), "Showing 21 to 25 of 25 rows"],
+    [
+      "sort id descending",
+      async () => {
+        await sortBy("Id");
+        await sortBy("Id");
+      },
+      range(24, 15),
+      "Showing 1 to 10 of 25 rows",
+    ],
+    ["page 2", () => page(2), range(14, 5), "Showing 11 to 20 of 25 rows"],
+    ["size 25", () => size(25), range(24, 0), "Showing 1 to 25 of 25 rows"],
+    [
+      "text filter id r1",
+      () => filterId("r1"),
+      range(19, 1).filter((id) => id.includes("1")),
+      "Showing 1 to 11 of 11 rows (filtered from 25 total rows)",
+    ],
+    [
+      "clear all filters",
+      () => click("Clear column filters"),
+      range(24, 0),
+      "Showing 1 to 25 of 25 rows",
+    ],
+    [
+      "text filter id r1",
+      () => filterId("r1"),
+      range(19, 1).filter((id) => id.includes("1")),
+      "Showing 1 to 11 of 11 rows (filtered from 25 total rows)",
+    ],
+    [
+      "search r19",
+      () => search("r19"),
+      ["r19"],
+      "Showing 1 to 1 of 1 row (filtered from 25 total rows)",
+    ],
+    [
+      "clear the filter",
+      () => click(/^Clear filter /),
+      ["r19"],
+      "Showing 1 to 1 of 1 row (filtered from 25 total rows)",
+    ],
+    [
+      "reset",
+      () => click("Reset table"),
+      range(0, 24),
+      "Showing 1 to 25 of 25 rows",
+    ],
+  ];
+  it("changes the held query by each intent and shows its answer at once", async () => {
+    mount();
+    firstPage();
+    for (const [intent, act, shown, info] of steps) {
+      if (intent === "page 2") expect(live()).toBe("10 rows displayed");
+      await act();
+      if (intent === "page 2") expect(live()).toBe("10 rows displayed");
+      expect({ intent, ids: ids(), line: line() }).toEqual({
+        intent,
+        ids: shown,
+        line: info,
+      });
+    }
+  });
+});
+
+// @spec("LOCAL-36")
+describe("LOCAL-36", () => {
+  const rows: [string, (probe: ProbeHandoff) => unknown, string][] = [
+    ["a sort by obj", () => sortBy("Obj"), "obj"],
+    [
+      "a filter on an id the map lacks",
+      (probe) =>
+        probe
+          .source()
+          .table.onfilter({ id: "nope", state: { kind: "text", text: "x" } }),
+      "nope",
+    ],
+  ];
+  it.each(rows)(
+    "calls onerror once and changes nothing on %s",
+    async (_row, intent, named) => {
+      const { probe, onerror } = mount();
+      firstPage();
+      await page(2);
+      await intent(probe);
+      await tick();
+      expect(onerror).toHaveBeenCalledTimes(1);
+      expect(onerror.mock.calls[0]?.[0]).toBeInstanceOf(Error);
+      expect((onerror.mock.calls[0]?.[0] as Error).message).toContain(named);
+      expect(ids()).toEqual(range(10, 19));
+      expect(line()).toBe("Showing 11 to 20 of 25 rows");
+      expect(probe.source().table.status).toBe("ready");
+      expect(probe.source().table.sort).toEqual([]);
+    },
+  );
+});
+
+// @spec("LOCAL-37")
+describe("LOCAL-37", () => {
+  const bad = (): Row[] => R().map((row, i) => (i === 3 ? { id: {} } : row));
+  const rows: [string, Options, (e: unknown) => void][] = [
+    [
+      "a locale that is no tag",
+      { locale: "x-invalid-tag-!!" },
+      (e) => expect(e).toBeInstanceOf(Error),
+    ],
+    [
+      "the limit 0",
+      { query: { limit: 0 } },
+      (e) => expect(e).toBeInstanceOf(Error),
+    ],
+    [
+      "a sort no order covers",
+      { query: { sort: [{ id: "obj", direction: "asc" }], limit: 10 } },
+      (e) => expect(e).toBeInstanceOf(Error),
+    ],
+    [
+      "rows that throw a string",
+      {
+        rows: () => {
+          const down: unknown = "down";
+          throw down;
+        },
+      },
+      (e) => expect(e).toBe("down"),
+    ],
+    [
+      "rows that return text",
+      { rows: () => "abc" as never },
+      (e) => expect(e).toBeInstanceOf(Error),
+    ],
+    [
+      "a new list with one unsortable id",
+      {
+        rows: bad,
+        query: { sort: [{ id: "id", direction: "asc" }], limit: 10 },
+      },
+      (e) => expect(e).toBeInstanceOf(Error),
+    ],
+  ];
+  it.each(rows)(
+    "shows the failed notice and calls onerror once, before creation ends, for %s",
+    (_row, options, received) => {
+      const { probe, onerror } = mount(options);
+      expect(screen.queryAllByText(FAILED).length).toBeGreaterThan(0);
+      expect(ids()).toEqual([]);
+      expect(screen.queryByRole("navigation")).toBeNull();
+      expect(screen.queryByRole("button", { name: "Try again" })).toBeNull();
+      expect(probe.source().pager).toBeUndefined();
+      expect(probe.source().table.status).toBe("failed");
+      expect(onerror).toHaveBeenCalledTimes(1);
+      expect(probe.afterCreation()).toBe(1);
+      received(onerror.mock.calls[0]?.[0]);
+    },
+  );
+  it("writes the failure with one console.error without an onerror", () => {
+    render(Probe, { initial: R(), options: { locale: "x-invalid-tag-!!" } });
+    expect(errors().filter((e) => e instanceof Error)).toHaveLength(1);
+  });
+});
+
+// @spec("LOCAL-38")
+describe("LOCAL-38", () => {
+  it("answers a new list with the held query and reads no row for the same list", async () => {
+    let reads = 0;
+    class Counted {
+      readonly name: string;
+      constructor(name: string) {
+        this.name = name;
+      }
+      get id(): string {
+        reads += 1;
+        return this.name;
+      }
+    }
+    const all = R().map((row) => new Counted(row.id as string));
+    const query: DataTableQuery = {
+      sort: [{ id: "id", direction: "desc" }],
+      filters: { id: { kind: "text", text: "r1" } },
+      limit: 10,
+    };
+    const list = all.slice(0, 15);
+    const { probe } = mount({ query, rows: (l) => l }, all);
+    probe.setRows([...list]);
+    await tick();
+    expect(ids()).toEqual(["r14", "r13", "r12", "r11", "r10", "r1"]);
+    expect(line()).toBe(
+      "Showing 1 to 6 of 6 rows (filtered from 15 total rows)",
+    );
+    expect(reads).toBeGreaterThan(0);
+    // `rows` runs again and returns the list it returned last
+    const kept = [...list];
+    probe.setRows(kept);
+    await tick();
+    const before = reads;
+    probe.touch();
+    await tick();
+    expect(reads).toBe(before);
+  });
+});
+
+// @spec("LOCAL-39")
+describe("LOCAL-39", () => {
+  const rows: [number, number, number | null, number, number?][] = [
+    [25, 30, null, 0],
+    [25, 20, null, 20],
+    [25, 5, null, 5],
+    [0, 0, null, 0],
+    [30, 20, 20, 10],
+    [30, 20, 25, 20],
+    [30, 20, 18, 10],
+    [40, 30, 25, 20],
+    [25, 5, 12, 5],
+    [30, 20, 0, 0],
+    [60, 50, 25, 0, 50],
+  ];
+  it.each(rows)(
+    "%i rows, offset %i, new list %s: offset %i",
+    async (count, offset, next, after, limit = 10) => {
+      const { probe } = mount({ query: { offset, limit } }, R(count));
+      if (next !== null) {
+        probe.setRows(R(next));
+        await tick();
+      }
+      expect(probe.source().pager?.offset).toBe(after);
+    },
+  );
+});
+
+// @spec("LOCAL-40")
+describe("LOCAL-40", () => {
+  const unsortable = (): Row[] =>
+    R().map((row, i) => (i === 3 ? { id: {} } : row));
+  const byId: DataTableQuery = {
+    sort: [{ id: "id", direction: "asc" }],
+    limit: 10,
+  };
+  it("fails on a new list that fails and answers the next list that works", async () => {
+    const { probe, onerror } = mount({ query: byId });
+    probe.setRows(unsortable());
+    await tick();
+    expect(screen.queryAllByText(FAILED).length).toBeGreaterThan(0);
+    expect(onerror).toHaveBeenCalledTimes(1);
+    probe.setRows(R());
+    await tick();
+    expect(ids()).toEqual(range(0, 9));
+    expect(probe.source().table.status).toBe("ready");
+  });
+  it("answers an intent that works while failed", async () => {
+    const { probe } = mount({
+      query: { sort: [{ id: "obj", direction: "asc" }], limit: 10 },
+    });
+    expect(probe.source().table.status).toBe("failed");
+    probe.source().table.onsort([{ id: "id", direction: "asc" }]);
+    await tick();
+    expect(ids()).toEqual(range(0, 9));
+    expect(probe.source().table.status).toBe("ready");
+  });
+  const intents: [string, (t: ProbeHandoff) => void][] = [
+    [
+      "onsort",
+      (p) => p.source().table.onsort([{ id: "id", direction: "asc" }]),
+    ],
+    [
+      "onfilter",
+      (p) =>
+        p
+          .source()
+          .table.onfilter({ id: "id", state: { kind: "text", text: "r" } }),
+    ],
+    ["onclearfilter", (p) => p.source().table.onclearfilter({ id: "id" })],
+    ["onclearfilters", (p) => p.source().table.onclearfilters()],
+    ["onsearch", (p) => p.source().table.onsearch("r")],
+    ["onreset", (p) => p.source().table.onreset()],
+  ];
+  it.each(intents)(
+    "calls onerror once for %s on a table that cannot be created and stays failed",
+    async (_name, intent) => {
+      const { probe, onerror } = mount({ locale: "x-invalid-tag-!!" });
+      onerror.mockClear();
+      intent(probe);
+      await tick();
+      expect(onerror).toHaveBeenCalledTimes(1);
+      expect(probe.source().table.status).toBe("failed");
+    },
+  );
+  it("reports rows that start throwing once, into a state list, with no update loop", async () => {
+    let throwing = false;
+    const { probe, onerror } = mount({
+      rows: (list) => {
+        if (throwing) throw new Error("down");
+        return list;
+      },
+    });
+    throwing = true;
+    probe.touch();
+    await tick();
+    await tick();
+    expect(onerror).toHaveBeenCalledTimes(1);
+    expect(screen.getByTestId("failures").textContent).toBe("1");
+  });
+});
+
+// @spec("LOCAL-41")
+describe("LOCAL-41", () => {
+  it("does not read a deep list's entries reactively", async () => {
+    const list = R();
+    const { probe } = mount({}, list, true);
+    expect(line()).toBe("Showing 1 to 10 of 25 rows");
+    probe.push({ id: "r25" });
+    await tick();
+    expect(screen.getByTestId("length").textContent).toBe("26");
+    expect(line()).toBe("Showing 1 to 10 of 25 rows");
+    expect(probe.source().table.rows).toHaveLength(10);
+  });
+});
