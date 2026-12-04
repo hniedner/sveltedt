@@ -1,15 +1,13 @@
 // The query rules shared by the helpers that hold a query for `DataTable` and `Pagination`: what each change the table
 // or the pager asks for does to the query. Pure: the caller holds the query and decides when to apply the result.
-import type { DataTableFilterState, DataTableSortEntry } from "./types.ts";
+import type {
+  DataTableFilterState,
+  DataTableQuery,
+  DataTableSortEntry,
+} from "./types.ts";
 
-/** The query a helper holds: the order, the filters by column id, the search text, the page's offset and size. */
-export interface HeldQuery {
-  readonly sort: readonly DataTableSortEntry[];
-  readonly filters: Readonly<Record<string, DataTableFilterState>>;
-  readonly search: string;
-  readonly offset: number;
-  readonly limit: number;
-}
+/** The query a helper holds: every field of `DataTableQuery`, its defaults applied. */
+export type HeldQuery = Required<DataTableQuery>;
 
 /** One change of the query, as the table's and the pager's callbacks ask for it. */
 export type QueryIntent =

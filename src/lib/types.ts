@@ -268,6 +268,23 @@ export interface DataTableProps<Row> {
 }
 
 /**
+ * A query over a table's rows: the order, the filters and the search the table applies, and the page the pager shows.
+ * The connection helper and the local data source read it in this shape.
+ */
+export interface DataTableQuery {
+  /** The order, the lead first; default none. */
+  readonly sort?: readonly DataTableSortEntry[];
+  /** The applied filter of each column, by column id; default none. */
+  readonly filters?: Readonly<Record<string, DataTableFilterState>>;
+  /** The global search text; default `""`. */
+  readonly search?: string;
+  /** Where the page starts, a row index; default 0. */
+  readonly offset?: number;
+  /** The page size. */
+  readonly limit: number;
+}
+
+/**
  * The props of `DataTable` that carry the rows and the applied query (order, filters, search) and take its changes,
  * for a helper that holds the query. It leaves out the loading state (`status`, `busy`, `oncancel`, `onretry`) and
  * `searchDelay`, which a helper adds as fits its source (the connection helper's `table` adds the first four). Pass

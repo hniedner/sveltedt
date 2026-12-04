@@ -149,7 +149,7 @@ are synchronous recursion that ends in a stack overflow.
 
 ##### query
 
-> `readonly` **query**: [`ConnectionQuery`](#connectionquery)
+> `readonly` **query**: [`DataTableQuery`](sveltedt.md#datatablequery)
 
 The initial query, read once, at creation.
 
@@ -250,7 +250,7 @@ are synchronous recursion that ends in a stack overflow.
 
 ##### query
 
-> `readonly` **query**: [`ConnectionQuery`](#connectionquery)
+> `readonly` **query**: [`DataTableQuery`](sveltedt.md#datatablequery)
 
 The initial query, read once, at creation.
 
@@ -282,45 +282,6 @@ a missing promise is a failure, passed to `onerror` as it is.
 ###### Returns
 
 `Promise`\<`unknown`\>
-
-***
-
-### ConnectionQuery
-
-The query. The helper reads the whole query once, at creation, and then holds the live query: read it back from
-`table.sort`, `table.filters`, `table.search` and `pager` (`pager` is `undefined` before the first answer).
-
-#### Properties
-
-##### filters?
-
-> `readonly` `optional` **filters?**: `Readonly`\<`Record`\<`string`, [`DataTableFilterState`](sveltedt.md#datatablefilterstate)\>\>
-
-The applied filter of each column, by table column id; default none.
-
-##### limit
-
-> `readonly` **limit**: `number`
-
-The page size.
-
-##### offset?
-
-> `readonly` `optional` **offset?**: `number`
-
-Where the first page starts, a row index; default 0.
-
-##### search?
-
-> `readonly` `optional` **search?**: `string`
-
-The global search text, sent as given; default `""`.
-
-##### sort?
-
-> `readonly` `optional` **sort?**: readonly [`DataTableSortEntry`](sveltedt.md#datatablesortentry)[]
-
-The order, the lead first; default none.
 
 ***
 
@@ -390,6 +351,15 @@ The query's offset.
 > **ConnectionOptions** = [`ConnectionParamsOptions`](#connectionparamsoptions) \| [`ConnectionJsonOptions`](#connectionjsonoptions)
 
 The options of `createConnection`: one of the two forms' options.
+
+***
+
+### ConnectionQuery
+
+> **ConnectionQuery** = [`DataTableQuery`](sveltedt.md#datatablequery)
+
+The query. The helper reads the whole query once, at creation, and then holds the live query: read it back from
+`table.sort`, `table.filters`, `table.search` and `pager` (`pager` is `undefined` before the first answer).
 
 ## Functions
 

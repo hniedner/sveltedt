@@ -557,6 +557,45 @@ Where the rows stand; default `'ready'`.
 
 ***
 
+### DataTableQuery
+
+A query over a table's rows: the order, the filters and the search the table applies, and the page the pager shows.
+The connection helper and the local data source read it in this shape.
+
+#### Properties
+
+##### filters?
+
+> `readonly` `optional` **filters?**: `Readonly`\<`Record`\<`string`, [`DataTableFilterState`](#datatablefilterstate)\>\>
+
+The applied filter of each column, by column id; default none.
+
+##### limit
+
+> `readonly` **limit**: `number`
+
+The page size.
+
+##### offset?
+
+> `readonly` `optional` **offset?**: `number`
+
+Where the page starts, a row index; default 0.
+
+##### search?
+
+> `readonly` `optional` **search?**: `string`
+
+The global search text; default `""`.
+
+##### sort?
+
+> `readonly` `optional` **sort?**: readonly [`DataTableSortEntry`](#datatablesortentry)[]
+
+The order, the lead first; default none.
+
+***
+
 ### DataTableQueryProps
 
 The props of `DataTable` that carry the rows and the applied query (order, filters, search) and take its changes,
