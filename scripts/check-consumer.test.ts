@@ -507,10 +507,18 @@ function bare(fakeVite: boolean): {
     chmodSync(vite, 0o755);
     if (!fakeVite) rmSync(vite);
   }
+  // A workspace of two members, as the real consumer is: pnpm then refuses an add at its root without -w
+  writeFileSync(
+    join(root, "consumer", "pnpm-workspace.yaml"),
+    "packages:\n  - plain\n  - bootstrap\n",
+  );
   const pnpm = join(root, "fake-pnpm");
+  // As pnpm 12.19.0 does: an add at the workspace root needs -w (ERR_PNPM_ADDING_TO_ROOT), and one with -w in a member
+  // goes to the root, so the member would hold no package
+  const add = `case " $* " in *" -w "*) w=1;; *) w=0;; esac\nif [ "$1" = add ] && [ -f pnpm-workspace.yaml ] && [ $w = 0 ]; then echo ERR_PNPM_ADDING_TO_ROOT >&2; exit 1; fi\nif [ "$1" = add ] && [ ! -f pnpm-workspace.yaml ] && [ $w = 1 ]; then exit 1; fi\n`;
   writeFileSync(
     pnpm,
-    `#!/bin/sh\nif [ "$1" = "\${FAIL_IN_PLAIN:-none}" ] && [ "$(basename "$PWD")" = plain ]; then exit 1; fi\ncase "$1" in pack) exec pnpm "$@";; $FAIL_STEP) exit 1;; *) exit 0;; esac\n`.replace(
+    `#!/bin/sh\n${add}if [ "$1" = "\${FAIL_IN_PLAIN:-none}" ] && [ "$(basename "$PWD")" = plain ]; then exit 1; fi\ncase "$1" in pack) exec pnpm "$@";; $FAIL_STEP) exit 1;; *) exit 0;; esac\n`.replace(
       "$FAIL_STEP",
       '"${FAIL_STEP:-none}"',
     ),
