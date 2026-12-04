@@ -1,16 +1,17 @@
 // Tests for no-litter.ts (#370): a run leaves nothing in the temp folder. Every row gives the code under test a TMPDIR
 // this file owns and checks that folder afterwards, so a red row cannot litter the developer's temp folder either.
 import assert from "node:assert/strict";
-import { spawnSync } from "node:child_process";
+import { spawn, spawnSync } from "node:child_process";
 import {
   existsSync,
   mkdirSync,
   mkdtempSync,
   readdirSync,
   rmSync,
+  symlinkSync,
 } from "node:fs";
 import { tmpdir } from "node:os";
-import { join } from "node:path";
+import { dirname, join } from "node:path";
 import { after, test } from "node:test";
 import { HERE } from "./gate-step.ts";
 import { privateTemp } from "./no-litter.ts";
@@ -20,9 +21,9 @@ const mine = mkdtempSync(join(tmpdir(), "no-litter-test-"));
 after(() => rmSync(mine, { recursive: true, force: true }));
 
 /** Runs `node no-litter.ts sh -c <script>` with TMPDIR = a fresh folder; returns exit, output and what it left. */
-function wrap(script: string, args = ["sh", "-c", script]) {
+function wrap(script: string, args = ["sh", "-c", script], cli = CLI) {
   const own = mkdtempSync(join(mine, "t-"));
-  const r = spawnSync(process.execPath, [CLI, ...args], {
+  const r = spawnSync(process.execPath, [cli, ...args], {
     encoding: "utf8",
     env: { ...process.env, TMPDIR: own },
   });
@@ -53,7 +54,8 @@ test("a clean command passes with its own exit code, and prints no litter line",
 test("a command that fails and litters keeps its exit code and still names the entry", () => {
   const r = wrap('touch "$TMPDIR/x-1"; exit 3');
   assert.equal(r.code, 3, r.out);
-  assert.match(r.out, /^FINDING litter: 1 temp entr\(ies\) left by sh$/m);
+  assert.match(r.out, /^ {2}litter: 1 temp entr\(ies\) left by sh$/m);
+  assert.doesNotMatch(r.out, /^FINDING litter/m); // the command's own verdict stays the last word
   assert.deepEqual(r.left, []);
 });
 test("the shared caches of Node and Playwright are not litter", () => {
@@ -73,28 +75,83 @@ test("a command killed by a signal or that cannot start never passes", () => {
   assert.match(missing.out, /ENOENT/);
   assert.deepEqual(missing.left, []);
 });
+test("a signal to the wrapper itself (Ctrl-C, a cancel) still judges and removes its folder", async () => {
+  const own = mkdtempSync(join(mine, "t-"));
+  const child = spawn(
+    process.execPath,
+    [CLI, "sh", "-c", 'touch "$TMPDIR/x-1"; sleep 1'],
+    { env: { ...process.env, TMPDIR: own } },
+  );
+  let out = "";
+  child.stdout.on("data", (b: Buffer) => (out += String(b)));
+  setTimeout(() => child.kill("SIGTERM"), 400);
+  const code = await new Promise((done) => child.on("exit", done));
+  assert.equal(code, 1, out);
+  assert.match(out, /^ {2}x-1$/m);
+  assert.deepEqual(readdirSync(own), []);
+});
+test("the wrapper runs and judges when the checkout is reached through a symlink", () => {
+  const link = join(mine, "linked");
+  symlinkSync(HERE, link);
+  const r = wrap(
+    'touch "$TMPDIR/x-1"; exit 5',
+    undefined,
+    join(link, "no-litter.ts"),
+  );
+  assert.equal(r.code, 5, r.out);
+  assert.match(r.out, /^ {2}x-1$/m);
+});
 test("without arguments the script prints its usage", () => {
   const r = wrap("", []);
   assert.equal(r.code, 2, r.out);
   assert.match(r.out, /^USAGE no-litter: /m);
 });
-test("privateTemp: redirects TMPDIR, judges and removes the folder, and puts an unset TMPDIR back unset", () => {
+/** Runs `body` between privateTemp() and its judge with TMPDIR first set to `start` (undefined: unset), the judge in a
+ * finally so a failed assertion cannot leave the folder; returns the folder, the result and TMPDIR afterwards. */
+function judged(start: string | undefined, body: (dir: string) => void) {
   const before = process.env.TMPDIR;
+  if (start === undefined) delete process.env.TMPDIR;
+  else process.env.TMPDIR = start;
+  const done = privateTemp();
+  const dir = tmpdir();
+  let r;
   try {
-    delete process.env.TMPDIR;
-    for (const leave of [false, true]) {
-      const done = privateTemp();
-      const dir = tmpdir();
-      assert.equal(process.env.TMPDIR, dir);
-      if (leave) mkdirSync(join(tmpdir(), "x-1"));
-      const r = done();
-      assert.equal("TMPDIR" in process.env, false);
-      assert.equal(existsSync(dir), false);
-      assert.equal(r.code, leave ? 1 : 0, r.summary);
-      assert.deepEqual(r.details, leave ? ["x-1"] : []);
-    }
+    body(dir);
   } finally {
-    if (before === undefined) delete process.env.TMPDIR;
-    else process.env.TMPDIR = before;
+    r = done();
   }
+  const after = process.env.TMPDIR;
+  if (before === undefined) delete process.env.TMPDIR;
+  else process.env.TMPDIR = before;
+  return { dir, r, after };
+}
+test("privateTemp: redirects a set TMPDIR to a new folder inside it, judges and removes the folder, and puts it back", () => {
+  for (const leave of [false, true]) {
+    const { dir, r, after } = judged(mine, (d) => {
+      assert.equal(process.env.TMPDIR, d);
+      if (leave) mkdirSync(join(d, "x-1"));
+    });
+    assert.equal(dirname(dir), mine);
+    assert.equal(after, mine);
+    assert.equal(existsSync(dir), false);
+    assert.equal(r.code, leave ? 1 : 0, r.summary);
+    assert.deepEqual(r.details, leave ? ["x-1"] : []);
+  }
+});
+test("privateTemp: an unset TMPDIR is unset again afterwards (CI sets none), twice in a row", () => {
+  for (let i = 0; i < 2; i++) {
+    const { dir, r, after } = judged(undefined, () => undefined);
+    assert.equal(after, undefined);
+    assert.equal(existsSync(dir), false);
+    assert.equal(r.code, 0, r.summary);
+  }
+});
+test("privateTemp: a folder that cannot be read when judged is a finding, and TMPDIR is still put back", () => {
+  const { r, after } = judged(mine, (d) =>
+    rmSync(d, { recursive: true, force: true }),
+  );
+  assert.equal(r.code, 1);
+  assert.match(r.summary, /could not be judged or removed/);
+  assert.deepEqual(r.details, []);
+  assert.equal(after, mine);
 });

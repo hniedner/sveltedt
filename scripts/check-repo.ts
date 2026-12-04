@@ -713,7 +713,8 @@ async function main(argv: string[]): Promise<number> {
 }
 
 // Every step runs in a temp folder of its own, judged after the last (#370): a step that passed but left an entry
-// there makes the run a finding; a run that already failed keeps its code and still names what was left
+// there makes the run a finding; a run that already failed keeps its code and verdict line and still names what was
+// left (a Ctrl-C of the run itself skips the judge and leaves its sdt- folder)
 const litter = privateTemp("check-repo");
 try {
   process.exitCode = await main(process.argv.slice(2));
@@ -723,6 +724,7 @@ try {
   );
   process.exitCode = USAGE;
 } finally {
-  const left = reportLitter(litter());
-  if (process.exitCode === PASS) process.exitCode = left;
+  const passed = process.exitCode === PASS;
+  const left = reportLitter(litter(), passed);
+  if (passed) process.exitCode = left;
 }

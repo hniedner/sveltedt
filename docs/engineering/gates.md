@@ -30,7 +30,8 @@ Each check has its own tests showing it refuse every failure listed in its secti
 
 **No litter (#370).** `check-repo.ts` and the script tests in `static` (through `scripts/no-litter.ts`) run with
 `TMPDIR` set to a new folder of their own. An entry left in it when the run ends is a finding (`FINDING litter:`, the
-names listed), and the folder is removed either way, so even a killed child leaves nothing behind. Two shared caches
+names listed), and the folder is removed either way, so even a killed child leaves nothing behind (a Ctrl-C of
+`check-repo.ts` itself leaves its `sdt-` folder; the wrapper waits for its command and still removes it). Two shared caches
 are not litter: Node's `node-compile-cache` and Playwright's `playwright-transform-cache-<uid>`. Node code and every
 child see the folder; native code on macOS (the browsers) writes to its own temp folder, so browser files are judged
 only on Linux, in CI.

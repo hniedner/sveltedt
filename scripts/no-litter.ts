@@ -5,7 +5,7 @@
 // and children inherit it, so tests, servers and their copies are seen; native code on macOS (the browsers) uses
 // NSTemporaryDirectory instead and is seen only on Linux.
 import { spawnSync } from "node:child_process";
-import { mkdtempSync, readdirSync, rmSync } from "node:fs";
+import { mkdtempSync, readdirSync, realpathSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { basename, join } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -28,8 +28,9 @@ export function privateTemp(label = "the run"): () => Result {
   const dir = mkdtempSync(join(tmpdir(), "sdt-"));
   process.env.TMPDIR = dir;
   return () => {
+    let left: string[] = [];
     try {
-      const left = readdirSync(dir)
+      left = readdirSync(dir)
         .filter((n) => !CACHES.includes(n))
         .sort();
       rmSync(dir, { recursive: true, force: true, maxRetries: 5 }); // a server may still be writing as it stops
@@ -44,6 +45,7 @@ export function privateTemp(label = "the run"): () => Result {
       return result(
         FINDING,
         `${dir} could not be judged or removed: ${String(e)}`,
+        left,
       );
     } finally {
       if (before === undefined) delete process.env.TMPDIR;
@@ -52,15 +54,21 @@ export function privateTemp(label = "the run"): () => Result {
   };
 }
 
-/** Prints a finding as the gate does (details first); a pass prints nothing. Returns the exit code. */
-export function reportLitter(r: Result): number {
+/**
+ * Prints a finding (details first); a pass prints nothing. Returns the exit code. When the run already ended with a
+ * verdict of its own (`verdict` false), the litter is printed as a detail line, so the last line stays that verdict.
+ */
+export function reportLitter(r: Result, verdict = true): number {
   if (r.code === PASS) return PASS;
   for (const d of r.details) console.log(`  ${d}`);
-  console.log(`FINDING litter: ${r.summary}`);
+  console.log(
+    verdict ? `FINDING litter: ${r.summary}` : `  litter: ${r.summary}`,
+  );
   return r.code;
 }
 
-if (process.argv[1] === fileURLToPath(import.meta.url)) {
+// realpath: import.meta.url is resolved and argv[1] is not, so a checkout reached through a symlink would skip the run
+if (realpathSync(process.argv[1]) === fileURLToPath(import.meta.url)) {
   const [cmd, ...args] = process.argv.slice(2);
   if (!cmd) {
     console.log(
@@ -69,14 +77,16 @@ if (process.argv[1] === fileURLToPath(import.meta.url)) {
     process.exitCode = USAGE;
   } else {
     const done = privateTemp(basename(cmd));
+    // Ctrl-C or a cancel reaches the command too; this process waits for it and still judges and removes the folder
+    for (const s of ["SIGINT", "SIGTERM", "SIGHUP"]) process.on(s, () => {});
     const r = spawnSync(cmd, args, { stdio: "inherit" });
-    const litter = reportLitter(done());
+    const ended = r.error || r.status === null;
+    const litter = reportLitter(done(), !ended && r.status === 0);
     // A run that was killed or never started has not passed, whatever it left
-    if (r.error || r.status === null)
+    if (ended)
       console.log(
         `FINDING no-litter: ${cmd} ${r.error ? `cannot run: ${(r.error as NodeJS.ErrnoException).code}` : `was killed by ${r.signal}`}`,
       );
-    process.exitCode =
-      r.error || r.status === null ? FINDING : r.status || litter;
+    process.exitCode = ended ? FINDING : r.status || litter;
   }
 }
