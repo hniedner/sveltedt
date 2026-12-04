@@ -1688,8 +1688,9 @@ without its pseudo-elements, and a declaration MUST NOT carry `!important`.
 **THEME-57** The package's stylesheet MUST NOT hold a nested rule (a rule or an at-rule inside a rule), and outside an
 `@supports` block MUST NOT use a feature that is not Baseline 2022, as ESLint's `@eslint/css` rule `use-baseline`
 with `available: 2022` reads it, except the features of the check's allow-list, each inside the PRD-E1 floor by its
-fetched versions (today `clip`). Nothing inside an `@supports` block whose condition holds `not` is exempt, whatever
-block encloses it.
+versions recorded in docs/decisions/001-quality-tooling.md (today `clip`). Inside an `@supports` block whose condition
+contains the word `not` anywhere (the operator, or `selector(:not(...))`), and inside any block it encloses, the
+`@supports` exemption does not apply; the allow-list still does.
 - Examples (the check runs every row against a canary stylesheet holding it; a finding row must give the finding
   named, so a parse error does not stand for it):
 
@@ -1720,12 +1721,13 @@ block encloses it.
 
   The check reads the stylesheet of THEME-04 and reports every message of the rule; one without a rule (a parse error,
   an inline configuration comment, which the check does not obey) is a finding too. Limits: only a declaration's
-  top-level value is read, so a function, unit or word inside `calc()`, `min()` or a `var()` fallback, and an at-rule's
-  descriptors (`@font-face`, `@property`), pass unread; a feature web-features does not map passes unseen; a parse error
-  is a finding even inside `@supports`; any condition without `not` exempts its block, whose rules answer to the
-  real-browser statement their markers name (THEME-13). The year is stricter than the floor: Baseline 2022 is what
-  Chrome 108, Edge 108, Firefox 108 and Safari 16.2 shipped (the last releases of 2022), all below the floor, so a
-  feature inside the floor that became Baseline later (such as `:has()`) is a finding until the allow-list names it.
+  top-level value is read, so a function, unit or word inside `calc()`, `min()` or a `var()` fallback, and the
+  descriptors inside an at-rule (such as those of `@font-face`) pass unread, though the at-rule's own name is read
+  (`@property` is a finding); a feature web-features does not map passes unseen; a parse error is a finding even inside
+  `@supports`; any condition without the word `not` exempts its block, whose rules answer to the real-browser statement
+  their markers name (THEME-13). The year is stricter than the floor: Baseline 2022 is what Chrome 108, Edge 108,
+  Firefox 108 and Safari 16.2 shipped (the last releases of 2022), all below the floor, so a feature inside the floor
+  that became Baseline later (such as `:has()`) is a finding until the allow-list names it.
 - Reason: PRD-E1's stylesheet half, checked statically; a browser below the floor is not run. The exception is for
   features above the floor whose block a browser below it skips, which a `not` condition reverses; nesting is never
   exempt, and also counts against THEME-12's specificity.

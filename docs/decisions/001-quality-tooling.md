@@ -92,7 +92,8 @@ each choice.
   (Chrome 108, Edge 108, Firefox 108, Safari 16.2, from MDN's browser data), all below the floor; 2023 would admit
   Chrome 120. A test ties the year's last releases to the eslint-plugin-compat floor. The year is stricter than the
   floor, so a feature inside the floor but Baseline later (`:has()`, `@container`) needs an allow-list entry with its
-  fetched versions; today the list holds `clip` (deprecated, so it has no Baseline year).
+  fetched versions; today the list holds `clip` (Chrome 1, Edge 12, Firefox 1, Safari 1; deprecated, so it has no
+  Baseline year; MDN browser-compat-data 8.1.12, FETCHED 2026-12-04).
 - **Measured limit:** only a declaration's top-level value is read: `round()`, `rcap` or `ruby` inside `calc()`, `min()`
   or a `var()` fallback pass, as do at-rule descriptors; a feature web-features does not map passes unseen. The
   support statement says the stylesheet check has these limits.
