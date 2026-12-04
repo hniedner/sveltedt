@@ -36,7 +36,9 @@ export function validateTable<Row>(
     | "search"
     | "searchDelay"
     | "maxLength"
-  > & { emptyOption: string; hookFault: () => boolean },
+    | "rowClass"
+    | "cellClass"
+  > & { emptyOption: string },
 ): TableFault | null {
   const { rows, columns, getRowId, caption, regionLabel, status } = input;
   // The sort faults come after every fault of RND-05's table (SORT-15), the filter faults after those (FILT-32)
@@ -93,7 +95,7 @@ const propFault = <Row>(
   sortFault(input.columns, input.sort, input.onsort) ??
   filterFault(input) ??
   searchFault(input) ??
-  classFault(input.columns, input.hookFault);
+  classFault(input);
 
 const ALIGNS: readonly unknown[] = ["start", "center", "end"];
 // A setting given as undefined or null counts as not given (section 17 of the spec)
@@ -102,8 +104,9 @@ const given = (value: unknown): boolean =>
 
 // THEME-56: a class hook given that is not a function, or, for the rows a ready table shows, a call that throws or
 // returns anything but a text, undefined or null. A hook that writes state throws too (Svelte's state_unsafe_mutation,
-// since the caller runs this in a $derived)
-export function hooksInvalid<Row>(
+// since the table runs this check in a $derived). Running before the markup, it keeps a hook that throws from reaching
+// it; a hook that answers differently on a second call is outside the contract ("must only read")
+function hooksInvalid<Row>(
   input: Pick<
     DataTableProps<Row>,
     "rows" | "columns" | "status" | "rowClass" | "cellClass"
@@ -120,7 +123,8 @@ export function hooksInvalid<Row>(
   );
 }
 
-// A hook's call for a shown row or cell that throws or returns no class
+// A hook's call for a shown row or cell that throws or returns no class. `some` stops at the first bad call; the check
+// runs again when what that call read changes, and then reads the rest
 function resultsInvalid<Row>({
   rows,
   columns,
@@ -143,9 +147,9 @@ function resultsInvalid<Row>({
 // THEME-31's faults, with THEME-56's as classInvalid. They stay after SORT-15's, FILT-32's and the search's; COL-25's,
 // SEL-10's and CHILD-09's go before this call (THEME-55), THEME-38's after it.
 function classFault<Row>(
-  columns: DataTableProps<Row>["columns"],
-  hookFault: () => boolean,
+  input: Parameters<typeof validateTable<Row>>[0],
 ): TableFault | null {
+  const { columns } = input;
   const notText = (value: unknown): boolean =>
     given(value) && typeof value !== "string";
   return firstFault<TableFault>([
@@ -154,7 +158,7 @@ function classFault<Row>(
       () =>
         columns.some(
           (column) => notText(column.class) || notText(column.headerClass),
-        ) || hookFault(),
+        ) || hooksInvalid(input),
     ],
     [
       "alignInvalid",

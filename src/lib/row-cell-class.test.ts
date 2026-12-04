@@ -41,12 +41,13 @@ const mount = (
     ...(hooks as Partial<DataTableProps<Item>>),
   });
 
-// The data rows' class token lists, and a column's data cells' token lists, read from the page by role
+// The data rows' class token lists, sorted (THEME-24 states no order), and a column's data cells' token lists in their
+// order (THEME-28 states one), read from the page by role
 const trs = (): string[][] =>
   screen
     .getAllByRole("row")
     .slice(1)
-    .map((tr) => [...tr.classList]);
+    .map((tr) => [...tr.classList].sort());
 const cells = (label: string): string[][] => {
   const index = screen
     .getAllByRole("columnheader")
@@ -69,11 +70,11 @@ describe("THEME-24", () => {
     "a result of %s for r2: r1's tr holds hot and sdt-row, r2's sdt-row only, no alert",
     (_row, rowClass) => {
       mount({ rowClass });
-      expect(trs()).toEqual([["sdt-row", "hot"], ["sdt-row"]]);
+      expect(trs()).toEqual([["hot", "sdt-row"], ["sdt-row"]]);
       expect(screen.queryByRole("alert")).toBeNull();
     },
   );
-  it("'x  y' lands as x and y on both rows, after sdt-row", () => {
+  it("'x  y' lands as x and y on both rows, beside sdt-row", () => {
     mount({ rowClass: () => "x  y" });
     expect(trs()).toEqual([
       ["sdt-row", "x", "y"],
@@ -167,6 +168,11 @@ const forR1 =
   (bad: () => string) =>
   ({ row }: { row: Item }) =>
     row.id === "r1" ? bad() : "";
+// Beyond the spec's rows: a result that is bad for r2 alone, or for one column alone, is found too
+const forR2 =
+  (bad: () => string) =>
+  ({ row }: { row: Item }) =>
+    row.id === "r2" ? bad() : "";
 const throws = (): string => {
   throw new Error(BOOM);
 };
@@ -190,6 +196,16 @@ describe("THEME-56", () => {
       { cellClass: forR1(() => false as never) },
     ],
     ["cellClass throwing for r1", { cellClass: forR1(throws) }],
+    ["rowClass returning 5 for r2", { rowClass: forR2(() => 5 as never) }],
+    ["cellClass returning 5 for r2", { cellClass: forR2(() => 5 as never) }],
+    [
+      "cellClass returning false for Code only",
+      {
+        cellClass: ({ column }: { column: DataTableColumn<Item> }) =>
+          column.id === "code" ? (false as never) : "",
+      },
+    ],
+    ["rowClass '' (given, not a function)", { rowClass: "" }],
   ])(
     "%s: only the fixed alert, no table, the classInvalid line, and no given value in either",
     (_row, hooks) => {
@@ -208,6 +224,13 @@ describe("THEME-56", () => {
       { ...name, align: "left" as unknown as "start" },
       code,
     ]);
+    expect(errors()).toEqual([CLASS_INVALID]);
+  });
+  it("a hook that is not a function is a fault in every status, loading too, where no hook is called", () => {
+    mount({ cellClass: "hot" }, { status: "loading" });
+    expect(
+      screen.getAllByRole("alert").map((alert) => alert.textContent),
+    ).toEqual([FIXED]);
     expect(errors()).toEqual([CLASS_INVALID]);
   });
 });

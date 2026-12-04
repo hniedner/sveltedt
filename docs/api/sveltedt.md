@@ -345,7 +345,7 @@ The table's caption, which names it.
 > `optional` **cellClass?**: ((`context`) => `string` \| `null` \| `undefined`) \| `null`
 
 Classes for a body cell's `td`, after the column's `class`: a string, or undefined or null for none. `column` is
-the column definition given. Called again as `rowClass` is; it must only read.
+the column definition given. Called, and held to the same rules, as `rowClass`.
 
 ##### columns
 
@@ -529,8 +529,10 @@ The name of the scrolling region that holds the table.
 
 > `optional` **rowClass?**: ((`context`) => `string` \| `null` \| `undefined`) \| `null`
 
-Classes for a body row's `tr`, beside the table's own: a string, or undefined or null for none. Called again when
-the row is a new object or reactive state it reads changes; it must only read.
+Classes for a body row's `tr`, beside the table's own: a string, or undefined or null for none. Called again, and
+more than once per row, when the row is a new object or reactive state it reads changes; it must only read, and
+give the same answer for the same row and state. A result of another type, or a throw, shows the invalid-input
+alert.
 
 ##### rows
 
