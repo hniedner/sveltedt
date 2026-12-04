@@ -7,9 +7,9 @@
 //   node scripts/release-version.ts --since <rev>
 // over a pull request's or push's own commits: when one of <rev>..HEAD would release, the summary must have its shape
 // and differ between <rev> and HEAD (REL-09), and the release list must be for the version that release would get
-// (REL-10). Exit codes (docs/engineering/gates.md, G1): 0 done, 1 finding (the
-// summary), 2 usage, 3 could not check (not a git repository, a shallow clone, a published release whose tag is not on
-// HEAD's history, an unknown <rev>, git failed, a release list that does not load).
+// (REL-10). Exit codes (docs/engineering/gates.md, G1): 0 done, 1 finding (the summary or the release list), 2 usage,
+// 3 could not check (not a git repository, a shallow clone, a published release whose tag is not on HEAD's history,
+// an unknown <rev>, git failed, a release list that does not load or has uncommitted changes).
 import { spawnSync } from "node:child_process";
 import { existsSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
@@ -301,24 +301,41 @@ async function listCheck(): Promise<{
   version: string;
   finding: string | null;
 }> {
+  // A tag at HEAD is this release's own, made by an earlier run of the tag job: resumed (REL-02), never the base
+  const atHead = new Set(lines(git("tag", "--points-at", "HEAD")));
   const { base, commits } = since(
-    lines(git("tag", "--merged", "HEAD", "--list", "v*")),
+    lines(git("tag", "--merged", "HEAD", "--list", "v*")).filter(
+      (t) => !atHead.has(t),
+    ),
   );
   const version = next(base, released(commits), { published: [] });
-  const file = join(git("rev-parse", "--show-toplevel").trim(), LIST);
+  const root = git("rev-parse", "--show-toplevel").trim();
+  // The list is read from the working tree, as the preview reads it (PREV-02): it must be the commit's
+  if (git("-C", root, "status", "--porcelain", "--", LIST).trim() !== "")
+    throw new Error(
+      `${LIST} has uncommitted changes; the check reads the commit's list`,
+    );
+  const file = join(root, LIST);
   if (!existsSync(file))
     return {
       version,
       finding: `${LIST} is missing; this range's release would be ${version}`,
     };
-  // The list is read as the preview reads it (PREV-02), so both agree on its version
-  const { release } = (await import(pathToFileURL(file).href)) as {
-    release: { version: unknown };
-  };
+  let listed: unknown;
+  try {
+    const m = (await import(pathToFileURL(file).href)) as {
+      release?: { version?: unknown } | null;
+    };
+    listed = m.release?.version;
+  } catch (e) {
+    throw new Error(`${LIST} does not load: ${String(e)}`, { cause: e });
+  }
+  if (typeof listed !== "string")
+    throw new Error(`${LIST} exports no release with a version string`);
   const finding =
-    release.version === version
+    listed === version
       ? null
-      : `${LIST} is for ${String(release.version)}; this range's release would be ${version}: rewrite the release list for it`;
+      : `${LIST} is for ${listed}; this range's release would be ${version}: rewrite the release list for it`;
   return { version, finding };
 }
 

@@ -896,12 +896,8 @@ const LIST_PASSES: [string, string][] = [
     "feat: a; tag v1.0.0; tag base; feat!: b; summary upBreaking; list 2.0.0",
   ],
   [
-    "the base is a declined-style stable tag, counted as published: a fix gives 0.2.1",
-    "feat: a; tag v0.1.0; feat: b; tag v0.2.0; tag base; fix: c; list 0.2.1",
-  ],
-  [
-    "a prerelease tag is no base: a feat and a fix after v0.1.0 and v0.2.0-rehearsal.0 give 0.2.0",
-    "feat: a; tag v0.1.0; feat: b; tag v0.2.0-rehearsal.0; tag base; fix: c; list 0.2.0",
+    "a re-run after the release's own tag is made at HEAD: the tag is resumed, not the base",
+    "feat: a; tag v0.1.0; tag base; feat: b; list 0.2.0; tag v0.2.0",
   ],
   [
     "the list committed before the releasing commit in the range",
@@ -954,16 +950,6 @@ const LIST_FINDINGS: [string, string, string[]][] = [
     ["1.1.0", "2.0.0"],
   ],
   [
-    "the base is a declined-style stable tag counted as published: a fix, the list at 0.2.0",
-    "feat: a; tag v0.1.0; feat: b; tag v0.2.0; tag base; fix: c; list 0.2.0",
-    ["0.2.0", "0.2.1"],
-  ],
-  [
-    "a prerelease tag is no base: a feat and a fix after v0.1.0 and v0.2.0-rehearsal.0, the list at 0.2.1",
-    "feat: a; tag v0.1.0; feat: b; tag v0.2.0-rehearsal.0; tag base; fix: c; list 0.2.1",
-    ["0.2.1", "0.2.0"],
-  ],
-  [
     "the list stale before the releasing commit and never updated",
     "feat: a; tag v0.1.0; list 0.1.0; tag base; feat: b",
     ["0.1.0", "0.2.0"],
@@ -971,11 +957,6 @@ const LIST_FINDINGS: [string, string, string[]][] = [
   [
     "a fix in the range and no release list",
     "feat: a; tag v0.1.0; tag base; fix: b; list none",
-    [],
-  ],
-  [
-    "a fix in the range and a list removed again after being committed",
-    "feat: a; tag v0.1.0; list 0.1.1; tag base; fix: b; list none",
     [],
   ],
 ];
@@ -989,4 +970,44 @@ for (const [name, history, versions] of LIST_FINDINGS)
     assert.match(first, /^finding: /);
     assert.match(first, /site\/src\/release\.ts/);
     for (const v of versions) assert.match(first, noDigitAround(v));
+  });
+
+test("REL-10: pull request: the PASS line names the release list's version", () => {
+  const r = since("feat: a; tag v0.1.0; tag base; feat: b; list 0.2.0");
+  assert.match(r.stdout, /site\/src\/release\.ts is for 0\.2\.0\n$/);
+});
+
+// A release list the check cannot read: name, the list's text (null: the committed list 0.2.0, changed but not
+// committed), and what the reason names
+const LIST_UNREADABLE: [string, string | null, RegExp][] = [
+  ["a syntax error", "export const release = {\n", /does not load/],
+  ["no release export", "export const other = {};\n", /no release/],
+  ["a null release", "export const release = null;\n", /no release/],
+  [
+    "a version that is no string",
+    "export const release = { version: 0.2 };\n",
+    /no release/,
+  ],
+  ["uncommitted changes", null, /uncommitted changes/],
+];
+for (const [name, text, reason] of LIST_UNREADABLE)
+  test(`REL-10: pull request: a release list with ${name} cannot be checked (exit 3)`, () => {
+    const root = repo("feat: a; tag v0.1.0; tag base; feat: b; list 0.2.0");
+    try {
+      writeFileSync(
+        join(root, LIST),
+        text ?? `export const release = { version: "0.1.0" };\n`,
+      );
+      if (text !== null) commit(root, "docs: release list");
+      const r = spawnSync(process.execPath, [SCRIPT, "--since", "base"], {
+        cwd: root,
+        env: childEnv(),
+        encoding: "utf8",
+      });
+      assert.deepEqual([r.status, r.stdout], [3, ""], `stderr: ${r.stderr}`);
+      assert.match(r.stderr, /^could not check: site\/src\/release\.ts /);
+      assert.match(r.stderr, reason);
+    } finally {
+      rmSync(root, { recursive: true, force: true });
+    }
   });

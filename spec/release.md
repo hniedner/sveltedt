@@ -606,7 +606,8 @@ range's base and its head, or the `static` job fails.
 the version of the release list (`site/src/release.ts`, `spec/site.md` section 10) MUST be the version that release
 would get, or the `static` job fails with both versions in its log. The release counts every shipped commit since the
 newest stable `v*` tag on the head's history, not only the range's, and computes the version by REL-02 with those
-tags taken as published; a missing release list is a finding.
+tags taken as published (a tag at the head is the release's own, resumed, never the base); a missing release list is
+a finding, and one that does not load, exports no version or has uncommitted changes cannot be checked.
 - Examples (the test builds each history in a scratch repository):
 
   | Tags on the history | Commits | Release list | Result |
@@ -619,11 +620,14 @@ tags taken as published; a missing release list is a finding.
   | none | a `feat` in the range | `0.1.0` | pass |
   | `v0.1.0` | a `docs` commit only in the range | `0.1.0`, or none | pass (no release, the list is not read) |
   | `v0.1.0` | a `fix` in the range | none | finding |
+  | `v0.1.0`, and `v0.2.0` at the head (a re-run) | a `feat` in the range | `0.2.0` | pass |
+  | `v0.1.0` | a `feat` in the range | a syntax error, or uncommitted changes | could not check (exit 3) |
 - Reason: PRD-S7's owner acceptance: the preview of a release shows its "New in this release" page, and PREV-02
   refuses a tag whose version is not the list's; 0.2.0 was tagged with the list still at 0.1.0. Checking the change
   that releases makes it bring its list. A stable tag whose release was declined counts as published here: a `feat`
   after it asks for the next minor where the tag job gives the next patch (REL-02), and PREV-02 still refuses that
-  preview (stated limit; the GitHub releases are not read by the `static` job).
+  preview (stated limit; the GitHub releases are not read by the `static` job). Only the version is checked: that the
+  entries are the release's new features is the owner's reading of the preview.
 - Layer: behaviour test of `scripts/release-version.ts`; the `static` job's step is REL-09's.
 - Traces: PRD-S7.
 
