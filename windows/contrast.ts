@@ -77,7 +77,9 @@ async function expectShots(
   expect.soft(same, message).toBe(alike);
 }
 
-// The element's box, grown by `grow` CSS px on each side and kept inside the viewport
+// The element's box, grown by `grow` CSS px on each side and kept inside the viewport's client area: the window's
+// scroll bars are the engine's, not the component's, and Chrome and Edge redrew a pixel of one between two shots
+// (MEASURED, Export on /table.html?cols=30 in the run of #506)
 async function clipOf(
   page: Page,
   element: Locator | ElementHandle,
@@ -86,8 +88,10 @@ async function clipOf(
   const box = await element.boundingBox();
   if (!box || !box.width || !box.height)
     throw new Error("could not check: the element has no box");
-  const size = page.viewportSize();
-  if (!size) throw new Error("could not check: no viewport size");
+  const size = await page.evaluate(() => ({
+    width: document.documentElement.clientWidth,
+    height: document.documentElement.clientHeight,
+  }));
   const x = Math.max(0, box.x - grow);
   const y = Math.max(0, box.y - grow);
   return {
