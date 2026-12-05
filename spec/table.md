@@ -4216,13 +4216,22 @@ the test runner's mouse in Chromium, Firefox and WebKit; a touch drag is stated 
 `document` listener of COL-16 is added with no options (the bubble phase), as in FILT-36. The examples are those of
 section 12, with each column's grip found as the Conventions say.
 
-**COL-13** The header cell of each column that is not `sticky` MUST hold a grip that is at least 24 by 24 CSS px, not in the Tab order, and hidden
-from assistive technology.
-- Example: for each of Name, Code and Date: its header cell holds one grip; its box is at least 24 by 24 CSS px; Tab
-  from the element before the table through the header row never lands on it; it has `aria-hidden="true"`.
+**COL-13** While `oncolumnstate` is given, the header cell of each column that is not `sticky` MUST hold a grip that
+is at least 24 by 24 CSS px, not in the Tab order, hidden from assistive technology, and drawn in forced colours.
+- Examples (the test runs every row):
+
+  | Case | Check |
+  |---|---|
+  | each of Name, Code and Date | its header cell holds one grip; its box is at least 24 by 24 CSS px; it has `aria-hidden="true"` |
+  | Tab from the element before the table through the header row | never lands on a grip |
+  | `oncolumnstate` not given | no header cell holds a grip |
+  | Chromium's forced-colours emulation (`forcedColors: 'active'`) | Name's grip is drawn, as A11Y-11 defines it |
+
 - Reason: a pointer target of 24 by 24 meets WCAG 2.5.8; the chooser's buttons are the keyboard and screen-reader way
-  (COL-08), so the grip adds no stop and no name (PRD-B11 (b)).
-- Layer: real browser (Chromium, Firefox, WebKit).
+  (COL-08), so the grip adds no stop and no name (PRD-B11 (b)). With no `oncolumnstate` there is nothing to emit, so a
+  grip would do nothing (as the button "Columns", COL-24). A grip drawn by a background alone would vanish for users of
+  high-contrast modes (PRD-A8).
+- Layer: real browser (Chromium, Firefox, WebKit; the forced-colours row Chromium only, A11Y-11's stated limits).
 - Traces: PRD-B11, PRD-A1.
 
 **COL-14** A drag of a column's grip, released over another column that is neither `sticky` nor the box column (its
@@ -4278,8 +4287,8 @@ reorder.
   | press Name's grip and release it with no move; focus is on Name's grip; press Escape | no call | 1 |
 
   A press on a grip leaves focus on that grip, which takes focus by script and is no Tab stop (COL-13), so the key
-  goes to the grip during the drag; that WebKit focuses an element from a pointer press handler is INFERRED (no fetched
-  source) and is what this statement's WebKit run proves.
+  goes to the grip during the drag; WebKit focuses an element from a pointer press handler too (MEASURED 2026-12-05,
+  a probe page in the three engines).
 
 - Reason: Escape is the way out of a drag (WCAG 2.5.2, PRD-B11 (b)), and an application that closes its own modal on
   Escape must not close it when the user only cancelled a drag (PRD-B19).
@@ -4312,9 +4321,9 @@ COL-14 says.
 
   Stated limit: a trusted touch drag is not tested in Firefox and WebKit, because no test runner drives one there
   (Playwright's touchscreen is "limited to emulating tap gestures", FETCHED 2026-11-19); the pointer path they share
-  with the mouse is tested with the mouse (COL-14). The Chromium route through the Chrome DevTools Protocol is
-  INFERRED (its documentation page did not load, 2026-11-19); the build verifies it first, and if it cannot drive a
-  touch drag, the Chromium row joins the stated limit, which is then reported to the owner.
+  with the mouse is tested with the mouse (COL-14). The Chromium route through the Chrome DevTools Protocol drives
+  one: `Input.dispatchTouchEvent` gives trusted pointer events of type "touch", the grip's pointer capture holds, and
+  the release finds the element under it (MEASURED 2026-12-05, a probe page).
 - Reason: PRD-B11 (b) asks that a drag works with pointer and touch; without `touch-action: none` the browser would
   scroll the page instead.
 - Layer: real browser (Chromium, Firefox, WebKit; the drag row Chromium only, for the reason above).
