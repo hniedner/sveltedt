@@ -232,7 +232,7 @@ other one is `none` *(fetched, syntax)*. Jobs add only:
 | Job | Permissions |
 |---|---|
 | every `ci.yml` job; `dependency-review` | `contents: read` |
-| `windows.yml` jobs `site` and `nvda` | `contents: read` |
+| `windows.yml` jobs `site`, `nvda` and `contrast` | `contents: read` |
 | `scorecard` | `contents: read`, `security-events: write`, `id-token: write`, `issues: read`, `pull-requests: read`, `checks: read` *(fetched, scorecard)* |
 | release `build` | `contents: read` |
 | release `publish` | `id-token: write`, plus `contents: read` if it checks out |
