@@ -2121,7 +2121,13 @@ how to add a column.
   in the order while two or more columns are sorted, else `null`. The four rows above call it with
   `{ direction: 'asc', rank: null }`, `{ direction: 'desc', rank: 1 }`, `{ direction: 'desc', rank: 3 }` and
   `{ direction: null, rank: null }`.
-- Reason: `aria-sort` is on one header only (A11Y-03), so the other sorted columns need words.
+
+  When the order changes Name's description, the button references another element, which holds the new text, and
+  the element of the old text is gone (the test runs `[]` to `[name asc]`, `[name asc]` to `[name desc]`, and
+  `[name asc, code asc]` to `[code asc, name asc]`).
+- Reason: `aria-sort` is on one header only (A11Y-03), so the other sorted columns need words. NVDA in Chrome and Edge
+  kept the description from before a sort while the referenced element only changed its text (row N7 of
+  `docs/screen-reader-tasks.md`, #477), so a new text comes with a new reference.
 - Layer: component.
 - Traces: PRD-B5, PRD-A2.
 
