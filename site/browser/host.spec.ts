@@ -293,6 +293,14 @@ async function expectEach(
   const found = await measured(locator, Object.keys(expected), font);
   expect(found).toEqual(Array(count).fill({ values: expected, font: true }));
 }
+const canHover = (page: Page) =>
+  page.evaluate(() => matchMedia("(hover: hover)").matches);
+// Whether the pointer is over the element and whether it has focus
+const states = (locator: Locator) =>
+  locator.evaluate((element) => ({
+    hover: element.matches(":hover"),
+    focus: element === document.activeElement,
+  }));
 const sheetsIn = async (page: Page, host: (typeof HOSTS)[number]) =>
   expect(await sheetsOf(page)).toEqual([...host.before, PACKAGE_SHEET]);
 
@@ -325,12 +333,37 @@ test.describe("THEME-51", () => {
         4,
         FILLED_FONT,
       );
-      // A filter button follows its column's label: its start margin is THEME-58's gap, 0.375em of 16 px
+      // A filter button follows its column's label: its start margin is THEME-58's gap, 0.375em of 16 px. It shows its
+      // icon without a border (PRD-T17), the pointer outside the table and nothing focused
+      const filters = page.getByRole("button", { name: /^Filter / });
+      const [hovered, focused] = [filters.first(), filters.last()];
+      await page.mouse.move(0, 0);
       await expectEach(
-        page.getByRole("button", { name: /^Filter / }),
-        { ...button, "margin-left": "6px" },
+        filters,
+        {
+          ...button,
+          "margin-left": "6px",
+          ...sides("border-*-color", [TRANSPARENT]),
+        },
         2,
       );
+      // Its border shows under the pointer and while it has focus; the pointer moves last, so a scroll the focus might
+      // cause cannot take the button from under it, and each state is checked to be the only one of its button
+      expect(
+        await canHover(page),
+        "could not check: the device cannot hover",
+      ).toBe(true);
+      await focused.focus();
+      await hovered.hover();
+      expect(
+        [await states(hovered), await states(focused)],
+        "could not check: the two states are not apart",
+      ).toEqual([
+        { hover: true, focus: false },
+        { hover: false, focus: true },
+      ]);
+      await expectEach(hovered, sides("border-*-color", [edge]), 1);
+      await expectEach(focused, sides("border-*-color", [edge]), 1);
       await expectEach(
         page.getByRole("searchbox"),
         control("inline-block", "auto", edge),
@@ -346,6 +379,34 @@ test.describe("THEME-51", () => {
       const token = sides("border-*-color", ["rgb(1, 2, 3)"]);
       await expectEach(toolbar, token, 4, FILLED_FONT);
       await expectEach(page.getByRole("searchbox"), token, 1);
+      await expectEach(hovered, token, 1);
+      await expectEach(focused, token, 1);
+    });
+    test(`on the ${host.name} host: a filter button keeps its border while its dialog is open, focus in the dialog`, async ({
+      page,
+    }) => {
+      await page.goto(`/host-${host.page}.html?controls`);
+      await sheetsIn(page, host);
+      const button = page.getByRole("button", {
+        name: "Filter Id",
+        exact: true,
+      });
+      await button.click();
+      // The dialog moves focus to its field on its toggle, which can come a frame after it shows
+      await expect(
+        page.getByRole("dialog", { name: "Id filter" }).getByRole("searchbox"),
+      ).toBeFocused();
+      await page.mouse.move(0, 0);
+      await expect(button).toHaveAttribute("aria-expanded", "true");
+      expect(
+        await states(button),
+        "could not check: the button is pointed at or focused",
+      ).toEqual({ hover: false, focus: false });
+      await expectEach(
+        button,
+        sides("border-*-color", [await systemColour(page, EDGE)]),
+        1,
+      );
     });
     test(`on the ${host.name} host: "Try again" has its values`, async ({
       page,
@@ -398,6 +459,27 @@ function contrast(one: string, two: string): number {
   return (light + 0.05) / (dark + 0.05);
 }
 
+// On a device that cannot hover (`hasTouch` gives `(hover: none)` in the three engines), the pointer over a filter
+// button shows no border: a tap would leave it on the tapped button
+// @spec("THEME-51")
+test.describe("THEME-51, a device that cannot hover", () => {
+  test.use({ hasTouch: true });
+  for (const host of HOSTS)
+    test(`on the ${host.name} host: the pointer over a filter button shows no border`, async ({
+      page,
+    }) => {
+      await page.goto(`/host-${host.page}.html?controls`);
+      await sheetsIn(page, host);
+      expect(
+        await canHover(page),
+        "could not check: the device can hover",
+      ).toBe(false);
+      const button = page.getByRole("button", { name: /^Filter / }).first();
+      await button.hover();
+      await expectEach(button, sides("border-*-color", [TRANSPARENT]), 1);
+    });
+});
+
 // @spec("THEME-51")
 test.describe("THEME-51, the fill's own text", () => {
   for (const host of HOSTS)
@@ -428,15 +510,21 @@ test.describe("THEME-51, the fill's own text", () => {
 
 // A system colour as the page computes it: the value of an element the test gives the colour through the CSSOM (the
 // engines and platforms differ, and the site's CSP refuses a style attribute but allows the CSSOM)
-const systemColour = (page: Page, name: string) =>
-  page.evaluate((colour) => {
+const systemColour = (page: Page, name: string) => computed(page, name);
+// The dialogs' shadow in the given colour (THEME-52), as the page computes it on a reference element, as a system
+// colour; its fallback colour by default
+const shadow = (
+  page: Page,
+  colour = "color-mix(in srgb, CanvasText 18%, transparent)",
+) =>
+  page.evaluate((value) => {
     const element = document.createElement("div");
-    element.style.color = colour;
+    element.style.boxShadow = `0 4px 16px ${value}`;
     document.body.append(element);
-    const computed = getComputedStyle(element).color;
+    const found = getComputedStyle(element).boxShadow;
     element.remove();
-    return computed;
-  }, name);
+    return found;
+  }, colour);
 
 // @spec("THEME-52")
 test.describe("THEME-52", () => {
@@ -464,7 +552,8 @@ test.describe("THEME-52", () => {
           dialog,
           {
             "box-sizing": "border-box",
-            ...sides("padding-*", ["8px"]),
+            ...sides("padding-*", ["12px"]),
+            "box-shadow": await shadow(page),
             ...sides("border-*-width", ["1px"]),
             ...sides("border-*-style", ["solid"]),
             ...sides("border-*-color", [await systemColour(page, EDGE)]),
@@ -489,12 +578,27 @@ test.describe("THEME-52", () => {
           control("inline-block", "auto", await systemColour(page, EDGE)),
           kind.startsWith("text") ? 1 : 0,
         );
-        // The three tokens, set on the root element, paint the dialog
+        // The shadow's fallback follows the colour scheme: under the dark one it is the dark scheme's mix, not the light's
+        const light = await shadow(page);
+        await page.evaluate(() => {
+          document.documentElement.style.colorScheme = "dark";
+        });
+        const dark = await shadow(page);
+        expect(
+          dark,
+          "could not check: the schemes' shadows are alike",
+        ).not.toBe(light);
+        await expectEach(dialog, { "box-shadow": dark }, 1, []);
+        await page.evaluate(() => {
+          document.documentElement.style.colorScheme = "";
+        });
+        // The four tokens, set on the root element, paint the dialog
         await page.evaluate(() => {
           const root = document.documentElement.style;
           root.setProperty("--sdt-dialog-background", "rgb(4, 5, 6)");
           root.setProperty("--sdt-dialog-text", "rgb(7, 8, 9)");
           root.setProperty("--sdt-control-border", "rgb(1, 2, 3)");
+          root.setProperty("--sdt-dialog-shadow", "rgb(10, 11, 12)");
         });
         await expectEach(
           dialog,
@@ -502,11 +606,55 @@ test.describe("THEME-52", () => {
             "background-color": "rgb(4, 5, 6)",
             color: "rgb(7, 8, 9)",
             ...sides("border-*-color", ["rgb(1, 2, 3)"]),
+            "box-shadow": await shadow(page, "rgb(10, 11, 12)"),
           },
           1,
           [],
         );
       });
+  // The field fills the dialog's width, its label above it, and the dialog never scrolls sideways
+  for (const width of [320, 1280])
+    test.describe(`at ${String(width)} px wide`, () => {
+      test.use({ viewport: { width, height: 800 } });
+      for (const host of HOSTS)
+        test(`on the ${host.name} host: the text filter's field fills its dialog, under its label`, async ({
+          page,
+        }) => {
+          await page.goto(`/host-${host.page}.html?controls`);
+          await sheetsIn(page, host);
+          await page
+            .getByRole("button", { name: "Filter Id", exact: true })
+            .click();
+          const dialog = page.getByRole("dialog", {
+            name: "Id filter",
+            exact: true,
+          });
+          await expect(dialog.getByRole("searchbox")).toBeVisible();
+          const found = await dialog.evaluate((element) => {
+            const field = element.querySelector("input[type=search]");
+            const label = element.querySelector("label");
+            if (field === null || label === null)
+              throw new Error("could not check: no field or no label");
+            const style = getComputedStyle(element);
+            return {
+              room:
+                element.clientWidth -
+                parseFloat(style.paddingLeft) -
+                parseFloat(style.paddingRight),
+              field: field.getBoundingClientRect(),
+              labelBottom: label.getBoundingClientRect().bottom,
+              scroll: [element.scrollWidth, element.clientWidth],
+            };
+          });
+          expect(Math.abs(found.field.width - found.room)).toBeLessThanOrEqual(
+            0.5,
+          );
+          expect(found.field.top).toBeGreaterThanOrEqual(found.labelBottom);
+          expect(found.scroll[0], "the dialog scrolls sideways").toBe(
+            found.scroll[1],
+          );
+        });
+    });
 });
 
 // @spec("SORT-25")

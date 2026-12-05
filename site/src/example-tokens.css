@@ -17,6 +17,7 @@
   --sdt-button-text: #0f172a;
   --sdt-dialog-background: #f8fafc;
   --sdt-dialog-text: #0f172a;
+  --sdt-dialog-shadow: #0f172a2e;
 }
 
 [data-theme="dark"] {
@@ -33,4 +34,5 @@
   --sdt-button-text: #f1f5f9;
   --sdt-dialog-background: #1e293b;
   --sdt-dialog-text: #f1f5f9;
+  --sdt-dialog-shadow: #00000080;
 }

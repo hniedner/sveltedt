@@ -307,12 +307,61 @@
   touch-action: none;
 }
 
+/* The grip's mark is muted until the grip is in use (PRD-T17): it is the grip's border, so it takes the controls'
+   border colour, which keeps 3:1 against the page; full, its header cell's colour, while the pointer is over the cell
+   and while it holds a drag. Not by focus: the grip is no Tab stop, and the focus a press gives it (COL-16) stays after
+   the release. The two rules after it tie with it, so they win by order */
+/* @spec("COL-13") */
+.sdt-grip {
+  color: var(--sdt-control-border, color-mix(in srgb, CanvasText 55%, Canvas));
+}
+
+@media (hover: hover) {
+  /* @spec("COL-13") */
+  :where(.sdt-th:hover) > .sdt-grip {
+    color: inherit;
+  }
+}
+
+/* @spec("COL-13") */
+.sdt-grip:where(.sdt-grip-held) {
+  color: inherit;
+}
+
 /* The parts of a header cell (grip, label or sort button, sort mark, filter button) stand apart by a margin, which keeps
    them in the cell's inline flow, so its height, wrapping and align stay as they were. The filter dialog, a sibling of
    its button with a margin of its own, is no part */
 /* @spec("THEME-58") */
 .sdt-th > :where(* + :not(.sdt-dialog)) {
   margin-inline-start: 0.375em;
+}
+
+/* A filter button shows its icon without a border, which appears under the pointer and on focus (PRD-T17), and while
+   its dialog is open (below). The border stays, transparent, so the button keeps its size when it shows. After the
+   controls' rule, which these tie with */
+/* @spec("THEME-51") */
+:where(.sdt-th) > .sdt-button {
+  border-color: transparent;
+}
+
+/* Only where the pointer can hover: a tap would leave the border on the tapped button */
+@media (hover: hover) {
+  /* @spec("THEME-51") */
+  :where(.sdt-th) > .sdt-button:where(:hover) {
+    border-color: var(
+      --sdt-control-border,
+      color-mix(in srgb, CanvasText 55%, Canvas)
+    );
+  }
+}
+
+/* And while its dialog is open, so the open dialog's button stays marked when focus has moved into the dialog */
+/* @spec("THEME-51") */
+:where(.sdt-th) > .sdt-button:where(:focus, [aria-expanded="true"]) {
+  border-color: var(
+    --sdt-control-border,
+    color-mix(in srgb, CanvasText 55%, Canvas)
+  );
 }
 
 /* While the grip holds a drag (COL-39) */
@@ -380,8 +429,9 @@
   box-sizing: border-box;
 }
 
-/* The filter dialog: a box of its own over the page, which a framework's reset leaves without border or padding. Its
-   colours come as a pair, so a dark background never meets the light scheme's text colour. Centred in the viewport and
+/* The filter dialog and the column chooser: a box of its own over the page, which a framework's reset leaves without
+   border or padding, with a shadow mixed from the system text colour (PRD-T17), which forced colours drop. Its colours
+   come as a pair, so a dark background never meets the light scheme's text colour. Centred in the viewport and
    no larger than it, its content scrolling, as the browser places a popover, also under a reset that zeroes every
    margin: the placement of a browser without anchor positioning (PRD-E1) and the last resort of the rule below */
 /* @spec("THEME-52") */
@@ -391,12 +441,14 @@
   max-block-size: calc(100dvh - 1rem);
   overflow: auto;
   margin: auto;
-  padding: 0.5rem;
+  padding: 0.75em;
   color: var(--sdt-dialog-text, CanvasText);
   background-color: var(--sdt-dialog-background, Canvas);
   border: 1px solid
     var(--sdt-control-border, color-mix(in srgb, CanvasText 55%, Canvas));
   border-radius: 0.25rem;
+  box-shadow: 0 4px 16px
+    var(--sdt-dialog-shadow, color-mix(in srgb, CanvasText 18%, transparent));
   /* Inside the header cell: a column's align is its data's, not the dialog's (THEME-26) */
   text-align: start;
 }
@@ -418,6 +470,13 @@
       --sdt-centre;
   }
 
+  /* The column chooser, a child of the root, opens under "Columns" with its end at the button's, as "Columns" ends the
+     line above the region; it takes the fallbacks above. After the rule above, which it ties with */
+  /* @spec("COL-40") */
+  :where(.sdt) > .sdt-dialog {
+    position-area: block-end span-inline-start;
+  }
+
   /* @spec("FILT-69") */
   @position-try --sdt-centre {
     position-area: none;
@@ -433,6 +492,26 @@
   align-items: center;
   gap: 0.5rem;
   min-block-size: 1.5rem;
+}
+
+/* A dialog's field fills its width, under its label, so the dialog never scrolls sideways (PRD-T17) */
+/* @spec("THEME-52") */
+:where(.sdt-dialog) .sdt-field {
+  inline-size: 100%;
+}
+
+/* In a chooser entry the box's label takes the free width, so the entry's buttons end at the dialog's end; they are
+   compact (PRD-T17) and still 24 px tall (A11Y-39). After the controls' rule, which the second ties with */
+/* @spec("COL-40") */
+.sdt-option > :where(label) {
+  flex: 1 1 auto;
+}
+
+/* @spec("COL-40") */
+:where(.sdt-option) > .sdt-button {
+  min-block-size: 24px;
+  padding: 0.125rem 0.5rem;
+  font-size: 0.875em;
 }
 
 /* A step button that cannot move, found by its ARIA state as the current page is (PAGE-05) */
