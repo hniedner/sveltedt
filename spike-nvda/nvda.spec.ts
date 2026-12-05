@@ -1,6 +1,11 @@
 import { NVDAKeyCodeCommands } from "@guidepup/guidepup";
 import { nvdaTest as test, type NVDAPlaywright } from "@guidepup/playwright";
-import { expect, type Browser, type TestInfo } from "@playwright/test";
+import {
+  expect,
+  type Browser,
+  type Page,
+  type TestInfo,
+} from "@playwright/test";
 import { writeFile } from "node:fs/promises";
 import { release } from "node:os";
 
@@ -31,6 +36,20 @@ async function keepLog(
   );
 }
 
+// Guidepup finds the browser window by the page's title at the start of the window title NVDA reads, or by an
+// application name it takes from Playwright's browserName: "chromium" for both channels, so "Google Chrome For
+// Testing". NVDA reads the site's "SvelteDT: ..." as "Svelte DT: ...", so with Chrome and Edge neither matched (#430,
+// run 1). A one-word title that NVDA reads as written lets the title match work. Nothing the test asserts reads it.
+async function enterWebContent(
+  page: Page,
+  nvda: NVDAPlaywright,
+): Promise<void> {
+  await page.evaluate(() => {
+    document.title = "Orders";
+  });
+  await nvda.navigateToWebContent();
+}
+
 // Scope 5: the plain page's table ("Orders", columns Name, Column 02, Column 03; first row Beta), reached with NVDA's
 // table navigation. A bare "table" proves nothing (the region is labelled "Orders table", and NVDA says "no next
 // table"), so the role is NVDA's table phrase with its size; Guidepup joins NVDA's speech parts with ", ". T stops on
@@ -40,7 +59,7 @@ test("NVDA reads the table", async ({ page, nvda, browser }, testInfo) => {
   try {
     await page.goto("/table-plain.html");
     await page.getByRole("table", { name: "Orders" }).waitFor();
-    await nvda.navigateToWebContent();
+    await enterWebContent(page, nvda);
 
     await nvda.perform(NVDAKeyCodeCommands.moveToNextTable);
     const onTable = await nvda.lastSpokenPhrase();
@@ -76,7 +95,7 @@ test("NVDA announces the live count", async ({
     await page.goto("/filter-dialog.html?search");
     const field = page.getByRole("searchbox", { name: "Search", exact: true });
     await field.waitFor();
-    await nvda.navigateToWebContent();
+    await enterWebContent(page, nvda);
     await field.focus();
 
     const { spokenPhrase } = await nvda.capture(async () => {
