@@ -130,3 +130,72 @@ test("LPAGE-05: the local page raises no violation and has no axe violation, ope
   const list = await listOf(page);
   expect(list, `violations: ${JSON.stringify(list)}`).toEqual([]);
 });
+
+// The rows of LPAGE-06: the presses after opening, the first cells they show, then the items whose row is marked and
+// those whose Amount cell is
+const MARKS = [
+  {
+    label: "opened",
+    presses: [],
+    cells: FIRST_PAGE,
+    rows: [15, 25],
+    amounts: [22, 7],
+  },
+  {
+    label: "after Name",
+    presses: ["Name"],
+    cells: names([1, 2, 3, 4, 5, 6, 7, 8, 9, 10]),
+    rows: [5, 10],
+    amounts: [7, 10],
+  },
+  {
+    label: "on Page 2",
+    presses: ["Page 2"],
+    cells: names([21, 3, 10, 17, 24, 6, 13, 20, 2, 9]),
+    rows: [10, 20],
+    amounts: [10, 13],
+  },
+];
+for (const { label, presses, cells, rows, amounts } of MARKS) {
+  // @spec("LPAGE-06")
+  test(`LPAGE-06: ${label}, the rows with no region and the amounts of 250 or more are marked`, async ({
+    page,
+  }) => {
+    await open(page, "/local.html");
+    for (const press of presses)
+      await page.getByRole("button", { name: press, exact: true }).click();
+    // The rows the presses show, before the one-shot read of their styles
+    await expect(firstCells(page)).toHaveText(cells);
+    // Per body row: its item, whether its tr has a background, and the font weight of each of its cells
+    const read = await page
+      .getByRole("table", { name: "Items" })
+      .locator("tbody tr")
+      .evaluateAll((trs: HTMLTableRowElement[]) =>
+        trs.map((tr) => ({
+          item: Number(tr.cells[0]?.textContent?.match(/Item (\d+)/)?.[1]),
+          background: getComputedStyle(tr).backgroundColor,
+          weights: [...tr.querySelectorAll("td")].map(
+            (td) => getComputedStyle(td).fontWeight,
+          ),
+        })),
+      );
+    const transparent = ["rgba(0, 0, 0, 0)", "transparent"];
+    expect(
+      read
+        .filter(({ background }) => !transparent.includes(background))
+        .map(({ item }) => item),
+    ).toEqual(rows);
+    // Name, Region, Amount: only a marked item's Amount cell is bold
+    expect(read.map(({ item, weights }) => [item, weights])).toEqual(
+      read.map(({ item }) => [
+        item,
+        ["400", "400", amounts.includes(item) ? "700" : "400"],
+      ]),
+    );
+    expect(
+      read
+        .filter(({ weights }) => weights[2] === "700")
+        .map(({ item }) => item),
+    ).toEqual(amounts);
+  });
+}

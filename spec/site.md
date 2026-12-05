@@ -919,16 +919,19 @@ than the release list's or the tree differs from the tag.
 - Layer: static check (node:test).
 - Traces: PRD-S7.
 
-**SWEEP-01** Every view the release list links MUST, opened at its `href`, raise no policy violation, log no console
-error, fail no request and have no serious or critical axe violation; the connection page, with and without `?fail`,
-MUST have no axe violation at all, and `/connection.html?fail` MUST log exactly one console error, its `onerror`
-logging the planned rejection.
-- Example (the test runs every distinct `href` of the release list, in each engine; from before the page opens it
-  counts as a console error a console message of type error or an uncaught page error, and as a failed request an
-  answer of 400 or more or a request with no answer): the response carries the strict policy and the listener's list
-  exists (POL-04); the page shows the link's `shows` text (as NEW-03 finds it); axe passes as the browser specs run it
-  (a rule passed inside the table, or the pager on the pager page); then, two frames later, the listener's list holds
-  0 entries, no request failed and the console errors are those named above.
+**SWEEP-01** Every view the release list links, and every view of the sweep's list of earlier views, MUST, opened at its
+`href`, raise no policy violation, log no console error, fail no request and have no serious or critical axe violation;
+the connection page, with and without `?fail`, MUST have no axe violation at all, and `/connection.html?fail` MUST log
+exactly one console error, its `onerror` logging the planned rejection.
+- "The sweep's list of earlier views" is the views the release lists of earlier releases linked, each with the text it
+  shows, kept in the sweep's test: the release list holds only what is new since the last published release
+  (CONTRIBUTING), and a view it no longer links stays swept.
+- Example (the test runs every distinct `href` of the release list and of the earlier views, in each engine; from before
+  the page opens it counts as a console error a console message of type error or an uncaught page error, and as a failed
+  request an answer of 400 or more or a request with no answer): the response carries the strict policy and the
+  listener's list exists (POL-04); the page shows the link's `shows` text (as NEW-03 finds it); axe passes as the
+  browser specs run it (a rule passed inside the table, or the pager on the pager page); then, two frames later, the
+  listener's list holds 0 entries, no request failed and the console errors are those named above.
   - Breaks that turn it red, each in the three engines: `style="--planted: 1"` on the panels page's toggle (a policy
     violation); a `console.error` at the top of the sort page's script (a console error); an `img` of a missing file
     on the pager page (a failed request); a button with no name on the slow page (axe's critical `button-name`).
@@ -1026,6 +1029,28 @@ region.
 - Layer: real browser.
 - Traces: PRD-S1, PRD-W4.
 
+**LPAGE-06** The local page MUST mark, from the item, the body row of an item with no region (its `rowClass` gives the
+Tailwind class `bg-amber-100`) and the Amount cell of an item whose amount is 250 or more (its `cellClass` gives
+`font-bold`), each in a style a reader sees, and the marks MUST stay with their items when the rows change.
+- Examples (the test runs every row; "marked" is: a marked row's `tr` has a computed background colour that is not
+  transparent, an unmarked one's is transparent; a marked Amount cell's computed font weight is 700, an unmarked
+  one's 400):
+
+  | Open `/local.html`, then | The marked rows | The marked Amount cells |
+  |---|---|---|
+  | nothing | Item 15, 25 | Item 22 (312.50), Item 7 (250.00) |
+  | press "Name" | Item 5, 10 | Item 7 (250.00), Item 10 (262.50) |
+  | press "Page 2" | Item 10, 20 | Item 10 (262.50), Item 13 (275.00) |
+
+  - Breaks that turn it red: `rowClass` not passed to `DataTable`; `cellClass` marking every column's cell, not the
+    Amount cell only (the Name cell of Item 22 is then bold); the rows marked by their place on the page, not by the
+    item (after "Name" the third and eighth rows, Item 3 and Item 8, would stay marked).
+- Reason: the owner's preview of the release that brought the class hooks (PRD-T8) opens a view of them (PRD-S7); a
+  Tailwind class from the page's own source is how an application gives them. LPAGE-05's axe read covers the marked
+  rows' contrast (Item 15 and 25 are on the first page).
+- Layer: real browser.
+- Traces: PRD-T8, PRD-S7.
+
 ## Trace
 
 ### Statement -> PRD
@@ -1082,6 +1107,7 @@ region.
 | LPAGE-03 | PRD-B21 |
 | LPAGE-04 | PRD-B21 |
 | LPAGE-05 | PRD-S1, PRD-W4 |
+| LPAGE-06 | PRD-T8, PRD-S7 |
 
 ### PRD must -> statements
 
@@ -1091,7 +1117,7 @@ region.
 | PRD-W4 | SRV-02, POL-01, POL-02, POL-03, POL-04, VIEW-04, FULL-06, API-05, CPAGE-03, LPAGE-05 | in part: SRV-02 binds every response, the JSON endpoint's included, but its examples show page paths only; API-05 proves the header on the route's responses |
 | PRD-W5 | SRV-01, SRV-03, SRV-04, LIST-01, LIST-02, LIST-03, LIST-04 | in part: sort by more than one column, both filter kinds, clear and reset, sizes up to 1000 (PRD-P6) and the fixed 48 px app bar come with later parts |
 | PRD-S1 | POL-01, POL-02, POL-04, VIEW-04, FULL-06, CPAGE-03, NEW-03, SWEEP-01, LPAGE-05 | in part: the client-rendered half, on every HTML page of the site's build; the server-rendered half comes with the consumer project (PRD-W8) |
-| PRD-S7 | NEW-01, NEW-02, NEW-03, PREV-01, PREV-02, SWEEP-01 | in part: the preview and its "New in this release" page; the workflow's statements are in `spec/release.md`, and the owner's acceptance is his step |
+| PRD-S7 | NEW-01, NEW-02, NEW-03, PREV-01, PREV-02, SWEEP-01, LPAGE-06 | in part: the preview and its "New in this release" page; the workflow's statements are in `spec/release.md`, and the owner's acceptance is his step |
 | PRD-W6 | FULL-01, FULL-02, FULL-03, FULL-04, FULL-05, FULL-06 | in part: the table that `spec/table.md` sections 16 and 18 run on; the page's answers to intents other than the sort and its loading and failed states come with the part that brings the JSON endpoint and the dataset; the rest of PRD-W6 comes later |
 | PRD-W7 | VIEW-01, VIEW-02, VIEW-03, VIEW-04, FULL-03 | in part: the token set, the density and the variants (`hover` on shows its surface once a later theming branch states it); `dir=rtl`, the spacing view, the planted slowdowns and two tables on one page come with the parts that need them |
 | PRD-T4 | VIEW-01 | in part: the site ships the set; its values and pairs are `spec/table.md`'s THEME-17, THEME-33 and THEME-34 |
@@ -1100,6 +1126,7 @@ region.
 | PRD-W9 | SRV-05, SRV-06, SRV-07 | in part, enabling only: SRV-05 to SRV-07 give the real-browser runs one known address; none of W9's own text (the runs, the three engines, CI, the consumer project's journeys, P2) is proven until a statement proves it |
 | PRD-B31 | PANEL-01, PANEL-02 | in part: the panels page shows an application's toggle and panel; the slot itself is spec/table.md's EXP-04 to EXP-06 |
 | PRD-B21 | LPAGE-01, LPAGE-02, LPAGE-03, LPAGE-04 | in part: the local page shows the wrapper sorting, searching, filtering and paging the site's items; the source's own statements are `spec/local.md`'s |
+| PRD-T8 | LPAGE-06 | in part: the local page shows one rule of each hook; the hooks' own statements are `spec/table.md`'s (section 17) |
 | PRD-D4 | PANEL-01, PANEL-02 | in part: the README links the panels page's source; quoting the source waits for a check that holds a quote to its file |
 
 PRD musts of the site left to later parts: PRD-W2 (in part), PRD-W3, PRD-W6 and PRD-W7 (in part, see above), PRD-W8,
