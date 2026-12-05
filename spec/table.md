@@ -5477,7 +5477,8 @@ names.
 **THEME-58** Each part of a header cell after its first (the grip, the label or sort button, the sort mark, the filter
 button, in document order) MUST stand 0.375em of its own font size from the part before it along the line, and the gap
 MUST NOT make the header cell taller.
-- Examples (the test runs every row in each writing direction, `dir="rtl"` on the page's `html` element for the second;
+- Examples (the test runs every row in each writing direction, `dir="rtl"` on the page's `html` element for the second,
+  and at the page's font size and again with the header cell's `font-size` set to 24 px, where a gap is 9 px;
   a part is a rendered element child of the header cell or its label's text, the closed filter dialog not one; the
   distance is the inline one between the border boxes of two neighbouring parts, 0.375 times the later part's computed
   `font-size`, within 0.5 px; "no taller": the header cell's height equals its height with every margin of every part
@@ -5490,6 +5491,7 @@ MUST NOT make the header cell taller.
   | a sortable column with a filter, no grip | sort button, filter button | 1 gap |
   | a column not sortable, with a filter | label, filter button | 1 gap |
   | a column not sortable, no filter, no grip | label | none: the label starts at the cell's content edge |
+  | a column with `align` `'end'`, not sortable, with a filter | label, filter button | 1 gap; the filter button ends at the cell's content end edge |
 
   In a column narrow enough to wrap its parts, a part that starts a line keeps the gap before it: a stated limit.
 - Reason: a label flush against its sort mark or filter button reads as one word. Margins keep the parts in the cell's
