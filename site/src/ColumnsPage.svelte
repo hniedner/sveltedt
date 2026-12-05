@@ -18,7 +18,7 @@
   // reads every `oncolumnstate`, `onsort` and `onfilter` argument from window.__calls, with `escapes`, the Escape keys
   // an application listener on `document` received, added before the table mounts (COL-28). `?form` puts the table in
   // a form with a text field "Note" and a submit button "Save", whose submits are counted in `submits` and go nowhere
-  // (FILT-65).
+  // (FILT-65). `?nostate` passes no `oncolumnstate` (COL-13).
   interface Item {
     id: string;
     name: string;
@@ -148,10 +148,12 @@
     }}
     onclearfilter={nothing}
     onclearfilters={nothing}
-    oncolumnstate={(next: DataTableColumnState) => {
-      calls.oncolumnstate.push(structuredClone(next));
-      if (!query.has("still")) columnState = next;
-    }}
+    oncolumnstate={query.has("nostate")
+      ? undefined
+      : (next: DataTableColumnState) => {
+          calls.oncolumnstate.push(structuredClone(next));
+          if (!query.has("still")) columnState = next;
+        }}
   />
 {/snippet}
 

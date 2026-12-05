@@ -4216,13 +4216,23 @@ the test runner's mouse in Chromium, Firefox and WebKit; a touch drag is stated 
 `document` listener of COL-16 is added with no options (the bubble phase), as in FILT-36. The examples are those of
 section 12, with each column's grip found as the Conventions say.
 
-**COL-13** The header cell of each column that is not `sticky` MUST hold a grip that is at least 24 by 24 CSS px, not in the Tab order, and hidden
-from assistive technology.
-- Example: for each of Name, Code and Date: its header cell holds one grip; its box is at least 24 by 24 CSS px; Tab
-  from the element before the table through the header row never lands on it; it has `aria-hidden="true"`.
+**COL-13** While `oncolumnstate` is given, the header cell of each column that is not `sticky` MUST hold a grip that
+is at least 24 by 24 CSS px, not in the Tab order, hidden from assistive technology, and drawn in forced colours.
+- Examples (the test runs every row):
+
+  | Case | Check |
+  |---|---|
+  | each of Name, Code and Date | its header cell holds one grip; its box is at least 24 by 24 CSS px; it has `aria-hidden="true"` |
+  | Tab from the element before the table through the header row | never lands on a grip |
+  | `oncolumnstate` not given | no header cell holds a grip |
+  | forced colours | in every engine, Name's grip's mark is a border and the grip shows no background image, which forced colours would drop; under the bundled Chromium's forced-colours emulation (`forcedColors: 'active'`) Name's grip is drawn, as A11Y-11 defines it |
+
 - Reason: a pointer target of 24 by 24 meets WCAG 2.5.8; the chooser's buttons are the keyboard and screen-reader way
-  (COL-08), so the grip adds no stop and no name (PRD-B11 (b)).
-- Layer: real browser (Chromium, Firefox, WebKit).
+  (COL-08), so the grip adds no stop and no name (PRD-B11 (b)). With no `oncolumnstate` there is nothing to emit, so a
+  grip would do nothing (as the button "Columns", COL-24). A grip drawn by a background alone would vanish for users of
+  high-contrast modes (PRD-A8).
+- Layer: real browser (Chromium, Firefox, WebKit; the rendered forced-colours check in the bundled Chromium only, A11Y-11's
+  stated limits, and headed branded Chrome and Edge, whose emulation leaves the paint unchanged, record 012).
 - Traces: PRD-B11, PRD-A1.
 
 **COL-14** A drag of a column's grip, released over another column that is neither `sticky` nor the box column (its
@@ -4268,35 +4278,48 @@ reorder.
 - Traces: PRD-B11.
 
 **COL-16** Escape during a drag MUST end it with no emit, and MUST NOT reach a `keydown` listener the application has on
-`document`; an Escape with no drag MUST reach it.
-- Examples (the test runs every row; the listener counts Escape key events):
+`document` or on an element around the table; an Escape with no drag MUST reach it.
+- Examples (the test runs every row; the listener counts Escape key events; the listener around the table is added with
+  `addEventListener` on the element that holds the table, as an application's own modal would listen):
 
   | Steps | `oncolumnstate` | Escapes the listener counts |
   |---|---|---|
   | press Name's grip, move over Date's header cell, press Escape, release there | no call | 0 |
+  | as the row above, the listener on the element around the table | no call | 0 |
   | press Escape with focus on "Code", no drag | no call | 1 |
   | press Name's grip and release it with no move; focus is on Name's grip; press Escape | no call | 1 |
 
   A press on a grip leaves focus on that grip, which takes focus by script and is no Tab stop (COL-13), so the key
-  goes to the grip during the drag; that WebKit focuses an element from a pointer press handler is INFERRED (no fetched
-  source) and is what this statement's WebKit run proves.
+  goes to the grip during the drag; WebKit focuses an element from a pointer press handler too (MEASURED 2026-12-05,
+  a probe page in the three engines). Stated limit: a listener added in the capture phase runs before the grip and
+  sees the key; no handler on the grip can stop it.
 
 - Reason: Escape is the way out of a drag (WCAG 2.5.2, PRD-B11 (b)), and an application that closes its own modal on
   Escape must not close it when the user only cancelled a drag (PRD-B19).
 - Layer: real browser (Chromium, Firefox, WebKit).
 - Traces: PRD-B11, PRD-B19.
 
-**COL-17** A drag whose pointer is cancelled MUST end with no emit.
-- Example: press Name's grip, move over Date's header cell, then the pointer is cancelled (the test dispatches
-  `pointercancel` on the grip for the pressed pointer's id) and the mouse is released over Date: no `oncolumnstate`
-  call.
-- Reason: a cancelled pointer is no drop (PRD-B11 (b)).
+**COL-17** A drag whose pointer is cancelled, or whose column goes during it, MUST end with no emit, and the next drag
+MUST work.
+- Examples (the test runs every row):
+
+  | Steps | `oncolumnstate` |
+  |---|---|
+  | press Name's grip, move over Date's header cell; the pointer is cancelled (the test dispatches `pointercancel` on the grip for the pressed pointer's id); the mouse is released over Date | no call |
+  | press Name's grip, move over Date's header cell; the application hides Name (`columnState` `{ hidden: ['name'] }`); the mouse is released over Date; then drag Date's grip to Code's header cell | once, `{ hidden: ['name'], order: ['name', 'date', 'code'] }`, on the second release |
+
+- Reason: a cancelled pointer is no drop (PRD-B11 (b)); a column the application removes mid-drag takes its grip and
+  the grip's pointer capture with it, and a drag left open would refuse every later one.
 - Layer: real browser (Chromium, Firefox, WebKit).
 - Traces: PRD-B11.
 
 **COL-18** A drop MUST be announced as a move of the chooser is (COL-12).
-- Example: drag Name's grip to Date's header cell; `columnState` becomes the emitted state: the status region holds
-  "Name moved to position 3 of 3", added once.
+- Examples (the test runs every row; `columnState` becomes the emitted state):
+
+  | Drag | Status region holds, added once |
+  |---|---|
+  | Name's grip to Date's header cell | "Name moved to position 3 of 3" |
+  | Date's grip to Name's header cell | "Date moved to position 1 of 3" |
 - Reason: the drop is announced like a button move (PRD-B11 (b), PRD-A4).
 - Layer: real browser (Chromium, Firefox, WebKit).
 - Traces: PRD-A4, PRD-B11.
@@ -4308,16 +4331,16 @@ COL-14 says.
   | Engine | Check |
   |---|---|
   | Chromium, Firefox, WebKit | the grip's computed `touch-action` is "none" |
-  | Chromium | a trusted touch drag of Name's grip to Date's header cell, through the Chrome DevTools Protocol, emits `{ hidden: [], order: ['code', 'date', 'name'] }` once |
+  | the bundled Chromium | a trusted touch drag of Name's grip to Date's header cell, through the Chrome DevTools Protocol, emits `{ hidden: [], order: ['code', 'date', 'name'] }` once |
 
   Stated limit: a trusted touch drag is not tested in Firefox and WebKit, because no test runner drives one there
   (Playwright's touchscreen is "limited to emulating tap gestures", FETCHED 2026-11-19); the pointer path they share
-  with the mouse is tested with the mouse (COL-14). The Chromium route through the Chrome DevTools Protocol is
-  INFERRED (its documentation page did not load, 2026-11-19); the build verifies it first, and if it cannot drive a
-  touch drag, the Chromium row joins the stated limit, which is then reported to the owner.
+  with the mouse is tested with the mouse (COL-14). The Chromium route through the Chrome DevTools Protocol drives
+  one: `Input.dispatchTouchEvent` gives trusted pointer events of type "touch", the grip's pointer capture holds, and
+  the release finds the element under it (MEASURED 2026-12-05, a probe page).
 - Reason: PRD-B11 (b) asks that a drag works with pointer and touch; without `touch-action: none` the browser would
   scroll the page instead.
-- Layer: real browser (Chromium, Firefox, WebKit; the drag row Chromium only, for the reason above).
+- Layer: real browser (Chromium, Firefox, WebKit; the drag row in the bundled Chromium only, for the reason above).
 - Traces: PRD-B11.
 
 ### Column width: separators and the chooser's buttons (milestone 5)

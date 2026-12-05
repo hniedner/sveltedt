@@ -1,6 +1,6 @@
 // What the column specs share: the page's window, the calls it recorded, the table's props a test sets, and the
 // chooser's controls (spec/table.md section 12), against site/columns.html
-import { expect, type Page } from "@playwright/test";
+import { expect, type Locator, type Page } from "@playwright/test";
 
 export type ColumnsWindow = Window & {
   __calls: {
@@ -63,4 +63,50 @@ export async function openChooser(page: Page) {
     box(page, "Name"),
     "could not check: the first box has no focus",
   ).toBeFocused();
+}
+
+// The header cell of a column, found by role and name as the chooser specs find the columns; the label starts the name
+// because the cell's controls (the sort button, "Filter Name") follow it
+export const headerOf = (page: Page, label: string) =>
+  page.getByRole("columnheader", { name: new RegExp(`^${label}`) });
+// A column's grip: the element `[data-sdt-grip]` within its header cell (Conventions, COL-13). It is hidden from
+// assistive technology, so it has no role or name to find it by
+export const gripOf = (page: Page, label: string) =>
+  headerOf(page, label).locator("[data-sdt-grip]");
+
+export type Point = { x: number; y: number };
+// The middle of an element's box, in page coordinates
+export async function centreOf(target: Locator): Promise<Point> {
+  const found = await target.boundingBox();
+  if (found === null)
+    throw new Error("could not check: the element has no box");
+  return { x: found.x + found.width / 2, y: found.y + found.height / 2 };
+}
+
+// A drag with the test runner's mouse (COL-14): a press on the grip's centre, moves in steps of at most 10 px, and a
+// release. `release` refuses a drag shorter than 40 px, so a row cannot pass on a path the statement does not state
+export async function beginDrag(page: Page, grip: Locator) {
+  let at = await centreOf(grip);
+  let travelled = 0;
+  await page.mouse.move(at.x, at.y);
+  await page.mouse.down();
+  return {
+    async moveTo(to: Point) {
+      const distance = Math.hypot(to.x - at.x, to.y - at.y);
+      const steps = Math.max(1, Math.ceil(distance / 10));
+      const from = at;
+      for (let step = 1; step <= steps; step += 1)
+        await page.mouse.move(
+          from.x + ((to.x - from.x) * step) / steps,
+          from.y + ((to.y - from.y) * step) / steps,
+        );
+      travelled += distance;
+      at = to;
+    },
+    async release() {
+      if (travelled < 40)
+        throw new Error(`could not check: the drag moved only ${travelled} px`);
+      await page.mouse.up();
+    },
+  };
 }

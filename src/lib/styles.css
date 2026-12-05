@@ -170,6 +170,35 @@
   border: 0 none;
 }
 
+/* A column's grip: a pointer target of 24 by 24 px (WCAG 2.5.8). Its mark, two columns of dots, is drawn by borders,
+   which forced colours keep where they drop a background image */
+/* @spec("COL-13") */
+.sdt-grip {
+  display: inline-block;
+  box-sizing: border-box;
+  inline-size: 24px;
+  block-size: 24px;
+  vertical-align: middle;
+  cursor: grab;
+}
+
+/* The grip takes touch drags for itself, so the page does not scroll instead */
+/* @spec("COL-19") */
+.sdt-grip {
+  touch-action: none;
+}
+
+/* @spec("COL-13") */
+.sdt-grip::before {
+  content: "";
+  display: block;
+  box-sizing: border-box;
+  inline-size: 8px;
+  block-size: 14px;
+  margin: 5px auto;
+  border-inline: 2px dotted currentColor;
+}
+
 /* @spec("PAGE-36") */
 .sdt-pager {
   box-sizing: border-box;
