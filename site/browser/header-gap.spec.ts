@@ -55,11 +55,13 @@ const measure = (cell: Locator): Promise<Measure> =>
     };
   });
 
-// The cell's height with every part's margin-inline-start set to 0, set as element style, which the page's policy allows
-const heightWithoutGaps = (cell: Locator) =>
+// The cell's height with every margin of every part of every header cell in its row set to 0, as element style, which
+// the page's policy allows: a row is as tall as its tallest cell, so the other cells' parts go too
+const heightWithoutMargins = (cell: Locator) =>
   cell.evaluate((th) => {
-    for (const child of th.children)
-      (child as HTMLElement).style.marginInlineStart = "0";
+    for (const part of th.parentElement?.querySelectorAll(":scope > th > *") ??
+      [])
+      (part as HTMLElement).style.margin = "0";
     return th.getBoundingClientRect().height;
   });
 
@@ -111,7 +113,7 @@ const rows = [
 test.describe("THEME-58, the parts of a header cell stand 0.375em apart, and the gap makes the cell no taller", () => {
   for (const dir of ["ltr", "rtl"] as const)
     for (const row of rows)
-      test(`${dir}, ${row.cell}: ${row.parts}, each 0.375em after the one before, the first at the content edge`, async ({
+      test(`${dir}, ${row.cell}: ${row.parts}, each 0.375em after the one before, the first at the content edge, the cell no taller`, async ({
         page,
       }) => {
         const cell = await row.open(page);
@@ -139,7 +141,7 @@ test.describe("THEME-58, the parts of a header cell stand 0.375em apart, and the
           ).toBeLessThanOrEqual(0.5),
         );
         expect(
-          Math.abs(height - (await heightWithoutGaps(cell))),
+          Math.abs(height - (await heightWithoutMargins(cell))),
           "the gap makes the cell taller",
         ).toBeLessThanOrEqual(0.5);
       });

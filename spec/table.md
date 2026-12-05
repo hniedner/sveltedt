@@ -5434,8 +5434,9 @@ MUST NOT make the header cell taller.
 - Examples (the test runs every row in each writing direction, `dir="rtl"` on the page's `html` element for the second;
   a part is a rendered element child of the header cell or its label's text, the closed filter dialog not one; the
   distance is the inline one between the border boxes of two neighbouring parts, 0.375 times the later part's computed
-  `font-size`, within 0.5 px; "no taller": the header cell's height equals its height with every part's
-  `margin-inline-start` set to 0, within 0.5 px):
+  `font-size`, within 0.5 px; "no taller": the header cell's height equals its height with every margin of every part
+  of every header cell in its row set to 0, within 0.5 px; a part is the cell's child, so a wrapper around them fails
+  the count of parts):
 
   | Header cell | Parts, in order | Distances |
   |---|---|---|
