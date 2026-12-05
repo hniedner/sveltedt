@@ -11,7 +11,8 @@
   // whether the table is mounted through window.__table.set; every set gives the rows new ids (a generation prefix, as
   // a refetch would). ?status= mounts in that status (an unknown one is the invalid-input alert) and ?busy with busy;
   // ?long puts 2000 px above and below a box of fixed height and leaves the table unmounted until a test sets mounted;
-  // ?panels fills the panels snippet with a block holding the button "Apply search" (EXP-05)
+  // ?panels fills the panels snippet with a block holding the button "Apply search" (EXP-05); ?cellBorders sets
+  // cellBorders (THEME-36)
   interface Item {
     id: string;
     name: string;
@@ -82,6 +83,7 @@
       heading={params.has("heading") ? heading : undefined}
       {actions}
       panels={params.has("panels") ? panel : undefined}
+      cellBorders={params.has("cellBorders")}
     />
   {/if}
 {/snippet}

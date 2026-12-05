@@ -333,3 +333,106 @@ test.describe("VIEW-05, the list page passes striped and hover from its URL", ()
       expect(await variantsOf(page, url)).toEqual(shows);
     });
 });
+
+// Each edge two of the header cells and the cells of r1 to r3 share, as "row.column side", with the wider of the two
+// sides that draw a border (a style but none or hidden, a width above 0): its width in px and its colour; null where
+// neither does. The table page's three columns; the inline end is the right side, or the left under rtl
+async function sharedEdges(page: Page) {
+  return page.getByRole("table").evaluate((table) => {
+    const rows = [
+      ...table.querySelectorAll(":scope > thead > tr"),
+      ...[...table.querySelectorAll(":scope > tbody > tr")].slice(0, 3),
+    ];
+    const grid = rows.map((tr) => [...tr.children]);
+    const [end, start] =
+      getComputedStyle(table).direction === "rtl"
+        ? ["left", "right"]
+        : ["right", "left"];
+    const side = (cell: Element, name: string) => {
+      const style = getComputedStyle(cell);
+      return {
+        width: parseFloat(style.getPropertyValue(`border-${name}-width`)),
+        colour: style.getPropertyValue(`border-${name}-color`),
+        drawn: !["none", "hidden"].includes(
+          style.getPropertyValue(`border-${name}-style`),
+        ),
+      };
+    };
+    const edge = (a: Element, aSide: string, b: Element, bSide: string) => {
+      const sides = [side(a, aSide), side(b, bSide)].filter(
+        (s) => s.drawn && s.width > 0,
+      );
+      const widest = sides.toSorted((x, y) => y.width - x.width)[0];
+      return widest ? { width: widest.width, colour: widest.colour } : null;
+    };
+    const edges: Record<string, { width: number; colour: string } | null> = {};
+    grid.forEach((cells, row) =>
+      cells.forEach((cell, column) => {
+        const next = cells[column + 1];
+        if (next)
+          edges[`${row}.${column} inline-end`] = edge(cell, end, next, start);
+        const below = grid[row + 1]?.[column];
+        if (below)
+          edges[`${row}.${column} block-end`] = edge(
+            cell,
+            "bottom",
+            below,
+            "top",
+          );
+      }),
+    );
+    return {
+      names: rows.map((tr) => tr.children[0]?.textContent?.trim()),
+      edges,
+    };
+  });
+}
+const between = <T>(edges: Record<string, T>) =>
+  Object.entries(edges).filter(([name]) => name.endsWith("inline-end"));
+
+// @spec("THEME-36")
+test.describe("THEME-36", () => {
+  for (const dir of ["ltr", "rtl"] as const)
+    test(`${dir}, cellBorders: each edge two cells share has a border of at least 1 px in a visible colour`, async ({
+      page,
+    }) => {
+      await open(page, "/table.html?cellBorders");
+      await page.evaluate((d) => (document.documentElement.dir = d), dir);
+      expect(
+        await page
+          .getByRole("table")
+          .evaluate((table) => getComputedStyle(table).direction),
+      ).toBe(dir);
+      const { names, edges } = await sharedEdges(page);
+      expect(names).toEqual(["Name", "Beta", "Gamma", "Item 03"]);
+      // Three columns over the header and r1 to r3: 4 rows of 2 edges between columns, 3 rows of 3 between rows
+      expect(Object.keys(edges)).toHaveLength(17);
+      for (const [name, found] of Object.entries(edges)) {
+        expect(found, name).not.toBeNull();
+        expect(found?.width, name).toBeGreaterThanOrEqual(1);
+        expect(channels(found?.colour ?? "")[3], name).toBeGreaterThan(0);
+      }
+    });
+  test("cellBorders: the edges between columns take --sdt-border", async ({
+    page,
+  }) => {
+    await open(page, "/table.html?cellBorders");
+    await page
+      .getByRole("table")
+      .evaluate((table: HTMLElement) =>
+        table.style.setProperty("--sdt-border", "rgb(200, 0, 0)"),
+      );
+    const { edges } = await sharedEdges(page);
+    expect(between(edges).map(([, found]) => found?.colour)).toEqual(
+      Array(8).fill("rgb(200, 0, 0)"),
+    );
+  });
+  test("without cellBorders: the edges between columns have none", async ({
+    page,
+  }) => {
+    await open(page, "/table.html");
+    const { edges } = await sharedEdges(page);
+    expect(between(edges)).toHaveLength(8);
+    for (const [name, found] of between(edges)) expect(found, name).toBeNull();
+  });
+});
