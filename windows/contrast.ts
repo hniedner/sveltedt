@@ -61,6 +61,20 @@ async function open(page: Page, address: string, loading = 0): Promise<void> {
 const shot = (page: Page, clip: Clip) =>
   page.screenshot({ clip, animations: "disabled", caret: "hide" });
 
+// Two shots must look alike (`alike`) or differ; when they do not, both go into the report, since a Windows run is the
+// only place they can be seen. Soft: one run reports every row that fails, not only the first
+async function expectShots(
+  alike: boolean,
+  [a, b]: [string, Buffer][],
+  message: string,
+): Promise<void> {
+  const same = a[1].equals(b[1]);
+  if (same !== alike)
+    for (const [name, body] of [a, b])
+      await test.info().attach(name, { body, contentType: "image/png" });
+  expect.soft(same, message).toBe(alike);
+}
+
 // The element's box, grown by `grow` CSS px on each side and kept inside the viewport
 async function clipOf(
   page: Page,
@@ -103,13 +117,19 @@ const scrolls = (page: Page) =>
 
 // "drawn": the element's box differs from the same box with the element hidden. A handle, not a locator: a hidden
 // element leaves the accessibility tree a role locator reads.
-async function drawn(page: Page, element: ElementHandle): Promise<boolean> {
+async function drawn(
+  page: Page,
+  element: ElementHandle,
+): Promise<[string, Buffer][]> {
   const clip = await clipOf(page, element);
   const shown = await shot(page, clip);
   await style(element, { visibility: "hidden" });
   const hidden = await shot(page, clip);
   await style(element, { visibility: null });
-  return !shown.equals(hidden);
+  return [
+    ["shown", shown],
+    ["hidden", hidden],
+  ];
 }
 
 // The planted break of a drawn row: no text, border, background or outline, and a mark drawn by box-shadow only
@@ -135,12 +155,13 @@ async function expectDrawn(found: Locator, name: string): Promise<void> {
   await element.evaluate((el) => {
     for (const animation of el.getAnimations()) animation.finish();
   });
-  expect(await drawn(page, element), `${name} is not drawn`).toBe(true);
+  await expectShots(false, await drawn(page, element), `${name} is not drawn`);
   await style(element, SHADOW_ONLY);
-  expect(
+  await expectShots(
+    true,
     await drawn(page, element),
     `${name}: the planted break (a mark drawn by box-shadow only) is still drawn, so the check cannot fail`,
-  ).toBe(false);
+  );
   await style(
     element,
     Object.fromEntries(Object.keys(SHADOW_ONLY).map((k) => [k, null])),
@@ -154,8 +175,10 @@ const describe = (page: Page) =>
     if (!el || el === document.body) return null;
     const label =
       el.getAttribute("aria-label") ??
-      (el instanceof HTMLInputElement
-        ? (el.labels?.[0]?.textContent ?? el.type)
+      (el instanceof HTMLInputElement || el instanceof HTMLSelectElement
+        ? // a label around the control also holds the control's own text (a select's options)
+          (el.labels?.[0]?.textContent?.replace(el.textContent ?? "", "") ??
+          el.type)
         : el.textContent);
     const text = (label ?? "").trim().replace(/\s+/g, " ");
     return `${el.getAttribute("role") ?? el.tagName.toLowerCase()} ${text}`;
@@ -193,14 +216,22 @@ async function expectFocusShown(page: Page, name: string): Promise<void> {
   expect(await scrolls(page), `${name}: a shot scrolled the page`).toEqual(
     before,
   );
-  expect(
-    focused.equals(unfocused),
+  await expectShots(
+    false,
+    [
+      ["focused", focused],
+      ["unfocused", unfocused],
+    ],
     `${name}: focused and unfocused look the same`,
-  ).toBe(false);
-  expect(
-    brokenFocused.equals(brokenUnfocused),
+  );
+  await expectShots(
+    true,
+    [
+      ["focused with the break", brokenFocused],
+      ["unfocused with the break", brokenUnfocused],
+    ],
     `${name}: the planted break (a focus ring drawn by box-shadow only) still differs, so the check cannot fail`,
-  ).toBe(true);
+  );
   await element.evaluate((el) =>
     (el as HTMLElement).focus({ preventScroll: true }),
   );
@@ -248,10 +279,12 @@ const links = (name: (n: string) => string, count: number) =>
   );
 
 // The pages, their Tab stops in order. A new control on one of them is a new row here.
+// `ready` names the button the page must show before the first Tab.
 const PAGES: {
   address: string;
   width?: number;
   loading?: number;
+  ready?: string;
   stops: string[];
 }[] = [
   {
@@ -303,11 +336,33 @@ const PAGES: {
   {
     address: "/slow.html",
     loading: 6000,
+    ready: "Cancel",
     stops: ["a All orders", "button Export", "button Cancel"],
   },
   {
     address: "/slow.html?status=stopped",
+    ready: "Try again",
     stops: ["a All orders", "button Export", "button Try again"],
+  },
+  {
+    address: "/local.html",
+    stops: [
+      "input Search",
+      "button Reset table",
+      "button Name",
+      "button Filter Name",
+      "input Filter Name text",
+      "button Region",
+      "button Filter Region",
+      ...["North", "South", "East", "West", "(empty)"].map((n) => `input ${n}`),
+      "button Amount",
+      "select rows per page",
+      "button First page",
+      "button Previous page",
+      ...[1, 2, 3].map((n) => `button Page ${n}`),
+      "button Next page",
+      "button Last page",
+    ],
   },
   {
     address: "/table.html?cols=30",
@@ -342,20 +397,32 @@ test.describe("A11Y-11 under the contrast theme", () => {
       shots.push(await shot(page, { x, y, width: 40, height: 40 }));
     }
     const [red, blue, redKept, blueKept] = shots as Buffer[];
-    expect(
-      redKept.equals(blueKept),
+    await expectShots(
+      false,
+      [
+        ["red kept", redKept],
+        ["blue kept", blueKept],
+      ],
       "could not check: two different author backgrounds with forced-color-adjust none look the same",
-    ).toBe(false);
-    expect(
-      red.equals(blue),
+    );
+    await expectShots(
+      true,
+      [
+        ["red", red],
+        ["blue", blue],
+      ],
       "the screenshot shows author backgrounds, not the theme's",
-    ).toBe(true);
+    );
   });
 
-  for (const { address, width, loading, stops } of PAGES)
+  for (const { address, width, loading, ready, stops } of PAGES)
     test(`every Tab stop of ${address} shows its focus`, async ({ page }) => {
       if (width) await page.setViewportSize({ width, height: 720 });
       await open(page, address, loading);
+      if (ready)
+        await expect(
+          page.getByRole("button", { name: ready, exact: true }),
+        ).toBeVisible();
       expect(await tabThrough(page)).toEqual(stops);
     });
 
@@ -375,14 +442,23 @@ test.describe("A11Y-11 under the contrast theme", () => {
     const mark = header.locator("span[aria-hidden]").first();
     await set("asc");
     await expect(mark).toBeVisible();
+    await expect(
+      header.locator("span[aria-hidden]").nth(1),
+      "could not check: Name's mark is not rank 2",
+    ).toHaveText("2");
     const clip = await clipOf(page, header);
     const asc = await shot(page, clip);
     const ascText = await mark.textContent();
     await set("desc");
     await expect(mark).not.toHaveText(ascText ?? "");
     const desc = await shot(page, clip);
-    expect(asc.equals(desc), "ascending and descending look the same").toBe(
+    await expectShots(
       false,
+      [
+        ["ascending", asc],
+        ["descending", desc],
+      ],
+      "ascending and descending look the same",
     );
     // The planted break: the direction drawn by a box-shadow above or below an empty mark
     const handle = await mark.elementHandle();
@@ -400,10 +476,14 @@ test.describe("A11Y-11 under the contrast theme", () => {
     };
     const brokenAsc = await marked("asc", "-3px");
     const brokenDesc = await marked("desc", "3px");
-    expect(
-      brokenAsc.equals(brokenDesc),
+    await expectShots(
+      true,
+      [
+        ["ascending with the break", brokenAsc],
+        ["descending with the break", brokenDesc],
+      ],
       "the planted break (a direction drawn by box-shadow only) still differs, so the check cannot fail",
-    ).toBe(true);
+    );
   });
 
   test("loading: the progress indicator, Still loading and Cancel are drawn", async ({

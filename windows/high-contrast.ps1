@@ -1,12 +1,12 @@
 # Turns Windows' contrast theme on for the contrast job's own session (PRD-A8, decision 012), through the HighContrast
-# setting's API: SystemParametersInfo(SPI_SETHIGHCONTRAST) with SPIF_UPDATEINIFILE (writes the registry key
-# HKCU\Control Panel\Accessibility\HighContrast) and SPIF_SENDCHANGE (tells running windows). The structure read by
+# setting's API: SystemParametersInfo(SPI_SETHIGHCONTRAST) with SPIF_UPDATEINIFILE (writes the registry key HKCU\Control
+# Panel\Accessibility\HighContrast) and SPIF_SENDCHANGE (tells running windows). The structure read by
 # SPI_GETHIGHCONTRAST goes back with only HCF_HIGHCONTRASTON added, since every member must be given (Microsoft Learn,
 # HIGHCONTRASTW). A failed call throws. SPI_GETHIGHCONTRAST may only report the flag just written, so the script then
 # waits, on a condition and at most 30 s, until one of six system colours has changed, which shows the theme applied
-# (any of six, not Window alone: a light scheme may keep a white Window). It logs the scheme Windows chose and writes
-# the theme's Window and WindowText colours to theme-colors.json for the tests' guard. The theme ends with the job's
-# virtual machine.
+# (any of six, not Window alone: a light scheme may keep a white Window), and then until all six have held for 1 s. It
+# logs the scheme Windows chose and writes the theme's Window and WindowText colours to theme-colors.json for the tests'
+# guard. The theme ends with the job's virtual machine.
 $ErrorActionPreference = 'Stop'
 Add-Type -TypeDefinition @'
 using System;
@@ -66,6 +66,16 @@ while ([Contrast]::Snapshot() -eq $colours) {
   Start-Sleep -Milliseconds 250
 }
 Write-Output "A system colour changed after $([int]$clock.Elapsed.TotalMilliseconds) ms"
+# The theme's colours may arrive in more than one step (INFERRED, not measured): they are read once all six held 1 s
+$stable = [Diagnostics.Stopwatch]::StartNew()
+$last = [Contrast]::Snapshot()
+while ($stable.Elapsed.TotalSeconds -lt 1) {
+  if ($clock.Elapsed.TotalSeconds -gt 30) { throw "The system colours did not settle 30 s after the call: $last" }
+  Start-Sleep -Milliseconds 250
+  $now = [Contrast]::Snapshot()
+  if ($now -ne $last) { $last = $now; $stable.Restart() }
+}
+Write-Output "The system colours held for 1 s after $([int]$clock.Elapsed.TotalMilliseconds) ms"
 Write-Output "After: $([Contrast]::Describe())"
 Write-Output "After: $([Contrast]::Snapshot())"
 # COLOR_WINDOW 5, COLOR_WINDOWTEXT 8
