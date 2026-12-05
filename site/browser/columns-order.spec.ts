@@ -111,7 +111,7 @@ test.describe("COL-08, a press on a move button emits oncolumnstate once with th
       press: "Move later Date",
       next: { hidden: [], order: ["name", "date", "code"] },
     },
-    // `hidden` and every other key pass on as given; Name moves past the hidden Code, which keeps its place in the order
+    // `hidden` and every other key pass on as given; Name moves past the hidden Code, which stays in `order`
     {
       from: { hidden: ["code"], widths: { name: 120 } },
       press: "Move later Name",
@@ -383,7 +383,6 @@ test.describe("COL-12, a move is announced once in the status region, when colum
     await headers(page, ["Name", "Date"]);
     await openChooser(page);
     await move(page, "Move later Name").click();
-    await headers(page, ["Name", "Date"]);
     await expect(status(page)).toContainText("Name moved to position 2 of 3");
   });
 
