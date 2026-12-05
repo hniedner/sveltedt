@@ -16,8 +16,8 @@ const isSortEntry = (entry: unknown): boolean =>
 // No type guard on purpose: Array.isArray would widen a readonly array to any[]
 const isList = (value: unknown): boolean => Array.isArray(value);
 
-// The code of the first fault, in the order of RND-05's table, SORT-15's, FILT-32's and then THEME-31's, or null when the
-// input is valid
+// The code of the first fault, in the order of RND-05's table, SORT-15's, FILT-32's, COL-25's and then THEME-31's, or
+// null when the input is valid
 export function validateTable<Row>(
   input: Pick<
     DataTableProps<Row>,
@@ -38,6 +38,7 @@ export function validateTable<Row>(
     | "maxLength"
     | "rowClass"
     | "cellClass"
+    | "columnState"
   > & { emptyOption: string },
 ): TableFault | null {
   const { rows, columns, getRowId, caption, regionLabel, status } = input;
@@ -95,7 +96,32 @@ const propFault = <Row>(
   sortFault(input.columns, input.sort, input.onsort) ??
   filterFault(input) ??
   searchFault(input) ??
+  columnStateFault(input.columns, input.columnState) ??
   classFault(input);
+
+// COL-25: the column state given and not an object, `hidden` not a list or naming every given column, `order` given
+// and not a list, `widths` given and not an object. Null is no state, no order and no widths; an id that names no
+// column, or one named twice, is no fault
+function columnStateFault<Row>(
+  columns: Parameters<typeof validateTable<Row>>[0]["columns"],
+  columnState: unknown,
+): TableFault | null {
+  if (!given(columnState)) return null;
+  const state = isObject(columnState) ? columnState : {};
+  const { hidden, order, widths } = state;
+  return firstFault<TableFault>([
+    ["columnStateInvalid", () => !isObject(columnState) || !isList(hidden)],
+    [
+      "columnStateInvalid",
+      () =>
+        columns.every((column) =>
+          (hidden as readonly unknown[]).includes(column.id),
+        ),
+    ],
+    ["columnStateInvalid", () => given(order) && !isList(order)],
+    ["columnStateInvalid", () => given(widths) && !isObject(widths)],
+  ]);
+}
 
 const ALIGNS: readonly unknown[] = ["start", "center", "end"];
 // A setting given as undefined or null counts as not given (section 17 of the spec)

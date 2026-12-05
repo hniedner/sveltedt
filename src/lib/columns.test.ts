@@ -1,5 +1,6 @@
 import { render, screen, within } from "@testing-library/svelte";
 import { describe, expect, it, vi } from "vitest";
+import { useConsoleErrors } from "../../test/console-spy.ts";
 import DataTable from "./DataTable.svelte";
 import type {
   DataTableColumn,
@@ -89,5 +90,83 @@ describe("COL-01", () => {
     mount({ ...props, columnState: { hidden: ["code"] } });
     expect(cellsOf(0)).toHaveLength(1);
     expect(screen.getAllByRole("cell")[0]?.getAttribute("colspan")).toBe("2");
+  });
+});
+
+// Invalid input in tests the types do not allow
+const cast = (value: unknown): never => value as never;
+const errors = useConsoleErrors();
+const LINE = "SvelteDT: columnStateInvalid: The column state is not valid.";
+
+// @spec("COL-25")
+describe("COL-25", () => {
+  it.each<[string, unknown]>([
+    ["hidden null", { hidden: null }],
+    ["hidden a text", { hidden: "code" }],
+    ["hidden an object", { hidden: {} }],
+    ["hidden left out", {}],
+    ["hidden naming every given column", { hidden: ["date", "name", "code"] }],
+    ["columnState a text", "x"],
+    ["columnState a list", []],
+    ["columnState a number", 5],
+    ["order a text", { hidden: [], order: "x" }],
+    ["widths a list", { hidden: [], widths: [] }],
+    ["widths a number", { hidden: [], widths: 5 }],
+  ])(
+    "%s shows only the fixed alert, no table, and logs the code",
+    (_, columnState) => {
+      const { container } = mount({ columnState: cast(columnState) });
+      expect(
+        screen.getAllByRole("alert").map((alert) => alert.textContent),
+      ).toEqual(["This table cannot be shown."]);
+      expect(container.querySelector("table")).toBeNull();
+      expect(errors()).toEqual([LINE]);
+    },
+  );
+
+  // An id that names no column, a column named twice, and null for the state or its widths are no fault
+  it.each<[string, unknown]>([
+    ["columnState null", null],
+    ["an unknown id", { hidden: ["gone"] }],
+    ["a column named twice", { hidden: ["code", "code"] }],
+    ["order null", { hidden: [], order: null }],
+    ["widths null", { hidden: [], widths: null }],
+    ["order and widths given", { hidden: [], order: [], widths: {} }],
+  ])("%s is no fault", (_, columnState) => {
+    mount({ columnState: cast(columnState) });
+    expect(screen.queryByRole("alert")).toBeNull();
+    expect(screen.getByRole("table")).toBeTruthy();
+    expect(errors()).toEqual([]);
+  });
+
+  // The faults of RND-05, SORT-15 and FILT-32 come first; the class faults of THEME-31 after (THEME-55)
+  it.each<[string, Props, string]>([
+    [
+      "a sort fault",
+      { sort: [{ id: "gone", direction: "asc" }] },
+      "SvelteDT: sortColumnUnknown: The sort names an unknown column.",
+    ],
+    [
+      "a filter fault",
+      { filters: cast("x") },
+      "SvelteDT: filterStateInvalid: An applied filter is not valid.",
+    ],
+    [
+      "a column class of 5",
+      { columns: [{ ...column("name", "Name"), class: cast(5) }] },
+      LINE,
+    ],
+  ])("with %s the line names the first fault", (_, props, line) => {
+    mount({ ...props, columnState: cast({ hidden: "code" }) });
+    expect(errors()).toEqual([line]);
+  });
+
+  // "Reset table" stays beside the alert: the way back from a stored state the table cannot show (FILT-30)
+  it("keeps Reset table", () => {
+    mount({ columnState: cast("x"), onreset: () => {} });
+    expect(screen.getByRole("alert").textContent).toBe(
+      "This table cannot be shown.",
+    );
+    expect(screen.getByRole("button", { name: "Reset table" })).toBeTruthy();
   });
 });

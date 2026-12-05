@@ -106,6 +106,7 @@ The data table. Its props are {@link DataTableProps}.
       maxLength,
       rowClass,
       cellClass,
+      columnState,
       emptyOption: words.emptyOption,
     }),
   );
