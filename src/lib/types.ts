@@ -342,6 +342,11 @@ export interface DataTableProps<Row> {
    */
   hover?: boolean | null;
   /**
+   * Every header and body cell has a border, in `--sdt-border`, on each side it shares with another cell; default
+   * false. Null or undefined is the default; any value but a boolean shows the invalid-input alert.
+   */
+  cellBorders?: boolean | null;
+  /**
    * The application's column state: the columns it hides. Null or absent: every column shows. The table shows the
    * state it is given and never changes it itself.
    */

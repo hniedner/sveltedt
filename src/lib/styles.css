@@ -156,6 +156,15 @@
   }
 }
 
+/* The edges between columns (THEME-36); those between rows are the divider and the header's rule. After the cell
+   reset, which it ties with; the rows are the table's own children, as the reset reaches them */
+/* @spec("THEME-36") */
+:where(.sdt-cell-borders > :where(thead, tbody) > tr)
+  > :where(.sdt-th, .sdt-cell):not(:last-child) {
+  border-inline-end: 1px solid
+    var(--sdt-border, color-mix(in srgb, CanvasText 15%, Canvas));
+}
+
 /* @spec("THEME-59") */
 .sdt-th,
 :where(.sdt-table > tbody > tr:last-child) > .sdt-cell {
