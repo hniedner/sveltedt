@@ -11,9 +11,9 @@ strictDepBuilds: true
 # Equal to Dependabot's shortest npm cooldown (semver-patch-days: 3), kept equal by hand. A younger security fix is listed under
 # minimumReleaseAgeExclude with its GHSA id on the same line.
 minimumReleaseAge: 4320
-# Temporary, for GHSA-g3hv-75wg-m249, GHSA-cf2h-pxjq-68xw and GHSA-c859-jr93-m5j4 (minimatch) and four qs advisories:
-# @stryker-mutator/core 10.1.1 pins minimatch ~10.2.4, and its typed-rest-client pins qs 6.15.1. Decision 001,
-# Overrides, says when each goes.
+# Temporary, for GHSA-g3hv-75wg-m249, GHSA-cf2h-pxjq-68xw, GHSA-c859-jr93-m5j4 and GHSA-3924-r96c-gp9w (minimatch)
+# and four qs advisories: @stryker-mutator/core 10.1.1 pins minimatch ~10.2.4, and its typed-rest-client pins qs
+# 6.15.1. Decision 001, Overrides, says when each goes.
 overrides:
-  "@stryker-mutator/core>minimatch": 11.0.8
+  "@stryker-mutator/core>minimatch": 11.0.10
   "typed-rest-client>qs": 6.16.1
