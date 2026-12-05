@@ -440,6 +440,13 @@ A newer answer is on its way while the rows shown stay; default false.
 
 The table's caption, which names it.
 
+##### cellBorders?
+
+> `optional` **cellBorders?**: `boolean` \| `null`
+
+Every header and body cell has a border, in `--sdt-border`, on each side it shares with another cell; default
+false. Null or undefined is the default; any value but a boolean shows the invalid-input alert.
+
 ##### cellClass?
 
 > `optional` **cellClass?**: ((`context`) => `string` \| `null` \| `undefined`) \| `null`

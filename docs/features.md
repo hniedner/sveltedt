@@ -184,7 +184,9 @@ is in [What SvelteDT does not do yet](not-yet.md). SvelteDT holds:
   on each page, and `hover` a surface on the data row under the pointer where the device can hover; each surface and
   the rows' text read a token, with system-colour fallbacks whose body text keeps a contrast of 4.5 (proved in
   Chromium, Firefox and WebKit); `false` turns one off, and a value that is not a boolean gets the alert
-  ([styling guide](styling.md)). Limit: a row class's background replaces both on its row.
+  ([styling guide](styling.md)). Limit: a row class's background replaces both on its row;
+- cell borders, off by default: `cellBorders` draws a border on each side a header or body cell shares with another
+  cell, in the divider's token (proved in Chromium, Firefox and WebKit); a value that is not a boolean gets the alert.
 
 What it does not do yet: [What SvelteDT does not do yet](not-yet.md).
 
