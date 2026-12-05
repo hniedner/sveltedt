@@ -398,6 +398,11 @@ test.describe("THEME-36", () => {
     }) => {
       await open(page, "/table.html?cellBorders");
       await page.evaluate((d) => (document.documentElement.dir = d), dir);
+      expect(
+        await page
+          .getByRole("table")
+          .evaluate((table) => getComputedStyle(table).direction),
+      ).toBe(dir);
       const { names, edges } = await sharedEdges(page);
       expect(names).toEqual(["Name", "Beta", "Gamma", "Item 03"]);
       // Three columns over the header and r1 to r3: 4 rows of 2 edges between columns, 3 rows of 3 between rows
