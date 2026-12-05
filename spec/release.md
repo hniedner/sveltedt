@@ -318,6 +318,7 @@ install MUST name an exact version.
   | a tracked `package.yaml` | finding (a manifest the scan does not read) |
   | a script `gate` in `site/package.json`, a package of the workspace | finding (SUP-05 reads the root's scripts only) |
   | a script `gate` in a tracked `tools/package.json`, which `cd tools && pnpm gate` would run | finding |
+  | the same `tools/package.json` starting with a byte-order mark | finding (pnpm drops the mark and runs the script) |
 
   The allow-list is the settings' `allowBuilds`, a block mapping (or `{}`, or missing); each allowed entry carries its
   reason in a comment holding a letter after its value on the same line, or on the line directly above it.
@@ -331,7 +332,8 @@ install MUST name an exact version.
   `install`, `postinstall`, `preprepare`, `prepare`, `postprepare`): pnpm runs them on every install, whatever the
   allow-list says. Every other tracked `package.json` (a `packages` entry, a literal folder holding one, or any other)
   holds no script at all: SUP-05 reads the root's scripts only, and a `cd` or a `working-directory` into its folder
-  would run them unread. A missing or unreadable settings file, or one with a YAML directive (`%YAML`,
+  would run them unread; one the scan cannot read is a finding, because pnpm reads more than JSON does (a
+  byte-order mark first). A missing or unreadable settings file, or one with a YAML directive (`%YAML`,
   `%TAG`; so is every file this part's scans read), is "could not check". Stated limits: the user's and the runner's
   global settings, a manifest's `pnpm` field (pnpm 12 does not read it), and whether a reason says why.
 - Reason: an install script runs with the developer's and the runner's rights before any test or review.

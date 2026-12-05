@@ -209,9 +209,9 @@ export function projectProblems(
     found.push(
       ...(f === root && !dir
         ? hookProblems(m)
-        : record(files.get(f))
-          ? []
-          : ["the manifest cannot be read"]
+        : files.has(f)
+          ? [] // strayScripts reads every tracked manifest but the root's
+          : ["the manifest is missing"]
       ).map((msg): [string, string] => [f, msg]),
     );
   return found;
@@ -226,17 +226,22 @@ export function strayScripts(
   const found: [string, string, string][] = [];
   for (const [f, text] of files) {
     if (f === "package.json" || !MANIFEST.test(f)) continue;
-    const scripts = record(text)?.scripts;
+    // pnpm reads more than JSON.parse does (a byte-order mark first), so a manifest the scan cannot read fails closed
+    const m = record(text);
+    const scripts = m?.scripts;
     if (
-      scripts === undefined ||
-      (isRecord(scripts) && !Object.keys(scripts).length)
+      m &&
+      (scripts === undefined ||
+        (isRecord(scripts) && !Object.keys(scripts).length))
     )
       continue;
     const own = PROJECTS.some(([, dir]) => dir && f.startsWith(dir));
     found.push([
       own ? "SUP-10" : "SUP-06",
       f,
-      "scripts, which a pnpm <script> in this folder would run unread",
+      m
+        ? "scripts, which a pnpm <script> in this folder would run unread"
+        : "the manifest cannot be read, and pnpm may run scripts in it",
     ]);
   }
   return found;
@@ -405,6 +410,14 @@ export const SUP06: [string, boolean, Record<string, string>][] = [
       "tools/package.json": JSON.stringify({
         scripts: { gate: "pnpm add left-pad" },
       }),
+    },
+  ],
+  [
+    "the same tools/package.json starting with a byte-order mark",
+    true,
+    {
+      "tools/package.json":
+        "\uFEFF" + JSON.stringify({ scripts: { gate: "pnpm add left-pad" } }),
     },
   ],
 ];

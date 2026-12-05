@@ -382,6 +382,7 @@ const SUP06: [label: string, found: boolean][] = [
     "a script gate in a tracked tools/package.json, which cd tools && pnpm gate would run",
     true,
   ],
+  ["the same tools/package.json starting with a byte-order mark", true],
 ];
 test("SUP-06: the row table holds the statement's rows and results", () => {
   assert.deepEqual(
