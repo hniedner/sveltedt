@@ -209,6 +209,20 @@ describe("THEME-50", () => {
     expect(withClass("sdt-field")).toEqual([screen.getByRole("searchbox")]);
   });
 
+  it("puts sdt-search on the global search's element only, not on a text filter's in its dialog", async () => {
+    const table = render(DataTable<Item>, { ...base, ...controls });
+    for (const dialog of table.container.querySelectorAll("[popover]"))
+      dialog.dispatchEvent(
+        Object.assign(new Event("beforetoggle"), { newState: "open" }),
+      );
+    await tick();
+    // The open dialogs hold the text filter's field and the find field, each a search field of its own
+    expect(document.querySelectorAll('input[type="search"]')).toHaveLength(3);
+    expect(withClass("sdt-search")).toEqual([
+      screen.getByRole("searchbox", { name: "Search" }).parentElement,
+    ]);
+  });
+
   // The filter dialogs are the elements with the role dialog, each named for its column; a closed popover is hidden
   const filterDialogs = () => screen.getAllByRole("dialog", { hidden: true });
   const labelsInDialogs = () =>

@@ -61,18 +61,20 @@ Inside that layer the stylesheet loses to Tailwind's utilities and to any unlaye
 
 Set a token on any ancestor of the table and the pager (or on `:root`) to change what it paints.
 
-| Token                     | Paints                                                                                                           | Fallback     |
-| ------------------------- | ---------------------------------------------------------------------------------------------------------------- | ------------ |
-| `--sdt-border`            | the divider between two data rows                                                                                | `GrayText`   |
-| `--sdt-progress`          | the progress indicator's bar                                                                                     | `CanvasText` |
-| `--sdt-control-border`    | the border of the buttons and fields of the table and the pager (not the sort buttons), and of the filter dialog | `CanvasText` |
-| `--sdt-control-disabled`  | the text and border of the pager's step buttons that cannot move                                                 | `GrayText`   |
-| `--sdt-dialog-background` | the filter dialog's background                                                                                   | `Canvas`     |
-| `--sdt-dialog-text`       | the filter dialog's text                                                                                         | `CanvasText` |
+| Token                     | Paints                                                                                                                                                                                                                    | Fallback                                     |
+| ------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------- |
+| `--sdt-border`            | the divider between two data rows                                                                                                                                                                                         | `color-mix(in srgb, CanvasText 15%, Canvas)` |
+| `--sdt-header-border`     | the rule below the header cells and below the last body row                                                                                                                                                               | `color-mix(in srgb, CanvasText 30%, Canvas)` |
+| `--sdt-progress`          | the progress indicator's bar                                                                                                                                                                                              | `CanvasText`                                 |
+| `--sdt-control-border`    | the border of the buttons and fields of the table and the pager (not the sort buttons, and of the pager's buttons only the current page's and the one under the pointer), of the filter dialog, and a column's drag marks | `color-mix(in srgb, CanvasText 55%, Canvas)` |
+| `--sdt-control-disabled`  | the text of the pager's step buttons that cannot move, and the text and border of the column chooser's move buttons that cannot move                                                                                      | `GrayText`                                   |
+| `--sdt-button-background` | the surface of the table's buttons in its root (the line above the region, and "Try again") and of the pager's current page                                                                                               | `color-mix(in srgb, CanvasText 5%, Canvas)`  |
+| `--sdt-dialog-background` | the filter dialog's background                                                                                                                                                                                            | `Canvas`                                     |
+| `--sdt-dialog-text`       | the filter dialog's text                                                                                                                                                                                                  | `CanvasText`                                 |
 
-Each fallback is a CSS system colour, which takes the page's `color-scheme` (set `color-scheme: light dark` to follow
-the user's light or dark preference) and the user's forced-colours palette, so the table is readable with no token
-set. The progress bar's default is the system text colour (`CanvasText`).
+Each fallback is a CSS system colour or a mix of two, which takes the page's `color-scheme` (set
+`color-scheme: light dark` to follow the user's light or dark preference) and the user's forced-colours palette, so the
+table is readable with no token set. The progress bar's default is the system text colour (`CanvasText`).
 
 Set the two dialog tokens together: a dark background with the fallback text colour, which is dark under a light
 `color-scheme`, is unreadable.
@@ -89,11 +91,13 @@ A colour you set on a token should keep at least this contrast ratio against its
 | --------------------------------------------------------------------------------------------- | ---------------------- | ------------------------------ | ------------------------- | ----- |
 | the progress indicator                                                                        | `--sdt-progress`       | the surface                    | none                      | 3     |
 | the border of a button or a field (not the sort buttons), "Cancel" and "Try again" among them | `--sdt-control-border` | the surface                    | none                      | 3     |
+| a button's text, on the line above the region, "Try again" or the current page                | none                   | a button's surface             | `--sdt-button-background` | 4.5   |
+| the border of such a button                                                                   | `--sdt-control-border` | a button's surface             | `--sdt-button-background` | 3     |
 | the filter dialog's text                                                                      | `--sdt-dialog-text`    | the filter dialog's background | `--sdt-dialog-background` | 4.5   |
 | the filter dialog's border                                                                    | `--sdt-control-border` | the filter dialog's background | `--sdt-dialog-background` | 3     |
 
-The table paints no background of its own: the surface is your page's background (`Canvas` unless you set one), so
-check each pair against it.
+The table paints no background of its own but its buttons' surface: the surface is your page's background (`Canvas`
+unless you set one), so check each pair against it. A button's text is the page's text colour.
 
 ## Example token set
 
@@ -168,6 +172,17 @@ lands as classes and can name any class on the page.
 A hook must only read the row and state, never change them, and it runs where the table renders, on the server too.
 One that is not a function, throws or returns anything else (a number, `false`) shows the invalid-input alert and logs
 `classInvalid`.
+
+## Layout
+
+The table's root (`sdt`) is a flex box that wraps. The search field and the table's buttons ("Clear filter" badges,
+"Clear column filters", "Reset table", "Columns") share the line above the table, at its end, in document order, and
+wrap at a narrow width; every other part takes a line of its own. What your `heading`, `actions`, `criteria` and
+`panels` snippets put directly in the root follows the same rule: an `a`, `button`, `input`, `label`, `select` or
+`span` joins the line above the table at its place in document order, and any other element, such as a `div` or a heading,
+takes a line of its own. Wrap a snippet's controls in a `div` to give them a line of their own. "Try again" sits at the
+end of its line, below the table. The pager (`sdt-pager`) is a flex box too: the information at the start of its line,
+the page buttons at the end.
 
 ## Filter dialog placement
 

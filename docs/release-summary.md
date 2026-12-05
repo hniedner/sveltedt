@@ -10,11 +10,14 @@ Hidden columns, the column order and the column chooser, the first parts of the 
 - While a column of the order is hidden, the table states the whole order in words before the table, "Sort: Code (hidden column) ascending, then Name descending" (the new word `sortSummary`), and while the lead column is hidden no header carries `aria-sort`.
 - A filter on a hidden column still applies: its badge comes after the others, marked "Code (hidden column)" (the new word `hiddenColumn`), and "Clear column filters" stays. Pressing that badge moves focus to the table's scrolling region, since the column has no filter button to return to.
 - The parts of each header cell (the grip, the label or sort button, the sort mark and the filter button) now stand 0.375em apart, where the label used to touch its sort mark and its filter button. The gap is a start margin on each part after the first, so a header is no taller than before; a filter button's start margin is that gap. A column that is not sortable now renders its label in a `span`.
+- The stylesheet alone now gives a finished look, after DataTables' default one. The table fills its region (a wider one still scrolls it); header cells are padded 10px and body cells 8px by 10px; a light divider runs between data rows and a stronger rule below the header and below the last row (the empty message's included), from the new tokens `--sdt-header-border` and the existing `--sdt-border`, whose fallback is now a mix of the system text and surface colours. The table's root is a flex box: the search field and the table's buttons share the line above the table, at its end, and wrap at a narrow width; what a snippet puts directly in the root joins that line if it is an `a`, `button`, `input`, `label`, `select` or `span`, and takes a line of its own otherwise. "Try again" sits at the end of its line below the table. Buttons and fields are padded 6px by 10px, with a border mixed from the system colours at 3:1 or more; the buttons in the table's root have a light surface (the new token `--sdt-button-background`). The pager is a flex box 0.75em below the table: the page-size select and the information at the start of its line, the page buttons at its end, at least 2.5em wide and 2px apart, with no border but the current page's (no longer bold) and the one under the pointer. The status line's reserved room grows from 2.5em to 2.75em, to hold the taller "Cancel".
 - A column state the table cannot show (not an object, `hidden` not a list, `order` not a list, `widths` not an object) shows the invalid-input alert and logs `columnStateInvalid`; "Reset table" stays there.
 
 ## Upgrade impact
 
-Not breaking. Nothing changes for code written for 0.3.0.
+Not breaking: no prop, word or public class changes. The look changes: an application that styled around the old
+paddings, the root's block layout or the pager's bordered buttons should check its pages, and a snippet whose controls
+must keep a line of their own wraps them in a `div`.
 
 ## Security
 

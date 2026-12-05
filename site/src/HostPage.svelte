@@ -11,7 +11,9 @@
   // outside it (THEME-11). The controls' statements (THEME-51, SORT-25, PAGE-36) add: ?controls, both columns sortable
   // and filtered, with "Reset table" and the search field; ?failed, "Try again"; ?loading, loading with `oncancel`;
   // ?pager, a Pagination beside the table. THEME-26 adds ?align=<value>: the columns Name and Code, Code's align the
-  // value ("absent" leaves it out; "null" and "undefined" give those values), and a text filter on Code
+  // value ("absent" leaves it out; "null" and "undefined" give those values), and a text filter on Code. The layout
+  // statements add: ?snippets, a heading snippet with an h2 and an actions snippet with a button "Export" (THEME-60);
+  // ?wide, 12 columns whose labels are 30 characters long (THEME-59)
   interface Item {
     id: string;
     name: string;
@@ -26,6 +28,15 @@
     { id: "id", label: "Id", value: ({ row }) => row.id },
     { id: "name", label: "Name", value: ({ row }) => row.name },
   ];
+  const wide: DataTableColumn<Item>[] = Array.from({ length: 12 }, (_, n) => ({
+    id: `c${n}`,
+    label: `Column ${String(n).padStart(2, "0")} with a long label`.padEnd(
+      30,
+      ".",
+    ),
+    value: ({ row }) => row.id,
+  }));
+  const snippets = params.has("snippets");
   const nothing = () => undefined;
   const controls = params.has("controls");
   const shown: DataTableColumn<Item>[] = controls
@@ -69,10 +80,19 @@
   } as DataTableColumn<Item>;
 </script>
 
+{#snippet heading()}<h2>Orders</h2>{/snippet}
+{#snippet actions()}<button type="button">Export</button>{/snippet}
+
 {#snippet table(caption: string, regionLabel: string)}
   <DataTable
     {rows}
-    columns={align === null ? shown : [columns[1], code]}
+    columns={params.has("wide")
+      ? wide
+      : align === null
+        ? shown
+        : [columns[1], code]}
+    heading={snippets ? heading : undefined}
+    actions={snippets ? actions : undefined}
     {getRowId}
     {caption}
     {regionLabel}

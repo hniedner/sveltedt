@@ -581,7 +581,7 @@ test("CON-41: in the Bootstrap app, the app's .app td rule overrides the cell pa
     Array(4).fill(["4px", "4px", "4px", "4px"]),
   );
   expect(await cellPadding(page, "Other table")).toEqual(
-    Array(4).fill(["8px", "12px", "8px", "12px"]),
+    Array(4).fill(["8px", "10px", "8px", "10px"]),
   );
 });
 
@@ -597,7 +597,7 @@ const hookSheets = (page: Page): Promise<boolean[]> =>
       [...sheet.cssRules].some((rule) => rule.cssText.includes(".global-hook")),
     ),
   );
-const STYLESHEET = ["8px", "12px", "8px", "12px"];
+const STYLESHEET = ["8px", "10px", "8px", "10px"];
 const HOOK = ["4px", "4px", "4px", "4px"];
 
 // @spec("CON-45")

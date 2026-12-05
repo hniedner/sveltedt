@@ -12,6 +12,8 @@
       "pressEnter" | "textHiddenCharacter" | "textTooLong"
     >;
     onsearch: (text: string) => void;
+    // The table's global search, whose element the stylesheet places on the line above the table (THEME-60)
+    global?: boolean;
   };
 
   const {
@@ -22,6 +24,7 @@
     searchOnEnter,
     maxLength,
     onsearch,
+    global = false,
   }: Props = $props();
   // Ties the label and the messages to the field, unique per part on the page
   const id = $props.id();
@@ -39,10 +42,10 @@
 </script>
 
 <!-- Shown for the global search and, in a column's filter dialog, for a text filter's field (FILT-01). A plain
-     element, no role and no class: it holds the label and the field. For the global search it comes after the `actions`
+     element, no role: it holds the label and the field, and for the global search carries sdt-search (THEME-50). For the global search it comes after the `actions`
      snippet and before the toolbar, the `panels` snippet and the region (FILT-45); in a filter dialog it sits in the
      dialog -->
-<div>
+<div class={global ? "sdt-search" : undefined}>
   <label for={id}>{label}</label>
   <input
     class="sdt-field"

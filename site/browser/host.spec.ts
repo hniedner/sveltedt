@@ -58,7 +58,7 @@ test.describe("THEME-11", () => {
         Array(4).fill(["4px", "4px", "4px", "4px"]),
       );
       expect(await cellPadding(page, "Other table")).toEqual(
-        Array(4).fill(["8px", "12px", "8px", "12px"]),
+        Array(4).fill(["8px", "10px", "8px", "10px"]),
       );
     });
   }
@@ -122,7 +122,7 @@ test("the list page's cells have the stylesheet's padding", async ({
   await expect(cell).toBeAttached();
   expect(
     await cell.evaluate((element) => getComputedStyle(element).padding),
-  ).toBe("8px 12px");
+  ).toBe("8px 10px");
 });
 
 // THEME-51, SORT-25 and PAGE-36: the controls' literal tables (spec/table.md sections 6, 7 and 8), measured on both
@@ -138,26 +138,32 @@ const sides = (name: string, values: string[]): Values =>
   );
 const CORNERS = ["top-left", "top-right", "bottom-right", "bottom-left"];
 const TRANSPARENT = "rgba(0, 0, 0, 0)";
-// The border colour of a control: `--sdt-control-border`'s fallback, CanvasText, black in each engine's light scheme
-const CANVAS_TEXT = "rgb(0, 0, 0)";
+// The fallbacks of `--sdt-control-border` and `--sdt-button-background` (PRD-T17), each a mix of system colours that
+// the test computes on a reference element of the page (systemColour)
+const EDGE = "color-mix(in srgb, CanvasText 55%, Canvas)";
+const FILL = "color-mix(in srgb, CanvasText 5%, Canvas)";
+// A control's values with the given border colour; a button on the line above the table also has a 12 px margin below
+// and a fill (THEME-60)
 const control = (
   display: string,
   appearance: string,
-  border = "1px",
+  edge: string,
+  extra: Values = {},
 ): Values => ({
   display,
   position: "static",
   "box-sizing": "border-box",
   ...sides("margin-*", ["0px"]),
-  ...sides("padding-*", ["4px", "8px"]),
-  ...sides("border-*-width", [border]),
+  ...sides("padding-*", ["6px", "10px"]),
+  ...sides("border-*-width", ["1px"]),
   ...sides("border-*-style", ["solid"]),
-  ...sides("border-*-color", [CANVAS_TEXT]),
+  ...sides("border-*-color", [edge]),
   ...Object.fromEntries(
     CORNERS.map((corner) => [`border-${corner}-radius`, "4px"]),
   ),
   "background-color": TRANSPARENT,
   appearance,
+  ...extra,
 });
 const sortButton: Values = {
   display: "inline-block",
@@ -225,12 +231,24 @@ test.describe("THEME-51", () => {
       await page.goto(`/host-${host.page}.html?controls`);
       await expect(page.getByRole("table", { name: "Orders" })).toBeAttached();
       await sheetsIn(page, host);
-      const button = control("inline-block", "none");
-      // Two badges ("Clear filter ..."), "Clear column filters", "Reset table"
+      const edge = await systemColour(page, EDGE);
+      const button = control("inline-block", "none", edge);
+      // Two badges ("Clear filter ..."), "Clear column filters", "Reset table": on the line above the table
       const toolbar = page.getByRole("button", {
         name: /^(Clear filter |Clear column filters$|Reset table$)/,
       });
-      await expectEach(toolbar, button, 4);
+      // Items of the root's flex box, so their display is block (THEME-60)
+      await expectEach(
+        toolbar,
+        {
+          ...button,
+          display: "block",
+          "margin-top": "6px",
+          "margin-bottom": "6px",
+          "background-color": await systemColour(page, FILL),
+        },
+        4,
+      );
       // A filter button follows its column's label: its start margin is THEME-58's gap, 0.375em of 16 px
       await expectEach(
         page.getByRole("button", { name: /^Filter / }),
@@ -239,7 +257,7 @@ test.describe("THEME-51", () => {
       );
       await expectEach(
         page.getByRole("searchbox"),
-        control("inline-block", "auto"),
+        control("inline-block", "auto", edge),
         1,
       );
       // The token, set on the root element, paints the border
@@ -258,9 +276,13 @@ test.describe("THEME-51", () => {
     }) => {
       await page.goto(`/host-${host.page}.html?failed`);
       await sheetsIn(page, host);
+      // After the region: 12 px above it, none below (THEME-60)
       await expectEach(
         page.getByRole("button", { name: "Try again" }),
-        control("inline-block", "none"),
+        control("block", "none", await systemColour(page, EDGE), {
+          "margin-top": "12px",
+          "background-color": await systemColour(page, FILL),
+        }),
         1,
       );
     });
@@ -273,7 +295,7 @@ test.describe("THEME-51", () => {
       await page.clock.runFor(6000);
       await expectEach(
         page.getByRole("button", { name: "Cancel" }),
-        control("block", "none"),
+        control("block", "none", await systemColour(page, EDGE)),
         1,
       );
     });
@@ -321,7 +343,7 @@ test.describe("THEME-52", () => {
             ...sides("padding-*", ["8px"]),
             ...sides("border-*-width", ["1px"]),
             ...sides("border-*-style", ["solid"]),
-            ...sides("border-*-color", [text]),
+            ...sides("border-*-color", [await systemColour(page, EDGE)]),
             ...Object.fromEntries(
               CORNERS.map((corner) => [`border-${corner}-radius`, "4px"]),
             ),
@@ -340,7 +362,7 @@ test.describe("THEME-52", () => {
         );
         await expectEach(
           dialog.getByRole("searchbox"),
-          control("inline-block", "auto"),
+          control("inline-block", "auto", await systemColour(page, EDGE)),
           kind.startsWith("text") ? 1 : 0,
         );
         // The three tokens, set on the root element, paint the dialog
@@ -391,20 +413,26 @@ test.describe("PAGE-36", () => {
       await page.goto(`/host-${host.page}.html?pager`);
       await sheetsIn(page, host);
       const pager = page.getByRole("navigation", { name: "Pages" });
-      await expectEach(pager, nav, 1);
-      const button = control("inline-block", "none");
-      // Page 2, page 3, next, last: the step buttons that cannot act (first, previous) are measured below
+      // A line of its own: a flex box 12 px below the table (PAGE-42)
+      await expectEach(
+        pager,
+        { ...nav, display: "flex", "margin-top": "12px" },
+        1,
+      );
+      const edge = await systemColour(page, EDGE);
+      // Page 2, page 3, next, last: no border but the current page's (PAGE-42); the step buttons that cannot act
+      // (first, previous) are measured below
       await expectEach(
         pager.locator('button:not([aria-current]):not([aria-disabled="true"])'),
-        button,
+        control("block", "none", TRANSPARENT),
         4,
       );
       await expectEach(
         pager.locator('button[aria-current="page"]'),
-        {
-          ...control("inline-block", "none", "2px"),
-          "font-weight": "700",
-        },
+        control("block", "none", edge, {
+          "background-color": await systemColour(page, FILL),
+          "font-weight": "400",
+        }),
         1,
       );
       // Every engine holds a select's line-height at normal, and WebKit on macOS its padding at 0 and its corners at
@@ -413,7 +441,7 @@ test.describe("PAGE-36", () => {
       await expectEach(
         pager.getByRole("combobox"),
         {
-          ...control("inline-block", "auto"),
+          ...control("inline-block", "auto", edge),
           ...(browserName === "webkit" && process.platform === "darwin"
             ? {
                 ...sides("padding-*", ["0px"]),
@@ -429,7 +457,7 @@ test.describe("PAGE-36", () => {
       );
       await expectEach(pager.getByText(/^Showing /), {}, 1);
     });
-    test(`on the ${host.name} host: the aria-disabled step buttons are grey, from the token when it is set`, async ({
+    test(`on the ${host.name} host: the aria-disabled step buttons have grey text, from the token when it is set, and no border`, async ({
       page,
     }) => {
       await page.goto(`/host-${host.page}.html?pager`);
@@ -439,9 +467,10 @@ test.describe("PAGE-36", () => {
         .locator('button[aria-disabled="true"]');
       // First and previous, at offset 0
       const grey = await systemColour(page, "GrayText");
+      // Grey text and, as every pager button but the current page, no border (PAGE-42)
       const colours = (value: string): Values => ({
         color: value,
-        ...sides("border-*-color", [value]),
+        ...sides("border-*-color", [TRANSPARENT]),
       });
       await expectEach(disabled, colours(grey), 2, []);
       await page.evaluate(() =>

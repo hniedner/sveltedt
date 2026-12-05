@@ -962,7 +962,7 @@ computed values of THEME-10's literal table.
 stylesheet's padding.
 - Example: the Bootstrap app's production server, `/theme?app`, in each engine: with `--bs-blue` computing to
   `#0d6efd`, the four body cells of the table inside `.app` compute `4px` on each side, and those of the table
-  "Other table" outside it keep the stylesheet's `8px 12px`. Break that turns it red: the app's rule removed from
+  "Other table" outside it keep the stylesheet's `8px 10px`. Break that turns it red: the app's rule removed from
   `src/app.css`.
 - Reason: PRD-T11 (b) on the Bootstrap 5.3 host: an application restyles the table with an ordinary rule loaded after
   the stylesheet (PRD-D9), as THEME-11 shows on the test site's page.
@@ -999,7 +999,7 @@ CSS or the Bootstrap app's `src/app.css`, as read by their marks.
 **The hook page** is the plain app's page at `/hook`. It renders a `DataTable` with the caption "Hooks", two rows and
 two columns: "Scoped", whose `class` is `scoped-hook`, and "Global", whose `class` is `global-hook`. The page's own
 `<style>` block styles both classes with `padding: 4px`, `.scoped-hook` as an ordinary rule and `.global-hook` written
-`:global(.global-hook)`. The stylesheet's cell padding (`.sdt-cell`, `8px 12px` at the default font size) is a rule of
+`:global(.global-hook)`. The stylesheet's cell padding (`.sdt-cell`, `8px 10px` at the default font size) is a rule of
 one class, as the stylesheet's selectors have one class at most (PRD-T16), so the `:global(...)` rule ties with it.
 
 **CON-45** On the hook page, the `:global(...)` hook rule of one class MUST win over the stylesheet's cell padding when
@@ -1009,7 +1009,7 @@ the page's CSS loads after the stylesheet, and MUST lose to it when the page's C
   | The page's style sheets, in document order | Global cells |
   |---|---|
   | as built: the root layout's (the stylesheet), then the page's | `4px` on each side |
-  | the same two files with their `<link>` elements swapped in the served HTML | `8px 12px` |
+  | the same two files with their `<link>` elements swapped in the served HTML | `8px 10px` |
 
   The second row could not check unless the served page links exactly two style sheets and the document then holds
   the page's rule in its first. Break that turns the first row red: the stylesheet's cell rule given a second class.
@@ -1022,7 +1022,7 @@ the page's CSS loads after the stylesheet, and MUST lose to it when the page's C
 **CON-46** On the hook page, a hook class styled by an ordinary rule of the page's `<style>` block MUST NOT reach a cell
 the table renders, and the same class written with `:global(...)` MUST.
 - Example: the plain app's production server, `/hook`, in each engine: the Scoped body cells keep the stylesheet's
-  `8px 12px` and the Global body cells compute `4px` on each side. Break that turns it red: `:global(...)` removed
+  `8px 10px` and the Global body cells compute `4px` on each side. Break that turns it red: `:global(...)` removed
   from the Global rule (Svelte scopes it and drops it from the build, as the Scoped one).
 - Reason: Svelte scopes a component's styles to the elements that component renders, and the cells are the
   table's; a hook that silently does nothing is the support question PRD-D9 anticipates.

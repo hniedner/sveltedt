@@ -708,9 +708,9 @@ test.describe("STATE-29", () => {
     // The control: the same measure sees the reserved line once a load starts
     await setBusy(page, true);
     expect(await gap()).toBeGreaterThan(0);
-    // The one move: by the height of the line (its 2.5em minimum), and no more
+    // The one move: by the height of the line (its 2.75em minimum), and no more
     const first = await line();
-    expect(first.height).toBeCloseTo(2.5 * first.font, 1);
+    expect(first.height).toBeCloseTo(2.75 * first.font, 1);
     expect(first.top - before.top).toBeGreaterThan(0);
     expect(first.top - before.top).toBeCloseTo(first.height - before.height, 1);
     // Not again: the indicator, the text, the end of the load and a second load leave the region where it is
