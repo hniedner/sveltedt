@@ -354,9 +354,11 @@ package, resolved inside the packed package, and answer with it.
   `import "@coding_doc/sveltedt/styles.css"` (PRD-K2). A field that marks modules free of side effects lets a bundler
   drop one whose import matters: `false` drops the stylesheet, and a list of the stylesheet alone drops any script
   that comes to rely on being imported. SvelteKit removed the field from its packaging guide and its library template
-  on 2026-12-02 for that reason (sveltejs/kit#17902, sveltejs/svelte#19491), and none of nine leading Svelte
-  libraries checked on 2026-12-05 sets it. `true` says what the absent field says, so it is refused too: one rule,
-  no field. The cost: a bundler keeps the root export's unused component.
+  on 2026-12-02 for that reason (sveltejs/kit#17902, sveltejs/svelte#19491), and none of these packages sets it
+  (MEASURED 2026-12-05 with `npm view <name> sideEffects`): bits-ui, @melt-ui/svelte, flowbite-svelte,
+  @skeletonlabs/skeleton-svelte, svelte-headless-table, @tanstack/svelte-table, @tanstack/table-core, svelte-sonner,
+  @svar-ui/svelte-grid. `true` says what the absent field says, so it is refused too: one rule, no field. The cost
+  (INFERRED, not measured): a bundler keeps the root export's component the application does not import.
 - Layer: pack.
 - Traces: PRD-K2.
 
