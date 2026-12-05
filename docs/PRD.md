@@ -77,6 +77,8 @@
   Edge in CI, and VoiceOver, which started in one spike job of three (#429), is not driven in CI; PRD-A8's proof is
   Firefox, Chrome and Edge under a real Windows contrast theme in CI (#447), without the emulation fallback; section
   4.3's forced-colours row and question 6 state the spike results (#428, #430).
+  Amended by the owner on 2026-12-05 ("I would expect that we have some default styling that could be used out of the
+  box"; "yes", #452): goal (5) and PRD-T17, a finished look with the stylesheet alone.
   Order: PRD (approved) -> spec -> plan -> tests -> code. Order of work (owner): first perfect SvelteDT with its test
   site, only then move on; the first app starts on 1.0.
 - **Date:** 2026-11-17.
@@ -125,7 +127,8 @@ and mapping its options through a migration guide (PRD-D8).
 that (1) render a page of rows exactly as their data source ordered it;
 (2) report every user action as one event and keep only the internal state listed in PRD-B2; (3) meet WCAG 2.2 AA with
 the WAI-ARIA APG *table* pattern, criterion by criterion (section 4.3); (4) work under the strict policy (section 4.4);
-(5) take their look from prefixed tokens and stay usable without them; (6) have a small, typed, stable public interface
+(5) look finished with the stylesheet alone (PRD-T17), take their look from prefixed tokens and stay usable
+without them; (6) have a small, typed, stable public interface
 and complete public documentation; (7) prove all of this in CI, in three engines, through a test site whose pages stay very simple and a
 consumer project that install the packed package.
 
@@ -1120,6 +1123,27 @@ and fails on an `!important`.
   a one-class cap (our rule, INFERRED). An `!important` in the shipped sheet would beat the application's overrides;
   practice: stylelint's core rule `declaration-no-important` (FETCHED 2026-11-18,
   https://stylelint.io/user-guide/rules/declaration-no-important).
+- **Priority:** must
+
+#### PRD-T17
+
+With the stylesheet alone and no `--sdt-*` defined, the table and the pager have a finished look, as DataTables' default
+stylesheet gives one:
+- the table fills its region's width;
+- the header reads as a header: bold labels, a lower rule stronger than the row dividers, and space between a label,
+  its sort mark, its filter button and its grip;
+- the controls above the table share lines, aligned and spaced, and wrap at a narrow width instead of overflowing;
+- the pager's parts (rows per page, the information line, the page buttons) are spaced on a line that wraps, with the
+  page buttons equal in size and set apart.
+
+Every value keeps PRD-T1, PRD-T2, PRD-T16 and A1's claims. The README's image shows this look with the example token
+set (PRD-T4), not a test page's class hooks. The owner accepts the look at each release preview.
+
+- **Reason:** The owner, 2026-12-05: "I would expect that we have some default styling that could be used out of the
+  box." A DataTables user gets a finished look from its default stylesheet (FETCHED 2026-12-05, DataTables 3.1.5
+  `dataTables.dataTables.css`: the table at `width: 100%`, bold header cells over a bottom border stronger than the
+  body's, control rows laid out by flexbox with 1em between controls, paging buttons with padding and a minimum width).
+  "Usable without tokens" (PRD-T2) is not a finished look.
 - **Priority:** must
 
 #### PRD-I1
