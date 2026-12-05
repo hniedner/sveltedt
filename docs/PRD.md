@@ -636,13 +636,14 @@ to `failed` is announced, a failure after a retry included.
 #### PRD-A5
 
 The release gate is Playwright with axe and accessibility-tree assertions in Chromium, Firefox and WebKit. Screen
-readers are driven in CI: NVDA with Firefox, Chrome and Edge on a GitHub-hosted Windows runner (#432), by Guidepup,
-against a written task script with expected key phrases, kept only if three runs agree. Where a reader route proves
-reliable it replaces the hand run; where not, the release statement says which reader runs are not yet done. In one
-spike run of three jobs each, NVDA agreed word for word with no retry with Firefox (#179, decision 009) and with
-Chrome and Edge (#430, decision 010, after one allowed fix to the test) (MEASURED); whether these routes are reliable is decided by their CI job, #432.
-VoiceOver with WebKit on a GitHub-hosted macOS runner started in one job of three (#429, decision 011, MEASURED), so it
-is not driven in CI, and the release statement names its run as not yet done. A person listens to the full task
+readers are driven in CI: NVDA with Firefox, Chrome and Edge on a GitHub-hosted Windows runner (#432; its plan decides
+whether Chrome and Edge run in the same job), by Guidepup, against a written task script with expected key phrases,
+kept only if three runs agree. Where a reader route proves reliable it replaces the hand run; where not, the release
+statement says which reader runs are not yet done. In one spike run of three jobs each, NVDA agreed word for word with
+no retry, with Firefox (#179, decision 009) and with Chrome and Edge (#430, decision 010), each after the one fix of
+the test its spike allowed (MEASURED); whether these routes are reliable is decided by their CI job. VoiceOver with
+WebKit on a GitHub-hosted macOS runner started in one job of three (#429, decision 011, MEASURED), so it is not driven
+in CI, and the release statement names its run as not yet done. A person listens to the full task
 script once before 1.0. Versions are recorded per release; records live in the repo. A blocker is a task that cannot be
 done or an AA failure.
 
@@ -670,10 +671,10 @@ In forced-colours mode, focus indicators, box states, sort marks, separators, th
 Try again buttons stay visible.
 
 Proof: Firefox, Chrome and Edge under a real Windows contrast theme on a GitHub-hosted Windows runner in CI (#447)
-(owner, 2026-11-22: "Include the Firefox check"). In one spike run of three jobs, the theme was turned on and all
-three browsers rendered forced colours under it (#428, decision 012, MEASURED). Their test projects turn off
-Playwright's media emulation, and Playwright's Firefox its stand-in colours; otherwise Chrome does not see the theme
-and Firefox paints stand-ins (decision 012).
+(owner, 2026-11-22: "Include the Firefox check"). The test projects set Playwright's `forcedColors`, `contrast` and
+`colorScheme` to `null`, and Playwright's Firefox turns `ui.use_standins_for_native_colors` off. In one spike run of
+three jobs set up this way, the theme was turned on and all three browsers rendered forced colours under it; with
+Playwright's defaults, Chrome did not see the theme and Firefox painted stand-in colours (#428, decision 012, MEASURED).
 
 - **Reason:** `box-shadow` is forced to none there (READ, MDN).
 - **Priority:** must
@@ -1827,7 +1828,8 @@ statement "verified by automated checks in Chromium, Firefox and WebKit; screen-
    RESULT (#430, decision 010): NVDA with Chrome and Edge, the same way, three jobs agreeing with no retry, after the
    one fix the spike allowed (the test sets the page title before entering the page).
    RESULT (#428, decision 012): a real Windows contrast theme, turned on through the Windows API on the runner, was
-   rendered by Firefox, Chrome and Edge in all three jobs; #447 builds its CI job.
+   rendered by Firefox, Chrome and Edge in all three jobs, with Playwright's media emulation off and its Firefox's
+   stand-in colours off; #447 builds its CI job.
 7. **Sticky layout: design D (document scrolls) or design R (region scrolls)?** ANSWERED (owner, 2026-11-17): D, the
    page scrolls. One scroller (touch, find-in-page and the screen reader behave as on any page), no focus stop that
    scrolls nothing, and it is how the earlier table that is being ported already works. R is not in 1.0; it is on the later
