@@ -497,6 +497,13 @@ The row's id: a string or a finite number, unique among the rows; 1 and "1" are 
 
 Rendered first, above the search field and the toolbar: the application's heading for the table.
 
+##### hover?
+
+> `optional` **hover?**: `boolean` \| `null`
+
+The data row under the pointer shows the hover surface (`--sdt-hover`), where the device can hover; default
+true. Null or undefined is the default; any value but a boolean shows the invalid-input alert.
+
 ##### maxLength?
 
 > `optional` **maxLength?**: `number`

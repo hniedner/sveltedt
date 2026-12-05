@@ -82,10 +82,12 @@ test.describe("VIEW-03, an unknown tokens value shows its text and no table", ()
     });
 });
 
-// VIEW-05's URLs; the last shows the alert of THEME-61
+// VIEW-05's URLs; the last two show the alert of THEME-61
 const VARIANT_ROWS = [
-  ...["/?striped=0", "/?striped", "/?striped=1"].map((url) => ({ url })),
-  { url: "/?striped=true", alert: true },
+  ...["/?striped=0", "/?striped", "/?striped=1", "/?hover=0", "/?hover"].map(
+    (url) => ({ url }),
+  ),
+  ...["/?striped=true", "/?hover=yes"].map((url) => ({ url, alert: true })),
 ];
 
 // @spec("VIEW-04")

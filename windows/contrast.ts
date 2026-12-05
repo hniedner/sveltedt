@@ -77,7 +77,9 @@ async function expectShots(
   expect.soft(same, message).toBe(alike);
 }
 
-// The element's box, grown by `grow` CSS px on each side and kept inside the viewport
+// The element's box, grown by `grow` CSS px on each side and kept inside the viewport's client area: the window's
+// scroll bars are the engine's, not the component's, and Chrome and Edge redrew a pixel of one between two shots
+// (MEASURED, Export on /table.html?cols=30 in the run of #506)
 async function clipOf(
   page: Page,
   element: Locator | ElementHandle,
@@ -86,8 +88,10 @@ async function clipOf(
   const box = await element.boundingBox();
   if (!box || !box.width || !box.height)
     throw new Error("could not check: the element has no box");
-  const size = page.viewportSize();
-  if (!size) throw new Error("could not check: no viewport size");
+  const size = await page.evaluate(() => ({
+    width: document.documentElement.clientWidth,
+    height: document.documentElement.clientHeight,
+  }));
   const x = Math.max(0, box.x - grow);
   const y = Math.max(0, box.y - grow);
   return {
@@ -134,12 +138,16 @@ async function drawn(
   ];
 }
 
-// The planted break of a drawn row: no text, border, background or outline, and a mark drawn by box-shadow only
+// The planted break of a drawn row: no text, border, background or outline, and a mark drawn by box-shadow only. The
+// background colour goes too: the theme keeps a button's, and Try again's rounded corners, since #452, came out one
+// step off the page's colour (MEASURED in the shots of Windows run 47569150313; that the colour is the cause, INFERRED,
+// and the plant fails since)
 const SHADOW_ONLY = {
   appearance: "none",
   display: "inline-block",
   "font-size": "0",
   "border-style": "none",
+  "background-color": "transparent",
   "background-image": "none",
   "outline-style": "none",
   "min-block-size": "8px",
@@ -187,8 +195,10 @@ const describe = (page: Page) =>
   });
 
 // One focus row on the element that holds the keyboard focus: focused and unfocused differ, and with its indicator
-// replaced by a box-shadow ring (the planted break) they do not. The focused shots come first; the scroll positions
-// must not move between the shots. Focus is given back for the next Tab.
+// replaced by a box-shadow ring (the planted break) they do not. The break takes the border with the outline: Chrome
+// and Edge paint a focused field's border in the theme's Highlight colour (MEASURED, the fields and the select after
+// #452). The focused shots come first; the scroll positions must not move between the shots. Focus is given back for
+// the next Tab.
 async function expectFocusShown(page: Page, name: string): Promise<void> {
   const element = await page.locator(":focus").elementHandle();
   if (!element) throw new Error(`could not check: ${name} lost the focus`);
@@ -206,13 +216,14 @@ async function expectFocusShown(page: Page, name: string): Promise<void> {
   const focused = await shot(page, clip);
   await style(element, {
     "outline-style": "none",
+    "border-style": "none",
     "box-shadow": "0 0 0 3px rgb(255, 0, 0)",
   });
   const brokenFocused = await shot(page, clip);
   await element.evaluate((el) => (el as HTMLElement).blur());
   await style(element, { "box-shadow": null });
   const brokenUnfocused = await shot(page, clip);
-  await style(element, { "outline-style": null });
+  await style(element, { "outline-style": null, "border-style": null });
   const unfocused = await shot(page, clip);
   if (typed) await style(element, { "text-indent": null });
   expect(await scrolls(page), `${name}: a shot scrolled the page`).toEqual(
@@ -351,6 +362,12 @@ const PAGES: {
     stops: [
       "input Search",
       "button Reset table",
+      "button Columns",
+      ...["Name", "Region", "Amount"].flatMap((n) => [
+        `input ${n}`,
+        `button Move earlier ${n}`,
+        `button Move later ${n}`,
+      ]),
       "button Name",
       "button Filter Name",
       "input Filter Name text",
