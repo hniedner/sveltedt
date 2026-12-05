@@ -229,6 +229,19 @@ function links(c: Contents): Finding[] {
   );
 }
 
+/** PKG-12: no `sideEffects` field, so a bundler keeps a bare import of the stylesheet and of every module. */
+const sideEffects = (c: Contents): Finding[] => {
+  const m = manifest(c) ?? {};
+  return "sideEffects" in m
+    ? [
+        {
+          id: "PKG-12",
+          message: `"sideEffects": ${JSON.stringify(m.sideEffects)} is set`,
+        },
+      ]
+    : [];
+};
+
 const REPOSITORY = "git+https://github.com/hniedner/sveltedt.git";
 /** REL-08 of spec/release.md: the repository URL npm's provenance matches, and nothing that stops a publish. */
 function publishable(c: Contents): Finding[] {
@@ -284,6 +297,7 @@ export function analyse(c: Contents, repo: Repo): Finding[] {
     ...connection(c),
     ...imports(c),
     ...links(c),
+    ...sideEffects(c),
     ...local(c),
     ...query(c),
     ...publishable(c),
@@ -457,6 +471,14 @@ const withExport = (c: Contents, subpath: string, value: unknown): Contents => {
 };
 
 export const CANARIES: Canary[] = [
+  ...[false, ["**/*.css"], ["./dist/styles.css"], true].map(
+    (value): Canary => ({
+      id: "PKG-12",
+      row: `sideEffects ${JSON.stringify(value)}`,
+      plant: (c) => withField(c, "sideEffects", value),
+      found: true,
+    }),
+  ),
   ...(
     [
       ["no repository", "repository", undefined],

@@ -291,7 +291,7 @@ function supply(root: string): Result {
     : r;
 }
 
-// PKG-01 to PKG-08: check-package.ts builds the package, packs it and reads the tarball. With nothing tracked under
+// PKG-01 to PKG-12: check-package.ts builds the package, packs it and reads the tarball. With nothing tracked under
 // src/lib there is nothing to build: not applicable.
 function pack(root: string, list: Set<string>): Result {
   if (![...list].some((f) => f.startsWith("src/lib/")))

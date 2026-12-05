@@ -16,17 +16,16 @@ const table = (bend: Record<string, string> = {}): string =>
     "\n",
   );
 
-test("the task table of docs/screen-reader-tasks.md reads: every driven row, each with a phrase, only N7 marked", () => {
+test("the task table of docs/screen-reader-tasks.md reads: every driven row, each with a phrase, none marked", () => {
   const tasks = readTasks(DOC);
   assert.deepEqual([...tasks.keys()], IDS);
   assert.deepEqual(tasks.get("N2"), {
     phrases: ["row 1", "column 1", "Name"],
     skip: null,
   });
-  // N7: NVDA in Chrome and Edge reports the sort button's stale description (#477)
   for (const [id, task] of tasks) {
     assert.ok(task.phrases.length, id);
-    assert.equal(task.skip, id === "N7" ? "not run: #477" : null, id);
+    assert.equal(task.skip, null, id);
   }
 });
 test("a row may be marked not run with its issue; every other mark, and every row marked, throws", () => {
