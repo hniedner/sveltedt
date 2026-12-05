@@ -17,4 +17,6 @@ Not breaking. Nothing changes for code written for 0.2.0.
 
 ## Security
 
+None.
+
 A server route that passes a client's query to `createLocalQuery` should cap the length of its search and filter texts first: a search's cost grows with the rows, the searchable cells and the words of its text, about 7 ns per row, cell and word (the README gives the measurements).
