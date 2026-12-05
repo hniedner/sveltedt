@@ -19,20 +19,26 @@ const ROOT = join(HERE, "..");
 const readRepo = (file: string): string =>
   readFileSync(join(ROOT, file), "utf8");
 
-test("DOC-01: the table lists the quick start's files in README.md and the styling guide's Tailwind block", () => {
+test("DOC-01: the table lists the quick start's files in README.md, the guides' pages and routes, and the styling guide's Tailwind block", () => {
   assert.deepEqual(DOC_01, [
     ["README.md", "consumer/src/app.css"],
     ["README.md", "consumer/src/routes/+layout.svelte"],
     ["README.md", "consumer/src/routes/+page.svelte"],
     ["README.md", "consumer/src/lib/orders.ts"],
-    ["README.md", "consumer/src/routes/connection/+page.svelte"],
-    ["README.md", "consumer/src/routes/connection/orders/+server.ts"],
-    ["README.md", "consumer/src/routes/local/+page.svelte"],
+    [
+      "docs/guides/connect-a-server.md",
+      "consumer/src/routes/connection/+page.svelte",
+    ],
+    [
+      "docs/guides/connect-a-server.md",
+      "consumer/src/routes/connection/orders/+server.ts",
+    ],
+    ["docs/guides/local-rows.md", "consumer/src/routes/local/+page.svelte"],
     ["docs/styling.md", "consumer/src/app.css"],
   ]);
 });
 
-test("DOC-01, DOC-03 and DOC-05: every block of the real README.md and docs/styling.md equals its consumer file", () => {
+test("DOC-01, DOC-03 and DOC-05: every block of the real README.md, guides and docs/styling.md equals its consumer file", () => {
   const docs = Object.fromEntries(
     [...new Set(QUICK_START.map(([doc]) => doc))].map((doc) => [
       doc,

@@ -1,7 +1,7 @@
 # Contributing to SvelteDT
 
-Thank you for your interest. The README's Status says what the latest release holds and what it does not do yet,
-and its section "See it running" starts the test site. Every change follows
+Thank you for your interest. [What SvelteDT does](docs/features.md) and [what it does not do yet](docs/not-yet.md) say
+where the work stands, and [See it running](docs/guides/see-it-running.md) starts the test site. Every change follows
 [the engineering method](docs/engineering/method.md); [the companion](docs/engineering/gates.md) says how each check
 works. This page is the short version.
 
@@ -121,6 +121,11 @@ It describes everything since the last published release: after a declined relea
 replace it. Write one line per paragraph or list item (a release body shows each line break), use absolute links,
 and leave version numbers out where the text can do without (a declined release moves the version on). CI checks
 that the file changed and has its shape, not that it is true: the pull request's review reads it.
+
+**The README's image.** `docs/images/table.png` is taken from the test site, and npm and GitHub both show the copy on
+`main`. A pull request that changes how the table looks redoes it: `pnpm site:build`, then
+`node scripts/readme-screenshot.ts`, and commit the image with an updated alt text in the README if what it shows has
+changed.
 
 1. After `gate` passes on a push to `main`, CI's `release` job (`.github/workflows/tag.yml`) works out the version,
    creates the tag `v<version>` and a draft GitHub release with the notes, and starts the Release workflow on the

@@ -31,7 +31,7 @@ test("DOC-02: the table holds the rows of the spec's table of musts in 0.1.0, in
   assert.deepEqual(IN_RELEASE, rows);
 });
 
-test("DOC-02: the real repo has every untested must in the README section or the table", () => {
+test("DOC-02: the real repo has every untested must on the not-yet page or in the table", () => {
   assert.deepEqual(notYet(repoInput(ROOT)), []);
 });
 
@@ -39,8 +39,8 @@ const prd = (id: string, priority: string): string =>
   `#### ${id}\n\nText of ${id}.\n\n- **Reason:** Because.\n- **Priority:** ${priority}\n\n`;
 const statement = (id: string, traces: string): string =>
   `**${id}** The thing MUST work.\n- Reason: Because.\n- Layer: static check.\n- Traces: ${traces}.\n\n`;
-const section = (...ids: string[]): string =>
-  `# Title\n\n## What 0.1.0 does not do yet\n\n${ids.map((id) => `- ${id}: later\n`).join("")}\n## Next\n\ntext\n`;
+const page = (...ids: string[]): string =>
+  `# What it does not do yet\n\n${ids.map((id) => `- ${id}: later\n`).join("")}\n## Not planned\n\ntext\n`;
 
 const BASE: NotYetInput = {
   prd:
@@ -53,35 +53,29 @@ const BASE: NotYetInput = {
   },
   tests: { "a.test.ts": "// TST-01\n" },
   stylesheet: "a { color: red; }\n",
-  readme: section("PRD-X2", "PRD-X4"),
+  page: page("PRD-X2", "PRD-X4"),
   table: ["PRD-X3"],
 };
-const NO_SECTION = 'README.md has no section "What 0.1.0 does not do yet"';
 const untested = (id: string): string =>
-  `${id}: a must with no test, in neither the README section nor the table`;
+  `${id}: a must with no test, in neither docs/not-yet.md nor the table`;
 
 const ROWS: { row: string; change: Partial<NotYetInput>; expect: string[] }[] =
   [
-    { row: "the section names PRD-X2 and PRD-X4", change: {}, expect: [] },
+    { row: "the page names PRD-X2 and PRD-X4", change: {}, expect: [] },
     {
-      row: "the section names PRD-X4 only",
-      change: { readme: section("PRD-X4") },
+      row: "the page names PRD-X4 only",
+      change: { page: page("PRD-X4") },
       expect: [untested("PRD-X2")],
     },
     {
-      row: "the section names PRD-X2 only",
-      change: { readme: section("PRD-X2") },
+      row: "the page names PRD-X2 only",
+      change: { page: page("PRD-X2") },
       expect: [untested("PRD-X4")],
     },
     {
-      row: "PRD-X4 named outside the section, PRD-X2 in it",
-      change: { readme: `PRD-X4 is mentioned here.\n\n${section("PRD-X2")}` },
-      expect: [untested("PRD-X4")],
-    },
-    {
-      row: "no section, the table row only",
-      change: { readme: "# Title\n\nPRD-X2 and PRD-X4 named, no section.\n" },
-      expect: [NO_SECTION, untested("PRD-X2"), untested("PRD-X4")],
+      row: "an empty page, the table row only",
+      change: { page: "" },
+      expect: [untested("PRD-X2"), untested("PRD-X4")],
     },
     {
       row: "TST-01 named by a stylesheet comment, not a marker, test file empty",
@@ -100,28 +94,28 @@ const ROWS: { row: string; change: Partial<NotYetInput>; expect: string[] }[] =
       expect: [],
     },
     {
-      row: "a Traces line naming PRD-X4 under a heading after TST-01, the section naming PRD-X2 only",
+      row: "a Traces line naming PRD-X4 under a heading after TST-01, the page naming PRD-X2 only",
       change: {
         specs: {
           "spec/t.md": `${statement("TST-02", "PRD-X2, PRD-X5")}${statement("TST-01", "PRD-X1")}## Trace\n\n- Traces: PRD-X4.\n`,
         },
-        readme: section("PRD-X2"),
+        page: page("PRD-X2"),
       },
       expect: [untested("PRD-X4")],
     },
     {
-      row: "PRD-X4 named after the section's end",
-      change: { readme: `${section("PRD-X2")}\nPRD-X4 is mentioned here.\n` },
-      expect: [untested("PRD-X4")],
-    },
-    {
-      row: "PRD-X4 named in a ### heading inside the section",
+      row: "PRD-X4 named in a heading of the page",
       change: {
-        readme: section("PRD-X2").replace(
-          "\n## Next",
-          "### Also PRD-X4\n\n## Next",
+        page: page("PRD-X2").replace(
+          "\n## Not planned",
+          "## Also PRD-X4\n\n## Not planned",
         ),
       },
+      expect: [],
+    },
+    {
+      row: "PRD-X4 named in the body after the page's last heading",
+      change: { page: page("PRD-X2").replace("text\n", "- PRD-X4: later\n") },
       expect: [],
     },
     {
@@ -166,14 +160,15 @@ for (const { row, change, expect } of ROWS) {
   });
 }
 
-test("DOC-02: the repo input reads tracked spec/*.md and test files, not canaries, DOC-02's own test or untracked files", () => {
+test("DOC-02: the repo input reads the not-yet page, not README.md, and tracked spec/*.md and test files, not canaries, DOC-02's own test or untracked files", () => {
   const root = mkdtempSync(join(tmpdir(), "notyet-"));
   try {
     const files: Record<string, string> = {
       "docs/PRD.md": prd("PRD-X1", "must") + prd("PRD-X2", "must"),
       "spec/t.md": statement("TST-01", "PRD-X1"),
       "spec/sub/t.md": statement("TST-02", "PRD-X2"),
-      "README.md": section(),
+      "README.md": page("PRD-X1", "PRD-X2"),
+      "docs/not-yet.md": page(),
       "src/lib/styles.css": "a { color: red; }\n",
       "scripts/canaries/x.test.ts": "// TST-01\n",
       "scripts/check-notyet.test.ts": "// TST-01\n",
@@ -194,6 +189,8 @@ test("DOC-02: the repo input reads tracked spec/*.md and test files, not canarie
     assert.deepEqual(notYet({ ...repoInput(root), table: [] }), [
       untested("PRD-X2"),
     ]);
+    rmSync(join(root, "docs/not-yet.md"));
+    assert.throws(() => repoInput(root), { code: "ENOENT" });
   } finally {
     rmSync(root, { recursive: true, force: true });
   }
