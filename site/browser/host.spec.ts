@@ -121,6 +121,9 @@ test.describe("THEME-11", () => {
       .getByRole("region", { name: "Orders table" })
       .getByRole("cell");
     await cells.nth(0).hover();
+    expect(await cells.nth(0).evaluate((td) => td.matches(":hover"))).toBe(
+      true,
+    );
     expect((await cellBackgrounds(page, "Orders table")).slice(0, 2)).toEqual([
       MARK,
       MARK,

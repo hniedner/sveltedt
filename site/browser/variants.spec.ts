@@ -180,6 +180,7 @@ test.describe("THEME-63", () => {
       );
     const before = await headerBackground();
     await header.hover();
+    expect(await header.evaluate((th) => th.matches(":hover"))).toBe(true);
     expect(await headerBackground()).toEqual(before);
     expect((await backgrounds(page)).slice(0, 2)).toEqual([
       [s.stripe, s.stripe, s.stripe],

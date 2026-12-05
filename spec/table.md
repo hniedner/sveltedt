@@ -5809,8 +5809,8 @@ open, and a sticky cell of a striped row MUST show the stripe.
 
 **THEME-62** With `striped`, the first, third and every other odd data row MUST have the stripe surface on each of its
 body cells, counted from the first row of the page; a message row MUST keep the surface, also under the pointer; and
-every body cell's text MUST
-be `--sdt-text`'s value, or with no token `CanvasText`, whatever the page's own text colour.
+every body cell's text MUST be `--sdt-text`'s value, or with no token `CanvasText`, whatever the page's own text
+colour.
 - Examples (the test runs every row; the message rows in the no-token view, the others in the light view; each cell's
   computed background equals the value of `--sdt-surface` or `--sdt-stripe`, or with no token `Canvas` for the
   surface; the test first asserts that the surface and the stripe differ):
@@ -5819,8 +5819,8 @@ be `--sdt-text`'s value, or with no token `CanvasText`, whatever the page's own 
   |---|---|
   | r1 to r4 | the cells of r1 and r3; r2 and r4 show the surface |
   | page 2 of `pageSize` 5: r6 to r10 | the cells of r6, r8 and r10 (the count starts on each page) |
-  | the empty message (`rows []`) | none: its cell shows the surface |
-  | the stopped message (`status 'stopped'`) | none: its cell shows the surface |
+  | the empty message (`rows []`) | none: its cell shows the surface, also with the pointer over it |
+  | the stopped message (`status 'stopped'`) | none: its cell shows the surface, also with the pointer over it |
   | r1 to r4, `striped` not given | the cells of r1 and r3 (the default) |
   | r1 to r4, `striped false` | none |
 
