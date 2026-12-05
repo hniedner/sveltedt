@@ -1,11 +1,12 @@
 name: Windows
 
-# The checks that need a Windows runner: NVDA reading the task script (PRD-A5, docs/screen-reader-tasks.md) in
-# Firefox, Chrome and Edge. Not required and not part of `gate`: a reader job that every pull request needs could block
+# The checks that need a Windows runner, each in Firefox, Chrome and Edge: NVDA reading the task script (PRD-A5,
+# docs/screen-reader-tasks.md), and the forced-colours checks under a real Windows contrast theme (PRD-A8, decision
+# 012). Not required and not part of `gate`: a Windows job that every pull request needs could block
 # every merge. It runs on main, weekly (the runner image's browsers move between merges), by hand, and on pull requests
 # into main that change the component, the test site, the root's dependencies, or this job. The site is built on ubuntu (the
 # repository is not built on Windows) and served on Windows by the site's own server. Guidepup comes from windows/'s
-# own lockfile; nothing of it enters the root's.
+# own lockfile, and the contrast checks' Playwright from the same; nothing of it enters the root's.
 on:
   push:
     branches: [main]
@@ -122,4 +123,62 @@ jobs:
           name: nvda-${{ matrix.browser }}
           path: windows/test-results/
           # warn: a job that failed before the tests (an install) has none, and its own error says why
+          if-no-files-found: warn
+
+  # A11Y-11 under a real Windows contrast theme (PRD-A8, decision 012): one job per browser, the theme turned on by
+  # the job's own script before the tests, which first check that it is on and that the screenshots show it. Steps as
+  # the nvda job's, without NVDA
+  contrast:
+    needs: [site]
+    runs-on: windows-latest
+    timeout-minutes: 20
+    permissions:
+      contents: read
+    strategy:
+      fail-fast: false
+      matrix:
+        browser: [firefox, chrome, msedge]
+    env:
+      PW_PROJECT: ${{ matrix.browser }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version-file: .node-version
+      - name: Runner image
+        run: Write-Output "$env:ImageOS $env:ImageVersion $([Environment]::OSVersion.VersionString)"
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: site-dist
+          path: site/dist/
+      - name: Link the package for the site's server
+        run: |
+          New-Item -ItemType Directory -Force -Path site/node_modules/@coding_doc | Out-Null
+          New-Item -ItemType Junction -Path site/node_modules/@coding_doc/sveltedt -Target $PWD.Path
+      - name: Install the Windows tests' locked dependencies
+        working-directory: windows
+        run: pnpm install --frozen-lockfile
+      - name: Install Playwright's Firefox
+        if: matrix.browser == 'firefox'
+        working-directory: windows
+        run: pnpm exec playwright install firefox
+      # The theme stays on for the rest of the job; the job's virtual machine is discarded after it
+      - name: Turn the contrast theme on
+        working-directory: windows
+        run: ./high-contrast.ps1
+      - name: The forced-colours checks
+        working-directory: windows
+        timeout-minutes: 10
+        run: pnpm exec playwright test -c contrast.config.ts --project $env:PW_PROJECT
+      - name: Upload the screenshots, traces and theme colours
+        if: ${{ !cancelled() }}
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: contrast-${{ matrix.browser }}
+          path: |
+            windows/test-results/
+            windows/theme-colors.json
           if-no-files-found: warn
