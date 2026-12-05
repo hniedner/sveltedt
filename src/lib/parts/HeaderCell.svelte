@@ -89,7 +89,7 @@
     pointer = null;
     table.cancel();
   }
-  // Escape during a drag ends it with no drop and goes no further, so an Escape handler of the application on the
+  // Escape during a drag ends it with no drop and goes no further, so a `keydown` handler of the application on the
   // document or around the table does not see it (COL-16); with no drag Escape is left alone. The listener is the
   // grip's own: Svelte would hand an `onkeydown` the key only at the root it mounted in, after the elements between
   // have seen it
