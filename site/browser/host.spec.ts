@@ -392,9 +392,10 @@ test.describe("THEME-51", () => {
         exact: true,
       });
       await button.click();
+      // The dialog moves focus to its field on its toggle, which can come a frame after it shows
       await expect(
-        page.getByRole("dialog", { name: "Id filter" }),
-      ).toBeVisible();
+        page.getByRole("dialog", { name: "Id filter" }).getByRole("searchbox"),
+      ).toBeFocused();
       await page.mouse.move(0, 0);
       await expect(button).toHaveAttribute("aria-expanded", "true");
       expect(

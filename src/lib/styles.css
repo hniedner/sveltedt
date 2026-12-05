@@ -336,8 +336,9 @@
   margin-inline-start: 0.375em;
 }
 
-/* A filter button shows its icon without a border, which appears under the pointer and on focus (PRD-T17). The border
-   stays, transparent, so the button keeps its size when it shows. After the controls' rule, which these tie with */
+/* A filter button shows its icon without a border, which appears under the pointer and on focus (PRD-T17), and while
+   its dialog is open (below). The border stays, transparent, so the button keeps its size when it shows. After the
+   controls' rule, which these tie with */
 /* @spec("THEME-51") */
 :where(.sdt-th) > .sdt-button {
   border-color: transparent;
