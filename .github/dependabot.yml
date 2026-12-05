@@ -87,8 +87,8 @@ updates:
         applies-to: security-updates
         patterns: ["*"]
   # The Windows tests (PRD-A5: NVDA driven by Guidepup in CI) have their own manifest and lockfile (SUP-09). Same
-  # cooldown as the root's npm entry. One group: @guidepup/playwright pins a peer range of @playwright/test, so they
-  # move together; the pull request runs the Windows workflow through its paths filter.
+  # cooldown as the root's npm entry. One group: @guidepup/playwright has peer floors on @playwright/test and
+  # @guidepup/guidepup, so they move together; the pull request runs the Windows workflow through its paths filter.
   - package-ecosystem: npm
     directory: /windows
     schedule:

@@ -9,94 +9,79 @@ import {
 import { readFileSync } from "node:fs";
 import { writeFile } from "node:fs/promises";
 import { release } from "node:os";
+import { DRIVEN, readTasks, words } from "../scripts/screen-reader-tasks.ts";
 
-// The task script of PRD-A5 with NVDA (docs/screen-reader-tasks.md). The table there holds every expected phrase; this
-// file holds the keys. Each row is checked on the one announcement its last key produced.
+// The task script of PRD-A5 with NVDA (docs/screen-reader-tasks.md). The table there holds every expected phrase,
+// read by scripts/screen-reader-tasks.ts; this file holds the keys. Each row is checked on the one announcement its
+// last key produced.
 
 // Every phrase NVDA speaks during an action, until 1 s of silence: "initial" would keep only the first speech message
 test.use({ nvdaStartOptions: { capture: true } });
 
-/** The ids this file drives, in the order of the table. */
-const DRIVEN = ["N1", "N2", "N3", "N4", "N5", "N6", "N7", "N8", "N9", "N10"];
+const TASKS = readTasks(
+  readFileSync(
+    new URL("../docs/screen-reader-tasks.md", import.meta.url),
+    "utf8",
+  ),
+);
 
-interface Task {
-  phrases: string[];
-  /** The row's mark, `not run: #N`, or null when the row is checked. */
-  skip: string | null;
+/** One test's rows: every row it reached, in order, and those of them skipped by their mark. */
+interface Rows {
+  handled: string[];
+  skipped: string[];
 }
 
-/** The task table by id. Throws on a row it cannot read, so a broken table never passes by checking nothing. */
-function readTasks(): Map<string, Task> {
-  const url = new URL("../docs/screen-reader-tasks.md", import.meta.url);
-  const tasks = new Map<string, Task>();
-  for (const line of readFileSync(url, "utf8").split("\n")) {
-    // | Id | Page | Task | Keys | Phrases | Source | Mark |
-    const cells = line.split("|").map((cell) => cell.trim());
-    const id = cells[1] ?? "";
-    if (!/^N\d+$/.test(id)) continue;
-    if (cells.length !== 9) throw new Error(`${id}: not 7 cells`);
-    const phrases = [...(cells[5] ?? "").matchAll(/`([^`]+)`/g)].map(
-      (match) => match[1] ?? "",
-    );
-    const mark = cells[7] ?? "";
-    if (!phrases.length) throw new Error(`${id}: no phrase`);
-    if (mark && !/^not run: #\d+$/.test(mark))
-      throw new Error(`${id}: the mark "${mark}" is not "not run: #N"`);
-    tasks.set(id, { phrases, skip: mark || null });
-  }
-  const ids = [...tasks.keys()];
-  if (ids.join() !== DRIVEN.join())
-    throw new Error(
-      `the table has ${ids.join()}, this file drives ${DRIVEN.join()}`,
-    );
-  return tasks;
-}
-const TASKS = readTasks();
-
-/** A phrase on word boundaries: "row 1" does not match "row 10". */
-const words = (phrase: string): RegExp =>
-  new RegExp(
-    `(?<![\\p{L}\\p{N}])${phrase.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}(?![\\p{L}\\p{N}])`,
-    "u",
-  );
-
-const ran: string[] = [];
-const skipped: string[] = [];
-
-/** Checks task `id` on `said`, the announcement of its last key; soft, so one run reports every missing phrase. */
-function check(id: string, said: string): void {
+/** Checks row `id` on `said`, the announcement of its last key; soft, so one run reports every missing phrase. A row
+ * marked not run is skipped, and the skip shows in the report. */
+function check(rows: Rows, testInfo: TestInfo, id: string, said: string): void {
   const task = TASKS.get(id);
   if (!task) throw new Error(`${id}: no row in the task table`);
+  rows.handled.push(id);
   if (task.skip) {
-    skipped.push(`${id} (${task.skip})`);
+    rows.skipped.push(id);
+    testInfo.annotations.push({
+      type: "not run",
+      description: `${id}: ${task.skip}`,
+    });
     return;
   }
-  ran.push(id);
   for (const phrase of task.phrases)
     expect.soft(said, `${id}: "${phrase}"`).toMatch(words(phrase));
 }
 
-// What NVDA said in this test, one entry per action, with what ran: kept as a file of the job's artifact, because the
-// run log expires. Written whether the test passed or not.
+/** The end of a test that reached its last key: it handled exactly its rows, in order, so a dropped check fails. */
+function handledAll(rows: Rows, ids: readonly string[]): void {
+  expect(rows.handled, "every row of this test, in order").toEqual(ids);
+}
+
+// What NVDA said in this test, one entry per action, with the rows handled and skipped: kept as a file of the job's
+// artifact, because the run log expires. Written whether the test passed or not; a failure to write it is reported
+// beside the test's own error, never in its place.
 async function keepLog(
   nvda: NVDAPlaywright,
   browser: Browser,
   testInfo: TestInfo,
+  rows: Rows,
 ): Promise<void> {
-  const record = {
-    test: testInfo.title,
-    project: testInfo.project.name,
-    nvda: nvda.version,
-    browser: browser.version(),
-    windows: release(),
-    image: `${process.env.ImageOS ?? "?"} ${process.env.ImageVersion ?? "?"}`,
-    spoken: await nvda.spokenPhraseLog(),
-  };
-  console.log(JSON.stringify(record, undefined, 2));
-  await writeFile(
-    testInfo.outputPath("spoken.json"),
-    JSON.stringify(record, undefined, 2),
-  );
+  try {
+    const record = {
+      test: testInfo.title,
+      project: testInfo.project.name,
+      nvda: nvda.version,
+      browser: browser.version(),
+      windows: release(),
+      image: `${process.env.ImageOS ?? "?"} ${process.env.ImageVersion ?? "?"}`,
+      ...rows,
+      spoken: await nvda.spokenPhraseLog(),
+    };
+    console.log(JSON.stringify(record, undefined, 2));
+    await writeFile(
+      testInfo.outputPath("spoken.json"),
+      JSON.stringify(record, undefined, 2),
+    );
+  } catch (error) {
+    console.error(`The phrase log of "${testInfo.title}" was not kept:`, error);
+  }
 }
 
 // Guidepup finds the browser window by the page's title at the start of the window title NVDA reads, or by an
@@ -116,42 +101,39 @@ async function open(
   await nvda.navigateToWebContent();
 }
 
-test.afterAll(() => {
-  console.log(
-    `Tasks checked: ${ran.join(", ") || "none"}. Skipped: ${skipped.join(", ") || "none"}.`,
-  );
-});
-
 test("the table, its rows and a cell with its header", async ({
   page,
   nvda,
   browser,
 }, testInfo) => {
+  const rows: Rows = { handled: [], skipped: [] };
   try {
     await open(page, nvda, "/table-plain.html");
     // T stops on the caption (decision 009), so Down enters the header row before the table commands
     await nvda.perform(NVDAKeyCodeCommands.moveToNextTable);
-    check("N1", await nvda.lastSpokenPhrase());
+    check(rows, testInfo, "N1", await nvda.lastSpokenPhrase());
     await nvda.next();
-    check("N2", await nvda.lastSpokenPhrase());
+    check(rows, testInfo, "N2", await nvda.lastSpokenPhrase());
     await nvda.perform(NVDAKeyCodeCommands.moveToNextRow);
-    check("N3", await nvda.lastSpokenPhrase());
+    check(rows, testInfo, "N3", await nvda.lastSpokenPhrase());
     await nvda.perform(NVDAKeyCodeCommands.moveToNextColumn);
-    check("N4", await nvda.lastSpokenPhrase());
+    check(rows, testInfo, "N4", await nvda.lastSpokenPhrase());
+    handledAll(rows, DRIVEN.table);
   } finally {
-    await keepLog(nvda, browser, testInfo);
+    await keepLog(nvda, browser, testInfo, rows);
   }
 });
 
-test("a sort button, the row count after a sort and the new order", async ({
+test("a sort button, the row count after a sort and the button's sort state", async ({
   page,
   nvda,
   browser,
 }, testInfo) => {
+  const rows: Rows = { handled: [], skipped: [] };
   try {
     await open(page, nvda, "/sort-plain.html");
     await nvda.press("Tab");
-    check("N5", await nvda.lastSpokenPhrase());
+    check(rows, testInfo, "N5", await nvda.lastSpokenPhrase());
     await nvda.press("Enter");
     // The press reached the button: the page records the consumer's onsort call (SORT-01)
     expect(
@@ -179,11 +161,12 @@ test("a sort button, the row count after a sort and the new order", async ({
       );
       await page.waitForTimeout(2000);
     });
-    check("N6", spokenPhrase);
+    check(rows, testInfo, "N6", spokenPhrase);
     await nvda.perform(NVDAKeyCodeCommands.reportCurrentFocus);
-    check("N7", await nvda.lastSpokenPhrase());
+    check(rows, testInfo, "N7", await nvda.lastSpokenPhrase());
+    handledAll(rows, DRIVEN.sort);
   } finally {
-    await keepLog(nvda, browser, testInfo);
+    await keepLog(nvda, browser, testInfo, rows);
   }
 });
 
@@ -192,19 +175,21 @@ test("the pager, a blocked step and the current page", async ({
   nvda,
   browser,
 }, testInfo) => {
+  const rows: Rows = { handled: [], skipped: [] };
   try {
     await open(page, nvda, "/pager-plain.html");
     // The page's main landmark comes before the pager's navigation
     await nvda.nextLandmark();
     await nvda.nextLandmark();
-    check("N8", await nvda.lastSpokenPhrase());
+    check(rows, testInfo, "N8", await nvda.lastSpokenPhrase());
     // First page, then Previous page: both blocked on the first page and still focusable (PAGE-05)
     await nvda.press("Tab");
     await nvda.press("Tab");
-    check("N9", await nvda.lastSpokenPhrase());
+    check(rows, testInfo, "N9", await nvda.lastSpokenPhrase());
     await nvda.press("Tab");
-    check("N10", await nvda.lastSpokenPhrase());
+    check(rows, testInfo, "N10", await nvda.lastSpokenPhrase());
+    handledAll(rows, DRIVEN.pager);
   } finally {
-    await keepLog(nvda, browser, testInfo);
+    await keepLog(nvda, browser, testInfo, rows);
   }
 });

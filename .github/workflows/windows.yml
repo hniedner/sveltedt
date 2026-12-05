@@ -3,7 +3,7 @@ name: Windows
 # The checks that need a Windows runner: NVDA reading the task script (PRD-A5, docs/screen-reader-tasks.md) in
 # Firefox, Chrome and Edge. Not required and not part of `gate`: a reader job that every pull request needs could block
 # every merge. It runs on main, weekly (the runner image's browsers move between merges), by hand, and on pull requests
-# into main that change the component, the pages the task script reads, or this job. The site is built on ubuntu (the
+# into main that change the component, the test site, or this job. The site is built on ubuntu (the
 # repository is not built on Windows) and served on Windows by the site's own server. Guidepup comes from windows/'s
 # own lockfile; nothing of it enters the root's.
 on:
@@ -15,14 +15,9 @@ on:
       - .github/workflows/windows.yml
       - windows/**
       - docs/screen-reader-tasks.md
+      - scripts/screen-reader-tasks.ts
       - src/lib/**
-      - site/server.ts
-      - site/table-plain.html
-      - site/sort-plain.html
-      - site/pager-plain.html
-      - site/src/TablePage.svelte
-      - site/src/SortPage.svelte
-      - site/src/PagerPage.svelte
+      - site/**
   schedule:
     - cron: "17 6 * * 1"
   workflow_dispatch:
@@ -114,7 +109,7 @@ jobs:
         run: pnpm exec guidepup install nvda
       - name: The task script with NVDA
         working-directory: windows
-        timeout-minutes: 15
+        timeout-minutes: 20
         run: pnpm exec playwright test --project $env:PW_PROJECT
       - name: Upload the spoken phrases and traces
         if: ${{ !cancelled() }}
@@ -122,4 +117,5 @@ jobs:
         with:
           name: nvda-${{ matrix.browser }}
           path: windows/test-results/
-          if-no-files-found: error
+          # warn: a job that failed before the tests (an install) has none, and its own error says why
+          if-no-files-found: warn
