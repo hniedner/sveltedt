@@ -179,7 +179,11 @@ is in [What SvelteDT does not do yet](not-yet.md). SvelteDT holds:
 - row and cell classes from the data: `rowClass({ row })` adds classes to a body row's `tr` and
   `cellClass({ row, column })` to a body cell's `td`, after the column's `class`, called again when a row is a new
   object or reactive state they read changes; a hook that is not a function, returns anything but a string,
-  `undefined` or `null`, or throws gets the alert ([styling guide](styling.md)).
+  `undefined` or `null`, or throws gets the alert ([styling guide](styling.md));
+- striped rows, on by default: `striped` shows a stripe on every other data row from the first, counted on each page
+  (proved in Chromium, Firefox and WebKit); the surface, the stripe and the rows' text each read a token, with
+  system-colour fallbacks; `false` turns it off, and a value that is not a boolean gets the alert
+  ([styling guide](styling.md)). Limit: a row class's background replaces the stripe on its row.
 
 What it does not do yet: [What SvelteDT does not do yet](not-yet.md).
 

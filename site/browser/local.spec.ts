@@ -166,25 +166,39 @@ for (const { label, presses, cells, rows, amounts } of MARKS) {
       await page.getByRole("button", { name: press, exact: true }).click();
     // The rows the presses show, before the one-shot read of their styles
     await expect(firstCells(page)).toHaveText(cells);
-    // Per body row: its item, whether its tr has a background, and the font weight of each of its cells
+    // The mark's colour, from an element given the class
+    const amber = await page.evaluate(() => {
+      const element = document.createElement("div");
+      element.className = "bg-amber-100";
+      document.body.append(element);
+      const colour = getComputedStyle(element).backgroundColor;
+      element.remove();
+      return colour;
+    });
+    // Per body row: its item, its cells' backgrounds (a reader sees the cells, which cover the row) and font weights
     const read = await page
       .getByRole("table", { name: "Items" })
       .locator("tbody tr")
       .evaluateAll((trs: HTMLTableRowElement[]) =>
         trs.map((tr) => ({
           item: Number(tr.cells[0]?.textContent?.match(/Item (\d+)/)?.[1]),
-          background: getComputedStyle(tr).backgroundColor,
+          backgrounds: [...tr.cells].map(
+            (td) => getComputedStyle(td).backgroundColor,
+          ),
           weights: [...tr.querySelectorAll("td")].map(
             (td) => getComputedStyle(td).fontWeight,
           ),
         })),
       );
-    const transparent = ["rgba(0, 0, 0, 0)", "transparent"];
+    expect(amber, "the page has the class's rule").not.toBe("rgba(0, 0, 0, 0)");
     expect(
-      read
-        .filter(({ background }) => !transparent.includes(background))
-        .map(({ item }) => item),
-    ).toEqual(rows);
+      read.map(({ item, backgrounds }) => [
+        item,
+        backgrounds.map((colour) => colour === amber),
+      ]),
+    ).toEqual(
+      read.map(({ item }) => [item, Array(3).fill(rows.includes(item))]),
+    );
     // Name, Region, Amount: only a marked item's Amount cell is bold
     expect(read.map(({ item, weights }) => [item, weights])).toEqual(
       read.map(({ item }) => [
