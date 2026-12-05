@@ -116,8 +116,8 @@ export interface DataTableSortSummaryEntry extends DataTableSortEntry {
 }
 
 /**
- * Every fixed word of the table: the state messages, the live count, the sort words, the filter and search words and
- * the alert texts. The `messages` prop replaces any of the English defaults.
+ * Every fixed word of the table: the state messages, the live count, the sort words, the filter, search and column
+ * words and the alert texts. The `messages` prop replaces any of the English defaults.
  */
 export interface DataTableMessages {
   /** The status message while the rows load. */

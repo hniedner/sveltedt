@@ -230,6 +230,7 @@ The data table. Its props are {@link DataTableProps}.
   {#if oncolumnstate && fault === null}<ColumnChooser
       {columns}
       {columnState}
+      {hidden}
       {words}
       {oncolumnstate}
     />{/if}
