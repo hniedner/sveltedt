@@ -82,13 +82,23 @@ test.describe("VIEW-03, an unknown tokens value shows its text and no table", ()
     });
 });
 
+// VIEW-05's URLs; the last two show the alert of THEME-61
+const VARIANT_ROWS = [
+  ...["/?striped=0", "/?striped", "/?striped=1", "/?hover=0", "/?hover"].map(
+    (url) => ({ url }),
+  ),
+  ...["/?striped=true", "/?hover=yes"].map((url) => ({ url, alert: true })),
+];
+
 // @spec("VIEW-04")
 test.describe("VIEW-04, no policy violation on the views' URLs", () => {
-  for (const row of [...TOKEN_ROWS, ...UNKNOWN_ROWS])
+  for (const row of [...TOKEN_ROWS, ...UNKNOWN_ROWS, ...VARIANT_ROWS])
     test(row.url, async ({ page }) => {
       await open(page, row.url);
       if ("text" in row)
         await expect(page.getByText(/^\s*Unknown tokens value:/)).toBeVisible();
+      else if ("alert" in row)
+        await expect(page.getByRole("alert")).toBeVisible();
       else
         await expect(
           page.getByRole("table").locator("tbody").getByRole("row"),

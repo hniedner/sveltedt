@@ -16,8 +16,8 @@ const isSortEntry = (entry: unknown): boolean =>
 // No type guard on purpose: Array.isArray would widen a readonly array to any[]
 const isList = (value: unknown): boolean => Array.isArray(value);
 
-// The code of the first fault, in the order of RND-05's table, SORT-15's, FILT-32's, COL-25's and then THEME-31's, or
-// null when the input is valid
+// The code of the first fault, in the order of RND-05's table, SORT-15's, FILT-32's, COL-25's, THEME-31's and then
+// THEME-61's, or null when the input is valid
 export function validateTable<Row>(
   input: Pick<
     DataTableProps<Row>,
@@ -39,6 +39,8 @@ export function validateTable<Row>(
     | "rowClass"
     | "cellClass"
     | "columnState"
+    | "striped"
+    | "hover"
   > & { emptyOption: string },
 ): TableFault | null {
   const { rows, columns, getRowId, caption, regionLabel, status } = input;
@@ -97,7 +99,7 @@ const propFault = <Row>(
   filterFault(input) ??
   searchFault(input) ??
   columnStateFault(input.columnState) ??
-  classFault(input);
+  styleFault(input);
 
 // COL-25: the column state given and not an object, `hidden` not a list, `order` given and not a list, `widths` given
 // and not an object: a wrong shape. Null is no state, no order and no widths; content that no longer fits the columns
@@ -160,14 +162,17 @@ function resultsInvalid<Row>({
   }
 }
 
-// THEME-31's faults, with THEME-56's as classInvalid. They stay after SORT-15's, FILT-32's and the search's; COL-25's,
-// SEL-10's and CHILD-09's go before this call (THEME-55), THEME-38's after it.
-function classFault<Row>(
+// THEME-31's faults, with THEME-56's as classInvalid, then THEME-61's: a variant given and not a boolean (null and
+// undefined are the default). They stay after SORT-15's, FILT-32's and the search's; COL-25's, SEL-10's and CHILD-09's
+// go before this call (THEME-55), THEME-38's after it.
+function styleFault<Row>(
   input: Parameters<typeof validateTable<Row>>[0],
 ): TableFault | null {
-  const { columns } = input;
+  const { columns, striped, hover } = input;
   const notText = (value: unknown): boolean =>
     given(value) && typeof value !== "string";
+  const notBoolean = (value: unknown): boolean =>
+    given(value) && typeof value !== "boolean";
   return firstFault<TableFault>([
     [
       "classInvalid",
@@ -183,6 +188,7 @@ function classFault<Row>(
           (column) => given(column.align) && !ALIGNS.includes(column.align),
         ),
     ],
+    ["variantInvalid", () => notBoolean(striped) || notBoolean(hover)],
   ]);
 }
 

@@ -4,6 +4,10 @@
    this file every token takes its system-colour fallback. */
 
 [data-theme="light"] {
+  --sdt-surface: #ffffff;
+  --sdt-text: #0f172a;
+  --sdt-stripe: #f8fafc;
+  --sdt-hover: #f1f5f9;
   --sdt-border: #cbd5e1;
   --sdt-header-border: #94a3b8;
   --sdt-progress: #1d4ed8;
@@ -16,6 +20,10 @@
 }
 
 [data-theme="dark"] {
+  --sdt-surface: #0f172a;
+  --sdt-text: #f1f5f9;
+  --sdt-stripe: #162032;
+  --sdt-hover: #1e293b;
   --sdt-border: #475569;
   --sdt-header-border: #64748b;
   --sdt-progress: #93c5fd;

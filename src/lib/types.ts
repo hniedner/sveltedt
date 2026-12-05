@@ -332,6 +332,16 @@ export interface DataTableProps<Row> {
       }) => string | null | undefined)
     | null;
   /**
+   * Every other data row, from the first, shows the stripe surface (`--sdt-stripe`); default true. Null or undefined
+   * is the default; any value but a boolean shows the invalid-input alert.
+   */
+  striped?: boolean | null;
+  /**
+   * The data row under the pointer shows the hover surface (`--sdt-hover`), where the device can hover; default
+   * true. Null or undefined is the default; any value but a boolean shows the invalid-input alert.
+   */
+  hover?: boolean | null;
+  /**
    * The application's column state: the columns it hides. Null or absent: every column shows. The table shows the
    * state it is given and never changes it itself.
    */

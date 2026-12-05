@@ -2,6 +2,7 @@
 // loaded first (spec/table.md sections 6 to 8).
 // Each host is its own page load: the package's stylesheet alone, or Bootstrap 5.3's compiled CSS first.
 import { expect, test, type Locator, type Page } from "@playwright/test";
+import { computed } from "./colours.ts";
 import { cellPadding, expectTheme10 } from "./theme-table.ts";
 
 // The package's stylesheet is served as the file the package ships, unbundled, beside the application's file
@@ -57,6 +58,17 @@ test.describe("THEME-10", () => {
     });
 });
 
+// THEME-11's application background (site/public/host-app.css) and the stripe's fallback (THEME-64)
+const APP_BACKGROUND = "rgb(255, 240, 200)";
+const STRIPE = "color-mix(in srgb, CanvasText 4%, Canvas)";
+const cellBackgrounds = (page: Page, name: string): Promise<string[]> =>
+  page
+    .getByRole("region", { name })
+    .getByRole("cell")
+    .evaluateAll((cells) =>
+      cells.map((cell) => getComputedStyle(cell).backgroundColor),
+    );
+
 // @spec("THEME-11")
 test.describe("THEME-11", () => {
   for (const host of ["none", "bootstrap"]) {
@@ -77,6 +89,18 @@ test.describe("THEME-11", () => {
       expect(await cellPadding(page, "Other table")).toEqual(
         Array(4).fill(["8px", "10px", "8px", "10px"]),
       );
+      // The same file's background: over the stripe (r1) and the surface (r2) in the first table only (THEME-62)
+      const stripe = await computed(page, STRIPE);
+      const surface = await computed(page, "Canvas");
+      expect(await cellBackgrounds(page, "Orders table")).toEqual(
+        Array(4).fill(APP_BACKGROUND),
+      );
+      expect(await cellBackgrounds(page, "Other table")).toEqual([
+        stripe,
+        stripe,
+        surface,
+        surface,
+      ]);
     });
   }
 });

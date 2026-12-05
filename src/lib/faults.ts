@@ -1,9 +1,9 @@
 import { DEV } from "esm-env";
 import type { PagerFault } from "./pager.ts";
 
-// The codes of SORT-15, FILT-32, COL-25 and THEME-31. When one of these is the fault, the columns have passed RND-05's
-// checks (id, label, content); their own sort, filter, class or alignment settings, or the column state, may be the
-// fault. So the controls that read the columns (FILT-30) can still show. A new code of these groups goes in this array,
+// The codes of SORT-15, FILT-32, COL-25, THEME-31 and THEME-61. When one of these is the fault, the columns have passed
+// RND-05's checks (id, label, content); their own sort, filter, class or alignment settings, the column state or a
+// variant may be the fault. So the controls that read the columns (FILT-30) can still show. A new code of these groups goes in this array,
 // not in the union below.
 export const KEEPS_RESET = [
   "sortableInvalid",
@@ -22,9 +22,10 @@ export const KEEPS_RESET = [
   "columnStateInvalid",
   "classInvalid",
   "alignInvalid",
+  "variantInvalid",
 ] as const;
 
-// The code of each fault of the table: RND-05's table, then SORT-15's, FILT-32's, COL-25's and THEME-31's
+// The code of each fault of the table: RND-05's table, then SORT-15's, FILT-32's, COL-25's, THEME-31's and THEME-61's
 export type TableFault =
   | "captionEmpty"
   | "regionLabelEmpty"
@@ -79,6 +80,7 @@ export function faultLine(code: FaultCode): string {
     maxLengthInvalid: "The text length limit is not a valid number.",
     classInvalid: "A class setting is not valid.",
     alignInvalid: "A column alignment is not valid.",
+    variantInvalid: "A table variant setting is not valid.",
     columnStateInvalid: "The column state is not valid.",
     totalInvalid: "The row total is not a valid number.",
     offsetInvalid: "The page offset is not a valid number.",
