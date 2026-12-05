@@ -1130,11 +1130,12 @@ and fails on an `!important`.
 With the stylesheet alone and no `--sdt-*` defined, the table and the pager have a finished look, in the manner of
 DataTables' default stylesheet:
 - the table is at least as wide as its region; a table wider than the region still scrolls it (section 5.1);
-- the header reads as a header: bold labels, a lower rule thicker than a row divider, and space between a label, its
-  sort mark, its filter button and its grip;
+- the header reads as a header: bold labels, a lower rule with more contrast than a row divider, a mark on every
+  column that sorts (muted while it is not sorted, full while it is), and space between a label, its sort mark, its
+  filter button and its grip;
 - the controls above the table share lines, aligned and spaced, and wrap at a narrow width instead of overflowing;
 - the pager's parts (rows per page, the information line, the page buttons) are spaced on a line that wraps; the page
-  buttons share one minimum size and have space between them.
+  buttons share one minimum size and have space between them, and only the current page has a border.
 
 Every declaration keeps PRD-T1, PRD-T2 (the floor), PRD-T6 (the variants stay off by default, and one turned on still
 paints its stripe, hover or borders), PRD-T11 (the layout values join its literal table, equal on its three hosts),
@@ -1146,11 +1147,12 @@ look as a whole at each release preview.
 
 - **Reason:** The owner, 2026-12-05: "I would expect that we have some default styling that could be used out of the
   box." A DataTables user gets a finished look from its default stylesheet (FETCHED 2026-12-05, DataTables 3.1.5
-  `dataTables.dataTables.css`: the table at `width: 100%`; bold header cells over a bottom border stronger than the
-  body's; control rows laid out by flexbox with 1em between controls; paging buttons with padding and a minimum width).
-  Two points are SvelteDT's own: lines that wrap where DataTables stacks its control rows below 768px, and a rule
-  thicker rather than darker, since without tokens both rules take system colours (INFERRED). "Usable without tokens"
-  (PRD-T2) is not a finished look.
+  `dataTables.dataTables.css`: the table at `width: 100%`; bold header cells over a bottom border darker than the
+  body's; control rows laid out by flexbox with 1em between controls; paging buttons with padding and a minimum width,
+  a border only on the current page; on every orderable column both sort arrows at opacity 0.125, the current one at
+  0.65; seen on its home page and its zero-configuration example the same day). Two points are SvelteDT's own: lines
+  that wrap where DataTables stacks its control rows below 768px, and a muted sort mark that keeps the 3:1 of section
+  4.3 rather than an opacity of 0.125 (INFERRED). "Usable without tokens" (PRD-T2) is not a finished look.
 - **Priority:** must
 
 #### PRD-I1
