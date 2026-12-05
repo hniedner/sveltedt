@@ -1,0 +1,114 @@
+name: NVDA spike
+
+# The spike of #179: can NVDA with Firefox be driven on a hosted Windows runner? This file lives on the spike branch
+# only and runs on a push to it; it is never merged. The site is built on ubuntu (the repository has never built on
+# Windows) and served on Windows by the site's own server. Guidepup and its Playwright piece come from spike-nvda's own
+# lockfile; nothing of them enters the root's.
+on:
+  push:
+    branches: [spike/nvda-firefox-179]
+
+permissions: {}
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  site:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version-file: .node-version
+      - name: Install the locked development dependencies
+        run: pnpm install --frozen-lockfile
+      - name: Build the test site
+        run: pnpm run site:build
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: site-dist
+          path: site/dist/
+          if-no-files-found: error
+
+  # Three runs on three fresh runners (scope 6): the phrases must repeat with no retry. One native command per step:
+  # the runner's PowerShell stops on a failed cmdlet, but on a failed program only when it is the step's last command.
+  nvda:
+    needs: [site]
+    runs-on: windows-latest
+    timeout-minutes: 40
+    permissions:
+      contents: read
+    strategy:
+      fail-fast: false
+      matrix:
+        run: [1, 2, 3]
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version-file: .node-version
+      - name: Runner image
+        run: Write-Output "$env:ImageOS $env:ImageVersion $([Environment]::OSVersion.VersionString)"
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: site-dist
+          path: site/dist/
+      # site/server.ts imports @coding_doc/sveltedt/query, which the root install resolves through the site's
+      # workspace link; this job installs no root dependency, so it makes that one link itself
+      - name: Link the package for the site's server
+        run: |
+          New-Item -ItemType Directory -Force -Path site/node_modules/@coding_doc | Out-Null
+          New-Item -ItemType Junction -Path site/node_modules/@coding_doc/sveltedt -Target $PWD.Path
+      - name: Install the spike's locked dependencies
+        working-directory: spike-nvda
+        run: pnpm install --frozen-lockfile
+      - name: Install Playwright's Firefox
+        working-directory: spike-nvda
+        run: pnpm exec playwright install firefox
+      # A portable NVDA, checked against the sha256 in @guidepup/guidepup's manifest, under %LOCALAPPDATA%\guidepup.
+      # `guidepup setup` is not run: on Windows it does nothing.
+      - name: Install NVDA
+        working-directory: spike-nvda
+        run: pnpm exec guidepup install nvda
+      - id: firefox
+        name: Table with NVDA and Firefox
+        working-directory: spike-nvda
+        timeout-minutes: 12
+        run: pnpm exec playwright test --project firefox --grep "reads the table"
+      # Scope 7, only when Firefox can be driven; its own output folder, as Playwright empties the folder at start
+      - name: Live count with NVDA and Firefox
+        if: steps.firefox.outcome == 'success'
+        working-directory: spike-nvda
+        timeout-minutes: 12
+        run: pnpm exec playwright test --project firefox --grep "live count" --output test-results-live
+      # Scope 5's fallback, only when the Firefox step failed
+      - name: Install Playwright's Chromium (fallback)
+        if: failure() && steps.firefox.outcome == 'failure'
+        working-directory: spike-nvda
+        run: pnpm exec playwright install chromium
+      - name: Table with NVDA and Chromium (fallback)
+        if: failure() && steps.firefox.outcome == 'failure'
+        working-directory: spike-nvda
+        timeout-minutes: 12
+        run: pnpm exec playwright test --project chromium --grep "reads the table" --output test-results-chromium
+      - name: Upload the spoken phrases and traces
+        if: ${{ !cancelled() }}
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: nvda-results-${{ matrix.run }}
+          path: |
+            spike-nvda/test-results/
+            spike-nvda/test-results-live/
+            spike-nvda/test-results-chromium/
+          if-no-files-found: error

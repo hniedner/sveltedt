@@ -1,0 +1,8 @@
+# The NVDA spike's own pnpm settings (#179): a workspace of its own, so nothing reaches the root's package.json or
+# lockfile. Same rules as the root, plus one denied build: @guidepup/setup's optional @guidepup/record depends on
+# ffmpeg-static, whose install script downloads ffmpeg. Recording is not used, so that script never runs.
+pmOnFail: ignore
+allowBuilds:
+  ffmpeg-static: false
+strictDepBuilds: true
+minimumReleaseAge: 4320
