@@ -1,18 +1,18 @@
-// THEME-62 and VIEW-05: the stripe (spec/table.md section 18, spec/site.md section 5), on the list page (20 data rows on
-// one page, one column), and the message rows on the table page, which defines no token. The token values are read
-// from the example token set, as VIEW-01 reads them.
+// THEME-62, THEME-63, THEME-64 and VIEW-05: the stripe and the hover surface (spec/table.md section 18, spec/site.md
+// section 5), on the list page (20 data rows on one page, one column), and the message rows on the table page, which
+// defines no token. The token values are read from the example token set, as VIEW-01 reads them.
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { expect, test, type Page } from "@playwright/test";
 import { exampleSets, TOKEN_SET } from "../../scripts/check-stylesheet.ts";
-import { computed, STRIPE } from "./colours.ts";
+import { channels, computed, contrast, STRIPE } from "./colours.ts";
 
 const ROOT = join(import.meta.dirname, "..", "..");
 const sets = exampleSets(readFileSync(join(ROOT, TOKEN_SET), "utf8"));
-const value = (name: string): string => {
-  const found = sets.light.get(name);
+const value = (name: string, set: "light" | "dark" = "light"): string => {
+  const found = sets[set].get(name);
   if (found === undefined)
-    throw new Error(`could not check: ${name} not in the light set`);
+    throw new Error(`could not check: ${name} not in the ${set} set`);
   return found;
 };
 
@@ -52,6 +52,51 @@ const pattern = (
 async function open(page: Page, url: string): Promise<void> {
   await page.goto(url);
   await expect(bodyRows(page).first()).toBeVisible();
+  // hover is on by default: the pointer rests outside the table
+  await page.mouse.move(0, 0);
+}
+// The pointer over the n-th body row (0-based), checked to have taken effect
+async function hoverRow(page: Page, index: number): Promise<void> {
+  const cell = bodyRows(page).nth(index).locator("td").first();
+  await cell.hover();
+  expect(await cell.evaluate((td) => td.parentElement?.matches(":hover"))).toBe(
+    true,
+  );
+}
+
+type Surfaces = {
+  surface: string;
+  stripe: string;
+  hover: string;
+  text: string;
+};
+const NO_TOKEN: Surfaces = {
+  surface: "Canvas",
+  stripe: STRIPE,
+  hover: "color-mix(in srgb, CanvasText 8%, Canvas)",
+  text: "CanvasText",
+};
+const tokens = (set: "light" | "dark"): Surfaces => ({
+  surface: value("--sdt-surface", set),
+  stripe: value("--sdt-stripe", set),
+  hover: value("--sdt-hover", set),
+  text: value("--sdt-text", set),
+});
+// The expressions as the page computes them; a test that could not tell the three surfaces apart proves nothing
+async function resolve(page: Page, expressions: Surfaces): Promise<Surfaces> {
+  const [surface, stripe, hover, text] = await Promise.all(
+    [
+      expressions.surface,
+      expressions.stripe,
+      expressions.hover,
+      expressions.text,
+    ].map((expression) => computed(page, expression)),
+  );
+  expect(
+    new Set([surface, stripe, hover]).size,
+    "the three surfaces differ",
+  ).toBe(3);
+  return { surface, stripe, hover, text };
 }
 
 // @spec("THEME-62")
@@ -82,10 +127,11 @@ test.describe("THEME-62", () => {
     await page.getByRole("button", { name: "Page 2" }).click();
     // Page 2 shows a pattern like page 1's: the read waits for its first row
     await expect(bodyRows(page).first()).not.toHaveText(first ?? "");
+    await page.mouse.move(0, 0);
     expect(await backgrounds(page)).toEqual(pattern(5, await light(page)));
   });
   for (const url of ["/table.html?rows=0", "/table.html?status=stopped"])
-    test(`${url}: the message row's cell shows the surface and the text colour`, async ({
+    test(`${url}: the message row's cell shows the surface and the text colour, also under the pointer`, async ({
       page,
     }) => {
       await open(page, url);
@@ -95,25 +141,195 @@ test.describe("THEME-62", () => {
       expect(await computed(page, STRIPE)).not.toBe(surface);
       expect(await backgrounds(page)).toEqual([[surface]]);
       expect(await texts(page)).toEqual([await computed(page, "CanvasText")]);
+      await hoverRow(page, 0);
+      expect(await backgrounds(page)).toEqual([[surface]]);
     });
 });
 
-// The rows `/` and `/?striped=0` are THEME-62's first two tests
-// @spec("VIEW-05")
-test.describe("VIEW-05, the list page passes striped from its URL", () => {
-  for (const { url, striped } of [
-    { url: "/?striped", striped: true },
-    { url: "/?striped=1", striped: true },
-  ])
-    test(url, async ({ page }) => {
+// @spec("THEME-63")
+test.describe("THEME-63", () => {
+  const ROWS = [
+    { url: "/", over: 1, shows: "hover", row: "r2" },
+    { url: "/", over: 0, shows: "hover", row: "r1 (striped)" },
+    { url: "/?hover=0", over: 1, shows: "surface", row: "r2" },
+    { url: "/?hover=0", over: 0, shows: "stripe", row: "r1" },
+  ] as const;
+  for (const { url, over, shows, row } of ROWS)
+    test(`${url}, the pointer over ${row}: its cells show the ${shows}, the other rows are unchanged`, async ({
+      page,
+    }) => {
       await open(page, url);
-      expect(await backgrounds(page)).toEqual(
-        pattern(20, await light(page), striped),
-      );
+      const s = await resolve(page, tokens("light"));
+      await hoverRow(page, over);
+      const expected = pattern(20, s);
+      expected[over] = [s[shows]];
+      expect(await backgrounds(page)).toEqual(expected);
     });
-  test("/?striped=true: the alert", async ({ page }) => {
-    await page.goto("/?striped=true");
-    await expect(page.getByRole("alert")).toBeVisible();
-    await expect(page.locator("table")).toHaveCount(0);
+  test("/table.html (three columns, no token), the pointer over r2's last cell: each cell of r2 shows the hover surface; over a header cell: no body row does, the header keeps its background", async ({
+    page,
+  }) => {
+    await open(page, "/table.html");
+    const s = await resolve(page, NO_TOKEN);
+    const header = page.getByRole("columnheader").first();
+    // The header cell's background and its row's, which shows through a transparent cell
+    const headerBackground = () =>
+      header.evaluate((th) =>
+        [th, th.parentElement ?? th].map(
+          (element) => getComputedStyle(element).backgroundColor,
+        ),
+      );
+    const before = await headerBackground();
+    await header.hover();
+    expect(await header.evaluate((th) => th.matches(":hover"))).toBe(true);
+    expect(await headerBackground()).toEqual(before);
+    expect((await backgrounds(page)).slice(0, 2)).toEqual([
+      [s.stripe, s.stripe, s.stripe],
+      [s.surface, s.surface, s.surface],
+    ]);
+    const last = bodyRows(page).nth(1).locator("td").last();
+    await last.hover();
+    expect(await last.evaluate((td) => td.matches(":hover"))).toBe(true);
+    expect((await backgrounds(page)).slice(0, 2)).toEqual([
+      [s.stripe, s.stripe, s.stripe],
+      [s.hover, s.hover, s.hover],
+    ]);
   });
+  // A touch context matches (hover: none) in each engine
+  test.describe("on a device that cannot hover", () => {
+    test.use({ hasTouch: true });
+    test("the pointer over r2: r2 keeps the surface", async ({ page }) => {
+      await open(page, "/");
+      expect(
+        await page.evaluate(() => matchMedia("(hover: none)").matches),
+      ).toBe(true);
+      const s = await resolve(page, tokens("light"));
+      await hoverRow(page, 1);
+      expect(await backgrounds(page)).toEqual(pattern(20, s));
+    });
+  });
+});
+
+// The surface (r2), the stripe (r1) and the hover surface (r2 under the pointer), the cells' distinct text colours,
+// and each background checked opaque
+async function shown(page: Page) {
+  const read = () =>
+    bodyRows(page)
+      .locator("td")
+      .evaluateAll((tds) =>
+        tds.map((td) => {
+          const style = getComputedStyle(td);
+          return { background: style.backgroundColor, text: style.color };
+        }),
+      );
+  const before = await read();
+  await hoverRow(page, 1);
+  const after = await read();
+  for (const { background } of [...before, ...after])
+    expect(channels(background)[3], `${background} is opaque`).toBe(1);
+  return {
+    surface: before[1].background,
+    stripe: before[0].background,
+    hover: after[1].background,
+    texts: [...new Set([...before, ...after].map(({ text }) => text))],
+  };
+}
+
+// @spec("THEME-64")
+test.describe("THEME-64", () => {
+  for (const set of ["light", "dark"] as const)
+    test(`the ${set} view: each surface and the text are the set's tokens`, async ({
+      page,
+    }) => {
+      await open(page, `/?tokens=${set}`);
+      const s = await resolve(page, tokens(set));
+      const { texts, ...surfaces } = await shown(page);
+      expect(surfaces).toEqual({
+        surface: s.surface,
+        stripe: s.stripe,
+        hover: s.hover,
+      });
+      expect(texts).toEqual([s.text]);
+    });
+  // The page's colour scheme, or a dark page of its own without one (THEME-51's case)
+  const PAGES = [
+    { name: "light color-scheme", scheme: "light", dark: false },
+    { name: "dark color-scheme", scheme: "dark", dark: false },
+    { name: "a dark page without color-scheme", scheme: "", dark: true },
+  ];
+  for (const { name, scheme, dark } of PAGES)
+    test(`the no-token view, ${name}: the fallbacks, and body text of at least 4.5 on each`, async ({
+      page,
+    }) => {
+      await open(page, "/?tokens=none");
+      await page.evaluate(
+        ({ scheme, dark }) => {
+          document.documentElement.style.colorScheme = scheme;
+          if (dark) {
+            document.body.style.backgroundColor = "rgb(17, 17, 17)";
+            document.body.style.color = "rgb(238, 238, 238)";
+          }
+        },
+        { scheme, dark },
+      );
+      const s = await resolve(page, NO_TOKEN);
+      const { texts, ...surfaces } = await shown(page);
+      expect(surfaces).toEqual({
+        surface: s.surface,
+        stripe: s.stripe,
+        hover: s.hover,
+      });
+      expect(texts).toEqual([s.text]);
+      for (const background of Object.values(surfaces))
+        expect(
+          contrast(s.text, background),
+          `text on ${background}`,
+        ).toBeGreaterThanOrEqual(4.5);
+      // The rules paint the body rows only: the region and the table take the page's colours
+      const outer = await page.evaluate(() =>
+        [".sdt-region", ".sdt-table"].map((selector) => {
+          const element = document.querySelector(selector);
+          const style = element ? getComputedStyle(element) : null;
+          return [
+            style?.backgroundColor,
+            style?.color === getComputedStyle(document.body).color,
+          ];
+        }),
+      );
+      expect(outer).toEqual([
+        ["rgba(0, 0, 0, 0)", true],
+        ["rgba(0, 0, 0, 0)", true],
+      ]);
+    });
+});
+
+// The first row striped, and the second row's cells under the pointer showing the hover surface; or the alert
+async function variantsOf(page: Page, url: string) {
+  await page.goto(url);
+  const alert = page.getByRole("alert");
+  await expect(alert.or(bodyRows(page).first())).toBeVisible();
+  if (await alert.isVisible()) return "alert";
+  await page.mouse.move(0, 0);
+  const s = await resolve(page, tokens("light"));
+  const stripe = (await backgrounds(page))[0][0] === s.stripe;
+  await hoverRow(page, 1);
+  const hover = (await backgrounds(page))[1][0] === s.hover;
+  return { stripe, hover };
+}
+
+// @spec("VIEW-05")
+test.describe("VIEW-05, the list page passes striped and hover from its URL", () => {
+  const ROWS = [
+    { url: "/", shows: { stripe: true, hover: true } },
+    { url: "/?striped=0", shows: { stripe: false, hover: true } },
+    { url: "/?striped", shows: { stripe: true, hover: true } },
+    { url: "/?striped=1", shows: { stripe: true, hover: true } },
+    { url: "/?hover=0", shows: { stripe: true, hover: false } },
+    { url: "/?hover", shows: { stripe: true, hover: true } },
+    { url: "/?striped=true", shows: "alert" },
+    { url: "/?hover=yes", shows: "alert" },
+  ];
+  for (const { url, shows } of ROWS)
+    test(url, async ({ page }) => {
+      expect(await variantsOf(page, url)).toEqual(shows);
+    });
 });
