@@ -31,7 +31,10 @@ not yet taken and not measured here.
 - **Guidepup against the criteria:**
   - **Licence:** MIT for the three packages and their repositories (fetched). The 40 packages of
     `windows/pnpm-lock.yaml` are MIT, Apache-2.0, ISC, BSD-3-Clause or BlueOak-1.0.0, all on the allow list
-    (measured in #432's security review). NVDA itself is "available under a modified GNU General Public License
+    (measured in #432's security review). One exception in the dependency review: GitHub's licence data adds
+    `LicenseRef-scancode-unicode` to xmlbuilder 11.0.1 (through dbus-native, which Guidepup loads on import), whose
+    package.json and LICENSE are MIT; the owner exempted xmlbuilder 11.0.1 and 15.1.1 (decision 001, Licences;
+    #481). NVDA itself is "available under a modified GNU General Public License
     version 2 or later" (fetched: its README); it runs on the runner and is never distributed by this repository.
     The optional `@guidepup/record`, whose `ffmpeg-static` is GPL-3.0-or-later, is removed by an override in
     `windows/pnpm-workspace.yaml`: only setup's macOS screen recording loads it (read: setup 0.29.3).
