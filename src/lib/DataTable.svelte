@@ -53,7 +53,7 @@ The data table. Its props are {@link DataTableProps}.
   const SPACE = " ";
   // Ties each sort button to its description, unique per table on the page
   const uid = $props.id();
-  // The id of a sort button's description names the state it describes, so a new text is a new element and a new
+  // The id of a sort button's description names the state it describes, so a new order gives the button a new
   // reference: NVDA in Chrome and Edge keeps a description whose element changed only its text (SORT-06, #477)
   const sortHintId = (column: DataTableColumn<Row>): string => {
     const { direction, rank } = sortState(order, column.id);
