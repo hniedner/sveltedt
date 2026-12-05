@@ -56,6 +56,12 @@ The data table. Its props are {@link DataTableProps}.
   const SPACE = " ";
   // Ties each sort button to its description, unique per table on the page
   const uid = $props.id();
+  // The id of a sort button's description names the state it describes, so a new order gives the button a new
+  // reference: NVDA in Chrome and Edge keeps a description whose element changed only its text (SORT-06, #477)
+  const sortHintId = (column: DataTableColumn<Row>): string => {
+    const { direction, rank } = sortState(order, column.id);
+    return `${uid}-sort-${columns.indexOf(column)}-${direction ?? "none"}${rank ?? ""}`;
+  };
   // Shift held at the Enter or Space keydown (null: no such key pending) decides the next click with no pointer,
   // whatever Shift that click carries or another key changes; the click or a blur clears it
   let keyShift: boolean | null = null;
@@ -431,7 +437,7 @@ The data table. Its props are {@link DataTableProps}.
               <HeaderCell
                 {column}
                 {order}
-                describedBy={`${uid}-sort-${columns.indexOf(column)}`}
+                describedBy={sortHintId(column)}
                 {words}
                 onkeydown={sortKey}
                 onblur={() => (keyShift = null)}
@@ -496,9 +502,9 @@ The data table. Its props are {@link DataTableProps}.
       </button>{/if}
     <!-- The sort buttons' descriptions, outside the table so they are no header text -->
     <div hidden>
-      {#each columns as column, index (column.id)}
+      {#each columns as column (column.id)}
         {#if column.sortable}
-          <span id={`${uid}-sort-${index}`}>
+          <span id={sortHintId(column)}>
             {words.sortDescription(sortState(order, column.id))}
           </span>
         {/if}

@@ -462,6 +462,32 @@ describe("SORT-06", () => {
         .isConnected,
     ).toBe(true);
   });
+
+  // NVDA in Chrome and Edge keeps a description whose referenced element changed only its text (#477): a new order
+  // gives the button a new reference
+  it.each([
+    ["", "name asc"],
+    ["name asc", "name desc"],
+    ["name asc, code asc", "code asc, name asc"],
+    ["name asc, code asc", "name asc"],
+  ])(
+    "from the order [%s] to [%s], the Name button names a new description id, whose element holds the new text",
+    async (first, second) => {
+      const { rerender } = mount({ sort: order(first) });
+      const reference = (): string =>
+        sortButton("Name").getAttribute("aria-describedby") ?? "";
+      const before = reference();
+      await rerender({ sort: order(second) });
+      expect(reference()).not.toBe(before);
+      expect(document.getElementById(before)).toBeNull();
+      const text = document.getElementById(reference())?.textContent.trim();
+      expect(text).toBeTruthy();
+      expect(
+        screen.getByRole("button", { name: "Name", description: text })
+          .isConnected,
+      ).toBe(true);
+    },
+  );
 });
 // The alert of RND-05 is one fixed text; SORT-15's cause is the console line of RND-17: its code and its text in
 // development

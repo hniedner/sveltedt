@@ -188,7 +188,9 @@ describe("ID-03", () => {
       const second = body.indexOf('data-instance="table-2"');
       // Its first reference to a sort description is its first sort button's, whatever the button's other attributes
       original =
-        /aria-describedby="([^"]+-sort-0)"/.exec(body.slice(second))?.[1] ?? "";
+        /aria-describedby="([^"]+-sort-0-[a-z0-9]+)"/.exec(
+          body.slice(second),
+        )?.[1] ?? "";
       expect(original).not.toBe("");
       return (
         body.slice(0, second) +
@@ -219,7 +221,8 @@ describe("ID-03", () => {
     const { before, after } = await hydrated((body) => {
       const second = body.indexOf('data-instance="table-2"');
       const at = body.indexOf('<span id="', second);
-      original = /^<span id="([^"]+-sort-0)"/.exec(body.slice(at))?.[1] ?? "";
+      original =
+        /^<span id="([^"]+-sort-0-[a-z0-9]+)"/.exec(body.slice(at))?.[1] ?? "";
       expect(original).not.toBe("");
       return (
         body.slice(0, at) + body.slice(at).replace(/id="[^"]+"/, 'id="planted"')
