@@ -38,14 +38,17 @@ const caption: Values = {
   height: "1px",
 };
 const row = box("table-row", "static", "border-box");
-const cell = (divider: boolean): Values => ({
+// A header or body cell: the header's padding and weight, or the body's; with a rule, a 1 px solid block-end border
+// (the divider between data rows, or the rule below the header and the last row, THEME-59)
+const cell = (header: boolean, rule: boolean): Values => ({
   ...box("table-cell", "static", "border-box"),
-  "padding-top": "8px",
-  "padding-right": "12px",
-  "padding-bottom": "8px",
-  "padding-left": "12px",
+  "padding-top": header ? "10px" : "8px",
+  "padding-right": "10px",
+  "padding-bottom": header ? "10px" : "8px",
+  "padding-left": "10px",
   "text-align": "start",
-  ...(divider
+  "font-weight": header ? "700" : "400",
+  ...(rule
     ? { "border-bottom-width": "1px", "border-bottom-style": "solid" }
     : {}),
 });
@@ -84,25 +87,19 @@ async function measure(page: Page, names: Record<string, string[]>) {
   }, names);
 }
 
-// The cells in document order: the header cells, then the cells of the data rows or the empty message's cell
-const cellsOf = (rows: number): Values[] =>
-  rows === 0
-    ? [cell(false), cell(false), cell(false)]
-    : [
-        cell(false),
-        cell(false),
-        // Only the first data row's cells have the divider (the last row has none)
-        cell(true),
-        cell(true),
-        cell(false),
-        cell(false),
-      ];
+// The cells in document order: the header cells, then the cells of the data rows or the empty message's cell; every
+// cell has a rule below it, the header's, a divider or the last row's
+const cellsOf = (rows: number): Values[] => [
+  cell(true, true),
+  cell(true, true),
+  ...Array<Values>(rows === 0 ? 1 : 2 * rows).fill(cell(false, true)),
+];
 
 // Every row of THEME-10's literal table on the page's one table with `rows` data rows, the fonts inherited, and the
 // caption and the polite live region visually hidden (at most 1 by 1 CSS px)
 export async function expectTheme10(page: Page, rows: number): Promise<void> {
   const names = Object.fromEntries(
-    Object.entries({ region, table, caption, row, cell: cell(true) }).map(
+    Object.entries({ region, table, caption, row, cell: cell(true, true) }).map(
       ([kind, values]) => [kind, Object.keys(values)],
     ),
   );

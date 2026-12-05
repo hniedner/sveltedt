@@ -1371,10 +1371,11 @@ anything to the document head.
 The component's look comes from prefixed custom properties the consumer may define. Without them it falls back to
 the browser's system colours and stays usable.
 
-**THEME-01** Every colour value in a declaration of the package's stylesheet MUST read a `--sdt-*` custom property
-with a CSS system-colour fallback, except the keywords `inherit`, `currentColor` and `transparent`, a zero-width
-border, and declarations inside `@media (forced-colors: active)`.
-- Examples (the scan runs every row against a canary stylesheet holding it; only the last four rows pass):
+**THEME-01** Every colour value in a declaration of the package's stylesheet MUST read a `--sdt-*` custom property whose
+fallback is a CSS system colour or a `color-mix()` in a colour space of CSS Color 5 of two operands that are each a
+system colour or `transparent` with at most one percentage, before or after it, except the keywords `inherit`,
+`currentColor` and `transparent`, a zero-width border, and declarations inside `@media (forced-colors: active)`.
+- Examples (the scan runs every row against a canary stylesheet holding it; only the last six rows pass):
 
   | Declaration in a canary stylesheet | Result |
   |---|---|
@@ -1385,7 +1386,12 @@ border, and declarations inside `@media (forced-colors: active)`.
   | `.sdt-x { color: var(--sdt-text) }` (no fallback) | finding |
   | `.sdt-x { color: var(--app-text, CanvasText) }` (not the `--sdt-` prefix) | finding |
   | `.sdt-x { color: Canvas }` (a system colour outside `forced-colors` and outside a fallback) | finding |
+  | `.sdt-x { color: var(--sdt-a, color-mix(in srgb, #333 30%, Canvas)) }` (a mix with a raw operand) | finding |
+  | `.sdt-x { color: color-mix(in srgb, CanvasText 30%, Canvas) }` (a mix that is no fallback) | finding |
+  | `.sdt-x { color: var(--sdt-a, color-mix(in srgb, CanvasText 30%, Canvas, GrayText)) }` (three operands) | finding |
   | `.sdt-x { color: var(--sdt-text, CanvasText) }` | pass |
+  | `.sdt-x { border-color: var(--sdt-a, color-mix(in srgb, CanvasText 30%, Canvas)) }` | pass |
+  | `.sdt-x { background: var(--sdt-a, color-mix(in oklab, CanvasText 4%, transparent)) }` | pass |
   | `.sdt-x { color: currentColor; border: 0 solid red }` (a keyword; a zero-width border) | pass |
   | `@media (forced-colors: active) { .sdt-x { outline-color: Highlight } }` | pass |
   | `.sdt-x { background: transparent }` | pass |
@@ -1398,7 +1404,9 @@ border, and declarations inside `@media (forced-colors: active)`.
   reports how many declarations it read, and with no stylesheet or 0 declarations it reports "could not check", which
   blocks like a finding.
 - Reason: prefixed names cannot collide with an application's tokens, and a raw colour would ignore the consumer's
-  theme; the system-colour fallback keeps the table usable without tokens (PRD-T2).
+  theme; the system-colour fallback keeps the table usable without tokens (PRD-T2). A mix of system colours gives the
+  light rules and surfaces of the default look (PRD-T17) and still follows the user's colour scheme and forced colours
+  (PRD-T1).
 - Layer: static check.
 - Traces: PRD-T1.
 
@@ -1537,7 +1545,8 @@ THEME-09 requires of every body cell; this pins the stopped state's counts.
 **THEME-50** Every `button` that the table or a `Pagination` renders MUST carry exactly one of the internal classes
 `sdt-button` and `sdt-sort`, the sort button (SORT-10) `sdt-sort` and every other `sdt-button`; every `input` of type
 `search` and the page-size `select` MUST carry `sdt-field`; each filter dialog (FILT-02) MUST carry `sdt-dialog`, and
-each option's `label` inside it (FILT-04) `sdt-option`.
+each option's `label` inside it (FILT-04) `sdt-option`; the element that holds the global search's label and field
+(FILT-01) MUST carry `sdt-search`, and no other element (a text filter's field in a dialog included).
 - Examples (the test runs every row and counts the elements carrying each class; it also checks that each element with
   `sdt-sort` is a sort button, that no element carries both button classes, and that the count of `button` elements
   equals the sum of the two; each element with `sdt-dialog` is a filter dialog, and each option's `label` inside one
@@ -1552,10 +1561,9 @@ each option's `label` inside it (FILT-04) `sdt-option`.
   | a `Pagination` with `offset 0, limit 10, total 25`, `sizes [10, 25]` (first, previous, 3 pages, next, last; the size `select`) | 7 | 0 | 1 | 0 | 0 |
 
 - Reason: a selector of the stylesheet has one class at most (THEME-12), so the controls need a class to be styled
-  (THEME-51, THEME-52, SORT-25, PAGE-36, FILT-69); one class per kind keeps the stylesheet short. The classes are
-  internal (PRD-K3):
-  an application restyles the controls with a rule of a public class and an element, which beats a one-class rule in
-  any load order (`docs/styling.md`).
+  (THEME-51, THEME-52, SORT-25, PAGE-36, FILT-69, THEME-60); one class per kind keeps the stylesheet short. The classes
+  are internal (PRD-K3): an application restyles the controls with a rule of a public class and an element, which beats
+  a one-class rule in any load order (`docs/styling.md`).
 - Layer: component.
 - Traces: PRD-T11, PRD-K3.
 
@@ -1572,7 +1580,11 @@ the computed value that the literal table of its test states.
   | every element above | `font-family`, `font-size`, `line-height` and `color` equal those of its parent element |
   | each badge and the search field, with `--sdt-control-border` set on the root element | `border-*-color` is the token's value |
 
-  "Cancel" is an item of the status line's flex box, so its `display` is its own row. A filter button follows its
+  "Cancel" is an item of the status line's flex box, and the badges, "Clear column filters", "Reset table" and "Try
+  again" items of the root's (THEME-60), so their `display` computes to `block`; these, without "Cancel", also have
+  THEME-60's block margin and a fill (`--sdt-button-background`) with its own text colour (`--sdt-button-text`): on a
+  page whose own rule gives `body` a dark background and white text, with no `color-scheme`, each such button's text
+  has a contrast of at least 4.5 against its fill. A filter button follows its
   column's label, so its `margin-inline-start` is THEME-58's gap, 0.375em of its font size, not the region's 0. The
   pager's controls are PAGE-36's, the sort buttons SORT-25's; the filter dialog and its fields are THEME-52's. Bootstrap
   5.3 styles `[type=button]` and `[type=search]` with the same specificity as the stylesheet's one class (THEME-12), so
@@ -1627,17 +1639,20 @@ listed for it below, the computed value that the literal table of its test state
   | `table` | the region's, and `border-collapse` |
   | `caption` | the region's, `caption-side`, `text-align`, `clip`, `clip-path`, `overflow`, `white-space`, `width`, `height` |
   | the header row and each body row (the empty message's row included) | the region's |
-  | each header cell, each body cell, the empty message's cell (STATE-03) | the region's, and `text-align` |
+  | each header cell, each body cell, the empty message's cell (STATE-03) | the region's, and `text-align` and `font-weight` |
   | every element above | `font-family`, `font-size` and `line-height` equal those of its parent element |
 
   The builder writes each expected value literally: the computed form of the stylesheet's declaration for that element
   and property (lengths in CSS px at a 16 px root), or, where the stylesheet sets nothing for it, the value computed on
   the "none" page in each engine; where the engines differ, the row gives one value per engine. The default row divider
   (no `row-border` variant, `docs/departures.md`) is in these rows: each body data row but the last has a block-end
-  border on its cells; the last row and the empty message's cell have none. The caption also measures at most 1 by 1 CSS
-  px on both hosts, as A11Y-13 measures. The test lands with the first stylesheet commit (PRD-T11), so that commit comes
-  with or after the first commit after which the CI `browser` job (`docs/engineering/gates.md`) runs a test; until
-  then this statement is not yet tested.
+  border on its cells, and the header cells, the last row's cells and the empty message's cell have the rule of
+  THEME-59. The header cells are bold and the body cells not, on every host, and the header cells also under an element
+  rule `th { font-weight: inherit }`, as a reset such as Eric Meyer's gives (THEME-11's application file holds it: an
+  element rule loses to the stylesheet's one class in any load order). The caption also measures at most 1 by 1 CSS px
+  on both hosts, as A11Y-13 measures. The test lands with the first stylesheet commit (PRD-T11), so that commit comes
+  with or after the first commit after which the CI `browser` job (`docs/engineering/gates.md`) runs a test; until then
+  this statement is not yet tested.
 - Reason: the table must look the same whatever the application loaded first (PRD-T11 (a)); a literal table makes the
   "none" host able to fail, where a comparison with it could not. Bootstrap's reboot changed caption padding, `th`
   alignment and the dividers of a seed table (MEASURED 2026-11-18 in an earlier probe). Loaded in the reverse order (the
@@ -1648,6 +1663,59 @@ listed for it below, the computed value that the literal table of its test state
   and rows' `box-sizing` and the inherited `caption-side`, font and colour), which is why every named property is a row.
 - Layer: real browser (Chromium, Firefox, WebKit).
 - Traces: PRD-T11.
+
+**THEME-59** With the package's stylesheet and no `--sdt-*` defined, the table MUST fill its region's width, and the
+rule below the header cells and below the last body row MUST have more contrast against the surface than the divider
+between two data rows.
+- Examples (the test runs every row on each host page of THEME-10, at a viewport 1024 px wide, in the light and the
+  dark `color-scheme`; a colour named as a mix is its computed value on a reference element of the same page, as
+  THEME-52 computes a system colour):
+
+  | Table | Measure | Value |
+  |---|---|---|
+  | THEME-10's, 2 rows | the table's border-box width | the region's `clientWidth` |
+  | THEME-10's, 2 rows, with 12 columns whose labels are 30 characters long, at a viewport 320 px wide | the region's `scrollWidth` | more than its `clientWidth` (the region scrolls, section 5.1) |
+  | THEME-10's, 2 rows | each header cell's and the last row's cells' `border-bottom-color` | `color-mix(in srgb, CanvasText 30%, Canvas)` |
+  | THEME-10's, 0 rows | the empty message's cell's `border-bottom-color` | the same |
+  | THEME-10's, 2 rows | the first row's cells' `border-bottom-color` | `color-mix(in srgb, CanvasText 15%, Canvas)` |
+  | THEME-10's, 1 row | the row's cells' `border-bottom-color` | the header's rule |
+  | THEME-10's, 2 rows | contrast of the header cells' measured rule against `Canvas`, and of the first row's measured divider against `Canvas` | the first is the larger; `Canvas` is white in the light scheme and has a contrast above 10 against white in the dark one |
+  | THEME-10's, 2 rows, `--sdt-header-border` and `--sdt-border` set on the root element | the same three colours | the tokens' values |
+
+  Contrast is WCAG's contrast ratio. The rules are not claimed under 1.4.11: they divide rows for the eye, and a row
+  reads as a row without them (PRD section 4.3, as cell borders).
+- Reason: PRD-T17: DataTables' default stylesheet sets `width: 100%` on the table, a header rule at
+  `rgba(0,0,0,0.3)` and body dividers at `rgba(0,0,0,0.15)` (FETCHED 2026-12-05, DataTables 3.1.5); the mixes are the
+  same weights of the system text colour on the surface, which follow the user's colour scheme (PRD-T1).
+- Layer: real browser (Chromium, Firefox, WebKit).
+- Traces: PRD-T17, PRD-T1.
+
+**THEME-60** The table's root MUST lay out its children in lines: the search field, the table's buttons before the
+region and the inline-level elements of the application's snippets (`a`, `button`, `input`, `label`, `select`, `span`)
+share the line above the region, at its end, in document order, with 1em between two of them and 0.375em above and below
+each, of its own font, and wrap to a further line where the width runs out; every other child takes a line of its own;
+"Try again", after the region, sits at the end of its line, 0.75em below the region.
+- Examples (the test runs every row on each host page of THEME-10; positions in CSS px, each within 1 px; "the
+  controls" are the search field's element and the buttons "Clear filter Id: contains “r”", "Clear filter Name:
+  Active", "Clear column filters" and "Reset table" of THEME-51's page, with a `heading` snippet holding an `h2`
+  "Orders" and an `actions` snippet holding, in this order, a button "Export", a link "Help", a `span` "Hint", a
+  `label` "Size" around a `select` and an `input` named "Note"; "the application's items" are these five):
+
+  | Viewport width | Measure | Value |
+  |---|---|---|
+  | 1440 | the application's items and the controls | one line: their vertical centres equal; each starts 16 px after the previous one ends; the last one ends at the root's end |
+  | 1440 | the `h2` | its own line above them, as wide as the root |
+  | 1440 | the region | starts at least 6 px below the line's lowest box and is as wide as the root |
+  | 320 | the application's items and the controls | more than one line, each at least 0.75em of the smallest item font below the one before (an application's control may keep the engine's own font); no box ends past the root's end, and the root's `scrollWidth` is at most its `clientWidth` |
+  | 1024, `status 'failed'` with `onretry` | "Try again" | ends at the root's end, at least 12 px below the region |
+
+- Reason: PRD-T17's line above the table, after DataTables' layout rows (FETCHED 2026-12-05, DataTables 3.1.5: flex
+  rows, `justify-content: space-between`, 1em between controls, `margin: 0.75em 0`). The controls render without a
+  wrapper (Toolbar), so the root lays them out. A selector cannot ask whether an element is inline-level, so the
+  inline-level elements are named; an application that wants its own line wraps its snippet in a `div`. The search
+  field's element carries the internal class `sdt-search` because a shipped selector may not use `:has()` (THEME-57).
+- Layer: real browser (Chromium, Firefox, WebKit).
+- Traces: PRD-T17, PRD-T11.
 
 **THEME-11** On each host, an application rule of a class and an element on a body cell MUST override the
 stylesheet's padding.
@@ -2666,7 +2734,7 @@ the computed value that the literal table of its test states.
   | the current page's button (`aria-current="page"`) | the same, and `font-weight` |
   | every element above but the page-size `select`, and the element that holds the information line (PAGE-37) | `font-family`, `font-size`, `line-height` and `color` equal those of its parent element |
   | the page-size `select` | `font-family`, `font-size` and `color` equal those of its parent element; `line-height` is `normal`; in WebKit on macOS, padding 0 and `border-*-radius` 5px |
-  | each step button with `aria-disabled="true"` (first and previous) | `color` and `border-*-color` are `GrayText`, by THEME-52's reference element; with `--sdt-control-disabled` set on the root element, the token's value |
+  | each step button with `aria-disabled="true"` (first and previous) | `color` is `GrayText`, by THEME-52's reference element, and `border-*-color` transparent (PAGE-42); with `--sdt-control-disabled` set on the root element, `color` is the token's value |
 
   The page-size `select` keeps the engine's own look (`appearance: auto`, its arrow), and every engine then holds its
   `line-height` at `normal`, and WebKit on macOS its padding at 0 and its corners at 5px, whatever a stylesheet says
@@ -2675,6 +2743,32 @@ the computed value that the literal table of its test states.
   (PRD-T11 (a)).
 - Layer: real browser (Chromium, Firefox, WebKit).
 - Traces: PRD-T11.
+
+**PAGE-42** The pager MUST lay out its parts on one line that wraps: the page-size `select` and the information line
+at its start, the page and step buttons at its end with 2 px between two of them, every button at least 2.5em wide,
+and only the current page's button with a visible border.
+- Examples (the test runs every row on each host page of THEME-10, with PAGE-36's `Pagination`; positions in CSS px,
+  each within 1 px; "visible" is a computed `border-*-color` whose alpha is above 0 and whose width is above 0):
+
+  | Viewport width | Measure | Value |
+  |---|---|---|
+  | 1024 | the `select`'s label, the information line and the seven buttons | one line: their vertical centres equal; the label starts at the pager's start; the information line starts 14 px after the label ends (0.75em and the 2 px gap); the last button ends at its end; each button starts 2 px after the previous one ends |
+  | 1024 | each button's border-box width | at least 40 px (2.5em of 16 px) |
+  | 1024 | the current page's (page 1) border | visible, `--sdt-control-border`'s fallback, its background `--sdt-button-background`'s and its text `--sdt-button-text`'s |
+  | 1024 | every other button's border | not visible |
+  | 1024, the pointer over page 2 | page 2's border | visible, `--sdt-control-border`'s fallback |
+  | 1024, the pointer over "First page" (`aria-disabled="true"`) | its border | not visible |
+  | 1024, a device without hover (`(hover: none)`; the test's touch context), the pointer over page 2 | page 2's border | not visible |
+  | 320 | the pager's parts | more than one line, each at least 12 px below the one before; the pager's `scrollWidth` is at most its `clientWidth` |
+
+  The current page keeps a mark that is more than colour: the only border on the line (PRD-A8). The 0.75em above the
+  pager sets it apart from the table it follows. The border under the pointer shows only where the pointer can hover:
+  on a touch screen a tap would leave it on the tapped button.
+- Reason: PRD-T17's pager line, after DataTables' paging buttons (FETCHED 2026-12-05, DataTables 3.1.5: a transparent
+  border, `min-width: 1.5em`, padding `0.5em 1em`, a visible border and a light surface on the current page only).
+  #457 moves the page-size `select` to a part of its own (PRD-B9); until then it leads this line.
+- Layer: real browser (Chromium, Firefox, WebKit).
+- Traces: PRD-T17, PRD-T11.
 
 **PAGE-37** The pager MUST show the information line "Showing <first> to <last> of <total> rows", worked out from
 `offset`, `limit` and `total`.

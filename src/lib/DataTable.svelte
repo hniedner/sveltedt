@@ -325,6 +325,7 @@ The data table. Its props are {@link DataTableProps}.
   {@render heading?.()}
   {@render actions?.()}
   {#if onsearch && fault === null}<Search
+      global
       label={words.searchLabel}
       {words}
       {search}
