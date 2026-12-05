@@ -961,7 +961,8 @@ exactly one console error, its `onerror` logging the planned rejection.
   and columns "Name" (sortable both ways, a text filter), "Region" (sortable both ways, a categorical filter of North,
   South, East and West with `emptyOption`) and "Amount" (sortable both ways, aligned to the end, two decimals); and,
   once the pager props are given, `Pagination` ("Items pages", `sizes` 5, 10 and 25) after the table with every pager
-  prop the source returns.
+  prop the source returns. The page holds a column state of its own, at first `{ hidden: [] }`, passed as
+  `columnState`, and its `oncolumnstate` stores the next state it is given, as an application does.
 - "A data request" is a request of the page to the site's route `/api/orders`, read through the engine's request
   events, attached before the page is opened. "The first cells" are the "Name" cells of the body rows, in order.
 - Layer: real browser, in Chromium, Firefox and WebKit.
@@ -1050,6 +1051,16 @@ Tailwind class `bg-amber-100`) and the Amount cell of an item whose amount is 25
   rows' contrast (Item 15 and 25 are on the first page).
 - Layer: real browser.
 - Traces: PRD-T8, PRD-S7.
+
+**LPAGE-07** The local page's column chooser MUST hide and show its columns, keeping the order of the rows.
+- Example: open `/local.html`, press "Name", then "Columns", then the box "Name", then Escape: the header row holds
+  two cells, Region and Amount; the text "Sort: Name (hidden column) ascending" shows before the table; and the first
+  body row reads "South", "225.00", Item 1's cells, first by name. Press "Columns" and the box "Name" again: the
+  header row holds Name, Region and Amount, and no text starts "Sort:".
+- Reason: the owner's preview of the release that brought the column chooser (PRD-B10) opens a view of it
+  (PRD-S7); the page holds the column state, as an application does (PRD-B2).
+- Layer: real browser.
+- Traces: PRD-B10, PRD-S7.
 
 ## Trace
 

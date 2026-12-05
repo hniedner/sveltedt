@@ -199,3 +199,37 @@ for (const { label, presses, cells, rows, amounts } of MARKS) {
     ).toEqual(amounts);
   });
 }
+
+// @spec("LPAGE-07")
+test("LPAGE-07: the column chooser hides and shows Name, and the rows keep their order", async ({
+  page,
+}) => {
+  await open(page, "/local.html");
+  const table = page.getByRole("table", { name: "Items" });
+  const headers = table.getByRole("columnheader");
+  const chooser = page.getByRole("button", { name: "Columns", exact: true });
+  const nameBox = page
+    .getByRole("dialog", { name: "Columns", exact: true })
+    .getByRole("checkbox", { name: "Name", exact: true });
+  await page.getByRole("button", { name: "Name", exact: true }).click();
+  await expect(firstCells(page).first()).toHaveText("Item 1");
+  await chooser.click();
+  await nameBox.click();
+  await page.keyboard.press("Escape");
+  await expect(headers).toHaveCount(2);
+  await expect(headers.nth(0)).toContainText("Region");
+  await expect(headers.nth(1)).toContainText("Amount");
+  await expect(
+    page.getByText("Sort: Name (hidden column) ascending", { exact: true }),
+  ).toHaveCount(1);
+  await expect(table.locator("tbody tr").first().getByRole("cell")).toHaveText([
+    "South",
+    "225.00",
+  ]);
+  await chooser.click();
+  await nameBox.click();
+  await page.keyboard.press("Escape");
+  await expect(headers).toHaveCount(3);
+  await expect(headers.nth(0)).toContainText("Name");
+  await expect(page.getByText(/^Sort:/)).toHaveCount(0);
+});
