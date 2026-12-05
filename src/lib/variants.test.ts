@@ -4,8 +4,8 @@ import { useConsoleErrors } from "../../test/console-spy.ts";
 import DataTable from "./DataTable.svelte";
 import type { DataTableColumn, DataTableProps } from "./types.ts";
 
-// THEME-61: the variant `striped` (spec/table.md section 18). Its surface is the real-browser test's
-// (site/browser/variants.spec.ts); this file reads the class that carries it and the faults
+// THEME-61: the variants `striped` and `hover` (spec/table.md section 18). Their surfaces are the real-browser tests'
+// (site/browser/variants.spec.ts); this file reads the classes that carry them and the faults
 interface Item {
   id: string;
   name: string;
@@ -33,14 +33,18 @@ const FIXED = "This table cannot be shown.";
 const VARIANT_LINE =
   "SvelteDT: variantInvalid: A table variant setting is not valid.";
 const errors = useConsoleErrors();
-const isStriped = (): boolean =>
-  screen.getByRole("table").classList.contains("sdt-striped");
+const variantClasses = (): string[] =>
+  [...screen.getByRole("table").classList].filter((token) =>
+    ["sdt-striped", "sdt-hover"].includes(token),
+  );
 
 // @spec("THEME-61")
 describe("THEME-61", () => {
   it.each<[string, Record<string, unknown>]>([
     ["striped 'yes'", { striped: "yes" }],
     ["striped 1", { striped: 1 }],
+    ["hover 'yes'", { hover: "yes" }],
+    ["hover 1", { hover: 1 }],
   ])(
     "%s: only the fixed alert, no table, the variantInvalid line",
     (_row, variants) => {
@@ -52,17 +56,23 @@ describe("THEME-61", () => {
       expect(errors()).toEqual([VARIANT_LINE]);
     },
   );
-  it.each<[string, Record<string, unknown>, boolean]>([
-    ["not given", {}, true],
-    ["undefined", { striped: undefined }, true],
-    ["null", { striped: null }, true],
-    ["true", { striped: true }, true],
-    ["false", { striped: false }, false],
+  it.each<[string, Record<string, unknown>, string[]]>([
+    ["neither given", {}, ["sdt-striped", "sdt-hover"]],
+    [
+      "each undefined",
+      { striped: undefined, hover: undefined },
+      ["sdt-striped", "sdt-hover"],
+    ],
+    ["each null", { striped: null, hover: null }, ["sdt-striped", "sdt-hover"]],
+    ["each true", { striped: true, hover: true }, ["sdt-striped", "sdt-hover"]],
+    ["striped false", { striped: false }, ["sdt-hover"]],
+    ["hover false", { hover: false }, ["sdt-striped"]],
+    ["each false", { striped: false, hover: false }, []],
   ])(
-    "striped %s: the table, striped as its row says, and no line",
-    (_row, variants, on) => {
+    "%s: the table, with the classes its row names, and no line",
+    (_row, variants, classes) => {
       mount(variants);
-      expect(isStriped()).toBe(on);
+      expect(variantClasses()).toEqual(classes);
       expect(errors()).toEqual([]);
     },
   );

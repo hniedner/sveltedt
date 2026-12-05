@@ -20,5 +20,7 @@ const variant = (name: string): unknown => {
 
 mount(ListPage, {
   target: document.body,
-  props: known ? { striped: variant("striped") } : { unknownTokens: tokens },
+  props: known
+    ? { striped: variant("striped"), hover: variant("hover") }
+    : { unknownTokens: tokens },
 });
