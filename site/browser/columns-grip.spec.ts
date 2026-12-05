@@ -103,35 +103,45 @@ test.describe("COL-13, each column that is not sticky has one grip: 24 by 24, hi
     await expect(page.locator("[data-sdt-grip]")).toHaveCount(0);
   });
 
-  // Chromium's forced-colours emulation, A11Y-11's stated limit: "drawn" is a screenshot of the box that differs from
-  // one of the same box with the element set to `visibility: hidden`
-  test.describe("forced colours", () => {
-    test.use({ forcedColors: "active" });
-    test("Chromium: Name's grip is drawn", async ({ page, browserName }) => {
-      test.skip(
-        browserName !== "chromium",
-        "forced-colours emulation is Chromium's only (A11Y-11)",
-      );
-      await start(page);
-      await expect(
-        page.evaluate(() => matchMedia("(forced-colors: active)").matches),
-        "could not check: forced colours is not on",
-      ).resolves.toBe(true);
-      const grip = gripOf(page, "Name");
-      await expect(grip).toHaveCount(1);
-      const clip = await grip.boundingBox();
-      if (clip === null)
-        throw new Error("could not check: the grip has no box");
-      // The mouse outside the component, animations off, as A11Y-11 says
-      await page.mouse.move(0, 0);
-      const shot = () => page.screenshot({ clip, animations: "disabled" });
-      const shown = await shot();
+  // Every engine: the grip's mark is a border and the grip shows no background image, the two things forced colours
+  // would drop. The rendered proof runs in the bundled Chromium, whose forced-colours emulation paints (MEASURED
+  // 2026-12-05, #441); Firefox's emulation flips only the media query and WebKit has none (A11Y-11's stated limits),
+  // and headed branded Chrome and Edge leave the paint unchanged (record 012). "Drawn" is A11Y-11's: a screenshot of the
+  // box differs from one of the same box with the element set to `visibility: hidden`
+  test("Name's grip is drawn by a border, which forced colours keep; in Chromium's emulation it is drawn", async ({
+    page,
+  }, testInfo) => {
+    await start(page);
+    const grip = gripOf(page, "Name");
+    await expect(grip).toHaveCount(1);
+    expect(
       await grip.evaluate((el) => {
-        (el as HTMLElement).style.visibility = "hidden";
-      });
-      const hidden = await shot();
-      expect(shown.equals(hidden)).toBe(false);
+        const mark = getComputedStyle(el, "::before");
+        return {
+          border:
+            mark.borderInlineStartStyle !== "none" &&
+            parseFloat(mark.borderInlineStartWidth) > 0,
+          images: [getComputedStyle(el).backgroundImage, mark.backgroundImage],
+        };
+      }),
+    ).toEqual({ border: true, images: ["none", "none"] });
+    if (testInfo.project.name !== "chromium") return;
+    await page.emulateMedia({ forcedColors: "active" });
+    await expect(
+      page.evaluate(() => matchMedia("(forced-colors: active)").matches),
+      "could not check: forced colours is not on",
+    ).resolves.toBe(true);
+    const clip = await grip.boundingBox();
+    if (clip === null) throw new Error("could not check: the grip has no box");
+    // The mouse outside the component, animations off, as A11Y-11 says
+    await page.mouse.move(0, 0);
+    const shot = () => page.screenshot({ clip, animations: "disabled" });
+    const shown = await shot();
+    await grip.evaluate((el) => {
+      (el as HTMLElement).style.visibility = "hidden";
     });
+    const hidden = await shot();
+    expect(shown.equals(hidden)).toBe(false);
   });
 });
 
@@ -426,29 +436,22 @@ test.describe("COL-18, a drop is announced once as a move", () => {
 
 // @spec("COL-19")
 test.describe("COL-19, the grip takes touch drags for itself and a touch drag emits as COL-14 says", () => {
-  for (const label of LABELS)
-    test(`${label}'s grip: computed touch-action is none`, async ({ page }) => {
-      await start(page);
-      await expect(gripOf(page, label)).toHaveCount(1);
+  // Every engine: each grip's computed touch-action. The trusted touch drag goes through the Chrome DevTools Protocol in
+  // the bundled Chromium, where it is MEASURED to work; no test runner drives one in Firefox or WebKit (the statement's
+  // stated limit), where the pointer path is tested with the mouse (COL-14)
+  test("each grip's touch-action is none; in Chromium, a trusted touch drag of Name's grip to Date's header cell emits once", async ({
+    page,
+    context,
+  }, testInfo) => {
+    await start(page);
+    for (const label of LABELS)
       expect(
         await gripOf(page, label).evaluate(
           (el) => getComputedStyle(el).touchAction,
         ),
+        `${label}'s grip`,
       ).toBe("none");
-    });
-
-  // Trusted touch events through the Chrome DevTools Protocol; no test runner drives one in Firefox or WebKit (the
-  // statement's stated limit), where the pointer path is tested with the mouse (COL-14)
-  test("Chromium: a trusted touch drag of Name's grip to Date's header cell emits once", async ({
-    page,
-    context,
-    browserName,
-  }) => {
-    test.skip(
-      browserName !== "chromium",
-      "Input.dispatchTouchEvent is Chromium's only (COL-19's stated limit)",
-    );
-    await start(page);
+    if (testInfo.project.name !== "chromium") return;
     const from = await centreOf(gripOf(page, "Name"));
     const to = await centreOf(headerOf(page, "Date"));
     const cdp = await context.newCDPSession(page);

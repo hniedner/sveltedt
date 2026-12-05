@@ -4225,13 +4225,14 @@ is at least 24 by 24 CSS px, not in the Tab order, hidden from assistive technol
   | each of Name, Code and Date | its header cell holds one grip; its box is at least 24 by 24 CSS px; it has `aria-hidden="true"` |
   | Tab from the element before the table through the header row | never lands on a grip |
   | `oncolumnstate` not given | no header cell holds a grip |
-  | Chromium's forced-colours emulation (`forcedColors: 'active'`) | Name's grip is drawn, as A11Y-11 defines it |
+  | forced colours | in every engine, Name's grip's mark is a border and the grip shows no background image, which forced colours would drop; under the bundled Chromium's forced-colours emulation (`forcedColors: 'active'`) Name's grip is drawn, as A11Y-11 defines it |
 
 - Reason: a pointer target of 24 by 24 meets WCAG 2.5.8; the chooser's buttons are the keyboard and screen-reader way
   (COL-08), so the grip adds no stop and no name (PRD-B11 (b)). With no `oncolumnstate` there is nothing to emit, so a
   grip would do nothing (as the button "Columns", COL-24). A grip drawn by a background alone would vanish for users of
   high-contrast modes (PRD-A8).
-- Layer: real browser (Chromium, Firefox, WebKit; the forced-colours row Chromium only, A11Y-11's stated limits).
+- Layer: real browser (Chromium, Firefox, WebKit; the rendered forced-colours check in the bundled Chromium only, A11Y-11's
+  stated limits, and headed branded Chrome and Edge, whose emulation leaves the paint unchanged, record 012).
 - Traces: PRD-B11, PRD-A1.
 
 **COL-14** A drag of a column's grip, released over another column that is neither `sticky` nor the box column (its
@@ -4330,7 +4331,7 @@ COL-14 says.
   | Engine | Check |
   |---|---|
   | Chromium, Firefox, WebKit | the grip's computed `touch-action` is "none" |
-  | Chromium | a trusted touch drag of Name's grip to Date's header cell, through the Chrome DevTools Protocol, emits `{ hidden: [], order: ['code', 'date', 'name'] }` once |
+  | the bundled Chromium | a trusted touch drag of Name's grip to Date's header cell, through the Chrome DevTools Protocol, emits `{ hidden: [], order: ['code', 'date', 'name'] }` once |
 
   Stated limit: a trusted touch drag is not tested in Firefox and WebKit, because no test runner drives one there
   (Playwright's touchscreen is "limited to emulating tap gestures", FETCHED 2026-11-19); the pointer path they share
@@ -4339,7 +4340,7 @@ COL-14 says.
   the release finds the element under it (MEASURED 2026-12-05, a probe page).
 - Reason: PRD-B11 (b) asks that a drag works with pointer and touch; without `touch-action: none` the browser would
   scroll the page instead.
-- Layer: real browser (Chromium, Firefox, WebKit; the drag row Chromium only, for the reason above).
+- Layer: real browser (Chromium, Firefox, WebKit; the drag row in the bundled Chromium only, for the reason above).
 - Traces: PRD-B11.
 
 ### Column width: separators and the chooser's buttons (milestone 5)
