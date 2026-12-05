@@ -13,6 +13,7 @@ const EARLIER: readonly { href: string; shows: string }[] = [
   { href: "/table.html?link", shows: "Open Item 25" },
   { href: "/table.html?cols=30", shows: "Column 30" },
   { href: "/connection.html", shows: "Order 07" },
+  { href: "/local.html", shows: "Item 22" },
   { href: "/connection.html?fail", shows: "The data could not be loaded." },
   { href: "/sort.html", shows: "Sort" },
   { href: "/pager.html", shows: "Pager" },

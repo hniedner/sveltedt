@@ -23,25 +23,12 @@ export const release: Release = {
   version: "0.4.0",
   features: [
     {
-      name: "The local data source",
+      name: "Hidden columns and the column chooser",
       sentence:
-        "createLocalSource sorts, filters, searches and pages rows the page holds, in the browser, with the same table and pager props as the connection helper; its query function, createLocalQuery, also orders and pages the test site's own route.",
-      views: [
-        { label: "The local page", href: "/local.html", shows: "Item 22" },
-        {
-          label: "The connection page, its route answered by createLocalQuery",
-          href: "/connection.html",
-          shows: "Order 07",
-        },
-      ],
-    },
-    {
-      name: "Classes from the row's data",
-      sentence:
-        "DataTable's rowClass adds classes to a body row and cellClass to a body cell, from the row's data; on the local page a row with no region is tinted and an amount of 250 or more is bold, by Tailwind classes, and the marks stay with their rows when you sort.",
+        'DataTable\'s columnState hides the columns it lists, and with oncolumnstate the button "Columns" opens a dialog of one checkbox per column; the local page stores each choice, and while the sorted column is hidden the order is stated in words before the table and the rows keep it.',
       views: [
         {
-          label: "The local page's marked rows and amounts",
+          label: "The local page's column chooser",
           href: "/local.html",
           shows: "Item 22",
         },

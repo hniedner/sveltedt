@@ -3,6 +3,7 @@
     DataTable,
     Pagination,
     type DataTableColumn,
+    type DataTableColumnState,
   } from "@coding_doc/sveltedt";
   import { createLocalSource } from "@coding_doc/sveltedt/local";
   import { items, type Item } from "./items.ts";
@@ -52,6 +53,8 @@
     query: { limit: 10 },
   });
   const getRowId = ({ row }: { row: Item }): string => row.id;
+  // The page's column state, which the chooser's presses replace, as an application stores its user's choice (LPAGE-07)
+  let columnState = $state.raw<DataTableColumnState>({ hidden: [] });
   // Classes from the item, as Tailwind utilities from the page's own source (LPAGE-06): an item with no region marks
   // its row, an amount of 250 or more its Amount cell
   const rowClass = ({ row }: { row: Item }): string | undefined =>
@@ -88,6 +91,8 @@
     onclearfilter={source.table.onclearfilter}
     onclearfilters={source.table.onclearfilters}
     onreset={source.table.onreset}
+    {columnState}
+    oncolumnstate={(next: DataTableColumnState) => (columnState = next)}
   />
   {#if source.pager}
     <Pagination
