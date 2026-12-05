@@ -42,7 +42,7 @@ export interface LocalSourceOptions<Row> {
 
 /** What `createLocalSource` returns: the props of `DataTable` and, once a query is answered, of `Pagination`. */
 export interface LocalSource<Row> {
-  /** The props of `DataTable` the source holds: pass each to the table's prop of the same name. */
+  /** The props of `DataTable` the source holds: spread them onto the table first (`{...source.table}`). */
   readonly table: DataTableQueryProps<Row> & {
     /** `'ready'` while a page is answered, `'failed'` while none is: the source never loads, so never `'loading'`. */
     readonly status: "ready" | "failed";
