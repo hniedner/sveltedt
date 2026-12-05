@@ -165,8 +165,10 @@ dbus-native when it is imported, on Windows too, so an override cannot drop it (
 and lib/linux/Orca/OrcaClient.js). Each version's package.json and LICENSE file are MIT (READ); only GitHub's licence
 scan adds `LicenseRef-scancode-unicode` to 11.0.1 (INFERRED: from Unicode-range text in its source). The pinned
 dependency-review-action matches an exempt package by name, without regard to case, and ignores the version (READ,
-its src/purl.ts, `purlsMatch`), so SUP-08 enforces the versions: each entry names an exact version, and a version of
-that package in any tracked lockfile (the root's, `consumer/`'s, `windows/`'s) that no entry names is a finding.
+its src/purl.ts, `purlsMatch`), so SUP-08 enforces the versions: each entry names an exact version, a version of
+that package in any tracked `pnpm-lock.yaml`, in any folder, that no entry names is a finding, and so is a tracked
+lockfile of another package manager (`package-lock.json`, `npm-shrinkwrap.json`, `yarn.lock`, `bun.lock`,
+`bun.lockb`), which GitHub reads and SUP-08 does not.
 
 Python-2.0 joined the list by the owner's decision, 2026-12-01, for argparse 2.0.1 (through js-yaml under
 commitlint; development only), matching datatables-backend's list. The Python Software Foundation License is

@@ -26,7 +26,7 @@ jobs:
           # The one allow list (docs/decisions/001-quality-tooling.md, Licences). A new licence is a ruling request.
           allow-licenses: 0BSD, Apache-2.0, BlueOak-1.0.0, BSD-2-Clause, BSD-2-Clause-Views, BSD-3-Clause, CC-BY-4.0, CC0-1.0, ISC, MIT, MPL-2.0, Python-2.0
           # MIT by their package.json and LICENSE; GitHub's scan adds a Unicode ref. The action matches by name only;
-          # SUP-08 holds every lockfile to these versions (decision 001, Licences: the owner's exemption, 2026-12-05).
+          # SUP-08 holds every pnpm lockfile to these versions (decision 001, Licences: owner's exemption, 2026-12-05).
           allow-dependencies-licenses: pkg:npm/xmlbuilder@11.0.1, pkg:npm/xmlbuilder@15.1.1
           # picomatch <= 4.0.7, no fixed version on 2026-11-17; minimatch 10.2.6 under typedoc, no fixed 10.x and 11
           # breaks typedoc (2026-12-03). The owner accepted these advisories by their ids; an id allows it on every

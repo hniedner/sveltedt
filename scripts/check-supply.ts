@@ -21,7 +21,7 @@
 // `dependency-review`: its workflow's trigger, its own and its review step's `if`, `continue-on-error`, `needs` and
 // `env`, and the step's inputs against an allow-list; the values of `allow-licenses` and `allow-ghsas` are the reviewed
 // exceptions of decision 001 and are not judged here, `allow-dependencies-licenses` is held to exact versions against
-// the projects' lockfiles, and the action's pin is SUP-01's.
+// every tracked pnpm lockfile, and the action's pin is SUP-01's.
 // SUP-06 and SUP-10 read the package manager's settings (`pnpm-workspace.yaml` at the root, in `consumer/` and in
 // `windows/`, could not check when missing or unreadable) and the manifests in supply-config.ts; SUP-07 and SUP-09
 // read `.github/dependabot.yml` (could not check when missing, unreadable, or without `version: 2` and an `updates`
@@ -563,14 +563,15 @@ function exemptions(v: unknown): [string, string][] | null {
     ? all.map((m) => [m?.[1] ?? "", m?.[2] ?? ""])
     : null;
 }
-/** A package key of a pnpm lockfile, `  name@version:` or `  'name@version(peer)':`. */
-const LOCK_KEY = /^ {2}'?((?:@[^/@'\s]+\/)?[^/@'\s(]+)@([^('\s:]+)/gm;
-/** SUP-08: each version of an exempt package in a project's lockfile that no entry names, which the action would
- * exempt unread. */
-function exemptVersionFindings(
-  workflows: [string, Map_][],
-  files: Files,
-): Finding[] {
+/** A package key of a pnpm lockfile, `  name@version:` or `  'name@version(peer)':`, quoted either way. */
+const LOCK_KEY = /^ {2}['"]?((?:@[^/@'"\s]+\/)?[^/@'"\s(]+)@([^('"\s:]+)/gm;
+/** Every tracked pnpm lockfile, which SUP-08 reads. */
+export const PNPM_LOCK = /(?:^|\/)pnpm-lock\.yaml$/;
+/** Another package manager's lockfile: GitHub's dependency graph reads it, SUP-08 does not. */
+export const OTHER_LOCK =
+  /(?:^|\/)(?:package-lock\.json|npm-shrinkwrap\.json|yarn\.lock|bun\.lockb?)$/;
+/** The exempt versions by package name, from every dependency-review step of the workflows. */
+function exemptVersions(workflows: [string, Map_][]): Map<string, Set<string>> {
   const allowed = new Map<string, Set<string>>();
   for (const [, doc] of workflows)
     for (const job of Object.values(doc.jobs as Map_))
@@ -583,18 +584,32 @@ function exemptVersionFindings(
             inputs(s)?.get("allow-dependencies-licenses"),
           ) ?? [])
             allowed.set(name, (allowed.get(name) ?? new Set()).add(version));
+  return allowed;
+}
+/** SUP-08: each version of an exempt package in a tracked pnpm lockfile that no entry names, which the action would
+ * exempt unread; and, while any package is exempt, another package manager's lockfile, which is not read. */
+function exemptVersionFindings(
+  workflows: [string, Map_][],
+  files: Files,
+): Finding[] {
+  const allowed = exemptVersions(workflows);
   const found = new Set<string>();
-  for (const [, dir] of PROJECTS)
-    for (const [, name = "", version = ""] of (
-      files.get(`${dir}pnpm-lock.yaml`) ?? ""
-    ).matchAll(LOCK_KEY))
-      // the action matches names without regard to case (EXEMPT holds lower case only)
-      if (allowed.get(name.toLowerCase())?.has(version) === false)
-        found.add(`${dir}pnpm-lock.yaml resolves ${name}@${version}`);
+  for (const [file, text] of allowed.size ? files : [])
+    if (OTHER_LOCK.test(file))
+      found.add(
+        `${file}: another package manager's lockfile, whose versions the exemption check does not read`,
+      );
+    else if (PNPM_LOCK.test(file))
+      for (const [, name = "", version = ""] of text.matchAll(LOCK_KEY))
+        // the action matches names without regard to case (EXEMPT holds lower case only)
+        if (allowed.get(name.toLowerCase())?.has(version) === false)
+          found.add(
+            `${file} resolves ${name}@${version}, which allow-dependencies-licenses exempts by name though no entry names that version`,
+          );
   return [...found].map((message) => ({
     id: "SUP-08",
     file: ".github/workflows",
-    message: `${message}, which allow-dependencies-licenses exempts by name though no entry names that version`,
+    message,
   }));
 }
 /** The review step's allowed inputs and values; any other input (`base-ref`, `config-file`, ...) is a finding. */
@@ -1460,6 +1475,14 @@ const SUP08: [string, boolean, Planted][] = [
     exempt("pkg:npm/xmlbuilder@11.0.1", "11.0.1", "15.1.1"),
   ],
   [
+    "the same, with a tracked package-lock.json",
+    true,
+    {
+      ...exempt("pkg:npm/xmlbuilder@11.0.1", "11.0.1"),
+      "package-lock.json": "{}",
+    },
+  ],
+  [
     "the step with allow-dependencies-licenses: pkg:npm/xmlbuilder, no version",
     true,
     exempt("pkg:npm/xmlbuilder", "11.0.1"),
@@ -1626,7 +1649,8 @@ export function check(root: string, rows: Row<Files>[] = ROWS): Result {
     (f) =>
       isRead(f) ||
       isSettingsFile(f) ||
-      PROJECTS.some(([, dir]) => f === `${dir}pnpm-lock.yaml`) ||
+      PNPM_LOCK.test(f) ||
+      OTHER_LOCK.test(f) ||
       f === DEPENDABOT ||
       f === DEPENDABOT_YAML,
     (files) => {

@@ -1318,10 +1318,38 @@ const SUP08: [label: string, variants: Files[], found: boolean][] = [
         "consumer/pnpm-lock.yaml",
         "packages:\n\n  XMLBuilder@15.1.1:\n    resolution: {integrity: sha512-x}\n",
       ),
+      // a pnpm lockfile in any folder, and a double-quoted key, are read the same
+      new Map(exempt("pkg:npm/xmlbuilder@11.0.1", "11.0.1")).set(
+        "tools/pnpm-lock.yaml",
+        xmlbuilderLock("16.0.0"),
+      ),
+      new Map(exempt("pkg:npm/xmlbuilder@11.0.1", "11.0.1")).set(
+        "consumer/pnpm-lock.yaml",
+        'packages:\n\n  "xmlbuilder@16.0.0":\n    resolution: {integrity: sha512-x}\n',
+      ),
+      // another package manager's lockfile is not read, so its presence is a finding
+      ...[
+        "package-lock.json",
+        "site/yarn.lock",
+        "npm-shrinkwrap.json",
+        "bun.lock",
+      ].map((f) =>
+        new Map(exempt("pkg:npm/xmlbuilder@11.0.1", "11.0.1")).set(f, "{}"),
+      ),
       // a version in the root's or the consumer's lockfile is judged the same
       new Map(exempt("pkg:npm/xmlbuilder@11.0.1", "11.0.1")).set(
         "pnpm-lock.yaml",
         xmlbuilderLock("15.1.1"),
+      ),
+    ],
+    true,
+  ],
+  [
+    "the same, with a tracked package-lock.json",
+    [
+      new Map(exempt("pkg:npm/xmlbuilder@11.0.1", "11.0.1")).set(
+        "package-lock.json",
+        "{}",
       ),
     ],
     true,
