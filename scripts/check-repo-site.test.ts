@@ -390,7 +390,8 @@ test("browser: a report from the branded engine only does not pass the browser s
     /^ {2}site\/browser\/a\.spec\.ts: not in chromium, firefox, webkit$/m,
   );
 });
-// Playwright 1.65.1's own message for a channel that is not installed, in the form measured verbatim for its msedge
+// Playwright 1.65.1's message for a channel that is not installed, built on the one measured verbatim for msedge (the
+// step reads only its "Chromium distribution" and the project's name)
 const MISSING_CHROME =
   "browserType.launch: Chromium distribution 'chrome' is not found at /opt/google/chrome/chrome\nRun \"npx playwright install chrome\"";
 test("branded: a branded browser that is not installed cannot be checked, and says how to install it", () => {
@@ -490,6 +491,29 @@ test("browser: a marker whose tests did not run in every engine cannot be checke
   assert.match(
     expect("browser", repo(markedSite), 3, withPw(report)),
     /^ {2}site\/browser\/a\.spec\.ts:2: TST-01: not in firefox, webkit$/m,
+  );
+});
+test("chromium: a marker counts when its tests ran in chromium alone, and not when they ran only in firefox", () => {
+  const ran = pwReport("expected", [], "a.spec.ts", ["chromium"]);
+  assert.match(
+    expect("chromium", repo(markedSite), 0, withPw(ran)),
+    /1 marker\(s\) with passing tests in every engine/,
+  );
+  const marked = pwReport("expected", [], "a.spec.ts", ["firefox"]);
+  const other = pwReport("expected", [], "a.spec.ts", ["chromium"], 9);
+  const report = {
+    ...marked,
+    stats: { expected: 2 },
+    suites: [
+      {
+        file: "a.spec.ts",
+        specs: [...marked.suites[0].specs, ...other.suites[0].specs],
+      },
+    ],
+  };
+  assert.match(
+    expect("chromium", repo(markedSite), 3, withPw(report)),
+    /^ {2}site\/browser\/a\.spec\.ts:2: TST-01: not in chromium$/m,
   );
 });
 test("browser: a failed or skipped test is a finding that names it, its engine and its reason", () => {

@@ -325,7 +325,11 @@ test("all: runs none of the steps CI runs in jobs of their own", () => {
 interface CiJob {
   needs?: string[];
   strategy?: { matrix?: Record<string, string[]> };
-  steps?: { run?: string; env?: Record<string, string> }[];
+  steps?: {
+    run?: string;
+    env?: Record<string, string>;
+    with?: Record<string, unknown>;
+  }[];
 }
 const ciJobs = (): Record<string, CiJob> =>
   (
@@ -361,6 +365,21 @@ test("ci.yml: each step CI runs on its own has a job, and the gate job needs eve
   );
   assert.ok(runners.length >= 4, `runner jobs: ${runners.join(", ")}`);
   assert.deepEqual([...(jobs.gate.needs ?? [])].sort(), runners.sort());
+});
+test("ci.yml: the browser job runs each engine on Linux, each uploading its results under a name of its own", () => {
+  const { browser } = ciJobs();
+  assert.deepEqual(
+    gateCommand(browser),
+    ["chromium", "firefox", "webkit"].map(
+      (e) => `node scripts/check-repo.ts site ${e}`,
+    ),
+  );
+  const names = (browser.steps ?? []).flatMap((s) =>
+    typeof s.with?.name === "string" && s.with.path === "test-results/"
+      ? [s.with.name]
+      : [],
+  );
+  assert.deepEqual(names, ["browser-results-${{ matrix.engine }}"]);
 });
 test("all: test, trace and diff-coverage share one vitest run", () => {
   // A wrapper around the real vitest that counts its runs
