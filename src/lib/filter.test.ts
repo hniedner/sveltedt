@@ -82,6 +82,12 @@ const faults: [string, Props, keyof typeof TEXTS][] = [
   ["no kind", { columns: [column("name", "Name", {})] }, "filterInvalid"],
   ["a text", { columns: [column("name", "Name", "text")] }, "filterInvalid"],
   // `options` is not a list (an empty list is no filter, the test of that below)
+  ["options ''", { columns: [withStatus({ options: "" })] }, "filterInvalid"],
+  [
+    "kind 'range' with options []",
+    { columns: [column("name", "Name", { kind: "range", options: [] })] },
+    "filterInvalid",
+  ],
   [
     "options a text",
     { columns: [withStatus({ options: "active" })] },
@@ -188,6 +194,14 @@ const faults: [string, Props, keyof typeof TEXTS][] = [
   ["no onclearfilter", { onclearfilter: undefined }, "filterHandlerMissing"],
   ["no onclearfilters", { onclearfilters: undefined }, "filterHandlerMissing"],
   ["onfilter null", { onfilter: cast(null) }, "filterHandlerMissing"],
+  [
+    "no onfilter, a text filter beside a categorical one with options []",
+    {
+      columns: [nameColumn, withStatus({ options: [] })],
+      onfilter: undefined,
+    },
+    "filterHandlerMissing",
+  ],
   // applied filters
   ["filters a list", { filters: cast([]) }, "filterStateInvalid"],
   ["filters a text", { filters: cast("name") }, "filterStateInvalid"],
@@ -424,6 +438,13 @@ describe("FILT-32", () => {
       expect(errors()).toEqual([]);
     },
   );
+
+  it("a categorical filter with options [] beside a text filter: only the text filter's button", () => {
+    mount({ columns: [nameColumn, withStatus({ options: [] })] });
+    expect(screen.queryAllByRole("alert")).toEqual([]);
+    expect(screen.getByRole("button", { name: "Filter Name" })).toBeTruthy();
+    expect(screen.queryByRole("button", { name: "Filter Status" })).toBeNull();
+  });
 
   const sortable: DataTableColumn<Item> = {
     ...nameColumn,

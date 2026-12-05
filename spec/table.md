@@ -3554,7 +3554,8 @@ come with the column statements (milestone 5), which state the badges and focus 
 - Layer: component.
 - Traces: PRD-B8, PRD-B2.
 
-**FILT-30** "Reset table" MUST be shown exactly while `onreset` is given and a column is sortable or has a filter.
+**FILT-30** "Reset table" MUST be shown exactly while `onreset` is given and a column is sortable or has a filter
+(FILT-32 says when a categorical filter is none).
 - Examples (the test runs every row):
 
   | Columns | `onreset` | "Reset table" |

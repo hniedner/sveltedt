@@ -271,11 +271,12 @@ export interface DataTableProps<Row> {
    */
   onretry?: () => void;
   /**
-   * The filters the server applied, by column id; null or absent: none. An entry for a column with no filter, or a
-   * selected value that is no option of the column, shows the invalid-input alert: check a selection restored from a
-   * URL or from storage against the current options before passing it, for example
-   * `selected: restored.filter((value) => options.some((option) => option.value === value))` (keep `''` too while
-   * the filter's `emptyOption` is true).
+   * The filters the server applied, by column id; null or absent: none. An entry for a column with no filter (a
+   * categorical one whose options are not loaded yet included), or a selected value that is no option of the column,
+   * shows the invalid-input alert. So a selection restored from a URL or from storage is checked against the current
+   * options before it is passed: leave the entry out while the options are empty, and otherwise keep the values that
+   * are options, plus `''` while `emptyOption` is true, for example
+   * `restored.filter((v) => v === "" ? filter.emptyOption === true : filter.options.some((o) => o.value === v))`.
    */
   filters?: Readonly<Record<string, DataTableFilterState>> | null;
   /**
