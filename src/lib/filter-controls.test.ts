@@ -403,6 +403,39 @@ describe("FILT-31", () => {
       expect(order(container)).toEqual(expected);
     },
   );
+
+  // A column id every object inherits: only an own entry of `filters` is that column's filter
+  describe.each(["constructor", "toString", "valueOf", "__proto__"])(
+    "a text-filter column with the id %s",
+    (id) => {
+      const odd: DataTableColumn<Item> = {
+        id,
+        label: "Odd",
+        value: () => "",
+        filter: { kind: "text" },
+      };
+      const shown = (filters: DataTableProps<Item>["filters"]) =>
+        order(
+          render(
+            CriteriaTable,
+            fixture({ columns: [odd], filters, ...resettable }).all,
+          ).container,
+        );
+
+      it("with filters {} shows no badge", () => {
+        expect(shown({})).toEqual(["Clear my criteria", RESET, "region"]);
+      });
+      it("with an own entry for it shows its badge", () => {
+        expect(shown({ [id]: { kind: "text", text: "Beta" } })).toEqual([
+          "Odd: contains “Beta”",
+          "Clear my criteria",
+          CLEAR_ALL,
+          RESET,
+          "region",
+        ]);
+      });
+    },
+  );
 });
 
 // @spec("EXP-04")

@@ -390,6 +390,17 @@ describe("FILT-32", () => {
         onclearfilters: undefined,
       },
     ],
+    ...["constructor", "toString", "valueOf", "__proto__"].map(
+      (id): [string, Props] => [
+        `a text-filter column with the id ${id} and filters {}`,
+        {
+          columns: [
+            { id, label: "Odd", value: () => "", filter: { kind: "text" } },
+          ],
+          filters: {},
+        },
+      ],
+    ),
   ])("with %s shows the table and logs nothing", (_input, props) => {
     mount(props);
     expect(screen.queryAllByRole("alert")).toEqual([]);
