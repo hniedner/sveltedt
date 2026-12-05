@@ -71,7 +71,9 @@ async function expectShots(
   const same = a[1].equals(b[1]);
   if (same !== alike)
     for (const [name, body] of [a, b])
-      await test.info().attach(name, { body, contentType: "image/png" });
+      await test
+        .info()
+        .attach(`${message}: ${name}`, { body, contentType: "image/png" });
   expect.soft(same, message).toBe(alike);
 }
 

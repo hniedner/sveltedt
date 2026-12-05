@@ -5185,14 +5185,14 @@ keyboard.
 **A11Y-11** In forced-colours mode, focus indicators, box states, sort marks, separators, the progress indicator and
 the "Cancel" and "Try again" buttons MUST stay visible.
 - Examples (the test runs every row, the default view, in Chromium's forced-colours emulation (`forcedColors: 'active'`)
-  in bundled headless Chromium; and, for the rows whose controls the test site serves (PRD-A8's coverage row; #494 for
-  the rest), in Firefox, Chrome and Edge under a real Windows contrast theme (the Windows workflow, decision 012). That
-  run checks before each test that the theme is on and, in a test of its own, that two author backgrounds paint alike,
-  and runs each row's check also on a planted break of the same element, a mark drawn by `box-shadow` only, which the
-  check must fail; every screenshot is taken with animations disabled and the mouse outside the component; "drawn" means
-  that a screenshot of the element's box differs from a screenshot of the same box with the element set to `visibility:
-  hidden`; "differ" means that two screenshots of the same box differ; a focus row's box is the control's box grown by 8
-  CSS px on each side, so a ring drawn outside the control is in the shot):
+  in bundled headless Chromium; and, for the rows whose controls the test site serves (this file's coverage row of
+  PRD-A8; #494 for the rest), in Firefox, Chrome and Edge under a real Windows contrast theme (the Windows workflow,
+  decision 012). That run checks before each test that the theme is on and, in a test of its own, that two author
+  backgrounds paint alike, and runs each row's check also on a planted break of the same element, a mark drawn by
+  `box-shadow` only, which the check must fail; every screenshot is taken with animations disabled and the mouse outside
+  the component; "drawn" means that a screenshot of the element's box differs from a screenshot of the same box with the
+  element set to `visibility: hidden`; "differ" means that two screenshots of the same box differ; a focus row's box is
+  the control's box grown by 8 CSS px on each side, so a ring drawn outside the control is in the shot):
 
   | Item | Check |
   |---|---|
