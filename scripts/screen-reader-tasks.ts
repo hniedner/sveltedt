@@ -1,0 +1,57 @@
+// The task table of docs/screen-reader-tasks.md (PRD-A5), read for windows/nvda-tasks.ts, which runs it with NVDA on a
+// Windows runner only. Pure, with no screen-reader import, so its rules are tested on every machine
+// (screen-reader-tasks.test.ts): a table it cannot read throws, so a broken table never passes by checking nothing.
+
+/** The rows each test of windows/nvda-tasks.ts drives, in table order: each test ends by proving it handled exactly
+ * these, so a dropped check cannot pass unseen. */
+export const DRIVEN = {
+  table: ["N1", "N2", "N3", "N4"],
+  sort: ["N5", "N6", "N7"],
+  pager: ["N8", "N9", "N10"],
+} as const;
+
+export interface Task {
+  /** The phrases of the row's Phrases cell, each in backticks there. */
+  phrases: string[];
+  /** The row's mark, `not run: #N`, or null when the row is checked. */
+  skip: string | null;
+}
+
+/** The rows of the task table by id; the ids must be those of DRIVEN, in its order. */
+export function readTasks(text: string): Map<string, Task> {
+  const driven = Object.values(DRIVEN).flat();
+  const tasks = new Map<string, Task>();
+  for (const line of text.split("\n")) {
+    // | Id | Page | Task | Keys | Phrases | Source | Mark |
+    const cells = line.split("|").map((cell) => cell.trim());
+    const id = cells[1] ?? "";
+    if (!/^N\d+$/.test(id)) continue;
+    if (cells.length !== 9) throw new Error(`${id}: not 7 cells`);
+    if (tasks.has(id)) throw new Error(`${id}: a second row`);
+    const cell = cells[5] ?? "";
+    // a phrase whose backticks a doc edit lost would otherwise stop being checked
+    if (cell.replace(/`[^`]+`/g, "").trim())
+      throw new Error(`${id}: text outside backticks in the Phrases cell`);
+    const phrases = [...cell.matchAll(/`([^`]+)`/g)].map(
+      (match) => match[1] ?? "",
+    );
+    const mark = cells[7] ?? "";
+    if (!phrases.length) throw new Error(`${id}: no phrase`);
+    if (mark && !/^not run: #\d+$/.test(mark))
+      throw new Error(`${id}: the mark "${mark}" is not "not run: #N"`);
+    tasks.set(id, { phrases, skip: mark || null });
+  }
+  const ids = [...tasks.keys()].join();
+  if (ids !== driven.join())
+    throw new Error(`the table has ${ids}, the test drives ${driven.join()}`);
+  if ([...tasks.values()].every((task) => task.skip))
+    throw new Error("every row is marked not run");
+  return tasks;
+}
+
+/** A phrase on word boundaries: "row 1" does not match "row 10", "Name" not "Rename". */
+export const words = (phrase: string): RegExp =>
+  new RegExp(
+    `(?<![\\p{L}\\p{N}])${phrase.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}(?![\\p{L}\\p{N}])`,
+    "u",
+  );
