@@ -116,13 +116,18 @@ jobs:
           overwrite: true
           if-no-files-found: warn
 
-  # The real-browser tests in the three engines, on the site the gate's site step builds. Run in Playwright's own image
-  # (browsers and system packages inside, the example of playwright.dev/docs/ci): an apt mirror stall in the install step
-  # made runs flaky. The tag must equal the pinned @playwright/test (Dependabot moves both). The limit leaves room over
-  # the ~12-minute runs of 2026-12-03, which grow with every browser test.
+  # The real-browser tests in the three engines, on the site the gate's site step builds, one job per engine: one
+  # after another in one job, they made it the longest job by far (#473). Each job runs to its end when another fails.
+  # Run in Playwright's own image (browsers and system packages inside, the example of playwright.dev/docs/ci): an apt
+  # mirror stall in the install step made runs flaky. The tag must equal the pinned @playwright/test (Dependabot moves
+  # both). The limit is about twice the slowest engine's time as estimated in #473 (Firefox, about 7 minutes).
   browser:
+    strategy:
+      fail-fast: false
+      matrix:
+        engine: [chromium, firefox, webkit]
     runs-on: ubuntu-latest
-    timeout-minutes: 25
+    timeout-minutes: 15
     container:
       image: mcr.microsoft.com/playwright:v1.65.1-noble@sha256:1507cbfc550a63a6b7396791ca4f00df17beb56342d2447b3f106c306f525579
       options: --user 1001
@@ -139,22 +144,24 @@ jobs:
           cache: pnpm
       - name: Install the locked development dependencies
         run: pnpm install --frozen-lockfile
-      - name: Build the site and run the browser step
-        run: node scripts/check-repo.ts site browser
+      - name: Build the site and run the engine's step
+        env:
+          ENGINE: ${{ matrix.engine }}
+        run: node scripts/check-repo.ts site "${ENGINE}"
       # Also when the browser step fails: a failed test's trace and the consumer servers' log (#217). The log is
       # written on every run that reaches the web servers, so a folder without it is an error, not a warning.
-      - name: Upload the browser step's results
+      - name: Upload the engine's results
         if: ${{ !cancelled() }}
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
-          name: browser-results
+          name: browser-results-${{ matrix.engine }}
           path: test-results/
           overwrite: true
           if-no-files-found: error
 
-  # The browser specs in the stable Google Chrome and Microsoft Edge the runner image installs (PRD-E1, #181), through
-  # Playwright's chrome and msedge channels. No container: Playwright's image has neither browser, and its user 1001
-  # cannot install them. The image moves both versions, so the job records them.
+  # The browser specs in the stable Google Chrome the runner image installs (PRD-E1, #181), through Playwright's chrome
+  # channel; Edge, the same engine, is not run on its own (owner 2026-12-05, #473). No container: Playwright's image has
+  # no Chrome, and its user 1001 cannot install it. The image moves the version, so the job records it.
   branded:
     runs-on: ubuntu-latest
     timeout-minutes: 25
@@ -171,12 +178,8 @@ jobs:
           cache: pnpm
       - name: Install the locked development dependencies
         run: pnpm install --frozen-lockfile
-      - name: Record the browser versions
-        run: |
-          {
-            echo "- $(google-chrome --version)"
-            echo "- $(microsoft-edge --version)"
-          } | tee -a "${GITHUB_STEP_SUMMARY}"
+      - name: Record the browser version
+        run: echo "- $(google-chrome --version)" | tee -a "${GITHUB_STEP_SUMMARY}"
       - name: Build the site and run the branded step
         run: node scripts/check-repo.ts site branded
       - name: Upload the branded step's results
