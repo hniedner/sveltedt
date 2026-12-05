@@ -18,8 +18,8 @@ Planned, in this order:
   (PRD-A12), the target size of every control (PRD-A6), and the criterion-by-criterion proof of PRD section 4.3
   ([#100], [#120], [#309]). SvelteDT claims that axe finds no serious or critical violation in Chromium, Firefox and
   WebKit, not that every WCAG 2.2 AA criterion is proved.
-- **Announcing a local page that keeps its row count** ([#414]): with the local data source, a page change, or a
-  search, filter or sort that leaves the number of rows on the page unchanged, is not announced; the live count
+- **Announcing a local page that keeps its row count** ([#414]): with the local data source, a page change, search
+  or filter that leaves the number of rows on the page unchanged is not announced (LOCAL-35); the live count
   changes only with that number, as the source never sets `busy`.
 - **Screen-reader runs** (PRD-A5, [#179]): SvelteDT is verified by automated checks in Chromium, Firefox and WebKit;
   screen-reader runs are not yet done.
