@@ -1588,7 +1588,9 @@ the computed value that the literal table of its test states.
   column's label, so its `margin-inline-start` is THEME-58's gap, 0.375em of its font size, not the region's 0. A
   filter button shows its icon without a border (PRD-T17): its `border-*-color` is `transparent`, and the control
   border (the fallback, or `--sdt-control-border` where it is set) while the pointer is over it, on a device that can
-  hover, and while it has focus; the test hovers one filter button and focuses the other. The
+  hover, while it has focus and while its dialog is open (`aria-expanded="true"`), when focus has moved into the
+  dialog; the test hovers one filter button and focuses the other, opens a dialog with the pointer moved away, and on a
+  device that cannot hover (`hasTouch`) points at one and finds no border. The
   pager's controls are PAGE-36's, the sort buttons SORT-25's; the filter dialog and its fields are THEME-52's. Bootstrap
   5.3 styles `[type=button]` and `[type=search]` with the same specificity as the stylesheet's one class (THEME-12), so
   in the reverse load order (the stylesheet first) their `appearance` is Bootstrap's, for these controls, the sort
@@ -1619,7 +1621,8 @@ each property listed for them below, the computed value that the literal table o
   wherever the reference differs from the value the element would inherit. The browser's own popover style already
   gives the dialog `Canvas` and `CanvasText`, so only the tokens' row proves the colour declarations; the fallbacks
   restate that default. The shadow's expected value is the computed `box-shadow` of a reference element given the same
-  value through the CSSOM, as a system colour's. The field fills the dialog's width with its label above it, so the
+  value through the CSSOM, as a system colour's, in the page's scheme and again with `color-scheme: dark` set on the
+  root element, where it differs. The field fills the dialog's width with its label above it, so the
   dialog never scrolls sideways at the default font size.
 - Reason: the dialog must look the same whatever the application loaded first (PRD-T11 (a)); under Tailwind 4's base
   styles it had no border or padding (MEASURED 2026-12-03). The two colour tokens come as a pair, so a dark
@@ -4355,7 +4358,7 @@ section 12, with each column's grip found as the Conventions say.
 **COL-13** While `oncolumnstate` is given, the header cell of each column that is not `sticky` MUST hold a grip that
 is at least 24 by 24 CSS px, not in the Tab order, hidden from assistive technology, and drawn in forced colours. Its
 mark MUST be muted, at a contrast of at least 3 against the header, except while the pointer is over its header cell
-(on a device that can hover), while the grip has focus and while it holds a drag.
+(on a device that can hover) and while it holds a drag.
 - Examples (the test runs every row; "muted" means the grip's `color`, which paints its mark, is the control border:
   `color-mix(in srgb, CanvasText 55%, Canvas)` computed on a reference element as THEME-52 computes a system colour,
   or `--sdt-control-border` where it is set; "full" means the grip's `color` equals its header cell's):
@@ -4368,8 +4371,9 @@ mark MUST be muted, at a contrast of at least 3 against the header, except while
   | forced colours | in every engine, Name's grip's mark is a border and the grip shows no background image, which forced colours would drop; under the bundled Chromium's forced-colours emulation (`forcedColors: 'active'`) Name's grip is drawn, as A11Y-11 defines it |
   | the pointer outside the table, in the light and the dark `color-scheme` | Name's grip is muted; its contrast against the header's background (the first opaque `background-color` from the header cell up, `Canvas` where none is) is at least 3 |
   | the pointer over Name's label | Name's grip is full, Code's muted |
-  | Name's grip focused through `focus()`, the pointer outside the table | Name's grip is full |
-  | on a device that cannot hover (`hasTouch`), a drag of Name's grip moved over Date's header cell, the grip not focused | Name's grip is full (a held grip keeps the pointer, so where the device can hover its header cell stays `:hover` and the row would not tell the drag apart) |
+  | a press and release on Name's grip with no move, the pointer then outside the table (the grip keeps the focus the press gave it, COL-16) | Name's grip is muted |
+  | on a device that cannot hover (`hasTouch`), the pointer over Name's label | Name's grip is muted |
+  | on a device that cannot hover (`hasTouch`), a drag of Name's grip moved over Date's header cell | Name's grip is full (a held grip keeps the pointer, so where the device can hover its header cell stays `:hover` and the row would not tell the drag apart) |
   | `--sdt-control-border` set on the root element, the pointer outside the table | Name's grip's `color` is the token's value |
 
 - Reason: a pointer target of 24 by 24 meets WCAG 2.5.8; the chooser's buttons are the keyboard and screen-reader way
@@ -4377,7 +4381,8 @@ mark MUST be muted, at a contrast of at least 3 against the header, except while
   grip would do nothing (as the button "Columns", COL-24). A grip drawn by a background alone would vanish for users of
   high-contrast modes (PRD-A8). Muted, the grip recedes behind the label until it is in use, as the owner approved on
   the mock of PRD-T17 (#452); its mark is the grip's border, so it takes the controls' border colour, which keeps 3:1
-  (WCAG 1.4.11, section 4.3) and so needs no exception. A device that cannot hover shows the grip muted.
+  (WCAG 1.4.11, section 4.3) and so needs no exception. A device that cannot hover shows the grip muted. Focus does not
+  make it full: the grip is no Tab stop, so it has focus only from a press, which leaves it focused after the release.
 - Layer: real browser (Chromium, Firefox, WebKit). The rendered forced-colours check runs in the bundled Chromium only
   (A11Y-11's stated limits); headed branded Chrome and Edge leave the paint unchanged under emulation (record 012).
 - Traces: PRD-B11, PRD-A1, PRD-T17.

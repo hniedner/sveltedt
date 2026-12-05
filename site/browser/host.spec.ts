@@ -293,6 +293,14 @@ async function expectEach(
   const found = await measured(locator, Object.keys(expected), font);
   expect(found).toEqual(Array(count).fill({ values: expected, font: true }));
 }
+const canHover = (page: Page) =>
+  page.evaluate(() => matchMedia("(hover: hover)").matches);
+// Whether the pointer is over the element and whether it has focus
+const states = (locator: Locator) =>
+  locator.evaluate((element) => ({
+    hover: element.matches(":hover"),
+    focus: element === document.activeElement,
+  }));
 const sheetsIn = async (page: Page, host: (typeof HOSTS)[number]) =>
   expect(await sheetsOf(page)).toEqual([...host.before, PACKAGE_SHEET]);
 
@@ -339,9 +347,21 @@ test.describe("THEME-51", () => {
         },
         2,
       );
-      // Its border shows under the pointer and while it has focus
-      await hovered.hover();
+      // Its border shows under the pointer and while it has focus; the pointer moves last, so a scroll the focus might
+      // cause cannot take the button from under it, and each state is checked to be the only one of its button
+      expect(
+        await canHover(page),
+        "could not check: the device cannot hover",
+      ).toBe(true);
       await focused.focus();
+      await hovered.hover();
+      expect(
+        [await states(hovered), await states(focused)],
+        "could not check: the two states are not apart",
+      ).toEqual([
+        { hover: true, focus: false },
+        { hover: false, focus: true },
+      ]);
       await expectEach(hovered, sides("border-*-color", [edge]), 1);
       await expectEach(focused, sides("border-*-color", [edge]), 1);
       await expectEach(
@@ -361,6 +381,31 @@ test.describe("THEME-51", () => {
       await expectEach(page.getByRole("searchbox"), token, 1);
       await expectEach(hovered, token, 1);
       await expectEach(focused, token, 1);
+    });
+    test(`on the ${host.name} host: a filter button keeps its border while its dialog is open, focus in the dialog`, async ({
+      page,
+    }) => {
+      await page.goto(`/host-${host.page}.html?controls`);
+      await sheetsIn(page, host);
+      const button = page.getByRole("button", {
+        name: "Filter Id",
+        exact: true,
+      });
+      await button.click();
+      await expect(
+        page.getByRole("dialog", { name: "Id filter" }),
+      ).toBeVisible();
+      await page.mouse.move(0, 0);
+      await expect(button).toHaveAttribute("aria-expanded", "true");
+      expect(
+        await states(button),
+        "could not check: the button is pointed at or focused",
+      ).toEqual({ hover: false, focus: false });
+      await expectEach(
+        button,
+        sides("border-*-color", [await systemColour(page, EDGE)]),
+        1,
+      );
     });
     test(`on the ${host.name} host: "Try again" has its values`, async ({
       page,
@@ -412,6 +457,27 @@ function contrast(one: string, two: string): number {
   const [light, dark] = [luminance(one), luminance(two)].sort((a, b) => b - a);
   return (light + 0.05) / (dark + 0.05);
 }
+
+// On a device that cannot hover (`hasTouch` gives `(hover: none)` in the three engines), the pointer over a filter
+// button shows no border: a tap would leave it on the tapped button
+// @spec("THEME-51")
+test.describe("THEME-51, a device that cannot hover", () => {
+  test.use({ hasTouch: true });
+  for (const host of HOSTS)
+    test(`on the ${host.name} host: the pointer over a filter button shows no border`, async ({
+      page,
+    }) => {
+      await page.goto(`/host-${host.page}.html?controls`);
+      await sheetsIn(page, host);
+      expect(
+        await canHover(page),
+        "could not check: the device can hover",
+      ).toBe(false);
+      const button = page.getByRole("button", { name: /^Filter / }).first();
+      await button.hover();
+      await expectEach(button, sides("border-*-color", [TRANSPARENT]), 1);
+    });
+});
 
 // @spec("THEME-51")
 test.describe("THEME-51, the fill's own text", () => {
@@ -511,6 +577,20 @@ test.describe("THEME-52", () => {
           control("inline-block", "auto", await systemColour(page, EDGE)),
           kind.startsWith("text") ? 1 : 0,
         );
+        // The shadow's fallback follows the colour scheme: under the dark one it is the dark scheme's mix, not the light's
+        const light = await shadow(page);
+        await page.evaluate(() => {
+          document.documentElement.style.colorScheme = "dark";
+        });
+        const dark = await shadow(page);
+        expect(
+          dark,
+          "could not check: the schemes' shadows are alike",
+        ).not.toBe(light);
+        await expectEach(dialog, { "box-shadow": dark }, 1, []);
+        await page.evaluate(() => {
+          document.documentElement.style.colorScheme = "";
+        });
         // The four tokens, set on the root element, paint the dialog
         await page.evaluate(() => {
           const root = document.documentElement.style;

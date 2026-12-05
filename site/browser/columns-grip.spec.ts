@@ -154,15 +154,27 @@ const colours = (page: Page, label: string) =>
     grip: getComputedStyle(grip).color,
     header: getComputedStyle(grip.closest("th") as Element).color,
   }));
+// Each read retries until it holds, so a class the drag sets on the next frame is waited for
 async function expectMuted(page: Page, label: string, edge: string) {
-  expect((await colours(page, label)).grip, `${label}'s grip is muted`).toBe(
-    edge,
-  );
+  await expect
+    .poll(async () => (await colours(page, label)).grip, {
+      message: `${label}'s grip is muted`,
+    })
+    .toBe(edge);
 }
 async function expectFull(page: Page, label: string) {
-  const found = await colours(page, label);
-  expect(found.grip, `${label}'s grip is full`).toBe(found.header);
+  await expect
+    .poll(
+      async () => {
+        const found = await colours(page, label);
+        return found.grip === found.header;
+      },
+      { message: `${label}'s grip is full` },
+    )
+    .toBe(true);
 }
+const canHover = (page: Page) =>
+  page.evaluate(() => matchMedia("(hover: hover)").matches);
 
 // @spec("COL-13")
 test.describe("COL-13, the grip's mark is muted, at 3:1 against the header, until the grip is in use", () => {
@@ -195,40 +207,61 @@ test.describe("COL-13, the grip's mark is muted, at 3:1 against the header, unti
     page,
   }) => {
     await start(page);
+    expect(
+      await canHover(page),
+      "could not check: the device cannot hover",
+    ).toBe(true);
     await headerOf(page, "Name").getByRole("button").first().hover();
     await expectFull(page, "Name");
     await expectMuted(page, "Code", await computed(page, EDGE));
   });
 
-  test("Name's grip focused, the pointer outside the table: Name's grip is full", async ({
+  // The press focuses the grip (COL-16), and the focus stays after the release: the grip is muted all the same
+  test("a press and release on Name's grip, the pointer then outside the table: Name's grip is muted", async ({
     page,
   }) => {
     await start(page);
+    const grip = gripOf(page, "Name");
+    const at = await centreOf(grip);
+    await page.mouse.move(at.x, at.y);
+    await page.mouse.down();
+    await page.mouse.up();
     await page.mouse.move(0, 0);
-    await gripOf(page, "Name").focus();
-    await expect(gripOf(page, "Name")).toBeFocused();
-    await expectFull(page, "Name");
+    await expect(
+      grip,
+      "could not check: the press left no focus",
+    ).toBeFocused();
+    await expectMuted(page, "Name", await computed(page, EDGE));
   });
 
-  // On a device that cannot hover (`hasTouch` gives `(hover: none)` in the three engines), where no pointer state
-  // makes the grip full: the grip holds the pointer during a drag, which keeps its header cell `:hover` elsewhere
+  // On a device that cannot hover (`hasTouch` gives `(hover: none)` in the three engines): the pointer over a header
+  // makes no grip full, and only the held drag does (the grip holds the pointer during a drag, which keeps its header
+  // cell `:hover` where the device can hover)
   test.describe("a device that cannot hover", () => {
     test.use({ hasTouch: true });
+
+    test("the pointer over Name's label: Name's grip is muted", async ({
+      page,
+    }) => {
+      await start(page);
+      expect(
+        await canHover(page),
+        "could not check: the device can hover",
+      ).toBe(false);
+      await headerOf(page, "Name").getByRole("button").first().hover();
+      await expectMuted(page, "Name", await computed(page, EDGE));
+    });
 
     test("a drag of Name's grip moved over Date's header cell: Name's grip is full", async ({
       page,
     }) => {
       await start(page);
       expect(
-        await page.evaluate(() => matchMedia("(hover: none)").matches),
+        await canHover(page),
         "could not check: the device can hover",
-      ).toBe(true);
+      ).toBe(false);
       const drag = await beginDrag(page, gripOf(page, "Name"));
       await drag.moveTo(await centreOf(headerOf(page, "Date")));
-      // Not focused, so only the held drag can make it full
-      await gripOf(page, "Name").evaluate((grip) => {
-        (grip as HTMLElement).blur();
-      });
       await expectFull(page, "Name");
       await page.keyboard.press("Escape");
       await page.mouse.up();

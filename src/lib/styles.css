@@ -308,8 +308,9 @@
 }
 
 /* The grip's mark is muted until the grip is in use (PRD-T17): it is the grip's border, so it takes the controls'
-   border colour, which keeps 3:1 against the page; full, its header cell's colour, while the pointer is over the cell,
-   while the grip has focus and while it holds a drag. The two rules after it tie with it, so they win by order */
+   border colour, which keeps 3:1 against the page; full, its header cell's colour, while the pointer is over the cell
+   and while it holds a drag. Not by focus: the grip is no Tab stop, and the focus a press gives it (COL-16) stays after
+   the release. The two rules after it tie with it, so they win by order */
 /* @spec("COL-13") */
 .sdt-grip {
   color: var(--sdt-control-border, color-mix(in srgb, CanvasText 55%, Canvas));
@@ -323,7 +324,7 @@
 }
 
 /* @spec("COL-13") */
-.sdt-grip:where(:focus, .sdt-grip-held) {
+.sdt-grip:where(.sdt-grip-held) {
   color: inherit;
 }
 
@@ -353,8 +354,9 @@
   }
 }
 
+/* And while its dialog is open, so the open dialog's button stays marked when focus has moved into the dialog */
 /* @spec("THEME-51") */
-:where(.sdt-th) > .sdt-button:where(:focus) {
+:where(.sdt-th) > .sdt-button:where(:focus, [aria-expanded="true"]) {
   border-color: var(
     --sdt-control-border,
     color-mix(in srgb, CanvasText 55%, Canvas)

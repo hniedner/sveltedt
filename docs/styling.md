@@ -224,8 +224,8 @@ the page buttons at the end.
 ## Filter dialog placement
 
 A filter dialog opens under its button, or above it near the bottom of the window, and centred in the window when it
-is too tall for either. The column chooser opens the same way, with its end at the end of "Columns". This uses CSS anchor positioning (Chrome 133, Firefox 147, Safari 26); an older browser shows
-the dialog centred in the window. Two limits: Chrome 129 to 132 recognise anchor positioning but not the dialog's link
+is too tall for either. The column chooser opens the same way, with its end at the end of "Columns". This uses CSS
+anchor positioning (Chrome 133, Firefox 147, Safari 26); an older browser shows the dialog centred in the window. Two limits: Chrome 129 to 132 recognise anchor positioning but not the dialog's link
 to its button, so the dialog can open away from its button there; and Firefox keeps the dialog's place when the table
 is scrolled sideways under the open dialog, so it can move past the window's edge.
 

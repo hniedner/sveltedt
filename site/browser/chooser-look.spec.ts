@@ -21,12 +21,26 @@ async function open(page: Page, { inset = false, rtl = false } = {}) {
     [inset, rtl],
   );
   await columnsButton(page).click();
-  await expect(chooser(page)).toBeVisible();
-  const button = await columnsButton(page).boundingBox();
-  const box = await chooser(page).boundingBox();
-  if (button === null || box === null)
-    throw new Error("could not check: no box");
-  const view = await page.evaluate(() => document.documentElement.clientWidth);
+  // The chooser puts focus on its first box on its toggle, which Chromium sends as late as the next frame (COL-26), and
+  // that focus could scroll the page: the boxes are read after it, in one turn
+  await expect(chooser(page).getByRole("checkbox").first()).toBeFocused();
+  const { button, box, view } = await page.evaluate(() => {
+    const rect = (element: Element | null) => {
+      if (element === null) throw new Error("could not check: no such element");
+      const { x, y, width, height } = element.getBoundingClientRect();
+      return { x, y, width, height };
+    };
+    const opener = [...document.querySelectorAll("button")].find(
+      (element) => element.getAttribute("aria-expanded") === "true",
+    );
+    return {
+      button: rect(opener ?? null),
+      box: rect(
+        document.querySelector('[role="dialog"][aria-label="Columns"]'),
+      ),
+      view: document.documentElement.clientWidth,
+    };
+  });
   if (inset)
     expect(
       Math.abs(view - rtlAware(button, view, rtl) - 100),
@@ -173,6 +187,19 @@ test.describe("COL-40, the chooser's look and its entries", () => {
     await columnsButton(page).click();
     await expect(chooser(page)).toBeVisible();
     expect(await lookOf(page, "Columns")).toEqual(filter);
+    // And THEME-52's own values, so the row cannot pass on a look both dialogs have lost
+    expect(filter["padding-top"]).toBe("12px");
+    expect(filter["box-shadow"]).toBe(
+      await page.evaluate(() => {
+        const element = document.createElement("div");
+        element.style.boxShadow =
+          "0 4px 16px color-mix(in srgb, CanvasText 18%, transparent)";
+        document.body.append(element);
+        const found = getComputedStyle(element).boxShadow;
+        element.remove();
+        return found;
+      }),
+    );
   });
 
   test("as served: each entry's buttons end at the dialog's content edge, each at least 24 by 24, at 0.875 of its font", async ({
@@ -180,7 +207,7 @@ test.describe("COL-40, the chooser's look and its entries", () => {
   }) => {
     await page.goto("/columns.html");
     await columnsButton(page).click();
-    await expect(chooser(page)).toBeVisible();
+    await expect(chooser(page).getByRole("checkbox").first()).toBeFocused();
     const found = await chooser(page).evaluate((dialog) => {
       const style = getComputedStyle(dialog);
       const contentEnd =
@@ -196,7 +223,11 @@ test.describe("COL-40, the chooser's look and its entries", () => {
         const buttons = [...entry.querySelectorAll(":scope > button")];
         const last = buttons.at(-1);
         if (last === undefined) throw new Error("could not check: no button");
+        // The width of the label's content, which the free width would not change
+        const range = document.createRange();
+        range.selectNodeContents(entry.querySelector("label") ?? entry);
         return {
+          text: range.getBoundingClientRect().width,
           end: Math.abs(last.getBoundingClientRect().right - contentEnd) <= 1,
           sizes: buttons.every((button) => {
             const box = button.getBoundingClientRect();
@@ -215,7 +246,17 @@ test.describe("COL-40, the chooser's look and its entries", () => {
       found,
       "could not check: the chooser has no three entries",
     ).toHaveLength(3);
-    for (const entry of found)
-      expect(entry).toEqual({ end: true, sizes: true, fonts: true });
+    // Labels of one width would end their buttons alike without the free width: the row needs them apart
+    const texts = found.map((entry) => entry.text);
+    expect(
+      Math.max(...texts) - Math.min(...texts),
+      "could not check: the labels are of one width",
+    ).toBeGreaterThan(1);
+    for (const { end, sizes, fonts } of found)
+      expect({ end, sizes, fonts }).toEqual({
+        end: true,
+        sizes: true,
+        fonts: true,
+      });
   });
 });
