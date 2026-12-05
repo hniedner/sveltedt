@@ -100,8 +100,8 @@ const markupBans = [
     `innerHTML or outerHTML attribute (PRD-S2: a custom element sets it as a property): ${asText}`,
   ],
 ].map(([selector, message]) => ({ selector, message }));
-// PRD-G2(b) for the library alone: the mutation tool mutates only src/lib, so an application page (the consumer apps,
-// the guides, the site) may spread a helper's prop set (#467)
+// PRD-G2(b) for the library alone: the mutation tool mutates only src/lib, so a site component may spread a helper's
+// prop set, as the consumer apps and the guides do (they are outside this config) (#467)
 const spreadBan = {
   selector: "SvelteSpreadAttribute",
   message: "spread attribute (PRD-G2 b): write each attribute out",

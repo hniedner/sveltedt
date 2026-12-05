@@ -248,9 +248,12 @@ const SET_SRCDOC = "setAttribute srcdoc or an on* handler (PRD-S1, PRD-S2";
 const ELEMENT = "style, link or script element (PRD-S1)";
 const CREATE = "createElement of style, link or script (PRD-S1)";
 const SHEET = "constructed or inserted style sheet (PRD-S1, PRD-T3)";
+const SPREAD = "spread attribute (PRD-G2 b)";
 const TS = "src/lib/canary.ts";
 const SVELTE = "src/lib/Canary.svelte";
 const BANNED: [string, string, string, string][] = [
+  ["PRD-G2 (b)", "<p {...x}></p>", SPREAD, SVELTE],
+  ["PRD-G2 (b)", "<C {...x.table} cols={1} />", SPREAD, SVELTE],
   ["RND-04", "{@html x}", AT_HTML, SVELTE],
   ["RND-04", "el.innerHTML = x;", ASSIGN, TS],
   ["RND-04", 'el["innerHTML"] = x;', ASSIGN, TS],
@@ -371,6 +374,7 @@ for (const [id, text, ban, path] of BANNED)
 
 // A near miss of each ban stays clean: a ban that fires on everything goes red here
 const CLEAN: [string, string, string][] = [
+  ["PRD-G2 (b)", "<p class={x}></p><C {x} />", SVELTE],
   ["RND-04", "<p>{x}</p>", SVELTE],
   ["RND-04", "el.textContent = x; const h = el.innerHTML;", TS],
   ["RND-04", 'el["textContent"] = x; const o = el["outerHTML"];', TS],
@@ -464,22 +468,13 @@ test("RND-04: only the DOMParser ban is lifted, and only for the site's tests an
     );
 });
 
-// PRD-G2 (b): the mutation tool mutates only the library (stryker.config.mjs), so the spread ban holds there alone; an
-// application page outside src/lib may spread a helper's prop set, and keeps the PRD-S1 bans
-test("PRD-G2 (b): spreads are banned in every library component and in no site component", async () => {
-  const spread = "spread attribute (PRD-G2 b)";
+// PRD-G2 (b): the mutation tool mutates only the library (stryker.config.mjs), so the spread ban holds there alone (the
+// coverage test above, through the spread rows of BANNED); a site component may spread, and keeps every other ban the
+// rows above name. The consumer apps are outside this config (they are not linted).
+test("PRD-G2 (b): no site component carries the spread ban, and each keeps every other ban", async () => {
   const kept = [
-    STYLE_ATTRIBUTE,
-    "svelte:head (PRD-S1",
-    "style, link or script element (PRD-S1)",
-  ];
-  const library = sources.filter((f) => f.endsWith(".svelte"));
-  assert.ok(library.length > 0, "no library component was found");
-  for (const file of library)
-    assert.ok(
-      (await bansOf(file)).some((b) => b.startsWith(spread)),
-      `${file} lacks the spread ban`,
-    );
+    ...new Set([...bansFor(TS), ...bansFor(SVELTE), SHORTHAND, DIRECTIVE]),
+  ].filter((b) => b !== SPREAD);
   const site = execFileSync("git", ["ls-files", "site/**/*.svelte"], {
     cwd: ROOT,
     encoding: "utf8",
@@ -489,11 +484,20 @@ test("PRD-G2 (b): spreads are banned in every library component and in no site c
   assert.ok(site.length > 0, "no site component was found");
   for (const file of site) {
     const bans = await bansOf(file);
-    assert.ok(!bans.some((b) => b.startsWith(spread)), `${file}: spread`);
-    for (const ban of kept)
+    assert.ok(
+      !bans.some((b) => b.startsWith(SPREAD)),
+      `${file} has the spread ban`,
+    );
+    for (const ban of [STYLE_ATTRIBUTE, ...kept])
       assert.ok(
         bans.some((b) => b.startsWith(ban)),
         `${file} lacks "${ban}"`,
       );
+    const entry = (await configOf(file)).rules[AT_HTML];
+    const severity = Array.isArray(entry) ? entry[0] : entry;
+    assert.ok(
+      severity === 2 || severity === "error",
+      `${file} lacks ${AT_HTML} as an error`,
+    );
   }
 });
