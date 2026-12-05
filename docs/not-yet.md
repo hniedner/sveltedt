@@ -44,7 +44,7 @@ Planned, in this order:
 
 Not yet scheduled:
 
-- **Easier column reordering, and the column state kept on the server** (PRD-B32, PRD-B33; [#460], [#461]): the
+- **Easier column reordering, and the column state saved on the server** (PRD-B32, PRD-B33; [#460], [#461]): the
   reordering the columns group brings works but is awkward; the table emits its column state and the application keeps
   it where it chooses, with no help from the connection helper to load or save it on the server.
 - **Column footers** (PRD-B28).

@@ -84,8 +84,9 @@
   (PRD-T6), fallbacks mixed from system colours (PRD-T1), the rows-per-page select placeable on its own (PRD-B9), and
   section 4.3's variant views.
   Amended by the owner on 2026-12-05 ("it is awkward but sufficient in its first iteration"; "including serving the
-  state server-side. This is a should for now"): PRD-B32, easier column reordering (#460), and PRD-B33, the hidden
-  columns with the rest of the column state kept on the server (#461), both should.
+  state server-side. This is a should for now"; "both order and hidden columns - if we can also sort but only
+  without overcomplicating things"): PRD-B32, easier column reordering (#460), and PRD-B33, the column order and
+  hidden columns, and the sort if simple, saved on the server (#461), both should.
   Order: PRD (approved) -> spec -> plan -> tests -> code. Order of work (owner): first perfect SvelteDT with its test
   site, only then move on; the first app starts on 1.0.
 - **Date:** 2026-11-17.
@@ -605,13 +606,16 @@ Reordering columns is made easier than in the first columns release (PRD-B11).
 
 #### PRD-B33
 
-The hidden columns (PRD-B10), with the rest of the column state the table emits, can be kept on the server, as
-DataTables' `stateSave` does with `stateLoadCallback` and `stateSaveCallback`. How the connection helper (PRD-B20) loads
-and saves it is settled in its spec, and a first page loaded on the server keeps working. The component still stores no
-preferences (section 2): it passes the state on, and the application's server keeps it; a saved state that no longer
-fits the given columns is normalised as any given column state is.
+The column state, both the order of the columns (PRD-B11) and the hidden columns (PRD-B10), can be saved on the server,
+and the sort with it if that adds no complexity. Users get what DataTables' `stateSave` (with `stateLoadCallback` and
+`stateSaveCallback`) keeps for these, and more where SvelteDT does better. How the connection helper (PRD-B20) loads
+and saves the state is settled in its spec, and a first page loaded on the server keeps working. The component still
+stores no preferences (section 2): it passes the state on, and the application's server keeps it; a saved state that
+no longer fits the given columns is normalised as any given column state is.
 
-- **Reason:** Hiding columns "including serving the state server-side" (owner, 2026-12-05).
+- **Reason:** "We should save the column state - both order and hidden columns - if we can also sort but only without
+  overcomplicating things. We should meet the expectations that users have from datatables (but we can be better in
+  cases)" (owner, 2026-12-05).
 - **Priority:** should
 
 **Slow data sources** (explanatory: it restates PRD-B15, PRD-A4, PRD-B20, PRD-B22 to PRD-B24 and PRD-D6 in one place,
