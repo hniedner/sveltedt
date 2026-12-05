@@ -448,7 +448,20 @@ interface Words {
   readonly include: readonly RegExp[];
   readonly exclude: readonly RegExp[];
 }
-const pattern = (escaped: string): RegExp => new RegExp(escaped, "i");
+// Escaped text is always a valid pattern, so the host refuses one only as too large, when it builds or first compiles
+// it (V8 compiles on the first match, hence the test of ""); its message would repeat the whole text, so the refusal
+// says what is wrong without it (LOCAL-46)
+const pattern = (escaped: string): RegExp => {
+  try {
+    const compiled = new RegExp(escaped, "i");
+    compiled.test("");
+    return compiled;
+  } catch {
+    return refuse(
+      `A word of the search or a filter is too long to match (${escaped.length} characters once escaped).`,
+    );
+  }
+};
 
 // A word in straight or curly double quotes is a phrase; a quote that closes nothing stays
 const PHRASES: Readonly<Record<string, RegExp>> = {
@@ -698,7 +711,8 @@ function within(order: Int32Array, kept: Kept): Int32Array {
  * Its time grows with the rows times the words of the search and the filters and the selected values; reading a text
  * into words, or a text as a number, takes time linear in the text's length. A server that reads the query from a
  * request caps `limit`, the length of the search and filter texts and the number of selected values first, as it
- * would for a database (the table's field holds at most 255 characters). A sort that names a column twice throws.
+ * would for a database (the table's field holds at most 255 characters). A sort that names a column twice throws, and
+ * so does a word too long to match (about 32,000 characters), with a message that holds none of its text.
  *
  * Between queries the function keeps integers only (4 bytes per row each): the ranks of each column sorted so far,
  * the order of the last sort and the positions of the rows that passed the last filters and search. A column's

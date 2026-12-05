@@ -548,3 +548,30 @@ describe("LOCAL-44", () => {
     },
   );
 });
+
+// @spec("LOCAL-46")
+describe("LOCAL-46", () => {
+  const word = "x".repeat(40_000);
+  it.each([
+    ["search", search(word)],
+    ["text filter", text(word)],
+    ["selection", selection([word])],
+  ])(
+    "refuses a %s word too long to match, without its text, and answers the next query",
+    (_kind, q) => {
+      const run = build(rowsOf(["x", "y"]));
+      let thrown: unknown;
+      try {
+        run(q);
+      } catch (error) {
+        thrown = error;
+      }
+      expect(thrown).toBeInstanceOf(Error);
+      const { message } = thrown as Error;
+      expect(message).toContain("too long to match");
+      expect(message).not.toContain("xxxx");
+      expect(message.length).toBeLessThan(200);
+      expect(ids(run(search("y")).rows)).toEqual(["b"]);
+    },
+  );
+});

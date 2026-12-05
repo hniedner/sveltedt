@@ -902,6 +902,16 @@ its length.
 - Layer: public interface.
 - Traces: PRD-B21.
 
+**LOCAL-46** `query(q)` MUST refuse a search word, a text filter's word or a selected value that the host's regular
+expressions cannot hold, with an `Error` that says it is too long to match and holds none of its text.
+- Examples: over rows a, b holding 'x', 'y', the search, the text filter and the selection of one word of 40,000 `x`
+  are each refused with a message under 200 characters that says "too long to match"; the search 'y' then gives b.
+- Reason: the host builds a regular expression per word, and one of about 32,000 characters or more is too large for
+  it; its own error would repeat the whole text, which a server may log or return, and is no refusal that names the
+  problem. A route caps its texts (the guide's "On a server"), so the table's fields never reach this.
+- Layer: public interface.
+- Traces: PRD-B21.
+
 ## Trace
 
 ### Statement -> PRD
@@ -953,12 +963,13 @@ its length.
 | LOCAL-43 | PRD-B21, PRD-B15 |
 | LOCAL-44 | PRD-B21 |
 | LOCAL-45 | PRD-B21 |
+| LOCAL-46 | PRD-B21 |
 
 ### PRD must -> statements
 
 | PRD id | Statements | Coverage |
 |---|---|---|
-| PRD-B21 | LOCAL-01 to LOCAL-45 | in part: the export paths are PKG-09 to PKG-11 and CON-48 of `spec/package.md`; the site's page is LPAGE-01 to LPAGE-05 of `spec/site.md`; the guide `docs/guides/local-rows.md` shows the consumer's local page (DOC-01) |
+| PRD-B21 | LOCAL-01 to LOCAL-46 | in part: the export paths are PKG-09 to PKG-11 and CON-48 of `spec/package.md`; the site's page is LPAGE-01 to LPAGE-05 of `spec/site.md`; the guide `docs/guides/local-rows.md` shows the consumer's local page (DOC-01) |
 | PRD-S4 | LOCAL-10, LOCAL-15, LOCAL-16, LOCAL-24, LOCAL-28 | in part: the table's refusals are `spec/table.md`'s |
 | PRD-B26 | LOCAL-01, LOCAL-23, LOCAL-33 | in part: the rest is `spec/table.md`'s |
 | PRD-B25 | LOCAL-23 | in part: the search field is `spec/table.md`'s |
