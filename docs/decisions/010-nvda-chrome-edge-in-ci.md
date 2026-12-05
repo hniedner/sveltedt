@@ -14,8 +14,9 @@ nothing of them is on main. Record 009 is unchanged.
   before the first push found none at medium or above.
 - Six `windows-latest` jobs, three per browser, each on a fresh runner, ran the table test of record 009 with no
   retries. The live-count check ran after it as an optional step that does not fail the job.
-- Environment, MEASURED: runner image `win25-vs2026` 20261129.326.1, Windows 10.0.26100, NVDA 2026.3 (Guidepup asset
-  0.2.1-2026.3), Google Chrome 158.0.8127.89, Microsoft Edge 158.0.4370.45.
+- Environment, MEASURED: runner image `win25-vs2026` 20261129.326.1, Windows 10.0.26100, Google Chrome 158.0.8127.89,
+  Microsoft Edge 158.0.4370.45. NVDA 2026.3 is READ, as in record 009: the version string of Guidepup's asset
+  0.2.1-2026.3, not a version read from the running NVDA.
 - The verdict per browser was fixed in the first commit's message, before the first run: reliable when all three jobs
   of one run pass the table test with no retry and NVDA's phrases for the three keys agree word for word across them.
   At most one fix of the test was allowed, the same for both browsers, with no wait and no weaker assertion.
@@ -35,13 +36,14 @@ nothing of them is on main. Record 009 is unchanged.
   `lib/coreBundle.js`).
 - The job runs as administrator (MEASURED: `Administrator: True` in all six jobs). GitHub documents this: "Windows
   virtual machines are configured to run as administrators with User Account Control (UAC) disabled" (FETCHED,
-  GitHub's page "GitHub-hosted runners"). An install would therefore work, but none is needed.
+  GitHub's page "GitHub-hosted runners"). An install would have the rights it needs (INFERRED: it was not tried), but
+  none is needed.
 
 ## First run: Guidepup could not find the window
 
 Run [47478433342](https://github.com/hniedner/sveltedt/actions/runs/47478433342) (commit 726c443) failed in all six
-jobs before the first key: "Unable to focus the application window with name "Google Chrome For Testing" or title
-"SvelteDT: table page, no tokens" after 10 attempts."
+jobs while entering the page, before the test's first table key (T): "Unable to focus the application window with
+name "Google Chrome For Testing" or title "SvelteDT: table page, no tokens" after 10 attempts."
 
 - Guidepup's `nvdaTest` looks the window name up by Playwright's `browserName`, which is `chromium` for both channels,
   so it expects "Google Chrome For Testing". Its map has entries for `chrome` and `msedge`, but the channel is not
@@ -80,8 +82,8 @@ The optional live-count check passed in all six jobs: each captured "1 row displ
 
 - **Few runs:** one passing run, three jobs per browser, on one runner image.
 - **The title workaround:** the test changes the page's title to get past Guidepup's window check. Any page whose title
-  NVDA reads differently from how it is written would fail the same way without it. #432 has to keep the workaround
-  or use a Guidepup version that picks the window name from the channel.
+  NVDA reads differently from how it is written would fail the same way without it. #432 needs it or another way past
+  that check, such as a Guidepup version that picks the window name from the channel (INFERRED).
 - **Browser versions move with the image:** the channels test whatever Chrome and Edge the image ships that week, as
   users have them, not a version pinned by Playwright.
 - **Same coverage as record 009:** one page, the table check and the optional live count.
