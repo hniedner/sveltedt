@@ -289,6 +289,20 @@ export interface DataTableProps<Row> {
         readonly column: DataTableColumn<Row>;
       }) => string | null | undefined)
     | null;
+  /**
+   * The application's column state: the columns it hides. Null or absent: every column shows. The table shows the
+   * state it is given and never changes it itself.
+   */
+  columnState?: DataTableColumnState | null;
+}
+
+/** The application's column state, which it stores as the user's preference. */
+export interface DataTableColumnState {
+  /**
+   * The ids of the hidden columns. An id that names no column hides nothing; at least one given column must stay
+   * shown.
+   */
+  readonly hidden: readonly string[];
 }
 
 /**

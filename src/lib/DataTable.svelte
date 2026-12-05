@@ -43,6 +43,7 @@ The data table. Its props are {@link DataTableProps}.
     panels,
     rowClass,
     cellClass,
+    columnState,
   }: DataTableProps<Row> = $props();
   // The caption text and the hint (SORT-28) are one name: Svelte trims a bare space beside a tag, so it is a value
   const SPACE = " ";
@@ -81,6 +82,11 @@ The data table. Its props are {@link DataTableProps}.
   const words = $derived(mergeMessages(defaultMessages, messages));
   // null is no order (SORT-15)
   const order = $derived(sort ?? []);
+  // The ids of the hidden columns and the columns shown, in their order (COL-01); read only while the input is valid
+  const hidden = $derived(columnState?.hidden ?? []);
+  const shownColumns = $derived(
+    columns.filter((column) => !hidden.includes(column.id)),
+  );
   const fault = $derived(
     validateTable({
       rows,
@@ -248,11 +254,11 @@ The data table. Its props are {@link DataTableProps}.
         </caption>
         <thead>
           <tr class="sdt-head-row">
-            {#each columns as column, index (column.id)}
+            {#each shownColumns as column (column.id)}
               <HeaderCell
                 {column}
                 {order}
-                describedBy={`${uid}-sort-${index}`}
+                describedBy={`${uid}-sort-${columns.indexOf(column)}`}
                 {words}
                 onkeydown={sortKey}
                 onblur={() => (keyShift = null)}
@@ -271,12 +277,14 @@ The data table. Its props are {@link DataTableProps}.
              show their message outside the table (STATE-01, STATE-02, STATE-06, STATE-07) -->
           {#if status === "stopped"}
             <tr>
-              <td class="sdt-cell" colspan={columns.length}>{words.stopped}</td>
+              <td class="sdt-cell" colspan={shownColumns.length}>
+                {words.stopped}
+              </td>
             </tr>
           {:else if status === "ready"}
             {#each rows as row (getRowId({ row }))}
               <tr class={["sdt-row", rowClass?.({ row })]}>
-                {#each columns as column (column.id)}
+                {#each shownColumns as column (column.id)}
                   <td
                     class={[
                       "sdt-cell",
@@ -294,7 +302,7 @@ The data table. Its props are {@link DataTableProps}.
               </tr>
             {:else}
               <tr>
-                <td class="sdt-cell sdt-empty" colspan={columns.length}>
+                <td class="sdt-cell sdt-empty" colspan={shownColumns.length}>
                   {words.empty}
                 </td>
               </tr>

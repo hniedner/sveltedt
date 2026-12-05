@@ -8,6 +8,7 @@ export { default as DataTable } from "./DataTable.svelte";
 export { default as Pagination } from "./Pagination.svelte";
 export type {
   DataTableColumn,
+  DataTableColumnState,
   DataTableFilter,
   DataTableFilterOption,
   DataTableFilterState,
