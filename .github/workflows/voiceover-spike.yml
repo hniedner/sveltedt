@@ -1,0 +1,109 @@
+name: VoiceOver spike
+
+# The spike of #429: can Guidepup drive VoiceOver, with Playwright's WebKit, on a hosted macOS runner? This file lives
+# on the spike branch only and runs on a push to it; it is never merged. The site is built on ubuntu and served on
+# macOS by the site's own server. Guidepup and its Playwright piece come from spike-nvda's own lockfile (shared with
+# the NVDA spike of #179); nothing of them enters the root's.
+on:
+  push:
+    branches: [spike/voiceover-macos-429]
+
+permissions: {}
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  site:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version-file: .node-version
+      - name: Install the locked development dependencies
+        run: pnpm install --frozen-lockfile
+      - name: Build the test site
+        run: pnpm run site:build
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: site-dist
+          path: site/dist/
+          if-no-files-found: error
+
+  # Three runs on three fresh runners: the phrases must repeat with no retry. macos-15 is the label of CI's
+  # webkit-macos job.
+  voiceover:
+    needs: [site]
+    runs-on: macos-15
+    timeout-minutes: 40
+    permissions:
+      contents: read
+    strategy:
+      fail-fast: false
+      matrix:
+        run: [1, 2, 3]
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version-file: .node-version
+      # The image builds this marker when SIP is off; with it, `guidepup setup` skips its SIP branch
+      - name: Runner image, macOS, SIP and sudo
+        run: |
+          echo "$ImageOS $ImageVersion"
+          sw_vers
+          uname -r
+          csrutil status
+          sudo -n true && echo "sudo: yes"
+          ls -l /private/var/db/Accessibility/.VoiceOverAppleScriptEnabled || echo "marker: missing"
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: site-dist
+          path: site/dist/
+      # site/server.ts imports @coding_doc/sveltedt/query, which the root install resolves through the site's
+      # workspace link; this job installs no root dependency, so it makes that one link itself
+      - name: Link the package for the site's server
+        run: |
+          mkdir -p site/node_modules/@coding_doc
+          ln -s "$PWD" site/node_modules/@coding_doc/sveltedt
+      - name: Install the spike's locked dependencies
+        working-directory: spike-nvda
+        run: pnpm install --frozen-lockfile
+      # Loads the spec before anything changes the system: a slip in it fails here, not after setup
+      - name: Load the test
+        working-directory: spike-nvda
+        run: pnpm exec playwright test --project webkit --grep "VoiceOver reads the table" --list
+      - name: Install Playwright's WebKit
+        working-directory: spike-nvda
+        run: pnpm exec playwright install webkit
+      # TCC grants through `sudo -n sqlite3`, VoiceOver defaults and Do Not Disturb, on this throwaway VM.
+      # No --macos-record: it needs ffmpeg, whose install script the workspace denies.
+      - name: Set up VoiceOver automation
+        working-directory: spike-nvda
+        run: pnpm exec guidepup setup --ci
+      # Guidepup's VoiceOver preferences DMG for this macOS, checked against the sha256 in @guidepup/guidepup's manifest
+      - name: Install the VoiceOver preferences
+        working-directory: spike-nvda
+        run: pnpm exec guidepup install voiceover
+      - name: Table with VoiceOver and WebKit
+        working-directory: spike-nvda
+        timeout-minutes: 12
+        run: pnpm exec playwright test --project webkit --grep "VoiceOver reads the table"
+      - name: Upload the spoken phrases and traces
+        if: ${{ !cancelled() }}
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: voiceover-results-${{ matrix.run }}
+          path: spike-nvda/test-results/
+          if-no-files-found: error
