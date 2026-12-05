@@ -165,6 +165,10 @@ jobs:
         if: matrix.browser == 'firefox'
         working-directory: windows
         run: pnpm exec playwright install firefox
+      # The theme stays on for the rest of the job; the job's virtual machine is discarded after it
+      - name: Turn the contrast theme on
+        working-directory: windows
+        run: ./high-contrast.ps1
       - name: The forced-colours checks
         working-directory: windows
         timeout-minutes: 10
