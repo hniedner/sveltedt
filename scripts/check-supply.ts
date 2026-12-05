@@ -19,11 +19,12 @@
 // read so; nor is a PATH change (GITHUB_PATH, used in ci.yml for checksum-pinned tools): what it puts first is a file
 // the workflow itself fetched or the repository holds, both in review. SUP-08 reads every job whose id or `name` is
 // `dependency-review`: its workflow's trigger, its own and its review step's `if`, `continue-on-error`, `needs` and
-// `env`, and the step's inputs against an allow-list; the values of `allow-licenses` and `allow-ghsas` are the reviewed
-// exceptions of decision 001 and are not judged here, and the action's pin is SUP-01's. SUP-06 and SUP-10 read the
-// package manager's settings (`pnpm-workspace.yaml` at the root, in `consumer/` and in `windows/`, could not check
-// when missing or unreadable) and the manifests in supply-config.ts; SUP-07 and SUP-09 read `.github/dependabot.yml`
-// (could not check when missing, unreadable, or without `version: 2` and an `updates` list) in supply-dependabot.ts.
+// `env`, and the step's inputs against an allow-list; the values of `allow-licenses`, `allow-dependencies-licenses` and
+// `allow-ghsas` are the reviewed exceptions of decision 001 and are not judged here, and the action's pin is SUP-01's.
+// SUP-06 and SUP-10 read the package manager's settings (`pnpm-workspace.yaml` at the root, in `consumer/` and in
+// `windows/`, could not check when missing or unreadable) and the manifests in supply-config.ts; SUP-07 and SUP-09
+// read `.github/dependabot.yml` (could not check when missing, unreadable, or without `version: 2` and an `updates`
+// list) in supply-dependabot.ts.
 //   node scripts/check-supply.ts [--root <dir>]
 // Exit codes (docs/engineering/gates.md, G1): 0 pass, 1 finding, 2 usage or crash, 3 could not check.
 import { spawnSync } from "node:child_process";
@@ -556,6 +557,7 @@ const REVIEW_INPUTS: Record<string, (v: unknown) => boolean> = {
   "fail-on-scopes": (v) =>
     scopes(v).includes("runtime") && scopes(v).includes("development"),
   "allow-licenses": () => true,
+  "allow-dependencies-licenses": () => true,
   "allow-ghsas": () => true,
   "warn-only": (v) => isSet(v, false),
   "vulnerability-check": (v) => isSet(v, true),
@@ -1386,6 +1388,15 @@ const SUP08: [string, boolean, Planted][] = [
           "allow-licenses": "MIT",
           "allow-ghsas": "GHSA-fc5q-39xc-vjpf",
         },
+      },
+    }),
+  ],
+  [
+    "the step with allow-dependencies-licenses: pkg:npm/xmlbuilder@11.0.1",
+    false,
+    review({
+      step: {
+        with: { "allow-dependencies-licenses": "pkg:npm/xmlbuilder@11.0.1" },
       },
     }),
   ],

@@ -157,6 +157,16 @@ joins both in one commit. Measured with `pnpm licenses list` on 2026-11-17: ever
 CI fails a licence pnpm cannot detect (ci.yml, since 2026-12-01; dependency-review only reports one). Known limit: a licence written
 as an SPDX expression (`MIT OR CC0-1.0`) fails its exact match, though dependency-review accepts it (issue #7).
 
+One package is exempt from the licence check by the owner's decision, 2026-12-05: xmlbuilder 11.0.1, written in
+`dependency-review.yml` as `allow-dependencies-licenses: pkg:npm/xmlbuilder@11.0.1`; `allow-licenses` is unchanged.
+It reaches only the Windows tests' lockfile (`windows/`), through @guidepup/guidepup, dbus-native and xml2js; Guidepup
+loads dbus-native when it is imported, on Windows too, so an override cannot drop it (READ, guidepup 0.40.0's
+lib/index.js and lib/linux/Orca/OrcaClient.js). Its package.json and its LICENSE file are MIT (READ); only GitHub's
+licence scan adds `LicenseRef-scancode-unicode` (INFERRED: from Unicode-range text in its source). Known limit: the
+pinned dependency-review-action matches an exempt package by name and ignores the version (READ, its src/purl.ts,
+`purlsMatch`), so every xmlbuilder version is exempt, not only 11.0.1; the version in the entry names the one
+reviewed. A pull request that changes xmlbuilder's version in a lockfile is read for its licence by hand.
+
 Python-2.0 joined the list by the owner's decision, 2026-12-01, for argparse 2.0.1 (through js-yaml under
 commitlint; development only), matching datatables-backend's list. The Python Software Foundation License is
 Category A (FETCHED, apache.org/legal/resolved.html, 2026-12-01).

@@ -1291,6 +1291,17 @@ const SUP08: [label: string, variants: Files[], found: boolean][] = [
     false,
   ],
   [
+    "the step with allow-dependencies-licenses: pkg:npm/xmlbuilder@11.0.1",
+    [
+      dr({
+        step: {
+          with: { "allow-dependencies-licenses": "pkg:npm/xmlbuilder@11.0.1" },
+        },
+      }),
+    ],
+    false,
+  ],
+  [
     "the step with fail-on-severity: critical",
     [dr({ step: { with: { "fail-on-severity": "critical" } } })],
     true,
