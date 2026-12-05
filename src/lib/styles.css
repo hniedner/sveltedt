@@ -26,8 +26,9 @@
   caption-side: top;
 }
 
-/* The caption and the live count stay in the accessibility tree and take no room (A11Y-13); so does the stopped
-   message in the status region, which the table's cell shows (A11Y-32) */
+/* The caption and the live count stay in the accessibility tree and take no room (A11Y-13); so do the stopped
+   message in the status region, which the table's cell shows (A11Y-32), and the move words, which the chooser's list
+   shows (COL-12) */
 /* @spec("THEME-10") */
 .sdt-caption,
 .sdt-sr-only,
