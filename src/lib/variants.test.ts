@@ -4,8 +4,8 @@ import { useConsoleErrors } from "../../test/console-spy.ts";
 import DataTable from "./DataTable.svelte";
 import type { DataTableColumn, DataTableProps } from "./types.ts";
 
-// THEME-61: the variant `striped` (spec/table.md section 18). Its surface is the real-browser test's
-// (site/browser/variants.spec.ts); this file reads the class that carries it and the faults
+// THEME-61: the variants `striped` and `hover` (spec/table.md section 18). Their surfaces are the real-browser tests'
+// (site/browser/variants.spec.ts); this file reads the classes that carry them and the faults
 interface Item {
   id: string;
   name: string;
@@ -33,14 +33,20 @@ const FIXED = "This table cannot be shown.";
 const VARIANT_LINE =
   "SvelteDT: variantInvalid: A table variant setting is not valid.";
 const errors = useConsoleErrors();
-const isStriped = (): boolean =>
-  screen.getByRole("table").classList.contains("sdt-striped");
+const variantClasses = (): string[] =>
+  [...screen.getByRole("table").classList].filter((token) =>
+    ["sdt-striped", "sdt-hover"].includes(token),
+  );
 
 // @spec("THEME-61")
 describe("THEME-61", () => {
   it.each<[string, Record<string, unknown>]>([
     ["striped 'yes'", { striped: "yes" }],
     ["striped 1", { striped: 1 }],
+    ["hover 'yes'", { hover: "yes" }],
+    ["hover 1", { hover: 1 }],
+    ["hover 0", { hover: 0 }],
+    ["hover ''", { hover: "" }],
   ])(
     "%s: only the fixed alert, no table, the variantInvalid line",
     (_row, variants) => {
@@ -52,17 +58,23 @@ describe("THEME-61", () => {
       expect(errors()).toEqual([VARIANT_LINE]);
     },
   );
-  it.each<[string, Record<string, unknown>, boolean]>([
-    ["not given", {}, true],
-    ["undefined", { striped: undefined }, true],
-    ["null", { striped: null }, true],
-    ["true", { striped: true }, true],
-    ["false", { striped: false }, false],
+  it.each<[string, Record<string, unknown>, string[]]>([
+    ["neither given", {}, ["sdt-striped", "sdt-hover"]],
+    [
+      "each undefined",
+      { striped: undefined, hover: undefined },
+      ["sdt-striped", "sdt-hover"],
+    ],
+    ["each null", { striped: null, hover: null }, ["sdt-striped", "sdt-hover"]],
+    ["each true", { striped: true, hover: true }, ["sdt-striped", "sdt-hover"]],
+    ["striped false", { striped: false }, ["sdt-hover"]],
+    ["hover false", { hover: false }, ["sdt-striped"]],
+    ["each false", { striped: false, hover: false }, []],
   ])(
-    "striped %s: the table, striped as its row says, and no line",
-    (_row, variants, on) => {
+    "%s: the table, with the classes its row names, and no line",
+    (_row, variants, classes) => {
       mount(variants);
-      expect(isStriped()).toBe(on);
+      expect(variantClasses()).toEqual(classes);
       expect(errors()).toEqual([]);
     },
   );
@@ -96,5 +108,56 @@ describe("THEME-61", () => {
     expect(errors()).toEqual([
       "SvelteDT: alignInvalid: A column alignment is not valid.",
     ]);
+  });
+});
+
+const hasCellBorders = (): boolean =>
+  screen.getByRole("table").classList.contains("sdt-cell-borders");
+
+// The rows of `cellBorders`; those with `density` and `orderColumn` come with those props
+// @spec("THEME-38")
+describe("THEME-38", () => {
+  it.each<[string, Record<string, unknown>]>([
+    ["cellBorders 'yes'", { cellBorders: "yes" }],
+    ["cellBorders 1", { cellBorders: 1 }],
+    ["cellBorders 0", { cellBorders: 0 }],
+    ["cellBorders ''", { cellBorders: "" }],
+  ])(
+    "%s: only the fixed alert, no table, the variantInvalid line",
+    (_row, variants) => {
+      const { container } = mount(variants);
+      expect(
+        screen.getAllByRole("alert").map((alert) => alert.textContent),
+      ).toEqual([FIXED]);
+      expect(container.querySelector("table")).toBeNull();
+      expect(errors()).toEqual([VARIANT_LINE]);
+    },
+  );
+  it.each<[string, Record<string, unknown>, boolean]>([
+    ["not given", {}, false],
+    ["undefined", { cellBorders: undefined }, false],
+    ["null", { cellBorders: null }, false],
+    ["false", { cellBorders: false }, false],
+    ["true", { cellBorders: true }, true],
+  ])(
+    "cellBorders %s: the table, with the cell borders' class as its row says, and no line",
+    (_row, variants, on) => {
+      mount(variants);
+      expect(hasCellBorders()).toBe(on);
+      expect(errors()).toEqual([]);
+    },
+  );
+  // THEME-38's order after THEME-55's groups, as THEME-61's for `striped`; one variant fault is one line
+  it("a column's align 'left' and cellBorders 'yes': the alignment fault is named", () => {
+    mount({ cellBorders: "yes" }, [
+      { ...name, align: "left" as unknown as "start" },
+    ]);
+    expect(errors()).toEqual([
+      "SvelteDT: alignInvalid: A column alignment is not valid.",
+    ]);
+  });
+  it("striped 'yes' and cellBorders 'yes': one variantInvalid line", () => {
+    mount({ striped: "yes", cellBorders: "yes" });
+    expect(errors()).toEqual([VARIANT_LINE]);
   });
 });

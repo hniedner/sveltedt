@@ -411,7 +411,7 @@ planted slowdowns, two tables on one page) come with the parts that need them.
 - Layer: real browser.
 - Traces: PRD-W7, PRD-T4.
 
-**VIEW-02** The list page MUST pass `density`, `hover`, `cellBorders` and `orderColumn` from its URL to its table.
+**VIEW-02** The list page MUST pass `density`, `cellBorders` and `orderColumn` from its URL to its table.
 - Examples (the test runs every row with `tokens=light`; what it reads is the behaviour the named statement of
   `spec/table.md` states for that prop):
 
@@ -423,15 +423,14 @@ planted slowdowns, two tables on one page) come with the parts that need them.
   | `/?density=compact&cellBorders` | the compact padding and the borders at once |
   | `/?density=dense` | the alert of THEME-38 for `density` (the value is passed as given) |
   | `/?cellBorders=true` | the alert of THEME-38 for the variants (the text "true" is passed as given) |
-  | `/?hover=yes` | the alert of THEME-38 for the variants |
   | `/?orderColumn=yes` | the alert of THEME-38 for the variants |
   | `/` | none of the above |
 
 - Reason: one page serves every variant view, normal and compact (PRD-W7, PRD section 4.3's variant views); passing
-  a value unchanged lets the table's own fault handling show a typo instead of the page hiding it. The surfaces of
-  `hover` and `orderColumn` are shown by their own statements (a later theming branch; THEME-25's examples sort by
-  Name, Code and Date, while the list page sorts only its Order column, LIST-03); here their alert rows show that each
-  reaches the table. A boolean parameter is read as VIEW-05 reads `striped`.
+  a value unchanged lets the table's own fault handling show a typo instead of the page hiding it. The surface of
+  `orderColumn` is shown by its own statement (a later theming branch; THEME-25's examples sort by Name, Code and Date,
+  while the list page sorts only its Order column, LIST-03); here its alert row shows that it reaches the table. A
+  boolean parameter is read as VIEW-05 reads `striped`.
 - Layer: real browser.
 - Traces: PRD-W7.
 
@@ -460,17 +459,20 @@ planted slowdowns, two tables on one page) come with the parts that need them.
 - Layer: real browser.
 - Traces: PRD-W7, PRD-S1, PRD-W4.
 
-**VIEW-05** The list page MUST pass `striped` from its URL to its table: a parameter not in the URL is not given, an
-empty value or `1` is `true`, `0` is `false`, and any other value is passed as given.
+**VIEW-05** The list page MUST pass `striped` and `hover` from its URL to its table: a parameter not in the URL is not
+given, an empty value or `1` is `true`, `0` is `false`, and any other value is passed as given.
 - Examples (the test runs every row with `tokens=light`; what it reads is the behaviour the named statement of
   `spec/table.md` states for that prop):
 
   | URL | The table shows |
   |---|---|
-  | `/` | the stripe on the first, third and every odd row (THEME-62), the default |
+  | `/` | the stripe on the first and third rows (THEME-62) and the hover surface under the pointer (THEME-63), the defaults |
   | `/?striped=0` | no stripe |
-  | `/?striped` or `/?striped=1` | the stripe on the odd rows |
+  | `/?striped` or `/?striped=1` | the stripe on the first and third rows |
+  | `/?hover=0` | no hover surface under the pointer |
+  | `/?hover` | the hover surface under the pointer |
   | `/?striped=true` | the alert of THEME-61 (the text "true" is passed as given) |
+  | `/?hover=yes` | the alert of THEME-61 |
 
 - Reason: the variant views of PRD section 4.3 turn each variant on and off on one page (PRD-W7); passing a value
   unchanged lets the table's own fault handling show a typo instead of the page hiding it.
@@ -532,12 +534,11 @@ URL as VIEW-01 to VIEW-03 state them for the list page.
   | `/full.html?tokens=none` | the empty string for each name (VIEW-01) |
   | `/full.html?density=compact&striped&cellBorders` | the compact padding, the stripe and the borders (VIEW-02) |
   | `/full.html?orderColumn`, then "Name" | the rank 1 surface on Name's body cells (THEME-25) |
-  | `/full.html?hover=yes` | the alert of THEME-38 for the variants (VIEW-02) |
+  | `/full.html?hover=yes` | the alert of THEME-61 (VIEW-05) |
   | `/full.html?tokens=sepia` | "Unknown tokens value: sepia", and no `table` element (VIEW-03) |
 
 - Reason: section 18's views run on this page (PRD-W7); THEME-25 sorts by Name, Code and Date, which the list page
-  cannot (LIST-03), so `orderColumn` on shows its surface here. `hover` on shows its surface once a later theming
-  branch states it.
+  cannot (LIST-03), so `orderColumn` on shows its surface here.
 - Layer: real browser.
 - Traces: PRD-W7, PRD-W6.
 
@@ -1052,7 +1053,7 @@ Tailwind class `bg-amber-100`) and the Amount cell of an item whose amount is 25
 - Examples (the test runs every row; "marked" is: each cell of a marked row has the computed background colour of
   `bg-amber-100`, read from an element the test gives that class, and no cell of an unmarked row has it; a marked
   Amount cell's computed font weight is 700, an unmarked one's 400; the cells are read, not the row, because a cell
-  is what a reader sees, THEME-62):
+  is what a reader sees, THEME-64):
 
   | Open `/local.html`, then | The marked rows | The marked Amount cells |
   |---|---|---|
@@ -1152,7 +1153,7 @@ Tailwind class `bg-amber-100`) and the Amount cell of an item whose amount is 25
 | PRD-S1 | POL-01, POL-02, POL-04, VIEW-04, FULL-06, CPAGE-03, NEW-03, SWEEP-01, LPAGE-05 | in part: the client-rendered half, on every HTML page of the site's build; the server-rendered half comes with the consumer project (PRD-W8) |
 | PRD-S7 | NEW-01, NEW-02, NEW-03, PREV-01, PREV-02, SWEEP-01, LPAGE-06, LPAGE-07 | in part: the preview and its "New in this release" page; the workflow's statements are in `spec/release.md`, and the owner's acceptance is his step |
 | PRD-W6 | FULL-01, FULL-02, FULL-03, FULL-04, FULL-05, FULL-06 | in part: the table that `spec/table.md` sections 16 and 18 run on; the page's answers to intents other than the sort and its loading and failed states come with the part that brings the JSON endpoint and the dataset; the rest of PRD-W6 comes later |
-| PRD-W7 | VIEW-01, VIEW-02, VIEW-03, VIEW-04, FULL-03 | in part: the token set, the density and the variants (`hover` on shows its surface once a later theming branch states it); `dir=rtl`, the spacing view, the planted slowdowns and two tables on one page come with the parts that need them |
+| PRD-W7 | VIEW-01, VIEW-02, VIEW-03, VIEW-04, VIEW-05, FULL-03 | in part: the token set, the density and the variants; `dir=rtl`, the spacing view, the planted slowdowns and two tables on one page come with the parts that need them |
 | PRD-T4 | VIEW-01 | in part: the site ships the set; its values and pairs are `spec/table.md`'s THEME-17, THEME-33 and THEME-34 |
 | PRD-W2 | API-01, API-02, API-03, API-04, API-05 | in part: the route answers the first part of the endpoint, with paging, one ordering column, a refusal of malformed requests and a fixed list; search, column search and further order entries come with later parts; part 9 orders and pages with PRD-B21's query function, as PRD 5.3 asks, which a review reads (section 7) |
 | PRD-B20 | CPAGE-01, CPAGE-02, CPAGE-04, CPAGE-05, CPAGE-06 | in part: the connection page shows the helper loading, paging, sorting, changing the page size of a fixed list through the route and recovering from a failed load; filters on that page come with the helper's later parts |

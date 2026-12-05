@@ -440,6 +440,14 @@ A newer answer is on its way while the rows shown stay; default false.
 
 The table's caption, which names it.
 
+##### cellBorders?
+
+> `optional` **cellBorders?**: `boolean` \| `null`
+
+A border in `--sdt-border` between the columns of the header and body cells, so that with the row dividers and
+the header's rule each side two cells share has one; default false. Null or undefined is the default; any value
+but a boolean shows the invalid-input alert.
+
 ##### cellClass?
 
 > `optional` **cellClass?**: ((`context`) => `string` \| `null` \| `undefined`) \| `null`
@@ -471,7 +479,12 @@ the invalid-input alert shows.
 
 > `optional` **filters?**: `Readonly`\<`Record`\<`string`, [`DataTableFilterState`](#datatablefilterstate)\>\> \| `null`
 
-The filters the server applied, by column id; null or absent: none.
+The filters the server applied, by column id; null or absent: none. An entry for a column with no filter (a
+categorical one whose options are not loaded yet included), or a selected value that is no option of the column,
+shows the invalid-input alert. So a selection restored from a URL or from storage is checked against the current
+options before it is passed: leave the entry out while the options are empty, and otherwise keep the values that
+are options, plus `''` while `emptyOption` is true, for example
+`restored.filter((v) => v === "" ? filter.emptyOption === true : filter.options.some((o) => o.value === v))`.
 
 ##### getRowId
 
@@ -496,6 +509,13 @@ The row's id: a string or a finite number, unique among the rows; 1 and "1" are 
 > `optional` **heading?**: `Snippet`\<\[\]\>
 
 Rendered first, above the search field and the toolbar: the application's heading for the table.
+
+##### hover?
+
+> `optional` **hover?**: `boolean` \| `null`
+
+The data row under the pointer shows the hover surface (`--sdt-hover`), where the device can hover; default
+true. Null or undefined is the default; any value but a boolean shows the invalid-input alert.
 
 ##### maxLength?
 
@@ -762,8 +782,9 @@ The order, the lead first; default none.
 The props of `DataTable` that carry the rows and the applied query (order, filters, search) and take its changes,
 for a helper that holds the query. It leaves out the loading state (`status`, `busy`, `oncancel`, `onretry`) and
 `searchDelay`, which a helper adds as fits its source (the connection helper's `table` adds the first four, the local
-data source's `status`, `busy` and `searchDelay`). Pass each to the table's prop of the same name, beside the
-application's own (columns, caption and the rest).
+data source's `status`, `busy` and `searchDelay`). Spread the set onto the table (`{...source.table}`), or pass each
+to the table's prop of the same name, beside the application's own (columns, caption and the rest). Write the spread
+first: a prop after it overrides the set's value, and the spread overrides a prop before it.
 
 #### Extends
 
@@ -1316,7 +1337,8 @@ A categorical filter: a list of options to select.
 
 > `readonly` **options**: readonly [`DataTableFilterOption`](#datatablefilteroption)[]
 
-The options offered, in this order.
+The options offered, in this order. An empty list is no filter yet, as `filter: null`: the column shows no
+filter button, so a page can load its options from the server and start with none.
 
 ***
 
@@ -1386,7 +1408,8 @@ The pager. Its props are [PaginationProps](#paginationprops).
 > **PaginationQueryProps** = `Readonly`\<`Required`\<`Pick`\<[`PaginationProps`](#paginationprops), `"offset"` \| `"limit"` \| `"total"` \| `"unfilteredTotal"` \| `"onpage"` \| `"onsize"`\>\>\>
 
 The props of `Pagination` that carry the page and the counts and take the page and size changes, for a helper that
-holds the query. Pass each to the pager's prop of the same name, beside the application's own (`label`, `sizes`).
+holds the query. Spread the set onto the pager (`{...source.pager}`), or pass each to the pager's prop of the same
+name, beside the application's own (`label`, `sizes`). Write the spread first, as for [DataTableQueryProps](#datatablequeryprops).
 
 ***
 

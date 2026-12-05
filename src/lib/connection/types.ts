@@ -164,7 +164,7 @@ export type ConnectionOptions = ConnectionParamsOptions | ConnectionJsonOptions;
  */
 export interface Connection<Row> {
   /**
-   * The props of `DataTable` the helper holds: pass each to the table's prop of the same name, beside the
+   * The props of `DataTable` the helper holds: spread them onto the table first (`{...connection.table}`), then the
    * application's own (columns, caption and the rest).
    */
   readonly table: DataTableQueryProps<Row> &

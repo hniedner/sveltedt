@@ -144,6 +144,27 @@
   );
 }
 
+/* After the stripe, which it ties with, so it wins on a striped row (THEME-64); only where the pointer can hover, as
+   a tap would leave it on the tapped row */
+@media (hover: hover) {
+  /* @spec("THEME-63") */
+  :where(.sdt-hover > tbody) > tr:where(.sdt-row:hover) {
+    background-color: var(
+      --sdt-hover,
+      color-mix(in srgb, CanvasText 8%, Canvas)
+    );
+  }
+}
+
+/* The edges between columns (THEME-36); those between rows are the divider and the header's rule. After the cell
+   reset, which it ties with; the rows are the table's own children, as the reset reaches them */
+/* @spec("THEME-36") */
+:where(.sdt-cell-borders > :where(thead, tbody) > tr)
+  > :where(.sdt-th, .sdt-cell):not(:last-child) {
+  border-inline-end: 1px solid
+    var(--sdt-border, color-mix(in srgb, CanvasText 15%, Canvas));
+}
+
 /* @spec("THEME-59") */
 .sdt-th,
 :where(.sdt-table > tbody > tr:last-child) > .sdt-cell {
