@@ -37,6 +37,14 @@ export interface Badge {
   text: string;
 }
 
+// The filter the application applied to a column, read from `filters`' own keys only: a column id such as
+// `constructor` or `__proto__` would otherwise read what every object inherits (FILT-31)
+export const appliedFilter = <Row>(
+  filters: DataTableProps<Row>["filters"],
+  id: string,
+): DataTableFilterState | undefined =>
+  filters != null && Object.hasOwn(filters, id) ? filters[id] : undefined;
+
 // The badges of the applied filters, in column order whatever the key order of `filters` (FILT-31), those of the
 // hidden columns last, each label marked (FILT-23). A text filter applies while its text is not blank, a categorical
 // one while something is selected; the input is valid here (FILT-32). A categorical badge names the selected options
@@ -56,7 +64,12 @@ export function badges<Row>(
     const label = isHidden(column)
       ? words.hiddenColumn(column.label)
       : column.label;
-    const badge = badgeText(column, label, filters?.[column.id], words);
+    const badge = badgeText(
+      column,
+      label,
+      appliedFilter(filters, column.id),
+      words,
+    );
     if (badge !== null) found.push(badge);
   }
   return found;

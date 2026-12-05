@@ -6,6 +6,7 @@ The data table. Its props are {@link DataTableProps}.
   import { untrack } from "svelte";
   import { columnOrder, movedColumnState } from "./columns.js";
   import { faultLine } from "./faults.js";
+  import { appliedFilter } from "./filters.js";
   import { defaultMessages, mergeMessages } from "./messages.js";
   import ColumnChooser from "./parts/ColumnChooser.svelte";
   import HeaderCell from "./parts/HeaderCell.svelte";
@@ -426,7 +427,7 @@ The data table. Its props are {@link DataTableProps}.
                 onpress={(event: MouseEvent) => press(column, event)}
                 grip={oncolumnstate ? grip : undefined}
                 mark={markOf(column.id)}
-                applied={filters?.[column.id]}
+                applied={appliedFilter(filters, column.id)}
                 {searchDelay}
                 {searchOnEnter}
                 {maxLength}
