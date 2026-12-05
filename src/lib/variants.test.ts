@@ -58,11 +58,14 @@ describe("THEME-61", () => {
     ["null", { striped: null }, true],
     ["true", { striped: true }, true],
     ["false", { striped: false }, false],
-  ])("striped %s: the table, striped %s, and no line", (_row, variants, on) => {
-    mount(variants);
-    expect(isStriped()).toBe(on);
-    expect(errors()).toEqual([]);
-  });
+  ])(
+    "striped %s: the table, striped as its row says, and no line",
+    (_row, variants, on) => {
+      mount(variants);
+      expect(isStriped()).toBe(on);
+      expect(errors()).toEqual([]);
+    },
+  );
   it("a column's align 'left' and striped 'yes': the alignment fault is named", () => {
     mount({ striped: "yes" }, [
       { ...name, align: "left" as unknown as "start" },
