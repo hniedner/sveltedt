@@ -11,6 +11,7 @@ import {
   headerOf,
   set,
 } from "./columns-page.ts";
+import { listOf, open } from "./csp.ts";
 import { settled as frames } from "./reads.ts";
 
 const SOURCE = "sdt-dragged";
@@ -37,8 +38,9 @@ const dateCell = (page: Page) =>
   page.getByRole("row").nth(1).getByRole("cell").nth(2);
 
 // The page has its three headers, so a row that finds no grip fails on the grip and not on the page
+// The page opens under the strict policy with its listener (csp.ts), so a row can read the violations after a drag
 async function start(page: Page, query = "") {
-  await page.goto(`/columns.html${query}`);
+  await open(page, `/columns.html${query}`);
   await expect(
     gripOf(page, "Name"),
     "could not check: the page has no grip on Name",
@@ -69,7 +71,18 @@ const lineOf = (cell: Locator) =>
         width: parseFloat(style.getPropertyValue(`border-${name}-width`)),
         color: style.getPropertyValue(`border-${name}-color`),
       });
-      return { pseudo, left: side("left"), right: side("right") };
+      return {
+        pseudo,
+        left: side("left"),
+        right: side("right"),
+        position: style.position,
+        // The used offsets from the cell's left and right edges, and the height, against the cell's own
+        fromLeft: parseFloat(style.left),
+        fromRight: parseFloat(style.right),
+        height: parseFloat(style.height),
+        cellHeight: el.clientHeight,
+        background: style.backgroundImage,
+      };
     }
     return null;
   });
@@ -109,7 +122,14 @@ test.describe("COL-39, a drag shows the dragged column and where a release would
         await centreOf(row.cell ? dateCell(page) : headerOf(page, row.over)),
       );
       await expect.poll(() => marks(page)).toEqual(row.marked);
-      expect((await calls(page)).oncolumnstate).toEqual([]);
+      // No callback of any kind before the release
+      const { oncolumnstate, onsort, onfilter, resets } = await calls(page);
+      expect({ oncolumnstate, onsort, onfilter, resets }).toEqual({
+        oncolumnstate: [],
+        onsort: [],
+        onfilter: [],
+        resets: 0,
+      });
     });
 
   test("Name's grip over Date's header cell, then back over its own: Name sdt-dragged, no landing mark", async ({
@@ -201,12 +221,17 @@ test.describe("COL-39, a drag shows the dragged column and where a release would
 
 // @spec("COL-39")
 test.describe("COL-39, every end of a drag clears both marks", () => {
-  test("a release over Date's header cell: none", async ({ page }) => {
+  // The whole drag, marks drawn and taken off, runs under the strict policy: no violation is recorded (PRD-S1)
+  test("a release over Date's header cell: none, and no policy violation through the drag", async ({
+    page,
+  }) => {
     await start(page);
     const drag = await dragOverDate(page);
     await drag.release();
     await frames(page);
     expect(await marks(page)).toEqual({});
+    const list = await listOf(page);
+    expect(list, `violations: ${JSON.stringify(list)}`).toEqual([]);
   });
 
   test("a release below the table: none", async ({ page }) => {
@@ -282,59 +307,63 @@ test.describe("COL-39, every end of a drag clears both marks", () => {
 
 // @spec("COL-39")
 test.describe("COL-39, the marks are drawn: a line along the landing edge, nothing moves, the cursor shows the grab", () => {
-  // Every engine: the landing mark's line is at least 2 CSS px wide, drawn by a border, which forced colours keep, on
-  // the inline-end side only (the right edge; the row below takes dir="rtl"), and shows no background image: which side
-  // the border is on is where the line is, since the pseudo-element that draws it takes the edge it is placed at. The
-  // rendered proof runs in the bundled Chromium, whose forced-colours emulation paints (A11Y-11's stated limits for
-  // Firefox and WebKit). "Drawn" is A11Y-11's: a screenshot of Date's header cell's box differs from one of the same
-  // box with the line's mark removed; the line is a pseudo-element, so the mark class comes off through classList
-  test("Date's landing mark is a line of at least 2 px, a border on its right edge, which forced colours keep; in Chromium's emulation it is drawn", async ({
-    page,
-  }, testInfo) => {
-    await start(page);
-    await dragOverDate(page);
-    const cell = headerOf(page, "Date");
-    const line = await lineOf(cell);
-    expect(line, "no pseudo-element draws the landing mark").not.toBeNull();
-    expect(line!.right.style).not.toBe("none");
-    expect(line!.right.width).toBeGreaterThanOrEqual(2);
-    expect(line!.left.width).toBe(0);
-    expect(
-      await cell.evaluate(
-        (el, pseudo) => getComputedStyle(el, pseudo).backgroundImage,
-        line!.pseudo,
-      ),
-    ).toBe("none");
-    if (testInfo.project.name !== "chromium") return;
-    await page.emulateMedia({ forcedColors: "active" });
-    await expect(
-      page.evaluate(() => matchMedia("(forced-colors: active)").matches),
-      "could not check: forced colours is not on",
-    ).resolves.toBe(true);
-    const clip = await cell.boundingBox();
-    if (clip === null) throw new Error("could not check: the cell has no box");
-    // The pointer is held over the cell by the drag, the same for both shots; animations off, as A11Y-11 says
-    const shot = () => page.screenshot({ clip, animations: "disabled" });
-    const shown = await shot();
-    await cell.evaluate((el) => el.classList.remove("sdt-drop-end"));
-    const without = await shot();
-    expect(shown.equals(without)).toBe(false);
-  });
-
-  test('under dir="rtl" on the html element the line is on the cell\'s left edge', async ({
-    page,
-  }) => {
-    await start(page);
-    await page.evaluate(() => {
-      document.documentElement.dir = "rtl";
+  // Every engine: the landing line is at least 2 CSS px wide, drawn by a border, which forced colours keep, on one side
+  // only, placed against that edge of the cell and as tall as the cell, with no background image: the end edge when the
+  // column moves later, the start edge when earlier, the right and left edges swapping under dir="rtl" on the html
+  // element. The rendered proof runs in the bundled Chromium, whose forced-colours emulation paints (A11Y-11's stated
+  // limits for Firefox and WebKit): "drawn" is A11Y-11's, a screenshot of the cell differs from one of the same cell with
+  // its landing mark taken off
+  const lines = [
+    { dir: "ltr", from: "Name", to: "Date", mark: END, edge: "right" },
+    { dir: "ltr", from: "Date", to: "Name", mark: START, edge: "left" },
+    { dir: "rtl", from: "Name", to: "Date", mark: END, edge: "left" },
+    { dir: "rtl", from: "Date", to: "Name", mark: START, edge: "right" },
+  ] as const;
+  for (const row of lines)
+    test(`${row.dir}, ${row.from}'s grip over ${row.to}'s header cell: a line of at least 2 px along its ${row.edge} edge, a border, drawn in forced colours`, async ({
+      page,
+    }, testInfo) => {
+      await start(page);
+      if (row.dir === "rtl")
+        await page.evaluate(() => {
+          document.documentElement.dir = "rtl";
+        });
+      const drag = await beginDrag(page, gripOf(page, row.from));
+      await drag.moveTo(await centreOf(headerOf(page, row.to)));
+      await expect
+        .poll(() => marks(page), {
+          message: "could not check: the drag shows no marks",
+        })
+        .toEqual({ [row.from]: SOURCE, [row.to]: row.mark });
+      const cell = headerOf(page, row.to);
+      const line = await lineOf(cell);
+      expect(line, "no pseudo-element draws the landing mark").not.toBeNull();
+      const other = row.edge === "right" ? "left" : "right";
+      expect(line![row.edge].style).not.toBe("none");
+      expect(line![row.edge].width).toBeGreaterThanOrEqual(2);
+      expect(line![other].width).toBe(0);
+      expect(line!.position).toBe("absolute");
+      expect(
+        Math.abs(row.edge === "right" ? line!.fromRight : line!.fromLeft),
+        `the line is against the ${row.edge} edge`,
+      ).toBeLessThanOrEqual(0.5);
+      expect(
+        Math.abs(line!.height - line!.cellHeight),
+        "the line is as tall as the cell",
+      ).toBeLessThanOrEqual(1);
+      expect(line!.background).toBe("none");
+      if (testInfo.project.name !== "chromium") return;
+      await page.emulateMedia({ forcedColors: "active" });
+      await expect(
+        page.evaluate(() => matchMedia("(forced-colors: active)").matches),
+        "could not check: forced colours is not on",
+      ).resolves.toBe(true);
+      // The pointer is held over the cell by the drag, the same for both shots; animations off, as A11Y-11 says
+      const shown = await cell.screenshot({ animations: "disabled" });
+      await cell.evaluate((el, mark) => el.classList.remove(mark), row.mark);
+      const without = await cell.screenshot({ animations: "disabled" });
+      expect(shown.equals(without)).toBe(false);
     });
-    await dragOverDate(page);
-    const line = await lineOf(headerOf(page, "Date"));
-    expect(line, "no pseudo-element draws the landing mark").not.toBeNull();
-    expect(line!.left.style).not.toBe("none");
-    expect(line!.left.width).toBeGreaterThanOrEqual(2);
-    expect(line!.right.width).toBe(0);
-  });
 
   test("--sdt-control-border set on the root element is the line's colour", async ({
     page,

@@ -565,12 +565,31 @@ describe("the marks of a drag (COL-39)", () => {
       const held = drag(table, "Name");
       held.move(headerCell(table, "Date"));
       expect(marks(table)).toEqual({ Name: SOURCE, Date: END });
+      // The held grip shows the grabbing cursor through its class, and every end takes it off
+      expect(held.grip.classList.contains("sdt-grip-held")).toBe(true);
       end(held);
       expect(marks(table)).toEqual({});
+      expect(held.grip.classList.contains("sdt-grip-held")).toBe(false);
       held.move(headerCell(table, "Date"));
       expect(marks(table)).toEqual({});
     },
   );
+
+  it("a scroll of the region before the first move reads the press's point, not the last drag's", () => {
+    const table = mount();
+    const first = drag(table, "Name");
+    first.move(headerCell(table, "Date"));
+    first.grip.dispatchEvent(pointer("pointercancel"));
+    const next = gripOf(table, "Code");
+    next.grip.dispatchEvent(
+      pointer("pointerdown", { clientX: 47, clientY: 9 }),
+    );
+    // Under the press is Code's own header cell, which shows no landing mark
+    over(headerCell(table, "Code"));
+    region(table).dispatchEvent(new Event("scroll"));
+    expect(elementsFromPoint).toHaveBeenLastCalledWith(47, 9);
+    expect(marks(table)).toEqual({ Code: SOURCE });
+  });
 
   it("a column hidden by the application during the drag clears both marks, Date's too", async () => {
     const table = mount();

@@ -29,7 +29,7 @@
     // The table's side of a drag of this cell's grip, while columns can move (COL-13)
     grip:
       | {
-          start: (id: string) => boolean;
+          start: (id: string, x: number, y: number) => boolean;
           move: (x: number, y: number) => void;
           drop: (id: string, x: number, y: number) => void;
           cancel: () => void;
@@ -72,7 +72,7 @@
   ): void {
     if (pointer !== null || event.button !== 0) return;
     event.currentTarget.setPointerCapture(event.pointerId);
-    if (!table.start(column.id)) {
+    if (!table.start(column.id, event.clientX, event.clientY)) {
       event.currentTarget.releasePointerCapture(event.pointerId);
       return;
     }
