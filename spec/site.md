@@ -411,7 +411,7 @@ planted slowdowns, two tables on one page) come with the parts that need them.
 - Layer: real browser.
 - Traces: PRD-W7, PRD-T4.
 
-**VIEW-02** The list page MUST pass `density`, `cellBorders` and `orderColumn` from its URL to its table.
+**VIEW-02** The list page MUST pass `density`, `hover`, `cellBorders` and `orderColumn` from its URL to its table.
 - Examples (the test runs every row with `tokens=light`; what it reads is the behaviour the named statement of
   `spec/table.md` states for that prop):
 
@@ -423,14 +423,15 @@ planted slowdowns, two tables on one page) come with the parts that need them.
   | `/?density=compact&cellBorders` | the compact padding and the borders at once |
   | `/?density=dense` | the alert of THEME-38 for `density` (the value is passed as given) |
   | `/?cellBorders=true` | the alert of THEME-38 for the variants (the text "true" is passed as given) |
+  | `/?hover=yes` | the alert of THEME-38 for the variants |
   | `/?orderColumn=yes` | the alert of THEME-38 for the variants |
   | `/` | none of the above |
 
 - Reason: one page serves every variant view, normal and compact (PRD-W7, PRD section 4.3's variant views); passing
-  a value unchanged lets the table's own fault handling show a typo instead of the page hiding it. The surface of
-  `orderColumn` is shown by its own statement (a later theming branch; THEME-25's examples sort by Name, Code and Date,
-  while the list page sorts only its Order column, LIST-03); here its alert row shows that it reaches the table. A
-  boolean parameter is read as VIEW-05 reads `striped`.
+  a value unchanged lets the table's own fault handling show a typo instead of the page hiding it. The surfaces of
+  `hover` and `orderColumn` are shown by their own statements (a later theming branch; THEME-25's examples sort by
+  Name, Code and Date, while the list page sorts only its Order column, LIST-03); here their alert rows show that each
+  reaches the table. A boolean parameter is read as VIEW-05 reads `striped`.
 - Layer: real browser.
 - Traces: PRD-W7.
 
@@ -459,20 +460,17 @@ planted slowdowns, two tables on one page) come with the parts that need them.
 - Layer: real browser.
 - Traces: PRD-W7, PRD-S1, PRD-W4.
 
-**VIEW-05** The list page MUST pass `striped` and `hover` from its URL to its table: a parameter not in the URL is not
-given, an empty value or `1` is `true`, `0` is `false`, and any other value is passed as given.
+**VIEW-05** The list page MUST pass `striped` from its URL to its table: a parameter not in the URL is not given, an
+empty value or `1` is `true`, `0` is `false`, and any other value is passed as given.
 - Examples (the test runs every row with `tokens=light`; what it reads is the behaviour the named statement of
   `spec/table.md` states for that prop):
 
   | URL | The table shows |
   |---|---|
-  | `/` | the stripe on the first and third rows (THEME-62) and the hover surface under the pointer (THEME-63), the defaults |
+  | `/` | the stripe on the first, third and every odd row (THEME-62), the default |
   | `/?striped=0` | no stripe |
-  | `/?striped` or `/?striped=1` | the stripe on the first and third rows |
-  | `/?hover=0` | no hover surface under the pointer |
-  | `/?hover` | the hover surface under the pointer |
+  | `/?striped` or `/?striped=1` | the stripe on the odd rows |
   | `/?striped=true` | the alert of THEME-61 (the text "true" is passed as given) |
-  | `/?hover=yes` | the alert of THEME-61 |
 
 - Reason: the variant views of PRD section 4.3 turn each variant on and off on one page (PRD-W7); passing a value
   unchanged lets the table's own fault handling show a typo instead of the page hiding it.
@@ -1054,7 +1052,7 @@ Tailwind class `bg-amber-100`) and the Amount cell of an item whose amount is 25
 - Examples (the test runs every row; "marked" is: each cell of a marked row has the computed background colour of
   `bg-amber-100`, read from an element the test gives that class, and no cell of an unmarked row has it; a marked
   Amount cell's computed font weight is 700, an unmarked one's 400; the cells are read, not the row, because a cell
-  is what a reader sees, THEME-64):
+  is what a reader sees, THEME-62):
 
   | Open `/local.html`, then | The marked rows | The marked Amount cells |
   |---|---|---|

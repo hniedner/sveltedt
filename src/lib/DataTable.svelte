@@ -48,7 +48,6 @@ The data table. Its props are {@link DataTableProps}.
     columnState,
     oncolumnstate,
     striped,
-    hover,
   }: DataTableProps<Row> = $props();
   // The caption text and the hint (SORT-28) are one name: Svelte trims a bare space beside a tag, so it is a value
   const SPACE = " ";
@@ -136,7 +135,6 @@ The data table. Its props are {@link DataTableProps}.
       cellClass,
       columnState,
       striped,
-      hover,
       emptyOption: words.emptyOption,
     }),
   );
@@ -408,11 +406,7 @@ The data table. Its props are {@link DataTableProps}.
     >
       <table
         bind:this={table}
-        class={[
-          "sdt-table",
-          (striped ?? true) && "sdt-striped",
-          (hover ?? true) && "sdt-hover",
-        ]}
+        class={["sdt-table", (striped ?? true) && "sdt-striped"]}
         aria-busy={busy || status === "loading"}
         onblur={(event) => event.currentTarget.removeAttribute("tabindex")}
       >

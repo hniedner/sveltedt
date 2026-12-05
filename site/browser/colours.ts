@@ -1,4 +1,4 @@
-// Colours as a page computes them, and WCAG 2's contrast of two, for the look and variant tests (THEME-59, THEME-64)
+// Colours as a page computes them, and WCAG 2's contrast of two, for the look and variant tests (THEME-59, THEME-62)
 import { expect, type Page } from "@playwright/test";
 
 // A colour as the page computes it: the value of an element the test gives the colour through the CSSOM (the site's

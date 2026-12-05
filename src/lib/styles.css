@@ -122,13 +122,13 @@
 /* The body rows' surface and its text colour, set together on the row, never on the table, so dark text never lands
    on a dark page (WCAG F24); a message row has it too. The cell takes its row's surface, so it is opaque, and a
    row class's background reaches the cells. :where() keeps the row rule at one element, so a row class wins */
-/* @spec("THEME-64") */
+/* @spec("THEME-62") */
 :where(.sdt-table > tbody) > tr {
   background-color: var(--sdt-surface, Canvas);
   color: var(--sdt-text, CanvasText);
 }
 
-/* @spec("THEME-64") */
+/* @spec("THEME-62") */
 :where(.sdt-table > tbody > tr) > .sdt-cell {
   background-color: inherit;
 }
@@ -140,18 +140,6 @@
     --sdt-stripe,
     color-mix(in srgb, CanvasText 4%, Canvas)
   );
-}
-
-/* After the stripe, which it ties with, so it wins on a striped row (THEME-64); only where the pointer can hover, as
-   a tap would leave it on the tapped row */
-@media (hover: hover) {
-  /* @spec("THEME-63") */
-  :where(.sdt-hover > tbody) > .sdt-row:where(:hover) {
-    background-color: var(
-      --sdt-hover,
-      color-mix(in srgb, CanvasText 8%, Canvas)
-    );
-  }
 }
 
 /* @spec("THEME-59") */

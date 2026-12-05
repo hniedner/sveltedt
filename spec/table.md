@@ -5675,10 +5675,11 @@ given by its own parameters, so a view may set one prop alone. In the examples t
 by Name and then Code where a row says so, with the columns Name, Code and Date and selection on: the site's full page
 (`spec/site.md` FULL-01 to FULL-06), whose list gives the rows, pages and sticky cell these examples name. A prop given
 as `undefined` or `null` counts as not given. Cell borders are not claimed under 1.4.11 (PRD section 4.3). The time and
-size budgets of the variants (PRD-T10 with P2, P3) are the performance group's. THEME-63 states when the hover surface
-is painted, THEME-64 and THEME-41 its place in the paint order, and THEME-33 its pairs. "The surface" is the body rows'
-own background; "the page" is whatever lies behind the table (the application's background, `Canvas` unless it sets
-one).
+size budgets of the variants (PRD-T10 with P2, P3) are the performance group's. A later theming branch states when the
+hover surface is painted (`hover` off, and devices that cannot hover; PRD-T6), while THEME-41 states only its place in
+the paint order and THEME-33 its pairs; that branch also states the browser check of computed colours in each theme view
+(PRD-A12) and the no-token view's cell backgrounds (PRD section 4.3). "The surface" is the body rows' own background;
+"the page" is whatever lies behind the table (the application's background, `Canvas` unless it sets one).
 
 **THEME-33** The token-pair table MUST hold a row for each of these pairs, in the light and in the dark set.
 - Examples (the check reads the token-pair table and compares its pairs, by the role columns, with this list; a missing
@@ -5718,9 +5719,6 @@ surface, the hover surface, the sorted-column surface of its rank, the stripe an
   | r1, Name | no | yes | the hover surface | body text |
   | r1, Name | yes | yes | the selected surface | the selected text |
   | r2, Code | yes | no | the selected surface | the selected text |
-
-  THEME-64 states the order of the hover surface, the stripe and the surface alone; this statement adds the selected
-  and the sorted-column surfaces (milestone 8).
 - Reason: DataTables paints the selected surface over hover, the sorted column and stripes (FETCHED 2026-11-19, the
   DataTables 2.3.2 stylesheet; the PRD's class names are those of 3.1.5), but as translucent tints that add up; one opaque token per cell lets the token pairs
   decide contrast (PRD-A12, DEP-48).
@@ -5800,8 +5798,9 @@ open, and a sticky cell of a striped row MUST show the stripe.
 
 **THEME-62** With `striped`, the first, third and every other odd data row MUST have the stripe surface on each of its
 body cells, counted from the first row of the page; a message row MUST keep the surface.
-- Examples (the test runs every row; the message rows in the no-token view, the others in the light view; "the
-  surface" and "the stripe" as THEME-64 reads them):
+- Examples (the test runs every row; the message rows in the no-token view, the others in the light view; each cell's
+  computed background equals the value of `--sdt-surface` or `--sdt-stripe`, or with no token `Canvas` for the
+  surface; the test first asserts that the surface and the stripe differ):
 
   | Body rows, in order | Cells with the stripe surface |
   |---|---|
@@ -5817,47 +5816,6 @@ body cells, counted from the first row of the page; a message row MUST keep the 
   a message row is not a data row (PRD-T6, STATE-03).
 - Layer: real browser (Chromium, Firefox, WebKit).
 - Traces: PRD-T6.
-
-**THEME-63** With `hover`, where the device can hover, each body cell of the data row under the pointer MUST show the
-hover surface; with `hover false`, or on a device that cannot hover, the row keeps the surface it shows without the
-pointer.
-- Examples (the test runs every row; the light view; "can hover" is the media feature `(hover: hover)`; the test first
-  asserts that the row matches `:hover`):
-
-  | Pointer over | `hover` | Device | Cells with the hover surface |
-  |---|---|---|---|
-  | r2 | not given (the default) | can hover | the cells of r2 only |
-  | r1 (striped) | not given | can hover | the cells of r1 only (hover over the stripe) |
-  | r2 | `false` | can hover | none: r2 shows the surface |
-  | r1 | `false` | can hover | none: r1 shows the stripe |
-  | r2 | not given | cannot hover (touch) | none: r2 shows the surface |
-
-- Reason: DataTables' `hover` (PRD-T6); a tap on a touch screen would otherwise leave the surface on the tapped row
-  (the hover rule of PAGE-42).
-- Layer: real browser (Chromium, Firefox, WebKit).
-- Traces: PRD-T6.
-
-**THEME-64** Each body cell of a data row MUST show exactly one opaque surface, the first that applies of the hover
-surface, the stripe and the surface, and each MUST be its token's value, or with no token its fallback.
-- Examples (the test runs every row, with `striped` and `hover` on, in a desktop context without touch; in each view it
-  first asserts that the three values differ pairwise; each cell's computed background has alpha 1):
-
-  | View | The surface, the stripe, the hover surface |
-  |---|---|
-  | the light view | `--sdt-surface`, `--sdt-stripe` and `--sdt-hover` of the light set |
-  | the dark view | the same tokens of the dark set |
-  | the no-token view, light `color-scheme` | `Canvas`, and `CanvasText` mixed into `Canvas` at 4% and at 8% |
-  | the no-token view, dark `color-scheme` | the same expressions, which then compute to dark values |
-
-  The text of a data row's cells is `--sdt-text`'s value, or with no token `CanvasText`; in the no-token view, under
-  either `color-scheme`, and on a page that sets a dark background and light text of its own without `color-scheme`,
-  the cells' text has a contrast of at least 4.5 on each of the three surfaces. The table, its region and caption and
-  the controls get no background or text colour from these rules.
-- Reason: one opaque token per cell lets the token pairs decide contrast (PRD-A12, DEP-48), and with no token the
-  system-colour mixes follow the page's `color-scheme` and the user's forced colours (PRD-T1); a surface set without
-  its text colour can leave dark text on a dark surface (WCAG F24).
-- Layer: real browser (Chromium, Firefox, WebKit).
-- Traces: PRD-T6, PRD-T1, PRD-A12.
 
 **THEME-36** With `cellBorders`, every body and header cell MUST have a border of at least 1 CSS px on each side it
 shares with another cell.
@@ -5996,29 +5954,29 @@ for the code below.
   | Invalid input | Code | Console text (development) |
   |---|---|---|
   | `density` is given and is not `'normal'` or `'compact'` (`'dense'`, 5) | `densityInvalid` | "The density is not valid." |
-  | `cellBorders` or `orderColumn` is given and is not `true` or `false` (`'yes'`, 1) | `variantInvalid` | "A table variant setting is not valid." |
+  | `hover`, `cellBorders` or `orderColumn` is given and is not `true` or `false` (`'yes'`, 1) | `variantInvalid` | "A table variant setting is not valid." |
   | `density 'dense'` and `cellBorders 'yes'` | `densityInvalid` | "The density is not valid." |
   | a column's `align 'left'` and `density 'dense'` | `alignInvalid` | "A column alignment is not valid." |
 
   With several faults at once, the console line names the faults of RND-05, SORT-15, FILT-32, COL-25, SEL-10, CHILD-09,
   THEME-31 and THEME-56 first, in THEME-55's order, then the first two rows of this table in their order.
   `density null` with `cellBorders null` renders no alert, the normal density and no cell borders (as not given).
-  THEME-61 states the same fault for `striped` and `hover`.
+  THEME-61 states the same fault for `striped`.
 - Reason: a variant the application meant to set and the table silently dropped changes what users see (PRD-B16).
 - Layer: component.
 - Traces: PRD-B16, PRD-T5, PRD-T6, PRD-T13.
 
-**THEME-61** For a `striped` or `hover` that is given and is not `true` or `false`, the table MUST render the alert of
-RND-05 and write the console line of RND-17 for `variantInvalid`; given as `undefined` or `null`, each MUST take its
-default, `true`.
+**THEME-61** For a `striped` that is given and is not `true` or `false`, the table MUST render the alert of RND-05 and
+write the console line of RND-17 for `variantInvalid`; given as `undefined` or `null`, it MUST take its default,
+`true`.
 - Examples (as RND-05; the test runs every row: for an alert, one element with `role="alert"` holding
   `invalidInput`'s text, no `table` element, and the console line of the row):
 
   | Input | The table shows | Console text (development) |
   |---|---|---|
-  | `striped 'yes'`, `striped 1`, `hover 'yes'` or `hover 1` | the alert | "SvelteDT: variantInvalid: A table variant setting is not valid." |
-  | `striped` and `hover` each `undefined` or `null` | the table, striped and with the hover surface (the classes `sdt-striped` and `sdt-hover` on the table) | none |
-  | `striped false` and `hover false` | the table, neither class | none |
+  | `striped 'yes'` or `striped 1` | the alert | "SvelteDT: variantInvalid: A table variant setting is not valid." |
+  | `striped` not given, `undefined`, `null` or `true` | the table, striped (the class `sdt-striped` on the table) | none |
+  | `striped false` | the table, without the class | none |
   | a column's `align 'left'` and `striped 'yes'` | the alert | "SvelteDT: alignInvalid: A column alignment is not valid." |
 
   The fault comes after THEME-31's and THEME-56's (THEME-55), and before the other faults of THEME-38. Like those it
@@ -6379,8 +6337,6 @@ default, `true`.
 | THEME-19 | PRD-T5 |
 | THEME-20 | PRD-T6 |
 | THEME-62 | PRD-T6 |
-| THEME-63 | PRD-T6 |
-| THEME-64 | PRD-T6, PRD-T1, PRD-A12 |
 | THEME-36 | PRD-T6 |
 | THEME-25 | PRD-T13 |
 | THEME-21 | PRD-T9 |
@@ -6467,16 +6423,16 @@ state in their own statements.
 | PRD-K4 | ID-03 | in part: the release and site specs prove it on the packed package and in three engines |
 | PRD-T4 | THEME-33, THEME-17, THEME-34, THEME-47 | in full |
 | PRD-D9 | THEME-11, THEME-47 | in part: the overrides (THEME-11) and the place and form of the token table and the token-pair table; the consumer project's hook tests are CON-41, CON-45 and CON-46 of `spec/package.md`; the rest of the guide comes with the docs |
-| PRD-A12 | THEME-33, THEME-17, THEME-41, THEME-64 | in part: the browser check of computed colours in each theme view is THEME-64's for the surface, the stripe and the hover surface; the other surfaces come with a later theming branch |
+| PRD-A12 | THEME-33, THEME-17, THEME-41 | in part: the browser check of computed colours in each theme view comes with a later theming branch |
 | PRD-T10 | THEME-22, THEME-42, THEME-43, THEME-44, THEME-45 | in part: the P2 and P3 budgets of the variants are the performance group's |
 | PRD-T13 | THEME-25, THEME-38, THEME-41 | in part: the no-token view's sorted cells come with a later theming branch |
-| PRD-T1 | THEME-01, THEME-02, THEME-46, THEME-64 | in part: the built-package half of each scan runs once the package is built (PRD-K2) |
+| PRD-T1 | THEME-01, THEME-02, THEME-46 | in part: the built-package half of each scan runs once the package is built (PRD-K2) |
 | PRD-T2 | THEME-03, THEME-06, SORT-21, SORT-22, PAGE-34, PAGE-35, THEME-15 | in part: the later sticky branch states "the header is opaque over rows" |
 | PRD-T3 | THEME-04, FOOT-04 | in part: the export path is PKG-05 and the consumer's layered import CON-10, both of `spec/package.md`; the documented import lines arrive with PRD-D1; the built-package half runs once the package is built (PRD-K2) |
 | PRD-T15 | THEME-04, THEME-08, FOOT-04 | in part: the built-package half runs once the package is built (PRD-K2); the hook props' own classes are stated with PRD-T7, PRD-T8 and PRD-T14 |
 | PRD-T11 | THEME-10, THEME-11, THEME-50, THEME-51, THEME-52, SORT-25, PAGE-36, THEME-16 | in part: the Tailwind 4 host is CON-12 and CON-13 of `spec/package.md`, and the Bootstrap 5.3 host in a SvelteKit app CON-40 and CON-41, which measure the table only; the sort marks, the dialogs (the chooser, the grips and the separators: THEME-16) and the progress indicator add their own statements as THEME-10 for them; the owner's checkpoint at the end of the walking-skeleton milestone is the plan's |
 | PRD-T16 | THEME-12 | in full |
-| PRD-T6 | THEME-62, THEME-63, THEME-64, THEME-61, THEME-20, THEME-36, THEME-38 | in part: the stripe with child rows and on sticky cells (THEME-20) comes with those features, and `cellBorders` (THEME-36, THEME-38) with its own branch |
+| PRD-T6 | THEME-62, THEME-61, THEME-20, THEME-41, THEME-36, THEME-38 | in part: the hover surface and the browser check of the surfaces' colours come with a later theming branch, the stripe with child rows and on sticky cells (THEME-20) with those features, and `cellBorders` (THEME-36, THEME-38) with its own branch |
 | PRD-E1 | THEME-57 | in part: the stylesheet's static check; the JavaScript floor is eslint-plugin-compat's (docs/decisions/001-quality-tooling.md), and the browser runs are CI's jobs, neither stated here |
 | PRD-T7 | THEME-23, THEME-31 | in full |
 | PRD-T8 | THEME-24, THEME-28, THEME-29, THEME-53, THEME-54, THEME-56 | in full |

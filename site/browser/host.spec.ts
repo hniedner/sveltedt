@@ -58,7 +58,7 @@ test.describe("THEME-10", () => {
     });
 });
 
-// THEME-11's application background (site/public/host-app.css) and the stripe's fallback (THEME-64)
+// THEME-11's application background (site/public/host-app.css) and the stripe's fallback (THEME-62)
 const APP_BACKGROUND = "rgb(255, 240, 200)";
 const STRIPE = "color-mix(in srgb, CanvasText 4%, Canvas)";
 const cellBackgrounds = (page: Page, name: string): Promise<string[]> =>
