@@ -81,8 +81,7 @@ const faults: [string, Props, keyof typeof TEXTS][] = [
   ],
   ["no kind", { columns: [column("name", "Name", {})] }, "filterInvalid"],
   ["a text", { columns: [column("name", "Name", "text")] }, "filterInvalid"],
-  // `options` is empty or not a list
-  ["no options", { columns: [withStatus({ options: [] })] }, "filterInvalid"],
+  // `options` is not a list (an empty list is no filter, the test of that below)
   [
     "options a text",
     { columns: [withStatus({ options: "active" })] },
@@ -290,6 +289,14 @@ const faults: [string, Props, keyof typeof TEXTS][] = [
     "filterInvalid",
   ],
   [
+    "an applied filter on a column whose options are an empty list",
+    {
+      columns: [nameColumn, withStatus({ options: [], emptyOption: true })],
+      filters: { status: { kind: "categorical", selected: [""] } },
+    },
+    "filterStateInvalid",
+  ],
+  [
     "an applied filter on a column whose filter is null",
     {
       columns: [column("name", "Name", null)],
@@ -396,6 +403,27 @@ describe("FILT-32", () => {
     expect(screen.getByRole("table")).toBeTruthy();
     expect(errors()).toEqual([]);
   });
+
+  // A page that loads its options from the server starts with none: the column has no filter yet, as with `null`
+  it.each<[string, object]>([
+    ["options []", { options: [] }],
+    ["options [] and emptyOption true", { options: [], emptyOption: true }],
+  ])(
+    "a categorical filter with %s is no filter: the table, no filter button, no Reset table, no handler needed",
+    (_input, extra) => {
+      mount({
+        columns: [withStatus(extra)],
+        onfilter: undefined,
+        onclearfilter: undefined,
+        onclearfilters: undefined,
+        onreset: vi.fn(),
+      });
+      expect(screen.queryAllByRole("alert")).toEqual([]);
+      expect(screen.getByRole("table")).toBeTruthy();
+      expect(screen.queryAllByRole("button")).toEqual([]);
+      expect(errors()).toEqual([]);
+    },
+  );
 
   const sortable: DataTableColumn<Item> = {
     ...nameColumn,
