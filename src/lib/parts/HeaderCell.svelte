@@ -169,7 +169,8 @@
         {words.sortRank(sorting.rank)}
       </span>{/if}
   {:else}
-    {column.label}
+    <!-- An element, so the stylesheet's gap reaches the part after it (THEME-58) -->
+    <span>{column.label}</span>
   {/if}{#if column.filter}<ColumnFilter
       id={column.id}
       label={column.label}
