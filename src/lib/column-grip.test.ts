@@ -1,5 +1,5 @@
 import { render } from "@testing-library/svelte";
-import { tick } from "svelte";
+import { flushSync, tick } from "svelte";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { watchAdditions } from "../../test/watch-additions.ts";
 import DataTable from "./DataTable.svelte";
@@ -420,7 +420,9 @@ describe("a drag that ends with no drop (COL-16, COL-17)", () => {
 const SOURCE = "sdt-dragged";
 const END = "sdt-drop-end";
 const START = "sdt-drop-start";
+// The marks once Svelte has drawn the state the last event set: it flushes an event's updates in a microtask
 const marks = (table: Table) => {
+  flushSync();
   const found: Record<string, string> = {};
   for (const cell of table.container.querySelectorAll("th")) {
     const held = [SOURCE, END, START].filter((name) =>

@@ -30,10 +30,13 @@
     grip:
       | {
           start: (id: string) => boolean;
+          move: (x: number, y: number) => void;
           drop: (id: string, x: number, y: number) => void;
           cancel: () => void;
         }
       | undefined;
+    // This cell's mark during a drag: the dragged column's, or the edge where it would land (COL-39)
+    mark: "dragged" | "start" | "end" | null;
   };
 
   const {
@@ -46,6 +49,7 @@
     onpress,
     applied,
     grip,
+    mark,
     searchDelay,
     searchOnEnter,
     maxLength,
@@ -75,6 +79,10 @@
     pointer = event.pointerId;
     event.preventDefault();
     event.currentTarget.focus({ preventScroll: true });
+  }
+  // The drag's moves, which mark the column a release would place it at (COL-39)
+  function moved(event: PointerEvent, table: NonNullable<Props["grip"]>): void {
+    if (event.pointerId === pointer) table.move(event.clientX, event.clientY);
   }
   // The drag's release, at its point (COL-14)
   function up(event: PointerEvent, table: NonNullable<Props["grip"]>): void {
@@ -132,6 +140,9 @@
     column.headerClass,
     column.align === "center" && "sdt-center",
     column.align === "end" && "sdt-end",
+    mark === "dragged" && "sdt-dragged",
+    mark === "start" && "sdt-drop-start",
+    mark === "end" && "sdt-drop-end",
   ]}
   scope="col"
   aria-label={column.label}
@@ -143,11 +154,12 @@
 >
   <!-- Hidden from assistive technology and no Tab stop: the chooser's move buttons are the keyboard way (COL-13) -->
   {#if grip}<span
-      class="sdt-grip"
+      class={["sdt-grip", mark === "dragged" && "sdt-grip-held"]}
       data-sdt-grip
       aria-hidden="true"
       tabindex="-1"
       onpointerdown={(event) => down(event, grip)}
+      onpointermove={(event) => moved(event, grip)}
       onpointerup={(event) => up(event, grip)}
       onpointercancel={(event) => lost(event, grip)}
       onlostpointercapture={(event) => lost(event, grip)}

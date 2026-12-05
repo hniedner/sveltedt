@@ -25,7 +25,7 @@ export const release: Release = {
     {
       name: "Hidden columns and the column chooser",
       sentence:
-        'DataTable\'s columnState hides the columns it lists and puts them in its order, and with oncolumnstate the button "Columns" opens a dialog of one checkbox and the buttons "Move earlier" and "Move later" per column, and a grip in each header cell drags a column to the place of another by mouse or touch, each move announced; the local page stores each choice, and while the sorted column is hidden the order is stated in words before the table and the rows keep it.',
+        'DataTable\'s columnState hides the columns it lists and puts them in its order, and with oncolumnstate the button "Columns" opens a dialog of one checkbox and the buttons "Move earlier" and "Move later" per column, and a grip in each header cell drags a column to the place of another by mouse or touch, marking where it will land, each move announced; the local page stores each choice, and while the sorted column is hidden the order is stated in words before the table and the rows keep it.',
       views: [
         {
           label: "The local page's column chooser and grips",

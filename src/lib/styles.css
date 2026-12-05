@@ -188,6 +188,52 @@
   touch-action: none;
 }
 
+/* While the grip holds a drag (COL-39) */
+/* @spec("COL-39") */
+.sdt-grip-held {
+  cursor: grabbing;
+}
+
+/* The marks of a drag (COL-39), each drawn by a border on a placed pseudo-element, so forced colours keep it and it
+   takes no room: a dashed frame inside the dragged column's header cell, and a line along the edge of the header cell
+   where it would land. The cell anchors its mark only while marked; a sticky header cell's own rule, later in this
+   file, keeps it sticky, which anchors the mark as well */
+/* @spec("COL-39") */
+.sdt-dragged,
+.sdt-drop-start,
+.sdt-drop-end {
+  position: relative;
+}
+
+/* @spec("COL-39") */
+.sdt-dragged::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border: 2px dashed var(--sdt-control-border, CanvasText);
+  pointer-events: none;
+}
+
+/* @spec("COL-39") */
+.sdt-drop-start::after {
+  content: "";
+  position: absolute;
+  inset-block: 0;
+  inset-inline-start: 0;
+  border-inline-start: 3px solid var(--sdt-control-border, CanvasText);
+  pointer-events: none;
+}
+
+/* @spec("COL-39") */
+.sdt-drop-end::after {
+  content: "";
+  position: absolute;
+  inset-block: 0;
+  inset-inline-end: 0;
+  border-inline-end: 3px solid var(--sdt-control-border, CanvasText);
+  pointer-events: none;
+}
+
 /* @spec("COL-13") */
 .sdt-grip::before {
   content: "";

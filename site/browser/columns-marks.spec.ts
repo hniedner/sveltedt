@@ -282,19 +282,43 @@ test.describe("COL-39, every end of a drag clears both marks", () => {
 
 // @spec("COL-39")
 test.describe("COL-39, the marks are drawn: a line along the landing edge, nothing moves, the cursor shows the grab", () => {
-  // The line is at least 2 CSS px wide, drawn by a border on the inline-end side only: the right edge, and the left
-  // edge under dir="rtl" on the page's html element. Which side the border is on is where the line is: the pseudo-element
-  // that draws it takes the edge it is placed at
-  test("Date's landing mark is a line of at least 2 px, drawn by a border on the cell's right edge", async ({
+  // Every engine: the landing mark's line is at least 2 CSS px wide, drawn by a border, which forced colours keep, on
+  // the inline-end side only (the right edge; the row below takes dir="rtl"), and shows no background image: which side
+  // the border is on is where the line is, since the pseudo-element that draws it takes the edge it is placed at. The
+  // rendered proof runs in the bundled Chromium, whose forced-colours emulation paints (A11Y-11's stated limits for
+  // Firefox and WebKit). "Drawn" is A11Y-11's: a screenshot of Date's header cell's box differs from one of the same
+  // box with the line's mark removed; the line is a pseudo-element, so the mark class comes off through classList
+  test("Date's landing mark is a line of at least 2 px, a border on its right edge, which forced colours keep; in Chromium's emulation it is drawn", async ({
     page,
-  }) => {
+  }, testInfo) => {
     await start(page);
     await dragOverDate(page);
-    const line = await lineOf(headerOf(page, "Date"));
+    const cell = headerOf(page, "Date");
+    const line = await lineOf(cell);
     expect(line, "no pseudo-element draws the landing mark").not.toBeNull();
     expect(line!.right.style).not.toBe("none");
     expect(line!.right.width).toBeGreaterThanOrEqual(2);
     expect(line!.left.width).toBe(0);
+    expect(
+      await cell.evaluate(
+        (el, pseudo) => getComputedStyle(el, pseudo).backgroundImage,
+        line!.pseudo,
+      ),
+    ).toBe("none");
+    if (testInfo.project.name !== "chromium") return;
+    await page.emulateMedia({ forcedColors: "active" });
+    await expect(
+      page.evaluate(() => matchMedia("(forced-colors: active)").matches),
+      "could not check: forced colours is not on",
+    ).resolves.toBe(true);
+    const clip = await cell.boundingBox();
+    if (clip === null) throw new Error("could not check: the cell has no box");
+    // The pointer is held over the cell by the drag, the same for both shots; animations off, as A11Y-11 says
+    const shot = () => page.screenshot({ clip, animations: "disabled" });
+    const shown = await shot();
+    await cell.evaluate((el) => el.classList.remove("sdt-drop-end"));
+    const without = await shot();
+    expect(shown.equals(without)).toBe(false);
   });
 
   test('under dir="rtl" on the html element the line is on the cell\'s left edge', async ({
@@ -363,41 +387,5 @@ test.describe("COL-39, the marks are drawn: a line along the landing edge, nothi
     await expect.poll(cursor).toBe("grabbing");
     await drag.release();
     await expect.poll(cursor).toBe("grab");
-  });
-
-  // Every engine: the landing mark's line is a border, which forced colours keep, and shows no background image. The
-  // rendered proof runs in the bundled Chromium, whose forced-colours emulation paints (A11Y-11's stated limits for
-  // Firefox and WebKit). "Drawn" is A11Y-11's: a screenshot of Date's header cell's box differs from one of the same
-  // box with the line's mark removed; the line is a pseudo-element, so the mark class comes off through classList
-  test("the line is a border, which forced colours keep; in Chromium's emulation it is drawn on Date's header cell's box", async ({
-    page,
-  }, testInfo) => {
-    await start(page);
-    await dragOverDate(page);
-    const cell = headerOf(page, "Date");
-    const line = await lineOf(cell);
-    expect(line, "no pseudo-element draws the landing mark").not.toBeNull();
-    expect(line!.right.style).not.toBe("none");
-    expect(line!.right.width).toBeGreaterThan(0);
-    expect(
-      await cell.evaluate(
-        (el, pseudo) => getComputedStyle(el, pseudo).backgroundImage,
-        line!.pseudo,
-      ),
-    ).toBe("none");
-    if (testInfo.project.name !== "chromium") return;
-    await page.emulateMedia({ forcedColors: "active" });
-    await expect(
-      page.evaluate(() => matchMedia("(forced-colors: active)").matches),
-      "could not check: forced colours is not on",
-    ).resolves.toBe(true);
-    const clip = await cell.boundingBox();
-    if (clip === null) throw new Error("could not check: the cell has no box");
-    // The pointer is held over the cell by the drag, the same for both shots; animations off, as A11Y-11 says
-    const shot = () => page.screenshot({ clip, animations: "disabled" });
-    const shown = await shot();
-    await cell.evaluate((el) => el.classList.remove("sdt-drop-end"));
-    const without = await shot();
-    expect(shown.equals(without)).toBe(false);
   });
 });
