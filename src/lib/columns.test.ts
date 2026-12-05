@@ -130,6 +130,8 @@ describe("COL-25", () => {
     ["columnState a list", []],
     ["columnState a number", 5],
     ["order a text", { hidden: [], order: "x" }],
+    ["order a number", { hidden: [], order: 5 }],
+    ["order an object", { hidden: [], order: {} }],
     ["widths a list", { hidden: [], widths: [] }],
     ["widths a number", { hidden: [], widths: 5 }],
   ])(
@@ -226,13 +228,32 @@ describe("COL-25", () => {
     expect(errors()).toEqual([line]);
   });
 
-  // "Reset table" stays beside the alert: the way back from a stored state the table cannot show (FILT-30)
-  it("keeps Reset table", () => {
-    mount({ columnState: cast("x"), onreset: () => {} });
+  // "Reset table" stays beside the alert: the way back from a stored state the table cannot show (FILT-30). An order
+  // that is not a list is read by nothing before the alert, so the table builds and keeps the button
+  it.each<[string, unknown]>([
+    ["a state that is a text", "x"],
+    ["an order that is an object", { hidden: [], order: {} }],
+    ["an order that is a number", { hidden: [], order: 5 }],
+  ])("keeps Reset table for %s", (_, columnState) => {
+    mount({ columnState: cast(columnState), onreset: () => {} });
     expect(screen.getByRole("alert").textContent).toBe(
       "This table cannot be shown.",
     );
     expect(screen.getByRole("button", { name: "Reset table" })).toBeTruthy();
+    expect(errors()).toEqual([LINE]);
+  });
+
+  // RND-05's fault comes first, and nothing reads the order of columns that are no list: the alert still shows
+  it("shows the alert of RND-05 for columns that are no list while columnState holds an order", () => {
+    const { container } = mount({
+      columns: cast(undefined),
+      columnState: { hidden: [], order: ["date", "name"] },
+    });
+    expect(
+      screen.getAllByRole("alert").map((alert) => alert.textContent),
+    ).toEqual(["This table cannot be shown."]);
+    expect(container.querySelector("table")).toBeNull();
+    expect(errors()).toEqual(["SvelteDT: noColumns: Table has no columns."]);
   });
 });
 
@@ -304,6 +325,57 @@ describe("FILT-23", () => {
       "Name: contains “Beta”",
       "Code (hidden column): contains “x1”",
       "Date (hidden column): This year",
+    ]);
+  });
+});
+
+// @spec("COL-38")
+describe("COL-38", () => {
+  // Name and Date have a text filter; Beta and x1 apply
+  const named = (): Props => ({
+    columns: columns.map((entry) =>
+      entry.id === "code" ? entry : { ...entry, filter: { kind: "text" } },
+    ),
+    filters: {
+      name: { kind: "text", text: "Beta" },
+      date: { kind: "text", text: "x1" },
+    },
+    onfilter: () => {},
+    onclearfilter: () => {},
+    onclearfilters: () => {},
+  });
+  const ORDER = ["date", "name", "code"];
+
+  it.each<[string, string[], string[]]>([
+    [
+      "no column hidden: Date's badge, then Name's",
+      [],
+      ["Date: contains “x1”", "Name: contains “Beta”"],
+    ],
+    [
+      "Date hidden too: Name's badge, then Date's (hidden column)",
+      ["date"],
+      ["Name: contains “Beta”", "Date (hidden column): contains “x1”"],
+    ],
+    [
+      "Date and Name hidden: both last, Date's first as the order has it",
+      ["date", "name"],
+      [
+        "Date (hidden column): contains “x1”",
+        "Name (hidden column): contains “Beta”",
+      ],
+    ],
+  ])("order %s", (_, hidden, badges) => {
+    mount({ ...named(), columnState: { hidden, order: ORDER } });
+    expect(badgeWords()).toEqual(badges);
+  });
+
+  // The control: with no order the badges keep the given order, so the rows above show the order's effect
+  it("no order given: Name's badge, then Date's", () => {
+    mount({ ...named(), columnState: { hidden: [] } });
+    expect(badgeWords()).toEqual([
+      "Name: contains “Beta”",
+      "Date: contains “x1”",
     ]);
   });
 });

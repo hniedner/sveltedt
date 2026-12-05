@@ -1,6 +1,7 @@
 import { fireEvent, render, within } from "@testing-library/svelte";
 import { tick } from "svelte";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { watchAdditions } from "../../test/watch-additions.ts";
 import DataTable from "./DataTable.svelte";
 import type { DataTableProps } from "./types.ts";
 
@@ -279,41 +280,6 @@ describe("STATE-12", () => {
   });
 });
 
-// Counts how often the words are put into the status region: a node added with them, or a text changed to them
-function watchAdditions(table: ReturnType<typeof mount>, words: string) {
-  const region = table.container.querySelector('[role="status"]');
-  if (!region) throw new Error("no status region");
-  let added = 0;
-  const observer = new MutationObserver((records) => {
-    for (const record of records) {
-      if (record.type === "childList") {
-        for (const node of record.addedNodes) {
-          if (node.textContent?.includes(words)) added += 1;
-        }
-      } else if (
-        record.oldValue !== null &&
-        !record.oldValue.includes(words) &&
-        record.target.textContent?.includes(words)
-      ) {
-        added += 1;
-      }
-    }
-  });
-  observer.observe(region, {
-    childList: true,
-    characterData: true,
-    characterDataOldValue: true,
-    subtree: true,
-  });
-  return {
-    inRegion: (): boolean => region.textContent?.includes(words) ?? false,
-    added: (): number => {
-      observer.takeRecords();
-      return added;
-    },
-  };
-}
-
 // @spec("STATE-17")
 describe("STATE-17", () => {
   const oncancel = (): void => {};
@@ -440,7 +406,7 @@ describe("STATE-19", () => {
 describe("A11Y-20", () => {
   it("says the text once when busy joins loading and the load goes on", async () => {
     const table = mount({ status: "loading" });
-    const seen = watchAdditions(table, "Still loading");
+    const seen = watchAdditions(table.container, "Still loading");
     await table.at(6000);
     await table.change({ status: "loading", rows: twoRows, busy: true });
     await table.at(8000);
@@ -450,7 +416,7 @@ describe("A11Y-20", () => {
 
   it("says the text once when the rows are replaced by new objects", async () => {
     const table = mount({ rows: twoRows, busy: true });
-    const seen = watchAdditions(table, "Still loading");
+    const seen = watchAdditions(table.container, "Still loading");
     await table.at(6000);
     await table.change({
       rows: twoRows.map((row) => ({ ...row })),
@@ -462,7 +428,7 @@ describe("A11Y-20", () => {
 
   it("has said it once when the answer takes it away", async () => {
     const table = mount({ status: "loading" });
-    const seen = watchAdditions(table, "Still loading");
+    const seen = watchAdditions(table.container, "Still loading");
     await table.at(7000);
     await table.change({ rows: twoRows });
     expect(seen.inRegion()).toBe(false);
@@ -471,7 +437,7 @@ describe("A11Y-20", () => {
 
   it("says it again when a later load gets as long", async () => {
     const table = mount({ status: "loading" });
-    const seen = watchAdditions(table, "Still loading");
+    const seen = watchAdditions(table.container, "Still loading");
     await table.at(7000);
     await table.change({ rows: twoRows });
     await table.at(7100);
@@ -514,7 +480,7 @@ describe("A11Y-26", () => {
     "reads the status region after %s",
     async (_steps, later, inRegion, added) => {
       const table = mount(loading);
-      const seen = watchAdditions(table, "Loading stopped");
+      const seen = watchAdditions(table.container, "Loading stopped");
       for (const step of later) await table.change(step);
       expect(seen.inRegion()).toBe(inRegion);
       expect(seen.added()).toBe(added);

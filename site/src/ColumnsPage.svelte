@@ -9,13 +9,16 @@
   } from "@coding_doc/sveltedt";
 
   // The page of the real-browser column chooser tests (spec/table.md section 12): the section's example columns Name,
-  // Code and Date, all three sortable, Name with a text filter, over two synthetic rows, so the region is no Tab stop.
+  // Code and Date, all three sortable, Name with a text filter, over two synthetic rows, so the region is no Tab stop,
+  // and a class (site/src/app.css) that keeps the table clear of the open chooser.
   // `oncolumnstate` records a copy of each next state in window.__calls and applies it, as an application does, unless
-  // `?still` is given (COL-06). `?words` gives the column words in German (COL-23). A test replaces `columnState`,
-  // `filters` and `sort` through window.__table.set and reads every `oncolumnstate`, `onsort` and `onfilter` argument
-  // from window.__calls, with `escapes`, the Escape keys an application listener on `document` received, added before
-  // the table mounts (COL-28). `?form` puts the table in a form with a text field "Note" and a submit button "Save",
-  // whose submits are counted in `submits` and go nowhere (FILT-65).
+  // `?still` is given (COL-06, COL-11, COL-12). `?words` gives the column words in German (COL-23, COL-30).
+  // `?many` adds 997 synthetic columns after Date, 1000 in all (COL-30's count). `?reset` passes an `onreset`, counted
+  // in `resets` (COL-20). A test replaces `columnState`, `filters`, `sort` and `status` through window.__table.set and
+  // reads every `oncolumnstate`, `onsort` and `onfilter` argument from window.__calls, with `escapes`, the Escape keys
+  // an application listener on `document` received, added before the table mounts (COL-28). `?form` puts the table in
+  // a form with a text field "Note" and a submit button "Save", whose submits are counted in `submits` and go nowhere
+  // (FILT-65).
   interface Item {
     id: string;
     name: string;
@@ -28,13 +31,22 @@
   let columnState = $state.raw<DataTableColumnState | null>({ hidden: [] });
   let filters = $state.raw<Record<string, DataTableFilterState>>({});
   let sort = $state.raw<DataTableSortEntry[]>([]);
+  let status = $state.raw<"loading" | "ready">("ready");
   const calls: {
     oncolumnstate: unknown[];
     onsort: unknown[];
     onfilter: unknown[];
     escapes: number;
     submits: number;
-  } = { oncolumnstate: [], onsort: [], onfilter: [], escapes: 0, submits: 0 };
+    resets: number;
+  } = {
+    oncolumnstate: [],
+    onsort: [],
+    onfilter: [],
+    escapes: 0,
+    submits: 0,
+    resets: 0,
+  };
   document.addEventListener("keydown", (event) => {
     if (event.key === "Escape") calls.escapes += 1;
   });
@@ -45,13 +57,15 @@
         columnState?: DataTableColumnState | null;
         filters?: Record<string, DataTableFilterState>;
         sort?: DataTableSortEntry[];
+        status?: "loading" | "ready";
       }): void => {
         for (const key of Object.keys(next))
-          if (!["columnState", "filters", "sort"].includes(key))
+          if (!["columnState", "filters", "sort", "status"].includes(key))
             throw new Error(`unknown prop ${key}`);
         if ("columnState" in next) columnState = next.columnState ?? null;
         if (next.filters) filters = next.filters;
         if (next.sort) sort = next.sort;
+        if (next.status) status = next.status;
       },
     },
   });
@@ -80,6 +94,14 @@
       value: ({ row }) => row.date,
       sortable: ["asc", "desc"],
     },
+    ...Array.from(
+      { length: query.has("many") ? 997 : 0 },
+      (_, index): DataTableColumn<Item> => ({
+        id: `extra-${index + 1}`,
+        label: `Extra ${index + 1}`,
+        value: () => `x${index + 1}`,
+      }),
+    ),
   ];
   // The column words in another language (COL-23)
   const german: Partial<DataTableMessages> = {
@@ -92,6 +114,10 @@
             `${displayLabel} ${direction === "asc" ? "aufsteigend" : "absteigend"}`,
         )
         .join(", dann ")}`,
+    moveEarlier: "Nach vorn",
+    moveLater: "Nach hinten",
+    columnMoved: ({ label, position, count }) =>
+      `${label} steht jetzt an Position ${position} von ${count}`,
   };
   const getRowId = ({ row }: { row: Item }): string => row.id;
   const nothing = (): void => undefined;
@@ -107,6 +133,12 @@
     {sort}
     {filters}
     {columnState}
+    {status}
+    onreset={query.has("reset")
+      ? () => {
+          calls.resets += 1;
+        }
+      : undefined}
     messages={query.has("words") ? german : undefined}
     onsort={(next) => {
       calls.onsort.push(structuredClone(next));
@@ -123,7 +155,7 @@
   />
 {/snippet}
 
-<main>
+<main class="columns-page">
   <h1>Column chooser</h1>
   {#if query.has("form")}
     <form

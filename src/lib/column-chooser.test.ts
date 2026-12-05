@@ -1,7 +1,8 @@
 import { render, within } from "@testing-library/svelte";
 import { tick } from "svelte";
 import { describe, expect, it, vi } from "vitest";
-import { nextColumnState } from "./columns.js";
+import { columnOrder, movedColumnState, nextColumnState } from "./columns.js";
+import { watchAdditions } from "../../test/watch-additions.ts";
 import DataTable from "./DataTable.svelte";
 import type {
   DataTableColumn,
@@ -74,6 +75,143 @@ describe("nextColumnState, the next state of a press on a chooser box (COL-05)",
     expect(next.order).toBe(order);
     expect(next.widths).toBe(widths);
     expect(state.hidden).toEqual(["code"]);
+  });
+});
+
+describe("columnOrder, the display order of the given ids (COL-09)", () => {
+  it.each<[string, readonly string[] | undefined, string[]]>([
+    ["not given", undefined, ["name", "code", "date"]],
+    ["every id", ["date", "name", "code"], ["date", "name", "code"]],
+    [
+      "one id, the rest follow in the given order",
+      ["code"],
+      ["code", "name", "date"],
+    ],
+    [
+      "an id that names no column is skipped",
+      ["gone", "date"],
+      ["date", "name", "code"],
+    ],
+    [
+      "a column named twice keeps its first place",
+      ["date", "name", "date"],
+      ["date", "name", "code"],
+    ],
+    ["an empty list", [], ["name", "code", "date"]],
+  ])("%s", (_, order, expected) => {
+    const ids = Object.freeze(["name", "code", "date"]);
+    expect(columnOrder(ids, order && Object.freeze([...order]))).toEqual(
+      expected,
+    );
+  });
+});
+
+describe("movedColumnState, the next state of a press on a move button (COL-08)", () => {
+  const shown = ["name", "code", "date"];
+  it.each<
+    [
+      string,
+      DataTableColumnState | null | undefined,
+      string[],
+      string,
+      -1 | 1,
+      unknown,
+    ]
+  >([
+    [
+      "Name later",
+      { hidden: [] },
+      shown,
+      "name",
+      1,
+      { hidden: [], order: ["code", "name", "date"] },
+    ],
+    [
+      "Date earlier",
+      { hidden: [] },
+      shown,
+      "date",
+      -1,
+      { hidden: [], order: ["name", "date", "code"] },
+    ],
+    [
+      "Code earlier",
+      { hidden: [] },
+      shown,
+      "code",
+      -1,
+      { hidden: [], order: ["code", "name", "date"] },
+    ],
+    [
+      "Code later",
+      { hidden: [] },
+      shown,
+      "code",
+      1,
+      { hidden: [], order: ["name", "date", "code"] },
+    ],
+    // The order is the one shown: ['gone', 'date'] shows Date, Name, Code, and "Move later Date" lists it whole
+    [
+      "an order that names a gone column and Date",
+      { hidden: [], order: ["gone", "date"] },
+      ["date", "name", "code"],
+      "date",
+      1,
+      { hidden: [], order: ["name", "date", "code"] },
+    ],
+    [
+      "no state",
+      null,
+      shown,
+      "name",
+      1,
+      { hidden: [], order: ["code", "name", "date"] },
+    ],
+    [
+      "an undefined state",
+      undefined,
+      shown,
+      "name",
+      1,
+      { hidden: [], order: ["code", "name", "date"] },
+    ],
+    // Hidden columns move with the rest: they keep their place in the list
+    [
+      "Code hidden, Name later",
+      { hidden: ["code"] },
+      shown,
+      "name",
+      1,
+      { hidden: ["code"], order: ["code", "name", "date"] },
+    ],
+  ])("%s", (_, state, order, id, step, expected) => {
+    expect(movedColumnState(state, Object.freeze(order), id, step)).toEqual(
+      expected,
+    );
+  });
+
+  // Unlike a press on a box (COL-05), a move does not read `hidden`: a list naming every column goes on as given, and
+  // so does every other key
+  it("passes hidden, even naming every column, and the other keys on as given, and leaves the given state alone", () => {
+    const widths = { name: 120 };
+    const hidden = Object.freeze(["name", "gone", "code", "date"]) as string[];
+    const state = Object.freeze({
+      hidden,
+      order: Object.freeze(["date"]) as string[],
+      widths,
+    });
+    const next = movedColumnState(state, shown, "name", 1) as unknown as Record<
+      string,
+      unknown
+    >;
+    expect(next).toEqual({
+      hidden: ["name", "gone", "code", "date"],
+      order: ["code", "name", "date"],
+      widths,
+    });
+    expect(next.hidden).toBe(hidden);
+    expect(next.widths).toBe(widths);
+    expect(state.order).toEqual(["date"]);
   });
 });
 
@@ -356,5 +494,45 @@ describe("FILT-65, Enter on a chooser box in the simulated DOM", () => {
     expect(press(box(table, "Name"), "Enter").event.defaultPrevented).toBe(
       true,
     );
+  });
+});
+
+// The chooser's move buttons in the simulated DOM, where the announcement's additions can be counted. The simulated DOM
+// has no engine focus or layout: the real-browser rows (COL-08 to COL-12) own what a user does
+describe("COL-12, a fault that comes and goes after a move announcement", () => {
+  const MOVED = "Name moved to position 2 of 3";
+  const follows: DataTableColumnState = {
+    hidden: [],
+    order: ["code", "name", "date"],
+  };
+  // `hidden`: the simulated DOM never shows the popover, so its content has no accessible tree
+  const move = (table: Table, name: string) =>
+    within(dialogOf(table)).getByRole("button", {
+      name,
+      hidden: true,
+    });
+
+  it("does not add the move words again", async () => {
+    const table = mount();
+    await beforeToggle(table, "open");
+    const seen = watchAdditions(table.container, MOVED);
+    move(table, "Move later Name").click();
+    await tick();
+    expect(
+      table.oncolumnstate.mock.calls,
+      "could not check: the press did not emit the move",
+    ).toEqual([[follows]]);
+    await table.rerender({ columnState: follows });
+    expect(seen.inRegion(), "could not check: no announcement").toBe(true);
+    expect(
+      seen.added(),
+      "could not check: the announcement was not added once",
+    ).toBe(1);
+    // The fault: a caption that is empty, and back
+    await table.rerender({ columnState: follows, caption: " " });
+    expect(table.container.querySelector('[role="alert"]')).not.toBeNull();
+    await table.rerender({ columnState: follows, caption: "Orders" });
+    expect(table.container.querySelector('[role="alert"]')).toBeNull();
+    expect(seen.added()).toBe(1);
   });
 });

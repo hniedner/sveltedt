@@ -2,66 +2,21 @@
 // dialog, and the words of the columns. The dialog is counted by its role and name, never by whether it is visible. The
 // page applies every `oncolumnstate` as an application does, unless `?still` is given, and records each call.
 import { expect, test, type Locator, type Page } from "@playwright/test";
+import {
+  box,
+  calls,
+  chooser,
+  columnsButton,
+  emitted,
+  openChooser,
+  set,
+  settled,
+} from "./columns-page.ts";
 import { shiftTabKey, tabKey } from "./reads.ts";
 
-type ColumnsWindow = Window & {
-  __calls: {
-    oncolumnstate: unknown[];
-    onsort: unknown[];
-    onfilter: unknown[];
-    escapes: number;
-  };
-  __table: { set(props: object): void };
-};
-
-// What the page recorded: each callback's arguments and the Escapes its listener on `document` counted
-const calls = (page: Page) =>
-  page.evaluate(() => {
-    const { oncolumnstate, onsort, onfilter, escapes } = (
-      window as unknown as ColumnsWindow
-    ).__calls;
-    return { oncolumnstate, onsort, onfilter, escapes };
-  });
-const emitted = async (page: Page) => (await calls(page)).oncolumnstate;
-// The calls after the page's next frame, so a second call the same press caused would be there too
-const settled = async (page: Page) => {
-  await page.evaluate(
-    () => new Promise((resolve) => requestAnimationFrame(resolve)),
-  );
-  return emitted(page);
-};
-const escapes = async (page: Page) => (await calls(page)).escapes;
-
-// Sets props of the table, as the application's new state does
-const set = (page: Page, props: object) =>
-  page.evaluate(
-    (next) => (window as unknown as ColumnsWindow).__table.set(next),
-    props,
-  );
-
-const columnsButton = (page: Page) =>
-  page.getByRole("button", { name: "Columns", exact: true });
-const chooser = (page: Page) =>
-  page.getByRole("dialog", { name: "Columns", exact: true });
-const box = (page: Page, label: string) =>
-  chooser(page).getByRole("checkbox", { name: label, exact: true });
 const sortButton = (page: Page, label: string) =>
   page.getByRole("button", { name: label, exact: true });
-
-// Presses "Columns", waits for the dialog and puts focus on the first box itself, so a key goes where the row says and
-// the rows do not depend on the focus COL-26 states
-async function openChooser(page: Page) {
-  await columnsButton(page).click();
-  await expect(
-    chooser(page),
-    "could not check: the chooser is not open",
-  ).toHaveCount(1);
-  await box(page, "Name").focus();
-  await expect(
-    box(page, "Name"),
-    "could not check: the first box has no focus",
-  ).toBeFocused();
-}
+const escapes = async (page: Page) => (await calls(page)).escapes;
 
 // Shift+Tab from the box "Name" to "Columns", which leaves the chooser open (FILT-21's rule)
 async function backToButton(page: Page, browserName: string) {
