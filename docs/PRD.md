@@ -83,6 +83,9 @@
   approved"; "and yes to the proposed PRD changes"): PRD-T17's points, `striped` and `hover` on by default
   (PRD-T6), fallbacks mixed from system colours (PRD-T1), the rows-per-page select placeable on its own (PRD-B9), and
   section 4.3's variant views.
+  Amended by the owner on 2026-12-05 ("it is awkward but sufficient in its first iteration"; "including serving the
+  state server-side. This is a should for now"): PRD-B32, easier column reordering (#460), and PRD-B33, the column
+  state kept for each user on the server (#461), both should.
   Order: PRD (approved) -> spec -> plan -> tests -> code. Order of work (owner): first perfect SvelteDT with its test
   site, only then move on; the first app starts on 1.0.
 - **Date:** 2026-11-17.
@@ -592,6 +595,28 @@ every state, the invalid-input alert's included. The table adds no behaviour to 
   the actions do (PRD-B17), so the button that opens one always works. The slot: owner, 2026-11-25; its place and its
   showing in every state: decided by the reviewer.
 - **Priority:** must
+
+#### PRD-B32
+
+Reordering columns is easier than in its first version (0.4.0). Before the build, its drag and its keyboard way are
+compared with DataTables' ColReorder and leading data grids in a fetched check, and what serves users better is taken
+within PRD-B11's rules: a drag starts only on the grip, the buttons stay the keyboard way, and each move emits once and
+is announced.
+
+- **Reason:** "It is awkward but sufficient in its first iteration" (owner, 2026-12-05).
+- **Priority:** should
+
+#### PRD-B33
+
+The column state (hidden columns, order and widths) can be kept for each user on the server, as DataTables' `stateSave`
+does with `stateLoadCallback` and `stateSaveCallback`: the connection helper (PRD-B20) loads the saved state through the
+application before the table shows its first rows and saves each change the table emits. The component itself still
+stores nothing (section 2); a saved state that no longer fits the given columns is normalised as any given column state
+is, so a release that adds or removes a column shows no alert and keeps the user's other choices.
+
+- **Reason:** A user's choice of columns kept only in the browser is lost on another device or browser (owner,
+  2026-12-05).
+- **Priority:** should
 
 **Slow data sources** (explanatory: it restates PRD-B15, PRD-A4, PRD-B20, PRD-B22 to PRD-B24 and PRD-D6 in one place,
 and adds no requirement). Loading shows the loading text, never the empty text, with `aria-busy` (PRD-B15) and a polite

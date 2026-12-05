@@ -44,6 +44,9 @@ Planned, in this order:
 
 Not yet scheduled:
 
+- **Easier column reordering, and the column state kept on the server** (PRD-B32, PRD-B33; [#460], [#461]): the
+  reordering of the columns group works but is awkward; the table emits its column state and the application keeps
+  it where it chooses, with no help from the connection helper to load or save it on the server.
 - **Column footers** (PRD-B28).
 - **The connection helper's writable query and a first page loaded on the server** (PRD-B20): the helper reads the
   query once, when it is created, and loads the first page in the browser.
@@ -88,3 +91,5 @@ Not planned (owner's decisions; each may follow if adopters ask):
 [#452]: https://github.com/hniedner/sveltedt/issues/452
 [#456]: https://github.com/hniedner/sveltedt/issues/456
 [#457]: https://github.com/hniedner/sveltedt/issues/457
+[#460]: https://github.com/hniedner/sveltedt/issues/460
+[#461]: https://github.com/hniedner/sveltedt/issues/461
