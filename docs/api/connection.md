@@ -36,46 +36,10 @@ Sends the current query again, the page included; `table.onretry` is the same fu
 
 ##### table
 
-> `readonly` **table**: `Readonly`\<`Required`\<`Pick`\<[`DataTableProps`](sveltedt.md#datatableprops)\<`Row`\>, `"rows"` \| `"status"` \| `"busy"` \| `"onfilter"` \| `"onclearfilter"` \| `"onclearfilters"` \| `"onsearch"` \| `"onreset"` \| `"oncancel"` \| `"onretry"`\>\>\> & `object`
+> `readonly` **table**: [`DataTableQueryProps`](sveltedt.md#datatablequeryprops)\<`Row`\> & `Readonly`\<`Required`\<`Pick`\<[`DataTableProps`](sveltedt.md#datatableprops)\<`Row`\>, `"status"` \| `"busy"` \| `"oncancel"` \| `"onretry"`\>\>\>
 
 The props of `DataTable` the helper holds: pass each to the table's prop of the same name, beside the
 application's own (columns, caption and the rest).
-
-###### Type Declaration
-
-###### filters
-
-> `readonly` **filters**: `Readonly`\<`Record`\<`string`, [`DataTableFilterState`](sveltedt.md#datatablefilterstate)\>\>
-
-The applied filters, by column id.
-
-###### onsort
-
-> `readonly` **onsort**: (`next`) => `void`
-
-Sends the next order.
-
-###### Parameters
-
-###### next
-
-[`DataTableSortEntry`](sveltedt.md#datatablesortentry)[]
-
-###### Returns
-
-`void`
-
-###### search
-
-> `readonly` **search**: `string`
-
-The applied global search text.
-
-###### sort
-
-> `readonly` **sort**: readonly [`DataTableSortEntry`](sveltedt.md#datatablesortentry)[]
-
-The applied order, the lead first.
 
 ***
 
@@ -185,7 +149,7 @@ are synchronous recursion that ends in a stack overflow.
 
 ##### query
 
-> `readonly` **query**: [`ConnectionQuery`](#connectionquery)
+> `readonly` **query**: [`DataTableQuery`](sveltedt.md#datatablequery)
 
 The initial query, read once, at creation.
 
@@ -286,7 +250,7 @@ are synchronous recursion that ends in a stack overflow.
 
 ##### query
 
-> `readonly` **query**: [`ConnectionQuery`](#connectionquery)
+> `readonly` **query**: [`DataTableQuery`](sveltedt.md#datatablequery)
 
 The initial query, read once, at creation.
 
@@ -318,45 +282,6 @@ a missing promise is a failure, passed to `onerror` as it is.
 ###### Returns
 
 `Promise`\<`unknown`\>
-
-***
-
-### ConnectionQuery
-
-The query. The helper reads the whole query once, at creation, and then holds the live query: read it back from
-`table.sort`, `table.filters`, `table.search` and `pager` (`pager` is `undefined` before the first answer).
-
-#### Properties
-
-##### filters?
-
-> `readonly` `optional` **filters?**: `Readonly`\<`Record`\<`string`, [`DataTableFilterState`](sveltedt.md#datatablefilterstate)\>\>
-
-The applied filter of each column, by table column id; default none.
-
-##### limit
-
-> `readonly` **limit**: `number`
-
-The page size.
-
-##### offset?
-
-> `readonly` `optional` **offset?**: `number`
-
-Where the first page starts, a row index; default 0.
-
-##### search?
-
-> `readonly` `optional` **search?**: `string`
-
-The global search text, sent as given; default `""`.
-
-##### sort?
-
-> `readonly` `optional` **sort?**: readonly [`DataTableSortEntry`](sveltedt.md#datatablesortentry)[]
-
-The order, the lead first; default none.
 
 ***
 
@@ -426,6 +351,15 @@ The query's offset.
 > **ConnectionOptions** = [`ConnectionParamsOptions`](#connectionparamsoptions) \| [`ConnectionJsonOptions`](#connectionjsonoptions)
 
 The options of `createConnection`: one of the two forms' options.
+
+***
+
+### ConnectionQuery
+
+> **ConnectionQuery** = [`DataTableQuery`](sveltedt.md#datatablequery)
+
+The query. The helper reads the whole query once, at creation, and then holds the live query: read it back from
+`table.sort`, `table.filters`, `table.search` and `pager` (`pager` is `undefined` before the first answer).
 
 ## Functions
 

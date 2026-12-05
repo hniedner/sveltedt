@@ -22,7 +22,7 @@ const packageStylesheet = (): Plugin => ({
 });
 
 // Builds the pages of site/ (index, canary, sort, sort-plain, pager, pager-plain, filters, filter-dialog, slow,
-// slow-plain, table, table-plain, connection, panels, new and the four host pages) and what they load into site/dist, the
+// slow-plain, table, table-plain, connection, local, panels, new and the four host pages) and what they load into site/dist, the
 // folder site/server.ts serves.
 // The Svelte options come from the repository's one svelte.config.js.
 export default defineConfig({
@@ -48,6 +48,7 @@ export default defineConfig({
         join(import.meta.dirname, "table.html"),
         join(import.meta.dirname, "table-plain.html"),
         join(import.meta.dirname, "connection.html"),
+        join(import.meta.dirname, "local.html"),
         join(import.meta.dirname, "panels.html"),
         join(import.meta.dirname, "new.html"),
         join(import.meta.dirname, "host-none.html"),

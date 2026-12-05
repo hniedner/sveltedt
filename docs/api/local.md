@@ -1,0 +1,163 @@
+# local
+
+`@coding_doc/sveltedt/local`: the local data source's reactive wrapper, which sorts, filters, searches and pages rows
+the application holds for `DataTable` and `Pagination`. Its query function, for a server or a test, is
+`@coding_doc/sveltedt/query`.
+
+## Interfaces
+
+### LocalSource
+
+What `createLocalSource` returns: the props of `DataTable` and, once a query is answered, of `Pagination`.
+
+#### Type Parameters
+
+##### Row
+
+`Row`
+
+#### Properties
+
+##### pager
+
+> `readonly` **pager**: `Readonly`\<`Required`\<`Pick`\<[`PaginationProps`](sveltedt.md#paginationprops), `"offset"` \| `"limit"` \| `"total"` \| `"unfilteredTotal"` \| `"onpage"` \| `"onsize"`\>\>\> \| `undefined`
+
+The props of `Pagination` once a query is answered; `undefined` while the source has failed, at any time (the
+connection helper's `pager` is `undefined` only before its first answer).
+
+##### table
+
+> `readonly` **table**: [`DataTableQueryProps`](sveltedt.md#datatablequeryprops)\<`Row`\> & `object`
+
+The props of `DataTable` the source holds: pass each to the table's prop of the same name.
+
+###### Type Declaration
+
+###### busy
+
+> `readonly` **busy**: `false`
+
+Never busy: each change is answered at once.
+
+###### searchDelay
+
+> `readonly` **searchDelay**: `0`
+
+A search applies as the user types.
+
+###### status
+
+> `readonly` **status**: `"ready"` \| `"failed"`
+
+`'ready'` while a page is answered, `'failed'` while none is: the source never loads, so never `'loading'`.
+
+***
+
+### LocalSourceOptions
+
+The options of `createLocalSource`.
+
+#### Type Parameters
+
+##### Row
+
+`Row`
+
+#### Properties
+
+##### columns
+
+> `readonly` **columns**: [`LocalColumns`](query.md#localcolumns)\<`Row`\>
+
+The column map, as `createLocalQuery`'s; read once, at creation.
+
+##### locale
+
+> `readonly` **locale**: `string`
+
+The BCP 47 language tag whose collation orders text, as `createLocalQuery`'s; read once, at creation.
+
+##### onerror?
+
+> `readonly` `optional` **onerror?**: (`error`) => `void`
+
+Called once for each failure: a query the rows cannot answer (an unknown column id, a value a sort cannot order,
+a bad query or locale), new rows that fail, a `rows` function that throws. Not given: the failure goes to
+`console.error`. `table.status` is `'failed'` before the call when the failure leaves no page. A failure at
+creation is reported before `createLocalSource` returns. Stated limit: it must not throw. Optional, unlike the
+connection helper's: a failure here comes from the page's own rows, column map or query, which the console shows
+during development, while the helper's come at run time from a network and a server. A refused change shows
+nothing on the table: give `onerror` when the page must tell the user.
+
+###### Parameters
+
+###### error
+
+`unknown`
+
+###### Returns
+
+`void`
+
+##### query
+
+> `readonly` **query**: [`DataTableQuery`](sveltedt.md#datatablequery)
+
+The initial query, read once, at creation, and then held.
+
+##### rows
+
+> `readonly` **rows**: () => readonly `Row`[]
+
+Returns the row objects, in their given order: `() => data.rows`. Called once at creation and again, before the
+page updates, whenever what it reads changes; a new list is computed again, the same list is not. A list changed
+in place is not seen: give a new list. The rows are kept as given, never made reactive. Rows that arrive later
+(a fetch) start as an empty list, which the table shows as an empty, ready table: pass `DataTable` the `status`
+`'loading'` until they arrive. It must only read: setting state in it throws Svelte's `state_unsafe_mutation`,
+which the source reports as a failure to read the rows.
+
+###### Returns
+
+readonly `Row`[]
+
+## Functions
+
+### createLocalSource()
+
+> **createLocalSource**\<`Row`\>(`options`): [`LocalSource`](#localsource)\<`Row`\>
+
+Sorts, filters, searches and pages rows the application holds, for `DataTable` and `Pagination` (PRD-B21): the same
+table and pager props as the connection helper, without its transport, each change computed at once.
+
+Call it in a component's script: it reads `rows` again in an `$effect.pre`, which must be created while that
+component initialises. On the server it computes the first page at creation, so the server-rendered page shows it.
+
+Read `pager` and `table`'s values from the returned object, never destructured: they are getters.
+
+#### Type Parameters
+
+##### Row
+
+`Row` = `unknown`
+
+#### Parameters
+
+##### options
+
+[`LocalSourceOptions`](#localsourceoptions)\<`Row`\>
+
+#### Returns
+
+[`LocalSource`](#localsource)\<`Row`\>
+
+## References
+
+### LocalColumn
+
+Re-exports [LocalColumn](query.md#localcolumn)
+
+***
+
+### LocalColumns
+
+Re-exports [LocalColumns](query.md#localcolumns)

@@ -271,7 +271,86 @@ export interface DataTableProps<Row> {
   actions?: Snippet;
   /** The application's own panels: after the toolbar and before the status line, in every state. */
   panels?: Snippet;
+  /**
+   * Classes for a body row's `tr`, beside the table's own: a string, or undefined or null for none. Called again, and
+   * more than once per row, when the row is a new object or reactive state it reads changes; it must only read, and
+   * give the same answer for the same row and state. A result of another type, or a throw, shows the invalid-input
+   * alert.
+   */
+  rowClass?:
+    ((context: { readonly row: Row }) => string | null | undefined) | null;
+  /**
+   * Classes for a body cell's `td`, after the column's `class`: a string, or undefined or null for none. `column` is
+   * the column definition given. Called, and held to the same rules, as `rowClass`.
+   */
+  cellClass?:
+    | ((context: {
+        readonly row: Row;
+        readonly column: DataTableColumn<Row>;
+      }) => string | null | undefined)
+    | null;
 }
+
+/**
+ * A query over a table's rows: the order, the filters and the search the table applies, and the page the pager shows.
+ * The connection helper and the local data source read it in this shape.
+ */
+export interface DataTableQuery {
+  /** The order, the lead first; default none. */
+  readonly sort?: readonly DataTableSortEntry[];
+  /** The applied filter of each column, by column id; default none. */
+  readonly filters?: Readonly<Record<string, DataTableFilterState>>;
+  /** The global search text; default `""`. */
+  readonly search?: string;
+  /** Where the page starts, a row index; default 0. */
+  readonly offset?: number;
+  /** The page size. */
+  readonly limit: number;
+}
+
+/**
+ * The props of `DataTable` that carry the rows and the applied query (order, filters, search) and take its changes,
+ * for a helper that holds the query. It leaves out the loading state (`status`, `busy`, `oncancel`, `onretry`) and
+ * `searchDelay`, which a helper adds as fits its source (the connection helper's `table` adds the first four, the local
+ * data source's `status`, `busy` and `searchDelay`). Pass each to the table's prop of the same name, beside the
+ * application's own (columns, caption and the rest).
+ */
+export interface DataTableQueryProps<Row> extends Readonly<
+  Required<
+    Pick<
+      DataTableProps<Row>,
+      | "rows"
+      | "onfilter"
+      | "onclearfilter"
+      | "onclearfilters"
+      | "onsearch"
+      | "onreset"
+    >
+  >
+> {
+  // Written out, not picked: the prop's `null` is not a value a helper produces
+  /** The applied order, the lead first. */
+  readonly sort: readonly DataTableSortEntry[];
+  /** Takes the next order. */
+  readonly onsort: NonNullable<DataTableProps<Row>["onsort"]>;
+  /** The applied filters, by column id. */
+  readonly filters: Readonly<Record<string, DataTableFilterState>>;
+  /** The applied global search text. */
+  readonly search: string;
+}
+
+/**
+ * The props of `Pagination` that carry the page and the counts and take the page and size changes, for a helper that
+ * holds the query. Pass each to the pager's prop of the same name, beside the application's own (`label`, `sizes`).
+ */
+export type PaginationQueryProps = Readonly<
+  Required<
+    Pick<
+      PaginationProps,
+      "offset" | "limit" | "total" | "unfilteredTotal" | "onpage" | "onsize"
+    >
+  >
+>;
 
 /**
  * Every fixed word of the pager: the step names, the page and size words, the information line and the alert text.

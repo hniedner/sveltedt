@@ -5,6 +5,7 @@ import { spawnSync } from "node:child_process";
 import {
   cpSync,
   existsSync,
+  mkdirSync,
   mkdtempSync,
   readdirSync,
   readFileSync,
@@ -14,6 +15,7 @@ import {
 } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+import { pathToFileURL } from "node:url";
 import { after, test } from "node:test";
 import { HERE } from "./gate-step.ts";
 import { CANNOT, FINDING, PASS } from "./pinned.ts";
@@ -23,12 +25,16 @@ import {
   CANARIES,
   check,
   missedCanaries,
+  nodeImport,
+  nodeImportCheck,
+  nodeImportFindings,
+  unfinished,
   planted,
   publintProblems,
   runnable,
   verdict,
 } from "./check-package.ts";
-import type { Canary, Contents, Repo } from "./check-package.ts";
+import type { Canary, Contents, NodeImport, Repo } from "./check-package.ts";
 
 const REPO: Repo = {
   license: Buffer.from("MIT License\n"),
@@ -51,6 +57,14 @@ const MANIFEST = {
       types: "./dist/connection/index.d.ts",
       svelte: "./dist/connection/index.js",
     },
+    "./local": {
+      types: "./dist/local/index.d.ts",
+      svelte: "./dist/local/index.js",
+    },
+    "./query": {
+      types: "./dist/local/query.d.ts",
+      default: "./dist/local/query.js",
+    },
   },
 };
 const GOOD: Contents = new Map(
@@ -66,6 +80,10 @@ const GOOD: Contents = new Map(
     "dist/styles.css": ".sdt {}\n",
     "dist/connection/index.js": "export {};\n",
     "dist/connection/index.d.ts": "export {};\n",
+    "dist/local/index.js": "export {};\n",
+    "dist/local/index.d.ts": "export {};\n",
+    "dist/local/query.js": "export {};\n",
+    "dist/local/query.d.ts": "export {};\n",
   }).map(([k, v]) => [k, Buffer.from(v)]),
 );
 const found = (c: Contents, id: string): string[] =>
@@ -156,6 +174,8 @@ test("PKG-07: only .svelte and .js files are run, declarations are not", () => {
     "dist/A.svelte",
     "dist/connection/index.js",
     "dist/index.js",
+    "dist/local/index.js",
+    "dist/local/query.js",
   ]);
   assert.deepEqual(runnable(new Map([["dist/a.d.ts", Buffer.from("x")]])), []);
 });
@@ -334,6 +354,283 @@ test("PKG-06: a condition besides types and svelte, an absent set and a file the
     ["dist/connection/missing.js is not in the tarball"],
   );
 });
+// PKG-09 and PKG-10: the rows of each table run as canaries (above); these pin what only the pairing finds, by its
+// message, and that a broken set of conditions is reported as such before any pairing is read
+const withPath = (subpath: string, value: unknown): Contents =>
+  new Map(GOOD).set(
+    "package.json",
+    Buffer.from(
+      JSON.stringify({ exports: { ...MANIFEST.exports, [subpath]: value } }),
+    ),
+  );
+test("PKG-09: ./local's types naming another file the tarball holds is one finding that names both files", () => {
+  assert.deepEqual(
+    found(
+      withPath("./local", {
+        types: "./dist/connection/index.d.ts",
+        svelte: "./dist/local/index.js",
+      }),
+      "PKG-09",
+    ),
+    [
+      "types is ./dist/connection/index.d.ts, not ./dist/local/index.d.ts, the declarations of ./dist/local/index.js",
+    ],
+  );
+});
+test("PKG-10: ./query's types naming the wrapper's declarations is one finding that names both files", () => {
+  assert.deepEqual(
+    found(
+      withPath("./query", {
+        types: "./dist/local/index.d.ts",
+        default: "./dist/local/query.js",
+      }),
+      "PKG-10",
+    ),
+    [
+      "types is ./dist/local/index.d.ts, not ./dist/local/query.d.ts, the declarations of ./dist/local/query.js",
+    ],
+  );
+});
+test("PKG-10: svelte in place of default is reported as the conditions, not as a pairing", () => {
+  assert.deepEqual(
+    found(
+      withPath("./query", {
+        types: "./dist/local/query.d.ts",
+        svelte: "./dist/local/query.js",
+      }),
+      "PKG-10",
+    ),
+    [
+      "no default condition",
+      "the condition svelte is neither types nor default",
+    ],
+  );
+});
+
+// PKG-11: the findings over what one plain node process printed, over hand-made answers
+const PROBE = "/nonexistent/probe";
+const QUERY_URL = pathToFileURL(
+  join(PROBE, "node_modules/@coding_doc/sveltedt/dist/local/query.js"),
+).href;
+const answer = (change: Record<string, unknown> = {}): NodeImport => ({
+  status: 0,
+  stdout: `${JSON.stringify({
+    resolved: QUERY_URL,
+    rows: ["r0", "r1"],
+    total: 25,
+    unfilteredTotal: 25,
+    ...change,
+  })}\n`,
+  stderr: "",
+});
+test("PKG-11: a resolved path inside the folder's package and the answer r0, r1, 25, 25 give no finding", () => {
+  assert.deepEqual(nodeImportFindings(answer(), PROBE), []);
+});
+test("PKG-11: a path resolved outside the folder's node_modules is one finding", () => {
+  for (const resolved of [
+    "file:///nonexistent/repo/src/lib/local/query.ts",
+    pathToFileURL(
+      "/nonexistent/other/node_modules/@coding_doc/sveltedt/dist/local/query.js",
+    ).href,
+    pathToFileURL(join(PROBE, "dist/local/query.js")).href,
+    // The right package, another of its files: an index that re-exports the module, which PKG-10's pairing allows
+    pathToFileURL(
+      join(PROBE, "node_modules/@coding_doc/sveltedt/dist/local/index.js"),
+    ).href,
+  ])
+    assert.equal(nodeImportFindings(answer({ resolved }), PROBE)?.length, 1);
+});
+test("PKG-11: ERR_PACKAGE_PATH_NOT_EXPORTED on stderr with exit 1 is a finding that names the code", () => {
+  const found = nodeImportFindings(
+    {
+      status: 1,
+      stdout: "",
+      stderr:
+        "node:internal/modules/esm/resolve:314\n    return new ERR_PACKAGE_PATH_NOT_EXPORTED(\n" +
+        "Error [ERR_PACKAGE_PATH_NOT_EXPORTED]: Package subpath './query' is not defined by \"exports\"\n",
+    },
+    PROBE,
+  );
+  assert.equal(found?.length, 1);
+  assert.equal(found?.[0]?.id, "PKG-11");
+  assert.match(found?.[0]?.message ?? "", /ERR_PACKAGE_PATH_NOT_EXPORTED/);
+});
+test("PKG-11: another failure of the import, with no error code, is a finding that names its error line", () => {
+  const found = nodeImportFindings(
+    {
+      status: 1,
+      stdout: "",
+      stderr:
+        "file:///x/dist/local/query.js:3\n    const = 1;\n          ^\n\nSyntaxError: Unexpected token '='\n",
+    },
+    PROBE,
+  );
+  assert.deepEqual(found, [
+    {
+      id: "PKG-11",
+      message: "the import failed: SyntaxError: Unexpected token '='",
+    },
+  ]);
+});
+test("PKG-11: the error named is the thrown error's own line, not a path or a source line that holds the word", () => {
+  const found = nodeImportFindings(
+    {
+      status: 1,
+      stdout: "",
+      stderr:
+        "file:///x/node_modules/@coding_doc/sveltedt/dist/ErrorBoundary.js:3\n" +
+        "  throw new TypeError('boom'); // an Error: here\n\nTypeError: boom\n    at file:///x/Error.js:3:9\n",
+    },
+    PROBE,
+  );
+  assert.deepEqual(
+    found?.map((f) => f.message),
+    ["the import failed: TypeError: boom"],
+  );
+});
+for (const [row, change] of [
+  ["rows r0, r2", { rows: ["r0", "r2"] }],
+  ["no rows", { rows: [] }],
+  ["total 24", { total: 24 }],
+  ["unfilteredTotal 24", { unfilteredTotal: 24 }],
+] as [string, Record<string, unknown>][])
+  test(`PKG-11: a wrong answer (${row}) is one finding`, () => {
+    const found = nodeImportFindings(answer(change), PROBE);
+    assert.equal(found?.length, 1);
+    assert.equal(found?.[0]?.id, "PKG-11");
+  });
+for (const [row, r] of [
+  [
+    "node did not start (status null)",
+    { status: null, stdout: "", stderr: "" },
+  ],
+  ["exit 0 and nothing printed", { status: 0, stdout: "", stderr: "" }],
+  [
+    "exit 0 and text that is not JSON",
+    { status: 0, stdout: "hello\n", stderr: "" },
+  ],
+] as [string, NodeImport][])
+  test(`PKG-11: ${row} cannot be checked`, () => {
+    assert.equal(nodeImportFindings(r, PROBE), undefined);
+  });
+
+// PKG-11 run for real: node in a new folder, over a tarball's contents holding only a manifest and the module
+const QUERY_JS =
+  "export function createLocalQuery({ rows }) {\n" +
+  "  return ({ offset = 0, limit }) => ({\n" +
+  "    rows: rows.slice(offset, offset + limit),\n" +
+  "    total: rows.length,\n" +
+  "    unfilteredTotal: rows.length,\n" +
+  "  });\n}\n";
+const probeContents = (query: Record<string, string>): Contents =>
+  new Map(
+    Object.entries({
+      "package.json": JSON.stringify({
+        name: "@coding_doc/sveltedt",
+        type: "module",
+        exports: { "./query": query },
+      }),
+      "dist/local/query.js": QUERY_JS,
+    }).map(([k, v]) => [k, Buffer.from(v)]),
+  );
+const runProbe = (c: Contents) => {
+  const folder = mkdtempSync(join(tmpdir(), "node-import-"));
+  try {
+    return nodeImportFindings(nodeImport(c, folder), folder);
+  } finally {
+    rmSync(folder, { recursive: true, force: true });
+  }
+};
+test("PKG-11: node imports createLocalQuery from the folder's installed package, resolved there, and answers", () => {
+  assert.deepEqual(
+    runProbe(
+      probeContents({
+        types: "./dist/local/query.d.ts",
+        default: "./dist/local/query.js",
+      }),
+    ),
+    [],
+  );
+});
+test("PKG-11: a manifest with svelte in place of default fails the import with ERR_PACKAGE_PATH_NOT_EXPORTED", () => {
+  const found = runProbe(
+    probeContents({
+      types: "./dist/local/query.d.ts",
+      svelte: "./dist/local/query.js",
+    }),
+  );
+  assert.equal(found?.length, 1);
+  assert.match(found?.[0]?.message ?? "", /ERR_PACKAGE_PATH_NOT_EXPORTED/);
+});
+
+const GOOD_QUERY = {
+  types: "./dist/local/query.d.ts",
+  default: "./dist/local/query.js",
+};
+test("PKG-11: under a folder whose manifest bears the package's own name, the import still resolves to the folder's install", () => {
+  // Node resolves a package's own name to itself first (self-reference): without the probe's own manifest, this
+  // parent's self.js, a wrong answer, would be imported
+  const parent = mkdtempSync(join(tmpdir(), "node-import-self-"));
+  try {
+    writeFileSync(
+      join(parent, "package.json"),
+      JSON.stringify({
+        name: "@coding_doc/sveltedt",
+        type: "module",
+        exports: { "./query": "./self.js" },
+      }),
+    );
+    writeFileSync(
+      join(parent, "self.js"),
+      "export const createLocalQuery = () => () => ({ rows: [], total: 0, unfilteredTotal: 0 });\n",
+    );
+    const folder = join(parent, "probe");
+    mkdirSync(folder);
+    assert.deepEqual(
+      nodeImportFindings(nodeImport(probeContents(GOOD_QUERY), folder), folder),
+      [],
+    );
+  } finally {
+    rmSync(parent, { recursive: true, force: true });
+  }
+});
+const checkProbe = (c: Contents) => {
+  const dir = mkdtempSync(join(tmpdir(), "node-import-check-"));
+  try {
+    return nodeImportCheck(c, dir);
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+};
+const withQueryJs = (text: string): Contents =>
+  new Map(probeContents(GOOD_QUERY)).set(
+    "dist/local/query.js",
+    Buffer.from(text + QUERY_JS),
+  );
+test("PKG-11: a run that did not finish says why: the spawn error, else the signal; a finished run says nothing", () => {
+  assert.equal(
+    unfinished({ status: null, error: new Error("spawnSync node ETIMEDOUT") }),
+    "node did not finish: spawnSync node ETIMEDOUT\n",
+  );
+  assert.equal(
+    unfinished({ status: null, signal: "SIGKILL" }),
+    "node did not finish: killed by SIGKILL\n",
+  );
+  assert.equal(unfinished({ status: 1, signal: null }), "");
+});
+test("PKG-11 in the check: the good contents pass, with both canary rows found", () => {
+  assert.equal(checkProbe(probeContents(GOOD_QUERY)), undefined);
+});
+test("PKG-11 in the check: a module that imports a file the tarball lacks is a finding", () => {
+  const r = checkProbe(withQueryJs('import "./nope.js";\n'));
+  assert.equal(r?.code, FINDING);
+  assert.match(r?.details.join("\n") ?? "", /PKG-11 .*ERR_MODULE_NOT_FOUND/);
+});
+test("PKG-11 in the check: output that is not the answer alone cannot be checked", () => {
+  const r = checkProbe(withQueryJs('console.log("loaded");\n'));
+  assert.equal(r?.code, CANNOT);
+});
+
 test("PKG-04: the finding names the file and how it differs", () => {
   const c = new Map(GOOD).set("NOTICE", Buffer.from("x"));
   c.delete("LICENSE");

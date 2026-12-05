@@ -103,7 +103,7 @@ const markupBans = [
     `innerHTML or outerHTML attribute (PRD-S2: a custom element sets it as a property): ${asText}`,
   ],
 ].map(([selector, message]) => ({ selector, message }));
-// The one ban the site's test files and the hydration test of ID-03 may break (below)
+// The one ban the site's test files and the planting helper of the hydration tests may break (below)
 const DOMPARSER =
   "DOMParser (PRD-S2): to check markup, assert on the rendered DOM or its text in a site test; to show a value, set textContent";
 // Code no file may hold: every .js, .mjs and .ts file and every component, the repository's scripts included.
@@ -283,9 +283,9 @@ export default [
   {
     // The site's test files read the site's own build with DOMParser: PRD-S2 keeps raw HTML out of the component and
     // the site's source, not out of a test of the build. Only that one ban is lifted (reviewer's ruling, 2026-11-18).
-    // The ID-03 test reads the server's render the same way before it hydrates it (#148); no test file is published
-    // (package.json `files` drops dist/**/*.test.*), so PRD-S2 still holds for what a consumer runs.
-    files: ["site/**/*.test.ts", "src/lib/ids.test.ts"],
+    // The hydration tests (ID-03, LOCAL-34) plant the server's render the same way, through the one helper in
+    // test/server-html.ts, outside src/lib (owner, 2026-12-04, #379), so no file under src/lib is exempt.
+    files: ["site/**/*.test.ts", "test/server-html.ts"],
     rules: {
       "no-restricted-syntax": [
         "error",
@@ -379,9 +379,10 @@ export default [
   },
   // Record 004's structure (#276): parts/ and view.svelte.ts are the table's own. Every file: no path through
   // src/lib/ to them (the library's own files import them as ./parts/ and ./view.svelte.js); the second block replaces
-  // the first for library tests, the connection helper and the package entries, which may not import them at all; the
-  // third replaces the second for a part's own folder tests, which may not import a sibling either. Static imports
-  // and export ... from only: ESLint does not read a dynamic import() (eslint.org, rules/no-restricted-imports).
+  // the first for library tests, the connection helper, the local data source and the package entries, which may not
+  // import them at all; the third replaces the second for a part's own folder tests, which may not import a sibling
+  // either. Static imports and export ... from only: ESLint does not read a dynamic import() (eslint.org,
+  // rules/no-restricted-imports).
   {
     files: ["**/*.ts", "**/*.svelte", "**/*.js", "**/*.mjs"],
     rules: {
@@ -396,11 +397,12 @@ export default [
       "src/lib/**/*.test.ts",
       "src/lib/index.ts",
       "src/lib/connection/**",
+      "src/lib/local/**",
     ],
     rules: {
       "no-restricted-imports": internal(
         "(^|/)(parts(/|$)|view\\.svelte)",
-        "a part or view.svelte.ts in a library test, the connection helper or a package entry (record 004): a test mounts DataTable or Pagination; the helper imports no part (pass what it needs in as a parameter); an entry exports DataTable, Pagination and their types (or createConnection and its types, in the helper's own index), and never imports a part or view.svelte.ts",
+        "a part or view.svelte.ts in a library test, the connection helper, the local data source or a package entry (record 004): a test mounts DataTable or Pagination; a helper imports no part (pass what it needs in as a parameter); an entry exports DataTable, Pagination and their types (or createConnection and its types in the helper's own index, createLocalSource and its types in the local source's), and never imports a part or view.svelte.ts",
       ),
     },
   },

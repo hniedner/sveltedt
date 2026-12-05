@@ -22,10 +22,12 @@ import type { Result } from "./gate-step.ts";
 import { CANNOT, FINDING, PASS } from "./pinned.ts";
 
 export const REFERENCE = "docs/api";
-/** The pages TypeDoc writes for the two exports: fewer means an entry point was lost, not that the types changed. */
+/** The pages TypeDoc writes for the exports with types: fewer means an entry point was lost, not that the types changed. */
 export const PAGES: readonly string[] = [
   "README.md",
   "connection.md",
+  "local.md",
+  "query.md",
   "sveltedt.md",
 ];
 const WRITE = "node scripts/check-reference.ts --write";
@@ -72,6 +74,8 @@ function generate(root: string, dir: string): Result | Map<string, string> {
       ...["--tsconfig", join(pkg, "tsconfig.json")],
       ...["--entryPoints", join(pkg, "dist", "index.d.ts")],
       ...["--entryPoints", join(pkg, "dist", "connection", "index.d.ts")],
+      ...["--entryPoints", join(pkg, "dist", "local", "index.d.ts")],
+      ...["--entryPoints", join(pkg, "dist", "local", "query.d.ts")],
       ...["--out", out],
       ...["--outputFileStrategy", "modules"],
       ...["--readme", "none"],

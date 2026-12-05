@@ -340,6 +340,13 @@ A newer answer is on its way while the rows shown stay; default false.
 
 The table's caption, which names it.
 
+##### cellClass?
+
+> `optional` **cellClass?**: ((`context`) => `string` \| `null` \| `undefined`) \| `null`
+
+Classes for a body cell's `td`, after the column's `class`: a string, or undefined or null for none. `column` is
+the column definition given. Called, and held to the same rules, as `rowClass`.
+
 ##### columns
 
 > **columns**: readonly [`DataTableColumn`](#datatablecolumn)\<`Row`\>[]
@@ -518,6 +525,15 @@ The application's own panels: after the toolbar and before the status line, in e
 
 The name of the scrolling region that holds the table.
 
+##### rowClass?
+
+> `optional` **rowClass?**: ((`context`) => `string` \| `null` \| `undefined`) \| `null`
+
+Classes for a body row's `tr`, beside the table's own: a string, or undefined or null for none. Called again, and
+more than once per row, when the row is a new object or reactive state it reads changes; it must only read, and
+give the same answer for the same row and state. A result of another type, or a throw, shows the invalid-input
+alert.
+
 ##### rows
 
 > **rows**: readonly `Row`[]
@@ -554,6 +570,202 @@ The order the server applied, the lead first; null or absent: no order.
 > `optional` **status?**: [`DataTableStatus`](#datatablestatus)
 
 Where the rows stand; default `'ready'`.
+
+***
+
+### DataTableQuery
+
+A query over a table's rows: the order, the filters and the search the table applies, and the page the pager shows.
+The connection helper and the local data source read it in this shape.
+
+#### Properties
+
+##### filters?
+
+> `readonly` `optional` **filters?**: `Readonly`\<`Record`\<`string`, [`DataTableFilterState`](#datatablefilterstate)\>\>
+
+The applied filter of each column, by column id; default none.
+
+##### limit
+
+> `readonly` **limit**: `number`
+
+The page size.
+
+##### offset?
+
+> `readonly` `optional` **offset?**: `number`
+
+Where the page starts, a row index; default 0.
+
+##### search?
+
+> `readonly` `optional` **search?**: `string`
+
+The global search text; default `""`.
+
+##### sort?
+
+> `readonly` `optional` **sort?**: readonly [`DataTableSortEntry`](#datatablesortentry)[]
+
+The order, the lead first; default none.
+
+***
+
+### DataTableQueryProps
+
+The props of `DataTable` that carry the rows and the applied query (order, filters, search) and take its changes,
+for a helper that holds the query. It leaves out the loading state (`status`, `busy`, `oncancel`, `onretry`) and
+`searchDelay`, which a helper adds as fits its source (the connection helper's `table` adds the first four, the local
+data source's `status`, `busy` and `searchDelay`). Pass each to the table's prop of the same name, beside the
+application's own (columns, caption and the rest).
+
+#### Extends
+
+- `Readonly`\<`Required`\<`Pick`\<[`DataTableProps`](#datatableprops)\<`Row`\>, `"rows"` \| `"onfilter"` \| `"onclearfilter"` \| `"onclearfilters"` \| `"onsearch"` \| `"onreset"`\>\>\>
+
+#### Type Parameters
+
+##### Row
+
+`Row`
+
+#### Properties
+
+##### filters
+
+> `readonly` **filters**: `Readonly`\<`Record`\<`string`, [`DataTableFilterState`](#datatablefilterstate)\>\>
+
+The applied filters, by column id.
+
+##### onclearfilter
+
+> `readonly` **onclearfilter**: (`change`) => `void`
+
+Called with `{ id }`, the column id, when a filter's badge is cleared.
+
+###### Parameters
+
+###### change
+
+`Readonly`\<\{ `id`: `string`; \}\>
+
+###### Returns
+
+`void`
+
+###### Inherited from
+
+`Readonly.onclearfilter`
+
+##### onclearfilters
+
+> `readonly` **onclearfilters**: () => `void`
+
+Called with no argument on a press of "Clear column filters".
+
+###### Returns
+
+`void`
+
+###### Inherited from
+
+`Readonly.onclearfilters`
+
+##### onfilter
+
+> `readonly` **onfilter**: (`change`) => `void`
+
+Called with `{ id, state }`: the column id and its next filter state; it, `onclearfilter` and `onclearfilters`
+are required while any column has a filter.
+
+###### Parameters
+
+###### change
+
+`Readonly`\<\{ `id`: `string`; `state`: [`DataTableFilterState`](#datatablefilterstate); \}\>
+
+###### Returns
+
+`void`
+
+###### Inherited from
+
+`Readonly.onfilter`
+
+##### onreset
+
+> `readonly` **onreset**: () => `void`
+
+Called with no argument on a press of "Reset table"; the button shows while this is given and a column is
+sortable or offers a filter (applied or not), and no invalid-input alert shows but one about the sort, filter or
+search props.
+
+###### Returns
+
+`void`
+
+###### Inherited from
+
+`Readonly.onreset`
+
+##### onsearch
+
+> `readonly` **onsearch**: (`text`) => `void`
+
+Called with the search text; the search field shows while this is given and the input is valid.
+
+###### Parameters
+
+###### text
+
+`string`
+
+###### Returns
+
+`void`
+
+###### Inherited from
+
+`Readonly.onsearch`
+
+##### onsort
+
+> `readonly` **onsort**: (`next`) => `void`
+
+Takes the next order.
+
+###### Parameters
+
+###### next
+
+[`DataTableSortEntry`](#datatablesortentry)[]
+
+###### Returns
+
+`void`
+
+##### rows
+
+> `readonly` **rows**: readonly `Row`[]
+
+The rows to show, in this order.
+
+###### Inherited from
+
+`Readonly.rows`
+
+##### search
+
+> `readonly` **search**: `string`
+
+The applied global search text.
+
+##### sort
+
+> `readonly` **sort**: readonly [`DataTableSortEntry`](#datatablesortentry)[]
+
+The applied order, the lead first.
 
 ***
 
@@ -967,6 +1179,15 @@ user before an answer (`stopped`).
 > **Pagination** = `ReturnType`\<*typeof* [`Pagination`](#pagination-1)\>
 
 The pager. Its props are [PaginationProps](#paginationprops).
+
+***
+
+### PaginationQueryProps
+
+> **PaginationQueryProps** = `Readonly`\<`Required`\<`Pick`\<[`PaginationProps`](#paginationprops), `"offset"` \| `"limit"` \| `"total"` \| `"unfilteredTotal"` \| `"onpage"` \| `"onsize"`\>\>\>
+
+The props of `Pagination` that carry the page and the counts and take the page and size changes, for a helper that
+holds the query. Pass each to the pager's prop of the same name, beside the application's own (`label`, `sizes`).
 
 ***
 

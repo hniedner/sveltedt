@@ -13,9 +13,12 @@ export type {
   DataTableFilterState,
   DataTableMessages,
   DataTableProps,
+  DataTableQuery,
+  DataTableQueryProps,
   DataTableSortEntry,
   DataTableStatus,
   PaginationMessages,
   PaginationProps,
+  PaginationQueryProps,
   SortDirection,
 } from "./types.ts";
