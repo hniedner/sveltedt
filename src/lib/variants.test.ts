@@ -121,6 +121,7 @@ describe("THEME-38", () => {
     ["cellBorders 'yes'", { cellBorders: "yes" }],
     ["cellBorders 1", { cellBorders: 1 }],
     ["cellBorders 0", { cellBorders: 0 }],
+    ["cellBorders ''", { cellBorders: "" }],
   ])(
     "%s: only the fixed alert, no table, the variantInvalid line",
     (_row, variants) => {
@@ -146,4 +147,17 @@ describe("THEME-38", () => {
       expect(errors()).toEqual([]);
     },
   );
+  // THEME-38's order after THEME-55's groups, as THEME-61's for `striped`; one variant fault is one line
+  it("a column's align 'left' and cellBorders 'yes': the alignment fault is named", () => {
+    mount({ cellBorders: "yes" }, [
+      { ...name, align: "left" as unknown as "start" },
+    ]);
+    expect(errors()).toEqual([
+      "SvelteDT: alignInvalid: A column alignment is not valid.",
+    ]);
+  });
+  it("striped 'yes' and cellBorders 'yes': one variantInvalid line", () => {
+    mount({ striped: "yes", cellBorders: "yes" });
+    expect(errors()).toEqual([VARIANT_LINE]);
+  });
 });
