@@ -1,0 +1,13 @@
+# The Windows tests' own pnpm settings (PRD-A5, SUP-10): a workspace of its own, so Guidepup never reaches the root's
+# package.json or lockfile, and nothing of it is installed on a maintainer's machine. The root's rules: no install
+# script runs, an unlisted one fails the install.
+pmOnFail: ignore
+allowBuilds: {}
+strictDepBuilds: true
+# Equal to the root's and to Dependabot's shortest npm cooldown (semver-patch-days: 3), kept equal by hand.
+minimumReleaseAge: 4320
+# @guidepup/setup's optional @guidepup/record brings ffmpeg-static (GPL-3.0-or-later, outside the dependency review's
+# allow list, with an install script that downloads ffmpeg). Only setup's macOS screen recording (--macos-record)
+# loads it, lazily and with a warning when it is missing; `guidepup install nvda` never does (READ, setup 0.29.3).
+overrides:
+  "@guidepup/setup>@guidepup/record": "-"
