@@ -1,5 +1,6 @@
 <script lang="ts" generics="Row">
   import { on } from "svelte/events";
+  import { filterOf } from "../filters.js";
   import { sortState } from "../sort.js";
   import type {
     DataTableColumn,
@@ -59,6 +60,8 @@
   const arrow = (direction: SortDirection): string =>
     direction === "asc" ? "▲" : "▼";
   const sorting = $derived(sortState(order, column.id));
+  // An empty categorical options list is no filter (FILT-32)
+  const filter = $derived(filterOf(column));
   // The grip, while it is shown, and the pointer whose drag it holds, null with no drag
   let gripElement = $state<HTMLSpanElement | null>(null);
   let pointer: number | null = null;
@@ -183,10 +186,10 @@
   {:else}
     <!-- An element, so the stylesheet's gap reaches the part after it (THEME-58) -->
     <span>{column.label}</span>
-  {/if}{#if column.filter}<ColumnFilter
+  {/if}{#if filter}<ColumnFilter
       id={column.id}
       label={column.label}
-      filter={column.filter}
+      {filter}
       {applied}
       {words}
       {searchDelay}

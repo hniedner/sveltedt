@@ -471,7 +471,11 @@ the invalid-input alert shows.
 
 > `optional` **filters?**: `Readonly`\<`Record`\<`string`, [`DataTableFilterState`](#datatablefilterstate)\>\> \| `null`
 
-The filters the server applied, by column id; null or absent: none.
+The filters the server applied, by column id; null or absent: none. An entry for a column with no filter, or a
+selected value that is no option of the column, shows the invalid-input alert: check a selection restored from a
+URL or from storage against the current options before passing it, for example
+`selected: restored.filter((value) => options.some((option) => option.value === value))` (keep `''` too while
+the filter's `emptyOption` is true).
 
 ##### getRowId
 
@@ -1309,7 +1313,8 @@ A categorical filter: a list of options to select.
 
 > `readonly` **options**: readonly [`DataTableFilterOption`](#datatablefilteroption)[]
 
-The options offered, in this order.
+The options offered, in this order. An empty list is no filter yet, as `filter: null`: the column shows no
+filter button, so a page can load its options from the server and start with none.
 
 ***
 

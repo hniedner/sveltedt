@@ -76,7 +76,10 @@ export type DataTableFilter =
   | {
       /** A categorical filter: a list of options to select. */
       readonly kind: "categorical";
-      /** The options offered, in this order. */
+      /**
+       * The options offered, in this order. An empty list is no filter yet, as `filter: null`: the column shows no
+       * filter button, so a page can load its options from the server and start with none.
+       */
       readonly options: readonly DataTableFilterOption[];
       /** Offers one more option, for rows with no value, whose value is `''`; default false. */
       readonly emptyOption?: boolean;
@@ -267,7 +270,13 @@ export interface DataTableProps<Row> {
    * input is valid; the table ignores what this returns.
    */
   onretry?: () => void;
-  /** The filters the server applied, by column id; null or absent: none. */
+  /**
+   * The filters the server applied, by column id; null or absent: none. An entry for a column with no filter, or a
+   * selected value that is no option of the column, shows the invalid-input alert: check a selection restored from a
+   * URL or from storage against the current options before passing it, for example
+   * `selected: restored.filter((value) => options.some((option) => option.value === value))` (keep `''` too while
+   * the filter's `emptyOption` is true).
+   */
   filters?: Readonly<Record<string, DataTableFilterState>> | null;
   /**
    * Called with `{ id, state }`: the column id and its next filter state; it, `onclearfilter` and `onclearfilters`
