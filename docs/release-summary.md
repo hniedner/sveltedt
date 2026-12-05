@@ -9,6 +9,7 @@ Hidden columns, the column order and the column chooser, the first parts of the 
 - Hiding is a view change: the order and the filters stay, and nothing is emitted. A hidden sorted column keeps its place in the order and counts in the ranks of the shown ones; a Shift press keeps it in place, and a press without Shift starts a new order as before.
 - While a column of the order is hidden, the table states the whole order in words before the table, "Sort: Code (hidden column) ascending, then Name descending" (the new word `sortSummary`), and while the lead column is hidden no header carries `aria-sort`.
 - A filter on a hidden column still applies: its badge comes after the others, marked "Code (hidden column)" (the new word `hiddenColumn`), and "Clear column filters" stays. Pressing that badge moves focus to the table's scrolling region, since the column has no filter button to return to.
+- The parts of each header cell (the grip, the label or sort button, the sort mark and the filter button) now stand 0.375em apart, where the label used to touch its sort mark and its filter button. The gap is a start margin on each part after the first, so a header is no taller than before; a filter button's start margin is that gap. A column that is not sortable now renders its label in a `span`.
 - A column state the table cannot show (not an object, `hidden` not a list, `order` not a list, `widths` not an object) shows the invalid-input alert and logs `columnStateInvalid`; "Reset table" stays there.
 
 ## Upgrade impact
