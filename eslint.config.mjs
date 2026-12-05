@@ -209,8 +209,9 @@ const internal = (regex, message) => [
 ];
 
 export default [
-  // What the builds, the test run and Stryker write; and the consumer project's own code, linted in its own install
-  // (CON-09)
+  // What the builds, the test run and Stryker write; the consumer project's own code, linted in its own install
+  // (CON-09); and the Windows tests, whose own install exists only on a Windows runner (their types are checked in
+  // the Windows workflow)
   {
     ignores: [
       "site/dist/**",
@@ -226,6 +227,7 @@ export default [
       "consumer/plain/src/**",
       "consumer/bootstrap/build/**",
       "consumer/bootstrap/src/**",
+      "windows/**",
     ],
   },
   js.configs.recommended,
