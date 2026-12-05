@@ -1,0 +1,423 @@
+// A11Y-11 (spec/table.md, PRD-A8) under a real Windows contrast theme, in Firefox, Chrome and Edge (the Windows
+// workflow's contrast job, decision 012): the rows the site's pages serve today. The job's theme step turns the theme
+// on and writes its Window and WindowText colours to theme-colors.json. Every test first checks that the theme is on;
+// every check is shown both ways in every run: the real element passes it, and a planted break on the same element
+// (its mark drawn only by `box-shadow`, which forced colours remove) fails it, so noise that makes two shots of one
+// state differ turns the row red too. Elements are styled through the CSSOM only (the site's policy allows no inline
+// <style>). Not linted: the root's ESLint ignores windows/ (as nvda-tasks.ts); `tsc -p windows` reads it in CI.
+import { readFileSync } from "node:fs";
+import { join } from "node:path";
+import {
+  expect,
+  test,
+  type ElementHandle,
+  type Locator,
+  type Page,
+} from "@playwright/test";
+
+type Clip = { x: number; y: number; width: number; height: number };
+type TableWindow = Window & { __table: { set(props: object): void } };
+
+const START = new Date("2026-01-01T00:00:00Z");
+
+// The theme is on: the media query matches, and an author colour pair computes to the theme's colours
+async function guard(page: Page): Promise<void> {
+  expect(
+    await page.evaluate(() => matchMedia("(forced-colors: active)").matches),
+    "the contrast theme is not on: (forced-colors: active) does not match",
+  ).toBe(true);
+  const theme = JSON.parse(
+    readFileSync(join(import.meta.dirname, "theme-colors.json"), "utf8"),
+  ) as { window: string; windowText: string };
+  const probe = await page.evaluate(() => {
+    const p = document.createElement("p");
+    p.textContent = "probe";
+    p.style.color = "rgb(0, 128, 0)";
+    p.style.backgroundColor = "rgb(255, 0, 0)";
+    document.body.append(p);
+    const style = getComputedStyle(p);
+    const colours = { color: style.color, background: style.backgroundColor };
+    p.remove();
+    return colours;
+  });
+  expect(probe, "an author colour is not replaced by the theme's").toEqual({
+    color: theme.windowText,
+    background: theme.window,
+  });
+}
+
+// `loading` runs a paused clock that many ms after the load (slow.html: "Cancel" shows from 6 s)
+async function open(page: Page, address: string, loading = 0): Promise<void> {
+  if (loading) {
+    await page.clock.install({ time: START });
+    await page.clock.pauseAt(new Date(START.getTime() + 1000));
+  }
+  await page.goto(address);
+  if (loading) await page.clock.runFor(loading);
+  await guard(page);
+  await page.mouse.move(0, 0);
+}
+
+const shot = (page: Page, clip: Clip) =>
+  page.screenshot({ clip, animations: "disabled", caret: "hide" });
+
+// The element's box, grown by `grow` CSS px on each side and kept inside the viewport
+async function clipOf(
+  page: Page,
+  element: Locator | ElementHandle,
+  grow = 0,
+): Promise<Clip> {
+  const box = await element.boundingBox();
+  if (!box || !box.width || !box.height)
+    throw new Error("could not check: the element has no box");
+  const size = page.viewportSize();
+  if (!size) throw new Error("could not check: no viewport size");
+  const x = Math.max(0, box.x - grow);
+  const y = Math.max(0, box.y - grow);
+  return {
+    x,
+    y,
+    width: Math.min(size.width, box.x + box.width + grow) - x,
+    height: Math.min(size.height, box.y + box.height + grow) - y,
+  };
+}
+
+// Inline style through the CSSOM; null removes the property
+const style = (element: ElementHandle, props: Record<string, string | null>) =>
+  element.evaluate((el, next) => {
+    for (const [name, value] of Object.entries(next))
+      if (value === null) (el as HTMLElement).style.removeProperty(name);
+      else (el as HTMLElement).style.setProperty(name, value, "important");
+  }, props);
+
+// The window's and every region's scroll positions, which a shot pair must share
+const scrolls = (page: Page) =>
+  page.evaluate(() => [
+    window.scrollX,
+    window.scrollY,
+    ...[...document.querySelectorAll('[role="region"]')].flatMap((r) => [
+      r.scrollLeft,
+      r.scrollTop,
+    ]),
+  ]);
+
+// "drawn": the element's box differs from the same box with the element hidden. A handle, not a locator: a hidden
+// element leaves the accessibility tree a role locator reads.
+async function drawn(page: Page, element: ElementHandle): Promise<boolean> {
+  const clip = await clipOf(page, element);
+  const shown = await shot(page, clip);
+  await style(element, { visibility: "hidden" });
+  const hidden = await shot(page, clip);
+  await style(element, { visibility: null });
+  return !shown.equals(hidden);
+}
+
+// The planted break of a drawn row: no text, border, background or outline, and a mark drawn by box-shadow only
+const SHADOW_ONLY = {
+  appearance: "none",
+  display: "inline-block",
+  "font-size": "0",
+  "border-style": "none",
+  "background-image": "none",
+  "outline-style": "none",
+  "min-block-size": "8px",
+  "min-inline-size": "8px",
+  "box-shadow": "inset 0 0 0 4px rgb(255, 0, 0)",
+};
+
+// A finite animation (the progress indicator grows from its centre in 5 s of real time) is run to its end first, so
+// the box measured is the box shot
+async function expectDrawn(found: Locator, name: string): Promise<void> {
+  await expect(found, `could not check: ${name} is not shown`).toBeVisible();
+  const page = found.page();
+  const element = await found.elementHandle();
+  if (!element) throw new Error(`could not check: no ${name}`);
+  await element.evaluate((el) => {
+    for (const animation of el.getAnimations()) animation.finish();
+  });
+  expect(await drawn(page, element), `${name} is not drawn`).toBe(true);
+  await style(element, SHADOW_ONLY);
+  expect(
+    await drawn(page, element),
+    `${name}: the planted break (a mark drawn by box-shadow only) is still drawn, so the check cannot fail`,
+  ).toBe(false);
+  await style(
+    element,
+    Object.fromEntries(Object.keys(SHADOW_ONLY).map((k) => [k, null])),
+  );
+}
+
+// The focused element, as a list entry: its role or tag and its name
+const describe = (page: Page) =>
+  page.evaluate(() => {
+    const el = document.activeElement;
+    if (!el || el === document.body) return null;
+    const label =
+      el.getAttribute("aria-label") ??
+      (el instanceof HTMLInputElement
+        ? (el.labels?.[0]?.textContent ?? el.type)
+        : el.textContent);
+    const text = (label ?? "").trim().replace(/\s+/g, " ");
+    return `${el.getAttribute("role") ?? el.tagName.toLowerCase()} ${text}`;
+  });
+
+// One focus row on the element that holds the keyboard focus: focused and unfocused differ, and with its indicator
+// replaced by a box-shadow ring (the planted break) they do not. The focused shots come first; the scroll positions
+// must not move between the shots. Focus is given back for the next Tab.
+async function expectFocusShown(page: Page, name: string): Promise<void> {
+  const element = await page.locator(":focus").elementHandle();
+  if (!element) throw new Error(`could not check: ${name} lost the focus`);
+  expect(
+    await element.evaluate((el) => el.matches(":focus-visible")),
+    `could not check: ${name} does not match :focus-visible`,
+  ).toBe(true);
+  const clip = await clipOf(page, element, 8);
+  // Forced colours override caret-color, so Playwright's caret hiding fails in a text field and the caret alone would
+  // make focused and unfocused differ (MEASURED in Chromium's emulation): the field's text start is moved out of its
+  // box for all four shots, which leaves its border and any ring where they are
+  const typed = await element.evaluate((el) => el.matches("input, textarea"));
+  if (typed) await style(element, { "text-indent": "-10000px" });
+  const before = await scrolls(page);
+  const focused = await shot(page, clip);
+  await style(element, {
+    "outline-style": "none",
+    "box-shadow": "0 0 0 3px rgb(255, 0, 0)",
+  });
+  const brokenFocused = await shot(page, clip);
+  await element.evaluate((el) => (el as HTMLElement).blur());
+  await style(element, { "box-shadow": null });
+  const brokenUnfocused = await shot(page, clip);
+  await style(element, { "outline-style": null });
+  const unfocused = await shot(page, clip);
+  if (typed) await style(element, { "text-indent": null });
+  expect(await scrolls(page), `${name}: a shot scrolled the page`).toEqual(
+    before,
+  );
+  expect(
+    focused.equals(unfocused),
+    `${name}: focused and unfocused look the same`,
+  ).toBe(false);
+  expect(
+    brokenFocused.equals(brokenUnfocused),
+    `${name}: the planted break (a focus ring drawn by box-shadow only) still differs, so the check cannot fail`,
+  ).toBe(true);
+  await element.evaluate((el) =>
+    (el as HTMLElement).focus({ preventScroll: true }),
+  );
+}
+
+// Tabs from the start of the page through every stop until focus leaves the page or comes back to the first, checking
+// each, and pressing Enter on each filter button so its dialog's controls are reached in turn (A11Y-45). Returns the
+// stops in order.
+async function tabThrough(page: Page): Promise<string[]> {
+  const seen: string[] = [];
+  for (let i = 0; i < 80; i++) {
+    await page.keyboard.press("Tab");
+    const name = await describe(page);
+    if (name === null || name === seen[0]) return seen;
+    seen.push(name);
+    await expectFocusShown(page, name);
+    if (
+      await page
+        .locator(":focus")
+        .evaluate((el) => el.hasAttribute("popovertarget"))
+    )
+      await page.keyboard.press("Enter");
+  }
+  throw new Error(
+    `could not check: more than 80 Tab stops: ${seen.join(", ")}`,
+  );
+}
+
+// "a <name>" for the rows' links 01 to `count`
+const links = (name: (n: string) => string, count: number) =>
+  Array.from(
+    { length: count },
+    (_, i) => `a ${name(String(i + 1).padStart(2, "0"))}`,
+  );
+
+// The pages, their Tab stops in order. A new control on one of them is a new row here.
+const PAGES: {
+  address: string;
+  width?: number;
+  loading?: number;
+  stops: string[];
+}[] = [
+  {
+    address: "/sort.html",
+    stops: [
+      ...["Code", "Name", "Region"].map((name) => `button ${name}`),
+      ...links((n) => `Open C${n}`, 25),
+    ],
+  },
+  {
+    address: "/pager.html",
+    stops: [
+      "First page",
+      "Previous page",
+      ...[1, 2, 3, 4, 5, 10].map((n) => `Page ${n}`),
+      "Next page",
+      "Last page",
+    ].map((name) => `button ${name}`),
+  },
+  {
+    address: "/filters.html",
+    stops: [
+      "button Name",
+      "button Region",
+      "button Filter Region",
+      "input Filter Region text",
+      "button Filter Link",
+      "input Filter Link text",
+      ...links((n) => `Open Item ${Number(n)}`, 5),
+    ],
+  },
+  {
+    address: "/filter-dialog.html?search",
+    stops: [
+      "input Search",
+      "button Filter Name",
+      "input Filter Name text",
+      "button Filter Status",
+      "input Active",
+      "input Inactive",
+      "button Filter Kind",
+      "input Find Kind options",
+      ..."Alpha Beta Gamma Delta Epsilon Zeta Eta Theta Iota Kappa Inactive"
+        .split(" ")
+        .map((name) => `input ${name}`),
+      "button Code",
+    ],
+  },
+  {
+    address: "/slow.html",
+    loading: 6000,
+    stops: ["a All orders", "button Export", "button Cancel"],
+  },
+  {
+    address: "/slow.html?status=stopped",
+    stops: ["a All orders", "button Export", "button Try again"],
+  },
+  {
+    address: "/table.html?cols=30",
+    width: 600,
+    stops: ["button Export", "region Orders table", "a After the table"],
+  },
+];
+
+test.describe("A11Y-11 under the contrast theme", () => {
+  test("the screenshots paint the theme: two author backgrounds look the same, and differ with forced-color-adjust none", async ({
+    page,
+  }) => {
+    await open(page, "/sort.html");
+    // Red and blue, then red and blue kept from forced colours, each 40 px square at the viewport's top left
+    const boxes = [
+      [0, 0, "rgb(255, 0, 0)", ""],
+      [50, 0, "rgb(0, 0, 255)", ""],
+      [0, 50, "rgb(255, 0, 0)", "none"],
+      [50, 50, "rgb(0, 0, 255)", "none"],
+    ] as const;
+    const shots = [];
+    for (const [x, y, colour, adjust] of boxes) {
+      await page.evaluate(
+        ({ x, y, colour, adjust }) => {
+          const box = document.createElement("div");
+          box.style.cssText = `position: fixed; left: ${x}px; top: ${y}px; width: 40px; height: 40px;
+            z-index: 2147483647; background-color: ${colour}; forced-color-adjust: ${adjust || "auto"}`;
+          document.body.append(box);
+        },
+        { x, y, colour, adjust },
+      );
+      shots.push(await shot(page, { x, y, width: 40, height: 40 }));
+    }
+    const [red, blue, redKept, blueKept] = shots as Buffer[];
+    expect(
+      redKept.equals(blueKept),
+      "could not check: two different author backgrounds with forced-color-adjust none look the same",
+    ).toBe(false);
+    expect(
+      red.equals(blue),
+      "the screenshot shows author backgrounds, not the theme's",
+    ).toBe(true);
+  });
+
+  for (const { address, width, loading, stops } of PAGES)
+    test(`every Tab stop of ${address} shows its focus`, async ({ page }) => {
+      if (width) await page.setViewportSize({ width, height: 720 });
+      await open(page, address, loading);
+      expect(await tabThrough(page)).toEqual(stops);
+    });
+
+  test("the rank-2 sort mark: ascending and descending differ", async ({
+    page,
+  }) => {
+    await open(page, "/sort.html");
+    const set = (direction: string) =>
+      page.evaluate(
+        (sort) => (window as unknown as TableWindow).__table.set({ sort }),
+        [
+          { id: "code", direction: "asc" },
+          { id: "name", direction },
+        ],
+      );
+    const header = page.getByRole("columnheader", { name: "Name" });
+    const mark = header.locator("span[aria-hidden]").first();
+    await set("asc");
+    await expect(mark).toBeVisible();
+    const clip = await clipOf(page, header);
+    const asc = await shot(page, clip);
+    const ascText = await mark.textContent();
+    await set("desc");
+    await expect(mark).not.toHaveText(ascText ?? "");
+    const desc = await shot(page, clip);
+    expect(asc.equals(desc), "ascending and descending look the same").toBe(
+      false,
+    );
+    // The planted break: the direction drawn by a box-shadow above or below an empty mark
+    const handle = await mark.elementHandle();
+    if (!handle) throw new Error("could not check: no sort mark");
+    const marked = async (direction: string, offset: string) => {
+      await set(direction);
+      await style(handle, {
+        "font-size": "0",
+        display: "inline-block",
+        "inline-size": "8px",
+        "block-size": "8px",
+        "box-shadow": `0 ${offset} 0 0 rgb(255, 0, 0)`,
+      });
+      return shot(page, clip);
+    };
+    const brokenAsc = await marked("asc", "-3px");
+    const brokenDesc = await marked("desc", "3px");
+    expect(
+      brokenAsc.equals(brokenDesc),
+      "the planted break (a direction drawn by box-shadow only) still differs, so the check cannot fail",
+    ).toBe(true);
+  });
+
+  test("loading: the progress indicator, Still loading and Cancel are drawn", async ({
+    page,
+  }) => {
+    await open(page, "/slow.html", 6000);
+    await expectDrawn(
+      page.locator("[data-sdt-progress]"),
+      "the progress indicator",
+    );
+    await expectDrawn(
+      page.getByText("Still loading", { exact: true }),
+      "Still loading",
+    );
+    await expectDrawn(
+      page.getByRole("button", { name: "Cancel", exact: true }),
+      "Cancel",
+    );
+  });
+
+  test("stopped: Try again is drawn", async ({ page }) => {
+    await open(page, "/slow.html?status=stopped");
+    await expectDrawn(
+      page.getByRole("button", { name: "Try again", exact: true }),
+      "Try again",
+    );
+  });
+});
