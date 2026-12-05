@@ -45,6 +45,8 @@ describe("THEME-61", () => {
     ["striped 1", { striped: 1 }],
     ["hover 'yes'", { hover: "yes" }],
     ["hover 1", { hover: 1 }],
+    ["hover 0", { hover: 0 }],
+    ["hover ''", { hover: "" }],
   ])(
     "%s: only the fixed alert, no table, the variantInvalid line",
     (_row, variants) => {

@@ -116,6 +116,20 @@ test.describe("THEME-11", () => {
       await computed(page, "Canvas"),
       MARK,
     ]);
+    // Under the pointer the marks stay; r2's unmarked Id cell shows the hover surface (THEME-63)
+    const cells = page
+      .getByRole("region", { name: "Orders table" })
+      .getByRole("cell");
+    await cells.nth(0).hover();
+    expect((await cellBackgrounds(page, "Orders table")).slice(0, 2)).toEqual([
+      MARK,
+      MARK,
+    ]);
+    await cells.nth(3).hover();
+    expect((await cellBackgrounds(page, "Orders table")).slice(2)).toEqual([
+      await computed(page, "color-mix(in srgb, CanvasText 8%, Canvas)"),
+      MARK,
+    ]);
   });
 });
 

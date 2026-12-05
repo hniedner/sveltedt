@@ -131,7 +131,7 @@ test.describe("THEME-62", () => {
     expect(await backgrounds(page)).toEqual(pattern(5, await light(page)));
   });
   for (const url of ["/table.html?rows=0", "/table.html?status=stopped"])
-    test(`${url}: the message row's cell shows the surface and the text colour`, async ({
+    test(`${url}: the message row's cell shows the surface and the text colour, also under the pointer`, async ({
       page,
     }) => {
       await open(page, url);
@@ -141,6 +141,8 @@ test.describe("THEME-62", () => {
       expect(await computed(page, STRIPE)).not.toBe(surface);
       expect(await backgrounds(page)).toEqual([[surface]]);
       expect(await texts(page)).toEqual([await computed(page, "CanvasText")]);
+      await hoverRow(page, 0);
+      expect(await backgrounds(page)).toEqual([[surface]]);
     });
 });
 
@@ -163,6 +165,29 @@ test.describe("THEME-63", () => {
       expected[over] = [s[shows]];
       expect(await backgrounds(page)).toEqual(expected);
     });
+  test("/table.html (three columns, no token), the pointer over r2's last cell: each cell of r2 shows the hover surface; over a header cell: no body row does, the header keeps its background", async ({
+    page,
+  }) => {
+    await open(page, "/table.html");
+    const s = await resolve(page, NO_TOKEN);
+    const header = page.getByRole("columnheader").first();
+    const headerBackground = () =>
+      header.evaluate((th) => getComputedStyle(th).backgroundColor);
+    const before = await headerBackground();
+    await header.hover();
+    expect(await headerBackground()).toBe(before);
+    expect((await backgrounds(page)).slice(0, 2)).toEqual([
+      [s.stripe, s.stripe, s.stripe],
+      [s.surface, s.surface, s.surface],
+    ]);
+    const last = bodyRows(page).nth(1).locator("td").last();
+    await last.hover();
+    expect(await last.evaluate((td) => td.matches(":hover"))).toBe(true);
+    expect((await backgrounds(page)).slice(0, 2)).toEqual([
+      [s.stripe, s.stripe, s.stripe],
+      [s.hover, s.hover, s.hover],
+    ]);
+  });
   // A touch context matches (hover: none) in each engine
   test.describe("on a device that cannot hover", () => {
     test.use({ hasTouch: true });

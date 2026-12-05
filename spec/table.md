@@ -1718,7 +1718,7 @@ each, of its own font, and wrap to a further line where the width runs out; ever
 - Traces: PRD-T17, PRD-T11.
 
 **THEME-11** On each host, an application rule of a class and an element on a body cell MUST override the
-stylesheet's padding and the cell's surface.
+stylesheet's padding and the cell's surface, the hover surface included.
 - Example: each host page of THEME-10 with, after the package's stylesheet, one application file holding
   `.app td { padding: 4px }`, and the table of THEME-10 inside an element with class `app`: every body cell's
   `padding-top`, `padding-right`, `padding-bottom` and `padding-left` compute to `4px`. A second table outside
@@ -1726,8 +1726,10 @@ stylesheet's padding and the cell's surface.
   `.app td { background-color }` gives every body cell of the first table its colour, over the stripe (r1) and the
   surface (r2), while the second table's cells keep the stripe and the surface (THEME-62). A rule of one class that
   `rowClass` gives r1 and `cellClass` gives r2's Name cell wins over the stripe and the surface even in a file loaded
-  before the package's stylesheet: those cells show its colour, and r2's other cell the surface. These are their own
-  pages: THEME-10's pages hold no application file. Not yet tested until then, as THEME-10.
+  before the package's stylesheet: those cells show its colour, and r2's other cell the surface; with the pointer over
+  r1 its cells keep that colour, and with it over r2's Name cell that cell keeps it while r2's other cell shows the
+  hover surface (THEME-63). These are their own pages: THEME-10's pages hold no application file. Not yet tested until
+  then, as THEME-10.
 - Reason: an application restyles the table with an ordinary rule, without `!important` (PRD-T11 (b), PRD-D9); the
   stylesheet's one-class selectors (THEME-12) make that hold in this load order.
 - Layer: real browser (Chromium, Firefox, WebKit).
@@ -5801,8 +5803,9 @@ open, and a sticky cell of a striped row MUST show the stripe.
 - Traces: PRD-T6.
 
 **THEME-62** With `striped`, the first, third and every other odd data row MUST have the stripe surface on each of its
-body cells, counted from the first row of the page; a message row MUST keep the surface; and every body cell's text
-MUST be `--sdt-text`'s value, or with no token `CanvasText`, whatever the page's own text colour.
+body cells, counted from the first row of the page; a message row MUST keep the surface, also under the pointer; and
+every body cell's text MUST
+be `--sdt-text`'s value, or with no token `CanvasText`, whatever the page's own text colour.
 - Examples (the test runs every row; the message rows in the no-token view, the others in the light view; each cell's
   computed background equals the value of `--sdt-surface` or `--sdt-stripe`, or with no token `Canvas` for the
   surface; the test first asserts that the surface and the stripe differ):
@@ -5835,6 +5838,8 @@ pointer.
   | r2 | `false` | can hover | none: r2 shows the surface |
   | r1 | `false` | can hover | none: r1 shows the stripe |
   | r2 | not given | cannot hover (touch) | none: r2 shows the surface |
+  | r2's last cell, on the table page (three columns, no token) | not given | can hover | every cell of r2 |
+  | a header cell, on the table page | not given | can hover | none; the header cell keeps its background |
 
 - Reason: DataTables' `hover` (PRD-T6); a tap on a touch screen would otherwise leave the surface on the tapped row
   (the hover rule of PAGE-42).
@@ -6020,7 +6025,7 @@ default, `true`.
 
   | Input | The table shows | Console text (development) |
   |---|---|---|
-  | `striped 'yes'`, `striped 1`, `hover 'yes'` or `hover 1` | the alert | "SvelteDT: variantInvalid: A table variant setting is not valid." |
+  | `striped 'yes'`, `striped 1`, `hover 'yes'`, `hover 1`, `hover 0` or `hover ''` | the alert | "SvelteDT: variantInvalid: A table variant setting is not valid." |
   | `striped` and `hover` each `undefined` or `null` | the table, striped and with the hover surface (the classes `sdt-striped` and `sdt-hover` on the table) | none |
   | `striped false` and `hover false` | the table, neither class | none |
   | a column's `align 'left'` and `striped 'yes'` | the alert | "SvelteDT: alignInvalid: A column alignment is not valid." |
