@@ -14,6 +14,7 @@ import {
   set,
   settled,
 } from "./columns-page.ts";
+import { computed, contrast } from "./colours.ts";
 import { settled as frames, tabKey, watchAdditions } from "./reads.ts";
 
 const LABELS = ["Name", "Code", "Date"] as const;
@@ -142,6 +143,100 @@ test.describe("COL-13, each column that is not sticky has one grip: 24 by 24, hi
     });
     const hidden = await shot();
     expect(shown.equals(hidden)).toBe(false);
+  });
+});
+
+// COL-13's muted mark: the grip's `color`, which paints its mark, is the control border until the grip is in use
+const EDGE = "color-mix(in srgb, CanvasText 55%, Canvas)";
+// The grip's colour and its header cell's
+const colours = (page: Page, label: string) =>
+  gripOf(page, label).evaluate((grip) => ({
+    grip: getComputedStyle(grip).color,
+    header: getComputedStyle(grip.closest("th") as Element).color,
+  }));
+async function expectMuted(page: Page, label: string, edge: string) {
+  expect((await colours(page, label)).grip, `${label}'s grip is muted`).toBe(
+    edge,
+  );
+}
+async function expectFull(page: Page, label: string) {
+  const found = await colours(page, label);
+  expect(found.grip, `${label}'s grip is full`).toBe(found.header);
+}
+
+// @spec("COL-13")
+test.describe("COL-13, the grip's mark is muted, at 3:1 against the header, until the grip is in use", () => {
+  for (const scheme of ["light", "dark"])
+    test(`the pointer outside the table, the ${scheme} colour scheme: Name's grip is muted, at least 3:1 against the header`, async ({
+      page,
+    }) => {
+      await start(page);
+      await page.evaluate((value) => {
+        document.documentElement.style.colorScheme = value;
+      }, scheme);
+      await page.mouse.move(0, 0);
+      const edge = await computed(page, EDGE);
+      await expectMuted(page, "Name", edge);
+      // The first opaque background from the header cell up; the canvas where none is
+      const header = await headerOf(page, "Name").evaluate((cell) => {
+        for (let at: Element | null = cell; at; at = at.parentElement) {
+          const background = getComputedStyle(at).backgroundColor;
+          if (!/(rgba\(.*, 0\)|transparent)$/.test(background))
+            return background;
+        }
+        return null;
+      });
+      expect(
+        contrast(edge, header ?? (await computed(page, "Canvas"))),
+      ).toBeGreaterThanOrEqual(3);
+    });
+
+  test("the pointer over Name's label: Name's grip is full, Code's muted", async ({
+    page,
+  }) => {
+    await start(page);
+    await headerOf(page, "Name").getByRole("button").first().hover();
+    await expectFull(page, "Name");
+    await expectMuted(page, "Code", await computed(page, EDGE));
+  });
+
+  test("Name's grip focused, the pointer outside the table: Name's grip is full", async ({
+    page,
+  }) => {
+    await start(page);
+    await page.mouse.move(0, 0);
+    await gripOf(page, "Name").focus();
+    await expect(gripOf(page, "Name")).toBeFocused();
+    await expectFull(page, "Name");
+  });
+
+  test("a drag of Name's grip moved over Date's header cell: Name's grip is full", async ({
+    page,
+  }) => {
+    await start(page);
+    const drag = await beginDrag(page, gripOf(page, "Name"));
+    await drag.moveTo(await centreOf(headerOf(page, "Date")));
+    // Away from Name's header cell, and not focused, so only the held drag can make it full
+    await gripOf(page, "Name").evaluate((grip) => {
+      (grip as HTMLElement).blur();
+    });
+    await expectFull(page, "Name");
+    await page.keyboard.press("Escape");
+    await page.mouse.up();
+  });
+
+  test("--sdt-control-border set on the root element: Name's grip's colour is the token's value", async ({
+    page,
+  }) => {
+    await start(page);
+    await page.mouse.move(0, 0);
+    await page.evaluate(() => {
+      document.documentElement.style.setProperty(
+        "--sdt-control-border",
+        "rgb(1, 2, 3)",
+      );
+    });
+    await expectMuted(page, "Name", "rgb(1, 2, 3)");
   });
 });
 

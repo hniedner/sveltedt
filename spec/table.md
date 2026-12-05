@@ -1585,7 +1585,10 @@ the computed value that the literal table of its test states.
   THEME-60's block margin and a fill (`--sdt-button-background`) with its own text colour (`--sdt-button-text`): on a
   page whose own rule gives `body` a dark background and white text, with no `color-scheme`, each such button's text
   has a contrast of at least 4.5 against its fill. A filter button follows its
-  column's label, so its `margin-inline-start` is THEME-58's gap, 0.375em of its font size, not the region's 0. The
+  column's label, so its `margin-inline-start` is THEME-58's gap, 0.375em of its font size, not the region's 0. A
+  filter button shows its icon without a border (PRD-T17): its `border-*-color` is `transparent`, and the control
+  border (the fallback, or `--sdt-control-border` where it is set) while the pointer is over it, on a device that can
+  hover, and while it has focus; the test hovers one filter button and focuses the other. The
   pager's controls are PAGE-36's, the sort buttons SORT-25's; the filter dialog and its fields are THEME-52's. Bootstrap
   5.3 styles `[type=button]` and `[type=search]` with the same specificity as the stylesheet's one class (THEME-12), so
   in the reverse load order (the stylesheet first) their `appearance` is Bootstrap's, for these controls, the sort
@@ -1604,9 +1607,10 @@ each property listed for them below, the computed value that the literal table o
 
   | Element | Properties |
   |---|---|
-  | the open dialog | `box-sizing`, `padding-*`, `border-*-width`, `border-*-style`, `border-*-radius`, `border-*-color` (`CanvasText`), `background-color` (`Canvas`), `color` (`CanvasText`) |
+  | the open dialog | `box-sizing`, `padding-*` (0.75em), `border-*-width`, `border-*-style`, `border-*-radius`, `border-*-color` (the control border's fallback), `background-color` (`Canvas`), `color` (`CanvasText`), `box-shadow` (`0 4px 16px color-mix(in srgb, CanvasText 18%, transparent)`) |
   | each option label | `display` (`flex`), `align-items`, `min-height` (24px) |
   | the text filter's field | THEME-51's values for the search field |
+  | the text filter's field and its label, at viewports 320 and 1280 px wide | the field's border-box width is the dialog's `clientWidth` less its inline padding (within 0.5 px), its top at or below the label's bottom; the dialog's `scrollWidth` equals its `clientWidth` |
   | the open dialog, with `--sdt-dialog-background`, `--sdt-dialog-text` and `--sdt-control-border` set on the root element | `background-color`, `color` and `border-*-color` are the tokens' values |
 
   A system colour's expected value is the computed value of an element the test gives that colour through the CSSOM
@@ -1614,12 +1618,16 @@ each property listed for them below, the computed value that the literal table o
   Chromium, rgb(109, 109, 109) Firefox, rgba(0, 0, 0, 0.247) WebKit); the rule still fails without its declaration
   wherever the reference differs from the value the element would inherit. The browser's own popover style already
   gives the dialog `Canvas` and `CanvasText`, so only the tokens' row proves the colour declarations; the fallbacks
-  restate that default.
+  restate that default. The shadow's expected value is the computed `box-shadow` of a reference element given the same
+  value through the CSSOM, as a system colour's. The field fills the dialog's width with its label above it, so the
+  dialog never scrolls sideways at the default font size.
 - Reason: the dialog must look the same whatever the application loaded first (PRD-T11 (a)); under Tailwind 4's base
   styles it had no border or padding (MEASURED 2026-12-03). The two colour tokens come as a pair, so a dark
-  background never meets the light scheme's `CanvasText`.
+  background never meets the light scheme's `CanvasText`. The padding, the shadow and the full-width field are the
+  look the owner approved on the mock of PRD-T17 (#452); the shadow is mixed from the system text colour, so it follows
+  the colour scheme (PRD-T1), and forced colours drop it like any shadow (A11Y-11 relies on none).
 - Layer: real browser (Chromium, Firefox, WebKit).
-- Traces: PRD-T11.
+- Traces: PRD-T11, PRD-T17.
 
 **THEME-10** On each host page, every element of the table MUST have, for each property of PRD-T11's named set
 listed for it below, the computed value that the literal table of its test states.
@@ -4037,6 +4045,33 @@ FILT-63).
 - Layer: real browser (Chromium, Firefox, WebKit).
 - Traces: PRD-B19, PRD-B10.
 
+**COL-40** The open column chooser MUST lie under "Columns" with its inline-end edge at the button's where the viewport
+has room for it, and be shown whole and next to the button where it has not; it MUST have the filter dialog's look
+(THEME-52), and in each of its entries the label MUST take the free width, with the entry's buttons at the dialog's
+inline end, each at least 24 by 24 CSS px.
+- Examples (the columns page; the test runs every row; positions within 1 px; "whole" is FILT-34's check of the four
+  edges and "next to" FILT-69's; "inset" means the page's `main` element given a padding of 100 px at its inline end
+  through the CSSOM, so "Columns" ends 100 px before the viewport's edge):
+
+  | Viewport | Page | The open chooser |
+  |---|---|---|
+  | 1280 by 800, 320 by 700 | as served | its top edge at the button's bottom edge, its right edge at the button's right edge, whole |
+  | 1280 by 800 | inset | the same |
+  | 1280 by 800 | inset, `dir="rtl"` on the page's `html` element | its top edge at the button's bottom edge, its left edge at the button's left edge, whole |
+  | 320 by 700 | inset | next to the button, whole |
+  | 1280 by 800 | as served | its `box-sizing`, `padding-*`, `border-*-width`, `border-*-style`, `border-*-color`, `border-*-radius`, `box-shadow`, `background-color` and `color` equal those of the open "Name filter" on the same page |
+  | 1280 by 800 | as served | in each entry, the last button's inline-end edge at the inline-end edge of the dialog's content box (its border box less its border and padding); each of the entry's buttons at least 24 by 24 CSS px, its `font-size` 0.875 times the dialog's |
+
+  At 320 by 700 inset, the chooser is wider than the room before the button's end, so it takes FILT-69's fallbacks. A
+  browser below anchor positioning centres it as FILT-69 states, with FILT-69's stated limits.
+- Reason: "Columns" sits at the end of the line above the table (THEME-60), so a chooser that opens from the button's
+  start runs past the viewport and its fallback leaves it at the viewport's edge, away from a button that is not
+  (MEASURED 2026-12-05: 100 px apart at 1280 wide, inset, in all three engines). The look is the one the owner
+  approved on the mock of PRD-T17 (#452): one dialog look for the table, and compact buttons beside a label that takes
+  the free width, which keep the 24 by 24 target of WCAG 2.5.8 (A11Y-39).
+- Layer: real browser (Chromium, Firefox, WebKit).
+- Traces: PRD-B10, PRD-T17, PRD-A1.
+
 **COL-02** The column chooser MUST hold one checkbox per given column, named by its label, in the columns' order,
 checked exactly while the column is shown.
 - Example: `hidden: ['code']`: the dialog holds the checkboxes "Name" (checked), "Code" (not checked) and "Date"
@@ -4318,8 +4353,12 @@ the test runner's mouse in Chromium, Firefox and WebKit; a touch drag is stated 
 section 12, with each column's grip found as the Conventions say.
 
 **COL-13** While `oncolumnstate` is given, the header cell of each column that is not `sticky` MUST hold a grip that
-is at least 24 by 24 CSS px, not in the Tab order, hidden from assistive technology, and drawn in forced colours.
-- Examples (the test runs every row):
+is at least 24 by 24 CSS px, not in the Tab order, hidden from assistive technology, and drawn in forced colours. Its
+mark MUST be muted, at a contrast of at least 3 against the header, except while the pointer is over its header cell
+(on a device that can hover), while the grip has focus and while it holds a drag.
+- Examples (the test runs every row; "muted" means the grip's `color`, which paints its mark, is the control border:
+  `color-mix(in srgb, CanvasText 55%, Canvas)` computed on a reference element as THEME-52 computes a system colour,
+  or `--sdt-control-border` where it is set; "full" means the grip's `color` equals its header cell's):
 
   | Case | Check |
   |---|---|
@@ -4327,14 +4366,21 @@ is at least 24 by 24 CSS px, not in the Tab order, hidden from assistive technol
   | Tab from the element before the table through the header row | never lands on a grip |
   | `oncolumnstate` not given | no header cell holds a grip |
   | forced colours | in every engine, Name's grip's mark is a border and the grip shows no background image, which forced colours would drop; under the bundled Chromium's forced-colours emulation (`forcedColors: 'active'`) Name's grip is drawn, as A11Y-11 defines it |
+  | the pointer outside the table, in the light and the dark `color-scheme` | Name's grip is muted; its contrast against the header's background (the first opaque `background-color` from the header cell up, `Canvas` where none is) is at least 3 |
+  | the pointer over Name's label | Name's grip is full, Code's muted |
+  | Name's grip focused through `focus()`, the pointer outside the table | Name's grip is full |
+  | a drag of Name's grip moved over Date's header cell | Name's grip is full |
+  | `--sdt-control-border` set on the root element, the pointer outside the table | Name's grip's `color` is the token's value |
 
 - Reason: a pointer target of 24 by 24 meets WCAG 2.5.8; the chooser's buttons are the keyboard and screen-reader way
   (COL-08), so the grip adds no stop and no name (PRD-B11 (b)). With no `oncolumnstate` there is nothing to emit, so a
   grip would do nothing (as the button "Columns", COL-24). A grip drawn by a background alone would vanish for users of
-  high-contrast modes (PRD-A8).
+  high-contrast modes (PRD-A8). Muted, the grip recedes behind the label until it is in use, as the owner approved on
+  the mock of PRD-T17 (#452); its mark is the grip's border, so it takes the controls' border colour, which keeps 3:1
+  (WCAG 1.4.11, section 4.3) and so needs no exception. A device that cannot hover shows the grip muted.
 - Layer: real browser (Chromium, Firefox, WebKit). The rendered forced-colours check runs in the bundled Chromium only
   (A11Y-11's stated limits); headed branded Chrome and Edge leave the paint unchanged under emulation (record 012).
-- Traces: PRD-B11, PRD-A1.
+- Traces: PRD-B11, PRD-A1, PRD-T17.
 
 **COL-14** A drag of a column's grip, released over another column that is neither `sticky` nor the box column (its
 header cell or any of its cells), MUST emit
@@ -6285,6 +6331,7 @@ default, `true`.
 | COL-26 | PRD-B10, PRD-A1 |
 | COL-27 | PRD-B10, PRD-A1 |
 | COL-28 | PRD-B19, PRD-B10 |
+| COL-40 | PRD-B10, PRD-T17, PRD-A1 |
 | COL-02 | PRD-B10 |
 | COL-05 | PRD-B10, PRD-B2 |
 | COL-06 | PRD-B10, PRD-B2 |
@@ -6308,7 +6355,7 @@ default, `true`.
 | COL-12 | PRD-A4, PRD-B11 |
 | COL-30 | PRD-I1, PRD-I2, PRD-B11 |
 | COL-38 | PRD-B8, PRD-B11 |
-| COL-13 | PRD-B11, PRD-A1 |
+| COL-13 | PRD-B11, PRD-A1, PRD-T17 |
 | COL-14 | PRD-B11, PRD-B2 |
 | COL-20 | PRD-B11 |
 | COL-15 | PRD-B11 |
@@ -6415,7 +6462,7 @@ default, `true`.
 | THEME-49 | PRD-K3 |
 | THEME-50 | PRD-T11, PRD-K3 |
 | THEME-51 | PRD-T11 |
-| THEME-52 | PRD-T11 |
+| THEME-52 | PRD-T11, PRD-T17 |
 | THEME-38 | PRD-B16, PRD-T5, PRD-T6, PRD-T13 |
 | THEME-61 | PRD-B16, PRD-T6 |
 | A11Y-46 | PRD-A9, PRD-A10 |
@@ -6446,7 +6493,7 @@ state in their own statements.
 | PRD-B5 | SORT-09, SORT-13, SORT-05, SORT-06, SORT-07, SORT-08, A11Y-35, SORT-28 | in full |
 | PRD-B6 | FILT-01, FILT-27, FILT-28, FILT-13, FILT-14, FILT-03, FILT-15, FILT-16, FILT-05, FILT-29, FILT-37, FILT-02, FILT-34, FILT-69, FILT-11, FILT-12, FILT-06, FILT-19, FILT-07, FILT-20, FILT-21, FILT-63, FILT-35, FILT-36, FILT-32, FILT-41, FILT-42, FILT-43, FILT-44, FILT-48, FILT-49, FILT-57, FILT-58, FILT-59, FILT-60 | in full |
 | PRD-B7 | FILT-17, FILT-04, FILT-29, FILT-02, FILT-11, FILT-12, FILT-06, FILT-19, FILT-07, FILT-20, FILT-21, FILT-63, FILT-36, FILT-22, FILT-32, FILT-52, FILT-53, FILT-47, FILT-18, FILT-61, FILT-62 | in full for the columns so far |
-| PRD-B10 | COL-01, COL-24, COL-02, COL-05, COL-06, COL-03, COL-04, SORT-07, SORT-26, FILT-23, FILT-51, COL-25, COL-29, COL-26, COL-27, COL-28, SORT-27 | in full |
+| PRD-B10 | COL-01, COL-24, COL-02, COL-05, COL-06, COL-03, COL-04, SORT-07, SORT-26, FILT-23, FILT-51, COL-25, COL-29, COL-26, COL-27, COL-28, COL-40, SORT-27 | in full |
 | PRD-B11 | COL-09, COL-08, COL-10, COL-11, COL-12, COL-30, COL-38, COL-25, COL-13, COL-14, COL-15, COL-16, COL-17, COL-18, COL-19, COL-39, COL-20, SEL-09, STK-07, CHILD-08 | in full |
 | PRD-B12 | COL-21, COL-22, COL-31, COL-32, COL-33, COL-34, COL-35, COL-36, COL-25, COL-37, SEL-12, CHILD-12 | in full |
 | PRD-A6 | COL-33, A11Y-39, THEME-22 | in full |
@@ -6470,7 +6517,7 @@ state in their own statements.
 | PRD-B22 | STATE-09, STATE-10, STATE-11, STATE-12, STATE-13, STATE-14, STATE-15, STATE-29, STATE-16, STATE-26, FOOT-05, A11Y-25, A11Y-20, A11Y-32 | in part: not under the sticky header arrives with the later sticky branch; colours from tokens: THEME-01, which reaches every colour of the stylesheet; hydration of a server-rendered loading or busy table: CON-17 of `spec/package.md` |
 | PRD-B23 | STATE-11, STATE-15, STATE-16, STATE-17, STATE-18, STATE-19, STATE-26, A11Y-25, A11Y-27, A11Y-28, A11Y-31 | in full |
 | PRD-B24 | STATE-18, STATE-19, STATE-20, STATE-21, STATE-22, STATE-23, STATE-24, STATE-25, STATE-26, STATE-28, A11Y-21, A11Y-23, A11Y-25, A11Y-26, A11Y-29, A11Y-30, A11Y-32 | in full |
-| PRD-A1 | A11Y-06, A11Y-07, A11Y-16, A11Y-18, THEME-03, THEME-06, SORT-09, SORT-13, SORT-18, SORT-19, SORT-20, SORT-21, SORT-22, PAGE-09, PAGE-11, PAGE-04, PAGE-24, PAGE-28, PAGE-29, PAGE-30, PAGE-34, PAGE-35, A11Y-25, THEME-15, FILT-13, FILT-15, FILT-02, FILT-34, FILT-69, FILT-11, FILT-12, FILT-07, FILT-20, FILT-21, FILT-63, FILT-08, FILT-48, COL-26, COL-27, COL-08, COL-10, COL-13, COL-21, COL-32, SEL-01, SEL-06, CHILD-01, A11Y-43, A11Y-44, A11Y-39, A11Y-40, A11Y-41, A11Y-42, A11Y-45, A11Y-49, I18N-02, THEME-43, THEME-44, STK-08, FILT-56, FILT-64 | in part: "with none" (no tokens) is THEME-03, THEME-06, SORT-21, SORT-22, PAGE-34 and PAGE-35; "with the example tokens" is THEME-17 and THEME-33, the browser check a later theming branch's; target size is A11Y-39; the remaining criteria of PRD section 4.3 arrive with the controls they concern |
+| PRD-A1 | A11Y-06, A11Y-07, A11Y-16, A11Y-18, THEME-03, THEME-06, SORT-09, SORT-13, SORT-18, SORT-19, SORT-20, SORT-21, SORT-22, PAGE-09, PAGE-11, PAGE-04, PAGE-24, PAGE-28, PAGE-29, PAGE-30, PAGE-34, PAGE-35, A11Y-25, THEME-15, FILT-13, FILT-15, FILT-02, FILT-34, FILT-69, FILT-11, FILT-12, FILT-07, FILT-20, FILT-21, FILT-63, FILT-08, FILT-48, COL-26, COL-27, COL-40, COL-08, COL-10, COL-13, COL-21, COL-32, SEL-01, SEL-06, CHILD-01, A11Y-43, A11Y-44, A11Y-39, A11Y-40, A11Y-41, A11Y-42, A11Y-45, A11Y-49, I18N-02, THEME-43, THEME-44, STK-08, FILT-56, FILT-64 | in part: "with none" (no tokens) is THEME-03, THEME-06, SORT-21, SORT-22, PAGE-34 and PAGE-35; "with the example tokens" is THEME-17 and THEME-33, the browser check a later theming branch's; target size is A11Y-39; the remaining criteria of PRD section 4.3 arrive with the controls they concern |
 | PRD-A2 | A11Y-01, A11Y-13, A11Y-09, A11Y-12, A11Y-08, A11Y-02, A11Y-04, A11Y-03, SORT-06, SORT-08, A11Y-35, STK-09, SORT-28, FILT-56 | in full |
 | PRD-A3 | A11Y-12, A11Y-08, A11Y-10, FOOT-03, RND-14, SORT-11, PAGE-10, PAGE-05, PAGE-21, PAGE-06, PAGE-23, A11Y-17, A11Y-19, PAGE-33, STATE-25, A11Y-23, A11Y-24, A11Y-27, A11Y-28, A11Y-29, A11Y-30, A11Y-31, FILT-24, FILT-31, EXP-04, FILT-45, FILT-50, COL-29, COL-11, PAGE-40, CHILD-07, CHILD-13, CHILD-16, A11Y-37, A11Y-38, A11Y-48, I18N-03 | in part: focus and no-scroll after the intents of later groups, and the place of the sort buttons and "Reset table" in the Tab order, arrive as the later groups' own statements |
 | PRD-A4 | A11Y-05, A11Y-14, A11Y-15, A11Y-22, A11Y-20, A11Y-26, COL-12, COL-18, PAGE-39, CHILD-15 | in full |

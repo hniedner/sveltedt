@@ -325,12 +325,25 @@ test.describe("THEME-51", () => {
         4,
         FILLED_FONT,
       );
-      // A filter button follows its column's label: its start margin is THEME-58's gap, 0.375em of 16 px
+      // A filter button follows its column's label: its start margin is THEME-58's gap, 0.375em of 16 px. It shows its
+      // icon without a border (PRD-T17), the pointer outside the table and nothing focused
+      const filters = page.getByRole("button", { name: /^Filter / });
+      const [hovered, focused] = [filters.first(), filters.last()];
+      await page.mouse.move(0, 0);
       await expectEach(
-        page.getByRole("button", { name: /^Filter / }),
-        { ...button, "margin-left": "6px" },
+        filters,
+        {
+          ...button,
+          "margin-left": "6px",
+          ...sides("border-*-color", [TRANSPARENT]),
+        },
         2,
       );
+      // Its border shows under the pointer and while it has focus
+      await hovered.hover();
+      await focused.focus();
+      await expectEach(hovered, sides("border-*-color", [edge]), 1);
+      await expectEach(focused, sides("border-*-color", [edge]), 1);
       await expectEach(
         page.getByRole("searchbox"),
         control("inline-block", "auto", edge),
@@ -346,6 +359,8 @@ test.describe("THEME-51", () => {
       const token = sides("border-*-color", ["rgb(1, 2, 3)"]);
       await expectEach(toolbar, token, 4, FILLED_FONT);
       await expectEach(page.getByRole("searchbox"), token, 1);
+      await expectEach(hovered, token, 1);
+      await expectEach(focused, token, 1);
     });
     test(`on the ${host.name} host: "Try again" has its values`, async ({
       page,
@@ -428,15 +443,18 @@ test.describe("THEME-51, the fill's own text", () => {
 
 // A system colour as the page computes it: the value of an element the test gives the colour through the CSSOM (the
 // engines and platforms differ, and the site's CSP refuses a style attribute but allows the CSSOM)
-const systemColour = (page: Page, name: string) =>
-  page.evaluate((colour) => {
+const systemColour = (page: Page, name: string) => computed(page, name);
+// The dialogs' shadow (THEME-52), as the page computes it on a reference element, as a system colour
+const shadow = (page: Page) =>
+  page.evaluate(() => {
     const element = document.createElement("div");
-    element.style.color = colour;
+    element.style.boxShadow =
+      "0 4px 16px color-mix(in srgb, CanvasText 18%, transparent)";
     document.body.append(element);
-    const computed = getComputedStyle(element).color;
+    const found = getComputedStyle(element).boxShadow;
     element.remove();
-    return computed;
-  }, name);
+    return found;
+  });
 
 // @spec("THEME-52")
 test.describe("THEME-52", () => {
@@ -464,7 +482,8 @@ test.describe("THEME-52", () => {
           dialog,
           {
             "box-sizing": "border-box",
-            ...sides("padding-*", ["8px"]),
+            ...sides("padding-*", ["12px"]),
+            "box-shadow": await shadow(page),
             ...sides("border-*-width", ["1px"]),
             ...sides("border-*-style", ["solid"]),
             ...sides("border-*-color", [await systemColour(page, EDGE)]),
@@ -507,6 +526,49 @@ test.describe("THEME-52", () => {
           [],
         );
       });
+  // The field fills the dialog's width, its label above it, and the dialog never scrolls sideways
+  for (const width of [320, 1280])
+    test.describe(`at ${String(width)} px wide`, () => {
+      test.use({ viewport: { width, height: 800 } });
+      for (const host of HOSTS)
+        test(`on the ${host.name} host: the text filter's field fills its dialog, under its label`, async ({
+          page,
+        }) => {
+          await page.goto(`/host-${host.page}.html?controls`);
+          await sheetsIn(page, host);
+          await page
+            .getByRole("button", { name: "Filter Id", exact: true })
+            .click();
+          const dialog = page.getByRole("dialog", {
+            name: "Id filter",
+            exact: true,
+          });
+          await expect(dialog.getByRole("searchbox")).toBeVisible();
+          const found = await dialog.evaluate((element) => {
+            const field = element.querySelector("input[type=search]");
+            const label = element.querySelector("label");
+            if (field === null || label === null)
+              throw new Error("could not check: no field or no label");
+            const style = getComputedStyle(element);
+            return {
+              room:
+                element.clientWidth -
+                parseFloat(style.paddingLeft) -
+                parseFloat(style.paddingRight),
+              field: field.getBoundingClientRect(),
+              labelBottom: label.getBoundingClientRect().bottom,
+              scroll: [element.scrollWidth, element.clientWidth],
+            };
+          });
+          expect(Math.abs(found.field.width - found.room)).toBeLessThanOrEqual(
+            0.5,
+          );
+          expect(found.field.top).toBeGreaterThanOrEqual(found.labelBottom);
+          expect(found.scroll[0], "the dialog scrolls sideways").toBe(
+            found.scroll[1],
+          );
+        });
+    });
 });
 
 // @spec("SORT-25")
