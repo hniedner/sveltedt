@@ -6,6 +6,7 @@ The data table. Its props are {@link DataTableProps}.
   import { untrack } from "svelte";
   import { faultLine } from "./faults.js";
   import { defaultMessages, mergeMessages } from "./messages.js";
+  import ColumnChooser from "./parts/ColumnChooser.svelte";
   import HeaderCell from "./parts/HeaderCell.svelte";
   import Search from "./parts/Search.svelte";
   import Toolbar from "./parts/Toolbar.svelte";
@@ -44,6 +45,7 @@ The data table. Its props are {@link DataTableProps}.
     rowClass,
     cellClass,
     columnState,
+    oncolumnstate,
   }: DataTableProps<Row> = $props();
   // The caption text and the hint (SORT-28) are one name: Svelte trims a bare space beside a tag, so it is a value
   const SPACE = " ";
@@ -223,6 +225,14 @@ The data table. Its props are {@link DataTableProps}.
     {onreset}
     {hidden}
   />
+  <!-- The view control after the controls that narrow and reset the rows, before the panels (COL-29); it goes with
+       the alert, which replaces the columns it lists (COL-24) -->
+  {#if oncolumnstate && fault === null}<ColumnChooser
+      {columns}
+      {columnState}
+      {words}
+      {oncolumnstate}
+    />{/if}
   {#if panels !== undefined}{@render panels()}{/if}
   <!-- The status line: the status region, "Cancel" beside it and the progress indicator at its foot. It keeps its room
      from the first load or refetch until unmount (STATE-15, STATE-29; `started` is set in view.svelte.ts). The status
