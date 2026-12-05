@@ -333,3 +333,78 @@ test.describe("VIEW-05, the list page passes striped and hover from its URL", ()
       expect(await variantsOf(page, url)).toEqual(shows);
     });
 });
+
+// Each edge two of the header cells and the cells of r1 to r3 share, as "row.column side" with the wider of the two
+// sides' computed border widths in px and whether that side's colour is visible; the table page's three columns
+async function sharedEdges(page: Page) {
+  return page.getByRole("table").evaluate((table) => {
+    const grid = [...table.querySelectorAll("tr")]
+      .slice(0, 4)
+      .map((tr) => [...tr.children]);
+    const side = (cell: Element, name: string) => {
+      const style = getComputedStyle(cell);
+      return {
+        width: parseFloat(style.getPropertyValue(`border-${name}-width`)),
+        colour: style.getPropertyValue(`border-${name}-color`),
+        style: style.getPropertyValue(`border-${name}-style`),
+      };
+    };
+    const edge = (a: Element, aSide: string, b: Element, bSide: string) => {
+      const sides = [side(a, aSide), side(b, bSide)].filter(
+        (s) => s.style !== "none" && s.style !== "hidden",
+      );
+      const widest = sides.toSorted((x, y) => y.width - x.width)[0];
+      return widest ? { width: widest.width, colour: widest.colour } : null;
+    };
+    const edges: Record<string, { width: number; colour: string } | null> = {};
+    grid.forEach((cells, row) =>
+      cells.forEach((cell, column) => {
+        const right = cells[column + 1];
+        if (right)
+          edges[`${row}.${column} inline-end`] = edge(
+            cell,
+            "right",
+            right,
+            "left",
+          );
+        const below = grid[row + 1]?.[column];
+        if (below)
+          edges[`${row}.${column} block-end`] = edge(
+            cell,
+            "bottom",
+            below,
+            "top",
+          );
+      }),
+    );
+    return edges;
+  });
+}
+
+// @spec("THEME-36")
+test.describe("THEME-36", () => {
+  test("cellBorders: each edge two cells share has a border of at least 1 px in a visible colour", async ({
+    page,
+  }) => {
+    await open(page, "/table.html?cellBorders");
+    const edges = await sharedEdges(page);
+    // Three columns over the header and r1 to r3: 4 rows of 2 inner vertical edges, 3 rows of 3 horizontal ones
+    expect(Object.keys(edges)).toHaveLength(17);
+    for (const [name, found] of Object.entries(edges)) {
+      expect(found, name).not.toBeNull();
+      expect(found?.width, name).toBeGreaterThanOrEqual(1);
+      expect(channels(found?.colour ?? "")[3], name).toBeGreaterThan(0);
+    }
+  });
+  test("without cellBorders: the inner edges between columns have none", async ({
+    page,
+  }) => {
+    await open(page, "/table.html");
+    const edges = await sharedEdges(page);
+    const between = Object.entries(edges).filter(([name]) =>
+      name.endsWith("inline-end"),
+    );
+    expect(between).toHaveLength(8);
+    for (const [name, found] of between) expect(found, name).toBeNull();
+  });
+});
