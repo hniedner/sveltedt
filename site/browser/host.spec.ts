@@ -444,17 +444,20 @@ test.describe("THEME-51, the fill's own text", () => {
 // A system colour as the page computes it: the value of an element the test gives the colour through the CSSOM (the
 // engines and platforms differ, and the site's CSP refuses a style attribute but allows the CSSOM)
 const systemColour = (page: Page, name: string) => computed(page, name);
-// The dialogs' shadow (THEME-52), as the page computes it on a reference element, as a system colour
-const shadow = (page: Page) =>
-  page.evaluate(() => {
+// The dialogs' shadow in the given colour (THEME-52), as the page computes it on a reference element, as a system
+// colour; its fallback colour by default
+const shadow = (
+  page: Page,
+  colour = "color-mix(in srgb, CanvasText 18%, transparent)",
+) =>
+  page.evaluate((value) => {
     const element = document.createElement("div");
-    element.style.boxShadow =
-      "0 4px 16px color-mix(in srgb, CanvasText 18%, transparent)";
+    element.style.boxShadow = `0 4px 16px ${value}`;
     document.body.append(element);
     const found = getComputedStyle(element).boxShadow;
     element.remove();
     return found;
-  });
+  }, colour);
 
 // @spec("THEME-52")
 test.describe("THEME-52", () => {
@@ -508,12 +511,13 @@ test.describe("THEME-52", () => {
           control("inline-block", "auto", await systemColour(page, EDGE)),
           kind.startsWith("text") ? 1 : 0,
         );
-        // The three tokens, set on the root element, paint the dialog
+        // The four tokens, set on the root element, paint the dialog
         await page.evaluate(() => {
           const root = document.documentElement.style;
           root.setProperty("--sdt-dialog-background", "rgb(4, 5, 6)");
           root.setProperty("--sdt-dialog-text", "rgb(7, 8, 9)");
           root.setProperty("--sdt-control-border", "rgb(1, 2, 3)");
+          root.setProperty("--sdt-dialog-shadow", "rgb(10, 11, 12)");
         });
         await expectEach(
           dialog,
@@ -521,6 +525,7 @@ test.describe("THEME-52", () => {
             "background-color": "rgb(4, 5, 6)",
             color: "rgb(7, 8, 9)",
             ...sides("border-*-color", ["rgb(1, 2, 3)"]),
+            "box-shadow": await shadow(page, "rgb(10, 11, 12)"),
           },
           1,
           [],

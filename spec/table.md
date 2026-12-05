@@ -1607,11 +1607,11 @@ each property listed for them below, the computed value that the literal table o
 
   | Element | Properties |
   |---|---|
-  | the open dialog | `box-sizing`, `padding-*` (0.75em), `border-*-width`, `border-*-style`, `border-*-radius`, `border-*-color` (the control border's fallback), `background-color` (`Canvas`), `color` (`CanvasText`), `box-shadow` (`0 4px 16px color-mix(in srgb, CanvasText 18%, transparent)`) |
+  | the open dialog | `box-sizing`, `padding-*` (0.75em), `border-*-width`, `border-*-style`, `border-*-radius`, `border-*-color` (the control border's fallback), `background-color` (`Canvas`), `color` (`CanvasText`), `box-shadow` (`0 4px 16px`, coloured `color-mix(in srgb, CanvasText 18%, transparent)`, the fallback of `--sdt-dialog-shadow`) |
   | each option label | `display` (`flex`), `align-items`, `min-height` (24px) |
   | the text filter's field | THEME-51's values for the search field |
   | the text filter's field and its label, at viewports 320 and 1280 px wide | the field's border-box width is the dialog's `clientWidth` less its inline padding (within 0.5 px), its top at or below the label's bottom; the dialog's `scrollWidth` equals its `clientWidth` |
-  | the open dialog, with `--sdt-dialog-background`, `--sdt-dialog-text` and `--sdt-control-border` set on the root element | `background-color`, `color` and `border-*-color` are the tokens' values |
+  | the open dialog, with `--sdt-dialog-background`, `--sdt-dialog-text`, `--sdt-control-border` and `--sdt-dialog-shadow` set on the root element | `background-color`, `color`, `border-*-color` and the colour of `box-shadow` are the tokens' values |
 
   A system colour's expected value is the computed value of an element the test gives that colour through the CSSOM
   on the same page: the engines and platforms differ (`GrayText` MEASURED 2026-12-03 on macOS: rgb(128, 128, 128)
