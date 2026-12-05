@@ -444,8 +444,9 @@ The table's caption, which names it.
 
 > `optional` **cellBorders?**: `boolean` \| `null`
 
-Every header and body cell has a border, in `--sdt-border`, on each side it shares with another cell; default
-false. Null or undefined is the default; any value but a boolean shows the invalid-input alert.
+A border in `--sdt-border` between the columns of the header and body cells, so that with the row dividers and
+the header's rule each side two cells share has one; default false. Null or undefined is the default; any value
+but a boolean shows the invalid-input alert.
 
 ##### cellClass?
 
