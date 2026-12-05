@@ -587,6 +587,12 @@ const SUP10: [label: string, found: boolean][] = [
   ["a postinstall script in consumer/package.json", true],
   ["the consumer's packageManager pnpm@9.15.9", true],
   ["a packages entry with a glob in the consumer's settings", true],
+  [
+    "windows/pnpm-workspace.yaml allowing no package, an unlisted package with a script failing the install, and an optional dependency removed by an override",
+    false,
+  ],
+  ["every package allowed in windows/pnpm-workspace.yaml", true],
+  ["a postinstall script in windows/package.json", true],
 ];
 test("SUP-10: the row table holds the statement's rows and results", () => {
   assert.deepEqual(
@@ -785,6 +791,9 @@ const SUP09: [label: string, found: boolean][] = [
   ["the /consumer entry without cooldown", true],
   ["the /consumer entry without a group for version updates", true],
   ["the /consumer entry with an ignore entry dependency-name: svelte", false],
+  ["an npm entry for directory /windows, cooldown and group as above", false],
+  ["no npm entry covering /windows", true],
+  ["the /windows entry with an ignore entry dependency-name: svelte", true],
 ];
 test("SUP-09: the row table holds the statement's rows and results", () => {
   assert.deepEqual(
@@ -1060,6 +1069,46 @@ test("SUP-09 applies when consumer/package.json or consumer/pnpm-workspace.yaml 
       [`SUP-09 ${DEPENDABOT}`],
       file,
     );
+});
+
+const WINDOWS_MANIFEST = "windows/package.json";
+const WINDOWS_SETTINGS = "windows/pnpm-workspace.yaml";
+test("SUP-09 applies to /windows when windows/package.json or windows/pnpm-workspace.yaml is tracked, each folder on its own", () => {
+  assert.deepEqual(findings(BASE, "SUP-09"), []);
+  for (const file of [WINDOWS_MANIFEST, WINDOWS_SETTINGS]) {
+    const tracked = withFile(
+      file,
+      file === WINDOWS_MANIFEST
+        ? JSON.stringify({ packageManager: "pnpm@12.19.0" })
+        : CLEAN_SETTINGS,
+    );
+    assert.deepEqual(
+      findings(tracked, "SUP-09").map((f) => f.message),
+      ["no npm entry covers /windows"],
+      file,
+    );
+    // a /windows entry does not stand in for /consumer
+    tracked.set(DEPENDABOT, dependabot([npm("/"), gha("/"), npm("/windows")]));
+    assert.deepEqual(
+      findings(tracked, "SUP-09").map((f) => f.message),
+      ["no npm entry covers /consumer"],
+      file,
+    );
+  }
+});
+test("SUP-10 judges windows/ as it judges consumer/: under SUP-10, on the windows/ file, only when tracked", () => {
+  assert.deepEqual(where(BASE, "SUP-10"), []);
+  const windows = new Map(BASE)
+    .set(WINDOWS_MANIFEST, JSON.stringify({ packageManager: "pnpm@12.19.0" }))
+    .set(WINDOWS_SETTINGS, `${CLEAN_SETTINGS}dangerouslyAllowAllBuilds: true\n`)
+    .set(
+      DEPENDABOT,
+      dependabot([npm("/"), gha("/"), npm("/consumer"), npm("/windows")]),
+    );
+  assert.deepEqual(where(windows, "SUP-10"), [`SUP-10 ${WINDOWS_SETTINGS}`]);
+  assert.deepEqual(findings(windows, "SUP-06"), []);
+  windows.delete(WINDOWS_SETTINGS);
+  assert.deepEqual(unreadableFiles(windows), [WINDOWS_SETTINGS]);
 });
 
 test("unreadable: a YAML directive makes a file could not check (a %YAML 1.1 reads yes as true)", () => {

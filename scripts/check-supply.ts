@@ -19,9 +19,9 @@
 // `dependency-review`: its workflow's trigger, its own and its review step's `if`, `continue-on-error`, `needs` and
 // `env`, and the step's inputs against an allow-list; the values of `allow-licenses` and `allow-ghsas` are the reviewed
 // exceptions of decision 001 and are not judged here, and the action's pin is SUP-01's. SUP-06 and SUP-10 read the
-// package manager's settings (`pnpm-workspace.yaml` at the root and in `consumer/`, could not check when missing or
-// unreadable) and the manifests in supply-config.ts; SUP-07 and SUP-09 read `.github/dependabot.yml` (could not check
-// when missing, unreadable, or without `version: 2` and an `updates` list) in supply-dependabot.ts.
+// package manager's settings (`pnpm-workspace.yaml` at the root, in `consumer/` and in `windows/`, could not check
+// when missing or unreadable) and the manifests in supply-config.ts; SUP-07 and SUP-09 read `.github/dependabot.yml`
+// (could not check when missing, unreadable, or without `version: 2` and an `updates` list) in supply-dependabot.ts.
 //   node scripts/check-supply.ts [--root <dir>]
 // Exit codes (docs/engineering/gates.md, G1): 0 pass, 1 finding, 2 usage or crash, 3 could not check.
 import { spawnSync } from "node:child_process";
@@ -754,16 +754,19 @@ function configFindings(
     findings.push(
       tagged("SUP-07", DEPENDABOT_YAML)("a second configuration, not read"),
     );
-  const consumer =
-    files.has("consumer/package.json") || files.has(`consumer/${SETTINGS}`);
+  // SUP-09's folders: each project of its own whose manifest or settings are tracked
+  const projects = PROJECTS.filter(
+    ([, dir]) =>
+      dir && (files.has(`${dir}package.json`) || files.has(dir + SETTINGS)),
+  ).map(([, dir]) => `/${dir.slice(0, -1)}`);
   const judged =
-    "why" in config ? config.why : dependabotProblems(config.doc, consumer);
+    "why" in config ? config.why : dependabotProblems(config.doc, projects);
   if (typeof judged === "string") unreadable.push(`${DEPENDABOT}: ${judged}`);
   else {
     read++;
     findings.push(...judged.map(([id, m]) => tagged(id, DEPENDABOT)(m)));
   }
-  // the root's settings, and the consumer's when its manifest or settings are tracked
+  // the root's settings, and each other project's when its manifest or settings are tracked
   for (const [id, dir] of PROJECTS) {
     const name = dir + SETTINGS;
     if (dir && !files.has(`${dir}package.json`) && !files.has(name)) continue;

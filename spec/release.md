@@ -417,8 +417,9 @@ cooldown whose every day field is at least 1, and grouped version updates.
 - Layer: static check.
 - Traces: PRD-S5.
 
-**SUP-09** The Dependabot configuration MUST cover npm for the consumer project's folder `/consumer`, with a cooldown
-whose every day field is at least 1, and grouped version updates.
+**SUP-09** The Dependabot configuration MUST cover npm for the folder of each project with settings of its own, the
+consumer project's `/consumer` and the Windows tests' `/windows`, with a cooldown whose every day field is at least 1,
+and grouped version updates.
 - Examples (the scan reads `.github/dependabot.yml`; the test runs every row as a canary; cooldown and group are judged
   as in SUP-07):
 
@@ -430,20 +431,26 @@ whose every day field is at least 1, and grouped version updates.
   | the `/consumer` entry without `cooldown` | finding |
   | the `/consumer` entry without a group for version updates | finding |
   | the `/consumer` entry with an `ignore` entry `dependency-name: svelte` | passes (CON-16 holds Svelte at the peer floor; a Svelte alert there is fixed by raising the floor) |
+  | an `npm` entry for directory `/windows`, cooldown and group as above | passes |
+  | no `npm` entry covering `/windows` | finding |
+  | the `/windows` entry with an `ignore` entry `dependency-name: svelte` | finding (the ignore is reviewed for `/consumer` only) |
 
-  The statement applies when the repository tracks `consumer/package.json` or `consumer/pnpm-workspace.yaml`, as
-  SUP-10; with neither, it does not apply. Break that turns it red: the `/consumer` entry removed from the
-  configuration.
-- Reason: the consumer project has its own manifest and lockfile (CON-01 of `spec/package.md`), which the root's
-  entry does not cover; its framework and build tools need the same delayed, grouped updates as the root's.
+  For each folder the statement applies when the repository tracks its `package.json` or `pnpm-workspace.yaml`, as
+  SUP-10; with neither, it does not apply to that folder. Break that turns it red: the `/consumer` entry removed from
+  the configuration.
+- Reason: the consumer project (CON-01 of `spec/package.md`) and the Windows tests (PRD-A5) each have their own
+  manifest and lockfile, which the root's entry does not cover; their dependencies need the same delayed, grouped
+  updates as the root's.
 - Layer: static check.
 - Traces: PRD-S5.
 
-**SUP-10** The consumer project's own package-manager settings MUST let no dependency install script run, except for
-the packages of the reviewed allow-list.
-- Examples (the scan reads `consumer/pnpm-workspace.yaml`, the consumer's own settings file, which the root's settings
-  do not reach because the consumer is not a member of the root's workspace (it is a workspace of its own, with the
-  members `consumer/plain/` and `consumer/bootstrap/`); each row is judged as in SUP-06; the test runs every row as a canary):
+**SUP-10** The own package-manager settings of each project with settings of its own, the consumer project
+(`consumer/`) and the Windows tests (`windows/`), MUST let no dependency install script run, except for the packages
+of the reviewed allow-list.
+- Examples (the scan reads each folder's `pnpm-workspace.yaml`, which the root's settings do not reach because the
+  folder is not a member of the root's workspace (the consumer is a workspace of its own, with the members
+  `consumer/plain/` and `consumer/bootstrap/`; the Windows tests have no members); each row is judged as in SUP-06;
+  the test runs every row as a canary):
 
   | `consumer/pnpm-workspace.yaml` | Result |
   |---|---|
@@ -455,17 +462,19 @@ the packages of the reviewed allow-list.
   | the consumer's `packageManager` `pnpm@9.15.9` | finding |
   | a `packages` entry with a glob in the consumer's settings | finding |
   | the file missing | could not check |
+  | `windows/pnpm-workspace.yaml` allowing no package, an unlisted package with a script failing the install, and an optional dependency removed by an override | passes |
+  | every package allowed in `windows/pnpm-workspace.yaml` | finding |
+  | a `postinstall` script in `windows/package.json` | finding |
 
-  The statement applies when the repository tracks `consumer/package.json` or `consumer/pnpm-workspace.yaml`; with
-  neither, it does not apply. The
-  consumer's manifest and its `packages` entries are judged as the root's in SUP-06 (an exact pnpm 12, no install
-  hook).
+  For each folder the statement applies when the repository tracks its `package.json` or `pnpm-workspace.yaml`; with
+  neither, it does not apply to that folder. Each folder's manifest and its `packages` entries are judged as the
+  root's in SUP-06 (an exact pnpm 12, no install hook).
 
   Break that turns it red: `esbuild: true` with no reason in the consumer's settings.
 - Reason: with settings like the root's (no build allowed, unlisted builds failing) the consumer's install refuses
   `esbuild`'s script until `esbuild` is refused by name (MEASURED in this project's probe), and settings that allow
   every script would run code nobody reviewed before any test; SUP-06 states the rule for the repository's own settings,
-  this statement for the consumer's file.
+  this statement for the files of the projects with settings of their own.
 - Layer: static check.
 - Traces: PRD-S5.
 
