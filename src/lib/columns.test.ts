@@ -244,6 +244,8 @@ describe("SORT-08", () => {
 // Code's header is gone: the set-up of the statements that hold once hiding works
 const codeHidden = (): void =>
   expect(screen.queryByRole("columnheader", { name: "Code" })).toBeNull();
+const header = (label: string): HTMLElement =>
+  screen.getByRole("columnheader", { name: label });
 
 // @spec("COL-04")
 describe("COL-04", () => {
@@ -268,5 +270,26 @@ describe("COL-04", () => {
       screen.getByText("Sort: Code (hidden column) ascending"),
     ).toBeTruthy();
     expect(badgeWords()).toEqual(["Code (hidden column): contains “x1”"]);
+  });
+});
+
+// @spec("SORT-07")
+describe("SORT-07", () => {
+  it("Name's rank counts the hidden Code", () => {
+    mount({
+      sort: [
+        { id: "code", direction: "asc" },
+        { id: "name", direction: "asc" },
+      ],
+      columnState: { hidden: ["code"] },
+    });
+    codeHidden();
+    expect(within(header("Name")).getByText("2")).toBeTruthy();
+    expect(
+      screen.getByRole("button", {
+        name: "Name",
+        description: /^sorted ascending, priority 2/,
+      }),
+    ).toBeTruthy();
   });
 });
