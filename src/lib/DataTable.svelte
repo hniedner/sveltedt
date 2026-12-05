@@ -202,9 +202,8 @@ The data table. Its props are {@link DataTableProps}.
     },
     move(x: number, y: number): void {
       last = { x, y };
-      if (drag === null) return;
-      const target = columnAt(x, y);
-      drag.over = target === drag.id ? null : target;
+      // Over the dragged column itself, its own mark shows and no landing mark (markOf)
+      if (drag !== null) drag.over = columnAt(x, y);
     },
     drop(id: string, x: number, y: number): void {
       drag = null;
