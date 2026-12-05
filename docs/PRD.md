@@ -280,9 +280,10 @@ criteria after the badges (section 5.2).
 
 #### PRD-B9
 
-A separate pager: offset-based, at most seven numbered places, page sizes from the consumer. Its rows-per-page select
-can also be placed on its own, as DataTables places its length menu at the start of the line above the table
-(PRD-T17). For totals 0, 1, limit,
+A separate pager: offset-based, at most seven numbered places, page sizes from the consumer. Its rows-per-page select is
+also a part of its own, apart from the page buttons; the docs and the test site place it at the start of the line above
+the table, where DataTables' zero-configuration example shows its length menu (seen 2026-12-05), and the pager's own
+line then holds the information and the page buttons (PRD-T17). The spec names the part. For totals 0, 1, limit,
 limit + 1 and 2^53 - 1 it shows no NaN and never "Page 0"; a total or offset that is not a safe non-negative integer
 renders an alert instead.
 
@@ -756,7 +757,7 @@ names MP as not yet done for that reader. Rule 4.0 applies to every row.
 | 1.3.2 Meaningful sequence | DOM order is visual order, right-to-left included | CT, BT (rtl view) |
 | 1.3.3 Sensory characteristics | No default word relies on shape or position | manual review of the default-word list, in the release record |
 | 1.4.1 Use of colour | Sort, selection, current page and errors carry text or attributes too | CT |
-| 1.4.3 Contrast (minimum) | Example tokens light and dark; the no-token fallback (cell background equals the surface); text on stripe, hover, selected-over-stripe and the sorted-column surface | AX in both variant views, W5 and W6 |
+| 1.4.3 Contrast (minimum) | Example tokens light and dark; the no-token fallbacks (text on the surface and on the mixed stripe, hover and sorted-column colours); text on stripe, hover, selected-over-stripe and the sorted-column surface | AX in both variant views, W5 and W6 |
 | 1.4.4 Resize text | 200 % zoom | BT (zoom view) |
 | 1.4.10 Reflow | Toolbar, badges, dialogs, pager, the still-loading text with Cancel at 320 CSS px; table exempt; also compact with all variants | BT (320 view, both variant views) |
 | 1.4.11 Non-text contrast | 3:1 for indicators, borders, separators, marks, the progress indicator; also the ring, box borders and marks on stripe, hover, selected-over-stripe and the sorted-column surface; cell borders not claimed | unit (token pairs), BT (computed colours, both variant views) |
@@ -780,25 +781,25 @@ names MP as not yet done for that reader. Rule 4.0 applies to every row.
 | Forced colours (A8; not a WCAG criterion) | Indicators and states visible; stripes, hover and the sorted-column surface may vanish, carrying no information | Chromium: BT with Playwright's `forcedColors` emulation in Playwright's bundled headless Chromium, which paints forced colours (MEASURED, #441), in both variant views. Firefox, Chrome and Edge: the A8 job under a real Windows contrast theme (#447); Playwright's emulation does not paint forced colours in headed Chrome and Edge, and paints stand-in colours in Playwright's Firefox (decision 012, MEASURED). WebKit: no rendered proof; macOS has no forced-colours setting (INFERRED), stated as a limit in PRD-D3. |
 
 **Mechanisms that work under the strict policy.** Playwright has no zoom emulation (READ, Playwright emulation docs).
-*Zoom view:* 200 % zoom of a 1280 x 800 window is emulated as a 640 x 400 CSS px viewport at device scale factor 2;
-the *320 view* is 320 x 256 CSS px at factor 4 (400 % of a 1280 x 1024 window, the size WCAG's reflow criterion names). *Spacing view:* a URL parameter makes the site link a
-same-origin stylesheet with the WCAG text-spacing values (allowed by `style-src 'self'`), so the policy listener stays
-on and no policy bypass is used. The spacing stylesheet sets the values with `!important` (as the WCAG text-spacing
-bookmarklet does, INFERRED; fetched before the spec states it), and the test first asserts that a body cell's computed
-`line-height` and `letter-spacing` equal the spacing values, so an unlayered class rule of ours cannot make the check
-pass without checking. *Variant views:* the browser views run on pages W5 and W6 twice: density normal with the
-default variants (`striped` and `hover` on, the others off), and the `compact` view (PRD-W7) with `striped`,
-`hover`, `cellBorders` and `orderColumn` on, for each
-variant that ships (PRD-T5, PRD-T6 and PRD-T9 are should), in a desktop context without touch, since hover is painted
-only where the device can hover (PRD-T6). Named pointer steps in the second view: hover over a striped row, a plain row,
-a selected row and a sticky cell; one row both focused and hovered. Checking every pair this way replaces running every
-combination of variants (INFERRED). Contrast pairs added for 1.4.3 and 1.4.11: text, the focus ring, box borders and
-marks on stripe, hover, selected over stripe and the sorted-column surface. Cell borders are not claimed under 1.4.11:
-Understanding 1.4.11 asks contrast of graphics required for understanding, not of those for aesthetic purposes, and says
-nothing of table borders (FETCHED https://www.w3.org/WAI/WCAG22/Understanding/non-text-contrast.html, 2026-11-18); the
-default has no cell borders and a column separator (A12) never relies on one. With no tokens the stripe, hover and
-sorted-column fallbacks are mixes of the text and surface system colours (PRD-T1), so the no-token view checks text and
-marks on odd, even, hovered and sorted cells as it checks them with the example tokens. *Clipping and overlap
+*Zoom view:* 200 % zoom of a 1280 x 800 window is emulated as a 640 x 400 CSS px viewport at device scale factor 2; the
+*320 view* is 320 x 256 CSS px at factor 4 (400 % of a 1280 x 1024 window, the size WCAG's reflow criterion names).
+*Spacing view:* a URL parameter makes the site link a same-origin stylesheet with the WCAG text-spacing values (allowed
+by `style-src 'self'`), so the policy listener stays on and no policy bypass is used. The spacing stylesheet sets the
+values with `!important` (as the WCAG text-spacing bookmarklet does, INFERRED; fetched before the spec states it), and
+the test first asserts that a body cell's computed `line-height` and `letter-spacing` equal the spacing values, so an
+unlayered class rule of ours cannot make the check pass without checking. *Variant views:* the browser views run on
+pages W5 and W6 twice: density normal with the default variants (`striped` and `hover` on, the others off), and the
+`compact` view (PRD-W7) with `striped`, `hover`, `cellBorders` and `orderColumn` on, for each variant that ships (PRD-T5
+and PRD-T9 are should), in a desktop context without touch, since hover is painted only where the device can hover
+(PRD-T6). Named pointer steps in the second view: hover over a striped row, a plain row, a selected row and a sticky
+cell; one row both focused and hovered. Checking every pair this way replaces running every combination of variants
+(INFERRED). Contrast pairs added for 1.4.3 and 1.4.11: text, the focus ring, box borders and marks on stripe, hover,
+selected over stripe and the sorted-column surface. Cell borders are not claimed under 1.4.11: Understanding 1.4.11 asks
+contrast of graphics required for understanding, not of those for aesthetic purposes, and says nothing of table borders
+(FETCHED https://www.w3.org/WAI/WCAG22/Understanding/non-text-contrast.html, 2026-11-18); the default has no cell
+borders and a column separator (A12) never relies on one. With no tokens the stripe, hover and sorted-column fallbacks
+are mixes of the text and surface system colours (PRD-T1), so the no-token view runs in both variant views and checks
+text and marks on odd, even, hovered and sorted cells as it checks them with the example tokens. *Clipping and overlap
 algorithm:* (a) for every text-holding element and control in the component except the scroll region itself (a wide
 table overflows it by design), where computed overflow is not `visible`, `scrollWidth <= clientWidth + 1` and
 `scrollHeight <= clientHeight + 1`; (b) for every header and body cell, the bounding box of a text range over its
@@ -958,10 +959,10 @@ PRD-T12 is not used: the optional precompiled stylesheet of an earlier draft is 
 #### PRD-T1
 
 Every colour value in any declaration, gradients and shorthands included, reads a prefixed custom property (`--sdt-*`)
-with a fallback that is a CSS system colour or a `color-mix()` of system colours and `transparent`, except the keywords
-`inherit`, `currentColor` and `transparent`, a zero-width border, and declarations inside `@media (forced-colors:
-active)`, which use system colours directly (PRD-A8); a static scan by value with a canary file checks it, and the
-canary includes a gradient.
+with a fallback that is a CSS system colour, or a `color-mix()` whose operands are each a system colour or `transparent`
+(the scan checks each operand), except the keywords `inherit`, `currentColor` and `transparent`, a zero-width border,
+and declarations inside `@media (forced-colors: active)`, which use system colours directly (PRD-A8); a static scan by
+value with a canary file checks it, and the canary includes a gradient.
 
 - **Reason:** Prefixed names cannot collide with an application's tokens; custom properties are the stable theming
   surface (AG Grid keeps only these stable, FETCHED 2026-11-18). A probe of 2026-11-18 on the seed table (PRD-T3), in
@@ -1022,8 +1023,9 @@ sort and focus keep their own non-colour marks (PRD-A8).
 - **Reason:** DataTables' `stripe`, `hover`, `cell-border` (FETCHED 2026-11-18, the DataTables 3.1.5 styling classes).
   `striped` and `hover` are on by default because DataTables' examples use its `display` class, the look the owner
   approved on 2026-12-05 (PRD-T17); `cellBorders` stays off, as in DataTables. Spec STATE-03 puts the empty text in a
-  body row, so the stripe must not count it.
-- **Priority:** should
+  body row, so the stripe must not count it. It was a should until PRD-T17's default look needed `striped` and
+  `hover`; `cellBorders`, stylesheet only, ships with them.
+- **Priority:** must
 
 #### PRD-T7
 
@@ -1147,19 +1149,21 @@ DataTables' default stylesheet and its zero-configuration example:
   header and below the last row;
 - the header reads as a header: bold labels, a lower rule with more contrast than a row divider, and space between a
   label, its sort mark, its filter button and its grip;
-- the sort mark is DataTables' pair of stacked triangles, right after the label: muted while the column is not sorted,
-  the triangle of the direction full while it is; in an order of more than one column, the direction's triangle alone
-  with the column's rank below the upward one or above the downward one;
+- the sort mark is DataTables' pair of stacked triangles, right after the label. A column that is not sorted shows both,
+  muted (3:1 against the surface, section 4.3). In an order of one column, the sorted column shows both, its
+  direction's triangle full and the other muted, and no rank. In an order of more than one column, each sorted column
+  shows only its direction's triangle, full, and its rank (1 for the lead column) in the place of the missing one:
+  below the upward triangle, above the downward one;
 - the filter button shows its icon without a border, which appears under the pointer and on focus;
-- the line above the table holds the rows-per-page select at its start (PRD-B9) and the search field and the table's
-  buttons at its end; the pager's line holds the information at its start and the page buttons at its end; each line
-  wraps at a narrow width instead of overflowing;
+- the line above the table holds the rows-per-page select at its start where the application places it there (PRD-B9)
+  and the search field and the table's buttons at its end; the pager's line holds the information at its start and the
+  page buttons at its end; each line wraps at a narrow width instead of overflowing;
 - the page buttons share one minimum size and have space between them, and only the current page has a border.
 
-Every declaration keeps PRD-T1, PRD-T2 (the floor), PRD-T6 (the variants stay off by default, and one turned on still
-paints its stripe, hover or borders), PRD-T11 (the layout values join its literal table, equal on its three hosts),
-PRD-T16 and PRD-A1. The README's image is taken by `scripts/readme-screenshot.ts` with the example token set (PRD-T4),
-not with a test page's class hooks.
+Every declaration keeps PRD-T1, PRD-T2 (the floor), PRD-T6 (`striped` and `hover` on by default, `cellBorders` off; a
+variant turned on paints its stripe, hover or borders, and one turned off paints none), PRD-T11 (the layout values join
+its literal table, equal on its three hosts), PRD-T16 and PRD-A1. The README's image is taken by
+`scripts/readme-screenshot.ts` with the example token set (PRD-T4), not with a test page's class hooks.
 
 Proof: the spec gives each point a measured value, tested in a real browser in three engines; the owner approved the
 look on a mock on 2026-12-05 and accepts it as a whole at each release preview.
@@ -1332,7 +1336,8 @@ only. Raising the floor is a major release.
   column chooser use (Chrome 114, Firefox 125, Safari 17, FETCHED 2026-11-19, MDN); the owner raised it on 2026-11-19
   from Chrome and Edge 111 and Safari 16.4. The stylesheet's features need less (custom properties, system colours,
   `:focus-visible`, logical properties, sticky table cells, `:where()`, `forced-colors`, `prefers-reduced-motion`: at
-  most about Chrome 89, Firefox 89, Safari 16, FETCHED 2026-11-18; `forced-colors` per browser INFERRED); Svelte 5 needs
+  most about Chrome 89, Firefox 89, Safari 16, FETCHED 2026-11-18; `color-mix()` of PRD-T1: Chrome 111, Firefox 113,
+  Safari 16.2, INFERRED; `forced-colors` per browser INFERRED); Svelte 5 needs
   Chrome 87, Firefox 83, Safari 14 (FETCHED likewise); a Tailwind 4 application needs 111, 128 and 16.4 (FETCHED
   likewise); lowering the floor later is not breaking while raising it is (PRD-K3).
 - **Priority:** must
