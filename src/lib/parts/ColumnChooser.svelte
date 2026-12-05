@@ -1,4 +1,5 @@
 <script lang="ts" generics="Row">
+  import { untrack } from "svelte";
   import { nextColumnState } from "../columns.js";
   import type {
     DataTableColumn,
@@ -14,9 +15,11 @@
     hidden: readonly string[];
     words: Pick<DataTableMessages, "columns" | "moveEarlier" | "moveLater">;
     oncolumnstate: (next: DataTableColumnState) => void;
+    // Emits the move of column `id` one place earlier (-1) or later (1) (COL-08)
+    onmove: (id: string, step: -1 | 1) => void;
   };
 
-  const { columns, columnState, hidden, words, oncolumnstate }: Props =
+  const { columns, columnState, hidden, words, oncolumnstate, onmove }: Props =
     $props();
   // A button's visible words and the label are one name: Svelte trims a bare space beside a tag, so it is a value
   const SPACE = " ";
@@ -40,6 +43,36 @@
     event.currentTarget.checked = isShown(id);
     if (!locked(id)) oncolumnstate(nextColumnState(columnState, hidden, id));
   };
+  // The first entry cannot move earlier, the last cannot move later (COL-10)
+  const atEnd = (index: number, step: -1 | 1) =>
+    index + step < 0 || index + step >= columns.length;
+  // The move button whose move was emitted, until the next columns
+  let pressed: HTMLButtonElement | null = null;
+  // A press focuses the button, also where a click does not (WebKit), so focus stays on it (COL-10); a move is
+  // emitted unless the column is at that end
+  const move = (
+    event: MouseEvent & { currentTarget: HTMLButtonElement },
+    index: number,
+    step: -1 | 1,
+  ) => {
+    event.currentTarget.focus({ preventScroll: true });
+    if (atEnd(index, step)) return;
+    pressed = event.currentTarget;
+    onmove(columns[index].id, step);
+  };
+  // The list moves an entry by taking it out of the document, which drops focus from its button: after the new order
+  // is drawn, focus goes back to the pressed button, the moved column's (COL-11), unless it has gone elsewhere since
+  $effect(() => {
+    void columns;
+    untrack(() => {
+      const lost = [document.body, null, pop.dialog].includes(
+        document.activeElement as HTMLElement | null,
+      );
+      if (pressed?.isConnected && pop.open && lost)
+        pressed.focus({ preventScroll: true });
+      pressed = null;
+    });
+  });
 </script>
 
 <!-- The button "Columns" and the column chooser, a popover dialog named "Columns" that follows it in the document
@@ -72,7 +105,7 @@
   ontoggle={pop.focusFirst}
 >
   {#if pop.open}
-    {#each columns as column (column.id)}
+    {#each columns as column, index (column.id)}
       <div class="sdt-option">
         <label>
           <input
@@ -83,12 +116,22 @@
           />
           {column.label}
         </label>
-        <button class="sdt-button" type="button">
+        <button
+          class="sdt-button"
+          type="button"
+          aria-disabled={atEnd(index, -1) ? "true" : undefined}
+          onclick={(event) => move(event, index, -1)}
+        >
           {words.moveEarlier}{SPACE}<span class="sdt-sr-only">
             {column.label}
           </span>
         </button>
-        <button class="sdt-button" type="button">
+        <button
+          class="sdt-button"
+          type="button"
+          aria-disabled={atEnd(index, 1) ? "true" : undefined}
+          onclick={(event) => move(event, index, 1)}
+        >
           {words.moveLater}{SPACE}<span class="sdt-sr-only">
             {column.label}
           </span>

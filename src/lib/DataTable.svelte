@@ -4,6 +4,7 @@ The data table. Its props are {@link DataTableProps}.
 -->
 <script lang="ts" generics="Row">
   import { untrack } from "svelte";
+  import { columnOrder, movedColumnState } from "./columns.js";
   import { faultLine } from "./faults.js";
   import { defaultMessages, mergeMessages } from "./messages.js";
   import ColumnChooser from "./parts/ColumnChooser.svelte";
@@ -84,7 +85,7 @@ The data table. Its props are {@link DataTableProps}.
   const words = $derived(mergeMessages(defaultMessages, messages));
   // null is no order (SORT-15)
   const order = $derived(sort ?? []);
-  // The ids of the hidden columns and the columns shown, in their order (COL-01); read only while the input is valid.
+  // The ids of the hidden columns (COL-01); read only while the input is valid.
   // A given list that names every column hides none, since a stored preference outlives a release that removed the one
   // column a user kept: only its ids that name no column stay, passed on by the chooser as always (COL-25, COL-05)
   const givenHidden = $derived(columnState?.hidden ?? []);
@@ -92,9 +93,6 @@ The data table. Its props are {@link DataTableProps}.
     columns.every((column) => givenHidden.includes(column.id))
       ? givenHidden.filter((id) => !columns.some((column) => column.id === id))
       : givenHidden,
-  );
-  const shownColumns = $derived(
-    columns.filter((column) => !hidden.includes(column.id)),
   );
   // The order in words while a column of it is hidden, since no header then says how the rows are ordered (SORT-08);
   // empty otherwise. Every id of a valid order names a given column (SORT-15)
@@ -138,6 +136,60 @@ The data table. Its props are {@link DataTableProps}.
       emptyOption: words.emptyOption,
     }),
   );
+  // The given columns in the display order (COL-09), and those shown (COL-01). Ordered only while the input is valid,
+  // since an invalid `columns` or `order` cannot be ordered; with a fault the toolbar, where Reset table stays
+  // (FILT-30), takes them as given
+  const orderIds = $derived(
+    fault === null
+      ? columnOrder(
+          columns.map(({ id }) => id),
+          columnState?.order,
+        )
+      : [],
+  );
+  const orderedColumns = $derived(
+    fault === null
+      ? columns.toSorted(
+          (a, b) => orderIds.indexOf(a.id) - orderIds.indexOf(b.id),
+        )
+      : columns,
+  );
+  const shownColumns = $derived(
+    orderedColumns.filter((column) => !hidden.includes(column.id)),
+  );
+  // A move the chooser emitted, with the position it gives the column, until the next `columnState`; and the words
+  // of the last move that state showed, a new element per move, so each is added to the status region once (COL-12)
+  let awaitedMove: { id: string; position: number } | null = null;
+  let moved = $state({ text: "", key: 0 });
+  function moveColumn(id: string, step: -1 | 1): void {
+    awaitedMove = { id, position: orderIds.indexOf(id) + step + 1 };
+    // Stryker disable next-line OptionalChaining: unreachable, the chooser shows only while oncolumnstate is given
+    oncolumnstate?.(movedColumnState(columnState, orderIds, id, step));
+  }
+  // The first `columnState` after a move announces it if it shows it, and only then (COL-12); its `order` is read too,
+  // so a state the application changes in place counts as well
+  $effect(() => {
+    void columnState;
+    void columnState?.order;
+    untrack(() => {
+      const awaited = awaitedMove;
+      awaitedMove = null;
+      if (awaited === null || fault !== null) return;
+      if (orderIds.indexOf(awaited.id) + 1 !== awaited.position) return;
+      moved = {
+        text: words.columnMoved({
+          label: orderedColumns[awaited.position - 1].label,
+          position: awaited.position,
+          count: orderIds.length,
+        }),
+        key: moved.key + 1,
+      };
+    });
+  });
+  // A fault ends the move words, so a fault that comes and goes does not add them again (COL-12)
+  $effect(() => {
+    if (fault !== null) moved.text = "";
+  });
   // The cause of a fault goes to the developer (RND-17). `fault` is a derived code, so the effect runs again only when
   // it changes: once for each change, and never on the server
   $effect(() => {
@@ -223,7 +275,7 @@ The data table. Its props are {@link DataTableProps}.
     />{/if}
   <Toolbar
     {fault}
-    {columns}
+    columns={orderedColumns}
     {filters}
     {words}
     {criteria}
@@ -235,11 +287,12 @@ The data table. Its props are {@link DataTableProps}.
   <!-- The view control after the controls that narrow and reset the rows, before the panels (COL-29); it goes with
        the alert, which replaces the columns it lists (COL-24) -->
   {#if oncolumnstate && fault === null}<ColumnChooser
-      {columns}
+      columns={orderedColumns}
       {columnState}
       {hidden}
       {words}
       {oncolumnstate}
+      onmove={moveColumn}
     />{/if}
   {#if panels !== undefined}{@render panels()}{/if}
   <!-- The status line: the status region, "Cancel" beside it and the progress indicator at its foot. It keeps its room
@@ -251,6 +304,7 @@ The data table. Its props are {@link DataTableProps}.
     <div role="status" aria-atomic="false">
       {fault === null && status === "loading" ? words.loading : ""}
       {#if view.still}<span>{words.stillLoading}</span>{/if}
+      {#if moved.text}{#key moved.key}<span>{moved.text}</span>{/key}{/if}
       {#if fault === null && status === "stopped"}<div class="sdt-stopped">
           {words.stopped}
         </div>{/if}
