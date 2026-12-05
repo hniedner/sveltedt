@@ -534,12 +534,11 @@ URL as VIEW-01 to VIEW-03 state them for the list page.
   | `/full.html?tokens=none` | the empty string for each name (VIEW-01) |
   | `/full.html?density=compact&striped&cellBorders` | the compact padding, the stripe and the borders (VIEW-02) |
   | `/full.html?orderColumn`, then "Name" | the rank 1 surface on Name's body cells (THEME-25) |
-  | `/full.html?hover=yes` | the alert of THEME-38 for the variants (VIEW-02) |
+  | `/full.html?hover=yes` | the alert of THEME-61 (VIEW-05) |
   | `/full.html?tokens=sepia` | "Unknown tokens value: sepia", and no `table` element (VIEW-03) |
 
 - Reason: section 18's views run on this page (PRD-W7); THEME-25 sorts by Name, Code and Date, which the list page
-  cannot (LIST-03), so `orderColumn` on shows its surface here. `hover` on shows its surface once a later theming
-  branch states it.
+  cannot (LIST-03), so `orderColumn` on shows its surface here.
 - Layer: real browser.
 - Traces: PRD-W7, PRD-W6.
 
@@ -1154,7 +1153,7 @@ Tailwind class `bg-amber-100`) and the Amount cell of an item whose amount is 25
 | PRD-S1 | POL-01, POL-02, POL-04, VIEW-04, FULL-06, CPAGE-03, NEW-03, SWEEP-01, LPAGE-05 | in part: the client-rendered half, on every HTML page of the site's build; the server-rendered half comes with the consumer project (PRD-W8) |
 | PRD-S7 | NEW-01, NEW-02, NEW-03, PREV-01, PREV-02, SWEEP-01, LPAGE-06, LPAGE-07 | in part: the preview and its "New in this release" page; the workflow's statements are in `spec/release.md`, and the owner's acceptance is his step |
 | PRD-W6 | FULL-01, FULL-02, FULL-03, FULL-04, FULL-05, FULL-06 | in part: the table that `spec/table.md` sections 16 and 18 run on; the page's answers to intents other than the sort and its loading and failed states come with the part that brings the JSON endpoint and the dataset; the rest of PRD-W6 comes later |
-| PRD-W7 | VIEW-01, VIEW-02, VIEW-03, VIEW-04, FULL-03 | in part: the token set, the density and the variants (`hover` on shows its surface once a later theming branch states it); `dir=rtl`, the spacing view, the planted slowdowns and two tables on one page come with the parts that need them |
+| PRD-W7 | VIEW-01, VIEW-02, VIEW-03, VIEW-04, VIEW-05, FULL-03 | in part: the token set, the density and the variants; `dir=rtl`, the spacing view, the planted slowdowns and two tables on one page come with the parts that need them |
 | PRD-T4 | VIEW-01 | in part: the site ships the set; its values and pairs are `spec/table.md`'s THEME-17, THEME-33 and THEME-34 |
 | PRD-W2 | API-01, API-02, API-03, API-04, API-05 | in part: the route answers the first part of the endpoint, with paging, one ordering column, a refusal of malformed requests and a fixed list; search, column search and further order entries come with later parts; part 9 orders and pages with PRD-B21's query function, as PRD 5.3 asks, which a review reads (section 7) |
 | PRD-B20 | CPAGE-01, CPAGE-02, CPAGE-04, CPAGE-05, CPAGE-06 | in part: the connection page shows the helper loading, paging, sorting, changing the page size of a fixed list through the route and recovering from a failed load; filters on that page come with the helper's later parts |
