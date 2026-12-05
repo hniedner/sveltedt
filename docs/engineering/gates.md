@@ -79,9 +79,18 @@ only on Linux, in CI.
   job that ran Playwright, with the same marker reading: no test under the marker or a test that did not pass fails
   there, and a marked test missing in an engine is could not check. `trace` checks such a marker's id and position
   and counts it as left to the `browser` step, never as tested.
-- *Not yet tested* means that no marker names the statement. The check exits 0 on untested statements and prints
-  their ids under the heading `not yet tested`, never under pass. A skipped, failing or focused test (`.skip`,
-  `.only`, `.todo`, `.fails`) is never this state; it fails.
+- A statement that a `check-repo` step proves whole (its canary rows and its run over the repository) is named
+  once, in `PROVES` (`scripts/trace.ts`): that entry is the step's marker. A statement no test marker names counts
+  as *tested by a gate step* when every step that names it passed earlier in the same run; run alone, or after such
+  a step was not applicable, `trace` lists it as not yet tested. The gate's own tests hold each entry to a statement
+  of the spec and to a mention in its step's script (a guard against drift, not a proof that the step checks it).
+  When a gate step proved a statement, the summary gives the two counts apart: tested by a marked test, tested by a
+  gate step.
+- The trace is a map of which statement has a passing proof, not a proof that the proof can fail: that is the
+  author's stated break (method section 2) and review.
+- *Not yet tested* means that no marker names the statement and no gate step proved it in the run. The check exits
+  0 on untested statements and prints their ids under the heading `not yet tested`, never under pass. A skipped,
+  failing or focused test (`.skip`, `.only`, `.todo`, `.fails`) is never this state; it fails.
 - A statement runs from its `**ID**` line to the next statement or heading; one with no `- Reason:` or no `- Layer:`
   line fails, an id defined twice fails, and a line that looks like an id but is not one (`**tst-01**`) fails. A spec
   file it cannot read, or a file under `spec/` that is not a top-level `.md`, is could not check.

@@ -35,7 +35,12 @@ import {
 import type { Result } from "./gate-step.ts";
 import { check as diffCoverage } from "./diff-coverage.ts";
 import { privateTemp, reportLitter } from "./no-litter.ts";
-import { check as trace, judgeResults, readMarkers } from "./trace.ts";
+import {
+  check as trace,
+  gateProven,
+  judgeResults,
+  readMarkers,
+} from "./trace.ts";
 import type { Ran } from "./trace.ts";
 
 const WORD: Record<number, string> = {
@@ -280,8 +285,8 @@ function scan(root: string, script: string): Result {
   );
 }
 
-// SUP-01 to SUP-10: check-supply.ts over the workflows, actions and package-manager files (no workflow tracked is could
-// not check); then REL-01 and REL-03 to REL-07: check-release.ts over the release path.
+// check-supply.ts over the workflows, actions and package-manager files (no workflow tracked is could not check); then
+// check-release.ts over the release path. The statements it proves: PROVES in trace.ts.
 function supply(root: string): Result {
   const s = scan(root, "check-supply.ts");
   if (s.code !== PASS) return s;
@@ -291,16 +296,16 @@ function supply(root: string): Result {
     : r;
 }
 
-// PKG-01 to PKG-08: check-package.ts builds the package, packs it and reads the tarball. With nothing tracked under
-// src/lib there is nothing to build: not applicable.
+// check-package.ts builds the package, packs it and reads the tarball (the statements it proves: PROVES in
+// trace.ts). With nothing tracked under src/lib there is nothing to build: not applicable.
 function pack(root: string, list: Set<string>): Result {
   if (![...list].some((f) => f.startsWith("src/lib/")))
     return result(NA, "nothing is tracked under src/lib");
   return scan(root, "check-package.ts");
 }
 
-// CON-01 to 05, 09, 11, 14, 16, 20 to 27, 31 to 38, 42 to 44, 47: check-consumer.ts installs the packed package into a copy
-// of consumer/ (the Tailwind 4 app, the plain app and the Bootstrap app) and tests it.
+// check-consumer.ts installs the packed package into a copy of consumer/ (the Tailwind 4 app, the plain app and the
+// Bootstrap app) and tests it (the statements it proves: PROVES in trace.ts).
 // With no tracked consumer project there is nothing to install into: not applicable.
 function consumer(root: string, list: Set<string>): Result {
   if (!list.has("consumer/package.json"))
@@ -308,8 +313,8 @@ function consumer(root: string, list: Set<string>): Result {
   return scan(root, "check-consumer.ts");
 }
 
-// THEME-01, 02, 04, 12, 13, 34, 46, 47 and 57: check-stylesheet.ts over the stylesheet, the guide and the example
-// token set.
+// check-stylesheet.ts over the stylesheet, the guide and the example token set (the statements it proves: PROVES in
+// trace.ts).
 // With nothing tracked under src/lib there is no stylesheet to read yet: not applicable.
 function stylesheet(root: string, list: Set<string>): Result {
   if (![...list].some((f) => f.startsWith("src/lib/")))
@@ -317,8 +322,8 @@ function stylesheet(root: string, list: Set<string>): Result {
   return scan(root, "check-stylesheet.ts");
 }
 
-// THEME-08: check-classes.ts over the components' class attributes and src/lib/classes.ts. With nothing tracked under
-// src/lib there is no component yet: not applicable.
+// check-classes.ts over the components' class attributes and src/lib/classes.ts. With nothing tracked under src/lib
+// there is no component yet: not applicable.
 function classes(root: string, list: Set<string>): Result {
   if (![...list].some((f) => f.startsWith("src/lib/")))
     return result(NA, "nothing is tracked under src/lib");
@@ -674,7 +679,11 @@ function pwJudge(
 // that read it, and the test run comes before trace and diff-coverage, which read its reports.
 const CHECKS: Record<
   string,
-  (root: string, list: Set<string>) => Result | Promise<Result>
+  (
+    root: string,
+    list: Set<string>,
+    gate: ReadonlyMap<string, string[]>,
+  ) => Result | Promise<Result>
 > = {
   dependencies,
   supply,
@@ -730,14 +739,16 @@ async function main(argv: string[]): Promise<number> {
       result(CANNOT, `${root}: git ls-files failed or lists nothing`),
     );
   const notApplicable: string[] = [];
+  const proved = new Set<string>(); // the steps that passed so far in this run, not applicable ones left out
   for (const step of steps) {
-    const r = await CHECKS[step](root, list);
+    const r = await CHECKS[step](root, list, gateProven(proved));
     const code = report(step, r);
     if (code !== PASS)
       return steps.length > 1
         ? report("check-repo", result(code, `stopped at ${step}`))
         : code;
     if (r.code === NA) notApplicable.push(step);
+    else proved.add(step);
   }
   if (steps.length === 1) return PASS;
   const passed = `${steps.length - notApplicable.length} step(s) passed`;
