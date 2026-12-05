@@ -41,6 +41,7 @@ export function validateTable<Row>(
     | "columnState"
     | "striped"
     | "hover"
+    | "cellBorders"
   > & { emptyOption: string },
 ): TableFault | null {
   const { rows, columns, getRowId, caption, regionLabel, status } = input;
@@ -168,7 +169,7 @@ function resultsInvalid<Row>({
 function styleFault<Row>(
   input: Parameters<typeof validateTable<Row>>[0],
 ): TableFault | null {
-  const { columns, striped, hover } = input;
+  const { columns, striped, hover, cellBorders } = input;
   const notText = (value: unknown): boolean =>
     given(value) && typeof value !== "string";
   const notBoolean = (value: unknown): boolean =>
@@ -188,7 +189,11 @@ function styleFault<Row>(
           (column) => given(column.align) && !ALIGNS.includes(column.align),
         ),
     ],
-    ["variantInvalid", () => notBoolean(striped) || notBoolean(hover)],
+    [
+      "variantInvalid",
+      () =>
+        [striped, hover, cellBorders].some((variant) => notBoolean(variant)),
+    ],
   ]);
 }
 

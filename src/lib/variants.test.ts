@@ -110,3 +110,54 @@ describe("THEME-61", () => {
     ]);
   });
 });
+
+const hasCellBorders = (): boolean =>
+  screen.getByRole("table").classList.contains("sdt-cell-borders");
+
+// The rows of `cellBorders`; those with `density` and `orderColumn` come with those props
+// @spec("THEME-38")
+describe("THEME-38", () => {
+  it.each<[string, Record<string, unknown>]>([
+    ["cellBorders 'yes'", { cellBorders: "yes" }],
+    ["cellBorders 1", { cellBorders: 1 }],
+    ["cellBorders 0", { cellBorders: 0 }],
+    ["cellBorders ''", { cellBorders: "" }],
+  ])(
+    "%s: only the fixed alert, no table, the variantInvalid line",
+    (_row, variants) => {
+      const { container } = mount(variants);
+      expect(
+        screen.getAllByRole("alert").map((alert) => alert.textContent),
+      ).toEqual([FIXED]);
+      expect(container.querySelector("table")).toBeNull();
+      expect(errors()).toEqual([VARIANT_LINE]);
+    },
+  );
+  it.each<[string, Record<string, unknown>, boolean]>([
+    ["not given", {}, false],
+    ["undefined", { cellBorders: undefined }, false],
+    ["null", { cellBorders: null }, false],
+    ["false", { cellBorders: false }, false],
+    ["true", { cellBorders: true }, true],
+  ])(
+    "cellBorders %s: the table, with the cell borders' class as its row says, and no line",
+    (_row, variants, on) => {
+      mount(variants);
+      expect(hasCellBorders()).toBe(on);
+      expect(errors()).toEqual([]);
+    },
+  );
+  // THEME-38's order after THEME-55's groups, as THEME-61's for `striped`; one variant fault is one line
+  it("a column's align 'left' and cellBorders 'yes': the alignment fault is named", () => {
+    mount({ cellBorders: "yes" }, [
+      { ...name, align: "left" as unknown as "start" },
+    ]);
+    expect(errors()).toEqual([
+      "SvelteDT: alignInvalid: A column alignment is not valid.",
+    ]);
+  });
+  it("striped 'yes' and cellBorders 'yes': one variantInvalid line", () => {
+    mount({ striped: "yes", cellBorders: "yes" });
+    expect(errors()).toEqual([VARIANT_LINE]);
+  });
+});

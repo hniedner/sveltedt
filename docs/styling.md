@@ -67,7 +67,7 @@ Set a token on any ancestor of the table and the pager (or on `:root`) to change
 | `--sdt-text`              | the body rows' text, set with `--sdt-surface`                                                                                                                                                                             | `CanvasText`                                 |
 | `--sdt-stripe`            | the surface of every other data row, from the first, with `striped`                                                                                                                                                       | `color-mix(in srgb, CanvasText 4%, Canvas)`  |
 | `--sdt-hover`             | the surface of the data row under the pointer, with `hover`                                                                                                                                                               | `color-mix(in srgb, CanvasText 8%, Canvas)`  |
-| `--sdt-border`            | the divider between two data rows                                                                                                                                                                                         | `color-mix(in srgb, CanvasText 15%, Canvas)` |
+| `--sdt-border`            | the divider between two data rows, and the cell borders                                                                                                                                                                   | `color-mix(in srgb, CanvasText 15%, Canvas)` |
 | `--sdt-header-border`     | the rule below the header cells and below the last body row                                                                                                                                                               | `color-mix(in srgb, CanvasText 30%, Canvas)` |
 | `--sdt-progress`          | the progress indicator's bar                                                                                                                                                                                              | `CanvasText`                                 |
 | `--sdt-control-border`    | the border of the buttons and fields of the table and the pager (not the sort buttons, and of the pager's buttons only the current page's and the one under the pointer), of the filter dialog, and a column's drag marks | `color-mix(in srgb, CanvasText 55%, Canvas)` |
@@ -123,6 +123,10 @@ Two props change the body rows' look, each `true` by default, as DataTables' `di
   screen).
 
 Pass `false` to turn one off; `null` or leaving it out keeps the default.
+
+`cellBorders`, `false` by default as in DataTables, draws a border in `--sdt-border` on each side a header or body
+cell shares with another cell: between the columns, beside the dividers between rows and the rule below the header.
+Pass `true` to turn it on. Cell borders are decoration and are not held to a contrast ratio.
 
 ## Example token set
 
