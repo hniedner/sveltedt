@@ -330,9 +330,9 @@ export interface DataTableProps<Row> {
    * chooser gives `columnState` with that column's id added to `hidden`, or every occurrence of it removed; the box of
    * the last shown column calls nothing. The other keys of `columnState`, and ids that name no column, are passed on
    * as given, the same objects, not copies. The table shows the change only once `columnState` changes, and a second
-   * press before that builds on `columnState` as given, not on the first press: set `columnState` at once, before
-   * any saving that takes time. While `hidden` names every column, which hides none, a press builds on no hidden
-   * column.
+   * press before that builds on `columnState` as the table applies it, not on the first press: set `columnState` at
+   * once, before any saving that takes time. While `hidden` names every column, which hides none, a press builds on
+   * every column shown: only the ids that name no column are kept.
    */
   oncolumnstate?: (next: DataTableColumnState) => void;
 }

@@ -76,12 +76,25 @@ describe("COL-01", () => {
       ["Code"],
       ["B-2"],
     ],
-    // A given list naming every column hides none (COL-25)
+    // A given list naming every column hides none (COL-25), with an unknown id among them too; a list as long as the
+    // columns that names a column twice does not name every column
     [
       "['name', 'code', 'date']",
       { columnState: { hidden: ["name", "code", "date"] } },
       ["Name", "Code", "Date"],
       ["Beta", "B-2", "2026-01-02"],
+    ],
+    [
+      "['date', 'gone', 'name', 'code']",
+      { columnState: { hidden: ["date", "gone", "name", "code"] } },
+      ["Name", "Code", "Date"],
+      ["Beta", "B-2", "2026-01-02"],
+    ],
+    [
+      "['code', 'code', 'name']",
+      { columnState: { hidden: ["code", "code", "name"] } },
+      ["Date"],
+      ["2026-01-02"],
     ],
   ])("hidden %s: the columns shown", (_, props, shown, cells) => {
     mount(props);
@@ -160,8 +173,13 @@ describe("COL-25", () => {
       sort: [{ id: "code", direction: "asc" }],
       columnState: { hidden: ["name", "code", "date"] },
     });
-    // The header cells, Code's with its sort mark; COL-01's row checks the labels
+    // The header cells; COL-01's row checks the labels. Code, the lead, is shown, so its header carries aria-sort
     expect(screen.getAllByRole("columnheader")).toHaveLength(3);
+    expect(
+      screen
+        .getByRole("columnheader", { name: /^Code/ })
+        .getAttribute("aria-sort"),
+    ).toBe("ascending");
     expect(badgeWords()).toEqual([
       "Name: contains “Beta”",
       "Code: contains “x1”",

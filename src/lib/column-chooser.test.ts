@@ -56,14 +56,6 @@ describe("nextColumnState, the next state of a press on a chooser box (COL-05)",
     expect(nextColumnState(state, state?.hidden ?? [], id)).toEqual(expected);
   });
 
-  // The chooser passes the list the table applies: none while the given one names every column (COL-25), so a press
-  // builds on that, not on the given list
-  it("builds on the applied list, not the given one", () => {
-    expect(
-      nextColumnState({ hidden: ["name", "code", "date"] }, [], "code"),
-    ).toEqual({ hidden: ["code"] });
-  });
-
   it("passes the other keys on as given and leaves the given state alone", () => {
     const widths = { name: 120 };
     const order = ["date", "name", "code"];
@@ -176,8 +168,11 @@ describe("COL-05, a press on a chooser box in the simulated DOM", () => {
 });
 
 describe("COL-25, a given hidden list naming every column, in the chooser in the simulated DOM", () => {
-  it("checks every box, marks none, and a press on Code emits Code alone", async () => {
-    const table = mount({ columnState: { hidden: ["name", "code", "date"] } });
+  // The id that names no column is passed on, as in every other state (COL-05)
+  it("checks every box, marks none, and a press on Code hides Code alone", async () => {
+    const table = mount({
+      columnState: { hidden: ["name", "gone", "code", "date"] },
+    });
     await beforeToggle(table, "open");
     for (const label of ["Name", "Code", "Date"]) {
       expect(box(table, label).checked).toBe(true);
@@ -185,7 +180,9 @@ describe("COL-25, a given hidden list naming every column, in the chooser in the
     }
     box(table, "Code").click();
     await tick();
-    expect(table.oncolumnstate.mock.calls).toEqual([[{ hidden: ["code"] }]]);
+    expect(table.oncolumnstate.mock.calls).toEqual([
+      [{ hidden: ["gone", "code"] }],
+    ]);
   });
 });
 
