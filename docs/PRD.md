@@ -79,7 +79,7 @@
   4.3's forced-colours row and question 6 state the spike results (#428, #430).
   Amended by the owner on 2026-12-05 ("I would expect that we have some default styling that could be used out of the
   box"; "yes", #452): goal (5) and PRD-T17, a finished look with the stylesheet alone. Amended by the owner on
-  2026-12-05 after four mocks with DataTables' zero-configuration example as the template ("looks good now -
+  2026-12-05 after five mocks with DataTables' zero-configuration example as the template ("looks good now -
   approved"; "and yes to the proposed PRD changes"): PRD-T17's points, `striped` and `hover` on by default
   (PRD-T6), fallbacks mixed from system colours (PRD-T1), the rows-per-page select placeable on its own (PRD-B9), and
   section 4.3's variant views.
