@@ -463,3 +463,37 @@ test("RND-04: only the DOMParser ban is lifted, and only for the site's tests an
       `${file} lacks the DOMParser ban`,
     );
 });
+
+// PRD-G2 (b): the mutation tool mutates only the library (stryker.config.mjs), so the spread ban holds there alone; an
+// application page outside src/lib may spread a helper's prop set, and keeps the PRD-S1 bans
+test("PRD-G2 (b): spreads are banned in every library component and in no site component", async () => {
+  const spread = "spread attribute (PRD-G2 b)";
+  const kept = [
+    STYLE_ATTRIBUTE,
+    "svelte:head (PRD-S1",
+    "style, link or script element (PRD-S1)",
+  ];
+  const library = sources.filter((f) => f.endsWith(".svelte"));
+  assert.ok(library.length > 0, "no library component was found");
+  for (const file of library)
+    assert.ok(
+      (await bansOf(file)).some((b) => b.startsWith(spread)),
+      `${file} lacks the spread ban`,
+    );
+  const site = execFileSync("git", ["ls-files", "site/**/*.svelte"], {
+    cwd: ROOT,
+    encoding: "utf8",
+  })
+    .split("\n")
+    .filter(Boolean);
+  assert.ok(site.length > 0, "no site component was found");
+  for (const file of site) {
+    const bans = await bansOf(file);
+    assert.ok(!bans.some((b) => b.startsWith(spread)), `${file}: spread`);
+    for (const ban of kept)
+      assert.ok(
+        bans.some((b) => b.startsWith(ban)),
+        `${file} lacks "${ban}"`,
+      );
+  }
+});
