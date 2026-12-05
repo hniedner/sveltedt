@@ -3,7 +3,8 @@ import { defineConfig, devices } from "@playwright/test";
 
 // The NVDA spikes (#179 Firefox, #430 Chrome and Edge), on a hosted Windows runner only. withGuidepup sets one worker
 // and a headed browser: one screen reader runs at a time, and it cannot read a headless browser. No retries: a phrase
-// that does not repeat is the finding, not noise to hide. The site is the build the ubuntu job made, served by the site's own server.
+// that does not repeat is the finding, not noise to hide. The site is the build the ubuntu job made, served by the
+// site's own server.
 export default defineConfig(
   withGuidepup({
     testDir: ".",

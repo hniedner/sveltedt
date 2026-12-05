@@ -53,7 +53,7 @@ jobs:
         browser: [chrome, msedge]
         run: [1, 2, 3]
     env:
-      BROWSER: ${{ matrix.browser }}
+      PW_PROJECT: ${{ matrix.browser }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -99,7 +99,7 @@ jobs:
         name: Table with NVDA
         working-directory: spike-nvda
         timeout-minutes: 12
-        run: pnpm exec playwright test --project $env:BROWSER --grep "reads the table"
+        run: pnpm exec playwright test --project $env:PW_PROJECT --grep "reads the table"
       # Only when the table test passed; its own output folder, as Playwright empties the folder at start. Optional: its
       # outcome is reported on its own and does not decide the verdict, so it does not fail the job
       - name: Live count with NVDA
@@ -107,7 +107,7 @@ jobs:
         continue-on-error: true
         working-directory: spike-nvda
         timeout-minutes: 12
-        run: pnpm exec playwright test --project $env:BROWSER --grep "live count" --output test-results-live
+        run: pnpm exec playwright test --project $env:PW_PROJECT --grep "live count" --output test-results-live
       - name: Upload the spoken phrases and traces
         if: ${{ !cancelled() }}
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
