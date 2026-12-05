@@ -23,6 +23,13 @@ const calls = (page: Page) =>
     return { oncolumnstate, onsort, onfilter, escapes };
   });
 const emitted = async (page: Page) => (await calls(page)).oncolumnstate;
+// The calls after the page's next frame, so a second call the same press caused would be there too
+const settled = async (page: Page) => {
+  await page.evaluate(
+    () => new Promise((resolve) => requestAnimationFrame(resolve)),
+  );
+  return emitted(page);
+};
 const escapes = async (page: Page) => (await calls(page)).escapes;
 
 // Sets props of the table, as the application's new state does
@@ -89,38 +96,26 @@ test("COL-26, a press on Columns opens one dialog named Columns and moves focus 
   await expect(box(page, "Name")).toBeFocused();
 });
 
-// A pointer press on a target outside the open chooser, after proof that the dialog does not cover its click point: the
-// point (4 px into the target's box from its start, or from its end where `from` says "end", mid-height, where the press
-// goes) is outside the dialog's box and the element there is the target or inside it. The chooser opens under its
-// button and its box reaches over the first header cell's filter button, whose far edge still shows
+// A pointer press on a target outside the open chooser, at the first point of the target's middle line, scanned from
+// its start or from its end where `from` says "end", where the target itself is hit: the chooser opens under its button
+// and may cover part of the first header cell, how much depends on the engine and its fonts
 async function pressOutside(
   page: Page,
   target: Locator,
   from: "start" | "end" = "start",
 ) {
-  const aim = await target.boundingBox();
-  const dialog = await chooser(page).boundingBox();
-  if (aim === null || dialog === null)
-    throw new Error("could not check: the target or the dialog has no box");
-  const position = {
-    x: from === "start" ? 4 : aim.width - 4,
-    y: aim.height / 2,
-  };
-  const point = { x: aim.x + position.x, y: aim.y + position.y };
-  expect(
-    point.x < dialog.x ||
-      point.x > dialog.x + dialog.width ||
-      point.y < dialog.y ||
-      point.y > dialog.y + dialog.height,
-    "the click point lies inside the dialog's box",
-  ).toBe(true);
-  expect(
-    await target.evaluate((element, { x, y }) => {
-      const hit = document.elementFromPoint(x, y);
-      return hit !== null && element.contains(hit);
-    }, point),
-    "the dialog or something else covers the click point",
-  ).toBe(true);
+  const position = await target.evaluate((element, end) => {
+    const box = element.getBoundingClientRect();
+    const y = box.height / 2;
+    for (let step = 1; step < box.width; step += 1) {
+      const x = end ? box.width - step : step;
+      const hit = document.elementFromPoint(box.x + x, box.y + y);
+      if (hit !== null && element.contains(hit)) return { x, y };
+    }
+    return null;
+  }, from === "end");
+  if (position === null)
+    throw new Error("could not check: the chooser covers the whole target");
   await target.click({ position });
 }
 
@@ -140,7 +135,25 @@ test.describe("COL-27, the column chooser closes as a filter dialog closes", () 
       then: "press on the text of a body cell",
       steps: (page) =>
         pressOutside(page, page.getByRole("cell", { name: "Item 2" })),
-      focused: (page) => expect(columnsButton(page)).not.toBeFocused(),
+      // After the engine has moved focus for the press: not in the dialog and not on "Columns"
+      focused: async (page) =>
+        expect(
+          await page.evaluate(
+            () =>
+              new Promise<string>((resolve) =>
+                requestAnimationFrame(() => {
+                  const active = document.activeElement;
+                  resolve(
+                    active?.closest('[role="dialog"]')
+                      ? "in a dialog"
+                      : active?.textContent?.trim() === "Columns"
+                        ? "on Columns"
+                        : "elsewhere",
+                  );
+                }),
+              ),
+          ),
+        ).toBe("elsewhere"),
     },
     {
       // The last focusable control of the dialog, found as a Tab stop: it is the checkbox "Date" now and the move
@@ -303,20 +316,31 @@ test("COL-02, the chooser holds one checkbox per column, named by its label, in 
 
 // @spec("COL-05")
 test.describe("COL-05, a press on a checkbox of the chooser emits oncolumnstate once with the whole next state", () => {
+  // The last row: another key and an id that names no column are passed on as given
   const rows = [
-    { from: [], press: "Code", next: ["code"] },
-    { from: ["code"], press: "Code", next: [] },
-    { from: ["code"], press: "Date", next: ["code", "date"] },
+    { from: { hidden: [] }, press: "Code", next: { hidden: ["code"] } },
+    { from: { hidden: ["code"] }, press: "Code", next: { hidden: [] } },
+    {
+      from: { hidden: ["code"] },
+      press: "Date",
+      next: { hidden: ["code", "date"] },
+    },
+    {
+      from: { hidden: ["gone"], order: ["date", "name", "code"] },
+      press: "Code",
+      next: { hidden: ["gone", "code"], order: ["date", "name", "code"] },
+    },
   ];
   for (const row of rows)
-    test(`hidden ${JSON.stringify(row.from)}, press "${row.press}"`, async ({
+    test(`${JSON.stringify(row.from)}, press "${row.press}"`, async ({
       page,
     }) => {
       await page.goto("/columns.html");
-      await set(page, { columnState: { hidden: row.from } });
+      await set(page, { columnState: row.from });
       await columnsButton(page).click();
       await box(page, row.press).click();
-      await expect.poll(() => emitted(page)).toEqual([{ hidden: row.next }]);
+      await expect.poll(() => emitted(page)).toEqual([row.next]);
+      expect(await settled(page)).toEqual([row.next]);
     });
 });
 
@@ -355,6 +379,7 @@ test("COL-03, the chooser does not let the last shown column be hidden", async (
   // The control: a press on a box of a hidden column does emit, and the list holds that call alone
   await box(page, "Code").click();
   await expect.poll(() => emitted(page)).toEqual([{ hidden: ["date"] }]);
+  expect(await settled(page)).toEqual([{ hidden: ["date"] }]);
 });
 
 // @spec("COL-23")
@@ -364,11 +389,14 @@ test.describe("COL-23, every fixed word of the columns comes from a prop with an
       address: "/columns.html",
       columns: "Columns",
       hidden: "hidden column",
+      summary: "Sort: Code (hidden column) ascending, then Name descending",
     },
     {
       address: "/columns.html?words",
       columns: "Spalten",
       hidden: "ausgeblendet",
+      summary:
+        "Sortiert: Code (ausgeblendet) aufsteigend, dann Name absteigend",
     },
   ];
   for (const words of pages) {
@@ -414,12 +442,9 @@ test.describe("COL-23, every fixed word of the columns comes from a prop with an
           { id: "name", direction: "desc" },
         ],
       });
-      await expect(
-        page.getByText(
-          `Sort: Code (${words.hidden}) ascending, then Name descending`,
-          { exact: true },
-        ),
-      ).toHaveCount(1);
+      await expect(page.getByText(words.summary, { exact: true })).toHaveCount(
+        1,
+      );
     });
   }
 });

@@ -325,11 +325,13 @@ export interface DataTableProps<Row> {
    */
   columnState?: DataTableColumnState | null;
   /**
-   * Called with the whole next column state on a press of a checkbox in the column chooser, which the button
-   * "Columns" opens; the button shows while this is given and no invalid-input alert shows. The next state is
-   * `columnState` with the pressed column's id added to `hidden` or every occurrence of it removed; its other keys,
-   * and ids that name no column, are passed on as given. A second press before `columnState` changes builds on
-   * `columnState` as given, not on the first press.
+   * Called with the whole next column state when the user changes it; the button "Columns", which opens the column
+   * chooser, shows while this is given and no invalid-input alert shows. A press on a column's checkbox in the
+   * chooser gives `columnState` with that column's id added to `hidden`, or every occurrence of it removed; the box of
+   * the last shown column calls nothing. The other keys of `columnState`, and ids that name no column, are passed on
+   * as given, the same objects, not copies. The table shows the change only once `columnState` changes, and a second
+   * press before that builds on `columnState` as given, not on the first press: set `columnState` at once, before
+   * any saving that takes time.
    */
   oncolumnstate?: (next: DataTableColumnState) => void;
 }
@@ -337,7 +339,7 @@ export interface DataTableProps<Row> {
 /**
  * The application's column state, which it stores as the user's preference. A state that is not an object, or whose
  * `hidden` is missing or not a list, shows the invalid-input alert. `order` (a list) and `widths` (an object) are
- * checked when given but not yet applied.
+ * checked when given but not yet applied. Other keys are kept: `oncolumnstate` passes them on unchanged.
  */
 export interface DataTableColumnState {
   /**

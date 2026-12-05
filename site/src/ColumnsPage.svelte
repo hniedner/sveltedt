@@ -85,6 +85,13 @@
   const german: Partial<DataTableMessages> = {
     columns: "Spalten",
     hiddenColumn: (label) => `${label} (ausgeblendet)`,
+    sortSummary: ({ entries }) =>
+      `Sortiert: ${entries
+        .map(
+          ({ displayLabel, direction }) =>
+            `${displayLabel} ${direction === "asc" ? "aufsteigend" : "absteigend"}`,
+        )
+        .join(", dann ")}`,
   };
   const getRowId = ({ row }: { row: Item }): string => row.id;
   const nothing = (): void => undefined;

@@ -20,6 +20,8 @@ interface Item {
 // (site/browser/columns.spec.ts); these rows pin the rule of the next state and the chooser's handlers in the simulated
 // DOM, where unit tests, the coverage gate and the mutation run can see them. The simulated DOM never opens a popover
 // and has no showPopover or hidePopover, so a row sends the events a browser would, as filter-dialog-focus.test.ts does.
+// The shared Popover's own cases are pinned there and in filter-dialog.test.ts; these rows pin where the chooser
+// attaches its handlers, one row per element and event.
 describe("nextColumnState, the next state of a press on a chooser box (COL-05)", () => {
   it.each<[string, DataTableColumnState | null | undefined, string, unknown]>([
     ["none hidden, Code", { hidden: [] }, "code", { hidden: ["code"] }],
@@ -236,7 +238,6 @@ describe("the chooser's aria-expanded and first focus (COL-26) in the simulated 
 describe("COL-27 and COL-28, Escape on the open chooser in the simulated DOM", () => {
   it.each([
     { on: "the dialog", target: (table: Table) => dialogOf(table) },
-    { on: "a box", target: (table: Table) => box(table, "Name") },
     { on: "the button", target: (table: Table) => button(table) },
   ])(
     "Escape on $on closes the dialog, focuses the button and goes no further",
@@ -256,16 +257,6 @@ describe("COL-27 and COL-28, Escape on the open chooser in the simulated DOM", (
     const table = mount();
     const hide = stubHide(table);
     const { event, reached } = press(button(table), "Escape");
-    expect(hide).not.toHaveBeenCalled();
-    expect(event.defaultPrevented).toBe(false);
-    expect(reached).toBe(true);
-  });
-
-  it("another key in the open chooser is left alone", async () => {
-    const table = mount();
-    const hide = stubHide(table);
-    await beforeToggle(table, "open");
-    const { event, reached } = press(box(table, "Name"), "a");
     expect(hide).not.toHaveBeenCalled();
     expect(event.defaultPrevented).toBe(false);
     expect(reached).toBe(true);
@@ -303,34 +294,6 @@ describe("COL-27, focus leaving the open chooser in the simulated DOM", () => {
       leaving: (table: Table) => box(table, "Name"),
       going: button,
     },
-    {
-      from: "the button",
-      to: "a box",
-      hides: 0,
-      leaving: button,
-      going: (table: Table) => box(table, "Name"),
-    },
-    {
-      from: "a box",
-      to: "another box",
-      hides: 0,
-      leaving: (table: Table) => box(table, "Name"),
-      going: (table: Table) => box(table, "Code"),
-    },
-    {
-      from: "a box",
-      to: "the dialog itself",
-      hides: 0,
-      leaving: (table: Table) => box(table, "Name"),
-      going: dialogOf,
-    },
-    {
-      from: "a box",
-      to: "no element",
-      hides: 0,
-      leaving: (table: Table) => box(table, "Name"),
-      going: () => null,
-    },
   ])("from $from to $to: hidePopover called $hides times", async (row) => {
     const table = mount();
     const hide = stubHide(table);
@@ -367,12 +330,11 @@ describe("COL-27, a press on the button of the open chooser in the simulated DOM
 });
 
 describe("FILT-65, Enter on a chooser box in the simulated DOM", () => {
-  it("is default-prevented, so a form the table sits in is not submitted; another key is not", async () => {
+  it("is default-prevented, so a form the table sits in is not submitted", async () => {
     const table = mount();
     await beforeToggle(table, "open");
     expect(press(box(table, "Name"), "Enter").event.defaultPrevented).toBe(
       true,
     );
-    expect(press(box(table, "Name"), "a").event.defaultPrevented).toBe(false);
   });
 });
