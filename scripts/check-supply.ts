@@ -11,17 +11,21 @@
 // a SHA from a fork network passes (zizmor's impostor-commit audit needs network access); the permissions a called
 // reusable workflow's jobs declare are judged in its own file. SUP-05 reads `run:` text as the spec's Conventions
 // define a package-manager command, failing closed (an unknown subcommand is a finding), and the root package
-// manifest's scripts and packageManager the same way; without the manifest, `pnpm <script>` is a finding. A heredoc, a
+// manifest's scripts and packageManager the same way; without the manifest, `pnpm <script>` is a finding, and so is a
+// `working-directory` other than the root or a project folder of SUP-10 (no manifest but the root's holds a script,
+// SUP-06 and SUP-10, so a `cd` reaches none). A heredoc, a
 // called script file, `eval`, a command name held in a variable (`$PM install`), the manifests of the workspace's other
 // packages, a job's `defaults.run.shell` and a third-party action that installs (other than pnpm/action-setup) are not
 // read so; nor is a PATH change (GITHUB_PATH, used in ci.yml for checksum-pinned tools): what it puts first is a file
 // the workflow itself fetched or the repository holds, both in review. SUP-08 reads every job whose id or `name` is
 // `dependency-review`: its workflow's trigger, its own and its review step's `if`, `continue-on-error`, `needs` and
 // `env`, and the step's inputs against an allow-list; the values of `allow-licenses` and `allow-ghsas` are the reviewed
-// exceptions of decision 001 and are not judged here, and the action's pin is SUP-01's. SUP-06 and SUP-10 read the
-// package manager's settings (`pnpm-workspace.yaml` at the root and in `consumer/`, could not check when missing or
-// unreadable) and the manifests in supply-config.ts; SUP-07 and SUP-09 read `.github/dependabot.yml` (could not check
-// when missing, unreadable, or without `version: 2` and an `updates` list) in supply-dependabot.ts.
+// exceptions of decision 001 and are not judged here, `allow-dependencies-licenses` is held to exact versions against
+// every tracked pnpm lockfile, and the action's pin is SUP-01's.
+// SUP-06 and SUP-10 read the package manager's settings (`pnpm-workspace.yaml` at the root, in `consumer/` and in
+// `windows/`, could not check when missing or unreadable) and the manifests in supply-config.ts; SUP-07 and SUP-09
+// read `.github/dependabot.yml` (could not check when missing, unreadable, or without `version: 2` and an `updates`
+// list) in supply-dependabot.ts.
 //   node scripts/check-supply.ts [--root <dir>]
 // Exit codes (docs/engineering/gates.md, G1): 0 pass, 1 finding, 2 usage or crash, 3 could not check.
 import { spawnSync } from "node:child_process";
@@ -37,6 +41,7 @@ import {
   otherProblems,
   projectProblems,
   PROJECTS,
+  strayScripts,
   SETTINGS,
   settingsProblems,
   SUP06,
@@ -476,6 +481,26 @@ const containerProblems = (c: unknown): string[] =>
       ]
     : [];
 
+/** SUP-05: a `working-directory` (a step's, or a job's or the workflow's `defaults.run`) other than the root or a
+ * project folder of SUP-10: a `pnpm <script>` there would run a manifest the scan does not read. */
+function folderProblems(dir: unknown): string[] {
+  if (dir === undefined) return [];
+  const folder =
+    typeof dir === "string"
+      ? dir.replace(/^\.(?:\/|$)/, "").replace(/\/$/, "")
+      : null;
+  return PROJECTS.some(([, p]) => p.replace(/\/$/, "") === folder)
+    ? []
+    : [
+        `working-directory ${JSON.stringify(dir)} is not the root or a project folder`,
+      ];
+}
+/** A job's or the workflow's `defaults.run.working-directory`. */
+const defaultFolder = (x: unknown): unknown =>
+  isMap(x) && isMap(x.defaults) && isMap(x.defaults.run)
+    ? x.defaults.run["working-directory"]
+    : undefined;
+
 /** SUP-05: the install problems of a list of steps, each with where it is. */
 function installProblems(steps: unknown, where: string, m: Manifest): string[] {
   if (!Array.isArray(steps)) return [];
@@ -484,6 +509,7 @@ function installProblems(steps: unknown, where: string, m: Manifest): string[] {
     const found = [
       ...("run" in s ? runProblems(s, m) : []),
       ...envProblems(s.env),
+      ...folderProblems(s["working-directory"]),
     ];
     if (
       typeof s.uses === "string" &&
@@ -526,12 +552,73 @@ const isSet = (v: unknown, value: boolean): boolean =>
   v === value || v === String(value);
 const scopes = (v: unknown): string[] =>
   typeof v === "string" ? v.split(",").map((x) => x.trim()) : [];
+/** An exempt package as written, `pkg:npm/<name>@<exact version>`. The action matches it by name and ignores the
+ * version (its src/purl.ts, purlsMatch), so the version is held against the lockfiles here (decision 001). */
+const EXEMPT =
+  /^pkg:npm\/((?:@[a-z0-9-~][a-z0-9-._~]*\/)?[a-z0-9-~][a-z0-9-._~]*)@(\d+\.\d+\.\d+(?:-[0-9A-Za-z.-]+)?)$/;
+/** `allow-dependencies-licenses`' entries as [name, version], or null when one is not an exact npm version. */
+function exemptions(v: unknown): [string, string][] | null {
+  const all = scopes(v).map((x) => EXEMPT.exec(x));
+  return typeof v === "string" && all.every((m) => m)
+    ? all.map((m) => [m?.[1] ?? "", m?.[2] ?? ""])
+    : null;
+}
+/** A package key of a pnpm lockfile, `  name@version:` or `  'name@version(peer)':`, quoted either way. */
+const LOCK_KEY = /^ {2}['"]?((?:@[^/@'"\s]+\/)?[^/@'"\s(]+)@([^('"\s:]+)/gm;
+/** Every tracked pnpm lockfile, which SUP-08 reads. */
+export const PNPM_LOCK = /(?:^|\/)pnpm-lock\.yaml$/;
+/** Another package manager's lockfile: GitHub's dependency graph reads it, SUP-08 does not. */
+export const OTHER_LOCK =
+  /(?:^|\/)(?:package-lock\.json|npm-shrinkwrap\.json|yarn\.lock|bun\.lockb?)$/;
+/** The exempt versions by package name, from every dependency-review step of the workflows. */
+function exemptVersions(workflows: [string, Map_][]): Map<string, Set<string>> {
+  const allowed = new Map<string, Set<string>>();
+  for (const [, doc] of workflows)
+    for (const job of Object.values(doc.jobs as Map_))
+      for (const s of isMap(job) && Array.isArray(job.steps) ? job.steps : [])
+        if (
+          isMap(s) &&
+          String(s.uses).startsWith("actions/dependency-review-action@")
+        )
+          for (const [name, version] of exemptions(
+            inputs(s)?.get("allow-dependencies-licenses"),
+          ) ?? [])
+            allowed.set(name, (allowed.get(name) ?? new Set()).add(version));
+  return allowed;
+}
+/** SUP-08: each version of an exempt package in a tracked pnpm lockfile that no entry names, which the action would
+ * exempt unread; and, while any package is exempt, another package manager's lockfile, which is not read. */
+function exemptVersionFindings(
+  workflows: [string, Map_][],
+  files: Files,
+): Finding[] {
+  const allowed = exemptVersions(workflows);
+  const found = new Set<string>();
+  for (const [file, text] of allowed.size ? files : [])
+    if (OTHER_LOCK.test(file))
+      found.add(
+        `${file}: another package manager's lockfile, whose versions the exemption check does not read`,
+      );
+    else if (PNPM_LOCK.test(file))
+      for (const [, name = "", version = ""] of text.matchAll(LOCK_KEY))
+        // the action matches names without regard to case (EXEMPT holds lower case only)
+        if (allowed.get(name.toLowerCase())?.has(version) === false)
+          found.add(
+            `${file} resolves ${name}@${version}, which allow-dependencies-licenses exempts by name though no entry names that version`,
+          );
+  return [...found].map((message) => ({
+    id: "SUP-08",
+    file: ".github/workflows",
+    message,
+  }));
+}
 /** The review step's allowed inputs and values; any other input (`base-ref`, `config-file`, ...) is a finding. */
 const REVIEW_INPUTS: Record<string, (v: unknown) => boolean> = {
   "fail-on-severity": (v) => v === "low",
   "fail-on-scopes": (v) =>
     scopes(v).includes("runtime") && scopes(v).includes("development"),
   "allow-licenses": () => true,
+  "allow-dependencies-licenses": (v) => exemptions(v) !== null,
   "allow-ghsas": () => true,
   "warn-only": (v) => isSet(v, false),
   "vulnerability-check": (v) => isSet(v, true),
@@ -650,9 +737,11 @@ function workflow(
     out.push(...stepProblems(job.steps, at, files));
     sup05.push(...installProblems(job.steps, at, scripts));
     sup05.push(
-      ...[...envProblems(job.env), ...containerProblems(job.container)].map(
-        (p) => at + p,
-      ),
+      ...[
+        ...envProblems(job.env),
+        ...containerProblems(job.container),
+        ...folderProblems(defaultFolder(job)),
+      ].map((p) => at + p),
     );
     sup03.push(
       ...permissionProblems(job.permissions, base, id).map((m) => at + m),
@@ -664,7 +753,11 @@ function workflow(
     ),
     ...out.map(as("SUP-01")),
     ...sup03.map(as("SUP-03")),
-    ...[...envProblems(doc.env), ...sup05].map(as("SUP-05")),
+    ...[
+      ...envProblems(doc.env),
+      ...folderProblems(defaultFolder(doc)),
+      ...sup05,
+    ].map(as("SUP-05")),
   ];
 }
 
@@ -754,16 +847,26 @@ function configFindings(
     findings.push(
       tagged("SUP-07", DEPENDABOT_YAML)("a second configuration, not read"),
     );
-  const consumer =
-    files.has("consumer/package.json") || files.has(`consumer/${SETTINGS}`);
+  // SUP-09's folders: each project of its own whose manifest or settings are tracked
+  const projects = PROJECTS.filter(
+    ([, dir]) =>
+      dir && (files.has(`${dir}package.json`) || files.has(dir + SETTINGS)),
+  ).map(([, dir]) => `/${dir.slice(0, -1)}`);
   const judged =
-    "why" in config ? config.why : dependabotProblems(config.doc, consumer);
+    "why" in config ? config.why : dependabotProblems(config.doc, projects);
   if (typeof judged === "string") unreadable.push(`${DEPENDABOT}: ${judged}`);
   else {
     read++;
     findings.push(...judged.map(([id, m]) => tagged(id, DEPENDABOT)(m)));
   }
-  // the root's settings, and the consumer's when its manifest or settings are tracked
+  findings.push(
+    ...strayScripts(files).map(([id, file, message]) => ({
+      id,
+      file,
+      message,
+    })),
+  );
+  // the root's settings, and each other project's when its manifest or settings are tracked
   for (const [id, dir] of PROJECTS) {
     const name = dir + SETTINGS;
     if (dir && !files.has(`${dir}package.json`) && !files.has(name)) continue;
@@ -823,7 +926,11 @@ export function analyse(files: Files): {
     );
     if (isWorkflow) parsedWorkflows.push([file, doc as Map_]);
   }
-  if (workflows) findings.push(...reviewFindings(parsedWorkflows));
+  if (workflows)
+    findings.push(
+      ...reviewFindings(parsedWorkflows),
+      ...exemptVersionFindings(parsedWorkflows, files),
+    );
   read += configFindings(files, findings, unreadable);
   findings.push(
     ...scriptProblems(scripts).map((message) => ({
@@ -1178,6 +1285,45 @@ const SUP05_ROWS: [string, boolean, (string | Planted)?][] = [
     steps({ run: "print(1)", shell: "python {0}" }),
   ],
   [
+    "a step with working-directory: windows running pnpm install --frozen-lockfile",
+    false,
+    steps({
+      run: "pnpm install --frozen-lockfile",
+      "working-directory": "windows",
+    }),
+  ],
+  [
+    "a step with working-directory: tools",
+    true,
+    steps({ run: "pnpm gate", "working-directory": "tools" }),
+  ],
+  [
+    "a job with defaults.run.working-directory: tools",
+    true,
+    {
+      ...manifestOf(),
+      [CANARY]: flow({
+        a: job({
+          defaults: { run: { "working-directory": "tools" } },
+          steps: [{ run: "pnpm gate" }],
+        }),
+      }),
+    },
+  ],
+  [
+    "a workflow with defaults.run.working-directory: tools",
+    true,
+    {
+      ...manifestOf(),
+      [CANARY]: JSON.stringify({
+        on: ["push"],
+        permissions: {},
+        defaults: { run: { "working-directory": "tools" } },
+        jobs: { a: job({ steps: [{ run: "pnpm gate" }] }) },
+      }),
+    },
+  ],
+  [
     "Pnpm/Action-Setup with run_install: true",
     true,
     setup({ run_install: true }, `Pnpm/Action-Setup@${SHA}`),
@@ -1246,6 +1392,14 @@ const review = (
   }),
 });
 const onPr = (filter: object) => ({ on: { pull_request: filter } });
+/** A lockfile resolving these xmlbuilder versions, in pnpm 12's form. */
+export const xmlbuilderLock = (...versions: string[]): string =>
+  `lockfileVersion: '9.0'\n\npackages:\n\n${versions.map((v) => `  xmlbuilder@${v}:\n    resolution: {integrity: sha512-x}\n`).join("\n")}\nsnapshots:\n\n${versions.map((v) => `  xmlbuilder@${v}: {}\n`).join("\n")}`;
+/** The review step exempting `purl`, beside a Windows lockfile resolving these xmlbuilder `versions`. */
+const exempt = (purl: string, ...versions: string[]): Planted => ({
+  ...review({ step: { with: { "allow-dependencies-licenses": purl } } }),
+  "windows/pnpm-lock.yaml": xmlbuilderLock(...versions),
+});
 const SUP08: [string, boolean, Planted][] = [
   [
     "one workflow on pull_request, with no filter, whose job dependency-review runs a step using actions/dependency-review-action",
@@ -1309,6 +1463,29 @@ const SUP08: [string, boolean, Planted][] = [
         },
       },
     }),
+  ],
+  [
+    "the step with allow-dependencies-licenses: pkg:npm/xmlbuilder@11.0.1, and windows/pnpm-lock.yaml resolving xmlbuilder 11.0.1 only",
+    false,
+    exempt("pkg:npm/xmlbuilder@11.0.1", "11.0.1"),
+  ],
+  [
+    "the same, with that lockfile also resolving xmlbuilder 15.1.1",
+    true,
+    exempt("pkg:npm/xmlbuilder@11.0.1", "11.0.1", "15.1.1"),
+  ],
+  [
+    "the same, with a tracked package-lock.json",
+    true,
+    {
+      ...exempt("pkg:npm/xmlbuilder@11.0.1", "11.0.1"),
+      "package-lock.json": "{}",
+    },
+  ],
+  [
+    "the step with allow-dependencies-licenses: pkg:npm/xmlbuilder, no version",
+    true,
+    exempt("pkg:npm/xmlbuilder", "11.0.1"),
   ],
   [
     "the step with fail-on-severity: critical",
@@ -1472,6 +1649,8 @@ export function check(root: string, rows: Row<Files>[] = ROWS): Result {
     (f) =>
       isRead(f) ||
       isSettingsFile(f) ||
+      PNPM_LOCK.test(f) ||
+      OTHER_LOCK.test(f) ||
       f === DEPENDABOT ||
       f === DEPENDABOT_YAML,
     (files) => {

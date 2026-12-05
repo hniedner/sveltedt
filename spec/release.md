@@ -267,6 +267,10 @@ install MUST name an exact version.
   | `pnpm update` where the package manifest has a script `update` | finding (the built-in runs) |
   | a package manifest script `lint: npx publint` | finding |
   | a step with `shell: python {0}` | finding |
+  | a step with `working-directory: windows` running `pnpm install --frozen-lockfile` | passes (a project folder of SUP-10) |
+  | a step with `working-directory: tools` | finding (a `pnpm <script>` there runs a manifest the scan does not read) |
+  | a job with `defaults.run.working-directory: tools` | finding |
+  | a workflow with `defaults.run.working-directory: tools` | finding |
   | `Pnpm/Action-Setup` with `run_install: true` | finding |
   | `pnpm/action-setup` with `RUN_INSTALL: true` | finding |
   | `pnpm/action-setup` with no version and `packageManager` `pnpm@11` | finding |
@@ -312,6 +316,9 @@ install MUST name an exact version.
   | `devEngines.packageManager` pnpm 9.15.9 beside an exact pnpm 12 `packageManager` | finding (pnpm and `pnpm/action-setup` take it first) |
   | a tracked `pnpm-workspace.yaml` in another folder | finding (an install there reads it) |
   | a tracked `package.yaml` | finding (a manifest the scan does not read) |
+  | a script `gate` in `site/package.json`, a package of the workspace | finding (SUP-05 reads the root's scripts only) |
+  | a script `gate` in a tracked `tools/package.json`, which `cd tools && pnpm gate` would run | finding |
+  | the same `tools/package.json` starting with a byte-order mark | finding (pnpm drops the mark and runs the script) |
 
   The allow-list is the settings' `allowBuilds`, a block mapping (or `{}`, or missing); each allowed entry carries its
   reason in a comment holding a letter after its value on the same line, or on the line directly above it.
@@ -320,11 +327,13 @@ install MUST name an exact version.
   `overrides`; any other key is a finding, because it is not read (`packages`, `pmOnFail`, the two release-age keys
   and `overrides` are allowed and not judged here: none lets a dependency's script run). These rules are pnpm 12's,
   so the package manifest's `packageManager` is an exact pnpm 12 and it has no `devEngines.packageManager`. A
-  settings file other than this one and the consumer's (SUP-10), and a manifest written as `package.yaml`, `package.yml`
-  or `package.json5`, is a finding. The projects of the workspace (the root and each
-  `packages` entry, a literal folder holding a tracked `package.json`) have no install hook (`pnpm:devPreinstall`,
-  `preinstall`, `install`, `postinstall`, `preprepare`, `prepare`, `postprepare`): pnpm runs them on every install,
-  whatever the allow-list says. A missing or unreadable settings file, or one with a YAML directive (`%YAML`,
+  settings file other than this one and those of SUP-10, and a manifest written as `package.yaml`, `package.yml` or
+  `package.json5`, is a finding. The root's manifest has no install hook (`pnpm:devPreinstall`, `preinstall`,
+  `install`, `postinstall`, `preprepare`, `prepare`, `postprepare`): pnpm runs them on every install, whatever the
+  allow-list says. Every other tracked `package.json` (a `packages` entry, a literal folder holding one, or any other)
+  holds no script at all: SUP-05 reads the root's scripts only, and a `cd` or a `working-directory` into its folder
+  would run them unread; one the scan cannot read is a finding, because pnpm reads more than JSON does (a
+  byte-order mark first). A missing or unreadable settings file, or one with a YAML directive (`%YAML`,
   `%TAG`; so is every file this part's scans read), is "could not check". Stated limits: the user's and the runner's
   global settings, a manifest's `pnpm` field (pnpm 12 does not read it), and whether a reason says why.
 - Reason: an install script runs with the developer's and the runner's rights before any test or review.
@@ -392,6 +401,10 @@ cooldown whose every day field is at least 1, and grouped version updates.
   | the step or its job with `continue-on-error: true` | finding |
   | the step with `warn-only: true` | finding |
   | the step with `fail-on-severity: low`, `fail-on-scopes: runtime, development`, `allow-licenses` and `allow-ghsas` | passes |
+  | the step with `allow-dependencies-licenses: pkg:npm/xmlbuilder@11.0.1`, and `windows/pnpm-lock.yaml` resolving xmlbuilder 11.0.1 only | passes |
+  | the same, with that lockfile also resolving xmlbuilder 15.1.1 | finding (the action exempts every version of a name) |
+  | the same, with a tracked `package-lock.json` | finding (another package manager's lockfile is not read) |
+  | the step with `allow-dependencies-licenses: pkg:npm/xmlbuilder`, no version | finding |
   | the step with `fail-on-severity: critical` | finding |
   | the step with `base-ref` and `head-ref` | finding (a diff of one commit with itself is empty) |
   | that job with `env: {INPUT_WARN-ONLY: "true"}` | finding |
@@ -408,7 +421,10 @@ cooldown whose every day field is at least 1, and grouped version updates.
   Every job whose id is `dependency-review`, or whose `name` may report as it (in any case or spacing, an expression,
   not text), is judged. The review step's inputs may only be
   `fail-on-severity: low`, `fail-on-scopes` holding `runtime` and `development`, `allow-licenses` and `allow-ghsas`
-  (the reviewed exceptions of decision 001, not judged here), `warn-only: false`, `vulnerability-check: true` and
+  (the reviewed exceptions of decision 001, not judged here), `allow-dependencies-licenses` holding only
+  comma-separated `pkg:npm/<name>@<exact version>` entries (decision 001's exemptions; the action ignores the version,
+  so a version of such a package in any tracked `pnpm-lock.yaml` that no entry names is a finding, and so, while an
+  entry exists, is a tracked lockfile of another package manager, which is not read), `warn-only: false`, `vulnerability-check: true` and
   `license-check: true`; input names are read without regard to case, a value holding `${{` is a finding, and so is
   an `INPUT_` name in the step's, job's or workflow's `env:`.
 
@@ -417,8 +433,9 @@ cooldown whose every day field is at least 1, and grouped version updates.
 - Layer: static check.
 - Traces: PRD-S5.
 
-**SUP-09** The Dependabot configuration MUST cover npm for the consumer project's folder `/consumer`, with a cooldown
-whose every day field is at least 1, and grouped version updates.
+**SUP-09** The Dependabot configuration MUST cover npm for the folder of each project with settings of its own, the
+consumer project's `/consumer` and the Windows tests' `/windows`, with a cooldown whose every day field is at least 1,
+and grouped version updates.
 - Examples (the scan reads `.github/dependabot.yml`; the test runs every row as a canary; cooldown and group are judged
   as in SUP-07):
 
@@ -430,22 +447,28 @@ whose every day field is at least 1, and grouped version updates.
   | the `/consumer` entry without `cooldown` | finding |
   | the `/consumer` entry without a group for version updates | finding |
   | the `/consumer` entry with an `ignore` entry `dependency-name: svelte` | passes (CON-16 holds Svelte at the peer floor; a Svelte alert there is fixed by raising the floor) |
+  | an `npm` entry for directory `/windows`, cooldown and group as above | passes |
+  | no `npm` entry covering `/windows` | finding |
+  | the `/windows` entry with an `ignore` entry `dependency-name: svelte` | finding (the ignore is reviewed for `/consumer` only) |
 
-  The statement applies when the repository tracks `consumer/package.json` or `consumer/pnpm-workspace.yaml`, as
-  SUP-10; with neither, it does not apply. Break that turns it red: the `/consumer` entry removed from the
-  configuration.
-- Reason: the consumer project has its own manifest and lockfile (CON-01 of `spec/package.md`), which the root's
-  entry does not cover; its framework and build tools need the same delayed, grouped updates as the root's.
+  For each folder the statement applies when the repository tracks its `package.json` or `pnpm-workspace.yaml`, as
+  SUP-10; with neither, it does not apply to that folder. Break that turns it red: the `/consumer` entry removed from
+  the configuration.
+- Reason: the consumer project (CON-01 of `spec/package.md`) and the Windows tests (PRD-A5) each have their own
+  manifest and lockfile, which the root's entry does not cover; their dependencies need the same delayed, grouped
+  updates as the root's.
 - Layer: static check.
 - Traces: PRD-S5.
 
-**SUP-10** The consumer project's own package-manager settings MUST let no dependency install script run, except for
-the packages of the reviewed allow-list.
-- Examples (the scan reads `consumer/pnpm-workspace.yaml`, the consumer's own settings file, which the root's settings
-  do not reach because the consumer is not a member of the root's workspace (it is a workspace of its own, with the
-  members `consumer/plain/` and `consumer/bootstrap/`); each row is judged as in SUP-06; the test runs every row as a canary):
+**SUP-10** The own package-manager settings of each project with settings of its own, the consumer project
+(`consumer/`) and the Windows tests (`windows/`), MUST let no dependency install script run, except for the packages
+of the reviewed allow-list.
+- Examples (the scan reads each folder's `pnpm-workspace.yaml`, which the root's settings do not reach because the
+  folder is not a member of the root's workspace (the consumer is a workspace of its own, with the members
+  `consumer/plain/` and `consumer/bootstrap/`; the Windows tests have no members); each row is judged as in SUP-06;
+  the test runs every row as a canary):
 
-  | `consumer/pnpm-workspace.yaml` | Result |
+  | The folder's settings (`consumer/pnpm-workspace.yaml` unless the row names another file) | Result |
   |---|---|
   | `esbuild` refused (set to `false`), and an unlisted package with a script fails the install | passes |
   | `esbuild` allowed with no reason | finding |
@@ -455,17 +478,20 @@ the packages of the reviewed allow-list.
   | the consumer's `packageManager` `pnpm@9.15.9` | finding |
   | a `packages` entry with a glob in the consumer's settings | finding |
   | the file missing | could not check |
+  | `windows/pnpm-workspace.yaml` allowing no package, an unlisted package with a script failing the install, and an optional dependency removed by an override | passes |
+  | every package allowed in `windows/pnpm-workspace.yaml` | finding |
+  | a `postinstall` script in `windows/package.json` | finding |
+  | a script `build` in `windows/package.json` | finding (a `pnpm build` in that folder runs text SUP-05 does not read) |
 
-  The statement applies when the repository tracks `consumer/package.json` or `consumer/pnpm-workspace.yaml`; with
-  neither, it does not apply. The
-  consumer's manifest and its `packages` entries are judged as the root's in SUP-06 (an exact pnpm 12, no install
-  hook).
+  For each folder the statement applies when the repository tracks its `package.json` or `pnpm-workspace.yaml`; with
+  neither, it does not apply to that folder. Each folder's manifest and its `packages` entries are judged as the
+  root's in SUP-06 (an exact pnpm 12, no install hook), and they hold no script at all.
 
   Break that turns it red: `esbuild: true` with no reason in the consumer's settings.
 - Reason: with settings like the root's (no build allowed, unlisted builds failing) the consumer's install refuses
   `esbuild`'s script until `esbuild` is refused by name (MEASURED in this project's probe), and settings that allow
   every script would run code nobody reviewed before any test; SUP-06 states the rule for the repository's own settings,
-  this statement for the consumer's file.
+  this statement for the files of the projects with settings of their own.
 - Layer: static check.
 - Traces: PRD-S5.
 

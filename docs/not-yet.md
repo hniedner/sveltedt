@@ -10,6 +10,11 @@ Planned, in this order:
 
 - **Columns** (PRD-B10, PRD-B11, PRD-B12, PRD-A7; [#89] to [#92]): the column chooser, hiding, reordering and
   resizing, each with a way that needs no drag. They come as one group, after the local data source of 0.3.0.
+- **A finished look with the stylesheet alone** (PRD-T17, PRD-T6's defaults, PRD-B9's rows-per-page select on its own;
+  [#452]): the stylesheet gives the table its structure and system colours, but the table is only as wide as its
+  content, rows are not striped, the header has no rule of its own, the sort mark is a text arrow, and the controls
+  above the table and the pager's parts are not set on spaced lines. It is planned with the columns group (milestone 7:
+  [#452], [#456], [#457]).
 - **Row selection and child rows** (PRD-B13, PRD-B27; [#95], [#97], [#98]): the group after columns.
 - **The sticky header and sticky columns** (PRD-B14; [#104], [#173]): they need the column and selection columns in
   place first.
@@ -21,8 +26,10 @@ Planned, in this order:
 - **Announcing a local page that keeps its row count** ([#414]): with the local data source, a page change, search
   or filter that leaves the number of rows on the page unchanged is not announced (LOCAL-35); the live count
   changes only with that number, as the source never sets `busy`.
-- **Screen-reader runs** (PRD-A5, [#179]): SvelteDT is verified by automated checks in Chromium, Firefox and WebKit;
-  screen-reader runs are not yet done.
+- **Screen-reader runs beyond the first task script** (PRD-A5, [#432]): NVDA runs the first part of the
+  [screen-reader task script](screen-reader-tasks.md) in Firefox, Chrome and Edge in the Windows workflow, which is
+  not a required check; filters, loading, selection and moving a column are not in the script yet, VoiceOver is not
+  driven in CI, and the hand run before 1.0 is not yet done.
 - **The browser floor and real Safari** (PRD-E1, [#181]): the tests run in the browsers' current versions, not in
   Chrome and Edge 114, Firefox 128 or Safari 17; those floor versions are covered only in part, by static checks of
   the JavaScript APIs and the stylesheet; WebKit stands for Safari, which Playwright cannot drive.
@@ -39,6 +46,9 @@ Planned, in this order:
 
 Not yet scheduled:
 
+- **Easier column reordering, and the column state saved on the server** (PRD-B32, PRD-B33; [#460], [#461]): the
+  reordering the columns group brings works but is awkward; the table emits its column state and the application keeps
+  it where it chooses, with no help from the connection helper to load or save it on the server.
 - **Column footers** (PRD-B28).
 - **The connection helper's writable query and a first page loaded on the server** (PRD-B20): the helper reads the
   query once, when it is created, and loads the first page in the browser.
@@ -72,7 +82,6 @@ Not planned (owner's decisions; each may follow if adopters ask):
 [#120]: https://github.com/hniedner/sveltedt/issues/120
 [#172]: https://github.com/hniedner/sveltedt/issues/172
 [#173]: https://github.com/hniedner/sveltedt/issues/173
-[#179]: https://github.com/hniedner/sveltedt/issues/179
 [#181]: https://github.com/hniedner/sveltedt/issues/181
 [#248]: https://github.com/hniedner/sveltedt/issues/248
 [#250]: https://github.com/hniedner/sveltedt/issues/250
@@ -80,3 +89,9 @@ Not planned (owner's decisions; each may follow if adopters ask):
 [#309]: https://github.com/hniedner/sveltedt/issues/309
 [#400]: https://github.com/hniedner/sveltedt/issues/400
 [#414]: https://github.com/hniedner/sveltedt/issues/414
+[#432]: https://github.com/hniedner/sveltedt/issues/432
+[#452]: https://github.com/hniedner/sveltedt/issues/452
+[#456]: https://github.com/hniedner/sveltedt/issues/456
+[#457]: https://github.com/hniedner/sveltedt/issues/457
+[#460]: https://github.com/hniedner/sveltedt/issues/460
+[#461]: https://github.com/hniedner/sveltedt/issues/461

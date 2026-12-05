@@ -13,7 +13,7 @@ import {
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { after, test } from "node:test";
-import { analyse, check, ROWS } from "./check-supply.ts";
+import { analyse, check, ROWS, xmlbuilderLock } from "./check-supply.ts";
 import type { Files } from "./check-supply.ts";
 import { HERE } from "./gate-step.ts";
 import type { Row } from "./gate-step.ts";
@@ -80,14 +80,8 @@ const dependabot = (
 const BASE: Files = new Map([
   [SETTINGS, CLEAN_SETTINGS],
   [DEPENDABOT, dependabot()],
-  // the consumer project: its own manifest (SUP-10: an exact pnpm 12, no install hook) and its own settings
-  [
-    CONSUMER_MANIFEST,
-    JSON.stringify({
-      scripts: { build: "true" },
-      packageManager: "pnpm@12.19.0",
-    }),
-  ],
+  // the consumer project: its own manifest (SUP-10: an exact pnpm 12, no script) and its own settings
+  [CONSUMER_MANIFEST, JSON.stringify({ packageManager: "pnpm@12.19.0" })],
   [CONSUMER_SETTINGS, CLEAN_SETTINGS],
   [
     `${WF}/ci.yml`,
@@ -307,6 +301,13 @@ const SUP05: [label: string, found: boolean][] = [
   ["pnpm update where the package manifest has a script update", true],
   ["a package manifest script lint: npx publint", true],
   ["a step with shell: python {0}", true],
+  [
+    "a step with working-directory: windows running pnpm install --frozen-lockfile",
+    false,
+  ],
+  ["a step with working-directory: tools", true],
+  ["a job with defaults.run.working-directory: tools", true],
+  ["a workflow with defaults.run.working-directory: tools", true],
   ["Pnpm/Action-Setup with run_install: true", true],
   ["pnpm/action-setup with RUN_INSTALL: true", true],
   ["pnpm/action-setup with no version and packageManager pnpm@11", true],
@@ -321,7 +322,8 @@ const SUP05: [label: string, found: boolean][] = [
     false,
   ],
 ];
-const once = /action-setup|manifest|shell:|composite|env:|options:/i;
+const once =
+  /action-setup|manifest|shell:|composite|env:|options:|working-directory/i;
 test("SUP-05: the row table holds the statement's rows and results", () => {
   assert.deepEqual(
     table("SUP-05"),
@@ -375,6 +377,12 @@ const SUP06: [label: string, found: boolean][] = [
   ],
   ["a tracked pnpm-workspace.yaml in another folder", true],
   ["a tracked package.yaml", true],
+  ["a script gate in site/package.json, a package of the workspace", true],
+  [
+    "a script gate in a tracked tools/package.json, which cd tools && pnpm gate would run",
+    true,
+  ],
+  ["the same tools/package.json starting with a byte-order mark", true],
 ];
 test("SUP-06: the row table holds the statement's rows and results", () => {
   assert.deepEqual(
@@ -432,14 +440,14 @@ test("SUP-06: the allow-list and the strict setting must have their safe form", 
     "strictDepBuilds: true\nallowBuilds: {}\ndangerously-allow-all-builds: true\n",
   ])
     assert.ok(settings(bad) >= 1, bad);
-  // every allowed key, with a workspace package that has a manifest and no install hook
+  // every allowed key, with a workspace package that has a manifest and no script
   const all =
     "pmOnFail: ignore\npackages: [site]\nallowBuilds: {}\nstrictDepBuilds: true\n" +
     "dangerouslyAllowAllBuilds: false\nminimumReleaseAge: 4320\n" +
     "minimumReleaseAgeExclude: [x]\noverrides: {a: 1.0.0}\n";
   const site = withFile(SETTINGS, all).set(
     "site/package.json",
-    JSON.stringify({ scripts: { build: "vite build" } }),
+    JSON.stringify({ name: "site" }),
   );
   assert.deepEqual(findings(site, "SUP-06"), []);
   assert.equal(settings("strictDepBuilds: true\n"), 0, "allowBuilds missing");
@@ -587,6 +595,13 @@ const SUP10: [label: string, found: boolean][] = [
   ["a postinstall script in consumer/package.json", true],
   ["the consumer's packageManager pnpm@9.15.9", true],
   ["a packages entry with a glob in the consumer's settings", true],
+  [
+    "windows/pnpm-workspace.yaml allowing no package, an unlisted package with a script failing the install, and an optional dependency removed by an override",
+    false,
+  ],
+  ["every package allowed in windows/pnpm-workspace.yaml", true],
+  ["a postinstall script in windows/package.json", true],
+  ["a script build in windows/package.json", true],
 ];
 test("SUP-10: the row table holds the statement's rows and results", () => {
   assert.deepEqual(
@@ -701,7 +716,7 @@ test("SUP-10: the rules do not cross: the root's settings are SUP-06 only, the c
   assert.equal(findings(badConsumer, "SUP-10").length, 1);
   assert.deepEqual(findings(badConsumer, "SUP-06"), []);
 });
-test("SUP-10: the consumer's manifest names an exact pnpm 12 and has no install hook, as the root's does", () => {
+test("SUP-10: the consumer's manifest names an exact pnpm 12 and holds no script, not even one that is no install hook", () => {
   const onConsumer = (o: object) =>
     where(withFile(CONSUMER_MANIFEST, manifest(o)), "SUP-10");
   assert.deepEqual(onConsumer({ packageManager: "pnpm@12.0.0" }), []);
@@ -722,19 +737,23 @@ test("SUP-10: the consumer's manifest names an exact pnpm 12 and has no install 
     );
   assert.deepEqual(
     onConsumer({ packageManager: "pnpm@12.19.0", scripts: { build: "x" } }),
-    [],
+    [`SUP-10 ${CONSUMER_MANIFEST}`],
   );
 });
-test("SUP-10: a package of the consumer's own workspace is read for install hooks, relative to the consumer's folder", () => {
-  const files = (scripts: object) =>
+test("SUP-10: a package of the consumer's own workspace is read for scripts, relative to the consumer's folder", () => {
+  const files = (o: object) =>
     withFile(CONSUMER_SETTINGS, `${CLEAN_SETTINGS}packages: [app]\n`).set(
       "consumer/app/package.json",
-      manifest({ scripts }),
+      manifest(o),
     );
-  assert.deepEqual(where(files({ build: "x" }), "SUP-10"), []);
-  assert.deepEqual(where(files({ postinstall: "x" }), "SUP-10"), [
-    "SUP-10 consumer/app/package.json",
-  ]);
+  for (const o of [{}, { scripts: {} }])
+    assert.deepEqual(where(files(o), "SUP-10"), [], JSON.stringify(o));
+  for (const scripts of [{ build: "x" }, { postinstall: "x" }])
+    assert.deepEqual(
+      where(files({ scripts }), "SUP-10"),
+      ["SUP-10 consumer/app/package.json"],
+      JSON.stringify(scripts),
+    );
 });
 
 // ---- SUP-07 and SUP-09: the spec rows' labels and results (the first cell, backticks removed), then the rules the rows leave out
@@ -785,6 +804,9 @@ const SUP09: [label: string, found: boolean][] = [
   ["the /consumer entry without cooldown", true],
   ["the /consumer entry without a group for version updates", true],
   ["the /consumer entry with an ignore entry dependency-name: svelte", false],
+  ["an npm entry for directory /windows, cooldown and group as above", false],
+  ["no npm entry covering /windows", true],
+  ["the /windows entry with an ignore entry dependency-name: svelte", true],
 ];
 test("SUP-09: the row table holds the statement's rows and results", () => {
   assert.deepEqual(
@@ -1062,6 +1084,66 @@ test("SUP-09 applies when consumer/package.json or consumer/pnpm-workspace.yaml 
     );
 });
 
+const WINDOWS_MANIFEST = "windows/package.json";
+const WINDOWS_SETTINGS = "windows/pnpm-workspace.yaml";
+test("SUP-09 applies to /windows when windows/package.json or windows/pnpm-workspace.yaml is tracked, each folder on its own", () => {
+  assert.deepEqual(findings(BASE, "SUP-09"), []);
+  for (const file of [WINDOWS_MANIFEST, WINDOWS_SETTINGS]) {
+    const tracked = withFile(
+      file,
+      file === WINDOWS_MANIFEST
+        ? JSON.stringify({ packageManager: "pnpm@12.19.0" })
+        : CLEAN_SETTINGS,
+    );
+    assert.deepEqual(
+      findings(tracked, "SUP-09").map((f) => f.message),
+      ["no npm entry covers /windows"],
+      file,
+    );
+    // a /windows entry does not stand in for /consumer
+    tracked.set(DEPENDABOT, dependabot([npm("/"), gha("/"), npm("/windows")]));
+    assert.deepEqual(
+      findings(tracked, "SUP-09").map((f) => f.message),
+      ["no npm entry covers /consumer"],
+      file,
+    );
+  }
+});
+test("SUP-09: the /windows entry is judged as the /consumer entry: no cooldown day or no group is a finding", () => {
+  const windows = withFile(
+    WINDOWS_MANIFEST,
+    JSON.stringify({ packageManager: "pnpm@12.19.0" }),
+  );
+  const own = [npm("/"), gha("/"), npm("/consumer")];
+  for (const bend of [
+    { cooldown: { "default-days": 0 } },
+    { groups: undefined },
+  ]) {
+    windows.set(DEPENDABOT, dependabot([...own, npm("/windows", bend)]));
+    assert.deepEqual(
+      findings(windows, "SUP-09").map((f) => f.message.split(":")[0]),
+      ["npm /windows"],
+      JSON.stringify(bend),
+    );
+  }
+  windows.set(DEPENDABOT, dependabot([...own, npm("/windows")]));
+  assert.deepEqual(findings(windows, "SUP-09"), []);
+});
+test("SUP-10 judges windows/ as it judges consumer/: under SUP-10, on the windows/ file, only when tracked", () => {
+  assert.deepEqual(where(BASE, "SUP-10"), []);
+  const windows = new Map(BASE)
+    .set(WINDOWS_MANIFEST, JSON.stringify({ packageManager: "pnpm@12.19.0" }))
+    .set(WINDOWS_SETTINGS, `${CLEAN_SETTINGS}dangerouslyAllowAllBuilds: true\n`)
+    .set(
+      DEPENDABOT,
+      dependabot([npm("/"), gha("/"), npm("/consumer"), npm("/windows")]),
+    );
+  assert.deepEqual(where(windows, "SUP-10"), [`SUP-10 ${WINDOWS_SETTINGS}`]);
+  assert.deepEqual(findings(windows, "SUP-06"), []);
+  windows.delete(WINDOWS_SETTINGS);
+  assert.deepEqual(unreadableFiles(windows), [WINDOWS_SETTINGS]);
+});
+
 test("unreadable: a YAML directive makes a file could not check (a %YAML 1.1 reads yes as true)", () => {
   for (const [file, text] of [
     [SETTINGS, "%YAML 1.1\n---\nstrictDepBuilds: yes\nallowBuilds: {}\n"],
@@ -1078,6 +1160,30 @@ test("unreadable: a YAML directive makes a file could not check (a %YAML 1.1 rea
     analyse(withFile(SETTINGS, `---\n${CLEAN_SETTINGS}`)).unreadable,
     [],
   );
+});
+test("SUP-05: a working-directory is the root or a project folder in any common spelling, and nothing else", () => {
+  const at = (dir: unknown) =>
+    findings(
+      withFile(
+        `${WF}/x.yml`,
+        doc({ a: job({}, [{ run: "true", "working-directory": dir }]) }),
+      ),
+      "SUP-05",
+    ).length;
+  for (const dir of ["", ".", "./", "consumer", "./windows/", "windows/"])
+    assert.equal(at(dir), 0, JSON.stringify(dir));
+  for (const dir of [
+    "..",
+    "tools",
+    "./tools/",
+    "consumer/plain",
+    "/windows",
+    "windows/.",
+    "${{ x }}",
+    1,
+    null,
+  ])
+    assert.equal(at(dir), 1, JSON.stringify(dir));
 });
 const FROZEN = "pnpm install --frozen-lockfile";
 test("SUP-05: a frozen install passes with each listed option, and with several", () => {
@@ -1112,6 +1218,12 @@ const on = (pull_request: unknown) => ({ pull_request });
 const ALL_TYPES = ["opened", "synchronize", "reopened"];
 const dr = (o: Parameters<typeof drWorkflow>[0]): Files =>
   withFile(DRP, drWorkflow(o));
+/** The review step exempting `purl`, beside a Windows lockfile resolving these xmlbuilder `versions`. */
+const exempt = (purl: string, ...versions: string[]): Files =>
+  new Map(dr({ step: { with: { "allow-dependencies-licenses": purl } } })).set(
+    "windows/pnpm-lock.yaml",
+    xmlbuilderLock(...versions),
+  );
 /** One row of SUP-08: its label (the Workflows cell without backticks), the variants it covers and the stated result. */
 const SUP08: [label: string, variants: Files[], found: boolean][] = [
   [
@@ -1183,6 +1295,73 @@ const SUP08: [label: string, variants: Files[], found: boolean][] = [
       }),
     ],
     false,
+  ],
+  [
+    "the step with allow-dependencies-licenses: pkg:npm/xmlbuilder@11.0.1, and windows/pnpm-lock.yaml resolving xmlbuilder 11.0.1 only",
+    [
+      exempt("pkg:npm/xmlbuilder@11.0.1", "11.0.1"),
+      // two entries, comma-separated as the action splits them, may name two versions
+      exempt(
+        "pkg:npm/xmlbuilder@11.0.1, pkg:npm/xmlbuilder@15.1.1",
+        "11.0.1",
+        "15.1.1",
+      ),
+    ],
+    false,
+  ],
+  [
+    "the same, with that lockfile also resolving xmlbuilder 15.1.1",
+    [
+      exempt("pkg:npm/xmlbuilder@11.0.1", "11.0.1", "15.1.1"),
+      // a name in another case is the same package to the action
+      new Map(exempt("pkg:npm/xmlbuilder@11.0.1", "11.0.1")).set(
+        "consumer/pnpm-lock.yaml",
+        "packages:\n\n  XMLBuilder@15.1.1:\n    resolution: {integrity: sha512-x}\n",
+      ),
+      // a pnpm lockfile in any folder, and a double-quoted key, are read the same
+      new Map(exempt("pkg:npm/xmlbuilder@11.0.1", "11.0.1")).set(
+        "tools/pnpm-lock.yaml",
+        xmlbuilderLock("16.0.0"),
+      ),
+      new Map(exempt("pkg:npm/xmlbuilder@11.0.1", "11.0.1")).set(
+        "consumer/pnpm-lock.yaml",
+        'packages:\n\n  "xmlbuilder@16.0.0":\n    resolution: {integrity: sha512-x}\n',
+      ),
+      // another package manager's lockfile is not read, so its presence is a finding
+      ...[
+        "package-lock.json",
+        "site/yarn.lock",
+        "npm-shrinkwrap.json",
+        "bun.lock",
+      ].map((f) =>
+        new Map(exempt("pkg:npm/xmlbuilder@11.0.1", "11.0.1")).set(f, "{}"),
+      ),
+      // a version in the root's or the consumer's lockfile is judged the same
+      new Map(exempt("pkg:npm/xmlbuilder@11.0.1", "11.0.1")).set(
+        "pnpm-lock.yaml",
+        xmlbuilderLock("15.1.1"),
+      ),
+    ],
+    true,
+  ],
+  [
+    "the same, with a tracked package-lock.json",
+    [
+      new Map(exempt("pkg:npm/xmlbuilder@11.0.1", "11.0.1")).set(
+        "package-lock.json",
+        "{}",
+      ),
+    ],
+    true,
+  ],
+  [
+    "the step with allow-dependencies-licenses: pkg:npm/xmlbuilder, no version",
+    [
+      exempt("pkg:npm/xmlbuilder", "11.0.1"),
+      exempt("pkg:npm/xmlbuilder@^11.0.1", "11.0.1"),
+      exempt("pkg:npm/xmlbuilder@11.0.1, pkg:npm/sax", "11.0.1"),
+    ],
+    true,
   ],
   [
     "the step with fail-on-severity: critical",
