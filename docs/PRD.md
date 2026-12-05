@@ -83,6 +83,12 @@
   approved"; "and yes to the proposed PRD changes"): PRD-T17's points, `striped` and `hover` on by default
   (PRD-T6), fallbacks mixed from system colours (PRD-T1), the rows-per-page select placeable on its own (PRD-B9), and
   section 4.3's variant views.
+  Amended by the owner on 2026-12-05 ("it is awkward but sufficient in its first iteration"; "including serving the
+  state server-side. This is a should for now"; "both order and hidden columns - if we can also sort but only
+  without overcomplicating things"): PRD-B32, easier column reordering (#460), and PRD-B33, the column order and
+  hidden columns, and the sort if simple, saved on the server (#461), both should.
+  Amended by the owner on 2026-12-05 at about 09:30 PST ("remove the edge browser run"): PRD-E1's CI runs the
+  browser specs in branded Chrome only; Edge, which shares Chrome's engine, is not run on its own (#473).
   Order: PRD (approved) -> spec -> plan -> tests -> code. Order of work (owner): first perfect SvelteDT with its test
   site, only then move on; the first app starts on 1.0.
 - **Date:** 2026-11-17.
@@ -592,6 +598,27 @@ every state, the invalid-input alert's included. The table adds no behaviour to 
   the actions do (PRD-B17), so the button that opens one always works. The slot: owner, 2026-11-25; its place and its
   showing in every state: decided by the reviewer.
 - **Priority:** must
+
+#### PRD-B32
+
+Reordering columns is made easier than in the first columns release (PRD-B11).
+
+- **Reason:** "It is awkward but sufficient in its first iteration" (owner, 2026-12-05).
+- **Priority:** should
+
+#### PRD-B33
+
+The column state, both the order of the columns (PRD-B11) and the hidden columns (PRD-B10), can be saved on the server,
+and the sort with it if that adds no complexity. Users get what DataTables' `stateSave` (with `stateLoadCallback` and
+`stateSaveCallback`) keeps for these, and more where SvelteDT does better. How the connection helper (PRD-B20) loads
+and saves the state is settled in its spec, and a first page loaded on the server keeps working. The component still
+stores no preferences (section 2): it passes the state on, and the application's server keeps it; a saved state that
+no longer fits the given columns is normalised as any given column state is.
+
+- **Reason:** "We should save the column state - both order and hidden columns - if we can also sort but only without
+  overcomplicating things. We should meet the expectations that users have from datatables (but we can be better in
+  cases)" (owner, 2026-12-05).
+- **Priority:** should
 
 **Slow data sources** (explanatory: it restates PRD-B15, PRD-A4, PRD-B20, PRD-B22 to PRD-B24 and PRD-D6 in one place,
 and adds no requirement). Loading shows the loading text, never the empty text, with `aria-busy` (PRD-B15) and a polite
@@ -1321,10 +1348,10 @@ given row is present (PRD-P1); 250 or fewer new rows show at once; a page render
 #### PRD-E1
 
 Support: Chrome and Edge 114+, Firefox 128+, Safari 17+. CI tests Playwright's Chromium, Firefox and WebKit pinned by
-the lockfile, versions recorded per release; CI also runs the browser specs in the branded Chrome and Edge channels
-and in WebKit on a macOS runner (#181), the versions recorded per run; WebKit stands for Safari, which Playwright
-cannot drive, and the support statement says so; `eslint-plugin-compat` with that floor flags JavaScript APIs above
-it. The stylesheet uses no CSS nesting and
+the lockfile, versions recorded per release; CI also runs the browser specs in the branded Chrome channel and in
+WebKit on a macOS runner (#181), the versions recorded per run; Edge shares Chrome's engine and is not run on its own;
+WebKit stands for Safari, which Playwright cannot drive; the support statement says both; `eslint-plugin-compat` with
+that floor flags JavaScript APIs above it. The stylesheet uses no CSS nesting and
 no feature above the floor, except inside an `@supports` block whose behaviour below it is stated and tested in a real
 browser (owner, 2026-12-03, for the filter dialog's placement by anchor positioning), checked statically; a canary file
 using a feature above the floor outside `@supports` and a nested rule must turn the check red (the tool is chosen at

@@ -1,9 +1,15 @@
-/* THEME-11: an application rule of a class and an element restyles the body cells' padding */
+/* THEME-11: an application rule of a class and an element restyles the body cells' padding and surface */
 .app td {
   padding: 4px;
+  background-color: rgb(255, 240, 200);
 }
 
 /* THEME-10: a reset's element rule, as Eric Meyer's gives th its parent's font; the header cells stay bold */
 th {
   font-weight: inherit;
+}
+
+/* THEME-11: an application rule of one class, given by rowClass and cellClass, over the stripe and the surface */
+.app-mark {
+  background-color: rgb(200, 230, 255);
 }

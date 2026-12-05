@@ -55,6 +55,7 @@ export default defineConfig({
         join(import.meta.dirname, "host-none.html"),
         join(import.meta.dirname, "host-bootstrap.html"),
         join(import.meta.dirname, "host-none-app.html"),
+        join(import.meta.dirname, "host-none-app-first.html"),
         join(import.meta.dirname, "host-bootstrap-app.html"),
       ],
     },

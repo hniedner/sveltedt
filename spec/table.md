@@ -1718,12 +1718,16 @@ each, of its own font, and wrap to a further line where the width runs out; ever
 - Traces: PRD-T17, PRD-T11.
 
 **THEME-11** On each host, an application rule of a class and an element on a body cell MUST override the
-stylesheet's padding.
+stylesheet's padding and the cell's surface.
 - Example: each host page of THEME-10 with, after the package's stylesheet, one application file holding
   `.app td { padding: 4px }`, and the table of THEME-10 inside an element with class `app`: every body cell's
   `padding-top`, `padding-right`, `padding-bottom` and `padding-left` compute to `4px`. A second table outside
-  `.app`, `regionLabel` "Other table", on the same page keeps the stylesheet's padding. These are their own pages:
-  THEME-10's pages hold no application file. Not yet tested until then, as THEME-10.
+  `.app`, `regionLabel` "Other table", on the same page keeps the stylesheet's padding. The same file's
+  `.app td { background-color }` gives every body cell of the first table its colour, over the stripe (r1) and the
+  surface (r2), while the second table's cells keep the stripe and the surface (THEME-62). A rule of one class that
+  `rowClass` gives r1 and `cellClass` gives r2's Name cell wins over the stripe and the surface even in a file loaded
+  before the package's stylesheet: those cells show its colour, and r2's other cell the surface. These are their own
+  pages: THEME-10's pages hold no application file. Not yet tested until then, as THEME-10.
 - Reason: an application restyles the table with an ordinary rule, without `!important` (PRD-T11 (b), PRD-D9); the
   stylesheet's one-class selectors (THEME-12) make that hold in this load order.
 - Layer: real browser (Chromium, Firefox, WebKit).
@@ -5404,11 +5408,15 @@ keyboard.
 
 **A11Y-11** In forced-colours mode, focus indicators, box states, sort marks, separators, the progress indicator and
 the "Cancel" and "Try again" buttons MUST stay visible.
-- Examples (the test runs every row; Chromium's forced-colours emulation (`forcedColors: 'active'`), the default
-  view; every screenshot is taken with animations disabled and the mouse outside the component; "drawn" means that a
-  screenshot of the element's box differs from a screenshot of the same box with the element set to
-  `visibility: hidden`; "differ" means that two screenshots of the same box differ; a focus row's box is the
-  control's box grown by 8 CSS px on each side, so a ring drawn outside the control is in the shot):
+- Examples (the test runs every row, the default view, in Chromium's forced-colours emulation (`forcedColors: 'active'`)
+  in bundled headless Chromium; and, for the rows whose controls the test site serves (this file's coverage row of
+  PRD-A8; #494 for the rest), in Firefox, Chrome and Edge under a real Windows contrast theme (the Windows workflow,
+  decision 012). That run checks before each test that the theme is on and, in a test of its own, that two author
+  backgrounds paint alike, and runs each row's check also on a planted break of the same element, a mark drawn by
+  `box-shadow` only, which the check must fail; every screenshot is taken with animations disabled and the mouse outside
+  the component; "drawn" means that a screenshot of the element's box differs from a screenshot of the same box with the
+  element set to `visibility: hidden`; "differ" means that two screenshots of the same box differ; a focus row's box is
+  the control's box grown by 8 CSS px on each side, so a ring drawn outside the control is in the shot):
 
   | Item | Check |
   |---|---|
@@ -5423,9 +5431,10 @@ the "Cancel" and "Try again" buttons MUST stay visible.
   | "Try again" (`onretry`, `status 'stopped'`) | drawn |
 
 - Reason: users of high-contrast modes lose any state shown only by a background, a box-shadow or a custom colour
-  (PRD-A8). Stated limits (PRD section 4.3): Firefox's emulation only flips the media query, so its rendered proof is
-  the release's contrast-theme step (PRD-A5); WebKit has no rendered proof, a limit PRD-D3 states.
-- Layer: real browser (Chromium only, for the reason above).
+  (PRD-A8). Stated limits (PRD section 4.3): Playwright's emulation does not paint forced colours in headed Chrome and
+  Edge and paints stand-in colours in Playwright's Firefox, so their rendered proof is the real theme; WebKit has no
+  rendered proof, a limit PRD-D3 states.
+- Layer: real browser (Chromium's emulation; Firefox, Chrome and Edge under the Windows contrast theme).
 - Traces: PRD-A8.
 
 **I18N-02** Under `dir="rtl"`, the component's reading order MUST be its document order and its layout MUST mirror.
@@ -5637,7 +5646,8 @@ line of RND-17 for the code below.
 - Traces: PRD-T8.
 
 **THEME-55** With several faults at once, the console line MUST name the faults of RND-05, SORT-15, FILT-32, COL-25,
-SEL-10 and CHILD-09 first, in that order, then `classInvalid` (THEME-31, THEME-56) and then `alignInvalid` (THEME-31).
+SEL-10 and CHILD-09 first, in that order, then `classInvalid` (THEME-31, THEME-56), `alignInvalid` (THEME-31) and
+`variantInvalid` (THEME-61).
 - Example: a column-chooser fault of COL-25, a selection fault of SEL-10 or a child-row fault of CHILD-09 given with a
   column `class` of 5: the console line names the COL-25, SEL-10 or CHILD-09 code, not `classInvalid`.
 - Reason: as THEME-31's order; split from it, since this group is built before COL-25, SEL-10 and CHILD-09. The last of
@@ -5663,9 +5673,10 @@ line of RND-17 for `classInvalid`, as THEME-31.
 
 ## 18. Tokens, contrast and variants (THEME, milestone 8)
 
-These statements add `density` (`'normal'`, the default, or `'compact'`) and the booleans `striped`, `hover`,
-`cellBorders` and `orderColumn`, each `false` by default (PRD-T5, T6, T13; DataTables' `compact`, `stripe`, `hover`,
-`cell-border` and `order-column`, FETCHED 2026-11-18 in the PRD), the example token set and the token-pair table
+These statements add `density` (`'normal'`, the default, or `'compact'`) and the booleans `striped` and `hover`, each
+`true` by default, and `cellBorders` and `orderColumn`, each `false` by default (PRD-T5, T6, T13; DataTables' `compact`,
+`stripe`, `hover`, `cell-border` and `order-column`, FETCHED 2026-11-18 in the PRD; `striped` and `hover` on as in its
+`display` class, PRD-T6 amended 2026-12-05), the example token set and the token-pair table
 (PRD-T4, A12). "The example token set" is the stylesheet of `--sdt-*` values the site ships and the documentation shows,
 in a light and a dark set. "The token-pair table" is a table in the documentation, beside the token table of THEME-02,
 with one row per pair: each side's role as THEME-33 names it ("body text", "the stripe") and its token, and the ratio
@@ -5680,7 +5691,8 @@ as `undefined` or `null` counts as not given. Cell borders are not claimed under
 size budgets of the variants (PRD-T10 with P2, P3) are the performance group's. A later theming branch states when the
 hover surface is painted (`hover` off, and devices that cannot hover; PRD-T6), while THEME-41 states only its place in
 the paint order and THEME-33 its pairs; that branch also states the browser check of computed colours in each theme view
-(PRD-A12) and the no-token view's cell backgrounds (PRD section 4.3).
+(PRD-A12) and the no-token view's cell backgrounds (PRD section 4.3). "The surface" is the body rows' own background;
+"the page" is whatever lies behind the table (the application's background, `Canvas` unless it sets one).
 
 **THEME-33** The token-pair table MUST hold a row for each of these pairs, in the light and in the dark set.
 - Examples (the check reads the token-pair table and compares its pairs, by the role columns, with this list; a missing
@@ -5694,7 +5706,7 @@ the paint order and THEME-33 its pairs; that branch also states the browser chec
   | header text | the header surface | 4.5 |
   | the focus ring, a row box's border and its checked mark | the surface, the stripe, the hover surface, the selected surface, the sorted-column surface of rank 1, 2 and 3 or later | 3 |
   | a sort mark, a column separator, the focus ring, the header hover outline | the header surface | 3 |
-  | the progress indicator, the boundary of "Cancel" and of "Try again" | the surface | 3 |
+  | the progress indicator, the boundary of "Cancel" and of "Try again" | the page | 3 |
   | the filter dialog's text | the filter dialog's background | 4.5 |
   | the filter dialog's border | the filter dialog's background | 3 |
 
@@ -5707,19 +5719,19 @@ the paint order and THEME-33 its pairs; that branch also states the browser chec
 **THEME-41** Each body cell of a data row MUST show exactly one opaque surface: the first that applies of the selected
 surface, the hover surface, the sorted-column surface of its rank, the stripe and the surface.
 - Examples (the test runs every row in the light view with `striped`, `hover` and `orderColumn` on, sorted by Name; in a
-  desktop context without touch; r2 is on a striped place; the test first asserts that the values of the surface, the
+  desktop context without touch; r1 is on a striped place; the test first asserts that the values of the surface, the
   stripe, rank 1, hover, the selected surface, body text and selected text colours differ pairwise; each cell's computed
   background has alpha 1 and equals the named token's value):
 
   | Cell | Selected | Pointer over its row | Surface shown | Text colour |
   |---|---|---|---|---|
-  | r1, Code | no | no | the surface | body text |
-  | r2, Code | no | no | the stripe | body text |
-  | r2, Code | no | yes | the hover surface | body text |
-  | r2, Name | no | no | the sorted-column surface of rank 1 | body text |
-  | r2, Name | no | yes | the hover surface | body text |
-  | r2, Name | yes | yes | the selected surface | the selected text |
-  | r1, Code | yes | no | the selected surface | the selected text |
+  | r2, Code | no | no | the surface | body text |
+  | r1, Code | no | no | the stripe | body text |
+  | r1, Code | no | yes | the hover surface | body text |
+  | r1, Name | no | no | the sorted-column surface of rank 1 | body text |
+  | r1, Name | no | yes | the hover surface | body text |
+  | r1, Name | yes | yes | the selected surface | the selected text |
+  | r2, Code | yes | no | the selected surface | the selected text |
 - Reason: DataTables paints the selected surface over hover, the sorted column and stripes (FETCHED 2026-11-19, the
   DataTables 2.3.2 stylesheet; the PRD's class names are those of 3.1.5), but as translucent tints that add up; one opaque token per cell lets the token pairs
   decide contrast (PRD-A12, DEP-48).
@@ -5781,22 +5793,41 @@ THEME-10's named set.
 - Layer: real browser (Chromium, Firefox, WebKit).
 - Traces: PRD-T5.
 
-**THEME-20** With `striped`, every second data row MUST have the stripe surface on each of its body cells, counted
-over data rows only, unless a surface of higher precedence applies (THEME-41).
+**THEME-20** With `striped`, the stripe MUST be counted over data rows only, also where a data row has a child row
+open, and a sticky cell of a striped row MUST show the stripe.
 - Examples (the test runs every row; the light view):
 
   | Body rows, in order | Cells with the stripe surface |
   |---|---|
-  | r1 to r4 | the cells of r2 and r4 |
-  | r1, r1's child row, r2, r3 | the cells of r2; the child row's cells keep the surface |
-  | the empty message (`rows []`) | none |
-  | r1 to r4, `striped` not given | none |
-  | page 2 of `pageSize` 3: r4, r5, r6 | the cells of r5 (the count starts on each page) |
+  | r1, r1's child row, r2, r3 | the cells of r1 and r3; the child row's cells keep the surface |
+  | r1 to r4, Name sticky | the cells of r1 and r3, their Name cell included |
 
-  A sticky cell of a striped row shows the stripe: stripe and hover are painted on each body cell (PRD-T6).
-- Reason: DataTables' `stripe`; a message row or a child row is not a data row, so it must not shift the pattern
-  (PRD-T6, STATE-03); the count starts on each page because the table holds one page. Which surface wins on a striped
-  cell is THEME-41's.
+  Not yet tested: the child rows (CHILD) and sticky cells (STK) arrive in later milestones; THEME-62 states and tests
+  the stripe without them. Stripe and hover are painted on each body cell (PRD-T6).
+- Reason: DataTables' `stripe`; a child row is not a data row, so it must not shift the pattern (PRD-T6). Which
+  surface wins on a striped cell is THEME-41's.
+- Layer: real browser (Chromium, Firefox, WebKit).
+- Traces: PRD-T6.
+
+**THEME-62** With `striped`, the first, third and every other odd data row MUST have the stripe surface on each of its
+body cells, counted from the first row of the page; a message row MUST keep the surface; and every body cell's text
+MUST be `--sdt-text`'s value, or with no token `CanvasText`, whatever the page's own text colour.
+- Examples (the test runs every row; the message rows in the no-token view, the others in the light view; each cell's
+  computed background equals the value of `--sdt-surface` or `--sdt-stripe`, or with no token `Canvas` for the
+  surface; the test first asserts that the surface and the stripe differ):
+
+  | Body rows, in order | Cells with the stripe surface |
+  |---|---|
+  | r1 to r4 | the cells of r1 and r3; r2 and r4 show the surface |
+  | page 2 of `pageSize` 5: r6 to r10 | the cells of r6, r8 and r10 (the count starts on each page) |
+  | the empty message (`rows []`) | none: its cell shows the surface |
+  | the stopped message (`status 'stopped'`) | none: its cell shows the surface |
+  | r1 to r4, `striped` not given | the cells of r1 and r3 (the default) |
+  | r1 to r4, `striped false` | none |
+
+- Reason: DataTables' `stripe` and its `display` class, whose first data row is striped (FETCHED 2026-12-05, the
+  DataTables 3.1.5 stylesheet: `tbody tr:nth-child(odd)`); the table holds one page, so the count starts on each page;
+  a message row is not a data row (PRD-T6, STATE-03).
 - Layer: real browser (Chromium, Firefox, WebKit).
 - Traces: PRD-T6.
 
@@ -5911,7 +5942,7 @@ pointer.
 - Example: A11Y-11's rows, in the compact view with the light set: each passes.
 - Reason: stripes, hover and the sorted-column surface may vanish under forced colours; states keep their own marks
   (PRD-A8, PRD-T6).
-- Layer: real browser (Chromium only, as A11Y-11).
+- Layer: real browser (Chromium's emulation, as A11Y-11's).
 - Traces: PRD-A8, PRD-T10.
 
 **THEME-46** The package's stylesheet MUST NOT define a `--sdt-*` custom property.
@@ -5937,16 +5968,37 @@ for the code below.
   | Invalid input | Code | Console text (development) |
   |---|---|---|
   | `density` is given and is not `'normal'` or `'compact'` (`'dense'`, 5) | `densityInvalid` | "The density is not valid." |
-  | `striped`, `hover`, `cellBorders` or `orderColumn` is given and is not `true` or `false` (`'yes'`, 1) | `variantInvalid` | "A table variant setting is not valid." |
-  | `density 'dense'` and `striped 'yes'` | `densityInvalid` | "The density is not valid." |
+  | `hover`, `cellBorders` or `orderColumn` is given and is not `true` or `false` (`'yes'`, 1) | `variantInvalid` | "A table variant setting is not valid." |
+  | `density 'dense'` and `cellBorders 'yes'` | `densityInvalid` | "The density is not valid." |
   | a column's `align 'left'` and `density 'dense'` | `alignInvalid` | "A column alignment is not valid." |
 
   With several faults at once, the console line names the faults of RND-05, SORT-15, FILT-32, COL-25, SEL-10, CHILD-09,
   THEME-31 and THEME-56 first, in THEME-55's order, then the first two rows of this table in their order.
-  `density null` with `striped null` renders no alert, the normal density and no stripe (as not given).
+  `density null` with `cellBorders null` renders no alert, the normal density and no cell borders (as not given).
+  THEME-61 states the same fault for `striped`.
 - Reason: a variant the application meant to set and the table silently dropped changes what users see (PRD-B16).
 - Layer: component.
 - Traces: PRD-B16, PRD-T5, PRD-T6, PRD-T13.
+
+**THEME-61** For a `striped` that is given and is not `true` or `false`, the table MUST render the alert of RND-05 and
+write the console line of RND-17 for `variantInvalid`; given as `undefined` or `null`, it MUST take its default,
+`true`.
+- Examples (as RND-05; the test runs every row: for an alert, one element with `role="alert"` holding
+  `invalidInput`'s text, no `table` element, and the console line of the row):
+
+  | Input | The table shows | Console text (development) |
+  |---|---|---|
+  | `striped 'yes'` or `striped 1` | the alert | "SvelteDT: variantInvalid: A table variant setting is not valid." |
+  | `striped` not given, `undefined`, `null` or `true` | the table, striped (the class `sdt-striped` on the table) | none |
+  | `striped false` | the table, without the class | none |
+  | a column's `align 'left'` and `striped 'yes'` | the alert | "SvelteDT: alignInvalid: A column alignment is not valid." |
+
+  The fault comes after THEME-31's and THEME-56's (THEME-55), and before the other faults of THEME-38. Like those it
+  keeps "Reset table" (FILT-30): the columns have passed RND-05's checks.
+- Reason: a variant the application meant to set and the table silently dropped changes what users see (PRD-B16); a
+  Svelte prop default applies to `undefined` only, and section 18 counts `null` as not given.
+- Layer: component.
+- Traces: PRD-B16, PRD-T6.
 
 ## Trace
 
@@ -6298,6 +6350,7 @@ for the code below.
 | THEME-41 | PRD-T6, PRD-T13, PRD-A12 |
 | THEME-19 | PRD-T5 |
 | THEME-20 | PRD-T6 |
+| THEME-62 | PRD-T6 |
 | THEME-36 | PRD-T6 |
 | THEME-25 | PRD-T13 |
 | THEME-21 | PRD-T9 |
@@ -6314,6 +6367,7 @@ for the code below.
 | THEME-51 | PRD-T11 |
 | THEME-52 | PRD-T11 |
 | THEME-38 | PRD-B16, PRD-T5, PRD-T6, PRD-T13 |
+| THEME-61 | PRD-B16, PRD-T6 |
 | A11Y-46 | PRD-A9, PRD-A10 |
 | A11Y-37 | PRD-A3 |
 | A11Y-38 | PRD-A3 |
@@ -6358,7 +6412,7 @@ state in their own statements.
 | PRD-B9 | PAGE-41, and PAGE-01 to PAGE-27 except PAGE-19 and PAGE-20 | in full |
 | PRD-B26 | PAGE-37, PAGE-38, PAGE-39, PAGE-40, PAGE-16, PAGE-19, I18N-01 | in full |
 | PRD-B15 | STATE-01, STATE-02, STATE-03, STATE-04, STATE-06, STATE-07, STATE-08, A11Y-15, RND-13, A11Y-05, STATE-20, STATE-21, A11Y-21, STATE-28 | in full |
-| PRD-B16 | RND-05, RND-09, RND-10, RND-13, RND-14, RND-17, STATE-08, EXP-02, EXP-04, SORT-15, SORT-16, STATE-22, STATE-24, FILT-32, FILT-39, COL-25, SEL-10, CHILD-09, THEME-31, THEME-55, THEME-56, THEME-38, STK-11 | in full for the props so far; later groups state the faults of their own props in their own statements |
+| PRD-B16 | RND-05, RND-09, RND-10, RND-13, RND-14, RND-17, STATE-08, EXP-02, EXP-04, SORT-15, SORT-16, STATE-22, STATE-24, FILT-32, FILT-39, COL-25, SEL-10, CHILD-09, THEME-31, THEME-55, THEME-56, THEME-38, THEME-61, STK-11 | in full for the props so far; later groups state the faults of their own props in their own statements |
 | PRD-B17 | EXP-02, EXP-01, EXP-03 | in full |
 | PRD-B31 | EXP-04, EXP-06, EXP-05 | in full |
 | PRD-B18 | ID-01, ID-02, ID-03, CHILD-11 | in part: each later group that adds an id reference states its instances in its own statement |
@@ -6370,7 +6424,7 @@ state in their own statements.
 | PRD-A2 | A11Y-01, A11Y-13, A11Y-09, A11Y-12, A11Y-08, A11Y-02, A11Y-04, A11Y-03, SORT-06, SORT-08, A11Y-35, STK-09, SORT-28, FILT-56 | in full |
 | PRD-A3 | A11Y-12, A11Y-08, A11Y-10, FOOT-03, RND-14, SORT-11, PAGE-10, PAGE-05, PAGE-21, PAGE-06, PAGE-23, A11Y-17, A11Y-19, PAGE-33, STATE-25, A11Y-23, A11Y-24, A11Y-27, A11Y-28, A11Y-29, A11Y-30, A11Y-31, FILT-24, FILT-31, EXP-04, FILT-45, FILT-50, COL-29, COL-11, PAGE-40, CHILD-07, CHILD-13, CHILD-16, A11Y-37, A11Y-38, A11Y-48, I18N-03 | in part: focus and no-scroll after the intents of later groups, and the place of the sort buttons and "Reset table" in the Tab order, arrive as the later groups' own statements |
 | PRD-A4 | A11Y-05, A11Y-14, A11Y-15, A11Y-22, A11Y-20, A11Y-26, COL-12, COL-18, PAGE-39, CHILD-15 | in full |
-| PRD-A8 | A11Y-11, THEME-45, COL-39 | in part: the contrast-theme step of the release (PRD-A5) is the rendered proof in Firefox; WebKit's limit is stated in PRD-D3 |
+| PRD-A8 | A11Y-11, THEME-45, COL-39 | in part: the Windows contrast-theme run holds A11Y-11's rows that the site's pages serve today (focus on the sort, pager, filter, local-data, slow-load and wide-table pages, the rank-2 sort mark, the progress indicator, "Still loading", "Cancel" and "Try again"); the row boxes, the separators, the skip link and the full page come with their controls (#494); WebKit's limit is stated in PRD-D3 |
 | PRD-A10 | A11Y-16, SORT-18, PAGE-28, A11Y-46 | in part: the skip-link and dialog groups state their own controls in their own statements |
 | PRD-I1 | RND-06, SORT-17, PAGE-19, I18N-01, STATE-26, FILT-33, FILT-55, FILT-47, COL-23, COL-30, COL-36, PAGE-37, PAGE-38, SEL-11, CHILD-10, A11Y-47 | in part: later groups state their own words in their own statements |
 | PRD-A9 | A11Y-36, A11Y-46, A11Y-48 | in full |
@@ -6392,6 +6446,7 @@ state in their own statements.
 | PRD-T15 | THEME-04, THEME-08, FOOT-04 | in part: the built-package half runs once the package is built (PRD-K2); the hook props' own classes are stated with PRD-T7, PRD-T8 and PRD-T14 |
 | PRD-T11 | THEME-10, THEME-11, THEME-50, THEME-51, THEME-52, SORT-25, PAGE-36, THEME-16 | in part: the Tailwind 4 host is CON-12 and CON-13 of `spec/package.md`, and the Bootstrap 5.3 host in a SvelteKit app CON-40 and CON-41, which measure the table only; the sort marks, the dialogs (the chooser, the grips and the separators: THEME-16) and the progress indicator add their own statements as THEME-10 for them; the owner's checkpoint at the end of the walking-skeleton milestone is the plan's |
 | PRD-T16 | THEME-12 | in full |
+| PRD-T6 | THEME-62, THEME-61, THEME-20, THEME-41, THEME-36, THEME-38 | in part: the hover surface and the browser check of the surfaces' colours come with a later theming branch, the stripe with child rows and on sticky cells (THEME-20) with those features, and `cellBorders` (THEME-36, THEME-38) with its own branch |
 | PRD-E1 | THEME-57 | in part: the stylesheet's static check; the JavaScript floor is eslint-plugin-compat's (docs/decisions/001-quality-tooling.md), and the browser runs are CI's jobs, neither stated here |
 | PRD-T7 | THEME-23, THEME-31 | in full |
 | PRD-T8 | THEME-24, THEME-28, THEME-29, THEME-53, THEME-54, THEME-56 | in full |

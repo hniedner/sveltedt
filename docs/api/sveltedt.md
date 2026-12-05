@@ -714,6 +714,13 @@ The order the server applied, the lead first; null or absent: no order.
 
 Where the rows stand; default `'ready'`.
 
+##### striped?
+
+> `optional` **striped?**: `boolean` \| `null`
+
+Every other data row, from the first, shows the stripe surface (`--sdt-stripe`); default true. Null or undefined
+is the default; any value but a boolean shows the invalid-input alert.
+
 ***
 
 ### DataTableQuery
