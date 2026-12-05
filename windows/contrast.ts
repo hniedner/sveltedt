@@ -207,22 +207,33 @@ async function expectFocusShown(page: Page, name: string): Promise<void> {
 }
 
 // Tabs from the start of the page through every stop until focus leaves the page or comes back to the first, checking
-// each, and pressing Enter on each filter button so its dialog's controls are reached in turn (A11Y-45). Returns the
-// stops in order.
+// each. On a filter button it presses Enter, so its dialog's controls are reached in turn (A11Y-45): opening moves
+// focus to the dialog's first field (FILT-12) in the dialog's toggle event, which comes before the next Tab in one
+// engine and after it in another, so the loop waits for it and takes that field as the next stop. Returns the stops.
 async function tabThrough(page: Page): Promise<string[]> {
   const seen: string[] = [];
+  let opened = false;
   for (let i = 0; i < 80; i++) {
-    await page.keyboard.press("Tab");
+    if (!opened) await page.keyboard.press("Tab");
     const name = await describe(page);
     if (name === null || name === seen[0]) return seen;
     seen.push(name);
     await expectFocusShown(page, name);
-    if (
-      await page
-        .locator(":focus")
-        .evaluate((el) => el.hasAttribute("popovertarget"))
-    )
+    opened = await page
+      .locator(":focus")
+      .evaluate((el) => el.hasAttribute("popovertarget"));
+    if (opened) {
       await page.keyboard.press("Enter");
+      await expect
+        .poll(
+          () =>
+            page.evaluate(
+              () => !!document.activeElement?.closest(":popover-open"),
+            ),
+          `could not check: opening the dialog of ${name} did not move focus into it`,
+        )
+        .toBe(true);
+    }
   }
   throw new Error(
     `could not check: more than 80 Tab stops: ${seen.join(", ")}`,
