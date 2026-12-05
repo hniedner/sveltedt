@@ -175,8 +175,7 @@ test("the pager, a blocked step and the current page", async ({
   const rows: Rows = { handled: [], skipped: [] };
   try {
     await open(page, nvda, "/pager-plain.html");
-    // The page's main landmark comes before the pager's navigation
-    await nvda.nextLandmark();
+    // The reader starts in main, at the page's heading, so the first D reaches the pager's navigation (first run)
     await nvda.nextLandmark();
     check(rows, "N8", await nvda.lastSpokenPhrase());
     // First page, then Previous page: both blocked on the first page and still focusable (PAGE-05)
