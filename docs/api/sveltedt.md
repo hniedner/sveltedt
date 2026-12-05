@@ -5,6 +5,21 @@ whose tokens and classes are in [the styling guide](https://github.com/hniedner/
 
 ## Interfaces
 
+### DataTableColumnState
+
+The application's column state, which it stores as the user's preference.
+
+#### Properties
+
+##### hidden
+
+> `readonly` **hidden**: readonly `string`[]
+
+The ids of the hidden columns. An id that names no column hides nothing; at least one given column must stay
+shown.
+
+***
+
 ### DataTableFilterOption
 
 One option of a categorical filter; neither its value nor its label is empty.
@@ -175,6 +190,23 @@ The name of a categorical filter's find field, called with the column's label.
 
 `string`
 
+##### hiddenColumn
+
+> `readonly` **hiddenColumn**: (`label`) => `string`
+
+A hidden column's label where the table names it: in its filter's badge and in the sort summary, called with the
+label.
+
+###### Parameters
+
+###### label
+
+`string`
+
+###### Returns
+
+`string`
+
 ##### invalidInput
 
 > `readonly` **invalidInput**: `string`
@@ -272,6 +304,24 @@ The rank shown beside a sorted column's name while two or more columns are sorte
 
 `string`
 
+##### sortSummary
+
+> `readonly` **sortSummary**: (`entries`) => `string`
+
+The whole order in words, shown before the table while a column of the order is hidden, called with the order's
+entries, the lead first. The default marks a hidden column with the default `hiddenColumn`; a consumer who replaces
+`hiddenColumn` replaces this too.
+
+###### Parameters
+
+###### entries
+
+readonly [`DataTableSortSummaryEntry`](#datatablesortsummaryentry)[]
+
+###### Returns
+
+`string`
+
 ##### stillLoading
 
 > `readonly` **stillLoading**: `string`
@@ -352,6 +402,13 @@ the column definition given. Called, and held to the same rules, as `rowClass`.
 > **columns**: readonly [`DataTableColumn`](#datatablecolumn)\<`Row`\>[]
 
 The columns, in this order.
+
+##### columnState?
+
+> `optional` **columnState?**: [`DataTableColumnState`](#datatablecolumnstate) \| `null`
+
+The application's column state: the columns it hides. Null or absent: every column shows. The table shows the
+state it is given and never changes it itself.
 
 ##### criteria?
 
@@ -463,8 +520,8 @@ are required while any column has a filter.
 > `optional` **onreset?**: () => `void`
 
 Called with no argument on a press of "Reset table"; the button shows while this is given and a column is
-sortable or offers a filter (applied or not), and no invalid-input alert shows but one about the sort, filter or
-search props.
+sortable or offers a filter (applied or not), and no invalid-input alert shows but one about the sort, filter,
+search, column state or class props.
 
 ###### Returns
 
@@ -698,8 +755,8 @@ are required while any column has a filter.
 > `readonly` **onreset**: () => `void`
 
 Called with no argument on a press of "Reset table"; the button shows while this is given and a column is
-sortable or offers a filter (applied or not), and no invalid-input alert shows but one about the sort, filter or
-search props.
+sortable or offers a filter (applied or not), and no invalid-input alert shows but one about the sort, filter,
+search, column state or class props.
 
 ###### Returns
 
@@ -786,6 +843,32 @@ The column's direction.
 > `readonly` **id**: `string`
 
 The id of the sorted column.
+
+***
+
+### DataTableSortSummaryEntry
+
+One entry of the order as the sort summary states it (`sortSummary`).
+
+#### Properties
+
+##### direction
+
+> `readonly` **direction**: [`SortDirection`](#sortdirection)
+
+The column's direction.
+
+##### hidden
+
+> `readonly` **hidden**: `boolean`
+
+Whether the column is hidden.
+
+##### label
+
+> `readonly` **label**: `string`
+
+The column's label, as given.
 
 ***
 
