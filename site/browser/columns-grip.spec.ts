@@ -77,18 +77,20 @@ test.describe("COL-13, each column that is not sticky has one grip: 24 by 24, hi
     await columnsButton(page).focus();
     await expect(columnsButton(page)).toBeFocused();
     const landed: string[] = [];
-    // Until the last header control, Date's sort button; at most 12 stops
+    // Until focus leaves the header row, wherever a grip sits in it; at most 12 stops
     for (let stop = 0; stop < 12; stop += 1) {
       await page.keyboard.press(tabKey(browserName));
-      landed.push(
-        await page.evaluate(() => {
-          const active = document.activeElement;
-          return active?.closest("[data-sdt-grip]")
+      const at = await page.evaluate(() => {
+        const active = document.activeElement;
+        return {
+          inHeader: active?.closest("thead") != null,
+          name: active?.closest("[data-sdt-grip]")
             ? "a grip"
-            : (active?.textContent?.trim() ?? "");
-        }),
-      );
-      if (landed.at(-1) === "Date") break;
+            : (active?.textContent?.trim() ?? ""),
+        };
+      });
+      landed.push(at.name);
+      if (landed.includes("Name") && !at.inHeader) break;
     }
     expect(landed, "Tab never reached Date's sort button").toContain("Date");
     expect(landed).not.toContain("a grip");
@@ -211,12 +213,28 @@ test.describe("COL-14, a drop of a grip emits oncolumnstate once, on the release
     const table = await page.getByRole("table").boundingBox();
     if (table === null)
       throw new Error("could not check: the table has no box");
+    // The element the release is dispatched at: the grip while it holds the pointer, whatever is under it
+    await page.evaluate(() => {
+      document.addEventListener("pointerup", (event) => {
+        (window as unknown as { __upAt: string }).__upAt =
+          event.target instanceof Element &&
+          event.target.closest("[data-sdt-grip]")
+            ? "a grip"
+            : String((event.target as Element | null)?.tagName);
+      });
+    });
     const drag = await beginDrag(page, gripOf(page, "Name"));
     await drag.moveTo({
       x: table.x + table.width / 2,
       y: table.y + table.height + 40,
     });
     await drag.release();
+    expect(
+      await page.evaluate(
+        () => (window as unknown as { __upAt?: string }).__upAt,
+      ),
+      "the release below the table is the grip's",
+    ).toBe("a grip");
     const date = await centreOf(headerOf(page, "Date"));
     await page.mouse.move(date.x, date.y, { steps: 5 });
     await page.mouse.down();
@@ -247,6 +265,14 @@ test.describe("COL-15, a press on a header cell anywhere but its grip keeps its 
   }) => {
     await start(page);
     const code = await centreOf(headerOf(page, "Code"));
+    expect(
+      await page.evaluate(
+        ({ x, y }) =>
+          document.elementFromPoint(x, y)?.closest("[data-sdt-grip]") == null,
+        code,
+      ),
+      "could not check: the press point is on Code's grip",
+    ).toBe(true);
     await page.mouse.move(code.x, code.y);
     await page.mouse.down();
     const date = await centreOf(headerOf(page, "Date"));
@@ -269,6 +295,30 @@ test.describe("COL-16, Escape during a drag ends it and does not reach the appli
     await drag.release();
     await expectNoEmit(page);
     expect((await calls(page)).escapes).toBe(0);
+  });
+
+  test("as the row above, a listener on the element around the table: no call, no Escape counted", async ({
+    page,
+  }) => {
+    await start(page);
+    // The application's own listener on the element that holds the table, as a modal of its own would listen
+    await page.locator("main").evaluate((el) => {
+      el.addEventListener("keydown", (event) => {
+        if ((event as KeyboardEvent).key === "Escape")
+          (window as unknown as { __around: number }).__around =
+            ((window as unknown as { __around?: number }).__around ?? 0) + 1;
+      });
+    });
+    const drag = await beginDrag(page, gripOf(page, "Name"));
+    await drag.moveTo(await centreOf(headerOf(page, "Date")));
+    await page.keyboard.press("Escape");
+    await drag.release();
+    await expectNoEmit(page);
+    expect(
+      await page.evaluate(
+        () => (window as unknown as { __around?: number }).__around ?? 0,
+      ),
+    ).toBe(0);
   });
 
   test('Escape with focus on "Code", no drag: no call, one Escape counted', async ({
@@ -300,48 +350,78 @@ test.describe("COL-16, Escape during a drag ends it and does not reach the appli
 });
 
 // @spec("COL-17")
-test("COL-17, a drag whose pointer is cancelled ends with no emit", async ({
-  page,
-}) => {
-  await start(page);
-  const grip = gripOf(page, "Name");
-  // The id of the pointer that presses, read from the press itself
-  await grip.evaluate((el) => {
-    el.addEventListener("pointerdown", (event) => {
-      (window as unknown as { __pid: number }).__pid = (
-        event as PointerEvent
-      ).pointerId;
+test.describe("COL-17, a drag whose pointer is cancelled or whose column goes ends with no emit, and the next works", () => {
+  test("the pointer is cancelled, the mouse released over Date: no call", async ({
+    page,
+  }) => {
+    await start(page);
+    const grip = gripOf(page, "Name");
+    // The id of the pointer that presses, read from the press itself
+    await grip.evaluate((el) => {
+      el.addEventListener("pointerdown", (event) => {
+        (window as unknown as { __pid: number }).__pid = (
+          event as PointerEvent
+        ).pointerId;
+      });
+    });
+    const drag = await beginDrag(page, grip);
+    await drag.moveTo(await centreOf(headerOf(page, "Date")));
+    const pointerId = await page.evaluate(
+      () => (window as unknown as { __pid?: number }).__pid,
+    );
+    expect(pointerId, "could not check: no pointerdown was seen").toBeDefined();
+    await grip.evaluate((el, id) => {
+      el.dispatchEvent(
+        new PointerEvent("pointercancel", { pointerId: id, bubbles: true }),
+      );
+    }, pointerId);
+    await drag.release();
+    await expectNoEmit(page);
+  });
+
+  test("Name hidden during its drag, released over Date: no call; then Date's grip to Code's header emits once", async ({
+    page,
+  }) => {
+    await start(page);
+    const drag = await beginDrag(page, gripOf(page, "Name"));
+    await drag.moveTo(await centreOf(headerOf(page, "Date")));
+    await set(page, { columnState: { hidden: ["name"] } });
+    await expect(page.getByRole("columnheader")).toHaveCount(2);
+    await drag.release();
+    await expectNoEmit(page);
+    const next = await beginDrag(page, gripOf(page, "Date"));
+    await next.moveTo(await centreOf(headerOf(page, "Code")));
+    await next.release();
+    await expectEmittedOnce(page, {
+      hidden: ["name"],
+      order: ["name", "date", "code"],
     });
   });
-  const drag = await beginDrag(page, grip);
-  await drag.moveTo(await centreOf(headerOf(page, "Date")));
-  const pointerId = await page.evaluate(
-    () => (window as unknown as { __pid?: number }).__pid,
-  );
-  expect(pointerId, "could not check: no pointerdown was seen").toBeDefined();
-  await grip.evaluate((el, id) => {
-    el.dispatchEvent(
-      new PointerEvent("pointercancel", { pointerId: id, bubbles: true }),
-    );
-  }, pointerId);
-  await drag.release();
-  await expectNoEmit(page);
 });
 
 // @spec("COL-18")
-test("COL-18, a drop is announced once as a move: Name moved to position 3 of 3", async ({
-  page,
-}) => {
-  await start(page);
-  const region = status(page);
-  await expect(region, "could not check: no one status region").toHaveCount(1);
-  const seen = await watchAdditions(region, "Name moved to position 3 of 3");
-  const drag = await beginDrag(page, gripOf(page, "Name"));
-  await drag.moveTo(await centreOf(headerOf(page, "Date")));
-  await drag.release();
-  await expect(region).toContainText("Name moved to position 3 of 3");
-  await frames(page);
-  expect(await seen.added()).toBe(1);
+test.describe("COL-18, a drop is announced once as a move", () => {
+  const rows = [
+    { from: "Name", to: "Date", words: "Name moved to position 3 of 3" },
+    { from: "Date", to: "Name", words: "Date moved to position 1 of 3" },
+  ] as const;
+  for (const row of rows)
+    test(`${row.from}'s grip to ${row.to}'s header cell: ${row.words}`, async ({
+      page,
+    }) => {
+      await start(page);
+      const region = status(page);
+      await expect(region, "could not check: no one status region").toHaveCount(
+        1,
+      );
+      const seen = await watchAdditions(region, row.words);
+      const drag = await beginDrag(page, gripOf(page, row.from));
+      await drag.moveTo(await centreOf(headerOf(page, row.to)));
+      await drag.release();
+      await expect(region).toContainText(row.words);
+      await frames(page);
+      expect(await seen.added()).toBe(1);
+    });
 });
 
 // @spec("COL-19")

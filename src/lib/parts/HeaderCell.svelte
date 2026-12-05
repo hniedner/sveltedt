@@ -1,4 +1,5 @@
 <script lang="ts" generics="Row">
+  import { on } from "svelte/events";
   import { sortState } from "../sort.js";
   import type {
     DataTableColumn,
@@ -53,22 +54,27 @@
   // The direction mark of a sorted column (SORT-13)
   const arrow = (direction: SortDirection): string =>
     direction === "asc" ? "▲" : "▼";
-  const state = $derived(sortState(order, column.id));
-  // The pointer whose drag this cell's grip holds, null with no drag
+  const sorting = $derived(sortState(order, column.id));
+  // The grip, while it is shown, and the pointer whose drag it holds, null with no drag
+  let gripElement = $state<HTMLSpanElement | null>(null);
   let pointer: number | null = null;
-  // A press of the main button, a touch or a pen starts a drag, unless another grip holds one. It focuses the grip, so
-  // Escape reaches it (COL-16), and captures the pointer, so the release is seen wherever it happens (COL-14); the
-  // default is prevented, so the drag selects no text
+  // A press of the main button, a touch or a pen starts a drag, unless another grip holds one. It captures the
+  // pointer, so the release is seen wherever it happens (COL-14), before the table counts the drag, so a capture the
+  // browser refuses starts nothing; it focuses the grip, so Escape reaches it (COL-16); the default is prevented, so
+  // the drag selects no text
   function down(
     event: PointerEvent & { currentTarget: HTMLElement },
     table: NonNullable<Props["grip"]>,
   ): void {
     if (pointer !== null || event.button !== 0) return;
-    if (!table.start(column.id)) return;
+    event.currentTarget.setPointerCapture(event.pointerId);
+    if (!table.start(column.id)) {
+      event.currentTarget.releasePointerCapture(event.pointerId);
+      return;
+    }
+    pointer = event.pointerId;
     event.preventDefault();
     event.currentTarget.focus({ preventScroll: true });
-    event.currentTarget.setPointerCapture(event.pointerId);
-    pointer = event.pointerId;
   }
   // The drag's release, at its point (COL-14)
   function up(event: PointerEvent, table: NonNullable<Props["grip"]>): void {
@@ -83,10 +89,13 @@
     pointer = null;
     table.cancel();
   }
-  // Escape during a drag ends it with no drop and goes no further, so an application's own Escape handler does not
-  // see it (COL-16); with no drag Escape is left alone
+  // Escape during a drag ends it with no drop and goes no further, so an Escape handler of the application on the
+  // document or around the table does not see it (COL-16); with no drag Escape is left alone. The listener is the
+  // grip's own: Svelte would hand an `onkeydown` the key only at the root it mounted in, after the elements between
+  // have seen it
   function escape(
-    event: KeyboardEvent & { currentTarget: HTMLElement },
+    event: KeyboardEvent,
+    grip: HTMLElement,
     table: NonNullable<Props["grip"]>,
   ): void {
     if (event.key !== "Escape" || pointer === null) return;
@@ -94,10 +103,15 @@
     event.preventDefault();
     const held = pointer;
     pointer = null;
-    if (event.currentTarget.hasPointerCapture(held))
-      event.currentTarget.releasePointerCapture(held);
     table.cancel();
+    if (grip.hasPointerCapture(held)) grip.releasePointerCapture(held);
   }
+  $effect(() => {
+    const element = gripElement;
+    const table = grip;
+    if (element && table)
+      return on(element, "keydown", (event) => escape(event, element, table));
+  });
   // A grip that goes during its drag (its column hidden or removed, or `oncolumnstate` no longer given) ends the drag:
   // its capture is then lost at the document, where the grip does not hear it
   $effect(() => {
@@ -123,7 +137,7 @@
   aria-label={column.label}
   aria-sort={order[0]?.id !== column.id
     ? undefined
-    : state.direction === "asc"
+    : sorting.direction === "asc"
       ? "ascending"
       : "descending"}
 >
@@ -137,7 +151,7 @@
       onpointerup={(event) => up(event, grip)}
       onpointercancel={(event) => lost(event, grip)}
       onlostpointercapture={(event) => lost(event, grip)}
-      onkeydown={(event) => escape(event, grip)}
+      bind:this={gripElement}
     ></span>{/if}{#if column.sortable}
     <!-- The table emits the next order and shows only the one it is given (SORT-12) -->
     <button
@@ -149,10 +163,10 @@
       onclick={onpress}
     >
       {column.label}
-    </button>{#if state.direction}<span aria-hidden="true">
-        {arrow(state.direction)}
-      </span>{/if}{#if state.rank !== null}<span aria-hidden="true">
-        {words.sortRank(state.rank)}
+    </button>{#if sorting.direction}<span aria-hidden="true">
+        {arrow(sorting.direction)}
+      </span>{/if}{#if sorting.rank !== null}<span aria-hidden="true">
+        {words.sortRank(sorting.rank)}
       </span>{/if}
   {:else}
     {column.label}

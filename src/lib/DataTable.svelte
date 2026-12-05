@@ -172,9 +172,12 @@ The data table. Its props are {@link DataTableProps}.
   let dragged: string | null = null;
   // The column of the header cell or body cell at a point of the viewport, null for anything else: outside the table,
   // the caption, or the cell that spans the row when there are no rows. The elements at the point include the cell's
-  // ancestors, so a cell of another table that a cell's snippet holds is passed over for the cell that holds it
+  // ancestors, so a cell of another table that a cell's snippet holds is passed over for the cell that holds it. They
+  // are read from the table's own root, which sees into a shadow root the table is in, where the document does not.
+  // A grip shows only with the table, so the table is there
   function columnAt(x: number, y: number): string | null {
-    const cell = document
+    const root = table?.getRootNode() as Document | ShadowRoot;
+    const cell = root
       .elementsFromPoint(x, y)
       .find(
         (el) =>

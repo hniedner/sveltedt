@@ -4277,35 +4277,48 @@ reorder.
 - Traces: PRD-B11.
 
 **COL-16** Escape during a drag MUST end it with no emit, and MUST NOT reach a `keydown` listener the application has on
-`document`; an Escape with no drag MUST reach it.
-- Examples (the test runs every row; the listener counts Escape key events):
+`document` or on an element around the table; an Escape with no drag MUST reach it.
+- Examples (the test runs every row; the listener counts Escape key events; the listener around the table is added with
+  `addEventListener` on the element that holds the table, as an application's own modal would listen):
 
   | Steps | `oncolumnstate` | Escapes the listener counts |
   |---|---|---|
   | press Name's grip, move over Date's header cell, press Escape, release there | no call | 0 |
+  | as the row above, the listener on the element around the table | no call | 0 |
   | press Escape with focus on "Code", no drag | no call | 1 |
   | press Name's grip and release it with no move; focus is on Name's grip; press Escape | no call | 1 |
 
   A press on a grip leaves focus on that grip, which takes focus by script and is no Tab stop (COL-13), so the key
   goes to the grip during the drag; WebKit focuses an element from a pointer press handler too (MEASURED 2026-12-05,
-  a probe page in the three engines).
+  a probe page in the three engines). Stated limit: a listener added in the capture phase runs before the grip and
+  sees the key; no handler on the grip can stop it.
 
 - Reason: Escape is the way out of a drag (WCAG 2.5.2, PRD-B11 (b)), and an application that closes its own modal on
   Escape must not close it when the user only cancelled a drag (PRD-B19).
 - Layer: real browser (Chromium, Firefox, WebKit).
 - Traces: PRD-B11, PRD-B19.
 
-**COL-17** A drag whose pointer is cancelled MUST end with no emit.
-- Example: press Name's grip, move over Date's header cell, then the pointer is cancelled (the test dispatches
-  `pointercancel` on the grip for the pressed pointer's id) and the mouse is released over Date: no `oncolumnstate`
-  call.
-- Reason: a cancelled pointer is no drop (PRD-B11 (b)).
+**COL-17** A drag whose pointer is cancelled, or whose column goes during it, MUST end with no emit, and the next drag
+MUST work.
+- Examples (the test runs every row):
+
+  | Steps | `oncolumnstate` |
+  |---|---|
+  | press Name's grip, move over Date's header cell; the pointer is cancelled (the test dispatches `pointercancel` on the grip for the pressed pointer's id); the mouse is released over Date | no call |
+  | press Name's grip, move over Date's header cell; the application hides Name (`columnState` `{ hidden: ['name'] }`); the mouse is released over Date; then drag Date's grip to Code's header cell | once, `{ hidden: ['name'], order: ['name', 'date', 'code'] }`, on the second release |
+
+- Reason: a cancelled pointer is no drop (PRD-B11 (b)); a column the application removes mid-drag takes its grip and
+  the grip's pointer capture with it, and a drag left open would refuse every later one.
 - Layer: real browser (Chromium, Firefox, WebKit).
 - Traces: PRD-B11.
 
 **COL-18** A drop MUST be announced as a move of the chooser is (COL-12).
-- Example: drag Name's grip to Date's header cell; `columnState` becomes the emitted state: the status region holds
-  "Name moved to position 3 of 3", added once.
+- Examples (the test runs every row; `columnState` becomes the emitted state):
+
+  | Drag | Status region holds, added once |
+  |---|---|
+  | Name's grip to Date's header cell | "Name moved to position 3 of 3" |
+  | Date's grip to Name's header cell | "Date moved to position 1 of 3" |
 - Reason: the drop is announced like a button move (PRD-B11 (b), PRD-A4).
 - Layer: real browser (Chromium, Firefox, WebKit).
 - Traces: PRD-A4, PRD-B11.
