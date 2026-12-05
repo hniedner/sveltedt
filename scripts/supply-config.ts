@@ -1,27 +1,31 @@
 // supply-config: SUP-06 and SUP-10 of spec/release.md, the package manager's settings (`pnpm-workspace.yaml` at the
-// root and in `consumer/`), for check-supply.ts. pnpm 12 runs a dependency's install script only when `allowBuilds`
-// allows it or `dangerouslyAllowAllBuilds` is on; `strictDepBuilds` makes an unlisted script fail the install. Those
-// rules are pnpm 12's, so each project's manifest must name an exact pnpm 12 in `packageManager` and hold no
-// `devEngines.packageManager`, which pnpm and pnpm/action-setup take first (an older pnpm ignores the rules, and pnpm
-// 9 runs every script). The settings may hold only the keys this file reads or knows to be harmless; any other key is
-// a finding, so a setting pnpm adds later (or one such as `permissions`, `include`, `configDependencies` or
-// `pnpmfile`, which bring permissions, settings or hooks from elsewhere) is never an unread pass. A tracked `.npmrc`,
-// pnpmfile, other workspace file or `package.yaml`/`package.json5` manifest anywhere is a finding for the same reason.
-// The projects of a workspace (its folder and each `packages` entry, a folder holding a tracked manifest) may not
-// have install hooks of their own (`preinstall`, `postinstall`, `prepare`, ...), which pnpm runs on every install
-// whatever `allowBuilds` says. `pmOnFail`, `minimumReleaseAge`, `minimumReleaseAgeExclude` and `overrides` are allowed
-// and not judged here: none lets a script run. The consumer's files are SUP-10's and are read when its manifest or
-// settings are tracked. Stated limits: the user's and the runner's global pnpm settings are not read, nor settings by
-// environment (SUP-05 reads those in the workflows), nor the `pnpm` field of a manifest (pnpm 12 no longer reads it:
-// its CHANGELOG, 12.x "Running scripts and commands"), nor a comment that is a reason in form but not in content.
+// root, in `consumer/` and in `windows/`), for check-supply.ts. pnpm 12 runs a dependency's install script only when
+// `allowBuilds` allows it or `dangerouslyAllowAllBuilds` is on; `strictDepBuilds` makes an unlisted script fail the
+// install. Those rules are pnpm 12's, so each project's manifest must name an exact pnpm 12 in `packageManager` and
+// hold no `devEngines.packageManager`, which pnpm and pnpm/action-setup take first (an older pnpm ignores the rules,
+// and pnpm 9 runs every script). The settings may hold only the keys this file reads or knows to be harmless; any
+// other key is a finding, so a setting pnpm adds later (or one such as `permissions`, `include`, `configDependencies`
+// or `pnpmfile`, which bring permissions, settings or hooks from elsewhere) is never an unread pass. A tracked
+// `.npmrc`, pnpmfile, other workspace file or `package.yaml`/`package.json5` manifest anywhere is a finding for the
+// same reason. The projects of a workspace (its folder and each `packages` entry, a folder holding a tracked
+// manifest) may not have install hooks of their own (`preinstall`, `postinstall`, `prepare`, ...), which pnpm runs on
+// every install whatever `allowBuilds` says. `pmOnFail`, `minimumReleaseAge`, `minimumReleaseAgeExclude` and
+// `overrides` are allowed and not judged here: none lets a script run. The files of `consumer/` and `windows/` are
+// SUP-10's, each folder's read when its manifest or settings are tracked. Every tracked manifest but the root's holds
+// no script at all, as SUP-05 reads the root's scripts only. Stated limits: the user's and the runner's
+// global pnpm settings are not read, nor settings by environment (SUP-05 reads those in the workflows), nor the `pnpm`
+// field of a manifest (pnpm 12 no longer reads it: its CHANGELOG, 12.x "Running scripts and commands"), nor a comment
+// that is a reason in form but not in content.
 import { isMap, isScalar, isSeq } from "yaml";
 import type { Pair, YAMLMap } from "yaml";
 
 export const SETTINGS = "pnpm-workspace.yaml";
-/** The folders of the projects with their own settings: the root (SUP-06) and the consumer (SUP-10). */
+/** The folders of the projects with their own settings: the root (SUP-06), the consumer and the Windows tests
+ * (SUP-10). */
 export const PROJECTS = [
   ["SUP-06", ""],
   ["SUP-10", "consumer/"],
+  ["SUP-10", "windows/"],
 ] as const;
 /** Settings, hooks or manifests the scan does not read: `.npmrc`, a pnpmfile, a workspace file (outside PROJECTS) and a
  * manifest in another format, which pnpm reads in place of `package.json`. */
@@ -203,10 +207,43 @@ export function projectProblems(
     }
   for (const f of projects)
     found.push(
-      ...hookProblems(f === root ? m : record(files.get(f))).map(
-        (msg): [string, string] => [f, msg],
-      ),
+      ...(f === root && !dir
+        ? hookProblems(m)
+        : files.has(f)
+          ? [] // strayScripts reads every tracked manifest but the root's
+          : ["the manifest is missing"]
+      ).map((msg): [string, string] => [f, msg]),
     );
+  return found;
+}
+
+/** SUP-06 and SUP-10: every tracked manifest but the root's holds no script at all, as [id, file, message]. SUP-05
+ * reads the root's scripts only, and a `cd` or a `working-directory` into another manifest's folder would run its
+ * scripts unread; SUP-10 when the manifest is in a project of its own, SUP-06 otherwise. */
+export function strayScripts(
+  files: Map<string, string>,
+): [string, string, string][] {
+  const found: [string, string, string][] = [];
+  for (const [f, text] of files) {
+    if (f === "package.json" || !MANIFEST.test(f)) continue;
+    // pnpm reads more than JSON.parse does (a byte-order mark first), so a manifest the scan cannot read fails closed
+    const m = record(text);
+    const scripts = m?.scripts;
+    if (
+      m &&
+      (scripts === undefined ||
+        (isRecord(scripts) && !Object.keys(scripts).length))
+    )
+      continue;
+    const own = PROJECTS.some(([, dir]) => dir && f.startsWith(dir));
+    found.push([
+      own ? "SUP-10" : "SUP-06",
+      f,
+      m
+        ? "scripts, which a pnpm <script> in this folder would run unread"
+        : "the manifest cannot be read, and pnpm may run scripts in it",
+    ]);
+  }
   return found;
 }
 
@@ -359,16 +396,41 @@ export const SUP06: [string, boolean, Record<string, string>][] = [
     { "tools/pnpm-workspace.yaml": "allowBuilds: {}\nstrictDepBuilds: true\n" },
   ],
   ["a tracked package.yaml", true, { "tools/package.yaml": "name: x\n" }],
+  [
+    "a script gate in site/package.json, a package of the workspace",
+    true,
+    {
+      "site/package.json": JSON.stringify({ scripts: { gate: "pnpm add x" } }),
+    },
+  ],
+  [
+    "a script gate in a tracked tools/package.json, which cd tools && pnpm gate would run",
+    true,
+    {
+      "tools/package.json": JSON.stringify({
+        scripts: { gate: "pnpm add left-pad" },
+      }),
+    },
+  ],
+  [
+    "the same tools/package.json starting with a byte-order mark",
+    true,
+    {
+      "tools/package.json":
+        "\uFEFF" + JSON.stringify({ scripts: { gate: "pnpm add left-pad" } }),
+    },
+  ],
 ];
-/** A consumer project whose settings are `text`: SUP-10's rows plant one, so they apply in a repository without one. */
-const consumer = (text: string) => ({
-  "consumer/package.json": JSON.stringify({ packageManager: "pnpm@12.19.0" }),
-  [`consumer/${SETTINGS}`]: text,
+/** A project in `dir` whose settings are `text`: SUP-10's rows plant one, so they apply in a repository without it. */
+const project = (dir: string) => (text: string) => ({
+  [`${dir}package.json`]: JSON.stringify({ packageManager: "pnpm@12.19.0" }),
+  [`${dir}${SETTINGS}`]: text,
 });
-/** A clean consumer project, which SUP-09's rows plant so they apply in a repository without one. */
-export const CONSUMER_PROJECT = consumer(
-  "allowBuilds: {}\nstrictDepBuilds: true\n",
-);
+const consumer = project("consumer/");
+const windows = project("windows/");
+const CLEAN = "allowBuilds: {}\nstrictDepBuilds: true\n";
+/** Clean consumer and Windows projects, which SUP-09's rows plant so they apply in a repository without them. */
+export const OWN_PROJECTS = { ...consumer(CLEAN), ...windows(CLEAN) };
 export const SUP10: [string, boolean, Record<string, string>][] = [
   [
     "esbuild refused (set to false), and an unlisted package with a script fails the install",
@@ -396,7 +458,7 @@ export const SUP10: [string, boolean, Record<string, string>][] = [
     "a postinstall script in consumer/package.json",
     true,
     {
-      ...consumer("allowBuilds: {}\nstrictDepBuilds: true\n"),
+      ...consumer(CLEAN),
       "consumer/package.json": JSON.stringify({
         packageManager: "pnpm@12.19.0",
         scripts: { postinstall: "node install.js" },
@@ -407,7 +469,7 @@ export const SUP10: [string, boolean, Record<string, string>][] = [
     "the consumer's packageManager pnpm@9.15.9",
     true,
     {
-      ...consumer("allowBuilds: {}\nstrictDepBuilds: true\n"),
+      ...consumer(CLEAN),
       "consumer/package.json": JSON.stringify({
         packageManager: "pnpm@9.15.9",
       }),
@@ -417,5 +479,37 @@ export const SUP10: [string, boolean, Record<string, string>][] = [
     "a packages entry with a glob in the consumer's settings",
     true,
     consumer("allowBuilds: {}\nstrictDepBuilds: true\npackages: ['app/*']\n"),
+  ],
+  [
+    "windows/pnpm-workspace.yaml allowing no package, an unlisted package with a script failing the install, and an optional dependency removed by an override",
+    false,
+    windows(`${CLEAN}overrides:\n  "@guidepup/setup>@guidepup/record": "-"\n`),
+  ],
+  [
+    "every package allowed in windows/pnpm-workspace.yaml",
+    true,
+    windows(`${CLEAN}dangerouslyAllowAllBuilds: true\n`),
+  ],
+  [
+    "a postinstall script in windows/package.json",
+    true,
+    {
+      ...windows(CLEAN),
+      "windows/package.json": JSON.stringify({
+        packageManager: "pnpm@12.19.0",
+        scripts: { postinstall: "node install.js" },
+      }),
+    },
+  ],
+  [
+    "a script build in windows/package.json",
+    true,
+    {
+      ...windows(CLEAN),
+      "windows/package.json": JSON.stringify({
+        packageManager: "pnpm@12.19.0",
+        scripts: { build: "pnpm add left-pad" },
+      }),
+    },
   ],
 ];
