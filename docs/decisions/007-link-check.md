@@ -26,7 +26,8 @@ main 6954c65 (MEASURED), fetched that day from the registry (FETCHED), or reason
 markdown-it, driven by `scripts/check-links.ts`, run as a `node:test` file in `static`.
 
 - It parses Markdown the way GitHub does (CommonMark), so no link is skipped or invented by our own parsing; the cost
-  is 3 type packages, as its code is already installed for TypeDoc.
+  is 3 type packages, as its code is already installed for TypeDoc (until markdown-it 15: see the note of 2026-12-05
+  at the end).
 - remark-validate-links does the whole check, but at 145 packages for one rule set we can state in a few lines.
 - Exit cost: one script. Upkeep: a markdown-it major is reviewed like any dev dependency; GitHub's slug rule changes
   rarely and is one function.
