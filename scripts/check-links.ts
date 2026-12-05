@@ -6,7 +6,7 @@
 import { readFileSync } from "node:fs";
 import { join, posix } from "node:path";
 import MarkdownIt from "markdown-it";
-import type { Token } from "markdown-it";
+import type { Env, Token } from "markdown-it";
 import { isResult, result, scriptMain, trackedFiles } from "./gate-step.ts";
 import type { Result } from "./gate-step.ts";
 import { CANNOT, FINDING, PASS } from "./pinned.ts";
@@ -121,13 +121,15 @@ function linksOf(
     let at = { line: block, column: 0 };
     for (const c of t.children ?? []) {
       if (c.type === "softbreak" || c.type === "hardbreak") line++;
-      const href =
+      const attribute =
         c.type === "link_open"
           ? c.attrGet("href")
           : c.type === "image"
             ? c.attrGet("src")
             : null;
-      if (href === null) continue;
+      if (attribute === null) continue;
+      // Typed string or number since markdown-it 15; a link's href and an image's src are strings
+      const href = String(attribute);
       if (line > at.line) at = { line, column: 0 };
       // A target that a definition names is checked once, at the definition's line
       if (definedHrefs.has(href)) continue;
@@ -183,7 +185,7 @@ export function check(root: string): Result {
   const parsed = new Map(
     docs.map((f) => {
       const text = readFileSync(join(root, f), "utf8");
-      const env: { references?: Record<string, { href: string }> } = {};
+      const env: Env = {};
       const tokens = md.parse(text, env);
       return [f, { text, tokens, references: env.references ?? {} }];
     }),

@@ -349,36 +349,31 @@ function projectsPassed(step: string, report: object, root: string): string[] {
   const argv = JSON.parse(readFileSync(argvFile, "utf8")) as string[];
   return argv.flatMap((a, i) => (argv[i - 1] === "--project" ? [a] : []));
 }
-test("browser, branded and webkit: each runs Playwright in exactly its engines", () => {
+test("browser, chromium, firefox, webkit and branded: each runs Playwright in exactly its engines", () => {
   const site = repo(browserSite());
   const engines = {
     browser: ["chromium", "firefox", "webkit"],
-    branded: ["chrome", "msedge"],
+    chromium: ["chromium"],
+    firefox: ["firefox"],
     webkit: ["webkit"],
+    branded: ["chrome"],
   };
   for (const [step, list] of Object.entries(engines)) {
     const report = pwReport("expected", [], "a.spec.ts", list);
     assert.deepEqual(projectsPassed(step, report, site), list, step);
   }
 });
-test("branded: passes when the spec ran and passed in chrome and msedge, and counts the tests", () => {
-  const report = pwReport("expected", [], "a.spec.ts", ["chrome", "msedge"]);
-  assert.match(
-    expect("branded", repo(browserSite()), 0, withPw(report)),
-    /2 test\(s\) in 1 file\(s\) passed/,
-  );
-});
-test("branded: a spec that ran in chrome only cannot be checked, and the output says not in msedge", () => {
+test("branded: passes when the spec ran and passed in chrome, and counts the tests", () => {
   const report = pwReport("expected", [], "a.spec.ts", ["chrome"]);
   assert.match(
-    expect("branded", repo(browserSite()), 3, withPw(report)),
-    /^ {2}site\/browser\/a\.spec\.ts: not in msedge$/m,
+    expect("branded", repo(browserSite()), 0, withPw(report)),
+    /1 test\(s\) in 1 file\(s\) passed/,
   );
 });
 test("branded: a spec that ran only in the three engines of browser cannot be checked", () => {
   assert.match(
     expect("branded", repo(browserSite()), 3, withPw(pwReport("expected"))),
-    /^ {2}site\/browser\/a\.spec\.ts: not in chrome, msedge$/m,
+    /^ {2}site\/browser\/a\.spec\.ts: not in chrome$/m,
   );
 });
 test("webkit: passes with a webkit-only report", () => {
@@ -388,31 +383,32 @@ test("webkit: passes with a webkit-only report", () => {
     /1 test\(s\) in 1 file\(s\) passed/,
   );
 });
-test("browser: a report from the branded engines only does not pass the browser step", () => {
-  const report = pwReport("expected", [], "a.spec.ts", ["chrome", "msedge"]);
+test("browser: a report from the branded engine only does not pass the browser step", () => {
+  const report = pwReport("expected", [], "a.spec.ts", ["chrome"]);
   assert.match(
     expect("browser", repo(browserSite()), 3, withPw(report)),
     /^ {2}site\/browser\/a\.spec\.ts: not in chromium, firefox, webkit$/m,
   );
 });
-// Playwright 1.65.1's own message for a channel that is not installed, measured verbatim
-const MISSING_MSEDGE =
-  "browserType.launch: Chromium distribution 'msedge' is not found at /opt/microsoft/msedge/msedge\nRun \"npx playwright install msedge\"";
+// Playwright 1.65.1's message for a channel that is not installed, built on the one measured verbatim for msedge (the
+// step reads only its "Chromium distribution" and the project's name)
+const MISSING_CHROME =
+  "browserType.launch: Chromium distribution 'chrome' is not found at /opt/google/chrome/chrome\nRun \"npx playwright install chrome\"";
 test("branded: a branded browser that is not installed cannot be checked, and says how to install it", () => {
-  const report = pwReport("expected", [], "a.spec.ts", ["chrome", "msedge"]);
+  const report = pwReport("expected", [], "a.spec.ts", ["chrome"]);
   const tests = report.suites[0].specs[0].tests;
-  tests[1] = {
-    ...tests[1],
+  tests[0] = {
+    ...tests[0],
     status: "unexpected",
-    results: [{ error: { message: MISSING_MSEDGE } }],
+    results: [{ error: { message: MISSING_CHROME } }],
   };
-  report.stats = { expected: 1, unexpected: 1 };
+  report.stats = { unexpected: 1 };
   const out = expect("branded", repo(browserSite()), 3, withPw(report));
   assert.match(
     out,
-    /a browser is not installed: run pnpm exec playwright install msedge/,
+    /a browser is not installed: run pnpm exec playwright install chrome/,
   );
-  assert.match(out, /^ {2}msedge$/m);
+  assert.match(out, /^ {2}chrome$/m);
 });
 // a.spec.ts with a marked test: the marker on line 2, its test( on line 3
 const markedSite = (root: string): void => {
@@ -497,17 +493,17 @@ test("browser: a marker whose tests did not run in every engine cannot be checke
     /^ {2}site\/browser\/a\.spec\.ts:2: TST-01: not in firefox, webkit$/m,
   );
 });
-test("branded: a marker counts when its tests ran in chrome and msedge, and not when they missed one", () => {
-  const both = pwReport("expected", [], "a.spec.ts", ["chrome", "msedge"]);
+test("chromium: a marker counts when its tests ran in chromium alone, and not when they ran only in firefox", () => {
+  const ran = pwReport("expected", [], "a.spec.ts", ["chromium"]);
   assert.match(
-    expect("branded", repo(markedSite), 0, withPw(both)),
+    expect("chromium", repo(markedSite), 0, withPw(ran)),
     /1 marker\(s\) with passing tests in every engine/,
   );
-  const marked = pwReport("expected", [], "a.spec.ts", ["chrome"]);
-  const other = pwReport("expected", [], "a.spec.ts", ["chrome", "msedge"], 9);
+  const marked = pwReport("expected", [], "a.spec.ts", ["firefox"]);
+  const other = pwReport("expected", [], "a.spec.ts", ["chromium"], 9);
   const report = {
     ...marked,
-    stats: { expected: 3 },
+    stats: { expected: 2 },
     suites: [
       {
         file: "a.spec.ts",
@@ -516,8 +512,8 @@ test("branded: a marker counts when its tests ran in chrome and msedge, and not 
     ],
   };
   assert.match(
-    expect("branded", repo(markedSite), 3, withPw(report)),
-    /^ {2}site\/browser\/a\.spec\.ts:2: TST-01: not in msedge$/m,
+    expect("chromium", repo(markedSite), 3, withPw(report)),
+    /^ {2}site\/browser\/a\.spec\.ts:2: TST-01: not in chromium$/m,
   );
 });
 test("browser: a failed or skipped test is a finding that names it, its engine and its reason", () => {
