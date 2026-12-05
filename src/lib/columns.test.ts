@@ -350,3 +350,18 @@ describe("A11Y-35", () => {
       expect(header(label).hasAttribute("aria-sort")).toBe(false);
   });
 });
+
+// @spec("FILT-51")
+describe("FILT-51", () => {
+  it("shows Clear column filters while only the hidden Code is filtered", () => {
+    mount({
+      ...filtered(),
+      filters: { code: { kind: "text", text: "x1" } },
+      columnState: { hidden: ["code"] },
+    });
+    codeHidden();
+    expect(
+      screen.getByRole("button", { name: "Clear column filters" }),
+    ).toBeTruthy();
+  });
+});
