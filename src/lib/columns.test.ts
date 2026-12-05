@@ -340,3 +340,13 @@ describe("SORT-27", () => {
     expect(onsort.mock.calls).toEqual([[[{ id: "name", direction: "asc" }]]]);
   });
 });
+
+// @spec("A11Y-35")
+describe("A11Y-35", () => {
+  it("with the lead Code hidden no header carries aria-sort", () => {
+    mount({ sort: CODE_THEN_NAME, columnState: { hidden: ["code"] } });
+    codeHidden();
+    for (const label of ["Name", "Date"])
+      expect(header(label).hasAttribute("aria-sort")).toBe(false);
+  });
+});
