@@ -327,3 +327,16 @@ describe("SORT-26", () => {
     expect(onsort.mock.calls).toEqual([[next]]);
   });
 });
+
+// @spec("SORT-27")
+describe("SORT-27", () => {
+  it("[code asc] with Code hidden; Name emits [name asc]", async () => {
+    const { onsort } = mount({
+      sort: [{ id: "code", direction: "asc" }],
+      columnState: { hidden: ["code"] },
+    });
+    codeHidden();
+    await fireEvent.click(sortButton("Name"));
+    expect(onsort.mock.calls).toEqual([[[{ id: "name", direction: "asc" }]]]);
+  });
+});
