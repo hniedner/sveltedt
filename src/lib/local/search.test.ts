@@ -516,3 +516,30 @@ describe("LOCAL-19: filterValue and searchable read once", () => {
     expect(ids(run(text("x")).rows)).toEqual(["a", "b"]);
   });
 });
+
+// A generous bound: the split of a text quadratic in its length took seconds at this size (MEASURED 2026-12-05,
+// 2.5 s and more on a laptop); a linear one takes milliseconds, so a slow runner stays far below it
+const BOUND_MS = 500;
+const timed = (answer: () => unknown): number => {
+  const start = performance.now();
+  answer();
+  return performance.now() - start;
+};
+
+// @spec("LOCAL-44")
+describe("LOCAL-44", () => {
+  const long = "\u201C ".repeat(50_000);
+  it.each([
+    ["search", search],
+    ["text filter", text],
+  ])(
+    "a %s of 50,000 opening curly quotes and spaces is answered within the bound, with no row",
+    (_kind, of) => {
+      const run = build(rowsOf(["x"]));
+      let rows: Row[] = [];
+      const ms = timed(() => (rows = run(of(long)).rows));
+      expect(ids(rows)).toEqual([]);
+      expect(ms).toBeLessThan(BOUND_MS);
+    },
+  );
+});

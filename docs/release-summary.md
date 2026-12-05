@@ -11,6 +11,7 @@ Hidden columns, the column order and the column chooser, the first parts of the 
 - A filter on a hidden column still applies: its badge comes after the others, marked "Code (hidden column)" (the new word `hiddenColumn`), and "Clear column filters" stays. Pressing that badge moves focus to the table's scrolling region, since the column has no filter button to return to.
 - The parts of each header cell (the grip, the label or sort button, the sort mark and the filter button) now stand 0.375em apart, where the label used to touch its sort mark and its filter button. The gap is a start margin on each part after the first, so a header is no taller than before; a filter button's start margin is that gap. A column that is not sortable now renders its label in a `span`.
 - A column state the table cannot show (not an object, `hidden` not a list, `order` not a list, `widths` not an object) shows the invalid-input alert and logs `columnStateInvalid`; "Reset table" stays there.
+- `createLocalQuery` reads a search or filter text into words, and a text as a number, in time linear in its length (a 100,000-character text took seconds before), and refuses a sort that names a column twice, as the table does.
 
 ## Upgrade impact
 

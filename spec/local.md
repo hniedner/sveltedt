@@ -95,14 +95,17 @@ most `limit` of them, in the given order, with `total` and `unfilteredTotal` bot
   | `{ offset: -1, limit: 10 }`, `{ offset: 1.5, limit: 10 }`, `{ offset: '0', limit: 10 }`, `{ offset: NaN, limit: 10 }`, `{ offset: Infinity, limit: 10 }` | `offset` |
   | `{}`, `{ limit: 0 }`, `{ limit: -1 }`, `{ limit: 2.5 }`, `{ limit: '10' }`, `{ limit: Infinity }` | `limit` |
   | `{ sort: 'id', limit: 10 }`, `{ sort: [{ id: 'id', direction: 'up' }], limit: 10 }`, `{ sort: [{ direction: 'asc' }], limit: 10 }`, `{ sort: [null], limit: 10 }` | `sort` |
-  | `{ sort: [{ id: 'id', direction: 'asc' }, null], limit: 10 }`, `{ sort: [{ id: 'id', direction: 'asc' }, { id: 'id', direction: 'up' }], limit: 10 }` | `sort` |
+  | `{ sort: [{ id: 'id', direction: 'asc' }, null], limit: 10 }`, `{ sort: [{ id: 'id', direction: 'asc' }, { id: 'name', direction: 'up' }], limit: 10 }` | `sort` |
+  | `{ sort: [{ id: 'id', direction: 'asc' }, { id: 'id', direction: 'desc' }], limit: 10 }` (a column named twice) | `sort`, and "at most once" |
   | `{ filters: [], limit: 10 }`, `{ filters: null, limit: 10 }` | `filters` |
   | `{ search: 3, limit: 10 }` | `search` |
   | `null`, `'q'` | `query` |
 
   After a refusal, the same function answers `{ offset: 5, limit: 2 }` with r5, r6.
 - Reason: a bad query is a caller's mistake the type does not reach (a JavaScript caller, or a query read from a URL);
-  answering it with a guessed page would hide the mistake. The message names the field so it is found.
+  answering it with a guessed page would hide the mistake. The message names the field so it is found. A column named
+  twice in the sort is refused as the table refuses it (`sortColumnDuplicate`): its second entry could order nothing,
+  and a sort's work then stays within one entry per column of the map.
 - Layer: public interface.
 - Traces: PRD-B21.
 
@@ -876,6 +879,25 @@ source's and shows no pager until they arrive, MUST show the loading state, then
 - Layer: component (the probe `test/LocalFetchProbe.svelte`).
 - Traces: PRD-B21, PRD-B15.
 
+**LOCAL-44** A search text and a text filter's text MUST be split into the words of LOCAL-20 in time linear in their
+length.
+- Examples: over one row holding 'x', the search and the text filter `“ ` (an opening curly quote and a space)
+  written 50,000 times, 100,000 characters, are each answered within 500 ms, with no row (each part is the word `“`).
+  The words of every LOCAL-20 example stay as they are.
+- Reason: on a server the client chooses the text (the guide's "On a server"), and the route caps its length; a split
+  whose time grew with the square of the length would make that cap far weaker than it reads (a 100,000-character text
+  took seconds).
+- Layer: public interface.
+- Traces: PRD-B21.
+
+**LOCAL-45** A column whose entry declares `type: 'number'` MUST read a text as a number (LOCAL-15) in time linear in
+its length.
+- Examples: rows a, b holding 80,000 digits `1` followed by `x`, and `'2'`: ascending order is a, b, the first text
+  being no number, given within 500 ms.
+- Reason: as LOCAL-44: the rows may hold text the application did not write.
+- Layer: public interface.
+- Traces: PRD-B21.
+
 ## Trace
 
 ### Statement -> PRD
@@ -925,12 +947,14 @@ source's and shows no pager until they arrive, MUST show the loading state, then
 | LOCAL-41 | PRD-B21, PRD-P4 |
 | LOCAL-42 | PRD-B21 |
 | LOCAL-43 | PRD-B21, PRD-B15 |
+| LOCAL-44 | PRD-B21 |
+| LOCAL-45 | PRD-B21 |
 
 ### PRD must -> statements
 
 | PRD id | Statements | Coverage |
 |---|---|---|
-| PRD-B21 | LOCAL-01 to LOCAL-43 | in part: the export paths are PKG-09 to PKG-11 and CON-48 of `spec/package.md`; the site's page is LPAGE-01 to LPAGE-05 of `spec/site.md`; the guide `docs/guides/local-rows.md` shows the consumer's local page (DOC-01) |
+| PRD-B21 | LOCAL-01 to LOCAL-45 | in part: the export paths are PKG-09 to PKG-11 and CON-48 of `spec/package.md`; the site's page is LPAGE-01 to LPAGE-05 of `spec/site.md`; the guide `docs/guides/local-rows.md` shows the consumer's local page (DOC-01) |
 | PRD-S4 | LOCAL-10, LOCAL-15, LOCAL-16, LOCAL-24, LOCAL-28 | in part: the table's refusals are `spec/table.md`'s |
 | PRD-B26 | LOCAL-01, LOCAL-23, LOCAL-33 | in part: the rest is `spec/table.md`'s |
 | PRD-B25 | LOCAL-23 | in part: the search field is `spec/table.md`'s |
