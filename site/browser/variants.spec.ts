@@ -171,11 +171,16 @@ test.describe("THEME-63", () => {
     await open(page, "/table.html");
     const s = await resolve(page, NO_TOKEN);
     const header = page.getByRole("columnheader").first();
+    // The header cell's background and its row's, which shows through a transparent cell
     const headerBackground = () =>
-      header.evaluate((th) => getComputedStyle(th).backgroundColor);
+      header.evaluate((th) =>
+        [th, th.parentElement ?? th].map(
+          (element) => getComputedStyle(element).backgroundColor,
+        ),
+      );
     const before = await headerBackground();
     await header.hover();
-    expect(await headerBackground()).toBe(before);
+    expect(await headerBackground()).toEqual(before);
     expect((await backgrounds(page)).slice(0, 2)).toEqual([
       [s.stripe, s.stripe, s.stripe],
       [s.surface, s.surface, s.surface],
