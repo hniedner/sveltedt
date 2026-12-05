@@ -449,12 +449,13 @@ interface Words {
   readonly exclude: readonly RegExp[];
 }
 // Escaped text is always a valid pattern, so the host refuses one only as too large, when it builds or first compiles
-// it (V8 compiles on the first match, hence the test of ""); its message would repeat the whole text, so the refusal
-// says what is wrong without it (LOCAL-46)
+// it: V8 compiles on the first match, once for one-byte and once for two-byte text, hence the tests of "" and "Ā"; its
+// message would repeat the whole text, so the refusal says what is wrong without it (LOCAL-46)
 const pattern = (escaped: string): RegExp => {
   try {
     const compiled = new RegExp(escaped, "i");
     compiled.test("");
+    compiled.test("\u0100");
     return compiled;
   } catch {
     return refuse(

@@ -904,8 +904,9 @@ its length.
 
 **LOCAL-46** `query(q)` MUST refuse a search word, a text filter's word or a selected value that the host's regular
 expressions cannot hold, with an `Error` that says it is too long to match and holds none of its text.
-- Examples: over rows a, b holding 'x', 'y', the search, the text filter and the selection of one word of 40,000 `x`
-  are each refused with a message under 200 characters that says "too long to match"; the search 'y' then gives b.
+- Examples: over rows a, b, c holding 'x', 'y', '一', the search, the text filter and the selection of one word of
+  40,000 `x`, and of one word of 40,000 `一`, are each refused with a message under 200 characters that says "too long
+  to match"; the search 'y' then gives b.
 - Reason: the host builds a regular expression per word, and one of about 32,000 characters or more is too large for
   it; its own error would repeat the whole text, which a server may log or return, and is no refusal that names the
   problem. A route caps its texts (the guide's "On a server"), so the table's fields never reach this.

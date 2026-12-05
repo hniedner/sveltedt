@@ -551,15 +551,20 @@ describe("LOCAL-44", () => {
 
 // @spec("LOCAL-46")
 describe("LOCAL-46", () => {
+  // A word of one-byte characters, and one of two-byte characters over a two-byte cell, which V8 compiles apart
   const word = "x".repeat(40_000);
+  const wide = "\u4E00".repeat(40_000);
   it.each([
     ["search", search(word)],
     ["text filter", text(word)],
     ["selection", selection([word])],
+    ["two-byte search", search(wide)],
+    ["two-byte text filter", text(wide)],
+    ["two-byte selection", selection([wide])],
   ])(
     "refuses a %s word too long to match, without its text, and answers the next query",
     (_kind, q) => {
-      const run = build(rowsOf(["x", "y"]));
+      const run = build(rowsOf(["x", "y", "\u4E00"]));
       let thrown: unknown;
       try {
         run(q);
@@ -569,7 +574,7 @@ describe("LOCAL-46", () => {
       expect(thrown).toBeInstanceOf(Error);
       const { message } = thrown as Error;
       expect(message).toContain("too long to match");
-      expect(message).not.toContain("xxxx");
+      expect(message).not.toMatch(/xxxx|\u4E00/);
       expect(message.length).toBeLessThan(200);
       expect(ids(run(search("y")).rows)).toEqual(["b"]);
     },
