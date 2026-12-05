@@ -10,6 +10,9 @@ Planned, in this order:
 
 - **Columns** (PRD-B10, PRD-B11, PRD-B12, PRD-A7; [#89] to [#92]): the column chooser, hiding, reordering and
   resizing, each with a way that needs no drag. They come as one group, after the local data source of 0.3.0.
+- **A finished look with the stylesheet alone** (PRD-T17; [#452]): the stylesheet gives the table its structure and
+  system colours, but the table is only as wide as its content, the header has no rule of its own, and the controls
+  above the table and the pager's parts are not set on spaced lines. It comes with the columns group.
 - **Row selection and child rows** (PRD-B13, PRD-B27; [#95], [#97], [#98]): the group after columns.
 - **The sticky header and sticky columns** (PRD-B14; [#104], [#173]): they need the column and selection columns in
   place first.
@@ -80,3 +83,4 @@ Not planned (owner's decisions; each may follow if adopters ask):
 [#309]: https://github.com/hniedner/sveltedt/issues/309
 [#400]: https://github.com/hniedner/sveltedt/issues/400
 [#414]: https://github.com/hniedner/sveltedt/issues/414
+[#452]: https://github.com/hniedner/sveltedt/issues/452
