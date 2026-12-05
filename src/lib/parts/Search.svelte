@@ -45,7 +45,7 @@
      element, no role: it holds the label and the field, and for the global search carries sdt-search (THEME-50). For
      the global search it comes after the `actions` snippet and before the toolbar, the `panels` snippet and the region
      (FILT-45); in a filter dialog it sits in the dialog -->
-<div class={global ? "sdt-search" : undefined}>
+<div class={[global && "sdt-search"]}>
   <label for={id}>{label}</label>
   <input
     class="sdt-field"

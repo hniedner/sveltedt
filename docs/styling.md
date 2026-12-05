@@ -181,7 +181,10 @@ The table's root (`sdt`) is a flex box that wraps. The search field and the tabl
 wrap at a narrow width; every other part takes a line of its own. What your `heading`, `actions`, `criteria` and
 `panels` snippets put directly in the root follows the same rule: an `a`, `button`, `input`, `label`, `select` or
 `span` joins the line above the table at its place in document order, and any other element, such as a `div` or a heading,
-takes a line of its own. Wrap a snippet's controls in a `div` to give them a line of their own. "Try again" sits at the
+takes a line of its own. Wrap a snippet's controls in a `div` to give them a line of their own. Each of them is a flex
+item, not part of a block flow: text placed directly in the root becomes an item of its own, and an inline element keeps
+its place on the line but is laid out as a block (`display: inline` no longer applies), so content that relied on the
+root's earlier block flow lays out differently. "Try again" sits at the
 end of its line, below the table. The pager (`sdt-pager`) is a flex box too: the information at the start of its line,
 the page buttons at the end.
 

@@ -377,4 +377,26 @@ test.describe("PAGE-42", () => {
       expect(scroll).toBeLessThanOrEqual(client + 1);
     });
   }
+  // A touch context matches (hover: none) in each engine
+  test.describe("on a device without hover", () => {
+    test.use({ hasTouch: true });
+    for (const host of HOSTS) {
+      test(`on the ${host} host: the pointer over page 2 leaves its border hidden`, async ({
+        page,
+      }) => {
+        await page.goto(`/host-${host}.html?pager`);
+        expect(
+          await page.evaluate(() => matchMedia("(hover: none)").matches),
+        ).toBe(true);
+        const second = page
+          .getByRole("navigation", { name: "Pages" })
+          .getByRole("button", { name: "Page 2" });
+        await second.hover();
+        expect(
+          await second.evaluate((element) => element.matches(":hover")),
+        ).toBe(true);
+        expect(await visible(second)).toEqual([false]);
+      });
+    }
+  });
 });

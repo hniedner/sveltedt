@@ -2758,10 +2758,12 @@ and only the current page's button with a visible border.
   | 1024 | every other button's border | not visible |
   | 1024, the pointer over page 2 | page 2's border | visible, `--sdt-control-border`'s fallback |
   | 1024, the pointer over "First page" (`aria-disabled="true"`) | its border | not visible |
+  | 1024, a device without hover (`(hover: none)`; the test's touch context), the pointer over page 2 | page 2's border | not visible |
   | 320 | the pager's parts | more than one line, each at least 12 px below the one before; the pager's `scrollWidth` is at most its `clientWidth` |
 
   The current page keeps a mark that is more than colour: the only border on the line (PRD-A8). The 0.75em above the
-  pager sets it apart from the table it follows.
+  pager sets it apart from the table it follows. The border under the pointer shows only where the pointer can hover:
+  on a touch screen a tap would leave it on the tapped button.
 - Reason: PRD-T17's pager line, after DataTables' paging buttons (FETCHED 2026-12-05, DataTables 3.1.5: a transparent
   border, `min-width: 1.5em`, padding `0.5em 1em`, a visible border and a light surface on the current page only).
   #457 moves the page-size `select` to a part of its own (PRD-B9); until then it leads this line.

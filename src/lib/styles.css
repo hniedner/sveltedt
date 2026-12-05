@@ -439,10 +439,13 @@
   color: var(--sdt-button-text, CanvasText);
 }
 
-/* @spec("PAGE-42") */
-:where(.sdt-pager) > .sdt-button:where(:not([aria-disabled="true"]):hover) {
-  border-color: var(
-    --sdt-control-border,
-    color-mix(in srgb, CanvasText 55%, Canvas)
-  );
+/* Only where the pointer can hover: a tap would leave the border on the tapped button */
+@media (hover: hover) {
+  /* @spec("PAGE-42") */
+  :where(.sdt-pager) > .sdt-button:where(:not([aria-disabled="true"]):hover) {
+    border-color: var(
+      --sdt-control-border,
+      color-mix(in srgb, CanvasText 55%, Canvas)
+    );
+  }
 }
