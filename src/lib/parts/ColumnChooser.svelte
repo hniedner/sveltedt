@@ -15,8 +15,8 @@
     hidden: readonly string[];
     words: Pick<DataTableMessages, "columns" | "moveEarlier" | "moveLater">;
     oncolumnstate: (next: DataTableColumnState) => void;
-    // Emits the move of column `id` one place earlier (-1) or later (1) (COL-08)
-    onmove: (id: string, step: -1 | 1) => void;
+    // Emits the move of column `id` to index `to` of the display order (COL-08)
+    onmove: (id: string, to: number) => void;
   };
 
   const { columns, columnState, hidden, words, oncolumnstate, onmove }: Props =
@@ -58,7 +58,7 @@
     event.currentTarget.focus({ preventScroll: true });
     if (atEnd(index, step)) return;
     pressed = event.currentTarget;
-    onmove(columns[index].id, step);
+    onmove(columns[index].id, index + step);
   };
   // The list moves an entry by taking it out of the document, which drops focus from its button: after the new order
   // is drawn, focus goes back to the pressed button, the moved column's (COL-11), unless it has gone elsewhere since

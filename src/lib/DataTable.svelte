@@ -157,15 +157,55 @@ The data table. Its props are {@link DataTableProps}.
   const shownColumns = $derived(
     orderedColumns.filter((column) => !hidden.includes(column.id)),
   );
-  // A move the chooser emitted, with the position it gives the column, until the next `columnState`; and the words
-  // of the last move that state showed, a new element per move, so each is added to the status region once (COL-12)
+  // A move the chooser or a grip emitted, with the position it gives the column, until the next `columnState`; and
+  // the words of the last move that state showed, a new element per move, so each is added to the status region once
+  // (COL-12, COL-18)
   let awaitedMove: { id: string; position: number } | null = null;
   let moved = $state({ text: "", key: 0 });
-  function moveColumn(id: string, step: -1 | 1): void {
-    awaitedMove = { id, position: orderIds.indexOf(id) + step + 1 };
-    // Stryker disable next-line OptionalChaining: unreachable, the chooser shows only while oncolumnstate is given
-    oncolumnstate?.(movedColumnState(columnState, orderIds, id, step));
+  function moveColumn(id: string, to: number): void {
+    awaitedMove = { id, position: to + 1 };
+    // Stryker disable next-line OptionalChaining: unreachable, the chooser and the grips show only while oncolumnstate
+    // is given
+    oncolumnstate?.(movedColumnState(columnState, orderIds, id, to));
   }
+  // The column whose grip holds a drag: one drag at a time, so a second pointer cannot start another (COL-14)
+  let dragged: string | null = null;
+  // The column of the header cell or body cell at a point of the viewport, null for anything else: outside the table,
+  // the caption, or the cell that spans the row when there are no rows. The elements at the point include the cell's
+  // ancestors, so a cell of another table that a cell's snippet holds is passed over for the cell that holds it. They
+  // are read from the table's own root, which sees into a shadow root the table is in, where the document does not.
+  // A grip shows only with the table, so the table is there
+  function columnAt(x: number, y: number): string | null {
+    const root = table?.getRootNode() as Document | ShadowRoot;
+    const cell = root
+      .elementsFromPoint(x, y)
+      .find(
+        (el) =>
+          el.matches(".sdt-th, .sdt-row > .sdt-cell") &&
+          el.closest("table") === table,
+      );
+    return cell instanceof HTMLTableCellElement
+      ? shownColumns[cell.cellIndex].id
+      : null;
+  }
+  // What the header cells' grips report: a press, a release at a point, and a drag ended with no drop (Escape, a
+  // cancelled pointer, the grip gone). A release over another column moves the dragged one to its place (COL-14)
+  const grip = {
+    start(id: string): boolean {
+      if (dragged !== null) return false;
+      dragged = id;
+      return true;
+    },
+    drop(id: string, x: number, y: number): void {
+      dragged = null;
+      const target = columnAt(x, y);
+      if (target !== null && target !== id)
+        moveColumn(id, orderIds.indexOf(target));
+    },
+    cancel(): void {
+      dragged = null;
+    },
+  };
   // The first `columnState` after a move announces it if it shows it, and only then (COL-12); its `order` is read too,
   // so a state the application changes in place counts as well. "Shows it" is the column at the position the move gave
   // it, which is all the words say, whatever the application did with the other columns
@@ -363,6 +403,7 @@ The data table. Its props are {@link DataTableProps}.
                 onkeydown={sortKey}
                 onblur={() => (keyShift = null)}
                 onpress={(event: MouseEvent) => press(column, event)}
+                grip={oncolumnstate ? grip : undefined}
                 applied={filters?.[column.id]}
                 {searchDelay}
                 {searchOnEnter}
