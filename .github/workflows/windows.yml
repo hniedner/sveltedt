@@ -18,6 +18,7 @@ on:
       - scripts/screen-reader-tasks.ts
       - src/lib/**
       - site/**
+      - svelte.config.js
       - package.json
       - pnpm-lock.yaml
       - .node-version

@@ -48,11 +48,18 @@ test("a row may be marked not run with its issue; every other mark, and every ro
   );
   assert.throws(() => readTasks(table(allMarked)), /every row is marked/);
 });
-test("a row without a phrase, with another cell count, a second row of an id, or ids other than the driven ones throws", () => {
+test("a row without a phrase, with text outside backticks, with another cell count, a second row of an id, or ids other than the driven ones throws", () => {
   assert.throws(
-    () => readTasks(table({ N5: "| N5 | p | t | k | x | s |  |" })),
+    () => readTasks(table({ N5: "| N5 | p | t | k |  | s |  |" })),
     /N5: no phrase/,
   );
+  // a phrase whose backticks a doc edit lost would otherwise stop being checked
+  for (const cell of ["x", "`x` y", "`x`, `y`"])
+    assert.throws(
+      () => readTasks(table({ N5: `| N5 | p | t | k | ${cell} | s |  |` })),
+      /N5: text outside backticks/,
+      cell,
+    );
   assert.throws(
     () => readTasks(table({ N5: "| N5 | p | t | k | `x` | s |" })),
     /N5: not 7 cells/,

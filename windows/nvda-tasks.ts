@@ -25,24 +25,20 @@ const TASKS = readTasks(
   ),
 );
 
-/** One test's rows: every row it reached, in order, and those of them skipped by their mark. */
+/** One test's rows: every row it reached, in order, and those of them skipped, each with its mark. */
 interface Rows {
   handled: string[];
   skipped: string[];
 }
 
 /** Checks row `id` on `said`, the announcement of its last key; soft, so one run reports every missing phrase. A row
- * marked not run is skipped, and the skip shows in the report. */
-function check(rows: Rows, testInfo: TestInfo, id: string, said: string): void {
+ * marked not run is skipped, and its mark shows in the phrase log (the list reporter prints no annotation). */
+function check(rows: Rows, id: string, said: string): void {
   const task = TASKS.get(id);
   if (!task) throw new Error(`${id}: no row in the task table`);
   rows.handled.push(id);
   if (task.skip) {
-    rows.skipped.push(id);
-    testInfo.annotations.push({
-      type: "not run",
-      description: `${id}: ${task.skip}`,
-    });
+    rows.skipped.push(`${id}: ${task.skip}`);
     return;
   }
   for (const phrase of task.phrases)
@@ -55,8 +51,8 @@ function handledAll(rows: Rows, ids: readonly string[]): void {
 }
 
 // What NVDA said in this test, one entry per action, with the rows handled and skipped: kept as a file of the job's
-// artifact, because the run log expires. Written whether the test passed or not; a failure to write it is reported
-// beside the test's own error, never in its place.
+// artifact, because the run log expires. Written whether the test passed or not; a failure to write it fails the test
+// softly, beside the test's own error, never in its place.
 async function keepLog(
   nvda: NVDAPlaywright,
   browser: Browser,
@@ -81,6 +77,7 @@ async function keepLog(
     );
   } catch (error) {
     console.error(`The phrase log of "${testInfo.title}" was not kept:`, error);
+    expect.soft(error, "the phrase log was kept").toBeUndefined();
   }
 }
 
@@ -111,13 +108,13 @@ test("the table, its rows and a cell with its header", async ({
     await open(page, nvda, "/table-plain.html");
     // T stops on the caption (decision 009), so Down enters the header row before the table commands
     await nvda.perform(NVDAKeyCodeCommands.moveToNextTable);
-    check(rows, testInfo, "N1", await nvda.lastSpokenPhrase());
+    check(rows, "N1", await nvda.lastSpokenPhrase());
     await nvda.next();
-    check(rows, testInfo, "N2", await nvda.lastSpokenPhrase());
+    check(rows, "N2", await nvda.lastSpokenPhrase());
     await nvda.perform(NVDAKeyCodeCommands.moveToNextRow);
-    check(rows, testInfo, "N3", await nvda.lastSpokenPhrase());
+    check(rows, "N3", await nvda.lastSpokenPhrase());
     await nvda.perform(NVDAKeyCodeCommands.moveToNextColumn);
-    check(rows, testInfo, "N4", await nvda.lastSpokenPhrase());
+    check(rows, "N4", await nvda.lastSpokenPhrase());
     handledAll(rows, DRIVEN.table);
   } finally {
     await keepLog(nvda, browser, testInfo, rows);
@@ -133,7 +130,7 @@ test("a sort button, the row count after a sort and the button's sort state", as
   try {
     await open(page, nvda, "/sort-plain.html");
     await nvda.press("Tab");
-    check(rows, testInfo, "N5", await nvda.lastSpokenPhrase());
+    check(rows, "N5", await nvda.lastSpokenPhrase());
     await nvda.press("Enter");
     // The press reached the button: the page records the consumer's onsort call (SORT-01)
     expect(
@@ -161,9 +158,9 @@ test("a sort button, the row count after a sort and the button's sort state", as
       );
       await page.waitForTimeout(2000);
     });
-    check(rows, testInfo, "N6", spokenPhrase);
+    check(rows, "N6", spokenPhrase);
     await nvda.perform(NVDAKeyCodeCommands.reportCurrentFocus);
-    check(rows, testInfo, "N7", await nvda.lastSpokenPhrase());
+    check(rows, "N7", await nvda.lastSpokenPhrase());
     handledAll(rows, DRIVEN.sort);
   } finally {
     await keepLog(nvda, browser, testInfo, rows);
@@ -181,13 +178,13 @@ test("the pager, a blocked step and the current page", async ({
     // The page's main landmark comes before the pager's navigation
     await nvda.nextLandmark();
     await nvda.nextLandmark();
-    check(rows, testInfo, "N8", await nvda.lastSpokenPhrase());
+    check(rows, "N8", await nvda.lastSpokenPhrase());
     // First page, then Previous page: both blocked on the first page and still focusable (PAGE-05)
     await nvda.press("Tab");
     await nvda.press("Tab");
-    check(rows, testInfo, "N9", await nvda.lastSpokenPhrase());
+    check(rows, "N9", await nvda.lastSpokenPhrase());
     await nvda.press("Tab");
-    check(rows, testInfo, "N10", await nvda.lastSpokenPhrase());
+    check(rows, "N10", await nvda.lastSpokenPhrase());
     handledAll(rows, DRIVEN.pager);
   } finally {
     await keepLog(nvda, browser, testInfo, rows);

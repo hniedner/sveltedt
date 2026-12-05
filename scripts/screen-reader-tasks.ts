@@ -28,7 +28,11 @@ export function readTasks(text: string): Map<string, Task> {
     if (!/^N\d+$/.test(id)) continue;
     if (cells.length !== 9) throw new Error(`${id}: not 7 cells`);
     if (tasks.has(id)) throw new Error(`${id}: a second row`);
-    const phrases = [...(cells[5] ?? "").matchAll(/`([^`]+)`/g)].map(
+    const cell = cells[5] ?? "";
+    // a phrase whose backticks a doc edit lost would otherwise stop being checked
+    if (cell.replace(/`[^`]+`/g, "").trim())
+      throw new Error(`${id}: text outside backticks in the Phrases cell`);
+    const phrases = [...cell.matchAll(/`([^`]+)`/g)].map(
       (match) => match[1] ?? "",
     );
     const mark = cells[7] ?? "";
