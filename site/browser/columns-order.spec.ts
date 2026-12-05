@@ -316,6 +316,9 @@ test.describe("COL-12, a move is announced once in the status region, when colum
         "could not check: oncolumnstate was not called once",
       )
       .toHaveLength(1);
+    // The application answers with the state it had, a new object, as after a save it refused: a state that does not
+    // show the move
+    await set(page, { columnState: { hidden: [] } });
     await headers(page, ["Name", "Code", "Date"]);
     await frames(page);
     await expect(region).not.toContainText("moved to position");
