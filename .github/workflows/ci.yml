@@ -120,7 +120,7 @@ jobs:
   # after another in one job, they made it the longest job by far (#473). Each job runs to its end when another fails.
   # Run in Playwright's own image (browsers and system packages inside, the example of playwright.dev/docs/ci): an apt
   # mirror stall in the install step made runs flaky. The tag must equal the pinned @playwright/test (Dependabot moves
-  # both). The limit is about twice the slowest engine's share of the 2026-12-05 runs (Firefox, about 7 minutes).
+  # both). The limit is about twice the slowest engine's time as estimated in #473 (Firefox, about 7 minutes).
   browser:
     strategy:
       fail-fast: false
