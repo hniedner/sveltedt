@@ -452,7 +452,7 @@ of the reviewed allow-list.
   `consumer/plain/` and `consumer/bootstrap/`; the Windows tests have no members); each row is judged as in SUP-06;
   the test runs every row as a canary):
 
-  | `consumer/pnpm-workspace.yaml` | Result |
+  | The folder's settings (`consumer/pnpm-workspace.yaml` unless the row names another file) | Result |
   |---|---|
   | `esbuild` refused (set to `false`), and an unlisted package with a script fails the install | passes |
   | `esbuild` allowed with no reason | finding |

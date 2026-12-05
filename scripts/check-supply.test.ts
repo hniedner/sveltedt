@@ -1096,6 +1096,26 @@ test("SUP-09 applies to /windows when windows/package.json or windows/pnpm-works
     );
   }
 });
+test("SUP-09: the /windows entry is judged as the /consumer entry: no cooldown day or no group is a finding", () => {
+  const windows = withFile(
+    WINDOWS_MANIFEST,
+    JSON.stringify({ packageManager: "pnpm@12.19.0" }),
+  );
+  const own = [npm("/"), gha("/"), npm("/consumer")];
+  for (const bend of [
+    { cooldown: { "default-days": 0 } },
+    { groups: undefined },
+  ]) {
+    windows.set(DEPENDABOT, dependabot([...own, npm("/windows", bend)]));
+    assert.deepEqual(
+      findings(windows, "SUP-09").map((f) => f.message.split(":")[0]),
+      ["npm /windows"],
+      JSON.stringify(bend),
+    );
+  }
+  windows.set(DEPENDABOT, dependabot([...own, npm("/windows")]));
+  assert.deepEqual(findings(windows, "SUP-09"), []);
+});
 test("SUP-10 judges windows/ as it judges consumer/: under SUP-10, on the windows/ file, only when tracked", () => {
   assert.deepEqual(where(BASE, "SUP-10"), []);
   const windows = new Map(BASE)
