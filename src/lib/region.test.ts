@@ -179,6 +179,24 @@ describe("A11Y-12, the region's Tab stop in the simulated DOM", () => {
     expect(region.getAttribute("tabindex")).toBe("0");
   });
 
+  // Inside a shadow root document.activeElement is the host, so the focused region is found by :focus
+  it("keeps tabindex -1 on a focused region inside a shadow root when the content fits", async () => {
+    const host = document.body.appendChild(document.createElement("div"));
+    const target = host.attachShadow({ mode: "open" });
+    render(DataTable<Item>, { target, props: props() });
+    await tick();
+    const region = target.querySelector<HTMLElement>('[role="region"]');
+    const [observer] = Recorder.all;
+    if (!region || !observer) throw new Error("no region or observer");
+    region.tabIndex = -1;
+    region.focus();
+    expect(document.activeElement).toBe(host);
+    measure(region, 600, 600);
+    observer.callback();
+    expect(region.getAttribute("tabindex")).toBe("-1");
+    host.remove();
+  });
+
   it("neither throws nor sets a tabindex where the environment has no ResizeObserver", async () => {
     vi.unstubAllGlobals();
     expect(typeof ResizeObserver).toBe("undefined");

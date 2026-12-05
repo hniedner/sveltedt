@@ -94,8 +94,7 @@ The data table. Its props are {@link DataTableProps}.
     return words.sortSummary({
       entries: order.map((entry) => {
         // Stryker disable next-line OptionalChaining,LogicalOperator,StringLiteral: unreachable fallback, see above
-        const label =
-          columns.find((column) => column.id === entry.id)?.label ?? "";
+        const label = columns.find(({ id }) => id === entry.id)?.label ?? "";
         const isHidden = hidden.includes(entry.id);
         return {
           id: entry.id,
