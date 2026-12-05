@@ -127,8 +127,8 @@ and mapping its options through a migration guide (PRD-D8).
 that (1) render a page of rows exactly as their data source ordered it;
 (2) report every user action as one event and keep only the internal state listed in PRD-B2; (3) meet WCAG 2.2 AA with
 the WAI-ARIA APG *table* pattern, criterion by criterion (section 4.3); (4) work under the strict policy (section 4.4);
-(5) look finished with the stylesheet alone (PRD-T17), take their look from prefixed tokens and stay usable
-without them; (6) have a small, typed, stable public interface
+(5) look finished with the stylesheet alone (PRD-T17), take their look from prefixed tokens and stay usable without
+them; (6) have a small, typed, stable public interface
 and complete public documentation; (7) prove all of this in CI, in three engines, through a test site whose pages stay very simple and a
 consumer project that install the packed package.
 
@@ -1127,23 +1127,30 @@ and fails on an `!important`.
 
 #### PRD-T17
 
-With the stylesheet alone and no `--sdt-*` defined, the table and the pager have a finished look, as DataTables' default
-stylesheet gives one:
-- the table fills its region's width;
-- the header reads as a header: bold labels, a lower rule stronger than the row dividers, and space between a label,
-  its sort mark, its filter button and its grip;
+With the stylesheet alone and no `--sdt-*` defined, the table and the pager have a finished look, in the manner of
+DataTables' default stylesheet:
+- the table is at least as wide as its region; a table wider than the region still scrolls it (section 5.1);
+- the header reads as a header: bold labels, a lower rule thicker than a row divider, and space between a label, its
+  sort mark, its filter button and its grip;
 - the controls above the table share lines, aligned and spaced, and wrap at a narrow width instead of overflowing;
-- the pager's parts (rows per page, the information line, the page buttons) are spaced on a line that wraps, with the
-  page buttons equal in size and set apart.
+- the pager's parts (rows per page, the information line, the page buttons) are spaced on a line that wraps; the page
+  buttons share one minimum size and have space between them.
 
-Every value keeps PRD-T1, PRD-T2, PRD-T16 and A1's claims. The README's image shows this look with the example token
-set (PRD-T4), not a test page's class hooks. The owner accepts the look at each release preview.
+Every declaration keeps PRD-T1, PRD-T2 (the floor), PRD-T6 (the variants stay off by default, and one turned on still
+paints its stripe, hover or borders), PRD-T11 (the layout values join its literal table, equal on its three hosts),
+PRD-T16 and PRD-A1. The README's image is taken by `scripts/readme-screenshot.ts` with the example token set (PRD-T4),
+not with a test page's class hooks.
+
+Proof: the spec gives each point a measured value, tested in a real browser in three engines; the owner accepts the
+look as a whole at each release preview.
 
 - **Reason:** The owner, 2026-12-05: "I would expect that we have some default styling that could be used out of the
   box." A DataTables user gets a finished look from its default stylesheet (FETCHED 2026-12-05, DataTables 3.1.5
-  `dataTables.dataTables.css`: the table at `width: 100%`, bold header cells over a bottom border stronger than the
-  body's, control rows laid out by flexbox with 1em between controls, paging buttons with padding and a minimum width).
-  "Usable without tokens" (PRD-T2) is not a finished look.
+  `dataTables.dataTables.css`: the table at `width: 100%`; bold header cells over a bottom border stronger than the
+  body's; control rows laid out by flexbox with 1em between controls; paging buttons with padding and a minimum width).
+  Two points are SvelteDT's own: lines that wrap where DataTables stacks its control rows below 768px, and a rule
+  thicker rather than darker, since without tokens both rules take system colours (INFERRED). "Usable without tokens"
+  (PRD-T2) is not a finished look.
 - **Priority:** must
 
 #### PRD-I1
