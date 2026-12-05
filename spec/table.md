@@ -5406,12 +5406,12 @@ the "Cancel" and "Try again" buttons MUST stay visible.
   in bundled headless Chromium; and, for the rows whose controls the test site serves (this file's coverage row of
   PRD-A8; #494 for the rest), in Firefox, Chrome and Edge under a real Windows contrast theme (the Windows workflow,
   decision 012). That run checks before each test that the theme is on and, in a test of its own, that two author
-  backgrounds paint alike, and runs each row's check also on a planted break of the same element, its outline, border
-  and background taken away and a mark drawn by `box-shadow` only, which the check must fail; every screenshot is taken
-  with animations disabled and the mouse outside the component; "drawn" means that a screenshot of the element's box
-  differs from a screenshot of the same box with the element set to `visibility: hidden`; "differ" means that two
-  screenshots of the same box differ; a focus row's box is the control's box grown by 8 CSS px on each side, so a ring
-  drawn outside the control is in the shot):
+  backgrounds paint alike, and runs each row's check also on a planted break of the same element, which the check must
+  fail: its own marks taken away (a focus row's outline and border; a drawn row's text, border, background and outline)
+  and a mark drawn by `box-shadow` only; every screenshot is taken with animations disabled and the mouse outside the
+  component; "drawn" means that a screenshot of the element's box differs from a screenshot of the same box with the
+  element set to `visibility: hidden`; "differ" means that two screenshots of the same box differ; a focus row's box is
+  the control's box grown by 8 CSS px on each side, so a ring drawn outside the control is in the shot):
 
   | Item | Check |
   |---|---|
@@ -5426,10 +5426,11 @@ the "Cancel" and "Try again" buttons MUST stay visible.
   | "Try again" (`onretry`, `status 'stopped'`) | drawn |
 
 - Reason: users of high-contrast modes lose any state shown only by a background, a box-shadow or a custom colour
-  (PRD-A8). Under the Windows theme Chrome and Edge also paint a focused field's border in the theme's Highlight colour,
-  so a field shows its focus there without its outline (MEASURED, #503). Stated limits (PRD section 4.3): Playwright's
-  emulation does not paint forced colours in headed Chrome and Edge and paints stand-in colours in Playwright's Firefox,
-  so their rendered proof is the real theme; WebKit has no rendered proof, a limit PRD-D3 states.
+  (PRD-A8). Under the Windows theme Chrome and Edge also paint a focused field's or select's border in the theme's
+  Highlight colour, so it shows its focus there without its outline (MEASURED, the shots of Windows run 47569150313).
+  Stated limits (PRD section 4.3): Playwright's emulation does not paint forced colours in headed Chrome and Edge and
+  paints stand-in colours in Playwright's Firefox, so their rendered proof is the real theme; WebKit has no rendered
+  proof, a limit PRD-D3 states.
 - Layer: real browser (Chromium's emulation; Firefox, Chrome and Edge under the Windows contrast theme).
 - Traces: PRD-A8.
 

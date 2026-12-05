@@ -135,8 +135,9 @@ async function drawn(
 }
 
 // The planted break of a drawn row: no text, border, background or outline, and a mark drawn by box-shadow only. The
-// background colour goes too: the theme keeps a button's, and its rounded corners differ from the page's (MEASURED,
-// Try again after #452)
+// background colour goes too: the theme keeps a button's, and Try again's rounded corners, since #452, came out one
+// step off the page's colour (MEASURED in the shots of Windows run 47569150313; that the colour is the cause, INFERRED,
+// and the plant fails since)
 const SHADOW_ONLY = {
   appearance: "none",
   display: "inline-block",
