@@ -4176,7 +4176,9 @@ all given columns, when the first `columnState` after the press shows that move,
   | `status 'loading'`, at 6000 ms press "Move later Name", the state follows | "Still loading" and "Name moved to position 2 of 3", each in its own element | 1 |
 
   The move words sit in their own element of the status region, beside the words of A11Y-20 and A11Y-26, and replace
-  only the move words before them.
+  only the move words before them. That element takes no room on screen: its box is no wider and no higher than 1 px
+  (as the caption's, A11Y-13), since the chooser's list shows the move and words left beside the table would describe
+  a move long past.
 - Reason: a screen-reader user hears the result of each move (PRD-A4: "each column move announced"); announcing
   before the state follows, or on a change the user did not make, would describe a move that did not happen.
 - Layer: real browser (Chromium, Firefox, WebKit).

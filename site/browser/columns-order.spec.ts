@@ -343,6 +343,26 @@ test.describe("COL-12, a move is announced once in the status region, when colum
     expect(await seen.added()).toBe(1);
   });
 
+  // Heard, not shown: the element of the words takes no room on screen
+  test("the move words' element is no wider and no higher than 1 px", async ({
+    page,
+  }) => {
+    await page.goto("/columns.html");
+    await openChooser(page);
+    await move(page, "Move later Name").click();
+    const words = status(page).getByText("Name moved to position 2 of 3", {
+      exact: true,
+    });
+    await expect(
+      words,
+      "could not check: the move was not announced",
+    ).toHaveCount(1);
+    const box = await words.boundingBox();
+    expect(box, "could not check: the words have no box").not.toBeNull();
+    expect(box?.width).toBeLessThanOrEqual(1);
+    expect(box?.height).toBeLessThanOrEqual(1);
+  });
+
   test("press Move later Name, columnState stays: no move words, added 0", async ({
     page,
   }) => {

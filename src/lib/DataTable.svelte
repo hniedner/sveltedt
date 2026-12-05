@@ -305,7 +305,10 @@ The data table. Its props are {@link DataTableProps}.
     <div role="status" aria-atomic="false">
       {fault === null && status === "loading" ? words.loading : ""}
       {#if view.still}<span>{words.stillLoading}</span>{/if}
-      {#if moved.text}{#key moved.key}<span>{moved.text}</span>{/key}{/if}
+      <!-- Heard, not shown: the chooser's list shows the move, and the words stay until the next one (COL-12) -->
+      {#if moved.text}{#key moved.key}<span class="sdt-sr-only">
+            {moved.text}
+          </span>{/key}{/if}
       {#if fault === null && status === "stopped"}<div class="sdt-stopped">
           {words.stopped}
         </div>{/if}
