@@ -78,7 +78,11 @@
   Firefox, Chrome and Edge under a real Windows contrast theme in CI (#447), without the emulation fallback; section
   4.3's forced-colours row and question 6 state the spike results (#428, #430).
   Amended by the owner on 2026-12-05 ("I would expect that we have some default styling that could be used out of the
-  box"; "yes", #452): goal (5) and PRD-T17, a finished look with the stylesheet alone.
+  box"; "yes", #452): goal (5) and PRD-T17, a finished look with the stylesheet alone. Amended by the owner on
+  2026-12-05 after four mocks with DataTables' zero-configuration example as the template ("looks good now -
+  approved"; "and yes to the proposed PRD changes"): PRD-T17's points, `striped` and `hover` on by default
+  (PRD-T6), fallbacks mixed from system colours (PRD-T1), the rows-per-page select placeable on its own (PRD-B9), and
+  section 4.3's variant views.
   Order: PRD (approved) -> spec -> plan -> tests -> code. Order of work (owner): first perfect SvelteDT with its test
   site, only then move on; the first app starts on 1.0.
 - **Date:** 2026-11-17.
@@ -276,7 +280,9 @@ criteria after the badges (section 5.2).
 
 #### PRD-B9
 
-A separate pager: offset-based, at most seven numbered places, page sizes from the consumer. For totals 0, 1, limit,
+A separate pager: offset-based, at most seven numbered places, page sizes from the consumer. Its rows-per-page select
+can also be placed on its own, as DataTables places its length menu at the start of the line above the table
+(PRD-T17). For totals 0, 1, limit,
 limit + 1 and 2^53 - 1 it shows no NaN and never "Page 0"; a total or offset that is not a safe non-negative integer
 renders an alert instead.
 
@@ -780,8 +786,9 @@ same-origin stylesheet with the WCAG text-spacing values (allowed by `style-src 
 on and no policy bypass is used. The spacing stylesheet sets the values with `!important` (as the WCAG text-spacing
 bookmarklet does, INFERRED; fetched before the spec states it), and the test first asserts that a body cell's computed
 `line-height` and `letter-spacing` equal the spacing values, so an unlayered class rule of ours cannot make the check
-pass without checking. *Variant views:* the browser views run on pages W5 and W6 twice: density normal with every
-variant off, and the `compact` view (PRD-W7) with `striped`, `hover`, `cellBorders` and `orderColumn` on, for each
+pass without checking. *Variant views:* the browser views run on pages W5 and W6 twice: density normal with the
+default variants (`striped` and `hover` on, the others off), and the `compact` view (PRD-W7) with `striped`,
+`hover`, `cellBorders` and `orderColumn` on, for each
 variant that ships (PRD-T5, PRD-T6 and PRD-T9 are should), in a desktop context without touch, since hover is painted
 only where the device can hover (PRD-T6). Named pointer steps in the second view: hover over a striped row, a plain row,
 a selected row and a sticky cell; one row both focused and hovered. Checking every pair this way replaces running every
@@ -790,8 +797,8 @@ marks on stripe, hover, selected over stripe and the sorted-column surface. Cell
 Understanding 1.4.11 asks contrast of graphics required for understanding, not of those for aesthetic purposes, and says
 nothing of table borders (FETCHED https://www.w3.org/WAI/WCAG22/Understanding/non-text-contrast.html, 2026-11-18); the
 default has no cell borders and a column separator (A12) never relies on one. With no tokens the stripe, hover and
-sorted-column fallbacks equal the surface's system colour, and the no-token view asserts that each body cell's computed
-background equals the surface on odd, even, hovered and sorted cells, so no untested pair exists. *Clipping and overlap
+sorted-column fallbacks are mixes of the text and surface system colours (PRD-T1), so the no-token view checks text and
+marks on odd, even, hovered and sorted cells as it checks them with the example tokens. *Clipping and overlap
 algorithm:* (a) for every text-holding element and control in the component except the scroll region itself (a wide
 table overflows it by design), where computed overflow is not `visible`, `scrollWidth <= clientWidth + 1` and
 `scrollHeight <= clientHeight + 1`; (b) for every header and body cell, the bounding box of a text range over its
@@ -951,13 +958,17 @@ PRD-T12 is not used: the optional precompiled stylesheet of an earlier draft is 
 #### PRD-T1
 
 Every colour value in any declaration, gradients and shorthands included, reads a prefixed custom property (`--sdt-*`)
-with a CSS system-colour fallback, except the keywords `inherit`, `currentColor` and `transparent`, a zero-width border,
-and declarations inside `@media (forced-colors: active)`, which use system colours directly (PRD-A8); a static scan by
-value with a canary file checks it, and the canary includes a gradient.
+with a fallback that is a CSS system colour or a `color-mix()` of system colours and `transparent`, except the keywords
+`inherit`, `currentColor` and `transparent`, a zero-width border, and declarations inside `@media (forced-colors:
+active)`, which use system colours directly (PRD-A8); a static scan by value with a canary file checks it, and the
+canary includes a gradient.
 
 - **Reason:** Prefixed names cannot collide with an application's tokens; custom properties are the stable theming
   surface (AG Grid keeps only these stable, FETCHED 2026-11-18). A probe of 2026-11-18 on the seed table (PRD-T3), in
-  Chromium, found its stylesheet already using `inherit` and a zero-width solid border (READ).
+  Chromium, found its stylesheet already using `inherit` and a zero-width solid border (READ). A mix of system colours
+  gives the light rules and stripes of PRD-T17 with no token and still follows the user's colour scheme; forced colours
+  replace it like any other colour (INFERRED). `color-mix()` is in every browser of PRD-E1's floor (Chrome 111, Firefox
+  113, Safari 16.2; INFERRED from release notes, checked when the spec states it).
 - **Priority:** must
 
 #### PRD-T2
@@ -1002,14 +1013,16 @@ A `density` prop, `"normal"` (default) or `"compact"`; compact lowers cell paddi
 
 #### PRD-T6
 
-Boolean props `striped`, `hover` and `cellBorders`, false by default: alternate surface on data rows (a message row such
-as the empty or loading text is not counted), a row surface under a pointer where the device can hover, borders between
-all cells. Stylesheet only; stripe and hover are painted on each body cell, so a sticky cell's opaque surface shows
-them. Each colour reads a token (PRD-T1). Under forced colours they may vanish; selection, sort and focus keep their own
-non-colour marks (PRD-A8).
+Boolean props `striped` and `hover`, true by default, and `cellBorders`, false by default: alternate surface on data
+rows (a message row such as the empty or loading text is not counted), a row surface under a pointer where the device
+can hover, borders between all cells. Stylesheet only; stripe and hover are painted on each body cell, so a sticky
+cell's opaque surface shows them. Each colour reads a token (PRD-T1). Under forced colours they may vanish; selection,
+sort and focus keep their own non-colour marks (PRD-A8).
 
 - **Reason:** DataTables' `stripe`, `hover`, `cell-border` (FETCHED 2026-11-18, the DataTables 3.1.5 styling classes).
-  Off by default. Spec STATE-03 puts the empty text in a body row, so the stripe must not count it.
+  `striped` and `hover` are on by default because DataTables' examples use its `display` class, the look the owner
+  approved on 2026-12-05 (PRD-T17); `cellBorders` stays off, as in DataTables. Spec STATE-03 puts the empty text in a
+  body row, so the stripe must not count it.
 - **Priority:** should
 
 #### PRD-T7
@@ -1128,22 +1141,28 @@ and fails on an `!important`.
 #### PRD-T17
 
 With the stylesheet alone and no `--sdt-*` defined, the table and the pager have a finished look, in the manner of
-DataTables' default stylesheet:
+DataTables' default stylesheet and its zero-configuration example:
 - the table is at least as wide as its region; a table wider than the region still scrolls it (section 5.1);
-- the header reads as a header: bold labels, a lower rule with more contrast than a row divider, a mark on every
-  column that sorts (muted while it is not sorted, full while it is), and space between a label, its sort mark, its
-  filter button and its grip;
-- the controls above the table share lines, aligned and spaced, and wrap at a narrow width instead of overflowing;
-- the pager's parts (rows per page, the information line, the page buttons) are spaced on a line that wraps; the page
-  buttons share one minimum size and have space between them, and only the current page has a border.
+- rows are striped and show a surface under the pointer (PRD-T6), with light dividers and a stronger rule below the
+  header and below the last row;
+- the header reads as a header: bold labels, a lower rule with more contrast than a row divider, and space between a
+  label, its sort mark, its filter button and its grip;
+- the sort mark is DataTables' pair of stacked triangles, right after the label: muted while the column is not sorted,
+  the triangle of the direction full while it is; in an order of more than one column, the direction's triangle alone
+  with the column's rank below the upward one or above the downward one;
+- the filter button shows its icon without a border, which appears under the pointer and on focus;
+- the line above the table holds the rows-per-page select at its start (PRD-B9) and the search field and the table's
+  buttons at its end; the pager's line holds the information at its start and the page buttons at its end; each line
+  wraps at a narrow width instead of overflowing;
+- the page buttons share one minimum size and have space between them, and only the current page has a border.
 
 Every declaration keeps PRD-T1, PRD-T2 (the floor), PRD-T6 (the variants stay off by default, and one turned on still
 paints its stripe, hover or borders), PRD-T11 (the layout values join its literal table, equal on its three hosts),
 PRD-T16 and PRD-A1. The README's image is taken by `scripts/readme-screenshot.ts` with the example token set (PRD-T4),
 not with a test page's class hooks.
 
-Proof: the spec gives each point a measured value, tested in a real browser in three engines; the owner accepts the
-look as a whole at each release preview.
+Proof: the spec gives each point a measured value, tested in a real browser in three engines; the owner approved the
+look on a mock on 2026-12-05 and accepts it as a whole at each release preview.
 
 - **Reason:** The owner, 2026-12-05: "I would expect that we have some default styling that could be used out of the
   box." A DataTables user gets a finished look from its default stylesheet (FETCHED 2026-12-05, DataTables 3.1.5
