@@ -1142,7 +1142,7 @@ Tailwind class `bg-amber-100`) and the Amount cell of an item whose amount is 25
 | PRD-B21 | LPAGE-01, LPAGE-02, LPAGE-03, LPAGE-04 | in part: the local page shows the wrapper sorting, searching, filtering and paging the site's items; the source's own statements are `spec/local.md`'s |
 | PRD-T8 | LPAGE-06 | in part: the local page shows one rule of each hook; the hooks' own statements are `spec/table.md`'s (section 17) |
 | PRD-B10 | LPAGE-07 | in part: the local page shows the chooser hiding and showing a column; the columns' own statements are `spec/table.md`'s (section 12) |
-| PRD-D4 | PANEL-01, PANEL-02 | in part: the README links the panels page's source; quoting the source waits for a check that holds a quote to its file |
+| PRD-D4 | PANEL-01, PANEL-02 | in part: the guide `docs/guides/panels.md` links the panels page's source; quoting the source waits for a check that holds a quote to its file |
 
 PRD musts of the site left to later parts: PRD-W2 (in part), PRD-W3, PRD-W6 and PRD-W7 (in part, see above), PRD-W8,
 PRD-W9 (all of its own text; SRV-05 to SRV-07 only enable it), PRD-W10.

@@ -3,10 +3,10 @@
 // `directory`, or one of its `directories`, is the folder (one trailing `/` ignored; a glob does not cover). Every
 // entry is judged, under the id of each required folder it covers (SUP-07 when it covers none), against an allow-list
 // of keys, so a key Dependabot adds later, or one such as `target-branch` or `allow` that narrows or moves the updates,
-// is never an unread pass. SUP-09 (`/consumer`) applies only when `consumer/package.json` or
-// `consumer/pnpm-workspace.yaml` is tracked, as SUP-10. Not judged here: what Dependabot itself rejects (a missing
+// is never an unread pass. SUP-09 applies to `/consumer` and `/windows`, each only when that folder's `package.json` or
+// `pnpm-workspace.yaml` is tracked, as SUP-10. Not judged here: what Dependabot itself rejects (a missing
 // `schedule`, a cooldown above its limit), the schedule's interval and the groups' patterns.
-import { CONSUMER_PROJECT } from "./supply-config.ts";
+import { OWN_PROJECTS } from "./supply-config.ts";
 
 export const DEPENDABOT = ".github/dependabot.yml";
 /** Dependabot's other spelling: a finding when tracked, so a second configuration is never unread. */
@@ -123,11 +123,11 @@ function entryProblems(e: Map_): string[] {
 
 /**
  * SUP-07 and SUP-09: why the parsed configuration `doc` cannot be checked (text), or its findings as [id, message].
- * `consumer` says whether the consumer project is tracked (its manifest or its settings).
+ * `projects` are the folders of SUP-09 whose project is tracked (its manifest or its settings), as `/consumer`.
  */
 export function dependabotProblems(
   doc: unknown,
-  consumer: boolean,
+  projects: string[],
 ): string | [string, string][] {
   if (!isMap(doc) || doc.version !== 2 || !Array.isArray(doc.updates))
     return "not a mapping with version 2 and an updates list";
@@ -140,9 +140,7 @@ export function dependabotProblems(
   const wanted: [string, string, string][] = [
     ["SUP-07", "npm", "/"],
     ["SUP-07", "github-actions", "/"],
-    ...(consumer
-      ? [["SUP-09", "npm", "/consumer"] as [string, string, string]]
-      : []),
+    ...projects.map((p): [string, string, string] => ["SUP-09", "npm", p]),
   ];
   const covers = (e: Map_, [, ecosystem, folder]: [string, string, string]) =>
     e["package-ecosystem"] === ecosystem && folders(e).includes(folder);
@@ -177,12 +175,13 @@ const ENTRY = {
   },
 };
 type Bend = Map_ | null;
-/** A configuration covering `/` for npm and GitHub Actions and `/consumer` for npm; each argument bends one entry
- * (null leaves it out, an undefined value drops a key); `extra` entries follow. */
+/** A configuration covering `/` for npm and GitHub Actions and `/consumer` and `/windows` for npm; each argument
+ * bends one entry (null leaves it out, an undefined value drops a key); `extra` entries follow. */
 const config = (
   npm: Bend = {},
   actions: Bend = {},
   consumer: Bend = {},
+  windows: Bend = {},
   ...extra: Map_[]
 ) => ({
   [DEPENDABOT]: JSON.stringify({
@@ -195,6 +194,7 @@ const config = (
         ...actions,
       },
       consumer && { ...ENTRY, directory: "/consumer", ...consumer },
+      windows && { ...ENTRY, directory: "/windows", ...windows },
       ...extra,
     ].filter(Boolean),
   }),
@@ -291,10 +291,16 @@ export const SUP07: [string, boolean, Record<string, string>][] = [
   [
     "a further npm entry for /site without cooldown",
     true,
-    config({}, {}, {}, { ...ENTRY, directory: "/site", cooldown: undefined }),
+    config(
+      {},
+      {},
+      {},
+      {},
+      { ...ENTRY, directory: "/site", cooldown: undefined },
+    ),
   ],
 ];
-/** SUP-09's rows plant a clean consumer project, so they apply in a repository without one. */
+/** SUP-09's rows plant clean consumer and Windows projects, so they apply in a repository without them. */
 export const SUP09: [string, boolean, Record<string, string>][] = (
   [
     [
@@ -327,9 +333,20 @@ export const SUP09: [string, boolean, Record<string, string>][] = (
       false,
       config({}, {}, { ignore: [{ "dependency-name": "svelte" }] }),
     ],
+    [
+      "an npm entry for directory /windows, cooldown and group as above",
+      false,
+      config(),
+    ],
+    ["no npm entry covering /windows", true, config({}, {}, {}, null)],
+    [
+      "the /windows entry with an ignore entry dependency-name: svelte",
+      true,
+      config({}, {}, {}, { ignore: [{ "dependency-name": "svelte" }] }),
+    ],
   ] as [string, boolean, Record<string, string>][]
 ).map(([label, found, planted]) => [
   label,
   found,
-  { ...CONSUMER_PROJECT, ...planted },
+  { ...OWN_PROJECTS, ...planted },
 ]);

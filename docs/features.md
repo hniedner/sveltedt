@@ -1,0 +1,196 @@
+# What SvelteDT does
+
+What SvelteDT does, part by part, with what proves it and its limits; [the component spec](../spec/table.md) states each
+part sentence by sentence. Below 1.0 a minor release may break; the release notes say when. What it does not do yet
+is in [What SvelteDT does not do yet](not-yet.md). SvelteDT holds:
+
+- the read-only table: rows in the order given, text or snippet cells, a caption and a labelled region; every
+  function and snippet it calls for a row or a cell takes one object (`value({ row })`, `getRowId({ row })`, a
+  `cell` snippet's `{ row, column }`);
+- the wide table: the region scrolls sideways when the table is wider than it, and only then is a Tab stop, so the
+  arrow keys scroll it once it has focus; its focus indicator is the browser's own ring, the caption is hidden visually
+  and still names the table, hovering or focusing shows nothing new, and Tab follows the reading order (heading
+  controls, actions, the region, then the cells row by row). Proved in Chromium, Firefox and WebKit on the test site's
+  table page (`/table.html`). axe finds no serious or critical violation in the loading, failed, empty, ready, busy,
+  focused-region and invalid-input states, there and on `/table-plain.html` (the package stylesheet, the site's layout
+  rules and no token), whose focus ring also shows; axe's incomplete (undecidable) items are left to manual review.
+  Mounting, new rows, state changes and unmounting leave the window where it was (observed for two frames).
+  Limits: "loading" is read at whatever moment the real clock gives (A11Y-25 owns its sub-states); a focused region that
+  stops overflowing loses its Tab stop and focus is not moved (not tested); the stop follows widths, not the
+  stylesheet (without the package stylesheet the region is no scroll container, yet a table wider than it still makes
+  it a stop); a height cap on the region is not supported (the region
+  would scroll vertically without a stop); without `ResizeObserver` (a jsdom test) the region is never a stop;
+- the alert for invalid input (an empty caption, missing or duplicate column ids and labels, columns, or rows while
+  ready, that are not a list, empty, duplicate or unreadable row ids), shown instead of a wrong table;
+- row ids that are strings or finite numbers, as server JSON gives them;
+- the loading, failed and busy states: the loading text in a status element, the failure in an alert, `aria-busy`
+  on the table, the rows kept while busy, and the row count in a polite live region, its digits grouped the
+  English way ("1,000") whatever the runtime's locale;
+- the stopped state: `status="stopped"` shows "Loading stopped" in one cell where the rows would be, with the header
+  kept and no empty message, as plain text and not as an alert;
+- slow loads: after 1 second of loading or busy the table adds a progress indicator element, hidden from assistive
+  technology and kept at least 500 ms, drawn as a bar along the foot of the status line that pulses (grows from its
+  centre once a second) for 5 seconds and then rests full (it rests from the start under `prefers-reduced-motion`), and
+  after 5 more seconds the status element also says "Still loading", added once for screen readers. From the first load
+  or refetch until it unmounts the table keeps a status line above the region. Once that line has appeared, the
+  indicator, "Still loading" and "Cancel" can appear and go, and a load that ends in a ready answer can take them away,
+  without moving the table. A table that never loads has no status line; any other table moves down once, by at most the
+  height of that line, when its first load or refetch starts (measured for a table mounted ready; for one mounted in
+  another state the move is that line less what it replaces, not browser-proved). A load that ends in failure adds a
+  line: the failed notice, an element with `role="alert"`, sits between the status line and the region. Limits: the
+  words and "Cancel" sit on one line while they fit, and "Cancel" wraps in a line too narrow for both; an application
+  style that makes "Cancel" taller than the line moves the table; a second press at the same spot, made right after the
+  press that starts the first load or refetch, lands on what is now one line above the control it aimed at, because that
+  control moved down. Proved in Chromium, Firefox and WebKit on the test site's slow-load page, except the last limit
+  and the move of a table mounted in another state;
+- the two buttons of a slow load: with `oncancel` a "Cancel" button after the status element while "Still loading"
+  shows, and with `onretry` a "Try again" button after the stopped or failed table, never beside the invalid-input
+  alert; a press calls its callback once with no argument, ignores what it returns, and changes nothing on screen
+  by itself (a double press calls it twice); the status element also says "Loading stopped" once when `status` becomes
+  `stopped`. When new props remove a focused "Cancel" or "Try again", focus moves to the table without scrolling
+  (proved in Chromium, Firefox and WebKit on the test site's slow-load page), and the table can take focus only until
+  focus leaves it. If the window loses focus right after the move, for example when the user switches window, the table
+  gives up that focus while it is still the active element and focus lands on the page body. With invalid input there is
+  no table, so a focused button that goes then leaves focus on the page body. "Cancel" takes no focus when it appears
+  and "Try again" none when it appears or returns; Tab reaches "Try again" after the actions, and "Cancel" after the
+  actions and before the controls in the cells; axe finds no serious or critical violation in the long-loading, busy,
+  stopped and failed states, on `/slow.html` and with no token defined on `/slow-plain.html` (proved in Chromium,
+  Firefox and WebKit);
+- the four words of a slow load ("Still loading", "Cancel", "Loading stopped", "Try again") as the `messages` keys
+  `stillLoading`, `cancel`, `stopped` and `retry`, shown as plain text;
+- every fixed word as a `messages` prop with an English default;
+- sort by column header: a click emits the next whole order through `onsort`, Shift+click adds a column, the
+  table shows the order it is given (`aria-sort` on the lead column, a hidden direction mark and rank, a button named
+  by its label and described, and a hidden sentence in the caption that says the headers are buttons), and invalid
+  sort input gets the alert; the test site's list page sorts its Order column;
+- sort by keyboard: Enter and Space press the focused sort button, Shift+Enter and Shift+Space add a column, and
+  focus stays on the button while the new order loads, proved in Chromium, Firefox and WebKit on the test site's
+  sort page (`/sort.html`) with an axe check of the sort controls; the focused sort button shows the browser's focus
+  ring, and with no token defined (`/sort-plain.html`, the package stylesheet alone) axe still finds no serious or
+  critical violation and the ring still shows;
+- the pager core, a separate `Pagination` component: a labelled `nav` with step buttons and at most seven page
+  places (gaps hidden from assistive technology), `aria-current` on the current page, steps that cannot move
+  marked `aria-disabled`, a press emitting the page's offset through `onpage`, an optional page-size select
+  emitting through `onsize`, and for invalid input one fixed alert ("Page navigation cannot be shown.", the
+  `messages` key `invalidInput`) with the cause written once to the console as a code, its English text in
+  development builds only. The test site's list page pages its rows with it. Proved in Chromium, Firefox and
+  WebKit on the test site's pager page (`/pager.html`): the places of 2^53 - 1 pages show within one second; focus
+  stays on the step button, the page number or the page-size select once the new offset or size arrives; the
+  select's name is visible text; mounting, paging and unmounting leave the window where it was; hovering or
+  focusing a control makes nothing appear; every control shows a visible focus indicator when focused by keyboard;
+  axe finds no serious or critical violation with 20 pages, with none, and on the alert; with no token defined
+  (`/pager-plain.html`, the package stylesheet alone) axe still finds none and the indicator still shows;
+- the pager's information line ("Showing 1 to 10 of 57 rows", with "(filtered from 1,000 total rows)" when an
+  unfiltered total is given and differs), plain text between the page-size select and the step buttons and not
+  announced, and every fixed word of the pager as a `messages` prop with an English default;
+- the global search field, shown while `onsearch` is given and the alert is not showing, after the `actions` snippet
+  and before the filter badges and the `panels` snippet. It emits through `onsearch` after the `searchDelay` pause, at
+  once on Enter, or on Enter only with `searchOnEnter`, and then says "Press Enter to apply."; the text emitted has no
+  leading or trailing white space, while the field keeps what was typed. A text that, trimmed, holds a control
+  character or is longer than `maxLength` (255 by default, counted in code points, not bytes) is not emitted: the
+  field is marked invalid, with a message of its own for each condition. It shows the applied `search`, and keeps
+  newer typing when `search` changes.
+  An application that wants another field leaves out `onsearch` and renders its own, and then has neither the pause,
+  the trimming, the refusal nor the newer-typing rule. Enter in the field never submits a `<form>` the table sits in,
+  and Enter that ends an input method's composition does not apply the search. Limit: an application that applies
+  `search` only after the answer arrives should still pass the new text at once, as the connection helper does;
+- the filter controls, driven by the application's `filters`: a button "Filter <label>" in the header cell of each
+  filtered column, which opens the column's filter dialog, a popover named "<label> filter". A text filter's field in
+  it emits through `onfilter` by the search field's rules (the pause, at once on Enter, on Enter only with
+  `searchOnEnter`, outer white space trimmed and the typed text kept; the field shows the applied text when its
+  dialog opens and takes a newer one while nothing new is typed in it; under `searchOnEnter` it is described by "Press
+  Enter to apply."; text that, trimmed, holds a control character or is longer than `maxLength` is marked invalid with
+  one alert per reason and not emitted; proved in Chromium, Firefox and WebKit on the test site's filter dialog
+  page). A categorical filter's dialog offers its options as checkboxes in the given order (with `emptyOption: true` one
+  more, "(empty)", last, whose value is `''`), each ticked while `filters` selects it, or while a press `filters` has
+  not yet answered selects it; a press emits the next selection's values in the options' order through `onfilter` and
+  ticks or unticks its box at once. With more than 10 options, "(empty)" included, a find field "Find <label> options"
+  above them narrows the ones shown to those whose label contains its text, ignoring case; it emits nothing, says "No
+  options match." when none does (in a status region, for screen readers), and is empty again when the dialog reopens. A
+  press made before `filters` answers the last one builds on it, so quick presses add up; the boxes show `filters` again
+  once it changes to anything but an earlier press's selection, or when the dialog closes. An application that refuses a
+  press, by giving the old selection back or by leaving `filters` as it is, leaves the press shown until the dialog
+  closes. When an answer equals a selection pressed earlier than the last one (an application that answers only some
+  presses, after three presses of one box), the boxes may keep showing the quick presses until the dialog closes, even
+  after `filters` changes from outside to that earlier selection. Text typed and not yet sent (still within the pause,
+  or not yet confirmed with Enter under `searchOnEnter`) is dropped when the dialog closes. The filter button's
+  `aria-expanded` follows its dialog, and opening a dialog closes any other one and moves focus to its first field.
+  Enter on a field of a dialog, other than one that ends an input method's composition, never submits a `<form>`
+  the table sits in.
+  Escape in the open dialog, or on its button, closes it, returns focus to the button and goes no further: an
+  application's own Escape listener on the page never sees it. Tab out of the dialog, or a press outside it, closes it
+  (the press still acts on what it hits); a press on its button closes it and keeps focus there; Shift+Tab back to its
+  button keeps it open. Focus that goes to no element keeps the dialog open: a switch to another window, and a Tab that
+  leaves the page (from the last control, or in Safari, whose Tab skips buttons by default). The dialog is a popover, so
+  the region never clips it (all proved in Chromium, Firefox and WebKit on the filter dialog page). A clearable badge
+  for each applied filter, whose press moves focus to the column's filter button (proved there too), "Clear column
+  filters", "Reset table" (while `onreset` is given) and the application's own `criteria` snippet, every header cell
+  named by its column label alone (proved in Chromium, Firefox and WebKit on the test site's filter page), and an
+  invalid filter, `search`, `searchDelay` or `maxLength` prop gets the alert;
+- the `panels` snippet, for the application's own panels (an advanced search, batch actions) that a button in its
+  `actions` snippet opens: rendered after the toolbar's controls and before the status line, in every state, the
+  invalid-input alert's included, with its elements kept when the state changes (proved by component tests). A block
+  in it is as wide as the region (proved in Chromium, Firefox and WebKit on the test site's table page). The table
+  keeps no open state and adds no toggle: the application decides when a panel shows, and gives its button
+  `aria-expanded` and `aria-controls` (the WAI-ARIA disclosure pattern). Limits: inline content sits on the toolbar's
+  line, so wrap a panel in a block element; opening or closing a panel moves the status line and the table, as any
+  content above them does; with a panel open, Tab reaches "Cancel" only after the panel's controls; the table moves no
+  focus when a panel opens or closes (see [A button that opens a panel](guides/panels.md));
+- the connection helper, exported as `@coding_doc/sveltedt/connection`: `createConnection` sends the first request
+  through the application's `send({ request, signal })`, maps the answer to rows and totals, and changes page through
+  `pager.onpage` with the rows kept while busy. An answer it cannot map (its message names the check that failed), an
+  answer with a truthy `error` (the server's text counts), and a `send` that rejects, throws or returns no promise each
+  show the failed state and reach `onerror` once, and no server text is shown. An answer's failure carries `code`, a
+  string or `null` (the answer's `errorCode` when it is a string); a rejection is your `send`'s own error, passed as it
+  is; if your transport's errors carry a string `code` (axios does), tell them apart in `send`. To show your own text
+  for a code, pass it as `messages.failed` of `DataTable`. The answer or rejection of a superseded request, or of one
+  running at unmount, is dropped, and its signal is aborted. Its sort intent (`table.onsort`) and page-size intent
+  (`pager.onsize`) each set the query at once and send one request; so do its filter intents (`table.onfilter`,
+  `onclearfilter`, `onclearfilters`) and its search intent (`table.onsearch`), and each of these filter and search
+  intents returns to the first page (the page-size intent keeps the page of the first row shown): a text filter and
+  the search go out as given, a categorical filter as an anchored alternation of its escaped values with `regex=true`
+  (a server that ignores `regex` and matches by substring finds no row), `query.filters` and `query.search` give the
+  starting filters and search and are read back as `table.filters` and `table.search`, and `table.onsearch` is the
+  `onsearch` of `DataTable`; `table.onreset`, the `onreset` of `DataTable`, sends one request with the starting sort,
+  no filter, an empty search and the first page, keeping the page size; `reload()` sends the current query again, the
+  page included; `table.oncancel` and `table.onretry` are the `oncancel` and `onretry` of `DataTable`: a cancel aborts
+  the running request and drops its answer or rejection, then, with rows on screen, returns the query (sort, filters,
+  search, page and page size) to the one those rows were asked with and sends nothing, and with none, shows the
+  stopped state and keeps the query; `table.onretry` sends the current query again, as `reload()` does; each column
+  map entry can say `searchable` and `orderable`; the request goes out in the bracketed
+  form by default, dotted with `form: "dotted"`, or as the plain object with `form: "json"`; and a sort or filter on a
+  column id no map entry serves sends nothing and is reported once through `onerror`. Its tests use answers written by
+  hand.
+  The test site's connection page (`/connection.html`) loads its orders through it from the site's own route
+  `/api/orders`, pages them with `Pagination`, sorts them by the Order column and changes the page size, proved in
+  Chromium, Firefox and WebKit ([Connect a server](guides/connect-a-server.md));
+- the local data source, for rows the application holds: `createLocalSource`, exported as
+  `@coding_doc/sveltedt/local`, gives `DataTable` and `Pagination` the connection helper's props and answers each
+  sort, filter, search and page change at once, in the browser and for the server-rendered first page; its query
+  function, `createLocalQuery` from `@coding_doc/sveltedt/query`, answers the same query in plain Node. Text sorts by
+  a collator for the given locale, and the search is DataTables' smart search. The test site's local page
+  (`/local.html`) sorts, searches and filters its items with it, proved in Chromium, Firefox and WebKit. Limit: a page
+  change, search or filter that keeps the number of rows on the page is not announced (LOCAL-35). Its
+  options, failures and server use are in [Rows the application holds](guides/local-rows.md);
+- column classes and alignment: a column's `class` on its header cell and body cells, `headerClass` on its header
+  cell only, after `class`, and `align` (`"start"`, the default, `"center"` or `"end"`, following the text
+  direction) for its header and body cells, while its filter dialog keeps its own alignment (the alignment proved in
+  Chromium, Firefox and WebKit); a value of the wrong kind gets the alert ([styling guide](styling.md));
+- row and cell classes from the data: `rowClass({ row })` adds classes to a body row's `tr` and
+  `cellClass({ row, column })` to a body cell's `td`, after the column's `class`, called again when a row is a new
+  object or reactive state they read changes; a hook that is not a function, returns anything but a string,
+  `undefined` or `null`, or throws gets the alert ([styling guide](styling.md)).
+
+What it does not do yet: [What SvelteDT does not do yet](not-yet.md).
+
+The package supports Svelte 5.57.1 or a later Svelte 5 (its peer range in `package.json`).
+
+Browsers: Chrome and Edge 114 or later, Firefox 128 or later, Safari 17 or later. The browser tests run in
+Playwright's Chromium, Firefox and WebKit at the versions in the lockfile, in the stable Google Chrome and Microsoft
+Edge of CI's Linux runner, and in WebKit on a macOS runner. Real Safari is not run: Playwright cannot drive it, so
+WebKit stands for it. The floor versions themselves are covered only by static checks, not by a test run in them: one
+flags some JavaScript APIs above them (eslint-plugin-compat); the other flags CSS nesting in the stylesheet, and CSS
+features newer than Baseline 2022 (the `use-baseline` rule of `@eslint/css`) except inside an `@supports` block whose
+condition has no `not` (each rule in such a block names a real-browser statement). It reads only a declaration's
+top-level value, so a feature inside `calc()`, `min()` or a `var()` fallback, or among an at-rule's descriptors, is not
+seen, nor is a feature the rule's data does not list.
