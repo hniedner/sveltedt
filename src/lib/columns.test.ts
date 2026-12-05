@@ -213,3 +213,30 @@ describe("FILT-23", () => {
     expect(badgeWords()).toEqual(badges);
   });
 });
+
+const CODE_THEN_NAME: DataTableSortEntry[] = [
+  { id: "code", direction: "asc" },
+  { id: "name", direction: "desc" },
+];
+
+// @spec("SORT-08")
+describe("SORT-08", () => {
+  it("states the whole order, marking the hidden column, before the region", () => {
+    mount({ sort: CODE_THEN_NAME, columnState: { hidden: ["code"] } });
+    const summary = screen.getByText(
+      "Sort: Code (hidden column) ascending, then Name descending",
+    );
+    expect(
+      summary.compareDocumentPosition(screen.getByRole("region")) &
+        Node.DOCUMENT_POSITION_FOLLOWING,
+    ).toBeTruthy();
+  });
+
+  it("states nothing while no column of the order is hidden", () => {
+    const { container } = mount({
+      sort: CODE_THEN_NAME,
+      columnState: { hidden: ["date"] },
+    });
+    expect(container.textContent).not.toContain("Sort:");
+  });
+});

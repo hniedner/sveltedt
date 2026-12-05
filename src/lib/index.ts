@@ -17,6 +17,7 @@ export type {
   DataTableQuery,
   DataTableQueryProps,
   DataTableSortEntry,
+  DataTableSortSummaryEntry,
   DataTableStatus,
   PaginationMessages,
   PaginationProps,

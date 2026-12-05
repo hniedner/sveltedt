@@ -105,6 +105,16 @@ export interface DataTableSortEntry {
   readonly direction: SortDirection;
 }
 
+/** One entry of the order as the sort summary states it (`sortSummary`). */
+export interface DataTableSortSummaryEntry {
+  /** The column's label, as given. */
+  readonly label: string;
+  /** The column's direction. */
+  readonly direction: SortDirection;
+  /** Whether the column is hidden. */
+  readonly hidden: boolean;
+}
+
 /**
  * Every fixed word of the table: the state messages, the live count, the sort words, the filter and search words and
  * the alert texts. The `messages` prop replaces any of the English defaults.
@@ -183,6 +193,14 @@ export interface DataTableMessages {
    */
   readonly sortDescription: (
     state: Readonly<{ direction: SortDirection | null; rank: number | null }>,
+  ) => string;
+  /**
+   * The whole order in words, shown before the table while a column of the order is hidden, called with the order's
+   * entries, the lead first. The default marks a hidden column with the default `hiddenColumn`; a consumer who replaces
+   * `hiddenColumn` replaces this too.
+   */
+  readonly sortSummary: (
+    entries: readonly DataTableSortSummaryEntry[],
   ) => string;
 }
 

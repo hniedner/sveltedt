@@ -87,6 +87,19 @@ The data table. Its props are {@link DataTableProps}.
   const shownColumns = $derived(
     columns.filter((column) => !hidden.includes(column.id)),
   );
+  // The order in words while a column of it is hidden, since no header then says how the rows are ordered (SORT-08);
+  // empty otherwise. Every id of a valid order names a given column (SORT-15)
+  const sortSummary = $derived.by(() => {
+    if (!order.some((entry) => hidden.includes(entry.id))) return "";
+    return words.sortSummary(
+      order.map((entry) => ({
+        // Stryker disable next-line OptionalChaining,LogicalOperator,StringLiteral: unreachable fallback, see above
+        label: columns.find((column) => column.id === entry.id)?.label ?? "",
+        direction: entry.direction,
+        hidden: hidden.includes(entry.id),
+      })),
+    );
+  });
   const fault = $derived(
     validateTable({
       rows,
@@ -237,6 +250,7 @@ The data table. Its props are {@link DataTableProps}.
     {#if status === "failed"}
       <div role="alert">{words.failed}</div>
     {/if}
+    {#if sortSummary}<div>{sortSummary}</div>{/if}
     <div
       bind:this={region}
       class="sdt-region"
