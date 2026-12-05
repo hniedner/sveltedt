@@ -105,4 +105,5 @@ no retry (FETCHED). Unlike this spike, that workflow runs `@guidepup/setup` 0.29
 By the bar fixed before the run, VoiceOver driven by Guidepup on a hosted `macos-15` runner is not reliable: two of
 three jobs could not start VoiceOver. PRD-A5's VoiceOver check stays a hand run. A route that retries the test, as
 the example configs of Guidepup's CI do (`retries: 5`; that a retry restarts VoiceOver is INFERRED), would be a
-different bar from PRD-A5's "kept only if three runs agree"; whether to try one is the owner's decision. The PRD text of A5 changes only on his word.
+different bar from PRD-A5's "kept only if three runs agree"; whether to try one is the owner's decision. The PRD
+text of A5 changes only on his word.
