@@ -10,7 +10,8 @@
   hydration, server HTML and policy header (PRD-K2, PRD-K4, PRD-T3, PRD-W8, part of PRD-S1). The server-rendered
   zero-violation check waits for the owner's decision on PRD-S1 (CON-07 is reserved for it). Part 1 also states the
   `./styles.css` export (PKG-05) and the `./connection` export (PKG-06). PKG-09 and PKG-10 state the local data
-  source's `./local` and `./query` exports, and PKG-11 a plain Node import of `./query` (PRD-B21, in part). The rule
+  source's `./local` and `./query` exports, and PKG-11 a plain Node import of `./query` (PRD-B21, in part). PKG-12
+  states that the packed manifest has no `sideEffects` field (PRD-K2). The rule
   that `svelte` is the only peer dependency and that `esm-env` is the only runtime dependency is SUP-04 of
   `spec/release.md`, not restated here.
   CON-14 states that the components' development-only fault texts are absent from the consumer's production build,
@@ -335,6 +336,29 @@ package, resolved inside the packed package, and answer with it.
   is checked for the same reason.
 - Layer: pack (a child process).
 - Traces: PRD-K2, PRD-B21.
+
+**PKG-12** The packed manifest MUST NOT have a `sideEffects` field.
+- Examples (the first row is the real tarball; the others are canaries, each a packed manifest planted in a copy of
+  the tarball's contents):
+
+  | `sideEffects` in the packed manifest | Result |
+  |---|---|
+  | absent (the real tarball's) | passes |
+  | `false` | finding |
+  | `["**/*.css"]` | finding |
+  | `["./dist/styles.css"]` | finding |
+  | `true` | finding |
+
+  When the packed manifest cannot be read, the check reports "could not check".
+- Reason: with no field, a bundler treats every module of the package as having side effects, so it keeps a bare
+  `import "@coding_doc/sveltedt/styles.css"` (PRD-K2). A field that marks modules free of side effects lets a bundler
+  drop one whose import matters: `false` drops the stylesheet, and a list of the stylesheet alone drops any script
+  that comes to rely on being imported. SvelteKit removed the field from its packaging guide and its library template
+  on 2026-12-02 for that reason (sveltejs/kit#17902, sveltejs/svelte#19491), and none of nine leading Svelte
+  libraries checked on 2026-12-05 sets it. `true` says what the absent field says, so it is refused too: one rule,
+  no field. The cost: a bundler keeps the root export's unused component.
+- Layer: pack.
+- Traces: PRD-K2.
 
 ## 2. The consumer project (CON)
 
@@ -1367,6 +1391,7 @@ fragment MUST be empty, `top`, one of that file's heading anchors, or an `id` or
 | PKG-09 | PRD-K2, PRD-B21 |
 | PKG-10 | PRD-K2, PRD-B21 |
 | PKG-11 | PRD-K2, PRD-B21 |
+| PKG-12 | PRD-K2 |
 | CON-01 | PRD-W8 |
 | CON-02 | PRD-K4, PRD-W8 |
 | CON-03 | PRD-S1, PRD-W8 |
@@ -1429,7 +1454,7 @@ fragment MUST be empty, `top`, one of that file's heading anchors, or an `id` or
 
 | PRD id | Statements | Coverage |
 |---|---|---|
-| PRD-K2 | PKG-01, PKG-02, PKG-03, PKG-04, PKG-05, PKG-06, PKG-07, PKG-08, PKG-09, PKG-10, PKG-11, CON-09, CON-11, CON-16, CON-25, CON-26, CON-36, CON-37 | in part (as amended by the owner on 2026-11-17: the consumer's type check, CON-09, replaces the earlier third-party types check): PKG-03 holds the shape of what the build packs; CON-16 runs the consumer at the Svelte peer floor; each further `exports` subpath with its own statement; built with `svelte-package` is shown by the tarball's shape, not stated |
+| PRD-K2 | PKG-01, PKG-02, PKG-03, PKG-04, PKG-05, PKG-06, PKG-07, PKG-08, PKG-09, PKG-10, PKG-11, PKG-12, CON-09, CON-11, CON-16, CON-25, CON-26, CON-36, CON-37 | in part (as amended by the owner on 2026-11-17: the consumer's type check, CON-09, replaces the earlier third-party types check): PKG-03 holds the shape of what the build packs; CON-16 runs the consumer at the Svelte peer floor; each further `exports` subpath with its own statement; built with `svelte-package` is shown by the tarball's shape, not stated |
 | PRD-K4 | CON-02, CON-06, CON-08, CON-21, CON-28, CON-32, CON-39 | in full for what Svelte reports: server rendering without browser globals (CON-02, CON-21, CON-32), a re-render after a structural mismatch on the production build (CON-06, CON-28, CON-39), every hydration warning in development (CON-08, the Tailwind 4 app); a text that differs between server and browser is neither warned about nor re-rendered by Svelte, so no test can see it |
 | PRD-W8 | CON-01, CON-02, CON-03, CON-04, CON-05, CON-09, CON-10, CON-11, CON-12, CON-15, CON-18, CON-19, CON-20, CON-21, CON-22, CON-23, CON-24, CON-25, CON-26, CON-27, CON-29, CON-30, CON-31, CON-32, CON-33, CON-34, CON-35, CON-36, CON-37, CON-38, CON-40, CON-41, CON-42, CON-43, CON-44, CON-47, CON-48, DOC-01, DOC-03, DOC-04, DOC-05, DOC-06 | in part: the three apps (none, Bootstrap 5.3, Tailwind 4), each with its install, server HTML, policy header, listener, hydration and type check; the plain app's control run (CON-30); the README's blocks equal to the apps' files (DOC-01, DOC-03 to DOC-06); that the apps share no CSS is held for Tailwind's output (CON-27, CON-38), the Bootstrap app's own rules (CON-44) and the plain app's own rules (CON-47) |
 | PRD-D1 | DOC-01, DOC-03, DOC-04, DOC-05, DOC-06, CON-18, CON-19 | in part: the Tailwind lines, the three layouts, the list page and its data (the plain and Bootstrap apps' too, DOC-04 and DOC-06), and the connection page and its route |
