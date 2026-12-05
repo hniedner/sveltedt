@@ -3560,7 +3560,8 @@ come with the column statements (milestone 5), which state the badges and focus 
 - Layer: component.
 - Traces: PRD-B8, PRD-B2.
 
-**FILT-30** "Reset table" MUST be shown exactly while `onreset` is given and a column is sortable or has a filter.
+**FILT-30** "Reset table" MUST be shown exactly while `onreset` is given and a column is sortable or has a filter
+(FILT-32 says when a categorical filter is none).
 - Examples (the test runs every row):
 
   | Columns | `onreset` | "Reset table" |
@@ -3625,13 +3626,14 @@ for the code the examples below list.
   | Invalid input | Code | Console text (development) |
   |---|---|---|
   | a column's `filter` has a `kind` other than `'text'` and `'categorical'` | `filterInvalid` | "A column filter is not valid." |
-  | a categorical filter's `options` is empty or not a list | `filterInvalid` | "A column filter is not valid." |
+  | a categorical filter's `options` is not a list (the text "active", `''`, left out) | `filterInvalid` | "A column filter is not valid." |
   | an option's value or label in `options` is empty (the option of FILT-53 is not in `options`) | `filterInvalid` | "A column filter is not valid." |
   | a categorical filter's `emptyOption` is `'yes'` or `1`, or a text filter's is `true` (`undefined` and `null` are not given) | `filterInvalid` | "A column filter is not valid." |
   | two options share a value, or labels equal after trimming, the option of FILT-53 with its shown label included (Status with an option `none` "(empty)" and `emptyOption: true`) | `filterInvalid` | "A column filter is not valid." |
   | a column has a filter and `onfilter`, `onclearfilter` or `onclearfilters` is not given | `filterHandlerMissing` | "A filter has no handler." |
   | `filters`, one of its entries, or a categorical entry's `selected` is not of its type (`filters` a list or the text "name"; an entry `null`; `selected` the text "active") | `filterStateInvalid` | "An applied filter is not valid." |
   | `filters` names a column that is not configured or has no filter | `filterStateInvalid` | "An applied filter is not valid." |
+  | `filters` names a column whose categorical filter's `options` is an empty list (Status with `emptyOption: true` and `selected: ['']`) | `filterStateInvalid` | "An applied filter is not valid." |
   | an entry of `filters` has another `kind` than its column's filter | `filterStateInvalid` | "An applied filter is not valid." |
   | `selected` holds a value that is no option (`''` without `emptyOption: true` included), or a value twice | `filterStateInvalid` | "An applied filter is not valid." |
   | a text entry's `text` is not a string | `filterStateInvalid` | "An applied filter is not valid." |
@@ -3644,9 +3646,13 @@ for the code the examples below list.
   narrowed by it, its badge shows it, and the field marks it as FILT-15 says when the dialog opens.
 
   `filter` given as `null` means the column has no filter, as when it is left out (the rule of `sortable` in SORT-15),
-  and is no fault. `filters` given as `null` is not given. `search` given as `null` is not given, like `sort`: it is
-  state the server returns. `searchDelay` and `maxLength` given as `null` are faults, because the application sets
-  them. A text filter's `emptyOption: false` is no fault. `searchDelay` 0 and `maxLength` 1 are valid.
+  and is no fault. A categorical filter whose `options` is an empty list is no filter either, with or without
+  `emptyOption`: the column shows no filter button, needs no handler and gives no "Reset table" (FILT-30); the test
+  runs both (Status alone, with no filter handler and with `onreset`: the table, no button, no alert, no console
+  line). A page that loads its options from the server starts with none. `filters` given as `null` is not given.
+  `search` given as `null` is not given, like `sort`: it is state the server returns. `searchDelay` and `maxLength`
+  given as `null` are faults, because the application sets them. A text filter's `emptyOption: false` is no fault.
+  `searchDelay` 0 and `maxLength` 1 are valid.
 - Reason: a filter the table cannot show is a wrong table: the user would believe a narrowing the rows do not have,
   or press a control that does nothing (PRD-B16).
 - Layer: component.

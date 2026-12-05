@@ -1,5 +1,6 @@
 import { firstFault, hasDuplicate, isEmpty } from "./checks.js";
 import type { TableFault } from "./faults.ts";
+import { filterOf } from "./filters.js";
 import type { DataTableProps } from "./types.ts";
 
 // undefined never reaches here: DataTable.svelte defaults status to 'ready' first; null does, and is refused (RND-05)
@@ -311,8 +312,8 @@ function filterShapeFault(filter: unknown, emptyLabel: string): boolean {
   return [
     // Neither a text nor a categorical filter
     () => kind !== "categorical",
-    // No options, or not a list
-    () => !isList(options) || given.length === 0,
+    // Options that are not a list (an empty list is no filter: filterOf)
+    () => !isList(options),
     // An option that is no object, or has an empty value or label
     () =>
       given.some(
@@ -352,17 +353,15 @@ function entryFault(entry: unknown, filter: unknown): boolean {
     : selectionFault(entry["selected"], optionValues(filter));
 }
 
-// The filter faults of FILT-32's table, the first row that applies; a filter given as null is no filter, as left out
+// The filter faults of FILT-32's table, the first row that applies; a filter given as null, or categorical with an
+// empty options list, is no filter, as left out (filterOf)
 function filterFault(input: FilterInput): TableFault | null {
   const { columns, filters, emptyOption } = input;
-  const filtered = columns.filter(
-    (column) => (column.filter ?? undefined) !== undefined,
-  );
+  const filtered = columns.map(filterOf).filter((filter) => filter !== null);
   return firstFault<TableFault>([
     [
       "filterInvalid",
-      () =>
-        filtered.some((column) => filterShapeFault(column.filter, emptyOption)),
+      () => filtered.some((filter) => filterShapeFault(filter, emptyOption)),
     ],
     [
       "filterHandlerMissing",
@@ -380,7 +379,10 @@ function filterFault(input: FilterInput): TableFault | null {
       () =>
         isObject(filters) &&
         Object.entries(filters).some(([id, entry]) =>
-          entryFault(entry, columns.find((column) => column.id === id)?.filter),
+          entryFault(
+            entry,
+            filterOf(columns.find((column) => column.id === id) ?? {}),
+          ),
         ),
     ],
   ]);
