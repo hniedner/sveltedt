@@ -53,7 +53,16 @@ describe("nextColumnState, the next state of a press on a chooser box (COL-05)",
       { hidden: ["date"] },
     ],
   ])("%s", (_, state, id, expected) => {
-    expect(nextColumnState(state, id)).toEqual(expected);
+    expect(nextColumnState(state, state?.hidden ?? [], id)).toEqual(expected);
+  });
+
+  // The chooser passes the list the table applies: none while the given one names every column (COL-25), so a press
+  // builds on that, not on the given list
+  it("builds on the applied list, not the given one", () => {
+    const order = ["date"];
+    expect(
+      nextColumnState({ hidden: ["name", "code", "date"], order }, [], "code"),
+    ).toEqual({ hidden: ["code"], order });
   });
 
   it("passes the other keys on as given and leaves the given state alone", () => {
@@ -65,10 +74,11 @@ describe("nextColumnState, the next state of a press on a chooser box (COL-05)",
       widths,
     });
     // The type of the column state does not hold the order and the widths yet; the function passes them on
-    const next = nextColumnState(state, "date") as unknown as Record<
-      string,
-      unknown
-    >;
+    const next = nextColumnState(
+      state,
+      state.hidden,
+      "date",
+    ) as unknown as Record<string, unknown>;
     expect(next).toEqual({ hidden: ["code", "date"], order, widths });
     expect(next.order).toBe(order);
     expect(next.widths).toBe(widths);
@@ -163,6 +173,20 @@ describe("COL-05, a press on a chooser box in the simulated DOM", () => {
     box(table, label).click();
     await tick();
     expect(table.oncolumnstate.mock.calls).toEqual([[next]]);
+  });
+});
+
+describe("COL-25, a given hidden list naming every column, in the chooser in the simulated DOM", () => {
+  it("checks every box, marks none, and a press on Code emits Code alone", async () => {
+    const table = mount({ columnState: { hidden: ["name", "code", "date"] } });
+    await beforeToggle(table, "open");
+    for (const label of ["Name", "Code", "Date"]) {
+      expect(box(table, label).checked).toBe(true);
+      expect(box(table, label).hasAttribute("aria-disabled")).toBe(false);
+    }
+    box(table, "Code").click();
+    await tick();
+    expect(table.oncolumnstate.mock.calls).toEqual([[{ hidden: ["code"] }]]);
   });
 });
 

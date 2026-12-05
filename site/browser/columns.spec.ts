@@ -338,6 +338,12 @@ test.describe("COL-05, a press on a checkbox of the chooser emits oncolumnstate 
       press: "Code",
       next: { hidden: ["gone", "code"], order: ["date", "name", "code"] },
     },
+    // A given list naming every column hides none (COL-25): the press builds on the list the table applies
+    {
+      from: { hidden: ["name", "code", "date"] },
+      press: "Code",
+      next: { hidden: ["code"] },
+    },
   ];
   for (const row of rows)
     test(`${JSON.stringify(row.from)}, press "${row.press}"`, async ({
