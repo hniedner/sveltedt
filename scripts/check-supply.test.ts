@@ -13,7 +13,7 @@ import {
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { after, test } from "node:test";
-import { analyse, check, ROWS } from "./check-supply.ts";
+import { analyse, check, ROWS, xmlbuilderLock } from "./check-supply.ts";
 import type { Files } from "./check-supply.ts";
 import { HERE } from "./gate-step.ts";
 import type { Row } from "./gate-step.ts";
@@ -1218,6 +1218,12 @@ const on = (pull_request: unknown) => ({ pull_request });
 const ALL_TYPES = ["opened", "synchronize", "reopened"];
 const dr = (o: Parameters<typeof drWorkflow>[0]): Files =>
   withFile(DRP, drWorkflow(o));
+/** The review step exempting `purl`, beside a Windows lockfile resolving these xmlbuilder `versions`. */
+const exempt = (purl: string, ...versions: string[]): Files =>
+  new Map(dr({ step: { with: { "allow-dependencies-licenses": purl } } })).set(
+    "windows/pnpm-lock.yaml",
+    xmlbuilderLock(...versions),
+  );
 /** One row of SUP-08: its label (the Workflows cell without backticks), the variants it covers and the stated result. */
 const SUP08: [label: string, variants: Files[], found: boolean][] = [
   [
@@ -1291,15 +1297,43 @@ const SUP08: [label: string, variants: Files[], found: boolean][] = [
     false,
   ],
   [
-    "the step with allow-dependencies-licenses: pkg:npm/xmlbuilder@11.0.1",
+    "the step with allow-dependencies-licenses: pkg:npm/xmlbuilder@11.0.1, and windows/pnpm-lock.yaml resolving xmlbuilder 11.0.1 only",
     [
-      dr({
-        step: {
-          with: { "allow-dependencies-licenses": "pkg:npm/xmlbuilder@11.0.1" },
-        },
-      }),
+      exempt("pkg:npm/xmlbuilder@11.0.1", "11.0.1"),
+      // two entries, comma-separated as the action splits them, may name two versions
+      exempt(
+        "pkg:npm/xmlbuilder@11.0.1, pkg:npm/xmlbuilder@15.1.1",
+        "11.0.1",
+        "15.1.1",
+      ),
     ],
     false,
+  ],
+  [
+    "the same, with that lockfile also resolving xmlbuilder 15.1.1",
+    [
+      exempt("pkg:npm/xmlbuilder@11.0.1", "11.0.1", "15.1.1"),
+      // a name in another case is the same package to the action
+      new Map(exempt("pkg:npm/xmlbuilder@11.0.1", "11.0.1")).set(
+        "consumer/pnpm-lock.yaml",
+        "packages:\n\n  XMLBuilder@15.1.1:\n    resolution: {integrity: sha512-x}\n",
+      ),
+      // a version in the root's or the consumer's lockfile is judged the same
+      new Map(exempt("pkg:npm/xmlbuilder@11.0.1", "11.0.1")).set(
+        "pnpm-lock.yaml",
+        xmlbuilderLock("15.1.1"),
+      ),
+    ],
+    true,
+  ],
+  [
+    "the step with allow-dependencies-licenses: pkg:npm/xmlbuilder, no version",
+    [
+      exempt("pkg:npm/xmlbuilder", "11.0.1"),
+      exempt("pkg:npm/xmlbuilder@^11.0.1", "11.0.1"),
+      exempt("pkg:npm/xmlbuilder@11.0.1, pkg:npm/sax", "11.0.1"),
+    ],
+    true,
   ],
   [
     "the step with fail-on-severity: critical",
