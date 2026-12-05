@@ -188,7 +188,7 @@ export interface DataTableMessages {
   readonly moveLater: string;
   /**
    * The words the status region adds once a move shows in `columnState`, called with the moved column's label, its
-   * new position (from 1) among all given columns, and their count.
+   * new position (from 1) among all given columns, hidden ones included, as the chooser lists them, and their count.
    */
   readonly columnMoved: (
     move: Readonly<{ label: string; position: number; count: number }>,
@@ -342,7 +342,7 @@ export interface DataTableProps<Row> {
    * the last shown column calls nothing. The other keys of `columnState`, and ids that name no column, are passed on
    * as given, the same objects, not copies. The table shows the change only once `columnState` changes, and a second
    * press before that builds on `columnState` as the table applies it, not on the first press: set `columnState` at
-   * once, before any saving that takes time. While `hidden` names every column, which hides none, a press builds on
+   * once, before any saving that takes time. While `hidden` names every column, which hides none, a press on a box builds on
    * every column shown: only the ids that name no column are kept. A press on an entry's "Move earlier" or "Move later"
    * gives `columnState` with `order` listing every given column once, in the order shown after the move, and no other
    * id; `hidden` and the other keys are passed on as given. "Move earlier" of the first entry and "Move later" of the
@@ -364,11 +364,11 @@ export interface DataTableColumnState {
    */
   readonly hidden: readonly string[];
   /**
-   * The display order, a list of column ids. Columns it does not name follow in their given order; an id that names no
-   * column, and a column named again after its first place, change nothing, so a stored order outlives a release that
-   * adds or removes a column.
+   * The display order, a list of column ids; null or absent: the given order. Columns it does not name follow in their
+   * given order; an id that names no column, and a column named again after its first place, change nothing, so a
+   * stored order outlives a release that adds or removes a column.
    */
-  readonly order?: readonly string[];
+  readonly order?: readonly string[] | null;
 }
 
 /**

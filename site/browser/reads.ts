@@ -203,7 +203,8 @@ export const edgesShown = (
 // Counts, in the real browser, how often `words` are put into `target`: a node added with them, or a text changed from
 // a value without them to one with them (A11Y-20's "added", as src/lib/slow-load.test.ts counts it in the simulated
 // DOM). Install it before the step. `added` takes the records still queued first, so the count is the whole step's;
-// a test proves the counter counts on that element with a row that must read at least 1
+// a test proves the counter counts on that element with a row that must read at least 1. test/watch-additions.ts is its
+// twin for the simulated DOM, which cannot share this one (it runs inside the page): change the two together
 export async function watchAdditions(target: Locator, words: string) {
   const key = `__added:${words}`;
   await target.evaluate(

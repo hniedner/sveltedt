@@ -46,7 +46,7 @@
   // The first entry cannot move earlier, the last cannot move later (COL-10)
   const atEnd = (index: number, step: -1 | 1) =>
     index + step < 0 || index + step >= columns.length;
-  // The move button whose move was emitted, until the next columns
+  // The move button whose move was emitted, until the next columns, for the focus of COL-11
   let pressed: HTMLButtonElement | null = null;
   // A press focuses the button, also where a click does not (WebKit), so focus stays on it (COL-10); a move is
   // emitted unless the column is at that end

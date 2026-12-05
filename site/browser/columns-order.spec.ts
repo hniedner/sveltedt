@@ -111,6 +111,16 @@ test.describe("COL-08, a press on a move button emits oncolumnstate once with th
       press: "Move later Date",
       next: { hidden: [], order: ["name", "date", "code"] },
     },
+    // `hidden` and every other key pass on as given; Name moves past the hidden Code, which keeps its place in the order
+    {
+      from: { hidden: ["code"], widths: { name: 120 } },
+      press: "Move later Name",
+      next: {
+        hidden: ["code"],
+        widths: { name: 120 },
+        order: ["code", "name", "date"],
+      },
+    },
   ];
   for (const row of rows)
     test(`${JSON.stringify(row.from ?? "order not given")}, press "${row.press}"`, async ({
@@ -239,6 +249,40 @@ test.describe("COL-11, focus stays on the pressed button of the moved column", (
     await expect(last).toHaveAttribute("aria-disabled", "true");
   });
 
+  // The other direction, and a mouse press: WebKit does not focus a pressed button, so the table must
+  test("Enter on Move earlier Date, then a mouse press on Move earlier Code: focus on each pressed button", async ({
+    page,
+  }) => {
+    await page.goto("/columns.html");
+    await openChooser(page);
+    const date = move(page, "Move earlier Date");
+    await date.focus();
+    await expect(date, "could not check: no focus").toBeFocused();
+    await page.keyboard.press("Enter");
+    await expect
+      .poll(() => emitted(page))
+      .toEqual([{ hidden: [], order: ["name", "date", "code"] }]);
+    await expect(
+      entry(page, 1).getByRole("button", {
+        name: "Move earlier Date",
+        exact: true,
+      }),
+    ).toBeFocused();
+    await move(page, "Move earlier Code").click();
+    await expect.poll(() => emitted(page)).toHaveLength(2);
+    expect((await emitted(page))[1]).toEqual({
+      hidden: [],
+      order: ["name", "code", "date"],
+    });
+    await expect(chooser(page)).toHaveCount(1);
+    await expect(
+      entry(page, 1).getByRole("button", {
+        name: "Move earlier Code",
+        exact: true,
+      }),
+    ).toBeFocused();
+  });
+
   // A move the application does not follow leaves no claim on focus: a later press on a box, which the application
   // does follow, keeps focus on the box
   test("a move the application does not follow, then a press on a checkbox: focus stays on the checkbox", async ({
@@ -320,9 +364,27 @@ test.describe("COL-12, a move is announced once in the status region, when colum
     // show the move
     await set(page, { columnState: { hidden: [] } });
     await headers(page, ["Name", "Code", "Date"]);
+    // Only the first state after the press counts: a later one with the moved order is the application's own change
+    await set(page, {
+      columnState: { hidden: [], order: ["code", "name", "date"] },
+    });
+    await headers(page, ["Code", "Name", "Date"]);
     await frames(page);
     await expect(region).not.toContainText("moved to position");
     expect(await seen.added()).toBe(0);
+  });
+
+  // The position and the count are among all given columns, the hidden Code included, as the chooser lists them
+  test("Code hidden, press Move later Name, the state follows: Name moved to position 2 of 3", async ({
+    page,
+  }) => {
+    await page.goto("/columns.html");
+    await set(page, { columnState: { hidden: ["code"] } });
+    await headers(page, ["Name", "Date"]);
+    await openChooser(page);
+    await move(page, "Move later Name").click();
+    await headers(page, ["Name", "Date"]);
+    await expect(status(page)).toContainText("Name moved to position 2 of 3");
   });
 
   test("two presses, the state follows each: position 3 of 3 and not position 2 of 3, added once", async ({

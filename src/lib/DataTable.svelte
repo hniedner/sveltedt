@@ -167,7 +167,8 @@ The data table. Its props are {@link DataTableProps}.
     oncolumnstate?.(movedColumnState(columnState, orderIds, id, step));
   }
   // The first `columnState` after a move announces it if it shows it, and only then (COL-12); its `order` is read too,
-  // so a state the application changes in place counts as well
+  // so a state the application changes in place counts as well. "Shows it" is the column at the position the move gave
+  // it, which is all the words say, whatever the application did with the other columns
   $effect(() => {
     void columnState;
     void columnState?.order;
