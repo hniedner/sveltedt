@@ -1,14 +1,43 @@
 // The release sweep (spec/site.md, section 10, SWEEP-01), in each engine of playwright.config.ts: every view the new
-// page links, opened at its own address, raises no policy violation, logs no console error, fails no request and has
-// no serious or critical axe violation.
+// page links and every earlier view of the site, opened at its own address, raises no policy violation, logs no
+// console error, fails no request and has no serious or critical axe violation (none at all where a statement asks
+// it).
 import { expect, test } from "@playwright/test";
 import { release } from "../src/release.ts";
 import { listOf, open } from "./csp.ts";
 import { axeClean, settled } from "./reads.ts";
 
-// Each linked view once, with the text it shows
+// The site's views of earlier releases, with the text each shows: the release list holds only what is new since the
+// last published release, so these stay swept here whatever the list links
+const EARLIER: readonly { href: string; shows: string }[] = [
+  { href: "/table.html?link", shows: "Open Item 25" },
+  { href: "/table.html?cols=30", shows: "Column 30" },
+  { href: "/connection.html", shows: "Order 07" },
+  { href: "/connection.html?fail", shows: "The data could not be loaded." },
+  { href: "/sort.html", shows: "Sort" },
+  { href: "/pager.html", shows: "Pager" },
+  { href: "/table.html?status=loading", shows: "Loading data…" },
+  { href: "/table.html?status=failed", shows: "The data could not be loaded." },
+  { href: "/table.html?status=stopped", shows: "Loading stopped" },
+  { href: "/table.html?rows=0", shows: "No data." },
+  { href: "/slow.html", shows: "Loading data…" },
+  { href: "/filters.html", shows: "Filters" },
+  { href: "/filter-dialog.html", shows: "Filter dialog" },
+  { href: "/filter-dialog.html?search", shows: "Search" },
+  { href: "/panels.html", shows: "Advanced search" },
+  { href: "/", shows: "Order 07" },
+  { href: "/?tokens=dark", shows: "Order 07" },
+  { href: "/?tokens=none", shows: "Order 07" },
+  { href: "/host-none.html?controls", shows: "Reset table" },
+  { href: "/host-bootstrap.html?controls", shows: "Reset table" },
+];
+
+// Each view once, those the release list links and the earlier ones, with the text it shows
 const views = new Map<string, string>();
-for (const view of release.features.flatMap((feature) => feature.views)) {
+for (const view of [
+  ...release.features.flatMap((feature) => feature.views),
+  ...EARLIER,
+]) {
   const known = views.get(view.href);
   if (known !== undefined && known !== view.shows)
     throw new Error(
@@ -17,11 +46,16 @@ for (const view of release.features.flatMap((feature) => feature.views)) {
   views.set(view.href, view.shows);
 }
 
-// The one console error a view logs on purpose, where the list links it: the connection page's onerror logging the
-// planned rejection (CPAGE-06, which also reads it on the page itself)
+// The views whose statements ask no axe violation at all (CPAGE-06 and #208's note on the connection page)
+const AXE_NONE = new Set(["/connection.html", "/connection.html?fail"]);
+// The one console error a view logs on purpose: the connection page's onerror logging the planned rejection (CPAGE-06)
 const PLANNED: Readonly<Record<string, RegExp>> = {
   "/connection.html?fail": /^The first request fails on purpose/,
 };
+// A view these name that the sweep no longer opens would leave its stricter check unrun
+for (const href of [...AXE_NONE, ...Object.keys(PLANNED)])
+  if (!views.has(href))
+    throw new Error(`could not check: the sweep opens no ${href}`);
 
 // @spec("SWEEP-01")
 test.describe("SWEEP-01", () => {
@@ -64,7 +98,16 @@ test.describe("SWEEP-01", () => {
           .first(),
       ).toBeVisible();
       // The pager page holds a pager and no table
-      await axeClean(page, testInfo, undefined, ".sdt, .sdt-pager");
+      const results = await axeClean(
+        page,
+        testInfo,
+        undefined,
+        ".sdt, .sdt-pager",
+      );
+      if (AXE_NONE.has(href))
+        expect(results.violations.map((v) => `${v.id} (${v.impact})`)).toEqual(
+          [],
+        );
       // Read last, two frames after axe, so what the page raised while axe ran is counted too
       await settled(page);
       const list = await listOf(page);
