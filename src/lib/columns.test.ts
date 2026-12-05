@@ -1,4 +1,4 @@
-import { render, screen, within } from "@testing-library/svelte";
+import { fireEvent, render, screen, within } from "@testing-library/svelte";
 import { describe, expect, it, vi } from "vitest";
 import { useConsoleErrors } from "../../test/console-spy.ts";
 import DataTable from "./DataTable.svelte";
@@ -246,6 +246,8 @@ const codeHidden = (): void =>
   expect(screen.queryByRole("columnheader", { name: "Code" })).toBeNull();
 const header = (label: string): HTMLElement =>
   screen.getByRole("columnheader", { name: label });
+const sortButton = (label: string): HTMLElement =>
+  screen.getByRole("button", { name: label });
 
 // @spec("COL-04")
 describe("COL-04", () => {
@@ -291,5 +293,37 @@ describe("SORT-07", () => {
         description: /^sorted ascending, priority 2/,
       }),
     ).toBeTruthy();
+  });
+});
+
+// @spec("SORT-26")
+describe("SORT-26", () => {
+  it.each<[string, string, DataTableSortEntry[], DataTableSortEntry[]]>([
+    [
+      "[code asc, name asc]",
+      "Name",
+      [
+        { id: "code", direction: "asc" },
+        { id: "name", direction: "asc" },
+      ],
+      [
+        { id: "code", direction: "asc" },
+        { id: "name", direction: "desc" },
+      ],
+    ],
+    [
+      "[code asc]",
+      "Date",
+      [{ id: "code", direction: "asc" }],
+      [
+        { id: "code", direction: "asc" },
+        { id: "date", direction: "asc" },
+      ],
+    ],
+  ])("%s, Shift and %s keeps Code in place", async (_, label, sort, next) => {
+    const { onsort } = mount({ sort, columnState: { hidden: ["code"] } });
+    codeHidden();
+    await fireEvent.click(sortButton(label), { shiftKey: true });
+    expect(onsort.mock.calls).toEqual([[next]]);
   });
 });
