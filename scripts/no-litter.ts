@@ -17,10 +17,9 @@ import { FINDING, PASS, USAGE } from "./pinned.ts";
 const CACHES = [
   "node-compile-cache", // module.enableCompileCache() in the vite and eslint bins
   `playwright-transform-cache-${process.geteuid?.() ?? ""}`,
-  // The branded browsers' own files on Linux (#181), left by CI's branded step with all its tests passed (run
-  // 47410092721): cv_debug.log is Microsoft Edge's log, written to TMPDIR; .ses, by the branded browsers (which one, not
-  // measured). Neither is the gate's code; they go with the folder like the caches.
-  "cv_debug.log",
+  // A branded browser's own file on Linux (#181), left by CI's branded step with all its tests passed (run
+  // 47410092721, then Chrome and Edge; which of them wrote it was not measured). Not the gate's code; it goes with the
+  // folder like the caches. Edge's log, cv_debug.log, left with Edge's run (#473).
   ".ses",
 ];
 
