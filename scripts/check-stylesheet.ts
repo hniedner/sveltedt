@@ -200,8 +200,32 @@ export const CANARIES: Canary[] = [
   },
   {
     id: "THEME-01",
+    row: "a mix with a raw operand",
+    css: ".sdt-x { color: var(--sdt-a, color-mix(in srgb, #333 30%, Canvas)) }",
+    found: true,
+  },
+  {
+    id: "THEME-01",
+    row: "a mix that is no fallback",
+    css: ".sdt-x { color: color-mix(in srgb, CanvasText 30%, Canvas) }",
+    found: true,
+  },
+  {
+    id: "THEME-01",
     row: "a --sdt-* property with a system-colour fallback",
     css: ".sdt-x { color: var(--sdt-text, CanvasText) }",
+    found: false,
+  },
+  {
+    id: "THEME-01",
+    row: "a --sdt-* property with a mix of two system colours",
+    css: ".sdt-x { border-color: var(--sdt-a, color-mix(in srgb, CanvasText 30%, Canvas)) }",
+    found: false,
+  },
+  {
+    id: "THEME-01",
+    row: "a --sdt-* property with a mix of a system colour and transparent",
+    css: ".sdt-x { background: var(--sdt-a, color-mix(in oklab, CanvasText 4%, transparent)) }",
     found: false,
   },
   {
@@ -358,6 +382,29 @@ const COLOUR_FUNCTION =
 const COLOUR_PROPERTY =
   /color$|^(?:background(?:-image)?|border(?:-(?:top|right|bottom|left|block|inline)(?:-(?:start|end))?)?|outline|fill|stroke|box-shadow|text-shadow|text-decoration|column-rule)$/i;
 
+// THEME-01's fallbacks: a system colour, or a color-mix() whose two operands (each with an optional percentage) are
+// each a system colour or transparent
+const systemOperand = (operand: string): boolean => {
+  const [colour, ...rest] = list.space(operand);
+  return (
+    (SYSTEM.has(colour?.toLowerCase() ?? "") ||
+      colour?.toLowerCase() === "transparent") &&
+    rest.every((token) => /^\d+(?:\.\d+)?%$/.test(token))
+  );
+};
+const systemFallback = (fallback: string): boolean => {
+  if (SYSTEM.has(fallback.toLowerCase())) return true;
+  const mix = /^color-mix\(([\s\S]*)\)$/i.exec(fallback);
+  const [space, ...operands] = mix ? list.comma(mix[1]) : [];
+  return (
+    /^in\s+[\w-]+(?:\s+(?:shorter|longer|increasing|decreasing)\s+hue)?$/i.test(
+      space?.trim() ?? "",
+    ) &&
+    operands.length === 2 &&
+    operands.every(systemOperand)
+  );
+};
+
 /** THEME-01: the colour values in a declaration's value that are not a --sdt-* property with a system-colour fallback. */
 function rawColours(prop: string, value: string): string[] {
   const found: string[] = [];
@@ -375,8 +422,7 @@ function rawColours(prop: string, value: string): string[] {
         const comma = call[2].indexOf(",");
         const fallback = comma < 0 ? "" : call[2].slice(comma + 1).trim();
         const fine =
-          call[2].trim().startsWith("--sdt-") &&
-          SYSTEM.has(fallback.toLowerCase());
+          call[2].trim().startsWith("--sdt-") && systemFallback(fallback);
         if (
           !fine &&
           (COLOUR_PROPERTY.test(prop) || rawColours(prop, fallback).length)

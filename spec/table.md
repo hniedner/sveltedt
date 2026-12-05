@@ -1372,9 +1372,10 @@ The component's look comes from prefixed custom properties the consumer may defi
 the browser's system colours and stays usable.
 
 **THEME-01** Every colour value in a declaration of the package's stylesheet MUST read a `--sdt-*` custom property
-with a CSS system-colour fallback, except the keywords `inherit`, `currentColor` and `transparent`, a zero-width
-border, and declarations inside `@media (forced-colors: active)`.
-- Examples (the scan runs every row against a canary stylesheet holding it; only the last four rows pass):
+whose fallback is a CSS system colour or a `color-mix()` of two operands that are each a system colour or
+`transparent`, except the keywords `inherit`, `currentColor` and `transparent`, a zero-width border, and declarations
+inside `@media (forced-colors: active)`.
+- Examples (the scan runs every row against a canary stylesheet holding it; only the last six rows pass):
 
   | Declaration in a canary stylesheet | Result |
   |---|---|
@@ -1385,7 +1386,11 @@ border, and declarations inside `@media (forced-colors: active)`.
   | `.sdt-x { color: var(--sdt-text) }` (no fallback) | finding |
   | `.sdt-x { color: var(--app-text, CanvasText) }` (not the `--sdt-` prefix) | finding |
   | `.sdt-x { color: Canvas }` (a system colour outside `forced-colors` and outside a fallback) | finding |
+  | `.sdt-x { color: var(--sdt-a, color-mix(in srgb, #333 30%, Canvas)) }` (a mix with a raw operand) | finding |
+  | `.sdt-x { color: color-mix(in srgb, CanvasText 30%, Canvas) }` (a mix that is no fallback) | finding |
   | `.sdt-x { color: var(--sdt-text, CanvasText) }` | pass |
+  | `.sdt-x { border-color: var(--sdt-a, color-mix(in srgb, CanvasText 30%, Canvas)) }` | pass |
+  | `.sdt-x { background: var(--sdt-a, color-mix(in oklab, CanvasText 4%, transparent)) }` | pass |
   | `.sdt-x { color: currentColor; border: 0 solid red }` (a keyword; a zero-width border) | pass |
   | `@media (forced-colors: active) { .sdt-x { outline-color: Highlight } }` | pass |
   | `.sdt-x { background: transparent }` | pass |
@@ -1398,7 +1403,9 @@ border, and declarations inside `@media (forced-colors: active)`.
   reports how many declarations it read, and with no stylesheet or 0 declarations it reports "could not check", which
   blocks like a finding.
 - Reason: prefixed names cannot collide with an application's tokens, and a raw colour would ignore the consumer's
-  theme; the system-colour fallback keeps the table usable without tokens (PRD-T2).
+  theme; the system-colour fallback keeps the table usable without tokens (PRD-T2). A mix of system colours gives the
+  light rules and surfaces of the default look (PRD-T17) and still follows the user's colour scheme and forced colours
+  (PRD-T1).
 - Layer: static check.
 - Traces: PRD-T1.
 
