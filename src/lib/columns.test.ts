@@ -240,3 +240,33 @@ describe("SORT-08", () => {
     expect(container.textContent).not.toContain("Sort:");
   });
 });
+
+// Code's header is gone: the set-up of the statements that hold once hiding works
+const codeHidden = (): void =>
+  expect(screen.queryByRole("columnheader", { name: "Code" })).toBeNull();
+
+// @spec("COL-04")
+describe("COL-04", () => {
+  it("hiding Code keeps its sort and its filter and calls nothing", async () => {
+    const onfilter = vi.fn();
+    const onclearfilter = vi.fn();
+    const onclearfilters = vi.fn();
+    const props: Props = {
+      ...filtered(),
+      onfilter,
+      onclearfilter,
+      onclearfilters,
+      sort: [{ id: "code", direction: "asc" }],
+      filters: { code: { kind: "text", text: "x1" } },
+    };
+    const { onsort, rerender } = mount(props);
+    await rerender({ ...props, columnState: { hidden: ["code"] } });
+    codeHidden();
+    for (const callback of [onsort, onfilter, onclearfilter, onclearfilters])
+      expect(callback).not.toHaveBeenCalled();
+    expect(
+      screen.getByText("Sort: Code (hidden column) ascending"),
+    ).toBeTruthy();
+    expect(badgeWords()).toEqual(["Code (hidden column): contains “x1”"]);
+  });
+});
