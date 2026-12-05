@@ -106,17 +106,8 @@ test.describe("THEME-11", () => {
   test("an application rule of one class from rowClass and cellClass, loaded before the stylesheet, overrides the stripe and the surface", async ({
     page,
   }) => {
-    await page.goto("/host-none.html?mark");
+    await page.goto("/host-none-app-first.html?mark");
     await expect(page.getByRole("table", { name: "Orders" })).toBeAttached();
-    // The application's file goes in before the package's, through the DOM, which the policy allows for 'self'
-    await page.evaluate(async (href) => {
-      const link = document.createElement("link");
-      link.rel = "stylesheet";
-      link.href = href;
-      const loaded = new Promise((resolve) => (link.onload = resolve));
-      document.head.prepend(link);
-      await loaded;
-    }, APP_SHEET);
     expect(await sheetsOf(page)).toEqual([APP_SHEET, PACKAGE_SHEET]);
     // r1 (striped) marked by its row, r2's Name cell by its cell; r2's Id cell keeps the surface
     expect(await cellBackgrounds(page, "Orders table")).toEqual([
