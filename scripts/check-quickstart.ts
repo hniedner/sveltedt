@@ -1,5 +1,5 @@
 // DOC-01, DOC-03 and DOC-05 of spec/package.md: each code block that a document marks with
-// `<!-- quick start: <file> -->` equals that file of the consumer project, so the quick start and the server section
+// `<!-- quick start: <file> -->` equals that file of the consumer project, so the quick start and the guides
 // cannot drift from the project the consumer test runs. DOC-04 and DOC-06: the plain and Bootstrap apps' list page and
 // list equal the quick start's.
 type Rows = readonly (readonly [doc: string, file: string])[];
@@ -9,9 +9,15 @@ export const DOC_01: Rows = [
   ["README.md", "consumer/src/routes/+layout.svelte"],
   ["README.md", "consumer/src/routes/+page.svelte"],
   ["README.md", "consumer/src/lib/orders.ts"],
-  ["README.md", "consumer/src/routes/connection/+page.svelte"],
-  ["README.md", "consumer/src/routes/connection/orders/+server.ts"],
-  ["README.md", "consumer/src/routes/local/+page.svelte"],
+  [
+    "docs/guides/connect-a-server.md",
+    "consumer/src/routes/connection/+page.svelte",
+  ],
+  [
+    "docs/guides/connect-a-server.md",
+    "consumer/src/routes/connection/orders/+server.ts",
+  ],
+  ["docs/guides/local-rows.md", "consumer/src/routes/local/+page.svelte"],
   ["docs/styling.md", "consumer/src/app.css"],
 ];
 
