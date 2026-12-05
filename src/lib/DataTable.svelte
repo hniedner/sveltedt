@@ -91,14 +91,21 @@ The data table. Its props are {@link DataTableProps}.
   // empty otherwise. Every id of a valid order names a given column (SORT-15)
   const sortSummary = $derived.by(() => {
     if (!order.some((entry) => hidden.includes(entry.id))) return "";
-    return words.sortSummary(
-      order.map((entry) => ({
+    return words.sortSummary({
+      entries: order.map((entry) => {
         // Stryker disable next-line OptionalChaining,LogicalOperator,StringLiteral: unreachable fallback, see above
-        label: columns.find((column) => column.id === entry.id)?.label ?? "",
-        direction: entry.direction,
-        hidden: hidden.includes(entry.id),
-      })),
-    );
+        const label =
+          columns.find((column) => column.id === entry.id)?.label ?? "";
+        const isHidden = hidden.includes(entry.id);
+        return {
+          id: entry.id,
+          direction: entry.direction,
+          label,
+          displayLabel: isHidden ? words.hiddenColumn(label) : label,
+          hidden: isHidden,
+        };
+      }),
+    });
   });
   const fault = $derived(
     validateTable({

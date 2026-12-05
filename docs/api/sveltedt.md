@@ -7,7 +7,9 @@ whose tokens and classes are in [the styling guide](https://github.com/hniedner/
 
 ### DataTableColumnState
 
-The application's column state, which it stores as the user's preference.
+The application's column state, which it stores as the user's preference. A state that is not an object, or whose
+`hidden` is missing or not a list, shows the invalid-input alert. `order` (a list) and `widths` (an object) are
+checked when given but not yet applied.
 
 #### Properties
 
@@ -52,7 +54,7 @@ the alert texts. The `messages` prop replaces any of the English defaults.
 > `readonly` **badgeOptions**: (`filter`) => `string`
 
 The visible words of a categorical filter's badge, called with the column's label and the selected options'
-labels.
+labels. For a hidden column the label is the one `hiddenColumn` gives.
 
 ###### Parameters
 
@@ -68,7 +70,8 @@ labels.
 
 > `readonly` **badgeText**: (`filter`) => `string`
 
-The visible words of a text filter's badge, called with the column's label and the applied text.
+The visible words of a text filter's badge, called with the column's label and the applied text. For a hidden
+column the label is the one `hiddenColumn` gives.
 
 ###### Parameters
 
@@ -306,17 +309,19 @@ The rank shown beside a sorted column's name while two or more columns are sorte
 
 ##### sortSummary
 
-> `readonly` **sortSummary**: (`entries`) => `string`
+> `readonly` **sortSummary**: (`summary`) => `string`
 
 The whole order in words, shown before the table while a column of the order is hidden, called with the order's
-entries, the lead first. The default marks a hidden column with the default `hiddenColumn`; a consumer who replaces
-`hiddenColumn` replaces this too.
+entries, the lead first. The default writes each column by its `displayLabel`, so a reworded `hiddenColumn` reads
+the same here as in the badges; its other words ("Sort:", "ascending", "descending", "then") are its own, so a
+translation replaces this function, which gets each column's `label` and `hidden` too, to place the mark where its
+language wants it.
 
 ###### Parameters
 
-###### entries
+###### summary
 
-readonly [`DataTableSortSummaryEntry`](#datatablesortsummaryentry)[]
+`Readonly`\<\{ `entries`: readonly [`DataTableSortSummaryEntry`](#datatablesortsummaryentry)[]; \}\>
 
 ###### Returns
 
@@ -830,6 +835,10 @@ The applied order, the lead first.
 
 One entry of the sort order; the order lists the lead column first.
 
+#### Extended by
+
+- [`DataTableSortSummaryEntry`](#datatablesortsummaryentry)
+
 #### Properties
 
 ##### direction
@@ -848,7 +857,11 @@ The id of the sorted column.
 
 ### DataTableSortSummaryEntry
 
-One entry of the order as the sort summary states it (`sortSummary`).
+One entry of the order as the sort summary states it (`sortSummary`): the order's entry and its column's words.
+
+#### Extends
+
+- [`DataTableSortEntry`](#datatablesortentry)
 
 #### Properties
 
@@ -858,11 +871,31 @@ One entry of the order as the sort summary states it (`sortSummary`).
 
 The column's direction.
 
+###### Inherited from
+
+[`DataTableSortEntry`](#datatablesortentry).[`direction`](#direction)
+
+##### displayLabel
+
+> `readonly` **displayLabel**: `string`
+
+The label as the table writes the column: `hiddenColumn(label)` while it is hidden, `label` otherwise.
+
 ##### hidden
 
 > `readonly` **hidden**: `boolean`
 
 Whether the column is hidden.
+
+##### id
+
+> `readonly` **id**: `string`
+
+The id of the sorted column.
+
+###### Inherited from
+
+[`DataTableSortEntry`](#datatablesortentry).[`id`](#id)
 
 ##### label
 

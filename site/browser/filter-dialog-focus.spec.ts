@@ -523,10 +523,16 @@ test.describe("FILT-50, after the badge of a hidden column is pressed, focus mov
       (window as unknown as DialogWindow).__table.set({ count: 1 }),
     );
     await expect(page.getByRole("row")).toHaveCount(2);
+    // Two frames: a ResizeObserver delivers after the frame's animation callbacks; then one read, not a retry
     await page.evaluate(
-      () => new Promise((done) => requestAnimationFrame(() => done(null))),
+      () =>
+        new Promise((done) =>
+          requestAnimationFrame(() => requestAnimationFrame(() => done(null))),
+        ),
     );
-    await expect(region).toBeFocused();
+    expect(await region.evaluate((element) => element.matches(":focus"))).toBe(
+      true,
+    );
     await page.keyboard.press(tabKey(browserName));
     await expect(statusButton(page)).toBeFocused();
     await expect(region).not.toHaveAttribute("tabindex");

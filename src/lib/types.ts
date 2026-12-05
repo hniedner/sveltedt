@@ -105,12 +105,12 @@ export interface DataTableSortEntry {
   readonly direction: SortDirection;
 }
 
-/** One entry of the order as the sort summary states it (`sortSummary`). */
-export interface DataTableSortSummaryEntry {
+/** One entry of the order as the sort summary states it (`sortSummary`): the order's entry and its column's words. */
+export interface DataTableSortSummaryEntry extends DataTableSortEntry {
   /** The column's label, as given. */
   readonly label: string;
-  /** The column's direction. */
-  readonly direction: SortDirection;
+  /** The label as the table writes the column: `hiddenColumn(label)` while it is hidden, `label` otherwise. */
+  readonly displayLabel: string;
   /** Whether the column is hidden. */
   readonly hidden: boolean;
 }
@@ -155,13 +155,16 @@ export interface DataTableMessages {
   readonly findOptions: (label: string) => string;
   /** The status message in place of a categorical filter's options while its find field matches none. */
   readonly noOptions: string;
-  /** The visible words of a text filter's badge, called with the column's label and the applied text. */
+  /**
+   * The visible words of a text filter's badge, called with the column's label and the applied text. For a hidden
+   * column the label is the one `hiddenColumn` gives.
+   */
   readonly badgeText: (
     filter: Readonly<{ label: string; text: string }>,
   ) => string;
   /**
    * The visible words of a categorical filter's badge, called with the column's label and the selected options'
-   * labels.
+   * labels. For a hidden column the label is the one `hiddenColumn` gives.
    */
   readonly badgeOptions: (
     filter: Readonly<{ label: string; options: readonly string[] }>,
@@ -196,11 +199,13 @@ export interface DataTableMessages {
   ) => string;
   /**
    * The whole order in words, shown before the table while a column of the order is hidden, called with the order's
-   * entries, the lead first. The default marks a hidden column with the default `hiddenColumn`; a consumer who replaces
-   * `hiddenColumn` replaces this too.
+   * entries, the lead first. The default writes each column by its `displayLabel`, so a reworded `hiddenColumn` reads
+   * the same here as in the badges; its other words ("Sort:", "ascending", "descending", "then") are its own, so a
+   * translation replaces this function, which gets each column's `label` and `hidden` too, to place the mark where its
+   * language wants it.
    */
   readonly sortSummary: (
-    entries: readonly DataTableSortSummaryEntry[],
+    summary: Readonly<{ entries: readonly DataTableSortSummaryEntry[] }>,
   ) => string;
 }
 
@@ -319,7 +324,11 @@ export interface DataTableProps<Row> {
   columnState?: DataTableColumnState | null;
 }
 
-/** The application's column state, which it stores as the user's preference. */
+/**
+ * The application's column state, which it stores as the user's preference. A state that is not an object, or whose
+ * `hidden` is missing or not a list, shows the invalid-input alert. `order` (a list) and `widths` (an object) are
+ * checked when given but not yet applied.
+ */
 export interface DataTableColumnState {
   /**
    * The ids of the hidden columns. An id that names no column hides nothing; at least one given column must stay

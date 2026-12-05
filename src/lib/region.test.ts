@@ -143,6 +143,42 @@ describe("A11Y-12, the region's Tab stop in the simulated DOM", () => {
     expect(region.getAttribute("tabindex")).toBe("0");
   });
 
+  // A hidden column's badge (FILT-50) on a wide region: focus there, and its Tab stop stays through the blur
+  it("a hidden column's badge focuses a wide region and keeps its tabindex 0", async () => {
+    render(
+      DataTable<Item>,
+      props({
+        columns: [
+          {
+            id: "id",
+            label: "Id",
+            value: ({ row }) => row.id,
+            filter: { kind: "text" },
+          },
+          { id: "note", label: "Note", value: () => "" },
+        ],
+        filters: { id: { kind: "text", text: "r" } },
+        onfilter: () => {},
+        onclearfilter: () => {},
+        onclearfilters: () => {},
+        columnState: { hidden: ["id"] },
+      }),
+    );
+    await tick();
+    const region = screen.getByRole("region", { name: "Orders table" });
+    measure(region, 700, 600);
+    Recorder.all[0]?.callback();
+    screen
+      .getByRole("button", {
+        name: "Clear filter Id (hidden column): contains “r”",
+      })
+      .click();
+    expect(document.activeElement).toBe(region);
+    expect(region.getAttribute("tabindex")).toBe("0");
+    region.blur();
+    expect(region.getAttribute("tabindex")).toBe("0");
+  });
+
   it("neither throws nor sets a tabindex where the environment has no ResizeObserver", async () => {
     vi.unstubAllGlobals();
     expect(typeof ResizeObserver).toBe("undefined");

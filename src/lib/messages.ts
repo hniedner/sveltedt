@@ -3,9 +3,6 @@ import type { DataTableMessages, PaginationMessages } from "./types.ts";
 // Numbers group the English way whatever the runtime's locale (I18N-01)
 const number = new Intl.NumberFormat("en-US");
 
-// A hidden column's label where the table names it (FILT-23, SORT-08)
-const hiddenColumn = (label: string): string => `${label} (hidden column)`;
-
 // The English default of every fixed word the table shows or announces (RND-06, SORT-17). The alert texts hold no
 // value taken from the input (RND-09).
 export const defaultMessages: DataTableMessages = {
@@ -29,7 +26,7 @@ export const defaultMessages: DataTableMessages = {
   badgeText: ({ label, text }) => `${label}: contains “${text}”`,
   badgeOptions: ({ label, options }) => `${label}: ${options.join(", ")}`,
   clearFilter: (words) => `Clear filter ${words}`,
-  hiddenColumn,
+  hiddenColumn: (label) => `${label} (hidden column)`,
   clearFilters: "Clear column filters",
   reset: "Reset table",
   searchLabel: "Search",
@@ -46,11 +43,11 @@ export const defaultMessages: DataTableMessages = {
     const words = direction === "asc" ? "ascending" : "descending";
     return `sorted ${words}${rank === null ? "" : `, priority ${rank}`}. ${hint}`;
   },
-  sortSummary: (entries) =>
+  sortSummary: ({ entries }) =>
     `Sort: ${entries
       .map(
-        ({ label, direction, hidden }) =>
-          `${hidden ? hiddenColumn(label) : label} ${direction === "asc" ? "ascending" : "descending"}`,
+        ({ displayLabel, direction }) =>
+          `${displayLabel} ${direction === "asc" ? "ascending" : "descending"}`,
       )
       .join(", then ")}`,
 };

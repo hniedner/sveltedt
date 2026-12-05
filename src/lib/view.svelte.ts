@@ -1,8 +1,9 @@
 import { untrack } from "svelte";
 
 // A focus by script on a region that is no Tab stop: tabindex -1 for that focus, gone when the region loses it, unless
-// A11Y-12 has made it a stop (0) meanwhile
+// A11Y-12 has made it a stop (0) meanwhile. Once per focus: a region that already holds -1 has its blur listener
 function holdFocus(box: HTMLElement): void {
+  if (box.getAttribute("tabindex") === "-1") return;
   box.tabIndex = -1;
   box.addEventListener(
     "blur",
@@ -82,8 +83,9 @@ export class TableView {
       if (!box || typeof ResizeObserver === "undefined") return;
       const observer = new ResizeObserver(() => {
         if (box.scrollWidth > box.clientWidth) box.tabIndex = 0;
-        // A focused region keeps a stop for its focus (FILT-50): with none, the browser would move focus to the body
-        else if (box === document.activeElement) holdFocus(box);
+        // A focused region keeps a stop for its focus (FILT-50): with none, the browser would move focus to the body.
+        // :focus, not document.activeElement, which is the shadow host for a table inside a shadow root
+        else if (box.matches(":focus")) holdFocus(box);
         else box.removeAttribute("tabindex");
       });
       for (const element of [box, ...box.children]) observer.observe(element);

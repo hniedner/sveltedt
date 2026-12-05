@@ -121,6 +121,9 @@ describe("SORT-28", () => {
     mount({ columns: [name, note], columnState: { hidden: ["name"] } });
     expect(screen.queryByRole("button", { name: "Name" })).toBeNull();
     expect(caption().textContent).toBe("Orders");
+    expect(screen.getByRole("table", { name: "Orders" })).toBe(
+      screen.getByRole("table"),
+    );
   });
 
   it("shows the given sortableHint instead", () => {

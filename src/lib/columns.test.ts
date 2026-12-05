@@ -142,6 +142,11 @@ describe("COL-25", () => {
   // The faults of RND-05, SORT-15 and FILT-32 come first; the class faults of THEME-31 after (THEME-55)
   it.each<[string, Props, string]>([
     [
+      "an empty caption",
+      { caption: " " },
+      "SvelteDT: captionEmpty: Table caption must not be empty.",
+    ],
+    [
       "a sort fault",
       { sort: [{ id: "gone", direction: "asc" }] },
       "SvelteDT: sortColumnUnknown: The sort names an unknown column.",
@@ -212,6 +217,35 @@ describe("FILT-23", () => {
     });
     expect(badgeWords()).toEqual(badges);
   });
+
+  // A categorical filter's badge is marked too; two hidden columns keep their column order, after the shown ones
+  it("Date (categorical) and Code hidden: Name, then Code, then Date, both marked", () => {
+    const base = filtered();
+    mount({
+      ...base,
+      columns: (base.columns ?? []).map((entry) =>
+        entry.id === "date"
+          ? {
+              ...entry,
+              filter: {
+                kind: "categorical",
+                options: [{ value: "2026", label: "This year" }],
+              },
+            }
+          : entry,
+      ),
+      filters: {
+        ...texts("Beta", "x1"),
+        date: { kind: "categorical", selected: ["2026"] },
+      },
+      columnState: { hidden: ["date", "code"] },
+    });
+    expect(badgeWords()).toEqual([
+      "Name: contains “Beta”",
+      "Code (hidden column): contains “x1”",
+      "Date (hidden column): This year",
+    ]);
+  });
 });
 
 const CODE_THEN_NAME: DataTableSortEntry[] = [
@@ -232,11 +266,55 @@ describe("SORT-08", () => {
     ).toBeTruthy();
   });
 
-  it("states nothing while no column of the order is hidden", () => {
-    const { container } = mount({
+  it("writes a reworded hiddenColumn in the summary as in the badges", () => {
+    mount({
       sort: CODE_THEN_NAME,
-      columnState: { hidden: ["date"] },
+      columnState: { hidden: ["code"] },
+      messages: { hiddenColumn: (label) => `${label} (ausgeblendet)` },
     });
+    expect(
+      screen.getByText(
+        "Sort: Code (ausgeblendet) ascending, then Name descending",
+      ),
+    ).toBeTruthy();
+  });
+
+  it("calls sortSummary with every entry of the order, hidden or not", () => {
+    const sortSummary = vi.fn(() => "Order");
+    mount({
+      sort: CODE_THEN_NAME,
+      columnState: { hidden: ["code"] },
+      messages: { sortSummary },
+    });
+    expect(screen.getByText("Order")).toBeTruthy();
+    expect(sortSummary).toHaveBeenLastCalledWith({
+      entries: [
+        {
+          id: "code",
+          direction: "asc",
+          label: "Code",
+          displayLabel: "Code (hidden column)",
+          hidden: true,
+        },
+        {
+          id: "name",
+          direction: "desc",
+          label: "Name",
+          displayLabel: "Name",
+          hidden: false,
+        },
+      ],
+    });
+  });
+
+  it.each<[string, Props]>([
+    ["nothing hidden", {}],
+    [
+      "only Date, not in the order, hidden",
+      { columnState: { hidden: ["date"] } },
+    ],
+  ])("states nothing with %s", (_, props) => {
+    const { container } = mount({ sort: CODE_THEN_NAME, ...props });
     expect(container.textContent).not.toContain("Sort:");
   });
 });
@@ -272,6 +350,13 @@ describe("COL-04", () => {
       screen.getByText("Sort: Code (hidden column) ascending"),
     ).toBeTruthy();
     expect(badgeWords()).toEqual(["Code (hidden column): contains “x1”"]);
+    // Showing it again: the header back, its sort and filter as before, still no call
+    await rerender({ ...props, columnState: { hidden: [] } });
+    expect(header("Code").getAttribute("aria-sort")).toBe("ascending");
+    expect(screen.queryByText(/^Sort:/)).toBeNull();
+    expect(badgeWords()).toEqual(["Code: contains “x1”"]);
+    for (const callback of [onsort, onfilter, onclearfilter, onclearfilters])
+      expect(callback).not.toHaveBeenCalled();
   });
 });
 
@@ -343,8 +428,12 @@ describe("SORT-27", () => {
 
 // @spec("A11Y-35")
 describe("A11Y-35", () => {
-  it("with the lead Code hidden no header carries aria-sort", () => {
-    mount({ sort: CODE_THEN_NAME, columnState: { hidden: ["code"] } });
+  it("with the lead Code hidden no header carries aria-sort", async () => {
+    const props: Props = { sort: CODE_THEN_NAME };
+    const { rerender } = mount(props);
+    // The control: shown, the lead carries it
+    expect(header("Code").getAttribute("aria-sort")).toBe("ascending");
+    await rerender({ ...props, columnState: { hidden: ["code"] } });
     codeHidden();
     for (const label of ["Name", "Date"])
       expect(header(label).hasAttribute("aria-sort")).toBe(false);
