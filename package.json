@@ -1,6 +1,18 @@
 {
   "name": "@coding_doc/sveltedt",
   "version": "0.0.0",
+  "description": "A data table for Svelte 5, built to be accessible, for server-side or client-side data, usable under a strict content-security policy",
+  "keywords": [
+    "svelte",
+    "svelte5",
+    "datatable",
+    "data-table",
+    "table",
+    "pagination",
+    "accessibility",
+    "csp"
+  ],
+  "author": "R. Hannes Niedner",
   "license": "MIT",
   "repository": {
     "type": "git",

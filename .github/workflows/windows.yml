@@ -4,14 +4,16 @@ name: Windows
 # docs/screen-reader-tasks.md), and the forced-colours checks under a real Windows contrast theme (PRD-A8, decision
 # 012). Not required and not part of `gate`: a Windows job that every pull request needs could block
 # every merge. It runs on main, weekly (the runner image's browsers move between merges), by hand, and on pull requests
-# into main that change the component, the test site, the root's dependencies, or this job. The site is built on ubuntu (the
-# repository is not built on Windows) and served on Windows by the site's own server. Guidepup comes from windows/'s
-# own lockfile, and the contrast checks' Playwright from the same; nothing of it enters the root's.
+# into main or a feat/ integration branch that change the component, the test site, the root's dependencies, or this
+# job: on a long-lived integration branch whose pull requests skipped it, a red went unseen until a run by hand (#503).
+# The site is built on ubuntu (the repository is not built on Windows) and served on Windows by the site's own server.
+# Guidepup comes from windows/'s own lockfile, and the contrast checks' Playwright from the same; nothing of it enters
+# the root's.
 on:
   push:
     branches: [main]
   pull_request:
-    branches: [main]
+    branches: [main, "feat/**"]
     paths:
       - .github/workflows/windows.yml
       - windows/**

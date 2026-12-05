@@ -1,4 +1,5 @@
-// Colours as a page computes them, and WCAG 2's contrast of two, for the look and variant tests (THEME-59, THEME-62)
+// Colours as a page computes them, and WCAG 2's contrast of two, for the look and variant tests (THEME-59, THEME-62,
+// THEME-64)
 import { expect, type Page } from "@playwright/test";
 
 // The stripe's fallback (THEME-62), with no token defined

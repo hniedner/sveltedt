@@ -66,7 +66,8 @@ Set a token on any ancestor of the table and the pager (or on `:root`) to change
 | `--sdt-surface`           | the body rows' surface, a message row's included                                                                                                                                                                          | `Canvas`                                     |
 | `--sdt-text`              | the body rows' text, set with `--sdt-surface`                                                                                                                                                                             | `CanvasText`                                 |
 | `--sdt-stripe`            | the surface of every other data row, from the first, with `striped`                                                                                                                                                       | `color-mix(in srgb, CanvasText 4%, Canvas)`  |
-| `--sdt-border`            | the divider between two data rows                                                                                                                                                                                         | `color-mix(in srgb, CanvasText 15%, Canvas)` |
+| `--sdt-hover`             | the surface of the data row under the pointer, with `hover`                                                                                                                                                               | `color-mix(in srgb, CanvasText 8%, Canvas)`  |
+| `--sdt-border`            | the divider between two data rows, and the cell borders                                                                                                                                                                   | `color-mix(in srgb, CanvasText 15%, Canvas)` |
 | `--sdt-header-border`     | the rule below the header cells and below the last body row                                                                                                                                                               | `color-mix(in srgb, CanvasText 30%, Canvas)` |
 | `--sdt-progress`          | the progress indicator's bar                                                                                                                                                                                              | `CanvasText`                                 |
 | `--sdt-control-border`    | the border of the buttons and fields of the table and the pager (not the sort buttons, and of the pager's buttons only the current page's and the one under the pointer), of the filter dialog, and a column's drag marks | `color-mix(in srgb, CanvasText 55%, Canvas)` |
@@ -80,7 +81,7 @@ Each fallback is a CSS system colour or a mix of two, which takes the page's `co
 `color-scheme: light dark` to follow the user's light or dark preference) and the user's forced-colours palette, so the
 table is readable with no token set. The progress bar's default is the system text colour (`CanvasText`).
 
-Set the two dialog tokens together, the two button tokens, and `--sdt-text` with the two row surfaces: a dark
+Set the two dialog tokens together, the two button tokens, and `--sdt-text` with the three row surfaces: a dark
 background with the fallback text colour, which is dark under a light `color-scheme`, is unreadable. A bare name is
 the body rows'; a part's token starts with the part's name (`--sdt-dialog-text`).
 
@@ -100,6 +101,8 @@ A colour you set on a token should keep at least this contrast ratio against its
 | --------------------------------------------------------------------------------------------- | ---------------------- | ------------------------------ | ------------------------- | ----- |
 | body text                                                                                     | `--sdt-text`           | the surface                    | `--sdt-surface`           | 4.5   |
 | body text                                                                                     | `--sdt-text`           | the stripe                     | `--sdt-stripe`            | 4.5   |
+| body text                                                                                     | `--sdt-text`           | the hover surface              | `--sdt-hover`             | 4.5   |
+| the progress indicator                                                                        | `--sdt-progress`       | the page                       | none                      | 3     |
 | the border of a button or a field (not the sort buttons), "Cancel" and "Try again" among them | `--sdt-control-border` | the page                       | none                      | 3     |
 | a button's text, on the line above the region, "Try again" or the current page                | `--sdt-button-text`    | a button's surface             | `--sdt-button-background` | 4.5   |
 | the border of such a button                                                                   | `--sdt-control-border` | a button's surface             | `--sdt-button-background` | 3     |
@@ -112,9 +115,18 @@ it.
 
 ## Variants
 
-`striped`, `true` by default as in DataTables' `display` class, gives every other data row, from the first,
-`--sdt-stripe`. The count starts on each page; the empty and the stopped message are not counted. Pass `false` to
-turn it off; `null` or leaving it out keeps the default.
+Two props change the body rows' look, each `true` by default, as DataTables' `display` class:
+
+- `striped`: every other data row, from the first, shows `--sdt-stripe`. The count starts on each page; the empty
+  and the stopped message are not counted.
+- `hover`: the data row under the pointer shows `--sdt-hover`, only where the device can hover (not on a touch
+  screen).
+
+Pass `false` to turn one off; `null` or leaving it out keeps the default.
+
+`cellBorders`, `false` by default as in DataTables, draws a border in `--sdt-border` on each side a header or body
+cell shares with another cell: between the columns, beside the dividers between rows and the rule below the header.
+Pass `true` to turn it on. Cell borders are decoration and are not held to a contrast ratio.
 
 ## Example token set
 
@@ -183,7 +195,7 @@ const cellClass = ({ row, column }) =>
   column.id === "total" && row.total < 0 ? "negative" : undefined;
 ```
 
-A background your row class sets reaches the row's cells, and replaces the stripe on that row.
+A background your row class sets reaches the row's cells, and replaces the stripe and the hover surface on that row.
 Make it opaque (a translucent one will show what lies under a sticky cell), and set the text colour with it if it
 needs one. With Tailwind, import the stylesheet in the components layer (see "Import"), so the utility wins.
 

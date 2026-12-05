@@ -25,32 +25,12 @@
 </script>
 
 <DataTable
-  rows={source.table.rows}
+  {...source.table}
   {columns}
   getRowId={({ row }) => row.id}
   caption="Orders"
   regionLabel="Orders"
-  status={source.table.status}
-  busy={source.table.busy}
-  searchDelay={source.table.searchDelay}
-  sort={source.table.sort}
-  onsort={source.table.onsort}
-  search={source.table.search}
-  onsearch={source.table.onsearch}
-  filters={source.table.filters}
-  onfilter={source.table.onfilter}
-  onclearfilter={source.table.onclearfilter}
-  onclearfilters={source.table.onclearfilters}
-  onreset={source.table.onreset}
 />
 {#if source.pager}
-  <Pagination
-    offset={source.pager.offset}
-    limit={source.pager.limit}
-    total={source.pager.total}
-    unfilteredTotal={source.pager.unfilteredTotal}
-    onpage={source.pager.onpage}
-    onsize={source.pager.onsize}
-    label="Orders pages"
-  />
+  <Pagination {...source.pager} label="Orders pages" />
 {/if}

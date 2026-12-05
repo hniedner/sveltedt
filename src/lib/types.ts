@@ -347,6 +347,17 @@ export interface DataTableProps<Row> {
    */
   striped?: boolean | null;
   /**
+   * The data row under the pointer shows the hover surface (`--sdt-hover`), where the device can hover; default
+   * true. Null or undefined is the default; any value but a boolean shows the invalid-input alert.
+   */
+  hover?: boolean | null;
+  /**
+   * A border in `--sdt-border` between the columns of the header and body cells, so that with the row dividers and
+   * the header's rule each side two cells share has one; default false. Null or undefined is the default; any value
+   * but a boolean shows the invalid-input alert.
+   */
+  cellBorders?: boolean | null;
+  /**
    * The application's column state: the columns it hides. Null or absent: every column shows. The table shows the
    * state it is given and never changes it itself.
    */
@@ -413,8 +424,9 @@ export interface DataTableQuery {
  * The props of `DataTable` that carry the rows and the applied query (order, filters, search) and take its changes,
  * for a helper that holds the query. It leaves out the loading state (`status`, `busy`, `oncancel`, `onretry`) and
  * `searchDelay`, which a helper adds as fits its source (the connection helper's `table` adds the first four, the local
- * data source's `status`, `busy` and `searchDelay`). Pass each to the table's prop of the same name, beside the
- * application's own (columns, caption and the rest).
+ * data source's `status`, `busy` and `searchDelay`). Spread the set onto the table (`{...source.table}`), or pass each
+ * to the table's prop of the same name, beside the application's own (columns, caption and the rest). Write the spread
+ * first: a prop after it overrides the set's value, and the spread overrides a prop before it.
  */
 export interface DataTableQueryProps<Row> extends Readonly<
   Required<
@@ -442,7 +454,8 @@ export interface DataTableQueryProps<Row> extends Readonly<
 
 /**
  * The props of `Pagination` that carry the page and the counts and take the page and size changes, for a helper that
- * holds the query. Pass each to the pager's prop of the same name, beside the application's own (`label`, `sizes`).
+ * holds the query. Spread the set onto the pager (`{...source.pager}`), or pass each to the pager's prop of the same
+ * name, beside the application's own (`label`, `sizes`). Write the spread first, as for {@link DataTableQueryProps}.
  */
 export type PaginationQueryProps = Readonly<
   Required<
