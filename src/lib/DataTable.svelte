@@ -200,6 +200,7 @@ The data table. Its props are {@link DataTableProps}.
     onclearfilter={clearFilter}
     {onclearfilters}
     {onreset}
+    {hidden}
   />
   {#if panels !== undefined}{@render panels()}{/if}
   <!-- The status line: the status region, "Cancel" beside it and the progress indicator at its foot. It keeps its room

@@ -26,6 +26,7 @@ export const defaultMessages: DataTableMessages = {
   badgeText: ({ label, text }) => `${label}: contains “${text}”`,
   badgeOptions: ({ label, options }) => `${label}: ${options.join(", ")}`,
   clearFilter: (words) => `Clear filter ${words}`,
+  hiddenColumn: (label) => `${label} (hidden column)`,
   clearFilters: "Clear column filters",
   reset: "Reset table",
   searchLabel: "Search",

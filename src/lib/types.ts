@@ -156,6 +156,11 @@ export interface DataTableMessages {
   readonly badgeOptions: (
     filter: Readonly<{ label: string; options: readonly string[] }>,
   ) => string;
+  /**
+   * A hidden column's label where the table names it: in its filter's badge and in the sort summary, called with the
+   * label.
+   */
+  readonly hiddenColumn: (label: string) => string;
   /** The name of a badge's button, called with the badge's words. */
   readonly clearFilter: (words: string) => string;
   /** The label of the button that clears every applied filter. */

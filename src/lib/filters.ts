@@ -37,18 +37,26 @@ export interface Badge {
   text: string;
 }
 
-// The badges of the applied filters, in column order whatever the key order of `filters` (FILT-31). A text filter
-// applies while its text is not blank, a categorical one while something is selected; the input is valid here
-// (FILT-32). A categorical badge names the selected options by label in the options' order, the empty option last
-// (FILT-22).
+// The badges of the applied filters, in column order whatever the key order of `filters` (FILT-31), those of the
+// hidden columns last, each label marked (FILT-23). A text filter applies while its text is not blank, a categorical
+// one while something is selected; the input is valid here (FILT-32). A categorical badge names the selected options
+// by label in the options' order, the empty option last (FILT-22).
 export function badges<Row>(
   columns: readonly DataTableColumn<Row>[],
   filters: DataTableProps<Row>["filters"],
   words: BadgeWords,
+  hidden: readonly string[],
 ): Badge[] {
+  const isHidden = (column: DataTableColumn<Row>) => hidden.includes(column.id);
   const found: Badge[] = [];
-  for (const column of columns) {
-    const badge = badgeText(column, filters?.[column.id], words);
+  for (const column of [
+    ...columns.filter((column) => !isHidden(column)),
+    ...columns.filter(isHidden),
+  ]) {
+    const label = isHidden(column)
+      ? words.hiddenColumn(column.label)
+      : column.label;
+    const badge = badgeText(column, label, filters?.[column.id], words);
     if (badge !== null) found.push(badge);
   }
   return found;
@@ -56,12 +64,13 @@ export function badges<Row>(
 
 type BadgeWords = Pick<
   DataTableMessages,
-  "badgeText" | "badgeOptions" | "emptyOption"
+  "badgeText" | "badgeOptions" | "emptyOption" | "hiddenColumn"
 >;
 
-// A column's badge, or null while its state applies nothing
+// A column's badge, with the label it shows, or null while its state applies nothing
 function badgeText<Row>(
   column: DataTableColumn<Row>,
+  label: string,
   state: DataTableFilterState | undefined,
   words: BadgeWords,
 ): Badge | null {
@@ -71,7 +80,7 @@ function badgeText<Row>(
       ? null
       : {
           id: column.id,
-          text: words.badgeText({ label: column.label, text: state.text }),
+          text: words.badgeText({ label, text: state.text }),
         };
   if (state.selected.length === 0) return null;
   // An applied categorical state sits on a column whose filter is categorical (FILT-32 refuses the rest)
@@ -80,7 +89,7 @@ function badgeText<Row>(
     .map((option) => option.label);
   return {
     id: column.id,
-    text: words.badgeOptions({ label: column.label, options }),
+    text: words.badgeOptions({ label, options }),
   };
 }
 

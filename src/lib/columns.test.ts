@@ -170,3 +170,46 @@ describe("COL-25", () => {
     expect(screen.getByRole("button", { name: "Reset table" })).toBeTruthy();
   });
 });
+
+// Name and Code with text filters, and the three filter callbacks
+const filtered = (): Props => ({
+  columns: columns.map((entry) =>
+    entry.id === "date" ? entry : { ...entry, filter: { kind: "text" } },
+  ),
+  onfilter: () => {},
+  onclearfilter: () => {},
+  onclearfilters: () => {},
+});
+const texts = (name: string, code: string): Props["filters"] => ({
+  name: { kind: "text", text: name },
+  code: { kind: "text", text: code },
+});
+// The badges: the buttons whose name starts "Clear filter", in document order
+const badgeWords = (): string[] =>
+  screen
+    .getAllByRole("button", { name: /^Clear filter / })
+    .map((badge) => badge.textContent.trim());
+
+// @spec("FILT-23")
+describe("FILT-23", () => {
+  it.each<[string, string[], string[]]>([
+    [
+      "Code hidden",
+      ["code"],
+      ["Name: contains “Beta”", "Code (hidden column): contains “x1”"],
+    ],
+    // A hidden column given first still comes last
+    [
+      "Name hidden",
+      ["name"],
+      ["Code: contains “x1”", "Name (hidden column): contains “Beta”"],
+    ],
+  ])("%s: its badge comes last, marked", (_, hidden, badges) => {
+    mount({
+      ...filtered(),
+      filters: texts("Beta", "x1"),
+      columnState: { hidden },
+    });
+    expect(badgeWords()).toEqual(badges);
+  });
+});
