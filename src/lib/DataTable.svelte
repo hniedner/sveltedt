@@ -266,7 +266,7 @@ The data table. Its props are {@link DataTableProps}.
         onblur={(event) => event.currentTarget.removeAttribute("tabindex")}
       >
         <caption class="sdt-caption">
-          {caption}{#if columns.some((column) => column.sortable)}{SPACE}<span>
+          {caption}{#if shownColumns.some((column) => column.sortable)}{SPACE}<span>
               {words.sortableHint}
             </span>{/if}
         </caption>
