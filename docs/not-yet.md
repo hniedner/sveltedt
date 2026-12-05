@@ -21,8 +21,10 @@ Planned, in this order:
 - **Announcing a local page that keeps its row count** ([#414]): with the local data source, a page change, search
   or filter that leaves the number of rows on the page unchanged is not announced (LOCAL-35); the live count
   changes only with that number, as the source never sets `busy`.
-- **Screen-reader runs** (PRD-A5, [#179]): SvelteDT is verified by automated checks in Chromium, Firefox and WebKit;
-  screen-reader runs are not yet done.
+- **Screen-reader runs beyond the first task script** (PRD-A5, [#432]): NVDA runs the first part of the
+  [screen-reader task script](screen-reader-tasks.md) in Firefox, Chrome and Edge in the Windows workflow, which is
+  not a required check; filters, loading, selection and moving a column are not in the script yet, VoiceOver is not
+  driven in CI, and the hand run before 1.0 is not yet done.
 - **The browser floor and real Safari** (PRD-E1, [#181]): the tests run in the browsers' current versions, not in
   Chrome and Edge 114, Firefox 128 or Safari 17; those floor versions are covered only in part, by static checks of
   the JavaScript APIs and the stylesheet; WebKit stands for Safari, which Playwright cannot drive.
@@ -72,7 +74,6 @@ Not planned (owner's decisions; each may follow if adopters ask):
 [#120]: https://github.com/hniedner/sveltedt/issues/120
 [#172]: https://github.com/hniedner/sveltedt/issues/172
 [#173]: https://github.com/hniedner/sveltedt/issues/173
-[#179]: https://github.com/hniedner/sveltedt/issues/179
 [#181]: https://github.com/hniedner/sveltedt/issues/181
 [#248]: https://github.com/hniedner/sveltedt/issues/248
 [#250]: https://github.com/hniedner/sveltedt/issues/250
@@ -80,3 +81,4 @@ Not planned (owner's decisions; each may follow if adopters ask):
 [#309]: https://github.com/hniedner/sveltedt/issues/309
 [#400]: https://github.com/hniedner/sveltedt/issues/400
 [#414]: https://github.com/hniedner/sveltedt/issues/414
+[#432]: https://github.com/hniedner/sveltedt/issues/432

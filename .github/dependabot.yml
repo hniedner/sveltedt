@@ -86,3 +86,25 @@ updates:
       consumer-security:
         applies-to: security-updates
         patterns: ["*"]
+  # The Windows tests (PRD-A5: NVDA driven by Guidepup in CI) have their own manifest and lockfile (SUP-09). Same
+  # cooldown as the root's npm entry. One group: @guidepup/playwright pins a peer range of @playwright/test, so they
+  # move together; the pull request runs the Windows workflow through its paths filter.
+  - package-ecosystem: npm
+    directory: /windows
+    schedule:
+      interval: weekly
+    commit-message:
+      prefix: build
+      include: scope
+    cooldown:
+      default-days: 7
+      semver-major-days: 30
+      semver-minor-days: 7
+      semver-patch-days: 3
+    groups:
+      windows-tests:
+        applies-to: version-updates
+        patterns: ["*"]
+      windows-security:
+        applies-to: security-updates
+        patterns: ["*"]

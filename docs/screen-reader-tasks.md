@@ -1,0 +1,42 @@
+# Screen-reader task script
+
+The written task script of PRD-A5: what a screen-reader user does with SvelteDT, and the key phrases the reader must
+say for each task. The Windows workflow runs it with NVDA in Firefox, Chrome and Edge on a GitHub-hosted runner, driven
+by Guidepup, on every push to main, on pull requests into main that change the component or these pages, and weekly
+(`windows/nvda-tasks.ts`). A person follows the same rows by hand before 1.0.
+
+## How to read a row
+
+- **Page** is a page of the test site; **Keys** are NVDA's keys in browse mode, pressed from where the row before left
+  the reader.
+- **Phrases**: every phrase in backticks must be in the one announcement that row's last key produced, on word
+  boundaries ("row 1" does not match "row 10"). The test reads its expected phrases from this table, so the two cannot
+  differ.
+- **Source** says why a phrase is right. Two kinds: the component's own text, from a statement of the
+  [table specification](../spec/table.md) (a name, a message), and NVDA's own word for a role, state or position the
+  statement requires ("button", "row 1", "current page"), taken from a measured run. A newer NVDA that rewords one of
+  its own words changes that phrase here; that is not a defect.
+- **Mark** is empty, or `not run: #N` when the reader says the phrase wrongly or not at all. Such a row keeps its
+  expected phrase, the test skips its check, and issue #N holds the fault. A phrase is never changed to match what a
+  reader said wrongly.
+
+## Tasks
+
+| Id  | Page        | Task                                    | Keys                                                                    | Phrases                                                             | Source                                                                                              | Mark |
+| --- | ----------- | --------------------------------------- | ----------------------------------------------------------------------- | ------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------- | ---- |
+| N1  | table-plain | Find the table                          | T                                                                       | `Orders table` `region` `Orders, table, with 26 rows and 3 columns` | A11Y-09 (the region's name), A11Y-01 (the caption); NVDA's words for a region and a table's size    |      |
+| N2  | table-plain | Enter the header row                    | Down Arrow                                                              | `row 1` `column 1` `Name`                                           | A11Y-02 (the column header); NVDA's words for the position                                          |      |
+| N3  | table-plain | Go to the first data row                | Ctrl+Alt+Down Arrow                                                     | `row 2` `Beta`                                                      | NVDA's word for the row                                                                             |      |
+| N4  | table-plain | Go to the next cell and hear its header | Ctrl+Alt+Right Arrow                                                    | `Column 02` `column 2` `Beta 2`                                     | A11Y-02: a data cell is read with its column header (WCAG 1.3.1)                                    |      |
+| N5  | sort-plain  | Find the first sort button              | Tab                                                                     | `Code, button` `adds this column to the sort`                       | SORT-10 (the button's name), SORT-06 (its description at no order); NVDA's word for a button        |      |
+| N6  | sort-plain  | Sort by it and hear the new row count   | Enter; the page answers as a consumer that sets `busy` while it fetches | `25 rows displayed`                                                 | A11Y-05 (the live row count). A local data source that keeps its row count is not announced (#414)  |      |
+| N7  | sort-plain  | Hear the new order                      | NVDA+Tab (report the focus)                                             | `sorted ascending. Shift+click`                                     | SORT-06 (the description at `[code asc]`)                                                           |      |
+| N8  | pager-plain | Find the pager                          | D (next landmark), twice: `main` comes first                            | `Items pages` `navigation`                                          | PAGE-09 (the landmark's name); NVDA's word for a navigation landmark                                |      |
+| N9  | pager-plain | Hear that the previous page is blocked  | Tab, twice: First page, then Previous page                              | `Previous page` `unavailable`                                       | PAGE-05 (`aria-disabled` on the first page), PAGE-10 (the order); NVDA's word for a disabled button |      |
+| N10 | pager-plain | Hear which page is shown                | Tab                                                                     | `Page 1` `current page`                                             | PAGE-04 (`aria-current="page"`); NVDA's word for it                                                 |      |
+
+## Not in this script yet
+
+Filters and the filter dialog; loading, Cancel and Try again; row selection; moving a column; the order of a sort
+button with two sorted columns (SORT-06's rank); `aria-sort` on a sorted header heard through table navigation
+(A11Y-03). VoiceOver is not driven in CI (PRD-A5); its keys differ, its tasks are these.
