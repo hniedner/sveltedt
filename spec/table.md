@@ -4369,7 +4369,7 @@ mark MUST be muted, at a contrast of at least 3 against the header, except while
   | the pointer outside the table, in the light and the dark `color-scheme` | Name's grip is muted; its contrast against the header's background (the first opaque `background-color` from the header cell up, `Canvas` where none is) is at least 3 |
   | the pointer over Name's label | Name's grip is full, Code's muted |
   | Name's grip focused through `focus()`, the pointer outside the table | Name's grip is full |
-  | a drag of Name's grip moved over Date's header cell | Name's grip is full |
+  | on a device that cannot hover (`hasTouch`), a drag of Name's grip moved over Date's header cell, the grip not focused | Name's grip is full (a held grip keeps the pointer, so where the device can hover its header cell stays `:hover` and the row would not tell the drag apart) |
   | `--sdt-control-border` set on the root element, the pointer outside the table | Name's grip's `color` is the token's value |
 
 - Reason: a pointer target of 24 by 24 meets WCAG 2.5.8; the chooser's buttons are the keyboard and screen-reader way

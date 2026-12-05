@@ -210,19 +210,29 @@ test.describe("COL-13, the grip's mark is muted, at 3:1 against the header, unti
     await expectFull(page, "Name");
   });
 
-  test("a drag of Name's grip moved over Date's header cell: Name's grip is full", async ({
-    page,
-  }) => {
-    await start(page);
-    const drag = await beginDrag(page, gripOf(page, "Name"));
-    await drag.moveTo(await centreOf(headerOf(page, "Date")));
-    // Away from Name's header cell, and not focused, so only the held drag can make it full
-    await gripOf(page, "Name").evaluate((grip) => {
-      (grip as HTMLElement).blur();
+  // On a device that cannot hover (`hasTouch` gives `(hover: none)` in the three engines), where no pointer state
+  // makes the grip full: the grip holds the pointer during a drag, which keeps its header cell `:hover` elsewhere
+  test.describe("a device that cannot hover", () => {
+    test.use({ hasTouch: true });
+
+    test("a drag of Name's grip moved over Date's header cell: Name's grip is full", async ({
+      page,
+    }) => {
+      await start(page);
+      expect(
+        await page.evaluate(() => matchMedia("(hover: none)").matches),
+        "could not check: the device can hover",
+      ).toBe(true);
+      const drag = await beginDrag(page, gripOf(page, "Name"));
+      await drag.moveTo(await centreOf(headerOf(page, "Date")));
+      // Not focused, so only the held drag can make it full
+      await gripOf(page, "Name").evaluate((grip) => {
+        (grip as HTMLElement).blur();
+      });
+      await expectFull(page, "Name");
+      await page.keyboard.press("Escape");
+      await page.mouse.up();
     });
-    await expectFull(page, "Name");
-    await page.keyboard.press("Escape");
-    await page.mouse.up();
   });
 
   test("--sdt-control-border set on the root element: Name's grip's colour is the token's value", async ({
