@@ -188,6 +188,14 @@
   touch-action: none;
 }
 
+/* The parts of a header cell (grip, label or sort button, sort mark, filter button) stand apart by a margin, which keeps
+   them in the cell's inline flow, so its height, wrapping and align stay as they were. The filter dialog, a sibling of
+   its button with a margin of its own, is no part */
+/* @spec("THEME-58") */
+.sdt-th > :where(* + :not(.sdt-dialog)) {
+  margin-inline-start: 0.375em;
+}
+
 /* While the grip holds a drag (COL-39) */
 /* @spec("COL-39") */
 .sdt-grip-held {

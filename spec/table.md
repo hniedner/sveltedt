@@ -1572,13 +1572,14 @@ the computed value that the literal table of its test states.
   | every element above | `font-family`, `font-size`, `line-height` and `color` equal those of its parent element |
   | each badge and the search field, with `--sdt-control-border` set on the root element | `border-*-color` is the token's value |
 
-  "Cancel" is an item of the status line's flex box, so its `display` is its own row. The pager's controls are
-  PAGE-36's, the sort buttons SORT-25's; the filter dialog and its fields are THEME-52's. Bootstrap 5.3 styles
-  `[type=button]` and `[type=search]` with the same specificity as the stylesheet's one class (THEME-12), so in the
-  reverse load order (the stylesheet first) their `appearance` is Bootstrap's, for these controls, the sort buttons and
-  the pager's buttons alike: a stated limit, as PRD-D9 advises the order of THEME-10; the tests of THEME-51, SORT-25
-  and PAGE-36 load the stylesheet last. The Tailwind 4 host of PRD-T11 measures the table only (CON-12): a stated
-  limit for the controls.
+  "Cancel" is an item of the status line's flex box, so its `display` is its own row. A filter button follows its
+  column's label, so its `margin-inline-start` is THEME-58's gap, 0.375em of its font size, not the region's 0. The
+  pager's controls are PAGE-36's, the sort buttons SORT-25's; the filter dialog and its fields are THEME-52's. Bootstrap
+  5.3 styles `[type=button]` and `[type=search]` with the same specificity as the stylesheet's one class (THEME-12), so
+  in the reverse load order (the stylesheet first) their `appearance` is Bootstrap's, for these controls, the sort
+  buttons and the pager's buttons alike: a stated limit, as PRD-D9 advises the order of THEME-10; the tests of THEME-51,
+  SORT-25 and PAGE-36 load the stylesheet last. The Tailwind 4 host of PRD-T11 measures the table only (CON-12): a
+  stated limit for the controls.
 - Reason: the controls must look the same whatever the application loaded first, as THEME-10 states for the table
   (PRD-T11 (a)); an unstyled button kept the engine's 11 px `system-ui` font on the "none" host and took the page's
   font under Bootstrap 5.3 (MEASURED 2026-12-02, WebKit).
@@ -5456,8 +5457,9 @@ names.
 - Examples (the test runs every row; Code sortable, 300 CSS px wide while resizable (`columnState.widths`
   `{ code: 300 }` and `oncolumnstate` passed); `sort` `[code asc]`, so the mark shows; edges of the sort button's
   border box against "the free span", the part of the header cell's content box on the button's line not covered by
-  the boxes of Code's grip (COL-13) and separator, within 1 px; the test first asserts that the button is at least
-  100 px narrower than the free span, so the check cannot pass by a full-width button):
+  the boxes of Code's grip (COL-13) and separator or by the gap after the grip (THEME-58), within 1 px; the test first
+  asserts that the button is at least 100 px narrower than the free span, so the check cannot pass by a full-width
+  button):
 
   | `align` | Direction | Edge |
   |---|---|---|
@@ -5471,6 +5473,34 @@ names.
   its mark beside its label.
 - Layer: real browser (Chromium, Firefox, WebKit).
 - Traces: PRD-T14, PRD-I3.
+
+**THEME-58** Each part of a header cell after its first (the grip, the label or sort button, the sort mark, the filter
+button, in document order) MUST stand 0.375em of its own font size from the part before it along the line, and the gap
+MUST NOT make the header cell taller.
+- Examples (the test runs every row in each writing direction, `dir="rtl"` on the page's `html` element for the second,
+  and at the page's font size and again with the header cell's `font-size` set to 24 px, where a gap is 9 px;
+  a part is a rendered element child of the header cell or its label's text, the closed filter dialog not one; the
+  distance is the inline one between the border boxes of two neighbouring parts, 0.375 times the later part's computed
+  `font-size`, within 0.5 px; "no taller": the header cell's height equals its height with every margin of every part
+  of every header cell in its row set to 0, within 0.5 px; a part is the cell's child, so a wrapper around them fails
+  the count of parts):
+
+  | Header cell | Parts, in order | Distances |
+  |---|---|---|
+  | a sortable column with a grip, sorted, with a filter | grip, sort button, sort mark, filter button | 3 gaps of 0.375em |
+  | a sortable column with a filter, no grip | sort button, filter button | 1 gap |
+  | a column not sortable, with a filter | label, filter button | 1 gap |
+  | a column not sortable, no filter, no grip | label | none: the label starts at the cell's content edge |
+  | a column with `align` `'end'`, not sortable, with a filter | label, filter button | 1 gap; the filter button ends at the cell's content end edge |
+
+  In a column narrow enough to wrap its parts, a part that starts a line keeps the gap before it: a stated limit.
+- Reason: a label flush against its sort mark or filter button reads as one word. Margins keep the parts in the cell's
+  inline flow, so its height, its wrapping and its `align` (THEME-26) stay as they were: with the gap the header
+  measured 41.7 px as without, where an inline-flex wrapper with `gap` made it 46 px and kept a narrow column from
+  wrapping (MEASURED 2026-12-05, Chromium, Firefox and WebKit, both writing directions). The gap is fixed, no token
+  (PRD-T9 names none for it); an application changes it with a rule of a class and an element.
+- Layer: real browser (Chromium, Firefox, WebKit).
+- Traces: PRD-T2, PRD-I3.
 
 **THEME-31** For an invalid column class or alignment the table MUST render the alert of RND-05 and write the console
 line of RND-17 for the code below.
@@ -6154,6 +6184,7 @@ for the code below.
 | THEME-29 | PRD-T8, PRD-B1 |
 | THEME-26 | PRD-T14 |
 | THEME-30 | PRD-T14, PRD-I3 |
+| THEME-58 | PRD-T2, PRD-I3 |
 | THEME-31 | PRD-B16, PRD-T7, PRD-T14 |
 | THEME-53 | PRD-T8 |
 | THEME-54 | PRD-T8 |
