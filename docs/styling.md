@@ -92,7 +92,7 @@ A colour you set on a token should keep at least this contrast ratio against its
 | --------------------------------------------------------------------------------------------- | ---------------------- | ------------------------------ | ------------------------- | ----- |
 | the progress indicator                                                                        | `--sdt-progress`       | the surface                    | none                      | 3     |
 | the border of a button or a field (not the sort buttons), "Cancel" and "Try again" among them | `--sdt-control-border` | the surface                    | none                      | 3     |
-| a button's text, on the line above the region, "Try again" or the current page                | none                   | a button's surface             | `--sdt-button-background` | 4.5   |
+| a button's text, on the line above the region, "Try again" or the current page                | `--sdt-button-text`    | a button's surface             | `--sdt-button-background` | 4.5   |
 | the border of such a button                                                                   | `--sdt-control-border` | a button's surface             | `--sdt-button-background` | 3     |
 | the filter dialog's text                                                                      | `--sdt-dialog-text`    | the filter dialog's background | `--sdt-dialog-background` | 4.5   |
 | the filter dialog's border                                                                    | `--sdt-control-border` | the filter dialog's background | `--sdt-dialog-background` | 3     |

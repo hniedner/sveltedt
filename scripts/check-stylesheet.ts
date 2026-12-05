@@ -260,6 +260,18 @@ export const CANARIES: Canary[] = [
   },
   {
     id: "THEME-01",
+    row: "a mix with a percentage before its colour",
+    css: ".sdt-x { color: var(--sdt-a, color-mix(in srgb, 30% CanvasText, Canvas)) }",
+    found: false,
+  },
+  {
+    id: "THEME-01",
+    row: "a mix operand of two system colours",
+    css: ".sdt-x { color: var(--sdt-a, color-mix(in srgb, CanvasText Canvas, Canvas)) }",
+    found: true,
+  },
+  {
+    id: "THEME-01",
     row: "a mix in a polar space with a hue method",
     css: ".sdt-x { color: var(--sdt-a, color-mix(in oklch longer hue, CanvasText 30%, Canvas)) }",
     found: false,
@@ -442,17 +454,20 @@ const COLOUR_FUNCTION =
 const COLOUR_PROPERTY =
   /color$|^(?:background(?:-image)?|border(?:-(?:top|right|bottom|left|block|inline)(?:-(?:start|end))?)?|outline|fill|stroke|box-shadow|text-shadow|text-decoration|column-rule)$/i;
 
-// THEME-01's fallbacks: a system colour, or a color-mix() in a colour space of CSS Color 5 whose two operands (each
-// with at most one percentage) are each a system colour or transparent
+// THEME-01's fallbacks: a system colour, or a color-mix() in a colour space of CSS Color 5 whose two operands are each
+// a system colour or transparent with at most one percentage, before or after it
 const MIX_SPACE =
   /^in\s+(?:srgb|srgb-linear|display-p3|a98-rgb|prophoto-rgb|rec2020|lab|oklab|xyz|xyz-d50|xyz-d65|hsl|hwb|lch|oklch)(?:\s+(?:shorter|longer|increasing|decreasing)\s+hue)?$/i;
 const systemOperand = (operand: string): boolean => {
-  const [colour, ...rest] = list.space(operand);
+  const tokens = list.space(operand);
+  const percentages = tokens.filter((token) => /^\d+(?:\.\d+)?%$/.test(token));
+  const colours = tokens.filter((token) => !percentages.includes(token));
+  // One colour, with its percentage before or after it, or none
   return (
-    (SYSTEM.has(colour?.toLowerCase() ?? "") ||
-      colour?.toLowerCase() === "transparent") &&
-    rest.length <= 1 &&
-    rest.every((token) => /^\d+(?:\.\d+)?%$/.test(token))
+    colours.length === 1 &&
+    (SYSTEM.has(colours[0].toLowerCase()) ||
+      colours[0].toLowerCase() === "transparent") &&
+    percentages.length <= 1
   );
 };
 const systemFallback = (fallback: string): boolean => {
