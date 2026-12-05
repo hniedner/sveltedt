@@ -30,3 +30,9 @@ markdown-it, driven by `scripts/check-links.ts`, run as a `node:test` file in `s
 - remark-validate-links does the whole check, but at 145 packages for one rule set we can state in a few lines.
 - Exit cost: one script. Upkeep: a markdown-it major is reviewed like any dev dependency; GitHub's slug rule changes
   rarely and is one function.
+
+**2026-12-05, markdown-it 15** (Dependabot #491, the owner's decision to take it): markdown-it 15 ships its own type
+declarations, so `@types/markdown-it` is removed, and `check-links.ts` reads `attrGet`'s string-or-number value as
+text. TypeDoc stays on 14.3.3, so the link check no longer shares its copy: 15 adds 5 packages (markdown-it 15,
+argparse 3.0.4 under PSF-2.0, linkify-it 6, uc.micro 3, entities 8) and drops the 3 type packages (MEASURED, the
+lockfile). PSF-2.0 joined the licence list for it (decision 001).

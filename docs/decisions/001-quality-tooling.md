@@ -150,8 +150,8 @@ each choice.
 Source: apache.org/legal/resolved.html. Category B "may be, under certain conditions, included".
 
 **The allowed list**, stated once here; `dependency-review.yml`'s `allow-licenses` is equal to it: 0BSD, Apache-2.0,
-BlueOak-1.0.0, BSD-2-Clause, BSD-2-Clause-Views, BSD-3-Clause, CC-BY-4.0, CC0-1.0, ISC, MIT, MPL-2.0, Python-2.0.
-Another
+BlueOak-1.0.0, BSD-2-Clause, BSD-2-Clause-Views, BSD-3-Clause, CC-BY-4.0, CC0-1.0, ISC, MIT, MPL-2.0, PSF-2.0,
+Python-2.0. Another
 Category A licence or a listed Category B one
 joins both in one commit. Measured with `pnpm licenses list` on 2026-11-17: every development dependency is one of these.
 CI fails a licence pnpm cannot detect (ci.yml, since 2026-12-01; dependency-review only reports one). Known limit: a licence written
@@ -172,7 +172,9 @@ which GitHub reads and SUP-08 does not.
 
 Python-2.0 joined the list by the owner's decision, 2026-12-01, for argparse 2.0.1 (through js-yaml under
 commitlint; development only), matching datatables-backend's list. The Python Software Foundation License is
-Category A (FETCHED, apache.org/legal/resolved.html, 2026-12-01).
+Category A (FETCHED, apache.org/legal/resolved.html, 2026-12-01). PSF-2.0, the same licence under the SPDX id that
+argparse 3.0.4 declares (through markdown-it 15 under the link check; development only), joined by the owner's decision,
+2026-12-05.
 
 BSD-2-Clause-Views joined the list by the owner's decision, 2026-11-17, for uri-js 4.4.1 (through ajv under eslint;
 development only). It is BSD-2-Clause plus a disclaimer that the views are the authors' own. Category A as a variant

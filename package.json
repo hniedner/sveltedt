@@ -91,7 +91,6 @@
     "@sveltejs/vite-plugin-svelte": "7.3.2",
     "@tailwindcss/vite": "4.3.5",
     "@testing-library/svelte": "5.4.2",
-    "@types/markdown-it": "14.2.0",
     "@types/node": "26.6.11",
     "@vitest/coverage-v8": "5.1.2",
     "@vitest/eslint-plugin": "1.6.28",
