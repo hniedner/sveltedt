@@ -15,7 +15,8 @@ nothing of them is on main.
   VoiceOver's usage hints turned off so that a hint arriving late could not change the logged text.
 - Environment, MEASURED in all three jobs: runner image `macos15` 20261130.0572.1, macOS 15.8.2 (24H232), Darwin
   24.6.0, WebKit 27.2 (Playwright's build), SIP disabled, passwordless `sudo`, and the marker
-  `/private/var/db/Accessibility/.VoiceOverAppleScriptEnabled` already present from the image's build. The VoiceOver
+  `/private/var/db/Accessibility/.VoiceOverAppleScriptEnabled` already present, dated Nov 30 03:47 (from the image's
+  build, INFERRED from that date). The VoiceOver
   preferences are Guidepup's asset 0.0.1-VoiceOver4 for macOS 15 (READ, the manifest's version string).
 - The workflow had read-only contents permission and no secrets, its actions were pinned by SHA, and Guidepup came
   from the spike's own lockfile. zizmor 1.32.0 reported no finding (MEASURED); a security review before the first
@@ -28,7 +29,8 @@ nothing of them is on main.
 
 READ, `lib/commands/setup/macOS/*` of `@guidepup/setup` 0.29.3:
 
-- Through `sudo -n sqlite3`, it writes grants into the user and system TCC databases for `sshd`, `bash`, `zsh`,
+- Through `sudo -n sqlite3`, it writes grants into the user TCC database (a failure stops setup with `--ci`) and
+  tries the system TCC database (a failure is ignored; whether it succeeded is not logged), for `sshd`, `bash`, `zsh`,
   `osascript`, Terminal and GitHub's runner provisioner and hosted-compute-agent: sending keystrokes, Accessibility,
   Full Disk Access, Microphone and Screen Capture, and control by AppleEvents of System Events, VoiceOver, Finder,
   Safari and the common browsers.
@@ -45,10 +47,11 @@ Run [47482600761](https://github.com/hniedner/sveltedt/actions/runs/47482600761)
 
 In jobs 1 and 3, VoiceOver did not start: "Error: VoiceOver cannot be started", caused by
 "spawnSync /usr/bin/osascript ETIMEDOUT" (MEASURED). Setup and the preferences install had passed in both. Guidepup
-asks VoiceOver to start through `osascript`, which calls VoiceOver's private `_ScreenReaderStart`, with a 5 s
-timeout, and makes two attempts (READ, `lib/macOS/VoiceOver/start.js`, `VoiceOver.js`, `constants.js`); both timed
-out. The cause is in Guidepup, VoiceOver or the runner, not in the test, so by the fixed verdict this run decides and
-no fix was made.
+asks VoiceOver to start through `osascript`, which calls libScreenReader's private `_ScreenReaderStart`, with a 5 s
+timeout, and makes two attempts, rethrowing only the last attempt's error (READ, `lib/macOS/VoiceOver/start.js`,
+`VoiceOver.js`, `constants.js`). The logged cause is the last attempt's timeout; the first attempt's error is not
+logged (the tests' 16 and 19 s fit two 5 s timeouts, INFERRED). The cause is in Guidepup, VoiceOver or the runner,
+not in the test, so by the fixed verdict this run decides and no fix was made.
 
 Job 2 passed. What VoiceOver said:
 
@@ -63,25 +66,26 @@ the role were not counted: "Orders" and "table" also match the region around the
 
 Guidepup's own VoiceOver workflow (guidepup/guidepup-playwright `test-voiceover.yml`) runs on hosted `macos-15`,
 `macos-26` and `xcode-27` runners with `retries: 5` in its example configs. Of its last ten runs up to 2026-12-04,
-all succeeded, three of them only on a second attempt of the whole run (FETCHED, `gh run list` and the run
-attempts). Its newest `macos-15` WebKit job passed with no retry (FETCHED).
+all succeeded, three of them on a second attempt of the whole run. Of those first attempts, one failed a `macos-26`
+WebKit job, one had a cancelled job and one waited for a first-time contributor's approval; none is shown to be a
+VoiceOver start failure (FETCHED, `gh run list` and the run attempts). Its newest `macos-15` WebKit job passed with
+no retry (FETCHED). Unlike this spike, that workflow runs `@guidepup/setup` 0.29.2 with `--macos-record`.
 
 ## Cost
 
 - MEASURED, job start to end: each macOS job took 1.5 to 1.7 minutes, and the ubuntu build 14 s.
-- Within a job: `guidepup setup --ci` took 21 to 25 s, the preferences install 1 to 2 s, and WebKit's install about
-  12 s. The passing test took 45 s as Playwright reports it; the failing ones stopped after 16 and 19 s.
+- Within a job: `guidepup setup --ci` took 21 to 25 s, the preferences install 1 to 2 s, and WebKit's install 7 to
+  13 s. The passing test took 45 s as Playwright reports it; the failing ones stopped after 16 and 19 s.
 
 ## Security
 
 - Passwordless `sudo` puts the job's `GITHUB_TOKEN` (read-only contents, valid for the job) and the runner's
-  `ACTIONS_RUNTIME_TOKEN` within reach of any package the job runs, not only of `guidepup setup`. The spike workflow
-  uses no cache, so at worst such a package could forge this run's artifacts.
+  `ACTIONS_RUNTIME_TOKEN` within reach of any package the job runs, not only of `guidepup setup` (INFERRED). The
+  spike workflow uses no cache (READ), so at worst such a package could forge this run's artifacts (INFERRED).
 - A cache written on a branch does not reach main's runs: "Workflow runs cannot restore caches created for child
   branches or sibling branches"; a cache of a feature branch "would not be accessible to a workflow run triggered on
   the parent `main` branch" (FETCHED, GitHub's "Dependency caching" reference). A job on main, as #432 would be, is
-  a different case: runs
-  on every branch can restore the caches the default branch writes (FETCHED, the same page).
+  a different case: runs on every branch can restore the caches the default branch writes (FETCHED, the same page).
 - `playwright install webkit` also downloads Playwright's own FFmpeg build (MEASURED), as CI's `webkit-macos` job
   already does.
 
@@ -93,10 +97,12 @@ attempts). Its newest `macos-15` WebKit job passed with no retry (FETCHED).
   `examples/hello-voiceover/index.ts` activates Safari; FETCHED), but without Playwright's control of the page. Not
   tried here.
 - **Small coverage:** one page, one table, three keys.
+- **Not Guidepup's own set-up:** its CI runs `@guidepup/setup` 0.29.2 with `--macos-record`; this spike ran 0.29.3
+  without it (recording needs ffmpeg, whose install script the spike's workspace denies).
 
 ## Decision
 
 By the bar fixed before the run, VoiceOver driven by Guidepup on a hosted `macos-15` runner is not reliable: two of
-three jobs could not start VoiceOver. PRD-A5's VoiceOver check stays a hand run. A route that retries VoiceOver's
-start, as Guidepup's own CI does, would be a different bar from PRD-A5's "kept only if three runs agree"; whether
-to try one is the owner's decision. The PRD text of A5 changes only on his word.
+three jobs could not start VoiceOver. PRD-A5's VoiceOver check stays a hand run. A route that retries the test, as
+the example configs of Guidepup's CI do (`retries: 5`; that a retry restarts VoiceOver is INFERRED), would be a
+different bar from PRD-A5's "kept only if three runs agree"; whether to try one is the owner's decision. The PRD text of A5 changes only on his word.
