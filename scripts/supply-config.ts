@@ -11,7 +11,8 @@
 // manifest) may not have install hooks of their own (`preinstall`, `postinstall`, `prepare`, ...), which pnpm runs on
 // every install whatever `allowBuilds` says. `pmOnFail`, `minimumReleaseAge`, `minimumReleaseAgeExclude` and
 // `overrides` are allowed and not judged here: none lets a script run. The files of `consumer/` and `windows/` are
-// SUP-10's, each folder's read when its manifest or settings are tracked. Stated limits: the user's and the runner's
+// SUP-10's, each folder's read when its manifest or settings are tracked; their manifests hold no script at all, as
+// SUP-05 reads the root's scripts only. Stated limits: the user's and the runner's
 // global pnpm settings are not read, nor settings by environment (SUP-05 reads those in the workflows), nor the `pnpm`
 // field of a manifest (pnpm 12 no longer reads it: its CHANGELOG, 12.x "Running scripts and commands"), nor a comment
 // that is a reason in form but not in content.
@@ -155,6 +156,20 @@ function hookProblems(m: Record<string, unknown> | null): string[] {
     );
 }
 
+/** The root's install hooks (SUP-06); in a project of its own any script at all, its hooks included (SUP-10): SUP-05
+ * reads the root's scripts only, so a `pnpm <script>` in that folder would run text nobody's scan reads. */
+function manifestScripts(
+  dir: string,
+  m: Record<string, unknown> | null,
+): string[] {
+  if (!dir || !m) return hookProblems(m);
+  const scripts = m.scripts;
+  return scripts === undefined ||
+    (isRecord(scripts) && !Object.keys(scripts).length)
+    ? []
+    : ["scripts, which a pnpm <script> in this folder would run unread"];
+}
+
 /**
  * SUP-06 and SUP-10: the findings of the projects of the workspace in `dir` (its settings' mapping `top`, or null when
  * unreadable), as [file, message]: its manifest's packageManager when not an exact pnpm 12; every project's install
@@ -206,7 +221,7 @@ export function projectProblems(
     }
   for (const f of projects)
     found.push(
-      ...hookProblems(f === root ? m : record(files.get(f))).map(
+      ...manifestScripts(dir, f === root ? m : record(files.get(f))).map(
         (msg): [string, string] => [f, msg],
       ),
     );
@@ -440,6 +455,17 @@ export const SUP10: [string, boolean, Record<string, string>][] = [
       "windows/package.json": JSON.stringify({
         packageManager: "pnpm@12.19.0",
         scripts: { postinstall: "node install.js" },
+      }),
+    },
+  ],
+  [
+    "a script build in windows/package.json",
+    true,
+    {
+      ...windows(CLEAN),
+      "windows/package.json": JSON.stringify({
+        packageManager: "pnpm@12.19.0",
+        scripts: { build: "pnpm add left-pad" },
       }),
     },
   ],

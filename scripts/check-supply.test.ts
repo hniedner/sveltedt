@@ -80,14 +80,8 @@ const dependabot = (
 const BASE: Files = new Map([
   [SETTINGS, CLEAN_SETTINGS],
   [DEPENDABOT, dependabot()],
-  // the consumer project: its own manifest (SUP-10: an exact pnpm 12, no install hook) and its own settings
-  [
-    CONSUMER_MANIFEST,
-    JSON.stringify({
-      scripts: { build: "true" },
-      packageManager: "pnpm@12.19.0",
-    }),
-  ],
+  // the consumer project: its own manifest (SUP-10: an exact pnpm 12, no script) and its own settings
+  [CONSUMER_MANIFEST, JSON.stringify({ packageManager: "pnpm@12.19.0" })],
   [CONSUMER_SETTINGS, CLEAN_SETTINGS],
   [
     `${WF}/ci.yml`,
@@ -307,6 +301,12 @@ const SUP05: [label: string, found: boolean][] = [
   ["pnpm update where the package manifest has a script update", true],
   ["a package manifest script lint: npx publint", true],
   ["a step with shell: python {0}", true],
+  [
+    "a step with working-directory: windows running pnpm install --frozen-lockfile",
+    false,
+  ],
+  ["a step with working-directory: tools", true],
+  ["a job with defaults.run.working-directory: tools", true],
   ["Pnpm/Action-Setup with run_install: true", true],
   ["pnpm/action-setup with RUN_INSTALL: true", true],
   ["pnpm/action-setup with no version and packageManager pnpm@11", true],
@@ -321,7 +321,8 @@ const SUP05: [label: string, found: boolean][] = [
     false,
   ],
 ];
-const once = /action-setup|manifest|shell:|composite|env:|options:/i;
+const once =
+  /action-setup|manifest|shell:|composite|env:|options:|working-directory/i;
 test("SUP-05: the row table holds the statement's rows and results", () => {
   assert.deepEqual(
     table("SUP-05"),
@@ -593,6 +594,7 @@ const SUP10: [label: string, found: boolean][] = [
   ],
   ["every package allowed in windows/pnpm-workspace.yaml", true],
   ["a postinstall script in windows/package.json", true],
+  ["a script build in windows/package.json", true],
 ];
 test("SUP-10: the row table holds the statement's rows and results", () => {
   assert.deepEqual(
@@ -707,7 +709,7 @@ test("SUP-10: the rules do not cross: the root's settings are SUP-06 only, the c
   assert.equal(findings(badConsumer, "SUP-10").length, 1);
   assert.deepEqual(findings(badConsumer, "SUP-06"), []);
 });
-test("SUP-10: the consumer's manifest names an exact pnpm 12 and has no install hook, as the root's does", () => {
+test("SUP-10: the consumer's manifest names an exact pnpm 12 and holds no script, not even one that is no install hook", () => {
   const onConsumer = (o: object) =>
     where(withFile(CONSUMER_MANIFEST, manifest(o)), "SUP-10");
   assert.deepEqual(onConsumer({ packageManager: "pnpm@12.0.0" }), []);
@@ -728,19 +730,23 @@ test("SUP-10: the consumer's manifest names an exact pnpm 12 and has no install 
     );
   assert.deepEqual(
     onConsumer({ packageManager: "pnpm@12.19.0", scripts: { build: "x" } }),
-    [],
+    [`SUP-10 ${CONSUMER_MANIFEST}`],
   );
 });
-test("SUP-10: a package of the consumer's own workspace is read for install hooks, relative to the consumer's folder", () => {
-  const files = (scripts: object) =>
+test("SUP-10: a package of the consumer's own workspace is read for scripts, relative to the consumer's folder", () => {
+  const files = (o: object) =>
     withFile(CONSUMER_SETTINGS, `${CLEAN_SETTINGS}packages: [app]\n`).set(
       "consumer/app/package.json",
-      manifest({ scripts }),
+      manifest(o),
     );
-  assert.deepEqual(where(files({ build: "x" }), "SUP-10"), []);
-  assert.deepEqual(where(files({ postinstall: "x" }), "SUP-10"), [
-    "SUP-10 consumer/app/package.json",
-  ]);
+  for (const o of [{}, { scripts: {} }])
+    assert.deepEqual(where(files(o), "SUP-10"), [], JSON.stringify(o));
+  for (const scripts of [{ build: "x" }, { postinstall: "x" }])
+    assert.deepEqual(
+      where(files({ scripts }), "SUP-10"),
+      ["SUP-10 consumer/app/package.json"],
+      JSON.stringify(scripts),
+    );
 });
 
 // ---- SUP-07 and SUP-09: the spec rows' labels and results (the first cell, backticks removed), then the rules the rows leave out

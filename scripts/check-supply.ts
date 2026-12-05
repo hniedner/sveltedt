@@ -11,7 +11,8 @@
 // a SHA from a fork network passes (zizmor's impostor-commit audit needs network access); the permissions a called
 // reusable workflow's jobs declare are judged in its own file. SUP-05 reads `run:` text as the spec's Conventions
 // define a package-manager command, failing closed (an unknown subcommand is a finding), and the root package
-// manifest's scripts and packageManager the same way; without the manifest, `pnpm <script>` is a finding. A heredoc, a
+// manifest's scripts and packageManager the same way; without the manifest, `pnpm <script>` is a finding, and so is a
+// `working-directory` other than the root or a project folder of SUP-10, whose manifest holds no script. A heredoc, a
 // called script file, `eval`, a command name held in a variable (`$PM install`), the manifests of the workspace's other
 // packages, a job's `defaults.run.shell` and a third-party action that installs (other than pnpm/action-setup) are not
 // read so; nor is a PATH change (GITHUB_PATH, used in ci.yml for checksum-pinned tools): what it puts first is a file
@@ -476,6 +477,26 @@ const containerProblems = (c: unknown): string[] =>
       ]
     : [];
 
+/** SUP-05: a `working-directory` (a step's, or a job's or the workflow's `defaults.run`) other than the root or a
+ * project folder of SUP-10: a `pnpm <script>` there would run a manifest the scan does not read. */
+function folderProblems(dir: unknown): string[] {
+  if (dir === undefined) return [];
+  const folder =
+    typeof dir === "string"
+      ? dir.replace(/^\.(?:\/|$)/, "").replace(/\/$/, "")
+      : null;
+  return PROJECTS.some(([, p]) => p.replace(/\/$/, "") === folder)
+    ? []
+    : [
+        `working-directory ${JSON.stringify(dir)} is not the root or a project folder`,
+      ];
+}
+/** A job's or the workflow's `defaults.run.working-directory`. */
+const defaultFolder = (x: unknown): unknown =>
+  isMap(x) && isMap(x.defaults) && isMap(x.defaults.run)
+    ? x.defaults.run["working-directory"]
+    : undefined;
+
 /** SUP-05: the install problems of a list of steps, each with where it is. */
 function installProblems(steps: unknown, where: string, m: Manifest): string[] {
   if (!Array.isArray(steps)) return [];
@@ -484,6 +505,7 @@ function installProblems(steps: unknown, where: string, m: Manifest): string[] {
     const found = [
       ...("run" in s ? runProblems(s, m) : []),
       ...envProblems(s.env),
+      ...folderProblems(s["working-directory"]),
     ];
     if (
       typeof s.uses === "string" &&
@@ -650,9 +672,11 @@ function workflow(
     out.push(...stepProblems(job.steps, at, files));
     sup05.push(...installProblems(job.steps, at, scripts));
     sup05.push(
-      ...[...envProblems(job.env), ...containerProblems(job.container)].map(
-        (p) => at + p,
-      ),
+      ...[
+        ...envProblems(job.env),
+        ...containerProblems(job.container),
+        ...folderProblems(defaultFolder(job)),
+      ].map((p) => at + p),
     );
     sup03.push(
       ...permissionProblems(job.permissions, base, id).map((m) => at + m),
@@ -664,7 +688,11 @@ function workflow(
     ),
     ...out.map(as("SUP-01")),
     ...sup03.map(as("SUP-03")),
-    ...[...envProblems(doc.env), ...sup05].map(as("SUP-05")),
+    ...[
+      ...envProblems(doc.env),
+      ...folderProblems(defaultFolder(doc)),
+      ...sup05,
+    ].map(as("SUP-05")),
   ];
 }
 
@@ -1179,6 +1207,32 @@ const SUP05_ROWS: [string, boolean, (string | Planted)?][] = [
     "a step with shell: python {0}",
     true,
     steps({ run: "print(1)", shell: "python {0}" }),
+  ],
+  [
+    "a step with working-directory: windows running pnpm install --frozen-lockfile",
+    false,
+    steps({
+      run: "pnpm install --frozen-lockfile",
+      "working-directory": "windows",
+    }),
+  ],
+  [
+    "a step with working-directory: tools",
+    true,
+    steps({ run: "pnpm gate", "working-directory": "tools" }),
+  ],
+  [
+    "a job with defaults.run.working-directory: tools",
+    true,
+    {
+      ...manifestOf(),
+      [CANARY]: flow({
+        a: job({
+          defaults: { run: { "working-directory": "tools" } },
+          steps: [{ run: "pnpm gate" }],
+        }),
+      }),
+    },
   ],
   [
     "Pnpm/Action-Setup with run_install: true",

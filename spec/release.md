@@ -267,6 +267,9 @@ install MUST name an exact version.
   | `pnpm update` where the package manifest has a script `update` | finding (the built-in runs) |
   | a package manifest script `lint: npx publint` | finding |
   | a step with `shell: python {0}` | finding |
+  | a step with `working-directory: windows` running `pnpm install --frozen-lockfile` | passes (a project folder of SUP-10) |
+  | a step with `working-directory: tools` | finding (a `pnpm <script>` there runs a manifest the scan does not read) |
+  | a job with `defaults.run.working-directory: tools` | finding |
   | `Pnpm/Action-Setup` with `run_install: true` | finding |
   | `pnpm/action-setup` with `RUN_INSTALL: true` | finding |
   | `pnpm/action-setup` with no version and `packageManager` `pnpm@11` | finding |
@@ -465,10 +468,11 @@ of the reviewed allow-list.
   | `windows/pnpm-workspace.yaml` allowing no package, an unlisted package with a script failing the install, and an optional dependency removed by an override | passes |
   | every package allowed in `windows/pnpm-workspace.yaml` | finding |
   | a `postinstall` script in `windows/package.json` | finding |
+  | a script `build` in `windows/package.json` | finding (a `pnpm build` in that folder runs text SUP-05 does not read) |
 
   For each folder the statement applies when the repository tracks its `package.json` or `pnpm-workspace.yaml`; with
   neither, it does not apply to that folder. Each folder's manifest and its `packages` entries are judged as the
-  root's in SUP-06 (an exact pnpm 12, no install hook).
+  root's in SUP-06 (an exact pnpm 12, no install hook), and they hold no script at all.
 
   Break that turns it red: `esbuild: true` with no reason in the consumer's settings.
 - Reason: with settings like the root's (no build allowed, unlisted builds failing) the consumer's install refuses
