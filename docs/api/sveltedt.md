@@ -767,8 +767,9 @@ The order, the lead first; default none.
 The props of `DataTable` that carry the rows and the applied query (order, filters, search) and take its changes,
 for a helper that holds the query. It leaves out the loading state (`status`, `busy`, `oncancel`, `onretry`) and
 `searchDelay`, which a helper adds as fits its source (the connection helper's `table` adds the first four, the local
-data source's `status`, `busy` and `searchDelay`). Pass each to the table's prop of the same name, beside the
-application's own (columns, caption and the rest).
+data source's `status`, `busy` and `searchDelay`). Spread the set onto the table (`{...source.table}`), or pass each
+to the table's prop of the same name, beside the application's own (columns, caption and the rest). Write the spread
+first: a prop after it overrides the set's value, and the spread overrides a prop before it.
 
 #### Extends
 
@@ -1392,7 +1393,8 @@ The pager. Its props are [PaginationProps](#paginationprops).
 > **PaginationQueryProps** = `Readonly`\<`Required`\<`Pick`\<[`PaginationProps`](#paginationprops), `"offset"` \| `"limit"` \| `"total"` \| `"unfilteredTotal"` \| `"onpage"` \| `"onsize"`\>\>\>
 
 The props of `Pagination` that carry the page and the counts and take the page and size changes, for a helper that
-holds the query. Pass each to the pager's prop of the same name, beside the application's own (`label`, `sizes`).
+holds the query. Spread the set onto the pager (`{...source.pager}`), or pass each to the pager's prop of the same
+name, beside the application's own (`label`, `sizes`). Write the spread first, as for [DataTableQueryProps](#datatablequeryprops).
 
 ***
 
