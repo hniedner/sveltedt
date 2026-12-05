@@ -307,6 +307,7 @@ const SUP05: [label: string, found: boolean][] = [
   ],
   ["a step with working-directory: tools", true],
   ["a job with defaults.run.working-directory: tools", true],
+  ["a workflow with defaults.run.working-directory: tools", true],
   ["Pnpm/Action-Setup with run_install: true", true],
   ["pnpm/action-setup with RUN_INSTALL: true", true],
   ["pnpm/action-setup with no version and packageManager pnpm@11", true],
@@ -376,6 +377,11 @@ const SUP06: [label: string, found: boolean][] = [
   ],
   ["a tracked pnpm-workspace.yaml in another folder", true],
   ["a tracked package.yaml", true],
+  ["a script gate in site/package.json, a package of the workspace", true],
+  [
+    "a script gate in a tracked tools/package.json, which cd tools && pnpm gate would run",
+    true,
+  ],
 ];
 test("SUP-06: the row table holds the statement's rows and results", () => {
   assert.deepEqual(
@@ -433,14 +439,14 @@ test("SUP-06: the allow-list and the strict setting must have their safe form", 
     "strictDepBuilds: true\nallowBuilds: {}\ndangerously-allow-all-builds: true\n",
   ])
     assert.ok(settings(bad) >= 1, bad);
-  // every allowed key, with a workspace package that has a manifest and no install hook
+  // every allowed key, with a workspace package that has a manifest and no script
   const all =
     "pmOnFail: ignore\npackages: [site]\nallowBuilds: {}\nstrictDepBuilds: true\n" +
     "dangerouslyAllowAllBuilds: false\nminimumReleaseAge: 4320\n" +
     "minimumReleaseAgeExclude: [x]\noverrides: {a: 1.0.0}\n";
   const site = withFile(SETTINGS, all).set(
     "site/package.json",
-    JSON.stringify({ scripts: { build: "vite build" } }),
+    JSON.stringify({ name: "site" }),
   );
   assert.deepEqual(findings(site, "SUP-06"), []);
   assert.equal(settings("strictDepBuilds: true\n"), 0, "allowBuilds missing");
@@ -1153,6 +1159,30 @@ test("unreadable: a YAML directive makes a file could not check (a %YAML 1.1 rea
     analyse(withFile(SETTINGS, `---\n${CLEAN_SETTINGS}`)).unreadable,
     [],
   );
+});
+test("SUP-05: a working-directory is the root or a project folder in any common spelling, and nothing else", () => {
+  const at = (dir: unknown) =>
+    findings(
+      withFile(
+        `${WF}/x.yml`,
+        doc({ a: job({}, [{ run: "true", "working-directory": dir }]) }),
+      ),
+      "SUP-05",
+    ).length;
+  for (const dir of ["", ".", "./", "consumer", "./windows/", "windows/"])
+    assert.equal(at(dir), 0, JSON.stringify(dir));
+  for (const dir of [
+    "..",
+    "tools",
+    "./tools/",
+    "consumer/plain",
+    "/windows",
+    "windows/.",
+    "${{ x }}",
+    1,
+    null,
+  ])
+    assert.equal(at(dir), 1, JSON.stringify(dir));
 });
 const FROZEN = "pnpm install --frozen-lockfile";
 test("SUP-05: a frozen install passes with each listed option, and with several", () => {

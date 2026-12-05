@@ -12,7 +12,8 @@
 // reusable workflow's jobs declare are judged in its own file. SUP-05 reads `run:` text as the spec's Conventions
 // define a package-manager command, failing closed (an unknown subcommand is a finding), and the root package
 // manifest's scripts and packageManager the same way; without the manifest, `pnpm <script>` is a finding, and so is a
-// `working-directory` other than the root or a project folder of SUP-10, whose manifest holds no script. A heredoc, a
+// `working-directory` other than the root or a project folder of SUP-10 (no manifest but the root's holds a script,
+// SUP-06 and SUP-10, so a `cd` reaches none). A heredoc, a
 // called script file, `eval`, a command name held in a variable (`$PM install`), the manifests of the workspace's other
 // packages, a job's `defaults.run.shell` and a third-party action that installs (other than pnpm/action-setup) are not
 // read so; nor is a PATH change (GITHUB_PATH, used in ci.yml for checksum-pinned tools): what it puts first is a file
@@ -38,6 +39,7 @@ import {
   otherProblems,
   projectProblems,
   PROJECTS,
+  strayScripts,
   SETTINGS,
   settingsProblems,
   SUP06,
@@ -794,6 +796,13 @@ function configFindings(
     read++;
     findings.push(...judged.map(([id, m]) => tagged(id, DEPENDABOT)(m)));
   }
+  findings.push(
+    ...strayScripts(files).map(([id, file, message]) => ({
+      id,
+      file,
+      message,
+    })),
+  );
   // the root's settings, and each other project's when its manifest or settings are tracked
   for (const [id, dir] of PROJECTS) {
     const name = dir + SETTINGS;
@@ -1231,6 +1240,19 @@ const SUP05_ROWS: [string, boolean, (string | Planted)?][] = [
           defaults: { run: { "working-directory": "tools" } },
           steps: [{ run: "pnpm gate" }],
         }),
+      }),
+    },
+  ],
+  [
+    "a workflow with defaults.run.working-directory: tools",
+    true,
+    {
+      ...manifestOf(),
+      [CANARY]: JSON.stringify({
+        on: ["push"],
+        permissions: {},
+        defaults: { run: { "working-directory": "tools" } },
+        jobs: { a: job({ steps: [{ run: "pnpm gate" }] }) },
       }),
     },
   ],
