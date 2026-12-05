@@ -381,6 +381,27 @@ test("ci.yml: the browser job runs each engine on Linux, each uploading its resu
   );
   assert.deepEqual(names, ["browser-results-${{ matrix.engine }}"]);
 });
+// Two statements the fixture's passing steps prove (SUP-04: dependencies, REL-01: supply), one the package step proves
+// (PKG-01, which does not run) and one no step proves
+const GATE_SPEC = ["SUP-04", "REL-01", "PKG-01", "TST-01"]
+  .map((id) => `**${id}** It MUST hold.\n\n- Reason: r.\n- Layer: l.\n`)
+  .join("\n");
+const gateRepo = () => repo((root) => put(root, "spec/a.md", GATE_SPEC));
+test("trace: a statement no marker names is tested by a gate step when its step passed earlier in the same run", () => {
+  const out = expect("dependencies supply trace", gateRepo(), 0);
+  assert.match(out, /^PASS dependencies:/m);
+  assert.match(out, /^PASS supply:/m);
+  assert.match(out, /^ {2}not yet tested \(2\):\n {4}PKG-01\n {4}TST-01$/m);
+  assert.match(
+    out,
+    /^PASS trace: .*; 0 of 4 statements tested by a marked test, 2 by a gate step \(dependencies, supply\)$/m,
+  );
+});
+test("trace: run alone, it counts no gate step and lists the statements the steps prove", () => {
+  const out = expect("trace", gateRepo(), 0);
+  assert.match(out, /^ {2}not yet tested \(4\):/m);
+  assert.doesNotMatch(out, /gate step/);
+});
 test("all: test, trace and diff-coverage share one vitest run", () => {
   // A wrapper around the real vitest that counts its runs
   const calls = join(tempDir(), "calls");

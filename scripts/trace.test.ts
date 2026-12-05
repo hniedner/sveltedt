@@ -5,6 +5,7 @@ import { execFileSync, spawnSync } from "node:child_process";
 import {
   existsSync,
   mkdirSync,
+  readdirSync,
   mkdtempSync,
   readFileSync,
   rmSync,
@@ -16,7 +17,14 @@ import { dirname, join } from "node:path";
 import { after, test } from "node:test";
 import { fileURLToPath } from "node:url";
 import { baseCommit, GATE_VARS, isResult } from "./gate-step.ts";
-import { judgeResults, parseSpec, readMarkers, traceSources } from "./trace.ts";
+import {
+  gateProven,
+  judgeResults,
+  parseSpec,
+  PROVES,
+  readMarkers,
+  traceSources,
+} from "./trace.ts";
 
 /** One spec file with a statement; each part can be replaced to plant a change. */
 function spec({
@@ -227,6 +235,45 @@ test("trace: { skip: false } and an ordinary test carry no modifier", () => {
   assert.deepEqual(m.modifiers, []);
 });
 
+// The scripts whose run each step of PROVES is; an id it names must be checked there (dependencies is check-repo's own)
+const STEP_SCRIPTS: Record<string, string[]> = {
+  dependencies: ["check-repo.ts"],
+  supply: ["check-supply.ts", "check-release.ts"],
+  stylesheet: ["check-stylesheet.ts"],
+  package: ["check-package.ts"],
+  consumer: ["check-consumer.ts"],
+};
+test("trace: each id a step proves is a statement of the real spec and is named in that step's script", () => {
+  const root = join(dirname(fileURLToPath(import.meta.url)), "..");
+  const held = new Set(
+    readdirSync(join(root, "spec"))
+      .filter((f) => f.endsWith(".md"))
+      .flatMap(
+        (f) =>
+          parseSpec(f, readFileSync(join(root, "spec", f), "utf8")).statements,
+      )
+      .map((s) => s.id),
+  );
+  const wrong = Object.entries(PROVES).flatMap(([step, ids]) => {
+    const source = (STEP_SCRIPTS[step] ?? [])
+      .map((f) => readFileSync(join(root, "scripts", f), "utf8"))
+      .join("\n");
+    return ids.flatMap((id) => [
+      ...(held.has(id) ? [] : [`${id}: no spec holds it`]),
+      ...(new RegExp(`\\b${id}\\b`).test(source)
+        ? []
+        : [`${id}: ${step}'s script does not name it`]),
+    ]);
+  });
+  assert.deepEqual(wrong, []);
+});
+test("trace: a statement two steps prove counts only when both passed", () => {
+  assert.equal(gateProven(new Set(["stylesheet"])).has("THEME-04"), false);
+  assert.deepEqual(
+    gateProven(new Set(["stylesheet", "package"])).get("THEME-04"),
+    ["stylesheet", "package"],
+  );
+});
 test("trace: test sources exclude canary fixtures, which are inputs and never counted", () => {
   const r = traceSources(
     new Set(["src/a.test.ts", "scripts/canaries/inline/canary.test.ts"]),
