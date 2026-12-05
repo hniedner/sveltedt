@@ -168,8 +168,11 @@ The data table. Its props are {@link DataTableProps}.
     // is given
     oncolumnstate?.(movedColumnState(columnState, orderIds, id, to));
   }
-  // The column whose grip holds a drag: one drag at a time, so a second pointer cannot start another (COL-14)
-  let dragged: string | null = null;
+  // The column whose grip holds a drag, one at a time, so a second pointer cannot start another (COL-14), and the
+  // column a release would place it at, for the marks (COL-39); with the drag's last point, from its press on, read
+  // again when the region scrolls under a still pointer
+  let drag = $state<{ id: string; over: string | null } | null>(null);
+  let last = { x: 0, y: 0 };
   // The column of the header cell or body cell at a point of the viewport, null for anything else: outside the table,
   // the caption, or the cell that spans the row when there are no rows. The elements at the point include the cell's
   // ancestors, so a cell of another table that a cell's snippet holds is passed over for the cell that holds it. They
@@ -188,24 +191,40 @@ The data table. Its props are {@link DataTableProps}.
       ? shownColumns[cell.cellIndex].id
       : null;
   }
-  // What the header cells' grips report: a press, a release at a point, and a drag ended with no drop (Escape, a
-  // cancelled pointer, the grip gone). A release over another column moves the dragged one to its place (COL-14)
+  // What the header cells' grips report: a press, a move and a release at a point, and a drag ended with no drop
+  // (Escape, a cancelled pointer, the grip gone). A release over another column moves the dragged one to its place
+  // (COL-14); a move marks that column, as the release would place it (COL-39)
   const grip = {
-    start(id: string): boolean {
-      if (dragged !== null) return false;
-      dragged = id;
+    start(id: string, x: number, y: number): boolean {
+      if (drag !== null) return false;
+      drag = { id, over: null };
+      last = { x, y };
       return true;
     },
+    move(x: number, y: number): void {
+      if (drag === null) return;
+      last = { x, y };
+      // Over the dragged column itself, its own mark shows and no landing mark (markOf)
+      drag.over = columnAt(x, y);
+    },
     drop(id: string, x: number, y: number): void {
-      dragged = null;
+      drag = null;
       const target = columnAt(x, y);
       if (target !== null && target !== id)
         moveColumn(id, orderIds.indexOf(target));
     },
     cancel(): void {
-      dragged = null;
+      drag = null;
     },
   };
+  // The mark of a header cell during a drag (COL-39): the dragged column's, and the landing edge of the column a release
+  // would place it at, its end when the column moves later, its start when earlier
+  function markOf(id: string): "dragged" | "start" | "end" | null {
+    if (drag === null) return null;
+    if (drag.id === id) return "dragged";
+    if (drag.over !== id) return null;
+    return orderIds.indexOf(id) > orderIds.indexOf(drag.id) ? "end" : "start";
+  }
   // The first `columnState` after a move announces it if it shows it, and only then (COL-12); its `order` is read too,
   // so a state the application changes in place counts as well. "Shows it" is the column at the position the move gave
   // it, which is all the words say, whatever the application did with the other columns
@@ -378,6 +397,7 @@ The data table. Its props are {@link DataTableProps}.
     <div
       bind:this={region}
       class="sdt-region"
+      onscroll={() => grip.move(last.x, last.y)}
       role="region"
       aria-label={regionLabel}
     >
@@ -404,6 +424,7 @@ The data table. Its props are {@link DataTableProps}.
                 onblur={() => (keyShift = null)}
                 onpress={(event: MouseEvent) => press(column, event)}
                 grip={oncolumnstate ? grip : undefined}
+                mark={markOf(column.id)}
                 applied={filters?.[column.id]}
                 {searchDelay}
                 {searchOnEnter}

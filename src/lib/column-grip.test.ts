@@ -1,5 +1,5 @@
 import { render } from "@testing-library/svelte";
-import { tick } from "svelte";
+import { flushSync, tick } from "svelte";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { watchAdditions } from "../../test/watch-additions.ts";
 import DataTable from "./DataTable.svelte";
@@ -412,5 +412,214 @@ describe("a drag that ends with no drop (COL-16, COL-17)", () => {
     code.grip.dispatchEvent(pointer("pointerup", { pointerId: 6 }));
     expect(again).toHaveBeenCalledOnce();
     expect(table.oncolumnstate).not.toHaveBeenCalled();
+  });
+});
+
+// The marks of a drag (COL-39): the classes on header cells that the real browser sees drawn (columns-marks.spec.ts);
+// here the table's bookkeeping of them. Each header cell that holds a mark, by its label, with its marks.
+const SOURCE = "sdt-dragged";
+const END = "sdt-drop-end";
+const START = "sdt-drop-start";
+// The marks once Svelte has drawn the state the last event set: it flushes an event's updates in a microtask
+const marks = (table: Table) => {
+  flushSync();
+  const found: Record<string, string> = {};
+  for (const cell of table.container.querySelectorAll("th")) {
+    const held = [SOURCE, END, START].filter((name) =>
+      cell.classList.contains(name),
+    );
+    if (held.length > 0)
+      found[cell.getAttribute("aria-label")!] = held.join(" ");
+  }
+  return found;
+};
+const region = (table: Table) =>
+  table.container.querySelector<HTMLElement>('[role="region"]')!;
+
+describe("the marks of a drag (COL-39)", () => {
+  // A drag of the grip of `from`, pointer 1; a move of it over `cell`
+  function drag(table: Table, from: string) {
+    const held = gripOf(table, from);
+    stubPoint();
+    held.grip.dispatchEvent(pointer("pointerdown"));
+    return {
+      ...held,
+      move(cell: Element[] | Element, init: { pointerId?: number } = {}) {
+        if (Array.isArray(cell)) at = cell;
+        else over(cell);
+        held.grip.dispatchEvent(
+          pointer("pointermove", { clientX: 31, clientY: 17, ...init }),
+        );
+      },
+    };
+  }
+
+  it.each([
+    ["Name", "Date", "header", { Name: SOURCE, Date: END }],
+    ["Date", "Name", "header", { Date: SOURCE, Name: START }],
+    ["Name", "Date", "body", { Name: SOURCE, Date: END }],
+  ] as const)(
+    "%s's grip moved over %s's %s cell marks the dragged column, and the landing at its end edge when it moves later, its start edge when earlier",
+    (from, to, kind, expected) => {
+      const table = mount();
+      const held = drag(table, from);
+      held.move(kind === "body" ? bodyCell(table, to) : headerCell(table, to));
+      expect(marks(table)).toEqual(expected);
+      expect(table.oncolumnstate).not.toHaveBeenCalled();
+    },
+  );
+
+  it.each([
+    ["its own header cell", (t: Table) => [headerCell(t, "Name")]],
+    ["nothing", () => []],
+    [
+      "the table's caption",
+      (t: Table) => [t.container.querySelector("caption")!],
+    ],
+  ])(
+    "a move over %s after a move over Date takes the landing mark off and leaves the dragged one",
+    (_, cells) => {
+      const table = mount();
+      const held = drag(table, "Name");
+      held.move(headerCell(table, "Date"));
+      expect(marks(table)).toEqual({ Name: SOURCE, Date: END });
+      held.move(cells(table));
+      expect(marks(table)).toEqual({ Name: SOURCE });
+    },
+  );
+
+  it("a move of another pointer changes no mark", () => {
+    const table = mount();
+    const held = drag(table, "Name");
+    held.move(headerCell(table, "Date"));
+    held.move(headerCell(table, "Code"), { pointerId: 2 });
+    expect(marks(table)).toEqual({ Name: SOURCE, Date: END });
+  });
+
+  it("a move with no drag marks nothing", () => {
+    const table = mount();
+    const name = gripOf(table, "Name");
+    stubPoint();
+    over(headerCell(table, "Date"));
+    name.grip.dispatchEvent(pointer("pointermove"));
+    expect(marks(table)).toEqual({});
+  });
+
+  it("a scroll of the table's region reads the last point again, and moves the landing mark to the cell now there", () => {
+    const table = mount();
+    const held = drag(table, "Name");
+    held.move(headerCell(table, "Date"));
+    expect(marks(table)).toEqual({ Name: SOURCE, Date: END });
+    // The region scrolls under the still pointer: another cell is at the point now
+    over(headerCell(table, "Code"));
+    region(table).dispatchEvent(new Event("scroll"));
+    expect(elementsFromPoint).toHaveBeenLastCalledWith(31, 17);
+    expect(marks(table)).toEqual({ Name: SOURCE, Code: END });
+  });
+
+  it("a scroll of the window or the document moves nothing: the table holds no listener there (FOOT-02)", () => {
+    const table = mount();
+    const held = drag(table, "Name");
+    held.move(headerCell(table, "Date"));
+    over(headerCell(table, "Code"));
+    window.dispatchEvent(new Event("scroll"));
+    document.dispatchEvent(new Event("scroll", { bubbles: true }));
+    expect(marks(table)).toEqual({ Name: SOURCE, Date: END });
+  });
+
+  it("a scroll of the region with no drag marks nothing", () => {
+    const table = mount();
+    stubPoint();
+    over(headerCell(table, "Date"));
+    region(table).dispatchEvent(new Event("scroll"));
+    expect(marks(table)).toEqual({});
+  });
+
+  it.each([
+    [
+      "a release",
+      (h: ReturnType<typeof drag>) =>
+        h.grip.dispatchEvent(pointer("pointerup")),
+    ],
+    [
+      "pointercancel",
+      (h: ReturnType<typeof drag>) =>
+        h.grip.dispatchEvent(pointer("pointercancel")),
+    ],
+    [
+      "lostpointercapture",
+      (h: ReturnType<typeof drag>) =>
+        h.grip.dispatchEvent(pointer("lostpointercapture")),
+    ],
+    [
+      "Escape",
+      (h: ReturnType<typeof drag>) =>
+        h.grip.dispatchEvent(
+          new KeyboardEvent("keydown", { key: "Escape", bubbles: true }),
+        ),
+    ],
+  ])(
+    "%s clears both marks, and a move of the same pointer after it marks nothing",
+    (_, end) => {
+      const table = mount();
+      const held = drag(table, "Name");
+      held.move(headerCell(table, "Date"));
+      expect(marks(table)).toEqual({ Name: SOURCE, Date: END });
+      // The held grip shows the grabbing cursor through its class, and every end takes it off
+      expect(held.grip.classList.contains("sdt-grip-held")).toBe(true);
+      end(held);
+      expect(marks(table)).toEqual({});
+      expect(held.grip.classList.contains("sdt-grip-held")).toBe(false);
+      held.move(headerCell(table, "Date"));
+      expect(marks(table)).toEqual({});
+    },
+  );
+
+  it("a scroll of the region before the first move reads the press's point, not the last drag's", () => {
+    const table = mount();
+    const first = drag(table, "Name");
+    first.move(headerCell(table, "Date"));
+    first.grip.dispatchEvent(pointer("pointercancel"));
+    const next = gripOf(table, "Code");
+    next.grip.dispatchEvent(
+      pointer("pointerdown", { clientX: 47, clientY: 9 }),
+    );
+    // Under the press is Code's own header cell, which shows no landing mark
+    over(headerCell(table, "Code"));
+    region(table).dispatchEvent(new Event("scroll"));
+    expect(elementsFromPoint).toHaveBeenLastCalledWith(47, 9);
+    expect(marks(table)).toEqual({ Code: SOURCE });
+  });
+
+  it("a column hidden by the application during the drag clears both marks, Date's too", async () => {
+    const table = mount();
+    const held = drag(table, "Name");
+    held.move(headerCell(table, "Date"));
+    expect(marks(table)).toEqual({ Name: SOURCE, Date: END });
+    await table.rerender({ columnState: { hidden: ["name"] } });
+    expect(marks(table)).toEqual({});
+  });
+
+  it("oncolumnstate removed during the drag clears both marks, and a table given it again starts a drag with none", async () => {
+    const table = mount();
+    const held = drag(table, "Name");
+    held.move(headerCell(table, "Date"));
+    expect(marks(table)).toEqual({ Name: SOURCE, Date: END });
+    await table.rerender({ oncolumnstate: undefined });
+    expect(marks(table)).toEqual({});
+    await table.rerender({ oncolumnstate: vi.fn() });
+    expect(marks(table)).toEqual({});
+  });
+
+  it("the next drag after an end marks afresh: none of the earlier drag's marks stay", () => {
+    const table = mount();
+    const first = drag(table, "Name");
+    first.move(headerCell(table, "Date"));
+    first.grip.dispatchEvent(pointer("pointercancel"));
+    const next = gripOf(table, "Code");
+    next.grip.dispatchEvent(pointer("pointerdown", { pointerId: 4 }));
+    over(headerCell(table, "Date"));
+    next.grip.dispatchEvent(pointer("pointermove", { pointerId: 4 }));
+    expect(marks(table)).toEqual({ Code: SOURCE, Date: END });
   });
 });
