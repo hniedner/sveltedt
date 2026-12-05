@@ -73,6 +73,10 @@
   6.1's order of minors).
   Amended by the owner on 2026-12-04 at about 11:25 PST (his choice "WebKit on macOS (Recommended)"): PRD-E1's Safari
   proof is Playwright's WebKit on a macOS runner, since Playwright cannot drive real Safari (#181).
+  Amended by the owner on 2026-12-05 ("I agree with the changes", #448): PRD-A5 drives NVDA with Firefox, Chrome and
+  Edge in CI, and VoiceOver, which started in one spike job of three (#429), is not driven in CI; PRD-A8's proof is
+  Firefox, Chrome and Edge under a real Windows contrast theme in CI (#447), without the emulation fallback; section
+  4.3's forced-colours row and question 6 state the spike results (#428, #430).
   Order: PRD (approved) -> spec -> plan -> tests -> code. Order of work (owner): first perfect SvelteDT with its test
   site, only then move on; the first app starts on 1.0.
 - **Date:** 2026-11-17.
@@ -636,11 +640,14 @@ to `failed` is announced, a failure after a retry included.
 #### PRD-A5
 
 The release gate is Playwright with axe and accessibility-tree assertions in Chromium, Firefox and WebKit. Screen
-readers are driven in CI: NVDA with Firefox (#432), Chrome and Edge (#430) on a GitHub-hosted Windows runner, VoiceOver
-on a GitHub-hosted macOS runner (#429), by Guidepup, each against a written task script with expected key phrases, kept
-only if three runs agree. Where a reader route proves reliable it replaces the hand run; where not, the release
-statement says which reader runs are not yet done. NVDA with Firefox worked in one spike run of three jobs (#179,
-decision 009, MEASURED); whether it is reliable is decided by its CI job, #432. A person listens to the full task
+readers are driven in CI: NVDA with Firefox, Chrome and Edge on a GitHub-hosted Windows runner (#432; its plan decides
+whether Chrome and Edge run in the same job), by Guidepup, against a written task script with expected key phrases,
+kept only if three runs agree. Where a reader route proves reliable it replaces the hand run; where not, the release
+statement says which reader runs are not yet done. In one spike run of three jobs each, NVDA agreed word for word with
+no retry, with Firefox (#179, decision 009) and with Chrome and Edge (#430, decision 010), each after the one fix of
+the test its spike allowed (MEASURED); whether these routes are reliable is decided by their CI job. VoiceOver with
+WebKit on a GitHub-hosted macOS runner started in one job of three (#429, decision 011, MEASURED), so it is not driven
+in CI, and the release statement names its run as not yet done. A person listens to the full task
 script once before 1.0. Versions are recorded per release; records live in the repo. A blocker is a task that cannot be
 done or an AA failure.
 
@@ -667,9 +674,11 @@ Every drag has a single-pointer alternative and a keyboard way.
 In forced-colours mode, focus indicators, box states, sort marks, separators, the progress indicator and the Cancel and
 Try again buttons stay visible.
 
-Proof: Firefox under a real Windows contrast theme on the Windows runner in CI (#428); if the theme cannot be set
-there, Firefox under Playwright's forced-colours emulation in CI, and the statement says "emulated" (owner,
-2026-11-22: "Include the Firefox check").
+Proof: Firefox, Chrome and Edge under a real Windows contrast theme on a GitHub-hosted Windows runner in CI (#447)
+(owner, 2026-11-22: "Include the Firefox check"). The test projects set Playwright's `forcedColors`, `contrast` and
+`colorScheme` to `null`, and Playwright's Firefox turns `ui.use_standins_for_native_colors` off. In one spike run of
+three jobs set up this way, the theme was turned on and all three browsers rendered forced colours under it; with
+Playwright's defaults, Chrome did not see the theme and Firefox painted stand-in colours (#428, decision 012, MEASURED).
 
 - **Reason:** `box-shadow` is forced to none there (READ, MDN).
 - **Priority:** must
@@ -759,7 +768,7 @@ names MP as not yet done for that reader. Rule 4.0 applies to every row.
 | 3.3.2 Labels or instructions | Fields named; a refused text described (PRD-B6) | CT |
 | 4.1.2 Name, role, value | Every control | CT, AX, MP |
 | 4.1.3 Status messages | Loading, failure (again after a retry), count, column moves, still loading, stopped | CT, MP |
-| Forced colours (A8; not a WCAG criterion) | Indicators and states visible; stripes, hover and the sorted-column surface may vanish, carrying no information | Chromium: BT with Playwright's `forcedColors` emulation, which renders forced colours, in both variant views. Firefox: its emulation only flips the media query (READ by a review of an earlier draft), so the rendered proof is the A5 contrast-theme step, which runs on every route. WebKit: no rendered proof; macOS has no forced-colours setting (INFERRED), stated as a limit in PRD-D3. |
+| Forced colours (A8; not a WCAG criterion) | Indicators and states visible; stripes, hover and the sorted-column surface may vanish, carrying no information | Chromium: BT with Playwright's `forcedColors` emulation in Playwright's bundled headless Chromium, which paints forced colours (MEASURED, #441), in both variant views. Firefox, Chrome and Edge: the A8 job under a real Windows contrast theme (#447); Playwright's emulation does not paint forced colours in headed Chrome and Edge, and paints stand-in colours in Playwright's Firefox (decision 012, MEASURED). WebKit: no rendered proof; macOS has no forced-colours setting (INFERRED), stated as a limit in PRD-D3. |
 
 **Mechanisms that work under the strict policy.** Playwright has no zoom emulation (READ, Playwright emulation docs).
 *Zoom view:* 200 % zoom of a 1280 x 800 window is emulated as a 640 x 400 CSS px viewport at device scale factor 2;
@@ -1819,8 +1828,12 @@ statement "verified by automated checks in Chromium, Firefox and WebKit; screen-
    GitHub-hosted Windows runners (#179, #428, #430); JAWS (A13) stays should.
    RESULT (#179, MEASURED 2026-12-05 UTC, decision 009): Guidepup drove NVDA with Firefox on a GitHub-hosted Windows
    runner; three jobs on fresh runners, in one workflow run, agreed word for word with no retry. The NVDA version,
-   2026.3, is READ from Guidepup's install manifest. #432 builds the CI job and decides whether the route is reliable;
-   the contrast theme (#428), NVDA with Chrome and Edge (#430) and VoiceOver (#429) are decided in their own issues.
+   2026.3, is READ from Guidepup's install manifest. #432 builds the CI job and decides whether the route is reliable.
+   RESULT (#430, decision 010): NVDA with Chrome and Edge, the same way, three jobs agreeing with no retry, after the
+   one fix the spike allowed (the test sets the page title before entering the page).
+   RESULT (#428, decision 012): a real Windows contrast theme, turned on through the Windows API on the runner, was
+   rendered by Firefox, Chrome and Edge in all three jobs, with Playwright's media emulation off and its Firefox's
+   stand-in colours off; #447 builds its CI job.
 7. **Sticky layout: design D (document scrolls) or design R (region scrolls)?** ANSWERED (owner, 2026-11-17): D, the
    page scrolls. One scroller (touch, find-in-page and the screen reader behave as on any page), no focus stop that
    scrolls nothing, and it is how the earlier table that is being ported already works. R is not in 1.0; it is on the later
