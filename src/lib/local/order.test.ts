@@ -528,10 +528,10 @@ describe("LOCAL-45", () => {
   // A generous bound: a number reading quadratic in the text's length took seconds at this size (MEASURED 2026-12-05,
   // 2.3 s and more on a laptop); a linear one takes under a millisecond
   it("reads 80,000 digits and an x as no number within the bound", () => {
+    const start = performance.now();
     const query = build(rowsOf(["1".repeat(80_000) + "x", "2"]), {
       type: "number",
     });
-    const start = performance.now();
     const rows = query(sortBy("asc")).rows;
     expect(performance.now() - start).toBeLessThan(500);
     expect(ids(rows)).toEqual(ofIds("a b"));

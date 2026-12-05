@@ -436,6 +436,9 @@ is longer than one character; every character means itself. A text that leaves n
   | '!50"' | a, b, c, d, e, f, h |
   | '!r', '', '   ', '"', '""', '!' | all |
   | '“red apple"' (a curly quote that a straight one closes: it searches `“red apple`) | none |
+  | '"red" pear' | b |
+  | '"red apple" red', '"apple" "red"' | a |
+  | 'red pe\tar' (a tab splits no word) | none |
 
   Combining marks are removed from text already decomposed too: rows a, b holding `'Cafe\u0301 au lait'` (e and a
   combining accent) and 'Cafe': '"cafe au"' finds a, 'CAFÉ' finds a and b (DataTables keeps the marks of decomposed
@@ -882,7 +885,8 @@ source's and shows no pager until they arrive, MUST show the loading state, then
 **LOCAL-44** A search text and a text filter's text MUST be split into the words of LOCAL-20 in time linear in their
 length.
 - Examples: over one row holding 'x', the search and the text filter `“ ` (an opening curly quote and a space)
-  written 50,000 times, 100,000 characters, are each answered within 500 ms, with no row (each part is the word `“`).
+  written 50,000 times, 100,000 characters, are each answered within 500 ms, with no row (each part is the word `“`);
+  so is the search `"x" ` followed by that text (the phrase `x`, then the same words).
   The words of every LOCAL-20 example stay as they are.
 - Reason: on a server the client chooses the text (the guide's "On a server"), and the route caps its length; a split
   whose time grew with the square of the length would make that cap far weaker than it reads (a 100,000-character text

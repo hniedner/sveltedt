@@ -145,7 +145,9 @@ describe("LOCAL-04", () => {
     const run = createLocalQuery<Row>(options());
     const error = refusal(() => run(bad<DataTableQuery>(q)));
     expect(error.message).toContain(
-      named === "query" ? named : `The query's ${named} must be`,
+      named === "query"
+        ? "The query must be an object"
+        : `The query's ${named} must be`,
     );
   });
 

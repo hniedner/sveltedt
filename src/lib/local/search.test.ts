@@ -103,6 +103,10 @@ describe("LOCAL-20", () => {
     ['""', "all"],
     ["!", "all"],
     ['“red apple"', "none"],
+    ['"red" pear', "b"],
+    ['"red apple" red', "a"],
+    ['"apple" "red"', "a"],
+    ["red pe\tar", "none"],
   ];
   it.each(table)("text filter %j keeps %s", (filter, expected) => {
     expect(found(values, text(filter))).toEqual(answer(expected, 8));
@@ -530,14 +534,15 @@ const timed = (answer: () => unknown): number => {
 describe("LOCAL-44", () => {
   const long = "\u201C ".repeat(50_000);
   it.each([
-    ["search", search],
-    ["text filter", text],
+    ["search", search, long],
+    ["text filter", text, long],
+    ["search after a closed phrase", search, `"x" ${long}`],
   ])(
     "a %s of 50,000 opening curly quotes and spaces is answered within the bound, with no row",
-    (_kind, of) => {
+    (_kind, of, t) => {
       const run = build(rowsOf(["x"]));
       let rows: Row[] = [];
-      const ms = timed(() => (rows = run(of(long)).rows));
+      const ms = timed(() => (rows = run(of(t)).rows));
       expect(ids(rows)).toEqual([]);
       expect(ms).toBeLessThan(BOUND_MS);
     },
