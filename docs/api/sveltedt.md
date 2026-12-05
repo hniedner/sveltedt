@@ -111,6 +111,12 @@ The name of a badge's button, called with the badge's words.
 
 The label of the button that clears every applied filter.
 
+##### columns
+
+> `readonly` **columns**: `string`
+
+The label of the button that opens the column chooser, and the name of the chooser's dialog.
+
 ##### empty
 
 > `readonly` **empty**: `string`
@@ -498,6 +504,26 @@ Called with `{ id }`, the column id, when a filter's badge is cleared.
 > `optional` **onclearfilters?**: () => `void`
 
 Called with no argument on a press of "Clear column filters".
+
+###### Returns
+
+`void`
+
+##### oncolumnstate?
+
+> `optional` **oncolumnstate?**: (`next`) => `void`
+
+Called with the whole next column state on a press of a checkbox in the column chooser, which the button
+"Columns" opens; the button shows while this is given and no invalid-input alert shows. The next state is
+`columnState` with the pressed column's id added to `hidden` or every occurrence of it removed; its other keys,
+and ids that name no column, are passed on as given. A second press before `columnState` changes builds on
+`columnState` as given, not on the first press.
+
+###### Parameters
+
+###### next
+
+[`DataTableColumnState`](#datatablecolumnstate)
 
 ###### Returns
 
