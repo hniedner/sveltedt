@@ -1,0 +1,398 @@
+// The column order's drag grip (spec/table.md section 12, "Column order: the drag grip") against site/columns.html:
+// the grip in each header cell (COL-13), the drop that emits once (COL-14), a press anywhere else on the header
+// (COL-15), Escape and a cancelled pointer (COL-16, COL-17), the announcement (COL-18) and touch (COL-19). The page
+// applies every `oncolumnstate` unless `?still` is given and records each call; `?nostate` passes no `oncolumnstate`.
+import { expect, test, type Page } from "@playwright/test";
+import {
+  beginDrag,
+  calls,
+  centreOf,
+  columnsButton,
+  emitted,
+  gripOf,
+  headerOf,
+  set,
+  settled,
+} from "./columns-page.ts";
+import { settled as frames, tabKey, watchAdditions } from "./reads.ts";
+
+const LABELS = ["Name", "Code", "Date"] as const;
+// The status region of A11Y-14: outside the filter dialogs, which hold their own
+const status = (page: Page) => page.locator('[role="status"]:not([popover] *)');
+// A cell of Date, in the first body row (the default order shows Name, Code, Date)
+const dateCell = (page: Page) =>
+  page.getByRole("row").nth(1).getByRole("cell").nth(2);
+
+// Nothing but `oncolumnstate` was called, once, with `next`; a later frame brings no second call
+async function expectEmittedOnce(page: Page, next: object) {
+  await expect.poll(() => emitted(page)).toEqual([next]);
+  expect(await settled(page)).toEqual([next]);
+  const { onsort, onfilter, resets } = await calls(page);
+  expect({ onsort, onfilter, resets }).toEqual({
+    onsort: [],
+    onfilter: [],
+    resets: 0,
+  });
+}
+// A frame after the row's last step, so a call that comes late would be there too
+async function expectNoEmit(page: Page) {
+  expect(await settled(page)).toEqual([]);
+}
+// The page has its three headers, so a row that finds no grip fails on the grip and not on the page
+async function start(page: Page, query = "") {
+  await page.goto(`/columns.html${query}`);
+  await expect(
+    page.getByRole("columnheader"),
+    "could not check: the page has no three headers",
+  ).toHaveCount(3);
+}
+
+// @spec("COL-13")
+test.describe("COL-13, each column that is not sticky has one grip: 24 by 24, hidden from assistive technology, drawn", () => {
+  for (const label of LABELS)
+    test(`${label}: one grip, a box of at least 24 by 24 CSS px, aria-hidden`, async ({
+      page,
+    }) => {
+      await start(page);
+      const grip = gripOf(page, label);
+      await expect(grip).toHaveCount(1);
+      await expect(grip).toHaveAttribute("aria-hidden", "true");
+      await expect
+        .poll(async () => (await grip.boundingBox())?.width ?? 0)
+        .toBeGreaterThanOrEqual(24);
+      await expect
+        .poll(async () => (await grip.boundingBox())?.height ?? 0)
+        .toBeGreaterThanOrEqual(24);
+    });
+
+  test("Tab from the element before the table through the header row never lands on a grip", async ({
+    page,
+    browserName,
+  }) => {
+    await start(page);
+    await expect(
+      gripOf(page, "Name"),
+      "could not check: no grip to skip",
+    ).toHaveCount(1);
+    await columnsButton(page).focus();
+    await expect(columnsButton(page)).toBeFocused();
+    const landed: string[] = [];
+    // Until the last header control, Date's sort button; at most 12 stops
+    for (let stop = 0; stop < 12; stop += 1) {
+      await page.keyboard.press(tabKey(browserName));
+      landed.push(
+        await page.evaluate(() => {
+          const active = document.activeElement;
+          return active?.closest("[data-sdt-grip]")
+            ? "a grip"
+            : (active?.textContent?.trim() ?? "");
+        }),
+      );
+      if (landed.at(-1) === "Date") break;
+    }
+    expect(landed, "Tab never reached Date's sort button").toContain("Date");
+    expect(landed).not.toContain("a grip");
+  });
+
+  test("oncolumnstate not given: no header cell holds a grip", async ({
+    page,
+  }) => {
+    await start(page, "?nostate");
+    await expect(page.locator("[data-sdt-grip]")).toHaveCount(0);
+  });
+
+  // Chromium's forced-colours emulation, A11Y-11's stated limit: "drawn" is a screenshot of the box that differs from
+  // one of the same box with the element set to `visibility: hidden`
+  test.describe("forced colours", () => {
+    test.use({ forcedColors: "active" });
+    test("Chromium: Name's grip is drawn", async ({ page, browserName }) => {
+      test.skip(
+        browserName !== "chromium",
+        "forced-colours emulation is Chromium's only (A11Y-11)",
+      );
+      await start(page);
+      await expect(
+        page.evaluate(() => matchMedia("(forced-colors: active)").matches),
+        "could not check: forced colours is not on",
+      ).resolves.toBe(true);
+      const grip = gripOf(page, "Name");
+      await expect(grip).toHaveCount(1);
+      const clip = await grip.boundingBox();
+      if (clip === null)
+        throw new Error("could not check: the grip has no box");
+      // The mouse outside the component, animations off, as A11Y-11 says
+      await page.mouse.move(0, 0);
+      const shot = () => page.screenshot({ clip, animations: "disabled" });
+      const shown = await shot();
+      await grip.evaluate((el) => {
+        (el as HTMLElement).style.visibility = "hidden";
+      });
+      const hidden = await shot();
+      expect(shown.equals(hidden)).toBe(false);
+    });
+  });
+});
+
+// @spec("COL-14")
+test.describe("COL-14, a drop of a grip emits oncolumnstate once, on the release, with the column in its new place", () => {
+  const rows: {
+    title: string;
+    hidden?: string[];
+    from: (typeof LABELS)[number];
+    over: "header" | "cell";
+    to: (typeof LABELS)[number];
+    next: object;
+  }[] = [
+    {
+      title: "Name's grip to Date's header cell",
+      from: "Name",
+      over: "header",
+      to: "Date",
+      next: { hidden: [], order: ["code", "date", "name"] },
+    },
+    {
+      title: "Date's grip to Name's header cell",
+      from: "Date",
+      over: "header",
+      to: "Name",
+      next: { hidden: [], order: ["date", "name", "code"] },
+    },
+    {
+      title: "Name's grip to a body cell of Date",
+      from: "Name",
+      over: "cell",
+      to: "Date",
+      next: { hidden: [], order: ["code", "date", "name"] },
+    },
+    {
+      title: "Code hidden; Name's grip to Date's header cell",
+      hidden: ["code"],
+      from: "Name",
+      over: "header",
+      to: "Date",
+      next: { hidden: ["code"], order: ["code", "date", "name"] },
+    },
+  ];
+  for (const row of rows)
+    test(row.title, async ({ page }) => {
+      await start(page);
+      if (row.hidden) {
+        await set(page, { columnState: { hidden: row.hidden } });
+        await expect(page.getByRole("columnheader")).toHaveCount(2);
+      }
+      const drag = await beginDrag(page, gripOf(page, row.from));
+      await drag.moveTo(
+        await centreOf(
+          row.over === "cell" ? dateCell(page) : headerOf(page, row.to),
+        ),
+      );
+      // No callback before the release, read just before it
+      expect((await calls(page)).oncolumnstate).toEqual([]);
+      await drag.release();
+      await expectEmittedOnce(page, row.next);
+    });
+
+  test("Name's grip, released over Name's own header cell: no call", async ({
+    page,
+  }) => {
+    await start(page);
+    const drag = await beginDrag(page, gripOf(page, "Name"));
+    // Out over Date and back, so the path is 40 px or more whatever the grip's place in the cell
+    await drag.moveTo(await centreOf(headerOf(page, "Date")));
+    await drag.moveTo(await centreOf(headerOf(page, "Name")));
+    await drag.release();
+    await expectNoEmit(page);
+  });
+
+  test("Name's grip released below the table, then the mouse moves over Date's header cell and clicks there: no oncolumnstate call", async ({
+    page,
+  }) => {
+    await start(page);
+    const table = await page.getByRole("table").boundingBox();
+    if (table === null)
+      throw new Error("could not check: the table has no box");
+    const drag = await beginDrag(page, gripOf(page, "Name"));
+    await drag.moveTo({
+      x: table.x + table.width / 2,
+      y: table.y + table.height + 40,
+    });
+    await drag.release();
+    const date = await centreOf(headerOf(page, "Date"));
+    await page.mouse.move(date.x, date.y, { steps: 5 });
+    await page.mouse.down();
+    await page.mouse.up();
+    await expectNoEmit(page);
+  });
+});
+
+// @spec("COL-15")
+test.describe("COL-15, a press on a header cell anywhere but its grip keeps its meaning and a drag from there does not reorder", () => {
+  test('press "Code": onsort([code asc]) once', async ({ page }) => {
+    await start(page);
+    await page.getByRole("button", { name: "Code", exact: true }).click();
+    await expect
+      .poll(async () => (await calls(page)).onsort)
+      .toEqual([[{ id: "code", direction: "asc" }]]);
+    await frames(page);
+    const { onsort, oncolumnstate, onfilter } = await calls(page);
+    expect({ onsort: onsort.length, oncolumnstate, onfilter }).toEqual({
+      onsort: 1,
+      oncolumnstate: [],
+      onfilter: [],
+    });
+  });
+
+  test("a press on Code, 40 px towards Date, released over Date's header cell: no oncolumnstate call", async ({
+    page,
+  }) => {
+    await start(page);
+    const code = await centreOf(headerOf(page, "Code"));
+    await page.mouse.move(code.x, code.y);
+    await page.mouse.down();
+    const date = await centreOf(headerOf(page, "Date"));
+    const steps = Math.max(5, Math.ceil(Math.abs(date.x - code.x) / 10));
+    await page.mouse.move(date.x, date.y, { steps });
+    await page.mouse.up();
+    await expectNoEmit(page);
+  });
+});
+
+// @spec("COL-16")
+test.describe("COL-16, Escape during a drag ends it and does not reach the application; an Escape with no drag does", () => {
+  test("press Name's grip, move over Date's header cell, Escape, release there: no call, no Escape counted", async ({
+    page,
+  }) => {
+    await start(page);
+    const drag = await beginDrag(page, gripOf(page, "Name"));
+    await drag.moveTo(await centreOf(headerOf(page, "Date")));
+    await page.keyboard.press("Escape");
+    await drag.release();
+    await expectNoEmit(page);
+    expect((await calls(page)).escapes).toBe(0);
+  });
+
+  test('Escape with focus on "Code", no drag: no call, one Escape counted', async ({
+    page,
+  }) => {
+    await start(page);
+    await page.getByRole("button", { name: "Code", exact: true }).focus();
+    await expect(
+      page.getByRole("button", { name: "Code", exact: true }),
+    ).toBeFocused();
+    await page.keyboard.press("Escape");
+    await expectNoEmit(page);
+    expect((await calls(page)).escapes).toBe(1);
+  });
+
+  test("a press on Name's grip released with no move leaves focus on it; Escape: no call, one Escape counted", async ({
+    page,
+  }) => {
+    await start(page);
+    const grip = await centreOf(gripOf(page, "Name"));
+    await page.mouse.move(grip.x, grip.y);
+    await page.mouse.down();
+    await page.mouse.up();
+    await expect(gripOf(page, "Name")).toBeFocused();
+    await page.keyboard.press("Escape");
+    await expectNoEmit(page);
+    expect((await calls(page)).escapes).toBe(1);
+  });
+});
+
+// @spec("COL-17")
+test("COL-17, a drag whose pointer is cancelled ends with no emit", async ({
+  page,
+}) => {
+  await start(page);
+  const grip = gripOf(page, "Name");
+  // The id of the pointer that presses, read from the press itself
+  await grip.evaluate((el) => {
+    el.addEventListener("pointerdown", (event) => {
+      (window as unknown as { __pid: number }).__pid = (
+        event as PointerEvent
+      ).pointerId;
+    });
+  });
+  const drag = await beginDrag(page, grip);
+  await drag.moveTo(await centreOf(headerOf(page, "Date")));
+  const pointerId = await page.evaluate(
+    () => (window as unknown as { __pid?: number }).__pid,
+  );
+  expect(pointerId, "could not check: no pointerdown was seen").toBeDefined();
+  await grip.evaluate((el, id) => {
+    el.dispatchEvent(
+      new PointerEvent("pointercancel", { pointerId: id, bubbles: true }),
+    );
+  }, pointerId);
+  await drag.release();
+  await expectNoEmit(page);
+});
+
+// @spec("COL-18")
+test("COL-18, a drop is announced once as a move: Name moved to position 3 of 3", async ({
+  page,
+}) => {
+  await start(page);
+  const region = status(page);
+  await expect(region, "could not check: no one status region").toHaveCount(1);
+  const seen = await watchAdditions(region, "Name moved to position 3 of 3");
+  const drag = await beginDrag(page, gripOf(page, "Name"));
+  await drag.moveTo(await centreOf(headerOf(page, "Date")));
+  await drag.release();
+  await expect(region).toContainText("Name moved to position 3 of 3");
+  await frames(page);
+  expect(await seen.added()).toBe(1);
+});
+
+// @spec("COL-19")
+test.describe("COL-19, the grip takes touch drags for itself and a touch drag emits as COL-14 says", () => {
+  for (const label of LABELS)
+    test(`${label}'s grip: computed touch-action is none`, async ({ page }) => {
+      await start(page);
+      await expect(gripOf(page, label)).toHaveCount(1);
+      expect(
+        await gripOf(page, label).evaluate(
+          (el) => getComputedStyle(el).touchAction,
+        ),
+      ).toBe("none");
+    });
+
+  // Trusted touch events through the Chrome DevTools Protocol; no test runner drives one in Firefox or WebKit (the
+  // statement's stated limit), where the pointer path is tested with the mouse (COL-14)
+  test("Chromium: a trusted touch drag of Name's grip to Date's header cell emits once", async ({
+    page,
+    context,
+    browserName,
+  }) => {
+    test.skip(
+      browserName !== "chromium",
+      "Input.dispatchTouchEvent is Chromium's only (COL-19's stated limit)",
+    );
+    await start(page);
+    const from = await centreOf(gripOf(page, "Name"));
+    const to = await centreOf(headerOf(page, "Date"));
+    const cdp = await context.newCDPSession(page);
+    const at = (x: number, y: number) => [{ x, y }];
+    await cdp.send("Input.dispatchTouchEvent", {
+      type: "touchStart",
+      touchPoints: at(from.x, from.y),
+    });
+    const steps = Math.max(1, Math.ceil(Math.abs(to.x - from.x) / 10));
+    for (let step = 1; step <= steps; step += 1)
+      await cdp.send("Input.dispatchTouchEvent", {
+        type: "touchMove",
+        touchPoints: at(
+          from.x + ((to.x - from.x) * step) / steps,
+          from.y + ((to.y - from.y) * step) / steps,
+        ),
+      });
+    await cdp.send("Input.dispatchTouchEvent", {
+      type: "touchEnd",
+      touchPoints: [],
+    });
+    await expectEmittedOnce(page, {
+      hidden: [],
+      order: ["code", "date", "name"],
+    });
+  });
+});

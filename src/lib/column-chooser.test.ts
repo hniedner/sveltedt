@@ -106,20 +106,21 @@ describe("columnOrder, the display order of the given ids (COL-09)", () => {
   });
 });
 
-describe("movedColumnState, the next state of a press on a move button (COL-08)", () => {
+describe("movedColumnState, the next state of a move: a press on a move button or a grip's drop (COL-08, COL-14)", () => {
   const shown = ["name", "code", "date"];
+  // `to` is the index of `order` the column takes: it is taken out and put in at that index
   it.each<
     [
       string,
       DataTableColumnState | null | undefined,
       string[],
       string,
-      -1 | 1,
+      number,
       unknown,
     ]
   >([
     [
-      "Name later",
+      "Name to index 1 (later)",
       { hidden: [] },
       shown,
       "name",
@@ -127,32 +128,49 @@ describe("movedColumnState, the next state of a press on a move button (COL-08)"
       { hidden: [], order: ["code", "name", "date"] },
     ],
     [
-      "Date earlier",
+      "Date to index 1 (earlier)",
       { hidden: [] },
       shown,
       "date",
-      -1,
-      { hidden: [], order: ["name", "date", "code"] },
-    ],
-    [
-      "Code earlier",
-      { hidden: [] },
-      shown,
-      "code",
-      -1,
-      { hidden: [], order: ["code", "name", "date"] },
-    ],
-    [
-      "Code later",
-      { hidden: [] },
-      shown,
-      "code",
       1,
       { hidden: [], order: ["name", "date", "code"] },
     ],
-    // The order is the one shown: ['gone', 'date'] shows Date, Name, Code, and "Move later Date" lists it whole
     [
-      "an order that names a gone column and Date",
+      "Code to index 0 (earlier)",
+      { hidden: [] },
+      shown,
+      "code",
+      0,
+      { hidden: [], order: ["code", "name", "date"] },
+    ],
+    [
+      "Code to index 2 (later)",
+      { hidden: [] },
+      shown,
+      "code",
+      2,
+      { hidden: [], order: ["name", "date", "code"] },
+    ],
+    // COL-14: the dragged column takes the place of the column it was released over
+    [
+      "Name to Date's place",
+      { hidden: [] },
+      shown,
+      "name",
+      2,
+      { hidden: [], order: ["code", "date", "name"] },
+    ],
+    [
+      "Date to Name's place",
+      { hidden: [] },
+      shown,
+      "date",
+      0,
+      { hidden: [], order: ["date", "name", "code"] },
+    ],
+    // The order is the one shown: ['gone', 'date'] shows Date, Name, Code, and Date goes to Name's place
+    [
+      "an order that names a gone column and Date, Date to index 1",
       { hidden: [], order: ["gone", "date"] },
       ["date", "name", "code"],
       "date",
@@ -177,15 +195,23 @@ describe("movedColumnState, the next state of a press on a move button (COL-08)"
     ],
     // Hidden columns move with the rest: they keep their place in the list
     [
-      "Code hidden, Name later",
+      "Code hidden, Name to Date's place",
       { hidden: ["code"] },
       shown,
       "name",
-      1,
-      { hidden: ["code"], order: ["code", "name", "date"] },
+      2,
+      { hidden: ["code"], order: ["code", "date", "name"] },
     ],
-  ])("%s", (_, state, order, id, step, expected) => {
-    expect(movedColumnState(state, Object.freeze(order), id, step)).toEqual(
+    [
+      "Code hidden, Date to Name's place",
+      { hidden: ["code"] },
+      shown,
+      "date",
+      0,
+      { hidden: ["code"], order: ["date", "name", "code"] },
+    ],
+  ])("%s", (_, state, order, id, to, expected) => {
+    expect(movedColumnState(state, Object.freeze(order), id, to)).toEqual(
       expected,
     );
   });
