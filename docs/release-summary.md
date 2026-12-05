@@ -15,6 +15,7 @@ Hidden columns, the column order and the column chooser, the first parts of the 
 - `hover`, on by default as `striped` is, gives the data row under the pointer the hover surface (the new token `--sdt-hover`), only where the device can hover, so a tap on a touch screen leaves no row marked; it wins over the stripe. `false` turns it off, and a value that is not a boolean shows the same alert as `striped`'s. With no token set, the body text keeps a contrast of at least 4.5 on the surface, the stripe and the hover surface, under a light or a dark `color-scheme`. A row or cell class's background replaces the hover surface too.
 - `cellBorders`, off by default as in DataTables, draws a 1px border in `--sdt-border` between the columns of the header and body cells, beside the row dividers and the header's rule, so each side two cells share has one; a value that is not a boolean shows the same alert as `striped`'s. Cell borders are not held to a contrast ratio.
 - A column state the table cannot show (not an object, `hidden` not a list, `order` not a list, `widths` not an object) shows the invalid-input alert and logs `columnStateInvalid`; "Reset table" stays there.
+- The package's registry page shows a one-line description, keywords and the author, where it showed the README's badges.
 
 ## Upgrade impact
 
