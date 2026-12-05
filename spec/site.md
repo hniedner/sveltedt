@@ -1053,12 +1053,14 @@ Tailwind class `bg-amber-100`) and the Amount cell of an item whose amount is 25
 - Traces: PRD-T8, PRD-S7.
 
 **LPAGE-07** The local page's column chooser MUST hide and show its columns, keeping the order of the rows.
-- Example: open `/local.html`, press "Name", then "Columns", then the box "Name", then Escape: the header row holds
-  two cells, Region and Amount; the text "Sort: Name (hidden column) ascending" shows before the table; and the first
-  body row reads "South", "225.00", Item 1's cells, first by name. Press "Columns" and the box "Name" again: the
-  header row holds Name, Region and Amount, and no text starts "Sort:".
+- Example: open `/local.html` and press "Name" twice: the first cells read Item 25 down to Item 16. Press
+  "Columns", the box "Name", then Escape: the chooser is closed; the header row holds two cells, Region and Amount;
+  the text "Sort: Name (hidden column) descending" comes before the table; and the body rows hold the Region and
+  Amount cells they held before, in the same order. Press "Columns", the box "Name" and Escape again: the header row
+  holds Name, Region and Amount, the first cells read Item 25 down to Item 16 again, and no text starts "Sort:".
+  - Break that turns it red: hiding Name drops the sort, so the rows return to the items' given order.
 - Reason: the owner's preview of the release that brought the column chooser (PRD-B10) opens a view of it
-  (PRD-S7); the page holds the column state, as an application does (PRD-B2).
+  (PRD-S7); the page holds the column state, as an application does.
 - Layer: real browser.
 - Traces: PRD-B10, PRD-S7.
 
@@ -1119,6 +1121,7 @@ Tailwind class `bg-amber-100`) and the Amount cell of an item whose amount is 25
 | LPAGE-04 | PRD-B21 |
 | LPAGE-05 | PRD-S1, PRD-W4 |
 | LPAGE-06 | PRD-T8, PRD-S7 |
+| LPAGE-07 | PRD-B10, PRD-S7 |
 
 ### PRD must -> statements
 
@@ -1128,7 +1131,7 @@ Tailwind class `bg-amber-100`) and the Amount cell of an item whose amount is 25
 | PRD-W4 | SRV-02, POL-01, POL-02, POL-03, POL-04, VIEW-04, FULL-06, API-05, CPAGE-03, LPAGE-05 | in part: SRV-02 binds every response, the JSON endpoint's included, but its examples show page paths only; API-05 proves the header on the route's responses |
 | PRD-W5 | SRV-01, SRV-03, SRV-04, LIST-01, LIST-02, LIST-03, LIST-04 | in part: sort by more than one column, both filter kinds, clear and reset, sizes up to 1000 (PRD-P6) and the fixed 48 px app bar come with later parts |
 | PRD-S1 | POL-01, POL-02, POL-04, VIEW-04, FULL-06, CPAGE-03, NEW-03, SWEEP-01, LPAGE-05 | in part: the client-rendered half, on every HTML page of the site's build; the server-rendered half comes with the consumer project (PRD-W8) |
-| PRD-S7 | NEW-01, NEW-02, NEW-03, PREV-01, PREV-02, SWEEP-01, LPAGE-06 | in part: the preview and its "New in this release" page; the workflow's statements are in `spec/release.md`, and the owner's acceptance is his step |
+| PRD-S7 | NEW-01, NEW-02, NEW-03, PREV-01, PREV-02, SWEEP-01, LPAGE-06, LPAGE-07 | in part: the preview and its "New in this release" page; the workflow's statements are in `spec/release.md`, and the owner's acceptance is his step |
 | PRD-W6 | FULL-01, FULL-02, FULL-03, FULL-04, FULL-05, FULL-06 | in part: the table that `spec/table.md` sections 16 and 18 run on; the page's answers to intents other than the sort and its loading and failed states come with the part that brings the JSON endpoint and the dataset; the rest of PRD-W6 comes later |
 | PRD-W7 | VIEW-01, VIEW-02, VIEW-03, VIEW-04, FULL-03 | in part: the token set, the density and the variants (`hover` on shows its surface once a later theming branch states it); `dir=rtl`, the spacing view, the planted slowdowns and two tables on one page come with the parts that need them |
 | PRD-T4 | VIEW-01 | in part: the site ships the set; its values and pairs are `spec/table.md`'s THEME-17, THEME-33 and THEME-34 |
@@ -1138,6 +1141,7 @@ Tailwind class `bg-amber-100`) and the Amount cell of an item whose amount is 25
 | PRD-B31 | PANEL-01, PANEL-02 | in part: the panels page shows an application's toggle and panel; the slot itself is spec/table.md's EXP-04 to EXP-06 |
 | PRD-B21 | LPAGE-01, LPAGE-02, LPAGE-03, LPAGE-04 | in part: the local page shows the wrapper sorting, searching, filtering and paging the site's items; the source's own statements are `spec/local.md`'s |
 | PRD-T8 | LPAGE-06 | in part: the local page shows one rule of each hook; the hooks' own statements are `spec/table.md`'s (section 17) |
+| PRD-B10 | LPAGE-07 | in part: the local page shows the chooser hiding and showing a column; the columns' own statements are `spec/table.md`'s (section 12) |
 | PRD-D4 | PANEL-01, PANEL-02 | in part: the README links the panels page's source; quoting the source waits for a check that holds a quote to its file |
 
 PRD musts of the site left to later parts: PRD-W2 (in part), PRD-W3, PRD-W6 and PRD-W7 (in part, see above), PRD-W8,
