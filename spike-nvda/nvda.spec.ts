@@ -33,7 +33,9 @@ async function keepLog(
 
 // Scope 5: the plain page's table ("Orders", columns Name, Column 02, Column 03; first row Beta), reached with NVDA's
 // table navigation. A bare "table" proves nothing (the region is labelled "Orders table", and NVDA says "no next
-// table"), so the role is NVDA's table phrase with its size. Soft, so one run reports every missing phrase.
+// table"), so the role is NVDA's table phrase with its size; Guidepup joins NVDA's speech parts with ", ". T stops on
+// the caption (run 1), so one Down arrow enters the first row before the row command. Soft, so one run reports every
+// missing phrase.
 test("NVDA reads the table", async ({ page, nvda, browser }, testInfo) => {
   try {
     await page.goto("/table-plain.html");
@@ -44,10 +46,13 @@ test("NVDA reads the table", async ({ page, nvda, browser }, testInfo) => {
     const onTable = await nvda.lastSpokenPhrase();
     expect
       .soft(onTable, "role and size")
-      .toMatch(/table with \d+ rows and \d+ columns/i);
+      .toMatch(/table, with \d+ rows and \d+ columns/i);
     expect.soft(onTable, "name").toContain("Orders");
-    expect.soft(onTable, "column header").toContain("Name");
-    expect.soft(onTable, "position").toMatch(/row 1\b/i);
+
+    await nvda.next();
+    const onHeader = await nvda.lastSpokenPhrase();
+    expect.soft(onHeader, "position").toMatch(/row 1\b/i);
+    expect.soft(onHeader, "column header").toContain("Name");
 
     await nvda.perform(NVDAKeyCodeCommands.moveToNextRow);
     const onRow = await nvda.lastSpokenPhrase();

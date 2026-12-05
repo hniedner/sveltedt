@@ -86,9 +86,11 @@ jobs:
         working-directory: spike-nvda
         timeout-minutes: 12
         run: pnpm exec playwright test --project firefox --grep "reads the table"
-      # Scope 7, only when Firefox can be driven; its own output folder, as Playwright empties the folder at start
+      # Scope 7, only when Firefox can be driven; its own output folder, as Playwright empties the folder at start.
+      # Optional: its outcome is reported on its own and does not decide the verdict, so it does not fail the job
       - name: Live count with NVDA and Firefox
         if: steps.firefox.outcome == 'success'
+        continue-on-error: true
         working-directory: spike-nvda
         timeout-minutes: 12
         run: pnpm exec playwright test --project firefox --grep "live count" --output test-results-live
