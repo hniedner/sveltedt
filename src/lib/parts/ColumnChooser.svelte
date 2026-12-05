@@ -12,12 +12,14 @@
     columnState: DataTableColumnState | null | undefined;
     // The ids of the hidden columns, as the table applies them (COL-25)
     hidden: readonly string[];
-    words: Pick<DataTableMessages, "columns">;
+    words: Pick<DataTableMessages, "columns" | "moveEarlier" | "moveLater">;
     oncolumnstate: (next: DataTableColumnState) => void;
   };
 
   const { columns, columnState, hidden, words, oncolumnstate }: Props =
     $props();
+  // A button's visible words and the label are one name: Svelte trims a bare space beside a tag, so it is a value
+  const SPACE = " ";
   // Ties the button to its dialog, unique per table on the page
   const dialogId = $props.id();
   // The button and its dialog, and how they open and close, as a filter dialog's (COL-27, COL-28)
@@ -71,15 +73,27 @@
 >
   {#if pop.open}
     {#each columns as column (column.id)}
-      <label class="sdt-option">
-        <input
-          type="checkbox"
-          checked={isShown(column.id)}
-          aria-disabled={locked(column.id) ? "true" : undefined}
-          onchange={(event) => press(event, column.id)}
-        />
-        {column.label}
-      </label>
+      <div class="sdt-option">
+        <label>
+          <input
+            type="checkbox"
+            checked={isShown(column.id)}
+            aria-disabled={locked(column.id) ? "true" : undefined}
+            onchange={(event) => press(event, column.id)}
+          />
+          {column.label}
+        </label>
+        <button class="sdt-button" type="button">
+          {words.moveEarlier}{SPACE}<span class="sdt-sr-only">
+            {column.label}
+          </span>
+        </button>
+        <button class="sdt-button" type="button">
+          {words.moveLater}{SPACE}<span class="sdt-sr-only">
+            {column.label}
+          </span>
+        </button>
+      </div>
     {/each}
   {/if}
 </div>
