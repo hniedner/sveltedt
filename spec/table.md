@@ -4231,8 +4231,8 @@ is at least 24 by 24 CSS px, not in the Tab order, hidden from assistive technol
   (COL-08), so the grip adds no stop and no name (PRD-B11 (b)). With no `oncolumnstate` there is nothing to emit, so a
   grip would do nothing (as the button "Columns", COL-24). A grip drawn by a background alone would vanish for users of
   high-contrast modes (PRD-A8).
-- Layer: real browser (Chromium, Firefox, WebKit; the rendered forced-colours check in the bundled Chromium only, A11Y-11's
-  stated limits, and headed branded Chrome and Edge, whose emulation leaves the paint unchanged, record 012).
+- Layer: real browser (Chromium, Firefox, WebKit). The rendered forced-colours check runs in the bundled Chromium only
+  (A11Y-11's stated limits); headed branded Chrome and Edge leave the paint unchanged under emulation (record 012).
 - Traces: PRD-B11, PRD-A1.
 
 **COL-14** A drag of a column's grip, released over another column that is neither `sticky` nor the box column (its
@@ -4342,6 +4342,52 @@ COL-14 says.
   scroll the page instead.
 - Layer: real browser (Chromium, Firefox, WebKit; the drag row in the bundled Chromium only, for the reason above).
 - Traces: PRD-B11.
+
+**COL-39** During a drag of a grip, the dragged column's header cell MUST carry the source mark, and the header cell of
+the column a release would place it at (COL-14) MUST carry the landing mark at the edge where it would land: its
+inline-end edge when the column moves later, its inline-start edge when it moves earlier. Every end of the drag MUST
+clear both marks.
+- Examples (the test runs every row; the marks are the classes `sdt-dragged`, `sdt-drop-end` and `sdt-drop-start` on a
+  header cell, internal: not among PRD-K3's public classes, so a later drag image can replace them without a break;
+  "drag" and the grips as in COL-14):
+
+  | During the drag, before any release | Marks |
+  |---|---|
+  | Name's grip over Date's header cell | Name's header cell `sdt-dragged`; Date's `sdt-drop-end`; no other mark; no callback yet |
+  | Date's grip over Name's header cell | Date's `sdt-dragged`; Name's `sdt-drop-start` |
+  | Name's grip over a body cell of Date | as over Date's header cell |
+  | Name's grip over Date's header cell, then back over its own | Name's `sdt-dragged`; no landing mark |
+  | Name's grip below the table | Name's `sdt-dragged`; no landing mark |
+  | `?many` (1000 columns, the region scrolls sideways), Name's grip over Extra 2's header cell, then the region scrolled by 400 px with the pointer still | the landing mark on the header cell now under the pointer, and not on Extra 2's |
+
+  | The drag ends by | Marks after it |
+  |---|---|
+  | a release over Date's header cell | none |
+  | a release below the table | none |
+  | Escape (COL-16) | none |
+  | a cancelled pointer (COL-17) | none |
+  | Name hidden by the application during the drag (COL-17) | none |
+
+  | Drawing, Name's grip over Date's header cell | Check |
+  |---|---|
+  | Date's landing mark | a line at least 2 CSS px wide along the cell's inline-end edge (its right edge, and its left edge under `dir="rtl"` on the page's `html` element), drawn by a border |
+  | `--sdt-control-border` set on the root element | the line's colour is the token's value |
+  | every header cell | its box equals its box before the drag, within 0.5 px |
+  | the bundled Chromium's forced-colours emulation | the line is drawn, as A11Y-11 defines it, on Date's header cell's box |
+  | Name's grip | its computed `cursor` is "grabbing" during the drag and "grab" after it |
+
+  Stated limits: the scroll row covers the table's region; a scroll of the page under a still pointer moves the mark
+  at the next pointer move, since the table holds no listener on the window (FOOT-02). The cursor row reads the grip's
+  computed value; the cursor a user sees over other cells while the grip holds the pointer is the engine's choice.
+- Reason: a drag that shows nothing until the application applies the order looks broken, and a touch user has no
+  cursor to see what moves (PRD-B11 (b)); the landing edge, not a box around the target, tells the user which side of
+  it the column goes, since COL-14 places it after a column it moves past and before one it moves back over. Grids
+  show the drag as it happens: AG Grid displays a drag image with the column's label while dragging ("this is what
+  the grid will display while dragging", ag-grid.com column moving, FETCHED 2026-12-05). A line drawn by a border
+  stays in forced colours, where a background or a shadow alone would vanish (PRD-A8), and it moves nothing, so the
+  pointer stays over what it points at.
+- Layer: real browser (Chromium, Firefox, WebKit; the forced-colours row in the bundled Chromium only, as COL-13).
+- Traces: PRD-B11, PRD-A8.
 
 ### Column width: separators and the chooser's buttons (milestone 5)
 
@@ -6040,6 +6086,7 @@ for the code below.
 | COL-17 | PRD-B11 |
 | COL-18 | PRD-A4, PRD-B11 |
 | COL-19 | PRD-B11 |
+| COL-39 | PRD-B11, PRD-A8 |
 | COL-21 | PRD-B12, PRD-A1 |
 | COL-22 | PRD-B12, PRD-B2, PRD-I3 |
 | COL-31 | PRD-B12, PRD-B19 |
@@ -6165,7 +6212,7 @@ state in their own statements.
 | PRD-B6 | FILT-01, FILT-27, FILT-28, FILT-13, FILT-14, FILT-03, FILT-15, FILT-16, FILT-05, FILT-29, FILT-37, FILT-02, FILT-34, FILT-69, FILT-11, FILT-12, FILT-06, FILT-19, FILT-07, FILT-20, FILT-21, FILT-63, FILT-35, FILT-36, FILT-32, FILT-41, FILT-42, FILT-43, FILT-44, FILT-48, FILT-49, FILT-57, FILT-58, FILT-59, FILT-60 | in full |
 | PRD-B7 | FILT-17, FILT-04, FILT-29, FILT-02, FILT-11, FILT-12, FILT-06, FILT-19, FILT-07, FILT-20, FILT-21, FILT-63, FILT-36, FILT-22, FILT-32, FILT-52, FILT-53, FILT-47, FILT-18, FILT-61, FILT-62 | in full for the columns so far |
 | PRD-B10 | COL-01, COL-24, COL-02, COL-05, COL-06, COL-03, COL-04, SORT-07, SORT-26, FILT-23, FILT-51, COL-25, COL-29, COL-26, COL-27, COL-28, SORT-27 | in full |
-| PRD-B11 | COL-09, COL-08, COL-10, COL-11, COL-12, COL-30, COL-38, COL-25, COL-13, COL-14, COL-15, COL-16, COL-17, COL-18, COL-19, COL-20, SEL-09, STK-07, CHILD-08 | in full |
+| PRD-B11 | COL-09, COL-08, COL-10, COL-11, COL-12, COL-30, COL-38, COL-25, COL-13, COL-14, COL-15, COL-16, COL-17, COL-18, COL-19, COL-39, COL-20, SEL-09, STK-07, CHILD-08 | in full |
 | PRD-B12 | COL-21, COL-22, COL-31, COL-32, COL-33, COL-34, COL-35, COL-36, COL-25, COL-37, SEL-12, CHILD-12 | in full |
 | PRD-A6 | COL-33, A11Y-39, THEME-22 | in full |
 | PRD-I3 | COL-22, I18N-02, I18N-03, THEME-30, STK-06 | in part: sticky columns at the inline start are the sticky group's |
@@ -6192,7 +6239,7 @@ state in their own statements.
 | PRD-A2 | A11Y-01, A11Y-13, A11Y-09, A11Y-12, A11Y-08, A11Y-02, A11Y-04, A11Y-03, SORT-06, SORT-08, A11Y-35, STK-09, SORT-28, FILT-56 | in full |
 | PRD-A3 | A11Y-12, A11Y-08, A11Y-10, FOOT-03, RND-14, SORT-11, PAGE-10, PAGE-05, PAGE-21, PAGE-06, PAGE-23, A11Y-17, A11Y-19, PAGE-33, STATE-25, A11Y-23, A11Y-24, A11Y-27, A11Y-28, A11Y-29, A11Y-30, A11Y-31, FILT-24, FILT-31, EXP-04, FILT-45, FILT-50, COL-29, COL-11, PAGE-40, CHILD-07, CHILD-13, CHILD-16, A11Y-37, A11Y-38, A11Y-48, I18N-03 | in part: focus and no-scroll after the intents of later groups, and the place of the sort buttons and "Reset table" in the Tab order, arrive as the later groups' own statements |
 | PRD-A4 | A11Y-05, A11Y-14, A11Y-15, A11Y-22, A11Y-20, A11Y-26, COL-12, COL-18, PAGE-39, CHILD-15 | in full |
-| PRD-A8 | A11Y-11, THEME-45 | in part: the contrast-theme step of the release (PRD-A5) is the rendered proof in Firefox; WebKit's limit is stated in PRD-D3 |
+| PRD-A8 | A11Y-11, THEME-45, COL-39 | in part: the contrast-theme step of the release (PRD-A5) is the rendered proof in Firefox; WebKit's limit is stated in PRD-D3 |
 | PRD-A10 | A11Y-16, SORT-18, PAGE-28, A11Y-46 | in part: the skip-link and dialog groups state their own controls in their own statements |
 | PRD-I1 | RND-06, SORT-17, PAGE-19, I18N-01, STATE-26, FILT-33, FILT-55, FILT-47, COL-23, COL-30, COL-36, PAGE-37, PAGE-38, SEL-11, CHILD-10, A11Y-47 | in part: later groups state their own words in their own statements |
 | PRD-A9 | A11Y-36, A11Y-46, A11Y-48 | in full |
