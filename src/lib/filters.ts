@@ -10,6 +10,23 @@ import type {
 
 type CategoricalFilter = Extract<DataTableFilter, { kind: "categorical" }>;
 
+// A categorical filter whose `options` is an empty list, as a page that loads its options from the server starts
+const noOptions = (filter: unknown): boolean => {
+  const { kind, options } = (filter ?? {}) as Record<string, unknown>;
+  return (
+    kind === "categorical" && Array.isArray(options) && options.length === 0
+  );
+};
+
+// A column's filter, or null when it has none: left out, null, or categorical with no options yet (FILT-32). Not
+// checked here: what is left may be a fault of FILT-32's table.
+export function filterOf<Filter>(column: {
+  readonly filter?: Filter | null;
+}): Filter | null {
+  const filter = column.filter ?? null;
+  return noOptions(filter) ? null : filter;
+}
+
 // The options a categorical filter offers: its given ones, then with `emptyOption` one more for no value, last, whose
 // value is '' (FILT-53)
 export function offered(
@@ -121,9 +138,9 @@ export function toggled(
 }
 
 // "Reset table" shows while `onreset` is given and a column is sortable or has a filter. The alert state keeps it for
-// a fault of SORT-15, FILT-32, COL-25 or THEME-31, where the columns have passed RND-05's checks (their own sort,
-// filter, class or alignment settings, or the column state, may be the fault): it is the application's way back from a
-// state the table cannot show (FILT-30).
+// a fault of SORT-15, FILT-32, COL-25, THEME-31 or THEME-61, where the columns have passed RND-05's checks (their own
+// sort, filter, class or alignment settings, the column state or a variant may be the fault): it is the application's
+// way back from a state the table cannot show (FILT-30).
 export function resetShown<Row>(
   fault: TableFault | null,
   columns: readonly DataTableColumn<Row>[],
@@ -133,6 +150,6 @@ export function resetShown<Row>(
   return (
     typeof onreset === "function" &&
     (fault === null || keepsReset.includes(fault)) &&
-    columns.some((column) => column.sortable || column.filter)
+    columns.some((column) => column.sortable || filterOf(column))
   );
 }

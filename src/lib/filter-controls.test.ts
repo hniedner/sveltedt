@@ -266,6 +266,17 @@ describe("FILT-30", () => {
     },
   );
 
+  // A variant fault (THEME-61) keeps it too; the alert is asserted, since a prop the table ignored would show the button
+  it("shows the button beside the alert of a variant fault", () => {
+    mount({
+      columns: [sortableCode],
+      onreset: vi.fn(),
+      striped: "yes" as unknown as boolean,
+    });
+    expect(screen.getByRole("alert")).toBeTruthy();
+    expect(resetButtons()).toHaveLength(1);
+  });
+
   it("shows no button while the alert is a fault of the columns, though onreset is given and a column is sortable", () => {
     mount({
       columns: [sortableCode, sortableCode],

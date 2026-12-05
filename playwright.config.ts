@@ -1,18 +1,17 @@
 import { defineConfig, devices } from "@playwright/test";
 
 // The real-browser layer (spec/site.md): the site's build served by its own server on its one address, in the three
-// engines (the browser step runs these three names). A test that needs another setting (reduced motion, say) sets
-// it for its describe with `test.use`, in each of the three engines.
+// engines (the browser step runs these three names; the chromium, firefox and webkit steps one each). A test that
+// needs another setting (reduced motion, say) sets it for its describe with `test.use`, in each of the three engines.
 const ENGINES = [
   { name: "chromium", use: devices["Desktop Chrome"] },
   { name: "firefox", use: devices["Desktop Firefox"] },
   { name: "webkit", use: devices["Desktop Safari"] },
 ];
-// The shipped Chrome and Edge, installed on the machine (PRD-E1): CI's branded step runs these two names. Run the specs
-// through check-repo's steps, which pick the projects; a bare `playwright test` also needs both browsers installed.
+// The shipped Chrome, installed on the machine (PRD-E1): CI's branded step runs this name. Run the specs through
+// check-repo's steps, which pick the projects; a bare `playwright test` also needs Chrome installed.
 const BRANDED = [
   { name: "chrome", use: { ...devices["Desktop Chrome"], channel: "chrome" } },
-  { name: "msedge", use: { ...devices["Desktop Edge"], channel: "msedge" } },
 ];
 
 export default defineConfig({

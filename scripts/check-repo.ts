@@ -1,6 +1,6 @@
 // check-repo: the gate's steps that need the product built or run, and `all`, which runs them in order.
 //   node scripts/check-repo.ts <step>... [--root <dir>]   the named steps in order, or `all` (the second half of `pnpm gate`)
-// `all` leaves out branded and webkit, which CI runs in jobs of their own.
+// `all` leaves out chromium, firefox, webkit and branded, which CI runs in jobs of their own.
 // The first half of `pnpm gate` is `pnpm run static` (Prettier, ESLint, tsc, svelte-check, jscpd, the gate's own tests),
 // plain tool calls in package.json. Exit codes (docs/engineering/gates.md, G1): 0 pass, 1 finding, 2 usage or crash,
 // 3 could not check. The files the steps read come from `git ls-files`.
@@ -291,7 +291,7 @@ function supply(root: string): Result {
     : r;
 }
 
-// PKG-01 to PKG-08: check-package.ts builds the package, packs it and reads the tarball. With nothing tracked under
+// PKG-01 to PKG-12: check-package.ts builds the package, packs it and reads the tarball. With nothing tracked under
 // src/lib there is nothing to build: not applicable.
 function pack(root: string, list: Set<string>): Result {
   if (![...list].some((f) => f.startsWith("src/lib/")))
@@ -416,12 +416,12 @@ const playwrightBin = (): string =>
 // cannot be checked
 const PORT_TAKEN = "is already used, make sure that nothing is running";
 const NO_BROWSER = "Executable doesn't exist at";
-// A branded channel (Chrome, Edge) not installed where Playwright looks for it
+// A branded channel (Chrome) not installed where Playwright looks for it
 const NO_CHANNEL = "Chromium distribution";
-// Every tracked spec must run in each project of its step: the three engines the method names (browser); the shipped
-// Chrome and Edge of CI's Linux runner (branded) and WebKit alone on its macOS runner (webkit), both PRD-E1
+// Every tracked spec must run in each project of its step: the three engines the method names (browser), or one of
+// them (chromium, firefox, webkit: CI runs each in a job of its own, webkit also on its macOS runner), and the shipped
+// Chrome of CI's Linux runner (branded, PRD-E1)
 const ENGINES = ["chromium", "firefox", "webkit"];
-const BRANDED = ["chrome", "msedge"];
 interface PwTest {
   projectName: string;
   status: string;
@@ -688,11 +688,12 @@ const CHECKS: Record<
   trace,
   "diff-coverage": diffCoverage,
   browser: browserIn(ENGINES),
-  branded: browserIn(BRANDED),
-  webkit: browserIn(["webkit"]),
+  ...Object.fromEntries(ENGINES.map((e) => [e, browserIn([e])])),
+  branded: browserIn(["chrome"]),
 };
-// Steps only CI runs, each in its own job: a maintainer's machine need not have Edge, and `browser` runs WebKit there
-const CI_ONLY = new Set(["branded", "webkit"]);
+// Steps only CI runs, each in its own job: `browser` runs the three engines on a maintainer's machine, which need not
+// have Chrome
+const CI_ONLY = new Set([...ENGINES, "branded"]);
 
 let verdict = ""; // the last verdict line printed, printed again after a failed run's litter
 function report(name: string, r: Result): number {

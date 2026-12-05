@@ -51,35 +51,19 @@ loads its rows from a route of its own, five to a page, with the global search a
 </script>
 
 <DataTable
-  rows={connection.table.rows}
+  {...connection.table}
   {columns}
   getRowId={({ row }) => row.id}
   caption="Orders"
   regionLabel="Orders"
-  status={connection.table.status}
-  busy={connection.table.busy}
-  search={connection.table.search}
-  onsearch={connection.table.onsearch}
-  filters={connection.table.filters}
-  onfilter={connection.table.onfilter}
-  onclearfilter={connection.table.onclearfilter}
-  onclearfilters={connection.table.onclearfilters}
-  onreset={connection.table.onreset}
-  oncancel={connection.table.oncancel}
-  onretry={connection.table.onretry}
 />
 {#if connection.pager}
-  <Pagination
-    offset={connection.pager.offset}
-    limit={connection.pager.limit}
-    total={connection.pager.total}
-    unfilteredTotal={connection.pager.unfilteredTotal}
-    onpage={connection.pager.onpage}
-    onsize={connection.pager.onsize}
-    label="Orders pages"
-  />
+  <Pagination {...connection.pager} label="Orders pages" />
 {/if}
 ```
+
+`{...connection.table}` passes the table every prop the helper holds for it, and `{...connection.pager}` the pager's.
+Write the spread first: a prop after it overrides the helper's value, and the spread overrides a prop before it.
 
 The route, `src/routes/connection/orders/+server.ts`, stands in for your backend:
 

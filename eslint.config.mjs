@@ -43,7 +43,8 @@ const noFiles =
   "use classes whose rules sit in the stylesheet of the package (src/lib/styles.css, its classes start with sdt-) or of the site (site/src/app.css), and an imported module for code";
 const sheetClasses =
   "use classes whose rules sit in the stylesheet of the package (src/lib/styles.css, its classes start with sdt-) or of the site (site/src/app.css)";
-// Markup a component may not use. PRD-G2(b): forms the mutation tool does not mutate. PRD-S1: a style attribute
+// Markup a component may not use. PRD-G2(b): forms the mutation tool does not mutate (the spread, which only the
+// library's components may not use, is below the list). PRD-S1: a style attribute
 // in any case on any element (the plugin's svelte/no-inline-styles, not enabled, checks only lowercase style on plain
 // HTML elements), the {style} shorthand and style, link or script elements. PRD-S1 and PRD-B19: no svelte:head.
 // PRD-T3: no <style> block. PRD-S2: no srcdoc, innerHTML or outerHTML attribute.
@@ -60,10 +61,6 @@ const markupBans = [
   [
     "SvelteStyleDirective",
     `style: directive (PRD-G2 b, PRD-S1): ${styleProps}`,
-  ],
-  [
-    "SvelteSpreadAttribute",
-    "spread attribute (PRD-G2 b): write each attribute out",
   ],
   ["SvelteAttachTag", `{@attach} (PRD-G2 b): ${element}`],
   [
@@ -103,6 +100,12 @@ const markupBans = [
     `innerHTML or outerHTML attribute (PRD-S2: a custom element sets it as a property): ${asText}`,
   ],
 ].map(([selector, message]) => ({ selector, message }));
+// PRD-G2(b) for the library alone: the mutation tool mutates only src/lib, so a site component may spread a helper's
+// prop set, as the consumer apps and the guides do (they are outside this config) (#467)
+const spreadBan = {
+  selector: "SvelteSpreadAttribute",
+  message: "spread attribute (PRD-G2 b): write each attribute out",
+};
 // The one ban the site's test files and the planting helper of the hydration tests may break (below)
 const DOMPARSER =
   "DOMParser (PRD-S2): to check markup, assert on the rendered DOM or its text in a site test; to show a value, set textContent";
@@ -209,8 +212,9 @@ const internal = (regex, message) => [
 ];
 
 export default [
-  // What the builds, the test run and Stryker write; and the consumer project's own code, linted in its own install
-  // (CON-09)
+  // What the builds, the test run and Stryker write; the consumer project's own code, linted in its own install
+  // (CON-09); and the Windows tests, whose own install exists only on a Windows runner (their types are checked in
+  // the Windows workflow)
   {
     ignores: [
       "site/dist/**",
@@ -226,6 +230,7 @@ export default [
       "consumer/plain/src/**",
       "consumer/bootstrap/build/**",
       "consumer/bootstrap/src/**",
+      "windows/**",
     ],
   },
   js.configs.recommended,
@@ -335,6 +340,7 @@ export default [
         "error",
         ...scriptBans,
         ...markupBans,
+        spreadBan,
         ...classBans,
       ],
     },

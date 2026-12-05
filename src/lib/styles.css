@@ -1,7 +1,8 @@
 /* SvelteDT's stylesheet: one file, no layer, no import (THEME-04). Every selector has one class at most (THEME-12), so
-   an application's own rule of a class and an element wins in any load order (THEME-11); the one exception is the row
-   rule, which has the specificity of one element (see it) and so wins over a framework's element rule only by coming
-   after it, the order PRD-D9 advises. Each rule names the real-browser statement whose test proves it (THEME-13). */
+   an application's own rule of a class and an element wins in any load order (THEME-11). The rows' box rule and the
+   body's surface, stripe and cell-surface rules have the specificity of one element (see them): an application's
+   class wins over them in any order, and they win over a framework's element rule only by coming after it, the
+   order PRD-D9 advises. Each rule names the real-browser statement whose test proves it (THEME-13). */
 
 /* The root lays out its children in lines (PRD-T17): every child takes a line of its own, but the search field, the
    table's buttons and the inline-level elements of the application's snippets share the line above the region, at its
@@ -116,6 +117,51 @@
 /* @spec("THEME-10") */
 :where(.sdt-row:not(:last-child)) > .sdt-cell {
   border-block-end: 1px solid
+    var(--sdt-border, color-mix(in srgb, CanvasText 15%, Canvas));
+}
+
+/* The body rows' surface and its text colour, set together on the row, never on the table, so dark text never lands
+   on a dark page (WCAG F24); a message row has it too. The cell takes its row's surface, so it is opaque, and a
+   row class's background reaches the cells. Each rule here and the stripe's is one element, so the application's
+   row or cell class wins in any load order (THEME-11) */
+/* @spec("THEME-62") */
+:where(.sdt-table > tbody) > tr {
+  background-color: var(--sdt-surface, Canvas);
+  color: var(--sdt-text, CanvasText);
+}
+
+/* @spec("THEME-62") */
+:where(.sdt-table > tbody > tr) > td {
+  background-color: inherit;
+}
+
+/* Counted over the rows of the page: the body holds data rows or one message row, never both (PRD-T6) */
+/* @spec("THEME-62") */
+:where(.sdt-striped > tbody) > tr:where(.sdt-row:nth-child(odd)) {
+  background-color: var(
+    --sdt-stripe,
+    color-mix(in srgb, CanvasText 4%, Canvas)
+  );
+}
+
+/* After the stripe, which it ties with, so it wins on a striped row (THEME-64); only where the pointer can hover, as
+   a tap would leave it on the tapped row */
+@media (hover: hover) {
+  /* @spec("THEME-63") */
+  :where(.sdt-hover > tbody) > tr:where(.sdt-row:hover) {
+    background-color: var(
+      --sdt-hover,
+      color-mix(in srgb, CanvasText 8%, Canvas)
+    );
+  }
+}
+
+/* The edges between columns (THEME-36); those between rows are the divider and the header's rule. After the cell
+   reset, which it ties with; the rows are the table's own children, as the reset reaches them */
+/* @spec("THEME-36") */
+:where(.sdt-cell-borders > :where(thead, tbody) > tr)
+  > :where(.sdt-th, .sdt-cell):not(:last-child) {
+  border-inline-end: 1px solid
     var(--sdt-border, color-mix(in srgb, CanvasText 15%, Canvas));
 }
 
