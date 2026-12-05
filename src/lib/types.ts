@@ -180,6 +180,8 @@ export interface DataTableMessages {
   readonly clearFilters: string;
   /** The label of the button that asks the application to restore the order and the filters (`onreset`). */
   readonly reset: string;
+  /** The label of the button that opens the column chooser, and the name of the chooser's dialog. */
+  readonly columns: string;
   /** The visible label and the name of the global search field. */
   readonly searchLabel: string;
   /** The hint under the search field and a text filter's field while `searchOnEnter` is set. */
@@ -322,6 +324,14 @@ export interface DataTableProps<Row> {
    * state it is given and never changes it itself.
    */
   columnState?: DataTableColumnState | null;
+  /**
+   * Called with the whole next column state on a press of a checkbox in the column chooser, which the button
+   * "Columns" opens; the button shows while this is given and no invalid-input alert shows. The next state is
+   * `columnState` with the pressed column's id added to `hidden` or every occurrence of it removed; its other keys,
+   * and ids that name no column, are passed on as given. A second press before `columnState` changes builds on
+   * `columnState` as given, not on the first press.
+   */
+  oncolumnstate?: (next: DataTableColumnState) => void;
 }
 
 /**

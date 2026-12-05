@@ -29,6 +29,7 @@ export const defaultMessages: DataTableMessages = {
   hiddenColumn: (label) => `${label} (hidden column)`,
   clearFilters: "Clear column filters",
   reset: "Reset table",
+  columns: "Columns",
   searchLabel: "Search",
   pressEnter: "Press Enter to apply.",
   textHiddenCharacter:
