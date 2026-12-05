@@ -199,3 +199,53 @@ export const edgesShown = (
     edges,
   );
 };
+
+// Counts, in the real browser, how often `words` are put into `target`: a node added with them, or a text changed from
+// a value without them to one with them (A11Y-20's "added", as src/lib/slow-load.test.ts counts it in the simulated
+// DOM). Install it before the step. `added` takes the records still queued first, so the count is the whole step's;
+// a test proves the counter counts on that element with a row that must read at least 1. test/watch-additions.ts is its
+// twin for the simulated DOM, which cannot share this one (it runs inside the page): change the two together
+export async function watchAdditions(target: Locator, words: string) {
+  const key = `__added:${words}`;
+  await target.evaluate(
+    (region, { name, text }) => {
+      const state = { added: 0 };
+      const count = (records: MutationRecord[]) => {
+        for (const record of records) {
+          if (record.type === "childList") {
+            for (const node of record.addedNodes)
+              if (node.textContent?.includes(text)) state.added += 1;
+          } else if (
+            record.oldValue !== null &&
+            !record.oldValue.includes(text) &&
+            record.target.textContent?.includes(text)
+          ) {
+            state.added += 1;
+          }
+        }
+      };
+      const observer = new MutationObserver(count);
+      observer.observe(region, {
+        childList: true,
+        characterData: true,
+        characterDataOldValue: true,
+        subtree: true,
+      });
+      Object.assign(window, {
+        [name]: () => {
+          count(observer.takeRecords());
+          return state.added;
+        },
+      });
+    },
+    { name: key, text: words },
+  );
+  return {
+    added: (): Promise<number> =>
+      target.page().evaluate((name) => {
+        const read = (window as unknown as Record<string, () => number>)[name];
+        if (read === undefined) throw new Error("could not check: no watcher");
+        return read();
+      }, key),
+  };
+}

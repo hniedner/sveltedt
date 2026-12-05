@@ -4176,7 +4176,9 @@ all given columns, when the first `columnState` after the press shows that move,
   | `status 'loading'`, at 6000 ms press "Move later Name", the state follows | "Still loading" and "Name moved to position 2 of 3", each in its own element | 1 |
 
   The move words sit in their own element of the status region, beside the words of A11Y-20 and A11Y-26, and replace
-  only the move words before them.
+  only the move words before them. That element takes no room on screen: its box is no wider and no higher than 1 px
+  (as the caption's, A11Y-13), since the chooser's list shows the move and words left beside the table would describe
+  a move long past.
 - Reason: a screen-reader user hears the result of each move (PRD-A4: "each column move announced"); announcing
   before the state follows, or on a change the user did not make, would describe a move that did not happen.
 - Layer: real browser (Chromium, Firefox, WebKit).
@@ -4197,6 +4199,15 @@ all given columns, when the first `columnState` after the press shows that move,
 - Reason: consumers translate and reword without forking the component (PRD-I1, PRD-I2).
 - Layer: real browser (Chromium, Firefox, WebKit).
 - Traces: PRD-I1, PRD-I2, PRD-B11.
+
+**COL-38** The badges MUST follow the order of COL-09, the badges of hidden columns last (FILT-23).
+- Example: Name and Date with text filters, Name's text "Beta" and Date's text "x1" apply, `columnState.order`
+  `['date', 'name', 'code']`: the badge of Date, then the badge of Name. With Date hidden too: the badge of Name, then
+  the badge of Date (hidden column).
+- Reason: the badges follow the column order the user sees (FILT-31); a badge row that disagrees with the header row
+  would be anomalous (PRD-B8, PRD-B11).
+- Layer: component.
+- Traces: PRD-B8, PRD-B11.
 
 ### Column order: the drag grip (milestone 5)
 
@@ -5997,6 +6008,7 @@ for the code below.
 | COL-11 | PRD-B11, PRD-A3 |
 | COL-12 | PRD-A4, PRD-B11 |
 | COL-30 | PRD-I1, PRD-I2, PRD-B11 |
+| COL-38 | PRD-B8, PRD-B11 |
 | COL-13 | PRD-B11, PRD-A1 |
 | COL-14 | PRD-B11, PRD-B2 |
 | COL-20 | PRD-B11 |
@@ -6130,7 +6142,7 @@ state in their own statements.
 | PRD-B6 | FILT-01, FILT-27, FILT-28, FILT-13, FILT-14, FILT-03, FILT-15, FILT-16, FILT-05, FILT-29, FILT-37, FILT-02, FILT-34, FILT-69, FILT-11, FILT-12, FILT-06, FILT-19, FILT-07, FILT-20, FILT-21, FILT-63, FILT-35, FILT-36, FILT-32, FILT-41, FILT-42, FILT-43, FILT-44, FILT-48, FILT-49, FILT-57, FILT-58, FILT-59, FILT-60 | in full |
 | PRD-B7 | FILT-17, FILT-04, FILT-29, FILT-02, FILT-11, FILT-12, FILT-06, FILT-19, FILT-07, FILT-20, FILT-21, FILT-63, FILT-36, FILT-22, FILT-32, FILT-52, FILT-53, FILT-47, FILT-18, FILT-61, FILT-62 | in full for the columns so far |
 | PRD-B10 | COL-01, COL-24, COL-02, COL-05, COL-06, COL-03, COL-04, SORT-07, SORT-26, FILT-23, FILT-51, COL-25, COL-29, COL-26, COL-27, COL-28, SORT-27 | in full |
-| PRD-B11 | COL-09, COL-08, COL-10, COL-11, COL-12, COL-30, COL-25, COL-13, COL-14, COL-15, COL-16, COL-17, COL-18, COL-19, COL-20, SEL-09, STK-07, CHILD-08 | in full |
+| PRD-B11 | COL-09, COL-08, COL-10, COL-11, COL-12, COL-30, COL-38, COL-25, COL-13, COL-14, COL-15, COL-16, COL-17, COL-18, COL-19, COL-20, SEL-09, STK-07, CHILD-08 | in full |
 | PRD-B12 | COL-21, COL-22, COL-31, COL-32, COL-33, COL-34, COL-35, COL-36, COL-25, COL-37, SEL-12, CHILD-12 | in full |
 | PRD-A6 | COL-33, A11Y-39, THEME-22 | in full |
 | PRD-I3 | COL-22, I18N-02, I18N-03, THEME-30, STK-06 | in part: sticky columns at the inline start are the sticky group's |
@@ -6141,7 +6153,7 @@ state in their own statements.
 | PRD-B27 | CHILD-01, CHILD-02, CHILD-03, CHILD-04, CHILD-05, CHILD-14, CHILD-15, CHILD-11, CHILD-06, CHILD-07, CHILD-13, CHILD-08, CHILD-12, CHILD-16, CHILD-09, CHILD-10 | in full |
 | PRD-B25 | FILT-40, FILT-41, FILT-42, FILT-48, FILT-43, FILT-44, FILT-49, FILT-57, FILT-58, FILT-45, FILT-46, FILT-32, FILT-55, FILT-54 | in full |
 | PRD-B29 | FILT-52, FILT-18, FILT-64, FILT-12, FILT-47 | in full |
-| PRD-B8 | RND-12, FILT-08, FILT-22, FILT-09, FILT-24, FILT-10, FILT-25, FILT-30, FILT-26, FILT-54, FILT-31, FILT-46, FILT-23, FILT-50, FILT-51 | in full |
+| PRD-B8 | RND-12, FILT-08, FILT-22, FILT-09, FILT-24, FILT-10, FILT-25, FILT-30, FILT-26, FILT-54, FILT-31, FILT-46, FILT-23, FILT-50, FILT-51, COL-38 | in full |
 | PRD-B9 | PAGE-41, and PAGE-01 to PAGE-27 except PAGE-19 and PAGE-20 | in full |
 | PRD-B26 | PAGE-37, PAGE-38, PAGE-39, PAGE-40, PAGE-16, PAGE-19, I18N-01 | in full |
 | PRD-B15 | STATE-01, STATE-02, STATE-03, STATE-04, STATE-06, STATE-07, STATE-08, A11Y-15, RND-13, A11Y-05, STATE-20, STATE-21, A11Y-21, STATE-28 | in full |

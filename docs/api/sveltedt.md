@@ -7,9 +7,9 @@ whose tokens and classes are in [the styling guide](https://github.com/hniedner/
 
 ### DataTableColumnState
 
-The application's column state, which it stores as the user's preference. A state that is not an object, or whose
-`hidden` is missing or not a list, shows the invalid-input alert. `order` (a list) and `widths` (an object) are
-checked when given but not yet applied. Other keys are kept: `oncolumnstate` passes them on unchanged.
+The application's column state, which it stores as the user's preference. A state that is not an object, whose
+`hidden` is missing or not a list, or whose `order` is given and not a list, shows the invalid-input alert. `widths`
+(an object) is checked when given but not yet applied. Other keys are kept: `oncolumnstate` passes them on unchanged.
 
 #### Properties
 
@@ -20,6 +20,14 @@ checked when given but not yet applied. Other keys are kept: `oncolumnstate` pas
 The ids of the hidden columns. An id that names no column hides nothing, and a list that names every column
 hides none, so a stored preference outlives a release that removed the one column a user kept. Hiding is a view
 preference, not access control: leave a column a user must not see out of `columns`.
+
+##### order?
+
+> `readonly` `optional` **order?**: readonly `string`[] \| `null`
+
+The display order, a list of column ids; null or absent: the given order. Columns it does not name follow in their
+given order; an id that names no column, and a column named again after its first place, change nothing, so a
+stored order outlives a release that adds or removes a column.
 
 ***
 
@@ -111,6 +119,23 @@ The name of a badge's button, called with the badge's words.
 > `readonly` **clearFilters**: `string`
 
 The label of the button that clears every applied filter.
+
+##### columnMoved
+
+> `readonly` **columnMoved**: (`move`) => `string`
+
+The words the status region adds once a move shows in `columnState`, called with the moved column's label, its
+new position (from 1) among all given columns, hidden ones included, as the chooser lists them, and their count.
+
+###### Parameters
+
+###### move
+
+`Readonly`\<\{ `count`: `number`; `label`: `string`; `position`: `number`; \}\>
+
+###### Returns
+
+`string`
 
 ##### columns
 
@@ -228,6 +253,18 @@ The one text of the alert for invalid input (props the table cannot show).
 > `readonly` **loading**: `string`
 
 The status message while the rows load.
+
+##### moveEarlier
+
+> `readonly` **moveEarlier**: `string`
+
+The visible words of a chooser entry's button that moves its column one place earlier; its name adds the label.
+
+##### moveLater
+
+> `readonly` **moveLater**: `string`
+
+The visible words of a chooser entry's button that moves its column one place later; its name adds the label.
 
 ##### noOptions
 
@@ -520,8 +557,11 @@ chooser gives `columnState` with that column's id added to `hidden`, or every oc
 the last shown column calls nothing. The other keys of `columnState`, and ids that name no column, are passed on
 as given, the same objects, not copies. The table shows the change only once `columnState` changes, and a second
 press before that builds on `columnState` as the table applies it, not on the first press: set `columnState` at
-once, before any saving that takes time. While `hidden` names every column, which hides none, a press builds on
-every column shown: only the ids that name no column are kept.
+once, before any saving that takes time. While `hidden` names every column, which hides none, a press on a box
+builds on every column shown: only the ids that name no column are kept. A press on an entry's "Move earlier" or
+"Move later" gives `columnState` with `order` listing every given column once, in the order shown after the
+move, and no other id; `hidden` and the other keys are passed on as given. "Move earlier" of the first entry and
+"Move later" of the last call nothing.
 
 ###### Parameters
 
