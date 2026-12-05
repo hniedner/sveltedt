@@ -66,6 +66,29 @@ describe("THEME-61", () => {
       expect(errors()).toEqual([]);
     },
   );
+  // THEME-55's order: every earlier group's fault is named first
+  it.each<
+    [string, Partial<DataTableProps<Item>>, DataTableColumn<Item>, string]
+  >([
+    [
+      "a column class 5",
+      {},
+      { ...name, class: 5 as unknown as string },
+      "SvelteDT: classInvalid: A class setting is not valid.",
+    ],
+    [
+      "a sort naming an unknown column",
+      { sort: [{ id: "zzz", direction: "asc" }], onsort: () => {} },
+      name,
+      "SvelteDT: sortColumnUnknown: The sort names an unknown column.",
+    ],
+  ])(
+    "%s and striped 'yes': the earlier fault is named",
+    (_row, props, column, line) => {
+      mount({ striped: "yes", ...props }, [column]);
+      expect(errors()).toEqual([line]);
+    },
+  );
   it("a column's align 'left' and striped 'yes': the alignment fault is named", () => {
     mount({ striped: "yes" }, [
       { ...name, align: "left" as unknown as "start" },

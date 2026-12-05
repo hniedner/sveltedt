@@ -14,7 +14,8 @@
   // value ("absent" leaves it out; "null" and "undefined" give those values), and a text filter on Code. The layout
   // statements add: ?snippets, a heading snippet with an h2 and an actions snippet with a button "Export", a link
   // "Help", a span "Hint", a label "Size" around a select and an input "Note" (THEME-60);
-  // ?wide, 12 columns whose labels are 30 characters long (THEME-59)
+  // ?wide, 12 columns whose labels are 30 characters long (THEME-59); ?mark, the class app-mark on r1's row and on
+  // r2's Name cell, through rowClass and cellClass (THEME-11)
   interface Item {
     id: string;
     name: string;
@@ -66,6 +67,11 @@
       ? "loading"
       : "ready";
   const getRowId = ({ row }: { row: Item }): string => row.id;
+  const mark = params.has("mark");
+  const rowClass = ({ row }: { row: Item }) =>
+    mark && row.id === "r1" ? "app-mark" : undefined;
+  const cellClass = ({ row, column }: { row: Item; column: { id: string } }) =>
+    mark && row.id === "r2" && column.id === "name" ? "app-mark" : undefined;
   const align = params.get("align");
   const GIVEN: Record<string, object> = {
     absent: {},
@@ -111,6 +117,8 @@
     onsearch={ifControls}
     onretry={status === "failed" ? nothing : undefined}
     oncancel={status === "loading" ? nothing : undefined}
+    {rowClass}
+    {cellClass}
   />
 {/snippet}
 

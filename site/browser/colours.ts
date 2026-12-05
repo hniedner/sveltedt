@@ -1,6 +1,9 @@
 // Colours as a page computes them, and WCAG 2's contrast of two, for the look and variant tests (THEME-59, THEME-62)
 import { expect, type Page } from "@playwright/test";
 
+// The stripe's fallback (THEME-62), with no token defined
+export const STRIPE = "color-mix(in srgb, CanvasText 4%, Canvas)";
+
 // A colour as the page computes it: the value of an element the test gives the colour through the CSSOM (the site's
 // CSP refuses a style attribute but allows the CSSOM), as THEME-52 computes a system colour
 export const computed = (page: Page, colour: string) =>

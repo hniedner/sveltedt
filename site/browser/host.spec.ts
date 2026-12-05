@@ -2,7 +2,7 @@
 // loaded first (spec/table.md sections 6 to 8).
 // Each host is its own page load: the package's stylesheet alone, or Bootstrap 5.3's compiled CSS first.
 import { expect, test, type Locator, type Page } from "@playwright/test";
-import { computed } from "./colours.ts";
+import { computed, STRIPE } from "./colours.ts";
 import { cellPadding, expectTheme10 } from "./theme-table.ts";
 
 // The package's stylesheet is served as the file the package ships, unbundled, beside the application's file
@@ -60,7 +60,7 @@ test.describe("THEME-10", () => {
 
 // THEME-11's application background (site/public/host-app.css) and the stripe's fallback (THEME-62)
 const APP_BACKGROUND = "rgb(255, 240, 200)";
-const STRIPE = "color-mix(in srgb, CanvasText 4%, Canvas)";
+const MARK = "rgb(200, 230, 255)";
 const cellBackgrounds = (page: Page, name: string): Promise<string[]> =>
   page
     .getByRole("region", { name })
@@ -103,6 +103,29 @@ test.describe("THEME-11", () => {
       ]);
     });
   }
+  test("an application rule of one class from rowClass and cellClass, loaded before the stylesheet, overrides the stripe and the surface", async ({
+    page,
+  }) => {
+    await page.goto("/host-none.html?mark");
+    await expect(page.getByRole("table", { name: "Orders" })).toBeAttached();
+    // The application's file goes in before the package's, through the DOM, which the policy allows for 'self'
+    await page.evaluate(async (href) => {
+      const link = document.createElement("link");
+      link.rel = "stylesheet";
+      link.href = href;
+      const loaded = new Promise((resolve) => (link.onload = resolve));
+      document.head.prepend(link);
+      await loaded;
+    }, APP_SHEET);
+    expect(await sheetsOf(page)).toEqual([APP_SHEET, PACKAGE_SHEET]);
+    // r1 (striped) marked by its row, r2's Name cell by its cell; r2's Id cell keeps the surface
+    expect(await cellBackgrounds(page, "Orders table")).toEqual([
+      MARK,
+      MARK,
+      await computed(page, "Canvas"),
+      MARK,
+    ]);
+  });
 });
 
 // The computed text-align of a column's header cell and its data cells in the table "Orders"

@@ -1724,8 +1724,10 @@ stylesheet's padding and the cell's surface.
   `padding-top`, `padding-right`, `padding-bottom` and `padding-left` compute to `4px`. A second table outside
   `.app`, `regionLabel` "Other table", on the same page keeps the stylesheet's padding. The same file's
   `.app td { background-color }` gives every body cell of the first table its colour, over the stripe (r1) and the
-  surface (r2), while the second table's cells keep the stripe and the surface (THEME-62). These are their own pages:
-  THEME-10's pages hold no application file. Not yet tested until then, as THEME-10.
+  surface (r2), while the second table's cells keep the stripe and the surface (THEME-62). A rule of one class that
+  `rowClass` gives r1 and `cellClass` gives r2's Name cell wins over the stripe and the surface even in a file loaded
+  before the package's stylesheet: those cells show its colour, and r2's other cell the surface. These are their own
+  pages: THEME-10's pages hold no application file. Not yet tested until then, as THEME-10.
 - Reason: an application restyles the table with an ordinary rule, without `!important` (PRD-T11 (b), PRD-D9); the
   stylesheet's one-class selectors (THEME-12) make that hold in this load order.
 - Layer: real browser (Chromium, Firefox, WebKit).
@@ -5797,7 +5799,8 @@ open, and a sticky cell of a striped row MUST show the stripe.
 - Traces: PRD-T6.
 
 **THEME-62** With `striped`, the first, third and every other odd data row MUST have the stripe surface on each of its
-body cells, counted from the first row of the page; a message row MUST keep the surface.
+body cells, counted from the first row of the page; a message row MUST keep the surface; and every body cell's text
+MUST be `--sdt-text`'s value, or with no token `CanvasText`, whatever the page's own text colour.
 - Examples (the test runs every row; the message rows in the no-token view, the others in the light view; each cell's
   computed background equals the value of `--sdt-surface` or `--sdt-stripe`, or with no token `Canvas` for the
   surface; the test first asserts that the surface and the stripe differ):

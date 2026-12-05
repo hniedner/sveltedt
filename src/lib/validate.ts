@@ -115,7 +115,7 @@ function columnStateFault(columnState: unknown): TableFault | null {
 }
 
 const ALIGNS: readonly unknown[] = ["start", "center", "end"];
-// A setting given as undefined or null counts as not given (section 17 of the spec)
+// A setting given as undefined or null counts as not given (sections 17 and 18 of the spec)
 const given = (value: unknown): boolean =>
   value !== undefined && value !== null;
 

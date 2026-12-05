@@ -3,8 +3,8 @@ import type { PagerFault } from "./pager.ts";
 
 // The codes of SORT-15, FILT-32, COL-25, THEME-31 and THEME-61. When one of these is the fault, the columns have passed
 // RND-05's checks (id, label, content); their own sort, filter, class or alignment settings, the column state or a
-// variant may be the fault. So the controls that read the columns (FILT-30) can still show. A new code of these groups goes in this array,
-// not in the union below.
+// variant may be the fault. So the controls that read the columns (FILT-30) can still show. A new code of these groups
+// goes in this array, not in the union below.
 export const KEEPS_RESET = [
   "sortableInvalid",
   "sortHandlerMissing",

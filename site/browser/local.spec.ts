@@ -166,7 +166,7 @@ for (const { label, presses, cells, rows, amounts } of MARKS) {
       await page.getByRole("button", { name: press, exact: true }).click();
     // The rows the presses show, before the one-shot read of their styles
     await expect(firstCells(page)).toHaveText(cells);
-    // The mark's colour, from an element given the class; the pointer off the rows, so no row shows the hover surface
+    // The mark's colour, from an element given the class
     const amber = await page.evaluate(() => {
       const element = document.createElement("div");
       element.className = "bg-amber-100";
@@ -175,7 +175,6 @@ for (const { label, presses, cells, rows, amounts } of MARKS) {
       element.remove();
       return colour;
     });
-    await page.mouse.move(0, 0);
     // Per body row: its item, its cells' backgrounds (a reader sees the cells, which cover the row) and font weights
     const read = await page
       .getByRole("table", { name: "Items" })

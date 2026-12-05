@@ -8,3 +8,8 @@
 th {
   font-weight: inherit;
 }
+
+/* THEME-11: an application rule of one class, given by rowClass and cellClass, over the stripe and the surface */
+.app-mark {
+  background-color: rgb(200, 230, 255);
+}

@@ -5,7 +5,7 @@ import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { expect, test, type Page } from "@playwright/test";
 import { exampleSets, TOKEN_SET } from "../../scripts/check-stylesheet.ts";
-import { computed } from "./colours.ts";
+import { computed, STRIPE } from "./colours.ts";
 
 const ROOT = join(import.meta.dirname, "..", "..");
 const sets = exampleSets(readFileSync(join(ROOT, TOKEN_SET), "utf8"));
@@ -32,6 +32,13 @@ const backgrounds = (page: Page) =>
       [...tr.cells].map((td) => getComputedStyle(td).backgroundColor),
     ),
   );
+// The distinct text colours of the body cells
+const texts = (page: Page) =>
+  bodyRows(page)
+    .locator("td")
+    .evaluateAll((tds) => [
+      ...new Set(tds.map((td) => getComputedStyle(td).color)),
+    ]);
 // Each row's one cell: the stripe on the odd rows (1st, 3rd, ...), the surface on the even ones
 const pattern = (
   count: number,
@@ -60,24 +67,34 @@ test.describe("THEME-62", () => {
       expect(await backgrounds(page)).toEqual(
         pattern(20, await light(page), on),
       );
+      // The rows' text is the set's, not the page's
+      const text = await computed(page, value("--sdt-text"));
+      expect(text).not.toBe(await computed(page, "CanvasText"));
+      expect(await texts(page)).toEqual([text]);
     });
   test("page 2 of 5 rows: the count starts on the page", async ({ page }) => {
     await open(page, "/");
     await page
       .getByRole("combobox", { name: "rows per page" })
       .selectOption("5");
-    await page.getByRole("button", { name: "Page 2" }).click();
     await expect(bodyRows(page)).toHaveCount(5);
+    const first = await bodyRows(page).first().textContent();
+    await page.getByRole("button", { name: "Page 2" }).click();
+    // Page 2 shows a pattern like page 1's: the read waits for its first row
+    await expect(bodyRows(page).first()).not.toHaveText(first ?? "");
     expect(await backgrounds(page)).toEqual(pattern(5, await light(page)));
   });
   for (const url of ["/table.html?rows=0", "/table.html?status=stopped"])
-    test(`${url}: the message row's cell shows the surface`, async ({
+    test(`${url}: the message row's cell shows the surface and the text colour`, async ({
       page,
     }) => {
       await open(page, url);
-      expect(await backgrounds(page)).toEqual([
-        [await computed(page, "Canvas")],
-      ]);
+      // The page's own text colour differs, so the cell's cannot be inherited from it
+      await page.evaluate(() => (document.body.style.color = "rgb(200, 0, 0)"));
+      const surface = await computed(page, "Canvas");
+      expect(await computed(page, STRIPE)).not.toBe(surface);
+      expect(await backgrounds(page)).toEqual([[surface]]);
+      expect(await texts(page)).toEqual([await computed(page, "CanvasText")]);
     });
 });
 
