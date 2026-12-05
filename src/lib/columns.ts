@@ -45,7 +45,6 @@ export function movedColumnState(
   to: number,
 ): DataTableColumnState {
   const next = order.filter((other) => other !== id);
-  // STUB (#441): still the old step arithmetic, so the target-index tests are red
-  next.splice(order.indexOf(id) + to, 0, id);
+  next.splice(to, 0, id);
   return { ...state, hidden: state?.hidden ?? [], order: next };
 }

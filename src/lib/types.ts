@@ -187,8 +187,9 @@ export interface DataTableMessages {
   /** The visible words of a chooser entry's button that moves its column one place later; its name adds the label. */
   readonly moveLater: string;
   /**
-   * The words the status region adds once a move shows in `columnState`, called with the moved column's label, its
-   * new position (from 1) among all given columns, hidden ones included, as the chooser lists them, and their count.
+   * The words the status region adds once a move, by the chooser or a grip, shows in `columnState`, called with the
+   * moved column's label, its new position (from 1) among all given columns, hidden ones included, as the chooser
+   * lists them, and their count.
    */
   readonly columnMoved: (
     move: Readonly<{ label: string; position: number; count: number }>,
@@ -337,7 +338,7 @@ export interface DataTableProps<Row> {
   columnState?: DataTableColumnState | null;
   /**
    * Called with the whole next column state when the user changes it; the button "Columns", which opens the column
-   * chooser, shows while this is given and no invalid-input alert shows. A press on a column's checkbox in the
+   * chooser, shows while this is given and no invalid-input alert shows, and so does a grip in each header cell. A press on a column's checkbox in the
    * chooser gives `columnState` with that column's id added to `hidden`, or every occurrence of it removed; the box of
    * the last shown column calls nothing. The other keys of `columnState`, and ids that name no column, are passed on
    * as given, the same objects, not copies. The table shows the change only once `columnState` changes, and a second
@@ -346,7 +347,10 @@ export interface DataTableProps<Row> {
    * builds on every column shown: only the ids that name no column are kept. A press on an entry's "Move earlier" or
    * "Move later" gives `columnState` with `order` listing every given column once, in the order shown after the
    * move, and no other id; `hidden` and the other keys are passed on as given. "Move earlier" of the first entry and
-   * "Move later" of the last call nothing.
+   * "Move later" of the last call nothing. A drag of a header cell's grip, by mouse, pen or touch, released over
+   * another column's header cell or one of its cells, gives the same with the dragged column in that column's place;
+   * a release anywhere else, Escape during the drag or a cancelled pointer calls nothing. The grip is no Tab stop and
+   * hidden from assistive technology: the chooser's buttons are the keyboard and screen-reader way.
    */
   oncolumnstate?: (next: DataTableColumnState) => void;
 }
