@@ -231,9 +231,10 @@ test.describe("THEME-51", () => {
         name: /^(Clear filter |Clear column filters$|Reset table$)/,
       });
       await expectEach(toolbar, button, 4);
+      // A filter button follows its column's label: its start margin is THEME-58's gap, 0.375em of 16 px
       await expectEach(
         page.getByRole("button", { name: /^Filter / }),
-        button,
+        { ...button, "margin-left": "6px" },
         2,
       );
       await expectEach(
