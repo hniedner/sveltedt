@@ -84,8 +84,15 @@ The data table. Its props are {@link DataTableProps}.
   const words = $derived(mergeMessages(defaultMessages, messages));
   // null is no order (SORT-15)
   const order = $derived(sort ?? []);
-  // The ids of the hidden columns and the columns shown, in their order (COL-01); read only while the input is valid
-  const hidden = $derived(columnState?.hidden ?? []);
+  // The ids of the hidden columns and the columns shown, in their order (COL-01); read only while the input is valid.
+  // A given list that names every column hides none, since a stored preference outlives a release that removed the one
+  // column a user kept: only its ids that name no column stay, passed on by the chooser as always (COL-25, COL-05)
+  const givenHidden = $derived(columnState?.hidden ?? []);
+  const hidden = $derived(
+    columns.every((column) => givenHidden.includes(column.id))
+      ? givenHidden.filter((id) => !columns.some((column) => column.id === id))
+      : givenHidden,
+  );
   const shownColumns = $derived(
     columns.filter((column) => !hidden.includes(column.id)),
   );

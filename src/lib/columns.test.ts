@@ -76,7 +76,27 @@ describe("COL-01", () => {
       ["Code"],
       ["B-2"],
     ],
-  ])("hidden %s shows exactly the other columns", (_, props, shown, cells) => {
+    // A given list naming every column hides none (COL-25), with an unknown id among them too; a list as long as the
+    // columns that names a column twice does not name every column
+    [
+      "['name', 'code', 'date']",
+      { columnState: { hidden: ["name", "code", "date"] } },
+      ["Name", "Code", "Date"],
+      ["Beta", "B-2", "2026-01-02"],
+    ],
+    [
+      "['date', 'gone', 'name', 'code']",
+      { columnState: { hidden: ["date", "gone", "name", "code"] } },
+      ["Name", "Code", "Date"],
+      ["Beta", "B-2", "2026-01-02"],
+    ],
+    [
+      "['code', 'code', 'name']",
+      { columnState: { hidden: ["code", "code", "name"] } },
+      ["Date"],
+      ["2026-01-02"],
+    ],
+  ])("hidden %s: the columns shown", (_, props, shown, cells) => {
     mount(props);
     expect(headers()).toEqual(shown);
     expect(cellsOf(0)).toEqual(cells);
@@ -106,7 +126,6 @@ describe("COL-25", () => {
     ["hidden a text", { hidden: "code" }],
     ["hidden an object", { hidden: {} }],
     ["hidden left out", {}],
-    ["hidden naming every given column", { hidden: ["date", "name", "code"] }],
     ["columnState a text", "x"],
     ["columnState a list", []],
     ["columnState a number", 5],
@@ -130,6 +149,11 @@ describe("COL-25", () => {
     ["columnState null", null],
     ["an unknown id", { hidden: ["gone"] }],
     ["a column named twice", { hidden: ["code", "code"] }],
+    ["hidden naming every given column", { hidden: ["date", "name", "code"] }],
+    [
+      "hidden naming every given column and an unknown id",
+      { hidden: ["date", "gone", "name", "code"] },
+    ],
     ["order null", { hidden: [], order: null }],
     ["widths null", { hidden: [], widths: null }],
     ["order and widths given", { hidden: [], order: [], widths: {} }],
@@ -137,6 +161,41 @@ describe("COL-25", () => {
     mount({ columnState: cast(columnState) });
     expect(screen.queryByRole("alert")).toBeNull();
     expect(screen.getByRole("table")).toBeTruthy();
+    expect(errors()).toEqual([]);
+  });
+
+  // A stored state that hides every column shows every column, so nothing marks one as hidden: no sort summary, no
+  // marked badge (SORT-08, FILT-23)
+  it("hidden naming every given column shows every column, none marked hidden", () => {
+    const { container } = mount({
+      ...filtered(),
+      filters: texts("Beta", "x1"),
+      sort: [{ id: "code", direction: "asc" }],
+      columnState: { hidden: ["name", "code", "date"] },
+    });
+    // The header cells; COL-01's row checks the labels. Code, the lead, is shown, so its header carries aria-sort
+    expect(screen.getAllByRole("columnheader")).toHaveLength(3);
+    expect(
+      screen
+        .getByRole("columnheader", { name: /^Code/ })
+        .getAttribute("aria-sort"),
+    ).toBe("ascending");
+    expect(badgeWords()).toEqual([
+      "Name: contains “Beta”",
+      "Code: contains “x1”",
+    ]);
+    expect(container.textContent).not.toContain("Sort:");
+    expect(errors()).toEqual([]);
+  });
+
+  it("a one-column table whose only column is named shows that column", () => {
+    mount({
+      columns: [column("name", "Name")],
+      columnState: { hidden: ["name"] },
+    });
+    expect(screen.queryByRole("alert")).toBeNull();
+    expect(headers()).toEqual(["Name"]);
+    expect(cellsOf(0)).toEqual(["Beta"]);
     expect(errors()).toEqual([]);
   });
 

@@ -96,28 +96,18 @@ const propFault = <Row>(
   sortFault(input.columns, input.sort, input.onsort) ??
   filterFault(input) ??
   searchFault(input) ??
-  columnStateFault(input.columns, input.columnState) ??
+  columnStateFault(input.columnState) ??
   classFault(input);
 
-// COL-25: the column state given and not an object, `hidden` not a list or naming every given column, `order` given
-// and not a list, `widths` given and not an object. Null is no state, no order and no widths; an id that names no
-// column, or one named twice, is no fault
-function columnStateFault<Row>(
-  columns: Parameters<typeof validateTable<Row>>[0]["columns"],
-  columnState: unknown,
-): TableFault | null {
+// COL-25: the column state given and not an object, `hidden` not a list, `order` given and not a list, `widths` given
+// and not an object: a wrong shape. Null is no state, no order and no widths; content that no longer fits the columns
+// (an id that names no column, one named twice, every column hidden) is no fault, the table normalises it
+function columnStateFault(columnState: unknown): TableFault | null {
   if (!given(columnState)) return null;
   const state = isObject(columnState) ? columnState : {};
   const { hidden, order, widths } = state;
   return firstFault<TableFault>([
     ["columnStateInvalid", () => !isObject(columnState) || !isList(hidden)],
-    [
-      "columnStateInvalid",
-      () =>
-        columns.every((column) =>
-          (hidden as readonly unknown[]).includes(column.id),
-        ),
-    ],
     ["columnStateInvalid", () => given(order) && !isList(order)],
     ["columnStateInvalid", () => given(widths) && !isObject(widths)],
   ]);

@@ -10,7 +10,7 @@
   type Props = {
     columns: readonly DataTableColumn<Row>[];
     columnState: DataTableColumnState | null | undefined;
-    // The ids of the hidden columns, as the table reads them from `columnState`
+    // The ids of the hidden columns, as the table applies them (COL-25)
     hidden: readonly string[];
     words: Pick<DataTableMessages, "columns">;
     oncolumnstate: (next: DataTableColumnState) => void;
@@ -36,7 +36,7 @@
     id: string,
   ) => {
     event.currentTarget.checked = isShown(id);
-    if (!locked(id)) oncolumnstate(nextColumnState(columnState, id));
+    if (!locked(id)) oncolumnstate(nextColumnState(columnState, hidden, id));
   };
 </script>
 
