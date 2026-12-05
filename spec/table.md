@@ -3863,6 +3863,7 @@ and Date (id `date`), in that order, all three sortable, with no filter unless t
   | none given | Name, Code, Date |
   | `['code']` | Name, Date |
   | `['name', 'date']` | Code |
+  | `['name', 'code', 'date']` | Name, Code, Date (a list naming every given column hides none, COL-25) |
 
 - Reason: the application owns the column choice and stores it as a preference (PRD-B10, PRD-B2).
 - Layer: component.
@@ -3951,8 +3952,11 @@ checked exactly while the column is shown.
   | `{ hidden: [] }` | "Code" | `{ hidden: ['code'] }` |
   | `{ hidden: ['code'] }` | "Code" | `{ hidden: [] }` |
   | `{ hidden: ['code'] }` | "Date" | `{ hidden: ['code', 'date'] }` |
+  | `{ hidden: ['name', 'code', 'date'] }` | "Code" | `{ hidden: ['code'] }` |
 
   Keys of `columnState` other than `hidden`, and ids in `hidden` that name no given column, are passed on as given.
+  While `hidden` names every given column the table hides none (COL-25), and the next state builds on that: no
+  hidden column, not the given list.
 - Reason: the application stores the whole state as it is and never merges partial changes (PRD-B2).
 - Layer: real browser (Chromium, Firefox, WebKit).
 - Traces: PRD-B10, PRD-B2.
@@ -4064,15 +4068,20 @@ the code the examples below list.
   | Invalid input | Code | Console text (development) |
   |---|---|---|
   | `columnState.hidden` is not a list | `columnStateInvalid` | "The column state is not valid." |
-  | `hidden` names every given column | `columnStateInvalid` | "The column state is not valid." |
   | `columnState` is given and is not an object | `columnStateInvalid` | "The column state is not valid." |
   | `columnState.order` is given and is not a list | `columnStateInvalid` | "The column state is not valid." |
   | `columnState.widths` is given and is not an object | `columnStateInvalid` | "The column state is not valid." |
 
   With several faults at once, the console line names the faults of RND-05, SORT-15 and FILT-32 first, in that order,
-  then this table's. An id in `hidden` that names no given column, or a column named twice, is no fault: it hides
-  nothing more, and a stored preference often outlives a release that removed a column.
-- Reason: a column state the table cannot show is a wrong table (PRD-B16).
+  then this table's. Content that no longer fits the given columns is no fault: an id in `hidden` that names no given
+  column, or a column named twice, hides nothing more, and a `hidden` that names every given column hides none, so
+  the table shows every column, writes no console line, and the chooser starts from no hidden column (COL-05).
+- Reason: a wrong shape (not an object, not a list) is the developer's error, and a column state the table cannot
+  read is a wrong table (PRD-B16). Content that no longer fits the given columns is normalised instead, because a
+  stored preference outlives a release: an unknown id, a duplicate, every column hidden (a release removed the one
+  column the user kept, and the alert would leave no way back, since "Columns" goes with it, COL-24), and by the same
+  rule an `order` or `widths` entry for a column that is gone, or an `order` that misses a given column. `hidden` is a
+  view preference, not access control: a column a user must not see is left out of `columns`.
 - Layer: component.
 - Traces: PRD-B16, PRD-B10, PRD-B11, PRD-B12.
 

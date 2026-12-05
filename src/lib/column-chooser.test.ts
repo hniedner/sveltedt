@@ -59,10 +59,9 @@ describe("nextColumnState, the next state of a press on a chooser box (COL-05)",
   // The chooser passes the list the table applies: none while the given one names every column (COL-25), so a press
   // builds on that, not on the given list
   it("builds on the applied list, not the given one", () => {
-    const order = ["date"];
     expect(
-      nextColumnState({ hidden: ["name", "code", "date"], order }, [], "code"),
-    ).toEqual({ hidden: ["code"], order });
+      nextColumnState({ hidden: ["name", "code", "date"] }, [], "code"),
+    ).toEqual({ hidden: ["code"] });
   });
 
   it("passes the other keys on as given and leaves the given state alone", () => {

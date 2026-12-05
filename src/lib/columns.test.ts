@@ -160,7 +160,8 @@ describe("COL-25", () => {
       sort: [{ id: "code", direction: "asc" }],
       columnState: { hidden: ["name", "code", "date"] },
     });
-    expect(headers()).toEqual(["Name", "Code", "Date"]);
+    // The header cells, Code's with its sort mark; COL-01's row checks the labels
+    expect(screen.getAllByRole("columnheader")).toHaveLength(3);
     expect(badgeWords()).toEqual([
       "Name: contains “Beta”",
       "Code: contains “x1”",

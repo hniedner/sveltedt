@@ -17,8 +17,9 @@ checked when given but not yet applied. Other keys are kept: `oncolumnstate` pas
 
 > `readonly` **hidden**: readonly `string`[]
 
-The ids of the hidden columns. An id that names no column hides nothing; at least one given column must stay
-shown.
+The ids of the hidden columns. An id that names no column hides nothing, and a list that names every column
+hides none, so a stored preference outlives a release that removed the one column a user kept. Hiding is a view
+preference, not access control: leave a column a user must not see out of `columns`.
 
 ***
 
@@ -519,7 +520,8 @@ chooser gives `columnState` with that column's id added to `hidden`, or every oc
 the last shown column calls nothing. The other keys of `columnState`, and ids that name no column, are passed on
 as given, the same objects, not copies. The table shows the change only once `columnState` changes, and a second
 press before that builds on `columnState` as given, not on the first press: set `columnState` at once, before
-any saving that takes time.
+any saving that takes time. While `hidden` names every column, which hides none, a press builds on no hidden
+column.
 
 ###### Parameters
 
