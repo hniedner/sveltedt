@@ -11,7 +11,8 @@
 // manifest) may not have install hooks of their own (`preinstall`, `postinstall`, `prepare`, ...), which pnpm runs on
 // every install whatever `allowBuilds` says. `pmOnFail`, `minimumReleaseAge`, `minimumReleaseAgeExclude` and
 // `overrides` are allowed and not judged here: none lets a script run. The files of `consumer/` and `windows/` are
-// SUP-10's, each folder's read when its manifest or settings are tracked. Stated limits: the user's and the runner's
+// SUP-10's, each folder's read when its manifest or settings are tracked. Every tracked manifest but the root's holds
+// no script at all, as SUP-05 reads the root's scripts only. Stated limits: the user's and the runner's
 // global pnpm settings are not read, nor settings by environment (SUP-05 reads those in the workflows), nor the `pnpm`
 // field of a manifest (pnpm 12 no longer reads it: its CHANGELOG, 12.x "Running scripts and commands"), nor a comment
 // that is a reason in form but not in content.
@@ -206,10 +207,43 @@ export function projectProblems(
     }
   for (const f of projects)
     found.push(
-      ...hookProblems(f === root ? m : record(files.get(f))).map(
-        (msg): [string, string] => [f, msg],
-      ),
+      ...(f === root && !dir
+        ? hookProblems(m)
+        : files.has(f)
+          ? [] // strayScripts reads every tracked manifest but the root's
+          : ["the manifest is missing"]
+      ).map((msg): [string, string] => [f, msg]),
     );
+  return found;
+}
+
+/** SUP-06 and SUP-10: every tracked manifest but the root's holds no script at all, as [id, file, message]. SUP-05
+ * reads the root's scripts only, and a `cd` or a `working-directory` into another manifest's folder would run its
+ * scripts unread; SUP-10 when the manifest is in a project of its own, SUP-06 otherwise. */
+export function strayScripts(
+  files: Map<string, string>,
+): [string, string, string][] {
+  const found: [string, string, string][] = [];
+  for (const [f, text] of files) {
+    if (f === "package.json" || !MANIFEST.test(f)) continue;
+    // pnpm reads more than JSON.parse does (a byte-order mark first), so a manifest the scan cannot read fails closed
+    const m = record(text);
+    const scripts = m?.scripts;
+    if (
+      m &&
+      (scripts === undefined ||
+        (isRecord(scripts) && !Object.keys(scripts).length))
+    )
+      continue;
+    const own = PROJECTS.some(([, dir]) => dir && f.startsWith(dir));
+    found.push([
+      own ? "SUP-10" : "SUP-06",
+      f,
+      m
+        ? "scripts, which a pnpm <script> in this folder would run unread"
+        : "the manifest cannot be read, and pnpm may run scripts in it",
+    ]);
+  }
   return found;
 }
 
@@ -362,6 +396,30 @@ export const SUP06: [string, boolean, Record<string, string>][] = [
     { "tools/pnpm-workspace.yaml": "allowBuilds: {}\nstrictDepBuilds: true\n" },
   ],
   ["a tracked package.yaml", true, { "tools/package.yaml": "name: x\n" }],
+  [
+    "a script gate in site/package.json, a package of the workspace",
+    true,
+    {
+      "site/package.json": JSON.stringify({ scripts: { gate: "pnpm add x" } }),
+    },
+  ],
+  [
+    "a script gate in a tracked tools/package.json, which cd tools && pnpm gate would run",
+    true,
+    {
+      "tools/package.json": JSON.stringify({
+        scripts: { gate: "pnpm add left-pad" },
+      }),
+    },
+  ],
+  [
+    "the same tools/package.json starting with a byte-order mark",
+    true,
+    {
+      "tools/package.json":
+        "\uFEFF" + JSON.stringify({ scripts: { gate: "pnpm add left-pad" } }),
+    },
+  ],
 ];
 /** A project in `dir` whose settings are `text`: SUP-10's rows plant one, so they apply in a repository without it. */
 const project = (dir: string) => (text: string) => ({
@@ -440,6 +498,17 @@ export const SUP10: [string, boolean, Record<string, string>][] = [
       "windows/package.json": JSON.stringify({
         packageManager: "pnpm@12.19.0",
         scripts: { postinstall: "node install.js" },
+      }),
+    },
+  ],
+  [
+    "a script build in windows/package.json",
+    true,
+    {
+      ...windows(CLEAN),
+      "windows/package.json": JSON.stringify({
+        packageManager: "pnpm@12.19.0",
+        scripts: { build: "pnpm add left-pad" },
       }),
     },
   ],

@@ -267,6 +267,10 @@ install MUST name an exact version.
   | `pnpm update` where the package manifest has a script `update` | finding (the built-in runs) |
   | a package manifest script `lint: npx publint` | finding |
   | a step with `shell: python {0}` | finding |
+  | a step with `working-directory: windows` running `pnpm install --frozen-lockfile` | passes (a project folder of SUP-10) |
+  | a step with `working-directory: tools` | finding (a `pnpm <script>` there runs a manifest the scan does not read) |
+  | a job with `defaults.run.working-directory: tools` | finding |
+  | a workflow with `defaults.run.working-directory: tools` | finding |
   | `Pnpm/Action-Setup` with `run_install: true` | finding |
   | `pnpm/action-setup` with `RUN_INSTALL: true` | finding |
   | `pnpm/action-setup` with no version and `packageManager` `pnpm@11` | finding |
@@ -312,6 +316,9 @@ install MUST name an exact version.
   | `devEngines.packageManager` pnpm 9.15.9 beside an exact pnpm 12 `packageManager` | finding (pnpm and `pnpm/action-setup` take it first) |
   | a tracked `pnpm-workspace.yaml` in another folder | finding (an install there reads it) |
   | a tracked `package.yaml` | finding (a manifest the scan does not read) |
+  | a script `gate` in `site/package.json`, a package of the workspace | finding (SUP-05 reads the root's scripts only) |
+  | a script `gate` in a tracked `tools/package.json`, which `cd tools && pnpm gate` would run | finding |
+  | the same `tools/package.json` starting with a byte-order mark | finding (pnpm drops the mark and runs the script) |
 
   The allow-list is the settings' `allowBuilds`, a block mapping (or `{}`, or missing); each allowed entry carries its
   reason in a comment holding a letter after its value on the same line, or on the line directly above it.
@@ -320,11 +327,13 @@ install MUST name an exact version.
   `overrides`; any other key is a finding, because it is not read (`packages`, `pmOnFail`, the two release-age keys
   and `overrides` are allowed and not judged here: none lets a dependency's script run). These rules are pnpm 12's,
   so the package manifest's `packageManager` is an exact pnpm 12 and it has no `devEngines.packageManager`. A
-  settings file other than this one and the consumer's (SUP-10), and a manifest written as `package.yaml`, `package.yml`
-  or `package.json5`, is a finding. The projects of the workspace (the root and each
-  `packages` entry, a literal folder holding a tracked `package.json`) have no install hook (`pnpm:devPreinstall`,
-  `preinstall`, `install`, `postinstall`, `preprepare`, `prepare`, `postprepare`): pnpm runs them on every install,
-  whatever the allow-list says. A missing or unreadable settings file, or one with a YAML directive (`%YAML`,
+  settings file other than this one and those of SUP-10, and a manifest written as `package.yaml`, `package.yml` or
+  `package.json5`, is a finding. The root's manifest has no install hook (`pnpm:devPreinstall`, `preinstall`,
+  `install`, `postinstall`, `preprepare`, `prepare`, `postprepare`): pnpm runs them on every install, whatever the
+  allow-list says. Every other tracked `package.json` (a `packages` entry, a literal folder holding one, or any other)
+  holds no script at all: SUP-05 reads the root's scripts only, and a `cd` or a `working-directory` into its folder
+  would run them unread; one the scan cannot read is a finding, because pnpm reads more than JSON does (a
+  byte-order mark first). A missing or unreadable settings file, or one with a YAML directive (`%YAML`,
   `%TAG`; so is every file this part's scans read), is "could not check". Stated limits: the user's and the runner's
   global settings, a manifest's `pnpm` field (pnpm 12 does not read it), and whether a reason says why.
 - Reason: an install script runs with the developer's and the runner's rights before any test or review.
@@ -465,10 +474,11 @@ of the reviewed allow-list.
   | `windows/pnpm-workspace.yaml` allowing no package, an unlisted package with a script failing the install, and an optional dependency removed by an override | passes |
   | every package allowed in `windows/pnpm-workspace.yaml` | finding |
   | a `postinstall` script in `windows/package.json` | finding |
+  | a script `build` in `windows/package.json` | finding (a `pnpm build` in that folder runs text SUP-05 does not read) |
 
   For each folder the statement applies when the repository tracks its `package.json` or `pnpm-workspace.yaml`; with
   neither, it does not apply to that folder. Each folder's manifest and its `packages` entries are judged as the
-  root's in SUP-06 (an exact pnpm 12, no install hook).
+  root's in SUP-06 (an exact pnpm 12, no install hook), and they hold no script at all.
 
   Break that turns it red: `esbuild: true` with no reason in the consumer's settings.
 - Reason: with settings like the root's (no build allowed, unlisted builds failing) the consumer's install refuses
