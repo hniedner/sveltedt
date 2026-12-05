@@ -77,7 +77,7 @@ Entering the table, NVDA said "Orders" three times. Only the first part comes fr
 region" is the named region around the table (PRD-A2), labelled by the `regionLabel` prop. "Orders, table, ..." (the
 table's name, from its caption) and "caption, Orders" are how NVDA reads any captioned table (INFERRED from NVDA's
 behaviour, not checked on a second page). Both texts are required props with no default, set by the page: here
-`regionLabel` "Orders table" and caption "Orders". A docs sentence on naming the two follows in its own issue.
+`regionLabel` "Orders table" and caption "Orders". How to name the two is a docs sentence, #433.
 
 ## Decision
 
