@@ -38,6 +38,23 @@ test.describe("THEME-10", () => {
         await expectTheme10(page, rows);
       });
     }
+  for (const host of HOSTS)
+    test(`on the ${host.name} host: the header cells stay bold under a reset that gives th its parent's font`, async ({
+      page,
+    }) => {
+      // The application file of THEME-11's pages holds `th { font-weight: inherit }`; an element rule loses to the
+      // stylesheet's one class in any load order, so this page's order stands for a reset loaded first too
+      await page.goto(`/host-${host.page}-app.html?app`);
+      await expect(page.getByRole("table", { name: "Orders" })).toBeAttached();
+      expect(
+        await page
+          .getByRole("table", { name: "Orders" })
+          .getByRole("columnheader")
+          .evaluateAll((cells) =>
+            cells.map((cell) => getComputedStyle(cell).fontWeight),
+          ),
+      ).toEqual(["700", "700"]);
+    });
 });
 
 // @spec("THEME-11")
@@ -192,6 +209,8 @@ const nav: Values = {
 // Each element's computed value of each property the expected values name, and whether its font-family, font-size,
 // line-height and color (or the named ones of them) equal its parent's
 const FONT = ["font-family", "font-size", "line-height", "color"];
+// A filled button's text is its own (--sdt-button-text), not its parent's
+const FILLED_FONT = ["font-family", "font-size", "line-height"];
 const measured = (locator: Locator, names: string[], font: string[]) =>
   locator.evaluateAll(
     (elements, [wanted, inherited]) =>
@@ -246,8 +265,10 @@ test.describe("THEME-51", () => {
           "margin-top": "6px",
           "margin-bottom": "6px",
           "background-color": await systemColour(page, FILL),
+          color: await systemColour(page, "CanvasText"),
         },
         4,
+        FILLED_FONT,
       );
       // A filter button follows its column's label: its start margin is THEME-58's gap, 0.375em of 16 px
       await expectEach(
@@ -268,7 +289,7 @@ test.describe("THEME-51", () => {
         ),
       );
       const token = sides("border-*-color", ["rgb(1, 2, 3)"]);
-      await expectEach(toolbar, token, 4);
+      await expectEach(toolbar, token, 4, FILLED_FONT);
       await expectEach(page.getByRole("searchbox"), token, 1);
     });
     test(`on the ${host.name} host: "Try again" has its values`, async ({
@@ -282,8 +303,10 @@ test.describe("THEME-51", () => {
         control("block", "none", await systemColour(page, EDGE), {
           "margin-top": "12px",
           "background-color": await systemColour(page, FILL),
+          color: await systemColour(page, "CanvasText"),
         }),
         1,
+        FILLED_FONT,
       );
     });
     test(`on the ${host.name} host: "Cancel", a flex item of the status line, has its values`, async ({
@@ -300,6 +323,52 @@ test.describe("THEME-51", () => {
       );
     });
   }
+});
+
+// WCAG 2's contrast ratio of two opaque colours the engines write as rgb() or color(srgb ...)
+function contrast(one: string, two: string): number {
+  const luminance = (colour: string) => {
+    const parts = /^(?:rgba?\(|color\(srgb )([^)]*)\)$/.exec(colour)?.[1];
+    if (!parts) throw new Error(`unread colour ${colour}`);
+    const scale = colour.startsWith("color(") ? 1 : 255;
+    const [r, g, b] = parts
+      .split(/[\s,/]+/)
+      .filter(Boolean)
+      .map((v) => Number(v) / scale);
+    const linear = (v: number) =>
+      v <= 0.04045 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4;
+    return 0.2126 * linear(r) + 0.7152 * linear(g) + 0.0722 * linear(b);
+  };
+  const [light, dark] = [luminance(one), luminance(two)].sort((a, b) => b - a);
+  return (light + 0.05) / (dark + 0.05);
+}
+
+// @spec("THEME-51")
+test.describe("THEME-51, the fill's own text", () => {
+  for (const host of HOSTS)
+    test(`on the ${host.name} host: on a page that themes itself dark with no colour scheme, the filled buttons' text reads on their fill`, async ({
+      page,
+    }) => {
+      await page.goto(`/host-${host.page}.html?controls`);
+      await sheetsIn(page, host);
+      await page.evaluate(() => {
+        document.body.style.background = "rgb(17, 17, 17)";
+        document.body.style.color = "rgb(255, 255, 255)";
+      });
+      const pairs = await page
+        .getByRole("button", {
+          name: /^(Clear filter |Clear column filters$|Reset table$)/,
+        })
+        .evaluateAll((buttons) =>
+          buttons.map((button) => {
+            const style = getComputedStyle(button);
+            return [style.color, style.backgroundColor];
+          }),
+        );
+      expect(pairs).toHaveLength(4);
+      for (const [text, fill] of pairs)
+        expect(contrast(text, fill)).toBeGreaterThanOrEqual(4.5);
+    });
 });
 
 // A system colour as the page computes it: the value of an element the test gives the colour through the CSSOM (the
@@ -432,8 +501,10 @@ test.describe("PAGE-36", () => {
         control("block", "none", edge, {
           "background-color": await systemColour(page, FILL),
           "font-weight": "400",
+          color: await systemColour(page, "CanvasText"),
         }),
         1,
+        FILLED_FONT,
       );
       // Every engine holds a select's line-height at normal, and WebKit on macOS its padding at 0 and its corners at
       // 5px, whatever a stylesheet says (MEASURED 2026-12-03; WebKit on Linux, CI's, keeps them); its font family, font

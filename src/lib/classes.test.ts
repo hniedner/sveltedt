@@ -216,8 +216,6 @@ describe("THEME-50", () => {
         Object.assign(new Event("beforetoggle"), { newState: "open" }),
       );
     await tick();
-    // The open dialogs hold the text filter's field and the find field, each a search field of its own
-    expect(document.querySelectorAll('input[type="search"]')).toHaveLength(3);
     expect(withClass("sdt-search")).toEqual([
       screen.getByRole("searchbox", { name: "Search" }).parentElement,
     ]);

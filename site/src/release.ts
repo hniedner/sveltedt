@@ -42,7 +42,7 @@ export const release: Release = {
         {
           label: "The list page with no token set",
           href: "/?tokens=none",
-          shows: "Showing 1 to",
+          shows: "Order 07",
         },
       ],
     },

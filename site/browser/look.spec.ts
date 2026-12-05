@@ -78,20 +78,24 @@ test.describe("THEME-59", () => {
         const rule = await computed(page, HEADER_RULE);
         const divider = await computed(page, DIVIDER);
         const canvas = await computed(page, "Canvas");
+        // The scheme took effect: the surface is white in the light scheme and far from white in the dark one
+        const white = contrast(canvas, await computed(page, "white"));
+        if (scheme === "light") expect(white).toBe(1);
+        else expect(white).toBeGreaterThan(10);
         // The two mixes and the surface are three colours, so each row below can fail
         expect(new Set([rule, divider, canvas]).size).toBe(3);
-        expect(await borderBelow(table.locator("th"))).toEqual([rule, rule]);
+        const header = await borderBelow(table.locator("th"));
+        expect(header).toEqual([rule, rule]);
         const rows = table.locator("tbody tr");
-        expect(await borderBelow(rows.nth(0).locator("td"))).toEqual([
-          divider,
-          divider,
-        ]);
+        const first = await borderBelow(rows.nth(0).locator("td"));
+        expect(first).toEqual([divider, divider]);
         expect(await borderBelow(rows.nth(1).locator("td"))).toEqual([
           rule,
           rule,
         ]);
-        expect(contrast(rule, canvas)).toBeGreaterThan(
-          contrast(divider, canvas),
+        // The table's own rules, as measured
+        expect(contrast(header[0], canvas)).toBeGreaterThan(
+          contrast(first[0], canvas),
         );
         // The tokens, set on the root element, paint the rules
         await page.evaluate(() => {
@@ -121,6 +125,15 @@ test.describe("THEME-59", () => {
       expect(await borderBelow(cell)).toEqual([
         await computed(page, HEADER_RULE),
       ]);
+    });
+    test(`on the ${host} host: the one row of a one-row table has the header's rule below it`, async ({
+      page,
+    }) => {
+      await page.goto(`/host-${host}.html?rows=1`);
+      const cells = page.getByRole("table", { name: "Orders" }).locator("td");
+      await expect(cells).toHaveCount(2);
+      const rule = await computed(page, HEADER_RULE);
+      expect(await borderBelow(cells)).toEqual([rule, rule]);
     });
     test(`on the ${host} host: a table wider than its region still scrolls it`, async ({
       page,
@@ -152,14 +165,35 @@ const boxOf = (locator: Locator): Promise<Box> =>
 const near = (a: number, b: number) =>
   expect(Math.abs(a - b), `${a} is within 1 px of ${b}`).toBeLessThanOrEqual(1);
 const centre = (box: Box) => (box.top + box.bottom) / 2;
-// The number of lines a list of boxes takes: the distinct tops, each line's boxes centred on one line
-const lines = (boxes: Box[]) =>
-  new Set(boxes.map((box) => Math.round(centre(box)))).size;
+// The lines a list of boxes takes, top to bottom: a box starts a new line where it starts below the bottom of every
+// box before it (within 1 px); each line as its top and bottom
+function lines(boxes: Box[]): { top: number; bottom: number }[] {
+  const found: { top: number; bottom: number }[] = [];
+  for (const box of [...boxes].sort((a, b) => a.top - b.top)) {
+    const last = found.at(-1);
+    if (last && box.top < last.bottom - 1)
+      last.bottom = Math.max(last.bottom, box.bottom);
+    else found.push({ top: box.top, bottom: box.bottom });
+  }
+  return found;
+}
+// More than one line, each at least `gap` px below the one before (within 1 px)
+function expectWrapped(boxes: Box[], gap: number) {
+  const found = lines(boxes);
+  expect(found.length).toBeGreaterThan(1);
+  for (let n = 1; n < found.length; n += 1)
+    expect(found[n].top).toBeGreaterThanOrEqual(found[n - 1].bottom + gap - 1);
+}
 
-// "Export" and the controls of the line above the table, in document order
+// The application's items and the controls of the line above the table, in document order
 async function lineItems(page: Page): Promise<Box[]> {
   const items = [
     page.getByRole("button", { name: "Export" }),
+    page.getByRole("link", { name: "Help" }),
+    page.getByText("Hint", { exact: true }),
+    // The label "Size", which holds the select
+    page.getByRole("combobox").locator(".."),
+    page.getByRole("textbox", { name: "Note" }),
     // The search field's element, which holds its label and field
     page.getByRole("searchbox", { name: "Search" }).locator(".."),
     page.getByRole("button", { name: /^Clear filter Id/ }),
@@ -169,6 +203,20 @@ async function lineItems(page: Page): Promise<Box[]> {
   ];
   return Promise.all(items.map(boxOf));
 }
+// The smallest font size, in px, of the line's items
+const smallestFont = (page: Page) =>
+  page
+    .getByRole("region", { name: "Orders table" })
+    .locator("..")
+    .evaluate((root) =>
+      Math.min(
+        ...[...root.children]
+          .filter((child) =>
+            child.matches("button, a, span, label, input, .sdt-search"),
+          )
+          .map((child) => parseFloat(getComputedStyle(child).fontSize)),
+      ),
+    );
 // The table's root: the element that holds the region
 const rootOf = (page: Page) =>
   page.getByRole("region", { name: "Orders table" }).locator("..");
@@ -176,9 +224,10 @@ const rootOf = (page: Page) =>
 // @spec("THEME-60")
 test.describe("THEME-60", () => {
   for (const host of HOSTS) {
-    test(`on the ${host} host at 1024 px: the controls and the application's button share one line at its end, the heading and the region a line each`, async ({
+    test(`on the ${host} host at 1440 px: the controls and the application's items share one line at its end, the heading and the region a line each`, async ({
       page,
     }) => {
+      await page.setViewportSize({ width: 1440, height: 768 });
       await page.goto(`/host-${host}.html?controls&snippets`);
       const root = await boxOf(rootOf(page));
       const items = await lineItems(page);
@@ -211,7 +260,8 @@ test.describe("THEME-60", () => {
       const root = rootOf(page);
       const end = (await boxOf(root)).right;
       const items = await lineItems(page);
-      expect(lines(items)).toBeGreaterThan(1);
+      // 0.375em above and below each item, of its own font: an engine's own font for an application's control
+      expectWrapped(items, 0.75 * (await smallestFont(page)));
       for (const item of items) expect(item.right).toBeLessThanOrEqual(end + 1);
       const [scroll, client] = await root.evaluate((element) => [
         element.scrollWidth,
@@ -293,9 +343,13 @@ test.describe("PAGE-42", () => {
       expect(
         await current.evaluate((element) => {
           const style = getComputedStyle(element);
-          return [style.borderTopColor, style.backgroundColor];
+          return [style.borderTopColor, style.backgroundColor, style.color];
         }),
-      ).toEqual([await computed(page, EDGE), await computed(page, FILL)]);
+      ).toEqual([
+        await computed(page, EDGE),
+        await computed(page, FILL),
+        await computed(page, "CanvasText"),
+      ]);
       const second = pager.getByRole("button", { name: "Page 2" });
       await second.hover();
       expect(
@@ -303,6 +357,10 @@ test.describe("PAGE-42", () => {
           (element) => getComputedStyle(element).borderTopColor,
         ),
       ).toBe(await computed(page, EDGE));
+      // A button that cannot act gains no border under the pointer
+      const firstPage = pager.getByRole("button", { name: "First page" });
+      await firstPage.hover();
+      expect(await visible(firstPage)).toEqual([false]);
     });
     test(`on the ${host} host at 320 px: the pager's line wraps and does not overflow`, async ({
       page,
@@ -311,7 +369,7 @@ test.describe("PAGE-42", () => {
       await page.goto(`/host-${host}.html?pager`);
       const pager = page.getByRole("navigation", { name: "Pages" });
       await expect(pager).toBeVisible();
-      expect(lines(await pagerParts(page))).toBeGreaterThan(1);
+      expectWrapped(await pagerParts(page), 12);
       const [scroll, client] = await pager.evaluate((element) => [
         element.scrollWidth,
         element.clientWidth,

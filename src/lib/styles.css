@@ -86,10 +86,11 @@
   border: 0 none;
 }
 
-/* DataTables' paddings (PRD-T17); a header cell keeps the browser's bold */
+/* DataTables' paddings (PRD-T17); a header cell is bold, also under a reset that gives th its parent's font */
 /* @spec("THEME-10") */
 .sdt-th {
   padding: 0.625rem;
+  font-weight: bold;
   text-align: start;
 }
 
@@ -179,7 +180,7 @@
 .sdt-field {
   box-sizing: border-box;
   margin: 0;
-  padding: 0.375rem 0.625rem;
+  padding: 0.375em 0.625em;
   font: inherit;
   color: inherit;
   background: transparent;
@@ -207,13 +208,16 @@
   margin-block: 0.75em 0;
 }
 
-/* The table's own buttons, on the line above the region and "Try again", have a light surface (PRD-T17) */
+/* The table's own buttons, on the line above the region and "Try again", have a light surface (PRD-T17); its text
+   comes with it, so a page that themes its own colours without a colour scheme never puts its text on the system
+   surface */
 /* @spec("THEME-51") */
 :where(.sdt) > .sdt-button {
   background-color: var(
     --sdt-button-background,
     color-mix(in srgb, CanvasText 5%, Canvas)
   );
+  color: var(--sdt-button-text, CanvasText);
 }
 
 /* A field keeps the engine's own look (the select its arrow), also under a framework that sets another on a search
@@ -432,6 +436,7 @@
     --sdt-button-background,
     color-mix(in srgb, CanvasText 5%, Canvas)
   );
+  color: var(--sdt-button-text, CanvasText);
 }
 
 /* @spec("PAGE-42") */

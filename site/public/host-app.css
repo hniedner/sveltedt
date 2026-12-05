@@ -1,3 +1,9 @@
+/* THEME-11: an application rule of a class and an element restyles the body cells' padding */
 .app td {
   padding: 4px;
+}
+
+/* THEME-10: a reset's element rule, as Eric Meyer's gives th its parent's font; the header cells stay bold */
+th {
+  font-weight: inherit;
 }

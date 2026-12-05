@@ -1372,8 +1372,8 @@ The component's look comes from prefixed custom properties the consumer may defi
 the browser's system colours and stays usable.
 
 **THEME-01** Every colour value in a declaration of the package's stylesheet MUST read a `--sdt-*` custom property
-whose fallback is a CSS system colour or a `color-mix()` of two operands that are each a system colour or
-`transparent`, except the keywords `inherit`, `currentColor` and `transparent`, a zero-width border, and declarations
+whose fallback is a CSS system colour or a `color-mix()` in a colour space of CSS Color 5 of two operands that are
+each a system colour or `transparent` with at most one percentage, except the keywords `inherit`, `currentColor` and `transparent`, a zero-width border, and declarations
 inside `@media (forced-colors: active)`.
 - Examples (the scan runs every row against a canary stylesheet holding it; only the last six rows pass):
 
@@ -1388,6 +1388,7 @@ inside `@media (forced-colors: active)`.
   | `.sdt-x { color: Canvas }` (a system colour outside `forced-colors` and outside a fallback) | finding |
   | `.sdt-x { color: var(--sdt-a, color-mix(in srgb, #333 30%, Canvas)) }` (a mix with a raw operand) | finding |
   | `.sdt-x { color: color-mix(in srgb, CanvasText 30%, Canvas) }` (a mix that is no fallback) | finding |
+  | `.sdt-x { color: var(--sdt-a, color-mix(in srgb, CanvasText 30%, Canvas, GrayText)) }` (three operands) | finding |
   | `.sdt-x { color: var(--sdt-text, CanvasText) }` | pass |
   | `.sdt-x { border-color: var(--sdt-a, color-mix(in srgb, CanvasText 30%, Canvas)) }` | pass |
   | `.sdt-x { background: var(--sdt-a, color-mix(in oklab, CanvasText 4%, transparent)) }` | pass |
@@ -1582,7 +1583,9 @@ the computed value that the literal table of its test states.
 
   "Cancel" is an item of the status line's flex box, and the badges, "Clear column filters", "Reset table" and "Try
   again" items of the root's (THEME-60), so their `display` computes to `block`; these, without "Cancel", also have
-  THEME-60's block margin and a fill (`--sdt-button-background`). A filter button follows its
+  THEME-60's block margin and a fill (`--sdt-button-background`) with its own text colour (`--sdt-button-text`): on a
+  page whose own rule gives `body` a dark background and white text, with no `color-scheme`, each such button's text
+  has a contrast of at least 4.5 against its fill. A filter button follows its
   column's label, so its `margin-inline-start` is THEME-58's gap, 0.375em of its font size, not the region's 0. The
   pager's controls are PAGE-36's, the sort buttons SORT-25's; the filter dialog and its fields are THEME-52's. Bootstrap
   5.3 styles `[type=button]` and `[type=search]` with the same specificity as the stylesheet's one class (THEME-12), so
@@ -1645,7 +1648,9 @@ listed for it below, the computed value that the literal table of its test state
   the "none" page in each engine; where the engines differ, the row gives one value per engine. The default row divider
   (no `row-border` variant, `docs/departures.md`) is in these rows: each body data row but the last has a block-end
   border on its cells, and the header cells, the last row's cells and the empty message's cell have the rule of
-  THEME-59. The header cells are bold and the body cells not, on every host. The caption also measures at most 1 by 1 CSS
+  THEME-59. The header cells are bold and the body cells not, on every host, and the header cells also under an
+  element rule `th { font-weight: inherit }`, as a reset such as Eric Meyer's gives (THEME-11's application file holds
+  it: an element rule loses to the stylesheet's one class in any load order). The caption also measures at most 1 by 1 CSS
   px on both hosts, as A11Y-13 measures. The test lands with the first stylesheet commit (PRD-T11), so that commit comes
   with or after the first commit after which the CI `browser` job (`docs/engineering/gates.md`) runs a test; until
   then this statement is not yet tested.
@@ -1674,7 +1679,8 @@ between two data rows.
   | THEME-10's, 2 rows | each header cell's and the last row's cells' `border-bottom-color` | `color-mix(in srgb, CanvasText 30%, Canvas)` |
   | THEME-10's, 0 rows | the empty message's cell's `border-bottom-color` | the same |
   | THEME-10's, 2 rows | the first row's cells' `border-bottom-color` | `color-mix(in srgb, CanvasText 15%, Canvas)` |
-  | THEME-10's, 2 rows | contrast of the header's rule against `Canvas`, and of the divider against `Canvas` | the first is the larger |
+  | THEME-10's, 1 row | the row's cells' `border-bottom-color` | the header's rule |
+  | THEME-10's, 2 rows | contrast of the header cells' measured rule against `Canvas`, and of the first row's measured divider against `Canvas` | the first is the larger; `Canvas` is white in the light scheme and has a contrast above 10 against white in the dark one |
   | THEME-10's, 2 rows, `--sdt-header-border` and `--sdt-border` set on the root element | the same three colours | the tokens' values |
 
   Contrast is WCAG's contrast ratio. The rules are not claimed under 1.4.11: they divide rows for the eye, and a row
@@ -1688,19 +1694,20 @@ between two data rows.
 **THEME-60** The table's root MUST lay out its children in lines: the search field, the table's buttons before the
 region and the inline-level elements of the application's snippets (`a`, `button`, `input`, `label`, `select`, `span`)
 share the line above the region, at its end, in document order, with 1em between two of them and 0.375em above and
-below each, and wrap to a further line where the width runs out; every other child takes a line of its own; "Try again", after the region, sits at the end of its line, 0.75em below
+below each, of its own font, and wrap to a further line where the width runs out; every other child takes a line of its own; "Try again", after the region, sits at the end of its line, 0.75em below
 the region.
 - Examples (the test runs every row on each host page of THEME-10; positions in CSS px, each within 1 px; "the
   controls" are the search field's element and the buttons "Clear filter Id: contains “r”", "Clear filter Name:
   Active", "Clear column filters" and "Reset table" of THEME-51's page, with a `heading` snippet holding an `h2`
-  "Orders" and an `actions` snippet holding a button "Export"):
+  "Orders" and an `actions` snippet holding, in this order, a button "Export", a link "Help", a `span` "Hint", a
+  `label` "Size" around a `select` and an `input` named "Note"; "the application's items" are these five):
 
   | Viewport width | Measure | Value |
   |---|---|---|
-  | 1024 | "Export" and the controls | one line: their vertical centres equal; each starts 16 px after the previous one ends; the last one ends at the root's end |
-  | 1024 | the `h2` | its own line above them, as wide as the root |
-  | 1024 | the region | starts at least 6 px below the line's lowest box and is as wide as the root |
-  | 320 | "Export" and the controls | more than one line; no box ends past the root's end, and the root's `scrollWidth` is at most its `clientWidth` |
+  | 1440 | the application's items and the controls | one line: their vertical centres equal; each starts 16 px after the previous one ends; the last one ends at the root's end |
+  | 1440 | the `h2` | its own line above them, as wide as the root |
+  | 1440 | the region | starts at least 6 px below the line's lowest box and is as wide as the root |
+  | 320 | the application's items and the controls | more than one line, each at least 0.75em of the smallest item font below the one before (an application's control may keep the engine's own font); no box ends past the root's end, and the root's `scrollWidth` is at most its `clientWidth` |
   | 1024, `status 'failed'` with `onretry` | "Try again" | ends at the root's end, at least 12 px below the region |
 
 - Reason: PRD-T17's line above the table, after DataTables' layout rows (FETCHED 2026-12-05, DataTables 3.1.5: flex
@@ -2748,10 +2755,11 @@ and only the current page's button with a visible border.
   |---|---|---|
   | 1024 | the `select`'s label, the information line and the seven buttons | one line: their vertical centres equal; the label starts at the pager's start; the information line starts 14 px after the label ends (0.75em and the 2 px gap); the last button ends at its end; each button starts 2 px after the previous one ends |
   | 1024 | each button's border-box width | at least 40 px (2.5em of 16 px) |
-  | 1024 | the current page's (page 1) border | visible, `--sdt-control-border`'s fallback, and its background `--sdt-button-background`'s |
+  | 1024 | the current page's (page 1) border | visible, `--sdt-control-border`'s fallback, its background `--sdt-button-background`'s and its text `--sdt-button-text`'s |
   | 1024 | every other button's border | not visible |
   | 1024, the pointer over page 2 | page 2's border | visible, `--sdt-control-border`'s fallback |
-  | 320 | the pager's parts | more than one line; the pager's `scrollWidth` is at most its `clientWidth` |
+  | 1024, the pointer over "First page" (`aria-disabled="true"`) | its border | not visible |
+  | 320 | the pager's parts | more than one line, each at least 12 px below the one before; the pager's `scrollWidth` is at most its `clientWidth` |
 
   The current page keeps a mark that is more than colour: the only border on the line (PRD-A8). The 0.75em above the
   pager sets it apart from the table it follows.

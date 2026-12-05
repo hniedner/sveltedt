@@ -10,6 +10,7 @@
   --sdt-control-border: #64748b;
   --sdt-control-disabled: #94a3b8;
   --sdt-button-background: #f1f5f9;
+  --sdt-button-text: #0f172a;
   --sdt-dialog-background: #f8fafc;
   --sdt-dialog-text: #0f172a;
 }
@@ -21,6 +22,7 @@
   --sdt-control-border: #94a3b8;
   --sdt-control-disabled: #64748b;
   --sdt-button-background: #1e293b;
+  --sdt-button-text: #f1f5f9;
   --sdt-dialog-background: #1e293b;
   --sdt-dialog-text: #f1f5f9;
 }

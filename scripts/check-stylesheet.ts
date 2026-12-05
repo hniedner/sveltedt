@@ -212,6 +212,66 @@ export const CANARIES: Canary[] = [
   },
   {
     id: "THEME-01",
+    row: "a mix of three operands",
+    css: ".sdt-x { color: var(--sdt-a, color-mix(in srgb, CanvasText 30%, Canvas, GrayText)) }",
+    found: true,
+  },
+  {
+    id: "THEME-01",
+    row: "a mix of one operand",
+    css: ".sdt-x { color: var(--sdt-a, color-mix(in srgb, CanvasText)) }",
+    found: true,
+  },
+  {
+    id: "THEME-01",
+    row: "a mix with no colour space",
+    css: ".sdt-x { color: var(--sdt-a, color-mix(CanvasText 30%, Canvas)) }",
+    found: true,
+  },
+  {
+    id: "THEME-01",
+    row: "a mix in an unknown colour space",
+    css: ".sdt-x { color: var(--sdt-a, color-mix(in red, CanvasText 30%, Canvas)) }",
+    found: true,
+  },
+  {
+    id: "THEME-01",
+    row: "a mix with a raw second operand",
+    css: ".sdt-x { color: var(--sdt-a, color-mix(in srgb, CanvasText 30%, #333)) }",
+    found: true,
+  },
+  {
+    id: "THEME-01",
+    row: "a mix with a var() operand",
+    css: ".sdt-x { color: var(--sdt-a, color-mix(in srgb, var(--sdt-b, Canvas) 30%, Canvas)) }",
+    found: true,
+  },
+  {
+    id: "THEME-01",
+    row: "a mix operand with two percentages",
+    css: ".sdt-x { color: var(--sdt-a, color-mix(in srgb, CanvasText 30% 40%, Canvas)) }",
+    found: true,
+  },
+  {
+    id: "THEME-01",
+    row: "a mix with no percentage",
+    css: ".sdt-x { color: var(--sdt-a, color-mix(in srgb, CanvasText, Canvas)) }",
+    found: false,
+  },
+  {
+    id: "THEME-01",
+    row: "a mix in a polar space with a hue method",
+    css: ".sdt-x { color: var(--sdt-a, color-mix(in oklch longer hue, CanvasText 30%, Canvas)) }",
+    found: false,
+  },
+  {
+    id: "THEME-01",
+    row: "a raw mix in a box-shadow",
+    css: ".sdt-x { box-shadow: 0 1px 2px color-mix(in srgb, #333 30%, transparent) }",
+    found: true,
+  },
+  {
+    id: "THEME-01",
     row: "a --sdt-* property with a system-colour fallback",
     css: ".sdt-x { color: var(--sdt-text, CanvasText) }",
     found: false,
@@ -382,13 +442,16 @@ const COLOUR_FUNCTION =
 const COLOUR_PROPERTY =
   /color$|^(?:background(?:-image)?|border(?:-(?:top|right|bottom|left|block|inline)(?:-(?:start|end))?)?|outline|fill|stroke|box-shadow|text-shadow|text-decoration|column-rule)$/i;
 
-// THEME-01's fallbacks: a system colour, or a color-mix() whose two operands (each with an optional percentage) are
-// each a system colour or transparent
+// THEME-01's fallbacks: a system colour, or a color-mix() in a colour space of CSS Color 5 whose two operands (each
+// with at most one percentage) are each a system colour or transparent
+const MIX_SPACE =
+  /^in\s+(?:srgb|srgb-linear|display-p3|a98-rgb|prophoto-rgb|rec2020|lab|oklab|xyz|xyz-d50|xyz-d65|hsl|hwb|lch|oklch)(?:\s+(?:shorter|longer|increasing|decreasing)\s+hue)?$/i;
 const systemOperand = (operand: string): boolean => {
   const [colour, ...rest] = list.space(operand);
   return (
     (SYSTEM.has(colour?.toLowerCase() ?? "") ||
       colour?.toLowerCase() === "transparent") &&
+    rest.length <= 1 &&
     rest.every((token) => /^\d+(?:\.\d+)?%$/.test(token))
   );
 };
@@ -397,9 +460,7 @@ const systemFallback = (fallback: string): boolean => {
   const mix = /^color-mix\(([\s\S]*)\)$/i.exec(fallback);
   const [space, ...operands] = mix ? list.comma(mix[1]) : [];
   return (
-    /^in\s+[\w-]+(?:\s+(?:shorter|longer|increasing|decreasing)\s+hue)?$/i.test(
-      space?.trim() ?? "",
-    ) &&
+    MIX_SPACE.test(space?.trim() ?? "") &&
     operands.length === 2 &&
     operands.every(systemOperand)
   );

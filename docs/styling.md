@@ -69,6 +69,7 @@ Set a token on any ancestor of the table and the pager (or on `:root`) to change
 | `--sdt-control-border`    | the border of the buttons and fields of the table and the pager (not the sort buttons, and of the pager's buttons only the current page's and the one under the pointer), of the filter dialog, and a column's drag marks | `color-mix(in srgb, CanvasText 55%, Canvas)` |
 | `--sdt-control-disabled`  | the text of the pager's step buttons that cannot move, and the text and border of the column chooser's move buttons that cannot move                                                                                      | `GrayText`                                   |
 | `--sdt-button-background` | the surface of the table's buttons in its root (the line above the region, and "Try again") and of the pager's current page                                                                                               | `color-mix(in srgb, CanvasText 5%, Canvas)`  |
+| `--sdt-button-text`       | the text of the table's buttons in its root and of the pager's current page, set with `--sdt-button-background`                                                                                                           | `CanvasText`                                 |
 | `--sdt-dialog-background` | the filter dialog's background                                                                                                                                                                                            | `Canvas`                                     |
 | `--sdt-dialog-text`       | the filter dialog's text                                                                                                                                                                                                  | `CanvasText`                                 |
 
@@ -76,8 +77,8 @@ Each fallback is a CSS system colour or a mix of two, which takes the page's `co
 `color-scheme: light dark` to follow the user's light or dark preference) and the user's forced-colours palette, so the
 table is readable with no token set. The progress bar's default is the system text colour (`CanvasText`).
 
-Set the two dialog tokens together: a dark background with the fallback text colour, which is dark under a light
-`color-scheme`, is unreadable.
+Set the two dialog tokens together, and the two button tokens: a dark background with the fallback text colour, which
+is dark under a light `color-scheme`, is unreadable.
 
 The region's focus indicator is the browser's own focus ring: it has no token, and an application rule that removes
 outlines removes it.
@@ -97,7 +98,7 @@ A colour you set on a token should keep at least this contrast ratio against its
 | the filter dialog's border                                                                    | `--sdt-control-border` | the filter dialog's background | `--sdt-dialog-background` | 3     |
 
 The table paints no background of its own but its buttons' surface: the surface is your page's background (`Canvas`
-unless you set one), so check each pair against it. A button's text is the page's text colour.
+unless you set one), so check each pair against it.
 
 ## Example token set
 
