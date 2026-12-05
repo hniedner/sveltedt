@@ -1,0 +1,416 @@
+import { render } from "@testing-library/svelte";
+import { tick } from "svelte";
+import { afterEach, describe, expect, it, vi } from "vitest";
+import { watchAdditions } from "../../test/watch-additions.ts";
+import DataTable from "./DataTable.svelte";
+import type {
+  DataTableColumn,
+  DataTableColumnState,
+  DataTableProps,
+} from "./types.ts";
+
+interface Item {
+  id: string;
+  name: string;
+  code: string;
+  date: string;
+}
+
+// No marker: the grip's statements (COL-13 to COL-19) are real-browser ones (site/browser/columns-grip.spec.ts); these
+// rows pin the grip's handlers and the table's drag bookkeeping in the simulated DOM, where unit tests, the coverage
+// gate and the mutation run can see them. The simulated DOM has no pointer capture and no elementsFromPoint, so a row
+// stubs them where a browser has them (on the grip, on the document) and sends the events a browser would.
+const columns: DataTableColumn<Item>[] = (
+  [
+    ["name", "Name"],
+    ["code", "Code"],
+    ["date", "Date"],
+  ] as const
+).map(([id, label]) => ({ id, label, value: ({ row }) => row[id] }));
+
+function mount(extra: Partial<DataTableProps<Item>> = {}) {
+  const oncolumnstate = vi.fn<(next: DataTableColumnState) => void>();
+  const view = render(DataTable<Item>, {
+    rows: [{ id: "r1", name: "Alpha", code: "A-1", date: "2026-01-01" }],
+    columns,
+    getRowId: ({ row }: { row: Item }) => row.id,
+    caption: "Orders",
+    regionLabel: "Orders table",
+    columnState: { hidden: [] },
+    oncolumnstate,
+    ...extra,
+  });
+  return { ...view, oncolumnstate };
+}
+
+type Table = ReturnType<typeof mount>;
+
+// The elements a browser lists at a point over a cell of the table: the cell, then its ancestors
+let at: Element[] = [];
+const elementsFromPoint = vi.fn<(x: number, y: number) => Element[]>(() => at);
+function stubPoint() {
+  Object.defineProperty(document, "elementsFromPoint", {
+    configurable: true,
+    value: elementsFromPoint,
+  });
+}
+afterEach(() => {
+  at = [];
+  // The stub is an own property of the document: the simulated DOM has none on the prototype
+  Reflect.deleteProperty(document, "elementsFromPoint");
+});
+
+const headerCell = (table: Table, label: string) =>
+  table.container.querySelector<HTMLTableCellElement>(
+    `th[aria-label="${label}"]`,
+  )!;
+const bodyCell = (table: Table, label: string) => {
+  const index = headerCell(table, label).cellIndex;
+  return table.container.querySelector<HTMLElement>(
+    `.sdt-row > .sdt-cell:nth-child(${index + 1})`,
+  )!;
+};
+const over = (cell: Element) => {
+  at = [cell, cell.parentElement!, document.body, document.documentElement];
+};
+
+// A grip with the capture of a browser: the calls it takes, and the pointers it holds
+function gripOf(table: Table, label: string) {
+  const grip = headerCell(table, label).querySelector<HTMLElement>(
+    "[data-sdt-grip]",
+  )!;
+  const held = new Set<number>();
+  const set = vi.fn((id: number) => held.add(id));
+  const release = vi.fn((id: number) => held.delete(id));
+  Object.assign(grip, {
+    setPointerCapture: set,
+    releasePointerCapture: release,
+    hasPointerCapture: (id: number) => held.has(id),
+  });
+  return { grip, set, release, held };
+}
+
+function pointer(
+  type: string,
+  init: {
+    pointerId?: number;
+    button?: number;
+    clientX?: number;
+    clientY?: number;
+  } = {},
+) {
+  return new PointerEvent(type, {
+    pointerId: 1,
+    button: 0,
+    clientX: 5,
+    clientY: 5,
+    bubbles: true,
+    cancelable: true,
+    ...init,
+  });
+}
+
+const dropped = { hidden: [], order: ["code", "date", "name"] };
+
+describe("the header grip (COL-13)", () => {
+  it("is not there without oncolumnstate", () => {
+    const table = mount({ oncolumnstate: undefined });
+    expect(table.container.querySelector("[data-sdt-grip]")).toBeNull();
+  });
+
+  it("is one per header cell with it, hidden from assistive technology and no Tab stop", () => {
+    const table = mount();
+    for (const label of ["Name", "Code", "Date"]) {
+      const grips = headerCell(table, label).querySelectorAll(
+        "[data-sdt-grip]",
+      );
+      expect(grips).toHaveLength(1);
+      expect(grips[0].getAttribute("aria-hidden")).toBe("true");
+      expect(grips[0].getAttribute("tabindex")).toBe("-1");
+    }
+  });
+});
+
+describe("a drag of the grip (COL-14, COL-15)", () => {
+  it("is started by the main button: it captures the pointer, focuses the grip and takes the default", () => {
+    const table = mount();
+    const name = gripOf(table, "Name");
+    const down = pointer("pointerdown");
+    name.grip.dispatchEvent(down);
+    expect(name.set).toHaveBeenCalledExactlyOnceWith(1);
+    expect(document.activeElement).toBe(name.grip);
+    expect(down.defaultPrevented).toBe(true);
+  });
+
+  it("is not started by another button", () => {
+    const table = mount();
+    const name = gripOf(table, "Name");
+    const down = pointer("pointerdown", { button: 2 });
+    name.grip.dispatchEvent(down);
+    expect(name.set).not.toHaveBeenCalled();
+    expect(down.defaultPrevented).toBe(false);
+    expect(document.activeElement).not.toBe(name.grip);
+    // No drag was held, so the release moves nothing and a later drag starts
+    stubPoint();
+    over(headerCell(table, "Date"));
+    name.grip.dispatchEvent(pointer("pointerup"));
+    expect(table.oncolumnstate).not.toHaveBeenCalled();
+  });
+
+  it("is not started a second time on the same grip, or by another grip, which lets its capture go", () => {
+    const table = mount();
+    const name = gripOf(table, "Name");
+    const code = gripOf(table, "Code");
+    name.grip.dispatchEvent(pointer("pointerdown"));
+    name.grip.dispatchEvent(pointer("pointerdown", { pointerId: 2 }));
+    expect(name.set).toHaveBeenCalledOnce();
+    code.grip.dispatchEvent(pointer("pointerdown", { pointerId: 3 }));
+    expect(code.set).toHaveBeenCalledExactlyOnceWith(3);
+    expect(code.release).toHaveBeenCalledExactlyOnceWith(3);
+    expect(document.activeElement).toBe(name.grip);
+    // The first drag still holds: its release over Date's header cell emits
+    stubPoint();
+    over(headerCell(table, "Date"));
+    name.grip.dispatchEvent(pointer("pointerup"));
+    expect(table.oncolumnstate.mock.calls).toEqual([[dropped]]);
+  });
+
+  it.each([
+    ["Date's header cell", (t: Table) => headerCell(t, "Date")],
+    ["a body cell of Date", (t: Table) => bodyCell(t, "Date")],
+  ])("released over %s emits the move once", (_, cell) => {
+    const table = mount();
+    const name = gripOf(table, "Name");
+    stubPoint();
+    name.grip.dispatchEvent(pointer("pointerdown"));
+    over(cell(table));
+    name.grip.dispatchEvent(pointer("pointerup"));
+    expect(table.oncolumnstate.mock.calls).toEqual([[dropped]]);
+  });
+
+  it("Date's grip released over Name's header cell moves Date first, at the release's point", () => {
+    const table = mount();
+    const date = gripOf(table, "Date");
+    stubPoint();
+    date.grip.dispatchEvent(pointer("pointerdown"));
+    over(headerCell(table, "Name"));
+    date.grip.dispatchEvent(pointer("pointerup", { clientX: 31, clientY: 17 }));
+    expect(table.oncolumnstate.mock.calls).toEqual([
+      [{ hidden: [], order: ["date", "name", "code"] }],
+    ]);
+    expect(elementsFromPoint).toHaveBeenLastCalledWith(31, 17);
+  });
+
+  it.each([
+    ["its own header cell", (t: Table) => [headerCell(t, "Name")]],
+    ["nothing", () => []],
+    [
+      "the table's caption",
+      (t: Table) => [t.container.querySelector("caption")!],
+    ],
+  ])("released over %s emits nothing", (_, cells) => {
+    const table = mount();
+    const name = gripOf(table, "Name");
+    stubPoint();
+    name.grip.dispatchEvent(pointer("pointerdown"));
+    at = cells(table);
+    name.grip.dispatchEvent(pointer("pointerup"));
+    expect(table.oncolumnstate).not.toHaveBeenCalled();
+  });
+
+  it("released over a cell of a nested table in Name's cell goes by the cell of this table that holds it", () => {
+    const table = mount();
+    const name = gripOf(table, "Name");
+    // A table of another component in a cell: its header cell is listed before the cell that holds it, and is the first
+    // of its own row
+    const nested = document.createElement("table");
+    const nestedHeader = nested.insertRow().insertCell();
+    nestedHeader.className = "sdt-th";
+    bodyCell(table, "Date").append(nested);
+    stubPoint();
+    name.grip.dispatchEvent(pointer("pointerdown"));
+    at = [nestedHeader, bodyCell(table, "Date")];
+    name.grip.dispatchEvent(pointer("pointerup"));
+    expect(table.oncolumnstate.mock.calls).toEqual([[dropped]]);
+  });
+
+  it("is ended by a release of the held pointer only", () => {
+    const table = mount();
+    const name = gripOf(table, "Name");
+    stubPoint();
+    name.grip.dispatchEvent(pointer("pointerdown"));
+    over(headerCell(table, "Date"));
+    name.grip.dispatchEvent(pointer("pointerup", { pointerId: 2 }));
+    expect(table.oncolumnstate).not.toHaveBeenCalled();
+    name.grip.dispatchEvent(pointer("pointerup"));
+    expect(table.oncolumnstate).toHaveBeenCalledOnce();
+    // After the release it is over: a second release moves nothing
+    name.grip.dispatchEvent(pointer("pointerup"));
+    expect(table.oncolumnstate).toHaveBeenCalledOnce();
+  });
+
+  it("is announced once as a move, when the next columnState shows it (COL-18)", async () => {
+    const table = mount();
+    const name = gripOf(table, "Name");
+    stubPoint();
+    name.grip.dispatchEvent(pointer("pointerdown"));
+    over(headerCell(table, "Date"));
+    name.grip.dispatchEvent(pointer("pointerup"));
+    const seen = watchAdditions(
+      table.container,
+      "Name moved to position 3 of 3",
+    );
+    expect(seen.inRegion()).toBe(false);
+    await tick();
+    await table.rerender({ columnState: dropped });
+    expect(seen.inRegion()).toBe(true);
+    expect(seen.added()).toBe(1);
+  });
+});
+
+describe("a drag that ends with no drop (COL-16, COL-17)", () => {
+  // A drag of Name's grip over Date's header cell, that the test ends; then a release, and a drag again
+  function setup() {
+    const table = mount();
+    const name = gripOf(table, "Name");
+    stubPoint();
+    name.grip.dispatchEvent(pointer("pointerdown"));
+    over(headerCell(table, "Date"));
+    return { table, name };
+  }
+  // The next drag, of the pointer 4, over Date's header cell; its release emits when the drag was started
+  function nextDrag(name: ReturnType<typeof gripOf>) {
+    name.grip.dispatchEvent(pointer("pointerdown", { pointerId: 4 }));
+    name.grip.dispatchEvent(pointer("pointerup", { pointerId: 4 }));
+  }
+
+  it.each(["pointercancel", "lostpointercapture"])(
+    "is ended by %s of the held pointer, and the release after it emits nothing",
+    (type) => {
+      const { table, name } = setup();
+      name.grip.dispatchEvent(pointer(type, { pointerId: 2 }));
+      name.grip.dispatchEvent(pointer("pointerup"));
+      // The other pointer's event ended nothing, so the held one dropped
+      expect(table.oncolumnstate).toHaveBeenCalledOnce();
+      table.oncolumnstate.mockClear();
+      name.grip.dispatchEvent(pointer("pointerdown"));
+      name.grip.dispatchEvent(pointer(type));
+      name.grip.dispatchEvent(pointer("pointerup"));
+      expect(table.oncolumnstate).not.toHaveBeenCalled();
+    },
+  );
+
+  it.each(["pointercancel", "lostpointercapture"])(
+    "after %s the next drag works",
+    (type) => {
+      const { table, name } = setup();
+      name.grip.dispatchEvent(pointer(type));
+      nextDrag(name);
+      expect(name.set).toHaveBeenLastCalledWith(4);
+      expect(table.oncolumnstate.mock.calls).toEqual([[dropped]]);
+    },
+  );
+
+  it("is ended by Escape on the grip, which no listener around the table or on the document sees", () => {
+    const { table, name } = setup();
+    const around = vi.fn();
+    const onDocument = vi.fn();
+    table.container.addEventListener("keydown", around);
+    document.addEventListener("keydown", onDocument);
+    try {
+      expect(name.held.has(1)).toBe(true);
+      const escape = new KeyboardEvent("keydown", {
+        key: "Escape",
+        bubbles: true,
+        cancelable: true,
+      });
+      name.grip.dispatchEvent(escape);
+      expect(around).not.toHaveBeenCalled();
+      expect(onDocument).not.toHaveBeenCalled();
+      expect(escape.defaultPrevented).toBe(true);
+      expect(name.release).toHaveBeenCalledExactlyOnceWith(1);
+      name.grip.dispatchEvent(pointer("pointerup"));
+      expect(table.oncolumnstate).not.toHaveBeenCalled();
+      nextDrag(name);
+      expect(table.oncolumnstate.mock.calls).toEqual([[dropped]]);
+    } finally {
+      table.container.removeEventListener("keydown", around);
+      document.removeEventListener("keydown", onDocument);
+    }
+  });
+
+  it("is ended by Escape that finds the capture gone, with no release of it", () => {
+    const { name } = setup();
+    name.held.clear();
+    name.grip.dispatchEvent(
+      new KeyboardEvent("keydown", { key: "Escape", bubbles: true }),
+    );
+    expect(name.release).not.toHaveBeenCalled();
+  });
+
+  it("leaves Escape with no drag, and the other keys in a drag, to the listeners", () => {
+    const table = mount();
+    const name = gripOf(table, "Name");
+    const around = vi.fn();
+    const onDocument = vi.fn();
+    table.container.addEventListener("keydown", around);
+    document.addEventListener("keydown", onDocument);
+    try {
+      const send = (key: string) => {
+        const event = new KeyboardEvent("keydown", {
+          key,
+          bubbles: true,
+          cancelable: true,
+        });
+        name.grip.dispatchEvent(event);
+        return event;
+      };
+      expect(send("Escape").defaultPrevented).toBe(false);
+      expect(around).toHaveBeenCalledOnce();
+      expect(onDocument).toHaveBeenCalledOnce();
+      stubPoint();
+      name.grip.dispatchEvent(pointer("pointerdown"));
+      expect(send("a").defaultPrevented).toBe(false);
+      expect(around).toHaveBeenCalledTimes(2);
+      expect(onDocument).toHaveBeenCalledTimes(2);
+      expect(name.release).not.toHaveBeenCalled();
+      // The drag still holds
+      over(headerCell(table, "Date"));
+      name.grip.dispatchEvent(pointer("pointerup"));
+      expect(table.oncolumnstate.mock.calls).toEqual([[dropped]]);
+    } finally {
+      table.container.removeEventListener("keydown", around);
+      document.removeEventListener("keydown", onDocument);
+    }
+  });
+
+  it("is ended by its column going, and no emit follows; the next drag of another grip works", async () => {
+    const { table, name } = setup();
+    await table.rerender({ columnState: { hidden: ["name"] } });
+    const code = gripOf(table, "Code");
+    code.grip.dispatchEvent(pointer("pointerdown", { pointerId: 5 }));
+    expect(code.set).toHaveBeenCalledExactlyOnceWith(5);
+    expect(code.release).not.toHaveBeenCalled();
+    over(headerCell(table, "Date"));
+    code.grip.dispatchEvent(pointer("pointerup", { pointerId: 5 }));
+    expect(table.oncolumnstate.mock.calls).toEqual([
+      [{ hidden: ["name"], order: ["name", "date", "code"] }],
+    ]);
+    expect(name.grip.isConnected).toBe(false);
+  });
+
+  it("is ended by oncolumnstate going, and a table given it again has a drag that works", async () => {
+    const { table } = setup();
+    await table.rerender({ oncolumnstate: undefined });
+    expect(table.container.querySelector("[data-sdt-grip]")).toBeNull();
+    const again = vi.fn<(next: DataTableColumnState) => void>();
+    await table.rerender({ oncolumnstate: again });
+    const code = gripOf(table, "Code");
+    code.grip.dispatchEvent(pointer("pointerdown", { pointerId: 6 }));
+    expect(code.set).toHaveBeenCalledExactlyOnceWith(6);
+    over(headerCell(table, "Date"));
+    code.grip.dispatchEvent(pointer("pointerup", { pointerId: 6 }));
+    expect(again).toHaveBeenCalledOnce();
+    expect(table.oncolumnstate).not.toHaveBeenCalled();
+  });
+});
