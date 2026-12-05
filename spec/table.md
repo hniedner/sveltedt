@@ -3771,8 +3771,8 @@ snippet and before the region, in document order.
 - Layer: component.
 - Traces: PRD-B25, PRD-A3.
 
-**FILT-65** Enter in the search field or in a field of a filter dialog MUST NOT submit a form the table sits in (the
-Enter that ends a composition is the input method's, FILT-66).
+**FILT-65** Enter in the search field or in a field of a filter dialog or of the column chooser MUST NOT submit a
+form the table sits in (the Enter that ends a composition is the input method's, FILT-66).
 - Examples (the test runs every row; the table sits in the application's `form`, which holds a submit button and
   whose `submit` handler counts calls; type "beta" in the field, where it is a text field, then press Enter; the
   counts right after):
@@ -3784,6 +3784,7 @@ Enter that ends a composition is the input method's, FILT-66).
   | "Filter Name text", in Name's open dialog | 0 | one `onfilter` call with "beta" |
   | "Find Kind options", in Kind's open dialog (FILT-52) | 0 | none |
   | the checkbox "Active", in Status's open dialog | 0 | none |
+  | the checkbox "Name", in the open column chooser (section 12) | 0 | none |
 
   Enter in a text field of the application in the same form submits it once: the engine submits on Enter there.
 - Reason: Enter in a search box applies the search (FILT-41), and in a filter dialog it acts on the dialog; submitting
@@ -3867,14 +3868,24 @@ and Date (id `date`), in that order, all three sortable, with no filter unless t
 - Layer: component.
 - Traces: PRD-B10, PRD-B2.
 
-**COL-24** The button "Columns" MUST be shown exactly while `oncolumnstate` is given.
-- Examples (the test runs every row): `oncolumnstate` given: one button "Columns"; not given: none.
-- Reason: the chooser is offered only where the application stores the choice (PRD-B10, PRD-B2).
+**COL-24** The button "Columns" MUST be shown exactly while `oncolumnstate` is given and the alert does not show.
+- Examples (the test runs every row):
+
+  | `oncolumnstate` | Buttons "Columns" |
+  |---|---|
+  | given | one |
+  | not given | none |
+  | given, with `filters` naming a column that is not configured (the alert of RND-05) | none |
+
+- Reason: the chooser is offered only where the application stores the choice (PRD-B10, PRD-B2); it lists the
+  table's columns, which the alert replaces, as the search field goes with the alert (FILT-40).
 - Layer: component.
 - Traces: PRD-B10.
 
-**COL-29** "Columns" MUST come after the controls of FILT-31 and before the region, in document order.
-- Example: Code sortable, `onreset` given: in document order "Reset table", then "Columns", then the region.
+**COL-29** "Columns" MUST come after the controls of FILT-31 and before the `panels` snippet and the region, in
+document order.
+- Example: Code sortable, `onreset` given, the `panels` snippet a block holding the button "Apply search": in
+  document order "Reset table", then "Columns", then "Apply search", then the region.
 - Reason: the view control follows the controls that narrow and reset the rows, all before the table (WCAG 1.3.2).
 - Layer: component.
 - Traces: PRD-B10, PRD-A3.
@@ -3886,7 +3897,8 @@ and Date (id `date`), in that order, all three sortable, with no filter unless t
 - Layer: real browser (Chromium, Firefox, WebKit).
 - Traces: PRD-B10, PRD-A1.
 
-**COL-27** The column chooser MUST close as a filter dialog closes (FILT-07, FILT-19, FILT-20, FILT-06, FILT-63).
+**COL-27** The column chooser MUST close as a filter dialog closes (FILT-07, FILT-19, FILT-20, FILT-21, FILT-06,
+FILT-63).
 - Examples (the test runs every row; "Columns" pressed first; afterwards no dialog named "Columns" is open and
   "Columns" has `aria-expanded="false"`):
 
@@ -3894,8 +3906,14 @@ and Date (id `date`), in that order, all three sortable, with no filter unless t
   |---|---|
   | press Escape | "Columns" |
   | press on the text of a body cell | not in the dialog and not on "Columns" |
-  | press Tab from "Move later Date", the last control in the dialog (`aria-disabled`, still focusable: COL-10) | "Name", the next control |
+  | press Tab from the last control in the dialog (the checkbox "Date"; with the move buttons of COL-10 "Move later Date", `aria-disabled`, still focusable) | "Name", the next control |
   | press "Filter Name" (Name with a text filter) | "Filter Name text", in the open "Name filter" |
+  | press "Columns" again | "Columns" |
+  | Shift+Tab from "Name" to "Columns", press Enter | "Columns" |
+  | Shift+Tab from "Name" to "Columns", press Space | "Columns" |
+
+  Shift+Tab from the checkbox "Name" moves focus to "Columns" and leaves the chooser open, as FILT-21 states for a
+  filter dialog.
 
 - Reason: the chooser behaves like the table's other dialogs, so the user learns one way to leave them (PRD-B10,
   PRD-A1).
@@ -3910,6 +3928,7 @@ and Date (id `date`), in that order, all three sortable, with no filter unless t
   |---|---|---|
   | on the checkbox "Name", the chooser open | closes | 0 |
   | after a mouse press on the checkbox "Date" in the open chooser | closes | 0 |
+  | on "Columns" after Shift+Tab from the checkbox "Name", the chooser open | closes | 0 |
   | on "Columns", the chooser closed | - | 1 |
 
 - Reason: PRD-B19's Escape rule, for the chooser.

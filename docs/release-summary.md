@@ -1,8 +1,9 @@
 ## What changed for adopters
 
-Hidden columns, the first part of the column features.
+Hidden columns and the column chooser, the first part of the column features.
 
 - On `DataTable`, `columnState` `{ hidden }` hides the columns whose ids it lists. The application holds the column state, a preference it stores, and the table shows the state it is given. `null` or no `columnState` shows every column; an id that names no column hides nothing, so a stored state outlives a release that removed a column.
+- With `oncolumnstate` given, the button "Columns" (the new word `columns`) follows "Reset table" and opens the column chooser, a dialog of one checkbox per column, checked while the column is shown. A press calls `oncolumnstate` with the whole next column state (the other keys and unknown ids passed on as given) and changes nothing on screen until `columnState` does; the last shown column cannot be hidden. The chooser opens, closes and handles Escape and Enter as a filter dialog does, and the button goes with the invalid-input alert.
 - Hiding is a view change: the order and the filters stay, and nothing is emitted. A hidden sorted column keeps its place in the order and counts in the ranks of the shown ones; a Shift press keeps it in place, and a press without Shift starts a new order as before.
 - While a column of the order is hidden, the table states the whole order in words before the table, "Sort: Code (hidden column) ascending, then Name descending" (the new word `sortSummary`), and while the lead column is hidden no header carries `aria-sort`.
 - A filter on a hidden column still applies: its badge comes after the others, marked "Code (hidden column)" (the new word `hiddenColumn`), and "Clear column filters" stays. Pressing that badge moves focus to the table's scrolling region, since the column has no filter button to return to.

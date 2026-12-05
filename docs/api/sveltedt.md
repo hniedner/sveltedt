@@ -9,7 +9,7 @@ whose tokens and classes are in [the styling guide](https://github.com/hniedner/
 
 The application's column state, which it stores as the user's preference. A state that is not an object, or whose
 `hidden` is missing or not a list, shows the invalid-input alert. `order` (a list) and `widths` (an object) are
-checked when given but not yet applied.
+checked when given but not yet applied. Other keys are kept: `oncolumnstate` passes them on unchanged.
 
 #### Properties
 
@@ -44,8 +44,8 @@ What the filter state holds while the option is selected.
 
 ### DataTableMessages
 
-Every fixed word of the table: the state messages, the live count, the sort words, the filter and search words and
-the alert texts. The `messages` prop replaces any of the English defaults.
+Every fixed word of the table: the state messages, the live count, the sort words, the filter, search and column
+words and the alert texts. The `messages` prop replaces any of the English defaults.
 
 #### Properties
 
@@ -110,6 +110,12 @@ The name of a badge's button, called with the badge's words.
 > `readonly` **clearFilters**: `string`
 
 The label of the button that clears every applied filter.
+
+##### columns
+
+> `readonly` **columns**: `string`
+
+The label of the button that opens the column chooser, and the name of the chooser's dialog.
 
 ##### empty
 
@@ -498,6 +504,28 @@ Called with `{ id }`, the column id, when a filter's badge is cleared.
 > `optional` **onclearfilters?**: () => `void`
 
 Called with no argument on a press of "Clear column filters".
+
+###### Returns
+
+`void`
+
+##### oncolumnstate?
+
+> `optional` **oncolumnstate?**: (`next`) => `void`
+
+Called with the whole next column state when the user changes it; the button "Columns", which opens the column
+chooser, shows while this is given and no invalid-input alert shows. A press on a column's checkbox in the
+chooser gives `columnState` with that column's id added to `hidden`, or every occurrence of it removed; the box of
+the last shown column calls nothing. The other keys of `columnState`, and ids that name no column, are passed on
+as given, the same objects, not copies. The table shows the change only once `columnState` changes, and a second
+press before that builds on `columnState` as given, not on the first press: set `columnState` at once, before
+any saving that takes time.
+
+###### Parameters
+
+###### next
+
+[`DataTableColumnState`](#datatablecolumnstate)
 
 ###### Returns
 

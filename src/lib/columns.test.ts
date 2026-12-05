@@ -1,6 +1,7 @@
 import { fireEvent, render, screen, within } from "@testing-library/svelte";
 import { describe, expect, it, vi } from "vitest";
 import { useConsoleErrors } from "../../test/console-spy.ts";
+import CriteriaTable from "../../test/CriteriaTable.svelte";
 import DataTable from "./DataTable.svelte";
 import type {
   DataTableColumn,
@@ -452,5 +453,94 @@ describe("FILT-51", () => {
     expect(
       screen.getByRole("button", { name: "Clear column filters" }),
     ).toBeTruthy();
+  });
+});
+
+// @spec("COL-24")
+describe("COL-24", () => {
+  it.each<{ name: string; props: Props; buttons: number }>([
+    { name: "given", props: { oncolumnstate: vi.fn() }, buttons: 1 },
+    { name: "not given", props: {}, buttons: 0 },
+    {
+      name: "given, with filters naming a column that is not configured (the alert of RND-05)",
+      props: {
+        oncolumnstate: vi.fn(),
+        filters: { zzz: { kind: "text", text: "x" } },
+      },
+      buttons: 0,
+    },
+  ])("oncolumnstate $name: $buttons buttons Columns", (row) => {
+    mount(row.props);
+    expect(screen.queryAllByRole("button", { name: "Columns" })).toHaveLength(
+      row.buttons,
+    );
+  });
+
+  // The control of the third row: the same filters fault does show the alert, so the missing button is the alert's
+  it("shows the alert in the row of the filters fault", () => {
+    mount({
+      oncolumnstate: vi.fn(),
+      filters: { zzz: { kind: "text", text: "x" } },
+    });
+    expect(screen.getAllByRole("alert")).toHaveLength(1);
+  });
+});
+
+// @spec("COL-29")
+describe("COL-29", () => {
+  // The buttons before the region, by their text, then the region
+  const order = (container: HTMLElement): string[] => {
+    const found: string[] = [];
+    for (const element of container.querySelectorAll(
+      'button, [role="region"]',
+    )) {
+      if (element.getAttribute("role") === "region")
+        return [...found, "region"];
+      found.push(element.textContent.trim());
+    }
+    return found;
+  };
+
+  // The row type of the fixture CriteriaTable
+  interface Criteria {
+    id: string;
+    code: string;
+  }
+
+  it("puts Columns after Reset table and before the panels and the region", () => {
+    const { container } = render(CriteriaTable, {
+      rows: [
+        {
+          id: "r1",
+          name: "Alpha",
+          code: "A-1",
+          status: "active",
+          note: "",
+        },
+      ],
+      columns: [
+        {
+          id: "code",
+          label: "Code",
+          value: ({ row }: { row: Criteria }) => row.code,
+          sortable: ["asc", "desc"],
+        },
+      ],
+      getRowId: ({ row }: { row: Criteria }) => row.id,
+      caption: "Orders",
+      regionLabel: "Orders table",
+      onsort: vi.fn(),
+      onreset: vi.fn(),
+      oncolumnstate: vi.fn(),
+      withPanels: true,
+    });
+    // The fixture always holds the button of its criteria snippet, which FILT-31 puts before "Reset table"
+    expect(order(container)).toEqual([
+      "Clear my criteria",
+      "Reset table",
+      "Columns",
+      "Apply search",
+      "region",
+    ]);
   });
 });

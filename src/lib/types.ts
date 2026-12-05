@@ -116,8 +116,8 @@ export interface DataTableSortSummaryEntry extends DataTableSortEntry {
 }
 
 /**
- * Every fixed word of the table: the state messages, the live count, the sort words, the filter and search words and
- * the alert texts. The `messages` prop replaces any of the English defaults.
+ * Every fixed word of the table: the state messages, the live count, the sort words, the filter, search and column
+ * words and the alert texts. The `messages` prop replaces any of the English defaults.
  */
 export interface DataTableMessages {
   /** The status message while the rows load. */
@@ -180,6 +180,8 @@ export interface DataTableMessages {
   readonly clearFilters: string;
   /** The label of the button that asks the application to restore the order and the filters (`onreset`). */
   readonly reset: string;
+  /** The label of the button that opens the column chooser, and the name of the chooser's dialog. */
+  readonly columns: string;
   /** The visible label and the name of the global search field. */
   readonly searchLabel: string;
   /** The hint under the search field and a text filter's field while `searchOnEnter` is set. */
@@ -322,12 +324,22 @@ export interface DataTableProps<Row> {
    * state it is given and never changes it itself.
    */
   columnState?: DataTableColumnState | null;
+  /**
+   * Called with the whole next column state when the user changes it; the button "Columns", which opens the column
+   * chooser, shows while this is given and no invalid-input alert shows. A press on a column's checkbox in the
+   * chooser gives `columnState` with that column's id added to `hidden`, or every occurrence of it removed; the box of
+   * the last shown column calls nothing. The other keys of `columnState`, and ids that name no column, are passed on
+   * as given, the same objects, not copies. The table shows the change only once `columnState` changes, and a second
+   * press before that builds on `columnState` as given, not on the first press: set `columnState` at once, before
+   * any saving that takes time.
+   */
+  oncolumnstate?: (next: DataTableColumnState) => void;
 }
 
 /**
  * The application's column state, which it stores as the user's preference. A state that is not an object, or whose
  * `hidden` is missing or not a list, shows the invalid-input alert. `order` (a list) and `widths` (an object) are
- * checked when given but not yet applied.
+ * checked when given but not yet applied. Other keys are kept: `oncolumnstate` passes them on unchanged.
  */
 export interface DataTableColumnState {
   /**
