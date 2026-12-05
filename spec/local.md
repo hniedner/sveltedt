@@ -249,7 +249,7 @@ compatibility forms do not, so such values tie.
 - Reason: PRD-B21 (1) orders text alike on the server and in the browser only where their ICU data agree (INFERRED in
   the PRD); a server-rendered first page that a browser orders otherwise changes its rows when the page hydrates.
   The site's and the consumer's example rows differ only in digits and cannot show a difference, so the proof is
-  LOCAL-11's own table. A row on which a supported engine disagrees becomes a stated limit in the README.
+  LOCAL-11's own table. A row on which a supported engine disagrees becomes a stated limit in `docs/features.md`.
 - Layer: public interface, in a browser.
 - Traces: PRD-B21.
 
@@ -765,7 +765,7 @@ holding the first row shown; a reset restores the initial sort and clears the fi
   On "page 2" the live count reads "10 rows displayed" before and after; so it does from R's first page, `{ limit: 10
   }`, for the search "r1" and for the text filter id "r1" (each: r1 and r10 to r18, "Showing 1 to 10 of 11 rows
   (filtered from 25 total rows)"). A page change, search or filter that keeps the count is not announced (A11Y-05
-  announces the count, not the page; the source never sets `busy`). Stated limit, in the README.
+  announces the count, not the page; the source never sets `busy`). Stated limit, in `docs/features.md`.
 - Reason: one set of query rules for every helper (PRD-B21: "the same table props, pager props and query").
 - Layer: component.
 - Traces: PRD-B21.
@@ -870,8 +870,9 @@ source's and shows no pager until they arrive, MUST show the loading state, then
   "Showing 1 to 10 of 25 rows", the live count "10 rows displayed". `load` rejects: the failed notice, an empty live
   count, no pager and no "Try again" button. `onerror` never called.
 - Reason: the source answers the rows it is given at once, so an empty list is an empty, ready table; the page knows
-  that its rows are still on their way (PRD-B21). This is the README's pattern; a `rows` function that may return
-  `undefined` to mean "loading" waits for an adopter's request (widening the type later breaks no caller).
+  that its rows are still on their way (PRD-B21). This is the pattern of the guide `docs/guides/local-rows.md`; a `rows`
+  function that may return `undefined` to mean "loading" waits for an adopter's request (widening the type later breaks
+  no caller).
 - Layer: component (the probe `test/LocalFetchProbe.svelte`).
 - Traces: PRD-B21, PRD-B15.
 
@@ -929,7 +930,7 @@ source's and shows no pager until they arrive, MUST show the loading state, then
 
 | PRD id | Statements | Coverage |
 |---|---|---|
-| PRD-B21 | LOCAL-01 to LOCAL-43 | in part: the export paths are PKG-09 to PKG-11 and CON-48 of `spec/package.md`; the site's page is LPAGE-01 to LPAGE-05 of `spec/site.md`; the README's local section shows the consumer's local page (DOC-01) |
+| PRD-B21 | LOCAL-01 to LOCAL-43 | in part: the export paths are PKG-09 to PKG-11 and CON-48 of `spec/package.md`; the site's page is LPAGE-01 to LPAGE-05 of `spec/site.md`; the guide `docs/guides/local-rows.md` shows the consumer's local page (DOC-01) |
 | PRD-S4 | LOCAL-10, LOCAL-15, LOCAL-16, LOCAL-24, LOCAL-28 | in part: the table's refusals are `spec/table.md`'s |
 | PRD-B26 | LOCAL-01, LOCAL-23, LOCAL-33 | in part: the rest is `spec/table.md`'s |
 | PRD-B25 | LOCAL-23 | in part: the search field is `spec/table.md`'s |

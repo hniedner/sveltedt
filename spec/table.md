@@ -2725,7 +2725,7 @@ within the pager has `aria-live` or the role `status`, `alert` or `log`.
 - Reason: the table's live count (A11Y-05) is the one announcement of a new page; the line would say it a second
   time (PRD-B26, PRD-A4). That holds for a source that sets `busy` while a page loads, as the connection helper does,
   so the count is said again after each load; the local data source never sets it, so a page change that keeps the
-  count is not announced (LOCAL-35, a stated limit in the README).
+  count is not announced (LOCAL-35, a stated limit in `docs/features.md`).
 - Layer: component.
 - Traces: PRD-B26, PRD-A4.
 

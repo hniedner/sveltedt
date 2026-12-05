@@ -19,9 +19,9 @@
   CON-16 states that the consumer runs the Svelte peer floor (PRD-K2).
   CON-17 states that a server-rendered loading or busy table keeps its status line through hydration (PRD-B22, in
   part).
-  CON-18 and DOC-01 state the README quick start: the list page it shows sorts and pages, and its blocks equal the
-  consumer project's files (PRD-D1, in part).
-  DOC-02 states the README section "What 0.1.0 does not do yet" against the PRD's musts (PRD section 6.1, item 12).
+  CON-18 and DOC-01 state the README quick start and the guides' code: the list page it shows sorts and pages, and
+  its blocks and the guides' blocks equal the consumer project's files (PRD-D1, in part).
+  DOC-02 states the page `docs/not-yet.md` against the PRD's musts (PRD section 6.1, item 12).
   CON-20 to CON-30, DOC-03 and DOC-04 state the plain app (no Tailwind) of PRD-W8: the earlier checks that apply to
   every app, the control run of its policy allowance, and its import line and files in the README (PRD-W8, PRD-D1,
   PRD-T3, in part).
@@ -708,9 +708,9 @@ refuse a request whose paging it cannot answer with HTTP 400, and the page MUST 
   left off the page's `DataTable` (no search field shows); the route not reading the column's search (the third step
   still shows the second step's rows); `filters` left off (no clear button shows); the route's cap of 100 removed;
   `onretry` left off (no "Try again" shows).
-- Reason: the README section "Connect a server" shows this page and its route (DOC-01) as the reader's first server
-  connection; this test proves that the search and the filter the reader copies reach a server and come back as rows,
-  that the route refuses what it cannot answer, and that the page recovers, with the installed package.
+- Reason: the guide `docs/guides/connect-a-server.md` shows this page and its route (DOC-01) as the reader's first
+  server connection; this test proves that the search and the filter the reader copies reach a server and come back as
+  rows, that the route refuses what it cannot answer, and that the page recovers, with the installed package.
 - Layer: consumer browser.
 - Traces: PRD-D1, PRD-B20, PRD-W8.
 
@@ -1074,7 +1074,7 @@ same row elements; and answer a press of the pager and of the sort header.
 - Layer: consumer browser.
 - Traces: PRD-B21, PRD-W8.
 
-## 3. The README's checked parts (DOC)
+## 3. The README's and the guides' checked parts (DOC)
 
 **DOC-01** Each file the table names MUST appear in its document as a fenced code block whose text equals the file's
 text and whose opening fence is the first non-blank line after the line `<!-- quick start: <file> -->`.
@@ -1087,9 +1087,9 @@ text and whose opening fence is the first non-blank line after the line `<!-- qu
   | `README.md` | `consumer/src/routes/+layout.svelte` |
   | `README.md` | `consumer/src/routes/+page.svelte` |
   | `README.md` | `consumer/src/lib/orders.ts` |
-  | `README.md` | `consumer/src/routes/connection/+page.svelte` |
-  | `README.md` | `consumer/src/routes/connection/orders/+server.ts` |
-  | `README.md` | `consumer/src/routes/local/+page.svelte` |
+  | `docs/guides/connect-a-server.md` | `consumer/src/routes/connection/+page.svelte` |
+  | `docs/guides/connect-a-server.md` | `consumer/src/routes/connection/orders/+server.ts` |
+  | `docs/guides/local-rows.md` | `consumer/src/routes/local/+page.svelte` |
   | `docs/styling.md` | `consumer/src/app.css` |
 
   | `D.md` | Result |
@@ -1109,22 +1109,22 @@ text and whose opening fence is the first non-blank line after the line `<!-- qu
   the README's page block.
 - Reason: setup is where adoption fails (PRD-D1); a quick start copied by hand drifts from the project the consumer
   tests run, and a reader then copies code nobody ran. The styling guide's Tailwind block is held too, so the two
-  copies of the import lines cannot part; so are the page and route of the section "Connect a server", which CON-19
-  runs.
+  copies of the import lines cannot part; so are the page and route of the guide "Connect a server", which CON-19
+  runs, and the page of the guide "Rows the application holds".
 - Layer: static check (as `spec/release.md` defines it; the canary rows are its planted canaries, and a missing
   document or file stops the test with an error).
 - Traces: PRD-D1, PRD-W8.
 
 **DOC-02** Every PRD requirement whose priority is must and none of whose statements is named by a test MUST have its
-id in the README section "What 0.1.0 does not do yet" or in the table of musts in 0.1.0 without a statement test,
+id on the page `docs/not-yet.md` or in the table of musts in 0.1.0 without a statement test,
 below; every id in that table MUST be a PRD must, and every `#### PRD-` heading of `docs/PRD.md` MUST be a bare id
 whose section has a `- **Priority:**` line of must, should or later.
 - Definitions: a requirement's statements are those whose `- Traces:` line in a `spec/*.md` file names its id; a
   statement is named by a test when its id appears as a whole word in a tracked test file (`*.test.*` or `*.spec.*`
   ending in `.js`, `.ts`, `.mjs`, `.mts`, `.cjs` or `.cts`) outside `scripts/canaries/`, other than DOC-02's own test,
   or in a `/* @spec("ID") */` marker of `src/lib/styles.css`; a requirement's priority is the `**Priority:**` line of
-  its `#### PRD-...` section in `docs/PRD.md`; only `spec/*.md` files directly in `spec/` are read; the README section
-  runs from the line `## What 0.1.0 does not do yet` to the next line that starts with `## `.
+  its `#### PRD-...` section in `docs/PRD.md`; only `spec/*.md` files directly in `spec/` are read; the whole page
+  counts, and no other document does.
 - Examples. The table of musts in 0.1.0 without a statement test (the test holds the same rows):
 
   | PRD id | What it is in 0.1.0 |
@@ -1137,31 +1137,30 @@ whose section has a `- **Priority:**` line of must, should or later.
   whose `TST-01` traces `PRD-X1` and whose `TST-02` traces `PRD-X2` and `PRD-X5`, a planted test file naming `TST-01`,
   and the table row `PRD-X3`:
 
-  | Planted README and table | Result |
+  | Planted page and table | Result |
   |---|---|
-  | the section names `PRD-X2` and `PRD-X4` | passes |
-  | the section names `PRD-X4` only | finding: `PRD-X2` is a must with no test, listed in neither place |
-  | the section names `PRD-X2` only | finding: `PRD-X4` (no statement at all), likewise |
-  | `PRD-X4` named in the README outside the section, and `PRD-X2` in it | finding for `PRD-X4` |
-  | no section, the table row only | findings for `PRD-X2` and `PRD-X4`, and one that the section is missing |
-  | `TST-01` named by a comment in the stylesheet, not a marker, and the test file empty; the section names `PRD-X2` and `PRD-X4` | finding for `PRD-X1` |
-  | `TST-01` in a stylesheet marker, the test file empty; the section names `PRD-X2` and `PRD-X4` | passes |
-  | a `- Traces:` line naming `PRD-X4` under a `## ` heading that follows `TST-01`; the section names `PRD-X2` | finding for `PRD-X4` |
-  | `PRD-X4` named after the section's end; the section names `PRD-X2` | finding for `PRD-X4` |
-  | `PRD-X4` named in a `### ` heading inside the section | passes |
+  | the page names `PRD-X2` and `PRD-X4` | passes |
+  | the page names `PRD-X4` only | finding: `PRD-X2` is a must with no test, listed in neither place |
+  | the page names `PRD-X2` only | finding: `PRD-X4` (no statement at all), likewise |
+  | an empty page, the table row only | findings for `PRD-X2` and `PRD-X4` |
+  | `TST-01` named by a comment in the stylesheet, not a marker, and the test file empty; the page names `PRD-X2` and `PRD-X4` | finding for `PRD-X1` |
+  | `TST-01` in a stylesheet marker, the test file empty; the page names `PRD-X2` and `PRD-X4` | passes |
+  | a `- Traces:` line naming `PRD-X4` under a `## ` heading that follows `TST-01`; the page names `PRD-X2` | finding for `PRD-X4` |
+  | `PRD-X4` named in a heading of the page | passes |
   | the test file names `TST-010` and `XTST-01`, not `TST-01` | finding for `PRD-X1` |
   | `PRD-X5` (should) holds `- **Priority:** must` inside a line of its text | passes |
   | a section `PRD-X6` whose priority is `must-not`, and a heading `#### PRD-X7 (draft)` | a finding for each |
   | the table also holds `PRD-X5`, and `PRD-X9` | findings: `PRD-X5` is not a must; `PRD-X9` is no PRD requirement |
 
-  On a planted repository: an id named only by `scripts/canaries/`, by DOC-02's own test, by a `.svelte` test file, by
+  On a planted repository: an id named only in `README.md`, not on the page, does not count, and a missing page stops
+  the test with an error; an id named only by `scripts/canaries/`, by DOC-02's own test, by a `.svelte` test file, by
   an untracked test file or under a spec in `spec/sub/` does not count; a tracked `*.spec.mjs` naming it does.
   The must `PRD-X3`, which has no statement, passes by its table row in every row; the should `PRD-X5` needs no
-  entry. Break that turns it red: one id removed from the real README section.
+  entry. Break that turns it red: one id removed from the real page.
 - Reason: a first release tells its readers what is missing so they do not find it in production (PRD section 6.1,
   item 12); a list kept by hand drifts as the PRD and the tests change, and this check catches a must that nobody
   tested and nobody listed. Stated limits: "named by a test" is a text match, so an id in a test file's comment counts;
-  any mention of an id inside the README section counts, whatever the line says about it;
+  any mention of an id on the page counts, whatever the line says about it;
   a must with one tested statement and an untested part passes without an entry, so those parts are listed by hand
   (the coverage column of each spec's trace says what is "in part"); a table row whose requirement has since gained a
   tested statement stays until someone removes it.
