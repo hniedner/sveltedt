@@ -14,6 +14,8 @@ node_modules/
 /consumer/bootstrap/build/
 # Playwright's output folder
 test-results/
+# The contrast job's theme colours (windows/high-contrast.ps1), written on the runner
+/windows/theme-colors.json
 /.claude/settings.local.json
 .DS_Store
 # IntelliJ IDEA

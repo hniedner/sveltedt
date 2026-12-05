@@ -5404,11 +5404,15 @@ keyboard.
 
 **A11Y-11** In forced-colours mode, focus indicators, box states, sort marks, separators, the progress indicator and
 the "Cancel" and "Try again" buttons MUST stay visible.
-- Examples (the test runs every row; Chromium's forced-colours emulation (`forcedColors: 'active'`), the default
-  view; every screenshot is taken with animations disabled and the mouse outside the component; "drawn" means that a
-  screenshot of the element's box differs from a screenshot of the same box with the element set to
-  `visibility: hidden`; "differ" means that two screenshots of the same box differ; a focus row's box is the
-  control's box grown by 8 CSS px on each side, so a ring drawn outside the control is in the shot):
+- Examples (the test runs every row, the default view, in Chromium's forced-colours emulation (`forcedColors: 'active'`)
+  in bundled headless Chromium; and, for the rows whose controls the test site serves (this file's coverage row of
+  PRD-A8; #494 for the rest), in Firefox, Chrome and Edge under a real Windows contrast theme (the Windows workflow,
+  decision 012). That run checks before each test that the theme is on and, in a test of its own, that two author
+  backgrounds paint alike, and runs each row's check also on a planted break of the same element, a mark drawn by
+  `box-shadow` only, which the check must fail; every screenshot is taken with animations disabled and the mouse outside
+  the component; "drawn" means that a screenshot of the element's box differs from a screenshot of the same box with the
+  element set to `visibility: hidden`; "differ" means that two screenshots of the same box differ; a focus row's box is
+  the control's box grown by 8 CSS px on each side, so a ring drawn outside the control is in the shot):
 
   | Item | Check |
   |---|---|
@@ -5423,9 +5427,10 @@ the "Cancel" and "Try again" buttons MUST stay visible.
   | "Try again" (`onretry`, `status 'stopped'`) | drawn |
 
 - Reason: users of high-contrast modes lose any state shown only by a background, a box-shadow or a custom colour
-  (PRD-A8). Stated limits (PRD section 4.3): Firefox's emulation only flips the media query, so its rendered proof is
-  the release's contrast-theme step (PRD-A5); WebKit has no rendered proof, a limit PRD-D3 states.
-- Layer: real browser (Chromium only, for the reason above).
+  (PRD-A8). Stated limits (PRD section 4.3): Playwright's emulation does not paint forced colours in headed Chrome and
+  Edge and paints stand-in colours in Playwright's Firefox, so their rendered proof is the real theme; WebKit has no
+  rendered proof, a limit PRD-D3 states.
+- Layer: real browser (Chromium's emulation; Firefox, Chrome and Edge under the Windows contrast theme).
 - Traces: PRD-A8.
 
 **I18N-02** Under `dir="rtl"`, the component's reading order MUST be its document order and its layout MUST mirror.
@@ -5979,7 +5984,7 @@ pointer.
 - Example: A11Y-11's rows, in the compact view with the light set: each passes.
 - Reason: stripes, hover and the sorted-column surface may vanish under forced colours; states keep their own marks
   (PRD-A8, PRD-T6).
-- Layer: real browser (Chromium only, as A11Y-11).
+- Layer: real browser (Chromium's emulation, as A11Y-11's).
 - Traces: PRD-A8, PRD-T10.
 
 **THEME-46** The package's stylesheet MUST NOT define a `--sdt-*` custom property.
@@ -6463,7 +6468,7 @@ state in their own statements.
 | PRD-A2 | A11Y-01, A11Y-13, A11Y-09, A11Y-12, A11Y-08, A11Y-02, A11Y-04, A11Y-03, SORT-06, SORT-08, A11Y-35, STK-09, SORT-28, FILT-56 | in full |
 | PRD-A3 | A11Y-12, A11Y-08, A11Y-10, FOOT-03, RND-14, SORT-11, PAGE-10, PAGE-05, PAGE-21, PAGE-06, PAGE-23, A11Y-17, A11Y-19, PAGE-33, STATE-25, A11Y-23, A11Y-24, A11Y-27, A11Y-28, A11Y-29, A11Y-30, A11Y-31, FILT-24, FILT-31, EXP-04, FILT-45, FILT-50, COL-29, COL-11, PAGE-40, CHILD-07, CHILD-13, CHILD-16, A11Y-37, A11Y-38, A11Y-48, I18N-03 | in part: focus and no-scroll after the intents of later groups, and the place of the sort buttons and "Reset table" in the Tab order, arrive as the later groups' own statements |
 | PRD-A4 | A11Y-05, A11Y-14, A11Y-15, A11Y-22, A11Y-20, A11Y-26, COL-12, COL-18, PAGE-39, CHILD-15 | in full |
-| PRD-A8 | A11Y-11, THEME-45, COL-39 | in part: the contrast-theme step of the release (PRD-A5) is the rendered proof in Firefox; WebKit's limit is stated in PRD-D3 |
+| PRD-A8 | A11Y-11, THEME-45, COL-39 | in part: the Windows contrast-theme run holds A11Y-11's rows that the site's pages serve today (focus on the sort, pager, filter, local-data, slow-load and wide-table pages, the rank-2 sort mark, the progress indicator, "Still loading", "Cancel" and "Try again"); the row boxes, the separators, the skip link and the full page come with their controls (#494); WebKit's limit is stated in PRD-D3 |
 | PRD-A10 | A11Y-16, SORT-18, PAGE-28, A11Y-46 | in part: the skip-link and dialog groups state their own controls in their own statements |
 | PRD-I1 | RND-06, SORT-17, PAGE-19, I18N-01, STATE-26, FILT-33, FILT-55, FILT-47, COL-23, COL-30, COL-36, PAGE-37, PAGE-38, SEL-11, CHILD-10, A11Y-47 | in part: later groups state their own words in their own statements |
 | PRD-A9 | A11Y-36, A11Y-46, A11Y-48 | in full |
