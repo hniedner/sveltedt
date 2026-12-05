@@ -26,6 +26,7 @@ export const defaultMessages: DataTableMessages = {
   badgeText: ({ label, text }) => `${label}: contains “${text}”`,
   badgeOptions: ({ label, options }) => `${label}: ${options.join(", ")}`,
   clearFilter: (words) => `Clear filter ${words}`,
+  hiddenColumn: (label) => `${label} (hidden column)`,
   clearFilters: "Clear column filters",
   reset: "Reset table",
   searchLabel: "Search",
@@ -42,6 +43,13 @@ export const defaultMessages: DataTableMessages = {
     const words = direction === "asc" ? "ascending" : "descending";
     return `sorted ${words}${rank === null ? "" : `, priority ${rank}`}. ${hint}`;
   },
+  sortSummary: ({ entries }) =>
+    `Sort: ${entries
+      .map(
+        ({ displayLabel, direction }) =>
+          `${displayLabel} ${direction === "asc" ? "ascending" : "descending"}`,
+      )
+      .join(", then ")}`,
 };
 
 // The pager's English words, the information line's included (PAGE-37, PAGE-38), and the alert text of PAGE-16

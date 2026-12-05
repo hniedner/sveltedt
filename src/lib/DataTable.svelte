@@ -43,6 +43,7 @@ The data table. Its props are {@link DataTableProps}.
     panels,
     rowClass,
     cellClass,
+    columnState,
   }: DataTableProps<Row> = $props();
   // The caption text and the hint (SORT-28) are one name: Svelte trims a bare space beside a tag, so it is a value
   const SPACE = " ";
@@ -81,6 +82,30 @@ The data table. Its props are {@link DataTableProps}.
   const words = $derived(mergeMessages(defaultMessages, messages));
   // null is no order (SORT-15)
   const order = $derived(sort ?? []);
+  // The ids of the hidden columns and the columns shown, in their order (COL-01); read only while the input is valid
+  const hidden = $derived(columnState?.hidden ?? []);
+  const shownColumns = $derived(
+    columns.filter((column) => !hidden.includes(column.id)),
+  );
+  // The order in words while a column of it is hidden, since no header then says how the rows are ordered (SORT-08);
+  // empty otherwise. Every id of a valid order names a given column (SORT-15)
+  const sortSummary = $derived.by(() => {
+    if (!order.some((entry) => hidden.includes(entry.id))) return "";
+    return words.sortSummary({
+      entries: order.map((entry) => {
+        // Stryker disable next-line OptionalChaining,LogicalOperator,StringLiteral: unreachable fallback, see above
+        const label = columns.find(({ id }) => id === entry.id)?.label ?? "";
+        const isHidden = hidden.includes(entry.id);
+        return {
+          id: entry.id,
+          direction: entry.direction,
+          label,
+          displayLabel: isHidden ? words.hiddenColumn(label) : label,
+          hidden: isHidden,
+        };
+      }),
+    });
+  });
   const fault = $derived(
     validateTable({
       rows,
@@ -100,6 +125,7 @@ The data table. Its props are {@link DataTableProps}.
       maxLength,
       rowClass,
       cellClass,
+      columnState,
       emptyOption: words.emptyOption,
     }),
   );
@@ -145,18 +171,20 @@ The data table. Its props are {@link DataTableProps}.
       table.focus({ preventScroll: true });
     }
   }
-  // A pressed badge goes, so focus moves to its column's filter button, not to the page body (FILT-24). Before the
-  // callback, so an application that moves focus itself keeps its choice. A badge shows only while no fault does
-  // (FILT-08), and FILT-32 refuses a filter on a column without one and a column filter without onclearfilter, so the
-  // table, the button and the callback are there
+  // A pressed badge goes, so focus moves to its column's filter button, not to the page body (FILT-24), or to the region
+  // for a hidden column, which has no button (FILT-50). Before the callback, so an application that moves focus itself
+  // keeps its choice. A badge shows only while no fault does (FILT-08), and FILT-32 refuses a filter on a column
+  // without one and a column filter without onclearfilter, so the table, the button and the callback are there
   function clearFilter(change: Readonly<{ id: string }>): void {
     // Stryker disable OptionalChaining: unreachable fallbacks, see above
-    const index = columns.findIndex((column) => column.id === change.id);
-    table
-      ?.querySelector<HTMLElement>(
-        `thead th:nth-child(${String(index + 1)}) button[popovertarget]`,
-      )
-      ?.focus();
+    const index = shownColumns.findIndex((column) => column.id === change.id);
+    if (index === -1) view.focusRegion();
+    else
+      table
+        ?.querySelector<HTMLElement>(
+          `thead th:nth-child(${String(index + 1)}) button[popovertarget]`,
+        )
+        ?.focus();
     onclearfilter?.(change);
     // Stryker restore OptionalChaining
   }
@@ -193,6 +221,7 @@ The data table. Its props are {@link DataTableProps}.
     onclearfilter={clearFilter}
     {onclearfilters}
     {onreset}
+    {hidden}
   />
   {#if panels !== undefined}{@render panels()}{/if}
   <!-- The status line: the status region, "Cancel" beside it and the progress indicator at its foot. It keeps its room
@@ -229,6 +258,7 @@ The data table. Its props are {@link DataTableProps}.
     {#if status === "failed"}
       <div role="alert">{words.failed}</div>
     {/if}
+    {#if sortSummary}<div>{sortSummary}</div>{/if}
     <div
       bind:this={region}
       class="sdt-region"
@@ -242,17 +272,17 @@ The data table. Its props are {@link DataTableProps}.
         onblur={(event) => event.currentTarget.removeAttribute("tabindex")}
       >
         <caption class="sdt-caption">
-          {caption}{#if columns.some((column) => column.sortable)}{SPACE}<span>
+          {caption}{#if shownColumns.some((column) => column.sortable)}{SPACE}<span>
               {words.sortableHint}
             </span>{/if}
         </caption>
         <thead>
           <tr class="sdt-head-row">
-            {#each columns as column, index (column.id)}
+            {#each shownColumns as column (column.id)}
               <HeaderCell
                 {column}
                 {order}
-                describedBy={`${uid}-sort-${index}`}
+                describedBy={`${uid}-sort-${columns.indexOf(column)}`}
                 {words}
                 onkeydown={sortKey}
                 onblur={() => (keyShift = null)}
@@ -271,12 +301,14 @@ The data table. Its props are {@link DataTableProps}.
              show their message outside the table (STATE-01, STATE-02, STATE-06, STATE-07) -->
           {#if status === "stopped"}
             <tr>
-              <td class="sdt-cell" colspan={columns.length}>{words.stopped}</td>
+              <td class="sdt-cell" colspan={shownColumns.length}>
+                {words.stopped}
+              </td>
             </tr>
           {:else if status === "ready"}
             {#each rows as row (getRowId({ row }))}
               <tr class={["sdt-row", rowClass?.({ row })]}>
-                {#each columns as column (column.id)}
+                {#each shownColumns as column (column.id)}
                   <td
                     class={[
                       "sdt-cell",
@@ -294,7 +326,7 @@ The data table. Its props are {@link DataTableProps}.
               </tr>
             {:else}
               <tr>
-                <td class="sdt-cell sdt-empty" colspan={columns.length}>
+                <td class="sdt-cell sdt-empty" colspan={shownColumns.length}>
                   {words.empty}
                 </td>
               </tr>

@@ -358,6 +358,42 @@ describe("FILT-24, a badge press in the simulated DOM", () => {
     );
   });
 
+  // With Name hidden, Status is the first header: its own filter button, not the one Name's place would give
+  it("Status's badge moves focus to Filter Status while Name is hidden", () => {
+    const table = mount({
+      filters: {
+        name: { kind: "text", text: "Beta" },
+        status: { kind: "categorical", selected: ["active"] },
+      },
+      columnState: { hidden: ["name"] },
+    });
+    within(table.container)
+      .getByRole("button", { name: "Clear filter Status: Active" })
+      .click();
+    expect(document.activeElement).toBe(
+      within(table.container).getByRole("button", { name: "Filter Status" }),
+    );
+  });
+
+  // FILT-50 is a real-browser statement (site/browser/filter-dialog-focus.spec.ts): a hidden column has no filter
+  // button, so focus goes to the region, which takes it by script with tabindex -1 until it loses it
+  it("a hidden column's badge moves focus to the region, FILT-50", () => {
+    const table = mount({
+      filters: { name: { kind: "text", text: "Beta" } },
+      columnState: { hidden: ["name"] },
+    });
+    within(table.container)
+      .getByRole("button", {
+        name: "Clear filter Name (hidden column): contains “Beta”",
+      })
+      .click();
+    const region = within(table.container).getByRole("region");
+    expect(document.activeElement).toBe(region);
+    expect(region.getAttribute("tabindex")).toBe("-1");
+    region.blur();
+    expect(region.hasAttribute("tabindex")).toBe(false);
+  });
+
   it("an onclearfilter that moves focus itself keeps its choice", () => {
     const own = document.body.appendChild(document.createElement("button"));
     const table = mount({

@@ -3997,6 +3997,11 @@ column, before the region.
   |---|---|
   | `[code asc, name desc]`, Code hidden | "Sort: Code (hidden column) ascending, then Name descending" |
   | `[code asc, name desc]`, nothing hidden | no text starting "Sort:" |
+  | `[code asc, name desc]`, Code hidden, `messages.hiddenColumn` giving "Code (ausgeblendet)" | "Sort: Code (ausgeblendet) ascending, then Name descending" |
+
+  `sortSummary` is called with `{ entries }`: here `{ id: 'code', direction: 'asc', label: 'Code', displayLabel:
+  'Code (hidden column)', hidden: true }`, then `{ id: 'name', direction: 'desc', label: 'Name', displayLabel: 'Name',
+  hidden: false }`.
 
 - Reason: with the lead hidden no header carries `aria-sort`, so nothing else says how the rows are ordered (PRD-B5).
 - Layer: component.
@@ -4059,7 +4064,12 @@ the code the examples below list.
   |---|---|---|
   | `columns` | "Columns", the button and its dialog | COL-24, COL-26 |
   | `hiddenColumn` (a function of the label) | "Code (hidden column)" for "Code" | FILT-23, SORT-08 |
-  | `sortSummary` (a function of the order's entries, each `{ label, direction, hidden }`) | "Sort: Code (hidden column) ascending, then Name descending" | SORT-08 |
+  | `sortSummary` (a function of `{ entries }`, the order's entries, the lead first, each `{ id, direction, label, displayLabel, hidden }`) | "Sort: Code (hidden column) ascending, then Name descending" | SORT-08 |
+
+  An entry's `label` is the column's label as given and its `displayLabel` the label as the table writes the column,
+  `hiddenColumn(label)` while it is hidden; the default `sortSummary` writes `displayLabel`, so a reworded
+  `hiddenColumn` reads the same in the summary as in the badges. The badge words `badgeText` and `badgeOptions` receive
+  a hidden column's label as `hiddenColumn` gives it (FILT-23).
 
 - Reason: consumers translate and reword without forking the component (PRD-I1).
 - Layer: real browser (Chromium, Firefox, WebKit), since the dialog's name is among the words.

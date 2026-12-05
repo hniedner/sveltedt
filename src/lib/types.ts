@@ -105,6 +105,16 @@ export interface DataTableSortEntry {
   readonly direction: SortDirection;
 }
 
+/** One entry of the order as the sort summary states it (`sortSummary`): the order's entry and its column's words. */
+export interface DataTableSortSummaryEntry extends DataTableSortEntry {
+  /** The column's label, as given. */
+  readonly label: string;
+  /** The label as the table writes the column: `hiddenColumn(label)` while it is hidden, `label` otherwise. */
+  readonly displayLabel: string;
+  /** Whether the column is hidden. */
+  readonly hidden: boolean;
+}
+
 /**
  * Every fixed word of the table: the state messages, the live count, the sort words, the filter and search words and
  * the alert texts. The `messages` prop replaces any of the English defaults.
@@ -145,17 +155,25 @@ export interface DataTableMessages {
   readonly findOptions: (label: string) => string;
   /** The status message in place of a categorical filter's options while its find field matches none. */
   readonly noOptions: string;
-  /** The visible words of a text filter's badge, called with the column's label and the applied text. */
+  /**
+   * The visible words of a text filter's badge, called with the column's label and the applied text. For a hidden
+   * column the label is the one `hiddenColumn` gives.
+   */
   readonly badgeText: (
     filter: Readonly<{ label: string; text: string }>,
   ) => string;
   /**
    * The visible words of a categorical filter's badge, called with the column's label and the selected options'
-   * labels.
+   * labels. For a hidden column the label is the one `hiddenColumn` gives.
    */
   readonly badgeOptions: (
     filter: Readonly<{ label: string; options: readonly string[] }>,
   ) => string;
+  /**
+   * A hidden column's label where the table names it: in its filter's badge and in the sort summary, called with the
+   * label.
+   */
+  readonly hiddenColumn: (label: string) => string;
   /** The name of a badge's button, called with the badge's words. */
   readonly clearFilter: (words: string) => string;
   /** The label of the button that clears every applied filter. */
@@ -178,6 +196,16 @@ export interface DataTableMessages {
    */
   readonly sortDescription: (
     state: Readonly<{ direction: SortDirection | null; rank: number | null }>,
+  ) => string;
+  /**
+   * The whole order in words, shown before the table while a column of the order is hidden, called with the order's
+   * entries, the lead first. The default writes each column by its `displayLabel`, so a reworded `hiddenColumn` reads
+   * the same here as in the badges; its other words ("Sort:", "ascending", "descending", "then") are its own, so a
+   * translation replaces this function, which gets each column's `label` and `hidden` too, to place the mark where its
+   * language wants it.
+   */
+  readonly sortSummary: (
+    summary: Readonly<{ entries: readonly DataTableSortSummaryEntry[] }>,
   ) => string;
 }
 
@@ -240,8 +268,8 @@ export interface DataTableProps<Row> {
   onclearfilters?: () => void;
   /**
    * Called with no argument on a press of "Reset table"; the button shows while this is given and a column is
-   * sortable or offers a filter (applied or not), and no invalid-input alert shows but one about the sort, filter or
-   * search props.
+   * sortable or offers a filter (applied or not), and no invalid-input alert shows but one about the sort, filter,
+   * search, column state or class props.
    */
   onreset?: () => void;
   /**
@@ -289,6 +317,24 @@ export interface DataTableProps<Row> {
         readonly column: DataTableColumn<Row>;
       }) => string | null | undefined)
     | null;
+  /**
+   * The application's column state: the columns it hides. Null or absent: every column shows. The table shows the
+   * state it is given and never changes it itself.
+   */
+  columnState?: DataTableColumnState | null;
+}
+
+/**
+ * The application's column state, which it stores as the user's preference. A state that is not an object, or whose
+ * `hidden` is missing or not a list, shows the invalid-input alert. `order` (a list) and `widths` (an object) are
+ * checked when given but not yet applied.
+ */
+export interface DataTableColumnState {
+  /**
+   * The ids of the hidden columns. An id that names no column hides nothing; at least one given column must stay
+   * shown.
+   */
+  readonly hidden: readonly string[];
 }
 
 /**

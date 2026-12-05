@@ -11,7 +11,12 @@
     | "onclearfilter"
     | "onclearfilters"
     | "onreset"
-  > & { fault: TableFault | null; words: DataTableMessages };
+  > & {
+    fault: TableFault | null;
+    words: DataTableMessages;
+    // The ids of the hidden columns, whose badges come last (FILT-23)
+    hidden: readonly string[];
+  };
 
   const {
     fault,
@@ -22,11 +27,12 @@
     onclearfilter,
     onclearfilters,
     onreset,
+    hidden,
   }: Props = $props();
   // The applied filters as badges; none while the alert shows, as the table cannot vouch for filters it could not
   // validate (FILT-08)
   const badgeList = $derived(
-    fault === null ? badges(columns, filters, words) : [],
+    fault === null ? badges(columns, filters, words, hidden) : [],
   );
 </script>
 
