@@ -1,0 +1,6 @@
+# The contrast-theme spike's own pnpm settings (#428): a workspace of its own, so nothing reaches the root's
+# package.json or lockfile. Same rules as the root.
+pmOnFail: ignore
+allowBuilds: {}
+strictDepBuilds: true
+minimumReleaseAge: 4320

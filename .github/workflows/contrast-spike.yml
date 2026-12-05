@@ -1,0 +1,142 @@
+name: Contrast theme spike
+
+# The spike of #428 for PRD-A8: can a real Windows contrast theme be turned on in a hosted Windows runner so that
+# Firefox, Google Chrome and Microsoft Edge render the page under forced colours? This file lives on the spike branch
+# only and runs on a push to it; it is never merged. The site is built on ubuntu (the repository has never built on
+# Windows) and served on Windows by the site's own server. Playwright comes from spike-contrast's own lockfile.
+on:
+  push:
+    branches: [spike/contrast-theme-428]
+
+permissions: {}
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  site:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version-file: .node-version
+      - name: Install the locked development dependencies
+        run: pnpm install --frozen-lockfile
+      - name: Build the test site
+        run: pnpm run site:build
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: site-dist
+          path: site/dist/
+          if-no-files-found: error
+
+  # Three jobs, each on a fresh runner, so the result must repeat. Four phases per job, each its own Playwright call
+  # with its own output folder; the later ones run whatever the earlier ones did, so every phase reports. One native
+  # command per step: the runner's PowerShell stops on a failed program only when it is the step's last command.
+  contrast:
+    needs: [site]
+    runs-on: windows-latest
+    timeout-minutes: 30
+    permissions:
+      contents: read
+    strategy:
+      fail-fast: false
+      matrix:
+        run: [1, 2, 3]
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version-file: .node-version
+      - name: Runner image
+        run: Write-Output "$env:ImageOS $env:ImageVersion $([Environment]::OSVersion.VersionString)"
+      # The Themes service applies a theme; a Server image has not always run it
+      - name: Themes service
+        run: Get-Service Themes | Format-List Name, Status, StartType
+      - name: Preinstalled browsers
+        run: |
+          foreach ($path in @("${env:ProgramFiles}\Google\Chrome\Application\chrome.exe",
+                              "${env:ProgramFiles(x86)}\Microsoft\Edge\Application\msedge.exe")) {
+            if (Test-Path $path) { Write-Output "$path $((Get-Item $path).VersionInfo.ProductVersion)" }
+          }
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: site-dist
+          path: site/dist/
+      # site/server.ts imports @coding_doc/sveltedt/query, which the root install resolves through the site's
+      # workspace link; this job installs no root dependency, so it makes that one link itself
+      - name: Link the package for the site's server
+        run: |
+          New-Item -ItemType Directory -Force -Path site/node_modules/@coding_doc | Out-Null
+          New-Item -ItemType Junction -Path site/node_modules/@coding_doc/sveltedt -Target $PWD.Path
+      - name: Install the spike's locked dependencies
+        working-directory: spike-contrast
+        run: pnpm install --frozen-lockfile
+      - name: Install Playwright's Firefox
+        working-directory: spike-contrast
+        run: pnpm exec playwright install firefox
+      # Phase 1, the control: before the theme, with no media emulation, forced colours are off (the runner is not
+      # already in a contrast theme)
+      - id: control
+        name: "Control: no theme, no emulation"
+        working-directory: spike-contrast
+        env:
+          EXPECT_FORCED_COLORS: none
+        run: >-
+          pnpm exec playwright test --project firefox-system --project chrome-system --project msedge-system
+          --output results-control
+      # Phase 2, the fallback's evidence: Playwright's emulation, labelled emulated in the project, folder and record
+      - id: emulated
+        if: ${{ !cancelled() }}
+        name: "Emulated: Playwright's forcedColors active, no theme"
+        working-directory: spike-contrast
+        run: >-
+          pnpm exec playwright test --project firefox-emulated --project chrome-emulated --project msedge-emulated
+          --output results-emulated
+      # Phase 3: the OS contrast theme, through the HighContrast setting's API; writes theme-colors.json
+      - id: theme
+        if: ${{ !cancelled() }}
+        name: Turn the Windows contrast theme on
+        working-directory: spike-contrast
+        run: ./set-contrast-theme.ps1
+      # Phase 4: the same page with no media emulation, now under the OS theme
+      - id: system
+        if: ${{ !cancelled() && steps.theme.outcome == 'success' }}
+        name: "System theme: contrast theme on, no emulation"
+        working-directory: spike-contrast
+        env:
+          EXPECT_FORCED_COLORS: active
+        run: >-
+          pnpm exec playwright test --project firefox-system --project chrome-system --project msedge-system
+          --output results-system
+      # Phase 5, recorded only: Playwright's defaults under the theme (Chromium emulates forced-colors none by default)
+      - id: defaults
+        if: ${{ !cancelled() && steps.theme.outcome == 'success' }}
+        name: "Defaults: contrast theme on, Playwright's default media options"
+        working-directory: spike-contrast
+        env:
+          EXPECT_FORCED_COLORS: active
+        run: pnpm exec playwright test --project firefox-default --project chrome-default --output results-default
+      - name: Upload the records and screenshots
+        if: ${{ !cancelled() }}
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: contrast-results-${{ matrix.run }}
+          path: |
+            spike-contrast/results-control/
+            spike-contrast/results-emulated/
+            spike-contrast/results-system/
+            spike-contrast/results-default/
+            spike-contrast/theme-colors.json
+          if-no-files-found: error
