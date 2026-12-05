@@ -7,7 +7,7 @@
 import { once } from "node:events";
 import type { AddressInfo } from "node:net";
 import { join } from "node:path";
-import { chromium } from "@playwright/test";
+import { chromium, type Browser } from "@playwright/test";
 import { siteServer } from "../site/server.ts";
 import { HERE } from "./gate-step.ts";
 import { CANNOT } from "./pinned.ts";
@@ -20,8 +20,9 @@ async function main(): Promise<void> {
   server.listen(0, "127.0.0.1");
   await once(server, "listening");
   const { port } = server.address() as AddressInfo;
-  const browser = await chromium.launch();
+  let browser: Browser | undefined;
   try {
+    browser = await chromium.launch();
     const page = await browser.newPage({
       viewport: { width: 760, height: 900 },
       deviceScaleFactor: 2,
@@ -37,6 +38,8 @@ async function main(): Promise<void> {
     await page.evaluate(() => {
       document.querySelector("h1")?.style.setProperty("display", "none");
       document.body.style.setProperty("margin", "16px");
+      // boundingBox() measures in the viewport and the clip is in the page: they agree only at the top
+      window.scrollTo(0, 0);
     });
     const table = await page.locator(".sdt").boundingBox();
     const pager = await page.locator(".sdt-pager").boundingBox();
@@ -56,7 +59,7 @@ async function main(): Promise<void> {
     });
     process.stdout.write(`Wrote ${OUT}\n`);
   } finally {
-    await browser.close();
+    await browser?.close();
     server.close();
   }
 }

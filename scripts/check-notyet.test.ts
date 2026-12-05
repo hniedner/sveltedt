@@ -114,6 +114,11 @@ const ROWS: { row: string; change: Partial<NotYetInput>; expect: string[] }[] =
       expect: [],
     },
     {
+      row: "PRD-X4 named in the body after the page's last heading",
+      change: { page: page("PRD-X2").replace("text\n", "- PRD-X4: later\n") },
+      expect: [],
+    },
+    {
       row: "the test file names TST-010 and XTST-01, not TST-01",
       change: { tests: { "a.test.ts": "// TST-010 XTST-01\n" } },
       expect: [untested("PRD-X1")],

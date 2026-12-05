@@ -1147,6 +1147,7 @@ whose section has a `- **Priority:**` line of must, should or later.
   | `TST-01` in a stylesheet marker, the test file empty; the page names `PRD-X2` and `PRD-X4` | passes |
   | a `- Traces:` line naming `PRD-X4` under a `## ` heading that follows `TST-01`; the page names `PRD-X2` | finding for `PRD-X4` |
   | `PRD-X4` named in a heading of the page | passes |
+  | `PRD-X4` named in the body after the page's last heading | passes |
   | the test file names `TST-010` and `XTST-01`, not `TST-01` | finding for `PRD-X1` |
   | `PRD-X5` (should) holds `- **Priority:** must` inside a line of its text | passes |
   | a section `PRD-X6` whose priority is `must-not`, and a heading `#### PRD-X7 (draft)` | a finding for each |

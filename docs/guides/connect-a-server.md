@@ -1,5 +1,7 @@
 # Connect a server
 
+Install the package and import its stylesheet as [the README's quick start](../../README.md#quick-start) shows.
+
 The connection helper sends the table's requests in the form of DataTables' server-side processing, so a backend
 that already answers DataTables keeps working. This page of the consumer project, `src/routes/connection/+page.svelte`,
 loads its rows from a route of its own, five to a page, with the global search and a text filter on the Order column:

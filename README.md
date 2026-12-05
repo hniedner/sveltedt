@@ -7,10 +7,11 @@
 [![licence](https://img.shields.io/github/license/hniedner/sveltedt)](LICENSE)
 
 A data table for Svelte 5, inspired by DataTables (datatables.net), built to be accessible and usable under a strict
-content-security policy. It shows server-side or client-side data with components, props, callbacks and snippets,
-not an imitation of DataTables' JavaScript API, and is styled by one stylesheet and prefixed tokens that work with
-any CSS approach, Tailwind 4 included. A project migrating from DataTables keeps its server-side backend through the
-connection helper. SvelteDT is an independent project, not affiliated with or endorsed by DataTables.
+content-security policy. It shows server-side or client-side data with components, props, callbacks and snippets, not an
+imitation of DataTables' JavaScript API, and is styled by one stylesheet and prefixed tokens that work with any CSS
+approach, Tailwind 4 included. A server that answers DataTables' server-side requests can feed it through the connection
+helper, tested so far against answers written by hand. SvelteDT is an independent project, not affiliated with or
+endorsed by DataTables.
 
 ![SvelteDT on the test site: a Search field and a Reset table button above a table of items with the columns Name and
 Region, each with a filter button, and Amount, sorted from the highest amount down; two rows without a region are

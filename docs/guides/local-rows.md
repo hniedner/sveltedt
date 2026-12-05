@@ -1,5 +1,7 @@
 # Rows the application holds
 
+Install the package and import its stylesheet as [the README's quick start](../../README.md#quick-start) shows.
+
 The local data source sorts, filters, searches and pages rows your page already holds, with the same
 table and pager props as the connection helper and no request. This page of the consumer project,
 `src/routes/local/+page.svelte`, shows the 20 example orders five to a page:

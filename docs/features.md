@@ -88,7 +88,8 @@ is in [What SvelteDT does not do yet](not-yet.md). SvelteDT holds:
   once on Enter, or on Enter only with `searchOnEnter`, and then says "Press Enter to apply."; the text emitted has no
   leading or trailing white space, while the field keeps what was typed. A text that, trimmed, holds a control
   character or is longer than `maxLength` (255 by default, counted in code points, not bytes) is not emitted: the
-  field is marked invalid, with a message of its own for each condition. It shows the applied `search`, and keeps newer typing when `search` changes.
+  field is marked invalid, with a message of its own for each condition. It shows the applied `search`, and keeps
+  newer typing when `search` changes.
   An application that wants another field leaves out `onsearch` and renders its own, and then has neither the pause,
   the trimming, the refusal nor the newer-typing rule. Enter in the field never submits a `<form>` the table sits in,
   and Enter that ends an input method's composition does not apply the search. Limit: an application that applies
@@ -135,8 +136,8 @@ is in [What SvelteDT does not do yet](not-yet.md). SvelteDT holds:
   line, so wrap a panel in a block element; opening or closing a panel moves the status line and the table, as any
   content above them does; with a panel open, Tab reaches "Cancel" only after the panel's controls; the table moves no
   focus when a panel opens or closes (see [A button that opens a panel](guides/panels.md));
-- the connection helper, exported as `@coding_doc/sveltedt/connection`: `createConnection` sends the first request through
-  the application's `send({ request, signal })`, maps the answer to rows and totals, and changes page through
+- the connection helper, exported as `@coding_doc/sveltedt/connection`: `createConnection` sends the first request
+  through the application's `send({ request, signal })`, maps the answer to rows and totals, and changes page through
   `pager.onpage` with the rows kept while busy. An answer it cannot map (its message names the check that failed), an
   answer with a truthy `error` (the server's text counts), and a `send` that rejects, throws or returns no promise each
   show the failed state and reach `onerror` once, and no server text is shown. An answer's failure carries `code`, a
@@ -169,7 +170,7 @@ is in [What SvelteDT does not do yet](not-yet.md). SvelteDT holds:
   function, `createLocalQuery` from `@coding_doc/sveltedt/query`, answers the same query in plain Node. Text sorts by
   a collator for the given locale, and the search is DataTables' smart search. The test site's local page
   (`/local.html`) sorts, searches and filters its items with it, proved in Chromium, Firefox and WebKit. Limit: a page
-  change, or a search, filter or sort that keeps the number of rows on the page, is not announced (LOCAL-35). Its
+  change, search or filter that keeps the number of rows on the page is not announced (LOCAL-35). Its
   options, failures and server use are in [Rows the application holds](guides/local-rows.md);
 - column classes and alignment: a column's `class` on its header cell and body cells, `headerClass` on its header
   cell only, after `class`, and `align` (`"start"`, the default, `"center"` or `"end"`, following the text
