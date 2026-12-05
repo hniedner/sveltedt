@@ -28,6 +28,7 @@ import {
   PASSING_VITEST,
   vitestTest,
 } from "./check-repo.fixture.ts";
+import { PROVES } from "./trace.ts";
 
 test("dependencies: passes on exact development versions, esm-env and the svelte peer shipped", () => {
   expect("dependencies", repo(), 0);
@@ -382,25 +383,51 @@ test("ci.yml: the browser job runs each engine on Linux, each uploading its resu
   assert.deepEqual(names, ["browser-results-${{ matrix.engine }}"]);
 });
 // Two statements the fixture's passing steps prove (SUP-04: dependencies, REL-01: supply), one the package step proves
-// (PKG-01, which does not run) and one no step proves
+// (PKG-01: the step is not applicable here, nothing being under src/lib) and one no step proves
 const GATE_SPEC = ["SUP-04", "REL-01", "PKG-01", "TST-01"]
   .map((id) => `**${id}** It MUST hold.\n\n- Reason: r.\n- Layer: l.\n`)
   .join("\n");
-const gateRepo = () => repo((root) => put(root, "spec/a.md", GATE_SPEC));
+const gateRepo = (change: (root: string) => void = () => {}) =>
+  repo((root) => {
+    put(root, "spec/a.md", GATE_SPEC);
+    change(root);
+  });
 test("trace: a statement no marker names is tested by a gate step when its step passed earlier in the same run", () => {
-  const out = expect("dependencies supply trace", gateRepo(), 0);
+  const out = expect("dependencies supply package trace", gateRepo(), 0);
   assert.match(out, /^PASS dependencies:/m);
   assert.match(out, /^PASS supply:/m);
+  assert.match(out, /^NOT APPLICABLE package:/m);
   assert.match(out, /^ {2}not yet tested \(2\):\n {4}PKG-01\n {4}TST-01$/m);
   assert.match(
     out,
     /^PASS trace: .*; 0 of 4 statements tested by a marked test, 2 by a gate step \(dependencies, supply\)$/m,
   );
 });
-test("trace: run alone, it counts no gate step and lists the statements the steps prove", () => {
-  const out = expect("trace", gateRepo(), 0);
-  assert.match(out, /^ {2}not yet tested \(4\):/m);
-  assert.doesNotMatch(out, /gate step/);
+test("trace: run alone or before the steps, it counts no gate step and lists the statements they prove", () => {
+  for (const steps of ["trace", "trace dependencies supply"]) {
+    const out = expect(steps, gateRepo(), 0);
+    assert.match(out, /^ {2}not yet tested \(4\):/m);
+    assert.match(out, /^PASS trace: .*; 0 of 4 statements tested$/m);
+  }
+});
+test("trace: a statement a marked test and a gate step both prove counts once, as marked", () => {
+  const marked = vitestTest(`// @spec("SUP-04")\n${PASSING_VITEST}`);
+  const out = expect("dependencies supply trace", gateRepo(marked), 0);
+  assert.match(
+    out,
+    /^PASS trace: .*; 1 of 4 statements tested by a marked test, 1 by a gate step \(supply\)$/m,
+  );
+});
+test("all: every step that proves statements runs before trace", () => {
+  const out = expect("all", repo(), 0);
+  const ran = [...out.matchAll(/^(?:PASS|NOT APPLICABLE) ([\w-]+):/gm)].map(
+    (m) => m[1],
+  );
+  const late = Object.keys(PROVES).filter(
+    (step) =>
+      !(ran.indexOf(step) >= 0 && ran.indexOf(step) < ran.indexOf("trace")),
+  );
+  assert.deepEqual(late, []);
 });
 test("all: test, trace and diff-coverage share one vitest run", () => {
   // A wrapper around the real vitest that counts its runs

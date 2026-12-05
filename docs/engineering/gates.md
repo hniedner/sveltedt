@@ -83,7 +83,8 @@ only on Linux, in CI.
   once, in `PROVES` (`scripts/trace.ts`): that entry is the step's marker. A statement no test marker names counts
   as *tested by a gate step* when every step that names it passed earlier in the same run; run alone, or after such
   a step was not applicable, `trace` lists it as not yet tested. The gate's own tests hold each entry to a statement
-  of the spec and to its step's script. The summary gives the two counts apart: tested by a marked test, tested by a
+  of the spec and to a mention in its step's script (a guard against drift, not a proof that the step checks it).
+  When a gate step proved a statement, the summary gives the two counts apart: tested by a marked test, tested by a
   gate step.
 - The trace is a map of which statement has a passing proof, not a proof that the proof can fail: that is the
   author's stated break (method section 2) and review.
