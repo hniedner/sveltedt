@@ -96,9 +96,10 @@ test("COL-26, a press on Columns opens one dialog named Columns and moves focus 
   await expect(box(page, "Name")).toBeFocused();
 });
 
-// A pointer press on a target outside the open chooser, at the first point of the target's middle line, scanned from
-// its start or from its end where `from` says "end", where the target itself is hit: the chooser opens under its button
-// and may cover part of the first header cell, how much depends on the engine and its fonts
+// A pointer press on a target outside the open chooser, at the middle of the first stretch of the target's middle line,
+// scanned from its start or from its end where `from` says "end", where the target itself is hit: the chooser opens
+// under its button and may cover part of the first header cell, how much depends on the engine and its fonts. The scan
+// reads the border box and Playwright's position is from the padding box, so the border is taken off
 async function pressOutside(
   page: Page,
   target: Locator,
@@ -107,12 +108,19 @@ async function pressOutside(
   const position = await target.evaluate((element, end) => {
     const box = element.getBoundingClientRect();
     const y = box.height / 2;
-    for (let step = 1; step < box.width; step += 1) {
-      const x = end ? box.width - step : step;
+    const hits = (x: number) => {
       const hit = document.elementFromPoint(box.x + x, box.y + y);
-      if (hit !== null && element.contains(hit)) return { x, y };
-    }
-    return null;
+      return hit !== null && element.contains(hit);
+    };
+    const xs = Array.from({ length: Math.floor(box.width) }, (_, x) =>
+      end ? box.width - 1 - x : x,
+    );
+    const first = xs.findIndex(hits);
+    if (first === -1) return null;
+    let last = first;
+    while (last + 1 < xs.length && hits(xs[last + 1] ?? 0)) last += 1;
+    const x = ((xs[first] ?? 0) + (xs[last] ?? 0)) / 2;
+    return { x: x - element.clientLeft, y: y - element.clientTop };
   }, from === "end");
   if (position === null)
     throw new Error("could not check: the chooser covers the whole target");
