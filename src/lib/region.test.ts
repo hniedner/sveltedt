@@ -117,6 +117,32 @@ describe("A11Y-12, the region's Tab stop in the simulated DOM", () => {
     ]);
   });
 
+  // A region that took focus by script (FILT-50) keeps a stop for it: -1 while it is no Tab stop, gone with its focus
+  it("gives a focused region tabindex -1 when the content fits, and removes it on blur", async () => {
+    const { region, observer } = await mount();
+    measure(region, 700, 600);
+    observer.callback();
+    region.focus();
+    measure(region, 600, 600);
+    observer.callback();
+    expect(document.activeElement).toBe(region);
+    expect(region.getAttribute("tabindex")).toBe("-1");
+    region.blur();
+    expect(region.hasAttribute("tabindex")).toBe(false);
+  });
+
+  it("keeps the Tab stop of a wide region on blur", async () => {
+    const { region, observer } = await mount();
+    measure(region, 600, 600);
+    region.tabIndex = -1;
+    region.focus();
+    observer.callback();
+    measure(region, 700, 600);
+    observer.callback();
+    region.blur();
+    expect(region.getAttribute("tabindex")).toBe("0");
+  });
+
   it("neither throws nor sets a tabindex where the environment has no ResizeObserver", async () => {
     vi.unstubAllGlobals();
     expect(typeof ResizeObserver).toBe("undefined");

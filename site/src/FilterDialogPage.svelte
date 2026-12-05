@@ -15,7 +15,8 @@
   // `busy`, `status` and `count` (the number of rows) through window.__table.set and reads every `onfilter`, `onsort`,
   // `onclearfilter` and `onsearch` argument from window.__calls, with `submits` and `escapes`, the Escape keys an
   // application listener on `document` received, added before the table mounts (FILT-36). `onclearfilter` drops the
-  // column's filter, as an application does (FILT-24). `?many` gives Kind 40 options (FILT-69).
+  // column's filter, as an application does (FILT-24). `?many` gives Kind 40 options (FILT-69). `hidden`, set the same
+  // way, is the column state's hidden columns (FILT-50).
   interface Item {
     id: string;
     name: string;
@@ -38,6 +39,7 @@
     busy: boolean;
     status: "loading" | "ready";
     count: number;
+    hidden: string[];
   }>({
     filters: {},
     search: "",
@@ -45,6 +47,7 @@
     status: "ready",
     // `?rows=` gives that many rows at load, and `?short` a region 20 CSS px tall that scrolls (FILT-34)
     count: Number(query.get("rows") ?? 2),
+    hidden: [],
   });
   const calls: {
     onfilter: unknown[];
@@ -184,6 +187,7 @@
     searchOnEnter={settings.searchOnEnter}
     maxLength={settings.maxLength}
     messages={query.has("words") ? german : undefined}
+    columnState={{ hidden: table.hidden }}
   />
 {/snippet}
 

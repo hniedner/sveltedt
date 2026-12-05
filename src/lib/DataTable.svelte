@@ -165,18 +165,20 @@ The data table. Its props are {@link DataTableProps}.
       table.focus({ preventScroll: true });
     }
   }
-  // A pressed badge goes, so focus moves to its column's filter button, not to the page body (FILT-24). Before the
-  // callback, so an application that moves focus itself keeps its choice. A badge shows only while no fault does
-  // (FILT-08), and FILT-32 refuses a filter on a column without one and a column filter without onclearfilter, so the
-  // table, the button and the callback are there
+  // A pressed badge goes, so focus moves to its column's filter button, not to the page body (FILT-24), or to the region
+  // for a hidden column, which has no button (FILT-50). Before the callback, so an application that moves focus itself
+  // keeps its choice. A badge shows only while no fault does (FILT-08), and FILT-32 refuses a filter on a column
+  // without one and a column filter without onclearfilter, so the table, the button and the callback are there
   function clearFilter(change: Readonly<{ id: string }>): void {
     // Stryker disable OptionalChaining: unreachable fallbacks, see above
-    const index = columns.findIndex((column) => column.id === change.id);
-    table
-      ?.querySelector<HTMLElement>(
-        `thead th:nth-child(${String(index + 1)}) button[popovertarget]`,
-      )
-      ?.focus();
+    const index = shownColumns.findIndex((column) => column.id === change.id);
+    if (index === -1) view.focusRegion();
+    else
+      table
+        ?.querySelector<HTMLElement>(
+          `thead th:nth-child(${String(index + 1)}) button[popovertarget]`,
+        )
+        ?.focus();
     onclearfilter?.(change);
     // Stryker restore OptionalChaining
   }
