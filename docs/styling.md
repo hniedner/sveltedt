@@ -63,6 +63,9 @@ Set a token on any ancestor of the table and the pager (or on `:root`) to change
 
 | Token                     | Paints                                                                                                                                                                                                                    | Fallback                                     |
 | ------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------- |
+| `--sdt-surface`           | the body rows' surface, a message row's included                                                                                                                                                                          | `Canvas`                                     |
+| `--sdt-text`              | the body rows' text, set with `--sdt-surface`                                                                                                                                                                             | `CanvasText`                                 |
+| `--sdt-stripe`            | the surface of every other data row, from the first, with `striped`                                                                                                                                                       | `color-mix(in srgb, CanvasText 4%, Canvas)`  |
 | `--sdt-border`            | the divider between two data rows                                                                                                                                                                                         | `color-mix(in srgb, CanvasText 15%, Canvas)` |
 | `--sdt-header-border`     | the rule below the header cells and below the last body row                                                                                                                                                               | `color-mix(in srgb, CanvasText 30%, Canvas)` |
 | `--sdt-progress`          | the progress indicator's bar                                                                                                                                                                                              | `CanvasText`                                 |
@@ -77,8 +80,13 @@ Each fallback is a CSS system colour or a mix of two, which takes the page's `co
 `color-scheme: light dark` to follow the user's light or dark preference) and the user's forced-colours palette, so the
 table is readable with no token set. The progress bar's default is the system text colour (`CanvasText`).
 
-Set the two dialog tokens together, and the two button tokens: a dark background with the fallback text colour, which
-is dark under a light `color-scheme`, is unreadable.
+Set the two dialog tokens together, the two button tokens, and `--sdt-text` with the two row surfaces: a dark
+background with the fallback text colour, which is dark under a light `color-scheme`, is unreadable. A bare name is
+the body rows'; a part's token starts with the part's name (`--sdt-dialog-text`).
+
+The body rows paint their own surface. On a page that is dark by its own colours, without `color-scheme: dark`, the
+fallbacks are light, so the body shows as a light block with dark text: set `color-scheme: dark` on the page, or the
+row tokens.
 
 The region's focus indicator is the browser's own focus ring: it has no token, and an application rule that removes
 outlines removes it.
@@ -90,15 +98,23 @@ A colour you set on a token should keep at least this contrast ratio against its
 
 | Foreground role                                                                               | Foreground token       | Background role                | Background token          | Ratio |
 | --------------------------------------------------------------------------------------------- | ---------------------- | ------------------------------ | ------------------------- | ----- |
-| the progress indicator                                                                        | `--sdt-progress`       | the surface                    | none                      | 3     |
-| the border of a button or a field (not the sort buttons), "Cancel" and "Try again" among them | `--sdt-control-border` | the surface                    | none                      | 3     |
+| body text                                                                                     | `--sdt-text`           | the surface                    | `--sdt-surface`           | 4.5   |
+| body text                                                                                     | `--sdt-text`           | the stripe                     | `--sdt-stripe`            | 4.5   |
+| the border of a button or a field (not the sort buttons), "Cancel" and "Try again" among them | `--sdt-control-border` | the page                       | none                      | 3     |
 | a button's text, on the line above the region, "Try again" or the current page                | `--sdt-button-text`    | a button's surface             | `--sdt-button-background` | 4.5   |
 | the border of such a button                                                                   | `--sdt-control-border` | a button's surface             | `--sdt-button-background` | 3     |
 | the filter dialog's text                                                                      | `--sdt-dialog-text`    | the filter dialog's background | `--sdt-dialog-background` | 4.5   |
 | the filter dialog's border                                                                    | `--sdt-control-border` | the filter dialog's background | `--sdt-dialog-background` | 3     |
 
-The table paints no background of its own but its buttons' surface: the surface is your page's background (`Canvas`
-unless you set one), so check each pair against it.
+The table paints its body rows and its buttons. Everything else, the progress indicator and the controls outside the
+table among it, stands on the page: your page's background (`Canvas` unless you set one), so check those pairs against
+it.
+
+## Variants
+
+`striped`, `true` by default as in DataTables' `display` class, gives every other data row, from the first,
+`--sdt-stripe`. The count starts on each page; the empty and the stopped message are not counted. Pass `false` to
+turn it off; `null` or leaving it out keeps the default.
 
 ## Example token set
 
@@ -166,6 +182,10 @@ const rowClass = ({ row }) => (row.overdue ? "overdue" : undefined);
 const cellClass = ({ row, column }) =>
   column.id === "total" && row.total < 0 ? "negative" : undefined;
 ```
+
+A background your row class sets reaches the row's cells, and replaces the stripe on that row.
+Make it opaque (a translucent one will show what lies under a sticky cell), and set the text colour with it if it
+needs one. With Tailwind, import the stylesheet in the components layer (see "Import"), so the utility wins.
 
 Return class names your application picks, as above, not values taken from the data: a value such as a status text
 lands as classes and can name any class on the page.

@@ -411,20 +411,18 @@ planted slowdowns, two tables on one page) come with the parts that need them.
 - Layer: real browser.
 - Traces: PRD-W7, PRD-T4.
 
-**VIEW-02** The list page MUST pass `density`, `striped`, `hover`, `cellBorders` and `orderColumn` from its URL to its
-table.
+**VIEW-02** The list page MUST pass `density`, `hover`, `cellBorders` and `orderColumn` from its URL to its table.
 - Examples (the test runs every row with `tokens=light`; what it reads is the behaviour the named statement of
   `spec/table.md` states for that prop):
 
   | URL | The table shows |
   |---|---|
   | `/?density=compact` | the compact padding of THEME-19 |
-  | `/?striped` | the stripe on every second data row (THEME-20) |
-  | `/?striped=1` | the same |
   | `/?cellBorders` | the borders of THEME-36 |
-  | `/?density=compact&striped&cellBorders` | the compact padding, the stripe and the borders at once |
+  | `/?cellBorders=1` | the same |
+  | `/?density=compact&cellBorders` | the compact padding and the borders at once |
   | `/?density=dense` | the alert of THEME-38 for `density` (the value is passed as given) |
-  | `/?striped=true` | the alert of THEME-38 for the variants (the text "true" is passed as given) |
+  | `/?cellBorders=true` | the alert of THEME-38 for the variants (the text "true" is passed as given) |
   | `/?hover=yes` | the alert of THEME-38 for the variants |
   | `/?orderColumn=yes` | the alert of THEME-38 for the variants |
   | `/` | none of the above |
@@ -433,7 +431,7 @@ table.
   a value unchanged lets the table's own fault handling show a typo instead of the page hiding it. The surfaces of
   `hover` and `orderColumn` are shown by their own statements (a later theming branch; THEME-25's examples sort by
   Name, Code and Date, while the list page sorts only its Order column, LIST-03); here their alert rows show that each
-  reaches the table.
+  reaches the table. A boolean parameter is read as VIEW-05 reads `striped`.
 - Layer: real browser.
 - Traces: PRD-W7.
 
@@ -453,13 +451,31 @@ table.
 - Layer: real browser.
 - Traces: PRD-W7.
 
-**VIEW-04** Each URL in the examples of VIEW-01 to VIEW-03 MUST raise no policy violation.
+**VIEW-04** Each URL in the examples of VIEW-01 to VIEW-03 and VIEW-05 MUST raise no policy violation.
 - Example: as POL-04, in its order of reads (the policy header, the listener present, the page loaded, the table
   rendered, then the listener's list), for each such URL; "the table rendered" is, as the URL's row says, a table,
-  the alert of THEME-38 (the alert rows of VIEW-02) or the unknown-value text (VIEW-03). The list is empty for each.
+  the alert of THEME-38 or THEME-61 (the alert rows of VIEW-02 and VIEW-05) or the unknown-value text (VIEW-03). The
+  list is empty for each.
 - Reason: the views switch tokens and props without inline styles or scripts (PRD-W4, PRD-S1).
 - Layer: real browser.
 - Traces: PRD-W7, PRD-S1, PRD-W4.
+
+**VIEW-05** The list page MUST pass `striped` from its URL to its table: a parameter not in the URL is not given, an
+empty value or `1` is `true`, `0` is `false`, and any other value is passed as given.
+- Examples (the test runs every row with `tokens=light`; what it reads is the behaviour the named statement of
+  `spec/table.md` states for that prop):
+
+  | URL | The table shows |
+  |---|---|
+  | `/` | the stripe on the first, third and every odd row (THEME-62), the default |
+  | `/?striped=0` | no stripe |
+  | `/?striped` or `/?striped=1` | the stripe on the odd rows |
+  | `/?striped=true` | the alert of THEME-61 (the text "true" is passed as given) |
+
+- Reason: the variant views of PRD section 4.3 turn each variant on and off on one page (PRD-W7); passing a value
+  unchanged lets the table's own fault handling show a typo instead of the page hiding it.
+- Layer: real browser.
+- Traces: PRD-W7.
 
 ## 6. The full page, in part (FULL, milestones 7 and 8)
 
@@ -1033,9 +1049,10 @@ region.
 **LPAGE-06** The local page MUST mark, from the item, the body row of an item with no region (its `rowClass` gives the
 Tailwind class `bg-amber-100`) and the Amount cell of an item whose amount is 250 or more (its `cellClass` gives
 `font-bold`), each in a style a reader sees, and the marks MUST stay with their items when the rows change.
-- Examples (the test runs every row; "marked" is: a marked row's `tr` has a computed background colour that is not
-  transparent, an unmarked one's is transparent; a marked Amount cell's computed font weight is 700, an unmarked
-  one's 400):
+- Examples (the test runs every row; "marked" is: each cell of a marked row has the computed background colour of
+  `bg-amber-100`, read from an element the test gives that class, and no cell of an unmarked row has it; a marked
+  Amount cell's computed font weight is 700, an unmarked one's 400; the cells are read, not the row, because a cell
+  is what a reader sees, THEME-62):
 
   | Open `/local.html`, then | The marked rows | The marked Amount cells |
   |---|---|---|
@@ -1043,9 +1060,10 @@ Tailwind class `bg-amber-100`) and the Amount cell of an item whose amount is 25
   | press "Name" | Item 5, 10 | Item 7 (250.00), Item 10 (262.50) |
   | press "Page 2" | Item 10, 20 | Item 10 (262.50), Item 13 (275.00) |
 
-  - Breaks that turn it red: `rowClass` not passed to `DataTable`; `cellClass` marking every column's cell, not the
-    Amount cell only (the Name cell of Item 22 is then bold); the rows marked by their place on the page, not by the
-    item (after "Name" the third and eighth rows, Item 3 and Item 8, would stay marked).
+  - Breaks that turn it red: `rowClass` not passed to `DataTable`; the package's stylesheet loaded outside Tailwind's
+    components layer, so its row surface beats the utility (`docs/styling.md`, "Import"); `cellClass` marking every
+    column's cell, not the Amount cell only (the Name cell of Item 22 is then bold); the rows marked by their place on
+    the page, not by the item (after "Name" the third and eighth rows, Item 3 and Item 8, would stay marked).
 - Reason: the owner's preview of the release that brought the class hooks (PRD-T8) opens a view of them (PRD-S7); a
   Tailwind class from the page's own source is how an application gives them. LPAGE-05's axe read covers the marked
   rows' contrast (Item 15 and 25 are on the first page).
@@ -1090,6 +1108,7 @@ Tailwind class `bg-amber-100`) and the Amount cell of an item whose amount is 25
 | VIEW-02 | PRD-W7 |
 | VIEW-03 | PRD-W7 |
 | VIEW-04 | PRD-W7, PRD-S1, PRD-W4 |
+| VIEW-05 | PRD-W7 |
 | FULL-01 | PRD-W6 |
 | FULL-02 | PRD-W6 |
 | FULL-03 | PRD-W7, PRD-W6 |
