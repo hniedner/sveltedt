@@ -19,6 +19,7 @@ Hidden columns, the column order and the column chooser, the first parts of the 
 - A categorical filter whose `options` is an empty list (a page that loads its options from the server starts so) is no filter yet: the column shows no filter button and needs no filter handler, where the table used to show the invalid-input alert. An applied filter for such a column still shows the alert (`filterStateInvalid`): leave its entry out until the options arrive.
 - The package's registry page shows a one-line description, keywords and the author, where it showed the README's badges.
 - After a sort, NVDA in Chrome and Edge reads the sort button's new description ("sorted ascending" and the rest), where it kept the one from before the sort: the description's id now changes with the sort state.
+- A column whose id is a name every object inherits (`constructor`, `toString`, `valueOf`, `__proto__`) no longer breaks the table when `filters` is given: the table reads only the own keys of `filters`, so such a column shows no badge it was not given, and with its own entry it shows the badge as any other column. Before, the whole table failed to render, with no console line that said why.
 
 ## Upgrade impact
 

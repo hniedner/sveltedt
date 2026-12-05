@@ -3628,10 +3628,13 @@ before the region, in document order.
   | `{}` | "Clear my criteria", "Reset table", the region |
   | Status's entry first and Name's second in `filters` | the badge of Name, then the badge of Status |
   | `filters` names a column that is not configured (the alert of RND-05) | "Clear my criteria", "Reset table", with no badge and no "Clear column filters" |
+  | `{}`, the columns one text-filter column "Odd" with the id `constructor`, `toString`, `valueOf` or `__proto__` | "Clear my criteria", "Reset table", the region |
+  | an own entry for Odd's id with the text "Beta", the same columns | the badge "Odd: contains “Beta”", "Clear my criteria", "Clear column filters", "Reset table", the region |
 
 - Reason: the application's own criteria sit beside the column filters they join, and the clearing controls follow
   what they clear (PRD section 5.2; WCAG 1.3.2). The badges follow the column order, not the key order of
-  `filters`, which a JSON answer or an object spread can change; the `criteria` snippet shows in the alert state as
+  `filters`, which a JSON answer or an object spread can change, and read only its own keys, so a column id that names
+  what every object inherits shows no badge it was not given; the `criteria` snippet shows in the alert state as
   `heading` and `actions` do (RND-10).
 - Layer: component.
 - Traces: PRD-B8, PRD-A3.
@@ -3671,6 +3674,9 @@ for the code the examples below list.
   `search` given as `null` is not given, like `sort`: it is state the server returns. `searchDelay` and `maxLength`
   given as `null` are faults, because the application sets them. A text filter's `emptyOption: false` is no fault.
   `searchDelay` 0 and `maxLength` 1 are valid.
+
+  A text-filter column whose id is a name every object inherits (`constructor`, `toString`, `valueOf`, `__proto__`)
+  with `filters` `{}` is no fault: only the own keys of `filters` are read (FILT-31).
 - Reason: a filter the table cannot show is a wrong table: the user would believe a narrowing the rows do not have,
   or press a control that does nothing (PRD-B16).
 - Layer: component.
