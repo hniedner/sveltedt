@@ -73,6 +73,10 @@
   6.1's order of minors).
   Amended by the owner on 2026-12-04 at about 11:25 PST (his choice "WebKit on macOS (Recommended)"): PRD-E1's Safari
   proof is Playwright's WebKit on a macOS runner, since Playwright cannot drive real Safari (#181).
+  Amended by the owner on 2026-12-05 ("I agree with the changes", #448): PRD-A5 drives NVDA with Firefox, Chrome and
+  Edge in CI, and VoiceOver, which started in one spike job of three (#429), is not driven in CI; PRD-A8's proof is
+  Firefox, Chrome and Edge under a real Windows contrast theme in CI (#447), without the emulation fallback; section
+  4.3's forced-colours row and question 6 state the spike results (#428, #430).
   Order: PRD (approved) -> spec -> plan -> tests -> code. Order of work (owner): first perfect SvelteDT with its test
   site, only then move on; the first app starts on 1.0.
 - **Date:** 2026-11-17.
