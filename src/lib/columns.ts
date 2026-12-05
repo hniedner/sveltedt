@@ -17,3 +17,25 @@ export function nextColumnState(
       : [...hidden, id],
   };
 }
+
+// The display order of the given column ids (COL-09): STUB, the given order
+export function columnOrder(
+  ids: readonly string[],
+  order: readonly string[] | undefined,
+): string[] {
+  void order;
+  return [...ids];
+}
+
+// The whole next column state after a move of column `id` one place (COL-08): STUB
+export function movedColumnState(
+  state: DataTableColumnState | null | undefined,
+  order: readonly string[],
+  id: string,
+  step: -1 | 1,
+): DataTableColumnState {
+  void order;
+  void id;
+  void step;
+  return { ...state, hidden: state?.hidden ?? [] };
+}

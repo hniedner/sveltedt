@@ -30,6 +30,10 @@ export const defaultMessages: DataTableMessages = {
   clearFilters: "Clear column filters",
   reset: "Reset table",
   columns: "Columns",
+  moveEarlier: "Move earlier",
+  moveLater: "Move later",
+  columnMoved: ({ label, position, count }) =>
+    `${label} moved to position ${number.format(position)} of ${number.format(count)}`,
   searchLabel: "Search",
   pressEnter: "Press Enter to apply.",
   textHiddenCharacter:

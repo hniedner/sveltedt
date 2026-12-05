@@ -182,6 +182,17 @@ export interface DataTableMessages {
   readonly reset: string;
   /** The label of the button that opens the column chooser, and the name of the chooser's dialog. */
   readonly columns: string;
+  /** The visible words of a chooser entry's button that moves its column one place earlier; its name adds the label. */
+  readonly moveEarlier: string;
+  /** The visible words of a chooser entry's button that moves its column one place later; its name adds the label. */
+  readonly moveLater: string;
+  /**
+   * The words the status region adds once a move shows in `columnState`, called with the moved column's label, its
+   * new position (from 1) among all given columns, and their count.
+   */
+  readonly columnMoved: (
+    move: Readonly<{ label: string; position: number; count: number }>,
+  ) => string;
   /** The visible label and the name of the global search field. */
   readonly searchLabel: string;
   /** The hint under the search field and a text filter's field while `searchOnEnter` is set. */
@@ -332,15 +343,18 @@ export interface DataTableProps<Row> {
    * as given, the same objects, not copies. The table shows the change only once `columnState` changes, and a second
    * press before that builds on `columnState` as the table applies it, not on the first press: set `columnState` at
    * once, before any saving that takes time. While `hidden` names every column, which hides none, a press builds on
-   * every column shown: only the ids that name no column are kept.
+   * every column shown: only the ids that name no column are kept. A press on an entry's "Move earlier" or "Move later"
+   * gives `columnState` with `order` listing every given column once, in the order shown after the move, and no other
+   * id; `hidden` and the other keys are passed on as given. "Move earlier" of the first entry and "Move later" of the
+   * last call nothing.
    */
   oncolumnstate?: (next: DataTableColumnState) => void;
 }
 
 /**
- * The application's column state, which it stores as the user's preference. A state that is not an object, or whose
- * `hidden` is missing or not a list, shows the invalid-input alert. `order` (a list) and `widths` (an object) are
- * checked when given but not yet applied. Other keys are kept: `oncolumnstate` passes them on unchanged.
+ * The application's column state, which it stores as the user's preference. A state that is not an object, whose
+ * `hidden` is missing or not a list, or whose `order` is given and not a list, shows the invalid-input alert. `widths`
+ * (an object) is checked when given but not yet applied. Other keys are kept: `oncolumnstate` passes them on unchanged.
  */
 export interface DataTableColumnState {
   /**
@@ -349,6 +363,12 @@ export interface DataTableColumnState {
    * preference, not access control: leave a column a user must not see out of `columns`.
    */
   readonly hidden: readonly string[];
+  /**
+   * The display order, a list of column ids. Columns it does not name follow in their given order; an id that names no
+   * column, and a column named again after its first place, change nothing, so a stored order outlives a release that
+   * adds or removes a column.
+   */
+  readonly order?: readonly string[];
 }
 
 /**
