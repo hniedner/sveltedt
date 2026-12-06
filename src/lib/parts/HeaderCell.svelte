@@ -137,6 +137,7 @@
     mark === "end" && "sdt-drop-end",
   ]}
   scope="col"
+  data-sdt-column={column.id}
   bind:this={cellElement}
   aria-label={column.label}
   aria-sort={order[0]?.id !== column.id

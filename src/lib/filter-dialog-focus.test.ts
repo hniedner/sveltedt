@@ -375,6 +375,24 @@ describe("FILT-24, a badge press in the simulated DOM", () => {
     );
   });
 
+  // #470: a cell before the data cells of every row, as a selection box column puts there (SEL-01), shifts no focus
+  it("Status's badge moves focus to Filter Status behind a leading non-data cell", () => {
+    const table = mount({
+      filters: {
+        name: { kind: "text", text: "Beta" },
+        status: { kind: "categorical", selected: ["active"] },
+      },
+    });
+    for (const row of table.container.querySelectorAll("tr"))
+      row.prepend(document.createElement(row.closest("thead") ? "th" : "td"));
+    within(table.container)
+      .getByRole("button", { name: "Clear filter Status: Active" })
+      .click();
+    expect(document.activeElement).toBe(
+      within(table.container).getByRole("button", { name: "Filter Status" }),
+    );
+  });
+
   // FILT-50 is a real-browser statement (site/browser/filter-dialog-focus.spec.ts): a hidden column has no filter
   // button, so focus goes to the region, which takes it by script with tabindex -1 until it loses it
   it("a hidden column's badge moves focus to the region, FILT-50", () => {

@@ -249,6 +249,27 @@ describe("a drag of the grip (COL-14, COL-15)", () => {
     expect(table.oncolumnstate).toHaveBeenCalledOnce();
   });
 
+  // #470: a cell before the data cells of every row, as a selection box column puts there (SEL-01), shifts no drop
+  it.each([
+    ["Code's header cell", (t: Table) => headerCell(t, "Code")],
+    ["a body cell of Code", (t: Table) => bodyCell(t, "Code")],
+  ])(
+    "released over %s behind a leading non-data cell moves Name to Code's place",
+    (_, cell) => {
+      const table = mount();
+      for (const row of table.container.querySelectorAll("tr"))
+        row.prepend(document.createElement(row.closest("thead") ? "th" : "td"));
+      const name = gripOf(table, "Name");
+      stubPoint();
+      name.grip.dispatchEvent(pointer("pointerdown"));
+      over(cell(table));
+      name.grip.dispatchEvent(pointer("pointerup"));
+      expect(table.oncolumnstate.mock.calls).toEqual([
+        [{ hidden: [], order: ["code", "name", "date"] }],
+      ]);
+    },
+  );
+
   it("is announced once as a move, when the next columnState shows it (COL-18)", async () => {
     const table = mount();
     const name = gripOf(table, "Name");
