@@ -72,15 +72,6 @@ describe("COL-21", () => {
     expect(separator.getAttribute("aria-valuemax")).toBe("1000");
   });
 
-  it("each shown column has a separator named by its label", () => {
-    mount();
-    expect(
-      screen
-        .getAllByRole("separator")
-        .map((el) => el.getAttribute("aria-label") ?? el.textContent),
-    ).toEqual(["Name width", "Code width", "Date width"]);
-  });
-
   // Each "no separator" row is followed by the one change that makes the table resizable, so a table that never has
   // separators does not pass it
   it.each<

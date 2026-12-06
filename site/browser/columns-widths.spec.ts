@@ -87,50 +87,8 @@ async function separatorFaults(page: Page, label: string, dir: Dir) {
 
 // @spec("COL-21")
 test.describe("COL-21, each column's separator: its value, its place in the Tab order, its box", () => {
-  const rows: [string, object, string][] = [
-    ["name 200, code 120, date 120", WIDTHS, "200"],
-    ["{}", {}, "150"],
-    ["only code 120", { code: 120 }, "150"],
-    ["name 30", { name: 30 }, "50"],
-    ["name 'wide', code 120", { name: "wide", code: 120 }, "150"],
-  ];
-  for (const [name, widths, now] of rows)
-    test(`widths ${name}: "Name width" is vertical, 50 to 1000, valuenow ${now}`, async ({
-      page,
-    }) => {
-      await start(page, widths);
-      const target = separator(page, "Name");
-      await expect(target, "could not check: no separator").toHaveCount(1);
-      await expect(target).toHaveAttribute("aria-valuenow", now);
-      await expect(target).toHaveAttribute("aria-orientation", "vertical");
-      await expect(target).toHaveAttribute("aria-valuemin", "50");
-      await expect(target).toHaveAttribute("aria-valuemax", "1000");
-    });
-
-  test("widths null, after widths were given: no separator", async ({
-    page,
-  }) => {
-    await start(page, WIDTHS);
-    await expect(
-      separator(page, "Name"),
-      "could not check: no separator while widths are given",
-    ).toHaveCount(1);
-    await set(page, { columnState: stateOf(null) });
-    await expect(page.getByRole("separator")).toHaveCount(0);
-  });
-
-  test("widths not given, after widths were given: no separator", async ({
-    page,
-  }) => {
-    await start(page, WIDTHS);
-    await expect(
-      separator(page, "Name"),
-      "could not check: no separator while widths are given",
-    ).toHaveCount(1);
-    await set(page, { columnState: { hidden: [] } });
-    await expect(page.getByRole("separator")).toHaveCount(0);
-  });
-
+  // The separator's values and when it shows are proved at the component layer (src/lib/column-widths.test.ts); a
+  // browser adds the Tab order and the box
   test("Tab from Name's last header control, Filter Name, reaches Name width", async ({
     page,
     browserName,
