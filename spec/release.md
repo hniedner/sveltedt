@@ -26,7 +26,8 @@
     canary. Each scan reports how many files it read; when it reads none, or a file it needs is missing, it reports
     "could not check", which blocks like a finding (PRD rule 4.0).
   - **review**: held by the review of each change to the files the statement names; no gate step proves it, so the
-    trace lists it as not yet tested, which blocks the close of its milestone and 1.0 (method section 2 step 7).
+    trace lists it as held by review, which blocks nothing, and a marker that names it fails (gates.md G6, method
+    section 2 step 7).
 - **The workflows** are the files under `.github/workflows/`; the actions of this repository are those under
   `.github/actions/`.
 - **Jobs, by workflow file and job id.** `ci.yml`: `static`, `browser`, `branded`, `webkit-macos`,

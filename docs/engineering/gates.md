@@ -108,7 +108,8 @@ only on Linux, in CI.
 - A change to a statement's text is read in its diff, together with the tests that name it. A deleted test is
   caught only by review and by the statement reappearing in the *not yet tested* list. Before 1.0 a release's notes
   give the untested count; from 1.0 on a release needs every statement tested (PRD release criteria), except a
-  statement whose layer is review, which the check lists under *held by review*; a marker that names it fails.
+  statement whose layer is `review` alone, which the check lists under *held by review*; a marker that names it
+  fails.
 
 ## G8. `mutation` (weekly and before a release)
 

@@ -38,8 +38,11 @@ const STATEMENT = /^\*\*([A-Z][A-Z0-9]*-\d+)\*\*/;
 const LOOSE =
   /^\*\*\s*[A-Za-z][A-Za-z0-9]*\s*-\s*\d[A-Za-z0-9]*\s*[:.,;!]?\s*\*\*/;
 const FENCE = /^\s*(?:```|~~~)/;
-/** The layer of a statement that review holds, by design untested: `review` alone, with or without the full stop. */
-const REVIEW = /^- Layer: review\.?\s*$/;
+/**
+ * The layer of a statement that review holds, by design untested: `review` alone, in any case, with or without the
+ * full stop. It is read over the whole bullet, its indented continuation lines included.
+ */
+const REVIEW = /^- Layer: review\.?$/i;
 
 /**
  * The statements of one spec file. A statement runs from its `**ID**` line to the next one (or a heading); one
@@ -88,11 +91,20 @@ export function parseSpec(
       id,
       file,
       line: i + 1,
-      review: layer >= 0 && REVIEW.test(block[layer]),
+      review:
+        layer >= 0 &&
+        REVIEW.test(bullet(block, layer).replace(/\s+/g, " ").trim()),
     });
   }
   if (!statements.length) problems.push(`${file}: no statement found`);
   return { statements, problems };
+}
+
+/** The bullet that starts at `block[at]`, with its indented continuation lines. */
+function bullet(block: string[], at: number): string {
+  let end = at + 1;
+  while (end < block.length && /^\s+\S/.test(block[end])) end++;
+  return block.slice(at, end).join(" ");
 }
 
 export interface Marker {
@@ -264,7 +276,7 @@ export function traceSources(list: Set<string>): {
   };
 }
 
-/** A problem line for each marker that names no spec statement, or one held by review (a statement is one or other). */
+/** A problem line for each marker that names no spec statement, and for each that names a statement held by review. */
 export function judgeMarkers(
   markers: Marker[],
   statements: Statement[],
