@@ -349,6 +349,12 @@ The live count that announces the rows shown, called with their number.
 
 The visible label and the name of the global search field.
 
+##### selectPage
+
+> `readonly` **selectPage**: `string`
+
+The name of the box in the box column's header, which selects or clears the rows on the page (`onselectpage`).
+
 ##### sortableHint
 
 > `readonly` **sortableHint**: `string`
@@ -653,7 +659,7 @@ first (the presses in one categorical filter's open dialog excepted: each builds
 
 Called with no argument on a press of "Reset table"; the button shows while this is given and a column is
 sortable or offers a filter (applied or not), and no invalid-input alert shows but one about the sort, filter,
-search, column state or class props.
+search, column state, selection or class props.
 
 ###### Returns
 
@@ -681,6 +687,40 @@ Called with the search text; the search field shows while this is given and the 
 ###### text
 
 `string`
+
+###### Returns
+
+`void`
+
+##### onselectpage?
+
+> `optional` **onselectpage?**: (`selected`) => `void`
+
+Called once on a press of the header box: false while every row on the page is selected, true otherwise. With
+no rows on the page the box calls nothing.
+
+###### Parameters
+
+###### selected
+
+`boolean`
+
+###### Returns
+
+`void`
+
+##### onselectrow?
+
+> `optional` **onselectrow?**: (`event`) => `void`
+
+Called once on a press of a row's box, with the row's id and the box's next state, and `range: true` when Shift
+was held. A press on the row outside its box calls nothing.
+
+###### Parameters
+
+###### event
+
+[`DataTableSelectRowEvent`](#datatableselectrowevent)
 
 ###### Returns
 
@@ -747,6 +787,15 @@ Milliseconds of typing pause before a filter field or the search field emits; a 
 > `optional` **searchOnEnter?**: `boolean`
 
 A text filter's field and the search field emit only on Enter, not after a pause; default false.
+
+##### selection?
+
+> `optional` **selection?**: [`DataTableSelection`](#datatableselection)\<`Row`\> \| `null`
+
+The application's row selection; null or absent: no box column. While it is given the table shows a first column
+of boxes: one per row, and one in the header for the rows on the page, checked while all of them are selected,
+mixed while some are, and `aria-disabled` while there are none. `onselectrow` and `onselectpage` are required
+with it; a selection that is not an object or lacks either function shows the invalid-input alert.
 
 ##### sort?
 
@@ -866,7 +915,7 @@ first (the presses in one categorical filter's open dialog excepted: each builds
 
 Called with no argument on a press of "Reset table"; the button shows while this is given and a column is
 sortable or offers a filter (applied or not), and no invalid-input alert shows but one about the sort, filter,
-search, column state or class props.
+search, column state, selection or class props.
 
 ###### Returns
 
@@ -933,6 +982,86 @@ The applied global search text.
 > `readonly` **sort**: readonly [`DataTableSortEntry`](#datatablesortentry)[]
 
 The applied order, the lead first.
+
+***
+
+### DataTableSelection
+
+The application's row selection, which the table shows in a first column of boxes. The application owns the
+selected set, across pages, and the anchor of a range; the table only asks it.
+
+#### Type Parameters
+
+##### Row
+
+`Row`
+
+#### Properties
+
+##### isSelected
+
+> `readonly` **isSelected**: (`context`) => `boolean`
+
+Whether the row is selected, which its box shows. Called for the rows shown, again when they or reactive state
+it reads change; it must only read. A throw shows the invalid-input alert.
+
+###### Parameters
+
+###### context
+
+###### row
+
+`Row`
+
+###### Returns
+
+`boolean`
+
+##### name
+
+> `readonly` **name**: (`context`) => `string`
+
+The accessible name of the row's box, for example `'Select row ' + row.name`. Called as `isSelected`; an empty
+or blank text, another type or a throw shows the invalid-input alert.
+
+###### Parameters
+
+###### context
+
+###### row
+
+`Row`
+
+###### Returns
+
+`string`
+
+***
+
+### DataTableSelectRowEvent
+
+What a press on a row's box asks for: the row, by its id, and the state its box should take.
+
+#### Properties
+
+##### range?
+
+> `readonly` `optional` **range?**: `true`
+
+Present, and true, when Shift was held: the application selects or clears from its anchor to this row. Absent
+otherwise.
+
+##### rowId
+
+> `readonly` **rowId**: `string` \| `number`
+
+The row's id, as `getRowId` gave it.
+
+##### selected
+
+> `readonly` **selected**: `boolean`
+
+The box's next state: the opposite of what `isSelected` says for the row.
 
 ***
 

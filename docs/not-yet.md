@@ -13,7 +13,9 @@ Planned, in this order:
   Resizing sets the widths in the browser, as a strict content-security policy refuses them in the markup: only a
   table that gives `columnState.widths` is affected, and rendered on the server it shows equal columns at the region's
   width until it hydrates.
-- **Row selection and child rows** (PRD-B13, PRD-B27; [#95], [#97], [#98]): the group after columns.
+- **Row selection in a browser, and child rows** (PRD-B13, PRD-B27; [#97], [#98]): the box column and its callbacks
+  are in, proved by component tests; a box that keeps the application's state after a refused press, Shift+Space,
+  and the box column's place and width when columns move or resize come with [#98], child rows with [#97].
 - **The sticky header and sticky columns** (PRD-B14; [#104], [#173]): they need the column and selection columns in
   place first.
 - **Accessibility beyond the automated checks**: forced colours (PRD-A8), 200 % zoom, 320 px width and text spacing
@@ -72,7 +74,6 @@ Not planned (owner's decisions; each may follow if adopters ask):
 
 [#89]: https://github.com/hniedner/sveltedt/issues/89
 [#92]: https://github.com/hniedner/sveltedt/issues/92
-[#95]: https://github.com/hniedner/sveltedt/issues/95
 [#97]: https://github.com/hniedner/sveltedt/issues/97
 [#98]: https://github.com/hniedner/sveltedt/issues/98
 [#100]: https://github.com/hniedner/sveltedt/issues/100

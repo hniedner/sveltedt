@@ -240,8 +240,8 @@ export interface DataTableMessages {
  */
 export interface DataTableSelection<Row> {
   /**
-   * Whether the row is selected; its box is checked while this says so. Called for the rows shown, again when they or
-   * reactive state it reads change; it must only read. A throw shows the invalid-input alert.
+   * Whether the row is selected, which its box shows. Called for the rows shown, again when they or reactive state
+   * it reads change; it must only read. A throw shows the invalid-input alert.
    */
   readonly isSelected: (context: { readonly row: Row }) => boolean;
   /**
@@ -431,9 +431,8 @@ export interface DataTableProps<Row> {
   /**
    * The application's row selection; null or absent: no box column. While it is given the table shows a first column
    * of boxes: one per row, and one in the header for the rows on the page, checked while all of them are selected,
-   * mixed while some are, and `aria-disabled` while there are none. A box changes only when `isSelected` does.
-   * `onselectrow` and `onselectpage` are required with it; a selection that is not an object or lacks either
-   * function shows the invalid-input alert.
+   * mixed while some are, and `aria-disabled` while there are none. `onselectrow` and `onselectpage` are required
+   * with it; a selection that is not an object or lacks either function shows the invalid-input alert.
    */
   selection?: DataTableSelection<Row> | null;
   /**

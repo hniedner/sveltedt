@@ -132,6 +132,20 @@ is in [What SvelteDT does not do yet](not-yet.md). SvelteDT holds:
   "Clear column filters" included, calls `onfilters` once with the whole next `filters` record: the other entries as
   given, and no key for a column whose next state applies nothing (proved by component tests and in the three
   engines);
+- row selection, driven by the application's `selection` (`isSelected({ row })` and `name({ row })`): a first column
+  of boxes, its header cell a column header with no visible text. Each row's box is named by `name` and shows
+  `isSelected`; the header box, "Select all rows on this page" (the `selectPage` message), is checked while every row
+  on the page is selected, mixed while some are, and `aria-disabled` with none, also while loading, stopped or
+  failed. A press on a row's box calls `onselectrow({ rowId, selected, range })` once, with the opposite of what
+  `isSelected` says, `rowId` as `getRowId` gave it, and `range: true` only while Shift is held; a press on the header
+  box calls `onselectpage(false)` while every row on the page is selected and `onselectpage(true)` otherwise, and
+  nothing with no rows; a press on the row outside its box calls nothing. The application keeps the selected set,
+  across pages, and the range's anchor. The empty and stopped cells span the box column. A `selection` that is not
+  an object with both functions, a missing callback, or a `name` that is empty, not a text or throws (or an
+  `isSelected` that throws) for a shown row gets the alert, which keeps "Reset table". Proved by component tests.
+  Limits, until [#98](https://github.com/hniedner/sveltedt/issues/98): a box the application refused to change may
+  keep the state the browser toggled it to; Shift+Space, and the box column's place and width when columns move or
+  resize, are not yet proved in a browser; the test site has no page with selection yet;
 - the `panels` snippet, for the application's own panels (an advanced search, batch actions) that a button in its
   `actions` snippet opens: rendered after the toolbar's controls and before the status line, in every state, the
   invalid-input alert's included, with its elements kept when the state changes (proved by component tests). A block
