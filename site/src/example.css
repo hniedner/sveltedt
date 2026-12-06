@@ -1,0 +1,19 @@
+/* The example page (spec/site.md, section 12) as plain CSS, with no Tailwind: a system sans-serif font and a frame
+   around the table, as a page that only loads the package's stylesheet and the example token set */
+body {
+  margin: 2rem;
+  font-family:
+    system-ui,
+    -apple-system,
+    "Segoe UI",
+    Roboto,
+    "Helvetica Neue",
+    Arial,
+    sans-serif;
+  color: var(--sdt-text);
+  background: var(--sdt-surface);
+}
+
+main {
+  max-inline-size: 64rem;
+}
