@@ -4575,7 +4575,11 @@ MUST work.
   |---|---|
   | press Name's grip, move over Date's header cell; the pointer is cancelled (the test dispatches `pointercancel` on the grip for the pressed pointer's id); the mouse is released over Date | no call |
   | press Name's grip, move over Date's header cell; the application hides Name (`columnState` `{ hidden: ['name'] }`); the mouse is released over Date; then drag Date's grip to Code's header cell | once, `{ hidden: ['name'], order: ['name', 'date', 'code'] }`, on the second release |
+  | press Name's grip, move over Date's header cell; the application hides Code (`columnState` `{ hidden: ['code'] }`); the mouse is moved over Date again, then released there | Name keeps its dragged mark (COL-39) after the move; once, `{ hidden: ['code'], order: ['code', 'date', 'name'] }` (another column going ends no drag) |
 
+  A new `order` during the drag that moves the dragged column's header cell in the document ends the drag as a
+  cancelled pointer does, and one that leaves the cell where it is keeps it (MEASURED 2026-12-05 in all three engines).
+  The grip shares the separator's pointer drag, so COL-31's reorder row tests it for both.
 - Reason: a cancelled pointer is no drop (PRD-B11 (b)); a column the application removes mid-drag takes its grip and
   the grip's pointer capture with it, and a drag left open would refuse every later one.
 - Layer: real browser (Chromium, Firefox, WebKit).
@@ -4739,23 +4743,35 @@ drag or a cancelled pointer MUST emit nothing. One separator holds a drag at a t
   | release with no move; focus is on "Name width" | no call | - |
   | move 60 px, press Escape, release | no call | 0 |
   | move 60 px, `pointercancel` on the separator for that pointer, release | no call | - |
+  | move 60 px, press Right, release | once, `widths.name` 260 | - |
+  | move 60 px; the application hides Code (`hidden: ['code']`); release | once, `widths.name` 260, `hidden` `['code']` | - |
   | move 60 px; the application hides Name; release; then a drag of "Code width" 60 px towards the end | once, `widths.code` 180, on the second release | - |
+  | move 60 px; the application reorders the columns to Code, Date, Name (`order`), which moves Name's header cell; release; then a drag of "Code width" 60 px towards the end | once, `widths.code` 180, on the second release | - |
   | no drag, focus on "Name width", press Escape | no call | 1 |
   | (all three engines) read the separator's computed `touch-action` and `cursor` | "none" and "col-resize" | - |
   | (Chromium) a trusted touch drag of "Name width" 60 px towards the end, through the Chrome DevTools Protocol | once, `widths.name` 260 | - |
 
   At the component layer, where the pointers are dispatched: a press on "Code width" by a second pointer during a drag
-  of "Name width" starts nothing, and the release of the first emits once, `widths.name` 260; a width at the release
-  that is not a whole number of CSS px (a pointer on a high-density screen) is rounded to one.
+  of "Name width" starts nothing, and the release of the first emits once, `widths.name` 260; a drag of Date's grip
+  (COL-14) and a drag of "Name width" held at once each emit once, on their own release. Each emit builds on the
+  `columnState` the table holds at that release, so where the application applies the first emit late, the second is
+  built on the older state (a stated limit, as for any two changes faster than the application). A width at the
+  release that is not a whole number of CSS px (a pointer on a high-density screen) is rounded to one.
 
   A press on the separator leaves focus on it, so a key during the drag goes to it, and the separator captures the
-  pointer. The touch rows follow COL-19: the Chromium route is INFERRED until the build verifies it, and a trusted
-  touch drag is not tested in Firefox and WebKit (COL-19's stated limit).
+  pointer. A key that resizes (COL-22) does nothing during a drag, so one gesture emits once. A new `order` during the
+  drag that moves the dragged column's header cell in the document makes the browser drop the separator's capture and
+  tell the separator, which ends the drag as a cancelled pointer does (Chromium at once, Firefox and WebKit at the
+  next pointer move); one that leaves the cell where it is (Name, Date, Code) keeps the drag, and its release emits
+  with the new `order` (both MEASURED 2026-12-05 in all three engines). Either way no drag is left held. The touch
+  rows follow COL-19: the Chromium route is MEASURED (2026-12-05), and a trusted touch drag is not tested in Firefox
+  and WebKit (COL-19's stated limit).
 - Reason: per-pixel emits flood the application, a click that focuses the separator for the keys is no resize, and
   Escape is the way out (WCAG 2.5.2; PRD-B12, PRD-B19). One resize at a time is what TanStack Table (one resizing
   column), AG Grid and MUI X do, and a second touch on another separator is more often a palm than a second resize. The
   resize cursor is the one every grid shows over a column's edge (PRD-B19).
-- Layer: real browser (Chromium, Firefox, WebKit); the second-pointer and the rounding rows at the component layer.
+- Layer: real browser (Chromium, Firefox, WebKit); the second-pointer, the grip-at-once and the rounding rows at the
+  component layer.
 - Traces: PRD-B12, PRD-B19.
 
 **COL-37** During a pointer drag of a separator, the column MUST be drawn at the dragged width, and after the release at

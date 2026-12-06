@@ -1,6 +1,6 @@
 import { fireEvent, render, screen } from "@testing-library/svelte";
 import { flushSync } from "svelte";
-import { describe, expect, it, vi } from "vitest";
+import { describe, expect, it, onTestFinished, vi } from "vitest";
 import DataTable from "./DataTable.svelte";
 import type {
   DataTableColumn,
@@ -370,5 +370,58 @@ describe("a pointer drag of a separator (COL-31, COL-37)", () => {
     expect(oncolumnstate.mock.calls).toEqual([
       [{ hidden: [], widths: { ...NAMED, name: 260 } }],
     ]);
+  });
+
+  it("another column hidden during the drag keeps it: the release emits", async () => {
+    const { oncolumnstate, rerender } = mount();
+    const separator = pressAndMove(160);
+    await rerender({ columnState: stateOf(NAMED, { hidden: ["code"] }) });
+    separator.dispatchEvent(pointer("pointerup", 160));
+    expect(oncolumnstate.mock.calls).toEqual([
+      [{ hidden: ["code"], widths: { ...NAMED, name: 260 } }],
+    ]);
+  });
+
+  it("Right during the drag emits nothing, so the gesture emits once", async () => {
+    const { oncolumnstate } = mount();
+    const separator = pressAndMove(160);
+    expect(now(separator), "could not check: no drag").toBe("260");
+    await fireEvent.keyDown(separator, { key: "ArrowRight" });
+    expect(oncolumnstate).not.toHaveBeenCalled();
+    separator.dispatchEvent(pointer("pointerup", 160));
+    expect(oncolumnstate).toHaveBeenCalledOnce();
+  });
+
+  it("a drag of Date's grip and a drag of Name width held at once each emit on their own release", () => {
+    const { oncolumnstate } = mount();
+    const nameCell = document.querySelector("th[aria-label=Name]")!;
+    // The simulated DOM has no elementsFromPoint: the grip's release reads Name's header cell under it
+    onTestFinished(() => {
+      Reflect.deleteProperty(document, "elementsFromPoint");
+    });
+    Object.defineProperty(document, "elementsFromPoint", {
+      configurable: true,
+      value: () => [nameCell, nameCell.parentElement, document.body],
+    });
+    const grip = document.querySelector<HTMLElement>(
+      "th[aria-label=Date] [data-sdt-grip]",
+    )!;
+    Object.assign(grip, {
+      setPointerCapture: vi.fn(),
+      releasePointerCapture: vi.fn(),
+      hasPointerCapture: () => true,
+    });
+    grip.dispatchEvent(pointer("pointerdown", 5, 2));
+    const separator = pressAndMove(160);
+    grip.dispatchEvent(pointer("pointerup", 5, 2));
+    expect(oncolumnstate.mock.calls).toEqual([
+      [{ hidden: [], widths: NAMED, order: ["date", "name", "code"] }],
+    ]);
+    separator.dispatchEvent(pointer("pointerup", 160));
+    expect(oncolumnstate).toHaveBeenCalledTimes(2);
+    expect(oncolumnstate.mock.calls[1][0].widths).toEqual({
+      ...NAMED,
+      name: 260,
+    });
   });
 });
