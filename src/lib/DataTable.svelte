@@ -244,13 +244,16 @@ The data table. Its props are {@link DataTableProps}.
     },
   };
   // What a header cell's separator needs: the drawn width, and the emit of the whole next state, which the table
-  // shows only once `columnState` changes (COL-35)
+  // shows only once `columnState` changes (COL-35). A key that resizes does nothing during a pointer drag, so one
+  // gesture emits once (COL-31); the drag's own release clears the drag before it resizes
   function widthOf(id: string): Resize | undefined {
     if (sizing === null) return undefined;
     const { state, widths, emit } = sizing;
     return {
       now: drawnWidth(widths, id),
-      resize: (width) => emit(resizedColumnState(state, id, width)),
+      resize: (width) => {
+        if (resizing === null) emit(resizedColumnState(state, id, width));
+      },
     };
   }
   // A move the chooser or a grip emitted, with the position it gives the column, until the next `columnState`; and
