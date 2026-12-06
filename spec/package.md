@@ -5,12 +5,13 @@
   5.3, PRD-W8).
 - **Status:** part 1 of the package spec. Later parts add their statements to this file; the trace at the end says
   which requirements the statements so far cover.
-- **Scope:** part 1: the root export of the packed package, what the tarball holds and its licence files (PRD-K2,
+- **Scope:** part 1: the packed package's `exports`, what the tarball holds and its licence files (PRD-K2,
   PRD-L1), and the consumer project's install, peer check, type check, stylesheet import, server rendering,
   hydration, server HTML and policy header (PRD-K2, PRD-K4, PRD-T3, PRD-W8, part of PRD-S1). The server-rendered
-  zero-violation check waits for the owner's decision on PRD-S1 (CON-07 is reserved for it). Part 1 also states the
-  `./styles.css` export (PKG-05) and the `./connection` export (PKG-06). PKG-09 and PKG-10 state the local data
-  source's `./local` and `./query` exports, and PKG-11 a plain Node import of `./query` (PRD-B21, in part). The rule
+  zero-violation check waits for the owner's decision on PRD-S1 (CON-07 is reserved for it). PKG-01 states every
+  `exports` path in one table: the root, `./connection`, `./local`, `./query` and `./styles.css` (PRD-K3, PRD-T3,
+  PRD-B20, PRD-B21, in part), PKG-11 a plain Node import of `./query` (PRD-B21, in part), and PKG-12 that the packed
+  manifest has no `sideEffects` field (PRD-K2). The rule
   that `svelte` is the only peer dependency and that `esm-env` is the only runtime dependency is SUP-04 of
   `spec/release.md`, not restated here.
   CON-14 states that the components' development-only fault texts are absent from the consumer's production build,
@@ -79,8 +80,10 @@
   have no Tailwind.
 - **Data.** Example data is synthetic.
 - **Ids.** A statement keeps its id while its meaning stays. A new behaviour takes the next free number in its group.
-  A requirement id from `docs/PRD.md` is written `PRD-K2`. CON-07 is reserved for the server-rendered zero-violation
-  statement, which waits for the owner's decision on PRD-S1; a reserved id is not free.
+  A requirement id from `docs/PRD.md` is written `PRD-K2`. CON-26 and CON-37, the members' peer checks, were
+  removed on 2026-12-05 (#482; CON-16 reads each app's Svelte) and are not reused; so were PKG-05, PKG-06, PKG-09
+  and PKG-10, the checks of one `exports` path each (#482; PKG-01's table holds every path). CON-07 is reserved for the
+  server-rendered zero-violation statement, which waits for the owner's decision on PRD-S1; a reserved id is not free.
 - **One milestone per statement.** Every example of a statement can be run inside the milestone that owns the
   statement. A part written for a later milestone never adds a row, a path or a page to an earlier statement; it
   writes a new statement with the next free id in its own group, which may cite the earlier one ("as PKG-01, for the
@@ -90,30 +93,57 @@
 
 ## 1. The packed package (PKG)
 
-**PKG-01** The packed manifest's root export `.` MUST have a `types` condition and a `svelte` condition, each naming a
-file under `./dist/`.
-- Examples (the first row is the real tarball; the others are canaries, each a packed manifest planted in a copy of
-  the tarball's contents):
+**PKG-01** The packed manifest's `exports` MUST equal this table: the same paths, in any order, and for each path the
+same conditions, naming the same files, in the same order.
 
-  | `exports["."]` in the packed manifest | Result |
+  | Path | Conditions, in order |
+  |---|---|
+  | `.` | `types` `./dist/index.d.ts`, `svelte` `./dist/index.js` |
+  | `./connection` | `types` `./dist/connection/index.d.ts`, `svelte` `./dist/connection/index.js` |
+  | `./local` | `types` `./dist/local/index.d.ts`, `svelte` `./dist/local/index.js` |
+  | `./query` | `types` `./dist/local/query.d.ts`, `default` `./dist/local/query.js` |
+  | `./styles.css` | `style` `./dist/styles.css`, `default` `./dist/styles.css` |
+
+- Examples (the first row is the real tarball; the others are canaries, each the real packed manifest with the one
+  change named, planted in a copy of the tarball's contents):
+
+  | Packed manifest | Result |
   |---|---|
   | the real tarball's | passes |
-  | `{ "types": "./dist/index.d.ts", "svelte": "./dist/index.js" }` | passes |
-  | `{ "svelte": "./dist/index.js" }` | finding: no `types` |
-  | `{ "types": "./dist/index.d.ts" }` | finding: no `svelte` |
-  | `{ "types": "./src/lib/index.ts", "svelte": "./src/lib/index.ts" }` (the repository's own `exports`) | finding: not under `./dist/` |
-  | `"./dist/index.js"` (a string, no conditions) | finding |
-  | no `exports` field, or none for `.` | finding |
+  | the table's paths in another order | passes |
+  | `.` without `types` | finding |
+  | `.` as the repository's own `{ "types": "./src/lib/index.ts", "svelte": "./src/lib/index.ts" }` | finding |
+  | `.` as the string `"./dist/index.js"` (no conditions) | finding |
+  | `.` with `svelte` before `types` | finding |
+  | `./styles.css` without `default` | finding |
+  | `./styles.css` with `default` before `style` | finding |
+  | `./connection` with a third condition, `default` | finding |
+  | `./connection` with `default` in place of `svelte` | finding |
+  | `./local` with `types` `./dist/connection/index.d.ts`, the declarations of another file | finding |
+  | `./query` with `svelte` in place of `default` | finding |
+  | `./query` absent | finding |
+  | a path `./extra` the table does not hold | finding |
+  | no `exports` field | finding |
 
-  Other conditions beside these two are not this statement's; neither is any subpath other than `.`; that each
-  condition names a file the tarball holds is publint's check (PKG-02). Break that turns it red: the `types` condition
-  left out of the root export.
-- Reason: without `types` TypeScript finds no types for the package, and without `svelte` a Svelte-aware bundler
-  cannot resolve the component; the repository's own tests pass either way. The repository's own `exports` point at `src/lib` for the
-  site's workspace link, and only pnpm replaces them from `publishConfig` when it packs, so the check reads the
-  tarball's manifest and never the repository's.
+  Each finding names the path, what the manifest holds there and what the table holds. That each file is in the
+  tarball is publint's check (PKG-02); that each path resolves in a consumer's build is the consumer project's
+  (CON-09, CON-10, CON-15, CON-48). Break that turns it red: the `types` condition left out of the root export.
+- Reason: the table is the package's public surface; removing a path or a condition is a breaking change (PRD-K3).
+  A resolver takes the first condition it knows, so the order is part of it: `types` first, for TypeScript. The
+  paths whose modules hold Svelte code (the components, and the runes of the connection helper and the local data
+  source's wrapper) carry `svelte`, which a Svelte-aware bundler resolves (PRD-K2, PRD-B20, PRD-B21). The query
+  function holds none and runs on a Node server, so `./query` carries `default`, which plain Node resolves (PKG-11
+  runs it), and maps straight to the module, which imports nothing at run time (LOCAL-07), not to an index. With
+  `style` and `default`, one import line of `./styles.css` serves every host (PRD-T3): MEASURED 2026-11-18 in a probe
+  (three packed stubs installed with pnpm 12.19.0, built with Vite 8.3.8 and, for Tailwind, `@tailwindcss/vite`
+  4.3.5), the specifier resolves from a JavaScript import, a CSS `@import` and a Tailwind 4 `@import ...
+  layer(components)`; with `style` alone the JavaScript import fails. A `types` file of another module passes publint
+  and a check that the file exists, while a consumer's type check fails on any name that module lacks; the table names
+  each file.
+  The repository's own `exports` point at `src/lib` for the site's workspace link, and only pnpm replaces them from
+  `publishConfig` when it packs, so the check reads the tarball's manifest and never the repository's.
 - Layer: pack.
-- Traces: PRD-K2.
+- Traces: PRD-K2, PRD-K3, PRD-T3, PRD-B20, PRD-B21.
 
 **PKG-02** publint MUST report no error and no warning on the tarball.
 - Examples (the first row is the real tarball; the second is a canary planted in a copy of its contents):
@@ -134,7 +164,7 @@ file under `./dist/`.
 
 **PKG-03** The tarball MUST hold only `package.json`, `README.md`, `LICENSE`, `NOTICE` and, under `dist/`, files
 ending in `.js`, `.svelte` or `.d.ts` whose names contain no `.test.` and no `.spec.`, and one `.css` file, the
-target of the `./styles.css` export (PKG-05).
+target of the `./styles.css` export (PKG-01).
 - Examples (the first row is the real tarball; every other row is a canary: the file planted in a copy of its
   contents):
 
@@ -176,48 +206,6 @@ target of the `./styles.css` export (PKG-05).
   holds it; the package manager packs `LICENSE` without being asked but never `NOTICE`.
 - Layer: pack.
 - Traces: PRD-L1, PRD-K2.
-
-**PKG-05** The packed manifest's `exports` MUST map `./styles.css` to the package's stylesheet under exactly the
-conditions `style` and `default`, both naming the same file in the tarball.
-- Examples (the first row is the real manifest; every other row is a canary planted in a copy of it, which must be
-  found):
-
-  | `exports["./styles.css"]` | Result |
-  |---|---|
-  | `{ "style": "./dist/styles.css", "default": "./dist/styles.css" }`, the file in the tarball | passes |
-  | `{ "style": "./dist/styles.css" }` | finding: no `default` |
-  | `{ "default": "./dist/styles.css" }` | finding: no `style` |
-  | absent | finding |
-  | `{ "style": "./dist/x.css", "default": "./dist/x.css" }`, no such file in the tarball | finding |
-
-  When the manifest cannot be read, the check reports "could not check".
-- Reason: one import line serves every host. MEASURED 2026-11-18 in a probe (three packed stubs installed with pnpm
-  12.19.0, built with Vite 8.3.8 and, for Tailwind, `@tailwindcss/vite` 4.3.5): with `style` and `default` the
-  specifier `@coding_doc/sveltedt/styles.css` resolves from a JavaScript import, from a CSS `@import`, and from a
-  Tailwind 4 `@import ... layer(components)`, landing inside that layer; with `style` alone the JavaScript import
-  fails; `default` alone resolved in all three, and `style` stays for tools that resolve CSS by that condition
-  (INFERRED: not measured beyond these three). CON-10 runs PRD-T3's probe in the consumer project.
-- Layer: pack.
-- Traces: PRD-K2, PRD-T3.
-
-**PKG-06** The packed manifest's `exports` MUST map `./connection` under exactly the conditions `types` and `svelte`,
-each naming a file the tarball holds.
-- Examples (the first row is the real manifest; every other row is a canary planted in a copy of it, which must be
-  found):
-
-  | `exports["./connection"]` | Result |
-  |---|---|
-  | the real manifest's, both files in the tarball | passes |
-  | `{ "svelte": "./dist/connection/index.js" }` | finding: no `types` |
-  | `{ "types": "./dist/connection/index.d.ts", "default": "./dist/connection/index.js" }` | finding: `default` in place of `svelte` |
-  | absent | finding |
-  | both conditions naming files the tarball does not hold | finding |
-
-  When the manifest cannot be read, the check reports "could not check".
-- Reason: the connection helper is on its own export path (PRD-B20) and holds Svelte code (its state is runes), so
-  its path carries `types` and `svelte` like the root (PRD-K2).
-- Layer: pack.
-- Traces: PRD-K2, PRD-B20.
 
 **PKG-07** A `.svelte` or `.js` file in the tarball MUST NOT import a relative module whose path ends in `.ts`.
 - Examples (the check runs every row on a copy of the tarball's contents):
@@ -275,45 +263,6 @@ each naming a file the tarball holds.
 - Layer: pack.
 - Traces: PRD-K2.
 
-**PKG-09** The packed manifest's `exports` MUST map `./local` under exactly the conditions `types` and `svelte`: `svelte`
-naming a file the tarball holds, and `types` naming that file with `.js` replaced by `.d.ts`.
-- Examples (the first row is the real manifest; every other row is a canary planted in a copy of it, which must be
-  found):
-
-  | `exports["./local"]` | Result |
-  |---|---|
-  | the real manifest's: `./dist/local/index.d.ts` and `./dist/local/index.js` | passes |
-  | absent | finding |
-  | `{ "types": "./dist/local/index.d.ts", "default": "./dist/local/index.js" }` | finding: `default` in place of `svelte` |
-  | `{ "types": "./dist/connection/index.d.ts", "svelte": "./dist/local/index.js" }` | finding: the types of another file |
-
-  When the manifest cannot be read, the check reports "could not check". A missing condition, an extra one and a file
-  the tarball lacks are found as for PKG-06, by the same reading.
-- Reason: the local data source's wrapper is on its own export path (PRD-B21) and holds Svelte code (its state is
-  runes), so its path carries `types` and `svelte` (PRD-K2). A `types` file of another module exists, so publint, "Are
-  the types wrong?" and a check that the file exists all pass it (MEASURED 2026-12-04 for `./query`), while every
-  consumer's type check of the import fails; pairing it with the runtime file finds it.
-- Layer: pack.
-- Traces: PRD-K2, PRD-B21.
-
-**PKG-10** The packed manifest's `exports` MUST map `./query` under exactly the conditions `types` and `default`:
-`default` naming a file the tarball holds, and `types` naming that file with `.js` replaced by `.d.ts`.
-- Examples (rows as PKG-09's):
-
-  | `exports["./query"]` | Result |
-  |---|---|
-  | the real manifest's: `./dist/local/query.d.ts` and `./dist/local/query.js` | passes |
-  | absent | finding |
-  | `{ "types": "./dist/local/query.d.ts", "svelte": "./dist/local/query.js" }` | finding: `svelte` in place of `default` |
-  | `{ "types": "./dist/local/index.d.ts", "default": "./dist/local/query.js" }` | finding: the types of another file |
-
-  When the manifest cannot be read, the check reports "could not check".
-- Reason: the query function holds no Svelte code and runs on a Node server (PRD-B21), so its path carries `types` and
-  `default` (PRD-K2): plain Node resolves no `svelte` condition. It maps straight to the module's file, which imports
-  nothing at run time (LOCAL-07), not to an index that re-exports it.
-- Layer: pack.
-- Traces: PRD-K2, PRD-B21.
-
 **PKG-11** A plain `node` process MUST import `createLocalQuery` from `@coding_doc/sveltedt/query` of the packed
 package, resolved inside the packed package, and answer with it.
 - Examples (each row runs `node` with no loader and no flag in a new folder that holds a `package.json` named `probe`
@@ -329,12 +278,37 @@ package, resolved inside the packed package, and answer with it.
 
   When `node` does not start or prints nothing the check can read, the check reports "could not check".
 - Reason: PRD-K2's `default` condition exists so that plain Node, which runs a SvelteKit app's server and the site's,
-  resolves the path; PKG-10 reads the manifest, this runs it. The folder's own `package.json` has another name because
+  resolves the path; PKG-01 reads the manifest, this runs it. The folder's own `package.json` has another name because
   Node resolves a package's own name to itself first (self-reference): run inside this repository without it, the
   import resolves to `src/lib/local/query.ts` and passes on any tarball (MEASURED 2026-12-04); the resolved path
   is checked for the same reason.
 - Layer: pack (a child process).
 - Traces: PRD-K2, PRD-B21.
+
+**PKG-12** The packed manifest MUST NOT have a `sideEffects` field.
+- Examples (the first row is the real tarball; the others are canaries, each a packed manifest planted in a copy of
+  the tarball's contents):
+
+  | `sideEffects` in the packed manifest | Result |
+  |---|---|
+  | absent (the real tarball's) | passes |
+  | `false` | finding |
+  | `["**/*.css"]` | finding |
+  | `["./dist/styles.css"]` | finding |
+  | `true` | finding |
+
+  When the packed manifest cannot be read, the check reports "could not check".
+- Reason: with no field, a bundler treats every module of the package as having side effects, so it keeps a bare
+  `import "@coding_doc/sveltedt/styles.css"` (PRD-K2). A field that marks modules free of side effects lets a bundler
+  drop one whose import matters: `false` drops the stylesheet, and a list of the stylesheet alone drops any script
+  that comes to rely on being imported. SvelteKit removed the field from its packaging guide and its library template
+  on 2026-12-02 for that reason (sveltejs/kit#17902, sveltejs/svelte#19491), and none of these packages sets it
+  (MEASURED 2026-12-05 with `npm view <name> sideEffects`): bits-ui, @melt-ui/svelte, flowbite-svelte,
+  @skeletonlabs/skeleton-svelte, svelte-headless-table, @tanstack/svelte-table, @tanstack/table-core, svelte-sonner,
+  @svar-ui/svelte-grid. `true` says what the absent field says, so it is refused too: one rule, no field. The cost
+  (INFERRED, not measured): a bundler keeps the root export's component the application does not import.
+- Layer: pack.
+- Traces: PRD-K2.
 
 ## 2. The consumer project (CON)
 
@@ -476,16 +450,20 @@ other script of the page.
   `svelte.config.js`), so that no configuration outside the copy is read, and `--tsconfig` naming the copy's
   `tsconfig.json`, which extends `$app/tsconfig`, the file SvelteKit 3 writes under `node_modules/$app/tsconfig.json`
   (MEASURED 2026-11-23, SvelteKit 3.4.0), and includes only `src`, so that the adapter's build output is not read; the
-  second row is a canary planted in a copy of the consumer project):
+  consumer's `src/lib/query-types.ts`, which no page imports, calls `createLocalQuery` from
+  `@coding_doc/sveltedt/query` with the list page's 20 orders and assigns its answer to a typed constant; the second and
+  third rows are canaries planted together in one copy of the consumer project, each found by its own file's error):
 
   | Consumer | Type check |
   |---|---|
   | the real consumer project | 0 errors |
   | a copy with a page that passes `rows={42}` to `DataTable` | at least one error on that line, found |
+  | the same copy with `rows: 42` passed to `createLocalQuery` in `src/lib/query-types.ts` | at least one error on that line, found |
 
-  The second row shows the types are SvelteDT's own: had they resolved to nothing, the wrong prop would pass. When the
-  type check reads no file or exits without a report, the check reports "could not check". Break that turns it red:
-  the packed manifest's `types` condition names a file the tarball does not hold.
+  The second and third rows show the types of `.` and `./query` are SvelteDT's own: had they resolved to nothing, the
+  wrong value would pass. When the type check reads no file or exits without a report, the check reports "could not
+  check". Breaks that turn it red: the packed manifest's `types` condition names a file the tarball does not hold;
+  `./query`'s `types` condition names another module's declarations.
 - Reason: types that resolve inside the repository can still fail from an installed package; a consumer's type check
   is where that shows, and it is the proof PRD-W8 names for broken types.
 - Layer: consumer files.
@@ -514,7 +492,7 @@ public specifier.
 **CON-11** The package manager's peer check in the consumer copy MUST report no issue that names `@coding_doc/sveltedt`.
 - Examples (the test runs the peer check for the Tailwind 4 app alone, `pnpm --filter sveltedt-consumer peers check`,
   in the copy of CON-01 after the tarball is added, and reads the issues of its report that name `@coding_doc/sveltedt`;
-  the plain app's issues are CON-26's; when the command gives no report, or the planted run does not fail with an
+  the other apps' Svelte is CON-16's; when the command gives no report, or the planted run does not fail with an
   issue that names `@coding_doc/sveltedt` and the planted range (a failure for another package's peer, or another
   range, has not seen it), the check reports "could not check";
   the second row is a canary, a tarball whose packed manifest is planted with the range, added to its own copy, which
@@ -600,22 +578,25 @@ answers, and load the page a press of the pager asks for.
   reports "could not check"). How the helper maps the two counts is `spec/connection.md`'s; equal counts here do not
   tell them apart.
 - Reason: the helper's module holds runes (`connection.svelte.js`), which the consumer's bundler, not this package's
-  build, compiles; PKG-06 proves the export resolves to files, not that a consumer build compiles them into state that
+  build, compiles; PKG-01 and PKG-02 prove the export names files the tarball holds, not that a consumer build compiles them into state that
   updates the page. The helper sends its first request on mount, which runs only in the browser, so the proof is
   there; the request's form is `spec/connection.md`'s.
 - Layer: consumer browser.
 - Traces: PRD-B20, PRD-W8.
 
-**CON-16** The consumer copy MUST install the lowest Svelte version the packed manifest's peer range accepts.
+**CON-16** Each app of the consumer copy MUST install the lowest Svelte version the packed manifest's peer range
+accepts.
 - Examples (the check reads `peerDependencies.svelte` of the tarball's `package.json`, which must be a caret range of
-  one version, and the version of `svelte` installed in the copy of CON-01; the second and third rows are canaries
-  planted in the state the check reads, each must be found):
+  one version, and the version of `svelte` installed in each app of the copy of CON-01: the Tailwind 4 app, `plain/`
+  and `bootstrap/`; every row but the first is a canary planted in the state the check reads, each must be found):
 
   | Peer range | Installed Svelte | Result |
   |---|---|---|
-  | `^5.57.1` | 5.57.1 | passes |
+  | `^5.57.1` | 5.57.1 in each app | passes |
   | `^5.99.0` (raised above the consumer's pin) | 5.57.1 | finding |
-  | `^5.57.1` | 5.99.0 (the consumer moved on, the floor did not) | finding |
+  | `^5.57.1` | 5.99.0 in the Tailwind 4 app (the consumer moved on, the floor did not) | finding |
+  | `^5.57.1` | 5.0.0 in the plain app, 5.57.1 in the others (its pin left behind) | finding that names the plain app |
+  | `^5.57.1` | 5.0.0 in the Bootstrap app, 5.57.1 in the others | finding that names the Bootstrap app |
   | `>=5.57.1` or `^5.57.1 \|\| ^6.0.0` | 5.57.1 | finding: not a caret range of one version |
 
   The consumer's CON-01 to CON-15 then run at the floor; the current Svelte runs in the repository's own tests and the
@@ -623,7 +604,9 @@ answers, and load the page a press of the pager asks for.
   `parseCss`, which Svelte 5.20.0 lacks (MEASURED 2026-12-02), so a range lowered with the pin ends as "could not check"
   at the consumer's build. Break that turns it red: `peerDependencies.svelte` raised in `package.json`.
 - Reason: PRD-K2 makes the floor the lowest 5.x that CI runs; a floor no build runs can claim a version whose API the
-  package no longer compiles against.
+  package no longer compiles against. Each app pins its own Svelte, and Dependabot leaves the pins alone (they move by
+  hand with the floor), so a pin left behind in one app is found here, where its install of the tarball only warns
+  (CON-11's reason).
 - Layer: consumer files.
 - Traces: PRD-K2.
 
@@ -652,10 +635,12 @@ its status line through hydration, and hydration MUST NOT move or resize its reg
 - Traces: PRD-B22.
 
 **CON-18** The consumer's list page, built for production, MUST sort its rows by a press of the Order column's sort
-button and page them with a `Pagination` labelled "Orders pages".
+button and page them with a `Pagination` labelled "Orders pages" and a `PageSize` in the table's `actions` snippet.
 - Example (consumer browser): the list page passes its fixed list to the table sorted by the order it is given and
   sliced to the pager's page, as the site's list page does (LIST-03, LIST-04 of `spec/site.md`), with the page sizes 10
-  and 25 and 25 first. The test opens `/` in each engine and takes these steps in order:
+  and 25 and 25 first, offered by `PageSize` above the table (PRD-B9), not by the pager, which holds no select: the
+  select's label ends above the table's region and starts at its start, within 1 px. The test opens `/` in each
+  engine and takes these steps in order:
 
   | Step | The table's body rows (first cells) | The pager |
   |---|---|---|
@@ -716,7 +701,7 @@ refuse a request whose paging it cannot answer with HTTP 400, and the page MUST 
 
 ### The plain app (CON-20 to CON-30)
 
-The plain app is PRD-W8's app without Tailwind (convention "The consumer project"). Each of CON-20 to CON-26, CON-28 and CON-29 states
+The plain app is PRD-W8's app without Tailwind (convention "The consumer project"). Each of CON-20 to CON-25, CON-28 and CON-29 states
 for it what the earlier statement it names states for the Tailwind 4 app, with that statement's examples, could-not-
 check cases, reason and layer, read on the plain app's folder (`plain/` of the copy), its production server and its
 development server; only what differs is written here.
@@ -761,17 +746,8 @@ every other script of the page.
 - Traces: PRD-W8, PRD-S1.
 
 **CON-25** As CON-09: the plain app's type check MUST pass with SvelteDT's types resolved from the installed package.
-- Examples: CON-09's two rows, run in the copy's `plain/` with its own `vite.config.js` and `tsconfig.json`.
+- Examples: CON-09's first two rows, run in the copy's `plain/` with its own `vite.config.js` and `tsconfig.json`.
 - Reason: as CON-09's, for the plain app (PRD-W8's app without Tailwind).
-- Layer: consumer files.
-- Traces: PRD-K2, PRD-W8.
-
-**CON-26** As CON-11: the package manager's peer check of the plain app MUST report no issue that names
-`@coding_doc/sveltedt`.
-- Examples: CON-11's two rows, the check run for the plain app alone (`pnpm --filter sveltedt-consumer-plain peers
-  check`, as CON-11's run is for the Tailwind 4 app alone), the planted tarball added in `plain/`. Its unmet peer also
-  catches a plain app whose Svelte pin was left below a raised peer floor.
-- Reason: as CON-11's, for the plain app (PRD-W8's app without Tailwind).
 - Layer: consumer files.
 - Traces: PRD-K2, PRD-W8.
 
@@ -838,8 +814,8 @@ a first load of its list page and none on a client-side navigation that follows 
 
 ### The Bootstrap app (CON-31 to CON-43)
 
-The Bootstrap app is PRD-W8's app with Bootstrap 5.3 (convention "The consumer project"). Each of CON-31 to CON-38
-states for it what the plain app's statement it names states, with that statement's examples, could-not-check cases,
+The Bootstrap app is PRD-W8's app with Bootstrap 5.3 (convention "The consumer project"). Each of CON-31 to CON-36 and
+CON-38 states for it what the plain app's statement it names states, with that statement's examples, could-not-check cases,
 reason and layer, read on the Bootstrap app's folder (`bootstrap/` of the copy) and its production server; the canary
 rows are the plain app's, planted in the Bootstrap app's part. Only what differs is written here.
 
@@ -880,17 +856,8 @@ every other script of the page.
 
 **CON-36** As CON-25: the Bootstrap app's type check MUST pass with SvelteDT's types resolved from the installed
 package.
-- Examples: CON-09's two rows, run in the copy's `bootstrap/`.
+- Examples: CON-09's first two rows, run in the copy's `bootstrap/`.
 - Reason: as CON-09's, for the Bootstrap app.
-- Layer: consumer files.
-- Traces: PRD-K2, PRD-W8.
-
-**CON-37** As CON-26: the package manager's peer check of the Bootstrap app MUST report no issue that names
-`@coding_doc/sveltedt`.
-- Examples: CON-11's two rows, the check run for the Bootstrap app alone (`pnpm --filter sveltedt-consumer-bootstrap
-  peers check`), after the plain app's, so both other apps then hold the planted range. Its unmet peer also catches a
-  Bootstrap app whose Svelte pin was left below a raised peer floor.
-- Reason: as CON-11's, for the Bootstrap app.
 - Layer: consumer files.
 - Traces: PRD-K2, PRD-W8.
 
@@ -962,7 +929,7 @@ computed values of THEME-10's literal table.
 stylesheet's padding.
 - Example: the Bootstrap app's production server, `/theme?app`, in each engine: with `--bs-blue` computing to
   `#0d6efd`, the four body cells of the table inside `.app` compute `4px` on each side, and those of the table
-  "Other table" outside it keep the stylesheet's `8px 12px`. Break that turns it red: the app's rule removed from
+  "Other table" outside it keep the stylesheet's `8px 10px`. Break that turns it red: the app's rule removed from
   `src/app.css`.
 - Reason: PRD-T11 (b) on the Bootstrap 5.3 host: an application restyles the table with an ordinary rule loaded after
   the stylesheet (PRD-D9), as THEME-11 shows on the test site's page.
@@ -999,7 +966,7 @@ CSS or the Bootstrap app's `src/app.css`, as read by their marks.
 **The hook page** is the plain app's page at `/hook`. It renders a `DataTable` with the caption "Hooks", two rows and
 two columns: "Scoped", whose `class` is `scoped-hook`, and "Global", whose `class` is `global-hook`. The page's own
 `<style>` block styles both classes with `padding: 4px`, `.scoped-hook` as an ordinary rule and `.global-hook` written
-`:global(.global-hook)`. The stylesheet's cell padding (`.sdt-cell`, `8px 12px` at the default font size) is a rule of
+`:global(.global-hook)`. The stylesheet's cell padding (`.sdt-cell`, `8px 10px` at the default font size) is a rule of
 one class, as the stylesheet's selectors have one class at most (PRD-T16), so the `:global(...)` rule ties with it.
 
 **CON-45** On the hook page, the `:global(...)` hook rule of one class MUST win over the stylesheet's cell padding when
@@ -1009,7 +976,7 @@ the page's CSS loads after the stylesheet, and MUST lose to it when the page's C
   | The page's style sheets, in document order | Global cells |
   |---|---|
   | as built: the root layout's (the stylesheet), then the page's | `4px` on each side |
-  | the same two files with their `<link>` elements swapped in the served HTML | `8px 12px` |
+  | the same two files with their `<link>` elements swapped in the served HTML | `8px 10px` |
 
   The second row could not check unless the served page links exactly two style sheets and the document then holds
   the page's rule in its first. Break that turns the first row red: the stylesheet's cell rule given a second class.
@@ -1022,7 +989,7 @@ the page's CSS loads after the stylesheet, and MUST lose to it when the page's C
 **CON-46** On the hook page, a hook class styled by an ordinary rule of the page's `<style>` block MUST NOT reach a cell
 the table renders, and the same class written with `:global(...)` MUST.
 - Example: the plain app's production server, `/hook`, in each engine: the Scoped body cells keep the stylesheet's
-  `8px 12px` and the Global body cells compute `4px` on each side. Break that turns it red: `:global(...)` removed
+  `8px 10px` and the Global body cells compute `4px` on each side. Break that turns it red: `:global(...)` removed
   from the Global rule (Svelte scopes it and drops it from the build, as the Scoped one).
 - Reason: Svelte scopes a component's styles to the elements that component renders, and the cells are the
   table's; a hook that silently does nothing is the support question PRD-D9 anticipates.
@@ -1068,8 +1035,8 @@ same row elements; and answer a press of the pager and of the sort header.
   rows); `onpage` left off the page's `Pagination`; the `./local` entry removed from the packed manifest's `exports`
   (the consumer's build then cannot resolve the import, and the check reports "could not check"). The last row's first
   page is LOCAL-35's: a sort goes to the first page, so a kept offset would show "Order 06" to "Order 10".
-- Reason: the wrapper's module holds runes (`source.svelte.js`), which the consumer's bundler compiles; PKG-09 proves
-  the export resolves to files, and LOCAL-34 the server render and hydration with the repository's source, not that a
+- Reason: the wrapper's module holds runes (`source.svelte.js`), which the consumer's bundler compiles; PKG-01 and PKG-02
+  prove the export names files the tarball holds, and LOCAL-34 the server render and hydration with the repository's source, not that a
   consumer's production build of the packed package keeps them.
 - Layer: consumer browser.
 - Traces: PRD-B21, PRD-W8.
@@ -1236,22 +1203,25 @@ README's quick start shows.
 **REF-01** The files under `docs/api/` MUST equal, byte for byte and file for file, the Markdown that TypeDoc with
 typedoc-plugin-markdown writes from the packed package's declarations of the exports `.` and `./connection`, with the
 options `scripts/check-reference.ts` sets.
-- Examples (the first row is the real repository; the others run on a copy of it):
+- Examples (the first row is the real repository; the others run on a copy of it; the rows that change `docs/api/`
+  alone compare it with the real repository's pages, which the first row holds equal to what TypeDoc writes):
 
   | Copy | Result |
   |---|---|
   | the repository as it is | passes, naming each file compared |
-  | a prop renamed in `src/lib/types.ts` | finding naming `docs/api/sveltedt.md` |
-  | a field renamed in `src/lib/connection/types.ts` only | finding naming `docs/api/connection.md` and no other file |
-  | a file added to `docs/api/` that TypeDoc does not write | finding naming that file |
-  | `docs/api/connection.md` deleted | finding naming it |
+  | a file added to `docs/api/` that TypeDoc does not write | finding naming that file and no other |
+  | one byte added to `docs/api/connection.md` | finding naming it and no other file |
+  | `docs/api/connection.md` deleted | finding naming it and no other file |
   | `docs/api/` absent | finding naming each file TypeDoc writes |
   | a `{@link}` in a comment of `src/lib` that resolves to nothing | finding with TypeDoc's message |
   | no `node_modules` (TypeDoc not installed) | could not check |
-  | the changes of the rows above, then `node scripts/check-reference.ts --write` | passes, and `docs/api/` holds no file TypeDoc does not write |
+  | a prop renamed in `src/lib/types.ts`, a file added to `docs/api/` and `docs/api/connection.md` deleted | finding naming `docs/api/sveltedt.md` |
+  | the same, then `node scripts/check-reference.ts --write` | passes, and `docs/api/` holds the renamed prop, `connection.md` again and no file TypeDoc does not write |
   | the broken `{@link}`, then `--write` | finding, and `docs/api/` is left as it was |
 
-  Every finding names the command that rewrites the reference. Break that turns it red: a prop renamed in
+  Every finding names the command that rewrites the reference. The command line checks and writes the `--root` it
+  is given, not the copy it runs from, and exits 1 for a finding, 0 for a pass and 2 for an unknown argument (G1 of
+  `docs/engineering/gates.md`). Break that turns it red: a prop renamed in
   `src/lib/types.ts` with the reference left as it was.
 - Reason: one source for the reference (PRD-D2); a reference kept by hand drifts from the types a consumer compiles
   against. It is read from the packed declarations, so it shows what the tarball ships, not the source.
@@ -1266,6 +1236,7 @@ link to the component's props type.
   |---|---|
   | `DataTable` | `[DataTableProps](#datatableprops)` |
   | `Pagination` | `[PaginationProps](#paginationprops)` |
+  | `PageSize` | `[PageSizeProps](#pagesizeprops)` |
 
   A component's own declaration (`$$IsomorphicComponent`, `Component`) names no props, so this link is the reader's
   route from the component to its props.
@@ -1282,13 +1253,7 @@ show a description of the members whose own comment it does not print.
   | Copy | Result |
   |---|---|
   | the repository as it is | passes |
-  | the description of `DataTableProps.caption` removed | finding naming `DataTableProps.caption` |
-  | the description of `DataTableProps.onsort` written as a `//` comment | finding naming `DataTableProps.onsort` |
-  | the description of `DataTableMessages.loading` removed | finding naming it |
-  | the description of `cell`'s argument member `row` removed in one arm of `DataTableColumn` | finding naming `row` |
-  | the description of `ConnectionQuery.limit` removed | finding naming it |
-  | the description of `createConnection` removed | finding naming it |
-  | ten members undescribed | finding naming all ten and the count |
+  | ten members undescribed: among them `DataTableProps.caption`, `DataTableProps.onsort` written as a `//` comment, `DataTableMessages.loading`, `cell`'s argument member `row` in one arm of `DataTableColumn`, `ConnectionColumn.data` and the export `createConnection` | finding naming all ten and the count |
 
   On the real reference: `docs/api/sveltedt.md`'s entry of `DataTableColumn` describes `value` and `cell`, and
   `docs/api/connection.md`'s entry of `ConnectionRequest` describes a `columns` entry's `data` (the plugin prints no
@@ -1356,17 +1321,14 @@ fragment MUST be empty, `top`, one of that file's heading anchors, or an `id` or
 
 | Statement | PRD ids |
 |---|---|
-| PKG-01 | PRD-K2 |
+| PKG-01 | PRD-K2, PRD-K3, PRD-T3, PRD-B20, PRD-B21 |
 | PKG-02 | PRD-K2 |
 | PKG-03 | PRD-K2 |
 | PKG-04 | PRD-L1, PRD-K2 |
-| PKG-05 | PRD-K2, PRD-T3 |
-| PKG-06 | PRD-K2, PRD-B20 |
 | PKG-07 | PRD-K2 |
 | PKG-08 | PRD-K2 |
-| PKG-09 | PRD-K2, PRD-B21 |
-| PKG-10 | PRD-K2, PRD-B21 |
 | PKG-11 | PRD-K2, PRD-B21 |
+| PKG-12 | PRD-K2 |
 | CON-01 | PRD-W8 |
 | CON-02 | PRD-K4, PRD-W8 |
 | CON-03 | PRD-S1, PRD-W8 |
@@ -1391,7 +1353,6 @@ fragment MUST be empty, `top`, one of that file's heading anchors, or an `id` or
 | CON-23 | PRD-W8, PRD-S1 |
 | CON-24 | PRD-W8, PRD-S1 |
 | CON-25 | PRD-K2, PRD-W8 |
-| CON-26 | PRD-K2, PRD-W8 |
 | CON-27 | PRD-W8 |
 | CON-28 | PRD-K4 |
 | CON-29 | PRD-T3, PRD-W8 |
@@ -1402,7 +1363,6 @@ fragment MUST be empty, `top`, one of that file's heading anchors, or an `id` or
 | CON-34 | PRD-W8, PRD-S1 |
 | CON-35 | PRD-W8, PRD-S1 |
 | CON-36 | PRD-K2, PRD-W8 |
-| CON-37 | PRD-K2, PRD-W8 |
 | CON-38 | PRD-W8 |
 | CON-42 | PRD-T11, PRD-W8 |
 | CON-43 | PRD-T11, PRD-W8 |
@@ -1429,18 +1389,19 @@ fragment MUST be empty, `top`, one of that file's heading anchors, or an `id` or
 
 | PRD id | Statements | Coverage |
 |---|---|---|
-| PRD-K2 | PKG-01, PKG-02, PKG-03, PKG-04, PKG-05, PKG-06, PKG-07, PKG-08, PKG-09, PKG-10, PKG-11, CON-09, CON-11, CON-16, CON-25, CON-26, CON-36, CON-37 | in part (as amended by the owner on 2026-11-17: the consumer's type check, CON-09, replaces the earlier third-party types check): PKG-03 holds the shape of what the build packs; CON-16 runs the consumer at the Svelte peer floor; each further `exports` subpath with its own statement; built with `svelte-package` is shown by the tarball's shape, not stated |
+| PRD-K2 | PKG-01, PKG-02, PKG-03, PKG-04, PKG-07, PKG-08, PKG-11, PKG-12, CON-09, CON-11, CON-16, CON-25, CON-36 | in part (as amended by the owner on 2026-11-17: the consumer's type check, CON-09, replaces the earlier third-party types check): PKG-03 holds the shape of what the build packs; CON-16 runs the consumer at the Svelte peer floor; every `exports` path in PKG-01's table; built with `svelte-package` is shown by the tarball's shape, not stated |
+| PRD-K3 | PKG-01 | in part: removing an `exports` path or condition fails PKG-01's table; the rest of PRD-K3 is not this file's (REL-09 of `spec/release.md` states its release notes) |
 | PRD-K4 | CON-02, CON-06, CON-08, CON-21, CON-28, CON-32, CON-39 | in full for what Svelte reports: server rendering without browser globals (CON-02, CON-21, CON-32), a re-render after a structural mismatch on the production build (CON-06, CON-28, CON-39), every hydration warning in development (CON-08, the Tailwind 4 app); a text that differs between server and browser is neither warned about nor re-rendered by Svelte, so no test can see it |
-| PRD-W8 | CON-01, CON-02, CON-03, CON-04, CON-05, CON-09, CON-10, CON-11, CON-12, CON-15, CON-18, CON-19, CON-20, CON-21, CON-22, CON-23, CON-24, CON-25, CON-26, CON-27, CON-29, CON-30, CON-31, CON-32, CON-33, CON-34, CON-35, CON-36, CON-37, CON-38, CON-40, CON-41, CON-42, CON-43, CON-44, CON-47, CON-48, DOC-01, DOC-03, DOC-04, DOC-05, DOC-06 | in part: the three apps (none, Bootstrap 5.3, Tailwind 4), each with its install, server HTML, policy header, listener, hydration and type check; the plain app's control run (CON-30); the README's blocks equal to the apps' files (DOC-01, DOC-03 to DOC-06); that the apps share no CSS is held for Tailwind's output (CON-27, CON-38), the Bootstrap app's own rules (CON-44) and the plain app's own rules (CON-47) |
+| PRD-W8 | CON-01, CON-02, CON-03, CON-04, CON-05, CON-09, CON-10, CON-11, CON-12, CON-15, CON-18, CON-19, CON-20, CON-21, CON-22, CON-23, CON-24, CON-25, CON-27, CON-29, CON-30, CON-31, CON-32, CON-33, CON-34, CON-35, CON-36, CON-38, CON-40, CON-41, CON-42, CON-43, CON-44, CON-47, CON-48, DOC-01, DOC-03, DOC-04, DOC-05, DOC-06 | in part: the three apps (none, Bootstrap 5.3, Tailwind 4), each with its install, server HTML, policy header, listener, hydration and type check; the plain app's control run (CON-30); the README's blocks equal to the apps' files (DOC-01, DOC-03 to DOC-06); that the apps share no CSS is held for Tailwind's output (CON-27, CON-38), the Bootstrap app's own rules (CON-44) and the plain app's own rules (CON-47) |
 | PRD-D1 | DOC-01, DOC-03, DOC-04, DOC-05, DOC-06, CON-18, CON-19 | in part: the Tailwind lines, the three layouts, the list page and its data (the plain and Bootstrap apps' too, DOC-04 and DOC-06), and the connection page and its route |
 | PRD-K1 | REF-01 | in part: the report of the exported types, held to the packed declarations; the default words (not exported) and the CSS section (the `--sdt-*` names and the public classes, with its canary) are not in it yet, and REF-01's "file TypeDoc does not write" row changes when they join it; runes, generics and no `any` are not stated here |
 | PRD-D2 | REF-01, REF-02, REF-03, REF-04 | in part: the reference generated from the types and held to them, every export, prop, callback, snippet and message key described, and the docs' relative links resolved; the tokens are described in the styling guide's token table (THEME-47 of `spec/table.md`), not yet in the API report, which shows them when PRD-K1's CSS section joins it |
 | PRD-D3 | CON-14, CON-30 | in part: the development warning is absent from a production build, and the control run names an allowance that is no longer needed (CON-30); the warning itself is STK-10 of `spec/table.md` |
 | PRD-B14 | CON-14 | in part: the rest is section 14 of `spec/table.md` |
-| PRD-B20 | PKG-06, CON-15, CON-19 | in part: the rest is `spec/connection.md` |
-| PRD-B21 | PKG-09, PKG-10, PKG-11, CON-48 | in part: the export paths, a plain Node import and the wrapper in a consumer's production build; the rest is `spec/local.md` |
+| PRD-B20 | PKG-01, CON-15, CON-19 | in part: the rest is `spec/connection.md` |
+| PRD-B21 | PKG-01, PKG-11, CON-48 | in part: the export paths, a plain Node import and the wrapper in a consumer's production build; the rest is `spec/local.md` |
 | PRD-L1 | PKG-04 | in part: the files' presence and text in the repository and `"license"` in `package.json` are not this file's |
-| PRD-T3 | PKG-05, CON-10, CON-13, CON-29, CON-40 | in part: the export (PKG-05), the Tailwind 4 app's layered import (CON-10), the plain app's import (CON-29) and the Bootstrap app's (CON-40); one static, unlayered stylesheet is THEME-04 of `spec/table.md` |
+| PRD-T3 | PKG-01, CON-10, CON-13, CON-29, CON-40 | in part: the export (PKG-01), the Tailwind 4 app's layered import (CON-10), the plain app's import (CON-29) and the Bootstrap app's (CON-40); one static, unlayered stylesheet is THEME-04 of `spec/table.md` |
 | PRD-B22 | CON-17 | in part: hydration of a server-rendered loading or busy table; the rest is section 2 of `spec/table.md` |
 | PRD-T11 | CON-12, CON-13, CON-40, CON-41, CON-42, CON-43 | in part: the Tailwind 4 host; the Bootstrap 5.3 host in a SvelteKit app (CON-40 to CON-43); the none and Bootstrap 5.3 hosts are THEME-10 and THEME-11 of `spec/table.md` |
 | PRD-D9 | CON-41, CON-45, CON-46 | in part: an application's rule of a class and an element on the Bootstrap host (CON-41), a single-class hook rule in both load orders (CON-45) and a hook rule in a component's `<style>` block, scoped and with `:global(...)` (CON-46); the rest is THEME-11 and THEME-47 of `spec/table.md` and the styling guide |

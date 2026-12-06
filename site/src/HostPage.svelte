@@ -1,8 +1,10 @@
 <script lang="ts">
   import {
     DataTable,
+    PageSize,
     Pagination,
     type DataTableColumn,
+    type DataTableColumnState,
     type DataTableProps,
   } from "@coding_doc/sveltedt";
 
@@ -11,7 +13,14 @@
   // outside it (THEME-11). The controls' statements (THEME-51, SORT-25, PAGE-36) add: ?controls, both columns sortable
   // and filtered, with "Reset table" and the search field; ?failed, "Try again"; ?loading, loading with `oncancel`;
   // ?pager, a Pagination beside the table. THEME-26 adds ?align=<value>: the columns Name and Code, Code's align the
-  // value ("absent" leaves it out; "null" and "undefined" give those values), and a text filter on Code
+  // value ("absent" leaves it out; "null" and "undefined" give those values), and a text filter on Code. The layout
+  // statements add: ?snippets, a heading snippet with an h2 and an actions snippet with a button "Export", a link
+  // "Help", a span "Hint", a label "Size" around a select and an input "Note" (THEME-60); ?size, without
+  // ?snippets, an actions snippet holding only a PageSize (sizes 10, 25 and 50), as the docs place it (THEME-60);
+  // ?wide, 12 columns whose labels are 30 characters long (THEME-59); ?mark, the class app-mark on r1's row and on
+  // r2's Name cell, through rowClass and cellClass (THEME-11); ?resizable, the columns resizable (COL-21), Code 200 px
+  // wide, each next column state applied (THEME-58); ?chooser, the columns Id, Name and Code, all sortable and
+  // resizable, each next column state applied, so the chooser opens (THEME-16)
   interface Item {
     id: string;
     name: string;
@@ -26,6 +35,15 @@
     { id: "id", label: "Id", value: ({ row }) => row.id },
     { id: "name", label: "Name", value: ({ row }) => row.name },
   ];
+  const wide: DataTableColumn<Item>[] = Array.from({ length: 12 }, (_, n) => ({
+    id: `c${n}`,
+    label: `Column ${String(n).padStart(2, "0")} with a long label`.padEnd(
+      30,
+      ".",
+    ),
+    value: ({ row }) => row.id,
+  }));
+  const snippets = params.has("snippets");
   const nothing = () => undefined;
   const controls = params.has("controls");
   const shown: DataTableColumn<Item>[] = controls
@@ -47,19 +65,30 @@
         name: { kind: "categorical", selected: ["a"] },
       }
     : null;
-  const ifControls = controls || params.has("align") ? nothing : undefined;
+  const chooser = params.has("chooser");
+  const ifControls =
+    controls || chooser || params.has("align") ? nothing : undefined;
   const status: DataTableProps<Item>["status"] = params.has("failed")
     ? "failed"
     : params.has("loading")
       ? "loading"
       : "ready";
   const getRowId = ({ row }: { row: Item }): string => row.id;
+  const mark = params.has("mark");
+  const rowClass = ({ row }: { row: Item }) =>
+    mark && row.id === "r1" ? "app-mark" : undefined;
+  const cellClass = ({ row, column }: { row: Item; column: { id: string } }) =>
+    mark && row.id === "r2" && column.id === "name" ? "app-mark" : undefined;
   const align = params.get("align");
   const GIVEN: Record<string, object> = {
     absent: {},
     null: { align: null },
     undefined: { align: undefined },
   };
+  const resizable = params.has("resizable") || chooser;
+  let columnState = $state.raw<DataTableColumnState | undefined>(
+    resizable ? { hidden: [], widths: { code: 200 } } : undefined,
+  );
   const code = {
     id: "code",
     label: "Code",
@@ -67,12 +96,38 @@
     filter: { kind: "text" },
     ...(Object.hasOwn(GIVEN, align ?? "") ? GIVEN[align ?? ""] : { align }),
   } as DataTableColumn<Item>;
+  const three: DataTableColumn<Item>[] = [
+    columns[0],
+    columns[1],
+    { id: "code", label: "Code", value: getRowId },
+  ].map((column) => ({ ...column, sortable: ["asc", "desc"] }));
 </script>
+
+{#snippet heading()}<h2>Orders</h2>{/snippet}
+{#snippet actions()}<button type="button">Export</button><a href="#help">
+    Help
+  </a><span> Hint </span><label>
+    Size <select><option>10</option></select>
+  </label><input aria-label="Note" />{/snippet}
+
+{#snippet size()}<PageSize
+    limit={10}
+    sizes={[10, 25, 50]}
+    onsize={nothing}
+  />{/snippet}
 
 {#snippet table(caption: string, regionLabel: string)}
   <DataTable
     {rows}
-    columns={align === null ? shown : [columns[1], code]}
+    columns={params.has("wide")
+      ? wide
+      : chooser
+        ? three
+        : align === null
+          ? shown
+          : [columns[1], code]}
+    heading={snippets ? heading : undefined}
+    actions={snippets ? actions : params.has("size") ? size : undefined}
     {getRowId}
     {caption}
     {regionLabel}
@@ -86,6 +141,12 @@
     onsearch={ifControls}
     onretry={status === "failed" ? nothing : undefined}
     oncancel={status === "loading" ? nothing : undefined}
+    {rowClass}
+    {cellClass}
+    {columnState}
+    oncolumnstate={resizable
+      ? (next: DataTableColumnState) => (columnState = next)
+      : undefined}
   />
 {/snippet}
 

@@ -401,6 +401,10 @@ cooldown whose every day field is at least 1, and grouped version updates.
   | the step or its job with `continue-on-error: true` | finding |
   | the step with `warn-only: true` | finding |
   | the step with `fail-on-severity: low`, `fail-on-scopes: runtime, development`, `allow-licenses` and `allow-ghsas` | passes |
+  | the step with `allow-dependencies-licenses: pkg:npm/xmlbuilder@11.0.1`, and `windows/pnpm-lock.yaml` resolving xmlbuilder 11.0.1 only | passes |
+  | the same, with that lockfile also resolving xmlbuilder 15.1.1 | finding (the action exempts every version of a name) |
+  | the same, with a tracked `package-lock.json` | finding (another package manager's lockfile is not read) |
+  | the step with `allow-dependencies-licenses: pkg:npm/xmlbuilder`, no version | finding |
   | the step with `fail-on-severity: critical` | finding |
   | the step with `base-ref` and `head-ref` | finding (a diff of one commit with itself is empty) |
   | that job with `env: {INPUT_WARN-ONLY: "true"}` | finding |
@@ -417,7 +421,10 @@ cooldown whose every day field is at least 1, and grouped version updates.
   Every job whose id is `dependency-review`, or whose `name` may report as it (in any case or spacing, an expression,
   not text), is judged. The review step's inputs may only be
   `fail-on-severity: low`, `fail-on-scopes` holding `runtime` and `development`, `allow-licenses` and `allow-ghsas`
-  (the reviewed exceptions of decision 001, not judged here), `warn-only: false`, `vulnerability-check: true` and
+  (the reviewed exceptions of decision 001, not judged here), `allow-dependencies-licenses` holding only
+  comma-separated `pkg:npm/<name>@<exact version>` entries (decision 001's exemptions; the action ignores the version,
+  so a version of such a package in any tracked `pnpm-lock.yaml` that no entry names is a finding, and so, while an
+  entry exists, is a tracked lockfile of another package manager, which is not read), `warn-only: false`, `vulnerability-check: true` and
   `license-check: true`; input names are read without regard to case, a value holding `${{` is a finding, and so is
   an `INPUT_` name in the step's, job's or workflow's `env:`.
 

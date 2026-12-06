@@ -166,25 +166,39 @@ for (const { label, presses, cells, rows, amounts } of MARKS) {
       await page.getByRole("button", { name: press, exact: true }).click();
     // The rows the presses show, before the one-shot read of their styles
     await expect(firstCells(page)).toHaveText(cells);
-    // Per body row: its item, whether its tr has a background, and the font weight of each of its cells
+    // The mark's colour, from an element given the class
+    const amber = await page.evaluate(() => {
+      const element = document.createElement("div");
+      element.className = "bg-amber-100";
+      document.body.append(element);
+      const colour = getComputedStyle(element).backgroundColor;
+      element.remove();
+      return colour;
+    });
+    // Per body row: its item, its cells' backgrounds (a reader sees the cells, which cover the row) and font weights
     const read = await page
       .getByRole("table", { name: "Items" })
       .locator("tbody tr")
       .evaluateAll((trs: HTMLTableRowElement[]) =>
         trs.map((tr) => ({
           item: Number(tr.cells[0]?.textContent?.match(/Item (\d+)/)?.[1]),
-          background: getComputedStyle(tr).backgroundColor,
+          backgrounds: [...tr.cells].map(
+            (td) => getComputedStyle(td).backgroundColor,
+          ),
           weights: [...tr.querySelectorAll("td")].map(
             (td) => getComputedStyle(td).fontWeight,
           ),
         })),
       );
-    const transparent = ["rgba(0, 0, 0, 0)", "transparent"];
+    expect(amber, "the page has the class's rule").not.toBe("rgba(0, 0, 0, 0)");
     expect(
-      read
-        .filter(({ background }) => !transparent.includes(background))
-        .map(({ item }) => item),
-    ).toEqual(rows);
+      read.map(({ item, backgrounds }) => [
+        item,
+        backgrounds.map((colour) => colour === amber),
+      ]),
+    ).toEqual(
+      read.map(({ item }) => [item, Array(3).fill(rows.includes(item))]),
+    );
     // Name, Region, Amount: only a marked item's Amount cell is bold
     expect(read.map(({ item, weights }) => [item, weights])).toEqual(
       read.map(({ item }) => [
@@ -257,4 +271,42 @@ test("LPAGE-07: the column chooser hides and shows Name, and the rows keep their
   await expect(headers.nth(0)).toContainText("Name");
   await expect(firstCells(page)).toHaveText(descending);
   await expect(page.getByText(/^Sort:/)).toHaveCount(0);
+});
+
+// @spec("LPAGE-08")
+test("LPAGE-08: the rows-per-page select starts the line above the table and pages the items", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 1024, height: 768 });
+  await open(page, "/local.html");
+  await expect(firstCells(page)).toHaveText(FIRST_PAGE);
+  await expect(pager(page)).toContainText("Showing 1 to 10 of 25 rows");
+  const select = page.getByRole("combobox", { name: "rows per page" });
+  // The label, the table's root, the search field's element and the region, read in one pass
+  const read = await select.evaluate((element) => {
+    const label = element.parentElement?.getBoundingClientRect();
+    const field = document
+      .querySelector('input[type="search"]')
+      ?.parentElement?.getBoundingClientRect();
+    const region = document
+      .querySelector('[role="region"][aria-label="Items table"]')
+      ?.getBoundingClientRect();
+    const root = region && element.closest(".sdt")?.getBoundingClientRect();
+    if (!label || !field || !region || !root) return null;
+    const centre = (box: DOMRect) => (box.top + box.bottom) / 2;
+    return {
+      fromStart: Math.abs(label.left - root.left),
+      offLine: Math.abs(centre(label) - centre(field)),
+      aboveRegion: label.bottom <= region.top + 1,
+    };
+  });
+  expect(read, "could not check: a box is missing").not.toBeNull();
+  expect(read?.fromStart).toBeLessThanOrEqual(1);
+  expect(read?.offLine).toBeLessThanOrEqual(1);
+  expect(read?.aboveRegion).toBe(true);
+  await expect(pager(page).getByRole("combobox")).toHaveCount(0);
+  await select.selectOption("5");
+  await expect(select).toHaveValue("5");
+  await expect(firstCells(page)).toHaveText(names([1, 8, 15, 22, 4]));
+  await expect(pager(page)).toContainText("Showing 1 to 5 of 25 rows");
 });

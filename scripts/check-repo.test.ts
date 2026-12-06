@@ -28,6 +28,7 @@ import {
   PASSING_VITEST,
   vitestTest,
 } from "./check-repo.fixture.ts";
+import { PROVES } from "./trace.ts";
 
 test("dependencies: passes on exact development versions, esm-env and the svelte peer shipped", () => {
   expect("dependencies", repo(), 0);
@@ -303,6 +304,8 @@ test("supply: with no workflow tracked the step cannot check", () => {
     3,
   );
 });
+// The steps CI runs each in a job of its own, which `all` leaves out
+const CI_STEPS = ["chromium", "firefox", "webkit", "branded"];
 test("all: every step of all except browser is in the command of ci.yml's static job, in order", () => {
   const usage = run(["no-such-step"]).out;
   const steps = /one or more of (.+)$/m.exec(usage)![1].split(", ");
@@ -312,37 +315,47 @@ test("all: every step of all except browser is in the command of ci.yml's static
     .split(" ");
   assert.deepEqual(
     listed,
-    steps.filter((s) => !["browser", "branded", "webkit"].includes(s)),
+    steps.filter((s) => !["browser", ...CI_STEPS].includes(s)),
   );
   assert.ok(steps.includes("supply"), "supply is a step of all");
 });
-test("all: runs neither branded nor webkit, which are their own steps", () => {
+test("all: runs none of the steps CI runs in jobs of their own", () => {
   const out = expect("all", repo(), 0);
-  assert.doesNotMatch(out, /\b(branded|webkit)\b/);
+  assert.doesNotMatch(out, /^[A-Z ]+ (chromium|firefox|webkit|branded):/m);
 });
-const ciJobs = (): Record<
-  string,
-  { needs?: string[]; steps?: { run?: string }[] }
-> =>
+interface CiJob {
+  needs?: string[];
+  strategy?: { matrix?: Record<string, string[]> };
+  steps?: {
+    run?: string;
+    env?: Record<string, string>;
+    with?: Record<string, unknown>;
+  }[];
+}
+const ciJobs = (): Record<string, CiJob> =>
   (
     parse(
       readFileSync(join(here, "..", ".github/workflows/ci.yml"), "utf8"),
-    ) as {
-      jobs: Record<string, { needs?: string[]; steps?: { run?: string }[] }>;
-    }
+    ) as { jobs: Record<string, CiJob> }
   ).jobs;
-const gateCommand = (job: { steps?: { run?: string }[] }): string[] =>
-  (job.steps ?? []).flatMap((s) =>
-    /^node scripts\/check-repo\.ts .*$/m.test(s.run ?? "")
-      ? [s.run!.trim()]
-      : [],
-  );
-test("ci.yml: the branded and webkit steps each have a job, and the gate job needs every job that runs the runner", () => {
+/** A job's check-repo commands, one per value of a matrix variable its step reads as "${NAME}" through `env:`. */
+const gateCommand = (job: CiJob): string[] =>
+  (job.steps ?? []).flatMap((s) => {
+    const run = s.run?.trim() ?? "";
+    if (!/^node scripts\/check-repo\.ts .*$/m.test(run)) return [];
+    const [name, value] =
+      Object.entries(s.env ?? {}).find(([, v]) =>
+        /^\$\{\{ matrix\.\w+ \}\}$/.test(v),
+      ) ?? [];
+    if (!name) return [run];
+    const values = job.strategy?.matrix?.[/matrix\.(\w+)/.exec(value!)![1]];
+    return (values ?? []).map((v) => run.replace(`"\${${name}}"`, v));
+  });
+test("ci.yml: each step CI runs on its own has a job, and the gate job needs every job that runs the runner", () => {
   const jobs = ciJobs();
-  for (const command of [
-    "node scripts/check-repo.ts site branded",
-    "node scripts/check-repo.ts site webkit",
-  ]) {
+  for (const command of CI_STEPS.map(
+    (step) => `node scripts/check-repo.ts site ${step}`,
+  )) {
     assert.ok(
       Object.values(jobs).some((j) => gateCommand(j).includes(command)),
       `no job runs ${command}`,
@@ -353,6 +366,68 @@ test("ci.yml: the branded and webkit steps each have a job, and the gate job nee
   );
   assert.ok(runners.length >= 4, `runner jobs: ${runners.join(", ")}`);
   assert.deepEqual([...(jobs.gate.needs ?? [])].sort(), runners.sort());
+});
+test("ci.yml: the browser job runs each engine on Linux, each uploading its results under a name of its own", () => {
+  const { browser } = ciJobs();
+  assert.deepEqual(
+    gateCommand(browser),
+    ["chromium", "firefox", "webkit"].map(
+      (e) => `node scripts/check-repo.ts site ${e}`,
+    ),
+  );
+  const names = (browser.steps ?? []).flatMap((s) =>
+    typeof s.with?.name === "string" && s.with.path === "test-results/"
+      ? [s.with.name]
+      : [],
+  );
+  assert.deepEqual(names, ["browser-results-${{ matrix.engine }}"]);
+});
+// Two statements the fixture's passing steps prove (SUP-04: dependencies, REL-01: supply), one the package step proves
+// (PKG-01: the step is not applicable here, nothing being under src/lib) and one no step proves
+const GATE_SPEC = ["SUP-04", "REL-01", "PKG-01", "TST-01"]
+  .map((id) => `**${id}** It MUST hold.\n\n- Reason: r.\n- Layer: l.\n`)
+  .join("\n");
+const gateRepo = (change: (root: string) => void = () => {}) =>
+  repo((root) => {
+    put(root, "spec/a.md", GATE_SPEC);
+    change(root);
+  });
+test("trace: a statement no marker names is tested by a gate step when its step passed earlier in the same run", () => {
+  const out = expect("dependencies supply package trace", gateRepo(), 0);
+  assert.match(out, /^PASS dependencies:/m);
+  assert.match(out, /^PASS supply:/m);
+  assert.match(out, /^NOT APPLICABLE package:/m);
+  assert.match(out, /^ {2}not yet tested \(2\):\n {4}PKG-01\n {4}TST-01$/m);
+  assert.match(
+    out,
+    /^PASS trace: .*; 0 of 4 statements tested by a marked test, 2 by a gate step \(dependencies, supply\)$/m,
+  );
+});
+test("trace: run alone or before the steps, it counts no gate step and lists the statements they prove", () => {
+  for (const steps of ["trace", "trace dependencies supply"]) {
+    const out = expect(steps, gateRepo(), 0);
+    assert.match(out, /^ {2}not yet tested \(4\):/m);
+    assert.match(out, /^PASS trace: .*; 0 of 4 statements tested$/m);
+  }
+});
+test("trace: a statement a marked test and a gate step both prove counts once, as marked", () => {
+  const marked = vitestTest(`// @spec("SUP-04")\n${PASSING_VITEST}`);
+  const out = expect("dependencies supply trace", gateRepo(marked), 0);
+  assert.match(
+    out,
+    /^PASS trace: .*; 1 of 4 statements tested by a marked test, 1 by a gate step \(supply\)$/m,
+  );
+});
+test("all: every step that proves statements runs before trace", () => {
+  const out = expect("all", repo(), 0);
+  const ran = [...out.matchAll(/^(?:PASS|NOT APPLICABLE) ([\w-]+):/gm)].map(
+    (m) => m[1],
+  );
+  const late = Object.keys(PROVES).filter(
+    (step) =>
+      !(ran.indexOf(step) >= 0 && ran.indexOf(step) < ran.indexOf("trace")),
+  );
+  assert.deepEqual(late, []);
 });
 test("all: test, trace and diff-coverage share one vitest run", () => {
   // A wrapper around the real vitest that counts its runs

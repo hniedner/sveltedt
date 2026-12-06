@@ -266,6 +266,17 @@ describe("FILT-30", () => {
     },
   );
 
+  // A variant fault (THEME-61) keeps it too; the alert is asserted, since a prop the table ignored would show the button
+  it("shows the button beside the alert of a variant fault", () => {
+    mount({
+      columns: [sortableCode],
+      onreset: vi.fn(),
+      striped: "yes" as unknown as boolean,
+    });
+    expect(screen.getByRole("alert")).toBeTruthy();
+    expect(resetButtons()).toHaveLength(1);
+  });
+
   it("shows no button while the alert is a fault of the columns, though onreset is given and a column is sortable", () => {
     mount({
       columns: [sortableCode, sortableCode],
@@ -401,6 +412,39 @@ describe("FILT-31", () => {
         fixture({ ...props, ...resettable }).all,
       );
       expect(order(container)).toEqual(expected);
+    },
+  );
+
+  // A column id every object inherits: only an own entry of `filters` is that column's filter
+  describe.each(["constructor", "toString", "valueOf", "__proto__"])(
+    "a text-filter column with the id %s",
+    (id) => {
+      const odd: DataTableColumn<Item> = {
+        id,
+        label: "Odd",
+        value: () => "",
+        filter: { kind: "text" },
+      };
+      const shown = (filters: DataTableProps<Item>["filters"]) =>
+        order(
+          render(
+            CriteriaTable,
+            fixture({ columns: [odd], filters, ...resettable }).all,
+          ).container,
+        );
+
+      it("with filters {} shows no badge", () => {
+        expect(shown({})).toEqual(["Clear my criteria", RESET, "region"]);
+      });
+      it("with an own entry for it shows its badge", () => {
+        expect(shown({ [id]: { kind: "text", text: "Beta" } })).toEqual([
+          "Odd: contains “Beta”",
+          "Clear my criteria",
+          CLEAR_ALL,
+          RESET,
+          "region",
+        ]);
+      });
     },
   );
 });

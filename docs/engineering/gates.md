@@ -6,13 +6,15 @@ The method states each rule; this file says how each check works. Sections G3, G
 others keep their numbers. Facts marked *(fetched)* were read from the named page on 2026-11-17.
 
 **What runs.** `pnpm gate` = `pnpm run static` (Prettier, ESLint, tsc over `scripts/`, svelte-check, jscpd, and the
-gate's own `node:test` files) followed by `node scripts/check-repo.ts all`, whose steps are `dependencies`, `supply`,
-`site`, `inline`, `stylesheet`, `classes`, `package`, `consumer`, `test`, `trace`, `diff-coverage` and `browser`, in that
-order, stopping at the first that does not pass. `node scripts/check-repo.ts <step>...` runs the named steps; two
-steps run only when named, in CI: `branded` (the browser specs in Google Chrome and Microsoft Edge) and `webkit` (in
-WebKit alone, for the macOS job), since a maintainer's machine need not have Edge and `browser` already runs WebKit
-there. CI runs the same commands plus the secret scan, commitlint, the release-summary and release-list check (REL-09,
-REL-10), actionlint and zizmor (G10).
+gate's own `node:test` files, among them the document checks DOC-01 to DOC-06 and REF-01 to REF-04; their
+`scripts/no-skip.ts` reporter makes a skipped or todo test a finding, since node exits 0 on one) followed by
+`node scripts/check-repo.ts all`, whose steps are `dependencies`, `supply`, `site`, `inline`, `stylesheet`,
+`classes`, `package`, `consumer`, `test`, `trace`, `diff-coverage` and `browser`, in
+that order, stopping at the first that does not pass. `node scripts/check-repo.ts <step>...` runs the named steps; four
+steps run only when named, in CI: `chromium`, `firefox` and `webkit` (the browser specs in one engine each, a job each,
+`webkit` also on macOS) and `branded` (in Google Chrome), since `browser` already runs the three engines on a
+maintainer's machine, which need not have Chrome. CI runs the same commands plus the secret scan, commitlint, the
+release-summary and release-list check (REL-09, REL-10), actionlint and zizmor (G10).
 
 ## G1. Our own checks
 
@@ -35,8 +37,8 @@ Each check has its own tests showing it refuse every failure listed in its secti
 `TMPDIR` set to a new folder of their own. An entry left in it when the run ends is a finding (`FINDING litter:`, the
 names listed), and the folder is removed either way, so even a killed child leaves nothing behind (a Ctrl-C of
 `check-repo.ts` itself leaves its `sdt-` folder; the wrapper waits for its command and still removes it). Two shared caches
-are not litter: Node's `node-compile-cache` and Playwright's `playwright-transform-cache-<uid>`; nor are the files the
-branded Chrome and Edge write there on Linux, `cv_debug.log` and `.ses`. Node code and every
+are not litter: Node's `node-compile-cache` and Playwright's `playwright-transform-cache-<uid>`; nor is `.ses`, which
+a branded browser writes there on Linux. Node code and every
 child see the folder; native code on macOS (the browsers) writes to its own temp folder, so browser files are judged
 only on Linux, in CI.
 
@@ -79,9 +81,26 @@ only on Linux, in CI.
   job that ran Playwright, with the same marker reading: no test under the marker or a test that did not pass fails
   there, and a marked test missing in an engine is could not check. `trace` checks such a marker's id and position
   and counts it as left to the `browser` step, never as tested.
-- *Not yet tested* means that no marker names the statement. The check exits 0 on untested statements and prints
-  their ids under the heading `not yet tested`, never under pass. A skipped, failing or focused test (`.skip`,
-  `.only`, `.todo`, `.fails`) is never this state; it fails.
+- A statement that a `check-repo` step proves whole (its canary rows and its run over the repository) is named
+  once, in `PROVES` (`scripts/trace.ts`): that entry is the step's marker. A statement no test marker names counts
+  as *tested by a gate step* when every step that names it passed earlier in the same run; run alone, or after such
+  a step was not applicable, `trace` lists it as not yet tested. The gate's own tests hold each entry to a statement
+  of the spec and to a mention in its step's script (a guard against drift, not a proof that the step checks it).
+  When a gate step proved a statement, the summary gives the two counts apart: tested by a marked test, tested by a
+  gate step.
+- The gate's own tests (`scripts/*.test.ts`, run by `pnpm run static`) are judged like Vitest's: `static`'s reporter
+  `scripts/test-results.ts` writes each test's file, line and status to `reports/static/node-test.json`, with a
+  fingerprint of the tracked files taken when the run starts. A marker in `scripts/` whose report is missing, or whose
+  fingerprint differs from the files `trace` reads (a file edited, renamed or deleted since), is could not check: run
+  `static` again. A test that passes only as an expected failure (`expectFailure`) is no pass. A marked test counts
+  on its own, as any marker does: where a check-repo step proves another part of the statement (THEME-08's markup
+  scan is `classes`, REL-09's range check runs in `supply`), that step fails the gate itself, but `trace` does not
+  read it.
+- The trace is a map of which statement has a passing proof, not a proof that the proof can fail: that is the
+  author's stated break (method section 2) and review.
+- *Not yet tested* means that no marker names the statement and no gate step proved it in the run. The check exits
+  0 on untested statements and prints their ids under the heading `not yet tested`, never under pass. A skipped,
+  failing or focused test (`.skip`, `.only`, `.todo`, `.fails`) is never this state; it fails.
 - A statement runs from its `**ID**` line to the next statement or heading; one with no `- Reason:` or no `- Layer:`
   line fails, an id defined twice fails, and a line that looks like an id but is not one (`**tst-01**`) fails. A spec
   file it cannot read, or a file under `spec/` that is not a top-level `.md`, is could not check.
@@ -143,19 +162,20 @@ $0 budget, no self-hosted runners.
     installed by checksum; zizmor's `unpinned-uses` audit requires a hash pin for every action, `.github/zizmor.yml`),
     `pnpm run static`, then `check-repo.ts` with every step of `all` but `browser`. The steps' reports (`reports/`) are
     uploaded as one artifact, also when the job fails.
-  - `browser`: real-browser component tests and journey tests, `check-repo.ts site browser`, one job running
-    Playwright's three projects `chromium`, `firefox` and `webkit`. The step requires every spec in each engine and
-    names the engine of each failure. The job runs in Playwright's own image (`mcr.microsoft.com/playwright`, pinned
-    by tag and digest, `--user 1001` as in its CI example) with the engines inside *(fetched, playwright-ci,
-    playwright-docker)*. Its tag must equal the `@playwright/test` pin: Dependabot does not update an image under
-    `container:`, so the `@playwright/test` pull request edits the tag and digest by hand.
-  - `branded`: `check-repo.ts site branded`, the browser specs in the stable Google Chrome and Microsoft Edge that the
-    `ubuntu-latest` image installs, through Playwright's `chrome` and `msedge` channels (PRD-E1). No container: the
-    Playwright image has neither browser and its user 1001 cannot install them *(fetched, playwright-browsers,
-    runner-images)*. Branded channels run Chrome's new headless mode, which differs from the headless shell the
-    `chromium` project runs. The job writes both versions to its summary. The image updates them, so a failure only
-    here on an unchanged commit is read against the recorded versions, not retried; it blocks merges like any finding
-    until the spec or the component is fixed, and making it non-blocking is the owner's decision.
+  - `browser`: real-browser component tests and journey tests, `check-repo.ts site <engine>`, one job for each of
+    Playwright's three projects `chromium`, `firefox` and `webkit` (a matrix, each job running to its end). The step
+    requires every spec in its engine and names the engine of each failure. The jobs run in Playwright's own image
+    (`mcr.microsoft.com/playwright`, pinned by tag and digest, `--user 1001` as in its CI example) with the engines
+    inside *(fetched, playwright-ci, playwright-docker)*. Its tag must equal the `@playwright/test` pin: Dependabot does
+    not update an image under `container:`, so the `@playwright/test` pull request edits the tag and digest by hand.
+  - `branded`: `check-repo.ts site branded`, the browser specs in the stable Google Chrome that the `ubuntu-latest`
+    image installs, through Playwright's `chrome` channel (PRD-E1). Edge, the same engine, is not run on its own (owner,
+    2026-12-05: in 63 runs it caught nothing the other jobs missed). No container: the Playwright image has no Chrome
+    and its user 1001 cannot install it *(fetched, playwright-browsers, runner-images)*. The branded channel runs
+    Chrome's new headless mode, which differs from the headless shell the `chromium` project runs. The job writes the
+    version to its summary. The image updates it, so a failure only here on an unchanged commit is read against the
+    recorded version, not retried; it blocks merges like any finding until the spec or the component is fixed, and
+    making it non-blocking is the owner's decision.
   - `webkit-macos`: `check-repo.ts site webkit` on a `macos-15` runner, the specs in Playwright's WebKit, the
     closest run to Safari that Playwright offers *(fetched, playwright-browsers)*; Playwright cannot drive real Safari,
     so WebKit stands for it (PRD-E1, owner 2026-12-04). The job writes the macOS version to its summary.
@@ -199,8 +219,10 @@ without a CodeQL result, and what the rule does on a pull request from a fork is
 first one.
 
 **A matrix only where it proves something.**
-- Browser engines: method §2 requires Chromium, Firefox and WebKit for real-browser tests; PRD-E1 adds the branded
-  Chrome and Edge channels and WebKit on macOS, each a job of its own (above), not a matrix.
+- Browser engines: method §2 requires Chromium, Firefox and WebKit for real-browser tests, a matrix of one job per
+  engine; it proves nothing a single job would not, but runs the engines side by side, so a pull request waits for
+  the slowest engine rather than all three (#473). PRD-E1 adds the branded Chrome channel and WebKit on macOS, each a
+  job of its own (above).
 - Rust release targets: each prebuilt package (method §7) is built and tested on its own OS and architecture.
 - `@coding_doc/sveltedt`'s Svelte peer range: its lowest and highest allowed Svelte versions, because the range is a public
   promise *(inferred)*.
@@ -229,6 +251,7 @@ other one is `none` *(fetched, syntax)*. Jobs add only:
 | Job | Permissions |
 |---|---|
 | every `ci.yml` job; `dependency-review` | `contents: read` |
+| `windows.yml` jobs `site`, `nvda` and `contrast` | `contents: read` |
 | `scorecard` | `contents: read`, `security-events: write`, `id-token: write`, `issues: read`, `pull-requests: read`, `checks: read` *(fetched, scorecard)* |
 | release `build` | `contents: read` |
 | release `publish` | `id-token: write`, plus `contents: read` if it checks out |

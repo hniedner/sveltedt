@@ -38,7 +38,7 @@ Sends the current query again, the page included; `table.onretry` is the same fu
 
 > `readonly` **table**: [`DataTableQueryProps`](sveltedt.md#datatablequeryprops)\<`Row`\> & `Readonly`\<`Required`\<`Pick`\<[`DataTableProps`](sveltedt.md#datatableprops)\<`Row`\>, `"status"` \| `"busy"` \| `"oncancel"` \| `"onretry"`\>\>\>
 
-The props of `DataTable` the helper holds: pass each to the table's prop of the same name, beside the
+The props of `DataTable` the helper holds: spread them onto the table first (`{...connection.table}`), then the
 application's own (columns, caption and the rest).
 
 ***

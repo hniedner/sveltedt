@@ -13,7 +13,7 @@ import {
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { after, test } from "node:test";
-import { analyse, check, ROWS } from "./check-supply.ts";
+import { analyse, check, ROWS, xmlbuilderLock } from "./check-supply.ts";
 import type { Files } from "./check-supply.ts";
 import { HERE } from "./gate-step.ts";
 import type { Row } from "./gate-step.ts";
@@ -1218,6 +1218,12 @@ const on = (pull_request: unknown) => ({ pull_request });
 const ALL_TYPES = ["opened", "synchronize", "reopened"];
 const dr = (o: Parameters<typeof drWorkflow>[0]): Files =>
   withFile(DRP, drWorkflow(o));
+/** The review step exempting `purl`, beside a Windows lockfile resolving these xmlbuilder `versions`. */
+const exempt = (purl: string, ...versions: string[]): Files =>
+  new Map(dr({ step: { with: { "allow-dependencies-licenses": purl } } })).set(
+    "windows/pnpm-lock.yaml",
+    xmlbuilderLock(...versions),
+  );
 /** One row of SUP-08: its label (the Workflows cell without backticks), the variants it covers and the stated result. */
 const SUP08: [label: string, variants: Files[], found: boolean][] = [
   [
@@ -1289,6 +1295,73 @@ const SUP08: [label: string, variants: Files[], found: boolean][] = [
       }),
     ],
     false,
+  ],
+  [
+    "the step with allow-dependencies-licenses: pkg:npm/xmlbuilder@11.0.1, and windows/pnpm-lock.yaml resolving xmlbuilder 11.0.1 only",
+    [
+      exempt("pkg:npm/xmlbuilder@11.0.1", "11.0.1"),
+      // two entries, comma-separated as the action splits them, may name two versions
+      exempt(
+        "pkg:npm/xmlbuilder@11.0.1, pkg:npm/xmlbuilder@15.1.1",
+        "11.0.1",
+        "15.1.1",
+      ),
+    ],
+    false,
+  ],
+  [
+    "the same, with that lockfile also resolving xmlbuilder 15.1.1",
+    [
+      exempt("pkg:npm/xmlbuilder@11.0.1", "11.0.1", "15.1.1"),
+      // a name in another case is the same package to the action
+      new Map(exempt("pkg:npm/xmlbuilder@11.0.1", "11.0.1")).set(
+        "consumer/pnpm-lock.yaml",
+        "packages:\n\n  XMLBuilder@15.1.1:\n    resolution: {integrity: sha512-x}\n",
+      ),
+      // a pnpm lockfile in any folder, and a double-quoted key, are read the same
+      new Map(exempt("pkg:npm/xmlbuilder@11.0.1", "11.0.1")).set(
+        "tools/pnpm-lock.yaml",
+        xmlbuilderLock("16.0.0"),
+      ),
+      new Map(exempt("pkg:npm/xmlbuilder@11.0.1", "11.0.1")).set(
+        "consumer/pnpm-lock.yaml",
+        'packages:\n\n  "xmlbuilder@16.0.0":\n    resolution: {integrity: sha512-x}\n',
+      ),
+      // another package manager's lockfile is not read, so its presence is a finding
+      ...[
+        "package-lock.json",
+        "site/yarn.lock",
+        "npm-shrinkwrap.json",
+        "bun.lock",
+      ].map((f) =>
+        new Map(exempt("pkg:npm/xmlbuilder@11.0.1", "11.0.1")).set(f, "{}"),
+      ),
+      // a version in the root's or the consumer's lockfile is judged the same
+      new Map(exempt("pkg:npm/xmlbuilder@11.0.1", "11.0.1")).set(
+        "pnpm-lock.yaml",
+        xmlbuilderLock("15.1.1"),
+      ),
+    ],
+    true,
+  ],
+  [
+    "the same, with a tracked package-lock.json",
+    [
+      new Map(exempt("pkg:npm/xmlbuilder@11.0.1", "11.0.1")).set(
+        "package-lock.json",
+        "{}",
+      ),
+    ],
+    true,
+  ],
+  [
+    "the step with allow-dependencies-licenses: pkg:npm/xmlbuilder, no version",
+    [
+      exempt("pkg:npm/xmlbuilder", "11.0.1"),
+      exempt("pkg:npm/xmlbuilder@^11.0.1", "11.0.1"),
+      exempt("pkg:npm/xmlbuilder@11.0.1, pkg:npm/sax", "11.0.1"),
+    ],
+    true,
   ],
   [
     "the step with fail-on-severity: critical",
@@ -1430,16 +1503,6 @@ test("SUP-08: a look-alike action, an input expression, a push-only string trigg
   ])
     assert.notDeepEqual(findings(files, "SUP-08"), []);
 });
-
-for (const r of ROWS)
-  test(`${r.id} row: ${r.row} is ${r.found ? "a finding" : "not a finding"}`, () => {
-    const got = analyse(r.plant(BASE));
-    assert.equal(got.unreadable.length, 0, "the planted row must parse");
-    assert.equal(
-      got.findings.some((f) => f.id === r.id),
-      r.found,
-    );
-  });
 
 // ---- fail-open probes: forms beyond the rows that a scan could read as passing
 const probe = (
@@ -2213,6 +2276,18 @@ test("check: a row that misses its stated result is could not check, and names t
   const r = check(fixture(BASE), [MISSES]);
   assert.equal(r.code, 3);
   assert.match([r.summary, ...r.details].join("\n"), /plants nothing/);
+});
+test("check: a row that says not found and finds is could not check too, and names the row", () => {
+  const r = check(fixture(BASE), [
+    {
+      id: "SUP-01",
+      row: "a row that plants a tag pin but says it is clean",
+      plant: () => BAD,
+      found: false,
+    },
+  ]);
+  assert.equal(r.code, 3);
+  assert.match(r.details.join("\n"), /SUP-01 .*plants a tag pin/);
 });
 test("check: a real violation together with a missed row is a finding: the findings come first", () => {
   const r = check(fixture(BAD), [MISSES]);

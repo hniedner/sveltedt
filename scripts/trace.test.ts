@@ -5,6 +5,8 @@ import { execFileSync, spawnSync } from "node:child_process";
 import {
   existsSync,
   mkdirSync,
+  readdirSync,
+  realpathSync,
   mkdtempSync,
   readFileSync,
   rmSync,
@@ -16,7 +18,16 @@ import { dirname, join } from "node:path";
 import { after, test } from "node:test";
 import { fileURLToPath } from "node:url";
 import { baseCommit, GATE_VARS, isResult } from "./gate-step.ts";
-import { judgeResults, parseSpec, readMarkers, traceSources } from "./trace.ts";
+// `fingerprint` (#508) is read as a member, so its absence failed the rows, not the load
+import * as gateStep from "./gate-step.ts";
+import {
+  gateProven,
+  judgeResults,
+  parseSpec,
+  PROVES,
+  readMarkers,
+  traceSources,
+} from "./trace.ts";
 
 /** One spec file with a statement; each part can be replaced to plant a change. */
 function spec({
@@ -199,6 +210,11 @@ for (const [name, body, modifier] of [
   ["skip", 'it.skip("a", () => {});', ".skip"],
   ["todo", 'it.todo("a");', ".todo"],
   ["fails", 'it.fails("a", () => {});', ".fails"],
+  [
+    "an expectFailure option",
+    'it("a", { expectFailure: true }, () => {});',
+    "{ expectFailure: true }",
+  ],
   ["a skip option", 'it("a", { skip: true }, () => {});', "{ skip: true }"],
   ["a todo option", 'it("a", { todo: true }, () => {});', "{ todo: true }"],
   [
@@ -227,6 +243,56 @@ test("trace: { skip: false } and an ordinary test carry no modifier", () => {
   assert.deepEqual(m.modifiers, []);
 });
 
+// The scripts whose run each step of PROVES is (dependencies is check-repo's own). A drift guard, not a proof: an id
+// counts as named when it appears anywhere in the source, a comment too
+const STEP_SCRIPTS: Record<string, string[]> = {
+  dependencies: ["check-repo.ts"],
+  supply: ["check-supply.ts", "check-release.ts"],
+  stylesheet: ["check-stylesheet.ts"],
+  package: ["check-package.ts"],
+  consumer: ["check-consumer.ts"],
+};
+test("trace: each id a step proves is a statement of the real spec and is named in that step's script", () => {
+  const root = join(dirname(fileURLToPath(import.meta.url)), "..");
+  const held = new Set(
+    readdirSync(join(root, "spec"))
+      .filter((f) => f.endsWith(".md"))
+      .flatMap(
+        (f) =>
+          parseSpec(f, readFileSync(join(root, "spec", f), "utf8")).statements,
+      )
+      .map((s) => s.id),
+  );
+  const wrong = Object.entries(PROVES).flatMap(([step, ids]) => {
+    const source = (STEP_SCRIPTS[step] ?? [])
+      .map((f) => readFileSync(join(root, "scripts", f), "utf8"))
+      .join("\n");
+    return ids.flatMap((id) => [
+      ...(held.has(id) ? [] : [`${id}: no spec holds it`]),
+      ...(new RegExp(`\\b${id}\\b`).test(source)
+        ? []
+        : [`${id}: ${step}'s script does not name it`]),
+    ]);
+  });
+  assert.deepEqual(wrong, []);
+});
+test("trace: a statement two steps prove counts only when both passed", () => {
+  const steps = Object.keys(PROVES);
+  const [id, first, second] = steps
+    .flatMap((a, i) =>
+      steps
+        .slice(i + 1)
+        .flatMap((b) =>
+          PROVES[a].filter((x) => PROVES[b].includes(x)).map((x) => [x, a, b]),
+        ),
+    )
+    .at(0)!;
+  assert.equal(gateProven(new Set([first])).has(id), false);
+  assert.deepEqual(gateProven(new Set([first, second])).get(id), [
+    first,
+    second,
+  ]);
+});
 test("trace: test sources exclude canary fixtures, which are inputs and never counted", () => {
   const r = traceSources(
     new Set(["src/a.test.ts", "scripts/canaries/inline/canary.test.ts"]),
@@ -509,17 +575,123 @@ test("trace: a marker under scripts/canaries/ is not read", () => {
   );
   assert.doesNotMatch(out, /TST-99/);
 });
-test("trace: a marker in a test under scripts/ cannot be checked: its node:test results are not read by this step", () => {
+/** The gate's node:test report as `pnpm run static` leaves it (#508): where it is, and its shape. */
+const REPORT = "reports/static/node-test.json";
+type NodeEntry = { file: string; line: number; name: string; status: string };
+/** The files git tracks in `root`, the report's freshness stamp is computed over. */
+const stamp = (root: string): string => {
+  const files = gateStep.trackedFiles(root);
+  assert.ok(Array.isArray(files));
+  return gateStep.fingerprint(root, files);
+};
+/** Plants the report in `root`; the stamp is the tracked files' unless given. `file` entries are absolute paths. */
+function plantReport(
+  root: string,
+  tests: NodeEntry[],
+  fingerprint: string | null = stamp(root),
+): void {
+  put(root, REPORT, JSON.stringify({ fingerprint, tests }));
+}
+/** A test of `scripts/x.test.ts` (the marker is line 1, the test() call line 2) as the report lists it. */
+const entry = (
+  root: string,
+  status: string,
+  over: Partial<NodeEntry> = {},
+): NodeEntry => ({
+  file: join(realpathSync(root), "scripts/x.test.ts"),
+  line: 2,
+  name: "a",
+  status,
+  ...over,
+});
+const NODE_X = {
+  "scripts/x.test.ts": `${mark("TST-01")}\ntest("a", () => {});\n`,
+};
+
+test("trace: a marker in a scripts/ test whose node:test result passed counts as tested, and the summary counts it", () => {
+  const root = fixture(NODE_X);
+  plantReport(root, [entry(root, "passed")]);
+  assert.match(
+    expectTrace(root, 0),
+    /1 marker\(s\), 1 test result\(s\) read; 1 of 2 statements tested$/m,
+  );
+});
+test("trace: a marked scripts/ test that failed, and one that was skipped, are findings naming them", () => {
+  const root = fixture({
+    "scripts/x.test.ts": `${mark("TST-01")}\ntest("a", () => {});\n${mark("TST-02")}\ntest("b", () => {});\n`,
+  });
+  plantReport(root, [
+    entry(root, "failed"),
+    entry(root, "skipped", { line: 4, name: "b" }),
+  ]);
+  const out = expectTrace(root, 1);
+  assert.match(out, /scripts\/x\.test\.ts:1: TST-01: failed: a/);
+  assert.match(out, /scripts\/x\.test\.ts:3: TST-02: skipped: b/);
+});
+test("trace: a Vitest marker and a scripts/ marker that both passed are both tested, and the results add up", () => {
+  const root = fixture({
+    "src/a.test.ts": ONE(),
+    "scripts/x.test.ts": `${mark("TST-02")}\ntest("a", () => {});\n`,
+  });
+  plantReport(root, [entry(root, "passed")]);
+  assert.match(
+    expectTrace(root, 0),
+    /2 marker\(s\), 2 test result\(s\) read; 2 of 2 statements tested$/m,
+  );
+});
+test("trace: a marker in a scripts/ test with no node:test report cannot be checked, and says to run static first", () => {
+  assert.match(
+    expectTrace(fixture(NODE_X), 3),
+    /no node:test report.*static.*first/s,
+  );
+});
+test("trace: a marked scripts/ test file absent from the node:test report cannot be checked", () => {
+  const root = fixture(NODE_X);
+  plantReport(root, [
+    entry(root, "passed", {
+      file: join(realpathSync(root), "scripts/y.test.ts"),
+    }),
+  ]);
+  assert.match(
+    expectTrace(root, 3),
+    /scripts\/x\.test\.ts:1: TST-01: the test file is not in the results/,
+  );
+});
+// The fingerprint's own rows (test-results.test.ts) cover a rename and a deletion; here, that trace recomputes it
+test("trace: a node:test report taken before a tracked file was edited cannot be checked, though its test passed", () => {
+  const root = fixture(NODE_X);
+  plantReport(root, [entry(root, "passed")]);
+  writeFileSync(join(root, "vitest.config.ts"), "// edited\n", { flag: "a" });
+  assert.match(expectTrace(root, 3), /changed after the node:test run/);
+});
+test("trace: a marker in a scripts/ test with no node:test report still lets the other findings through", () => {
   const out = expectTrace(
     fixture({
-      "scripts/x.test.ts": `${mark("TST-01")}\ntest("x", () => {});\n`,
+      "scripts/x.test.ts": `${mark("TST-01")}\ntest("a", () => {});\n${mark("TST-99")}\ntest("b", () => {});\n`,
     }),
-    3,
+    1,
   );
-  assert.match(
-    out,
-    /scripts\/x\.test\.ts:1: TST-01: node:test results are not read by this step/,
-  );
+  assert.match(out, /TST-99: no spec holds this statement/);
+  assert.match(out, /no node:test report/);
+});
+for (const [name, text, says] of [
+  ["not JSON", "{", /node-test\.json: .*JSON/],
+  ["JSON of another shape", '{"fingerprint":"x","tests":{}}', /not the report/],
+  [
+    "an entry with no status",
+    '{"fingerprint":"x","tests":[{"name":"a"}]}',
+    /not the report/,
+  ],
+] as const)
+  test(`trace: a node:test report that is ${name} cannot be checked`, () => {
+    const root = fixture(NODE_X);
+    put(root, REPORT, text);
+    assert.match(expectTrace(root, 3), says);
+  });
+test("trace: a node:test report with no stamp (its run was outside a git work tree) cannot be checked", () => {
+  const root = fixture(NODE_X);
+  plantReport(root, [entry(root, "passed")], null);
+  assert.match(expectTrace(root, 3), /git work tree/);
 });
 test("trace: an unmarked test under scripts/ is outside the trace", () => {
   expectTrace(fixture({ "scripts/x.test.ts": 'test("x", () => {});\n' }), 0);
@@ -540,13 +712,14 @@ test("trace: a marker that is malformed, with no spec file at all, is a finding 
   assert.match(expectTrace(root, 1), /malformed @spec marker/);
 });
 
-test("gate: GATE_VARS names the five context variables, and childEnv strips each from a child", () => {
+test("gate: GATE_VARS names the six context variables, and childEnv strips each from a child", () => {
   assert.deepEqual([...GATE_VARS].sort(), [
     "CANARY_DIR",
     "GATE_BASE",
     "GATE_EVENT",
     "GATE_HEAD",
     "GITHUB_ACTIONS",
+    "SDT_SITE_ONLY", // #475: set in a developer's shell, it would leave the consumer spec out of the browser step
   ]);
   const probe = `import { childEnv } from "${join(here, "gate-step.ts")}"; console.log(JSON.stringify(Object.keys(childEnv())));`;
   const env = {

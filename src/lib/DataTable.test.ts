@@ -10,6 +10,7 @@ import type {
   DataTableMessages,
   DataTableProps,
   DataTableStatus,
+  PageSizeProps,
   PaginationProps,
 } from "./types.ts";
 
@@ -1648,7 +1649,8 @@ describe("RND-18", () => {
     const found: [
       None<Broken<DataTableProps<RowMark>>>[],
       None<Broken<PaginationProps>>[],
-    ] = [[], []];
+      None<Broken<PageSizeProps>>[],
+    ] = [[], [], []];
     // Each planted break is found: a guard that finds nothing makes these lines type errors
     const canaries: [
       Same<Broken<{ on: (a: string, b: number) => void }>, "on">,

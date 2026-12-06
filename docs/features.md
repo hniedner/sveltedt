@@ -71,7 +71,9 @@ is in [What SvelteDT does not do yet](not-yet.md). SvelteDT holds:
 - the pager core, a separate `Pagination` component: a labelled `nav` with step buttons and at most seven page
   places (gaps hidden from assistive technology), `aria-current` on the current page, steps that cannot move
   marked `aria-disabled`, a press emitting the page's offset through `onpage`, an optional page-size select
-  emitting through `onsize`, and for invalid input one fixed alert ("Page navigation cannot be shown.", the
+  emitting through `onsize` (also a component of its own, `PageSize`, for the start of the line above the table, with
+  the same words and `onsize` and its own default alert text, "Rows per page cannot be shown."), and for invalid input one
+  fixed alert ("Page navigation cannot be shown.", the
   `messages` key `invalidInput`) with the cause written once to the console as a code, its English text in
   development builds only. The test site's list page pages its rows with it. Proved in Chromium, Firefox and
   WebKit on the test site's pager page (`/pager.html`): the places of 2^53 - 1 pages show within one second; focus
@@ -179,18 +181,33 @@ is in [What SvelteDT does not do yet](not-yet.md). SvelteDT holds:
 - row and cell classes from the data: `rowClass({ row })` adds classes to a body row's `tr` and
   `cellClass({ row, column })` to a body cell's `td`, after the column's `class`, called again when a row is a new
   object or reactive state they read changes; a hook that is not a function, returns anything but a string,
-  `undefined` or `null`, or throws gets the alert ([styling guide](styling.md)).
+  `undefined` or `null`, or throws gets the alert ([styling guide](styling.md));
+- a finished look with the stylesheet alone, after DataTables' default one (proved in Chromium, Firefox and WebKit
+  on the host pages with no token defined): the table fills its region, with padded cells, light dividers between
+  rows and a stronger rule below the header and below the last row; the header's parts stand apart, with DataTables'
+  stacked triangles as the sort mark; the root lays out its controls on a line above the table, at its end, and
+  `PageSize`, the rows-per-page select on its own, at its start; the pager's line holds the information at its start
+  and the page buttons at its end, only the current page with a border; buttons, fields and the dialogs have padding,
+  borders and a shadow from the system colours ([styling guide](styling.md));
+- striped and hover rows, both on by default: `striped` shows a stripe on every other data row from the first, counted
+  on each page, and `hover` a surface on the data row under the pointer where the device can hover; each surface and
+  the rows' text read a token, with system-colour fallbacks whose body text keeps a contrast of 4.5 (proved in
+  Chromium, Firefox and WebKit); `false` turns one off, and a value that is not a boolean gets the alert
+  ([styling guide](styling.md)). Limit: a row class's background replaces both on its row;
+- cell borders, off by default: `cellBorders` draws a border between the columns in the divider's token, so that with
+  the row dividers and the header's rule each side two cells share has one (proved in Chromium, Firefox and WebKit);
+  a value that is not a boolean gets the alert.
 
 What it does not do yet: [What SvelteDT does not do yet](not-yet.md).
 
 The package supports Svelte 5.57.1 or a later Svelte 5 (its peer range in `package.json`).
 
-Browsers: Chrome and Edge 114 or later, Firefox 128 or later, Safari 17 or later. The browser tests run in
-Playwright's Chromium, Firefox and WebKit at the versions in the lockfile, in the stable Google Chrome and Microsoft
-Edge of CI's Linux runner, and in WebKit on a macOS runner. Real Safari is not run: Playwright cannot drive it, so
-WebKit stands for it. The floor versions themselves are covered only by static checks, not by a test run in them: one
-flags some JavaScript APIs above them (eslint-plugin-compat); the other flags CSS nesting in the stylesheet, and CSS
-features newer than Baseline 2022 (the `use-baseline` rule of `@eslint/css`) except inside an `@supports` block whose
-condition has no `not` (each rule in such a block names a real-browser statement). It reads only a declaration's
-top-level value, so a feature inside `calc()`, `min()` or a `var()` fallback, or among an at-rule's descriptors, is not
-seen, nor is a feature the rule's data does not list.
+Browsers: Chrome and Edge 114 or later, Firefox 128 or later, Safari 17 or later. The browser tests run in Playwright's
+Chromium, Firefox and WebKit at the versions in the lockfile, in the stable Google Chrome of CI's Linux runner, and in
+WebKit on a macOS runner. Edge is not run on its own: it shares Chrome's engine. Real Safari is not run: Playwright
+cannot drive it, so WebKit stands for it. The floor versions themselves are covered only by static checks, not by a test
+run in them: one flags some JavaScript APIs above them (eslint-plugin-compat); the other flags CSS nesting in the
+stylesheet, and CSS features newer than Baseline 2022 (the `use-baseline` rule of `@eslint/css`) except inside an
+`@supports` block whose condition has no `not` (each rule in such a block names a real-browser statement). It reads only
+a declaration's top-level value, so a feature inside `calc()`, `min()` or a `var()` fallback, or among an at-rule's
+descriptors, is not seen, nor is a feature the rule's data does not list.

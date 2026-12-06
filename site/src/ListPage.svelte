@@ -7,8 +7,13 @@
   } from "@coding_doc/sveltedt";
   import { orders, type Order } from "./orders.ts";
 
-  // A `tokens` value the page does not know, shown instead of the table (VIEW-03); not given for a known one
-  const { unknownTokens }: { unknownTokens?: string } = $props();
+  // A `tokens` value the page does not know, shown instead of the table (VIEW-03); not given for a known one. The
+  // variants as the URL gives them (VIEW-05): not in it, not given; empty or 1, true; 0, false; any other text as given
+  const {
+    unknownTokens,
+    striped,
+    hover,
+  }: { unknownTokens?: string; striped?: unknown; hover?: unknown } = $props();
 
   const columns: DataTableColumn<Order>[] = [
     {
@@ -63,6 +68,8 @@
       regionLabel="Orders table"
       {sort}
       {onsort}
+      striped={striped as boolean | undefined}
+      hover={hover as boolean | undefined}
     />
     <Pagination
       {offset}

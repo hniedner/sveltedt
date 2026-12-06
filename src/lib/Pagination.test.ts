@@ -436,6 +436,11 @@ describe("PAGE-16", () => {
     ["sizesInvalid", { sizes: [0, 10] }],
     ["sizesInvalid", { sizes: [2.5, 10] }],
     ["sizesInvalid", { sizes: [10, 10] }],
+    // A list with a hole, as [10, , 25] is: every() skips the hole
+    [
+      "sizesInvalid",
+      { sizes: Object.assign(new Array<number>(3), { 0: 10, 2: 25 }) },
+    ],
     ["limitNotInSizes", { sizes: [25, 50] }],
     ["pageHandlerMissing", { onpage: undefined }],
     ["sizeHandlerMissing", { sizes: [10, 25], onsize: undefined }],

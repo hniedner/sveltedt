@@ -399,6 +399,18 @@ describe("a drag that ends with no drop (COL-16, COL-17)", () => {
     expect(name.grip.isConnected).toBe(false);
   });
 
+  // The release would emit even with the drag ended (the drop reads the point only), so the marks show it still held
+  it("is kept when another column goes: Code hidden during Name's drag, a move over Date still marks, and the release there emits once", async () => {
+    const { table, name } = setup();
+    await table.rerender({ columnState: { hidden: ["code"] } });
+    name.grip.dispatchEvent(pointer("pointermove"));
+    expect(marks(table)).toEqual({ Name: SOURCE, Date: END });
+    name.grip.dispatchEvent(pointer("pointerup"));
+    expect(table.oncolumnstate.mock.calls).toEqual([
+      [{ hidden: ["code"], order: ["code", "date", "name"] }],
+    ]);
+  });
+
   it("is ended by oncolumnstate going, and a table given it again has a drag that works", async () => {
     const { table } = setup();
     await table.rerender({ oncolumnstate: undefined });

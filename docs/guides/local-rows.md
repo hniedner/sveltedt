@@ -36,36 +36,20 @@ table and pager props as the connection helper and no request. This page of the 
 </script>
 
 <DataTable
-  rows={source.table.rows}
+  {...source.table}
   {columns}
   getRowId={({ row }) => row.id}
   caption="Orders"
   regionLabel="Orders"
-  status={source.table.status}
-  busy={source.table.busy}
-  searchDelay={source.table.searchDelay}
-  sort={source.table.sort}
-  onsort={source.table.onsort}
-  search={source.table.search}
-  onsearch={source.table.onsearch}
-  filters={source.table.filters}
-  onfilter={source.table.onfilter}
-  onclearfilter={source.table.onclearfilter}
-  onclearfilters={source.table.onclearfilters}
-  onreset={source.table.onreset}
 />
 {#if source.pager}
-  <Pagination
-    offset={source.pager.offset}
-    limit={source.pager.limit}
-    total={source.pager.total}
-    unfilteredTotal={source.pager.unfilteredTotal}
-    onpage={source.pager.onpage}
-    onsize={source.pager.onsize}
-    label="Orders pages"
-  />
+  <Pagination {...source.pager} label="Orders pages" />
 {/if}
 ```
+
+`{...source.table}` passes the table every prop the source holds for it, and `{...source.pager}` the pager's. Write the
+spread first: a prop after it overrides the source's value (as `status` does under "Rows that arrive later" below), and
+the spread overrides a prop before it.
 
 `createLocalSource`, from `@coding_doc/sveltedt/local`, takes:
 
@@ -144,25 +128,15 @@ the pager out (until then it would read "Showing 0 to 0 of 0 rows"); when the ro
 </script>
 
 <DataTable
-  rows={source.table.rows}
+  {...source.table}
   {columns}
   getRowId={({ row }) => row.id}
   caption="Orders"
   regionLabel="Orders"
   status={fetched === "done" ? source.table.status : fetched}
-  searchDelay={source.table.searchDelay}
-  search={source.table.search}
-  onsearch={source.table.onsearch}
 />
 {#if fetched === "done" && source.pager}
-  <Pagination
-    offset={source.pager.offset}
-    limit={source.pager.limit}
-    total={source.pager.total}
-    unfilteredTotal={source.pager.unfilteredTotal}
-    onpage={source.pager.onpage}
-    label="Orders pages"
-  />
+  <Pagination {...source.pager} label="Orders pages" />
 {/if}
 ```
 

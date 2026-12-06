@@ -1,6 +1,7 @@
 <script lang="ts" generics="Row">
   import { untrack } from "svelte";
   import { nextColumnState } from "../columns.js";
+  import { steppedWidth, type Resize } from "../widths.js";
   import type {
     DataTableColumn,
     DataTableColumnState,
@@ -13,14 +14,26 @@
     columnState: DataTableColumnState | null | undefined;
     // The ids of the hidden columns, as the table applies them (COL-25)
     hidden: readonly string[];
-    words: Pick<DataTableMessages, "columns" | "moveEarlier" | "moveLater">;
+    words: Pick<
+      DataTableMessages,
+      "columns" | "moveEarlier" | "moveLater" | "narrower" | "wider"
+    >;
     oncolumnstate: (next: DataTableColumnState) => void;
     // Emits the move of column `id` to index `to` of the display order (COL-08)
     onmove: (id: string, to: number) => void;
+    // A column's width and its resize while the columns are resizable, undefined otherwise (COL-21, COL-32)
+    widthOf: (id: string) => Resize | undefined;
   };
 
-  const { columns, columnState, hidden, words, oncolumnstate, onmove }: Props =
-    $props();
+  const {
+    columns,
+    columnState,
+    hidden,
+    words,
+    oncolumnstate,
+    onmove,
+    widthOf,
+  }: Props = $props();
   // A button's visible words and the label are one name: Svelte trims a bare space beside a tag, so it is a value
   const SPACE = " ";
   // Ties the button to its dialog, unique per table on the page
@@ -59,6 +72,19 @@
     if (atEnd(index, step)) return;
     pressed = event.currentTarget;
     onmove(columns[index].id, index + step);
+  };
+  // "Narrower", then "Wider"
+  const STEPS = [-1, 1] as const;
+  // A press on "Narrower" or "Wider" focuses the button, as a move's does, and emits the width one step on, unless the
+  // column is at that bound (COL-32); the table shows it only once `columnState` does (COL-35)
+  const resize = (
+    event: MouseEvent & { currentTarget: HTMLButtonElement },
+    size: Resize,
+    step: -1 | 1,
+  ) => {
+    event.currentTarget.focus({ preventScroll: true });
+    const next = steppedWidth(size.now, step);
+    if (next !== size.now) size.resize(next);
   };
   // The list moves an entry by taking it out of the document, which drops focus from its button: after the new order
   // is drawn, focus goes back to the pressed button, the moved column's (COL-11), unless it has gone elsewhere since
@@ -106,8 +132,9 @@
 >
   {#if pop.open}
     {#each columns as column, index (column.id)}
+      {@const size = widthOf(column.id)}
       <div class="sdt-option">
-        <label>
+        <label class={[locked(column.id) && "sdt-locked"]}>
           <input
             type="checkbox"
             checked={isShown(column.id)}
@@ -137,6 +164,28 @@
           </span>
         </button>
       </div>
+      <!-- While the columns are resizable, the entry's second line: its width buttons at the dialog's inline end, on
+           every entry, so toggling a box never changes an entry's height (COL-40) -->
+      {#if size}
+        <div class="sdt-option sdt-sizes">
+          {#each STEPS as step (step)}
+            <button
+              class="sdt-button"
+              type="button"
+              aria-disabled={steppedWidth(size.now, step) === size.now
+                ? "true"
+                : undefined}
+              onclick={(event) => resize(event, size, step)}
+            >
+              {step < 0 ? words.narrower : words.wider}{SPACE}<span
+                class="sdt-sr-only"
+              >
+                {column.label}
+              </span>
+            </button>
+          {/each}
+        </div>
+      {/if}
     {/each}
   {/if}
 </div>

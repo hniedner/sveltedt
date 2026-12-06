@@ -12,7 +12,7 @@
   the global search, the text they read and the map's `filterValue` and `searchable`. Part 4: which values of the rows
   a later query of the same function reads again. Part 5 (section 7): the reactive wrapper, which holds a query
   for `DataTable` and `Pagination`. The export paths, a plain Node import of the packed query function and the wrapper
-  in a consumer's build are PKG-09 to PKG-11 and CON-48 of `spec/package.md`.
+  in a consumer's build are PKG-01, PKG-11 and CON-48 of `spec/package.md`.
   The decision to build the source rather than adopt a library is `docs/decisions/008-local-data-source.md`.
 
 ## Conventions
@@ -970,7 +970,7 @@ expressions cannot hold, with an `Error` that says it is too long to match and h
 
 | PRD id | Statements | Coverage |
 |---|---|---|
-| PRD-B21 | LOCAL-01 to LOCAL-46 | in part: the export paths are PKG-09 to PKG-11 and CON-48 of `spec/package.md`; the site's page is LPAGE-01 to LPAGE-05 of `spec/site.md`; the guide `docs/guides/local-rows.md` shows the consumer's local page (DOC-01) |
+| PRD-B21 | LOCAL-01 to LOCAL-46 | in part: the export paths are PKG-01, PKG-11 and CON-48 of `spec/package.md`; the site's page is LPAGE-01 to LPAGE-05 of `spec/site.md`; the guide `docs/guides/local-rows.md` shows the consumer's local page (DOC-01) |
 | PRD-S4 | LOCAL-10, LOCAL-15, LOCAL-16, LOCAL-24, LOCAL-28 | in part: the table's refusals are `spec/table.md`'s |
 | PRD-B26 | LOCAL-01, LOCAL-23, LOCAL-33 | in part: the rest is `spec/table.md`'s |
 | PRD-B25 | LOCAL-23 | in part: the search field is `spec/table.md`'s |
@@ -978,4 +978,4 @@ expressions cannot hold, with an `Error` that says it is too long to match and h
 | PRD-P4 | LOCAL-29 to LOCAL-32, LOCAL-41 | in part: the budgets, the Int32Array check and the memory test come with a later milestone |
 | PRD-B6 | LOCAL-33 | in part: the search field's timing is `spec/table.md`'s |
 | PRD-B15 | LOCAL-37, LOCAL-40, LOCAL-43 | in part: the failed state is `spec/table.md`'s |
-| PRD-K2 | LOCAL-07 | in part: the export paths' conditions are PKG-09 and PKG-10 of `spec/package.md` |
+| PRD-K2 | LOCAL-07 | in part: the export paths' conditions are PKG-01 of `spec/package.md` |

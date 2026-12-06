@@ -1,6 +1,6 @@
 // check-repo: the gate's steps that need the product built or run, and `all`, which runs them in order.
 //   node scripts/check-repo.ts <step>... [--root <dir>]   the named steps in order, or `all` (the second half of `pnpm gate`)
-// `all` leaves out branded and webkit, which CI runs in jobs of their own.
+// `all` leaves out chromium, firefox, webkit and branded, which CI runs in jobs of their own.
 // The first half of `pnpm gate` is `pnpm run static` (Prettier, ESLint, tsc, svelte-check, jscpd, the gate's own tests),
 // plain tool calls in package.json. Exit codes (docs/engineering/gates.md, G1): 0 pass, 1 finding, 2 usage or crash,
 // 3 could not check. The files the steps read come from `git ls-files`.
@@ -35,7 +35,12 @@ import {
 import type { Result } from "./gate-step.ts";
 import { check as diffCoverage } from "./diff-coverage.ts";
 import { privateTemp, reportLitter } from "./no-litter.ts";
-import { check as trace, judgeResults, readMarkers } from "./trace.ts";
+import {
+  check as trace,
+  gateProven,
+  judgeResults,
+  readMarkers,
+} from "./trace.ts";
 import type { Ran } from "./trace.ts";
 
 const WORD: Record<number, string> = {
@@ -280,8 +285,8 @@ function scan(root: string, script: string): Result {
   );
 }
 
-// SUP-01 to SUP-10: check-supply.ts over the workflows, actions and package-manager files (no workflow tracked is could
-// not check); then REL-01 and REL-03 to REL-07: check-release.ts over the release path.
+// check-supply.ts over the workflows, actions and package-manager files (no workflow tracked is could not check); then
+// check-release.ts over the release path. The statements it proves: PROVES in trace.ts.
 function supply(root: string): Result {
   const s = scan(root, "check-supply.ts");
   if (s.code !== PASS) return s;
@@ -291,16 +296,16 @@ function supply(root: string): Result {
     : r;
 }
 
-// PKG-01 to PKG-08: check-package.ts builds the package, packs it and reads the tarball. With nothing tracked under
-// src/lib there is nothing to build: not applicable.
+// check-package.ts builds the package, packs it and reads the tarball (the statements it proves: PROVES in
+// trace.ts). With nothing tracked under src/lib there is nothing to build: not applicable.
 function pack(root: string, list: Set<string>): Result {
   if (![...list].some((f) => f.startsWith("src/lib/")))
     return result(NA, "nothing is tracked under src/lib");
   return scan(root, "check-package.ts");
 }
 
-// CON-01 to 05, 09, 11, 14, 16, 20 to 27, 31 to 38, 42 to 44, 47: check-consumer.ts installs the packed package into a copy
-// of consumer/ (the Tailwind 4 app, the plain app and the Bootstrap app) and tests it.
+// check-consumer.ts installs the packed package into a copy of consumer/ (the Tailwind 4 app, the plain app and the
+// Bootstrap app) and tests it (the statements it proves: PROVES in trace.ts).
 // With no tracked consumer project there is nothing to install into: not applicable.
 function consumer(root: string, list: Set<string>): Result {
   if (!list.has("consumer/package.json"))
@@ -308,8 +313,8 @@ function consumer(root: string, list: Set<string>): Result {
   return scan(root, "check-consumer.ts");
 }
 
-// THEME-01, 02, 04, 12, 13, 34, 46, 47 and 57: check-stylesheet.ts over the stylesheet, the guide and the example
-// token set.
+// check-stylesheet.ts over the stylesheet, the guide and the example token set (the statements it proves: PROVES in
+// trace.ts).
 // With nothing tracked under src/lib there is no stylesheet to read yet: not applicable.
 function stylesheet(root: string, list: Set<string>): Result {
   if (![...list].some((f) => f.startsWith("src/lib/")))
@@ -317,8 +322,8 @@ function stylesheet(root: string, list: Set<string>): Result {
   return scan(root, "check-stylesheet.ts");
 }
 
-// THEME-08: check-classes.ts over the components' class attributes and src/lib/classes.ts. With nothing tracked under
-// src/lib there is no component yet: not applicable.
+// check-classes.ts over the components' class attributes and src/lib/classes.ts. With nothing tracked under src/lib
+// there is no component yet: not applicable.
 function classes(root: string, list: Set<string>): Result {
   if (![...list].some((f) => f.startsWith("src/lib/")))
     return result(NA, "nothing is tracked under src/lib");
@@ -416,12 +421,12 @@ const playwrightBin = (): string =>
 // cannot be checked
 const PORT_TAKEN = "is already used, make sure that nothing is running";
 const NO_BROWSER = "Executable doesn't exist at";
-// A branded channel (Chrome, Edge) not installed where Playwright looks for it
+// A branded channel (Chrome) not installed where Playwright looks for it
 const NO_CHANNEL = "Chromium distribution";
-// Every tracked spec must run in each project of its step: the three engines the method names (browser); the shipped
-// Chrome and Edge of CI's Linux runner (branded) and WebKit alone on its macOS runner (webkit), both PRD-E1
+// Every tracked spec must run in each project of its step: the three engines the method names (browser), or one of
+// them (chromium, firefox, webkit: CI runs each in a job of its own, webkit also on its macOS runner), and the shipped
+// Chrome of CI's Linux runner (branded, PRD-E1)
 const ENGINES = ["chromium", "firefox", "webkit"];
-const BRANDED = ["chrome", "msedge"];
 interface PwTest {
   projectName: string;
   status: string;
@@ -674,7 +679,11 @@ function pwJudge(
 // that read it, and the test run comes before trace and diff-coverage, which read its reports.
 const CHECKS: Record<
   string,
-  (root: string, list: Set<string>) => Result | Promise<Result>
+  (
+    root: string,
+    list: Set<string>,
+    gate: ReadonlyMap<string, string[]>,
+  ) => Result | Promise<Result>
 > = {
   dependencies,
   supply,
@@ -688,11 +697,12 @@ const CHECKS: Record<
   trace,
   "diff-coverage": diffCoverage,
   browser: browserIn(ENGINES),
-  branded: browserIn(BRANDED),
-  webkit: browserIn(["webkit"]),
+  ...Object.fromEntries(ENGINES.map((e) => [e, browserIn([e])])),
+  branded: browserIn(["chrome"]),
 };
-// Steps only CI runs, each in its own job: a maintainer's machine need not have Edge, and `browser` runs WebKit there
-const CI_ONLY = new Set(["branded", "webkit"]);
+// Steps only CI runs, each in its own job: `browser` runs the three engines on a maintainer's machine, which need not
+// have Chrome
+const CI_ONLY = new Set([...ENGINES, "branded"]);
 
 let verdict = ""; // the last verdict line printed, printed again after a failed run's litter
 function report(name: string, r: Result): number {
@@ -729,14 +739,16 @@ async function main(argv: string[]): Promise<number> {
       result(CANNOT, `${root}: git ls-files failed or lists nothing`),
     );
   const notApplicable: string[] = [];
+  const proved = new Set<string>(); // the steps that passed so far in this run, not applicable ones left out
   for (const step of steps) {
-    const r = await CHECKS[step](root, list);
+    const r = await CHECKS[step](root, list, gateProven(proved));
     const code = report(step, r);
     if (code !== PASS)
       return steps.length > 1
         ? report("check-repo", result(code, `stopped at ${step}`))
         : code;
     if (r.code === NA) notApplicable.push(step);
+    else proved.add(step);
   }
   if (steps.length === 1) return PASS;
   const passed = `${steps.length - notApplicable.length} step(s) passed`;

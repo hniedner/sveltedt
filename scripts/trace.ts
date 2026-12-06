@@ -1,10 +1,11 @@
 // The trace step (G6): reads the spec statements, the @spec markers in the tests and the shared test run's results,
 // and says which statements have a passing test, which fail the check, and which no marker names (listed, exit 0).
 // It writes the shared test run's report to reports/test/ and each marked test file's results to reports/trace/.
-import { readFileSync, realpathSync, writeFileSync } from "node:fs";
+import { existsSync, readFileSync, realpathSync, writeFileSync } from "node:fs";
 import { createRequire } from "node:module";
 import { join, relative } from "node:path";
 import {
+  fingerprint,
   freshReports,
   HERE,
   isBrowserSpec,
@@ -17,6 +18,7 @@ import {
 } from "./gate-step.ts";
 import type { Result, VitestReport } from "./gate-step.ts";
 import { CANNOT, FINDING, PASS } from "./pinned.ts";
+import { NODE_REPORT } from "./test-results.ts";
 
 export interface Statement {
   id: string;
@@ -90,12 +92,13 @@ export interface Marker {
   line: number; // of the marker comment
   from: number; // first and last line of the code statement it leads
   to: number;
-  // `.only`, `.skip`, `.todo`, `.fails`, or an options object with one of those names set to `true` or a string
+  // `.only`, `.skip`, `.todo`, `.fails`, or an options object with one of those names or node:test's `expectFailure`
+  // set to `true` or a string
   modifiers: string[];
 }
 
 const MARKER = /^\/\/ @spec\("([^"]+)"\)\s*$/;
-const MODIFIERS = new Set(["only", "skip", "todo", "fails"]);
+const MODIFIERS = new Set(["only", "skip", "todo", "fails", "expectFailure"]);
 /**
  * The test runner's entry points: a modifier counts only on a call chain rooted at one of these, never in test data.
  * Stated limit: a chain rooted elsewhere (the result of `it.extend`, an alias) is not seen; the results still show a
@@ -345,6 +348,45 @@ function duplicateIds(statements: Statement[]): string[] {
   return found;
 }
 
+// The spec statements each check-repo step proves whole when it passes, written out so a search for an id finds its
+// step. trace counts a statement no marker names as tested by a gate step when every step that names it passed earlier
+// in the same run (gates.md G6); a statement a step proves only in part is not here. An id here that no spec holds
+// counts nothing; trace.test.ts holds each id to a statement and to its step's script.
+export const PROVES: Record<string, string[]> = {
+  dependencies: ["SUP-04"],
+  supply: [
+    ...["SUP-01", "SUP-02", "SUP-03", "SUP-05", "SUP-06", "SUP-07"],
+    ...["SUP-08", "SUP-09", "SUP-10"],
+    ...["REL-01", "REL-03", "REL-04", "REL-05", "REL-06", "REL-07"],
+  ],
+  stylesheet: [
+    ...["THEME-01", "THEME-02", "THEME-04", "THEME-12", "THEME-13"],
+    ...["THEME-34", "THEME-46", "THEME-47", "THEME-57"],
+  ],
+  package: [
+    ...["PKG-01", "PKG-02", "PKG-03", "PKG-04", "PKG-07", "PKG-08"],
+    ...["PKG-11", "PKG-12"],
+    ...["REL-08", "THEME-04"],
+  ],
+  consumer: [
+    ...["CON-01", "CON-02", "CON-03", "CON-04", "CON-05", "CON-09"],
+    ...["CON-11", "CON-14", "CON-16", "CON-20", "CON-21", "CON-22"],
+    ...["CON-23", "CON-24", "CON-25", "CON-27", "CON-31", "CON-32"],
+    ...["CON-33", "CON-34", "CON-35", "CON-36", "CON-38", "CON-42"],
+    ...["CON-43", "CON-44", "CON-47"],
+  ],
+};
+
+/** The ids of PROVES whose every naming step is in `passed`, each with those steps. */
+export function gateProven(passed: Set<string>): Map<string, string[]> {
+  const owners = new Map<string, string[]>();
+  for (const [step, ids] of Object.entries(PROVES))
+    for (const id of ids) owners.set(id, [...(owners.get(id) ?? []), step]);
+  return new Map(
+    [...owners].filter(([, steps]) => steps.every((s) => passed.has(s))),
+  );
+}
+
 /** A spec file the step reads: top level of spec/, Markdown. */
 const SPEC_FILE = /^spec\/[^/]+\.md$/;
 
@@ -380,10 +422,74 @@ function judgeRun(
 }
 
 /**
- * The step: spec statements and markers read, results judged, untested statements listed. The marked files' results
- * go to reports/trace/.
+ * The gate's own tests' results (#508): `pnpm run static` leaves them in NODE_REPORT with the tracked files'
+ * fingerprint, and the markers in scripts/ are judged against them as against Vitest's. A report that is missing,
+ * unreadable or of other files (one changed since, or written outside the repository) cannot be checked.
  */
-function trace(root: string, list: Set<string>): Result {
+function nodeRun(
+  root: string,
+  list: Set<string>,
+  markers: Marker[],
+): string | (ReturnType<typeof judgeResults> & { total: number }) {
+  const file = join(root, NODE_REPORT);
+  if (!existsSync(file))
+    return `no node:test report (${NODE_REPORT}): run \`pnpm run static\` first`;
+  let report: unknown;
+  try {
+    report = JSON.parse(readFileSync(file, "utf8"));
+  } catch (e) {
+    return `${NODE_REPORT}: ${(e as Error).message}`;
+  }
+  if (!isNodeReport(report))
+    return `${NODE_REPORT}: not the report scripts/test-results.ts writes`;
+  if (report.fingerprint === null)
+    return `${NODE_REPORT}: its run could not list the tracked files (git ls-files failed; outside a git work tree?)`;
+  if (report.fingerprint !== fingerprint(root, list))
+    return `${NODE_REPORT}: the tracked files changed after the node:test run: run \`pnpm run static\` again`;
+  const real = realpathSync(root);
+  const ran = new Map<string, Ran[]>();
+  // An entry with no file (an error of the run itself, which also fails static) belongs to no marker
+  for (const t of report.tests.filter((t) => t.file !== undefined)) {
+    const f = relative(real, t.file ?? "");
+    ran.set(f, [...(ran.get(f) ?? []), t]);
+  }
+  return { ...judgeResults(markers, ran), total: report.tests.length };
+}
+
+type NodeReport = {
+  fingerprint: string | null;
+  tests: (Ran & { file?: string })[];
+};
+/** The reporter's shape, checked so a hand-edited or foreign file is could not check, never a crash. */
+function isNodeReport(r: unknown): r is NodeReport {
+  const o = r as Partial<NodeReport> | null;
+  return (
+    typeof o === "object" &&
+    o !== null &&
+    (typeof o.fingerprint === "string" || o.fingerprint === null) &&
+    Array.isArray(o.tests) &&
+    o.tests.every(
+      (t: Partial<Ran & { file: unknown }> | null) =>
+        typeof t === "object" &&
+        t !== null &&
+        (t.file === undefined || typeof t.file === "string") &&
+        (t.line === undefined || Number.isInteger(t.line)) &&
+        typeof t.name === "string" &&
+        typeof t.status === "string",
+    )
+  );
+}
+
+/**
+ * The step: spec statements and markers read, results judged, untested statements listed. The marked files' results
+ * go to reports/trace/. `gate` holds the statements that check-repo steps proved earlier in this run, each with its
+ * steps (PROVES): one no marker names counts as tested by a gate step.
+ */
+function trace(
+  root: string,
+  list: Set<string>,
+  gate: ReadonlyMap<string, string[]> = new Map(),
+): Result {
   // This run's reports only: the folder is reset first, whatever the step then finds
   const reports = freshReports(root, "trace");
   const specFiles = [...list].filter((f) => SPEC_FILE.test(f)).sort();
@@ -423,13 +529,6 @@ function trace(root: string, list: Set<string>): Result {
   )
     return result(NA, "no spec file and no marker");
   findings.push(...judgeMarkers(markers, statements));
-  const scripts = markers.filter((m) => src.scripts.includes(m.file));
-  cannot.push(
-    ...scripts.map(
-      (m) =>
-        `${m.file}:${m.line}: ${m.id}: node:test results are not read by this step`,
-    ),
-  );
   // A browser spec's results are the browser step's, from its own Playwright run (in CI, in its own job): its markers
   // are checked here like any other, but this step never counts them as tested, and reports/trace/ gets no file
   const left = markers.filter((m) => isBrowserSpec(m.file));
@@ -437,17 +536,33 @@ function trace(root: string, list: Set<string>): Result {
     (m) => src.read.includes(m.file) && !isBrowserSpec(m.file),
   );
   let results = 0;
-  let ok: Marker[] = [];
+  const ok: Marker[] = [];
   if (read.length) {
     const judged = judgeRun(root, list, read, reports);
     if (isResult(judged)) return judged;
     results = judged.total;
     findings.push(...judged.findings);
     cannot.push(...judged.cannot);
-    ok = judged.ok;
+    ok.push(...judged.ok);
+  }
+  const scripts = markers.filter((m) => src.scripts.includes(m.file));
+  if (scripts.length) {
+    // A report that cannot be read is one more item not checked; the findings already made are still reported
+    const judged = nodeRun(root, list, scripts);
+    if (typeof judged === "string") cannot.push(judged);
+    else {
+      results += judged.total;
+      findings.push(...judged.findings);
+      cannot.push(...judged.cannot);
+      ok.push(...judged.ok);
+    }
   }
   const named = new Set(markers.map((m) => m.id));
-  const untested = statements.filter((s) => !named.has(s.id)).map((s) => s.id);
+  const untested = statements
+    .filter((s) => !named.has(s.id) && !gate.has(s.id))
+    .map((s) => s.id);
+  const byGate = statements.filter((s) => !named.has(s.id) && gate.has(s.id));
+  const gateSteps = [...new Set(byGate.flatMap((s) => gate.get(s.id) ?? []))];
   const tested = new Set(ok.map((m) => m.id));
   const listed = untested.length
     ? [
@@ -468,7 +583,7 @@ function trace(root: string, list: Set<string>): Result {
     ]);
   return result(
     PASS,
-    `${specFiles.length} spec file(s), ${statements.length} statement(s), ${markers.length} marker(s), ${results} test result(s) read; ${tested.size} of ${statements.length} statements tested${left.length ? `; ${left.length} marker(s) left to the browser step` : ""}`,
+    `${specFiles.length} spec file(s), ${statements.length} statement(s), ${markers.length} marker(s), ${results} test result(s) read; ${tested.size} of ${statements.length} statements tested${byGate.length ? ` by a marked test, ${byGate.length} by a gate step (${gateSteps.join(", ")})` : ""}${left.length ? `; ${left.length} marker(s) left to the browser step` : ""}`,
     listed,
   );
 }

@@ -29,7 +29,7 @@ connection helper's `pager` is `undefined` only before its first answer).
 
 > `readonly` **table**: [`DataTableQueryProps`](sveltedt.md#datatablequeryprops)\<`Row`\> & `object`
 
-The props of `DataTable` the source holds: pass each to the table's prop of the same name.
+The props of `DataTable` the source holds: spread them onto the table first (`{...source.table}`).
 
 ###### Type Declaration
 

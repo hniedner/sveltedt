@@ -93,7 +93,10 @@ each choice.
   Chrome 120. A test ties the year's last releases to the eslint-plugin-compat floor. The year is stricter than the
   floor, so a feature inside the floor but Baseline later (`:has()`, `@container`) needs an allow-list entry with its
   fetched versions; today the list holds `clip` (Chrome 1, Edge 12, Firefox 1, Safari 1; deprecated, so it has no
-  Baseline year; MDN browser-compat-data 8.1.12, FETCHED 2026-12-04).
+  Baseline year; MDN browser-compat-data 8.1.12, FETCHED 2026-12-04). `color-mix()` (Baseline 2023) is inside the
+  floor at Chrome 111, Edge 111, Firefox 113, Safari 16.2 (MDN browser-compat-data `css.types.color.color-mix`,
+  FETCHED 2026-12-05); the stylesheet uses it only in a `var()` fallback (THEME-01), which the check does not read
+  (the limit below), so it needs no allow-list entry.
 - **Measured limit:** only a declaration's top-level value is read: `round()`, `rcap` or `ruby` inside `calc()`, `min()`
   or a `var()` fallback pass, as do at-rule descriptors; a feature web-features does not map passes unseen. The
   support statement says the stylesheet check has these limits.
@@ -150,16 +153,31 @@ each choice.
 Source: apache.org/legal/resolved.html. Category B "may be, under certain conditions, included".
 
 **The allowed list**, stated once here; `dependency-review.yml`'s `allow-licenses` is equal to it: 0BSD, Apache-2.0,
-BlueOak-1.0.0, BSD-2-Clause, BSD-2-Clause-Views, BSD-3-Clause, CC-BY-4.0, CC0-1.0, ISC, MIT, MPL-2.0, Python-2.0.
-Another
+BlueOak-1.0.0, BSD-2-Clause, BSD-2-Clause-Views, BSD-3-Clause, CC-BY-4.0, CC0-1.0, ISC, MIT, MPL-2.0, PSF-2.0,
+Python-2.0. Another
 Category A licence or a listed Category B one
 joins both in one commit. Measured with `pnpm licenses list` on 2026-11-17: every development dependency is one of these.
 CI fails a licence pnpm cannot detect (ci.yml, since 2026-12-01; dependency-review only reports one). Known limit: a licence written
 as an SPDX expression (`MIT OR CC0-1.0`) fails its exact match, though dependency-review accepts it (issue #7).
 
+One package is exempt from the licence check by the owner's decision, 2026-12-05: xmlbuilder, in the versions 11.0.1 and
+15.1.1 only, written in `dependency-review.yml` as `allow-dependencies-licenses: pkg:npm/xmlbuilder@11.0.1,
+pkg:npm/xmlbuilder@15.1.1`; `allow-licenses` is unchanged. Both reach only the Windows tests' lockfile (`windows/`,
+#463): 11.0.1 through @guidepup/guidepup, dbus-native and xml2js, 15.1.1 through @guidepup/guidepup and plist. Guidepup
+loads dbus-native when it is imported, on Windows too, so an override cannot drop it (READ, guidepup 0.40.0's
+lib/index.js and lib/linux/Orca/OrcaClient.js). Each version's package.json and LICENSE file are MIT (READ); only
+GitHub's licence scan adds `LicenseRef-scancode-unicode` to 11.0.1 (INFERRED: from Unicode-range text in its source).
+The pinned dependency-review-action matches an exempt package by name, without regard to case, and ignores the version
+(READ, its src/purl.ts, `purlsMatch`), so SUP-08 enforces the versions: each entry names an exact version, a version of
+that package in any tracked `pnpm-lock.yaml`, in any folder, that no entry names is a finding, and so is a tracked
+lockfile of another package manager (`package-lock.json`, `npm-shrinkwrap.json`, `yarn.lock`, `bun.lock`, `bun.lockb`),
+which GitHub reads and SUP-08 does not.
+
 Python-2.0 joined the list by the owner's decision, 2026-12-01, for argparse 2.0.1 (through js-yaml under
 commitlint; development only), matching datatables-backend's list. The Python Software Foundation License is
-Category A (FETCHED, apache.org/legal/resolved.html, 2026-12-01).
+Category A (FETCHED, apache.org/legal/resolved.html, 2026-12-01). PSF-2.0, the same licence under the SPDX id that
+argparse 3.0.4 declares (through markdown-it 15 under the link check; development only), joined by the owner's decision,
+2026-12-05.
 
 BSD-2-Clause-Views joined the list by the owner's decision, 2026-11-17, for uri-js 4.4.1 (through ajv under eslint;
 development only). It is BSD-2-Clause plus a disclaimer that the views are the authors' own. Category A as a variant
@@ -190,13 +208,14 @@ picomatch entry below.
   @vitest/istanbul-lib-coverage and @vitest/istanbul-lib-report 2.1.1, ast-v8-to-istanbul 1.0.8, js-tokens 10.0.0,
   magicast 0.5.5, tinyrainbow 3.2.0. Dependabot moves it with vitest in one group (G11).
 - **@vitest/eslint-plugin 1.6.28:** the Vitest team's lint rules; five are used (no test without an assertion, no
-  expect without a matcher, no focused and no skipped test, each with a canary; and `no-restricted-vi-methods`, the one
-  without a canary, which bans `vi.mock` and `vi.doMock` (#276)), with one exception: `test/console-spy.ts` may call
-  `vi.doMock` for esm-env's `DEV` (#213). The rule reads the method, not the module: review keeps that `vi.doMock` to
-  esm-env. That ban and record 004's import boundaries are proven by the lint test's planted rows, not by a canary: a
-  rule the canaries prove must be set alike for every file of its extension, which the one exception is not, and the
-  canaries cannot sit at the paths the import rules name. Limits, each stated and not caught: the import ban does not
-  read `import.meta.glob`, `vi.importActual` or a `vi` re-exported through a helper; `const { mock } = vi`,
+  expect without a matcher, no focused and no skipped test, and `no-restricted-vi-methods`, which bans `vi.mock` and
+  `vi.doMock` (#276)), with one exception: `test/console-spy.ts` may call `vi.doMock` for esm-env's `DEV` (#213). The
+  rule reads the method, not the module: review keeps that `vi.doMock` to esm-env. No test plants these five rules'
+  forms or record 004's import boundaries: the streamlining of 2026-12-01 removed the canaries of third-party tools,
+  so review keeps their configuration in `eslint.config.mjs` (#475). The gate's own `node:test` files are outside these rules;
+  the `no-skip` reporter fails a skipped or todo test there (gates.md "What runs"). Limits, each stated and not
+  caught: the import ban does not read `import.meta.glob`, `vi.importActual` or a `vi` re-exported through a
+  helper; `const { mock } = vi`,
   `vi.importMock` and `vi.unmock` are not banned; a test in a sub-folder of `src/lib/parts/` is under the parts' own
   block, but a `../` import of a part from there (`../Search.svelte`) holds no `parts/` and is not caught; the package
   entries are listed by hand in the files of the second import block; a file under `src/` outside `src/lib` that
@@ -250,6 +269,10 @@ Development dependencies on the same terms as the test toolchain.
   fails on that. attw runs with the `esm-only` profile (the package is ESM only), without `./styles.css`
   (a CSS file is not a module) and with `internal-resolution-error` ignored (node16 on the `.svelte` re-exports;
   Svelte consumers resolve with `bundler`, green); CON-04 proves the types for a real consumer.
+  Amended 2026-12-05 (#482): attw is removed with its 46 lockfile packages. The owner had taken it out of PRD-K2 on
+  2026-11-17 for the consumer's type check, and that check now reaches every path attw read: the consumer imports
+  `./query` too (CON-09). PKG-05, the `./styles.css` export, joins PKG-01, which now states every `exports` path in
+  one table.
   The repository's own `exports` stay at `src/lib` for the site's workspace link; the dist exports are
   `publishConfig.exports`, which pnpm (not npm) replaces when it packs, so every statement reads the tarball and the
   release publishes that tarball (#171). The Svelte peer was `^5.20.0`: the Svelte changelog's `## 5.20.0` lists

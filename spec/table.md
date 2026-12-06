@@ -88,7 +88,7 @@ to the consumer as one callback (stated with the statements that add user action
   it keeps can be seen only in a real browser, and the simulated DOM and the server render show only the class. The
   classes `sdt-status`, `sdt-progress` and `sdt-stopped` are internal: they are not among the public classes of PRD-K3.
 - **Words.** Quoted words are the English defaults. Every fixed word is a prop (RND-06, SORT-17, PAGE-19).
-- **One object argument.** Every function in the props of `DataTable` and `Pagination`, and every snippet among them
+- **One object argument.** Every function in the props of `DataTable`, `Pagination` and `PageSize`, and every snippet among them
   that receives anything, takes at most ONE argument: an object, read-only in its type, whose fields a later release
   only adds (it never removes, renames or reorders one), or a single value. A row is passed inside the object
   (`value({ row })`, `getRowId({ row })`), never alone. A callback that reports one new state value receives that
@@ -330,7 +330,7 @@ the fault, in the browser only.
 - Layer: component; the server row is a component test in a Node environment.
 - Traces: PRD-B16, PRD-S4.
 
-**RND-18** Every function and every snippet in the props of `DataTable` and `Pagination` MUST take at most one
+**RND-18** Every function and every snippet in the props of `DataTable`, `Pagination` and `PageSize` MUST take at most one
 argument: an object, read-only in its type, or a single value (a row is a field of the object, as `{ row }`, never the
 single value).
 - Examples. At run time (rows r1 `{ id: 'r1', name: 'Beta' }` and r2 `{ id: 'r2', name: 'Gamma' }`; columns Id and
@@ -341,13 +341,13 @@ single value).
   | `getRowId` | one argument, `{ row: r1 }` or `{ row: r2 }`, the row objects themselves; each at least once |
   | Name's `cell` | an object whose `row` is r1 or r2, the row object itself, and whose `column` is the Name column object itself |
 
-  In the exported types, for every function and snippet of the props of `DataTable` and `Pagination` at any depth
+  In the exported types, for every function and snippet of the props of `DataTable`, `Pagination` and `PageSize` at any depth
   (the columns, the filters, the messages): none takes two or more parameters, none takes the row itself, and every
   argument object other than a list is read-only. A planted function with two parameters, a planted
   `(row: Row) => string`, a planted snippet `Snippet<[Row, string]>` and a planted function of a mutable object are
   each found. (`value`'s call shape is RND-08's, the snippet's fields RND-02's.)
   Stated limits: a component or props type added later is checked once it is added to the test's list (today
-  `DataTableProps` and `PaginationProps`); whether a one-value callback reports a new state value, or should pass an
+  `DataTableProps`, `PaginationProps` and `PageSizeProps`); whether a one-value callback reports a new state value, or should pass an
   object, is judged in review, not by the check. The check reads each function's parameter list as declared, so it
   misses: a row taken as a single OPTIONAL parameter (`(row?: Row) => string`), overloads whose last signature has one
   parameter, and an argument that is an array or a tuple, read-only or not (`onsort`'s `next` is one); and it flags as a mutable object an argument of a type that
@@ -1371,10 +1371,11 @@ anything to the document head.
 The component's look comes from prefixed custom properties the consumer may define. Without them it falls back to
 the browser's system colours and stays usable.
 
-**THEME-01** Every colour value in a declaration of the package's stylesheet MUST read a `--sdt-*` custom property
-with a CSS system-colour fallback, except the keywords `inherit`, `currentColor` and `transparent`, a zero-width
-border, and declarations inside `@media (forced-colors: active)`.
-- Examples (the scan runs every row against a canary stylesheet holding it; only the last four rows pass):
+**THEME-01** Every colour value in a declaration of the package's stylesheet MUST read a `--sdt-*` custom property whose
+fallback is a CSS system colour or a `color-mix()` in a colour space of CSS Color 5 of two operands that are each a
+system colour or `transparent` with at most one percentage, before or after it, except the keywords `inherit`,
+`currentColor` and `transparent`, a zero-width border, and declarations inside `@media (forced-colors: active)`.
+- Examples (the scan runs every row against a canary stylesheet holding it; only the last six rows pass):
 
   | Declaration in a canary stylesheet | Result |
   |---|---|
@@ -1385,7 +1386,12 @@ border, and declarations inside `@media (forced-colors: active)`.
   | `.sdt-x { color: var(--sdt-text) }` (no fallback) | finding |
   | `.sdt-x { color: var(--app-text, CanvasText) }` (not the `--sdt-` prefix) | finding |
   | `.sdt-x { color: Canvas }` (a system colour outside `forced-colors` and outside a fallback) | finding |
+  | `.sdt-x { color: var(--sdt-a, color-mix(in srgb, #333 30%, Canvas)) }` (a mix with a raw operand) | finding |
+  | `.sdt-x { color: color-mix(in srgb, CanvasText 30%, Canvas) }` (a mix that is no fallback) | finding |
+  | `.sdt-x { color: var(--sdt-a, color-mix(in srgb, CanvasText 30%, Canvas, GrayText)) }` (three operands) | finding |
   | `.sdt-x { color: var(--sdt-text, CanvasText) }` | pass |
+  | `.sdt-x { border-color: var(--sdt-a, color-mix(in srgb, CanvasText 30%, Canvas)) }` | pass |
+  | `.sdt-x { background: var(--sdt-a, color-mix(in oklab, CanvasText 4%, transparent)) }` | pass |
   | `.sdt-x { color: currentColor; border: 0 solid red }` (a keyword; a zero-width border) | pass |
   | `@media (forced-colors: active) { .sdt-x { outline-color: Highlight } }` | pass |
   | `.sdt-x { background: transparent }` | pass |
@@ -1398,7 +1404,9 @@ border, and declarations inside `@media (forced-colors: active)`.
   reports how many declarations it read, and with no stylesheet or 0 declarations it reports "could not check", which
   blocks like a finding.
 - Reason: prefixed names cannot collide with an application's tokens, and a raw colour would ignore the consumer's
-  theme; the system-colour fallback keeps the table usable without tokens (PRD-T2).
+  theme; the system-colour fallback keeps the table usable without tokens (PRD-T2). A mix of system colours gives the
+  light rules and surfaces of the default look (PRD-T17) and still follows the user's colour scheme and forced colours
+  (PRD-T1).
 - Layer: static check.
 - Traces: PRD-T1.
 
@@ -1444,7 +1452,7 @@ table.
   | `<style>.x { color: inherit }</style>` at the top level of a `.svelte` file under `src/lib` | finding: a style block |
 
   Once the package is built (PRD-K2), the same holds for the tarball: exactly one `.css` file, the target of the
-  `./styles.css` export (PKG-05 of `spec/package.md`). An added `<style>` element is FOOT-04's.
+  `./styles.css` export (PKG-01 of `spec/package.md`). An added `<style>` element is FOOT-04's.
 - Reason: PRD-T3 asks for one static, unlayered file: an unlayered file held under Bootstrap 5.3's unlayered reboot
   where a layered copy failed (MEASURED 2026-11-18, PRD-T3), the application chooses the layer when it imports the
   file, and an `@import` would make the consumer's bundler fetch a second file (INFERRED); a `<style>` block is
@@ -1473,9 +1481,10 @@ table.
   `rowClass` or `cellClass`, optional call included (PRD-T8), or a name imported from `src/lib/classes.ts`. Every
   literal must consist of class names that are `sdt` or start with `sdt-`, and so must every string in
   `src/lib/classes.ts`, the one `.ts` file that holds class strings (a `.ts` file elsewhere holds none: review, PRD-G2
-  (e)). A class attribute in any other form is a finding; a form joins this list when a statement needs it. Once the
-  package is built (PRD-K2), the same holds for the tarball. The scan reports how many class attributes it read; with 0
-  it reports "could not check".
+  (e)). A class attribute in any other form is a finding; a form joins this list when a statement needs it. The scan
+  reports how many class attributes it read; with 0 it reports "could not check". Stated limit: no step reads the
+  classes of the packed tarball. `svelte-package` copies the scanned `.svelte` files and compiles `classes.ts` with the
+  same strings, so the scan of the source stands for it.
 
   The scan reads markup only, so the source under `src/lib` (its tests aside) handles no class from a script: ESLint
   bans any use of `classList` (with a dot, in brackets or destructured), an assignment to `className` (with a dot or
@@ -1536,8 +1545,10 @@ THEME-09 requires of every body cell; this pins the stopped state's counts.
 
 **THEME-50** Every `button` that the table or a `Pagination` renders MUST carry exactly one of the internal classes
 `sdt-button` and `sdt-sort`, the sort button (SORT-10) `sdt-sort` and every other `sdt-button`; every `input` of type
-`search` and the page-size `select` MUST carry `sdt-field`; each filter dialog (FILT-02) MUST carry `sdt-dialog`, and
-each option's `label` inside it (FILT-04) `sdt-option`.
+`search` and the page-size `select` MUST carry `sdt-field`, and the `label` around that `select`, the pager's or
+`PageSize`'s, `sdt-size`; each filter dialog (FILT-02) MUST carry `sdt-dialog`, and
+each option's `label` inside it (FILT-04) `sdt-option`; the element that holds the global search's label and field
+(FILT-01) MUST carry `sdt-search`, and no other element (a text filter's field in a dialog included).
 - Examples (the test runs every row and counts the elements carrying each class; it also checks that each element with
   `sdt-sort` is a sort button, that no element carries both button classes, and that the count of `button` elements
   equals the sum of the two; each element with `sdt-dialog` is a filter dialog, and each option's `label` inside one
@@ -1550,12 +1561,15 @@ each option's `label` inside it (FILT-04) `sdt-option`.
   | `status 'failed'`, 2 columns, `onretry` ("Try again") | 1 | 0 | 0 | 0 | 0 |
   | `status 'loading'`, 2 columns, `oncancel`, at 6000 ms ("Cancel", STATE-17) | 1 | 0 | 0 | 0 | 0 |
   | a `Pagination` with `offset 0, limit 10, total 25`, `sizes [10, 25]` (first, previous, 3 pages, next, last; the size `select`) | 7 | 0 | 1 | 0 | 0 |
+  | a `PageSize` with `limit 10, sizes [10, 25]` (the size `select`) | 0 | 0 | 1 | 0 | 0 |
+
+  In the last two rows the select's `label` is the one element with `sdt-size`; in the others no element has it.
 
 - Reason: a selector of the stylesheet has one class at most (THEME-12), so the controls need a class to be styled
-  (THEME-51, THEME-52, SORT-25, PAGE-36, FILT-69); one class per kind keeps the stylesheet short. The classes are
-  internal (PRD-K3):
-  an application restyles the controls with a rule of a public class and an element, which beats a one-class rule in
-  any load order (`docs/styling.md`).
+  (THEME-51, THEME-52, SORT-25, PAGE-36, FILT-69, THEME-60, whose `sdt-size` rule places `PageSize` at the start of
+  the line above the table); one class per kind keeps the stylesheet short. The classes
+  are internal (PRD-K3): an application restyles the controls with a rule of a public class and an element, which beats
+  a one-class rule in any load order (`docs/styling.md`).
 - Layer: component.
 - Traces: PRD-T11, PRD-K3.
 
@@ -1572,8 +1586,17 @@ the computed value that the literal table of its test states.
   | every element above | `font-family`, `font-size`, `line-height` and `color` equal those of its parent element |
   | each badge and the search field, with `--sdt-control-border` set on the root element | `border-*-color` is the token's value |
 
-  "Cancel" is an item of the status line's flex box, so its `display` is its own row. A filter button follows its
-  column's label, so its `margin-inline-start` is THEME-58's gap, 0.375em of its font size, not the region's 0. The
+  "Cancel" is an item of the status line's flex box, and the badges, "Clear column filters", "Reset table" and "Try
+  again" items of the root's (THEME-60), so their `display` computes to `block`; these, without "Cancel", also have
+  THEME-60's block margin and a fill (`--sdt-button-background`) with its own text colour (`--sdt-button-text`): on a
+  page whose own rule gives `body` a dark background and white text, with no `color-scheme`, each such button's text
+  has a contrast of at least 4.5 against its fill. A filter button follows its
+  column's label, so its `margin-inline-start` is THEME-58's gap, 0.375em of its font size, not the region's 0. A
+  filter button shows its icon without a border (PRD-T17): its `border-*-color` is `transparent`, and the control
+  border (the fallback, or `--sdt-control-border` where it is set) while the pointer is over it, on a device that can
+  hover, while it has focus and while its dialog is open (`aria-expanded="true"`), when focus has moved into the
+  dialog; the test hovers one filter button and focuses the other, opens a dialog with the pointer moved away, and on a
+  device that cannot hover (`hasTouch`) points at one and finds no border. The
   pager's controls are PAGE-36's, the sort buttons SORT-25's; the filter dialog and its fields are THEME-52's. Bootstrap
   5.3 styles `[type=button]` and `[type=search]` with the same specificity as the stylesheet's one class (THEME-12), so
   in the reverse load order (the stylesheet first) their `appearance` is Bootstrap's, for these controls, the sort
@@ -1592,22 +1615,29 @@ each property listed for them below, the computed value that the literal table o
 
   | Element | Properties |
   |---|---|
-  | the open dialog | `box-sizing`, `padding-*`, `border-*-width`, `border-*-style`, `border-*-radius`, `border-*-color` (`CanvasText`), `background-color` (`Canvas`), `color` (`CanvasText`) |
-  | each option label | `display` (`flex`), `align-items`, `min-height` (24px) |
+  | the open dialog | `box-sizing`, `padding-*` (0.75em), `border-*-width`, `border-*-style`, `border-*-radius`, `border-*-color` (the control border's fallback), `background-color` (`Canvas`), `color` (`CanvasText`), `box-shadow` (`0 4px 16px`, coloured `color-mix(in srgb, CanvasText 18%, transparent)`, the fallback of `--sdt-dialog-shadow`) |
+  | each option label | `display` (`flex`), `align-items`, `min-height` (24px); its text starts 8px (0.5rem) after its box's inline end |
+  | each option's checkbox | THEME-10's properties of the region (`margin-*` 0) and `appearance`; `font-family`, `font-size` and `line-height` equal those of its parent element (THEME-16's reset) |
   | the text filter's field | THEME-51's values for the search field |
-  | the open dialog, with `--sdt-dialog-background`, `--sdt-dialog-text` and `--sdt-control-border` set on the root element | `background-color`, `color` and `border-*-color` are the tokens' values |
+  | the text filter's field and its label, at viewports 320 and 1280 px wide | the field's border-box width is the dialog's `clientWidth` less its inline padding (within 0.5 px), its top at or below the label's bottom; the dialog's `scrollWidth` equals its `clientWidth` |
+  | the open dialog, with `--sdt-dialog-background`, `--sdt-dialog-text`, `--sdt-control-border` and `--sdt-dialog-shadow` set on the root element | `background-color`, `color`, `border-*-color` and the colour of `box-shadow` are the tokens' values |
 
   A system colour's expected value is the computed value of an element the test gives that colour through the CSSOM
   on the same page: the engines and platforms differ (`GrayText` MEASURED 2026-12-03 on macOS: rgb(128, 128, 128)
   Chromium, rgb(109, 109, 109) Firefox, rgba(0, 0, 0, 0.247) WebKit); the rule still fails without its declaration
   wherever the reference differs from the value the element would inherit. The browser's own popover style already
   gives the dialog `Canvas` and `CanvasText`, so only the tokens' row proves the colour declarations; the fallbacks
-  restate that default.
+  restate that default. The shadow's expected value is the computed `box-shadow` of a reference element given the same
+  value through the CSSOM, as a system colour's, in the page's scheme and again with `color-scheme: dark` set on the
+  root element, where it differs. The field fills the dialog's width with its label above it, so the
+  dialog never scrolls sideways at the default font size.
 - Reason: the dialog must look the same whatever the application loaded first (PRD-T11 (a)); under Tailwind 4's base
   styles it had no border or padding (MEASURED 2026-12-03). The two colour tokens come as a pair, so a dark
-  background never meets the light scheme's `CanvasText`.
+  background never meets the light scheme's `CanvasText`. The padding, the shadow and the full-width field are the
+  look the owner approved on the mock of PRD-T17 (#452); the shadow is mixed from the system text colour, so it follows
+  the colour scheme (PRD-T1), and forced colours drop it like any shadow (A11Y-11 relies on none).
 - Layer: real browser (Chromium, Firefox, WebKit).
-- Traces: PRD-T11.
+- Traces: PRD-T11, PRD-T17.
 
 **THEME-10** On each host page, every element of the table MUST have, for each property of PRD-T11's named set
 listed for it below, the computed value that the literal table of its test states.
@@ -1627,17 +1657,20 @@ listed for it below, the computed value that the literal table of its test state
   | `table` | the region's, and `border-collapse` |
   | `caption` | the region's, `caption-side`, `text-align`, `clip`, `clip-path`, `overflow`, `white-space`, `width`, `height` |
   | the header row and each body row (the empty message's row included) | the region's |
-  | each header cell, each body cell, the empty message's cell (STATE-03) | the region's, and `text-align` |
+  | each header cell, each body cell, the empty message's cell (STATE-03) | the region's, and `text-align` and `font-weight` |
   | every element above | `font-family`, `font-size` and `line-height` equal those of its parent element |
 
   The builder writes each expected value literally: the computed form of the stylesheet's declaration for that element
   and property (lengths in CSS px at a 16 px root), or, where the stylesheet sets nothing for it, the value computed on
   the "none" page in each engine; where the engines differ, the row gives one value per engine. The default row divider
   (no `row-border` variant, `docs/departures.md`) is in these rows: each body data row but the last has a block-end
-  border on its cells; the last row and the empty message's cell have none. The caption also measures at most 1 by 1 CSS
-  px on both hosts, as A11Y-13 measures. The test lands with the first stylesheet commit (PRD-T11), so that commit comes
-  with or after the first commit after which the CI `browser` job (`docs/engineering/gates.md`) runs a test; until
-  then this statement is not yet tested.
+  border on its cells, and the header cells, the last row's cells and the empty message's cell have the rule of
+  THEME-59. The header cells are bold and the body cells not, on every host, and the header cells also under an element
+  rule `th { font-weight: inherit }`, as a reset such as Eric Meyer's gives (THEME-11's application file holds it: an
+  element rule loses to the stylesheet's one class in any load order). The caption also measures at most 1 by 1 CSS px
+  on both hosts, as A11Y-13 measures. The test lands with the first stylesheet commit (PRD-T11), so that commit comes
+  with or after the first commit after which the CI `browser` job (`docs/engineering/gates.md`) runs a test; until then
+  this statement is not yet tested.
 - Reason: the table must look the same whatever the application loaded first (PRD-T11 (a)); a literal table makes the
   "none" host able to fail, where a comparison with it could not. Bootstrap's reboot changed caption padding, `th`
   alignment and the dividers of a seed table (MEASURED 2026-11-18 in an earlier probe). Loaded in the reverse order (the
@@ -1649,13 +1682,77 @@ listed for it below, the computed value that the literal table of its test state
 - Layer: real browser (Chromium, Firefox, WebKit).
 - Traces: PRD-T11.
 
+**THEME-59** With the package's stylesheet and no `--sdt-*` defined, the table MUST fill its region's width, and the
+rule below the header cells and below the last body row MUST have more contrast against the surface than the divider
+between two data rows.
+- Examples (the test runs every row on each host page of THEME-10, at a viewport 1024 px wide, in the light and the
+  dark `color-scheme`; a colour named as a mix is its computed value on a reference element of the same page, as
+  THEME-52 computes a system colour):
+
+  | Table | Measure | Value |
+  |---|---|---|
+  | THEME-10's, 2 rows | the table's border-box width | the region's `clientWidth` |
+  | THEME-10's, 2 rows, with 12 columns whose labels are 30 characters long, at a viewport 320 px wide | the region's `scrollWidth` | more than its `clientWidth` (the region scrolls, section 5.1) |
+  | THEME-10's, 2 rows | each header cell's and the last row's cells' `border-bottom-color` | `color-mix(in srgb, CanvasText 30%, Canvas)` |
+  | THEME-10's, 0 rows | the empty message's cell's `border-bottom-color` | the same |
+  | THEME-10's, 2 rows | the first row's cells' `border-bottom-color` | `color-mix(in srgb, CanvasText 15%, Canvas)` |
+  | THEME-10's, 1 row | the row's cells' `border-bottom-color` | the header's rule |
+  | THEME-10's, 2 rows | contrast of the header cells' measured rule against `Canvas`, and of the first row's measured divider against `Canvas` | the first is the larger; `Canvas` is white in the light scheme and has a contrast above 10 against white in the dark one |
+  | THEME-10's, 2 rows, `--sdt-header-border` and `--sdt-border` set on the root element | the same three colours | the tokens' values |
+
+  Contrast is WCAG's contrast ratio. The rules are not claimed under 1.4.11: they divide rows for the eye, and a row
+  reads as a row without them (PRD section 4.3, as cell borders).
+- Reason: PRD-T17: DataTables' default stylesheet sets `width: 100%` on the table, a header rule at
+  `rgba(0,0,0,0.3)` and body dividers at `rgba(0,0,0,0.15)` (FETCHED 2026-12-05, DataTables 3.1.5); the mixes are the
+  same weights of the system text colour on the surface, which follow the user's colour scheme (PRD-T1).
+- Layer: real browser (Chromium, Firefox, WebKit).
+- Traces: PRD-T17, PRD-T1.
+
+**THEME-60** The table's root MUST lay out its children in lines: the search field, the table's buttons before the
+region and the inline-level elements of the application's snippets (`a`, `button`, `input`, `label`, `select`, `span`)
+share the line above the region, at its end, in document order, with 1em between two of them and 0.375em above and below
+each, of its own font, and wrap to a further line where the width runs out, except that `PageSize`'s label, first on
+its line, sits at the line's start (PRD-B9); every other child takes a line of its own;
+"Try again", after the region, sits at the end of its line, 0.75em below the region.
+- Examples (the test runs every row on each host page of THEME-10; positions in CSS px, each within 1 px; "the
+  controls" are the search field's element and the buttons "Clear filter Id: contains “r”", "Clear filter Name:
+  Active", "Clear column filters" and "Reset table" of THEME-51's page, with a `heading` snippet holding an `h2`
+  "Orders" and an `actions` snippet holding, in this order, a button "Export", a link "Help", a `span` "Hint", a
+  `label` "Size" around a `select` and an `input` named "Note"; "the application's items" are these five):
+
+  | Viewport width | Measure | Value |
+  |---|---|---|
+  | 1440 | the application's items and the controls | one line: their vertical centres equal; each starts 16 px after the previous one ends; the last one ends at the root's end |
+  | 1440 | the `h2` | its own line above them, as wide as the root |
+  | 1440 | the region | starts at least 6 px below the line's lowest box and is as wide as the root |
+  | 320 | the application's items and the controls | more than one line, each at least 0.75em of the smallest item font below the one before (an application's control may keep the engine's own font); no box ends past the root's end, and the root's `scrollWidth` is at most its `clientWidth` |
+  | 1024, `status 'failed'` with `onretry` | "Try again" | ends at the root's end, at least 12 px below the region |
+  | 1440, the controls and, in place of the snippets above, an `actions` snippet holding only a `PageSize` (`sizes [10, 25, 50]`) | its label and the controls | one line: their vertical centres equal; the label starts at the root's start, and the first control more than 16 px after it ends; each control after the first starts 16 px after the previous one ends; the last one ends at the root's end |
+  | 320, the same | the same | more than one line; the label starts at the root's start; no box ends past the root's end, and the root's `scrollWidth` is at most its `clientWidth` |
+
+- Reason: PRD-T17's line above the table, after DataTables' layout rows (FETCHED 2026-12-05, DataTables 3.1.5: flex
+  rows, `justify-content: space-between`, 1em between controls, `margin: 0.75em 0`). The controls render without a
+  wrapper (Toolbar), so the root lays them out. A selector cannot ask whether an element is inline-level, so the
+  inline-level elements are named; an application that wants its own line wraps its snippet in a `div`. The search
+  field's element carries the internal class `sdt-search` because a shipped selector may not use `:has()` (THEME-57).
+  `PageSize` stands where DataTables' zero-configuration example shows its length menu, at the start of that line
+  (PRD-B9); its auto end margin takes the line's free space, so the items after it keep their place at the end.
+- Layer: real browser (Chromium, Firefox, WebKit).
+- Traces: PRD-T17, PRD-T11.
+
 **THEME-11** On each host, an application rule of a class and an element on a body cell MUST override the
-stylesheet's padding.
+stylesheet's padding and the cell's surface, the hover surface included.
 - Example: each host page of THEME-10 with, after the package's stylesheet, one application file holding
   `.app td { padding: 4px }`, and the table of THEME-10 inside an element with class `app`: every body cell's
   `padding-top`, `padding-right`, `padding-bottom` and `padding-left` compute to `4px`. A second table outside
-  `.app`, `regionLabel` "Other table", on the same page keeps the stylesheet's padding. These are their own pages:
-  THEME-10's pages hold no application file. Not yet tested until then, as THEME-10.
+  `.app`, `regionLabel` "Other table", on the same page keeps the stylesheet's padding. The same file's
+  `.app td { background-color }` gives every body cell of the first table its colour, over the stripe (r1) and the
+  surface (r2), while the second table's cells keep the stripe and the surface (THEME-62). A rule of one class that
+  `rowClass` gives r1 and `cellClass` gives r2's Name cell wins over the stripe and the surface even in a file loaded
+  before the package's stylesheet: those cells show its colour, and r2's other cell the surface; with the pointer over
+  r1 its cells keep that colour, and with it over r2's Name cell that cell keeps it while r2's other cell shows the
+  hover surface (THEME-63). These are their own pages: THEME-10's pages hold no application file. Not yet tested until
+  then, as THEME-10.
 - Reason: an application restyles the table with an ordinary rule, without `!important` (PRD-T11 (b), PRD-D9); the
   stylesheet's one-class selectors (THEME-12) make that hold in this load order.
 - Layer: real browser (Chromium, Firefox, WebKit).
@@ -1921,7 +2018,7 @@ moved on one step and every other column keeps its relative order and direction.
 
   | Order | Press | Still shown after the press |
   |---|---|---|
-  | `[]` | Name | no `aria-sort` on any header; Name's description "H" (SORT-06); Name's hidden content (SORT-13) as before the press |
+  | `[]` | Name | no `aria-sort` on any header; Name's description "H" (SORT-06); Name's mark (SORT-13) as before the press |
   | `[name asc]` | Shift+Code | `aria-sort="ascending"` on Name only; Code's description "H"; no rank marks |
 
   Break that turns it red: the table keeps its own copy of the order and updates it on a press.
@@ -1999,23 +2096,68 @@ message `sortableHint`, in its own element after the caption text; with no sort 
 - Layer: component.
 - Traces: PRD-B5, PRD-A2.
 
-**SORT-13** A sorted header MUST show a direction mark, hidden from assistive technology, whose text or SVG drawing
-differs between ascending and descending.
-- Examples (the test runs every row on one mount whose `sort` prop changes; the hidden content is the text, and
-  every attribute except `class` and `style` of the SVG elements, inside the header cell's `aria-hidden="true"` elements, without the rank of SORT-05):
+**SORT-13** The header cell of each sortable column MUST hold one mark right after its sort button, hidden from
+assistive technology, which states the column's direction: `data-sdt-direction` is `asc` or `desc` while the column is
+in the order and absent while it is not, and `data-sdt-ranked` is present exactly while the mark shows a rank (SORT-05).
+- Examples (the test runs every row on one mount whose `sort` prop changes; Name and Code sortable, Date not; "the
+  mark" is the sort button's next element sibling, and the header cell holds no other `aria-hidden="true"` element):
 
-  | Order | Header | Hidden content compared |
-  |---|---|---|
-  | `[name asc]` and `[name desc]` | Name | present in both, and different |
-  | `[code asc, name desc]` and `[code asc, name asc]` | Name | different (the rank "2" left out) |
+  | Order | Name's mark |
+  |---|---|
+  | `[]` | `aria-hidden="true"`, no `data-sdt-direction`, no `data-sdt-ranked`, no text |
+  | `[name asc]` | `data-sdt-direction="asc"`, no `data-sdt-ranked`, no text |
+  | `[name desc]` | `data-sdt-direction="desc"`, no `data-sdt-ranked`, no text |
+  | `[code asc, name desc]` | `data-sdt-direction="desc"`, `data-sdt-ranked`, the text "2" |
+  | `[code asc, name asc]` | `data-sdt-direction="asc"`, `data-sdt-ranked`, the text "2" |
 
-  A difference only in a class or a style (a rotation, say) does not count: it does not show in a simulated DOM.
-  The mark is the text ▲ for ascending and ▼ for descending, the widespread convention: the test reads both.
-
+  Date's header cell holds no mark in any row. The stylesheet draws the mark from these attributes (SORT-29); the
+  mark holds no glyph of its own, so without the stylesheet it shows only the rank, as the grip (COL-13) shows nothing.
 - Reason: sighted users read the direction at a glance; assistive technology gets it from `aria-sort` and the
-  description (SORT-06), so the mark is hidden. Its contrast and forced-colours visibility are later statements.
+  description (SORT-06), so the mark is hidden. The state sits in the markup, so a test without a rendering engine
+  reads it and the stylesheet draws it with one class (PRD-T16). An unsorted column shows a mark as well (PRD-T17).
 - Layer: component.
-- Traces: PRD-B5, PRD-A1.
+- Traces: PRD-B5, PRD-A1, PRD-T17.
+
+**SORT-29** With the stylesheet and no `--sdt-*` defined, each sort mark MUST show DataTables' two stacked triangles,
+each a border box of 8 by 5 CSS px clipped to a triangle: both muted while its column is not in the order; in an order
+of one column, its direction's triangle full and the other muted; in an order of more than one column, only its
+direction's triangle, full, with the rank below the upward triangle or above the downward one. A muted triangle MUST
+have a contrast of at least 3 against the header.
+- Examples (site/sort-plain.html; the test runs every row in Chromium, Firefox and WebKit; the up triangle is the mark's
+  `::before`, the down one its `::after`; "shown" means its computed `display` is not `none`, its `visibility` is
+  `visible`, and its border on the side away from its point (`border-block-end` up, `border-block-start` down) is
+  `solid` and wider than 0; "full" means
+  its `color` equals its header cell's; "muted" means its `color` is the control border,
+  `color-mix(in srgb, CanvasText 55%, Canvas)` computed on a reference element as THEME-52 computes a system colour,
+  or `--sdt-control-border` where it is set; the pointer is outside the table):
+
+  | Order | Name's mark |
+  |---|---|
+  | `[]` | up and down shown, both muted |
+  | `[name asc]` | up shown and full, down shown and muted; no text |
+  | `[name desc]` | down shown and full, up shown and muted; no text |
+  | `[code asc, name asc]` | up shown and full, down `display: none`; the rank's text box starts at least the up triangle's height (its `border-block-end-width`) below the mark's top |
+  | `[code asc, name desc]` | down shown and full, up `display: none`; the rank's text box ends at least the down triangle's height above the mark's bottom |
+  | `[]`, in the light and the dark `color-scheme` | the up triangle's contrast against the header's background (the first opaque `background-color` from the header cell up, `Canvas` where none is) is at least 3 |
+  | `[]`, `--sdt-control-border` set on the root element | each triangle's `color` is the token's value |
+  | `[name asc]`, `[code asc, name asc]` | the mark and both triangles show no background image and the triangles' `content` is the empty string, so forced colours, which drop a background image, keep the mark; each shown triangle is a triangle |
+  | `[name asc]` and `[name desc]`; `[code asc, name asc]` and `[code asc, name desc]`, under the bundled Chromium's forced-colours emulation (`forcedColors: 'active'`) | Name's mark is drawn, and the two orders of each pair differ, as A11Y-11 defines both; in each order each shown triangle is a triangle |
+
+  "A triangle" means that in a screenshot the pixels at the two corners of its box away from its base (the up one's
+  top, the down one's bottom) are alike and differ from the pixel at the middle of its base; the box is centred in the
+  mark's width, the up one at the mark's top and the down one at its bottom. Forced colours paint a muted and a full
+  triangle alike, so there the muted one is hidden (`visibility: hidden`) and the direction's triangle shows alone;
+  they also paint a transparent border opaque, so the usual border triangle, whose side borders are transparent, shows
+  as a block there (MEASURED 2026-12-05, Chromium's emulation), and a clip path makes the triangle instead. The rank
+  is an element of its own, at 0.75 of the label's size, so the mark keeps the cell's font size and THEME-58's gap.
+- Reason: the owner approved DataTables' triangles as the sort mark on the mock of PRD-T17 (#452), the rank above or
+  below the direction in his words. DataTables mutes the other triangle to an opacity of 0.125 (FETCHED 2026-12-05,
+  DataTables 3.1.5); ours takes the controls' border colour, which keeps 3:1 (WCAG 1.4.11, section 4.3), as the grip's
+  mark does (COL-13). A border survives forced colours, where a glyph in CSS `content` or a background image would not
+  (PRD-A8).
+- Layer: real browser (Chromium, Firefox, WebKit). The rendered forced-colours check runs in the bundled Chromium only
+  (A11Y-11's stated limits).
+- Traces: PRD-T17, PRD-B5, PRD-A1, PRD-A8.
 
 **SORT-05** While two or more columns are sorted, each sorted header MUST show its rank (1 for the lead) as a
 visual mark that is hidden from assistive technology.
@@ -2027,7 +2169,7 @@ visual mark that is hidden from assistive technology.
   | `[name desc]` | none | none | none |
   | `[date asc, code asc, name asc]` | "2" | "3" | "1" |
 
-  Each mark is inside an `aria-hidden="true"` element.
+  Each rank is the text of its column's mark (SORT-13), which is hidden.
 - Reason: the rank is needed to read a multi-column order at a glance, and the description (SORT-06) already says it
   in words.
 - Layer: component.
@@ -2049,7 +2191,14 @@ how to add a column.
   in the order while two or more columns are sorted, else `null`. The four rows above call it with
   `{ direction: 'asc', rank: null }`, `{ direction: 'desc', rank: 1 }`, `{ direction: 'desc', rank: 3 }` and
   `{ direction: null, rank: null }`.
-- Reason: `aria-sort` is on one header only (A11Y-03), so the other sorted columns need words.
+
+  When the order changes Name's description, the button's `aria-describedby` names a new id, the old id is gone, and
+  the element of the new id holds the new text (the test runs `[]` to `[name asc]`, `[name asc]` to `[name desc]`,
+  `[name asc, code asc]` to `[code asc, name asc]` and `[name asc, code asc]` to `[name asc]`). Not covered: new
+  words through `messages` while the order stays the same keep the id (a stated limit).
+- Reason: `aria-sort` is on one header only (A11Y-03), so the other sorted columns need words. NVDA in Chrome and Edge
+  kept the description from before a sort while only the referenced element's text changed (row N7 of
+  `docs/screen-reader-tasks.md`, #477), so a change of the order also changes the reference.
 - Layer: component.
 - Traces: PRD-B5, PRD-A2.
 
@@ -2216,6 +2365,14 @@ current (PAGE-25); the number of pages is `total / limit` rounded up, and at lea
 can move unless `offset` is 0; "Next page" and "Last page" can move while the page that holds `offset` ends
 before `total` (its number, `offset / limit` rounded down plus 1, times `limit` is below `total`). "Previous page"
 moves to the page before the current one, or to offset 0 from page 1; past `total` it moves as PAGE-26 says.
+
+`PageSize` is the pager's page-size select on its own (PRD-B9): the same `label` around the same `select`, with the
+same words and `onsize`, for the application to place at the start of the line above the table, as the first item of
+`DataTable`'s `actions` snippet (THEME-60). `Pagination` with `sizes` renders its select through `PageSize`, so a
+statement below about "the page-size select" holds for both, and the pager's rows prove the select's markup and
+choice. `PageSize`'s own rows prove what it does alone: PAGE-07's (its props reach the select without a pager),
+PAGE-15's, PAGE-22's, PAGE-19's of `sizeLabel`, `sizeOption` and `invalidInput` (its own default, below), PAGE-20's of
+its alert, PAGE-41's and PAGE-43.
 
 **PAGE-09** The pager MUST be a `nav` element named by its `label` prop.
 - Example: `label="Pages of orders"` gives exactly one element found by role `navigation` and name "Pages of orders".
@@ -2425,11 +2582,13 @@ offsets on the page grid.
   | press "Next page" | "Page 3" has `aria-current="page"`; places `1 2 3 4 5 … 10` |
   | press "Page 5" | "Page 3" has `aria-current="page"` |
   | choose 50 in the select | the select shows 10 |
+  | `PageSize` alone (`limit 10, sizes [10, 25, 50]`), choose 50 | the select shows 10, in the component test and in a real browser (Chromium, Firefox, WebKit) |
 
   Break that turns it red: the pager keeps its own offset or size and updates it on an intent.
 - Reason: the pager shows only what its props say (PRD-B2); a page the server did not send must not be marked current.
   A visible effect: the select shows the old size again until the consumer passes the new `limit`.
-- Layer: component.
+- Layer: component; `PageSize`'s row also real browser (Chromium, Firefox, WebKit), as a native select's shown value
+  is the engine's.
 - Traces: PRD-B2, PRD-B9.
 
 **PAGE-21** After a step button is pressed with Enter, focus MUST stay on that button once the consumer has passed
@@ -2463,10 +2622,11 @@ same page number.
 - Layer: component.
 - Traces: PRD-B9.
 
-**PAGE-07** With a non-empty `sizes`, the pager MUST offer exactly those page sizes, in the given order, in a select
+**PAGE-07** With a non-empty `sizes`, the page-size select MUST offer exactly those page sizes, in the given order,
 named "rows per page", with `limit` selected.
 - Example: `limit 25, sizes [10, 25, 50, 100, 250, 500, 1000]` gives one select whose accessible name is "rows per
-  page", with those seven options in that order and 25 selected.
+  page", with those seven options in that order and 25 selected: in the pager's `nav`, and from `PageSize` alone, in no
+  `nav`.
 - Reason: the allowed sizes are a server limit that the consumer knows and the component does not.
 - Layer: component.
 - Traces: PRD-B9.
@@ -2496,9 +2656,11 @@ new `limit` and offset.
 - Layer: real browser (Chromium, Firefox, WebKit).
 - Traces: PRD-A3, PRD-B9.
 
-**PAGE-15** Without `sizes`, or with `sizes []`, the pager MUST show no page-size select.
-- Examples (the test runs every row): no `sizes` prop; `sizes []`; `sizes null` (as left out). In each, no element
-  with role `combobox` or `listbox` is in the pager.
+**PAGE-15** Without `sizes`, or with `sizes []`, the pager MUST show no page-size select, and `PageSize` with
+`sizes []` MUST render nothing.
+- Examples (the test runs every row): the pager with no `sizes` prop, `sizes []` or `sizes null` (as left out): no
+  element with role `combobox` or `listbox` is in the pager; `PageSize` with `limit 10` and `sizes []` or `sizes null`:
+  no element at all, and no console line.
 - Reason: a fixed page size needs no control.
 - Layer: component.
 - Traces: PRD-B9.
@@ -2514,7 +2676,7 @@ cannot be shown.") instead of its controls.
   | `offset` is -25, 2.5, `NaN`, `Infinity` or 2^53 | `offsetInvalid` | "The page offset is not a valid number." |
   | `limit` is 0, -10, 2.5, `NaN`, `Infinity` or 2^53 | `limitInvalid` | "The page size is not a valid number." |
   | `label` is empty or blank | `labelEmpty` | "Pager label must not be empty." |
-  | `sizes` is not a list (a string, a number), or holds 0, 2.5 or the same size twice | `sizesInvalid` | "The page sizes are not valid." |
+  | `sizes` is not a list (a string, a number), or holds 0, 2.5, the same size twice or a hole (`[10, , 25]`) | `sizesInvalid` | "The page sizes are not valid." |
   | `sizes` is not empty and does not hold `limit` | `limitNotInSizes` | "The page size is not one of the offered sizes." |
   | `onpage` is not given | `pageHandlerMissing` | "The pager has no page handler." |
   | `sizes` is not empty and `onsize` is not given | `sizeHandlerMissing` | "The page-size select has no handler." |
@@ -2547,13 +2709,17 @@ cannot be shown.") instead of its controls.
   | `sizeOption` (a function of the size) | "1,000" for 1000 | PAGE-07, I18N-01 |
   | `info` (a function of `{ first, last, total }`) | "Showing 1 to 10 of 57 rows" | PAGE-37, I18N-01 |
   | `infoFiltered` (a function of the unfiltered total) | "(filtered from 1,000 total rows)" for 1000 | PAGE-38, I18N-01 |
-  | `invalidInput` | "Page navigation cannot be shown." | PAGE-16, for each code |
+  | `invalidInput` | "Page navigation cannot be shown."; `PageSize`'s: "Rows per page cannot be shown." | PAGE-16, PAGE-43, for each code |
   | any entry given as `undefined` or `null`, or not of its type (the number 5 for a word; a text for `pageLabel`), or an empty or blank text | that entry's English default | the statement that shows the entry |
 
   The last row is run apart from the full object: one entry of each kind given alone (`undefined`, `null`, a number
   for a word, a text for a function, an empty and a blank text) shows that entry's English default.
   The gap mark "…" is a symbol hidden from assistive technology (PAGE-11), not a word. The keys are the pager's own:
   `invalidInput` is also a key of the table's `messages` (RND-05), and each component reads only its own prop.
+  `PageSize`'s `messages` holds `sizeLabel`, `sizeOption` and `invalidInput` only, so the pager's full object passed
+  to it shows its label and options, and its `invalidInput` replaces `PageSize`'s own default, as one object passed
+  to the table and the pager shows one alert text in both. An entry of `PageSize`'s left out, or given as the last
+  row says, keeps `PageSize`'s default.
 - Reason: consumers translate and reword without forking the component.
 - Layer: component.
 - Traces: PRD-I1, PRD-B26.
@@ -2666,7 +2832,7 @@ the computed value that the literal table of its test states.
   | the current page's button (`aria-current="page"`) | the same, and `font-weight` |
   | every element above but the page-size `select`, and the element that holds the information line (PAGE-37) | `font-family`, `font-size`, `line-height` and `color` equal those of its parent element |
   | the page-size `select` | `font-family`, `font-size` and `color` equal those of its parent element; `line-height` is `normal`; in WebKit on macOS, padding 0 and `border-*-radius` 5px |
-  | each step button with `aria-disabled="true"` (first and previous) | `color` and `border-*-color` are `GrayText`, by THEME-52's reference element; with `--sdt-control-disabled` set on the root element, the token's value |
+  | each step button with `aria-disabled="true"` (first and previous) | `color` is `GrayText`, by THEME-52's reference element, and `border-*-color` transparent (PAGE-42); with `--sdt-control-disabled` set on the root element, `color` is the token's value |
 
   The page-size `select` keeps the engine's own look (`appearance: auto`, its arrow), and every engine then holds its
   `line-height` at `normal`, and WebKit on macOS its padding at 0 and its corners at 5px, whatever a stylesheet says
@@ -2675,6 +2841,32 @@ the computed value that the literal table of its test states.
   (PRD-T11 (a)).
 - Layer: real browser (Chromium, Firefox, WebKit).
 - Traces: PRD-T11.
+
+**PAGE-42** The pager MUST lay out its parts on one line that wraps: the page-size `select` and the information line
+at its start, the page and step buttons at its end with 2 px between two of them, every button at least 2.5em wide,
+and only the current page's button with a visible border.
+- Examples (the test runs every row on each host page of THEME-10, with PAGE-36's `Pagination`; positions in CSS px,
+  each within 1 px; "visible" is a computed `border-*-color` whose alpha is above 0 and whose width is above 0):
+
+  | Viewport width | Measure | Value |
+  |---|---|---|
+  | 1024 | the `select`'s label, the information line and the seven buttons | one line: their vertical centres equal; the label starts at the pager's start; the information line starts 14 px after the label ends (0.75em and the 2 px gap); the last button ends at its end; each button starts 2 px after the previous one ends |
+  | 1024 | each button's border-box width | at least 40 px (2.5em of 16 px) |
+  | 1024 | the current page's (page 1) border | visible, `--sdt-control-border`'s fallback, its background `--sdt-button-background`'s and its text `--sdt-button-text`'s |
+  | 1024 | every other button's border | not visible |
+  | 1024, the pointer over page 2 | page 2's border | visible, `--sdt-control-border`'s fallback |
+  | 1024, the pointer over "First page" (`aria-disabled="true"`) | its border | not visible |
+  | 1024, a device without hover (`(hover: none)`; the test's touch context), the pointer over page 2 | page 2's border | not visible |
+  | 320 | the pager's parts | more than one line, each at least 12 px below the one before; the pager's `scrollWidth` is at most its `clientWidth` |
+
+  The current page keeps a mark that is more than colour: the only border on the line (PRD-A8). The 0.75em above the
+  pager sets it apart from the table it follows. The border under the pointer shows only where the pointer can hover:
+  on a touch screen a tap would leave it on the tapped button.
+- Reason: PRD-T17's pager line, after DataTables' paging buttons (FETCHED 2026-12-05, DataTables 3.1.5: a transparent
+  border, `min-width: 1.5em`, padding `0.5em 1em`, a visible border and a light surface on the current page only).
+  With `sizes` given, the pager's own select leads this line; the docs place `PageSize` above the table instead (PRD-B9).
+- Layer: real browser (Chromium, Firefox, WebKit).
+- Traces: PRD-T17, PRD-T11.
 
 **PAGE-37** The pager MUST show the information line "Showing <first> to <last> of <total> rows", worked out from
 `offset`, `limit` and `total`.
@@ -2746,10 +2938,11 @@ document order.
 - Layer: component.
 - Traces: PRD-B26, PRD-A3.
 
-**PAGE-41** For invalid input the pager MUST write one `console.error` line naming the fault, once for each change of
-the fault, in the browser only (as RND-17, for the pager).
-- Examples (the test runs every row with a spy on `console.error`; "development" and "production" as in RND-17; the
-  codes and texts are those of PAGE-16's table):
+**PAGE-41** For invalid input the pager and `PageSize` MUST write one `console.error` line naming the fault, once for
+each change of the fault, in the browser only (as RND-17, for the pager).
+- Examples (the test runs every row with a spy on `console.error` for the pager, and for `PageSize` the rows of a change
+  of the fault, production and the server; "development" and "production" as in RND-17; the codes and texts are those
+  of PAGE-16's table):
 
   | Case | `console.error` calls |
   |---|---|
@@ -2761,13 +2954,37 @@ the fault, in the browser only (as RND-17, for the pager).
   | a fault, then valid input, then the same fault | two |
   | two mounted pagers with a fault each | one each |
   | several faults at once (each pair of codes adjacent in PAGE-16's table) | one, naming the first row that applies |
-  | the pager rendered on the server | none |
+  | the pager, or `PageSize`, rendered on the server | none |
 
   The line is for the developer, not a word the pager shows: English only, no entry of `messages`, and it holds no
   value from the input.
 - Reason: the alert tells the user only that page navigation is missing; the developer needs the cause, and the code
   is what they search for (RND-17).
 - Layer: component; the server row is a component test in a Node environment.
+- Traces: PRD-B9, PRD-S4.
+
+**PAGE-43** For invalid input `PageSize` MUST render one alert holding the fixed text `invalidInput` ("Rows per page
+cannot be shown.") instead of its select.
+- Examples (the test runs every row: one element with `role="alert"` holding that text, no `select`, and PAGE-41's
+  console line naming the code; `limit 10, sizes [10, 25, 50]` and an `onsize` unless the row says otherwise):
+
+  | Code (PAGE-16's text) | Input |
+  |---|---|
+  | `limitInvalid` | `limit 0`; `limit 0` with `sizes []` |
+  | `sizesInvalid` | `sizes [10, 10]`; `sizes [10, , 25]` (a hole) |
+  | `limitNotInSizes` | `limit 30` |
+  | `sizeHandlerMissing` | no `onsize` |
+
+  The other invalid forms of each prop are PAGE-16's rows: the pager runs the same checks.
+
+  The codes are checked in this order; with several faults at once (each pair adjacent above: `limit 0` with
+  `sizes [10, 10]`; `sizes [10, 10]` with `limit 30`; `limit 30` with no `onsize`) the console line names the first.
+  A valid `limit` passed after a fault shows the select again and no alert. `sizes []` with a valid `limit` and no
+  `onsize` is no fault (PAGE-15). The pager does not render its own select through a faulty `PageSize`: it checks the
+  same props first (PAGE-16), so an invalid `limit` given to both shows two alerts, one for each component.
+- Reason: as PAGE-16; the own default names what is missing, as the pager's own select may work beside it (a `limit`
+  outside the sizes the select offers).
+- Layer: component.
 - Traces: PRD-B9, PRD-S4.
 
 ## 9. Ids across instances and server rendering (ID)
@@ -3460,7 +3677,8 @@ come with the column statements (milestone 5), which state the badges and focus 
 - Layer: component.
 - Traces: PRD-B8, PRD-B2.
 
-**FILT-30** "Reset table" MUST be shown exactly while `onreset` is given and a column is sortable or has a filter.
+**FILT-30** "Reset table" MUST be shown exactly while `onreset` is given and a column is sortable or has a filter
+(FILT-32 says when a categorical filter is none).
 - Examples (the test runs every row):
 
   | Columns | `onreset` | "Reset table" |
@@ -3509,10 +3727,13 @@ before the region, in document order.
   | `{}` | "Clear my criteria", "Reset table", the region |
   | Status's entry first and Name's second in `filters` | the badge of Name, then the badge of Status |
   | `filters` names a column that is not configured (the alert of RND-05) | "Clear my criteria", "Reset table", with no badge and no "Clear column filters" |
+  | `{}`, the columns one text-filter column "Odd" with the id `constructor`, `toString`, `valueOf` or `__proto__` | "Clear my criteria", "Reset table", the region |
+  | an own entry for Odd's id with the text "Beta", the same columns | the badge "Odd: contains “Beta”", "Clear my criteria", "Clear column filters", "Reset table", the region |
 
 - Reason: the application's own criteria sit beside the column filters they join, and the clearing controls follow
   what they clear (PRD section 5.2; WCAG 1.3.2). The badges follow the column order, not the key order of
-  `filters`, which a JSON answer or an object spread can change; the `criteria` snippet shows in the alert state as
+  `filters`, which a JSON answer or an object spread can change, and read only its own keys, so a column id that names
+  what every object inherits shows no badge it was not given; the `criteria` snippet shows in the alert state as
   `heading` and `actions` do (RND-10).
 - Layer: component.
 - Traces: PRD-B8, PRD-A3.
@@ -3525,13 +3746,14 @@ for the code the examples below list.
   | Invalid input | Code | Console text (development) |
   |---|---|---|
   | a column's `filter` has a `kind` other than `'text'` and `'categorical'` | `filterInvalid` | "A column filter is not valid." |
-  | a categorical filter's `options` is empty or not a list | `filterInvalid` | "A column filter is not valid." |
+  | a categorical filter's `options` is not a list (the text "active", `''`, left out) | `filterInvalid` | "A column filter is not valid." |
   | an option's value or label in `options` is empty (the option of FILT-53 is not in `options`) | `filterInvalid` | "A column filter is not valid." |
   | a categorical filter's `emptyOption` is `'yes'` or `1`, or a text filter's is `true` (`undefined` and `null` are not given) | `filterInvalid` | "A column filter is not valid." |
   | two options share a value, or labels equal after trimming, the option of FILT-53 with its shown label included (Status with an option `none` "(empty)" and `emptyOption: true`) | `filterInvalid` | "A column filter is not valid." |
   | a column has a filter and `onfilter`, `onclearfilter` or `onclearfilters` is not given | `filterHandlerMissing` | "A filter has no handler." |
   | `filters`, one of its entries, or a categorical entry's `selected` is not of its type (`filters` a list or the text "name"; an entry `null`; `selected` the text "active") | `filterStateInvalid` | "An applied filter is not valid." |
   | `filters` names a column that is not configured or has no filter | `filterStateInvalid` | "An applied filter is not valid." |
+  | `filters` names a column whose categorical filter's `options` is an empty list (Status with `emptyOption: true` and `selected: ['']`) | `filterStateInvalid` | "An applied filter is not valid." |
   | an entry of `filters` has another `kind` than its column's filter | `filterStateInvalid` | "An applied filter is not valid." |
   | `selected` holds a value that is no option (`''` without `emptyOption: true` included), or a value twice | `filterStateInvalid` | "An applied filter is not valid." |
   | a text entry's `text` is not a string | `filterStateInvalid` | "An applied filter is not valid." |
@@ -3544,9 +3766,16 @@ for the code the examples below list.
   narrowed by it, its badge shows it, and the field marks it as FILT-15 says when the dialog opens.
 
   `filter` given as `null` means the column has no filter, as when it is left out (the rule of `sortable` in SORT-15),
-  and is no fault. `filters` given as `null` is not given. `search` given as `null` is not given, like `sort`: it is
-  state the server returns. `searchDelay` and `maxLength` given as `null` are faults, because the application sets
-  them. A text filter's `emptyOption: false` is no fault. `searchDelay` 0 and `maxLength` 1 are valid.
+  and is no fault. A categorical filter whose `options` is an empty list is no filter either, with or without
+  `emptyOption`: the column shows no filter button, needs no handler and gives no "Reset table" (FILT-30); the test
+  runs both (Status alone, with no filter handler and with `onreset`: the table, no button, no alert, no console
+  line). A page that loads its options from the server starts with none. `filters` given as `null` is not given.
+  `search` given as `null` is not given, like `sort`: it is state the server returns. `searchDelay` and `maxLength`
+  given as `null` are faults, because the application sets them. A text filter's `emptyOption: false` is no fault.
+  `searchDelay` 0 and `maxLength` 1 are valid.
+
+  A text-filter column whose id is a name every object inherits (`constructor`, `toString`, `valueOf`, `__proto__`)
+  with `filters` `{}` is no fault: only the own keys of `filters` are read (FILT-31).
 - Reason: a filter the table cannot show is a wrong table: the user would believe a narrowing the rows do not have,
   or press a control that does nothing (PRD-B16).
 - Layer: component.
@@ -3937,6 +4166,40 @@ FILT-63).
 - Layer: real browser (Chromium, Firefox, WebKit).
 - Traces: PRD-B19, PRD-B10.
 
+**COL-40** The open column chooser MUST lie under "Columns" with its inline-end edge at the button's where the viewport
+has room for it, and be shown whole and next to the button where it has not; it MUST have the filter dialog's look
+(THEME-52), and in each of its entries the label MUST take the free width, with the buttons of each of the entry's
+lines at the dialog's inline end, each at least 24 by 24 CSS px. While the columns are resizable, every entry, a
+hidden column's too, has a second line holding "Narrower" and "Wider" (COL-32), and its first line is laid out as
+without it.
+- Examples (the columns page; the test runs every row; positions within 1 px; "whole" is FILT-34's check of the four
+  edges and "next to" FILT-69's; "inset" means the page's `main` element given a padding of 100 px at its inline end
+  through the CSSOM, so "Columns" ends 100 px before the viewport's edge):
+
+  | Viewport | Page | The open chooser |
+  |---|---|---|
+  | 1280 by 800, 320 by 700 | as served | its top edge at the button's bottom edge, its right edge at the button's right edge, whole |
+  | 1280 by 800 | inset | the same |
+  | 1280 by 800 | inset, `dir="rtl"` on the page's `html` element | its top edge at the button's bottom edge, its left edge at the button's left edge, whole |
+  | 320 by 700 | inset | next to the button, whole |
+  | 1280 by 800 | as served | its `box-sizing`, `padding-*`, `border-*-width`, `border-*-style`, `border-*-color`, `border-*-radius`, `box-shadow`, `background-color` and `color` equal those of the open "Name filter" on the same page |
+  | 1280 by 800 | as served, and with `widths` `{}` | in each line of an entry, the last button's inline-end edge at the inline-end edge of the dialog's content box (its border box less its border and padding); each of the entry's buttons at least 24 by 24 CSS px, its `font-size` 0.875 times the dialog's |
+  | 1280 by 800 | with `widths` `{}` | each entry's first line: its box, label and buttons at the places they have without `widths` |
+  | 320 by 700 | with `widths` `{}`, the page's 1000 columns (`?many`) | whole, its content scrolling inside it |
+
+  The placement rows run also with `widths` `{}`. With `widths` `{}`, Tab from an entry's box reaches "Move earlier",
+  "Move later", "Narrower" and "Wider" in that order, and a press on a box changes no entry's height. At 320 by 700
+  inset, the chooser is wider than the room before the button's end, so it takes FILT-69's fallbacks. A browser below
+  anchor positioning centres it as FILT-69 states, with FILT-69's stated limits.
+- Reason: a second line on every entry keeps the entries under the pointer in place when a box is pressed.
+  "Columns" sits at the end of the line above the table (THEME-60), so a chooser that opens from the button's
+  start runs past the viewport and its fallback leaves it at the viewport's edge, away from a button that is not
+  (MEASURED 2026-12-05: 100 px apart at 1280 wide, inset, in all three engines). The look is the one the owner
+  approved on the mock of PRD-T17 (#452): one dialog look for the table, and compact buttons beside a label that takes
+  the free width, which keep the 24 by 24 target of WCAG 2.5.8 (A11Y-39).
+- Layer: real browser (Chromium, Firefox, WebKit).
+- Traces: PRD-B10, PRD-T17, PRD-A1.
+
 **COL-02** The column chooser MUST hold one checkbox per given column, named by its label, in the columns' order,
 checked exactly while the column is shown.
 - Example: `hidden: ['code']`: the dialog holds the checkboxes "Name" (checked), "Code" (not checked) and "Date"
@@ -4218,8 +4481,12 @@ the test runner's mouse in Chromium, Firefox and WebKit; a touch drag is stated 
 section 12, with each column's grip found as the Conventions say.
 
 **COL-13** While `oncolumnstate` is given, the header cell of each column that is not `sticky` MUST hold a grip that
-is at least 24 by 24 CSS px, not in the Tab order, hidden from assistive technology, and drawn in forced colours.
-- Examples (the test runs every row):
+is at least 24 by 24 CSS px, not in the Tab order, hidden from assistive technology, and drawn in forced colours. Its
+mark MUST be muted, at a contrast of at least 3 against the header, except while the pointer is over its header cell
+(on a device that can hover) and while it holds a drag.
+- Examples (the test runs every row; "muted" means the grip's `color`, which paints its mark, is the control border:
+  `color-mix(in srgb, CanvasText 55%, Canvas)` computed on a reference element as THEME-52 computes a system colour,
+  or `--sdt-control-border` where it is set; "full" means the grip's `color` equals its header cell's):
 
   | Case | Check |
   |---|---|
@@ -4227,14 +4494,23 @@ is at least 24 by 24 CSS px, not in the Tab order, hidden from assistive technol
   | Tab from the element before the table through the header row | never lands on a grip |
   | `oncolumnstate` not given | no header cell holds a grip |
   | forced colours | in every engine, Name's grip's mark is a border and the grip shows no background image, which forced colours would drop; under the bundled Chromium's forced-colours emulation (`forcedColors: 'active'`) Name's grip is drawn, as A11Y-11 defines it |
+  | the pointer outside the table, in the light and the dark `color-scheme` | Name's grip is muted; its contrast against the header's background (the first opaque `background-color` from the header cell up, `Canvas` where none is) is at least 3 |
+  | the pointer over Name's label | Name's grip is full, Code's muted |
+  | a press and release on Name's grip with no move, the pointer then outside the table (the grip keeps the focus the press gave it, COL-16) | Name's grip is muted |
+  | on a device that cannot hover (`hasTouch`), the pointer over Name's label | Name's grip is muted |
+  | on a device that cannot hover (`hasTouch`), a drag of Name's grip moved over Date's header cell | Name's grip is full (a held grip keeps the pointer, so where the device can hover its header cell stays `:hover` and the row would not tell the drag apart) |
+  | `--sdt-control-border` set on the root element, the pointer outside the table | Name's grip's `color` is the token's value |
 
 - Reason: a pointer target of 24 by 24 meets WCAG 2.5.8; the chooser's buttons are the keyboard and screen-reader way
   (COL-08), so the grip adds no stop and no name (PRD-B11 (b)). With no `oncolumnstate` there is nothing to emit, so a
   grip would do nothing (as the button "Columns", COL-24). A grip drawn by a background alone would vanish for users of
-  high-contrast modes (PRD-A8).
+  high-contrast modes (PRD-A8). Muted, the grip recedes behind the label until it is in use, as the owner approved on
+  the mock of PRD-T17 (#452); its mark is the grip's border, so it takes the controls' border colour, which keeps 3:1
+  (WCAG 1.4.11, section 4.3) and so needs no exception. A device that cannot hover shows the grip muted. Focus does not
+  make it full: the grip is no Tab stop, so it has focus only from a press, which leaves it focused after the release.
 - Layer: real browser (Chromium, Firefox, WebKit). The rendered forced-colours check runs in the bundled Chromium only
   (A11Y-11's stated limits); headed branded Chrome and Edge leave the paint unchanged under emulation (record 012).
-- Traces: PRD-B11, PRD-A1.
+- Traces: PRD-B11, PRD-A1, PRD-T17.
 
 **COL-14** A drag of a column's grip, released over another column that is neither `sticky` nor the box column (its
 header cell or any of its cells), MUST emit
@@ -4308,7 +4584,13 @@ MUST work.
   |---|---|
   | press Name's grip, move over Date's header cell; the pointer is cancelled (the test dispatches `pointercancel` on the grip for the pressed pointer's id); the mouse is released over Date | no call |
   | press Name's grip, move over Date's header cell; the application hides Name (`columnState` `{ hidden: ['name'] }`); the mouse is released over Date; then drag Date's grip to Code's header cell | once, `{ hidden: ['name'], order: ['name', 'date', 'code'] }`, on the second release |
+  | press Name's grip, move over Date's header cell; the application hides Code (`columnState` `{ hidden: ['code'] }`); the mouse is moved over Date again, then released there | Name keeps its dragged mark (COL-39) after the move; once, `{ hidden: ['code'], order: ['code', 'date', 'name'] }` (another column going ends no drag) |
 
+  A new `order` during the drag that moves the dragged column's header cell in the document ends the drag as a
+  cancelled pointer does, and one that leaves the cell where it is keeps it (MEASURED 2026-12-05 in all three engines
+  with the mouse; for a touch, INFERRED as in COL-31).
+  The grip shares the separator's pointer drag: COL-31's reorder rows test that a moved cell loses its capture, and
+  a component-layer row that a lost capture ends the grip's drag with no emit.
 - Reason: a cancelled pointer is no drop (PRD-B11 (b)); a column the application removes mid-drag takes its grip and
   the grip's pointer capture with it, and a drag left open would refuse every later one.
 - Layer: real browser (Chromium, Firefox, WebKit).
@@ -4448,42 +4730,72 @@ to 50 and 1000, and nothing when the width would not change.
   | 200, the page's `html` element with `dir="rtl"` | Left | 210 |
 
   The rest of `columnState` is passed on as given. In a right-to-left table the column's end edge is on the left, so
-  Left widens it.
+  Left widens it. With Alt, Ctrl or Meta held, the key is the browser's (Alt+Left is Back in Chrome and Firefox on
+  Windows and Linux): no call, its default not prevented.
 - Reason: one key step is one change, never a flood (PRD-B12); arrows move the separator the way they point, and the
   APG pattern uses Left and Right for a vertical separator.
 - Layer: component (the right-to-left row: real browser, Chromium, Firefox, WebKit).
 - Traces: PRD-B12, PRD-B2, PRD-I3.
 
-**COL-31** A pointer drag of a separator MUST emit `oncolumnstate` once, on the release, with the width at the release,
-wherever the pointer is; a press with no move, Escape during the drag, or a cancelled pointer MUST emit nothing.
+**COL-31** A pointer drag of a separator MUST emit `oncolumnstate` once, on the release, with the column's width at the
+release, wherever the pointer is, and only when that width differs from the one the drag started at; Escape during the
+drag or a cancelled pointer MUST emit nothing. One separator holds a drag at a time.
 - Examples (the test runs every row; the mouse presses "Name width" and moves in steps of 10 px; the application's
-  `document` listener as in COL-16):
+  `document` listener as in COL-16; a row that expects no call first reads Name's `aria-valuenow` "260" after its
+  60 px move, so a press that started no drag fails the row):
 
   | Steps | `oncolumnstate` | Escapes the listener counts |
   |---|---|---|
-  | move 60 px towards the end, release over Code's header cell | once, `widths.name` 260 | - |
-  | move 60 px towards the end, release below the table | once, `widths.name` 260 | - |
-  | move 400 px towards the start, release | once, `widths.name` 50 | - |
+  | move 60 px towards the end, release (the drawn width keeps the separator under the pointer, COL-37) | once, `widths.name` 260 | - |
+  | move 60 px towards the end, then down below the table, release | once, `widths.name` 260 | - |
+  | move 160 px towards the start, release | once, `widths.name` 50 | - |
+  | the page's `html` element with `dir="rtl"`, move 60 px towards the left, release | once, `widths.name` 260 | - |
+  | move 60 px towards the end and 60 px back, release | no call | - |
   | release with no move; focus is on "Name width" | no call | - |
   | move 60 px, press Escape, release | no call | 0 |
   | move 60 px, `pointercancel` on the separator for that pointer, release | no call | - |
+  | move 60 px, press Right, release | once, `widths.name` 260 | - |
+  | move 60 px; the application hides Code (`hidden: ['code']`); release | once, `widths.name` 260, `hidden` `['code']` | - |
+  | move 60 px; the application hides Name; release; then a drag of "Code width" 60 px towards the end | once, `widths.code` 180, on the second release | - |
+  | move 60 px; the application reorders the columns to Code, Date, Name (`order`), which moves Name's header cell; release; then a drag of "Code width" 60 px towards the end | once, `widths.code` 180, on the second release | - |
+  | move 60 px; the application reorders the columns to Name, Date, Code, which leaves Name's header cell where it is; release | once, `widths.name` 260, `order` `['name', 'date', 'code']` | - |
   | no drag, focus on "Name width", press Escape | no call | 1 |
-  | (all three engines) read the separator's computed `touch-action` | "none" | - |
+  | (all three engines) read the separator's computed `touch-action` and `cursor` | "none" and "col-resize" | - |
   | (Chromium) a trusted touch drag of "Name width" 60 px towards the end, through the Chrome DevTools Protocol | once, `widths.name` 260 | - |
 
+  At the component layer, where the pointers are dispatched: a press on "Code width" by a second pointer during a drag
+  of "Name width" starts nothing, and the release of the first emits once, `widths.name` 260; a drag of Date's grip
+  (COL-14) and a drag of "Name width" held at once each emit once, on their own release. Each emit builds on the
+  `columnState` the table holds at that release, so where the application applies the first emit late, the second is
+  built on the older state (a stated limit, as for any two changes faster than the application). A width at the
+  release that is not a whole number of CSS px (a pointer on a high-density screen) is rounded to one.
+
   A press on the separator leaves focus on it, so a key during the drag goes to it, and the separator captures the
-  pointer. The touch rows follow COL-19: the Chromium route is INFERRED until the build verifies it, and a trusted
-  touch drag is not tested in Firefox and WebKit (COL-19's stated limit).
+  pointer. A key that resizes (COL-22) does nothing during a drag, so one gesture emits once. A new `order` during the
+  drag that moves the dragged column's header cell in the document makes the browser drop the separator's capture and
+  tell the separator, which ends the drag as a cancelled pointer does (Chromium at once, Firefox and WebKit at the
+  next pointer event, at the latest the release); one that leaves the cell where it is keeps the drag. Either way no
+  drag is left held after the release. Both are MEASURED 2026-12-05 in all three engines with the mouse; for a touch
+  in Firefox and WebKit, the release ending the drag is INFERRED from the same pointer-event path. The touch rows
+  follow COL-19: the Chromium route is MEASURED (2026-12-05), and a trusted touch drag is not tested in Firefox and
+  WebKit (COL-19's stated limit).
 - Reason: per-pixel emits flood the application, a click that focuses the separator for the keys is no resize, and
-  Escape is the way out (WCAG 2.5.2; PRD-B12, PRD-B19).
-- Layer: real browser (Chromium, Firefox, WebKit).
+  Escape is the way out (WCAG 2.5.2; PRD-B12, PRD-B19). One resize at a time is what TanStack Table (one resizing
+  column), AG Grid and MUI X do, and a second touch on another separator is more often a palm than a second resize. The
+  resize cursor is the one every grid shows over a column's edge (PRD-B19).
+- Layer: real browser (Chromium, Firefox, WebKit); the second-pointer, the grip-at-once and the rounding rows at the
+  component layer.
 - Traces: PRD-B12, PRD-B19.
 
 **COL-37** During a pointer drag of a separator, the column MUST be drawn at the dragged width, and after the release at
 the width `columnState` gives.
 - Example: an `oncolumnstate` that changes nothing; press "Name width", move 60 px towards the end: Name is drawn 260 px
-  wide; release: Name is drawn 200 px wide; with an `oncolumnstate` that applies the emitted state, release: 260 px.
-- Reason: the user sees where the edge goes while dragging; the application's state decides what stays (PRD-B2).
+  wide, the table 500 px, and the separator's `aria-valuenow` is "260"; release: Name is drawn 200 px wide and
+  `aria-valuenow` is "200"; with an `oncolumnstate` that applies the emitted state, release: 260 px. Code and Date stay
+  120 px wide throughout.
+- Reason: the user sees where the edge goes while dragging; the application's state decides what stays (PRD-B2). The
+  drawn width ends at the release, as TanStack Table's default resize mode ("onEnd") sets the size only when the drag
+  ends: a preview kept until the next `columnState` would show a width the application may never give.
 - Layer: real browser (Chromium, Firefox, WebKit).
 - Traces: PRD-B12, PRD-B2.
 
@@ -4559,16 +4871,28 @@ changes.
 **THEME-16** On each host page of THEME-10, the elements of the column statements MUST have, for each property listed
 for them below, the computed value that the literal table of its test states.
 - Example (as THEME-10, for the column controls: its host pages, its order check and its rule for the expected values;
-  the table has three sortable columns, `oncolumnstate` passed, and the chooser open):
+  the table has three sortable, resizable columns, `oncolumnstate` passed, and the chooser open, so the header holds
+  three grips and three separators and the chooser twelve buttons, "Move earlier", "Move later", "Narrower" and
+  "Wider" of each entry):
 
   | Element | Properties |
   |---|---|
   | the button "Columns", the chooser's checkboxes and buttons | THEME-10's properties of the region, and `appearance` |
   | the chooser's dialog | THEME-10's properties of the region |
   | each grip and each separator | THEME-10's properties of the region |
-  | every element above | `font-family`, `font-size` and `line-height` equal those of its parent element |
+  | the label of the chooser's checkbox with `aria-disabled="true"` (COL-03), Name and Code hidden | `color` is `GrayText`, by THEME-52's reference element, and the other labels' the dialog's text colour; with `--sdt-control-disabled` set on the root element, `color` is the token's value |
+  | each label of the chooser | `display` (`flex`) and `align-items` (`center`); its text starts 8px (0.5rem) after its box's inline end, as a filter dialog's option's (THEME-52) |
+  | every element above but the chooser's buttons, and each label of the chooser | `font-family`, `font-size` and `line-height` equal those of its parent element |
+  | the chooser's buttons | `font-family` equals that of its parent element; `font-size` is 0.875 times its parent's (COL-40), and `line-height` stands in the same proportion to the font size as its parent's (`normal` where the parent's is) |
 
-- Reason: the column controls must look the same whatever the application loaded first (PRD-T11 (a)).
+  A checkbox keeps the engine's margin and font where no reset reaches it (MEASURED 2026-12-05: margin 3px 3px 3px
+  4px in Chromium and Firefox, 3px 2px in WebKit, and the engine's font; Bootstrap 5.3's reboot gives 0 and the
+  parent's), so the stylesheet sets both for the boxes of its dialogs, the filter dialog's options' included, and
+  sets the space after a box itself: a space character in the host's font gave 4 to 4.5px (MEASURED 2026-12-05). The
+  chooser's buttons are compact (COL-40): a host whose `line-height` is a number, as Bootstrap's 1.5, gives them a
+  line height in that number's proportion to their own font size.
+- Reason: the column controls must look the same whatever the application loaded first (PRD-T11 (a)); a box that
+  cannot be cleared is greyed as a step button that cannot act is (PAGE-36).
 - Layer: real browser (Chromium, Firefox, WebKit).
 - Traces: PRD-T11.
 
@@ -5304,11 +5628,16 @@ keyboard.
 
 **A11Y-11** In forced-colours mode, focus indicators, box states, sort marks, separators, the progress indicator and
 the "Cancel" and "Try again" buttons MUST stay visible.
-- Examples (the test runs every row; Chromium's forced-colours emulation (`forcedColors: 'active'`), the default
-  view; every screenshot is taken with animations disabled and the mouse outside the component; "drawn" means that a
-  screenshot of the element's box differs from a screenshot of the same box with the element set to
-  `visibility: hidden`; "differ" means that two screenshots of the same box differ; a focus row's box is the
-  control's box grown by 8 CSS px on each side, so a ring drawn outside the control is in the shot):
+- Examples (the test runs every row, the default view, in Chromium's forced-colours emulation (`forcedColors: 'active'`)
+  in bundled headless Chromium; and, for the rows whose controls the test site serves (this file's coverage row of
+  PRD-A8; #494 for the rest), in Firefox, Chrome and Edge under a real Windows contrast theme (the Windows workflow,
+  decision 012). That run checks before each test that the theme is on and, in a test of its own, that two author
+  backgrounds paint alike, and runs each row's check also on a planted break of the same element, which the check must
+  fail: its own marks taken away (a focus row's outline and border; a drawn row's text, border, background and outline)
+  and a mark drawn by `box-shadow` only; every screenshot is taken with animations disabled and the mouse outside the
+  component; "drawn" means that a screenshot of the element's box differs from a screenshot of the same box with the
+  element set to `visibility: hidden`; "differ" means that two screenshots of the same box differ; a focus row's box is
+  the control's box grown by 8 CSS px on each side, so a ring drawn outside the control is in the shot):
 
   | Item | Check |
   |---|---|
@@ -5317,15 +5646,18 @@ the "Cancel" and "Try again" buttons MUST stay visible.
   | the skip link | focused, and focused with `outline-style: none` and `box-shadow: none` set through the CSSOM, differ (unfocused it is hidden, A11Y-46) |
   | "Cancel" (`oncancel`, `status 'loading'` for 6 seconds, fake timers) and "Try again" (`onretry`, `status 'stopped'`) | each: focused and unfocused differ |
   | a row box | unchecked, checked and, for the header box, mixed differ pairwise |
-  | the mark of a sort with rank "2" | ascending and descending differ |
+  | the mark of a sort of one column, and the mark of a sort with rank "2" | each: ascending and descending differ |
   | a column separator | drawn |
   | the progress indicator, "Still loading" and "Cancel" (`oncancel`, `status 'loading'` for 6 seconds, fake timers) | each drawn |
   | "Try again" (`onretry`, `status 'stopped'`) | drawn |
 
 - Reason: users of high-contrast modes lose any state shown only by a background, a box-shadow or a custom colour
-  (PRD-A8). Stated limits (PRD section 4.3): Firefox's emulation only flips the media query, so its rendered proof is
-  the release's contrast-theme step (PRD-A5); WebKit has no rendered proof, a limit PRD-D3 states.
-- Layer: real browser (Chromium only, for the reason above).
+  (PRD-A8). Under the Windows theme Chrome and Edge also paint a focused field's or select's border in the theme's
+  Highlight colour, so it shows its focus there without its outline (MEASURED, the shots of Windows run 47569150313).
+  Stated limits (PRD section 4.3): Playwright's emulation does not paint forced colours in headed Chrome and Edge and
+  paints stand-in colours in Playwright's Firefox, so their rendered proof is the real theme; WebKit has no rendered
+  proof, a limit PRD-D3 states.
+- Layer: real browser (Chromium's emulation; Firefox, Chrome and Edge under the Windows contrast theme).
 - Traces: PRD-A8.
 
 **I18N-02** Under `dir="rtl"`, the component's reading order MUST be its document order and its layout MUST mirror.
@@ -5479,7 +5811,8 @@ button, in document order) MUST stand 0.375em of its own font size from the part
 MUST NOT make the header cell taller.
 - Examples (the test runs every row in each writing direction, `dir="rtl"` on the page's `html` element for the second,
   and at the page's font size and again with the header cell's `font-size` set to 24 px, where a gap is 9 px;
-  a part is a rendered element child of the header cell or its label's text, the closed filter dialog not one; the
+  a part is a rendered element child of the header cell or its label's text, the closed filter dialog and a column's
+  separator (COL-21) not one; the
   distance is the inline one between the border boxes of two neighbouring parts, 0.375 times the later part's computed
   `font-size`, within 0.5 px; "no taller": the header cell's height equals its height with every margin of every part
   of every header cell in its row set to 0, within 0.5 px; a part is the cell's child, so a wrapper around them fails
@@ -5488,12 +5821,24 @@ MUST NOT make the header cell taller.
   | Header cell | Parts, in order | Distances |
   |---|---|---|
   | a sortable column with a grip, sorted, with a filter | grip, sort button, sort mark, filter button | 3 gaps of 0.375em |
-  | a sortable column with a filter, no grip | sort button, filter button | 1 gap |
+  | a sortable column with a filter, no grip, not sorted | sort button, sort mark, filter button | 2 gaps |
   | a column not sortable, with a filter | label, filter button | 1 gap |
   | a column not sortable, no filter, no grip | label | none: the label starts at the cell's content edge |
   | a column with `align` `'end'`, not sortable, with a filter | label, filter button | 1 gap; the filter button ends at the cell's content end edge |
 
   In a column narrow enough to wrap its parts, a part that starts a line keeps the gap before it: a stated limit.
+
+  While columns are resizable (COL-21), the separator takes no gap, and it shortens the line it ends:
+
+  | Header cell, the table resizable | Result |
+  |---|---|
+  | each column's | the separator's computed `margin-inline-start` is `0px` |
+  | a column with `align` `'end'`, not sortable, with a filter, 200 px wide | the filter button ends 14 px before the cell's content end edge (within 0.5 px) |
+
+  The 14 px is the separator's 24 px box less the cell's end padding it lies over: a stated limit, so an end-aligned
+  header sits 14 px (a centred one 7 px) off its data in a resizable table, as DataTables' orderable headers sit off
+  theirs by the room their sort icons keep. The header's aligned edge is looked at again with the sort button's place
+  (#400).
 - Reason: a label flush against its sort mark or filter button reads as one word. Margins keep the parts in the cell's
   inline flow, so its height, its wrapping and its `align` (THEME-26) stay as they were: with the gap the header
   measured 41.7 px as without, where an inline-flex wrapper with `gap` made it 46 px and kept a narrow column from
@@ -5537,7 +5882,8 @@ line of RND-17 for the code below.
 - Traces: PRD-T8.
 
 **THEME-55** With several faults at once, the console line MUST name the faults of RND-05, SORT-15, FILT-32, COL-25,
-SEL-10 and CHILD-09 first, in that order, then `classInvalid` (THEME-31, THEME-56) and then `alignInvalid` (THEME-31).
+SEL-10 and CHILD-09 first, in that order, then `classInvalid` (THEME-31, THEME-56), `alignInvalid` (THEME-31) and
+`variantInvalid` (THEME-61).
 - Example: a column-chooser fault of COL-25, a selection fault of SEL-10 or a child-row fault of CHILD-09 given with a
   column `class` of 5: the console line names the COL-25, SEL-10 or CHILD-09 code, not `classInvalid`.
 - Reason: as THEME-31's order; split from it, since this group is built before COL-25, SEL-10 and CHILD-09. The last of
@@ -5563,9 +5909,10 @@ line of RND-17 for `classInvalid`, as THEME-31.
 
 ## 18. Tokens, contrast and variants (THEME, milestone 8)
 
-These statements add `density` (`'normal'`, the default, or `'compact'`) and the booleans `striped`, `hover`,
-`cellBorders` and `orderColumn`, each `false` by default (PRD-T5, T6, T13; DataTables' `compact`, `stripe`, `hover`,
-`cell-border` and `order-column`, FETCHED 2026-11-18 in the PRD), the example token set and the token-pair table
+These statements add `density` (`'normal'`, the default, or `'compact'`) and the booleans `striped` and `hover`, each
+`true` by default, and `cellBorders` and `orderColumn`, each `false` by default (PRD-T5, T6, T13; DataTables' `compact`,
+`stripe`, `hover`, `cell-border` and `order-column`, FETCHED 2026-11-18 in the PRD; `striped` and `hover` on as in its
+`display` class, PRD-T6 amended 2026-12-05), the example token set and the token-pair table
 (PRD-T4, A12). "The example token set" is the stylesheet of `--sdt-*` values the site ships and the documentation shows,
 in a light and a dark set. "The token-pair table" is a table in the documentation, beside the token table of THEME-02,
 with one row per pair: each side's role as THEME-33 names it ("body text", "the stripe") and its token, and the ratio
@@ -5577,10 +5924,10 @@ given by its own parameters, so a view may set one prop alone. In the examples t
 by Name and then Code where a row says so, with the columns Name, Code and Date and selection on: the site's full page
 (`spec/site.md` FULL-01 to FULL-06), whose list gives the rows, pages and sticky cell these examples name. A prop given
 as `undefined` or `null` counts as not given. Cell borders are not claimed under 1.4.11 (PRD section 4.3). The time and
-size budgets of the variants (PRD-T10 with P2, P3) are the performance group's. A later theming branch states when the
-hover surface is painted (`hover` off, and devices that cannot hover; PRD-T6), while THEME-41 states only its place in
-the paint order and THEME-33 its pairs; that branch also states the browser check of computed colours in each theme view
-(PRD-A12) and the no-token view's cell backgrounds (PRD section 4.3).
+size budgets of the variants (PRD-T10 with P2, P3) are the performance group's. THEME-63 states when the hover surface
+is painted, THEME-64 and THEME-41 its place in the paint order, and THEME-33 its pairs. "The surface" is the body rows'
+own background; "the page" is whatever lies behind the table (the application's background, `Canvas` unless it sets
+one).
 
 **THEME-33** The token-pair table MUST hold a row for each of these pairs, in the light and in the dark set.
 - Examples (the check reads the token-pair table and compares its pairs, by the role columns, with this list; a missing
@@ -5594,7 +5941,7 @@ the paint order and THEME-33 its pairs; that branch also states the browser chec
   | header text | the header surface | 4.5 |
   | the focus ring, a row box's border and its checked mark | the surface, the stripe, the hover surface, the selected surface, the sorted-column surface of rank 1, 2 and 3 or later | 3 |
   | a sort mark, a column separator, the focus ring, the header hover outline | the header surface | 3 |
-  | the progress indicator, the boundary of "Cancel" and of "Try again" | the surface | 3 |
+  | the progress indicator, the boundary of "Cancel" and of "Try again" | the page | 3 |
   | the filter dialog's text | the filter dialog's background | 4.5 |
   | the filter dialog's border | the filter dialog's background | 3 |
 
@@ -5607,19 +5954,22 @@ the paint order and THEME-33 its pairs; that branch also states the browser chec
 **THEME-41** Each body cell of a data row MUST show exactly one opaque surface: the first that applies of the selected
 surface, the hover surface, the sorted-column surface of its rank, the stripe and the surface.
 - Examples (the test runs every row in the light view with `striped`, `hover` and `orderColumn` on, sorted by Name; in a
-  desktop context without touch; r2 is on a striped place; the test first asserts that the values of the surface, the
+  desktop context without touch; r1 is on a striped place; the test first asserts that the values of the surface, the
   stripe, rank 1, hover, the selected surface, body text and selected text colours differ pairwise; each cell's computed
   background has alpha 1 and equals the named token's value):
 
   | Cell | Selected | Pointer over its row | Surface shown | Text colour |
   |---|---|---|---|---|
-  | r1, Code | no | no | the surface | body text |
-  | r2, Code | no | no | the stripe | body text |
-  | r2, Code | no | yes | the hover surface | body text |
-  | r2, Name | no | no | the sorted-column surface of rank 1 | body text |
-  | r2, Name | no | yes | the hover surface | body text |
-  | r2, Name | yes | yes | the selected surface | the selected text |
-  | r1, Code | yes | no | the selected surface | the selected text |
+  | r2, Code | no | no | the surface | body text |
+  | r1, Code | no | no | the stripe | body text |
+  | r1, Code | no | yes | the hover surface | body text |
+  | r1, Name | no | no | the sorted-column surface of rank 1 | body text |
+  | r1, Name | no | yes | the hover surface | body text |
+  | r1, Name | yes | yes | the selected surface | the selected text |
+  | r2, Code | yes | no | the selected surface | the selected text |
+
+  THEME-64 states the order of the hover surface, the stripe and the surface alone; this statement adds the selected
+  and the sorted-column surfaces (milestone 8).
 - Reason: DataTables paints the selected surface over hover, the sorted column and stripes (FETCHED 2026-11-19, the
   DataTables 2.3.2 stylesheet; the PRD's class names are those of 3.1.5), but as translucent tints that add up; one opaque token per cell lets the token pairs
   decide contrast (PRD-A12, DEP-48).
@@ -5681,30 +6031,95 @@ THEME-10's named set.
 - Layer: real browser (Chromium, Firefox, WebKit).
 - Traces: PRD-T5.
 
-**THEME-20** With `striped`, every second data row MUST have the stripe surface on each of its body cells, counted
-over data rows only, unless a surface of higher precedence applies (THEME-41).
+**THEME-20** With `striped`, the stripe MUST be counted over data rows only, also where a data row has a child row
+open, and a sticky cell of a striped row MUST show the stripe.
 - Examples (the test runs every row; the light view):
 
   | Body rows, in order | Cells with the stripe surface |
   |---|---|
-  | r1 to r4 | the cells of r2 and r4 |
-  | r1, r1's child row, r2, r3 | the cells of r2; the child row's cells keep the surface |
-  | the empty message (`rows []`) | none |
-  | r1 to r4, `striped` not given | none |
-  | page 2 of `pageSize` 3: r4, r5, r6 | the cells of r5 (the count starts on each page) |
+  | r1, r1's child row, r2, r3 | the cells of r1 and r3; the child row's cells keep the surface |
+  | r1 to r4, Name sticky | the cells of r1 and r3, their Name cell included |
 
-  A sticky cell of a striped row shows the stripe: stripe and hover are painted on each body cell (PRD-T6).
-- Reason: DataTables' `stripe`; a message row or a child row is not a data row, so it must not shift the pattern
-  (PRD-T6, STATE-03); the count starts on each page because the table holds one page. Which surface wins on a striped
-  cell is THEME-41's.
+  Not yet tested: the child rows (CHILD) and sticky cells (STK) arrive in later milestones; THEME-62 states and tests
+  the stripe without them. Stripe and hover are painted on each body cell (PRD-T6).
+- Reason: DataTables' `stripe`; a child row is not a data row, so it must not shift the pattern (PRD-T6). Which
+  surface wins on a striped cell is THEME-41's.
 - Layer: real browser (Chromium, Firefox, WebKit).
 - Traces: PRD-T6.
 
+**THEME-62** With `striped`, the first, third and every other odd data row MUST have the stripe surface on each of its
+body cells, counted from the first row of the page; a message row MUST keep the surface, also under the pointer; and
+every body cell's text MUST be `--sdt-text`'s value, or with no token `CanvasText`, whatever the page's own text
+colour.
+- Examples (the test runs every row; the message rows in the no-token view, the others in the light view; each cell's
+  computed background equals the value of `--sdt-surface` or `--sdt-stripe`, or with no token `Canvas` for the
+  surface; the test first asserts that the surface and the stripe differ):
+
+  | Body rows, in order | Cells with the stripe surface |
+  |---|---|
+  | r1 to r4 | the cells of r1 and r3; r2 and r4 show the surface |
+  | page 2 of `pageSize` 5: r6 to r10 | the cells of r6, r8 and r10 (the count starts on each page) |
+  | the empty message (`rows []`) | none: its cell shows the surface, also with the pointer over it |
+  | the stopped message (`status 'stopped'`) | none: its cell shows the surface, also with the pointer over it |
+  | r1 to r4, `striped` not given | the cells of r1 and r3 (the default) |
+  | r1 to r4, `striped false` | none |
+
+- Reason: DataTables' `stripe` and its `display` class, whose first data row is striped (FETCHED 2026-12-05, the
+  DataTables 3.1.5 stylesheet: `tbody tr:nth-child(odd)`); the table holds one page, so the count starts on each page;
+  a message row is not a data row (PRD-T6, STATE-03).
+- Layer: real browser (Chromium, Firefox, WebKit).
+- Traces: PRD-T6.
+
+**THEME-63** With `hover`, where the device can hover, each body cell of the data row under the pointer MUST show the
+hover surface; with `hover false`, or on a device that cannot hover, the row keeps the surface it shows without the
+pointer.
+- Examples (the test runs every row; the light view; "can hover" is the media feature `(hover: hover)`; the test first
+  asserts that the row matches `:hover`):
+
+  | Pointer over | `hover` | Device | Cells with the hover surface |
+  |---|---|---|---|
+  | r2 | not given (the default) | can hover | the cells of r2 only |
+  | r1 (striped) | not given | can hover | the cells of r1 only (hover over the stripe) |
+  | r2 | `false` | can hover | none: r2 shows the surface |
+  | r1 | `false` | can hover | none: r1 shows the stripe |
+  | r2 | not given | cannot hover (touch) | none: r2 shows the surface |
+  | r2's last cell, on the table page (three columns, no token) | not given | can hover | every cell of r2 |
+  | a header cell, on the table page | not given | can hover | none; the header cell keeps its background |
+
+- Reason: DataTables' `hover` (PRD-T6); a tap on a touch screen would otherwise leave the surface on the tapped row
+  (the hover rule of PAGE-42).
+- Layer: real browser (Chromium, Firefox, WebKit).
+- Traces: PRD-T6.
+
+**THEME-64** Each body cell of a data row MUST show exactly one opaque surface, the first that applies of the hover
+surface, the stripe and the surface, and each MUST be its token's value, or with no token its fallback.
+- Examples (the test runs every row, with `striped` and `hover` on, in a desktop context without touch; in each view it
+  first asserts that the three values differ pairwise; each cell's computed background has alpha 1):
+
+  | View | The surface, the stripe, the hover surface |
+  |---|---|
+  | the light view | `--sdt-surface`, `--sdt-stripe` and `--sdt-hover` of the light set |
+  | the dark view | the same tokens of the dark set |
+  | the no-token view, light `color-scheme` | `Canvas`, and `CanvasText` mixed into `Canvas` at 4% and at 8% |
+  | the no-token view, dark `color-scheme` | the same expressions, which then compute to dark values |
+
+  The text of a data row's cells is `--sdt-text`'s value, or with no token `CanvasText`; in the no-token view, under
+  either `color-scheme`, and on a page that sets a dark background and light text of its own without `color-scheme`,
+  the cells' text has a contrast of at least 4.5 on each of the three surfaces. The table, its region and caption and
+  the controls get no background or text colour from these rules.
+- Reason: one opaque token per cell lets the token pairs decide contrast (PRD-A12, DEP-48), and with no token the
+  system-colour mixes follow the page's `color-scheme` and the user's forced colours (PRD-T1); a surface set without
+  its text colour can leave dark text on a dark surface (WCAG F24).
+- Layer: real browser (Chromium, Firefox, WebKit).
+- Traces: PRD-T6, PRD-T1, PRD-A12.
+
 **THEME-36** With `cellBorders`, every body and header cell MUST have a border of at least 1 CSS px on each side it
 shares with another cell.
-- Example: the light view, the cells of r1 to r3 in Name, Code and Date and the header cells above them: each edge
-  between two of them has a computed border width of at least 1 px and a border colour with alpha above 0; without
-  `cellBorders`, the inner edges between columns have none (the column separators of the header are not borders).
+- Example: the table page with its three columns and no token, the cells of r1 to r3 and the header cells above them:
+  each edge two of them share has, on one of its two sides, a computed border width of at least 1 px and a border
+  colour with alpha above 0 (17 edges: 8 between columns, 9 between rows); without `cellBorders`, the 8 edges between
+  columns have none. The edges between rows are the row divider and the header's rule (THEME-59), which the borders
+  meet.
 - Reason: DataTables' `cell-border` (PRD-T6).
 - Layer: real browser (Chromium, Firefox, WebKit).
 - Traces: PRD-T6.
@@ -5811,7 +6226,7 @@ pointer.
 - Example: A11Y-11's rows, in the compact view with the light set: each passes.
 - Reason: stripes, hover and the sorted-column surface may vanish under forced colours; states keep their own marks
   (PRD-A8, PRD-T6).
-- Layer: real browser (Chromium only, as A11Y-11).
+- Layer: real browser (Chromium's emulation, as A11Y-11's).
 - Traces: PRD-A8, PRD-T10.
 
 **THEME-46** The package's stylesheet MUST NOT define a `--sdt-*` custom property.
@@ -5837,16 +6252,38 @@ for the code below.
   | Invalid input | Code | Console text (development) |
   |---|---|---|
   | `density` is given and is not `'normal'` or `'compact'` (`'dense'`, 5) | `densityInvalid` | "The density is not valid." |
-  | `striped`, `hover`, `cellBorders` or `orderColumn` is given and is not `true` or `false` (`'yes'`, 1) | `variantInvalid` | "A table variant setting is not valid." |
-  | `density 'dense'` and `striped 'yes'` | `densityInvalid` | "The density is not valid." |
+  | `cellBorders` or `orderColumn` is given and is not `true` or `false` (`'yes'`, 1) | `variantInvalid` | "A table variant setting is not valid." |
+  | `density 'dense'` and `cellBorders 'yes'` | `densityInvalid` | "The density is not valid." |
   | a column's `align 'left'` and `density 'dense'` | `alignInvalid` | "A column alignment is not valid." |
 
   With several faults at once, the console line names the faults of RND-05, SORT-15, FILT-32, COL-25, SEL-10, CHILD-09,
   THEME-31 and THEME-56 first, in THEME-55's order, then the first two rows of this table in their order.
-  `density null` with `striped null` renders no alert, the normal density and no stripe (as not given).
+  `density null` with `cellBorders null` renders no alert, the normal density and no cell borders (as not given).
+  THEME-61 states the same fault for `striped` and `hover`. The rows of `cellBorders` alone are tested now, with
+  `0` beside `'yes'` and 1; those with `density` or `orderColumn` come with those props.
 - Reason: a variant the application meant to set and the table silently dropped changes what users see (PRD-B16).
 - Layer: component.
 - Traces: PRD-B16, PRD-T5, PRD-T6, PRD-T13.
+
+**THEME-61** For a `striped` or `hover` that is given and is not `true` or `false`, the table MUST render the alert of
+RND-05 and write the console line of RND-17 for `variantInvalid`; given as `undefined` or `null`, each MUST take its
+default, `true`.
+- Examples (as RND-05; the test runs every row: for an alert, one element with `role="alert"` holding
+  `invalidInput`'s text, no `table` element, and the console line of the row):
+
+  | Input | The table shows | Console text (development) |
+  |---|---|---|
+  | `striped 'yes'`, `striped 1`, `hover 'yes'`, `hover 1`, `hover 0` or `hover ''` | the alert | "SvelteDT: variantInvalid: A table variant setting is not valid." |
+  | `striped` and `hover` each `undefined` or `null` | the table, striped and with the hover surface (the classes `sdt-striped` and `sdt-hover` on the table) | none |
+  | `striped false` and `hover false` | the table, neither class | none |
+  | a column's `align 'left'` and `striped 'yes'` | the alert | "SvelteDT: alignInvalid: A column alignment is not valid." |
+
+  The fault comes after THEME-31's and THEME-56's (THEME-55), and before the other faults of THEME-38. Like those it
+  keeps "Reset table" (FILT-30): the columns have passed RND-05's checks.
+- Reason: a variant the application meant to set and the table silently dropped changes what users see (PRD-B16); a
+  Svelte prop default applies to `undefined` only, and section 18 counts `null` as not given.
+- Layer: component.
+- Traces: PRD-B16, PRD-T6.
 
 ## Trace
 
@@ -5962,7 +6399,8 @@ for the code below.
 | SORT-11 | PRD-A3 |
 | A11Y-03 | PRD-A2 |
 | SORT-09 | PRD-B5, PRD-A1 |
-| SORT-13 | PRD-B5, PRD-A1 |
+| SORT-13 | PRD-B5, PRD-A1, PRD-T17 |
+| SORT-29 | PRD-T17, PRD-B5, PRD-A1, PRD-A8 |
 | SORT-05 | PRD-B5 |
 | SORT-06 | PRD-B5, PRD-A2 |
 | SORT-14 | PRD-B1 |
@@ -6015,6 +6453,7 @@ for the code below.
 | PAGE-39 | PRD-B26, PRD-A4 |
 | PAGE-40 | PRD-B26, PRD-A3 |
 | PAGE-41 | PRD-B9, PRD-S4 |
+| PAGE-43 | PRD-B9, PRD-S4 |
 | ID-01 | PRD-B18 |
 | ID-02 | PRD-B18 |
 | ID-03 | PRD-B18, PRD-K4 |
@@ -6085,6 +6524,7 @@ for the code below.
 | COL-26 | PRD-B10, PRD-A1 |
 | COL-27 | PRD-B10, PRD-A1 |
 | COL-28 | PRD-B19, PRD-B10 |
+| COL-40 | PRD-B10, PRD-T17, PRD-A1 |
 | COL-02 | PRD-B10 |
 | COL-05 | PRD-B10, PRD-B2 |
 | COL-06 | PRD-B10, PRD-B2 |
@@ -6108,7 +6548,7 @@ for the code below.
 | COL-12 | PRD-A4, PRD-B11 |
 | COL-30 | PRD-I1, PRD-I2, PRD-B11 |
 | COL-38 | PRD-B8, PRD-B11 |
-| COL-13 | PRD-B11, PRD-A1 |
+| COL-13 | PRD-B11, PRD-A1, PRD-T17 |
 | COL-14 | PRD-B11, PRD-B2 |
 | COL-20 | PRD-B11 |
 | COL-15 | PRD-B11 |
@@ -6198,6 +6638,9 @@ for the code below.
 | THEME-41 | PRD-T6, PRD-T13, PRD-A12 |
 | THEME-19 | PRD-T5 |
 | THEME-20 | PRD-T6 |
+| THEME-62 | PRD-T6 |
+| THEME-63 | PRD-T6 |
+| THEME-64 | PRD-T6, PRD-T1, PRD-A12 |
 | THEME-36 | PRD-T6 |
 | THEME-25 | PRD-T13 |
 | THEME-21 | PRD-T9 |
@@ -6212,8 +6655,9 @@ for the code below.
 | THEME-49 | PRD-K3 |
 | THEME-50 | PRD-T11, PRD-K3 |
 | THEME-51 | PRD-T11 |
-| THEME-52 | PRD-T11 |
+| THEME-52 | PRD-T11, PRD-T17 |
 | THEME-38 | PRD-B16, PRD-T5, PRD-T6, PRD-T13 |
+| THEME-61 | PRD-B16, PRD-T6 |
 | A11Y-46 | PRD-A9, PRD-A10 |
 | A11Y-37 | PRD-A3 |
 | A11Y-38 | PRD-A3 |
@@ -6239,10 +6683,10 @@ state in their own statements.
 | PRD-B2 | STATE-05, SORT-01, SORT-03, SORT-12, PAGE-01, PAGE-12, PAGE-13, PAGE-14, PAGE-21, PAGE-22, STATE-18, STATE-19, STATE-29, FILT-37, FILT-35, FILT-09, FILT-25, FILT-26, FILT-44, FILT-18, FILT-17, FILT-61, FILT-62, COL-01, COL-05, COL-06, COL-04, COL-09, COL-08, COL-14, COL-22, COL-35, COL-37, SEL-03, SEL-07, SEL-05, CHILD-03, CHILD-04 | in part: the filter, column and selection groups add their one-callback and props-only statements and the rest of the internal-state list |
 | PRD-B3 | RND-02, RND-08, RND-05, RND-07, RND-11, RND-12, SORT-10, SORT-15, STATE-17, STATE-23, FILT-29, FILT-30 | in full |
 | PRD-B4 | SORT-10, SORT-01, SORT-02, SORT-03, SORT-04, SORT-12, SORT-15, SORT-26, SORT-27 | in full |
-| PRD-B5 | SORT-09, SORT-13, SORT-05, SORT-06, SORT-07, SORT-08, A11Y-35, SORT-28 | in full |
+| PRD-B5 | SORT-09, SORT-13, SORT-29, SORT-05, SORT-06, SORT-07, SORT-08, A11Y-35, SORT-28 | in full |
 | PRD-B6 | FILT-01, FILT-27, FILT-28, FILT-13, FILT-14, FILT-03, FILT-15, FILT-16, FILT-05, FILT-29, FILT-37, FILT-02, FILT-34, FILT-69, FILT-11, FILT-12, FILT-06, FILT-19, FILT-07, FILT-20, FILT-21, FILT-63, FILT-35, FILT-36, FILT-32, FILT-41, FILT-42, FILT-43, FILT-44, FILT-48, FILT-49, FILT-57, FILT-58, FILT-59, FILT-60 | in full |
 | PRD-B7 | FILT-17, FILT-04, FILT-29, FILT-02, FILT-11, FILT-12, FILT-06, FILT-19, FILT-07, FILT-20, FILT-21, FILT-63, FILT-36, FILT-22, FILT-32, FILT-52, FILT-53, FILT-47, FILT-18, FILT-61, FILT-62 | in full for the columns so far |
-| PRD-B10 | COL-01, COL-24, COL-02, COL-05, COL-06, COL-03, COL-04, SORT-07, SORT-26, FILT-23, FILT-51, COL-25, COL-29, COL-26, COL-27, COL-28, SORT-27 | in full |
+| PRD-B10 | COL-01, COL-24, COL-02, COL-05, COL-06, COL-03, COL-04, SORT-07, SORT-26, FILT-23, FILT-51, COL-25, COL-29, COL-26, COL-27, COL-28, COL-40, SORT-27 | in full |
 | PRD-B11 | COL-09, COL-08, COL-10, COL-11, COL-12, COL-30, COL-38, COL-25, COL-13, COL-14, COL-15, COL-16, COL-17, COL-18, COL-19, COL-39, COL-20, SEL-09, STK-07, CHILD-08 | in full |
 | PRD-B12 | COL-21, COL-22, COL-31, COL-32, COL-33, COL-34, COL-35, COL-36, COL-25, COL-37, SEL-12, CHILD-12 | in full |
 | PRD-A6 | COL-33, A11Y-39, THEME-22 | in full |
@@ -6258,7 +6702,7 @@ state in their own statements.
 | PRD-B9 | PAGE-41, and PAGE-01 to PAGE-27 except PAGE-19 and PAGE-20 | in full |
 | PRD-B26 | PAGE-37, PAGE-38, PAGE-39, PAGE-40, PAGE-16, PAGE-19, I18N-01 | in full |
 | PRD-B15 | STATE-01, STATE-02, STATE-03, STATE-04, STATE-06, STATE-07, STATE-08, A11Y-15, RND-13, A11Y-05, STATE-20, STATE-21, A11Y-21, STATE-28 | in full |
-| PRD-B16 | RND-05, RND-09, RND-10, RND-13, RND-14, RND-17, STATE-08, EXP-02, EXP-04, SORT-15, SORT-16, STATE-22, STATE-24, FILT-32, FILT-39, COL-25, SEL-10, CHILD-09, THEME-31, THEME-55, THEME-56, THEME-38, STK-11 | in full for the props so far; later groups state the faults of their own props in their own statements |
+| PRD-B16 | RND-05, RND-09, RND-10, RND-13, RND-14, RND-17, STATE-08, EXP-02, EXP-04, SORT-15, SORT-16, STATE-22, STATE-24, FILT-32, FILT-39, COL-25, SEL-10, CHILD-09, THEME-31, THEME-55, THEME-56, THEME-38, THEME-61, STK-11 | in full for the props so far; later groups state the faults of their own props in their own statements |
 | PRD-B17 | EXP-02, EXP-01, EXP-03 | in full |
 | PRD-B31 | EXP-04, EXP-06, EXP-05 | in full |
 | PRD-B18 | ID-01, ID-02, ID-03, CHILD-11 | in part: each later group that adds an id reference states its instances in its own statement |
@@ -6266,11 +6710,11 @@ state in their own statements.
 | PRD-B22 | STATE-09, STATE-10, STATE-11, STATE-12, STATE-13, STATE-14, STATE-15, STATE-29, STATE-16, STATE-26, FOOT-05, A11Y-25, A11Y-20, A11Y-32 | in part: not under the sticky header arrives with the later sticky branch; colours from tokens: THEME-01, which reaches every colour of the stylesheet; hydration of a server-rendered loading or busy table: CON-17 of `spec/package.md` |
 | PRD-B23 | STATE-11, STATE-15, STATE-16, STATE-17, STATE-18, STATE-19, STATE-26, A11Y-25, A11Y-27, A11Y-28, A11Y-31 | in full |
 | PRD-B24 | STATE-18, STATE-19, STATE-20, STATE-21, STATE-22, STATE-23, STATE-24, STATE-25, STATE-26, STATE-28, A11Y-21, A11Y-23, A11Y-25, A11Y-26, A11Y-29, A11Y-30, A11Y-32 | in full |
-| PRD-A1 | A11Y-06, A11Y-07, A11Y-16, A11Y-18, THEME-03, THEME-06, SORT-09, SORT-13, SORT-18, SORT-19, SORT-20, SORT-21, SORT-22, PAGE-09, PAGE-11, PAGE-04, PAGE-24, PAGE-28, PAGE-29, PAGE-30, PAGE-34, PAGE-35, A11Y-25, THEME-15, FILT-13, FILT-15, FILT-02, FILT-34, FILT-69, FILT-11, FILT-12, FILT-07, FILT-20, FILT-21, FILT-63, FILT-08, FILT-48, COL-26, COL-27, COL-08, COL-10, COL-13, COL-21, COL-32, SEL-01, SEL-06, CHILD-01, A11Y-43, A11Y-44, A11Y-39, A11Y-40, A11Y-41, A11Y-42, A11Y-45, A11Y-49, I18N-02, THEME-43, THEME-44, STK-08, FILT-56, FILT-64 | in part: "with none" (no tokens) is THEME-03, THEME-06, SORT-21, SORT-22, PAGE-34 and PAGE-35; "with the example tokens" is THEME-17 and THEME-33, the browser check a later theming branch's; target size is A11Y-39; the remaining criteria of PRD section 4.3 arrive with the controls they concern |
+| PRD-A1 | A11Y-06, A11Y-07, A11Y-16, A11Y-18, THEME-03, THEME-06, SORT-09, SORT-13, SORT-29, SORT-18, SORT-19, SORT-20, SORT-21, SORT-22, PAGE-09, PAGE-11, PAGE-04, PAGE-24, PAGE-28, PAGE-29, PAGE-30, PAGE-34, PAGE-35, A11Y-25, THEME-15, FILT-13, FILT-15, FILT-02, FILT-34, FILT-69, FILT-11, FILT-12, FILT-07, FILT-20, FILT-21, FILT-63, FILT-08, FILT-48, COL-26, COL-27, COL-40, COL-08, COL-10, COL-13, COL-21, COL-32, SEL-01, SEL-06, CHILD-01, A11Y-43, A11Y-44, A11Y-39, A11Y-40, A11Y-41, A11Y-42, A11Y-45, A11Y-49, I18N-02, THEME-43, THEME-44, STK-08, FILT-56, FILT-64 | in part: "with none" (no tokens) is THEME-03, THEME-06, SORT-21, SORT-22, PAGE-34 and PAGE-35; "with the example tokens" is THEME-17 and THEME-33, the browser check a later theming branch's; target size is A11Y-39; the remaining criteria of PRD section 4.3 arrive with the controls they concern |
 | PRD-A2 | A11Y-01, A11Y-13, A11Y-09, A11Y-12, A11Y-08, A11Y-02, A11Y-04, A11Y-03, SORT-06, SORT-08, A11Y-35, STK-09, SORT-28, FILT-56 | in full |
 | PRD-A3 | A11Y-12, A11Y-08, A11Y-10, FOOT-03, RND-14, SORT-11, PAGE-10, PAGE-05, PAGE-21, PAGE-06, PAGE-23, A11Y-17, A11Y-19, PAGE-33, STATE-25, A11Y-23, A11Y-24, A11Y-27, A11Y-28, A11Y-29, A11Y-30, A11Y-31, FILT-24, FILT-31, EXP-04, FILT-45, FILT-50, COL-29, COL-11, PAGE-40, CHILD-07, CHILD-13, CHILD-16, A11Y-37, A11Y-38, A11Y-48, I18N-03 | in part: focus and no-scroll after the intents of later groups, and the place of the sort buttons and "Reset table" in the Tab order, arrive as the later groups' own statements |
 | PRD-A4 | A11Y-05, A11Y-14, A11Y-15, A11Y-22, A11Y-20, A11Y-26, COL-12, COL-18, PAGE-39, CHILD-15 | in full |
-| PRD-A8 | A11Y-11, THEME-45, COL-39 | in part: the contrast-theme step of the release (PRD-A5) is the rendered proof in Firefox; WebKit's limit is stated in PRD-D3 |
+| PRD-A8 | A11Y-11, THEME-45, COL-39, SORT-29 | in part: the Windows contrast-theme run holds A11Y-11's rows that the site's pages serve today (focus on the sort, pager, filter, local-data, slow-load and wide-table pages, the one-column and the rank-2 sort marks, the progress indicator, "Still loading", "Cancel" and "Try again"); the row boxes, the separators, the skip link and the full page come with their controls (#494); WebKit's limit is stated in PRD-D3 |
 | PRD-A10 | A11Y-16, SORT-18, PAGE-28, A11Y-46 | in part: the skip-link and dialog groups state their own controls in their own statements |
 | PRD-I1 | RND-06, SORT-17, PAGE-19, I18N-01, STATE-26, FILT-33, FILT-55, FILT-47, COL-23, COL-30, COL-36, PAGE-37, PAGE-38, SEL-11, CHILD-10, A11Y-47 | in part: later groups state their own words in their own statements |
 | PRD-A9 | A11Y-36, A11Y-46, A11Y-48 | in full |
@@ -6283,15 +6727,16 @@ state in their own statements.
 | PRD-K4 | ID-03 | in part: the release and site specs prove it on the packed package and in three engines |
 | PRD-T4 | THEME-33, THEME-17, THEME-34, THEME-47 | in full |
 | PRD-D9 | THEME-11, THEME-47 | in part: the overrides (THEME-11) and the place and form of the token table and the token-pair table; the consumer project's hook tests are CON-41, CON-45 and CON-46 of `spec/package.md`; the rest of the guide comes with the docs |
-| PRD-A12 | THEME-33, THEME-17, THEME-41 | in part: the browser check of computed colours in each theme view comes with a later theming branch |
+| PRD-A12 | THEME-33, THEME-17, THEME-41, THEME-64 | in part: the browser check of computed colours in each theme view is THEME-64's for the surface, the stripe and the hover surface; the other surfaces come with a later theming branch |
 | PRD-T10 | THEME-22, THEME-42, THEME-43, THEME-44, THEME-45 | in part: the P2 and P3 budgets of the variants are the performance group's |
 | PRD-T13 | THEME-25, THEME-38, THEME-41 | in part: the no-token view's sorted cells come with a later theming branch |
-| PRD-T1 | THEME-01, THEME-02, THEME-46 | in part: the built-package half of each scan runs once the package is built (PRD-K2) |
+| PRD-T1 | THEME-01, THEME-02, THEME-46, THEME-64 | in part: the built-package half of each scan runs once the package is built (PRD-K2) |
 | PRD-T2 | THEME-03, THEME-06, SORT-21, SORT-22, PAGE-34, PAGE-35, THEME-15 | in part: the later sticky branch states "the header is opaque over rows" |
-| PRD-T3 | THEME-04, FOOT-04 | in part: the export path is PKG-05 and the consumer's layered import CON-10, both of `spec/package.md`; the documented import lines arrive with PRD-D1; the built-package half runs once the package is built (PRD-K2) |
+| PRD-T3 | THEME-04, FOOT-04 | in part: the export path is PKG-01 and the consumer's layered import CON-10, both of `spec/package.md`; the documented import lines arrive with PRD-D1; the built-package half runs once the package is built (PRD-K2) |
 | PRD-T15 | THEME-04, THEME-08, FOOT-04 | in part: the built-package half runs once the package is built (PRD-K2); the hook props' own classes are stated with PRD-T7, PRD-T8 and PRD-T14 |
 | PRD-T11 | THEME-10, THEME-11, THEME-50, THEME-51, THEME-52, SORT-25, PAGE-36, THEME-16 | in part: the Tailwind 4 host is CON-12 and CON-13 of `spec/package.md`, and the Bootstrap 5.3 host in a SvelteKit app CON-40 and CON-41, which measure the table only; the sort marks, the dialogs (the chooser, the grips and the separators: THEME-16) and the progress indicator add their own statements as THEME-10 for them; the owner's checkpoint at the end of the walking-skeleton milestone is the plan's |
 | PRD-T16 | THEME-12 | in full |
+| PRD-T6 | THEME-62, THEME-63, THEME-64, THEME-61, THEME-20, THEME-41, THEME-36, THEME-38 | in part: the stripe with child rows and on sticky cells (THEME-20) comes with those features |
 | PRD-E1 | THEME-57 | in part: the stylesheet's static check; the JavaScript floor is eslint-plugin-compat's (docs/decisions/001-quality-tooling.md), and the browser runs are CI's jobs, neither stated here |
 | PRD-T7 | THEME-23, THEME-31 | in full |
 | PRD-T8 | THEME-24, THEME-28, THEME-29, THEME-53, THEME-54, THEME-56 | in full |
