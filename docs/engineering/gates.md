@@ -6,8 +6,10 @@ The method states each rule; this file says how each check works. Sections G3, G
 others keep their numbers. Facts marked *(fetched)* were read from the named page on 2026-11-17.
 
 **What runs.** `pnpm gate` = `pnpm run static` (Prettier, ESLint, tsc over `scripts/`, svelte-check, jscpd, and the
-gate's own `node:test` files) followed by `node scripts/check-repo.ts all`, whose steps are `dependencies`, `supply`,
-`site`, `inline`, `stylesheet`, `classes`, `package`, `consumer`, `test`, `trace`, `diff-coverage` and `browser`, in
+gate's own `node:test` files, among them the document checks DOC-01 to DOC-06 and REF-01 to REF-04; their
+`scripts/no-skip.ts` reporter makes a skipped or todo test a finding, since node exits 0 on one) followed by
+`node scripts/check-repo.ts all`, whose steps are `dependencies`, `supply`, `site`, `inline`, `stylesheet`,
+`classes`, `package`, `consumer`, `test`, `trace`, `diff-coverage` and `browser`, in
 that order, stopping at the first that does not pass. `node scripts/check-repo.ts <step>...` runs the named steps; four
 steps run only when named, in CI: `chromium`, `firefox` and `webkit` (the browser specs in one engine each, a job each,
 `webkit` also on macOS) and `branded` (in Google Chrome), since `browser` already runs the three engines on a
