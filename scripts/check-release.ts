@@ -6,7 +6,7 @@
 // passes. Three things are read whole: the publish step, line for line and comments included, because it alone holds
 // the OIDC token; every other step's `run:` and text inputs and every manifest script, where a package manager named
 // with a registry command on one line is a finding (a mention is enough, a comment included; the match is by word, so
-// a pnpm script named `lint:token` is a finding too, and is renamed); and every file under `.github/` for an npm token.
+// a pnpm script named `lint:token` is a finding too, and is renamed); and every workflow and action for an npm token.
 // Every rule needs a canary row that makes it fire, and every row its stated result, planted in a copy of the real
 // files; otherwise the scan could not check.
 // Stated limits: what the shell around the command words does (the guards, the draft flag, the tag's commit, the
@@ -86,7 +86,7 @@ interface View {
   runs: Run[];
   /** Each workflow's jobs: its file, `<file base> <job id>` and the job. */
   jobs: [string, string, Map_][];
-  /** Every file under `.github/`, as text. */
+  /** Every workflow and action read, as text. */
   texts: [string, string][];
 }
 /** The lines of a run, `\` continuations joined, comments kept (a mention in a comment counts). */
@@ -338,20 +338,29 @@ const RULES: Rule[] = [
   [
     "REL-05",
     RELEASE,
-    "the publish job runs no repository code: only its own keys, no workflow-wide env or defaults, the actions download-artifact and setup-node with the build job's tarball and Node, then one publish step as reviewed (its env and its lines, which pass --tag for a prerelease)",
+    "the publish job runs no repository code: only its own keys, no workflow-wide env or defaults, the actions download-artifact and setup-node with the build job's tarball and Node, then one publish step as reviewed (its keys, its env and its lines, which pass --tag for a prerelease)",
     (v) => {
       const job = relJob(v, "publish");
       const s = steps(job);
+      // a step holds no key but these: an action's own `env`, `shell` or `if` would run or skip code beside the token
+      const only = (x: Map_, allowed: string): boolean =>
+        Object.keys(x).every((k) => allowed.split(" ").includes(k));
       const action = (x: Map_): boolean => {
         const w = m(x.with);
-        return /^actions\/download-artifact@[0-9a-f]{40}$/.test(usesOf(x))
-          ? keys(w) === "name path" &&
+        const download = /^actions\/download-artifact@[0-9a-f]{40}$/.test(
+          usesOf(x),
+        );
+        return (
+          only(x, "id name uses with") &&
+          (download
+            ? keys(w) === "name path" &&
               w.name === "tarball" &&
               w.path === "tarball"
-          : /^actions\/setup-node@[0-9a-f]{40}$/.test(usesOf(x)) &&
+            : /^actions\/setup-node@[0-9a-f]{40}$/.test(usesOf(x)) &&
               keys(w) === "node-version package-manager-cache" &&
               w["node-version"] === "${{ needs.build.outputs.node }}" &&
-              w["package-manager-cache"] === false;
+              w["package-manager-cache"] === false)
+        );
       };
       return (
         keys(job) ===
@@ -362,19 +371,14 @@ const RULES: Rule[] = [
         s.every((x) =>
           "uses" in x
             ? action(x)
-            : asWritten(x) === PUBLISH_LINES &&
+            : only(x, "env id name run") &&
+              asWritten(x) === PUBLISH_LINES &&
               keys(x.env) === "TARBALL VERSION" &&
               m(x.env).VERSION === "${{ needs.build.outputs.version }}" &&
               m(x.env).TARBALL === "${{ needs.build.outputs.tarball }}",
         )
       );
     },
-  ],
-  [
-    "REL-05",
-    RELEASE,
-    "the publish job's steps always run",
-    (v) => steps(relJob(v, "publish")).every(plain),
   ],
   [
     "REL-05",
@@ -696,6 +700,16 @@ const REL03: Table = [
     },
   ],
   [
+    "the release run started by gh api instead of gh workflow run",
+    true,
+    T,
+    edit(
+      "tag",
+      'gh workflow run release.yml --ref "$tag"',
+      'gh api -X POST "repos/$GH_REPO/actions/workflows/release.yml/dispatches" -f ref="$tag"',
+    ),
+  ],
+  [
     "the tag step's SHA from an input",
     true,
     T,
@@ -762,11 +776,56 @@ const REL05: Table = [
     }),
   ],
   [
+    "an env on the publish job's download step",
+    true,
+    R,
+    (d) => {
+      const s = steps(jobIn(d, "publish")).find((x) =>
+        usesOf(x).startsWith("actions/download-artifact@"),
+      );
+      if (s) s.env = { NODE_OPTIONS: "--require ./x.js" };
+    },
+  ],
+  [
+    "a working-directory on the publish step",
+    true,
+    R,
+    onStep("publish", runs("npm publish"), "working-directory", "x"),
+  ],
+  [
     "an env on the publish job",
     true,
     R,
     (d) =>
       void (jobIn(d, "publish").env = { NODE_OPTIONS: "--require ./x.js" }),
+  ],
+  [
+    "an env in release.yml",
+    true,
+    R,
+    (d) => void (d.env = { NODE_OPTIONS: "--require ./x.js" }),
+  ],
+  [
+    "the publish job's setup-node with a package-manager cache",
+    true,
+    R,
+    (d) =>
+      void (m(
+        steps(jobIn(d, "publish")).find((s) =>
+          usesOf(s).startsWith("actions/setup-node@"),
+        )?.with,
+      )["package-manager-cache"] = true),
+  ],
+  [
+    "the publish job downloads into another path",
+    true,
+    R,
+    (d) =>
+      void (m(
+        steps(jobIn(d, "publish")).find((s) =>
+          usesOf(s).startsWith("actions/download-artifact@"),
+        )?.with,
+      ).path = "."),
   ],
   [
     "defaults in release.yml",

@@ -576,16 +576,16 @@ download the artifact the build job uploaded.
 - Layer: static check of the workflow's keys; the build job's shell is not read.
 - Traces: PRD-S7.
 
-**REL-05** The publish job MUST run in the `npm` environment on a GitHub-hosted runner, with no key but its
-environment, needs, permissions, runner, steps and timeout, and no workflow-wide `env` or `defaults`, on the Node of
-`.node-version` (22.14.0 or later); it MUST run only the actions `download-artifact` (the build job's tarball) and
-`setup-node` (the build job's Node), with no other inputs, and one publish step as reviewed, line for line, which
-stops unless npm is 11.5.1 or later and runs one `npm publish ./<tarball>`, with `--tag <identifier>` for every
-prerelease. Any other line of a workflow's or an action's step (its `run:` or a text input) or of the package
-manifest's scripts MUST NOT name, as a word in any case, a package manager (`pnpm`, `pn`, `pnpx`, `pnx`, `npm`, `npx`,
-`yarn`, `yarnpkg`, `corepack`, `bun`) together with a registry command (`publish`, `unpublish`, `dist-tag`,
-`dist-tags`, `deprecate`, `undeprecate`, `owner`, `author`, `access`, `team`, `org`, `star`, `unstar`, `token`,
-`adduser`, `add-user`, `login`, `logout`, `hook`, `trust`).
+**REL-05** The publish job MUST run in the `npm` environment on a GitHub-hosted runner, with no key but its environment,
+needs, permissions, runner, steps and timeout, and no workflow-wide `env` or `defaults`, on the Node of `.node-version`
+(22.14.0 or later); it MUST run only the actions `download-artifact` (the build job's tarball) and `setup-node` (the
+build job's Node), with no other inputs and no step key but `id`, `name`, `uses` and `with`, and one publish step as
+reviewed, line for line, with no key but `id`, `name`, `env` and `run`, which stops unless npm is 11.5.1 or later and
+runs one `npm publish ./<tarball>`, with `--tag <identifier>` for every prerelease. Any other line of a workflow's or an
+action's step (its `run:` or a text input) or of the package manifest's scripts MUST NOT name, as a word in any case, a
+package manager (`pnpm`, `pn`, `pnpx`, `pnx`, `npm`, `npx`, `yarn`, `yarnpkg`, `corepack`, `bun`) together with a
+registry command (`publish`, `unpublish`, `dist-tag`, `dist-tags`, `deprecate`, `undeprecate`, `owner`, `author`,
+`access`, `team`, `org`, `star`, `unstar`, `token`, `adduser`, `add-user`, `login`, `logout`, `hook`, `trust`).
 - Examples: `0.1.0-rehearsal.0` publishes with `--tag rehearsal`; `0.1.1` without `--tag`, which sets `latest`. A
   `pnpm publish` in a manifest script, or `npm dist-tag` in the finish job, is a finding, also in a comment.
 - Reason: npm's trusted publishing conditions (PRD-S7 step 2); a prerelease must never move `latest`; the environment

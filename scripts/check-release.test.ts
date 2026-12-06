@@ -107,6 +107,8 @@ function withSummaryStep(...edits: [from: string, to: string][]): Files {
   return files.set(CI, ci);
 }
 
+const FIRST_ENV = "          GH_TOKEN: ${{ github.token }}\n";
+
 /** Each violation: the statement, the file the finding names, and the one change that plants it. */
 const VIOLATIONS: [name: string, id: string, file: string, edits: Edit[]][] = [
   [
@@ -162,6 +164,24 @@ const VIOLATIONS: [name: string, id: string, file: string, edits: Edit[]][] = [
     "REL-05",
     NODE,
     [[NODE, "26.13.1", "20.11.0"]],
+  ],
+  [
+    "NPM_TOKEN in a workflow",
+    "REL-06",
+    TAG,
+    [[TAG, FIRST_ENV, `          NPM_TOKEN: x\n${FIRST_ENV}`]],
+  ],
+  [
+    "a comment of the publish step reworded (the step is compared line for line, comments included)",
+    "REL-05",
+    RELEASE,
+    [
+      [
+        RELEASE,
+        "# Trusted publishing needs npm 11.5.1 or later",
+        "# Trusted publishing (OIDC) needs npm 11.5.1 or later",
+      ],
+    ],
   ],
   [
     "the tarball's upload left only in a comment (a command word in a comment does not count)",
