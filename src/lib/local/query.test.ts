@@ -133,7 +133,7 @@ describe("LOCAL-04", () => {
       {
         sort: [
           { id: "id", direction: "asc" },
-          { id: "id", direction: "up" },
+          { id: "name", direction: "up" },
         ],
         limit: 10,
       },
@@ -144,7 +144,22 @@ describe("LOCAL-04", () => {
   it.each(rows)("refuses %s, naming %s", (_row, q, named) => {
     const run = createLocalQuery<Row>(options());
     const error = refusal(() => run(bad<DataTableQuery>(q)));
-    expect(error.message).toContain(named);
+    expect(error.message).toContain(
+      named === "query"
+        ? "The query must be an object"
+        : `The query's ${named} must be`,
+    );
+  });
+
+  it("refuses a sort that names a column twice, naming sort and saying at most once", () => {
+    const run = createLocalQuery<Row>(options());
+    const sort = [
+      { id: "id", direction: "asc" },
+      { id: "id", direction: "desc" },
+    ];
+    const error = refusal(() => run(bad<DataTableQuery>({ sort, limit: 10 })));
+    expect(error.message).toContain("The query's sort must be");
+    expect(error.message).toContain("at most once");
   });
 
   it("still answers a good query after a refusal", () => {

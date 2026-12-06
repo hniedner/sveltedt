@@ -103,6 +103,10 @@ describe("LOCAL-20", () => {
     ['""', "all"],
     ["!", "all"],
     ['“red apple"', "none"],
+    ['"red" pear', "b"],
+    ['"red apple" red', "a"],
+    ['"apple" "red"', "a"],
+    ["red pe\tar", "none"],
   ];
   it.each(table)("text filter %j keeps %s", (filter, expected) => {
     expect(found(values, text(filter))).toEqual(answer(expected, 8));
@@ -515,4 +519,32 @@ describe("LOCAL-19: filterValue and searchable read once", () => {
     expect(ids(run(search("x")).rows)).toEqual([]);
     expect(ids(run(text("x")).rows)).toEqual(["a", "b"]);
   });
+});
+
+// A generous bound: the split of a text quadratic in its length took seconds at this size (MEASURED 2026-12-05,
+// 2.5 s and more on a laptop); a linear one takes milliseconds, so a slow runner stays far below it
+const BOUND_MS = 500;
+const timed = (answer: () => unknown): number => {
+  const start = performance.now();
+  answer();
+  return performance.now() - start;
+};
+
+// @spec("LOCAL-44")
+describe("LOCAL-44", () => {
+  const long = "\u201C ".repeat(50_000);
+  it.each([
+    ["search", search, long],
+    ["text filter", text, long],
+    ["search after a closed phrase", search, `"x" ${long}`],
+  ])(
+    "a %s of 50,000 opening curly quotes and spaces is answered within the bound, with no row",
+    (_kind, of, t) => {
+      const run = build(rowsOf(["x"]));
+      let rows: Row[] = [];
+      const ms = timed(() => (rows = run(of(t)).rows));
+      expect(ids(rows)).toEqual([]);
+      expect(ms).toBeLessThan(BOUND_MS);
+    },
+  );
 });
