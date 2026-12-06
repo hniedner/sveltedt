@@ -4870,9 +4870,17 @@ for them below, the computed value that the literal table of its test states.
   | the button "Columns", the chooser's checkboxes and buttons | THEME-10's properties of the region, and `appearance` |
   | the chooser's dialog | THEME-10's properties of the region |
   | each grip and each separator | THEME-10's properties of the region |
-  | every element above | `font-family`, `font-size` and `line-height` equal those of its parent element |
+  | the label of the chooser's checkbox with `aria-disabled="true"` (COL-03), Name and Code hidden | `color` is `GrayText`, by THEME-52's reference element, and the other labels' the dialog's text colour; with `--sdt-control-disabled` set on the root element, `color` is the token's value |
+  | every element above but the chooser's buttons, and each label of the chooser | `font-family`, `font-size` and `line-height` equal those of its parent element |
+  | the chooser's buttons | `font-family` equals that of its parent element; `font-size` is 0.875 times its parent's (COL-40), and `line-height` stands in the same proportion to the font size as its parent's (`normal` where the parent's is) |
 
-- Reason: the column controls must look the same whatever the application loaded first (PRD-T11 (a)).
+  A checkbox keeps the engine's margin and font where no reset reaches it (MEASURED 2026-12-05: margin 3px 3px 3px
+  4px in Chromium and Firefox, 3px 2px in WebKit, and the engine's font; Bootstrap 5.3's reboot gives 0 and the
+  parent's), so the stylesheet sets both for the boxes of its dialogs, the filter dialog's options' included. The
+  chooser's buttons are compact (COL-40): a host whose `line-height` is a number, as Bootstrap's 1.5, gives them a
+  line height in that number's proportion to their own font size.
+- Reason: the column controls must look the same whatever the application loaded first (PRD-T11 (a)); a box that
+  cannot be cleared is greyed as a step button that cannot act is (PAGE-36).
 - Layer: real browser (Chromium, Firefox, WebKit).
 - Traces: PRD-T11.
 

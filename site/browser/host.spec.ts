@@ -1,4 +1,4 @@
-// THEME-10, THEME-11, THEME-26, THEME-51, THEME-52, SORT-25 and PAGE-36: the table and its controls look the same whatever the application
+// THEME-10, THEME-11, THEME-16, THEME-26, THEME-51, THEME-52, SORT-25 and PAGE-36: the table and its controls look the same whatever the application
 // loaded first (spec/table.md sections 6 to 8).
 // Each host is its own page load: the package's stylesheet alone, or Bootstrap 5.3's compiled CSS first.
 import { expect, test, type Locator, type Page } from "@playwright/test";
@@ -754,6 +754,148 @@ test.describe("PAGE-36", () => {
         ),
       );
       await expectEach(disabled, colours("rgb(10, 20, 30)"), 2, []);
+    });
+  }
+});
+
+// THEME-16: the column controls' literal table on `?chooser` (three sortable, resizable columns, each next state
+// applied): THEME-10's properties of the region, as one box per element kind
+const box = (
+  display: string,
+  margin: string[],
+  padding: string[],
+  border: [string, string],
+  extra: Values = {},
+): Values => ({
+  display,
+  position: "static",
+  "box-sizing": "border-box",
+  ...sides("margin-*", margin),
+  ...sides("padding-*", padding),
+  ...sides("border-*-width", [border[0]]),
+  ...sides("border-*-style", [border[1]]),
+  ...extra,
+});
+const NONE: [string, string] = ["0px", "none"];
+const LINE: [string, string] = ["1px", "solid"];
+// A chooser button's font: its parent's family, 0.875 times its size (COL-40), and its line-height in the same
+// proportion to its size as its parent's, `normal` where the parent's is
+const scaledFont = (locator: Locator) =>
+  locator.evaluateAll((elements) =>
+    elements.map((element) => {
+      const own = getComputedStyle(element);
+      const parent = getComputedStyle(element.parentElement as Element);
+      const size = (style: CSSStyleDeclaration) => parseFloat(style.fontSize);
+      const ratio = (style: CSSStyleDeclaration) =>
+        style.lineHeight === "normal"
+          ? "normal"
+          : (parseFloat(style.lineHeight) / size(style)).toFixed(3);
+      return {
+        family: own.fontFamily === parent.fontFamily,
+        size: (size(own) / size(parent)).toFixed(3),
+        lineHeight: ratio(own) === ratio(parent),
+      };
+    }),
+  );
+
+// @spec("THEME-16")
+test.describe("THEME-16", () => {
+  for (const host of HOSTS) {
+    test(`on the ${host.name} host: Columns, the chooser, its boxes and buttons, the grips and the separators have their values`, async ({
+      page,
+    }) => {
+      await page.goto(`/host-${host.page}.html?chooser`);
+      await sheetsIn(page, host);
+      const columns = page.getByRole("button", {
+        name: "Columns",
+        exact: true,
+      });
+      await expectEach(
+        columns,
+        box("block", ["6px", "0px"], ["6px", "10px"], LINE, {
+          appearance: "none",
+        }),
+        1,
+        FILLED_FONT,
+      );
+      await expectEach(
+        page.locator("[data-sdt-grip]"),
+        box("inline-block", ["0px"], ["0px"], NONE),
+        3,
+        FILLED_FONT,
+      );
+      await expectEach(
+        page.getByRole("separator"),
+        box("block", ["0px", "-10px", "0px", "0px"], ["0px"], NONE),
+        3,
+        FILLED_FONT,
+      );
+      await columns.click();
+      const dialog = page.getByRole("dialog", { name: "Columns" });
+      await expect(dialog).toBeVisible();
+      await expectEach(
+        dialog,
+        box("block", ["0px"], ["12px"], LINE, { position: "fixed" }),
+        1,
+        FILLED_FONT,
+      );
+      // The boxes, which a host's reset gives no margin and its parent's font, have both on every host
+      await expectEach(
+        dialog.getByRole("checkbox"),
+        box("inline-block", ["0px"], ["0px"], NONE, { appearance: "auto" }),
+        3,
+        FILLED_FONT,
+      );
+      await expectEach(dialog.locator("label"), {}, 3, FILLED_FONT);
+      // Move earlier, Move later, Narrower and Wider of each of the three entries
+      const buttons = dialog.getByRole("button");
+      await expectEach(
+        buttons,
+        box("block", ["0px"], ["2px", "8px"], LINE, { appearance: "none" }),
+        12,
+        [],
+      );
+      expect(await scaledFont(buttons)).toEqual(
+        Array(12).fill({ family: true, size: "0.875", lineHeight: true }),
+      );
+    });
+    test(`on the ${host.name} host: the label of the chooser's aria-disabled box is grey, from the token when it is set`, async ({
+      page,
+    }) => {
+      await page.goto(`/host-${host.page}.html?chooser`);
+      await sheetsIn(page, host);
+      await page.getByRole("button", { name: "Columns", exact: true }).click();
+      const dialog = page.getByRole("dialog", { name: "Columns" });
+      // Name and Code hidden: Id's is the last shown column's box (COL-03)
+      for (const name of ["Name", "Code"]) {
+        await dialog.getByRole("checkbox", { name }).click();
+        await expect(dialog.getByRole("checkbox", { name })).not.toBeChecked();
+      }
+      const locked = dialog.locator('label:has(> input[aria-disabled="true"])');
+      await expect(locked, "could not check: no locked box").toHaveCount(1);
+      const shown = dialog.locator(
+        'label:has(> input:not([aria-disabled="true"]))',
+      );
+      await expectEach(
+        locked,
+        { color: await systemColour(page, "GrayText") },
+        1,
+        [],
+      );
+      // The other labels keep the dialog's text colour
+      await expectEach(
+        shown,
+        { color: await systemColour(page, "CanvasText") },
+        2,
+        [],
+      );
+      await page.evaluate(() =>
+        document.documentElement.style.setProperty(
+          "--sdt-control-disabled",
+          "rgb(10, 20, 30)",
+        ),
+      );
+      await expectEach(locked, { color: "rgb(10, 20, 30)" }, 1, []);
     });
   }
 });
