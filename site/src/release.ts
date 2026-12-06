@@ -20,34 +20,17 @@ export interface Release {
 
 // Each sentence is true of the views it links: where a test page only records a press, the sentence says so.
 export const release: Release = {
-  version: "0.4.0",
+  version: "0.5.0",
   features: [
     {
-      name: "Hidden columns and the column chooser",
+      name: "Filters come back whole",
       sentence:
-        'DataTable\'s columnState hides the columns it lists and puts them in its order, and with oncolumnstate the button "Columns" opens a dialog of one checkbox and the buttons "Move earlier" and "Move later" per column, and a grip in each header cell drags a column to the place of another by mouse or touch, marking where it will land, each move announced, and the parts of each header stand apart; the local page stores each choice, and while the sorted column is hidden the order is stated in words before the table and the rows keep it.',
+        "DataTable takes one onfilters in place of onfilter, onclearfilter and onclearfilters: a typed text, a toggled option, a badge press and \"Clear column filters\" each call it once with the whole next filters record, the other columns' entries as given and no key for a column whose filter applies nothing, so a page that holds its filters writes filters = next; the local page's filters run on it.",
       views: [
         {
-          label: "The local page's column chooser and grips",
+          label: "The local page's filters",
           href: "/local.html",
-          shows: "Item 22",
-        },
-      ],
-    },
-    {
-      name: "A finished default look",
-      sentence:
-        "With the stylesheet alone and no token set, the table fills its region, its header stands over a stronger rule than the light row dividers and a like rule closes the last row, the search field and the table's buttons share one line above it, at its end, and the pager holds the information at the start of its line and its page buttons at the end, only the current page bordered; on the local page the rows-per-page select, a part of its own, starts the line above the table.",
-      views: [
-        {
-          label: "The list page with no token set",
-          href: "/?tokens=none",
-          shows: "Order 07",
-        },
-        {
-          label: "The local page, its rows-per-page select above the table",
-          href: "/local.html",
-          shows: "Item 22",
+          shows: "Filter Region",
         },
       ],
     },
