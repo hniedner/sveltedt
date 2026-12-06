@@ -184,6 +184,9 @@ test("the pager, a blocked step and the current page", async ({
     check(rows, "N9", await nvda.lastSpokenPhrase());
     await nvda.press("Tab");
     check(rows, "N10", await nvda.lastSpokenPhrase());
+    // Browse mode reads on from the focused button: the next item is the next page's button, nothing between (#543)
+    await nvda.next();
+    check(rows, "N11", await nvda.lastSpokenPhrase());
     handledAll(rows, DRIVEN.pager);
   } finally {
     await keepLog(nvda, browser, testInfo, rows);

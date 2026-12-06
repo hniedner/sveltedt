@@ -36,6 +36,7 @@ by Guidepup, on every push to main, on pull requests into main that change the c
 | N8  | pager-plain | Find the pager                          | D (next landmark): the reader starts in `main`                          | `Items pages` `navigation`                                          | PAGE-09 (the landmark's name); NVDA's word for a navigation landmark                                                                |      |
 | N9  | pager-plain | Hear that the previous page is blocked  | Tab, twice: First page, then Previous page                              | `Previous page` `unavailable`                                       | PAGE-05 (`aria-disabled` on the first page), PAGE-10 (the order); NVDA's word for a disabled button                                 |      |
 | N10 | pager-plain | Hear which page is shown                | Tab                                                                     | `Page 1` `current page`                                             | PAGE-04 (`aria-current="page"`); NVDA's word for it                                                                                 |      |
+| N11 | pager-plain | Read on to the next page                | Down Arrow (browse mode)                                                | `Page 2` `button`                                                   | PAGE-04 (each page button is named); nothing between the buttons is read (#543)                                                     |      |
 
 ## Not in this script yet
 
