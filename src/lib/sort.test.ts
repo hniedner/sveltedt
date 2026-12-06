@@ -395,6 +395,9 @@ describe("SORT-13", () => {
       ["name desc", "desc", false, ""],
       ["code asc, name desc", "desc", true, "2"],
       ["code asc, name asc", "asc", true, "2"],
+      // And back: the rank, then the direction, go
+      ["name desc", "desc", false, ""],
+      ["", null, false, ""],
     ];
     for (const [sorted, direction, ranked, text] of views) {
       await rerender({ sort: order(sorted) });

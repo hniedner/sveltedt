@@ -66,12 +66,12 @@ const read = (mark: Locator) =>
         image: style.backgroundImage,
       };
     };
-    const text = [...element.childNodes].find(
-      (node) => node.nodeType === Node.TEXT_NODE && node.textContent?.trim(),
-    );
+    // The rank's text box: the mark's contents, which hold no triangle (a pseudo-element is no node)
     const range = document.createRange();
-    if (text) range.selectNodeContents(text);
-    const rank = text ? range.getBoundingClientRect() : null;
+    range.selectNodeContents(element);
+    const rank = element.textContent?.trim()
+      ? range.getBoundingClientRect()
+      : null;
     const box = element.getBoundingClientRect();
     return {
       up: triangle("::before", "end"),
@@ -98,6 +98,73 @@ const look = (triangle: Read["up"], header: string, edge: string): string =>
       : triangle.color === edge
         ? "muted"
         : `coloured ${triangle.color}`;
+
+// Each shown triangle is a triangle: in a screenshot, the pixels at the two corners of its 8 by 5 px box away from its
+// base (the up one's top, the down one's bottom) are alike and differ from the pixel at the middle of its base. The
+// box is centred in the mark's width, the up one at the mark's top and the down one at its bottom. The screenshot is
+// read through a canvas in the page, which the site's policy allows; the points are CSS px from the clip's corner
+async function expectTriangles(page: Page, mark: Locator): Promise<void> {
+  const found = await read(mark);
+  const box = await mark.boundingBox();
+  if (!box) throw new Error("could not check: the mark has no box");
+  const clip = {
+    x: Math.floor(box.x) - 2,
+    y: Math.floor(box.y) - 2,
+    width: Math.ceil(box.width) + 4,
+    height: Math.ceil(box.height) + 4,
+  };
+  const png = await page.screenshot({ clip, animations: "disabled" });
+  const middle = box.x + box.width / 2;
+  // Up: the corners on the top edge, the base's middle in its last pixel row; down: the reverse
+  const points = (top: number, up: boolean) => {
+    const [tip, base] = up ? [top + 0.5, top + 4.5] : [top + 4.5, top + 0.5];
+    return [
+      [middle - 3.5, tip],
+      [middle + 3.5, tip],
+      [middle, base],
+    ].map(([x, y]) => [x - clip.x, y - clip.y]);
+  };
+  const triangles = [
+    ...(found.up.shown ? [{ name: "up", at: points(box.y, true) }] : []),
+    ...(found.down.shown
+      ? [{ name: "down", at: points(box.y + box.height - 5, false) }]
+      : []),
+  ];
+  expect(
+    triangles.length,
+    "could not check: no triangle shown",
+  ).toBeGreaterThan(0);
+  const colours = await page.evaluate(
+    async ({ bytes, width, sets }) => {
+      const image = await createImageBitmap(
+        new Blob([new Uint8Array(bytes)], { type: "image/png" }),
+      );
+      const canvas = new OffscreenCanvas(image.width, image.height);
+      const context = canvas.getContext("2d");
+      if (!context) throw new Error("could not check: no canvas context");
+      context.drawImage(image, 0, 0);
+      // The screenshot is in device pixels (WebKit's desktop profile has a scale of 2)
+      const scale = image.width / width;
+      const pixel = (x: number, y: number) =>
+        context
+          .getImageData(Math.floor(x * scale), Math.floor(y * scale), 1, 1)
+          .data.join(",");
+      return sets.map((set) => set.map(([x, y]) => pixel(x, y)));
+    },
+    {
+      bytes: [...png],
+      width: clip.width,
+      sets: triangles.map((triangle) => triangle.at),
+    },
+  );
+  for (const [index, { name }] of triangles.entries()) {
+    const [one, two, base] = colours[index];
+    expect(
+      { corners: one === two, cornerIsBase: one === base },
+      `the ${name} triangle is not a triangle: corners ${one} and ${two}, base ${base}`,
+    ).toEqual({ corners: true, cornerIsBase: false });
+  }
+}
 
 const views: { order: string; up: Look; down: Look; rank: "" | "2" }[] = [
   { order: "", up: "muted", down: "muted", rank: "" },
@@ -139,9 +206,15 @@ test.describe("SORT-29, the sort mark: DataTables' stacked triangles, muted or f
       page,
     }) => {
       await start(page, "");
+      const light = await computed(page, "Canvas");
       await page.evaluate((value) => {
         document.documentElement.style.colorScheme = value;
       }, scheme);
+      // The page starts in the light scheme, so only the dark one changes the canvas
+      expect(
+        (await computed(page, "Canvas")) !== light,
+        `could not check: the ${scheme} scheme is not in effect`,
+      ).toBe(scheme === "dark");
       const edge = await computed(page, EDGE);
       await expect
         .poll(async () => (await read(markOf(page, "Name"))).up.color)
@@ -176,7 +249,8 @@ test.describe("SORT-29, the sort mark: DataTables' stacked triangles, muted or f
     ]);
   });
 
-  // Every engine: no background image and no glyph in `content`, the two things forced colours would drop. The
+  // Every engine: no background image and no glyph in `content`, the two things forced colours would drop, and each
+  // shown triangle is a triangle (expectTriangles), there and in forced colours, which make a transparent border opaque. The
   // rendered proof runs in the bundled Chromium, whose forced-colours emulation paints (MEASURED 2026-12-05, #441);
   // Firefox's emulation flips only the media query and WebKit has none (A11Y-11's stated limits). "Drawn" and "differ"
   // are A11Y-11's: a screenshot of the mark's box differs from one with the mark set to `visibility: hidden`, and two
@@ -185,7 +259,7 @@ test.describe("SORT-29, the sort mark: DataTables' stacked triangles, muted or f
     ["name asc", "name desc"],
     ["code asc, name asc", "code asc, name desc"],
   ])
-    test(`[${one}]: no background image and no glyph in content; in Chromium's forced-colours emulation Name's mark is drawn, and [${one}] and [${two}] differ`, async ({
+    test(`[${one}]: triangles, no background image and no glyph in content; in Chromium's forced-colours emulation Name's mark is triangles and drawn, and [${one}] and [${two}] differ`, async ({
       page,
     }, testInfo) => {
       await start(page, one);
@@ -197,13 +271,15 @@ test.describe("SORT-29, the sort mark: DataTables' stacked triangles, muted or f
         images: ["none", "none", "none"],
         contents: ['""', '""'],
       });
+      const mark = markOf(page, "Name");
+      await expectTriangles(page, mark);
       if (testInfo.project.name !== "chromium") return;
       await page.emulateMedia({ forcedColors: "active" });
       await expect(
         page.evaluate(() => matchMedia("(forced-colors: active)").matches),
         "could not check: forced colours is not on",
       ).resolves.toBe(true);
-      const mark = markOf(page, "Name");
+      await expectTriangles(page, mark);
       const header = await headerOf(page, "Name").boundingBox();
       const box = await mark.boundingBox();
       if (!header || !box) throw new Error("could not check: no box");
@@ -225,5 +301,6 @@ test.describe("SORT-29, the sort mark: DataTables' stacked triangles, muted or f
         first.equals(await shot(header)),
         `[${one}] and [${two}] look the same`,
       ).toBe(false);
+      await expectTriangles(page, mark);
     });
 });

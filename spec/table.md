@@ -2107,7 +2107,7 @@ in the order and absent while it is not, and `data-sdt-ranked` is present exactl
 - Traces: PRD-B5, PRD-A1, PRD-T17.
 
 **SORT-29** With the stylesheet and no `--sdt-*` defined, each sort mark MUST show DataTables' two stacked triangles,
-drawn by borders: both muted while its column is not in the order; in an order of one column, its direction's triangle
+each a border box of 8 by 5 CSS px clipped to a triangle: both muted while its column is not in the order; in an order of one column, its direction's triangle
 full and the other muted; in an order of more than one column, only its direction's triangle, full, with the rank below
 the upward triangle or above the downward one. A muted triangle MUST have a contrast of at least 3 against the header.
 - Examples (site/sort-plain.html; the test runs every row in Chromium, Firefox and WebKit; the up triangle is the mark's
@@ -2126,16 +2126,21 @@ the upward triangle or above the downward one. A muted triangle MUST have a cont
   | `[code asc, name desc]` | down shown and full, up `display: none`; the rank's text box ends at least the down triangle's height above the mark's bottom |
   | `[]`, in the light and the dark `color-scheme` | the up triangle's contrast against the header's background (the first opaque `background-color` from the header cell up, `Canvas` where none is) is at least 3 |
   | `[]`, `--sdt-control-border` set on the root element | each triangle's `color` is the token's value |
-  | `[name asc]`, `[code asc, name asc]` | the mark and both triangles show no background image and the triangles' `content` is the empty string, so forced colours, which drop a background image, keep the mark |
-  | `[name asc]` and `[name desc]`; `[code asc, name asc]` and `[code asc, name desc]`, under the bundled Chromium's forced-colours emulation (`forcedColors: 'active'`) | Name's mark is drawn, and the two orders of each pair differ, as A11Y-11 defines both |
+  | `[name asc]`, `[code asc, name asc]` | the mark and both triangles show no background image and the triangles' `content` is the empty string, so forced colours, which drop a background image, keep the mark; each shown triangle is a triangle |
+  | `[name asc]` and `[name desc]`; `[code asc, name asc]` and `[code asc, name desc]`, under the bundled Chromium's forced-colours emulation (`forcedColors: 'active'`) | Name's mark is drawn, and the two orders of each pair differ, as A11Y-11 defines both; in each order each shown triangle is a triangle |
 
-  Forced colours paint a muted and a full triangle alike, so there the muted one is hidden (`visibility: hidden`) and
-  the direction's triangle shows alone.
+  "A triangle" means that in a screenshot the pixels at the two corners of its box away from its base (the up one's
+  top, the down one's bottom) are alike and differ from the pixel at the middle of its base; the box is centred in the
+  mark's width, the up one at the mark's top and the down one at its bottom. Forced colours paint a muted and a full
+  triangle alike, so there the muted one is hidden (`visibility: hidden`) and the direction's triangle shows alone;
+  they also paint a transparent border opaque, so the usual border triangle, whose side borders are transparent, shows
+  as a block there (MEASURED 2026-12-05, Chromium's emulation), and a clip path makes the triangle instead. The rank
+  is an element of its own, at 0.75 of the label's size, so the mark keeps the cell's font size and THEME-58's gap.
 - Reason: the owner approved DataTables' triangles as the sort mark on the mock of PRD-T17 (#452), the rank above or
   below the direction in his words. DataTables mutes the other triangle to an opacity of 0.125 (FETCHED 2026-12-05,
   DataTables 3.1.5); ours takes the controls' border colour, which keeps 3:1 (WCAG 1.4.11, section 4.3), as the grip's
-  mark does (COL-13). A triangle drawn by a border survives forced colours, where a glyph in CSS `content` or a
-  background image would not (PRD-A8).
+  mark does (COL-13). A border survives forced colours, where a glyph in CSS `content` or a background image would not
+  (PRD-A8).
 - Layer: real browser (Chromium, Firefox, WebKit). The rendered forced-colours check runs in the bundled Chromium only
   (A11Y-11's stated limits).
 - Traces: PRD-T17, PRD-B5, PRD-A1, PRD-A8.
