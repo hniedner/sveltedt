@@ -17,6 +17,7 @@ The data table. Its props are {@link DataTableProps}.
   import { validateTable } from "./validate.js";
   import { TableView } from "./view.svelte.js";
   import {
+    draggedWidth,
     drawnWidth,
     pinWidth,
     resizedColumnState,
@@ -184,15 +185,64 @@ The data table. Its props are {@link DataTableProps}.
       ? { state: columnState, widths: columnState.widths, emit: oncolumnstate }
       : null,
   );
+  // The pointer drag of a separator (COL-31): its column, the width and the point at the press, the direction, and the
+  // width it draws its column at (COL-37); null with no drag
+  let resizing = $state<{
+    id: string;
+    from: number;
+    x: number;
+    rtl: boolean;
+    width: number;
+  } | null>(null);
+  // The dragged width of column `id` during the drag, null otherwise
+  const previewOf = (id: string): number | null =>
+    resizing?.id === id ? resizing.width : null;
   const tableWidth = $derived(
     sizing === null
       ? null
       : shownColumns.reduce(
-          (sum, column) => sum + drawnWidth(sizing.widths, column.id),
+          (sum, column) =>
+            sum +
+            (previewOf(column.id) ?? drawnWidth(sizing.widths, column.id)),
           0,
         ),
   );
   $effect(() => pinWidth(table, tableWidth));
+  // What the header cells' separators report: a press, a move and a release at a point, and a drag ended with no
+  // release (Escape, a cancelled pointer, the separator gone). One separator holds a drag at a time, so a second
+  // pointer's press starts nothing (COL-31). The object stays the same while the columns are
+  // resizable, so a header cell's listeners stay through a drag. The release emits through `widthOf`, on the state the
+  // table holds then, and only when the width differs from the press's (COL-31)
+  const resizer = {
+    start(id: string, x: number, rtl: boolean): boolean {
+      if (resizing !== null) return false;
+      // Stryker disable next-line OptionalChaining: unreachable, a separator shows only while sizing is set
+      const from = widthOf(id)?.now ?? 0;
+      resizing = { id, from, x, rtl, width: from };
+      return true;
+    },
+    move(x: number): void {
+      if (resizing === null) return;
+      resizing.width = draggedWidth(
+        resizing.from,
+        x - resizing.x,
+        resizing.rtl,
+      );
+    },
+    drop(x: number): void {
+      const held = resizing;
+      resizing = null;
+      if (held === null) return;
+      const width = draggedWidth(held.from, x - held.x, held.rtl);
+      // Compared in whole px, as a release at the press's point gives it, so a stored 100.4 and a click emit nothing
+      const unmoved = draggedWidth(held.from, 0, held.rtl);
+      // Stryker disable next-line OptionalChaining: unreachable, sizing going removes the separator, which cancels
+      if (width !== unmoved) widthOf(held.id)?.resize(width);
+    },
+    cancel(): void {
+      resizing = null;
+    },
+  };
   // What a header cell's separator needs: the drawn width, and the emit of the whole next state, which the table
   // shows only once `columnState` changes (COL-35)
   function widthOf(id: string): Resize | undefined {
@@ -479,6 +529,8 @@ The data table. Its props are {@link DataTableProps}.
                 grip={oncolumnstate ? grip : undefined}
                 mark={markOf(column.id)}
                 width={widthOf(column.id)}
+                resizer={sizing ? resizer : undefined}
+                preview={previewOf(column.id)}
                 applied={appliedFilter(filters, column.id)}
                 {searchDelay}
                 {searchOnEnter}

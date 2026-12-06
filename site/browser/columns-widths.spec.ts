@@ -3,10 +3,19 @@
 // first column has no left padding (COL-27's padding would add 320 px to Name) and whose row 1 holds the one word
 // "Supercalifragilisticexpialidocious" in Name. `?still` applies no emitted state. The separator is found by its role
 // and name, and every width is read from a header cell's border box. COL-21's "no Narrower or Wider in the chooser" half
-// and the chooser's buttons (COL-32, COL-34, COL-36's other words) belong to a later issue, as do the drag (COL-31,
-// COL-37) and the sizes of the end of COL-35.
+// and the chooser's buttons (COL-32, COL-34, COL-36's other words) belong to a later issue, as do the sizes of the end
+// of COL-35. The drag of a separator (COL-31, COL-37) is at the end.
 import { expect, test, type Locator, type Page } from "@playwright/test";
-import { calls, gripOf, headerOf, set, settled } from "./columns-page.ts";
+import {
+  beginDrag,
+  calls,
+  centreOf,
+  gripOf,
+  headerOf,
+  set,
+  settled,
+  type Point,
+} from "./columns-page.ts";
 import { settled as frames, tabKey } from "./reads.ts";
 
 type Dir = "ltr" | "rtl";
@@ -335,5 +344,238 @@ test.describe("COL-36, the width words come from the messages", () => {
       page.getByRole("separator", { name: "Breite Name", exact: true }),
     ).toHaveCount(1);
     await expect(separator(page, "Name")).toHaveCount(0);
+  });
+});
+
+// The drag of a separator (COL-31, COL-37): "Name width" pressed at its centre, moved with the test runner's mouse
+// (beginDrag, at most 10 px a step) from `?widths&still`, where the page applies no emitted state. Name is 200 px wide
+// and the drawn width keeps the separator under the pointer, so a move of dx changes the width by dx
+const nameState = (name: number) => ({
+  hidden: [],
+  widths: { ...WIDTHS, name },
+});
+const STILL = "&still";
+
+// What a row does between the first move and the release
+type Mid = "back" | "below" | "Escape" | "cancel";
+type Row = {
+  title: string;
+  dir?: Dir;
+  dx: number;
+  mid?: Mid;
+  // Name's valuenow after the first move, read only where no call is expected, as COL-31 says
+  during?: string;
+  // Name's width in the one call, null for none
+  emits: number | null;
+};
+const ROWS: Row[] = [
+  {
+    title: "60 px towards the end, release",
+    dx: 60,
+    emits: 260,
+  },
+  {
+    title: "60 px towards the end, then below the table, release",
+    dx: 60,
+    mid: "below",
+    emits: 260,
+  },
+  { title: "160 px towards the start", dx: -160, emits: 50 },
+  {
+    title: 'html dir="rtl", 60 px towards the left',
+    dir: "rtl",
+    dx: -60,
+    emits: 260,
+  },
+  {
+    title: "60 px towards the end and 60 px back: no call",
+    dx: 60,
+    mid: "back",
+    during: "260",
+    emits: null,
+  },
+  {
+    title: "60 px, Escape, release: no call and no Escape counted",
+    dx: 60,
+    mid: "Escape",
+    during: "260",
+    emits: null,
+  },
+  {
+    title: "60 px, pointercancel on the separator, release: no call",
+    dx: 60,
+    mid: "cancel",
+    during: "260",
+    emits: null,
+  },
+];
+
+// The id of the pointer that presses, read from the press itself, for a `pointercancel` of that pointer
+async function watchPress(target: Locator) {
+  await target.evaluate((el) => {
+    el.addEventListener("pointerdown", (event) => {
+      (window as unknown as { __pid: number }).__pid = (
+        event as PointerEvent
+      ).pointerId;
+    });
+  });
+}
+async function cancelPointer(page: Page, target: Locator) {
+  const id = await page.evaluate(
+    () => (window as unknown as { __pid?: number }).__pid,
+  );
+  expect(id, "could not check: no pointerdown was seen").toBeDefined();
+  await target.evaluate((el, pointerId) => {
+    el.dispatchEvent(
+      new PointerEvent("pointercancel", { pointerId, bubbles: true }),
+    );
+  }, id);
+}
+
+async function between(
+  page: Page,
+  mid: Mid | undefined,
+  drag: Awaited<ReturnType<typeof beginDrag>>,
+  at: { start: Point; end: Point },
+) {
+  const target = separator(page, "Name");
+  if (mid === "back") await drag.moveTo(at.start);
+  if (mid === "below") {
+    const { y, height } = await boxOf(table(page));
+    await drag.moveTo({ x: at.end.x, y: y + height + 40 });
+  }
+  if (mid === "Escape") await page.keyboard.press("Escape");
+  if (mid === "cancel") await cancelPointer(page, target);
+}
+
+// The row's drag: the press, the first move, what the row does next, and the release. The width read after the move
+// proves the press started a drag, so a row that expects no call cannot pass on a press that did nothing
+async function driveRow(page: Page, row: Row) {
+  await start(page, WIDTHS, STILL);
+  if (row.dir)
+    await page.evaluate((d) => (document.documentElement.dir = d), row.dir);
+  const target = separator(page, "Name");
+  await expect(target, "could not check: no separator").toHaveCount(1);
+  await watchPress(target);
+  const begin = await centreOf(target);
+  const drag = await beginDrag(page, target);
+  const end = { x: begin.x + row.dx, y: begin.y };
+  await drag.moveTo(end);
+  if (row.during !== undefined)
+    await expect(
+      target,
+      "could not check: the drag did not start",
+    ).toHaveAttribute("aria-valuenow", row.during);
+  await between(page, row.mid, drag, { start: begin, end });
+  await drag.release();
+}
+
+// @spec("COL-31")
+test.describe("COL-31, a drag of a separator emits once, on the release, with the width there, and only when it differs", () => {
+  for (const row of ROWS)
+    test(`${row.title}`, async ({ page }) => {
+      await driveRow(page, row);
+      const next = row.emits === null ? [] : [nameState(row.emits)];
+      expect(await settled(page)).toEqual(next);
+      if (row.mid === "Escape") expect((await calls(page)).escapes).toBe(0);
+    });
+
+  test("a release with no move, focus on Name width: no call", async ({
+    page,
+  }) => {
+    await start(page, WIDTHS, STILL);
+    const target = await focusSeparator(page, "Name");
+    const at = await centreOf(target);
+    await page.mouse.move(at.x, at.y);
+    await page.mouse.down();
+    await page.mouse.up();
+    await expect(target).toBeFocused();
+    expect(await settled(page)).toEqual([]);
+  });
+
+  test("Name hidden during its drag, released; then a drag of Code width 60 px towards the end: one call, widths.code 180, on the second release", async ({
+    page,
+  }) => {
+    await start(page, WIDTHS, STILL);
+    const name = separator(page, "Name");
+    const from = await centreOf(name);
+    const drag = await beginDrag(page, name);
+    await drag.moveTo({ x: from.x + 60, y: from.y });
+    await expect(
+      name,
+      "could not check: the drag did not start",
+    ).toHaveAttribute("aria-valuenow", "260");
+    await set(page, { columnState: { hidden: ["name"], widths: WIDTHS } });
+    await expect(page.getByRole("columnheader")).toHaveCount(2);
+    await drag.release();
+    expect(await settled(page), "the first release").toEqual([]);
+    const code = separator(page, "Code");
+    const at = await centreOf(code);
+    const next = await beginDrag(page, code);
+    await next.moveTo({ x: at.x + 60, y: at.y });
+    await next.release();
+    expect(await settled(page)).toEqual([
+      { hidden: ["name"], widths: { ...WIDTHS, code: 180 } },
+    ]);
+  });
+
+  test("no drag, focus on Name width, Escape: no call, one Escape counted", async ({
+    page,
+  }) => {
+    await start(page, WIDTHS, STILL);
+    const target = await focusSeparator(page, "Name");
+    await target.press("Escape");
+    expect(await settled(page)).toEqual([]);
+    expect((await calls(page)).escapes).toBe(1);
+  });
+
+  test("each separator's touch-action is none and its cursor col-resize", async ({
+    page,
+  }) => {
+    await start(page, WIDTHS, STILL);
+    for (const label of ["Name", "Code", "Date"]) {
+      const style = await separator(page, label).evaluate((el) => {
+        const { touchAction, cursor } = getComputedStyle(el);
+        return { touchAction, cursor };
+      });
+      expect(style, `${label} width`).toEqual({
+        touchAction: "none",
+        cursor: "col-resize",
+      });
+    }
+  });
+});
+
+// @spec("COL-37")
+test.describe("COL-37, during a drag of a separator the column is drawn at the dragged width, after it at columnState's", () => {
+  test("?still: Name 260 px wide, the table 500, valuenow 260 during the drag, Code and Date 120; after the release Name 200 and valuenow 200", async ({
+    page,
+  }) => {
+    await start(page, WIDTHS, STILL);
+    const target = separator(page, "Name");
+    const at = await centreOf(target);
+    const drag = await beginDrag(page, target);
+    await drag.moveTo({ x: at.x + 60, y: at.y });
+    await expectDrawn(page, { Name: 260, Code: 120, Date: 120 });
+    await expect(target).toHaveAttribute("aria-valuenow", "260");
+    await expect
+      .poll(async () => Math.abs((await boxOf(table(page))).width - 500))
+      .toBeLessThanOrEqual(1);
+    await drag.release();
+    await expectWidth(page, "Name", 200);
+    await expect(target).toHaveAttribute("aria-valuenow", "200");
+  });
+
+  test("an oncolumnstate that applies the emitted state: after the release Name is 260 px wide", async ({
+    page,
+  }) => {
+    await start(page, WIDTHS);
+    const target = separator(page, "Name");
+    const at = await centreOf(target);
+    const drag = await beginDrag(page, target);
+    await drag.moveTo({ x: at.x + 60, y: at.y });
+    await drag.release();
+    await expectWidth(page, "Name", 260);
+    await expect(target).toHaveAttribute("aria-valuenow", "260");
   });
 });

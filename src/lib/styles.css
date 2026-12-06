@@ -510,6 +510,14 @@
   margin-inline-end: -0.625rem;
 }
 
+/* A pointer drag resizes the column: the resize cursor of a column's edge, and touch drags taken for the separator,
+   where the browser would scroll the page instead (COL-31) */
+/* @spec("COL-31") */
+.sdt-separator {
+  cursor: col-resize;
+  touch-action: none;
+}
+
 /* The end edge is on the left in a right-to-left table. `float: inline-end` says so (Chrome 118, Firefox 55, Safari 15);
    below it, inside the floor only Chrome and Edge 114 to 117, a `dir="rtl"` around the table does, which ties with the
    rule above and wins by order; there a direction set by CSS alone leaves the separator on the right: a stated limit */

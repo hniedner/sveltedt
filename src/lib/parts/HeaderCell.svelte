@@ -46,6 +46,17 @@
     mark: "dragged" | "start" | "end" | null;
     // While the columns are resizable (COL-21): the column's drawn width and the table's side of a resize
     width: Resize | undefined;
+    // While the columns are resizable, the table's side of a pointer drag of the separator (COL-31)
+    resizer:
+      | {
+          start: (id: string, x: number, rtl: boolean) => boolean;
+          move: (x: number) => void;
+          drop: (x: number) => void;
+          cancel: () => void;
+        }
+      | undefined;
+    // The width that drag draws the column at, null with no drag of this column's separator (COL-37)
+    preview: number | null;
   };
 
   const {
@@ -60,6 +71,8 @@
     grip,
     mark,
     width,
+    resizer,
+    preview,
     searchDelay,
     searchOnEnter,
     maxLength,
@@ -83,11 +96,27 @@
         cancel: () => table.cancel(),
       });
   });
-  // The header cell, and the separator while the columns are resizable: the cell is drawn at the column's width and
-  // the separator takes the resize keys (COL-33, COL-22)
+  // The header cell, and the separator while the columns are resizable: the cell is drawn at the column's width, or
+  // the dragged one during a drag, and the separator takes the resize keys and a pointer drag (COL-33, COL-22, COL-31,
+  // COL-37). The direction is read at the press, as at a key, so a `dir` on any element around the table counts
   let cellElement = $state<HTMLTableCellElement | null>(null);
   let separatorElement = $state<HTMLSpanElement | null>(null);
-  $effect(() => pinWidth(cellElement, width?.now ?? null));
+  const drawn = $derived(preview ?? width?.now ?? null);
+  $effect(() => pinWidth(cellElement, drawn));
+  $effect(() => {
+    const element = separatorElement;
+    const table = resizer;
+    if (element && table)
+      return pointerDrag(element, {
+        start: (x) => {
+          const rtl = getComputedStyle(element).direction === "rtl";
+          return table.start(column.id, x, rtl);
+        },
+        move: (x) => table.move(x),
+        drop: (x) => table.drop(x),
+        cancel: () => table.cancel(),
+      });
+  });
   $effect(() => {
     const element = separatorElement;
     const size = width;
@@ -162,7 +191,7 @@
       role="separator"
       aria-label={words.columnWidth(column.label)}
       aria-orientation="vertical"
-      aria-valuenow={width.now}
+      aria-valuenow={drawn}
       aria-valuemin={MIN_WIDTH}
       aria-valuemax={MAX_WIDTH}
       bind:this={separatorElement}

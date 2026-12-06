@@ -4722,36 +4722,51 @@ to 50 and 1000, and nothing when the width would not change.
 - Layer: component (the right-to-left row: real browser, Chromium, Firefox, WebKit).
 - Traces: PRD-B12, PRD-B2, PRD-I3.
 
-**COL-31** A pointer drag of a separator MUST emit `oncolumnstate` once, on the release, with the width at the release,
-wherever the pointer is; a press with no move, Escape during the drag, or a cancelled pointer MUST emit nothing.
+**COL-31** A pointer drag of a separator MUST emit `oncolumnstate` once, on the release, with the column's width at the
+release, wherever the pointer is, and only when that width differs from the one the drag started at; Escape during the
+drag or a cancelled pointer MUST emit nothing. One separator holds a drag at a time.
 - Examples (the test runs every row; the mouse presses "Name width" and moves in steps of 10 px; the application's
-  `document` listener as in COL-16):
+  `document` listener as in COL-16; a row that expects no call first reads Name's `aria-valuenow` "260" after its
+  60 px move, so a press that started no drag fails the row):
 
   | Steps | `oncolumnstate` | Escapes the listener counts |
   |---|---|---|
-  | move 60 px towards the end, release over Code's header cell | once, `widths.name` 260 | - |
-  | move 60 px towards the end, release below the table | once, `widths.name` 260 | - |
-  | move 400 px towards the start, release | once, `widths.name` 50 | - |
+  | move 60 px towards the end, release (the drawn width keeps the separator under the pointer, COL-37) | once, `widths.name` 260 | - |
+  | move 60 px towards the end, then down below the table, release | once, `widths.name` 260 | - |
+  | move 160 px towards the start, release | once, `widths.name` 50 | - |
+  | the page's `html` element with `dir="rtl"`, move 60 px towards the left, release | once, `widths.name` 260 | - |
+  | move 60 px towards the end and 60 px back, release | no call | - |
   | release with no move; focus is on "Name width" | no call | - |
   | move 60 px, press Escape, release | no call | 0 |
   | move 60 px, `pointercancel` on the separator for that pointer, release | no call | - |
+  | move 60 px; the application hides Name; release; then a drag of "Code width" 60 px towards the end | once, `widths.code` 180, on the second release | - |
   | no drag, focus on "Name width", press Escape | no call | 1 |
-  | (all three engines) read the separator's computed `touch-action` | "none" | - |
+  | (all three engines) read the separator's computed `touch-action` and `cursor` | "none" and "col-resize" | - |
   | (Chromium) a trusted touch drag of "Name width" 60 px towards the end, through the Chrome DevTools Protocol | once, `widths.name` 260 | - |
+
+  At the component layer, where the pointers are dispatched: a press on "Code width" by a second pointer during a drag
+  of "Name width" starts nothing, and the release of the first emits once, `widths.name` 260; a width at the release
+  that is not a whole number of CSS px (a pointer on a high-density screen) is rounded to one.
 
   A press on the separator leaves focus on it, so a key during the drag goes to it, and the separator captures the
   pointer. The touch rows follow COL-19: the Chromium route is INFERRED until the build verifies it, and a trusted
   touch drag is not tested in Firefox and WebKit (COL-19's stated limit).
 - Reason: per-pixel emits flood the application, a click that focuses the separator for the keys is no resize, and
-  Escape is the way out (WCAG 2.5.2; PRD-B12, PRD-B19).
-- Layer: real browser (Chromium, Firefox, WebKit).
+  Escape is the way out (WCAG 2.5.2; PRD-B12, PRD-B19). One resize at a time is what TanStack Table (one resizing
+  column), AG Grid and MUI X do, and a second touch on another separator is more often a palm than a second resize. The
+  resize cursor is the one every grid shows over a column's edge (PRD-B19).
+- Layer: real browser (Chromium, Firefox, WebKit); the second-pointer and the rounding rows at the component layer.
 - Traces: PRD-B12, PRD-B19.
 
 **COL-37** During a pointer drag of a separator, the column MUST be drawn at the dragged width, and after the release at
 the width `columnState` gives.
 - Example: an `oncolumnstate` that changes nothing; press "Name width", move 60 px towards the end: Name is drawn 260 px
-  wide; release: Name is drawn 200 px wide; with an `oncolumnstate` that applies the emitted state, release: 260 px.
-- Reason: the user sees where the edge goes while dragging; the application's state decides what stays (PRD-B2).
+  wide, the table 500 px, and the separator's `aria-valuenow` is "260"; release: Name is drawn 200 px wide and
+  `aria-valuenow` is "200"; with an `oncolumnstate` that applies the emitted state, release: 260 px. Code and Date stay
+  120 px wide throughout.
+- Reason: the user sees where the edge goes while dragging; the application's state decides what stays (PRD-B2). The
+  drawn width ends at the release, as TanStack Table's default resize mode ("onEnd") sets the size only when the drag
+  ends: a preview kept until the next `columnState` would show a width the application may never give.
 - Layer: real browser (Chromium, Firefox, WebKit).
 - Traces: PRD-B12, PRD-B2.
 
