@@ -288,9 +288,9 @@ describe("THEME-55", () => {
       .slice(0, -1)
       .map(
         ([name, first, line], at) =>
-          [name, first, line, groups[at + 1][1]] as const,
+          [name, groups[at + 1][0], first, line, groups[at + 1][1]] as const,
       ),
-  )("%s's before the next group's", (_, first, line, second) => {
+  )("%s's before %s's", (_, _next, first, line, second) => {
     mount(both(first, second));
     expect(errors()).toEqual([line]);
   });
