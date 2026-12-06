@@ -22,11 +22,9 @@ rows and page buttons](docs/images/table.png)
 
 ## Features
 
-- Rows from a server that answers DataTables' server-side requests, through the connection helper, or rows the
-  application holds, through the local data source, whose query function also runs in plain Node.
-- A tested Python server: [datatables-backend](https://github.com/hniedner/datatables-backend) (PyPI
-  `datatables-backend`, before its 1.0) answers from SQL (SQLAlchemy 2, async and sync) or OpenSearch, with a FastAPI
-  dependency included; its tests read the requests the connection helper sends, and SvelteDT's tests read its answers.
+- Rows from a server that answers DataTables' server-side requests, through the connection helper (see
+  [Servers](#servers)), or rows the application holds, through the local data source, whose query function also runs
+  in plain Node.
 - Sort by column header, by mouse or keyboard, with Shift to add a column.
 - A global search and per-column text and categorical filters, with clearable badges and "Reset table".
 - A pager with an information line, and a page-size select inside it or on its own above the table.
@@ -41,6 +39,35 @@ rows and page buttons](docs/images/table.png)
 It needs Svelte 5.57.1 or a later Svelte 5, and supports Chrome and Edge 114 or later, Firefox 128 or later and
 Safari 17 or later. [What SvelteDT does](docs/features.md) lists each feature with what proves it and its limits, and
 [what it does not do yet](docs/not-yet.md) lists what is missing and why.
+
+## Servers
+
+The connection helper sends the request of DataTables 2.x server-side processing in the form its `form` option names,
+so a server that answers DataTables can feed the table. "Tested" means a test in this repository checks the helper
+against that server; the others are expected to work but are not yet tested.
+
+| Server                                         | Language and framework                              | `form`                              | Status                  |
+| ---------------------------------------------- | --------------------------------------------------- | ----------------------------------- | ----------------------- |
+| [datatables-backend][dtb]                      | Python: FastAPI or any framework; SQL or OpenSearch | any of the three                    | Tested, before its 1.0  |
+| [`ssp.class.php`][ssp] of DataTables' examples | PHP                                                 | `bracketed` (default)               | Not yet tested ([#248]) |
+| [laravel-datatables][yajra]                    | PHP: Laravel                                        | `bracketed` (default)               | Not yet tested ([#249]) |
+| [django-rest-framework-datatables][drf]        | Python: Django REST framework                       | `bracketed` (default)               | Not yet tested ([#250]) |
+| [spring-data-jpa-datatables][spring]           | Java: Spring                                        | `dotted`, or `json` for a JSON body | Not yet tested ([#252]) |
+| [ajax-datatables-rails][rails]                 | Ruby: Rails                                         | `bracketed` (default)               | Not yet tested          |
+
+datatables-backend's tests read the requests the helper sends, and the helper's tests read its answers. The
+[server guide](docs/guides/connect-a-server.md) shows the helper and a route.
+
+[dtb]: https://github.com/hniedner/datatables-backend
+[ssp]: https://github.com/DataTables/DataTablesSrc/blob/master/examples/server_side/scripts/ssp.class.php
+[yajra]: https://github.com/yajra/laravel-datatables
+[drf]: https://github.com/izimobil/django-rest-framework-datatables
+[spring]: https://github.com/darrachequesne/spring-data-jpa-datatables
+[rails]: https://github.com/jbox-web/ajax-datatables-rails
+[#248]: https://github.com/hniedner/sveltedt/issues/248
+[#249]: https://github.com/hniedner/sveltedt/issues/249
+[#250]: https://github.com/hniedner/sveltedt/issues/250
+[#252]: https://github.com/hniedner/sveltedt/issues/252
 
 ## Install
 
