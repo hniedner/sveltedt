@@ -4186,9 +4186,9 @@ without it.
   | 320 by 700 | with `widths` `{}`, the page's 1000 columns (`?many`) | whole, its content scrolling inside it |
 
   The placement rows run also with `widths` `{}`. With `widths` `{}`, Tab from an entry's box reaches "Move earlier",
-  "Move later", "Narrower" and "Wider" in that order, and a press on a box changes no entry's height. At 320 by 700 inset, the
-  chooser is wider than the room before the button's end, so it takes FILT-69's fallbacks. A browser below anchor
-  positioning centres it as FILT-69 states, with FILT-69's stated limits.
+  "Move later", "Narrower" and "Wider" in that order, and a press on a box changes no entry's height. At 320 by 700
+  inset, the chooser is wider than the room before the button's end, so it takes FILT-69's fallbacks. A browser below
+  anchor positioning centres it as FILT-69 states, with FILT-69's stated limits.
 - Reason: a second line on every entry keeps the entries under the pointer in place when a box is pressed.
   "Columns" sits at the end of the line above the table (THEME-60), so a chooser that opens from the button's
   start runs past the viewport and its fallback leaves it at the viewport's edge, away from a button that is not
