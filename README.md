@@ -10,8 +10,9 @@ A data table for Svelte 5, inspired by DataTables (datatables.net), built to be 
 content-security policy. It shows server-side or client-side data with components, props, callbacks and snippets, not an
 imitation of DataTables' JavaScript API, and is styled by one stylesheet and prefixed tokens that work with any CSS
 approach, Tailwind 4 included. A server that answers DataTables' server-side requests can feed it through the connection
-helper, tested so far against answers written by hand. SvelteDT is an independent project, not affiliated with or
-endorsed by DataTables.
+helper, whose requests and answers are tested against the Python server
+[datatables-backend](https://github.com/hniedner/datatables-backend). SvelteDT is an independent project, not
+affiliated with or endorsed by DataTables.
 
 ![SvelteDT on the test site: on the line above the table a rows-per-page select at its start, and a Search field, a
 Reset table button and a Columns button at its end; a table of items with the columns Name and Region, each with a
@@ -23,6 +24,9 @@ rows and page buttons](docs/images/table.png)
 
 - Rows from a server that answers DataTables' server-side requests, through the connection helper, or rows the
   application holds, through the local data source, whose query function also runs in plain Node.
+- A tested Python server: [datatables-backend](https://github.com/hniedner/datatables-backend) (PyPI
+  `datatables-backend`, before its 1.0) answers from SQL (SQLAlchemy 2, async and sync) or OpenSearch, with a FastAPI
+  dependency included; its tests read the requests the connection helper sends, and SvelteDT's tests read its answers.
 - Sort by column header, by mouse or keyboard, with Shift to add a column.
 - A global search and per-column text and categorical filters, with clearable badges and "Reset table".
 - A pager with an information line, and a page-size select inside it or on its own above the table.
