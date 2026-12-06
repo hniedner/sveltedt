@@ -83,7 +83,8 @@ export interface State extends Record<MemberKey, App> {
   listener: string;
   /** `GET /`, `GET /` again, `GET /no-such-page` and `GET /csp-listener.js` on the production server. */
   http: { home: Page; again: Page; missing: Page; listener: Page };
-  /** `real`: the consumer; `planted`: the same copy with a page that passes `rows={42}` (CON-09's second row). */
+  /** `real`: the consumer; `planted`: the same copy with a page that passes `rows={42}` and, in the Tailwind 4 app, a
+   * query module whose call of createLocalQuery passes `rows: 42` (CON-09's second row). */
   types: { real: TypeReport; planted: TypeReport };
   /** `real`: the consumer with the real tarball; `planted`: with a tarball whose peer range is `^6.0.0` (CON-11's second row). */
   peers: { real: PeerReport; planted: PeerReport };
@@ -646,6 +647,11 @@ export function analyse(s: State): Finding[] {
   ];
 }
 
+// CON-09's planted files, as svelte-check names them: the list page, and the Tailwind 4 app's query module, the one
+// consumer file that imports ./query
+const LIST_PAGE = "src/routes/+page.svelte";
+const QUERY_MODULE = "src/lib/query-types.ts";
+
 export const CANARIES: Canary[] = [
   ...(["dependencies", "devDependencies", "peerDependencies"] as const).map(
     (field): Canary => ({
@@ -766,12 +772,32 @@ export const CANARIES: Canary[] = [
     }),
     found: true,
   },
-  {
+  // One row per planted file, each given only that file's errors of the planted run, so each plant must be seen
+  ...(
+    [
+      ["a page that passes rows={42} to DataTable gives an error", LIST_PAGE],
+      [
+        "a query module whose call of createLocalQuery passes rows: 42 gives an error",
+        QUERY_MODULE,
+      ],
+    ] as const
+  ).map(([row, file]): Canary => ({
     id: "CON-09",
-    row: "a page that passes rows={42} to DataTable gives an error",
-    plant: (s) => ({ ...s, types: { ...s.types, real: s.types.planted } }),
+    row,
+    plant: (s) => ({
+      ...s,
+      types: {
+        ...s.types,
+        real: {
+          ...s.types.planted,
+          errors: s.types.planted.errors.filter((e) =>
+            e.startsWith(`${file} `),
+          ),
+        },
+      },
+    }),
     found: true,
-  },
+  })),
   {
     id: "CON-11",
     row: "a tarball whose peer range for svelte is above the installed version",
@@ -1345,20 +1371,39 @@ export function plantRows(source: string): string | undefined {
     : undefined;
 }
 
-/** CON-09's or CON-25's two type reports for an app folder: its own, then with rows={42} planted in its list page. */
-function typeReports(app: string, id: string): State["types"] | Result {
+/** CON-09's canary: the query module with a number where createLocalQuery's rows go, or undefined if it has no
+ * `rows: orders`. */
+export function plantQuery(source: string): string | undefined {
+  return source.includes("rows: orders")
+    ? source.replace("rows: orders", "rows: 42")
+    : undefined;
+}
+
+/** A file of an app's folder and how its canary plants it, or undefined when it holds nothing to plant. */
+type Plant = [file: string, plant: (source: string) => string | undefined];
+
+/** CON-09's, CON-25's or CON-36's two type reports for an app folder: its own, then with each of its `plants` planted
+ * (rows={42} in its list page; in the Tailwind 4 app, rows: 42 in its query module too). */
+function typeReports(
+  app: string,
+  id: string,
+  plants: Plant[],
+): State["types"] | Result {
   const real = typeCheck(app);
-  const page = join(app, "src", "routes", "+page.svelte");
-  const source = readFileSync(page, "utf8");
-  const plantedPage = plantRows(source);
-  if (plantedPage === undefined)
+  const files = plants.map(([file, plant]) => {
+    const path = join(app, file);
+    const source = readFileSync(path, "utf8");
+    return { file, path, source, planted: plant(source) };
+  });
+  const missing = files.find((f) => f.planted === undefined);
+  if (missing)
     return result(
       CANNOT,
-      `${id}'s canary found no rows={visible} in the list page`,
+      `${id}'s canary found nothing to plant in ${missing.file}`,
     );
-  writeFileSync(page, plantedPage);
+  for (const f of files) writeFileSync(f.path, f.planted ?? f.source);
   const planted = typeCheck(app);
-  writeFileSync(page, source);
+  for (const f of files) writeFileSync(f.path, f.source);
   if (!real || !planted)
     return result(
       CANNOT,
@@ -1456,11 +1501,14 @@ export async function check(root: string): Promise<Result> {
     const manifestsBefore = byMember((m) => memberManifest(root, m));
     const { made, copy, real, reals } = prepared;
     const folder = (m: Member): string => join(copy, m.key);
-    const typed = typeReports(copy, "CON-09");
+    const typed = typeReports(copy, "CON-09", [
+      [LIST_PAGE, plantRows],
+      [QUERY_MODULE, plantQuery],
+    ]);
     if (isResult(typed)) return typed;
     const memberTypes = {} as ByMember<State["types"]>;
     for (const m of MEMBERS) {
-      const t = typeReports(folder(m), m.ids.types);
+      const t = typeReports(folder(m), m.ids.types, [[LIST_PAGE, plantRows]]);
       if (isResult(t)) return t;
       memberTypes[m.key] = t;
     }

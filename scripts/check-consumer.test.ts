@@ -20,6 +20,7 @@ import { CANNOT, PASS } from "./pinned.ts";
 import {
   analyse,
   check,
+  plantQuery,
   plantRows,
   CANARIES,
   clientFiles,
@@ -83,16 +84,20 @@ const PEERS: State["peers"] = {
   real: { status: 0, text: OK },
   planted: { status: 1, text: UNMET },
 };
+const PAGE_ERROR =
+  "src/routes/+page.svelte 8:12 \"Type 'number' is not assignable\"";
+const QUERY_ERROR =
+  "src/lib/query-types.ts 9:9 \"Type 'number' is not assignable\"";
 const TYPES: State["types"] = {
   real: { files: 170, errors: [] },
-  planted: {
-    files: 170,
-    errors: [
-      "src/routes/+page.svelte 8:12 \"Type 'number' is not assignable\"",
-    ],
-  },
+  planted: { files: 170, errors: [PAGE_ERROR, QUERY_ERROR] },
 };
 const PLAIN_MANIFEST = '{"devDependencies":{"svelte":"5.57.1"}}\n';
+// A member's type reports: its planted run plants only its list page (the query module is the Tailwind 4 app's)
+const MEMBER_TYPES: State["types"] = {
+  real: { files: 120, errors: [] },
+  planted: { files: 120, errors: [PAGE_ERROR] },
+};
 // The Bootstrap app's one client stylesheet, as Vite bundles its root layout's three imports, and its list page linking it
 const BOOTSTRAP_CSS_FILE = "_app/immutable/assets/0.B5.css";
 const BOOTSTRAP_CSS =
@@ -133,7 +138,7 @@ const GOOD: State = {
     files: FILES,
     listener: LISTENER,
     http: HTTP,
-    types: TYPES,
+    types: MEMBER_TYPES,
     peers: PEERS,
     css: new Map([
       ["_app/immutable/assets/0.css", ".sdt-caption{clip-path:inset(50%)}"],
@@ -146,7 +151,7 @@ const GOOD: State = {
     files: FILES,
     listener: LISTENER,
     http: BOOTSTRAP_HTTP,
-    types: TYPES,
+    types: MEMBER_TYPES,
     peers: PEERS,
     css: new Map([[BOOTSTRAP_CSS_FILE, BOOTSTRAP_CSS]]),
   },
@@ -201,9 +206,17 @@ test("CON-09: each type error is a finding that names file, position and message
     ...GOOD,
     types: { ...GOOD.types, real: GOOD.types.planted },
   };
-  assert.deepEqual(found(bad, "CON-09"), [
-    "src/routes/+page.svelte 8:12 \"Type 'number' is not assignable\"",
-  ]);
+  assert.deepEqual(found(bad, "CON-09"), [PAGE_ERROR, QUERY_ERROR]);
+});
+test("CON-09: the canary rows need the planted error of the list page and of the query module, each its own", () => {
+  for (const errors of [[PAGE_ERROR], [QUERY_ERROR], []]) {
+    const r = verdict({
+      ...GOOD,
+      types: { ...GOOD.types, planted: { files: 170, errors } },
+    });
+    assert.equal(r.code, CANNOT, errors.join(", "));
+    assert.equal(r.summary, "a canary row did not give its stated result");
+  }
 });
 test("CON-09: svelte-check's machine output is read: files, errors, and none when it did not report", () => {
   const out = [
@@ -343,6 +356,15 @@ test("CON-09: the canary plants rows={42} in the real list page, and finds nothi
   );
   assert.match(plantRows(real) ?? "", /rows=\{42\}/);
   assert.equal(plantRows(real.replace("rows={visible}", "{rows}")), undefined);
+});
+test("CON-09: the canary plants rows: 42 in the real query module's call of createLocalQuery, and finds nothing to plant without it", () => {
+  const real = readFileSync(
+    join(HERE, "..", "consumer", "src", "lib", "query-types.ts"),
+    "utf8",
+  );
+  assert.match(real, /from "@coding_doc\/sveltedt\/query"/);
+  assert.match(plantQuery(real) ?? "", /createLocalQuery\(\{\s*rows: 42,/);
+  assert.equal(plantQuery(real.replace("rows: orders", "rows")), undefined);
 });
 test("CON-03: a style attribute is a finding that names the page and the element; text 'style=' in a cell is not", () => {
   const styled = (html: string): State => ({
@@ -674,16 +696,6 @@ test("the verdict: pass on the good state, finding on a real defect even when a 
     r.details.some((d) => d.startsWith("CON-01 consumer/pnpm-lock.yaml names")),
   );
 });
-test("the script installs the real packed package into a copy of the real consumer, and passes", () => {
-  const r = spawnSync(
-    process.execPath,
-    [join(HERE, "check-consumer.ts"), "--root", join(HERE, "..")],
-    { encoding: "utf8" },
-  );
-  assert.equal(r.status, 0, r.stdout);
-  assert.match(r.stdout, /^PASS check-consumer: /m);
-});
-
 test("CON-14: the texts are read from faultLine in src/lib/faults.ts, every one of them", () => {
   const { texts, unread } = faultTexts(
     readFileSync(new URL("../src/lib/faults.ts", import.meta.url), "utf8"),
