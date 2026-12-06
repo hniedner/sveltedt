@@ -1,4 +1,5 @@
 <script lang="ts" generics="Row">
+  import { alignClass } from "../cells.js";
   import { pointerDrag } from "../drag.js";
   import { filterOf } from "../filters.js";
   import { sortState } from "../sort.js";
@@ -130,13 +131,13 @@
     "sdt-th",
     column.class,
     column.headerClass,
-    column.align === "center" && "sdt-center",
-    column.align === "end" && "sdt-end",
+    alignClass(column.align),
     mark === "dragged" && "sdt-dragged",
     mark === "start" && "sdt-drop-start",
     mark === "end" && "sdt-drop-end",
   ]}
   scope="col"
+  data-sdt-column={column.id}
   bind:this={cellElement}
   aria-label={column.label}
   aria-sort={order[0]?.id !== column.id
