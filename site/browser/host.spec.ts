@@ -1,5 +1,5 @@
-// THEME-10, THEME-11, THEME-16, THEME-26, THEME-51, THEME-52, SORT-25 and PAGE-36: the table and its controls look the same whatever the application
-// loaded first (spec/table.md sections 6 to 8).
+// THEME-10, THEME-11, THEME-16, THEME-26, THEME-51, THEME-52, SORT-25 and PAGE-36: the table and its controls look the
+// same whatever the application loaded first (spec/table.md sections 6 to 8 and 12).
 // Each host is its own page load: the package's stylesheet alone, or Bootstrap 5.3's compiled CSS first.
 import { expect, test, type Locator, type Page } from "@playwright/test";
 import { computed, STRIPE } from "./colours.ts";
@@ -197,8 +197,8 @@ test("the list page's cells have the stylesheet's padding", async ({
   ).toBe("8px 10px");
 });
 
-// THEME-51, SORT-25 and PAGE-36: the controls' literal tables (spec/table.md sections 6, 7 and 8), measured on both
-// hosts as THEME-10 measures the table
+// THEME-16, THEME-51, SORT-25 and PAGE-36: the controls' literal tables (spec/table.md sections 6, 7, 8 and 12),
+// measured on both hosts as THEME-10 measures the table
 type Values = Record<string, string>;
 const SIDES = ["top", "right", "bottom", "left"];
 const sides = (name: string, values: string[]): Values =>
@@ -508,6 +508,25 @@ test.describe("THEME-51, the fill's own text", () => {
     });
 });
 
+// THEME-10's properties of the region as one box per element kind (THEME-16, and THEME-52's option boxes)
+const box = (
+  display: string,
+  margin: string[],
+  padding: string[],
+  border: [string, string],
+  extra: Values = {},
+): Values => ({
+  display,
+  position: "static",
+  "box-sizing": "border-box",
+  ...sides("margin-*", margin),
+  ...sides("padding-*", padding),
+  ...sides("border-*-width", [border[0]]),
+  ...sides("border-*-style", [border[1]]),
+  ...extra,
+});
+const NONE: [string, string] = ["0px", "none"];
+const LINE: [string, string] = ["1px", "solid"];
 // A system colour as the page computes it: the value of an element the test gives the colour through the CSSOM (the
 // engines and platforms differ, and the site's CSP refuses a style attribute but allows the CSSOM)
 const systemColour = (page: Page, name: string) => computed(page, name);
@@ -525,7 +544,7 @@ const textAfterBox = (dialog: Locator) =>
       const first = text.data.search(/\S/);
       range.setStart(text, first);
       range.setEnd(text, first + 1);
-      return Math.round(range.getBoundingClientRect().left - box.right);
+      return (range.getBoundingClientRect().left - box.right).toFixed(1);
     }),
   );
 // The dialogs' shadow in the given colour (THEME-52), as the page computes it on a reference element, as a system
@@ -590,9 +609,15 @@ test.describe("THEME-52", () => {
           kind.startsWith("text") ? 0 : 1,
           [],
         );
-        // The option's text 0.5rem after its box, the margin a host gives the box or not
+        // The option's box with no margin and its label's font, and its text 0.5rem after it, whatever the host's reset
+        await expectEach(
+          dialog.getByRole("checkbox"),
+          box("block", ["0px"], ["0px"], NONE, { appearance: "auto" }),
+          kind.startsWith("text") ? 0 : 1,
+          FILLED_FONT,
+        );
         expect(await textAfterBox(dialog)).toEqual(
-          kind.startsWith("text") ? [] : [8],
+          kind.startsWith("text") ? [] : ["8.0"],
         );
         await expectEach(
           dialog.getByRole("searchbox"),
@@ -779,26 +804,6 @@ test.describe("PAGE-36", () => {
   }
 });
 
-// THEME-16: the column controls' literal table on `?chooser` (three sortable, resizable columns, each next state
-// applied): THEME-10's properties of the region, as one box per element kind
-const box = (
-  display: string,
-  margin: string[],
-  padding: string[],
-  border: [string, string],
-  extra: Values = {},
-): Values => ({
-  display,
-  position: "static",
-  "box-sizing": "border-box",
-  ...sides("margin-*", margin),
-  ...sides("padding-*", padding),
-  ...sides("border-*-width", [border[0]]),
-  ...sides("border-*-style", [border[1]]),
-  ...extra,
-});
-const NONE: [string, string] = ["0px", "none"];
-const LINE: [string, string] = ["1px", "solid"];
 // A chooser button's font: its parent's family, 0.875 times its size (COL-40), and its line-height in the same
 // proportion to its size as its parent's, `normal` where the parent's is
 const scaledFont = (locator: Locator) =>
@@ -853,7 +858,7 @@ test.describe("THEME-16", () => {
       );
       await columns.click();
       const dialog = page.getByRole("dialog", { name: "Columns" });
-      await expect(dialog).toBeVisible();
+      await expect(dialog.getByRole("checkbox")).toHaveCount(3);
       await expectEach(
         dialog,
         box("block", ["0px"], ["12px"], LINE, { position: "fixed" }),
@@ -867,9 +872,14 @@ test.describe("THEME-16", () => {
         3,
         FILLED_FONT,
       );
-      await expectEach(dialog.locator("label"), {}, 3, FILLED_FONT);
+      await expectEach(
+        dialog.locator("label"),
+        { display: "flex", "align-items": "center" },
+        3,
+        FILLED_FONT,
+      );
       // Each label's text 0.5rem after its box, as in the filter dialog (THEME-52)
-      expect(await textAfterBox(dialog)).toEqual([8, 8, 8]);
+      expect(await textAfterBox(dialog)).toEqual(["8.0", "8.0", "8.0"]);
       // Move earlier, Move later, Narrower and Wider of each of the three entries
       const buttons = dialog.getByRole("button");
       await expectEach(

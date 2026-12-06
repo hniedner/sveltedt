@@ -1617,6 +1617,7 @@ each property listed for them below, the computed value that the literal table o
   |---|---|
   | the open dialog | `box-sizing`, `padding-*` (0.75em), `border-*-width`, `border-*-style`, `border-*-radius`, `border-*-color` (the control border's fallback), `background-color` (`Canvas`), `color` (`CanvasText`), `box-shadow` (`0 4px 16px`, coloured `color-mix(in srgb, CanvasText 18%, transparent)`, the fallback of `--sdt-dialog-shadow`) |
   | each option label | `display` (`flex`), `align-items`, `min-height` (24px); its text starts 8px (0.5rem) after its box's inline end |
+  | each option's checkbox | THEME-10's properties of the region (`margin-*` 0) and `appearance`; `font-family`, `font-size` and `line-height` equal those of its parent element (THEME-16's reset) |
   | the text filter's field | THEME-51's values for the search field |
   | the text filter's field and its label, at viewports 320 and 1280 px wide | the field's border-box width is the dialog's `clientWidth` less its inline padding (within 0.5 px), its top at or below the label's bottom; the dialog's `scrollWidth` equals its `clientWidth` |
   | the open dialog, with `--sdt-dialog-background`, `--sdt-dialog-text`, `--sdt-control-border` and `--sdt-dialog-shadow` set on the root element | `background-color`, `color`, `border-*-color` and the colour of `box-shadow` are the tokens' values |
@@ -4870,7 +4871,9 @@ changes.
 **THEME-16** On each host page of THEME-10, the elements of the column statements MUST have, for each property listed
 for them below, the computed value that the literal table of its test states.
 - Example (as THEME-10, for the column controls: its host pages, its order check and its rule for the expected values;
-  the table has three sortable columns, `oncolumnstate` passed, and the chooser open):
+  the table has three sortable, resizable columns, `oncolumnstate` passed, and the chooser open, so the header holds
+  three grips and three separators and the chooser twelve buttons, "Move earlier", "Move later", "Narrower" and
+  "Wider" of each entry):
 
   | Element | Properties |
   |---|---|
@@ -4878,7 +4881,7 @@ for them below, the computed value that the literal table of its test states.
   | the chooser's dialog | THEME-10's properties of the region |
   | each grip and each separator | THEME-10's properties of the region |
   | the label of the chooser's checkbox with `aria-disabled="true"` (COL-03), Name and Code hidden | `color` is `GrayText`, by THEME-52's reference element, and the other labels' the dialog's text colour; with `--sdt-control-disabled` set on the root element, `color` is the token's value |
-  | each label of the chooser | its text starts 8px (0.5rem) after its box's inline end, as a filter dialog's option's (THEME-52) |
+  | each label of the chooser | `display` (`flex`) and `align-items` (`center`); its text starts 8px (0.5rem) after its box's inline end, as a filter dialog's option's (THEME-52) |
   | every element above but the chooser's buttons, and each label of the chooser | `font-family`, `font-size` and `line-height` equal those of its parent element |
   | the chooser's buttons | `font-family` equals that of its parent element; `font-size` is 0.875 times its parent's (COL-40), and `line-height` stands in the same proportion to the font size as its parent's (`normal` where the parent's is) |
 
