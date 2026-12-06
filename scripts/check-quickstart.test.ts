@@ -52,11 +52,11 @@ test("DOC-01: every block of the real README.md, guides and docs/styling.md equa
   assert.deepEqual(realFindings(DOC_01), []);
 });
 // @spec("DOC-03")
-test("DOC-03: every block of the real README.md and docs/styling.md equals its consumer file, the plain layout's too", () => {
+test("DOC-03: every block of the real README.md and docs/styling.md, the documents that show the plain layout, equals its file", () => {
   assert.deepEqual(realFindings(DOC_03), []);
 });
 // @spec("DOC-05")
-test("DOC-05: every block of the real docs/styling.md equals its consumer file, the Bootstrap layout's too", () => {
+test("DOC-05: every block of the real docs/styling.md, the document that shows the Bootstrap layout, equals its file", () => {
   assert.deepEqual(realFindings(DOC_05), []);
 });
 

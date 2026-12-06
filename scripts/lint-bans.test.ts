@@ -104,6 +104,7 @@ const MARKUP: [string, string, string][] = [
   ["<p {style}></p>", SHORTHAND, "src/lib/Canary.svelte"],
   ['<p style:color="red"></p>', DIRECTIVE, "src/lib/Canary.svelte"],
 ];
+// @spec("THEME-07")
 for (const [text, ban, path] of MARKUP)
   test(`THEME-07 row: ${text} is a finding of "${ban}"`, async () => {
     const found = await messages(text, path);
@@ -119,6 +120,7 @@ const SETTERS: [string, string][] = [
   [SET, "src/lib/canary.svelte.ts"],
   [`<script lang="ts">${SET}</script>`, "src/lib/Canary.svelte"],
 ];
+// @spec("THEME-07")
 for (const [text, path] of SETTERS)
   test(`THEME-07 row: el.setAttribute("style", x) in ${path} is a finding of "${SET_ATTRIBUTE}"`, async () => {
     const found = await messages(text, path);
@@ -170,6 +172,7 @@ const LIB_PATHS = [
 ];
 const inPath = (text: string, path: string) =>
   path.endsWith(".svelte") ? `<script lang="ts">${text}</script>` : text;
+// @spec("THEME-08")
 for (const text of CLASS_WRITES)
   for (const path of LIB_PATHS)
     test(`THEME-08 row: ${text} in ${path} is a finding of "${CLASS_WRITE}"`, async () => {
