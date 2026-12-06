@@ -15,7 +15,8 @@
   // statements add: ?snippets, a heading snippet with an h2 and an actions snippet with a button "Export", a link
   // "Help", a span "Hint", a label "Size" around a select and an input "Note" (THEME-60);
   // ?wide, 12 columns whose labels are 30 characters long (THEME-59); ?mark, the class app-mark on r1's row and on
-  // r2's Name cell, through rowClass and cellClass (THEME-11)
+  // r2's Name cell, through rowClass and cellClass (THEME-11); ?resizable gives `columnState` widths of 200 px and an
+  // `oncolumnstate`, so the columns are resizable (THEME-58)
   interface Item {
     id: string;
     name: string;
@@ -66,6 +67,13 @@
     : params.has("loading")
       ? "loading"
       : "ready";
+  // `widths` is the column-widths feature's key of the state; until the type has it, the cast
+  const resizable = params.has("resizable")
+    ? ({
+        hidden: [],
+        widths: { id: 200, name: 200, code: 200 },
+      } as DataTableProps<Item>["columnState"])
+    : undefined;
   const getRowId = ({ row }: { row: Item }): string => row.id;
   const mark = params.has("mark");
   const rowClass = ({ row }: { row: Item }) =>
@@ -119,6 +127,8 @@
     oncancel={status === "loading" ? nothing : undefined}
     {rowClass}
     {cellClass}
+    columnState={resizable}
+    oncolumnstate={resizable ? nothing : undefined}
   />
 {/snippet}
 
