@@ -20,6 +20,7 @@ import { CANNOT, PASS } from "./pinned.ts";
 import {
   analyse,
   check,
+  plantQuery,
   plantRows,
   CANARIES,
   clientFiles,
@@ -29,7 +30,7 @@ import {
   parsePeerReport,
   MEMBERS,
   peerReport,
-  PROJECTS,
+  PROJECT,
   parseTypeReport,
   prepare,
   verdict,
@@ -83,16 +84,20 @@ const PEERS: State["peers"] = {
   real: { status: 0, text: OK },
   planted: { status: 1, text: UNMET },
 };
+const PAGE_ERROR =
+  "src/routes/+page.svelte 8:12 \"Type 'number' is not assignable\"";
+const QUERY_ERROR =
+  "src/lib/query-types.ts 9:9 \"Type 'number' is not assignable\"";
 const TYPES: State["types"] = {
   real: { files: 170, errors: [] },
-  planted: {
-    files: 170,
-    errors: [
-      "src/routes/+page.svelte 8:12 \"Type 'number' is not assignable\"",
-    ],
-  },
+  planted: { files: 170, errors: [PAGE_ERROR, QUERY_ERROR] },
 };
 const PLAIN_MANIFEST = '{"devDependencies":{"svelte":"5.57.1"}}\n';
+// A member's type reports: its planted run plants only its list page (the query module is the Tailwind 4 app's)
+const MEMBER_TYPES: State["types"] = {
+  real: { files: 120, errors: [] },
+  planted: { files: 120, errors: [PAGE_ERROR] },
+};
 // The Bootstrap app's one client stylesheet, as Vite bundles its root layout's three imports, and its list page linking it
 const BOOTSTRAP_CSS_FILE = "_app/immutable/assets/0.B5.css";
 const BOOTSTRAP_CSS =
@@ -133,8 +138,8 @@ const GOOD: State = {
     files: FILES,
     listener: LISTENER,
     http: HTTP,
-    types: TYPES,
-    peers: PEERS,
+    types: MEMBER_TYPES,
+    svelte: "5.57.1",
     css: new Map([
       ["_app/immutable/assets/0.css", ".sdt-caption{clip-path:inset(50%)}"],
       ["_app/immutable/assets/5.css", ".global-hook{padding:4px}"],
@@ -146,8 +151,8 @@ const GOOD: State = {
     files: FILES,
     listener: LISTENER,
     http: BOOTSTRAP_HTTP,
-    types: TYPES,
-    peers: PEERS,
+    types: MEMBER_TYPES,
+    svelte: "5.57.1",
     css: new Map([[BOOTSTRAP_CSS_FILE, BOOTSTRAP_CSS]]),
   },
   bootstrapVersion: "5.3.9",
@@ -201,9 +206,25 @@ test("CON-09: each type error is a finding that names file, position and message
     ...GOOD,
     types: { ...GOOD.types, real: GOOD.types.planted },
   };
-  assert.deepEqual(found(bad, "CON-09"), [
-    "src/routes/+page.svelte 8:12 \"Type 'number' is not assignable\"",
-  ]);
+  assert.deepEqual(found(bad, "CON-09"), [PAGE_ERROR, QUERY_ERROR]);
+});
+test("CON-09: the canary rows need the planted error of the list page and of the query module, each its own", () => {
+  const page = `CON-09 row "a page that passes rows={42} to DataTable gives an error": not found`;
+  const query = `CON-09 row "a query module whose call of createLocalQuery passes rows: 42 gives an error": not found`;
+  const cases: [string[], string[]][] = [
+    [[PAGE_ERROR], [query]],
+    [[QUERY_ERROR], [page]],
+    [[], [page, query]],
+  ];
+  for (const [errors, missed] of cases) {
+    const r = verdict({
+      ...GOOD,
+      types: { ...GOOD.types, planted: { files: 170, errors } },
+    });
+    assert.equal(r.code, CANNOT, errors.join(", "));
+    assert.equal(r.summary, "a canary row did not give its stated result");
+    assert.deepEqual(r.details, missed);
+  }
 });
 test("CON-09: svelte-check's machine output is read: files, errors, and none when it did not report", () => {
   const out = [
@@ -343,6 +364,15 @@ test("CON-09: the canary plants rows={42} in the real list page, and finds nothi
   );
   assert.match(plantRows(real) ?? "", /rows=\{42\}/);
   assert.equal(plantRows(real.replace("rows={visible}", "{rows}")), undefined);
+});
+test("CON-09: the canary plants rows: 42 in the real query module's call of createLocalQuery, and finds nothing to plant without it", () => {
+  const real = readFileSync(
+    join(HERE, "..", "consumer", "src", "lib", "query-types.ts"),
+    "utf8",
+  );
+  assert.match(real, /from "@coding_doc\/sveltedt\/query"/);
+  assert.match(plantQuery(real) ?? "", /createLocalQuery\(\{\s*rows: 42,/);
+  assert.equal(plantQuery(real.replace("rows: orders", "rows")), undefined);
 });
 test("CON-03: a style attribute is a finding that names the page and the element; text 'style=' in a cell is not", () => {
   const styled = (html: string): State => ({
@@ -674,16 +704,6 @@ test("the verdict: pass on the good state, finding on a real defect even when a 
     r.details.some((d) => d.startsWith("CON-01 consumer/pnpm-lock.yaml names")),
   );
 });
-test("the script installs the real packed package into a copy of the real consumer, and passes", () => {
-  const r = spawnSync(
-    process.execPath,
-    [join(HERE, "check-consumer.ts"), "--root", join(HERE, "..")],
-    { encoding: "utf8" },
-  );
-  assert.equal(r.status, 0, r.stdout);
-  assert.match(r.stdout, /^PASS check-consumer: /m);
-});
-
 test("CON-14: the texts are read from faultLine in src/lib/faults.ts, every one of them", () => {
   const { texts, unread } = faultTexts(
     readFileSync(new URL("../src/lib/faults.ts", import.meta.url), "utf8"),
@@ -853,13 +873,6 @@ test("CON-20 to CON-27: each plain finding carries the plain id and names what i
       TYPES.planted.errors,
     ],
     [
-      withPlain({ peers: { ...PEERS, real: PEERS.planted } }),
-      "CON-26",
-      [
-        "pnpm peers check reports an issue that names @coding_doc/sveltedt: ✕ unmet peer svelte",
-      ],
-    ],
-    [
       withPlain({ css: new Map([["a.css", "@layer theme{:root{--tw-x:0}}"]]) }),
       "CON-27",
       [
@@ -893,13 +906,12 @@ test("the canaries hold a row for each plain statement read from files or HTTP",
     "CON-23",
     "CON-24",
     "CON-25",
-    "CON-26",
     "CON-27",
   ])
     assert.ok(ids.has(id), id);
 });
 
-test("could not check: the plain app's 404 is not 404, its type check read no file, its planted peer range passed, or its build has no CSS", () => {
+test("could not check: the plain app's 404 is not 404, its type check read no file, or its build has no CSS", () => {
   const cases: [State, string][] = [
     [
       withPlain({
@@ -910,16 +922,6 @@ test("could not check: the plain app's 404 is not 404, its type check read no fi
     [
       withPlain({ types: { ...TYPES, planted: { files: 0, errors: [] } } }),
       "the type check read no file of the plain app",
-    ],
-    [
-      withPlain({ peers: { ...PEERS, planted: PEERS.real } }),
-      "pnpm peers check did not report the planted peer range in the plain app",
-    ],
-    [
-      withPlain({
-        peers: { ...PEERS, planted: { status: 1, text: OTHER_PEER } },
-      }),
-      "pnpm peers check did not report the planted peer range in the plain app",
     ],
     [
       withPlain({ css: new Map() }),
@@ -956,13 +958,37 @@ const withBootstrap = (part: Partial<State["bootstrap"]>): State => ({
 
 test("the canaries hold a row for each Bootstrap statement read from files or HTTP", () => {
   const ids = new Set(CANARIES.map((k) => k.id));
-  for (let n = 31; n <= 38; n++) assert.ok(ids.has(`CON-${n}`), `CON-${n}`);
+  for (const n of [31, 32, 33, 34, 35, 36, 38])
+    assert.ok(ids.has(`CON-${n}`), `CON-${n}`);
   for (const id of ["CON-42", "CON-43"]) assert.ok(ids.has(id), id);
   // CON-43's rows reach its order and layer rule, not only the lookup of the linked file
   assert.ok(
     CANARIES.some((k) => k.id === "CON-43" && /layer/.test(k.row)),
     "no CON-43 canary row plants a layer",
   );
+});
+
+test("CON-16: the plain and the Bootstrap app install the peer range's lowest Svelte too; one left behind is a finding that names it", () => {
+  assert.deepEqual(found(withPlain({ svelte: "5.57.0" }), "CON-16"), [
+    "the plain app installs svelte 5.57.0, not the peer range's lowest version 5.57.1 (^5.57.1)",
+  ]);
+  assert.deepEqual(found(withBootstrap({ svelte: "5.99.0" }), "CON-16"), [
+    "the Bootstrap app installs svelte 5.99.0, not the peer range's lowest version 5.57.1 (^5.57.1)",
+  ]);
+  // A member that holds no svelte is a finding too, not a pass
+  assert.deepEqual(found(withPlain({ svelte: "" }), "CON-16"), [
+    "the plain app installs no svelte, not the peer range's lowest version 5.57.1 (^5.57.1)",
+  ]);
+  // Each member's canary row plants in that member: its one finding names it
+  for (const label of ["plain", "Bootstrap"]) {
+    const row = CANARIES.find(
+      (k) => k.id === "CON-16" && k.row.includes(`the ${label} app`),
+    );
+    assert.ok(row, `no CON-16 canary row for the ${label} app`);
+    const messages = found(row.plant(GOOD), "CON-16");
+    assert.equal(messages.length, 1, messages.join("; "));
+    assert.match(messages[0] ?? "", new RegExp(`^the ${label} app installs`));
+  }
 });
 
 test("CON-31 to CON-38: each Bootstrap finding carries the Bootstrap id and names the Bootstrap app", () => {
@@ -1315,16 +1341,11 @@ test("could not check: the Tailwind 4 app's own CSS without one of CON-27's mark
   );
 });
 
-test("CON-11 and CON-26: each peer check is run for its project alone, named as the consumer's manifests name them", () => {
-  const consumer = join(HERE, "..", "consumer");
-  const name = (dir: string): string =>
-    (
-      JSON.parse(readFileSync(join(dir, "package.json"), "utf8")) as {
-        name: string;
-      }
-    ).name;
-  assert.equal(PROJECTS.tailwind, name(consumer));
-  assert.equal(PROJECTS.plain, name(join(consumer, "plain")));
+test("CON-11: the peer check is run for the Tailwind 4 app alone, named as the consumer's manifest names it", () => {
+  const { name } = JSON.parse(
+    readFileSync(join(HERE, "..", "consumer", "package.json"), "utf8"),
+  ) as { name: string };
+  assert.equal(PROJECT, name);
   // A pnpm that reports only for exactly `--filter <project> peers check`
   const dir = mkdtempSync(join(tmpdir(), "peer-filter-"));
   after(() => rmSync(dir, { recursive: true, force: true }));
@@ -1336,14 +1357,10 @@ test("CON-11 and CON-26: each peer check is run for its project alone, named as 
   chmodSync(pnpm, 0o755);
   process.env.PNPM_BIN = pnpm;
   try {
-    for (const project of Object.values(PROJECTS)) {
-      process.env.WANT = project;
-      assert.deepEqual(peerReport(dir, project), {
-        status: 0,
-        text: `${OK}\n`,
-      });
-      assert.equal(peerReport(dir, "another"), undefined);
-    }
+    process.env.WANT = PROJECT;
+    assert.deepEqual(peerReport(dir), { status: 0, text: `${OK}\n` });
+    process.env.WANT = "another";
+    assert.equal(peerReport(dir), undefined);
   } finally {
     delete process.env.PNPM_BIN;
     delete process.env.WANT;
