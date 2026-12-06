@@ -66,6 +66,8 @@ checks read tracked files: a new file counts once it is added with `git add`.
     servers' `consumer-serve.log`; never attach a local trace or log to an issue (they can hold local paths).
     On macOS, Playwright's Firefox has rarely failed to launch or to reach a running local server; CI on Linux has
     not shown it (#217). Rerun it; if a test fails any other way, keep `test-results/` and open an issue.
+    To run one spec in one engine while working on it, build the site and leave out the consumer's servers:
+    `pnpm site:build && SDT_SITE_ONLY=1 pnpm exec playwright test site/browser/sort.spec.ts --project=chromium`.
 
 CI (`.github/workflows/ci.yml`) runs the same plus the secret scan of the commits and their messages, commitlint over
 their headers, actionlint and zizmor; its `gate` check is required on `main`. Mutation testing runs weekly
