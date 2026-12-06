@@ -686,14 +686,14 @@ The release gate is Playwright with axe and accessibility-tree assertions in Chr
 readers are driven in CI: NVDA with Firefox, Chrome and Edge on a GitHub-hosted Windows runner (#432; one job per
 browser), by Guidepup, against a written task script with expected key phrases
 ([docs/screen-reader-tasks.md](screen-reader-tasks.md)),
-kept only if three runs agree. Where a reader route proves reliable it replaces the hand run; where not, the release
+kept only if three runs agree. Where a reader route proves reliable it replaces a hand run; where not, the release
 statement says which reader runs are not yet done. In one spike run of three jobs each, NVDA agreed word for word with
 no retry, with Firefox (#179, decision 009) and with Chrome and Edge (#430, decision 010), each after the one fix of
 the test its spike allowed (MEASURED); whether these routes are reliable is decided by their CI job. VoiceOver with
 WebKit on a GitHub-hosted macOS runner started in one job of three (#429, decision 011, MEASURED), so it is not driven
-in CI, and the release statement names its run as not yet done. No screen reader is run by hand before 1.0: after
-the 1.0 release a person follows the full task script with NVDA and with VoiceOver in Safari. Versions are recorded
-per release; records live in the repo. A blocker is a task that cannot be done or an AA failure.
+in CI, and the release statement names its run as not yet done. No screen reader is run by hand before 1.0; hand
+runs, with NVDA and with VoiceOver in Safari, come after the 1.0 release. Versions are recorded per release; records
+live in the repo. A blocker is a task that cannot be done or an AA failure.
 
 - **Reason:** Automated accessibility checks cannot hear what is announced; CI-driven readers can, where they are
   reliable.
