@@ -97,6 +97,10 @@ type BadgeWords = Pick<
   "badgeText" | "badgeOptions" | "emptyOption" | "hiddenColumn"
 >;
 
+// Whether a filter state narrows the rows: a text that is not blank, a selection that is not empty (FILT-08)
+export const applies = (state: DataTableFilterState): boolean =>
+  state.kind === "text" ? state.text.trim() !== "" : state.selected.length > 0;
+
 // A column's badge, with the label it shows, or null while its state applies nothing
 function badgeText<Row>(
   column: DataTableColumn<Row>,
@@ -104,15 +108,12 @@ function badgeText<Row>(
   state: DataTableFilterState | undefined,
   words: BadgeWords,
 ): Badge | null {
-  if (state === undefined) return null;
+  if (state === undefined || !applies(state)) return null;
   if (state.kind === "text")
-    return state.text.trim() === ""
-      ? null
-      : {
-          id: column.id,
-          text: words.badgeText({ label, text: state.text }),
-        };
-  if (state.selected.length === 0) return null;
+    return {
+      id: column.id,
+      text: words.badgeText({ label, text: state.text }),
+    };
   // An applied categorical state sits on a column whose filter is categorical (FILT-32 refuses the rest)
   const options = offered(column.filter as CategoricalFilter, words.emptyOption)
     .filter((option) => state.selected.includes(option.value))

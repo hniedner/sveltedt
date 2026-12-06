@@ -5,17 +5,15 @@
 
   type Props = Pick<
     DataTableProps<Row>,
-    | "columns"
-    | "filters"
-    | "criteria"
-    | "onclearfilter"
-    | "onclearfilters"
-    | "onreset"
+    "columns" | "filters" | "criteria" | "onreset"
   > & {
     fault: TableFault | null;
     words: DataTableMessages;
     // The ids of the hidden columns, whose badges come last (FILT-23)
     hidden: readonly string[];
+    // The table's side of a badge press and of "Clear column filters"
+    onclear?: (change: Readonly<{ id: string }>) => void;
+    onclearall?: () => void;
   };
 
   const {
@@ -24,8 +22,8 @@
     filters,
     words,
     criteria,
-    onclearfilter,
-    onclearfilters,
+    onclear,
+    onclearall,
     onreset,
     hidden,
   }: Props = $props();
@@ -46,7 +44,7 @@
     aria-label={words.clearFilter(badge.text)}
     onclick={() =>
       // Stryker disable next-line OptionalChaining: unreachable fallback, a badge exists only with an onclearfilter (FILT-32)
-      onclearfilter?.({ id: badge.id })}
+      onclear?.({ id: badge.id })}
   >
     {badge.text}
   </button>
@@ -58,7 +56,7 @@
     type="button"
     onclick={() =>
       // Stryker disable next-line OptionalChaining: unreachable fallback, the table has an onclearfilters (FILT-32)
-      onclearfilters?.()}
+      onclearall?.()}
   >
     {words.clearFilters}
   </button>
