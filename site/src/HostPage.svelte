@@ -3,6 +3,7 @@
     DataTable,
     Pagination,
     type DataTableColumn,
+    type DataTableColumnState,
     type DataTableProps,
   } from "@coding_doc/sveltedt";
 
@@ -67,12 +68,8 @@
     : params.has("loading")
       ? "loading"
       : "ready";
-  // `widths` is the column-widths feature's key of the state; until the type has it, the cast
-  const resizable = params.has("resizable")
-    ? ({
-        hidden: [],
-        widths: { id: 200, name: 200, code: 200 },
-      } as DataTableProps<Item>["columnState"])
+  const resizable: DataTableColumnState | undefined = params.has("resizable")
+    ? { hidden: [], widths: { id: 200, name: 200, code: 200 } }
     : undefined;
   const getRowId = ({ row }: { row: Item }): string => row.id;
   const mark = params.has("mark");

@@ -8,8 +8,8 @@ whose tokens and classes are in [the styling guide](https://github.com/hniedner/
 ### DataTableColumnState
 
 The application's column state, which it stores as the user's preference. A state that is not an object, whose
-`hidden` is missing or not a list, or whose `order` is given and not a list, shows the invalid-input alert. `widths`
-(an object) is checked when given but not yet applied. Other keys are kept: `oncolumnstate` passes them on unchanged.
+`hidden` is missing or not a list, or whose `order` is given and not a list, or whose `widths` is given and not an
+object, shows the invalid-input alert. Other keys are kept: `oncolumnstate` passes them on unchanged.
 
 #### Properties
 
@@ -28,6 +28,19 @@ preference, not access control: leave a column a user must not see out of `colum
 The display order, a list of column ids; null or absent: the given order. Columns it does not name follow in their
 given order; an id that names no column, and a column named again after its first place, change nothing, so a
 stored order outlives a release that adds or removes a column.
+
+##### widths?
+
+> `readonly` `optional` **widths?**: `Readonly`\<`Record`\<`string`, `number`\>\> \| `null`
+
+The column widths in CSS px, by column id. While it is given (an empty object included) and `oncolumnstate` is
+given, the columns are resizable: each header cell ends with a separator that Left, Right, Home and End resize,
+the table has a fixed layout and is as wide as its shown columns' widths together, and every cell's text wraps
+inside its cell. A column without an entry, or whose entry is not a finite number, is 150 px wide; a width below
+50 is drawn at 50, above 1000 at 1000. Entries of hidden columns are kept. Null or absent: the browser's layout,
+from the content, and no separator. The widths are set in the browser, as a strict content-security policy
+refuses them in the markup: a server-rendered table that gives widths shows equal columns at the region's width
+until it hydrates.
 
 ***
 
@@ -143,6 +156,22 @@ lists them, and their count.
 > `readonly` **columns**: `string`
 
 The label of the button that opens the column chooser, and the name of the chooser's dialog.
+
+##### columnWidth
+
+> `readonly` **columnWidth**: (`label`) => `string`
+
+The name of a column's separator, which resizes it, called with the column's label.
+
+###### Parameters
+
+###### label
+
+`string`
+
+###### Returns
+
+`string`
 
 ##### empty
 
@@ -587,7 +616,9 @@ touch, released over another column's header cell or one of its cells, gives the
 that column's place; a release anywhere else, Escape during the drag or a cancelled pointer calls nothing. That
 Escape goes no further than the grip: a `keydown` listener on the document or around the table does not see it,
 unless it listens in the capture phase. The grip is no Tab stop and hidden from assistive technology: the chooser's
-buttons are the keyboard and screen-reader way.
+buttons are the keyboard and screen-reader way. While `columnState.widths` is given, Left, Right, Home and End on a
+column's separator give `columnState` with that column's next width in `widths` (Left widens in a right-to-left
+table), and nothing when the width would not change; the other keys and entries are passed on as given.
 
 ###### Parameters
 

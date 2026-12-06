@@ -10,6 +10,9 @@ Planned, in this order:
 
 - **Columns** (PRD-B10, PRD-B11, PRD-B12, PRD-A7; [#89] to [#92]): the column chooser, hiding, reordering and
   resizing, each with a way that needs no drag. They come as one group, after the local data source of 0.3.0.
+  Resizing sets the widths in the browser, as a strict content-security policy refuses them in the markup: only a
+  table that gives `columnState.widths` is affected, and rendered on the server it shows equal columns at the region's
+  width until it hydrates.
 - **A finished look with the stylesheet alone** (PRD-T17, PRD-T6's defaults, PRD-B9's rows-per-page select on its own;
   [#452]): the stylesheet gives the table its structure and system colours, but the table is only as wide as its
   content, the header has no rule of its own, and the controls

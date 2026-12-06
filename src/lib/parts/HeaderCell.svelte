@@ -2,6 +2,13 @@
   import { on } from "svelte/events";
   import { filterOf } from "../filters.js";
   import { sortState } from "../sort.js";
+  import {
+    MAX_WIDTH,
+    MIN_WIDTH,
+    pinWidth,
+    resizeKeys,
+    type Resize,
+  } from "../widths.js";
   import type {
     DataTableColumn,
     DataTableFilterState,
@@ -37,6 +44,8 @@
       | undefined;
     // This cell's mark during a drag: the dragged column's, or the edge where it would land (COL-39)
     mark: "dragged" | "start" | "end" | null;
+    // While the columns are resizable (COL-21): the column's drawn width and the table's side of a resize
+    width: Resize | undefined;
   };
 
   const {
@@ -50,6 +59,7 @@
     applied,
     grip,
     mark,
+    width,
     searchDelay,
     searchOnEnter,
     maxLength,
@@ -131,6 +141,16 @@
       table?.cancel();
     };
   });
+  // The header cell, and the separator while the columns are resizable: the cell is drawn at the column's width and
+  // the separator takes the resize keys (COL-33, COL-22)
+  let cellElement = $state<HTMLTableCellElement | null>(null);
+  let separatorElement = $state<HTMLSpanElement | null>(null);
+  $effect(() => pinWidth(cellElement, width?.now ?? null));
+  $effect(() => {
+    const element = separatorElement;
+    const size = width;
+    if (element && size) return resizeKeys(element, size);
+  });
 </script>
 
 <!-- aria-sort on the lead column's header only (A11Y-03) -->
@@ -146,6 +166,7 @@
     mark === "end" && "sdt-drop-end",
   ]}
   scope="col"
+  bind:this={cellElement}
   aria-label={column.label}
   aria-sort={order[0]?.id !== column.id
     ? undefined
@@ -199,5 +220,14 @@
       {searchOnEnter}
       {maxLength}
       {onfilter}
-    />{/if}
+    />{/if}{#if width}<span
+      class="sdt-separator"
+      role="separator"
+      aria-label={words.columnWidth(column.label)}
+      aria-orientation="vertical"
+      aria-valuenow={width.now}
+      aria-valuemin={MIN_WIDTH}
+      aria-valuemax={MAX_WIDTH}
+      bind:this={separatorElement}
+    ></span>{/if}
 </th>

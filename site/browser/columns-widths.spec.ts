@@ -169,6 +169,42 @@ test.describe("COL-21, each column's separator: its value, its place in the Tab 
           Math.abs(dateEnd - endOf(await boxOf(table(page)), dir)),
         ).toBeLessThanOrEqual(1);
       });
+
+  // Chrome and Edge 114 to 117, inside the floor, have no `float: inline-end` (PRD-E1) and skip the stylesheet's
+  // @supports rule that sets it; deleted through the CSSOM, the `dir` around the table places the separator
+  for (const dir of ["ltr", "rtl"] as const)
+    test(`${dir}, the stylesheet's @supports rule on float: inline-end deleted: each separator still ends at its cell's end edge`, async ({
+      page,
+    }) => {
+      await start(page, WIDTHS);
+      await page.evaluate((d) => (document.documentElement.dir = d), dir);
+      const dropped = await page.evaluate(() => {
+        let count = 0;
+        for (const sheet of document.styleSheets)
+          for (let index = sheet.cssRules.length - 1; index >= 0; index -= 1) {
+            const rule = sheet.cssRules[index];
+            if (
+              rule instanceof CSSSupportsRule &&
+              rule.conditionText.includes("inline-end") &&
+              rule.cssText.includes(".sdt-separator")
+            ) {
+              sheet.deleteRule(index);
+              count += 1;
+            }
+          }
+        return count;
+      });
+      expect(
+        dropped,
+        "could not check: not one @supports rule on float: inline-end holds .sdt-separator",
+      ).toBe(1);
+      for (const label of ["Name", "Code", "Date"])
+        await expect
+          .poll(() => separatorFaults(page, label, dir), {
+            message: `${label}'s separator`,
+          })
+          .toEqual([]);
+    });
 });
 
 // @spec("COL-22")

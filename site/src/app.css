@@ -18,8 +18,9 @@
 .columns-page:not(.widths) td:first-child {
   padding-left: 20rem;
 }
+/* A cap, as the region is a flex item of the root, whose basis of 100% would win over a width (THEME-60) */
 .columns-page.widths .sdt-region {
-  width: 600px;
+  max-width: 600px;
 }
 
 /* The list page's dark view (VIEW-01): the page's own colours follow the example token set's dark set. The background

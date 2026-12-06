@@ -398,9 +398,10 @@
 
 /* The parts of a header cell (grip, label or sort button, sort mark, filter button) stand apart by a margin, which keeps
    them in the cell's inline flow, so its height, wrapping and align stay as they were. The filter dialog, a sibling of
-   its button with a margin of its own, is no part */
+   its button with a margin of its own, is no part; nor is the separator, whose start margin would only push it onto a
+   line of its own */
 /* @spec("THEME-58") */
-.sdt-th > :where(* + :not(.sdt-dialog)) {
+.sdt-th > :where(* + :not(.sdt-dialog, .sdt-separator)) {
   margin-inline-start: 0.375em;
 }
 
@@ -479,6 +480,71 @@
   border-inline-end: 3px solid
     var(--sdt-control-border, color-mix(in srgb, CanvasText 55%, Canvas));
   pointer-events: none;
+}
+
+/* While the columns are resizable, the widths are the application's (COL-33): the component sets each header cell's
+   width and the table's, their sum, through the CSSOM; the fixed layout keeps them, so no column takes spare space,
+   and every cell's text wraps inside its cell, a long word included, as cut text would be lost data */
+/* @spec("COL-33") */
+.sdt-fixed {
+  table-layout: fixed;
+  overflow-wrap: anywhere;
+}
+
+/* A column's separator (COL-21): a pointer target of 24 by 24 px at the header cell's end edge, over the cell's end
+   padding. It floats there after the cell's last part, so it never covers one: on the last line where that line has
+   room, below it where not. Its line is 14 px shorter, so an end-aligned header ends 14 px off its data (THEME-58) */
+/* @spec("COL-21") */
+.sdt-separator {
+  float: right;
+  box-sizing: border-box;
+  inline-size: 24px;
+  block-size: 24px;
+  margin-inline-end: -0.625rem;
+}
+
+/* The end edge is on the left in a right-to-left table. `float: inline-end` says so (Chrome 118, Firefox 55, Safari 15);
+   below it, inside the floor only Chrome and Edge 114 to 117, a `dir="rtl"` around the table does, which ties with the
+   rule above and wins by order; there a direction set by CSS alone leaves the separator on the right: a stated limit */
+/* @spec("COL-21") */
+:where([dir="rtl"]) .sdt-separator {
+  float: left;
+}
+
+@supports (float: inline-end) {
+  /* @spec("COL-21") */
+  .sdt-separator {
+    float: inline-end;
+  }
+}
+
+/* Its mark, a line along the cell's end edge, is drawn by a border, which forced colours keep. It is muted as the
+   grip's, full in its header cell's colour while the pointer is over the cell and while it has focus. The two rules
+   after it tie with it, so they win by order */
+/* @spec("COL-21") */
+.sdt-separator {
+  color: var(--sdt-control-border, color-mix(in srgb, CanvasText 55%, Canvas));
+}
+
+@media (hover: hover) {
+  /* @spec("COL-21") */
+  :where(.sdt-th:hover) > .sdt-separator {
+    color: inherit;
+  }
+}
+
+/* @spec("COL-21") */
+.sdt-separator:where(:focus) {
+  color: inherit;
+}
+
+/* @spec("COL-21") */
+.sdt-separator::before {
+  content: "";
+  display: block;
+  box-sizing: border-box;
+  block-size: 100%;
+  border-inline-end: 2px solid currentColor;
 }
 
 /* @spec("COL-13") */

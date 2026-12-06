@@ -29,8 +29,7 @@ const columns = [
   column("date", "Date"),
 ];
 
-// `DataTableColumnState` gains `widths` with this feature: until it does, the cast hands the table what the type will
-// allow (an invalid entry included, which the statement says is no fault)
+// The cast lets through an entry that is not a number, which the statement says is no fault
 const stateOf = (widths: unknown, rest: object = {}): DataTableColumnState =>
   ({ hidden: [], ...rest, widths }) as DataTableColumnState;
 

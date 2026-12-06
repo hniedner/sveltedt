@@ -139,11 +139,7 @@
     moveLater: "Nach hinten",
     columnMoved: ({ label, position, count }) =>
       `${label} steht jetzt an Position ${position} von ${count}`,
-  };
-  // The separator's name in German (COL-36). `columnWidth` is a message key of the feature: until the type has it, it
-  // is spread in from an untyped object
-  const widthWords: object = {
-    columnWidth: (label: string) => `Breite ${label}`,
+    columnWidth: (label) => `Breite ${label}`,
   };
   const getRowId = ({ row }: { row: Item }): string => row.id;
   const nothing = (): void => undefined;
@@ -166,7 +162,7 @@
           calls.resets += 1;
         }
       : undefined}
-    messages={query.has("words") ? { ...german, ...widthWords } : undefined}
+    messages={query.has("words") ? german : undefined}
     onsort={(next) => {
       calls.onsort.push(structuredClone(next));
     }}
