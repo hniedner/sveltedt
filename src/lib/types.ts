@@ -501,6 +501,35 @@ export interface PaginationMessages {
   readonly invalidInput: string;
 }
 
+/**
+ * Every fixed word of `PageSize`. The keys are the pager's, so one object passed to both components shows the same
+ * label and options in both. `invalidInput` has its own default here, which names the select, not the page
+ * navigation; an `invalidInput` given replaces it, so one object passed to both shows the same alert text in both, as
+ * with {@link DataTableMessages}: pass each its own text to tell them apart.
+ */
+export interface PageSizeMessages extends Pick<
+  PaginationMessages,
+  "sizeLabel" | "sizeOption"
+> {
+  /** The one text of the alert for invalid input (props the select cannot show). */
+  readonly invalidInput: string;
+}
+
+/** The props of `PageSize`, the pager's page-size select on its own. */
+export interface PageSizeProps {
+  /** The page size; one of `sizes`, or the alert shows. */
+  limit: number;
+  /** The page sizes offered; empty: no select (an invalid `limit` still shows the alert). */
+  sizes: readonly number[];
+  /** Called with the size chosen. */
+  onsize: (size: number) => void;
+  /**
+   * Replaces any of the English defaults; an entry that is undefined, null, not of its default's type or a blank text
+   * keeps the default.
+   */
+  messages?: Partial<PageSizeMessages>;
+}
+
 /** The props of `Pagination`. */
 export interface PaginationProps {
   /** Where the shown page starts, a row index. */

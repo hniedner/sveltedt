@@ -3,6 +3,7 @@ import { render } from "svelte/server";
 import { describe, expect, it } from "vitest";
 import { useConsoleErrors } from "../../test/console-spy.ts";
 import DataTable from "./DataTable.svelte";
+import PageSize from "./PageSize.svelte";
 import Pagination from "./Pagination.svelte";
 import type { DataTableColumn, DataTableProps } from "./types.ts";
 
@@ -42,6 +43,14 @@ describe("PAGE-41", () => {
       },
     });
     expect(body).toContain("Page navigation cannot be shown.");
+    expect(errors()).toEqual([]);
+  });
+
+  it("writes no console line when PageSize with invalid input is rendered on the server", () => {
+    const { body } = render(PageSize, {
+      props: { limit: 0, sizes: [10, 25], onsize: () => {} },
+    });
+    expect(body).toContain("Rows per page cannot be shown.");
     expect(errors()).toEqual([]);
   });
 });
