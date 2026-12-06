@@ -5509,7 +5509,8 @@ for the code below.
 
   | Invalid input | Code | Console text (development) |
   |---|---|---|
-  | `detail` is given, and it is not a function, or `detailName` or `onexpand` is not given, or either is not a function | `detailInvalid` | "The row details are not valid." |
+  | `detail` is given and is not a function | `detailInvalid` | "The row details are not valid." |
+  | `detail` is given, and `detailName` or `onexpand` is not given or is not a function | `detailInvalid` | "The row details are not valid." |
   | `expanded` is given and is not a list | `detailInvalid` | "The row details are not valid." |
   | `expanded` holds an entry that is neither a string nor a finite number (a row object, `null`, `NaN`) | `detailInvalid` | "The row details are not valid." |
   | `detailName` returns an empty text, a value that is not a text, or throws, for r1 | `detailInvalid` | "The row details are not valid." |
