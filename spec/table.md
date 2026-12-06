@@ -3512,7 +3512,7 @@ while an option is shown.
   (FETCHED 2026-12-01, src/status.js). Limit: the test proves the role and that the element held no text before;
   whether a reader speaks it is not tested, and typing on while the text stays the same announces nothing again.
 - Layer: real browser (Chromium, Firefox, WebKit).
-- Traces: PRD-B29, PRD-A1.
+- Traces: PRD-B29, PRD-A1, PRD-A4.
 
 **FILT-06** Opening a filter dialog MUST close any other open filter dialog.
 - Example: with "Name filter" open, press "Filter Status": exactly one element with role `dialog` is open, named
@@ -6487,7 +6487,7 @@ default, `true`.
 | FILT-20 | PRD-B6, PRD-B7, PRD-A1 |
 | FILT-21 | PRD-B6, PRD-B7, PRD-A1 |
 | FILT-63 | PRD-B6, PRD-B7, PRD-A1 |
-| FILT-64 | PRD-B29, PRD-A1 |
+| FILT-64 | PRD-B29, PRD-A1, PRD-A4 |
 | FILT-35 | PRD-B6, PRD-B2 |
 | FILT-08 | PRD-B8, PRD-A1 |
 | FILT-22 | PRD-B7, PRD-B8 |
@@ -6713,7 +6713,7 @@ state in their own statements.
 | PRD-A1 | A11Y-06, A11Y-07, A11Y-16, A11Y-18, THEME-03, THEME-06, SORT-09, SORT-13, SORT-29, SORT-18, SORT-19, SORT-20, SORT-21, SORT-22, PAGE-09, PAGE-11, PAGE-04, PAGE-24, PAGE-28, PAGE-29, PAGE-30, PAGE-34, PAGE-35, A11Y-25, THEME-15, FILT-13, FILT-15, FILT-02, FILT-34, FILT-69, FILT-11, FILT-12, FILT-07, FILT-20, FILT-21, FILT-63, FILT-08, FILT-48, COL-26, COL-27, COL-40, COL-08, COL-10, COL-13, COL-21, COL-32, SEL-01, SEL-06, CHILD-01, A11Y-43, A11Y-44, A11Y-39, A11Y-40, A11Y-41, A11Y-42, A11Y-45, A11Y-49, I18N-02, THEME-43, THEME-44, STK-08, FILT-56, FILT-64 | in part: "with none" (no tokens) is THEME-03, THEME-06, SORT-21, SORT-22, PAGE-34 and PAGE-35; "with the example tokens" is THEME-17 and THEME-33, the browser check a later theming branch's; target size is A11Y-39; the remaining criteria of PRD section 4.3 arrive with the controls they concern |
 | PRD-A2 | A11Y-01, A11Y-13, A11Y-09, A11Y-12, A11Y-08, A11Y-02, A11Y-04, A11Y-03, SORT-06, SORT-08, A11Y-35, STK-09, SORT-28, FILT-56 | in full |
 | PRD-A3 | A11Y-12, A11Y-08, A11Y-10, FOOT-03, RND-14, SORT-11, PAGE-10, PAGE-05, PAGE-21, PAGE-06, PAGE-23, A11Y-17, A11Y-19, PAGE-33, STATE-25, A11Y-23, A11Y-24, A11Y-27, A11Y-28, A11Y-29, A11Y-30, A11Y-31, FILT-24, FILT-31, EXP-04, FILT-45, FILT-50, COL-29, COL-11, PAGE-40, CHILD-07, CHILD-13, CHILD-16, A11Y-37, A11Y-38, A11Y-48, I18N-03 | in part: focus and no-scroll after the intents of later groups, and the place of the sort buttons and "Reset table" in the Tab order, arrive as the later groups' own statements |
-| PRD-A4 | A11Y-05, A11Y-14, A11Y-15, A11Y-22, A11Y-20, A11Y-26, COL-12, COL-18, PAGE-39, CHILD-15 | in full |
+| PRD-A4 | A11Y-05, A11Y-14, A11Y-15, A11Y-22, A11Y-20, A11Y-26, COL-12, COL-18, PAGE-39, CHILD-15, FILT-64 | in full |
 | PRD-A8 | A11Y-11, THEME-45, COL-39, SORT-29 | in part: the Windows contrast-theme run holds A11Y-11's rows that the site's pages serve today (focus on the sort, pager, filter, local-data, slow-load and wide-table pages, the one-column and the rank-2 sort marks, the progress indicator, "Still loading", "Cancel" and "Try again"); the row boxes, the separators, the skip link and the full page come with their controls (#494); WebKit's limit is stated in PRD-D3 |
 | PRD-A10 | A11Y-16, SORT-18, PAGE-28, A11Y-46 | in part: the skip-link and dialog groups state their own controls in their own statements |
 | PRD-I1 | RND-06, SORT-17, PAGE-19, I18N-01, STATE-26, FILT-33, FILT-55, FILT-47, COL-23, COL-30, COL-36, PAGE-37, PAGE-38, SEL-11, CHILD-10, A11Y-47 | in part: later groups state their own words in their own statements |
