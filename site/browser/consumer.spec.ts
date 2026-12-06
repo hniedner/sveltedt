@@ -226,6 +226,8 @@ test("CON-18: the production list page sorts its rows by the Order header and pa
     .getByRole("row");
   const pager = page.getByRole("navigation", { name: "Orders pages" });
   const sort = page.getByRole("button", { name: "Order", exact: true });
+  // PageSize, in the table's actions snippet above the table; the pager holds no select (PRD-B9)
+  const size = page.getByRole("combobox", { name: "rows per page" });
   // The fixed list's order (CON-02, LIST-02 of spec/site.md): neither ascending nor descending
   await expect(rows).toHaveText(
     "07 03 15 01 20 11 05 18 09 13 02 17 06 14 10 19 04 12 16 08"
@@ -233,18 +235,19 @@ test("CON-18: the production list page sorts its rows by the Order header and pa
       .map((n) => `Order ${n}`),
   );
   await expect(pager).toContainText("Showing 1 to 20 of 20 rows");
+  await expect(pager.getByRole("combobox")).toHaveCount(0);
   await sort.click();
   await expect(rows).toHaveText(numbered(1, 20));
   await sort.click();
   await expect(rows).toHaveText(numbered(20, 1));
-  await pager.getByRole("combobox").selectOption("10");
+  await size.selectOption("10");
   await expect(rows).toHaveText(numbered(20, 11));
   await expect(pager).toContainText("Showing 1 to 10 of 20 rows");
   await pager.getByRole("button", { name: "Page 2", exact: true }).click();
   await expect(rows).toHaveText(numbered(10, 1));
   await expect(pager).toContainText("Showing 11 to 20 of 20 rows");
   // A larger size on page 2: the page that holds the first row shown, here the first
-  await pager.getByRole("combobox").selectOption("25");
+  await size.selectOption("25");
   await expect(rows).toHaveText(numbered(20, 1));
   await expect(pager).toContainText("Showing 1 to 20 of 20 rows");
 });
