@@ -631,6 +631,26 @@ describe("COL-32, a press on Narrower or Wider in the simulated DOM", () => {
   });
 });
 
+describe("COL-32, a press from a column's default width in the simulated DOM", () => {
+  // Date's entry is not a number and Code has none: each is drawn at 150 (COL-21), and a press steps from there
+  it.each<[string, string, Record<string, unknown>]>([
+    ["an invalid entry, Wider Date", "Wider Date", { date: 160 }],
+    ["no entry, Wider Code", "Wider Code", { code: 160 }],
+  ])("%s: 160", async (_, name, change) => {
+    const given = {
+      hidden: [],
+      widths: { name: 200, date: "wide" },
+    } as unknown as DataTableColumnState;
+    const table = mount({ columnState: given });
+    await beforeToggle(table, "open");
+    sizeButton(table, name).click();
+    await tick();
+    expect(table.oncolumnstate.mock.calls).toEqual([
+      [{ hidden: [], widths: { name: 200, date: "wide", ...change } }],
+    ]);
+  });
+});
+
 describe("COL-34, a hidden column's width in the simulated DOM", () => {
   it("is passed on by a press on Wider Name, and its entry holds the buttons", async () => {
     const state = {

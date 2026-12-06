@@ -3,7 +3,7 @@
 // "Widths given" sets `columnState.widths` `{}`, so each entry holds a second line with "Narrower" and "Wider".
 import { expect, test, type Page } from "@playwright/test";
 import { chooser, columnsButton, set } from "./columns-page.ts";
-import { edgesShown } from "./reads.ts";
+import { edgesShown, tabKey } from "./reads.ts";
 
 const TOLERANCE = 1;
 
@@ -26,6 +26,11 @@ async function open(
     [inset, rtl],
   );
   await columnsButton(page).click();
+  if (widths)
+    await expect(
+      chooser(page).getByRole("button", { name: /^Wider / }),
+      "could not check: not one Wider per entry",
+    ).toHaveCount(await chooser(page).getByRole("checkbox").count());
   // The chooser puts focus on its first box on its toggle, which Chromium sends as late as the next frame (COL-26), and
   // that focus could scroll the page: the boxes are read after it, in one turn
   await expect(chooser(page).getByRole("checkbox").first()).toBeFocused();
@@ -154,6 +159,7 @@ test.describe("COL-40, 320 by 700, widths given, 1000 columns", () => {
 
   test("the chooser is whole and scrolls inside", async ({ page }) => {
     const found = await open(page, { widths: true, query: "?many" });
+    await expect(chooser(page).getByRole("checkbox")).toHaveCount(1000);
     expectWhole(found);
     const { scroll, client } = await chooser(page).evaluate((dialog) => ({
       scroll: dialog.scrollHeight,
@@ -250,7 +256,10 @@ test.describe("COL-40, the chooser's look and its entries", () => {
           label: label === null ? null : range.getBoundingClientRect().width,
           places: [...line.children].map((child) => {
             const at = child.getBoundingClientRect();
-            return [at.x - box.x, at.y - box.y, at.width, at.height];
+            // Whole px: the statement's positions are within 1 px, and a reopened dialog may sit at another fraction
+            return [at.x - box.x, at.y - box.y, at.width, at.height].map(
+              Math.round,
+            );
           }),
           end: Math.abs(last.getBoundingClientRect().right - contentEnd) <= 1,
           sizes: buttons.every((button) => {
@@ -300,6 +309,46 @@ test.describe("COL-40, the chooser's look and its entries", () => {
           fonts: true,
         });
     });
+
+  test("widths given: Tab goes from a box through Move earlier, Move later, Narrower and Wider", async ({
+    page,
+    browserName,
+  }) => {
+    await openOn(page, true);
+    const names = [
+      "Move earlier Code",
+      "Move later Code",
+      "Narrower Code",
+      "Wider Code",
+    ];
+    await chooser(page).getByRole("checkbox", { name: "Code" }).focus();
+    for (const name of names) {
+      await page.keyboard.press(tabKey(browserName));
+      await expect(
+        chooser(page).getByRole("button", { name, exact: true }),
+      ).toBeFocused();
+    }
+  });
+
+  test("widths given: pressing a box changes no entry's height", async ({
+    page,
+  }) => {
+    await openOn(page, true);
+    const heights = () =>
+      chooser(page).evaluate((dialog) =>
+        [...dialog.children].map((line) => line.getBoundingClientRect().height),
+      );
+    const before = await heights();
+    await chooser(page).getByRole("checkbox", { name: "Code" }).click();
+    await expect(
+      chooser(page).getByRole("checkbox", { name: "Code" }),
+      "could not check: the press did not hide Code",
+    ).not.toBeChecked();
+    expect(await heights()).toEqual(before);
+    await expect(
+      chooser(page).getByRole("button", { name: "Wider Code", exact: true }),
+    ).toHaveCount(1);
+  });
 
   test("widths given: each entry's first line is laid out as with no widths", async ({
     page,

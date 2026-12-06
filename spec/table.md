@@ -4183,14 +4183,14 @@ without it.
   | 1280 by 800 | as served | its `box-sizing`, `padding-*`, `border-*-width`, `border-*-style`, `border-*-color`, `border-*-radius`, `box-shadow`, `background-color` and `color` equal those of the open "Name filter" on the same page |
   | 1280 by 800 | as served, and with `widths` `{}` | in each line of an entry, the last button's inline-end edge at the inline-end edge of the dialog's content box (its border box less its border and padding); each of the entry's buttons at least 24 by 24 CSS px, its `font-size` 0.875 times the dialog's |
   | 1280 by 800 | with `widths` `{}` | each entry's first line: its box, label and buttons at the places they have without `widths` |
-  | 320 by 700 | with `widths` `{}` and 1000 columns | whole, its content scrolling inside it |
+  | 320 by 700 | with `widths` `{}`, the page's 1000 columns (`?many`) | whole, its content scrolling inside it |
 
-  The placement rows run also with `widths` `{}`. An entry's controls follow in the document and the Tab order as
-  they are drawn: the box, "Move earlier", "Move later", "Narrower", "Wider". A second line on every entry keeps an
-  entry's height when its box is pressed, so the entries under the pointer do not move. At 320 by 700 inset, the
+  The placement rows run also with `widths` `{}`. With `widths` `{}`, Tab from an entry's box reaches "Move earlier",
+  "Move later", "Narrower" and "Wider" in that order, and a press on a box changes no entry's height. At 320 by 700 inset, the
   chooser is wider than the room before the button's end, so it takes FILT-69's fallbacks. A browser below anchor
   positioning centres it as FILT-69 states, with FILT-69's stated limits.
-- Reason: "Columns" sits at the end of the line above the table (THEME-60), so a chooser that opens from the button's
+- Reason: a second line on every entry keeps the entries under the pointer in place when a box is pressed.
+  "Columns" sits at the end of the line above the table (THEME-60), so a chooser that opens from the button's
   start runs past the viewport and its fallback leaves it at the viewport's edge, away from a button that is not
   (MEASURED 2026-12-05: 100 px apart at 1280 wide, inset, in all three engines). The look is the one the owner
   approved on the mock of PRD-T17 (#452): one dialog look for the table, and compact buttons beside a label that takes

@@ -35,12 +35,13 @@ stored order outlives a release that adds or removes a column.
 
 The column widths in CSS px, by column id. While it is given (an empty object included) and `oncolumnstate` is
 given, the columns are resizable: each header cell ends with a separator that Left, Right, Home and End and a
-pointer drag resize, each chooser entry holds "Narrower" and "Wider", the table has a fixed layout and is as wide as its shown columns' widths together, and every
+pointer drag resize, the table has a fixed layout and is as wide as its shown columns' widths together, and every
 cell's text wraps inside its cell. A column without an entry, or whose entry is not a finite number, is 150 px
-wide; a width below 50 is drawn at 50, above 1000 at 1000. Entries of hidden columns are kept. Null or absent: the
-browser's layout, from the content, and no separator or width buttons. The widths are set in the browser, as a strict
-content-security policy refuses them in the markup: a server-rendered table that gives widths shows equal columns
-at the region's width until it hydrates.
+wide; a width below 50 is drawn at 50, above 1000 at 1000. Entries of hidden columns are kept. Each chooser entry,
+a hidden column's too, then holds "Narrower" and "Wider". Null or absent: the browser's layout, from the content,
+and no separator or width buttons. The widths are set in the browser, as a strict content-security policy refuses
+them in the markup: a server-rendered table that gives widths shows equal columns at the region's width until it
+hydrates.
 
 ***
 
@@ -632,11 +633,11 @@ buttons are the keyboard and screen-reader way. While `columnState.widths` is gi
 column's separator give `columnState` with that column's next width, within 50 and 1000, in `widths` (Left widens
 in a right-to-left table), and nothing when the width would not change; the other keys and entries are passed on
 as given. With Alt, Ctrl or Meta held, a key is left to the browser. A press on a chooser entry's "Narrower" or
-"Wider" gives the same with that column's width one step of 10 narrower or wider, and nothing at the bound. A drag of a separator, by mouse, pen or
-touch, gives the same once, on the release, with the width there in whole px, wherever the pointer is; nothing
-when the width is the one the drag started at, after Escape during the drag (which goes no further than the
-separator, as for the grip) or after a cancelled pointer. During the drag the column is drawn at the dragged width,
-and after it at the width `columnState` gives.
+"Wider" gives the same with that column's width one step of 10 narrower or wider, and nothing at the bound. A drag
+of a separator, by mouse, pen or touch, gives the same once, on the release, with the width there in whole px,
+wherever the pointer is; nothing when the width is the one the drag started at, after Escape during the drag (which
+goes no further than the separator, as for the grip) or after a cancelled pointer. During the drag the column is
+drawn at the dragged width, and after it at the width `columnState` gives.
 
 ###### Parameters
 
