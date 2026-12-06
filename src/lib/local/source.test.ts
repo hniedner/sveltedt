@@ -283,6 +283,17 @@ describe("LOCAL-35", () => {
       expect(live()).toBe("10 rows displayed");
     },
   );
+  // The steps above clear Name's filter while the search alone already narrows to one row: here the clear shows
+  it("shows every row again on a badge press that clears the only filter", async () => {
+    mount();
+    await filterId("r1");
+    expect(line()).toBe(
+      "Showing 1 to 10 of 11 rows (filtered from 25 total rows)",
+    );
+    await click(/^Clear filter /);
+    expect(ids()).toEqual(range(0, 9));
+    expect(line()).toBe("Showing 1 to 10 of 25 rows");
+  });
   it("resets to the initial sort, read once at creation", async () => {
     const query = { sort: [{ id: "id", direction: "desc" }], limit: 10 };
     mount({ query: query as DataTableQuery });

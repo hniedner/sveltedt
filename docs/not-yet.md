@@ -27,7 +27,7 @@ Planned, in this order:
 - **Screen-reader runs beyond the first task script** (PRD-A5, [#432]): NVDA runs the first part of the
   [screen-reader task script](screen-reader-tasks.md) in Firefox, Chrome and Edge in the Windows workflow, which is
   not a required check; filters, loading, selection and moving a column are not in the script yet, VoiceOver is not
-  driven in CI, and the hand run before 1.0 is not yet done.
+  driven in CI, and no screen reader is run by hand before the 1.0 release.
 - **The browser floor and real Safari** (PRD-E1, [#181]): the tests run in the browsers' current versions, not in
   Chrome and Edge 114, Firefox 128 or Safari 17; those floor versions are covered only in part, by static checks of
   the JavaScript APIs and the stylesheet; WebKit stands for Safari, which Playwright cannot drive.

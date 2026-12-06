@@ -12,13 +12,17 @@
 
   type Props = Pick<
     DataTableProps<unknown>,
-    "searchDelay" | "searchOnEnter" | "maxLength" | "onfilter"
+    "searchDelay" | "searchOnEnter" | "maxLength"
   > & {
     id: string;
     label: string;
     filter: DataTableFilter;
     // The filter the application applied to this column
     applied: DataTableFilterState | undefined;
+    // The table's side of a change of this column's filter: its id and next state
+    onapply?: (
+      change: Readonly<{ id: string; state: DataTableFilterState }>,
+    ) => void;
     words: Pick<
       DataTableMessages,
       | "filterButton"
@@ -42,7 +46,7 @@
     searchDelay,
     searchOnEnter,
     maxLength,
-    onfilter,
+    onapply,
   }: Props = $props();
   // Ties the button to its dialog, unique per part on the page
   const dialogId = $props.id();
@@ -114,7 +118,7 @@
         {maxLength}
         onsearch={(next: string) =>
           // Stryker disable next-line OptionalChaining: unreachable fallback, a filter exists only with an onfilter (FILT-32)
-          onfilter?.({ id, state: { kind: "text", text: next } })}
+          onapply?.({ id, state: { kind: "text", text: next } })}
       />
     {:else}
       {@const options = offered(filter, words.emptyOption)}
@@ -138,12 +142,12 @@
             onchange={(event) => {
               // The browser has already flipped the box; put it back to what the dialog showed, the value Svelte wrote
               // last: Svelte skips a write equal to that one, so the render after the press, or after an answer
-              // `onfilter` gives at once, sets the box (FILT-62)
+              // `onapply` gives at once, sets the box (FILT-62)
               event.currentTarget.checked = isSelected(option.value);
               const next = toggled(options, isSelected, option.value);
               picks.press(next);
               // Stryker disable next-line OptionalChaining: unreachable fallback, a filter exists only with an onfilter (FILT-32)
-              onfilter?.({
+              onapply?.({
                 id,
                 state: {
                   kind: "categorical",
