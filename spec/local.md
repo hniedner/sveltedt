@@ -783,8 +783,8 @@ holding the first row shown; a reset restores the initial sort and clears the fi
 **LOCAL-36** An intent whose query fails MUST call `onerror` once with the failure and change nothing: the rows,
 `sort`, `filters`, `search`, the pager and `status` stay as they were.
 - Examples (from R, `{ limit: 10 }`, page 2 shown): sort by `obj` (the failure names `obj`); `onfilters` with an entry
-  for the id `'nope'`, which the map lacks. Each: `onerror` called once with an `Error`, rows r10 to r19, "Showing 11 to 20 of 25
-  rows", `status` `'ready'`, `table.sort` `[]`.
+  for the id `'nope'`, which the map lacks. Each: `onerror` called once with an `Error`, rows r10 to r19, "Showing 11
+  to 20 of 25 rows", `status` `'ready'`, `table.sort` `[]`.
 - Reason: a refused change leaves the table as the user saw it, as the connection helper's refused sort does.
 - Layer: component.
 - Traces: PRD-B21.
