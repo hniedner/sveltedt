@@ -6,6 +6,9 @@ import { defineConfig, devices } from "@playwright/test";
 // engine, INFERRED), and prefers-color-scheme light, under which Playwright's Firefox paints its stand-in colours
 // unless its pref ui.use_standins_for_native_colors is off. No retries: a check that does not repeat is a finding. The
 // file is not named .spec or .test, so the repository's own test runs and its trace never take it for one of theirs.
+// The trace has no screenshots: stopping their screencast on a live page at the end of a test (Page.stopScreencast)
+// went unanswered in 3 of 312 Firefox tests on the runner, and Firefox answered nothing after it until it was killed
+// (MEASURED, #497). A failed shot pair is attached to the report on its own (expectShots).
 const theme = {
   forcedColors: null,
   contrast: null,
@@ -22,7 +25,7 @@ export default defineConfig({
   use: {
     baseURL: "http://127.0.0.1:4173",
     headless: false,
-    trace: "retain-on-failure",
+    trace: { mode: "retain-on-failure", screenshots: false },
   },
   projects: [
     {
