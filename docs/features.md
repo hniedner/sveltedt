@@ -146,6 +146,21 @@ is in [What SvelteDT does not do yet](not-yet.md). SvelteDT holds:
   Limits, until [#98](https://github.com/hniedner/sveltedt/issues/98): a box the application refused to change may
   keep the state the browser toggled it to; Shift+Space, and the box column's place and width when columns move or
   resize, are not yet proved in a browser; the test site has no page with selection yet;
+- child rows, driven by the application's `expanded` (the ids of the open rows; 1 and "1" are one id): with the
+  `detail` snippet, a column after the box column whose header cell is a column header that says "Details" (the
+  `detailsColumn` message) to assistive technology and shows no text, and in each row a disclosure button named by
+  `detailName({ row })`, with `aria-expanded` true while the row's id is in `expanded`. A press calls `onexpand(next)`
+  once with the whole next list: the entries as given, with the row's id, as `getRowId` gave it, added at the end, or
+  every entry that is the row's id left out; the table changes nothing until `expanded` does. Each open row is followed
+  by a detail row whose one cell spans every shown column and holds `detail({ row })`, named by the open row's button
+  in `aria-controls`; a detail row keeps its elements when the rows come again in another order, takes no `rowClass`
+  or `cellClass`, and is not counted by the live count. The empty and stopped cells span the details column. A
+  `detail` that is not a snippet, a `detail` without a `detailName` or an `onexpand`, an `expanded` that is not a list
+  of row ids, or a `detailName` that gives no text for a row gets the alert, which keeps "Reset table". Proved by
+  component tests. Limits, until [#98](https://github.com/hniedner/sveltedt/issues/98): focus on the button and inside
+  a detail row, the Tab order through a detail row, and the details column's place and width when columns move or
+  resize are not yet proved in a browser; the button shows its open or closed state to assistive technology only, not
+  to the eye; the test site has no page with child rows yet;
 - the `panels` snippet, for the application's own panels (an advanced search, batch actions) that a button in its
   `actions` snippet opens: rendered after the toolbar's controls and before the status line, in every state, the
   invalid-input alert's included, with its elements kept when the state changes (proved by component tests). A block
@@ -210,7 +225,9 @@ is in [What SvelteDT does not do yet](not-yet.md). SvelteDT holds:
   on each page, and `hover` a surface on the data row under the pointer where the device can hover; each surface and
   the rows' text read a token, with system-colour fallbacks whose body text keeps a contrast of 4.5 (proved in
   Chromium, Firefox and WebKit); `false` turns one off, and a value that is not a boolean gets the alert
-  ([styling guide](styling.md)). Limit: a row class's background replaces both on its row;
+  ([styling guide](styling.md)). Limits: a row class's background replaces both on its row; an open detail row counts
+  as a row for the stripe, so the rows after it swap stripes, until
+  [#104](https://github.com/hniedner/sveltedt/issues/104);
 - cell borders, off by default: `cellBorders` draws a border between the columns in the divider's token, so that with
   the row dividers and the header's rule each side two cells share has one (proved in Chromium, Firefox and WebKit);
   a value that is not a boolean gets the alert.
