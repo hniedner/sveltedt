@@ -30,7 +30,7 @@ import {
   parsePeerReport,
   MEMBERS,
   peerReport,
-  PROJECTS,
+  PROJECT,
   parseTypeReport,
   prepare,
   verdict,
@@ -139,7 +139,7 @@ const GOOD: State = {
     listener: LISTENER,
     http: HTTP,
     types: MEMBER_TYPES,
-    peers: PEERS,
+    svelte: "5.57.1",
     css: new Map([
       ["_app/immutable/assets/0.css", ".sdt-caption{clip-path:inset(50%)}"],
       ["_app/immutable/assets/5.css", ".global-hook{padding:4px}"],
@@ -152,7 +152,7 @@ const GOOD: State = {
     listener: LISTENER,
     http: BOOTSTRAP_HTTP,
     types: MEMBER_TYPES,
-    peers: PEERS,
+    svelte: "5.57.1",
     css: new Map([[BOOTSTRAP_CSS_FILE, BOOTSTRAP_CSS]]),
   },
   bootstrapVersion: "5.3.9",
@@ -873,13 +873,6 @@ test("CON-20 to CON-27: each plain finding carries the plain id and names what i
       TYPES.planted.errors,
     ],
     [
-      withPlain({ peers: { ...PEERS, real: PEERS.planted } }),
-      "CON-26",
-      [
-        "pnpm peers check reports an issue that names @coding_doc/sveltedt: ✕ unmet peer svelte",
-      ],
-    ],
-    [
       withPlain({ css: new Map([["a.css", "@layer theme{:root{--tw-x:0}}"]]) }),
       "CON-27",
       [
@@ -913,13 +906,12 @@ test("the canaries hold a row for each plain statement read from files or HTTP",
     "CON-23",
     "CON-24",
     "CON-25",
-    "CON-26",
     "CON-27",
   ])
     assert.ok(ids.has(id), id);
 });
 
-test("could not check: the plain app's 404 is not 404, its type check read no file, its planted peer range passed, or its build has no CSS", () => {
+test("could not check: the plain app's 404 is not 404, its type check read no file, or its build has no CSS", () => {
   const cases: [State, string][] = [
     [
       withPlain({
@@ -930,16 +922,6 @@ test("could not check: the plain app's 404 is not 404, its type check read no fi
     [
       withPlain({ types: { ...TYPES, planted: { files: 0, errors: [] } } }),
       "the type check read no file of the plain app",
-    ],
-    [
-      withPlain({ peers: { ...PEERS, planted: PEERS.real } }),
-      "pnpm peers check did not report the planted peer range in the plain app",
-    ],
-    [
-      withPlain({
-        peers: { ...PEERS, planted: { status: 1, text: OTHER_PEER } },
-      }),
-      "pnpm peers check did not report the planted peer range in the plain app",
     ],
     [
       withPlain({ css: new Map() }),
@@ -976,7 +958,8 @@ const withBootstrap = (part: Partial<State["bootstrap"]>): State => ({
 
 test("the canaries hold a row for each Bootstrap statement read from files or HTTP", () => {
   const ids = new Set(CANARIES.map((k) => k.id));
-  for (let n = 31; n <= 38; n++) assert.ok(ids.has(`CON-${n}`), `CON-${n}`);
+  for (const n of [31, 32, 33, 34, 35, 36, 38])
+    assert.ok(ids.has(`CON-${n}`), `CON-${n}`);
   for (const id of ["CON-42", "CON-43"]) assert.ok(ids.has(id), id);
   // CON-43's rows reach its order and layer rule, not only the lookup of the linked file
   assert.ok(
@@ -985,6 +968,24 @@ test("the canaries hold a row for each Bootstrap statement read from files or HT
   );
 });
 
+test("CON-16: the plain and the Bootstrap app install the peer range's lowest Svelte too; one left behind is a finding that names it", () => {
+  assert.deepEqual(found(withPlain({ svelte: "5.57.0" }), "CON-16"), [
+    "the plain app installs svelte 5.57.0, not the peer range's lowest version 5.57.1 (^5.57.1)",
+  ]);
+  assert.deepEqual(found(withBootstrap({ svelte: "5.99.0" }), "CON-16"), [
+    "the Bootstrap app installs svelte 5.99.0, not the peer range's lowest version 5.57.1 (^5.57.1)",
+  ]);
+  // A member that holds no svelte is a finding too, not a pass
+  assert.deepEqual(found(withPlain({ svelte: "" }), "CON-16"), [
+    "the plain app installs no svelte, not the peer range's lowest version 5.57.1 (^5.57.1)",
+  ]);
+  const rows = CANARIES.filter((k) => k.id === "CON-16").map((k) => k.row);
+  for (const label of ["plain", "Bootstrap"])
+    assert.ok(
+      rows.some((row) => row.includes(`the ${label} app`)),
+      `no CON-16 canary row for the ${label} app`,
+    );
+});
 test("CON-31 to CON-38: each Bootstrap finding carries the Bootstrap id and names the Bootstrap app", () => {
   assert.deepEqual(found(withBootstrap({ real: "/repo/dist" }), "CON-31"), [
     `the Bootstrap app's installed package resolves to /repo/dist, outside ${COPY}/node_modules/.pnpm/`,
@@ -1335,16 +1336,11 @@ test("could not check: the Tailwind 4 app's own CSS without one of CON-27's mark
   );
 });
 
-test("CON-11 and CON-26: each peer check is run for its project alone, named as the consumer's manifests name them", () => {
-  const consumer = join(HERE, "..", "consumer");
-  const name = (dir: string): string =>
-    (
-      JSON.parse(readFileSync(join(dir, "package.json"), "utf8")) as {
-        name: string;
-      }
-    ).name;
-  assert.equal(PROJECTS.tailwind, name(consumer));
-  assert.equal(PROJECTS.plain, name(join(consumer, "plain")));
+test("CON-11: the peer check is run for the Tailwind 4 app alone, named as the consumer's manifest names it", () => {
+  const { name } = JSON.parse(
+    readFileSync(join(HERE, "..", "consumer", "package.json"), "utf8"),
+  ) as { name: string };
+  assert.equal(PROJECT, name);
   // A pnpm that reports only for exactly `--filter <project> peers check`
   const dir = mkdtempSync(join(tmpdir(), "peer-filter-"));
   after(() => rmSync(dir, { recursive: true, force: true }));
@@ -1356,14 +1352,10 @@ test("CON-11 and CON-26: each peer check is run for its project alone, named as 
   chmodSync(pnpm, 0o755);
   process.env.PNPM_BIN = pnpm;
   try {
-    for (const project of Object.values(PROJECTS)) {
-      process.env.WANT = project;
-      assert.deepEqual(peerReport(dir, project), {
-        status: 0,
-        text: `${OK}\n`,
-      });
-      assert.equal(peerReport(dir, "another"), undefined);
-    }
+    process.env.WANT = PROJECT;
+    assert.deepEqual(peerReport(dir), { status: 0, text: `${OK}\n` });
+    process.env.WANT = "another";
+    assert.equal(peerReport(dir), undefined);
   } finally {
     delete process.env.PNPM_BIN;
     delete process.env.WANT;
