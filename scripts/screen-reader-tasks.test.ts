@@ -10,7 +10,7 @@ const DOC = readFileSync(
   "utf8",
 );
 const IDS = Object.values(DRIVEN).flat();
-/** A table of rows N1 to N11, each `| Nn | p | t | k | `x` | s |  |`, with `bend` replacing the row of its id. */
+/** A table of the driven rows, each `| Nn | p | t | k | `x` | s |  |`, with `bend` replacing the row of its id. */
 const table = (bend: Record<string, string> = {}): string =>
   IDS.map((id) => bend[id] ?? `| ${id} | p | t | k | \`x\` | s |  |`).join(
     "\n",
