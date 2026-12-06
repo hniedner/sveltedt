@@ -297,8 +297,11 @@ Development dependencies on the same terms as the test toolchain.
   parser GitHub's own `@actions/workflow-parser` uses; a misread file in a supply-chain check would be a false pass, so
   no hand parser. js-yaml 4.3.2, already in the tree through commitlint, would need `@types/js-yaml` and is not the
   parser GitHub's tooling uses. Measured 2026-12-02: the pin adds one package and re-keys vite's optional `yaml` peer
-  in its dependants (59 lockfile lines). zizmor's `unpinned-uses`, `excessive-permissions` and `adhoc-packages` audits
-  stay in CI as a second reader: they have no canaries, not the spec's tables and are not in `pnpm gate`.
+  in its dependants (59 lockfile lines). Since #474, zizmor in CI (`--offline --strict-collection .`: the workflows,
+  every action and the Dependabot file) is the only reader of what the scan handed over: SHA pins (`unpinned-uses`), a
+  job's write token it did not ask for (`excessive-permissions`) and Dependabot's cooldown (`dependabot-cooldown`, 7
+  days, `.github/zizmor.yml`). As a standard tool it is judged by its exit code, with no canaries (G1), and is not in
+  `pnpm gate`.
 
 ## Real-browser toolchain (build 2a)
 

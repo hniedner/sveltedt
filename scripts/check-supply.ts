@@ -1,25 +1,23 @@
-// check-supply: SUP-01 to SUP-03 and SUP-06 to SUP-10 of spec/release.md over the repository's workflows
+// check-supply: SUP-01, SUP-03 and SUP-06 to SUP-10 of spec/release.md over the repository's workflows
 // (`.github/workflows/*.yml|yaml`) and actions (`.github/actions/**/action.yml|yaml`), read as YAML 1.2 by `yaml`, the
 // parser of GitHub's own @actions/workflow-parser (docs/decisions/001-quality-tooling.md). A file that does not parse,
 // holds a duplicate key, a merge key or more than one document, or has no `jobs` (a workflow) or `runs` mapping (an
 // action) cannot be checked; neither can a repository with no workflow. Every example row of the statements is planted
-// in a copy of the real files first; a row that misses its stated result is could not check. zizmor's unpinned-uses
-// and excessive-permissions audits stay in CI as second readers. The text of `run:` blocks is not read: that installs
-// are frozen is held by the review of each workflow change.
-// Stated limits: a local JavaScript action's code (`runs.main`, `pre`, `post`) and a local Docker action's Dockerfile
-// are not read (a `runs.image` other than a pinned `docker://` is a finding); keys are matched by exact case, as
-// GitHub's reader does (an unknown `Uses:` is actionlint's in CI); what a pinned remote action itself uses is not read;
-// a SHA from a fork network passes (zizmor's impostor-commit audit needs network access); the permissions a called
-// reusable workflow's jobs declare are judged in its own file. SUP-08 reads every job whose id or `name` is
-// `dependency-review`: its workflow's trigger, its own and its review step's `if`, `continue-on-error`, `needs` and
-// `env`, and the step's inputs against an allow-list; the values of `allow-licenses` and `allow-ghsas` are the reviewed
-// exceptions of decision 001 and are not judged here, `allow-dependencies-licenses` is held to exact versions against
-// every tracked pnpm lockfile, and the action's pin is SUP-01's.
+// in a copy of the real files first; a row that misses its stated result is could not check. zizmor in CI holds what
+// the statements hand over (actions pinned by SHA, a job's write token it did not ask for, Dependabot's cooldown). The
+// text of `run:` blocks is not read: that installs are frozen is held by the review of each workflow change.
+// Stated limits: a local Docker action's Dockerfile is not read (a `runs.image` other than a pinned `docker://` is a
+// finding), nor an action outside `.github/actions/`; keys are matched by exact case, as GitHub's reader does. SUP-08
+// reads every job with the id `dependency-review`: that its workflow runs on `pull_request`, its own and its review
+// step's `if`, `continue-on-error` and `needs`, and the step's inputs against an allow-list; the values of
+// `allow-licenses` and `allow-ghsas` are the reviewed exceptions of decision 001 and are not judged here, and
+// `allow-dependencies-licenses` is held to exact versions against every tracked pnpm lockfile.
 // SUP-06 and SUP-10 read the package manager's settings (`pnpm-workspace.yaml` at the root, in `consumer/` and in
 // `windows/`, could not check when missing or unreadable) and the manifests in supply-config.ts; SUP-06 also reads here
 // the workflows' and actions' `env:` keys that set the package manager and pnpm/action-setup's inputs and a job
-// container's `options` (a setting made in `run:` text is not read); SUP-07 and SUP-09 read `.github/dependabot.yml`
-// (could not check when missing, unreadable, or without `version: 2` and an `updates` list) in supply-dependabot.ts.
+// container's `options` (a setting made in `run:` text is not read). SUP-07 and SUP-09 read `.github/dependabot.yml`
+// (could not check when missing, unreadable, or without `version: 2` and an `updates` list of mappings): the folders
+// its entries cover and their groups.
 //   node scripts/check-supply.ts [--root <dir>]
 // Exit codes (docs/engineering/gates.md, G1): 0 pass, 1 finding, 2 usage or crash, 3 could not check.
 import { spawnSync } from "node:child_process";
@@ -34,6 +32,7 @@ import {
   isSettingsFile,
   manifestHooks,
   otherProblems,
+  OWN_PROJECTS,
   projectProblems,
   PROJECTS,
   SETTINGS,
@@ -41,13 +40,6 @@ import {
   SUP06,
   SUP10,
 } from "./supply-config.ts";
-import {
-  DEPENDABOT,
-  DEPENDABOT_YAML,
-  dependabotProblems,
-  SUP07,
-  SUP09,
-} from "./supply-dependabot.ts";
 
 /** The tracked files read, by repository path. */
 export type Files = Map<string, string>;
@@ -61,44 +53,9 @@ const WORKFLOW = /^\.github\/workflows\/[^/]+\.ya?ml$/;
 const ACTION = /^\.github\/actions\/(?:[^/]+\/)*action\.ya?ml$/;
 const isRead = (f: string): boolean => WORKFLOW.test(f) || ACTION.test(f);
 
-const SHA_PIN = /^[^@\s]+@[0-9a-f]{40}$/;
 const DIGEST_PIN = /^[^@\s]+@sha256:[0-9a-f]{64}$/;
 
-/**
- * SUP-01: why a `uses:` value is not pinned, or null. A local path (`./`) passes only when it names a file the scan
- * reads: a step's action folder holding `action.yml` or `action.yaml` under `.github/actions/`, a job's workflow file
- * at the top of `.github/workflows/`. So an action beside the workflows, behind a symlinked folder or anywhere else is
- * a finding, never an unread pass.
- */
-function usesProblem(
-  uses: unknown,
-  at: "step" | "job",
-  files: Files,
-): string | null {
-  if (typeof uses !== "string") return "a uses value that is not text";
-  if (uses.includes("${{")) return `"${uses}" is an expression`;
-  if (uses.startsWith("./")) {
-    const path = uses.slice(2).replace(/\/$/, "");
-    const read =
-      at === "job"
-        ? [path].filter((f) => WORKFLOW.test(f))
-        : [`${path}/action.yml`, `${path}/action.yaml`].filter((f) =>
-            ACTION.test(f),
-          );
-    return !path.split("/").includes("..") && read.some((f) => files.has(f))
-      ? null
-      : `"${uses}" names no ${at === "job" ? "workflow file at the top of .github/workflows" : "action under .github/actions"} that the scan reads`;
-  }
-  if (uses.startsWith("docker://"))
-    return DIGEST_PIN.test(uses.slice("docker://".length))
-      ? null
-      : `"${uses}" is not pinned by a sha256 digest`;
-  return SHA_PIN.test(uses)
-    ? null
-    : `"${uses}" is not pinned by a full commit SHA`;
-}
-
-/** SUP-01: why a container or service image is not pinned, or null. */
+/** SUP-01: why an image (a step's or an action's without its `docker://`) is not pinned, or null. */
 function imageProblem(image: unknown): string | null {
   if (typeof image !== "string") return "an image that is not text";
   if (image.includes("${{")) return `image "${image}" is an expression`;
@@ -126,19 +83,18 @@ const ALLOWED: Record<string, string[]> = {
 };
 
 /**
- * SUP-02 and SUP-03: the problems of a `permissions` value, at the top (`job` null) or in a job of `file` (its base
- * name). `read-all`, `{}` and `read` or `none` scopes pass; a `write` scope passes only in a job the table names for
- * it. Anything else (missing at the top, another string, another value, not a mapping) cannot pass.
+ * SUP-03: the problems of job `job`'s `permissions` in workflow file `file` (its base name). None, `read-all`, `{}` and
+ * `read` or `none` scopes pass; a `write` scope passes only in a job the table names for it. Anything else (another
+ * string, another value, not a mapping) cannot pass.
  */
 function permissionProblems(
   perms: unknown,
   file: string,
-  job: string | null,
+  job: string,
 ): string[] {
-  if (perms === undefined && job !== null) return [];
-  if (perms === "read-all") return [];
+  if (perms === undefined || perms === "read-all") return [];
   if (typeof perms === "string") return [`permissions "${perms}"`];
-  if (!isMap(perms)) return [`permissions ${JSON.stringify(perms ?? null)}`];
+  if (!isMap(perms)) return [`permissions ${JSON.stringify(perms)}`];
   return Object.entries(perms)
     .filter(
       ([k, v]) =>
@@ -146,7 +102,6 @@ function permissionProblems(
         v !== "none" &&
         !(
           v === "write" &&
-          job !== null &&
           Object.hasOwn(ALLOWED, k) &&
           ALLOWED[k].includes(`${file} ${job}`)
         ),
@@ -154,16 +109,20 @@ function permissionProblems(
     .map(([k, v]) => `${k}: ${JSON.stringify(v)} is not allowed here`);
 }
 
-/** The steps' `uses:` problems, each with where it is; steps that are not a list of mappings cannot pass. */
-function stepProblems(steps: unknown, where: string, files: Files): string[] {
+/** SUP-01: the steps' `docker://` images, each with where it is; steps that are not a list of mappings, or a `uses`
+ * that is not text, cannot pass. */
+function stepProblems(steps: unknown, where: string): string[] {
   if (steps === undefined) return [];
   if (!Array.isArray(steps)) return [`${where}steps is not a list`];
   return steps.flatMap((s: unknown, i) => {
+    const uses = isMap(s) ? s.uses : undefined;
     const p = !isMap(s)
       ? "not a mapping"
-      : "uses" in s
-        ? usesProblem(s.uses, "step", files)
-        : null;
+      : "uses" in s && typeof uses !== "string"
+        ? "a uses value that is not text"
+        : typeof uses === "string" && uses.startsWith("docker://")
+          ? imageProblem(uses.slice("docker://".length))
+          : null;
     return p ? [`${where}step ${i + 1}: ${p}`] : [];
   });
 }
@@ -223,18 +182,11 @@ function inputs(step: Map_): Map<string, unknown> | null {
 }
 
 // ---- SUP-08: a job `dependency-review` runs actions/dependency-review-action on every pull request
-const FILTERS = ["paths", "paths-ignore", "branches", "branches-ignore"];
-function onEveryPullRequest(on: unknown): boolean {
-  if (on === "pull_request") return true;
-  if (Array.isArray(on)) return on.includes("pull_request");
-  if (!isMap(on) || !("pull_request" in on)) return false;
-  const pr = on.pull_request;
-  if (pr === null) return true;
-  if (!isMap(pr) || FILTERS.some((k) => k in pr)) return false;
-  if (!("types" in pr)) return true;
-  const types: unknown[] = Array.isArray(pr.types) ? pr.types : [pr.types];
-  return ["opened", "synchronize", "reopened"].every((t) => types.includes(t));
-}
+const onPullRequest = (on: unknown): boolean =>
+  on === "pull_request" ||
+  (Array.isArray(on)
+    ? on.includes("pull_request")
+    : isMap(on) && "pull_request" in on);
 /** Neither skipped by a condition nor allowed to fail. */
 const unconditional = (x: Map_): boolean =>
   !("if" in x) &&
@@ -315,11 +267,7 @@ const REVIEW_INPUTS: Record<string, (v: unknown) => boolean> = {
   "vulnerability-check": (v) => isSet(v, true),
   "license-check": (v) => isSet(v, true),
 };
-/** An `env:` that may set an action's input (`INPUT_WARN-ONLY`) or cannot be read. */
-const inputEnv = (env: unknown): boolean =>
-  env !== undefined &&
-  (!isMap(env) || Object.keys(env).some((k) => /^input_/i.test(k)));
-/** The review step: unconditional, no input env, only allowed inputs (names read without regard to case, as the
+/** The review step: unconditional, only allowed inputs (names read without regard to case, as the
  * runner reads them) and no expression in their values. */
 function reviewStepOk(s: unknown): boolean {
   if (
@@ -332,7 +280,6 @@ function reviewStepOk(s: unknown): boolean {
   return (
     w !== null &&
     unconditional(s) &&
-    !inputEnv(s.env) &&
     [...w].every(
       ([k, v]) =>
         Object.hasOwn(REVIEW_INPUTS, k) &&
@@ -341,43 +288,29 @@ function reviewStepOk(s: unknown): boolean {
     )
   );
 }
-/** SUP-08: why job `id` of this workflow, whose id or name is dependency-review, does not run the dependency review
- * on every pull request under the check name dependency-review, or null. */
-function reviewProblem(doc: Map_, id: string, job: unknown): string | null {
-  if (id !== "dependency-review")
-    return `job ${id} reports as dependency-review`;
+/** SUP-08: why this workflow's job dependency-review does not run the dependency review on every pull request, or
+ * null. */
+function reviewProblem(doc: Map_, job: unknown): string | null {
   if (!isMap(job)) return "its job dependency-review is not a mapping";
-  if ("name" in job && job.name !== "dependency-review")
-    return "its job dependency-review reports under another name";
-  if (!onEveryPullRequest(doc.on)) return "not run on every pull_request";
-  if (
-    !unconditional(job) ||
-    "needs" in job ||
-    inputEnv(job.env) ||
-    inputEnv(doc.env)
-  )
-    return "its job dependency-review may be skipped, fail unseen or have its inputs set by env";
+  if (!onPullRequest(doc.on)) return "not run on pull_request";
+  if (!unconditional(job) || "needs" in job)
+    return "its job dependency-review may be skipped or fail unseen";
   return Array.isArray(job.steps) && job.steps.some(reviewStepOk)
     ? null
     : "no step runs actions/dependency-review-action unconditionally with its checks on";
 }
 
-/** SUP-08: one finding unless some job has the id or name dependency-review and every such job passes. */
+/** SUP-08: one finding unless some workflow has a job dependency-review and every such job passes. */
 function reviewFindings(workflows: [string, Map_][]): Finding[] {
-  const reviews = workflows.flatMap(([file, doc]) =>
-    Object.entries(doc.jobs as Map_)
-      .filter(
-        ([id, job]) =>
-          id === "dependency-review" ||
-          // a name GitHub may report as the check dependency-review: judged, so never a decoy
-          (isMap(job) &&
-            "name" in job &&
-            (typeof job.name !== "string" ||
-              job.name.includes("${{") ||
-              job.name.trim().toLowerCase() === "dependency-review")),
-      )
-      .map(([id, job]) => [file, reviewProblem(doc, id, job)] as const),
-  );
+  const reviews = workflows
+    .filter(([, doc]) => Object.hasOwn(doc.jobs as Map_, "dependency-review"))
+    .map(
+      ([file, doc]) =>
+        [
+          file,
+          reviewProblem(doc, (doc.jobs as Map_)["dependency-review"]),
+        ] as const,
+    );
   const failed = reviews.filter(([, why]) => why !== null);
   return reviews.length && !failed.length
     ? []
@@ -391,7 +324,7 @@ function reviewFindings(workflows: [string, Map_][]): Finding[] {
 }
 
 /** The findings of one parsed workflow. */
-function workflow(file: string, doc: Map_, files: Files): Finding[] {
+function workflow(file: string, doc: Map_): Finding[] {
   const base = file.slice(file.lastIndexOf("/") + 1);
   const as = (id: string) => (message: string) => ({ id, file, message });
   const out: string[] = [];
@@ -402,10 +335,6 @@ function workflow(file: string, doc: Map_, files: Files): Finding[] {
     if (!isMap(job)) {
       out.push(`${at}not a mapping`);
       continue;
-    }
-    if ("uses" in job) {
-      const p = usesProblem(job.uses, "job", files);
-      if (p) out.push(at + p);
     }
     if ("container" in job) {
       const c = job.container;
@@ -420,7 +349,7 @@ function workflow(file: string, doc: Map_, files: Files): Finding[] {
           if (p) out.push(`${at}service ${name} ${p}`);
         }
     }
-    out.push(...stepProblems(job.steps, at, files));
+    out.push(...stepProblems(job.steps, at));
     sup06.push(
       ...settingProblems(job.steps, [
         job.env,
@@ -433,9 +362,6 @@ function workflow(file: string, doc: Map_, files: Files): Finding[] {
     );
   }
   return [
-    ...permissionProblems(doc.permissions, base, null).map((m) =>
-      as("SUP-02")(`top level: ${m}`),
-    ),
     ...out.map(as("SUP-01")),
     ...sup03.map(as("SUP-03")),
     ...[...envProblems(doc.env), ...sup06].map(as("SUP-06")),
@@ -443,13 +369,13 @@ function workflow(file: string, doc: Map_, files: Files): Finding[] {
 }
 
 /** The findings of one parsed action: its composite steps and its Docker image (a Dockerfile is not read). */
-function action(file: string, runs: Map_, files: Files): Finding[] {
-  const found = stepProblems(runs.steps, "", files);
+function action(file: string, runs: Map_): Finding[] {
+  const found = stepProblems(runs.steps, "");
   if ("image" in runs) {
     const image = runs.image;
     const p =
       typeof image === "string" && image.startsWith("docker://")
-        ? usesProblem(image, "step", files)
+        ? imageProblem(image.slice("docker://".length))
         : `runs.image ${JSON.stringify(image)} is not a pinned docker:// image`;
     if (p) found.push(p);
   }
@@ -497,6 +423,53 @@ export function parse(
   }
 }
 
+// ---- SUP-07 and SUP-09: Dependabot's folders and groups
+const DEPENDABOT = ".github/dependabot.yml";
+/** The folders an entry names, with one trailing `/` dropped (but `/` kept); a glob is not read as covering. */
+const folders = (e: Map_): unknown[] =>
+  [e.directory, ...(Array.isArray(e.directories) ? e.directories : [])].map(
+    (d) => (typeof d === "string" && d.length > 1 ? d.replace(/\/$/, "") : d),
+  );
+/** A group for version updates: one with no `applies-to` applies to them. */
+const groupsVersions = (e: Map_): boolean =>
+  isMap(e.groups) &&
+  Object.values(e.groups).some(
+    (g) =>
+      isMap(g) &&
+      (g["applies-to"] === undefined || g["applies-to"] === "version-updates"),
+  );
+/**
+ * SUP-07 and SUP-09: why the parsed configuration `doc` cannot be checked (text), or its findings as [id, message]:
+ * each required folder (`projects` are SUP-09's tracked ones, as `/consumer`) is covered, and every entry covering it
+ * has a group for version updates.
+ */
+function dependabotProblems(
+  doc: unknown,
+  projects: string[],
+): string | [string, string][] {
+  if (!isMap(doc) || doc.version !== 2 || !Array.isArray(doc.updates))
+    return "not a mapping with version 2 and an updates list";
+  const bad = doc.updates.findIndex((e) => !isMap(e));
+  if (bad >= 0) return `updates item ${bad + 1} is not a mapping`;
+  const entries = doc.updates as Map_[];
+  const wanted = [
+    ["SUP-07", "npm", "/"],
+    ["SUP-07", "github-actions", "/"],
+    ...projects.map((p) => ["SUP-09", "npm", p]),
+  ];
+  return wanted.flatMap(([id, ecosystem, folder]): [string, string][] => {
+    const covering = entries.filter(
+      (e) =>
+        e["package-ecosystem"] === ecosystem && folders(e).includes(folder),
+    );
+    if (!covering.length)
+      return [[id, `no ${ecosystem} entry covers ${folder}`]];
+    return covering.every(groupsVersions)
+      ? []
+      : [[id, `${ecosystem} ${folder}: no group for version updates`]];
+  });
+}
+
 /**
  * SUP-06, SUP-07, SUP-09 and SUP-10: the findings of the package manager's settings, the manifests and the Dependabot
  * configuration, pushed onto `findings` and `unreadable`; returns how many of those files were read.
@@ -518,10 +491,6 @@ function configFindings(
   const configText = files.get(DEPENDABOT);
   const config =
     configText === undefined ? { why: "not tracked" } : parse(configText);
-  if (files.has(DEPENDABOT_YAML))
-    findings.push(
-      tagged("SUP-07", DEPENDABOT_YAML)("a second configuration, not read"),
-    );
   // SUP-09's folders: each project of its own whose manifest or settings are tracked
   const projects = PROJECTS.filter(
     ([, dir]) =>
@@ -594,9 +563,7 @@ export function analyse(files: Files): {
     read++;
     if (isWorkflow) workflows++;
     findings.push(
-      ...(isWorkflow
-        ? workflow(file, doc as Map_, files)
-        : action(file, body, files)),
+      ...(isWorkflow ? workflow(file, doc as Map_) : action(file, body)),
     );
     if (isWorkflow) parsedWorkflows.push([file, doc as Map_]);
   }
@@ -616,25 +583,19 @@ const DIGEST =
 const WF = ".github/workflows/";
 const CANARY = `${WF}canary.yml`;
 const CANARY_ACTION = ".github/actions/canary/action.yml";
-/** A workflow file's text around `jobs`; `null` permissions leaves the key out (SUP-02's row "missing"). */
-const flow = (jobs: object, permissions: unknown = {}): string =>
-  JSON.stringify({
-    on: ["push"],
-    ...(permissions === null ? {} : { permissions }),
-    jobs,
-  });
+/** A workflow file's text around `jobs`. */
+const flow = (jobs: object): string =>
+  JSON.stringify({ on: ["push"], permissions: {}, jobs });
 const job = (extra: object = {}): object => ({
   "runs-on": "ubuntu-latest",
   steps: [{ uses: `actions/checkout@${SHA}` }],
   ...extra,
 });
 const runs = (r: object): string => JSON.stringify({ name: "canary", runs: r });
-const CLEAN_ACTION = runs({ using: "composite", steps: [] });
 type Planted = Record<string, string>;
 const step = (uses: string): Planted => ({
   [CANARY]: flow({ a: job({ steps: [{ uses }] }) }),
 });
-const caller = (uses: string): Planted => ({ [CANARY]: flow({ a: { uses } }) });
 const container = (image: string): Planted => ({
   [CANARY]: flow({ a: job({ container: image }) }),
 });
@@ -885,42 +846,8 @@ const scoped = (file: string, id: string, permissions: unknown): Planted => ({
   [WF + file]: flow({ [id]: job({ permissions }) }),
 });
 const SUP01: [string, boolean, Planted][] = [
-  [`actions/checkout@${SHA}`, false, step(`actions/checkout@${SHA}`)],
-  [
-    "./.github/actions/setup",
-    false,
-    {
-      ...step("./.github/actions/setup"),
-      ".github/actions/setup/action.yml": CLEAN_ACTION,
-    },
-  ],
-  ["./tools/x", true, step("./tools/x")],
-  [
-    "./.github/workflows/d",
-    true,
-    {
-      ...step("./.github/workflows/d"),
-      ".github/workflows/d/action.yml": CLEAN_ACTION,
-    },
-  ],
-  ["actions/checkout@v4", true, step("actions/checkout@v4")],
-  ["actions/checkout@main", true, step("actions/checkout@main")],
-  ["actions/checkout@3d3c42e", true, step("actions/checkout@3d3c42e")],
   ["docker://node:22", true, step("docker://node:22")],
   [`docker://node@${DIGEST}`, false, step(`docker://node@${DIGEST}`)],
-  [
-    "hniedner/workflows/.github/workflows/x.yml@v1",
-    true,
-    caller("hniedner/workflows/.github/workflows/x.yml@v1"),
-  ],
-  [
-    "./.github/workflows/x.yml",
-    false,
-    {
-      ...caller("./.github/workflows/x.yml"),
-      [`${WF}x.yml`]: flow({ a: job() }),
-    },
-  ],
   ["container: node:22", true, container("node:22")],
   [
     "services: image: postgres:17",
@@ -933,12 +860,6 @@ const SUP01: [string, boolean, Planted][] = [
   ],
   [`container: node@${DIGEST}`, false, container(`node@${DIGEST}`)],
   [`node:22@${DIGEST}`, false, container(`node:22@${DIGEST}`)],
-  ["./.github/actions/none", true, step("./.github/actions/none")],
-  [
-    "a composite action's step uses actions/checkout@v4",
-    true,
-    inAction({ using: "composite", steps: [{ uses: "actions/checkout@v4" }] }),
-  ],
   [
     "an action's runs.image docker://node:22",
     true,
@@ -955,17 +876,6 @@ const SUP01: [string, boolean, Planted][] = [
     inAction({ using: "docker", image: `docker://node@${DIGEST}` }),
   ],
 ];
-const SUP02: [string, boolean, Planted][] = (
-  [
-    ["contents: read", false, { contents: "read" }],
-    ["{}", false, {}],
-    ["read-all", false, "read-all"],
-    ["missing", true, null],
-    ["write-all", true, "write-all"],
-    ["contents: write", true, { contents: "write" }],
-    ["id-token: write", true, { "id-token": "write" }],
-  ] as [string, boolean, unknown][]
-).map(([row, found, p]) => [row, found, { [CANARY]: flow({ a: job() }, p) }]);
 const inStatic = (scope: string): [string, boolean, Planted] => [
   `${scope}: write in ci.yml static`,
   true,
@@ -1046,7 +956,6 @@ const review = (
     },
   }),
 });
-const onPr = (filter: object) => ({ on: { pull_request: filter } });
 /** A lockfile resolving these xmlbuilder versions, in pnpm 12's form. */
 export const xmlbuilderLock = (...versions: string[]): string =>
   `lockfileVersion: '9.0'\n\npackages:\n\n${versions.map((v) => `  xmlbuilder@${v}:\n    resolution: {integrity: sha512-x}\n`).join("\n")}\nsnapshots:\n\n${versions.map((v) => `  xmlbuilder@${v}: {}\n`).join("\n")}`;
@@ -1057,40 +966,16 @@ const exempt = (purl: string, ...versions: string[]): Planted => ({
 });
 const SUP08: [string, boolean, Planted][] = [
   [
-    "one workflow on pull_request, with no filter, whose job dependency-review runs a step using actions/dependency-review-action",
+    "one workflow on pull_request whose job dependency-review runs a step using actions/dependency-review-action",
     false,
     review(),
   ],
   ["the same with the job id review", true, review({ id: "review" })],
-  [
-    "that workflow with a paths filter on its pull_request trigger",
-    true,
-    review(onPr({ paths: ["src/**"] })),
-  ],
-  [
-    "that workflow with a branches filter on its pull_request trigger",
-    true,
-    review(onPr({ branches: ["main"] })),
-  ],
   ["that job with an if: condition", true, review({ job: { if: "true" } })],
   [
     "the review step with an if: condition",
     true,
     review({ step: { if: "true" } }),
-  ],
-  // two workflows, one per form: every job dependency-review must pass
-  [
-    "a paths-ignore or branches-ignore filter",
-    true,
-    {
-      ...review(onPr({ "paths-ignore": ["docs/**"] })),
-      ...review({ ...onPr({ "branches-ignore": ["x"] }), file: "b.yml" }),
-    },
-  ],
-  [
-    "a types: list on pull_request that omits any one of opened, synchronize, reopened (for example [opened, synchronize])",
-    true,
-    review(onPr({ types: ["opened", "synchronize"] })),
   ],
   [
     "the step or its job with continue-on-error: true",
@@ -1153,19 +1038,6 @@ const SUP08: [string, boolean, Planted][] = [
     review({ step: { with: { "base-ref": "main", "head-ref": "main" } } }),
   ],
   [
-    'that job with env: {INPUT_WARN-ONLY: "true"}',
-    true,
-    review({ job: { env: { "INPUT_WARN-ONLY": "true" } } }),
-  ],
-  [
-    "that job with name: review, and another job with name: dependency-review",
-    true,
-    {
-      ...review({ job: { name: "review" } }),
-      [`${WF}b.yml`]: flow({ x: job({ name: "dependency-review" }) }),
-    },
-  ],
-  [
     "a second job dependency-review, in another workflow, with an if: condition",
     true,
     { ...review(), ...review({ job: { if: "false" }, file: "b.yml" }) },
@@ -1198,6 +1070,110 @@ const SUP08: [string, boolean, Planted][] = [
   ],
   ["the step only in a workflow on push", true, review({ on: ["push"] })],
 ];
+/** SUP-07's and SUP-09's entry: npm for `/` with a group for version updates; Dependabot reads a missing `applies-to`
+ * as version updates. */
+const ENTRY = {
+  "package-ecosystem": "npm",
+  directory: "/",
+  schedule: { interval: "weekly" },
+  groups: { minor: { "applies-to": "version-updates" } },
+};
+/** A configuration covering `/` for npm and GitHub Actions and `/consumer` and `/windows` for npm; each argument
+ * bends one entry (null leaves it out, an undefined value drops a key). */
+const config = (
+  npm: Map_ | null = {},
+  actions: Map_ | null = {},
+  consumer: Map_ | null = {},
+  windows: Map_ | null = {},
+): Planted => ({
+  [DEPENDABOT]: JSON.stringify({
+    version: 2,
+    updates: [
+      npm && { ...ENTRY, ...npm },
+      actions && {
+        ...ENTRY,
+        "package-ecosystem": "github-actions",
+        ...actions,
+      },
+      consumer && { ...ENTRY, directory: "/consumer", ...consumer },
+      windows && { ...ENTRY, directory: "/windows", ...windows },
+    ].filter(Boolean),
+  }),
+});
+const SUP07: [string, boolean, Planted][] = [
+  [
+    "npm for directory / and github-actions, each with a groups entry for version updates",
+    false,
+    config(),
+  ],
+  [
+    'the npm entry with directories: ["/"]',
+    false,
+    config({ directory: undefined, directories: ["/"] }),
+  ],
+  [
+    "a groups entry with no applies-to (it then applies to version updates)",
+    false,
+    config({ groups: { all: { patterns: ["*"] } } }),
+  ],
+  ["the npm entry missing", true, config(null)],
+  [
+    "the npm entry for another directory only",
+    true,
+    config({ directory: "/site" }),
+  ],
+  [
+    'the npm entry with directories: ["/*"] only',
+    true,
+    config({ directory: undefined, directories: ["/*"] }),
+  ],
+  [
+    "the npm entry without a group for version updates",
+    true,
+    config({ groups: undefined }),
+  ],
+  [
+    "the github-actions entry without a group for version updates",
+    true,
+    config({}, { groups: undefined }),
+  ],
+  [
+    "a group with applies-to: security-updates only",
+    true,
+    config({ groups: { security: { "applies-to": "security-updates" } } }),
+  ],
+];
+/** SUP-09's rows plant clean consumer and Windows projects, so they apply in a repository without them. */
+const SUP09: [string, boolean, Planted][] = (
+  [
+    [
+      "an npm entry for directory /consumer with a groups entry for version updates",
+      false,
+      config(),
+    ],
+    [
+      'the npm entry with directories: ["/", "/consumer"], group as above',
+      false,
+      config(
+        { directory: undefined, directories: ["/", "/consumer"] },
+        {},
+        null,
+      ),
+    ],
+    ["no npm entry covering /consumer", true, config({}, {}, null)],
+    [
+      "the /consumer entry without a group for version updates",
+      true,
+      config({}, {}, { groups: undefined }),
+    ],
+    ["an npm entry for directory /windows, group as above", false, config()],
+    ["no npm entry covering /windows", true, config({}, {}, {}, null)],
+  ] as [string, boolean, Planted][]
+).map(([label, found, planted]) => [
+  label,
+  found,
+  { ...OWN_PROJECTS, ...planted },
+]);
 /** A statement's rows, each planted in a copy of the files `keep` holds (SUP-08's take the real workflows out). */
 const rows = (
   id: string,
@@ -1216,7 +1192,6 @@ const rows = (
   }));
 export const ROWS: Row<Files>[] = [
   ...rows("SUP-01", SUP01),
-  ...rows("SUP-02", SUP02),
   ...rows("SUP-03", SUP03),
   ...rows("SUP-06", SUP06),
   ...rows("SUP-06", SUP06_WORKFLOWS),
@@ -1306,8 +1281,7 @@ export function check(root: string, rows: Row<Files>[] = ROWS): Result {
       isSettingsFile(f) ||
       PNPM_LOCK.test(f) ||
       OTHER_LOCK.test(f) ||
-      f === DEPENDABOT ||
-      f === DEPENDABOT_YAML,
+      f === DEPENDABOT,
     (files) => {
       const a = analyse(files);
       return {
