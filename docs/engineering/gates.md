@@ -273,8 +273,8 @@ adopted now: the workflow lockfile `.github/workflows/actions.lock`, which "supe
 lockfiles)*; the pages read did not show its release status or how Dependabot updates it. Reopen when they do.
 
 **Release workflows: trusted publishing, no stored tokens.** On a `v*` tag. Job `build` (no cache) builds, packs
-and checks the package (`check-package.ts`) and uploads it; the mutation run (G8) comes before the merge that tags. Job
-`publish` runs in the environment `npm`, whose required reviewer is the owner (method §1: the owner decides
+and checks the package (`check-package.ts`) and uploads it; the mutation run (G8) comes before the merge that tags.
+Job `publish` runs in the environment `npm`, whose required reviewer is the owner (method §1: the owner decides
 releases); required reviewers are
 available on public repos on every plan *(fetched, environments)*.
 - npm, `@coding_doc/sveltedt`: trusted publishing over OIDC; npm CLI 11.5.1+ and Node 22.14.0+; GitHub-hosted runner; the
