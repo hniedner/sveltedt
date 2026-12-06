@@ -345,6 +345,45 @@ function duplicateIds(statements: Statement[]): string[] {
   return found;
 }
 
+// The spec statements each check-repo step proves whole when it passes, written out so a search for an id finds its
+// step. trace counts a statement no marker names as tested by a gate step when every step that names it passed earlier
+// in the same run (gates.md G6); a statement a step proves only in part is not here. An id here that no spec holds
+// counts nothing; trace.test.ts holds each id to a statement and to its step's script.
+export const PROVES: Record<string, string[]> = {
+  dependencies: ["SUP-04"],
+  supply: [
+    ...["SUP-01", "SUP-02", "SUP-03", "SUP-05", "SUP-06", "SUP-07"],
+    ...["SUP-08", "SUP-09", "SUP-10"],
+    ...["REL-01", "REL-03", "REL-04", "REL-05", "REL-06", "REL-07"],
+  ],
+  stylesheet: [
+    ...["THEME-01", "THEME-02", "THEME-04", "THEME-12", "THEME-13"],
+    ...["THEME-34", "THEME-46", "THEME-47", "THEME-57"],
+  ],
+  package: [
+    ...["PKG-01", "PKG-02", "PKG-03", "PKG-04", "PKG-05", "PKG-06"],
+    ...["PKG-07", "PKG-08", "PKG-09", "PKG-10", "PKG-11", "PKG-12"],
+    ...["REL-08", "THEME-04"],
+  ],
+  consumer: [
+    ...["CON-01", "CON-02", "CON-03", "CON-04", "CON-05", "CON-09"],
+    ...["CON-11", "CON-14", "CON-16", "CON-20", "CON-21", "CON-22"],
+    ...["CON-23", "CON-24", "CON-25", "CON-26", "CON-27", "CON-31"],
+    ...["CON-32", "CON-33", "CON-34", "CON-35", "CON-36", "CON-37"],
+    ...["CON-38", "CON-42", "CON-43", "CON-44", "CON-47"],
+  ],
+};
+
+/** The ids of PROVES whose every naming step is in `passed`, each with those steps. */
+export function gateProven(passed: Set<string>): Map<string, string[]> {
+  const owners = new Map<string, string[]>();
+  for (const [step, ids] of Object.entries(PROVES))
+    for (const id of ids) owners.set(id, [...(owners.get(id) ?? []), step]);
+  return new Map(
+    [...owners].filter(([, steps]) => steps.every((s) => passed.has(s))),
+  );
+}
+
 /** A spec file the step reads: top level of spec/, Markdown. */
 const SPEC_FILE = /^spec\/[^/]+\.md$/;
 
@@ -381,9 +420,14 @@ function judgeRun(
 
 /**
  * The step: spec statements and markers read, results judged, untested statements listed. The marked files' results
- * go to reports/trace/.
+ * go to reports/trace/. `gate` holds the statements that check-repo steps proved earlier in this run, each with its
+ * steps (PROVES): one no marker names counts as tested by a gate step.
  */
-function trace(root: string, list: Set<string>): Result {
+function trace(
+  root: string,
+  list: Set<string>,
+  gate: ReadonlyMap<string, string[]> = new Map(),
+): Result {
   // This run's reports only: the folder is reset first, whatever the step then finds
   const reports = freshReports(root, "trace");
   const specFiles = [...list].filter((f) => SPEC_FILE.test(f)).sort();
@@ -447,7 +491,11 @@ function trace(root: string, list: Set<string>): Result {
     ok = judged.ok;
   }
   const named = new Set(markers.map((m) => m.id));
-  const untested = statements.filter((s) => !named.has(s.id)).map((s) => s.id);
+  const untested = statements
+    .filter((s) => !named.has(s.id) && !gate.has(s.id))
+    .map((s) => s.id);
+  const byGate = statements.filter((s) => !named.has(s.id) && gate.has(s.id));
+  const gateSteps = [...new Set(byGate.flatMap((s) => gate.get(s.id) ?? []))];
   const tested = new Set(ok.map((m) => m.id));
   const listed = untested.length
     ? [
@@ -468,7 +516,7 @@ function trace(root: string, list: Set<string>): Result {
     ]);
   return result(
     PASS,
-    `${specFiles.length} spec file(s), ${statements.length} statement(s), ${markers.length} marker(s), ${results} test result(s) read; ${tested.size} of ${statements.length} statements tested${left.length ? `; ${left.length} marker(s) left to the browser step` : ""}`,
+    `${specFiles.length} spec file(s), ${statements.length} statement(s), ${markers.length} marker(s), ${results} test result(s) read; ${tested.size} of ${statements.length} statements tested${byGate.length ? ` by a marked test, ${byGate.length} by a gate step (${gateSteps.join(", ")})` : ""}${left.length ? `; ${left.length} marker(s) left to the browser step` : ""}`,
     listed,
   );
 }
