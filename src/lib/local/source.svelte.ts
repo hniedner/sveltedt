@@ -6,7 +6,7 @@ import type {
   DataTableSortEntry,
   PaginationQueryProps,
 } from "../types.ts";
-import { nextQuery } from "../intents.js";
+import { nextFilters, nextQuery } from "../intents.js";
 import type { HeldQuery, QueryIntent } from "../intents.ts";
 import { createLocalQuery } from "./query.js";
 import type { LocalColumns, LocalPage } from "./query.ts";
@@ -185,11 +185,17 @@ export function createLocalSource<Row = unknown>(
         return held.search;
       },
       onsort: (sort: DataTableSortEntry[]) => apply({ kind: "sort", sort }),
-      onfilter: (change: { id: string; state: DataTableFilterState }) =>
-        apply({ kind: "filter", ...change }),
+      onfilter: ({ id, state }: { id: string; state: DataTableFilterState }) =>
+        apply({
+          kind: "filters",
+          filters: nextFilters(held.filters, id, state),
+        }),
       onclearfilter: ({ id }: { id: string }) =>
-        apply({ kind: "clearfilter", id }),
-      onclearfilters: () => apply({ kind: "clearfilters" }),
+        apply({
+          kind: "filters",
+          filters: nextFilters(held.filters, id, null),
+        }),
+      onclearfilters: () => apply({ kind: "filters", filters: {} }),
       onsearch: (search: string) => apply({ kind: "search", search }),
       // Restores the initial sort and clears the filters and the search; the page size is kept
       onreset: () => apply({ kind: "reset", sort: initialSort }),
