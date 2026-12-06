@@ -9,9 +9,10 @@ export type DragSide = Readonly<{
   cancel: () => void;
 }>;
 
-// Makes an element draggable by a pointer for `side`, and returns the listeners' removal for an $effect, whose cleanup
-// runs when the element goes. The listeners are the element's own: Svelte would hand a markup handler a key only at
-// the root it mounted in, after the elements between have seen it (COL-16)
+// Makes an element draggable by a pointer for `side`, and returns the cleanup for an $effect, which runs when the
+// element goes: it removes the listeners and ends a drag the element still holds. The listeners are the element's own:
+// Svelte delegates a markup handler of `keydown` (and of `pointerdown`, `pointermove` and `pointerup`) to the root it
+// mounted in, which would see the key after the elements between have (COL-16)
 export function pointerDrag(element: HTMLElement, side: DragSide): () => void {
   // The pointer whose drag the element holds, null with no drag
   let pointer: number | null = null;
