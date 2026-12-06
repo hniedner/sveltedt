@@ -2629,7 +2629,7 @@ cannot be shown.") instead of its controls.
   | `offset` is -25, 2.5, `NaN`, `Infinity` or 2^53 | `offsetInvalid` | "The page offset is not a valid number." |
   | `limit` is 0, -10, 2.5, `NaN`, `Infinity` or 2^53 | `limitInvalid` | "The page size is not a valid number." |
   | `label` is empty or blank | `labelEmpty` | "Pager label must not be empty." |
-  | `sizes` is not a list (a string, a number), or holds 0, 2.5 or the same size twice | `sizesInvalid` | "The page sizes are not valid." |
+  | `sizes` is not a list (a string, a number), or holds 0, 2.5, the same size twice or a hole (`[10, , 25]`) | `sizesInvalid` | "The page sizes are not valid." |
   | `sizes` is not empty and does not hold `limit` | `limitNotInSizes` | "The page size is not one of the offered sizes." |
   | `onpage` is not given | `pageHandlerMissing` | "The pager has no page handler." |
   | `sizes` is not empty and `onsize` is not given | `sizeHandlerMissing` | "The page-size select has no handler." |
@@ -2670,7 +2670,9 @@ cannot be shown.") instead of its controls.
   The gap mark "…" is a symbol hidden from assistive technology (PAGE-11), not a word. The keys are the pager's own:
   `invalidInput` is also a key of the table's `messages` (RND-05), and each component reads only its own prop.
   `PageSize`'s `messages` holds `sizeLabel`, `sizeOption` and `invalidInput` only, so the pager's full object passed
-  to it shows its label and options (and its alert text).
+  to it shows its label and options, and its `invalidInput` replaces `PageSize`'s own default, as one object passed
+  to the table and the pager shows one alert text in both. An entry of `PageSize`'s left out, or given as the last
+  row says, keeps `PageSize`'s default.
 - Reason: consumers translate and reword without forking the component.
 - Layer: component.
 - Traces: PRD-I1, PRD-B26.
@@ -2922,7 +2924,7 @@ cannot be shown.") instead of its select.
   | Code (PAGE-16's text) | Input |
   |---|---|
   | `limitInvalid` | `limit 0`; `limit 0` with `sizes []` |
-  | `sizesInvalid` | `sizes [10, 10]` |
+  | `sizesInvalid` | `sizes [10, 10]`; `sizes [10, , 25]` (a hole) |
   | `limitNotInSizes` | `limit 30` |
   | `sizeHandlerMissing` | no `onsize` |
 

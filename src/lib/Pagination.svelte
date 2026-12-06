@@ -9,7 +9,7 @@ The pager. Its props are {@link PaginationProps}.
   import { defaultPagerMessages, mergeMessages } from "./messages.js";
   import PageSize from "./PageSize.svelte";
   import { pageNumbers, pagerState, validatePager } from "./pager.js";
-  import type { PaginationProps } from "./types.js";
+  import type { PageSizeProps, PaginationProps } from "./types.js";
 
   const props: PaginationProps = $props();
   const words = $derived(mergeMessages(defaultPagerMessages, props.messages));
@@ -34,12 +34,6 @@ The pager. Its props are {@link PaginationProps}.
         : ""),
   );
 
-  // The select's handler: validatePager requires `onsize` while `sizes` is not empty, and PageSize calls it only then
-  function onsize(size: number): void {
-    // Stryker disable next-line OptionalChaining: unreachable fallback, PageSize shows a select only with sizes (PAGE-16)
-    props.onsize?.(size);
-  }
-
   // A pressed button takes focus, without scrolling, also where a click does not give it (A11Y-19, A11Y-17), before the
   // callback so an application that moves focus itself keeps its choice. A step that cannot move stays a focusable
   // button and emits nothing (PAGE-05, PAGE-13)
@@ -54,8 +48,14 @@ The pager. Its props are {@link PaginationProps}.
 {:else}
   <nav class="sdt-pager" aria-label={props.label}>
     <!-- The select is PageSize's (PRD-B9), which renders nothing for no sizes; validatePager has checked its props,
-         so it shows no alert of its own -->
-    <PageSize limit={props.limit} {sizes} {onsize} messages={words} />
+         so it shows no alert of its own. `onsize` is given whenever sizes is not empty (sizeHandlerMissing); were it
+         ever not, PageSize's own check would show its alert, not a select that does nothing -->
+    <PageSize
+      limit={props.limit}
+      {sizes}
+      onsize={props.onsize as PageSizeProps["onsize"]}
+      messages={words}
+    />
     <span>{info}</span>
     <button
       class="sdt-button"

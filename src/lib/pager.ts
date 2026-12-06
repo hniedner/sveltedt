@@ -95,7 +95,8 @@ export const isCount = (value: unknown): boolean =>
 const isSize = (value: unknown): boolean => isCount(value) && value !== 0;
 
 // The checks of the page-size select, in the order of PAGE-16's table, which the pager's validation interleaves with
-// its own and PageSize's runs alone (PAGE-43). sizes given as null is no sizes, as left out (PAGE-15)
+// its own and PageSize's runs alone (PAGE-43). sizes given as null is no sizes, as left out (PAGE-15). The cast holds
+// only after `sizes`' own check: a caller keeps it before `inSizes` and `handler`, which read the list
 function sizeChecks(
   limit: unknown,
   given: unknown,
@@ -110,7 +111,10 @@ function sizeChecks(
     sizes: [
       "sizesInvalid",
       () =>
-        !Array.isArray(sizes) || !sizes.every(isSize) || hasDuplicate(sizes),
+        // Array.from reads a hole as undefined, which every() alone skips ([10, , 25])
+        !Array.isArray(sizes) ||
+        !Array.from(sizes).every(isSize) ||
+        hasDuplicate(sizes),
     ],
     inSizes: [
       "limitNotInSizes",

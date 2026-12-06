@@ -1011,9 +1011,14 @@ The column's label, as given.
 
 ### PageSizeMessages
 
-Every fixed word of `PageSize`. The label and option keys are the pager's, so one object passed to both components
-shows the same label and options in both; `invalidInput` has its own default here, which names the select, not the
-page navigation.
+Every fixed word of `PageSize`. The keys are the pager's, so one object passed to both components shows the same
+label and options in both. `invalidInput` has its own default here, which names the select, not the page
+navigation; an `invalidInput` given replaces it, so one object passed to both shows the same alert text in both, as
+with [DataTableMessages](#datatablemessages): pass each its own text to tell them apart.
+
+#### Extends
+
+- `Pick`\<[`PaginationMessages`](#paginationmessages), `"sizeLabel"` \| `"sizeOption"`\>
 
 #### Properties
 
@@ -1028,6 +1033,10 @@ The one text of the alert for invalid input (props the select cannot show).
 > `readonly` **sizeLabel**: `string`
 
 The label of the page-size select.
+
+###### Inherited from
+
+[`PaginationMessages`](#paginationmessages).[`sizeLabel`](#sizelabel-1)
 
 ##### sizeOption
 
@@ -1045,6 +1054,10 @@ The text of a page-size option, called with the size.
 
 `string`
 
+###### Inherited from
+
+[`PaginationMessages`](#paginationmessages).[`sizeOption`](#sizeoption-1)
+
 ***
 
 ### PageSizeProps
@@ -1057,7 +1070,7 @@ The props of `PageSize`, the pager's page-size select on its own.
 
 > **limit**: `number`
 
-The page size; one of `sizes`.
+The page size; one of `sizes`, or the alert shows.
 
 ##### messages?
 
@@ -1086,7 +1099,7 @@ Called with the size chosen.
 
 > **sizes**: readonly `number`[]
 
-The page sizes offered; empty: no select.
+The page sizes offered; empty: no select (an invalid `limit` still shows the alert).
 
 ***
 

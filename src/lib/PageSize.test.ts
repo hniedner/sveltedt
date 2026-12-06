@@ -87,6 +87,11 @@ describe("PAGE-43", () => {
     ["limitInvalid", { limit: 0 }],
     ["limitInvalid", { limit: 0, sizes: [] }],
     ["sizesInvalid", { sizes: [10, 10] }],
+    // A list with a hole, as [10, , 25] is
+    [
+      "sizesInvalid",
+      { sizes: Object.assign(new Array<number>(3), { 0: 10, 2: 25 }) },
+    ],
     ["limitNotInSizes", { limit: 30 }],
     ["sizeHandlerMissing", { onsize: undefined }],
     ["limitInvalid", { limit: 0, sizes: [10, 10] }],
@@ -159,6 +164,25 @@ describe("PAGE-19, PageSize", () => {
   it("shows the given invalidInput word, and not the English default", () => {
     mount({ limit: 0, messages: foreign });
     expect(screen.getByRole("alert").textContent).toBe(foreign.invalidInput);
+  });
+
+  // Its own defaults under what is given: a partial object, and entries the type does not reach
+  it.each<[string, Partial<PageSizeMessages>]>([
+    ["only invalidInput", { invalidInput: "x" }],
+    ["a blank sizeLabel", { sizeLabel: " " }],
+    ["a sizeLabel of null", { sizeLabel: null as unknown as string }],
+    ["a number for sizeOption", { sizeOption: 5 as unknown as () => string }],
+  ])("keeps the English label and options when given %s", (_case, messages) => {
+    mount({ sizes: [1000], limit: 1000, messages });
+    expect(select().options[0]?.text).toBe("1,000");
+  });
+
+  it.each<[string, Partial<PageSizeMessages>]>([
+    ["only sizeLabel", { sizeLabel: "Zeilen" }],
+    ["an empty invalidInput", { invalidInput: "" }],
+  ])("keeps its own alert text when given %s", (_case, messages) => {
+    mount({ limit: 0, messages });
+    expect(screen.getByRole("alert").textContent).toBe(FIXED);
   });
 
   it("takes the pager's whole messages object", () => {

@@ -72,7 +72,7 @@ is in [What SvelteDT does not do yet](not-yet.md). SvelteDT holds:
   places (gaps hidden from assistive technology), `aria-current` on the current page, steps that cannot move
   marked `aria-disabled`, a press emitting the page's offset through `onpage`, an optional page-size select
   emitting through `onsize` (also a component of its own, `PageSize`, for the start of the line above the table, with
-  the same words and `onsize` and its own alert text, "Rows per page cannot be shown."), and for invalid input one
+  the same words and `onsize` and its own default alert text, "Rows per page cannot be shown."), and for invalid input one
   fixed alert ("Page navigation cannot be shown.", the
   `messages` key `invalidInput`) with the cause written once to the console as a code, its English text in
   development builds only. The test site's list page pages its rows with it. Proved in Chromium, Firefox and
