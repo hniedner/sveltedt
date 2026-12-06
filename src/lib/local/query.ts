@@ -252,29 +252,26 @@ const ownKey: Reader = (value) =>
 const ISO_DATE =
   /^([+-]\d{6}|\d{4})(?:-(\d{2})(?:-(\d{2})(?:[T ](\d{2}):(\d{2})(?::(\d{2})(\.\d+)?)?(?:Z|[+-](\d{2}):(\d{2}))?)?)?)?$/;
 // Each captured field's lowest and highest value, the day's aside: dayExists refuses every day outside its month.
-// V8's Date.parse refuses every text outside these ranges itself, so the mutants Stryker runs in Node cannot be
-// killed; the browser spec of #568 proves the guards in each engine
-// Stryker disable next-line ArrayDeclaration: V8's Date.parse already refuses it; proven per engine by #568
+// V8's Date.parse refuses a text outside the month, hour, minute and second ranges itself, so in Node no test sees
+// those guards break (#568 is to prove them in each engine); with a space for the T it reads an offset hour of 24 or
+// more, and 24:00 with a fraction past zero, which the tests show emptied here
 const ISO_RANGES: readonly (readonly [number, number, number])[] = [
-  // Stryker disable next-line ArrayDeclaration: V8's Date.parse already refuses it; proven per engine by #568
+  // Stryker disable next-line ArrayDeclaration: V8's Date.parse already refuses it; to be proven per engine by #568
   [2, 1, 12],
-  // Stryker disable next-line ArrayDeclaration: V8's Date.parse already refuses it; proven per engine by #568
+  // Stryker disable next-line ArrayDeclaration: V8's Date.parse already refuses it; to be proven per engine by #568
   [4, 0, 24],
-  // Stryker disable next-line ArrayDeclaration: V8's Date.parse already refuses it; proven per engine by #568
+  // Stryker disable next-line ArrayDeclaration: V8's Date.parse already refuses it; to be proven per engine by #568
   [5, 0, 59],
-  // Stryker disable next-line ArrayDeclaration: V8's Date.parse already refuses it; proven per engine by #568
+  // Stryker disable next-line ArrayDeclaration: V8's Date.parse already refuses it; to be proven per engine by #568
   [6, 0, 59],
-  // Stryker disable next-line ArrayDeclaration: V8's Date.parse already refuses it; proven per engine by #568
   [8, 0, 23],
-  // Stryker disable next-line ArrayDeclaration: V8's Date.parse already refuses it; proven per engine by #568
+  // Stryker disable next-line ArrayDeclaration: V8's Date.parse already refuses it; to be proven per engine by #568
   [9, 0, 59],
 ];
 const inRanges = (fields: RegExpExecArray): boolean =>
-  // Stryker disable next-line MethodExpression: V8's Date.parse already refuses it; proven per engine by #568
   ISO_RANGES.every(
     ([at, lowest, highest]) =>
       fields[at] === undefined ||
-      // Stryker disable next-line LogicalOperator: V8's Date.parse already refuses it; proven per engine by #568
       (Number(fields[at]) >= lowest && Number(fields[at]) <= highest),
   );
 function dayExists(fields: RegExpExecArray): boolean {
@@ -289,7 +286,6 @@ function dayExists(fields: RegExpExecArray): boolean {
 }
 // 24 is only the end of a day: 24:00, 24:00:00 or 24:00:00.000
 const endsDay = (fields: RegExpExecArray): boolean =>
-  // Stryker disable next-line StringLiteral: V8's Date.parse already refuses it; proven per engine by #568
   fields[4] !== "24" ||
   /^0000\.0+$/.test(`${fields[5]}${fields[6] ?? "00"}${fields[7] ?? ".0"}`);
 // Engines differ on text outside the calendar or the clock (2024-02-30 is 1 March in V8 and Firefox, NaN in WebKit;
@@ -638,7 +634,7 @@ function filterTest<Row>(
   if (state.kind === "text") {
     const words = parseSearch(state.text);
     if (!applies(words)) return undefined;
-    // Stryker disable next-line StringLiteral: wording that no statement fixes
+    // Stryker disable next-line StringLiteral: wording, beyond the tested absence of searchable from the remedy
     const texts = searchTexts(rows, id, entry, "");
     return (index) => holds(words, [texts[index]]);
   }
@@ -646,7 +642,7 @@ function filterTest<Row>(
   const selected = state.selected.map((value) =>
     pattern(`^${escapeRegex(fold(value))}$`),
   );
-  // Stryker disable next-line StringLiteral: wording that no statement fixes
+  // Stryker disable next-line StringLiteral: wording, beyond the tested absence of searchable from the remedy
   const texts = searchTexts(rows, id, entry, "");
   return (index) => selected.some((value) => value.test(texts[index]));
 }

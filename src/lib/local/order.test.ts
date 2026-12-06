@@ -330,7 +330,8 @@ describe("LOCAL-16", () => {
     const values = [new Date(time - 1), text, new Date(time + 1)];
     expect(order(values, "asc", entry)).toEqual(ofIds("a b c"));
   });
-  it("reads a date and time without an offset as the host's local time", () => {
+  // As the host's local time: on a host in UTC (CI) that is UTC, so there the test shows only that no offset is needed
+  it("reads a date and time without an offset", () => {
     const time = new Date(2024, 0, 5, 10, 0, 0).getTime();
     const values = [
       new Date(time - 1),
@@ -350,6 +351,9 @@ describe("LOCAL-16", () => {
     "2024-01-01T10:00:60Z",
     "2024-01-05T10:00:00+24:00",
     "-000000-01-01",
+    // With a space for the T, V8 reads these itself (MEASURED 2026-12-06, Node 26.13.1): only the guard empties them
+    "2024-01-05 10:00:00+24:00",
+    "2024-01-01 24:00:00.0001Z",
   ])("reads %s as empty", (text) => {
     // A date of the year -271821 is the earliest there is: only an empty value sorts before it
     const earliest = new Date(-8.64e15);
