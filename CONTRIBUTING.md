@@ -72,8 +72,8 @@ checks read tracked files: a new file counts once it is added with `git add`.
 
 CI (`.github/workflows/ci.yml`) runs the same plus the secret scan of the commits and their messages, commitlint over
 their headers, actionlint and zizmor; its `gate` check is required on `main`. Mutation testing runs weekly
-(gates.md G8). Before a pull request, run the checks your change touches; run the whole `pnpm gate` when the change
-touches the gate, the build or many files.
+and before each release (gates.md G8). Before a pull request, run the checks your change touches; run the whole
+`pnpm gate` when the change touches the gate, the build or many files.
 
 ## Git hooks and commit headers
 
@@ -118,6 +118,10 @@ holds exactly three sections:
 - `## Upgrade impact`: breaking or not, and the steps an adopter takes. When a released commit is breaking, it says
   "breaking" in a sentence that does not deny it ("not breaking", "non-breaking").
 - `## Security`: each fixed vulnerability with its `GHSA-` or `CVE-` id, or `None`.
+
+**The mutation run.** Before the pull request whose merge tags the release merges, and after `main` was last merged
+into it, start the mutation run on its branch with `gh workflow run mutation.yml --ref <branch>`, then read the
+survivors in the "Mutation survivors" issue it updates. A run after the merge comes after the tag (gates.md G8).
 
 **The release list.** The same pull request sets the `version` of `site/src/release.ts` (the "New in this release"
 page of the release preview) to the version the release will get, or the `static` job fails with both versions.

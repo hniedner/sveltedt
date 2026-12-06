@@ -111,7 +111,10 @@ only on Linux, in CI.
 ## G8. `mutation` (weekly and before a release)
 
 - StrykerJS with the Vitest runner (`stryker.config.mjs`) mutates `src/lib/**/*.ts` and `*.svelte`, tests excluded,
-  in Stryker's sandbox copy. The workflow `mutation.yml` runs it every Monday and by hand before a release.
+  in Stryker's sandbox copy. The workflow `mutation.yml` runs it every Monday, and by hand before a release: on the
+  branch of the pull request whose merge tags the release (`gh workflow run mutation.yml --ref <branch>`), after
+  `main` was last merged into it, so the run tests the code of the release commit. Its survivors in the issue below
+  are read before that pull request merges; a run after the merge comes after the tag.
 - It gates nothing. The survivors (`Survived` and `NoCoverage` mutants) are written into one open issue titled
   "Mutation survivors", which each run updates and closes when none is left. Each survivor is killed by a test, or
   named equivalent with its reason in the review of the fix.
@@ -269,9 +272,9 @@ secure-use)*; the weekly `github-actions` updates and reading each bump's releas
 adopted now: the workflow lockfile `.github/workflows/actions.lock`, which "supersedes SHA pinning" *(fetched,
 lockfiles)*; the pages read did not show its release status or how Dependabot updates it. Reopen when they do.
 
-**Release workflows: trusted publishing, no stored tokens.** On a `v*` tag. Job `build` (no cache) runs the full
-gate, and uploads the package; the mutation run (G8) is started by hand before the tag. Job
-`publish` runs in the environment `npm`, whose required reviewer is the owner (method §1: the owner decides
+**Release workflows: trusted publishing, no stored tokens.** On a `v*` tag. Job `build` (no cache) builds, packs
+and checks the package (`check-package.ts`) and uploads it; the mutation run (G8) comes before the merge that tags.
+Job `publish` runs in the environment `npm`, whose required reviewer is the owner (method §1: the owner decides
 releases); required reviewers are
 available on public repos on every plan *(fetched, environments)*.
 - npm, `@coding_doc/sveltedt`: trusted publishing over OIDC; npm CLI 11.5.1+ and Node 22.14.0+; GitHub-hosted runner; the
