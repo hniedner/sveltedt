@@ -365,48 +365,53 @@ describe("SORT-09", () => {
     },
   );
 });
-// The hidden content of a header cell: the text, and every attribute except class and style of SVG elements, inside
-// its aria-hidden elements, without the rank of SORT-05
-function hiddenContent(header: Element, rank: string | null): string[] {
-  return [...header.querySelectorAll('[aria-hidden="true"]')].flatMap(
-    (element) => [
-      ...(element.textContent === rank ? [] : [element.textContent]),
-      ...[...element.querySelectorAll("svg, svg *")].flatMap((svg) =>
-        [...svg.attributes]
-          .filter(({ name }) => name !== "class" && name !== "style")
-          .map(({ name, value }) => `${name}=${value}`),
-      ),
-    ],
-  );
+// A header cell's mark (SORT-13): its sort button's next element sibling, read as the state the stylesheet draws
+function markOf(label: string) {
+  const header = screen.getByRole("columnheader", { name: label });
+  const hidden = [...header.querySelectorAll('[aria-hidden="true"]')];
+  const mark = within(header).queryByRole("button")?.nextElementSibling;
+  return {
+    hidden: hidden.length,
+    isMark: mark !== undefined && mark !== null && hidden[0] === mark,
+    direction: mark?.getAttribute("data-sdt-direction") ?? null,
+    ranked: mark?.hasAttribute("data-sdt-ranked") ?? false,
+    text: mark?.textContent ?? null,
+  };
 }
 
 // @spec("SORT-13")
 describe("SORT-13", () => {
-  it.each([
-    ["name asc", "name desc", null],
-    ["code asc, name desc", "code asc, name asc", "2"],
-  ])(
-    "Name's hidden content differs between [%s] and [%s]",
-    async (first, second, rank) => {
-      const { rerender } = mount({ sort: order(first) });
-      const header = (): Element => screen.getAllByRole("columnheader")[1];
-      const before = hiddenContent(header(), rank);
-      await rerender({ sort: order(second) });
-      const after = hiddenContent(header(), rank);
-      // Present in both: some text or drawing, not only an empty element
-      expect(before.join("")).not.toBe("");
-      expect(after.join("")).not.toBe("");
-      expect(after).not.toEqual(before);
-    },
-  );
-  it.each([
-    ["name asc", "▲"],
-    ["name desc", "▼"],
-  ])("shows the mark of [%s] as %s", (sorted, mark) => {
-    mount({ sort: order(sorted) });
-    expect(hiddenContent(screen.getAllByRole("columnheader")[1], null)).toEqual(
-      [mark],
-    );
+  // Date is not sortable
+  const date: DataTableColumn<Item> = {
+    id: "date",
+    label: "Date",
+    value: ({ row }) => row.date,
+  };
+  it("on one mount whose sort changes, Name's mark states each order's direction and rank, and Date holds none", async () => {
+    const { rerender } = mount({ columns: [code, name, date] });
+    const views: [string, string | null, boolean, string][] = [
+      ["", null, false, ""],
+      ["name asc", "asc", false, ""],
+      ["name desc", "desc", false, ""],
+      ["code asc, name desc", "desc", true, "2"],
+      ["code asc, name asc", "asc", true, "2"],
+    ];
+    for (const [sorted, direction, ranked, text] of views) {
+      await rerender({ sort: order(sorted) });
+      expect({ order: sorted, ...markOf("Name") }).toEqual({
+        order: sorted,
+        hidden: 1,
+        isMark: true,
+        direction,
+        ranked,
+        text,
+      });
+      expect(
+        screen
+          .getByRole("columnheader", { name: "Date" })
+          .querySelectorAll('[aria-hidden="true"]'),
+      ).toHaveLength(0);
+    }
   });
 });
 // The rank marks of each header: digits inside its aria-hidden elements, top to bottom
@@ -421,7 +426,7 @@ const ranks = (): string[][] =>
 
 // @spec("SORT-05")
 describe("SORT-05", () => {
-  it("shows nothing but the arrow in the header of a lone sorted column", () => {
+  it("shows nothing but the mark in the header of a lone sorted column", () => {
     mount({ sort: order("name desc") });
     expect(
       screen

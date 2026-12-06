@@ -2006,7 +2006,7 @@ moved on one step and every other column keeps its relative order and direction.
 
   | Order | Press | Still shown after the press |
   |---|---|---|
-  | `[]` | Name | no `aria-sort` on any header; Name's description "H" (SORT-06); Name's hidden content (SORT-13) as before the press |
+  | `[]` | Name | no `aria-sort` on any header; Name's description "H" (SORT-06); Name's mark (SORT-13) as before the press |
   | `[name asc]` | Shift+Code | `aria-sort="ascending"` on Name only; Code's description "H"; no rank marks |
 
   Break that turns it red: the table keeps its own copy of the order and updates it on a press.
@@ -2084,23 +2084,61 @@ message `sortableHint`, in its own element after the caption text; with no sort 
 - Layer: component.
 - Traces: PRD-B5, PRD-A2.
 
-**SORT-13** A sorted header MUST show a direction mark, hidden from assistive technology, whose text or SVG drawing
-differs between ascending and descending.
-- Examples (the test runs every row on one mount whose `sort` prop changes; the hidden content is the text, and
-  every attribute except `class` and `style` of the SVG elements, inside the header cell's `aria-hidden="true"` elements, without the rank of SORT-05):
+**SORT-13** The header cell of each sortable column MUST hold one mark right after its sort button, hidden from
+assistive technology, which states the column's direction: `data-sdt-direction` is `asc` or `desc` while the column is
+in the order and absent while it is not, and `data-sdt-ranked` is present exactly while the mark shows a rank (SORT-05).
+- Examples (the test runs every row on one mount whose `sort` prop changes; Name and Code sortable, Date not; "the
+  mark" is the sort button's next element sibling, and the header cell holds no other `aria-hidden="true"` element):
 
-  | Order | Header | Hidden content compared |
-  |---|---|---|
-  | `[name asc]` and `[name desc]` | Name | present in both, and different |
-  | `[code asc, name desc]` and `[code asc, name asc]` | Name | different (the rank "2" left out) |
+  | Order | Name's mark |
+  |---|---|
+  | `[]` | `aria-hidden="true"`, no `data-sdt-direction`, no `data-sdt-ranked`, no text |
+  | `[name asc]` | `data-sdt-direction="asc"`, no `data-sdt-ranked`, no text |
+  | `[name desc]` | `data-sdt-direction="desc"`, no `data-sdt-ranked`, no text |
+  | `[code asc, name desc]` | `data-sdt-direction="desc"`, `data-sdt-ranked`, the text "2" |
+  | `[code asc, name asc]` | `data-sdt-direction="asc"`, `data-sdt-ranked`, the text "2" |
 
-  A difference only in a class or a style (a rotation, say) does not count: it does not show in a simulated DOM.
-  The mark is the text ▲ for ascending and ▼ for descending, the widespread convention: the test reads both.
-
+  Date's header cell holds no mark in any row. The stylesheet draws the mark from these attributes (SORT-29); the
+  mark holds no glyph of its own, so without the stylesheet it shows only the rank, as the grip (COL-13) shows nothing.
 - Reason: sighted users read the direction at a glance; assistive technology gets it from `aria-sort` and the
-  description (SORT-06), so the mark is hidden. Its contrast and forced-colours visibility are later statements.
+  description (SORT-06), so the mark is hidden. The state sits in the markup, so a test without a rendering engine
+  reads it and the stylesheet draws it with one class (PRD-T16). An unsorted column shows a mark as well (PRD-T17).
 - Layer: component.
-- Traces: PRD-B5, PRD-A1.
+- Traces: PRD-B5, PRD-A1, PRD-T17.
+
+**SORT-29** With the stylesheet and no `--sdt-*` defined, each sort mark MUST show DataTables' two stacked triangles,
+drawn by borders: both muted while its column is not in the order; in an order of one column, its direction's triangle
+full and the other muted; in an order of more than one column, only its direction's triangle, full, with the rank below
+the upward triangle or above the downward one. A muted triangle MUST have a contrast of at least 3 against the header.
+- Examples (site/sort-plain.html; the test runs every row in Chromium, Firefox and WebKit; the up triangle is the mark's
+  `::before`, the down one its `::after`; "shown" means its computed `display` is not `none` and its border on the
+  side away from its point (`border-block-end` up, `border-block-start` down) is `solid` and wider than 0; "full" means
+  its `color` equals its header cell's; "muted" means its `color` is the control border,
+  `color-mix(in srgb, CanvasText 55%, Canvas)` computed on a reference element as THEME-52 computes a system colour,
+  or `--sdt-control-border` where it is set; the pointer is outside the table):
+
+  | Order | Name's mark |
+  |---|---|
+  | `[]` | up and down shown, both muted |
+  | `[name asc]` | up shown and full, down shown and muted; no text |
+  | `[name desc]` | down shown and full, up shown and muted; no text |
+  | `[code asc, name asc]` | up shown and full, down `display: none`; the rank's text box starts at least the up triangle's height (its `border-block-end-width`) below the mark's top |
+  | `[code asc, name desc]` | down shown and full, up `display: none`; the rank's text box ends at least the down triangle's height above the mark's bottom |
+  | `[]`, in the light and the dark `color-scheme` | the up triangle's contrast against the header's background (the first opaque `background-color` from the header cell up, `Canvas` where none is) is at least 3 |
+  | `[]`, `--sdt-control-border` set on the root element | each triangle's `color` is the token's value |
+  | `[name asc]`, `[code asc, name asc]` | the mark and both triangles show no background image and the triangles' `content` is the empty string, so forced colours, which drop a background image, keep the mark |
+  | `[name asc]` and `[name desc]`; `[code asc, name asc]` and `[code asc, name desc]`, under the bundled Chromium's forced-colours emulation (`forcedColors: 'active'`) | Name's mark is drawn, and the two orders of each pair differ, as A11Y-11 defines both |
+
+  Forced colours paint a muted and a full triangle alike, so there the muted one is hidden (`visibility: hidden`) and
+  the direction's triangle shows alone.
+- Reason: the owner approved DataTables' triangles as the sort mark on the mock of PRD-T17 (#452), the rank above or
+  below the direction in his words. DataTables mutes the other triangle to an opacity of 0.125 (FETCHED 2026-12-05,
+  DataTables 3.1.5); ours takes the controls' border colour, which keeps 3:1 (WCAG 1.4.11, section 4.3), as the grip's
+  mark does (COL-13). A triangle drawn by a border survives forced colours, where a glyph in CSS `content` or a
+  background image would not (PRD-A8).
+- Layer: real browser (Chromium, Firefox, WebKit). The rendered forced-colours check runs in the bundled Chromium only
+  (A11Y-11's stated limits).
+- Traces: PRD-T17, PRD-B5, PRD-A1, PRD-A8.
 
 **SORT-05** While two or more columns are sorted, each sorted header MUST show its rank (1 for the lead) as a
 visual mark that is hidden from assistive technology.
@@ -2112,7 +2150,7 @@ visual mark that is hidden from assistive technology.
   | `[name desc]` | none | none | none |
   | `[date asc, code asc, name asc]` | "2" | "3" | "1" |
 
-  Each mark is inside an `aria-hidden="true"` element.
+  Each rank is the text of its column's mark (SORT-13), which is hidden.
 - Reason: the rank is needed to read a multi-column order at a glance, and the description (SORT-06) already says it
   in words.
 - Layer: component.
@@ -5492,7 +5530,7 @@ the "Cancel" and "Try again" buttons MUST stay visible.
   | the skip link | focused, and focused with `outline-style: none` and `box-shadow: none` set through the CSSOM, differ (unfocused it is hidden, A11Y-46) |
   | "Cancel" (`oncancel`, `status 'loading'` for 6 seconds, fake timers) and "Try again" (`onretry`, `status 'stopped'`) | each: focused and unfocused differ |
   | a row box | unchecked, checked and, for the header box, mixed differ pairwise |
-  | the mark of a sort with rank "2" | ascending and descending differ |
+  | the mark of a sort of one column, and the mark of a sort with rank "2" | each: ascending and descending differ |
   | a column separator | drawn |
   | the progress indicator, "Still loading" and "Cancel" (`oncancel`, `status 'loading'` for 6 seconds, fake timers) | each drawn |
   | "Try again" (`onretry`, `status 'stopped'`) | drawn |
@@ -5666,7 +5704,7 @@ MUST NOT make the header cell taller.
   | Header cell | Parts, in order | Distances |
   |---|---|---|
   | a sortable column with a grip, sorted, with a filter | grip, sort button, sort mark, filter button | 3 gaps of 0.375em |
-  | a sortable column with a filter, no grip | sort button, filter button | 1 gap |
+  | a sortable column with a filter, no grip, not sorted | sort button, sort mark, filter button | 2 gaps |
   | a column not sortable, with a filter | label, filter button | 1 gap |
   | a column not sortable, no filter, no grip | label | none: the label starts at the cell's content edge |
   | a column with `align` `'end'`, not sortable, with a filter | label, filter button | 1 gap; the filter button ends at the cell's content end edge |
@@ -6232,7 +6270,8 @@ default, `true`.
 | SORT-11 | PRD-A3 |
 | A11Y-03 | PRD-A2 |
 | SORT-09 | PRD-B5, PRD-A1 |
-| SORT-13 | PRD-B5, PRD-A1 |
+| SORT-13 | PRD-B5, PRD-A1, PRD-T17 |
+| SORT-29 | PRD-T17, PRD-B5, PRD-A1, PRD-A8 |
 | SORT-05 | PRD-B5 |
 | SORT-06 | PRD-B5, PRD-A2 |
 | SORT-14 | PRD-B1 |
@@ -6514,7 +6553,7 @@ state in their own statements.
 | PRD-B2 | STATE-05, SORT-01, SORT-03, SORT-12, PAGE-01, PAGE-12, PAGE-13, PAGE-14, PAGE-21, PAGE-22, STATE-18, STATE-19, STATE-29, FILT-37, FILT-35, FILT-09, FILT-25, FILT-26, FILT-44, FILT-18, FILT-17, FILT-61, FILT-62, COL-01, COL-05, COL-06, COL-04, COL-09, COL-08, COL-14, COL-22, COL-35, COL-37, SEL-03, SEL-07, SEL-05, CHILD-03, CHILD-04 | in part: the filter, column and selection groups add their one-callback and props-only statements and the rest of the internal-state list |
 | PRD-B3 | RND-02, RND-08, RND-05, RND-07, RND-11, RND-12, SORT-10, SORT-15, STATE-17, STATE-23, FILT-29, FILT-30 | in full |
 | PRD-B4 | SORT-10, SORT-01, SORT-02, SORT-03, SORT-04, SORT-12, SORT-15, SORT-26, SORT-27 | in full |
-| PRD-B5 | SORT-09, SORT-13, SORT-05, SORT-06, SORT-07, SORT-08, A11Y-35, SORT-28 | in full |
+| PRD-B5 | SORT-09, SORT-13, SORT-29, SORT-05, SORT-06, SORT-07, SORT-08, A11Y-35, SORT-28 | in full |
 | PRD-B6 | FILT-01, FILT-27, FILT-28, FILT-13, FILT-14, FILT-03, FILT-15, FILT-16, FILT-05, FILT-29, FILT-37, FILT-02, FILT-34, FILT-69, FILT-11, FILT-12, FILT-06, FILT-19, FILT-07, FILT-20, FILT-21, FILT-63, FILT-35, FILT-36, FILT-32, FILT-41, FILT-42, FILT-43, FILT-44, FILT-48, FILT-49, FILT-57, FILT-58, FILT-59, FILT-60 | in full |
 | PRD-B7 | FILT-17, FILT-04, FILT-29, FILT-02, FILT-11, FILT-12, FILT-06, FILT-19, FILT-07, FILT-20, FILT-21, FILT-63, FILT-36, FILT-22, FILT-32, FILT-52, FILT-53, FILT-47, FILT-18, FILT-61, FILT-62 | in full for the columns so far |
 | PRD-B10 | COL-01, COL-24, COL-02, COL-05, COL-06, COL-03, COL-04, SORT-07, SORT-26, FILT-23, FILT-51, COL-25, COL-29, COL-26, COL-27, COL-28, COL-40, SORT-27 | in full |
@@ -6541,11 +6580,11 @@ state in their own statements.
 | PRD-B22 | STATE-09, STATE-10, STATE-11, STATE-12, STATE-13, STATE-14, STATE-15, STATE-29, STATE-16, STATE-26, FOOT-05, A11Y-25, A11Y-20, A11Y-32 | in part: not under the sticky header arrives with the later sticky branch; colours from tokens: THEME-01, which reaches every colour of the stylesheet; hydration of a server-rendered loading or busy table: CON-17 of `spec/package.md` |
 | PRD-B23 | STATE-11, STATE-15, STATE-16, STATE-17, STATE-18, STATE-19, STATE-26, A11Y-25, A11Y-27, A11Y-28, A11Y-31 | in full |
 | PRD-B24 | STATE-18, STATE-19, STATE-20, STATE-21, STATE-22, STATE-23, STATE-24, STATE-25, STATE-26, STATE-28, A11Y-21, A11Y-23, A11Y-25, A11Y-26, A11Y-29, A11Y-30, A11Y-32 | in full |
-| PRD-A1 | A11Y-06, A11Y-07, A11Y-16, A11Y-18, THEME-03, THEME-06, SORT-09, SORT-13, SORT-18, SORT-19, SORT-20, SORT-21, SORT-22, PAGE-09, PAGE-11, PAGE-04, PAGE-24, PAGE-28, PAGE-29, PAGE-30, PAGE-34, PAGE-35, A11Y-25, THEME-15, FILT-13, FILT-15, FILT-02, FILT-34, FILT-69, FILT-11, FILT-12, FILT-07, FILT-20, FILT-21, FILT-63, FILT-08, FILT-48, COL-26, COL-27, COL-40, COL-08, COL-10, COL-13, COL-21, COL-32, SEL-01, SEL-06, CHILD-01, A11Y-43, A11Y-44, A11Y-39, A11Y-40, A11Y-41, A11Y-42, A11Y-45, A11Y-49, I18N-02, THEME-43, THEME-44, STK-08, FILT-56, FILT-64 | in part: "with none" (no tokens) is THEME-03, THEME-06, SORT-21, SORT-22, PAGE-34 and PAGE-35; "with the example tokens" is THEME-17 and THEME-33, the browser check a later theming branch's; target size is A11Y-39; the remaining criteria of PRD section 4.3 arrive with the controls they concern |
+| PRD-A1 | A11Y-06, A11Y-07, A11Y-16, A11Y-18, THEME-03, THEME-06, SORT-09, SORT-13, SORT-29, SORT-18, SORT-19, SORT-20, SORT-21, SORT-22, PAGE-09, PAGE-11, PAGE-04, PAGE-24, PAGE-28, PAGE-29, PAGE-30, PAGE-34, PAGE-35, A11Y-25, THEME-15, FILT-13, FILT-15, FILT-02, FILT-34, FILT-69, FILT-11, FILT-12, FILT-07, FILT-20, FILT-21, FILT-63, FILT-08, FILT-48, COL-26, COL-27, COL-40, COL-08, COL-10, COL-13, COL-21, COL-32, SEL-01, SEL-06, CHILD-01, A11Y-43, A11Y-44, A11Y-39, A11Y-40, A11Y-41, A11Y-42, A11Y-45, A11Y-49, I18N-02, THEME-43, THEME-44, STK-08, FILT-56, FILT-64 | in part: "with none" (no tokens) is THEME-03, THEME-06, SORT-21, SORT-22, PAGE-34 and PAGE-35; "with the example tokens" is THEME-17 and THEME-33, the browser check a later theming branch's; target size is A11Y-39; the remaining criteria of PRD section 4.3 arrive with the controls they concern |
 | PRD-A2 | A11Y-01, A11Y-13, A11Y-09, A11Y-12, A11Y-08, A11Y-02, A11Y-04, A11Y-03, SORT-06, SORT-08, A11Y-35, STK-09, SORT-28, FILT-56 | in full |
 | PRD-A3 | A11Y-12, A11Y-08, A11Y-10, FOOT-03, RND-14, SORT-11, PAGE-10, PAGE-05, PAGE-21, PAGE-06, PAGE-23, A11Y-17, A11Y-19, PAGE-33, STATE-25, A11Y-23, A11Y-24, A11Y-27, A11Y-28, A11Y-29, A11Y-30, A11Y-31, FILT-24, FILT-31, EXP-04, FILT-45, FILT-50, COL-29, COL-11, PAGE-40, CHILD-07, CHILD-13, CHILD-16, A11Y-37, A11Y-38, A11Y-48, I18N-03 | in part: focus and no-scroll after the intents of later groups, and the place of the sort buttons and "Reset table" in the Tab order, arrive as the later groups' own statements |
 | PRD-A4 | A11Y-05, A11Y-14, A11Y-15, A11Y-22, A11Y-20, A11Y-26, COL-12, COL-18, PAGE-39, CHILD-15 | in full |
-| PRD-A8 | A11Y-11, THEME-45, COL-39 | in part: the Windows contrast-theme run holds A11Y-11's rows that the site's pages serve today (focus on the sort, pager, filter, local-data, slow-load and wide-table pages, the rank-2 sort mark, the progress indicator, "Still loading", "Cancel" and "Try again"); the row boxes, the separators, the skip link and the full page come with their controls (#494); WebKit's limit is stated in PRD-D3 |
+| PRD-A8 | A11Y-11, THEME-45, COL-39, SORT-29 | in part: the Windows contrast-theme run holds A11Y-11's rows that the site's pages serve today (focus on the sort, pager, filter, local-data, slow-load and wide-table pages, the one-column and the rank-2 sort marks, the progress indicator, "Still loading", "Cancel" and "Try again"); the row boxes, the separators, the skip link and the full page come with their controls (#494); WebKit's limit is stated in PRD-D3 |
 | PRD-A10 | A11Y-16, SORT-18, PAGE-28, A11Y-46 | in part: the skip-link and dialog groups state their own controls in their own statements |
 | PRD-I1 | RND-06, SORT-17, PAGE-19, I18N-01, STATE-26, FILT-33, FILT-55, FILT-47, COL-23, COL-30, COL-36, PAGE-37, PAGE-38, SEL-11, CHILD-10, A11Y-47 | in part: later groups state their own words in their own statements |
 | PRD-A9 | A11Y-36, A11Y-46, A11Y-48 | in full |

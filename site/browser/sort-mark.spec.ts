@@ -1,0 +1,229 @@
+// The sort mark's look (spec/table.md SORT-29) against site/sort-plain.html, which defines no token: DataTables' stacked
+// triangles, drawn by the borders of the mark's `::before` (up) and `::after` (down), muted or full, and the rank in
+// the place of the missing triangle in an order of more than one column. The mark is the one hidden element of the
+// header cell (SORT-13).
+import { expect, test, type Locator, type Page } from "@playwright/test";
+import { computed, contrast } from "./colours.ts";
+import { expectNoToken, type TableWindow } from "./reads.ts";
+
+type Order = { id: string; direction: "asc" | "desc" }[];
+
+// The control border's fallback, which a muted triangle takes (as the grip's mark, COL-13)
+const EDGE = "color-mix(in srgb, CanvasText 55%, Canvas)";
+
+// "code asc, name desc" as the order the table takes
+const parse = (text: string): Order =>
+  text === ""
+    ? []
+    : text.split(", ").map((entry) => {
+        const [id = "", direction] = entry.split(" ");
+        return { id, direction: direction === "desc" ? "desc" : "asc" };
+      });
+
+const headerOf = (page: Page, label: string) =>
+  page.getByRole("columnheader", { name: label, exact: true });
+const markOf = (page: Page, label: string) =>
+  headerOf(page, label).locator('[aria-hidden="true"]');
+
+async function show(page: Page, order: string): Promise<void> {
+  await page.evaluate(
+    (sort) => (window as unknown as TableWindow).__table.set({ sort }),
+    parse(order),
+  );
+  const name = parse(order).find((entry) => entry.id === "name");
+  const mark = markOf(page, "Name");
+  await expect(mark, "could not check: Name has no single mark").toHaveCount(1);
+  if (name)
+    await expect(mark).toHaveAttribute("data-sdt-direction", name.direction);
+  else await expect(mark).not.toHaveAttribute("data-sdt-direction");
+}
+
+async function start(page: Page, order: string): Promise<void> {
+  await page.goto("/sort-plain.html");
+  await expectNoToken(page);
+  await show(page, order);
+  // The pointer outside the table
+  await page.mouse.move(0, 0);
+}
+
+// Each triangle as the engine computes it, the rank's text box and the mark's box
+const read = (mark: Locator) =>
+  mark.evaluate((element) => {
+    const triangle = (pseudo: string, edge: "end" | "start") => {
+      const style = getComputedStyle(element, pseudo);
+      const width = parseFloat(
+        style.getPropertyValue(`border-block-${edge}-width`),
+      );
+      return {
+        display: style.display,
+        shown:
+          style.display !== "none" &&
+          style.getPropertyValue(`border-block-${edge}-style`) === "solid" &&
+          width > 0,
+        height: width,
+        color: style.color,
+        content: style.content,
+        image: style.backgroundImage,
+      };
+    };
+    const text = [...element.childNodes].find(
+      (node) => node.nodeType === Node.TEXT_NODE && node.textContent?.trim(),
+    );
+    const range = document.createRange();
+    if (text) range.selectNodeContents(text);
+    const rank = text ? range.getBoundingClientRect() : null;
+    const box = element.getBoundingClientRect();
+    return {
+      up: triangle("::before", "end"),
+      down: triangle("::after", "start"),
+      header: getComputedStyle(element.closest("th") as Element).color,
+      text: element.textContent,
+      rank: rank && { top: rank.top, bottom: rank.bottom },
+      top: box.top,
+      bottom: box.bottom,
+      image: getComputedStyle(element).backgroundImage,
+    };
+  });
+
+type Read = Awaited<ReturnType<typeof read>>;
+type Look = "full" | "muted" | "none";
+// A triangle's look: not shown, full (its header cell's colour) or muted (the control border); else what it is
+const look = (triangle: Read["up"], header: string, edge: string): string =>
+  !triangle.shown
+    ? triangle.display === "none"
+      ? "none"
+      : `not drawn (display ${triangle.display})`
+    : triangle.color === header
+      ? "full"
+      : triangle.color === edge
+        ? "muted"
+        : `coloured ${triangle.color}`;
+
+const views: { order: string; up: Look; down: Look; rank: "" | "2" }[] = [
+  { order: "", up: "muted", down: "muted", rank: "" },
+  { order: "name asc", up: "full", down: "muted", rank: "" },
+  { order: "name desc", up: "muted", down: "full", rank: "" },
+  { order: "code asc, name asc", up: "full", down: "none", rank: "2" },
+  { order: "code asc, name desc", up: "none", down: "full", rank: "2" },
+];
+
+// @spec("SORT-29")
+test.describe("SORT-29, the sort mark: DataTables' stacked triangles, muted or full, the rank in the missing one's place", () => {
+  for (const view of views)
+    test(`[${view.order}]: Name's up triangle ${view.up}, down ${view.down}, rank "${view.rank}"`, async ({
+      page,
+    }) => {
+      await start(page, view.order);
+      const edge = await computed(page, EDGE);
+      const found = await read(markOf(page, "Name"));
+      expect({
+        up: look(found.up, found.header, edge),
+        down: look(found.down, found.header, edge),
+        text: found.text,
+      }).toEqual({ up: view.up, down: view.down, text: view.rank });
+      if (view.rank === "") return;
+      if (!found.rank) throw new Error("could not check: the rank has no box");
+      // Below the upward triangle, or above the downward one, within 0.5 px
+      if (view.up === "full")
+        expect(found.rank.top).toBeGreaterThanOrEqual(
+          found.top + found.up.height - 0.5,
+        );
+      else
+        expect(found.rank.bottom).toBeLessThanOrEqual(
+          found.bottom - found.down.height + 0.5,
+        );
+    });
+
+  for (const scheme of ["light", "dark"])
+    test(`[], the ${scheme} colour scheme: the muted triangle is at least 3:1 against the header`, async ({
+      page,
+    }) => {
+      await start(page, "");
+      await page.evaluate((value) => {
+        document.documentElement.style.colorScheme = value;
+      }, scheme);
+      const edge = await computed(page, EDGE);
+      await expect
+        .poll(async () => (await read(markOf(page, "Name"))).up.color)
+        .toBe(edge);
+      // The first opaque background from the header cell up; the canvas where none is
+      const background = await headerOf(page, "Name").evaluate((cell) => {
+        for (let at: Element | null = cell; at; at = at.parentElement) {
+          const colour = getComputedStyle(at).backgroundColor;
+          if (!/(rgba\(.*, 0\)|transparent)$/.test(colour)) return colour;
+        }
+        return null;
+      });
+      expect(
+        contrast(edge, background ?? (await computed(page, "Canvas"))),
+      ).toBeGreaterThanOrEqual(3);
+    });
+
+  test("[], --sdt-control-border set on the root element: each triangle's colour is the token's value", async ({
+    page,
+  }) => {
+    await start(page, "");
+    await page.evaluate(() => {
+      document.documentElement.style.setProperty(
+        "--sdt-control-border",
+        "rgb(1, 2, 3)",
+      );
+    });
+    const found = await read(markOf(page, "Name"));
+    expect([found.up.color, found.down.color]).toEqual([
+      "rgb(1, 2, 3)",
+      "rgb(1, 2, 3)",
+    ]);
+  });
+
+  // Every engine: no background image and no glyph in `content`, the two things forced colours would drop. The
+  // rendered proof runs in the bundled Chromium, whose forced-colours emulation paints (MEASURED 2026-12-05, #441);
+  // Firefox's emulation flips only the media query and WebKit has none (A11Y-11's stated limits). "Drawn" and "differ"
+  // are A11Y-11's: a screenshot of the mark's box differs from one with the mark set to `visibility: hidden`, and two
+  // screenshots of the header cell differ
+  for (const [one, two] of [
+    ["name asc", "name desc"],
+    ["code asc, name asc", "code asc, name desc"],
+  ])
+    test(`[${one}]: no background image and no glyph in content; in Chromium's forced-colours emulation Name's mark is drawn, and [${one}] and [${two}] differ`, async ({
+      page,
+    }, testInfo) => {
+      await start(page, one);
+      const found = await read(markOf(page, "Name"));
+      expect({
+        images: [found.image, found.up.image, found.down.image],
+        contents: [found.up.content, found.down.content],
+      }).toEqual({
+        images: ["none", "none", "none"],
+        contents: ['""', '""'],
+      });
+      if (testInfo.project.name !== "chromium") return;
+      await page.emulateMedia({ forcedColors: "active" });
+      await expect(
+        page.evaluate(() => matchMedia("(forced-colors: active)").matches),
+        "could not check: forced colours is not on",
+      ).resolves.toBe(true);
+      const mark = markOf(page, "Name");
+      const header = await headerOf(page, "Name").boundingBox();
+      const box = await mark.boundingBox();
+      if (!header || !box) throw new Error("could not check: no box");
+      const shot = (clip: typeof box) =>
+        page.screenshot({ clip, animations: "disabled" });
+      const first = await shot(header);
+      const shown = await shot(box);
+      await mark.evaluate((element) => {
+        (element as HTMLElement).style.visibility = "hidden";
+      });
+      expect(shown.equals(await shot(box)), "the mark is not drawn").toBe(
+        false,
+      );
+      await mark.evaluate((element) => {
+        (element as HTMLElement).style.visibility = "";
+      });
+      await show(page, two);
+      expect(
+        first.equals(await shot(header)),
+        `[${one}] and [${two}] look the same`,
+      ).toBe(false);
+    });
+});
