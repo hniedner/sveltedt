@@ -300,14 +300,14 @@ Development dependencies on the same terms as the test toolchain.
   and re-keys vite's optional `yaml` peer in its dependants (59 lockfile lines). Since #474, zizmor in CI
   (`--offline --strict-collection .`: the workflows, every action and the Dependabot file) is the only reader of what
   the scan handed over: SHA pins (`unpinned-uses`) and Dependabot's cooldown (`dependabot-cooldown`, 7 days,
-  `.github/zizmor.yml`); `pnpm run suppressions` refuses a zizmor ignore comment for either audit or for
-  `excessive-permissions`, and any tracked file that `.gitignore` hides, which zizmor would skip. As a standard tool it
-  is judged by its exit code, with no canaries (G1), and is not in `pnpm gate`. MEASURED with 1.32.0 on planted copies:
-  an action `@v4` fails (exit 14); a top-level `contents`, `id-token`, `pull-requests` or `issues` write that a job
-  without `permissions` of its own inherits fails (14) in a workflow of two jobs, but passes (0) when that job is the
-  workflow's only one, so SUP-03 judges the grant each job inherits; a job under no top-level block fails (13);
-  `default-days: 6` fails (13); a Dependabot file that breaks its schema fails under `--strict-collection` (1) and
-  passes without it.
+  `.github/zizmor.yml`); `pnpm run suppressions` refuses an inline zizmor ignore comment for either audit or for
+  `excessive-permissions`, and any tracked file that `.gitignore` hides, which zizmor would skip; a change to
+  `.github/zizmor.yml` (an audit disabled or given an `ignore` list) is held by review. As a standard tool it is judged
+  by its exit code, with no canaries (G1), and is not in `pnpm gate`. MEASURED with 1.32.0 on planted copies: an action
+  `@v4` fails (exit 14); a top-level `contents`, `id-token`, `pull-requests` or `issues` write that a job without
+  `permissions` of its own inherits fails (14) in a workflow of two jobs, but passes (0) when that job is the workflow's
+  only one, so SUP-03 judges the grant each job inherits; a job under no top-level block fails (13); `default-days: 6`
+  fails (13); a Dependabot file that breaks its schema fails under `--strict-collection` (1) and passes without it.
 
 ## Real-browser toolchain (build 2a)
 

@@ -5,9 +5,9 @@
 // action) cannot be checked; neither can a repository with no workflow. Every example row of the statements is planted
 // in a copy of the real files first; a row that misses its stated result is could not check. zizmor in CI holds what
 // the statements hand over (actions pinned by SHA, Dependabot's cooldown). The
-// text of `run:` blocks is not read: that installs are frozen is held by the review of each workflow change; nor are
-// what spec/release.md names as held by review (SUP-02 is retired; Dependabot's `ignore` and other keys, a second
-// `.github/dependabot.yaml`; SUP-08's trigger filters, job names and `INPUT_` env).
+// text of `run:` blocks is not read: that installs are frozen is held by the review of each workflow change. Nor is
+// what spec/release.md names as held by review: Dependabot's `ignore` and other keys and a second
+// `.github/dependabot.yaml`; SUP-08's trigger filters, job names and `INPUT_` env.
 // Stated limits: a local Docker action's Dockerfile is not read (a `runs.image` other than a pinned `docker://` is a
 // finding), nor an action outside `.github/actions/`; keys are matched by exact case, as GitHub's reader does. SUP-08
 // reads every job with the id `dependency-review`: that its workflow runs on `pull_request`, its own and its review

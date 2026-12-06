@@ -900,9 +900,9 @@ npm and GitHub Actions with a cooldown; dependency review on every pull request;
 scanning with push protection; workflow tokens read-only by default. The repo-file parts are checked by static scans:
 zizmor checks that actions are pinned by commit SHA and that every Dependabot entry has a cooldown; the gate's own scan
 checks container images by digest, the write scopes each job holds, the install-script settings, Dependabot's folders
-and groups and the dependency review's conditions. That installs are
-frozen is held by the review of each workflow change; repository settings need an admin credential, which is never
-stored, so the owner records them in the release record (rule 4.0).
+and groups and the dependency review's conditions. That installs are frozen is held by the review of each workflow
+change; repository settings need an admin credential, which is never stored, so the owner records them in the release
+record (rule 4.0).
 
 - **Reason:** Every dependency and workflow is exposure for every consumer.
 - **Priority:** must

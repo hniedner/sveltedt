@@ -167,10 +167,10 @@ authentication when the workflow cannot publish and a security fix cannot wait) 
   and code ownership cover it; a check that the gate job runs the gate unchanged is planned.
 - Inline suppressions: `pnpm run suppressions` refuses `svelte-ignore`, `@ts-expect-error`, `@ts-nocheck`,
   `jscpd:ignore`, `prettier-ignore` and the coverage hints the V8 provider reads in code files; typescript-eslint's
-  `ban-ts-comment` refuses `@ts-ignore`; ESLint ignores its inline configuration. The secret scan ignores gitleaks
-  allow comments and refuses a `.gitleaksignore`. A zizmor ignore comment for `unpinned-uses`,
-  `excessive-permissions` or `dependabot-cooldown` is refused, and so is a tracked file that `.gitignore` hides,
-  which zizmor skips; another zizmor ignore is covered by review.
+  `ban-ts-comment` refuses `@ts-ignore`; ESLint ignores its inline configuration. The secret scan ignores gitleaks allow
+  comments and refuses a `.gitleaksignore`. A zizmor ignore comment for `unpinned-uses`, `excessive-permissions` or
+  `dependabot-cooldown` is refused, and so is a tracked file that `.gitignore` hides, which zizmor skips; another zizmor
+  ignore and a change to `.github/zizmor.yml` are covered by review.
 
 - CodeQL merge protection does not apply to Dependabot pull requests analysed by CodeQL default setup.
 - CodeQL default setup does not scan pull requests from forks.
