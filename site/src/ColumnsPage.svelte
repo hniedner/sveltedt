@@ -21,7 +21,8 @@
   // (FILT-65). `?nostate` passes no `oncolumnstate` (COL-13). `?widths` is the page of the column widths (COL-21,
   // COL-22, COL-33, COL-35, COL-36): the region is 600 px wide, the first column's left padding of COL-27 is dropped
   // (it would add 320 px to Name's width), and row 1's Name is "Supercalifragilisticexpialidocious". A test sets
-  // `cellBorders` through window.__table.set. `?words` also words the separator ("Breite Name") and the chooser's width buttons ("Schmaler", "Breiter", COL-36).
+  // `cellBorders` through window.__table.set. `?words` also words the separator ("Breite Name") and the chooser's width
+  // buttons ("Schmaler", "Breiter", COL-36).
   interface Item {
     id: string;
     name: string;

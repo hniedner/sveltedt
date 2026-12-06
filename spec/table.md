@@ -4166,8 +4166,10 @@ FILT-63).
 
 **COL-40** The open column chooser MUST lie under "Columns" with its inline-end edge at the button's where the viewport
 has room for it, and be shown whole and next to the button where it has not; it MUST have the filter dialog's look
-(THEME-52), and in each of its entries the label MUST take the free width, with the entry's buttons at the dialog's
-inline end, each at least 24 by 24 CSS px.
+(THEME-52), and in each of its entries the label MUST take the free width, with the buttons of each of the entry's
+lines at the dialog's inline end, each at least 24 by 24 CSS px. While the columns are resizable, every entry, a
+hidden column's too, has a second line holding "Narrower" and "Wider" (COL-32), and its first line is laid out as
+without it.
 - Examples (the columns page; the test runs every row; positions within 1 px; "whole" is FILT-34's check of the four
   edges and "next to" FILT-69's; "inset" means the page's `main` element given a padding of 100 px at its inline end
   through the CSSOM, so "Columns" ends 100 px before the viewport's edge):
@@ -4179,10 +4181,15 @@ inline end, each at least 24 by 24 CSS px.
   | 1280 by 800 | inset, `dir="rtl"` on the page's `html` element | its top edge at the button's bottom edge, its left edge at the button's left edge, whole |
   | 320 by 700 | inset | next to the button, whole |
   | 1280 by 800 | as served | its `box-sizing`, `padding-*`, `border-*-width`, `border-*-style`, `border-*-color`, `border-*-radius`, `box-shadow`, `background-color` and `color` equal those of the open "Name filter" on the same page |
-  | 1280 by 800 | as served | in each entry, the last button's inline-end edge at the inline-end edge of the dialog's content box (its border box less its border and padding); each of the entry's buttons at least 24 by 24 CSS px, its `font-size` 0.875 times the dialog's |
+  | 1280 by 800 | as served, and with `widths` `{}` | in each line of an entry, the last button's inline-end edge at the inline-end edge of the dialog's content box (its border box less its border and padding); each of the entry's buttons at least 24 by 24 CSS px, its `font-size` 0.875 times the dialog's |
+  | 1280 by 800 | with `widths` `{}` | each entry's first line: its box, label and buttons at the places they have without `widths` |
+  | 320 by 700 | with `widths` `{}` and 1000 columns | whole, its content scrolling inside it |
 
-  At 320 by 700 inset, the chooser is wider than the room before the button's end, so it takes FILT-69's fallbacks. A
-  browser below anchor positioning centres it as FILT-69 states, with FILT-69's stated limits.
+  The placement rows run also with `widths` `{}`. An entry's controls follow in the document and the Tab order as
+  they are drawn: the box, "Move earlier", "Move later", "Narrower", "Wider". A second line on every entry keeps an
+  entry's height when its box is pressed, so the entries under the pointer do not move. At 320 by 700 inset, the
+  chooser is wider than the room before the button's end, so it takes FILT-69's fallbacks. A browser below anchor
+  positioning centres it as FILT-69 states, with FILT-69's stated limits.
 - Reason: "Columns" sits at the end of the line above the table (THEME-60), so a chooser that opens from the button's
   start runs past the viewport and its fallback leaves it at the viewport's edge, away from a button that is not
   (MEASURED 2026-12-05: 100 px apart at 1280 wide, inset, in all three engines). The look is the one the owner

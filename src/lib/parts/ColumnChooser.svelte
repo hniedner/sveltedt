@@ -163,7 +163,11 @@
             {column.label}
           </span>
         </button>
-        {#if size}
+      </div>
+      <!-- While the columns are resizable, the entry's second line: its width buttons at the dialog's inline end, on
+           every entry, so toggling a box never changes an entry's height (COL-40) -->
+      {#if size}
+        <div class="sdt-option sdt-sizes">
           {#each STEPS as step (step)}
             <button
               class="sdt-button"
@@ -180,8 +184,8 @@
               </span>
             </button>
           {/each}
-        {/if}
-      </div>
+        </div>
+      {/if}
     {/each}
   {/if}
 </div>

@@ -1,16 +1,21 @@
 // COL-40: the open column chooser lies under "Columns" with its inline-end edge at the button's, has the filter
 // dialog's look, and gives each entry's label the free width (spec/table.md section 12), against site/columns.html.
+// "Widths given" sets `columnState.widths` `{}`, so each entry holds a second line with "Narrower" and "Wider".
 import { expect, test, type Page } from "@playwright/test";
-import { chooser, columnsButton } from "./columns-page.ts";
+import { chooser, columnsButton, set } from "./columns-page.ts";
 import { edgesShown } from "./reads.ts";
 
 const TOLERANCE = 1;
 
 // The page as served, or "inset": its main element given 100 px of padding at its inline end, so "Columns" ends 100 px
-// before the viewport's edge; `rtl` puts `dir="rtl"` on the page's html element first
-async function open(page: Page, { inset = false, rtl = false } = {}) {
-  await page.goto("/columns.html");
+// before the viewport's edge; `rtl` puts `dir="rtl"` on the page's html element first; `widths` gives the widths
+async function open(
+  page: Page,
+  { inset = false, rtl = false, widths = false, query = "" } = {},
+) {
+  await page.goto(`/columns.html${query}`);
   await expect(columnsButton(page)).toBeVisible();
+  if (widths) await set(page, { columnState: { hidden: [], widths: {} } });
   await page.evaluate(
     ([pad, right]) => {
       if (right) document.documentElement.dir = "rtl";
@@ -70,8 +75,8 @@ const expectUnder = ({ box, button }: Found) =>
     "its top edge is not at the button's bottom edge",
   ).toBeLessThanOrEqual(TOLERANCE);
 
-// @spec("COL-40")
-test.describe("COL-40, the open chooser lies under Columns, its end at the button's end", () => {
+// The placement rows, run with no widths and with the widths given
+const placementRows = (widths: boolean) => {
   for (const viewport of [
     { width: 1280, height: 800 },
     { width: 320, height: 700 },
@@ -82,7 +87,7 @@ test.describe("COL-40, the open chooser lies under Columns, its end at the butto
       test("as served: under the button, its right edge at the button's, whole", async ({
         page,
       }) => {
-        const found = await open(page);
+        const found = await open(page, { widths });
         expectUnder(found);
         expect(
           Math.abs(
@@ -99,7 +104,7 @@ test.describe("COL-40, the open chooser lies under Columns, its end at the butto
     test("inset: under the button, its right edge at the button's, whole", async ({
       page,
     }) => {
-      const found = await open(page, { inset: true });
+      const found = await open(page, { inset: true, widths });
       expectUnder(found);
       expect(
         Math.abs(
@@ -112,7 +117,7 @@ test.describe("COL-40, the open chooser lies under Columns, its end at the butto
     test('inset, dir="rtl": under the button, its left edge at the button\'s, whole', async ({
       page,
     }) => {
-      const found = await open(page, { inset: true, rtl: true });
+      const found = await open(page, { inset: true, rtl: true, widths });
       expectUnder(found);
       expect(Math.abs(found.box.x - found.button.x)).toBeLessThanOrEqual(
         TOLERANCE,
@@ -125,7 +130,7 @@ test.describe("COL-40, the open chooser lies under Columns, its end at the butto
     test.use({ viewport: { width: 320, height: 700 } });
 
     test("inset: next to the button, whole", async ({ page }) => {
-      const found = await open(page, { inset: true });
+      const found = await open(page, { inset: true, widths });
       expect(found.box.x, "the chooser ends left of the button").toBeLessThan(
         found.button.x + found.button.width,
       );
@@ -135,6 +140,26 @@ test.describe("COL-40, the open chooser lies under Columns, its end at the butto
       ).toBeGreaterThan(found.button.x);
       expectWhole(found);
     });
+  });
+};
+
+// @spec("COL-40")
+for (const widths of [false, true])
+  test.describe(`COL-40, the open chooser lies under Columns, its end at the button's end${widths ? ", widths given" : ""}`, () =>
+    placementRows(widths));
+
+// @spec("COL-40")
+test.describe("COL-40, 320 by 700, widths given, 1000 columns", () => {
+  test.use({ viewport: { width: 320, height: 700 } });
+
+  test("the chooser is whole and scrolls inside", async ({ page }) => {
+    const found = await open(page, { widths: true, query: "?many" });
+    expectWhole(found);
+    const { scroll, client } = await chooser(page).evaluate((dialog) => ({
+      scroll: dialog.scrollHeight,
+      client: dialog.clientHeight,
+    }));
+    expect(scroll).toBeGreaterThan(client);
   });
 });
 
@@ -202,36 +227,35 @@ test.describe("COL-40, the chooser's look and its entries", () => {
     );
   });
 
-  test("as served: each entry's buttons end at the dialog's content edge, each at least 24 by 24, at 0.875 of its font", async ({
-    page,
-  }) => {
-    await page.goto("/columns.html");
-    await columnsButton(page).click();
-    await expect(chooser(page).getByRole("checkbox").first()).toBeFocused();
-    const found = await chooser(page).evaluate((dialog) => {
+  // Each line of the chooser: its buttons' sizes, fonts and whether the last ends at the dialog's content edge (its
+  // border box less its border and padding), the width of its label's content, and each child's place in the line
+  const linesOf = (page: Page) =>
+    chooser(page).evaluate((dialog) => {
       const style = getComputedStyle(dialog);
       const contentEnd =
         dialog.getBoundingClientRect().right -
         parseFloat(style.borderRightWidth) -
         parseFloat(style.paddingRight);
       const font = parseFloat(style.fontSize);
-      // An entry: the element that holds a box's label and the entry's buttons
-      const entries = [...dialog.querySelectorAll("input[type=checkbox]")].map(
-        (box) => box.closest("label")?.parentElement ?? dialog,
-      );
-      return entries.map((entry) => {
-        const buttons = [...entry.querySelectorAll(":scope > button")];
+      return [...dialog.children].map((line) => {
+        const box = line.getBoundingClientRect();
+        const buttons = [...line.querySelectorAll(":scope > button")];
         const last = buttons.at(-1);
         if (last === undefined) throw new Error("could not check: no button");
+        const label = line.querySelector(":scope > label");
         // The width of the label's content, which the free width would not change
         const range = document.createRange();
-        range.selectNodeContents(entry.querySelector("label") ?? entry);
+        if (label !== null) range.selectNodeContents(label);
         return {
-          text: range.getBoundingClientRect().width,
+          label: label === null ? null : range.getBoundingClientRect().width,
+          places: [...line.children].map((child) => {
+            const at = child.getBoundingClientRect();
+            return [at.x - box.x, at.y - box.y, at.width, at.height];
+          }),
           end: Math.abs(last.getBoundingClientRect().right - contentEnd) <= 1,
           sizes: buttons.every((button) => {
-            const box = button.getBoundingClientRect();
-            return box.width >= 24 && box.height >= 24;
+            const at = button.getBoundingClientRect();
+            return at.width >= 24 && at.height >= 24;
           }),
           fonts: buttons.every(
             (button) =>
@@ -242,21 +266,54 @@ test.describe("COL-40, the chooser's look and its entries", () => {
         };
       });
     });
-    expect(
-      found,
-      "could not check: the chooser has no three entries",
-    ).toHaveLength(3);
-    // Labels of one width would end their buttons alike without the free width: the row needs them apart
-    const texts = found.map((entry) => entry.text);
-    expect(
-      Math.max(...texts) - Math.min(...texts),
-      "could not check: the labels are of one width",
-    ).toBeGreaterThan(1);
-    for (const { end, sizes, fonts } of found)
-      expect({ end, sizes, fonts }).toEqual({
-        end: true,
-        sizes: true,
-        fonts: true,
-      });
+  const openOn = async (page: Page, widths: boolean) => {
+    await page.goto("/columns.html");
+    await expect(columnsButton(page)).toBeVisible();
+    if (widths) await set(page, { columnState: { hidden: [], widths: {} } });
+    await columnsButton(page).click();
+    await expect(chooser(page).getByRole("checkbox").first()).toBeFocused();
+  };
+
+  for (const widths of [false, true])
+    test(`${widths ? "widths given" : "no widths"}: each line's buttons end at the dialog's content edge, each at least 24 by 24, at 0.875 of its font`, async ({
+      page,
+    }) => {
+      await openOn(page, widths);
+      const found = await linesOf(page);
+      // Three entries; with widths each has a second line, its two buttons and no label
+      expect(
+        found.map((line) => (line.label === null ? 2 : 1)),
+        "could not check: the chooser has not the lines it should",
+      ).toEqual(widths ? [1, 2, 1, 2, 1, 2] : [1, 1, 1]);
+      // Labels of one width would end their buttons alike without the free width: the row needs them apart
+      const texts = found.flatMap((line) =>
+        line.label === null ? [] : [line.label],
+      );
+      expect(
+        Math.max(...texts) - Math.min(...texts),
+        "could not check: the labels are of one width",
+      ).toBeGreaterThan(1);
+      for (const { end, sizes, fonts } of found)
+        expect({ end, sizes, fonts }).toEqual({
+          end: true,
+          sizes: true,
+          fonts: true,
+        });
+    });
+
+  test("widths given: each entry's first line is laid out as with no widths", async ({
+    page,
+  }) => {
+    await openOn(page, false);
+    const without = await linesOf(page);
+    await page.keyboard.press("Escape");
+    await expect(chooser(page)).toBeHidden();
+    await set(page, { columnState: { hidden: [], widths: {} } });
+    await columnsButton(page).click();
+    await expect(chooser(page).getByRole("checkbox").first()).toBeFocused();
+    const firsts = (await linesOf(page)).filter((line) => line.label !== null);
+    expect(firsts.map((line) => line.places)).toEqual(
+      without.map((line) => line.places),
+    );
   });
 });
