@@ -1,6 +1,6 @@
-// Tests for check-release.ts (REL-01, REL-03 to REL-07 and REL-09's step of spec/release.md). Every violation is
-// planted in a copy of the repository's real workflow files (one change, staged in a scratch git repository) and found
-// through the script's command line, the way the gate runs it; a rewording that keeps the checked words passes.
+// Tests for check-release.ts (REL-01, REL-03, REL-05 to REL-07 and REL-09's step of spec/release.md). Every violation
+// is planted in a copy of the repository's real workflow files (one change, staged in a scratch git repository) and
+// found through the script's command line, the way the gate runs it; a rewording that keeps the checked words passes.
 // Messages are not asserted (wording is the script's); the id, the file and the exit code are.
 import assert from "node:assert/strict";
 import { execFileSync, spawnSync } from "node:child_process";

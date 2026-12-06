@@ -25,7 +25,7 @@
     canary. Each scan reports how many files it read; when it reads none, or a file it needs is missing, it reports
     "could not check", which blocks like a finding (PRD rule 4.0).
   - **review**: held by the review of each change to the files the statement names; no gate step proves it, so the
-    trace lists it as not yet tested.
+    trace lists it as not yet tested, which blocks the close of its milestone and 1.0 (method section 2 step 7).
 - **The workflows** are the files under `.github/workflows/`; the actions of this repository are those under
   `.github/actions/`.
 - **Jobs, by workflow file and job id.** `ci.yml`: `static`, `browser`, `branded`, `webkit-macos`,
@@ -579,7 +579,8 @@ download the artifact the build job uploaded.
   the build job, still waits for that approval, and REL-05 holds what the publish job runs.
 - Example: a release run started on a branch, or on a tag whose commit is not on `main`, stops in the build job.
 - Reason: what is published is exactly the tagged, gated source (PRD-S7 "publishes the build of that tag"); a static
-  check of these keys would add no property the `npm` environment and REL-05 do not already hold.
+  check of these keys adds little: every run waits for the owner's approval in the `npm` environment, and a publish
+  job that does not get the build job's tarball and outputs fails.
 - Layer: review.
 - Traces: PRD-S7.
 
@@ -721,6 +722,6 @@ a finding, and one that does not load, exports no version or has uncommitted cha
 |---|---|---|
 | PRD-S5 | SUP-01, SUP-02, SUP-03, SUP-04, SUP-05, SUP-06, SUP-07, SUP-08, SUP-09, SUP-10 | in part: "development dependencies locked, installs frozen" is SUP-05; the repository settings (secret scanning with push protection, Dependabot alerts and security updates, read-only default token, the required checks) are read by the owner into the release record |
 
-| PRD-S7 | REL-01, REL-02, REL-03, REL-04, REL-05, REL-06, REL-07, REL-08, REL-09, REL-10 | in part: the trusted-publisher set-up, the rehearsal, the owner's preview and approval and the release record are the owner's steps; REL-04, held by review; what REL-01, REL-03 and REL-07 name as held by review |
+| PRD-S7 | REL-01, REL-02, REL-03, REL-04, REL-05, REL-06, REL-07, REL-08, REL-09, REL-10 | in part: the trusted-publisher set-up, the rehearsal, the owner's preview and approval and the release record are the owner's steps; all of REL-04, held by review; what REL-01, REL-03 and REL-07 name as held by review |
 
 PRD musts of the release path left to later parts: PRD-K3's version rules (REL-09 covers its release notes).

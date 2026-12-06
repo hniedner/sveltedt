@@ -1,14 +1,14 @@
-// check-release: the static checks of REL-01, REL-03, REL-05 to REL-07 and REL-09's pull-request check of spec/release.md over
-// the release path: ci.yml's `release` caller and the `static` job's summary check, tag.yml and release.yml, every
-// other workflow and action, the package manifest's scripts and `.node-version` (all but the other workflows and
-// actions needed), read with check-supply's YAML reader. The rules read YAML keys; of the shell in `run:` blocks they
-// read only the order of a few command words, without comments (from a `#` that starts a word), so rewording a line
-// passes. Three things are read whole: the publish step, line for line and comments included, because it alone holds
-// the OIDC token; every other step's `run:` and text inputs and every manifest script, where a package manager named
-// with a registry command on one line is a finding (a mention is enough, a comment included; the match is by word, so
-// a pnpm script named `lint:token` is a finding too, and is renamed); and every workflow and action for an npm token.
-// Every rule needs a canary row that makes it fire, and every row its stated result, planted in a copy of the real
-// files; otherwise the scan could not check.
+// check-release: the static checks of REL-01, REL-03, REL-05 to REL-07 and REL-09's pull-request check of
+// spec/release.md over the release path: ci.yml's `release` caller and the `static` job's summary check, tag.yml and
+// release.yml, every other workflow and action, the package manifest's scripts and `.node-version` (all but the other
+// workflows and actions needed), read with check-supply's YAML reader. The rules read YAML keys; of the shell in `run:`
+// blocks they read only the order of a few command words, without comments (from a `#` that starts a word), so
+// rewording a line passes. Three things are read whole: the publish step, line for line and comments included, because
+// it alone holds the OIDC token; every other step's `run:` and text inputs and every manifest script, where a package
+// manager named with a registry command on one line is a finding (a mention is enough, a comment included; the match is
+// by word, so a pnpm script named `lint:token` is a finding too, and is renamed); and every workflow and action for an
+// npm token. Every rule needs a canary row that makes it fire, and every row its stated result, planted in a copy of
+// the real files; otherwise the scan could not check.
 // Stated limits: what the shell around the command words does (the guards, the draft flag, the tag's commit, the
 // build job's checks) is the review's, as spec/release.md says per statement; a registry command split over two lines
 // (`a=(publish)` then `npm "${a[@]}"`), one by other means than a package manager (`curl` to the registry, a
