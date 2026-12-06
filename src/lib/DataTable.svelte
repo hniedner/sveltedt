@@ -59,6 +59,9 @@ The data table. Its props are {@link DataTableProps}.
     cellClass,
     columnState,
     oncolumnstate,
+    selection,
+    onselectrow,
+    onselectpage,
     striped,
     hover,
     cellBorders,
@@ -97,6 +100,20 @@ The data table. Its props are {@link DataTableProps}.
     );
   }
   // Stryker restore OptionalChaining,ArrayDeclaration
+  // A box records Shift at a Space keydown for the next click, as a sort button does; Enter does not press a box
+  function boxKey(event: KeyboardEvent): void {
+    if (event.key === " ") keyShift = event.shiftKey;
+  }
+  // A press on a row's box asks for the opposite of what `isSelected` says, so a box the browser toggled itself does
+  // not decide it (SEL-03), with `range` while Shift was held (SEL-04). A box shows only with a valid selection, which
+  // has both callbacks (SEL-10), so the fallback cannot be reached
+  function selectRow(row: Row, selected: boolean, event: MouseEvent): void {
+    const rowId = getRowId({ row });
+    // Stryker disable next-line OptionalChaining: unreachable, see above
+    onselectrow?.(
+      shiftOf(event) ? { rowId, selected, range: true } : { rowId, selected },
+    );
+  }
   // The text of a cell without a snippet; RND-05 refuses a column with neither, so its value is there
   // Stryker disable OptionalChaining: unreachable, see above
   const textOf = (column: DataTableColumn<Row>, row: Row) =>
@@ -152,12 +169,30 @@ The data table. Its props are {@link DataTableProps}.
       rowClass,
       cellClass,
       columnState,
+      selection,
+      onselectrow,
+      onselectpage,
       striped,
       hover,
       cellBorders,
       emptyOption: words.emptyOption,
     }),
   );
+  // The rows on the page, which only a ready table shows: `rows` may be left out or stale in the other states
+  // (STATE-08), and the header box speaks for these rows only (SEL-02)
+  const pageRows = $derived(fault === null && status === "ready" ? rows : []);
+  const selectedOnPage = $derived(
+    selection ? pageRows.filter((row) => selection.isSelected({ row })) : [],
+  );
+  const allSelected = $derived(
+    pageRows.length > 0 && selectedOnPage.length === pageRows.length,
+  );
+  // The header box asks to clear the page only while every row on it is selected; with no rows it asks nothing
+  // (SEL-07). The fallback is unreachable, as selectRow's
+  function selectPage(): void {
+    // Stryker disable next-line OptionalChaining: unreachable, see above
+    if (pageRows.length > 0) onselectpage?.(!allSelected);
+  }
   // The given columns in the display order (COL-09), and those shown (COL-01). Ordered only while the input is valid,
   // since an invalid `columns` or `order` cannot be ordered; with a fault the toolbar, where Reset table stays
   // (FILT-30), takes them as given
@@ -179,8 +214,9 @@ The data table. Its props are {@link DataTableProps}.
   const shownColumns = $derived(
     orderedColumns.filter((column) => !hidden.includes(column.id)),
   );
-  // The number of cells in a row, which the cells that span a row span (the stopped and empty rows, later a detail row)
-  const span = $derived(shownColumns.length);
+  // The number of cells in a row, the box column's included (SEL-13), which the cells that span a row span (the
+  // stopped and empty rows, later a detail row)
+  const span = $derived(shownColumns.length + (selection ? 1 : 0));
   // While `columnState.widths` and `oncolumnstate` are given and the input is valid, the columns are resizable
   // (COL-21): the state a resize builds on, the drawn width of each shown column, and the table as wide as their sum
   // (COL-33); null otherwise, which leaves the browser's layout. COL-25 refuses `widths` that are not an object
@@ -537,6 +573,16 @@ The data table. Its props are {@link DataTableProps}.
         </caption>
         <thead>
           <tr class="sdt-head-row">
+            {#if selection}<th class="sdt-th" scope="col">
+                <input
+                  type="checkbox"
+                  aria-label={words.selectPage}
+                  aria-disabled={pageRows.length === 0 ? "true" : undefined}
+                  checked={allSelected}
+                  indeterminate={selectedOnPage.length > 0 && !allSelected}
+                  onclick={selectPage}
+                />
+              </th>{/if}
             {#each shownColumns as column (column.id)}
               <HeaderCell
                 {column}
@@ -572,6 +618,17 @@ The data table. Its props are {@link DataTableProps}.
           {:else if status === "ready"}
             {#each rows as row (getRowId({ row }))}
               <tr class={["sdt-row", rowClass?.({ row })]}>
+                {#if selection}<td class="sdt-cell">
+                    <input
+                      type="checkbox"
+                      aria-label={selection.name({ row })}
+                      checked={selection.isSelected({ row })}
+                      onkeydown={boxKey}
+                      onblur={() => (keyShift = null)}
+                      onclick={(event) =>
+                        selectRow(row, !selection.isSelected({ row }), event)}
+                    />
+                  </td>{/if}
                 {#each shownColumns as column (column.id)}
                   <td
                     class={[

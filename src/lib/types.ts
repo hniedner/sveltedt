@@ -230,6 +230,38 @@ export interface DataTableMessages {
   readonly sortSummary: (
     summary: Readonly<{ entries: readonly DataTableSortSummaryEntry[] }>,
   ) => string;
+  /** The name of the box in the box column's header, which selects or clears the rows on the page (`onselectpage`). */
+  readonly selectPage: string;
+}
+
+/**
+ * The application's row selection, which the table shows in a first column of boxes. The application owns the
+ * selected set, across pages, and the anchor of a range; the table only asks it.
+ */
+export interface DataTableSelection<Row> {
+  /**
+   * Whether the row is selected; its box is checked while this says so. Called for the rows shown, again when they or
+   * reactive state it reads change; it must only read. A throw shows the invalid-input alert.
+   */
+  readonly isSelected: (context: { readonly row: Row }) => boolean;
+  /**
+   * The accessible name of the row's box, for example `'Select row ' + row.name`. Called as `isSelected`; an empty
+   * or blank text, another type or a throw shows the invalid-input alert.
+   */
+  readonly name: (context: { readonly row: Row }) => string;
+}
+
+/** What a press on a row's box asks for: the row, by its id, and the state its box should take. */
+export interface DataTableSelectRowEvent {
+  /** The row's id, as `getRowId` gave it. */
+  readonly rowId: string | number;
+  /** The box's next state: the opposite of what `isSelected` says for the row. */
+  readonly selected: boolean;
+  /**
+   * Present, and true, when Shift was held: the application selects or clears from its anchor to this row. Absent
+   * otherwise.
+   */
+  readonly range?: true;
 }
 
 /**
@@ -297,7 +329,7 @@ export interface DataTableProps<Row> {
   /**
    * Called with no argument on a press of "Reset table"; the button shows while this is given and a column is
    * sortable or offers a filter (applied or not), and no invalid-input alert shows but one about the sort, filter,
-   * search, column state or class props.
+   * search, column state, selection or class props.
    */
   onreset?: () => void;
   /**
@@ -396,6 +428,24 @@ export interface DataTableProps<Row> {
    * column ends no drag.
    */
   oncolumnstate?: (next: DataTableColumnState) => void;
+  /**
+   * The application's row selection; null or absent: no box column. While it is given the table shows a first column
+   * of boxes: one per row, and one in the header for the rows on the page, checked while all of them are selected,
+   * mixed while some are, and `aria-disabled` while there are none. A box changes only when `isSelected` does.
+   * `onselectrow` and `onselectpage` are required with it; a selection that is not an object or lacks either
+   * function shows the invalid-input alert.
+   */
+  selection?: DataTableSelection<Row> | null;
+  /**
+   * Called once on a press of a row's box, with the row's id and the box's next state, and `range: true` when Shift
+   * was held. A press on the row outside its box calls nothing.
+   */
+  onselectrow?: (event: DataTableSelectRowEvent) => void;
+  /**
+   * Called once on a press of the header box: false while every row on the page is selected, true otherwise. With
+   * no rows on the page the box calls nothing.
+   */
+  onselectpage?: (selected: boolean) => void;
 }
 
 /**

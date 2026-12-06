@@ -1,7 +1,7 @@
 import { firstFault, hasDuplicate, isEmpty } from "./checks.js";
 import type { TableFault } from "./faults.ts";
 import { filterOf } from "./filters.js";
-import type { DataTableProps } from "./types.ts";
+import type { DataTableProps, DataTableSelection } from "./types.ts";
 
 // undefined never reaches here: DataTable.svelte defaults status to 'ready' first; null does, and is refused (RND-05)
 const STATUSES: readonly unknown[] = ["loading", "ready", "failed", "stopped"];
@@ -38,6 +38,9 @@ export function validateTable<Row>(
     | "rowClass"
     | "cellClass"
     | "columnState"
+    | "selection"
+    | "onselectrow"
+    | "onselectpage"
     | "striped"
     | "hover"
     | "cellBorders"
@@ -98,8 +101,15 @@ const propFault = <Row>(
   sortFault(input.columns, input.sort, input.onsort) ??
   filterFault(input) ??
   searchFault(input) ??
-  columnStateFault(input.columnState) ??
+  stateFault(input) ??
   styleFault(input);
+
+// The faults of the state the application keeps for the table: the column state's (COL-25), then the selection's
+// (SEL-10)
+const stateFault = <Row>(
+  input: Parameters<typeof validateTable<Row>>[0],
+): TableFault | null =>
+  columnStateFault(input.columnState) ?? rowSelectionFault(input);
 
 // COL-25: the column state given and not an object, `hidden` not a list, `order` given and not a list, `widths` given
 // and not an object: a wrong shape. Null is no state, no order and no widths; content that no longer fits the columns
@@ -113,6 +123,46 @@ function columnStateFault(columnState: unknown): TableFault | null {
     ["columnStateInvalid", () => given(order) && !isList(order)],
     ["columnStateInvalid", () => given(widths) && !isObject(widths)],
   ]);
+}
+
+// SEL-10: a selection given that is not an object with `isSelected` and `name` functions, or given without both
+// callbacks; then a fault of `rowsNamed`. Null and undefined are no selection
+function rowSelectionFault<Row>(
+  input: Parameters<typeof validateTable<Row>>[0],
+): TableFault | null {
+  const { selection } = input;
+  if (!given(selection)) return null;
+  if (
+    !isObject(selection) ||
+    !functions(
+      selection.isSelected,
+      selection.name,
+      input.onselectrow,
+      input.onselectpage,
+    )
+  )
+    return "selectionInvalid";
+  return rowsNamed(input, selection) ? null : "selectionInvalid";
+}
+
+const functions = (...values: unknown[]): boolean =>
+  values.every((value) => typeof value === "function");
+
+// For the rows a ready table shows, each name is a text with a character and no call throws. Run before the markup, as
+// THEME-56's hooks, so a throw never reaches it; `rows` that are not shown may be left out (STATE-08)
+function rowsNamed<Row>(
+  { rows, status }: Pick<DataTableProps<Row>, "rows" | "status">,
+  selection: DataTableSelection<Row>,
+): boolean {
+  if (status !== "ready" || !isList(rows)) return true;
+  try {
+    return rows.every((row) => {
+      selection.isSelected({ row });
+      return !isEmpty(selection.name({ row }));
+    });
+  } catch {
+    return false;
+  }
 }
 
 const ALIGNS: readonly unknown[] = ["start", "center", "end"];
