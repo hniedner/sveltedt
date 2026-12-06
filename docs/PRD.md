@@ -931,17 +931,18 @@ repo exactly, the workflow file name recorded exactly (both case-sensitive).
 (3) The owner configures the trusted publisher on npmjs.com with "Allow npm dist-tag" left off (its default, READ): the
 workflow runs only `npm publish`, with `--tag rehearsal` for the rehearsal, and a publish without `--tag` sets `latest`
 itself (READ, docs.npmjs.com npm-dist-tag), which moves it off the placeholder. For the same reason the workflow passes
-`--tag` for every prerelease version, and a static check fails any workflow path that could publish a prerelease without
-it. The npm docs do not say whether `--tag` at publish needs the dist-tag option (INFERRED that it does not). If the
-rehearsal publish is refused for lack of it, or because a value of the configuration does not match, the configuration
-is deleted and recreated with the option on or the value corrected (npm CLI 11.21.0+ for the option, READ), the 2-day
-window starts again (INFERRED: a refused publish does not bind the configuration), and the release record says so. npm
-does not validate the configuration on save. Its "Environment name" is set to `npm`, the `environment` of the
-workflow's publish job (READ: "All fields are case-sensitive and must be exact"): npm lists the field as optional for
-deployment protection and recommends environments for approval requirements (READ, docs.npmjs.com trusted-publishers,
-2026-12-03), but does not say what a blank field allows. INFERRED: blank, npm would accept a run of a workflow file of
-that name that declares no environment, on any branch or tag; the owner's approval and the `v*` rule bind only a job
-that declares the `npm` environment, so that run would publish past both.
+`--tag` for every prerelease version, and a static check holds the publish step to its reviewed text (which passes
+`--tag` for a prerelease), and fails any other line of a workflow step or of the manifest's scripts that names npm, pnpm
+or yarn with a registry command. The npm docs do not say whether `--tag` at publish needs the dist-tag option (INFERRED
+that it does not). If the rehearsal publish is refused for lack of it, or because a value of the configuration does not
+match, the configuration is deleted and recreated with the option on or the value corrected (npm CLI 11.21.0+ for the
+option, READ), the 2-day window starts again (INFERRED: a refused publish does not bind the configuration), and the
+release record says so. npm does not validate the configuration on save. Its "Environment name" is set to `npm`, the
+`environment` of the workflow's publish job (READ: "All fields are case-sensitive and must be exact"): npm lists the
+field as optional for deployment protection and recommends environments for approval requirements (READ, docs.npmjs.com
+trusted-publishers, 2026-12-03), but does not say what a blank field allows. INFERRED: blank, npm would accept a run of
+a workflow file of that name that declares no environment, on any branch or tag; the owner's approval and the `v*` rule
+bind only a job that declares the `npm` environment, so that run would publish past both.
 
 (4) Within 2 days the workflow publishes the rehearsal `0.1.0-rehearsal.0` under the dist-tag `rehearsal`; that first
 publish validates and binds the configuration, which otherwise expires, cannot be edited, and must be deleted and
