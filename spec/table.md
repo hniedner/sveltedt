@@ -4956,7 +4956,7 @@ MUST span the box column too.
   | Props | Body |
   |---|---|
   | `rows []` | one cell, with `colspan="4"`, holding "No data." |
-  | `status 'stopped'`, rows r1 and r2 | one cell, with `colspan="4"`, holding "Loading stopped"; no checkbox |
+  | `status 'stopped'`, rows r1 and r2 | one cell, with `colspan="4"`, holding "Loading stopped"; no checkbox in the body |
 
 - Reason: a message squeezed beside an empty box column reads as a row's value, as STATE-03 and STATE-20 say for the
   data columns (PRD-B15).
