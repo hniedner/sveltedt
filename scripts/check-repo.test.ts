@@ -262,14 +262,14 @@ test("all: the supply step runs right after dependencies", () => {
   );
   assert.deepEqual(ran.slice(0, 3), ["dependencies", "supply", "site"]);
 });
-test("supply: a workflow with an unpinned action is a finding of the step (SUP-01)", () => {
+test("supply: a workflow with an unpinned container image is a finding of the step (SUP-01)", () => {
   const out = expect(
     "supply",
     repo((root) =>
       put(
         root,
         ".github/workflows/ci.yml",
-        "on: [push]\npermissions: {}\njobs:\n  a:\n    runs-on: ubuntu-latest\n    steps:\n      - uses: actions/checkout@v4\n",
+        "on: [push]\npermissions: {}\njobs:\n  a:\n    runs-on: ubuntu-latest\n    container: node:22\n    steps:\n      - run: true\n",
       ),
     ),
     1,

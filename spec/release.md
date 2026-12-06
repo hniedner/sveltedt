@@ -16,10 +16,11 @@
   (or an example table: the test runs every row), the reason, the test layer and a `Traces:` line naming the
   requirements of `docs/PRD.md` it serves. It says what happens, never how. Each test carries its statement's id.
 - **Before its test.** A statement may land before the test that proves it; what an untested statement blocks is
-  the method's rule (section 2, step 7). SUP-01 to SUP-04 and SUP-06 to SUP-10 are checked by the gate (steps
-  `supply` and `dependencies`); SUP-05 is retired (see the trace). REL-02 is tested by its behaviour test and REL-08
-  by the `package` step; REL-09 by its behaviour test and the `supply` step, REL-10 by its behaviour test; REL-04 is
-  held by review; the other REL statements are checked by the `supply` step (`scripts/check-release.ts`).
+  the method's rule (section 2, step 7). SUP-01, SUP-03, SUP-04 and SUP-06 to SUP-10 are checked by the gate
+  (steps `supply` and `dependencies`); SUP-02 and SUP-05 are retired (see the trace). REL-02 is tested by its
+  behaviour test and REL-08 by the `package` step; REL-09 by its behaviour test and the `supply` step, REL-10 by its
+  behaviour test; REL-04 is held by review; the other REL statements are checked by the `supply` step
+  (`scripts/check-release.ts`).
 - **Test layers.**
   - **static check**: a scan of the repository's files, run in the gate, behind a wrapper that must find a planted
     canary. Each scan reports how many files it read; when it reads none, or a file it needs is missing, it reports
@@ -49,62 +50,37 @@
 
 ## 1. Supply chain (SUP)
 
-**SUP-01** Every action and reusable workflow a workflow uses from outside this repository MUST be pinned by a full
-40-character commit SHA, and every container image by its `sha256` digest.
-- Examples (the scan reads the workflows and the actions of this repository; a local path passes only when it names
-  an action or a workflow file the scan reads; the test runs every row as a canary: a workflow file, an action or
-  both):
+**SUP-01** Every container image a workflow or an action of this repository runs MUST be pinned by its `sha256`
+digest.
+- Examples (the scan reads the workflows and the actions of this repository; the test runs every row as a canary: a
+  workflow file or an action):
 
-  | `uses:` value | Result |
+  | Image | Result |
   |---|---|
-  | `actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1` | passes |
-  | `./.github/actions/setup` (an action in this repository, whose `action.yml` the scan reads) | passes |
-  | `./tools/x` (a local action outside `.github/actions/`, which the scan does not read) | finding |
-  | a step's `./.github/workflows/d` (an action beside the workflows, which the scan does not read) | finding |
-  | `actions/checkout@v4` | finding |
-  | `actions/checkout@main` | finding |
-  | `actions/checkout@3d3c42e` (a short SHA) | finding |
-  | `docker://node:22` | finding |
-  | `docker://node@sha256:` followed by 64 hex characters | passes |
-  | a job's `uses: hniedner/workflows/.github/workflows/x.yml@v1` (a reusable workflow by tag) | finding |
-  | a job's `uses: ./.github/workflows/x.yml` (a reusable workflow in this repository) | passes |
+  | a step's `uses: docker://node:22` | finding |
+  | a step's `uses: docker://node@sha256:` followed by 64 hex characters | passes |
   | a job's `container: node:22` | finding |
   | a job's `services:` entry with `image: postgres:17` | finding |
   | `container:` or `services:` image `node@sha256:` followed by 64 hex characters | passes |
   | image `node:22@sha256:` followed by 64 hex characters (tag and digest, as Dependabot writes it) | passes |
-  | `./.github/actions/none` (no `action.yml` there that the scan reads: missing, or behind a symlinked folder) | finding |
-  | a composite action under `.github/actions/` whose step uses `actions/checkout@v4` | finding |
   | an action's `runs.image: docker://node:22` | finding |
   | an action's `runs.image: Dockerfile` (the Dockerfile's base image is not read) | finding |
   | an action's `runs.image: docker://node@sha256:` followed by 64 hex characters | passes |
 
-- Reason: a tag or branch can be moved to new code after review; a full SHA or digest cannot.
+  Checked elsewhere: that every action and reusable workflow used from outside this repository is pinned by a full
+  40-character commit SHA is zizmor's (its `unpinned-uses` audit, `.github/zizmor.yml`, in `ci.yml`'s static job);
+  zizmor's `unpinned-images` audit misses `node:22` at its default persona (MEASURED, zizmor 1.32.0), so images stay
+  here. zizmor reads every
+  action of the repository; this scan reads those under `.github/actions/` (stated limit: an action elsewhere, which
+  review holds, is not read here).
+- Reason: a tag can be moved to new code after review; a digest cannot.
 - Layer: static check.
 - Traces: PRD-S5.
 
-**SUP-02** Every workflow MUST grant its token no write scope at the top level.
-- Examples (the test runs every row as the top-level `permissions` of a canary workflow):
-
-  | Top-level `permissions` | Result |
-  |---|---|
-  | `contents: read` | passes |
-  | `{}` | passes |
-  | `read-all` | passes |
-  | missing | finding |
-  | `write-all` | finding |
-  | `contents: write` | finding |
-  | `id-token: write` | finding |
-
-  A job may widen its own permissions; SUP-03 limits where.
-- Reason: a job that needs a write scope names it, so every other job runs read-only even if the repository default
-  changes.
-- Layer: static check.
-- Traces: PRD-S5.
-
-**SUP-03** A job-level write scope MUST appear only in the jobs this table names; a scope the table does not name is
-allowed in no job.
-- Examples (the scan lists every job-level write scope in every workflow and compares it with this table; the test
-  plants each canary in turn):
+**SUP-03** A write scope a job holds MUST appear only in the jobs this table names; a scope the table does not name is
+allowed in no job. A job holds its own `permissions`, or, without them, the workflow's top-level grant.
+- Examples (the scan lists every write scope each job holds in every workflow and compares it with this table; the
+  test plants each canary in turn):
 
   | Scope | Allowed only in |
   |---|---|
@@ -123,7 +99,12 @@ allowed in no job.
   finding; `pages: write` in the publish job is a finding; `issues: write`
   in the mutation job is a finding; `packages: write`, `pull-requests: write`, `actions: write` or
   `attestations: write` in any other job, and `issues: write` in any job but the survivors job, is a finding; a job's
-  `permissions: write-all` is a finding.
+  `permissions: write-all` is a finding. A top-level `contents: write` over `ci.yml`'s `static` job without
+  `permissions` of its own is a finding; a top-level `id-token: write` over the publish job without `permissions` of
+  its own passes. A top-level write grant that every job overrides reaches no job and passes.
+
+  zizmor's `excessive-permissions` audit reads the same grants but passes a workflow whose one job inherits a top-level
+  write (MEASURED, zizmor 1.32.0), so the scan holds it.
 - Reason: the token that can create a tag cannot publish, and the token that can publish cannot write to the
   repository; a leak in one job costs only that job's power.
 - Layer: static check.
@@ -233,47 +214,33 @@ manifest declares for it, and `svelte` MUST be its only peer dependency.
 - Layer: static check.
 - Traces: PRD-S5.
 
-**SUP-07** The Dependabot configuration MUST cover npm for the repository root and GitHub Actions, each with a
-cooldown whose every day field is at least 1, and grouped version updates.
+**SUP-07** The Dependabot configuration MUST cover npm for the repository root and GitHub Actions, each with grouped
+version updates.
 - Examples (the scan reads `.github/dependabot.yml`; the test runs every row as a canary):
 
   | Configuration | Result |
   |---|---|
-  | `npm` for directory `/` and `github-actions`, each with a cooldown of at least 1 day and a `groups` entry for version updates | passes |
+  | `npm` for directory `/` and `github-actions`, each with a `groups` entry for version updates | passes |
   | the `npm` entry with `directories: ["/"]` | passes |
   | a `groups` entry with no `applies-to` (it then applies to version updates) | passes |
   | the `npm` entry missing | finding |
   | the `npm` entry for another directory only | finding |
-  | the `github-actions` entry without `cooldown` | finding |
+  | the `npm` entry with `directories: ["/*"]` only | finding (a glob is not read as covering) |
   | the `npm` entry without a group for version updates | finding |
   | the `github-actions` entry without a group for version updates | finding |
   | a group with `applies-to: security-updates` only | finding (no group for version updates) |
-  | a cooldown of `default-days: 0` | finding |
-  | an `npm` cooldown of `semver-patch-days: 3` and no other field | passes |
-  | an `npm` cooldown of `default-days: 0` and `semver-patch-days: 3` | finding |
-  | the `github-actions` cooldown with `semver-major-days: 30` | finding (GitHub Actions reads `default-days` only) |
-  | the `npm` entry with `open-pull-requests-limit: 0` | finding (version updates turned off) |
-  | the `npm` entry with `target-branch: next` | finding (a key the scan does not read) |
-  | the `npm` entry with an `ignore` entry `dependency-name: "*"` | finding (every update ignored) |
-  | the `npm` entry with `directories: ["/*"]` only | finding (a glob is not read as covering) |
-  | the `npm` entry with an `ignore` entry `dependency-name: vite` | finding (an ignore also stops security updates) |
-  | an `npm` cooldown of `default-days: 7` and `exclude: ["*"]` | finding (every dependency taken out of the delay) |
-  | a further `npm` entry for `/site` without `cooldown` | finding (every entry is judged) |
 
   An entry covers a folder for an ecosystem when its `package-ecosystem` is that ecosystem and its `directory`, or one
-  of its `directories`, is the folder (one trailing `/` ignored). Every entry is judged, under the statement of each
-  required folder it covers (SUP-07 when it covers none). Its `package-ecosystem` is `npm` or `github-actions`; it has
-  either a `directory` or a non-empty `directories` list of folders, not both. Its keys may only be
-  `package-ecosystem`, `directory`, `directories`, `schedule`, `commit-message`, `cooldown`, `groups`, `ignore` and
-  `open-pull-requests-limit` (at least 1). The one allowed `ignore` is `dependency-name: svelte` in the `npm` entry
-  for `/consumer` alone (CON-16): Dependabot's `ignore` stops security updates too. Its `cooldown` holds at least one
-  of `default-days`, `semver-major-days`, `semver-minor-days` and `semver-patch-days` (for GitHub Actions
-  `default-days`), each a whole number of at least 1, and no other field (`include` and `exclude` take dependencies
-  out of the delay). The file holds only `version: 2` and an `updates` list of mappings; another key, or a tracked
-  `.github/dependabot.yaml` beside it, is a finding. A missing or unreadable file, or one without `version: 2` or an
-  `updates` list of mappings, is "could not check". Stated limits: the schedule's interval and the groups' patterns
-  are not judged.
+  of its `directories`, is the folder (one trailing `/` ignored). Every entry that covers a required folder is judged,
+  so a clean entry beside it does not excuse it. A missing or unreadable file, or one without `version: 2` and an
+  `updates` list of mappings, is "could not check".
 
+  Checked elsewhere: that every entry has a cooldown is zizmor's (its `dependabot-cooldown` audit, `default-days` of at
+  least 7 days, `.github/zizmor.yml`); run with `--strict-collection`, zizmor also fails a configuration that breaks
+  Dependabot's schema. Held by the review of each change to the file: the keys that narrow or stop the updates
+  (`ignore`, `open-pull-requests-limit`, `target-branch`, a cooldown's `semver-*-days`, `include` and `exclude`), and a
+  second configuration file (`.github/dependabot.yaml`), which this scan does not read; the one reviewed `ignore` is
+  `svelte` for `/consumer` (CON-16).
 - Reason: grouped, delayed updates keep the review load small and let a bad release be withdrawn before it lands.
 - Layer: static check.
 - Traces: PRD-S5.
@@ -283,14 +250,10 @@ cooldown whose every day field is at least 1, and grouped version updates.
 
   | Workflows | Result |
   |---|---|
-  | one workflow on `pull_request`, with no filter, whose job `dependency-review` runs a step using `actions/dependency-review-action` | passes |
+  | one workflow on `pull_request` whose job `dependency-review` runs a step using `actions/dependency-review-action` | passes |
   | the same with the job id `review` | finding (the ruleset's required check `dependency-review` would never report) |
-  | that workflow with a `paths` filter on its `pull_request` trigger | finding (it would skip some pull requests) |
-  | that workflow with a `branches` filter on its `pull_request` trigger | finding |
   | that job with an `if:` condition | finding |
   | the review step with an `if:` condition | finding |
-  | a `paths-ignore` or `branches-ignore` filter | finding |
-  | a `types:` list on `pull_request` that omits any one of `opened`, `synchronize`, `reopened` (for example `[opened, synchronize]`) | finding (that pull request event is not reviewed) |
   | the step or its job with `continue-on-error: true` | finding |
   | the step with `warn-only: true` | finding |
   | the step with `fail-on-severity: low`, `fail-on-scopes: runtime, development`, `allow-licenses` and `allow-ghsas` | passes |
@@ -300,8 +263,6 @@ cooldown whose every day field is at least 1, and grouped version updates.
   | the step with `allow-dependencies-licenses: pkg:npm/xmlbuilder`, no version | finding |
   | the step with `fail-on-severity: critical` | finding |
   | the step with `base-ref` and `head-ref` | finding (a diff of one commit with itself is empty) |
-  | that job with `env: {INPUT_WARN-ONLY: "true"}` | finding |
-  | that job with `name: review`, and another job with `name: dependency-review` | finding (the other job reports the required check) |
   | a second job `dependency-review`, in another workflow, with an `if:` condition | finding |
   | the step with a `config-file` | finding (its settings are not in the workflow) |
   | the step with `vulnerability-check: false` | finding |
@@ -311,15 +272,17 @@ cooldown whose every day field is at least 1, and grouped version updates.
   | no workflow using `actions/dependency-review-action` | finding |
   | the step only in a workflow on `push` | finding |
 
-  Every job whose id is `dependency-review`, or whose `name` may report as it (in any case or spacing, an expression,
-  not text), is judged. The review step's inputs may only be
+  Every job whose id is `dependency-review` is judged. The review step's inputs may only be
   `fail-on-severity: low`, `fail-on-scopes` holding `runtime` and `development`, `allow-licenses` and `allow-ghsas`
   (the reviewed exceptions of decision 001, not judged here), `allow-dependencies-licenses` holding only
   comma-separated `pkg:npm/<name>@<exact version>` entries (decision 001's exemptions; the action ignores the version,
   so a version of such a package in any tracked `pnpm-lock.yaml` that no entry names is a finding, and so, while an
   entry exists, is a tracked lockfile of another package manager, which is not read), `warn-only: false`, `vulnerability-check: true` and
-  `license-check: true`; input names are read without regard to case, a value holding `${{` is a finding, and so is
-  an `INPUT_` name in the step's, job's or workflow's `env:`.
+  `license-check: true`; input names are read without regard to case, and a value holding `${{` is a finding.
+
+  Held by the review of each workflow change: the `pull_request` trigger's filters (`paths`, `branches` and their
+  `-ignore` forms) and its `types`, which would skip some pull requests; a job `name` that reports as
+  `dependency-review`; an `INPUT_` name in an `env:`, which can set an input.
 
 - Reason: a new or changed dependency is reviewed before it can merge; the `main` ruleset requires a check of that
   name, and the release record records that setting.
@@ -327,26 +290,22 @@ cooldown whose every day field is at least 1, and grouped version updates.
 - Traces: PRD-S5.
 
 **SUP-09** The Dependabot configuration MUST cover npm for the folder of each project with settings of its own, the
-consumer project's `/consumer` and the Windows tests' `/windows`, with a cooldown whose every day field is at least 1,
-and grouped version updates.
-- Examples (the scan reads `.github/dependabot.yml`; the test runs every row as a canary; cooldown and group are judged
-  as in SUP-07):
+consumer project's `/consumer` and the Windows tests' `/windows`, with grouped version updates.
+- Examples (the scan reads `.github/dependabot.yml`; the test runs every row as a canary; covering and the group are
+  judged as in SUP-07):
 
   | Configuration | Result |
   |---|---|
-  | an `npm` entry for directory `/consumer` with a cooldown of at least 1 day and a `groups` entry for version updates | passes |
-  | the `npm` entry with `directories: ["/", "/consumer"]`, cooldown and group as above | passes |
+  | an `npm` entry for directory `/consumer` with a `groups` entry for version updates | passes |
+  | the `npm` entry with `directories: ["/", "/consumer"]`, group as above | passes |
   | no `npm` entry covering `/consumer` | finding |
-  | the `/consumer` entry without `cooldown` | finding |
   | the `/consumer` entry without a group for version updates | finding |
-  | the `/consumer` entry with an `ignore` entry `dependency-name: svelte` | passes (CON-16 holds Svelte at the peer floor; a Svelte alert there is fixed by raising the floor) |
-  | an `npm` entry for directory `/windows`, cooldown and group as above | passes |
+  | an `npm` entry for directory `/windows`, group as above | passes |
   | no `npm` entry covering `/windows` | finding |
-  | the `/windows` entry with an `ignore` entry `dependency-name: svelte` | finding (the ignore is reviewed for `/consumer` only) |
 
   For each folder the statement applies when the repository tracks its `package.json` or `pnpm-workspace.yaml`, as
   SUP-10; with neither, it does not apply to that folder. Break that turns it red: the `/consumer` entry removed from
-  the configuration.
+  the configuration. The cooldown and the keys held by review are as in SUP-07.
 - Reason: the consumer project (CON-01 of `spec/package.md`) and the Windows tests (PRD-A5) each have their own
   manifest and lockfile, which the root's entry does not cover; their dependencies need the same delayed, grouped
   updates as the root's.
@@ -586,7 +545,6 @@ a finding, and one that does not load, exports no version or has uncommitted cha
 | Statement | PRD ids |
 |---|---|
 | SUP-01 | PRD-S5 |
-| SUP-02 | PRD-S5 |
 | SUP-03 | PRD-S5 |
 | SUP-04 | PRD-S5 |
 | SUP-06 | PRD-S5 |
@@ -609,7 +567,7 @@ a finding, and one that does not load, exports no version or has uncommitted cha
 
 | PRD id | Statements | Coverage |
 |---|---|---|
-| PRD-S5 | SUP-01, SUP-02, SUP-03, SUP-04, SUP-06, SUP-07, SUP-08, SUP-09, SUP-10 | in part: "development dependencies locked, installs frozen" is held by the review of each workflow change (pnpm freezes the lockfile in CI by default); the repository settings (secret scanning with push protection, Dependabot alerts and security updates, read-only default token, the required checks) are read by the owner into the release record |
+| PRD-S5 | SUP-01, SUP-03, SUP-04, SUP-06, SUP-07, SUP-08, SUP-09, SUP-10 | in part: "development dependencies locked, installs frozen" is held by the review of each workflow change (pnpm freezes the lockfile in CI by default); "actions pinned by commit SHA" and Dependabot's cooldown are zizmor's, in `ci.yml`'s static job (`pnpm run suppressions` refuses an inline zizmor ignore comment for either, and a tracked file `.gitignore` hides from it; a change to `.github/zizmor.yml` is held by review); the repository settings (secret scanning with push protection, Dependabot alerts and security updates, read-only default token, the required checks) are read by the owner into the release record |
 
 | PRD-S7 | REL-01, REL-02, REL-03, REL-04, REL-05, REL-06, REL-07, REL-08, REL-09, REL-10 | in part: the trusted-publisher set-up, the rehearsal, the owner's preview and approval and the release record are the owner's steps; all of REL-04, held by review; what REL-01, REL-03 and REL-07 name as held by review |
 
@@ -618,5 +576,8 @@ SUP-05 (every install frozen and every tool pinned, read from `run:` text, the m
 and false failures of its own and caught no real mistake in 633 runs; the review of each workflow change holds it. Its
 id is not reused; its reading of settings by environment (the `env:` keys and a job container's `options`) and of
 pnpm/action-setup's `package_json_file` moved to SUP-06.
+
+SUP-02 (no write scope at the top level of a workflow) is retired (#474): a top-level grant reaches only the jobs
+without `permissions` of their own, and SUP-03 judges the grant each of those jobs inherits. Its id is not reused.
 
 PRD musts of the release path left to later parts: PRD-K3's version rules (REL-09 covers its release notes).

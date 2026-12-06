@@ -73,7 +73,7 @@
   "scripts": {
     "gate": "pnpm run static && node scripts/check-repo.ts all",
     "static": "prettier --check . && eslint . && pnpm run suppressions && tsc -p scripts && svelte-check --tsconfig ./tsconfig.json --fail-on-warnings && jscpd . && node scripts/no-litter.ts node --test --test-reporter=spec --test-reporter-destination=stdout --test-reporter=./scripts/no-skip.ts --test-reporter-destination=stdout --test-reporter=./scripts/test-results.ts --test-reporter-destination=stdout scripts/*.test.ts",
-    "suppressions": "! git grep -nIE 'svelte-ignore|@ts-(expect-error|nocheck)|jscpd:ignore|prettier-ignore|(istanbul|[cv]8|node:coverage)[[:space:]]+ignore' -- '*.ts' '*.js' '*.mjs' '*.svelte' '*.css' && ! git grep -nIE '^(<{7}|>{7})( |$)'",
+    "suppressions": "! git grep -nE 'svelte-ignore|@ts-(expect-error|nocheck)|jscpd:ignore|prettier-ignore|(istanbul|[cv]8|node:coverage)[[:space:]]+ignore' -- '*.ts' '*.js' '*.mjs' '*.svelte' '*.css' && ! git grep -nIE '^(<{7}|>{7})( |$)' && ! git grep -nE 'zizmor: *ignore\\[[^]]*(unpinned-uses|excessive-permissions|dependabot-cooldown)' -- '*.yml' '*.yaml' && ! git ls-files -ci --exclude-standard | grep .",
     "test": "vitest run",
     "site:build": "vite build --config site/vite.config.ts",
     "site:serve": "node site/server.ts"

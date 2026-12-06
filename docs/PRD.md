@@ -95,6 +95,9 @@
   Amended by the owner on 2026-12-06 ("we deal with voiceover after release 1.0.0"; "ditto NVDA"; his choice "Only
   hand checks"): PRD-A5 runs no screen reader by hand before 1.0, VoiceOver and NVDA alike, and release criterion 5
   asks only for the CI-driven runs; the NVDA runs in CI stay (#553).
+  Amended by the owner on 2026-12-06 at 09:51 PST ("approved"): PRD-S5's last sentence names who checks the repo-file
+  parts: zizmor the SHA pins and the Dependabot cooldown, the gate's own scan the images, write scopes, install-script
+  settings, Dependabot's folders and groups and the dependency review; frozen installs are held by review (#474).
   Order: PRD (approved) -> spec -> plan -> tests -> code. Order of work (owner): first perfect SvelteDT with its test
   site, only then move on; the first app starts on 1.0.
 - **Date:** 2026-11-17.
@@ -899,9 +902,12 @@ building it ourselves would cost many times the effort of a well-vetted library 
 and it is recorded with the library's licence, size and supply-chain exposure; development dependencies locked, installs
 frozen, install scripts off except an allow-list; Dependabot alerts, security updates and grouped version updates for
 npm and GitHub Actions with a cooldown; dependency review on every pull request; actions pinned by commit SHA; secret
-scanning with push protection; workflow tokens read-only by default. The repo-file parts (lockfile, workflows,
-Dependabot config, pinned SHAs) are checked by static scans; repository settings need an admin credential, which is
-never stored, so the owner records them in the release record (rule 4.0).
+scanning with push protection; workflow tokens read-only by default. The repo-file parts are checked by static scans:
+zizmor checks that actions are pinned by commit SHA and that every Dependabot entry has a cooldown; the gate's own scan
+checks container images by digest, the write scopes each job holds, the install-script settings, Dependabot's folders
+and groups and the dependency review's conditions. That installs are frozen is held by the review of each workflow
+change; repository settings need an admin credential, which is never stored, so the owner records them in the release
+record (rule 4.0).
 
 - **Reason:** Every dependency and workflow is exposure for every consumer.
 - **Priority:** must

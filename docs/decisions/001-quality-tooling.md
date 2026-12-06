@@ -293,12 +293,21 @@ Development dependencies on the same terms as the test toolchain.
   `node_modules/$app/tsconfig.json`.
 
 - **yaml 2.9.1** (ISC, exact pin, no dependencies, its own types; owner's approval 2026-12-02): the `supply` step
-  (SUP-01 of `spec/release.md`, later SUP-02, 03, 05 and 08) reads the workflows as YAML 1.2 with unique keys, with the
-  parser GitHub's own `@actions/workflow-parser` uses; a misread file in a supply-chain check would be a false pass, so
-  no hand parser. js-yaml 4.3.2, already in the tree through commitlint, would need `@types/js-yaml` and is not the
-  parser GitHub's tooling uses. Measured 2026-12-02: the pin adds one package and re-keys vite's optional `yaml` peer
-  in its dependants (59 lockfile lines). zizmor's `unpinned-uses`, `excessive-permissions` and `adhoc-packages` audits
-  stay in CI as a second reader: they have no canaries, not the spec's tables and are not in `pnpm gate`.
+  (SUP-01 of `spec/release.md`, later SUP-02, 03, 05 and 08; SUP-02 and SUP-05 since retired) reads the workflows as
+  YAML 1.2 with unique keys, with the parser GitHub's own `@actions/workflow-parser` uses; a misread file in a
+  supply-chain check would be a false pass, so no hand parser. js-yaml 4.3.2, already in the tree through commitlint,
+  would need `@types/js-yaml` and is not the parser GitHub's tooling uses. Measured 2026-12-02: the pin adds one package
+  and re-keys vite's optional `yaml` peer in its dependants (59 lockfile lines). Since #474, zizmor in CI
+  (`--offline --strict-collection .`: the workflows, every action and the Dependabot file) is the only reader of what
+  the scan handed over: SHA pins (`unpinned-uses`) and Dependabot's cooldown (`dependabot-cooldown`, 7 days,
+  `.github/zizmor.yml`); `pnpm run suppressions` refuses an inline zizmor ignore comment for either audit or for
+  `excessive-permissions`, and any tracked file that `.gitignore` hides, which zizmor would skip; a change to
+  `.github/zizmor.yml` (an audit disabled or given an `ignore` list) is held by review. As a standard tool it is judged
+  by its exit code, with no canaries (G1), and is not in `pnpm gate`. MEASURED with 1.32.0 on planted copies: an action
+  `@v4` fails (exit 14); a top-level `contents`, `id-token`, `pull-requests` or `issues` write that a job without
+  `permissions` of its own inherits fails (14) in a workflow of two jobs, but passes (0) when that job is the workflow's
+  only one, so SUP-03 judges the grant each job inherits; a job under no top-level block fails (13); `default-days: 6`
+  fails (13); a Dependabot file that breaks its schema fails under `--strict-collection` (1) and passes without it.
 
 ## Real-browser toolchain (build 2a)
 
@@ -382,7 +391,10 @@ shows it. The earlier override (minimatch 11.0.8 under typescript-estree) came o
   workflow token is a later ruling.
 - **The `scripts/<name>.version` pins** (actionlint, zizmor, gitleaks) are not watched by Dependabot. A maintainer
   moves one by hand, in a `build:` commit that changes the version and its sha256 lines together, when a release
-  is at least 7 days old (the actions' cooldown) or at once for a security fix.
+  is at least 7 days old (the actions' cooldown) or at once for a security fix. A zizmor bump re-runs it over the real
+  files first: 1.33.1 (MEASURED 2026-12-06) also holds `semver-*-days` to `dependabot-cooldown`'s `days`, so the npm
+  entries' `semver-patch-days: 3` (equal to pnpm's `minimumReleaseAge`) fail at `days: 7`, which 1.32.0 reads from
+  `default-days` alone; that bump sets `days` to the shortest delay the file keeps, or the file changes.
 
 ## Commit messages
 

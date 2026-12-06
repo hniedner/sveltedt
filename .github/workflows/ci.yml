@@ -91,7 +91,9 @@ jobs:
       - name: Workflows
         run: |
           actionlint
-          "${RUNNER_TEMP}/zizmor" --offline .github/workflows
+          # The whole repository: the workflows, every action.yml and the Dependabot file; --strict-collection fails
+          # a file zizmor cannot read instead of skipping it with a warning
+          "${RUNNER_TEMP}/zizmor" --offline --strict-collection .
       # dependency-review only reports a licence it cannot detect; here it fails
       - name: Every installed package has a detected licence
         run: test "$(pnpm licenses list --json | jq 'has("Unknown")')" = false

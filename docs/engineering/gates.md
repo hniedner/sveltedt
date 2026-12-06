@@ -28,8 +28,8 @@ A standard tool is judged by its exit code. A check of our own (`scripts/check-*
   *not applicable*, with its reason, when nothing of the step's kind is present (no site, no stylesheet yet, no
   change under `src/`);
 - **a planted canary** where a PRD statement asks for one: the inline-script scan (PRD-W4), the stylesheet scans
-  (PRD-E1 and the theming statements), the class scan (THEME-08) and the workflow and settings scan (SUP-01 to
-  SUP-03 and SUP-06 to SUP-10 of `spec/release.md`); the diff-coverage reader also reads a planted report first.
+  (PRD-E1 and the theming statements), the class scan (THEME-08) and the workflow and settings scan (SUP-01, SUP-03
+  and SUP-06 to SUP-10 of `spec/release.md`); the diff-coverage reader also reads a planted report first.
 
 Each check has its own tests showing it refuse every failure listed in its section.
 
@@ -159,7 +159,8 @@ $0 budget, no self-hosted runners.
   *(fetched, caching)*). Jobs:
   - `static`: the secret scan (G2), commitlint and the release-summary and release-list check
     (`release-version.ts --since`, REL-09 and REL-10) over the change's commits, actionlint and zizmor (pinned binaries,
-    installed by checksum; zizmor's `unpinned-uses` audit requires a hash pin for every action, `.github/zizmor.yml`),
+    installed by checksum; zizmor reads the whole repository, `--strict-collection` failing a file it cannot read, and
+    `.github/zizmor.yml` requires a hash pin for every action and a Dependabot cooldown of 7 days),
     `pnpm run static`, then `check-repo.ts` with every step of `all` but `browser`. The steps' reports (`reports/`) are
     uploaded as one artifact, also when the job fails.
   - `browser`: real-browser component tests and journey tests, `check-repo.ts site <engine>`, one job for each of

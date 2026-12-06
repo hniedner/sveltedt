@@ -115,7 +115,7 @@ export function repo(change: (root: string) => void = () => {}): string {
     "package.json": `${JSON.stringify(PACKAGE, null, 2)}\n`,
     // One clean workflow, so the supply step has a file to read, with the dependency review (SUP-08)
     ".github/workflows/ci.yml": CLEAN_WORKFLOW,
-    // Dependabot: npm for the root and GitHub Actions, each with a cooldown and a group for version updates (SUP-07)
+    // Dependabot: npm for the root and GitHub Actions, each with a group for version updates (SUP-07)
     ".github/dependabot.yml": DEPENDABOT,
     // The release workflows and the Node version, as the repository's (REL-01 to REL-07; REL-09's step is in ci.yml)
     ".github/workflows/tag.yml": realFile(".github/workflows/tag.yml"),
