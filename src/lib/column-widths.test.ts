@@ -1,6 +1,6 @@
 import { fireEvent, render, screen } from "@testing-library/svelte";
 import { flushSync } from "svelte";
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import DataTable from "./DataTable.svelte";
 import type {
   DataTableColumn,
@@ -192,9 +192,9 @@ describe("COL-22", () => {
   );
 });
 
-// The drag of a separator (COL-31, COL-37), where the pointers are dispatched. The simulated DOM has no pointer capture
-// and no elementsFromPoint, so a row stubs them where a browser has them; Svelte draws a pointer event's state change
-// after the event, so a read goes through flushSync. A press at x 100 on "Name width" (200 px) and a move to x draws
+// The drag of a separator (COL-31, COL-37), where the pointers are dispatched. The simulated DOM has no pointer capture,
+// so a row stubs it where a browser has it; Svelte draws a pointer event's state change after the event, so a read goes
+// through flushSync. A press at x 100 on "Name width" (200 px) and a move to x draws
 // the column 200 + (x - 100) px wide, towards the left in a right-to-left table.
 function held(label: string) {
   const separator = screen.getByRole("separator", { name: `${label} width` });
@@ -227,6 +227,10 @@ const cellWidth = (label: string) => {
   return document.querySelector<HTMLElement>(`th[aria-label="${label}"]`)!.style
     .width;
 };
+const tableWidth = () => {
+  flushSync();
+  return screen.getByRole("table").style.width;
+};
 // A press of Name's separator and a move to x
 function pressAndMove(x: number) {
   const separator = held("Name");
@@ -235,19 +239,19 @@ function pressAndMove(x: number) {
   return separator;
 }
 const NAMED = { name: 200, code: 120, date: 120 };
-afterEach(() => Reflect.deleteProperty(document, "elementsFromPoint"));
 
 describe("a pointer drag of a separator (COL-31, COL-37)", () => {
   it.each<[string, number, string]>([
     ["60 towards the end", 160, "260"],
     ["400 towards the start, clamped at 50", -300, "50"],
     ["1200 towards the end, clamped at 1000", 1300, "1000"],
-  ])("%s: valuenow and Name's header cell follow", (_, x, width) => {
+  ])("%s: valuenow, Name's header cell and the table follow", (_, x, width) => {
     mount();
     const separator = pressAndMove(x);
     expect(now(separator)).toBe(width);
     expect(cellWidth("Name")).toBe(`${width}px`);
     expect([cellWidth("Code"), cellWidth("Date")]).toEqual(["120px", "120px"]);
+    expect(tableWidth()).toBe(`${Number(width) + 240}px`);
   });
 
   it("in a right-to-left table a move towards the left widens", () => {
@@ -286,6 +290,16 @@ describe("a pointer drag of a separator (COL-31, COL-37)", () => {
     expect(oncolumnstate).not.toHaveBeenCalled();
   });
 
+  it("a fractional stored width, 100.4: a press draws it as it is, and its release at the same point emits nothing", () => {
+    const { oncolumnstate } = mount({ columnState: stateOf({ name: 100.4 }) });
+    const separator = held("Name");
+    separator.dispatchEvent(pointer("pointerdown", 100));
+    expect(now(separator)).toBe("100.4");
+    expect(cellWidth("Name")).toBe("100.4px");
+    separator.dispatchEvent(pointer("pointerup", 100));
+    expect(oncolumnstate).not.toHaveBeenCalled();
+  });
+
   const ENDS: [string, (el: HTMLElement) => void][] = [
     [
       "Escape",
@@ -308,6 +322,7 @@ describe("a pointer drag of a separator (COL-31, COL-37)", () => {
       expect(now(separator), "could not check: no drag").toBe("260");
       end(separator);
       expect(now(separator)).toBe("200");
+      expect(tableWidth()).toBe("440px");
       separator.dispatchEvent(pointer("pointerup", 160));
       expect(oncolumnstate).not.toHaveBeenCalled();
     },

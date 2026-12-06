@@ -219,6 +219,8 @@ The data table. Its props are {@link DataTableProps}.
       resizing = { id, from, x, rtl, width: from };
     },
     move(x: number): void {
+      // Stryker disable next-line ConditionalExpression,BlockStatement: unreachable, pointerDrag reports a move only
+      // between the press it started and the drag's end
       if (resizing === null) return;
       resizing.width = draggedWidth(
         resizing.from,
@@ -229,10 +231,13 @@ The data table. Its props are {@link DataTableProps}.
     drop(x: number): void {
       const held = resizing;
       resizing = null;
+      // Stryker disable next-line ConditionalExpression,BlockStatement: unreachable, as in move
       if (held === null) return;
       const width = draggedWidth(held.from, x - held.x, held.rtl);
+      // Compared in whole px, as a release at the press's point gives it, so a stored 100.4 and a click emit nothing
+      const unmoved = draggedWidth(held.from, 0, held.rtl);
       // Stryker disable next-line OptionalChaining: unreachable, sizing going removes the separator, which cancels
-      if (width !== held.from) widthOf(held.id)?.resize(width);
+      if (width !== unmoved) widthOf(held.id)?.resize(width);
     },
     cancel(): void {
       resizing = null;

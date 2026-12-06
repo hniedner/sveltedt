@@ -501,6 +501,10 @@ test.describe("COL-31, a drag of a separator emits once, on the release, with th
     const from = await centreOf(name);
     const drag = await beginDrag(page, name);
     await drag.moveTo({ x: from.x + 60, y: from.y });
+    await expect(
+      name,
+      "could not check: the drag did not start",
+    ).toHaveAttribute("aria-valuenow", "260");
     await set(page, { columnState: { hidden: ["name"], widths: WIDTHS } });
     await expect(page.getByRole("columnheader")).toHaveCount(2);
     await drag.release();
