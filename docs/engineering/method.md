@@ -219,7 +219,8 @@ practice is found, the proposal says so. A probe's own result is marked measured
   carries a target date only when there is reasonable intel for one.
 - **Process serves the product.** A rule, record or check stays only while it directly improves the code's quality,
   architecture, design or performance, the tests and their set-up (workflows included), or the maintainability or
-  adoptability of the codebase. A review reads the change once per relevant agent; fixes get one re-read.
+  adoptability of the codebase. A review reads the change once per relevant agent; each fix diff is re-read until a
+  read finds nothing at medium severity or above, so no fix merges unread. A low finding never starts another round.
 
 ## 12. Cost
 

@@ -5,7 +5,7 @@ import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
 import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
-import { join } from "node:path";
+import { dirname, join } from "node:path";
 import { after, test } from "node:test";
 import { HERE } from "./gate-step.ts";
 
@@ -30,8 +30,10 @@ function runPlanted(body: string) {
   // Without the parent's NODE_TEST_CONTEXT: with it, the child node --test skips its files and exits 0 (measured)
   const env = { ...process.env };
   delete env.NODE_TEST_CONTEXT;
-  const r = spawnSync(process.execPath, ["--test", ...staticOptions(), file], {
-    cwd: ROOT,
+  // In the planted folder, with the reporters' paths made absolute, so the run never writes the real report (#508)
+  const options = staticOptions().map((o) => o.replace("=./", `=${ROOT}/`));
+  const r = spawnSync(process.execPath, ["--test", ...options, file], {
+    cwd: dirname(file),
     encoding: "utf8",
     env,
   });
@@ -42,6 +44,10 @@ for (const [form, body] of [
   ["a skip option", 'test("a", { skip: true }, () => {});'],
   ["a skip option with a reason", 'test("a", { skip: "later" }, () => {});'],
   ["t.skip() inside the test", 'test("a", (t) => { t.skip(); });'],
+  [
+    "an expectFailure option",
+    'test("a", { expectFailure: true }, () => { throw new Error("x"); });',
+  ],
   ["test.todo", 'test.todo("a");'],
   ["describe.skip", 'describe.skip("s", () => { test("a", () => {}); });'],
 ] as const) {

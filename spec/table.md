@@ -1452,7 +1452,7 @@ table.
   | `<style>.x { color: inherit }</style>` at the top level of a `.svelte` file under `src/lib` | finding: a style block |
 
   Once the package is built (PRD-K2), the same holds for the tarball: exactly one `.css` file, the target of the
-  `./styles.css` export (PKG-05 of `spec/package.md`). An added `<style>` element is FOOT-04's.
+  `./styles.css` export (PKG-01 of `spec/package.md`). An added `<style>` element is FOOT-04's.
 - Reason: PRD-T3 asks for one static, unlayered file: an unlayered file held under Bootstrap 5.3's unlayered reboot
   where a layered copy failed (MEASURED 2026-11-18, PRD-T3), the application chooses the layer when it imports the
   file, and an `@import` would make the consumer's bundler fetch a second file (INFERRED); a `<style>` block is
@@ -1481,9 +1481,10 @@ table.
   `rowClass` or `cellClass`, optional call included (PRD-T8), or a name imported from `src/lib/classes.ts`. Every
   literal must consist of class names that are `sdt` or start with `sdt-`, and so must every string in
   `src/lib/classes.ts`, the one `.ts` file that holds class strings (a `.ts` file elsewhere holds none: review, PRD-G2
-  (e)). A class attribute in any other form is a finding; a form joins this list when a statement needs it. Once the
-  package is built (PRD-K2), the same holds for the tarball. The scan reports how many class attributes it read; with 0
-  it reports "could not check".
+  (e)). A class attribute in any other form is a finding; a form joins this list when a statement needs it. The scan
+  reports how many class attributes it read; with 0 it reports "could not check". Stated limit: no step reads the
+  classes of the packed tarball. `svelte-package` copies the scanned `.svelte` files and compiles `classes.ts` with the
+  same strings, so the scan of the source stands for it.
 
   The scan reads markup only, so the source under `src/lib` (its tests aside) handles no class from a script: ESLint
   bans any use of `classList` (with a dot, in brackets or destructured), an assignment to `className` (with a dot or
@@ -6718,7 +6719,7 @@ state in their own statements.
 | PRD-T13 | THEME-25, THEME-38, THEME-41 | in part: the no-token view's sorted cells come with a later theming branch |
 | PRD-T1 | THEME-01, THEME-02, THEME-46, THEME-64 | in part: the built-package half of each scan runs once the package is built (PRD-K2) |
 | PRD-T2 | THEME-03, THEME-06, SORT-21, SORT-22, PAGE-34, PAGE-35, THEME-15 | in part: the later sticky branch states "the header is opaque over rows" |
-| PRD-T3 | THEME-04, FOOT-04 | in part: the export path is PKG-05 and the consumer's layered import CON-10, both of `spec/package.md`; the documented import lines arrive with PRD-D1; the built-package half runs once the package is built (PRD-K2) |
+| PRD-T3 | THEME-04, FOOT-04 | in part: the export path is PKG-01 and the consumer's layered import CON-10, both of `spec/package.md`; the documented import lines arrive with PRD-D1; the built-package half runs once the package is built (PRD-K2) |
 | PRD-T15 | THEME-04, THEME-08, FOOT-04 | in part: the built-package half runs once the package is built (PRD-K2); the hook props' own classes are stated with PRD-T7, PRD-T8 and PRD-T14 |
 | PRD-T11 | THEME-10, THEME-11, THEME-50, THEME-51, THEME-52, SORT-25, PAGE-36, THEME-16 | in part: the Tailwind 4 host is CON-12 and CON-13 of `spec/package.md`, and the Bootstrap 5.3 host in a SvelteKit app CON-40 and CON-41, which measure the table only; the sort marks, the dialogs (the chooser, the grips and the separators: THEME-16) and the progress indicator add their own statements as THEME-10 for them; the owner's checkpoint at the end of the walking-skeleton milestone is the plan's |
 | PRD-T16 | THEME-12 | in full |
