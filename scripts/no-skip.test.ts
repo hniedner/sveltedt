@@ -39,12 +39,13 @@ function runPlanted(body: string) {
 }
 
 for (const [form, body] of [
+  ["a skip option", 'test("a", { skip: true }, () => {});'],
   ["a skip option with a reason", 'test("a", { skip: "later" }, () => {});'],
   ["t.skip() inside the test", 'test("a", (t) => { t.skip(); });'],
   ["test.todo", 'test.todo("a");'],
   ["describe.skip", 'describe.skip("s", () => { test("a", () => {}); });'],
 ] as const) {
-  test(`a planted ${form} fails the gate's node --test run, naming its file and line`, () => {
+  test(`planted: ${form} fails the gate's node --test run, naming its file and line`, () => {
     const r = runPlanted(`test("kept", () => {});\n${body}\n`); // the planted row is line 3
     assert.equal(r.code, 1, r.out);
     assert.match(r.out, /FINDING no-skip: .*planted\.test\.ts:3 /, r.out);
