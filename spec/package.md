@@ -80,8 +80,8 @@
 - **Data.** Example data is synthetic.
 - **Ids.** A statement keeps its id while its meaning stays. A new behaviour takes the next free number in its group.
   A requirement id from `docs/PRD.md` is written `PRD-K2`. CON-26 and CON-37, the members' peer checks, were
-  removed on 2026-12-05 (#482; CON-16 reads each app's Svelte) and are not reused. CON-07 is reserved for the server-rendered zero-violation
-  statement, which waits for the owner's decision on PRD-S1; a reserved id is not free.
+  removed on 2026-12-05 (#482; CON-16 reads each app's Svelte) and are not reused. CON-07 is reserved for the
+  server-rendered zero-violation statement, which waits for the owner's decision on PRD-S1; a reserved id is not free.
 - **One milestone per statement.** Every example of a statement can be run inside the milestone that owns the
   statement. A part written for a later milestone never adds a row, a path or a page to an earlier statement; it
   writes a new statement with the next free id in its own group, which may cite the earlier one ("as PKG-01, for the

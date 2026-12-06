@@ -979,13 +979,18 @@ test("CON-16: the plain and the Bootstrap app install the peer range's lowest Sv
   assert.deepEqual(found(withPlain({ svelte: "" }), "CON-16"), [
     "the plain app installs no svelte, not the peer range's lowest version 5.57.1 (^5.57.1)",
   ]);
-  const rows = CANARIES.filter((k) => k.id === "CON-16").map((k) => k.row);
-  for (const label of ["plain", "Bootstrap"])
-    assert.ok(
-      rows.some((row) => row.includes(`the ${label} app`)),
-      `no CON-16 canary row for the ${label} app`,
+  // Each member's canary row plants in that member: its one finding names it
+  for (const label of ["plain", "Bootstrap"]) {
+    const row = CANARIES.find(
+      (k) => k.id === "CON-16" && k.row.includes(`the ${label} app`),
     );
+    assert.ok(row, `no CON-16 canary row for the ${label} app`);
+    const messages = found(row.plant(GOOD), "CON-16");
+    assert.equal(messages.length, 1, messages.join("; "));
+    assert.match(messages[0] ?? "", new RegExp(`^the ${label} app installs`));
+  }
 });
+
 test("CON-31 to CON-38: each Bootstrap finding carries the Bootstrap id and names the Bootstrap app", () => {
   assert.deepEqual(found(withBootstrap({ real: "/repo/dist" }), "CON-31"), [
     `the Bootstrap app's installed package resolves to /repo/dist, outside ${COPY}/node_modules/.pnpm/`,
