@@ -268,7 +268,8 @@ Development dependencies on the same terms as the test toolchain.
   Svelte consumers resolve with `bundler`, green); CON-04 proves the types for a real consumer.
   Amended 2026-12-05 (#482): attw is removed with its 46 lockfile packages. The owner had taken it out of PRD-K2 on
   2026-11-17 for the consumer's type check, and that check now reaches every path attw read: the consumer imports
-  `./query` too (CON-09).
+  `./query` too (CON-09). PKG-05, the `./styles.css` export, joins PKG-01, which now states every `exports` path in
+  one table.
   The repository's own `exports` stay at `src/lib` for the site's workspace link; the dist exports are
   `publishConfig.exports`, which pnpm (not npm) replaces when it packs, so every statement reads the tarball and the
   release publishes that tarball (#171). The Svelte peer was `^5.20.0`: the Svelte changelog's `## 5.20.0` lists

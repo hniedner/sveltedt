@@ -44,7 +44,7 @@ checks read tracked files: a new file counts once it is added with `git add`.
     token set defines every token (THEME-34).
   - **classes:** every class a component writes is `sdt` or starts with `sdt-`, or comes from a hook prop, in the
     forms THEME-08 lists.
-  - **package:** builds and packs the package and reads the tarball: PKG-01 to PKG-10, a plain Node import of
+  - **package:** builds and packs the package and reads the tarball: PKG-01 to PKG-08, a plain Node import of
     `./query` from it (PKG-11) and publint.
   - **consumer:** installs the tarball into a copy of `consumer/` (a pnpm workspace: the SvelteKit app with Tailwind 4
     at its root, the plain app without Tailwind in `consumer/plain/`, the Bootstrap 5.3 app in `consumer/bootstrap/`),

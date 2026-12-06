@@ -141,17 +141,28 @@ for (const [row, change, causes] of [
     );
   });
 
-test("PKG-01: the finding names the condition and the path", () => {
+test("PKG-01: each path that differs from the table is one finding naming the path, what it is and what the table holds", () => {
+  const exports = {
+    ...MANIFEST.exports,
+    ".": { types: "./dist/a.d.ts", svelte: "./src/a.ts" },
+    "./query": undefined,
+    "./extra": "./dist/index.js",
+  };
   const c = new Map(GOOD).set(
     "package.json",
-    Buffer.from(
-      JSON.stringify({
-        exports: { ".": { types: "./dist/a.d.ts", svelte: "./src/a.ts" } },
-      }),
-    ),
+    Buffer.from(JSON.stringify({ ...MANIFEST, exports })),
   );
   assert.deepEqual(found(c, "PKG-01"), [
-    "svelte is ./src/a.ts, not under ./dist/",
+    'exports["."] is {"types":"./dist/a.d.ts","svelte":"./src/a.ts"}, not {"types":"./dist/index.d.ts","svelte":"./dist/index.js"}',
+    'exports["./query"] is absent, not {"types":"./dist/local/query.d.ts","default":"./dist/local/query.js"}',
+    'exports["./extra"] is "./dist/index.js", a path not in the table',
+  ]);
+  const none = new Map(GOOD).set(
+    "package.json",
+    Buffer.from(JSON.stringify({ ...MANIFEST, exports: "./dist/index.js" })),
+  );
+  assert.deepEqual(found(none, "PKG-01"), [
+    'exports is "./dist/index.js", not a set of paths',
   ]);
 });
 test("PKG-07: the finding names the file and the specifier, in any import or re-export form", () => {
@@ -279,133 +290,6 @@ for (const [field, bad] of [
     ]);
   });
 
-test("PKG-05: a condition besides style and default, and two different files, are findings", () => {
-  const manifest = (styles: unknown): Contents =>
-    new Map(GOOD).set(
-      "package.json",
-      Buffer.from(JSON.stringify({ exports: { "./styles.css": styles } })),
-    );
-  assert.deepEqual(
-    found(
-      manifest({
-        style: "./dist/styles.css",
-        default: "./dist/styles.css",
-        import: "./dist/styles.css",
-      }),
-      "PKG-05",
-    ),
-    ["the condition import is neither style nor default"],
-  );
-  assert.deepEqual(
-    found(
-      manifest({ style: "./dist/styles.css", default: "./dist/A.svelte" }),
-      "PKG-05",
-    ),
-    ["style and default name different files"],
-  );
-});
-test("PKG-06: a condition besides types and svelte, an absent set and a file the tarball lacks are findings", () => {
-  const manifest = (connection: unknown): Contents =>
-    new Map(GOOD).set(
-      "package.json",
-      Buffer.from(JSON.stringify({ exports: { "./connection": connection } })),
-    );
-  assert.deepEqual(
-    found(
-      manifest({
-        types: "./dist/connection/index.d.ts",
-        svelte: "./dist/connection/index.js",
-        default: "./dist/connection/index.js",
-      }),
-      "PKG-06",
-    ),
-    ["the condition default is neither types nor svelte"],
-  );
-  assert.deepEqual(found(manifest(undefined), "PKG-06"), [
-    'exports["./connection"] is not a set of conditions',
-  ]);
-  assert.deepEqual(
-    found(
-      manifest({
-        types: "./dist/connection/missing.d.ts",
-        svelte: "./dist/connection/index.js",
-      }),
-      "PKG-06",
-    ),
-    ["dist/connection/missing.d.ts is not in the tarball"],
-  );
-  assert.deepEqual(
-    found(manifest({ svelte: "./dist/connection/index.js" }), "PKG-06"),
-    ["no types condition"],
-  );
-  assert.deepEqual(
-    found(manifest({ types: "./dist/connection/index.d.ts" }), "PKG-06"),
-    ["no svelte condition"],
-  );
-  assert.deepEqual(
-    found(
-      manifest({
-        types: "./dist/connection/missing.js",
-        svelte: "./dist/connection/missing.js",
-      }),
-      "PKG-06",
-    ),
-    ["dist/connection/missing.js is not in the tarball"],
-  );
-});
-// PKG-09 and PKG-10: the rows of each table run as canaries (above); these pin what only the pairing finds, by its
-// message, and that a broken set of conditions is reported as such before any pairing is read
-const withPath = (subpath: string, value: unknown): Contents =>
-  new Map(GOOD).set(
-    "package.json",
-    Buffer.from(
-      JSON.stringify({ exports: { ...MANIFEST.exports, [subpath]: value } }),
-    ),
-  );
-test("PKG-09: ./local's types naming another file the tarball holds is one finding that names both files", () => {
-  assert.deepEqual(
-    found(
-      withPath("./local", {
-        types: "./dist/connection/index.d.ts",
-        svelte: "./dist/local/index.js",
-      }),
-      "PKG-09",
-    ),
-    [
-      "types is ./dist/connection/index.d.ts, not ./dist/local/index.d.ts, the declarations of ./dist/local/index.js",
-    ],
-  );
-});
-test("PKG-10: ./query's types naming the wrapper's declarations is one finding that names both files", () => {
-  assert.deepEqual(
-    found(
-      withPath("./query", {
-        types: "./dist/local/index.d.ts",
-        default: "./dist/local/query.js",
-      }),
-      "PKG-10",
-    ),
-    [
-      "types is ./dist/local/index.d.ts, not ./dist/local/query.d.ts, the declarations of ./dist/local/query.js",
-    ],
-  );
-});
-test("PKG-10: svelte in place of default is reported as the conditions, not as a pairing", () => {
-  assert.deepEqual(
-    found(
-      withPath("./query", {
-        types: "./dist/local/query.d.ts",
-        svelte: "./dist/local/query.js",
-      }),
-      "PKG-10",
-    ),
-    [
-      "no default condition",
-      "the condition svelte is neither types nor default",
-    ],
-  );
-});
-
 // PKG-11: the findings over what one plain node process printed, over hand-made answers
 const PROBE = "/nonexistent/probe";
 const QUERY_URL = pathToFileURL(
@@ -432,7 +316,7 @@ test("PKG-11: a path resolved outside the folder's node_modules is one finding",
       "/nonexistent/other/node_modules/@coding_doc/sveltedt/dist/local/query.js",
     ).href,
     pathToFileURL(join(PROBE, "dist/local/query.js")).href,
-    // The right package, another of its files: an index that re-exports the module, which PKG-10's pairing allows
+    // The right package, another of its files: an index that re-exports the module
     pathToFileURL(
       join(PROBE, "node_modules/@coding_doc/sveltedt/dist/local/index.js"),
     ).href,
