@@ -134,7 +134,12 @@
     {#each columns as column, index (column.id)}
       {@const size = widthOf(column.id)}
       <div class="sdt-option">
-        <label class={[locked(column.id) && "sdt-locked"]}>
+        <label
+          class={[
+            // Stryker disable next-line all: the grey of the locked label is THEME-16's, proven in real browsers
+            locked(column.id) && "sdt-locked",
+          ]}
+        >
           <input
             type="checkbox"
             checked={isShown(column.id)}

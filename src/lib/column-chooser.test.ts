@@ -555,6 +555,96 @@ describe("COL-12, a fault that comes and goes after a move announcement", () => 
   });
 });
 
+// The chooser's move buttons (COL-08, COL-10, COL-11): real-browser statements (site/browser/columns-order.spec.ts);
+// these rows pin the buttons' handler, their ends and the focus that follows a move in the simulated DOM, where focus
+// inside a popover it never shows does not move, so a row watches the button's focus calls
+// `hidden`: the simulated DOM never shows the popover, so its content has no accessible tree
+const entryButton = (table: Table, name: string) =>
+  within(dialogOf(table)).getByRole<HTMLButtonElement>("button", {
+    name,
+    hidden: true,
+  });
+
+describe("COL-08, a press on a move button in the simulated DOM", () => {
+  it.each<[string, string[]]>([
+    ["Move later Name", ["code", "name", "date"]],
+    ["Move earlier Code", ["code", "name", "date"]],
+    ["Move later Code", ["name", "date", "code"]],
+    ["Move earlier Date", ["name", "date", "code"]],
+  ])(
+    "%s: not aria-disabled, emits once with the order",
+    async (name, order) => {
+      const table = mount();
+      await beforeToggle(table, "open");
+      const target = entryButton(table, name);
+      expect(target.hasAttribute("aria-disabled")).toBe(false);
+      target.click();
+      await tick();
+      expect(table.oncolumnstate.mock.calls).toEqual([[{ hidden: [], order }]]);
+    },
+  );
+});
+
+describe("COL-10, the move buttons at the ends in the simulated DOM", () => {
+  it.each(["Move earlier Name", "Move later Date"])(
+    "%s: aria-disabled, a press emits nothing",
+    async (name) => {
+      const table = mount();
+      await beforeToggle(table, "open");
+      const target = entryButton(table, name);
+      expect(target.getAttribute("aria-disabled")).toBe("true");
+      expect(target.disabled).toBe(false);
+      target.click();
+      await tick();
+      expect(table.oncolumnstate).not.toHaveBeenCalled();
+    },
+  );
+});
+
+describe("COL-11, focus back on the moved column's button in the simulated DOM", () => {
+  const follows: DataTableColumnState = {
+    hidden: [],
+    order: ["code", "name", "date"],
+  };
+
+  it("once the next order is drawn, the pressed button that lost focus is focused, without scrolling", async () => {
+    const table = mount();
+    await beforeToggle(table, "open");
+    const pressed = entryButton(table, "Move later Name");
+    pressed.click();
+    await tick();
+    expect(
+      document.activeElement,
+      "could not check: the simulated DOM focused the button inside the popover",
+    ).not.toBe(pressed);
+    const focus = vi.spyOn(pressed, "focus");
+    await table.rerender({ columnState: follows });
+    expect(focus.mock.calls).toEqual([[{ preventScroll: true }]]);
+  });
+
+  it("is not taken back once focus has gone elsewhere", async () => {
+    const table = mount();
+    await beforeToggle(table, "open");
+    const pressed = entryButton(table, "Move later Name");
+    pressed.click();
+    await tick();
+    const elsewhere = document.createElement("input");
+    document.body.append(elsewhere);
+    try {
+      elsewhere.focus();
+      expect(
+        document.activeElement,
+        "could not check: no focus elsewhere",
+      ).toBe(elsewhere);
+      const focus = vi.spyOn(pressed, "focus");
+      await table.rerender({ columnState: follows });
+      expect(focus).not.toHaveBeenCalled();
+    } finally {
+      elsewhere.remove();
+    }
+  });
+});
+
 // The chooser's width buttons (COL-21's chooser row, COL-32, COL-34, COL-35, COL-36): real-browser statements
 // (site/browser/columns-widths.spec.ts); these rows pin the buttons' handler in the simulated DOM. Name 200, Code 120,
 // Date 120, with another key and an invalid entry that every emitted state passes on as given (as COL-22's rows). The
@@ -708,4 +798,20 @@ describe("COL-36, the width buttons' words in the simulated DOM", () => {
       }),
     ).toEqual([]);
   });
+});
+
+describe("COL-10 and COL-32, a press on a move or width button focuses it without scrolling, in the simulated DOM", () => {
+  // The focus that stays on the button is a browser row; here the call that keeps the page from scrolling to it
+  it.each(["Move later Name", "Move earlier Name", "Wider Name"])(
+    "%s",
+    async (name) => {
+      const table = mount({ columnState: sized(200) });
+      await beforeToggle(table, "open");
+      const target = entryButton(table, name);
+      const focus = vi.spyOn(target, "focus");
+      target.click();
+      await tick();
+      expect(focus.mock.calls[0]).toEqual([{ preventScroll: true }]);
+    },
+  );
 });
