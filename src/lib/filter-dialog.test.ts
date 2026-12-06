@@ -3,7 +3,11 @@ import { tick } from "svelte";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import AnswerProbe from "../../test/AnswerProbe.svelte";
 import DataTable from "./DataTable.svelte";
-import type { DataTableColumn, DataTableProps } from "./types.ts";
+import type {
+  DataTableColumn,
+  DataTableFilterState,
+  DataTableProps,
+} from "./types.ts";
 
 interface Item {
   id: string;
@@ -41,9 +45,7 @@ function mount(extra: Partial<DataTableProps<Item>> = {}) {
     getRowId: ({ row }: { row: Item }) => row.id,
     caption: "Orders",
     regionLabel: "Orders table",
-    onfilter: () => undefined,
-    onclearfilter: () => undefined,
-    onclearfilters: () => undefined,
+    onfilters: () => undefined,
     ...extra,
   });
 }
@@ -127,17 +129,17 @@ describe("FILT-01, a text filter's field in the simulated DOM", () => {
   });
 
   it("emits the column's id and the typed text after the pause", async () => {
-    const onfilter = vi.fn();
-    const table = mount({ onfilter });
+    const onfilters = vi.fn();
+    const table = mount({ onfilters });
     await toggle(table, 0, "open");
     await fireEvent.input(fieldOf(table) as HTMLElement, {
       target: { value: "beta" },
     });
     await vi.advanceTimersByTimeAsync(399);
-    expect(onfilter).not.toHaveBeenCalled();
+    expect(onfilters).not.toHaveBeenCalled();
     await vi.advanceTimersByTimeAsync(1);
-    expect(onfilter.mock.calls).toEqual([
-      [{ id: "name", state: { kind: "text", text: "beta" } }],
+    expect(onfilters.mock.calls).toEqual([
+      [{ name: { kind: "text", text: "beta" } }],
     ]);
   });
 
@@ -159,44 +161,44 @@ describe("FILT-01, a text filter's field in the simulated DOM", () => {
   });
 
   it("emits at once with searchDelay 0", async () => {
-    const onfilter = vi.fn();
-    const table = mount({ onfilter, searchDelay: 0 });
+    const onfilters = vi.fn();
+    const table = mount({ onfilters, searchDelay: 0 });
     await toggle(table, 0, "open");
     await fireEvent.input(fieldOf(table) as HTMLElement, {
       target: { value: "a" },
     });
-    expect(onfilter).toHaveBeenCalledTimes(1);
+    expect(onfilters).toHaveBeenCalledTimes(1);
   });
 
   it("emits only on Enter with searchOnEnter", async () => {
-    const onfilter = vi.fn();
-    const table = mount({ onfilter, searchOnEnter: true });
+    const onfilters = vi.fn();
+    const table = mount({ onfilters, searchOnEnter: true });
     await toggle(table, 0, "open");
     const field = fieldOf(table) as HTMLElement;
     await fireEvent.input(field, { target: { value: "b" } });
     await vi.advanceTimersByTimeAsync(400);
-    expect(onfilter).not.toHaveBeenCalled();
+    expect(onfilters).not.toHaveBeenCalled();
     await fireEvent.keyDown(field, { key: "Enter" });
-    expect(onfilter).toHaveBeenCalledTimes(1);
+    expect(onfilters).toHaveBeenCalledTimes(1);
   });
 
   it("refuses a text longer than the table's maxLength", async () => {
-    const onfilter = vi.fn();
-    const table = mount({ onfilter, maxLength: 1 });
+    const onfilters = vi.fn();
+    const table = mount({ onfilters, maxLength: 1 });
     await toggle(table, 0, "open");
     await fireEvent.input(fieldOf(table) as HTMLElement, {
       target: { value: "ab" },
     });
     await vi.advanceTimersByTimeAsync(400);
-    expect(onfilter).not.toHaveBeenCalled();
+    expect(onfilters).not.toHaveBeenCalled();
     // The same text within the limit is emitted: the refusal above is the limit's, not a field that never emits
-    const roomy = mount({ onfilter, maxLength: 2 });
+    const roomy = mount({ onfilters, maxLength: 2 });
     await toggle(roomy, 0, "open");
     await fireEvent.input(fieldOf(roomy) as HTMLElement, {
       target: { value: "ab" },
     });
     await vi.advanceTimersByTimeAsync(400);
-    expect(onfilter).toHaveBeenCalledTimes(1);
+    expect(onfilters).toHaveBeenCalledTimes(1);
   });
 
   it("is not shown in a categorical column's dialog", async () => {
@@ -217,17 +219,17 @@ describe("FILT-66, the Enter that ends a composition in a text filter's field", 
   ])(
     "applies nothing, and the next Enter applies ($engines)",
     async ({ mark }) => {
-      const onfilter = vi.fn();
-      const table = mount({ onfilter, searchOnEnter: true });
+      const onfilters = vi.fn();
+      const table = mount({ onfilters, searchOnEnter: true });
       await toggle(table, 0, "open");
       const field = fieldOf(table) as HTMLElement;
       for (const value of ["べ", "ベ", "ベー", "ベータ"])
         await fireEvent.input(field, { target: { value } });
       await fireEvent.keyDown(field, { key: "Enter", ...mark });
-      expect(onfilter).not.toHaveBeenCalled();
+      expect(onfilters).not.toHaveBeenCalled();
       await fireEvent.keyDown(field, { key: "Enter" });
-      expect(onfilter.mock.calls).toEqual([
-        [{ id: "name", state: { kind: "text", text: "ベータ" } }],
+      expect(onfilters.mock.calls).toEqual([
+        [{ name: { kind: "text", text: "ベータ" } }],
       ]);
     },
   );
@@ -279,8 +281,8 @@ describe("FILT-17, a categorical filter's checkboxes in the simulated DOM", () =
     expect(active.checked).toBe(true);
   });
 
-  // The application answers inside `onfilter`, with no `flushSync`; only a reset of the box before the emit shows here
-  it("show the selection an answer inside onfilter gives, not the press", async () => {
+  // The application answers inside `onfilters`, with no `flushSync`; only a reset of the box before the emit shows here
+  it("show the selection an answer inside onfilters gives, not the press", async () => {
     const table = render(AnswerProbe, { answer: [] });
     await toggle(table, 0, "open");
     const active = within(table.container).getByLabelText<HTMLInputElement>(
@@ -294,9 +296,9 @@ describe("FILT-17, a categorical filter's checkboxes in the simulated DOM", () =
 
 describe("FILT-53, the option for no value in the simulated DOM", () => {
   it("is offered last under the emptyOption word and emits ''", async () => {
-    const onfilter = vi.fn();
+    const onfilters = vi.fn();
     const table = mount({
-      onfilter,
+      onfilters,
       messages: { emptyOption: "None" },
       columns: [
         ...columns.slice(0, 1),
@@ -325,8 +327,8 @@ describe("FILT-53, the option for no value in the simulated DOM", () => {
     await fireEvent.click(
       within(table.container).getByLabelText("None", { exact: true }),
     );
-    expect(onfilter.mock.calls).toEqual([
-      [{ id: "status", state: { kind: "categorical", selected: [""] } }],
+    expect(onfilters.mock.calls).toEqual([
+      [{ status: { kind: "categorical", selected: [""] } }],
     ]);
   });
 });
@@ -367,8 +369,8 @@ describe("FILT-61, presses a categorical dialog waits on, in the simulated DOM",
   it.each(rows.map((row, n) => ({ ...row, n: n + 3 })))(
     "row $n",
     async ({ steps, calls }) => {
-      const onfilter = vi.fn();
-      const table = mount({ onfilter, ...filters([i]) });
+      const onfilters = vi.fn();
+      const table = mount({ onfilters, ...filters([i]) });
       await toggle(table, 1, "open");
       for (const step of steps)
         if (step === "reopen") {
@@ -379,11 +381,79 @@ describe("FILT-61, presses a categorical dialog waits on, in the simulated DOM",
             within(table.container).getByLabelText(step, { exact: true }),
           );
         else await table.rerender(filters(step));
-      expect(onfilter.mock.calls).toEqual(
+      // A call that selects nothing has no entry for Status (FILT-70)
+      expect(onfilters.mock.calls).toEqual(
         calls.map((selected) => [
-          { id: "status", state: { kind: "categorical", selected } },
+          selected.length === 0
+            ? {}
+            : { status: { kind: "categorical", selected } },
         ]),
       );
+    },
+  );
+});
+
+// No marker: FILT-70's dialog rows are real-browser rows (site/browser/filter-dialog.spec.ts); these pin the record a
+// dialog's change builds in the simulated DOM, where the mutation run can see it
+describe("FILT-70, the record of a dialog's change in the simulated DOM", () => {
+  const beta = { kind: "text" as const, text: "beta" };
+  const active = { kind: "categorical" as const, selected: ["active"] };
+  // The one call after `act` in the open dialog `index`, checked against the given filters, which it leaves as they were
+  async function record(
+    filters: Record<string, DataTableFilterState>,
+    index: number,
+    act: (table: ReturnType<typeof mount>) => Promise<unknown>,
+    extra: Partial<DataTableProps<Item>> = {},
+  ) {
+    const before = structuredClone(filters);
+    const onfilters = vi.fn();
+    const table = mount({ onfilters, filters, searchDelay: 0, ...extra });
+    await toggle(table, index, "open");
+    await act(table);
+    expect(onfilters).toHaveBeenCalledTimes(1);
+    const next = onfilters.mock.calls[0]?.[0] as Record<string, unknown>;
+    expect(next).not.toBe(filters);
+    expect(filters).toEqual(before);
+    return next;
+  }
+  const type = (text: string) => (table: ReturnType<typeof mount>) =>
+    fireEvent.input(fieldOf(table) as HTMLElement, { target: { value: text } });
+  const press = (label: string) => (table: ReturnType<typeof mount>) =>
+    fireEvent.click(
+      within(table.container).getByLabelText(label, { exact: true }),
+    );
+
+  it("sets the typed text beside the other entries as given", async () => {
+    const next = await record({ status: active }, 0, type("g"));
+    expect(next).toEqual({ status: active, name: { kind: "text", text: "g" } });
+    expect(next.status).toBe(active);
+  });
+  it.each(["", "  "])("gives an emptied text %j no key", async (emptied) => {
+    const next = await record({ name: beta, status: active }, 0, type(emptied));
+    expect(next).toEqual({ status: active });
+    expect(Object.hasOwn(next, "name")).toBe(false);
+  });
+  it("gives an emptied selection no key", async () => {
+    const next = await record(
+      { name: beta, status: active },
+      1,
+      press("Active"),
+    );
+    expect(next).toEqual({ name: beta });
+    expect(Object.hasOwn(next, "status")).toBe(false);
+  });
+  it.each(["__proto__", "constructor", "toString", "valueOf"])(
+    "sets the typed text of the column id %s as an own key",
+    async (id) => {
+      const named = { ...columns[0], id } as DataTableColumn<Item>;
+      const next = await record({ status: active }, 0, type("g"), {
+        columns: [named, ...columns.slice(1)],
+      });
+      expect(Object.keys(next).sort()).toEqual([id, "status"].sort());
+      expect(Object.getOwnPropertyDescriptor(next, id)?.value).toEqual({
+        kind: "text",
+        text: "g",
+      });
     },
   );
 });
@@ -458,8 +528,8 @@ describe("FILT-52 and FILT-18, the find field of a categorical dialog in the sim
   });
 
   it("narrows the options by label, ignoring case, and emits nothing", async () => {
-    const onfilter = vi.fn();
-    const table = withKind(11, { onfilter }, true);
+    const onfilters = vi.fn();
+    const table = withKind(11, { onfilters }, true);
     await toggle(table, 0, "open");
     await type(table, "ALP");
     expect(shown(table)).toEqual(["Alpha"]);
@@ -475,7 +545,7 @@ describe("FILT-52 and FILT-18, the find field of a categorical dialog in the sim
     expect(shown(table)).toEqual(["Kappa"]);
     await type(table, "");
     expect(shown(table)).toEqual([...greek, "Inactive", "(empty)"]);
-    expect(onfilter).not.toHaveBeenCalled();
+    expect(onfilters).not.toHaveBeenCalled();
   });
 
   // The dialog's status element, which holds the noOptions word (FILT-64)
@@ -509,9 +579,9 @@ describe("FILT-52 and FILT-18, the find field of a categorical dialog in the sim
   });
 
   it("leaves a press to build on every option, the hidden ones included", async () => {
-    const onfilter = vi.fn();
+    const onfilters = vi.fn();
     const table = withKind(11, {
-      onfilter,
+      onfilters,
       filters: { kind: { kind: "categorical", selected: ["k1"] } },
     });
     await toggle(table, 0, "open");
@@ -519,8 +589,8 @@ describe("FILT-52 and FILT-18, the find field of a categorical dialog in the sim
     await fireEvent.click(
       within(table.container).getByLabelText("Inactive", { exact: true }),
     );
-    expect(onfilter.mock.calls).toEqual([
-      [{ id: "kind", state: { kind: "categorical", selected: ["k1", "k11"] } }],
+    expect(onfilters.mock.calls).toEqual([
+      [{ kind: { kind: "categorical", selected: ["k1", "k11"] } }],
     ]);
   });
 

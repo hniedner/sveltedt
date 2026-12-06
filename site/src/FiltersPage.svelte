@@ -47,8 +47,6 @@
     caption="Items"
     regionLabel="Items table"
     onsort={nothing}
-    onfilter={nothing}
-    onclearfilter={nothing}
-    onclearfilters={nothing}
+    onfilters={nothing}
   />
 </main>

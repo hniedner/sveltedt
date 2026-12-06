@@ -6,9 +6,8 @@ import { edgesShown, shiftTabKey, tabKey } from "./reads.ts";
 
 type DialogWindow = Window & {
   __calls: {
-    onfilter: unknown[];
+    onfilters: unknown[];
     onsort: unknown[];
-    onclearfilter: unknown[];
     escapes: number;
   };
   __table: { set(props: object): void };
@@ -364,7 +363,7 @@ test.describe("FILT-35, closing a filter dialog emits nothing for text typed and
       await page.clock.runFor(900);
       expect(
         await page.evaluate(
-          () => (window as unknown as DialogWindow).__calls.onfilter,
+          () => (window as unknown as DialogWindow).__calls.onfilters,
         ),
       ).toEqual([]);
       await nameButton(page).click();
@@ -444,7 +443,7 @@ test.describe("FILT-19, a press outside an open filter dialog closes it and acts
       const calls = await page.evaluate(
         () => (window as unknown as DialogWindow).__calls,
       );
-      expect(calls.onfilter).toEqual([]);
+      expect(calls.onfilters).toEqual([]);
       expect(calls.onsort).toHaveLength(row.sorts);
       expect(calls.escapes).toBe(0);
       await expect(nameButton(page)).not.toBeFocused();
@@ -459,14 +458,14 @@ test.describe("FILT-24, after a badge is pressed, focus moves to its column's fi
   // The second row keeps Name's filter, so the focus goes by the pressed badge's column, not the first filtered one
   const rows = [
     {
-      id: "name",
+      next: {},
       filters: { name: beta },
       badge: "Clear filter Name: contains “Beta”",
       button: nameButton,
       left: 0,
     },
     {
-      id: "status",
+      next: { name: beta },
       filters: { name: beta, status: active },
       badge: "Clear filter Status: Active",
       button: statusButton,
@@ -475,7 +474,8 @@ test.describe("FILT-24, after a badge is pressed, focus moves to its column's fi
   ];
   for (const row of rows)
     test(`${row.badge}: focus it, Enter`, async ({ page }) => {
-      await page.goto("/filter-dialog.html");
+      // The page sets its filters to the record, as an application does
+      await page.goto("/filter-dialog.html?answer");
       await page.evaluate(
         (filters) =>
           (window as unknown as DialogWindow).__table.set({ filters }),
@@ -491,9 +491,9 @@ test.describe("FILT-24, after a badge is pressed, focus moves to its column's fi
       ).toHaveCount(row.left);
       expect(
         await page.evaluate(
-          () => (window as unknown as DialogWindow).__calls.onclearfilter,
+          () => (window as unknown as DialogWindow).__calls.onfilters,
         ),
-      ).toEqual([{ id: row.id }]);
+      ).toEqual([row.next]);
     });
 });
 
@@ -502,7 +502,7 @@ test.describe("FILT-50, after the badge of a hidden column is pressed, focus mov
   // Name, the page's column with a text filter, stands in for the example's Code; the application then sends new rows
   // (a resize of the table), and the region keeps focus
   test("Name hidden, its badge, Enter", async ({ page, browserName }) => {
-    await page.goto("/filter-dialog.html");
+    await page.goto("/filter-dialog.html?answer");
     await page.evaluate(() =>
       (window as unknown as DialogWindow).__table.set({
         hidden: ["name"],

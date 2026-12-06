@@ -51,10 +51,10 @@ async function expectShown(page: Page, labels: Label[]) {
 async function expectEmittedOnce(page: Page, next: object) {
   await expect.poll(() => emitted(page)).toEqual([next]);
   expect(await settled(page)).toEqual([next]);
-  const { onsort, onfilter, resets } = await calls(page);
-  expect({ onsort, onfilter, resets }).toEqual({
+  const { onsort, onfilters, resets } = await calls(page);
+  expect({ onsort, onfilters, resets }).toEqual({
     onsort: [],
-    onfilter: [],
+    onfilters: [],
     resets: 0,
   });
 }

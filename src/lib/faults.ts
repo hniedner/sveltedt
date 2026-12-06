@@ -73,7 +73,7 @@ export function faultLine(code: FaultCode): string {
       "The sort uses a direction a column does not allow.",
     sortColumnDuplicate: "The sort names a column twice.",
     filterInvalid: "A column filter is not valid.",
-    filterHandlerMissing: "A filter has no handler.",
+    filterHandlerMissing: "A filter has no onfilters handler.",
     filterStateInvalid: "An applied filter is not valid.",
     searchInvalid: "The applied search is not valid.",
     searchDelayInvalid: "The search delay is not a valid number.",

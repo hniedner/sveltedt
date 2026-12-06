@@ -48,9 +48,7 @@ function mount(props: Partial<DataTableProps<Item>> = {}) {
     getRowId: ({ row }: { row: Item }) => row.id,
     caption: "Orders",
     regionLabel: "Orders table",
-    onfilter: vi.fn(),
-    onclearfilter: vi.fn(),
-    onclearfilters: vi.fn(),
+    onfilters: vi.fn(),
     ...props,
   });
 }
@@ -60,7 +58,7 @@ const FIXED = "This table cannot be shown.";
 const errors = useConsoleErrors();
 const TEXTS = {
   filterInvalid: "A column filter is not valid.",
-  filterHandlerMissing: "A filter has no handler.",
+  filterHandlerMissing: "A filter has no onfilters handler.",
   filterStateInvalid: "An applied filter is not valid.",
   searchInvalid: "The applied search is not valid.",
   searchDelayInvalid: "The search delay is not a valid number.",
@@ -190,15 +188,13 @@ const faults: [string, Props, keyof typeof TEXTS][] = [
     "filterInvalid",
   ],
   // handlers
-  ["no onfilter", { onfilter: undefined }, "filterHandlerMissing"],
-  ["no onclearfilter", { onclearfilter: undefined }, "filterHandlerMissing"],
-  ["no onclearfilters", { onclearfilters: undefined }, "filterHandlerMissing"],
-  ["onfilter null", { onfilter: cast(null) }, "filterHandlerMissing"],
+  ["no onfilters", { onfilters: undefined }, "filterHandlerMissing"],
+  ["onfilters null", { onfilters: cast(null) }, "filterHandlerMissing"],
   [
-    "no onfilter, a text filter beside a categorical one with options []",
+    "no onfilters, a text filter beside a categorical one with options []",
     {
       columns: [nameColumn, withStatus({ options: [] })],
-      onfilter: undefined,
+      onfilters: undefined,
     },
     "filterHandlerMissing",
   ],
@@ -216,7 +212,7 @@ const faults: [string, Props, keyof typeof TEXTS][] = [
     {
       columns: [column("name", "Name")],
       filters: { name: { kind: "text", text: "a" } },
-      onfilter: undefined,
+      onfilters: undefined,
     },
     "filterStateInvalid",
   ],
@@ -315,7 +311,7 @@ const faults: [string, Props, keyof typeof TEXTS][] = [
     {
       columns: [column("name", "Name", null)],
       filters: { name: { kind: "text", text: "a" } },
-      onfilter: undefined,
+      onfilters: undefined,
     },
     "filterStateInvalid",
   ],
@@ -406,9 +402,7 @@ describe("FILT-32", () => {
       "no filter column and no handler",
       {
         columns: [column("name", "Name")],
-        onfilter: undefined,
-        onclearfilter: undefined,
-        onclearfilters: undefined,
+        onfilters: undefined,
       },
     ],
     ...["constructor", "toString", "valueOf", "__proto__"].map(
@@ -438,9 +432,7 @@ describe("FILT-32", () => {
     (_input, extra) => {
       mount({
         columns: [withStatus(extra)],
-        onfilter: undefined,
-        onclearfilter: undefined,
-        onclearfilters: undefined,
+        onfilters: undefined,
         onreset: vi.fn(),
       });
       expect(screen.queryAllByRole("alert")).toEqual([]);
@@ -479,7 +471,7 @@ describe("FILT-32", () => {
     ],
     [
       "no handler and a bad search",
-      { onfilter: undefined, search: cast(5) },
+      { onfilters: undefined, search: cast(5) },
       "filterHandlerMissing",
     ],
     [
@@ -495,13 +487,13 @@ describe("FILT-32", () => {
       "a bad filter and no handler",
       {
         columns: [column("name", "Name", { kind: "range" })],
-        onfilter: undefined,
+        onfilters: undefined,
       },
       "filterInvalid",
     ],
     [
       "no handler and a bad applied filter",
-      { onfilter: undefined, filters: cast([]) },
+      { onfilters: undefined, filters: cast([]) },
       "filterHandlerMissing",
     ],
     [

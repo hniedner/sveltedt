@@ -34,7 +34,7 @@
     // The filter the application applied to this column
     applied: DataTableFilterState | undefined;
     // The table's side of a change of this column's filter: its id and next state
-    onapply?: (
+    onapply: (
       change: Readonly<{ id: string; state: DataTableFilterState }>,
     ) => void;
     // The table's side of a drag of this cell's grip, while columns can move (COL-13)

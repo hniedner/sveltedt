@@ -4,7 +4,7 @@ import type {
   DataTableSortEntry,
   DataTableStatus,
 } from "../types.ts";
-import { nextFilters, nextQuery } from "../intents.js";
+import { nextQuery } from "../intents.js";
 import type { QueryIntent } from "../intents.ts";
 import { readAnswer } from "./answer.js";
 import type { Answer } from "./answer.ts";
@@ -21,8 +21,8 @@ import type {
  *
  * Call it in a component's script: it registers an `onMount`, which must run while that component initialises, and
  * Svelte does not run it on the server. It sends one request on mount and one more for each `pager.onpage`,
- * `pager.onsize`, `table.onsort`, `table.onfilter`, `table.onclearfilter`, `table.onclearfilters`, `table.onsearch`,
- * `table.onreset`, `table.onretry` and `reload()` (none when a sort or a filter is refused), and maps each answer; a
+ * `pager.onsize`, `table.onsort`, `table.onfilters`, `table.onsearch`, `table.onreset`,
+ * `table.onretry` and `reload()` (none when a sort or a filter is refused), and maps each answer; a
  * later request, `table.oncancel` and unmounting abort the one still running. It reads `options` when it builds each
  * request, except the query: it is read once, at creation, and then held by the helper.
  *
@@ -132,17 +132,13 @@ export function createConnection<Row = unknown>(
     if (refused !== undefined) return options.onerror(refused);
     apply({ kind: "sort", sort: next });
   }
-  function onfilter(change: { id: string; state: DataTableFilterState }): void {
-    const refused = refusal([], [change.id]);
+  function onfilters(
+    next: Readonly<Record<string, DataTableFilterState>>,
+  ): void {
+    const refused = refusal([], Object.keys(next));
     if (refused !== undefined) return options.onerror(refused);
-    apply({
-      kind: "filters",
-      filters: nextFilters(filters, change.id, change.state),
-    });
+    apply({ kind: "filters", filters: next });
   }
-  const onclearfilter = (change: { id: string }): void =>
-    apply({ kind: "filters", filters: nextFilters(filters, change.id, null) });
-  const onclearfilters = (): void => apply({ kind: "filters", filters: {} });
   const onsearch = (text: string): void =>
     apply({ kind: "search", search: text });
   // Restores the initial sort and clears the filters and the search; the page size is kept (CONN-14)
@@ -191,9 +187,7 @@ export function createConnection<Row = unknown>(
       get search() {
         return search;
       },
-      onfilter,
-      onclearfilter,
-      onclearfilters,
+      onfilters,
       onsearch,
       onreset,
       oncancel,

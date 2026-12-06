@@ -6,15 +6,15 @@ import { expect, test, type Page, type TestInfo } from "@playwright/test";
 import { axeClean, paste } from "./reads.ts";
 
 type SearchWindow = Window & {
-  __calls: { onsearch: string[]; onfilter: unknown[]; submits: number };
+  __calls: { onsearch: string[]; onfilters: unknown[]; submits: number };
   __table: { set(props: object): void };
 };
 
 const calls = (page: Page) =>
   page.evaluate(() => {
-    const { onsearch, onfilter, submits } = (window as unknown as SearchWindow)
+    const { onsearch, onfilters, submits } = (window as unknown as SearchWindow)
       .__calls;
-    return { onsearch, onfilter, submits };
+    return { onsearch, onfilters, submits };
   });
 
 // Sets props of the table, as the application's new state does
@@ -42,7 +42,7 @@ test.describe("FILT-65, Enter in the search field or a text filter's field does 
       await searchField(page).press("Enter");
       expect(await calls(page)).toEqual({
         onsearch: ["beta"],
-        onfilter: [],
+        onfilters: [],
         submits: 0,
       });
       // The engine submits this form on Enter in the application's own field
@@ -67,7 +67,7 @@ test.describe("FILT-65, Enter in the search field or a text filter's field does 
     await field.press("Enter");
     expect(await calls(page)).toEqual({
       onsearch: [],
-      onfilter: [{ id: "name", state: { kind: "text", text: "beta" } }],
+      onfilters: [{ name: { kind: "text", text: "beta" } }],
       submits: 0,
     });
     await page.getByLabel("Note").press("Enter");
@@ -97,7 +97,7 @@ test.describe("FILT-65, Enter in the search field or a text filter's field does 
       await field.press("Enter");
       expect(await calls(page)).toEqual({
         onsearch: [],
-        onfilter: [],
+        onfilters: [],
         submits: 0,
       });
       await page.getByLabel("Note").press("Enter");
@@ -122,14 +122,14 @@ test.describe("FILT-65, Enter in the search field or a text filter's field does 
     await field.press("Enter");
     expect(
       await page.evaluate(() => {
-        const { oncolumnstate, onsort, onfilter, submits } = (
+        const { oncolumnstate, onsort, onfilters, submits } = (
           window as unknown as {
             __calls: Record<string, unknown[] | number>;
           }
         ).__calls;
-        return { oncolumnstate, onsort, onfilter, submits };
+        return { oncolumnstate, onsort, onfilters, submits };
       }),
-    ).toEqual({ oncolumnstate: [], onsort: [], onfilter: [], submits: 0 });
+    ).toEqual({ oncolumnstate: [], onsort: [], onfilters: [], submits: 0 });
     await page.getByLabel("Note").press("Enter");
     expect(
       await page.evaluate(

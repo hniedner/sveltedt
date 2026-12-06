@@ -286,16 +286,14 @@ export interface DataTableProps<Row> {
    */
   filters?: Readonly<Record<string, DataTableFilterState>> | null;
   /**
-   * Called with `{ id, state }`: the column id and its next filter state; it, `onclearfilter` and `onclearfilters`
-   * are required while any column has a filter.
+   * Called with the whole next `filters` record on each change of a column filter: a new object with the other
+   * entries as given and the changed column's state, or no key for that column while its state applies nothing (a
+   * blank text, an empty selection, a pressed badge); `{}` on a press of "Clear column filters". Required while any
+   * column has a filter. The record is built on the `filters` given at the change: set `filters` to it at once, before
+   * any saving that takes time, or a second change made before `filters` answers builds on the record without the
+   * first (the presses in one categorical filter's open dialog excepted: each builds on the one before).
    */
-  onfilter?: (
-    change: Readonly<{ id: string; state: DataTableFilterState }>,
-  ) => void;
-  /** Called with `{ id }`, the column id, when a filter's badge is cleared. */
-  onclearfilter?: (change: Readonly<{ id: string }>) => void;
-  /** Called with no argument on a press of "Clear column filters". */
-  onclearfilters?: () => void;
+  onfilters?: (next: Readonly<Record<string, DataTableFilterState>>) => void;
   /**
    * Called with no argument on a press of "Reset table"; the button shows while this is given and a column is
    * sortable or offers a filter (applied or not), and no invalid-input alert shows but one about the sort, filter,
@@ -459,15 +457,7 @@ export interface DataTableQuery {
  */
 export interface DataTableQueryProps<Row> extends Readonly<
   Required<
-    Pick<
-      DataTableProps<Row>,
-      | "rows"
-      | "onfilter"
-      | "onclearfilter"
-      | "onclearfilters"
-      | "onsearch"
-      | "onreset"
-    >
+    Pick<DataTableProps<Row>, "rows" | "onfilters" | "onsearch" | "onreset">
   >
 > {
   // Written out, not picked: the prop's `null` is not a value a helper produces

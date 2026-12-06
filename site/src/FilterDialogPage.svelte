@@ -12,10 +12,11 @@
   // options (FILT-52), and `?words` gives the dialog's words in German (FILT-47). `?search` gives `onsearch`, so the
   // search field shows (FILT-65 to FILT-68), and `?form` puts the table in a form with a text field "Note" and a submit
   // button "Save", whose submits are counted and go nowhere (FILT-65). A test replaces the applied filters, `search`,
-  // `busy`, `status` and `count` (the number of rows) through window.__table.set and reads every `onfilter`, `onsort`,
-  // `onclearfilter` and `onsearch` argument from window.__calls, with `submits` and `escapes`, the Escape keys an
-  // application listener on `document` received, added before the table mounts (FILT-36). `onclearfilter` drops the
-  // column's filter, as an application does (FILT-24). `?many` gives Kind 40 options (FILT-69). `hidden`, set the same
+  // `busy`, `status` and `count` (the number of rows) through window.__table.set and reads every `onfilters`, `onsort`
+  // and `onsearch` argument from window.__calls, with `submits` and `escapes`, the Escape keys an application listener
+  // on `document` received, added before the table mounts (FILT-36). `?answer` sets the applied filters to each
+  // `onfilters` record at once, as an application does (FILT-24, FILT-50); without it a test answers through
+  // window.__table.set, as FILT-61's waiting presses need. `?many` gives Kind 40 options (FILT-69). `hidden`, set the same
   // way, is the column state's hidden columns (FILT-50).
   interface Item {
     id: string;
@@ -50,16 +51,14 @@
     hidden: [],
   });
   const calls: {
-    onfilter: unknown[];
+    onfilters: unknown[];
     onsort: unknown[];
-    onclearfilter: unknown[];
     onsearch: string[];
     submits: number;
     escapes: number;
   } = {
-    onfilter: [],
+    onfilters: [],
     onsort: [],
-    onclearfilter: [],
     onsearch: [],
     submits: 0,
     escapes: 0,
@@ -151,7 +150,6 @@
     },
   ];
   const getRowId = ({ row }: { row: Item }): string => row.id;
-  const nothing = (): void => undefined;
 </script>
 
 {#snippet items()}
@@ -165,21 +163,15 @@
     search={table.search}
     busy={table.busy}
     status={table.status}
-    onfilter={(change) => {
-      const copy: unknown = structuredClone(change);
-      calls.onfilter.push(copy);
+    onfilters={(next: Readonly<Record<string, DataTableFilterState>>) => {
+      // The record keeps the applied entries, state proxies here: structuredClone throws on them
+      calls.onfilters.push($state.snapshot(next));
+      if (query.has("answer")) table.filters = next;
     }}
     onsort={(next) => {
       const copy: unknown = structuredClone(next);
       calls.onsort.push(copy);
     }}
-    onclearfilter={(change: { id: string }) => {
-      calls.onclearfilter.push({ ...change });
-      table.filters = Object.fromEntries(
-        Object.entries(table.filters).filter(([id]) => id !== change.id),
-      );
-    }}
-    onclearfilters={nothing}
     onsearch={query.has("search")
       ? (text: string) => calls.onsearch.push(text)
       : undefined}

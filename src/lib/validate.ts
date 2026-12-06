@@ -31,9 +31,7 @@ export function validateTable<Row>(
     | "sort"
     | "onsort"
     | "filters"
-    | "onfilter"
-    | "onclearfilter"
-    | "onclearfilters"
+    | "onfilters"
     | "search"
     | "searchDelay"
     | "maxLength"
@@ -282,9 +280,7 @@ function sortFault<Row>(
 interface FilterInput {
   columns: readonly { id: string; filter?: unknown }[];
   filters?: unknown;
-  onfilter?: unknown;
-  onclearfilter?: unknown;
-  onclearfilters?: unknown;
+  onfilters?: unknown;
   search?: unknown;
   searchDelay?: unknown;
   maxLength?: unknown;
@@ -365,11 +361,7 @@ function filterFault(input: FilterInput): TableFault | null {
     ],
     [
       "filterHandlerMissing",
-      () =>
-        filtered.length > 0 &&
-        [input.onfilter, input.onclearfilter, input.onclearfilters].some(
-          (handler) => typeof handler !== "function",
-        ),
+      () => filtered.length > 0 && typeof input.onfilters !== "function",
     ],
     // `filters` given and not an object
     ["filterStateInvalid", () => filters != null && !isObject(filters)],

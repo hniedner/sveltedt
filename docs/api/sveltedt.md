@@ -584,32 +584,6 @@ text shows, a busy refresh included; the table stops nothing itself and ignores 
 
 `void`
 
-##### onclearfilter?
-
-> `optional` **onclearfilter?**: (`change`) => `void`
-
-Called with `{ id }`, the column id, when a filter's badge is cleared.
-
-###### Parameters
-
-###### change
-
-`Readonly`\<\{ `id`: `string`; \}\>
-
-###### Returns
-
-`void`
-
-##### onclearfilters?
-
-> `optional` **onclearfilters?**: () => `void`
-
-Called with no argument on a press of "Clear column filters".
-
-###### Returns
-
-`void`
-
 ##### oncolumnstate?
 
 > `optional` **oncolumnstate?**: (`next`) => `void`
@@ -652,18 +626,22 @@ column ends no drag.
 
 `void`
 
-##### onfilter?
+##### onfilters?
 
-> `optional` **onfilter?**: (`change`) => `void`
+> `optional` **onfilters?**: (`next`) => `void`
 
-Called with `{ id, state }`: the column id and its next filter state; it, `onclearfilter` and `onclearfilters`
-are required while any column has a filter.
+Called with the whole next `filters` record on each change of a column filter: a new object with the other
+entries as given and the changed column's state, or no key for that column while its state applies nothing (a
+blank text, an empty selection, a pressed badge); `{}` on a press of "Clear column filters". Required while any
+column has a filter. The record is built on the `filters` given at the change: set `filters` to it at once, before
+any saving that takes time, or a second change made before `filters` answers builds on the record without the
+first (the presses in one categorical filter's open dialog excepted: each builds on the one before).
 
 ###### Parameters
 
-###### change
+###### next
 
-`Readonly`\<\{ `id`: `string`; `state`: [`DataTableFilterState`](#datatablefilterstate); \}\>
+`Readonly`\<`Record`\<`string`, [`DataTableFilterState`](#datatablefilterstate)\>\>
 
 ###### Returns
 
@@ -841,7 +819,7 @@ first: a prop after it overrides the set's value, and the spread overrides a pro
 
 #### Extends
 
-- `Readonly`\<`Required`\<`Pick`\<[`DataTableProps`](#datatableprops)\<`Row`\>, `"rows"` \| `"onfilter"` \| `"onclearfilter"` \| `"onclearfilters"` \| `"onsearch"` \| `"onreset"`\>\>\>
+- `Readonly`\<`Required`\<`Pick`\<[`DataTableProps`](#datatableprops)\<`Row`\>, `"rows"` \| `"onfilters"` \| `"onsearch"` \| `"onreset"`\>\>\>
 
 #### Type Parameters
 
@@ -857,52 +835,22 @@ first: a prop after it overrides the set's value, and the spread overrides a pro
 
 The applied filters, by column id.
 
-##### onclearfilter
+##### onfilters
 
-> `readonly` **onclearfilter**: (`change`) => `void`
+> `readonly` **onfilters**: (`next`) => `void`
 
-Called with `{ id }`, the column id, when a filter's badge is cleared.
-
-###### Parameters
-
-###### change
-
-`Readonly`\<\{ `id`: `string`; \}\>
-
-###### Returns
-
-`void`
-
-###### Inherited from
-
-`Readonly.onclearfilter`
-
-##### onclearfilters
-
-> `readonly` **onclearfilters**: () => `void`
-
-Called with no argument on a press of "Clear column filters".
-
-###### Returns
-
-`void`
-
-###### Inherited from
-
-`Readonly.onclearfilters`
-
-##### onfilter
-
-> `readonly` **onfilter**: (`change`) => `void`
-
-Called with `{ id, state }`: the column id and its next filter state; it, `onclearfilter` and `onclearfilters`
-are required while any column has a filter.
+Called with the whole next `filters` record on each change of a column filter: a new object with the other
+entries as given and the changed column's state, or no key for that column while its state applies nothing (a
+blank text, an empty selection, a pressed badge); `{}` on a press of "Clear column filters". Required while any
+column has a filter. The record is built on the `filters` given at the change: set `filters` to it at once, before
+any saving that takes time, or a second change made before `filters` answers builds on the record without the
+first (the presses in one categorical filter's open dialog excepted: each builds on the one before).
 
 ###### Parameters
 
-###### change
+###### next
 
-`Readonly`\<\{ `id`: `string`; `state`: [`DataTableFilterState`](#datatablefilterstate); \}\>
+`Readonly`\<`Record`\<`string`, [`DataTableFilterState`](#datatablefilterstate)\>\>
 
 ###### Returns
 
@@ -910,7 +858,7 @@ are required while any column has a filter.
 
 ###### Inherited from
 
-`Readonly.onfilter`
+`Readonly.onfilters`
 
 ##### onreset
 
