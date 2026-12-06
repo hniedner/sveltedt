@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { DataTable, Pagination } from "@coding_doc/sveltedt";
+  import { DataTable, PageSize, Pagination } from "@coding_doc/sveltedt";
   import type {
     DataTableColumn,
     DataTableSortEntry,
@@ -53,13 +53,16 @@
   regionLabel="Orders"
   {sort}
   {onsort}
-/>
+>
+  <!-- The rows-per-page select, at the start of the line above the table -->
+  {#snippet actions()}
+    <PageSize {limit} sizes={[10, 25]} {onsize} />
+  {/snippet}
+</DataTable>
 <Pagination
   {offset}
   {limit}
   total={sorted.length}
-  sizes={[10, 25]}
   label="Orders pages"
   {onpage}
-  {onsize}
 />

@@ -92,13 +92,13 @@ and import that file in the root layout, `src/routes/+layout.svelte`:
 {@render children()}
 ```
 
-A first table, `src/routes/+page.svelte`, with a sortable column and a pager:
+A first table, `src/routes/+page.svelte`, with a sortable column, a rows-per-page select above it and a pager:
 
 <!-- quick start: consumer/src/routes/+page.svelte -->
 
 ```svelte
 <script lang="ts">
-  import { DataTable, Pagination } from "@coding_doc/sveltedt";
+  import { DataTable, PageSize, Pagination } from "@coding_doc/sveltedt";
   import type {
     DataTableColumn,
     DataTableSortEntry,
@@ -152,15 +152,18 @@ A first table, `src/routes/+page.svelte`, with a sortable column and a pager:
   regionLabel="Orders"
   {sort}
   {onsort}
-/>
+>
+  <!-- The rows-per-page select, at the start of the line above the table -->
+  {#snippet actions()}
+    <PageSize {limit} sizes={[10, 25]} {onsize} />
+  {/snippet}
+</DataTable>
 <Pagination
   {offset}
   {limit}
   total={sorted.length}
-  sizes={[10, 25]}
   label="Orders pages"
   {onpage}
-  {onsize}
 />
 ```
 
