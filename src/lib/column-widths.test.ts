@@ -170,10 +170,11 @@ describe("COL-22", () => {
   });
 
   it("at 50, ArrowLeft: no call, and its default is still prevented, so the region does not scroll", async () => {
-    mount({ columnState: stateOf({ name: 50 }) });
+    const { oncolumnstate } = mount({ columnState: stateOf({ name: 50 }) });
     expect(await fireEvent.keyDown(focusName(), { key: "ArrowLeft" })).toBe(
       false,
     );
+    expect(oncolumnstate).not.toHaveBeenCalled();
   });
 
   it.each(["altKey", "ctrlKey", "metaKey"])(
