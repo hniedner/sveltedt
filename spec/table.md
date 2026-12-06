@@ -4715,7 +4715,8 @@ to 50 and 1000, and nothing when the width would not change.
   | 200, the page's `html` element with `dir="rtl"` | Left | 210 |
 
   The rest of `columnState` is passed on as given. In a right-to-left table the column's end edge is on the left, so
-  Left widens it.
+  Left widens it. With Alt, Ctrl or Meta held, the key is the browser's (Alt+Left is Back in Chrome and Firefox on
+  Windows and Linux): no call, its default not prevented.
 - Reason: one key step is one change, never a flood (PRD-B12); arrows move the separator the way they point, and the
   APG pattern uses Left and Right for a vertical separator.
 - Layer: component (the right-to-left row: real browser, Chromium, Firefox, WebKit).
@@ -5754,7 +5755,8 @@ button, in document order) MUST stand 0.375em of its own font size from the part
 MUST NOT make the header cell taller.
 - Examples (the test runs every row in each writing direction, `dir="rtl"` on the page's `html` element for the second,
   and at the page's font size and again with the header cell's `font-size` set to 24 px, where a gap is 9 px;
-  a part is a rendered element child of the header cell or its label's text, the closed filter dialog not one; the
+  a part is a rendered element child of the header cell or its label's text, the closed filter dialog and a column's
+  separator (COL-21) not one; the
   distance is the inline one between the border boxes of two neighbouring parts, 0.375 times the later part's computed
   `font-size`, within 0.5 px; "no taller": the header cell's height equals its height with every margin of every part
   of every header cell in its row set to 0, within 0.5 px; a part is the cell's child, so a wrapper around them fails
@@ -5769,6 +5771,18 @@ MUST NOT make the header cell taller.
   | a column with `align` `'end'`, not sortable, with a filter | label, filter button | 1 gap; the filter button ends at the cell's content end edge |
 
   In a column narrow enough to wrap its parts, a part that starts a line keeps the gap before it: a stated limit.
+
+  While columns are resizable (COL-21), the separator takes no gap, and it shortens the line it ends:
+
+  | Header cell, the table resizable | Result |
+  |---|---|
+  | each column's | the separator's computed `margin-inline-start` is `0px` |
+  | a column with `align` `'end'`, not sortable, with a filter, 200 px wide | the filter button ends 14 px before the cell's content end edge (within 0.5 px) |
+
+  The 14 px is the separator's 24 px box less the cell's end padding it lies over: a stated limit, so an end-aligned
+  header sits 14 px (a centred one 7 px) off its data in a resizable table, as DataTables' orderable headers sit off
+  theirs by the room their sort icons keep. The header's aligned edge is looked at again with the sort button's place
+  (#400).
 - Reason: a label flush against its sort mark or filter button reads as one word. Margins keep the parts in the cell's
   inline flow, so its height, its wrapping and its `align` (THEME-26) stay as they were: with the gap the header
   measured 41.7 px as without, where an inline-flex wrapper with `gap` made it 46 px and kept a narrow column from

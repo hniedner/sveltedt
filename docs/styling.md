@@ -70,7 +70,7 @@ Set a token on any ancestor of the table and the pager (or on `:root`) to change
 | `--sdt-border`            | the divider between two data rows, and the cell borders                                                                                                                                                                                                                                                                                                                                                     | `color-mix(in srgb, CanvasText 15%, Canvas)`      |
 | `--sdt-header-border`     | the rule below the header cells and below the last body row                                                                                                                                                                                                                                                                                                                                                 | `color-mix(in srgb, CanvasText 30%, Canvas)`      |
 | `--sdt-progress`          | the progress indicator's bar                                                                                                                                                                                                                                                                                                                                                                                | `CanvasText`                                      |
-| `--sdt-control-border`    | the border of the buttons and fields of the table and the pager (not the sort buttons; of the filter buttons only under the pointer, on focus and while their dialog is open; of the pager's buttons only the current page's and the one under the pointer), of the filter dialogs and the column chooser, a column's drag marks, a grip's mark until the grip is in use, and a sort mark's muted triangles | `color-mix(in srgb, CanvasText 55%, Canvas)`      |
+| `--sdt-control-border`    | the border of the buttons and fields of the table and the pager (not the sort buttons; of the filter buttons only under the pointer, on focus and while their dialog is open; of the pager's buttons only the current page's and the one under the pointer), of the filter dialogs and the column chooser, a column's drag marks, a grip or separator mark, until in use, and a sort mark's muted triangles | `color-mix(in srgb, CanvasText 55%, Canvas)`      |
 | `--sdt-control-disabled`  | the text of the pager's step buttons that cannot move, and the text and border of the column chooser's move buttons that cannot move                                                                                                                                                                                                                                                                        | `GrayText`                                        |
 | `--sdt-button-background` | the surface of the table's buttons in its root (the line above the region, and "Try again") and of the pager's current page                                                                                                                                                                                                                                                                                 | `color-mix(in srgb, CanvasText 5%, Canvas)`       |
 | `--sdt-button-text`       | the text of the table's buttons in its root and of the pager's current page, set with `--sdt-button-background`                                                                                                                                                                                                                                                                                             | `CanvasText`                                      |
@@ -224,6 +224,18 @@ placed first in `actions`, it starts the line above the table, where DataTables 
 stays at the end. "Try again" sits at the
 end of its line, below the table. The pager (`sdt-pager`) is a flex box too: the information at the start of its line,
 the page buttons at the end.
+
+## Column widths
+
+While `columnState.widths` and `oncolumnstate` are given, the table has a fixed layout (`sdt-fixed`), is as wide as its
+shown columns' widths together, and wraps every cell's text inside its cell, a long word included. The widths are set
+on the header cells and the table through the CSSOM, which a strict content-security policy allows; before a
+server-rendered table hydrates, its columns are equal at the region's width. Each header cell ends with a separator
+(`sdt-separator`), a 24 by 24 px target over the cell's end padding, after the cell's last part; its
+`margin-inline-end` of `-0.625rem` matches the header cell's default padding, so a rule that changes that padding
+changes the separator's margin with it. Two limits: the
+separator shortens the line it ends by 14 px, so an end-aligned header sits 14 px (a centred one 7 px) off its data;
+and Chrome and Edge 114 to 117 place it by a `dir="rtl"` around the table, not by a direction set in CSS alone.
 
 ## Filter dialog placement
 

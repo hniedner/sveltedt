@@ -10,6 +10,9 @@ Planned, in this order:
 
 - **Columns** (PRD-B10, PRD-B11, PRD-B12, PRD-A7; [#89] to [#92]): the column chooser, hiding, reordering and
   resizing, each with a way that needs no drag. They come as one group, after the local data source of 0.3.0.
+  Resizing sets the widths in the browser, as a strict content-security policy refuses them in the markup: only a
+  table that gives `columnState.widths` is affected, and rendered on the server it shows equal columns at the region's
+  width until it hydrates.
 - **Row selection and child rows** (PRD-B13, PRD-B27; [#95], [#97], [#98]): the group after columns.
 - **The sticky header and sticky columns** (PRD-B14; [#104], [#173]): they need the column and selection columns in
   place first.

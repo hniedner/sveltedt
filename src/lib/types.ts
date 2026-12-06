@@ -197,6 +197,8 @@ export interface DataTableMessages {
   readonly columnMoved: (
     move: Readonly<{ label: string; position: number; count: number }>,
   ) => string;
+  /** The name of a column's separator, which resizes it, called with the column's label. */
+  readonly columnWidth: (label: string) => string;
   /** The visible label and the name of the global search field. */
   readonly searchLabel: string;
   /** The hint under the search field and a text filter's field while `searchOnEnter` is set. */
@@ -378,15 +380,18 @@ export interface DataTableProps<Row> {
    * that column's place; a release anywhere else, Escape during the drag or a cancelled pointer calls nothing. That
    * Escape goes no further than the grip: a `keydown` listener on the document or around the table does not see it,
    * unless it listens in the capture phase. The grip is no Tab stop and hidden from assistive technology: the chooser's
-   * buttons are the keyboard and screen-reader way.
+   * buttons are the keyboard and screen-reader way. While `columnState.widths` is given, Left, Right, Home and End on a
+   * column's separator give `columnState` with that column's next width, within 50 and 1000, in `widths` (Left widens
+   * in a right-to-left table), and nothing when the width would not change; the other keys and entries are passed on
+   * as given. With Alt, Ctrl or Meta held, a key is left to the browser.
    */
   oncolumnstate?: (next: DataTableColumnState) => void;
 }
 
 /**
  * The application's column state, which it stores as the user's preference. A state that is not an object, whose
- * `hidden` is missing or not a list, or whose `order` is given and not a list, shows the invalid-input alert. `widths`
- * (an object) is checked when given but not yet applied. Other keys are kept: `oncolumnstate` passes them on unchanged.
+ * `hidden` is missing or not a list, or whose `order` is given and not a list, or whose `widths` is given and not an
+ * object, shows the invalid-input alert. Other keys are kept: `oncolumnstate` passes them on unchanged.
  */
 export interface DataTableColumnState {
   /**
@@ -401,6 +406,17 @@ export interface DataTableColumnState {
    * stored order outlives a release that adds or removes a column.
    */
   readonly order?: readonly string[] | null;
+  /**
+   * The column widths in CSS px, by column id. While it is given (an empty object included) and `oncolumnstate` is
+   * given, the columns are resizable: each header cell ends with a separator that Left, Right, Home and End resize,
+   * the table has a fixed layout and is as wide as its shown columns' widths together, and every cell's text wraps
+   * inside its cell. A column without an entry, or whose entry is not a finite number, is 150 px wide; a width below
+   * 50 is drawn at 50, above 1000 at 1000. Entries of hidden columns are kept. Null or absent: the browser's layout,
+   * from the content, and no separator. The widths are set in the browser, as a strict content-security policy
+   * refuses them in the markup: a server-rendered table that gives widths shows equal columns at the region's width
+   * until it hydrates.
+   */
+  readonly widths?: Readonly<Record<string, number>> | null;
 }
 
 /**

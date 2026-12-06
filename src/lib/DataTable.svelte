@@ -16,6 +16,12 @@ The data table. Its props are {@link DataTableProps}.
   import type { DataTableColumn, DataTableProps } from "./types.js";
   import { validateTable } from "./validate.js";
   import { TableView } from "./view.svelte.js";
+  import {
+    drawnWidth,
+    pinWidth,
+    resizedColumnState,
+    type Resize,
+  } from "./widths.js";
 
   const {
     rows,
@@ -170,6 +176,33 @@ The data table. Its props are {@link DataTableProps}.
   const shownColumns = $derived(
     orderedColumns.filter((column) => !hidden.includes(column.id)),
   );
+  // While `columnState.widths` and `oncolumnstate` are given and the input is valid, the columns are resizable
+  // (COL-21): the state a resize builds on, the drawn width of each shown column, and the table as wide as their sum
+  // (COL-33); null otherwise, which leaves the browser's layout. COL-25 refuses `widths` that are not an object
+  const sizing = $derived(
+    fault === null && oncolumnstate && columnState?.widths
+      ? { state: columnState, widths: columnState.widths, emit: oncolumnstate }
+      : null,
+  );
+  const tableWidth = $derived(
+    sizing === null
+      ? null
+      : shownColumns.reduce(
+          (sum, column) => sum + drawnWidth(sizing.widths, column.id),
+          0,
+        ),
+  );
+  $effect(() => pinWidth(table, tableWidth));
+  // What a header cell's separator needs: the drawn width, and the emit of the whole next state, which the table
+  // shows only once `columnState` changes (COL-35)
+  function widthOf(id: string): Resize | undefined {
+    if (sizing === null) return undefined;
+    const { state, widths, emit } = sizing;
+    return {
+      now: drawnWidth(widths, id),
+      resize: (width) => emit(resizedColumnState(state, id, width)),
+    };
+  }
   // A move the chooser or a grip emitted, with the position it gives the column, until the next `columnState`; and
   // the words of the last move that state showed, a new element per move, so each is added to the status region once
   // (COL-12, COL-18)
@@ -419,6 +452,7 @@ The data table. Its props are {@link DataTableProps}.
         bind:this={table}
         class={[
           "sdt-table",
+          sizing && "sdt-fixed",
           (striped ?? true) && "sdt-striped",
           (hover ?? true) && "sdt-hover",
           cellBorders && "sdt-cell-borders",
@@ -444,6 +478,7 @@ The data table. Its props are {@link DataTableProps}.
                 onpress={(event: MouseEvent) => press(column, event)}
                 grip={oncolumnstate ? grip : undefined}
                 mark={markOf(column.id)}
+                width={widthOf(column.id)}
                 applied={appliedFilter(filters, column.id)}
                 {searchDelay}
                 {searchOnEnter}

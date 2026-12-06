@@ -65,12 +65,7 @@ describe("nextColumnState, the next state of a press on a chooser box (COL-05)",
       order,
       widths,
     });
-    // The type of the column state does not hold the order and the widths yet; the function passes them on
-    const next = nextColumnState(
-      state,
-      state.hidden,
-      "date",
-    ) as unknown as Record<string, unknown>;
+    const next = nextColumnState(state, state.hidden, "date");
     expect(next).toEqual({ hidden: ["code", "date"], order, widths });
     expect(next.order).toBe(order);
     expect(next.widths).toBe(widths);
@@ -226,10 +221,7 @@ describe("movedColumnState, the next state of a move: a press on a move button o
       order: Object.freeze(["date"]) as string[],
       widths,
     });
-    const next = movedColumnState(state, shown, "name", 1) as unknown as Record<
-      string,
-      unknown
-    >;
+    const next = movedColumnState(state, shown, "name", 1);
     expect(next).toEqual({
       hidden: ["name", "gone", "code", "date"],
       order: ["code", "name", "date"],
