@@ -2309,6 +2309,14 @@ can move unless `offset` is 0; "Next page" and "Last page" can move while the pa
 before `total` (its number, `offset / limit` rounded down plus 1, times `limit` is below `total`). "Previous page"
 moves to the page before the current one, or to offset 0 from page 1; past `total` it moves as PAGE-26 says.
 
+`PageSize` is the pager's page-size select on its own (PRD-B9): the same `label` around the same `select`, with the
+same words and `onsize`, for the application to place at the start of the line above the table, as the first item of
+`DataTable`'s `actions` snippet (THEME-60). `Pagination` with `sizes` renders the same part in its `nav`. Where a
+statement below says "the page-size select", it holds for both, and its test runs its rows on both: PAGE-07, PAGE-14,
+PAGE-15, PAGE-22's select row, PAGE-23 and PAGE-24, PAGE-19's rows of `sizeLabel`, `sizeOption` and `invalidInput`
+(`PageSize`'s own default, below) and PAGE-20 for those three entries. PAGE-43 states `PageSize`'s invalid input, and
+PAGE-41 its console lines.
+
 **PAGE-09** The pager MUST be a `nav` element named by its `label` prop.
 - Example: `label="Pages of orders"` gives exactly one element found by role `navigation` and name "Pages of orders".
 - Reason: a landmark lets screen-reader users jump to the pager.
@@ -2517,11 +2525,13 @@ offsets on the page grid.
   | press "Next page" | "Page 3" has `aria-current="page"`; places `1 2 3 4 5 … 10` |
   | press "Page 5" | "Page 3" has `aria-current="page"` |
   | choose 50 in the select | the select shows 10 |
+  | `PageSize` alone (`limit 10, sizes [10, 25, 50]`), choose 50 | the select shows 10, in the component test and in a real browser (Chromium, Firefox, WebKit) |
 
   Break that turns it red: the pager keeps its own offset or size and updates it on an intent.
 - Reason: the pager shows only what its props say (PRD-B2); a page the server did not send must not be marked current.
   A visible effect: the select shows the old size again until the consumer passes the new `limit`.
-- Layer: component.
+- Layer: component; `PageSize`'s row also real browser (Chromium, Firefox, WebKit), as a native select's shown value
+  is the engine's.
 - Traces: PRD-B2, PRD-B9.
 
 **PAGE-21** After a step button is pressed with Enter, focus MUST stay on that button once the consumer has passed
@@ -2555,17 +2565,19 @@ same page number.
 - Layer: component.
 - Traces: PRD-B9.
 
-**PAGE-07** With a non-empty `sizes`, the pager MUST offer exactly those page sizes, in the given order, in a select
+**PAGE-07** With a non-empty `sizes`, the page-size select MUST offer exactly those page sizes, in the given order,
 named "rows per page", with `limit` selected.
 - Example: `limit 25, sizes [10, 25, 50, 100, 250, 500, 1000]` gives one select whose accessible name is "rows per
-  page", with those seven options in that order and 25 selected.
+  page", with those seven options in that order and 25 selected: in the pager's `nav`, and from `PageSize` alone, in no
+  `nav`.
 - Reason: the allowed sizes are a server limit that the consumer knows and the component does not.
 - Layer: component.
 - Traces: PRD-B9.
 
 **PAGE-24** The page-size select's name MUST be text that is visible on the page.
-- Example: `limit 25, sizes [10, 25, 50]`: the element holding "rows per page" lies inside the viewport and inside
-  the pager's box, is at least as wide as its text, has neither `clip` nor `clip-path` set, and its text colour has an
+- Example: `limit 25, sizes [10, 25, 50]`, in the pager and from `PageSize` alone: the element holding "rows per page"
+  lies inside the viewport and inside the box of the element that holds the select's label (the pager's `nav`, or
+  the page's `main`), is at least as wide as its text, has neither `clip` nor `clip-path` set, and its text colour has an
   alpha above 0; that text is the select's accessible name. With `messages.sizeLabel` "Zeilen" the visible text and the
   name are both "Zeilen". A visually hidden label (clipped to 1 by 1 CSS px) or one moved off-screen fails.
 - Reason: a sighted user must see what the bare number means (WCAG 3.3.2, 2.5.3); a label hidden by CSS passes in a
@@ -2574,7 +2586,7 @@ named "rows per page", with `limit` selected.
 - Traces: PRD-A1, PRD-B9.
 
 **PAGE-14** A change of the page-size select MUST emit `onsize` once with the chosen size.
-- Example: `limit 25, sizes [10, 25, 50]`, choose 50: `onsize(50)` once, and `onpage` is not called.
+- Example: `limit 25, sizes [10, 25, 50]`, choose 50: `onsize(50)` once, and the pager's `onpage` is not called.
 - Reason: the consumer re-queries with the new size and decides the new offset.
 - Layer: component.
 - Traces: PRD-B9, PRD-B2.
@@ -2588,9 +2600,11 @@ new `limit` and offset.
 - Layer: real browser (Chromium, Firefox, WebKit).
 - Traces: PRD-A3, PRD-B9.
 
-**PAGE-15** Without `sizes`, or with `sizes []`, the pager MUST show no page-size select.
-- Examples (the test runs every row): no `sizes` prop; `sizes []`; `sizes null` (as left out). In each, no element
-  with role `combobox` or `listbox` is in the pager.
+**PAGE-15** Without `sizes`, or with `sizes []`, the pager MUST show no page-size select, and `PageSize` with
+`sizes []` MUST render nothing.
+- Examples (the test runs every row): the pager with no `sizes` prop, `sizes []` or `sizes null` (as left out): no
+  element with role `combobox` or `listbox` is in the pager; `PageSize` with `limit 10` and `sizes []` or `sizes null`:
+  no element at all, and no console line.
 - Reason: a fixed page size needs no control.
 - Layer: component.
 - Traces: PRD-B9.
@@ -2639,13 +2653,15 @@ cannot be shown.") instead of its controls.
   | `sizeOption` (a function of the size) | "1,000" for 1000 | PAGE-07, I18N-01 |
   | `info` (a function of `{ first, last, total }`) | "Showing 1 to 10 of 57 rows" | PAGE-37, I18N-01 |
   | `infoFiltered` (a function of the unfiltered total) | "(filtered from 1,000 total rows)" for 1000 | PAGE-38, I18N-01 |
-  | `invalidInput` | "Page navigation cannot be shown." | PAGE-16, for each code |
+  | `invalidInput` | "Page navigation cannot be shown."; `PageSize`'s: "Rows per page cannot be shown." | PAGE-16, PAGE-43, for each code |
   | any entry given as `undefined` or `null`, or not of its type (the number 5 for a word; a text for `pageLabel`), or an empty or blank text | that entry's English default | the statement that shows the entry |
 
   The last row is run apart from the full object: one entry of each kind given alone (`undefined`, `null`, a number
   for a word, a text for a function, an empty and a blank text) shows that entry's English default.
   The gap mark "…" is a symbol hidden from assistive technology (PAGE-11), not a word. The keys are the pager's own:
   `invalidInput` is also a key of the table's `messages` (RND-05), and each component reads only its own prop.
+  `PageSize`'s `messages` holds `sizeLabel`, `sizeOption` and `invalidInput` only, so the pager's full object passed
+  to it shows its label and options (and its alert text).
 - Reason: consumers translate and reword without forking the component.
 - Layer: component.
 - Traces: PRD-I1, PRD-B26.
@@ -2790,7 +2806,7 @@ and only the current page's button with a visible border.
   on a touch screen a tap would leave it on the tapped button.
 - Reason: PRD-T17's pager line, after DataTables' paging buttons (FETCHED 2026-12-05, DataTables 3.1.5: a transparent
   border, `min-width: 1.5em`, padding `0.5em 1em`, a visible border and a light surface on the current page only).
-  #457 moves the page-size `select` to a part of its own (PRD-B9); until then it leads this line.
+  With `sizes` given, the pager's own select leads this line; the docs place `PageSize` above the table instead (PRD-B9).
 - Layer: real browser (Chromium, Firefox, WebKit).
 - Traces: PRD-T17, PRD-T11.
 
@@ -2864,10 +2880,10 @@ document order.
 - Layer: component.
 - Traces: PRD-B26, PRD-A3.
 
-**PAGE-41** For invalid input the pager MUST write one `console.error` line naming the fault, once for each change of
-the fault, in the browser only (as RND-17, for the pager).
-- Examples (the test runs every row with a spy on `console.error`; "development" and "production" as in RND-17; the
-  codes and texts are those of PAGE-16's table):
+**PAGE-41** For invalid input the pager and `PageSize` MUST write one `console.error` line naming the fault, once for
+each change of the fault, in the browser only (as RND-17, for the pager).
+- Examples (the test runs every row with a spy on `console.error`, for the pager and, with PAGE-43's codes and order,
+  for `PageSize`; "development" and "production" as in RND-17; the codes and texts are those of PAGE-16's table):
 
   | Case | `console.error` calls |
   |---|---|
@@ -2879,13 +2895,35 @@ the fault, in the browser only (as RND-17, for the pager).
   | a fault, then valid input, then the same fault | two |
   | two mounted pagers with a fault each | one each |
   | several faults at once (each pair of codes adjacent in PAGE-16's table) | one, naming the first row that applies |
-  | the pager rendered on the server | none |
+  | the pager, or `PageSize`, rendered on the server | none |
 
   The line is for the developer, not a word the pager shows: English only, no entry of `messages`, and it holds no
   value from the input.
 - Reason: the alert tells the user only that page navigation is missing; the developer needs the cause, and the code
   is what they search for (RND-17).
 - Layer: component; the server row is a component test in a Node environment.
+- Traces: PRD-B9, PRD-S4.
+
+**PAGE-43** For invalid input `PageSize` MUST render one alert holding the fixed text `invalidInput` ("Rows per page
+cannot be shown.") instead of its select.
+- Examples (the test runs every row: one element with `role="alert"` holding that text, no `select`, and PAGE-41's
+  console line naming the code; `limit 10, sizes [10, 25, 50]` and an `onsize` unless the row says otherwise):
+
+  | Code (PAGE-16's text) | Input |
+  |---|---|
+  | `limitInvalid` | `limit` 0, -10, 2.5, NaN, Infinity or 2^53; `limit 0` with `sizes []` |
+  | `sizesInvalid` | `sizes` a text, a number, `[0, 10]`, `[2.5, 10]` or `[10, 10]` |
+  | `limitNotInSizes` | `limit 30` |
+  | `sizeHandlerMissing` | no `onsize` |
+
+  The codes are checked in this order; with several faults at once (each pair adjacent above: `limit 0` with
+  `sizes [10, 10]`; `sizes [10, 10]` with `limit 30`; `limit 30` with no `onsize`) the console line names the first.
+  A valid `limit` passed after a fault shows the select again and no alert. `sizes []` with a valid `limit` and no
+  `onsize` is no fault (PAGE-15). The pager does not render its own select through a faulty `PageSize`: it checks the
+  same props first (PAGE-16), so an invalid `limit` given to both shows two alerts, one for each component.
+- Reason: as PAGE-16; the own default names what is missing, as the pager's own select may work beside it (a `limit`
+  outside the sizes the select offers).
+- Layer: component.
 - Traces: PRD-B9, PRD-S4.
 
 ## 9. Ids across instances and server rendering (ID)
@@ -6285,6 +6323,7 @@ default, `true`.
 | PAGE-39 | PRD-B26, PRD-A4 |
 | PAGE-40 | PRD-B26, PRD-A3 |
 | PAGE-41 | PRD-B9, PRD-S4 |
+| PAGE-43 | PRD-B9, PRD-S4 |
 | ID-01 | PRD-B18 |
 | ID-02 | PRD-B18 |
 | ID-03 | PRD-B18, PRD-K4 |

@@ -501,6 +501,35 @@ export interface PaginationMessages {
   readonly invalidInput: string;
 }
 
+/**
+ * Every fixed word of `PageSize`. The label and option keys are the pager's, so one object passed to both components
+ * shows the same label and options in both; `invalidInput` has its own default here, which names the select, not the
+ * page navigation.
+ */
+export interface PageSizeMessages {
+  /** The label of the page-size select. */
+  readonly sizeLabel: string;
+  /** The text of a page-size option, called with the size. */
+  readonly sizeOption: (size: number) => string;
+  /** The one text of the alert for invalid input (props the select cannot show). */
+  readonly invalidInput: string;
+}
+
+/** The props of `PageSize`, the pager's page-size select on its own. */
+export interface PageSizeProps {
+  /** The page size; one of `sizes`. */
+  limit: number;
+  /** The page sizes offered; empty: no select. */
+  sizes: readonly number[];
+  /** Called with the size chosen. */
+  onsize: (size: number) => void;
+  /**
+   * Replaces any of the English defaults; an entry that is undefined, null, not of its default's type or a blank text
+   * keeps the default.
+   */
+  messages?: Partial<PageSizeMessages>;
+}
+
 /** The props of `Pagination`. */
 export interface PaginationProps {
   /** Where the shown page starts, a row index. */
