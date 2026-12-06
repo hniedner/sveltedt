@@ -257,7 +257,7 @@ describe("COL-25", () => {
   });
 });
 
-// Name and Code with text filters, and the three filter callbacks
+// Name and Code with text filters, and onfilters
 const filtered = (): Props => ({
   columns: columns.map((entry) =>
     entry.id === "date" ? entry : { ...entry, filter: { kind: "text" } },

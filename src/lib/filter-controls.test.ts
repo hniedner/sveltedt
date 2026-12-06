@@ -569,7 +569,8 @@ describe("FILT-25", () => {
       filters: { name: beta, status: active },
     });
     await fireEvent.click(screen.getByRole("button", { name: CLEAR_ALL }));
-    expect(onfilters.mock.calls).toEqual([[{}]]);
+    // Strict: an entry `undefined` is not "no entry" (FILT-70)
+    expect(onfilters.mock.calls).toStrictEqual([[{}]]);
     expect(onsort).not.toHaveBeenCalled();
   });
 });
@@ -589,7 +590,8 @@ describe("FILT-09", () => {
       await fireEvent.click(
         screen.getByRole("button", { name: `Clear filter ${badge}` }),
       );
-      expect(onfilters.mock.calls).toEqual([[next]]);
+      // Strict: an entry `undefined` is not "no entry" (FILT-70)
+      expect(onfilters.mock.calls).toStrictEqual([[next]]);
       expect(onsort).not.toHaveBeenCalled();
     },
   );
@@ -612,19 +614,6 @@ describe("FILT-70", () => {
     expect(filters).toEqual(before);
     return record;
   }
-  it("gives a badge press the other entries as given and no key for the pressed column", async () => {
-    const record = await press("Clear filter Name: contains “beta”", {
-      name: beta,
-      status: active,
-    });
-    expect(record).toEqual({ status: active });
-    expect(record.status).toBe(active);
-    expect(Object.hasOwn(record, "name")).toBe(false);
-  });
-  it("gives Clear column filters {}", async () => {
-    const record = await press(CLEAR_ALL, { name: beta, status: active });
-    expect(record).toEqual({});
-  });
   // A column id every object inherits stays an own key of the record, kept and removed (FILT-31)
   it.each(["__proto__", "constructor", "toString", "valueOf"])(
     "keeps the column id %s an own key on a press of another badge, and drops it on its own",

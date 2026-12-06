@@ -291,7 +291,7 @@ export interface DataTableProps<Row> {
    * blank text, an empty selection, a pressed badge); `{}` on a press of "Clear column filters". Required while any
    * column has a filter. The record is built on the `filters` given at the change: set `filters` to it at once, before
    * any saving that takes time, or a second change made before `filters` answers builds on the record without the
-   * first.
+   * first (the presses in one categorical filter's open dialog excepted: each builds on the one before).
    */
   onfilters?: (next: Readonly<Record<string, DataTableFilterState>>) => void;
   /**

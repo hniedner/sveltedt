@@ -428,8 +428,8 @@ describe("FILT-70, the record of a dialog's change in the simulated DOM", () => 
     expect(next).toEqual({ status: active, name: { kind: "text", text: "g" } });
     expect(next.status).toBe(active);
   });
-  it("gives an emptied text no key", async () => {
-    const next = await record({ name: beta, status: active }, 0, type(""));
+  it.each(["", "  "])("gives an emptied text %j no key", async (emptied) => {
+    const next = await record({ name: beta, status: active }, 0, type(emptied));
     expect(next).toEqual({ status: active });
     expect(Object.hasOwn(next, "name")).toBe(false);
   });
