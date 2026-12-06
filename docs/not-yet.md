@@ -40,7 +40,8 @@ Planned, in this order:
   PRD-W3): SvelteDT renders every row it is given, with no virtualisation, but its speed with 1,000 rows and its bundle
   size are not yet held to a budget.
 - **Recorded exchanges with four DataTables backends, and the migration guide from DataTables** (PRD-W11, PRD-D8;
-  [#248] to [#250], [#252]): the connection helper's tests use answers written by hand.
+  [#248] to [#250], [#252]): the connection helper's tests use the answers of one backend, datatables-backend, not
+  recordings of four.
 
 Not yet scheduled:
 
