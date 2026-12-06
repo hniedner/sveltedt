@@ -83,11 +83,12 @@ export interface State extends Record<MemberKey, App> {
   listener: string;
   /** `GET /`, `GET /` again, `GET /no-such-page` and `GET /csp-listener.js` on the production server. */
   http: { home: Page; again: Page; missing: Page; listener: Page };
-  /** `real`: the consumer; `planted`: the same copy with a page that passes `rows={42}` (CON-09's second row). */
+  /** `real`: the consumer; `planted`: the same copy with a page that passes `rows={42}` and, in the Tailwind 4 app, a
+   * query module whose call of createLocalQuery passes `rows: 42` (CON-09's second row). */
   types: { real: TypeReport; planted: TypeReport };
   /** `real`: the consumer with the real tarball; `planted`: with a tarball whose peer range is `^6.0.0` (CON-11's second row). */
   peers: { real: PeerReport; planted: PeerReport };
-  /** CON-16: the packed manifest's peer range for svelte, and the Svelte version the copy installed. */
+  /** CON-16: the packed manifest's peer range for svelte, and the Svelte version the Tailwind 4 app installed. */
   floor: { peer: string; installed: string };
   /** CON-14: the production client build's .js files by path, and what faults.ts gives for each fault code. */
   client: { files: Map<string, string> } & FaultTexts;
@@ -106,7 +107,8 @@ export interface App {
   listener: string;
   http: State["http"];
   types: State["types"];
-  peers: State["peers"];
+  /** CON-16: the Svelte version its folder installed ("" when it holds none). */
+  svelte: string;
   /** The .css files of its production client build by path. */
   css: Map<string, string>;
 }
@@ -127,7 +129,6 @@ export interface Member {
     policy: string;
     listener: string;
     types: string;
-    peers: string;
     css: string;
   };
 }
@@ -142,7 +143,6 @@ const MEMBER_BY_KEY: Record<MemberKey, Omit<Member, "key">> = {
       policy: "CON-23",
       listener: "CON-24",
       types: "CON-25",
-      peers: "CON-26",
       css: "CON-27",
     },
   },
@@ -155,7 +155,6 @@ const MEMBER_BY_KEY: Record<MemberKey, Omit<Member, "key">> = {
       policy: "CON-34",
       listener: "CON-35",
       types: "CON-36",
-      peers: "CON-37",
       css: "CON-38",
     },
   },
@@ -396,7 +395,7 @@ function listenerFirst(
   return found.map((message) => ({ id, message }));
 }
 
-/** CON-11, CON-26 or CON-37: no issue of `pnpm peers check` names the package; an issue naming only others is not the statement's. */
+/** CON-11: no issue of `pnpm peers check` names the package; an issue naming only others is not the statement's. */
 function peers(p: State["peers"], id: string): Finding[] {
   const { status, text } = p.real;
   if (status === 0 || !text.includes(NAME)) return [];
@@ -409,16 +408,27 @@ function peers(p: State["peers"], id: string): Finding[] {
   ];
 }
 
-/** CON-16: the consumer runs the lowest Svelte the peer range accepts, so CI runs the floor the package declares. */
+/** CON-16: each app runs the lowest Svelte the peer range accepts, so CI runs the floor the package declares. Each
+ * app pins its own Svelte, moved by hand when the floor rises, so each is read. */
 function floor(s: State): Finding[] {
   const { peer, installed } = s.floor;
   const lowest = /^\^(\d+\.\d+\.\d+)$/.exec(peer)?.[1];
-  const message = !lowest
-    ? `the peer range for svelte is ${peer}, not a caret range of one version`
-    : installed !== lowest
-      ? `the consumer installs svelte ${installed}, not the peer range's lowest version ${lowest} (${peer})`
-      : undefined;
-  return message ? [{ id: "CON-16", message }] : [];
+  if (!lowest)
+    return [
+      {
+        id: "CON-16",
+        message: `the peer range for svelte is ${peer}, not a caret range of one version`,
+      },
+    ];
+  return [
+    ["the consumer", installed],
+    ...MEMBERS.map((m) => [`the ${m.label} app`, s[m.key].svelte]),
+  ]
+    .filter(([, version]) => version !== lowest)
+    .map(([app, version]) => ({
+      id: "CON-16",
+      message: `${app} installs ${version ? `svelte ${version}` : "no svelte"}, not the peer range's lowest version ${lowest} (${peer})`,
+    }));
 }
 
 /** CON-16's two values: the packed manifest's peer range for svelte ("none" when it has none) and the Svelte the copy
@@ -610,7 +620,6 @@ function memberFindings(s: State, m: Member): Finding[] {
     ...policy(app.http, m.ids.policy),
     ...listenerFirst(app.http, app.listener, m.ids.listener),
     ...types(app.types, m.ids.types),
-    ...peers(app.peers, m.ids.peers),
     ...noTailwind(s, m),
   ];
 }
@@ -645,6 +654,11 @@ export function analyse(s: State): Finding[] {
     ),
   ];
 }
+
+// CON-09's planted files, as svelte-check names them: the list page, and the Tailwind 4 app's query module, the one
+// consumer file that imports ./query
+const LIST_PAGE = "src/routes/+page.svelte";
+const QUERY_MODULE = "src/lib/query-types.ts";
 
 export const CANARIES: Canary[] = [
   ...(["dependencies", "devDependencies", "peerDependencies"] as const).map(
@@ -766,12 +780,32 @@ export const CANARIES: Canary[] = [
     }),
     found: true,
   },
-  {
+  // One row per planted file, each given only that file's errors of the planted run, so each plant must be seen
+  ...(
+    [
+      ["a page that passes rows={42} to DataTable gives an error", LIST_PAGE],
+      [
+        "a query module whose call of createLocalQuery passes rows: 42 gives an error",
+        QUERY_MODULE,
+      ],
+    ] as const
+  ).map(([row, file]): Canary => ({
     id: "CON-09",
-    row: "a page that passes rows={42} to DataTable gives an error",
-    plant: (s) => ({ ...s, types: { ...s.types, real: s.types.planted } }),
+    row,
+    plant: (s) => ({
+      ...s,
+      types: {
+        ...s.types,
+        real: {
+          ...s.types.planted,
+          errors: s.types.planted.errors.filter((e) =>
+            e.startsWith(`${file} `),
+          ),
+        },
+      },
+    }),
     found: true,
-  },
+  })),
   {
     id: "CON-11",
     row: "a tarball whose peer range for svelte is above the installed version",
@@ -790,6 +824,13 @@ export const CANARIES: Canary[] = [
     plant: (s) => ({ ...s, floor: { ...s.floor, installed: "5.99.0" } }),
     found: true,
   },
+  // A member's pin left below the floor when the floor and the other apps' pins were raised
+  ...MEMBERS.map((m): Canary => ({
+    id: "CON-16",
+    row: `the ${m.label} app installing a Svelte below the peer range's lowest version`,
+    plant: (s) => ({ ...s, [m.key]: { ...s[m.key], svelte: "5.0.0" } }),
+    found: true,
+  })),
   {
     id: "CON-01",
     row: "a copy's lockfile without the tarball as the source",
@@ -999,13 +1040,6 @@ function memberCanaries(m: Member): Canary[] {
       }),
     ),
     row(
-      m.ids.peers,
-      `a tarball whose peer range is above the ${m.label} app's Svelte`,
-      (p) => ({
-        peers: { ...p.peers, real: p.peers.planted },
-      }),
-    ),
-    row(
       m.ids.css,
       `Tailwind's theme layer in a file of the ${m.label} client CSS`,
       (p) => ({
@@ -1179,8 +1213,6 @@ function memberUnread(s: State, m: Member): string | undefined {
     return `${app}'s /no-such-page answered ${p.http.missing.status}`;
   if (!p.types.real.files || !p.types.planted.files)
     return `the type check read no file of ${app}`;
-  if (!plantedSeen(p.peers))
-    return `pnpm peers check did not report the planted peer range in ${app}`;
   if (!p.css.size) return `${app}'s client build holds no .css file`;
   return undefined;
 }
@@ -1345,20 +1377,37 @@ export function plantRows(source: string): string | undefined {
     : undefined;
 }
 
-/** CON-09's or CON-25's two type reports for an app folder: its own, then with rows={42} planted in its list page. */
-function typeReports(app: string, id: string): State["types"] | Result {
+/** CON-09's canary: the query module with a number where createLocalQuery's rows go, or undefined if it has no
+ * `rows: orders`. */
+export function plantQuery(source: string): string | undefined {
+  return source.includes("rows: orders")
+    ? source.replace("rows: orders", "rows: 42")
+    : undefined;
+}
+
+/** A file of an app's folder and how its canary plants it, or undefined when it holds nothing to plant. */
+type Plant = [file: string, plant: (source: string) => string | undefined];
+
+/** CON-09's, CON-25's or CON-36's two type reports for an app folder: its own, then with each of its `plants` planted
+ * (rows={42} in its list page; in the Tailwind 4 app, rows: 42 in its query module too). */
+function typeReports(
+  app: string,
+  id: string,
+  plants: Plant[],
+): State["types"] | Result {
   const real = typeCheck(app);
-  const page = join(app, "src", "routes", "+page.svelte");
-  const source = readFileSync(page, "utf8");
-  const plantedPage = plantRows(source);
-  if (plantedPage === undefined)
-    return result(
-      CANNOT,
-      `${id}'s canary found no rows={visible} in the list page`,
-    );
-  writeFileSync(page, plantedPage);
+  const files = [];
+  for (const [file, plant] of plants) {
+    const path = join(app, file);
+    const source = readFileSync(path, "utf8");
+    const planted = plant(source);
+    if (planted === undefined)
+      return result(CANNOT, `${id}'s canary found nothing to plant in ${file}`);
+    files.push({ path, source, planted });
+  }
+  for (const f of files) writeFileSync(f.path, f.planted);
   const planted = typeCheck(app);
-  writeFileSync(page, source);
+  for (const f of files) writeFileSync(f.path, f.source);
   if (!real || !planted)
     return result(
       CANNOT,
@@ -1367,41 +1416,26 @@ function typeReports(app: string, id: string): State["types"] | Result {
   return { real, planted };
 }
 
-/** The workspace projects of the consumer copy, by the `name` of their manifests: CON-11's and CON-26's. */
-export const PROJECTS = {
-  tailwind: "sveltedt-consumer",
-  plain: "sveltedt-consumer-plain",
-  bootstrap: "sveltedt-consumer-bootstrap",
-} as const;
+/** The Tailwind 4 app's project in the copy's workspace, by the `name` of its manifest: CON-11's. */
+export const PROJECT = "sveltedt-consumer";
 
-/** The peer report of one project of the workspace at `copy`, the check run for it alone, or undefined without one. */
-export const peerReport = (
-  copy: string,
-  project: string,
-): PeerReport | undefined =>
+/** The peer report of the Tailwind 4 app at `copy`, the check run for it alone, or undefined without one. */
+export const peerReport = (copy: string): PeerReport | undefined =>
   parsePeerReport(
-    run(binaryOf("pnpm"), ["--filter", project, "peers", "check"], copy),
+    run(binaryOf("pnpm"), ["--filter", PROJECT, "peers", "check"], copy),
   );
 
-/**
- * CON-11's, CON-26's or CON-37's two peer reports for one project of the copy's workspace: with the real tarball, then with `tgz`
- * (a raised peer range) added in its folder `app`.
- */
-function peerReports(
-  copy: string,
-  project: string,
-  app: string,
-  tgz: string,
-): State["peers"] | Result {
+/** CON-11's two peer reports for the Tailwind 4 app: with the real tarball, then with `tgz` (a raised peer range) added. */
+function peerReports(copy: string, tgz: string): State["peers"] | Result {
   const pnpm = binaryOf("pnpm");
-  const peersCheck = () => peerReport(copy, project);
+  const peersCheck = () => peerReport(copy);
   const real = peersCheck();
-  const added = run(pnpm, addTarball(tgz, app === copy), app);
+  const added = run(pnpm, addTarball(tgz, true), copy);
   const planted = added.status === 0 ? peersCheck() : undefined;
   if (!real || !planted)
     return result(
       CANNOT,
-      `pnpm peers check gave no report for ${project} in the consumer copy`,
+      `pnpm peers check gave no report for ${PROJECT} in the consumer copy`,
       lines(added),
     );
   return { real, planted };
@@ -1410,7 +1444,7 @@ function peerReports(
 // CON-11's planted peer range for svelte, above any Svelte 5 the consumer installs
 const RAISED = "^6.0.0";
 
-/** The tarball with its peer range for svelte raised to ^6.0.0 (CON-11's, CON-26's and CON-37's planted row). */
+/** The tarball with its peer range for svelte raised to ^6.0.0 (CON-11's planted row). */
 function raisedPeer(
   made: Prepared["made"],
   manifest: { peerDependencies?: Record<string, string> },
@@ -1456,11 +1490,14 @@ export async function check(root: string): Promise<Result> {
     const manifestsBefore = byMember((m) => memberManifest(root, m));
     const { made, copy, real, reals } = prepared;
     const folder = (m: Member): string => join(copy, m.key);
-    const typed = typeReports(copy, "CON-09");
+    const typed = typeReports(copy, "CON-09", [
+      [LIST_PAGE, plantRows],
+      [QUERY_MODULE, plantQuery],
+    ]);
     if (isResult(typed)) return typed;
     const memberTypes = {} as ByMember<State["types"]>;
     for (const m of MEMBERS) {
-      const t = typeReports(folder(m), m.ids.types);
+      const t = typeReports(folder(m), m.ids.types, [[LIST_PAGE, plantRows]]);
       if (isResult(t)) return t;
       memberTypes[m.key] = t;
     }
@@ -1472,7 +1509,7 @@ export async function check(root: string): Promise<Result> {
       if (typeof h === "string") return result(CANNOT, h);
       memberHttp[m.key] = h;
     }
-    // What the real tarball installed, read before CON-11 and the members' peer checks replace it with a planted one
+    // What the real tarball installed, read before CON-11's peer check replaces it with a planted one
     const installedCopy: Copy = {
       dir: realpathSync(copy),
       real,
@@ -1482,6 +1519,7 @@ export async function check(root: string): Promise<Result> {
       tarballName: made.tgz.slice(dir.length + 1),
     };
     const memberFiles = byMember((m) => readTree(reals[m.key]));
+    const memberSvelte = byMember((m) => installedVersion(folder(m), "svelte"));
     const manifest = JSON.parse(
       made.contents.get("package.json")?.toString() ?? "",
     ) as {
@@ -1490,17 +1528,8 @@ export async function check(root: string): Promise<Result> {
     const floorState = floorOf(copy, manifest);
     if (typeof floorState === "string") return result(CANNOT, floorState);
     const tgz6 = raisedPeer(made, manifest, dir);
-    const peerState = peerReports(copy, PROJECTS.tailwind, copy, tgz6);
+    const peerState = peerReports(copy, tgz6);
     if (isResult(peerState)) return peerState;
-    // In order, each after the apps before it hold the raised peer range: a member's real report then names no issue
-    // only if the filter keeps the other projects' issues out of it, so a filter that did not would be a finding of
-    // that member's peer statement, not a pass
-    const memberPeers = {} as ByMember<State["peers"]>;
-    for (const m of MEMBERS) {
-      const p = peerReports(copy, PROJECTS[m.key], folder(m), tgz6);
-      if (isResult(p)) return p;
-      memberPeers[m.key] = p;
-    }
     const apps = byMember((m): App => ({
       manifest: {
         before: manifestsBefore[m.key],
@@ -1514,7 +1543,7 @@ export async function check(root: string): Promise<Result> {
       ),
       http: memberHttp[m.key],
       types: memberTypes[m.key],
-      peers: memberPeers[m.key],
+      svelte: memberSvelte[m.key],
       css: clientFiles(join(folder(m), "build", "client"), ".css"),
     }));
     return verdict({
