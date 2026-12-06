@@ -59,8 +59,9 @@ checks read tracked files: a new file counts once it is added with `git add`.
   - **trace:** ties each spec statement (`spec/*.md`) to the tests that prove it, through a `// @spec("<id>")`
     marker leading a test; a marked test that is skipped or failing, a marker with no test under it, or an id no
     spec holds is a finding; a statement no marker names counts as tested when the `check-repo` step that proves it
-    (`PROVES` in `scripts/trace.ts`) passed earlier in the same run, and is otherwise listed as not yet tested
-    (gates.md G6).
+    (`PROVES` in `scripts/trace.ts`) passed earlier in the same run, and is otherwise listed as not yet tested; a
+    statement whose layer is review is listed as held by review, and a marker that names it is a finding (gates.md
+    G6).
   - **diff-coverage:** at least 95 % of the changed lines under `src/` are covered (gates.md G4).
   - **browser:** Playwright runs `site/browser/` in Chromium, Firefox and WebKit against the built site, and judges
     the specs' markers. A failed test keeps its Playwright trace in `test-results/`, beside the consumer

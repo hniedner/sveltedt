@@ -89,6 +89,18 @@ test("trace: a statement without a Layer line is a problem naming it", () => {
     /spec\/a\.md:3: TST-01: no "- Layer:" line/,
   );
 });
+test("trace: a statement is held by review only when its layer is review alone", () => {
+  for (const [layer, review] of [
+    ["- Layer: review.", true],
+    ["- Layer: review", true],
+    ["- Layer: review and a static check.", false],
+    ["- Layer: static check; review of the rest.", false],
+    ["- Layer: component.", false],
+  ] as const) {
+    const [s] = parseSpec("spec/a.md", spec({ layer })).statements;
+    assert.equal(s.review, review, layer);
+  }
+});
 
 const MARK = '// @spec("TST-01")';
 const markers = (source: string) => readMarkers("src/a.test.ts", source);
@@ -431,6 +443,37 @@ test("trace: a statement no marker names exits 0 under `not yet tested`, and not
 test("trace: a spec that no test names lists every statement", () => {
   const out = expectTrace(fixture(), 0);
   assert.match(out, /not yet tested \(2\):\n {4}TST-01\n {4}TST-02/);
+});
+const REVIEW_SPEC = SPEC_TEXT.replace(
+  "- Reason: a reader finds one.\n- Layer: unit.",
+  "- Reason: a reader finds one.\n- Layer: review.",
+);
+test("trace: a statement held by review exits 0 under `held by review`, never as tested or not yet tested", () => {
+  const out = expectTrace(
+    fixture({ "spec/a.md": REVIEW_SPEC, "src/a.test.ts": ONE() }),
+    0,
+  );
+  assert.match(out, /^ {2}held by review \(1\):\n {4}TST-02$/m);
+  assert.doesNotMatch(out, /not yet tested/);
+  assert.match(
+    out.trim().split("\n").at(-1)!,
+    /; 1 of 2 statements tested, 1 held by review$/,
+  );
+});
+test("trace: a statement held by review is listed beside the untested ones, each under its own heading", () => {
+  const out = expectTrace(fixture({ "spec/a.md": REVIEW_SPEC }), 0);
+  assert.match(out, /^ {2}not yet tested \(1\):\n {4}TST-01$/m);
+  assert.match(out, /^ {2}held by review \(1\):\n {4}TST-02$/m);
+});
+test("trace: a marker that names a statement held by review is a finding", () => {
+  const out = expectTrace(
+    fixture({ "spec/a.md": REVIEW_SPEC, "src/a.test.ts": ONE("TST-02") }),
+    1,
+  );
+  assert.match(
+    out,
+    /src\/a\.test\.ts:2: TST-02: the statement is held by review \(its layer\), so no test names it/,
+  );
 });
 
 /** A marked test written as `body` in its own file, so a `.only` in one case cannot touch another. */
