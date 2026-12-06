@@ -252,11 +252,11 @@ const ownKey: Reader = (value) =>
 const ISO_DATE =
   /^([+-]\d{6}|\d{4})(?:-(\d{2})(?:-(\d{2})(?:[T ](\d{2}):(\d{2})(?::(\d{2})(\.\d+)?)?(?:Z|[+-](\d{2}):(\d{2}))?)?)?)?$/;
 // Each captured field's lowest and highest value, the day's aside: dayExists refuses every day outside its month.
-// V8's Date.parse refuses a text outside the month, hour, minute and second ranges itself, so in Node no test sees
-// those guards break (#568 is to prove them in each engine); with a space for the T it reads an offset hour of 24 or
-// more, and 24:00 with a fraction past zero, which the tests show emptied here
+// V8's Date.parse refuses a text outside the hour, minute, second and offset-minute ranges itself, so in Node no test
+// sees those guards break (#568 is to prove them in each engine); it reads a month past 12 in the years 0001 to 0012,
+// and with a space for the T an offset hour of 24 or more and 24:00 with a fraction past zero, which the tests show
+// emptied here (MEASURED 2026-12-06, Node 26.13.1)
 const ISO_RANGES: readonly (readonly [number, number, number])[] = [
-  // Stryker disable next-line ArrayDeclaration: V8's Date.parse already refuses it; to be proven per engine by #568
   [2, 1, 12],
   // Stryker disable next-line ArrayDeclaration: V8's Date.parse already refuses it; to be proven per engine by #568
   [4, 0, 24],
@@ -634,7 +634,7 @@ function filterTest<Row>(
   if (state.kind === "text") {
     const words = parseSearch(state.text);
     if (!applies(words)) return undefined;
-    // Stryker disable next-line StringLiteral: wording, beyond the tested absence of searchable from the remedy
+    // Stryker disable next-line StringLiteral: wording; the tests fix only that no searchable is named
     const texts = searchTexts(rows, id, entry, "");
     return (index) => holds(words, [texts[index]]);
   }
@@ -642,7 +642,7 @@ function filterTest<Row>(
   const selected = state.selected.map((value) =>
     pattern(`^${escapeRegex(fold(value))}$`),
   );
-  // Stryker disable next-line StringLiteral: wording, beyond the tested absence of searchable from the remedy
+  // Stryker disable next-line StringLiteral: wording; the tests fix only that no searchable is named
   const texts = searchTexts(rows, id, entry, "");
   return (index) => selected.some((value) => value.test(texts[index]));
 }

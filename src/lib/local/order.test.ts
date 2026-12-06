@@ -354,6 +354,8 @@ describe("LOCAL-16", () => {
     // With a space for the T, V8 reads these itself (MEASURED 2026-12-06, Node 26.13.1): only the guard empties them
     "2024-01-05 10:00:00+24:00",
     "2024-01-01 24:00:00.0001Z",
+    // V8 also reads a month past 12 in the years 0001 to 0012 itself
+    "0001-13-01",
   ])("reads %s as empty", (text) => {
     // A date of the year -271821 is the earliest there is: only an empty value sorts before it
     const earliest = new Date(-8.64e15);
