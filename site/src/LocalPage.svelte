@@ -95,9 +95,7 @@
     search={source.table.search}
     onsearch={source.table.onsearch}
     filters={source.table.filters}
-    onfilter={source.table.onfilter}
-    onclearfilter={source.table.onclearfilter}
-    onclearfilters={source.table.onclearfilters}
+    onfilters={source.table.onfilters}
     onreset={source.table.onreset}
     {columnState}
     oncolumnstate={(next: DataTableColumnState) => (columnState = next)}

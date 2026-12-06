@@ -82,9 +82,7 @@
   sort={connection.table.sort}
   onsort={connection.table.onsort}
   filters={connection.table.filters}
-  onfilter={connection.table.onfilter}
-  onclearfilter={connection.table.onclearfilter}
-  onclearfilters={connection.table.onclearfilters}
+  onfilters={connection.table.onfilters}
   search={connection.table.search}
   onsearch={connection.table.onsearch}
   oncancel={connection.table.oncancel}

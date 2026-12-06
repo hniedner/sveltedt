@@ -133,9 +133,7 @@
     {regionLabel}
     {status}
     {filters}
-    onfilter={ifControls}
-    onclearfilter={ifControls}
-    onclearfilters={ifControls}
+    onfilters={ifControls}
     onreset={ifControls}
     onsort={ifControls}
     onsearch={ifControls}

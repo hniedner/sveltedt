@@ -15,7 +15,7 @@
   // `?still` is given (COL-06, COL-11, COL-12). `?words` gives the column words in German (COL-23, COL-30).
   // `?many` adds 997 synthetic columns after Date, 1000 in all (COL-30's count). `?reset` passes an `onreset`, counted
   // in `resets` (COL-20). A test replaces `columnState`, `filters`, `sort` and `status` through window.__table.set and
-  // reads every `oncolumnstate`, `onsort` and `onfilter` argument from window.__calls, with `escapes`, the Escape keys
+  // reads every `oncolumnstate`, `onsort` and `onfilters` argument from window.__calls, with `escapes`, the Escape keys
   // an application listener on `document` received, added before the table mounts (COL-28). `?form` puts the table in
   // a form with a text field "Note" and a submit button "Save", whose submits are counted in `submits` and go nowhere
   // (FILT-65). `?nostate` passes no `oncolumnstate` (COL-13). `?widths` is the page of the column widths (COL-21,
@@ -40,14 +40,14 @@
   const calls: {
     oncolumnstate: unknown[];
     onsort: unknown[];
-    onfilter: unknown[];
+    onfilters: unknown[];
     escapes: number;
     submits: number;
     resets: number;
   } = {
     oncolumnstate: [],
     onsort: [],
-    onfilter: [],
+    onfilters: [],
     escapes: 0,
     submits: 0,
     resets: 0,
@@ -145,7 +145,6 @@
     wider: "Breiter",
   };
   const getRowId = ({ row }: { row: Item }): string => row.id;
-  const nothing = (): void => undefined;
 </script>
 
 {#snippet items()}
@@ -169,11 +168,9 @@
     onsort={(next) => {
       calls.onsort.push(structuredClone(next));
     }}
-    onfilter={(change) => {
-      calls.onfilter.push(structuredClone(change));
+    onfilters={(next) => {
+      calls.onfilters.push(structuredClone(next));
     }}
-    onclearfilter={nothing}
-    onclearfilters={nothing}
     oncolumnstate={query.has("nostate")
       ? undefined
       : (next: DataTableColumnState) => {

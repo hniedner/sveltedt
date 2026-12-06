@@ -40,9 +40,7 @@ function mount(extra: Partial<DataTableProps<Item>> = {}) {
     getRowId: ({ row }: { row: Item }) => row.id,
     caption: "Orders",
     regionLabel: "Orders table",
-    onfilter: () => undefined,
-    onclearfilter: () => undefined,
-    onclearfilters: () => undefined,
+    onfilters: () => undefined,
     ...extra,
   });
 }
@@ -347,7 +345,7 @@ describe("FILT-24, a badge press in the simulated DOM", () => {
         name: { kind: "text", text: "Beta" },
         status: { kind: "categorical", selected: ["active"] },
       },
-      onclearfilter: clear,
+      onfilters: clear,
     });
     within(table.container)
       .getByRole("button", { name: "Clear filter Status: Active" })
@@ -412,11 +410,11 @@ describe("FILT-24, a badge press in the simulated DOM", () => {
     expect(region.hasAttribute("tabindex")).toBe(false);
   });
 
-  it("an onclearfilter that moves focus itself keeps its choice", () => {
+  it("an onfilters that moves focus itself on a badge press keeps its choice", () => {
     const own = document.body.appendChild(document.createElement("button"));
     const table = mount({
       filters: { name: { kind: "text", text: "Beta" } },
-      onclearfilter: () => own.focus(),
+      onfilters: () => own.focus(),
     });
     within(table.container)
       .getByRole("button", { name: "Clear filter Name: contains “Beta”" })

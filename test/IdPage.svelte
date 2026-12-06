@@ -56,9 +56,7 @@
       {search}
       maxLength={3}
       searchOnEnter
-      onfilter={ignore}
-      onclearfilter={ignore}
-      onclearfilters={ignore}
+      onfilters={ignore}
       oncolumnstate={ignore}
     />
   </div>

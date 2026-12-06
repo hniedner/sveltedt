@@ -262,9 +262,7 @@ const filtered = (): Props => ({
   columns: columns.map((entry) =>
     entry.id === "date" ? entry : { ...entry, filter: { kind: "text" } },
   ),
-  onfilter: () => {},
-  onclearfilter: () => {},
-  onclearfilters: () => {},
+  onfilters: () => {},
 });
 const texts = (name: string, code: string): Props["filters"] => ({
   name: { kind: "text", text: name },
@@ -340,9 +338,7 @@ describe("COL-38", () => {
       name: { kind: "text", text: "Beta" },
       date: { kind: "text", text: "x1" },
     },
-    onfilter: () => {},
-    onclearfilter: () => {},
-    onclearfilters: () => {},
+    onfilters: () => {},
   });
   const ORDER = ["date", "name", "code"];
 
@@ -462,21 +458,17 @@ const sortButton = (label: string): HTMLElement =>
 // @spec("COL-04")
 describe("COL-04", () => {
   it("hiding Code keeps its sort and its filter and calls nothing", async () => {
-    const onfilter = vi.fn();
-    const onclearfilter = vi.fn();
-    const onclearfilters = vi.fn();
+    const onfilters = vi.fn();
     const props: Props = {
       ...filtered(),
-      onfilter,
-      onclearfilter,
-      onclearfilters,
+      onfilters,
       sort: [{ id: "code", direction: "asc" }],
       filters: { code: { kind: "text", text: "x1" } },
     };
     const { onsort, rerender } = mount(props);
     await rerender({ ...props, columnState: { hidden: ["code"] } });
     codeHidden();
-    for (const callback of [onsort, onfilter, onclearfilter, onclearfilters])
+    for (const callback of [onsort, onfilters])
       expect(callback).not.toHaveBeenCalled();
     expect(
       screen.getByText("Sort: Code (hidden column) ascending"),
@@ -487,7 +479,7 @@ describe("COL-04", () => {
     expect(header("Code").getAttribute("aria-sort")).toBe("ascending");
     expect(screen.queryByText(/^Sort:/)).toBeNull();
     expect(badgeWords()).toEqual(["Code: contains “x1”"]);
-    for (const callback of [onsort, onfilter, onclearfilter, onclearfilters])
+    for (const callback of [onsort, onfilters])
       expect(callback).not.toHaveBeenCalled();
   });
 });

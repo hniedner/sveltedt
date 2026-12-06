@@ -1,4 +1,10 @@
-import { fireEvent, render, screen, within } from "@testing-library/svelte";
+import {
+  cleanup,
+  fireEvent,
+  render,
+  screen,
+  within,
+} from "@testing-library/svelte";
 import { describe, expect, it, vi } from "vitest";
 import CriteriaTable from "../../test/CriteriaTable.svelte";
 import DataTable from "./DataTable.svelte";
@@ -48,9 +54,7 @@ const noteColumn = column("note", "Note");
 // Every handler is passed, as the spec's examples do, and returned so a test reads its calls
 function fixture(props: Partial<DataTableProps<Item>> = {}) {
   const handlers = {
-    onfilter: vi.fn(),
-    onclearfilter: vi.fn(),
-    onclearfilters: vi.fn(),
+    onfilters: vi.fn(),
     onsort: vi.fn(),
   };
   const all: DataTableProps<Item> = {
@@ -538,9 +542,9 @@ describe("EXP-06", () => {
 
 // @spec("FILT-26")
 describe("FILT-26", () => {
-  it("emits onreset once with no argument on a press, and calls neither onsort nor onclearfilters", async () => {
+  it("emits onreset once with no argument on a press, and calls neither onsort nor onfilters", async () => {
     const onreset = vi.fn();
-    const { onsort, onclearfilters } = mount({
+    const { onsort, onfilters } = mount({
       columns: [codeColumn, nameColumn],
       sort: [{ id: "code", direction: "asc" }],
       filters: { name: { kind: "text", text: "Beta" } },
@@ -549,56 +553,105 @@ describe("FILT-26", () => {
     await fireEvent.click(screen.getByRole("button", { name: RESET }));
     expect(onreset.mock.calls).toEqual([[]]);
     expect(onsort).not.toHaveBeenCalled();
-    expect(onclearfilters).not.toHaveBeenCalled();
+    expect(onfilters).not.toHaveBeenCalled();
   });
 });
 
+// The spec's applied filters of FILT-09, FILT-25 and FILT-70: Name's text and Status's selection
+const beta = { kind: "text", text: "beta" } as const;
+const active = { kind: "categorical", selected: ["active"] } as const;
+
 // @spec("FILT-25")
 describe("FILT-25", () => {
-  it("emits onclearfilters once with no argument on a press, and calls no other handler", async () => {
-    const { onclearfilters, onclearfilter, onfilter, onsort } = mount({
+  it("emits onfilters once with {} on a press, and calls no other handler", async () => {
+    const { onfilters, onsort } = mount({
       columns: [nameColumn, statusColumn],
-      filters: {
-        name: { kind: "text", text: "Beta" },
-        status: { kind: "categorical", selected: ["active"] },
-      },
+      filters: { name: beta, status: active },
     });
     await fireEvent.click(screen.getByRole("button", { name: CLEAR_ALL }));
-    expect(onclearfilters.mock.calls).toEqual([[]]);
-    expect(onclearfilter).not.toHaveBeenCalled();
-    expect(onfilter).not.toHaveBeenCalled();
+    expect(onfilters.mock.calls).toEqual([[{}]]);
     expect(onsort).not.toHaveBeenCalled();
   });
 });
 
 // @spec("FILT-09")
 describe("FILT-09", () => {
-  it("emits onclearfilter once with the column id on a badge press, and calls no other handler", async () => {
-    const { onclearfilter, onfilter, onclearfilters, onsort } = mount({
-      filters: { name: { kind: "text", text: "Beta" } },
-    });
-    await fireEvent.click(
-      screen.getByRole("button", { name: `Clear filter ${BETA}` }),
-    );
-    expect(onclearfilter.mock.calls).toEqual([[{ id: "name" }]]);
-    expect(onfilter).not.toHaveBeenCalled();
-    expect(onclearfilters).not.toHaveBeenCalled();
-    expect(onsort).not.toHaveBeenCalled();
-  });
+  it.each([
+    ["Name: contains “beta”", { status: active }],
+    ["Status: Active", { name: beta }],
+  ])(
+    "emits onfilters once without the column of the badge %s, and calls no other handler",
+    async (badge, next) => {
+      const { onfilters, onsort } = mount({
+        columns: [nameColumn, statusColumn],
+        filters: { name: beta, status: active },
+      });
+      await fireEvent.click(
+        screen.getByRole("button", { name: `Clear filter ${badge}` }),
+      );
+      expect(onfilters.mock.calls).toEqual([[next]]);
+      expect(onsort).not.toHaveBeenCalled();
+    },
+  );
+});
 
-  it("emits the id of the badge pressed when several badges show", async () => {
-    const { onclearfilter } = mount({
-      columns: [nameColumn, statusColumn],
-      filters: {
-        name: { kind: "text", text: "Beta" },
-        status: { kind: "categorical", selected: ["active"] },
-      },
+// @spec("FILT-70")
+describe("FILT-70", () => {
+  // The record of the one call, checked against the given filters: a new object, which leaves them as they were
+  async function press(
+    name: string,
+    filters: DataTableProps<Item>["filters"],
+    columns = [nameColumn, statusColumn],
+  ) {
+    const before = structuredClone(filters);
+    const { onfilters } = mount({ columns, filters });
+    await fireEvent.click(screen.getByRole("button", { name }));
+    expect(onfilters).toHaveBeenCalledTimes(1);
+    const record = onfilters.mock.calls[0]?.[0] as Record<string, unknown>;
+    expect(record).not.toBe(filters);
+    expect(filters).toEqual(before);
+    return record;
+  }
+  it("gives a badge press the other entries as given and no key for the pressed column", async () => {
+    const record = await press("Clear filter Name: contains “beta”", {
+      name: beta,
+      status: active,
     });
-    await fireEvent.click(
-      screen.getByRole("button", { name: "Clear filter Status: Active" }),
-    );
-    expect(onclearfilter.mock.calls).toEqual([[{ id: "status" }]]);
+    expect(record).toEqual({ status: active });
+    expect(record.status).toBe(active);
+    expect(Object.hasOwn(record, "name")).toBe(false);
   });
+  it("gives Clear column filters {}", async () => {
+    const record = await press(CLEAR_ALL, { name: beta, status: active });
+    expect(record).toEqual({});
+  });
+  // A column id every object inherits stays an own key of the record, kept and removed (FILT-31)
+  it.each(["__proto__", "constructor", "toString", "valueOf"])(
+    "keeps the column id %s an own key on a press of another badge, and drops it on its own",
+    async (id) => {
+      const named: DataTableColumn<Item> = {
+        id,
+        label: "Name",
+        value: ({ row }) => row.name,
+        filter: { kind: "text" },
+      };
+      const filters = { [id]: beta, status: active };
+      const kept = await press("Clear filter Status: Active", filters, [
+        named,
+        statusColumn,
+      ]);
+      expect(Object.keys(kept)).toEqual([id]);
+      expect(Object.getOwnPropertyDescriptor(kept, id)?.value).toBe(beta);
+      cleanup();
+      const dropped = await press(
+        "Clear filter Name: contains “beta”",
+        filters,
+        [named, statusColumn],
+      );
+      expect(dropped).toEqual({ status: active });
+      expect(Object.hasOwn(dropped, id)).toBe(false);
+    },
+  );
 });
 
 // @spec("FILT-22")

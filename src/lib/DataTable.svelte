@@ -7,14 +7,19 @@ The data table. Its props are {@link DataTableProps}.
   import { columnOfCell, headerCellOf } from "./cells.js";
   import { columnOrder, movedColumnState } from "./columns.js";
   import { faultLine } from "./faults.js";
-  import { appliedFilter } from "./filters.js";
+  import { appliedFilter, applies } from "./filters.js";
+  import { nextFilters } from "./intents.js";
   import { defaultMessages, mergeMessages } from "./messages.js";
   import ColumnChooser from "./parts/ColumnChooser.svelte";
   import HeaderCell from "./parts/HeaderCell.svelte";
   import Search from "./parts/Search.svelte";
   import Toolbar from "./parts/Toolbar.svelte";
   import { nextOrder, sortState } from "./sort.js";
-  import type { DataTableColumn, DataTableProps } from "./types.js";
+  import type {
+    DataTableColumn,
+    DataTableFilterState,
+    DataTableProps,
+  } from "./types.js";
   import { validateTable } from "./validate.js";
   import { TableView } from "./view.svelte.js";
   import {
@@ -39,9 +44,7 @@ The data table. Its props are {@link DataTableProps}.
     oncancel,
     onretry,
     filters,
-    onfilter,
-    onclearfilter,
-    onclearfilters,
+    onfilters,
     onreset,
     criteria,
     onsearch,
@@ -142,9 +145,7 @@ The data table. Its props are {@link DataTableProps}.
       sort,
       onsort,
       filters,
-      onfilter,
-      onclearfilter,
-      onclearfilters,
+      onfilters,
       search,
       searchDelay,
       maxLength,
@@ -395,8 +396,8 @@ The data table. Its props are {@link DataTableProps}.
   // A pressed badge goes, so focus moves to its column's filter button, not to the page body (FILT-24), or to the region
   // for a hidden column, which has no button (FILT-50). Before the callback, so an application that moves focus itself
   // keeps its choice. A badge shows only while no fault does (FILT-08), and FILT-32 refuses a filter on a column
-  // without one and a column filter without onclearfilter, so the table, a shown column's button and the callback are
-  // there; a shown column's button that is not found would also leave focus on the region, not on the page body
+  // without one, so the table and a shown column's button are there; a shown column's button that is not found would
+  // also leave focus on the region, not on the page body
   function clearFilter(change: Readonly<{ id: string }>): void {
     const button =
       table &&
@@ -405,10 +406,24 @@ The data table. Its props are {@link DataTableProps}.
       );
     if (button) button.focus();
     else view.focusRegion();
-    // Stryker disable OptionalChaining: unreachable fallback, see above
-    onclearfilter?.(change);
-    // Stryker restore OptionalChaining
+    emitFilters(nextFilters(filters ?? {}, change.id, null));
   }
+  // Every filter change goes out whole, as the next record (FILT-70)
+  // Stryker disable OptionalChaining: unreachable fallback, a filter exists only with an onfilters (FILT-32)
+  const emitFilters = (next: Readonly<Record<string, DataTableFilterState>>) =>
+    onfilters?.(next);
+  // Stryker restore OptionalChaining
+  // A column's next state: its entry set, or no key for the column while the state applies nothing (FILT-70)
+  const applyFilter = (
+    change: Readonly<{ id: string; state: DataTableFilterState }>,
+  ): void =>
+    emitFilters(
+      nextFilters(
+        filters ?? {},
+        change.id,
+        applies(change.state) ? change.state : null,
+      ),
+    );
   // A button goes with the props: a props flush, where a pre-effect runs before the DOM update. Both are read, so
   // either going reruns it
   $effect.pre(() => {
@@ -441,7 +456,7 @@ The data table. Its props are {@link DataTableProps}.
     {words}
     {criteria}
     onclear={clearFilter}
-    onclearall={onclearfilters}
+    onclearall={() => emitFilters({})}
     {onreset}
     {hidden}
   />
@@ -540,7 +555,7 @@ The data table. Its props are {@link DataTableProps}.
                 {searchDelay}
                 {searchOnEnter}
                 {maxLength}
-                onapply={onfilter}
+                onapply={applyFilter}
               />
             {/each}
           </tr>

@@ -161,7 +161,7 @@ describe("THEME-31", () => {
     ],
     [
       "a filter fault",
-      { filters: { zzz: { kind: "text", text: "x" } }, onfilter: () => {} },
+      { filters: { zzz: { kind: "text", text: "x" } }, onfilters: () => {} },
       "SvelteDT: filterStateInvalid: An applied filter is not valid.",
     ],
     [

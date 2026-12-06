@@ -96,9 +96,7 @@
   sort={created.table.sort}
   onsort={created.table.onsort}
   filters={created.table.filters}
-  onfilter={created.table.onfilter}
-  onclearfilter={created.table.onclearfilter}
-  onclearfilters={created.table.onclearfilters}
+  onfilters={created.table.onfilters}
   search={created.table.search}
   onsearch={created.table.onsearch}
   onreset={created.table.onreset}

@@ -24,9 +24,7 @@
     filters,
     status,
     busy,
-    onfilter,
-    onclearfilter,
-    onclearfilters,
+    onfilters,
     onreset,
     oncolumnstate,
     onsearch,
@@ -62,9 +60,7 @@
   {filters}
   {status}
   {busy}
-  {onfilter}
-  {onclearfilter}
-  {onclearfilters}
+  {onfilters}
   {onreset}
   {oncolumnstate}
   {onsearch}

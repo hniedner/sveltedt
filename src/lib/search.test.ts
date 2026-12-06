@@ -474,22 +474,20 @@ const withFilter = (extra: Partial<DataTableProps<Item>> = {}) => ({
     },
   ],
   filters: { name: { kind: "text" as const, text: "Gamma" } },
-  onfilter: vi.fn(),
-  onclearfilter: vi.fn(),
-  onclearfilters: vi.fn(),
+  onfilters: vi.fn(),
   search: "beta",
   ...extra,
 });
 
 // @spec("FILT-46")
 describe("FILT-46", () => {
-  it("leaves the field's text and calls only onclearfilters", async () => {
-    const onclearfilters = vi.fn();
-    const table = mount(withFilter({ onclearfilters }));
+  it("leaves the field's text and calls only onfilters, with {}", async () => {
+    const onfilters = vi.fn();
+    const table = mount(withFilter({ onfilters }));
     await fireEvent.click(
       screen.getByRole("button", { name: "Clear column filters" }),
     );
-    expect(onclearfilters).toHaveBeenCalledTimes(1);
+    expect(onfilters.mock.calls).toEqual([[{}]]);
     expect(table.onsearch).not.toHaveBeenCalled();
     expect(table.field.value).toBe("beta");
   });
@@ -526,9 +524,7 @@ describe("FILT-45", () => {
       caption: "Orders",
       regionLabel: "Orders table",
       filters: { name: { kind: "text", text: "Beta" } },
-      onfilter: vi.fn(),
-      onclearfilter: vi.fn(),
-      onclearfilters: vi.fn(),
+      onfilters: vi.fn(),
       onsearch: vi.fn(),
       withActions: true,
       withPanels: true,
