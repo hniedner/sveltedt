@@ -360,6 +360,8 @@ const PAGES: {
   {
     address: "/local.html",
     stops: [
+      // PageSize, first on the line above the table (LPAGE-08)
+      "select rows per page",
       "input Search",
       "button Reset table",
       "button Columns",
@@ -375,7 +377,6 @@ const PAGES: {
       "button Filter Region",
       ...["North", "South", "East", "West", "(empty)"].map((n) => `input ${n}`),
       "button Amount",
-      "select rows per page",
       "button First page",
       "button Previous page",
       ...[1, 2, 3].map((n) => `button Page ${n}`),
