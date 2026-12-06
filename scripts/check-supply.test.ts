@@ -79,7 +79,7 @@ const dependabot = (
 const BASE: Files = new Map([
   [SETTINGS, CLEAN_SETTINGS],
   [DEPENDABOT, dependabot()],
-  // the consumer project: its own manifest (SUP-10: an exact pnpm 12, no script) and its own settings
+  // the consumer project: its own manifest (SUP-10: an exact pnpm 12, no install hook) and its own settings
   [CONSUMER_MANIFEST, JSON.stringify({ packageManager: "pnpm@12.19.0" })],
   [CONSUMER_SETTINGS, CLEAN_SETTINGS],
   [
@@ -124,7 +124,7 @@ const BASE: Files = new Map([
     }),
   ],
   [DRP, drWorkflow()],
-  // the package manifest, read for its script names (`pnpm gate`) and packageManager (SUP-06: a pnpm 12)
+  // the package manifest, read for its install hooks and packageManager (SUP-06: a pnpm 12)
   [
     "package.json",
     JSON.stringify({
@@ -259,9 +259,17 @@ const SUP06: [label: string, found: boolean][] = [
   ["a tracked pnpm-workspace.yaml in another folder", true],
   ["a tracked package.yaml", true],
   [
+    "a postinstall script in a tracked tools/package.json, no project of a workspace, which an install in tools/ runs",
+    true,
+  ],
+  [
     "a workspace package's manifest starting with a byte-order mark, which pnpm reads and the scan cannot",
     true,
   ],
+  ["a job env pnpm_config_dangerously_allow_all_builds", true],
+  ["a step env PNPM_CONFIG_HOME in an action", true],
+  ["pnpm/action-setup with package_json_file", true],
+  ["pnpm/action-setup with an exact version", false],
 ];
 test("SUP-06: the row table holds the statement's rows and results", () => {
   assert.deepEqual(
@@ -630,6 +638,45 @@ test("SUP-10: a package of the consumer's own workspace is read for install hook
   assert.deepEqual(where(files({ scripts: { postinstall: "x" } }), "SUP-10"), [
     "SUP-10 consumer/app/package.json",
   ]);
+});
+
+// Every kind of tracked manifest, with the id its findings carry and the files that make it that kind
+const KINDS: [file: string, id: string, extra: [string, string][]][] = [
+  ["package.json", "SUP-06", []],
+  [CONSUMER_MANIFEST, "SUP-10", []],
+  ["windows/package.json", "SUP-10", [["windows/" + SETTINGS, CLEAN_SETTINGS]]],
+  [
+    "app/package.json",
+    "SUP-06",
+    [[SETTINGS, `${CLEAN_SETTINGS}packages: [app]\n`]],
+  ],
+  [
+    "consumer/app/package.json",
+    "SUP-10",
+    [[CONSUMER_SETTINGS, `${CLEAN_SETTINGS}packages: [app]\n`]],
+  ],
+  ["tools/package.json", "SUP-06", []],
+];
+test("SUP-06 and SUP-10: in every tracked manifest, a project's or not, an install hook or an unreadable file is a finding; another script passes", () => {
+  const pm = { packageManager: "pnpm@12.19.0" };
+  for (const [file, id, extra] of KINDS) {
+    const files = (text: string) => new Map([...BASE, ...extra, [file, text]]);
+    assert.deepEqual(
+      where(files(manifest({ ...pm, scripts: { postinstall: "x" } })), id),
+      [`${id} ${file}`],
+      `${file} postinstall`,
+    );
+    assert.deepEqual(
+      where(files(manifest({ ...pm, scripts: { build: "x" } })), id),
+      [],
+      `${file} build`,
+    );
+    assert.deepEqual(
+      where(files("\uFEFF" + manifest(pm)), id),
+      [`${id} ${file}`],
+      `${file} byte-order mark`,
+    );
+  }
 });
 
 // ---- SUP-07 and SUP-09: the spec rows' labels and results (the first cell, backticks removed), then the rules the rows leave out

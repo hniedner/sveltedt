@@ -16,7 +16,9 @@
 // exceptions of decision 001 and are not judged here, `allow-dependencies-licenses` is held to exact versions against
 // every tracked pnpm lockfile, and the action's pin is SUP-01's.
 // SUP-06 and SUP-10 read the package manager's settings (`pnpm-workspace.yaml` at the root, in `consumer/` and in
-// `windows/`, could not check when missing or unreadable) and the manifests in supply-config.ts; SUP-07 and SUP-09
+// `windows/`, could not check when missing or unreadable) and the manifests in supply-config.ts; SUP-06 also reads
+// here the workflows' and actions' `env:` keys that set the package manager and pnpm/action-setup's inputs (a setting
+// made in `run:` text is not read); SUP-07 and SUP-09
 // read `.github/dependabot.yml` (could not check when missing, unreadable, or without `version: 2` and an `updates`
 // list) in supply-dependabot.ts.
 //   node scripts/check-supply.ts [--root <dir>]
@@ -32,6 +34,7 @@ import { CANNOT, FINDING, PASS } from "./pinned.ts";
 import {
   isSettingsFile,
   otherProblems,
+  manifestHooks,
   projectProblems,
   PROJECTS,
   SETTINGS,
@@ -164,6 +167,38 @@ function stepProblems(steps: unknown, where: string, files: Files): string[] {
         : null;
     return p ? [`${where}step ${i + 1}: ${p}`] : [];
   });
+}
+
+/** SUP-06: an environment name that sets the package manager over its settings file, or brings a settings file the
+ * scan does not read (pnpm loads `pnpm_config_*` and `npm_config_*` as settings and reads `config.yaml` from
+ * `PNPM_CONFIG_HOME` or `XDG_CONFIG_HOME/pnpm`). */
+const SETTING_ENV = /^(?:p?npm_config_|(?:XDG|PNPM)_CONFIG_HOME$)/i;
+const envProblems = (env: unknown): string[] =>
+  env === undefined
+    ? []
+    : !isMap(env)
+      ? ["env is not a mapping and cannot be read"]
+      : Object.keys(env)
+          .filter((k) => SETTING_ENV.test(k))
+          .map((k) => `env ${k} sets the package manager`);
+/** SUP-06: the settings by environment of `envs` and of each step, and a pnpm/action-setup that may take its pnpm
+ * from a manifest other than the package manifest. */
+function settingProblems(steps: unknown, envs: unknown[]): string[] {
+  const list = Array.isArray(steps) ? steps.filter(isMap) : [];
+  return [
+    ...[...envs, ...list.map((s) => s.env)].flatMap(envProblems),
+    ...list
+      .filter(
+        (s) =>
+          typeof s.uses === "string" &&
+          /^pnpm\/action-setup(?:@|$)/i.test(s.uses) &&
+          !(inputs(s) && !inputs(s)!.has("package_json_file")),
+      )
+      .map(
+        () =>
+          "pnpm/action-setup may read a manifest other than the package manifest",
+      ),
+  ];
 }
 
 /** A step's `with` inputs by lower-case name, as the runner reads them; null when not a mapping or two names differ
@@ -349,6 +384,7 @@ function workflow(file: string, doc: Map_, files: Files): Finding[] {
   const as = (id: string) => (message: string) => ({ id, file, message });
   const out: string[] = [];
   const sup03: string[] = [];
+  const sup06: string[] = [];
   for (const [id, job] of Object.entries(doc.jobs as Map_)) {
     const at = `job ${id}: `;
     if (!isMap(job)) {
@@ -373,6 +409,12 @@ function workflow(file: string, doc: Map_, files: Files): Finding[] {
         }
     }
     out.push(...stepProblems(job.steps, at, files));
+    sup06.push(
+      ...settingProblems(job.steps, [
+        job.env,
+        isMap(job.container) ? job.container.env : undefined,
+      ]).map((m) => at + m),
+    );
     sup03.push(
       ...permissionProblems(job.permissions, base, id).map((m) => at + m),
     );
@@ -383,6 +425,7 @@ function workflow(file: string, doc: Map_, files: Files): Finding[] {
     ),
     ...out.map(as("SUP-01")),
     ...sup03.map(as("SUP-03")),
+    ...[...envProblems(doc.env), ...sup06].map(as("SUP-06")),
   ];
 }
 
@@ -397,7 +440,14 @@ function action(file: string, runs: Map_, files: Files): Finding[] {
         : `runs.image ${JSON.stringify(image)} is not a pinned docker:// image`;
     if (p) found.push(p);
   }
-  return found.map((message) => ({ id: "SUP-01", file, message }));
+  return [
+    ...found.map((message) => ({ id: "SUP-01", file, message })),
+    ...settingProblems(runs.steps, []).map((message) => ({
+      id: "SUP-06",
+      file,
+      message,
+    })),
+  ];
 }
 
 /** True when a mapping anywhere in `x` holds a YAML merge key, which YAML 1.2 does not merge but GitHub might. */
@@ -491,6 +541,13 @@ function configFindings(
       ),
     );
   }
+  findings.push(
+    ...manifestHooks(files).map(([id, file, message]) => ({
+      id,
+      file,
+      message,
+    })),
+  );
   return read;
 }
 
@@ -569,6 +626,52 @@ const container = (image: string): Planted => ({
   [CANARY]: flow({ a: job({ container: image }) }),
 });
 const inAction = (r: object): Planted => ({ [CANARY_ACTION]: runs(r) });
+/** SUP-06's rows on the workflows: settings by environment and a pnpm/action-setup reading another manifest. */
+const SETUP = `pnpm/action-setup@${SHA}`;
+const SUP06_WORKFLOWS: [string, boolean, Planted][] = [
+  [
+    "a job env pnpm_config_dangerously_allow_all_builds",
+    true,
+    {
+      [CANARY]: flow({
+        a: job({ env: { pnpm_config_dangerously_allow_all_builds: "true" } }),
+      }),
+    },
+  ],
+  [
+    "a step env PNPM_CONFIG_HOME in an action",
+    true,
+    inAction({
+      using: "composite",
+      steps: [{ run: "true", shell: "bash", env: { PNPM_CONFIG_HOME: "ci" } }],
+    }),
+  ],
+  [
+    "pnpm/action-setup with package_json_file",
+    true,
+    {
+      [CANARY]: flow({
+        a: job({
+          steps: [
+            {
+              uses: SETUP,
+              with: { package_json_file: "consumer/plain/package.json" },
+            },
+          ],
+        }),
+      }),
+    },
+  ],
+  [
+    "pnpm/action-setup with an exact version",
+    false,
+    {
+      [CANARY]: flow({
+        a: job({ steps: [{ uses: SETUP, with: { version: "12.19.0" } }] }),
+      }),
+    },
+  ],
+];
 /** SUP-03: `permissions` in job `id` of workflow file `file`. */
 const scoped = (file: string, id: string, permissions: unknown): Planted => ({
   [WF + file]: flow({ [id]: job({ permissions }) }),
@@ -908,6 +1011,7 @@ export const ROWS: Row<Files>[] = [
   ...rows("SUP-02", SUP02),
   ...rows("SUP-03", SUP03),
   ...rows("SUP-06", SUP06),
+  ...rows("SUP-06", SUP06_WORKFLOWS),
   ...rows("SUP-07", SUP07),
   ...rows("SUP-09", SUP09),
   ...rows("SUP-10", SUP10),

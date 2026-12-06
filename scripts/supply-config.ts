@@ -7,15 +7,15 @@
 // key is a finding, so a setting pnpm adds later (or one such as `permissions`, `include`, `configDependencies` or
 // `pnpmfile`, which bring permissions, settings or hooks from elsewhere) is never an unread pass. A tracked `.npmrc`,
 // pnpmfile, other workspace file or `package.yaml`/`package.json5` manifest anywhere is a finding for the same reason.
-// The projects of a workspace (its folder and each `packages` entry, a folder holding a tracked manifest) may not have
-// install hooks of their own (`preinstall`, `postinstall`, `prepare`, ...), which pnpm runs on every install whatever
-// `allowBuilds` says, and a project manifest the scan cannot read (pnpm reads more than JSON.parse does, such as a
-// byte-order mark first) is a finding. `pmOnFail`, `minimumReleaseAge`, `minimumReleaseAgeExclude` and `overrides` are
-// allowed and not judged here: none lets a script run. The files of `consumer/` and `windows/` are SUP-10's, each
-// folder's read when its manifest or settings are tracked. Stated limits: the user's and the runner's global pnpm
-// settings are not read, nor settings by environment, nor the scripts a project runs by name, nor the `pnpm` field of a
-// manifest (pnpm 12 no longer reads it: its CHANGELOG, 12.x "Running scripts and commands"), nor a comment that is a
-// reason in form but not in content.
+// No tracked manifest, a project's of a workspace or any other, may have install hooks of its own (`preinstall`,
+// `postinstall`, `prepare`, ...), which pnpm runs on every install in its folder whatever `allowBuilds` says, and one
+// the scan cannot read (pnpm reads more than JSON.parse does, such as a byte-order mark first) is a finding.
+// `pmOnFail`, `minimumReleaseAge`, `minimumReleaseAgeExclude` and `overrides` are allowed and not judged here: none
+// lets a script run. The files of `consumer/` and `windows/` are SUP-10's, each folder's read when its manifest or
+// settings are tracked. Stated limits: the user's and the runner's global pnpm settings are not read, nor settings by
+// environment (check-supply.ts reads those in the workflows), nor the scripts a project runs by name, nor the `pnpm`
+// field of a manifest (pnpm 12 no longer reads it: its CHANGELOG, 12.x "Running scripts and commands"), nor a comment
+// that is a reason in form but not in content.
 import { isMap, isScalar, isSeq } from "yaml";
 import type { Pair, YAMLMap } from "yaml";
 
@@ -158,8 +158,8 @@ function hookProblems(m: Record<string, unknown> | null): string[] {
 
 /**
  * SUP-06 and SUP-10: the findings of the projects of the workspace in `dir` (its settings' mapping `top`, or null when
- * unreadable), as [file, message]: its manifest's packageManager when not an exact pnpm 12; every project's install
- * hooks; a `packages` entry that is not a literal folder holding a tracked manifest.
+ * unreadable), as [file, message]: its manifest's packageManager when not an exact pnpm 12; a project manifest that
+ * is missing; a `packages` entry that is not a literal folder holding a tracked manifest.
  */
 export function projectProblems(
   dir: string,
@@ -206,14 +206,28 @@ export function projectProblems(
         ]);
     }
   for (const f of projects)
-    found.push(
-      ...(files.has(f)
-        ? hookProblems(record(files.get(f)))
-        : ["the manifest is missing"]
-      ).map((msg): [string, string] => [f, msg]),
-    );
+    if (!files.has(f)) found.push([f, "the manifest is missing"]);
   return found;
 }
+
+/** SUP-06 and SUP-10: every tracked manifest's install hooks, or that it cannot be read, as [id, file, message]: an
+ * install in its folder runs its hooks, whether or not it is a project of a workspace. SUP-10 in a project of its own,
+ * SUP-06 otherwise. */
+export const manifestHooks = (
+  files: Map<string, string>,
+): [string, string, string][] =>
+  [...files]
+    .filter(([f]) => MANIFEST.test(f))
+    .flatMap(([f, text]) => {
+      const id = PROJECTS.some(([, dir]) => dir && f.startsWith(dir))
+        ? "SUP-10"
+        : "SUP-06";
+      return hookProblems(record(text)).map((msg): [string, string, string] => [
+        id,
+        f,
+        msg,
+      ]);
+    });
 
 // ---- SUP-06's and SUP-10's example rows: [label, found, files planted over a copy of the real files]
 const allowed = (entries: string, extra = ""): string =>
@@ -364,6 +378,15 @@ export const SUP06: [string, boolean, Record<string, string>][] = [
     { "tools/pnpm-workspace.yaml": "allowBuilds: {}\nstrictDepBuilds: true\n" },
   ],
   ["a tracked package.yaml", true, { "tools/package.yaml": "name: x\n" }],
+  [
+    "a postinstall script in a tracked tools/package.json, no project of a workspace, which an install in tools/ runs",
+    true,
+    {
+      "tools/package.json": JSON.stringify({
+        scripts: { postinstall: "node x.js" },
+      }),
+    },
+  ],
   [
     "a workspace package's manifest starting with a byte-order mark, which pnpm reads and the scan cannot",
     true,
