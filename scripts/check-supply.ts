@@ -16,11 +16,10 @@
 // exceptions of decision 001 and are not judged here, `allow-dependencies-licenses` is held to exact versions against
 // every tracked pnpm lockfile, and the action's pin is SUP-01's.
 // SUP-06 and SUP-10 read the package manager's settings (`pnpm-workspace.yaml` at the root, in `consumer/` and in
-// `windows/`, could not check when missing or unreadable) and the manifests in supply-config.ts; SUP-06 also reads
-// here the workflows' and actions' `env:` keys that set the package manager and pnpm/action-setup's inputs (a setting
-// made in `run:` text is not read); SUP-07 and SUP-09
-// read `.github/dependabot.yml` (could not check when missing, unreadable, or without `version: 2` and an `updates`
-// list) in supply-dependabot.ts.
+// `windows/`, could not check when missing or unreadable) and the manifests in supply-config.ts; SUP-06 also reads here
+// the workflows' and actions' `env:` keys that set the package manager and pnpm/action-setup's inputs and a job
+// container's `options` (a setting made in `run:` text is not read); SUP-07 and SUP-09 read `.github/dependabot.yml`
+// (could not check when missing, unreadable, or without `version: 2` and an `updates` list) in supply-dependabot.ts.
 //   node scripts/check-supply.ts [--root <dir>]
 // Exit codes (docs/engineering/gates.md, G1): 0 pass, 1 finding, 2 usage or crash, 3 could not check.
 import { spawnSync } from "node:child_process";
@@ -33,8 +32,8 @@ import type { Result, Row } from "./gate-step.ts";
 import { CANNOT, FINDING, PASS } from "./pinned.ts";
 import {
   isSettingsFile,
-  otherProblems,
   manifestHooks,
+  otherProblems,
   projectProblems,
   PROJECTS,
   SETTINGS,
@@ -200,6 +199,16 @@ function settingProblems(steps: unknown, envs: unknown[]): string[] {
       ),
   ];
 }
+
+/** SUP-06: a job container's `options` that are not text, or may pass a setting by environment to every step
+ * (`-e pnpm_config_x=y`, a config home, or an `--env-file` the scan does not read). */
+const containerOptions = (c: unknown): string[] =>
+  isMap(c) &&
+  "options" in c &&
+  (typeof c.options !== "string" ||
+    /p?npm_config_|(?:XDG|PNPM)_CONFIG_HOME|--env-file/i.test(c.options))
+    ? ["container options may set the package manager"]
+    : [];
 
 /** A step's `with` inputs by lower-case name, as the runner reads them; null when not a mapping or two names differ
  * only in case. */
@@ -414,6 +423,7 @@ function workflow(file: string, doc: Map_, files: Files): Finding[] {
         job.env,
         isMap(job.container) ? job.container.env : undefined,
       ]).map((m) => at + m),
+      ...containerOptions(job.container).map((m) => at + m),
     );
     sup03.push(
       ...permissionProblems(job.permissions, base, id).map((m) => at + m),
@@ -670,6 +680,137 @@ const SUP06_WORKFLOWS: [string, boolean, Planted][] = [
         a: job({ steps: [{ uses: SETUP, with: { version: "12.19.0" } }] }),
       }),
     },
+  ],
+  [
+    "a job env CI and MY_npm_config_x (no setting)",
+    false,
+    {
+      [CANARY]: flow({ a: job({ env: { CI: "true", MY_npm_config_x: "x" } }) }),
+    },
+  ],
+  [
+    "a workflow env NPM_CONFIG_LOCKFILE",
+    true,
+    {
+      [CANARY]: JSON.stringify({
+        on: ["push"],
+        permissions: {},
+        env: { NPM_CONFIG_LOCKFILE: "false" },
+        jobs: { a: job() },
+      }),
+    },
+  ],
+  [
+    "a job container env XDG_CONFIG_HOME",
+    true,
+    {
+      [CANARY]: flow({
+        a: job({
+          container: {
+            image: `node@${DIGEST}`,
+            env: { XDG_CONFIG_HOME: "/w" },
+          },
+        }),
+      }),
+    },
+  ],
+  [
+    "a job container's options passing pnpm_config_dangerously_allow_all_builds",
+    true,
+    {
+      [CANARY]: flow({
+        a: job({
+          container: {
+            image: `node@${DIGEST}`,
+            options:
+              "--user 1001 -e pnpm_config_dangerously_allow_all_builds=true",
+          },
+        }),
+      }),
+    },
+  ],
+  [
+    "a job container's options --user 1001",
+    false,
+    {
+      [CANARY]: flow({
+        a: job({
+          container: { image: `node@${DIGEST}`, options: "--user 1001" },
+        }),
+      }),
+    },
+  ],
+  [
+    "a step env that is an expression, not a mapping",
+    true,
+    {
+      [CANARY]: flow({
+        a: job({ steps: [{ run: "true", env: "${{ fromJSON(vars.E) }}" }] }),
+      }),
+    },
+  ],
+  [
+    "pnpm/action-setup with no inputs",
+    false,
+    { [CANARY]: flow({ a: job({ steps: [{ uses: SETUP }] }) }) },
+  ],
+  [
+    "pnpm/action-setup whose inputs are text",
+    true,
+    { [CANARY]: flow({ a: job({ steps: [{ uses: SETUP, with: "x" }] }) }) },
+  ],
+  [
+    "pnpm/action-setup with version and Version",
+    true,
+    {
+      [CANARY]: flow({
+        a: job({
+          steps: [
+            { uses: SETUP, with: { version: "12.19.0", Version: "9.15.9" } },
+          ],
+        }),
+      }),
+    },
+  ],
+  [
+    "Pnpm/Action-Setup with PACKAGE_JSON_FILE",
+    true,
+    {
+      [CANARY]: flow({
+        a: job({
+          steps: [
+            {
+              uses: `Pnpm/Action-Setup@${SHA}`,
+              with: { PACKAGE_JSON_FILE: "x/package.json" },
+            },
+          ],
+        }),
+      }),
+    },
+  ],
+  [
+    "pnpm/action-setup-x with package_json_file (another action)",
+    false,
+    {
+      [CANARY]: flow({
+        a: job({
+          steps: [
+            {
+              uses: `pnpm/action-setup-x@${SHA}`,
+              with: { package_json_file: "x/package.json" },
+            },
+          ],
+        }),
+      }),
+    },
+  ],
+  [
+    "pnpm/action-setup with package_json_file in an action",
+    true,
+    inAction({
+      using: "composite",
+      steps: [{ uses: SETUP, with: { package_json_file: "x/package.json" } }],
+    }),
   ],
 ];
 /** SUP-03: `permissions` in job `id` of workflow file `file`. */

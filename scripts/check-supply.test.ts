@@ -270,6 +270,21 @@ const SUP06: [label: string, found: boolean][] = [
   ["a step env PNPM_CONFIG_HOME in an action", true],
   ["pnpm/action-setup with package_json_file", true],
   ["pnpm/action-setup with an exact version", false],
+  ["a job env CI and MY_npm_config_x (no setting)", false],
+  ["a workflow env NPM_CONFIG_LOCKFILE", true],
+  ["a job container env XDG_CONFIG_HOME", true],
+  [
+    "a job container's options passing pnpm_config_dangerously_allow_all_builds",
+    true,
+  ],
+  ["a job container's options --user 1001", false],
+  ["a step env that is an expression, not a mapping", true],
+  ["pnpm/action-setup with no inputs", false],
+  ["pnpm/action-setup whose inputs are text", true],
+  ["pnpm/action-setup with version and Version", true],
+  ["Pnpm/Action-Setup with PACKAGE_JSON_FILE", true],
+  ["pnpm/action-setup-x with package_json_file (another action)", false],
+  ["pnpm/action-setup with package_json_file in an action", true],
 ];
 test("SUP-06: the row table holds the statement's rows and results", () => {
   assert.deepEqual(

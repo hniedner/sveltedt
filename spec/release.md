@@ -188,6 +188,18 @@ manifest declares for it, and `svelte` MUST be its only peer dependency.
   | a step `env` `PNPM_CONFIG_HOME` in an action | finding (it brings a settings file the scan does not read) |
   | `pnpm/action-setup` with `package_json_file` | finding (it may take another manifest's pnpm) |
   | `pnpm/action-setup` with an exact `version` | passes |
+  | a job `env` `CI` and `MY_npm_config_x` | passes (no setting) |
+  | a workflow `env` `NPM_CONFIG_LOCKFILE` | finding |
+  | a job container `env` `XDG_CONFIG_HOME` | finding |
+  | a job container's `options` passing `-e pnpm_config_dangerously_allow_all_builds=true` | finding |
+  | a job container's `options` `--user 1001` | passes |
+  | a step `env` that is an expression, not a mapping | finding (it cannot be read) |
+  | `pnpm/action-setup` with no inputs | passes |
+  | `pnpm/action-setup` whose inputs are text | finding (they cannot be read) |
+  | `pnpm/action-setup` with `version` and `Version` | finding (the runner reads input names without case) |
+  | `Pnpm/Action-Setup` with `PACKAGE_JSON_FILE` | finding |
+  | `pnpm/action-setup-x` with `package_json_file` (another action) | passes |
+  | `pnpm/action-setup` with `package_json_file` in an action | finding |
 
   The allow-list is the settings' `allowBuilds`, a block mapping (or `{}`, or missing); each allowed entry carries its
   reason in a comment holding a letter after its value on the same line, or on the line directly above it.
@@ -202,11 +214,12 @@ manifest declares for it, and `svelte` MUST be its only peer dependency.
   allow-list says; one the scan cannot read is a finding, because pnpm reads more than JSON does (a byte-order mark
   first). In the workflows and actions, an `env:` (of a workflow, a job, its container or a step) that is not a mapping
   or names a key starting with `npm_config_` or `pnpm_config_`, or `XDG_CONFIG_HOME` or `PNPM_CONFIG_HOME`, in any case,
-  is a finding (pnpm reads those as settings over the file), and so is a `pnpm/action-setup` step whose inputs are not a
-  mapping or hold `package_json_file`. A missing or unreadable settings file, or one with a YAML directive (`%YAML`,
-  `%TAG`; so is every file this part's scans read), is "could not check". Stated limits: the user's and the runner's
-  global settings, a setting made in `run:` text (an `export` or a write to `GITHUB_ENV`), a manifest's `pnpm` field
-  (pnpm 12 does not read it), and whether a reason says why.
+  is a finding (pnpm reads those as settings over the file), and so are a job container's `options` that are not text or
+  name such a key or `--env-file`, and a `pnpm/action-setup` step whose inputs are not a mapping or hold
+  `package_json_file`. A missing or unreadable settings file, or one with a YAML directive (`%YAML`, `%TAG`; so is every
+  file this part's scans read), is "could not check". Stated limits: the user's and the runner's global settings, a
+  setting made in `run:` text (an `export` or a write to `GITHUB_ENV`), a manifest's `pnpm` field (pnpm 12 does not read
+  it), and whether a reason says why.
 - Reason: an install script runs with the developer's and the runner's rights before any test or review.
 - Layer: static check.
 - Traces: PRD-S5.
@@ -587,8 +600,9 @@ a finding, and one that does not load, exports no version or has uncommitted cha
 | PRD-S7 | REL-01, REL-02, REL-03, REL-04, REL-05, REL-06, REL-07, REL-08, REL-09, REL-10 | in part: the trusted-publisher set-up, the rehearsal, the owner's preview and approval and the release record are the owner's steps; what REL-01, REL-03, REL-04 and REL-07 name as held by review |
 
 SUP-05 (every install frozen and every tool pinned, read from `run:` text, the manifest's scripts, `working-directory`,
-`shell:` and pnpm/action-setup's version) is retired (#474): its reader of shell text had false passes and false
-failures of its own and caught no real mistake in 633 runs; the review of each workflow change holds it. Its id is not
-reused; its reading of settings by environment and of pnpm/action-setup's manifest moved to SUP-06.
+`shell:` and pnpm/action-setup's version and `run_install`) is retired (#474): its reader of shell text had false passes
+and false failures of its own and caught no real mistake in 633 runs; the review of each workflow change holds it. Its
+id is not reused; its reading of settings by environment (the `env:` keys and a job container's `options`) and of
+pnpm/action-setup's `package_json_file` moved to SUP-06.
 
 PRD musts of the release path left to later parts: PRD-K3's version rules (REL-09 covers its release notes).
