@@ -31,6 +31,7 @@ test("DOC-02: the table holds the rows of the spec's table of musts in 0.1.0, in
   assert.deepEqual(IN_RELEASE, rows);
 });
 
+// @spec("DOC-02")
 test("DOC-02: the real repo has every untested must on the not-yet page or in the table", () => {
   assert.deepEqual(notYet(repoInput(ROOT)), []);
 });

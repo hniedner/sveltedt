@@ -38,14 +38,26 @@ test("DOC-01: the table lists the quick start's files in README.md, the guides' 
   ]);
 });
 
-test("DOC-01, DOC-03 and DOC-05: every block of the real README.md, guides and docs/styling.md equals its consumer file", () => {
-  const docs = Object.fromEntries(
-    [...new Set(QUICK_START.map(([doc]) => doc))].map((doc) => [
-      doc,
-      readRepo(doc),
-    ]),
+/** The findings in the real documents `table` names, each marker there read against the whole quick start. */
+const realFindings = (table: typeof QUICK_START): string[] =>
+  quickStart(
+    Object.fromEntries(
+      [...new Set(table.map(([doc]) => doc))].map((d) => [d, readRepo(d)]),
+    ),
+    readRepo,
   );
-  assert.deepEqual(quickStart(docs, readRepo), []);
+
+// @spec("DOC-01")
+test("DOC-01: every block of the real README.md, guides and docs/styling.md equals its consumer file", () => {
+  assert.deepEqual(realFindings(DOC_01), []);
+});
+// @spec("DOC-03")
+test("DOC-03: every block of the real README.md and docs/styling.md equals its consumer file, the plain layout's too", () => {
+  assert.deepEqual(realFindings(DOC_03), []);
+});
+// @spec("DOC-05")
+test("DOC-05: every block of the real docs/styling.md equals its consumer file, the Bootstrap layout's too", () => {
+  assert.deepEqual(realFindings(DOC_05), []);
 });
 
 // DOC-03: the plain app's root layout, which holds the import line for an application without Tailwind
@@ -106,6 +118,7 @@ const shownInReadme = (pairs: typeof DOC_04): void => {
     );
 };
 
+// @spec("DOC-04")
 test("DOC-04: the plain app's list page and list are the quick start's files, which the README shows", () => {
   assert.deepEqual(DOC_04, [
     [
@@ -118,6 +131,7 @@ test("DOC-04: the plain app's list page and list are the quick start's files, wh
   assert.deepEqual(sameFiles(readIfAny, DOC_04), []);
 });
 
+// @spec("DOC-06")
 test("DOC-06: the Bootstrap app's list page and list are the quick start's files, which the README shows", () => {
   assert.deepEqual(DOC_06, [
     [

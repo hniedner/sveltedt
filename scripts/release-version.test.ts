@@ -205,6 +205,7 @@ BREAKING CHANGE inside a line is no footer | feat: a; tag v0.1.0; fix: b\\n\\nno
   .split("\n")
   .map((line) => line.split("|").map((cell) => cell.trim()));
 
+// @spec("REL-02")
 for (const [name, history, published, prerelease, version] of ROWS)
   test(`REL-02: ${name}`, () => {
     const args = [
@@ -532,6 +533,7 @@ const TAG_FINDINGS: [string, string, Finding][] = [
     /not rewritten since v0\.1\.0/,
   ],
 ];
+// @spec("REL-09")
 for (const [name, history, reason] of TAG_FINDINGS)
   test(`REL-09: ${name} is a finding (exit 1), no notes and no version`, () => {
     const r = run(
@@ -916,6 +918,7 @@ const LIST_PASSES: [string, string][] = [
     "feat: a; tag v0.1.0; tag base; = docs: x",
   ],
 ];
+// @spec("REL-10")
 for (const [name, history] of LIST_PASSES)
   test(`REL-10: pull request: ${name} passes (exit 0)`, () => {
     const r = since(history);

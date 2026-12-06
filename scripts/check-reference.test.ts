@@ -65,6 +65,7 @@ function assertFinding(r: Result): void {
   );
 }
 
+// @spec("REF-01")
 test("REF-01: the repository's docs/api equals what TypeDoc writes from the packed declarations, and the pass names the files compared", () => {
   const r = check(ROOT);
   assert.equal(r.code, PASS, `${r.summary}\n${r.details.join("\n")}`);
@@ -235,6 +236,7 @@ const COMPONENTS = [
 test("REF-02: the root export names the components DataTable and Pagination", () => {
   assert.deepEqual(COMPONENTS, ["DataTable", "Pagination"]);
 });
+// @spec("REF-02")
 for (const component of COMPONENTS) {
   const link = `[${component}Props](#${component.toLowerCase()}props)`;
   test(`REF-02: every entry of ${component} in docs/api/sveltedt.md holds ${link}`, () => {
@@ -361,6 +363,7 @@ test("REF-03: the description removed of DataTableMessages.loading, of cell's ar
     assertNames(r, name);
 });
 
+// @spec("REF-03")
 test("REF-03: ten members undescribed is a finding naming all ten and the count", () => {
   const dir = copyOfRepo();
   const named: string[] = [];

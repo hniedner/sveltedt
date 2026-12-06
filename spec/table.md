@@ -1473,9 +1473,10 @@ table.
   `rowClass` or `cellClass`, optional call included (PRD-T8), or a name imported from `src/lib/classes.ts`. Every
   literal must consist of class names that are `sdt` or start with `sdt-`, and so must every string in
   `src/lib/classes.ts`, the one `.ts` file that holds class strings (a `.ts` file elsewhere holds none: review, PRD-G2
-  (e)). A class attribute in any other form is a finding; a form joins this list when a statement needs it. Once the
-  package is built (PRD-K2), the same holds for the tarball. The scan reports how many class attributes it read; with 0
-  it reports "could not check".
+  (e)). A class attribute in any other form is a finding; a form joins this list when a statement needs it. The scan
+  reports how many class attributes it read; with 0 it reports "could not check". Stated limit: no step reads the
+  classes of the packed tarball. `svelte-package` copies the scanned `.svelte` files and compiles `classes.ts` with the
+  same strings, so the scan of the source stands for it.
 
   The scan reads markup only, so the source under `src/lib` (its tests aside) handles no class from a script: ESLint
   bans any use of `classList` (with a dot, in brackets or destructured), an assignment to `className` (with a dot or
