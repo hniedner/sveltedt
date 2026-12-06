@@ -178,7 +178,7 @@ The data table. Its props are {@link DataTableProps}.
   const shownColumns = $derived(
     orderedColumns.filter((column) => !hidden.includes(column.id)),
   );
-  // The number of cells in a row, which the cells that span a row span
+  // The number of cells in a row, which the cells that span a row span (the stopped and empty rows, later a detail row)
   const span = $derived(shownColumns.length);
   // While `columnState.widths` and `oncolumnstate` are given and the input is valid, the columns are resizable
   // (COL-21): the state a resize builds on, the drawn width of each shown column, and the table as wide as their sum
@@ -396,7 +396,7 @@ The data table. Its props are {@link DataTableProps}.
   // for a hidden column, which has no button (FILT-50). Before the callback, so an application that moves focus itself
   // keeps its choice. A badge shows only while no fault does (FILT-08), and FILT-32 refuses a filter on a column
   // without one and a column filter without onclearfilter, so the table, a shown column's button and the callback are
-  // there
+  // there; a shown column's button that is not found would also leave focus on the region, not on the page body
   function clearFilter(change: Readonly<{ id: string }>): void {
     const button =
       table &&
