@@ -187,6 +187,10 @@ test("the pager, a blocked step and the current page", async ({
     // Browse mode reads on from the focused button: the next item is the next page's button, nothing between (#543)
     await nvda.next();
     check(rows, "N11", await nvda.lastSpokenPhrase());
+    // PROBE (#543, not for merge): walk the rest of the pager and on past it, every phrase in the log
+    for (let i = 0; i < 14; i++) await nvda.next();
+    await nvda.perform(NVDAKeyCodeCommands.moveToPreviousLandmark);
+    for (let i = 0; i < 6; i++) await nvda.next();
     handledAll(rows, DRIVEN.pager);
   } finally {
     await keepLog(nvda, browser, testInfo, rows);
