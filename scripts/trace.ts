@@ -430,36 +430,54 @@ function nodeRun(
   root: string,
   list: Set<string>,
   markers: Marker[],
-): Result | (ReturnType<typeof judgeResults> & { total: number }) {
+): string | (ReturnType<typeof judgeResults> & { total: number }) {
   const file = join(root, NODE_REPORT);
   if (!existsSync(file))
-    return result(
-      CANNOT,
-      `no node:test report (${NODE_REPORT}): run \`pnpm run static\` first`,
-    );
-  let report: { fingerprint: string | null; tests: (Ran & { file: string })[] };
+    return `no node:test report (${NODE_REPORT}): run \`pnpm run static\` first`;
+  let report: unknown;
   try {
-    report = JSON.parse(readFileSync(file, "utf8")) as typeof report;
+    report = JSON.parse(readFileSync(file, "utf8"));
   } catch (e) {
-    return result(CANNOT, `${NODE_REPORT}: ${(e as Error).message}`);
+    return `${NODE_REPORT}: ${(e as Error).message}`;
   }
+  if (!isNodeReport(report))
+    return `${NODE_REPORT}: not the report scripts/test-results.ts writes`;
   if (report.fingerprint === null)
-    return result(
-      CANNOT,
-      `${NODE_REPORT}: its run was outside a git work tree`,
-    );
+    return `${NODE_REPORT}: its run could not list the tracked files (git ls-files failed; outside a git work tree?)`;
   if (report.fingerprint !== fingerprint(root, list))
-    return result(
-      CANNOT,
-      `${NODE_REPORT}: the tracked files changed after the node:test run: run \`pnpm run static\` again`,
-    );
+    return `${NODE_REPORT}: the tracked files changed after the node:test run: run \`pnpm run static\` again`;
   const real = realpathSync(root);
   const ran = new Map<string, Ran[]>();
-  for (const t of report.tests) {
-    const f = relative(real, t.file);
+  // An entry with no file (an error of the run itself, which also fails static) belongs to no marker
+  for (const t of report.tests.filter((t) => t.file !== undefined)) {
+    const f = relative(real, t.file ?? "");
     ran.set(f, [...(ran.get(f) ?? []), t]);
   }
   return { ...judgeResults(markers, ran), total: report.tests.length };
+}
+
+type NodeReport = {
+  fingerprint: string | null;
+  tests: (Ran & { file?: string })[];
+};
+/** The reporter's shape, checked so a hand-edited or foreign file is could not check, never a crash. */
+function isNodeReport(r: unknown): r is NodeReport {
+  const o = r as Partial<NodeReport> | null;
+  return (
+    typeof o === "object" &&
+    o !== null &&
+    (typeof o.fingerprint === "string" || o.fingerprint === null) &&
+    Array.isArray(o.tests) &&
+    o.tests.every(
+      (t: Partial<Ran & { file: unknown }> | null) =>
+        typeof t === "object" &&
+        t !== null &&
+        (t.file === undefined || typeof t.file === "string") &&
+        (t.line === undefined || Number.isInteger(t.line)) &&
+        typeof t.name === "string" &&
+        typeof t.status === "string",
+    )
+  );
 }
 
 /**
@@ -529,12 +547,15 @@ function trace(
   }
   const scripts = markers.filter((m) => src.scripts.includes(m.file));
   if (scripts.length) {
+    // A report that cannot be read is one more item not checked; the findings already made are still reported
     const judged = nodeRun(root, list, scripts);
-    if (isResult(judged)) return judged;
-    results += judged.total;
-    findings.push(...judged.findings);
-    cannot.push(...judged.cannot);
-    ok.push(...judged.ok);
+    if (typeof judged === "string") cannot.push(judged);
+    else {
+      results += judged.total;
+      findings.push(...judged.findings);
+      cannot.push(...judged.cannot);
+      ok.push(...judged.ok);
+    }
   }
   const named = new Set(markers.map((m) => m.id));
   const untested = statements

@@ -43,7 +43,9 @@ function folder(body: string): { cwd: string; test: string; report: string } {
     report: join(cwd, "reports/static/node-test.json"),
   };
 }
-/** Runs the reporter over the planted file; childEnv() drops NODE_TEST_CONTEXT, with which the child skips its files. */
+/**
+ * Runs the reporter over the planted file; childEnv() drops NODE_TEST_CONTEXT, with which the child skips its files.
+ */
 function run(f: { cwd: string; test: string }) {
   return spawnSync(
     process.execPath,
@@ -99,6 +101,22 @@ test("inside a git work tree the report's fingerprint is the tracked files' fing
   assert.ok(Array.isArray(files));
   assert.equal(read(f.report).fingerprint, gate.fingerprint(f.cwd, files));
 });
+test("the fingerprint is the tracked files' when the run starts, before a test edits one", () => {
+  // The planted test runs in the child's cwd, the planted folder
+  const f = folder(
+    'import { appendFileSync } from "node:fs";\nimport { test } from "node:test";\ntest("edits", () => { appendFileSync("other.txt", "x"); });\n',
+  );
+  const other = join(f.cwd, "other.txt");
+  writeFileSync(other, "one");
+  execFileSync("git", ["init", "-q", f.cwd], { env: childEnv() });
+  execFileSync("git", ["-C", f.cwd, "add", "-A"], { env: childEnv() });
+  const files = trackedFiles(f.cwd);
+  assert.ok(Array.isArray(files));
+  const before = gate.fingerprint(f.cwd, files);
+  run(f);
+  assert.equal(read(f.report).fingerprint, before);
+  assert.notEqual(gate.fingerprint(f.cwd, files), before);
+});
 test("an earlier report is removed when the run starts, so a run that is killed leaves none", () => {
   // The planted test kills the runner (its parent) before the reporter can write
   const f = folder(
@@ -124,4 +142,22 @@ test("the fingerprint covers each tracked path and its bytes: the same files giv
     new Set([same, edited, gate.fingerprint(dir, ["c.txt", "b.txt"])]).size,
     3,
   );
+});
+test("the fingerprint names each path: a rename that keeps the files' order changes it", () => {
+  const dir = realpathSync(mkdtempSync(join(mine, "fp-")));
+  writeFileSync(join(dir, "a.txt"), "one");
+  writeFileSync(join(dir, "b.txt"), "two");
+  const before = gate.fingerprint(dir, ["a.txt", "b.txt"]);
+  renameSync(join(dir, "a.txt"), join(dir, "a0.txt"));
+  assert.notEqual(gate.fingerprint(dir, ["a0.txt", "b.txt"]), before);
+});
+test("the fingerprint leaves out a listed file the working tree no longer holds, so a deletion changes it", () => {
+  const dir = realpathSync(mkdtempSync(join(mine, "fp-")));
+  writeFileSync(join(dir, "a.txt"), "one");
+  writeFileSync(join(dir, "b.txt"), "two");
+  const both = gate.fingerprint(dir, ["a.txt", "b.txt"]);
+  rmSync(join(dir, "a.txt"));
+  const after = gate.fingerprint(dir, ["a.txt", "b.txt"]);
+  assert.equal(after, gate.fingerprint(dir, ["b.txt"]));
+  assert.notEqual(after, both);
 });
