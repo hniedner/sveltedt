@@ -477,7 +477,7 @@ other script of the page.
   `tsconfig.json`, which extends `$app/tsconfig`, the file SvelteKit 3 writes under `node_modules/$app/tsconfig.json`
   (MEASURED 2026-11-23, SvelteKit 3.4.0), and includes only `src`, so that the adapter's build output is not read; the
   consumer's `src/lib/query-types.ts`, which no page imports, calls `createLocalQuery` from
-  `@coding_doc/sveltedt/query` with the list page's rows and assigns its answer to a typed constant; the second and
+  `@coding_doc/sveltedt/query` with the list page's 20 orders and assigns its answer to a typed constant; the second and
   third rows are canaries planted together in one copy of the consumer project, each found by its own file's error):
 
   | Consumer | Type check |

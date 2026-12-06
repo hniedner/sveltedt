@@ -209,13 +209,21 @@ test("CON-09: each type error is a finding that names file, position and message
   assert.deepEqual(found(bad, "CON-09"), [PAGE_ERROR, QUERY_ERROR]);
 });
 test("CON-09: the canary rows need the planted error of the list page and of the query module, each its own", () => {
-  for (const errors of [[PAGE_ERROR], [QUERY_ERROR], []]) {
+  const page = `CON-09 row "a page that passes rows={42} to DataTable gives an error": not found`;
+  const query = `CON-09 row "a query module whose call of createLocalQuery passes rows: 42 gives an error": not found`;
+  const cases: [string[], string[]][] = [
+    [[PAGE_ERROR], [query]],
+    [[QUERY_ERROR], [page]],
+    [[], [page, query]],
+  ];
+  for (const [errors, missed] of cases) {
     const r = verdict({
       ...GOOD,
       types: { ...GOOD.types, planted: { files: 170, errors } },
     });
     assert.equal(r.code, CANNOT, errors.join(", "));
     assert.equal(r.summary, "a canary row did not give its stated result");
+    assert.deepEqual(r.details, missed);
   }
 });
 test("CON-09: svelte-check's machine output is read: files, errors, and none when it did not report", () => {

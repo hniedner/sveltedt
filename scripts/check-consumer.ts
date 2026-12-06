@@ -1390,18 +1390,16 @@ function typeReports(
   plants: Plant[],
 ): State["types"] | Result {
   const real = typeCheck(app);
-  const files = plants.map(([file, plant]) => {
+  const files = [];
+  for (const [file, plant] of plants) {
     const path = join(app, file);
     const source = readFileSync(path, "utf8");
-    return { file, path, source, planted: plant(source) };
-  });
-  const missing = files.find((f) => f.planted === undefined);
-  if (missing)
-    return result(
-      CANNOT,
-      `${id}'s canary found nothing to plant in ${missing.file}`,
-    );
-  for (const f of files) writeFileSync(f.path, f.planted ?? f.source);
+    const planted = plant(source);
+    if (planted === undefined)
+      return result(CANNOT, `${id}'s canary found nothing to plant in ${file}`);
+    files.push({ path, source, planted });
+  }
+  for (const f of files) writeFileSync(f.path, f.planted);
   const planted = typeCheck(app);
   for (const f of files) writeFileSync(f.path, f.source);
   if (!real || !planted)
