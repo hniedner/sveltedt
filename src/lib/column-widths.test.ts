@@ -1,5 +1,6 @@
 import { fireEvent, render, screen } from "@testing-library/svelte";
-import { describe, expect, it, vi } from "vitest";
+import { flushSync } from "svelte";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import DataTable from "./DataTable.svelte";
 import type {
   DataTableColumn,
@@ -187,6 +188,157 @@ describe("COL-22", () => {
       });
       expect(result).toBe(true);
       expect(oncolumnstate).not.toHaveBeenCalled();
+    },
+  );
+});
+
+// The drag of a separator (COL-31, COL-37), where the pointers are dispatched. The simulated DOM has no pointer capture
+// and no elementsFromPoint, so a row stubs them where a browser has them; Svelte draws a pointer event's state change
+// after the event, so a read goes through flushSync. A press at x 100 on "Name width" (200 px) and a move to x draws
+// the column 200 + (x - 100) px wide, towards the left in a right-to-left table.
+function held(label: string) {
+  const separator = screen.getByRole("separator", { name: `${label} width` });
+  const pointers = new Set<number>();
+  Object.assign(separator, {
+    setPointerCapture: (id: number) => pointers.add(id),
+    releasePointerCapture: (id: number) => pointers.delete(id),
+    hasPointerCapture: (id: number) => pointers.has(id),
+  });
+  return separator;
+}
+// The clientX is set on the event, as a high-density screen gives a fraction a MouseEventInit would cut
+function pointer(type: string, x: number, pointerId = 1) {
+  const event = new PointerEvent(type, {
+    pointerId,
+    button: 0,
+    bubbles: true,
+    cancelable: true,
+  });
+  Object.defineProperty(event, "clientX", { value: x });
+  Object.defineProperty(event, "clientY", { value: 5 });
+  return event;
+}
+const now = (separator: HTMLElement) => {
+  flushSync();
+  return separator.getAttribute("aria-valuenow");
+};
+const cellWidth = (label: string) => {
+  flushSync();
+  return document.querySelector<HTMLElement>(`th[aria-label="${label}"]`)!.style
+    .width;
+};
+// A press of Name's separator and a move to x
+function pressAndMove(x: number) {
+  const separator = held("Name");
+  separator.dispatchEvent(pointer("pointerdown", 100));
+  separator.dispatchEvent(pointer("pointermove", x));
+  return separator;
+}
+const NAMED = { name: 200, code: 120, date: 120 };
+afterEach(() => Reflect.deleteProperty(document, "elementsFromPoint"));
+
+describe("a pointer drag of a separator (COL-31, COL-37)", () => {
+  it.each<[string, number, string]>([
+    ["60 towards the end", 160, "260"],
+    ["400 towards the start, clamped at 50", -300, "50"],
+    ["1200 towards the end, clamped at 1000", 1300, "1000"],
+  ])("%s: valuenow and Name's header cell follow", (_, x, width) => {
+    mount();
+    const separator = pressAndMove(x);
+    expect(now(separator)).toBe(width);
+    expect(cellWidth("Name")).toBe(`${width}px`);
+    expect([cellWidth("Code"), cellWidth("Date")]).toEqual(["120px", "120px"]);
+  });
+
+  it("in a right-to-left table a move towards the left widens", () => {
+    const view = mount();
+    view.container.setAttribute("dir", "rtl");
+    expect(now(pressAndMove(40))).toBe("260");
+  });
+
+  it.each<[number, number]>([
+    [160.4, 260],
+    [160.6, 261],
+  ])("a release at x %s emits width %s, rounded", (x, width) => {
+    const { oncolumnstate } = mount();
+    pressAndMove(150).dispatchEvent(pointer("pointerup", x));
+    expect(oncolumnstate.mock.calls).toEqual([
+      [{ hidden: [], widths: { ...NAMED, name: width } }],
+    ]);
+  });
+
+  it("a release away from the last move emits the release's width, once, the rest of columnState as given", () => {
+    const columnState = stateOf({ name: 200, code: "wide" }, { x: 1 });
+    const { oncolumnstate } = mount({ columnState });
+    const separator = pressAndMove(150);
+    separator.dispatchEvent(pointer("pointerup", 170));
+    separator.dispatchEvent(pointer("pointerup", 190));
+    expect(oncolumnstate.mock.calls).toEqual([
+      [{ ...columnState, widths: { name: 270, code: "wide" } }],
+    ]);
+  });
+
+  it("a release back at the width the drag started at: no call", () => {
+    const { oncolumnstate } = mount();
+    const separator = pressAndMove(160);
+    expect(now(separator), "could not check: no drag").toBe("260");
+    separator.dispatchEvent(pointer("pointerup", 100));
+    expect(oncolumnstate).not.toHaveBeenCalled();
+  });
+
+  const ENDS: [string, (el: HTMLElement) => void][] = [
+    [
+      "Escape",
+      (el) =>
+        el.dispatchEvent(
+          new KeyboardEvent("keydown", { key: "Escape", bubbles: true }),
+        ),
+    ],
+    ["pointercancel", (el) => el.dispatchEvent(pointer("pointercancel", 160))],
+    [
+      "lostpointercapture",
+      (el) => el.dispatchEvent(pointer("lostpointercapture", 160)),
+    ],
+  ];
+  it.each(ENDS)(
+    "%s: no emit at the release, valuenow back to 200",
+    (_, end) => {
+      const { oncolumnstate } = mount();
+      const separator = pressAndMove(160);
+      expect(now(separator), "could not check: no drag").toBe("260");
+      end(separator);
+      expect(now(separator)).toBe("200");
+      separator.dispatchEvent(pointer("pointerup", 160));
+      expect(oncolumnstate).not.toHaveBeenCalled();
+    },
+  );
+
+  it.each<
+    [string, Partial<DataTableProps<Item>>, Partial<DataTableProps<Item>>]
+  >([
+    [
+      "Name hidden",
+      { columnState: stateOf({ ...NAMED }, { hidden: ["name"] }) },
+      { columnState: stateOf(NAMED) },
+    ],
+    [
+      "oncolumnstate removed",
+      { oncolumnstate: undefined },
+      { oncolumnstate: vi.fn() },
+    ],
+  ])(
+    "%s during the drag: no emit, and the separator back has 200",
+    async (_, gone, back) => {
+      const { oncolumnstate, rerender } = mount();
+      const separator = pressAndMove(160);
+      expect(now(separator), "could not check: no drag").toBe("260");
+      await rerender(gone);
+      separator.dispatchEvent(pointer("pointerup", 160));
+      expect(oncolumnstate).not.toHaveBeenCalled();
+      await rerender(back);
+      expect(now(screen.getByRole("separator", { name: "Name width" }))).toBe(
+        "200",
+      );
     },
   );
 });
