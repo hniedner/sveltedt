@@ -13,10 +13,11 @@ approach, Tailwind 4 included. A server that answers DataTables' server-side req
 helper, tested so far against answers written by hand. SvelteDT is an independent project, not affiliated with or
 endorsed by DataTables.
 
-![SvelteDT on the test site: a Search field and a Reset table button above a table of items with the columns Name and
-Region, each with a filter button, and Amount, sorted from the highest amount down; two rows without a region are
-highlighted and amounts of 250 or more are bold; below it a rows-per-page select, the line Showing 1 to 10 of 25 rows,
-and page buttons](docs/images/table.png)
+![SvelteDT on the test site: on the line above the table a rows-per-page select at its start, and a Search field, a
+Reset table button and a Columns button at its end; a table of items with the columns Name and Region, each with a
+filter button, and Amount, sorted from the highest amount down, each column's label after a drag grip; two rows
+without a region are highlighted and amounts of 250 or more are bold; below the table the line Showing 1 to 10 of 25
+rows and page buttons](docs/images/table.png)
 
 ## Features
 
