@@ -18,11 +18,14 @@
 - **Before its test.** A statement may land before the test that proves it; what an untested statement blocks is
   the method's rule (section 2, step 7). SUP-01 to SUP-10 are checked by the gate (steps `supply` and
   `dependencies`). REL-02 is tested by its behaviour test and REL-08 by the `package` step; REL-09 by its behaviour
-  test and the `supply` step, REL-10 by its behaviour test; the other REL statements are checked by the `supply` step (`scripts/check-release.ts`).
+  test and the `supply` step, REL-10 by its behaviour test; REL-04 is held by review; the other REL statements are
+  checked by the `supply` step (`scripts/check-release.ts`).
 - **Test layers.**
   - **static check**: a scan of the repository's files, run in the gate, behind a wrapper that must find a planted
     canary. Each scan reports how many files it read; when it reads none, or a file it needs is missing, it reports
     "could not check", which blocks like a finding (PRD rule 4.0).
+  - **review**: held by the review of each change to the files the statement names; no gate step proves it, so the
+    trace lists it as not yet tested, which blocks the close of its milestone and 1.0 (method section 2 step 7).
 - **The workflows** are the files under `.github/workflows/`; the actions of this repository are those under
   `.github/actions/`.
 - **Jobs, by workflow file and job id.** `ci.yml`: `static`, `browser`, `branded`, `webkit-macos`,
@@ -497,12 +500,16 @@ of the reviewed allow-list.
 
 ## 2. Release workflow (REL)
 
-**REL-01** The tag job MUST run only for a commit on `main` whose `gate` passed: automatically after `gate` in the
-run of a push to `main`, or when started by hand on `main` with the kind `rehearsal` or `release` chosen; it MUST
-release nothing when `main` has moved past that commit, while a release run is open, or while the draft release of
-an earlier commit exists, and an automatic run MUST release nothing while no stable version has a published release.
-A run by hand that releases nothing fails; an automatic one says why and passes, except for a summary finding
-(REL-09).
+**REL-01** `tag.yml` MUST run only when the release caller calls it, after `gate` in the run of a push to `main`, or
+when it is started by hand with the kind `rehearsal` or `release` chosen (a required choice with no default and
+neither as its first entry); its one job, the tag job, MUST run its version and tag steps only after its `decide`
+step lets them, and that step MUST always run and read the run's own event, ref, commit and kind.
+- The `decide` step's guards, held by the review of each change to it: a run by hand releases only on `main` and only
+  after `gate` passed on the commit; nothing is released when `main` has moved past that commit, while a release run
+  is open, or while the draft release of an earlier commit exists, and an automatic run releases nothing while no
+  stable version has a published release. A run by hand that releases nothing fails; an automatic one says why and
+  passes, except for a summary finding (REL-09). No workflow starts `tag.yml` by a dispatch (only the tag job and
+  the release caller hold `actions: write`, SUP-03).
 - Examples: a merge to `main` before the first release tags nothing; the owner starts the rehearsal by hand with
   the kind `rehearsal` and gets `v0.1.0-rehearsal.0`; a run started on another branch, or with no kind, fails before
   any tag; two merges a minute apart: the first run finds `main` moved and stops, the second releases both; a merge
@@ -510,7 +517,7 @@ A run by hand that releases nothing fails; an automatic one says why and passes,
 - Reason: the first release and the rehearsal are the owner's to start; the tag ruleset makes every `v*` tag
   permanent, so a tag made by mistake can never be taken back; two releases waiting at once could be approved in the
   wrong order and move `latest` back.
-- Layer: static check.
+- Layer: static check of the workflows' keys; the guards' shell is not read.
 - Traces: PRD-S7.
 
 **REL-02** The next version MUST follow from the shipped commits since the newest published stable release on the
@@ -547,31 +554,52 @@ A published stable release whose tag is not on the commit's history, or a shallo
 - Layer: behaviour test of `scripts/release-version.ts` on scratch repositories.
 - Traces: PRD-S7.
 
-**REL-03** The tag job MUST push no commit; it MUST create the tag `v<version>` at the validated commit, then a
-draft GitHub release of it with the notes of REL-09, then start the release run on that tag; it MUST start no
-release run for a tag whose release is published.
+**REL-03** The tag job's tag step MUST run with the run's own commit and repository and the version step's version,
+and stop the job when it fails; its commands MUST create the tag (`git/refs`), then the draft GitHub release
+(`gh release create`), then start the release run (`gh workflow run`), in that order.
+- Held by the review of each change to the step: it pushes no commit; it creates the tag `v<version>` at the
+  validated commit and a draft release of it with the notes of REL-09, and starts the release run on that tag; it
+  starts no release run for a tag whose release is published. The repository's rulesets refuse a push to `main` that
+  is not a merged pull request and keep a `v*` tag from being moved or deleted.
 - Example: after `v0.1.1` is tagged, the Releases page shows a draft "v0.1.1" and the Actions page a Release run on
   `v0.1.1`; `main` has no new commit.
 - Reason: PRD-S7 ("it pushes no commit to `main`"); immutable releases lock a tag only when its release is published,
   so the draft keeps a declined release from locking anything more than its tag.
-- Layer: static check.
+- Layer: static check of the step's keys and the order of its command words; the rest of its shell is not read.
 - Traces: PRD-S7.
 
-**REL-04** The release run MUST publish only from a tag `v<version>` whose commit is on `main`, and only the tarball
-its build job packed from that commit with the tag's version and checked by the package checks
-(`spec/package.md` part 1 and REL-08).
+**REL-04** `release.yml` MUST run only when started by hand, and its publish job MUST need the build job and
+download the artifact the build job uploaded.
+- Held by the review of each change to `release.yml`. The build job first checks that the run is on a tag
+  `v<version>` whose commit is on `main` (its merge-base step), and packs that commit with the tag's version, checks
+  the tarball with the package checks (`spec/package.md` part 1 and REL-08) and uploads that tarball. That the tag's
+  commit is on `main` rests on that step, the tags the tag job creates and the owner's approval in the `npm`
+  environment, which admits `v*` tags only; the tag ruleset keeps a `v*` tag from being moved or deleted, but does
+  not restrict who creates one or on which commit. A run not started by hand, or a publish job that does not wait for
+  the build job, still waits for that approval, and REL-05 holds what the publish job runs.
 - Example: a release run started on a branch, or on a tag whose commit is not on `main`, stops in the build job.
-- Reason: what is published is exactly the tagged, gated source (PRD-S7 "publishes the build of that tag").
-- Layer: static check.
+- Reason: what is published is exactly the tagged, gated source (PRD-S7 "publishes the build of that tag"); a static
+  check of these keys adds little: every run waits for the owner's approval in the `npm` environment, and a publish
+  job that does not get the build job's tarball and outputs fails.
+- Layer: review.
 - Traces: PRD-S7.
 
-**REL-05** The only command that changes the registry MUST be one `npm publish ./<tarball>` in the publish job,
-with `--tag <identifier>` for every prerelease; the publish job MUST run in the `npm` environment on a GitHub-hosted
-runner with Node 22.14.0 or later and npm 11.5.1 or later, and run no repository code.
-- Example: `0.1.0-rehearsal.0` publishes with `--tag rehearsal`; `0.1.1` without `--tag`, which sets `latest`.
+**REL-05** The publish job MUST run in the `npm` environment on a GitHub-hosted runner, with no key but its environment,
+needs, permissions, runner, steps and timeout, and no workflow-wide `env` or `defaults`, on the Node of `.node-version`
+(22.14.0 or later); it MUST run only the actions `download-artifact` (the build job's tarball) and `setup-node` (the
+build job's Node), with no other inputs and no step key but `id`, `name`, `uses` and `with`, and one publish step as
+reviewed, line for line, with no key but `id`, `name`, `env` and `run`, which stops unless npm is 11.5.1 or later and
+runs one `npm publish ./<tarball>`, with `--tag <identifier>` for every prerelease. Any other line of a workflow's or an
+action's step (its `run:` or a text input) or of the package manifest's scripts MUST NOT name, as a word in any case, a
+package manager (`pnpm`, `pn`, `pnpx`, `pnx`, `npm`, `npx`, `yarn`, `yarnpkg`, `corepack`, `bun`) together with a
+registry command (`publish`, `unpublish`, `dist-tag`, `dist-tags`, `deprecate`, `undeprecate`, `owner`, `author`,
+`access`, `team`, `org`, `star`, `unstar`, `token`, `adduser`, `add-user`, `login`, `logout`, `hook`, `trust`).
+- Examples: `0.1.0-rehearsal.0` publishes with `--tag rehearsal`; `0.1.1` without `--tag`, which sets `latest`. A
+  `pnpm publish` in a manifest script, or `npm dist-tag` in the finish job, is a finding, also in a comment.
 - Reason: npm's trusted publishing conditions (PRD-S7 step 2); a prerelease must never move `latest`; the environment
   is where the owner's approval waits.
-- Layer: static check.
+- Layer: static check; a registry command split over two lines, or made by other means than a package manager (`curl`
+  to the registry, a third-party publish action), is not read.
 - Traces: PRD-S7.
 
 **REL-06** A workflow MUST NOT reference an npm token.
@@ -580,11 +608,14 @@ runner with Node 22.14.0 or later and npm 11.5.1 or later, and run no repository
 - Layer: static check.
 - Traces: PRD-S7.
 
-**REL-07** The GitHub release MUST stay a draft until `npm publish` has succeeded; its tarball is attached while it
-is a draft, and then it is published (as the latest release for a stable version, as a prerelease otherwise).
+**REL-07** The finish job, which attaches the tarball to the draft release and then publishes it, MUST run only after
+the publish job succeeded (it needs that job, has no `if`, and nothing in the publish job continues on an error), and
+its commands MUST attach the tarball (`gh release upload`) before they publish the release (`gh release edit`).
+- Held by the review of each workflow change: every release is created as a draft (REL-03), only the finish job
+  edits one, and it publishes a stable version as the latest release and a prerelease as a prerelease.
 - Example: the owner rejects the approval: `npm` is unchanged and the release stays a draft.
 - Reason: immutable releases: once published, a release's tag and assets are locked; a draft is not.
-- Layer: static check.
+- Layer: static check of the jobs' keys and the order of the finish job's command words.
 - Traces: PRD-S7.
 
 **REL-08** The packed manifest MUST have `repository.url` exactly `git+https://github.com/hniedner/sveltedt.git`
@@ -691,6 +722,6 @@ a finding, and one that does not load, exports no version or has uncommitted cha
 |---|---|---|
 | PRD-S5 | SUP-01, SUP-02, SUP-03, SUP-04, SUP-05, SUP-06, SUP-07, SUP-08, SUP-09, SUP-10 | in part: "development dependencies locked, installs frozen" is SUP-05; the repository settings (secret scanning with push protection, Dependabot alerts and security updates, read-only default token, the required checks) are read by the owner into the release record |
 
-| PRD-S7 | REL-01, REL-02, REL-03, REL-04, REL-05, REL-06, REL-07, REL-08, REL-09, REL-10 | in part: the trusted-publisher set-up, the rehearsal, the owner's preview and approval and the release record are the owner's steps |
+| PRD-S7 | REL-01, REL-02, REL-03, REL-04, REL-05, REL-06, REL-07, REL-08, REL-09, REL-10 | in part: the trusted-publisher set-up, the rehearsal, the owner's preview and approval and the release record are the owner's steps; all of REL-04, held by review; what REL-01, REL-03 and REL-07 name as held by review |
 
 PRD musts of the release path left to later parts: PRD-K3's version rules (REL-09 covers its release notes).

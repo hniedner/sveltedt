@@ -1,7 +1,7 @@
-// Tests for check-release.ts (REL-01, REL-03 to REL-07 and REL-09's step of spec/release.md). Every violation is
-// planted in a copy of the repository's real workflow files (one change, staged in a scratch git repository) and found
-// through the script's command line, the way the gate runs it. Messages are not asserted (wording is the script's); the
-// id, the file and the exit code are.
+// Tests for check-release.ts (REL-01, REL-03, REL-05 to REL-07 and REL-09's step of spec/release.md). Every violation
+// is planted in a copy of the repository's real workflow files (one change, staged in a scratch git repository) and
+// found through the script's command line, the way the gate runs it; a rewording that keeps the checked words passes.
+// Messages are not asserted (wording is the script's); the id, the file and the exit code are.
 import assert from "node:assert/strict";
 import { execFileSync, spawnSync } from "node:child_process";
 import {
@@ -106,17 +106,11 @@ function withSummaryStep(...edits: [from: string, to: string][]): Files {
   }
   return files.set(CI, ci);
 }
+
 const FIRST_ENV = "          GH_TOKEN: ${{ github.token }}\n";
 
 /** Each violation: the statement, the file the finding names, and the one change that plants it. */
 const VIOLATIONS: [name: string, id: string, file: string, edits: Edit[]][] = [
-  // REL-01
-  [
-    "tag.yml gains a push trigger",
-    "REL-01",
-    TAG,
-    [[TAG, "on:\n  workflow_call:", "on:\n  push:\n  workflow_call:"]],
-  ],
   [
     "another job calls tag.yml",
     "REL-01",
@@ -130,44 +124,38 @@ const VIOLATIONS: [name: string, id: string, file: string, edits: Edit[]][] = [
     ],
   ],
   [
-    "the release caller loses needs gate",
-    "REL-01",
-    CI,
-    [[CI, "  release:\n    needs: [gate]\n", "  release:\n"]],
-  ],
-  [
-    "a git push in a run",
-    "REL-03",
-    TAG,
-    [
-      [
-        TAG,
-        'echo "Tagged $tag',
-        'git push origin HEAD:main\n          echo "Tagged $tag',
-      ],
-    ],
-  ],
-  [
-    "release.yml gains a push trigger",
-    "REL-04",
-    RELEASE,
-    [
-      [
-        RELEASE,
-        "on:\n  workflow_dispatch:",
-        "on:\n  push:\n  workflow_dispatch:",
-      ],
-    ],
-  ],
-  [
-    "a second npm publish in ci.yml",
+    "an npm publish in a job named publish of ci.yml (only release.yml's publish job is exempt)",
     "REL-05",
     CI,
     [
       [
         CI,
         "\n  release:",
-        "\n  extra:\n    runs-on: ubuntu-latest\n    steps:\n      - run: npm publish ./x.tgz\n\n  release:",
+        "\n  publish:\n    runs-on: ubuntu-latest\n    steps:\n      - run: npm publish ./x.tgz\n\n  release:",
+      ],
+    ],
+  ],
+  [
+    "a package-manager word with a registry word in a comment line of a run",
+    "REL-05",
+    CI,
+    [
+      [
+        CI,
+        "\n  release:",
+        "\n  extra:\n    runs-on: ubuntu-latest\n    steps:\n      - run: |\n          # npm publish ./x.tgz\n          true\n\n  release:",
+      ],
+    ],
+  ],
+  [
+    "a publish split over a \\ continuation",
+    "REL-05",
+    CI,
+    [
+      [
+        CI,
+        "\n  release:",
+        "\n  extra:\n    runs-on: ubuntu-latest\n    steps:\n      - run: |\n          npm \\\n            publish ./x.tgz\n\n  release:",
       ],
     ],
   ],
@@ -177,7 +165,6 @@ const VIOLATIONS: [name: string, id: string, file: string, edits: Edit[]][] = [
     NODE,
     [[NODE, "26.13.1", "20.11.0"]],
   ],
-  // REL-06
   [
     "NPM_TOKEN in a workflow",
     "REL-06",
@@ -185,16 +172,22 @@ const VIOLATIONS: [name: string, id: string, file: string, edits: Edit[]][] = [
     [[TAG, FIRST_ENV, `          NPM_TOKEN: x\n${FIRST_ENV}`]],
   ],
   [
-    "the draft is published outside finish",
-    "REL-07",
-    TAG,
+    "a comment of the publish step reworded (the step is compared line for line, comments included)",
+    "REL-05",
+    RELEASE,
     [
       [
-        TAG,
-        'echo "Tagged $tag',
-        'gh release edit "$tag" --draft=false\n          echo "Tagged $tag',
+        RELEASE,
+        "# Trusted publishing needs npm 11.5.1 or later",
+        "# Trusted publishing (OIDC) needs npm 11.5.1 or later",
       ],
     ],
+  ],
+  [
+    "the tarball's upload left only in a comment (a command word in a comment does not count)",
+    "REL-07",
+    RELEASE,
+    [[RELEASE, 'gh release upload "$TAG"', '# gh release upload "$TAG"']],
   ],
 ];
 
@@ -210,6 +203,27 @@ for (const [name, id, file, edits] of VIOLATIONS)
     assert.equal(r.code, 1, r.out);
     assert.match(r.out, new RegExp(`${id} ${file.replaceAll(".", "\\.")}`));
     assert.match(r.out.trim().split("\n").at(-1)!, /^FINDING check-release\b/);
+  });
+
+// ---- rewording: not a finding, as long as the checked words keep their order
+const PASSES: [name: string, edits: Edit[]][] = [
+  [
+    "the tag step's refs call reworded with its words in order",
+    [[TAG, 'gh api -X POST "repos', 'gh api --method POST "repos']],
+  ],
+  [
+    "a decide-step guard reworded",
+    [[TAG, '[ "$active" = 0 ] ||', '[ "$active" -eq 0 ] ||']],
+  ],
+  [
+    "finish's edit line reworded",
+    [[RELEASE, "--draft=false --latest", "--latest=true --draft=false"]],
+  ],
+];
+for (const [name, edits] of PASSES)
+  test(`${name} passes`, () => {
+    const r = run(fixture(planted(...edits)));
+    assert.equal(r.code, 0, r.out);
   });
 
 // ---- REL-09: the static job runs the summary check on its range
