@@ -92,6 +92,9 @@
   Amended by the owner on 2026-12-05 (his choice "Amend PRD-K2 (Recommended)"): PRD-K2's `package.json` has no
   `sideEffects` field, which keeps a bare import of the stylesheet, in place of a field that lists it; SvelteKit
   withdrew its advice to set the field on 2026-12-02 (#465).
+  Amended by the owner on 2026-12-06 ("we deal with voiceover after release 1.0.0"; "ditto NVDA"; his choice "Only
+  hand checks"): PRD-A5 runs no screen reader by hand before 1.0, VoiceOver and NVDA alike, and release criterion 5
+  asks only for the CI-driven runs; the NVDA runs in CI stay (#553).
   Order: PRD (approved) -> spec -> plan -> tests -> code. Order of work (owner): first perfect SvelteDT with its test
   site, only then move on; the first app starts on 1.0.
 - **Date:** 2026-11-17.
@@ -688,9 +691,8 @@ statement says which reader runs are not yet done. In one spike run of three job
 no retry, with Firefox (#179, decision 009) and with Chrome and Edge (#430, decision 010), each after the one fix of
 the test its spike allowed (MEASURED); whether these routes are reliable is decided by their CI job. VoiceOver with
 WebKit on a GitHub-hosted macOS runner started in one job of three (#429, decision 011, MEASURED), so it is not driven
-in CI, and the release statement names its run as not yet done. Until a VoiceOver route is driven in CI, the
-maintainer checks a short list of the tasks with VoiceOver in Safari by hand at each release preview, and the release
-statement records that hand run. A person listens to the full task script once before 1.0. Versions are recorded
+in CI, and the release statement names its run as not yet done. No screen reader is run by hand before 1.0: after
+the 1.0 release a person follows the full task script with NVDA and with VoiceOver in Safari. Versions are recorded
 per release; records live in the repo. A blocker is a task that cannot be done or an AA failure.
 
 - **Reason:** Automated accessibility checks cannot hear what is announced; CI-driven readers can, where they are
@@ -1814,8 +1816,7 @@ module runs in the browser, since Pages has no server.
    docs test; the G2 mutation run on the release commit leaves no survivor without a recorded reason.
 4. Section 4.3 holds: AX 0 serious or critical, and S1 holds on every page of the site and the consumer project, in
    Chromium, Firefox and WebKit.
-5. The CI-driven screen-reader runs of PRD-A5 are green on the release commit, and the one hand listening before 1.0
-   has no open blocker.
+5. The CI-driven screen-reader runs of PRD-A5 are green on the release commit.
 6. The test site and the clean-install consumer project run in CI in Chromium, Firefox and WebKit, green.
 7. Docs D1-D8 complete; 1.0 is published by the release workflow with provenance (S7), with no exception. So is
    every later release, except a break-glass publish, which is listed in the release record with its reason.
