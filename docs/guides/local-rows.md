@@ -161,4 +161,6 @@ for a search of 1,000 one-letter words (2 KB) and 828 ms for 4,000 (8 KB), and 1
 8,000 (16 KB), about 7 ns per row, cell and word. A server
 route that passes a client's query to `createLocalQuery` caps the length of its search and filter texts first; the
 table's own fields send at most 255 characters (`maxLength`). Reading those texts into words, and a text as a number,
-takes time linear in their length, and a sort that names a column twice is refused.
+takes time linear in their length; a sort that names a column twice, or a word or selected value too long to match
+(about 32,000 characters in V8, the engine of Node and Chrome), is refused with an `Error` that holds none of the
+text, and a column id the map lacks is named by its length alone when it has more than 64 characters.
