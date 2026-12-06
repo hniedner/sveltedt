@@ -107,7 +107,7 @@
   {#if pop.open}
     {#each columns as column, index (column.id)}
       <div class="sdt-option">
-        <label>
+        <label class:sdt-locked={locked(column.id)}>
           <input
             type="checkbox"
             checked={isShown(column.id)}
