@@ -89,6 +89,9 @@
   hidden columns, and the sort if simple, saved on the server (#461), both should.
   Amended by the owner on 2026-12-05 at about 09:30 PST ("remove the edge browser run"): PRD-E1's CI runs the
   browser specs in branded Chrome only; Edge, which shares Chrome's engine, is not run on its own (#473).
+  Amended by the owner on 2026-12-05 (his choice "Amend PRD-K2 (Recommended)"): PRD-K2's `package.json` has no
+  `sideEffects` field, which keeps a bare import of the stylesheet, in place of a field that lists it; SvelteKit
+  withdrew its advice to set the field on 2026-12-02 (#465).
   Order: PRD (approved) -> spec -> plan -> tests -> code. Order of work (owner): first perfect SvelteDT with its test
   site, only then move on; the first app starts on 1.0.
 - **Date:** 2026-11-17.
@@ -677,16 +680,18 @@ to `failed` is announced, a failure after a retry included.
 #### PRD-A5
 
 The release gate is Playwright with axe and accessibility-tree assertions in Chromium, Firefox and WebKit. Screen
-readers are driven in CI: NVDA with Firefox, Chrome and Edge on a GitHub-hosted Windows runner (#432; its plan decides
-whether Chrome and Edge run in the same job), by Guidepup, against a written task script with expected key phrases,
+readers are driven in CI: NVDA with Firefox, Chrome and Edge on a GitHub-hosted Windows runner (#432; one job per
+browser), by Guidepup, against a written task script with expected key phrases
+([docs/screen-reader-tasks.md](screen-reader-tasks.md)),
 kept only if three runs agree. Where a reader route proves reliable it replaces the hand run; where not, the release
 statement says which reader runs are not yet done. In one spike run of three jobs each, NVDA agreed word for word with
 no retry, with Firefox (#179, decision 009) and with Chrome and Edge (#430, decision 010), each after the one fix of
 the test its spike allowed (MEASURED); whether these routes are reliable is decided by their CI job. VoiceOver with
 WebKit on a GitHub-hosted macOS runner started in one job of three (#429, decision 011, MEASURED), so it is not driven
-in CI, and the release statement names its run as not yet done. A person listens to the full task
-script once before 1.0. Versions are recorded per release; records live in the repo. A blocker is a task that cannot be
-done or an AA failure.
+in CI, and the release statement names its run as not yet done. Until a VoiceOver route is driven in CI, the
+maintainer checks a short list of the tasks with VoiceOver in Safari by hand at each release preview, and the release
+statement records that hand run. A person listens to the full task script once before 1.0. Versions are recorded
+per release; records live in the repo. A blocker is a task that cannot be done or an AA failure.
 
 - **Reason:** Automated accessibility checks cannot hear what is announced; CI-driven readers can, where they are
   reliable.
@@ -1402,8 +1407,8 @@ that CI runs and that provides per-instance ids stable across hydration: 5.57.1 
 SvelteKit 3.4.0 accepts (MEASURED: with 5.20.0 its build stops on a missing `parseCss`) and above the last Svelte fix
 of a known advisory, 5.55.7 (MEASURED with `pnpm audit`); the stylesheet has its own export path `./styles.css` with the conditions `style` and `default` (the `style`
 condition is INFERRED, probed in the consumer project before the spec names it) and no `types`: the rule for a path with
-no Svelte code applies to JavaScript paths; `package.json` `sideEffects` lists the stylesheet so a bundler keeps a bare
-import (INFERRED practice, fetched before the spec names it); `publint` passes, and the consumer project's type check
+no Svelte code applies to JavaScript paths; `package.json` has no `sideEffects` field, so a bundler keeps a bare
+import of the stylesheet (READ 2026-12-05); `publint` passes, and the consumer project's type check
 (PRD-W8) passes against the packed package.
 
 - **Reason:** Consumers resolve and type it cleanly.

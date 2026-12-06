@@ -1,8 +1,10 @@
 <script lang="ts">
   import {
     DataTable,
+    PageSize,
     Pagination,
     type DataTableColumn,
+    type DataTableColumnState,
   } from "@coding_doc/sveltedt";
   import { createLocalSource } from "@coding_doc/sveltedt/local";
   import { items, type Item } from "./items.ts";
@@ -52,6 +54,8 @@
     query: { limit: 10 },
   });
   const getRowId = ({ row }: { row: Item }): string => row.id;
+  // The page's column state, which the chooser's presses replace, as an application stores its user's choice (LPAGE-07)
+  let columnState = $state.raw<DataTableColumnState>({ hidden: [] });
   // Classes from the item, as Tailwind utilities from the page's own source (LPAGE-06): an item with no region marks
   // its row, an amount of 250 or more its Amount cell
   const rowClass = ({ row }: { row: Item }): string | undefined =>
@@ -65,6 +69,13 @@
   }): string | undefined =>
     column.id === "amount" && row.amount >= 250 ? "font-bold" : undefined;
 </script>
+
+<!-- The rows-per-page select at the start of the line above the table (PRD-B9), once the pager props are given -->
+{#snippet size()}{#if source.pager}<PageSize
+      limit={source.pager.limit}
+      sizes={[5, 10, 25]}
+      onsize={source.pager.onsize}
+    />{/if}{/snippet}
 
 <main>
   <h1>Local data</h1>
@@ -88,6 +99,9 @@
     onclearfilter={source.table.onclearfilter}
     onclearfilters={source.table.onclearfilters}
     onreset={source.table.onreset}
+    {columnState}
+    oncolumnstate={(next: DataTableColumnState) => (columnState = next)}
+    actions={size}
   />
   {#if source.pager}
     <Pagination
@@ -95,9 +109,7 @@
       limit={source.pager.limit}
       total={source.pager.total}
       unfilteredTotal={source.pager.unfilteredTotal}
-      sizes={[5, 10, 25]}
       onpage={source.pager.onpage}
-      onsize={source.pager.onsize}
       label="Items pages"
     />
   {/if}

@@ -1,4 +1,4 @@
-import type { PaginationProps } from "./types.ts";
+import type { PageSizeProps, PaginationProps } from "./types.ts";
 import { firstFault, hasDuplicate, isEmpty } from "./checks.js";
 
 // pageNumbers is adapted from vincjo/datatables' createPagesWithEllipsis (src/lib/src/server/
@@ -94,31 +94,67 @@ export const isCount = (value: unknown): boolean =>
   Number.isSafeInteger(value) && (value as number) >= 0;
 const isSize = (value: unknown): boolean => isCount(value) && value !== 0;
 
-// The code of the first fault, in the order of PAGE-16's table, or null when the input is valid
-export function validatePager(input: PaginationProps): PagerFault | null {
-  const { offset, limit, total, label, onpage, onsize } = input;
-  // sizes given as null is no sizes, as left out (PAGE-15)
-  const sizes = input.sizes ?? [];
-  return firstFault<PagerFault>([
-    ["totalInvalid", () => !isCount(total)],
-    ["offsetInvalid", () => !isCount(offset)],
-    ["limitInvalid", () => !isSize(limit)],
-    ["labelEmpty", () => isEmpty(label)],
-    [
+// The checks of the page-size select, in the order of PAGE-16's table, which the pager's validation interleaves with
+// its own and PageSize's runs alone (PAGE-43). sizes given as null is no sizes, as left out (PAGE-15). The cast holds
+// only after `sizes`' own check: a caller keeps it before `inSizes` and `handler`, which read the list
+function sizeChecks(
+  limit: unknown,
+  given: unknown,
+  onsize: unknown,
+): Record<
+  "limit" | "sizes" | "inSizes" | "handler",
+  readonly [PagerFault, () => boolean]
+> {
+  const sizes = (given ?? []) as readonly unknown[];
+  return {
+    limit: ["limitInvalid", () => !isSize(limit)],
+    sizes: [
       "sizesInvalid",
       () =>
-        !Array.isArray(sizes) || !sizes.every(isSize) || hasDuplicate(sizes),
+        // Array.from reads a hole as undefined, which every() alone skips ([10, , 25])
+        !Array.isArray(sizes) ||
+        !Array.from(sizes).every(isSize) ||
+        hasDuplicate(sizes),
     ],
-    ["limitNotInSizes", () => sizes.length > 0 && !sizes.includes(limit)],
-    ["pageHandlerMissing", () => typeof onpage !== "function"],
-    [
+    inSizes: [
+      "limitNotInSizes",
+      () => sizes.length > 0 && !sizes.includes(limit),
+    ],
+    handler: [
       "sizeHandlerMissing",
       () => sizes.length > 0 && typeof onsize !== "function",
     ],
+  };
+}
+
+// The code of the first fault, in the order of PAGE-16's table, or null when the input is valid
+export function validatePager(input: PaginationProps): PagerFault | null {
+  const { offset, total, label, onpage } = input;
+  const size = sizeChecks(input.limit, input.sizes, input.onsize);
+  return firstFault<PagerFault>([
+    ["totalInvalid", () => !isCount(total)],
+    ["offsetInvalid", () => !isCount(offset)],
+    size.limit,
+    ["labelEmpty", () => isEmpty(label)],
+    size.sizes,
+    size.inSizes,
+    ["pageHandlerMissing", () => typeof onpage !== "function"],
+    size.handler,
     // unfilteredTotal given as null is not given (PAGE-16)
     [
       "unfilteredTotalInvalid",
       () => input.unfilteredTotal != null && !isCount(input.unfilteredTotal),
     ],
+  ]);
+}
+
+// PageSize's code of the first fault, in the same order (PAGE-43), or null when the input is valid
+export function validatePageSize(input: PageSizeProps): PagerFault | null {
+  const size = sizeChecks(input.limit, input.sizes, input.onsize);
+  return firstFault<PagerFault>([
+    size.limit,
+    size.sizes,
+    size.inSizes,
+    size.handler,
   ]);
 }

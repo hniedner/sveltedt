@@ -1,12 +1,20 @@
 <script lang="ts" generics="Row">
+  import { pointerDrag } from "../drag.js";
+  import { filterOf } from "../filters.js";
   import { sortState } from "../sort.js";
+  import {
+    MAX_WIDTH,
+    MIN_WIDTH,
+    pinWidth,
+    resizeKeys,
+    type Resize,
+  } from "../widths.js";
   import type {
     DataTableColumn,
     DataTableFilterState,
     DataTableMessages,
     DataTableProps,
     DataTableSortEntry,
-    SortDirection,
   } from "../types.js";
   import ColumnFilter from "./ColumnFilter.svelte";
 
@@ -25,6 +33,30 @@
     onpress: (event: MouseEvent) => void;
     // The filter the application applied to this column
     applied: DataTableFilterState | undefined;
+    // The table's side of a drag of this cell's grip, while columns can move (COL-13)
+    grip:
+      | {
+          start: (id: string, x: number, y: number) => boolean;
+          move: (x: number, y: number) => void;
+          drop: (id: string, x: number, y: number) => void;
+          cancel: () => void;
+        }
+      | undefined;
+    // This cell's mark during a drag: the dragged column's, or the edge where it would land (COL-39)
+    mark: "dragged" | "start" | "end" | null;
+    // While the columns are resizable (COL-21): the column's drawn width and the table's side of a resize
+    width: Resize | undefined;
+    // While the columns are resizable, the table's side of a pointer drag of the separator (COL-31)
+    resizer:
+      | {
+          start: (id: string, x: number, rtl: boolean) => boolean;
+          move: (x: number) => void;
+          drop: (x: number) => void;
+          cancel: () => void;
+        }
+      | undefined;
+    // The width that drag draws the column at, null with no drag of this column's separator (COL-37)
+    preview: number | null;
   };
 
   const {
@@ -36,15 +68,60 @@
     onblur,
     onpress,
     applied,
+    grip,
+    mark,
+    width,
+    resizer,
+    preview,
     searchDelay,
     searchOnEnter,
     maxLength,
     onfilter,
   }: Props = $props();
-  // The direction mark of a sorted column (SORT-13)
-  const arrow = (direction: SortDirection): string =>
-    direction === "asc" ? "▲" : "▼";
-  const state = $derived(sortState(order, column.id));
+  // The sort mark holds the direction and the rank as attributes, which the stylesheet draws as DataTables' two
+  // triangles, and the rank as its text (SORT-13, SORT-29, SORT-05)
+  const sorting = $derived(sortState(order, column.id));
+  // An empty categorical options list is no filter (FILT-32)
+  const filter = $derived(filterOf(column));
+  // The grip, while it is shown, which a pointer drags to move its column (COL-14)
+  let gripElement = $state<HTMLSpanElement | null>(null);
+  $effect(() => {
+    const element = gripElement;
+    const table = grip;
+    if (element && table)
+      return pointerDrag(element, {
+        start: (x, y) => table.start(column.id, x, y),
+        move: (x, y) => table.move(x, y),
+        drop: (x, y) => table.drop(column.id, x, y),
+        cancel: () => table.cancel(),
+      });
+  });
+  // The header cell, and the separator while the columns are resizable: the cell is drawn at the column's width, or
+  // the dragged one during a drag, and the separator takes the resize keys and a pointer drag (COL-33, COL-22, COL-31,
+  // COL-37). The direction is read at the press, as at a key, so a `dir` on any element around the table counts
+  let cellElement = $state<HTMLTableCellElement | null>(null);
+  let separatorElement = $state<HTMLSpanElement | null>(null);
+  const drawn = $derived(preview ?? width?.now ?? null);
+  $effect(() => pinWidth(cellElement, drawn));
+  $effect(() => {
+    const element = separatorElement;
+    const table = resizer;
+    if (element && table)
+      return pointerDrag(element, {
+        start: (x) => {
+          const rtl = getComputedStyle(element).direction === "rtl";
+          return table.start(column.id, x, rtl);
+        },
+        move: (x) => table.move(x),
+        drop: (x) => table.drop(x),
+        cancel: () => table.cancel(),
+      });
+  });
+  $effect(() => {
+    const element = separatorElement;
+    const size = width;
+    if (element && size) return resizeKeys(element, size);
+  });
 </script>
 
 <!-- aria-sort on the lead column's header only (A11Y-03) -->
@@ -55,16 +132,27 @@
     column.headerClass,
     column.align === "center" && "sdt-center",
     column.align === "end" && "sdt-end",
+    mark === "dragged" && "sdt-dragged",
+    mark === "start" && "sdt-drop-start",
+    mark === "end" && "sdt-drop-end",
   ]}
   scope="col"
+  bind:this={cellElement}
   aria-label={column.label}
   aria-sort={order[0]?.id !== column.id
     ? undefined
-    : state.direction === "asc"
+    : sorting.direction === "asc"
       ? "ascending"
       : "descending"}
 >
-  {#if column.sortable}
+  <!-- Hidden from assistive technology and no Tab stop: the chooser's move buttons are the keyboard way (COL-13) -->
+  {#if grip}<span
+      class={["sdt-grip", mark === "dragged" && "sdt-grip-held"]}
+      data-sdt-grip
+      aria-hidden="true"
+      tabindex="-1"
+      bind:this={gripElement}
+    ></span>{/if}{#if column.sortable}
     <!-- The table emits the next order and shows only the one it is given (SORT-12) -->
     <button
       class="sdt-sort"
@@ -75,22 +163,37 @@
       onclick={onpress}
     >
       {column.label}
-    </button>{#if state.direction}<span aria-hidden="true">
-        {arrow(state.direction)}
-      </span>{/if}{#if state.rank !== null}<span aria-hidden="true">
-        {words.sortRank(state.rank)}
-      </span>{/if}
+    </button><span
+      class="sdt-order"
+      aria-hidden="true"
+      data-sdt-direction={sorting.direction ?? undefined}
+      data-sdt-ranked={sorting.rank === null ? undefined : ""}
+    >
+      {#if sorting.rank !== null}<span class="sdt-rank">
+          {words.sortRank(sorting.rank)}
+        </span>{/if}
+    </span>
   {:else}
-    {column.label}
-  {/if}{#if column.filter}<ColumnFilter
+    <!-- An element, so the stylesheet's gap reaches the part after it (THEME-58) -->
+    <span>{column.label}</span>
+  {/if}{#if filter}<ColumnFilter
       id={column.id}
       label={column.label}
-      filter={column.filter}
+      {filter}
       {applied}
       {words}
       {searchDelay}
       {searchOnEnter}
       {maxLength}
       {onfilter}
-    />{/if}
+    />{/if}{#if width}<span
+      class="sdt-separator"
+      role="separator"
+      aria-label={words.columnWidth(column.label)}
+      aria-orientation="vertical"
+      aria-valuenow={drawn}
+      aria-valuemin={MIN_WIDTH}
+      aria-valuemax={MAX_WIDTH}
+      bind:this={separatorElement}
+    ></span>{/if}
 </th>

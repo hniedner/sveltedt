@@ -496,3 +496,45 @@ test.describe("FILT-24, after a badge is pressed, focus moves to its column's fi
       ).toEqual([{ id: row.id }]);
     });
 });
+
+// @spec("FILT-50")
+test.describe("FILT-50, after the badge of a hidden column is pressed, focus moves to the region", () => {
+  // Name, the page's column with a text filter, stands in for the example's Code; the application then sends new rows
+  // (a resize of the table), and the region keeps focus
+  test("Name hidden, its badge, Enter", async ({ page, browserName }) => {
+    await page.goto("/filter-dialog.html");
+    await page.evaluate(() =>
+      (window as unknown as DialogWindow).__table.set({
+        hidden: ["name"],
+        filters: { name: { kind: "text", text: "x1" } },
+      }),
+    );
+    const region = page.getByRole("region", { name: "Items table" });
+    await expect(region).not.toHaveAttribute("tabindex");
+    const badge = page.getByRole("button", {
+      name: "Clear filter Name (hidden column): contains “x1”",
+      exact: true,
+    });
+    await badge.focus();
+    await page.keyboard.press("Enter");
+    await expect(badge).toHaveCount(0);
+    await expect(region).toBeFocused();
+    await page.evaluate(() =>
+      (window as unknown as DialogWindow).__table.set({ count: 1 }),
+    );
+    await expect(page.getByRole("row")).toHaveCount(2);
+    // Two frames: a ResizeObserver delivers after the frame's animation callbacks; then one read, not a retry
+    await page.evaluate(
+      () =>
+        new Promise((done) =>
+          requestAnimationFrame(() => requestAnimationFrame(() => done(null))),
+        ),
+    );
+    expect(await region.evaluate((element) => element.matches(":focus"))).toBe(
+      true,
+    );
+    await page.keyboard.press(tabKey(browserName));
+    await expect(statusButton(page)).toBeFocused();
+    await expect(region).not.toHaveAttribute("tabindex");
+  });
+});

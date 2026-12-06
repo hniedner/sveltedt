@@ -1,0 +1,163 @@
+import { render, screen } from "@testing-library/svelte";
+import { describe, expect, it } from "vitest";
+import { useConsoleErrors } from "../../test/console-spy.ts";
+import DataTable from "./DataTable.svelte";
+import type { DataTableColumn, DataTableProps } from "./types.ts";
+
+// THEME-61: the variants `striped` and `hover` (spec/table.md section 18). Their surfaces are the real-browser tests'
+// (site/browser/variants.spec.ts); this file reads the classes that carry them and the faults
+interface Item {
+  id: string;
+  name: string;
+}
+const name: DataTableColumn<Item> = {
+  id: "name",
+  label: "Name",
+  value: ({ row }) => row.name,
+};
+// The variants are passed as unknown values, as a plain JavaScript caller may pass anything (cast: no type is asserted)
+const mount = (
+  variants: Record<string, unknown>,
+  columns: DataTableColumn<Item>[] = [name],
+) =>
+  render(DataTable<Item>, {
+    rows: [{ id: "r1", name: "Beta" }],
+    columns,
+    getRowId: ({ row }: { row: Item }) => row.id,
+    caption: "Orders",
+    regionLabel: "Orders table",
+    ...(variants as Partial<DataTableProps<Item>>),
+  });
+
+const FIXED = "This table cannot be shown.";
+const VARIANT_LINE =
+  "SvelteDT: variantInvalid: A table variant setting is not valid.";
+const errors = useConsoleErrors();
+const variantClasses = (): string[] =>
+  [...screen.getByRole("table").classList].filter((token) =>
+    ["sdt-striped", "sdt-hover"].includes(token),
+  );
+
+// @spec("THEME-61")
+describe("THEME-61", () => {
+  it.each<[string, Record<string, unknown>]>([
+    ["striped 'yes'", { striped: "yes" }],
+    ["striped 1", { striped: 1 }],
+    ["hover 'yes'", { hover: "yes" }],
+    ["hover 1", { hover: 1 }],
+    ["hover 0", { hover: 0 }],
+    ["hover ''", { hover: "" }],
+  ])(
+    "%s: only the fixed alert, no table, the variantInvalid line",
+    (_row, variants) => {
+      const { container } = mount(variants);
+      expect(
+        screen.getAllByRole("alert").map((alert) => alert.textContent),
+      ).toEqual([FIXED]);
+      expect(container.querySelector("table")).toBeNull();
+      expect(errors()).toEqual([VARIANT_LINE]);
+    },
+  );
+  it.each<[string, Record<string, unknown>, string[]]>([
+    ["neither given", {}, ["sdt-striped", "sdt-hover"]],
+    [
+      "each undefined",
+      { striped: undefined, hover: undefined },
+      ["sdt-striped", "sdt-hover"],
+    ],
+    ["each null", { striped: null, hover: null }, ["sdt-striped", "sdt-hover"]],
+    ["each true", { striped: true, hover: true }, ["sdt-striped", "sdt-hover"]],
+    ["striped false", { striped: false }, ["sdt-hover"]],
+    ["hover false", { hover: false }, ["sdt-striped"]],
+    ["each false", { striped: false, hover: false }, []],
+  ])(
+    "%s: the table, with the classes its row names, and no line",
+    (_row, variants, classes) => {
+      mount(variants);
+      expect(variantClasses()).toEqual(classes);
+      expect(errors()).toEqual([]);
+    },
+  );
+  // THEME-55's order: every earlier group's fault is named first
+  it.each<
+    [string, Partial<DataTableProps<Item>>, DataTableColumn<Item>, string]
+  >([
+    [
+      "a column class 5",
+      {},
+      { ...name, class: 5 as unknown as string },
+      "SvelteDT: classInvalid: A class setting is not valid.",
+    ],
+    [
+      "a sort naming an unknown column",
+      { sort: [{ id: "zzz", direction: "asc" }], onsort: () => {} },
+      name,
+      "SvelteDT: sortColumnUnknown: The sort names an unknown column.",
+    ],
+  ])(
+    "%s and striped 'yes': the earlier fault is named",
+    (_row, props, column, line) => {
+      mount({ striped: "yes", ...props }, [column]);
+      expect(errors()).toEqual([line]);
+    },
+  );
+  it("a column's align 'left' and striped 'yes': the alignment fault is named", () => {
+    mount({ striped: "yes" }, [
+      { ...name, align: "left" as unknown as "start" },
+    ]);
+    expect(errors()).toEqual([
+      "SvelteDT: alignInvalid: A column alignment is not valid.",
+    ]);
+  });
+});
+
+const hasCellBorders = (): boolean =>
+  screen.getByRole("table").classList.contains("sdt-cell-borders");
+
+// The rows of `cellBorders`; those with `density` and `orderColumn` come with those props
+// @spec("THEME-38")
+describe("THEME-38", () => {
+  it.each<[string, Record<string, unknown>]>([
+    ["cellBorders 'yes'", { cellBorders: "yes" }],
+    ["cellBorders 1", { cellBorders: 1 }],
+    ["cellBorders 0", { cellBorders: 0 }],
+    ["cellBorders ''", { cellBorders: "" }],
+  ])(
+    "%s: only the fixed alert, no table, the variantInvalid line",
+    (_row, variants) => {
+      const { container } = mount(variants);
+      expect(
+        screen.getAllByRole("alert").map((alert) => alert.textContent),
+      ).toEqual([FIXED]);
+      expect(container.querySelector("table")).toBeNull();
+      expect(errors()).toEqual([VARIANT_LINE]);
+    },
+  );
+  it.each<[string, Record<string, unknown>, boolean]>([
+    ["not given", {}, false],
+    ["undefined", { cellBorders: undefined }, false],
+    ["null", { cellBorders: null }, false],
+    ["false", { cellBorders: false }, false],
+    ["true", { cellBorders: true }, true],
+  ])(
+    "cellBorders %s: the table, with the cell borders' class as its row says, and no line",
+    (_row, variants, on) => {
+      mount(variants);
+      expect(hasCellBorders()).toBe(on);
+      expect(errors()).toEqual([]);
+    },
+  );
+  // THEME-38's order after THEME-55's groups, as THEME-61's for `striped`; one variant fault is one line
+  it("a column's align 'left' and cellBorders 'yes': the alignment fault is named", () => {
+    mount({ cellBorders: "yes" }, [
+      { ...name, align: "left" as unknown as "start" },
+    ]);
+    expect(errors()).toEqual([
+      "SvelteDT: alignInvalid: A column alignment is not valid.",
+    ]);
+  });
+  it("striped 'yes' and cellBorders 'yes': one variantInvalid line", () => {
+    mount({ striped: "yes", cellBorders: "yes" });
+    expect(errors()).toEqual([VARIANT_LINE]);
+  });
+});

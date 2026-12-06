@@ -76,7 +76,10 @@ export type DataTableFilter =
   | {
       /** A categorical filter: a list of options to select. */
       readonly kind: "categorical";
-      /** The options offered, in this order. */
+      /**
+       * The options offered, in this order. An empty list is no filter yet, as `filter: null`: the column shows no
+       * filter button, so a page can load its options from the server and start with none.
+       */
       readonly options: readonly DataTableFilterOption[];
       /** Offers one more option, for rows with no value, whose value is `''`; default false. */
       readonly emptyOption?: boolean;
@@ -105,9 +108,19 @@ export interface DataTableSortEntry {
   readonly direction: SortDirection;
 }
 
+/** One entry of the order as the sort summary states it (`sortSummary`): the order's entry and its column's words. */
+export interface DataTableSortSummaryEntry extends DataTableSortEntry {
+  /** The column's label, as given. */
+  readonly label: string;
+  /** The label as the table writes the column: `hiddenColumn(label)` while it is hidden, `label` otherwise. */
+  readonly displayLabel: string;
+  /** Whether the column is hidden. */
+  readonly hidden: boolean;
+}
+
 /**
- * Every fixed word of the table: the state messages, the live count, the sort words, the filter and search words and
- * the alert texts. The `messages` prop replaces any of the English defaults.
+ * Every fixed word of the table: the state messages, the live count, the sort words, the filter, search and column
+ * words and the alert texts. The `messages` prop replaces any of the English defaults.
  */
 export interface DataTableMessages {
   /** The status message while the rows load. */
@@ -145,23 +158,51 @@ export interface DataTableMessages {
   readonly findOptions: (label: string) => string;
   /** The status message in place of a categorical filter's options while its find field matches none. */
   readonly noOptions: string;
-  /** The visible words of a text filter's badge, called with the column's label and the applied text. */
+  /**
+   * The visible words of a text filter's badge, called with the column's label and the applied text. For a hidden
+   * column the label is the one `hiddenColumn` gives.
+   */
   readonly badgeText: (
     filter: Readonly<{ label: string; text: string }>,
   ) => string;
   /**
    * The visible words of a categorical filter's badge, called with the column's label and the selected options'
-   * labels.
+   * labels. For a hidden column the label is the one `hiddenColumn` gives.
    */
   readonly badgeOptions: (
     filter: Readonly<{ label: string; options: readonly string[] }>,
   ) => string;
+  /**
+   * A hidden column's label where the table names it: in its filter's badge and in the sort summary, called with the
+   * label.
+   */
+  readonly hiddenColumn: (label: string) => string;
   /** The name of a badge's button, called with the badge's words. */
   readonly clearFilter: (words: string) => string;
   /** The label of the button that clears every applied filter. */
   readonly clearFilters: string;
   /** The label of the button that asks the application to restore the order and the filters (`onreset`). */
   readonly reset: string;
+  /** The label of the button that opens the column chooser, and the name of the chooser's dialog. */
+  readonly columns: string;
+  /** The visible words of a chooser entry's button that moves its column one place earlier; its name adds the label. */
+  readonly moveEarlier: string;
+  /** The visible words of a chooser entry's button that moves its column one place later; its name adds the label. */
+  readonly moveLater: string;
+  /**
+   * The words the status region adds once a move, by the chooser or a grip, shows in `columnState`, called with the
+   * moved column's label, its new position (from 1) among all given columns, hidden ones included, as the chooser
+   * lists them, and their count.
+   */
+  readonly columnMoved: (
+    move: Readonly<{ label: string; position: number; count: number }>,
+  ) => string;
+  /** The name of a column's separator, which resizes it, called with the column's label. */
+  readonly columnWidth: (label: string) => string;
+  /** The visible words of a chooser entry's button that makes its column one step narrower; its name adds the label. */
+  readonly narrower: string;
+  /** The visible words of a chooser entry's button that makes its column one step wider; its name adds the label. */
+  readonly wider: string;
   /** The visible label and the name of the global search field. */
   readonly searchLabel: string;
   /** The hint under the search field and a text filter's field while `searchOnEnter` is set. */
@@ -178,6 +219,16 @@ export interface DataTableMessages {
    */
   readonly sortDescription: (
     state: Readonly<{ direction: SortDirection | null; rank: number | null }>,
+  ) => string;
+  /**
+   * The whole order in words, shown before the table while a column of the order is hidden, called with the order's
+   * entries, the lead first. The default writes each column by its `displayLabel`, so a reworded `hiddenColumn` reads
+   * the same here as in the badges; its other words ("Sort:", "ascending", "descending", "then") are its own, so a
+   * translation replaces this function, which gets each column's `label` and `hidden` too, to place the mark where its
+   * language wants it.
+   */
+  readonly sortSummary: (
+    summary: Readonly<{ entries: readonly DataTableSortSummaryEntry[] }>,
   ) => string;
 }
 
@@ -225,7 +276,14 @@ export interface DataTableProps<Row> {
    * input is valid; the table ignores what this returns.
    */
   onretry?: () => void;
-  /** The filters the server applied, by column id; null or absent: none. */
+  /**
+   * The filters the server applied, by column id; null or absent: none. An entry for a column with no filter (a
+   * categorical one whose options are not loaded yet included), or a selected value that is no option of the column,
+   * shows the invalid-input alert. So a selection restored from a URL or from storage is checked against the current
+   * options before it is passed: leave the entry out while the options are empty, and otherwise keep the values that
+   * are options, plus `''` while `emptyOption` is true, for example
+   * `restored.filter((v) => v === "" ? filter.emptyOption === true : filter.options.some((o) => o.value === v))`.
+   */
   filters?: Readonly<Record<string, DataTableFilterState>> | null;
   /**
    * Called with `{ id, state }`: the column id and its next filter state; it, `onclearfilter` and `onclearfilters`
@@ -240,8 +298,8 @@ export interface DataTableProps<Row> {
   onclearfilters?: () => void;
   /**
    * Called with no argument on a press of "Reset table"; the button shows while this is given and a column is
-   * sortable or offers a filter (applied or not), and no invalid-input alert shows but one about the sort, filter or
-   * search props.
+   * sortable or offers a filter (applied or not), and no invalid-input alert shows but one about the sort, filter,
+   * search, column state or class props.
    */
   onreset?: () => void;
   /**
@@ -289,6 +347,89 @@ export interface DataTableProps<Row> {
         readonly column: DataTableColumn<Row>;
       }) => string | null | undefined)
     | null;
+  /**
+   * Every other data row, from the first, shows the stripe surface (`--sdt-stripe`); default true. Null or undefined
+   * is the default; any value but a boolean shows the invalid-input alert.
+   */
+  striped?: boolean | null;
+  /**
+   * The data row under the pointer shows the hover surface (`--sdt-hover`), where the device can hover; default
+   * true. Null or undefined is the default; any value but a boolean shows the invalid-input alert.
+   */
+  hover?: boolean | null;
+  /**
+   * A border in `--sdt-border` between the columns of the header and body cells, so that with the row dividers and
+   * the header's rule each side two cells share has one; default false. Null or undefined is the default; any value
+   * but a boolean shows the invalid-input alert.
+   */
+  cellBorders?: boolean | null;
+  /**
+   * The application's column state: the columns it hides. Null or absent: every column shows. The table shows the
+   * state it is given and never changes it itself.
+   */
+  columnState?: DataTableColumnState | null;
+  /**
+   * Called with the whole next column state when the user changes it; the button "Columns", which opens the column
+   * chooser, shows while this is given and no invalid-input alert shows. While it is given, each header cell also holds
+   * a grip. A press on a column's checkbox in the chooser gives `columnState` with that column's id added to `hidden`,
+   * or every occurrence of it removed; the box of the last shown column calls nothing. The other keys of `columnState`,
+   * and ids that name no column, are passed on as given, the same objects, not copies. The table shows the change only
+   * once `columnState` changes, and a second press before that builds on `columnState` as the table applies it, not on
+   * the first press: set `columnState` at once, before any saving that takes time. While `hidden` names every column,
+   * which hides none, a press on a box builds on every column shown: only the ids that name no column are kept. A press
+   * on an entry's "Move earlier" or "Move later" gives `columnState` with `order` listing every given column once, in
+   * the order shown after the move, and no other id; `hidden` and the other keys are passed on as given. "Move earlier"
+   * of the first entry and "Move later" of the last call nothing. A drag of a header cell's grip, by mouse, pen or
+   * touch, released over another column's header cell or one of its cells, gives the same with the dragged column in
+   * that column's place; a release anywhere else, Escape during the drag or a cancelled pointer calls nothing. That
+   * Escape goes no further than the grip: a `keydown` listener on the document or around the table does not see it,
+   * unless it listens in the capture phase. The grip is no Tab stop and hidden from assistive technology: the chooser's
+   * buttons are the keyboard and screen-reader way. While `columnState.widths` is given, Left, Right, Home and End on a
+   * column's separator give `columnState` with that column's next width, within 50 and 1000, in `widths` (Left widens
+   * in a right-to-left table), and nothing when the width would not change; the other keys and entries are passed on
+   * as given. With Alt, Ctrl or Meta held, a key is left to the browser. A press on a chooser entry's "Narrower" or
+   * "Wider" gives the same with that column's width one step of 10 narrower or wider, and nothing at the bound. A drag
+   * of a separator, by mouse, pen or touch, gives the same once, on the release, with the width there in whole px,
+   * wherever the pointer is; nothing when the width is the one the drag started at, after Escape during the drag (which
+   * goes no further than the separator, as for the grip) or after a cancelled pointer. During the drag the column is
+   * drawn at the dragged width, and after it at the width `columnState` gives; a key on a separator gives nothing
+   * during a pointer drag. A `columnState` that hides the dragged column ends a drag of its grip or separator with no
+   * call, and one that changes `order` may end it the same way (when that column's header cell moves); hiding another
+   * column ends no drag.
+   */
+  oncolumnstate?: (next: DataTableColumnState) => void;
+}
+
+/**
+ * The application's column state, which it stores as the user's preference. A state that is not an object, whose
+ * `hidden` is missing or not a list, or whose `order` is given and not a list, or whose `widths` is given and not an
+ * object, shows the invalid-input alert. Other keys are kept: `oncolumnstate` passes them on unchanged.
+ */
+export interface DataTableColumnState {
+  /**
+   * The ids of the hidden columns. An id that names no column hides nothing, and a list that names every column
+   * hides none, so a stored preference outlives a release that removed the one column a user kept. Hiding is a view
+   * preference, not access control: leave a column a user must not see out of `columns`.
+   */
+  readonly hidden: readonly string[];
+  /**
+   * The display order, a list of column ids; null or absent: the given order. Columns it does not name follow in their
+   * given order; an id that names no column, and a column named again after its first place, change nothing, so a
+   * stored order outlives a release that adds or removes a column.
+   */
+  readonly order?: readonly string[] | null;
+  /**
+   * The column widths in CSS px, by column id. While it is given (an empty object included) and `oncolumnstate` is
+   * given, the columns are resizable: each header cell ends with a separator that Left, Right, Home and End and a
+   * pointer drag resize, the table has a fixed layout and is as wide as its shown columns' widths together, and every
+   * cell's text wraps inside its cell. A column without an entry, or whose entry is not a finite number, is 150 px
+   * wide; a width below 50 is drawn at 50, above 1000 at 1000. Entries of hidden columns are kept. Each chooser entry,
+   * a hidden column's too, then holds "Narrower" and "Wider". Null or absent: the browser's layout, from the content,
+   * and no separator or width buttons. The widths are set in the browser, as a strict content-security policy refuses
+   * them in the markup: a server-rendered table that gives widths shows equal columns at the region's width until it
+   * hydrates.
+   */
+  readonly widths?: Readonly<Record<string, number>> | null;
 }
 
 /**
@@ -312,8 +453,9 @@ export interface DataTableQuery {
  * The props of `DataTable` that carry the rows and the applied query (order, filters, search) and take its changes,
  * for a helper that holds the query. It leaves out the loading state (`status`, `busy`, `oncancel`, `onretry`) and
  * `searchDelay`, which a helper adds as fits its source (the connection helper's `table` adds the first four, the local
- * data source's `status`, `busy` and `searchDelay`). Pass each to the table's prop of the same name, beside the
- * application's own (columns, caption and the rest).
+ * data source's `status`, `busy` and `searchDelay`). Spread the set onto the table (`{...source.table}`), or pass each
+ * to the table's prop of the same name, beside the application's own (columns, caption and the rest). Write the spread
+ * first: a prop after it overrides the set's value, and the spread overrides a prop before it.
  */
 export interface DataTableQueryProps<Row> extends Readonly<
   Required<
@@ -341,7 +483,8 @@ export interface DataTableQueryProps<Row> extends Readonly<
 
 /**
  * The props of `Pagination` that carry the page and the counts and take the page and size changes, for a helper that
- * holds the query. Pass each to the pager's prop of the same name, beside the application's own (`label`, `sizes`).
+ * holds the query. Spread the set onto the pager (`{...source.pager}`), or pass each to the pager's prop of the same
+ * name, beside the application's own (`label`, `sizes`). Write the spread first, as for {@link DataTableQueryProps}.
  */
 export type PaginationQueryProps = Readonly<
   Required<
@@ -385,6 +528,35 @@ export interface PaginationMessages {
   readonly infoFiltered: (unfilteredTotal: number) => string;
   /** The one text of the alert for invalid input (props the pager cannot show). */
   readonly invalidInput: string;
+}
+
+/**
+ * Every fixed word of `PageSize`. The keys are the pager's, so one object passed to both components shows the same
+ * label and options in both. `invalidInput` has its own default here, which names the select, not the page
+ * navigation; an `invalidInput` given replaces it, so one object passed to both shows the same alert text in both, as
+ * with {@link DataTableMessages}: pass each its own text to tell them apart.
+ */
+export interface PageSizeMessages extends Pick<
+  PaginationMessages,
+  "sizeLabel" | "sizeOption"
+> {
+  /** The one text of the alert for invalid input (props the select cannot show). */
+  readonly invalidInput: string;
+}
+
+/** The props of `PageSize`, the pager's page-size select on its own. */
+export interface PageSizeProps {
+  /** The page size; one of `sizes`, or the alert shows. */
+  limit: number;
+  /** The page sizes offered; empty: no select (an invalid `limit` still shows the alert). */
+  sizes: readonly number[];
+  /** Called with the size chosen. */
+  onsize: (size: number) => void;
+  /**
+   * Replaces any of the English defaults; an entry that is undefined, null, not of its default's type or a blank text
+   * keeps the default.
+   */
+  messages?: Partial<PageSizeMessages>;
 }
 
 /** The props of `Pagination`. */

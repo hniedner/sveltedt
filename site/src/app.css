@@ -10,6 +10,19 @@
   height: 20px;
 }
 
+/* The column page's table: the open chooser is anchored at the left edge under "Columns" and would cover a table as
+   narrow as this one, so the first column starts to the right of it and a press outside the chooser can land on the table
+   (COL-27); the table stays narrower than the window, so the region is no Tab stop. Not on `?widths`, where Name's
+   width is what the column-width statements measure, in a region of 600 px (COL-33) */
+.columns-page:not(.widths) th:first-child,
+.columns-page:not(.widths) td:first-child {
+  padding-left: 20rem;
+}
+/* A cap, as the region is a flex item of the root, whose basis of 100% would win over a width (THEME-60) */
+.columns-page.widths .sdt-region {
+  max-width: 600px;
+}
+
 /* The list page's dark view (VIEW-01): the page's own colours follow the example token set's dark set. The background
    and text are set, not left to the canvas, so axe reads the colours a reader sees (it takes an unset background for
    white and reported the light text as failing contrast) */

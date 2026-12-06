@@ -411,29 +411,26 @@ planted slowdowns, two tables on one page) come with the parts that need them.
 - Layer: real browser.
 - Traces: PRD-W7, PRD-T4.
 
-**VIEW-02** The list page MUST pass `density`, `striped`, `hover`, `cellBorders` and `orderColumn` from its URL to its
-table.
+**VIEW-02** The list page MUST pass `density`, `cellBorders` and `orderColumn` from its URL to its table.
 - Examples (the test runs every row with `tokens=light`; what it reads is the behaviour the named statement of
   `spec/table.md` states for that prop):
 
   | URL | The table shows |
   |---|---|
   | `/?density=compact` | the compact padding of THEME-19 |
-  | `/?striped` | the stripe on every second data row (THEME-20) |
-  | `/?striped=1` | the same |
   | `/?cellBorders` | the borders of THEME-36 |
-  | `/?density=compact&striped&cellBorders` | the compact padding, the stripe and the borders at once |
+  | `/?cellBorders=1` | the same |
+  | `/?density=compact&cellBorders` | the compact padding and the borders at once |
   | `/?density=dense` | the alert of THEME-38 for `density` (the value is passed as given) |
-  | `/?striped=true` | the alert of THEME-38 for the variants (the text "true" is passed as given) |
-  | `/?hover=yes` | the alert of THEME-38 for the variants |
+  | `/?cellBorders=true` | the alert of THEME-38 for the variants (the text "true" is passed as given) |
   | `/?orderColumn=yes` | the alert of THEME-38 for the variants |
   | `/` | none of the above |
 
 - Reason: one page serves every variant view, normal and compact (PRD-W7, PRD section 4.3's variant views); passing
-  a value unchanged lets the table's own fault handling show a typo instead of the page hiding it. The surfaces of
-  `hover` and `orderColumn` are shown by their own statements (a later theming branch; THEME-25's examples sort by
-  Name, Code and Date, while the list page sorts only its Order column, LIST-03); here their alert rows show that each
-  reaches the table.
+  a value unchanged lets the table's own fault handling show a typo instead of the page hiding it. The surface of
+  `orderColumn` is shown by its own statement (a later theming branch; THEME-25's examples sort by Name, Code and Date,
+  while the list page sorts only its Order column, LIST-03); here its alert row shows that it reaches the table. A
+  boolean parameter is read as VIEW-05 reads `striped`.
 - Layer: real browser.
 - Traces: PRD-W7.
 
@@ -453,13 +450,34 @@ table.
 - Layer: real browser.
 - Traces: PRD-W7.
 
-**VIEW-04** Each URL in the examples of VIEW-01 to VIEW-03 MUST raise no policy violation.
+**VIEW-04** Each URL in the examples of VIEW-01 to VIEW-03 and VIEW-05 MUST raise no policy violation.
 - Example: as POL-04, in its order of reads (the policy header, the listener present, the page loaded, the table
   rendered, then the listener's list), for each such URL; "the table rendered" is, as the URL's row says, a table,
-  the alert of THEME-38 (the alert rows of VIEW-02) or the unknown-value text (VIEW-03). The list is empty for each.
+  the alert of THEME-38 or THEME-61 (the alert rows of VIEW-02 and VIEW-05) or the unknown-value text (VIEW-03). The
+  list is empty for each.
 - Reason: the views switch tokens and props without inline styles or scripts (PRD-W4, PRD-S1).
 - Layer: real browser.
 - Traces: PRD-W7, PRD-S1, PRD-W4.
+
+**VIEW-05** The list page MUST pass `striped` and `hover` from its URL to its table: a parameter not in the URL is not
+given, an empty value or `1` is `true`, `0` is `false`, and any other value is passed as given.
+- Examples (the test runs every row with `tokens=light`; what it reads is the behaviour the named statement of
+  `spec/table.md` states for that prop):
+
+  | URL | The table shows |
+  |---|---|
+  | `/` | the stripe on the first and third rows (THEME-62) and the hover surface under the pointer (THEME-63), the defaults |
+  | `/?striped=0` | no stripe |
+  | `/?striped` or `/?striped=1` | the stripe on the first and third rows |
+  | `/?hover=0` | no hover surface under the pointer |
+  | `/?hover` | the hover surface under the pointer |
+  | `/?striped=true` | the alert of THEME-61 (the text "true" is passed as given) |
+  | `/?hover=yes` | the alert of THEME-61 |
+
+- Reason: the variant views of PRD section 4.3 turn each variant on and off on one page (PRD-W7); passing a value
+  unchanged lets the table's own fault handling show a typo instead of the page hiding it.
+- Layer: real browser.
+- Traces: PRD-W7.
 
 ## 6. The full page, in part (FULL, milestones 7 and 8)
 
@@ -516,12 +534,11 @@ URL as VIEW-01 to VIEW-03 state them for the list page.
   | `/full.html?tokens=none` | the empty string for each name (VIEW-01) |
   | `/full.html?density=compact&striped&cellBorders` | the compact padding, the stripe and the borders (VIEW-02) |
   | `/full.html?orderColumn`, then "Name" | the rank 1 surface on Name's body cells (THEME-25) |
-  | `/full.html?hover=yes` | the alert of THEME-38 for the variants (VIEW-02) |
+  | `/full.html?hover=yes` | the alert of THEME-61 (VIEW-05) |
   | `/full.html?tokens=sepia` | "Unknown tokens value: sepia", and no `table` element (VIEW-03) |
 
 - Reason: section 18's views run on this page (PRD-W7); THEME-25 sorts by Name, Code and Date, which the list page
-  cannot (LIST-03), so `orderColumn` on shows its surface here. `hover` on shows its surface once a later theming
-  branch states it.
+  cannot (LIST-03), so `orderColumn` on shows its surface here.
 - Layer: real browser.
 - Traces: PRD-W7, PRD-W6.
 
@@ -960,8 +977,11 @@ exactly one console error, its `onerror` logging the planned rejection.
 - It renders `DataTable` (caption "Items", region "Items table", row id `id`) with every table prop the source returns,
   and columns "Name" (sortable both ways, a text filter), "Region" (sortable both ways, a categorical filter of North,
   South, East and West with `emptyOption`) and "Amount" (sortable both ways, aligned to the end, two decimals); and,
-  once the pager props are given, `Pagination` ("Items pages", `sizes` 5, 10 and 25) after the table with every pager
-  prop the source returns.
+  once the pager props are given, `PageSize` (`sizes` 5, 10 and 25, with the source's `limit` and `onsize`) as the
+  table's `actions` snippet, at the start of the line above the table (PRD-B9), and `Pagination` ("Items pages", no
+  `sizes`) after the table with every other pager prop the source returns. The page holds a column state of its own,
+  at first `{ hidden: [] }`, passed as `columnState`, and its `oncolumnstate` stores the next state it is given, as an
+  application does.
 - "A data request" is a request of the page to the site's route `/api/orders`, read through the engine's request
   events, attached before the page is opened. "The first cells" are the "Name" cells of the body rows, in order.
 - Layer: real browser, in Chromium, Firefox and WebKit.
@@ -1032,9 +1052,10 @@ region.
 **LPAGE-06** The local page MUST mark, from the item, the body row of an item with no region (its `rowClass` gives the
 Tailwind class `bg-amber-100`) and the Amount cell of an item whose amount is 250 or more (its `cellClass` gives
 `font-bold`), each in a style a reader sees, and the marks MUST stay with their items when the rows change.
-- Examples (the test runs every row; "marked" is: a marked row's `tr` has a computed background colour that is not
-  transparent, an unmarked one's is transparent; a marked Amount cell's computed font weight is 700, an unmarked
-  one's 400):
+- Examples (the test runs every row; "marked" is: each cell of a marked row has the computed background colour of
+  `bg-amber-100`, read from an element the test gives that class, and no cell of an unmarked row has it; a marked
+  Amount cell's computed font weight is 700, an unmarked one's 400; the cells are read, not the row, because a cell
+  is what a reader sees, THEME-64):
 
   | Open `/local.html`, then | The marked rows | The marked Amount cells |
   |---|---|---|
@@ -1042,14 +1063,39 @@ Tailwind class `bg-amber-100`) and the Amount cell of an item whose amount is 25
   | press "Name" | Item 5, 10 | Item 7 (250.00), Item 10 (262.50) |
   | press "Page 2" | Item 10, 20 | Item 10 (262.50), Item 13 (275.00) |
 
-  - Breaks that turn it red: `rowClass` not passed to `DataTable`; `cellClass` marking every column's cell, not the
-    Amount cell only (the Name cell of Item 22 is then bold); the rows marked by their place on the page, not by the
-    item (after "Name" the third and eighth rows, Item 3 and Item 8, would stay marked).
+  - Breaks that turn it red: `rowClass` not passed to `DataTable`; the package's stylesheet loaded outside Tailwind's
+    components layer, so its row surface beats the utility (`docs/styling.md`, "Import"); `cellClass` marking every
+    column's cell, not the Amount cell only (the Name cell of Item 22 is then bold); the rows marked by their place on
+    the page, not by the item (after "Name" the third and eighth rows, Item 3 and Item 8, would stay marked).
 - Reason: the owner's preview of the release that brought the class hooks (PRD-T8) opens a view of them (PRD-S7); a
   Tailwind class from the page's own source is how an application gives them. LPAGE-05's axe read covers the marked
   rows' contrast (Item 15 and 25 are on the first page).
 - Layer: real browser.
 - Traces: PRD-T8, PRD-S7.
+
+**LPAGE-07** The local page's column chooser MUST hide and show its columns, keeping the order of the rows.
+- Example: open `/local.html` and press "Name" twice: the first cells read Item 25 down to Item 16. Press
+  "Columns", the box "Name", then Escape: the chooser is closed; the header row holds two cells, Region and Amount;
+  the text "Sort: Name (hidden column) descending" comes before the table; and the body rows hold the Region and
+  Amount cells they held before, in the same order. Press "Columns", the box "Name" and Escape again: the header row
+  holds Name, Region and Amount, the first cells read Item 25 down to Item 16 again, and no text starts "Sort:".
+  - Break that turns it red: hiding Name drops the sort, so the rows return to the items' given order.
+- Reason: the owner's preview of the release that brought the column chooser (PRD-B10) opens a view of it
+  (PRD-S7); the page holds the column state, as an application does.
+- Layer: real browser.
+- Traces: PRD-B10, PRD-S7.
+
+**LPAGE-08** The local page's rows-per-page select MUST stand at the start of the line above the table and page the
+items by the size chosen.
+- Example: open `/local.html` at a width of 1024 px: the label "rows per page" starts where the table's root starts,
+  within 1 px, on the line of the search field, above the table's region, and the pager holds no select. Choose 5 in
+  "rows per page": the select shows 5, the first cells read Item 1, 8, 15, 22 and 4, and the pager reads "Showing 1
+  to 5 of 25 rows".
+  - Break that turns it red: the page passes `sizes` to `Pagination` again (the select leads the pager's line).
+- Reason: PRD-B9 has the test site place the select where DataTables' zero-configuration example shows its length
+  menu; the page proves that `PageSize` pages the local data source through its `onsize`.
+- Layer: real browser.
+- Traces: PRD-B9, PRD-B21.
 
 ## Trace
 
@@ -1077,6 +1123,7 @@ Tailwind class `bg-amber-100`) and the Amount cell of an item whose amount is 25
 | VIEW-02 | PRD-W7 |
 | VIEW-03 | PRD-W7 |
 | VIEW-04 | PRD-W7, PRD-S1, PRD-W4 |
+| VIEW-05 | PRD-W7 |
 | FULL-01 | PRD-W6 |
 | FULL-02 | PRD-W6 |
 | FULL-03 | PRD-W7, PRD-W6 |
@@ -1108,6 +1155,8 @@ Tailwind class `bg-amber-100`) and the Amount cell of an item whose amount is 25
 | LPAGE-04 | PRD-B21 |
 | LPAGE-05 | PRD-S1, PRD-W4 |
 | LPAGE-06 | PRD-T8, PRD-S7 |
+| LPAGE-07 | PRD-B10, PRD-S7 |
+| LPAGE-08 | PRD-B9, PRD-B21 |
 
 ### PRD must -> statements
 
@@ -1117,9 +1166,9 @@ Tailwind class `bg-amber-100`) and the Amount cell of an item whose amount is 25
 | PRD-W4 | SRV-02, POL-01, POL-02, POL-03, POL-04, VIEW-04, FULL-06, API-05, CPAGE-03, LPAGE-05 | in part: SRV-02 binds every response, the JSON endpoint's included, but its examples show page paths only; API-05 proves the header on the route's responses |
 | PRD-W5 | SRV-01, SRV-03, SRV-04, LIST-01, LIST-02, LIST-03, LIST-04 | in part: sort by more than one column, both filter kinds, clear and reset, sizes up to 1000 (PRD-P6) and the fixed 48 px app bar come with later parts |
 | PRD-S1 | POL-01, POL-02, POL-04, VIEW-04, FULL-06, CPAGE-03, NEW-03, SWEEP-01, LPAGE-05 | in part: the client-rendered half, on every HTML page of the site's build; the server-rendered half comes with the consumer project (PRD-W8) |
-| PRD-S7 | NEW-01, NEW-02, NEW-03, PREV-01, PREV-02, SWEEP-01, LPAGE-06 | in part: the preview and its "New in this release" page; the workflow's statements are in `spec/release.md`, and the owner's acceptance is his step |
+| PRD-S7 | NEW-01, NEW-02, NEW-03, PREV-01, PREV-02, SWEEP-01, LPAGE-06, LPAGE-07 | in part: the preview and its "New in this release" page; the workflow's statements are in `spec/release.md`, and the owner's acceptance is his step |
 | PRD-W6 | FULL-01, FULL-02, FULL-03, FULL-04, FULL-05, FULL-06 | in part: the table that `spec/table.md` sections 16 and 18 run on; the page's answers to intents other than the sort and its loading and failed states come with the part that brings the JSON endpoint and the dataset; the rest of PRD-W6 comes later |
-| PRD-W7 | VIEW-01, VIEW-02, VIEW-03, VIEW-04, FULL-03 | in part: the token set, the density and the variants (`hover` on shows its surface once a later theming branch states it); `dir=rtl`, the spacing view, the planted slowdowns and two tables on one page come with the parts that need them |
+| PRD-W7 | VIEW-01, VIEW-02, VIEW-03, VIEW-04, VIEW-05, FULL-03 | in part: the token set, the density and the variants; `dir=rtl`, the spacing view, the planted slowdowns and two tables on one page come with the parts that need them |
 | PRD-T4 | VIEW-01 | in part: the site ships the set; its values and pairs are `spec/table.md`'s THEME-17, THEME-33 and THEME-34 |
 | PRD-W2 | API-01, API-02, API-03, API-04, API-05 | in part: the route answers the first part of the endpoint, with paging, one ordering column, a refusal of malformed requests and a fixed list; search, column search and further order entries come with later parts; part 9 orders and pages with PRD-B21's query function, as PRD 5.3 asks, which a review reads (section 7) |
 | PRD-B20 | CPAGE-01, CPAGE-02, CPAGE-04, CPAGE-05, CPAGE-06 | in part: the connection page shows the helper loading, paging, sorting, changing the page size of a fixed list through the route and recovering from a failed load; filters on that page come with the helper's later parts |
@@ -1127,6 +1176,7 @@ Tailwind class `bg-amber-100`) and the Amount cell of an item whose amount is 25
 | PRD-B31 | PANEL-01, PANEL-02 | in part: the panels page shows an application's toggle and panel; the slot itself is spec/table.md's EXP-04 to EXP-06 |
 | PRD-B21 | LPAGE-01, LPAGE-02, LPAGE-03, LPAGE-04 | in part: the local page shows the wrapper sorting, searching, filtering and paging the site's items; the source's own statements are `spec/local.md`'s |
 | PRD-T8 | LPAGE-06 | in part: the local page shows one rule of each hook; the hooks' own statements are `spec/table.md`'s (section 17) |
+| PRD-B10 | LPAGE-07 | in part: the local page shows the chooser hiding and showing a column; the columns' own statements are `spec/table.md`'s (section 12) |
 | PRD-D4 | PANEL-01, PANEL-02 | in part: the guide `docs/guides/panels.md` links the panels page's source; quoting the source waits for a check that holds a quote to its file |
 
 PRD musts of the site left to later parts: PRD-W2 (in part), PRD-W3, PRD-W6 and PRD-W7 (in part, see above), PRD-W8,

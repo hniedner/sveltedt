@@ -1,0 +1,711 @@
+import { render, within } from "@testing-library/svelte";
+import { tick } from "svelte";
+import { describe, expect, it, vi } from "vitest";
+import { columnOrder, movedColumnState, nextColumnState } from "./columns.js";
+import { watchAdditions } from "../../test/watch-additions.ts";
+import DataTable from "./DataTable.svelte";
+import type {
+  DataTableColumn,
+  DataTableColumnState,
+  DataTableProps,
+} from "./types.ts";
+
+interface Item {
+  id: string;
+  name: string;
+  code: string;
+  date: string;
+}
+
+// No marker: the chooser's statements (COL-02, COL-03, COL-05, COL-06, COL-26 to COL-28) are real-browser ones
+// (site/browser/columns.spec.ts); these rows pin the rule of the next state and the chooser's handlers in the simulated
+// DOM, where unit tests, the coverage gate and the mutation run can see them. The simulated DOM never opens a popover
+// and has no showPopover or hidePopover, so a row sends the events a browser would, as filter-dialog-focus.test.ts does.
+// The shared Popover's own cases are pinned there and in filter-dialog.test.ts; these rows pin where the chooser
+// attaches its handlers, one row per element and event.
+describe("nextColumnState, the next state of a press on a chooser box (COL-05)", () => {
+  it.each<[string, DataTableColumnState | null | undefined, string, unknown]>([
+    ["none hidden, Code", { hidden: [] }, "code", { hidden: ["code"] }],
+    ["Code hidden, Code", { hidden: ["code"] }, "code", { hidden: [] }],
+    [
+      "Code hidden, Date",
+      { hidden: ["code"] },
+      "date",
+      { hidden: ["code", "date"] },
+    ],
+    ["no state, Code", null, "code", { hidden: ["code"] }],
+    ["an undefined state, Code", undefined, "code", { hidden: ["code"] }],
+    [
+      "an id naming no column stays when another is hidden",
+      { hidden: ["gone"] },
+      "code",
+      { hidden: ["gone", "code"] },
+    ],
+    [
+      "an id naming no column stays when another is shown",
+      { hidden: ["gone", "code"] },
+      "code",
+      { hidden: ["gone"] },
+    ],
+    [
+      "a column named twice is shown by removing every place",
+      { hidden: ["code", "date", "code"] },
+      "code",
+      { hidden: ["date"] },
+    ],
+  ])("%s", (_, state, id, expected) => {
+    expect(nextColumnState(state, state?.hidden ?? [], id)).toEqual(expected);
+  });
+
+  it("passes the other keys on as given and leaves the given state alone", () => {
+    const widths = { name: 120 };
+    const order = ["date", "name", "code"];
+    const state = Object.freeze({
+      hidden: Object.freeze(["code"]) as string[],
+      order,
+      widths,
+    });
+    const next = nextColumnState(state, state.hidden, "date");
+    expect(next).toEqual({ hidden: ["code", "date"], order, widths });
+    expect(next.order).toBe(order);
+    expect(next.widths).toBe(widths);
+    expect(state.hidden).toEqual(["code"]);
+  });
+});
+
+describe("columnOrder, the display order of the given ids (COL-09)", () => {
+  it.each<[string, readonly string[] | undefined, string[]]>([
+    ["not given", undefined, ["name", "code", "date"]],
+    ["every id", ["date", "name", "code"], ["date", "name", "code"]],
+    [
+      "one id, the rest follow in the given order",
+      ["code"],
+      ["code", "name", "date"],
+    ],
+    [
+      "an id that names no column is skipped",
+      ["gone", "date"],
+      ["date", "name", "code"],
+    ],
+    [
+      "a column named twice keeps its first place",
+      ["date", "name", "date"],
+      ["date", "name", "code"],
+    ],
+    ["an empty list", [], ["name", "code", "date"]],
+  ])("%s", (_, order, expected) => {
+    const ids = Object.freeze(["name", "code", "date"]);
+    expect(columnOrder(ids, order && Object.freeze([...order]))).toEqual(
+      expected,
+    );
+  });
+});
+
+describe("movedColumnState, the next state of a move: a press on a move button or a grip's drop (COL-08, COL-14)", () => {
+  const shown = ["name", "code", "date"];
+  // `to` is the index of `order` the column takes: it is taken out and put in at that index
+  it.each<
+    [
+      string,
+      DataTableColumnState | null | undefined,
+      string[],
+      string,
+      number,
+      unknown,
+    ]
+  >([
+    [
+      "Name to index 1 (later)",
+      { hidden: [] },
+      shown,
+      "name",
+      1,
+      { hidden: [], order: ["code", "name", "date"] },
+    ],
+    [
+      "Date to index 1 (earlier)",
+      { hidden: [] },
+      shown,
+      "date",
+      1,
+      { hidden: [], order: ["name", "date", "code"] },
+    ],
+    [
+      "Code to index 0 (earlier)",
+      { hidden: [] },
+      shown,
+      "code",
+      0,
+      { hidden: [], order: ["code", "name", "date"] },
+    ],
+    [
+      "Code to index 2 (later)",
+      { hidden: [] },
+      shown,
+      "code",
+      2,
+      { hidden: [], order: ["name", "date", "code"] },
+    ],
+    // COL-14: the dragged column takes the place of the column it was released over
+    [
+      "Name to Date's place",
+      { hidden: [] },
+      shown,
+      "name",
+      2,
+      { hidden: [], order: ["code", "date", "name"] },
+    ],
+    [
+      "Date to Name's place",
+      { hidden: [] },
+      shown,
+      "date",
+      0,
+      { hidden: [], order: ["date", "name", "code"] },
+    ],
+    // The order is the one shown: ['gone', 'date'] shows Date, Name, Code, and Date goes to Name's place
+    [
+      "an order that names a gone column and Date, Date to index 1",
+      { hidden: [], order: ["gone", "date"] },
+      ["date", "name", "code"],
+      "date",
+      1,
+      { hidden: [], order: ["name", "date", "code"] },
+    ],
+    [
+      "no state",
+      null,
+      shown,
+      "name",
+      1,
+      { hidden: [], order: ["code", "name", "date"] },
+    ],
+    [
+      "an undefined state",
+      undefined,
+      shown,
+      "name",
+      1,
+      { hidden: [], order: ["code", "name", "date"] },
+    ],
+    // Hidden columns move with the rest: they keep their place in the list
+    [
+      "Code hidden, Name to Date's place",
+      { hidden: ["code"] },
+      shown,
+      "name",
+      2,
+      { hidden: ["code"], order: ["code", "date", "name"] },
+    ],
+    [
+      "Code hidden, Date to Name's place",
+      { hidden: ["code"] },
+      shown,
+      "date",
+      0,
+      { hidden: ["code"], order: ["date", "name", "code"] },
+    ],
+  ])("%s", (_, state, order, id, to, expected) => {
+    expect(movedColumnState(state, Object.freeze(order), id, to)).toEqual(
+      expected,
+    );
+  });
+
+  // Unlike a press on a box (COL-05), a move does not read `hidden`: a list naming every column goes on as given, and
+  // so does every other key
+  it("passes hidden, even naming every column, and the other keys on as given, and leaves the given state alone", () => {
+    const widths = { name: 120 };
+    const hidden = Object.freeze(["name", "gone", "code", "date"]) as string[];
+    const state = Object.freeze({
+      hidden,
+      order: Object.freeze(["date"]) as string[],
+      widths,
+    });
+    const next = movedColumnState(state, shown, "name", 1);
+    expect(next).toEqual({
+      hidden: ["name", "gone", "code", "date"],
+      order: ["code", "name", "date"],
+      widths,
+    });
+    expect(next.hidden).toBe(hidden);
+    expect(next.widths).toBe(widths);
+    expect(state.order).toEqual(["date"]);
+  });
+});
+
+const columns: DataTableColumn<Item>[] = (
+  [
+    ["name", "Name"],
+    ["code", "Code"],
+    ["date", "Date"],
+  ] as const
+).map(([id, label]) => ({ id, label, value: ({ row }) => row[id] }));
+
+function mount(extra: Partial<DataTableProps<Item>> = {}) {
+  const oncolumnstate = vi.fn<(next: DataTableColumnState) => void>();
+  const view = render(DataTable<Item>, {
+    rows: [{ id: "r1", name: "Alpha", code: "A-1", date: "2026-01-01" }],
+    columns,
+    getRowId: ({ row }: { row: Item }) => row.id,
+    caption: "Orders",
+    regionLabel: "Orders table",
+    columnState: { hidden: [] },
+    oncolumnstate,
+    ...extra,
+  });
+  return { ...view, oncolumnstate };
+}
+
+type Table = ReturnType<typeof mount>;
+
+// The table holds no filter, so the chooser's dialog is its one popover
+const dialogOf = (table: Table) => {
+  const dialog = table.container.querySelector<HTMLElement>("[popover]");
+  if (!dialog) throw new Error("no dialog");
+  return dialog;
+};
+const button = (table: Table) =>
+  within(table.container).getByRole("button", { name: "Columns" });
+const box = (table: Table, label: string) =>
+  within(dialogOf(table)).getByLabelText<HTMLInputElement>(label, {
+    exact: true,
+  });
+
+// What a browser sends just before and once it has shown or hidden the popover
+async function beforeToggle(table: Table, to: string) {
+  dialogOf(table).dispatchEvent(
+    Object.assign(new Event("beforetoggle"), { newState: to }),
+  );
+  await tick();
+}
+async function toggled(table: Table, to: string) {
+  dialogOf(table).dispatchEvent(
+    Object.assign(new Event("toggle"), { newState: to }),
+  );
+  await tick();
+}
+
+// The simulated DOM has no hidePopover, so a row gives the dialog one that records its calls
+function stubHide(table: Table) {
+  const hide = vi.fn();
+  Object.assign(dialogOf(table), { hidePopover: hide });
+  return hide;
+}
+
+// What a key press sends to `target`; returns the event and whether an application listener on `document` received it
+function press(target: Element, key: string) {
+  const reached = vi.fn();
+  const event = new KeyboardEvent("keydown", {
+    key,
+    bubbles: true,
+    cancelable: true,
+  });
+  document.addEventListener("keydown", reached);
+  try {
+    target.dispatchEvent(event);
+  } finally {
+    document.removeEventListener("keydown", reached);
+  }
+  return { event, reached: reached.mock.calls.length > 0 };
+}
+
+describe("COL-05, a press on a chooser box in the simulated DOM", () => {
+  it.each<[string, DataTableColumnState, string, DataTableColumnState]>([
+    ["Code", { hidden: [] }, "Code", { hidden: ["code"] }],
+    ["Code shown again", { hidden: ["code"] }, "Code", { hidden: [] }],
+    ["Date", { hidden: ["code"] }, "Date", { hidden: ["code", "date"] }],
+  ])("%s emits once with the next state", async (_, state, label, next) => {
+    const table = mount({ columnState: state });
+    await beforeToggle(table, "open");
+    box(table, label).click();
+    await tick();
+    expect(table.oncolumnstate.mock.calls).toEqual([[next]]);
+  });
+});
+
+describe("COL-25, a given hidden list naming every column, in the chooser in the simulated DOM", () => {
+  // The id that names no column is passed on, as in every other state (COL-05)
+  it("checks every box, marks none, and a press on Code hides Code alone", async () => {
+    const table = mount({
+      columnState: { hidden: ["name", "gone", "code", "date"] },
+    });
+    await beforeToggle(table, "open");
+    for (const label of ["Name", "Code", "Date"]) {
+      expect(box(table, label).checked).toBe(true);
+      expect(box(table, label).hasAttribute("aria-disabled")).toBe(false);
+    }
+    box(table, "Code").click();
+    await tick();
+    expect(table.oncolumnstate.mock.calls).toEqual([
+      [{ hidden: ["gone", "code"] }],
+    ]);
+  });
+});
+
+describe("COL-06, a press on a chooser box changes nothing until columnState does", () => {
+  it("puts the box back to the shown state of its column", async () => {
+    const table = mount({ columnState: { hidden: ["code"] } });
+    await beforeToggle(table, "open");
+    const code = box(table, "Code");
+    const name = box(table, "Name");
+    // The controls: the press reached the callback, and the other box shows its own column
+    expect(code.checked).toBe(false);
+    expect(name.checked).toBe(true);
+    code.click();
+    await tick();
+    expect(table.oncolumnstate).toHaveBeenCalledOnce();
+    expect(code.checked).toBe(false);
+    name.click();
+    await tick();
+    expect(table.oncolumnstate).toHaveBeenCalledTimes(2);
+    expect(name.checked).toBe(true);
+  });
+});
+
+describe("COL-03, the last shown column in the simulated DOM", () => {
+  it("has a box marked aria-disabled, which a press neither emits from nor unchecks", async () => {
+    const table = mount({ columnState: { hidden: ["code", "date"] } });
+    await beforeToggle(table, "open");
+    const name = box(table, "Name");
+    expect(name.getAttribute("aria-disabled")).toBe("true");
+    expect(name.disabled).toBe(false);
+    name.click();
+    await tick();
+    expect(table.oncolumnstate).not.toHaveBeenCalled();
+    expect(name.checked).toBe(true);
+    // The controls: the boxes of the hidden columns are not disabled and a press on one emits
+    for (const label of ["Code", "Date"])
+      expect(box(table, label).hasAttribute("aria-disabled")).toBe(false);
+    box(table, "Code").click();
+    await tick();
+    expect(table.oncolumnstate.mock.calls).toEqual([[{ hidden: ["date"] }]]);
+  });
+
+  it("marks no box while two columns are shown", async () => {
+    const table = mount({ columnState: { hidden: ["date"] } });
+    await beforeToggle(table, "open");
+    for (const label of ["Name", "Code", "Date"])
+      expect(box(table, label).hasAttribute("aria-disabled")).toBe(false);
+  });
+});
+
+describe("the chooser's aria-expanded and first focus (COL-26) in the simulated DOM", () => {
+  it("follows the dialog's beforetoggle", async () => {
+    const table = mount();
+    expect(button(table).getAttribute("aria-expanded")).toBe("false");
+    await beforeToggle(table, "open");
+    expect(button(table).getAttribute("aria-expanded")).toBe("true");
+    await beforeToggle(table, "closed");
+    expect(button(table).getAttribute("aria-expanded")).toBe("false");
+  });
+
+  // The simulated DOM refuses focus inside a popover it never shows, so the row watches the box's focus call
+  it("a toggle to open focuses the first box, a toggle to closed nothing", async () => {
+    const table = mount();
+    await beforeToggle(table, "open");
+    const focus = vi.spyOn(box(table, "Name"), "focus");
+    await toggled(table, "closed");
+    expect(focus).not.toHaveBeenCalled();
+    await toggled(table, "open");
+    expect(focus).toHaveBeenCalledOnce();
+  });
+});
+
+describe("COL-27 and COL-28, Escape on the open chooser in the simulated DOM", () => {
+  it.each([
+    { on: "the dialog", target: (table: Table) => dialogOf(table) },
+    { on: "the button", target: (table: Table) => button(table) },
+  ])(
+    "Escape on $on closes the dialog, focuses the button and goes no further",
+    async (row) => {
+      const table = mount();
+      const hide = stubHide(table);
+      await beforeToggle(table, "open");
+      const { event, reached } = press(row.target(table), "Escape");
+      expect(hide).toHaveBeenCalledOnce();
+      expect(event.defaultPrevented).toBe(true);
+      expect(reached).toBe(false);
+      expect(document.activeElement).toBe(button(table));
+    },
+  );
+
+  it("Escape on the button of the closed chooser is left to the application", () => {
+    const table = mount();
+    const hide = stubHide(table);
+    const { event, reached } = press(button(table), "Escape");
+    expect(hide).not.toHaveBeenCalled();
+    expect(event.defaultPrevented).toBe(false);
+    expect(reached).toBe(true);
+  });
+});
+
+describe("COL-27, focus leaving the open chooser in the simulated DOM", () => {
+  // What a browser sends when focus leaves `from` for `to` (null: focus went to no element, as on a window switch)
+  const leave = (from: Element, to: Element | null) =>
+    from.dispatchEvent(
+      new FocusEvent("focusout", { bubbles: true, relatedTarget: to }),
+    );
+
+  it.each([
+    {
+      from: "a box",
+      to: "an element outside",
+      hides: 1,
+      leaving: (table: Table) => box(table, "Date"),
+      going: (table: Table) =>
+        table.container.appendChild(document.createElement("a")),
+    },
+    {
+      from: "the button",
+      to: "an element outside",
+      hides: 1,
+      leaving: button,
+      going: (table: Table) =>
+        table.container.appendChild(document.createElement("a")),
+    },
+    {
+      from: "a box",
+      to: "the button",
+      hides: 0,
+      leaving: (table: Table) => box(table, "Name"),
+      going: button,
+    },
+  ])("from $from to $to: hidePopover called $hides times", async (row) => {
+    const table = mount();
+    const hide = stubHide(table);
+    await beforeToggle(table, "open");
+    leave(row.leaving(table), row.going(table));
+    expect(hide).toHaveBeenCalledTimes(row.hides);
+  });
+
+  it("focus leaving the button of the closed chooser hides nothing", () => {
+    const table = mount();
+    const hide = stubHide(table);
+    leave(
+      button(table),
+      table.container.appendChild(document.createElement("a")),
+    );
+    expect(hide).not.toHaveBeenCalled();
+  });
+});
+
+describe("COL-27, a press on the button of the open chooser in the simulated DOM", () => {
+  it.each([
+    { state: "open", focused: 1 },
+    { state: "closed", focused: 0 },
+  ])(
+    "chooser $state: a press focuses the button $focused times",
+    async (row) => {
+      const table = mount();
+      await beforeToggle(table, row.state);
+      const focus = vi.spyOn(button(table), "focus");
+      button(table).click();
+      expect(focus).toHaveBeenCalledTimes(row.focused);
+    },
+  );
+});
+
+describe("FILT-65, Enter on a chooser box in the simulated DOM", () => {
+  it("is default-prevented, so a form the table sits in is not submitted", async () => {
+    const table = mount();
+    await beforeToggle(table, "open");
+    expect(press(box(table, "Name"), "Enter").event.defaultPrevented).toBe(
+      true,
+    );
+  });
+});
+
+// The chooser's move buttons in the simulated DOM, where the announcement's additions can be counted. The simulated DOM
+// has no engine focus or layout: the real-browser rows (COL-08 to COL-12) own what a user does
+describe("COL-12, a fault that comes and goes after a move announcement", () => {
+  const MOVED = "Name moved to position 2 of 3";
+  const follows: DataTableColumnState = {
+    hidden: [],
+    order: ["code", "name", "date"],
+  };
+  // `hidden`: the simulated DOM never shows the popover, so its content has no accessible tree
+  const move = (table: Table, name: string) =>
+    within(dialogOf(table)).getByRole("button", {
+      name,
+      hidden: true,
+    });
+
+  it("does not add the move words again", async () => {
+    const table = mount();
+    await beforeToggle(table, "open");
+    const seen = watchAdditions(table.container, MOVED);
+    move(table, "Move later Name").click();
+    await tick();
+    expect(
+      table.oncolumnstate.mock.calls,
+      "could not check: the press did not emit the move",
+    ).toEqual([[follows]]);
+    await table.rerender({ columnState: follows });
+    expect(seen.inRegion(), "could not check: no announcement").toBe(true);
+    expect(
+      seen.added(),
+      "could not check: the announcement was not added once",
+    ).toBe(1);
+    // The fault: a caption that is empty, and back
+    await table.rerender({ columnState: follows, caption: " " });
+    expect(table.container.querySelector('[role="alert"]')).not.toBeNull();
+    await table.rerender({ columnState: follows, caption: "Orders" });
+    expect(table.container.querySelector('[role="alert"]')).toBeNull();
+    expect(seen.added()).toBe(1);
+  });
+});
+
+// The chooser's width buttons (COL-21's chooser row, COL-32, COL-34, COL-35, COL-36): real-browser statements
+// (site/browser/columns-widths.spec.ts); these rows pin the buttons' handler in the simulated DOM. Name 200, Code 120,
+// Date 120, with another key and an invalid entry that every emitted state passes on as given (as COL-22's rows). The
+// focus a press keeps is a browser row: the simulated DOM gives no focus inside a popover it has not shown
+const sized = (name: number, rest: object = {}): DataTableColumnState =>
+  ({
+    hidden: [],
+    x: 1,
+    ...rest,
+    widths: { name, code: 120, date: "wide" } as unknown,
+  }) as DataTableColumnState;
+// `hidden`: the simulated DOM never shows the popover, so its content has no accessible tree
+const widthButtons = (table: Table) =>
+  within(dialogOf(table))
+    .queryAllByRole("button", { hidden: true })
+    .filter((element) => /^(Narrower|Wider) /.test(element.textContent ?? ""));
+const sizeButton = (table: Table, name: string) =>
+  within(dialogOf(table)).getByRole("button", { name, hidden: true });
+
+describe("COL-21, the chooser holds no Narrower or Wider while the columns are not resizable", () => {
+  it.each<[string, DataTableColumnState]>([
+    ["widths not given", { hidden: [] }],
+    ["widths null", { hidden: [], widths: null }],
+  ])("%s: none; resizable: one of each per entry", async (_, state) => {
+    const table = mount({ columnState: state });
+    await beforeToggle(table, "open");
+    expect(
+      within(dialogOf(table)).getAllByRole("checkbox", { hidden: true }),
+      "could not check: the chooser is not open",
+    ).toHaveLength(3);
+    expect(widthButtons(table)).toEqual([]);
+    await table.rerender({ columnState: sized(200) });
+    expect(widthButtons(table).map((element) => element.textContent)).toEqual(
+      ["Name", "Code", "Date"].flatMap((label) => [
+        `Narrower ${label}`,
+        `Wider ${label}`,
+      ]),
+    );
+  });
+});
+
+describe("COL-32, a press on Narrower or Wider in the simulated DOM", () => {
+  it.each<[string, number, string, number]>([
+    ["200, Wider Name", 200, "Wider Name", 210],
+    ["200, Narrower Name", 200, "Narrower Name", 190],
+    ["55, Narrower Name", 55, "Narrower Name", 50],
+    ["995, Wider Name", 995, "Wider Name", 1000],
+  ])("%s: emits once, with the next width", async (_, from, name, next) => {
+    const table = mount({ columnState: sized(from) });
+    await beforeToggle(table, "open");
+    const target = sizeButton(table, name);
+    expect(target.hasAttribute("aria-disabled")).toBe(false);
+    target.click();
+    await tick();
+    expect(table.oncolumnstate.mock.calls).toEqual([
+      [{ ...sized(from), widths: { name: next, code: 120, date: "wide" } }],
+    ]);
+  });
+
+  it.each<[string, number, string, string]>([
+    ["50, Narrower Name", 50, "Narrower Name", "Wider Name"],
+    ["1000, Wider Name", 1000, "Wider Name", "Narrower Name"],
+  ])("%s: aria-disabled, no call", async (_, from, name, other) => {
+    const table = mount({ columnState: sized(from) });
+    await beforeToggle(table, "open");
+    const target = sizeButton(table, name);
+    expect(target.getAttribute("aria-disabled")).toBe("true");
+    expect((target as HTMLButtonElement).disabled).toBe(false);
+    target.click();
+    await tick();
+    expect(table.oncolumnstate).not.toHaveBeenCalled();
+    // The control: the other button of the entry is not at its bound
+    expect(sizeButton(table, other).hasAttribute("aria-disabled")).toBe(false);
+  });
+});
+
+describe("COL-32, a press from a column's default width in the simulated DOM", () => {
+  // Date's entry is not a number and Code has none: each is drawn at 150 (COL-21), and a press steps from there
+  it.each<[string, string, Record<string, unknown>]>([
+    ["an invalid entry, Wider Date", "Wider Date", { date: 160 }],
+    ["no entry, Wider Code", "Wider Code", { code: 160 }],
+  ])("%s: 160", async (_, name, change) => {
+    const given = {
+      hidden: [],
+      widths: { name: 200, date: "wide" },
+    } as unknown as DataTableColumnState;
+    const table = mount({ columnState: given });
+    await beforeToggle(table, "open");
+    sizeButton(table, name).click();
+    await tick();
+    expect(table.oncolumnstate.mock.calls).toEqual([
+      [{ hidden: [], widths: { name: 200, date: "wide", ...change } }],
+    ]);
+  });
+});
+
+describe("COL-34, a hidden column's width in the simulated DOM", () => {
+  it("is passed on by a press on Wider Name, and its entry holds the buttons", async () => {
+    const state = {
+      hidden: ["code"],
+      widths: { name: 200, code: 300 },
+    };
+    const table = mount({ columnState: state });
+    await beforeToggle(table, "open");
+    sizeButton(table, "Wider Name").click();
+    await tick();
+    expect(table.oncolumnstate.mock.calls).toEqual([
+      [{ hidden: ["code"], widths: { name: 210, code: 300 } }],
+    ]);
+    sizeButton(table, "Wider Code").click();
+    await tick();
+    expect(table.oncolumnstate.mock.calls[1]).toEqual([
+      { hidden: ["code"], widths: { name: 200, code: 310 } },
+    ]);
+  });
+});
+
+describe("COL-35, a press on Wider changes nothing until columnState does, in the simulated DOM", () => {
+  it("leaves the separator's value and the buttons as columnState gives them", async () => {
+    const table = mount({ columnState: sized(995) });
+    await beforeToggle(table, "open");
+    const separator = within(table.container).getByRole("separator", {
+      name: "Name width",
+    });
+    sizeButton(table, "Wider Name").click();
+    await tick();
+    expect(
+      table.oncolumnstate,
+      "could not check: the press emitted nothing",
+    ).toHaveBeenCalledOnce();
+    expect(separator.getAttribute("aria-valuenow")).toBe("995");
+    expect(sizeButton(table, "Wider Name").hasAttribute("aria-disabled")).toBe(
+      false,
+    );
+  });
+});
+
+describe("COL-36, the width buttons' words in the simulated DOM", () => {
+  it("come from narrower and wider, the label after them", async () => {
+    const table = mount({
+      columnState: sized(200),
+      messages: { narrower: "Schmaler", wider: "Breiter" },
+    });
+    await beforeToggle(table, "open");
+    expect(sizeButton(table, "Schmaler Name")).toBeTruthy();
+    expect(sizeButton(table, "Breiter Name")).toBeTruthy();
+    expect(
+      within(dialogOf(table)).queryAllByRole("button", {
+        name: /^(Narrower|Wider) /,
+        hidden: true,
+      }),
+    ).toEqual([]);
+  });
+});

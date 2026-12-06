@@ -1,0 +1,74 @@
+// What the table's popover dialogs share, the filter dialogs and the column chooser: a button that opens a dialog that
+// follows it in the document, and how the two close. A component sets `button` and `dialog` by bind:this and passes
+// the handlers to its elements; the handlers are arrow functions, so they keep `this` when passed bare.
+export class Popover {
+  // The browser holds whether the dialog is open; this mirrors it from the event that precedes every change, so the
+  // dialog's content exists only while it is open and goes with it, and the button's aria-expanded follows it (FILT-11)
+  open = $state(false);
+  button!: HTMLButtonElement;
+  dialog!: HTMLElement;
+  readonly #onToggle: () => void;
+
+  // `onToggle` runs on each change of `open`, before the content renders or goes
+  constructor(onToggle: () => void = () => undefined) {
+    this.#onToggle = onToggle;
+  }
+
+  beforeToggle = (event: ToggleEvent): void => {
+    this.open = event.newState === "open";
+    this.#onToggle();
+  };
+
+  // The content renders after beforetoggle, so the browser's own focusing found no field: focus goes to the first
+  // (FILT-12, COL-26)
+  focusFirst = (event: ToggleEvent): void => {
+    if (event.newState !== "open") return;
+    // Stryker disable next-line OptionalChaining: unreachable fallback, every dialog holds a field (a filter dialog: FILT-32; the chooser: a box per column, RND-05)
+    this.dialog.querySelector("input")?.focus();
+  };
+
+  // Escape in the open dialog, or on its button, closes it and gives focus back to the button (FILT-07, COL-27); the
+  // key goes no further, so an application's Escape listener on `document` or `window` never acts on a press that only
+  // closed the dialog (FILT-36, COL-28). While the dialog is closed the key is left to the page, and so is an Escape
+  // that cancels text an input method is composing (WebKit sends that keydown after the composition ended, with
+  // keyCode 229 its only mark)
+  closeOnEscape = (event: KeyboardEvent): void => {
+    if (!this.open || event.key !== "Escape") return;
+    if (event.isComposing || event.keyCode === 229) return;
+    event.preventDefault();
+    event.stopPropagation();
+    this.dialog.hidePopover();
+    this.button.focus();
+  };
+
+  // Enter on a field of the dialog (a find field, a checkbox) does not submit a form the table sits in, as Enter in a
+  // text filter's field does not (FILT-65); an Enter that ends a composition is the input method's (FILT-66)
+  keepFormOnEnter = (event: KeyboardEvent): void => {
+    if (event.key !== "Enter" || event.isComposing || event.keyCode === 229)
+      return;
+    if (event.target instanceof HTMLInputElement) event.preventDefault();
+  };
+
+  // Focus that moves from the dialog or its button to another element closes the dialog (FILT-20); between the two it
+  // stays open (FILT-21). Focus that goes to no element, as on a switch to another window, leaves it open: it returns
+  // where it was
+  closeOnLeave = (event: FocusEvent): void => {
+    const to = event.relatedTarget;
+    if (!this.open || !(to instanceof Node)) return;
+    if (this.dialog.contains(to) || this.button.contains(to)) return;
+    this.dialog.hidePopover();
+  };
+
+  // A press on the button of the open dialog closes it and leaves focus on the button (FILT-63). WebKit does not focus
+  // a pressed button, so focus would stay in the closing dialog and fall to the body; the press runs before the browser
+  // closes the dialog, while focus moving to the button keeps it open (FILT-21)
+  keepFocusOnClose = (): void => {
+    if (this.open) this.button.focus();
+  };
+
+  // The dialog's keys: Escape and Enter as above
+  dialogKey = (event: KeyboardEvent): void => {
+    this.closeOnEscape(event);
+    this.keepFormOnEnter(event);
+  };
+}

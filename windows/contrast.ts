@@ -77,7 +77,9 @@ async function expectShots(
   expect.soft(same, message).toBe(alike);
 }
 
-// The element's box, grown by `grow` CSS px on each side and kept inside the viewport
+// The element's box, grown by `grow` CSS px on each side and kept inside the viewport's client area: the window's
+// scroll bars are the engine's, not the component's, and Chrome and Edge redrew a pixel of one between two shots
+// (MEASURED, Export on /table.html?cols=30 in the run of #506)
 async function clipOf(
   page: Page,
   element: Locator | ElementHandle,
@@ -86,8 +88,10 @@ async function clipOf(
   const box = await element.boundingBox();
   if (!box || !box.width || !box.height)
     throw new Error("could not check: the element has no box");
-  const size = page.viewportSize();
-  if (!size) throw new Error("could not check: no viewport size");
+  const size = await page.evaluate(() => ({
+    width: document.documentElement.clientWidth,
+    height: document.documentElement.clientHeight,
+  }));
   const x = Math.max(0, box.x - grow);
   const y = Math.max(0, box.y - grow);
   return {
@@ -134,12 +138,16 @@ async function drawn(
   ];
 }
 
-// The planted break of a drawn row: no text, border, background or outline, and a mark drawn by box-shadow only
+// The planted break of a drawn row: no text, border, background or outline, and a mark drawn by box-shadow only. The
+// background colour goes too: the theme keeps a button's, and Try again's rounded corners, since #452, came out one
+// step off the page's colour (MEASURED in the shots of Windows run 47569150313; that the colour is the cause, INFERRED,
+// and the plant fails since)
 const SHADOW_ONLY = {
   appearance: "none",
   display: "inline-block",
   "font-size": "0",
   "border-style": "none",
+  "background-color": "transparent",
   "background-image": "none",
   "outline-style": "none",
   "min-block-size": "8px",
@@ -187,8 +195,10 @@ const describe = (page: Page) =>
   });
 
 // One focus row on the element that holds the keyboard focus: focused and unfocused differ, and with its indicator
-// replaced by a box-shadow ring (the planted break) they do not. The focused shots come first; the scroll positions
-// must not move between the shots. Focus is given back for the next Tab.
+// replaced by a box-shadow ring (the planted break) they do not. The break takes the border with the outline: Chrome
+// and Edge paint a focused field's border in the theme's Highlight colour (MEASURED, the fields and the select after
+// #452). The focused shots come first; the scroll positions must not move between the shots. Focus is given back for
+// the next Tab.
 async function expectFocusShown(page: Page, name: string): Promise<void> {
   const element = await page.locator(":focus").elementHandle();
   if (!element) throw new Error(`could not check: ${name} lost the focus`);
@@ -206,13 +216,14 @@ async function expectFocusShown(page: Page, name: string): Promise<void> {
   const focused = await shot(page, clip);
   await style(element, {
     "outline-style": "none",
+    "border-style": "none",
     "box-shadow": "0 0 0 3px rgb(255, 0, 0)",
   });
   const brokenFocused = await shot(page, clip);
   await element.evaluate((el) => (el as HTMLElement).blur());
   await style(element, { "box-shadow": null });
   const brokenUnfocused = await shot(page, clip);
-  await style(element, { "outline-style": null });
+  await style(element, { "outline-style": null, "border-style": null });
   const unfocused = await shot(page, clip);
   if (typed) await style(element, { "text-indent": null });
   expect(await scrolls(page), `${name}: a shot scrolled the page`).toEqual(
@@ -349,8 +360,16 @@ const PAGES: {
   {
     address: "/local.html",
     stops: [
+      // PageSize, first on the line above the table (LPAGE-08)
+      "select rows per page",
       "input Search",
       "button Reset table",
+      "button Columns",
+      ...["Name", "Region", "Amount"].flatMap((n) => [
+        `input ${n}`,
+        `button Move earlier ${n}`,
+        `button Move later ${n}`,
+      ]),
       "button Name",
       "button Filter Name",
       "input Filter Name text",
@@ -358,7 +377,6 @@ const PAGES: {
       "button Filter Region",
       ...["North", "South", "East", "West", "(empty)"].map((n) => `input ${n}`),
       "button Amount",
-      "select rows per page",
       "button First page",
       "button Previous page",
       ...[1, 2, 3].map((n) => `button Page ${n}`),
@@ -428,65 +446,68 @@ test.describe("A11Y-11 under the contrast theme", () => {
       expect(await tabThrough(page)).toEqual(stops);
     });
 
-  test("the rank-2 sort mark: ascending and descending differ", async ({
-    page,
-  }) => {
-    await open(page, "/sort.html");
-    const set = (direction: string) =>
-      page.evaluate(
-        (sort) => (window as unknown as TableWindow).__table.set({ sort }),
+  // The one-column mark (both triangles, the other one muted, which forced colours hide) and the rank-2 mark (the
+  // direction's triangle and the rank), each found as SORT-13 states: the header cell's one hidden element
+  for (const { title, lead } of [
+    { title: "the one-column sort mark", lead: [] },
+    { title: "the rank-2 sort mark", lead: [{ id: "code", direction: "asc" }] },
+  ])
+    test(`${title}: ascending and descending differ`, async ({ page }) => {
+      await open(page, "/sort.html");
+      const set = (direction: string) =>
+        page.evaluate(
+          (sort) => (window as unknown as TableWindow).__table.set({ sort }),
+          [...lead, { id: "name", direction }],
+        );
+      const header = page.getByRole("columnheader", { name: "Name" });
+      const mark = header.locator('[aria-hidden="true"]');
+      await set("asc");
+      await expect(mark).toHaveAttribute("data-sdt-direction", "asc");
+      await expect(
+        mark,
+        "could not check: Name's mark is not the expected one",
+      ).toHaveText(lead.length ? "2" : "");
+      const clip = await clipOf(page, header);
+      const asc = await shot(page, clip);
+      await set("desc");
+      await expect(mark).toHaveAttribute("data-sdt-direction", "desc");
+      const desc = await shot(page, clip);
+      await expectShots(
+        false,
         [
-          { id: "code", direction: "asc" },
-          { id: "name", direction },
+          ["ascending", asc],
+          ["descending", desc],
         ],
+        "ascending and descending look the same",
       );
-    const header = page.getByRole("columnheader", { name: "Name" });
-    const mark = header.locator("span[aria-hidden]").first();
-    await set("asc");
-    await expect(mark).toBeVisible();
-    await expect(
-      header.locator("span[aria-hidden]").nth(1),
-      "could not check: Name's mark is not rank 2",
-    ).toHaveText("2");
-    const clip = await clipOf(page, header);
-    const asc = await shot(page, clip);
-    const ascText = await mark.textContent();
-    await set("desc");
-    await expect(mark).not.toHaveText(ascText ?? "");
-    const desc = await shot(page, clip);
-    await expectShots(
-      false,
-      [
-        ["ascending", asc],
-        ["descending", desc],
-      ],
-      "ascending and descending look the same",
-    );
-    // The planted break: the direction drawn by a box-shadow above or below an empty mark
-    const handle = await mark.elementHandle();
-    if (!handle) throw new Error("could not check: no sort mark");
-    const marked = async (direction: string, offset: string) => {
-      await set(direction);
-      await style(handle, {
-        "font-size": "0",
-        display: "inline-block",
-        "inline-size": "8px",
-        "block-size": "8px",
-        "box-shadow": `0 ${offset} 0 0 rgb(255, 0, 0)`,
-      });
-      return shot(page, clip);
-    };
-    const brokenAsc = await marked("asc", "-3px");
-    const brokenDesc = await marked("desc", "3px");
-    await expectShots(
-      true,
-      [
-        ["ascending with the break", brokenAsc],
-        ["descending with the break", brokenDesc],
-      ],
-      "the planted break (a direction drawn by box-shadow only) still differs, so the check cannot fail",
-    );
-  });
+      // The planted break: the mark's own drawing taken away (its class, so the stylesheet draws no triangle, and its
+      // text) and the direction drawn by a box-shadow above or below the empty mark
+      const handle = await mark.elementHandle();
+      if (!handle) throw new Error("could not check: no sort mark");
+      const marked = async (direction: string, offset: string) => {
+        await set(direction);
+        await expect(mark).toHaveAttribute("data-sdt-direction", direction);
+        await handle.evaluate((el) => el.removeAttribute("class"));
+        await style(handle, {
+          "font-size": "0",
+          display: "inline-block",
+          "inline-size": "8px",
+          "block-size": "8px",
+          "box-shadow": `0 ${offset} 0 0 rgb(255, 0, 0)`,
+        });
+        return shot(page, clip);
+      };
+      const brokenAsc = await marked("asc", "-3px");
+      const brokenDesc = await marked("desc", "3px");
+      await expectShots(
+        true,
+        [
+          ["ascending with the break", brokenAsc],
+          ["descending with the break", brokenDesc],
+        ],
+        "the planted break (a direction drawn by box-shadow only) still differs, so the check cannot fail",
+      );
+    });
 
   test("loading: the progress indicator, Still loading and Cancel are drawn", async ({
     page,

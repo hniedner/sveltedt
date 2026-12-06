@@ -10,6 +10,23 @@ import type {
 
 type CategoricalFilter = Extract<DataTableFilter, { kind: "categorical" }>;
 
+// A categorical filter whose `options` is an empty list, as a page that loads its options from the server starts
+const noOptions = (filter: unknown): boolean => {
+  const { kind, options } = (filter ?? {}) as Record<string, unknown>;
+  return (
+    kind === "categorical" && Array.isArray(options) && options.length === 0
+  );
+};
+
+// A column's filter, or null when it has none: left out, null, or categorical with no options yet (FILT-32). Not
+// checked here: what is left may be a fault of FILT-32's table.
+export function filterOf<Filter>(column: {
+  readonly filter?: Filter | null;
+}): Filter | null {
+  const filter = column.filter ?? null;
+  return noOptions(filter) ? null : filter;
+}
+
 // The options a categorical filter offers: its given ones, then with `emptyOption` one more for no value, last, whose
 // value is '' (FILT-53)
 export function offered(
@@ -37,18 +54,39 @@ export interface Badge {
   text: string;
 }
 
-// The badges of the applied filters, in column order whatever the key order of `filters` (FILT-31). A text filter
-// applies while its text is not blank, a categorical one while something is selected; the input is valid here
-// (FILT-32). A categorical badge names the selected options by label in the options' order, the empty option last
-// (FILT-22).
+// The filter the application applied to a column, read from `filters`' own keys only: a column id such as
+// `constructor` or `__proto__` would otherwise read what every object inherits (FILT-31)
+export const appliedFilter = <Row>(
+  filters: DataTableProps<Row>["filters"],
+  id: string,
+): DataTableFilterState | undefined =>
+  filters != null && Object.hasOwn(filters, id) ? filters[id] : undefined;
+
+// The badges of the applied filters, in column order whatever the key order of `filters` (FILT-31), those of the
+// hidden columns last, each label marked (FILT-23). A text filter applies while its text is not blank, a categorical
+// one while something is selected; the input is valid here (FILT-32). A categorical badge names the selected options
+// by label in the options' order, the empty option last (FILT-22).
 export function badges<Row>(
   columns: readonly DataTableColumn<Row>[],
   filters: DataTableProps<Row>["filters"],
   words: BadgeWords,
+  hidden: readonly string[],
 ): Badge[] {
+  const isHidden = (column: DataTableColumn<Row>) => hidden.includes(column.id);
   const found: Badge[] = [];
-  for (const column of columns) {
-    const badge = badgeText(column, filters?.[column.id], words);
+  for (const column of [
+    ...columns.filter((column) => !isHidden(column)),
+    ...columns.filter(isHidden),
+  ]) {
+    const label = isHidden(column)
+      ? words.hiddenColumn(column.label)
+      : column.label;
+    const badge = badgeText(
+      column,
+      label,
+      appliedFilter(filters, column.id),
+      words,
+    );
     if (badge !== null) found.push(badge);
   }
   return found;
@@ -56,12 +94,13 @@ export function badges<Row>(
 
 type BadgeWords = Pick<
   DataTableMessages,
-  "badgeText" | "badgeOptions" | "emptyOption"
+  "badgeText" | "badgeOptions" | "emptyOption" | "hiddenColumn"
 >;
 
-// A column's badge, or null while its state applies nothing
+// A column's badge, with the label it shows, or null while its state applies nothing
 function badgeText<Row>(
   column: DataTableColumn<Row>,
+  label: string,
   state: DataTableFilterState | undefined,
   words: BadgeWords,
 ): Badge | null {
@@ -71,7 +110,7 @@ function badgeText<Row>(
       ? null
       : {
           id: column.id,
-          text: words.badgeText({ label: column.label, text: state.text }),
+          text: words.badgeText({ label, text: state.text }),
         };
   if (state.selected.length === 0) return null;
   // An applied categorical state sits on a column whose filter is categorical (FILT-32 refuses the rest)
@@ -80,7 +119,7 @@ function badgeText<Row>(
     .map((option) => option.label);
   return {
     id: column.id,
-    text: words.badgeOptions({ label: column.label, options }),
+    text: words.badgeOptions({ label, options }),
   };
 }
 
@@ -99,9 +138,9 @@ export function toggled(
 }
 
 // "Reset table" shows while `onreset` is given and a column is sortable or has a filter. The alert state keeps it for
-// a fault of SORT-15, FILT-32 or THEME-31, where the columns have passed RND-05's checks (their own sort, filter, class
-// or alignment settings may be the fault): it is the application's way back from a state the table cannot show
-// (FILT-30).
+// a fault of SORT-15, FILT-32, COL-25, THEME-31 or THEME-61, where the columns have passed RND-05's checks (their own
+// sort, filter, class or alignment settings, the column state or a variant may be the fault): it is the application's
+// way back from a state the table cannot show (FILT-30).
 export function resetShown<Row>(
   fault: TableFault | null,
   columns: readonly DataTableColumn<Row>[],
@@ -111,6 +150,6 @@ export function resetShown<Row>(
   return (
     typeof onreset === "function" &&
     (fault === null || keepsReset.includes(fault)) &&
-    columns.some((column) => column.sortable || column.filter)
+    columns.some((column) => column.sortable || filterOf(column))
   );
 }

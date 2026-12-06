@@ -95,19 +95,22 @@ most `limit` of them, in the given order, with `total` and `unfilteredTotal` bot
   | `{ offset: -1, limit: 10 }`, `{ offset: 1.5, limit: 10 }`, `{ offset: '0', limit: 10 }`, `{ offset: NaN, limit: 10 }`, `{ offset: Infinity, limit: 10 }` | `offset` |
   | `{}`, `{ limit: 0 }`, `{ limit: -1 }`, `{ limit: 2.5 }`, `{ limit: '10' }`, `{ limit: Infinity }` | `limit` |
   | `{ sort: 'id', limit: 10 }`, `{ sort: [{ id: 'id', direction: 'up' }], limit: 10 }`, `{ sort: [{ direction: 'asc' }], limit: 10 }`, `{ sort: [null], limit: 10 }` | `sort` |
-  | `{ sort: [{ id: 'id', direction: 'asc' }, null], limit: 10 }`, `{ sort: [{ id: 'id', direction: 'asc' }, { id: 'id', direction: 'up' }], limit: 10 }` | `sort` |
+  | `{ sort: [{ id: 'id', direction: 'asc' }, null], limit: 10 }`, `{ sort: [{ id: 'id', direction: 'asc' }, { id: 'name', direction: 'up' }], limit: 10 }` | `sort` |
+  | `{ sort: [{ id: 'id', direction: 'asc' }, { id: 'id', direction: 'desc' }], limit: 10 }` (a column named twice) | `sort`, and "at most once" |
   | `{ filters: [], limit: 10 }`, `{ filters: null, limit: 10 }` | `filters` |
   | `{ search: 3, limit: 10 }` | `search` |
   | `null`, `'q'` | `query` |
 
   After a refusal, the same function answers `{ offset: 5, limit: 2 }` with r5, r6.
 - Reason: a bad query is a caller's mistake the type does not reach (a JavaScript caller, or a query read from a URL);
-  answering it with a guessed page would hide the mistake. The message names the field so it is found.
+  answering it with a guessed page would hide the mistake. The message names the field so it is found. A column named
+  twice in the sort is refused as the table refuses it (`sortColumnDuplicate`): its second entry could order nothing,
+  and a sort's work then stays within one entry per column of the map.
 - Layer: public interface.
 - Traces: PRD-B21.
 
 **LOCAL-05** `query(q)` MUST refuse a sort entry or a filter that names a column id the map does not hold as its own
-key, naming the id and whether it is a sort or a filter.
+key, naming the id (one of more than 64 characters by its length alone) and whether it is a sort or a filter.
 - Examples (map `{ id: {}, name: {} }`):
 
   | Query (with `limit: 10`) | Message names |
@@ -117,11 +120,15 @@ key, naming the id and whether it is a sort or a filter.
   | `filters: { city: { kind: 'text', text: 'x' } }` | `"city"`, and that it is a filter |
   | `sort: [{ id: 'toString', direction: 'asc' }]` | `"toString"`, and that it is a sort |
   | `filters: { constructor: { kind: 'text', text: 'x' } }` | `"constructor"`, and that it is a filter |
+  | `sort: [{ id: 'x'.repeat(64), direction: 'asc' }]` | the 64 `x` in quotes, and that it is a sort |
+  | `sort: [{ id: 'x'.repeat(65), direction: 'asc' }]` | "an id of 65 characters", and that it is a sort |
+  | `filters: { [a 100,000-character id]: { kind: 'text', text: 'x' } }` | "an id of 100000 characters", and that it is a filter; the message is under 200 characters |
 
   A sort and a filter on `id` and `name` are not refused.
 - Reason: a column the map lacks has no value to order or match by; answering without it would show rows in an order
   or with a filter the user did not get, silently. Only the map's own keys count, so a name every object inherits is no
-  column. The connection helper refuses the same case (`spec/connection.md`).
+  column. The connection helper refuses the same case (`spec/connection.md`). The id comes from the client, and a
+  server may log or return the message, so a long id is not repeated (as LOCAL-46 does for a word).
 - Layer: public interface.
 - Traces: PRD-B21.
 
@@ -433,6 +440,9 @@ is longer than one character; every character means itself. A text that leaves n
   | '!50"' | a, b, c, d, e, f, h |
   | '!r', '', '   ', '"', '""', '!' | all |
   | '“red apple"' (a curly quote that a straight one closes: it searches `“red apple`) | none |
+  | '"red" pear' | b |
+  | '"red apple" red', '"apple" "red"' | a |
+  | 'red pe\tar' (a tab splits no word) | none |
 
   Combining marks are removed from text already decomposed too: rows a, b holding `'Cafe\u0301 au lait'` (e and a
   combining accent) and 'Cafe': '"cafe au"' finds a, 'CAFÉ' finds a and b (DataTables keeps the marks of decomposed
@@ -876,6 +886,38 @@ source's and shows no pager until they arrive, MUST show the loading state, then
 - Layer: component (the probe `test/LocalFetchProbe.svelte`).
 - Traces: PRD-B21, PRD-B15.
 
+**LOCAL-44** A search text and a text filter's text MUST be split into the words of LOCAL-20 in time linear in their
+length.
+- Examples: over one row holding 'x', the search and the text filter `“ ` (an opening curly quote and a space)
+  written 50,000 times, 100,000 characters, are each answered within 500 ms, with no row (each part is the word `“`);
+  so is the search `"x" ` followed by that text (the phrase `x`, then the same words).
+  The words of every LOCAL-20 example stay as they are.
+- Reason: on a server the client chooses the text (the guide's "On a server"), and the route caps its length; a split
+  whose time grew with the square of the length would make that cap far weaker than it reads (a 100,000-character text
+  took seconds).
+- Layer: public interface.
+- Traces: PRD-B21.
+
+**LOCAL-45** A column whose entry declares `type: 'number'` MUST read a text as a number (LOCAL-15) in time linear in
+its length.
+- Examples: rows a, b holding 80,000 digits `1` followed by `x`, and `'2'`: ascending order is a, b, the first text
+  being no number, given within 500 ms.
+- Reason: as LOCAL-44: the rows may hold text the application did not write.
+- Layer: public interface.
+- Traces: PRD-B21.
+
+**LOCAL-46** `query(q)` MUST refuse a search word, a text filter's word or a selected value that the host's regular
+expressions cannot hold, with an `Error` that says it is too long to match and holds none of its text.
+- Examples: over rows a, b, c holding 'x', 'y', '一', the search, the text filter and the selection of one word of
+  40,000 `x`, and of one word of 40,000 `一`, are each refused with a message under 200 characters that says "too long
+  to match"; the search 'y' then gives b.
+- Reason: the host builds a regular expression per word, and one of about 32,000 characters or more is too large for
+  it in V8, the engine of Node and Chrome (other engines' limits differ, Safari's is higher); its own error would
+  repeat the whole text, which a server may log or return, and is no refusal that names the problem. A route caps its
+  texts (the guide's "On a server"), so the table's fields never reach this.
+- Layer: public interface.
+- Traces: PRD-B21.
+
 ## Trace
 
 ### Statement -> PRD
@@ -925,12 +967,15 @@ source's and shows no pager until they arrive, MUST show the loading state, then
 | LOCAL-41 | PRD-B21, PRD-P4 |
 | LOCAL-42 | PRD-B21 |
 | LOCAL-43 | PRD-B21, PRD-B15 |
+| LOCAL-44 | PRD-B21 |
+| LOCAL-45 | PRD-B21 |
+| LOCAL-46 | PRD-B21 |
 
 ### PRD must -> statements
 
 | PRD id | Statements | Coverage |
 |---|---|---|
-| PRD-B21 | LOCAL-01 to LOCAL-43 | in part: the export paths are PKG-01, PKG-11 and CON-48 of `spec/package.md`; the site's page is LPAGE-01 to LPAGE-05 of `spec/site.md`; the guide `docs/guides/local-rows.md` shows the consumer's local page (DOC-01) |
+| PRD-B21 | LOCAL-01 to LOCAL-46 | in part: the export paths are PKG-01, PKG-11 and CON-48 of `spec/package.md`; the site's page is LPAGE-01 to LPAGE-05 of `spec/site.md`; the guide `docs/guides/local-rows.md` shows the consumer's local page (DOC-01) |
 | PRD-S4 | LOCAL-10, LOCAL-15, LOCAL-16, LOCAL-24, LOCAL-28 | in part: the table's refusals are `spec/table.md`'s |
 | PRD-B26 | LOCAL-01, LOCAL-23, LOCAL-33 | in part: the rest is `spec/table.md`'s |
 | PRD-B25 | LOCAL-23 | in part: the search field is `spec/table.md`'s |

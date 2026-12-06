@@ -10,11 +10,9 @@ Planned, in this order:
 
 - **Columns** (PRD-B10, PRD-B11, PRD-B12, PRD-A7; [#89] to [#92]): the column chooser, hiding, reordering and
   resizing, each with a way that needs no drag. They come as one group, after the local data source of 0.3.0.
-- **A finished look with the stylesheet alone** (PRD-T17, PRD-T6's defaults, PRD-B9's rows-per-page select on its own;
-  [#452]): the stylesheet gives the table its structure and system colours, but the table is only as wide as its
-  content, rows are not striped, the header has no rule of its own, the sort mark is a text arrow, and the controls
-  above the table and the pager's parts are not set on spaced lines. It is planned with the columns group (milestone 7:
-  [#452], [#456], [#457]).
+  Resizing sets the widths in the browser, as a strict content-security policy refuses them in the markup: only a
+  table that gives `columnState.widths` is affected, and rendered on the server it shows equal columns at the region's
+  width until it hydrates.
 - **Row selection and child rows** (PRD-B13, PRD-B27; [#95], [#97], [#98]): the group after columns.
 - **The sticky header and sticky columns** (PRD-B14; [#104], [#173]): they need the column and selection columns in
   place first.
@@ -34,7 +32,7 @@ Planned, in this order:
   Chrome and Edge 114, Firefox 128 or Safari 17; those floor versions are covered only in part, by static checks of
   the JavaScript APIs and the stylesheet; WebKit stands for Safari, which Playwright cannot drive.
 - **Styling variants, and the sort mark at an aligned edge** (PRD-T13, PRD-T10, PRD-T14 in part; [#118], [#400]):
-  `orderColumn`, the striped, hover, bordered and compact variants, and the sort mark at the edge a column's `align`
+  `orderColumn`, the compact variant, and the sort mark at the edge a column's `align`
   names. Until then the public classes and the class hooks of the [styling guide](styling.md) style the table.
 - **The test site's page with every feature** (PRD-W6, [#172]) and its check that the site imports SvelteDT only
   through the package's exports (PRD-W1): the page needs the features above, and the import check is not yet built.
@@ -90,8 +88,5 @@ Not planned (owner's decisions; each may follow if adopters ask):
 [#400]: https://github.com/hniedner/sveltedt/issues/400
 [#414]: https://github.com/hniedner/sveltedt/issues/414
 [#432]: https://github.com/hniedner/sveltedt/issues/432
-[#452]: https://github.com/hniedner/sveltedt/issues/452
-[#456]: https://github.com/hniedner/sveltedt/issues/456
-[#457]: https://github.com/hniedner/sveltedt/issues/457
 [#460]: https://github.com/hniedner/sveltedt/issues/460
 [#461]: https://github.com/hniedner/sveltedt/issues/461

@@ -1,5 +1,20 @@
 import { untrack } from "svelte";
 
+// A focus by script on a region that is no Tab stop: tabindex -1 for that focus, gone when the region loses it, unless
+// A11Y-12 has made it a stop (0) meanwhile. Once per focus: a region that already holds -1 has its blur listener
+function holdFocus(box: HTMLElement): void {
+  if (box.getAttribute("tabindex") === "-1") return;
+  box.tabIndex = -1;
+  box.addEventListener(
+    "blur",
+    () => {
+      if (box.getAttribute("tabindex") === "-1")
+        box.removeAttribute("tabindex");
+    },
+    { once: true },
+  );
+}
+
 // The slow-load state of PRD-B2, one per table: `shown` is the progress indicator being in the component, `held` its
 // 500 ms minimum still running, `still` the still-loading text being shown, `started` whether a load or refetch has
 // started since mount. Read as `view.still`, never destructured, so the reads stay reactive. The class also keeps the
@@ -13,6 +28,7 @@ export class TableView {
   // until unmount (STATE-15); before it, none (STATE-29). The table's markup also reads `pending`, because this field
   // is set by an effect, which does not run on the server, where a loading table must already have its room
   started = $state(false);
+  readonly #region: () => HTMLElement | null;
 
   // Built only while a component initialises (its effects need that context), at the place the table's script gives
   // it. `pending` is read in the first effect, so a change of it reruns that one; `ending` is the table's focus
@@ -22,6 +38,7 @@ export class TableView {
     ending: () => void,
     region: () => HTMLElement | null,
   ) {
+    this.#region = region;
     // 1 s of pending without a gap shows the indicator (STATE-09); a gap clears the delay. Once nothing is pending and
     // the minimum has passed, the indicator goes (STATE-10) and the still-loading text with it (STATE-12)
     $effect(() => {
@@ -66,10 +83,22 @@ export class TableView {
       if (!box || typeof ResizeObserver === "undefined") return;
       const observer = new ResizeObserver(() => {
         if (box.scrollWidth > box.clientWidth) box.tabIndex = 0;
+        // A focused region keeps a stop for its focus (FILT-50): with none, the browser would move focus to the body.
+        // :focus, not document.activeElement, which is the shadow host for a table inside a shadow root
+        else if (box.matches(":focus")) holdFocus(box);
         else box.removeAttribute("tabindex");
       });
       for (const element of [box, ...box.children]) observer.observe(element);
       return () => observer.disconnect();
     });
+  }
+
+  // Moves focus to the region (FILT-50), also while it is no Tab stop
+  focusRegion(): void {
+    const box = this.#region();
+    // Stryker disable next-line ConditionalExpression: unreachable, a badge shows only with valid input, so the region is there
+    if (!box) return;
+    if (!box.hasAttribute("tabindex")) holdFocus(box);
+    box.focus();
   }
 }

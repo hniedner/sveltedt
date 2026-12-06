@@ -133,7 +133,7 @@ describe("LOCAL-04", () => {
       {
         sort: [
           { id: "id", direction: "asc" },
-          { id: "id", direction: "up" },
+          { id: "name", direction: "up" },
         ],
         limit: 10,
       },
@@ -144,7 +144,22 @@ describe("LOCAL-04", () => {
   it.each(rows)("refuses %s, naming %s", (_row, q, named) => {
     const run = createLocalQuery<Row>(options());
     const error = refusal(() => run(bad<DataTableQuery>(q)));
-    expect(error.message).toContain(named);
+    expect(error.message).toContain(
+      named === "query"
+        ? "The query must be an object"
+        : `The query's ${named} must be`,
+    );
+  });
+
+  it("refuses a sort that names a column twice, naming sort and saying at most once", () => {
+    const run = createLocalQuery<Row>(options());
+    const sort = [
+      { id: "id", direction: "asc" },
+      { id: "id", direction: "desc" },
+    ];
+    const error = refusal(() => run(bad<DataTableQuery>({ sort, limit: 10 })));
+    expect(error.message).toContain("The query's sort must be");
+    expect(error.message).toContain("at most once");
   });
 
   it("still answers a good query after a refusal", () => {
@@ -158,6 +173,7 @@ describe("LOCAL-04", () => {
 describe("LOCAL-05", () => {
   const MAP: Record<string, LocalColumn<Row>> = { id: {}, name: {} };
   const text = { kind: "text", text: "x" };
+  const LONG_ID = "<b>".repeat(25_000) + "x".repeat(25_000);
   const rows: [string, unknown, string, string][] = [
     [
       "sort on city",
@@ -195,6 +211,24 @@ describe("LOCAL-05", () => {
       '"constructor"',
       "filter",
     ],
+    [
+      "sort on a 64-character id",
+      { sort: [{ id: "x".repeat(64), direction: "asc" }], limit: 10 },
+      JSON.stringify("x".repeat(64)),
+      "sort",
+    ],
+    [
+      "sort on a 65-character id",
+      { sort: [{ id: "x".repeat(65), direction: "asc" }], limit: 10 },
+      "an id of 65 characters",
+      "sort",
+    ],
+    [
+      "filter on a 100,000-character id",
+      { filters: { [LONG_ID]: text }, limit: 10 },
+      "an id of 100000 characters",
+      "filter",
+    ],
   ];
 
   it.each(rows)("refuses %s", (_row, q, id, kind) => {
@@ -205,6 +239,18 @@ describe("LOCAL-05", () => {
     expect(message.toLowerCase()).not.toContain(
       kind === "sort" ? "filter" : "sort",
     );
+  });
+
+  it("names an id longer than 64 characters by its length alone", () => {
+    const run = createLocalQuery<Row>(options({ columns: MAP }));
+    for (const q of [
+      { sort: [{ id: LONG_ID, direction: "asc" }], limit: 10 },
+      { filters: { [LONG_ID]: text }, limit: 10 },
+    ]) {
+      const message = refusal(() => run(bad<DataTableQuery>(q))).message;
+      expect(message.length).toBeLessThan(200);
+      expect(message).not.toMatch(/xxxx|<b>/);
+    }
   });
 
   it("does not refuse a sort and a filter on columns the map holds", () => {

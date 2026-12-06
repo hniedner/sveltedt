@@ -211,8 +211,8 @@ const COMPONENTS = [
   ),
 ].map((m) => m[1] ?? "");
 
-test("REF-02: the root export names the components DataTable and Pagination", () => {
-  assert.deepEqual(COMPONENTS, ["DataTable", "Pagination"]);
+test("REF-02: the root export names the components DataTable, Pagination and PageSize", () => {
+  assert.deepEqual(COMPONENTS, ["DataTable", "Pagination", "PageSize"]);
 });
 // @spec("REF-02")
 for (const component of COMPONENTS) {

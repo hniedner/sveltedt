@@ -106,6 +106,40 @@ test.describe("FILT-65, Enter in the search field or a text filter's field does 
         "could not check: Enter in Note did not submit",
       ).toBe(1);
     });
+
+  // The column chooser's checkbox, on the columns page (section 12): its Enter is the chooser's, not the form's
+  test("the checkbox Name, in the open column chooser", async ({ page }) => {
+    await page.goto("/columns.html?form");
+    await page.getByRole("button", { name: "Columns", exact: true }).click();
+    const field = page
+      .getByRole("dialog", { name: "Columns", exact: true })
+      .getByRole("checkbox", { name: "Name", exact: true });
+    await expect(
+      field,
+      "could not check: the chooser holds no box Name",
+    ).toHaveCount(1);
+    await field.focus();
+    await field.press("Enter");
+    expect(
+      await page.evaluate(() => {
+        const { oncolumnstate, onsort, onfilter, submits } = (
+          window as unknown as {
+            __calls: Record<string, unknown[] | number>;
+          }
+        ).__calls;
+        return { oncolumnstate, onsort, onfilter, submits };
+      }),
+    ).toEqual({ oncolumnstate: [], onsort: [], onfilter: [], submits: 0 });
+    await page.getByLabel("Note").press("Enter");
+    expect(
+      await page.evaluate(
+        () =>
+          (window as unknown as { __calls: { submits: number } }).__calls
+            .submits,
+      ),
+      "could not check: Enter in Note did not submit",
+    ).toBe(1);
+  });
 });
 
 // @spec("FILT-67")

@@ -36,36 +36,20 @@ table and pager props as the connection helper and no request. This page of the 
 </script>
 
 <DataTable
-  rows={source.table.rows}
+  {...source.table}
   {columns}
   getRowId={({ row }) => row.id}
   caption="Orders"
   regionLabel="Orders"
-  status={source.table.status}
-  busy={source.table.busy}
-  searchDelay={source.table.searchDelay}
-  sort={source.table.sort}
-  onsort={source.table.onsort}
-  search={source.table.search}
-  onsearch={source.table.onsearch}
-  filters={source.table.filters}
-  onfilter={source.table.onfilter}
-  onclearfilter={source.table.onclearfilter}
-  onclearfilters={source.table.onclearfilters}
-  onreset={source.table.onreset}
 />
 {#if source.pager}
-  <Pagination
-    offset={source.pager.offset}
-    limit={source.pager.limit}
-    total={source.pager.total}
-    unfilteredTotal={source.pager.unfilteredTotal}
-    onpage={source.pager.onpage}
-    onsize={source.pager.onsize}
-    label="Orders pages"
-  />
+  <Pagination {...source.pager} label="Orders pages" />
 {/if}
 ```
+
+`{...source.table}` passes the table every prop the source holds for it, and `{...source.pager}` the pager's. Write the
+spread first: a prop after it overrides the source's value (as `status` does under "Rows that arrive later" below), and
+the spread overrides a prop before it.
 
 `createLocalSource`, from `@coding_doc/sveltedt/local`, takes:
 
@@ -144,25 +128,15 @@ the pager out (until then it would read "Showing 0 to 0 of 0 rows"); when the ro
 </script>
 
 <DataTable
-  rows={source.table.rows}
+  {...source.table}
   {columns}
   getRowId={({ row }) => row.id}
   caption="Orders"
   regionLabel="Orders"
   status={fetched === "done" ? source.table.status : fetched}
-  searchDelay={source.table.searchDelay}
-  search={source.table.search}
-  onsearch={source.table.onsearch}
 />
 {#if fetched === "done" && source.pager}
-  <Pagination
-    offset={source.pager.offset}
-    limit={source.pager.limit}
-    total={source.pager.total}
-    unfilteredTotal={source.pager.unfilteredTotal}
-    onpage={source.pager.onpage}
-    label="Orders pages"
-  />
+  <Pagination {...source.pager} label="Orders pages" />
 {/if}
 ```
 
@@ -186,4 +160,7 @@ that text. Measured in Node 26 on a laptop, with every word found in every row: 
 for a search of 1,000 one-letter words (2 KB) and 828 ms for 4,000 (8 KB), and 100,000 rows took 16 seconds for
 8,000 (16 KB), about 7 ns per row, cell and word. A server
 route that passes a client's query to `createLocalQuery` caps the length of its search and filter texts first; the
-table's own fields send at most 255 characters (`maxLength`).
+table's own fields send at most 255 characters (`maxLength`). Reading those texts into words, and a text as a number,
+takes time linear in their length; a sort that names a column twice, or a word or selected value too long to match
+(about 32,000 characters in V8, the engine of Node and Chrome), is refused with an `Error` that holds none of the
+text, and a column id the map lacks is named by its length alone when it has more than 64 characters.

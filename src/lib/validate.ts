@@ -1,5 +1,6 @@
 import { firstFault, hasDuplicate, isEmpty } from "./checks.js";
 import type { TableFault } from "./faults.ts";
+import { filterOf } from "./filters.js";
 import type { DataTableProps } from "./types.ts";
 
 // undefined never reaches here: DataTable.svelte defaults status to 'ready' first; null does, and is refused (RND-05)
@@ -16,8 +17,8 @@ const isSortEntry = (entry: unknown): boolean =>
 // No type guard on purpose: Array.isArray would widen a readonly array to any[]
 const isList = (value: unknown): boolean => Array.isArray(value);
 
-// The code of the first fault, in the order of RND-05's table, SORT-15's, FILT-32's and then THEME-31's, or null when the
-// input is valid
+// The code of the first fault, in the order of RND-05's table, SORT-15's, FILT-32's, COL-25's, THEME-31's and then
+// THEME-61's, or null when the input is valid
 export function validateTable<Row>(
   input: Pick<
     DataTableProps<Row>,
@@ -38,6 +39,10 @@ export function validateTable<Row>(
     | "maxLength"
     | "rowClass"
     | "cellClass"
+    | "columnState"
+    | "striped"
+    | "hover"
+    | "cellBorders"
   > & { emptyOption: string },
 ): TableFault | null {
   const { rows, columns, getRowId, caption, regionLabel, status } = input;
@@ -95,10 +100,25 @@ const propFault = <Row>(
   sortFault(input.columns, input.sort, input.onsort) ??
   filterFault(input) ??
   searchFault(input) ??
-  classFault(input);
+  columnStateFault(input.columnState) ??
+  styleFault(input);
+
+// COL-25: the column state given and not an object, `hidden` not a list, `order` given and not a list, `widths` given
+// and not an object: a wrong shape. Null is no state, no order and no widths; content that no longer fits the columns
+// (an id that names no column, one named twice, every column hidden) is no fault, the table normalises it
+function columnStateFault(columnState: unknown): TableFault | null {
+  if (!given(columnState)) return null;
+  const state = isObject(columnState) ? columnState : {};
+  const { hidden, order, widths } = state;
+  return firstFault<TableFault>([
+    ["columnStateInvalid", () => !isObject(columnState) || !isList(hidden)],
+    ["columnStateInvalid", () => given(order) && !isList(order)],
+    ["columnStateInvalid", () => given(widths) && !isObject(widths)],
+  ]);
+}
 
 const ALIGNS: readonly unknown[] = ["start", "center", "end"];
-// A setting given as undefined or null counts as not given (section 17 of the spec)
+// A setting given as undefined or null counts as not given (sections 17 and 18 of the spec)
 const given = (value: unknown): boolean =>
   value !== undefined && value !== null;
 
@@ -144,14 +164,17 @@ function resultsInvalid<Row>({
   }
 }
 
-// THEME-31's faults, with THEME-56's as classInvalid. They stay after SORT-15's, FILT-32's and the search's; COL-25's,
-// SEL-10's and CHILD-09's go before this call (THEME-55), THEME-38's after it.
-function classFault<Row>(
+// THEME-31's faults, with THEME-56's as classInvalid, then THEME-61's: a variant given and not a boolean (null and
+// undefined are the default). They stay after SORT-15's, FILT-32's and the search's; COL-25's, SEL-10's and CHILD-09's
+// go before this call (THEME-55), THEME-38's after it.
+function styleFault<Row>(
   input: Parameters<typeof validateTable<Row>>[0],
 ): TableFault | null {
-  const { columns } = input;
+  const { columns, striped, hover, cellBorders } = input;
   const notText = (value: unknown): boolean =>
     given(value) && typeof value !== "string";
+  const notBoolean = (value: unknown): boolean =>
+    given(value) && typeof value !== "boolean";
   return firstFault<TableFault>([
     [
       "classInvalid",
@@ -166,6 +189,11 @@ function classFault<Row>(
         columns.some(
           (column) => given(column.align) && !ALIGNS.includes(column.align),
         ),
+    ],
+    [
+      "variantInvalid",
+      () =>
+        [striped, hover, cellBorders].some((variant) => notBoolean(variant)),
     ],
   ]);
 }
@@ -284,8 +312,8 @@ function filterShapeFault(filter: unknown, emptyLabel: string): boolean {
   return [
     // Neither a text nor a categorical filter
     () => kind !== "categorical",
-    // No options, or not a list
-    () => !isList(options) || given.length === 0,
+    // Options that are not a list (an empty list is no filter: filterOf)
+    () => !isList(options),
     // An option that is no object, or has an empty value or label
     () =>
       given.some(
@@ -325,17 +353,15 @@ function entryFault(entry: unknown, filter: unknown): boolean {
     : selectionFault(entry["selected"], optionValues(filter));
 }
 
-// The filter faults of FILT-32's table, the first row that applies; a filter given as null is no filter, as left out
+// The filter faults of FILT-32's table, the first row that applies; a filter given as null, or categorical with an
+// empty options list, is no filter, as left out (filterOf)
 function filterFault(input: FilterInput): TableFault | null {
   const { columns, filters, emptyOption } = input;
-  const filtered = columns.filter(
-    (column) => (column.filter ?? undefined) !== undefined,
-  );
+  const filtered = columns.map(filterOf).filter((filter) => filter !== null);
   return firstFault<TableFault>([
     [
       "filterInvalid",
-      () =>
-        filtered.some((column) => filterShapeFault(column.filter, emptyOption)),
+      () => filtered.some((filter) => filterShapeFault(filter, emptyOption)),
     ],
     [
       "filterHandlerMissing",
@@ -353,7 +379,10 @@ function filterFault(input: FilterInput): TableFault | null {
       () =>
         isObject(filters) &&
         Object.entries(filters).some(([id, entry]) =>
-          entryFault(entry, columns.find((column) => column.id === id)?.filter),
+          entryFault(
+            entry,
+            filterOf(columns.find((column) => column.id === id) ?? {}),
+          ),
         ),
     ],
   ]);

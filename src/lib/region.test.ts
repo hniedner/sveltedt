@@ -117,6 +117,86 @@ describe("A11Y-12, the region's Tab stop in the simulated DOM", () => {
     ]);
   });
 
+  // A region that took focus by script (FILT-50) keeps a stop for it: -1 while it is no Tab stop, gone with its focus
+  it("gives a focused region tabindex -1 when the content fits, and removes it on blur", async () => {
+    const { region, observer } = await mount();
+    measure(region, 700, 600);
+    observer.callback();
+    region.focus();
+    measure(region, 600, 600);
+    observer.callback();
+    expect(document.activeElement).toBe(region);
+    expect(region.getAttribute("tabindex")).toBe("-1");
+    region.blur();
+    expect(region.hasAttribute("tabindex")).toBe(false);
+  });
+
+  it("keeps the Tab stop of a wide region on blur", async () => {
+    const { region, observer } = await mount();
+    measure(region, 600, 600);
+    region.tabIndex = -1;
+    region.focus();
+    observer.callback();
+    measure(region, 700, 600);
+    observer.callback();
+    region.blur();
+    expect(region.getAttribute("tabindex")).toBe("0");
+  });
+
+  // A hidden column's badge (FILT-50) on a wide region: focus there, and its Tab stop stays through the blur
+  it("a hidden column's badge focuses a wide region and keeps its tabindex 0", async () => {
+    render(
+      DataTable<Item>,
+      props({
+        columns: [
+          {
+            id: "id",
+            label: "Id",
+            value: ({ row }) => row.id,
+            filter: { kind: "text" },
+          },
+          { id: "note", label: "Note", value: () => "" },
+        ],
+        filters: { id: { kind: "text", text: "r" } },
+        onfilter: () => {},
+        onclearfilter: () => {},
+        onclearfilters: () => {},
+        columnState: { hidden: ["id"] },
+      }),
+    );
+    await tick();
+    const region = screen.getByRole("region", { name: "Orders table" });
+    measure(region, 700, 600);
+    Recorder.all[0]?.callback();
+    screen
+      .getByRole("button", {
+        name: "Clear filter Id (hidden column): contains “r”",
+      })
+      .click();
+    expect(document.activeElement).toBe(region);
+    expect(region.getAttribute("tabindex")).toBe("0");
+    region.blur();
+    expect(region.getAttribute("tabindex")).toBe("0");
+  });
+
+  // Inside a shadow root document.activeElement is the host, so the focused region is found by :focus
+  it("keeps tabindex -1 on a focused region inside a shadow root when the content fits", async () => {
+    const host = document.body.appendChild(document.createElement("div"));
+    const target = host.attachShadow({ mode: "open" });
+    render(DataTable<Item>, { target, props: props() });
+    await tick();
+    const region = target.querySelector<HTMLElement>('[role="region"]');
+    const [observer] = Recorder.all;
+    if (!region || !observer) throw new Error("no region or observer");
+    region.tabIndex = -1;
+    region.focus();
+    expect(document.activeElement).toBe(host);
+    measure(region, 600, 600);
+    observer.callback();
+    expect(region.getAttribute("tabindex")).toBe("-1");
+    host.remove();
+  });
+
   it("neither throws nor sets a tabindex where the environment has no ResizeObserver", async () => {
     vi.unstubAllGlobals();
     expect(typeof ResizeObserver).toBe("undefined");

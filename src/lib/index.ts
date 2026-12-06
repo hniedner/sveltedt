@@ -6,8 +6,10 @@
  */
 export { default as DataTable } from "./DataTable.svelte";
 export { default as Pagination } from "./Pagination.svelte";
+export { default as PageSize } from "./PageSize.svelte";
 export type {
   DataTableColumn,
+  DataTableColumnState,
   DataTableFilter,
   DataTableFilterOption,
   DataTableFilterState,
@@ -16,7 +18,10 @@ export type {
   DataTableQuery,
   DataTableQueryProps,
   DataTableSortEntry,
+  DataTableSortSummaryEntry,
   DataTableStatus,
+  PageSizeMessages,
+  PageSizeProps,
   PaginationMessages,
   PaginationProps,
   PaginationQueryProps,

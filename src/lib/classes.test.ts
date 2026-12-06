@@ -3,6 +3,7 @@ import { tick } from "svelte";
 import { describe, expect, it, vi } from "vitest";
 import SnippetsTable from "../../test/SnippetsTable.svelte";
 import DataTable from "./DataTable.svelte";
+import PageSize from "./PageSize.svelte";
 import Pagination from "./Pagination.svelte";
 import type { DataTableColumn, DataTableProps } from "./types.ts";
 
@@ -209,6 +210,18 @@ describe("THEME-50", () => {
     expect(withClass("sdt-field")).toEqual([screen.getByRole("searchbox")]);
   });
 
+  it("puts sdt-search on the global search's element only, not on a text filter's in its dialog", async () => {
+    const table = render(DataTable<Item>, { ...base, ...controls });
+    for (const dialog of table.container.querySelectorAll("[popover]"))
+      dialog.dispatchEvent(
+        Object.assign(new Event("beforetoggle"), { newState: "open" }),
+      );
+    await tick();
+    expect(withClass("sdt-search")).toEqual([
+      screen.getByRole("searchbox", { name: "Search" }).parentElement,
+    ]);
+  });
+
   // The filter dialogs are the elements with the role dialog, each named for its column; a closed popover is hidden
   const filterDialogs = () => screen.getAllByRole("dialog", { hidden: true });
   const labelsInDialogs = () =>
@@ -286,5 +299,21 @@ describe("THEME-50", () => {
     buttonsHoldOneClass();
     expect(withClass("sdt-button")).toEqual(screen.getAllByRole("button"));
     expect(withClass("sdt-field")).toEqual([screen.getByRole("combobox")]);
+    expect(withClass("sdt-size")).toEqual([
+      screen.getByRole("combobox").parentElement,
+    ]);
+  });
+
+  it("classes PageSize's select and its label", () => {
+    render(PageSize, { limit: 10, sizes: [10, 25], onsize: () => undefined });
+    expect(counts(FIVE)).toEqual([0, 0, 1, 0, 0]);
+    const select = screen.getByRole("combobox", { name: "rows per page" });
+    expect(withClass("sdt-field")).toEqual([select]);
+    expect(withClass("sdt-size")).toEqual([select.parentElement]);
+  });
+
+  it("puts sdt-size on no element of a table with every control", () => {
+    render(DataTable<Item>, { ...base, ...controls });
+    expect(withClass("sdt-size")).toEqual([]);
   });
 });

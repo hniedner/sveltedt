@@ -365,7 +365,7 @@ export const PROVES: Record<string, string[]> = {
   ],
   package: [
     ...["PKG-01", "PKG-02", "PKG-03", "PKG-04", "PKG-07", "PKG-08"],
-    ...["PKG-11"],
+    ...["PKG-11", "PKG-12"],
     ...["REL-08", "THEME-04"],
   ],
   consumer: [

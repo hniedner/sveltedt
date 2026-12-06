@@ -1,7 +1,8 @@
-// THEME-10, THEME-11, THEME-26, THEME-51, THEME-52, SORT-25 and PAGE-36: the table and its controls look the same whatever the application
-// loaded first (spec/table.md sections 6 to 8).
+// THEME-10, THEME-11, THEME-16, THEME-26, THEME-51, THEME-52, SORT-25 and PAGE-36: the table and its controls look the
+// same whatever the application loaded first (spec/table.md sections 6 to 8 and 12).
 // Each host is its own page load: the package's stylesheet alone, or Bootstrap 5.3's compiled CSS first.
 import { expect, test, type Locator, type Page } from "@playwright/test";
+import { computed, STRIPE } from "./colours.ts";
 import { cellPadding, expectTheme10 } from "./theme-table.ts";
 
 // The package's stylesheet is served as the file the package ships, unbundled, beside the application's file
@@ -38,7 +39,35 @@ test.describe("THEME-10", () => {
         await expectTheme10(page, rows);
       });
     }
+  for (const host of HOSTS)
+    test(`on the ${host.name} host: the header cells stay bold under a reset that gives th its parent's font`, async ({
+      page,
+    }) => {
+      // The application file of THEME-11's pages holds `th { font-weight: inherit }`; an element rule loses to the
+      // stylesheet's one class in any load order, so this page's order stands for a reset loaded first too
+      await page.goto(`/host-${host.page}-app.html?app`);
+      await expect(page.getByRole("table", { name: "Orders" })).toBeAttached();
+      expect(
+        await page
+          .getByRole("table", { name: "Orders" })
+          .getByRole("columnheader")
+          .evaluateAll((cells) =>
+            cells.map((cell) => getComputedStyle(cell).fontWeight),
+          ),
+      ).toEqual(["700", "700"]);
+    });
 });
+
+// THEME-11's application background (site/public/host-app.css) and the stripe's fallback (THEME-62)
+const APP_BACKGROUND = "rgb(255, 240, 200)";
+const MARK = "rgb(200, 230, 255)";
+const cellBackgrounds = (page: Page, name: string): Promise<string[]> =>
+  page
+    .getByRole("region", { name })
+    .getByRole("cell")
+    .evaluateAll((cells) =>
+      cells.map((cell) => getComputedStyle(cell).backgroundColor),
+    );
 
 // @spec("THEME-11")
 test.describe("THEME-11", () => {
@@ -58,10 +87,53 @@ test.describe("THEME-11", () => {
         Array(4).fill(["4px", "4px", "4px", "4px"]),
       );
       expect(await cellPadding(page, "Other table")).toEqual(
-        Array(4).fill(["8px", "12px", "8px", "12px"]),
+        Array(4).fill(["8px", "10px", "8px", "10px"]),
       );
+      // The same file's background: over the stripe (r1) and the surface (r2) in the first table only (THEME-62)
+      const stripe = await computed(page, STRIPE);
+      const surface = await computed(page, "Canvas");
+      expect(await cellBackgrounds(page, "Orders table")).toEqual(
+        Array(4).fill(APP_BACKGROUND),
+      );
+      expect(await cellBackgrounds(page, "Other table")).toEqual([
+        stripe,
+        stripe,
+        surface,
+        surface,
+      ]);
     });
   }
+  test("an application rule of one class from rowClass and cellClass, loaded before the stylesheet, overrides the stripe and the surface", async ({
+    page,
+  }) => {
+    await page.goto("/host-none-app-first.html?mark");
+    await expect(page.getByRole("table", { name: "Orders" })).toBeAttached();
+    expect(await sheetsOf(page)).toEqual([APP_SHEET, PACKAGE_SHEET]);
+    // r1 (striped) marked by its row, r2's Name cell by its cell; r2's Id cell keeps the surface
+    expect(await cellBackgrounds(page, "Orders table")).toEqual([
+      MARK,
+      MARK,
+      await computed(page, "Canvas"),
+      MARK,
+    ]);
+    // Under the pointer the marks stay; r2's unmarked Id cell shows the hover surface (THEME-63)
+    const cells = page
+      .getByRole("region", { name: "Orders table" })
+      .getByRole("cell");
+    await cells.nth(0).hover();
+    expect(await cells.nth(0).evaluate((td) => td.matches(":hover"))).toBe(
+      true,
+    );
+    expect((await cellBackgrounds(page, "Orders table")).slice(0, 2)).toEqual([
+      MARK,
+      MARK,
+    ]);
+    await cells.nth(3).hover();
+    expect((await cellBackgrounds(page, "Orders table")).slice(2)).toEqual([
+      await computed(page, "color-mix(in srgb, CanvasText 8%, Canvas)"),
+      MARK,
+    ]);
+  });
 });
 
 // The computed text-align of a column's header cell and its data cells in the table "Orders"
@@ -122,11 +194,11 @@ test("the list page's cells have the stylesheet's padding", async ({
   await expect(cell).toBeAttached();
   expect(
     await cell.evaluate((element) => getComputedStyle(element).padding),
-  ).toBe("8px 12px");
+  ).toBe("8px 10px");
 });
 
-// THEME-51, SORT-25 and PAGE-36: the controls' literal tables (spec/table.md sections 6, 7 and 8), measured on both
-// hosts as THEME-10 measures the table
+// THEME-16, THEME-51, SORT-25 and PAGE-36: the controls' literal tables (spec/table.md sections 6, 7, 8 and 12),
+// measured on both hosts as THEME-10 measures the table
 type Values = Record<string, string>;
 const SIDES = ["top", "right", "bottom", "left"];
 const sides = (name: string, values: string[]): Values =>
@@ -138,26 +210,32 @@ const sides = (name: string, values: string[]): Values =>
   );
 const CORNERS = ["top-left", "top-right", "bottom-right", "bottom-left"];
 const TRANSPARENT = "rgba(0, 0, 0, 0)";
-// The border colour of a control: `--sdt-control-border`'s fallback, CanvasText, black in each engine's light scheme
-const CANVAS_TEXT = "rgb(0, 0, 0)";
+// The fallbacks of `--sdt-control-border` and `--sdt-button-background` (PRD-T17), each a mix of system colours that
+// the test computes on a reference element of the page (systemColour)
+const EDGE = "color-mix(in srgb, CanvasText 55%, Canvas)";
+const FILL = "color-mix(in srgb, CanvasText 5%, Canvas)";
+// A control's values with the given border colour; a button on the line above the table also has a 12 px margin below
+// and a fill (THEME-60)
 const control = (
   display: string,
   appearance: string,
-  border = "1px",
+  edge: string,
+  extra: Values = {},
 ): Values => ({
   display,
   position: "static",
   "box-sizing": "border-box",
   ...sides("margin-*", ["0px"]),
-  ...sides("padding-*", ["4px", "8px"]),
-  ...sides("border-*-width", [border]),
+  ...sides("padding-*", ["6px", "10px"]),
+  ...sides("border-*-width", ["1px"]),
   ...sides("border-*-style", ["solid"]),
-  ...sides("border-*-color", [CANVAS_TEXT]),
+  ...sides("border-*-color", [edge]),
   ...Object.fromEntries(
     CORNERS.map((corner) => [`border-${corner}-radius`, "4px"]),
   ),
   "background-color": TRANSPARENT,
   appearance,
+  ...extra,
 });
 const sortButton: Values = {
   display: "inline-block",
@@ -186,6 +264,8 @@ const nav: Values = {
 // Each element's computed value of each property the expected values name, and whether its font-family, font-size,
 // line-height and color (or the named ones of them) equal its parent's
 const FONT = ["font-family", "font-size", "line-height", "color"];
+// A filled button's text is its own (--sdt-button-text), not its parent's
+const FILLED_FONT = ["font-family", "font-size", "line-height"];
 const measured = (locator: Locator, names: string[], font: string[]) =>
   locator.evaluateAll(
     (elements, [wanted, inherited]) =>
@@ -213,6 +293,14 @@ async function expectEach(
   const found = await measured(locator, Object.keys(expected), font);
   expect(found).toEqual(Array(count).fill({ values: expected, font: true }));
 }
+const canHover = (page: Page) =>
+  page.evaluate(() => matchMedia("(hover: hover)").matches);
+// Whether the pointer is over the element and whether it has focus
+const states = (locator: Locator) =>
+  locator.evaluate((element) => ({
+    hover: element.matches(":hover"),
+    focus: element === document.activeElement,
+  }));
 const sheetsIn = async (page: Page, host: (typeof HOSTS)[number]) =>
   expect(await sheetsOf(page)).toEqual([...host.before, PACKAGE_SHEET]);
 
@@ -225,20 +313,60 @@ test.describe("THEME-51", () => {
       await page.goto(`/host-${host.page}.html?controls`);
       await expect(page.getByRole("table", { name: "Orders" })).toBeAttached();
       await sheetsIn(page, host);
-      const button = control("inline-block", "none");
-      // Two badges ("Clear filter ..."), "Clear column filters", "Reset table"
+      const edge = await systemColour(page, EDGE);
+      const button = control("inline-block", "none", edge);
+      // Two badges ("Clear filter ..."), "Clear column filters", "Reset table": on the line above the table
       const toolbar = page.getByRole("button", {
         name: /^(Clear filter |Clear column filters$|Reset table$)/,
       });
-      await expectEach(toolbar, button, 4);
+      // Items of the root's flex box, so their display is block (THEME-60)
       await expectEach(
-        page.getByRole("button", { name: /^Filter / }),
-        button,
+        toolbar,
+        {
+          ...button,
+          display: "block",
+          "margin-top": "6px",
+          "margin-bottom": "6px",
+          "background-color": await systemColour(page, FILL),
+          color: await systemColour(page, "CanvasText"),
+        },
+        4,
+        FILLED_FONT,
+      );
+      // A filter button follows its column's label: its start margin is THEME-58's gap, 0.375em of 16 px. It shows its
+      // icon without a border (PRD-T17), the pointer outside the table and nothing focused
+      const filters = page.getByRole("button", { name: /^Filter / });
+      const [hovered, focused] = [filters.first(), filters.last()];
+      await page.mouse.move(0, 0);
+      await expectEach(
+        filters,
+        {
+          ...button,
+          "margin-left": "6px",
+          ...sides("border-*-color", [TRANSPARENT]),
+        },
         2,
       );
+      // Its border shows under the pointer and while it has focus; the pointer moves last, so a scroll the focus might
+      // cause cannot take the button from under it, and each state is checked to be the only one of its button
+      expect(
+        await canHover(page),
+        "could not check: the device cannot hover",
+      ).toBe(true);
+      await focused.focus();
+      await hovered.hover();
+      expect(
+        [await states(hovered), await states(focused)],
+        "could not check: the two states are not apart",
+      ).toEqual([
+        { hover: true, focus: false },
+        { hover: false, focus: true },
+      ]);
+      await expectEach(hovered, sides("border-*-color", [edge]), 1);
+      await expectEach(focused, sides("border-*-color", [edge]), 1);
       await expectEach(
         page.getByRole("searchbox"),
-        control("inline-block", "auto"),
+        control("inline-block", "auto", edge),
         1,
       );
       // The token, set on the root element, paints the border
@@ -249,18 +377,52 @@ test.describe("THEME-51", () => {
         ),
       );
       const token = sides("border-*-color", ["rgb(1, 2, 3)"]);
-      await expectEach(toolbar, token, 4);
+      await expectEach(toolbar, token, 4, FILLED_FONT);
       await expectEach(page.getByRole("searchbox"), token, 1);
+      await expectEach(hovered, token, 1);
+      await expectEach(focused, token, 1);
+    });
+    test(`on the ${host.name} host: a filter button keeps its border while its dialog is open, focus in the dialog`, async ({
+      page,
+    }) => {
+      await page.goto(`/host-${host.page}.html?controls`);
+      await sheetsIn(page, host);
+      const button = page.getByRole("button", {
+        name: "Filter Id",
+        exact: true,
+      });
+      await button.click();
+      // The dialog moves focus to its field on its toggle, which can come a frame after it shows
+      await expect(
+        page.getByRole("dialog", { name: "Id filter" }).getByRole("searchbox"),
+      ).toBeFocused();
+      await page.mouse.move(0, 0);
+      await expect(button).toHaveAttribute("aria-expanded", "true");
+      expect(
+        await states(button),
+        "could not check: the button is pointed at or focused",
+      ).toEqual({ hover: false, focus: false });
+      await expectEach(
+        button,
+        sides("border-*-color", [await systemColour(page, EDGE)]),
+        1,
+      );
     });
     test(`on the ${host.name} host: "Try again" has its values`, async ({
       page,
     }) => {
       await page.goto(`/host-${host.page}.html?failed`);
       await sheetsIn(page, host);
+      // After the region: 12 px above it, none below (THEME-60)
       await expectEach(
         page.getByRole("button", { name: "Try again" }),
-        control("inline-block", "none"),
+        control("block", "none", await systemColour(page, EDGE), {
+          "margin-top": "12px",
+          "background-color": await systemColour(page, FILL),
+          color: await systemColour(page, "CanvasText"),
+        }),
         1,
+        FILLED_FONT,
       );
     });
     test(`on the ${host.name} host: "Cancel", a flex item of the status line, has its values`, async ({
@@ -272,24 +434,133 @@ test.describe("THEME-51", () => {
       await page.clock.runFor(6000);
       await expectEach(
         page.getByRole("button", { name: "Cancel" }),
-        control("block", "none"),
+        control("block", "none", await systemColour(page, EDGE)),
         1,
       );
     });
   }
 });
 
+// WCAG 2's contrast ratio of two opaque colours the engines write as rgb() or color(srgb ...)
+function contrast(one: string, two: string): number {
+  const luminance = (colour: string) => {
+    const parts = /^(?:rgba?\(|color\(srgb )([^)]*)\)$/.exec(colour)?.[1];
+    if (!parts) throw new Error(`unread colour ${colour}`);
+    const scale = colour.startsWith("color(") ? 1 : 255;
+    const [r, g, b] = parts
+      .split(/[\s,/]+/)
+      .filter(Boolean)
+      .map((v) => Number(v) / scale);
+    const linear = (v: number) =>
+      v <= 0.04045 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4;
+    return 0.2126 * linear(r) + 0.7152 * linear(g) + 0.0722 * linear(b);
+  };
+  const [light, dark] = [luminance(one), luminance(two)].sort((a, b) => b - a);
+  return (light + 0.05) / (dark + 0.05);
+}
+
+// On a device that cannot hover (`hasTouch` gives `(hover: none)` in the three engines), the pointer over a filter
+// button shows no border: a tap would leave it on the tapped button
+// @spec("THEME-51")
+test.describe("THEME-51, a device that cannot hover", () => {
+  test.use({ hasTouch: true });
+  for (const host of HOSTS)
+    test(`on the ${host.name} host: the pointer over a filter button shows no border`, async ({
+      page,
+    }) => {
+      await page.goto(`/host-${host.page}.html?controls`);
+      await sheetsIn(page, host);
+      expect(
+        await canHover(page),
+        "could not check: the device can hover",
+      ).toBe(false);
+      const button = page.getByRole("button", { name: /^Filter / }).first();
+      await button.hover();
+      await expectEach(button, sides("border-*-color", [TRANSPARENT]), 1);
+    });
+});
+
+// @spec("THEME-51")
+test.describe("THEME-51, the fill's own text", () => {
+  for (const host of HOSTS)
+    test(`on the ${host.name} host: on a page that themes itself dark with no colour scheme, the filled buttons' text reads on their fill`, async ({
+      page,
+    }) => {
+      await page.goto(`/host-${host.page}.html?controls`);
+      await sheetsIn(page, host);
+      await page.evaluate(() => {
+        document.body.style.background = "rgb(17, 17, 17)";
+        document.body.style.color = "rgb(255, 255, 255)";
+      });
+      const pairs = await page
+        .getByRole("button", {
+          name: /^(Clear filter |Clear column filters$|Reset table$)/,
+        })
+        .evaluateAll((buttons) =>
+          buttons.map((button) => {
+            const style = getComputedStyle(button);
+            return [style.color, style.backgroundColor];
+          }),
+        );
+      expect(pairs).toHaveLength(4);
+      for (const [text, fill] of pairs)
+        expect(contrast(text, fill)).toBeGreaterThanOrEqual(4.5);
+    });
+});
+
+// THEME-10's properties of the region as one box per element kind (THEME-16, and THEME-52's option boxes)
+const box = (
+  display: string,
+  margin: string[],
+  padding: string[],
+  border: [string, string],
+  extra: Values = {},
+): Values => ({
+  display,
+  position: "static",
+  "box-sizing": "border-box",
+  ...sides("margin-*", margin),
+  ...sides("padding-*", padding),
+  ...sides("border-*-width", [border[0]]),
+  ...sides("border-*-style", [border[1]]),
+  ...extra,
+});
+const NONE: [string, string] = ["0px", "none"];
+const LINE: [string, string] = ["1px", "solid"];
 // A system colour as the page computes it: the value of an element the test gives the colour through the CSSOM (the
 // engines and platforms differ, and the site's CSP refuses a style attribute but allows the CSSOM)
-const systemColour = (page: Page, name: string) =>
-  page.evaluate((colour) => {
+const systemColour = (page: Page, name: string) => computed(page, name);
+// The px from each box's inline end to the first letter of its label's text, in a dialog's option labels
+const textAfterBox = (dialog: Locator) =>
+  dialog.locator("label:has(input[type=checkbox])").evaluateAll((labels) =>
+    labels.map((label) => {
+      const box = label.querySelector("input")?.getBoundingClientRect();
+      const text = [...label.childNodes].find(
+        (node): node is Text => node instanceof Text && /\S/.test(node.data),
+      );
+      if (box === undefined || text === undefined)
+        throw new Error("could not check: a label without its box or text");
+      const range = document.createRange();
+      const first = text.data.search(/\S/);
+      range.setStart(text, first);
+      range.setEnd(text, first + 1);
+      return (range.getBoundingClientRect().left - box.right).toFixed(1);
+    }),
+  );
+// The dialogs' shadow in the given colour (THEME-52), as the page computes it on a reference element, as a system
+// colour; its fallback colour by default
+const shadow = (
+  page: Page,
+  colour = "color-mix(in srgb, CanvasText 18%, transparent)",
+) =>
+  page.evaluate((value) => {
     const element = document.createElement("div");
-    element.style.color = colour;
+    element.style.boxShadow = `0 4px 16px ${value}`;
     document.body.append(element);
-    const computed = getComputedStyle(element).color;
+    const found = getComputedStyle(element).boxShadow;
     element.remove();
-    return computed;
-  }, name);
+    return found;
+  }, colour);
 
 // @spec("THEME-52")
 test.describe("THEME-52", () => {
@@ -317,10 +588,11 @@ test.describe("THEME-52", () => {
           dialog,
           {
             "box-sizing": "border-box",
-            ...sides("padding-*", ["8px"]),
+            ...sides("padding-*", ["12px"]),
+            "box-shadow": await shadow(page),
             ...sides("border-*-width", ["1px"]),
             ...sides("border-*-style", ["solid"]),
-            ...sides("border-*-color", [text]),
+            ...sides("border-*-color", [await systemColour(page, EDGE)]),
             ...Object.fromEntries(
               CORNERS.map((corner) => [`border-${corner}-radius`, "4px"]),
             ),
@@ -337,17 +609,42 @@ test.describe("THEME-52", () => {
           kind.startsWith("text") ? 0 : 1,
           [],
         );
+        // The option's box with no margin and its label's font, and its text 0.5rem after it, whatever the host's reset
+        await expectEach(
+          dialog.getByRole("checkbox"),
+          box("block", ["0px"], ["0px"], NONE, { appearance: "auto" }),
+          kind.startsWith("text") ? 0 : 1,
+          FILLED_FONT,
+        );
+        expect(await textAfterBox(dialog)).toEqual(
+          kind.startsWith("text") ? [] : ["8.0"],
+        );
         await expectEach(
           dialog.getByRole("searchbox"),
-          control("inline-block", "auto"),
+          control("inline-block", "auto", await systemColour(page, EDGE)),
           kind.startsWith("text") ? 1 : 0,
         );
-        // The three tokens, set on the root element, paint the dialog
+        // The shadow's fallback follows the colour scheme: under the dark one it is the dark scheme's mix, not the light's
+        const light = await shadow(page);
+        await page.evaluate(() => {
+          document.documentElement.style.colorScheme = "dark";
+        });
+        const dark = await shadow(page);
+        expect(
+          dark,
+          "could not check: the schemes' shadows are alike",
+        ).not.toBe(light);
+        await expectEach(dialog, { "box-shadow": dark }, 1, []);
+        await page.evaluate(() => {
+          document.documentElement.style.colorScheme = "";
+        });
+        // The four tokens, set on the root element, paint the dialog
         await page.evaluate(() => {
           const root = document.documentElement.style;
           root.setProperty("--sdt-dialog-background", "rgb(4, 5, 6)");
           root.setProperty("--sdt-dialog-text", "rgb(7, 8, 9)");
           root.setProperty("--sdt-control-border", "rgb(1, 2, 3)");
+          root.setProperty("--sdt-dialog-shadow", "rgb(10, 11, 12)");
         });
         await expectEach(
           dialog,
@@ -355,11 +652,55 @@ test.describe("THEME-52", () => {
             "background-color": "rgb(4, 5, 6)",
             color: "rgb(7, 8, 9)",
             ...sides("border-*-color", ["rgb(1, 2, 3)"]),
+            "box-shadow": await shadow(page, "rgb(10, 11, 12)"),
           },
           1,
           [],
         );
       });
+  // The field fills the dialog's width, its label above it, and the dialog never scrolls sideways
+  for (const width of [320, 1280])
+    test.describe(`at ${String(width)} px wide`, () => {
+      test.use({ viewport: { width, height: 800 } });
+      for (const host of HOSTS)
+        test(`on the ${host.name} host: the text filter's field fills its dialog, under its label`, async ({
+          page,
+        }) => {
+          await page.goto(`/host-${host.page}.html?controls`);
+          await sheetsIn(page, host);
+          await page
+            .getByRole("button", { name: "Filter Id", exact: true })
+            .click();
+          const dialog = page.getByRole("dialog", {
+            name: "Id filter",
+            exact: true,
+          });
+          await expect(dialog.getByRole("searchbox")).toBeVisible();
+          const found = await dialog.evaluate((element) => {
+            const field = element.querySelector("input[type=search]");
+            const label = element.querySelector("label");
+            if (field === null || label === null)
+              throw new Error("could not check: no field or no label");
+            const style = getComputedStyle(element);
+            return {
+              room:
+                element.clientWidth -
+                parseFloat(style.paddingLeft) -
+                parseFloat(style.paddingRight),
+              field: field.getBoundingClientRect(),
+              labelBottom: label.getBoundingClientRect().bottom,
+              scroll: [element.scrollWidth, element.clientWidth],
+            };
+          });
+          expect(Math.abs(found.field.width - found.room)).toBeLessThanOrEqual(
+            0.5,
+          );
+          expect(found.field.top).toBeGreaterThanOrEqual(found.labelBottom);
+          expect(found.scroll[0], "the dialog scrolls sideways").toBe(
+            found.scroll[1],
+          );
+        });
+    });
 });
 
 // @spec("SORT-25")
@@ -390,21 +731,29 @@ test.describe("PAGE-36", () => {
       await page.goto(`/host-${host.page}.html?pager`);
       await sheetsIn(page, host);
       const pager = page.getByRole("navigation", { name: "Pages" });
-      await expectEach(pager, nav, 1);
-      const button = control("inline-block", "none");
-      // Page 2, page 3, next, last: the step buttons that cannot act (first, previous) are measured below
+      // A line of its own: a flex box 12 px below the table (PAGE-42)
+      await expectEach(
+        pager,
+        { ...nav, display: "flex", "margin-top": "12px" },
+        1,
+      );
+      const edge = await systemColour(page, EDGE);
+      // Page 2, page 3, next, last: no border but the current page's (PAGE-42); the step buttons that cannot act
+      // (first, previous) are measured below
       await expectEach(
         pager.locator('button:not([aria-current]):not([aria-disabled="true"])'),
-        button,
+        control("block", "none", TRANSPARENT),
         4,
       );
       await expectEach(
         pager.locator('button[aria-current="page"]'),
-        {
-          ...control("inline-block", "none", "2px"),
-          "font-weight": "700",
-        },
+        control("block", "none", edge, {
+          "background-color": await systemColour(page, FILL),
+          "font-weight": "400",
+          color: await systemColour(page, "CanvasText"),
+        }),
         1,
+        FILLED_FONT,
       );
       // Every engine holds a select's line-height at normal, and WebKit on macOS its padding at 0 and its corners at
       // 5px, whatever a stylesheet says (MEASURED 2026-12-03; WebKit on Linux, CI's, keeps them); its font family, font
@@ -412,7 +761,7 @@ test.describe("PAGE-36", () => {
       await expectEach(
         pager.getByRole("combobox"),
         {
-          ...control("inline-block", "auto"),
+          ...control("inline-block", "auto", edge),
           ...(browserName === "webkit" && process.platform === "darwin"
             ? {
                 ...sides("padding-*", ["0px"]),
@@ -428,7 +777,7 @@ test.describe("PAGE-36", () => {
       );
       await expectEach(pager.getByText(/^Showing /), {}, 1);
     });
-    test(`on the ${host.name} host: the aria-disabled step buttons are grey, from the token when it is set`, async ({
+    test(`on the ${host.name} host: the aria-disabled step buttons have grey text, from the token when it is set, and no border`, async ({
       page,
     }) => {
       await page.goto(`/host-${host.page}.html?pager`);
@@ -438,9 +787,10 @@ test.describe("PAGE-36", () => {
         .locator('button[aria-disabled="true"]');
       // First and previous, at offset 0
       const grey = await systemColour(page, "GrayText");
+      // Grey text and, as every pager button but the current page, no border (PAGE-42)
       const colours = (value: string): Values => ({
         color: value,
-        ...sides("border-*-color", [value]),
+        ...sides("border-*-color", [TRANSPARENT]),
       });
       await expectEach(disabled, colours(grey), 2, []);
       await page.evaluate(() =>
@@ -450,6 +800,135 @@ test.describe("PAGE-36", () => {
         ),
       );
       await expectEach(disabled, colours("rgb(10, 20, 30)"), 2, []);
+    });
+  }
+});
+
+// A chooser button's font: its parent's family, 0.875 times its size (COL-40), and its line-height in the same
+// proportion to its size as its parent's, `normal` where the parent's is
+const scaledFont = (locator: Locator) =>
+  locator.evaluateAll((elements) =>
+    elements.map((element) => {
+      const own = getComputedStyle(element);
+      const parent = getComputedStyle(element.parentElement as Element);
+      const size = (style: CSSStyleDeclaration) => parseFloat(style.fontSize);
+      const ratio = (style: CSSStyleDeclaration) =>
+        style.lineHeight === "normal"
+          ? "normal"
+          : (parseFloat(style.lineHeight) / size(style)).toFixed(3);
+      return {
+        family: own.fontFamily === parent.fontFamily,
+        size: (size(own) / size(parent)).toFixed(3),
+        lineHeight: ratio(own) === ratio(parent),
+      };
+    }),
+  );
+
+// @spec("THEME-16")
+test.describe("THEME-16", () => {
+  for (const host of HOSTS) {
+    test(`on the ${host.name} host: Columns, the chooser, its boxes and buttons, the grips and the separators have their values`, async ({
+      page,
+    }) => {
+      await page.goto(`/host-${host.page}.html?chooser`);
+      await sheetsIn(page, host);
+      const columns = page.getByRole("button", {
+        name: "Columns",
+        exact: true,
+      });
+      await expectEach(
+        columns,
+        box("block", ["6px", "0px"], ["6px", "10px"], LINE, {
+          appearance: "none",
+        }),
+        1,
+        FILLED_FONT,
+      );
+      await expectEach(
+        page.locator("[data-sdt-grip]"),
+        box("inline-block", ["0px"], ["0px"], NONE),
+        3,
+        FILLED_FONT,
+      );
+      await expectEach(
+        page.getByRole("separator"),
+        box("block", ["0px", "-10px", "0px", "0px"], ["0px"], NONE),
+        3,
+        FILLED_FONT,
+      );
+      await columns.click();
+      const dialog = page.getByRole("dialog", { name: "Columns" });
+      await expect(dialog.getByRole("checkbox")).toHaveCount(3);
+      await expectEach(
+        dialog,
+        box("block", ["0px"], ["12px"], LINE, { position: "fixed" }),
+        1,
+        FILLED_FONT,
+      );
+      // The boxes, which a host's reset gives no margin and its parent's font, have both on every host
+      await expectEach(
+        dialog.getByRole("checkbox"),
+        box("block", ["0px"], ["0px"], NONE, { appearance: "auto" }),
+        3,
+        FILLED_FONT,
+      );
+      await expectEach(
+        dialog.locator("label"),
+        { display: "flex", "align-items": "center" },
+        3,
+        FILLED_FONT,
+      );
+      // Each label's text 0.5rem after its box, as in the filter dialog (THEME-52)
+      expect(await textAfterBox(dialog)).toEqual(["8.0", "8.0", "8.0"]);
+      // Move earlier, Move later, Narrower and Wider of each of the three entries
+      const buttons = dialog.getByRole("button");
+      await expectEach(
+        buttons,
+        box("block", ["0px"], ["2px", "8px"], LINE, { appearance: "none" }),
+        12,
+        [],
+      );
+      expect(await scaledFont(buttons)).toEqual(
+        Array(12).fill({ family: true, size: "0.875", lineHeight: true }),
+      );
+    });
+    test(`on the ${host.name} host: the label of the chooser's aria-disabled box is grey, from the token when it is set`, async ({
+      page,
+    }) => {
+      await page.goto(`/host-${host.page}.html?chooser`);
+      await sheetsIn(page, host);
+      await page.getByRole("button", { name: "Columns", exact: true }).click();
+      const dialog = page.getByRole("dialog", { name: "Columns" });
+      // Name and Code hidden: Id's is the last shown column's box (COL-03)
+      for (const name of ["Name", "Code"]) {
+        await dialog.getByRole("checkbox", { name }).click();
+        await expect(dialog.getByRole("checkbox", { name })).not.toBeChecked();
+      }
+      const locked = dialog.locator('label:has(> input[aria-disabled="true"])');
+      await expect(locked, "could not check: no locked box").toHaveCount(1);
+      const shown = dialog.locator(
+        'label:has(> input:not([aria-disabled="true"]))',
+      );
+      await expectEach(
+        locked,
+        { color: await systemColour(page, "GrayText") },
+        1,
+        [],
+      );
+      // The other labels keep the dialog's text colour
+      await expectEach(
+        shown,
+        { color: await systemColour(page, "CanvasText") },
+        2,
+        [],
+      );
+      await page.evaluate(() =>
+        document.documentElement.style.setProperty(
+          "--sdt-control-disabled",
+          "rgb(10, 20, 30)",
+        ),
+      );
+      await expectEach(locked, { color: "rgb(10, 20, 30)" }, 1, []);
     });
   }
 });

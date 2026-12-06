@@ -103,6 +103,10 @@ describe("LOCAL-20", () => {
     ['""', "all"],
     ["!", "all"],
     ['“red apple"', "none"],
+    ['"red" pear', "b"],
+    ['"red apple" red', "a"],
+    ['"apple" "red"', "a"],
+    ["red pe\tar", "none"],
   ];
   it.each(table)("text filter %j keeps %s", (filter, expected) => {
     expect(found(values, text(filter))).toEqual(answer(expected, 8));
@@ -515,4 +519,64 @@ describe("LOCAL-19: filterValue and searchable read once", () => {
     expect(ids(run(search("x")).rows)).toEqual([]);
     expect(ids(run(text("x")).rows)).toEqual(["a", "b"]);
   });
+});
+
+// A generous bound: the split of a text quadratic in its length took seconds at this size (MEASURED 2026-12-05,
+// 2.5 s and more on a laptop); a linear one takes milliseconds, so a slow runner stays far below it
+const BOUND_MS = 500;
+const timed = (answer: () => unknown): number => {
+  const start = performance.now();
+  answer();
+  return performance.now() - start;
+};
+
+// @spec("LOCAL-44")
+describe("LOCAL-44", () => {
+  const long = "\u201C ".repeat(50_000);
+  it.each([
+    ["search", search, long],
+    ["text filter", text, long],
+    ["search after a closed phrase", search, `"x" ${long}`],
+  ])(
+    "a %s of 50,000 opening curly quotes and spaces is answered within the bound, with no row",
+    (_kind, of, t) => {
+      const run = build(rowsOf(["x"]));
+      let rows: Row[] = [];
+      const ms = timed(() => (rows = run(of(t)).rows));
+      expect(ids(rows)).toEqual([]);
+      expect(ms).toBeLessThan(BOUND_MS);
+    },
+  );
+});
+
+// @spec("LOCAL-46")
+describe("LOCAL-46", () => {
+  // A word of one-byte characters, and one of two-byte characters over a two-byte cell, which V8 compiles apart
+  const word = "x".repeat(40_000);
+  const wide = "\u4E00".repeat(40_000);
+  it.each([
+    ["search", search(word)],
+    ["text filter", text(word)],
+    ["selection", selection([word])],
+    ["two-byte search", search(wide)],
+    ["two-byte text filter", text(wide)],
+    ["two-byte selection", selection([wide])],
+  ])(
+    "refuses a %s word too long to match, without its text, and answers the next query",
+    (_kind, q) => {
+      const run = build(rowsOf(["x", "y", "\u4E00"]));
+      let thrown: unknown;
+      try {
+        run(q);
+      } catch (error) {
+        thrown = error;
+      }
+      expect(thrown).toBeInstanceOf(Error);
+      const { message } = thrown as Error;
+      expect(message).toContain("too long to match");
+      expect(message).not.toMatch(/xxxx|\u4E00/);
+      expect(message.length).toBeLessThan(200);
+      expect(ids(run(search("y")).rows)).toEqual(["b"]);
+    },
+  );
 });

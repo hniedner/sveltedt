@@ -4,8 +4,11 @@ The data table. Its props are {@link DataTableProps}.
 -->
 <script lang="ts" generics="Row">
   import { untrack } from "svelte";
+  import { columnOrder, movedColumnState } from "./columns.js";
   import { faultLine } from "./faults.js";
+  import { appliedFilter } from "./filters.js";
   import { defaultMessages, mergeMessages } from "./messages.js";
+  import ColumnChooser from "./parts/ColumnChooser.svelte";
   import HeaderCell from "./parts/HeaderCell.svelte";
   import Search from "./parts/Search.svelte";
   import Toolbar from "./parts/Toolbar.svelte";
@@ -13,6 +16,13 @@ The data table. Its props are {@link DataTableProps}.
   import type { DataTableColumn, DataTableProps } from "./types.js";
   import { validateTable } from "./validate.js";
   import { TableView } from "./view.svelte.js";
+  import {
+    draggedWidth,
+    drawnWidth,
+    pinWidth,
+    resizedColumnState,
+    type Resize,
+  } from "./widths.js";
 
   const {
     rows,
@@ -43,11 +53,22 @@ The data table. Its props are {@link DataTableProps}.
     panels,
     rowClass,
     cellClass,
+    columnState,
+    oncolumnstate,
+    striped,
+    hover,
+    cellBorders,
   }: DataTableProps<Row> = $props();
   // The caption text and the hint (SORT-28) are one name: Svelte trims a bare space beside a tag, so it is a value
   const SPACE = " ";
   // Ties each sort button to its description, unique per table on the page
   const uid = $props.id();
+  // The id of a sort button's description names the state it describes, so a new order gives the button a new
+  // reference: NVDA in Chrome and Edge keeps a description whose element changed only its text (SORT-06, #477)
+  const sortHintId = (column: DataTableColumn<Row>): string => {
+    const { direction, rank } = sortState(order, column.id);
+    return `${uid}-sort-${columns.indexOf(column)}-${direction ?? "none"}${rank ?? ""}`;
+  };
   // Shift held at the Enter or Space keydown (null: no such key pending) decides the next click with no pointer,
   // whatever Shift that click carries or another key changes; the click or a blur clears it
   let keyShift: boolean | null = null;
@@ -81,6 +102,34 @@ The data table. Its props are {@link DataTableProps}.
   const words = $derived(mergeMessages(defaultMessages, messages));
   // null is no order (SORT-15)
   const order = $derived(sort ?? []);
+  // The ids of the hidden columns (COL-01); read only while the input is valid.
+  // A given list that names every column hides none, since a stored preference outlives a release that removed the one
+  // column a user kept: only its ids that name no column stay, passed on by the chooser as always (COL-25, COL-05)
+  const givenHidden = $derived(columnState?.hidden ?? []);
+  const hidden = $derived(
+    columns.every((column) => givenHidden.includes(column.id))
+      ? givenHidden.filter((id) => !columns.some((column) => column.id === id))
+      : givenHidden,
+  );
+  // The order in words while a column of it is hidden, since no header then says how the rows are ordered (SORT-08);
+  // empty otherwise. Every id of a valid order names a given column (SORT-15)
+  const sortSummary = $derived.by(() => {
+    if (!order.some((entry) => hidden.includes(entry.id))) return "";
+    return words.sortSummary({
+      entries: order.map((entry) => {
+        // Stryker disable next-line OptionalChaining,LogicalOperator,StringLiteral: unreachable fallback, see above
+        const label = columns.find(({ id }) => id === entry.id)?.label ?? "";
+        const isHidden = hidden.includes(entry.id);
+        return {
+          id: entry.id,
+          direction: entry.direction,
+          label,
+          displayLabel: isHidden ? words.hiddenColumn(label) : label,
+          hidden: isHidden,
+        };
+      }),
+    });
+  });
   const fault = $derived(
     validateTable({
       rows,
@@ -100,9 +149,206 @@ The data table. Its props are {@link DataTableProps}.
       maxLength,
       rowClass,
       cellClass,
+      columnState,
+      striped,
+      hover,
+      cellBorders,
       emptyOption: words.emptyOption,
     }),
   );
+  // The given columns in the display order (COL-09), and those shown (COL-01). Ordered only while the input is valid,
+  // since an invalid `columns` or `order` cannot be ordered; with a fault the toolbar, where Reset table stays
+  // (FILT-30), takes them as given
+  const orderIds = $derived(
+    fault === null
+      ? columnOrder(
+          columns.map(({ id }) => id),
+          columnState?.order,
+        )
+      : [],
+  );
+  const orderedColumns = $derived(
+    fault === null
+      ? columns.toSorted(
+          (a, b) => orderIds.indexOf(a.id) - orderIds.indexOf(b.id),
+        )
+      : columns,
+  );
+  const shownColumns = $derived(
+    orderedColumns.filter((column) => !hidden.includes(column.id)),
+  );
+  // While `columnState.widths` and `oncolumnstate` are given and the input is valid, the columns are resizable
+  // (COL-21): the state a resize builds on, the drawn width of each shown column, and the table as wide as their sum
+  // (COL-33); null otherwise, which leaves the browser's layout. COL-25 refuses `widths` that are not an object
+  const sizing = $derived(
+    fault === null && oncolumnstate && columnState?.widths
+      ? { state: columnState, widths: columnState.widths, emit: oncolumnstate }
+      : null,
+  );
+  // The pointer drag of a separator (COL-31): its column, the width and the point at the press, the direction, and the
+  // width it draws its column at (COL-37); null with no drag
+  let resizing = $state<{
+    id: string;
+    from: number;
+    x: number;
+    rtl: boolean;
+    width: number;
+  } | null>(null);
+  // The dragged width of column `id` during the drag, null otherwise
+  const previewOf = (id: string): number | null =>
+    resizing?.id === id ? resizing.width : null;
+  const tableWidth = $derived(
+    sizing === null
+      ? null
+      : shownColumns.reduce(
+          (sum, column) =>
+            sum +
+            (previewOf(column.id) ?? drawnWidth(sizing.widths, column.id)),
+          0,
+        ),
+  );
+  $effect(() => pinWidth(table, tableWidth));
+  // What the header cells' separators report: a press, a move and a release at a point, and a drag ended with no
+  // release (Escape, a cancelled pointer, the separator gone). One separator holds a drag at a time, so a second
+  // pointer's press starts nothing (COL-31). The object stays the same while the columns are
+  // resizable, so a header cell's listeners stay through a drag. The release emits through `widthOf`, on the state the
+  // table holds then, and only when the width differs from the press's (COL-31)
+  const resizer = {
+    start(id: string, x: number, rtl: boolean): boolean {
+      if (resizing !== null) return false;
+      // Stryker disable next-line OptionalChaining: unreachable, a separator shows only while sizing is set
+      const from = widthOf(id)?.now ?? 0;
+      resizing = { id, from, x, rtl, width: from };
+      return true;
+    },
+    move(x: number): void {
+      if (resizing === null) return;
+      resizing.width = draggedWidth(
+        resizing.from,
+        x - resizing.x,
+        resizing.rtl,
+      );
+    },
+    drop(x: number): void {
+      const held = resizing;
+      resizing = null;
+      if (held === null) return;
+      const width = draggedWidth(held.from, x - held.x, held.rtl);
+      // Compared in whole px, as a release at the press's point gives it, so a stored 100.4 and a click emit nothing
+      const unmoved = draggedWidth(held.from, 0, held.rtl);
+      // Stryker disable next-line OptionalChaining: unreachable, sizing going removes the separator, which cancels
+      if (width !== unmoved) widthOf(held.id)?.resize(width);
+    },
+    cancel(): void {
+      resizing = null;
+    },
+  };
+  // What a header cell's separator needs: the drawn width, and the emit of the whole next state, which the table
+  // shows only once `columnState` changes (COL-35). A key that resizes does nothing during a pointer drag, so one
+  // gesture emits once (COL-31); the drag's own release clears the drag before it resizes
+  function widthOf(id: string): Resize | undefined {
+    if (sizing === null) return undefined;
+    const { state, widths, emit } = sizing;
+    return {
+      now: drawnWidth(widths, id),
+      resize: (width) => {
+        if (resizing === null) emit(resizedColumnState(state, id, width));
+      },
+    };
+  }
+  // A move the chooser or a grip emitted, with the position it gives the column, until the next `columnState`; and
+  // the words of the last move that state showed, a new element per move, so each is added to the status region once
+  // (COL-12, COL-18)
+  let awaitedMove: { id: string; position: number } | null = null;
+  let moved = $state({ text: "", key: 0 });
+  function moveColumn(id: string, to: number): void {
+    awaitedMove = { id, position: to + 1 };
+    // Stryker disable next-line OptionalChaining: unreachable, the chooser and the grips show only while oncolumnstate
+    // is given
+    oncolumnstate?.(movedColumnState(columnState, orderIds, id, to));
+  }
+  // The column whose grip holds a drag, one at a time, so a second pointer cannot start another (COL-14), and the
+  // column a release would place it at, for the marks (COL-39); with the drag's last point, from its press on, read
+  // again when the region scrolls under a still pointer
+  let drag = $state<{ id: string; over: string | null } | null>(null);
+  let last = { x: 0, y: 0 };
+  // The column of the header cell or body cell at a point of the viewport, null for anything else: outside the table,
+  // the caption, or the cell that spans the row when there are no rows. The elements at the point include the cell's
+  // ancestors, so a cell of another table that a cell's snippet holds is passed over for the cell that holds it. They
+  // are read from the table's own root, which sees into a shadow root the table is in, where the document does not.
+  // A grip shows only with the table, so the table is there
+  function columnAt(x: number, y: number): string | null {
+    const root = table?.getRootNode() as Document | ShadowRoot;
+    const cell = root
+      .elementsFromPoint(x, y)
+      .find(
+        (el) =>
+          el.matches(".sdt-th, .sdt-row > .sdt-cell") &&
+          el.closest("table") === table,
+      );
+    return cell instanceof HTMLTableCellElement
+      ? shownColumns[cell.cellIndex].id
+      : null;
+  }
+  // What the header cells' grips report: a press, a move and a release at a point, and a drag ended with no drop
+  // (Escape, a cancelled pointer, the grip gone). A release over another column moves the dragged one to its place
+  // (COL-14); a move marks that column, as the release would place it (COL-39)
+  const grip = {
+    start(id: string, x: number, y: number): boolean {
+      if (drag !== null) return false;
+      drag = { id, over: null };
+      last = { x, y };
+      return true;
+    },
+    move(x: number, y: number): void {
+      if (drag === null) return;
+      last = { x, y };
+      // Over the dragged column itself, its own mark shows and no landing mark (markOf)
+      drag.over = columnAt(x, y);
+    },
+    drop(id: string, x: number, y: number): void {
+      drag = null;
+      const target = columnAt(x, y);
+      if (target !== null && target !== id)
+        moveColumn(id, orderIds.indexOf(target));
+    },
+    cancel(): void {
+      drag = null;
+    },
+  };
+  // The mark of a header cell during a drag (COL-39): the dragged column's, and the landing edge of the column a release
+  // would place it at, its end when the column moves later, its start when earlier
+  function markOf(id: string): "dragged" | "start" | "end" | null {
+    if (drag === null) return null;
+    if (drag.id === id) return "dragged";
+    if (drag.over !== id) return null;
+    return orderIds.indexOf(id) > orderIds.indexOf(drag.id) ? "end" : "start";
+  }
+  // The first `columnState` after a move announces it if it shows it, and only then (COL-12); its `order` is read too,
+  // so a state the application changes in place counts as well. "Shows it" is the column at the position the move gave
+  // it, which is all the words say, whatever the application did with the other columns
+  $effect(() => {
+    void columnState;
+    void columnState?.order;
+    untrack(() => {
+      const awaited = awaitedMove;
+      awaitedMove = null;
+      if (awaited === null || fault !== null) return;
+      if (orderIds.indexOf(awaited.id) + 1 !== awaited.position) return;
+      moved = {
+        text: words.columnMoved({
+          label: orderedColumns[awaited.position - 1].label,
+          position: awaited.position,
+          count: orderIds.length,
+        }),
+        key: moved.key + 1,
+      };
+    });
+  });
+  // A fault ends the move words, so a fault that comes and goes does not add them again (COL-12)
+  $effect(() => {
+    if (fault !== null) moved.text = "";
+  });
   // The cause of a fault goes to the developer (RND-17). `fault` is a derived code, so the effect runs again only when
   // it changes: once for each change, and never on the server
   $effect(() => {
@@ -145,18 +391,20 @@ The data table. Its props are {@link DataTableProps}.
       table.focus({ preventScroll: true });
     }
   }
-  // A pressed badge goes, so focus moves to its column's filter button, not to the page body (FILT-24). Before the
-  // callback, so an application that moves focus itself keeps its choice. A badge shows only while no fault does
-  // (FILT-08), and FILT-32 refuses a filter on a column without one and a column filter without onclearfilter, so the
-  // table, the button and the callback are there
+  // A pressed badge goes, so focus moves to its column's filter button, not to the page body (FILT-24), or to the region
+  // for a hidden column, which has no button (FILT-50). Before the callback, so an application that moves focus itself
+  // keeps its choice. A badge shows only while no fault does (FILT-08), and FILT-32 refuses a filter on a column
+  // without one and a column filter without onclearfilter, so the table, the button and the callback are there
   function clearFilter(change: Readonly<{ id: string }>): void {
     // Stryker disable OptionalChaining: unreachable fallbacks, see above
-    const index = columns.findIndex((column) => column.id === change.id);
-    table
-      ?.querySelector<HTMLElement>(
-        `thead th:nth-child(${String(index + 1)}) button[popovertarget]`,
-      )
-      ?.focus();
+    const index = shownColumns.findIndex((column) => column.id === change.id);
+    if (index === -1) view.focusRegion();
+    else
+      table
+        ?.querySelector<HTMLElement>(
+          `thead th:nth-child(${String(index + 1)}) button[popovertarget]`,
+        )
+        ?.focus();
     onclearfilter?.(change);
     // Stryker restore OptionalChaining
   }
@@ -176,6 +424,7 @@ The data table. Its props are {@link DataTableProps}.
   {@render heading?.()}
   {@render actions?.()}
   {#if onsearch && fault === null}<Search
+      global
       label={words.searchLabel}
       {words}
       {search}
@@ -186,14 +435,26 @@ The data table. Its props are {@link DataTableProps}.
     />{/if}
   <Toolbar
     {fault}
-    {columns}
+    columns={orderedColumns}
     {filters}
     {words}
     {criteria}
     onclearfilter={clearFilter}
     {onclearfilters}
     {onreset}
+    {hidden}
   />
+  <!-- The view control after the controls that narrow and reset the rows, before the panels (COL-29); it goes with
+       the alert, which replaces the columns it lists (COL-24) -->
+  {#if oncolumnstate && fault === null}<ColumnChooser
+      columns={orderedColumns}
+      {columnState}
+      {hidden}
+      {words}
+      {oncolumnstate}
+      onmove={moveColumn}
+      {widthOf}
+    />{/if}
   {#if panels !== undefined}{@render panels()}{/if}
   <!-- The status line: the status region, "Cancel" beside it and the progress indicator at its foot. It keeps its room
      from the first load or refetch until unmount (STATE-15, STATE-29; `started` is set in view.svelte.ts). The status
@@ -204,6 +465,10 @@ The data table. Its props are {@link DataTableProps}.
     <div role="status" aria-atomic="false">
       {fault === null && status === "loading" ? words.loading : ""}
       {#if view.still}<span>{words.stillLoading}</span>{/if}
+      <!-- Heard, not shown: the chooser's list shows the move, and the words stay until the next one (COL-12) -->
+      {#if moved.text}{#key moved.key}<span class="sdt-sr-only">
+            {moved.text}
+          </span>{/key}{/if}
       {#if fault === null && status === "stopped"}<div class="sdt-stopped">
           {words.stopped}
         </div>{/if}
@@ -229,35 +494,48 @@ The data table. Its props are {@link DataTableProps}.
     {#if status === "failed"}
       <div role="alert">{words.failed}</div>
     {/if}
+    {#if sortSummary}<div>{sortSummary}</div>{/if}
     <div
       bind:this={region}
       class="sdt-region"
+      onscroll={() => grip.move(last.x, last.y)}
       role="region"
       aria-label={regionLabel}
     >
       <table
         bind:this={table}
-        class="sdt-table"
+        class={[
+          "sdt-table",
+          sizing && "sdt-fixed",
+          (striped ?? true) && "sdt-striped",
+          (hover ?? true) && "sdt-hover",
+          cellBorders && "sdt-cell-borders",
+        ]}
         aria-busy={busy || status === "loading"}
         onblur={(event) => event.currentTarget.removeAttribute("tabindex")}
       >
         <caption class="sdt-caption">
-          {caption}{#if columns.some((column) => column.sortable)}{SPACE}<span>
+          {caption}{#if shownColumns.some((column) => column.sortable)}{SPACE}<span>
               {words.sortableHint}
             </span>{/if}
         </caption>
         <thead>
           <tr class="sdt-head-row">
-            {#each columns as column, index (column.id)}
+            {#each shownColumns as column (column.id)}
               <HeaderCell
                 {column}
                 {order}
-                describedBy={`${uid}-sort-${index}`}
+                describedBy={sortHintId(column)}
                 {words}
                 onkeydown={sortKey}
                 onblur={() => (keyShift = null)}
                 onpress={(event: MouseEvent) => press(column, event)}
-                applied={filters?.[column.id]}
+                grip={oncolumnstate ? grip : undefined}
+                mark={markOf(column.id)}
+                width={widthOf(column.id)}
+                resizer={sizing ? resizer : undefined}
+                preview={previewOf(column.id)}
+                applied={appliedFilter(filters, column.id)}
                 {searchDelay}
                 {searchOnEnter}
                 {maxLength}
@@ -271,12 +549,14 @@ The data table. Its props are {@link DataTableProps}.
              show their message outside the table (STATE-01, STATE-02, STATE-06, STATE-07) -->
           {#if status === "stopped"}
             <tr>
-              <td class="sdt-cell" colspan={columns.length}>{words.stopped}</td>
+              <td class="sdt-cell" colspan={shownColumns.length}>
+                {words.stopped}
+              </td>
             </tr>
           {:else if status === "ready"}
             {#each rows as row (getRowId({ row }))}
               <tr class={["sdt-row", rowClass?.({ row })]}>
-                {#each columns as column (column.id)}
+                {#each shownColumns as column (column.id)}
                   <td
                     class={[
                       "sdt-cell",
@@ -294,7 +574,7 @@ The data table. Its props are {@link DataTableProps}.
               </tr>
             {:else}
               <tr>
-                <td class="sdt-cell sdt-empty" colspan={columns.length}>
+                <td class="sdt-cell sdt-empty" colspan={shownColumns.length}>
                   {words.empty}
                 </td>
               </tr>
@@ -313,9 +593,9 @@ The data table. Its props are {@link DataTableProps}.
       </button>{/if}
     <!-- The sort buttons' descriptions, outside the table so they are no header text -->
     <div hidden>
-      {#each columns as column, index (column.id)}
+      {#each columns as column (column.id)}
         {#if column.sortable}
-          <span id={`${uid}-sort-${index}`}>
+          <span id={sortHintId(column)}>
             {words.sortDescription(sortState(order, column.id))}
           </span>
         {/if}

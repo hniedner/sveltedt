@@ -1,4 +1,8 @@
-import type { DataTableMessages, PaginationMessages } from "./types.ts";
+import type {
+  DataTableMessages,
+  PageSizeMessages,
+  PaginationMessages,
+} from "./types.ts";
 
 // Numbers group the English way whatever the runtime's locale (I18N-01)
 const number = new Intl.NumberFormat("en-US");
@@ -26,8 +30,17 @@ export const defaultMessages: DataTableMessages = {
   badgeText: ({ label, text }) => `${label}: contains “${text}”`,
   badgeOptions: ({ label, options }) => `${label}: ${options.join(", ")}`,
   clearFilter: (words) => `Clear filter ${words}`,
+  hiddenColumn: (label) => `${label} (hidden column)`,
   clearFilters: "Clear column filters",
   reset: "Reset table",
+  columns: "Columns",
+  moveEarlier: "Move earlier",
+  moveLater: "Move later",
+  columnMoved: ({ label, position, count }) =>
+    `${label} moved to position ${number.format(position)} of ${number.format(count)}`,
+  columnWidth: (label) => `${label} width`,
+  narrower: "Narrower",
+  wider: "Wider",
   searchLabel: "Search",
   pressEnter: "Press Enter to apply.",
   textHiddenCharacter:
@@ -42,6 +55,13 @@ export const defaultMessages: DataTableMessages = {
     const words = direction === "asc" ? "ascending" : "descending";
     return `sorted ${words}${rank === null ? "" : `, priority ${rank}`}. ${hint}`;
   },
+  sortSummary: ({ entries }) =>
+    `Sort: ${entries
+      .map(
+        ({ displayLabel, direction }) =>
+          `${displayLabel} ${direction === "asc" ? "ascending" : "descending"}`,
+      )
+      .join(", then ")}`,
 };
 
 // The pager's English words, the information line's included (PAGE-37, PAGE-38), and the alert text of PAGE-16
@@ -59,6 +79,13 @@ export const defaultPagerMessages: PaginationMessages = {
   infoFiltered: (total) =>
     `(filtered from ${number.format(total)} total ${total === 1 ? "row" : "rows"})`,
   invalidInput: "Page navigation cannot be shown.",
+};
+
+// PageSize's words: the pager's label and options, and an alert text of its own that names the select (PAGE-43)
+export const defaultPageSizeMessages: PageSizeMessages = {
+  sizeLabel: defaultPagerMessages.sizeLabel,
+  sizeOption: defaultPagerMessages.sizeOption,
+  invalidInput: "Rows per page cannot be shown.",
 };
 
 // The defaults with each given entry that is of its default's type and not a blank text; an undefined, null,

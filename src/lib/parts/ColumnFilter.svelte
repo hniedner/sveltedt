@@ -7,6 +7,7 @@
   } from "../types.js";
   import { narrowed, offered, toggled } from "../filters.js";
   import { Picks } from "../picks.svelte.js";
+  import { Popover } from "./popover.svelte.js";
   import Search from "./Search.svelte";
 
   type Props = Pick<
@@ -45,56 +46,17 @@
   }: Props = $props();
   // Ties the button to its dialog, unique per part on the page
   const dialogId = $props.id();
-  // The browser holds whether the dialog is open; this mirrors it from the event that precedes every change, so the
-  // fields exist only while it is open and their unsent text and pause go with it, and the button's aria-expanded
-  // follows it (FILT-11)
-  let open = $state(false);
   // The find field's text: it narrows the options shown, never the selection, and goes with the dialog (FILT-18)
   let find = $state("");
+  // The button and its dialog, and how they open and close; the find field's text goes with each change
+  const pop = new Popover(() => (find = ""));
   // What the dialog shows and works from: the applied selection, or the last press `filters` has not answered (FILT-61)
   const picks = new Picks(
     // Stryker disable next-line ArrayDeclaration: a value that is no option is never shown or emitted (toggled keeps option values)
     () => (applied?.kind === "categorical" ? applied.selected : []),
-    () => open,
+    () => pop.open,
   );
   const isSelected = (value: string) => picks.selected.includes(value);
-  let button: HTMLButtonElement;
-  let dialog: HTMLElement;
-  // Escape in the open dialog, or on its button, closes it and gives focus back to the button (FILT-07); the key goes
-  // no further, so an application's Escape listener on `document` or `window` never acts on a press that only closed
-  // the dialog (FILT-36). While the dialog is closed the key is left to the page, and so is an Escape that cancels
-  // text an input method is composing (WebKit sends that keydown after the composition ended, with keyCode 229 its
-  // only mark)
-  const closeOnEscape = (event: KeyboardEvent) => {
-    if (!open || event.key !== "Escape") return;
-    if (event.isComposing || event.keyCode === 229) return;
-    event.preventDefault();
-    event.stopPropagation();
-    dialog.hidePopover();
-    button.focus();
-  };
-  // Enter on a field of the dialog (the find field, a checkbox) does not submit a form the table sits in, as Enter in a
-  // text filter's field does not (FILT-65); an Enter that ends a composition is the input method's (FILT-66)
-  const keepFormOnEnter = (event: KeyboardEvent) => {
-    if (event.key !== "Enter" || event.isComposing || event.keyCode === 229)
-      return;
-    if (event.target instanceof HTMLInputElement) event.preventDefault();
-  };
-  // Focus that moves from the dialog or its button to another element closes the dialog (FILT-20); between the two it
-  // stays open (FILT-21). Focus that goes to no element, as on a switch to another window, leaves it open: it returns
-  // where it was
-  const closeOnLeave = (event: FocusEvent) => {
-    const to = event.relatedTarget;
-    if (!open || !(to instanceof Node)) return;
-    if (dialog.contains(to) || button.contains(to)) return;
-    dialog.hidePopover();
-  };
-  // A press on the button of the open dialog closes it and leaves focus on the button (FILT-63). WebKit does not focus
-  // a pressed button, so focus would stay in the closing dialog and fall to the body; the press runs before the
-  // browser closes the dialog, while focus moving to the button keeps it open (FILT-21)
-  const keepFocusOnClose = () => {
-    if (open) button.focus();
-  };
 </script>
 
 <!-- Adapted from ontoprism, frontend/src/lib/components/data-table/DataTableFilterPopover.svelte (Apache License 2.0,
@@ -108,14 +70,14 @@
      find field narrows the ones shown (FILT-52, FILT-18); a press still builds on all of them -->
 <button
   class="sdt-button"
-  bind:this={button}
+  bind:this={pop.button}
   type="button"
   aria-label={words.filterButton(label)}
-  aria-expanded={open}
+  aria-expanded={pop.open}
   popovertarget={dialogId}
-  onkeydown={closeOnEscape}
-  onfocusout={closeOnLeave}
-  onclick={keepFocusOnClose}
+  onkeydown={pop.closeOnEscape}
+  onfocusout={pop.closeOnLeave}
+  onclick={pop.keepFocusOnClose}
 >
   <svg
     aria-hidden="true"
@@ -130,29 +92,18 @@
 <!-- tabindex -1: a press inside the dialog that lands on no field keeps focus in it, where Escape is heard (FILT-36) -->
 <div
   class="sdt-dialog"
-  bind:this={dialog}
+  bind:this={pop.dialog}
   id={dialogId}
   popover="auto"
   tabindex="-1"
   role="dialog"
   aria-label={words.filterDialog(label)}
-  onkeydown={(event) => {
-    closeOnEscape(event);
-    keepFormOnEnter(event);
-  }}
-  onfocusout={closeOnLeave}
-  onbeforetoggle={(event) => {
-    open = event.newState === "open";
-    find = "";
-  }}
-  ontoggle={(event) => {
-    // The fields render after beforetoggle, so the browser's own focusing found none: focus goes to the first (FILT-12)
-    if (event.newState !== "open") return;
-    // Stryker disable next-line OptionalChaining: unreachable fallback, every dialog holds a field, as a categorical filter without options is a fault (FILT-32)
-    event.currentTarget.querySelector("input")?.focus();
-  }}
+  onkeydown={pop.dialogKey}
+  onfocusout={pop.closeOnLeave}
+  onbeforetoggle={pop.beforeToggle}
+  ontoggle={pop.focusFirst}
 >
-  {#if open}
+  {#if pop.open}
     {#if filter.kind === "text"}
       <Search
         label={words.filterText(label)}

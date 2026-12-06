@@ -10,7 +10,8 @@
   hydration, server HTML and policy header (PRD-K2, PRD-K4, PRD-T3, PRD-W8, part of PRD-S1). The server-rendered
   zero-violation check waits for the owner's decision on PRD-S1 (CON-07 is reserved for it). PKG-01 states every
   `exports` path in one table: the root, `./connection`, `./local`, `./query` and `./styles.css` (PRD-K3, PRD-T3,
-  PRD-B20, PRD-B21, in part), and PKG-11 a plain Node import of `./query` (PRD-B21, in part). The rule
+  PRD-B20, PRD-B21, in part), PKG-11 a plain Node import of `./query` (PRD-B21, in part), and PKG-12 that the packed
+  manifest has no `sideEffects` field (PRD-K2). The rule
   that `svelte` is the only peer dependency and that `esm-env` is the only runtime dependency is SUP-04 of
   `spec/release.md`, not restated here.
   CON-14 states that the components' development-only fault texts are absent from the consumer's production build,
@@ -283,6 +284,31 @@ package, resolved inside the packed package, and answer with it.
   is checked for the same reason.
 - Layer: pack (a child process).
 - Traces: PRD-K2, PRD-B21.
+
+**PKG-12** The packed manifest MUST NOT have a `sideEffects` field.
+- Examples (the first row is the real tarball; the others are canaries, each a packed manifest planted in a copy of
+  the tarball's contents):
+
+  | `sideEffects` in the packed manifest | Result |
+  |---|---|
+  | absent (the real tarball's) | passes |
+  | `false` | finding |
+  | `["**/*.css"]` | finding |
+  | `["./dist/styles.css"]` | finding |
+  | `true` | finding |
+
+  When the packed manifest cannot be read, the check reports "could not check".
+- Reason: with no field, a bundler treats every module of the package as having side effects, so it keeps a bare
+  `import "@coding_doc/sveltedt/styles.css"` (PRD-K2). A field that marks modules free of side effects lets a bundler
+  drop one whose import matters: `false` drops the stylesheet, and a list of the stylesheet alone drops any script
+  that comes to rely on being imported. SvelteKit removed the field from its packaging guide and its library template
+  on 2026-12-02 for that reason (sveltejs/kit#17902, sveltejs/svelte#19491), and none of these packages sets it
+  (MEASURED 2026-12-05 with `npm view <name> sideEffects`): bits-ui, @melt-ui/svelte, flowbite-svelte,
+  @skeletonlabs/skeleton-svelte, svelte-headless-table, @tanstack/svelte-table, @tanstack/table-core, svelte-sonner,
+  @svar-ui/svelte-grid. `true` says what the absent field says, so it is refused too: one rule, no field. The cost
+  (INFERRED, not measured): a bundler keeps the root export's component the application does not import.
+- Layer: pack.
+- Traces: PRD-K2.
 
 ## 2. The consumer project (CON)
 
@@ -609,10 +635,12 @@ its status line through hydration, and hydration MUST NOT move or resize its reg
 - Traces: PRD-B22.
 
 **CON-18** The consumer's list page, built for production, MUST sort its rows by a press of the Order column's sort
-button and page them with a `Pagination` labelled "Orders pages".
+button and page them with a `Pagination` labelled "Orders pages" and a `PageSize` in the table's `actions` snippet.
 - Example (consumer browser): the list page passes its fixed list to the table sorted by the order it is given and
   sliced to the pager's page, as the site's list page does (LIST-03, LIST-04 of `spec/site.md`), with the page sizes 10
-  and 25 and 25 first. The test opens `/` in each engine and takes these steps in order:
+  and 25 and 25 first, offered by `PageSize` above the table (PRD-B9), not by the pager, which holds no select: the
+  select's label ends above the table's region and starts at its start, within 1 px. The test opens `/` in each
+  engine and takes these steps in order:
 
   | Step | The table's body rows (first cells) | The pager |
   |---|---|---|
@@ -901,7 +929,7 @@ computed values of THEME-10's literal table.
 stylesheet's padding.
 - Example: the Bootstrap app's production server, `/theme?app`, in each engine: with `--bs-blue` computing to
   `#0d6efd`, the four body cells of the table inside `.app` compute `4px` on each side, and those of the table
-  "Other table" outside it keep the stylesheet's `8px 12px`. Break that turns it red: the app's rule removed from
+  "Other table" outside it keep the stylesheet's `8px 10px`. Break that turns it red: the app's rule removed from
   `src/app.css`.
 - Reason: PRD-T11 (b) on the Bootstrap 5.3 host: an application restyles the table with an ordinary rule loaded after
   the stylesheet (PRD-D9), as THEME-11 shows on the test site's page.
@@ -938,7 +966,7 @@ CSS or the Bootstrap app's `src/app.css`, as read by their marks.
 **The hook page** is the plain app's page at `/hook`. It renders a `DataTable` with the caption "Hooks", two rows and
 two columns: "Scoped", whose `class` is `scoped-hook`, and "Global", whose `class` is `global-hook`. The page's own
 `<style>` block styles both classes with `padding: 4px`, `.scoped-hook` as an ordinary rule and `.global-hook` written
-`:global(.global-hook)`. The stylesheet's cell padding (`.sdt-cell`, `8px 12px` at the default font size) is a rule of
+`:global(.global-hook)`. The stylesheet's cell padding (`.sdt-cell`, `8px 10px` at the default font size) is a rule of
 one class, as the stylesheet's selectors have one class at most (PRD-T16), so the `:global(...)` rule ties with it.
 
 **CON-45** On the hook page, the `:global(...)` hook rule of one class MUST win over the stylesheet's cell padding when
@@ -948,7 +976,7 @@ the page's CSS loads after the stylesheet, and MUST lose to it when the page's C
   | The page's style sheets, in document order | Global cells |
   |---|---|
   | as built: the root layout's (the stylesheet), then the page's | `4px` on each side |
-  | the same two files with their `<link>` elements swapped in the served HTML | `8px 12px` |
+  | the same two files with their `<link>` elements swapped in the served HTML | `8px 10px` |
 
   The second row could not check unless the served page links exactly two style sheets and the document then holds
   the page's rule in its first. Break that turns the first row red: the stylesheet's cell rule given a second class.
@@ -961,7 +989,7 @@ the page's CSS loads after the stylesheet, and MUST lose to it when the page's C
 **CON-46** On the hook page, a hook class styled by an ordinary rule of the page's `<style>` block MUST NOT reach a cell
 the table renders, and the same class written with `:global(...)` MUST.
 - Example: the plain app's production server, `/hook`, in each engine: the Scoped body cells keep the stylesheet's
-  `8px 12px` and the Global body cells compute `4px` on each side. Break that turns it red: `:global(...)` removed
+  `8px 10px` and the Global body cells compute `4px` on each side. Break that turns it red: `:global(...)` removed
   from the Global rule (Svelte scopes it and drops it from the build, as the Scoped one).
 - Reason: Svelte scopes a component's styles to the elements that component renders, and the cells are the
   table's; a hook that silently does nothing is the support question PRD-D9 anticipates.
@@ -1208,6 +1236,7 @@ link to the component's props type.
   |---|---|
   | `DataTable` | `[DataTableProps](#datatableprops)` |
   | `Pagination` | `[PaginationProps](#paginationprops)` |
+  | `PageSize` | `[PageSizeProps](#pagesizeprops)` |
 
   A component's own declaration (`$$IsomorphicComponent`, `Component`) names no props, so this link is the reader's
   route from the component to its props.
@@ -1299,6 +1328,7 @@ fragment MUST be empty, `top`, one of that file's heading anchors, or an `id` or
 | PKG-07 | PRD-K2 |
 | PKG-08 | PRD-K2 |
 | PKG-11 | PRD-K2, PRD-B21 |
+| PKG-12 | PRD-K2 |
 | CON-01 | PRD-W8 |
 | CON-02 | PRD-K4, PRD-W8 |
 | CON-03 | PRD-S1, PRD-W8 |
@@ -1359,7 +1389,7 @@ fragment MUST be empty, `top`, one of that file's heading anchors, or an `id` or
 
 | PRD id | Statements | Coverage |
 |---|---|---|
-| PRD-K2 | PKG-01, PKG-02, PKG-03, PKG-04, PKG-07, PKG-08, PKG-11, CON-09, CON-11, CON-16, CON-25, CON-36 | in part (as amended by the owner on 2026-11-17: the consumer's type check, CON-09, replaces the earlier third-party types check): PKG-03 holds the shape of what the build packs; CON-16 runs the consumer at the Svelte peer floor; every `exports` path in PKG-01's table; built with `svelte-package` is shown by the tarball's shape, not stated |
+| PRD-K2 | PKG-01, PKG-02, PKG-03, PKG-04, PKG-07, PKG-08, PKG-11, PKG-12, CON-09, CON-11, CON-16, CON-25, CON-36 | in part (as amended by the owner on 2026-11-17: the consumer's type check, CON-09, replaces the earlier third-party types check): PKG-03 holds the shape of what the build packs; CON-16 runs the consumer at the Svelte peer floor; every `exports` path in PKG-01's table; built with `svelte-package` is shown by the tarball's shape, not stated |
 | PRD-K3 | PKG-01 | in part: removing an `exports` path or condition fails PKG-01's table; the rest of PRD-K3 is not this file's (REL-09 of `spec/release.md` states its release notes) |
 | PRD-K4 | CON-02, CON-06, CON-08, CON-21, CON-28, CON-32, CON-39 | in full for what Svelte reports: server rendering without browser globals (CON-02, CON-21, CON-32), a re-render after a structural mismatch on the production build (CON-06, CON-28, CON-39), every hydration warning in development (CON-08, the Tailwind 4 app); a text that differs between server and browser is neither warned about nor re-rendered by Svelte, so no test can see it |
 | PRD-W8 | CON-01, CON-02, CON-03, CON-04, CON-05, CON-09, CON-10, CON-11, CON-12, CON-15, CON-18, CON-19, CON-20, CON-21, CON-22, CON-23, CON-24, CON-25, CON-27, CON-29, CON-30, CON-31, CON-32, CON-33, CON-34, CON-35, CON-36, CON-38, CON-40, CON-41, CON-42, CON-43, CON-44, CON-47, CON-48, DOC-01, DOC-03, DOC-04, DOC-05, DOC-06 | in part: the three apps (none, Bootstrap 5.3, Tailwind 4), each with its install, server HTML, policy header, listener, hydration and type check; the plain app's control run (CON-30); the README's blocks equal to the apps' files (DOC-01, DOC-03 to DOC-06); that the apps share no CSS is held for Tailwind's output (CON-27, CON-38), the Bootstrap app's own rules (CON-44) and the plain app's own rules (CON-47) |

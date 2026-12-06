@@ -76,7 +76,7 @@ const isRecord = (value: unknown): value is Readonly<Record<string, unknown>> =>
   typeof value === "object" && value !== null && !Array.isArray(value);
 const isCount = (value: unknown): boolean =>
   Number.isSafeInteger(value) && (value as number) >= 0;
-const isSortEntry = (entry: unknown): boolean =>
+const isSortEntry = (entry: unknown): entry is { id: string } =>
   isRecord(entry) &&
   typeof entry.id === "string" &&
   (entry.direction === "asc" || entry.direction === "desc");
@@ -174,8 +174,11 @@ const QUERY_FIELDS: readonly (readonly [
   [
     "sort",
     [],
-    (value) => Array.isArray(value) && value.every(isSortEntry),
-    "a list of { id, direction } entries, direction 'asc' or 'desc'",
+    (value) =>
+      Array.isArray(value) &&
+      value.every(isSortEntry) &&
+      new Set(value.map((entry) => entry.id)).size === value.length,
+    "a list of { id, direction } entries, direction 'asc' or 'desc', each column at most once",
   ],
   ["filters", {}, isRecord, "an object of filter states by column id"],
   ["search", "", (value) => typeof value === "string", "a text"],
@@ -193,19 +196,22 @@ function readQuery(query: unknown): Required<DataTableQuery> {
   return read as unknown as Required<DataTableQuery>;
 }
 
-// A refusal when the sort or the filters name a column id that is not an own key of the map
+// A refusal when the sort or the filters name a column id that is not an own key of the map. The id is the
+// client's text: past 64 characters the message gives its length alone (LOCAL-05).
 function checkIds(query: Required<DataTableQuery>, columns: object): void {
   const unmapped = (ids: readonly string[]) =>
     ids.find((id) => !Object.hasOwn(columns, id));
+  const named = (id: string) =>
+    id.length > 64 ? `an id of ${id.length} characters` : JSON.stringify(id);
   const sorted = unmapped(query.sort.map((entry) => entry.id));
   if (sorted !== undefined)
     refuse(
-      `The column map has no entry for the sort's column id ${JSON.stringify(sorted)}.`,
+      `The column map has no entry for the sort's column id ${named(sorted)}.`,
     );
   const filtered = unmapped(Object.keys(query.filters));
   if (filtered !== undefined)
     refuse(
-      `The column map has no entry for the filter's column id ${JSON.stringify(filtered)}.`,
+      `The column map has no entry for the filter's column id ${named(filtered)}.`,
     );
 }
 
@@ -287,7 +293,7 @@ const parseIsoDate = (text: string): number =>
 
 // Decimal text of a finite number: a sign, digits, a point and an exponent; hexadecimal, Infinity, '1e999' and blank
 // text are no number here
-const DECIMAL = /^[+-]?(?:\d+\.?\d*|\.\d+)(?:e[+-]?\d+)?$/i;
+const DECIMAL = /^[+-]?(?:\d+(?:\.\d*)?|\.\d+)(?:e[+-]?\d+)?$/i;
 const textNumber = (text: string): Key =>
   numberKey(
     DECIMAL.test(text.trim()) && Number.isFinite(Number(text))
@@ -445,7 +451,21 @@ interface Words {
   readonly include: readonly RegExp[];
   readonly exclude: readonly RegExp[];
 }
-const pattern = (escaped: string): RegExp => new RegExp(escaped, "i");
+// Escaped text is always a valid pattern, so the host refuses one only as too large, when it builds or first compiles
+// it: V8 compiles on the first match, once for one-byte and once for two-byte text, hence the tests of "" and "Ā"; its
+// message would repeat the whole text, so the refusal says what is wrong without it (LOCAL-46)
+const pattern = (escaped: string): RegExp => {
+  try {
+    const compiled = new RegExp(escaped, "i");
+    compiled.test("");
+    compiled.test("\u0100");
+    return compiled;
+  } catch {
+    return refuse(
+      `A word of the search or a filter is too long to match (${escaped.length} characters once escaped).`,
+    );
+  }
+};
 
 // A word in straight or curly double quotes is a phrase; a quote that closes nothing stays
 const PHRASES: Readonly<Record<string, RegExp>> = {
@@ -469,12 +489,23 @@ function wordOf(part: string): {
   return { exclude, word: word.replace(/"/g, "") };
 }
 
+// DataTables' split of a search text into words and quoted phrases (filterCreateSearch)
+const PARTS = /!?["\u201C][^"\u201D]+["\u201D]|[^ ]+/g;
+// Its parts in time linear in the text's length (LOCAL-44): a phrase can close only up to the last closing quote, so
+// from the first space after it the parts are the runs of non-spaces, which PARTS would try as phrases one by one
+function parts(text: string): string[] {
+  const last = Math.max(text.lastIndexOf('"'), text.lastIndexOf("\u201D"));
+  const cut = text.indexOf(" ", last);
+  if (cut < 0) return text.match(PARTS) ?? [];
+  return [
+    ...(text.substring(0, cut).match(PARTS) ?? []),
+    ...(text.substring(cut).match(/[^ ]+/g) ?? []),
+  ];
+}
+
 // The words of a search text, split at spaces, a quoted phrase one word (LOCAL-20)
 function parseSearch(text: string): Words {
-  const words = (
-    escapeRegex(fold(text)).match(/!?["\u201C][^"\u201D]+["\u201D]|[^ ]+/g) ??
-    []
-  )
+  const words = parts(escapeRegex(fold(text)))
     .map(wordOf)
     .filter(({ word }) => word !== "");
   const of = (exclude: boolean) =>
@@ -679,12 +710,15 @@ function within(order: Int32Array, kept: Kept): Int32Array {
 /**
  * Creates the query function of the local data source over the given rows (PRD-B21). It answers a query with one
  * page, the count of rows that pass its filters and search, and the count of all rows. A bad option or query, or a
- * sort or filter on a column id the map lacks, throws an `Error` that names it.
+ * sort or filter on a column id the map lacks, throws an `Error` that names it (an id of more than 64 characters by
+ * its length alone).
  *
- * The function answers any query, and its time grows with the rows times the words of the search and the filters and
- * the selected values: a server that reads the query from a request caps `limit`, the length of the search and filter
- * texts and the number of selected values first, as it would for a database (the table's field holds at most 255
- * characters).
+ * Its time grows with the rows times the words of the search and the filters and the selected values; reading a text
+ * into words, or a text as a number, takes time linear in the text's length. A server that reads the query from a
+ * request caps `limit`, the length of the search and filter texts and the number of selected values first, as it
+ * would for a database (the table's field holds at most 255 characters). A sort that names a column twice throws, and
+ * so does a word or selected value too long to match (about 32,000 characters in V8, the engine of Node and Chrome),
+ * with a message that holds none of its text.
  *
  * Between queries the function keeps integers only (4 bytes per row each): the ranks of each column sorted so far,
  * the order of the last sort and the positions of the rows that passed the last filters and search. A column's
