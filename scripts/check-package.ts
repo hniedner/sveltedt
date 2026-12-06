@@ -64,25 +64,41 @@ export function manifest(c: Contents): Record<string, unknown> | undefined {
     return undefined;
   }
 }
-/** The path in the tarball that `exports["./styles.css"].default` names, if it names one. */
-function stylesheet(c: Contents): string | undefined {
-  const e = manifest(c)?.exports;
-  const s = isObject(e) && isObject(e["./styles.css"]) ? e["./styles.css"] : {};
-  return typeof s.default === "string"
-    ? s.default.replace(/^\.\//, "")
-    : undefined;
-}
+/** PKG-01: the packed `exports`, each path's conditions in the order a resolver tries them. */
+const EXPORTS: Readonly<Record<string, Readonly<Record<string, string>>>> = {
+  ".": { types: "./dist/index.d.ts", svelte: "./dist/index.js" },
+  "./connection": {
+    types: "./dist/connection/index.d.ts",
+    svelte: "./dist/connection/index.js",
+  },
+  "./local": {
+    types: "./dist/local/index.d.ts",
+    svelte: "./dist/local/index.js",
+  },
+  "./query": {
+    types: "./dist/local/query.d.ts",
+    default: "./dist/local/query.js",
+  },
+  "./styles.css": {
+    style: "./dist/styles.css",
+    default: "./dist/styles.css",
+  },
+};
+// The one stylesheet PKG-03 allows: the table's target, so a wrong `./styles.css` export is PKG-01's finding alone
+const STYLESHEET = (EXPORTS["./styles.css"]?.default ?? "").replace(
+  /^\.\//,
+  "",
+);
 
 const ROOT_FILES = ["package.json", "README.md", "LICENSE", "NOTICE"];
 
 /** PKG-03: only the listed files, no test file, no second stylesheet. */
 function shape(c: Contents): Finding[] {
-  const css = stylesheet(c);
   const found: Finding[] = [];
   for (const path of c.keys()) {
     const inDist = path.startsWith("dist/");
     let problem: string | undefined;
-    if (ROOT_FILES.includes(path) || path === css) continue;
+    if (ROOT_FILES.includes(path) || path === STYLESHEET) continue;
     if (inDist && /\.(?:test|spec)\./.test(path)) problem = "a test file";
     else if (inDist && path.endsWith(".css"))
       problem = "a second stylesheet (THEME-04)";
@@ -93,24 +109,22 @@ function shape(c: Contents): Finding[] {
   return found;
 }
 
-/** PKG-01: the root export has `types` and `svelte`, each a file under ./dist/. */
-function root(c: Contents): Finding[] {
+const shown = (v: unknown): string =>
+  v === undefined ? "absent" : JSON.stringify(v);
+
+/** PKG-01: the packed `exports` equals EXPORTS: the same paths, in any order, each with the same conditions in order. */
+function exported(c: Contents): Finding[] {
   const e = manifest(c)?.exports;
-  const r = isObject(e) ? e["."] : undefined;
-  if (!isObject(r))
+  if (!isObject(e))
     return [
-      { id: "PKG-01", message: 'exports["."] is not a set of conditions' },
+      { id: "PKG-01", message: `exports is ${shown(e)}, not a set of paths` },
     ];
-  return ["types", "svelte"].flatMap((cond) => {
-    const path = r[cond];
-    const message =
-      typeof path !== "string"
-        ? `no ${cond} condition`
-        : path.startsWith("./dist/")
-          ? ""
-          : `${cond} is ${path}, not under ./dist/`;
-    return message ? [{ id: "PKG-01", message }] : [];
-  });
+  return [...new Set([...Object.keys(EXPORTS), ...Object.keys(e)])]
+    .filter((p) => JSON.stringify(e[p]) !== JSON.stringify(EXPORTS[p]))
+    .map((p) => ({
+      id: "PKG-01",
+      message: `exports["${p}"] is ${shown(e[p])}, ${Object.hasOwn(EXPORTS, p) ? `not ${shown(EXPORTS[p])}` : "a path not in the table"}`,
+    }));
 }
 
 /** The files a consumer's build runs, which PKG-07 reads: `.svelte` and `.js`, not the declarations. */
@@ -127,55 +141,6 @@ function imports(c: Contents): Finding[] {
     })),
   );
 }
-
-/**
- * `exports[subpath]` has exactly the conditions `want`, each naming a file the tarball holds. Returns
- * its problems: a missing condition, an extra one, then a file the tarball lacks.
- */
-function conditions(
-  c: Contents,
-  subpath: string,
-  want: [string, string],
-): string[] {
-  const e = manifest(c)?.exports;
-  const s = isObject(e) ? e[subpath] : undefined;
-  if (!isObject(s)) return [`exports["${subpath}"] is not a set of conditions`];
-  const files = want.flatMap((cond) =>
-    typeof s[cond] === "string" ? [s[cond].replace(/^\.\//, "")] : [],
-  );
-  return [
-    ...want
-      .filter((cond) => typeof s[cond] !== "string")
-      .map((cond) => `no ${cond} condition`),
-    ...Object.keys(s)
-      .filter((k) => !want.includes(k))
-      .map((k) => `the condition ${k} is neither ${want[0]} nor ${want[1]}`),
-    ...[...new Set(files)]
-      .filter((file) => !c.has(file))
-      .map((file) => `${file} is not in the tarball`),
-  ];
-}
-
-/** PKG-05: `./styles.css` has exactly `style` and `default`, naming the same file, which the tarball holds. */
-function styles(c: Contents): Finding[] {
-  const e = manifest(c)?.exports;
-  const s = isObject(e) ? e["./styles.css"] : undefined;
-  const differ =
-    isObject(s) && s.style && s.default && s.style !== s.default
-      ? ["style and default name different files"]
-      : [];
-  return [
-    ...conditions(c, "./styles.css", ["style", "default"]),
-    ...differ,
-  ].map((message) => ({ id: "PKG-05", message }));
-}
-
-/** PKG-06: `./connection` has exactly `types` and `svelte`, each a file the tarball holds. */
-const connection = (c: Contents): Finding[] =>
-  conditions(c, "./connection", ["types", "svelte"]).map((message) => ({
-    id: "PKG-06",
-    message,
-  }));
 
 /** PKG-04: LICENSE and NOTICE are in the tarball with the repository's bytes. */
 function notices(c: Contents, repo: Repo): Finding[] {
@@ -246,46 +211,14 @@ function publishable(c: Contents): Finding[] {
   ].map((message) => ({ id: "REL-08", message }));
 }
 
-/**
- * PKG-09, PKG-10: `subpath` has exactly `types` and `runtime`, the runtime a file the tarball holds and `types` that
- * file's declarations: a types file of another module passes publint and a file check alike.
- */
-function paired(
-  c: Contents,
-  subpath: string,
-  runtime: "svelte" | "default",
-): string[] {
-  const found = conditions(c, subpath, ["types", runtime]);
-  if (found.length) return found;
-  const s = (manifest(c)?.exports as Record<string, Record<string, string>>)[
-    subpath
-  ];
-  const want = s[runtime].replace(/\.js$/, ".d.ts");
-  return s.types === want
-    ? []
-    : [`types is ${s.types}, not ${want}, the declarations of ${s[runtime]}`];
-}
-
-/** PKG-09: `./local`, the wrapper (runes), under `types` and `svelte`. */
-const local = (c: Contents): Finding[] =>
-  paired(c, "./local", "svelte").map((message) => ({ id: "PKG-09", message }));
-
-/** PKG-10: `./query`, the query function (no Svelte), under `types` and `default`. */
-const query = (c: Contents): Finding[] =>
-  paired(c, "./query", "default").map((message) => ({ id: "PKG-10", message }));
-
 /** Every statement over one tarball's contents, in the spec's order. */
 export function analyse(c: Contents, repo: Repo): Finding[] {
   return [
-    ...root(c),
+    ...exported(c),
     ...shape(c),
     ...notices(c, repo),
-    ...styles(c),
-    ...connection(c),
     ...imports(c),
     ...links(c),
-    ...local(c),
-    ...query(c),
     ...publishable(c),
   ];
 }
@@ -503,107 +436,80 @@ export const CANARIES: Canary[] = [
   })),
   ...(
     [
-      [{ style: "./dist/styles.css" }, "no default", true],
-      [{ default: "./dist/styles.css" }, "no style", true],
-      [undefined, "absent", true],
+      [".", { svelte: "./dist/index.js" }, "no types"],
       [
-        { style: "./dist/x.css", default: "./dist/x.css" },
-        "a file the tarball does not hold",
-        true,
-      ],
-    ] as [unknown, string, boolean][]
-  ).map(([value, row, found]): Canary => ({
-    id: "PKG-05",
-    row,
-    plant: (c) => withExport(c, "./styles.css", value),
-    found,
-  })),
-  ...(
-    [
-      [{ svelte: "./dist/index.js" }, "no types", true],
-      [{ types: "./dist/index.d.ts" }, "no svelte", true],
-      ["./dist/index.js", "a string, no conditions", true],
-      [undefined, "no exports for .", true],
-      [
+        ".",
         { types: "./src/lib/index.ts", svelte: "./src/lib/index.ts" },
-        "the repository's own exports, not under ./dist/",
-        true,
+        "the repository's own exports",
+      ],
+      [".", "./dist/index.js", "a string, no conditions"],
+      [
+        ".",
+        { svelte: "./dist/index.js", types: "./dist/index.d.ts" },
+        "svelte before types",
+      ],
+      ["./styles.css", { style: "./dist/styles.css" }, "no default"],
+      [
+        "./styles.css",
+        { default: "./dist/styles.css", style: "./dist/styles.css" },
+        "default before style",
       ],
       [
-        { types: "./dist/index.d.ts", svelte: "./dist/index.js" },
-        "types and svelte under ./dist/",
-        false,
+        "./connection",
+        {
+          types: "./dist/connection/index.d.ts",
+          svelte: "./dist/connection/index.js",
+          default: "./dist/connection/index.js",
+        },
+        "an extra condition default",
       ],
-    ] as [unknown, string, boolean][]
-  ).map(([value, row, found]): Canary => ({
-    id: "PKG-01",
-    row,
-    plant: (c) => withExport(c, ".", value),
-    found,
-  })),
-  ...(
-    [
-      [{ svelte: "./dist/connection/index.js" }, "no types"],
       [
+        "./connection",
         {
           types: "./dist/connection/index.d.ts",
           default: "./dist/connection/index.js",
         },
         "default in place of svelte",
       ],
-      [undefined, "absent"],
-      [
-        {
-          types: "./dist/connection/x.d.ts",
-          svelte: "./dist/connection/x.js",
-        },
-        "both conditions naming files the tarball does not hold",
-      ],
-    ] as [unknown, string][]
-  ).map(([value, row]): Canary => ({
-    id: "PKG-06",
-    row,
-    plant: (c) => withExport(c, "./connection", value),
-    found: true,
-  })),
-  ...(
-    [
-      ["./local", "PKG-09", "absent", undefined],
       [
         "./local",
-        "PKG-09",
-        "default in place of svelte",
-        { types: "./dist/local/index.d.ts", default: "./dist/local/index.js" },
-      ],
-      [
-        "./local",
-        "PKG-09",
-        "the types of another file",
         {
           types: "./dist/connection/index.d.ts",
           svelte: "./dist/local/index.js",
         },
-      ],
-      ["./query", "PKG-10", "absent", undefined],
-      [
-        "./query",
-        "PKG-10",
-        "svelte in place of default",
-        { types: "./dist/local/query.d.ts", svelte: "./dist/local/query.js" },
-      ],
-      [
-        "./query",
-        "PKG-10",
         "the types of another file",
-        { types: "./dist/local/index.d.ts", default: "./dist/local/query.js" },
       ],
-    ] as [string, string, string, unknown][]
-  ).map(([subpath, id, row, value]): Canary => ({
-    id,
+      [
+        "./query",
+        { types: "./dist/local/query.d.ts", svelte: "./dist/local/query.js" },
+        "svelte in place of default",
+      ],
+      ["./query", undefined, "absent"],
+      ["./extra", { default: "./dist/index.js" }, "a path not in the table"],
+    ] as [string, unknown, string][]
+  ).map(([subpath, value, row]): Canary => ({
+    id: "PKG-01",
     row: `${subpath}: ${row}`,
     plant: (c) => withExport(c, subpath, value),
     found: true,
   })),
+  {
+    id: "PKG-01",
+    row: "no exports field",
+    plant: (c) => withField(c, "exports", undefined),
+    found: true,
+  },
+  {
+    id: "PKG-01",
+    row: "the table's paths in another order",
+    plant: (c) =>
+      withField(
+        c,
+        "exports",
+        Object.fromEntries(Object.entries(EXPORTS).reverse()),
+      ),
+    found: false,
+  },
   ...[
     ["dist/DataTable.test.js", "a test file"],
     ["dist/sort.spec.d.ts", "a test file"],
