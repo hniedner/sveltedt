@@ -92,6 +92,9 @@
   Amended by the owner on 2026-12-05 (his choice "Amend PRD-K2 (Recommended)"): PRD-K2's `package.json` has no
   `sideEffects` field, which keeps a bare import of the stylesheet, in place of a field that lists it; SvelteKit
   withdrew its advice to set the field on 2026-12-02 (#465).
+  Amended by the owner on 2026-12-06 at about 08:23 PST ("approved"): PRD-S7 (3)'s static check holds the publish
+  step to its reviewed text, which passes `--tag` for a prerelease, and fails any other line of a workflow step or of
+  the manifest's scripts that names npm, pnpm or yarn with a registry command (#544).
   Amended by the owner on 2026-12-06 ("we deal with voiceover after release 1.0.0"; "ditto NVDA"; his choice "Only
   hand checks"): PRD-A5 runs no screen reader by hand before 1.0, VoiceOver and NVDA alike, and release criterion 5
   asks only for the CI-driven runs; the NVDA runs in CI stay (#553).
