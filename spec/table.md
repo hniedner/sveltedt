@@ -4940,22 +4940,28 @@ property false. In the examples the rows are r1 `{ id: 'r1', name: 'Beta' }` and
 `{ id: 'r2', name: 'alpha' }`, in that order, with `name: ({ row }) => 'Select row ' + row.name` and both callbacks passed.
 
 **SEL-01** With `selection`, the table MUST show a first column of boxes whose header box is named "Select all rows on
-this page" and whose header cell is a column header that shows no visible text; a cell that spans the body spans the
-box column too.
-- Examples (the test runs every row; three columns):
-
-  | Props | Shown |
-  |---|---|
-  | `selection` given | the first header cell is a `th` with `scope="col"` that holds one checkbox named "Select all rows on this page", and its visible text is empty; each body row's first cell holds one checkbox |
-  | `selection` given, `rows []` | one body cell with `colspan="4"` holding "No data." (STATE-03) |
-  | `selection` given, `status 'stopped'` | one body cell with `colspan="4"` holding "Loading stopped" (STATE-20) |
-  | no `selection` | no checkbox in the table |
-
+this page" and whose header cell is a `th` with `scope="col"` that shows no visible text.
+- Example: the first header cell is a `th` with `scope="col"` that holds one checkbox named "Select all rows on this
+  page", and that cell's visible text is empty; each body row's first cell holds one checkbox. Without `selection`: no
+  checkbox in the table.
 - Reason: the box column is the first thing reached in each row, and the name says what the header box does (PRD-B13);
-  its header is a column header as every other (A11Y-02), and a message that spans the body spans the whole row
-  (STATE-03).
+  its header is a column header as every other (A11Y-02).
 - Layer: component.
-- Traces: PRD-B13, PRD-A1, PRD-A2, PRD-B15.
+- Traces: PRD-B13, PRD-A1, PRD-A2.
+
+**SEL-13** With `selection`, the body cell that holds the empty message (STATE-03) or the stopped message (STATE-20)
+MUST span the box column too.
+- Examples (the test runs every row; three given columns):
+
+  | Props | Body |
+  |---|---|
+  | `rows []` | one cell, with `colspan="4"`, holding "No data." |
+  | `status 'stopped'`, rows r1 and r2 | one cell, with `colspan="4"`, holding "Loading stopped"; no checkbox |
+
+- Reason: a message squeezed beside an empty box column reads as a row's value, as STATE-03 and STATE-20 say for the
+  data columns (PRD-B15).
+- Layer: component.
+- Traces: PRD-B13, PRD-B15.
 
 **SEL-06** Each row's box MUST be named by `selection.name({ row })`.
 - Example: the boxes "Select row Beta" and "Select row alpha", in row order.
@@ -6612,7 +6618,7 @@ default, `true`.
 | COL-35 | PRD-B12, PRD-B2 |
 | COL-36 | PRD-I1, PRD-B12 |
 | THEME-16 | PRD-T11 |
-| SEL-01 | PRD-B13, PRD-A1, PRD-A2, PRD-B15 |
+| SEL-01 | PRD-B13, PRD-A1, PRD-A2 |
 | SEL-06 | PRD-B13, PRD-A1 |
 | SEL-02 | PRD-B13 |
 | SEL-03 | PRD-B13, PRD-B2 |
@@ -6622,6 +6628,7 @@ default, `true`.
 | SEL-05 | PRD-B13, PRD-B2 |
 | SEL-09 | PRD-B11, PRD-B13 |
 | SEL-12 | PRD-B13, PRD-B12 |
+| SEL-13 | PRD-B13, PRD-B15 |
 | SEL-10 | PRD-B16, PRD-B13 |
 | SEL-11 | PRD-I1 |
 | STK-01 | PRD-B14 |
@@ -6736,7 +6743,7 @@ state in their own statements.
 | PRD-B12 | COL-21, COL-22, COL-31, COL-32, COL-33, COL-34, COL-35, COL-36, COL-25, COL-37, SEL-12, CHILD-12 | in full |
 | PRD-A6 | COL-33, A11Y-39, THEME-22 | in full |
 | PRD-I3 | COL-22, I18N-02, I18N-03, THEME-30, STK-06 | in part: sticky columns at the inline start are the sticky group's |
-| PRD-B13 | SEL-01, SEL-06, SEL-02, SEL-03, SEL-07, SEL-08, SEL-04, SEL-05, SEL-09, SEL-10, SEL-12 | in full |
+| PRD-B13 | SEL-01, SEL-06, SEL-02, SEL-03, SEL-07, SEL-08, SEL-04, SEL-05, SEL-09, SEL-10, SEL-12, SEL-13 | in full |
 | PRD-B14 | STK-01, STK-04, STK-09, STK-10, STK-03, STK-05, STK-06, STK-07, STK-08, STK-11, STK-13 | in part: the later sticky branch states the rest (section 14's set-up) |
 | PRD-D3 | STK-10 | in part: the warning for design D's layout duty; the accessibility statement itself comes with the documentation group |
 | PRD-A11 | STK-04, A11Y-40, A11Y-41, A11Y-42, A11Y-49, THEME-42 | in full, by the clipping check of PRD section 4.3, which tests overlap between controls only |
@@ -6746,7 +6753,7 @@ state in their own statements.
 | PRD-B8 | RND-12, FILT-08, FILT-22, FILT-09, FILT-24, FILT-10, FILT-25, FILT-70, FILT-30, FILT-26, FILT-54, FILT-31, FILT-46, FILT-23, FILT-50, FILT-51, COL-38 | in full |
 | PRD-B9 | PAGE-41, and PAGE-01 to PAGE-27 except PAGE-19 and PAGE-20 | in full |
 | PRD-B26 | PAGE-37, PAGE-38, PAGE-39, PAGE-40, PAGE-16, PAGE-19, I18N-01 | in full |
-| PRD-B15 | STATE-01, STATE-02, STATE-03, SEL-01, STATE-04, STATE-06, STATE-07, STATE-08, A11Y-15, RND-13, A11Y-05, STATE-20, STATE-21, A11Y-21, STATE-28 | in full |
+| PRD-B15 | STATE-01, STATE-02, STATE-03, SEL-13, STATE-04, STATE-06, STATE-07, STATE-08, A11Y-15, RND-13, A11Y-05, STATE-20, STATE-21, A11Y-21, STATE-28 | in full |
 | PRD-B16 | RND-05, RND-09, RND-10, RND-13, RND-14, RND-17, STATE-08, EXP-02, EXP-04, SORT-15, SORT-16, STATE-22, STATE-24, FILT-32, FILT-39, COL-25, SEL-10, CHILD-09, THEME-31, THEME-55, THEME-56, THEME-38, THEME-61, STK-11 | in full for the props so far; later groups state the faults of their own props in their own statements |
 | PRD-B17 | EXP-02, EXP-01, EXP-03 | in full |
 | PRD-B31 | EXP-04, EXP-06, EXP-05 | in full |
