@@ -3233,7 +3233,7 @@ FILT-18), each checked exactly while its value is in `selected`, except as FILT-
 - Traces: PRD-B7, PRD-B2.
 
 **FILT-04** Each toggle of a categorical option MUST emit `onfilters` once, at once, with the next selection's values in
-the options' order.
+the options' order, or with no entry for the column when the next selection is empty (FILT-70).
 - Examples (the test runs every row; one press each):
 
   | `selected` before | Press | `onfilters` call |
@@ -3254,8 +3254,8 @@ selection of an earlier press it waits for answers that press only, and any othe
 them; closing the dialog ends it too.
 - Examples (the test runs every row; Status's dialog is opened with `filters` holding
   `status: { kind: 'categorical', selected: ['inactive'] }`, which changes only where the row says; a call is shown by
-  Status's `selected`, `[]` for a call with no entry for Status (FILT-70); selections are compared by their values, in
-  any order):
+  Status's `selected`, `[]` for a call with no entry for Status (FILT-70); "`filters` becomes `[]`" gives Status the
+  selection `[]`, the same selection as no entry for Status; selections are compared by their values, in any order):
 
   | Steps | `onfilters` calls |
   |---|---|
@@ -3325,7 +3325,8 @@ says; otherwise it keeps its text.
 - Layer: real browser (Chromium, Firefox, WebKit).
 - Traces: PRD-B6.
 
-**FILT-59** A text filter MUST emit its text without leading and trailing white space.
+**FILT-59** A text filter MUST emit its text without leading and trailing white space, or no entry for the column when
+nothing is left (FILT-70).
 - Examples (the test runs every row; `filters` holds no filter for Name unless the row says; white space as
   JavaScript's `String.prototype.trim` removes it):
 
@@ -3690,7 +3691,7 @@ filters" gives `{}`. The `filters` object given is not changed.
   | Steps | `onfilters` call |
   |---|---|
   | `filters` holds Status's `['active']` only; type "g" in "Filter Name text" | `({ status: { kind: 'categorical', selected: ['active'] }, name: { kind: 'text', text: 'g' } })` |
-  | clear "Filter Name text" | `({ status: { kind: 'categorical', selected: ['active'] } })`, no key `name` |
+  | empty "Filter Name text" at once (its text selected and deleted, one input) | `({ status: { kind: 'categorical', selected: ['active'] } })`, no key `name` |
   | press "Active" in Status's dialog | `({ name: { kind: 'text', text: 'beta' } })`, no key `status` |
   | press "Inactive" in Status's dialog | `({ name: { kind: 'text', text: 'beta' }, status: { kind: 'categorical', selected: ['active', 'inactive'] } })` |
   | press "Clear filter Name: contains “beta”" | `({ status: { kind: 'categorical', selected: ['active'] } })`, no key `name` |
@@ -3704,7 +3705,8 @@ filters" gives `{}`. The `filters` object given is not changed.
   handler for every change. A filter that applies nothing has one form, no key, whether it was emptied in its dialog
   or cleared by its badge, so an application's equality check needs no normalising. As for `onsort`, the record is
   built on the `filters` the table holds at the press: an application sets `filters` to `next` at once, before any
-  saving that takes time, or a second change made before `filters` answers builds on the record without the first.
+  saving that takes time, or a second change made before `filters` answers builds on the record without the first
+  (the presses in one categorical filter's open dialog excepted: each builds on the one before, FILT-61).
 - Layer: component; the rows that type or press in a dialog in a real browser (Chromium, Firefox, WebKit), as the
   dialog statements are (section 11).
 - Traces: PRD-B2, PRD-B6, PRD-B7, PRD-B8.
