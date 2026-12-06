@@ -418,12 +418,13 @@ test("trace: a statement a marked test and a gate step both prove counts once, a
     /^PASS trace: .*; 1 of 4 statements tested by a marked test, 1 by a gate step \(supply\)$/m,
   );
 });
-test("all: every step that proves statements runs before trace", () => {
+test("all: every step that proves statements, or a marked gate test's other half (classes), runs before trace", () => {
   const out = expect("all", repo(), 0);
   const ran = [...out.matchAll(/^(?:PASS|NOT APPLICABLE) ([\w-]+):/gm)].map(
     (m) => m[1],
   );
-  const late = Object.keys(PROVES).filter(
+  // classes proves THEME-08's markup half beside the marked gate test (#508): it is not in PROVES
+  const late = [...Object.keys(PROVES), "classes"].filter(
     (step) =>
       !(ran.indexOf(step) >= 0 && ran.indexOf(step) < ran.indexOf("trace")),
   );

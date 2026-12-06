@@ -1,10 +1,11 @@
 // The trace step (G6): reads the spec statements, the @spec markers in the tests and the shared test run's results,
 // and says which statements have a passing test, which fail the check, and which no marker names (listed, exit 0).
 // It writes the shared test run's report to reports/test/ and each marked test file's results to reports/trace/.
-import { readFileSync, realpathSync, writeFileSync } from "node:fs";
+import { existsSync, readFileSync, realpathSync, writeFileSync } from "node:fs";
 import { createRequire } from "node:module";
 import { join, relative } from "node:path";
 import {
+  fingerprint,
   freshReports,
   HERE,
   isBrowserSpec,
@@ -17,6 +18,7 @@ import {
 } from "./gate-step.ts";
 import type { Result, VitestReport } from "./gate-step.ts";
 import { CANNOT, FINDING, PASS } from "./pinned.ts";
+import { NODE_REPORT } from "./test-results.ts";
 
 export interface Statement {
   id: string;
@@ -90,12 +92,13 @@ export interface Marker {
   line: number; // of the marker comment
   from: number; // first and last line of the code statement it leads
   to: number;
-  // `.only`, `.skip`, `.todo`, `.fails`, or an options object with one of those names set to `true` or a string
+  // `.only`, `.skip`, `.todo`, `.fails`, or an options object with one of those names or node:test's `expectFailure`
+  // set to `true` or a string
   modifiers: string[];
 }
 
 const MARKER = /^\/\/ @spec\("([^"]+)"\)\s*$/;
-const MODIFIERS = new Set(["only", "skip", "todo", "fails"]);
+const MODIFIERS = new Set(["only", "skip", "todo", "fails", "expectFailure"]);
 /**
  * The test runner's entry points: a modifier counts only on a call chain rooted at one of these, never in test data.
  * Stated limit: a chain rooted elsewhere (the result of `it.extend`, an alias) is not seen; the results still show a
@@ -419,6 +422,47 @@ function judgeRun(
 }
 
 /**
+ * The gate's own tests' results (#508): `pnpm run static` leaves them in NODE_REPORT with the tracked files'
+ * fingerprint, and the markers in scripts/ are judged against them as against Vitest's. A report that is missing,
+ * unreadable or of other files (one changed since, or written outside the repository) cannot be checked.
+ */
+function nodeRun(
+  root: string,
+  list: Set<string>,
+  markers: Marker[],
+): Result | (ReturnType<typeof judgeResults> & { total: number }) {
+  const file = join(root, NODE_REPORT);
+  if (!existsSync(file))
+    return result(
+      CANNOT,
+      `no node:test report (${NODE_REPORT}): run \`pnpm run static\` first`,
+    );
+  let report: { fingerprint: string | null; tests: (Ran & { file: string })[] };
+  try {
+    report = JSON.parse(readFileSync(file, "utf8")) as typeof report;
+  } catch (e) {
+    return result(CANNOT, `${NODE_REPORT}: ${(e as Error).message}`);
+  }
+  if (report.fingerprint === null)
+    return result(
+      CANNOT,
+      `${NODE_REPORT}: its run was outside a git work tree`,
+    );
+  if (report.fingerprint !== fingerprint(root, list))
+    return result(
+      CANNOT,
+      `${NODE_REPORT}: the tracked files changed after the node:test run: run \`pnpm run static\` again`,
+    );
+  const real = realpathSync(root);
+  const ran = new Map<string, Ran[]>();
+  for (const t of report.tests) {
+    const f = relative(real, t.file);
+    ran.set(f, [...(ran.get(f) ?? []), t]);
+  }
+  return { ...judgeResults(markers, ran), total: report.tests.length };
+}
+
+/**
  * The step: spec statements and markers read, results judged, untested statements listed. The marked files' results
  * go to reports/trace/. `gate` holds the statements that check-repo steps proved earlier in this run, each with its
  * steps (PROVES): one no marker names counts as tested by a gate step.
@@ -467,13 +511,6 @@ function trace(
   )
     return result(NA, "no spec file and no marker");
   findings.push(...judgeMarkers(markers, statements));
-  const scripts = markers.filter((m) => src.scripts.includes(m.file));
-  cannot.push(
-    ...scripts.map(
-      (m) =>
-        `${m.file}:${m.line}: ${m.id}: node:test results are not read by this step`,
-    ),
-  );
   // A browser spec's results are the browser step's, from its own Playwright run (in CI, in its own job): its markers
   // are checked here like any other, but this step never counts them as tested, and reports/trace/ gets no file
   const left = markers.filter((m) => isBrowserSpec(m.file));
@@ -481,14 +518,23 @@ function trace(
     (m) => src.read.includes(m.file) && !isBrowserSpec(m.file),
   );
   let results = 0;
-  let ok: Marker[] = [];
+  const ok: Marker[] = [];
   if (read.length) {
     const judged = judgeRun(root, list, read, reports);
     if (isResult(judged)) return judged;
     results = judged.total;
     findings.push(...judged.findings);
     cannot.push(...judged.cannot);
-    ok = judged.ok;
+    ok.push(...judged.ok);
+  }
+  const scripts = markers.filter((m) => src.scripts.includes(m.file));
+  if (scripts.length) {
+    const judged = nodeRun(root, list, scripts);
+    if (isResult(judged)) return judged;
+    results += judged.total;
+    findings.push(...judged.findings);
+    cannot.push(...judged.cannot);
+    ok.push(...judged.ok);
   }
   const named = new Set(markers.map((m) => m.id));
   const untested = statements

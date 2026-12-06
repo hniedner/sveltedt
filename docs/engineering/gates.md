@@ -88,6 +88,13 @@ only on Linux, in CI.
   of the spec and to a mention in its step's script (a guard against drift, not a proof that the step checks it).
   When a gate step proved a statement, the summary gives the two counts apart: tested by a marked test, tested by a
   gate step.
+- The gate's own tests (`scripts/*.test.ts`, run by `pnpm run static`) are judged like Vitest's: `static`'s reporter
+  `scripts/test-results.ts` writes each test's file, line and status to `reports/static/node-test.json`, with a
+  fingerprint of the tracked files taken when the run starts. A marker in `scripts/` whose report is missing, or whose
+  fingerprint differs from the files `trace` reads (a file edited, renamed or deleted since), is could not check: run
+  `static` again. A test that passes only as an expected failure (`expectFailure`) is no pass. Where a check-repo
+  step proves the rest of a marked statement (THEME-08's markup scan is `classes`, REL-09's range check runs in
+  `supply`), the count relies on `all` running that step before `trace`; the gate's own tests hold that order.
 - The trace is a map of which statement has a passing proof, not a proof that the proof can fail: that is the
   author's stated break (method section 2) and review.
 - *Not yet tested* means that no marker names the statement and no gate step proved it in the run. The check exits

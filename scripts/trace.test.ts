@@ -6,6 +6,7 @@ import {
   existsSync,
   mkdirSync,
   readdirSync,
+  realpathSync,
   mkdtempSync,
   readFileSync,
   rmSync,
@@ -17,6 +18,7 @@ import { dirname, join } from "node:path";
 import { after, test } from "node:test";
 import { fileURLToPath } from "node:url";
 import { baseCommit, GATE_VARS, isResult } from "./gate-step.ts";
+import * as gateStep from "./gate-step.ts"; // `fingerprint` (#508) is read as a member, so its absence fails the rows, not the load
 import {
   gateProven,
   judgeResults,
@@ -207,6 +209,11 @@ for (const [name, body, modifier] of [
   ["skip", 'it.skip("a", () => {});', ".skip"],
   ["todo", 'it.todo("a");', ".todo"],
   ["fails", 'it.fails("a", () => {});', ".fails"],
+  [
+    "an expectFailure option",
+    'it("a", { expectFailure: true }, () => {});',
+    "{ expectFailure: true }",
+  ],
   ["a skip option", 'it("a", { skip: true }, () => {});', "{ skip: true }"],
   ["a todo option", 'it("a", { todo: true }, () => {});', "{ todo: true }"],
   [
@@ -567,17 +574,93 @@ test("trace: a marker under scripts/canaries/ is not read", () => {
   );
   assert.doesNotMatch(out, /TST-99/);
 });
-test("trace: a marker in a test under scripts/ cannot be checked: its node:test results are not read by this step", () => {
-  const out = expectTrace(
-    fixture({
-      "scripts/x.test.ts": `${mark("TST-01")}\ntest("x", () => {});\n`,
-    }),
-    3,
-  );
+/** The gate's node:test report as `pnpm run static` leaves it (#508): where it is, and its shape. */
+const REPORT = "reports/static/node-test.json";
+type NodeEntry = { file: string; line: number; name: string; status: string };
+/** The files git tracks in `root`, the report's freshness stamp is computed over. */
+const stamp = (root: string): string => {
+  const files = gateStep.trackedFiles(root);
+  assert.ok(Array.isArray(files));
+  return gateStep.fingerprint(root, files);
+};
+/** Plants the report in `root`; the stamp is the tracked files' unless given. `file` entries are absolute paths. */
+function plantReport(
+  root: string,
+  tests: NodeEntry[],
+  fingerprint: string | null = stamp(root),
+): void {
+  put(root, REPORT, JSON.stringify({ fingerprint, tests }));
+}
+/** A test of `scripts/x.test.ts` (the marker is line 1, the test() call line 2) as the report lists it. */
+const entry = (
+  root: string,
+  status: string,
+  over: Partial<NodeEntry> = {},
+): NodeEntry => ({
+  file: join(realpathSync(root), "scripts/x.test.ts"),
+  line: 2,
+  name: "a",
+  status,
+  ...over,
+});
+const NODE_X = {
+  "scripts/x.test.ts": `${mark("TST-01")}\ntest("a", () => {});\n`,
+};
+
+test("trace: a marker in a scripts/ test whose node:test result passed counts as tested, and the summary counts it", () => {
+  const root = fixture(NODE_X);
+  plantReport(root, [entry(root, "passed")]);
   assert.match(
-    out,
-    /scripts\/x\.test\.ts:1: TST-01: node:test results are not read by this step/,
+    expectTrace(root, 0),
+    /1 marker\(s\), 1 test result\(s\) read; 1 of 2 statements tested$/m,
   );
+});
+test("trace: a marked scripts/ test that failed, and one that was skipped, are findings naming them", () => {
+  const root = fixture({
+    "scripts/x.test.ts": `${mark("TST-01")}\ntest("a", () => {});\n${mark("TST-02")}\ntest("b", () => {});\n`,
+  });
+  plantReport(root, [
+    entry(root, "failed"),
+    entry(root, "skipped", { line: 4, name: "b" }),
+  ]);
+  const out = expectTrace(root, 1);
+  assert.match(out, /scripts\/x\.test\.ts:1: TST-01: failed: a/);
+  assert.match(out, /scripts\/x\.test\.ts:3: TST-02: skipped: b/);
+});
+test("trace: a marked scripts/ test that passed only as an expected failure is a finding", () => {
+  const root = fixture(NODE_X);
+  plantReport(root, [entry(root, "expected-failure")]);
+  assert.match(expectTrace(root, 1), /TST-01: expected-failure: a/);
+});
+test("trace: a marker in a scripts/ test with no node:test report cannot be checked, and says to run static first", () => {
+  assert.match(
+    expectTrace(fixture(NODE_X), 3),
+    /no node:test report.*static.*first/s,
+  );
+});
+test("trace: a marked scripts/ test file absent from the node:test report cannot be checked", () => {
+  const root = fixture(NODE_X);
+  plantReport(root, [
+    entry(root, "passed", {
+      file: join(realpathSync(root), "scripts/y.test.ts"),
+    }),
+  ]);
+  assert.match(
+    expectTrace(root, 3),
+    /scripts\/x\.test\.ts:1: TST-01: the test file is not in the results/,
+  );
+});
+// The fingerprint's own row (test-results.test.ts) covers a rename and a deletion; here, that trace recomputes it
+test("trace: a node:test report taken before a tracked file was edited cannot be checked, though its test passed", () => {
+  const root = fixture(NODE_X);
+  plantReport(root, [entry(root, "passed")]);
+  writeFileSync(join(root, "vitest.config.ts"), "// edited\n", { flag: "a" });
+  assert.match(expectTrace(root, 3), /changed after the node:test run/);
+});
+test("trace: a node:test report with no stamp (its run was outside a git work tree) cannot be checked", () => {
+  const root = fixture(NODE_X);
+  plantReport(root, [entry(root, "passed")], null);
+  assert.match(expectTrace(root, 3), /git work tree/);
 });
 test("trace: an unmarked test under scripts/ is outside the trace", () => {
   expectTrace(fixture({ "scripts/x.test.ts": 'test("x", () => {});\n' }), 0);
