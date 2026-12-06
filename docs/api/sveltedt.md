@@ -623,9 +623,9 @@ as given. With Alt, Ctrl or Meta held, a key is left to the browser. A drag of a
 touch, gives the same once, on the release, with the width there in whole px, wherever the pointer is; nothing
 when the width is the one the drag started at, after Escape during the drag (which goes no further than the
 separator, as for the grip) or after a cancelled pointer. During the drag the column is drawn at the dragged width,
-and after it at the width `columnState` gives; a key on a separator gives nothing. A `columnState` that hides the
-dragged column ends a drag of its grip or separator with no call, and one that changes `order` may end it the same
-way (when that column's header cell moves); hiding another column ends no drag.
+and after it at the width `columnState` gives; a key on a separator gives nothing during a pointer drag. A
+`columnState` that hides the dragged column ends a drag of its grip or separator with no call, and one that changes
+`order` may end it the same way (when that column's header cell moves); hiding another column ends no drag.
 
 ###### Parameters
 

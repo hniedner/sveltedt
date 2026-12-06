@@ -418,10 +418,9 @@ describe("a pointer drag of a separator (COL-31, COL-37)", () => {
       [{ hidden: [], widths: NAMED, order: ["date", "name", "code"] }],
     ]);
     separator.dispatchEvent(pointer("pointerup", 160));
-    expect(oncolumnstate).toHaveBeenCalledTimes(2);
-    expect(oncolumnstate.mock.calls[1][0].widths).toEqual({
-      ...NAMED,
-      name: 260,
-    });
+    // Built on the columnState the table holds, which the test never changes: no `order` from the first emit
+    expect(oncolumnstate.mock.calls[1]).toEqual([
+      { hidden: [], widths: { ...NAMED, name: 260 } },
+    ]);
   });
 });

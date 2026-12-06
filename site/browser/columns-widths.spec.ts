@@ -537,12 +537,9 @@ test.describe("COL-31, a drag of a separator emits once, on the release, with th
     ]);
   });
 
-  // The order Code, Date, Name moves Name's own header cell in the DOM: the browser drops the separator's capture and
-  // tells the separator, which ends the drag as a cancelled pointer does (Chromium at once, Firefox and WebKit at the
-  // next move, MEASURED 2026-12-05). No drag is left held, so the next one starts
-  test("the application reorders to Code, Date, Name during Name's drag, release: no call; then a drag of Code width 60 px: one call, widths.code 180", async ({
-    page,
-  }) => {
+  // Name's drag 60 px towards the end; the application sets `order`, the header cells are drawn in it (`last` is the
+  // last one's label), and the mouse is released with no move after it
+  async function reorderDuring(page: Page, order: string[], last: string) {
     await start(page, WIDTHS, STILL);
     const name = separator(page, "Name");
     const from = await centreOf(name);
@@ -552,12 +549,33 @@ test.describe("COL-31, a drag of a separator emits once, on the release, with th
       name,
       "could not check: the drag did not start",
     ).toHaveAttribute("aria-valuenow", "260");
-    const order = ["code", "date", "name"];
     await set(page, { columnState: { hidden: [], order, widths: WIDTHS } });
     await expect(page.getByRole("columnheader").last()).toHaveAccessibleName(
-      /^Name/,
+      new RegExp(`^${last}`),
     );
     await drag.release();
+    return name;
+  }
+
+  // The order Name, Date, Code leaves Name's header cell where it is, so its separator keeps the capture
+  test("the application reorders to Name, Date, Code during Name's drag, release: one call, widths.name 260, with that order", async ({
+    page,
+  }) => {
+    const order = ["name", "date", "code"];
+    await reorderDuring(page, order, "Code");
+    expect(await settled(page)).toEqual([
+      { hidden: [], order, widths: { ...WIDTHS, name: 260 } },
+    ]);
+  });
+
+  // The order Code, Date, Name moves Name's own header cell in the DOM: the browser drops the separator's capture and
+  // tells the separator, which ends the drag as a cancelled pointer does (Chromium at once, Firefox and WebKit at the
+  // next pointer event, here the release; MEASURED 2026-12-05). No drag is left held, so the next one starts
+  test("the application reorders to Code, Date, Name during Name's drag, release: no call; then a drag of Code width 60 px: one call, widths.code 180", async ({
+    page,
+  }) => {
+    const order = ["code", "date", "name"];
+    const name = await reorderDuring(page, order, "Name");
     expect(await settled(page), "the first release").toEqual([]);
     await expect(name).toHaveAttribute("aria-valuenow", "200");
     const code = separator(page, "Code");
