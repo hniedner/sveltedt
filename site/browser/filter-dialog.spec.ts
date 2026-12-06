@@ -743,7 +743,7 @@ test.describe("FILT-70, a dialog's change emits the whole next filters record", 
       record: { status: active, name: { kind: "text", text: "g" } },
     },
     {
-      name: "clear Filter Name text",
+      name: "empty Filter Name text at once (one input)",
       filters: { name: beta, status: active },
       label: "Name",
       act: (dialog) => dialog.getByLabel("Filter Name text").fill(""),
