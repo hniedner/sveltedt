@@ -4,7 +4,7 @@ The data table. Its props are {@link DataTableProps}.
 -->
 <script lang="ts" generics="Row">
   import { untrack } from "svelte";
-  import { alignClass, columnOfCell, headerCellOf } from "./cells.js";
+  import { columnOfCell, headerCellOf } from "./cells.js";
   import { columnOrder, movedColumnState } from "./columns.js";
   import { faultLine } from "./faults.js";
   import { appliedFilter } from "./filters.js";
@@ -563,7 +563,8 @@ The data table. Its props are {@link DataTableProps}.
                       "sdt-cell",
                       column.class,
                       cellClass?.({ row, column }),
-                      alignClass(column.align),
+                      column.align === "center" && "sdt-center",
+                      column.align === "end" && "sdt-end",
                     ]}
                     data-sdt-column={column.id}
                   >

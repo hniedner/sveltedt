@@ -1,5 +1,4 @@
 <script lang="ts" generics="Row">
-  import { alignClass } from "../cells.js";
   import { pointerDrag } from "../drag.js";
   import { filterOf } from "../filters.js";
   import { sortState } from "../sort.js";
@@ -131,7 +130,8 @@
     "sdt-th",
     column.class,
     column.headerClass,
-    alignClass(column.align),
+    column.align === "center" && "sdt-center",
+    column.align === "end" && "sdt-end",
     mark === "dragged" && "sdt-dragged",
     mark === "start" && "sdt-drop-start",
     mark === "end" && "sdt-drop-end",
