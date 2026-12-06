@@ -1,6 +1,7 @@
 <script lang="ts">
   import {
     DataTable,
+    PageSize,
     Pagination,
     type DataTableColumn,
     type DataTableColumnState,
@@ -69,6 +70,13 @@
     column.id === "amount" && row.amount >= 250 ? "font-bold" : undefined;
 </script>
 
+<!-- The rows-per-page select at the start of the line above the table (PRD-B9), once the pager props are given -->
+{#snippet size()}{#if source.pager}<PageSize
+      limit={source.pager.limit}
+      sizes={[5, 10, 25]}
+      onsize={source.pager.onsize}
+    />{/if}{/snippet}
+
 <main>
   <h1>Local data</h1>
   <DataTable
@@ -93,6 +101,7 @@
     onreset={source.table.onreset}
     {columnState}
     oncolumnstate={(next: DataTableColumnState) => (columnState = next)}
+    actions={size}
   />
   {#if source.pager}
     <Pagination
@@ -100,9 +109,7 @@
       limit={source.pager.limit}
       total={source.pager.total}
       unfilteredTotal={source.pager.unfilteredTotal}
-      sizes={[5, 10, 25]}
       onpage={source.pager.onpage}
-      onsize={source.pager.onsize}
       label="Items pages"
     />
   {/if}
