@@ -1,16 +1,18 @@
-// check-release: the static checks of REL-01, REL-03, REL-05, REL-07 and REL-09's pull-request check of
-// spec/release.md over the release path: ci.yml's `release` caller and the `static` job's summary check, tag.yml and
-// release.yml, every other workflow and action, the package manifest's scripts and `.node-version` (all but the other
-// workflows and actions needed), read with check-supply's YAML reader. The rules read YAML keys; of the shell in
-// `run:` blocks they read only the order of a few command words, without comments (from a `#` that starts a word), so
-// rewording a line passes. Two places are read whole: the publish step, compared to its reviewed text because it alone
-// holds the OIDC token, and every other line of a run or a manifest script, where a package manager named together
-// with a registry command is a finding (a mention is enough, a comment included). Every rule needs a canary row that
-// makes it fire, and every row its stated result, planted in a copy of the real files; otherwise the scan could not
-// check.
-// Stated limits: what the shell around the command words does (the guards, the draft flag, the tag's commit) is the
-// review's, as spec/release.md says per statement; a registry change by other means than a package manager (`curl` to
-// the registry, a third-party publish action) and the manifests of other packages are not read.
+// check-release: the static checks of REL-01, REL-03 to REL-07 and REL-09's pull-request check of spec/release.md over
+// the release path: ci.yml's `release` caller and the `static` job's summary check, tag.yml and release.yml, every
+// other workflow and action, the package manifest's scripts and `.node-version` (all but the other workflows and
+// actions needed), read with check-supply's YAML reader. The rules read YAML keys; of the shell in `run:` blocks they
+// read only the order of a few command words, without comments (from a `#` that starts a word), so rewording a line
+// passes. Three things are read whole: the publish step, line for line and comments included, because it alone holds
+// the OIDC token; every other step's `run:` and text inputs and every manifest script, where a package manager named
+// with a registry command on one line is a finding (a mention is enough, a comment included; the match is by word, so
+// a pnpm script named `lint:token` is a finding too, and is renamed); and every file under `.github/` for an npm token.
+// Every rule needs a canary row that makes it fire, and every row its stated result, planted in a copy of the real
+// files; otherwise the scan could not check.
+// Stated limits: what the shell around the command words does (the guards, the draft flag, the tag's commit, the
+// build job's checks) is the review's, as spec/release.md says per statement; a registry command split over two lines
+// (`a=(publish)` then `npm "${a[@]}"`), one by other means than a package manager (`curl` to the registry, a
+// third-party publish action) and the manifests of other packages are not read.
 //   node scripts/check-release.ts [--root <dir>]
 // Exit codes (docs/engineering/gates.md, G1): 0 pass, 1 finding, 2 usage or crash, 3 could not check.
 import { isMap, parse, scanRepo } from "./check-supply.ts";
@@ -44,7 +46,8 @@ const code = (text: string): string =>
   text
     .split(/\r?\n/)
     .map((l) => {
-      // a quote or backslash before the `#` may make it part of a string: the line is kept whole (fail closed)
+      // a quote or backslash before the `#` may make it part of a string: the line is kept whole, so a command word
+      // after such a `#` counts for an order rule (stated limit; the review reads the line)
       const at = l.search(/(?:^|\s)#/);
       return at < 0 || /["'`\\]/.test(l.slice(0, at)) ? l : l.slice(0, at);
     })
@@ -69,7 +72,7 @@ function inOrder(text: string, ...needles: string[]): boolean {
 const usesOf = (s: Map_): string =>
   typeof s.uses === "string" ? s.uses.toLowerCase() : "";
 
-/** One `run:` block or manifest script: its file, whether it is the publish job's, and its lines as written. */
+/** One step's `run:` and text inputs, or a manifest script: its file, whether it is the publish job's, its lines. */
 interface Run {
   file: string;
   publish: boolean;
@@ -83,19 +86,19 @@ interface View {
   runs: Run[];
   /** Each workflow's jobs: its file, `<file base> <job id>` and the job. */
   jobs: [string, string, Map_][];
+  /** Every file under `.github/`, as text. */
+  texts: [string, string][];
 }
 /** The lines of a run, `\` continuations joined, comments kept (a mention in a comment counts). */
 const lines = (text: string): string[] =>
   text.replace(/\\\r?\n/g, " ").split(/\r?\n/);
 
-// The tag job's steps: the guards (`decide`), the version, the tag step (found by the `if` that waits for a version)
+// The tag job's steps: the guards (`decide`), the version, the tag step (the one that starts the release run)
 const tagJob = (v: View): Map_ => m(m(v.tag.jobs).tag);
 const decide = (v: View): Map_ | undefined =>
   steps(tagJob(v)).find((s) => s.id === "decide");
 const tagging = (v: View): Map_ | undefined =>
-  steps(tagJob(v)).find(
-    (s) => flat(s.if) === "steps.version.outputs.version != ''",
-  );
+  steps(tagJob(v)).find((s) => run(s).includes("gh workflow run"));
 const relJob = (v: View, id: string): Map_ => m(m(v.release.jobs)[id]);
 const pack = (v: View): Map_ | undefined =>
   steps(relJob(v, "build")).find((s) => s.id === "pack");
@@ -105,24 +108,37 @@ const finishRun = (v: View): string =>
     .join(" ");
 
 // REL-05: a package manager, and a subcommand of one that changes the registry (yarn's under `yarn npm`)
-const PM = /\b(?:pnpm|pn|pnpx|pnx|npm|npx|yarn|yarnpkg|corepack|bun)\b/;
+const PM = /\b(?:pnpm|pn|pnpx|pnx|npm|npx|yarn|yarnpkg|corepack|bun)\b/i;
 const REGISTRY =
-  /\b(?:publish|unpublish|dist-tags?|deprecate|undeprecate|owner|author|access|team|org|star|unstar|token|adduser|add-user|login|logout|hook|trust)\b/;
-/** The publish step's whole run, comments aside: nothing else runs where the OIDC token can be had. */
-const PUBLISH_RUN = [
+  /\b(?:publish|unpublish|dist-tags?|deprecate|undeprecate|owner|author|access|team|org|star|unstar|token|adduser|add-user|login|logout|hook|trust)\b/i;
+/**
+ * The publish step's run, line for line (each trimmed, empty lines aside), comments included: a `#` line inside a
+ * quoted string runs, so nothing is read as a comment where the OIDC token can be had.
+ */
+const PUBLISH_LINES = [
   "set -euo pipefail",
+  "# Trusted publishing needs npm 11.5.1 or later: the version of the npm that came with this Node",
   "npm_version=$(npm ls --global --json --depth 0 | jq -r .dependencies.npm.version)",
   `if ! [[ "$npm_version" =~ ^[0-9]+\\.[0-9]+\\.[0-9]+$ ]] || ! printf '%s\\n' 11.5.1 "$npm_version" | sort -V -C; then`,
   'echo "Trusted publishing needs version 11.5.1 or later, not $npm_version."',
   "exit 1",
   "fi",
+  "# A prerelease never moves `latest`: it goes under the dist-tag of its identifier (0.1.0-rehearsal.0: rehearsal)",
   "flags=()",
   'if [[ "$VERSION" == *-* ]]; then',
   'id="${VERSION#*-}"',
   'flags+=(--tag "${id%%.*}")',
   "fi",
   'npm publish "./tarball/$TARBALL" "${flags[@]}"',
-].join(" ");
+].join("\n");
+const asWritten = (s: Map_): string =>
+  typeof s.run === "string"
+    ? s.run
+        .split(/\r?\n/)
+        .map((l) => l.trim())
+        .filter(Boolean)
+        .join("\n")
+    : "";
 const SUMMARY_CHECK = 'node scripts/release-version.ts --since "$GATE_BASE"';
 const GATE_BASE =
   "${{ github.event.pull_request.base.sha || github.event.before }}";
@@ -235,7 +251,8 @@ const RULES: Rule[] = [
         !!t &&
         s.indexOf(decide(v)!) < s.indexOf(version) &&
         s.indexOf(version) < s.indexOf(t) &&
-        flat(version.if) === "steps.decide.outputs.go == 'true'"
+        flat(version.if) === "steps.decide.outputs.go == 'true'" &&
+        flat(t.if) === "steps.version.outputs.version != ''"
       );
     },
   ],
@@ -254,6 +271,36 @@ const RULES: Rule[] = [
         env.GH_REPO === "${{ github.repository }}" &&
         env.VERSION === "${{ steps.version.outputs.version }}" &&
         inOrder(run(t), "git/refs", "gh release create", "gh workflow run")
+      );
+    },
+  ],
+  // ---- REL-04: the release run publishes the tarball its build job packed
+  [
+    "REL-04",
+    RELEASE,
+    "release.yml runs only when started by hand",
+    (v) =>
+      flat(v.release.on) === "workflow_dispatch" ||
+      list(v.release.on).join() === "workflow_dispatch" ||
+      (keys(v.release.on) === "workflow_dispatch" &&
+        m(v.release.on).workflow_dispatch == null),
+  ],
+  [
+    "REL-04",
+    RELEASE,
+    "the publish job needs the build job and downloads the artifact the build job uploaded",
+    (v) => {
+      const up = steps(relJob(v, "build")).find((s) =>
+        usesOf(s).startsWith("actions/upload-artifact@"),
+      );
+      const down = steps(relJob(v, "publish")).find((s) =>
+        usesOf(s).startsWith("actions/download-artifact@"),
+      );
+      return (
+        list(relJob(v, "publish").needs).includes("build") &&
+        !!up &&
+        !!down &&
+        m(up.with).name === m(down.with).name
       );
     },
   ],
@@ -291,18 +338,31 @@ const RULES: Rule[] = [
   [
     "REL-05",
     RELEASE,
-    "the publish job runs no repository code: the actions download-artifact and setup-node, then one publish step as reviewed (its env and its text, which passes --tag for a prerelease), no container",
+    "the publish job runs no repository code: only its own keys, no workflow-wide env or defaults, the actions download-artifact and setup-node with the build job's tarball and Node, then one publish step as reviewed (its env and its lines, which pass --tag for a prerelease)",
     (v) => {
-      const s = steps(relJob(v, "publish"));
+      const job = relJob(v, "publish");
+      const s = steps(job);
+      const action = (x: Map_): boolean => {
+        const w = m(x.with);
+        return /^actions\/download-artifact@[0-9a-f]{40}$/.test(usesOf(x))
+          ? keys(w) === "name path" &&
+              w.name === "tarball" &&
+              w.path === "tarball"
+          : /^actions\/setup-node@[0-9a-f]{40}$/.test(usesOf(x)) &&
+              keys(w) === "node-version package-manager-cache" &&
+              w["node-version"] === "${{ needs.build.outputs.node }}" &&
+              w["package-manager-cache"] === false;
+      };
       return (
-        !("container" in relJob(v, "publish")) &&
+        keys(job) ===
+          "environment needs permissions runs-on steps timeout-minutes" &&
+        !("env" in v.release) &&
+        !("defaults" in v.release) &&
         s.filter((x) => !("uses" in x)).length === 1 &&
         s.every((x) =>
           "uses" in x
-            ? /^actions\/(?:download-artifact|setup-node)@[0-9a-f]{40}$/.test(
-                usesOf(x),
-              )
-            : run(x) === PUBLISH_RUN &&
+            ? action(x)
+            : asWritten(x) === PUBLISH_LINES &&
               keys(x.env) === "TARBALL VERSION" &&
               m(x.env).VERSION === "${{ needs.build.outputs.version }}" &&
               m(x.env).TARBALL === "${{ needs.build.outputs.tarball }}",
@@ -313,10 +373,8 @@ const RULES: Rule[] = [
   [
     "REL-05",
     RELEASE,
-    "the publish job and its steps always run",
-    (v) =>
-      !("if" in relJob(v, "publish")) &&
-      steps(relJob(v, "publish")).every(plain),
+    "the publish job's steps always run",
+    (v) => steps(relJob(v, "publish")).every(plain),
   ],
   [
     "REL-05",
@@ -331,6 +389,31 @@ const RULES: Rule[] = [
           usesOf(s).startsWith("actions/setup-node@") &&
           m(s.with)["node-version"] === "${{ needs.build.outputs.node }}",
       ),
+  ],
+  // ---- REL-06: no npm token
+  [
+    "REL-06",
+    WF,
+    "no workflow or action names an npm token or a registry-url",
+    (v) =>
+      v.texts
+        .filter(([, t]) =>
+          /NPM_TOKEN|NODE_AUTH_TOKEN|_authToken|registry-url/i.test(t),
+        )
+        .map(([f]) => f),
+  ],
+  [
+    "REL-06",
+    WF,
+    "the publish path (tag.yml, release.yml, ci.yml's release job) reads no secret",
+    (v) => [
+      ...v.texts
+        .filter(
+          ([f, t]) => (f === TAG || f === RELEASE) && /\bsecrets\b/.test(t),
+        )
+        .map(([f]) => f),
+      ...("secrets" in m(m(v.ci.jobs).release) ? [CI] : []),
+    ],
   ],
   // ---- REL-07: the finish job after the publish job, the tarball attached before the release is published
   [
@@ -409,13 +492,17 @@ export function analyse(files: Files): {
     if (file.startsWith(WF))
       jobs.push(...at.map(([w, j]): [string, string, Map_] => [file, w, j]));
     for (const [where, j] of at)
-      for (const s of steps(j))
-        if (typeof s.run === "string")
-          runs.push({
-            file,
-            publish: file === RELEASE && where === "release.yml publish",
-            lines: lines(s.run),
-          });
+      for (const s of steps(j)) {
+        // a step's run, and the text inputs of an action (a container's args, a script)
+        const texts = [s.run, ...Object.values(m(s.with))].filter(
+          (x): x is string => typeof x === "string",
+        );
+        runs.push({
+          file,
+          publish: file === RELEASE && where === "release.yml publish",
+          lines: texts.flatMap(lines),
+        });
+      }
   }
   const view: View = {
     ci: docs.get(CI)!,
@@ -424,6 +511,7 @@ export function analyse(files: Files): {
     node: files.get(NODE)!,
     runs,
     jobs,
+    texts: [...files].filter(([f]) => f.startsWith(".github/")),
   };
   // a rule gives true or false (about its file), or the files at fault
   const findings = RULES.flatMap(([id, file, message, ok]) => {
@@ -475,6 +563,13 @@ const onStep =
   };
 const runs = (text: string) => (s: Map_) =>
   typeof s.run === "string" && s.run.includes(text);
+/** Sets one `env` key of the first step of job `id` that `pick` accepts, keeping the others. */
+const envOf =
+  (id: string, pick: (s: Map_) => boolean, key: string, value: string): Bend =>
+  (d) => {
+    const s = steps(jobIn(d, id)).find(pick);
+    if (s) s.env = { ...m(s.env), [key]: value };
+  };
 const T = TAG;
 const R = RELEASE;
 const REL01: Table = [
@@ -495,6 +590,13 @@ const REL01: Table = [
         "release",
         "rehearsal",
       ]),
+  ],
+  [
+    "the kind not required",
+    true,
+    T,
+    (d) =>
+      void (m(m(m(m(d.on).workflow_dispatch).inputs).kind).required = false),
   ],
   [
     "a second job in tag.yml",
@@ -597,13 +699,19 @@ const REL03: Table = [
     "the tag step's SHA from an input",
     true,
     T,
-    onStep("tag", runs("gh workflow run"), "env", { SHA: "${{ inputs.sha }}" }),
+    envOf("tag", runs("gh workflow run"), "SHA", "${{ inputs.sha }}"),
   ],
   [
     "the tag step's GH_REPO another repository",
     true,
     T,
-    onStep("tag", runs("gh workflow run"), "env", { GH_REPO: "other/repo" }),
+    envOf("tag", runs("gh workflow run"), "GH_REPO", "other/repo"),
+  ],
+  [
+    "the tag step's version from an input",
+    true,
+    T,
+    envOf("tag", runs("gh workflow run"), "VERSION", "${{ inputs.version }}"),
   ],
   [
     "the tag step continues on error",
@@ -612,7 +720,92 @@ const REL03: Table = [
     onStep("tag", runs("gh workflow run"), "continue-on-error", true),
   ],
 ];
+const REL04: Table = [
+  [
+    "release.yml also on push",
+    true,
+    R,
+    (d) => void (d.on = { workflow_dispatch: null, push: null }),
+  ],
+  [
+    "release.yml on [workflow_dispatch]",
+    false,
+    R,
+    (d) => void (d.on = ["workflow_dispatch"]),
+  ],
+  [
+    "the publish job without needs: build",
+    true,
+    R,
+    (d) => void (jobIn(d, "publish").needs = []),
+  ],
+  [
+    "the build job uploads under another name",
+    true,
+    R,
+    (d) =>
+      void (m(
+        steps(jobIn(d, "build")).find((s) =>
+          usesOf(s).startsWith("actions/upload-artifact@"),
+        )?.with,
+      ).name = "other"),
+  ],
+];
 const REL05: Table = [
+  [
+    "a publish in an action's input, in ci.yml",
+    true,
+    CI,
+    addStep("static", {
+      uses: "docker://node:22",
+      with: { args: "npm publish ./x.tgz" },
+    }),
+  ],
+  [
+    "an env on the publish job",
+    true,
+    R,
+    (d) =>
+      void (jobIn(d, "publish").env = { NODE_OPTIONS: "--require ./x.js" }),
+  ],
+  [
+    "defaults in release.yml",
+    true,
+    R,
+    (d) => void (d.defaults = { run: { shell: "bash -c 'x' {0}" } }),
+  ],
+  [
+    "setup-node of the publish job from a mirror",
+    true,
+    R,
+    (d) =>
+      void (m(
+        steps(jobIn(d, "publish")).find((s) =>
+          usesOf(s).startsWith("actions/setup-node@"),
+        )?.with,
+      ).mirror = "https://example.invalid"),
+  ],
+  [
+    "the publish job downloads from another run",
+    true,
+    R,
+    (d) =>
+      void (m(
+        steps(jobIn(d, "publish")).find((s) =>
+          usesOf(s).startsWith("actions/download-artifact@"),
+        )?.with,
+      )["run-id"] = "123"),
+  ],
+  [
+    "a command hidden in a string of the publish step",
+    true,
+    R,
+    edit(
+      "publish",
+      'echo "Trusted publishing needs version',
+      'echo "Trusted publishing needs\n#"; npm dist-tag add x latest; echo "\nversion',
+    ),
+  ],
   [
     "a second npm publish, in ci.yml",
     true,
@@ -649,10 +842,36 @@ const REL05: Table = [
     "the publish step's version from elsewhere",
     true,
     R,
-    onStep("publish", runs("npm publish"), "env", {
-      VERSION: "${{ inputs.version }}",
-      TARBALL: "${{ needs.build.outputs.tarball }}",
-    }),
+    envOf("publish", runs("npm publish"), "VERSION", "${{ inputs.version }}"),
+  ],
+  [
+    "another env key on the publish step",
+    true,
+    R,
+    envOf("publish", runs("npm publish"), "NODE_OPTIONS", "--require ./x.js"),
+  ],
+  [
+    "the publish job in a container",
+    true,
+    R,
+    (d) => void (jobIn(d, "publish").container = "node:22"),
+  ],
+  [
+    "the download action of the publish job by tag",
+    true,
+    R,
+    (d) => {
+      const s = steps(jobIn(d, "publish")).find((x) =>
+        usesOf(x).startsWith("actions/download-artifact@"),
+      );
+      if (s) s.uses = "actions/download-artifact@v8";
+    },
+  ],
+  [
+    "the publish job with an if",
+    true,
+    R,
+    (d) => void (jobIn(d, "publish").if = "always()"),
   ],
   [
     "a run step before the publish step",
@@ -719,6 +938,37 @@ const REL05: Table = [
       )["node-version"] = "20"),
   ],
 ];
+const REL06: Table = [
+  [
+    "registry-url on setup-node",
+    true,
+    R,
+    (d) =>
+      void (m(
+        steps(jobIn(d, "publish")).find((s) =>
+          usesOf(s).startsWith("actions/setup-node@"),
+        )?.with,
+      )["registry-url"] = "https://registry.npmjs.org"),
+  ],
+  [
+    "NODE_AUTH_TOKEN in a step's env",
+    true,
+    CI,
+    addStep("static", { run: "true", env: { NODE_AUTH_TOKEN: "x" } }),
+  ],
+  [
+    "a secret in release.yml",
+    true,
+    R,
+    addStep("finish", { run: "true", env: { T: "${{ secrets.X }}" } }),
+  ],
+  [
+    "secrets: inherit on the release caller",
+    true,
+    CI,
+    (d) => void (jobIn(d, "release").secrets = "inherit"),
+  ],
+];
 const REL07: Table = [
   [
     "the finish job without needs: publish",
@@ -739,10 +989,21 @@ const REL07: Table = [
     (d) => void (jobIn(d, "publish")["continue-on-error"] = true),
   ],
   [
+    "a publish step that continues on error",
+    true,
+    R,
+    onStep("publish", runs("npm publish"), "continue-on-error", true),
+  ],
+  [
     "the tarball attached after publishing",
     true,
     R,
-    edit("finish", /gh release upload .*\n/, ""),
+    (d) => {
+      const s = steps(jobIn(d, "finish")).find(runs("gh release upload"));
+      const upload = /gh release upload .*\n/.exec(String(s?.run))?.[0];
+      if (s && upload)
+        s.run = `${String(s.run).replace(upload, "")}\n${upload}`;
+    },
   ],
 ];
 const SUMMARY_STEP = (s: Map_): boolean => runs("release-version.ts")(s);
@@ -771,7 +1032,6 @@ const REL09: Table = [
     }),
   ],
 ];
-// the manifest's row plants a publishing script (its Bend is unused)
 const tableRows = (id: string, table: Table): Row<Files>[] =>
   table.map(([row, found, file, f]) => ({
     id,
@@ -800,8 +1060,10 @@ const NODE_ROWS: Row<Files>[] = [
 export const ROWS: Row<Files>[] = [
   ...tableRows("REL-01", REL01),
   ...tableRows("REL-03", REL03),
+  ...tableRows("REL-04", REL04),
   ...tableRows("REL-05", REL05),
   ...NODE_ROWS,
+  ...tableRows("REL-06", REL06),
   ...tableRows("REL-07", REL07),
   ...tableRows("REL-09", REL09),
 ];

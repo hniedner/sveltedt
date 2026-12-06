@@ -18,8 +18,7 @@
 - **Before its test.** A statement may land before the test that proves it; what an untested statement blocks is
   the method's rule (section 2, step 7). SUP-01 to SUP-10 are checked by the gate (steps `supply` and
   `dependencies`). REL-02 is tested by its behaviour test and REL-08 by the `package` step; REL-09 by its behaviour
-  test and the `supply` step, REL-10 by its behaviour test; REL-01, REL-03, REL-05 and REL-07 are checked by the
-  `supply` step (`scripts/check-release.ts`); REL-04 and REL-06 are retired (see the trace).
+  test and the `supply` step, REL-10 by its behaviour test; the other REL statements are checked by the `supply` step (`scripts/check-release.ts`).
 - **Test layers.**
   - **static check**: a scan of the repository's files, run in the gate, behind a wrapper that must find a planted
     canary. Each scan reports how many files it read; when it reads none, or a file it needs is missing, it reports
@@ -506,7 +505,8 @@ step lets them, and that step MUST always run and read the run's own event, ref,
   after `gate` passed on the commit; nothing is released when `main` has moved past that commit, while a release run
   is open, or while the draft release of an earlier commit exists, and an automatic run releases nothing while no
   stable version has a published release. A run by hand that releases nothing fails; an automatic one says why and
-  passes, except for a summary finding (REL-09).
+  passes, except for a summary finding (REL-09). No workflow starts `tag.yml` by a dispatch (only the tag job and
+  the release caller hold `actions: write`, SUP-03).
 - Examples: a merge to `main` before the first release tags nothing; the owner starts the rehearsal by hand with
   the kind `rehearsal` and gets `v0.1.0-rehearsal.0`; a run started on another branch, or with no kind, fails before
   any tag; two merges a minute apart: the first run finds `main` moved and stops, the second releases both; a merge
@@ -565,20 +565,39 @@ and stop the job when it fails; its commands MUST create the tag (`git/refs`), t
 - Layer: static check of the step's keys and the order of its command words; the rest of its shell is not read.
 - Traces: PRD-S7.
 
-**REL-05** The publish job MUST run in the `npm` environment on a GitHub-hosted runner, with no container and no
-`if`, on the Node of `.node-version` (22.14.0 or later), and run only the actions `download-artifact` and
-`setup-node` and then the publish step as reviewed, which stops unless npm is 11.5.1 or later and runs one
-`npm publish ./<tarball>`, with `--tag <identifier>` for every prerelease; no other line of a workflow's or an
-action's `run:`, or of the package manifest's scripts, MUST name a package manager (`pnpm`, `pn`, `pnpx`, `pnx`,
-`npm`, `npx`, `yarn`, `yarnpkg`, `corepack`, `bun`) together with a registry command (`publish`, `unpublish`,
-`dist-tag`, `dist-tags`, `deprecate`, `undeprecate`, `owner`, `author`, `access`, `team`, `org`, `star`, `unstar`,
-`token`, `adduser`, `add-user`, `login`, `logout`, `hook`, `trust`).
+**REL-04** `release.yml` MUST run only when started by hand, and its publish job MUST need the build job and
+download the artifact the build job uploaded.
+- Held by the review of each change to the build job: it first checks that the run is on a tag `v<version>` whose
+  commit is on `main`, and packs that commit with the tag's version, checks the tarball with the package checks
+  (`spec/package.md` part 1 and REL-08) and uploads that tarball. The `npm` environment admits `v*` tags only; the
+  tag ruleset keeps a `v*` tag from being moved or deleted, but does not restrict who creates one or on which commit.
+- Example: a release run started on a branch, or on a tag whose commit is not on `main`, stops in the build job.
+- Reason: what is published is exactly the tagged, gated source (PRD-S7 "publishes the build of that tag").
+- Layer: static check of the workflow's keys; the build job's shell is not read.
+- Traces: PRD-S7.
+
+**REL-05** The publish job MUST run in the `npm` environment on a GitHub-hosted runner, with no key but its
+environment, needs, permissions, runner, steps and timeout, and no workflow-wide `env` or `defaults`, on the Node of
+`.node-version` (22.14.0 or later); it MUST run only the actions `download-artifact` (the build job's tarball) and
+`setup-node` (the build job's Node), with no other inputs, and one publish step as reviewed, line for line, which
+stops unless npm is 11.5.1 or later and runs one `npm publish ./<tarball>`, with `--tag <identifier>` for every
+prerelease. Any other line of a workflow's or an action's step (its `run:` or a text input) or of the package
+manifest's scripts MUST NOT name, as a word in any case, a package manager (`pnpm`, `pn`, `pnpx`, `pnx`, `npm`, `npx`,
+`yarn`, `yarnpkg`, `corepack`, `bun`) together with a registry command (`publish`, `unpublish`, `dist-tag`,
+`dist-tags`, `deprecate`, `undeprecate`, `owner`, `author`, `access`, `team`, `org`, `star`, `unstar`, `token`,
+`adduser`, `add-user`, `login`, `logout`, `hook`, `trust`).
 - Examples: `0.1.0-rehearsal.0` publishes with `--tag rehearsal`; `0.1.1` without `--tag`, which sets `latest`. A
   `pnpm publish` in a manifest script, or `npm dist-tag` in the finish job, is a finding, also in a comment.
 - Reason: npm's trusted publishing conditions (PRD-S7 step 2); a prerelease must never move `latest`; the environment
   is where the owner's approval waits.
-- Layer: static check; a registry change by other means than a package manager (`curl` to the registry, a
-  third-party publish action) is not read.
+- Layer: static check; a registry command split over two lines, or made by other means than a package manager (`curl`
+  to the registry, a third-party publish action), is not read.
+- Traces: PRD-S7.
+
+**REL-06** A workflow MUST NOT reference an npm token.
+- Examples: `NPM_TOKEN`, `NODE_AUTH_TOKEN`, `_authToken` or a `secrets.` name in a publish path is a finding.
+- Reason: PRD-S7 publishes by trusted publishing only; a stored token is a credential that outlives a run.
+- Layer: static check.
 - Traces: PRD-S7.
 
 **REL-07** The finish job, which attaches the tarball to the draft release and then publishes it, MUST run only after
@@ -681,7 +700,9 @@ a finding, and one that does not load, exports no version or has uncommitted cha
 | REL-01 | PRD-S7 |
 | REL-02 | PRD-S7 |
 | REL-03 | PRD-S7 |
+| REL-04 | PRD-S7 |
 | REL-05 | PRD-S7 |
+| REL-06 | PRD-S7 |
 | REL-07 | PRD-S7 |
 | REL-08 | PRD-S7 |
 | REL-09 | PRD-S7, PRD-K3 |
@@ -693,10 +714,6 @@ a finding, and one that does not load, exports no version or has uncommitted cha
 |---|---|---|
 | PRD-S5 | SUP-01, SUP-02, SUP-03, SUP-04, SUP-05, SUP-06, SUP-07, SUP-08, SUP-09, SUP-10 | in part: "development dependencies locked, installs frozen" is SUP-05; the repository settings (secret scanning with push protection, Dependabot alerts and security updates, read-only default token, the required checks) are read by the owner into the release record |
 
-| PRD-S7 | REL-01, REL-02, REL-03, REL-05, REL-07, REL-08, REL-09, REL-10 | in part: the trusted-publisher set-up, the rehearsal, the owner's preview and approval and the release record are the owner's steps; what REL-01, REL-03 and REL-07 name as held by review |
-
-REL-04 (the release run publishes only a tag's checked tarball) and REL-06 (no npm token) are retired (#474): the
-`npm` environment admits `v*` tags only and waits for the owner, and the package refuses tokens (PRD-S7 (1)). Their
-ids are not reused.
+| PRD-S7 | REL-01, REL-02, REL-03, REL-04, REL-05, REL-06, REL-07, REL-08, REL-09, REL-10 | in part: the trusted-publisher set-up, the rehearsal, the owner's preview and approval and the release record are the owner's steps; what REL-01, REL-03, REL-04 and REL-07 name as held by review |
 
 PRD musts of the release path left to later parts: PRD-K3's version rules (REL-09 covers its release notes).

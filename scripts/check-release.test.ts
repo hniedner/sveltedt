@@ -1,4 +1,4 @@
-// Tests for check-release.ts (REL-01, REL-03, REL-05, REL-07 and REL-09's step of spec/release.md). Every violation is
+// Tests for check-release.ts (REL-01, REL-03 to REL-07 and REL-09's step of spec/release.md). Every violation is
 // planted in a copy of the repository's real workflow files (one change, staged in a scratch git repository) and found
 // through the script's command line, the way the gate runs it; a rewording that keeps the checked words passes.
 // Messages are not asserted (wording is the script's); the id, the file and the exit code are.
@@ -109,13 +109,6 @@ function withSummaryStep(...edits: [from: string, to: string][]): Files {
 
 /** Each violation: the statement, the file the finding names, and the one change that plants it. */
 const VIOLATIONS: [name: string, id: string, file: string, edits: Edit[]][] = [
-  // REL-01
-  [
-    "tag.yml gains a push trigger",
-    "REL-01",
-    TAG,
-    [[TAG, "on:\n  workflow_call:", "on:\n  push:\n  workflow_call:"]],
-  ],
   [
     "another job calls tag.yml",
     "REL-01",
@@ -129,28 +122,16 @@ const VIOLATIONS: [name: string, id: string, file: string, edits: Edit[]][] = [
     ],
   ],
   [
-    "the release caller loses needs gate",
-    "REL-01",
-    CI,
-    [[CI, "  release:\n    needs: [gate]\n", "  release:\n"]],
-  ],
-  [
-    "a second npm publish in ci.yml",
+    "an npm publish in a job named publish of ci.yml (only release.yml's publish job is exempt)",
     "REL-05",
     CI,
     [
       [
         CI,
         "\n  release:",
-        "\n  extra:\n    runs-on: ubuntu-latest\n    steps:\n      - run: npm publish ./x.tgz\n\n  release:",
+        "\n  publish:\n    runs-on: ubuntu-latest\n    steps:\n      - run: npm publish ./x.tgz\n\n  release:",
       ],
     ],
-  ],
-  [
-    "the Node version is below 22.14.0",
-    "REL-05",
-    NODE,
-    [[NODE, "26.13.1", "20.11.0"]],
   ],
   [
     "a package-manager word with a registry word in a comment line of a run",
@@ -165,60 +146,28 @@ const VIOLATIONS: [name: string, id: string, file: string, edits: Edit[]][] = [
     ],
   ],
   [
-    "pnx publish in ci.yml",
+    "a publish split over a \\ continuation",
     "REL-05",
     CI,
     [
       [
         CI,
         "\n  release:",
-        "\n  extra:\n    runs-on: ubuntu-latest\n    steps:\n      - run: pnx publish ./x.tgz\n\n  release:",
+        "\n  extra:\n    runs-on: ubuntu-latest\n    steps:\n      - run: |\n          npm \\\n            publish ./x.tgz\n\n  release:",
       ],
     ],
   ],
   [
-    "bun publish in a package.json script",
+    "the Node version is below 22.14.0",
     "REL-05",
-    "package.json",
-    [
-      [
-        "package.json",
-        '"test": "vitest run",',
-        '"test": "vitest run",\n    "ship": "bun publish",',
-      ],
-    ],
+    NODE,
+    [[NODE, "26.13.1", "20.11.0"]],
   ],
-  // REL-03: the tag step's command words in order
   [
-    "gh workflow run comes before gh release create",
-    "REL-03",
-    TAG,
-    [
-      [TAG, '          gh workflow run release.yml --ref "$tag"\n', ""],
-      [
-        TAG,
-        '          if [ -z "$draft" ]; then\n',
-        '          gh workflow run release.yml --ref "$tag"\n          if [ -z "$draft" ]; then\n',
-      ],
-    ],
-  ],
-  // REL-07: the upload comes before the edits
-  [
-    "gh release upload comes after gh release edit",
+    "the tarball's upload left only in a comment (a command word in a comment does not count)",
     "REL-07",
     RELEASE,
-    [
-      [
-        RELEASE,
-        '          gh release upload "$TAG" "tarball/$TARBALL" --clobber\n',
-        "",
-      ],
-      [
-        RELEASE,
-        '            gh release edit "$TAG" --draft=false --latest\n          fi\n',
-        '            gh release edit "$TAG" --draft=false --latest\n          fi\n          gh release upload "$TAG" "tarball/$TARBALL" --clobber\n',
-      ],
-    ],
+    [[RELEASE, 'gh release upload "$TAG"', '# gh release upload "$TAG"']],
   ],
 ];
 
