@@ -355,7 +355,7 @@ function duplicateIds(statements: Statement[]): string[] {
 export const PROVES: Record<string, string[]> = {
   dependencies: ["SUP-04"],
   supply: [
-    ...["SUP-01", "SUP-02", "SUP-03", "SUP-05", "SUP-06", "SUP-07"],
+    ...["SUP-01", "SUP-02", "SUP-03", "SUP-06", "SUP-07"],
     ...["SUP-08", "SUP-09", "SUP-10"],
     ...["REL-01", "REL-03", "REL-05", "REL-06", "REL-07"],
   ],

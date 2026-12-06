@@ -342,7 +342,7 @@ consumer project, and leave the committed consumer project unchanged.
   which the Node adapter bundles into the app's server build ("Development dependencies will be bundled into your app",
   READ, svelte.dev/docs/kit/adapter-node); the Svelte documentation recommends neither form (READ, its packaging, FAQ
   and adapter pages), so this one is stated here once. The two installs run in the consumer test itself; if they ever
-  move into a workflow step, SUP-05 applies to them and this statement must be revisited.
+  move into a workflow step, the review of that step holds them frozen and this statement must be revisited.
 - Layer: consumer files.
 - Traces: PRD-W8.
 
