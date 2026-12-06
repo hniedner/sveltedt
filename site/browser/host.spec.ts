@@ -511,6 +511,23 @@ test.describe("THEME-51, the fill's own text", () => {
 // A system colour as the page computes it: the value of an element the test gives the colour through the CSSOM (the
 // engines and platforms differ, and the site's CSP refuses a style attribute but allows the CSSOM)
 const systemColour = (page: Page, name: string) => computed(page, name);
+// The px from each box's inline end to the first letter of its label's text, in a dialog's option labels
+const textAfterBox = (dialog: Locator) =>
+  dialog.locator("label:has(input[type=checkbox])").evaluateAll((labels) =>
+    labels.map((label) => {
+      const box = label.querySelector("input")?.getBoundingClientRect();
+      const text = [...label.childNodes].find(
+        (node) => node.nodeType === Node.TEXT_NODE && /\S/.test(node.data),
+      ) as Text | undefined;
+      if (box === undefined || text === undefined)
+        throw new Error("could not check: a label without its box or text");
+      const range = document.createRange();
+      const first = text.data.search(/\S/);
+      range.setStart(text, first);
+      range.setEnd(text, first + 1);
+      return Math.round(range.getBoundingClientRect().left - box.right);
+    }),
+  );
 // The dialogs' shadow in the given colour (THEME-52), as the page computes it on a reference element, as a system
 // colour; its fallback colour by default
 const shadow = (
@@ -572,6 +589,10 @@ test.describe("THEME-52", () => {
           { display: "flex", "align-items": "center", "min-height": "24px" },
           kind.startsWith("text") ? 0 : 1,
           [],
+        );
+        // The option's text 0.5rem after its box, the margin a host gives the box or not
+        expect(await textAfterBox(dialog)).toEqual(
+          kind.startsWith("text") ? [] : [8],
         );
         await expectEach(
           dialog.getByRole("searchbox"),
@@ -842,11 +863,13 @@ test.describe("THEME-16", () => {
       // The boxes, which a host's reset gives no margin and its parent's font, have both on every host
       await expectEach(
         dialog.getByRole("checkbox"),
-        box("inline-block", ["0px"], ["0px"], NONE, { appearance: "auto" }),
+        box("block", ["0px"], ["0px"], NONE, { appearance: "auto" }),
         3,
         FILLED_FONT,
       );
       await expectEach(dialog.locator("label"), {}, 3, FILLED_FONT);
+      // Each label's text 0.5rem after its box, as in the filter dialog (THEME-52)
+      expect(await textAfterBox(dialog)).toEqual([8, 8, 8]);
       // Move earlier, Move later, Narrower and Wider of each of the three entries
       const buttons = dialog.getByRole("button");
       await expectEach(
