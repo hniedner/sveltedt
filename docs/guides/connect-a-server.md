@@ -3,8 +3,12 @@
 Install the package and import its stylesheet as [the README's quick start](../../README.md#quick-start) shows.
 
 The connection helper sends the table's requests in the form of DataTables' server-side processing, so a backend
-that already answers DataTables keeps working. This page of the consumer project, `src/routes/connection/+page.svelte`,
-loads its rows from a route of its own, five to a page, with the global search and a text filter on the Order column:
+that already answers DataTables keeps working. A Python application can answer with
+[datatables-backend](https://github.com/hniedner/datatables-backend) (before its 1.0): it answers these requests from
+SQL or OpenSearch, includes a FastAPI dependency, and its tests read the requests the helper sends.
+
+This page of the consumer project, `src/routes/connection/+page.svelte`, loads its rows from a route of its own, five
+to a page, with the global search and a text filter on the Order column:
 
 <!-- quick start: consumer/src/routes/connection/+page.svelte -->
 
