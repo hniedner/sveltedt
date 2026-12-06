@@ -135,7 +135,7 @@ function withPages(
 
 /** One line per file that differs between the generated pages and the files under docs/api/. */
 function differences(
-  generated: Map<string, string>,
+  generated: ReadonlyMap<string, string>,
   kept: Map<string, string>,
 ): string[] {
   const paths = [...new Set([...generated.keys(), ...kept.keys()])].sort();
@@ -149,21 +149,27 @@ function differences(
   });
 }
 
+/** The check's result for TypeDoc's pages against the files under `root`'s docs/api/. */
+export function compare(
+  generated: ReadonlyMap<string, string>,
+  root: string,
+): Result {
+  const findings = differences(generated, filesOf(join(root, REFERENCE)));
+  return findings.length
+    ? result(
+        FINDING,
+        `${findings.length} file(s) differ from the types; run ${WRITE}`,
+        findings,
+      )
+    : result(
+        PASS,
+        `${generated.size} file(s) equal what typedoc writes`,
+        [...generated.keys()].sort().map((p) => `${REFERENCE}/${p}`),
+      );
+}
+
 export function check(root: string): Result {
-  return withPages(root, (generated) => {
-    const findings = differences(generated, filesOf(join(root, REFERENCE)));
-    return findings.length
-      ? result(
-          FINDING,
-          `${findings.length} file(s) differ from the types; run ${WRITE}`,
-          findings,
-        )
-      : result(
-          PASS,
-          `${generated.size} file(s) equal what typedoc writes`,
-          [...generated.keys()].sort().map((p) => `${REFERENCE}/${p}`),
-        );
-  });
+  return withPages(root, (generated) => compare(generated, root));
 }
 
 export function write(root: string): Result {

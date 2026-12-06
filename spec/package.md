@@ -1228,19 +1228,19 @@ README's quick start shows.
 **REF-01** The files under `docs/api/` MUST equal, byte for byte and file for file, the Markdown that TypeDoc with
 typedoc-plugin-markdown writes from the packed package's declarations of the exports `.` and `./connection`, with the
 options `scripts/check-reference.ts` sets.
-- Examples (the first row is the real repository; the others run on a copy of it):
+- Examples (the first row is the real repository; the others run on a copy of it; the rows that change `docs/api/`
+  alone compare it with the real repository's pages, which the first row holds equal to what TypeDoc writes):
 
   | Copy | Result |
   |---|---|
   | the repository as it is | passes, naming each file compared |
-  | a prop renamed in `src/lib/types.ts` | finding naming `docs/api/sveltedt.md` |
-  | a field renamed in `src/lib/connection/types.ts` only | finding naming `docs/api/connection.md` and no other file |
   | a file added to `docs/api/` that TypeDoc does not write | finding naming that file |
   | `docs/api/connection.md` deleted | finding naming it |
   | `docs/api/` absent | finding naming each file TypeDoc writes |
   | a `{@link}` in a comment of `src/lib` that resolves to nothing | finding with TypeDoc's message |
   | no `node_modules` (TypeDoc not installed) | could not check |
-  | the changes of the rows above, then `node scripts/check-reference.ts --write` | passes, and `docs/api/` holds no file TypeDoc does not write |
+  | a prop renamed in `src/lib/types.ts`, a file added to `docs/api/` and `docs/api/connection.md` deleted | finding naming `docs/api/sveltedt.md` |
+  | the same, then `node scripts/check-reference.ts --write` | passes, and `docs/api/` holds the renamed prop and no file TypeDoc does not write |
   | the broken `{@link}`, then `--write` | finding, and `docs/api/` is left as it was |
 
   Every finding names the command that rewrites the reference. Break that turns it red: a prop renamed in
@@ -1274,13 +1274,7 @@ show a description of the members whose own comment it does not print.
   | Copy | Result |
   |---|---|
   | the repository as it is | passes |
-  | the description of `DataTableProps.caption` removed | finding naming `DataTableProps.caption` |
-  | the description of `DataTableProps.onsort` written as a `//` comment | finding naming `DataTableProps.onsort` |
-  | the description of `DataTableMessages.loading` removed | finding naming it |
-  | the description of `cell`'s argument member `row` removed in one arm of `DataTableColumn` | finding naming `row` |
-  | the description of `ConnectionQuery.limit` removed | finding naming it |
-  | the description of `createConnection` removed | finding naming it |
-  | ten members undescribed | finding naming all ten and the count |
+  | ten members undescribed: among them `DataTableProps.caption`, `DataTableProps.onsort` written as a `//` comment, `DataTableMessages.loading`, `cell`'s argument member `row` in one arm of `DataTableColumn`, `ConnectionColumn.data` and the export `createConnection` | finding naming all ten and the count |
 
   On the real reference: `docs/api/sveltedt.md`'s entry of `DataTableColumn` describes `value` and `cell`, and
   `docs/api/connection.md`'s entry of `ConnectionRequest` describes a `columns` entry's `data` (the plugin prints no

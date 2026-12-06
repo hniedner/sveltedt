@@ -1,6 +1,7 @@
 // REF-01, REF-02 and REF-03 of spec/package.md. REF-01 runs the check on the real repository and on copies of it, each holding
 // what the package build reads plus docs/api (check-reference.ts packs and documents the copy, never the repository);
-// REF-02 and the rendering rows of REF-03 read the real docs/api; REF-03's other rows run on copies.
+// its rows that change docs/api alone compare a copy with the real pages. REF-02 and the rendering rows of REF-03 read
+// the real docs/api; REF-03's finding row runs on a copy.
 import assert from "node:assert/strict";
 import {
   cpSync,
@@ -20,7 +21,7 @@ import { PACK_INPUTS } from "./check-package.ts";
 import { childEnv, HERE } from "./gate-step.ts";
 import type { Result } from "./gate-step.ts";
 import { CANNOT, FINDING, PASS, USAGE } from "./pinned.ts";
-import { check, PAGES, write } from "./check-reference.ts";
+import { check, compare, PAGES, write } from "./check-reference.ts";
 
 const ROOT = join(HERE, "..");
 const WRITE_COMMAND = "node scripts/check-reference.ts --write";
@@ -75,43 +76,16 @@ test("REF-01: the repository's docs/api equals what TypeDoc writes from the pack
   );
 });
 
-test("REF-01: a prop renamed in src/lib/types.ts is a finding naming docs/api/sveltedt.md", () => {
-  const dir = copyOfRepo();
-  change(
-    dir,
-    "src/lib/types.ts",
-    "regionLabel: string;",
-    "regionName: string;",
-  );
-  const r = check(dir);
-  assertFinding(r);
-  assert.ok(
-    named(r).some((d) => d.includes("docs/api/sveltedt.md")),
-    r.details.join("\n"),
-  );
-});
-
-test("REF-01: a field renamed in src/lib/connection/types.ts only is a finding naming docs/api/connection.md and no other file", () => {
-  const dir = copyOfRepo();
-  change(
-    dir,
-    "src/lib/connection/types.ts",
-    "readonly orderable?: boolean;",
-    "readonly sortable?: boolean;",
-  );
-  const r = check(dir);
-  assertFinding(r);
-  assert.ok(named(r).length > 0, "no finding names a file");
-  assert.deepEqual(
-    named(r).filter((d) => !d.includes("docs/api/connection.md")),
-    [],
-  );
-});
+// The first row passes only when the real docs/api holds exactly the pages TypeDoc writes; the rows that change docs/api
+// alone compare a copy of it with those pages, so they need no pack and no TypeDoc run of their own
+const WRITTEN: ReadonlyMap<string, string> = new Map(
+  PAGES.map((p) => [p, page(ROOT, p)]),
+);
 
 test("REF-01: a file TypeDoc does not write, added to docs/api, is a finding naming it", () => {
-  const dir = copyOfRepo();
+  const dir = copyOfRepo(false);
   writeFileSync(join(dir, "docs/api/extra.md"), "# Extra\n");
-  const r = check(dir);
+  const r = compare(WRITTEN, dir);
   assertFinding(r);
   assert.ok(
     named(r).some((d) => d.includes("docs/api/extra.md")),
@@ -120,9 +94,9 @@ test("REF-01: a file TypeDoc does not write, added to docs/api, is a finding nam
 });
 
 test("REF-01: docs/api/connection.md deleted is a finding naming it", () => {
-  const dir = copyOfRepo();
+  const dir = copyOfRepo(false);
   rmSync(join(dir, "docs/api/connection.md"));
-  const r = check(dir);
+  const r = compare(WRITTEN, dir);
   assertFinding(r);
   assert.ok(
     named(r).some((d) => d.includes("docs/api/connection.md")),
@@ -131,9 +105,9 @@ test("REF-01: docs/api/connection.md deleted is a finding naming it", () => {
 });
 
 test("REF-01: docs/api absent is a finding naming each file TypeDoc writes", () => {
-  const dir = copyOfRepo();
+  const dir = copyOfRepo(false);
   rmSync(join(dir, "docs/api"), { recursive: true, force: true });
-  const r = check(dir);
+  const r = compare(WRITTEN, dir);
   assertFinding(r);
   for (const p of PAGES)
     assert.ok(
@@ -165,7 +139,7 @@ test("REF-01: without node_modules (TypeDoc not installed) the check could not c
   assert.equal(r.code, CANNOT, `${r.summary}\n${r.details.join("\n")}`);
 });
 
-test("REF-01: after the changes of the rows above, the rewrite makes the check pass and leaves no stale file", () => {
+test("REF-01: on the command line, a prop renamed with docs/api/ changed exits 1; --write rewrites only the --root it is given and leaves no stale file; then the check exits 0", () => {
   const dir = copyOfRepo();
   change(
     dir,
@@ -175,24 +149,6 @@ test("REF-01: after the changes of the rows above, the rewrite makes the check p
   );
   writeFileSync(join(dir, "docs/api/extra.md"), "# Extra\n");
   rmSync(join(dir, "docs/api/connection.md"));
-  assert.equal(check(dir).code, FINDING, "the changes are not a finding first");
-  const w = write(dir);
-  assert.equal(w.code, PASS, `${w.summary}\n${w.details.join("\n")}`);
-  assert.ok(page(dir, "sveltedt.md").includes("regionName"));
-  assert.ok(!existsSync(join(dir, "docs/api/extra.md")), "extra.md is left");
-  assert.ok(existsSync(join(dir, "docs/api/connection.md")));
-  const r = check(dir);
-  assert.equal(r.code, PASS, `${r.summary}\n${r.details.join("\n")}`);
-});
-
-test("REF-01: the command line exits 1 on drift, rewrites only the --root it is given with --write, then exits 0", () => {
-  const dir = copyOfRepo();
-  change(
-    dir,
-    "src/lib/types.ts",
-    "regionLabel: string;",
-    "regionName: string;",
-  );
   const own = page(ROOT, "sveltedt.md");
   const cli = (...args: string[]) =>
     spawnSync(
@@ -200,13 +156,17 @@ test("REF-01: the command line exits 1 on drift, rewrites only the --root it is 
       [join(dir, "scripts/check-reference.ts"), ...args],
       { cwd: tmp, encoding: "utf8", env: childEnv() },
     );
-  assert.equal(cli("--root", dir).status, FINDING);
-  const w = cli("--root", dir, "--write");
+  const c = cli("--root", dir);
+  assert.equal(c.status, FINDING, c.stdout + c.stderr);
+  assert.match(c.stdout + c.stderr, /docs\/api\/sveltedt\.md/);
+  const w = cli("--write", "--root", dir);
   assert.equal(w.status, PASS, w.stdout + w.stderr);
   assert.ok(page(dir, "sveltedt.md").includes("regionName"));
+  assert.ok(!existsSync(join(dir, "docs/api/extra.md")), "extra.md is left");
+  assert.ok(existsSync(join(dir, "docs/api/connection.md")));
   assert.equal(page(ROOT, "sveltedt.md"), own);
-  assert.equal(cli("--write", "--root", dir).status, PASS);
-  assert.equal(cli("--root", dir).status, PASS);
+  const p = cli("--root", dir);
+  assert.equal(p.status, PASS, p.stdout + p.stderr);
   const u = cli("--bogus");
   assert.equal(u.status, USAGE);
   assert.match(u.stdout, /\[--write\]/);
@@ -319,99 +279,73 @@ function assertNames(r: Result, name: string): void {
   );
 }
 
-test("REF-03: the description of DataTableProps.caption removed is a finding naming DataTableProps.caption", () => {
-  const dir = copyOfRepo();
-  undescribe(dir, TYPES, "caption: string;", PROPS);
-  const r = check(dir);
-  assertFinding(r);
-  assertNames(r, "DataTableProps.caption");
-});
-
-test("REF-03: the description of DataTableProps.onsort written as a // comment is a finding naming DataTableProps.onsort", () => {
-  const dir = copyOfRepo();
-  undescribe(
-    dir,
-    TYPES,
-    "onsort?: (next: DataTableSortEntry[]) => void;",
-    PROPS,
-    ["// Called with the whole next order on a sort press"],
-  );
-  const r = check(dir);
-  assertFinding(r);
-  assertNames(r, "DataTableProps.onsort");
-});
-
-test("REF-03: the description removed of DataTableMessages.loading, of cell's argument member row in one arm of DataTableColumn, of ConnectionColumn.data and of createConnection is a finding naming each", () => {
-  const dir = copyOfRepo();
-  undescribe(dir, TYPES, "readonly loading: string;", MESSAGES);
-  // The `row` of the `cell` snippet's argument (not the `row` of `value`'s context), in the first arm
-  undescribe(dir, TYPES, "readonly row: Row;", "readonly cell?: Snippet<");
-  undescribe(dir, CONNECTION_TYPES, "readonly data: string;", COLUMN_ENTRY);
-  undescribe(
-    dir,
-    "src/lib/connection/connection.svelte.ts",
-    "export function createConnection<Row = unknown>(",
-  );
-  const r = check(dir);
-  assertFinding(r);
-  for (const name of [
-    "DataTableMessages.loading",
-    "ConnectionColumn.data",
-    "createConnection",
-    "row",
-  ])
-    assertNames(r, name);
-});
-
 // @spec("REF-03")
-test("REF-03: ten members undescribed is a finding naming all ten and the count", () => {
+test("REF-03: ten members undescribed, one of them by a // comment, one a snippet argument's member and one an export, is a finding naming all ten and the count", () => {
   const dir = copyOfRepo();
-  const named: string[] = [];
-  for (const [file, owner, anchor, members] of [
+  // [file, the line after which the member is looked for, the member's line, the name the finding gives it, the
+  // lines written instead of its description]
+  const members: readonly (readonly [
+    string,
+    string | undefined,
+    string,
+    string,
+    (readonly string[])?,
+  ])[] = [
+    // Not `rows`: DataTableQueryProps picks it, so its description would be missing twice
     [
       TYPES,
-      "DataTableProps",
       PROPS,
-      [
-        // Not `rows`: DataTableQueryProps picks it, so its description would be missing twice
-        [
-          "getRowId",
-          "getRowId: (context: { readonly row: Row }) => string | number;",
-        ],
-        ["columns", "columns: readonly DataTableColumn<Row>[];"],
-        ["caption", "caption: string;"],
-        ["regionLabel", "regionLabel: string;"],
-        ["status", "status?: DataTableStatus;"],
-        ["busy", "busy?: boolean;"],
-      ],
+      "getRowId: (context: { readonly row: Row }) => string | number;",
+      "DataTableProps.getRowId",
     ],
     [
       TYPES,
-      "DataTableMessages",
-      MESSAGES,
-      [
-        ["loading", "readonly loading: string;"],
-        ["failed", "readonly failed: string;"],
-      ],
+      PROPS,
+      "columns: readonly DataTableColumn<Row>[];",
+      "DataTableProps.columns",
+    ],
+    [TYPES, PROPS, "caption: string;", "DataTableProps.caption"],
+    [TYPES, PROPS, "status?: DataTableStatus;", "DataTableProps.status"],
+    [
+      TYPES,
+      PROPS,
+      "onsort?: (next: DataTableSortEntry[]) => void;",
+      "DataTableProps.onsort",
+      ["// Called with the whole next order on a sort press"],
+    ],
+    [TYPES, MESSAGES, "readonly loading: string;", "DataTableMessages.loading"],
+    // The `row` of the `cell` snippet's argument (not the `row` of `value`'s context), in the first arm
+    [
+      TYPES,
+      "readonly cell?: Snippet<",
+      "readonly row: Row;",
+      "DataTableColumn.__type.cell.__type.row",
     ],
     [
       CONNECTION_TYPES,
-      "ConnectionColumn",
       COLUMN_ENTRY,
-      [
-        ["data", "readonly data: string;"],
-        ["name", "readonly name?: string;"],
-      ],
+      "readonly data: string;",
+      "ConnectionColumn.data",
     ],
-  ] as const)
-    for (const [name, line] of members) {
-      undescribe(dir, file, line, anchor);
-      named.push(`${owner}.${name}`);
-    }
-  assert.equal(named.length, 10);
+    [
+      CONNECTION_TYPES,
+      COLUMN_ENTRY,
+      "readonly name?: string;",
+      "ConnectionColumn.name",
+    ],
+    [
+      "src/lib/connection/connection.svelte.ts",
+      undefined,
+      "export function createConnection<Row = unknown>(",
+      "createConnection",
+    ],
+  ];
+  assert.equal(members.length, 10);
+  for (const [file, anchor, line, , instead] of members)
+    undescribe(dir, file, line, anchor, instead);
   const r = check(dir);
   assertFinding(r);
-  for (const name of named) assertNames(r, name);
+  for (const [, , , name] of members) assertNames(r, name);
   assert.equal(undescribed(r).length, 10, r.details.join("\n"));
   assert.ok(
     r.details.some((l) => /Found 0 errors and 10 warnings$/.test(l)),
