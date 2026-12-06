@@ -517,8 +517,8 @@ const textAfterBox = (dialog: Locator) =>
     labels.map((label) => {
       const box = label.querySelector("input")?.getBoundingClientRect();
       const text = [...label.childNodes].find(
-        (node) => node.nodeType === Node.TEXT_NODE && /\S/.test(node.data),
-      ) as Text | undefined;
+        (node): node is Text => node instanceof Text && /\S/.test(node.data),
+      );
       if (box === undefined || text === undefined)
         throw new Error("could not check: a label without its box or text");
       const range = document.createRange();

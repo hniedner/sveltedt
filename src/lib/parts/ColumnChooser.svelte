@@ -134,7 +134,7 @@
     {#each columns as column, index (column.id)}
       {@const size = widthOf(column.id)}
       <div class="sdt-option">
-        <label class:sdt-locked={locked(column.id)}>
+        <label class={locked(column.id) ? "sdt-locked" : undefined}>
           <input
             type="checkbox"
             checked={isShown(column.id)}
