@@ -81,7 +81,8 @@ to the consumer as one callback (stated with the statements that add user action
   id or a class, except THEME-09 and THEME-49, which test the public classes of PRD-K3 themselves, THEME-48 and
   THEME-50, which test where the stylesheet's internal classes sit, and THEME-23, THEME-24, THEME-27, THEME-28,
   THEME-29, THEME-53, THEME-54 and THEME-65, which test the classes the hook props write and the THEME-09 classes
-  beside them. One
+  beside them, and CHILD-01, whose header cell's visible text is read as its text outside the visually hidden
+  `sdt-sr-only` element. One
   component test of a column's `align`, which carries no statement's id since THEME-26 is tested in a real browser, may
   read the internal alignment classes `sdt-center` and `sdt-end` it writes, so the markup's mutants can be killed. The
   unmarked component and server-render rows of STATE-15 and STATE-29 read the status line's class `sdt-status`: the room
@@ -5513,7 +5514,7 @@ for the code below.
   | `detail` is given, and `detailName` or `onexpand` is not given or is not a function | `detailInvalid` | "The row details are not valid." |
   | `expanded` is given and is not a list | `detailInvalid` | "The row details are not valid." |
   | `expanded` holds an entry that is neither a string nor a finite number (a row object, `null`, `NaN`) | `detailInvalid` | "The row details are not valid." |
-  | `detailName` returns an empty text, a value that is not a text, or throws, for r1 | `detailInvalid` | "The row details are not valid." |
+  | `detail` is given, and `detailName` returns an empty text, a value that is not a text, or throws, for r1 | `detailInvalid` | "The row details are not valid." |
 
   With several faults at once, the console line names the faults of RND-05, SORT-15, FILT-32, COL-25 and SEL-10 first,
   in that order. An id in `expanded` that is on no row of the page is no fault (rows come and go between pages). The
