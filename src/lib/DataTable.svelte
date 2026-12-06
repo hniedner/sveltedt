@@ -77,11 +77,15 @@ The data table. Its props are {@link DataTableProps}.
     return `${uid}-sort-${columns.indexOf(column)}-${direction ?? "none"}${rank ?? ""}`;
   };
   // Shift held at the Enter or Space keydown (null: no such key pending) decides the next click with no pointer,
-  // whatever Shift that click carries or another key changes; the click or a blur clears it. Read by the sort buttons
-  // and the row boxes (SEL-04), where Enter presses nothing and the next key or the blur replaces it
+  // whatever Shift that click carries or another key changes; the click or a blur clears it. A row box records Space
+  // only (SEL-04): Enter presses no box, and a Shift+Enter left pending would make a later click with no key, as a
+  // screen reader's, a range
   let keyShift: boolean | null = null;
   function holdShift(event: KeyboardEvent): void {
     if (event.key === "Enter" || event.key === " ") keyShift = event.shiftKey;
+  }
+  function holdBoxShift(event: KeyboardEvent): void {
+    if (event.key === " ") keyShift = event.shiftKey;
   }
   function shiftOf(event: MouseEvent): boolean {
     const shift =
@@ -102,8 +106,8 @@ The data table. Its props are {@link DataTableProps}.
   }
   // Stryker restore OptionalChaining,ArrayDeclaration
   // A press on a row's box asks for the opposite of what the box shows, the `isSelected` of its render, so a box the
-  // browser toggled itself does not decide it (SEL-03), with `range` while Shift was held (SEL-04). A box shows only with a valid selection, which
-  // has both callbacks (SEL-10), so the fallback cannot be reached
+  // browser toggled itself does not decide it (SEL-03), with `range` while Shift was held (SEL-04). The callback's
+  // fallback cannot be reached: a box shows only with a valid selection, which has both callbacks (SEL-10)
   function selectRow(row: Row, selected: boolean, event: MouseEvent): void {
     const rowId = getRowId({ row });
     // Stryker disable next-line OptionalChaining: unreachable, see above
@@ -624,7 +628,7 @@ The data table. Its props are {@link DataTableProps}.
                       type="checkbox"
                       aria-label={selection.name({ row })}
                       checked={shown}
-                      onkeydown={holdShift}
+                      onkeydown={holdBoxShift}
                       onblur={() => (keyShift = null)}
                       onclick={(event) => selectRow(row, !shown, event)}
                     />

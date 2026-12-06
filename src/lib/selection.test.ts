@@ -197,7 +197,7 @@ describe("SEL-03", () => {
 
   // The box's next state is the opposite of what it shows: an answer of `isSelected` that changed without telling the
   // table (state it does not track) is not read at the press
-  it("a press asks for the opposite of what the box shows", async () => {
+  it("a press asks for the opposite of what the box shows, also after an untold answer", async () => {
     let held = false;
     const { onselectrow } = mount([], {
       selection: {
@@ -234,7 +234,8 @@ describe("SEL-07", () => {
     await fireEvent.click(headerBox());
     expect(onselectpage).not.toHaveBeenCalled();
     expect(onselectrow).not.toHaveBeenCalled();
-    // The press is a dead one: the box does not take the state the browser would give it
+    // The press is a dead one: the box does not take the state the browser would give it (the box's state after a
+    // press is SEL-05's, in a real browser, #98)
     expect(stateOf(headerBox())).toBe("not checked");
   });
 });
@@ -269,7 +270,8 @@ describe("SEL-04", () => {
   });
 
   // What an engine does for Shift+Space on a box: a Shift keydown of Space, then a click with no pointer (detail 0)
-  // that need not carry Shift, as the sort buttons' key-click rows (SORT-02)
+  // that need not carry Shift, as the sort buttons' key-click rows (SORT-02). The engines' own Shift+Space row is
+  // #98's, in a real browser
   it("a Shift keydown of Space, then a click with no pointer: one call with range", async () => {
     const { onselectrow } = mount();
     await fireEvent.keyDown(alpha(), { key: " ", shiftKey: true });
@@ -283,6 +285,14 @@ describe("SEL-04", () => {
     const { onselectrow } = mount();
     await fireEvent.keyDown(alpha(), { key: " ", shiftKey: true });
     await fireEvent.blur(alpha());
+    await fireEvent.click(alpha(), { detail: 0 });
+    expect(onselectrow.mock.calls).toEqual([[{ rowId: "r2", selected: true }]]);
+  });
+
+  // Enter presses no box, so a Shift+Enter keydown leaves no Shift for a later click with no key, as a screen reader's
+  it("a Shift keydown of Enter, then a click with no pointer: no range", async () => {
+    const { onselectrow } = mount();
+    await fireEvent.keyDown(alpha(), { key: "Enter", shiftKey: true });
     await fireEvent.click(alpha(), { detail: 0 });
     expect(onselectrow.mock.calls).toEqual([[{ rowId: "r2", selected: true }]]);
   });
@@ -352,6 +362,13 @@ describe("SEL-10", () => {
       { selection: { isSelected, name: cast(forR1(fail, name)) } },
     ],
     [
+      "name throwing for r1, status 'stopped' (the rows given are read in every state, as their ids)",
+      {
+        status: "stopped",
+        selection: { isSelected, name: cast(forR1(fail, name)) },
+      },
+    ],
+    [
       "isSelected throwing for r1",
       { selection: { isSelected: cast(forR1(fail, isSelected)), name } },
     ],
@@ -376,7 +393,8 @@ describe("SEL-10", () => {
   });
 
   // With several faults at once the faults of RND-05, SORT-15, FILT-32 and COL-25 come first (SEL-10), and the
-  // selection's before a class fault (THEME-55's selection row; the whole of THEME-55 is tested by the last of its groups)
+  // selection's before a class fault (THEME-55's selection row; the whole of THEME-55 is tested by the last of its
+  // groups)
   it.each<[string, Props, string]>([
     [
       "an empty caption",
