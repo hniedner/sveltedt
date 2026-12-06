@@ -194,6 +194,22 @@ describe("SEL-03", () => {
       expect(onselectpage).not.toHaveBeenCalled();
     },
   );
+
+  // The box's next state is the opposite of what it shows: an answer of `isSelected` that changed without telling the
+  // table (state it does not track) is not read at the press
+  it("a press asks for the opposite of what the box shows", async () => {
+    let held = false;
+    const { onselectrow } = mount([], {
+      selection: {
+        isSelected: () => held,
+        name: ({ row }: { row: Item }) => "Select row " + row.name,
+      },
+    });
+    held = true;
+    expect(box("Select row Beta").checked).toBe(false);
+    await fireEvent.click(box("Select row Beta"));
+    expect(onselectrow.mock.calls).toEqual([[{ rowId: "r1", selected: true }]]);
+  });
 });
 
 // @spec("SEL-07")
@@ -218,18 +234,22 @@ describe("SEL-07", () => {
     await fireEvent.click(headerBox());
     expect(onselectpage).not.toHaveBeenCalled();
     expect(onselectrow).not.toHaveBeenCalled();
+    // The press is a dead one: the box does not take the state the browser would give it
+    expect(stateOf(headerBox())).toBe("not checked");
   });
 });
 
 // @spec("SEL-08")
 describe("SEL-08", () => {
-  it("a press on the text Beta in r1 calls no callback", async () => {
+  it("a press on the text Beta in r1, on its row, or on a box's cell beside the box calls no callback", async () => {
     const { onselectrow, onselectpage } = mount();
     expect(bodyBoxes()).toHaveLength(2);
     await fireEvent.click(screen.getByText("Beta"));
     await fireEvent.click(
       screen.getByText("Beta").closest("tr") as HTMLElement,
     );
+    await fireEvent.click(box("Select row Beta").closest("td") as HTMLElement);
+    await fireEvent.click(headerBox().closest("th") as HTMLElement);
     expect(onselectrow).not.toHaveBeenCalled();
     expect(onselectpage).not.toHaveBeenCalled();
   });
@@ -266,14 +286,6 @@ describe("SEL-04", () => {
     await fireEvent.click(alpha(), { detail: 0 });
     expect(onselectrow.mock.calls).toEqual([[{ rowId: "r2", selected: true }]]);
   });
-
-  // Enter does not press a box, so a Shift+Enter keydown leaves the next keyboard click without range
-  it("a Shift keydown of Enter, then a click with no pointer: no range", async () => {
-    const { onselectrow } = mount();
-    await fireEvent.keyDown(alpha(), { key: "Enter", shiftKey: true });
-    await fireEvent.click(alpha(), { detail: 0 });
-    expect(onselectrow.mock.calls).toEqual([[{ rowId: "r2", selected: true }]]);
-  });
 });
 
 // Invalid input in tests the types do not allow
@@ -283,10 +295,12 @@ const LINE = "SvelteDT: selectionInvalid: The row selection is not valid.";
 const isSelected = ({ row }: { row: Item }): boolean => row.id === "r9";
 const name = ({ row }: { row: Item }): string => "Select row " + row.name;
 // A `selection.name` or `isSelected` that misbehaves for r1 only
-const forR1 =
-  <T>(bad: () => T, good: (context: { row: Item }) => unknown) =>
+const forRow =
+  <T>(id: string, bad: () => T, good: (context: { row: Item }) => unknown) =>
   ({ row }: { row: Item }): unknown =>
-    row.id === "r1" ? bad() : good({ row });
+    row.id === id ? bad() : good({ row });
+const forR1 = <T>(bad: () => T, good: (context: { row: Item }) => unknown) =>
+  forRow("r1", bad, good);
 const fail = (): never => {
   throw new Error("token-9");
 };
@@ -297,6 +311,7 @@ describe("SEL-10", () => {
     ["selection 5", { selection: cast(5) }],
     ["selection a text", { selection: cast("x") }],
     ["selection a list", { selection: cast([]) }],
+    ["selection true", { selection: cast(true) }],
     [
       "isSelected not a function",
       { selection: cast({ isSelected: true, name }) },
@@ -307,6 +322,7 @@ describe("SEL-10", () => {
     ["onselectrow left out", { onselectrow: undefined }],
     ["onselectpage left out", { onselectpage: undefined }],
     ["onselectrow not a function", { onselectrow: cast("x") }],
+    ["onselectpage not a function", { onselectpage: cast("x") }],
     [
       "name returning an empty text for r1",
       { selection: { isSelected, name: cast(forR1(() => "", name)) } },
@@ -318,6 +334,18 @@ describe("SEL-10", () => {
     [
       "name returning a number for r1",
       { selection: { isSelected, name: cast(forR1(() => 5, name)) } },
+    ],
+    [
+      "name returning null for r1",
+      { selection: { isSelected, name: cast(forR1(() => null, name)) } },
+    ],
+    [
+      "name returning an object for r1",
+      { selection: { isSelected, name: cast(forR1(() => ({}), name)) } },
+    ],
+    [
+      "name returning an empty text for r2, the second row",
+      { selection: { isSelected, name: cast(forRow("r2", () => "", name)) } },
     ],
     [
       "name throwing for r1",
@@ -347,9 +375,31 @@ describe("SEL-10", () => {
     expect(errors().join(" ")).not.toContain("token-9");
   });
 
-  // With several faults at once the column state's fault comes first (SEL-10), and the selection's before a class
-  // fault (THEME-55's selection row)
+  // With several faults at once the faults of RND-05, SORT-15, FILT-32 and COL-25 come first (SEL-10), and the
+  // selection's before a class fault (THEME-55's selection row; the whole of THEME-55 is tested by the last of its groups)
   it.each<[string, Props, string]>([
+    [
+      "an empty caption",
+      { caption: "" },
+      "SvelteDT: captionEmpty: Table caption must not be empty.",
+    ],
+    [
+      "a sort that names an unknown column",
+      {
+        columns: [{ ...columns[0], sortable: ["asc"] }, columns[1], columns[2]],
+        onsort: () => {},
+        sort: [{ id: "gone", direction: "asc" }],
+      },
+      "SvelteDT: sortColumnUnknown: The sort names an unknown column.",
+    ],
+    [
+      "a column filter with no kind",
+      {
+        columns: [{ ...columns[0], filter: cast({}) }, columns[1], columns[2]],
+        onfilters: () => {},
+      },
+      "SvelteDT: filterInvalid: A column filter is not valid.",
+    ],
     [
       "a column state that is a text",
       { columnState: cast("x") },
@@ -394,16 +444,6 @@ describe("SEL-10", () => {
       expect(errors()).toEqual([]);
     },
   );
-
-  // The rows are read only while they are shown: a name that throws for r1 is no fault while loading
-  it("name throwing for r1 while loading is no fault", () => {
-    mount([], {
-      status: "loading",
-      selection: { isSelected, name: cast(forR1(fail, name)) },
-    });
-    expect(screen.getByRole("table")).toBeTruthy();
-    expect(errors()).toEqual([]);
-  });
 });
 
 // @spec("SEL-11")

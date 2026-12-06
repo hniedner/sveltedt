@@ -142,19 +142,20 @@ function rowSelectionFault<Row>(
     )
   )
     return "selectionInvalid";
-  return rowsNamed(input, selection) ? null : "selectionInvalid";
+  return rowsNamed(input.rows, selection) ? null : "selectionInvalid";
 }
 
 const functions = (...values: unknown[]): boolean =>
   values.every((value) => typeof value === "function");
 
-// For the rows a ready table shows, each name is a text with a character and no call throws. Run before the markup, as
-// THEME-56's hooks, so a throw never reaches it; `rows` that are not shown may be left out (STATE-08)
+// For each row given, its name is a text with a character and no call throws. Run before the markup, as THEME-56's
+// hooks, so a throw never reaches it. `rows` may be left out while not ready (STATE-08); rows given then are read as
+// RND-05 reads their ids
 function rowsNamed<Row>(
-  { rows, status }: Pick<DataTableProps<Row>, "rows" | "status">,
+  rows: DataTableProps<Row>["rows"],
   selection: DataTableSelection<Row>,
 ): boolean {
-  if (status !== "ready" || !isList(rows)) return true;
+  if (!isList(rows)) return true;
   try {
     return rows.every((row) => {
       selection.isSelected({ row });

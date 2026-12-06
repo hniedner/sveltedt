@@ -142,7 +142,7 @@ is in [What SvelteDT does not do yet](not-yet.md). SvelteDT holds:
   nothing with no rows; a press on the row outside its box calls nothing. The application keeps the selected set,
   across pages, and the range's anchor. The empty and stopped cells span the box column. A `selection` that is not
   an object with both functions, a missing callback, or a `name` that is empty, not a text or throws (or an
-  `isSelected` that throws) for a shown row gets the alert, which keeps "Reset table". Proved by component tests.
+  `isSelected` that throws) for a row given gets the alert, which keeps "Reset table". Proved by component tests.
   Limits, until [#98](https://github.com/hniedner/sveltedt/issues/98): a box the application refused to change may
   keep the state the browser toggled it to; Shift+Space, and the box column's place and width when columns move or
   resize, are not yet proved in a browser; the test site has no page with selection yet;

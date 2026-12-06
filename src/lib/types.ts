@@ -240,8 +240,9 @@ export interface DataTableMessages {
  */
 export interface DataTableSelection<Row> {
   /**
-   * Whether the row is selected, which its box shows. Called for the rows shown, again when they or reactive state
-   * it reads change; it must only read. A throw shows the invalid-input alert.
+   * Whether the row is selected, which its box shows; a value that is not a boolean is read as true or false. Called
+   * for the rows given, again when they or reactive state it reads change; it must only read. A throw while the table
+   * renders or checks its input shows the invalid-input alert.
    */
   readonly isSelected: (context: { readonly row: Row }) => boolean;
   /**
@@ -255,7 +256,7 @@ export interface DataTableSelection<Row> {
 export interface DataTableSelectRowEvent {
   /** The row's id, as `getRowId` gave it. */
   readonly rowId: string | number;
-  /** The box's next state: the opposite of what `isSelected` says for the row. */
+  /** The box's next state: the opposite of what the box shows, which is what `isSelected` said for the row. */
   readonly selected: boolean;
   /**
    * Present, and true, when Shift was held: the application selects or clears from its anchor to this row. Absent

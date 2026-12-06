@@ -1002,8 +1002,9 @@ selected set, across pages, and the anchor of a range; the table only asks it.
 
 > `readonly` **isSelected**: (`context`) => `boolean`
 
-Whether the row is selected, which its box shows. Called for the rows shown, again when they or reactive state
-it reads change; it must only read. A throw shows the invalid-input alert.
+Whether the row is selected, which its box shows; a value that is not a boolean is read as true or false. Called
+for the rows given, again when they or reactive state it reads change; it must only read. A throw while the table
+renders or checks its input shows the invalid-input alert.
 
 ###### Parameters
 
@@ -1061,7 +1062,7 @@ The row's id, as `getRowId` gave it.
 
 > `readonly` **selected**: `boolean`
 
-The box's next state: the opposite of what `isSelected` says for the row.
+The box's next state: the opposite of what the box shows, which is what `isSelected` said for the row.
 
 ***
 
