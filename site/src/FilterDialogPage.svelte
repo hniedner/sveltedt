@@ -164,8 +164,8 @@
     busy={table.busy}
     status={table.status}
     onfilters={(next: Readonly<Record<string, DataTableFilterState>>) => {
-      const copy: unknown = structuredClone(next);
-      calls.onfilters.push(copy);
+      // The record keeps the applied entries, state proxies here: structuredClone throws on them
+      calls.onfilters.push($state.snapshot(next));
       if (query.has("answer")) table.filters = next;
     }}
     onsort={(next) => {
