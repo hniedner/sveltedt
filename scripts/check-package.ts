@@ -248,7 +248,7 @@ function publishable(c: Contents): Finding[] {
 
 /**
  * PKG-09, PKG-10: `subpath` has exactly `types` and `runtime`, the runtime a file the tarball holds and `types` that
- * file's declarations: a types file of another module passes publint, attw and a file check alike.
+ * file's declarations: a types file of another module passes publint and a file check alike.
  */
 function paired(
   c: Contents,
@@ -758,38 +758,6 @@ export function publintProblems(
   return problems;
 }
 
-/**
- * "Are the types wrong?" on a tarball: its problem lines, [] when it reports none, undefined when it printed no
- * resolution table. The profile and the two exclusions each have their reason:
- * - esm-only: the package is ESM only, so a CommonJS consumer's resolution is not a defect;
- * - ./styles.css is excluded: a CSS file is not a module, attw cannot resolve it;
- * - internal-resolution-error is ignored: under node16 the `./X.svelte` re-exports of svelte-package's output do not
- *   resolve, while Svelte consumers resolve with `bundler` (green); CON-04 proves the types for a real consumer.
- */
-export function attwProblems(root: string, tgz: string): string[] | undefined {
-  const r = run(
-    join(root, "node_modules", ".bin", "attw"),
-    [
-      tgz,
-      "--profile",
-      "esm-only",
-      "--exclude-entrypoints",
-      "./styles.css",
-      "--ignore-rules",
-      "internal-resolution-error",
-    ],
-    root,
-  );
-  const lines = r.stdout
-    .replace(COLOUR, "")
-    .split("\n")
-    .map((l) => l.trim())
-    .filter((l) => l && !/^[┌├└│]/.test(l));
-  if (!r.stdout.includes("bundler") || ![0, 1].includes(r.status ?? -1))
-    return undefined;
-  return r.status === 0 ? [] : lines;
-}
-
 /** The manifest of `c` changed by `change`, as the contents of a new tarball. */
 function changed(
   c: Contents,
@@ -800,35 +768,24 @@ function changed(
   return put(c, "package.json", JSON.stringify(m));
 }
 
-/** The tool rows: a planted tarball each, which the tool must report (PKG-02 rows and the attw canary). */
+/** PKG-02's planted rows: a planted tarball each, which publint must report. */
 function toolRows(root: string, c: Contents, dir: string): string[] {
-  const rows: [
-    string,
-    (tgz: string) => string[] | undefined,
-    Contents,
-    RegExp,
-  ][] = [
+  const rows: [string, Contents, RegExp][] = [
     [
       "publint: the svelte condition at ./dist/missing.js",
-      (t) => publintProblems(root, t),
       changed(c, (m) => (m.exports["."].svelte = "./dist/missing.js")),
       /^Errors: .*missing\.js/,
     ],
     [
       "publint: a repository value that is a warning",
-      (t) => publintProblems(root, t),
       changed(c, (m) => Object.assign(m, { repository: "not a url" })),
       /^Warnings: .*pkg\.repository/,
     ],
-    [
-      "attw: the types condition at a file the tarball does not hold",
-      (t) => attwProblems(root, t),
-      changed(c, (m) => (m.exports["."].types = "./dist/missing.d.ts")),
-      /./,
-    ],
   ];
-  return rows.flatMap(([row, tool, planted_, want], i) =>
-    tool(planted(planted_, dir, `row${i}`))?.some((l) => want.test(l))
+  return rows.flatMap(([row, planted_, want], i) =>
+    publintProblems(root, planted(planted_, dir, `row${i}`))?.some((l) =>
+      want.test(l),
+    )
       ? []
       : [`${row}: not found`],
   );
@@ -886,15 +843,9 @@ export function check(root: string): Result {
         "a canary row did not give its stated result",
         missed,
       );
-    const tools = [
-      ["publint", publintProblems(root, made.tgz)],
-      ["attw", attwProblems(root, made.tgz)],
-    ] as const;
-    const silent = tools.find(([, got]) => got === undefined);
-    if (silent) return result(CANNOT, `${silent[0]} reported on no package`);
-    const found = tools.flatMap(([name, got]) =>
-      (got ?? []).map((l) => `${name} ${l}`),
-    );
+    const published = publintProblems(root, made.tgz);
+    if (!published) return result(CANNOT, "publint reported on no package");
+    const found = published.map((l) => `publint ${l}`);
     if (found.length)
       return result(FINDING, `${found.length} finding(s)`, found);
     // The release build publishes this very tarball (spec/release.md REL-04): kept only when it passed
@@ -902,7 +853,7 @@ export function check(root: string): Result {
     if (keep) cpSync(made.tgz, join(keep, basename(made.tgz)));
     return result(
       PASS,
-      `${v.summary}; node imports ./query; publint and attw report nothing`,
+      `${v.summary}; node imports ./query; publint reports nothing`,
     );
   } finally {
     rmSync(dir, { recursive: true, force: true });

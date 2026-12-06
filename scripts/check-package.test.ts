@@ -21,7 +21,6 @@ import { HERE } from "./gate-step.ts";
 import { CANNOT, FINDING, PASS } from "./pinned.ts";
 import {
   analyse,
-  attwProblems,
   CANARIES,
   check,
   missedCanaries,
@@ -648,7 +647,7 @@ test("PKG-03: the finding names the file and what is wrong with it", () => {
   );
 });
 
-// publint and attw run on tarballs made from the synthetic package, each under a name in a new folder
+// publint runs on tarballs made from the synthetic package, each under a name in a new folder
 const ROOT = join(HERE, "..");
 const tmp = mkdtempSync(join(tmpdir(), "package-tools-"));
 after(() => rmSync(tmp, { recursive: true, force: true }));
@@ -693,30 +692,6 @@ test("PKG-02: a tarball with no package is could not check, not a pass", () => {
     publintProblems(
       ROOT,
       planted(new Map([["x.txt", Buffer.from("x")]]), tmp, "none"),
-    ),
-    undefined,
-  );
-});
-test("attw: nothing on the good package, a problem for a types file the tarball lacks", () => {
-  assert.deepEqual(
-    attwProblems(
-      ROOT,
-      withManifest(() => {}),
-    ),
-    [],
-  );
-  const bad = attwProblems(
-    ROOT,
-    withManifest((m) => {
-      (m.exports as Record<string, Record<string, string>>)["."].types =
-        "./dist/missing.d.ts";
-    }),
-  );
-  assert.ok(bad && bad.length > 0);
-  assert.equal(
-    attwProblems(
-      ROOT,
-      planted(new Map([["x.txt", Buffer.from("x")]]), tmp, "none2"),
     ),
     undefined,
   );

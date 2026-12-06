@@ -476,16 +476,20 @@ other script of the page.
   `svelte.config.js`), so that no configuration outside the copy is read, and `--tsconfig` naming the copy's
   `tsconfig.json`, which extends `$app/tsconfig`, the file SvelteKit 3 writes under `node_modules/$app/tsconfig.json`
   (MEASURED 2026-11-23, SvelteKit 3.4.0), and includes only `src`, so that the adapter's build output is not read; the
-  second row is a canary planted in a copy of the consumer project):
+  consumer's `src/lib/query-types.ts`, which no page imports, calls `createLocalQuery` from
+  `@coding_doc/sveltedt/query` with the list page's 20 orders and assigns its answer to a typed constant; the second and
+  third rows are canaries planted together in one copy of the consumer project, each found by its own file's error):
 
   | Consumer | Type check |
   |---|---|
   | the real consumer project | 0 errors |
   | a copy with a page that passes `rows={42}` to `DataTable` | at least one error on that line, found |
+  | the same copy with `rows: 42` passed to `createLocalQuery` in `src/lib/query-types.ts` | at least one error on that line, found |
 
-  The second row shows the types are SvelteDT's own: had they resolved to nothing, the wrong prop would pass. When the
-  type check reads no file or exits without a report, the check reports "could not check". Break that turns it red:
-  the packed manifest's `types` condition names a file the tarball does not hold.
+  The second and third rows show the types of `.` and `./query` are SvelteDT's own: had they resolved to nothing, the
+  wrong value would pass. When the type check reads no file or exits without a report, the check reports "could not
+  check". Breaks that turn it red: the packed manifest's `types` condition names a file the tarball does not hold;
+  `./query`'s `types` condition names another module's declarations.
 - Reason: types that resolve inside the repository can still fail from an installed package; a consumer's type check
   is where that shows, and it is the proof PRD-W8 names for broken types.
 - Layer: consumer files.
@@ -761,7 +765,7 @@ every other script of the page.
 - Traces: PRD-W8, PRD-S1.
 
 **CON-25** As CON-09: the plain app's type check MUST pass with SvelteDT's types resolved from the installed package.
-- Examples: CON-09's two rows, run in the copy's `plain/` with its own `vite.config.js` and `tsconfig.json`.
+- Examples: CON-09's first two rows, run in the copy's `plain/` with its own `vite.config.js` and `tsconfig.json`.
 - Reason: as CON-09's, for the plain app (PRD-W8's app without Tailwind).
 - Layer: consumer files.
 - Traces: PRD-K2, PRD-W8.
@@ -880,7 +884,7 @@ every other script of the page.
 
 **CON-36** As CON-25: the Bootstrap app's type check MUST pass with SvelteDT's types resolved from the installed
 package.
-- Examples: CON-09's two rows, run in the copy's `bootstrap/`.
+- Examples: CON-09's first two rows, run in the copy's `bootstrap/`.
 - Reason: as CON-09's, for the Bootstrap app.
 - Layer: consumer files.
 - Traces: PRD-K2, PRD-W8.

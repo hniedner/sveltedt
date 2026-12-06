@@ -46,7 +46,7 @@ jobs:
           package-manager-cache: false
       - name: Install the locked development dependencies
         run: pnpm install --frozen-lockfile
-      # check-package builds and packs the package, runs the package checks (PKG, REL-08, publint, attw) on that tarball
+      # check-package builds and packs the package, runs the package checks (PKG, REL-08, publint) on that tarball
       # and keeps it: the tarball published is the one checked
       - name: Build, pack and check with the tag's version
         id: pack
