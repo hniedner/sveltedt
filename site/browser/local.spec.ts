@@ -280,21 +280,33 @@ test("LPAGE-08: the rows-per-page select starts the line above the table and pag
   await page.setViewportSize({ width: 1024, height: 768 });
   await open(page, "/local.html");
   await expect(firstCells(page)).toHaveText(FIRST_PAGE);
+  await expect(pager(page)).toContainText("Showing 1 to 10 of 25 rows");
   const select = page.getByRole("combobox", { name: "rows per page" });
-  const box = (locator: ReturnType<Page["locator"]>) =>
-    locator.evaluate((element) => {
-      const { left, top, bottom } = element.getBoundingClientRect();
-      return { left, centre: (top + bottom) / 2 };
-    });
-  const label = await box(select.locator(".."));
-  const root = await box(
-    page.getByRole("region", { name: "Items table" }).locator(".."),
-  );
-  const field = await box(search(page).locator(".."));
-  expect(Math.abs(label.left - root.left)).toBeLessThanOrEqual(1);
-  expect(Math.abs(label.centre - field.centre)).toBeLessThanOrEqual(1);
+  // The label, the table's root, the search field's element and the region, read in one pass
+  const read = await select.evaluate((element) => {
+    const label = element.parentElement?.getBoundingClientRect();
+    const field = document
+      .querySelector('input[type="search"]')
+      ?.parentElement?.getBoundingClientRect();
+    const region = document
+      .querySelector('[role="region"][aria-label="Items table"]')
+      ?.getBoundingClientRect();
+    const root = region && element.closest(".sdt")?.getBoundingClientRect();
+    if (!label || !field || !region || !root) return null;
+    const centre = (box: DOMRect) => (box.top + box.bottom) / 2;
+    return {
+      fromStart: Math.abs(label.left - root.left),
+      offLine: Math.abs(centre(label) - centre(field)),
+      aboveRegion: label.bottom <= region.top + 1,
+    };
+  });
+  expect(read, "could not check: a box is missing").not.toBeNull();
+  expect(read?.fromStart).toBeLessThanOrEqual(1);
+  expect(read?.offLine).toBeLessThanOrEqual(1);
+  expect(read?.aboveRegion).toBe(true);
   await expect(pager(page).getByRole("combobox")).toHaveCount(0);
   await select.selectOption("5");
+  await expect(select).toHaveValue("5");
   await expect(firstCells(page)).toHaveText(names([1, 8, 15, 22, 4]));
   await expect(pager(page)).toContainText("Showing 1 to 5 of 25 rows");
 });

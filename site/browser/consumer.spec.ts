@@ -236,6 +236,16 @@ test("CON-18: the production list page sorts its rows by the Order header and pa
   );
   await expect(pager).toContainText("Showing 1 to 20 of 20 rows");
   await expect(pager.getByRole("combobox")).toHaveCount(0);
+  // At the start of the line above the table: its label above the region, from the region's start
+  const [label, region] = await Promise.all([
+    size.locator("..").boundingBox(),
+    page.getByRole("region", { name: "Orders" }).boundingBox(),
+  ]);
+  expect(label && region, "could not check: a box is missing").toBeTruthy();
+  expect(Math.abs((label?.x ?? 0) - (region?.x ?? 0))).toBeLessThanOrEqual(1);
+  expect((label?.y ?? 0) + (label?.height ?? 0)).toBeLessThanOrEqual(
+    (region?.y ?? 0) + 1,
+  );
   await sort.click();
   await expect(rows).toHaveText(numbered(1, 20));
   await sort.click();

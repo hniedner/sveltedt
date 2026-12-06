@@ -979,8 +979,9 @@ exactly one console error, its `onerror` logging the planned rejection.
   South, East and West with `emptyOption`) and "Amount" (sortable both ways, aligned to the end, two decimals); and,
   once the pager props are given, `PageSize` (`sizes` 5, 10 and 25, with the source's `limit` and `onsize`) as the
   table's `actions` snippet, at the start of the line above the table (PRD-B9), and `Pagination` ("Items pages", no
-  `sizes`) after the table with every other pager prop the source returns. The page holds a column state of its own, at first `{ hidden: [] }`, passed as
-  `columnState`, and its `oncolumnstate` stores the next state it is given, as an application does.
+  `sizes`) after the table with every other pager prop the source returns. The page holds a column state of its own,
+  at first `{ hidden: [] }`, passed as `columnState`, and its `oncolumnstate` stores the next state it is given, as an
+  application does.
 - "A data request" is a request of the page to the site's route `/api/orders`, read through the engine's request
   events, attached before the page is opened. "The first cells" are the "Name" cells of the body rows, in order.
 - Layer: real browser, in Chromium, Firefox and WebKit.
@@ -1087,8 +1088,9 @@ Tailwind class `bg-amber-100`) and the Amount cell of an item whose amount is 25
 **LPAGE-08** The local page's rows-per-page select MUST stand at the start of the line above the table and page the
 items by the size chosen.
 - Example: open `/local.html` at a width of 1024 px: the label "rows per page" starts where the table's root starts,
-  within 1 px, on the line of the search field, and the pager holds no select. Choose 5 in "rows per page": the first
-  cells read Item 1, 8, 15, 22 and 4, and the pager reads "Showing 1 to 5 of 25 rows".
+  within 1 px, on the line of the search field, above the table's region, and the pager holds no select. Choose 5 in
+  "rows per page": the select shows 5, the first cells read Item 1, 8, 15, 22 and 4, and the pager reads "Showing 1
+  to 5 of 25 rows".
   - Break that turns it red: the page passes `sizes` to `Pagination` again (the select leads the pager's line).
 - Reason: PRD-B9 has the test site place the select where DataTables' zero-configuration example shows its length
   menu; the page proves that `PageSize` pages the local data source through its `onsize`.

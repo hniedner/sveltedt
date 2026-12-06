@@ -47,7 +47,7 @@ export const release: Release = {
         {
           label: "The local page, its rows-per-page select above the table",
           href: "/local.html",
-          shows: "Showing 1 to 10 of 25 rows",
+          shows: "Item 22",
         },
       ],
     },
