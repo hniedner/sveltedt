@@ -20,7 +20,7 @@
 
   type Props = Pick<
     DataTableProps<Row>,
-    "searchDelay" | "searchOnEnter" | "maxLength" | "onfilter"
+    "searchDelay" | "searchOnEnter" | "maxLength"
   > & {
     column: DataTableColumn<Row>;
     order: readonly DataTableSortEntry[];
@@ -33,6 +33,10 @@
     onpress: (event: MouseEvent) => void;
     // The filter the application applied to this column
     applied: DataTableFilterState | undefined;
+    // The table's side of a change of this column's filter: its id and next state
+    onapply?: (
+      change: Readonly<{ id: string; state: DataTableFilterState }>,
+    ) => void;
     // The table's side of a drag of this cell's grip, while columns can move (COL-13)
     grip:
       | {
@@ -76,7 +80,7 @@
     searchDelay,
     searchOnEnter,
     maxLength,
-    onfilter,
+    onapply,
   }: Props = $props();
   // The sort mark holds the direction and the rank as attributes, which the stylesheet draws as DataTables' two
   // triangles, and the rank as its text (SORT-13, SORT-29, SORT-05)
@@ -186,7 +190,7 @@
       {searchDelay}
       {searchOnEnter}
       {maxLength}
-      {onfilter}
+      {onapply}
     />{/if}{#if width}<span
       class="sdt-separator"
       role="separator"

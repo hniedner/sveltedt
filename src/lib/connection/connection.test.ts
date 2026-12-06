@@ -1571,6 +1571,22 @@ describe("CONN-28", () => {
     expect(read("columns[1][search][value]")).toBe("B");
     expect(probe.connection.table.filters).toEqual({ name: beta, code });
   });
+  // A column id every object inherits stays an own key of the filters, set and kept (FILT-31)
+  it.each(["__proto__", "constructor"])(
+    "keeps the column id %s an own key of table.filters on table.onfilter and table.onclearfilter",
+    async (id) => {
+      const probe = mount({ columns: [...M, { data: "x", name: "x", id }] });
+      await probe.answer(0, A1());
+      probe.connection.table.onfilter({ id, state: beta });
+      const request = probe.send.mock.calls[1]?.[0]?.request;
+      expect(request?.get("columns[3][search][value]")).toBe("beta");
+      expect(Object.keys(probe.connection.table.filters)).toEqual([id]);
+      probe.connection.table.onclearfilter({ id: "name" });
+      expect(Object.keys(probe.connection.table.filters)).toEqual([id]);
+      probe.connection.table.onclearfilter({ id });
+      expect(Object.keys(probe.connection.table.filters)).toEqual([]);
+    },
+  );
   it("keeps the search on table.onfilter and the filters on table.onsearch", async () => {
     const withSearch = await settled({ search: "x" });
     withSearch.connection.table.onfilter({ id: "name", state: beta });

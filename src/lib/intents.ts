@@ -13,12 +13,9 @@ export type HeldQuery = Required<DataTableQuery>;
 export type QueryIntent =
   | { readonly kind: "sort"; readonly sort: readonly DataTableSortEntry[] }
   | {
-      readonly kind: "filter";
-      readonly id: string;
-      readonly state: DataTableFilterState;
+      readonly kind: "filters";
+      readonly filters: Readonly<Record<string, DataTableFilterState>>;
     }
-  | { readonly kind: "clearfilter"; readonly id: string }
-  | { readonly kind: "clearfilters" }
   | { readonly kind: "search"; readonly search: string }
   // The sort a reset restores is the helper's initial one, which the intent carries
   | { readonly kind: "reset"; readonly sort: readonly DataTableSortEntry[] }
@@ -36,19 +33,7 @@ type Rules = {
 // a reset restores the initial order, clears the filters and the search and keeps the size
 const RULES: Rules = {
   sort: (query, { sort }) => ({ ...query, sort, offset: 0 }),
-  filter: (query, { id, state }) => ({
-    ...query,
-    filters: { ...query.filters, [id]: state },
-    offset: 0,
-  }),
-  clearfilter: (query, { id }) => ({
-    ...query,
-    filters: Object.fromEntries(
-      Object.entries(query.filters).filter(([key]) => key !== id),
-    ),
-    offset: 0,
-  }),
-  clearfilters: (query) => ({ ...query, filters: {}, offset: 0 }),
+  filters: (query, { filters }) => ({ ...query, filters, offset: 0 }),
   search: (query, { search }) => ({ ...query, search, offset: 0 }),
   reset: (query, { sort }) => ({
     ...query,
@@ -64,6 +49,19 @@ const RULES: Rules = {
     limit,
   }),
 };
+
+/**
+ * `filters` with the column's entry set to `state`, or without that entry for null; a new object, `filters` left as
+ * it is. A computed key and an entries copy keep an id such as `__proto__` an own key (FILT-31).
+ */
+export const nextFilters = (
+  filters: Readonly<Record<string, DataTableFilterState>>,
+  id: string,
+  state: DataTableFilterState | null,
+): Record<string, DataTableFilterState> =>
+  state === null
+    ? Object.fromEntries(Object.entries(filters).filter(([key]) => key !== id))
+    : { ...filters, [id]: state };
 
 /**
  * The query after `intent`; `query` is left as it is. A table of rules, not a switch: library code keeps its
