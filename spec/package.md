@@ -1292,6 +1292,7 @@ link to the component's props type.
   |---|---|
   | `DataTable` | `[DataTableProps](#datatableprops)` |
   | `Pagination` | `[PaginationProps](#paginationprops)` |
+  | `PageSize` | `[PageSizeProps](#pagesizeprops)` |
 
   A component's own declaration (`$$IsomorphicComponent`, `Component`) names no props, so this link is the reader's
   route from the component to its props.

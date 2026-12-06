@@ -1009,6 +1009,87 @@ The column's label, as given.
 
 ***
 
+### PageSizeMessages
+
+Every fixed word of `PageSize`. The label and option keys are the pager's, so one object passed to both components
+shows the same label and options in both; `invalidInput` has its own default here, which names the select, not the
+page navigation.
+
+#### Properties
+
+##### invalidInput
+
+> `readonly` **invalidInput**: `string`
+
+The one text of the alert for invalid input (props the select cannot show).
+
+##### sizeLabel
+
+> `readonly` **sizeLabel**: `string`
+
+The label of the page-size select.
+
+##### sizeOption
+
+> `readonly` **sizeOption**: (`size`) => `string`
+
+The text of a page-size option, called with the size.
+
+###### Parameters
+
+###### size
+
+`number`
+
+###### Returns
+
+`string`
+
+***
+
+### PageSizeProps
+
+The props of `PageSize`, the pager's page-size select on its own.
+
+#### Properties
+
+##### limit
+
+> **limit**: `number`
+
+The page size; one of `sizes`.
+
+##### messages?
+
+> `optional` **messages?**: `Partial`\<[`PageSizeMessages`](#pagesizemessages)\>
+
+Replaces any of the English defaults; an entry that is undefined, null, not of its default's type or a blank text
+keeps the default.
+
+##### onsize
+
+> **onsize**: (`size`) => `void`
+
+Called with the size chosen.
+
+###### Parameters
+
+###### size
+
+`number`
+
+###### Returns
+
+`void`
+
+##### sizes
+
+> **sizes**: readonly `number`[]
+
+The page sizes offered; empty: no select.
+
+***
+
 ### PaginationMessages
 
 Every fixed word of the pager: the step names, the page and size words, the information line and the alert text.
@@ -1395,6 +1476,15 @@ user before an answer (`stopped`).
 
 ***
 
+### PageSize
+
+> **PageSize** = `ReturnType`\<*typeof* [`PageSize`](#pagesize-1)\>
+
+The pager's page-size select on its own, for the start of the line above the table. Its props are
+[PageSizeProps](#pagesizeprops).
+
+***
+
 ### Pagination
 
 > **Pagination** = `ReturnType`\<*typeof* [`Pagination`](#pagination-1)\>
@@ -1426,6 +1516,15 @@ A sort direction: ascending or descending.
 > `const` **DataTable**: `$$IsomorphicComponent`
 
 The data table. Its props are [DataTableProps](#datatableprops).
+
+***
+
+### PageSize
+
+> `const` **PageSize**: `Component`
+
+The pager's page-size select on its own, for the start of the line above the table. Its props are
+[PageSizeProps](#pagesizeprops).
 
 ***
 

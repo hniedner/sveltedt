@@ -88,7 +88,7 @@ to the consumer as one callback (stated with the statements that add user action
   it keeps can be seen only in a real browser, and the simulated DOM and the server render show only the class. The
   classes `sdt-status`, `sdt-progress` and `sdt-stopped` are internal: they are not among the public classes of PRD-K3.
 - **Words.** Quoted words are the English defaults. Every fixed word is a prop (RND-06, SORT-17, PAGE-19).
-- **One object argument.** Every function in the props of `DataTable` and `Pagination`, and every snippet among them
+- **One object argument.** Every function in the props of `DataTable`, `Pagination` and `PageSize`, and every snippet among them
   that receives anything, takes at most ONE argument: an object, read-only in its type, whose fields a later release
   only adds (it never removes, renames or reorders one), or a single value. A row is passed inside the object
   (`value({ row })`, `getRowId({ row })`), never alone. A callback that reports one new state value receives that
@@ -330,7 +330,7 @@ the fault, in the browser only.
 - Layer: component; the server row is a component test in a Node environment.
 - Traces: PRD-B16, PRD-S4.
 
-**RND-18** Every function and every snippet in the props of `DataTable` and `Pagination` MUST take at most one
+**RND-18** Every function and every snippet in the props of `DataTable`, `Pagination` and `PageSize` MUST take at most one
 argument: an object, read-only in its type, or a single value (a row is a field of the object, as `{ row }`, never the
 single value).
 - Examples. At run time (rows r1 `{ id: 'r1', name: 'Beta' }` and r2 `{ id: 'r2', name: 'Gamma' }`; columns Id and
@@ -341,13 +341,13 @@ single value).
   | `getRowId` | one argument, `{ row: r1 }` or `{ row: r2 }`, the row objects themselves; each at least once |
   | Name's `cell` | an object whose `row` is r1 or r2, the row object itself, and whose `column` is the Name column object itself |
 
-  In the exported types, for every function and snippet of the props of `DataTable` and `Pagination` at any depth
+  In the exported types, for every function and snippet of the props of `DataTable`, `Pagination` and `PageSize` at any depth
   (the columns, the filters, the messages): none takes two or more parameters, none takes the row itself, and every
   argument object other than a list is read-only. A planted function with two parameters, a planted
   `(row: Row) => string`, a planted snippet `Snippet<[Row, string]>` and a planted function of a mutable object are
   each found. (`value`'s call shape is RND-08's, the snippet's fields RND-02's.)
   Stated limits: a component or props type added later is checked once it is added to the test's list (today
-  `DataTableProps` and `PaginationProps`); whether a one-value callback reports a new state value, or should pass an
+  `DataTableProps`, `PaginationProps` and `PageSizeProps`); whether a one-value callback reports a new state value, or should pass an
   object, is judged in review, not by the check. The check reads each function's parameter list as declared, so it
   misses: a row taken as a single OPTIONAL parameter (`(row?: Row) => string`), overloads whose last signature has one
   parameter, and an argument that is an array or a tuple, read-only or not (`onsort`'s `next` is one); and it flags as a mutable object an argument of a type that
@@ -1544,7 +1544,8 @@ THEME-09 requires of every body cell; this pins the stopped state's counts.
 
 **THEME-50** Every `button` that the table or a `Pagination` renders MUST carry exactly one of the internal classes
 `sdt-button` and `sdt-sort`, the sort button (SORT-10) `sdt-sort` and every other `sdt-button`; every `input` of type
-`search` and the page-size `select` MUST carry `sdt-field`; each filter dialog (FILT-02) MUST carry `sdt-dialog`, and
+`search` and the page-size `select` MUST carry `sdt-field`, and the `label` around that `select`, the pager's or
+`PageSize`'s, `sdt-size`; each filter dialog (FILT-02) MUST carry `sdt-dialog`, and
 each option's `label` inside it (FILT-04) `sdt-option`; the element that holds the global search's label and field
 (FILT-01) MUST carry `sdt-search`, and no other element (a text filter's field in a dialog included).
 - Examples (the test runs every row and counts the elements carrying each class; it also checks that each element with
@@ -1559,9 +1560,13 @@ each option's `label` inside it (FILT-04) `sdt-option`; the element that holds t
   | `status 'failed'`, 2 columns, `onretry` ("Try again") | 1 | 0 | 0 | 0 | 0 |
   | `status 'loading'`, 2 columns, `oncancel`, at 6000 ms ("Cancel", STATE-17) | 1 | 0 | 0 | 0 | 0 |
   | a `Pagination` with `offset 0, limit 10, total 25`, `sizes [10, 25]` (first, previous, 3 pages, next, last; the size `select`) | 7 | 0 | 1 | 0 | 0 |
+  | a `PageSize` with `limit 10, sizes [10, 25]` (the size `select`) | 0 | 0 | 1 | 0 | 0 |
+
+  In the last two rows the select's `label` is the one element with `sdt-size`; in the others no element has it.
 
 - Reason: a selector of the stylesheet has one class at most (THEME-12), so the controls need a class to be styled
-  (THEME-51, THEME-52, SORT-25, PAGE-36, FILT-69, THEME-60); one class per kind keeps the stylesheet short. The classes
+  (THEME-51, THEME-52, SORT-25, PAGE-36, FILT-69, THEME-60, whose `sdt-size` rule places `PageSize` at the start of
+  the line above the table); one class per kind keeps the stylesheet short. The classes
   are internal (PRD-K3): an application restyles the controls with a rule of a public class and an element, which beats
   a one-class rule in any load order (`docs/styling.md`).
 - Layer: component.
