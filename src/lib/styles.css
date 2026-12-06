@@ -671,6 +671,15 @@
   flex: 1 1 auto;
 }
 
+/* The chooser's label sets its box and text 0.5rem apart, as a filter dialog's option does, so the space between them
+   is the stylesheet's on every host, not a space character in the host's font */
+/* @spec("THEME-16") */
+.sdt-option > :where(label) {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+}
+
 /* @spec("COL-40") */
 :where(.sdt-option) > .sdt-button {
   min-block-size: 24px;
