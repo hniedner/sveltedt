@@ -182,8 +182,12 @@ test("the pager, a blocked step and the current page", async ({
     await nvda.press("Tab");
     await nvda.press("Tab");
     check(rows, "N9", await nvda.lastSpokenPhrase());
-    await nvda.press("Tab");
+    // Browse mode reads on from the focused button, across the whitespace before the page numbers (#543)
+    await nvda.next();
     check(rows, "N10", await nvda.lastSpokenPhrase());
+    // Seven items to the last button: a stop between any two of them would leave the seventh key short (#543)
+    for (let i = 0; i < 7; i++) await nvda.next();
+    check(rows, "N11", await nvda.lastSpokenPhrase());
     handledAll(rows, DRIVEN.pager);
   } finally {
     await keepLog(nvda, browser, testInfo, rows);
