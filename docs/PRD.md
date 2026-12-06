@@ -898,9 +898,9 @@ and it is recorded with the library's licence, size and supply-chain exposure; d
 frozen, install scripts off except an allow-list; Dependabot alerts, security updates and grouped version updates for
 npm and GitHub Actions with a cooldown; dependency review on every pull request; actions pinned by commit SHA; secret
 scanning with push protection; workflow tokens read-only by default. The repo-file parts are checked by static scans:
-zizmor checks that actions are pinned by commit SHA, that no job runs with a write token it did not ask for and that
-every Dependabot entry has a cooldown; the gate's own scan checks container images by digest, each job's write scopes,
-the install-script settings, Dependabot's folders and groups and the dependency review's conditions. That installs are
+zizmor checks that actions are pinned by commit SHA and that every Dependabot entry has a cooldown; the gate's own scan
+checks container images by digest, the write scopes each job holds, the install-script settings, Dependabot's folders
+and groups and the dependency review's conditions. That installs are
 frozen is held by the review of each workflow change; repository settings need an admin credential, which is never
 stored, so the owner records them in the release record (rule 4.0).
 

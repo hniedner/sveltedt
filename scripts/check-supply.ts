@@ -4,8 +4,10 @@
 // holds a duplicate key, a merge key or more than one document, or has no `jobs` (a workflow) or `runs` mapping (an
 // action) cannot be checked; neither can a repository with no workflow. Every example row of the statements is planted
 // in a copy of the real files first; a row that misses its stated result is could not check. zizmor in CI holds what
-// the statements hand over (actions pinned by SHA, a job's write token it did not ask for, Dependabot's cooldown). The
-// text of `run:` blocks is not read: that installs are frozen is held by the review of each workflow change.
+// the statements hand over (actions pinned by SHA, Dependabot's cooldown). The
+// text of `run:` blocks is not read: that installs are frozen is held by the review of each workflow change; nor are
+// what spec/release.md names as held by review (SUP-02 is retired; Dependabot's `ignore` and other keys, a second
+// `.github/dependabot.yaml`; SUP-08's trigger filters, job names and `INPUT_` env).
 // Stated limits: a local Docker action's Dockerfile is not read (a `runs.image` other than a pinned `docker://` is a
 // finding), nor an action outside `.github/actions/`; keys are matched by exact case, as GitHub's reader does. SUP-08
 // reads every job with the id `dependency-review`: that its workflow runs on `pull_request`, its own and its review
@@ -83,9 +85,9 @@ const ALLOWED: Record<string, string[]> = {
 };
 
 /**
- * SUP-03: the problems of job `job`'s `permissions` in workflow file `file` (its base name). None, `read-all`, `{}` and
- * `read` or `none` scopes pass; a `write` scope passes only in a job the table names for it. Anything else (another
- * string, another value, not a mapping) cannot pass.
+ * SUP-03: the problems of the `permissions` job `job` holds in workflow file `file` (its base name). None, `read-all`,
+ * `{}` and `read` or `none` scopes pass; a `write` scope passes only in a job the table names for it. Anything else
+ * (another string, another value, not a mapping) cannot pass.
  */
 function permissionProblems(
   perms: unknown,
@@ -358,7 +360,12 @@ function workflow(file: string, doc: Map_): Finding[] {
       ...containerOptions(job.container).map((m) => at + m),
     );
     sup03.push(
-      ...permissionProblems(job.permissions, base, id).map((m) => at + m),
+      // a job without permissions of its own holds the workflow's top-level grant
+      ...permissionProblems(
+        "permissions" in job ? job.permissions : doc.permissions,
+        base,
+        id,
+      ).map((m) => at + m),
     );
   }
   return [
@@ -427,8 +434,11 @@ export function parse(
 const DEPENDABOT = ".github/dependabot.yml";
 /** The folders an entry names, with one trailing `/` dropped (but `/` kept); a glob is not read as covering. */
 const folders = (e: Map_): unknown[] =>
-  [e.directory, ...(Array.isArray(e.directories) ? e.directories : [])].map(
-    (d) => (typeof d === "string" && d.length > 1 ? d.replace(/\/$/, "") : d),
+  [
+    e.directory,
+    ...(Array.isArray(e.directories) ? (e.directories as unknown[]) : []),
+  ].map((d) =>
+    typeof d === "string" && d.length > 1 ? d.replace(/\/$/, "") : d,
   );
 /** A group for version updates: one with no `applies-to` applies to them. */
 const groupsVersions = (e: Map_): boolean =>
@@ -934,6 +944,28 @@ const SUP03: [string, boolean, Planted][] = [
     inStatic,
   ),
   ["write-all in ci.yml static", true, scoped("ci.yml", "static", "write-all")],
+  [
+    "a top-level contents: write over ci.yml static without permissions of its own",
+    true,
+    {
+      [`${WF}ci.yml`]: JSON.stringify({
+        on: ["push"],
+        permissions: { contents: "write" },
+        jobs: { static: job() },
+      }),
+    },
+  ],
+  [
+    "a top-level id-token: write over the publish job without permissions of its own",
+    false,
+    {
+      [`${WF}release.yml`]: JSON.stringify({
+        on: ["push"],
+        permissions: { "id-token": "write" },
+        jobs: { publish: job() },
+      }),
+    },
+  ],
 ];
 /** SUP-08: a review workflow `file` (the real workflows are taken out by the planting). */
 const review = (
@@ -1215,8 +1247,9 @@ export interface Scan {
 }
 /**
  * The shared frame of check-supply and check-release: reads the tracked files `isRead` names, scans them, and runs
- * `rows`, each planted in a copy (and `unproven` lists the rules no row proves). Could not check first (an unreadable file, nothing read, a planting the scan cannot
- * read, a row that misses its stated result), then a finding of the real files.
+ * `rows`, each planted in a copy (and `unproven` lists the rules no row proves). Could not check first (an unreadable
+ * file, nothing read, a planting the scan cannot read, a row that misses its stated result), then a finding of the
+ * real files.
  */
 export function scanRepo(
   root: string,

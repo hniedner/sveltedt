@@ -198,23 +198,6 @@ test("SUP-01 is images only: an action or reusable workflow by tag, branch or sh
     [],
   );
 });
-test("SUP-02 is retired: no row, and a workflow's top-level permissions are not judged here (zizmor's), whatever they hold", () => {
-  assert.equal(
-    ROWS.some((r) => r.id === "SUP-02"),
-    false,
-  );
-  const missing = withFile(
-    `${WF}/ci.yml`,
-    JSON.stringify({ name: "x", on: ["push"], jobs: CI }),
-  );
-  assert.deepEqual(findings(missing), []);
-  for (const top of [
-    "write-all",
-    { contents: "write" },
-    { "id-token": "write" },
-  ])
-    assert.deepEqual(findings(ciWith(CI, top)), [], JSON.stringify(top));
-});
 test("SUP-03: the row table holds the statement's rows and results", () => {
   assert.deepEqual(table("SUP-03"), [
     ["SUP-03", "the scorecard job as on main", false],
@@ -241,6 +224,16 @@ test("SUP-03: the row table holds the statement's rows and results", () => {
     ["SUP-03", "actions: write in ci.yml static", true],
     ["SUP-03", "attestations: write in ci.yml static", true],
     ["SUP-03", "write-all in ci.yml static", true],
+    [
+      "SUP-03",
+      "a top-level contents: write over ci.yml static without permissions of its own",
+      true,
+    ],
+    [
+      "SUP-03",
+      "a top-level id-token: write over the publish job without permissions of its own",
+      false,
+    ],
   ]);
 });
 const SUP06: [label: string, found: boolean][] = [
@@ -825,30 +818,16 @@ test("SUP-07 and SUP-09: an entry covering both / and /consumer without a group 
     ["SUP-07", "SUP-09"],
   );
 });
-test("SUP-07: only covering and grouping are judged here: a cooldown, ignore, open-pull-requests-limit or other key, a top-level key, a tracked dependabot.yaml and an entry for another folder are not findings (zizmor's or review's)", () => {
-  const clean = [npm("/"), gha("/"), npm("/consumer")];
-  for (const files of [
-    withDependabot([
-      npm("/", { cooldown: undefined }),
-      gha("/", { cooldown: { "default-days": 0 } }),
-      npm("/consumer", {
-        ignore: [{ "dependency-name": "vite" }],
-        "open-pull-requests-limit": 0,
-        "target-branch": "next",
-      }),
-    ]),
-    withDependabot([
-      ...clean,
-      npm("/site", { cooldown: undefined }),
-      entry("docker", "/"),
-      npm("/site", { directories: ["/site"] }),
-    ]),
-    withDependabot(clean, { registries: {} }),
-    withFile(".github/dependabot.yaml", dependabot()),
-  ]) {
-    assert.deepEqual(analyse(files).findings, []);
-    assert.deepEqual(analyse(files).unreadable, []);
-  }
+test("SUP-07: only an entry covering a required folder is judged: an entry for another folder or another ecosystem is not", () => {
+  const files = withDependabot([
+    npm("/"),
+    gha("/"),
+    npm("/consumer"),
+    npm("/site", { groups: undefined }),
+    entry("docker", "/", { groups: undefined }),
+  ]);
+  assert.deepEqual(analyse(files).findings, []);
+  assert.deepEqual(analyse(files).unreadable, []);
 });
 test("SUP-07: an updates item that is not a mapping, or a file that is not safe YAML, cannot be checked", () => {
   const entries = JSON.stringify([npm("/"), gha("/"), npm("/consumer")]);
@@ -900,6 +879,12 @@ test("SUP-09 applies when consumer/package.json or consumer/pnpm-workspace.yaml 
 
 const WINDOWS_MANIFEST = "windows/package.json";
 const WINDOWS_SETTINGS = "windows/pnpm-workspace.yaml";
+/** The folder each SUP-09 finding names (the id and the file are the same for both folders; the wording is not
+ * read). */
+const sup09Folders = (files: Files) =>
+  findings(files, "SUP-09").map(
+    (f) => /\/(?:consumer|windows)\b/.exec(f.message)?.[0],
+  );
 test("SUP-09 applies to /windows when windows/package.json or windows/pnpm-workspace.yaml is tracked, each folder on its own", () => {
   assert.deepEqual(findings(BASE, "SUP-09"), []);
   for (const file of [WINDOWS_MANIFEST, WINDOWS_SETTINGS]) {
@@ -909,18 +894,10 @@ test("SUP-09 applies to /windows when windows/package.json or windows/pnpm-works
         ? JSON.stringify({ packageManager: "pnpm@12.19.0" })
         : CLEAN_SETTINGS,
     );
-    assert.deepEqual(
-      findings(tracked, "SUP-09").map((f) => f.message),
-      ["no npm entry covers /windows"],
-      file,
-    );
+    assert.deepEqual(sup09Folders(tracked), ["/windows"], file);
     // a /windows entry does not stand in for /consumer
     tracked.set(DEPENDABOT, dependabot([npm("/"), gha("/"), npm("/windows")]));
-    assert.deepEqual(
-      findings(tracked, "SUP-09").map((f) => f.message),
-      ["no npm entry covers /consumer"],
-      file,
-    );
+    assert.deepEqual(sup09Folders(tracked), ["/consumer"], file);
   }
 });
 test("SUP-09: the /windows entry is judged as the /consumer entry: no group is a finding", () => {
@@ -933,10 +910,7 @@ test("SUP-09: the /windows entry is judged as the /consumer entry: no group is a
     DEPENDABOT,
     dependabot([...own, npm("/windows", { groups: undefined })]),
   );
-  assert.deepEqual(
-    findings(windows, "SUP-09").map((f) => f.message.split(":")[0]),
-    ["npm /windows"],
-  );
+  assert.deepEqual(sup09Folders(windows), ["/windows"]);
   windows.set(DEPENDABOT, dependabot([...own, npm("/windows")]));
   assert.deepEqual(findings(windows, "SUP-09"), []);
 });
@@ -1319,7 +1293,7 @@ test("a .yaml workflow and an action.yaml are read; other files under .github an
   const r = analyse(files);
   assert.deepEqual(r.unreadable, []);
   assert.deepEqual(r.findings, []);
-  // BASE's nine files and the two extra workflow-side files; the Dependabot file is read now, so it is no longer a decoy
+  // BASE's nine files and the two extra workflow-side files
   assert.equal(r.read, 11);
 });
 probe(
@@ -1447,6 +1421,25 @@ test("SUP-01: a nested action is read: its unpinned image is a finding, and its 
     [nested],
   );
 });
+test("SUP-03: a job without permissions of its own holds the top-level grant, also as a workflow's one job", () => {
+  const where = (files: Files) =>
+    findings(files, "SUP-03").map((f) => `${f.id} ${f.file}`);
+  for (const top of [
+    "write-all",
+    { contents: "write" },
+    { "id-token": "write" },
+  ])
+    assert.deepEqual(
+      where(ciWith({ static: job() }, top)),
+      [`SUP-03 ${WF}/ci.yml`],
+      JSON.stringify(top),
+    );
+  // the job's own permissions, even {}, replace the top-level grant
+  assert.deepEqual(
+    where(ciWith({ static: job({}) }, { contents: "write" })),
+    [],
+  );
+});
 test("SUP-03: read-all, none and {} pass at the job level", () => {
   const files = ciWith({
     static: job("read-all"),
@@ -1521,7 +1514,6 @@ for (const [name, file, text] of UNREADABLE)
     assert.deepEqual(unreadable(withFile(file, text)), [file]);
   });
 
-// ---- shapes GitHub would reject, and real YAML syntax
 // ---- shapes GitHub would reject, and real YAML syntax
 probe(
   "SUP-01",

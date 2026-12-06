@@ -69,17 +69,18 @@ digest.
 
   Checked elsewhere: that every action and reusable workflow used from outside this repository is pinned by a full
   40-character commit SHA is zizmor's (its `unpinned-uses` audit, `.github/zizmor.yml`, in `ci.yml`'s static job);
-  zizmor's `unpinned-images` audit misses `node:22` at its default persona, so images stay here. zizmor reads every
+  zizmor's `unpinned-images` audit misses `node:22` at its default persona (MEASURED, zizmor 1.32.0), so images stay
+  here. zizmor reads every
   action of the repository; this scan reads those under `.github/actions/` (stated limit: an action elsewhere, which
   review holds, is not read here).
 - Reason: a tag can be moved to new code after review; a digest cannot.
 - Layer: static check.
 - Traces: PRD-S5.
 
-**SUP-03** A job-level write scope MUST appear only in the jobs this table names; a scope the table does not name is
-allowed in no job.
-- Examples (the scan lists every job-level write scope in every workflow and compares it with this table; the test
-  plants each canary in turn):
+**SUP-03** A write scope a job holds MUST appear only in the jobs this table names; a scope the table does not name is
+allowed in no job. A job holds its own `permissions`, or, without them, the workflow's top-level grant.
+- Examples (the scan lists every write scope each job holds in every workflow and compares it with this table; the
+  test plants each canary in turn):
 
   | Scope | Allowed only in |
   |---|---|
@@ -98,11 +99,12 @@ allowed in no job.
   finding; `pages: write` in the publish job is a finding; `issues: write`
   in the mutation job is a finding; `packages: write`, `pull-requests: write`, `actions: write` or
   `attestations: write` in any other job, and `issues: write` in any job but the survivors job, is a finding; a job's
-  `permissions: write-all` is a finding.
+  `permissions: write-all` is a finding. A top-level `contents: write` over `ci.yml`'s `static` job without
+  `permissions` of its own is a finding; a top-level `id-token: write` over the publish job without `permissions` of
+  its own passes. A top-level write grant that every job overrides reaches no job and passes.
 
-  Checked elsewhere: a job without `permissions` of its own inherits the workflow's top-level grant; that no such job
-  runs with a write scope is zizmor's (its `excessive-permissions` audit). A top-level write grant that every job
-  overrides reaches no job.
+  zizmor's `excessive-permissions` audit reads the same grants but passes a workflow whose one job inherits a top-level
+  write (MEASURED, zizmor 1.32.0), so the scan holds it.
 - Reason: the token that can create a tag cannot publish, and the token that can publish cannot write to the
   repository; a leak in one job costs only that job's power.
 - Layer: static check.
@@ -233,11 +235,12 @@ version updates.
   so a clean entry beside it does not excuse it. A missing or unreadable file, or one without `version: 2` and an
   `updates` list of mappings, is "could not check".
 
-  Checked elsewhere: that every entry has a cooldown is zizmor's (its `dependabot-cooldown` audit, `default-days` of
-  at least 7 days, `.github/zizmor.yml`); run with `--strict-collection`, zizmor also fails a configuration that
-  breaks Dependabot's schema. Held by the review of each change to the file: the keys that narrow or stop the updates
-  (`ignore`, `open-pull-requests-limit`, `target-branch`, a cooldown's `include` and `exclude`); the one reviewed
-  `ignore` is `svelte` for `/consumer` (CON-16).
+  Checked elsewhere: that every entry has a cooldown is zizmor's (its `dependabot-cooldown` audit, `default-days` of at
+  least 7 days, `.github/zizmor.yml`); run with `--strict-collection`, zizmor also fails a configuration that breaks
+  Dependabot's schema. Held by the review of each change to the file: the keys that narrow or stop the updates
+  (`ignore`, `open-pull-requests-limit`, `target-branch`, a cooldown's `semver-*-days`, `include` and `exclude`), and a
+  second configuration file (`.github/dependabot.yaml`), which this scan does not read; the one reviewed `ignore` is
+  `svelte` for `/consumer` (CON-16).
 - Reason: grouped, delayed updates keep the review load small and let a bad release be withdrawn before it lands.
 - Layer: static check.
 - Traces: PRD-S5.
@@ -564,7 +567,7 @@ a finding, and one that does not load, exports no version or has uncommitted cha
 
 | PRD id | Statements | Coverage |
 |---|---|---|
-| PRD-S5 | SUP-01, SUP-03, SUP-04, SUP-06, SUP-07, SUP-08, SUP-09, SUP-10 | in part: "development dependencies locked, installs frozen" is held by the review of each workflow change (pnpm freezes the lockfile in CI by default); "actions pinned by commit SHA", a job's write token it did not ask for and Dependabot's cooldown are zizmor's, in `ci.yml`'s static job; the repository settings (secret scanning with push protection, Dependabot alerts and security updates, read-only default token, the required checks) are read by the owner into the release record |
+| PRD-S5 | SUP-01, SUP-03, SUP-04, SUP-06, SUP-07, SUP-08, SUP-09, SUP-10 | in part: "development dependencies locked, installs frozen" is held by the review of each workflow change (pnpm freezes the lockfile in CI by default); "actions pinned by commit SHA" and Dependabot's cooldown are zizmor's, in `ci.yml`'s static job (`pnpm run suppressions` refuses a zizmor ignore comment for either, and a tracked file `.gitignore` hides from it); the repository settings (secret scanning with push protection, Dependabot alerts and security updates, read-only default token, the required checks) are read by the owner into the release record |
 
 | PRD-S7 | REL-01, REL-02, REL-03, REL-04, REL-05, REL-06, REL-07, REL-08, REL-09, REL-10 | in part: the trusted-publisher set-up, the rehearsal, the owner's preview and approval and the release record are the owner's steps; all of REL-04, held by review; what REL-01, REL-03 and REL-07 name as held by review |
 
@@ -575,7 +578,6 @@ id is not reused; its reading of settings by environment (the `env:` keys and a 
 pnpm/action-setup's `package_json_file` moved to SUP-06.
 
 SUP-02 (no write scope at the top level of a workflow) is retired (#474): a top-level grant reaches only the jobs
-without `permissions` of their own, and zizmor's `excessive-permissions` audit flags such a job under a write grant.
-Its id is not reused.
+without `permissions` of their own, and SUP-03 judges the grant each of those jobs inherits. Its id is not reused.
 
 PRD musts of the release path left to later parts: PRD-K3's version rules (REL-09 covers its release notes).
