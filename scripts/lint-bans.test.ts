@@ -104,6 +104,7 @@ const MARKUP: [string, string, string][] = [
   ["<p {style}></p>", SHORTHAND, "src/lib/Canary.svelte"],
   ['<p style:color="red"></p>', DIRECTIVE, "src/lib/Canary.svelte"],
 ];
+// @spec("THEME-07")
 for (const [text, ban, path] of MARKUP)
   test(`THEME-07 row: ${text} is a finding of "${ban}"`, async () => {
     const found = await messages(text, path);
@@ -119,6 +120,7 @@ const SETTERS: [string, string][] = [
   [SET, "src/lib/canary.svelte.ts"],
   [`<script lang="ts">${SET}</script>`, "src/lib/Canary.svelte"],
 ];
+// @spec("THEME-07")
 for (const [text, path] of SETTERS)
   test(`THEME-07 row: el.setAttribute("style", x) in ${path} is a finding of "${SET_ATTRIBUTE}"`, async () => {
     const found = await messages(text, path);
@@ -170,6 +172,7 @@ const LIB_PATHS = [
 ];
 const inPath = (text: string, path: string) =>
   path.endsWith(".svelte") ? `<script lang="ts">${text}</script>` : text;
+// @spec("THEME-08")
 for (const text of CLASS_WRITES)
   for (const path of LIB_PATHS)
     test(`THEME-08 row: ${text} in ${path} is a finding of "${CLASS_WRITE}"`, async () => {
@@ -218,20 +221,31 @@ const sources = execFileSync("git", ["ls-files", "src/lib"], {
   .split("\n")
   .filter((f) => /\.(svelte|ts|js)$/.test(f) && !f.endsWith(".test.ts"));
 
-test("THEME-07: every tracked component source file is linted with the bans for its kind", async () => {
+/** Asserts that every tracked component source file is linted, with the bans `wanted` gives for it. */
+async function everySourceHas(wanted: (file: string) => string[]) {
   assert.ok(sources.length > 0, "no component source file was found");
   for (const file of sources) {
     assert.equal(await real.isPathIgnored(file), false, `${file} is ignored`);
     const bans = await bansOf(file);
-    const wanted = file.endsWith(".svelte")
-      ? [STYLE_ATTRIBUTE, SHORTHAND, DIRECTIVE, SET_ATTRIBUTE, CLASS_WRITE]
-      : [SET_ATTRIBUTE, CLASS_WRITE];
-    for (const ban of wanted)
+    for (const ban of wanted(file))
       assert.ok(
         bans.some((b) => b.startsWith(ban)),
         `${file} lacks the ban "${ban}"`,
       );
   }
+}
+
+// @spec("THEME-07")
+test("THEME-07: every tracked component source file is linted with the style bans for its kind", async () => {
+  await everySourceHas((file) =>
+    file.endsWith(".svelte")
+      ? [STYLE_ATTRIBUTE, SHORTHAND, DIRECTIVE, SET_ATTRIBUTE]
+      : [SET_ATTRIBUTE],
+  );
+});
+// @spec("THEME-08")
+test("THEME-08: every tracked component source file is linted with the class-write ban", async () => {
+  await everySourceHas(() => [CLASS_WRITE]);
 });
 
 // RND-04 and FOOT-04 (spec/table.md): each row of the statement, and each further form the config bans, is a finding
@@ -248,9 +262,12 @@ const SET_SRCDOC = "setAttribute srcdoc or an on* handler (PRD-S1, PRD-S2";
 const ELEMENT = "style, link or script element (PRD-S1)";
 const CREATE = "createElement of style, link or script (PRD-S1)";
 const SHEET = "constructed or inserted style sheet (PRD-S1, PRD-T3)";
+const SPREAD = "spread attribute (PRD-G2 b)";
 const TS = "src/lib/canary.ts";
 const SVELTE = "src/lib/Canary.svelte";
 const BANNED: [string, string, string, string][] = [
+  ["PRD-G2 (b)", "<p {...x}></p>", SPREAD, SVELTE],
+  ["PRD-G2 (b)", "<C {...x.table} cols={1} />", SPREAD, SVELTE],
   ["RND-04", "{@html x}", AT_HTML, SVELTE],
   ["RND-04", "el.innerHTML = x;", ASSIGN, TS],
   ["RND-04", 'el["innerHTML"] = x;', ASSIGN, TS],
@@ -371,6 +388,7 @@ for (const [id, text, ban, path] of BANNED)
 
 // A near miss of each ban stays clean: a ban that fires on everything goes red here
 const CLEAN: [string, string, string][] = [
+  ["PRD-G2 (b)", "<p class={x}></p><C {x} />", SVELTE],
   ["RND-04", "<p>{x}</p>", SVELTE],
   ["RND-04", "el.textContent = x; const h = el.innerHTML;", TS],
   ["RND-04", 'el["textContent"] = x; const o = el["outerHTML"];', TS],
@@ -408,27 +426,25 @@ for (const [id, text, path] of CLEAN)
   });
 
 // The bans each kind of component source must carry: every ban a row above names for that kind of file
-const bansFor = (kind: string) => [
+/** The bans of BANNED's rows for a file kind, of one statement when `id` is given. */
+const bansFor = (kind: string, id?: string) => [
   ...new Set(
-    BANNED.filter(([, , ban, path]) => path === kind && ban !== AT_HTML).map(
-      ([, , ban]) => ban,
-    ),
+    BANNED.filter(
+      ([i, , ban, path]) =>
+        path === kind && ban !== AT_HTML && (id === undefined || i === id),
+    ).map(([, , ban]) => ban),
   ),
 ];
+/** A component file's bans of one statement: the script bans, and in markup the markup bans too. */
+const bansOfKind = (id: string) => (file: string) =>
+  file.endsWith(".svelte")
+    ? [...bansFor(TS, id), ...bansFor(SVELTE, id)]
+    : bansFor(TS, id);
 
-test("RND-04 and FOOT-04: every tracked component source file is linted with their bans", async () => {
-  const script = bansFor(TS);
-  const markup = bansFor(SVELTE);
-  assert.ok(sources.length > 0, "no component source file was found");
-  for (const file of sources) {
-    const bans = await bansOf(file);
-    const svelteFile = file.endsWith(".svelte");
-    for (const ban of svelteFile ? [...script, ...markup] : script)
-      assert.ok(
-        bans.some((b) => b.startsWith(ban)),
-        `${file} lacks the ban "${ban}"`,
-      );
-    if (!svelteFile) continue;
+// @spec("RND-04")
+test("RND-04: every tracked component source file is linted with its bans, and {@html} is an error in markup", async () => {
+  await everySourceHas(bansOfKind("RND-04"));
+  for (const file of sources.filter((f) => f.endsWith(".svelte"))) {
     const entry = (await configOf(file)).rules[AT_HTML];
     const severity = Array.isArray(entry) ? entry[0] : entry;
     assert.ok(
@@ -436,6 +452,10 @@ test("RND-04 and FOOT-04: every tracked component source file is linted with the
       `${file} lacks ${AT_HTML} as an error`,
     );
   }
+});
+// @spec("FOOT-04")
+test("FOOT-04: every tracked component source file is linted with its bans", async () => {
+  await everySourceHas(bansOfKind("FOOT-04"));
 });
 
 // The site's test files and the hydration tests' planting helper may parse markup with DOMParser, and lose no other
@@ -462,4 +482,38 @@ test("RND-04: only the DOMParser ban is lifted, and only for the site's tests an
       (await bansOf(file)).some((b) => b.startsWith(domParser)),
       `${file} lacks the DOMParser ban`,
     );
+});
+
+// PRD-G2 (b): the mutation tool mutates only the library (stryker.config.mjs), so the spread ban holds there alone (the
+// coverage test above, through the spread rows of BANNED); a site component may spread, and keeps every other ban the
+// rows above name. The consumer apps are outside this config (they are not linted).
+test("PRD-G2 (b): no site component carries the spread ban, and each keeps every other ban", async () => {
+  const kept = [
+    ...new Set([...bansFor(TS), ...bansFor(SVELTE), SHORTHAND, DIRECTIVE]),
+  ].filter((b) => b !== SPREAD);
+  const site = execFileSync("git", ["ls-files", "site/**/*.svelte"], {
+    cwd: ROOT,
+    encoding: "utf8",
+  })
+    .split("\n")
+    .filter(Boolean);
+  assert.ok(site.length > 0, "no site component was found");
+  for (const file of site) {
+    const bans = await bansOf(file);
+    assert.ok(
+      !bans.some((b) => b.startsWith(SPREAD)),
+      `${file} has the spread ban`,
+    );
+    for (const ban of [STYLE_ATTRIBUTE, ...kept])
+      assert.ok(
+        bans.some((b) => b.startsWith(ban)),
+        `${file} lacks "${ban}"`,
+      );
+    const entry = (await configOf(file)).rules[AT_HTML];
+    const severity = Array.isArray(entry) ? entry[0] : entry;
+    assert.ok(
+      severity === 2 || severity === "error",
+      `${file} lacks ${AT_HTML} as an error`,
+    );
+  }
 });

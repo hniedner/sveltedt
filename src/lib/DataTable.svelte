@@ -6,6 +6,7 @@ The data table. Its props are {@link DataTableProps}.
   import { untrack } from "svelte";
   import { columnOrder, movedColumnState } from "./columns.js";
   import { faultLine } from "./faults.js";
+  import { appliedFilter } from "./filters.js";
   import { defaultMessages, mergeMessages } from "./messages.js";
   import ColumnChooser from "./parts/ColumnChooser.svelte";
   import HeaderCell from "./parts/HeaderCell.svelte";
@@ -15,6 +16,13 @@ The data table. Its props are {@link DataTableProps}.
   import type { DataTableColumn, DataTableProps } from "./types.js";
   import { validateTable } from "./validate.js";
   import { TableView } from "./view.svelte.js";
+  import {
+    draggedWidth,
+    drawnWidth,
+    pinWidth,
+    resizedColumnState,
+    type Resize,
+  } from "./widths.js";
 
   const {
     rows,
@@ -47,11 +55,20 @@ The data table. Its props are {@link DataTableProps}.
     cellClass,
     columnState,
     oncolumnstate,
+    striped,
+    hover,
+    cellBorders,
   }: DataTableProps<Row> = $props();
   // The caption text and the hint (SORT-28) are one name: Svelte trims a bare space beside a tag, so it is a value
   const SPACE = " ";
   // Ties each sort button to its description, unique per table on the page
   const uid = $props.id();
+  // The id of a sort button's description names the state it describes, so a new order gives the button a new
+  // reference: NVDA in Chrome and Edge keeps a description whose element changed only its text (SORT-06, #477)
+  const sortHintId = (column: DataTableColumn<Row>): string => {
+    const { direction, rank } = sortState(order, column.id);
+    return `${uid}-sort-${columns.indexOf(column)}-${direction ?? "none"}${rank ?? ""}`;
+  };
   // Shift held at the Enter or Space keydown (null: no such key pending) decides the next click with no pointer,
   // whatever Shift that click carries or another key changes; the click or a blur clears it
   let keyShift: boolean | null = null;
@@ -133,6 +150,9 @@ The data table. Its props are {@link DataTableProps}.
       rowClass,
       cellClass,
       columnState,
+      striped,
+      hover,
+      cellBorders,
       emptyOption: words.emptyOption,
     }),
   );
@@ -157,6 +177,85 @@ The data table. Its props are {@link DataTableProps}.
   const shownColumns = $derived(
     orderedColumns.filter((column) => !hidden.includes(column.id)),
   );
+  // While `columnState.widths` and `oncolumnstate` are given and the input is valid, the columns are resizable
+  // (COL-21): the state a resize builds on, the drawn width of each shown column, and the table as wide as their sum
+  // (COL-33); null otherwise, which leaves the browser's layout. COL-25 refuses `widths` that are not an object
+  const sizing = $derived(
+    fault === null && oncolumnstate && columnState?.widths
+      ? { state: columnState, widths: columnState.widths, emit: oncolumnstate }
+      : null,
+  );
+  // The pointer drag of a separator (COL-31): its column, the width and the point at the press, the direction, and the
+  // width it draws its column at (COL-37); null with no drag
+  let resizing = $state<{
+    id: string;
+    from: number;
+    x: number;
+    rtl: boolean;
+    width: number;
+  } | null>(null);
+  // The dragged width of column `id` during the drag, null otherwise
+  const previewOf = (id: string): number | null =>
+    resizing?.id === id ? resizing.width : null;
+  const tableWidth = $derived(
+    sizing === null
+      ? null
+      : shownColumns.reduce(
+          (sum, column) =>
+            sum +
+            (previewOf(column.id) ?? drawnWidth(sizing.widths, column.id)),
+          0,
+        ),
+  );
+  $effect(() => pinWidth(table, tableWidth));
+  // What the header cells' separators report: a press, a move and a release at a point, and a drag ended with no
+  // release (Escape, a cancelled pointer, the separator gone). One separator holds a drag at a time, so a second
+  // pointer's press starts nothing (COL-31). The object stays the same while the columns are
+  // resizable, so a header cell's listeners stay through a drag. The release emits through `widthOf`, on the state the
+  // table holds then, and only when the width differs from the press's (COL-31)
+  const resizer = {
+    start(id: string, x: number, rtl: boolean): boolean {
+      if (resizing !== null) return false;
+      // Stryker disable next-line OptionalChaining: unreachable, a separator shows only while sizing is set
+      const from = widthOf(id)?.now ?? 0;
+      resizing = { id, from, x, rtl, width: from };
+      return true;
+    },
+    move(x: number): void {
+      if (resizing === null) return;
+      resizing.width = draggedWidth(
+        resizing.from,
+        x - resizing.x,
+        resizing.rtl,
+      );
+    },
+    drop(x: number): void {
+      const held = resizing;
+      resizing = null;
+      if (held === null) return;
+      const width = draggedWidth(held.from, x - held.x, held.rtl);
+      // Compared in whole px, as a release at the press's point gives it, so a stored 100.4 and a click emit nothing
+      const unmoved = draggedWidth(held.from, 0, held.rtl);
+      // Stryker disable next-line OptionalChaining: unreachable, sizing going removes the separator, which cancels
+      if (width !== unmoved) widthOf(held.id)?.resize(width);
+    },
+    cancel(): void {
+      resizing = null;
+    },
+  };
+  // What a header cell's separator needs: the drawn width, and the emit of the whole next state, which the table
+  // shows only once `columnState` changes (COL-35). A key that resizes does nothing during a pointer drag, so one
+  // gesture emits once (COL-31); the drag's own release clears the drag before it resizes
+  function widthOf(id: string): Resize | undefined {
+    if (sizing === null) return undefined;
+    const { state, widths, emit } = sizing;
+    return {
+      now: drawnWidth(widths, id),
+      resize: (width) => {
+        if (resizing === null) emit(resizedColumnState(state, id, width));
+      },
+    };
+  }
   // A move the chooser or a grip emitted, with the position it gives the column, until the next `columnState`; and
   // the words of the last move that state showed, a new element per move, so each is added to the status region once
   // (COL-12, COL-18)
@@ -325,6 +424,7 @@ The data table. Its props are {@link DataTableProps}.
   {@render heading?.()}
   {@render actions?.()}
   {#if onsearch && fault === null}<Search
+      global
       label={words.searchLabel}
       {words}
       {search}
@@ -353,6 +453,7 @@ The data table. Its props are {@link DataTableProps}.
       {words}
       {oncolumnstate}
       onmove={moveColumn}
+      {widthOf}
     />{/if}
   {#if panels !== undefined}{@render panels()}{/if}
   <!-- The status line: the status region, "Cancel" beside it and the progress indicator at its foot. It keeps its room
@@ -403,7 +504,13 @@ The data table. Its props are {@link DataTableProps}.
     >
       <table
         bind:this={table}
-        class="sdt-table"
+        class={[
+          "sdt-table",
+          sizing && "sdt-fixed",
+          (striped ?? true) && "sdt-striped",
+          (hover ?? true) && "sdt-hover",
+          cellBorders && "sdt-cell-borders",
+        ]}
         aria-busy={busy || status === "loading"}
         onblur={(event) => event.currentTarget.removeAttribute("tabindex")}
       >
@@ -418,14 +525,17 @@ The data table. Its props are {@link DataTableProps}.
               <HeaderCell
                 {column}
                 {order}
-                describedBy={`${uid}-sort-${columns.indexOf(column)}`}
+                describedBy={sortHintId(column)}
                 {words}
                 onkeydown={sortKey}
                 onblur={() => (keyShift = null)}
                 onpress={(event: MouseEvent) => press(column, event)}
                 grip={oncolumnstate ? grip : undefined}
                 mark={markOf(column.id)}
-                applied={filters?.[column.id]}
+                width={widthOf(column.id)}
+                resizer={sizing ? resizer : undefined}
+                preview={previewOf(column.id)}
+                applied={appliedFilter(filters, column.id)}
                 {searchDelay}
                 {searchOnEnter}
                 {maxLength}
@@ -483,9 +593,9 @@ The data table. Its props are {@link DataTableProps}.
       </button>{/if}
     <!-- The sort buttons' descriptions, outside the table so they are no header text -->
     <div hidden>
-      {#each columns as column, index (column.id)}
+      {#each columns as column (column.id)}
         {#if column.sortable}
-          <span id={`${uid}-sort-${index}`}>
+          <span id={sortHintId(column)}>
             {words.sortDescription(sortState(order, column.id))}
           </span>
         {/if}

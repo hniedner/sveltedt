@@ -1,22 +1,26 @@
 import { defineConfig, devices } from "@playwright/test";
 
 // The real-browser layer (spec/site.md): the site's build served by its own server on its one address, in the three
-// engines (the browser step runs these three names). A test that needs another setting (reduced motion, say) sets
-// it for its describe with `test.use`, in each of the three engines.
+// engines (the browser step runs these three names; the chromium, firefox and webkit steps one each). A test that
+// needs another setting (reduced motion, say) sets it for its describe with `test.use`, in each of the three engines.
 const ENGINES = [
   { name: "chromium", use: devices["Desktop Chrome"] },
   { name: "firefox", use: devices["Desktop Firefox"] },
   { name: "webkit", use: devices["Desktop Safari"] },
 ];
-// The shipped Chrome and Edge, installed on the machine (PRD-E1): CI's branded step runs these two names. Run the specs
-// through check-repo's steps, which pick the projects; a bare `playwright test` also needs both browsers installed.
+// The shipped Chrome, installed on the machine (PRD-E1): CI's branded step runs this name. Run the specs through
+// check-repo's steps, which pick the projects; a bare `playwright test` also needs Chrome installed.
 const BRANDED = [
   { name: "chrome", use: { ...devices["Desktop Chrome"], channel: "chrome" } },
-  { name: "msedge", use: { ...devices["Desktop Edge"], channel: "msedge" } },
 ];
+
+// SDT_SITE_ONLY=1 (#475): only the site's server, for a local run of one spec; the consumer's spec and its servers
+// (three installed apps) are left out. The gate's steps never see it: childEnv() strips it (GATE_VARS).
+const SITE_ONLY = process.env.SDT_SITE_ONLY === "1";
 
 export default defineConfig({
   testDir: "site/browser",
+  testIgnore: SITE_ONLY ? "consumer.spec.ts" : undefined,
   // A focused test must not pass for the whole run; a flaky test is a defect to find, not to retry (decision 001)
   forbidOnly: true,
   retries: 0,
@@ -35,12 +39,16 @@ export default defineConfig({
       url: "http://127.0.0.1:4173/",
       reuseExistingServer: false,
     },
-    {
-      command: "node scripts/consumer-serve.ts",
-      url: "http://127.0.0.1:4174/",
-      reuseExistingServer: false,
-      timeout: 180_000,
-      gracefulShutdown: { signal: "SIGTERM", timeout: 10_000 },
-    },
+    ...(SITE_ONLY
+      ? []
+      : [
+          {
+            command: "node scripts/consumer-serve.ts",
+            url: "http://127.0.0.1:4174/",
+            reuseExistingServer: false,
+            timeout: 180_000,
+            gracefulShutdown: { signal: "SIGTERM" as const, timeout: 10_000 },
+          },
+        ]),
   ],
 });

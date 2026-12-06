@@ -66,6 +66,7 @@ function assertFinding(r: Result, at: string): void {
   );
 }
 
+// @spec("REF-04")
 test("REF-04: the real repository passes, and the summary names the count of links checked", () => {
   const r = check(ROOT);
   assertPass(r);

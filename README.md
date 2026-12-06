@@ -13,10 +13,11 @@ approach, Tailwind 4 included. A server that answers DataTables' server-side req
 helper, tested so far against answers written by hand. SvelteDT is an independent project, not affiliated with or
 endorsed by DataTables.
 
-![SvelteDT on the test site: a Search field and a Reset table button above a table of items with the columns Name and
-Region, each with a filter button, and Amount, sorted from the highest amount down; two rows without a region are
-highlighted and amounts of 250 or more are bold; below it a rows-per-page select, the line Showing 1 to 10 of 25 rows,
-and page buttons](docs/images/table.png)
+![SvelteDT on the test site: on the line above the table a rows-per-page select at its start, and a Search field, a
+Reset table button and a Columns button at its end; a table of items with the columns Name and Region, each with a
+filter button, and Amount, sorted from the highest amount down, each column's label after a drag grip; two rows
+without a region are highlighted and amounts of 250 or more are bold; below the table the line Showing 1 to 10 of 25
+rows and page buttons](docs/images/table.png)
 
 ## Features
 
@@ -24,7 +25,7 @@ and page buttons](docs/images/table.png)
   application holds, through the local data source, whose query function also runs in plain Node.
 - Sort by column header, by mouse or keyboard, with Shift to add a column.
 - A global search and per-column text and categorical filters, with clearable badges and "Reset table".
-- A pager with a page-size select and an information line.
+- A pager with an information line, and a page-size select inside it or on its own above the table.
 - Loading, failed, stopped and busy states, with "Cancel" and "Try again" for a slow load.
 - Accessible: a captioned table in a labelled region, keyboard operation proved in Chromium, Firefox and WebKit, and
   no serious or critical axe violation in the states the tests open.
@@ -92,13 +93,13 @@ and import that file in the root layout, `src/routes/+layout.svelte`:
 {@render children()}
 ```
 
-A first table, `src/routes/+page.svelte`, with a sortable column and a pager:
+A first table, `src/routes/+page.svelte`, with a sortable column, a rows-per-page select above it and a pager:
 
 <!-- quick start: consumer/src/routes/+page.svelte -->
 
 ```svelte
 <script lang="ts">
-  import { DataTable, Pagination } from "@coding_doc/sveltedt";
+  import { DataTable, PageSize, Pagination } from "@coding_doc/sveltedt";
   import type {
     DataTableColumn,
     DataTableSortEntry,
@@ -152,15 +153,18 @@ A first table, `src/routes/+page.svelte`, with a sortable column and a pager:
   regionLabel="Orders"
   {sort}
   {onsort}
-/>
+>
+  <!-- The rows-per-page select, at the start of the line above the table -->
+  {#snippet actions()}
+    <PageSize {limit} sizes={[10, 25]} {onsize} />
+  {/snippet}
+</DataTable>
 <Pagination
   {offset}
   {limit}
   total={sorted.length}
-  sizes={[10, 25]}
   label="Orders pages"
   {onpage}
-  {onsize}
 />
 ```
 

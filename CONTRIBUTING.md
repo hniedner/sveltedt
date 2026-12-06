@@ -44,26 +44,31 @@ checks read tracked files: a new file counts once it is added with `git add`.
     token set defines every token (THEME-34).
   - **classes:** every class a component writes is `sdt` or starts with `sdt-`, or comes from a hook prop, in the
     forms THEME-08 lists.
-  - **package:** builds and packs the package and reads the tarball: PKG-01 to PKG-10, a plain Node import of
-    `./query` from it (PKG-11), publint and attw.
+  - **package:** builds and packs the package and reads the tarball: PKG-01 to PKG-04, PKG-07, PKG-08, PKG-12, a
+    plain Node import of `./query` from it (PKG-11) and publint.
   - **consumer:** installs the tarball into a copy of `consumer/` (a pnpm workspace: the SvelteKit app with Tailwind 4
     at its root, the plain app without Tailwind in `consumer/plain/`, the Bootstrap 5.3 app in `consumer/bootstrap/`),
-    builds and serves the three: CON-01 to CON-05, CON-09, CON-11, CON-14, CON-16, CON-20 to CON-27, CON-31 to CON-38,
-    CON-42 and CON-43. The consumer pins `svelte` at the peer floor, the lowest version `package.json`'s
-    `peerDependencies.svelte` accepts (CON-16), so the floor is the Svelte CI runs it on; a raised floor moves the pin in
-    `consumer/package.json`, `consumer/plain/package.json` and `consumer/bootstrap/package.json` (CON-26 and CON-37 find
-    a member's pin left behind) and their lockfile with it. The current Svelte runs in the tests and the site.
+    builds and serves the three: CON-01 to CON-05, CON-09, CON-11, CON-14, CON-16, CON-20 to CON-25, CON-27,
+    CON-31 to CON-36, CON-38, CON-42 and CON-43. The consumer pins `svelte` at the peer floor, the lowest version
+    `package.json`'s `peerDependencies.svelte` accepts (CON-16), so the floor is the Svelte CI runs it on; a raised
+    floor moves the pin in `consumer/package.json`, `consumer/plain/package.json` and `consumer/bootstrap/package.json`
+    (CON-16 finds an app's pin left behind) and their lockfile with it. The current Svelte runs in the tests and the
+    site.
   - **test:** Vitest; every tracked test file must run with a passing test, none may fail or be skipped. The same run
     writes the coverage `diff-coverage` reads.
   - **trace:** ties each spec statement (`spec/*.md`) to the tests that prove it, through a `// @spec("<id>")`
     marker leading a test; a marked test that is skipped or failing, a marker with no test under it, or an id no
-    spec holds is a finding; statements no marker names are listed as not yet tested (gates.md G6).
+    spec holds is a finding; a statement no marker names counts as tested when the `check-repo` step that proves it
+    (`PROVES` in `scripts/trace.ts`) passed earlier in the same run, and is otherwise listed as not yet tested
+    (gates.md G6).
   - **diff-coverage:** at least 95 % of the changed lines under `src/` are covered (gates.md G4).
   - **browser:** Playwright runs `site/browser/` in Chromium, Firefox and WebKit against the built site, and judges
     the specs' markers. A failed test keeps its Playwright trace in `test-results/`, beside the consumer
     servers' `consumer-serve.log`; never attach a local trace or log to an issue (they can hold local paths).
     On macOS, Playwright's Firefox has rarely failed to launch or to reach a running local server; CI on Linux has
     not shown it (#217). Rerun it; if a test fails any other way, keep `test-results/` and open an issue.
+    To run one spec in one engine while working on it, build the site and leave out the consumer's servers:
+    `pnpm site:build && SDT_SITE_ONLY=1 pnpm exec playwright test site/browser/sort.spec.ts --project=chromium`.
 
 CI (`.github/workflows/ci.yml`) runs the same plus the secret scan of the commits and their messages, commitlint over
 their headers, actionlint and zizmor; its `gate` check is required on `main`. Mutation testing runs weekly

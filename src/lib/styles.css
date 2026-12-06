@@ -1,7 +1,38 @@
 /* SvelteDT's stylesheet: one file, no layer, no import (THEME-04). Every selector has one class at most (THEME-12), so
-   an application's own rule of a class and an element wins in any load order (THEME-11); the one exception is the row
-   rule, which has the specificity of one element (see it) and so wins over a framework's element rule only by coming
-   after it, the order PRD-D9 advises. Each rule names the real-browser statement whose test proves it (THEME-13). */
+   an application's own rule of a class and an element wins in any load order (THEME-11). The rows' box rule and the
+   body's surface, stripe and cell-surface rules have the specificity of one element (see them): an application's
+   class wins over them in any order, and they win over a framework's element rule only by coming after it, the
+   order PRD-D9 advises. Each rule names the real-browser statement whose test proves it (THEME-13). */
+
+/* The root lays out its children in lines (PRD-T17): every child takes a line of its own, but the search field, the
+   table's buttons and the inline-level elements of the application's snippets share the line above the region, at its
+   end, in document order, and wrap where the width runs out. A selector cannot ask whether an element is inline-level,
+   so they are named; an application that wants its own line wraps its snippet in a div. PageSize's label, placed
+   first, starts the line instead (PRD-B9) */
+/* @spec("THEME-60") */
+.sdt {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: flex-end;
+  column-gap: 1em;
+}
+
+/* @spec("THEME-60") */
+.sdt > * {
+  flex: 1 1 100%;
+}
+
+/* @spec("THEME-60") */
+.sdt > :where(.sdt-search, .sdt-button, a, button, input, label, select, span) {
+  flex: 0 1 auto;
+}
+
+/* PageSize's label takes the line's free space after it, so it sits at the line's start and the rest at its end */
+/* @spec("THEME-60") */
+:where(.sdt) > .sdt-size {
+  margin-inline-end: auto;
+}
 
 /* No border of its own, also under a reset that gives every element a solid zero border, as Tailwind's Preflight does
    (CON-12 of spec/package.md) */
@@ -24,6 +55,12 @@
   border: 0 none;
   border-collapse: collapse;
   caption-side: top;
+}
+
+/* The table fills its region; a wider one still scrolls it (PRD-T17) */
+/* @spec("THEME-59") */
+.sdt-table {
+  width: 100%;
 }
 
 /* The caption and the live count stay in the accessibility tree and take no room (A11Y-13); so do the stopped
@@ -57,10 +94,17 @@
   border: 0 none;
 }
 
+/* DataTables' paddings (PRD-T17); a header cell is bold, also under a reset that gives th its parent's font */
 /* @spec("THEME-10") */
-.sdt-th,
+.sdt-th {
+  padding: 0.625rem;
+  font-weight: bold;
+  text-align: start;
+}
+
+/* @spec("THEME-10") */
 .sdt-cell {
-  padding: 0.5rem 0.75rem;
+  padding: 0.5rem 0.625rem;
   text-align: start;
 }
 
@@ -75,15 +119,70 @@
   text-align: end;
 }
 
-/* The default row divider (docs/departures.md): on the cells of every data row but the last */
+/* The default row divider (docs/departures.md): on the cells of every data row but the last, lighter than the rule
+   below the header and below the last row, the empty message's included (PRD-T17) */
 /* @spec("THEME-10") */
 :where(.sdt-row:not(:last-child)) > .sdt-cell {
-  border-block-end: 1px solid var(--sdt-border, GrayText);
+  border-block-end: 1px solid
+    var(--sdt-border, color-mix(in srgb, CanvasText 15%, Canvas));
+}
+
+/* The body rows' surface and its text colour, set together on the row, never on the table, so dark text never lands
+   on a dark page (WCAG F24); a message row has it too. The cell takes its row's surface, so it is opaque, and a
+   row class's background reaches the cells. Each rule here and the stripe's is one element, so the application's
+   row or cell class wins in any load order (THEME-11) */
+/* @spec("THEME-62") */
+:where(.sdt-table > tbody) > tr {
+  background-color: var(--sdt-surface, Canvas);
+  color: var(--sdt-text, CanvasText);
+}
+
+/* @spec("THEME-62") */
+:where(.sdt-table > tbody > tr) > td {
+  background-color: inherit;
+}
+
+/* Counted over the rows of the page: the body holds data rows or one message row, never both (PRD-T6) */
+/* @spec("THEME-62") */
+:where(.sdt-striped > tbody) > tr:where(.sdt-row:nth-child(odd)) {
+  background-color: var(
+    --sdt-stripe,
+    color-mix(in srgb, CanvasText 4%, Canvas)
+  );
+}
+
+/* After the stripe, which it ties with, so it wins on a striped row (THEME-64); only where the pointer can hover, as
+   a tap would leave it on the tapped row */
+@media (hover: hover) {
+  /* @spec("THEME-63") */
+  :where(.sdt-hover > tbody) > tr:where(.sdt-row:hover) {
+    background-color: var(
+      --sdt-hover,
+      color-mix(in srgb, CanvasText 8%, Canvas)
+    );
+  }
+}
+
+/* The edges between columns (THEME-36); those between rows are the divider and the header's rule. After the cell
+   reset, which it ties with; the rows are the table's own children, as the reset reaches them */
+/* @spec("THEME-36") */
+:where(.sdt-cell-borders > :where(thead, tbody) > tr)
+  > :where(.sdt-th, .sdt-cell):not(:last-child) {
+  border-inline-end: 1px solid
+    var(--sdt-border, color-mix(in srgb, CanvasText 15%, Canvas));
+}
+
+/* @spec("THEME-59") */
+.sdt-th,
+:where(.sdt-table > tbody > tr:last-child) > .sdt-cell {
+  border-block-end: 1px solid
+    var(--sdt-header-border, color-mix(in srgb, CanvasText 30%, Canvas));
 }
 
 /* The status line holds the status region and "Cancel" on one line, with room for the progress indicator at its foot.
    The component gives it this class from the first load or refetch until unmount, so nothing after it moves while
-   they come and go */
+   they come and go. Its minimum holds "Cancel" (its padding and border, and a line height up to 1.625) above the
+   padding at its foot */
 /* @spec("STATE-15") */
 .sdt-status {
   position: relative;
@@ -92,7 +191,7 @@
   align-items: center;
   column-gap: 0.5em;
   box-sizing: border-box;
-  min-block-size: 2.5em;
+  min-block-size: 2.75em;
   padding-block-end: 0.25em;
 }
 
@@ -134,17 +233,44 @@
 .sdt-field {
   box-sizing: border-box;
   margin: 0;
-  padding: 0.25rem 0.5rem;
+  padding: 0.375em 0.625em;
   font: inherit;
   color: inherit;
   background: transparent;
-  border: 1px solid var(--sdt-control-border, CanvasText);
+  border: 1px solid
+    var(--sdt-control-border, color-mix(in srgb, CanvasText 55%, Canvas));
   border-radius: 0.25rem;
 }
 
 /* @spec("THEME-51") */
 .sdt-button {
   appearance: none;
+}
+
+/* The items of the line above the region keep 0.375em above and below, so its lines stand 0.75em apart and the region
+   0.375em below it; the margins are even, so the centres meet also for an item whose font differs (an engine's own
+   for an application's button). After the controls' rule, which they tie with */
+/* @spec("THEME-60") */
+.sdt > :where(.sdt-search, .sdt-button, a, button, input, label, select, span) {
+  margin-block: 0.375em;
+}
+
+/* "Try again" follows the region: the space goes above it */
+/* @spec("THEME-60") */
+.sdt > :where(.sdt-region ~ .sdt-button) {
+  margin-block: 0.75em 0;
+}
+
+/* The table's own buttons, on the line above the region and "Try again", have a light surface (PRD-T17); its text
+   comes with it, so a page that themes its own colours without a colour scheme never puts its text on the system
+   surface */
+/* @spec("THEME-51") */
+:where(.sdt) > .sdt-button {
+  background-color: var(
+    --sdt-button-background,
+    color-mix(in srgb, CanvasText 5%, Canvas)
+  );
+  color: var(--sdt-button-text, CanvasText);
 }
 
 /* A field keeps the engine's own look (the select its arrow), also under a framework that sets another on a search
@@ -170,6 +296,74 @@
   border: 0 none;
 }
 
+/* The sort mark: DataTables' two stacked triangles (PRD-T17), drawn by the borders of its ::before (up) and ::after
+   (down), which forced colours keep. Muted in the controls' border colour, which keeps 3:1 against the header (section
+   4.3); the rank, the mark's text, between them */
+/* @spec("SORT-29") */
+.sdt-order {
+  display: inline-flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 2px;
+  vertical-align: middle;
+}
+
+/* The rank, smaller than the label; on an element of its own, so the mark keeps the cell's font size and THEME-58's gap
+   */
+/* @spec("SORT-29") */
+.sdt-rank {
+  font-size: 0.75em;
+  line-height: 1;
+}
+
+/* Each triangle is a border box of 8 by 5 px clipped to a triangle: forced colours paint a transparent border opaque,
+   so the usual border triangle, whose side borders are transparent, would show there as a block; a clip path stays */
+/* @spec("SORT-29") */
+.sdt-order::before,
+.sdt-order::after {
+  content: "";
+  inline-size: 8px;
+  color: var(--sdt-control-border, color-mix(in srgb, CanvasText 55%, Canvas));
+}
+
+/* @spec("SORT-29") */
+.sdt-order::before {
+  border-block-end: 5px solid;
+  clip-path: polygon(50% 0, 100% 100%, 0 100%);
+}
+
+/* @spec("SORT-29") */
+.sdt-order::after {
+  border-block-start: 5px solid;
+  clip-path: polygon(0 0, 100% 0, 50% 100%);
+}
+
+/* The column's direction: its triangle full, in the header's colour. After the rule above, which it ties with */
+/* @spec("SORT-29") */
+.sdt-order:where([data-sdt-direction="asc"])::before,
+.sdt-order:where([data-sdt-direction="desc"])::after {
+  color: inherit;
+}
+
+/* In an order of more than one column the other triangle gives its place to the rank: below the up one, above the
+   down one */
+/* @spec("SORT-29") */
+.sdt-order:where([data-sdt-ranked][data-sdt-direction="asc"])::after,
+.sdt-order:where([data-sdt-ranked][data-sdt-direction="desc"])::before {
+  display: none;
+}
+
+/* Forced colours paint a muted and a full triangle alike, so the muted one is hidden and the direction's shows alone
+   (A11Y-11) */
+@media (forced-colors: active) {
+  /* @spec("SORT-29") */
+  .sdt-order:where([data-sdt-direction="asc"])::after,
+  .sdt-order:where([data-sdt-direction="desc"])::before {
+    visibility: hidden;
+  }
+}
+
 /* A column's grip: a pointer target of 24 by 24 px (WCAG 2.5.8). Its mark, two columns of dots, is drawn by borders,
    which forced colours keep where they drop a background image */
 /* @spec("COL-13") */
@@ -188,12 +382,62 @@
   touch-action: none;
 }
 
+/* The grip's mark is muted until the grip is in use (PRD-T17): it is the grip's border, so it takes the controls'
+   border colour, which keeps 3:1 against the page; full, its header cell's colour, while the pointer is over the cell
+   and while it holds a drag. Not by focus: the grip is no Tab stop, and the focus a press gives it (COL-16) stays after
+   the release. The two rules after it tie with it, so they win by order */
+/* @spec("COL-13") */
+.sdt-grip {
+  color: var(--sdt-control-border, color-mix(in srgb, CanvasText 55%, Canvas));
+}
+
+@media (hover: hover) {
+  /* @spec("COL-13") */
+  :where(.sdt-th:hover) > .sdt-grip {
+    color: inherit;
+  }
+}
+
+/* @spec("COL-13") */
+.sdt-grip:where(.sdt-grip-held) {
+  color: inherit;
+}
+
 /* The parts of a header cell (grip, label or sort button, sort mark, filter button) stand apart by a margin, which keeps
    them in the cell's inline flow, so its height, wrapping and align stay as they were. The filter dialog, a sibling of
-   its button with a margin of its own, is no part */
+   its button with a margin of its own, is no part; nor is the separator, whose start margin would only push it onto a
+   line of its own */
 /* @spec("THEME-58") */
-.sdt-th > :where(* + :not(.sdt-dialog)) {
+.sdt-th > :where(* + :not(.sdt-dialog, .sdt-separator)) {
   margin-inline-start: 0.375em;
+}
+
+/* A filter button shows its icon without a border, which appears under the pointer and on focus (PRD-T17), and while
+   its dialog is open (below). The border stays, transparent, so the button keeps its size when it shows. After the
+   controls' rule, which these tie with */
+/* @spec("THEME-51") */
+:where(.sdt-th) > .sdt-button {
+  border-color: transparent;
+}
+
+/* Only where the pointer can hover: a tap would leave the border on the tapped button */
+@media (hover: hover) {
+  /* @spec("THEME-51") */
+  :where(.sdt-th) > .sdt-button:where(:hover) {
+    border-color: var(
+      --sdt-control-border,
+      color-mix(in srgb, CanvasText 55%, Canvas)
+    );
+  }
+}
+
+/* And while its dialog is open, so the open dialog's button stays marked when focus has moved into the dialog */
+/* @spec("THEME-51") */
+:where(.sdt-th) > .sdt-button:where(:focus, [aria-expanded="true"]) {
+  border-color: var(
+    --sdt-control-border,
+    color-mix(in srgb, CanvasText 55%, Canvas)
+  );
 }
 
 /* While the grip holds a drag (COL-39) */
@@ -218,7 +462,8 @@
   content: "";
   position: absolute;
   inset: 0;
-  border: 2px dashed var(--sdt-control-border, CanvasText);
+  border: 2px dashed
+    var(--sdt-control-border, color-mix(in srgb, CanvasText 55%, Canvas));
   pointer-events: none;
 }
 
@@ -228,7 +473,8 @@
   position: absolute;
   inset-block: 0;
   inset-inline-start: 0;
-  border-inline-start: 3px solid var(--sdt-control-border, CanvasText);
+  border-inline-start: 3px solid
+    var(--sdt-control-border, color-mix(in srgb, CanvasText 55%, Canvas));
   pointer-events: none;
 }
 
@@ -238,8 +484,82 @@
   position: absolute;
   inset-block: 0;
   inset-inline-end: 0;
-  border-inline-end: 3px solid var(--sdt-control-border, CanvasText);
+  border-inline-end: 3px solid
+    var(--sdt-control-border, color-mix(in srgb, CanvasText 55%, Canvas));
   pointer-events: none;
+}
+
+/* While the columns are resizable, the widths are the application's (COL-33): the component sets each header cell's
+   width and the table's, their sum, through the CSSOM; the fixed layout keeps them, so no column takes spare space,
+   and every cell's text wraps inside its cell, a long word included, as cut text would be lost data */
+/* @spec("COL-33") */
+.sdt-fixed {
+  table-layout: fixed;
+  overflow-wrap: anywhere;
+}
+
+/* A column's separator (COL-21): a pointer target of 24 by 24 px at the header cell's end edge, over the cell's end
+   padding. It floats there after the cell's last part, so it never covers one: on the last line where that line has
+   room, below it where not. Its line is 14 px shorter, so an end-aligned header ends 14 px off its data (THEME-58) */
+/* @spec("COL-21") */
+.sdt-separator {
+  float: right;
+  box-sizing: border-box;
+  inline-size: 24px;
+  block-size: 24px;
+  margin-inline-end: -0.625rem;
+}
+
+/* A pointer drag resizes the column: the resize cursor of a column's edge, and touch drags taken for the separator,
+   where the browser would scroll the page instead (COL-31) */
+/* @spec("COL-31") */
+.sdt-separator {
+  cursor: col-resize;
+  touch-action: none;
+}
+
+/* The end edge is on the left in a right-to-left table. `float: inline-end` says so (Chrome 118, Firefox 55, Safari 15);
+   below it, inside the floor only Chrome and Edge 114 to 117, a `dir="rtl"` around the table does, which ties with the
+   rule above and wins by order; there a direction set by CSS alone leaves the separator on the right: a stated limit */
+/* @spec("COL-21") */
+:where([dir="rtl"]) .sdt-separator {
+  float: left;
+}
+
+@supports (float: inline-end) {
+  /* @spec("COL-21") */
+  .sdt-separator {
+    float: inline-end;
+  }
+}
+
+/* Its mark, a line along the cell's end edge, is drawn by a border, which forced colours keep. It is muted as the
+   grip's, full in its header cell's colour while the pointer is over the cell and while it has focus. The two rules
+   after it tie with it, so they win by order */
+/* @spec("COL-21") */
+.sdt-separator {
+  color: var(--sdt-control-border, color-mix(in srgb, CanvasText 55%, Canvas));
+}
+
+@media (hover: hover) {
+  /* @spec("COL-21") */
+  :where(.sdt-th:hover) > .sdt-separator {
+    color: inherit;
+  }
+}
+
+/* @spec("COL-21") */
+.sdt-separator:where(:focus) {
+  color: inherit;
+}
+
+/* @spec("COL-21") */
+.sdt-separator::before {
+  content: "";
+  display: block;
+  box-sizing: border-box;
+  block-size: 100%;
+  border-inline-end: 2px solid currentColor;
 }
 
 /* @spec("COL-13") */
@@ -258,15 +578,9 @@
   box-sizing: border-box;
 }
 
-/* The current page, found by its documented ARIA state (PRD-K3); :where() keeps the specificity at one class */
-/* @spec("PAGE-36") */
-.sdt-button:where([aria-current="page"]) {
-  font-weight: bold;
-  border-width: 2px;
-}
-
-/* The filter dialog: a box of its own over the page, which a framework's reset leaves without border or padding. Its
-   colours come as a pair, so a dark background never meets the light scheme's text colour. Centred in the viewport and
+/* The filter dialog and the column chooser: a box of its own over the page, which a framework's reset leaves without
+   border or padding, with a shadow mixed from the system text colour (PRD-T17), which forced colours drop. Its colours
+   come as a pair, so a dark background never meets the light scheme's text colour. Centred in the viewport and
    no larger than it, its content scrolling, as the browser places a popover, also under a reset that zeroes every
    margin: the placement of a browser without anchor positioning (PRD-E1) and the last resort of the rule below */
 /* @spec("THEME-52") */
@@ -276,11 +590,14 @@
   max-block-size: calc(100dvh - 1rem);
   overflow: auto;
   margin: auto;
-  padding: 0.5rem;
+  padding: 0.75em;
   color: var(--sdt-dialog-text, CanvasText);
   background-color: var(--sdt-dialog-background, Canvas);
-  border: 1px solid var(--sdt-control-border, CanvasText);
+  border: 1px solid
+    var(--sdt-control-border, color-mix(in srgb, CanvasText 55%, Canvas));
   border-radius: 0.25rem;
+  box-shadow: 0 4px 16px
+    var(--sdt-dialog-shadow, color-mix(in srgb, CanvasText 18%, transparent));
   /* Inside the header cell: a column's align is its data's, not the dialog's (THEME-26) */
   text-align: start;
 }
@@ -302,6 +619,13 @@
       --sdt-centre;
   }
 
+  /* The column chooser, a child of the root, opens under "Columns" with its end at the button's, as "Columns" ends the
+     line above the region; it takes the fallbacks above. After the rule above, which it ties with */
+  /* @spec("COL-40") */
+  :where(.sdt) > .sdt-dialog {
+    position-area: block-end span-inline-start;
+  }
+
   /* @spec("FILT-69") */
   @position-try --sdt-centre {
     position-area: none;
@@ -319,9 +643,114 @@
   min-block-size: 1.5rem;
 }
 
+/* A dialog's box has no margin and its parent's font, as a framework's reset gives it and the engine's own style does
+   not, so it looks the same whatever the application loaded first */
+/* @spec("THEME-16") */
+.sdt-option :where(input[type="checkbox"]) {
+  margin: 0;
+  font: inherit;
+}
+
+/* The label of the chooser's box that cannot be cleared, the last shown column's (COL-03), greyed as a step button
+   that cannot act (PAGE-36) */
+/* @spec("THEME-16") */
+.sdt-locked {
+  color: var(--sdt-control-disabled, GrayText);
+}
+
+/* A dialog's field fills its width, under its label, so the dialog never scrolls sideways (PRD-T17) */
+/* @spec("THEME-52") */
+:where(.sdt-dialog) .sdt-field {
+  inline-size: 100%;
+}
+
+/* In a chooser entry the box's label takes the free width, so the entry's buttons end at the dialog's end; they are
+   compact (PRD-T17) and still 24 px tall (A11Y-39). After the controls' rule, which the second ties with */
+/* @spec("COL-40") */
+.sdt-option > :where(label) {
+  flex: 1 1 auto;
+}
+
+/* The chooser's label sets its box and text 0.5rem apart, as a filter dialog's option does, so the space between them
+   is the stylesheet's on every host, not a space character in the host's font */
+/* @spec("THEME-16") */
+.sdt-option > :where(label) {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+}
+
+/* @spec("COL-40") */
+:where(.sdt-option) > .sdt-button {
+  min-block-size: 24px;
+  padding: 0.125rem 0.5rem;
+  font-size: 0.875em;
+}
+
+/* While the columns are resizable, a chooser entry's second line holds its width buttons at the dialog's inline end
+   (COL-40) */
+/* @spec("COL-40") */
+.sdt-sizes {
+  justify-content: flex-end;
+}
+
 /* A step button that cannot move, found by its ARIA state as the current page is (PAGE-05) */
 /* @spec("PAGE-36") */
 .sdt-button:where([aria-disabled="true"]) {
   color: var(--sdt-control-disabled, GrayText);
   border-color: var(--sdt-control-disabled, GrayText);
+}
+
+/* The pager's line (PRD-T17): the page-size select and the information at its start, the buttons at its end, set
+   apart by 2 px, of one minimum size, and with no border but the current page's, which is its mark beyond colour, and
+   one under the pointer. After the rule above, so a step button that cannot move loses its border too */
+/* @spec("PAGE-42") */
+.sdt-pager {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.75em 2px;
+  margin-block-start: 0.75em;
+}
+
+/* @spec("PAGE-42") */
+.sdt-pager > :where(label) {
+  margin-inline-end: 0.75em;
+}
+
+/* @spec("PAGE-42") */
+.sdt-pager > :where(span:first-of-type) {
+  margin-inline-end: auto;
+}
+
+/* @spec("PAGE-42") */
+:where(.sdt-pager) > .sdt-button {
+  min-inline-size: 2.5em;
+  text-align: center;
+  border-color: transparent;
+}
+
+/* The current page, found by its documented ARIA state (PRD-K3) */
+/* @spec("PAGE-42") */
+:where(.sdt-pager) > .sdt-button:where([aria-current="page"]) {
+  border-color: var(
+    --sdt-control-border,
+    color-mix(in srgb, CanvasText 55%, Canvas)
+  );
+  background-color: var(
+    --sdt-button-background,
+    color-mix(in srgb, CanvasText 5%, Canvas)
+  );
+  color: var(--sdt-button-text, CanvasText);
+}
+
+/* Only where the pointer can hover: a tap would leave the border on the tapped button */
+@media (hover: hover) {
+  /* @spec("PAGE-42") */
+  :where(.sdt-pager) > .sdt-button:where(:not([aria-disabled="true"]):hover) {
+    border-color: var(
+      --sdt-control-border,
+      color-mix(in srgb, CanvasText 55%, Canvas)
+    );
+  }
 }

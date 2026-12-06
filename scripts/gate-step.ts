@@ -1,4 +1,5 @@
 import { spawnSync } from "node:child_process";
+import { createHash } from "node:crypto";
 import {
   existsSync,
   mkdirSync,
@@ -44,8 +45,29 @@ export const errorCode = (
 ): string | undefined => e?.code;
 
 /**
- * The variables that change a step's context (`inCI()`, `canaries()`, the range). `childEnv()` strips them, so a child
- * started with `env: childEnv()` never sees them; a spawn that passes no `env` inherits them.
+ * The files' contents as one value (#508): sha256 over each path, its length and its bytes, in path order. A file the
+ * working tree no longer holds is left out, as check-repo's own list leaves it out; an edit, a rename or a deletion
+ * changes the value. The node:test report holds it, so `trace` can tell a report of other files.
+ */
+export function fingerprint(root: string, files: Iterable<string>): string {
+  const hash = createHash("sha256");
+  for (const f of [...files].sort()) {
+    let bytes: Buffer;
+    try {
+      bytes = readFileSync(join(root, f));
+    } catch (e) {
+      if (errorCode(e as NodeJS.ErrnoException) === "ENOENT") continue;
+      throw e;
+    }
+    hash.update(`${f}\0${bytes.length}\0`).update(bytes);
+  }
+  return hash.digest("hex");
+}
+
+/**
+ * The variables that change a step's context (`inCI()`, `canaries()`, the range, and the browser step's specs:
+ * SDT_SITE_ONLY in playwright.config.ts). `childEnv()` strips them, so a child started with `env: childEnv()` never
+ * sees them; a spawn that passes no `env` inherits them.
  */
 export const GATE_VARS: readonly string[] = [
   "CANARY_DIR",
@@ -53,6 +75,7 @@ export const GATE_VARS: readonly string[] = [
   "GATE_EVENT",
   "GATE_HEAD",
   "GITHUB_ACTIONS",
+  "SDT_SITE_ONLY",
 ];
 
 /**

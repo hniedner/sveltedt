@@ -1,7 +1,7 @@
 <script lang="ts">
-  // The probe of LOCAL-43 (spec/local.md): rows that arrive later, in the README's pattern. The rows start as an empty
-  // list; until the test's `load` settles the page passes `DataTable` the `status` `'loading'` and shows no pager,
-  // then the source's own status and pager once the rows are there, or `'failed'` when `load` rejects.
+  // The probe of LOCAL-43 (spec/local.md): rows that arrive later, in the pattern of docs/guides/local-rows.md. The rows
+  // start as an empty list; until the test's `load` settles the page passes `DataTable` the `status` `'loading'` and
+  // shows no pager, then the source's own status and pager once the rows are there, or `'failed'` when `load` rejects.
   import { onMount, untrack } from "svelte";
   import DataTable from "../src/lib/DataTable.svelte";
   import Pagination from "../src/lib/Pagination.svelte";
@@ -48,24 +48,13 @@
 </script>
 
 <DataTable
-  rows={source.table.rows}
+  {...source.table}
   {columns}
   {getRowId}
   caption="Rows"
   regionLabel="Rows table"
   status={fetched === "done" ? source.table.status : fetched}
-  busy={source.table.busy}
-  searchDelay={source.table.searchDelay}
-  search={source.table.search}
-  onsearch={source.table.onsearch}
 />
 {#if fetched === "done" && source.pager}
-  <Pagination
-    offset={source.pager.offset}
-    limit={source.pager.limit}
-    total={source.pager.total}
-    unfilteredTotal={source.pager.unfilteredTotal}
-    onpage={source.pager.onpage}
-    label="Rows pages"
-  />
+  <Pagination {...source.pager} label="Rows pages" />
 {/if}

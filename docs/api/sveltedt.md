@@ -8,8 +8,8 @@ whose tokens and classes are in [the styling guide](https://github.com/hniedner/
 ### DataTableColumnState
 
 The application's column state, which it stores as the user's preference. A state that is not an object, whose
-`hidden` is missing or not a list, or whose `order` is given and not a list, shows the invalid-input alert. `widths`
-(an object) is checked when given but not yet applied. Other keys are kept: `oncolumnstate` passes them on unchanged.
+`hidden` is missing or not a list, or whose `order` is given and not a list, or whose `widths` is given and not an
+object, shows the invalid-input alert. Other keys are kept: `oncolumnstate` passes them on unchanged.
 
 #### Properties
 
@@ -28,6 +28,20 @@ preference, not access control: leave a column a user must not see out of `colum
 The display order, a list of column ids; null or absent: the given order. Columns it does not name follow in their
 given order; an id that names no column, and a column named again after its first place, change nothing, so a
 stored order outlives a release that adds or removes a column.
+
+##### widths?
+
+> `readonly` `optional` **widths?**: `Readonly`\<`Record`\<`string`, `number`\>\> \| `null`
+
+The column widths in CSS px, by column id. While it is given (an empty object included) and `oncolumnstate` is
+given, the columns are resizable: each header cell ends with a separator that Left, Right, Home and End and a
+pointer drag resize, the table has a fixed layout and is as wide as its shown columns' widths together, and every
+cell's text wraps inside its cell. A column without an entry, or whose entry is not a finite number, is 150 px
+wide; a width below 50 is drawn at 50, above 1000 at 1000. Entries of hidden columns are kept. Each chooser entry,
+a hidden column's too, then holds "Narrower" and "Wider". Null or absent: the browser's layout, from the content,
+and no separator or width buttons. The widths are set in the browser, as a strict content-security policy refuses
+them in the markup: a server-rendered table that gives widths shows equal columns at the region's width until it
+hydrates.
 
 ***
 
@@ -143,6 +157,22 @@ lists them, and their count.
 > `readonly` **columns**: `string`
 
 The label of the button that opens the column chooser, and the name of the chooser's dialog.
+
+##### columnWidth
+
+> `readonly` **columnWidth**: (`label`) => `string`
+
+The name of a column's separator, which resizes it, called with the column's label.
+
+###### Parameters
+
+###### label
+
+`string`
+
+###### Returns
+
+`string`
 
 ##### empty
 
@@ -266,6 +296,12 @@ The visible words of a chooser entry's button that moves its column one place ea
 > `readonly` **moveLater**: `string`
 
 The visible words of a chooser entry's button that moves its column one place later; its name adds the label.
+
+##### narrower
+
+> `readonly` **narrower**: `string`
+
+The visible words of a chooser entry's button that makes its column one step narrower; its name adds the label.
 
 ##### noOptions
 
@@ -407,6 +443,12 @@ The refusal of a search or filter text longer than `maxLength`, called with `max
 
 `string`
 
+##### wider
+
+> `readonly` **wider**: `string`
+
+The visible words of a chooser entry's button that makes its column one step wider; its name adds the label.
+
 ***
 
 ### DataTableProps
@@ -440,6 +482,14 @@ A newer answer is on its way while the rows shown stay; default false.
 
 The table's caption, which names it.
 
+##### cellBorders?
+
+> `optional` **cellBorders?**: `boolean` \| `null`
+
+A border in `--sdt-border` between the columns of the header and body cells, so that with the row dividers and
+the header's rule each side two cells share has one; default false. Null or undefined is the default; any value
+but a boolean shows the invalid-input alert.
+
 ##### cellClass?
 
 > `optional` **cellClass?**: ((`context`) => `string` \| `null` \| `undefined`) \| `null`
@@ -471,7 +521,12 @@ the invalid-input alert shows.
 
 > `optional` **filters?**: `Readonly`\<`Record`\<`string`, [`DataTableFilterState`](#datatablefilterstate)\>\> \| `null`
 
-The filters the server applied, by column id; null or absent: none.
+The filters the server applied, by column id; null or absent: none. An entry for a column with no filter (a
+categorical one whose options are not loaded yet included), or a selected value that is no option of the column,
+shows the invalid-input alert. So a selection restored from a URL or from storage is checked against the current
+options before it is passed: leave the entry out while the options are empty, and otherwise keep the values that
+are options, plus `''` while `emptyOption` is true, for example
+`restored.filter((v) => v === "" ? filter.emptyOption === true : filter.options.some((o) => o.value === v))`.
 
 ##### getRowId
 
@@ -496,6 +551,13 @@ The row's id: a string or a finite number, unique among the rows; 1 and "1" are 
 > `optional` **heading?**: `Snippet`\<\[\]\>
 
 Rendered first, above the search field and the toolbar: the application's heading for the table.
+
+##### hover?
+
+> `optional` **hover?**: `boolean` \| `null`
+
+The data row under the pointer shows the hover surface (`--sdt-hover`), where the device can hover; default
+true. Null or undefined is the default; any value but a boolean shows the invalid-input alert.
 
 ##### maxLength?
 
@@ -567,7 +629,18 @@ touch, released over another column's header cell or one of its cells, gives the
 that column's place; a release anywhere else, Escape during the drag or a cancelled pointer calls nothing. That
 Escape goes no further than the grip: a `keydown` listener on the document or around the table does not see it,
 unless it listens in the capture phase. The grip is no Tab stop and hidden from assistive technology: the chooser's
-buttons are the keyboard and screen-reader way.
+buttons are the keyboard and screen-reader way. While `columnState.widths` is given, Left, Right, Home and End on a
+column's separator give `columnState` with that column's next width, within 50 and 1000, in `widths` (Left widens
+in a right-to-left table), and nothing when the width would not change; the other keys and entries are passed on
+as given. With Alt, Ctrl or Meta held, a key is left to the browser. A press on a chooser entry's "Narrower" or
+"Wider" gives the same with that column's width one step of 10 narrower or wider, and nothing at the bound. A drag
+of a separator, by mouse, pen or touch, gives the same once, on the release, with the width there in whole px,
+wherever the pointer is; nothing when the width is the one the drag started at, after Escape during the drag (which
+goes no further than the separator, as for the grip) or after a cancelled pointer. During the drag the column is
+drawn at the dragged width, and after it at the width `columnState` gives; a key on a separator gives nothing
+during a pointer drag. A `columnState` that hides the dragged column ends a drag of its grip or separator with no
+call, and one that changes `order` may end it the same way (when that column's header cell moves); hiding another
+column ends no drag.
 
 ###### Parameters
 
@@ -709,6 +782,13 @@ The order the server applied, the lead first; null or absent: no order.
 
 Where the rows stand; default `'ready'`.
 
+##### striped?
+
+> `optional` **striped?**: `boolean` \| `null`
+
+Every other data row, from the first, shows the stripe surface (`--sdt-stripe`); default true. Null or undefined
+is the default; any value but a boolean shows the invalid-input alert.
+
 ***
 
 ### DataTableQuery
@@ -755,8 +835,9 @@ The order, the lead first; default none.
 The props of `DataTable` that carry the rows and the applied query (order, filters, search) and take its changes,
 for a helper that holds the query. It leaves out the loading state (`status`, `busy`, `oncancel`, `onretry`) and
 `searchDelay`, which a helper adds as fits its source (the connection helper's `table` adds the first four, the local
-data source's `status`, `busy` and `searchDelay`). Pass each to the table's prop of the same name, beside the
-application's own (columns, caption and the rest).
+data source's `status`, `busy` and `searchDelay`). Spread the set onto the table (`{...source.table}`), or pass each
+to the table's prop of the same name, beside the application's own (columns, caption and the rest). Write the spread
+first: a prop after it overrides the set's value, and the spread overrides a prop before it.
 
 #### Extends
 
@@ -978,6 +1059,100 @@ The id of the sorted column.
 > `readonly` **label**: `string`
 
 The column's label, as given.
+
+***
+
+### PageSizeMessages
+
+Every fixed word of `PageSize`. The keys are the pager's, so one object passed to both components shows the same
+label and options in both. `invalidInput` has its own default here, which names the select, not the page
+navigation; an `invalidInput` given replaces it, so one object passed to both shows the same alert text in both, as
+with [DataTableMessages](#datatablemessages): pass each its own text to tell them apart.
+
+#### Extends
+
+- `Pick`\<[`PaginationMessages`](#paginationmessages), `"sizeLabel"` \| `"sizeOption"`\>
+
+#### Properties
+
+##### invalidInput
+
+> `readonly` **invalidInput**: `string`
+
+The one text of the alert for invalid input (props the select cannot show).
+
+##### sizeLabel
+
+> `readonly` **sizeLabel**: `string`
+
+The label of the page-size select.
+
+###### Inherited from
+
+[`PaginationMessages`](#paginationmessages).[`sizeLabel`](#sizelabel-1)
+
+##### sizeOption
+
+> `readonly` **sizeOption**: (`size`) => `string`
+
+The text of a page-size option, called with the size.
+
+###### Parameters
+
+###### size
+
+`number`
+
+###### Returns
+
+`string`
+
+###### Inherited from
+
+[`PaginationMessages`](#paginationmessages).[`sizeOption`](#sizeoption-1)
+
+***
+
+### PageSizeProps
+
+The props of `PageSize`, the pager's page-size select on its own.
+
+#### Properties
+
+##### limit
+
+> **limit**: `number`
+
+The page size; one of `sizes`, or the alert shows.
+
+##### messages?
+
+> `optional` **messages?**: `Partial`\<[`PageSizeMessages`](#pagesizemessages)\>
+
+Replaces any of the English defaults; an entry that is undefined, null, not of its default's type or a blank text
+keeps the default.
+
+##### onsize
+
+> **onsize**: (`size`) => `void`
+
+Called with the size chosen.
+
+###### Parameters
+
+###### size
+
+`number`
+
+###### Returns
+
+`void`
+
+##### sizes
+
+> **sizes**: readonly `number`[]
+
+The page sizes offered; empty: no select (an invalid `limit` still shows the alert).
 
 ***
 
@@ -1309,7 +1484,8 @@ A categorical filter: a list of options to select.
 
 > `readonly` **options**: readonly [`DataTableFilterOption`](#datatablefilteroption)[]
 
-The options offered, in this order.
+The options offered, in this order. An empty list is no filter yet, as `filter: null`: the column shows no
+filter button, so a page can load its options from the server and start with none.
 
 ***
 
@@ -1366,6 +1542,15 @@ user before an answer (`stopped`).
 
 ***
 
+### PageSize
+
+> **PageSize** = `ReturnType`\<*typeof* [`PageSize`](#pagesize-1)\>
+
+The pager's page-size select on its own, for the start of the line above the table. Its props are
+[PageSizeProps](#pagesizeprops).
+
+***
+
 ### Pagination
 
 > **Pagination** = `ReturnType`\<*typeof* [`Pagination`](#pagination-1)\>
@@ -1379,7 +1564,8 @@ The pager. Its props are [PaginationProps](#paginationprops).
 > **PaginationQueryProps** = `Readonly`\<`Required`\<`Pick`\<[`PaginationProps`](#paginationprops), `"offset"` \| `"limit"` \| `"total"` \| `"unfilteredTotal"` \| `"onpage"` \| `"onsize"`\>\>\>
 
 The props of `Pagination` that carry the page and the counts and take the page and size changes, for a helper that
-holds the query. Pass each to the pager's prop of the same name, beside the application's own (`label`, `sizes`).
+holds the query. Spread the set onto the pager (`{...source.pager}`), or pass each to the pager's prop of the same
+name, beside the application's own (`label`, `sizes`). Write the spread first, as for [DataTableQueryProps](#datatablequeryprops).
 
 ***
 
@@ -1396,6 +1582,15 @@ A sort direction: ascending or descending.
 > `const` **DataTable**: `$$IsomorphicComponent`
 
 The data table. Its props are [DataTableProps](#datatableprops).
+
+***
+
+### PageSize
+
+> `const` **PageSize**: `Component`
+
+The pager's page-size select on its own, for the start of the line above the table. Its props are
+[PageSizeProps](#pagesizeprops).
 
 ***
 

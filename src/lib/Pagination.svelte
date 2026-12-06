@@ -7,8 +7,9 @@ The pager. Its props are {@link PaginationProps}.
 <script lang="ts">
   import { faultLine } from "./faults.js";
   import { defaultPagerMessages, mergeMessages } from "./messages.js";
+  import PageSize from "./PageSize.svelte";
   import { pageNumbers, pagerState, validatePager } from "./pager.js";
-  import type { PaginationProps } from "./types.js";
+  import type { PageSizeProps, PaginationProps } from "./types.js";
 
   const props: PaginationProps = $props();
   const words = $derived(mergeMessages(defaultPagerMessages, props.messages));
@@ -40,29 +41,21 @@ The pager. Its props are {@link PaginationProps}.
     (event.currentTarget as HTMLElement).focus({ preventScroll: true });
     if (can) props.onpage(offset);
   }
-
-  // The select shows `limit` again until the consumer passes a new one (PAGE-22)
-  function choose(event: Event & { currentTarget: HTMLSelectElement }): void {
-    const size = Number(event.currentTarget.value);
-    event.currentTarget.value = String(props.limit);
-    props.onsize?.(size);
-  }
 </script>
 
 {#if fault !== null}
   <div role="alert">{words.invalidInput}</div>
 {:else}
   <nav class="sdt-pager" aria-label={props.label}>
-    {#if sizes.length > 0}
-      <label>
-        {words.sizeLabel}
-        <select class="sdt-field" value={props.limit} onchange={choose}>
-          {#each sizes as size (size)}
-            <option value={size}>{words.sizeOption(size)}</option>
-          {/each}
-        </select>
-      </label>
-    {/if}
+    <!-- The select is PageSize's (PRD-B9), which renders nothing for no sizes; validatePager has checked its props,
+         so it shows no alert of its own. `onsize` is given whenever sizes is not empty (sizeHandlerMissing); were it
+         ever not, PageSize's own check would show its alert, not a select that does nothing -->
+    <PageSize
+      limit={props.limit}
+      {sizes}
+      onsize={props.onsize as PageSizeProps["onsize"]}
+      messages={words}
+    />
     <span>{info}</span>
     <button
       class="sdt-button"

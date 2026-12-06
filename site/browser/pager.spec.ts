@@ -168,6 +168,22 @@ test("PAGE-23: the page-size select keeps focus once the consumer passes the new
   await expect(select).toHaveValue("50");
 });
 
+// @spec("PAGE-22")
+test("PAGE-22: PageSize alone shows the old size again after a choice, until the consumer passes the new one", async ({
+  page,
+}) => {
+  await page.goto("/pager.html?part=size");
+  await set(page, { limit: 10, sizes: [10, 25, 50] });
+  const select = page.getByRole("combobox", { name: "rows per page" });
+  await select.selectOption("50");
+  await expect.poll(() => sizes(page)).toEqual([50]);
+  await settled(page);
+  await expect(select).toHaveValue("10");
+  await expect(page.getByRole("navigation")).toHaveCount(0);
+  await set(page, { limit: 50 });
+  await expect(select).toHaveValue("50");
+});
+
 // @spec("PAGE-24")
 test.describe("PAGE-24, the page-size select's name is visible text", () => {
   for (const word of ["rows per page", "Zeilen"])

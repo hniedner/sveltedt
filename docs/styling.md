@@ -61,21 +61,34 @@ Inside that layer the stylesheet loses to Tailwind's utilities and to any unlaye
 
 Set a token on any ancestor of the table and the pager (or on `:root`) to change what it paints.
 
-| Token                     | Paints                                                                                                           | Fallback     |
-| ------------------------- | ---------------------------------------------------------------------------------------------------------------- | ------------ |
-| `--sdt-border`            | the divider between two data rows                                                                                | `GrayText`   |
-| `--sdt-progress`          | the progress indicator's bar                                                                                     | `CanvasText` |
-| `--sdt-control-border`    | the border of the buttons and fields of the table and the pager (not the sort buttons), and of the filter dialog | `CanvasText` |
-| `--sdt-control-disabled`  | the text and border of the pager's step buttons that cannot move                                                 | `GrayText`   |
-| `--sdt-dialog-background` | the filter dialog's background                                                                                   | `Canvas`     |
-| `--sdt-dialog-text`       | the filter dialog's text                                                                                         | `CanvasText` |
+| Token                     | Paints                                                                                                                                                                                                                                                                                                                                                                                                      | Fallback                                          |
+| ------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------- |
+| `--sdt-surface`           | the body rows' surface, a message row's included                                                                                                                                                                                                                                                                                                                                                            | `Canvas`                                          |
+| `--sdt-text`              | the body rows' text, set with `--sdt-surface`                                                                                                                                                                                                                                                                                                                                                               | `CanvasText`                                      |
+| `--sdt-stripe`            | the surface of every other data row, from the first, with `striped`                                                                                                                                                                                                                                                                                                                                         | `color-mix(in srgb, CanvasText 4%, Canvas)`       |
+| `--sdt-hover`             | the surface of the data row under the pointer, with `hover`                                                                                                                                                                                                                                                                                                                                                 | `color-mix(in srgb, CanvasText 8%, Canvas)`       |
+| `--sdt-border`            | the divider between two data rows, and the cell borders                                                                                                                                                                                                                                                                                                                                                     | `color-mix(in srgb, CanvasText 15%, Canvas)`      |
+| `--sdt-header-border`     | the rule below the header cells and below the last body row                                                                                                                                                                                                                                                                                                                                                 | `color-mix(in srgb, CanvasText 30%, Canvas)`      |
+| `--sdt-progress`          | the progress indicator's bar                                                                                                                                                                                                                                                                                                                                                                                | `CanvasText`                                      |
+| `--sdt-control-border`    | the border of the buttons and fields of the table and the pager (not the sort buttons; of the filter buttons only under the pointer, on focus and while their dialog is open; of the pager's buttons only the current page's and the one under the pointer), of the filter dialogs and the column chooser, a column's drag marks, a grip or separator mark, until in use, and a sort mark's muted triangles | `color-mix(in srgb, CanvasText 55%, Canvas)`      |
+| `--sdt-control-disabled`  | the text of the pager's step buttons that cannot move, and the text and border of the column chooser's move buttons that cannot move and of its width buttons at a bound, and the label of its box that cannot be cleared (the last shown column's)                                                                                                                                                         | `GrayText`                                        |
+| `--sdt-button-background` | the surface of the table's buttons in its root (the line above the region, and "Try again") and of the pager's current page                                                                                                                                                                                                                                                                                 | `color-mix(in srgb, CanvasText 5%, Canvas)`       |
+| `--sdt-button-text`       | the text of the table's buttons in its root and of the pager's current page, set with `--sdt-button-background`                                                                                                                                                                                                                                                                                             | `CanvasText`                                      |
+| `--sdt-dialog-background` | the filter dialogs' and the column chooser's background                                                                                                                                                                                                                                                                                                                                                     | `Canvas`                                          |
+| `--sdt-dialog-text`       | the filter dialogs' and the column chooser's text                                                                                                                                                                                                                                                                                                                                                           | `CanvasText`                                      |
+| `--sdt-dialog-shadow`     | the colour of the shadow below the filter dialogs and the column chooser                                                                                                                                                                                                                                                                                                                                    | `color-mix(in srgb, CanvasText 18%, transparent)` |
 
-Each fallback is a CSS system colour, which takes the page's `color-scheme` (set `color-scheme: light dark` to follow
-the user's light or dark preference) and the user's forced-colours palette, so the table is readable with no token
-set. The progress bar's default is the system text colour (`CanvasText`).
+Each fallback is a CSS system colour or a mix of two, which takes the page's `color-scheme` (set
+`color-scheme: light dark` to follow the user's light or dark preference) and the user's forced-colours palette, so the
+table is readable with no token set. The progress bar's default is the system text colour (`CanvasText`).
 
-Set the two dialog tokens together: a dark background with the fallback text colour, which is dark under a light
-`color-scheme`, is unreadable.
+Set the two dialog tokens together, the two button tokens, and `--sdt-text` with the three row surfaces: a dark
+background with the fallback text colour, which is dark under a light `color-scheme`, is unreadable. A bare name is
+the body rows'; a part's token starts with the part's name (`--sdt-dialog-text`).
+
+The body rows paint their own surface. On a page that is dark by its own colours, without `color-scheme: dark`, the
+fallbacks are light, so the body shows as a light block with dark text: set `color-scheme: dark` on the page, or the
+row tokens.
 
 The region's focus indicator is the browser's own focus ring: it has no token, and an application rule that removes
 outlines removes it.
@@ -87,13 +100,34 @@ A colour you set on a token should keep at least this contrast ratio against its
 
 | Foreground role                                                                               | Foreground token       | Background role                | Background token          | Ratio |
 | --------------------------------------------------------------------------------------------- | ---------------------- | ------------------------------ | ------------------------- | ----- |
-| the progress indicator                                                                        | `--sdt-progress`       | the surface                    | none                      | 3     |
-| the border of a button or a field (not the sort buttons), "Cancel" and "Try again" among them | `--sdt-control-border` | the surface                    | none                      | 3     |
+| body text                                                                                     | `--sdt-text`           | the surface                    | `--sdt-surface`           | 4.5   |
+| body text                                                                                     | `--sdt-text`           | the stripe                     | `--sdt-stripe`            | 4.5   |
+| body text                                                                                     | `--sdt-text`           | the hover surface              | `--sdt-hover`             | 4.5   |
+| the progress indicator                                                                        | `--sdt-progress`       | the page                       | none                      | 3     |
+| the border of a button or a field (not the sort buttons), "Cancel" and "Try again" among them | `--sdt-control-border` | the page                       | none                      | 3     |
+| a button's text, on the line above the region, "Try again" or the current page                | `--sdt-button-text`    | a button's surface             | `--sdt-button-background` | 4.5   |
+| the border of such a button                                                                   | `--sdt-control-border` | a button's surface             | `--sdt-button-background` | 3     |
 | the filter dialog's text                                                                      | `--sdt-dialog-text`    | the filter dialog's background | `--sdt-dialog-background` | 4.5   |
 | the filter dialog's border                                                                    | `--sdt-control-border` | the filter dialog's background | `--sdt-dialog-background` | 3     |
 
-The table paints no background of its own: the surface is your page's background (`Canvas` unless you set one), so
-check each pair against it.
+The table paints its body rows and its buttons. Everything else, the progress indicator and the controls outside the
+table among it, stands on the page: your page's background (`Canvas` unless you set one), so check those pairs against
+it.
+
+## Variants
+
+Two props change the body rows' look, each `true` by default, as DataTables' `display` class:
+
+- `striped`: every other data row, from the first, shows `--sdt-stripe`. The count starts on each page; the empty
+  and the stopped message are not counted.
+- `hover`: the data row under the pointer shows `--sdt-hover`, only where the device can hover (not on a touch
+  screen).
+
+Pass `false` to turn one off; `null` or leaving it out keeps the default.
+
+`cellBorders`, `false` by default as in DataTables, draws a border in `--sdt-border` on each side a header or body
+cell shares with another cell: between the columns, beside the dividers between rows and the rule below the header.
+Pass `true` to turn it on. Cell borders are decoration and are not held to a contrast ratio.
 
 ## Example token set
 
@@ -119,9 +153,11 @@ order. Restyle the controls that way:
 | the filter badges, "Clear column filters", "Reset table" and "Try again" | `.sdt > button`                            |
 | the search field and the filter dialogs' text and find fields            | `.sdt input[type="search"]`                |
 | the pager's buttons and its page-size select                             | `.sdt-pager button`, `.sdt-pager select`   |
+| `PageSize`'s select, placed in the table's `actions`                     | `.sdt > label select`                      |
 | the filter dialogs and their option labels                               | `.sdt-th [role="dialog"]`, `.sdt-th label` |
 
-Two of these selectors also reach controls of your own: `.sdt input[type="search"]` reaches a search field at any
+Three of these selectors also reach controls of your own: `.sdt > label select` reaches a select your snippet puts
+in a `label` directly in the table's root, `.sdt input[type="search"]` reaches a search field at any
 depth in the table, a cell snippet's included, and `.sdt > button` reaches a button your `heading`, `actions`,
 `criteria` or `panels` snippet puts directly in the table's root. No selector above reaches a button in a cell snippet,
 and a header holds only the column's `label` text. Give such a control a class of your own and a more specific rule.
@@ -162,6 +198,10 @@ const cellClass = ({ row, column }) =>
   column.id === "total" && row.total < 0 ? "negative" : undefined;
 ```
 
+A background your row class sets reaches the row's cells, and replaces the stripe and the hover surface on that row.
+Make it opaque (a translucent one will show what lies under a sticky cell), and set the text colour with it if it
+needs one. With Tailwind, import the stylesheet in the components layer (see "Import"), so the utility wins.
+
 Return class names your application picks, as above, not values taken from the data: a value such as a status text
 lands as classes and can name any class on the page.
 
@@ -169,13 +209,47 @@ A hook must only read the row and state, never change them, and it runs where th
 One that is not a function, throws or returns anything else (a number, `false`) shows the invalid-input alert and logs
 `classInvalid`.
 
+## Layout
+
+The table's root (`sdt`) is a flex box that wraps. The search field and the table's buttons ("Clear filter" badges,
+"Clear column filters", "Reset table", "Columns") share the line above the table, at its end, in document order, and
+wrap at a narrow width; every other part takes a line of its own. What your `heading`, `actions`, `criteria` and
+`panels` snippets put directly in the root follows the same rule: an `a`, `button`, `input`, `label`, `select` or
+`span` joins the line above the table at its place in document order, and any other element, such as a `div` or a heading,
+takes a line of its own. Wrap a snippet's controls in a `div` to give them a line of their own. Each of them is a flex
+item, not part of a block flow: text placed directly in the root becomes an item of its own, and an inline element keeps
+its place on the line but is laid out as a block (`display: inline` no longer applies), so content that relied on the
+root's earlier block flow lays out differently. `PageSize`, the rows-per-page select on its own, is the exception:
+placed first in `actions`, it starts the line above the table, where DataTables shows its length menu, and the rest
+stays at the end. "Try again" sits at the
+end of its line, below the table. The pager (`sdt-pager`) is a flex box too: the information at the start of its line,
+the page buttons at the end.
+
+## Column widths
+
+While `columnState.widths` and `oncolumnstate` are given, the table has a fixed layout (`sdt-fixed`), is as wide as its
+shown columns' widths together, and wraps every cell's text inside its cell, a long word included. The widths are set
+on the header cells and the table through the CSSOM, which a strict content-security policy allows; before a
+server-rendered table hydrates, its columns are equal at the region's width. Each header cell ends with a separator
+(`sdt-separator`), a 24 by 24 px target over the cell's end padding, after the cell's last part; its
+`margin-inline-end` of `-0.625rem` matches the header cell's default padding, so a rule that changes that padding
+changes the separator's margin with it. The separator shows the `col-resize` cursor and takes touch drags for itself
+(`touch-action: none`); during a drag its column is drawn at the dragged width through the same CSSOM route. Two
+limits: the
+separator shortens the line it ends by 14 px, so an end-aligned header sits 14 px (a centred one 7 px) off its data;
+and Chrome and Edge 114 to 117 place it by a `dir="rtl"` around the table, not by a direction set in CSS alone.
+
+In the column chooser, each entry then has a second line (`sdt-option sdt-sizes`) holding "Narrower" and "Wider" at
+the dialog's inline end, on every entry, a hidden column's too, so an entry keeps its height when its box is pressed.
+
 ## Filter dialog placement
 
-A filter dialog opens under its button, or above it near the bottom of the window, and centred in the window when it
-is too tall for either. This uses CSS anchor positioning (Chrome 133, Firefox 147, Safari 26); an older browser shows
-the dialog centred in the window. Two limits: Chrome 129 to 132 recognise anchor positioning but not the dialog's link
-to its button, so the dialog can open away from its button there; and Firefox keeps the dialog's place when the table
-is scrolled sideways under the open dialog, so it can move past the window's edge.
+A filter dialog opens under its button, or above it near the bottom of the window, and centred in the window when it is
+too tall for either. The column chooser opens the same way, with its end at the end of "Columns". This uses CSS anchor
+positioning (Chrome 133, Firefox 147, Safari 26); an older browser shows the dialog centred in the window. Two limits:
+Chrome 129 to 132 recognise anchor positioning but not the dialog's link to its button, so the dialog can open away from
+its button there; and Firefox keeps the dialog's place when the table is scrolled sideways under the open dialog, so it
+can move past the window's edge.
 
 ## Reordering the parts
 

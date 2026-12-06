@@ -1,0 +1,4 @@
+/* The local page loads the package's stylesheet as a Tailwind 4 application does (docs/styling.md, "Import"): in the
+   components layer, so the page's utilities, as the row mark of LPAGE-06, win over the stylesheet's surfaces */
+@import "tailwindcss";
+@import "@coding_doc/sveltedt/styles.css" layer(components);

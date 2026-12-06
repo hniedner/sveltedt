@@ -100,9 +100,10 @@ describe("ID-01", () => {
       "pager-2",
     ]);
     // Each table's ids: the sort descriptions, the search field, its hint and both alerts, the filter dialog and the
-    // field inside it with its hint. The pager holds none today (the ID section allows that); one it gains is checked.
+    // field inside it with its hint, and the chooser's dialog. The pager holds none today (the ID section allows that);
+    // one it gains is checked.
     for (const name of ["table-1", "table-2"])
-      expect(ids(byInstance.get(name) as Element).length).toBe(9);
+      expect(ids(byInstance.get(name) as Element).length).toBe(10);
     // Disjoint across the instances, and no id twice anywhere in the document
     expect(repeated([...byInstance.values()].flatMap(ids))).toEqual([]);
     expect(repeated(ids(document.body))).toEqual([]);
@@ -188,7 +189,9 @@ describe("ID-03", () => {
       const second = body.indexOf('data-instance="table-2"');
       // Its first reference to a sort description is its first sort button's, whatever the button's other attributes
       original =
-        /aria-describedby="([^"]+-sort-0)"/.exec(body.slice(second))?.[1] ?? "";
+        /aria-describedby="([^"]+-sort-0-[a-z0-9]+)"/.exec(
+          body.slice(second),
+        )?.[1] ?? "";
       expect(original).not.toBe("");
       return (
         body.slice(0, second) +
@@ -219,7 +222,8 @@ describe("ID-03", () => {
     const { before, after } = await hydrated((body) => {
       const second = body.indexOf('data-instance="table-2"');
       const at = body.indexOf('<span id="', second);
-      original = /^<span id="([^"]+-sort-0)"/.exec(body.slice(at))?.[1] ?? "";
+      original =
+        /^<span id="([^"]+-sort-0-[a-z0-9]+)"/.exec(body.slice(at))?.[1] ?? "";
       expect(original).not.toBe("");
       return (
         body.slice(0, at) + body.slice(at).replace(/id="[^"]+"/, 'id="planted"')
