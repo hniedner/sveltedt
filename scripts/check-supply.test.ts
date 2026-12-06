@@ -1,4 +1,4 @@
-// Tests for check-supply.ts (SUP-01 to SUP-03 and SUP-05 to SUP-10). analyse() is a pure function of a map of paths to text, so the forms
+// Tests for check-supply.ts (SUP-01 to SUP-03 and SUP-06 to SUP-10). analyse() is a pure function of a map of paths to text, so the forms
 // are called directly; the step's exit codes are run through check() on fixture git repositories. The messages are not
 // asserted (wording is the script's); the id, the file and the exit code are.
 import assert from "node:assert/strict";
@@ -23,7 +23,6 @@ const DIGEST =
   "sha256:1507cbfc550a63a6b7396791ca4f00df17beb56342d2447b3f106c306f525579";
 const PINNED = `actions/checkout@${SHA}`;
 const WF = ".github/workflows";
-const SETUP = `pnpm/action-setup@${SHA}`;
 const DRP = `${WF}/dependency-review.yml`;
 const DR = `actions/dependency-review-action@${SHA}`;
 
@@ -80,7 +79,7 @@ const dependabot = (
 const BASE: Files = new Map([
   [SETTINGS, CLEAN_SETTINGS],
   [DEPENDABOT, dependabot()],
-  // the consumer project: its own manifest (SUP-10: an exact pnpm 12, no script) and its own settings
+  // the consumer project: its own manifest (SUP-10: an exact pnpm 12, no install hook) and its own settings
   [CONSUMER_MANIFEST, JSON.stringify({ packageManager: "pnpm@12.19.0" })],
   [CONSUMER_SETTINGS, CLEAN_SETTINGS],
   [
@@ -125,7 +124,7 @@ const BASE: Files = new Map([
     }),
   ],
   [DRP, drWorkflow()],
-  // the package manifest, read for its script names (`pnpm gate`) and packageManager (SUP-06: a pnpm 12)
+  // the package manifest, read for its install hooks and packageManager (SUP-06: a pnpm 12)
   [
     "package.json",
     JSON.stringify({
@@ -219,124 +218,6 @@ test("SUP-03: the row table holds the statement's rows and results", () => {
     ["SUP-03", "write-all in ci.yml static", true],
   ]);
 });
-// ---- SUP-05: the spec rows and results, typed from spec/release.md; a command row is planted twice, the second time
-// inside a multi-line run, a row that plants a manifest, an action or another step once
-const SUP05: [label: string, found: boolean][] = [
-  ["pnpm install --frozen-lockfile", false],
-  ["pnpm install", true],
-  ["pnpm install --no-frozen-lockfile", true],
-  ["pnpm install --lockfile-only", true],
-  ["pnpm install --frozen-lockfile=false", true],
-  ["pnpm install --frozen-lockfile $FLAGS", true],
-  ["pnpm -C site install", true],
-  ["pnpm/action-setup with run_install: true", true],
-  ["pnpm i", true],
-  ["pnpm add left-pad", true],
-  [
-    "pnpm add left-pad@1.3.0 (a dependency install, even at an exact version)",
-    true,
-  ],
-  ["pnpm/action-setup with version: 10", true],
-  [
-    "pnpm/action-setup with no version (it reads the exact packageManager of package.json)",
-    false,
-  ],
-  [
-    "curl -fsSL -o x.tgz <url> then sha256sum -c (a checksum-pinned download)",
-    false,
-  ],
-  ["npm install", true],
-  ["npm ci", true],
-  ["yarn install", true],
-  [
-    "npm install --global npm@11.6.2 (a tool at a pinned version, not a dependency)",
-    false,
-  ],
-  ["npm install --global npm@latest", true],
-  ["npm install --global npm@^11", true],
-  ["pnpm dlx publint@0.3.12", false],
-  ["npx publint@0.3.12", false],
-  ["npx -p publint@0.3.12 publint", false],
-  ["pnpm dlx publint", true],
-  ["npx publint", true],
-  ["npx -p publint publint@0.3.12", true],
-  ["npm exec publint", true],
-  ["corepack prepare pnpm@11.6.2 --activate", false],
-  ["corepack prepare pnpm@latest --activate", true],
-  ["echo ready && sudo npm ci", true],
-  ["pnpm update", true],
-  ["pnpm $CMD", true],
-  ["pnpm install --frozen-lockfile --config.lockfile=false", true],
-  ["pnpm install --frozen-lockfile left-pad", true],
-  ["pnpm install --frozen-lockfile --dangerously-allow-all-builds", true],
-  ["pnpm install --frozen-lockfile --allow-build=esbuild", true],
-  ["pnpm install --frozen-lockfile --offline", false],
-  ["npm --prefix test install", true],
-  ["pnpm --dir test install", true],
-  ["pnpm --filter app gate", true],
-  ["pnpm --filter-prod app gate", true],
-  ["pnpm test --filter=app", true],
-  ["pnpm install --frozen-lockfile -Csub", true],
-  ["npm run build --workspaces", true],
-  ["npm test -ws", true],
-  ["npm audit fix", true],
-  ["npx pnpm@11.6.2 add left-pad", true],
-  ["corepack enable pnpm", false],
-  ["go install example.com/tool@latest", true],
-  ["yarnpkg add left-pad", true],
-  ["pnpm install # --frozen-lockfile", true],
-  ["echo setup # note \\ then pnpm add left-pad on the next line", true],
-  ['echo "a then # " && pnpm add left-pad on the next line', true],
-  ["echo \\ #; pnpm add left-pad", true],
-  ["npm_config_lockfile=false pnpm install --frozen-lockfile", true],
-  ['a step with env: {npm_config_lockfile: "false"}', true],
-  ['a job container with env: {npm_config_lockfile: "false"}', true],
-  ["a job container with options: -e npm_config_lockfile=false", true],
-  ["export npm_config_lockfile", true],
-  ["export pnpm\\_config_dangerously_allow_all_builds=true", true],
-  ["a step with env: {XDG_CONFIG_HOME: ci}", true],
-  ['echo "lockfile: false" >> pnpm-workspace.yaml', true],
-  ['echo "$SETTING" >> "$GITHUB_ENV"', true],
-  ["pnpm ${{ inputs.cmd }}", true],
-  ["pnpm update where the package manifest has a script update", true],
-  ["a package manifest script lint: npx publint", true],
-  ["a step with shell: python {0}", true],
-  [
-    "a step with working-directory: windows running pnpm install --frozen-lockfile",
-    false,
-  ],
-  ["a step with working-directory: tools", true],
-  ["a job with defaults.run.working-directory: tools", true],
-  ["a workflow with defaults.run.working-directory: tools", true],
-  ["Pnpm/Action-Setup with run_install: true", true],
-  ["pnpm/action-setup with RUN_INSTALL: true", true],
-  ["pnpm/action-setup with no version and packageManager pnpm@11", true],
-  ["pnpm i in a composite action", true],
-  ["npm publish", false],
-  ["pnpm gate", false],
-  ["pnpm run build", false],
-  ["pnpm exec playwright test", false],
-  ["corepack enable", false],
-  [
-    'test "$(pnpm licenses list --json | jq \'has("Unknown")\')" = false',
-    false,
-  ],
-];
-const once =
-  /action-setup|manifest|shell:|composite|env:|options:|working-directory/i;
-test("SUP-05: the row table holds the statement's rows and results", () => {
-  assert.deepEqual(
-    table("SUP-05"),
-    SUP05.flatMap(([label, found]) =>
-      once.test(label)
-        ? [["SUP-05", label, found]]
-        : [
-            ["SUP-05", label, found],
-            ["SUP-05", `${label} (in a multi-line run)`, found],
-          ],
-    ),
-  );
-});
 const SUP06: [label: string, found: boolean][] = [
   [
     "no package allowed, and an unlisted package with a script fails the install",
@@ -377,12 +258,38 @@ const SUP06: [label: string, found: boolean][] = [
   ],
   ["a tracked pnpm-workspace.yaml in another folder", true],
   ["a tracked package.yaml", true],
-  ["a script gate in site/package.json, a package of the workspace", true],
   [
-    "a script gate in a tracked tools/package.json, which cd tools && pnpm gate would run",
+    "a postinstall script in a tracked tools/package.json, no project of a workspace, which an install in tools/ runs",
     true,
   ],
-  ["the same tools/package.json starting with a byte-order mark", true],
+  [
+    "a workspace package's manifest starting with a byte-order mark, which pnpm reads and the scan cannot",
+    true,
+  ],
+  ["a job env pnpm_config_dangerously_allow_all_builds", true],
+  ["a step env PNPM_CONFIG_HOME in an action", true],
+  ["pnpm/action-setup with package_json_file", true],
+  ["pnpm/action-setup with an exact version", false],
+  ["a job env CI and MY_npm_config_x (no setting)", false],
+  ["a workflow env NPM_CONFIG_LOCKFILE", true],
+  ["a job container env XDG_CONFIG_HOME", true],
+  [
+    "a job container's options passing pnpm_config_dangerously_allow_all_builds",
+    true,
+  ],
+  ["a job container's options with --env-file", true],
+  ["a job container's options that are a list, not text", true],
+  ["a job container's options passing XDG_CONFIG_HOME", true],
+  ["a job container's options with the setting split by quotes", true],
+  ["a job container's options that are an expression", true],
+  ["a job container's options --user 1001", false],
+  ["a step env that is an expression, not a mapping", true],
+  ["pnpm/action-setup with no inputs", false],
+  ["pnpm/action-setup whose inputs are text", true],
+  ["pnpm/action-setup with version and Version", true],
+  ["Pnpm/Action-Setup with PACKAGE_JSON_FILE", true],
+  ["pnpm/action-setup-x with package_json_file (another action)", false],
+  ["pnpm/action-setup with package_json_file in an action", true],
 ];
 test("SUP-06: the row table holds the statement's rows and results", () => {
   assert.deepEqual(
@@ -601,7 +508,7 @@ const SUP10: [label: string, found: boolean][] = [
   ],
   ["every package allowed in windows/pnpm-workspace.yaml", true],
   ["a postinstall script in windows/package.json", true],
-  ["a script build in windows/package.json", true],
+  ["a script build in windows/package.json (not an install hook)", false],
 ];
 test("SUP-10: the row table holds the statement's rows and results", () => {
   assert.deepEqual(
@@ -716,7 +623,7 @@ test("SUP-10: the rules do not cross: the root's settings are SUP-06 only, the c
   assert.equal(findings(badConsumer, "SUP-10").length, 1);
   assert.deepEqual(findings(badConsumer, "SUP-06"), []);
 });
-test("SUP-10: the consumer's manifest names an exact pnpm 12 and holds no script, not even one that is no install hook", () => {
+test("SUP-10: the consumer's manifest names an exact pnpm 12 and holds no install hook; other scripts pass", () => {
   const onConsumer = (o: object) =>
     where(withFile(CONSUMER_MANIFEST, manifest(o)), "SUP-10");
   assert.deepEqual(onConsumer({ packageManager: "pnpm@12.0.0" }), []);
@@ -737,23 +644,59 @@ test("SUP-10: the consumer's manifest names an exact pnpm 12 and holds no script
     );
   assert.deepEqual(
     onConsumer({ packageManager: "pnpm@12.19.0", scripts: { build: "x" } }),
-    [`SUP-10 ${CONSUMER_MANIFEST}`],
+    [],
   );
 });
-test("SUP-10: a package of the consumer's own workspace is read for scripts, relative to the consumer's folder", () => {
+test("SUP-10: a package of the consumer's own workspace is read for install hooks, relative to the consumer's folder", () => {
   const files = (o: object) =>
     withFile(CONSUMER_SETTINGS, `${CLEAN_SETTINGS}packages: [app]\n`).set(
       "consumer/app/package.json",
       manifest(o),
     );
-  for (const o of [{}, { scripts: {} }])
+  for (const o of [{}, { scripts: {} }, { scripts: { build: "x" } }])
     assert.deepEqual(where(files(o), "SUP-10"), [], JSON.stringify(o));
-  for (const scripts of [{ build: "x" }, { postinstall: "x" }])
+  assert.deepEqual(where(files({ scripts: { postinstall: "x" } }), "SUP-10"), [
+    "SUP-10 consumer/app/package.json",
+  ]);
+});
+
+// Every kind of tracked manifest, with the id its findings carry and the files that make it that kind
+const KINDS: [file: string, id: string, extra: [string, string][]][] = [
+  ["package.json", "SUP-06", []],
+  [CONSUMER_MANIFEST, "SUP-10", []],
+  ["windows/package.json", "SUP-10", [["windows/" + SETTINGS, CLEAN_SETTINGS]]],
+  [
+    "app/package.json",
+    "SUP-06",
+    [[SETTINGS, `${CLEAN_SETTINGS}packages: [app]\n`]],
+  ],
+  [
+    "consumer/app/package.json",
+    "SUP-10",
+    [[CONSUMER_SETTINGS, `${CLEAN_SETTINGS}packages: [app]\n`]],
+  ],
+  ["tools/package.json", "SUP-06", []],
+];
+test("SUP-06 and SUP-10: in every tracked manifest, a project's or not, an install hook or an unreadable file is a finding; another script passes", () => {
+  const pm = { packageManager: "pnpm@12.19.0" };
+  for (const [file, id, extra] of KINDS) {
+    const files = (text: string) => new Map([...BASE, ...extra, [file, text]]);
     assert.deepEqual(
-      where(files({ scripts }), "SUP-10"),
-      ["SUP-10 consumer/app/package.json"],
-      JSON.stringify(scripts),
+      where(files(manifest({ ...pm, scripts: { postinstall: "x" } })), id),
+      [`${id} ${file}`],
+      `${file} postinstall`,
     );
+    assert.deepEqual(
+      where(files(manifest({ ...pm, scripts: { build: "x" } })), id),
+      [],
+      `${file} build`,
+    );
+    assert.deepEqual(
+      where(files("\uFEFF" + manifest(pm)), id),
+      [`${id} ${file}`],
+      `${file} byte-order mark`,
+    );
+  }
 });
 
 // ---- SUP-07 and SUP-09: the spec rows' labels and results (the first cell, backticks removed), then the rules the rows leave out
@@ -1161,59 +1104,6 @@ test("unreadable: a YAML directive makes a file could not check (a %YAML 1.1 rea
     [],
   );
 });
-test("SUP-05: a working-directory is the root or a project folder in any common spelling, and nothing else", () => {
-  const at = (dir: unknown) =>
-    findings(
-      withFile(
-        `${WF}/x.yml`,
-        doc({ a: job({}, [{ run: "true", "working-directory": dir }]) }),
-      ),
-      "SUP-05",
-    ).length;
-  for (const dir of ["", ".", "./", "consumer", "./windows/", "windows/"])
-    assert.equal(at(dir), 0, JSON.stringify(dir));
-  for (const dir of [
-    "..",
-    "tools",
-    "./tools/",
-    "consumer/plain",
-    "/windows",
-    "windows/.",
-    "${{ x }}",
-    1,
-    null,
-  ])
-    assert.equal(at(dir), 1, JSON.stringify(dir));
-});
-const FROZEN = "pnpm install --frozen-lockfile";
-test("SUP-05: a frozen install passes with each listed option, and with several", () => {
-  for (const opt of [
-    "--offline",
-    "--prefer-offline",
-    "--ignore-scripts",
-    "-s",
-    "--silent",
-    "--offline --ignore-scripts -s",
-  ])
-    assert.deepEqual(findings(runCi(`${FROZEN} ${opt}`), "SUP-05"), [], opt);
-  assert.deepEqual(
-    findings(runCi("pnpm -s install --frozen-lockfile"), "SUP-05"),
-    [],
-  );
-});
-test("SUP-05: any option outside the list makes a frozen install a finding, before or after the subcommand", () => {
-  for (const run of [
-    `${FROZEN} --force`,
-    `${FROZEN} --prod`,
-    `${FROZEN} --registry=http://x`,
-    `${FROZEN} --store-dir=x`,
-    `${FROZEN} --ignore-workspace`,
-    `${FROZEN} --no-frozen-lockfile`,
-    "pnpm --force install --frozen-lockfile",
-  ])
-    assert.equal(findings(runCi(run), "SUP-05").length, 1, run);
-});
-
 const on = (pull_request: unknown) => ({ pull_request });
 const ALL_TYPES = ["opened", "synchronize", "reopened"];
 const dr = (o: Parameters<typeof drWorkflow>[0]): Files =>
@@ -1949,185 +1839,6 @@ test("SUP-01: a pinned uses with a version comment after it passes", () => {
   assert.deepEqual(analyse(files).findings, []);
 });
 
-// ---- SUP-05 beyond the rows: forms the Conventions define, each judged in ci.yml and in a composite action
-const runCi = (run: string): Files =>
-  ciWith({ ...CI, canary: job({}, [{ uses: PINNED }, { run }]) });
-const ACTION = ".github/actions/x/action.yml";
-const runAction = (run: string): Files =>
-  withFile(ACTION, action([{ run, shell: "bash" }]));
-const SUP05_FINDS = [
-  "pnpm \\\n  install",
-  "pnpm install --frozen-lockfile \\\n  --no-frozen-lockfile",
-  "pnpm install --frozen-lockfile \\\r\n  --no-frozen-lockfile",
-  "VAR=1 pnpm i",
-  'echo "$(npm ci)"',
-  "./node_modules/.bin/pnpm i",
-  "pnpm fetch",
-  "yarn",
-  "pnpm run build || pnpm install",
-  "pnpm add -g left-pad",
-  "pnpm add -g a@1.0.0 b",
-  "pnpm add --global a@1.0.0 b@latest",
-  "yarn add -g a@1.0.0",
-  "npx $T@1.0.0",
-  "pnpm dlx $X@1.0.0",
-  "npm install -g npm@$V",
-  "npx -p a@1.0.0 -p b b",
-  "npx --yes publint",
-  "npx -p",
-  "pnpm store prune",
-  "pnpm config set x y",
-  "npm gate",
-  "corepack use pnpm@latest",
-  "pnpm install --fix-lockfile --frozen-lockfile",
-  "pnpm install --frozen-lockfile=true",
-  "pnpm install --frozen-lockfile --no-lockfile",
-  "npx -y pnpm@10.0.0 add left-pad",
-  "pnpm dlx pnpm@10.0.0 install",
-  "pnpm audit --fix",
-  "pnpm -C site run build",
-  "pnpm --dir=site install --frozen-lockfile",
-  "pnpm -r gate",
-  "npm --prefix=site run x",
-  "echo lockfile=false >> .npmrc && pnpm install --frozen-lockfile",
-  // a # after a quote is kept, so the line is read: fail closed
-  'echo "x" # pnpm',
-  // ... also when the quote is on an earlier line
-  "echo 'a\n# ' ; pnpm add left-pad",
-  'echo "x"\n# pnpm add left-pad',
-  "declare -x NPM_CONFIG_LOCKFILE",
-  "cp hooks.cjs .pnpmfile.cjs && pnpm install --frozen-lockfile",
-  "yq -i '.x = 1' pnpm-workspace.yml",
-  "pnpm install --frozen-lockfile --ignore-workspace",
-  "pnpm --filter=app gate",
-  "npm run x --workspace=a",
-  // each workspace option after a subcommand that fetches nothing
-  "pnpm test -w",
-  "pnpm test -r",
-  "pnpm test --recursive",
-  "pnpm test --dir=x",
-  "npm test --prefix=x",
-  "pnpm test --cwd=x",
-  "pnpm test -rw",
-  "export pnpm_config_lockfile=false",
-  // a quote open over two lines before the #
-  'echo "a\nb\n# " ; pnpm add left-pad',
-  // a continued line joins the # to a word
-  "echo a\\\n#b && pnpm add left-pad",
-  "install -D x.yaml ~/.config/pnpm/config.yaml",
-  "export XDG_CONFIG_HOME=$PWD/cfg",
-];
-const SUP05_PASSES = [
-  "pnpm install \\\n  --frozen-lockfile",
-  "pnpm install --frozen-lockfile; echo $HOME",
-  'pnpm install --frozen-lockfile | tee "$LOG"',
-  "pnpm install --frozen-lockfile & wait",
-  "pnpm install --frozen-lockfile && pnpm run build",
-  "npm i -g npm@1.2.3",
-  "pnpm add -g a@1.0.0",
-  "pnpm -g add a@1.0.0",
-  "npx --package=a@1.0.0 a",
-  "npx --package a@1.0.0 a",
-  "npx -y publint@0.3.12",
-  "pnpm dlx -p a@1.0.0 a",
-  "npx -p a@1.0.0 a b",
-  "pnpm run build --mode $MODE",
-  'pnpm exec playwright test "$FILE"',
-  "pnpm test",
-  "pnpm pack",
-  "pnpm why x",
-  "pnpm list",
-  "pnpm ls",
-  "pnpm audit",
-  "pnpm view x",
-  "pnpm help",
-  "pnpm store path",
-  "pnpm config get x",
-  "yarn gate",
-  "corepack disable",
-  "# pnpm install, a comment",
-  '# pnpm install, a comment before a quote\necho "x"',
-  // a quote inside a comment opens nothing
-  "# it's a comment\npnpm test # then pnpm add x",
-];
-for (const run of SUP05_FINDS)
-  for (const [where, files] of [
-    ["ci.yml", runCi(run)],
-    ["an action", runAction(run)],
-  ] as const)
-    test(`SUP-05 probe: ${JSON.stringify(run)} is a finding in ${where}`, () => {
-      assert.notDeepEqual(findings(files, "SUP-05"), []);
-    });
-for (const run of SUP05_PASSES)
-  test(`SUP-05 probe: ${JSON.stringify(run)} passes`, () => {
-    assert.deepEqual(findings(runCi(run), "SUP-05"), []);
-    assert.deepEqual(findings(runAction(run), "SUP-05"), []);
-  });
-const setupCi = (w: object): Files =>
-  ciWith({ ...CI, canary: job({}, [{ uses: SETUP, with: w }]) });
-test('SUP-05: pnpm/action-setup passes with run_install false or "false" and an exact version, not with a loose one', () => {
-  for (const w of [
-    { run_install: false },
-    { run_install: "false" },
-    { version: "11.6.2" },
-  ])
-    assert.deepEqual(findings(setupCi(w), "SUP-05"), [], JSON.stringify(w));
-  for (const w of [
-    { version: "11" },
-    { version: "^11" },
-    { Version: "11" },
-    { Version: "11", version: "11.6.2" },
-  ])
-    assert.notDeepEqual(findings(setupCi(w), "SUP-05"), [], JSON.stringify(w));
-  assert.notDeepEqual(
-    findings(
-      ciWith({ ...CI, canary: job({}, [{ uses: SETUP, with: "x" }]) }),
-      "SUP-05",
-    ),
-    [],
-  );
-});
-test("SUP-05: an env that cannot be read or names GITHUB_ENV, and container options that may set the package manager, are findings", () => {
-  const img = `node@${DIGEST}`;
-  for (const extra of [
-    { steps: [{ run: "true", env: "${{ fromJSON(vars.E) }}" }] },
-    { steps: [{ run: "true", env: { F: "${{ github.env }}" } }] },
-    { steps: [{ run: "true", env: { F: "${{ github['env'] }}" } }] },
-    { steps: [{ run: "true", env: { F: "${{ GITHUB.ENV }}" } }] },
-    { steps: [{ run: "true", env: { pnpm_config_lockfile: "false" } }] },
-    { container: { image: img, env: "${{ fromJSON(vars.E) }}" } },
-    { container: { image: img, options: ["-e", "npm_config_lockfile=false"] } },
-    { container: { image: img, options: "--env-file ci.env" } },
-    { container: { image: img, options: "-e XDG_CONFIG_HOME=/w/cfg" } },
-    { container: { image: img, options: '-e "npm_con""fig_lockfile=false"' } },
-  ])
-    assert.notDeepEqual(
-      findings(ciWith({ ...CI, canary: { ...job(), ...extra } }), "SUP-05"),
-      [],
-      JSON.stringify(extra),
-    );
-});
-test("SUP-05: a run value that is not text is a finding", () => {
-  assert.notDeepEqual(
-    findings(ciWith({ ...CI, canary: job({}, [{ run: 5 }]) }), "SUP-05"),
-    [],
-  );
-});
-test("SUP-05: without a package manifest, pnpm gate and pnpm/action-setup with no version are findings", () => {
-  const bare = (f: Files) => {
-    const m = new Map(f);
-    m.delete("package.json");
-    return m;
-  };
-  assert.notDeepEqual(findings(bare(runCi("pnpm gate")), "SUP-05"), []);
-  assert.notDeepEqual(findings(bare(setupCi({})), "SUP-05"), []);
-  assert.deepEqual(findings(setupCi({}), "SUP-05"), []);
-  assert.notDeepEqual(
-    findings(runCi("pnpm gate").set("package.json", "{"), "SUP-05"),
-    [],
-  );
-});
-
 // ---- the step over a repository: a fixture is a git repository holding the files the step reads
 const tmp = mkdtempSync(join(tmpdir(), "check-supply-"));
 after(() => rmSync(tmp, { recursive: true, force: true }));
@@ -2262,11 +1973,6 @@ test("check: a real violation is a finding naming the id and the file", () => {
   assert.equal(r.code, 1);
   assert.match(r.details.join("\n"), /SUP-01 \.github\/workflows\/ci\.yml/);
 });
-test("check: an unfrozen install is a finding naming SUP-05 and the file", () => {
-  const r = check(fixture(runCi("pnpm install")));
-  assert.equal(r.code, 1);
-  assert.match(r.details.join("\n"), /SUP-05 \.github\/workflows\/ci\.yml/);
-});
 test("check: a repository without the dependency review is a finding naming SUP-08", () => {
   const r = check(fixture(new Map([...BASE].filter(([p]) => p !== DRP))));
   assert.equal(r.code, 1);
@@ -2313,7 +2019,7 @@ test("check: the script run from the command line exits 1 on a finding and 0 whe
 });
 
 // ---- the repository's own files
-test("SUP-01 to SUP-03 and SUP-05 to SUP-10: the repository's own workflows and actions pass", () => {
+test("SUP-01 to SUP-03 and SUP-06 to SUP-10: the repository's own workflows and actions pass", () => {
   const r = check(join(HERE, ".."));
   assert.equal(r.code, 0, [r.summary, ...r.details].join("\n"));
 });
