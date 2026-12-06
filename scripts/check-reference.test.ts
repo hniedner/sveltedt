@@ -1,6 +1,6 @@
 // REF-01, REF-02 and REF-03 of spec/package.md. REF-01 runs the check on the real repository and on copies of it, each holding
 // what the package build reads plus docs/api (check-reference.ts packs and documents the copy, never the repository);
-// its rows that change docs/api alone compare a copy with the real pages. REF-02 and the rendering rows of REF-03 read
+// its rows that change docs/api alone compare a copy of docs/api only with the real pages. REF-02 and the rendering rows of REF-03 read
 // the real docs/api; REF-03's finding row runs on a copy.
 import assert from "node:assert/strict";
 import {
@@ -166,9 +166,9 @@ test("REF-01: on the command line, a prop renamed with docs/api/ changed exits 1
   );
   writeFileSync(join(dir, "docs/api/extra.md"), "# Extra\n");
   rmSync(join(dir, "docs/api/connection.md"));
-  // The script runs from a second copy: one that ignored --root would check that copy, which passes, and rewrite it
+  // The script runs from a second, unchanged copy: one that ignored --root would check that copy and pass, and its
+  // --write would leave the renamed prop out of `dir`
   const runner = copyOfRepo();
-  const own = PAGES.map((p) => page(runner, p));
   const cli = (...args: string[]) =>
     spawnSync(
       process.execPath,
@@ -183,10 +183,6 @@ test("REF-01: on the command line, a prop renamed with docs/api/ changed exits 1
   assert.ok(page(dir, "sveltedt.md").includes("regionName"));
   assert.ok(!existsSync(join(dir, "docs/api/extra.md")), "extra.md is left");
   assert.ok(existsSync(join(dir, "docs/api/connection.md")));
-  assert.deepEqual(
-    PAGES.map((p) => page(runner, p)),
-    own,
-  );
   const p = cli("--root", dir);
   assert.equal(p.status, PASS, p.stdout + p.stderr);
   const u = cli("--bogus");

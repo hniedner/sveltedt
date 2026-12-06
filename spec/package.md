@@ -1244,9 +1244,9 @@ options `scripts/check-reference.ts` sets.
   | the same, then `node scripts/check-reference.ts --write` | passes, and `docs/api/` holds the renamed prop, `connection.md` again and no file TypeDoc does not write |
   | the broken `{@link}`, then `--write` | finding, and `docs/api/` is left as it was |
 
-  Every finding names the command that rewrites the reference. The command line checks and writes only the `--root`
-  it is given, not the copy it runs from, and exits as G1 of `docs/engineering/gates.md` says (2 for an unknown
-  argument). Break that turns it red: a prop renamed in
+  Every finding names the command that rewrites the reference. The command line checks and writes the `--root` it
+  is given, not the copy it runs from, and exits 1 for a finding, 0 for a pass and 2 for an unknown argument (G1 of
+  `docs/engineering/gates.md`). Break that turns it red: a prop renamed in
   `src/lib/types.ts` with the reference left as it was.
 - Reason: one source for the reference (PRD-D2); a reference kept by hand drifts from the types a consumer compiles
   against. It is read from the packed declarations, so it shows what the tarball ships, not the source.
