@@ -371,9 +371,9 @@ export const PROVES: Record<string, string[]> = {
   consumer: [
     ...["CON-01", "CON-02", "CON-03", "CON-04", "CON-05", "CON-09"],
     ...["CON-11", "CON-14", "CON-16", "CON-20", "CON-21", "CON-22"],
-    ...["CON-23", "CON-24", "CON-25", "CON-26", "CON-27", "CON-31"],
-    ...["CON-32", "CON-33", "CON-34", "CON-35", "CON-36", "CON-37"],
-    ...["CON-38", "CON-42", "CON-43", "CON-44", "CON-47"],
+    ...["CON-23", "CON-24", "CON-25", "CON-27", "CON-31", "CON-32"],
+    ...["CON-33", "CON-34", "CON-35", "CON-36", "CON-38", "CON-42"],
+    ...["CON-43", "CON-44", "CON-47"],
   ],
 };
 

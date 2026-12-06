@@ -48,11 +48,12 @@ checks read tracked files: a new file counts once it is added with `git add`.
     `./query` from it (PKG-11) and publint.
   - **consumer:** installs the tarball into a copy of `consumer/` (a pnpm workspace: the SvelteKit app with Tailwind 4
     at its root, the plain app without Tailwind in `consumer/plain/`, the Bootstrap 5.3 app in `consumer/bootstrap/`),
-    builds and serves the three: CON-01 to CON-05, CON-09, CON-11, CON-14, CON-16, CON-20 to CON-27, CON-31 to CON-38,
-    CON-42 and CON-43. The consumer pins `svelte` at the peer floor, the lowest version `package.json`'s
-    `peerDependencies.svelte` accepts (CON-16), so the floor is the Svelte CI runs it on; a raised floor moves the pin in
-    `consumer/package.json`, `consumer/plain/package.json` and `consumer/bootstrap/package.json` (CON-26 and CON-37 find
-    a member's pin left behind) and their lockfile with it. The current Svelte runs in the tests and the site.
+    builds and serves the three: CON-01 to CON-05, CON-09, CON-11, CON-14, CON-16, CON-20 to CON-25, CON-27,
+    CON-31 to CON-36, CON-38, CON-42 and CON-43. The consumer pins `svelte` at the peer floor, the lowest version
+    `package.json`'s `peerDependencies.svelte` accepts (CON-16), so the floor is the Svelte CI runs it on; a raised
+    floor moves the pin in `consumer/package.json`, `consumer/plain/package.json` and `consumer/bootstrap/package.json`
+    (CON-16 finds an app's pin left behind) and their lockfile with it. The current Svelte runs in the tests and the
+    site.
   - **test:** Vitest; every tracked test file must run with a passing test, none may fail or be skipped. The same run
     writes the coverage `diff-coverage` reads.
   - **trace:** ties each spec statement (`spec/*.md`) to the tests that prove it, through a `// @spec("<id>")`
