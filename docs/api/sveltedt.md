@@ -174,6 +174,12 @@ The name of a column's separator, which resizes it, called with the column's lab
 
 `string`
 
+##### detailsColumn
+
+> `readonly` **detailsColumn**: `string`
+
+The header of the details column (`detail`), hidden visually: the column holds each row's details button.
+
 ##### empty
 
 > `readonly` **empty**: `string`
@@ -530,14 +536,17 @@ the invalid-input alert shows.
 The details of a row, rendered in a detail row under it while its id is in `expanded`; null or absent: no child
 rows. While it is given the table shows a leading column, after the box column, with one disclosure button per row,
 named by `detailName`; `detailName` and `onexpand` are required with it, and a `detail` that is not a snippet shows
-the invalid-input alert.
+the invalid-input alert. The table opens no row itself: a row opens only once `expanded`, set from `onexpand`,
+holds its id.
 
 ##### detailName?
 
 > `optional` **detailName?**: (`context`) => `string`
 
 The accessible name of the row's details button, for example `'Details for ' + row.name`. Called for the rows
-given while `detail` is given; an empty or blank text, another type or a throw shows the invalid-input alert.
+given while `detail` is given, and again, more than once per row, when the row is a new object or reactive state
+it reads changes; it must only read, and give the same answer for the same row and state. An empty or blank text,
+another type or a throw shows the invalid-input alert.
 
 ###### Parameters
 

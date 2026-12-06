@@ -13,11 +13,14 @@ Planned, in this order:
   Resizing sets the widths in the browser, as a strict content-security policy refuses them in the markup: only a
   table that gives `columnState.widths` is affected, and rendered on the server it shows equal columns at the region's
   width until it hydrates.
-- **Row selection in a browser, and child rows** (PRD-B13, PRD-B27; [#97], [#98]): the box column and its callbacks
-  are in, proved by component tests; a box that keeps the application's state after a refused press, Shift+Space,
-  and the box column's place and width when columns move or resize come with [#98], child rows with [#97].
+- **Row selection and child rows in a browser** (PRD-B13, PRD-B27; [#98]): the box and details columns, the detail
+  rows and their callbacks are in, proved by component tests; a box that keeps the application's state after a refused
+  press, Shift+Space, focus on a details button and inside a detail row, the Tab order through a detail row, an open
+  or closed state the eye can see on the details button, and both columns' place and width when columns move or
+  resize come with [#98].
 - **The sticky header and sticky columns** (PRD-B14; [#104], [#173]): they need the column and selection columns in
-  place first.
+  place first. The stripe that skips an open detail row (THEME-20) comes with them, since its last example needs sticky
+  cells.
 - **Accessibility beyond the automated checks**: forced colours (PRD-A8), 200 % zoom, 320 px width and text spacing
   (PRD-A11), right-to-left (PRD-I3), the "Skip past table" link (PRD-A9), the contrast check over the token pairs
   (PRD-A12), the target size of every control (PRD-A6), and the criterion-by-criterion proof of PRD section 4.3
@@ -74,7 +77,6 @@ Not planned (owner's decisions; each may follow if adopters ask):
 
 [#89]: https://github.com/hniedner/sveltedt/issues/89
 [#92]: https://github.com/hniedner/sveltedt/issues/92
-[#97]: https://github.com/hniedner/sveltedt/issues/97
 [#98]: https://github.com/hniedner/sveltedt/issues/98
 [#100]: https://github.com/hniedner/sveltedt/issues/100
 [#104]: https://github.com/hniedner/sveltedt/issues/104
