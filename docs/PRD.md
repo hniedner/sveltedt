@@ -101,6 +101,8 @@
   Amended by the owner on 2026-12-06 at 09:51 PST ("approved"): PRD-S5's last sentence names who checks the repo-file
   parts: zizmor the SHA pins and the Dependabot cooldown, the gate's own scan the images, write scopes, install-script
   settings, Dependabot's folders and groups and the dependency review; frozen installs are held by review (#474).
+  Amended by the owner on 2026-12-06 ("yes"): PRD-A4 names the status a filter dialog's find field gives while it
+  matches no option, built with FILT-64 and not listed until then (#570).
   Order: PRD (approved) -> spec -> plan -> tests -> code. Order of work (owner): first perfect SvelteDT with its test
   site, only then move on; the first app starts on 1.0.
 - **Date:** 2026-11-17.
@@ -680,8 +682,9 @@ sets `overflow-anchor: none`.
 
 Status messages from inside the component: loading in a polite status, failure in an alert, the row count in a polite
 region whose node is empty while status is not ready or busy, each column move announced, the still-loading text once,
-when the progress indicator shows it (B22), and the stopped text once when `status` becomes `stopped` (B24); each change
-to `failed` is announced, a failure after a retry included.
+when the progress indicator shows it (B22), the stopped text once when `status` becomes `stopped` (B24), and "No options
+match." in a polite status inside a filter dialog while its find field matches no option (B29); each change to `failed`
+is announced, a failure after a retry included.
 
 - **Reason:** WCAG 4.1.3.
 - **Priority:** must

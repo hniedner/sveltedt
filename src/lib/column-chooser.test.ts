@@ -271,6 +271,14 @@ const box = (table: Table, label: string) =>
     exact: true,
   });
 
+// A button of the chooser's entries, by its name. `hidden`: the simulated DOM never shows the popover, so its content
+// has no accessible tree
+const entryButton = (table: Table, name: string) =>
+  within(dialogOf(table)).getByRole<HTMLButtonElement>("button", {
+    name,
+    hidden: true,
+  });
+
 // What a browser sends just before and once it has shown or hidden the popover
 async function beforeToggle(table: Table, to: string) {
   dialogOf(table).dispatchEvent(
@@ -369,6 +377,12 @@ describe("COL-03, the last shown column in the simulated DOM", () => {
     const name = box(table, "Name");
     expect(name.getAttribute("aria-disabled")).toBe("true");
     expect(name.disabled).toBe(false);
+    // Its label carries the class the stylesheet greys (THEME-16), the other labels do not
+    expect(name.closest("label")?.classList.contains("sdt-locked")).toBe(true);
+    for (const label of ["Code", "Date"])
+      expect(
+        box(table, label).closest("label")?.classList.contains("sdt-locked"),
+      ).toBe(false);
     name.click();
     await tick();
     expect(table.oncolumnstate).not.toHaveBeenCalled();
@@ -384,8 +398,12 @@ describe("COL-03, the last shown column in the simulated DOM", () => {
   it("marks no box while two columns are shown", async () => {
     const table = mount({ columnState: { hidden: ["date"] } });
     await beforeToggle(table, "open");
-    for (const label of ["Name", "Code", "Date"])
+    for (const label of ["Name", "Code", "Date"]) {
       expect(box(table, label).hasAttribute("aria-disabled")).toBe(false);
+      expect(
+        box(table, label).closest("label")?.classList.contains("sdt-locked"),
+      ).toBe(false);
+    }
   });
 });
 
@@ -523,18 +541,11 @@ describe("COL-12, a fault that comes and goes after a move announcement", () => 
     hidden: [],
     order: ["code", "name", "date"],
   };
-  // `hidden`: the simulated DOM never shows the popover, so its content has no accessible tree
-  const move = (table: Table, name: string) =>
-    within(dialogOf(table)).getByRole("button", {
-      name,
-      hidden: true,
-    });
-
   it("does not add the move words again", async () => {
     const table = mount();
     await beforeToggle(table, "open");
     const seen = watchAdditions(table.container, MOVED);
-    move(table, "Move later Name").click();
+    entryButton(table, "Move later Name").click();
     await tick();
     expect(
       table.oncolumnstate.mock.calls,
@@ -552,6 +563,111 @@ describe("COL-12, a fault that comes and goes after a move announcement", () => 
     await table.rerender({ columnState: follows, caption: "Orders" });
     expect(table.container.querySelector('[role="alert"]')).toBeNull();
     expect(seen.added()).toBe(1);
+  });
+});
+
+// The chooser's move buttons (COL-08, COL-10, COL-11): real-browser statements (site/browser/columns-order.spec.ts);
+// these rows pin the buttons' handler, their ends and the focus that follows a move in the simulated DOM, where focus
+// inside a popover it never shows does not move, so a row watches the button's focus calls
+describe("COL-08, a press on a move button in the simulated DOM", () => {
+  it.each<[string, string[]]>([
+    ["Move later Name", ["code", "name", "date"]],
+    ["Move earlier Code", ["code", "name", "date"]],
+    ["Move later Code", ["name", "date", "code"]],
+    ["Move earlier Date", ["name", "date", "code"]],
+  ])(
+    "%s: not aria-disabled, emits once with the order",
+    async (name, order) => {
+      const table = mount();
+      await beforeToggle(table, "open");
+      const target = entryButton(table, name);
+      expect(target.hasAttribute("aria-disabled")).toBe(false);
+      target.click();
+      await tick();
+      expect(table.oncolumnstate.mock.calls).toEqual([[{ hidden: [], order }]]);
+    },
+  );
+});
+
+describe("COL-10, the move buttons at the ends in the simulated DOM", () => {
+  it.each(["Move earlier Name", "Move later Date"])(
+    "%s: aria-disabled, a press emits nothing",
+    async (name) => {
+      const table = mount();
+      await beforeToggle(table, "open");
+      const target = entryButton(table, name);
+      expect(target.getAttribute("aria-disabled")).toBe("true");
+      expect(target.disabled).toBe(false);
+      target.click();
+      await tick();
+      expect(table.oncolumnstate).not.toHaveBeenCalled();
+    },
+  );
+});
+
+describe("COL-10 and COL-32, a press on a move or width button focuses it without scrolling, in the simulated DOM", () => {
+  // The focus that stays on the button is a browser row; here the call that keeps the page from scrolling to it
+  it.each(["Move later Name", "Move earlier Name", "Wider Name"])(
+    "%s",
+    async (name) => {
+      const table = mount({
+        columnState: { hidden: [], widths: { name: 200 } },
+      });
+      await beforeToggle(table, "open");
+      const target = entryButton(table, name);
+      const focus = vi.spyOn(target, "focus");
+      target.click();
+      await tick();
+      expect(focus.mock.calls[0]).toEqual([{ preventScroll: true }]);
+    },
+  );
+});
+
+describe("COL-11, focus back on the moved column's button in the simulated DOM", () => {
+  const follows: DataTableColumnState = {
+    hidden: [],
+    order: ["code", "name", "date"],
+  };
+
+  it("once the next order is drawn, the pressed button that lost focus is focused, without scrolling", async () => {
+    const table = mount();
+    await beforeToggle(table, "open");
+    const pressed = entryButton(table, "Move later Name");
+    pressed.click();
+    await tick();
+    expect(
+      document.activeElement,
+      "could not check: the simulated DOM focused the button inside the popover",
+    ).not.toBe(pressed);
+    const focus = vi.spyOn(pressed, "focus");
+    await table.rerender({ columnState: follows });
+    expect(focus.mock.calls).toEqual([[{ preventScroll: true }]]);
+  });
+
+  it("is not taken back once focus has gone elsewhere", async () => {
+    const table = mount();
+    await beforeToggle(table, "open");
+    const pressed = entryButton(table, "Move later Name");
+    pressed.click();
+    await tick();
+    expect(
+      table.oncolumnstate.mock.calls,
+      "could not check: the press did not emit the move",
+    ).toEqual([[follows]]);
+    const elsewhere = document.createElement("input");
+    document.body.append(elsewhere);
+    try {
+      elsewhere.focus();
+      expect(
+        document.activeElement,
+        "could not check: no focus elsewhere",
+      ).toBe(elsewhere);
+      const focus = vi.spyOn(pressed, "focus");
+      await table.rerender({ columnState: follows });
+      expect(focus).not.toHaveBeenCalled();
+    } finally {
+      elsewhere.remove();
+    }
   });
 });
 

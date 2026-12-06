@@ -2,7 +2,7 @@
 
 - **Name:** the test site in `site/`, a private package that shows SvelteDT on pages a real browser can open. It is
   served by a TypeScript server on Node that uses only `node:http` (PRD section 5.3).
-- **Status:** parts 1 to 9 of the site spec. Later parts add their statements to this file; the trace at the end says
+- **Status:** parts 1 to 10 of the site spec. Later parts add their statements to this file; the trace at the end says
   which requirements the statements so far cover.
 - **Scope:** part 1: serving the built site to `GET` requests, the site's imports of SvelteDT, and the list page that
   shows the table with a fixed list of rows. Part 2: the strict policy on the site (the header, SRV-02; the listener,
@@ -12,9 +12,9 @@
   the first part of PRD-W2's endpoint (the route of section 7) and the connection page that the connection helper
   loads through it (section 8). Part 7: the panels page (section 9), the example of a button that opens a panel in the
   table's `panels` snippet. Part 8: the release preview and its "New in this release" page (section 10). Part 9: the
-  local data source's query function behind the route (section 7) and the local page (section 11). Other
-  request methods (beyond the header SRV-02 puts on every response), the rest of the
-  JSON endpoint, the dataset and the other views of PRD-W7 come with later parts.
+  local data source's query function behind the route (section 7) and the local page (section 11). Part 10: the
+  example page (section 12), the table the README shows. Other request methods (beyond the header SRV-02 puts on every
+  response), the rest of the JSON endpoint, the dataset and the other views of PRD-W7 come with later parts.
 
 ## Conventions
 
@@ -1097,6 +1097,54 @@ items by the size chosen.
 - Layer: real browser.
 - Traces: PRD-B9, PRD-B21.
 
+## 12. The example page (EXPAGE, part 10)
+
+- The example page is the build's `example.html`, served at `/example.html`: the table the README shows, in the
+  manner of DataTables' zero-configuration example (FETCHED 2026-12-06,
+  https://datatables.net/examples/basic_init/zero_configuration.html: six columns of staff data, with searching,
+  ordering and paging on). `scripts/readme-screenshot.ts` takes the README's image from it (PRD-T17).
+- "The staff" are 48 synthetic rows `{ id, name, position, office, age, start, salary }` (`site/src/staff.ts`): for
+  row i from 0 to 47, `id` is "s" and i + 1 in two digits; `name` is entry (5i modulo 16) of 16 first names and entry
+  (7i modulo 12) of 12 last names; `position` entry (4i modulo 9) of 9 positions; `office` entry (3i modulo 7) of 7
+  cities; `age` 22 + (17i modulo 43); `start` the ISO date of year 2014 + (7i modulo 12), month 1 + (5i modulo 12)
+  and day 1 + (11i modulo 28); `salary` 48000 + 3000 times (37i modulo 48). The 48 names are distinct, as are the 48
+  salaries.
+- The page's root element carries `data-theme="light"`; the page loads the package's stylesheet and the site's example
+  token set (PRD-T4) as plain CSS, with no Tailwind, and gives its body a system sans-serif font.
+- Under the heading "Staff" (`h1`, which the README's image leaves out), its script calls `createLocalSource` with
+  `rows` returning the staff, the locale `'en'`, the query `{ limit: 10, sort: [{ id: "name", direction: "asc" }] }`
+  and the column map: `name`, `position`, `office`, `age`,
+  `start` (type `'date'`) and `salary` with a `filterValue` giving the text the cell shows. It renders `DataTable`
+  (caption "Staff", region "Staff table", row id `id`) with the source's rows, status, busy, search delay, sort and
+  search props and the columns Name, Position, Office, Age (aligned to the end), Start date and Salary (aligned to the
+  end, shown as "$" and the amount in thousands, as "$123,000"), each sortable both ways, with no filter, no column
+  state and no row or cell class; `PageSize` (`sizes` 10, 25 and 50) as the table's `actions` snippet; and
+  `Pagination` ("Staff pages") after the table.
+- "The first cells" are the "Name" cells of the body rows, in order.
+- Layer: real browser, in Chromium, Firefox and WebKit.
+
+**EXPAGE-01** The example page MUST show the first 10 staff in the order of their names, under the light example
+token set, with no data request.
+- Example: open `/example.html`. The header row holds Name, Position, Office, Age, Start date and Salary; the first
+  cells read Aiko Ashford, Aiko Ellison, Aiko Lindqvist, Amara Dalton, Amara Kimura, Amara Okafor, Ben Castillo, Ben
+  Haddad, Ben Novak and Carlos Brooks; the first row's Salary cell reads "$48,000"; the pager "Staff pages" reads
+  "Showing 1 to 10 of 48 rows"; the table's root element computes `--sdt-surface` as the light set's `#fff`; no data
+  request was sent.
+  - Break that turns it red: the page without the token set (`--sdt-surface` is not defined).
+- Reason: the README's image is this page; what it shows is what an adopter gets from the stylesheet and the example
+  token set, with no class of a test page (PRD-T17).
+- Layer: real browser.
+- Traces: PRD-T17, PRD-T4.
+
+**EXPAGE-02** The example page MUST raise no axe violation, opened and after a press on "Salary".
+- Example: open `/example.html`: axe reports no violation, colour contrast included. Press "Salary": the first three
+  first cells read Aiko Ashford, Amara Kimura and Ben Castillo ($48,000, $51,000 and $54,000), and axe again reports
+  none.
+  - Break that turns it red: the light set's `--sdt-stripe` given as `#475569` (colour contrast on the striped rows).
+- Reason: the README's example is the first table a visitor sees; it meets PRD-A1 with the example token set.
+- Layer: real browser.
+- Traces: PRD-A1, PRD-T17.
+
 ## Trace
 
 ### Statement -> PRD
@@ -1157,6 +1205,8 @@ items by the size chosen.
 | LPAGE-06 | PRD-T8, PRD-S7 |
 | LPAGE-07 | PRD-B10, PRD-S7 |
 | LPAGE-08 | PRD-B9, PRD-B21 |
+| EXPAGE-01 | PRD-T17, PRD-T4 |
+| EXPAGE-02 | PRD-A1, PRD-T17 |
 
 ### PRD must -> statements
 
@@ -1169,7 +1219,7 @@ items by the size chosen.
 | PRD-S7 | NEW-01, NEW-02, NEW-03, PREV-01, PREV-02, SWEEP-01, LPAGE-06, LPAGE-07 | in part: the preview and its "New in this release" page; the workflow's statements are in `spec/release.md`, and the owner's acceptance is his step |
 | PRD-W6 | FULL-01, FULL-02, FULL-03, FULL-04, FULL-05, FULL-06 | in part: the table that `spec/table.md` sections 16 and 18 run on; the page's answers to intents other than the sort and its loading and failed states come with the part that brings the JSON endpoint and the dataset; the rest of PRD-W6 comes later |
 | PRD-W7 | VIEW-01, VIEW-02, VIEW-03, VIEW-04, VIEW-05, FULL-03 | in part: the token set, the density and the variants; `dir=rtl`, the spacing view, the planted slowdowns and two tables on one page come with the parts that need them |
-| PRD-T4 | VIEW-01 | in part: the site ships the set; its values and pairs are `spec/table.md`'s THEME-17, THEME-33 and THEME-34 |
+| PRD-T4 | VIEW-01, EXPAGE-01 | in part: the site ships the set; its values and pairs are `spec/table.md`'s THEME-17, THEME-33 and THEME-34 |
 | PRD-W2 | API-01, API-02, API-03, API-04, API-05 | in part: the route answers the first part of the endpoint, with paging, one ordering column, a refusal of malformed requests and a fixed list; search, column search and further order entries come with later parts; part 9 orders and pages with PRD-B21's query function, as PRD 5.3 asks, which a review reads (section 7) |
 | PRD-B20 | CPAGE-01, CPAGE-02, CPAGE-04, CPAGE-05, CPAGE-06 | in part: the connection page shows the helper loading, paging, sorting, changing the page size of a fixed list through the route and recovering from a failed load; filters on that page come with the helper's later parts |
 | PRD-W9 | SRV-05, SRV-06, SRV-07 | in part, enabling only: SRV-05 to SRV-07 give the real-browser runs one known address; none of W9's own text (the runs, the three engines, CI, the consumer project's journeys, P2) is proven until a statement proves it |
@@ -1177,6 +1227,8 @@ items by the size chosen.
 | PRD-B21 | LPAGE-01, LPAGE-02, LPAGE-03, LPAGE-04 | in part: the local page shows the wrapper sorting, searching, filtering and paging the site's items; the source's own statements are `spec/local.md`'s |
 | PRD-T8 | LPAGE-06 | in part: the local page shows one rule of each hook; the hooks' own statements are `spec/table.md`'s (section 17) |
 | PRD-B10 | LPAGE-07 | in part: the local page shows the chooser hiding and showing a column; the columns' own statements are `spec/table.md`'s (section 12) |
+| PRD-A1 | EXPAGE-02 | in part: the example page holds no axe violation; the criteria's own statements are `spec/table.md`'s |
+| PRD-T17 | EXPAGE-01, EXPAGE-02 | in part: the page the README's image is taken from shows the finished look with the stylesheet and the example token set; the look's own statements are `spec/table.md`'s |
 | PRD-D4 | PANEL-01, PANEL-02 | in part: the guide `docs/guides/panels.md` links the panels page's source; quoting the source waits for a check that holds a quote to its file |
 
 PRD musts of the site left to later parts: PRD-W2 (in part), PRD-W3, PRD-W6 and PRD-W7 (in part, see above), PRD-W8,
