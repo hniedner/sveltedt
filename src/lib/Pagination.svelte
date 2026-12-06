@@ -7,6 +7,7 @@ The pager. Its props are {@link PaginationProps}.
 <script lang="ts">
   import { faultLine } from "./faults.js";
   import { defaultPagerMessages, mergeMessages } from "./messages.js";
+  import PageSize from "./PageSize.svelte";
   import { pageNumbers, pagerState, validatePager } from "./pager.js";
   import type { PaginationProps } from "./types.js";
 
@@ -33,6 +34,12 @@ The pager. Its props are {@link PaginationProps}.
         : ""),
   );
 
+  // The select's handler: validatePager requires `onsize` while `sizes` is not empty, and PageSize calls it only then
+  function onsize(size: number): void {
+    // Stryker disable next-line OptionalChaining: unreachable fallback, PageSize shows a select only with sizes (PAGE-16)
+    props.onsize?.(size);
+  }
+
   // A pressed button takes focus, without scrolling, also where a click does not give it (A11Y-19, A11Y-17), before the
   // callback so an application that moves focus itself keeps its choice. A step that cannot move stays a focusable
   // button and emits nothing (PAGE-05, PAGE-13)
@@ -40,29 +47,15 @@ The pager. Its props are {@link PaginationProps}.
     (event.currentTarget as HTMLElement).focus({ preventScroll: true });
     if (can) props.onpage(offset);
   }
-
-  // The select shows `limit` again until the consumer passes a new one (PAGE-22)
-  function choose(event: Event & { currentTarget: HTMLSelectElement }): void {
-    const size = Number(event.currentTarget.value);
-    event.currentTarget.value = String(props.limit);
-    props.onsize?.(size);
-  }
 </script>
 
 {#if fault !== null}
   <div role="alert">{words.invalidInput}</div>
 {:else}
   <nav class="sdt-pager" aria-label={props.label}>
-    {#if sizes.length > 0}
-      <label>
-        {words.sizeLabel}
-        <select class="sdt-field" value={props.limit} onchange={choose}>
-          {#each sizes as size (size)}
-            <option value={size}>{words.sizeOption(size)}</option>
-          {/each}
-        </select>
-      </label>
-    {/if}
+    <!-- The select is PageSize's (PRD-B9), which renders nothing for no sizes; validatePager has checked its props,
+         so it shows no alert of its own -->
+    <PageSize limit={props.limit} {sizes} {onsize} messages={words} />
     <span>{info}</span>
     <button
       class="sdt-button"
