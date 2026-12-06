@@ -205,13 +205,14 @@ picomatch entry below.
   @vitest/istanbul-lib-coverage and @vitest/istanbul-lib-report 2.1.1, ast-v8-to-istanbul 1.0.8, js-tokens 10.0.0,
   magicast 0.5.5, tinyrainbow 3.2.0. Dependabot moves it with vitest in one group (G11).
 - **@vitest/eslint-plugin 1.6.28:** the Vitest team's lint rules; five are used (no test without an assertion, no
-  expect without a matcher, no focused and no skipped test, each with a canary; and `no-restricted-vi-methods`, the one
-  without a canary, which bans `vi.mock` and `vi.doMock` (#276)), with one exception: `test/console-spy.ts` may call
-  `vi.doMock` for esm-env's `DEV` (#213). The rule reads the method, not the module: review keeps that `vi.doMock` to
-  esm-env. That ban and record 004's import boundaries are proven by the lint test's planted rows, not by a canary: a
-  rule the canaries prove must be set alike for every file of its extension, which the one exception is not, and the
-  canaries cannot sit at the paths the import rules name. Limits, each stated and not caught: the import ban does not
-  read `import.meta.glob`, `vi.importActual` or a `vi` re-exported through a helper; `const { mock } = vi`,
+  expect without a matcher, no focused and no skipped test, and `no-restricted-vi-methods`, which bans `vi.mock` and
+  `vi.doMock` (#276)), with one exception: `test/console-spy.ts` may call `vi.doMock` for esm-env's `DEV` (#213). The
+  rule reads the method, not the module: review keeps that `vi.doMock` to esm-env. No test plants these rules' forms or
+  record 004's import boundaries: the streamlining of 2026-12-01 removed the canaries of third-party tools, so review
+  keeps their configuration in `eslint.config.mjs` (#475). The gate's own `node:test` files are outside these rules;
+  the `no-skip` reporter fails a skipped or todo test there (gates.md "What runs"). Limits, each stated and not
+  caught: the import ban does not read `import.meta.glob`, `vi.importActual` or a `vi` re-exported through a
+  helper; `const { mock } = vi`,
   `vi.importMock` and `vi.unmock` are not banned; a test in a sub-folder of `src/lib/parts/` is under the parts' own
   block, but a `../` import of a part from there (`../Search.svelte`) holds no `parts/` and is not caught; the package
   entries are listed by hand in the files of the second import block; a file under `src/` outside `src/lib` that
