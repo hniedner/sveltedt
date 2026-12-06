@@ -105,3 +105,30 @@ describe("The search field in the server render", () => {
     expect(errors()).toEqual([]);
   });
 });
+
+// No marker: the column statements are real-browser ones; this row pins the server markup of a resizable table with the
+// chooser, where THEME-07's static ban cannot see every form: no `style` attribute (the widths come through the CSSOM
+// once hydrated), the button "Columns" and one separator per column
+describe("The column controls in the server render", () => {
+  it("holds Columns and a separator per column, no style attribute, and writes no console line", () => {
+    const { body } = render(DataTable<Item>, {
+      props: {
+        rows: [{ id: "r1" }],
+        columns: ["a", "b", "c"].map((id) => ({
+          id,
+          label: id.toUpperCase(),
+          value: ({ row }: { row: Item }) => row.id,
+        })),
+        getRowId: ({ row }: { row: Item }): string => row.id,
+        caption: "Orders",
+        regionLabel: "Orders table",
+        columnState: { hidden: [], widths: { a: 200 } },
+        oncolumnstate: () => undefined,
+      },
+    });
+    expect(body).toContain(">Columns</button>");
+    expect(body.match(/role="separator"/g)).toHaveLength(3);
+    expect(body).not.toContain("style=");
+    expect(errors()).toEqual([]);
+  });
+});

@@ -81,6 +81,7 @@ const expectUnder = ({ box, button }: Found) =>
   ).toBeLessThanOrEqual(TOLERANCE);
 
 // The placement rows, run with no widths and with the widths given
+// @spec("COL-40")
 const placementRows = (widths: boolean) => {
   for (const viewport of [
     { width: 1280, height: 800 },
@@ -148,7 +149,6 @@ const placementRows = (widths: boolean) => {
   });
 };
 
-// @spec("COL-40")
 for (const widths of [false, true])
   test.describe(`COL-40, the open chooser lies under Columns, its end at the button's end${widths ? ", widths given" : ""}`, () =>
     placementRows(widths));
