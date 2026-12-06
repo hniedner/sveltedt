@@ -1,7 +1,13 @@
-import { firstFault, hasDuplicate, isEmpty } from "./checks.js";
+import {
+  firstFault,
+  hasDuplicate,
+  isEmpty,
+  isRowId,
+  rowKey,
+} from "./checks.js";
 import type { TableFault } from "./faults.ts";
 import { filterOf } from "./filters.js";
-import type { DataTableProps, DataTableSelection } from "./types.ts";
+import type { DataTableProps } from "./types.ts";
 
 // undefined never reaches here: DataTable.svelte defaults status to 'ready' first; null does, and is refused (RND-05)
 const STATUSES: readonly unknown[] = ["loading", "ready", "failed", "stopped"];
@@ -17,8 +23,8 @@ const isSortEntry = (entry: unknown): boolean =>
 // No type guard on purpose: Array.isArray would widen a readonly array to any[]
 const isList = (value: unknown): boolean => Array.isArray(value);
 
-// The code of the first fault, in the order of RND-05's table, SORT-15's, FILT-32's, COL-25's, THEME-31's and then
-// THEME-61's, or null when the input is valid
+// The code of the first fault, in the order of RND-05's table, SORT-15's, FILT-32's, COL-25's, SEL-10's, CHILD-09's,
+// THEME-31's and then THEME-61's, or null when the input is valid
 export function validateTable<Row>(
   input: Pick<
     DataTableProps<Row>,
@@ -41,6 +47,10 @@ export function validateTable<Row>(
     | "selection"
     | "onselectrow"
     | "onselectpage"
+    | "detail"
+    | "detailName"
+    | "expanded"
+    | "onexpand"
     | "striped"
     | "hover"
     | "cellBorders"
@@ -105,11 +115,13 @@ const propFault = <Row>(
   styleFault(input);
 
 // The faults of the state the application keeps for the table: the column state's (COL-25), then the selection's
-// (SEL-10)
+// (SEL-10), then the child rows' (CHILD-09)
 const stateFault = <Row>(
   input: Parameters<typeof validateTable<Row>>[0],
 ): TableFault | null =>
-  columnStateFault(input.columnState) ?? rowSelectionFault(input);
+  columnStateFault(input.columnState) ??
+  rowSelectionFault(input) ??
+  detailFault(input);
 
 // COL-25: the column state given and not an object, `hidden` not a list, `order` given and not a list, `widths` given
 // and not an object: a wrong shape. Null is no state, no order and no widths; content that no longer fits the columns
@@ -142,25 +154,51 @@ function rowSelectionFault<Row>(
     )
   )
     return "selectionInvalid";
-  return rowsNamed(input.rows, selection) ? null : "selectionInvalid";
+  return rowsNamed(input.rows, (row) => {
+    selection.isSelected({ row });
+    return selection.name({ row });
+  })
+    ? null
+    : "selectionInvalid";
+}
+
+// CHILD-09: `expanded` given and not a list of row ids; `detail` given and not a function, or given without both
+// functions, or with a fault of `rowsNamed`. Null and undefined are no list and no detail; `detailName` is read only
+// with `detail`, and an id on no row of the page is no fault
+function detailFault<Row>(
+  input: Parameters<typeof validateTable<Row>>[0],
+): TableFault | null {
+  const { detail, detailName, expanded } = input;
+  const named = (): boolean =>
+    typeof detailName === "function" &&
+    rowsNamed(input.rows, (row) => detailName({ row }));
+  return firstFault<TableFault>([
+    [
+      "detailInvalid",
+      () =>
+        given(expanded) &&
+        !(isList(expanded) && (expanded as unknown[]).every(isRowId)),
+    ],
+    [
+      "detailInvalid",
+      () => given(detail) && !(functions(detail, input.onexpand) && named()),
+    ],
+  ]);
 }
 
 const functions = (...values: unknown[]): boolean =>
   values.every((value) => typeof value === "function");
 
-// For each row given, its name is a text with a character and no call throws. Run before the markup, as THEME-56's
-// hooks, so a throw never reaches it. `rows` may be left out while not ready (STATE-08); rows given then are read as
-// RND-05 reads their ids
+// For each row given, the name `nameOf` reads (a box's, SEL-10, or a details button's, CHILD-09) is a text with a
+// character and no call throws. Run before the markup, as THEME-56's hooks, so a throw never reaches it. `rows` may be
+// left out while not ready (STATE-08); rows given then are read as RND-05 reads their ids
 function rowsNamed<Row>(
   rows: DataTableProps<Row>["rows"],
-  selection: DataTableSelection<Row>,
+  nameOf: (row: Row) => unknown,
 ): boolean {
   if (!isList(rows)) return true;
   try {
-    return rows.every((row) => {
-      selection.isSelected({ row });
-      return !isEmpty(selection.name({ row }));
-    });
+    return rows.every((row) => !isEmpty(nameOf(row)));
   } catch {
     return false;
   }
@@ -254,7 +292,7 @@ function readId<Row>(
 ): string | null {
   try {
     const id: unknown = getRowId({ row });
-    return typeof id === "string" || Number.isFinite(id) ? String(id) : null;
+    return isRowId(id) ? rowKey(id) : null;
   } catch {
     return null;
   }
