@@ -2107,12 +2107,14 @@ in the order and absent while it is not, and `data-sdt-ranked` is present exactl
 - Traces: PRD-B5, PRD-A1, PRD-T17.
 
 **SORT-29** With the stylesheet and no `--sdt-*` defined, each sort mark MUST show DataTables' two stacked triangles,
-each a border box of 8 by 5 CSS px clipped to a triangle: both muted while its column is not in the order; in an order of one column, its direction's triangle
-full and the other muted; in an order of more than one column, only its direction's triangle, full, with the rank below
-the upward triangle or above the downward one. A muted triangle MUST have a contrast of at least 3 against the header.
+each a border box of 8 by 5 CSS px clipped to a triangle: both muted while its column is not in the order; in an order
+of one column, its direction's triangle full and the other muted; in an order of more than one column, only its
+direction's triangle, full, with the rank below the upward triangle or above the downward one. A muted triangle MUST
+have a contrast of at least 3 against the header.
 - Examples (site/sort-plain.html; the test runs every row in Chromium, Firefox and WebKit; the up triangle is the mark's
-  `::before`, the down one its `::after`; "shown" means its computed `display` is not `none` and its border on the
-  side away from its point (`border-block-end` up, `border-block-start` down) is `solid` and wider than 0; "full" means
+  `::before`, the down one its `::after`; "shown" means its computed `display` is not `none`, its `visibility` is
+  `visible`, and its border on the side away from its point (`border-block-end` up, `border-block-start` down) is
+  `solid` and wider than 0; "full" means
   its `color` equals its header cell's; "muted" means its `color` is the control border,
   `color-mix(in srgb, CanvasText 55%, Canvas)` computed on a reference element as THEME-52 computes a system colour,
   or `--sdt-control-border` where it is set; the pointer is outside the table):

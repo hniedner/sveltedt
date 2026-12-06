@@ -182,7 +182,9 @@
       data-sdt-direction={sorting.direction ?? undefined}
       data-sdt-ranked={sorting.rank === null ? undefined : ""}
     >
-      {#if sorting.rank !== null}{words.sortRank(sorting.rank)}{/if}
+      {#if sorting.rank !== null}<span class="sdt-rank">
+          {words.sortRank(sorting.rank)}
+        </span>{/if}
     </span>
   {:else}
     <!-- An element, so the stylesheet's gap reaches the part after it (THEME-58) -->

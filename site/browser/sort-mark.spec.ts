@@ -58,6 +58,7 @@ const read = (mark: Locator) =>
         display: style.display,
         shown:
           style.display !== "none" &&
+          style.visibility === "visible" &&
           style.getPropertyValue(`border-block-${edge}-style`) === "solid" &&
           width > 0,
         height: width,
