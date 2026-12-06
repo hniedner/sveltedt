@@ -1032,7 +1032,7 @@ how many of all.
 region.
 - Example: open `/local.html`, press "Filter Region" and, in the dialog "Region filter", the checkbox "(empty)". The
   first cells read Item 15, 25, 10, 20, 5; the pager reads "Showing 1 to 5 of 5 rows (filtered from 25 total rows)".
-  - Break that turns it red: `onfilter` not passed to `DataTable`.
+  - Break that turns it red: `onfilters` not passed to `DataTable`.
 - Reason: a categorical filter's option for no value keeps the rows whose value is empty (PRD-B21, PRD-B29).
 - Layer: real browser.
 - Traces: PRD-B21.
