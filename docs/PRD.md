@@ -92,6 +92,9 @@
   Amended by the owner on 2026-12-05 (his choice "Amend PRD-K2 (Recommended)"): PRD-K2's `package.json` has no
   `sideEffects` field, which keeps a bare import of the stylesheet, in place of a field that lists it; SvelteKit
   withdrew its advice to set the field on 2026-12-02 (#465).
+  Amended by the owner on 2026-12-06 at 09:51 PST ("approved"): PRD-S5's last sentence names who checks the repo-file
+  parts: zizmor the SHA pins and the Dependabot cooldown, the gate's own scan the images, write scopes, install-script
+  settings, Dependabot's folders and groups and the dependency review; frozen installs are held by review (#474).
   Order: PRD (approved) -> spec -> plan -> tests -> code. Order of work (owner): first perfect SvelteDT with its test
   site, only then move on; the first app starts on 1.0.
 - **Date:** 2026-11-17.
