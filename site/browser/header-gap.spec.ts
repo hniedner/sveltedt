@@ -1,8 +1,9 @@
 // The gap between the parts of a header cell (spec/table.md THEME-58), against site/columns.html (Name: a grip, a sort
 // button, a sort mark, a filter button), site/filters.html (Region: sortable with a filter; Link: not
 // sortable, with a filter), site/table.html (Name: its label alone) and site/host-none.html?align=end (Code: aligned
-// end, not sortable, with a filter). A part is found by its place in the cell, not by
-// its class or text, so a later sort mark of another shape keeps these rows.
+// end, not sortable, with a filter; with &resizable, 200 px wide and resizable). A part is found by its place in the
+// cell, not by its class or text, so a later sort mark of another shape keeps these rows; a column's separator, found
+// by its role, is no part.
 import { expect, test, type Locator, type Page } from "@playwright/test";
 import { headerOf, set } from "./columns-page.ts";
 
@@ -25,7 +26,8 @@ const measure = (cell: Locator): Promise<Measure> =>
         : { start: rect.left, end: rect.right };
     const boxOf = (node: ChildNode): { rect: DOMRect; of: Element } | null => {
       if (node instanceof Element)
-        return getComputedStyle(node).display === "none"
+        return getComputedStyle(node).display === "none" ||
+          node.getAttribute("role") === "separator"
           ? null
           : { rect: node.getBoundingClientRect(), of: node };
       if (node.nodeType !== Node.TEXT_NODE || !node.textContent?.trim())
@@ -191,4 +193,53 @@ test.describe("THEME-58, the parts of a header cell stand 0.375em apart, and the
             "the gap makes the cell taller",
           ).toBeLessThanOrEqual(0.5);
         });
+});
+
+// The resizable table's rows: the separator takes no gap, and it shortens the line it ends by its 24 px box less the
+// cell's end padding it lies over (14 px), so the end-aligned Code's filter button ends that far from the content edge
+const resizable = async (
+  page: Page,
+  dir: string,
+  size: (typeof sizes)[number],
+) => {
+  await page.goto("/host-none.html?align=end&resizable");
+  await page.evaluate((d) => (document.documentElement.dir = d), dir);
+  const separators = page.getByRole("separator");
+  await expect(separators, "could not check: no separators").toHaveCount(2);
+  for (const label of ["Name", "Code"]) await size.set(headerOf(page, label));
+  return separators;
+};
+
+// @spec("THEME-58")
+test.describe("THEME-58 in a resizable table, the separator takes no gap and ends Code's line 14 px short", () => {
+  for (const dir of ["ltr", "rtl"] as const)
+    for (const size of sizes) {
+      test(`${dir}, ${size.name}: each column's separator has a margin-inline-start of 0px`, async ({
+        page,
+      }) => {
+        const separators = await resizable(page, dir, size);
+        for (const separator of await separators.all())
+          await expect(separator).toHaveCSS("margin-inline-start", "0px");
+      });
+      test(`${dir}, ${size.name}: Code, aligned end, 200 px wide, ends its filter button 14 px before the content edge`, async ({
+        page,
+      }) => {
+        await resizable(page, dir, size);
+        const cell = headerOf(page, "Code");
+        await expect(
+          cell.getByRole("separator"),
+          "could not check: Code holds no separator",
+        ).toHaveCount(1);
+        // The grip comes with `oncolumnstate` (COL-13), so a resizable column has one; the filter button is last
+        const measured = await measure(cell);
+        expect(
+          measured.parts.length,
+          "could not check: Code shows its grip, label and filter button",
+        ).toBe(3);
+        expect(
+          Math.abs(offEdge(measured, "end") - 14),
+          `the filter button ends ${offEdge(measured, "end")} px before the content edge, 14 wanted`,
+        ).toBeLessThanOrEqual(0.5);
+      });
+    }
 });
