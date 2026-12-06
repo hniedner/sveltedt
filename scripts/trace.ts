@@ -1,5 +1,6 @@
 // The trace step (G6): reads the spec statements, the @spec markers in the tests and the shared test run's results,
-// and says which statements have a passing test, which fail the check, and which no marker names (listed, exit 0).
+// and says which statements have a passing test, which fail the check, which no marker names (listed, exit 0) and
+// which are held by review (listed, exit 0).
 // It writes the shared test run's report to reports/test/ and each marked test file's results to reports/trace/.
 import { existsSync, readFileSync, realpathSync, writeFileSync } from "node:fs";
 import { createRequire } from "node:module";
@@ -24,6 +25,7 @@ export interface Statement {
   id: string;
   file: string;
   line: number; // 1-based line of the `**ID**` line
+  review: boolean; // its layer is review alone: no test names it, and it blocks no release (gates.md G6)
 }
 
 const STATEMENT = /^\*\*([A-Z][A-Z0-9]*-\d+)\*\*/;
@@ -36,6 +38,11 @@ const STATEMENT = /^\*\*([A-Z][A-Z0-9]*-\d+)\*\*/;
 const LOOSE =
   /^\*\*\s*[A-Za-z][A-Za-z0-9]*\s*-\s*\d[A-Za-z0-9]*\s*[:.,;!]?\s*\*\*/;
 const FENCE = /^\s*(?:```|~~~)/;
+/**
+ * The layer of a statement that review holds, by design untested: `review` alone, in any case, with or without the
+ * full stop. It is read over the whole bullet, its indented continuation lines included.
+ */
+const REVIEW = /^- Layer: review\.?$/i;
 
 /**
  * The statements of one spec file. A statement runs from its `**ID**` line to the next one (or a heading); one
@@ -80,10 +87,24 @@ export function parseSpec(
     const at = `${file}:${i + 1}: ${id}`;
     if (reason < 0) problems.push(`${at}: no "- Reason:" line`);
     else if (layer < 0) problems.push(`${at}: no "- Layer:" line`);
-    statements.push({ id, file, line: i + 1 });
+    statements.push({
+      id,
+      file,
+      line: i + 1,
+      review:
+        layer >= 0 &&
+        REVIEW.test(bullet(block, layer).replace(/\s+/g, " ").trim()),
+    });
   }
   if (!statements.length) problems.push(`${file}: no statement found`);
   return { statements, problems };
+}
+
+/** The bullet that starts at `block[at]`, with its indented continuation lines. */
+function bullet(block: string[], at: number): string {
+  let end = at + 1;
+  while (end < block.length && /^\s+\S/.test(block[end])) end++;
+  return block.slice(at, end).join(" ");
 }
 
 export interface Marker {
@@ -255,7 +276,7 @@ export function traceSources(list: Set<string>): {
   };
 }
 
-/** A problem line for each marker that names no spec statement. */
+/** A problem line for each marker that names no spec statement, and for each that names a statement held by review. */
 export function judgeMarkers(
   markers: Marker[],
   statements: Statement[],
@@ -263,7 +284,13 @@ export function judgeMarkers(
   const byId = new Map(statements.map((s) => [s.id, s]));
   return markers.flatMap((m) => {
     const at = `${m.file}:${m.line}: ${m.id}`;
-    return byId.has(m.id) ? [] : [`${at}: no spec holds this statement`];
+    const s = byId.get(m.id);
+    if (!s) return [`${at}: no spec holds this statement`];
+    return s.review
+      ? [
+          `${at}: the statement is held by review (its layer), so no test names it`,
+        ]
+      : [];
   });
 }
 
@@ -558,18 +585,20 @@ function trace(
     }
   }
   const named = new Set(markers.map((m) => m.id));
-  const untested = statements
-    .filter((s) => !named.has(s.id) && !gate.has(s.id))
-    .map((s) => s.id);
-  const byGate = statements.filter((s) => !named.has(s.id) && gate.has(s.id));
+  const held = statements.filter((s) => s.review).map((s) => s.id);
+  const open = statements.filter((s) => !s.review && !named.has(s.id));
+  const untested = open.filter((s) => !gate.has(s.id)).map((s) => s.id);
+  const byGate = open.filter((s) => gate.has(s.id));
   const gateSteps = [...new Set(byGate.flatMap((s) => gate.get(s.id) ?? []))];
   const tested = new Set(ok.map((m) => m.id));
-  const listed = untested.length
-    ? [
-        `not yet tested (${untested.length}):`,
-        ...untested.map((id) => `  ${id}`),
-      ]
-    : [];
+  const heading = (title: string, ids: string[]): string[] =>
+    ids.length
+      ? [`${title} (${ids.length}):`, ...ids.map((id) => `  ${id}`)]
+      : [];
+  const listed = [
+    ...heading("not yet tested", untested),
+    ...heading("held by review", held),
+  ];
   if (findings.length)
     return result(FINDING, `${findings.length} problem(s)`, [
       ...findings,
@@ -583,7 +612,7 @@ function trace(
     ]);
   return result(
     PASS,
-    `${specFiles.length} spec file(s), ${statements.length} statement(s), ${markers.length} marker(s), ${results} test result(s) read; ${tested.size} of ${statements.length} statements tested${byGate.length ? ` by a marked test, ${byGate.length} by a gate step (${gateSteps.join(", ")})` : ""}${left.length ? `; ${left.length} marker(s) left to the browser step` : ""}`,
+    `${specFiles.length} spec file(s), ${statements.length} statement(s), ${markers.length} marker(s), ${results} test result(s) read; ${tested.size} of ${statements.length} statements tested${byGate.length ? ` by a marked test, ${byGate.length} by a gate step (${gateSteps.join(", ")})` : ""}${held.length ? `, ${held.length} held by review` : ""}${left.length ? `; ${left.length} marker(s) left to the browser step` : ""}`,
     listed,
   );
 }

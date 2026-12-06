@@ -89,6 +89,21 @@ test("trace: a statement without a Layer line is a problem naming it", () => {
     /spec\/a\.md:3: TST-01: no "- Layer:" line/,
   );
 });
+test("trace: a statement is held by review only when its layer is review alone", () => {
+  for (const [layer, review] of [
+    ["- Layer: review.", true],
+    ["- Layer: review", true],
+    ["- Layer: Review.", true],
+    ["- Layer: review\n  and a static check of the rest.", false],
+    ["- Layer: static check\n  of the rest; review.", false],
+    ["- Layer: review and a static check.", false],
+    ["- Layer: static check; review of the rest.", false],
+    ["- Layer: component.", false],
+  ] as const) {
+    const [s] = parseSpec("spec/a.md", spec({ layer })).statements;
+    assert.equal(s.review, review, layer);
+  }
+});
 
 const MARK = '// @spec("TST-01")';
 const markers = (source: string) => readMarkers("src/a.test.ts", source);
@@ -252,23 +267,24 @@ const STEP_SCRIPTS: Record<string, string[]> = {
   package: ["check-package.ts"],
   consumer: ["check-consumer.ts"],
 };
-test("trace: each id a step proves is a statement of the real spec and is named in that step's script", () => {
+test("trace: each id a step proves is a statement of the real spec, not one held by review, and is named in that step's script", () => {
   const root = join(dirname(fileURLToPath(import.meta.url)), "..");
-  const held = new Set(
+  const byId = new Map(
     readdirSync(join(root, "spec"))
       .filter((f) => f.endsWith(".md"))
       .flatMap(
         (f) =>
           parseSpec(f, readFileSync(join(root, "spec", f), "utf8")).statements,
       )
-      .map((s) => s.id),
+      .map((s) => [s.id, s]),
   );
   const wrong = Object.entries(PROVES).flatMap(([step, ids]) => {
     const source = (STEP_SCRIPTS[step] ?? [])
       .map((f) => readFileSync(join(root, "scripts", f), "utf8"))
       .join("\n");
     return ids.flatMap((id) => [
-      ...(held.has(id) ? [] : [`${id}: no spec holds it`]),
+      ...(byId.has(id) ? [] : [`${id}: no spec holds it`]),
+      ...(byId.get(id)?.review ? [`${id}: held by review, never proved`] : []),
       ...(new RegExp(`\\b${id}\\b`).test(source)
         ? []
         : [`${id}: ${step}'s script does not name it`]),
@@ -432,6 +448,50 @@ test("trace: a spec that no test names lists every statement", () => {
   const out = expectTrace(fixture(), 0);
   assert.match(out, /not yet tested \(2\):\n {4}TST-01\n {4}TST-02/);
 });
+const REVIEW_SPEC = SPEC_TEXT.replace(
+  "- Reason: a reader finds one.\n- Layer: unit.",
+  "- Reason: a reader finds one.\n- Layer: review.",
+);
+assert.notEqual(
+  REVIEW_SPEC,
+  SPEC_TEXT,
+  "REVIEW_SPEC no longer plants its layer",
+);
+test("trace: a statement held by review exits 0 under `held by review`, never as tested or not yet tested", () => {
+  const out = expectTrace(
+    fixture({ "spec/a.md": REVIEW_SPEC, "src/a.test.ts": ONE() }),
+    0,
+  );
+  assert.match(out, /^ {2}held by review \(1\):\n {4}TST-02$/m);
+  assert.doesNotMatch(out, /not yet tested/);
+  assert.match(
+    out.trim().split("\n").at(-1)!,
+    /; 1 of 2 statements tested, 1 held by review$/,
+  );
+});
+test("trace: a statement held by review is listed beside the untested ones, each under its own heading", () => {
+  const out = expectTrace(fixture({ "spec/a.md": REVIEW_SPEC }), 0);
+  assert.match(out, /^ {2}not yet tested \(1\):\n {4}TST-01$/m);
+  assert.match(out, /^ {2}held by review \(1\):\n {4}TST-02$/m);
+});
+test("trace: a marker that names a statement held by review is the one finding, beside a good marker", () => {
+  const out = expectTrace(
+    fixture({
+      "spec/a.md": REVIEW_SPEC,
+      "src/a.test.ts": ONE(),
+      "src/b.test.ts": ONE("TST-02"),
+    }),
+    1,
+  );
+  assert.match(
+    out,
+    /^ {2}src\/b\.test\.ts:2: TST-02: the statement is held by review \(its layer\), so no test names it$/m,
+  );
+  assert.match(
+    out.trim().split("\n").at(-1)!,
+    /^FINDING trace: 1 problem\(s\)$/,
+  );
+});
 
 /** A marked test written as `body` in its own file, so a `.only` in one case cannot touch another. */
 const planted = (name: string, body: string) => ({
@@ -512,6 +572,18 @@ test("trace: a marker in any other test file, under site/browser/ or not, expect
       expectTrace(fixture({ [f]: PW(), "src/b.test.ts": ONE("TST-02") }), 3),
       /TST-01: the test file is not in the results/,
     );
+});
+test("trace: a marker in a browser spec that names a statement held by review is a finding of trace", () => {
+  assert.match(
+    expectTrace(
+      fixture({
+        "spec/a.md": REVIEW_SPEC,
+        "site/browser/a.spec.ts": PW(mark("TST-02")),
+      }),
+      1,
+    ),
+    /site\/browser\/a\.spec\.ts:2: TST-02: the statement is held by review/,
+  );
 });
 test("trace: a malformed marker in a browser spec is still a finding of trace", () => {
   assert.match(

@@ -61,11 +61,12 @@ Cost is measured (section 12) only to plan; it is never a reason to skip a check
    contract check, or a regression test that failed before the fix, each under its statement; a test that alone pins
    logic or kills a mutant is not scaffolding. One statement is one commit, holding its tests and its code, so no
    commit ever holds a failing test.
-7. **Trace.** A check (`trace`, G6) reads the test results. Every statement must have a test that ran and passed, with
-   one exception: a statement that no test names yet may be merged, and the check then lists it as *not yet tested*,
-   never as a pass. An untested statement blocks the close of its milestone, and blocks 1.0 and every release after
-   it; a release before 1.0 may ship while statements of open milestones are not yet tested, and its notes say how
-   many.
+7. **Trace.** A check (`trace`, G6) reads the test results. Every statement whose layer is not review must have a test
+   that ran and passed, with one exception: a statement that no test names yet may be merged, and the check then
+   lists it as *not yet tested*, never as a pass. A statement whose layer is review is held by the review of each
+   change and listed as *held by review*; it blocks nothing. An untested statement blocks the close of its milestone,
+   and blocks 1.0 and every release after it; a release before 1.0 may ship while statements of open milestones are
+   not yet tested, and its notes say how many.
    A skipped test or a test of no statement fails. A change to a statement's text is read in its diff, together with
    its tests.
    The gate's own tests (under `scripts/`) are outside the trace: they are contract checks of the companion's rules,

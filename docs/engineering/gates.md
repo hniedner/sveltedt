@@ -24,9 +24,9 @@ A standard tool is judged by its exit code. A check of our own (`scripts/check-*
   *could not check*;
 - **distinct exit codes**: 0 pass, 1 finding, 2 crash or bad input, 3 could not check;
 - **could not check blocks** exactly like a finding, and it is reported under its own name, never as pass;
-- two non-blocking states, each exiting 0 and printed under its own name, never as pass: G6's *not yet tested*, and
-  *not applicable*, with its reason, when nothing of the step's kind is present (no site, no stylesheet yet, no
-  change under `src/`);
+- three non-blocking states, each exiting 0 and printed under its own name, never as pass: G6's *not yet tested*
+  and *held by review*, and *not applicable*, with its reason, when nothing of the step's kind is present (no site,
+  no stylesheet yet, no change under `src/`);
 - **a planted canary** where a PRD statement asks for one: the inline-script scan (PRD-W4), the stylesheet scans
   (PRD-E1 and the theming statements), the class scan (THEME-08) and the workflow and settings scan (SUP-01, SUP-03
   and SUP-06 to SUP-10 of `spec/release.md`); the diff-coverage reader also reads a planted report first.
@@ -74,7 +74,8 @@ only on Linux, in CI.
 ## G6. `trace`
 
 - Reads test results, not test names (Vitest JSON; for browser specs the `browser` step reads Playwright JSON).
-  Every statement has at least one test that ran and passed, except one reported as *not yet tested*.
+  Every statement has at least one test that ran and passed, except one reported as *not yet tested* or *held by
+  review*.
 - Marker: `// @spec("TABLE-07")`, a leading comment of the test statement it names. A malformed marker, a marker in
   any other position, two on one statement, or an id no spec holds fails.
 - The results of a marker in a browser spec (`site/browser/**/*.spec.ts`) are judged by the `browser` step, in the
@@ -98,15 +99,17 @@ only on Linux, in CI.
   read it.
 - The trace is a map of which statement has a passing proof, not a proof that the proof can fail: that is the
   author's stated break (method section 2) and review.
-- *Not yet tested* means that no marker names the statement and no gate step proved it in the run. The check exits
-  0 on untested statements and prints their ids under the heading `not yet tested`, never under pass. A skipped,
-  failing or focused test (`.skip`, `.only`, `.todo`, `.fails`) is never this state; it fails.
+- *Not yet tested* means that no marker names the statement, no gate step proved it in the run and its layer is not
+  review. The check exits 0 on untested statements and prints their ids under the heading `not yet tested`, never
+  under pass. A skipped, failing or focused test (`.skip`, `.only`, `.todo`, `.fails`) is never this state; it fails.
 - A statement runs from its `**ID**` line to the next statement or heading; one with no `- Reason:` or no `- Layer:`
   line fails, an id defined twice fails, and a line that looks like an id but is not one (`**tst-01**`) fails. A spec
   file it cannot read, or a file under `spec/` that is not a top-level `.md`, is could not check.
 - A change to a statement's text is read in its diff, together with the tests that name it. A deleted test is
-  caught only by review and by the statement reappearing in the *not yet tested* list. Before 1.0 a release's notes give the untested count; from 1.0 on a release
-  needs every statement tested (PRD release criteria).
+  caught only by review and by the statement reappearing in the *not yet tested* list. Before 1.0 a release's notes
+  give the untested count; from 1.0 on a release needs every statement tested (PRD release criteria), except a
+  statement whose layer is `review` alone, which the check lists under *held by review*; a marker that names it
+  fails.
 
 ## G8. `mutation` (weekly and before a release)
 
