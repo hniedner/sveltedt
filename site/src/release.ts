@@ -30,7 +30,7 @@ export const release: Release = {
         {
           label: "The local page's filters",
           href: "/local.html",
-          shows: "Filter Region",
+          shows: "Item 22",
         },
       ],
     },
