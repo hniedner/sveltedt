@@ -1234,16 +1234,19 @@ options `scripts/check-reference.ts` sets.
   | Copy | Result |
   |---|---|
   | the repository as it is | passes, naming each file compared |
-  | a file added to `docs/api/` that TypeDoc does not write | finding naming that file |
-  | `docs/api/connection.md` deleted | finding naming it |
+  | a file added to `docs/api/` that TypeDoc does not write | finding naming that file and no other |
+  | one byte added to `docs/api/connection.md` | finding naming it and no other file |
+  | `docs/api/connection.md` deleted | finding naming it and no other file |
   | `docs/api/` absent | finding naming each file TypeDoc writes |
   | a `{@link}` in a comment of `src/lib` that resolves to nothing | finding with TypeDoc's message |
   | no `node_modules` (TypeDoc not installed) | could not check |
   | a prop renamed in `src/lib/types.ts`, a file added to `docs/api/` and `docs/api/connection.md` deleted | finding naming `docs/api/sveltedt.md` |
-  | the same, then `node scripts/check-reference.ts --write` | passes, and `docs/api/` holds the renamed prop and no file TypeDoc does not write |
+  | the same, then `node scripts/check-reference.ts --write` | passes, and `docs/api/` holds the renamed prop, `connection.md` again and no file TypeDoc does not write |
   | the broken `{@link}`, then `--write` | finding, and `docs/api/` is left as it was |
 
-  Every finding names the command that rewrites the reference. Break that turns it red: a prop renamed in
+  Every finding names the command that rewrites the reference. The command line checks and writes only the `--root`
+  it is given, not the copy it runs from, and exits as G1 of `docs/engineering/gates.md` says (2 for an unknown
+  argument). Break that turns it red: a prop renamed in
   `src/lib/types.ts` with the reference left as it was.
 - Reason: one source for the reference (PRD-D2); a reference kept by hand drifts from the types a consumer compiles
   against. It is read from the packed declarations, so it shows what the tarball ships, not the source.

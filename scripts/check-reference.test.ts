@@ -77,37 +77,54 @@ test("REF-01: the repository's docs/api equals what TypeDoc writes from the pack
 });
 
 // The first row passes only when the real docs/api holds exactly the pages TypeDoc writes; the rows that change docs/api
-// alone compare a copy of it with those pages, so they need no pack and no TypeDoc run of their own
-const WRITTEN: ReadonlyMap<string, string> = new Map(
-  PAGES.map((p) => [p, page(ROOT, p)]),
-);
+// alone compare a copy of it with those pages, so they need no pack and no TypeDoc run of their own. Read when a row
+// runs, so a page missing from the real docs/api fails the first row by name, not the loading of this file
+const written = (): ReadonlyMap<string, string> =>
+  new Map(PAGES.map((p) => [p, page(ROOT, p)]));
+/** A folder holding a copy of the real docs/api only, which is all compare reads. */
+function copyOfReference(): string {
+  const dir = join(tmp, `copy${String(++copies)}`);
+  cpSync(join(ROOT, "docs/api"), join(dir, "docs/api"), { recursive: true });
+  return dir;
+}
 
-test("REF-01: a file TypeDoc does not write, added to docs/api, is a finding naming it", () => {
-  const dir = copyOfRepo(false);
+test("REF-01: a file TypeDoc does not write, added to docs/api, is a finding naming it and no other file", () => {
+  const dir = copyOfReference();
   writeFileSync(join(dir, "docs/api/extra.md"), "# Extra\n");
-  const r = compare(WRITTEN, dir);
+  const r = compare(written(), dir);
   assertFinding(r);
-  assert.ok(
-    named(r).some((d) => d.includes("docs/api/extra.md")),
-    r.details.join("\n"),
-  );
+  assert.deepEqual(named(r), [
+    "docs/api/extra.md: extra; typedoc does not write it",
+  ]);
 });
 
-test("REF-01: docs/api/connection.md deleted is a finding naming it", () => {
-  const dir = copyOfRepo(false);
-  rmSync(join(dir, "docs/api/connection.md"));
-  const r = compare(WRITTEN, dir);
-  assertFinding(r);
-  assert.ok(
-    named(r).some((d) => d.includes("docs/api/connection.md")),
-    r.details.join("\n"),
+test("REF-01: one byte added to docs/api/connection.md is a finding naming it and no other file", () => {
+  const dir = copyOfReference();
+  writeFileSync(
+    join(dir, "docs/api/connection.md"),
+    `${page(dir, "connection.md")} `,
   );
+  const r = compare(written(), dir);
+  assertFinding(r);
+  assert.deepEqual(named(r), [
+    "docs/api/connection.md: differs from what typedoc writes",
+  ]);
+});
+
+test("REF-01: docs/api/connection.md deleted is a finding naming it and no other file", () => {
+  const dir = copyOfReference();
+  rmSync(join(dir, "docs/api/connection.md"));
+  const r = compare(written(), dir);
+  assertFinding(r);
+  assert.deepEqual(named(r), [
+    "docs/api/connection.md: missing; typedoc writes it",
+  ]);
 });
 
 test("REF-01: docs/api absent is a finding naming each file TypeDoc writes", () => {
-  const dir = copyOfRepo(false);
+  const dir = copyOfReference();
   rmSync(join(dir, "docs/api"), { recursive: true, force: true });
-  const r = compare(WRITTEN, dir);
+  const r = compare(written(), dir);
   assertFinding(r);
   for (const p of PAGES)
     assert.ok(
@@ -149,11 +166,13 @@ test("REF-01: on the command line, a prop renamed with docs/api/ changed exits 1
   );
   writeFileSync(join(dir, "docs/api/extra.md"), "# Extra\n");
   rmSync(join(dir, "docs/api/connection.md"));
-  const own = page(ROOT, "sveltedt.md");
+  // The script runs from a second copy: one that ignored --root would check that copy, which passes, and rewrite it
+  const runner = copyOfRepo();
+  const own = PAGES.map((p) => page(runner, p));
   const cli = (...args: string[]) =>
     spawnSync(
       process.execPath,
-      [join(dir, "scripts/check-reference.ts"), ...args],
+      [join(runner, "scripts/check-reference.ts"), ...args],
       { cwd: tmp, encoding: "utf8", env: childEnv() },
     );
   const c = cli("--root", dir);
@@ -164,7 +183,10 @@ test("REF-01: on the command line, a prop renamed with docs/api/ changed exits 1
   assert.ok(page(dir, "sveltedt.md").includes("regionName"));
   assert.ok(!existsSync(join(dir, "docs/api/extra.md")), "extra.md is left");
   assert.ok(existsSync(join(dir, "docs/api/connection.md")));
-  assert.equal(page(ROOT, "sveltedt.md"), own);
+  assert.deepEqual(
+    PAGES.map((p) => page(runner, p)),
+    own,
+  );
   const p = cli("--root", dir);
   assert.equal(p.status, PASS, p.stdout + p.stderr);
   const u = cli("--bogus");
