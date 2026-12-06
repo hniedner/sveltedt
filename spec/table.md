@@ -4940,12 +4940,22 @@ property false. In the examples the rows are r1 `{ id: 'r1', name: 'Beta' }` and
 `{ id: 'r2', name: 'alpha' }`, in that order, with `name: ({ row }) => 'Select row ' + row.name` and both callbacks passed.
 
 **SEL-01** With `selection`, the table MUST show a first column of boxes whose header box is named "Select all rows on
-this page" and whose header cell shows no visible text.
-- Example: the first header cell holds one checkbox named "Select all rows on this page", and that cell's visible text
-  is empty; each body row's first cell holds one checkbox. Without `selection`: no checkbox in the table.
-- Reason: the box column is the first thing reached in each row, and the name says what the header box does (PRD-B13).
+this page" and whose header cell is a column header that shows no visible text; a cell that spans the body spans the
+box column too.
+- Examples (the test runs every row; three columns):
+
+  | Props | Shown |
+  |---|---|
+  | `selection` given | the first header cell is a `th` with `scope="col"` that holds one checkbox named "Select all rows on this page", and its visible text is empty; each body row's first cell holds one checkbox |
+  | `selection` given, `rows []` | one body cell with `colspan="4"` holding "No data." (STATE-03) |
+  | `selection` given, `status 'stopped'` | one body cell with `colspan="4"` holding "Loading stopped" (STATE-20) |
+  | no `selection` | no checkbox in the table |
+
+- Reason: the box column is the first thing reached in each row, and the name says what the header box does (PRD-B13);
+  its header is a column header as every other (A11Y-02), and a message that spans the body spans the whole row
+  (STATE-03).
 - Layer: component.
-- Traces: PRD-B13, PRD-A1.
+- Traces: PRD-B13, PRD-A1, PRD-A2, PRD-B15.
 
 **SEL-06** Each row's box MUST be named by `selection.name({ row })`.
 - Example: the boxes "Select row Beta" and "Select row alpha", in row order.
@@ -6602,7 +6612,7 @@ default, `true`.
 | COL-35 | PRD-B12, PRD-B2 |
 | COL-36 | PRD-I1, PRD-B12 |
 | THEME-16 | PRD-T11 |
-| SEL-01 | PRD-B13, PRD-A1 |
+| SEL-01 | PRD-B13, PRD-A1, PRD-A2, PRD-B15 |
 | SEL-06 | PRD-B13, PRD-A1 |
 | SEL-02 | PRD-B13 |
 | SEL-03 | PRD-B13, PRD-B2 |
@@ -6736,7 +6746,7 @@ state in their own statements.
 | PRD-B8 | RND-12, FILT-08, FILT-22, FILT-09, FILT-24, FILT-10, FILT-25, FILT-70, FILT-30, FILT-26, FILT-54, FILT-31, FILT-46, FILT-23, FILT-50, FILT-51, COL-38 | in full |
 | PRD-B9 | PAGE-41, and PAGE-01 to PAGE-27 except PAGE-19 and PAGE-20 | in full |
 | PRD-B26 | PAGE-37, PAGE-38, PAGE-39, PAGE-40, PAGE-16, PAGE-19, I18N-01 | in full |
-| PRD-B15 | STATE-01, STATE-02, STATE-03, STATE-04, STATE-06, STATE-07, STATE-08, A11Y-15, RND-13, A11Y-05, STATE-20, STATE-21, A11Y-21, STATE-28 | in full |
+| PRD-B15 | STATE-01, STATE-02, STATE-03, SEL-01, STATE-04, STATE-06, STATE-07, STATE-08, A11Y-15, RND-13, A11Y-05, STATE-20, STATE-21, A11Y-21, STATE-28 | in full |
 | PRD-B16 | RND-05, RND-09, RND-10, RND-13, RND-14, RND-17, STATE-08, EXP-02, EXP-04, SORT-15, SORT-16, STATE-22, STATE-24, FILT-32, FILT-39, COL-25, SEL-10, CHILD-09, THEME-31, THEME-55, THEME-56, THEME-38, THEME-61, STK-11 | in full for the props so far; later groups state the faults of their own props in their own statements |
 | PRD-B17 | EXP-02, EXP-01, EXP-03 | in full |
 | PRD-B31 | EXP-04, EXP-06, EXP-05 | in full |
@@ -6746,7 +6756,7 @@ state in their own statements.
 | PRD-B23 | STATE-11, STATE-15, STATE-16, STATE-17, STATE-18, STATE-19, STATE-26, A11Y-25, A11Y-27, A11Y-28, A11Y-31 | in full |
 | PRD-B24 | STATE-18, STATE-19, STATE-20, STATE-21, STATE-22, STATE-23, STATE-24, STATE-25, STATE-26, STATE-28, A11Y-21, A11Y-23, A11Y-25, A11Y-26, A11Y-29, A11Y-30, A11Y-32 | in full |
 | PRD-A1 | A11Y-06, A11Y-07, A11Y-16, A11Y-18, THEME-03, THEME-06, SORT-09, SORT-13, SORT-29, SORT-18, SORT-19, SORT-20, SORT-21, SORT-22, PAGE-09, PAGE-11, PAGE-04, PAGE-24, PAGE-28, PAGE-29, PAGE-30, PAGE-34, PAGE-35, A11Y-25, THEME-15, FILT-13, FILT-15, FILT-02, FILT-34, FILT-69, FILT-11, FILT-12, FILT-07, FILT-20, FILT-21, FILT-63, FILT-08, FILT-48, COL-26, COL-27, COL-40, COL-08, COL-10, COL-13, COL-21, COL-32, SEL-01, SEL-06, CHILD-01, A11Y-43, A11Y-44, A11Y-39, A11Y-40, A11Y-41, A11Y-42, A11Y-45, A11Y-49, I18N-02, THEME-43, THEME-44, STK-08, FILT-56, FILT-64 | in part: "with none" (no tokens) is THEME-03, THEME-06, SORT-21, SORT-22, PAGE-34 and PAGE-35; "with the example tokens" is THEME-17 and THEME-33, the browser check a later theming branch's; target size is A11Y-39; the remaining criteria of PRD section 4.3 arrive with the controls they concern |
-| PRD-A2 | A11Y-01, A11Y-13, A11Y-09, A11Y-12, A11Y-08, A11Y-02, A11Y-04, A11Y-03, SORT-06, SORT-08, A11Y-35, STK-09, SORT-28, FILT-56 | in full |
+| PRD-A2 | A11Y-01, A11Y-13, A11Y-09, A11Y-12, A11Y-08, A11Y-02, SEL-01, A11Y-04, A11Y-03, SORT-06, SORT-08, A11Y-35, STK-09, SORT-28, FILT-56 | in full |
 | PRD-A3 | A11Y-12, A11Y-08, A11Y-10, FOOT-03, RND-14, SORT-11, PAGE-10, PAGE-05, PAGE-21, PAGE-06, PAGE-23, A11Y-17, A11Y-19, PAGE-33, STATE-25, A11Y-23, A11Y-24, A11Y-27, A11Y-28, A11Y-29, A11Y-30, A11Y-31, FILT-24, FILT-31, EXP-04, FILT-45, FILT-50, COL-29, COL-11, PAGE-40, CHILD-07, CHILD-13, CHILD-16, A11Y-37, A11Y-38, A11Y-48, I18N-03 | in part: focus and no-scroll after the intents of later groups, and the place of the sort buttons and "Reset table" in the Tab order, arrive as the later groups' own statements |
 | PRD-A4 | A11Y-05, A11Y-14, A11Y-15, A11Y-22, A11Y-20, A11Y-26, COL-12, COL-18, PAGE-39, CHILD-15 | in full |
 | PRD-A8 | A11Y-11, THEME-45, COL-39, SORT-29 | in part: the Windows contrast-theme run holds A11Y-11's rows that the site's pages serve today (focus on the sort, pager, filter, local-data, slow-load and wide-table pages, the one-column and the rank-2 sort marks, the progress indicator, "Still loading", "Cancel" and "Try again"); the row boxes, the separators, the skip link and the full page come with their controls (#494); WebKit's limit is stated in PRD-D3 |
