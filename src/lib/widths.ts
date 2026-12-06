@@ -17,7 +17,7 @@ export function drawnWidth(
   widths: Readonly<Record<string, unknown>>,
   id: string,
 ): number {
-  const entry = widths[id];
+  const entry = Object.hasOwn(widths, id) ? widths[id] : undefined;
   return clampWidth(
     typeof entry === "number" && Number.isFinite(entry) ? entry : DEFAULT_WIDTH,
   );
@@ -78,8 +78,8 @@ function resizeKey(
   size: Resize,
 ): void {
   if (modified(event)) return;
-  // Stryker disable next-line ConditionalExpression,EqualityOperator,StringLiteral: jsdom computes no direction; the
-  // right-to-left rows of COL-22 run in the browsers (site/browser/columns-widths.spec.ts)
+  // Stryker disable next-line ConditionalExpression,EqualityOperator,StringLiteral: COL-22 places its right-to-left rows
+  // in the browsers (site/browser/columns-widths.spec.ts), which the mutation run does not reach
   const rtl = getComputedStyle(element).direction === "rtl";
   const next = keyedWidth(size.now, event.key, rtl);
   if (next === null) return;

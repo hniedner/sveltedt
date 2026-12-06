@@ -231,7 +231,9 @@ While `columnState.widths` and `oncolumnstate` are given, the table has a fixed 
 shown columns' widths together, and wraps every cell's text inside its cell, a long word included. The widths are set
 on the header cells and the table through the CSSOM, which a strict content-security policy allows; before a
 server-rendered table hydrates, its columns are equal at the region's width. Each header cell ends with a separator
-(`sdt-separator`), a 24 by 24 px target over the cell's end padding, after the cell's last part. Two limits: the
+(`sdt-separator`), a 24 by 24 px target over the cell's end padding, after the cell's last part; its
+`margin-inline-end` of `-0.625rem` matches the header cell's default padding, so a rule that changes that padding
+changes the separator's margin with it. Two limits: the
 separator shortens the line it ends by 14 px, so an end-aligned header sits 14 px (a centred one 7 px) off its data;
 and Chrome and Edge 114 to 117 place it by a `dir="rtl"` around the table, not by a direction set in CSS alone.
 

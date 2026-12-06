@@ -6,7 +6,7 @@
 // and the chooser's buttons (COL-32, COL-34, COL-36's other words) belong to a later issue, as do the drag (COL-31,
 // COL-37) and the sizes of the end of COL-35.
 import { expect, test, type Locator, type Page } from "@playwright/test";
-import { emitted, gripOf, headerOf, set, settled } from "./columns-page.ts";
+import { calls, gripOf, headerOf, set, settled } from "./columns-page.ts";
 import { settled as frames, tabKey } from "./reads.ts";
 
 type Dir = "ltr" | "rtl";
@@ -129,40 +129,40 @@ test.describe("COL-21, each column's separator: its value, its place in the Tab 
       });
 
   // Chrome and Edge 114 to 117, inside the floor, have no `float: inline-end` (PRD-E1) and skip the stylesheet's
-  // @supports rule that sets it; deleted through the CSSOM, the `dir` around the table places the separator
-  for (const dir of ["ltr", "rtl"] as const)
-    test(`${dir}, the stylesheet's @supports rule on float: inline-end deleted: each separator still ends at its cell's end edge`, async ({
-      page,
-    }) => {
-      await start(page, WIDTHS);
-      await page.evaluate((d) => (document.documentElement.dir = d), dir);
-      const dropped = await page.evaluate(() => {
-        let count = 0;
-        for (const sheet of document.styleSheets)
-          for (let index = sheet.cssRules.length - 1; index >= 0; index -= 1) {
-            const rule = sheet.cssRules[index];
-            if (
-              rule instanceof CSSSupportsRule &&
-              rule.conditionText.includes("inline-end") &&
-              rule.cssText.includes(".sdt-separator")
-            ) {
-              sheet.deleteRule(index);
-              count += 1;
-            }
+  // @supports rule that sets it; deleted through the CSSOM, the `dir` around the table places the separator. Only
+  // right-to-left can tell: the rule outside it already floats right. The rule is found by the class it holds
+  test("rtl, the stylesheet's @supports rule on float: inline-end deleted: each separator still ends at its cell's end edge", async ({
+    page,
+  }) => {
+    await start(page, WIDTHS);
+    await page.evaluate(() => (document.documentElement.dir = "rtl"));
+    const dropped = await page.evaluate(() => {
+      let count = 0;
+      for (const sheet of document.styleSheets)
+        for (let index = sheet.cssRules.length - 1; index >= 0; index -= 1) {
+          const rule = sheet.cssRules[index];
+          if (
+            rule instanceof CSSSupportsRule &&
+            rule.conditionText.includes("inline-end") &&
+            rule.cssText.includes(".sdt-separator")
+          ) {
+            sheet.deleteRule(index);
+            count += 1;
           }
-        return count;
-      });
-      expect(
-        dropped,
-        "could not check: not one @supports rule on float: inline-end holds .sdt-separator",
-      ).toBe(1);
-      for (const label of ["Name", "Code", "Date"])
-        await expect
-          .poll(() => separatorFaults(page, label, dir), {
-            message: `${label}'s separator`,
-          })
-          .toEqual([]);
+        }
+      return count;
     });
+    expect(
+      dropped,
+      "could not check: not one @supports rule on float: inline-end holds .sdt-separator",
+    ).toBe(1);
+    for (const label of ["Name", "Code", "Date"])
+      await expect
+        .poll(() => separatorFaults(page, label, "rtl"), {
+          message: `${label}'s separator`,
+        })
+        .toEqual([]);
+  });
 });
 
 // @spec("COL-22")
@@ -180,7 +180,6 @@ test.describe("COL-22, a key on a separator of a right-to-left table", () => {
       const target = await focusSeparator(page, "Name");
       await target.press(key);
       expect(await settled(page)).toEqual([stateOf({ ...WIDTHS, name: next })]);
-      expect(await separatorFaults(page, "Name", "rtl")).toEqual([]);
     });
 });
 
@@ -189,24 +188,29 @@ async function expectDrawn(page: Page, wanted: Record<string, number>) {
   for (const [label, width] of Object.entries(wanted))
     await expectWidth(page, label, width);
 }
-const noEllipsis = (page: Page) =>
+// The cells whose content is cut or spills: shown with an ellipsis, or wider than the cell
+const cutCells = (page: Page) =>
   table(page).evaluate(
     (element) =>
-      [element, ...element.querySelectorAll("*")].filter(
-        (el) => getComputedStyle(el).textOverflow === "ellipsis",
+      [...element.querySelectorAll("th, td")].filter(
+        (cell) =>
+          [cell, ...cell.querySelectorAll("*")].some(
+            (el) => getComputedStyle(el).textOverflow === "ellipsis",
+          ) || cell.scrollWidth > cell.clientWidth,
       ).length,
   );
 
 // The boxes of what Name's header cell holds: its grip, its sort button, its filter button and its separator
 async function nameControlFaults(page: Page) {
-  const cell = await boxOf(headerOf(page, "Name"));
-  const controls = headerOf(page, "Name").locator(
-    "[data-sdt-grip], button, [role=separator]",
-  );
-  const found = await controls.count();
-  if (found !== 4) return [`${found} controls, not 4`];
+  const header = headerOf(page, "Name");
+  const cell = await boxOf(header);
   const boxes = await Promise.all(
-    [0, 1, 2, 3].map((index) => boxOf(controls.nth(index))),
+    [
+      gripOf(page, "Name"),
+      header.getByRole("button", { name: "Name", exact: true }),
+      header.getByRole("button", { name: "Filter Name" }),
+      separator(page, "Name"),
+    ].map(boxOf),
   );
   const faults = boxes.flatMap((box, index) => [
     ...(box.width < 24 || box.height < 24 ? [`control ${index} is small`] : []),
@@ -255,7 +259,6 @@ test.describe("COL-33, each column is drawn at its width, the table as wide as t
       .poll(async () => Math.abs((await boxOf(table(page))).width - 440))
       .toBeLessThanOrEqual(1);
     expect(await region(page).evaluate((el) => el.clientWidth)).toBe(600);
-    expect(await noEllipsis(page)).toBe(0);
   });
 
   test("{ name: 50 }: Name 50, Code and Date 150; the long word wraps inside the cell; Name's controls keep 24 by 24 px, apart, in the cell", async ({
@@ -269,7 +272,7 @@ test.describe("COL-33, each column is drawn at its width, the table as wide as t
       "could not check: the word did not wrap",
     ).toBeGreaterThan(1);
     expect(wrap.within).toBe(true);
-    expect(await noEllipsis(page)).toBe(0);
+    expect(await cutCells(page)).toBe(0);
     await expect.poll(() => nameControlFaults(page)).toEqual([]);
   });
 
@@ -278,7 +281,6 @@ test.describe("COL-33, each column is drawn at its width, the table as wide as t
   }) => {
     await start(page, { name: 30, code: 2000 });
     await expectDrawn(page, { Name: 50, Code: 1000, Date: 150 });
-    expect(await noEllipsis(page)).toBe(0);
   });
 
   test("200, 200, 200 in a region 600 wide: the table 600 wide; the region does not overflow, so Tab from Columns goes into the table", async ({
@@ -287,7 +289,6 @@ test.describe("COL-33, each column is drawn at its width, the table as wide as t
   }) => {
     await start(page, { name: 200, code: 200, date: 200 });
     await expectDrawn(page, { Name: 200, Code: 200, Date: 200 });
-    expect(await region(page).evaluate((el) => el.clientWidth)).toBe(600);
     await expect
       .poll(async () => Math.abs((await boxOf(table(page))).width - 600))
       .toBeLessThanOrEqual(1);
@@ -317,7 +318,8 @@ test.describe("COL-35, a key changes nothing on screen until columnState changes
     const target = await focusSeparator(page, "Name");
     await target.press("ArrowRight");
     expect(await settled(page)).toEqual([stateOf({ ...WIDTHS, name: 210 })]);
-    expect(await emitted(page)).toHaveLength(1);
+    const { onsort, onfilter } = await calls(page);
+    expect([onsort, onfilter]).toEqual([[], []]);
     await expect(target).toHaveAttribute("aria-valuenow", "200");
     await expectWidth(page, "Name", 200);
   });

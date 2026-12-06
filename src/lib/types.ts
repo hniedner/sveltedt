@@ -381,8 +381,9 @@ export interface DataTableProps<Row> {
    * Escape goes no further than the grip: a `keydown` listener on the document or around the table does not see it,
    * unless it listens in the capture phase. The grip is no Tab stop and hidden from assistive technology: the chooser's
    * buttons are the keyboard and screen-reader way. While `columnState.widths` is given, Left, Right, Home and End on a
-   * column's separator give `columnState` with that column's next width in `widths` (Left widens in a right-to-left
-   * table), and nothing when the width would not change; the other keys and entries are passed on as given.
+   * column's separator give `columnState` with that column's next width, within 50 and 1000, in `widths` (Left widens
+   * in a right-to-left table), and nothing when the width would not change; the other keys and entries are passed on
+   * as given. With Alt, Ctrl or Meta held, a key is left to the browser.
    */
   oncolumnstate?: (next: DataTableColumnState) => void;
 }

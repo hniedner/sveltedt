@@ -4715,7 +4715,8 @@ to 50 and 1000, and nothing when the width would not change.
   | 200, the page's `html` element with `dir="rtl"` | Left | 210 |
 
   The rest of `columnState` is passed on as given. In a right-to-left table the column's end edge is on the left, so
-  Left widens it.
+  Left widens it. With Alt, Ctrl or Meta held, the key is the browser's (Alt+Left is Back in Chrome and Firefox on
+  Windows and Linux): no call, its default not prevented; Shift changes nothing.
 - Reason: one key step is one change, never a flood (PRD-B12); arrows move the separator the way they point, and the
   APG pattern uses Left and Right for a vertical separator.
 - Layer: component (the right-to-left row: real browser, Chromium, Firefox, WebKit).

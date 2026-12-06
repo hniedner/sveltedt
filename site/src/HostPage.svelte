@@ -4,7 +4,6 @@
     PageSize,
     Pagination,
     type DataTableColumn,
-    type DataTableColumnState,
     type DataTableProps,
   } from "@coding_doc/sveltedt";
 
@@ -18,8 +17,7 @@
   // "Help", a span "Hint", a label "Size" around a select and an input "Note" (THEME-60); ?size, without
   // ?snippets, an actions snippet holding only a PageSize (sizes 10, 25 and 50), as the docs place it (THEME-60);
   // ?wide, 12 columns whose labels are 30 characters long (THEME-59); ?mark, the class app-mark on r1's row and on
-  // r2's Name cell, through rowClass and cellClass (THEME-11); ?resizable gives `columnState` widths of 200 px and an
-  // `oncolumnstate`, so the columns are resizable (THEME-58)
+  // r2's Name cell, through rowClass and cellClass (THEME-11)
   interface Item {
     id: string;
     name: string;
@@ -70,9 +68,6 @@
     : params.has("loading")
       ? "loading"
       : "ready";
-  const resizable: DataTableColumnState | undefined = params.has("resizable")
-    ? { hidden: [], widths: { id: 200, name: 200, code: 200 } }
-    : undefined;
   const getRowId = ({ row }: { row: Item }): string => row.id;
   const mark = params.has("mark");
   const rowClass = ({ row }: { row: Item }) =>
@@ -132,8 +127,6 @@
     oncancel={status === "loading" ? nothing : undefined}
     {rowClass}
     {cellClass}
-    columnState={resizable}
-    oncolumnstate={resizable ? nothing : undefined}
   />
 {/snippet}
 
