@@ -293,11 +293,19 @@ describe("CHILD-11", () => {
 
   it("a server-rendered table with r1 open, hydrated as in ID-03: the detail row's id and reference stay the same", async () => {
     const { before, after } = await hydrated();
-    for (const name of ["table-1", "table-2"]) {
-      const detail = (entries: string[] | undefined) =>
-        (entries ?? []).filter((entry) => entry.includes("-detail-"));
-      expect(detail(before[name])).toHaveLength(2);
-      expect(detail(after[name])).toEqual(detail(before[name]));
+    for (const [name, element] of instances(target as HTMLElement)) {
+      if (!name.startsWith("table")) continue;
+      // The detail row the hydrated button names; the server's render held the same id and the same reference
+      const { id, target: row } = controlled(
+        element.querySelector(
+          'button[aria-label="Details for Alpha"]',
+        ) as Element,
+      );
+      expect(row?.textContent.trim()).toBe("More about Alpha");
+      for (const entry of [`id=${id}`, `aria-controls=${id}`]) {
+        expect(before[name]).toContain(entry);
+        expect(after[name]?.indexOf(entry)).toBe(before[name]?.indexOf(entry));
+      }
     }
   });
 });

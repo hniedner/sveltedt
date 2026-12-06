@@ -534,6 +534,17 @@ describe("CHILD-14", () => {
       false,
     );
   });
+
+  it("both rows open: each button names its own detail row, by different ids", () => {
+    mount({ expanded: ["r1", "r2"] });
+    const named = ["Beta", "alpha"].map((name) => {
+      const id = button("Details for " + name).getAttribute("aria-controls");
+      const target = document.getElementById(id as string);
+      expect(target?.textContent).toContain("More about " + name);
+      return id;
+    });
+    expect(new Set(named).size).toBe(2);
+  });
 });
 
 // @spec("CHILD-15")
