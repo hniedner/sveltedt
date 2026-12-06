@@ -680,8 +680,9 @@ to `failed` is announced, a failure after a retry included.
 #### PRD-A5
 
 The release gate is Playwright with axe and accessibility-tree assertions in Chromium, Firefox and WebKit. Screen
-readers are driven in CI: NVDA with Firefox, Chrome and Edge on a GitHub-hosted Windows runner (#432; its plan decides
-whether Chrome and Edge run in the same job), by Guidepup, against a written task script with expected key phrases,
+readers are driven in CI: NVDA with Firefox, Chrome and Edge on a GitHub-hosted Windows runner (#432; one job per
+browser), by Guidepup, against a written task script with expected key phrases
+([docs/screen-reader-tasks.md](screen-reader-tasks.md)),
 kept only if three runs agree. Where a reader route proves reliable it replaces the hand run; where not, the release
 statement says which reader runs are not yet done. In one spike run of three jobs each, NVDA agreed word for word with
 no retry, with Firefox (#179, decision 009) and with Chrome and Edge (#430, decision 010), each after the one fix of
