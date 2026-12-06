@@ -40,6 +40,12 @@ export function keyedWidth(
   return Object.hasOwn(next, key) ? clampWidth(next[key]) : null;
 }
 
+// The width a pointer drag of a separator gives (COL-31): the width at the press, moved by the pointer's travel `dx`
+// towards the column's end edge, which is on the left in a right-to-left table, in whole CSS px, as a pointer on a
+// high-density screen moves by fractions
+export const draggedWidth = (from: number, dx: number, rtl: boolean): number =>
+  clampWidth(Math.round(from + (rtl ? -dx : dx)));
+
 // The whole next column state with column `id` at `width`: every other key and entry passed on as given, so the
 // application stores the state as it is (COL-22)
 export function resizedColumnState(
