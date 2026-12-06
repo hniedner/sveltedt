@@ -37,7 +37,7 @@
   `{ id, direction }`, lead first (default `[]`); `filters` the applied filter of each column id (default `{}`);
   `search` the global search text (default `""`); `offset` (default 0) and `limit` (required) the pager's.
 - **What it returns:** `{ table, pager, query, reload }`. `table` holds `rows`, `status`, `busy`, `sort`, `filters`,
-  `search`, `onsort`, `onfilter`, `onclearfilter`, `onclearfilters`, `onreset`, `onsearch`, `oncancel` and `onretry`
+  `search`, `onsort`, `onfilters`, `onreset`, `onsearch`, `oncancel` and `onretry`
   (section 3); `pager` holds `offset`, `limit`, `total`, `unfilteredTotal`, `onpage` and `onsize`, or is `undefined`
   (CONN-25); `query` reads the current query. A column id is "served" when a map entry's `id` is that id; the first such
   entry serves it. A sort entry without an `id` is served by no entry. The "decimal text" of a number is its digits
@@ -280,9 +280,9 @@ CONN-13, for the filter and search intents).
 
   | Intent | The one request | `table`, `pager` |
   |---|---|---|
-  | `table.onfilter({ id: 'name', state: { kind: 'text', text: 'beta' } })` | `start=0`, `columns[0][search][value]=beta` | `filters.name` as given |
-  | `table.onclearfilter({ id: 'name' })`, Name filtered by "beta" | `start=0`, `columns[0][search][value]=` | no `filters.name` |
-  | `table.onclearfilters()`, Name filtered, search `x` | `start=0`, every column search `""`, `search[value]=x` | `filters` `{}`, `search` `x` |
+  | `table.onfilters({ name: { kind: 'text', text: 'beta' } })` | `start=0`, `columns[0][search][value]=beta` | `filters` as given |
+  | `table.onfilters({ code: { kind: 'text', text: 'B' } })`, Name filtered by "beta" | `start=0`, `columns[0][search][value]=`, `columns[1][search][value]=B` | `filters` as given, no `filters.name` |
+  | `table.onfilters({})`, Name filtered, search `x` | `start=0`, every column search `""`, `search[value]=x` | `filters` `{}`, `search` `x` |
   | `table.onsearch('beta')` | `start=0`, `search[value]=beta` | `search` `beta` |
   | `table.onsearch('beta')` before the first answer (from Q0, request 1 running) | `start=0`, `search[value]=beta` | `search` `beta`; `pager` still `undefined` |
 
@@ -360,7 +360,7 @@ id (as CONN-16, for the filters).
 
   | Intent or mount | `send` calls after it | `table.filters` | `onerror` |
   |---|---|---|---|
-  | `table.onfilter({ id: 'code', state: { kind: 'text', text: 'B' } })` | none | `{}` | once, message holds `code` |
+  | `table.onfilters({ code: { kind: 'text', text: 'B' } })` | none | `{}` | once, message holds `code` |
   | mount with filters `{ code: { kind: 'text', text: 'B' } }` | none | as given | once, message holds `code` |
   | `reload()` after that mount | none | as given | once more, message holds `code` |
 
@@ -667,7 +667,7 @@ request is sent, until "Cancel" shows (STATE-17 in `spec/table.md`), and presses
   | `pager.onpage(10)` | `pager.offset` 0 |
   | `pager.onsize(25)` | `pager.limit` 10 |
   | `table.onsort([code desc])` | `table.sort` `[name asc]` |
-  | `table.onfilter({ id: 'name', state: { kind: 'text', text: 'beta' } })` | `table.filters` `{}` |
+  | `table.onfilters({ name: { kind: 'text', text: 'beta' } })` | `table.filters` `{}` |
   | `table.onsearch('beta')` | `table.search` `""` |
   | `table.onsort([code desc])`, then `table.onsearch('beta')` | `table.sort` `[name asc]`, `table.search` `""`; both signals aborted |
 
