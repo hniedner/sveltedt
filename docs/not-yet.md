@@ -13,11 +13,6 @@ Planned, in this order:
   Resizing sets the widths in the browser, as a strict content-security policy refuses them in the markup: only a
   table that gives `columnState.widths` is affected, and rendered on the server it shows equal columns at the region's
   width until it hydrates.
-- **A finished look with the stylesheet alone** (PRD-T17, PRD-T6's defaults, PRD-B9's rows-per-page select on its own;
-  [#452]): the stylesheet gives the table its structure and system colours, but the table is only as wide as its
-  content, the header has no rule of its own, and the controls
-  above the table and the pager's parts are not set on spaced lines. It is planned with the columns group (milestone 7:
-  [#452], [#457]).
 - **Row selection and child rows** (PRD-B13, PRD-B27; [#95], [#97], [#98]): the group after columns.
 - **The sticky header and sticky columns** (PRD-B14; [#104], [#173]): they need the column and selection columns in
   place first.
@@ -93,7 +88,5 @@ Not planned (owner's decisions; each may follow if adopters ask):
 [#400]: https://github.com/hniedner/sveltedt/issues/400
 [#414]: https://github.com/hniedner/sveltedt/issues/414
 [#432]: https://github.com/hniedner/sveltedt/issues/432
-[#452]: https://github.com/hniedner/sveltedt/issues/452
-[#457]: https://github.com/hniedner/sveltedt/issues/457
 [#460]: https://github.com/hniedner/sveltedt/issues/460
 [#461]: https://github.com/hniedner/sveltedt/issues/461

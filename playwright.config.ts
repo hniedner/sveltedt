@@ -14,8 +14,13 @@ const BRANDED = [
   { name: "chrome", use: { ...devices["Desktop Chrome"], channel: "chrome" } },
 ];
 
+// SDT_SITE_ONLY=1 (#475): only the site's server, for a local run of one spec; the consumer's spec and its servers
+// (three installed apps) are left out. The gate's steps never see it: childEnv() strips it (GATE_VARS).
+const SITE_ONLY = process.env.SDT_SITE_ONLY === "1";
+
 export default defineConfig({
   testDir: "site/browser",
+  testIgnore: SITE_ONLY ? "consumer.spec.ts" : undefined,
   // A focused test must not pass for the whole run; a flaky test is a defect to find, not to retry (decision 001)
   forbidOnly: true,
   retries: 0,
@@ -34,12 +39,16 @@ export default defineConfig({
       url: "http://127.0.0.1:4173/",
       reuseExistingServer: false,
     },
-    {
-      command: "node scripts/consumer-serve.ts",
-      url: "http://127.0.0.1:4174/",
-      reuseExistingServer: false,
-      timeout: 180_000,
-      gracefulShutdown: { signal: "SIGTERM", timeout: 10_000 },
-    },
+    ...(SITE_ONLY
+      ? []
+      : [
+          {
+            command: "node scripts/consumer-serve.ts",
+            url: "http://127.0.0.1:4174/",
+            reuseExistingServer: false,
+            timeout: 180_000,
+            gracefulShutdown: { signal: "SIGTERM" as const, timeout: 10_000 },
+          },
+        ]),
   ],
 });

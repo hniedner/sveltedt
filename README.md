@@ -24,7 +24,7 @@ and page buttons](docs/images/table.png)
   application holds, through the local data source, whose query function also runs in plain Node.
 - Sort by column header, by mouse or keyboard, with Shift to add a column.
 - A global search and per-column text and categorical filters, with clearable badges and "Reset table".
-- A pager with a page-size select and an information line.
+- A pager with an information line, and a page-size select inside it or on its own above the table.
 - Loading, failed, stopped and busy states, with "Cancel" and "Try again" for a slow load.
 - Accessible: a captioned table in a labelled region, keyboard operation proved in Chromium, Firefox and WebKit, and
   no serious or critical axe violation in the states the tests open.

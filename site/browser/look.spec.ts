@@ -149,6 +149,18 @@ function expectWrapped(boxes: Box[], gap: number) {
     expect(found[n].top).toBeGreaterThanOrEqual(found[n - 1].bottom + gap - 1);
 }
 
+// The table's controls of the line above it, in document order
+const controls = (page: Page): Promise<Box[]> =>
+  Promise.all(
+    [
+      // The search field's element, which holds its label and field
+      page.getByRole("searchbox", { name: "Search" }).locator(".."),
+      page.getByRole("button", { name: /^Clear filter Id/ }),
+      page.getByRole("button", { name: /^Clear filter Name/ }),
+      page.getByRole("button", { name: "Clear column filters" }),
+      page.getByRole("button", { name: "Reset table" }),
+    ].map(boxOf),
+  );
 // The application's items and the controls of the line above the table, in document order
 async function lineItems(page: Page): Promise<Box[]> {
   const items = [
@@ -158,14 +170,8 @@ async function lineItems(page: Page): Promise<Box[]> {
     // The label "Size", which holds the select
     page.getByRole("combobox").locator(".."),
     page.getByRole("textbox", { name: "Note" }),
-    // The search field's element, which holds its label and field
-    page.getByRole("searchbox", { name: "Search" }).locator(".."),
-    page.getByRole("button", { name: /^Clear filter Id/ }),
-    page.getByRole("button", { name: /^Clear filter Name/ }),
-    page.getByRole("button", { name: "Clear column filters" }),
-    page.getByRole("button", { name: "Reset table" }),
-  ];
-  return Promise.all(items.map(boxOf));
+  ].map(boxOf);
+  return [...(await Promise.all(items)), ...(await controls(page))];
 }
 // The smallest font size, in px, of the line's items
 const smallestFont = (page: Page) =>
@@ -181,6 +187,9 @@ const smallestFont = (page: Page) =>
           .map((child) => parseFloat(getComputedStyle(child).fontSize)),
       ),
     );
+// PageSize's label, which holds its select
+const sizeLabel = (page: Page) =>
+  page.getByRole("combobox", { name: "rows per page" }).locator("..");
 // The table's root: the element that holds the region
 const rootOf = (page: Page) =>
   page.getByRole("region", { name: "Orders table" }).locator("..");
@@ -227,6 +236,40 @@ test.describe("THEME-60", () => {
       // 0.375em above and below each item, of its own font: an engine's own font for an application's control
       expectWrapped(items, 0.75 * (await smallestFont(page)));
       for (const item of items) expect(item.right).toBeLessThanOrEqual(end + 1);
+      const [scroll, client] = await root.evaluate((element) => [
+        element.scrollWidth,
+        element.clientWidth,
+      ]);
+      expect(scroll).toBeLessThanOrEqual(client + 1);
+    });
+    test(`on the ${host} host at 1440 px: PageSize in actions starts the line, the controls still end it`, async ({
+      page,
+    }) => {
+      await page.setViewportSize({ width: 1440, height: 768 });
+      await page.goto(`/host-${host}.html?controls&size`);
+      const root = await boxOf(rootOf(page));
+      const size = await boxOf(sizeLabel(page));
+      const items = await controls(page);
+      for (const item of items) near(centre(item), centre(size));
+      near(size.left, root.left);
+      expect(items[0].left).toBeGreaterThan(size.right + 16);
+      for (let n = 1; n < items.length; n += 1)
+        near(items[n].left, items[n - 1].right + 16);
+      near(items[items.length - 1].right, root.right);
+    });
+    test(`on the ${host} host at 320 px: PageSize in actions starts the first line, and nothing passes the root's end`, async ({
+      page,
+    }) => {
+      await page.setViewportSize({ width: 320, height: 640 });
+      await page.goto(`/host-${host}.html?controls&size`);
+      const root = rootOf(page);
+      const box = await boxOf(root);
+      const size = await boxOf(sizeLabel(page));
+      const items = [size, ...(await controls(page))];
+      expect(lines(items).length).toBeGreaterThan(1);
+      near(size.left, box.left);
+      for (const item of items)
+        expect(item.right).toBeLessThanOrEqual(box.right + 1);
       const [scroll, client] = await root.evaluate((element) => [
         element.scrollWidth,
         element.clientWidth,

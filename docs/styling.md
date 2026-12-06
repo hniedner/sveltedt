@@ -153,9 +153,11 @@ order. Restyle the controls that way:
 | the filter badges, "Clear column filters", "Reset table" and "Try again" | `.sdt > button`                            |
 | the search field and the filter dialogs' text and find fields            | `.sdt input[type="search"]`                |
 | the pager's buttons and its page-size select                             | `.sdt-pager button`, `.sdt-pager select`   |
+| `PageSize`'s select, placed in the table's `actions`                     | `.sdt > label select`                      |
 | the filter dialogs and their option labels                               | `.sdt-th [role="dialog"]`, `.sdt-th label` |
 
-Two of these selectors also reach controls of your own: `.sdt input[type="search"]` reaches a search field at any
+Three of these selectors also reach controls of your own: `.sdt > label select` reaches a select your snippet puts
+in a `label` directly in the table's root, `.sdt input[type="search"]` reaches a search field at any
 depth in the table, a cell snippet's included, and `.sdt > button` reaches a button your `heading`, `actions`,
 `criteria` or `panels` snippet puts directly in the table's root. No selector above reaches a button in a cell snippet,
 and a header holds only the column's `label` text. Give such a control a class of your own and a more specific rule.
@@ -217,7 +219,9 @@ wrap at a narrow width; every other part takes a line of its own. What your `hea
 takes a line of its own. Wrap a snippet's controls in a `div` to give them a line of their own. Each of them is a flex
 item, not part of a block flow: text placed directly in the root becomes an item of its own, and an inline element keeps
 its place on the line but is laid out as a block (`display: inline` no longer applies), so content that relied on the
-root's earlier block flow lays out differently. "Try again" sits at the
+root's earlier block flow lays out differently. `PageSize`, the rows-per-page select on its own, is the exception:
+placed first in `actions`, it starts the line above the table, where DataTables shows its length menu, and the rest
+stays at the end. "Try again" sits at the
 end of its line, below the table. The pager (`sdt-pager`) is a flex box too: the information at the start of its line,
 the page buttons at the end.
 

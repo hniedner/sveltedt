@@ -88,7 +88,7 @@ to the consumer as one callback (stated with the statements that add user action
   it keeps can be seen only in a real browser, and the simulated DOM and the server render show only the class. The
   classes `sdt-status`, `sdt-progress` and `sdt-stopped` are internal: they are not among the public classes of PRD-K3.
 - **Words.** Quoted words are the English defaults. Every fixed word is a prop (RND-06, SORT-17, PAGE-19).
-- **One object argument.** Every function in the props of `DataTable` and `Pagination`, and every snippet among them
+- **One object argument.** Every function in the props of `DataTable`, `Pagination` and `PageSize`, and every snippet among them
   that receives anything, takes at most ONE argument: an object, read-only in its type, whose fields a later release
   only adds (it never removes, renames or reorders one), or a single value. A row is passed inside the object
   (`value({ row })`, `getRowId({ row })`), never alone. A callback that reports one new state value receives that
@@ -330,7 +330,7 @@ the fault, in the browser only.
 - Layer: component; the server row is a component test in a Node environment.
 - Traces: PRD-B16, PRD-S4.
 
-**RND-18** Every function and every snippet in the props of `DataTable` and `Pagination` MUST take at most one
+**RND-18** Every function and every snippet in the props of `DataTable`, `Pagination` and `PageSize` MUST take at most one
 argument: an object, read-only in its type, or a single value (a row is a field of the object, as `{ row }`, never the
 single value).
 - Examples. At run time (rows r1 `{ id: 'r1', name: 'Beta' }` and r2 `{ id: 'r2', name: 'Gamma' }`; columns Id and
@@ -341,13 +341,13 @@ single value).
   | `getRowId` | one argument, `{ row: r1 }` or `{ row: r2 }`, the row objects themselves; each at least once |
   | Name's `cell` | an object whose `row` is r1 or r2, the row object itself, and whose `column` is the Name column object itself |
 
-  In the exported types, for every function and snippet of the props of `DataTable` and `Pagination` at any depth
+  In the exported types, for every function and snippet of the props of `DataTable`, `Pagination` and `PageSize` at any depth
   (the columns, the filters, the messages): none takes two or more parameters, none takes the row itself, and every
   argument object other than a list is read-only. A planted function with two parameters, a planted
   `(row: Row) => string`, a planted snippet `Snippet<[Row, string]>` and a planted function of a mutable object are
   each found. (`value`'s call shape is RND-08's, the snippet's fields RND-02's.)
   Stated limits: a component or props type added later is checked once it is added to the test's list (today
-  `DataTableProps` and `PaginationProps`); whether a one-value callback reports a new state value, or should pass an
+  `DataTableProps`, `PaginationProps` and `PageSizeProps`); whether a one-value callback reports a new state value, or should pass an
   object, is judged in review, not by the check. The check reads each function's parameter list as declared, so it
   misses: a row taken as a single OPTIONAL parameter (`(row?: Row) => string`), overloads whose last signature has one
   parameter, and an argument that is an array or a tuple, read-only or not (`onsort`'s `next` is one); and it flags as a mutable object an argument of a type that
@@ -1544,7 +1544,8 @@ THEME-09 requires of every body cell; this pins the stopped state's counts.
 
 **THEME-50** Every `button` that the table or a `Pagination` renders MUST carry exactly one of the internal classes
 `sdt-button` and `sdt-sort`, the sort button (SORT-10) `sdt-sort` and every other `sdt-button`; every `input` of type
-`search` and the page-size `select` MUST carry `sdt-field`; each filter dialog (FILT-02) MUST carry `sdt-dialog`, and
+`search` and the page-size `select` MUST carry `sdt-field`, and the `label` around that `select`, the pager's or
+`PageSize`'s, `sdt-size`; each filter dialog (FILT-02) MUST carry `sdt-dialog`, and
 each option's `label` inside it (FILT-04) `sdt-option`; the element that holds the global search's label and field
 (FILT-01) MUST carry `sdt-search`, and no other element (a text filter's field in a dialog included).
 - Examples (the test runs every row and counts the elements carrying each class; it also checks that each element with
@@ -1559,9 +1560,13 @@ each option's `label` inside it (FILT-04) `sdt-option`; the element that holds t
   | `status 'failed'`, 2 columns, `onretry` ("Try again") | 1 | 0 | 0 | 0 | 0 |
   | `status 'loading'`, 2 columns, `oncancel`, at 6000 ms ("Cancel", STATE-17) | 1 | 0 | 0 | 0 | 0 |
   | a `Pagination` with `offset 0, limit 10, total 25`, `sizes [10, 25]` (first, previous, 3 pages, next, last; the size `select`) | 7 | 0 | 1 | 0 | 0 |
+  | a `PageSize` with `limit 10, sizes [10, 25]` (the size `select`) | 0 | 0 | 1 | 0 | 0 |
+
+  In the last two rows the select's `label` is the one element with `sdt-size`; in the others no element has it.
 
 - Reason: a selector of the stylesheet has one class at most (THEME-12), so the controls need a class to be styled
-  (THEME-51, THEME-52, SORT-25, PAGE-36, FILT-69, THEME-60); one class per kind keeps the stylesheet short. The classes
+  (THEME-51, THEME-52, SORT-25, PAGE-36, FILT-69, THEME-60, whose `sdt-size` rule places `PageSize` at the start of
+  the line above the table); one class per kind keeps the stylesheet short. The classes
   are internal (PRD-K3): an application restyles the controls with a rule of a public class and an element, which beats
   a one-class rule in any load order (`docs/styling.md`).
 - Layer: component.
@@ -1704,7 +1709,8 @@ between two data rows.
 **THEME-60** The table's root MUST lay out its children in lines: the search field, the table's buttons before the
 region and the inline-level elements of the application's snippets (`a`, `button`, `input`, `label`, `select`, `span`)
 share the line above the region, at its end, in document order, with 1em between two of them and 0.375em above and below
-each, of its own font, and wrap to a further line where the width runs out; every other child takes a line of its own;
+each, of its own font, and wrap to a further line where the width runs out, except that `PageSize`'s label, first on
+its line, sits at the line's start (PRD-B9); every other child takes a line of its own;
 "Try again", after the region, sits at the end of its line, 0.75em below the region.
 - Examples (the test runs every row on each host page of THEME-10; positions in CSS px, each within 1 px; "the
   controls" are the search field's element and the buttons "Clear filter Id: contains “r”", "Clear filter Name:
@@ -1719,12 +1725,16 @@ each, of its own font, and wrap to a further line where the width runs out; ever
   | 1440 | the region | starts at least 6 px below the line's lowest box and is as wide as the root |
   | 320 | the application's items and the controls | more than one line, each at least 0.75em of the smallest item font below the one before (an application's control may keep the engine's own font); no box ends past the root's end, and the root's `scrollWidth` is at most its `clientWidth` |
   | 1024, `status 'failed'` with `onretry` | "Try again" | ends at the root's end, at least 12 px below the region |
+  | 1440, the controls and, in place of the snippets above, an `actions` snippet holding only a `PageSize` (`sizes [10, 25, 50]`) | its label and the controls | one line: their vertical centres equal; the label starts at the root's start, and the first control more than 16 px after it ends; each control after the first starts 16 px after the previous one ends; the last one ends at the root's end |
+  | 320, the same | the same | more than one line; the label starts at the root's start; no box ends past the root's end, and the root's `scrollWidth` is at most its `clientWidth` |
 
 - Reason: PRD-T17's line above the table, after DataTables' layout rows (FETCHED 2026-12-05, DataTables 3.1.5: flex
   rows, `justify-content: space-between`, 1em between controls, `margin: 0.75em 0`). The controls render without a
   wrapper (Toolbar), so the root lays them out. A selector cannot ask whether an element is inline-level, so the
   inline-level elements are named; an application that wants its own line wraps its snippet in a `div`. The search
   field's element carries the internal class `sdt-search` because a shipped selector may not use `:has()` (THEME-57).
+  `PageSize` stands where DataTables' zero-configuration example shows its length menu, at the start of that line
+  (PRD-B9); its auto end margin takes the line's free space, so the items after it keep their place at the end.
 - Layer: real browser (Chromium, Firefox, WebKit).
 - Traces: PRD-T17, PRD-T11.
 
@@ -2354,6 +2364,14 @@ can move unless `offset` is 0; "Next page" and "Last page" can move while the pa
 before `total` (its number, `offset / limit` rounded down plus 1, times `limit` is below `total`). "Previous page"
 moves to the page before the current one, or to offset 0 from page 1; past `total` it moves as PAGE-26 says.
 
+`PageSize` is the pager's page-size select on its own (PRD-B9): the same `label` around the same `select`, with the
+same words and `onsize`, for the application to place at the start of the line above the table, as the first item of
+`DataTable`'s `actions` snippet (THEME-60). `Pagination` with `sizes` renders its select through `PageSize`, so a
+statement below about "the page-size select" holds for both, and the pager's rows prove the select's markup and
+choice. `PageSize`'s own rows prove what it does alone: PAGE-07's (its props reach the select without a pager),
+PAGE-15's, PAGE-22's, PAGE-19's of `sizeLabel`, `sizeOption` and `invalidInput` (its own default, below), PAGE-20's of
+its alert, PAGE-41's and PAGE-43.
+
 **PAGE-09** The pager MUST be a `nav` element named by its `label` prop.
 - Example: `label="Pages of orders"` gives exactly one element found by role `navigation` and name "Pages of orders".
 - Reason: a landmark lets screen-reader users jump to the pager.
@@ -2562,11 +2580,13 @@ offsets on the page grid.
   | press "Next page" | "Page 3" has `aria-current="page"`; places `1 2 3 4 5 … 10` |
   | press "Page 5" | "Page 3" has `aria-current="page"` |
   | choose 50 in the select | the select shows 10 |
+  | `PageSize` alone (`limit 10, sizes [10, 25, 50]`), choose 50 | the select shows 10, in the component test and in a real browser (Chromium, Firefox, WebKit) |
 
   Break that turns it red: the pager keeps its own offset or size and updates it on an intent.
 - Reason: the pager shows only what its props say (PRD-B2); a page the server did not send must not be marked current.
   A visible effect: the select shows the old size again until the consumer passes the new `limit`.
-- Layer: component.
+- Layer: component; `PageSize`'s row also real browser (Chromium, Firefox, WebKit), as a native select's shown value
+  is the engine's.
 - Traces: PRD-B2, PRD-B9.
 
 **PAGE-21** After a step button is pressed with Enter, focus MUST stay on that button once the consumer has passed
@@ -2600,10 +2620,11 @@ same page number.
 - Layer: component.
 - Traces: PRD-B9.
 
-**PAGE-07** With a non-empty `sizes`, the pager MUST offer exactly those page sizes, in the given order, in a select
+**PAGE-07** With a non-empty `sizes`, the page-size select MUST offer exactly those page sizes, in the given order,
 named "rows per page", with `limit` selected.
 - Example: `limit 25, sizes [10, 25, 50, 100, 250, 500, 1000]` gives one select whose accessible name is "rows per
-  page", with those seven options in that order and 25 selected.
+  page", with those seven options in that order and 25 selected: in the pager's `nav`, and from `PageSize` alone, in no
+  `nav`.
 - Reason: the allowed sizes are a server limit that the consumer knows and the component does not.
 - Layer: component.
 - Traces: PRD-B9.
@@ -2633,9 +2654,11 @@ new `limit` and offset.
 - Layer: real browser (Chromium, Firefox, WebKit).
 - Traces: PRD-A3, PRD-B9.
 
-**PAGE-15** Without `sizes`, or with `sizes []`, the pager MUST show no page-size select.
-- Examples (the test runs every row): no `sizes` prop; `sizes []`; `sizes null` (as left out). In each, no element
-  with role `combobox` or `listbox` is in the pager.
+**PAGE-15** Without `sizes`, or with `sizes []`, the pager MUST show no page-size select, and `PageSize` with
+`sizes []` MUST render nothing.
+- Examples (the test runs every row): the pager with no `sizes` prop, `sizes []` or `sizes null` (as left out): no
+  element with role `combobox` or `listbox` is in the pager; `PageSize` with `limit 10` and `sizes []` or `sizes null`:
+  no element at all, and no console line.
 - Reason: a fixed page size needs no control.
 - Layer: component.
 - Traces: PRD-B9.
@@ -2651,7 +2674,7 @@ cannot be shown.") instead of its controls.
   | `offset` is -25, 2.5, `NaN`, `Infinity` or 2^53 | `offsetInvalid` | "The page offset is not a valid number." |
   | `limit` is 0, -10, 2.5, `NaN`, `Infinity` or 2^53 | `limitInvalid` | "The page size is not a valid number." |
   | `label` is empty or blank | `labelEmpty` | "Pager label must not be empty." |
-  | `sizes` is not a list (a string, a number), or holds 0, 2.5 or the same size twice | `sizesInvalid` | "The page sizes are not valid." |
+  | `sizes` is not a list (a string, a number), or holds 0, 2.5, the same size twice or a hole (`[10, , 25]`) | `sizesInvalid` | "The page sizes are not valid." |
   | `sizes` is not empty and does not hold `limit` | `limitNotInSizes` | "The page size is not one of the offered sizes." |
   | `onpage` is not given | `pageHandlerMissing` | "The pager has no page handler." |
   | `sizes` is not empty and `onsize` is not given | `sizeHandlerMissing` | "The page-size select has no handler." |
@@ -2684,13 +2707,17 @@ cannot be shown.") instead of its controls.
   | `sizeOption` (a function of the size) | "1,000" for 1000 | PAGE-07, I18N-01 |
   | `info` (a function of `{ first, last, total }`) | "Showing 1 to 10 of 57 rows" | PAGE-37, I18N-01 |
   | `infoFiltered` (a function of the unfiltered total) | "(filtered from 1,000 total rows)" for 1000 | PAGE-38, I18N-01 |
-  | `invalidInput` | "Page navigation cannot be shown." | PAGE-16, for each code |
+  | `invalidInput` | "Page navigation cannot be shown."; `PageSize`'s: "Rows per page cannot be shown." | PAGE-16, PAGE-43, for each code |
   | any entry given as `undefined` or `null`, or not of its type (the number 5 for a word; a text for `pageLabel`), or an empty or blank text | that entry's English default | the statement that shows the entry |
 
   The last row is run apart from the full object: one entry of each kind given alone (`undefined`, `null`, a number
   for a word, a text for a function, an empty and a blank text) shows that entry's English default.
   The gap mark "…" is a symbol hidden from assistive technology (PAGE-11), not a word. The keys are the pager's own:
   `invalidInput` is also a key of the table's `messages` (RND-05), and each component reads only its own prop.
+  `PageSize`'s `messages` holds `sizeLabel`, `sizeOption` and `invalidInput` only, so the pager's full object passed
+  to it shows its label and options, and its `invalidInput` replaces `PageSize`'s own default, as one object passed
+  to the table and the pager shows one alert text in both. An entry of `PageSize`'s left out, or given as the last
+  row says, keeps `PageSize`'s default.
 - Reason: consumers translate and reword without forking the component.
 - Layer: component.
 - Traces: PRD-I1, PRD-B26.
@@ -2835,7 +2862,7 @@ and only the current page's button with a visible border.
   on a touch screen a tap would leave it on the tapped button.
 - Reason: PRD-T17's pager line, after DataTables' paging buttons (FETCHED 2026-12-05, DataTables 3.1.5: a transparent
   border, `min-width: 1.5em`, padding `0.5em 1em`, a visible border and a light surface on the current page only).
-  #457 moves the page-size `select` to a part of its own (PRD-B9); until then it leads this line.
+  With `sizes` given, the pager's own select leads this line; the docs place `PageSize` above the table instead (PRD-B9).
 - Layer: real browser (Chromium, Firefox, WebKit).
 - Traces: PRD-T17, PRD-T11.
 
@@ -2909,10 +2936,11 @@ document order.
 - Layer: component.
 - Traces: PRD-B26, PRD-A3.
 
-**PAGE-41** For invalid input the pager MUST write one `console.error` line naming the fault, once for each change of
-the fault, in the browser only (as RND-17, for the pager).
-- Examples (the test runs every row with a spy on `console.error`; "development" and "production" as in RND-17; the
-  codes and texts are those of PAGE-16's table):
+**PAGE-41** For invalid input the pager and `PageSize` MUST write one `console.error` line naming the fault, once for
+each change of the fault, in the browser only (as RND-17, for the pager).
+- Examples (the test runs every row with a spy on `console.error` for the pager, and for `PageSize` the rows of a change
+  of the fault, production and the server; "development" and "production" as in RND-17; the codes and texts are those
+  of PAGE-16's table):
 
   | Case | `console.error` calls |
   |---|---|
@@ -2924,13 +2952,37 @@ the fault, in the browser only (as RND-17, for the pager).
   | a fault, then valid input, then the same fault | two |
   | two mounted pagers with a fault each | one each |
   | several faults at once (each pair of codes adjacent in PAGE-16's table) | one, naming the first row that applies |
-  | the pager rendered on the server | none |
+  | the pager, or `PageSize`, rendered on the server | none |
 
   The line is for the developer, not a word the pager shows: English only, no entry of `messages`, and it holds no
   value from the input.
 - Reason: the alert tells the user only that page navigation is missing; the developer needs the cause, and the code
   is what they search for (RND-17).
 - Layer: component; the server row is a component test in a Node environment.
+- Traces: PRD-B9, PRD-S4.
+
+**PAGE-43** For invalid input `PageSize` MUST render one alert holding the fixed text `invalidInput` ("Rows per page
+cannot be shown.") instead of its select.
+- Examples (the test runs every row: one element with `role="alert"` holding that text, no `select`, and PAGE-41's
+  console line naming the code; `limit 10, sizes [10, 25, 50]` and an `onsize` unless the row says otherwise):
+
+  | Code (PAGE-16's text) | Input |
+  |---|---|
+  | `limitInvalid` | `limit 0`; `limit 0` with `sizes []` |
+  | `sizesInvalid` | `sizes [10, 10]`; `sizes [10, , 25]` (a hole) |
+  | `limitNotInSizes` | `limit 30` |
+  | `sizeHandlerMissing` | no `onsize` |
+
+  The other invalid forms of each prop are PAGE-16's rows: the pager runs the same checks.
+
+  The codes are checked in this order; with several faults at once (each pair adjacent above: `limit 0` with
+  `sizes [10, 10]`; `sizes [10, 10]` with `limit 30`; `limit 30` with no `onsize`) the console line names the first.
+  A valid `limit` passed after a fault shows the select again and no alert. `sizes []` with a valid `limit` and no
+  `onsize` is no fault (PAGE-15). The pager does not render its own select through a faulty `PageSize`: it checks the
+  same props first (PAGE-16), so an invalid `limit` given to both shows two alerts, one for each component.
+- Reason: as PAGE-16; the own default names what is missing, as the pager's own select may work beside it (a `limit`
+  outside the sizes the select offers).
+- Layer: component.
 - Traces: PRD-B9, PRD-S4.
 
 ## 9. Ids across instances and server rendering (ID)
@@ -6344,6 +6396,7 @@ default, `true`.
 | PAGE-39 | PRD-B26, PRD-A4 |
 | PAGE-40 | PRD-B26, PRD-A3 |
 | PAGE-41 | PRD-B9, PRD-S4 |
+| PAGE-43 | PRD-B9, PRD-S4 |
 | ID-01 | PRD-B18 |
 | ID-02 | PRD-B18 |
 | ID-03 | PRD-B18, PRD-K4 |

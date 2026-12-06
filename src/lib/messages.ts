@@ -1,4 +1,8 @@
-import type { DataTableMessages, PaginationMessages } from "./types.ts";
+import type {
+  DataTableMessages,
+  PageSizeMessages,
+  PaginationMessages,
+} from "./types.ts";
 
 // Numbers group the English way whatever the runtime's locale (I18N-01)
 const number = new Intl.NumberFormat("en-US");
@@ -73,6 +77,13 @@ export const defaultPagerMessages: PaginationMessages = {
   infoFiltered: (total) =>
     `(filtered from ${number.format(total)} total ${total === 1 ? "row" : "rows"})`,
   invalidInput: "Page navigation cannot be shown.",
+};
+
+// PageSize's words: the pager's label and options, and an alert text of its own that names the select (PAGE-43)
+export const defaultPageSizeMessages: PageSizeMessages = {
+  sizeLabel: defaultPagerMessages.sizeLabel,
+  sizeOption: defaultPagerMessages.sizeOption,
+  invalidInput: "Rows per page cannot be shown.",
 };
 
 // The defaults with each given entry that is of its default's type and not a blank text; an undefined, null,

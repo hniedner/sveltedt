@@ -7,7 +7,8 @@
 /* The root lays out its children in lines (PRD-T17): every child takes a line of its own, but the search field, the
    table's buttons and the inline-level elements of the application's snippets share the line above the region, at its
    end, in document order, and wrap where the width runs out. A selector cannot ask whether an element is inline-level,
-   so they are named; an application that wants its own line wraps its snippet in a div */
+   so they are named; an application that wants its own line wraps its snippet in a div. PageSize's label, placed
+   first, starts the line instead (PRD-B9) */
 /* @spec("THEME-60") */
 .sdt {
   display: flex;
@@ -25,6 +26,12 @@
 /* @spec("THEME-60") */
 .sdt > :where(.sdt-search, .sdt-button, a, button, input, label, select, span) {
   flex: 0 1 auto;
+}
+
+/* PageSize's label takes the line's free space after it, so it sits at the line's start and the rest at its end */
+/* @spec("THEME-60") */
+:where(.sdt) > .sdt-size {
+  margin-inline-end: auto;
 }
 
 /* No border of its own, also under a reset that gives every element a solid zero border, as Tailwind's Preflight does

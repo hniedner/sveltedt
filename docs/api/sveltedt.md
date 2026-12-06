@@ -1040,6 +1040,100 @@ The column's label, as given.
 
 ***
 
+### PageSizeMessages
+
+Every fixed word of `PageSize`. The keys are the pager's, so one object passed to both components shows the same
+label and options in both. `invalidInput` has its own default here, which names the select, not the page
+navigation; an `invalidInput` given replaces it, so one object passed to both shows the same alert text in both, as
+with [DataTableMessages](#datatablemessages): pass each its own text to tell them apart.
+
+#### Extends
+
+- `Pick`\<[`PaginationMessages`](#paginationmessages), `"sizeLabel"` \| `"sizeOption"`\>
+
+#### Properties
+
+##### invalidInput
+
+> `readonly` **invalidInput**: `string`
+
+The one text of the alert for invalid input (props the select cannot show).
+
+##### sizeLabel
+
+> `readonly` **sizeLabel**: `string`
+
+The label of the page-size select.
+
+###### Inherited from
+
+[`PaginationMessages`](#paginationmessages).[`sizeLabel`](#sizelabel-1)
+
+##### sizeOption
+
+> `readonly` **sizeOption**: (`size`) => `string`
+
+The text of a page-size option, called with the size.
+
+###### Parameters
+
+###### size
+
+`number`
+
+###### Returns
+
+`string`
+
+###### Inherited from
+
+[`PaginationMessages`](#paginationmessages).[`sizeOption`](#sizeoption-1)
+
+***
+
+### PageSizeProps
+
+The props of `PageSize`, the pager's page-size select on its own.
+
+#### Properties
+
+##### limit
+
+> **limit**: `number`
+
+The page size; one of `sizes`, or the alert shows.
+
+##### messages?
+
+> `optional` **messages?**: `Partial`\<[`PageSizeMessages`](#pagesizemessages)\>
+
+Replaces any of the English defaults; an entry that is undefined, null, not of its default's type or a blank text
+keeps the default.
+
+##### onsize
+
+> **onsize**: (`size`) => `void`
+
+Called with the size chosen.
+
+###### Parameters
+
+###### size
+
+`number`
+
+###### Returns
+
+`void`
+
+##### sizes
+
+> **sizes**: readonly `number`[]
+
+The page sizes offered; empty: no select (an invalid `limit` still shows the alert).
+
+***
+
 ### PaginationMessages
 
 Every fixed word of the pager: the step names, the page and size words, the information line and the alert text.
@@ -1426,6 +1520,15 @@ user before an answer (`stopped`).
 
 ***
 
+### PageSize
+
+> **PageSize** = `ReturnType`\<*typeof* [`PageSize`](#pagesize-1)\>
+
+The pager's page-size select on its own, for the start of the line above the table. Its props are
+[PageSizeProps](#pagesizeprops).
+
+***
+
 ### Pagination
 
 > **Pagination** = `ReturnType`\<*typeof* [`Pagination`](#pagination-1)\>
@@ -1457,6 +1560,15 @@ A sort direction: ascending or descending.
 > `const` **DataTable**: `$$IsomorphicComponent`
 
 The data table. Its props are [DataTableProps](#datatableprops).
+
+***
+
+### PageSize
+
+> `const` **PageSize**: `Component`
+
+The pager's page-size select on its own, for the start of the line above the table. Its props are
+[PageSizeProps](#pagesizeprops).
 
 ***
 

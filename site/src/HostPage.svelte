@@ -1,6 +1,7 @@
 <script lang="ts">
   import {
     DataTable,
+    PageSize,
     Pagination,
     type DataTableColumn,
     type DataTableColumnState,
@@ -14,7 +15,8 @@
   // ?pager, a Pagination beside the table. THEME-26 adds ?align=<value>: the columns Name and Code, Code's align the
   // value ("absent" leaves it out; "null" and "undefined" give those values), and a text filter on Code. The layout
   // statements add: ?snippets, a heading snippet with an h2 and an actions snippet with a button "Export", a link
-  // "Help", a span "Hint", a label "Size" around a select and an input "Note" (THEME-60);
+  // "Help", a span "Hint", a label "Size" around a select and an input "Note" (THEME-60); ?size, without
+  // ?snippets, an actions snippet holding only a PageSize (sizes 10, 25 and 50), as the docs place it (THEME-60);
   // ?wide, 12 columns whose labels are 30 characters long (THEME-59); ?mark, the class app-mark on r1's row and on
   // r2's Name cell, through rowClass and cellClass (THEME-11); ?resizable gives `columnState` widths of 200 px and an
   // `oncolumnstate`, so the columns are resizable (THEME-58)
@@ -95,9 +97,15 @@
 {#snippet heading()}<h2>Orders</h2>{/snippet}
 {#snippet actions()}<button type="button">Export</button><a href="#help">
     Help
-  </a><span>Hint</span><label>
+  </a><span> Hint </span><label>
     Size <select><option>10</option></select>
   </label><input aria-label="Note" />{/snippet}
+
+{#snippet size()}<PageSize
+    limit={10}
+    sizes={[10, 25, 50]}
+    onsize={nothing}
+  />{/snippet}
 
 {#snippet table(caption: string, regionLabel: string)}
   <DataTable
@@ -108,7 +116,7 @@
         ? shown
         : [columns[1], code]}
     heading={snippets ? heading : undefined}
-    actions={snippets ? actions : undefined}
+    actions={snippets ? actions : params.has("size") ? size : undefined}
     {getRowId}
     {caption}
     {regionLabel}
