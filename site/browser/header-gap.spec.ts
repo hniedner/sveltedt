@@ -1,5 +1,5 @@
 // The gap between the parts of a header cell (spec/table.md THEME-58), against site/columns.html (Name: a grip, a sort
-// button, a sort mark once sorted, a filter button), site/filters.html (Region: sortable with a filter; Link: not
+// button, a sort mark, a filter button), site/filters.html (Region: sortable with a filter; Link: not
 // sortable, with a filter), site/table.html (Name: its label alone) and site/host-none.html?align=end (Code: aligned
 // end, not sortable, with a filter). A part is found by its place in the cell, not by
 // its class or text, so a later sort mark of another shape keeps these rows.
@@ -89,10 +89,10 @@ const rows = [
     },
   },
   {
-    cell: "a sortable column with a filter, no grip",
+    cell: "a sortable column with a filter, no grip, not sorted",
     edge: "start",
-    parts: "sort button, filter button",
-    count: 2,
+    parts: "sort button, sort mark, filter button",
+    count: 3,
     open: async (page: Page) => {
       await page.goto("/filters.html");
       return headerOf(page, "Region");
