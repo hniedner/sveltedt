@@ -4,7 +4,7 @@ import type {
   DataTableSortEntry,
   DataTableStatus,
 } from "../types.ts";
-import { nextQuery } from "../intents.js";
+import { nextFilters, nextQuery } from "../intents.js";
 import type { QueryIntent } from "../intents.ts";
 import { readAnswer } from "./answer.js";
 import type { Answer } from "./answer.ts";
@@ -135,11 +135,14 @@ export function createConnection<Row = unknown>(
   function onfilter(change: { id: string; state: DataTableFilterState }): void {
     const refused = refusal([], [change.id]);
     if (refused !== undefined) return options.onerror(refused);
-    apply({ kind: "filter", ...change });
+    apply({
+      kind: "filters",
+      filters: nextFilters(filters, change.id, change.state),
+    });
   }
   const onclearfilter = (change: { id: string }): void =>
-    apply({ kind: "clearfilter", id: change.id });
-  const onclearfilters = (): void => apply({ kind: "clearfilters" });
+    apply({ kind: "filters", filters: nextFilters(filters, change.id, null) });
+  const onclearfilters = (): void => apply({ kind: "filters", filters: {} });
   const onsearch = (text: string): void =>
     apply({ kind: "search", search: text });
   // Restores the initial sort and clears the filters and the search; the page size is kept (CONN-14)
