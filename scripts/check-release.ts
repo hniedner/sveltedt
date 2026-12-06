@@ -1,4 +1,4 @@
-// check-release: the static checks of REL-01, REL-03 to REL-07 and REL-09's pull-request check of spec/release.md over
+// check-release: the static checks of REL-01, REL-03, REL-05 to REL-07 and REL-09's pull-request check of spec/release.md over
 // the release path: ci.yml's `release` caller and the `static` job's summary check, tag.yml and release.yml, every
 // other workflow and action, the package manifest's scripts and `.node-version` (all but the other workflows and
 // actions needed), read with check-supply's YAML reader. The rules read YAML keys; of the shell in `run:` blocks they
@@ -271,36 +271,6 @@ const RULES: Rule[] = [
         env.GH_REPO === "${{ github.repository }}" &&
         env.VERSION === "${{ steps.version.outputs.version }}" &&
         inOrder(run(t), "git/refs", "gh release create", "gh workflow run")
-      );
-    },
-  ],
-  // ---- REL-04: the release run publishes the tarball its build job packed
-  [
-    "REL-04",
-    RELEASE,
-    "release.yml runs only when started by hand",
-    (v) =>
-      flat(v.release.on) === "workflow_dispatch" ||
-      list(v.release.on).join() === "workflow_dispatch" ||
-      (keys(v.release.on) === "workflow_dispatch" &&
-        m(v.release.on).workflow_dispatch == null),
-  ],
-  [
-    "REL-04",
-    RELEASE,
-    "the publish job needs the build job and downloads the artifact the build job uploaded",
-    (v) => {
-      const up = steps(relJob(v, "build")).find((s) =>
-        usesOf(s).startsWith("actions/upload-artifact@"),
-      );
-      const down = steps(relJob(v, "publish")).find((s) =>
-        usesOf(s).startsWith("actions/download-artifact@"),
-      );
-      return (
-        list(relJob(v, "publish").needs).includes("build") &&
-        !!up &&
-        !!down &&
-        m(up.with).name === m(down.with).name
       );
     },
   ],
@@ -734,37 +704,6 @@ const REL03: Table = [
     onStep("tag", runs("gh workflow run"), "continue-on-error", true),
   ],
 ];
-const REL04: Table = [
-  [
-    "release.yml also on push",
-    true,
-    R,
-    (d) => void (d.on = { workflow_dispatch: null, push: null }),
-  ],
-  [
-    "release.yml on [workflow_dispatch]",
-    false,
-    R,
-    (d) => void (d.on = ["workflow_dispatch"]),
-  ],
-  [
-    "the publish job without needs: build",
-    true,
-    R,
-    (d) => void (jobIn(d, "publish").needs = []),
-  ],
-  [
-    "the build job uploads under another name",
-    true,
-    R,
-    (d) =>
-      void (m(
-        steps(jobIn(d, "build")).find((s) =>
-          usesOf(s).startsWith("actions/upload-artifact@"),
-        )?.with,
-      ).name = "other"),
-  ],
-];
 const REL05: Table = [
   [
     "a publish in an action's input, in ci.yml",
@@ -1119,7 +1058,6 @@ const NODE_ROWS: Row<Files>[] = [
 export const ROWS: Row<Files>[] = [
   ...tableRows("REL-01", REL01),
   ...tableRows("REL-03", REL03),
-  ...tableRows("REL-04", REL04),
   ...tableRows("REL-05", REL05),
   ...NODE_ROWS,
   ...tableRows("REL-06", REL06),

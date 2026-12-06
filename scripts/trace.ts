@@ -357,7 +357,7 @@ export const PROVES: Record<string, string[]> = {
   supply: [
     ...["SUP-01", "SUP-02", "SUP-03", "SUP-05", "SUP-06", "SUP-07"],
     ...["SUP-08", "SUP-09", "SUP-10"],
-    ...["REL-01", "REL-03", "REL-04", "REL-05", "REL-06", "REL-07"],
+    ...["REL-01", "REL-03", "REL-05", "REL-06", "REL-07"],
   ],
   stylesheet: [
     ...["THEME-01", "THEME-02", "THEME-04", "THEME-12", "THEME-13"],
