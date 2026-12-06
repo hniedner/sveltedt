@@ -4,6 +4,7 @@ The data table. Its props are {@link DataTableProps}.
 -->
 <script lang="ts" generics="Row">
   import { untrack } from "svelte";
+  import { columnOfCell, headerCellOf } from "./cells.js";
   import { columnOrder, movedColumnState } from "./columns.js";
   import { faultLine } from "./faults.js";
   import { appliedFilter } from "./filters.js";
@@ -177,6 +178,8 @@ The data table. Its props are {@link DataTableProps}.
   const shownColumns = $derived(
     orderedColumns.filter((column) => !hidden.includes(column.id)),
   );
+  // The number of cells in a row, which the cells that span a row span (the stopped and empty rows, later a detail row)
+  const span = $derived(shownColumns.length);
   // While `columnState.widths` and `oncolumnstate` are given and the input is valid, the columns are resizable
   // (COL-21): the state a resize builds on, the drawn width of each shown column, and the table as wide as their sum
   // (COL-33); null otherwise, which leaves the browser's layout. COL-25 refuses `widths` that are not an object
@@ -286,9 +289,7 @@ The data table. Its props are {@link DataTableProps}.
           el.matches(".sdt-th, .sdt-row > .sdt-cell") &&
           el.closest("table") === table,
       );
-    return cell instanceof HTMLTableCellElement
-      ? shownColumns[cell.cellIndex].id
-      : null;
+    return cell instanceof HTMLTableCellElement ? columnOfCell(cell) : null;
   }
   // What the header cells' grips report: a press, a move and a release at a point, and a drag ended with no drop
   // (Escape, a cancelled pointer, the grip gone). A release over another column moves the dragged one to its place
@@ -394,17 +395,17 @@ The data table. Its props are {@link DataTableProps}.
   // A pressed badge goes, so focus moves to its column's filter button, not to the page body (FILT-24), or to the region
   // for a hidden column, which has no button (FILT-50). Before the callback, so an application that moves focus itself
   // keeps its choice. A badge shows only while no fault does (FILT-08), and FILT-32 refuses a filter on a column
-  // without one and a column filter without onclearfilter, so the table, the button and the callback are there
+  // without one and a column filter without onclearfilter, so the table, a shown column's button and the callback are
+  // there; a shown column's button that is not found would also leave focus on the region, not on the page body
   function clearFilter(change: Readonly<{ id: string }>): void {
-    // Stryker disable OptionalChaining: unreachable fallbacks, see above
-    const index = shownColumns.findIndex((column) => column.id === change.id);
-    if (index === -1) view.focusRegion();
-    else
-      table
-        ?.querySelector<HTMLElement>(
-          `thead th:nth-child(${String(index + 1)}) button[popovertarget]`,
-        )
-        ?.focus();
+    const button =
+      table &&
+      headerCellOf(table, change.id)?.querySelector<HTMLElement>(
+        "button[popovertarget]",
+      );
+    if (button) button.focus();
+    else view.focusRegion();
+    // Stryker disable OptionalChaining: unreachable fallback, see above
     onclearfilter?.(change);
     // Stryker restore OptionalChaining
   }
@@ -549,7 +550,7 @@ The data table. Its props are {@link DataTableProps}.
              show their message outside the table (STATE-01, STATE-02, STATE-06, STATE-07) -->
           {#if status === "stopped"}
             <tr>
-              <td class="sdt-cell" colspan={shownColumns.length}>
+              <td class="sdt-cell" colspan={span}>
                 {words.stopped}
               </td>
             </tr>
@@ -565,6 +566,7 @@ The data table. Its props are {@link DataTableProps}.
                       column.align === "center" && "sdt-center",
                       column.align === "end" && "sdt-end",
                     ]}
+                    data-sdt-column={column.id}
                   >
                     {#if typeof column.cell === "function"}{@render column.cell(
                         { row, column },
@@ -574,7 +576,7 @@ The data table. Its props are {@link DataTableProps}.
               </tr>
             {:else}
               <tr>
-                <td class="sdt-cell sdt-empty" colspan={shownColumns.length}>
+                <td class="sdt-cell sdt-empty" colspan={span}>
                   {words.empty}
                 </td>
               </tr>
