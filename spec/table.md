@@ -1709,7 +1709,8 @@ between two data rows.
 **THEME-60** The table's root MUST lay out its children in lines: the search field, the table's buttons before the
 region and the inline-level elements of the application's snippets (`a`, `button`, `input`, `label`, `select`, `span`)
 share the line above the region, at its end, in document order, with 1em between two of them and 0.375em above and below
-each, of its own font, and wrap to a further line where the width runs out; every other child takes a line of its own;
+each, of its own font, and wrap to a further line where the width runs out, except that `PageSize`'s label, first on
+its line, sits at the line's start (PRD-B9); every other child takes a line of its own;
 "Try again", after the region, sits at the end of its line, 0.75em below the region.
 - Examples (the test runs every row on each host page of THEME-10; positions in CSS px, each within 1 px; "the
   controls" are the search field's element and the buttons "Clear filter Id: contains “r”", "Clear filter Name:
@@ -1724,12 +1725,16 @@ each, of its own font, and wrap to a further line where the width runs out; ever
   | 1440 | the region | starts at least 6 px below the line's lowest box and is as wide as the root |
   | 320 | the application's items and the controls | more than one line, each at least 0.75em of the smallest item font below the one before (an application's control may keep the engine's own font); no box ends past the root's end, and the root's `scrollWidth` is at most its `clientWidth` |
   | 1024, `status 'failed'` with `onretry` | "Try again" | ends at the root's end, at least 12 px below the region |
+  | 1440, the controls and, in place of the snippets above, an `actions` snippet holding only a `PageSize` (`sizes [10, 25, 50]`) | its label and the controls | one line: their vertical centres equal; the label starts at the root's start, and the first control more than 16 px after it ends; each control after the first starts 16 px after the previous one ends; the last one ends at the root's end |
+  | 320, the same | the same | more than one line; the label starts at the root's start; no box ends past the root's end, and the root's `scrollWidth` is at most its `clientWidth` |
 
 - Reason: PRD-T17's line above the table, after DataTables' layout rows (FETCHED 2026-12-05, DataTables 3.1.5: flex
   rows, `justify-content: space-between`, 1em between controls, `margin: 0.75em 0`). The controls render without a
   wrapper (Toolbar), so the root lays them out. A selector cannot ask whether an element is inline-level, so the
   inline-level elements are named; an application that wants its own line wraps its snippet in a `div`. The search
   field's element carries the internal class `sdt-search` because a shipped selector may not use `:has()` (THEME-57).
+  `PageSize` stands where DataTables' zero-configuration example shows its length menu, at the start of that line
+  (PRD-B9); its auto end margin takes the line's free space, so the items after it keep their place at the end.
 - Layer: real browser (Chromium, Firefox, WebKit).
 - Traces: PRD-T17, PRD-T11.
 
