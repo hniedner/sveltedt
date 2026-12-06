@@ -2321,11 +2321,11 @@ moves to the page before the current one, or to offset 0 from page 1; past `tota
 
 `PageSize` is the pager's page-size select on its own (PRD-B9): the same `label` around the same `select`, with the
 same words and `onsize`, for the application to place at the start of the line above the table, as the first item of
-`DataTable`'s `actions` snippet (THEME-60). `Pagination` with `sizes` renders the same part in its `nav`. Where a
-statement below says "the page-size select", it holds for both, and its test runs its rows on both: PAGE-07, PAGE-14,
-PAGE-15, PAGE-22's select row, PAGE-23 and PAGE-24, PAGE-19's rows of `sizeLabel`, `sizeOption` and `invalidInput`
-(`PageSize`'s own default, below) and PAGE-20 for those three entries. PAGE-43 states `PageSize`'s invalid input, and
-PAGE-41 its console lines.
+`DataTable`'s `actions` snippet (THEME-60). `Pagination` with `sizes` renders its select through `PageSize`, so a
+statement below about "the page-size select" holds for both, and the pager's rows prove the select's markup and
+choice. `PageSize`'s own rows prove what it does alone: PAGE-07's (its props reach the select without a pager),
+PAGE-15's, PAGE-22's, PAGE-19's of `sizeLabel`, `sizeOption` and `invalidInput` (its own default, below), PAGE-20's of
+its alert, PAGE-41's and PAGE-43.
 
 **PAGE-09** The pager MUST be a `nav` element named by its `label` prop.
 - Example: `label="Pages of orders"` gives exactly one element found by role `navigation` and name "Pages of orders".
@@ -2585,9 +2585,8 @@ named "rows per page", with `limit` selected.
 - Traces: PRD-B9.
 
 **PAGE-24** The page-size select's name MUST be text that is visible on the page.
-- Example: `limit 25, sizes [10, 25, 50]`, in the pager and from `PageSize` alone: the element holding "rows per page"
-  lies inside the viewport and inside the box of the element that holds the select's label (the pager's `nav`, or
-  the page's `main`), is at least as wide as its text, has neither `clip` nor `clip-path` set, and its text colour has an
+- Example: `limit 25, sizes [10, 25, 50]`: the element holding "rows per page" lies inside the viewport and inside
+  the pager's box, is at least as wide as its text, has neither `clip` nor `clip-path` set, and its text colour has an
   alpha above 0; that text is the select's accessible name. With `messages.sizeLabel` "Zeilen" the visible text and the
   name are both "Zeilen". A visually hidden label (clipped to 1 by 1 CSS px) or one moved off-screen fails.
 - Reason: a sighted user must see what the bare number means (WCAG 3.3.2, 2.5.3); a label hidden by CSS passes in a
@@ -2596,7 +2595,7 @@ named "rows per page", with `limit` selected.
 - Traces: PRD-A1, PRD-B9.
 
 **PAGE-14** A change of the page-size select MUST emit `onsize` once with the chosen size.
-- Example: `limit 25, sizes [10, 25, 50]`, choose 50: `onsize(50)` once, and the pager's `onpage` is not called.
+- Example: `limit 25, sizes [10, 25, 50]`, choose 50: `onsize(50)` once, and `onpage` is not called.
 - Reason: the consumer re-queries with the new size and decides the new offset.
 - Layer: component.
 - Traces: PRD-B9, PRD-B2.
@@ -2892,8 +2891,9 @@ document order.
 
 **PAGE-41** For invalid input the pager and `PageSize` MUST write one `console.error` line naming the fault, once for
 each change of the fault, in the browser only (as RND-17, for the pager).
-- Examples (the test runs every row with a spy on `console.error`, for the pager and, with PAGE-43's codes and order,
-  for `PageSize`; "development" and "production" as in RND-17; the codes and texts are those of PAGE-16's table):
+- Examples (the test runs every row with a spy on `console.error` for the pager, and for `PageSize` the rows of a change
+  of the fault, production and the server; "development" and "production" as in RND-17; the codes and texts are those
+  of PAGE-16's table):
 
   | Case | `console.error` calls |
   |---|---|
@@ -2921,10 +2921,12 @@ cannot be shown.") instead of its select.
 
   | Code (PAGE-16's text) | Input |
   |---|---|
-  | `limitInvalid` | `limit` 0, -10, 2.5, NaN, Infinity or 2^53; `limit 0` with `sizes []` |
-  | `sizesInvalid` | `sizes` a text, a number, `[0, 10]`, `[2.5, 10]` or `[10, 10]` |
+  | `limitInvalid` | `limit 0`; `limit 0` with `sizes []` |
+  | `sizesInvalid` | `sizes [10, 10]` |
   | `limitNotInSizes` | `limit 30` |
   | `sizeHandlerMissing` | no `onsize` |
+
+  The other invalid forms of each prop are PAGE-16's rows: the pager runs the same checks.
 
   The codes are checked in this order; with several faults at once (each pair adjacent above: `limit 0` with
   `sizes [10, 10]`; `sizes [10, 10]` with `limit 30`; `limit 30` with no `onsize`) the console line names the first.

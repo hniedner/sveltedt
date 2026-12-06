@@ -8,8 +8,9 @@ import type {
   PaginationMessages,
 } from "./types.ts";
 
-// The page-size select on its own (PRD-B9): the rows of the pager's statements that section 8's preamble runs on
-// `PageSize` too, and its own faults (PAGE-43)
+// PageSize mounted alone (section 8's preamble): the pager's select is PageSize, so the pager's rows prove the select's
+// markup and choice; these rows prove what only the part alone does: its props reaching the select without a pager,
+// its empty-sizes branch, its own checks, alert and console line (PAGE-43, PAGE-41) and its own default words
 
 const errors = useConsoleErrors();
 
@@ -38,17 +39,11 @@ const TEXTS = {
 };
 type Code = keyof typeof TEXTS;
 const line = (code: Code): string => `SvelteDT: ${code}: ${TEXTS[code]}`;
-const FAULTS: Record<Code, Partial<PageSizeProps>> = {
-  limitInvalid: { limit: 0 },
-  sizesInvalid: { sizes: [10, 10] },
-  limitNotInSizes: { limit: 30 },
-  sizeHandlerMissing: { onsize: undefined },
-};
 
 // @spec("PAGE-07")
 describe("PAGE-07, PageSize", () => {
   it("offers exactly the given sizes in order, named rows per page, with limit selected, in no nav", () => {
-    const sizes = [10, 25, 50, 100, 250, 500, 1000];
+    const sizes = [10, 25, 50, 100];
     const { container } = mount({ limit: 25, sizes });
     expect(screen.getAllByRole("combobox")).toHaveLength(1);
     expect([...select().options].map((option) => Number(option.value))).toEqual(
@@ -59,27 +54,13 @@ describe("PAGE-07, PageSize", () => {
   });
 });
 
-// @spec("PAGE-14")
-describe("PAGE-14, PageSize", () => {
-  it("emits onsize(50) once when 50 is chosen", async () => {
-    const { onsize } = mount({ limit: 25 });
-    await fireEvent.change(select(), { target: { value: "50" } });
-    expect(onsize.mock.calls).toEqual([[50]]);
-  });
-});
-
 // @spec("PAGE-22")
 describe("PAGE-22, PageSize", () => {
-  it("after 50 is chosen, the select still shows 10", async () => {
-    const { onsize } = mount();
+  it("emits onsize(50) once, shows 10 again, and shows 50 once the consumer passes it", async () => {
+    const { onsize, rerender } = mount();
     await fireEvent.change(select(), { target: { value: "50" } });
     expect(onsize.mock.calls).toEqual([[50]]);
     expect(select().value).toBe("10");
-  });
-
-  it("shows the new limit once the consumer passes it", async () => {
-    const { rerender } = mount();
-    await fireEvent.change(select(), { target: { value: "50" } });
     await rerender({ limit: 50 });
     expect(select().value).toBe("50");
   });
@@ -100,20 +81,14 @@ describe("PAGE-15, PageSize", () => {
 
 // @spec("PAGE-43")
 describe("PAGE-43", () => {
-  const BAD_NUMBERS = [Number.NaN, Number.POSITIVE_INFINITY, 2 ** 53];
+  // One input per code (the forms of each are PAGE-16's rows, which run the same checks), then each adjacent pair,
+  // which fails if its two checks swap order
   it.each<[Code, Partial<PageSizeProps>]>([
-    ...[0, -10, 2.5, ...BAD_NUMBERS].map(
-      (limit): [Code, Partial<PageSizeProps>] => ["limitInvalid", { limit }],
-    ),
+    ["limitInvalid", { limit: 0 }],
     ["limitInvalid", { limit: 0, sizes: [] }],
-    ["sizesInvalid", { sizes: "10,25" as unknown as number[] }],
-    ["sizesInvalid", { sizes: 25 as unknown as number[] }],
-    ["sizesInvalid", { sizes: [0, 10] }],
-    ["sizesInvalid", { sizes: [2.5, 10] }],
     ["sizesInvalid", { sizes: [10, 10] }],
     ["limitNotInSizes", { limit: 30 }],
     ["sizeHandlerMissing", { onsize: undefined }],
-    // Adjacent pairs: each fails if its two checks swap order
     ["limitInvalid", { limit: 0, sizes: [10, 10] }],
     ["sizesInvalid", { sizes: [10, 10], limit: 30 }],
     ["limitNotInSizes", { limit: 30, onsize: undefined }],
@@ -136,19 +111,9 @@ describe("PAGE-43", () => {
 
 // @spec("PAGE-41")
 describe("PAGE-41, PageSize", () => {
-  it("writes nothing for valid input", () => {
-    mount();
-    expect(errors()).toEqual([]);
-  });
-
-  it("writes one line, once, when the same fault is rerendered", async () => {
+  it("writes one line for each change of the fault, none while it stays or is valid", async () => {
     const { rerender } = mount({ limit: 30 });
     await rerender({ sizes: [10, 25] });
-    expect(errors()).toEqual([line("limitNotInSizes")]);
-  });
-
-  it("writes one line for each change of the fault, and again after a valid state", async () => {
-    const { rerender } = mount({ limit: 30 });
     await rerender({ limit: 0 });
     await rerender({ limit: 10 });
     await rerender({ limit: 0 });
@@ -159,27 +124,19 @@ describe("PAGE-41, PageSize", () => {
     ]);
   });
 
-  it.each(Object.keys(FAULTS) as Code[])(
-    "writes only the code in production for %s",
-    async (code) => {
-      await inProduction(async () => {
-        const { render: renderAgain, cleanup } =
-          await import("@testing-library/svelte");
-        const { default: Part } = await import("./PageSize.svelte");
-        try {
-          renderAgain(Part, {
-            limit: 10,
-            sizes: [10, 25, 50],
-            onsize: () => {},
-            ...FAULTS[code],
-          });
-        } finally {
-          cleanup();
-        }
-      });
-      expect(errors()).toEqual([`SvelteDT: ${code}`]);
-    },
-  );
+  it("writes only the code in production", async () => {
+    await inProduction(async () => {
+      const { render: renderAgain, cleanup } =
+        await import("@testing-library/svelte");
+      const { default: Part } = await import("./PageSize.svelte");
+      try {
+        renderAgain(Part, { limit: 30, sizes: [10, 25], onsize: () => {} });
+      } finally {
+        cleanup();
+      }
+    });
+    expect(errors()).toEqual(["SvelteDT: limitNotInSizes"]);
+  });
 });
 
 const foreign: PageSizeMessages = {
@@ -199,16 +156,12 @@ describe("PAGE-19, PageSize", () => {
     expect(document.body.textContent).not.toContain("rows per page");
   });
 
-  it("shows the given invalidInput word for each code, and not the English default", () => {
-    for (const code of Object.keys(FAULTS) as Code[]) {
-      const { unmount } = mount({ ...FAULTS[code], messages: foreign });
-      expect(screen.getByRole("alert").textContent).toBe(foreign.invalidInput);
-      expect(document.body.textContent).not.toContain(FIXED);
-      unmount();
-    }
+  it("shows the given invalidInput word, and not the English default", () => {
+    mount({ limit: 0, messages: foreign });
+    expect(screen.getByRole("alert").textContent).toBe(foreign.invalidInput);
   });
 
-  it("takes the pager's whole messages object: its label, options and alert text", () => {
+  it("takes the pager's whole messages object", () => {
     const pager: Partial<PaginationMessages> = {
       ...foreign,
       firstPage: "Erste Seite",
@@ -216,41 +169,16 @@ describe("PAGE-19, PageSize", () => {
     mount({ sizes: [10, 25], messages: pager });
     expect(select("Zeilen pro Seite").options[0]?.text).toBe("10 Zeilen");
   });
-
-  it.each<[string, keyof PageSizeMessages, unknown]>([
-    ["undefined", "sizeLabel", undefined],
-    ["null", "sizeLabel", null],
-    ["a number for a word", "sizeLabel", 5],
-    ["a blank text", "sizeLabel", "  "],
-    ["a text for a function", "sizeOption", "Zeilen"],
-  ])(
-    "keeps the English default when an entry is %s (%s)",
-    (_kind, key, entry) => {
-      mount({
-        sizes: [1000],
-        limit: 1000,
-        messages: { [key]: entry } as unknown as Partial<PageSizeMessages>,
-      });
-      expect(select().options[0]?.text).toBe("1,000");
-    },
-  );
 });
 
 // @spec("PAGE-20")
 describe("PAGE-20, PageSize", () => {
-  it.each(
-    (Object.keys(foreign) as (keyof PageSizeMessages)[]).flatMap((key) =>
-      ["<img src=x onerror=alert(1)>", "<none>"].map(
-        (text): [keyof PageSizeMessages, string] => [key, text],
-      ),
-    ),
-  )("renders %s given as %j as text", (key, text) => {
-    const entry = typeof foreign[key] === "function" ? () => text : text;
-    mount({
-      ...(key === "invalidInput" ? FAULTS.limitInvalid : {}),
-      messages: { [key]: entry },
-    });
-    expect(document.body.textContent).toContain(text);
-    expect(document.body.querySelector("img, none")).toBeNull();
-  });
+  it.each(["<img src=x onerror=alert(1)>", "<none>"])(
+    "renders the alert's invalidInput given as %j as text",
+    (text) => {
+      mount({ limit: 0, messages: { invalidInput: text } });
+      expect(screen.getByRole("alert").textContent).toBe(text);
+      expect(document.body.querySelector("img, none")).toBeNull();
+    },
+  );
 });

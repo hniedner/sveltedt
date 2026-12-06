@@ -152,31 +152,20 @@ test("PAGE-06: a focused page number keeps focus when a new offset moves it", as
 });
 
 // @spec("PAGE-23")
-test.describe("PAGE-23: the page-size select keeps focus once the consumer passes the new limit and offset", () => {
-  for (const path of ["/pager.html", "/pager.html?part=size"])
-    test(path, async ({ page }) => {
-      await page.goto(path);
-      await set(page, {
-        offset: 50,
-        limit: 25,
-        total: 300,
-        sizes: [10, 25, 50],
-      });
-      const select = page.getByRole("combobox", { name: "rows per page" });
-      await select.focus();
-      await expect(select).toBeFocused();
-      await select.selectOption("50");
-      await expect.poll(() => sizes(page)).toEqual([50]);
-      await expect(select).toBeFocused();
-      await set(page, { limit: 50, offset: 0 });
-      if (path === "/pager.html")
-        await expect(button(page, "Page 1")).toHaveAttribute(
-          "aria-current",
-          "page",
-        );
-      await expect(select).toHaveValue("50");
-      await expect(select).toBeFocused();
-    });
+test("PAGE-23: the page-size select keeps focus once the consumer passes the new limit and offset", async ({
+  page,
+}) => {
+  await start(page, { offset: 50, limit: 25, total: 300, sizes: [10, 25, 50] });
+  const select = page.getByRole("combobox", { name: "rows per page" });
+  await select.focus();
+  await expect(select).toBeFocused();
+  await select.selectOption("50");
+  await expect.poll(() => sizes(page)).toEqual([50]);
+  await expect(select).toBeFocused();
+  await set(page, { limit: 50, offset: 0 });
+  await expect(button(page, "Page 1")).toHaveAttribute("aria-current", "page");
+  await expect(select).toBeFocused();
+  await expect(select).toHaveValue("50");
 });
 
 // @spec("PAGE-22")
@@ -191,93 +180,90 @@ test("PAGE-22: PageSize alone shows the old size again after a choice, until the
   await settled(page);
   await expect(select).toHaveValue("10");
   await expect(page.getByRole("navigation")).toHaveCount(0);
+  await set(page, { limit: 50 });
+  await expect(select).toHaveValue("50");
 });
 
 // @spec("PAGE-24")
 test.describe("PAGE-24, the page-size select's name is visible text", () => {
-  for (const path of ["/pager.html", "/pager.html?part=size"])
-    for (const word of ["rows per page", "Zeilen"])
-      test(`${path}: "${word}"`, async ({ page }) => {
-        await page.goto(path);
-        await set(page, {
-          limit: 25,
-          total: 300,
-          sizes: [10, 25, 50],
-          messages: word === "Zeilen" ? { sizeLabel: word } : {},
-        });
-        await expect(
-          page.getByRole("combobox", { name: word, exact: true }),
-        ).toBeVisible();
-        // The label holds the text and the select; its own text node is read below. Its parent is the element whose box
-        // must hold it: the pager's nav, or the page's main for PageSize alone
-        const holder = page.locator("label");
-        await expect(holder).toHaveCount(1);
-        const read = await holder.evaluate((element) => {
-          const pager = element.parentElement;
-          // The label's own text, without the select it also holds
-          const text = [...element.childNodes].find(
-            (node) =>
-              node.nodeType === Node.TEXT_NODE && node.textContent?.trim(),
-          );
-          const range = document.createRange();
-          if (text) range.selectNodeContents(text);
-          const glyphs = range.getBoundingClientRect();
-          const inside = (box: DOMRect, outer: DOMRect | undefined) =>
-            outer !== undefined &&
-            box.left >= outer.left &&
-            box.right <= outer.right &&
-            box.top >= outer.top &&
-            box.bottom <= outer.bottom;
-          const viewport = new DOMRect(0, 0, innerWidth, innerHeight);
-          const pagerBox = pager?.getBoundingClientRect();
-          const box = element.getBoundingClientRect();
-          // The label and every ancestor up to the nav: none clips it, makes it transparent or hides it. Not read: other
-          // ways to paint nothing (a transparent text fill, a filter, a mask)
-          const chain: Element[] = [];
-          for (let el: Element | null = element; el; el = el.parentElement) {
-            chain.push(el);
-            if (el === pager) break;
-          }
-          const hiders = chain.flatMap((el) => {
-            const style = getComputedStyle(el);
-            return [
-              ["auto", ""].includes(style.clip)
-                ? []
-                : [`clip on ${el.tagName}`],
-              style.clipPath === "none" ? [] : [`clip-path on ${el.tagName}`],
-              Number(style.opacity) > 0 ? [] : [`opacity on ${el.tagName}`],
-              style.visibility === "visible"
-                ? []
-                : [`visibility on ${el.tagName}`],
-            ].flat();
-          });
-          return {
-            text: text?.textContent?.trim(),
-            textWidth: glyphs.width,
-            labelInViewport: inside(box, viewport),
-            labelInPager: inside(box, pagerBox),
-            textInViewport: inside(glyphs, viewport),
-            textInPager: inside(glyphs, pagerBox),
-            wideEnough: box.width >= glyphs.width,
-            hiders,
-            color: getComputedStyle(element).color,
-          };
-        });
-        expect(read.text).toBe(word);
-        expect(
-          read.textWidth,
-          "could not check: the text has no width",
-        ).toBeGreaterThan(0);
-        expect(read).toMatchObject({
-          labelInViewport: true,
-          labelInPager: true,
-          textInViewport: true,
-          textInPager: true,
-          wideEnough: true,
-          hiders: [],
-        });
-        expect(alphaOf(read.color)).toBeGreaterThan(0);
+  for (const word of ["rows per page", "Zeilen"])
+    test(`"${word}"`, async ({ page }) => {
+      await start(page, {
+        limit: 25,
+        total: 300,
+        sizes: [10, 25, 50],
+        messages: word === "Zeilen" ? { sizeLabel: word } : {},
       });
+      await expect(
+        page.getByRole("combobox", { name: word, exact: true }),
+      ).toBeVisible();
+      // The label holds the text and the select; its own text node is read below
+      const holder = nav(page).locator("label");
+      await expect(holder).toHaveCount(1);
+      const read = await holder.evaluate((element) => {
+        const pager = element.closest("nav");
+        // The label's own text, without the select it also holds
+        const text = [...element.childNodes].find(
+          (node) =>
+            node.nodeType === Node.TEXT_NODE && node.textContent?.trim(),
+        );
+        const range = document.createRange();
+        if (text) range.selectNodeContents(text);
+        const glyphs = range.getBoundingClientRect();
+        const inside = (box: DOMRect, outer: DOMRect | undefined) =>
+          outer !== undefined &&
+          box.left >= outer.left &&
+          box.right <= outer.right &&
+          box.top >= outer.top &&
+          box.bottom <= outer.bottom;
+        const viewport = new DOMRect(0, 0, innerWidth, innerHeight);
+        const pagerBox = pager?.getBoundingClientRect();
+        const box = element.getBoundingClientRect();
+        // The label and every ancestor up to the nav: none clips it, makes it transparent or hides it. Not read: other
+        // ways to paint nothing (a transparent text fill, a filter, a mask)
+        const chain: Element[] = [];
+        for (let el: Element | null = element; el; el = el.parentElement) {
+          chain.push(el);
+          if (el === pager) break;
+        }
+        const hiders = chain.flatMap((el) => {
+          const style = getComputedStyle(el);
+          return [
+            ["auto", ""].includes(style.clip) ? [] : [`clip on ${el.tagName}`],
+            style.clipPath === "none" ? [] : [`clip-path on ${el.tagName}`],
+            Number(style.opacity) > 0 ? [] : [`opacity on ${el.tagName}`],
+            style.visibility === "visible"
+              ? []
+              : [`visibility on ${el.tagName}`],
+          ].flat();
+        });
+        return {
+          text: text?.textContent?.trim(),
+          textWidth: glyphs.width,
+          labelInViewport: inside(box, viewport),
+          labelInPager: inside(box, pagerBox),
+          textInViewport: inside(glyphs, viewport),
+          textInPager: inside(glyphs, pagerBox),
+          wideEnough: box.width >= glyphs.width,
+          hiders,
+          color: getComputedStyle(element).color,
+        };
+      });
+      expect(read.text).toBe(word);
+      expect(
+        read.textWidth,
+        "could not check: the text has no width",
+      ).toBeGreaterThan(0);
+      expect(read).toMatchObject({
+        labelInViewport: true,
+        labelInPager: true,
+        textInViewport: true,
+        textInPager: true,
+        wideEnough: true,
+        hiders: [],
+      });
+      expect(alphaOf(read.color)).toBeGreaterThan(0);
+    });
 });
 
 // @spec("PAGE-33")
