@@ -776,7 +776,7 @@ export function check(root: string): Result {
     const found = published.map((l) => `publint ${l}`);
     if (found.length)
       return result(FINDING, `${found.length} finding(s)`, found);
-    // The release build publishes this very tarball (spec/release.md REL-04): kept only when it passed
+    // The release build publishes this very tarball (release.yml's build job): kept only when it passed
     const keep = process.env.PACKAGE_KEEP_DIR;
     if (keep) cpSync(made.tgz, join(keep, basename(made.tgz)));
     return result(

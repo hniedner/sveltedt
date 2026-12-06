@@ -276,7 +276,7 @@ test("supply: a workflow with an unpinned action is a finding of the step (SUP-0
   );
   assert.match(out, /SUP-01 \.github\/workflows\/ci\.yml/);
 });
-test("supply: a release workflow that breaks a release statement is a finding of the step (REL-04)", () => {
+test("supply: a release workflow that breaks a release statement is a finding of the step (REL-05)", () => {
   const out = expect(
     "supply",
     repo((root) =>
@@ -284,14 +284,14 @@ test("supply: a release workflow that breaks a release statement is a finding of
         root,
         ".github/workflows/release.yml",
         realFile(".github/workflows/release.yml").replace(
-          "on:\n  workflow_dispatch:",
-          "on:\n  push:\n  workflow_dispatch:",
+          "      name: npm\n",
+          "      name: production\n",
         ),
       ),
     ),
     1,
   );
-  assert.match(out, /REL-04 \.github\/workflows\/release\.yml/);
+  assert.match(out, /REL-05 \.github\/workflows\/release\.yml/);
 });
 test("supply: with no workflow tracked the step cannot check", () => {
   expect(

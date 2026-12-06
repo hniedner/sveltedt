@@ -1,7 +1,7 @@
 name: Release
 
 # Publishes the version of a tag v<version> to npm by trusted publishing (no token is stored) after the owner's approval
-# in the `npm` environment, then makes its draft GitHub release public (spec/release.md REL-04 to REL-07). tag.yml
+# in the `npm` environment, then makes its draft GitHub release public (spec/release.md REL-05, REL-07). tag.yml
 # starts it by a dispatch on the tag it created; npm's trusted publisher names this file. Before approving, the owner
 # has accepted the release preview (PRD-S7); a declined release is rejected in the environment, never left waiting.
 on:

@@ -726,7 +726,7 @@ test("a pnpm that makes no tarball is could not check", () => {
   }
 });
 test("the script builds, packs and reads the real package, passes, and keeps that tarball where PACKAGE_KEEP_DIR says", () => {
-  // The release build publishes the kept tarball, so what is published is what was checked (REL-04)
+  // The release build publishes the kept tarball, so what is published is what was checked
   const keep = mkdtempSync(join(tmpdir(), "package-keep-"));
   try {
     const r = spawnSync(
