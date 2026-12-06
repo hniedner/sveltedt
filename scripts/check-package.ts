@@ -64,35 +64,6 @@ export function manifest(c: Contents): Record<string, unknown> | undefined {
     return undefined;
   }
 }
-/** The path in the tarball that `exports["./styles.css"].default` names, if it names one. */
-function stylesheet(c: Contents): string | undefined {
-  const e = manifest(c)?.exports;
-  const s = isObject(e) && isObject(e["./styles.css"]) ? e["./styles.css"] : {};
-  return typeof s.default === "string"
-    ? s.default.replace(/^\.\//, "")
-    : undefined;
-}
-
-const ROOT_FILES = ["package.json", "README.md", "LICENSE", "NOTICE"];
-
-/** PKG-03: only the listed files, no test file, no second stylesheet. */
-function shape(c: Contents): Finding[] {
-  const css = stylesheet(c);
-  const found: Finding[] = [];
-  for (const path of c.keys()) {
-    const inDist = path.startsWith("dist/");
-    let problem: string | undefined;
-    if (ROOT_FILES.includes(path) || path === css) continue;
-    if (inDist && /\.(?:test|spec)\./.test(path)) problem = "a test file";
-    else if (inDist && path.endsWith(".css"))
-      problem = "a second stylesheet (THEME-04)";
-    else if (!inDist || !/\.(?:js|svelte|d\.ts)$/.test(path))
-      problem = "not listed";
-    if (problem) found.push({ id: "PKG-03", message: `${path}: ${problem}` });
-  }
-  return found;
-}
-
 /** PKG-01: the packed `exports`, each path's conditions in the order a resolver tries them. */
 const EXPORTS: Readonly<Record<string, Readonly<Record<string, string>>>> = {
   ".": { types: "./dist/index.d.ts", svelte: "./dist/index.js" },
@@ -113,6 +84,31 @@ const EXPORTS: Readonly<Record<string, Readonly<Record<string, string>>>> = {
     default: "./dist/styles.css",
   },
 };
+// The one stylesheet PKG-03 allows: the table's target, so a wrong `./styles.css` export is PKG-01's finding alone
+const STYLESHEET = (EXPORTS["./styles.css"]?.default ?? "").replace(
+  /^\.\//,
+  "",
+);
+
+const ROOT_FILES = ["package.json", "README.md", "LICENSE", "NOTICE"];
+
+/** PKG-03: only the listed files, no test file, no second stylesheet. */
+function shape(c: Contents): Finding[] {
+  const found: Finding[] = [];
+  for (const path of c.keys()) {
+    const inDist = path.startsWith("dist/");
+    let problem: string | undefined;
+    if (ROOT_FILES.includes(path) || path === STYLESHEET) continue;
+    if (inDist && /\.(?:test|spec)\./.test(path)) problem = "a test file";
+    else if (inDist && path.endsWith(".css"))
+      problem = "a second stylesheet (THEME-04)";
+    else if (!inDist || !/\.(?:js|svelte|d\.ts)$/.test(path))
+      problem = "not listed";
+    if (problem) found.push({ id: "PKG-03", message: `${path}: ${problem}` });
+  }
+  return found;
+}
+
 const shown = (v: unknown): string =>
   v === undefined ? "absent" : JSON.stringify(v);
 
@@ -453,6 +449,20 @@ export const CANARIES: Canary[] = [
         "svelte before types",
       ],
       ["./styles.css", { style: "./dist/styles.css" }, "no default"],
+      [
+        "./styles.css",
+        { default: "./dist/styles.css", style: "./dist/styles.css" },
+        "default before style",
+      ],
+      [
+        "./connection",
+        {
+          types: "./dist/connection/index.d.ts",
+          svelte: "./dist/connection/index.js",
+          default: "./dist/connection/index.js",
+        },
+        "an extra condition default",
+      ],
       [
         "./connection",
         {

@@ -5,7 +5,7 @@
   5.3, PRD-W8).
 - **Status:** part 1 of the package spec. Later parts add their statements to this file; the trace at the end says
   which requirements the statements so far cover.
-- **Scope:** part 1: the root export of the packed package, what the tarball holds and its licence files (PRD-K2,
+- **Scope:** part 1: the packed package's `exports`, what the tarball holds and its licence files (PRD-K2,
   PRD-L1), and the consumer project's install, peer check, type check, stylesheet import, server rendering,
   hydration, server HTML and policy header (PRD-K2, PRD-K4, PRD-T3, PRD-W8, part of PRD-S1). The server-rendered
   zero-violation check waits for the owner's decision on PRD-S1 (CON-07 is reserved for it). PKG-01 states every
@@ -115,6 +115,8 @@ same conditions, naming the same files, in the same order.
   | `.` as the string `"./dist/index.js"` (no conditions) | finding |
   | `.` with `svelte` before `types` | finding |
   | `./styles.css` without `default` | finding |
+  | `./styles.css` with `default` before `style` | finding |
+  | `./connection` with a third condition, `default` | finding |
   | `./connection` with `default` in place of `svelte` | finding |
   | `./local` with `types` `./dist/connection/index.d.ts`, the declarations of another file | finding |
   | `./query` with `svelte` in place of `default` | finding |
@@ -135,7 +137,8 @@ same conditions, naming the same files, in the same order.
   (three packed stubs installed with pnpm 12.19.0, built with Vite 8.3.8 and, for Tailwind, `@tailwindcss/vite`
   4.3.5), the specifier resolves from a JavaScript import, a CSS `@import` and a Tailwind 4 `@import ...
   layer(components)`; with `style` alone the JavaScript import fails. A `types` file of another module passes publint
-  and a check that the file exists, while every consumer's type check of the import fails; the table names each file.
+  and a check that the file exists, while a consumer's type check fails on any name that module lacks; the table names
+  each file.
   The repository's own `exports` point at `src/lib` for the site's workspace link, and only pnpm replaces them from
   `publishConfig` when it packs, so the check reads the tarball's manifest and never the repository's.
 - Layer: pack.
