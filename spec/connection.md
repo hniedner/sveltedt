@@ -1,6 +1,6 @@
 # The connection helper: spec
 
-- **Name:** `createConnection`, the connection helper of SvelteDT (`@coding_doc/sveltedt/connection`, PKG-06 of
+- **Name:** `createConnection`, the connection helper of SvelteDT (`@coding_doc/sveltedt/connection`, PKG-01 of
   `spec/package.md`), which connects `DataTable` and `Pagination` to a server that speaks the DataTables
   server-side protocol (PRD-B20).
 - **Status:** parts 1 and 2 of the helper's spec. Later parts add their statements to this file; the trace at the end
@@ -787,7 +787,7 @@ request is sent, until "Cancel" shows (STATE-17 in `spec/table.md`), and presses
 
 | PRD id | Statements | Coverage |
 |---|---|---|
-| PRD-B20 | CONN-01 to CONN-10, CONN-12 to CONN-38 | in part: the export path is PKG-06 of `spec/package.md`; reading and writing the query, and the first page loaded on the server come with later parts |
+| PRD-B20 | CONN-01 to CONN-10, CONN-12 to CONN-38 | in part: the export path is PKG-01 of `spec/package.md`; reading and writing the query, and the first page loaded on the server come with later parts |
 | PRD-B4 | CONN-08, CONN-13 | in part: the rest is `spec/table.md`'s |
 | PRD-B6 | CONN-09 | in part: the rest is `spec/table.md`'s |
 | PRD-B7 | CONN-10 | in part: the rest is `spec/table.md`'s |
