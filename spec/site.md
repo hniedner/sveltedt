@@ -13,9 +13,8 @@
   loads through it (section 8). Part 7: the panels page (section 9), the example of a button that opens a panel in the
   table's `panels` snippet. Part 8: the release preview and its "New in this release" page (section 10). Part 9: the
   local data source's query function behind the route (section 7) and the local page (section 11). Part 10: the
-  example page (section 12), the table the README shows. Other
-  request methods (beyond the header SRV-02 puts on every response), the rest of the
-  JSON endpoint, the dataset and the other views of PRD-W7 come with later parts.
+  example page (section 12), the table the README shows. Other request methods (beyond the header SRV-02 puts on every
+  response), the rest of the JSON endpoint, the dataset and the other views of PRD-W7 come with later parts.
 
 ## Conventions
 

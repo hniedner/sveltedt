@@ -16,7 +16,8 @@ affiliated with or endorsed by DataTables.
 
 ![SvelteDT on the test site's example page: on the line above the table a rows-per-page select at its start and a
 Search field at its end; a striped table of staff with the columns Name, Position, Office, Age, Start date and Salary,
-each with its sort mark, sorted by name; below the table the line Showing 1 to 10 of 48 rows and page buttons](docs/images/table.png)
+each with its sort mark, sorted by name; below the table the line Showing 1 to 10 of 48 rows and page
+buttons](docs/images/table.png)
 
 ## Features
 

@@ -2,7 +2,8 @@
 // release (issue #445). Build the site first, then run it:
 //   pnpm site:build && node scripts/readme-screenshot.ts
 // It serves site/dist on 127.0.0.1 at a free port, opens the example page (spec/site.md, section 12) in Playwright's
-// Chromium, frames the table without the page's heading, and writes the table and its pager to docs/images/table.png. Exit codes (docs/engineering/gates.md, G1): 0 written, 3 could not serve, open or write.
+// Chromium, frames the table without the page's heading, and writes the table and its pager to docs/images/table.png.
+// Exit codes (docs/engineering/gates.md, G1): 0 written, 3 could not serve, open or write.
 import { once } from "node:events";
 import type { AddressInfo } from "node:net";
 import { join } from "node:path";
