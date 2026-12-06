@@ -47,7 +47,7 @@ to the consumer as one callback (stated with the statements that add user action
   the column statements of milestone 5 add `columnState` and `oncolumnstate(next)` (section 12); the selection
   statements of milestone 6 add `selection`, `onselectrow(event)` and `onselectpage(selected)` (section 13), the
   sticky statements `stickyHeader`, `stickyTop` and a column's `sticky` (section 14), and the child-row statements the
-  snippet `detail` (rendered with `{ row }`), `detailName({ row })`, `expanded` and `onexpand(event)` (section 15); and the class hooks of milestone 8
+  snippet `detail` (rendered with `{ row }`), `detailName({ row })`, `expanded` and `onexpand(next)` (section 15); and the class hooks of milestone 8
   a column's `class`, `headerClass` and `align`, `rowClass({ row })` and `cellClass({ row, column })` (section 17). Every function and snippet in these props follows
   "One object argument" below.
 - **Orders in examples** are written `[code asc, name desc]`: the lead first; `asc` is `{ id, direction: 'asc' }`.
@@ -5309,8 +5309,8 @@ the region scrolls sideways.
 
 These statements add the snippet `detail` (called with `{ row }`), `detailName({ row })` (the accessible name of that row's
 disclosure button), `expanded` (a list of the row ids whose details are open; default empty) and the callback
-`onexpand({ rowId, expanded })` (PRD-B27). The application owns which rows are open; the table shows what `expanded`
-says. The pattern is a disclosure button in a leading column of its own, as the practice check of 2026-11-19 found in
+`onexpand(next)`, called with the whole next `expanded` list (PRD-B27). The application owns which rows are open; the
+table shows what `expanded` says. A row id is in `expanded` when an entry is the same row id (Conventions). The pattern is a disclosure button in a leading column of its own, as the practice check of 2026-11-19 found in
 the accessible examples (Adrian Roselli's expandable rows, FETCHED); DataTables' row-details example uses an unnamed
 cell (FETCHED; `docs/departures.md`). In the examples the rows are r1 `{ id: 'r1', name: 'Beta' }` and r2
 `{ id: 'r2', name: 'alpha' }`, `detailName: ({ row }) => 'Details for ' + row.name`, a `detail` snippet holding the paragraph
@@ -5327,29 +5327,40 @@ cell (FETCHED; `docs/departures.md`). In the examples the rows are r1 `{ id: 'r1
   | `detailName` and `onexpand` given, no `detail` | none: three column headers, none named "Details", and no button whose name starts with "Details for" |
   | `detail` given, and a fourth given column labelled "Details" | the details column first; no alert; two column headers named "Details" |
 
-  The header cell of the details column has the accessible text "Details" and no visible text. A given column labelled
-  "Details" is no fault: its header is a different cell.
+  The header cell of the details column is a `th` with `scope="col"` whose accessible text is "Details" and whose
+  visible text is empty. A given column labelled "Details" is no fault: its header is a different cell.
 - Reason: a disclosure button the user can reach in every row, named by its row (PRD-B27); a column header names what
-  the column holds.
+  the column holds, and it is a column header as every other (A11Y-02).
 - Layer: component.
-- Traces: PRD-B27, PRD-A1.
+- Traces: PRD-B27, PRD-A1, PRD-A2.
 
 **CHILD-02** A row's button MUST have `aria-expanded="true"` exactly while its row id is in `expanded`.
 - Examples (the test runs every row): `expanded` `['r1']`: "Details for Beta" has "true", "Details for alpha"
-  "false"; `expanded` `[]`: both "false"; `expanded` `['r9']` (not on the page): both "false", and no fault.
+  "false"; `expanded` `[]`: both "false"; `expanded` `['r9']` (not on the page): both "false", and no fault;
+  `getRowId` giving the number 7 for r1 and `expanded` `['7']`: "Details for Beta" has "true".
 - Reason: assistive technology says whether the details are open (APG disclosure, FETCHED; PRD-B27).
 - Layer: component.
 - Traces: PRD-B27.
 
-**CHILD-03** A press on a row's button MUST emit `onexpand` once with the row's id and the next state.
-- Examples (the test runs every row; one press, as "emits once" defines it):
+**CHILD-03** A press on a row's button MUST emit `onexpand` once with the whole next `expanded` list: a new list
+holding the entries of `expanded` in their order, with the row's id added at the end when its row is closed, or with
+every entry that is the same row id left out when it is open. The `expanded` list given is not changed.
+- Examples (the test runs every row; one press, as "emits once" defines it; after every row the given `expanded` is
+  unchanged and is not the list of the call):
 
   | `expanded` | Press | `onexpand` receives |
   |---|---|---|
-  | `[]` | "Details for Beta" | `{ rowId: 'r1', expanded: true }` |
-  | `['r1']` | "Details for Beta" | `{ rowId: 'r1', expanded: false }` |
+  | `[]` | "Details for Beta" | `['r1']` |
+  | `['r1']` | "Details for Beta" | `[]` |
+  | `['r9', 'r2']` (r9 not on the page) | "Details for Beta" | `['r9', 'r2', 'r1']` |
+  | `['r9', 'r1', 'r2']` | "Details for Beta" | `['r9', 'r2']` |
+  | `[]`, with `getRowId` giving the number 7 for r1 | "Details for Beta" | `[7]` |
+  | `['7', 7]`, with `getRowId` giving the number 7 for r1 | "Details for Beta" | `[]` |
 
-- Reason: one press is one change; the application keeps the open set (PRD-B27, PRD-B2).
+- Reason: every state the table receives as one value comes back whole, as `onsort(next)` and `onfilters(next)` do
+  (the owner's decision of 2026-12-05): an application writes `expanded = next`. Ids of rows on other pages stay, since
+  rows come and go between pages; the row's id is handed back as given (RND-05's numeric ids). One press is one change
+  (PRD-B27, PRD-B2).
 - Layer: component.
 - Traces: PRD-B27, PRD-B2.
 
@@ -5381,6 +5392,21 @@ cell (FETCHED; `docs/departures.md`). In the examples the rows are r1 `{ id: 'r1
 - Reason: the details belong under their row, across the whole width (PRD-B27).
 - Layer: component.
 - Traces: PRD-B27.
+
+**CHILD-17** With `detail`, the body cell that holds the empty message (STATE-03) or the stopped message (STATE-20)
+MUST span the details column too.
+- Examples (the test runs every row; three given columns):
+
+  | Props | Body |
+  |---|---|
+  | `rows []` | one cell, with `colspan="4"`, holding "No data." |
+  | `status 'stopped'`, rows r1 and r2, `expanded` `['r1']` | one cell, with `colspan="4"`, holding "Loading stopped"; no button named "Details for Beta" and no detail row |
+  | `selection` given, `rows []` | one cell, with `colspan="5"`, holding "No data." |
+
+- Reason: a message squeezed beside an empty details column reads as a row's value, as SEL-13 says for the box column
+  (PRD-B15).
+- Layer: component.
+- Traces: PRD-B27, PRD-B15.
 
 **CHILD-14** An open row's button MUST name its detail row in `aria-controls`, and a closed row's button MUST have no
 `aria-controls`.
@@ -5479,14 +5505,17 @@ for the code below.
 
   | Invalid input | Code | Console text (development) |
   |---|---|---|
-  | `detail` is given and `detailName` or `onexpand` is not, or `detailName` is not a function | `detailInvalid` | "The row details are not valid." |
+  | `detail` is given and is not a function, or `detailName` or `onexpand` is not given, or either is not a function | `detailInvalid` | "The row details are not valid." |
   | `expanded` is given and is not a list | `detailInvalid` | "The row details are not valid." |
+  | `expanded` holds an entry that is neither a string nor a finite number (a row object, `null`, `NaN`) | `detailInvalid` | "The row details are not valid." |
   | `detailName` returns an empty text, a value that is not a text, or throws, for r1 | `detailInvalid` | "The row details are not valid." |
 
   With several faults at once, the console line names the faults of RND-05, SORT-15, FILT-32, COL-25 and SEL-10 first,
   in that order. An id in `expanded` that is on no row of the page is no fault (rows come and go between pages). The
-  alert and the console line hold no value taken from the rows or a thrown error (as RND-09).
-- Reason: a disclosure button with no name, or one that does nothing, misleads (PRD-B16, PRD-B3).
+  alert and the console line hold no value taken from the rows or a thrown error (as RND-09): with a `detailName` that
+  throws an error saying "token-9", "token-9" is in neither.
+- Reason: a disclosure button with no name, or one that does nothing, misleads (PRD-B16, PRD-B3); an entry that can be
+  no row id, such as the row object in place of its id, would open nothing and say nothing.
 - Layer: component.
 - Traces: PRD-B16, PRD-B27.
 
@@ -5928,6 +5957,15 @@ line of RND-17 for the code below.
   (SEL) holds it, and `cellClass` is never called with the box column.
 - Reason: `cellClass` is called for the cells of the given columns (PRD-T8); the box column is the table's own. Split
   from THEME-28, whose other rows this group's build runs before selection is built.
+- Layer: component.
+- Traces: PRD-T8.
+
+**THEME-65** `cellClass`'s classes MUST NOT appear on the details cells or on a detail row's cell.
+- Example: `cellClass: () => 'low'`, `detail` given and `expanded` `['r1']`: every data cell of Name and Code holds
+  `low`; no details cell and no cell of r1's detail row (CHILD) holds it, and `cellClass` is never called with the
+  details column.
+- Reason: `cellClass` is called for the cells of the given columns (PRD-T8); the details column and the detail row are
+  the table's own, as THEME-54 says for the box column.
 - Layer: component.
 - Traces: PRD-T8.
 
@@ -6642,11 +6680,12 @@ default, `true`.
 | STK-08 | PRD-B14, PRD-A1 |
 | STK-11 | PRD-B16, PRD-B14 |
 | STK-13 | PRD-B14 |
-| CHILD-01 | PRD-B27, PRD-A1 |
+| CHILD-01 | PRD-B27, PRD-A1, PRD-A2 |
 | CHILD-02 | PRD-B27 |
 | CHILD-03 | PRD-B27, PRD-B2 |
 | CHILD-04 | PRD-B27, PRD-B2 |
 | CHILD-05 | PRD-B27 |
+| CHILD-17 | PRD-B27, PRD-B15 |
 | CHILD-14 | PRD-B27 |
 | CHILD-15 | PRD-B27, PRD-A4 |
 | CHILD-11 | PRD-B18, PRD-B27 |
@@ -6680,6 +6719,7 @@ default, `true`.
 | THEME-31 | PRD-B16, PRD-T7, PRD-T14 |
 | THEME-53 | PRD-T8 |
 | THEME-54 | PRD-T8 |
+| THEME-65 | PRD-T8 |
 | THEME-55 | PRD-B16 |
 | THEME-56 | PRD-B16, PRD-T8 |
 | THEME-57 | PRD-E1 |
@@ -6747,13 +6787,13 @@ state in their own statements.
 | PRD-B14 | STK-01, STK-04, STK-09, STK-10, STK-03, STK-05, STK-06, STK-07, STK-08, STK-11, STK-13 | in part: the later sticky branch states the rest (section 14's set-up) |
 | PRD-D3 | STK-10 | in part: the warning for design D's layout duty; the accessibility statement itself comes with the documentation group |
 | PRD-A11 | STK-04, A11Y-40, A11Y-41, A11Y-42, A11Y-49, THEME-42 | in full, by the clipping check of PRD section 4.3, which tests overlap between controls only |
-| PRD-B27 | CHILD-01, CHILD-02, CHILD-03, CHILD-04, CHILD-05, CHILD-14, CHILD-15, CHILD-11, CHILD-06, CHILD-07, CHILD-13, CHILD-08, CHILD-12, CHILD-16, CHILD-09, CHILD-10 | in full |
+| PRD-B27 | CHILD-01, CHILD-02, CHILD-03, CHILD-04, CHILD-05, CHILD-17, CHILD-14, CHILD-15, CHILD-11, CHILD-06, CHILD-07, CHILD-13, CHILD-08, CHILD-12, CHILD-16, CHILD-09, CHILD-10 | in full |
 | PRD-B25 | FILT-40, FILT-41, FILT-42, FILT-48, FILT-43, FILT-44, FILT-49, FILT-57, FILT-58, FILT-45, FILT-46, FILT-32, FILT-55, FILT-54 | in full |
 | PRD-B29 | FILT-52, FILT-18, FILT-64, FILT-12, FILT-47 | in full |
 | PRD-B8 | RND-12, FILT-08, FILT-22, FILT-09, FILT-24, FILT-10, FILT-25, FILT-70, FILT-30, FILT-26, FILT-54, FILT-31, FILT-46, FILT-23, FILT-50, FILT-51, COL-38 | in full |
 | PRD-B9 | PAGE-41, and PAGE-01 to PAGE-27 except PAGE-19 and PAGE-20 | in full |
 | PRD-B26 | PAGE-37, PAGE-38, PAGE-39, PAGE-40, PAGE-16, PAGE-19, I18N-01 | in full |
-| PRD-B15 | STATE-01, STATE-02, STATE-03, SEL-13, STATE-04, STATE-06, STATE-07, STATE-08, A11Y-15, RND-13, A11Y-05, STATE-20, STATE-21, A11Y-21, STATE-28 | in full |
+| PRD-B15 | STATE-01, STATE-02, STATE-03, SEL-13, CHILD-17, STATE-04, STATE-06, STATE-07, STATE-08, A11Y-15, RND-13, A11Y-05, STATE-20, STATE-21, A11Y-21, STATE-28 | in full |
 | PRD-B16 | RND-05, RND-09, RND-10, RND-13, RND-14, RND-17, STATE-08, EXP-02, EXP-04, SORT-15, SORT-16, STATE-22, STATE-24, FILT-32, FILT-39, COL-25, SEL-10, CHILD-09, THEME-31, THEME-55, THEME-56, THEME-38, THEME-61, STK-11 | in full for the props so far; later groups state the faults of their own props in their own statements |
 | PRD-B17 | EXP-02, EXP-01, EXP-03 | in full |
 | PRD-B31 | EXP-04, EXP-06, EXP-05 | in full |
@@ -6763,7 +6803,7 @@ state in their own statements.
 | PRD-B23 | STATE-11, STATE-15, STATE-16, STATE-17, STATE-18, STATE-19, STATE-26, A11Y-25, A11Y-27, A11Y-28, A11Y-31 | in full |
 | PRD-B24 | STATE-18, STATE-19, STATE-20, STATE-21, STATE-22, STATE-23, STATE-24, STATE-25, STATE-26, STATE-28, A11Y-21, A11Y-23, A11Y-25, A11Y-26, A11Y-29, A11Y-30, A11Y-32 | in full |
 | PRD-A1 | A11Y-06, A11Y-07, A11Y-16, A11Y-18, THEME-03, THEME-06, SORT-09, SORT-13, SORT-29, SORT-18, SORT-19, SORT-20, SORT-21, SORT-22, PAGE-09, PAGE-11, PAGE-04, PAGE-24, PAGE-28, PAGE-29, PAGE-30, PAGE-34, PAGE-35, A11Y-25, THEME-15, FILT-13, FILT-15, FILT-02, FILT-34, FILT-69, FILT-11, FILT-12, FILT-07, FILT-20, FILT-21, FILT-63, FILT-08, FILT-48, COL-26, COL-27, COL-40, COL-08, COL-10, COL-13, COL-21, COL-32, SEL-01, SEL-06, CHILD-01, A11Y-43, A11Y-44, A11Y-39, A11Y-40, A11Y-41, A11Y-42, A11Y-45, A11Y-49, I18N-02, THEME-43, THEME-44, STK-08, FILT-56, FILT-64 | in part: "with none" (no tokens) is THEME-03, THEME-06, SORT-21, SORT-22, PAGE-34 and PAGE-35; "with the example tokens" is THEME-17 and THEME-33, the browser check a later theming branch's; target size is A11Y-39; the remaining criteria of PRD section 4.3 arrive with the controls they concern |
-| PRD-A2 | A11Y-01, A11Y-13, A11Y-09, A11Y-12, A11Y-08, A11Y-02, SEL-01, A11Y-04, A11Y-03, SORT-06, SORT-08, A11Y-35, STK-09, SORT-28, FILT-56 | in full |
+| PRD-A2 | A11Y-01, A11Y-13, A11Y-09, A11Y-12, A11Y-08, A11Y-02, SEL-01, CHILD-01, A11Y-04, A11Y-03, SORT-06, SORT-08, A11Y-35, STK-09, SORT-28, FILT-56 | in full |
 | PRD-A3 | A11Y-12, A11Y-08, A11Y-10, FOOT-03, RND-14, SORT-11, PAGE-10, PAGE-05, PAGE-21, PAGE-06, PAGE-23, A11Y-17, A11Y-19, PAGE-33, STATE-25, A11Y-23, A11Y-24, A11Y-27, A11Y-28, A11Y-29, A11Y-30, A11Y-31, FILT-24, FILT-31, EXP-04, FILT-45, FILT-50, COL-29, COL-11, PAGE-40, CHILD-07, CHILD-13, CHILD-16, A11Y-37, A11Y-38, A11Y-48, I18N-03 | in part: focus and no-scroll after the intents of later groups, and the place of the sort buttons and "Reset table" in the Tab order, arrive as the later groups' own statements |
 | PRD-A4 | A11Y-05, A11Y-14, A11Y-15, A11Y-22, A11Y-20, A11Y-26, COL-12, COL-18, PAGE-39, CHILD-15 | in full |
 | PRD-A8 | A11Y-11, THEME-45, COL-39, SORT-29 | in part: the Windows contrast-theme run holds A11Y-11's rows that the site's pages serve today (focus on the sort, pager, filter, local-data, slow-load and wide-table pages, the one-column and the rank-2 sort marks, the progress indicator, "Still loading", "Cancel" and "Try again"); the row boxes, the separators, the skip link and the full page come with their controls (#494); WebKit's limit is stated in PRD-D3 |
@@ -6791,7 +6831,7 @@ state in their own statements.
 | PRD-T6 | THEME-62, THEME-63, THEME-64, THEME-61, THEME-20, THEME-41, THEME-36, THEME-38 | in part: the stripe with child rows and on sticky cells (THEME-20) comes with those features |
 | PRD-E1 | THEME-57 | in part: the stylesheet's static check; the JavaScript floor is eslint-plugin-compat's (docs/decisions/001-quality-tooling.md), and the browser runs are CI's jobs, neither stated here |
 | PRD-T7 | THEME-23, THEME-31 | in full |
-| PRD-T8 | THEME-24, THEME-28, THEME-29, THEME-53, THEME-54, THEME-56 | in full |
+| PRD-T8 | THEME-24, THEME-28, THEME-29, THEME-53, THEME-54, THEME-65, THEME-56 | in full |
 | PRD-T14 | THEME-27, THEME-26, THEME-30, THEME-31 | in full |
 | PRD-K3 | THEME-09, THEME-48, THEME-49, THEME-50, RND-18 | in part: the public classes on their elements (THEME-09, THEME-49; THEME-48 and THEME-50 pin internal classes) and the one-object argument of the functions and snippets in the props; the documented ARIA state selectors and what counts as breaking are not stated yet |
 | PRD-G2 | THEME-07 | in part: rule (b) for `style:` only; the other forms and rules (a), (c) to (e) come with the gate statements |
