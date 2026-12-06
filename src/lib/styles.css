@@ -643,6 +643,21 @@
   min-block-size: 1.5rem;
 }
 
+/* A dialog's box has no margin and its parent's font, as a framework's reset gives it and the engine's own style does
+   not, so it looks the same whatever the application loaded first */
+/* @spec("THEME-16") */
+.sdt-option :where(input[type="checkbox"]) {
+  margin: 0;
+  font: inherit;
+}
+
+/* The label of the chooser's box that cannot be cleared, the last shown column's (COL-03), greyed as a step button
+   that cannot act (PAGE-36) */
+/* @spec("THEME-16") */
+.sdt-locked {
+  color: var(--sdt-control-disabled, GrayText);
+}
+
 /* A dialog's field fills its width, under its label, so the dialog never scrolls sideways (PRD-T17) */
 /* @spec("THEME-52") */
 :where(.sdt-dialog) .sdt-field {
@@ -654,6 +669,15 @@
 /* @spec("COL-40") */
 .sdt-option > :where(label) {
   flex: 1 1 auto;
+}
+
+/* The chooser's label sets its box and text 0.5rem apart, as a filter dialog's option does, so the space between them
+   is the stylesheet's on every host, not a space character in the host's font */
+/* @spec("THEME-16") */
+.sdt-option > :where(label) {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
 }
 
 /* @spec("COL-40") */

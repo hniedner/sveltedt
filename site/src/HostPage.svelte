@@ -19,7 +19,8 @@
   // ?snippets, an actions snippet holding only a PageSize (sizes 10, 25 and 50), as the docs place it (THEME-60);
   // ?wide, 12 columns whose labels are 30 characters long (THEME-59); ?mark, the class app-mark on r1's row and on
   // r2's Name cell, through rowClass and cellClass (THEME-11); ?resizable, the columns resizable (COL-21), Code 200 px
-  // wide, each next column state applied (THEME-58)
+  // wide, each next column state applied (THEME-58); ?chooser, the columns Id, Name and Code, all sortable and
+  // resizable, each next column state applied, so the chooser opens (THEME-16)
   interface Item {
     id: string;
     name: string;
@@ -64,7 +65,9 @@
         name: { kind: "categorical", selected: ["a"] },
       }
     : null;
-  const ifControls = controls || params.has("align") ? nothing : undefined;
+  const chooser = params.has("chooser");
+  const ifControls =
+    controls || chooser || params.has("align") ? nothing : undefined;
   const status: DataTableProps<Item>["status"] = params.has("failed")
     ? "failed"
     : params.has("loading")
@@ -82,7 +85,7 @@
     null: { align: null },
     undefined: { align: undefined },
   };
-  const resizable = params.has("resizable");
+  const resizable = params.has("resizable") || chooser;
   let columnState = $state.raw<DataTableColumnState | undefined>(
     resizable ? { hidden: [], widths: { code: 200 } } : undefined,
   );
@@ -93,6 +96,11 @@
     filter: { kind: "text" },
     ...(Object.hasOwn(GIVEN, align ?? "") ? GIVEN[align ?? ""] : { align }),
   } as DataTableColumn<Item>;
+  const three: DataTableColumn<Item>[] = [
+    columns[0],
+    columns[1],
+    { id: "code", label: "Code", value: getRowId },
+  ].map((column) => ({ ...column, sortable: ["asc", "desc"] }));
 </script>
 
 {#snippet heading()}<h2>Orders</h2>{/snippet}
@@ -113,9 +121,11 @@
     {rows}
     columns={params.has("wide")
       ? wide
-      : align === null
-        ? shown
-        : [columns[1], code]}
+      : chooser
+        ? three
+        : align === null
+          ? shown
+          : [columns[1], code]}
     heading={snippets ? heading : undefined}
     actions={snippets ? actions : params.has("size") ? size : undefined}
     {getRowId}

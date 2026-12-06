@@ -1,5 +1,5 @@
-// THEME-10, THEME-11, THEME-26, THEME-51, THEME-52, SORT-25 and PAGE-36: the table and its controls look the same whatever the application
-// loaded first (spec/table.md sections 6 to 8).
+// THEME-10, THEME-11, THEME-16, THEME-26, THEME-51, THEME-52, SORT-25 and PAGE-36: the table and its controls look the
+// same whatever the application loaded first (spec/table.md sections 6 to 8 and 12).
 // Each host is its own page load: the package's stylesheet alone, or Bootstrap 5.3's compiled CSS first.
 import { expect, test, type Locator, type Page } from "@playwright/test";
 import { computed, STRIPE } from "./colours.ts";
@@ -197,8 +197,8 @@ test("the list page's cells have the stylesheet's padding", async ({
   ).toBe("8px 10px");
 });
 
-// THEME-51, SORT-25 and PAGE-36: the controls' literal tables (spec/table.md sections 6, 7 and 8), measured on both
-// hosts as THEME-10 measures the table
+// THEME-16, THEME-51, SORT-25 and PAGE-36: the controls' literal tables (spec/table.md sections 6, 7, 8 and 12),
+// measured on both hosts as THEME-10 measures the table
 type Values = Record<string, string>;
 const SIDES = ["top", "right", "bottom", "left"];
 const sides = (name: string, values: string[]): Values =>
@@ -508,9 +508,45 @@ test.describe("THEME-51, the fill's own text", () => {
     });
 });
 
+// THEME-10's properties of the region as one box per element kind (THEME-16, and THEME-52's option boxes)
+const box = (
+  display: string,
+  margin: string[],
+  padding: string[],
+  border: [string, string],
+  extra: Values = {},
+): Values => ({
+  display,
+  position: "static",
+  "box-sizing": "border-box",
+  ...sides("margin-*", margin),
+  ...sides("padding-*", padding),
+  ...sides("border-*-width", [border[0]]),
+  ...sides("border-*-style", [border[1]]),
+  ...extra,
+});
+const NONE: [string, string] = ["0px", "none"];
+const LINE: [string, string] = ["1px", "solid"];
 // A system colour as the page computes it: the value of an element the test gives the colour through the CSSOM (the
 // engines and platforms differ, and the site's CSP refuses a style attribute but allows the CSSOM)
 const systemColour = (page: Page, name: string) => computed(page, name);
+// The px from each box's inline end to the first letter of its label's text, in a dialog's option labels
+const textAfterBox = (dialog: Locator) =>
+  dialog.locator("label:has(input[type=checkbox])").evaluateAll((labels) =>
+    labels.map((label) => {
+      const box = label.querySelector("input")?.getBoundingClientRect();
+      const text = [...label.childNodes].find(
+        (node): node is Text => node instanceof Text && /\S/.test(node.data),
+      );
+      if (box === undefined || text === undefined)
+        throw new Error("could not check: a label without its box or text");
+      const range = document.createRange();
+      const first = text.data.search(/\S/);
+      range.setStart(text, first);
+      range.setEnd(text, first + 1);
+      return (range.getBoundingClientRect().left - box.right).toFixed(1);
+    }),
+  );
 // The dialogs' shadow in the given colour (THEME-52), as the page computes it on a reference element, as a system
 // colour; its fallback colour by default
 const shadow = (
@@ -572,6 +608,16 @@ test.describe("THEME-52", () => {
           { display: "flex", "align-items": "center", "min-height": "24px" },
           kind.startsWith("text") ? 0 : 1,
           [],
+        );
+        // The option's box with no margin and its label's font, and its text 0.5rem after it, whatever the host's reset
+        await expectEach(
+          dialog.getByRole("checkbox"),
+          box("block", ["0px"], ["0px"], NONE, { appearance: "auto" }),
+          kind.startsWith("text") ? 0 : 1,
+          FILLED_FONT,
+        );
+        expect(await textAfterBox(dialog)).toEqual(
+          kind.startsWith("text") ? [] : ["8.0"],
         );
         await expectEach(
           dialog.getByRole("searchbox"),
@@ -754,6 +800,135 @@ test.describe("PAGE-36", () => {
         ),
       );
       await expectEach(disabled, colours("rgb(10, 20, 30)"), 2, []);
+    });
+  }
+});
+
+// A chooser button's font: its parent's family, 0.875 times its size (COL-40), and its line-height in the same
+// proportion to its size as its parent's, `normal` where the parent's is
+const scaledFont = (locator: Locator) =>
+  locator.evaluateAll((elements) =>
+    elements.map((element) => {
+      const own = getComputedStyle(element);
+      const parent = getComputedStyle(element.parentElement as Element);
+      const size = (style: CSSStyleDeclaration) => parseFloat(style.fontSize);
+      const ratio = (style: CSSStyleDeclaration) =>
+        style.lineHeight === "normal"
+          ? "normal"
+          : (parseFloat(style.lineHeight) / size(style)).toFixed(3);
+      return {
+        family: own.fontFamily === parent.fontFamily,
+        size: (size(own) / size(parent)).toFixed(3),
+        lineHeight: ratio(own) === ratio(parent),
+      };
+    }),
+  );
+
+// @spec("THEME-16")
+test.describe("THEME-16", () => {
+  for (const host of HOSTS) {
+    test(`on the ${host.name} host: Columns, the chooser, its boxes and buttons, the grips and the separators have their values`, async ({
+      page,
+    }) => {
+      await page.goto(`/host-${host.page}.html?chooser`);
+      await sheetsIn(page, host);
+      const columns = page.getByRole("button", {
+        name: "Columns",
+        exact: true,
+      });
+      await expectEach(
+        columns,
+        box("block", ["6px", "0px"], ["6px", "10px"], LINE, {
+          appearance: "none",
+        }),
+        1,
+        FILLED_FONT,
+      );
+      await expectEach(
+        page.locator("[data-sdt-grip]"),
+        box("inline-block", ["0px"], ["0px"], NONE),
+        3,
+        FILLED_FONT,
+      );
+      await expectEach(
+        page.getByRole("separator"),
+        box("block", ["0px", "-10px", "0px", "0px"], ["0px"], NONE),
+        3,
+        FILLED_FONT,
+      );
+      await columns.click();
+      const dialog = page.getByRole("dialog", { name: "Columns" });
+      await expect(dialog.getByRole("checkbox")).toHaveCount(3);
+      await expectEach(
+        dialog,
+        box("block", ["0px"], ["12px"], LINE, { position: "fixed" }),
+        1,
+        FILLED_FONT,
+      );
+      // The boxes, which a host's reset gives no margin and its parent's font, have both on every host
+      await expectEach(
+        dialog.getByRole("checkbox"),
+        box("block", ["0px"], ["0px"], NONE, { appearance: "auto" }),
+        3,
+        FILLED_FONT,
+      );
+      await expectEach(
+        dialog.locator("label"),
+        { display: "flex", "align-items": "center" },
+        3,
+        FILLED_FONT,
+      );
+      // Each label's text 0.5rem after its box, as in the filter dialog (THEME-52)
+      expect(await textAfterBox(dialog)).toEqual(["8.0", "8.0", "8.0"]);
+      // Move earlier, Move later, Narrower and Wider of each of the three entries
+      const buttons = dialog.getByRole("button");
+      await expectEach(
+        buttons,
+        box("block", ["0px"], ["2px", "8px"], LINE, { appearance: "none" }),
+        12,
+        [],
+      );
+      expect(await scaledFont(buttons)).toEqual(
+        Array(12).fill({ family: true, size: "0.875", lineHeight: true }),
+      );
+    });
+    test(`on the ${host.name} host: the label of the chooser's aria-disabled box is grey, from the token when it is set`, async ({
+      page,
+    }) => {
+      await page.goto(`/host-${host.page}.html?chooser`);
+      await sheetsIn(page, host);
+      await page.getByRole("button", { name: "Columns", exact: true }).click();
+      const dialog = page.getByRole("dialog", { name: "Columns" });
+      // Name and Code hidden: Id's is the last shown column's box (COL-03)
+      for (const name of ["Name", "Code"]) {
+        await dialog.getByRole("checkbox", { name }).click();
+        await expect(dialog.getByRole("checkbox", { name })).not.toBeChecked();
+      }
+      const locked = dialog.locator('label:has(> input[aria-disabled="true"])');
+      await expect(locked, "could not check: no locked box").toHaveCount(1);
+      const shown = dialog.locator(
+        'label:has(> input:not([aria-disabled="true"]))',
+      );
+      await expectEach(
+        locked,
+        { color: await systemColour(page, "GrayText") },
+        1,
+        [],
+      );
+      // The other labels keep the dialog's text colour
+      await expectEach(
+        shown,
+        { color: await systemColour(page, "CanvasText") },
+        2,
+        [],
+      );
+      await page.evaluate(() =>
+        document.documentElement.style.setProperty(
+          "--sdt-control-disabled",
+          "rgb(10, 20, 30)",
+        ),
+      );
+      await expectEach(locked, { color: "rgb(10, 20, 30)" }, 1, []);
     });
   }
 });
