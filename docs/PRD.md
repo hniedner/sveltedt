@@ -688,9 +688,10 @@ statement says which reader runs are not yet done. In one spike run of three job
 no retry, with Firefox (#179, decision 009) and with Chrome and Edge (#430, decision 010), each after the one fix of
 the test its spike allowed (MEASURED); whether these routes are reliable is decided by their CI job. VoiceOver with
 WebKit on a GitHub-hosted macOS runner started in one job of three (#429, decision 011, MEASURED), so it is not driven
-in CI, and the release statement names its run as not yet done. A person listens to the full task
-script once before 1.0. Versions are recorded per release; records live in the repo. A blocker is a task that cannot be
-done or an AA failure.
+in CI, and the release statement names its run as not yet done. Until a VoiceOver route is driven in CI, the
+maintainer checks a short list of the tasks with VoiceOver in Safari by hand at each release preview, and the release
+statement records that hand run. A person listens to the full task script once before 1.0. Versions are recorded
+per release; records live in the repo. A blocker is a task that cannot be done or an AA failure.
 
 - **Reason:** Automated accessibility checks cannot hear what is announced; CI-driven readers can, where they are
   reliable.
