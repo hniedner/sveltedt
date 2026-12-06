@@ -8,7 +8,6 @@
     DataTableMessages,
     DataTableProps,
     DataTableSortEntry,
-    SortDirection,
   } from "../types.js";
   import ColumnFilter from "./ColumnFilter.svelte";
 
@@ -56,9 +55,8 @@
     maxLength,
     onfilter,
   }: Props = $props();
-  // The direction mark of a sorted column (SORT-13)
-  const arrow = (direction: SortDirection): string =>
-    direction === "asc" ? "▲" : "▼";
+  // The sort mark holds the direction and the rank as attributes, which the stylesheet draws as DataTables' two
+  // triangles, and the rank as its text (SORT-13, SORT-29, SORT-05)
   const sorting = $derived(sortState(order, column.id));
   // An empty categorical options list is no filter (FILT-32)
   const filter = $derived(filterOf(column));
@@ -178,11 +176,16 @@
       onclick={onpress}
     >
       {column.label}
-    </button>{#if sorting.direction}<span aria-hidden="true">
-        {arrow(sorting.direction)}
-      </span>{/if}{#if sorting.rank !== null}<span aria-hidden="true">
-        {words.sortRank(sorting.rank)}
-      </span>{/if}
+    </button><span
+      class="sdt-order"
+      aria-hidden="true"
+      data-sdt-direction={sorting.direction ?? undefined}
+      data-sdt-ranked={sorting.rank === null ? undefined : ""}
+    >
+      {#if sorting.rank !== null}<span class="sdt-rank">
+          {words.sortRank(sorting.rank)}
+        </span>{/if}
+    </span>
   {:else}
     <!-- An element, so the stylesheet's gap reaches the part after it (THEME-58) -->
     <span>{column.label}</span>
