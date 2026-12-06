@@ -1209,9 +1209,8 @@ function missedCanaries(): string[] {
       return c.expect === "cannot"
         ? typeof got !== "string"
         : typeof got === "string" ||
-            (c.expect === "pass"
-              ? got.length > 0
-              : !got.some((f) => f.message === c.expect));
+            got.map((f) => f.message).join("\n") !==
+              (c.expect === "pass" ? "" : c.expect);
     }).map((c) => `THEME-02: ${c.row}`),
     ...GUIDE_CANARIES.filter(
       (c) =>

@@ -1504,16 +1504,6 @@ test("SUP-08: a look-alike action, an input expression, a push-only string trigg
     assert.notDeepEqual(findings(files, "SUP-08"), []);
 });
 
-for (const r of ROWS)
-  test(`${r.id} row: ${r.row} is ${r.found ? "a finding" : "not a finding"}`, () => {
-    const got = analyse(r.plant(BASE));
-    assert.equal(got.unreadable.length, 0, "the planted row must parse");
-    assert.equal(
-      got.findings.some((f) => f.id === r.id),
-      r.found,
-    );
-  });
-
 // ---- fail-open probes: forms beyond the rows that a scan could read as passing
 const probe = (
   id: string,
@@ -2286,6 +2276,18 @@ test("check: a row that misses its stated result is could not check, and names t
   const r = check(fixture(BASE), [MISSES]);
   assert.equal(r.code, 3);
   assert.match([r.summary, ...r.details].join("\n"), /plants nothing/);
+});
+test("check: a row that says not found and finds is could not check too, and names the row", () => {
+  const r = check(fixture(BASE), [
+    {
+      id: "SUP-01",
+      row: "a row that plants a tag pin but says it is clean",
+      plant: () => BAD,
+      found: false,
+    },
+  ]);
+  assert.equal(r.code, 3);
+  assert.match(r.details.join("\n"), /SUP-01 .*plants a tag pin/);
 });
 test("check: a real violation together with a missed row is a finding: the findings come first", () => {
   const r = check(fixture(BAD), [MISSES]);

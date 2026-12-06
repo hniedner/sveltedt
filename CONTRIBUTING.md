@@ -57,13 +57,17 @@ checks read tracked files: a new file counts once it is added with `git add`.
     writes the coverage `diff-coverage` reads.
   - **trace:** ties each spec statement (`spec/*.md`) to the tests that prove it, through a `// @spec("<id>")`
     marker leading a test; a marked test that is skipped or failing, a marker with no test under it, or an id no
-    spec holds is a finding; statements no marker names are listed as not yet tested (gates.md G6).
+    spec holds is a finding; a statement no marker names counts as tested when the `check-repo` step that proves it
+    (`PROVES` in `scripts/trace.ts`) passed earlier in the same run, and is otherwise listed as not yet tested
+    (gates.md G6).
   - **diff-coverage:** at least 95 % of the changed lines under `src/` are covered (gates.md G4).
   - **browser:** Playwright runs `site/browser/` in Chromium, Firefox and WebKit against the built site, and judges
     the specs' markers. A failed test keeps its Playwright trace in `test-results/`, beside the consumer
     servers' `consumer-serve.log`; never attach a local trace or log to an issue (they can hold local paths).
     On macOS, Playwright's Firefox has rarely failed to launch or to reach a running local server; CI on Linux has
     not shown it (#217). Rerun it; if a test fails any other way, keep `test-results/` and open an issue.
+    To run one spec in one engine while working on it, build the site and leave out the consumer's servers:
+    `pnpm site:build && SDT_SITE_ONLY=1 pnpm exec playwright test site/browser/sort.spec.ts --project=chromium`.
 
 CI (`.github/workflows/ci.yml`) runs the same plus the secret scan of the commits and their messages, commitlint over
 their headers, actionlint and zizmor; its `gate` check is required on `main`. Mutation testing runs weekly

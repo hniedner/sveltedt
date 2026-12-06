@@ -44,8 +44,9 @@ export const errorCode = (
 ): string | undefined => e?.code;
 
 /**
- * The variables that change a step's context (`inCI()`, `canaries()`, the range). `childEnv()` strips them, so a child
- * started with `env: childEnv()` never sees them; a spawn that passes no `env` inherits them.
+ * The variables that change a step's context (`inCI()`, `canaries()`, the range, and the browser step's specs:
+ * SDT_SITE_ONLY in playwright.config.ts). `childEnv()` strips them, so a child started with `env: childEnv()` never
+ * sees them; a spawn that passes no `env` inherits them.
  */
 export const GATE_VARS: readonly string[] = [
   "CANARY_DIR",
@@ -53,6 +54,7 @@ export const GATE_VARS: readonly string[] = [
   "GATE_EVENT",
   "GATE_HEAD",
   "GITHUB_ACTIONS",
+  "SDT_SITE_ONLY",
 ];
 
 /**
