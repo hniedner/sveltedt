@@ -201,12 +201,15 @@ function settingProblems(steps: unknown, envs: unknown[]): string[] {
 }
 
 /** SUP-06: a job container's `options` that are not text, or may pass a setting by environment to every step
- * (`-e pnpm_config_x=y`, a config home, or an `--env-file` the scan does not read). */
+ * (`-e pnpm_config_x=y`, a config home, an `--env-file` the scan does not read, or an expression it cannot read). */
 const containerOptions = (c: unknown): string[] =>
   isMap(c) &&
   "options" in c &&
   (typeof c.options !== "string" ||
-    /p?npm_config_|(?:XDG|PNPM)_CONFIG_HOME|--env-file/i.test(c.options))
+    // the shell drops quotes and backslashes inside a word (`-e "npm_con""fig_x=y"`)
+    /p?npm_config_|(?:XDG|PNPM)_CONFIG_HOME|--env-file|\$\{\{/i.test(
+      c.options.replace(/[\\"'`]/g, ""),
+    ))
     ? ["container options may set the package manager"]
     : [];
 
@@ -725,6 +728,70 @@ const SUP06_WORKFLOWS: [string, boolean, Planted][] = [
             options:
               "--user 1001 -e pnpm_config_dangerously_allow_all_builds=true",
           },
+        }),
+      }),
+    },
+  ],
+  [
+    "a job container's options with --env-file",
+    true,
+    {
+      [CANARY]: flow({
+        a: job({
+          container: { image: `node@${DIGEST}`, options: "--env-file ci.env" },
+        }),
+      }),
+    },
+  ],
+  [
+    "a job container's options that are a list, not text",
+    true,
+    {
+      [CANARY]: flow({
+        a: job({
+          container: {
+            image: `node@${DIGEST}`,
+            options: ["-e", "npm_config_lockfile=false"],
+          },
+        }),
+      }),
+    },
+  ],
+  [
+    "a job container's options passing XDG_CONFIG_HOME",
+    true,
+    {
+      [CANARY]: flow({
+        a: job({
+          container: {
+            image: `node@${DIGEST}`,
+            options: "-e XDG_CONFIG_HOME=/w/cfg",
+          },
+        }),
+      }),
+    },
+  ],
+  [
+    "a job container's options with the setting split by quotes",
+    true,
+    {
+      [CANARY]: flow({
+        a: job({
+          container: {
+            image: `node@${DIGEST}`,
+            options: '-e "npm_con""fig_lockfile=false"',
+          },
+        }),
+      }),
+    },
+  ],
+  [
+    "a job container's options that are an expression",
+    true,
+    {
+      [CANARY]: flow({
+        a: job({
+          container: { image: `node@${DIGEST}`, options: "${{ matrix.opts }}" },
         }),
       }),
     },

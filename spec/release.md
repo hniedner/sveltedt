@@ -192,6 +192,11 @@ manifest declares for it, and `svelte` MUST be its only peer dependency.
   | a workflow `env` `NPM_CONFIG_LOCKFILE` | finding |
   | a job container `env` `XDG_CONFIG_HOME` | finding |
   | a job container's `options` passing `-e pnpm_config_dangerously_allow_all_builds=true` | finding |
+  | a job container's `options` with `--env-file` | finding (a file the scan does not read) |
+  | a job container's `options` that are a list, not text | finding |
+  | a job container's `options` passing `XDG_CONFIG_HOME` | finding |
+  | a job container's `options` with the setting split by quotes, `-e "npm_con""fig_lockfile=false"` | finding (the shell joins the word) |
+  | a job container's `options` that are an expression, `${{ matrix.opts }}` | finding (they cannot be read) |
   | a job container's `options` `--user 1001` | passes |
   | a step `env` that is an expression, not a mapping | finding (it cannot be read) |
   | `pnpm/action-setup` with no inputs | passes |
@@ -214,12 +219,13 @@ manifest declares for it, and `svelte` MUST be its only peer dependency.
   allow-list says; one the scan cannot read is a finding, because pnpm reads more than JSON does (a byte-order mark
   first). In the workflows and actions, an `env:` (of a workflow, a job, its container or a step) that is not a mapping
   or names a key starting with `npm_config_` or `pnpm_config_`, or `XDG_CONFIG_HOME` or `PNPM_CONFIG_HOME`, in any case,
-  is a finding (pnpm reads those as settings over the file), and so are a job container's `options` that are not text or
-  name such a key or `--env-file`, and a `pnpm/action-setup` step whose inputs are not a mapping or hold
-  `package_json_file`. A missing or unreadable settings file, or one with a YAML directive (`%YAML`, `%TAG`; so is every
-  file this part's scans read), is "could not check". Stated limits: the user's and the runner's global settings, a
-  setting made in `run:` text (an `export` or a write to `GITHUB_ENV`), a manifest's `pnpm` field (pnpm 12 does not read
-  it), and whether a reason says why.
+  is a finding (pnpm reads those as settings over the file), and so are a job container's `options` that are not text,
+  hold an expression, or name such a key or `--env-file` (read with their quotes and backslashes dropped, as the shell
+  drops them), and a `pnpm/action-setup` step whose inputs are not a mapping or hold `package_json_file`. A missing or
+  unreadable settings file, or one with a YAML directive (`%YAML`, `%TAG`; so is every file this part's scans read), is
+  "could not check". Stated limits: the user's and the runner's global settings, a setting made in `run:` text (an
+  `export` or a write to `GITHUB_ENV`), a manifest's `pnpm` field (pnpm 12 does not read it), and whether a reason says
+  why.
 - Reason: an install script runs with the developer's and the runner's rights before any test or review.
 - Layer: static check.
 - Traces: PRD-S5.
