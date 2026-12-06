@@ -185,13 +185,15 @@ The column map: an entry for each column id, read by `createLocalQuery` and `cre
 
 Creates the query function of the local data source over the given rows (PRD-B21). It answers a query with one
 page, the count of rows that pass its filters and search, and the count of all rows. A bad option or query, or a
-sort or filter on a column id the map lacks, throws an `Error` that names it.
+sort or filter on a column id the map lacks, throws an `Error` that names it (an id of more than 64 characters by
+its length alone).
 
 Its time grows with the rows times the words of the search and the filters and the selected values; reading a text
 into words, or a text as a number, takes time linear in the text's length. A server that reads the query from a
 request caps `limit`, the length of the search and filter texts and the number of selected values first, as it
 would for a database (the table's field holds at most 255 characters). A sort that names a column twice throws, and
-so does a word too long to match (about 32,000 characters), with a message that holds none of its text.
+so does a word or selected value too long to match (about 32,000 characters in V8, the engine of Node and Chrome),
+with a message that holds none of its text.
 
 Between queries the function keeps integers only (4 bytes per row each): the ranks of each column sorted so far,
 the order of the last sort and the positions of the rows that passed the last filters and search. A column's
