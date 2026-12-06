@@ -80,7 +80,8 @@ to the consumer as one callback (stated with the statements that add user action
   element of a named tag or selector, and may read a checkbox's `checked` and `indeterminate` properties; never a test
   id or a class, except THEME-09 and THEME-49, which test the public classes of PRD-K3 themselves, THEME-48 and
   THEME-50, which test where the stylesheet's internal classes sit, and THEME-23, THEME-24, THEME-27, THEME-28,
-  THEME-29, THEME-53 and THEME-54, which test the classes the hook props write and the THEME-09 classes beside them. One
+  THEME-29, THEME-53, THEME-54 and THEME-65, which test the classes the hook props write and the THEME-09 classes
+  beside them. One
   component test of a column's `align`, which carries no statement's id since THEME-26 is tested in a real browser, may
   read the internal alignment classes `sdt-center` and `sdt-end` it writes, so the markup's mutants can be killed. The
   unmarked component and server-render rows of STATE-15 and STATE-29 read the status line's class `sdt-status`: the room
@@ -5316,8 +5317,9 @@ cell (FETCHED; `docs/departures.md`). In the examples the rows are r1 `{ id: 'r1
 `{ id: 'r2', name: 'alpha' }`, `detailName: ({ row }) => 'Details for ' + row.name`, a `detail` snippet holding the paragraph
 "More about <name>" and a link "Open <name>", and `onexpand` passed. The columns are those of section 12.
 
-**CHILD-01** With `detail`, the table MUST show a leading column whose header cell holds the word `detailsColumn`
-("Details") hidden visually, and whose body cells each hold one button named by `detailName({ row })`.
+**CHILD-01** With `detail`, the table MUST show a leading column whose header cell is a `th` with `scope="col"` that
+holds the word `detailsColumn` ("Details") hidden visually, and whose body cells each hold one button named by
+`detailName({ row })`.
 - Examples (the test runs every row):
 
   | Props | Leading columns, in order |
@@ -5337,14 +5339,16 @@ cell (FETCHED; `docs/departures.md`). In the examples the rows are r1 `{ id: 'r1
 **CHILD-02** A row's button MUST have `aria-expanded="true"` exactly while its row id is in `expanded`.
 - Examples (the test runs every row): `expanded` `['r1']`: "Details for Beta" has "true", "Details for alpha"
   "false"; `expanded` `[]`: both "false"; `expanded` `['r9']` (not on the page): both "false", and no fault;
-  `getRowId` giving the number 7 for r1 and `expanded` `['7']`: "Details for Beta" has "true".
+  `getRowId` giving the number 7 for r1 and 'r2' for r2, and `expanded` `['7']`: "Details for Beta" has "true",
+  "Details for alpha" "false".
 - Reason: assistive technology says whether the details are open (APG disclosure, FETCHED; PRD-B27).
 - Layer: component.
 - Traces: PRD-B27.
 
 **CHILD-03** A press on a row's button MUST emit `onexpand` once with the whole next `expanded` list: a new list
-holding the entries of `expanded` in their order, with the row's id added at the end when its row is closed, or with
-every entry that is the same row id left out when it is open. The `expanded` list given is not changed.
+holding the entries of `expanded` in their order, with the row's id, as `getRowId` gave it, added at the end when its
+row is closed, or with every entry that is the same row id left out when it is open. The `expanded` list given is
+not changed.
 - Examples (the test runs every row; one press, as "emits once" defines it; after every row the given `expanded` is
   unchanged and is not the list of the call):
 
@@ -5354,8 +5358,8 @@ every entry that is the same row id left out when it is open. The `expanded` lis
   | `['r1']` | "Details for Beta" | `[]` |
   | `['r9', 'r2']` (r9 not on the page) | "Details for Beta" | `['r9', 'r2', 'r1']` |
   | `['r9', 'r1', 'r2']` | "Details for Beta" | `['r9', 'r2']` |
-  | `[]`, with `getRowId` giving the number 7 for r1 | "Details for Beta" | `[7]` |
-  | `['7', 7]`, with `getRowId` giving the number 7 for r1 | "Details for Beta" | `[]` |
+  | `[]`, with `getRowId` giving the number 7 for r1 and 'r2' for r2 | "Details for Beta" | `[7]` |
+  | `['7', 7]`, with `getRowId` giving the number 7 for r1 and 'r2' for r2 | "Details for Beta" | `[]` |
 
 - Reason: every state the table receives as one value comes back whole, as `onsort(next)` and `onfilters(next)` do
   (the owner's decision of 2026-12-05): an application writes `expanded = next`. Ids of rows on other pages stay, since
@@ -5395,13 +5399,13 @@ every entry that is the same row id left out when it is open. The `expanded` lis
 
 **CHILD-17** With `detail`, the body cell that holds the empty message (STATE-03) or the stopped message (STATE-20)
 MUST span the details column too.
-- Examples (the test runs every row; three given columns):
+- Examples (the test runs every row; `detail` and three given columns):
 
   | Props | Body |
   |---|---|
   | `rows []` | one cell, with `colspan="4"`, holding "No data." |
   | `status 'stopped'`, rows r1 and r2, `expanded` `['r1']` | one cell, with `colspan="4"`, holding "Loading stopped"; no button named "Details for Beta" and no detail row |
-  | `selection` given, `rows []` | one cell, with `colspan="5"`, holding "No data." |
+  | `selection` given too, `rows []` | one cell, with `colspan="5"`, holding "No data." |
 
 - Reason: a message squeezed beside an empty details column reads as a row's value, as SEL-13 says for the box column
   (PRD-B15).
@@ -5505,7 +5509,7 @@ for the code below.
 
   | Invalid input | Code | Console text (development) |
   |---|---|---|
-  | `detail` is given and is not a function, or `detailName` or `onexpand` is not given, or either is not a function | `detailInvalid` | "The row details are not valid." |
+  | `detail` is given, and it is not a function, or `detailName` or `onexpand` is not given, or either is not a function | `detailInvalid` | "The row details are not valid." |
   | `expanded` is given and is not a list | `detailInvalid` | "The row details are not valid." |
   | `expanded` holds an entry that is neither a string nor a finite number (a row object, `null`, `NaN`) | `detailInvalid` | "The row details are not valid." |
   | `detailName` returns an empty text, a value that is not a text, or throws, for r1 | `detailInvalid` | "The row details are not valid." |
@@ -5773,8 +5777,8 @@ the given columns in data rows. A hook, class or alignment given as
 `{ id: 'r2', name: 'alpha', code: 'A-1' }` and the columns Name and Code.
 
 Out of milestone order, this group is built before the column, selection and child-row groups (COL, milestone 5; SEL
-and CHILD, milestone 6). What it states about them is split into THEME-53 to THEME-55, which the last of those groups
-to be built tests.
+and CHILD, milestone 6). What it states about them is split into THEME-53 to THEME-55 and THEME-65, which the last
+of those groups to be built tests.
 
 FILT-30 covers this group's faults ("exactly while"): "Reset table" stays while the alert shows `classInvalid`
 (THEME-31, THEME-56) or `alignInvalid` (THEME-31), since the columns have passed RND-05's checks there and the rule
@@ -5965,7 +5969,8 @@ line of RND-17 for the code below.
   `low`; no details cell and no cell of r1's detail row (CHILD) holds it, and `cellClass` is never called with the
   details column.
 - Reason: `cellClass` is called for the cells of the given columns (PRD-T8); the details column and the detail row are
-  the table's own, as THEME-54 says for the box column.
+  the table's own, as THEME-54 says for the box column. Split from THEME-28, whose other rows this group's build runs
+  before child rows are built.
 - Layer: component.
 - Traces: PRD-T8.
 
