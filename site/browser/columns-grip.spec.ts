@@ -545,6 +545,25 @@ test.describe("COL-17, a drag whose pointer is cancelled or whose column goes en
       order: ["name", "date", "code"],
     });
   });
+
+  test("Code hidden during Name's drag: Name keeps its dragged mark; released over Date: one call, hidden code, order code, date, name", async ({
+    page,
+  }) => {
+    await start(page);
+    const drag = await beginDrag(page, gripOf(page, "Name"));
+    await drag.moveTo(await centreOf(headerOf(page, "Date")));
+    await set(page, { columnState: { hidden: ["code"] } });
+    await expect(page.getByRole("columnheader")).toHaveCount(2);
+    // Date's cell moved left when Code went, so the pointer goes over it again. The release would emit even with the
+    // drag ended (the drop reads the point only), so the mark is what shows the drag still held
+    await drag.moveTo(await centreOf(headerOf(page, "Date")));
+    await expect(headerOf(page, "Name")).toHaveClass(/\bsdt-dragged\b/);
+    await drag.release();
+    await expectEmittedOnce(page, {
+      hidden: ["code"],
+      order: ["code", "date", "name"],
+    });
+  });
 });
 
 // @spec("COL-18")

@@ -11,6 +11,7 @@ import {
   calls,
   centreOf,
   chooser,
+  emitted,
   gripOf,
   headerOf,
   openChooser,
@@ -446,14 +447,14 @@ test.describe("COL-36, the width buttons' words come from the messages", () => {
 // The drag of a separator (COL-31, COL-37): "Name width" pressed at its centre, moved with the test runner's mouse
 // (beginDrag, at most 10 px a step) from `?widths&still`, where the page applies no emitted state. Name is 200 px wide
 // and the drawn width keeps the separator under the pointer, so a move of dx changes the width by dx
-const nameState = (name: number) => ({
-  hidden: [],
+const nameState = (name: number, hidden: string[] = []) => ({
+  hidden,
   widths: { ...WIDTHS, name },
 });
 const STILL = "&still";
 
 // What a row does between the first move and the release
-type Mid = "back" | "below" | "Escape" | "cancel";
+type Mid = "back" | "below" | "Escape" | "cancel" | "Right" | "hideCode";
 type Row = {
   title: string;
   dir?: Dir;
@@ -463,6 +464,7 @@ type Row = {
   during?: string;
   // Name's width in the one call, null for none
   emits: number | null;
+  hidden?: string[];
 };
 const ROWS: Row[] = [
   {
@@ -504,6 +506,19 @@ const ROWS: Row[] = [
     during: "260",
     emits: null,
   },
+  {
+    title: "60 px, Right, release: one call",
+    dx: 60,
+    mid: "Right",
+    emits: 260,
+  },
+  {
+    title: "60 px, the application hides Code, release: one call",
+    dx: 60,
+    mid: "hideCode",
+    emits: 260,
+    hidden: ["code"],
+  },
 ];
 
 // The id of the pointer that presses, read from the press itself, for a `pointercancel` of that pointer
@@ -542,6 +557,9 @@ async function between(
   }
   if (mid === "Escape") await page.keyboard.press("Escape");
   if (mid === "cancel") await cancelPointer(page, target);
+  if (mid === "Right") await page.keyboard.press("ArrowRight");
+  if (mid === "hideCode")
+    await set(page, { columnState: { hidden: ["code"], widths: WIDTHS } });
 }
 
 // The row's drag: the press, the first move, what the row does next, and the release. The width read after the move
@@ -571,7 +589,7 @@ test.describe("COL-31, a drag of a separator emits once, on the release, with th
   for (const row of ROWS)
     test(`${row.title}`, async ({ page }) => {
       await driveRow(page, row);
-      const next = row.emits === null ? [] : [nameState(row.emits)];
+      const next = row.emits === null ? [] : [nameState(row.emits, row.hidden)];
       expect(await settled(page)).toEqual(next);
       if (row.mid === "Escape") expect((await calls(page)).escapes).toBe(0);
     });
@@ -615,6 +633,63 @@ test.describe("COL-31, a drag of a separator emits once, on the release, with th
     ]);
   });
 
+  // Name's drag 60 px towards the end; the application sets `order`, the header cells are drawn in it (`labels`, read
+  // from each cell's aria-label), and the mouse is released with no move after it
+  async function reorderDuring(page: Page, order: string[], labels: string[]) {
+    await start(page, WIDTHS, STILL);
+    const name = separator(page, "Name");
+    const from = await centreOf(name);
+    const drag = await beginDrag(page, name);
+    await drag.moveTo({ x: from.x + 60, y: from.y });
+    await expect(
+      name,
+      "could not check: the drag did not start",
+    ).toHaveAttribute("aria-valuenow", "260");
+    await set(page, { columnState: { hidden: [], order, widths: WIDTHS } });
+    await expect
+      .poll(() =>
+        page
+          .locator("th")
+          .evaluateAll((cells) =>
+            cells.map((cell) => cell.getAttribute("aria-label")),
+          ),
+      )
+      .toEqual(labels);
+    await drag.release();
+    return name;
+  }
+
+  // The order Name, Date, Code leaves Name's header cell where it is, so its separator keeps the capture
+  test("the application reorders to Name, Date, Code during Name's drag, release: one call, widths.name 260, with that order", async ({
+    page,
+  }) => {
+    const order = ["name", "date", "code"];
+    await reorderDuring(page, order, ["Name", "Date", "Code"]);
+    expect(await settled(page)).toEqual([
+      { hidden: [], order, widths: { ...WIDTHS, name: 260 } },
+    ]);
+  });
+
+  // The order Code, Date, Name moves Name's own header cell in the DOM: the browser drops the separator's capture and
+  // tells the separator, which ends the drag as a cancelled pointer does (Chromium at once, Firefox and WebKit at the
+  // next pointer event, here the release; MEASURED 2026-12-05). No drag is left held, so the next one starts
+  test("the application reorders to Code, Date, Name during Name's drag, release: no call; then a drag of Code width 60 px: one call, widths.code 180", async ({
+    page,
+  }) => {
+    const order = ["code", "date", "name"];
+    const name = await reorderDuring(page, order, ["Code", "Date", "Name"]);
+    expect(await settled(page), "the first release").toEqual([]);
+    await expect(name).toHaveAttribute("aria-valuenow", "200");
+    const code = separator(page, "Code");
+    const at = await centreOf(code);
+    const next = await beginDrag(page, code);
+    await next.moveTo({ x: at.x + 60, y: at.y });
+    await next.release();
+    expect(await settled(page)).toEqual([
+      { hidden: [], order, widths: { ...WIDTHS, code: 180 } },
+    ]);
+  });
+
   test("no drag, focus on Name width, Escape: no call, one Escape counted", async ({
     page,
   }) => {
@@ -625,9 +700,12 @@ test.describe("COL-31, a drag of a separator emits once, on the release, with th
     expect((await calls(page)).escapes).toBe(1);
   });
 
-  test("each separator's touch-action is none and its cursor col-resize", async ({
+  // Every engine: each separator's touch-action and cursor. The trusted touch drag goes through the Chrome DevTools
+  // Protocol in Chromium only (COL-19's stated limit)
+  test("each separator's touch-action is none and its cursor col-resize; in Chromium, a trusted touch drag of Name width 60 px towards the end emits once", async ({
     page,
-  }) => {
+    context,
+  }, testInfo) => {
     await start(page, WIDTHS, STILL);
     for (const label of ["Name", "Code", "Date"]) {
       const style = await separator(page, label).evaluate((el) => {
@@ -639,6 +717,25 @@ test.describe("COL-31, a drag of a separator emits once, on the release, with th
         cursor: "col-resize",
       });
     }
+    if (testInfo.project.name !== "chromium") return;
+    const from = await centreOf(separator(page, "Name"));
+    const cdp = await context.newCDPSession(page);
+    const at = (x: number) => [{ x, y: from.y }];
+    await cdp.send("Input.dispatchTouchEvent", {
+      type: "touchStart",
+      touchPoints: at(from.x),
+    });
+    for (let step = 1; step <= 6; step += 1)
+      await cdp.send("Input.dispatchTouchEvent", {
+        type: "touchMove",
+        touchPoints: at(from.x + step * 10),
+      });
+    await cdp.send("Input.dispatchTouchEvent", {
+      type: "touchEnd",
+      touchPoints: [],
+    });
+    await expect.poll(() => emitted(page)).toEqual([nameState(260)]);
+    expect(await settled(page)).toEqual([nameState(260)]);
   });
 });
 
