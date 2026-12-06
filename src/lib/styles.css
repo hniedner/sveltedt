@@ -289,6 +289,64 @@
   border: 0 none;
 }
 
+/* The sort mark: DataTables' two stacked triangles (PRD-T17), drawn by the borders of its ::before (up) and ::after
+   (down), which forced colours keep. Muted in the controls' border colour, which keeps 3:1 against the header (section
+   4.3); the rank, the mark's text, between them */
+/* @spec("SORT-29") */
+.sdt-order {
+  display: inline-flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 2px;
+  vertical-align: middle;
+  font-size: 0.75em;
+  line-height: 1;
+}
+
+/* @spec("SORT-29") */
+.sdt-order::before,
+.sdt-order::after {
+  content: "";
+  border-inline: 4px solid transparent;
+  color: var(--sdt-control-border, color-mix(in srgb, CanvasText 55%, Canvas));
+}
+
+/* @spec("SORT-29") */
+.sdt-order::before {
+  border-block-end: 5px solid;
+}
+
+/* @spec("SORT-29") */
+.sdt-order::after {
+  border-block-start: 5px solid;
+}
+
+/* The column's direction: its triangle full, in the header's colour. After the rule above, which it ties with */
+/* @spec("SORT-29") */
+.sdt-order:where([data-sdt-direction="asc"])::before,
+.sdt-order:where([data-sdt-direction="desc"])::after {
+  color: inherit;
+}
+
+/* In an order of more than one column the other triangle gives its place to the rank: below the up one, above the
+   down one */
+/* @spec("SORT-29") */
+.sdt-order:where([data-sdt-ranked][data-sdt-direction="asc"])::after,
+.sdt-order:where([data-sdt-ranked][data-sdt-direction="desc"])::before {
+  display: none;
+}
+
+/* Forced colours paint a muted and a full triangle alike, so the muted one is hidden and the direction's shows alone
+   (A11Y-11) */
+@media (forced-colors: active) {
+  /* @spec("SORT-29") */
+  .sdt-order:where([data-sdt-direction="asc"])::after,
+  .sdt-order:where([data-sdt-direction="desc"])::before {
+    visibility: hidden;
+  }
+}
+
 /* A column's grip: a pointer target of 24 by 24 px (WCAG 2.5.8). Its mark, two columns of dots, is drawn by borders,
    which forced colours keep where they drop a background image */
 /* @spec("COL-13") */
