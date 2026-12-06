@@ -111,7 +111,9 @@ only on Linux, in CI.
 ## G8. `mutation` (weekly and before a release)
 
 - StrykerJS with the Vitest runner (`stryker.config.mjs`) mutates `src/lib/**/*.ts` and `*.svelte`, tests excluded,
-  in Stryker's sandbox copy. The workflow `mutation.yml` runs it every Monday and by hand before a release.
+  in Stryker's sandbox copy. The workflow `mutation.yml` runs it every Monday, and by hand before a release: on the
+  branch of the pull request that brings the release into `main` (`gh workflow run mutation.yml --ref <branch>`),
+  and its report is read before that pull request merges, because the merge tags the release.
 - It gates nothing. The survivors (`Survived` and `NoCoverage` mutants) are written into one open issue titled
   "Mutation survivors", which each run updates and closes when none is left. Each survivor is killed by a test, or
   named equivalent with its reason in the review of the fix.
@@ -270,7 +272,7 @@ adopted now: the workflow lockfile `.github/workflows/actions.lock`, which "supe
 lockfiles)*; the pages read did not show its release status or how Dependabot updates it. Reopen when they do.
 
 **Release workflows: trusted publishing, no stored tokens.** On a `v*` tag. Job `build` (no cache) runs the full
-gate, and uploads the package; the mutation run (G8) is started by hand before the tag. Job
+gate, and uploads the package; the mutation run (G8) comes before the merge that tags. Job
 `publish` runs in the environment `npm`, whose required reviewer is the owner (method §1: the owner decides
 releases); required reviewers are
 available on public repos on every plan *(fetched, environments)*.
