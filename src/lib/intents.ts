@@ -1,5 +1,7 @@
 // The query rules shared by the helpers that hold a query for `DataTable` and `Pagination`: what each change the table
-// or the pager asks for does to the query. Pure: the caller holds the query and decides when to apply the result.
+// or the pager asks for does to the query, and the whole next value a table callback emits. Pure: the caller holds
+// the query and decides when to apply the result.
+import { rowKey } from "./checks.js";
 import type {
   DataTableFilterState,
   DataTableQuery,
@@ -62,6 +64,19 @@ export const nextFilters = (
   state === null
     ? Object.fromEntries(Object.entries(filters).filter(([key]) => key !== id))
     : { ...filters, [id]: state };
+
+/**
+ * The next `expanded` list after a press on the details button of the row `rowId`: a new list, `expanded` left as it
+ * is. While the row is open, every entry that is the same row id is left out; otherwise its id is added at the end,
+ * as given (CHILD-03).
+ */
+export const nextExpanded = (
+  expanded: readonly (string | number)[],
+  rowId: string | number,
+): (string | number)[] => {
+  const kept = expanded.filter((entry) => rowKey(entry) !== rowKey(rowId));
+  return kept.length < expanded.length ? kept : [...expanded, rowId];
+};
 
 /**
  * The query after `intent`; `query` is left as it is. A table of rules, not a switch: library code keeps its

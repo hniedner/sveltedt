@@ -5,10 +5,11 @@ The data table. Its props are {@link DataTableProps}.
 <script lang="ts" generics="Row">
   import { untrack } from "svelte";
   import { columnOfCell, headerCellOf } from "./cells.js";
+  import { rowKey } from "./checks.js";
   import { columnOrder, movedColumnState } from "./columns.js";
   import { faultLine } from "./faults.js";
   import { appliedFilter, applies } from "./filters.js";
-  import { nextFilters } from "./intents.js";
+  import { nextExpanded, nextFilters } from "./intents.js";
   import { defaultMessages, mergeMessages } from "./messages.js";
   import ColumnChooser from "./parts/ColumnChooser.svelte";
   import HeaderCell from "./parts/HeaderCell.svelte";
@@ -119,6 +120,17 @@ The data table. Its props are {@link DataTableProps}.
       shiftOf(event) ? { rowId, selected, range: true } : { rowId, selected },
     );
   }
+  // A press on a row's details button emits the whole next `expanded` list and changes nothing itself (CHILD-03,
+  // CHILD-04). The fallback cannot be reached: a details button shows only with valid child rows, which have
+  // `onexpand` (CHILD-09)
+  function expand(rowId: string | number): void {
+    // Stryker disable next-line OptionalChaining: unreachable, see above
+    onexpand?.(nextExpanded(expanded ?? [], rowId));
+  }
+  // The name of a row's details button; the fallback cannot be reached, as `expand`'s: the button shows only with
+  // valid child rows, which have `detailName`
+  // Stryker disable next-line OptionalChaining: unreachable, see above
+  const detailNameOf = (row: Row) => detailName?.({ row });
   // The text of a cell without a snippet; RND-05 refuses a column with neither, so its value is there
   // Stryker disable OptionalChaining: unreachable, see above
   const textOf = (column: DataTableColumn<Row>, row: Row) =>
@@ -225,9 +237,16 @@ The data table. Its props are {@link DataTableProps}.
   const shownColumns = $derived(
     orderedColumns.filter((column) => !hidden.includes(column.id)),
   );
-  // The number of cells in a row, the box column's included (SEL-13), which the cells that span a row span (the
-  // stopped and empty rows, later a detail row)
-  const span = $derived(shownColumns.length + (selection ? 1 : 0));
+  // The number of cells in a row, the box and details columns' included (SEL-13, CHILD-17), which the cells that span
+  // a row span (the stopped and empty rows, a detail row)
+  const span = $derived(
+    shownColumns.length + (selection ? 1 : 0) + (detail ? 1 : 0),
+  );
+  // The keys of the open rows' ids (CHILD-02); read only while the input is valid
+  const open = $derived(new Set((expanded ?? []).map(rowKey)));
+  // A detail row's id: unique per table, free of white space whatever the row id, and the same on the server, as the
+  // sort hints' ids are (CHILD-11, ID-01 to ID-03). It follows the row's place on the page
+  const detailId = (index: number): string => `${uid}-detail-${index}`;
   // While `columnState.widths` and `oncolumnstate` are given and the input is valid, the columns are resizable
   // (COL-21): the state a resize builds on, the drawn width of each shown column, and the table as wide as their sum
   // (COL-33); null otherwise, which leaves the browser's layout. COL-25 refuses `widths` that are not an object
@@ -594,6 +613,9 @@ The data table. Its props are {@link DataTableProps}.
                   onclick={selectPage}
                 />
               </th>{/if}
+            {#if detail}<th class="sdt-th" scope="col">
+                <span class="sdt-sr-only">{words.detailsColumn}</span>
+              </th>{/if}
             {#each shownColumns as column (column.id)}
               <HeaderCell
                 {column}
@@ -627,7 +649,11 @@ The data table. Its props are {@link DataTableProps}.
               </td>
             </tr>
           {:else if status === "ready"}
-            {#each rows as row (getRowId({ row }))}
+            <!-- Keyed by the id's key, so an id that comes as 7 and later as "7" keeps its elements (RND-15, CHILD-06).
+                 A detail row is inside its row's item, so it moves with it -->
+            {#each rows as row, index (rowKey(getRowId({ row })))}
+              {@const rowId = getRowId({ row })}
+              {@const isOpen = open.has(rowKey(rowId))}
               <tr class={["sdt-row", rowClass?.({ row })]}>
                 {#if selection}{@const shown = selection.isSelected({ row })}<td
                     class="sdt-cell"
@@ -640,6 +666,26 @@ The data table. Its props are {@link DataTableProps}.
                       onblur={() => (keyShift = null)}
                       onclick={(event) => selectRow(row, !shown, event)}
                     />
+                  </td>{/if}
+                {#if detail}<td class="sdt-cell">
+                    <button
+                      type="button"
+                      class="sdt-button"
+                      aria-label={detailNameOf(row)}
+                      aria-expanded={isOpen}
+                      aria-controls={isOpen ? detailId(index) : undefined}
+                      onclick={() => expand(rowId)}
+                    >
+                      <svg
+                        aria-hidden="true"
+                        focusable="false"
+                        viewBox="0 0 16 16"
+                        width="12"
+                        height="12"
+                      >
+                        <path d="M5 2l6 6-6 6z" fill="currentColor" />
+                      </svg>
+                    </button>
                   </td>{/if}
                 {#each shownColumns as column (column.id)}
                   <td
@@ -658,6 +704,13 @@ The data table. Its props are {@link DataTableProps}.
                   </td>
                 {/each}
               </tr>
+              <!-- No rowClass, no cellClass and no class of its own: the detail row is not a data row (THEME-53,
+                   THEME-65) -->
+              {#if detail && isOpen}<tr id={detailId(index)}>
+                  <td class="sdt-cell" colspan={span}>
+                    {@render detail({ row })}
+                  </td>
+                </tr>{/if}
             {:else}
               <tr>
                 <td class="sdt-cell sdt-empty" colspan={span}>

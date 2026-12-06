@@ -3,7 +3,8 @@
   // the same sortable columns sorted [code asc, name desc] and two pagers with sizes, each in its own wrapper marked
   // data-instance. Each table also shows the search field with its Enter hint, a column filter and the column chooser,
   // so the ids of the search field, the filter dialog and the chooser's dialog are checked as well as the sort
-  // descriptions. The applied search holds a
+  // descriptions; each has child rows with the first row's open, so its detail row's id is checked too (CHILD-11).
+  // The applied search holds a
   // control character and is longer than maxLength, so both of the field's alerts and their references render from
   // the first byte, on the server too.
   import DataTable from "../src/lib/DataTable.svelte";
@@ -42,6 +43,10 @@
   const ignore = (): void => {};
 </script>
 
+{#snippet detail({ row }: { readonly row: Item })}
+  <p>More about {row.name}</p>
+{/snippet}
+
 {#each ["table-1", "table-2"] as instance (instance)}
   <div data-instance={instance}>
     <DataTable
@@ -58,6 +63,10 @@
       searchOnEnter
       onfilters={ignore}
       oncolumnstate={ignore}
+      {detail}
+      detailName={({ row }: { row: Item }) => "Details for " + row.name}
+      expanded={["A1"]}
+      onexpand={ignore}
     />
   </div>
 {/each}
