@@ -356,4 +356,19 @@ describe("a pointer drag of a separator (COL-31, COL-37)", () => {
       );
     },
   );
+
+  it("a second pointer pressing Code width during the drag starts nothing; the first release emits once", () => {
+    const { oncolumnstate } = mount();
+    const code = held("Code");
+    const separator = pressAndMove(160);
+    code.dispatchEvent(pointer("pointerdown", 100, 2));
+    code.dispatchEvent(pointer("pointermove", 180, 2));
+    expect(now(code)).toBe("120");
+    code.dispatchEvent(pointer("pointerup", 180, 2));
+    expect(oncolumnstate).not.toHaveBeenCalled();
+    separator.dispatchEvent(pointer("pointerup", 160));
+    expect(oncolumnstate.mock.calls).toEqual([
+      [{ hidden: [], widths: { ...NAMED, name: 260 } }],
+    ]);
+  });
 });

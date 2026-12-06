@@ -209,18 +209,19 @@ The data table. Its props are {@link DataTableProps}.
   );
   $effect(() => pinWidth(table, tableWidth));
   // What the header cells' separators report: a press, a move and a release at a point, and a drag ended with no
-  // release (Escape, a cancelled pointer, the separator gone). The object stays the same while the columns are
+  // release (Escape, a cancelled pointer, the separator gone). One separator holds a drag at a time, so a second
+  // pointer's press starts nothing (COL-31). The object stays the same while the columns are
   // resizable, so a header cell's listeners stay through a drag. The release emits through `widthOf`, on the state the
   // table holds then, and only when the width differs from the press's (COL-31)
   const resizer = {
-    start(id: string, x: number, rtl: boolean): void {
+    start(id: string, x: number, rtl: boolean): boolean {
+      if (resizing !== null) return false;
       // Stryker disable next-line OptionalChaining: unreachable, a separator shows only while sizing is set
       const from = widthOf(id)?.now ?? 0;
       resizing = { id, from, x, rtl, width: from };
+      return true;
     },
     move(x: number): void {
-      // Stryker disable next-line ConditionalExpression,BlockStatement: unreachable, pointerDrag reports a move only
-      // between the press it started and the drag's end
       if (resizing === null) return;
       resizing.width = draggedWidth(
         resizing.from,
@@ -231,7 +232,6 @@ The data table. Its props are {@link DataTableProps}.
     drop(x: number): void {
       const held = resizing;
       resizing = null;
-      // Stryker disable next-line ConditionalExpression,BlockStatement: unreachable, as in move
       if (held === null) return;
       const width = draggedWidth(held.from, x - held.x, held.rtl);
       // Compared in whole px, as a release at the press's point gives it, so a stored 100.4 and a click emit nothing

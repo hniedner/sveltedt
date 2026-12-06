@@ -4724,7 +4724,7 @@ to 50 and 1000, and nothing when the width would not change.
 
 **COL-31** A pointer drag of a separator MUST emit `oncolumnstate` once, on the release, with the column's width at the
 release, wherever the pointer is, and only when that width differs from the one the drag started at; Escape during the
-drag or a cancelled pointer MUST emit nothing.
+drag or a cancelled pointer MUST emit nothing. One separator holds a drag at a time.
 - Examples (the test runs every row; the mouse presses "Name width" and moves in steps of 10 px; the application's
   `document` listener as in COL-16; a row that expects no call first reads Name's `aria-valuenow` "260" after its
   60 px move, so a press that started no drag fails the row):
@@ -4744,16 +4744,18 @@ drag or a cancelled pointer MUST emit nothing.
   | (all three engines) read the separator's computed `touch-action` and `cursor` | "none" and "col-resize" | - |
   | (Chromium) a trusted touch drag of "Name width" 60 px towards the end, through the Chrome DevTools Protocol | once, `widths.name` 260 | - |
 
-  At the component layer, where the pointers are dispatched: a width at the release that is not a whole number of CSS
-  px (a pointer on a high-density screen) is rounded to one.
+  At the component layer, where the pointers are dispatched: a press on "Code width" by a second pointer during a drag
+  of "Name width" starts nothing, and the release of the first emits once, `widths.name` 260; a width at the release
+  that is not a whole number of CSS px (a pointer on a high-density screen) is rounded to one.
 
   A press on the separator leaves focus on it, so a key during the drag goes to it, and the separator captures the
   pointer. The touch rows follow COL-19: the Chromium route is INFERRED until the build verifies it, and a trusted
   touch drag is not tested in Firefox and WebKit (COL-19's stated limit).
 - Reason: per-pixel emits flood the application, a click that focuses the separator for the keys is no resize, and
-  Escape is the way out (WCAG 2.5.2; PRD-B12, PRD-B19). The resize cursor is the one every grid shows over a column's
-  edge (PRD-B19).
-- Layer: real browser (Chromium, Firefox, WebKit); the rounding row at the component layer.
+  Escape is the way out (WCAG 2.5.2; PRD-B12, PRD-B19). One resize at a time is what TanStack Table (one resizing
+  column), AG Grid and MUI X do, and a second touch on another separator is more often a palm than a second resize. The
+  resize cursor is the one every grid shows over a column's edge (PRD-B19).
+- Layer: real browser (Chromium, Firefox, WebKit); the second-pointer and the rounding rows at the component layer.
 - Traces: PRD-B12, PRD-B19.
 
 **COL-37** During a pointer drag of a separator, the column MUST be drawn at the dragged width, and after the release at

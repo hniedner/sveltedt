@@ -49,7 +49,7 @@
     // While the columns are resizable, the table's side of a pointer drag of the separator (COL-31)
     resizer:
       | {
-          start: (id: string, x: number, rtl: boolean) => void;
+          start: (id: string, x: number, rtl: boolean) => boolean;
           move: (x: number) => void;
           drop: (x: number) => void;
           cancel: () => void;
@@ -110,8 +110,7 @@
       return pointerDrag(element, {
         start: (x) => {
           const rtl = getComputedStyle(element).direction === "rtl";
-          table.start(column.id, x, rtl);
-          return true;
+          return table.start(column.id, x, rtl);
         },
         move: (x) => table.move(x),
         drop: (x) => table.drop(x),
