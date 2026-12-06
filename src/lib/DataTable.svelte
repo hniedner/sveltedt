@@ -440,8 +440,8 @@ The data table. Its props are {@link DataTableProps}.
     {filters}
     {words}
     {criteria}
-    onclearfilter={clearFilter}
-    {onclearfilters}
+    onclear={clearFilter}
+    onclearall={onclearfilters}
     {onreset}
     {hidden}
   />
@@ -540,7 +540,7 @@ The data table. Its props are {@link DataTableProps}.
                 {searchDelay}
                 {searchOnEnter}
                 {maxLength}
-                {onfilter}
+                onapply={onfilter}
               />
             {/each}
           </tr>
