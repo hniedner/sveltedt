@@ -23,14 +23,12 @@ import {
   FLOOR_CANARIES,
   floorFindings,
   GUIDE_CANARIES,
-  guideTables,
   LAYOUT_CANARIES,
   LAST_RELEASE,
   layout,
   TOKEN_CANARIES,
   TOKEN_SET,
   TOKEN_SET_CANARIES,
-  tokens,
   tokenSet,
 } from "./check-stylesheet.ts";
 
@@ -39,26 +37,7 @@ const found = (css: string, id: string): string[] =>
     .findings.filter((f) => f.id === id)
     .map((f) => f.message);
 
-for (const c of CANARIES)
-  test(`${c.id} row: ${c.row} is ${c.found ? "a finding" : "not a finding"}`, () => {
-    assert.equal(found(c.css, c.id).length > 0, c.found);
-  });
-
 // ---- THEME-57: Baseline 2022 and no nesting. A finding reads `<line>:<column> <message>`.
-for (const c of FLOOR_CANARIES)
-  test(`THEME-57 row: ${c.row} is ${c.expect === null ? "not a finding" : `a finding: ${c.expect}`}`, () => {
-    const got = floorFindings(c.css);
-    assert.ok(
-      got.every((f) => f.id === "THEME-57"),
-      "every finding has the id THEME-57",
-    );
-    if (c.expect === null) assert.deepEqual(got, []);
-    else
-      assert.ok(
-        got.some((f) => f.message.includes(c.expect as string)),
-        `no finding holds "${c.expect}": ${JSON.stringify(got)}`,
-      );
-  });
 test("THEME-57: the finding names the line and the column, then the message", () => {
   const got = floorFindings(
     ".sdt-x { color: inherit }\n.sdt-y { field-sizing: content }",
@@ -245,10 +224,6 @@ test("THEME-01: the declarations read are counted, those inside forced-colors in
   );
 });
 
-for (const c of LAYOUT_CANARIES)
-  test(`THEME-04 row: ${c.row} is ${c.found ? "a finding" : "not a finding"}`, () => {
-    assert.equal(layout(c.files).length > 0, c.found);
-  });
 test("THEME-04: the findings say which stylesheets and which component", () => {
   assert.deepEqual(
     layout(LAYOUT_CANARIES[1].files).map((f) => f.message),
@@ -270,23 +245,6 @@ test("THEME-04: a css file outside src/lib and a <style> element nested in marku
   );
 });
 
-for (const c of TOKEN_CANARIES)
-  test(`THEME-02 row: ${c.row}`, () => {
-    const got = tokens(c.read, c.guide);
-    if (c.expect === "cannot") assert.equal(typeof got, "string");
-    else
-      assert.deepEqual(
-        got,
-        c.expect === "pass" ? [] : [{ id: "THEME-02", message: c.expect }],
-      );
-  });
-for (const c of GUIDE_CANARIES)
-  test(`THEME-47 row: ${c.row}`, () => {
-    assert.deepEqual(
-      guideTables(c.guide),
-      c.expect.map((message) => ({ id: "THEME-47", message })),
-    );
-  });
 test("THEME-02: the names a stylesheet reads are collected from every var(), once each, fallbacks included", () => {
   assert.deepEqual(
     analyse(
@@ -297,16 +255,6 @@ test("THEME-02: the names a stylesheet reads are collected from every var(), onc
   );
 });
 
-for (const c of TOKEN_SET_CANARIES)
-  test(`THEME-34 row: ${c.row}`, () => {
-    const got = tokenSet(c.names, c.css);
-    if (c.expect === "cannot") assert.equal(typeof got, "string");
-    else
-      assert.deepEqual(
-        got,
-        c.expect.map((message) => ({ id: "THEME-34", message })),
-      );
-  });
 test("THEME-34: a set is its rule's exact selector; a name defined elsewhere or only read does not count", () => {
   assert.deepEqual(
     tokenSet(
@@ -391,6 +339,47 @@ test("the step exits 1 with each finding listed when a statement finds one", () 
     /THEME-57 src\/lib\/styles\.css: \d+:\d+ Property 'field-sizing'/,
   );
   assert.match(r.out, /THEME-13 .*\.sdt-y: no marker comment/);
+});
+// The canary rows run in the step (check), not as tests of their own (#475): a row that misses its stated result, in
+// any of the six tables, is could not check and is named.
+const MISS = "a planted row whose stated result is wrong";
+function missed<T extends { row: string }>(table: T[], wrong: T, id: string) {
+  table.push({ ...wrong, row: MISS });
+  try {
+    const r = check(fixture(GOOD));
+    assert.equal(r.code, 3, r.summary);
+    assert.deepEqual(r.details, [`${id}: ${MISS}`]);
+  } finally {
+    table.pop();
+  }
+}
+test("a canary row that misses its stated result is could not check, and is named, in each table", () => {
+  const rule = CANARIES[0];
+  missed(CANARIES, { ...rule, found: !rule.found }, rule.id);
+  const box = LAYOUT_CANARIES[0];
+  missed(LAYOUT_CANARIES, { ...box, found: !box.found }, "THEME-04");
+  const token = TOKEN_CANARIES.find((c) => c.expect === "pass")!;
+  missed(TOKEN_CANARIES, { ...token, expect: "never said" }, "THEME-02");
+  const unread = TOKEN_CANARIES[1]; // a second finding the row does not state is a miss too
+  missed(
+    TOKEN_CANARIES,
+    { ...unread, read: [...unread.read, "--sdt-other"] },
+    "THEME-02",
+  );
+  const guide = GUIDE_CANARIES[0];
+  missed(
+    GUIDE_CANARIES,
+    { ...guide, expect: [...guide.expect, "never said"] },
+    "THEME-47",
+  );
+  const floor = FLOOR_CANARIES.find((c) => c.expect === null)!;
+  missed(FLOOR_CANARIES, { ...floor, expect: "never said" }, "THEME-57");
+  const set = TOKEN_SET_CANARIES.find((c) => c.expect !== "cannot")!;
+  missed(
+    TOKEN_SET_CANARIES,
+    { ...set, expect: [...set.expect, "never said"] },
+    "THEME-34",
+  );
 });
 test("the step exits 3 when the token table cannot be read", () => {
   const files: Record<string, string> = { ...GOOD };

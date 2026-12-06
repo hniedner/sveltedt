@@ -1504,16 +1504,6 @@ test("SUP-08: a look-alike action, an input expression, a push-only string trigg
     assert.notDeepEqual(findings(files, "SUP-08"), []);
 });
 
-for (const r of ROWS)
-  test(`${r.id} row: ${r.row} is ${r.found ? "a finding" : "not a finding"}`, () => {
-    const got = analyse(r.plant(BASE));
-    assert.equal(got.unreadable.length, 0, "the planted row must parse");
-    assert.equal(
-      got.findings.some((f) => f.id === r.id),
-      r.found,
-    );
-  });
-
 // ---- fail-open probes: forms beyond the rows that a scan could read as passing
 const probe = (
   id: string,
