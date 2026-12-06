@@ -255,13 +255,19 @@ test("the step exits 3, could not check, when it read 0 class attributes", () =>
 // The canary rows run in the step (check), not as tests of their own (#475)
 test("a canary row that misses its stated result is could not check, and is named", () => {
   const row = "a planted row whose stated result is wrong";
-  CANARIES.push({ ...CANARIES[0], row, found: !CANARIES[0].found });
-  try {
-    const r = check(fixture(BASE));
-    assert.equal(r.code, 3, r.summary);
-    assert.deepEqual(r.details, [`THEME-08: ${row}`]);
-  } finally {
-    CANARIES.pop();
+  for (const found of [true, false]) {
+    CANARIES.push({
+      ...CANARIES.find((c) => c.found === found)!,
+      row,
+      found: !found,
+    });
+    try {
+      const r = check(fixture(BASE));
+      assert.equal(r.code, 3, r.summary);
+      assert.deepEqual(r.details, [`THEME-08: ${row}`]);
+    } finally {
+      CANARIES.pop();
+    }
   }
 });
 test("a tracked classes.ts holding a non-sdt string is a finding of the step", () => {

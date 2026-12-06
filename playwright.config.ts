@@ -15,7 +15,7 @@ const BRANDED = [
 ];
 
 // SDT_SITE_ONLY=1 (#475): only the site's server, for a local run of one spec; the consumer's spec and its servers
-// (three installed apps) are left out. The gate's steps never set it.
+// (three installed apps) are left out. The gate's steps never see it: childEnv() strips it (GATE_VARS).
 const SITE_ONLY = process.env.SDT_SITE_ONLY === "1";
 
 export default defineConfig({

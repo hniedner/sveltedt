@@ -329,7 +329,7 @@ test("the step exits 1 with each finding listed when a statement finds one", () 
   const r = run(
     fixture({
       ...GOOD,
-      "src/lib/styles.css": `${GOOD_SHEET}.sdt-y { color: #333; field-sizing: content }\n`,
+      "src/lib/styles.css": `${GOOD_SHEET}.sdt-y { color: #333; field-sizing: content; border-color: var(--sdt-unlisted, Canvas) }\n`,
     }),
   );
   assert.equal(r.status, 1, r.out);
@@ -339,6 +339,10 @@ test("the step exits 1 with each finding listed when a statement finds one", () 
     /THEME-57 src\/lib\/styles\.css: \d+:\d+ Property 'field-sizing'/,
   );
   assert.match(r.out, /THEME-13 .*\.sdt-y: no marker comment/);
+  assert.match(
+    r.out,
+    /THEME-02 .*--sdt-unlisted is read by the stylesheet and not in the token table/,
+  );
 });
 // The canary rows run in the step (check), not as tests of their own (#475): a row that misses its stated result, in
 // any of the six tables, is could not check and is named.
@@ -353,33 +357,66 @@ function missed<T extends { row: string }>(table: T[], wrong: T, id: string) {
     table.pop();
   }
 }
-test("a canary row that misses its stated result is could not check, and is named, in each table", () => {
-  const rule = CANARIES[0];
-  missed(CANARIES, { ...rule, found: !rule.found }, rule.id);
-  const box = LAYOUT_CANARIES[0];
-  missed(LAYOUT_CANARIES, { ...box, found: !box.found }, "THEME-04");
-  const token = TOKEN_CANARIES.find((c) => c.expect === "pass")!;
-  missed(TOKEN_CANARIES, { ...token, expect: "never said" }, "THEME-02");
-  const unread = TOKEN_CANARIES[1]; // a second finding the row does not state is a miss too
+function miss(table: string, plant: () => void) {
+  void test(
+    `a ${table} canary row that misses its stated result is could not check, and is named`,
+    plant,
+  );
+}
+// Each judgment is planted in both directions: a row that says found and finds nothing, and one that says not found
+// and finds; a row that says cannot and reads, and one that says pass and cannot read.
+miss("THEME-01 to THEME-13", () => {
+  for (const found of [true, false]) {
+    const rule = CANARIES.find((c) => c.found === found)!;
+    missed(CANARIES, { ...rule, found: !found }, rule.id);
+  }
+});
+miss("THEME-04", () => {
+  for (const found of [true, false]) {
+    const box = LAYOUT_CANARIES.find((c) => c.found === found)!;
+    missed(LAYOUT_CANARIES, { ...box, found: !found }, "THEME-04");
+  }
+});
+miss("THEME-02", () => {
+  const pass = TOKEN_CANARIES.find((c) => c.expect === "pass")!;
+  const cannot = TOKEN_CANARIES.find((c) => c.expect === "cannot")!;
+  missed(TOKEN_CANARIES, { ...pass, expect: "never said" }, "THEME-02");
+  missed(TOKEN_CANARIES, { ...pass, expect: "cannot" }, "THEME-02");
+  missed(TOKEN_CANARIES, { ...cannot, expect: "pass" }, "THEME-02");
+  // a second finding the row does not state is a miss too
+  const one = TOKEN_CANARIES.find(
+    (c) => !["pass", "cannot"].includes(c.expect),
+  )!;
   missed(
     TOKEN_CANARIES,
-    { ...unread, read: [...unread.read, "--sdt-other"] },
+    { ...one, read: [...one.read, "--sdt-other"] },
     "THEME-02",
   );
+});
+miss("THEME-47", () => {
   const guide = GUIDE_CANARIES[0];
   missed(
     GUIDE_CANARIES,
     { ...guide, expect: [...guide.expect, "never said"] },
     "THEME-47",
   );
-  const floor = FLOOR_CANARIES.find((c) => c.expect === null)!;
-  missed(FLOOR_CANARIES, { ...floor, expect: "never said" }, "THEME-57");
+});
+miss("THEME-57", () => {
+  const clean = FLOOR_CANARIES.find((c) => c.expect === null)!;
+  const finds = FLOOR_CANARIES.find((c) => c.expect !== null)!;
+  missed(FLOOR_CANARIES, { ...clean, expect: "never said" }, "THEME-57");
+  missed(FLOOR_CANARIES, { ...finds, expect: null }, "THEME-57");
+});
+miss("THEME-34", () => {
   const set = TOKEN_SET_CANARIES.find((c) => c.expect !== "cannot")!;
+  const cannot = TOKEN_SET_CANARIES.find((c) => c.expect === "cannot")!;
   missed(
     TOKEN_SET_CANARIES,
     { ...set, expect: [...set.expect, "never said"] },
     "THEME-34",
   );
+  missed(TOKEN_SET_CANARIES, { ...set, expect: "cannot" }, "THEME-34");
+  missed(TOKEN_SET_CANARIES, { ...cannot, expect: [] }, "THEME-34");
 });
 test("the step exits 3 when the token table cannot be read", () => {
   const files: Record<string, string> = { ...GOOD };

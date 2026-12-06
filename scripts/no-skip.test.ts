@@ -26,7 +26,7 @@ function staticOptions(): string[] {
 /** Runs the planted test file as the static script runs the gate's tests. */
 function runPlanted(body: string) {
   const file = join(mkdtempSync(join(mine, "t-")), "planted.test.ts");
-  writeFileSync(file, `import { test } from "node:test";\n${body}`);
+  writeFileSync(file, `import { describe, test } from "node:test";\n${body}`);
   // Without the parent's NODE_TEST_CONTEXT: with it, the child node --test skips its files and exits 0 (measured)
   const env = { ...process.env };
   delete env.NODE_TEST_CONTEXT;
@@ -39,9 +39,10 @@ function runPlanted(body: string) {
 }
 
 for (const [form, body] of [
-  ["a skip option", 'test("a", { skip: true }, () => {});'],
+  ["a skip option with a reason", 'test("a", { skip: "later" }, () => {});'],
   ["t.skip() inside the test", 'test("a", (t) => { t.skip(); });'],
   ["test.todo", 'test.todo("a");'],
+  ["describe.skip", 'describe.skip("s", () => { test("a", () => {}); });'],
 ] as const) {
   test(`a planted ${form} fails the gate's node --test run, naming its file and line`, () => {
     const r = runPlanted(`test("kept", () => {});\n${body}\n`); // the planted row is line 3

@@ -207,8 +207,8 @@ picomatch entry below.
 - **@vitest/eslint-plugin 1.6.28:** the Vitest team's lint rules; five are used (no test without an assertion, no
   expect without a matcher, no focused and no skipped test, and `no-restricted-vi-methods`, which bans `vi.mock` and
   `vi.doMock` (#276)), with one exception: `test/console-spy.ts` may call `vi.doMock` for esm-env's `DEV` (#213). The
-  rule reads the method, not the module: review keeps that `vi.doMock` to esm-env. No test plants these rules' forms or
-  record 004's import boundaries: the streamlining of 2026-12-01 removed the canaries of third-party tools, so review
+  rule reads the method, not the module: review keeps that `vi.doMock` to esm-env. No test plants these five rules'
+  forms or record 004's import boundaries: the streamlining of 2026-12-01 removed the canaries of third-party tools, so review
   keeps their configuration in `eslint.config.mjs` (#475). The gate's own `node:test` files are outside these rules;
   the `no-skip` reporter fails a skipped or todo test there (gates.md "What runs"). Limits, each stated and not
   caught: the import ban does not read `import.meta.glob`, `vi.importActual` or a `vi` re-exported through a
