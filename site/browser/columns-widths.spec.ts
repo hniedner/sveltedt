@@ -2,16 +2,18 @@
 // key row and COL-36's `columnWidth`) against site/columns.html?widths: the page whose region is 600 px wide, whose
 // first column has no left padding (COL-27's padding would add 320 px to Name) and whose row 1 holds the one word
 // "Supercalifragilisticexpialidocious" in Name. `?still` applies no emitted state. The separator is found by its role
-// and name, and every width is read from a header cell's border box. COL-21's "no Narrower or Wider in the chooser" half
-// and the chooser's buttons (COL-32, COL-34, COL-36's other words) belong to a later issue, as do the sizes of the end
-// of COL-35. The drag of a separator (COL-31, COL-37) is at the end.
+// and name, and every width is read from a header cell's border box. The chooser's "Narrower" and "Wider" (COL-32,
+// COL-34, COL-35's press, COL-36's words) follow COL-36's separator row; COL-21's "no Narrower or Wider in the chooser"
+// row is a component row (src/lib/column-chooser.test.ts). The drag of a separator (COL-31, COL-37) is at the end.
 import { expect, test, type Locator, type Page } from "@playwright/test";
 import {
   beginDrag,
   calls,
   centreOf,
+  chooser,
   gripOf,
   headerOf,
+  openChooser,
   set,
   settled,
   type Point,
@@ -344,6 +346,100 @@ test.describe("COL-36, the width words come from the messages", () => {
       page.getByRole("separator", { name: "Breite Name", exact: true }),
     ).toHaveCount(1);
     await expect(separator(page, "Name")).toHaveCount(0);
+  });
+});
+
+// The chooser's width buttons, found by name in the open chooser; a press is the test runner's click
+const sizeButton = (page: Page, name: string) =>
+  chooser(page).getByRole("button", { name, exact: true });
+
+// @spec("COL-32")
+test.describe("COL-32, a press on Narrower or Wider emits once with the next width, nothing at the bound", () => {
+  for (const [name, from, next] of [
+    ["Wider Name", 200, 210],
+    ["Narrower Name", 200, 190],
+  ] as const)
+    test(`${String(from)}, ${name}: widths.name ${String(next)}`, async ({
+      page,
+    }) => {
+      await start(page, { ...WIDTHS, name: from });
+      await openChooser(page);
+      await sizeButton(page, name).click();
+      expect(await settled(page)).toEqual([stateOf({ ...WIDTHS, name: next })]);
+    });
+  for (const [name, from] of [
+    ["Narrower Name", 50],
+    ["Wider Name", 1000],
+  ] as const)
+    test(`${String(from)}, ${name}: no call; the button is aria-disabled and keeps focus`, async ({
+      page,
+    }) => {
+      await start(page, { ...WIDTHS, name: from });
+      await openChooser(page);
+      const target = sizeButton(page, name);
+      await expect(target).toHaveAttribute("aria-disabled", "true");
+      // Playwright treats aria-disabled as not enabled and would wait for ever, but a user's press lands (as COL-10)
+      await target.click({ force: true });
+      expect(await settled(page)).toEqual([]);
+      await expect(target).toBeFocused();
+      await expect(chooser(page)).toBeVisible();
+    });
+});
+
+// @spec("COL-34")
+test.describe("COL-34, a hidden column's width is passed on and used again when it is shown", () => {
+  test("hidden code, widths.code 300; Wider Name emits widths.code 300; then hidden []: Code is 300 px wide", async ({
+    page,
+  }) => {
+    await start(page, { ...WIDTHS, code: 300 });
+    await set(page, {
+      columnState: { hidden: ["code"], widths: { ...WIDTHS, code: 300 } },
+    });
+    await expect(headerOf(page, "Code")).toHaveCount(0);
+    await openChooser(page);
+    await sizeButton(page, "Wider Name").click();
+    expect(await settled(page)).toEqual([
+      { hidden: ["code"], widths: { ...WIDTHS, name: 210, code: 300 } },
+    ]);
+    await set(page, {
+      columnState: { hidden: [], widths: { ...WIDTHS, name: 210, code: 300 } },
+    });
+    await expectWidth(page, "Code", 300);
+  });
+});
+
+// @spec("COL-35")
+test.describe("COL-35, a press on Wider changes nothing on screen until columnState changes", () => {
+  test("?still, Wider Name: one call with widths.name 210; valuenow stays 200 and Name stays 200 px wide", async ({
+    page,
+  }) => {
+    await start(page, WIDTHS, "&still");
+    await openChooser(page);
+    await sizeButton(page, "Wider Name").click();
+    expect(await settled(page)).toEqual([stateOf({ ...WIDTHS, name: 210 })]);
+    await expect(separator(page, "Name")).toHaveAttribute(
+      "aria-valuenow",
+      "200",
+    );
+    await expectWidth(page, "Name", 200);
+  });
+});
+
+// @spec("COL-36")
+test.describe("COL-36, the width buttons' words come from the messages", () => {
+  test("narrower 'Schmaler', wider 'Breiter': the buttons are named Schmaler Name and Breiter Name", async ({
+    page,
+  }) => {
+    await start(page, WIDTHS, "&words");
+    await page.getByRole("button", { name: "Spalten", exact: true }).click();
+    const dialog = page.getByRole("dialog", { name: "Spalten", exact: true });
+    for (const name of ["Schmaler Name", "Breiter Name"])
+      await expect(
+        dialog.getByRole("button", { name, exact: true }),
+      ).toHaveCount(1);
+    await expect(
+      dialog.getByRole("button", { name: /^(Narrower|Wider) / }),
+    ).toHaveCount(0);
   });
 });
 

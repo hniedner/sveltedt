@@ -450,6 +450,7 @@ The data table. Its props are {@link DataTableProps}.
       {words}
       {oncolumnstate}
       onmove={moveColumn}
+      {widthOf}
     />{/if}
   {#if panels !== undefined}{@render panels()}{/if}
   <!-- The status line: the status region, "Cancel" beside it and the progress indicator at its foot. It keeps its room
