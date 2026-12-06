@@ -15,3 +15,11 @@ export const hasDuplicate = (values: readonly unknown[]): boolean =>
 // A text that is not a string counts as empty: callers the type does not reach can pass one (RND-05, PAGE-16)
 export const isEmpty = (text: unknown): boolean =>
   typeof text !== "string" || text.trim() === "";
+
+// A row id as RND-05 allows it: a string or a finite number
+export const isRowId = (id: unknown): id is string | number =>
+  typeof id === "string" || Number.isFinite(id);
+
+// A row id's text form: two ids are the same row id when their keys are equal, so the number 1 and the string "1" are
+// one id (the spec's Conventions)
+export const rowKey = (id: string | number): string => String(id);

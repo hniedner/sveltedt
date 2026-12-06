@@ -446,6 +446,38 @@ export interface DataTableProps<Row> {
    * no rows on the page the box calls nothing.
    */
   onselectpage?: (selected: boolean) => void;
+  /**
+   * The details of a row, rendered in a detail row under it while its id is in `expanded`; null or absent: no child
+   * rows. While it is given the table shows a leading column, after the box column, with one disclosure button per row,
+   * named by `detailName`; `detailName` and `onexpand` are required with it, and a `detail` that is not a snippet shows
+   * the invalid-input alert.
+   */
+  detail?: Snippet<
+    [
+      {
+        /** The row whose details these are. */
+        readonly row: Row;
+      },
+    ]
+  > | null;
+  /**
+   * The accessible name of the row's details button, for example `'Details for ' + row.name`. Called for the rows
+   * given while `detail` is given; an empty or blank text, another type or a throw shows the invalid-input alert.
+   */
+  detailName?: (context: { readonly row: Row }) => string;
+  /**
+   * The ids of the rows whose details are open; null or absent: none. An id on no row of the page opens nothing and
+   * is kept; 1 and "1" are the same id. A value that is not a list, or an entry that is neither a string nor a finite
+   * number (a row object in place of its id), shows the invalid-input alert. The table shows the open rows it is given
+   * and never changes them itself.
+   */
+  expanded?: readonly (string | number)[] | null;
+  /**
+   * Called once on a press of a row's details button, with the whole next `expanded` list: a new list holding the
+   * entries as given, with the row's id, as `getRowId` gave it, added at the end, or with every entry that is the same
+   * id left out while the row's details are open. The table shows the change only once `expanded` changes.
+   */
+  onexpand?: (next: (string | number)[]) => void;
 }
 
 /**
