@@ -98,14 +98,14 @@ is in [What SvelteDT does not do yet](not-yet.md). SvelteDT holds:
   `search` only after the answer arrives should still pass the new text at once, as the connection helper does;
 - the filter controls, driven by the application's `filters`: a button "Filter <label>" in the header cell of each
   filtered column, which opens the column's filter dialog, a popover named "<label> filter". A text filter's field in
-  it emits through `onfilter` by the search field's rules (the pause, at once on Enter, on Enter only with
+  it emits through `onfilters` by the search field's rules (the pause, at once on Enter, on Enter only with
   `searchOnEnter`, outer white space trimmed and the typed text kept; the field shows the applied text when its
   dialog opens and takes a newer one while nothing new is typed in it; under `searchOnEnter` it is described by "Press
   Enter to apply."; text that, trimmed, holds a control character or is longer than `maxLength` is marked invalid with
   one alert per reason and not emitted; proved in Chromium, Firefox and WebKit on the test site's filter dialog
   page). A categorical filter's dialog offers its options as checkboxes in the given order (with `emptyOption: true` one
   more, "(empty)", last, whose value is `''`), each ticked while `filters` selects it, or while a press `filters` has
-  not yet answered selects it; a press emits the next selection's values in the options' order through `onfilter` and
+  not yet answered selects it; a press emits the next selection's values in the options' order through `onfilters` and
   ticks or unticks its box at once. With more than 10 options, "(empty)" included, a find field "Find <label> options"
   above them narrows the ones shown to those whose label contains its text, ignoring case; it emits nothing, says "No
   options match." when none does (in a status region, for screen readers), and is empty again when the dialog reopens. A
@@ -128,7 +128,10 @@ is in [What SvelteDT does not do yet](not-yet.md). SvelteDT holds:
   for each applied filter, whose press moves focus to the column's filter button (proved there too), "Clear column
   filters", "Reset table" (while `onreset` is given) and the application's own `criteria` snippet, every header cell
   named by its column label alone (proved in Chromium, Firefox and WebKit on the test site's filter page), and an
-  invalid filter, `search`, `searchDelay` or `maxLength` prop gets the alert;
+  invalid filter, `search`, `searchDelay` or `maxLength` prop gets the alert. Every filter change, a badge press and
+  "Clear column filters" included, calls `onfilters` once with the whole next `filters` record: the other entries as
+  given, and no key for a column whose next state applies nothing (proved by component tests and in the three
+  engines);
 - the `panels` snippet, for the application's own panels (an advanced search, batch actions) that a button in its
   `actions` snippet opens: rendered after the toolbar's controls and before the status line, in every state, the
   invalid-input alert's included, with its elements kept when the state changes (proved by component tests). A block
@@ -147,8 +150,8 @@ is in [What SvelteDT does not do yet](not-yet.md). SvelteDT holds:
   is; if your transport's errors carry a string `code` (axios does), tell them apart in `send`. To show your own text
   for a code, pass it as `messages.failed` of `DataTable`. The answer or rejection of a superseded request, or of one
   running at unmount, is dropped, and its signal is aborted. Its sort intent (`table.onsort`) and page-size intent
-  (`pager.onsize`) each set the query at once and send one request; so do its filter intents (`table.onfilter`,
-  `onclearfilter`, `onclearfilters`) and its search intent (`table.onsearch`), and each of these filter and search
+  (`pager.onsize`) each set the query at once and send one request; so do its filter intent (`table.onfilters`,
+  which takes the whole next record) and its search intent (`table.onsearch`), and each of these filter and search
   intents returns to the first page (the page-size intent keeps the page of the first row shown): a text filter and
   the search go out as given, a categorical filter as an anchored alternation of its escaped values with `regex=true`
   (a server that ignores `regex` and matches by substring finds no row), `query.filters` and `query.search` give the
