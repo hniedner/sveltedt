@@ -204,6 +204,11 @@ describe("CHILD-09", () => {
       { expanded: [7, "r1"] },
     ],
     ["expanded null", { expanded: cast(null) }],
+    ["expanded undefined", { expanded: undefined }],
+    [
+      "no detail, a detailName that is not a function",
+      { detail: undefined, detailName: cast("Details") },
+    ],
   ])("%s: the table and no line", (_, props) => {
     mount(props);
     expect(screen.getByRole("table")).toBeTruthy();
@@ -212,80 +217,81 @@ describe("CHILD-09", () => {
 });
 
 // The whole order, one row per neighbouring pair of groups: each row gives a fault of a group and one of the group
-// after it, and the line names the first. The groups are tried one after the other, so the pairs fix the order
+// after it, and the line names the first. The groups are tried one after the other, so the pairs fix the order; each
+// group's fault is first shown to be a fault on its own, so no pair holds because its second fault is none
 // @spec("THEME-55")
 describe("THEME-55", () => {
   const sortable = { ...columns[0], sortable: ["asc"] } as const;
-  const faults = {
-    rnd: { caption: "" },
-    sort: {
-      columns: [sortable, columns[1]],
-      onsort: () => {},
-      sort: [{ id: "gone", direction: "asc" }],
-    },
-    filter: { onfilters: () => {} },
-    columnState: { columnState: cast("x") },
-    selection: { selection: cast(5) },
-    detail: { detail: cast(5) },
-    class: { rowClass: cast(5) },
-    align: { columns: [{ ...columns[0], align: cast("left") }, columns[1]] },
-    variant: { striped: cast("yes") },
-  } satisfies Record<string, Props>;
-  const filterColumns = (base: readonly DataTableColumn<Item>[]) => [
-    { ...base[0] },
-    { ...base[1], filter: cast({}) },
-  ];
-  it.each<[string, Props, string]>([
+  const filtered = { ...columns[1], filter: cast({}) };
+  const groups: [string, Props, string][] = [
     [
-      "RND-05's before SORT-15's",
-      { ...faults.sort, ...faults.rnd },
+      "RND-05",
+      { caption: "" },
       "SvelteDT: captionEmpty: Table caption must not be empty.",
     ],
     [
-      "SORT-15's before FILT-32's",
+      "SORT-15",
       {
-        ...faults.sort,
-        ...faults.filter,
-        columns: filterColumns(faults.sort.columns),
+        columns: [sortable, columns[2]],
+        onsort: () => {},
+        sort: [{ id: "gone", direction: "asc" }],
       },
       "SvelteDT: sortColumnUnknown: The sort names an unknown column.",
     ],
     [
-      "FILT-32's before COL-25's",
-      {
-        ...faults.filter,
-        columns: filterColumns(columns),
-        ...faults.columnState,
-      },
+      "FILT-32",
+      { columns: [filtered], onfilters: () => {} },
       "SvelteDT: filterInvalid: A column filter is not valid.",
     ],
     [
-      "COL-25's before SEL-10's",
-      { ...faults.columnState, ...faults.selection },
+      "COL-25",
+      { columnState: cast("x") },
       "SvelteDT: columnStateInvalid: The column state is not valid.",
     ],
     [
-      "SEL-10's before CHILD-09's",
-      { ...faults.selection, ...faults.detail },
+      "SEL-10",
+      { selection: cast(5) },
       "SvelteDT: selectionInvalid: The row selection is not valid.",
     ],
+    ["CHILD-09", { detail: cast(5) }, LINE],
     [
-      "CHILD-09's before classInvalid",
-      { ...faults.detail, ...faults.class },
-      LINE,
-    ],
-    [
-      "classInvalid before alignInvalid",
-      { ...faults.class, ...faults.align },
+      "classInvalid",
+      { rowClass: cast(5) },
       "SvelteDT: classInvalid: A class setting is not valid.",
     ],
     [
-      "alignInvalid before variantInvalid",
-      { ...faults.align, ...faults.variant },
+      "alignInvalid",
+      { columns: [{ ...columns[0], align: cast("left") }, columns[2]] },
       "SvelteDT: alignInvalid: A column alignment is not valid.",
     ],
-  ])("%s", (_, props, line) => {
+    [
+      "variantInvalid",
+      { striped: cast("yes") },
+      "SvelteDT: variantInvalid: A table variant setting is not valid.",
+    ],
+  ];
+  // Two groups' props at once; both may give columns, which are then joined
+  const both = (first: Props, second: Props): Props => ({
+    ...first,
+    ...second,
+    ...(first.columns &&
+      second.columns && { columns: [...first.columns, ...second.columns] }),
+  });
+
+  it.each(groups)("%s's fault alone is named", (_, props, line) => {
     mount(props);
+    expect(errors()).toEqual([line]);
+  });
+
+  it.each(
+    groups
+      .slice(0, -1)
+      .map(
+        ([name, first, line], at) =>
+          [name, first, line, groups[at + 1][1]] as const,
+      ),
+  )("%s's before the next group's", (_, first, line, second) => {
+    mount(both(first, second));
     expect(errors()).toEqual([line]);
   });
 });
