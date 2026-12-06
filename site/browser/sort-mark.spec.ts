@@ -1,7 +1,7 @@
-// The sort mark's look (spec/table.md SORT-29) against site/sort-plain.html, which defines no token: DataTables' stacked
-// triangles, drawn by the borders of the mark's `::before` (up) and `::after` (down), muted or full, and the rank in
-// the place of the missing triangle in an order of more than one column. The mark is the one hidden element of the
-// header cell (SORT-13).
+// The sort mark's look (spec/table.md SORT-29) against site/sort-plain.html, which defines no token: DataTables'
+// stacked triangles, the borders of the mark's `::before` (up) and `::after` (down) clipped to triangles, muted or full,
+// and the rank in the place of the missing triangle in an order of more than one column. The mark is the one hidden
+// element of the header cell (SORT-13).
 import { expect, test, type Locator, type Page } from "@playwright/test";
 import { computed, contrast } from "./colours.ts";
 import { expectNoToken, type TableWindow } from "./reads.ts";
@@ -251,11 +251,11 @@ test.describe("SORT-29, the sort mark: DataTables' stacked triangles, muted or f
   });
 
   // Every engine: no background image and no glyph in `content`, the two things forced colours would drop, and each
-  // shown triangle is a triangle (expectTriangles), there and in forced colours, which make a transparent border opaque. The
-  // rendered proof runs in the bundled Chromium, whose forced-colours emulation paints (MEASURED 2026-12-05, #441);
-  // Firefox's emulation flips only the media query and WebKit has none (A11Y-11's stated limits). "Drawn" and "differ"
-  // are A11Y-11's: a screenshot of the mark's box differs from one with the mark set to `visibility: hidden`, and two
-  // screenshots of the header cell differ
+  // shown triangle is a triangle (expectTriangles), there and in forced colours, which make a transparent border
+  // opaque. The rendered proof runs in the bundled Chromium, whose forced-colours emulation paints (MEASURED
+  // 2026-12-05, #441); Firefox's emulation flips only the media query and WebKit has none (A11Y-11's stated limits).
+  // "Drawn" and "differ" are A11Y-11's: a screenshot of the mark's box differs from one with the mark set to
+  // `visibility: hidden`, and two screenshots of the header cell differ
   for (const [one, two] of [
     ["name asc", "name desc"],
     ["code asc, name asc", "code asc, name desc"],
