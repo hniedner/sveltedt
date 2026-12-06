@@ -5331,7 +5331,8 @@ holds the word `detailsColumn` ("Details") hidden visually, and whose body cells
   | `detail` given, and a fourth given column labelled "Details" | the details column first; no alert; two column headers named "Details" |
 
   The header cell of the details column is a `th` with `scope="col"` whose accessible text is "Details" and whose
-  visible text is empty. A given column labelled "Details" is no fault: its header is a different cell.
+  visible text, its text outside the element with `sdt-sr-only`, is empty. A given column labelled "Details" is no
+  fault: its header is a different cell.
 - Reason: a disclosure button the user can reach in every row, named by its row (PRD-B27); a column header names what
   the column holds, and it is a column header as every other (A11Y-02).
 - Layer: component.
