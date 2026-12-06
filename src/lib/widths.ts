@@ -12,6 +12,11 @@ const DEFAULT_WIDTH = 150;
 export const clampWidth = (width: number): number =>
   Math.min(MAX_WIDTH, Math.max(MIN_WIDTH, width));
 
+// The width one step narrower (-1) or wider (1), within the bounds: a key on a separator (COL-22) or a press on the
+// chooser's "Narrower" or "Wider" (COL-32)
+export const steppedWidth = (width: number, step: -1 | 1): number =>
+  clampWidth(width + step * STEP);
+
 // The width a shown column is drawn at
 export function drawnWidth(
   widths: Readonly<Record<string, unknown>>,
@@ -30,14 +35,13 @@ export function keyedWidth(
   key: string,
   rtl: boolean,
 ): number | null {
-  const toward = rtl ? -STEP : STEP;
   const next: Record<string, number> = {
-    ArrowRight: width + toward,
-    ArrowLeft: width - toward,
+    ArrowRight: steppedWidth(width, rtl ? -1 : 1),
+    ArrowLeft: steppedWidth(width, rtl ? 1 : -1),
     Home: MIN_WIDTH,
     End: MAX_WIDTH,
   };
-  return Object.hasOwn(next, key) ? clampWidth(next[key]) : null;
+  return Object.hasOwn(next, key) ? next[key] : null;
 }
 
 // The width a pointer drag of a separator gives (COL-31): the width at the press, moved by the pointer's travel `dx`

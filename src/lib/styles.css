@@ -663,6 +663,13 @@
   font-size: 0.875em;
 }
 
+/* While the columns are resizable, a chooser entry's second line holds its width buttons at the dialog's inline end
+   (COL-40) */
+/* @spec("COL-40") */
+.sdt-sizes {
+  justify-content: flex-end;
+}
+
 /* A step button that cannot move, found by its ARIA state as the current page is (PAGE-05) */
 /* @spec("PAGE-36") */
 .sdt-button:where([aria-disabled="true"]) {
