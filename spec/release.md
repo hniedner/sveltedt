@@ -16,8 +16,8 @@
   (or an example table: the test runs every row), the reason, the test layer and a `Traces:` line naming the
   requirements of `docs/PRD.md` it serves. It says what happens, never how. Each test carries its statement's id.
 - **Before its test.** A statement may land before the test that proves it; what an untested statement blocks is
-  the method's rule (section 2, step 7). SUP-01 to SUP-10 are checked by the gate (steps `supply` and
-  `dependencies`). REL-02 is tested by its behaviour test and REL-08 by the `package` step; REL-09 by its behaviour
+  the method's rule (section 2, step 7). SUP-01 to SUP-04 and SUP-06 to SUP-10 are checked by the gate (steps
+  `supply` and `dependencies`); SUP-05 is retired (see the trace). REL-02 is tested by its behaviour test and REL-08 by the `package` step; REL-09 by its behaviour
   test and the `supply` step, REL-10 by its behaviour test; the other REL statements are checked by the `supply` step (`scripts/check-release.ts`).
 - **Test layers.**
   - **static check**: a scan of the repository's files, run in the gate, behind a wrapper that must find a planted
@@ -40,46 +40,6 @@
 - **The package manifest** is the `package.json` whose `name` is `@coding_doc/sveltedt`; **the lockfile** is
   `pnpm-lock.yaml` at the repository root; **the package manager's settings** are `pnpm-workspace.yaml` at the root.
 - **Exact version.** A version written as three numbers, `11.6.2`; `11`, `^11`, `~11.6` and `latest` are not exact.
-- **A package-manager command** starts at a word `pnpm`, `pn`, `pnpx`, `pnx`, `npm`, `npx`, `yarn`, `yarnpkg` or
-  `corepack` (also as the last part of a path) anywhere in a line of a `run:` block or of a script of the package
-  manifest (also after `sudo`, `env` or `$(`), and ends at the line's end or its next `&&`, `||`, `;`, `|` or `&`; a
-  line ending in `\` goes on in the next, unless the `\` is in a comment. A `#` that starts a word ends the line when
-  no quote or backslash comes before it, outside a comment, in the `run:` block or script. The words after `corepack
-  enable` or `corepack disable` name package managers and run nothing. Its subcommand is its first word not starting
-  with `-`; an option before it other than `-s`, `-g` and their long forms makes it unreadable, and an option that
-  picks another package of the workspace or changes which packages it reads (`-C`, `--dir`, `-F`, `-r`, `--recursive`,
-  `-w`, `--prefix`, `--cwd`, and every long option holding `filter` or `workspace`, such as `--filter-prod`,
-  `--workspaces` or `--ignore-workspace`; also written `--name=value`), and a short option of more than one letter
-  (`-ws`, `-rw`, `-Csub`), is a finding anywhere in the command: the scan reads the root package manifest only.
-- **An install** is a step that may fetch packages: every package-manager command except those known to fetch
-  nothing, and the `pnpm/action-setup` action. Known to fetch nothing: the subcommands `run`, `exec` (pnpm), `test`,
-  `licenses`, `publish`, `pack`, `why`, `list`, `ls`, `audit` (without `fix` or `--fix`), `view`, `help`, `store
-  path`, `config get`, a script name of the package manifest that is not a built-in command of pnpm or yarn (pnpm
-  and yarn), and `corepack enable` or `disable`. So an install the scan does not know (`pnpm update`, `pnpm fetch`,
-  `npm install-test`, a missing subcommand, one holding `$`) is a finding, never an unread pass; so is any use of an
-  installer of another ecosystem (`go`, `uv`, `uvx`, `pip`, `pip3`, `pipx`, `cargo`, `gem`, `bun`, `bunx`, `deno`,
-  `brew`, `apt`, `apt-get`), any `${{` in `run:` text, a step's `shell:` other than `bash` or `sh`, a
-  package-manager setting by environment (an `npm_config_` or `pnpm_config_` name anywhere in `run:` text, read with
-  its quotes and backslashes dropped as the shell drops them; that name or `XDG_CONFIG_HOME` as a key of a workflow's,
-  job's, job container's or step's `env:`; an expression naming `env` (`github.env`) in an `env:` value; an `env:`
-  that is not a mapping; a job container's `options` that are not text, or name such a setting or `XDG_CONFIG_HOME`
-  or hold `--env-file`), and any mention in `run:` text
-  of `.npmrc`, `.pnpmfile`, `pnpm-workspace.yaml`, `.config/pnpm`, `XDG_CONFIG_HOME` or `GITHUB_ENV` (a write to one
-  of them can change how a later install runs). **A tool
-  install** is `install`, `i` or `add` with `--global` or `-g` (not yarn), `pnpm dlx`, `yarn dlx`, `npx`, `pnpx`,
-  `pnx`, `npm exec`, `corepack prepare` or the `pnpm/action-setup` action (which installs pnpm itself). Its packages
-  are the values of `--package` or `-p` or, with none, its first word after the subcommand not starting with `-`
-  (`dlx`, `npx`, `pnpx`, `pnx`, `npm exec`), or every such word (the others); when that first package is a package
-  manager, the command given to it is judged too. The action passes with an exact `version`, or with none when the
-  package manifest's `packageManager` is an exact pnpm; its input names are read without regard to case, and
-  `package_json_file` is a finding. The action's `run_install: true` and every other install are dependency
-  installs; only `pnpm install` and `pnpm i` can be frozen: with `--frozen-lockfile`, no option other than
-  `--offline`, `--prefer-offline`, `--ignore-scripts`, `-s` and `--silent` (so an option naming the lockfile, a
-  `--config.` option or one that lets install scripts run is a finding), and no package. A word holding `$` in an
-  install is a finding: its value cannot be read. A download pinned by a checksum (`curl` and `sha256sum`) is not an
-  install. Stated limits: a heredoc, a called script file, `eval`, a command name held in a variable (`$PM install`),
-  a job's `defaults.run.shell`, an action other than `pnpm/action-setup` that installs, and a `PATH` change
-  (`GITHUB_PATH`) are not read as above.
 - **Data.** Example values are synthetic.
 - **Ids.** A statement keeps its id while its meaning stays. A new behaviour takes the next free number in its group.
   A requirement id from `docs/PRD.md` is written `PRD-S5`.
@@ -193,100 +153,6 @@ manifest declares for it, and `svelte` MUST be its only peer dependency.
 - Layer: static check.
 - Traces: PRD-S5.
 
-**SUP-05** Every dependency install in a workflow MUST install from the committed lockfile unchanged, and every tool
-install MUST name an exact version.
-- Examples (the test runs every row as a canary; a command row as a step of a canary workflow, alone and inside a
-  multi-line `run:` block):
-
-  | Step | Result |
-  |---|---|
-  | `pnpm install --frozen-lockfile` | passes |
-  | `pnpm install` | finding |
-  | `pnpm install --no-frozen-lockfile` | finding |
-  | `pnpm install --lockfile-only` | finding |
-  | `pnpm install --frozen-lockfile=false` | finding |
-  | `pnpm install --frozen-lockfile $FLAGS` | finding (`$FLAGS` cannot be read) |
-  | `pnpm -C site install` | finding |
-  | `pnpm/action-setup` with `run_install: true` | finding |
-  | `pnpm i` | finding |
-  | `pnpm add left-pad` | finding |
-  | `pnpm add left-pad@1.3.0` (a dependency install, even at an exact version) | finding |
-  | `pnpm/action-setup` with `version: 10` | finding |
-  | `pnpm/action-setup` with no `version` (it reads the exact `packageManager` of `package.json`) | passes |
-  | `curl -fsSL -o x.tgz <url>` then `sha256sum -c` (a checksum-pinned download) | passes |
-  | `npm install` | finding |
-  | `npm ci` | finding (the repository's lockfile is pnpm's) |
-  | `yarn install` | finding |
-  | `npm install --global npm@11.6.2` (a tool at a pinned version, not a dependency) | passes |
-  | `npm install --global npm@latest` | finding |
-  | `npm install --global npm@^11` | finding |
-  | `pnpm dlx publint@0.3.12` | passes |
-  | `npx publint@0.3.12` | passes |
-  | `npx -p publint@0.3.12 publint` | passes |
-  | `pnpm dlx publint` | finding |
-  | `npx publint` | finding |
-  | `npx -p publint publint@0.3.12` | finding (the package is `publint`, unversioned) |
-  | `npm exec publint` | finding |
-  | `corepack prepare pnpm@11.6.2 --activate` | passes |
-  | `corepack prepare pnpm@latest --activate` | finding |
-  | `echo ready && sudo npm ci` | finding |
-  | `pnpm update` | finding (not known to fetch nothing) |
-  | `pnpm $CMD` | finding |
-  | `pnpm install --frozen-lockfile --config.lockfile=false` | finding |
-  | `pnpm install --frozen-lockfile left-pad` | finding (a package named) |
-  | `pnpm install --frozen-lockfile --dangerously-allow-all-builds` | finding (it lets every install script run) |
-  | `pnpm install --frozen-lockfile --allow-build=esbuild` | finding |
-  | `pnpm install --frozen-lockfile --offline` | passes |
-  | `npm --prefix test install` | finding (an option before the subcommand that the scan does not read) |
-  | `pnpm --dir test install` | finding (another package of the workspace) |
-  | `pnpm --filter app gate` | finding (another package's script, not read) |
-  | `pnpm --filter-prod app gate` | finding |
-  | `pnpm test --filter=app` | finding |
-  | `pnpm install --frozen-lockfile -Csub` | finding |
-  | `npm run build --workspaces` | finding |
-  | `npm test -ws` | finding |
-  | `npm audit fix` | finding |
-  | `npx pnpm@11.6.2 add left-pad` | finding (the pinned pnpm runs an install) |
-  | `corepack enable pnpm` | passes (not an install) |
-  | `go install example.com/tool@latest` | finding (an installer of another ecosystem) |
-  | `yarnpkg add left-pad` | finding |
-  | `pnpm install # --frozen-lockfile` | finding (the flag is a comment) |
-  | `echo setup # note \` then `pnpm add left-pad` on the next line | finding (a comment does not continue) |
-  | `echo "a` then `# " && pnpm add left-pad` on the next line | finding (the `#` is inside a quote) |
-  | `echo \ #; pnpm add left-pad` | finding (the space is escaped, so the `#` starts no comment) |
-  | `npm_config_lockfile=false pnpm install --frozen-lockfile` | finding |
-  | a step with `env: {npm_config_lockfile: "false"}` | finding |
-  | a job container with `env: {npm_config_lockfile: "false"}` | finding |
-  | a job container with `options: -e npm_config_lockfile=false` | finding |
-  | `export npm_config_lockfile` | finding (a setting by environment, its value set elsewhere) |
-  | `export pnpm\_config_dangerously_allow_all_builds=true` | finding (the shell drops the backslash) |
-  | a step with `env: {XDG_CONFIG_HOME: ci}` | finding (pnpm reads its settings from there) |
-  | `echo "lockfile: false" >> pnpm-workspace.yaml` | finding |
-  | `echo "$SETTING" >> "$GITHUB_ENV"` | finding (a later step's environment, unread) |
-  | `pnpm ${{ inputs.cmd }}` | finding |
-  | `pnpm update` where the package manifest has a script `update` | finding (the built-in runs) |
-  | a package manifest script `lint: npx publint` | finding |
-  | a step with `shell: python {0}` | finding |
-  | a step with `working-directory: windows` running `pnpm install --frozen-lockfile` | passes (a project folder of SUP-10) |
-  | a step with `working-directory: tools` | finding (a `pnpm <script>` there runs a manifest the scan does not read) |
-  | a job with `defaults.run.working-directory: tools` | finding |
-  | a workflow with `defaults.run.working-directory: tools` | finding |
-  | `Pnpm/Action-Setup` with `run_install: true` | finding |
-  | `pnpm/action-setup` with `RUN_INSTALL: true` | finding |
-  | `pnpm/action-setup` with no version and `packageManager` `pnpm@11` | finding |
-  | `pnpm i` in a composite action | finding |
-  | `npm publish` | passes (not an install) |
-  | `pnpm gate` | passes (a script of the package manifest) |
-  | `pnpm run build` | passes (not an install) |
-  | `pnpm exec playwright test` | passes (not an install) |
-  | `corepack enable` | passes (not an install) |
-  | `test "$(pnpm licenses list --json \| jq 'has("Unknown")')" = false` | passes (not an install) |
-
-- Reason: development dependencies stay locked (PRD-S5): an install that may rewrite the lockfile, or a tool at a
-  floating version, can pull code nobody reviewed.
-- Layer: static check.
-- Traces: PRD-S5.
-
 **SUP-06** Dependency install scripts MUST NOT run, except for the packages of the reviewed allow-list.
 - Examples (the scan reads the package manager's settings; the test runs every row as a canary):
 
@@ -316,9 +182,7 @@ install MUST name an exact version.
   | `devEngines.packageManager` pnpm 9.15.9 beside an exact pnpm 12 `packageManager` | finding (pnpm and `pnpm/action-setup` take it first) |
   | a tracked `pnpm-workspace.yaml` in another folder | finding (an install there reads it) |
   | a tracked `package.yaml` | finding (a manifest the scan does not read) |
-  | a script `gate` in `site/package.json`, a package of the workspace | finding (SUP-05 reads the root's scripts only) |
-  | a script `gate` in a tracked `tools/package.json`, which `cd tools && pnpm gate` would run | finding |
-  | the same `tools/package.json` starting with a byte-order mark | finding (pnpm drops the mark and runs the script) |
+  | a workspace package's manifest starting with a byte-order mark | finding (pnpm drops the mark and reads it) |
 
   The allow-list is the settings' `allowBuilds`, a block mapping (or `{}`, or missing); each allowed entry carries its
   reason in a comment holding a letter after its value on the same line, or on the line directly above it.
@@ -330,10 +194,8 @@ install MUST name an exact version.
   settings file other than this one and those of SUP-10, and a manifest written as `package.yaml`, `package.yml` or
   `package.json5`, is a finding. The root's manifest has no install hook (`pnpm:devPreinstall`, `preinstall`,
   `install`, `postinstall`, `preprepare`, `prepare`, `postprepare`): pnpm runs them on every install, whatever the
-  allow-list says. Every other tracked `package.json` (a `packages` entry, a literal folder holding one, or any other)
-  holds no script at all: SUP-05 reads the root's scripts only, and a `cd` or a `working-directory` into its folder
-  would run them unread; one the scan cannot read is a finding, because pnpm reads more than JSON does (a
-  byte-order mark first). A missing or unreadable settings file, or one with a YAML directive (`%YAML`,
+  allow-list says; nor has the manifest of a `packages` entry (a literal folder holding one). A manifest of these the
+  scan cannot read is a finding, because pnpm reads more than JSON does (a byte-order mark first). A missing or unreadable settings file, or one with a YAML directive (`%YAML`,
   `%TAG`; so is every file this part's scans read), is "could not check". Stated limits: the user's and the runner's
   global settings, a manifest's `pnpm` field (pnpm 12 does not read it), and whether a reason says why.
 - Reason: an install script runs with the developer's and the runner's rights before any test or review.
@@ -481,11 +343,11 @@ of the reviewed allow-list.
   | `windows/pnpm-workspace.yaml` allowing no package, an unlisted package with a script failing the install, and an optional dependency removed by an override | passes |
   | every package allowed in `windows/pnpm-workspace.yaml` | finding |
   | a `postinstall` script in `windows/package.json` | finding |
-  | a script `build` in `windows/package.json` | finding (a `pnpm build` in that folder runs text SUP-05 does not read) |
+  | a script `build` in `windows/package.json` | passes (not an install hook) |
 
   For each folder the statement applies when the repository tracks its `package.json` or `pnpm-workspace.yaml`; with
   neither, it does not apply to that folder. Each folder's manifest and its `packages` entries are judged as the
-  root's in SUP-06 (an exact pnpm 12, no install hook), and they hold no script at all.
+  root's in SUP-06 (an exact pnpm 12, no install hook).
 
   Break that turns it red: `esbuild: true` with no reason in the consumer's settings.
 - Reason: with settings like the root's (no build allowed, unlisted builds failing) the consumer's install refuses
@@ -691,7 +553,6 @@ a finding, and one that does not load, exports no version or has uncommitted cha
 | SUP-02 | PRD-S5 |
 | SUP-03 | PRD-S5 |
 | SUP-04 | PRD-S5 |
-| SUP-05 | PRD-S5 |
 | SUP-06 | PRD-S5 |
 | SUP-07 | PRD-S5 |
 | SUP-08 | PRD-S5 |
@@ -712,8 +573,12 @@ a finding, and one that does not load, exports no version or has uncommitted cha
 
 | PRD id | Statements | Coverage |
 |---|---|---|
-| PRD-S5 | SUP-01, SUP-02, SUP-03, SUP-04, SUP-05, SUP-06, SUP-07, SUP-08, SUP-09, SUP-10 | in part: "development dependencies locked, installs frozen" is SUP-05; the repository settings (secret scanning with push protection, Dependabot alerts and security updates, read-only default token, the required checks) are read by the owner into the release record |
+| PRD-S5 | SUP-01, SUP-02, SUP-03, SUP-04, SUP-06, SUP-07, SUP-08, SUP-09, SUP-10 | in part: "development dependencies locked, installs frozen" is held by the review of each workflow change (pnpm freezes the lockfile in CI by default); the repository settings (secret scanning with push protection, Dependabot alerts and security updates, read-only default token, the required checks) are read by the owner into the release record |
 
 | PRD-S7 | REL-01, REL-02, REL-03, REL-04, REL-05, REL-06, REL-07, REL-08, REL-09, REL-10 | in part: the trusted-publisher set-up, the rehearsal, the owner's preview and approval and the release record are the owner's steps; what REL-01, REL-03, REL-04 and REL-07 name as held by review |
+
+SUP-05 (every install frozen, every tool pinned, read from `run:` text) is retired (#474): its reader of shell text
+failed closed with false passes and false failures of its own and caught no real mistake in 633 runs; the review of
+each workflow change holds it. Its id is not reused.
 
 PRD musts of the release path left to later parts: PRD-K3's version rules (REL-09 covers its release notes).

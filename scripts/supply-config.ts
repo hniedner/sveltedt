@@ -3,19 +3,19 @@
 // `allowBuilds` allows it or `dangerouslyAllowAllBuilds` is on; `strictDepBuilds` makes an unlisted script fail the
 // install. Those rules are pnpm 12's, so each project's manifest must name an exact pnpm 12 in `packageManager` and
 // hold no `devEngines.packageManager`, which pnpm and pnpm/action-setup take first (an older pnpm ignores the rules,
-// and pnpm 9 runs every script). The settings may hold only the keys this file reads or knows to be harmless; any
-// other key is a finding, so a setting pnpm adds later (or one such as `permissions`, `include`, `configDependencies`
-// or `pnpmfile`, which bring permissions, settings or hooks from elsewhere) is never an unread pass. A tracked
-// `.npmrc`, pnpmfile, other workspace file or `package.yaml`/`package.json5` manifest anywhere is a finding for the
-// same reason. The projects of a workspace (its folder and each `packages` entry, a folder holding a tracked
-// manifest) may not have install hooks of their own (`preinstall`, `postinstall`, `prepare`, ...), which pnpm runs on
-// every install whatever `allowBuilds` says. `pmOnFail`, `minimumReleaseAge`, `minimumReleaseAgeExclude` and
-// `overrides` are allowed and not judged here: none lets a script run. The files of `consumer/` and `windows/` are
-// SUP-10's, each folder's read when its manifest or settings are tracked. Every tracked manifest but the root's holds
-// no script at all, as SUP-05 reads the root's scripts only. Stated limits: the user's and the runner's
-// global pnpm settings are not read, nor settings by environment (SUP-05 reads those in the workflows), nor the `pnpm`
-// field of a manifest (pnpm 12 no longer reads it: its CHANGELOG, 12.x "Running scripts and commands"), nor a comment
-// that is a reason in form but not in content.
+// and pnpm 9 runs every script). The settings may hold only the keys this file reads or knows to be harmless; any other
+// key is a finding, so a setting pnpm adds later (or one such as `permissions`, `include`, `configDependencies` or
+// `pnpmfile`, which bring permissions, settings or hooks from elsewhere) is never an unread pass. A tracked `.npmrc`,
+// pnpmfile, other workspace file or `package.yaml`/`package.json5` manifest anywhere is a finding for the same reason.
+// The projects of a workspace (its folder and each `packages` entry, a folder holding a tracked manifest) may not have
+// install hooks of their own (`preinstall`, `postinstall`, `prepare`, ...), which pnpm runs on every install whatever
+// `allowBuilds` says, and a project manifest the scan cannot read (pnpm reads more than JSON.parse does, such as a
+// byte-order mark first) is a finding. `pmOnFail`, `minimumReleaseAge`, `minimumReleaseAgeExclude` and `overrides` are
+// allowed and not judged here: none lets a script run. The files of `consumer/` and `windows/` are SUP-10's, each
+// folder's read when its manifest or settings are tracked. Stated limits: the user's and the runner's global pnpm
+// settings are not read, nor settings by environment, nor the scripts a project runs by name, nor the `pnpm` field of a
+// manifest (pnpm 12 no longer reads it: its CHANGELOG, 12.x "Running scripts and commands"), nor a comment that is a
+// reason in form but not in content.
 import { isMap, isScalar, isSeq } from "yaml";
 import type { Pair, YAMLMap } from "yaml";
 
@@ -207,43 +207,11 @@ export function projectProblems(
     }
   for (const f of projects)
     found.push(
-      ...(f === root && !dir
-        ? hookProblems(m)
-        : files.has(f)
-          ? [] // strayScripts reads every tracked manifest but the root's
-          : ["the manifest is missing"]
+      ...(files.has(f)
+        ? hookProblems(record(files.get(f)))
+        : ["the manifest is missing"]
       ).map((msg): [string, string] => [f, msg]),
     );
-  return found;
-}
-
-/** SUP-06 and SUP-10: every tracked manifest but the root's holds no script at all, as [id, file, message]. SUP-05
- * reads the root's scripts only, and a `cd` or a `working-directory` into another manifest's folder would run its
- * scripts unread; SUP-10 when the manifest is in a project of its own, SUP-06 otherwise. */
-export function strayScripts(
-  files: Map<string, string>,
-): [string, string, string][] {
-  const found: [string, string, string][] = [];
-  for (const [f, text] of files) {
-    if (f === "package.json" || !MANIFEST.test(f)) continue;
-    // pnpm reads more than JSON.parse does (a byte-order mark first), so a manifest the scan cannot read fails closed
-    const m = record(text);
-    const scripts = m?.scripts;
-    if (
-      m &&
-      (scripts === undefined ||
-        (isRecord(scripts) && !Object.keys(scripts).length))
-    )
-      continue;
-    const own = PROJECTS.some(([, dir]) => dir && f.startsWith(dir));
-    found.push([
-      own ? "SUP-10" : "SUP-06",
-      f,
-      m
-        ? "scripts, which a pnpm <script> in this folder would run unread"
-        : "the manifest cannot be read, and pnpm may run scripts in it",
-    ]);
-  }
   return found;
 }
 
@@ -397,27 +365,11 @@ export const SUP06: [string, boolean, Record<string, string>][] = [
   ],
   ["a tracked package.yaml", true, { "tools/package.yaml": "name: x\n" }],
   [
-    "a script gate in site/package.json, a package of the workspace",
+    "a workspace package's manifest starting with a byte-order mark, which pnpm reads and the scan cannot",
     true,
     {
-      "site/package.json": JSON.stringify({ scripts: { gate: "pnpm add x" } }),
-    },
-  ],
-  [
-    "a script gate in a tracked tools/package.json, which cd tools && pnpm gate would run",
-    true,
-    {
-      "tools/package.json": JSON.stringify({
-        scripts: { gate: "pnpm add left-pad" },
-      }),
-    },
-  ],
-  [
-    "the same tools/package.json starting with a byte-order mark",
-    true,
-    {
-      "tools/package.json":
-        "\uFEFF" + JSON.stringify({ scripts: { gate: "pnpm add left-pad" } }),
+      ...plain("allowBuilds: {}\nstrictDepBuilds: true\npackages: [app]\n"),
+      "app/package.json": "\uFEFF" + JSON.stringify({ name: "app" }),
     },
   ],
 ];
@@ -502,8 +454,8 @@ export const SUP10: [string, boolean, Record<string, string>][] = [
     },
   ],
   [
-    "a script build in windows/package.json",
-    true,
+    "a script build in windows/package.json (not an install hook)",
+    false,
     {
       ...windows(CLEAN),
       "windows/package.json": JSON.stringify({
