@@ -678,10 +678,12 @@ its status line through hydration, and hydration MUST NOT move or resize its reg
 - Traces: PRD-B22.
 
 **CON-18** The consumer's list page, built for production, MUST sort its rows by a press of the Order column's sort
-button and page them with a `Pagination` labelled "Orders pages".
+button and page them with a `Pagination` labelled "Orders pages" and a `PageSize` in the table's `actions` snippet.
 - Example (consumer browser): the list page passes its fixed list to the table sorted by the order it is given and
   sliced to the pager's page, as the site's list page does (LIST-03, LIST-04 of `spec/site.md`), with the page sizes 10
-  and 25 and 25 first. The test opens `/` in each engine and takes these steps in order:
+  and 25 and 25 first, offered by `PageSize` above the table (PRD-B9), not by the pager, which holds no select: the
+  select's label ends above the table's region and starts at its start, within 1 px. The test opens `/` in each
+  engine and takes these steps in order:
 
   | Step | The table's body rows (first cells) | The pager |
   |---|---|---|

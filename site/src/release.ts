@@ -37,12 +37,17 @@ export const release: Release = {
     {
       name: "A finished default look",
       sentence:
-        "With the stylesheet alone and no token set, the table fills its region, its header stands over a stronger rule than the light row dividers and a like rule closes the last row, the search field and the table's buttons share one line above it, and the pager holds the information at the start of its line and its page buttons at the end, only the current page bordered.",
+        "With the stylesheet alone and no token set, the table fills its region, its header stands over a stronger rule than the light row dividers and a like rule closes the last row, the search field and the table's buttons share one line above it, at its end, and the pager holds the information at the start of its line and its page buttons at the end, only the current page bordered; on the local page the rows-per-page select, a part of its own, starts the line above the table.",
       views: [
         {
           label: "The list page with no token set",
           href: "/?tokens=none",
           shows: "Order 07",
+        },
+        {
+          label: "The local page, its rows-per-page select above the table",
+          href: "/local.html",
+          shows: "Item 22",
         },
       ],
     },
