@@ -111,6 +111,16 @@ describe("LOCAL-20", () => {
   it.each(table)("text filter %j keeps %s", (filter, expected) => {
     expect(found(values, text(filter))).toEqual(answer(expected, 8));
   });
+  // Beyond the spec's table: quotes that enclose nothing are no phrase, and the words after the last closing quote are
+  // split as the words before it
+  const more: [string, string][] = [
+    ['""red', "a b"],
+    ["“”red", "none"],
+    ['!"red apple" pear', "b"],
+  ];
+  it.each(more)("text filter %j keeps %s", (filter, expected) => {
+    expect(found(values, text(filter))).toEqual(answer(expected, 8));
+  });
   it("removes the combining marks of text already decomposed", () => {
     const decomposed = ["Cafe\u0301 au lait", "Cafe"];
     expect(found(decomposed, text('"cafe au"'))).toEqual(["a"]);

@@ -372,4 +372,13 @@ describe("LOCAL-32", () => {
     expect(page.total).toBe(2);
     expect(take()).toEqual({ Sv: 0, Sw: 0, Fv: 3, Fw: 3 });
   });
+  it("reads the search text again when a text filter changes only its text, from 'x' to 'y'", () => {
+    const { query, take } = counted();
+    expect(ids(query(q({ filters: text("w", "x") })).rows)).toEqual(["a", "c"]);
+    take();
+    const page = query(q({ filters: text("w", "y") }));
+    expect(ids(page.rows)).toEqual(["b"]);
+    expect(page.total).toBe(1);
+    expect(take()).toEqual({ Sv: 0, Sw: 0, Fv: 0, Fw: 3 });
+  });
 });

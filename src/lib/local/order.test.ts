@@ -193,13 +193,6 @@ describe("LOCAL-14", () => {
   const a = [1, 2, 1, 2, 1, 2];
   const b = ["x", "y", "y", "x", "x", "x"];
   const rows: Row[] = a.map((value, i) => ({ id: `r${i}`, a: value, b: b[i] }));
-  const query = createLocalQuery<Row>(
-    bad<LocalQueryOptions<Row>>({
-      rows,
-      columns: { a: {}, b: {} },
-      locale: "en",
-    }),
-  );
   const table: [string, [string, Direction][], string][] = [
     ["a asc", [["a", "asc"]], "r0 r2 r4 r1 r3 r5"],
     ["a desc", [["a", "desc"]], "r5 r3 r1 r4 r2 r0"],
@@ -236,7 +229,10 @@ describe("LOCAL-14", () => {
       "r1 r5 r3 r2 r4 r0",
     ],
   ];
+  // A query function per row: one shared by the rows ranks a in the first row and reuses the ranks after it
+  // (LOCAL-29), so a later row would not test how a's ties are found
   it.each(table)("sorts %s", (_row, sort, expected) => {
+    const query = build(rows, {}, "en", { a: {}, b: {} });
     const q = bad<DataTableQuery>({
       sort: sort.map(([id, direction]) => ({ id, direction })),
       limit: 100,
@@ -269,6 +265,16 @@ describe("LOCAL-15", () => {
     expect(order(values, "asc", entry)).toEqual(
       ofIds("d e g j k l m o h i a b f c n"),
     );
+  });
+  // A point without digits before it, and an exponent with a sign or of several digits
+  it.each([
+    [".55", 0.55],
+    ["1e+3", 1000],
+    ["1E10", 1e10],
+  ])("reads %s as %s", (text, value) => {
+    // Between the numbers just below and above its value: anything else, empty included, moves it
+    const values = [value * (1 - 1e-9), text, value * (1 + 1e-9)];
+    expect(order(values, "asc", entry)).toEqual(ofIds("a b c"));
   });
   it.each([
     ["true", true, "boolean"],
@@ -314,6 +320,7 @@ describe("LOCAL-16", () => {
     ["2024-01-05T10:00:00.0009Z", "2024-01-05T10:00:00.000Z"],
     ["2024-02-29", "2024-02-29T00:00:00.000Z"],
     ["2024-01-01T24:00:00Z", "2024-01-02T00:00:00.000Z"],
+    ["2024-01-01T24:00Z", "2024-01-02T00:00:00.000Z"],
     ["2024-01-01 24:00:00.0000Z", "2024-01-02T00:00:00.000Z"],
     ["2024-01-01T24:00:00+02:00", "2024-01-01T22:00:00.000Z"],
   ];
@@ -321,6 +328,15 @@ describe("LOCAL-16", () => {
   it.each(readsAs)("reads %s as %s", (text, iso) => {
     const time = Date.parse(iso);
     const values = [new Date(time - 1), text, new Date(time + 1)];
+    expect(order(values, "asc", entry)).toEqual(ofIds("a b c"));
+  });
+  it("reads a date and time without an offset as the host's local time", () => {
+    const time = new Date(2024, 0, 5, 10, 0, 0).getTime();
+    const values = [
+      new Date(time - 1),
+      "2024-01-05T10:00:00",
+      new Date(time + 1),
+    ];
     expect(order(values, "asc", entry)).toEqual(ofIds("a b c"));
   });
   it.each([
