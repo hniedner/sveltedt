@@ -4578,7 +4578,8 @@ MUST work.
   | press Name's grip, move over Date's header cell; the application hides Code (`columnState` `{ hidden: ['code'] }`); the mouse is moved over Date again, then released there | Name keeps its dragged mark (COL-39) after the move; once, `{ hidden: ['code'], order: ['code', 'date', 'name'] }` (another column going ends no drag) |
 
   A new `order` during the drag that moves the dragged column's header cell in the document ends the drag as a
-  cancelled pointer does, and one that leaves the cell where it is keeps it (MEASURED 2026-12-05 in all three engines).
+  cancelled pointer does, and one that leaves the cell where it is keeps it (MEASURED 2026-12-05 in all three engines
+  with the mouse; for a touch, INFERRED as in COL-31).
   The grip shares the separator's pointer drag: COL-31's reorder rows test that a moved cell loses its capture, and
   a component-layer row that a lost capture ends the grip's drag with no emit.
 - Reason: a cancelled pointer is no drop (PRD-B11 (b)); a column the application removes mid-drag takes its grip and
@@ -4764,10 +4765,11 @@ drag or a cancelled pointer MUST emit nothing. One separator holds a drag at a t
   pointer. A key that resizes (COL-22) does nothing during a drag, so one gesture emits once. A new `order` during the
   drag that moves the dragged column's header cell in the document makes the browser drop the separator's capture and
   tell the separator, which ends the drag as a cancelled pointer does (Chromium at once, Firefox and WebKit at the
-  next pointer event, at the latest the release); one that leaves the cell where it is keeps the drag (both MEASURED
-  2026-12-05 in all three engines). Either way no drag is left held after the release. The touch
-  rows follow COL-19: the Chromium route is MEASURED (2026-12-05), and a trusted touch drag is not tested in Firefox
-  and WebKit (COL-19's stated limit).
+  next pointer event, at the latest the release); one that leaves the cell where it is keeps the drag. Either way no
+  drag is left held after the release. Both are MEASURED 2026-12-05 in all three engines with the mouse; for a touch
+  in Firefox and WebKit, the release ending the drag is INFERRED from the same pointer-event path. The touch rows
+  follow COL-19: the Chromium route is MEASURED (2026-12-05), and a trusted touch drag is not tested in Firefox and
+  WebKit (COL-19's stated limit).
 - Reason: per-pixel emits flood the application, a click that focuses the separator for the keys is no resize, and
   Escape is the way out (WCAG 2.5.2; PRD-B12, PRD-B19). One resize at a time is what TanStack Table (one resizing
   column), AG Grid and MUI X do, and a second touch on another separator is more often a palm than a second resize. The

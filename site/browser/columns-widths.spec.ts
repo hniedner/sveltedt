@@ -537,9 +537,9 @@ test.describe("COL-31, a drag of a separator emits once, on the release, with th
     ]);
   });
 
-  // Name's drag 60 px towards the end; the application sets `order`, the header cells are drawn in it (`last` is the
-  // last one's label), and the mouse is released with no move after it
-  async function reorderDuring(page: Page, order: string[], last: string) {
+  // Name's drag 60 px towards the end; the application sets `order`, the header cells are drawn in it (`labels`, read
+  // from each cell's aria-label), and the mouse is released with no move after it
+  async function reorderDuring(page: Page, order: string[], labels: string[]) {
     await start(page, WIDTHS, STILL);
     const name = separator(page, "Name");
     const from = await centreOf(name);
@@ -550,9 +550,15 @@ test.describe("COL-31, a drag of a separator emits once, on the release, with th
       "could not check: the drag did not start",
     ).toHaveAttribute("aria-valuenow", "260");
     await set(page, { columnState: { hidden: [], order, widths: WIDTHS } });
-    await expect(page.getByRole("columnheader").last()).toHaveAccessibleName(
-      new RegExp(`^${last}`),
-    );
+    await expect
+      .poll(() =>
+        page
+          .locator("th")
+          .evaluateAll((cells) =>
+            cells.map((cell) => cell.getAttribute("aria-label")),
+          ),
+      )
+      .toEqual(labels);
     await drag.release();
     return name;
   }
@@ -562,7 +568,7 @@ test.describe("COL-31, a drag of a separator emits once, on the release, with th
     page,
   }) => {
     const order = ["name", "date", "code"];
-    await reorderDuring(page, order, "Code");
+    await reorderDuring(page, order, ["Name", "Date", "Code"]);
     expect(await settled(page)).toEqual([
       { hidden: [], order, widths: { ...WIDTHS, name: 260 } },
     ]);
@@ -575,7 +581,7 @@ test.describe("COL-31, a drag of a separator emits once, on the release, with th
     page,
   }) => {
     const order = ["code", "date", "name"];
-    const name = await reorderDuring(page, order, "Name");
+    const name = await reorderDuring(page, order, ["Code", "Date", "Name"]);
     expect(await settled(page), "the first release").toEqual([]);
     await expect(name).toHaveAttribute("aria-valuenow", "200");
     const code = separator(page, "Code");
