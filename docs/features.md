@@ -71,7 +71,9 @@ is in [What SvelteDT does not do yet](not-yet.md). SvelteDT holds:
 - the pager core, a separate `Pagination` component: a labelled `nav` with step buttons and at most seven page
   places (gaps hidden from assistive technology), `aria-current` on the current page, steps that cannot move
   marked `aria-disabled`, a press emitting the page's offset through `onpage`, an optional page-size select
-  emitting through `onsize`, and for invalid input one fixed alert ("Page navigation cannot be shown.", the
+  emitting through `onsize` (also a component of its own, `PageSize`, for the start of the line above the table, with
+  the same words and `onsize` and its own alert text, "Rows per page cannot be shown."), and for invalid input one
+  fixed alert ("Page navigation cannot be shown.", the
   `messages` key `invalidInput`) with the cause written once to the console as a code, its English text in
   development builds only. The test site's list page pages its rows with it. Proved in Chromium, Firefox and
   WebKit on the test site's pager page (`/pager.html`): the places of 2^53 - 1 pages show within one second; focus

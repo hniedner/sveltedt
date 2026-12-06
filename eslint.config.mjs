@@ -408,7 +408,7 @@ export default [
     rules: {
       "no-restricted-imports": internal(
         "(^|/)(parts(/|$)|view\\.svelte)",
-        "a part or view.svelte.ts in a library test, the connection helper, the local data source or a package entry (record 004): a test mounts DataTable or Pagination; a helper imports no part (pass what it needs in as a parameter); an entry exports DataTable, Pagination and their types (or createConnection and its types in the helper's own index, createLocalSource and its types in the local source's), and never imports a part or view.svelte.ts",
+        "a part or view.svelte.ts in a library test, the connection helper, the local data source or a package entry (record 004): a test mounts DataTable, Pagination or PageSize; a helper imports no part (pass what it needs in as a parameter); an entry exports DataTable, Pagination, PageSize and their types (or createConnection and its types in the helper's own index, createLocalSource and its types in the local source's), and never imports a part or view.svelte.ts",
       ),
     },
   },
