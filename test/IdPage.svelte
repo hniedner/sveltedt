@@ -1,8 +1,9 @@
 <script lang="ts">
   // The fixture of ID-01 to ID-03: the four instances of the ID section of spec/table.md side by side, two tables with
   // the same sortable columns sorted [code asc, name desc] and two pagers with sizes, each in its own wrapper marked
-  // data-instance. Each table also shows the search field with its Enter hint and a column filter, so the ids of the
-  // search field and of the filter dialog are checked as well as the sort descriptions. The applied search holds a
+  // data-instance. Each table also shows the search field with its Enter hint, a column filter and the column chooser,
+  // so the ids of the search field, the filter dialog and the chooser's dialog are checked as well as the sort
+  // descriptions. The applied search holds a
   // control character and is longer than maxLength, so both of the field's alerts and their references render from
   // the first byte, on the server too.
   import DataTable from "../src/lib/DataTable.svelte";
@@ -58,6 +59,7 @@
       onfilter={ignore}
       onclearfilter={ignore}
       onclearfilters={ignore}
+      oncolumnstate={ignore}
     />
   </div>
 {/each}

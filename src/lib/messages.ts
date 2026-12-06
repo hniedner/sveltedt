@@ -39,6 +39,8 @@ export const defaultMessages: DataTableMessages = {
   columnMoved: ({ label, position, count }) =>
     `${label} moved to position ${number.format(position)} of ${number.format(count)}`,
   columnWidth: (label) => `${label} width`,
+  narrower: "Narrower",
+  wider: "Wider",
   searchLabel: "Search",
   pressEnter: "Press Enter to apply.",
   textHiddenCharacter:

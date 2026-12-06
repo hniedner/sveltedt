@@ -554,3 +554,158 @@ describe("COL-12, a fault that comes and goes after a move announcement", () => 
     expect(seen.added()).toBe(1);
   });
 });
+
+// The chooser's width buttons (COL-21's chooser row, COL-32, COL-34, COL-35, COL-36): real-browser statements
+// (site/browser/columns-widths.spec.ts); these rows pin the buttons' handler in the simulated DOM. Name 200, Code 120,
+// Date 120, with another key and an invalid entry that every emitted state passes on as given (as COL-22's rows). The
+// focus a press keeps is a browser row: the simulated DOM gives no focus inside a popover it has not shown
+const sized = (name: number, rest: object = {}): DataTableColumnState =>
+  ({
+    hidden: [],
+    x: 1,
+    ...rest,
+    widths: { name, code: 120, date: "wide" } as unknown,
+  }) as DataTableColumnState;
+// `hidden`: the simulated DOM never shows the popover, so its content has no accessible tree
+const widthButtons = (table: Table) =>
+  within(dialogOf(table))
+    .queryAllByRole("button", { hidden: true })
+    .filter((element) => /^(Narrower|Wider) /.test(element.textContent ?? ""));
+const sizeButton = (table: Table, name: string) =>
+  within(dialogOf(table)).getByRole("button", { name, hidden: true });
+
+describe("COL-21, the chooser holds no Narrower or Wider while the columns are not resizable", () => {
+  it.each<[string, DataTableColumnState]>([
+    ["widths not given", { hidden: [] }],
+    ["widths null", { hidden: [], widths: null }],
+  ])("%s: none; resizable: one of each per entry", async (_, state) => {
+    const table = mount({ columnState: state });
+    await beforeToggle(table, "open");
+    expect(
+      within(dialogOf(table)).getAllByRole("checkbox", { hidden: true }),
+      "could not check: the chooser is not open",
+    ).toHaveLength(3);
+    expect(widthButtons(table)).toEqual([]);
+    await table.rerender({ columnState: sized(200) });
+    expect(widthButtons(table).map((element) => element.textContent)).toEqual(
+      ["Name", "Code", "Date"].flatMap((label) => [
+        `Narrower ${label}`,
+        `Wider ${label}`,
+      ]),
+    );
+  });
+});
+
+describe("COL-32, a press on Narrower or Wider in the simulated DOM", () => {
+  it.each<[string, number, string, number]>([
+    ["200, Wider Name", 200, "Wider Name", 210],
+    ["200, Narrower Name", 200, "Narrower Name", 190],
+    ["55, Narrower Name", 55, "Narrower Name", 50],
+    ["995, Wider Name", 995, "Wider Name", 1000],
+  ])("%s: emits once, with the next width", async (_, from, name, next) => {
+    const table = mount({ columnState: sized(from) });
+    await beforeToggle(table, "open");
+    const target = sizeButton(table, name);
+    expect(target.hasAttribute("aria-disabled")).toBe(false);
+    target.click();
+    await tick();
+    expect(table.oncolumnstate.mock.calls).toEqual([
+      [{ ...sized(from), widths: { name: next, code: 120, date: "wide" } }],
+    ]);
+  });
+
+  it.each<[string, number, string, string]>([
+    ["50, Narrower Name", 50, "Narrower Name", "Wider Name"],
+    ["1000, Wider Name", 1000, "Wider Name", "Narrower Name"],
+  ])("%s: aria-disabled, no call", async (_, from, name, other) => {
+    const table = mount({ columnState: sized(from) });
+    await beforeToggle(table, "open");
+    const target = sizeButton(table, name);
+    expect(target.getAttribute("aria-disabled")).toBe("true");
+    expect((target as HTMLButtonElement).disabled).toBe(false);
+    target.click();
+    await tick();
+    expect(table.oncolumnstate).not.toHaveBeenCalled();
+    // The control: the other button of the entry is not at its bound
+    expect(sizeButton(table, other).hasAttribute("aria-disabled")).toBe(false);
+  });
+});
+
+describe("COL-32, a press from a column's default width in the simulated DOM", () => {
+  // Date's entry is not a number and Code has none: each is drawn at 150 (COL-21), and a press steps from there
+  it.each<[string, string, Record<string, unknown>]>([
+    ["an invalid entry, Wider Date", "Wider Date", { date: 160 }],
+    ["no entry, Wider Code", "Wider Code", { code: 160 }],
+  ])("%s: 160", async (_, name, change) => {
+    const given = {
+      hidden: [],
+      widths: { name: 200, date: "wide" },
+    } as unknown as DataTableColumnState;
+    const table = mount({ columnState: given });
+    await beforeToggle(table, "open");
+    sizeButton(table, name).click();
+    await tick();
+    expect(table.oncolumnstate.mock.calls).toEqual([
+      [{ hidden: [], widths: { name: 200, date: "wide", ...change } }],
+    ]);
+  });
+});
+
+describe("COL-34, a hidden column's width in the simulated DOM", () => {
+  it("is passed on by a press on Wider Name, and its entry holds the buttons", async () => {
+    const state = {
+      hidden: ["code"],
+      widths: { name: 200, code: 300 },
+    };
+    const table = mount({ columnState: state });
+    await beforeToggle(table, "open");
+    sizeButton(table, "Wider Name").click();
+    await tick();
+    expect(table.oncolumnstate.mock.calls).toEqual([
+      [{ hidden: ["code"], widths: { name: 210, code: 300 } }],
+    ]);
+    sizeButton(table, "Wider Code").click();
+    await tick();
+    expect(table.oncolumnstate.mock.calls[1]).toEqual([
+      { hidden: ["code"], widths: { name: 200, code: 310 } },
+    ]);
+  });
+});
+
+describe("COL-35, a press on Wider changes nothing until columnState does, in the simulated DOM", () => {
+  it("leaves the separator's value and the buttons as columnState gives them", async () => {
+    const table = mount({ columnState: sized(995) });
+    await beforeToggle(table, "open");
+    const separator = within(table.container).getByRole("separator", {
+      name: "Name width",
+    });
+    sizeButton(table, "Wider Name").click();
+    await tick();
+    expect(
+      table.oncolumnstate,
+      "could not check: the press emitted nothing",
+    ).toHaveBeenCalledOnce();
+    expect(separator.getAttribute("aria-valuenow")).toBe("995");
+    expect(sizeButton(table, "Wider Name").hasAttribute("aria-disabled")).toBe(
+      false,
+    );
+  });
+});
+
+describe("COL-36, the width buttons' words in the simulated DOM", () => {
+  it("come from narrower and wider, the label after them", async () => {
+    const table = mount({
+      columnState: sized(200),
+      messages: { narrower: "Schmaler", wider: "Breiter" },
+    });
+    await beforeToggle(table, "open");
+    expect(sizeButton(table, "Schmaler Name")).toBeTruthy();
+    expect(sizeButton(table, "Breiter Name")).toBeTruthy();
+    expect(
+      within(dialogOf(table)).queryAllByRole("button", {
+        name: /^(Narrower|Wider) /,
+        hidden: true,
+      }),
+    ).toEqual([]);
+  });
+});
