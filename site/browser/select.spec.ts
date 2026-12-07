@@ -253,11 +253,15 @@ const boxHead = (page: Page) =>
 const detailsHead = (page: Page) =>
   page.getByRole("columnheader", { name: "Details", exact: true });
 // The controls (`selector`, in the header and every body row) whose border box, with 2 px around it for a focus
-// outline, does not lie inside their cell's border box: their accessible names, none expected
+// outline, does not lie inside their cell's border box: how many it measured and the names of those, none expected, so
+// a selector that matches nothing cannot pass. The stylesheet sets no
+// focus outline of its own, so the 2 px stand for each engine's default ring; the details button keeps 3 px on each
+// side in its 40 px cell, and an application's thicker outline is its own to fit
 const spilled = (page: Page, selector: string) =>
   page.getByRole("table").evaluate((table, sel) => {
     const out: string[] = [];
-    for (const control of table.querySelectorAll(sel)) {
+    const controls = table.querySelectorAll(sel);
+    for (const control of controls) {
       const c = control.getBoundingClientRect();
       const cell = control.closest("th, td")!.getBoundingClientRect();
       if (
@@ -268,7 +272,7 @@ const spilled = (page: Page, selector: string) =>
       )
         out.push(control.getAttribute("aria-label") ?? control.tagName);
     }
-    return out;
+    return { measured: controls.length, spilled: out };
   }, selector);
 
 // @spec("SEL-12")
@@ -291,8 +295,10 @@ test.describe("SEL-12, while resizable the box column is 40 px wide with no sepa
   }) => {
     await resizable(page, "?nodetail");
     await expectWidth(boxHead(page), 40);
-    await expect(page.getByRole("checkbox")).toHaveCount(3);
-    expect(await spilled(page, 'input[type="checkbox"]')).toEqual([]);
+    expect(await spilled(page, 'input[type="checkbox"]')).toEqual({
+      measured: 3,
+      spilled: [],
+    });
   });
 });
 
@@ -322,17 +328,25 @@ test.describe("CHILD-12, while resizable the details column is 40 px wide with n
     await resizable(page);
     await expectWidth(detailsHead(page), 40);
     await expect(detailsHead(page).getByRole("separator")).toHaveCount(0);
+    await expectWidth(boxHead(page), 40);
     await expectWidth(page.getByRole("table"), 520);
   });
 
-  test("every details button, a focus outline of 2 px included, lies inside its cell, at least 24 by 24 px", async ({
+  test("every details button and every box, a focus outline of 2 px included, lies inside its cell; each button at least 24 by 24 px", async ({
     page,
   }) => {
     await resizable(page);
     await expectWidth(detailsHead(page), 40);
     const buttons = page.getByRole("button", { name: /^Details for / });
     await expect(buttons).toHaveCount(2);
-    expect(await spilled(page, "button[aria-expanded]")).toEqual([]);
+    expect(await spilled(page, "button[aria-expanded]")).toEqual({
+      measured: 2,
+      spilled: [],
+    });
+    expect(await spilled(page, 'input[type="checkbox"]')).toEqual({
+      measured: 3,
+      spilled: [],
+    });
     for (const button of await buttons.all()) {
       const box = await button.boundingBox();
       expect(box?.width).toBeGreaterThanOrEqual(24);
