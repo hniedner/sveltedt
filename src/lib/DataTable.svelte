@@ -236,16 +236,16 @@ The data table. Its props are {@link DataTableProps}.
   // The given columns in the display order (COL-09), and those shown (COL-01). Ordered only while the input is valid,
   // since an invalid `columns` or `order` cannot be ordered; with a fault the toolbar, where Reset table stays
   // (FILT-30), takes them as given
-  // The chooser, the grips and the announcement read the order only while there is no fault, so its fault branch is
-  // not reached; it stays so that no later read can order an invalid `columns`
+  // The move announcement reads the order under a fault too and relies on this guard alone: an invalid `columns` is
+  // never ordered, and an empty order places no column, so a pending move is not announced. A placeholder entry in
+  // place of the empty fallback names no column either
   const orderIds = $derived(
-    // Stryker disable next-line ConditionalExpression: equivalent, see above
     fault === null
       ? columnOrder(
           columns.map(({ id }) => id),
           columnState?.order,
         )
-      : // Stryker disable next-line ArrayDeclaration: unreachable, see above
+      : // Stryker disable next-line ArrayDeclaration: equivalent, see above
         [],
   );
   const orderedColumns = $derived(
@@ -436,9 +436,8 @@ The data table. Its props are {@link DataTableProps}.
     untrack(() => {
       const awaited = awaitedMove;
       awaitedMove = null;
-      // With a fault the order is empty (orderIds), so the position check below returns as well
-      // Stryker disable next-line ConditionalExpression: equivalent, see above
-      if (awaited === null || fault !== null) return;
+      // With a fault the order is empty (orderIds), so the position check returns
+      if (awaited === null) return;
       if (orderIds.indexOf(awaited.id) + 1 !== awaited.position) return;
       moved = {
         text: words.columnMoved({
