@@ -246,9 +246,10 @@ The data table. Its props are {@link DataTableProps}.
   const shownColumns = $derived(
     orderedColumns.filter((column) => !hidden.includes(column.id)),
   );
-  // The number of the box and details columns given, and of the cells in a row, theirs included (SEL-13, CHILD-17),
-  // which the cells that span a row span (the stopped and empty rows, a detail row)
+  // The number of the box and details columns given
   const controls = $derived((selection ? 1 : 0) + (detail ? 1 : 0));
+  // The number of cells in a row, the box and details columns' included (SEL-13, CHILD-17), which the cells that span
+  // a row span (the stopped and empty rows, a detail row)
   const span = $derived(shownColumns.length + controls);
   // The keys of the open rows' ids (CHILD-02); read only while the input is valid
   const open = $derived(new Set((expanded ?? []).map(rowKey)));

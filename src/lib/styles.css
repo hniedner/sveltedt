@@ -501,7 +501,7 @@
 
 /* While the columns are resizable, the box column and the details column are 40 px wide (SEL-12, CHILD-12): their
    cells drop the inline padding and centre their control, so the details button, 34 px wide at the default font,
-   keeps room on each side for its focus indicator; the box column's cells look the same. After the cells' paddings
+   keeps room on each side for its focus indicator; the box column's cells get the same rule. After the cells' paddings
    and alignments, which it ties with */
 /* @spec("CHILD-12") */
 :where(.sdt-fixed) .sdt-control {
