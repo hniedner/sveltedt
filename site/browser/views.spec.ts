@@ -102,7 +102,7 @@ test.describe("VIEW-04, no policy violation on the views' URLs", () => {
       else
         await expect(
           page.getByRole("table").locator("tbody").getByRole("row"),
-        ).toHaveCount(20);
+        ).toHaveCount(25);
       const list = await listOf(page);
       expect(list, `violations: ${JSON.stringify(list)}`).toEqual([]);
     });

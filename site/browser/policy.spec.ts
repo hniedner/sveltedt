@@ -45,7 +45,7 @@ test.describe("POL-04", () => {
       if (file === "index.html")
         await expect(
           page.getByRole("table").locator("tbody").getByRole("row"),
-        ).toHaveCount(20);
+        ).toHaveCount(25);
       // The new page lists the release's features and holds no table (section 10)
       else if (file === "new.html")
         await expect(

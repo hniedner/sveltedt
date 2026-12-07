@@ -2,7 +2,7 @@
 
 - **Name:** the test site in `site/`, a private package that shows SvelteDT on pages a real browser can open. It is
   served by a TypeScript server on Node that uses only `node:http` (PRD section 5.3).
-- **Status:** parts 1 to 10 of the site spec. Later parts add their statements to this file; the trace at the end says
+- **Status:** parts 1 to 11 of the site spec. Later parts add their statements to this file; the trace at the end says
   which requirements the statements so far cover.
 - **Scope:** part 1: serving the built site to `GET` requests, the site's imports of SvelteDT, and the list page that
   shows the table with a fixed list of rows. Part 2: the strict policy on the site (the header, SRV-02; the listener,
@@ -13,8 +13,9 @@
   loads through it (section 8). Part 7: the panels page (section 9), the example of a button that opens a panel in the
   table's `panels` snippet. Part 8: the release preview and its "New in this release" page (section 10). Part 9: the
   local data source's query function behind the route (section 7) and the local page (section 11). Part 10: the
-  example page (section 12), the table the README shows. Other request methods (beyond the header SRV-02 puts on every
-  response), the rest of the JSON endpoint, the dataset and the other views of PRD-W7 come with later parts.
+  example page (section 12), the table the README shows. Part 11: the list page's long list and its page of 1000 rows
+  (LIST-05). Other request methods (beyond the header SRV-02 puts on every response), the rest of the JSON endpoint,
+  the dataset and the other views of PRD-W7 come with later parts.
 
 ## Conventions
 
@@ -251,43 +252,47 @@ output when it listens, and MUST write nothing there when it refuses.
 
 ## 3. The list page (LIST)
 
-**LIST-01** The list page MUST show one table, named by its caption, holding the rows of the site's fixed list.
+**LIST-01** The list page MUST show one table, named by its caption, holding the first page of the site's long list.
 - Example: the list page component mounted: exactly one table, whose accessible name is its caption "Orders", with
-  20 body rows, one per entry of the site's fixed list of 20.
-- Reason: it is the first look at the table on a site page.
+  25 body rows, the first 25 entries of the long list: the 20 of LIST-02's fixed list, then "Order 21" to "Order 25".
+  The long list is 1200 orders: the fixed list, then "Order 21" to "Order 1200" in ascending order.
+- Reason: it is the first look at the table on a site page; the long list is long enough for a page of 1000 rows
+  (LIST-05) and a second page after it.
 - Layer: component.
 - Traces: PRD-W5.
 
 **LIST-02** The list page MUST show the rows in the order of the site's fixed list.
 - Example: the fixed list holds "Order 07", "Order 03", "Order 15", "Order 01", "Order 20", "Order 11", "Order 05",
   "Order 18", "Order 09", "Order 13", "Order 02", "Order 17", "Order 06", "Order 14", "Order 10", "Order 19",
-  "Order 04", "Order 12", "Order 16", "Order 08", in that order, and the first cells of the body rows read the same,
-  in the same order. The order is neither ascending nor descending, so a table that sorts fails.
+  "Order 04", "Order 12", "Order 16", "Order 08", in that order, and the first cells of the first 20 body rows read
+  the same, in the same order. The order is neither ascending nor descending, so a table that sorts fails.
 - Reason: the table keeps the order it is given (the server's order); the page proves that where a consumer uses it.
 - Layer: component.
 - Traces: PRD-W5.
 
-**LIST-03** The list page's Order column MUST be sortable both ways, the page sorting its own fixed list.
+**LIST-03** The list page's Order column MUST be sortable both ways by the order's number, the page sorting its own
+long list.
 - Example: the list page component mounted; press "Order" three times: the first cells read "Order 01" to
-  "Order 20", then "Order 20" to "Order 01", then the fixed order of LIST-02.
+  "Order 25", then "Order 1200" down to "Order 1176", then the first 25 of the long list (LIST-01).
+  - Break that turns it red: a sort by text, which puts "Order 100" before "Order 11".
 - Reason: the page shows the sort at work where a consumer uses it; the site's server answers files (SRV-01) and the
   protocol route of section 7; the list page does not call that route, so the page's handler sorts, as an
-  application asks its server to.
+  application asks its server to. Order numbers of two to four digits read in numeric order, as a user expects.
 - Layer: component.
 - Traces: PRD-W5.
 
 **LIST-04** The list page MUST page its rows with the pager after the table, the page itself going back to the
 first page on a sort and, on a size change, to the page of the new size that holds the first row shown.
-- Examples (the test runs the rows in order on one mounted list page, which starts at offset 0, size 25, sizes 5, 10
-  and 25; the pager is the `nav` named "Orders pages", after the table):
+- Examples (the test runs the rows in order on one mounted list page, which starts at offset 0, size 25, sizes 5, 10,
+  25, 100 and 1000; the pager is the `nav` named "Orders pages", after the table):
 
   | Step | First cells of the body rows | Information line |
   |---|---|---|
-  | mounted | the 20 rows in the order of LIST-02 | "Showing 1 to 20 of 20 rows" |
-  | choose 5 in "rows per page" | "Order 07", "Order 03", "Order 15", "Order 01", "Order 20" | "Showing 1 to 5 of 20 rows" |
-  | press "Page 4" | "Order 19", "Order 04", "Order 12", "Order 16", "Order 08" | "Showing 16 to 20 of 20 rows" |
-  | choose 10 in "rows per page" | the 11th to 20th of LIST-02, "Order 02" to "Order 08" | "Showing 11 to 20 of 20 rows" |
-  | press "Order" | "Order 01" to "Order 10" | "Showing 1 to 10 of 20 rows" |
+  | mounted | the first 25 of the long list (LIST-01) | "Showing 1 to 25 of 1,200 rows" |
+  | choose 5 in "rows per page" | "Order 07", "Order 03", "Order 15", "Order 01", "Order 20" | "Showing 1 to 5 of 1,200 rows" |
+  | press "Page 4" | "Order 19", "Order 04", "Order 12", "Order 16", "Order 08" | "Showing 16 to 20 of 1,200 rows" |
+  | choose 10 in "rows per page" | the 11th to 20th of LIST-02, "Order 02" to "Order 08" | "Showing 11 to 20 of 1,200 rows" |
+  | press "Order" | "Order 01" to "Order 10" | "Showing 1 to 10 of 1,200 rows" |
 
   The size row tells the rules apart: a page that kept offset 15 would show the 16th to 20th rows, one that went
   back to offset 0 the 1st to 10th. The sort row starts at offset 10: a sort that kept the page would show "Order 11"
@@ -297,6 +302,16 @@ first page on a sort and, on a size change, to the page of the new size that hol
   DataTables does (3.1.5 source: a sort redraws without holding its position, `displayStart = 0`; a size change sets
   `start -= start % len`), and as CONN-27 states for the connection helper.
 - Layer: component.
+- Traces: PRD-W5.
+
+**LIST-05** The list page MUST show a page of 1000 rows whole, once its rows are added.
+- Example: open `/`, choose "1,000" in "rows per page": once the rows are added (they come in parts, ROWS-01 and
+  ROWS-02 of `spec/table.md`), the table holds 1000 body rows, whose first cells read the first 1000 of the long list
+  in its order (LIST-01), and the information line reads "Showing 1 to 1,000 of 1,200 rows".
+  - Break that turns it red: the page's long list cut to 999 orders.
+- Reason: PRD-W5 asks the plain page for sizes up to 1000, the largest page the table draws whole (PRD-P1, PRD-P6);
+  the page shows such a page where a consumer uses it.
+- Layer: real browser.
 - Traces: PRD-W5.
 
 ## 4. The strict policy on the site (POL)
@@ -373,7 +388,7 @@ time it has loaded and its table has rendered.
 
   | Page | The page shows |
   |---|---|
-  | `index.html` (`GET /`) | the table's 20 body rows (LIST-01) |
+  | `index.html` (`GET /`) | the table's 25 body rows (LIST-01) |
   | `new.html`, the new page of section 10 (it holds no table) | the heading "New in this release" |
   | any other `.html` file of the build except `canary.html`, at its path | at least one region of a table (A11Y-09) or the alert of RND-05 |
 
@@ -1163,6 +1178,7 @@ token set, with no data request.
 | LIST-02 | PRD-W5 |
 | LIST-03 | PRD-W5 |
 | LIST-04 | PRD-W5 |
+| LIST-05 | PRD-W5 |
 | POL-01 | PRD-W4, PRD-S1 |
 | POL-02 | PRD-W4, PRD-S1 |
 | POL-03 | PRD-W4 |
@@ -1214,7 +1230,7 @@ token set, with no data request.
 |---|---|---|
 | PRD-W1 | IMP-01 | in full |
 | PRD-W4 | SRV-02, POL-01, POL-02, POL-03, POL-04, VIEW-04, FULL-06, API-05, CPAGE-03, LPAGE-05 | in part: SRV-02 binds every response, the JSON endpoint's included, but its examples show page paths only; API-05 proves the header on the route's responses |
-| PRD-W5 | SRV-01, SRV-03, SRV-04, LIST-01, LIST-02, LIST-03, LIST-04 | in part: sort by more than one column, both filter kinds, clear and reset, sizes up to 1000 (PRD-P6) and the fixed 48 px app bar come with later parts |
+| PRD-W5 | SRV-01, SRV-03, SRV-04, LIST-01, LIST-02, LIST-03, LIST-04, LIST-05 | in part: sort by more than one column, both filter kinds, clear and reset and the fixed 48 px app bar come with later parts |
 | PRD-S1 | POL-01, POL-02, POL-04, VIEW-04, FULL-06, CPAGE-03, NEW-03, SWEEP-01, LPAGE-05 | in part: the client-rendered half, on every HTML page of the site's build; the server-rendered half comes with the consumer project (PRD-W8) |
 | PRD-S7 | NEW-01, NEW-02, NEW-03, PREV-01, PREV-02, SWEEP-01, LPAGE-06, LPAGE-07 | in part: the preview and its "New in this release" page; the workflow's statements are in `spec/release.md`, and the owner's acceptance is his step |
 | PRD-W6 | FULL-01, FULL-02, FULL-03, FULL-04, FULL-05, FULL-06 | in part: the table that `spec/table.md` sections 16 and 18 run on; the page's answers to intents other than the sort and its loading and failed states come with the part that brings the JSON endpoint and the dataset; the rest of PRD-W6 comes later |

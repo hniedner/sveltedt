@@ -68,9 +68,9 @@
   each `securitypolicyviolation` event of its page, one entry per event, to the array `window.__csp`, which it creates
   and a test reads. "The listener's list" is that array. Being the same bytes, it is proven able to see a violation by
   POL-02 of the site spec.
-- **The list page** is the consumer's page at `/`. It renders a `DataTable` with the caption "Orders" and the same
-  fixed list of 20 rows, in the same order until a sort, as the site's list page (LIST-01, LIST-02 of `spec/site.md`),
-  and sorts and pages them (CON-18).
+- **The list page** is the consumer's page at `/`. It renders a `DataTable` with the caption "Orders" and the site's
+  fixed list of 20 rows (LIST-02 of `spec/site.md`), in the same order until a sort, and sorts and pages them
+  (CON-18).
 - **Hydrated.** A page is hydrated when SvelteKit's route announcer, `#svelte-announcer`, which only the browser renders
   once the app has started, is in the document.
 - **The consumer project** is a pnpm workspace in `consumer/` with one lockfile: its root is the Tailwind 4 app, and its
