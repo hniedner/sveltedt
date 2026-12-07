@@ -1,62 +1,23 @@
-// LOCAL-42 (spec/local.md): LOCAL-11's table in each engine of playwright.config.ts. The source file of
-// createLocalQuery, its types removed, runs as a module script in a blank page (no policy, no site), so the only
-// thing that can differ from Node is the engine's own ICU data.
-import { readFileSync } from "node:fs";
+// LOCAL-42 (spec/local.md): LOCAL-11's table in each engine of playwright.config.ts, the only thing that can differ
+// from Node being the engine's own ICU data.
 import { expect, test, type Page } from "@playwright/test";
-import ts from "typescript";
 import {
   COLLATION_PAIRS,
   expectedOrders,
   show,
   type Pair,
 } from "../../test/collation-pairs.ts";
-
-// TypeScript's own transpiler, which only removes the types: the module keeps its code as written
-const SOURCE = ts.transpileModule(
-  readFileSync(
-    new URL("../../src/lib/local/query.ts", import.meta.url),
-    "utf8",
-  ),
-  {
-    compilerOptions: {
-      module: ts.ModuleKind.ESNext,
-      target: ts.ScriptTarget.ESNext,
-      verbatimModuleSyntax: true,
-    },
-  },
-).outputText;
+import { loadLocalQuery, type InPage } from "./local-query.ts";
 
 /** The page's ordering of `values` ascending under `locale`: the ids a, b, ... in the order they come back. */
 type Order = (values: string[], locale: string) => Promise<string[]>;
 
 async function loadQuery(page: Page): Promise<Order> {
-  // A module that fails to load or run is named, not left as a bare wait timeout
-  const failures: string[] = [];
-  page.on("pageerror", (error) => failures.push(error.message));
-  await page.goto("about:blank");
-  await page.addScriptTag({
-    type: "module",
-    content: `${SOURCE}\nwindow.__createLocalQuery = createLocalQuery;`,
-  });
-  await page
-    .waitForFunction(() => "__createLocalQuery" in window, undefined, {
-      timeout: 10_000,
-    })
-    .catch((error: unknown) => {
-      throw new Error(
-        `query.ts did not load: ${failures.join("; ") || String(error)}`,
-      );
-    });
+  await loadLocalQuery(page);
   return (values, locale) =>
     page.evaluate(
       ([vals, loc]) => {
-        const create = (
-          window as unknown as {
-            __createLocalQuery: (o: unknown) => (q: unknown) => {
-              rows: { id: string }[];
-            };
-          }
-        ).__createLocalQuery;
+        const create = (window as unknown as InPage).__createLocalQuery;
         const rows = vals.map((v, i) => ({
           id: String.fromCharCode(97 + i),
           v,

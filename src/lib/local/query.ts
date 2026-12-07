@@ -252,20 +252,19 @@ const ownKey: Reader = (value) =>
 const ISO_DATE =
   /^([+-]\d{6}|\d{4})(?:-(\d{2})(?:-(\d{2})(?:[T ](\d{2}):(\d{2})(?::(\d{2})(\.\d+)?)?(?:Z|[+-](\d{2}):(\d{2}))?)?)?)?$/;
 // Each captured field's lowest and highest value, the day's aside: dayExists refuses every day outside its month.
-// V8's Date.parse refuses a text outside the hour, minute, second and offset-minute ranges itself, so in Node no test
-// sees those guards break (#568 is to prove them in each engine); it reads a month past 12 in the years 0001 to 0012,
-// and with a space for the T an offset hour of 24 or more and 24:00 with a fraction past zero, which the tests show
-// emptied here (MEASURED 2026-12-06, Node 26.13.1)
+// V8's Date.parse refuses a text outside the hour, minute, second and offset-minute ranges itself, so only the browser
+// test of LOCAL-16 sees those guards break: Firefox reads each of them with a space for the T, WebKit a 60th second
+// (MEASURED 2026-12-06; test/date-texts.ts names the engine of each text)
 const ISO_RANGES: readonly (readonly [number, number, number])[] = [
   [2, 1, 12],
-  // Stryker disable next-line ArrayDeclaration: V8's Date.parse already refuses it; to be proven per engine by #568
+  // Stryker disable next-line ArrayDeclaration: V8 refuses it itself; the browser test of LOCAL-16 kills it
   [4, 0, 24],
-  // Stryker disable next-line ArrayDeclaration: V8's Date.parse already refuses it; to be proven per engine by #568
+  // Stryker disable next-line ArrayDeclaration: V8 refuses it itself; the browser test of LOCAL-16 kills it
   [5, 0, 59],
-  // Stryker disable next-line ArrayDeclaration: V8's Date.parse already refuses it; to be proven per engine by #568
+  // Stryker disable next-line ArrayDeclaration: V8 refuses it itself; the browser test of LOCAL-16 kills it
   [6, 0, 59],
   [8, 0, 23],
-  // Stryker disable next-line ArrayDeclaration: V8's Date.parse already refuses it; to be proven per engine by #568
+  // Stryker disable next-line ArrayDeclaration: V8 refuses it itself; the browser test of LOCAL-16 kills it
   [9, 0, 59],
 ];
 const inRanges = (fields: RegExpExecArray): boolean =>
@@ -462,15 +461,13 @@ interface Words {
   readonly exclude: readonly RegExp[];
 }
 // Escaped text is always a valid pattern, so the host refuses one only as too large, when it builds or first compiles
-// it: V8 compiles on the first match, once for one-byte and once for two-byte text, hence the tests of "" and "Ā"; its
-// message would repeat the whole text, so the refusal says what is wrong without it (LOCAL-46). In V8 the two-byte
-// compile failed at the same length as the one-byte one for each Latin-1 word measured (Node 26.13.1, 2026-12-06), so
-// the test of "" guards an engine that differs
+// it: V8 and Firefox compile on the first match, apart for one-byte and two-byte text, hence the test of "Ā"; the
+// one-byte compile failed at the length the two-byte one did in V8, Firefox and WebKit for each Latin-1 word measured
+// (x, k, s, é, µ, ß, ÿ, a dot; 2026-12-06), so no test of one-byte text is needed. The host's message would repeat
+// the whole text, so the refusal says what is wrong without it (LOCAL-46)
 const pattern = (escaped: string): RegExp => {
   try {
     const compiled = new RegExp(escaped, "i");
-    // Stryker disable next-line StringLiteral,CallExpression: equivalent in V8, the next test fails too
-    compiled.test("");
     compiled.test("\u0100");
     return compiled;
   } catch {
