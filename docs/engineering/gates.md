@@ -114,12 +114,13 @@ only on Linux, in CI.
 ## G8. `mutation` (weekly and before a release)
 
 - StrykerJS with the Vitest runner (`stryker.config.mjs`) mutates `src/lib/**/*.ts` and `*.svelte`, tests excluded,
-  in Stryker's sandbox copy. A mutant's tests may run 1.5 times their unmutated time plus 30 s (`timeoutMS`),
-  so a test slowed by the run's load is not counted as a timeout, which counts as detected and would hide a survivor.
-  The workflow `mutation.yml` runs it every Monday, and by hand before a release: on the
-  branch of the pull request whose merge tags the release (`gh workflow run mutation.yml --ref <branch>`), after
-  `main` was last merged into it, so the run tests the code of the release commit. Its survivors in the issue below
-  are read before that pull request merges; a run after the merge comes after the tag.
+  in Stryker's sandbox copy. A mutant's tests may run 1.5 times their unmutated time plus 30 s (`timeoutMS`), so a
+  test slowed by the run's load rarely runs past it: a timeout counts as detected, and one caused by load would hide a
+  survivor. A real infinite loop still ends as a timeout. The workflow `mutation.yml` runs it every Monday, and by
+  hand before a release: on the branch of the pull request whose merge tags the release
+  (`gh workflow run mutation.yml --ref <branch>`), after `main` was last merged into it, so the run tests the code of
+  the release commit. Its survivors in the issue below are read before that pull request merges; a run after the
+  merge comes after the tag.
 - It gates nothing. The survivors (`Survived` and `NoCoverage` mutants) are written into one open issue titled
   "Mutation survivors", which each run updates and closes when none is left. Each survivor is killed by a test, or
   named equivalent with its reason in the review of the fix.
