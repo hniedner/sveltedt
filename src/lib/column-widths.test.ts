@@ -424,3 +424,54 @@ describe("a pointer drag of a separator (COL-31, COL-37)", () => {
     ]);
   });
 });
+
+// The box column while the columns are resizable (SEL-12, whose drawn widths are real-browser rows in
+// site/browser/select.spec.ts): pinned at 40 px and counted in the table's width; neither it nor the table pinned
+// while the columns are not resizable
+const withBox = {
+  selection: {
+    isSelected: () => false,
+    name: ({ row }: { row: Item }) => `Select row ${row.name}`,
+  },
+  onselectrow: () => undefined,
+  onselectpage: () => undefined,
+};
+// The style width of the box column's and the details column's header cells, "" for a cell that is not there
+const controlWidths = () => {
+  flushSync();
+  const box = screen
+    .queryByRole("checkbox", { name: "Select all rows on this page" })
+    ?.closest("th");
+  const details = screen.queryByRole("columnheader", { name: "Details" });
+  return [box?.style.width ?? "", details?.style.width ?? ""];
+};
+
+describe("the box column while resizable (SEL-12)", () => {
+  it.each<[string, Partial<DataTableProps<Item>>, string, string[]]>([
+    ["neither", {}, "440px", ["", ""]],
+    ["selection only", withBox, "480px", ["40px", ""]],
+  ])(
+    "%s: the table's width and the control cells' widths",
+    (_, props, table, cells) => {
+      mount(props);
+      expect(tableWidth()).toBe(table);
+      expect(controlWidths()).toEqual(cells);
+    },
+  );
+
+  it("selection given after mount: pinned and counted", async () => {
+    const { rerender } = mount();
+    expect(tableWidth(), "could not check: not resizable").toBe("440px");
+    await rerender(withBox);
+    expect(tableWidth()).toBe("480px");
+    expect(controlWidths()).toEqual(["40px", ""]);
+  });
+
+  it("columnState without widths (not resizable): neither cell nor the table has a width", async () => {
+    const { rerender } = mount(withBox);
+    expect(tableWidth(), "could not check: not resizable").toBe("480px");
+    await rerender({ columnState: { hidden: [] } });
+    expect(tableWidth()).toBe("");
+    expect(controlWidths()).toEqual(["", ""]);
+  });
+});

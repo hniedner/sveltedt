@@ -229,6 +229,73 @@ test.describe("SEL-09, the box column stays first", () => {
   });
 });
 
+// The page with the columns resizable at section 12's example widths; Name's separator proves it, so a missing one in
+// a control column's header cell is not the separators missing everywhere
+const WIDTHS = { name: 200, code: 120, date: 120 };
+async function resizable(page: Page, query = "") {
+  await page.goto(`/select.html${query}`);
+  await set(page, { columnState: { hidden: [], widths: WIDTHS } });
+  await expect(
+    page.getByRole("separator", { name: "Name width", exact: true }),
+    "could not check: the columns are not resizable",
+  ).toHaveCount(1);
+}
+// An element's border-box width, polled until it is within 1 px of `wanted`: the widths land in an effect after `set`
+const expectWidth = (target: Locator, wanted: number) =>
+  expect
+    .poll(async () => {
+      const box = await target.boundingBox();
+      return box === null ? null : Math.abs(box.width - wanted);
+    })
+    .toBeLessThanOrEqual(1);
+const boxHead = (page: Page) =>
+  page.getByRole("columnheader").filter({ has: pageBox(page) });
+const detailsHead = (page: Page) =>
+  page.getByRole("columnheader", { name: "Details", exact: true });
+// The controls (`selector`, in the header and every body row) whose border box, with 2 px around it for a focus
+// outline, does not lie inside their cell's border box: their accessible names, none expected
+const spilled = (page: Page, selector: string) =>
+  page.getByRole("table").evaluate((table, sel) => {
+    const out: string[] = [];
+    for (const control of table.querySelectorAll(sel)) {
+      const c = control.getBoundingClientRect();
+      const cell = control.closest("th, td")!.getBoundingClientRect();
+      if (
+        c.left - 2 < cell.left - 0.5 ||
+        c.right + 2 > cell.right + 0.5 ||
+        c.top - 2 < cell.top - 0.5 ||
+        c.bottom + 2 > cell.bottom + 0.5
+      )
+        out.push(control.getAttribute("aria-label") ?? control.tagName);
+    }
+    return out;
+  }, selector);
+
+// @spec("SEL-12")
+test.describe("SEL-12, while resizable the box column is 40 px wide with no separator, and the table counts it", () => {
+  test("selection, widths { name: 200, code: 120, date: 120 }: the box column's header cell 40 px, no separator in it, the table 480", async ({
+    page,
+  }) => {
+    await resizable(page, "?nodetail");
+    await expect(
+      detailsHead(page),
+      "could not check: a details column",
+    ).toHaveCount(0);
+    await expectWidth(boxHead(page), 40);
+    await expect(boxHead(page).getByRole("separator")).toHaveCount(0);
+    await expectWidth(page.getByRole("table"), 480);
+  });
+
+  test("every box, a focus outline of 2 px included, lies inside its cell", async ({
+    page,
+  }) => {
+    await resizable(page, "?nodetail");
+    await expectWidth(boxHead(page), 40);
+    await expect(page.getByRole("checkbox")).toHaveCount(3);
+    expect(await spilled(page, 'input[type="checkbox"]')).toEqual([]);
+  });
+});
+
 // @spec("CHILD-07")
 test("CHILD-07, focus stays on a pressed details button", async ({ page }) => {
   await page.goto("/select.html");

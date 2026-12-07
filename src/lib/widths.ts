@@ -8,6 +8,8 @@ export const MIN_WIDTH = 50;
 export const MAX_WIDTH = 1000;
 export const STEP = 10;
 const DEFAULT_WIDTH = 150;
+// The box column's width while the columns are resizable, fixed, as it holds no data the user resizes (SEL-12)
+export const CONTROL_WIDTH = 40;
 
 export const clampWidth = (width: number): number =>
   Math.min(MAX_WIDTH, Math.max(MIN_WIDTH, width));

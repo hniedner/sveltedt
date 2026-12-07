@@ -24,6 +24,7 @@ The data table. Its props are {@link DataTableProps}.
   import { validateTable } from "./validate.js";
   import { TableView } from "./view.svelte.js";
   import {
+    CONTROL_WIDTH,
     draggedWidth,
     drawnWidth,
     pinWidth,
@@ -275,6 +276,7 @@ The data table. Its props are {@link DataTableProps}.
   // The dragged width of column `id` during the drag, null otherwise
   const previewOf = (id: string): number | null =>
     resizing?.id === id ? resizing.width : null;
+  // The table's width while the columns are resizable: the shown columns' widths and the box column's (SEL-12)
   const tableWidth = $derived(
     sizing === null
       ? null
@@ -282,10 +284,11 @@ The data table. Its props are {@link DataTableProps}.
           (sum, column) =>
             sum +
             (previewOf(column.id) ?? drawnWidth(sizing.widths, column.id)),
-          0,
+          selection ? CONTROL_WIDTH : 0,
         ),
   );
   $effect(() => pinWidth(table, tableWidth));
+  $effect(() => pinWidth(boxHead, sizing ? CONTROL_WIDTH : null));
   // What the header cells' separators report: a press, a move and a release at a point, and a drag ended with no
   // release (Escape, a cancelled pointer, the separator gone). One separator holds a drag at a time, so a second
   // pointer's press starts nothing (COL-31). The object stays the same while the columns are
@@ -456,6 +459,8 @@ The data table. Its props are {@link DataTableProps}.
   // otherwise)
   let region = $state<HTMLDivElement | null>(null);
   let table = $state<HTMLTableElement | null>(null);
+  // The box column's header cell, pinned at its width while the columns are resizable (SEL-12)
+  let boxHead = $state<HTMLTableCellElement | null>(null);
   let cancelButton = $state<HTMLButtonElement | null>(null);
   let retryButton = $state<HTMLButtonElement | null>(null);
   // A focused button about to go hands focus to the table, which takes it without scrolling (A11Y-28, A11Y-30). The
@@ -611,7 +616,7 @@ The data table. Its props are {@link DataTableProps}.
         </caption>
         <thead>
           <tr class="sdt-head-row">
-            {#if selection}<th class="sdt-th" scope="col">
+            {#if selection}<th class="sdt-th" scope="col" bind:this={boxHead}>
                 <input
                   type="checkbox"
                   aria-label={words.selectPage}
