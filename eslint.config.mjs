@@ -200,6 +200,52 @@ const classBans = [
   ],
 ].map(([selector]) => ({ selector, message: classFromScript }));
 
+// EXP-07 (PRD-S3): the library's source (its tests aside) starts no request, sets no cookie, uses no web storage and
+// starts no download; data comes in through the props and goes out through the application's `send`. A name below is
+// banned as any identifier, so a global call, a member of window, globalThis, self, navigator or document and a
+// destructured name are all caught; the bracket form is the second ban, a bare global `open` the no-restricted-globals
+// block below. A name reached through a variable or built from strings is left to review. The stylesheet's url() and
+// image-set() are EXP-07's finding in scripts/check-stylesheet.ts, its @import THEME-04's.
+const S3 =
+  "a request, a cookie, web storage or a download (PRD-S3, EXP-07): the table, the local data source and the connection helper start none; data comes in through the props and goes out through the application's send";
+const S3_NAMES =
+  "fetch|XMLHttpRequest|WebSocket|WebTransport|EventSource|RTCPeerConnection|sendBeacon|Worker|SharedWorker|serviceWorker|importScripts|cookie|cookieStore|localStorage|sessionStorage|indexedDB|caches|createObjectURL|location|navigation|Image|Audio";
+// The attributes and properties whose value the browser loads, follows or submits to
+const URL_PROPS = "src|srcset|href|action|formAction|poster|ping|download";
+const URL_ATTRS = `${URL_PROPS}|xlink:href|data|background|manifest`;
+// The elements that load, submit or navigate by themselves
+const LOADERS = "form|iframe|frame|object|embed|portal|base|meta";
+const requestBans = [
+  [`Identifier[name=/^(${S3_NAMES})$/]`],
+  [
+    `MemberExpression[computed=true]${named("property", `/^(${S3_NAMES}|open|submit|requestSubmit|${URL_PROPS})$/`)}`,
+  ],
+  [
+    "MemberExpression[property.name='open']:matches([object.name=/^(window|globalThis|self|top|parent|opener|frames|document)$/], [object.property.name=/^(window|defaultView|document|ownerDocument)$/])",
+  ],
+  ["CallExpression[callee.property.name=/^(submit|requestSubmit)$/]"],
+  [
+    `CallExpression[callee.property.name='setAttribute']${named("arguments.0", `/^(${URL_ATTRS})$/i`)}`,
+  ],
+  [
+    `CallExpression[callee.property.name='setAttributeNS']${named("arguments.1", `/^(${URL_ATTRS})$/i`)}`,
+  ],
+  [`AssignmentExpression[left.property.name=/^(${URL_PROPS})$/]`],
+  [
+    `ObjectExpression > Property:matches([key.name=/^(${URL_PROPS})$/], [key.value=/^(${URL_PROPS})$/])`,
+  ],
+].map(([selector]) => ({ selector, message: S3 }));
+const requestMarkupBans = [
+  [
+    `:matches(SvelteAttribute, SvelteShorthandAttribute)[key.name=/^(${URL_ATTRS})$/i]`,
+  ],
+  [`SvelteElement[kind='html'][name.name=/^(${LOADERS})$/i]`],
+  [
+    `SvelteElement[name.name='svelte:element'] > SvelteStartTag > SvelteAttribute[key.name='this'][value.0.value=/^(${LOADERS})$/i]`,
+  ],
+  [`SvelteSpecialDirective[kind='this'][expression.value=/^(${LOADERS})$/i]`],
+].map(([selector]) => ({ selector, message: S3 }));
+
 // #276: no module mocking. Each message names what to write instead.
 const moduleMocks = {
   mock: "vi.mock (#276): pass the dependency in, spy on a method of an object or global with vi.spyOn, or for esm-env's DEV use inProduction from test/console-spy.ts",
@@ -210,6 +256,12 @@ const internal = (regex, message) => [
   "error",
   { patterns: [{ regex, message }] },
 ];
+// Record 004 (#276): a part or view.svelte.ts reached through src/lib/ from outside the library
+const outsideParts = {
+  regex: "(^|/)src/lib/(parts(/|$)|view\\.svelte)",
+  message:
+    "a part or view.svelte.ts from outside src/lib (record 004: internal to the table): import DataTable or Pagination from the package entry, and test through a mounted DataTable",
+};
 
 export default [
   // What the builds, the test run and Stryker write; the consumer project's own code, linted in its own install
@@ -325,12 +377,20 @@ export default [
       "no-restricted-syntax": ["error", ...scriptBans, ...markupBans],
     },
   },
-  // THEME-08: the library's source (its tests aside) writes no class from a script; the classes scan
-  // (scripts/check-classes.ts) reads only the classes in markup. The second block replaces the first for runes files.
+  // THEME-08 and EXP-07: the library's source (its tests aside) writes no class from a script, as the classes scan
+  // (scripts/check-classes.ts) reads only the classes in markup, and starts no request. The second block replaces the
+  // first for runes files.
   {
     files: ["src/lib/**/*.ts", "src/lib/**/*.js"],
     ignores: ["**/*.test.ts"],
-    rules: { "no-restricted-syntax": ["error", ...scriptBans, ...classBans] },
+    rules: {
+      "no-restricted-syntax": [
+        "error",
+        ...scriptBans,
+        ...classBans,
+        ...requestBans,
+      ],
+    },
   },
   {
     files: ["src/lib/**/*.svelte", "src/lib/**/*.svelte.ts"],
@@ -342,7 +402,17 @@ export default [
         ...markupBans,
         spreadBan,
         ...classBans,
+        ...requestBans,
+        ...requestMarkupBans,
       ],
+    },
+  },
+  {
+    // EXP-07: the global `open` (window.open); scope-aware, so a local `open` stays allowed
+    files: ["src/lib/**"],
+    ignores: ["**/*.test.ts"],
+    rules: {
+      "no-restricted-globals": ["error", { name: "open", message: S3 }],
     },
   },
   // PRD-E1: browser APIs above the support floor, in TypeScript and components (the Node scripts use none). It flags only part of
@@ -391,11 +461,35 @@ export default [
   // rules/no-restricted-imports).
   {
     files: ["**/*.ts", "**/*.svelte", "**/*.js", "**/*.mjs"],
+    rules: { "no-restricted-imports": ["error", { patterns: [outsideParts] }] },
+  },
+  // IMP-01 (PRD-W1): the test site imports SvelteDT only as a consumer does, by the package name, which resolves
+  // through the `exports` field: no relative path into the repository's src/lib/ (all of its src/) or dist/, and no
+  // subpath of the package name into src/ or dist/. A relative path is read as written, not resolved, so the site
+  // keeps no folder of its own named src/lib or dist to import from. The block replaces the one above for the site,
+  // so it repeats record 004's pattern.
+  {
+    files: [
+      "site/**/*.ts",
+      "site/**/*.svelte",
+      "site/**/*.js",
+      "site/**/*.mjs",
+    ],
     rules: {
-      "no-restricted-imports": internal(
-        "(^|/)src/lib/(parts(/|$)|view\\.svelte)",
-        "a part or view.svelte.ts from outside src/lib (record 004: internal to the table): import DataTable or Pagination from the package entry, and test through a mounted DataTable",
-      ),
+      "no-restricted-imports": [
+        "error",
+        {
+          patterns: [
+            outsideParts,
+            {
+              regex:
+                "^(\\./)?(\\.\\./)+(src/lib|dist)(/|$)|^@coding_doc/sveltedt/(src|dist)(/|$)",
+              message:
+                "SvelteDT from outside its exports (IMP-01, PRD-W1): the site imports it as a consumer does, from @coding_doc/sveltedt or a subpath its exports field names",
+            },
+          ],
+        },
+      ],
     },
   },
   {

@@ -149,7 +149,7 @@ const fiveStates: [string, Partial<DataTableProps<Item>>][] = [
   ["the alert of RND-05", { columns: [] }],
 ];
 
-// The stopped state the slow-load group adds to the five of RND-14, EXP-01 to EXP-03; kept apart because A11Y-14 and
+// The stopped state the slow-load group adds to the five of RND-14, EXP-01 and EXP-02; kept apart because A11Y-14 and
 // RND-12 list the five states and not stopped: fold the two lists together if their statements are widened
 const stoppedState: [string, Partial<DataTableProps<Item>>][] = [
   ["status 'stopped'", { status: "stopped" }],
@@ -1463,36 +1463,6 @@ describe("EXP-01", () => {
         ).toHaveLength(0);
     },
   );
-});
-
-// @spec("EXP-03")
-describe("EXP-03", () => {
-  it("starts no download during mount, every state and a pass of the focus through the table", async () => {
-    // A spy in place of Node's URL.createObjectURL, the one the simulated DOM uses
-    const createObjectURL = vi
-      .spyOn(URL, "createObjectURL")
-      .mockReturnValue("blob:spy");
-    try {
-      const { container, rerender } = render(SnippetsTable, {
-        ...state({}),
-        withActions: true,
-      });
-      for (const [, props] of sixStates) {
-        await rerender({ ...state(props), withActions: true });
-        expect(document.querySelector("a[download]")).toBeNull();
-      }
-      // No Tab key in the simulated DOM: each focusable element takes the focus in document order. A download
-      // started by a key press, or by an anchor added and removed within one step, is out of this test's sight.
-      for (const element of container.querySelectorAll<HTMLElement>(
-        "a[href], button, [tabindex]",
-      ))
-        element.focus();
-      expect(createObjectURL).not.toHaveBeenCalled();
-      expect(document.querySelector("a[download]")).toBeNull();
-    } finally {
-      createObjectURL.mockRestore();
-    }
-  });
 });
 
 // @spec("RND-07")

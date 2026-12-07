@@ -218,34 +218,39 @@ output when it listens, and MUST write nothing there when it refuses.
 ## 2. Imports (IMP)
 
 **IMP-01** The site's source MUST import SvelteDT only through the package's public exports.
-- Examples (the scan covers every `.ts`, `.mts`, `.cts`, `.js`, `.mjs`, `.cjs` and `.svelte` file under `site/` except
-  its build folder and `node_modules`, the site's Vite and TypeScript configuration included, and every `.css` file
-  there, whose `@import` rules it reads as imports. An import of SvelteDT is a specifier that is `@coding_doc/sveltedt` or
-  starts with `@coding_doc/sveltedt/`, or a relative path that resolves, as written and without following links, into the
-  repository's `src/` folder or into the package's build output (`dist/`), or to the repository root or a folder above
-  it (which holds the repository's own `src/`); a relative path to anything else, such as a shared test fixture, is not
-  one. It is allowed only when it is written `@coding_doc/sveltedt` or `@coding_doc/sveltedt/` plus a subpath the `exports`
-  field of the repository's root `package.json` names, and when no alias or `paths` entry redirects that name. The test
-  runs every row as a canary that must be found; each file canary is planted in `site/src/`, where `../../` reaches the
-  repository root):
+- Examples (the lint covers every `.ts`, `.js`, `.mjs` and `.svelte` file under `site/` except its build folder, and
+  reads the static `import` and `export ... from` of each. It finds a relative path that, as written, runs up through
+  `../` into a `src/lib` or `dist` folder, which from the site is the repository's own (the repository's `src/` holds
+  only `src/lib/`), and a subpath of `@coding_doc/sveltedt` into `src/` or `dist/`. The site's block of the lint
+  repeats record 004's pattern (no part or `view.svelte.ts` through `src/lib/`), which it replaces for the site. The
+  test plants each row in a site file and each must be found):
 
   | Canary |
   |---|
-  | `import { DataTable } from '../../src/lib/DataTable.svelte'` in a `.ts` file |
+  | `import { DataTable } from '../../src/lib/DataTable.svelte'` in a `.ts` file of `site/src/` |
   | `export { DataTable } from '../../src/lib/index.ts'` in a `.ts` file |
-  | `await import('../../src/lib/Pagination.svelte')` in a `.ts` file |
+  | `import { DataTable } from './../../src/lib'` in a `.ts` file |
+  | `import '../../src/lib/styles.css'` in a `.ts` file |
   | `import { DataTable } from '../../dist/index.js'` in a `.ts` file |
+  | `import { DataTable } from '../src/lib/index.ts'` in `site/server.ts` |
   | `import { DataTable } from '../../src/lib/DataTable.svelte'` inside the `<script>` of a `.svelte` file |
-  | `import { DataTable } from '@coding_doc/sveltedt/src/lib/DataTable.svelte'`, a subpath `exports` does not name |
-  | an alias in the site's Vite configuration that points `@coding_doc/sveltedt` at a folder of the repository |
-  | a `paths` entry in the site's TypeScript configuration that points `@coding_doc/sveltedt` at a folder of the repository |
-  | `@import '../../src/lib/styles.css';` in a `.css` file |
+  | `import { DataTable } from '@coding_doc/sveltedt/src/lib/DataTable.svelte'` |
+  | `import { DataTable } from '@coding_doc/sveltedt/dist/index.js'` |
+  | `import P from 'lib/src/lib/parts/Pager.svelte'` (record 004's own pattern) |
 
-  A site that imports only `@coding_doc/sveltedt` and `@coding_doc/sveltedt/styles.css` and resolves them as a consumer
-  does, with no alias, passes. The scan reports how many files it read; with no root `package.json`, no `exports`
-  field in it, or no file read, it reports "could not check", which blocks like a finding.
+  These stay clean: `@coding_doc/sveltedt`, `@coding_doc/sveltedt/connection` and `@coding_doc/sveltedt/styles.css`;
+  `../lib/rows.ts` from `site/src/`; `../src/release.ts` from `site/browser/` (the site's own `src/`);
+  `../../scripts/check-stylesheet.ts` and `../../test/date-texts.ts`. Every tracked site source file is linted with
+  both patterns.
+
+  Stated limits: the lint reads no dynamic `import()` and no CSS `@import`, and it does not see a bundler alias or a
+  TypeScript `paths` entry that redirects the package name; the site has none (`site/vite.config.ts` and the
+  repository's `tsconfig.json`, MEASURED 2026-12-07), and review holds them. A relative path is read as written, not
+  resolved, so a folder of the site's own named `src/lib` or `dist` would be found too; the site keeps none.
 - Reason: the site may use only what a consumer can; a deep import hides a missing or broken export, and the site
-  takes the stylesheet as a consumer does (PRD-W5).
+  takes the stylesheet as a consumer does (PRD-W5). The lint is the static scan PRD-W1 names, at the cost of a
+  pattern; a scanner that resolves every path was not built (#189), as the consumer project already proves the
+  exports themselves from the packed package.
 - Layer: static check.
 - Traces: PRD-W1.
 

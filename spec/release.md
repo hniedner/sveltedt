@@ -539,6 +539,21 @@ a finding, and one that does not load, exports no version or has uncommitted cha
 - Layer: behaviour test of `scripts/release-version.ts`; the `static` job's step is REL-09's.
 - Traces: PRD-S7.
 
+**REL-11** A commit that makes a change PRD-K3 calls breaking MUST mark it as breaking, with `!` before the colon of
+its header; a deprecation MUST follow PRD-K3: "Deprecation: in a minor, with a documented replacement and a
+development-only warning; removal only in the next major." A change to a token's fallback value MUST be released as
+PRD-K3 says: "A change to a token's fallback value is a minor, named in the release notes." `CONTRIBUTING.md` MUST
+list the changes PRD-K3 calls breaking.
+- Example: a `feat` commit that removes the message key `selectPage`, renames the public class `sdt-row` or moves
+  `aria-current="page"` to another element is a review finding without the `!`; as `feat!` it gives the next minor
+  below 1.0 (REL-02), and its release's Upgrade impact must say "breaking" (REL-09).
+- Reason: PRD-K3. Whether a change breaks an adopter cannot be read from a diff in general (a default role, a default
+  English accessible name, a variant's default, the element a hook lands on); the API report (PRD-K1), the token
+  table (THEME-02) and the public classes (THEME-09) show the change, the reviewer judges it, and the version (REL-02)
+  and the notes (REL-09) follow from the mark.
+- Layer: review.
+- Traces: PRD-K3.
+
 ## Trace
 
 ### Statement -> PRD
@@ -563,14 +578,15 @@ a finding, and one that does not load, exports no version or has uncommitted cha
 | REL-08 | PRD-S7 |
 | REL-09 | PRD-S7, PRD-K3 |
 | REL-10 | PRD-S7 |
+| REL-11 | PRD-K3 |
 
 ### PRD must -> statements
 
 | PRD id | Statements | Coverage |
 |---|---|---|
 | PRD-S5 | SUP-01, SUP-03, SUP-04, SUP-06, SUP-07, SUP-08, SUP-09, SUP-10 | in part: "development dependencies locked, installs frozen" is held by the review of each workflow change (pnpm freezes the lockfile in CI by default); "actions pinned by commit SHA" and Dependabot's cooldown are zizmor's, in `ci.yml`'s static job (`pnpm run suppressions` refuses an inline zizmor ignore comment for either, and a tracked file `.gitignore` hides from it; a change to `.github/zizmor.yml` is held by review); the repository settings (secret scanning with push protection, Dependabot alerts and security updates, read-only default token, the required checks) are read by the owner into the release record |
-
 | PRD-S7 | REL-01, REL-02, REL-03, REL-04, REL-05, REL-06, REL-07, REL-08, REL-09, REL-10 | in part: the trusted-publisher set-up, the rehearsal, the owner's preview and approval and the release record are the owner's steps; all of REL-04, held by review; what REL-01, REL-03 and REL-07 name as held by review |
+| PRD-K3 | REL-09, REL-11 | in part: its release notes (REL-09), and the mark of a breaking change, the deprecation rule and a token's fallback value (REL-11, held by review); the exports paths are PKG-01 of `spec/package.md`, the public classes, the ARIA state selectors and the one-object arguments are `spec/table.md`'s |
 
 SUP-05 (every install frozen and every tool pinned, read from `run:` text, the manifest's scripts, `working-directory`,
 `shell:` and pnpm/action-setup's version and `run_install`) is retired (#474): its reader of shell text had false passes
@@ -580,5 +596,3 @@ pnpm/action-setup's `package_json_file` moved to SUP-06.
 
 SUP-02 (no write scope at the top level of a workflow) is retired (#474): a top-level grant reaches only the jobs
 without `permissions` of their own, and SUP-03 judges the grant each of those jobs inherits. Its id is not reused.
-
-PRD musts of the release path left to later parts: PRD-K3's version rules (REL-09 covers its release notes).
