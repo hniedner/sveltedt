@@ -47,8 +47,8 @@ https://api.securityscorecards.dev/projects/github.com/benmccann/esm-env` prints
     `NODE_ENV` is unset or starts with "prod" (`dev-fallback.js`), so false in a browser that has neither. Vitest sets `NODE_ENV=test`, so component tests see it true.
   - **Own cost:** a hand-built switch is the same files plus the consumer's configuration, and a second source of
     truth beside the one Svelte already uses.
-  - **Exit cost:** one import in one module (`DEV` read where the console line is written); replacing it touches
-    that module and SUP-04's check.
+  - **Exit cost:** one import in each of two modules (`DEV` read where the console line is written, `faults.ts`, and
+    where the table's line gains its place, `validate.ts`); replacing it touches those modules and SUP-04's check.
 - **How the practice divides** (fetched): Svelte's own warnings write the full text under `DEV` and a link that
   holds the code otherwise (installed `svelte/src/internal/client/warnings.js`); AG Grid's console line is "warning #id" or
   "error #id" with a link, the full message only with its validation module registered (github.com/ag-grid/ag-grid,

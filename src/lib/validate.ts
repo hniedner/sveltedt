@@ -1,3 +1,4 @@
+import { DEV } from "esm-env";
 import {
   firstFault,
   hasDuplicate,
@@ -5,7 +6,7 @@ import {
   isRowId,
   rowKey,
 } from "./checks.js";
-import type { TableFault } from "./faults.ts";
+import { faultLine, type TableFault } from "./faults.js";
 import { filterOf } from "./filters.js";
 import type { DataTableProps } from "./types.ts";
 
@@ -535,6 +536,13 @@ export function faultPlace<Row>(
   };
   return places[fault]?.() ?? "";
 }
+
+// RND-17's line for the table: faultPlace runs in development only, so a production bundle drops it with the texts.
+// Here, not in faults.ts, which the filter helpers import: there it would bring this module into their bundles
+export const tableFaultLine = <Row>(
+  code: TableFault,
+  input: Parameters<typeof faultPlace<Row>>[1],
+): string => faultLine(code, DEV ? faultPlace(code, input) : "");
 
 // `columns[1] and columns[2]`
 const at = (list: string, indexes: readonly number[]): string =>

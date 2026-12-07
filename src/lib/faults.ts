@@ -1,6 +1,5 @@
 import { DEV } from "esm-env";
 import type { PagerFault } from "./pager.ts";
-import { faultPlace } from "./validate.js";
 
 // The codes of SORT-15, FILT-32, COL-25, SEL-10, CHILD-09, THEME-31 and THEME-61. When one of these is the fault, the
 // columns have passed RND-05's checks (id, label, content); their own sort, filter, class or alignment settings, the
@@ -103,9 +102,3 @@ export function faultLine(code: FaultCode, place = ""): string {
   };
   return `SvelteDT: ${code}: ${texts[code]}${place === "" ? "" : `: ${place}`}.`;
 }
-
-// The table's line: faultPlace runs in development only, so a production bundle drops it with the texts
-export const tableFaultLine = <Row>(
-  code: TableFault,
-  input: Parameters<typeof faultPlace<Row>>[1],
-): string => faultLine(code, DEV ? faultPlace(code, input) : "");

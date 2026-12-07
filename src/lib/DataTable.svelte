@@ -8,7 +8,6 @@ The data table. Its props are {@link DataTableProps}.
   import { rowKey } from "./checks.js";
   import { columnOrder, movedColumnState } from "./columns.js";
   import { detailRows } from "./detail-rows.js";
-  import { tableFaultLine } from "./faults.js";
   import { appliedFilter, applies } from "./filters.js";
   import { nextExpanded, nextFilters } from "./intents.js";
   import { defaultMessages, mergeMessages } from "./messages.js";
@@ -22,7 +21,7 @@ The data table. Its props are {@link DataTableProps}.
     DataTableFilterState,
     DataTableProps,
   } from "./types.js";
-  import { validateTable } from "./validate.js";
+  import { tableFaultLine, validateTable } from "./validate.js";
   import { TableView } from "./view.svelte.js";
   import {
     CONTROL_WIDTH,
