@@ -25,6 +25,7 @@ import { readyLine, spawnGroup, stop } from "./children.ts";
 import { HERE } from "./gate-step.ts";
 import {
   ALLOWANCE,
+  CANARY,
   IMPORT,
   PLAIN_IMPORT,
   PORTS,
@@ -107,7 +108,7 @@ function fake(opts: {
   const plainVite = join(plain, "node_modules", ".bin", "vite");
   writeFileSync(
     plainVite,
-    `#!/usr/bin/env node\nif (process.argv[2] === "build") { const fs = require("node:fs"); fs.writeFileSync("built-with", (fs.existsSync("src/routes/second/+page.svelte") ? "second" : "no second") + (fs.readFileSync("vite.config.js", "utf8").includes("style-src-attr") ? ", allowance" : ", no allowance")); fs.mkdirSync("build", { recursive: true }); fs.writeFileSync("build/index.js", ${JSON.stringify(own.prod)}); } else { ${own.dev} }\n`,
+    `#!/usr/bin/env node\nif (process.argv[2] === "build") { const fs = require("node:fs"); fs.writeFileSync("built-with", (fs.existsSync("src/routes/second/+page.svelte") ? "second" : "no second") + (fs.existsSync("src/routes/canary/+page.svelte") ? ", canary" : ", no canary") + (fs.readFileSync("vite.config.js", "utf8").includes("style-src-attr") ? ", allowance" : ", no allowance")); fs.mkdirSync("build", { recursive: true }); fs.writeFileSync("build/index.js", ${JSON.stringify(own.prod)}); } else { ${own.dev} }\n`,
   );
   chmodSync(plainVite, 0o755);
   // The Bootstrap app: a production server only, as the plain app's
@@ -231,7 +232,7 @@ test(
   },
 );
 test(
-  "start: the plain app's servers and the control answer; the plain layout goes without its import; the control is the plain app with its import, without the allowance, with /second, built",
+  "start: the plain app's servers and the control answer; the plain layout goes without its import; the control is the plain app with its import, without the allowance, with /second and /canary, built",
   { timeout: 30_000 },
   async () => {
     const copy = fake(GOOD);
@@ -264,9 +265,16 @@ test(
       read(...control, "src", "routes", "second", "+page.svelte"),
       SECOND,
     );
+    assert.equal(
+      read(...control, "src", "routes", "canary", "+page.svelte"),
+      CANARY,
+    );
     assert.ok(existsSync(join(copy, ...control, "build", "index.js")));
     // What the build saw: the route planted and the allowance gone before it ran
-    assert.equal(read(...control, "built-with"), "second, no allowance");
+    assert.equal(
+      read(...control, "built-with"),
+      "second, canary, no allowance",
+    );
   },
 );
 test(
