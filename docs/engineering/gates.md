@@ -114,7 +114,9 @@ only on Linux, in CI.
 ## G8. `mutation` (weekly and before a release)
 
 - StrykerJS with the Vitest runner (`stryker.config.mjs`) mutates `src/lib/**/*.ts` and `*.svelte`, tests excluded,
-  in Stryker's sandbox copy. The workflow `mutation.yml` runs it every Monday, and by hand before a release: on the
+  in Stryker's sandbox copy. A mutant's tests may run 1.5 times their unmutated time plus 30 s (`timeoutMS`),
+  so a test slowed by the run's load is not counted as a timeout, which counts as detected and would hide a survivor.
+  The workflow `mutation.yml` runs it every Monday, and by hand before a release: on the
   branch of the pull request whose merge tags the release (`gh workflow run mutation.yml --ref <branch>`), after
   `main` was last merged into it, so the run tests the code of the release commit. Its survivors in the issue below
   are read before that pull request merges; a run after the merge comes after the tag.

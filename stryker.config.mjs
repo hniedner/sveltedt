@@ -7,4 +7,8 @@ export default {
   reporters: ["json", "clear-text"],
   jsonReporter: { fileName: "reports/mutation/mutation.json" },
   coverageAnalysis: "perTest",
+  // A mutant's tests may run 1.5 times their unmutated time plus 30 s (Stryker's default adds 5 s): under the run's
+  // load, slow component tests passed the default and were counted as timeouts, which count as detected and so hid
+  // survivors (#483, #566)
+  timeoutMS: 30000,
 };
