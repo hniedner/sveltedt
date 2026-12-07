@@ -133,6 +133,7 @@ export function createLocalSource<Row = unknown>(
       let asked = ask();
       let answer = run(asked);
       const offset = place(asked.offset, answer.total, asked.limit);
+      // Stryker disable next-line ConditionalExpression: equivalent, the same query again reads no row and gives the same page (LOCAL-30)
       if (offset !== asked.offset) answer = run((asked = { ...asked, offset }));
       [held, page] = [asked, answer];
     } catch (failure) {

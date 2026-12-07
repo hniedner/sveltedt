@@ -11,9 +11,12 @@ export type PageItem = number | "gap-start" | "gap-end";
 export function pageNumbers(current: number, pages: number): PageItem[] {
   if (pages <= 7) return Array.from({ length: pages }, (_, index) => index);
   const last = pages - 1;
+  // Stryker disable next-line StringLiteral: equivalent, a gap's name is only its key and every gap shows as one mark
   if (current <= 3) return [0, 1, 2, 3, 4, "gap-end", last];
   if (current >= pages - 4)
+    // Stryker disable next-line StringLiteral: equivalent, a gap's name is only its key and every gap shows as one mark
     return [0, "gap-start", last - 4, last - 3, last - 2, last - 1, last];
+  // Stryker disable next-line StringLiteral: equivalent while the two keys differ, which a mutant of one of them keeps
   return [0, "gap-start", current - 1, current, current + 1, "gap-end", last];
 }
 

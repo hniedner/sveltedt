@@ -51,6 +51,7 @@
   // Ties the button to its dialog, unique per part on the page
   const dialogId = $props.id();
   // The find field's text: it narrows the options shown, never the selection, and goes with the dialog (FILT-18)
+  // Stryker disable next-line StringLiteral: equivalent, the popover clears it at every open, before the field renders
   let find = $state("");
   // The button and its dialog, and how they open and close; the find field's text goes with each change
   const pop = new Popover(() => (find = ""));
