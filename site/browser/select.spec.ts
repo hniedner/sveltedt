@@ -332,6 +332,23 @@ test("CHILD-07, focus stays on a pressed details button", async ({ page }) => {
   await expect(button).toBeFocused();
 });
 
+// @spec("CHILD-13")
+test.describe("CHILD-13, a closing detail row that holds focus hands it to its row's details button", () => {
+  test('expanded [\'r1\']; focus the link "Open Beta"; expanded []: focus on "Details for Beta"', async ({
+    page,
+  }) => {
+    await page.goto("/select.html");
+    await set(page, { expanded: ["r1"] });
+    const link = page.getByRole("link", { name: "Open Beta", exact: true });
+    await link.focus();
+    await expect(link).toBeFocused();
+    await set(page, { expanded: [] });
+    await expect(
+      page.getByRole("button", { name: "Details for Beta", exact: true }),
+    ).toBeFocused();
+  });
+});
+
 // @spec("CHILD-08")
 test.describe("CHILD-08, the details column stays directly after the box column", () => {
   test('press "Columns": the chooser holds no checkbox for the details column', async ({

@@ -7,6 +7,7 @@ The data table. Its props are {@link DataTableProps}.
   import { columnOfCell, headerCellOf } from "./cells.js";
   import { rowKey } from "./checks.js";
   import { columnOrder, movedColumnState } from "./columns.js";
+  import { detailRows } from "./detail-rows.js";
   import { faultLine } from "./faults.js";
   import { appliedFilter, applies } from "./filters.js";
   import { nextExpanded, nextFilters } from "./intents.js";
@@ -517,6 +518,27 @@ The data table. Its props are {@link DataTableProps}.
       if (goneRetry) keepFocus(retryButton);
     });
   });
+  // The drawn detail rows, which each detail row's bind:this keeps (CHILD-13)
+  const drawnDetails = detailRows();
+  // When `expanded` closes a detail row that holds focus and its row stays, focus moves to that row's button, not to
+  // the page body (CHILD-13); the button is in the row directly before the detail row. As for "Cancel" above, a
+  // pre-effect runs before the DOM update removes the detail row (not under Svelte's experimental.async, where blocks
+  // update first: a stated limit, #616). With no `detail` the button goes too, so focus is not moved
+  $effect.pre(() => {
+    if (fault !== null || !detail) return;
+    const kept = open;
+    untrack(() => {
+      const closing = drawnDetails.closing(kept);
+      if (closing === null) return;
+      const [key, element] = closing;
+      if (pageRows.some((row) => rowKey(getRowId({ row })) === key))
+        (
+          (element.previousElementSibling as Element).querySelector(
+            ":scope > td.sdt-control > button",
+          ) as HTMLElement
+        ).focus();
+    });
+  });
 </script>
 
 <div class="sdt">
@@ -731,7 +753,14 @@ The data table. Its props are {@link DataTableProps}.
               </tr>
               <!-- No rowClass, no cellClass and no class of its own: the detail row is not a data row (THEME-53,
                    THEME-65) -->
-              {#if detail && isOpen}<tr id={detailId(index)}>
+              {#if detail && isOpen}<tr
+                  id={detailId(index)}
+                  bind:this={
+                    () => drawnDetails.get(rowKey(rowId)),
+                    (element: HTMLTableRowElement | null) =>
+                      drawnDetails.keep(rowKey(rowId), element)
+                  }
+                >
                   <td class="sdt-cell" colspan={span}>
                     {@render detail({ row })}
                   </td>

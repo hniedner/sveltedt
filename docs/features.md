@@ -51,7 +51,9 @@ is in [What SvelteDT does not do yet](not-yet.md). SvelteDT holds:
   (proved in Chromium, Firefox and WebKit on the test site's slow-load page), and the table can take focus only until
   focus leaves it. If the window loses focus right after the move, for example when the user switches window, the table
   gives up that focus while it is still the active element and focus lands on the page body. With invalid input there is
-  no table, so a focused button that goes then leaves focus on the page body. "Cancel" takes no focus when it appears
+  no table, so a focused button that goes then leaves focus on the page body. In an application compiled with Svelte's
+  `experimental.async` option this focus move is not made, and focus falls to the page body
+  ([#616](https://github.com/hniedner/sveltedt/issues/616)). "Cancel" takes no focus when it appears
   and "Try again" none when it appears or returns; Tab reaches "Try again" after the actions, and "Cancel" after the
   actions and before the controls in the cells; axe finds no serious or critical violation in the long-loading, busy,
   stopped and failed states, on `/slow.html` and with no token defined on `/slow-plain.html` (proved in Chromium,
@@ -161,9 +163,13 @@ is in [What SvelteDT does not do yet](not-yet.md). SvelteDT holds:
   button, the details column 40 px wide, counted in the table's width, while columns are resizable, the details column
   staying directly after the box column when columns move, the Tab order through a row and its open detail row, the
   button's icon pointing right, and down while its row is open, and an open detail row divided as any body row: the
-  row divider below its row and below it, or the rule below the last row where it is last. Limits: the icon is not
-  mirrored under `dir="rtl"`, as DataTables' is not; focus does not yet move to the button when a detail row that
-  holds it closes ([#582](https://github.com/hniedner/sveltedt/issues/582));
+  row divider below its row and below it, or the rule below the last row where it is last, and focus moving to a row's
+  button when `expanded` closes its detail row while focus is inside it. Limits: the icon is not mirrored under
+  `dir="rtl"`, as DataTables' is not; focus inside a detail row that goes with its row, or with the details column,
+  is not moved and falls to the page body; where its row moves to another place in the same change, focus moves to the
+  button and then falls to the page body as the row moves; in an application compiled with Svelte's
+  `experimental.async` option focus is not moved and falls to the page body
+  ([#616](https://github.com/hniedner/sveltedt/issues/616));
 - the `panels` snippet, for the application's own panels (an advanced search, batch actions) that a button in its
   `actions` snippet opens: rendered after the toolbar's controls and before the status line, in every state, the
   invalid-input alert's included, with its elements kept when the state changes (proved by component tests). A block

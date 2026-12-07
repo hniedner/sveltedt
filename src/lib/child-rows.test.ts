@@ -1,6 +1,8 @@
 import { fireEvent, render, screen, within } from "@testing-library/svelte";
+import { tick } from "svelte";
 import { describe, expect, it, vi } from "vitest";
 import { useConsoleErrors } from "../../test/console-spy.ts";
+import StateTable from "../../test/StateTable.svelte";
 import DetailTable from "../../test/DetailTable.svelte";
 import type {
   DataTableColumn,
@@ -35,16 +37,20 @@ const detailName = ({ row }: { row: Item }): string =>
   "Details for " + row.name;
 
 type Props = Partial<DataTableProps<Item>>;
+// The props every fixture gets, `expanded` and `onexpand` aside
+const given = {
+  rows: [r1, r2],
+  columns,
+  getRowId,
+  caption: "Orders",
+  regionLabel: "Orders table",
+  detailName,
+};
 // The table with child rows (the fixture's `detail` snippet), none open, and a spy for `onexpand`
 function mount(props: Props = {}) {
   const onexpand = vi.fn<(next: (string | number)[]) => void>();
   const view = render(DetailTable<Item>, {
-    rows: [r1, r2],
-    columns,
-    getRowId,
-    caption: "Orders",
-    regionLabel: "Orders table",
-    detailName,
+    ...given,
     expanded: [],
     onexpand,
     ...props,
@@ -580,6 +586,137 @@ describe("CHILD-06", () => {
       getRowId: ({ row }: { row: Item }) => (row.id === "r1" ? "7" : row.id),
     });
     expect(bodyRows()[1]).toBe(before);
+  });
+});
+
+// No marker: CHILD-13 is a real-browser statement (site/browser/select.spec.ts); these rows pin the focus move in the
+// simulated DOM, where the unit gate and mutation testing can see it
+describe("CHILD-13, the focus move of a closing detail row in the simulated DOM", () => {
+  const link = (name: string): HTMLElement =>
+    screen.getByRole("link", { name });
+
+  it("expanded ['r1'], focus Open Beta, expanded []: focus on Details for Beta", async () => {
+    const { rerender } = mount({ expanded: ["r1"] });
+    link("Open Beta").focus();
+    await rerender({ expanded: [] });
+    expect(document.activeElement).toBe(button("Details for Beta"));
+  });
+
+  it("both open, focus Open alpha, expanded ['r1']: focus on Details for alpha", async () => {
+    const { rerender } = mount({ expanded: ["r1", "r2"] });
+    link("Open alpha").focus();
+    await rerender({ expanded: ["r1"] });
+    expect(document.activeElement).toBe(button("Details for alpha"));
+  });
+
+  // A detail row that closed before leaves nothing behind that stops the search for the one that closes now
+  it("both open, expanded ['r2'], then focus Open alpha, expanded []: focus on Details for alpha", async () => {
+    const { rerender } = mount({ expanded: ["r1", "r2"] });
+    await rerender({ expanded: ["r2"] });
+    link("Open alpha").focus();
+    await rerender({ expanded: [] });
+    expect(document.activeElement).toBe(button("Details for alpha"));
+  });
+
+  it("both open, focus Open alpha, expanded ['r2']: focus stays on Open alpha", async () => {
+    const { rerender } = mount({ expanded: ["r1", "r2"] });
+    const focused = link("Open alpha");
+    focused.focus();
+    await rerender({ expanded: ["r2"] });
+    expect(document.activeElement).toBe(focused);
+  });
+
+  // Every element that takes focus in the container from now on. A focus call on a button that then goes is seen by
+  // the application as a focus event (and in a browser may scroll)
+  const focusins = (container: HTMLElement): (EventTarget | null)[] => {
+    const seen: (EventTarget | null)[] = [];
+    container.addEventListener("focusin", (event) => seen.push(event.target));
+    return seen;
+  };
+
+  it("rows [r2] and expanded [] at once, focus Open Beta: Beta's row goes and nothing in the table takes focus", async () => {
+    const { rerender, container } = mount({ expanded: ["r1"] });
+    link("Open Beta").focus();
+    const seen = focusins(container);
+    await rerender({ rows: [r2], expanded: [] });
+    expect(seen).toEqual([]);
+  });
+
+  it("detail and expanded [] at once, focus Open Beta: the details column goes and nothing in the table takes focus", async () => {
+    const { rerender, container } = mount({ expanded: ["r1"] });
+    link("Open Beta").focus();
+    const seen = focusins(container);
+    await rerender({ detail: undefined, expanded: [] });
+    expect(seen).toEqual([]);
+  });
+
+  // The application's own $state, changed in place: `rows` stays the same array while its rows change
+  interface Own {
+    rows: Item[];
+    expanded: (string | number)[];
+  }
+  function mountState(rows: Item[], expanded: string[]) {
+    let own: Own = { rows, expanded };
+    const view = render(StateTable<Item>, {
+      ...given,
+      rows,
+      expanded,
+      onexpand: () => {},
+      onstate: (state: Own) => (own = state),
+    });
+    return { ...view, own: () => own };
+  }
+
+  it("the application sets expanded [] from its own $effect: focus on Details for Beta", async () => {
+    const { rerender } = mountState([r1, r2], ["r1"]);
+    link("Open Beta").focus();
+    await rerender({ closing: true });
+    expect(document.activeElement).toBe(button("Details for Beta"));
+  });
+
+  it("rows [r1, r2] spliced in place to [r2] and expanded [] at once, focus Open alpha: focus on Details for alpha", async () => {
+    const { own } = mountState([r1, r2], ["r2"]);
+    link("Open alpha").focus();
+    own().rows.splice(0, 1);
+    own().expanded = [];
+    await tick();
+    expect(document.activeElement).toBe(button("Details for alpha"));
+  });
+
+  it("rows [r1, r2, r3] spliced in place to [r1, r3] and expanded [] at once, focus Open alpha: nothing in the table takes focus", async () => {
+    const r3: Item = {
+      id: "r3",
+      name: "gamma",
+      code: "G-3",
+      date: "2026-01-03",
+    };
+    const { own, container } = mountState([r1, r2, r3], ["r2"]);
+    link("Open alpha").focus();
+    const seen = focusins(container);
+    own().rows.splice(1, 1);
+    own().expanded = [];
+    await tick();
+    expect(seen).toEqual([]);
+  });
+
+  // Inside a shadow root document.activeElement is the host, so the row that holds focus is found by :focus-within
+  it("inside a shadow root: focus on Details for Beta", async () => {
+    const host = document.body.appendChild(document.createElement("div"));
+    try {
+      const target = host.attachShadow({ mode: "open" });
+      const { rerender } = render(DetailTable<Item>, {
+        target,
+        props: { ...given, expanded: ["r1"], onexpand: () => {} },
+      });
+      const shadow = within(target as unknown as HTMLElement);
+      shadow.getByRole("link", { name: "Open Beta" }).focus();
+      await rerender({ expanded: [] });
+      expect(target.activeElement).toBe(
+        shadow.getByRole("button", { name: "Details for Beta" }),
+      );
+    } finally {
+      host.remove();
+    }
   });
 });
 
