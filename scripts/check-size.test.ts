@@ -192,16 +192,12 @@ test("jsFigure: sums the figures of the .js files and counts no other file", () 
   assert.deepEqual(jsFigure(files), add(oracle(a), oracle(b)));
 });
 
-test("planted: the same characters on every call, of the requested length", () => {
+test("planted: the same characters on every call, of the requested length, which gzip cannot shrink much", () => {
   for (const length of [100, 9_000, 40_000]) {
     const first = planted(length);
     assert.equal(first, planted(length));
-    assert.equal(first.length, length);
     assert.equal(Buffer.byteLength(first), length, "one byte a character");
   }
-});
-
-test("planted: 40,000 characters gzip to more than 25,000 bytes", () => {
   assert.ok(oracle(Buffer.from(planted(40_000))).gzip > 25_000);
 });
 
@@ -219,12 +215,9 @@ test("SIZE-01: a run inside every budget passes and lists one headroom line per 
   ]);
 });
 
-test("SIZE-01: a probe at exactly 32,000 bytes gzip passes", () => {
-  const r = verdict(good({ probe: probeOf(BUDGET.probe) }));
-  assert.equal(r.code, PASS, text(r));
-});
-
-test("SIZE-01: a probe one byte over is a finding naming figure, budget and the bytes over", () => {
+test("SIZE-01: a probe at exactly 32,000 bytes gzip passes; one byte over is a finding naming the bytes over", () => {
+  const ok = verdict(good({ probe: probeOf(BUDGET.probe) }));
+  assert.equal(ok.code, PASS, text(ok));
   const r = verdict(good({ probe: probeOf(BUDGET.probe + 1) }));
   assert.equal(r.code, FINDING, text(r));
   assert.equal(r.details[0], "probe 32,001 of 32,000 B gzip, 1 B over");
@@ -264,31 +257,20 @@ test("SIZE-01: a probe holding no module of the package's dist/index.js is could
   assert.match(text(r), /index\.js/);
 });
 
-test("SIZE-01: a static canary that rises by its planted gzip less the slack passes, one byte less is could not check", () => {
-  const probe = good().probe;
-  const staticWith = (rise: number): Emitted[] => [
-    ...probe,
-    { fileName: "planted.js", bytes: exactGzip(rise) },
-  ];
-  const ok = verdict(good({ staticCanary: staticWith(needed()) }));
-  assert.equal(ok.code, PASS, text(ok));
-  const short = verdict(good({ staticCanary: staticWith(needed() - 1) }));
-  assert.equal(short.code, CANNOT, text(short));
-  assert.match(text(short), /static/i);
-});
-
-test("SIZE-01: a dynamic canary that rises by its planted gzip less the slack, in a lazy chunk, passes; one byte less is could not check", () => {
-  const probe = good().probe;
-  const dynamicWith = (rise: number): Emitted[] => [
-    ...probe,
-    { fileName: "lazy.js", bytes: exactGzip(rise) },
-  ];
-  const ok = verdict(good({ dynamicCanary: dynamicWith(needed()) }));
-  assert.equal(ok.code, PASS, text(ok));
-  const short = verdict(good({ dynamicCanary: dynamicWith(needed() - 1) }));
-  assert.equal(short.code, CANNOT, text(short));
-  assert.match(text(short), /dynamic/i);
-});
+for (const canary of ["static", "dynamic"] as const)
+  test(`SIZE-01: a ${canary} canary that rises by its planted gzip less the slack passes, one byte less is could not check`, () => {
+    const rising = (rise: number): Partial<Measured> => ({
+      [`${canary}Canary`]: [
+        ...good().probe,
+        { fileName: "planted.js", bytes: exactGzip(rise) },
+      ],
+    });
+    const ok = verdict(good(rising(needed())));
+    assert.equal(ok.code, PASS, text(ok));
+    const short = verdict(good(rising(needed() - 1)));
+    assert.equal(short.code, CANNOT, text(short));
+    assert.match(text(short), new RegExp(canary, "i"));
+  });
 
 test("SIZE-01: a dynamic canary with a single JavaScript file is could not check, however much it rose", () => {
   const dynamicCanary: Emitted[] = [

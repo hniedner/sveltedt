@@ -125,25 +125,18 @@ export function figureOf(bytes: Uint8Array): Figure {
   };
 }
 
-const plus = (a: Figure, b: Figure): Figure => ({
-  min: a.min + b.min,
-  gzip: a.gzip + b.gzip,
-  brotli: a.brotli + b.brotli,
-});
-const minus = (a: Figure, b: Figure): Figure => ({
-  min: a.min - b.min,
-  gzip: a.gzip - b.gzip,
-  brotli: a.brotli - b.brotli,
+/** `a` plus `sign` times `b`, field by field. */
+const sum = (a: Figure, b: Figure, sign = 1): Figure => ({
+  min: a.min + sign * b.min,
+  gzip: a.gzip + sign * b.gzip,
+  brotli: a.brotli + sign * b.brotli,
 });
 const isJs = (f: Emitted): boolean => f.fileName.endsWith(".js");
 
 /** The sum of the figures of the `.js` files among `files`; other files are not counted. */
 export function jsFigure(files: readonly Emitted[]): Figure {
-  return files.filter(isJs).reduce((sum, f) => plus(sum, figureOf(f.bytes)), {
-    min: 0,
-    gzip: 0,
-    brotli: 0,
-  });
+  const zero = { min: 0, gzip: 0, brotli: 0 };
+  return files.filter(isJs).reduce((s, f) => sum(s, figureOf(f.bytes)), zero);
 }
 
 /** The report of `m`: every figure, each path's difference (with minus probe, field by field), the headroom. */
@@ -156,7 +149,7 @@ export function report(m: Measured): Report {
       return [
         p,
         {
-          difference: minus(withPath, probe),
+          difference: sum(withPath, probe, -1),
           with: withPath,
           alone: jsFigure(m.paths[p].alone),
         },
@@ -181,23 +174,34 @@ export function report(m: Measured): Report {
 }
 
 const bytes = (n: number): string => n.toLocaleString("en-US");
+/** Each budget with its statement, its figure (gzip; null when not measured) and what its breach names. */
+const budgets = (
+  r: Report,
+): [string, string, number | null, number, string][] => [
+  ["SIZE-01", "probe", r.probe.gzip, BUDGET.probe, "PRD-P3"],
+  [
+    "SIZE-04",
+    "stylesheet",
+    r.stylesheet?.gzip ?? null,
+    BUDGET.stylesheet,
+    "PRD-P3",
+  ],
+  ...PATHS.map((p): [string, string, number, number, string] => [
+    "SIZE-05",
+    p,
+    r.paths[p].difference.gzip,
+    BUDGET.path,
+    "PRD-P5",
+  ]),
+];
 /** One line per budget: `probe 30,238 of 32,000 B gzip, 1,762 B left` (or `... B over`). */
-function headroomLines(r: Report): string[] {
-  const line = (name: string, figure: number, budget: number): string => {
+const headroomLines = (r: Report): string[] =>
+  budgets(r).map(([, name, figure, budget]) => {
+    if (figure === null) return `${name}: the tarball holds no dist/styles.css`;
     const left = budget - figure;
     return `${name} ${bytes(figure)} of ${bytes(budget)} B gzip, ${bytes(Math.abs(left))} B ${left < 0 ? "over" : "left"}`;
-  };
-  return [
-    line("probe", r.probe.gzip, BUDGET.probe),
-    r.stylesheet
-      ? line("stylesheet", r.stylesheet.gzip, BUDGET.stylesheet)
-      : "stylesheet: the tarball holds no dist/styles.css",
-    ...PATHS.map((p) => line(p, r.paths[p].difference.gzip, BUDGET.path)),
-  ];
-}
+  });
 
-const entryOf = (files: readonly Emitted[]): Emitted | undefined =>
-  files.find((f) => f.isEntry);
 const idsOf = (files: readonly Emitted[]): string[] =>
   files.flatMap((f) => f.moduleIds ?? []);
 const svelteIds = (files: readonly Emitted[]): string[] =>
@@ -207,17 +211,20 @@ const svelteIds = (files: readonly Emitted[]): string[] =>
 function unread(m: Measured): string[] {
   const reads = (files: readonly Emitted[], file: string): boolean =>
     idsOf(files).includes(`${m.dist}/${file}`);
-  const exported = (files: readonly Emitted[]): string[] =>
-    entryOf(files)?.exports ?? [];
   const found: string[] = [];
-  const probeExports = exported(m.probe);
-  if (
-    probeExports.length !== PROBE_NAMES.length ||
-    !PROBE_NAMES.every((n) => probeExports.includes(n))
-  )
-    found.push(
-      `SIZE-01 the probe's entry exports [${probeExports.join(", ")}], not exactly ${PROBE_NAMES.join(" and ")}`,
-    );
+  // What is wrong with the entry's exports: they must be the probe's names, exactly or (`more`) with a path's too
+  const wrong = (
+    files: readonly Emitted[],
+    more: boolean,
+  ): string | undefined => {
+    const names = files.find((f) => f.isEntry)?.exports ?? [];
+    const held = PROBE_NAMES.every((n) => names.includes(n));
+    return held && names.length > PROBE_NAMES.length === more
+      ? undefined
+      : `exports [${names.join(", ")}], not ${PROBE_NAMES.join(" and ")}${more ? " and more" : " exactly"}`;
+  };
+  const probeWrong = wrong(m.probe, false);
+  if (probeWrong) found.push(`SIZE-01 the probe's entry ${probeWrong}`);
   if (!reads(m.probe, m.entries["."]))
     found.push(
       `SIZE-01 the probe's build holds no module of the package's dist/${m.entries["."]}`,
@@ -227,14 +234,8 @@ function unread(m: Measured): string[] {
       "SIZE-03 the svelte-external build holds no module of the laid-out package",
     );
   for (const p of PATHS) {
-    const names = exported(m.paths[p].with);
-    if (
-      names.length <= PROBE_NAMES.length ||
-      !PROBE_NAMES.every((n) => names.includes(n))
-    )
-      found.push(
-        `SIZE-05 the probe with ${p} exports [${names.join(", ")}], not ${PROBE_NAMES.join(" and ")} and more`,
-      );
+    const pathWrong = wrong(m.paths[p].with, true);
+    if (pathWrong) found.push(`SIZE-05 the probe with ${p} ${pathWrong}`);
     if (!reads(m.paths[p].with, m.entries[p]))
       found.push(
         `SIZE-05 the probe with ${p} holds no module of the package's dist/${m.entries[p]}`,
@@ -257,23 +258,10 @@ function findings(m: Measured, r: Report): string[] {
       found.push(
         `SIZE-02 ${name} ${m.versions[name]} is installed; the budgets were measured with ${PINNED[name]}: re-base in this pull request (the new version in scripts/check-size.ts, the old and new figures in its text)`,
       );
-  const stop = "this stops the work and goes to the owner";
-  if (r.headroom.probe !== null && r.headroom.probe < 0)
-    found.push(
-      `SIZE-01 the probe measures ${bytes(r.probe.gzip)} B gzip, over its budget of ${bytes(BUDGET.probe)} B: ${stop} (PRD-P3)`,
-    );
-  if (
-    r.stylesheet &&
-    r.headroom.stylesheet !== null &&
-    r.headroom.stylesheet < 0
-  )
-    found.push(
-      `SIZE-04 the stylesheet measures ${bytes(r.stylesheet.gzip)} B gzip, over its budget of ${bytes(BUDGET.stylesheet)} B: ${stop} (PRD-P3)`,
-    );
-  for (const p of PATHS)
-    if (r.paths[p].difference.gzip > BUDGET.path)
+  for (const [id, name, figure, budget, prd] of budgets(r))
+    if (figure !== null && figure > budget)
       found.push(
-        `SIZE-05 ${p} adds ${bytes(r.paths[p].difference.gzip)} B gzip to the probe, over its budget of ${bytes(BUDGET.path)} B: ${stop} (PRD-P5)`,
+        `${id} ${name} measures ${bytes(figure)} B gzip, over its budget of ${bytes(budget)} B: this stops the work and goes to the owner (${prd})`,
       );
   const leaked = svelteIds(m.external);
   if (leaked.length)
@@ -428,21 +416,15 @@ const versionOf = (file: string): string =>
 
 /** The installed versions, read from the repository's install (Rolldown from Vite's own folder). */
 function installed(root: string): Versions {
+  const at = (name: string): string =>
+    join(root, "node_modules", name, "package.json");
   // Vite's real folder: pnpm links it, and Rolldown is found only beside the real one
-  const vite = realpathSync(join(root, "node_modules", "vite", "package.json"));
+  const vite = realpathSync(at("vite"));
   return {
     vite: versionOf(vite),
     rolldown: versionOf(createRequire(vite).resolve("rolldown/package.json")),
-    svelte: versionOf(join(root, "node_modules", "svelte", "package.json")),
-    plugin: versionOf(
-      join(
-        root,
-        "node_modules",
-        "@sveltejs",
-        "vite-plugin-svelte",
-        "package.json",
-      ),
-    ),
+    svelte: versionOf(at("svelte")),
+    plugin: versionOf(at("@sveltejs/vite-plugin-svelte")),
   };
 }
 
