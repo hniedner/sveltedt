@@ -4,6 +4,7 @@
 import assert from "node:assert/strict";
 import { brotliCompressSync, gzipSync } from "node:zlib";
 import { test } from "node:test";
+import { transform } from "lightningcss";
 import { CANNOT, FINDING, PASS } from "./pinned.ts";
 import {
   BUDGET,
@@ -79,6 +80,42 @@ function exactGzip(target: number): Buffer {
   throw new Error(`no bytes with gzip ${target}`);
 }
 
+/** Lightning CSS's minified `css`, straight from the library: an oracle independent of the code under test. */
+const minified = (css: Uint8Array): Buffer =>
+  Buffer.from(
+    transform({ filename: "styles.css", code: css, minify: true }).code,
+  );
+const cssCache = new Map<number, Buffer>();
+/** A stylesheet whose Lightning CSS-minified file measures exactly `target` bytes gzip (level 9). */
+function cssWithMinifiedGzip(target: number): Buffer {
+  const cached = cssCache.get(target);
+  if (cached) return cached;
+  const css = (n: number, k: number): Buffer =>
+    Buffer.from(
+      `.t{--v:${noise(11, n).toString("base64").replace(/=/g, "")};--w:${"a".repeat(k + 1)}}`,
+    );
+  const found = (c: Buffer): Buffer | undefined => {
+    if (oracle(minified(c)).gzip !== target) return undefined;
+    cssCache.set(target, c);
+    return c;
+  };
+  for (let n = Math.max(1, target - 100); n <= target * 2; n++) {
+    const hit = found(css(n, 0));
+    if (hit) return hit;
+    if (oracle(minified(css(n, 0))).gzip < target) continue;
+    // One noise byte more can add two bytes of gzip and skip `target`: grow a run of one letter after the noise that
+    // was still short of it, which adds at most a byte at a time
+    for (let k = 1; k <= 256; k++) {
+      const c = css(n - 1, k);
+      const late = found(c);
+      if (late) return late;
+      if (oracle(minified(c)).gzip > target) break;
+    }
+    break;
+  }
+  throw new Error(`no stylesheet with minified gzip ${target}`);
+}
+
 const ENTRY: Emitted = {
   fileName: "index.js",
   bytes: Buffer.from("export{DataTable,Pagination};"),
@@ -137,6 +174,7 @@ function good(over: Partial<Measured> = {}): Measured {
     versions: {
       vite: PINNED.vite,
       rolldown: PINNED.rolldown,
+      lightningcss: PINNED.lightningcss,
       svelte: "5.1.0",
       plugin: "6.0.0",
     },
@@ -163,7 +201,7 @@ function good(over: Partial<Measured> = {}): Measured {
       { fileName: "loader.js", bytes: Buffer.from("import('./lazy.js')") },
     ],
     paths: pathsOf(probe),
-    stylesheet: exactGzip(7_000),
+    stylesheet: cssWithMinifiedGzip(3_000),
     ...over,
   };
 }
@@ -207,23 +245,23 @@ test("SIZE-01: a run inside every budget passes and lists one headroom line per 
   const r = verdict(good());
   assert.equal(r.code, PASS, text(r));
   assert.deepEqual(r.details.slice(0, 5), [
-    "probe 30,238 of 32,000 B gzip, 1,762 B left",
-    "stylesheet 7,000 of 8,000 B gzip, 1,000 B left",
+    "probe 30,238 of 35,000 B gzip, 4,762 B left",
+    "stylesheet 3,000 of 4,000 B gzip, 1,000 B left",
     "connection 5,000 of 8,000 B gzip, 3,000 B left",
     "local 6,500 of 8,000 B gzip, 1,500 B left",
     "query 7,250 of 8,000 B gzip, 750 B left",
   ]);
 });
 
-test("SIZE-01: a probe at exactly 32,000 bytes gzip passes; one byte over is a finding naming the bytes over", () => {
+test("SIZE-01: a probe at exactly 35,000 bytes gzip passes; one byte over is a finding naming the bytes over", () => {
   const ok = verdict(good({ probe: probeOf(BUDGET.probe) }));
   assert.equal(ok.code, PASS, text(ok));
   const r = verdict(good({ probe: probeOf(BUDGET.probe + 1) }));
   assert.equal(r.code, FINDING, text(r));
-  assert.equal(r.details[0], "probe 32,001 of 32,000 B gzip, 1 B over");
+  assert.equal(r.details[0], "probe 35,001 of 35,000 B gzip, 1 B over");
   assert.match(
     text(r),
-    /^SIZE-01 probe measures 32,001 B gzip, over its budget of 32,000 B/m,
+    /^SIZE-01 probe measures 35,001 B gzip, over its budget of 35,000 B/m,
   );
 });
 
@@ -304,7 +342,7 @@ test("SIZE-01: a finding is reported ahead of a failed canary", () => {
 });
 
 test("SIZE-01: every finding is listed, not only the first", () => {
-  const m = good({ stylesheet: exactGzip(BUDGET.stylesheet + 1) });
+  const m = good({ stylesheet: cssWithMinifiedGzip(BUDGET.stylesheet + 1) });
   m.versions = { ...m.versions, vite: "9.9.9" };
   m.probe = [...m.probe, { fileName: "leak.css", bytes: Buffer.from("a{}") }];
   const r = verdict(m);
@@ -312,7 +350,7 @@ test("SIZE-01: every finding is listed, not only the first", () => {
   for (const marker of [
     "9.9.9",
     "leak.css",
-    "SIZE-04 stylesheet measures 8,001",
+    "SIZE-04 stylesheet measures 4,001",
   ]) {
     assert.ok(text(r).includes(marker), `${marker} listed: ${text(r)}`);
   }
@@ -336,6 +374,15 @@ test("SIZE-02: rolldown at another version, vite as recorded, is a finding namin
   assert.equal(r.code, FINDING, text(r));
   assert.match(text(r), /1\.9\.0/);
   assert.ok(text(r).includes(PINNED.rolldown));
+});
+
+test("SIZE-02: lightningcss at another version, the other two as recorded, is a finding naming both versions", () => {
+  const m = good();
+  m.versions = { ...m.versions, lightningcss: "1.9.0" };
+  const r = verdict(m);
+  assert.equal(r.code, FINDING, text(r));
+  assert.match(text(r), /^SIZE-02 lightningcss 1\.9\.0 is installed/m);
+  assert.ok(text(r).includes(PINNED.lightningcss));
 });
 
 // ---- SIZE-03 ------------------------------------------------------------------------------------------------------
@@ -380,21 +427,63 @@ test("SIZE-03: a canary that finds no svelte module is could not check", () => {
 
 // ---- SIZE-04 ------------------------------------------------------------------------------------------------------
 
-test("SIZE-04: a stylesheet at exactly 8,000 bytes gzip passes, one byte more is a finding", () => {
-  const ok = verdict(good({ stylesheet: exactGzip(BUDGET.stylesheet) }));
+test("SIZE-04: a stylesheet whose minified file is exactly 4,000 bytes gzip passes, one byte more is a finding", () => {
+  const ok = verdict(
+    good({ stylesheet: cssWithMinifiedGzip(BUDGET.stylesheet) }),
+  );
   assert.equal(ok.code, PASS, text(ok));
-  const over = verdict(good({ stylesheet: exactGzip(BUDGET.stylesheet + 1) }));
+  const over = verdict(
+    good({ stylesheet: cssWithMinifiedGzip(BUDGET.stylesheet + 1) }),
+  );
   assert.equal(over.code, FINDING, text(over));
-  assert.ok(text(over).includes("stylesheet 8,001 of 8,000 B gzip, 1 B over"));
-  assert.match(text(over), /^SIZE-04 stylesheet measures 8,001 B gzip/m);
+  assert.ok(text(over).includes("stylesheet 4,001 of 4,000 B gzip, 1 B over"));
+  assert.match(text(over), /^SIZE-04 stylesheet measures 4,001 B gzip/m);
 });
 
-test("SIZE-04: a stylesheet that already holds the planted comment does not rise by it: could not check", () => {
+test("SIZE-04: the budget is held on the minified file: a shipped file over 4,000 bytes gzip passes when its comment is not counted", () => {
   const comment = Buffer.from(`/*${planted(9_000)}*/`);
-  const stylesheet = Buffer.concat([Buffer.from("a{}"), comment, comment]);
+  const stylesheet = Buffer.concat([cssWithMinifiedGzip(3_000), comment]);
+  assert.ok(
+    oracle(stylesheet).gzip > BUDGET.stylesheet,
+    "the shipped file is over",
+  );
   const r = verdict(good({ stylesheet }));
+  assert.equal(r.code, PASS, text(r));
+  assert.equal(r.details[1], "stylesheet 3,000 of 4,000 B gzip, 1,000 B left");
+});
+
+test("SIZE-04: a stylesheet that already holds the planted rules does not rise by them: could not check", () => {
+  // The canary plants 9,000 characters of rules; the same characters already in the file compress away.
+  const stylesheet = cssWithMinifiedGzip(3_000);
+  const held = Buffer.from(`.t{--v:${planted(4_000)}}`);
+  assert.ok(oracle(minified(held)).gzip < BUDGET.stylesheet);
+  const r = verdict(good({ stylesheet: held }));
   assert.equal(r.code, CANNOT, text(r));
-  assert.match(text(r), /^SIZE-04 the stylesheet with its planted comment/m);
+  assert.match(text(r), /^SIZE-04 .*planted rules/m);
+  assert.equal(verdict(good({ stylesheet })).code, PASS);
+});
+
+test("SIZE-04: a stylesheet Lightning CSS cannot parse is could not check, and its figure cannot be measured", () => {
+  const m = good({ stylesheet: Buffer.from("a { color: red; ; }}") });
+  const r = verdict(m);
+  assert.equal(r.code, CANNOT, text(r));
+  assert.match(text(r), /^SIZE-04 .*Lightning CSS/m);
+  assert.ok(
+    r.details.includes(
+      "stylesheet: Lightning CSS cannot measure dist/styles.css",
+    ),
+    text(r),
+  );
+  assert.equal(report(m).minified, null);
+  assert.equal(report(m).headroom.stylesheet, null);
+});
+
+test("SIZE-04: a stylesheet that minifies to nothing (empty, a comment alone) is could not check", () => {
+  for (const css of ["", "/* only a comment */"]) {
+    const r = verdict(good({ stylesheet: Buffer.from(css) }));
+    assert.equal(r.code, CANNOT, `${JSON.stringify(css)}: ${text(r)}`);
+    assert.match(text(r), /^SIZE-04 .*minifies to nothing/m);
+  }
 });
 
 test("SIZE-04: a tarball with no stylesheet is could not check", () => {
@@ -464,7 +553,7 @@ for (const path of PATHS) {
 // ---- the report ---------------------------------------------------------------------------------------------------
 
 test("SIZE-01: the report holds every figure, each path's difference field by field, and the headroom", () => {
-  const m = good({ probe: probeOf(32_500) });
+  const m = good({ probe: probeOf(35_500) });
   const probe = jsOracle(m.probe);
   const expectedPath = (path: ExportPath) => ({
     difference: sub(jsOracle(m.paths[path].with), probe),
@@ -477,6 +566,7 @@ test("SIZE-01: the report holds every figure, each path's difference field by fi
     probe,
     external: jsOracle(m.external),
     stylesheet: oracle(m.stylesheet as Uint8Array),
+    minified: oracle(minified(m.stylesheet as Uint8Array)),
     paths: {
       connection: expectedPath("connection"),
       local: expectedPath("local"),
@@ -496,7 +586,21 @@ test("SIZE-01: the report holds every figure, each path's difference field by fi
 test("SIZE-04: with no stylesheet the report holds null for its figure and its headroom, and the rest as before", () => {
   const r = report(good({ stylesheet: undefined }));
   assert.equal(r.stylesheet, null);
+  assert.equal(r.minified, null);
   assert.equal(r.headroom.stylesheet, null);
-  assert.equal(r.headroom.probe, 1_762);
+  assert.equal(r.headroom.probe, 4_762);
   assert.equal(r.probe.gzip, 30_238);
+});
+
+test("SIZE-04: a planted comment raises the shipped figure and leaves the minified figure as it was", () => {
+  const base = cssWithMinifiedGzip(3_000);
+  const comment = Buffer.from(`/*${planted(9_000)}*/`);
+  const before = report(good({ stylesheet: base }));
+  const after = report(good({ stylesheet: Buffer.concat([base, comment]) }));
+  assert.deepEqual(after.minified, before.minified);
+  assert.deepEqual(before.minified, oracle(minified(base)));
+  assert.ok(
+    (after.stylesheet?.gzip ?? 0) > (before.stylesheet?.gzip ?? 0) + 5_000,
+  );
+  assert.equal(after.headroom.stylesheet, 1_000);
 });
