@@ -29,7 +29,15 @@ A standard tool is judged by its exit code. A check of our own (`scripts/check-*
   step's kind is present (no site, no stylesheet yet, no change under `src/`);
 - **a planted canary** where a PRD statement asks for one: the inline-script scan (PRD-W4), the stylesheet scans
   (PRD-E1 and the theming statements), the class scan (THEME-08) and the workflow and settings scan (SUP-01, SUP-03
-  and SUP-06 to SUP-10 of `spec/release.md`); the diff-coverage reader also reads a planted report first.
+  and SUP-06 to SUP-10 of `spec/release.md`); the diff-coverage reader also reads a planted report first; the size
+  step (SIZE-01, SIZE-03 and SIZE-04 of `spec/package.md`) builds its planted probes and measures its planted
+  stylesheet comment with every run.
+
+**The size step.** `check-size.ts` holds the packed package to PRD-P3's and PRD-P5's budgets; a run that builds the
+probes writes `reports/size/size.json`, which CI keeps with the other reports, and prints each figure, its budget and
+its headroom. A figure over its budget stops the work and goes to the owner; no one raises a budget alone. A pull
+request that moves Vite or Rolldown fails SIZE-02 until it re-bases: it records the new versions in `check-size.ts` and
+writes the old and new figures in its text (decision record 014).
 
 Each check has its own tests showing it refuse every failure listed in its section.
 

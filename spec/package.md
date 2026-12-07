@@ -41,6 +41,8 @@
   (PRD-K2, PRD-B23, in part).
   REF-01 to REF-03 state the API reference generated from the packed declarations and its descriptions, and REF-04
   the docs' links (PRD-D2, in part); REF-01 is also PRD-K1's report of the exports.
+  SIZE-01 to SIZE-05 state the size budgets of the gate: the table and pager's probe, the pinned bundler, the
+  runtime-external build, the stylesheet (PRD-P3) and each further export path (PRD-P5).
 
 ## Conventions
 
@@ -1376,6 +1378,120 @@ fragment MUST be empty, `top`, one of that file's heading anchors, or an `id` or
 - Layer: static check.
 - Traces: PRD-D2.
 
+## 5. The size budgets (SIZE)
+
+The size step (`scripts/check-size.ts`) packs the package as PKG-01 does, lays the unpacked package out as a consumer's
+install (`node_modules/@coding_doc/sveltedt` in a folder of its own, with its own `package.json` and the repository's
+installs of the packed manifest's `dependencies` and `peerDependencies`), and builds probe entries there with the
+repository's Vite in production mode and the Svelte plugin. A probe's figure is the sum over every JavaScript file the
+build emits (the entry and every chunk, eager and lazy, the Svelte runtime included): its bytes as minified, gzip at
+level 9 and brotli. KB is 1,000 bytes (PRD-P3); figures are given in bytes. Each run empties `reports/size/` first; a
+run that builds the probes writes `reports/size/size.json` there (its verdict, the versions of Vite and Rolldown that
+built and of Svelte and the Svelte plugin, every figure, each budget and its headroom), which CI keeps with the other
+reports, and prints one line per budget with its figure, budget and headroom, whether it passes or not. A run that stops
+before it builds (the package cannot be packed, or its manifest exports no file under `dist/` for a probed path) is
+could not check and writes no report. A figure over its budget stops the work and goes to the owner (PRD-P3, PRD-P5); a
+budget changes only by the owner's word.
+
+**SIZE-01** The probe that re-exports `DataTable` and `Pagination` from the package MUST measure at most 32,000 bytes
+gzip.
+- Examples (the probe is `export { DataTable, Pagination } from "@coding_doc/sveltedt";`, its entry's exports kept
+  as written; the canaries run with every check, in the same folder):
+
+  | Build | Result |
+  |---|---|
+  | the probe | passes at 32,000 bytes or less; one byte more is a finding naming figure, budget and headroom |
+  | the probe also re-exporting a planted module (40,000 characters from a seeded generator, which gzip cannot shrink much) | the figure rises by at least the planted module's own gzip less 1,000 bytes: found |
+  | the probe also exporting a function that imports the planted module with `import()` | likewise, from a lazy chunk |
+  | a file that is not JavaScript (a component's style as CSS) in the probe, the svelte-external build or a path's build | finding: neither figure would count it |
+
+  Could not check, unless the build read the package: the entry's exports are exactly `DataTable` and `Pagination`, and
+  the build's modules include the file the packed manifest exports for `.` (`dist/index.js`) of the laid-out package; or
+  when a canary row does not rise by its planted gzip less 1,000 bytes, or the dynamic one emits a single JavaScript
+  file (no lazy chunk). The verdict is could not check first, then every finding, then the canaries. Break that turns it
+  red: a statement holding the planted 40,000 characters added at module level to the packed `dist/index.js` (a side
+  effect, which the build keeps).
+- Reason: PRD-P3's budget, measured as libraries that enforce one do (size-limit's tree-shaken probe), on what a
+  consumer installs. Without its exports kept the probe keeps 1,918 bytes (MEASURED 2026-12-07), so the exports and the
+  package's modules are the proof that the figure is the table's; a canary that only goes over the budget would pass on
+  the dynamic loader's own bytes, so each must show its planted bytes counted. A probe that also mounts both components
+  measures 32,979 bytes at the tip of the branch `feat/selection` at bba88b92 (merge of #602), before selection merged
+  into main (MEASURED 2026-12-07): `mount` is the runtime every Svelte application pays once, not the table's (decision
+  record 014).
+- Layer: gate step `size`.
+- Traces: PRD-P3.
+
+**SIZE-02** The `vite` and `rolldown` that build the probes (the versions the running Vite reports) MUST be the exact
+versions recorded beside the budgets in `scripts/check-size.ts`.
+- Examples:
+
+  | Installed | Result |
+  |---|---|
+  | both as recorded | passes |
+  | `vite` another version | finding naming both versions and the re-base |
+  | `rolldown` another version, `vite` as recorded | likewise |
+
+  The report is written before the versions are judged, so a re-base has the new figures. Break that turns it red:
+  the recorded `rolldown` version changed.
+- Reason: PRD-P3 pins the bundler and its minifier so that an upgrade is a recorded re-base of the budget, never a
+  silent one. Vite 8 bundles with Rolldown, and its minifier (Oxc's) runs inside Rolldown; Vite asks for `~1.3.4`, so
+  Rolldown can move without Vite. A re-base happens in the pull request that moves either: the new versions in
+  `check-size.ts` and the old and new figures in its text; the budgets stay.
+- Layer: gate step `size`.
+- Traces: PRD-P3.
+
+**SIZE-03** The probe built with `svelte` and every `svelte/*` path external MUST hold no module of the `svelte`
+package.
+- Examples (its figures go into the report, not budgeted):
+
+  | Build | Result |
+  |---|---|
+  | the probe with `/^svelte($\|\/)/` external | passes: no module under `node_modules/svelte/` |
+  | the canary: only `svelte` and `svelte/internal/client` external | modules of `svelte` in the output, as it must find |
+
+  Could not check, unless the build read the package: its entry exports exactly `DataTable` and `Pagination` and its
+  modules include the laid-out package's; or when the canary finds no module of `svelte`. Break that turns it red: the
+  external list narrowed to the canary's.
+- Reason: PRD-P3's runtime-external build tells a change of the Svelte runtime apart from the component's own growth;
+  it says so only if no runtime module is left in it (29 are left with the canary's list, MEASURED 2026-12-07).
+- Layer: gate step `size`.
+- Traces: PRD-P3.
+
+**SIZE-04** The stylesheet exactly as the tarball holds it (`dist/styles.css`) MUST measure at most 8,000 bytes gzip.
+- Examples (raw, gzip and brotli go into the report):
+
+  | Stylesheet | Result |
+  |---|---|
+  | the packed file | passes at 8,000 bytes or less; one byte more is a finding |
+  | the packed file and a planted comment of 9,000 characters from the seeded generator | the figure rises by at least the comment's own gzip less 1,000 bytes: found |
+
+  Could not check when the tarball holds no `dist/styles.css`, or when the canary falls short. Break that turns it
+  red: the planted comment added to the packed file.
+- Reason: PRD-P3's stylesheet budget, measured on what ships: DataTables' core and its extensions' CSS sum to 7,685
+  bytes gzip the same way (MEASURED 2026-11-18, PRD-P3).
+- Layer: gate step `size`.
+- Traces: PRD-P3.
+
+**SIZE-05** For each further export path, the probe with that path's exports also re-exported MUST measure at most
+8,000 bytes gzip more than the probe alone.
+- Examples (each path's standalone figure, the path's exports alone, goes into the report, not budgeted):
+
+  | Path | Budget of the difference |
+  |---|---|
+  | `./connection` | 8,000 bytes |
+  | `./local` | 8,000 bytes |
+  | `./query` | 8,000 bytes |
+
+  One byte over is a finding naming the path. Could not check, unless each build read the package: the entry's
+  exports hold `DataTable`, `Pagination` and more, and its modules (and those of the path alone) include the file the
+  packed manifest exports for the path (`dist/connection/index.js`, `dist/local/index.js`, `dist/local/query.js`).
+  Break that turns it red: the probe of `./local` also re-exporting the planted module.
+- Reason: importing a data source must not cost the table's budget (PRD-P5). P5 names 8 KB for the connection helper
+  and the local data source; `./query` takes the same figure, INFERRED from P5's "each further export path has a size
+  budget", the only figure it gives (decision record 014).
+- Layer: gate step `size`.
+- Traces: PRD-P5.
+
 ## Trace
 
 ### Statement -> PRD
@@ -1447,6 +1563,11 @@ fragment MUST be empty, `top`, one of that file's heading anchors, or an `id` or
 | REF-02 | PRD-D2 |
 | REF-03 | PRD-D2 |
 | REF-04 | PRD-D2 |
+| SIZE-01 | PRD-P3 |
+| SIZE-02 | PRD-P3 |
+| SIZE-03 | PRD-P3 |
+| SIZE-04 | PRD-P3 |
+| SIZE-05 | PRD-P5 |
 
 ### PRD must -> statements
 
@@ -1470,6 +1591,8 @@ fragment MUST be empty, `top`, one of that file's heading anchors, or an `id` or
 | PRD-T11 | CON-12, CON-13, CON-40, CON-41, CON-42, CON-43 | in part: the Tailwind 4 host; the Bootstrap 5.3 host in a SvelteKit app (CON-40 to CON-43); the none and Bootstrap 5.3 hosts are THEME-10 and THEME-11 of `spec/table.md` |
 | PRD-D9 | CON-41, CON-45, CON-46 | in part: an application's rule of a class and an element on the Bootstrap host (CON-41), a single-class hook rule in both load orders (CON-45) and a hook rule in a component's `<style>` block, scoped and with `:global(...)` (CON-46); the rest is THEME-11 and THEME-47 of `spec/table.md` and the styling guide |
 | PRD-S1 | CON-03, CON-04, CON-05, CON-07, CON-22, CON-23, CON-24, CON-33, CON-34, CON-35 | in part: the server-rendered half, in the three apps: the server HTML, the header, the listener, and no violation on their pages after a first load and a client-side navigation (CON-07); the client-rendered half is in `spec/site.md` (POL-01, POL-02, POL-04); the component injecting no `style`, `link` or `script` is `spec/table.md`'s FOOT-04, and its build holding no `eval`, `new Function` or string timers has no statement yet |
+| PRD-P3 | SIZE-01, SIZE-02, SIZE-03, SIZE-04 | in full: the probe and its canaries, the pinned Vite and Rolldown, the runtime-external build, the stylesheet's figure and budget, the report CI keeps |
+| PRD-P5 | SIZE-05 | in full: the differences of `./connection`, `./local` and `./query` (its figure INFERRED from P5), each path's standalone figure in the report |
 
 PRD musts touched by this file and left to later parts: PRD-K1, PRD-K2, PRD-W8, PRD-D1, PRD-D2, PRD-D9, PRD-S1, PRD-T3, PRD-T11, PRD-D3 and PRD-B14
 (as above). PRD-W9's
