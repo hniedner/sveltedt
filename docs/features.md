@@ -158,10 +158,9 @@ is in [What SvelteDT does not do yet](not-yet.md). SvelteDT holds:
   `detail` that is not a snippet, a `detail` without a `detailName` or an `onexpand`, an `expanded` that is not a list
   of row ids, or a `detailName` that gives no text for a row gets the alert, which keeps "Reset table". Proved by
   component tests, and in Chromium, Firefox and WebKit on the test site's selection page: focus staying on a pressed
-  button, and the details column 40 px wide, counted in the table's width, while columns are resizable. Limits: the
-  Tab order through a detail row and the details column's place when columns move are not yet proved in a browser
-  ([#579](https://github.com/hniedner/sveltedt/issues/579)); the button shows
-  its open or closed state to assistive technology only, not to the eye
+  button, the details column 40 px wide, counted in the table's width, while columns are resizable, the details column
+  staying directly after the box column when columns move, and the Tab order through a row and its open detail row.
+  Limits: the button shows its open or closed state to assistive technology only, not to the eye
   ([#580](https://github.com/hniedner/sveltedt/issues/580)); focus does not yet move to the button when a detail row
   that holds it closes ([#582](https://github.com/hniedner/sveltedt/issues/582));
 - the `panels` snippet, for the application's own panels (an advanced search, batch actions) that a button in its
