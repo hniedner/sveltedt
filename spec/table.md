@@ -5350,11 +5350,11 @@ holds the word `detailsColumn` ("Details") hidden visually, and whose body cells
 - Traces: PRD-B27.
 
 **CHILD-03** A press on a row's button MUST emit `onexpand` once with the whole next `expanded` list: a new list
-holding the entries of `expanded` in their order, with the row's id, as `getRowId` gave it, added at the end when its
-row is closed, or with every entry that is the same row id left out when it is open. The `expanded` list given is
-not changed.
-- Examples (the test runs every row; one press, as "emits once" defines it; after every row the given `expanded` is
-  unchanged and is not the list of the call):
+holding the entries of `expanded` in their order (none when `expanded` is left out), with the row's id, as `getRowId`
+gave it, added at the end when its row is closed, or with every entry that is the same row id left out when it is
+open. The `expanded` list given is not changed.
+- Examples (the test runs every row; one press, as "emits once" defines it; after every row that gives `expanded`, the
+  given list is unchanged and is not the list of the call):
 
   | `expanded` | Press | `onexpand` receives |
   |---|---|---|
@@ -5364,6 +5364,7 @@ not changed.
   | `['r9', 'r1', 'r2']` | "Details for Beta" | `['r9', 'r2']` |
   | `[]`, with `getRowId` giving the number 7 for r1 and 'r2' for r2 | "Details for Beta" | `[7]` |
   | `['7', 7]`, with `getRowId` giving the number 7 for r1 and 'r2' for r2 | "Details for Beta" | `[]` |
+  | left out | "Details for Beta" | `['r1']` |
 
 - Reason: every state the table receives as one value comes back whole, as `onsort(next)` and `onfilters(next)` do
   (the owner's decision of 2026-12-05): an application writes `expanded = next`. Ids of rows on other pages stay, since
