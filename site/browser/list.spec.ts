@@ -11,6 +11,8 @@ const FIRST_1000 = [
 test("LIST-05, a page of 1000 rows shows all 1000 once they are added", async ({
   page,
 }) => {
+  // The wait for the last part below gets 30 s of its own, so a missing row fails as a count, not a test timeout
+  test.setTimeout(60_000);
   await page.goto("/");
   const body = page.getByRole("table").locator("tbody").getByRole("row");
   await expect(body).toHaveCount(25);
@@ -18,6 +20,10 @@ test("LIST-05, a page of 1000 rows shows all 1000 once they are added", async ({
   await pager
     .getByRole("combobox", { name: "rows per page" })
     .selectOption("1000");
+  // The information line first: a wrong total fails here at once, before the wait for the rows
+  await expect(pager.getByText(/^Showing /)).toHaveText(
+    "Showing 1 to 1,000 of 1,200 rows",
+  );
   // The rows come in parts (ROWS-02): wait until the last part is in
   await expect(body).toHaveCount(1000, { timeout: 30_000 });
   expect(
@@ -25,7 +31,4 @@ test("LIST-05, a page of 1000 rows shows all 1000 once they are added", async ({
       rows.map((row) => row.querySelector("td")?.textContent?.trim() ?? ""),
     ),
   ).toEqual(FIRST_1000);
-  await expect(pager.getByText(/^Showing /)).toHaveText(
-    "Showing 1 to 1,000 of 1,200 rows",
-  );
 });
