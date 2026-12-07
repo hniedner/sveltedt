@@ -11,8 +11,8 @@
   // with `selection`, a `detail` snippet (the paragraph "More about <name>" and the link "Open <name>") and
   // `oncolumnstate`, so each column has a grip (COL-13). Every callback records a copy of its argument in
   // window.__calls and applies it, as an application does, unless `?still` is given, where the selection callbacks
-  // change nothing (SEL-05). `?nodetail` drops the details column (SEL-09). A test replaces `rows`, `selected`, `expanded` and `columnState`
-  // through window.__table.set.
+  // change nothing (SEL-05). `?nodetail` drops the details column (SEL-09). A test replaces `rows`, `selected`,
+  // `expanded` and `columnState` through window.__table.set.
   interface Item {
     id: string;
     name: string;

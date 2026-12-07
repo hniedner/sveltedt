@@ -9,7 +9,6 @@ import {
   chooser,
   columnsButton,
   gripOf,
-  headerOf,
   set,
 } from "./columns-page.ts";
 import { settled } from "./reads.ts";
@@ -56,6 +55,9 @@ test.describe("SEL-05, a box shows only what isSelected says, also after a press
       { rowId: "r1", selected: true },
     ]);
     expect(await shown(rowBox(page, "Beta"))).toEqual(NOT);
+    // Until isSelected does: an answer that comes later is shown
+    await set(page, { selected: ["r1"] });
+    await expect.poll(() => shown(rowBox(page, "Beta"))).toEqual(CHECKED);
   });
 
   test("callbacks change nothing; press the header box: not checked, not mixed", async ({
@@ -67,13 +69,22 @@ test.describe("SEL-05, a box shows only what isSelected says, also after a press
     expect(await shown(pageBox(page))).toEqual(NOT);
   });
 
+  // A second press, which the application answers by clearing r1 at once, shows the box cleared
   test("onselectrow selects r1; press Select row Beta: checked", async ({
     page,
   }) => {
     await page.goto("/select.html");
     await rowBox(page, "Beta").click();
-    expect((await calls(page)).onselectrow).toHaveLength(1);
+    expect((await calls(page)).onselectrow).toEqual([
+      { rowId: "r1", selected: true },
+    ]);
     expect(await shown(rowBox(page, "Beta"))).toEqual(CHECKED);
+    await rowBox(page, "Beta").click();
+    expect((await calls(page)).onselectrow).toEqual([
+      { rowId: "r1", selected: true },
+      { rowId: "r1", selected: false },
+    ]);
+    expect(await shown(rowBox(page, "Beta"))).toEqual(NOT);
   });
 
   test("onselectpage selects r1 and r2; press the header box: checked, and both row boxes checked", async ({
@@ -85,6 +96,15 @@ test.describe("SEL-05, a box shows only what isSelected says, also after a press
     expect(await shown(pageBox(page))).toEqual(CHECKED);
     expect(await shown(rowBox(page, "Beta"))).toEqual(CHECKED);
     expect(await shown(rowBox(page, "alpha"))).toEqual(CHECKED);
+    // A second press, which the application answers by clearing both rows at once, shows every box cleared
+    await pageBox(page).click();
+    expect((await calls(page)).onselectpage).toEqual([true, false]);
+    for (const box of [
+      pageBox(page),
+      rowBox(page, "Beta"),
+      rowBox(page, "alpha"),
+    ])
+      expect(await shown(box)).toEqual(NOT);
   });
 
   test("r1 selected, callbacks change nothing; press the header box: mixed", async ({
@@ -133,7 +153,8 @@ test("SEL-04, Shift and Space with focus on Select row alpha emits one range eve
   });
 });
 
-// The header cells after the box column's, by label, and each body row's cells after its box, in the order shown
+// The box column is first: the first header cell holds the header box, the others are headed by `labels` in that
+// order, and each body row's first cell holds its box (the order of the other cells is COL-09's)
 async function expectBoxFirst(page: Page, labels: string[]) {
   const headers = page.getByRole("columnheader");
   await expect(headers.first().getByRole("checkbox")).toHaveAccessibleName(
@@ -198,17 +219,13 @@ test.describe("SEL-09, the box column stays first", () => {
       exact: true,
     });
     await earlier.click();
-    await expect(headerOf(page, "Date")).toHaveCount(1);
-    await expect
-      .poll(async () => (await calls(page)).oncolumnstate.length)
-      .toBe(1);
+    await expectBoxFirst(page, ["Name", "Date", "Code"]);
     await earlier.click();
-    const { oncolumnstate } = await calls(page);
-    expect(oncolumnstate.at(-1)).toEqual({
-      hidden: [],
-      order: ["date", "name", "code"],
-    });
     await expectBoxFirst(page, ["Date", "Name", "Code"]);
+    expect((await calls(page)).oncolumnstate).toEqual([
+      { hidden: [], order: ["name", "date", "code"] },
+      { hidden: [], order: ["date", "name", "code"] },
+    ]);
   });
 });
 
