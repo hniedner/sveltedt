@@ -150,6 +150,10 @@ describe("CHILD-09", () => {
       "detailName throwing for r1, status 'stopped' (the rows given are read in every state, as their ids)",
       { status: "stopped", detailName: cast(forRow("r1", fail)) },
     ],
+    [
+      "detailName left out, status 'loading' with the rows left out (the check needs no row)",
+      { detailName: undefined, status: "loading", rows: undefined },
+    ],
   ])(
     "%s shows only the fixed alert, no table, and logs the code",
     (_, props) => {
@@ -450,6 +454,11 @@ describe("CHILD-03", () => {
       expect(onexpand.mock.calls[0][0]).not.toBe(expanded);
     },
   );
+  it("expanded left out: a press on Beta's button emits ['r1'] once", async () => {
+    const { onexpand } = mount({ expanded: undefined });
+    await fireEvent.click(button("Details for Beta"));
+    expect(onexpand.mock.calls).toEqual([[["r1"]]]);
+  });
 });
 
 // @spec("CHILD-04")
