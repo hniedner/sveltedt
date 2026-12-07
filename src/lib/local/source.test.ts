@@ -422,8 +422,9 @@ describe("LOCAL-38", () => {
         return row.id;
       },
     }));
+    const rows = vi.fn((l: readonly Row[]) => l);
     const { probe } = mount(
-      { query: { sort: [{ id: "id", direction: "desc" }], limit: 10 } },
+      { query: { sort: [{ id: "id", direction: "desc" }], limit: 10 }, rows },
       all,
     );
     const created = reads;
@@ -431,6 +432,7 @@ describe("LOCAL-38", () => {
     // `rows` runs again and returns the list it returned at creation
     probe.touch();
     await tick();
+    expect(rows).toHaveBeenCalledTimes(2);
     expect(reads).toBe(created);
   });
   it("answers a new list with the held query and reads no row for the same list", async () => {
