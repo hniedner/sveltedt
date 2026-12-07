@@ -198,12 +198,16 @@ function rowsNamed<Row>(
 ): boolean {
   if (!isList(rows)) return true;
   try {
+    // The catch's block emptied returns undefined, which both callers read as false; this range holds only that
+    // block (a directive must lead a statement, and none starts on the catch's line)
+    // Stryker disable BlockStatement: equivalent, see above
     return rows.every((row) => !isEmpty(nameOf(row)));
   } catch {
     return false;
   }
 }
 
+// Stryker restore BlockStatement
 const ALIGNS: readonly unknown[] = ["start", "center", "end"];
 // A setting given as undefined or null counts as not given (sections 17 and 18 of the spec)
 const given = (value: unknown): boolean =>
