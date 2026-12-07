@@ -11,7 +11,7 @@ import {
   gripOf,
   set,
 } from "./columns-page.ts";
-import { settled } from "./reads.ts";
+import { settled, tabKey } from "./reads.ts";
 
 type SelectWindow = Window & {
   __calls: {
@@ -431,4 +431,42 @@ test.describe("CHILD-12, while resizable the details column is 40 px wide with n
       expect(box?.height).toBeGreaterThanOrEqual(24);
     }
   });
+});
+
+// @spec("CHILD-16")
+test("CHILD-16, Tab reaches a row's box, details button and cell controls, then its open detail row's, before the next row", async ({
+  page,
+  browserName,
+}) => {
+  await page.goto("/select.html");
+  await set(page, { expanded: ["r1"] });
+  await expect(
+    page.getByRole("link", { name: "Open Beta", exact: true }),
+    "could not check: Beta's detail row is not open",
+  ).toBeVisible();
+  await pageBox(page).focus();
+  // The name of each control focus lands on: its aria-label, else its text
+  const reached: string[] = [];
+  for (let press = 0; press < 7; press += 1) {
+    await page.keyboard.press(tabKey(browserName));
+    reached.push(
+      await page.evaluate(() => {
+        const active = document.activeElement;
+        return (
+          active?.getAttribute("aria-label") ??
+          active?.textContent?.trim() ??
+          ""
+        );
+      }),
+    );
+  }
+  expect(reached).toEqual([
+    "Select row Beta",
+    "Details for Beta",
+    "Go Beta",
+    "Open Beta",
+    "Select row alpha",
+    "Details for alpha",
+    "Go alpha",
+  ]);
 });

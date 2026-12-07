@@ -42,7 +42,7 @@ export const release: Release = {
         {
           label: "Boxes on the selection page",
           href: "/select.html",
-          shows: "Beta",
+          shows: "Go Beta",
         },
       ],
     },
@@ -54,7 +54,7 @@ export const release: Release = {
         {
           label: "Details on the selection page",
           href: "/select.html",
-          shows: "Beta",
+          shows: "Go Beta",
         },
       ],
     },
