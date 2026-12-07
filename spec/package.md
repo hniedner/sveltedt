@@ -77,7 +77,8 @@
   "Bootstrap 5.3"); each member has its own manifest, configuration, page shell, listener, root layout and list page.
   "The consumer" in CON-01 to CON-19 is the Tailwind 4 app; CON-20 to CON-30 name the plain app, and CON-31 to
   CON-38, CON-42 and CON-43 the Bootstrap app; CON-44 and CON-47 read two apps' builds; CON-45 and CON-46 open the plain
-  app's hook page; CON-48 and CON-49 are the Tailwind 4 app's. Each member's list page is its page at `/`, as the list page.
+  app's hook page; CON-48 and CON-49 are the Tailwind 4 app's. Each member's list page is its page at `/`, as the list
+  page.
   Limit: Node's lookup from a member reaches the Tailwind 4 app's install, so CON-27 and CON-38 hold that their builds
   have no Tailwind.
 - **Data.** Example data is synthetic.
@@ -1046,10 +1047,10 @@ same row elements; and answer a press of the pager and of the sort header.
 **CON-49** In the consumer's slow page, built for production, when "Cancel" goes while it has focus, focus MUST move
 to the `table` element without scrolling, as A11Y-28 of `spec/table.md` states.
 - Examples (the slow page is the consumer's page at `/slow`; it renders a `DataTable` with the caption "Orders",
-  `status` `loading`, no rows and `oncancel` passed, sets `overflow-anchor: none` and has room to scroll below the table;
-  once mounted it takes the next props from the test. The test pauses Playwright's clock before the page loads, opens
-  it in each engine, waits until it is hydrated, then runs A11Y-28's steps and rows, the same function the test site's
-  rows run):
+  `status` `loading`, no rows and `oncancel` passed, sets `overflow-anchor: none` and has room to scroll below the
+  table; once mounted it takes the next props from the test. The test pauses Playwright's clock before the page loads,
+  opens it in each engine, waits until it is hydrated, then runs A11Y-28's steps and rows, the same function the test
+  site's rows run):
 
   | Consumer passes |
   |---|
