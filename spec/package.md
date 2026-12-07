@@ -7,8 +7,8 @@
   which requirements the statements so far cover.
 - **Scope:** part 1: the packed package's `exports`, what the tarball holds and its licence files (PRD-K2,
   PRD-L1), and the consumer project's install, peer check, type check, stylesheet import, server rendering,
-  hydration, server HTML and policy header (PRD-K2, PRD-K4, PRD-T3, PRD-W8, part of PRD-S1). The server-rendered
-  zero-violation check waits for the owner's decision on PRD-S1 (CON-07 is reserved for it). PKG-01 states every
+  hydration, server HTML and policy header (PRD-K2, PRD-K4, PRD-T3, PRD-W8, part of PRD-S1). CON-07 states that the
+  three apps' pages raise no policy violation with the allowance (PRD-S1, the server-rendered half). PKG-01 states every
   `exports` path in one table: the root, `./connection`, `./local`, `./query` and `./styles.css` (PRD-K3, PRD-T3,
   PRD-B20, PRD-B21, in part), PKG-11 a plain Node import of `./query` (PRD-B21, in part), and PKG-12 that the packed
   manifest has no `sideEffects` field (PRD-K2). The rule
@@ -75,7 +75,7 @@
   two members are `consumer/plain/`, the plain app, which has no Tailwind (the host "none" of PRD-T11), and
   `consumer/bootstrap/`, the Bootstrap app, which loads Bootstrap 5.3's CSS before the package's stylesheet (the host
   "Bootstrap 5.3"); each member has its own manifest, configuration, page shell, listener, root layout and list page.
-  "The consumer" in CON-01 to CON-19 is the Tailwind 4 app; CON-20 to CON-30 name the plain app, and CON-31 to
+  "The consumer" in CON-01 to CON-19 is the Tailwind 4 app, except in CON-07, which names the three apps; CON-20 to CON-30 name the plain app, and CON-31 to
   CON-38, CON-42 and CON-43 the Bootstrap app; CON-44 and CON-47 read two apps' builds; CON-45 and CON-46 open the plain
   app's hook page; CON-48 and CON-49 are the Tailwind 4 app's. Each member's list page is its page at `/`, as the list
   page.
@@ -85,8 +85,7 @@
 - **Ids.** A statement keeps its id while its meaning stays. A new behaviour takes the next free number in its group.
   A requirement id from `docs/PRD.md` is written `PRD-K2`. CON-26 and CON-37, the members' peer checks, were
   removed on 2026-12-05 (#482; CON-16 reads each app's Svelte) and are not reused; so were PKG-05, PKG-06, PKG-09
-  and PKG-10, the checks of one `exports` path each (#482; PKG-01's table holds every path). CON-07 is reserved for the
-  server-rendered zero-violation statement, which waits for the owner's decision on PRD-S1; a reserved id is not free.
+  and PKG-10, the checks of one `exports` path each (#482; PKG-01's table holds every path).
 - **One milestone per statement.** Every example of a statement can be run inside the milestone that owns the
   statement. A part written for a later milestone never adds a row, a path or a page to an earlier statement; it
   writes a new statement with the next free id in its own group, which may cite the earlier one ("as PKG-01, for the
@@ -425,6 +424,36 @@ other script of the page.
   the warnings are CON-08's.
 - Layer: consumer browser.
 - Traces: PRD-K4.
+
+**CON-07** With the `style-src-attr` allowance of PRD-W8, each page of the three apps, built for production, MUST
+raise no policy violation on a first load, on a client-side navigation to another page or on a client-side navigation
+back to it.
+- Examples (each app's production server; the test runs every row in each engine and reads the entries of the page's
+  listener (CON-05, CON-24, CON-35), each time once an image the test asks for from a host of its own, which the policy
+  blocks, has given its own entry, which is not counted, as CON-30 counts):
+
+  | App | Pages | Entries |
+  |---|---|---|
+  | the Tailwind 4 app | `/`, `/connection`, `/local`, `/slow`, `/status`, `/status?busy`, `/theme`, `/theme?rows=0`, `/theme?wrap` | none |
+  | the plain app | `/`, `/hook` | none |
+  | the Bootstrap app | `/`, `/theme`, `/theme?rows=0`, `/theme?app` | none |
+
+  Each page is opened and read once hydrated and its table shows (on `/connection`, its first five rows). Then a press
+  of a link added after hydration, as in CON-30, goes to the app's list page `/` (from `/` itself, to the Tailwind 4 and
+  Bootstrap apps' `/theme` or the plain app's `/hook`), and a second one back to the page; each is read once that page
+  shows, and each is shown to stay on the page's window, not a full load. Canary, in CON-30's control (the plain app
+  built without the allowance) with a second planted route `/canary` whose page holds a `style` attribute: its first
+  load of `/` gives one `style-src-attr` entry (the route announcer's style), and a client-side navigation to `/canary`
+  adds one more (its planted style); both found. Break that turns it red: a `style` attribute on an element of the
+  plain app's `/hook` page.
+- Reason: PRD-S1 asks for no violation on every page of the server-rendered consumer project under PRD-W8's policy,
+  after a first load and after a client-side navigation. A first load parses the server's HTML and hydrates it; a
+  client-side navigation renders the next page in the browser, where the component creates its markup itself. A
+  `style` attribute, an inline style or a script the policy does not allow is blocked either way: the reader's page
+  loses it, and every reader's report endpoint receives the report. The server HTML holding no `style` attribute
+  (CON-03) does not show what the browser renders.
+- Layer: consumer browser.
+- Traces: PRD-S1, PRD-W8.
 
 **CON-08** Opening the consumer's list page on its development server MUST raise no hydration warning.
 - Examples (the test runs every row in each engine, records the console from the start, and reads it once the page is
@@ -810,8 +839,8 @@ a first load of its list page and none on a client-side navigation that follows 
   sveltejs/kit#11747)"; with more than one, or with one more after the navigation, it fails as a PRD-S1 failure. Break
   that turns it red: the control built with the allowance (no entry on the first load).
 - Reason: the allowance is for an upstream defect, SvelteKit's route announcer style (PRD-W8, PRD-D3); the control run
-  shows it is still needed, and that it covers the only inline style the plain app raises. Whether a page with the
-  allowance raises none is CON-07's, which stays reserved.
+  shows it is still needed, and that it covers the only inline style the plain app raises. That a page with the
+  allowance raises none is CON-07's.
 - Layer: consumer browser.
 - Traces: PRD-W8, PRD-D3.
 
@@ -1361,6 +1390,7 @@ fragment MUST be empty, `top`, one of that file's heading anchors, or an `id` or
 | CON-04 | PRD-W8, PRD-S1 |
 | CON-05 | PRD-W8, PRD-S1 |
 | CON-06 | PRD-K4 |
+| CON-07 | PRD-S1, PRD-W8 |
 | CON-08 | PRD-K4 |
 | CON-09 | PRD-K2, PRD-W8 |
 | CON-10 | PRD-T3, PRD-W8 |
@@ -1419,7 +1449,7 @@ fragment MUST be empty, `top`, one of that file's heading anchors, or an `id` or
 | PRD-K2 | PKG-01, PKG-02, PKG-03, PKG-04, PKG-07, PKG-08, PKG-11, PKG-12, CON-09, CON-11, CON-16, CON-25, CON-36, CON-49 | in part (as amended by the owner on 2026-11-17: the consumer's type check, CON-09, replaces the earlier third-party types check): PKG-03 holds the shape of what the build packs; CON-16 runs the consumer at the Svelte peer floor, and CON-49 holds A11Y-28 there; every `exports` path in PKG-01's table; built with `svelte-package` is shown by the tarball's shape, not stated |
 | PRD-K3 | PKG-01 | in part: removing an `exports` path or condition fails PKG-01's table; the rest of PRD-K3 is not this file's (REL-09 of `spec/release.md` states its release notes) |
 | PRD-K4 | CON-02, CON-06, CON-08, CON-21, CON-28, CON-32, CON-39 | in full for what Svelte reports: server rendering without browser globals (CON-02, CON-21, CON-32), a re-render after a structural mismatch on the production build (CON-06, CON-28, CON-39), every hydration warning in development (CON-08, the Tailwind 4 app); a text that differs between server and browser is neither warned about nor re-rendered by Svelte, so no test can see it |
-| PRD-W8 | CON-01, CON-02, CON-03, CON-04, CON-05, CON-09, CON-10, CON-11, CON-12, CON-15, CON-18, CON-19, CON-20, CON-21, CON-22, CON-23, CON-24, CON-25, CON-27, CON-29, CON-30, CON-31, CON-32, CON-33, CON-34, CON-35, CON-36, CON-38, CON-40, CON-41, CON-42, CON-43, CON-44, CON-47, CON-48, DOC-01, DOC-03, DOC-04, DOC-05, DOC-06 | in part: the three apps (none, Bootstrap 5.3, Tailwind 4), each with its install, server HTML, policy header, listener, hydration and type check; the plain app's control run (CON-30); the README's blocks equal to the apps' files (DOC-01, DOC-03 to DOC-06); that the apps share no CSS is held for Tailwind's output (CON-27, CON-38), the Bootstrap app's own rules (CON-44) and the plain app's own rules (CON-47) |
+| PRD-W8 | CON-01, CON-02, CON-03, CON-04, CON-05, CON-07, CON-09, CON-10, CON-11, CON-12, CON-15, CON-18, CON-19, CON-20, CON-21, CON-22, CON-23, CON-24, CON-25, CON-27, CON-29, CON-30, CON-31, CON-32, CON-33, CON-34, CON-35, CON-36, CON-38, CON-40, CON-41, CON-42, CON-43, CON-44, CON-47, CON-48, DOC-01, DOC-03, DOC-04, DOC-05, DOC-06 | in part: the three apps (none, Bootstrap 5.3, Tailwind 4), each with its install, server HTML, policy header, listener, hydration and type check; no policy violation on their pages (CON-07); the plain app's control run (CON-30); the README's blocks equal to the apps' files (DOC-01, DOC-03 to DOC-06); that the apps share no CSS is held for Tailwind's output (CON-27, CON-38), the Bootstrap app's own rules (CON-44) and the plain app's own rules (CON-47) |
 | PRD-D1 | DOC-01, DOC-03, DOC-04, DOC-05, DOC-06, CON-18, CON-19 | in part: the Tailwind lines, the three layouts, the list page and its data (the plain and Bootstrap apps' too, DOC-04 and DOC-06), and the connection page and its route |
 | PRD-K1 | REF-01 | in part: the report of the exported types, held to the packed declarations; the default words (not exported) and the CSS section (the `--sdt-*` names and the public classes, with its canary) are not in it yet, and REF-01's "file TypeDoc does not write" row changes when they join it; runes, generics and no `any` are not stated here |
 | PRD-D2 | REF-01, REF-02, REF-03, REF-04 | in part: the reference generated from the types and held to them, every export, prop, callback, snippet and message key described, and the docs' relative links resolved; the tokens are described in the styling guide's token table (THEME-47 of `spec/table.md`), not yet in the API report, which shows them when PRD-K1's CSS section joins it |
@@ -1433,7 +1463,7 @@ fragment MUST be empty, `top`, one of that file's heading anchors, or an `id` or
 | PRD-B23 | CON-49 | in part: A11Y-28 at the Svelte peer floor; the rest is sections 2 and 3 of `spec/table.md` |
 | PRD-T11 | CON-12, CON-13, CON-40, CON-41, CON-42, CON-43 | in part: the Tailwind 4 host; the Bootstrap 5.3 host in a SvelteKit app (CON-40 to CON-43); the none and Bootstrap 5.3 hosts are THEME-10 and THEME-11 of `spec/table.md` |
 | PRD-D9 | CON-41, CON-45, CON-46 | in part: an application's rule of a class and an element on the Bootstrap host (CON-41), a single-class hook rule in both load orders (CON-45) and a hook rule in a component's `<style>` block, scoped and with `:global(...)` (CON-46); the rest is THEME-11 and THEME-47 of `spec/table.md` and the styling guide |
-| PRD-S1 | CON-03, CON-04, CON-05, CON-22, CON-23, CON-24, CON-33, CON-34, CON-35 | in part: of the server-rendered half, the server HTML, the header and the listener, in the three apps; the zero-violation check of the server half: no statement yet, owner decision pending (CON-07 reserved); the client-rendered half is in `spec/site.md` (POL-01, POL-02, POL-04); the component injecting no `style`, `link` or `script` is `spec/table.md`'s FOOT-04, and its build holding no `eval`, `new Function` or string timers has no statement yet |
+| PRD-S1 | CON-03, CON-04, CON-05, CON-07, CON-22, CON-23, CON-24, CON-33, CON-34, CON-35 | in part: the server-rendered half, in the three apps: the server HTML, the header, the listener, and no violation on their pages after a first load and a client-side navigation (CON-07); the client-rendered half is in `spec/site.md` (POL-01, POL-02, POL-04); the component injecting no `style`, `link` or `script` is `spec/table.md`'s FOOT-04, and its build holding no `eval`, `new Function` or string timers has no statement yet |
 
 PRD musts touched by this file and left to later parts: PRD-K1, PRD-K2, PRD-W8, PRD-D1, PRD-D2, PRD-D9, PRD-S1, PRD-T3, PRD-T11, PRD-D3 and PRD-B14
 (as above). PRD-W9's

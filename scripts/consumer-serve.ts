@@ -1,10 +1,11 @@
 // consumer-serve: the consumer project's servers, from one copy that the packed package is installed into
 // (check-consumer's `prepare`), for the browser tests: the Tailwind 4 app's production server (port 4174) and
-// development server (4175) for CON-06, CON-08, CON-10, CON-12, CON-13, CON-15, CON-17, CON-18, CON-19, CON-48 and
-// CON-49; the plain app's production server (4176) and development server (4177) for CON-28, CON-29, CON-45 and CON-46;
-// the control (4178), the plain app built without its style-src-attr allowance, for CON-30; and the Bootstrap app's
-// production server (4179) for CON-39 to CON-41. A production server runs the build `prepare` made; a development
-// server compiles the copy's sources as they are when it starts, so the plants below reach only it.
+// development server (4175) for CON-06, CON-07, CON-08, CON-10, CON-12, CON-13, CON-15, CON-17, CON-18, CON-19, CON-48
+// and CON-49; the plain app's production server (4176) and development server (4177) for CON-07, CON-28, CON-29, CON-45
+// and CON-46; the control (4178), the plain app built without its style-src-attr allowance, for CON-30 and CON-07's
+// canary; and the Bootstrap app's production server (4179) for CON-07 and CON-39 to CON-41. A production server runs
+// the build `prepare` made; a development server compiles the copy's sources as they are when it starts, so the plants
+// below reach only it.
 // Playwright starts its webServer before any global setup, so the command that serves also prepares.
 //   node scripts/consumer-serve.ts [--root <dir>]
 // It prints one line when every server answers and then runs until it is stopped. Exit codes: 2 usage, 3 could not
@@ -59,6 +60,10 @@ export const ALLOWANCE = /\n[ \t]*"style-src-attr": \[[^\]]*\],/;
 
 /** CON-30's second route, planted in the control only, the target of its client-side navigation. */
 export const SECOND = "<h1>Second</h1>\n";
+
+/** CON-07's canary route, planted in the control only: a page whose `style` attribute the strict policy blocks. */
+export const CANARY =
+  '<h1>Canary</h1>\n<p style="color: red">A planted inline style</p>\n';
 
 /** A server process with the last lines it printed and why it could not be started, if it could not. */
 interface Server {
@@ -166,8 +171,8 @@ function without(
 
 /**
  * CON-30's control: plain/ copied to plain-control/ (its modules resolve to the copy's root install, the same versions
- * and tarball), the style-src-attr entry removed from its configuration, the route /second planted, and built with the
- * plain app's vite. Why it could not be made, or undefined.
+ * and tarball), the style-src-attr entry removed from its configuration, the routes /second and CON-07's /canary
+ * planted, and built with the plain app's vite. Why it could not be made, or undefined.
  */
 function control(copy: string): string | undefined {
   const plain = join(copy, "plain");
@@ -187,8 +192,13 @@ function control(copy: string): string | undefined {
       "the plain app's vite.config.js holds no style-src-attr entry",
     );
     if (removed) return removed;
-    mkdirSync(join(dir, "src", "routes", "second"), { recursive: true });
-    writeFileSync(join(dir, "src", "routes", "second", "+page.svelte"), SECOND);
+    for (const [route, page] of [
+      ["second", SECOND],
+      ["canary", CANARY],
+    ]) {
+      mkdirSync(join(dir, "src", "routes", route), { recursive: true });
+      writeFileSync(join(dir, "src", "routes", route, "+page.svelte"), page);
+    }
   } catch (e) {
     return `the control could not be made: ${(e as Error).message}`;
   }
