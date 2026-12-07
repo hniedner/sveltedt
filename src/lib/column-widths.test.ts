@@ -553,22 +553,20 @@ describe("the box and details columns while resizable (SEL-12, CHILD-12)", () =>
 // No marker: COL-33's fixed layout is a real-browser statement (site/browser/columns-widths.spec.ts); these rows pin the
 // class that carries it (docs/styling.md, "Column widths"), on the table exactly while the columns are resizable
 describe("the fixed layout's class (COL-33)", () => {
-  const classes = (): string[] => [...screen.getByRole("table").classList];
-  it.each<[string, Partial<DataTableProps<Item>>, string[]]>([
-    ["resizable", {}, ["sdt-table", "sdt-fixed", "sdt-striped", "sdt-hover"]],
-    [
-      "no widths given",
-      { columnState: { hidden: [] } },
-      ["sdt-table", "sdt-striped", "sdt-hover"],
-    ],
-    [
-      "no oncolumnstate given",
-      { oncolumnstate: undefined },
-      ["sdt-table", "sdt-striped", "sdt-hover"],
-    ],
-  ])("%s: the table's classes are %j", (_, props, expected) => {
+  it.each<[string, Partial<DataTableProps<Item>>, boolean]>([
+    ["resizable", {}, true],
+    ["no widths given", { columnState: { hidden: [] } }, false],
+    ["no oncolumnstate given", { oncolumnstate: undefined }, false],
+  ])("%s: sdt-fixed on the table %s", (_, props, fixed) => {
     mount(props);
-    expect(classes()).toEqual(expected);
+    const classes = [...screen.getByRole("table").classList];
+    expect(classes.includes("sdt-fixed")).toBe(fixed);
+    // The rest of the class list stays as it is without the layout: no class from the sizing state
+    expect(classes.filter((name) => name !== "sdt-fixed")).toEqual([
+      "sdt-table",
+      "sdt-striped",
+      "sdt-hover",
+    ]);
   });
 });
 

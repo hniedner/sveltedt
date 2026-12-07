@@ -81,7 +81,8 @@ The data table. Its props are {@link DataTableProps}.
   // reference: NVDA in Chrome and Edge keeps a description whose element changed only its text (SORT-06, #477)
   const sortHintId = (column: DataTableColumn<Row>): string => {
     const { direction, rank } = sortState(order, column.id);
-    // The text for no direction only has to differ from the directions' names, as an empty one does
+    // The text for no direction only has to differ from the directions' names, so an empty text would do as well. The
+    // directive also disables the line's other string mutants, which SORT-06's and ID-01's rows kill
     // Stryker disable next-line StringLiteral: equivalent, see above
     return `${uid}-sort-${columns.indexOf(column)}-${direction ?? "none"}${rank ?? ""}`;
   };
@@ -319,7 +320,8 @@ The data table. Its props are {@link DataTableProps}.
       return true;
     },
     // pointerDrag (drag.ts) calls `move` and `drop` only during the drag its `start` opened, which ends only there, so
-    // the two guards below never return; they narrow the type
+    // the two guards below never return; they narrow the type. Each directive also disables its guard set to true,
+    // which the separator drag rows of COL-31 and COL-37 kill
     move(x: number): void {
       // Stryker disable next-line ConditionalExpression: unreachable, see above
       if (resizing === null) return;
@@ -423,7 +425,8 @@ The data table. Its props are {@link DataTableProps}.
     if (drag === null) return null;
     if (drag.id === id) return "dragged";
     if (drag.over !== id) return null;
-    // Equal places are the dragged column's own, which returned above
+    // Equal places are the dragged column's own, which returned above, so `>=` is equivalent. The directive also
+    // disables `<=`, which swaps the marks and COL-39's rows kill
     // Stryker disable next-line EqualityOperator: equivalent, see above
     return orderIds.indexOf(id) > orderIds.indexOf(drag.id) ? "end" : "start";
   }

@@ -556,12 +556,13 @@ describe("COL-12, move announcements in the simulated DOM", () => {
   };
   // Presses "Move later Name" on a table in the given order and checks that it emitted the move
   async function pressMoveLater(table: Table): Promise<void> {
+    table.oncolumnstate.mockClear();
     entryButton(table, "Move later Name").click();
     await tick();
     expect(
-      table.oncolumnstate.mock.lastCall,
-      "could not check: the press did not emit the move",
-    ).toEqual([follows]);
+      table.oncolumnstate.mock.calls,
+      "could not check: the press did not emit the move once",
+    ).toEqual([[follows]]);
   }
 
   it("a fault ends the move words and does not add them again", async () => {
@@ -593,10 +594,11 @@ describe("COL-12, move announcements in the simulated DOM", () => {
     await beforeToggle(table, "open");
     const seen = watchAdditions(table.container, "moved to position");
     await pressMoveLater(table);
-    await table.rerender({
-      columns: "name" as unknown as DataTableColumn<Item>[],
+    const invalid = {
+      columns: "name",
       columnState: follows,
-    });
+    } as unknown as Partial<DataTableProps<Item>>;
+    await table.rerender(invalid);
     expect(
       within(table.container)
         .getAllByRole("alert")
