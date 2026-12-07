@@ -1375,11 +1375,11 @@ repository's Vite in production mode and the Svelte plugin. A probe's figure is 
 build emits (the entry and every chunk, eager and lazy, the Svelte runtime included): its bytes as minified, gzip at
 level 9 and brotli. KB is 1,000 bytes (PRD-P3); figures are given in bytes. Each run empties `reports/size/` first; a
 run that builds the probes writes `reports/size/size.json` there (its verdict, the versions of Vite, Rolldown and
-Lightning CSS that measured and of Svelte and the Svelte plugin, every figure, each budget and its headroom), which CI keeps with the other
-reports, and prints one line per budget with its figure, budget and headroom, whether it passes or not. A run that stops
-before it builds (the package cannot be packed, or its manifest exports no file under `dist/` for a probed path) is
-could not check and writes no report. A figure over its budget stops the work and goes to the owner (PRD-P3, PRD-P5); a
-budget changes only by the owner's word.
+Lightning CSS that measured and of Svelte and the Svelte plugin, every figure, each budget and its headroom), which CI
+keeps with the other reports, and prints one line per budget with its figure, budget and headroom, whether it passes or
+not. A run that stops before it builds (the package cannot be packed, or its manifest exports no file under `dist/` for
+a probed path) is could not check and writes no report. A figure over its budget stops the work and goes to the owner
+(PRD-P3, PRD-P5); a budget changes only by the owner's word.
 
 **SIZE-01** The probe that re-exports `DataTable` and `Pagination` from the package MUST measure at most 35,000 bytes
 gzip.
@@ -1458,8 +1458,9 @@ package.
   | the packed file and a planted comment of 9,000 characters | the minified figure is the packed file's: a comment is not measured; the shipped figure rises |
   | the packed file and planted rules holding 9,000 characters from the seeded generator | the minified figure rises by at least the planted rules' own minified gzip less 1,000 bytes: found |
 
-  Could not check when the tarball holds no `dist/styles.css`, when Lightning CSS cannot parse it, or when the canary
-  of planted rules falls short. Break that turns it red: the planted rules added to the packed file.
+  Could not check when the tarball holds no `dist/styles.css`, when Lightning CSS cannot parse it or it minifies to
+  nothing (an empty file, comments alone), or when the canary of planted rules falls short. Break that turns it red: the
+  planted rules added to the packed file.
 - Reason: PRD-P3's stylesheet budget is held on the minified file, as DataTables' figures are (its core and
   extensions' minified CSS as one file: 6,491 bytes gzip, MEASURED 2026-11-18) and as an application's production
   build serves an imported stylesheet; the shipped figures stay in the report for an application that links the file

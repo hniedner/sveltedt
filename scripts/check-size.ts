@@ -14,10 +14,10 @@ import {
   symlinkSync,
   writeFileSync,
 } from "node:fs";
-import { transform } from "lightningcss";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { brotliCompressSync, gzipSync } from "node:zlib";
+import { transform } from "lightningcss";
 import { build, rolldownVersion, version as viteVersion } from "vite";
 import type { Rolldown } from "vite";
 import { packed } from "./check-package.ts";
@@ -31,7 +31,7 @@ export const PINNED = {
   rolldown: "1.3.4",
   lightningcss: "1.33.0",
 } as const;
-/** SIZE-01, SIZE-04, SIZE-05: the budgets in bytes, gzip level 9 (KB = 1,000 bytes, PRD-P3); the stylesheet's minified. */
+/** SIZE-01, SIZE-04, SIZE-05: the budgets in bytes, gzip level 9, the stylesheet's minified (KB = 1,000 B, PRD-P3). */
 export const BUDGET = {
   probe: 35_000,
   stylesheet: 4_000,
@@ -99,7 +99,7 @@ export interface Report {
   external: Figure;
   /** The packed stylesheet as it ships. */
   stylesheet: Figure | null;
-  /** SIZE-04: the packed stylesheet minified by Lightning CSS; null with no stylesheet or one it cannot parse. */
+  /** SIZE-04: the packed stylesheet minified by Lightning CSS; null with no stylesheet or one it cannot measure. */
   minified: Figure | null;
   paths: Record<
     ExportPath,
@@ -134,13 +134,18 @@ export function figureOf(bytes: Uint8Array): Figure {
   };
 }
 
-/** SIZE-04: `css` minified by Lightning CSS, or the error's text when it cannot parse `css`. */
+/**
+ * SIZE-04: `css` minified by Lightning CSS, or why it gives no measure: its parse error, or nothing left (an empty
+ * file, comments alone, or a cut-off rule, which Lightning CSS closes or drops without an error).
+ */
 export function minifyCss(css: Uint8Array): Uint8Array | string {
+  let min: Uint8Array;
   try {
-    return transform({ filename: "styles.css", code: css, minify: true }).code;
+    min = transform({ filename: "styles.css", code: css, minify: true }).code;
   } catch (e) {
     return e instanceof Error ? e.message : String(e);
   }
+  return min.length ? min : "it minifies to nothing";
 }
 const minifiedFigure = (css: Uint8Array): Figure | null => {
   const min = minifyCss(css);
@@ -223,7 +228,7 @@ const headroomLines = (r: Report): string[] =>
   budgets(r).map(([, name, figure, budget]) => {
     if (figure === null)
       return r.stylesheet
-        ? `${name}: Lightning CSS cannot parse dist/styles.css`
+        ? `${name}: Lightning CSS cannot measure dist/styles.css`
         : `${name}: the tarball holds no dist/styles.css`;
     const left = budget - figure;
     return `${name} ${bytes(figure)} of ${bytes(budget)} B gzip, ${bytes(Math.abs(left))} B ${left < 0 ? "over" : "left"}`;
@@ -354,7 +359,7 @@ function missedCanaries(m: Measured, r: Report): string[] {
 /**
  * The verdict on `m`. Its details always start with one line per budget (`probe 30,238 of 35,000 B gzip, 4,762 B
  * left`, or `... B over`). Order: a build that did not read the package is could not check (nothing else is judged);
- * then every finding (a version other than PINNED, a figure over its budget, a `svelte` module in the external build,
+ * then a stylesheet Lightning CSS cannot measure, likewise; then every finding (a version other than PINNED, a figure over its budget, a `svelte` module in the external build,
  * a file that is not JavaScript); then the canaries, each could not check when it does not show its planted bytes
  * counted or its leak found; else pass.
  */
@@ -368,9 +373,9 @@ export function verdict(m: Measured): Result {
       ...notRead,
     ]);
   if (r.stylesheet && !r.minified)
-    return result(CANNOT, "Lightning CSS cannot parse the stylesheet", [
+    return result(CANNOT, "Lightning CSS cannot measure the stylesheet", [
       ...lines,
-      `SIZE-04 Lightning CSS cannot parse dist/styles.css: ${minifyCss(m.stylesheet as Uint8Array) as string}`,
+      `SIZE-04 Lightning CSS cannot measure dist/styles.css: ${String(minifyCss(m.stylesheet as Uint8Array))}`,
     ]);
   const found = findings(m, r);
   if (found.length)

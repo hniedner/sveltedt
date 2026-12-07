@@ -464,9 +464,26 @@ test("SIZE-04: a stylesheet that already holds the planted rules does not rise b
 });
 
 test("SIZE-04: a stylesheet Lightning CSS cannot parse is could not check", () => {
-  const r = verdict(good({ stylesheet: Buffer.from("a { color: red; ; }}") }));
+  const m = good({ stylesheet: Buffer.from("a { color: red; ; }}") });
+  const r = verdict(m);
   assert.equal(r.code, CANNOT, text(r));
   assert.match(text(r), /^SIZE-04 .*Lightning CSS/m);
+  assert.ok(
+    r.details.includes(
+      "stylesheet: Lightning CSS cannot measure dist/styles.css",
+    ),
+    text(r),
+  );
+  assert.equal(report(m).minified, null);
+  assert.equal(report(m).headroom.stylesheet, null);
+});
+
+test("SIZE-04: a stylesheet that minifies to nothing (empty, a comment alone) is could not check", () => {
+  for (const css of ["", "/* only a comment */"]) {
+    const r = verdict(good({ stylesheet: Buffer.from(css) }));
+    assert.equal(r.code, CANNOT, `${JSON.stringify(css)}: ${text(r)}`);
+    assert.match(text(r), /^SIZE-04 .*minifies to nothing/m);
+  }
 });
 
 test("SIZE-04: a tarball with no stylesheet is could not check", () => {

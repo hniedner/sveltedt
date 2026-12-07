@@ -1298,8 +1298,8 @@ built with `svelte` and every `svelte/*` path external (asserting that this outp
 package), so a runtime change is told apart from the component's own growth; the gate is the gzip figure. Proven able to
 fail by a planted static import and by a planted dynamic `import()`. The stylesheet gets its own figures in the size
 report: the file exactly as it ships in the packed tarball (raw bytes, gzip level 9, brotli) and the same file minified
-by Lightning CSS, pinned as Vite is (raw bytes, gzip level 9). Its budget is on the minified file: at most 4,000 bytes
-gzip; a breach stops work and goes to the owner, and a planted growth must turn the check red.
+by Lightning CSS, pinned as Vite is (raw bytes, gzip level 9, brotli). Its budget is on the minified file: at most 4,000
+bytes gzip; a breach stops work and goes to the owner, and a planted growth must turn the check red.
 
 - **Reason:** A prototype without chooser, order, resize and skip link measured 26.1 KB the same way (MEASURED); 32 KB
   was INFERRED to fit. Raised to 35 KB by the owner on 2026-12-07: the 0.5.0 candidate measured 31,573 B (427 B left;
@@ -1308,18 +1308,19 @@ gzip; a breach stops work and goes to the owner, and a planted growth must turn 
   more (INFERRED), which leaves about 1.1 KB at the upper estimate, room for a change in Svelte's runtime, which this
   budget does not pin. A breach stops work and goes to the owner, never a silent raise. The stylesheet's budget is held
   on the minified file, as DataTables' figures below are and as an application's production build serves an imported
-  stylesheet (INFERRED; an application that links the file without a build serves the shipped figure, which stays in
-  the report). It replaced 8,000 B on the file as shipped, by the owner on 2026-12-07: the file then measured 7,621 B
-  gzip as shipped, about 72 % of it comments and whitespace, and 2,127 B minified (MEASURED), so the old budget grew
-  with the comments rather than the rules. 4,000 B is set with the token surface unfinished: the stylesheet at 1.0 is
-  estimated at 2,600 to 3,200 B minified (INFERRED from PRD-T9's size tokens, the tokens the styling examples of
-  PRD-W10 add, and the forced-colours, right-to-left and sticky rules still to come); it may be tightened once 1.0's
-  stylesheet is measured, without a stop. For comparison, DataTables 2.3.2 core plus Select, FixedHeader, FixedColumns, ColReorder and Buttons, each minified file gzipped at
-  level 9 and summed: 7,685 B; the same CSS as one file: 6,491 B (MEASURED 2026-11-18); size-limit's `@size-limit/file`
-  checks a CSS file with gzip (FETCHED 2026-11-18). The method follows the practice of libraries that enforce a size
-  budget: a hard limit on a tree-shaken probe (size-limit in TanStack Table and Query and in nanostores), Solid's own
-  script with an exactly pinned bundler, Lit's own script; Vue reports minified, gzip and brotli sizes (FETCHED
-  2026-11-18; the sources go into a decision record when the size check is built).
+  stylesheet (INFERRED; an application that links the file without a build serves the shipped figure, which stays in the
+  report). It replaced 8,000 B on the file as shipped, by the owner on 2026-12-07: the file then measured 7,621 B gzip
+  as shipped, about 72 % of it comments and whitespace, and 2,127 B minified (MEASURED), so the old budget grew with the
+  comments rather than the rules. 4,000 B is set with the token surface unfinished: the stylesheet at 1.0 is estimated
+  at 2,600 to 3,200 B minified (INFERRED from PRD-T9's size tokens, the tokens the styling examples of PRD-W10 add, and
+  the forced-colours, right-to-left and sticky rules still to come); it may be tightened once 1.0's stylesheet is
+  measured, without a stop. For comparison, DataTables 2.3.2 core plus Select, FixedHeader, FixedColumns, ColReorder and
+  Buttons, each minified file gzipped at level 9 and summed: 7,685 B; the same CSS as one file: 6,491 B (MEASURED
+  2026-11-18); size-limit's `@size-limit/file` checks a CSS file with gzip (FETCHED 2026-11-18). The method follows the
+  practice of libraries that enforce a size budget: a hard limit on a tree-shaken probe (size-limit in TanStack Table
+  and Query and in nanostores), Solid's own script with an exactly pinned bundler, Lit's own script; Vue reports
+  minified, gzip and brotli sizes (FETCHED 2026-11-18; the sources go into a decision record when the size check is
+  built).
 - **Priority:** must
 
 #### PRD-P4
