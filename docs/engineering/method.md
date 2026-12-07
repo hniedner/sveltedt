@@ -66,7 +66,8 @@ Cost is measured (section 12) only to plan; it is never a reason to skip a check
    lists it as *not yet tested*, never as a pass. A statement whose layer is review is held by the review of each
    change and listed as *held by review*; it blocks nothing. An untested statement blocks the close of its milestone,
    and blocks 1.0 and every release after it; a release before 1.0 may ship while statements of open milestones are
-   not yet tested, and its notes say how many.
+   not yet tested, and its notes say how many. The check also lists every PRD must that no statement traces; it
+   blocks nothing, and before a milestone is planned that list is where an untracked must shows.
    A skipped test or a test of no statement fails. A change to a statement's text is read in its diff, together with
    its tests.
    The gate's own tests (under `scripts/`) are outside the trace: they are contract checks of the companion's rules,
