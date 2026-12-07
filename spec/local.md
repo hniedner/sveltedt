@@ -342,8 +342,9 @@ any other kind is refused as in LOCAL-10.
   text is UTC, a date and time without an offset is local time (ECMAScript), so text with and without an offset
   compares by the host's time zone; giving every value an offset avoids it.
 - Layer: public interface, and in each browser of the site's browser tests, as LOCAL-42 loads the source, since Node's
-  own parser already refuses most text outside the clock: the test reads each text of the table above, and the texts
-  that an engine's own parser reads though they are outside the calendar or the clock, as empty or as the time given.
+  own parser already refuses most text outside the clock: the test reads each text of the table above, a text at the
+  edge of each range, and the texts that an engine's own parser reads though they are outside the calendar or the
+  clock, as the time given or as empty.
   Break that turns it red: a planted source without any one range of the month, hour, minute, second or offset,
   each in at least one engine (MEASURED 2026-12-06).
 - Traces: PRD-B21, PRD-S4.
