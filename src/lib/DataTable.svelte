@@ -207,9 +207,14 @@ The data table. Its props are {@link DataTableProps}.
     }),
   );
   // The rows on the page, which only a ready table shows: `rows` may be left out or stale in the other states
-  // (STATE-08), and the header box speaks for these rows only (SEL-02)
+  // (STATE-08), and the header box speaks for these rows only (SEL-02). None while there is a fault: selectPage reads
+  // them again after `onselectpage`, which may have made the input invalid, and a throwing `isSelected` must not
+  // escape the press (SEL-10)
   const pageRows = $derived(fault === null && status === "ready" ? rows : []);
+  // Read only through the header box and selectPage. Without `selection` it is reached only when `onselectpage` took
+  // the selection away, and then only sets the state of a box the next update removes
   const selectedOnPage = $derived(
+    // Stryker disable next-line ArrayDeclaration: equivalent, see above
     selection ? pageRows.filter((row) => selection.isSelected({ row })) : [],
   );
   const allSelected = $derived(
@@ -252,7 +257,9 @@ The data table. Its props are {@link DataTableProps}.
   // The number of cells in a row, the box and details columns' included (SEL-13, CHILD-17), which the cells that span
   // a row span (the stopped and empty rows, a detail row)
   const span = $derived(shownColumns.length + controls);
-  // The keys of the open rows' ids (CHILD-02); read only while the input is valid
+  // The keys of the open rows' ids (CHILD-02); read only while the input is valid. A placeholder entry in place of
+  // the empty fallback would open only a row whose id is that placeholder
+  // Stryker disable next-line ArrayDeclaration: equivalent, see above
   const open = $derived(new Set((expanded ?? []).map(rowKey)));
   // A detail row's id: unique per table, free of white space whatever the row id, and the same on the server, as the
   // sort hints' ids are (CHILD-11, ID-01 to ID-03). It follows the row's place on the page
