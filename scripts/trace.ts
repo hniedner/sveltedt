@@ -26,6 +26,7 @@ export interface Statement {
   file: string;
   line: number; // 1-based line of the `**ID**` line
   review: boolean; // its layer is review alone: no test names it, and it blocks no release (gates.md G6)
+  traces: string[]; // the PRD ids its `- Traces:` bullet names
 }
 
 const STATEMENT = /^\*\*([A-Z][A-Z0-9]*-\d+)\*\*/;
@@ -87,6 +88,7 @@ export function parseSpec(
     const at = `${file}:${i + 1}: ${id}`;
     if (reason < 0) problems.push(`${at}: no "- Reason:" line`);
     else if (layer < 0) problems.push(`${at}: no "- Layer:" line`);
+    const traces = block.findIndex((l) => l.startsWith("- Traces:"));
     statements.push({
       id,
       file,
@@ -94,10 +96,70 @@ export function parseSpec(
       review:
         layer >= 0 &&
         REVIEW.test(bullet(block, layer).replace(/\s+/g, " ").trim()),
+      traces:
+        traces < 0
+          ? []
+          : (bullet(block, traces).match(/\bPRD-[A-Z]+\d+\b/g) ?? []),
     });
   }
   if (!statements.length) problems.push(`${file}: no statement found`);
   return { statements, problems };
+}
+
+const PRD_FILE = "docs/PRD.md";
+const REQUIREMENT = /^#### (PRD-[A-Z]+\d+)\s*$/;
+const PRIORITY = /^- \*\*Priority:\*\* (.*?)\.?$/;
+const PRIORITIES = new Set(["must", "should", "later"]);
+
+/**
+ * The PRD's musts, in their order: each `#### PRD-<id>` section, up to the next heading, holds one
+ * `- **Priority:**` line. A section with none, or with a word the reader does not know, is a problem, so a must is
+ * never dropped from the list unseen.
+ */
+export function parsePrd(text: string): {
+  musts: string[];
+  problems: string[];
+} {
+  const lines = text.split("\n");
+  const musts: string[] = [];
+  const problems: string[] = [];
+  for (let i = 0; i < lines.length; i++) {
+    const id = REQUIREMENT.exec(lines[i])?.[1];
+    if (!id) continue;
+    let end = i + 1;
+    while (end < lines.length && !/^#/.test(lines[end])) end++;
+    const at = lines.slice(i + 1, end).findIndex((l) => PRIORITY.test(l));
+    const where = `${PRD_FILE}:${i + 1}: ${id}`;
+    if (at < 0) {
+      problems.push(`${where}: no "- **Priority:**" line`);
+      continue;
+    }
+    const word = PRIORITY.exec(lines[i + 1 + at])![1];
+    if (!PRIORITIES.has(word))
+      problems.push(
+        `${where}: priority "${word}" is not must, should or later`,
+      );
+    else if (word === "must") musts.push(id);
+  }
+  return { musts, problems };
+}
+
+/**
+ * The PRD's musts that no statement's Traces line names: listed, blocking nothing before 1.0 (release criterion 1
+ * needs none). `null` when the PRD is not tracked, which the step says.
+ */
+function untracedMusts(
+  root: string,
+  list: Set<string>,
+  statements: Statement[],
+): { untraced: string[] | null; problems: string[] } {
+  if (!list.has(PRD_FILE)) return { untraced: null, problems: [] };
+  const prd = parsePrd(readFileSync(join(root, PRD_FILE), "utf8"));
+  const traced = new Set(statements.flatMap((s) => s.traces));
+  return {
+    untraced: prd.musts.filter((id) => !traced.has(id)),
+    problems: prd.problems,
+  };
 }
 
 /** The bullet that starts at `block[at]`, with its indented continuation lines. */
@@ -529,6 +591,8 @@ function trace(
     findings.push(...r.problems);
   }
   findings.push(...duplicateIds(statements));
+  const { untraced, problems } = untracedMusts(root, list, statements);
+  findings.push(...problems);
   // Anything else under spec/ may hold statements the step does not read: never skipped
   cannot.push(
     ...[...list]
@@ -598,6 +662,9 @@ function trace(
   const listed = [
     ...heading("not yet tested", untested),
     ...heading("held by review", held),
+    ...(untraced === null
+      ? [`PRD musts not read: ${PRD_FILE} is not tracked`]
+      : heading("PRD musts no statement traces", untraced)),
   ];
   if (findings.length)
     return result(FINDING, `${findings.length} problem(s)`, [
@@ -612,7 +679,7 @@ function trace(
     ]);
   return result(
     PASS,
-    `${specFiles.length} spec file(s), ${statements.length} statement(s), ${markers.length} marker(s), ${results} test result(s) read; ${tested.size} of ${statements.length} statements tested${byGate.length ? ` by a marked test, ${byGate.length} by a gate step (${gateSteps.join(", ")})` : ""}${held.length ? `, ${held.length} held by review` : ""}${left.length ? `; ${left.length} marker(s) left to the browser step` : ""}`,
+    `${specFiles.length} spec file(s), ${statements.length} statement(s), ${markers.length} marker(s), ${results} test result(s) read; ${tested.size} of ${statements.length} statements tested${byGate.length ? ` by a marked test, ${byGate.length} by a gate step (${gateSteps.join(", ")})` : ""}${held.length ? `, ${held.length} held by review` : ""}${left.length ? `; ${left.length} marker(s) left to the browser step` : ""}${untraced?.length ? `; ${untraced.length} PRD must(s) no statement traces` : ""}`,
     listed,
   );
 }
