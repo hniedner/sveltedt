@@ -832,7 +832,12 @@ alert.
 
 > **rows**: readonly `Row`[]
 
-The rows to show, in this order.
+The rows to show, in this order; every row is drawn, up to 1000. In the browser, more than 250 rows whose ids are
+not drawn yet (a mount or a new page) are added in parts: the first 250 at once, then 250 more after each frame,
+or after 100 ms in a hidden page, which gets no frames. Rows already drawn keep their elements, and the row
+count, the header box and the detail rows speak for every row given. A table rendered on the server holds every
+row. Code that reads every row right after such a change waits for the parts: in a test with fake timers, advance
+100 ms per part; otherwise wait until the last row is in the document (`waitFor`, `expect.poll`).
 
 ##### search?
 
@@ -1030,7 +1035,12 @@ Takes the next order.
 
 > `readonly` **rows**: readonly `Row`[]
 
-The rows to show, in this order.
+The rows to show, in this order; every row is drawn, up to 1000. In the browser, more than 250 rows whose ids are
+not drawn yet (a mount or a new page) are added in parts: the first 250 at once, then 250 more after each frame,
+or after 100 ms in a hidden page, which gets no frames. Rows already drawn keep their elements, and the row
+count, the header box and the detail rows speak for every row given. A table rendered on the server holds every
+row. Code that reads every row right after such a change waits for the parts: in a test with fake timers, advance
+100 ms per part; otherwise wait until the last row is in the document (`waitFor`, `expect.poll`).
 
 ###### Inherited from
 

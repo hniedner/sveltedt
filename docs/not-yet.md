@@ -35,9 +35,10 @@ Planned, in this order:
   names. Until then the public classes and the class hooks of the [styling guide](styling.md) style the table.
 - **The test site's page with every feature** (PRD-W6, [#172]) and its check that the site imports SvelteDT only
   through the package's exports (PRD-W1): the page needs the features above, and the import check is not yet built.
-- **Speed and memory budgets** (PRD-P1, PRD-P4, PRD-P6, and the 50,000-row dataset they run on, PRD-W3): SvelteDT
-  renders every row it is given, with no virtualisation, but its speed with 1,000 rows is not yet held to a budget. Its
-  bundle and stylesheet sizes are (PRD-P3, PRD-P5).
+- **Speed and memory budgets** (PRD-P2, PRD-P4, and the 50,000-row dataset they run on, PRD-W3): SvelteDT draws
+  every row it is given, up to 1,000, with no virtualisation, and adds more than 250 new rows in parts (PRD-P1,
+  PRD-P6), but its speed and memory with 1,000 rows are not yet held to a budget. Its bundle and stylesheet sizes are
+  (PRD-P3, PRD-P5).
 - **Recorded exchanges with four DataTables backends, and the migration guide from DataTables** (PRD-W11, PRD-D8;
   [#248] to [#250], [#252]): the connection helper's tests use the answers of one backend, datatables-backend, not
   recordings of four.
