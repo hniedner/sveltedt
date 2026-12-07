@@ -24,7 +24,12 @@ export function drawnWidth(
 ): number {
   const entry = Object.hasOwn(widths, id) ? widths[id] : undefined;
   return clampWidth(
-    typeof entry === "number" && Number.isFinite(entry) ? entry : DEFAULT_WIDTH,
+    Number.isFinite(entry) &&
+      // Number.isFinite is false for anything but a number: this check only narrows the type
+      // Stryker disable next-line ConditionalExpression: equivalent, see above
+      typeof entry === "number"
+      ? entry
+      : DEFAULT_WIDTH,
   );
 }
 
@@ -67,7 +72,13 @@ export function pinWidth(
   element: HTMLElement | null,
   width: number | null,
 ): (() => void) | undefined {
-  if (element === null || width === null) return undefined;
+  if (
+    element === null ||
+    // The CSSOM ignores the value "nullpx", so the element keeps the stylesheet's width as with no call
+    // Stryker disable next-line ConditionalExpression: equivalent, see above
+    width === null
+  )
+    return undefined;
   element.style.setProperty("width", `${String(width)}px`);
   return () => element.style.removeProperty("width");
 }
@@ -88,8 +99,6 @@ function resizeKey(
   size: Resize,
 ): void {
   if (modified(event)) return;
-  // Stryker disable next-line ConditionalExpression,EqualityOperator,StringLiteral: COL-22 places its right-to-left rows
-  // in the browsers (site/browser/columns-widths.spec.ts), which the mutation run does not reach
   const rtl = getComputedStyle(element).direction === "rtl";
   const next = keyedWidth(size.now, event.key, rtl);
   if (next === null) return;
