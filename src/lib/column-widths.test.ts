@@ -3,6 +3,7 @@ import { flushSync } from "svelte";
 import { describe, expect, it, onTestFinished, vi } from "vitest";
 import DetailTable from "../../test/DetailTable.svelte";
 import DataTable from "./DataTable.svelte";
+import { pinWidth } from "./widths.js";
 import type {
   DataTableColumn,
   DataTableColumnState,
@@ -66,6 +67,8 @@ describe("COL-21", () => {
     ["only code", { code: 120 }, "150"],
     ["name 30, below the minimum", { name: 30 }, "50"],
     ["name 'wide', not a number", { name: "wide", code: 120 }, "150"],
+    ["name NaN, not finite", { name: NaN, code: 120 }, "150"],
+    ["name Infinity, not finite", { name: Infinity, code: 120 }, "150"],
   ])("widths %s: Name's separator has aria-valuenow %s", (_, widths, now) => {
     mount({ columnState: stateOf(widths) });
     const separator = nameSeparator();
@@ -104,6 +107,26 @@ describe("COL-21", () => {
       expect(screen.getAllByRole("separator")).toHaveLength(3);
     },
   );
+
+  // The cells and the table are drawn at the stylesheet's width again, not at the last widths pinned
+  it("widths taken away: Name's cell and the table lose the widths they were drawn at", async () => {
+    const view = mount();
+    expect(
+      [cellWidth("Name"), tableWidth()],
+      "could not check: no width drawn",
+    ).toEqual(["200px", "440px"]);
+    await view.rerender({ columnState: { hidden: [] } });
+    expect([cellWidth("Name"), tableWidth()]).toEqual(["", ""]);
+  });
+});
+
+// pinWidth's own contract, which each caller's $effect relies on: no element, nothing set. The table's callers today
+// pass a null element only with a null width, so no table row reaches it; a caller that pins a fixed width to an
+// element that may be missing would, so this row states the contract directly rather than disabling it as unreachable
+describe("pinWidth, the helper's contract for its callers", () => {
+  it("with no element and a width: sets nothing and gives no cleanup", () => {
+    expect(pinWidth(null, 120)).toBeUndefined();
+  });
 });
 
 // Focus on "Name width", which a row that expects no call proves first, so it cannot pass because nothing took the key
@@ -150,6 +173,22 @@ describe("COL-22", () => {
     await fireEvent.keyDown(focusName(), { key });
     expect(oncolumnstate).not.toHaveBeenCalled();
   });
+
+  // The arrows move the end edge, which is on the left in a right-to-left table; the direction is read at the key
+  it.each<[string, number]>([
+    ["ArrowRight", 190],
+    ["ArrowLeft", 210],
+  ])(
+    "200 in a right-to-left table, %s: emits once, with %s",
+    async (key, next) => {
+      const view = mount({ columnState: given(200) });
+      view.container.setAttribute("dir", "rtl");
+      await fireEvent.keyDown(focusName(), { key });
+      expect(view.oncolumnstate.mock.calls).toEqual([
+        [{ ...given(200), widths: { code: "wide", name: next } }],
+      ]);
+    },
+  );
 
   it("200, Up then Down: no call", async () => {
     const { oncolumnstate } = mount({ columnState: given(200) });
@@ -254,6 +293,16 @@ describe("a pointer drag of a separator (COL-31, COL-37)", () => {
     expect(cellWidth("Name")).toBe(`${width}px`);
     expect([cellWidth("Code"), cellWidth("Date")]).toEqual(["120px", "120px"]);
     expect(tableWidth()).toBe(`${Number(width) + 240}px`);
+  });
+
+  // The press focuses the separator, so Escape reaches it (COL-16), and scrolls nothing to show it: the column under
+  // the pointer stays where the drag began
+  it("a press focuses Name width without scrolling", () => {
+    mount();
+    const separator = held("Name");
+    const focus = vi.spyOn(separator, "focus");
+    separator.dispatchEvent(pointer("pointerdown", 100));
+    expect(focus.mock.calls).toEqual([[{ preventScroll: true }]]);
   });
 
   it("in a right-to-left table a move towards the left widens", () => {

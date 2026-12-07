@@ -1,5 +1,6 @@
 // The trace step (G6): reads the spec statements, the @spec markers in the tests and the shared test run's results,
-// and says which statements have a passing test, which fail the check, and which no marker names (listed, exit 0).
+// and says which statements have a passing test, which fail the check, which no marker names (listed, exit 0) and
+// which are held by review (listed, exit 0).
 // It writes the shared test run's report to reports/test/ and each marked test file's results to reports/trace/.
 import { existsSync, readFileSync, realpathSync, writeFileSync } from "node:fs";
 import { createRequire } from "node:module";
@@ -24,6 +25,8 @@ export interface Statement {
   id: string;
   file: string;
   line: number; // 1-based line of the `**ID**` line
+  review: boolean; // its layer is review alone: no test names it, and it blocks no release (gates.md G6)
+  traces: string[]; // the PRD ids its `- Traces:` bullet names
 }
 
 const STATEMENT = /^\*\*([A-Z][A-Z0-9]*-\d+)\*\*/;
@@ -36,6 +39,26 @@ const STATEMENT = /^\*\*([A-Z][A-Z0-9]*-\d+)\*\*/;
 const LOOSE =
   /^\*\*\s*[A-Za-z][A-Za-z0-9]*\s*-\s*\d[A-Za-z0-9]*\s*[:.,;!]?\s*\*\*/;
 const FENCE = /^\s*(?:```|~~~)/;
+/**
+ * The layer of a statement that review holds, by design untested: `review` alone, in any case, with or without the
+ * full stop. It is read over the whole bullet, its indented continuation lines included.
+ */
+const REVIEW = /^- Layer: review\.?$/i;
+
+/**
+ * Which lines sit in a code fence, the fence lines included: inside one nothing is an id or a heading. A fence left
+ * open would swallow the rest of the file, so it is a problem pushed to `problems`.
+ */
+function fences(file: string, lines: string[], problems: string[]): boolean[] {
+  let open = -1;
+  const fenced = lines.map((l, i) => {
+    const edge = FENCE.test(l);
+    if (edge) open = open < 0 ? i : -1;
+    return edge || open >= 0;
+  });
+  if (open >= 0) problems.push(`${file}:${open + 1}: unclosed code fence`);
+  return fenced;
+}
 
 /**
  * The statements of one spec file. A statement runs from its `**ID**` line to the next one (or a heading); one
@@ -48,14 +71,7 @@ export function parseSpec(
   const lines = text.split("\n");
   const statements: Statement[] = [];
   const problems: string[] = [];
-  // Inside a code fence nothing is an id or a heading; a fence left open would swallow the rest, so it is a problem
-  let open = -1;
-  const fenced = lines.map((l, i) => {
-    const edge = FENCE.test(l);
-    if (edge) open = open < 0 ? i : -1;
-    return edge || open >= 0;
-  });
-  if (open >= 0) problems.push(`${file}:${open + 1}: unclosed code fence`);
+  const fenced = fences(file, lines, problems);
   for (let i = 0; i < lines.length; i++) {
     if (fenced[i]) continue;
     const id = STATEMENT.exec(lines[i])?.[1];
@@ -80,10 +96,115 @@ export function parseSpec(
     const at = `${file}:${i + 1}: ${id}`;
     if (reason < 0) problems.push(`${at}: no "- Reason:" line`);
     else if (layer < 0) problems.push(`${at}: no "- Layer:" line`);
-    statements.push({ id, file, line: i + 1 });
+    const traces = block.findIndex(
+      (l, n) => !fenced[i + n] && l.startsWith("- Traces:"),
+    );
+    statements.push({
+      id,
+      file,
+      line: i + 1,
+      review:
+        layer >= 0 &&
+        REVIEW.test(bullet(block, layer).replace(/\s+/g, " ").trim()),
+      traces:
+        traces < 0
+          ? []
+          : (bullet(block, traces).match(/\bPRD-[A-Z]+\d+\b/g) ?? []),
+    });
   }
   if (!statements.length) problems.push(`${file}: no statement found`);
   return { statements, problems };
+}
+
+const PRD_FILE = "docs/PRD.md";
+const REQUIREMENT = /^#### (PRD-[A-Z]+\d+)\s*$/;
+/** A heading naming a PRD id that the reader does not take as a requirement (a typo would hide a must). */
+const LOOSE_REQUIREMENT = /^#{1,6}\s*PRD-/i;
+const PRIORITY = /^- \*\*Priority:\*\* (.*?)\.?$/;
+const PRIORITIES = new Set(["must", "should", "later"]);
+
+/**
+ * The PRD's requirement ids and its musts, in their order: each `#### PRD-<id>` section, up to the next heading
+ * outside a code fence, holds one `- **Priority:**` line. A section with none or two, a word the reader does not know,
+ * an id defined twice or a heading that looks like a requirement but is not one is a problem, so a must is never
+ * dropped from the list unseen.
+ */
+export function parsePrd(text: string): {
+  ids: string[];
+  musts: string[];
+  problems: string[];
+} {
+  const lines = text.split("\n");
+  const ids: string[] = [];
+  const musts: string[] = [];
+  const problems: string[] = [];
+  const fenced = fences(PRD_FILE, lines, problems);
+  for (let i = 0; i < lines.length; i++) {
+    if (fenced[i]) continue;
+    const id = REQUIREMENT.exec(lines[i])?.[1];
+    if (!id) {
+      if (LOOSE_REQUIREMENT.test(lines[i]))
+        problems.push(
+          `${PRD_FILE}:${i + 1}: looks like a requirement heading, which is "#### PRD-A1"`,
+        );
+      continue;
+    }
+    const where = `${PRD_FILE}:${i + 1}: ${id}`;
+    if (ids.includes(id)) problems.push(`${where}: defined twice`);
+    ids.push(id);
+    let end = i + 1;
+    while (end < lines.length && (fenced[end] || !/^#/.test(lines[end]))) end++;
+    const words = lines
+      .slice(i + 1, end)
+      .filter((l, n) => !fenced[i + 1 + n])
+      .map((l) => PRIORITY.exec(l)?.[1])
+      .filter((w) => w !== undefined);
+    if (words.length !== 1)
+      problems.push(
+        `${where}: ${words.length ? "more than one" : "no"} "- **Priority:**" line`,
+      );
+    else if (!PRIORITIES.has(words[0]))
+      problems.push(
+        `${where}: priority "${words[0]}" is not must, should or later`,
+      );
+    else if (words[0] === "must") musts.push(id);
+  }
+  return { ids, musts, problems };
+}
+
+/**
+ * The PRD's musts that no statement's Traces line names: listed, blocking nothing (gates.md G6). A Traces id the PRD
+ * does not hold is a problem, so a typo cannot pass for a trace. A PRD that is not tracked cannot be checked.
+ */
+function untracedMusts(
+  root: string,
+  list: Set<string>,
+  statements: Statement[],
+): string | { untraced: string[]; problems: string[] } {
+  if (!list.has(PRD_FILE))
+    return `${PRD_FILE} is not tracked: the PRD musts cannot be read`;
+  const prd = parsePrd(readFileSync(join(root, PRD_FILE), "utf8"));
+  const known = new Set(prd.ids);
+  const unknown = statements.flatMap((s) =>
+    s.traces
+      .filter((t) => !known.has(t))
+      .map(
+        (t) =>
+          `${s.file}:${s.line}: ${s.id}: traces ${t}, which ${PRD_FILE} does not hold`,
+      ),
+  );
+  const traced = new Set(statements.flatMap((s) => s.traces));
+  return {
+    untraced: prd.musts.filter((id) => !traced.has(id)),
+    problems: [...prd.problems, ...unknown],
+  };
+}
+
+/** The bullet that starts at `block[at]`, with its indented continuation lines. */
+function bullet(block: string[], at: number): string {
+  let end = at + 1;
+  while (end < block.length && /^\s+\S/.test(block[end])) end++;
+  return block.slice(at, end).join(" ");
 }
 
 export interface Marker {
@@ -255,7 +376,7 @@ export function traceSources(list: Set<string>): {
   };
 }
 
-/** A problem line for each marker that names no spec statement. */
+/** A problem line for each marker that names no spec statement, and for each that names a statement held by review. */
 export function judgeMarkers(
   markers: Marker[],
   statements: Statement[],
@@ -263,7 +384,13 @@ export function judgeMarkers(
   const byId = new Map(statements.map((s) => [s.id, s]));
   return markers.flatMap((m) => {
     const at = `${m.file}:${m.line}: ${m.id}`;
-    return byId.has(m.id) ? [] : [`${at}: no spec holds this statement`];
+    const s = byId.get(m.id);
+    if (!s) return [`${at}: no spec holds this statement`];
+    return s.review
+      ? [
+          `${at}: the statement is held by review (its layer), so no test names it`,
+        ]
+      : [];
   });
 }
 
@@ -355,8 +482,8 @@ function duplicateIds(statements: Statement[]): string[] {
 export const PROVES: Record<string, string[]> = {
   dependencies: ["SUP-04"],
   supply: [
-    ...["SUP-01", "SUP-02", "SUP-03", "SUP-05", "SUP-06", "SUP-07"],
-    ...["SUP-08", "SUP-09", "SUP-10"],
+    ...["SUP-01", "SUP-03", "SUP-06", "SUP-07", "SUP-08"],
+    ...["SUP-09", "SUP-10"],
     ...["REL-01", "REL-03", "REL-05", "REL-06", "REL-07"],
   ],
   stylesheet: [
@@ -368,6 +495,7 @@ export const PROVES: Record<string, string[]> = {
     ...["PKG-11", "PKG-12"],
     ...["REL-08", "THEME-04"],
   ],
+  size: ["SIZE-01", "SIZE-02", "SIZE-03", "SIZE-04", "SIZE-05"],
   consumer: [
     ...["CON-01", "CON-02", "CON-03", "CON-04", "CON-05", "CON-09"],
     ...["CON-11", "CON-14", "CON-16", "CON-20", "CON-21", "CON-22"],
@@ -528,6 +656,10 @@ function trace(
     !findings.length
   )
     return result(NA, "no spec file and no marker");
+  const musts = untracedMusts(root, list, statements);
+  if (typeof musts === "string") cannot.push(musts);
+  else findings.push(...musts.problems);
+  const untraced = typeof musts === "string" ? [] : musts.untraced;
   findings.push(...judgeMarkers(markers, statements));
   // A browser spec's results are the browser step's, from its own Playwright run (in CI, in its own job): its markers
   // are checked here like any other, but this step never counts them as tested, and reports/trace/ gets no file
@@ -558,18 +690,21 @@ function trace(
     }
   }
   const named = new Set(markers.map((m) => m.id));
-  const untested = statements
-    .filter((s) => !named.has(s.id) && !gate.has(s.id))
-    .map((s) => s.id);
-  const byGate = statements.filter((s) => !named.has(s.id) && gate.has(s.id));
+  const held = statements.filter((s) => s.review).map((s) => s.id);
+  const open = statements.filter((s) => !s.review && !named.has(s.id));
+  const untested = open.filter((s) => !gate.has(s.id)).map((s) => s.id);
+  const byGate = open.filter((s) => gate.has(s.id));
   const gateSteps = [...new Set(byGate.flatMap((s) => gate.get(s.id) ?? []))];
   const tested = new Set(ok.map((m) => m.id));
-  const listed = untested.length
-    ? [
-        `not yet tested (${untested.length}):`,
-        ...untested.map((id) => `  ${id}`),
-      ]
-    : [];
+  const heading = (title: string, ids: string[]): string[] =>
+    ids.length
+      ? [`${title} (${ids.length}):`, ...ids.map((id) => `  ${id}`)]
+      : [];
+  const listed = [
+    ...heading("not yet tested", untested),
+    ...heading("held by review", held),
+    ...heading("PRD musts no statement traces", untraced),
+  ];
   if (findings.length)
     return result(FINDING, `${findings.length} problem(s)`, [
       ...findings,
@@ -583,7 +718,7 @@ function trace(
     ]);
   return result(
     PASS,
-    `${specFiles.length} spec file(s), ${statements.length} statement(s), ${markers.length} marker(s), ${results} test result(s) read; ${tested.size} of ${statements.length} statements tested${byGate.length ? ` by a marked test, ${byGate.length} by a gate step (${gateSteps.join(", ")})` : ""}${left.length ? `; ${left.length} marker(s) left to the browser step` : ""}`,
+    `${specFiles.length} spec file(s), ${statements.length} statement(s), ${markers.length} marker(s), ${results} test result(s) read; ${tested.size} of ${statements.length} statements tested${byGate.length ? ` by a marked test, ${byGate.length} by a gate step (${gateSteps.join(", ")})` : ""}${held.length ? `, ${held.length} held by review` : ""}${left.length ? `; ${left.length} marker(s) left to the browser step` : ""}${untraced.length ? `; ${untraced.length} PRD must(s) no statement traces` : ""}`,
     listed,
   );
 }

@@ -304,6 +304,15 @@ function pack(root: string, list: Set<string>): Result {
   return scan(root, "check-package.ts");
 }
 
+// check-size.ts builds probes of the packed package with the repository's Vite and holds them to the size budgets
+// (the statements it proves: PROVES in trace.ts). With nothing tracked under src/lib there is no package: not
+// applicable.
+function size(root: string, list: Set<string>): Result {
+  if (![...list].some((f) => f.startsWith("src/lib/")))
+    return result(NA, "nothing is tracked under src/lib");
+  return scan(root, "check-size.ts");
+}
+
 // check-consumer.ts installs the packed package into a copy of consumer/ (the Tailwind 4 app, the plain app and the
 // Bootstrap app) and tests it (the statements it proves: PROVES in trace.ts).
 // With no tracked consumer project there is nothing to install into: not applicable.
@@ -692,6 +701,7 @@ const CHECKS: Record<
   stylesheet,
   classes,
   package: pack,
+  size,
   consumer,
   test,
   trace,

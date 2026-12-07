@@ -27,7 +27,7 @@ Planned, in this order:
 - **Screen-reader runs beyond the first task script** (PRD-A5, [#432]): NVDA runs the first part of the
   [screen-reader task script](screen-reader-tasks.md) in Firefox, Chrome and Edge in the Windows workflow, which is
   not a required check; filters, loading, selection and moving a column are not in the script yet, VoiceOver is not
-  driven in CI, and the hand run before 1.0 is not yet done.
+  driven in CI, and no screen reader is run by hand before the 1.0 release.
 - **The browser floor and real Safari** (PRD-E1, [#181]): the tests run in the browsers' current versions, not in
   Chrome and Edge 114, Firefox 128 or Safari 17; those floor versions are covered only in part, by static checks of
   the JavaScript APIs and the stylesheet; WebKit stands for Safari, which Playwright cannot drive.
@@ -36,9 +36,9 @@ Planned, in this order:
   names. Until then the public classes and the class hooks of the [styling guide](styling.md) style the table.
 - **The test site's page with every feature** (PRD-W6, [#172]) and its check that the site imports SvelteDT only
   through the package's exports (PRD-W1): the page needs the features above, and the import check is not yet built.
-- **Speed, size and memory budgets** (PRD-P1, PRD-P3, PRD-P4, PRD-P5, PRD-P6, and the 50,000-row dataset they run on,
-  PRD-W3): SvelteDT renders every row it is given, with no virtualisation, but its speed with 1,000 rows and its bundle
-  size are not yet held to a budget.
+- **Speed and memory budgets** (PRD-P1, PRD-P4, PRD-P6, and the 50,000-row dataset they run on, PRD-W3): SvelteDT
+  renders every row it is given, with no virtualisation, but its speed with 1,000 rows is not yet held to a budget. Its
+  bundle and stylesheet sizes are (PRD-P3, PRD-P5).
 - **Recorded exchanges with four DataTables backends, and the migration guide from DataTables** (PRD-W11, PRD-D8;
   [#248] to [#250], [#252]): the connection helper's tests use the answers of one backend, datatables-backend, not
   recordings of four.
@@ -51,9 +51,6 @@ Not yet scheduled:
 - **Column footers** (PRD-B28).
 - **The connection helper's writable query and a first page loaded on the server** (PRD-B20): the helper reads the
   query once, when it is created, and loads the first page in the browser.
-- **A zero-violation check of the strict policy on a server-rendered page** (PRD-S1): the consumer project's server
-  HTML and policy header are checked, and the test site's pages are checked for zero violations; the check of the
-  server-rendered page waits for a decision on the requirement's text.
 - **The server implementer guide** (PRD-D6): until then the [connection spec](../spec/connection.md) states the requests
   the helper sends and the answers it reads.
 - **The default words and the CSS names in the API report** (PRD-K1): the [API reference](api/README.md) is the

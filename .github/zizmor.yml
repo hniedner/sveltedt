@@ -4,3 +4,8 @@ rules:
     config:
       policies:
         "*": hash-pin
+  # Every Dependabot entry waits at least 7 days (default-days) before a version update; written out so a change of
+  # zizmor's default cannot loosen it
+  dependabot-cooldown:
+    config:
+      days: 7

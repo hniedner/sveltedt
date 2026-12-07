@@ -10,7 +10,7 @@ const DOC = readFileSync(
   "utf8",
 );
 const IDS = Object.values(DRIVEN).flat();
-/** A table of rows N1 to N10, each `| Nn | p | t | k | `x` | s |  |`, with `bend` replacing the row of its id. */
+/** A table of the driven rows, each `| Nn | p | t | k | `x` | s |  |`, with `bend` replacing the row of its id. */
 const table = (bend: Record<string, string> = {}): string =>
   IDS.map((id) => bend[id] ?? `| ${id} | p | t | k | \`x\` | s |  |`).join(
     "\n",
@@ -69,12 +69,12 @@ test("a row without a phrase, with text outside backticks, with another cell cou
     /N5: a second row/,
   );
   assert.throws(
-    () => readTasks(`${table()}\n| N11 | p | t | k | \`y\` | s |  |`),
-    /the table has N1,.*N11, the test drives/,
+    () => readTasks(`${table()}\n| N12 | p | t | k | \`y\` | s |  |`),
+    /the table has N1,.*N12, the test drives/,
   );
   assert.throws(
-    () => readTasks(table({ N10: "" })),
-    /the table has N1,.*N9, the test drives/,
+    () => readTasks(table({ N11: "" })),
+    /the table has N1,.*N10, the test drives/,
   );
 });
 test("a phrase matches on word boundaries only, with its punctuation as written", () => {

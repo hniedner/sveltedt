@@ -7,9 +7,9 @@
   which requirements the statements so far cover.
 - **Scope:** part 1: the packed package's `exports`, what the tarball holds and its licence files (PRD-K2,
   PRD-L1), and the consumer project's install, peer check, type check, stylesheet import, server rendering,
-  hydration, server HTML and policy header (PRD-K2, PRD-K4, PRD-T3, PRD-W8, part of PRD-S1). The server-rendered
-  zero-violation check waits for the owner's decision on PRD-S1 (CON-07 is reserved for it). PKG-01 states every
-  `exports` path in one table: the root, `./connection`, `./local`, `./query` and `./styles.css` (PRD-K3, PRD-T3,
+  hydration, server HTML and policy header (PRD-K2, PRD-K4, PRD-T3, PRD-W8, part of PRD-S1). CON-07 states that the
+  three apps' pages raise no policy violation with PRD-W8's allowance (PRD-S1, the server-rendered half). PKG-01 states
+  every `exports` path in one table: the root, `./connection`, `./local`, `./query` and `./styles.css` (PRD-K3, PRD-T3,
   PRD-B20, PRD-B21, in part), PKG-11 a plain Node import of `./query` (PRD-B21, in part), and PKG-12 that the packed
   manifest has no `sideEffects` field (PRD-K2). The rule
   that `svelte` is the only peer dependency and that `esm-env` is the only runtime dependency is SUP-04 of
@@ -37,8 +37,12 @@
   hold none of its rules (PRD-W8, in part).
   CON-48 states that the `./local` export works in the consumer's production build, rendered on the server and
   hydrated (PRD-B21, in part).
+  CON-49 states A11Y-28's focus hand-off of `spec/table.md` in the consumer's production build at the Svelte peer floor
+  (PRD-K2, PRD-B23, in part).
   REF-01 to REF-03 state the API reference generated from the packed declarations and its descriptions, and REF-04
   the docs' links (PRD-D2, in part); REF-01 is also PRD-K1's report of the exports.
+  SIZE-01 to SIZE-05 state the size budgets of the gate: the table and pager's probe, the pinned bundler, the
+  runtime-external build, the stylesheet (PRD-P3) and each further export path (PRD-P5).
 
 ## Conventions
 
@@ -73,17 +77,17 @@
   two members are `consumer/plain/`, the plain app, which has no Tailwind (the host "none" of PRD-T11), and
   `consumer/bootstrap/`, the Bootstrap app, which loads Bootstrap 5.3's CSS before the package's stylesheet (the host
   "Bootstrap 5.3"); each member has its own manifest, configuration, page shell, listener, root layout and list page.
-  "The consumer" in CON-01 to CON-19 is the Tailwind 4 app; CON-20 to CON-30 name the plain app, and CON-31 to
-  CON-38, CON-42 and CON-43 the Bootstrap app; CON-44 and CON-47 read two apps' builds; CON-45 and CON-46 open the plain
-  app's hook page; CON-48 is the Tailwind 4 app's. Each member's list page is its page at `/`, as the list page.
+  "The consumer" in CON-01 to CON-19 is the Tailwind 4 app, except in CON-07, which names the three apps; CON-20 to
+  CON-30 name the plain app, and CON-31 to CON-38, CON-42 and CON-43 the Bootstrap app; CON-44 and CON-47 read two
+  apps' builds; CON-45 and CON-46 open the plain app's hook page; CON-48 and CON-49 are the Tailwind 4 app's. Each
+  member's list page is its page at `/`, as the list page.
   Limit: Node's lookup from a member reaches the Tailwind 4 app's install, so CON-27 and CON-38 hold that their builds
   have no Tailwind.
 - **Data.** Example data is synthetic.
 - **Ids.** A statement keeps its id while its meaning stays. A new behaviour takes the next free number in its group.
   A requirement id from `docs/PRD.md` is written `PRD-K2`. CON-26 and CON-37, the members' peer checks, were
   removed on 2026-12-05 (#482; CON-16 reads each app's Svelte) and are not reused; so were PKG-05, PKG-06, PKG-09
-  and PKG-10, the checks of one `exports` path each (#482; PKG-01's table holds every path). CON-07 is reserved for the
-  server-rendered zero-violation statement, which waits for the owner's decision on PRD-S1; a reserved id is not free.
+  and PKG-10, the checks of one `exports` path each (#482; PKG-01's table holds every path).
 - **One milestone per statement.** Every example of a statement can be run inside the milestone that owns the
   statement. A part written for a later milestone never adds a row, a path or a page to an earlier statement; it
   writes a new statement with the next free id in its own group, which may cite the earlier one ("as PKG-01, for the
@@ -342,7 +346,7 @@ consumer project, and leave the committed consumer project unchanged.
   which the Node adapter bundles into the app's server build ("Development dependencies will be bundled into your app",
   READ, svelte.dev/docs/kit/adapter-node); the Svelte documentation recommends neither form (READ, its packaging, FAQ
   and adapter pages), so this one is stated here once. The two installs run in the consumer test itself; if they ever
-  move into a workflow step, SUP-05 applies to them and this statement must be revisited.
+  move into a workflow step, the review of that step holds them frozen and this statement must be revisited.
 - Layer: consumer files.
 - Traces: PRD-W8.
 
@@ -422,6 +426,42 @@ other script of the page.
   the warnings are CON-08's.
 - Layer: consumer browser.
 - Traces: PRD-K4.
+
+**CON-07** With the `style-src-attr` allowance of PRD-W8, each page of the three apps, built for production, MUST
+raise no policy violation on a first load, on a client-side navigation to another page or on a client-side navigation
+back to it.
+- Examples (each app's production server; the test runs every row in each engine and reads the entries of the page's
+  listener (CON-05, CON-24, CON-35), each time once an image the test asks for from a host of its own, which the policy
+  blocks, has given its own entry, which is not counted, as CON-30 counts):
+
+  | App | Pages | Entries |
+  |---|---|---|
+  | the Tailwind 4 app | `/`, `/connection`, `/local`, `/slow`, `/status`, `/status?busy`, `/theme`, `/theme?rows=0`, `/theme?wrap` | none |
+  | the plain app | `/`, `/hook` | none |
+  | the Bootstrap app | `/`, `/theme`, `/theme?rows=0`, `/theme?app` | none |
+
+  Each page is opened and read once hydrated, its table shows with its first body row (none on `/slow` and `/status`,
+  which stay loading, or on `/theme?rows=0`, which is empty; on `/connection`, its first five rows) and two frames have
+  passed, so the effects of that render have run. Then a press of a link added after hydration, as in CON-30, goes to
+  the app's list page `/` (from `/` itself, to the Tailwind 4 and Bootstrap apps' `/theme` or the plain app's `/hook`),
+  and a second one back to the page; each is shown to stay on the page's window, not a full load, ends once the earlier
+  page's table has left the document, and is read in the same way once that page shows. A state a page reaches later,
+  by time or by a test's input (the slow page's "Cancel" from 6 seconds of loading, the states CON-17 and CON-49
+  drive), is not read here: the component's states under the strict policy are PRD-S1's client-rendered half, on the
+  test site (`spec/site.md`). Break that turns the rows red: a `style` attribute on an element of the
+  plain app's `/hook` page (the row of `/hook` on its first load, the row of `/` on its navigation to `/hook`).
+  Canary, the counting shown to find an entry on each step: in CON-30's control (the plain app built without the
+  allowance) with a second planted route `/canary` whose page holds a `style` attribute, its first load of `/` gives one
+  `style-src-attr` entry (the route announcer's style), and a client-side navigation to `/canary` adds one more (its
+  planted style); both found.
+- Reason: PRD-S1 asks for no violation on every page of the server-rendered consumer project under PRD-W8's policy,
+  after a first load and after a client-side navigation. A first load parses the server's HTML and hydrates it; a
+  client-side navigation renders the next page in the browser, where the component creates its markup itself. A
+  `style` attribute, an inline style or a script the policy does not allow is blocked either way: the reader's page
+  loses it, and the browser raises a violation, which a reader's report endpoint would receive. The server HTML
+  holding no `style` attribute (CON-03) does not show what the browser renders.
+- Layer: consumer browser.
+- Traces: PRD-S1, PRD-W8.
 
 **CON-08** Opening the consumer's list page on its development server MUST raise no hydration warning.
 - Examples (the test runs every row in each engine, records the console from the start, and reads it once the page is
@@ -807,8 +847,8 @@ a first load of its list page and none on a client-side navigation that follows 
   sveltejs/kit#11747)"; with more than one, or with one more after the navigation, it fails as a PRD-S1 failure. Break
   that turns it red: the control built with the allowance (no entry on the first load).
 - Reason: the allowance is for an upstream defect, SvelteKit's route announcer style (PRD-W8, PRD-D3); the control run
-  shows it is still needed, and that it covers the only inline style the plain app raises. Whether a page with the
-  allowance raises none is CON-07's, which stays reserved.
+  shows it is still needed, and that it covers the only inline style the plain app raises. That a page with the
+  allowance raises none is CON-07's.
 - Layer: consumer browser.
 - Traces: PRD-W8, PRD-D3.
 
@@ -1040,6 +1080,29 @@ same row elements; and answer a press of the pager and of the sort header.
   consumer's production build of the packed package keeps them.
 - Layer: consumer browser.
 - Traces: PRD-B21, PRD-W8.
+
+**CON-49** In the consumer's slow page, built for production, when "Cancel" goes while it has focus, focus MUST move
+to the `table` element without scrolling, as A11Y-28 of `spec/table.md` states.
+- Examples (the slow page is the consumer's page at `/slow`; it renders a `DataTable` with the caption "Orders",
+  `status` `loading`, no rows and `oncancel` passed, sets `overflow-anchor: none` and has room to scroll below the
+  table; once mounted it takes the next props from the test. The test pauses Playwright's clock before the page loads,
+  opens it in each engine, waits until it is hydrated, then runs A11Y-28's steps and rows, the same function the test
+  site's rows run):
+
+  | Consumer passes |
+  |---|
+  | `status 'ready'` with 25 rows |
+  | `status 'stopped'` |
+  | `status 'failed'` |
+
+  Break that turns it red: the call that hands focus on in the effect that ends the slow load removed
+  (`untrack(ending)` in `src/lib/view.svelte.ts`): all nine rows fail (MEASURED 2026-12-06), while under Svelte
+  5.59.2 the test site's A11Y-28 rows still pass without it (#589).
+- Reason: the hand-off depends on the order in which Svelte runs its effects, which changed between the peer floor and
+  the current Svelte. The test site and its A11Y-28 rows run only the root's pinned Svelte; the consumer runs the floor
+  (CON-16), so only here does a consumer on the floor keep its focus tested (PRD-K2, PRD-B23).
+- Layer: consumer browser.
+- Traces: PRD-K2, PRD-B23.
 
 ## 3. The README's and the guides' checked parts (DOC)
 
@@ -1315,6 +1378,120 @@ fragment MUST be empty, `top`, one of that file's heading anchors, or an `id` or
 - Layer: static check.
 - Traces: PRD-D2.
 
+## 5. The size budgets (SIZE)
+
+The size step (`scripts/check-size.ts`) packs the package as PKG-01 does, lays the unpacked package out as a consumer's
+install (`node_modules/@coding_doc/sveltedt` in a folder of its own, with its own `package.json` and the repository's
+installs of the packed manifest's `dependencies` and `peerDependencies`), and builds probe entries there with the
+repository's Vite in production mode and the Svelte plugin. A probe's figure is the sum over every JavaScript file the
+build emits (the entry and every chunk, eager and lazy, the Svelte runtime included): its bytes as minified, gzip at
+level 9 and brotli. KB is 1,000 bytes (PRD-P3); figures are given in bytes. Each run empties `reports/size/` first; a
+run that builds the probes writes `reports/size/size.json` there (its verdict, the versions of Vite and Rolldown that
+built and of Svelte and the Svelte plugin, every figure, each budget and its headroom), which CI keeps with the other
+reports, and prints one line per budget with its figure, budget and headroom, whether it passes or not. A run that stops
+before it builds (the package cannot be packed, or its manifest exports no file under `dist/` for a probed path) is
+could not check and writes no report. A figure over its budget stops the work and goes to the owner (PRD-P3, PRD-P5); a
+budget changes only by the owner's word.
+
+**SIZE-01** The probe that re-exports `DataTable` and `Pagination` from the package MUST measure at most 32,000 bytes
+gzip.
+- Examples (the probe is `export { DataTable, Pagination } from "@coding_doc/sveltedt";`, its entry's exports kept
+  as written; the canaries run with every check, in the same folder):
+
+  | Build | Result |
+  |---|---|
+  | the probe | passes at 32,000 bytes or less; one byte more is a finding naming figure, budget and headroom |
+  | the probe also re-exporting a planted module (40,000 characters from a seeded generator, which gzip cannot shrink much) | the figure rises by at least the planted module's own gzip less 1,000 bytes: found |
+  | the probe also exporting a function that imports the planted module with `import()` | likewise, from a lazy chunk |
+  | a file that is not JavaScript (a component's style as CSS) in the probe, the svelte-external build or a path's build | finding: neither figure would count it |
+
+  Could not check, unless the build read the package: the entry's exports are exactly `DataTable` and `Pagination`, and
+  the build's modules include the file the packed manifest exports for `.` (`dist/index.js`) of the laid-out package; or
+  when a canary row does not rise by its planted gzip less 1,000 bytes, or the dynamic one emits a single JavaScript
+  file (no lazy chunk). The verdict is could not check first, then every finding, then the canaries. Break that turns it
+  red: a statement holding the planted 40,000 characters added at module level to the packed `dist/index.js` (a side
+  effect, which the build keeps).
+- Reason: PRD-P3's budget, measured as libraries that enforce one do (size-limit's tree-shaken probe), on what a
+  consumer installs. Without its exports kept the probe keeps 1,918 bytes (MEASURED 2026-12-07), so the exports and the
+  package's modules are the proof that the figure is the table's; a canary that only goes over the budget would pass on
+  the dynamic loader's own bytes, so each must show its planted bytes counted. A probe that also mounts both components
+  measures 32,979 bytes at the tip of the branch `feat/selection` at bba88b92 (merge of #602), before selection merged
+  into main (MEASURED 2026-12-07): `mount` is the runtime every Svelte application pays once, not the table's (decision
+  record 014).
+- Layer: gate step `size`.
+- Traces: PRD-P3.
+
+**SIZE-02** The `vite` and `rolldown` that build the probes (the versions the running Vite reports) MUST be the exact
+versions recorded beside the budgets in `scripts/check-size.ts`.
+- Examples:
+
+  | Installed | Result |
+  |---|---|
+  | both as recorded | passes |
+  | `vite` another version | finding naming both versions and the re-base |
+  | `rolldown` another version, `vite` as recorded | likewise |
+
+  The report is written before the versions are judged, so a re-base has the new figures. Break that turns it red:
+  the recorded `rolldown` version changed.
+- Reason: PRD-P3 pins the bundler and its minifier so that an upgrade is a recorded re-base of the budget, never a
+  silent one. Vite 8 bundles with Rolldown, and its minifier (Oxc's) runs inside Rolldown; Vite asks for `~1.3.4`, so
+  Rolldown can move without Vite. A re-base happens in the pull request that moves either: the new versions in
+  `check-size.ts` and the old and new figures in its text; the budgets stay.
+- Layer: gate step `size`.
+- Traces: PRD-P3.
+
+**SIZE-03** The probe built with `svelte` and every `svelte/*` path external MUST hold no module of the `svelte`
+package.
+- Examples (its figures go into the report, not budgeted):
+
+  | Build | Result |
+  |---|---|
+  | the probe with `/^svelte($\|\/)/` external | passes: no module under `node_modules/svelte/` |
+  | the canary: only `svelte` and `svelte/internal/client` external | modules of `svelte` in the output, as it must find |
+
+  Could not check, unless the build read the package: its entry exports exactly `DataTable` and `Pagination` and its
+  modules include the laid-out package's; or when the canary finds no module of `svelte`. Break that turns it red: the
+  external list narrowed to the canary's.
+- Reason: PRD-P3's runtime-external build tells a change of the Svelte runtime apart from the component's own growth;
+  it says so only if no runtime module is left in it (29 are left with the canary's list, MEASURED 2026-12-07).
+- Layer: gate step `size`.
+- Traces: PRD-P3.
+
+**SIZE-04** The stylesheet exactly as the tarball holds it (`dist/styles.css`) MUST measure at most 8,000 bytes gzip.
+- Examples (raw, gzip and brotli go into the report):
+
+  | Stylesheet | Result |
+  |---|---|
+  | the packed file | passes at 8,000 bytes or less; one byte more is a finding |
+  | the packed file and a planted comment of 9,000 characters from the seeded generator | the figure rises by at least the comment's own gzip less 1,000 bytes: found |
+
+  Could not check when the tarball holds no `dist/styles.css`, or when the canary falls short. Break that turns it
+  red: the planted comment added to the packed file.
+- Reason: PRD-P3's stylesheet budget, measured on what ships: DataTables' core and its extensions' CSS sum to 7,685
+  bytes gzip the same way (MEASURED 2026-11-18, PRD-P3).
+- Layer: gate step `size`.
+- Traces: PRD-P3.
+
+**SIZE-05** For each further export path, the probe with that path's exports also re-exported MUST measure at most
+8,000 bytes gzip more than the probe alone.
+- Examples (each path's standalone figure, the path's exports alone, goes into the report, not budgeted):
+
+  | Path | Budget of the difference |
+  |---|---|
+  | `./connection` | 8,000 bytes |
+  | `./local` | 8,000 bytes |
+  | `./query` | 8,000 bytes |
+
+  One byte over is a finding naming the path. Could not check, unless each build read the package: the entry's
+  exports hold `DataTable`, `Pagination` and more, and its modules (and those of the path alone) include the file the
+  packed manifest exports for the path (`dist/connection/index.js`, `dist/local/index.js`, `dist/local/query.js`).
+  Break that turns it red: the probe of `./local` also re-exporting the planted module.
+- Reason: importing a data source must not cost the table's budget (PRD-P5). P5 names 8 KB for the connection helper
+  and the local data source; `./query` takes the same figure, INFERRED from P5's "each further export path has a size
+  budget", the only figure it gives (decision record 014).
+- Layer: gate step `size`.
+- Traces: PRD-P5.
+
 ## Trace
 
 ### Statement -> PRD
@@ -1335,6 +1512,7 @@ fragment MUST be empty, `top`, one of that file's heading anchors, or an `id` or
 | CON-04 | PRD-W8, PRD-S1 |
 | CON-05 | PRD-W8, PRD-S1 |
 | CON-06 | PRD-K4 |
+| CON-07 | PRD-S1, PRD-W8 |
 | CON-08 | PRD-K4 |
 | CON-09 | PRD-K2, PRD-W8 |
 | CON-10 | PRD-T3, PRD-W8 |
@@ -1374,6 +1552,7 @@ fragment MUST be empty, `top`, one of that file's heading anchors, or an `id` or
 | CON-40 | PRD-T11, PRD-T3, PRD-W8 |
 | CON-41 | PRD-T11, PRD-D9, PRD-W8 |
 | CON-48 | PRD-B21, PRD-W8 |
+| CON-49 | PRD-K2, PRD-B23 |
 | DOC-01 | PRD-D1, PRD-W8 |
 | DOC-02 | none: PRD section 6.1, item 12 |
 | DOC-03 | PRD-D1, PRD-W8 |
@@ -1384,15 +1563,20 @@ fragment MUST be empty, `top`, one of that file's heading anchors, or an `id` or
 | REF-02 | PRD-D2 |
 | REF-03 | PRD-D2 |
 | REF-04 | PRD-D2 |
+| SIZE-01 | PRD-P3 |
+| SIZE-02 | PRD-P3 |
+| SIZE-03 | PRD-P3 |
+| SIZE-04 | PRD-P3 |
+| SIZE-05 | PRD-P5 |
 
 ### PRD must -> statements
 
 | PRD id | Statements | Coverage |
 |---|---|---|
-| PRD-K2 | PKG-01, PKG-02, PKG-03, PKG-04, PKG-07, PKG-08, PKG-11, PKG-12, CON-09, CON-11, CON-16, CON-25, CON-36 | in part (as amended by the owner on 2026-11-17: the consumer's type check, CON-09, replaces the earlier third-party types check): PKG-03 holds the shape of what the build packs; CON-16 runs the consumer at the Svelte peer floor; every `exports` path in PKG-01's table; built with `svelte-package` is shown by the tarball's shape, not stated |
+| PRD-K2 | PKG-01, PKG-02, PKG-03, PKG-04, PKG-07, PKG-08, PKG-11, PKG-12, CON-09, CON-11, CON-16, CON-25, CON-36, CON-49 | in part (as amended by the owner on 2026-11-17: the consumer's type check, CON-09, replaces the earlier third-party types check): PKG-03 holds the shape of what the build packs; CON-16 runs the consumer at the Svelte peer floor, and CON-49 holds A11Y-28 there; every `exports` path in PKG-01's table; built with `svelte-package` is shown by the tarball's shape, not stated |
 | PRD-K3 | PKG-01 | in part: removing an `exports` path or condition fails PKG-01's table; the rest of PRD-K3 is not this file's (REL-09 of `spec/release.md` states its release notes) |
 | PRD-K4 | CON-02, CON-06, CON-08, CON-21, CON-28, CON-32, CON-39 | in full for what Svelte reports: server rendering without browser globals (CON-02, CON-21, CON-32), a re-render after a structural mismatch on the production build (CON-06, CON-28, CON-39), every hydration warning in development (CON-08, the Tailwind 4 app); a text that differs between server and browser is neither warned about nor re-rendered by Svelte, so no test can see it |
-| PRD-W8 | CON-01, CON-02, CON-03, CON-04, CON-05, CON-09, CON-10, CON-11, CON-12, CON-15, CON-18, CON-19, CON-20, CON-21, CON-22, CON-23, CON-24, CON-25, CON-27, CON-29, CON-30, CON-31, CON-32, CON-33, CON-34, CON-35, CON-36, CON-38, CON-40, CON-41, CON-42, CON-43, CON-44, CON-47, CON-48, DOC-01, DOC-03, DOC-04, DOC-05, DOC-06 | in part: the three apps (none, Bootstrap 5.3, Tailwind 4), each with its install, server HTML, policy header, listener, hydration and type check; the plain app's control run (CON-30); the README's blocks equal to the apps' files (DOC-01, DOC-03 to DOC-06); that the apps share no CSS is held for Tailwind's output (CON-27, CON-38), the Bootstrap app's own rules (CON-44) and the plain app's own rules (CON-47) |
+| PRD-W8 | CON-01, CON-02, CON-03, CON-04, CON-05, CON-07, CON-09, CON-10, CON-11, CON-12, CON-15, CON-18, CON-19, CON-20, CON-21, CON-22, CON-23, CON-24, CON-25, CON-27, CON-29, CON-30, CON-31, CON-32, CON-33, CON-34, CON-35, CON-36, CON-38, CON-40, CON-41, CON-42, CON-43, CON-44, CON-47, CON-48, DOC-01, DOC-03, DOC-04, DOC-05, DOC-06 | in part: the three apps (none, Bootstrap 5.3, Tailwind 4), each with its install, server HTML, policy header, listener, hydration and type check; no policy violation on their pages (CON-07); the plain app's control run (CON-30); the README's blocks equal to the apps' files (DOC-01, DOC-03 to DOC-06); that the apps share no CSS is held for Tailwind's output (CON-27, CON-38), the Bootstrap app's own rules (CON-44) and the plain app's own rules (CON-47) |
 | PRD-D1 | DOC-01, DOC-03, DOC-04, DOC-05, DOC-06, CON-18, CON-19 | in part: the Tailwind lines, the three layouts, the list page and its data (the plain and Bootstrap apps' too, DOC-04 and DOC-06), and the connection page and its route |
 | PRD-K1 | REF-01 | in part: the report of the exported types, held to the packed declarations; the default words (not exported) and the CSS section (the `--sdt-*` names and the public classes, with its canary) are not in it yet, and REF-01's "file TypeDoc does not write" row changes when they join it; runes, generics and no `any` are not stated here |
 | PRD-D2 | REF-01, REF-02, REF-03, REF-04 | in part: the reference generated from the types and held to them, every export, prop, callback, snippet and message key described, and the docs' relative links resolved; the tokens are described in the styling guide's token table (THEME-47 of `spec/table.md`), not yet in the API report, which shows them when PRD-K1's CSS section joins it |
@@ -1403,9 +1587,12 @@ fragment MUST be empty, `top`, one of that file's heading anchors, or an `id` or
 | PRD-L1 | PKG-04 | in part: the files' presence and text in the repository and `"license"` in `package.json` are not this file's |
 | PRD-T3 | PKG-01, CON-10, CON-13, CON-29, CON-40 | in part: the export (PKG-01), the Tailwind 4 app's layered import (CON-10), the plain app's import (CON-29) and the Bootstrap app's (CON-40); one static, unlayered stylesheet is THEME-04 of `spec/table.md` |
 | PRD-B22 | CON-17 | in part: hydration of a server-rendered loading or busy table; the rest is section 2 of `spec/table.md` |
+| PRD-B23 | CON-49 | in part: A11Y-28 at the Svelte peer floor; the rest is sections 2 and 3 of `spec/table.md` |
 | PRD-T11 | CON-12, CON-13, CON-40, CON-41, CON-42, CON-43 | in part: the Tailwind 4 host; the Bootstrap 5.3 host in a SvelteKit app (CON-40 to CON-43); the none and Bootstrap 5.3 hosts are THEME-10 and THEME-11 of `spec/table.md` |
 | PRD-D9 | CON-41, CON-45, CON-46 | in part: an application's rule of a class and an element on the Bootstrap host (CON-41), a single-class hook rule in both load orders (CON-45) and a hook rule in a component's `<style>` block, scoped and with `:global(...)` (CON-46); the rest is THEME-11 and THEME-47 of `spec/table.md` and the styling guide |
-| PRD-S1 | CON-03, CON-04, CON-05, CON-22, CON-23, CON-24, CON-33, CON-34, CON-35 | in part: of the server-rendered half, the server HTML, the header and the listener, in the three apps; the zero-violation check of the server half: no statement yet, owner decision pending (CON-07 reserved); the client-rendered half is in `spec/site.md` (POL-01, POL-02, POL-04); the component injecting no `style`, `link` or `script` is `spec/table.md`'s FOOT-04, and its build holding no `eval`, `new Function` or string timers has no statement yet |
+| PRD-S1 | CON-03, CON-04, CON-05, CON-07, CON-22, CON-23, CON-24, CON-33, CON-34, CON-35 | in part: the server-rendered half, in the three apps: the server HTML, the header, the listener, and no violation on their pages after a first load and a client-side navigation (CON-07); the client-rendered half is in `spec/site.md` (POL-01, POL-02, POL-04); the component injecting no `style`, `link` or `script` is `spec/table.md`'s FOOT-04, and its build holding no `eval`, `new Function` or string timers has no statement yet |
+| PRD-P3 | SIZE-01, SIZE-02, SIZE-03, SIZE-04 | in full: the probe and its canaries, the pinned Vite and Rolldown, the runtime-external build, the stylesheet's figure and budget, the report CI keeps |
+| PRD-P5 | SIZE-05 | in full: the differences of `./connection`, `./local` and `./query` (its figure INFERRED from P5), each path's standalone figure in the report |
 
 PRD musts touched by this file and left to later parts: PRD-K1, PRD-K2, PRD-W8, PRD-D1, PRD-D2, PRD-D9, PRD-S1, PRD-T3, PRD-T11, PRD-D3 and PRD-B14
 (as above). PRD-W9's

@@ -1,11 +1,13 @@
-// The consumer project's statements in a real browser (spec/package.md CON-06, CON-08, CON-10, CON-12, CON-13, CON-15,
-// CON-17, CON-18, CON-19, CON-28 to CON-30, CON-39 to CON-41, CON-45, CON-46 and CON-48), in each engine of
-// playwright.config.ts, from one copy that the packed package is installed into (scripts/consumer-serve.ts): the
-// Tailwind 4 app's production server on 4174 and its development server on 4175, which runs the copy without the import
-// of the package's stylesheet (CON-10's second row); the plain app's production server on 4176 and its development
-// server on 4177, likewise without its layout's import (CON-29's second row); on 4178 the control, the plain app built
-// without its style-src-attr allowance; and on 4179 the Bootstrap app's production server.
+// The consumer project's statements in a real browser (spec/package.md CON-06 to CON-08, CON-10, CON-12, CON-13,
+// CON-15, CON-17, CON-18, CON-19, CON-28 to CON-30, CON-39 to CON-41, CON-45, CON-46, CON-48 and CON-49), in each
+// engine of playwright.config.ts, from one copy that the packed package is installed into (scripts/consumer-serve.ts):
+// the Tailwind 4 app's production server on 4174 and its development server on 4175, which runs the copy without the
+// import of the package's stylesheet (CON-10's second row); the plain app's production server on 4176 and its
+// development server on 4177, likewise without its layout's import (CON-29's second row); on 4178 the control, the
+// plain app built without its style-src-attr allowance, with the planted routes /second (CON-30) and /canary (CON-07's
+// canary); and on 4179 the Bootstrap app's production server.
 import { expect, test, type Page, type Route } from "@playwright/test";
+import { CANCEL_GOES, cancelGoes, open } from "./slow-page.ts";
 import { cellPadding, expectTheme10 } from "./theme-table.ts";
 
 const PROD = "http://127.0.0.1:4174";
@@ -473,6 +475,18 @@ test("CON-48: the production local page shows the server's first page of the pac
   });
 });
 
+// @spec("CON-49")
+test.describe("CON-49, A11Y-28 at the Svelte peer floor", () => {
+  for (const [title, state, props] of CANCEL_GOES)
+    test(`the production slow page moves focus to the table without scrolling when a focused Cancel goes: the consumer passes ${title}`, async ({
+      page,
+    }) => {
+      await open(page, `${PROD}/slow`);
+      await hydrated(page);
+      await cancelGoes(page, state, props);
+    });
+});
+
 // @spec("CON-29")
 test.describe("CON-29", () => {
   test("the plain app's one import of the package stylesheet in its root layout hides the caption", async ({
@@ -488,21 +502,55 @@ test.describe("CON-29", () => {
   });
 });
 
-// The listener's style-src-attr entries, read once every earlier event has arrived: the test asks for an image the
-// policy blocks (a sentinel, on a host of its own, so its event is known by its blocked address) and waits for its
-// event, which the browser queues after every earlier one; the sentinel's own entry is an img-src one
-const attrEntries = (page: Page, host: string): Promise<number> =>
-  page.evaluate(async (sentinel) => {
-    await new Promise<void>((done) => {
-      document.addEventListener("securitypolicyviolation", (event) => {
-        if (event.blockedURI.startsWith(sentinel)) done();
+// A listener entry (consumer/static/csp-listener.js): the event's effective directive and blocked address
+interface Entry {
+  directive: string;
+  blocked: string;
+}
+const SENTINEL = "https://sentinel-";
+// The listener's entries, read once every earlier event has arrived: the test asks for an image the policy blocks (a
+// sentinel, on a host named after `step`, so its event is known by its blocked address) and waits for its event, which
+// the browser queues after every earlier one. The sentinels' own entries (img-src ones) are not counted
+const entries = (page: Page, step: string): Promise<Entry[]> =>
+  page.evaluate(
+    async ([prefix, sentinel]) => {
+      await new Promise<void>((done) => {
+        document.addEventListener("securitypolicyviolation", (event) => {
+          if (event.blockedURI.startsWith(sentinel)) done();
+        });
+        new Image().src = `${sentinel}/sentinel.png`;
       });
-      new Image().src = `${sentinel}/sentinel.png`;
-    });
-    const list = (window as unknown as { __csp: { directive: string }[] })
-      .__csp;
-    return list.filter((entry) => entry.directive === "style-src-attr").length;
-  }, `https://${host}.invalid`);
+      const list = (window as unknown as { __csp: Entry[] }).__csp;
+      return list.filter((entry) => !entry.blocked.startsWith(prefix));
+    },
+    [SENTINEL, `${SENTINEL}${step}.invalid`],
+  );
+const attrEntries = async (page: Page, step: string): Promise<number> =>
+  (await entries(page, step)).filter(
+    (entry) => entry.directive === "style-src-attr",
+  ).length;
+
+// A client-side navigation to `path` by a press of a link added after hydration (SvelteKit's router takes any link of
+// the document), from a page that holds a table. The mark on the window and the URL show that the navigation stayed on
+// this page's window, not a full load with a fresh listener's list; it ends once the page's table has left the document
+async function navigate(page: Page, base: string, path: string): Promise<void> {
+  const left = await page.locator("table").first().elementHandle();
+  await page.evaluate((href) => {
+    (window as unknown as { __kept?: boolean }).__kept = true;
+    const link = document.body.appendChild(document.createElement("a"));
+    link.href = href;
+    link.textContent = `To ${href}`;
+  }, path);
+  await page.getByRole("link", { name: `To ${path}`, exact: true }).click();
+  await expect(page).toHaveURL(`${base}${path}`);
+  expect(
+    await page.evaluate(
+      () => (window as unknown as { __kept?: boolean }).__kept,
+    ),
+    "the navigation was a full load, not a client-side one",
+  ).toBe(true);
+  await page.waitForFunction((table) => !table?.isConnected, left);
+}
 
 // @spec("CON-30")
 test("CON-30: without the allowance, the plain app raises one style-src-attr violation on a first load and none on a client-side navigation", async ({
@@ -530,27 +578,106 @@ test("CON-30: without the allowance, the plain app raises one style-src-attr vio
   expect(
     await page.locator("#svelte-announcer").getAttribute("style"),
   ).not.toBeNull();
-  // A link added after hydration: SvelteKit's router takes any link of the document. The mark on the window and the
-  // URL show that the navigation stayed on this page's window, not a full load with a fresh listener's list
-  await page.evaluate(() => {
-    (window as unknown as { __kept?: boolean }).__kept = true;
-    const link = document.body.appendChild(document.createElement("a"));
-    link.href = "/second";
-    link.textContent = "To the second page";
-  });
-  await page.getByRole("link", { name: "To the second page" }).click();
+  await navigate(page, CONTROL, "/second");
   await expect(page.getByRole("heading", { name: "Second" })).toBeVisible();
-  expect(page.url()).toBe(`${CONTROL}/second`);
-  expect(
-    await page.evaluate(
-      () => (window as unknown as { __kept?: boolean }).__kept,
-    ),
-    "the navigation was a full load, not a client-side one",
-  ).toBe(true);
   expect(
     await attrEntries(page, "second"),
     "a PRD-S1 failure: a style-src-attr violation on a client-side navigation",
   ).toBe(1);
+});
+
+// CON-07: each app's production server, its pages, and the other route its list page navigates to
+const APPS = [
+  {
+    app: "the Tailwind 4 app",
+    base: PROD,
+    other: "/theme",
+    pages: [
+      "/",
+      "/connection",
+      "/local",
+      "/slow",
+      "/status",
+      "/status?busy",
+      "/theme",
+      "/theme?rows=0",
+      "/theme?wrap",
+    ],
+  },
+  { app: "the plain app", base: PLAIN, other: "/hook", pages: ["/", "/hook"] },
+  {
+    app: "the Bootstrap app",
+    base: BOOTSTRAP,
+    other: "/theme",
+    pages: ["/", "/theme", "/theme?rows=0", "/theme?app"],
+  },
+];
+
+// CON-07's pages whose table has no body row: loading (it never settles) or empty
+const ROWLESS = ["/slow", "/status", "/theme?rows=0"];
+
+// The page at `path` shows what it renders: its table, with its first body row unless the page is rowless, and on
+// /connection the route's first page of rows; then two frames, so the effects of that render have run
+async function shown(page: Page, path: string): Promise<void> {
+  const table = page.locator("table").first();
+  await expect(table).toBeVisible();
+  if (!ROWLESS.includes(path))
+    await expect(table.locator("tbody").getByRole("row").first()).toBeVisible();
+  if (path === "/connection")
+    await expect(table.locator("tbody").getByRole("row")).toHaveCount(5);
+  await page.evaluate(
+    () =>
+      new Promise((done) =>
+        requestAnimationFrame(() => requestAnimationFrame(done)),
+      ),
+  );
+}
+
+// @spec("CON-07")
+test.describe("CON-07", () => {
+  for (const { app, base, other, pages } of APPS)
+    for (const path of pages) {
+      const away = path === "/" ? other : "/";
+      test(`${app}'s ${path}: no violation on a first load, a client-side navigation to ${away} and one back`, async ({
+        page,
+      }) => {
+        await page.goto(`${base}${path}`);
+        await hydrated(page);
+        await shown(page, path);
+        expect(await entries(page, "load"), "on a first load").toEqual([]);
+        await navigate(page, base, away);
+        await shown(page, away);
+        expect(
+          await entries(page, "away"),
+          `on a client-side navigation to ${away}`,
+        ).toEqual([]);
+        await navigate(page, base, path);
+        await shown(page, path);
+        expect(
+          await entries(page, "back"),
+          `on a client-side navigation back to ${path}`,
+        ).toEqual([]);
+      });
+    }
+  test("canary: the control's first load and a client-side navigation to its planted /canary each add their entry", async ({
+    page,
+  }) => {
+    const inline = { directive: "style-src-attr", blocked: "inline" };
+    await page.goto(`${CONTROL}/`);
+    await hydrated(page);
+    await shown(page, "/");
+    const first = await entries(page, "load");
+    expect(
+      first,
+      "the control's first load: the route announcer's style",
+    ).toEqual([inline]);
+    await navigate(page, CONTROL, "/canary");
+    await expect(page.getByRole("heading", { name: "Canary" })).toBeVisible();
+    expect(
+      (await entries(page, "canary")).slice(first.length),
+      "the navigation to /canary: its planted style attribute",
+    ).toEqual([inline]);
+  });
 });
 
 // Bootstrap 5.3's compiled CSS is in force on the page: its root variable, which no other stylesheet sets. THEME-10's

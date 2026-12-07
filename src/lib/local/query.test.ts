@@ -282,7 +282,8 @@ describe("LOCAL-06", () => {
     ["entry null", { columns: { id: null } }, ['"id"']],
     ["entry 'x'", { columns: { id: "x" } }, ['"id"']],
     ["entry []", { columns: { id: [] } }, ['"id"']],
-    ...[undefined, 5, "", "x", "en_US"].map(
+    // ['en'] is a list Intl itself reads as the tag 'en': only a text is a tag
+    ...[undefined, 5, "", "x", "en_US", ["en"]].map(
       (locale): [string, Record<string, unknown>, string[]] => [
         `locale ${JSON.stringify(locale)}`,
         { locale },

@@ -23,6 +23,7 @@ import * as gateStep from "./gate-step.ts";
 import {
   gateProven,
   judgeResults,
+  parsePrd,
   parseSpec,
   PROVES,
   readMarkers,
@@ -88,6 +89,140 @@ test("trace: a statement without a Layer line is a problem naming it", () => {
     r.problems.join("\n"),
     /spec\/a\.md:3: TST-01: no "- Layer:" line/,
   );
+});
+test("trace: a statement is held by review only when its layer is review alone", () => {
+  for (const [layer, review] of [
+    ["- Layer: review.", true],
+    ["- Layer: review", true],
+    ["- Layer: Review.", true],
+    ["- Layer: review\n  and a static check of the rest.", false],
+    ["- Layer: static check\n  of the rest; review.", false],
+    ["- Layer: review and a static check.", false],
+    ["- Layer: static check; review of the rest.", false],
+    ["- Layer: component.", false],
+  ] as const) {
+    const [s] = parseSpec("spec/a.md", spec({ layer })).statements;
+    assert.equal(s.review, review, layer);
+  }
+});
+test("trace: a statement's Traces line gives its PRD ids, continuation lines included, and nothing else", () => {
+  const traces =
+    "- Traces: PRD-A1, PRD-B12 (the sort part)\n  and PRD-K3; PRD section 6.1, item 12.";
+  const [s] = parseSpec("spec/a.md", spec({ traces })).statements;
+  assert.deepEqual(s.traces, ["PRD-A1", "PRD-B12", "PRD-K3"]);
+  const [none] = parseSpec("spec/a.md", spec({ traces: "" })).statements;
+  assert.deepEqual(none.traces, []);
+});
+test("trace: a Traces bullet ends at the next bullet, and one inside a code fence is not read", () => {
+  const next = "- Traces: PRD-A1.\n- Notes: PRD-Z9 comes later.";
+  assert.deepEqual(
+    parseSpec("spec/a.md", spec({ traces: next })).statements[0].traces,
+    ["PRD-A1"],
+  );
+  const fenced = spec({
+    example: "```\n- Traces: PRD-Z9.\n```",
+    traces: "- Traces: PRD-A1.",
+  });
+  assert.deepEqual(parseSpec("spec/a.md", fenced).statements[0].traces, [
+    "PRD-A1",
+  ]);
+});
+
+/** A PRD with one requirement per entry: its id and its priority line (`null` for none). */
+const prd = (reqs: [string, string | null][]): string =>
+  `# PRD\n\n### 4.1 Rows\n\n${reqs
+    .map(
+      ([id, p]) =>
+        `#### ${id}\n\nText of ${id}.\n\n- **Reason:** why.${p === null ? "" : `\n- **Priority:** ${p}`}\n`,
+    )
+    .join("\n")}`;
+
+test("trace: the PRD's musts are its requirements whose priority is must, in their order", () => {
+  const r = parsePrd(
+    prd([
+      ["PRD-B2", "must"],
+      ["PRD-A1", "should"],
+      ["PRD-A2", "must"],
+      ["PRD-W3", "later"],
+    ]),
+  );
+  assert.deepEqual(r, {
+    ids: ["PRD-B2", "PRD-A1", "PRD-A2", "PRD-W3"],
+    musts: ["PRD-B2", "PRD-A2"],
+    problems: [],
+  });
+});
+test("trace: a heading that looks like a requirement but is not one is a problem, so its must is not lost", () => {
+  for (const heading of [
+    "#### PRD-A2: Title",
+    "### PRD-A2",
+    "#### PRD-a2",
+    "####PRD-A2",
+  ]) {
+    const text = `${prd([["PRD-A1", "must"]])}\n${heading}\n\n- **Priority:** must\n`;
+    const r = parsePrd(text);
+    assert.match(
+      r.problems.join("\n"),
+      /docs\/PRD\.md:\d+: looks like a requirement heading, which is "#### PRD-A1"/,
+      heading,
+    );
+  }
+});
+test("trace: a requirement defined twice, or holding two priority lines, is a problem", () => {
+  const twice = parsePrd(
+    prd([
+      ["PRD-A1", "must"],
+      ["PRD-A1", "should"],
+    ]),
+  );
+  assert.match(twice.problems.join("\n"), /PRD-A1: defined twice/);
+  const two = parsePrd(prd([["PRD-A1", "should\n- **Priority:** must"]]));
+  assert.match(
+    two.problems.join("\n"),
+    /PRD-A1: more than one "- \*\*Priority:\*\*" line/,
+  );
+  assert.deepEqual(two.musts, []);
+});
+test("trace: an unclosed code fence in the PRD is a problem, so the requirements after it are not lost unseen", () => {
+  const text = `# PRD\n\n\`\`\`\nstray\n\n${prd([["PRD-A1", "must"]])}`;
+  const r = parsePrd(text);
+  assert.deepEqual(r.musts, []);
+  assert.deepEqual(r.problems, ["docs/PRD.md:3: unclosed code fence"]);
+});
+test("trace: inside a code fence of the PRD nothing is a requirement, a priority or a section's end", () => {
+  const text = prd([
+    ["PRD-A1", "must\n\n```\n#### PRD-Z9\n- **Priority:** should\n```"],
+  ]);
+  assert.deepEqual(parsePrd(text), {
+    ids: ["PRD-A1"],
+    musts: ["PRD-A1"],
+    problems: [],
+  });
+});
+test("trace: a requirement with no priority line, or one the reader does not know, is a problem naming it", () => {
+  const r = parsePrd(
+    prd([
+      ["PRD-A1", null],
+      ["PRD-A2", "must (owner)"],
+      ["PRD-A3", "must"],
+    ]),
+  );
+  assert.deepEqual(r.musts, ["PRD-A3"]);
+  assert.match(
+    r.problems.join("\n"),
+    /docs\/PRD\.md:\d+: PRD-A1: no "- \*\*Priority:\*\*" line/,
+  );
+  assert.match(
+    r.problems.join("\n"),
+    /docs\/PRD\.md:\d+: PRD-A2: priority "must \(owner\)" is not must, should or later/,
+  );
+  assert.equal(r.problems.length, 2);
+});
+test("trace: a priority line in the next section is not the requirement's own", () => {
+  const text = `${prd([["PRD-A1", null]])}\n## 5. Next\n\n- **Priority:** must\n`;
+  const r = parsePrd(text);
+  assert.deepEqual(r.musts, []);
+  assert.match(r.problems.join("\n"), /PRD-A1: no "- \*\*Priority:\*\*" line/);
 });
 
 const MARK = '// @spec("TST-01")';
@@ -250,25 +385,27 @@ const STEP_SCRIPTS: Record<string, string[]> = {
   supply: ["check-supply.ts", "check-release.ts"],
   stylesheet: ["check-stylesheet.ts"],
   package: ["check-package.ts"],
+  size: ["check-size.ts"],
   consumer: ["check-consumer.ts"],
 };
-test("trace: each id a step proves is a statement of the real spec and is named in that step's script", () => {
+test("trace: each id a step proves is a statement of the real spec, not one held by review, and is named in that step's script", () => {
   const root = join(dirname(fileURLToPath(import.meta.url)), "..");
-  const held = new Set(
+  const byId = new Map(
     readdirSync(join(root, "spec"))
       .filter((f) => f.endsWith(".md"))
       .flatMap(
         (f) =>
           parseSpec(f, readFileSync(join(root, "spec", f), "utf8")).statements,
       )
-      .map((s) => s.id),
+      .map((s) => [s.id, s]),
   );
   const wrong = Object.entries(PROVES).flatMap(([step, ids]) => {
     const source = (STEP_SCRIPTS[step] ?? [])
       .map((f) => readFileSync(join(root, "scripts", f), "utf8"))
       .join("\n");
     return ids.flatMap((id) => [
-      ...(held.has(id) ? [] : [`${id}: no spec holds it`]),
+      ...(byId.has(id) ? [] : [`${id}: no spec holds it`]),
+      ...(byId.get(id)?.review ? [`${id}: held by review, never proved`] : []),
       ...(new RegExp(`\\b${id}\\b`).test(source)
         ? []
         : [`${id}: ${step}'s script does not name it`]),
@@ -376,11 +513,15 @@ const vitestFile = (body: string): string =>
 const ONE = (id = "TST-01"): string =>
   vitestFile(`${mark(id)}\ntest("one", () => {\n  expect(1).toBe(1);\n});\n`);
 
-/** A committed repository holding the spec, a Vitest config for src/, and `files`; the real node_modules is linked. */
+/**
+ * A committed repository holding the spec, a PRD whose one must the spec traces, a Vitest config for src/, and
+ * `files`; the real node_modules is linked.
+ */
 function fixture(files: Record<string, string> = {}): string {
   const root = tempDir();
   const all: Record<string, string> = {
     "spec/a.md": SPEC_TEXT,
+    "docs/PRD.md": prd([["PRD-A1", "must"]]),
     "vitest.config.ts":
       'export default { test: { include: ["src/**/*.test.ts"] } };\n',
     ".gitignore": "/node_modules\n",
@@ -431,6 +572,156 @@ test("trace: a statement no marker names exits 0 under `not yet tested`, and not
 test("trace: a spec that no test names lists every statement", () => {
   const out = expectTrace(fixture(), 0);
   assert.match(out, /not yet tested \(2\):\n {4}TST-01\n {4}TST-02/);
+});
+const REVIEW_SPEC = SPEC_TEXT.replace(
+  "- Reason: a reader finds one.\n- Layer: unit.",
+  "- Reason: a reader finds one.\n- Layer: review.",
+);
+assert.notEqual(
+  REVIEW_SPEC,
+  SPEC_TEXT,
+  "REVIEW_SPEC no longer plants its layer",
+);
+test("trace: a statement held by review exits 0 under `held by review`, never as tested or not yet tested", () => {
+  const out = expectTrace(
+    fixture({ "spec/a.md": REVIEW_SPEC, "src/a.test.ts": ONE() }),
+    0,
+  );
+  assert.match(out, /^ {2}held by review \(1\):\n {4}TST-02$/m);
+  assert.doesNotMatch(out, /not yet tested/);
+  assert.match(
+    out.trim().split("\n").at(-1)!,
+    /; 1 of 2 statements tested, 1 held by review$/,
+  );
+});
+test("trace: a statement held by review is listed beside the untested ones, each under its own heading", () => {
+  const out = expectTrace(fixture({ "spec/a.md": REVIEW_SPEC }), 0);
+  assert.match(out, /^ {2}not yet tested \(1\):\n {4}TST-01$/m);
+  assert.match(out, /^ {2}held by review \(1\):\n {4}TST-02$/m);
+});
+test("trace: a PRD must that no statement traces exits 0 under its own heading, and the PASS line counts it", () => {
+  const out = expectTrace(
+    fixture({
+      "src/a.test.ts": ONE(),
+      "docs/PRD.md": prd([
+        ["PRD-A1", "must"],
+        ["PRD-A2", "must"],
+        ["PRD-A3", "should"],
+      ]),
+    }),
+    0,
+  );
+  assert.match(out, /^ {2}PRD musts no statement traces \(1\):\n {4}PRD-A2$/m);
+  assert.doesNotMatch(out, /PRD-A1$|PRD-A3/m);
+  assert.match(
+    out.trim().split("\n").at(-1)!,
+    /; 1 of 2 statements tested; 1 PRD must\(s\) no statement traces$/,
+  );
+});
+test("trace: when every PRD must is traced the heading and the count are absent", () => {
+  const out = expectTrace(
+    fixture({
+      "src/a.test.ts": ONE(),
+      "docs/PRD.md": prd([["PRD-A1", "must"]]),
+    }),
+    0,
+  );
+  assert.doesNotMatch(out, /PRD must/);
+});
+test("trace: a PRD requirement the reader cannot classify is a finding", () => {
+  const out = expectTrace(
+    fixture({ "src/a.test.ts": ONE(), "docs/PRD.md": prd([["PRD-A1", null]]) }),
+    1,
+  );
+  assert.match(out, /docs\/PRD\.md:\d+: PRD-A1: no "- \*\*Priority:\*\*" line/);
+});
+test("trace: a docs/PRD.md on disk that git does not track cannot be checked, and the output says why", () => {
+  const out = expectTrace(
+    fixture({
+      "src/a.test.ts": ONE(),
+      ".gitignore": "/node_modules\n/docs/PRD.md\n",
+    }),
+    3,
+  );
+  assert.match(
+    out,
+    /docs\/PRD\.md is not tracked: the PRD musts cannot be read/,
+  );
+});
+test("trace: a Traces id that the PRD does not hold is a finding naming the statement", () => {
+  const out = expectTrace(
+    fixture({
+      "src/a.test.ts": ONE(),
+      "docs/PRD.md": prd([["PRD-A2", "must"]]),
+    }),
+    1,
+  );
+  assert.match(
+    out,
+    /spec\/a\.md:3: TST-01: traces PRD-A1, which docs\/PRD\.md does not hold/,
+  );
+});
+test("trace: a must that only a statement held by review traces is traced, not listed", () => {
+  const out = expectTrace(
+    fixture({
+      "spec/a.md": REVIEW_SPEC.replace(
+        "- Layer: review.\n- Traces: PRD-A1.",
+        "- Layer: review.\n- Traces: PRD-A2.",
+      ),
+      "src/a.test.ts": ONE(),
+      "docs/PRD.md": prd([
+        ["PRD-A1", "must"],
+        ["PRD-A2", "must"],
+      ]),
+    }),
+    0,
+  );
+  assert.match(out, /^ {2}held by review \(1\):\n {4}TST-02$/m);
+  assert.doesNotMatch(out, /PRD must/);
+});
+test("trace: a must is traced only by its own id, not by a longer id it is a prefix of", () => {
+  const prd13 = prd([
+    ["PRD-A1", "must"],
+    ["PRD-A13", "must"],
+  ]);
+  for (const [traced, listed] of [
+    ["PRD-A13", "PRD-A1"],
+    ["PRD-A1", "PRD-A13"],
+  ]) {
+    const out = expectTrace(
+      fixture({
+        "spec/a.md": SPEC_TEXT.replaceAll("PRD-A1.", `${traced}.`),
+        "src/a.test.ts": ONE(),
+        "docs/PRD.md": prd13,
+      }),
+      0,
+    );
+    assert.match(
+      out,
+      new RegExp(
+        `^ {2}PRD musts no statement traces \\(1\\):\\n {4}${listed}$`,
+        "m",
+      ),
+    );
+  }
+});
+test("trace: a marker that names a statement held by review is the one finding, beside a good marker", () => {
+  const out = expectTrace(
+    fixture({
+      "spec/a.md": REVIEW_SPEC,
+      "src/a.test.ts": ONE(),
+      "src/b.test.ts": ONE("TST-02"),
+    }),
+    1,
+  );
+  assert.match(
+    out,
+    /^ {2}src\/b\.test\.ts:2: TST-02: the statement is held by review \(its layer\), so no test names it$/m,
+  );
+  assert.match(
+    out.trim().split("\n").at(-1)!,
+    /^FINDING trace: 1 problem\(s\)$/,
+  );
 });
 
 /** A marked test written as `body` in its own file, so a `.only` in one case cannot touch another. */
@@ -512,6 +803,18 @@ test("trace: a marker in any other test file, under site/browser/ or not, expect
       expectTrace(fixture({ [f]: PW(), "src/b.test.ts": ONE("TST-02") }), 3),
       /TST-01: the test file is not in the results/,
     );
+});
+test("trace: a marker in a browser spec that names a statement held by review is a finding of trace", () => {
+  assert.match(
+    expectTrace(
+      fixture({
+        "spec/a.md": REVIEW_SPEC,
+        "site/browser/a.spec.ts": PW(mark("TST-02")),
+      }),
+      1,
+    ),
+    /site\/browser\/a\.spec\.ts:2: TST-02: the statement is held by review/,
+  );
 });
 test("trace: a malformed marker in a browser spec is still a finding of trace", () => {
   assert.match(
