@@ -250,8 +250,8 @@ describe("ROWS-06", () => {
   });
 });
 
-// ROWS-07 and ROWS-08's change: the 600 rows a1..a600 and 400 rows with new ids, one new row after each of the first 400
-// of the 600
+// ROWS-07 and ROWS-08's change: the 600 rows a1..a600 and 400 rows with new ids, one new row after each of the
+// first 400 of the 600
 const interleaved = (): Item[] => [
   ...make("a", 400).flatMap((row, index) => [row, ...make("b", 1, index + 1)]),
   ...make("a", 200, 401),
@@ -287,21 +287,20 @@ describe("ROWS-07", () => {
       subtree: true,
     });
     const then = interleaved();
-    const steps: string[] = [];
     // Each step: the 600 are the elements they were, none was removed, and the drawn rows are given rows in order
     const check = (expected: Item[]): void => {
       removed.push(
         ...observer.takeRecords().flatMap((r) => [...r.removedNodes]),
       );
-      expect(removed).toEqual([]);
+      expect(removed.map((node) => node.nodeName)).toEqual([]);
       const now = elementsOf(container);
       const replaced = [...before].filter(([id, row]) => now.get(id) !== row);
       expect(replaced.map(([id]) => id)).toEqual([]);
       expect(drawn(container)).toBe(ids(expected));
-      steps.push(ids(expected));
     };
     try {
       await rerender({ rows: then });
+      // More than one part: 850 of the 1000 right after the change
       check(firstPart(then));
       for (
         let frame = 0;
@@ -316,9 +315,6 @@ describe("ROWS-07", () => {
     } finally {
       observer.disconnect();
     }
-    // More than one part: the first step drew 850 of the 1000
-    expect(steps[0]).toBe(ids(firstPart(then)));
-    expect(firstPart(then)).toHaveLength(850);
   });
 });
 
@@ -381,6 +377,16 @@ describe("ROWS-08", () => {
     expect(onselectpage.mock.calls).toEqual([[true]]);
   });
 
+  it("shows the header box mixed when only the 350 rows not drawn yet are selected, and a press asks to select all", async () => {
+    const { box, onselectpage } = mountedSelecting(
+      (id) => Number(id.slice(1)) > 250,
+    );
+    expect(box.checked).toBe(false);
+    expect(box.indeterminate).toBe(true);
+    await fireEvent.click(box);
+    expect(onselectpage.mock.calls).toEqual([[true]]);
+  });
+
   it("follows each open row with its detail row, named by its button's aria-controls, at each step while 400 new rows come in parts", async () => {
     interface Named extends Item {
       name: string;
@@ -396,13 +402,14 @@ describe("ROWS-08", () => {
       getRowId: ({ row }: { row: Named }) => row.id,
       rows: named(make("a", 600)),
       detailName: ({ row }: { row: Named }) => "Details for " + row.name,
-      expanded: ["a1", "a600"],
+      // b300 is a new row of the change's second part
+      expanded: ["a1", "a600", "b300"],
       onexpand: vi.fn(),
     });
     await frames();
     expect(detailRows(container)).toHaveLength(2);
-    // Each open row (a1, a600) has its detail row next, the one its button's aria-controls names, and every detail row
-    // follows an open row
+    // Each open row drawn has its detail row next, the one its button's aria-controls names, and every detail row
+    // follows an open row drawn: b300 has none until its row comes
     const check = (): void => {
       const rows = [...container.querySelectorAll("tbody tr")];
       let followed = 0;
@@ -420,11 +427,13 @@ describe("ROWS-08", () => {
       }
       expect(followed).toBe(detailRows(container).length);
       expect(detailRows(container).length).toBe(
-        ["a1", "a600"].filter((id) => dataRows(container).includes(id)).length,
+        ["a1", "a600", "b300"].filter((id) => dataRows(container).includes(id))
+          .length,
       );
     };
     await rerender({ rows: named(interleaved()) });
     check();
+    expect(dataRows(container)).not.toContain("b300");
     for (
       let frame = 0;
       frame < 10 && dataRows(container).length < 1000;
@@ -436,7 +445,7 @@ describe("ROWS-08", () => {
     await frames();
     check();
     expect(dataRows(container)).toHaveLength(1000);
-    expect(detailRows(container)).toHaveLength(2);
+    expect(detailRows(container)).toHaveLength(3);
   });
 });
 

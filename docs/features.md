@@ -23,8 +23,8 @@ is in [What SvelteDT does not do yet](not-yet.md). SvelteDT holds:
 - the alert for invalid input (an empty caption, missing or duplicate column ids and labels, columns, or rows while
   ready, that are not a list, empty, duplicate or unreadable row ids), shown instead of a wrong table;
 - row ids that are strings or finite numbers, as server JSON gives them;
-- large pages: every row given, up to 1,000, is drawn, with no virtualisation, so find-in-page and a screen reader's
-  table navigation reach every row. In the browser, more than 250 rows with ids not drawn yet (a mount or a new page)
+- large pages: every row given is drawn, with no virtualisation, so find-in-page and a screen reader's table
+  navigation reach every row (proved up to 1,000 rows). In the browser, more than 250 rows with ids not drawn yet (a mount or a new page)
   are added in parts: the first 250 at once, then 250 more after each frame, or after 100 ms in a hidden page, which
   gets no frames; rows already drawn keep their elements, and the row count, the header box and the detail rows speak
   for every given row throughout. A table rendered on the server holds every row in its HTML and keeps them on

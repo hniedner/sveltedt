@@ -6547,14 +6547,15 @@ document, and the rows drawn MUST keep the given order.
 
 **ROWS-08** While rows are added in parts, the row count, the header box and the detail rows MUST speak for every
 given row, drawn or not.
-- Examples (the test runs every row; the first three read right after a mount with 600 rows, while 250 are drawn):
+- Examples (the test runs every row; the first four read right after a mount with 600 rows, while 250 are drawn):
 
   | Set-up | Result |
   |---|---|
   | none | the live region states "600 rows displayed" (A11Y-05) |
   | `selection`, `isSelected` true for all 600 | the header box is checked; a press emits `onselectpage(false)` (SEL-02, SEL-07) |
   | `selection`, `isSelected` true for all but the 600th row, which is not drawn yet | the header box is mixed; a press emits `onselectpage(true)` |
-  | `detail`, 600 rows drawn with `expanded` holding the 1st and the 600th, then `rows` changes as in ROWS-07 | at each step each open row is followed by its detail row, whose id its button's `aria-controls` names, and no detail row stands without its row |
+  | `selection`, `isSelected` true for the 350 rows not drawn yet only | the header box is mixed; a press emits `onselectpage(true)` |
+  | `detail`, 600 rows drawn with `expanded` holding the 1st and the 600th row and the 300th new row, then `rows` changes as in ROWS-07 | at each step each open row drawn is followed by its detail row, whose id its button's `aria-controls` names, and no detail row stands without its row: the 300th new row, in the second part, has none right after the change |
 
   Breaks that turn it red: the count and the header box read from the rows drawn in place of the given rows, and a
   button's `aria-controls` taken from its row's place among the given rows.
