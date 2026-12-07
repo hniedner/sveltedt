@@ -1,7 +1,8 @@
 // The diff-coverage step (G4): at least 95 % of the changed lines under src/ that carry coverage data are covered
-// by the shared test run. Changed lines come from `git diff -U0 -M <base>` to the working tree (the new side of each
-// hunk), coverage from the lcov report the run writes; a changed file the report does not list, or a report that
-// lists no file, is could not check.
+// by the shared test run, and so are at least 95 % of the lines with data of all of src/lib (GATE-01 and GATE-02 of
+// spec/gate.md). Changed lines come from `git diff -U0 -M <base>` to the working tree (the new side of each hunk),
+// coverage from the lcov report the run writes; a changed or tracked src/lib file the report does not list, or a report
+// that lists no file, is could not check.
 import { spawnSync } from "node:child_process";
 import { existsSync, readFileSync, realpathSync } from "node:fs";
 import { isAbsolute, join, relative } from "node:path";
@@ -133,6 +134,62 @@ export function judge(diff: string, lcov: string, root: string): Result {
 }
 
 /**
+ * PRD-G1's release-wide floor, checked on every run: of the lines with data of the tracked source files under src/lib
+ * (`sources`), at least FLOOR % are covered. Each file with an uncovered line is named with its count.
+ */
+export function libraryFloor(
+  lcov: string,
+  root: string,
+  sources: string[],
+): Result {
+  const report = readLcov(lcov, root);
+  const absent = sources.filter((f) => !report.has(f));
+  if (absent.length)
+    return result(
+      CANNOT,
+      `${absent.length} file(s) under src/lib missing from the coverage report`,
+      absent,
+    );
+  let counted = 0;
+  let covered = 0;
+  const missed: string[] = [];
+  for (const file of sources) {
+    const data = [...report.get(file)!.values()]; // every source is in the report (checked above)
+    const hit = data.filter(Boolean).length;
+    counted += data.length;
+    covered += hit;
+    if (hit < data.length)
+      missed.push(
+        `${file}: ${data.length - hit} of ${data.length} lines uncovered`,
+      );
+  }
+  if (!counted)
+    return result(CANNOT, "no line under src/lib has coverage data");
+  const figure = `src/lib: ${covered}/${counted} lines covered (${((100 * covered) / counted).toFixed(1)} %)`;
+  return covered * 100 >= counted * FLOOR
+    ? result(PASS, figure)
+    : result(FINDING, `${figure}; the floor is ${FLOOR} %`, missed);
+}
+
+/** The changed-lines result and the src/lib floor's, as one: the worse code, both figures. */
+function both(lines: Result, whole: Result): Result {
+  const codes = [lines.code, whole.code];
+  const code = codes.includes(CANNOT)
+    ? CANNOT
+    : codes.includes(FINDING)
+      ? FINDING
+      : PASS;
+  const part =
+    lines.code === NA
+      ? `changed lines not applicable (${lines.summary})`
+      : lines.summary;
+  return result(code, `${part}; ${whole.summary}`, [
+    ...lines.details,
+    ...whole.details,
+  ]);
+}
+
+/**
  * `git diff -U0` of src/ from `base` to the working tree, as text. The prefixes and the path quoting are set here, so a
  * contributor's git config (for example `diff.mnemonicPrefix`) cannot hide a file. Shared by the steps that judge
  * the changed lines.
@@ -166,24 +223,27 @@ function sourceDiff(root: string, base: string): Result | string {
 }
 
 /**
- * The step. The reader must first find the planted uncovered line of its canary; then the diff to the base is read,
- * and only when it changes a line under src/ is the shared test run's lcov report judged. A push is checked on its
- * pull request. A new file counts once it is tracked: the diff to the working tree does not list an untracked file
- * (CI's checkout has none). The prefixes and the path quoting are set here, so a contributor's git config (for
- * example `diff.mnemonicPrefix`) cannot hide a file.
+ * The step. The reader must first find the planted uncovered line of its canary, in both of its figures; then the diff
+ * to the base is read, and the shared test run's lcov report is judged when the diff changes a line under src/ or
+ * src/lib holds a tracked source file. A push is checked on its pull request. A new file counts once it is tracked:
+ * the diff to the working tree does not list an untracked file (CI's checkout has none).
  */
-export function check(root: string): Result {
+export function check(root: string, list: Set<string>): Result {
   const planted = canaries("diff-coverage");
-  const canary = judge(
-    readFileSync(join(planted, "change.diff"), "utf8"),
-    readFileSync(join(planted, "lcov.info"), "utf8"),
-    planted,
-  );
-  if (canary.code !== FINDING)
+  const plantedLcov = readFileSync(join(planted, "lcov.info"), "utf8");
+  const canary = [
+    judge(
+      readFileSync(join(planted, "change.diff"), "utf8"),
+      plantedLcov,
+      planted,
+    ),
+    libraryFloor(plantedLcov, planted, ["src/lib/canary.ts"]),
+  ];
+  if (canary.some((r) => r.code !== FINDING))
     return result(
       CANNOT,
       "the reader did not find the canary's uncovered line",
-      [canary.summary],
+      canary.map((r) => r.summary),
     );
   const base = baseCommit(root);
   if (isResult(base)) return base;
@@ -192,7 +252,11 @@ export function check(root: string): Result {
   const diff = sourceDiff(root, base.base);
   if (typeof diff !== "string") return diff;
   const { changed, unreadable } = sourceChanges(diff);
-  if (unreadable.length || !changed.length) return judge(diff, "", root);
+  const sources = [...list]
+    .filter((f) => f.startsWith("src/lib/") && isCovered(f))
+    .sort();
+  if (unreadable.length || (!changed.length && !sources.length))
+    return judge(diff, "", root);
   const run = testRun(root);
   if (isResult(run)) return run;
   const lcov = join(root, COVERAGE_DIR, "lcov.info");
@@ -202,5 +266,9 @@ export function check(root: string): Result {
       `the test run wrote no ${COVERAGE_DIR}/lcov.info`,
       run.error ? [run.error] : tail(run.out),
     );
-  return judge(diff, readFileSync(lcov, "utf8"), root);
+  const text = readFileSync(lcov, "utf8");
+  const lines = judge(diff, text, root);
+  return sources.length
+    ? both(lines, libraryFloor(text, root, sources))
+    : lines;
 }
