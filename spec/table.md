@@ -5538,9 +5538,9 @@ below its own cell, and, where the detail row is the body's last row, the rule b
   | `['r2']` | r2's detail row's cell | the rule |
 
 - Reason: PRD-T17's light dividers between rows. DataTables draws its divider above every body row but the first, a
-  child row included, so a line lies between a row and its child row and another above the next row, if any (FETCHED
-  2026-12-07, DataTables 3.1.5's `row-border` and `display`). The rule below a last detail row is THEME-59's rule below
-  the last row, which DataTables does not draw (PRD-T17).
+  child row included, so a line lies between a row and its child row and another above the next row, if any; with no
+  footer it draws its header's rule below the body's last row, a child row included (FETCHED 2026-12-07, DataTables
+  3.1.5's `row-border`, `display` and `dt-empty-footer`). THEME-59's rule below the last row is that rule.
 - Layer: real browser (Chromium, Firefox, WebKit).
 - Traces: PRD-B27, PRD-T17.
 
