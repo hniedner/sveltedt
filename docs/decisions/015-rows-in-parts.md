@@ -33,7 +33,10 @@ which runs after layout and before paint. Sources were fetched the same day; eac
 | (iv) (ii) raced with a 100 ms timer                | as (ii); the timer never won in a visible page                                                   | **chosen**              |
 
 (iv) runs the next part after the frame that painted the last one, so each part is painted alone; a hidden page has no
-frames (the standard, above), and the 100 ms timer finishes it there. It costs about 10 B gzip over (ii).
+frames (the standard, above), and the 100 ms timer finishes it there. The timer starts once the part is written (a
+microtask after Svelte's update), so a part whose own render takes 100 ms or more on a slow device does not let the
+timer overtake the frame, which would be candidate (i) again (review of #604). Browsers slow timers in a hidden page
+further, so there a part may take a second or more. It costs about 10 B gzip over (ii).
 
 ## Part size
 
@@ -52,15 +55,22 @@ instead of two. The final mechanism, five runs per engine, mount and swap: the f
 
 Svelte's keyed each block removes, on hydration, a server row the client's first render lacks, without a warning
 (read in Svelte's source). So the client's first render after a server render must list every row. The table's root
-element carries the id `$props.id()` gives it, which is the same after hydration (ID-03); when the script finds that
-element already in the document, the HTML came from the server and every row stays. A later mount in the browser, a
-remount and a client-only render get a new id and come in parts. Limit: a server-rendered table inside a shadow root is
-not found from `document` and re-adds its rows after the first part on hydration.
+element carries an id made from `$props.id()` with the suffix `-table`, which is the same after hydration (ID-03);
+when the script finds that element already in the document, the HTML came from the server and every row stays. A
+later mount in the browser, a remount and a client-only render get a new id and come in parts. The suffix keeps the
+root's id apart from the bare ids Svelte gives (`c1`, `s1`), which an application's own markup may also use. Limits:
+a server-rendered table inside a shadow root, or hydrated into an element not yet in the document, is not found from
+`document`, and re-adds its rows after the first part on hydration; an application element that carries the root's
+id makes a browser mount draw its rows at once.
 
 ## Consequences
 
 - An application or test that reads every row right after a large page renders must wait for the parts (a frame per
-  part, or a timer of 100 ms in a hidden page); the release summary and the API docs say how.
+  part, or a timer of 100 ms or more in a hidden page); the release summary and the API docs say how.
+- The mechanism relies on Svelte running the table's pre-effect before its blocks update. Under the
+  `experimental.async` compile option blocks update first, so every new row is drawn at once and then all but the
+  first part are dropped; the order-independent mechanism of #616 is to cover it (a stated limit, inferred from #616's
+  measurement, not run).
 - Where new rows land between rows already drawn, those rows may change while parts are added: the stripe counts
   drawn rows, so it flips; an open detail row's id follows its place. Columns of automatic width may widen as parts
   land.

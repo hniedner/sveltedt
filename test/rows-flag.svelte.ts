@@ -1,2 +1,3 @@
-// Whether the second table of the ROWS-04 fixture is mounted: a test sets it after hydration
-export const second = $state({ on: false });
+// The ROWS-04 fixture's switches, which a test sets after hydration: `second` mounts the second table, `fresh` gives the
+// first table 600 rows with new ids
+export const fixture = $state({ second: false, fresh: false });

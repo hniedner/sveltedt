@@ -3,7 +3,7 @@ import { DEV } from "esm-env";
 import { flushSync, hydrate, unmount } from "svelte";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import RowsPage from "../../test/RowsPage.svelte";
-import { second } from "../../test/rows-flag.svelte.ts";
+import { fixture } from "../../test/rows-flag.svelte.ts";
 import { useConsoleErrors } from "../../test/console-spy.ts";
 import { plant, serverBody } from "../../test/server-html.ts";
 import DataTable from "./DataTable.svelte";
@@ -124,8 +124,22 @@ describe("ROWS-03", () => {
     // Right after the update, before any frame
     expect(drawn(container)).toBe(right);
     await frames();
-    expect(drawn(container)).toMatch(new RegExp(`^${once} rows`));
     expect(drawn(container)).toBe(ids(then));
+    expect(then).toHaveLength(once);
+  });
+
+  // Each part after a frame, well before the 100 ms of a page that gives none: Vitest's fake frames come every 16 ms,
+  // and 17 ms runs a frame and the part it starts
+  it("draws a mount of 600 rows 250 at first, 500 after one frame and 600 after the next", async () => {
+    const { container } = render(DataTable<Item>, {
+      ...base,
+      rows: make("a", 600),
+    });
+    expect(drawn(container)).toBe(ids(make("a", 250)));
+    await vi.advanceTimersByTimeAsync(17);
+    expect(drawn(container)).toBe(ids(make("a", 500)));
+    await vi.advanceTimersByTimeAsync(17);
+    expect(drawn(container)).toBe(ids(make("a", 600)));
   });
 
   // A hidden page gets no frame: the next part comes from a timer
@@ -159,14 +173,34 @@ function mountedInParts() {
 
 // @spec("ROWS-05")
 describe("ROWS-05", () => {
+  // `frame`: the rows drawn one frame after the change, which an older list's part left running would overtake
   it.each([
-    ["400 rows with other new ids", make("b", 400)],
-    ["the first 300 of the 600", make("a", 300)],
+    {
+      name: "400 rows with other new ids",
+      then: make("b", 400),
+      right: make("b", 250),
+      frame: make("b", 400),
+    },
+    {
+      name: "the first 300 of the 600",
+      then: make("a", 300),
+      right: make("a", 300),
+      frame: make("a", 300),
+    },
+    {
+      name: "the 600 and 300 rows with new ids",
+      then: [...make("a", 600), ...make("c", 300)],
+      right: make("a", 500),
+      frame: [...make("a", 600), ...make("c", 150)],
+    },
   ])(
-    "ends with exactly the newest rows drawn when rows becomes %s",
-    async (_name, then) => {
+    "ends with exactly the newest rows drawn when rows becomes $name",
+    async ({ then, right, frame }) => {
       const { container, rerender } = mountedInParts();
       await rerender({ rows: then });
+      expect(drawn(container)).toBe(ids(right));
+      await vi.advanceTimersByTimeAsync(17);
+      expect(drawn(container)).toBe(ids(frame));
       await frames();
       expect(drawn(container)).toBe(ids(then));
     },
@@ -177,14 +211,38 @@ describe("ROWS-05", () => {
 describe("ROWS-06", () => {
   const errors = useConsoleErrors();
 
-  it("leaves no timer or animation frame callback pending after an unmount during the parts, and none runs later", async () => {
+  // Timers and animation frames both: a callback left behind is counted by getTimerCount
+  it("leaves no timer or animation frame callback pending after an unmount right after the first part, and none runs later", async () => {
     const { container, unmount: remove } = mountedInParts();
+    expect(vi.getTimerCount()).toBeGreaterThan(0);
     remove();
     expect(container.querySelectorAll("tbody tr")).toHaveLength(0);
-    // Timers and animation frames both: a callback left behind is counted here
+    // After the microtasks too, where a part's timer would start
+    await vi.advanceTimersByTimeAsync(0);
     expect(vi.getTimerCount()).toBe(0);
     await frames();
     expect(errors()).toEqual([]);
+  });
+
+  it("leaves no timer or animation frame callback pending after an unmount once the first frame came", async () => {
+    // Frames run by hand, so the unmount falls between a frame and the part it starts
+    const pending: FrameRequestCallback[] = [];
+    const frame = vi
+      .spyOn(window, "requestAnimationFrame")
+      .mockImplementation((callback) => pending.push(callback));
+    try {
+      const { unmount: remove } = mountedInParts();
+      await vi.advanceTimersByTimeAsync(0);
+      expect(pending).toHaveLength(1);
+      pending[0]?.(0);
+      expect(vi.getTimerCount()).toBeGreaterThan(0);
+      remove();
+      expect(vi.getTimerCount()).toBe(0);
+      await frames();
+      expect(errors()).toEqual([]);
+    } finally {
+      frame.mockRestore();
+    }
   });
 });
 
@@ -197,7 +255,8 @@ afterEach(async () => {
   target?.remove();
   app = undefined;
   target = undefined;
-  second.on = false;
+  fixture.second = false;
+  fixture.fresh = false;
 });
 
 // Hydrates the fixture's server render and runs every frame and timer; returns the document element that holds it, its
@@ -247,7 +306,7 @@ describe("ROWS-04", () => {
 
   it("draws 250 rows of a second table that the page mounts after hydration, and 600 once the frames have run", async () => {
     const { element, sent } = await hydrated();
-    second.on = true;
+    fixture.second = true;
     flushSync();
     expect(drawn(table(element, "table-2"))).toBe(ids(make("r", 250)));
     await frames();
@@ -256,5 +315,14 @@ describe("ROWS-04", () => {
     const first = [...table(element, "table-1").querySelectorAll("tbody tr")];
     expect(first).toHaveLength(600);
     for (const [at, row] of sent.entries()) expect(first[at]).toBe(row);
+  });
+
+  it("adds a hydrated table's next 600 rows with new ids in parts: 250 right after the change, 600 once the frames have run", async () => {
+    const { element } = await hydrated();
+    fixture.fresh = true;
+    flushSync();
+    expect(drawn(table(element, "table-1"))).toBe(ids(make("n", 250)));
+    await frames();
+    expect(drawn(table(element, "table-1"))).toBe(ids(make("n", 600)));
   });
 });

@@ -438,12 +438,14 @@ The data table. Its props are {@link DataTableProps}.
   });
   // More than PART new rows (rows whose ids no drawn row has) come in parts of PART, each after a frame showed the
   // last, or after 100 ms where no frame comes, as in a hidden page (ROWS-02, ROWS-03; decision record 015). A table
-  // rendered on the server is in the document before its script runs, found by its id (equal after hydration,
-  // ID-03), and its first render keeps every row (ROWS-04)
+  // rendered on the server is in the document before its script runs, found by its root's id (equal after hydration,
+  // ID-03), and its first render keeps every row (ROWS-04). Not under Svelte's experimental.async, where blocks update
+  // before this pre-effect: a stated limit, #616
   const PART = 250;
   const keyOf = (row: Row): string => rowKey(getRowId({ row }));
+  const rootId = `${uid}-table`;
   let hydrating =
-    typeof document !== "undefined" && document.getElementById(uid) !== null;
+    typeof document !== "undefined" && document.getElementById(rootId) !== null;
   // The rows last seen; while `since` is that list, the keys drawn before its parts began (`had`) and how many of its
   // new rows are drawn so far (`admitted`), in the given order
   let prior: readonly Row[] = [];
@@ -460,6 +462,7 @@ The data table. Its props are {@link DataTableProps}.
     let frame = 0;
     let timer: ReturnType<typeof setTimeout>;
     let fallback: ReturnType<typeof setTimeout>;
+    let live = true;
     untrack(() => {
       const before = new Set(
         (since === prior ? drawn(prior) : prior).map(keyOf),
@@ -474,10 +477,13 @@ The data table. Its props are {@link DataTableProps}.
       had = before;
       admitted = PART;
       since = list;
-      // After the next frame, or a timer where no frame comes (a hidden document has none)
+      // After the next frame, or a timer where no frame comes (a hidden document has none). The timer starts once the
+      // part is written (a microtask after Svelte's update), so a slow part's own render never counts as a missing frame
       const next = (): void => {
         frame = requestAnimationFrame(() => (timer = setTimeout(step)));
-        fallback = setTimeout(step, 100);
+        queueMicrotask(() => {
+          if (live) fallback = setTimeout(step, 100);
+        });
       };
       const step = (): void => {
         cancelAnimationFrame(frame);
@@ -491,6 +497,7 @@ The data table. Its props are {@link DataTableProps}.
     });
     // A new `rows` or an unmount cancels the next part (ROWS-05, ROWS-06)
     return () => {
+      live = false;
       cancelAnimationFrame(frame);
       clearTimeout(timer);
       clearTimeout(fallback);
@@ -601,7 +608,7 @@ The data table. Its props are {@link DataTableProps}.
   });
 </script>
 
-<div class="sdt" id={uid}>
+<div class="sdt" id={rootId}>
   {@render heading?.()}
   {@render actions?.()}
   {#if onsearch && fault === null}<Search

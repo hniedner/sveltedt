@@ -126,6 +126,12 @@ test.describe("ROWS-02, more than 250 new rows that come at once are added in pa
       // Each frame holds a leading run of the given rows
       for (const frame of frames)
         expect(frame.names).toEqual(given(frame.names.length));
+      // The new rows only grow, by parts of 250
+      const added = frames.map((frame) => frame.names.length - frame.old);
+      for (const [at, count] of added.entries()) {
+        expect(count % 250, `frame ${at} shows ${count} new rows`).toBe(0);
+        expect(count).toBeGreaterThanOrEqual(added[at - 1] ?? 0);
+      }
       const first = frames.find((frame) => frame.names.length > frame.old);
       const shown = (first?.names.length ?? 0) - (first?.old ?? 0);
       const message = `the first frame that shows a new row shows ${shown}`;

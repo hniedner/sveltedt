@@ -1,5 +1,6 @@
 // The consumer project's statements in a real browser (spec/package.md CON-06 to CON-08, CON-10, CON-12, CON-13,
-// CON-15, CON-17, CON-18, CON-19, CON-28 to CON-30, CON-39 to CON-41, CON-45, CON-46, CON-48 and CON-49, and the last row of ROWS-04 in spec/table.md), in each
+// CON-15, CON-17, CON-18, CON-19, CON-28 to CON-30, CON-39 to CON-41, CON-45, CON-46, CON-48 and CON-49, and the
+// last row of ROWS-04 in spec/table.md), in each
 // engine of playwright.config.ts, from one copy that the packed package is installed into (scripts/consumer-serve.ts):
 // the Tailwind 4 app's production server on 4174 and its development server on 4175, which runs the copy without the
 // import of the package's stylesheet (CON-10's second row); the plain app's production server on 4176 and its
@@ -800,31 +801,20 @@ test("ROWS-04: the production /theme?rows=1000 holds its 1000 rows in the server
     body.match(/<tr[\s>]/g)?.length,
     "body rows in the server's HTML",
   ).toBe(1000);
-  // From the end of parsing (the parser's own insertion of the rows is not a change), a MutationObserver on the document
-  // keeps every row added or removed. Hydration starts after that: SvelteKit's start script waits for its imports.
+  // From before parsing, a MutationObserver on the document keeps every row removed: the parser only adds, so whenever
+  // hydration runs, a row it drops is seen, and the count below sees a row it adds
   await page.addInitScript(() => {
     const seen = window as unknown as { __rowChanges: string[] };
     seen.__rowChanges = [];
     const isRow = (node: Node): boolean =>
       node instanceof Element &&
       (node.localName === "tr" || node.querySelector("tr") !== null);
-    const watch = (): void => {
-      new MutationObserver((records) => {
-        for (const record of records)
-          for (const [kind, nodes] of [
-            ["added", record.addedNodes],
-            ["removed", record.removedNodes],
-          ] as const)
-            for (const node of nodes)
-              if (isRow(node))
-                seen.__rowChanges.push(
-                  `${kind} ${(node as Element).localName}`,
-                );
-      }).observe(document, { childList: true, subtree: true });
-    };
-    if (document.readyState === "loading")
-      document.addEventListener("readystatechange", watch, { once: true });
-    else watch();
+    new MutationObserver((records) => {
+      for (const record of records)
+        for (const node of record.removedNodes)
+          if (isRow(node))
+            seen.__rowChanges.push(`removed ${(node as Element).localName}`);
+    }).observe(document, { childList: true, subtree: true });
   });
   await page.goto(url);
   await hydrated(page);
