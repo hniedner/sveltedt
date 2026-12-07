@@ -207,7 +207,7 @@ test("SIZE-01: a run inside every budget passes and lists one headroom line per 
   const r = verdict(good());
   assert.equal(r.code, PASS, text(r));
   assert.deepEqual(r.details.slice(0, 5), [
-    "probe 30,238 of 32,000 B gzip, 1,762 B left",
+    "probe 30,238 of 34,000 B gzip, 3,762 B left",
     "stylesheet 7,000 of 8,000 B gzip, 1,000 B left",
     "connection 5,000 of 8,000 B gzip, 3,000 B left",
     "local 6,500 of 8,000 B gzip, 1,500 B left",
@@ -215,15 +215,15 @@ test("SIZE-01: a run inside every budget passes and lists one headroom line per 
   ]);
 });
 
-test("SIZE-01: a probe at exactly 32,000 bytes gzip passes; one byte over is a finding naming the bytes over", () => {
+test("SIZE-01: a probe at exactly 34,000 bytes gzip passes; one byte over is a finding naming the bytes over", () => {
   const ok = verdict(good({ probe: probeOf(BUDGET.probe) }));
   assert.equal(ok.code, PASS, text(ok));
   const r = verdict(good({ probe: probeOf(BUDGET.probe + 1) }));
   assert.equal(r.code, FINDING, text(r));
-  assert.equal(r.details[0], "probe 32,001 of 32,000 B gzip, 1 B over");
+  assert.equal(r.details[0], "probe 34,001 of 34,000 B gzip, 1 B over");
   assert.match(
     text(r),
-    /^SIZE-01 probe measures 32,001 B gzip, over its budget of 32,000 B/m,
+    /^SIZE-01 probe measures 34,001 B gzip, over its budget of 34,000 B/m,
   );
 });
 
@@ -464,7 +464,7 @@ for (const path of PATHS) {
 // ---- the report ---------------------------------------------------------------------------------------------------
 
 test("SIZE-01: the report holds every figure, each path's difference field by field, and the headroom", () => {
-  const m = good({ probe: probeOf(32_500) });
+  const m = good({ probe: probeOf(34_500) });
   const probe = jsOracle(m.probe);
   const expectedPath = (path: ExportPath) => ({
     difference: sub(jsOracle(m.paths[path].with), probe),
@@ -497,6 +497,6 @@ test("SIZE-04: with no stylesheet the report holds null for its figure and its h
   const r = report(good({ stylesheet: undefined }));
   assert.equal(r.stylesheet, null);
   assert.equal(r.headroom.stylesheet, null);
-  assert.equal(r.headroom.probe, 1_762);
+  assert.equal(r.headroom.probe, 3_762);
   assert.equal(r.probe.gzip, 30_238);
 });

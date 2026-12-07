@@ -1289,7 +1289,7 @@ Svelte's minor changes; budgets change only through that record. The pager does 
 
 #### PRD-P3
 
-Size (KB = 1,000 bytes): at most 32 KB min+gz for a probe entry importing the table and the pager, built by the repo's
+Size (KB = 1,000 bytes): at most 34 KB min+gz for a probe entry importing the table and the pager, built by the repo's
 Vite in production mode, all emitted JS (every chunk, eager and lazy) gzipped at level 9, Svelte runtime share included.
 Vite, and its minifier when that is a separate package, are pinned to exact versions recorded beside the budget, and the
 check fails when the installed versions differ, so an upgrade is a recorded re-base of the budget, never a silent one.
@@ -1300,8 +1300,11 @@ fail by a planted static import and by a planted dynamic `import()`. The stylesh
 report (the file exactly as it ships in the packed tarball: raw bytes, gzip level 9, brotli) and its own budget: at most
 8,000 bytes gzip; a breach stops work and goes to the owner, and a planted growth must turn the check red.
 
-- **Reason:** A prototype without chooser, order, resize and skip link measured 26.1 KB the same way (MEASURED); 32 is
-  INFERRED to fit; a breach stops work and goes to the owner, never a silent raise. The stylesheet's budget: DataTables
+- **Reason:** A prototype without chooser, order, resize and skip link measured 26.1 KB the same way (MEASURED); 32 KB
+  was INFERRED to fit. Raised to 34 KB by the owner on 2026-12-07: the 0.5.0 candidate measured 31,573 B (427 B left,
+  Svelte's runtime about 16.9 KB of it), while progressive population (PRD-P6, +268 B in a probe) and the musts still
+  without code (sticky header and columns, column footers) need an estimated 870 to 1,500 B more (INFERRED). A breach
+  stops work and goes to the owner, never a silent raise. The stylesheet's budget: DataTables
   2.3.2 core plus Select, FixedHeader, FixedColumns, ColReorder and Buttons, each minified file gzipped at level 9 and
   summed: 7,685 B; the same CSS as one file: 6,491 B (MEASURED 2026-11-18); size-limit's `@size-limit/file` checks a CSS
   file with gzip (FETCHED 2026-11-18). The method follows the practice of libraries that enforce a size budget: a hard
