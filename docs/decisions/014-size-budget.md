@@ -7,8 +7,8 @@ with the library-first evaluation of method section 8. Figures were measured on 
 - **Need:** PRD-P3 (at most 35 KB gzip for a probe entry importing the table and the pager, built by the repository's
   Vite in production mode, every emitted chunk counted with the Svelte runtime; Vite and its minifier pinned; a size
   report kept by CI with gzip, minified and brotli figures and a runtime-external build; proven able to fail by a
-  planted static and a planted dynamic import; the stylesheet at most 8,000 bytes gzip) and PRD-P5 (each further
-  export path at most 8 KB as the difference it adds to that probe).
+  planted static and a planted dynamic import; the stylesheet, minified, at most 4,000 bytes gzip) and PRD-P5 (each
+  further export path at most 8 KB as the difference it adds to that probe).
 - **Candidates:**
   - **size-limit** (fetched: https://github.com/ai/size-limit, 2026-12-07): its `import` option is a "partial import to
     test tree-shaking", built by a plugin that adds the library to an empty project: `@size-limit/webpack`,
@@ -29,10 +29,12 @@ with the library-first evaluation of method section 8. Figures were measured on 
   shows. Both readings and the headroom went to the owner the same day; this record holds no answer from him on the
   reading, and the import reading stays the measure. Mounting added 1,647 bytes on main and 1,655 on `feat/selection`,
   so a mount reading would stay about 1.6 KB above the import reading under any budget (INFERRED).
-- **What is pinned:** Vite and Rolldown, exactly. Vite 8 bundles with Rolldown, and its minifier (Oxc's) runs inside
-  Rolldown; esbuild is only an optional peer and is not installed. Vite asks for `~1.3.4`, so Rolldown can move
-  without Vite. Svelte and the Svelte plugin also move the figure; PRD-P3 does not pin them, and the report records
-  their versions and the runtime-external figure, so their share is told apart.
+- **What is pinned:** Vite, Rolldown and Lightning CSS, exactly. Vite 8 bundles with Rolldown, and its minifier (Oxc's)
+  runs inside Rolldown; esbuild is only an optional peer and is not installed. Vite asks for `~1.3.4`, so Rolldown can
+  move without Vite. Lightning CSS 1.33.0 minifies the stylesheet; it was installed already through Vite and Tailwind 4,
+  each of which asks for a range, and is now a development dependency of its own, pinned exactly. Svelte and the Svelte
+  plugin also move the figure; PRD-P3 does not pin them, and the report records their versions and the runtime-external
+  figure, so their share is told apart.
 - **`./query`:** PRD-P5 opens "each further export path has a size budget" and names 8 KB for the connection helper
   and the local data source; `./query` takes the same 8,000 bytes, INFERRED from P5 as the only figure it gives
   (reviewer, 2026-12-07).
@@ -42,7 +44,7 @@ with the library-first evaluation of method section 8. Figures were measured on 
   | ------------------------------------------ | ----------------------------------------- | ------------------------ | -------- |
   | probe                                      | 30,238 B (minified 84,629, brotli 27,465) | 31,324 B                 | 35,000 B |
   | probe, `svelte` external                   | 13,376 B                                  |                          | none     |
-  | stylesheet as packed                       | 7,274 B (raw 24,985, brotli 6,205)        | 7,442 B                  | 8,000 B  |
+  | stylesheet as packed                       | 7,274 B (raw 24,985, brotli 6,205)        | 7,442 B                  | none     |
   | `./connection`, difference                 | 1,738 B                                   | 1,679 B                  | 8,000 B  |
   | `./local`, difference                      | 4,205 B                                   | 4,154 B                  | 8,000 B  |
   | `./query`, difference (standalone 3,653 B) | 3,378 B                                   |                          | 8,000 B  |
@@ -53,8 +55,19 @@ with the library-first evaluation of method section 8. Figures were measured on 
   and 200 to 820 B (#118, #100, #414, #616, #400): 32,641 to 33,891 B in all. 34,000 B would leave about 110 B at the
   upper estimate; 35,000 B leaves about 1.1 KB, room for a change in Svelte's runtime, which is not pinned. The figures
   in the table above stay as measured; only the budget column moved.
-- **A re-base:** the pull request that moves Vite or Rolldown runs the size step, records the new versions in
-  `scripts/check-size.ts` and writes the old and new figures in its text; the budgets stay. Dependabot moves Vite and
-  Rolldown in groups of their own, so that pull request holds no other update back. A dependency of the packed manifest
-  missing from the repository's install fails the layout's link before any build, and an import that resolves to nothing
-  fails Vite's build (MEASURED 2026-12-07); either stops the step, so no module can drop out of the figure.
+- **The stylesheet measured minified (owner, 2026-12-07, #627):** the budget moved from 8,000 bytes on the file as
+  packed to 4,000 bytes on the file minified by Lightning CSS. On main at 5e5ac0b5 (0.5.0) the file measured 7,621 B
+  gzip as packed (raw 26,081; 147 comments, 15,469 raw bytes of them) and 2,127 B minified (raw 8,413), MEASURED: about
+  72 % of the packed figure is comments and whitespace, so the old budget grew with the documentation of each rule.
+  DataTables' figures in PRD-P3 are of minified files, and an application's production build minifies an imported
+  stylesheet (INFERRED); the packed figure stays in the report for one that links the file without a build. 4,000 B is
+  set with the token surface unfinished: 2,600 to 3,200 B are estimated at 1.0 (INFERRED: PRD-T9's size tokens, the
+  tokens the styling examples add, the forced-colours, right-to-left and sticky rules), so a breach before then means
+  growth no one planned; it may be tightened once 1.0's stylesheet is measured. 3,000 B was weighed and not taken: its
+  likeliest breach is planned token work. The packed row above keeps its figures; its budget column is now none.
+- **A re-base:** the pull request that moves Vite, Rolldown or Lightning CSS runs the size step, records the new
+  versions in `scripts/check-size.ts` and writes the old and new figures in its text; the budgets stay. Dependabot moves
+  Vite, Rolldown and Lightning CSS in a group of their own, so that pull request holds no other update back. A
+  dependency of the packed manifest missing from the repository's install fails the layout's link before any build, and
+  an import that resolves to nothing fails Vite's build (MEASURED 2026-12-07); either stops the step, so no module can
+  drop out of the figure.
