@@ -1823,9 +1823,10 @@ contains the word `not` anywhere (the operator, or `selector(:not(...))`), and i
   an inline configuration comment, which the check does not obey) is a finding too. Limits: only a declaration's
   top-level value is read, so a function, unit or word inside `calc()`, `min()` or a `var()` fallback, and the
   descriptors inside an at-rule (such as those of `@font-face`) pass unread, though the at-rule's own name is read
-  (`@property` is a finding); a feature web-features does not map passes unseen; a parse error is a finding even inside
-  `@supports`; any condition without the word `not` exempts its block, whose rules answer to the real-browser statement
-  their markers name (THEME-13). The year is stricter than the floor: Baseline 2022 is what Chrome 108, Edge 108,
+  (`@property` is a finding); a selector is looked up by its name only, so the syntax of its argument passes unread
+  (`:nth-child(odd of S)` passes, `:has()` is a finding); a feature web-features does not map passes unseen; a parse
+  error is a finding even inside `@supports`; any condition without the word `not` exempts its block, whose rules
+  answer to the real-browser statement their markers name (THEME-13). The year is stricter than the floor: Baseline 2022 is what Chrome 108, Edge 108,
   Firefox 108 and Safari 16.2 shipped (the last releases of 2022), all below the floor, so a feature inside the floor
   that became Baseline later (such as `:has()`) is a finding until the allow-list names it.
 - Reason: PRD-E1's stylesheet half, checked statically; a browser below the floor is not run. The exception is for
@@ -6170,18 +6171,17 @@ THEME-10's named set.
 - Traces: PRD-T5.
 
 **THEME-20** With `striped`, the stripe MUST be counted over data rows only, also where a data row has a child row
-open, and a sticky cell of a striped row MUST show the stripe.
-- Examples (the test runs every row; the light view):
+open.
+- Example (on the selection page, which defines no token, so the surface is `Canvas` and the stripe its fallback; the
+  test first asserts that the two differ):
 
   | Body rows, in order | Cells with the stripe surface |
   |---|---|
-  | r1, r1's child row, r2, r3 | the cells of r1 and r3; the child row's cells keep the surface |
-  | r1 to r4, Name sticky | the cells of r1 and r3, their Name cell included |
+  | r1, r1's child row, r2, r3 | the cells of r1 and r3; the child row's cell keeps the surface |
 
-  Not yet tested: the child rows (CHILD) and sticky cells (STK) arrive in later milestones; THEME-62 states and tests
-  the stripe without them. Stripe and hover are painted on each body cell (PRD-T6).
-- Reason: DataTables' `stripe`; a child row is not a data row, so it must not shift the pattern (PRD-T6). Which
-  surface wins on a striped cell is THEME-41's.
+  The stripe on a sticky cell is stated with the sticky columns (#104).
+- Reason: a child row is not a data row, so it must not shift the pattern (PRD-T6); DataTables' `stripe` counts it
+  (DEP-71). Which surface wins on a striped cell is THEME-41's.
 - Layer: real browser (Chromium, Firefox, WebKit).
 - Traces: PRD-T6.
 
@@ -6880,7 +6880,7 @@ state in their own statements.
 | PRD-T15 | THEME-04, THEME-08, FOOT-04 | in part: the built-package half runs once the package is built (PRD-K2); the hook props' own classes are stated with PRD-T7, PRD-T8 and PRD-T14 |
 | PRD-T11 | THEME-10, THEME-11, THEME-50, THEME-51, THEME-52, SORT-25, PAGE-36, THEME-16 | in part: the Tailwind 4 host is CON-12 and CON-13 of `spec/package.md`, and the Bootstrap 5.3 host in a SvelteKit app CON-40 and CON-41, which measure the table only; the sort marks, the dialogs (the chooser, the grips and the separators: THEME-16) and the progress indicator add their own statements as THEME-10 for them; the owner's checkpoint at the end of the walking-skeleton milestone is the plan's |
 | PRD-T16 | THEME-12 | in full |
-| PRD-T6 | THEME-62, THEME-63, THEME-64, THEME-61, THEME-20, THEME-41, THEME-36, THEME-38 | in part: the stripe with child rows and on sticky cells (THEME-20) comes with those features |
+| PRD-T6 | THEME-62, THEME-63, THEME-64, THEME-61, THEME-20, THEME-41, THEME-36, THEME-38 | in part: the stripe on sticky cells comes with the sticky columns (#104) |
 | PRD-E1 | THEME-57 | in part: the stylesheet's static check; the JavaScript floor is eslint-plugin-compat's (docs/decisions/001-quality-tooling.md), and the browser runs are CI's jobs, neither stated here |
 | PRD-T7 | THEME-23, THEME-31 | in full |
 | PRD-T8 | THEME-24, THEME-28, THEME-29, THEME-53, THEME-54, THEME-65, THEME-56 | in full |

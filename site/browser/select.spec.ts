@@ -1,4 +1,4 @@
-// The real-browser statements of row selection and child rows (spec/table.md sections 13 and 15) against
+// The real-browser statements of row selection and child rows (spec/table.md sections 13 and 15), and THEME-20, against
 // site/select.html: rows r1 "Beta" and r2 "alpha", the columns Name, Code and Date, a box column and a details column.
 // The page applies every callback as an application does, unless `?still` is given, where the selection callbacks
 // change nothing; `?nodetail` drops the details column. A test sets `rows`, `selected`, `expanded` and `columnState`.
@@ -11,7 +11,7 @@ import {
   gripOf,
   set,
 } from "./columns-page.ts";
-import { computed } from "./colours.ts";
+import { computed, STRIPE } from "./colours.ts";
 import { settled, tabKey } from "./reads.ts";
 
 type SelectWindow = Window & {
@@ -346,6 +346,45 @@ test.describe("CHILD-13, a closing detail row that holds focus hands it to its r
     await expect(
       page.getByRole("button", { name: "Details for Beta", exact: true }),
     ).toBeFocused();
+  });
+});
+
+// @spec("THEME-20")
+test.describe("THEME-20, the stripe counts data rows only", () => {
+  test("r1, r1's child row, r2, r3: the cells of r1 and r3 striped, the child row's the surface", async ({
+    page,
+  }) => {
+    await page.goto("/select.html");
+    await set(page, {
+      rows: [
+        { id: "r1", name: "Beta", code: "C-1", date: "2026-01-01" },
+        { id: "r2", name: "alpha", code: "C-2", date: "2026-01-02" },
+        { id: "r3", name: "Gamma", code: "C-3", date: "2026-01-03" },
+      ],
+      expanded: ["r1"],
+    });
+    const body = page.getByRole("table").locator("tbody tr");
+    await expect(body).toHaveCount(4);
+    // hover is on by default: the pointer rests outside the table
+    await page.mouse.move(0, 0);
+    // The page defines no token: the surface is Canvas, the stripe its fallback; a test that could not tell them
+    // apart proves nothing
+    const surface = await computed(page, "Canvas");
+    const stripe = await computed(page, STRIPE);
+    expect(surface, "the surface and the stripe differ").not.toBe(stripe);
+    // Each body row's cells, top to bottom: a data row's box, details and three data cells; the child row's one cell
+    expect(
+      await body.evaluateAll((trs: HTMLTableRowElement[]) =>
+        trs.map((tr) =>
+          [...tr.cells].map((td) => getComputedStyle(td).backgroundColor),
+        ),
+      ),
+    ).toEqual([
+      Array<string>(5).fill(stripe),
+      [surface],
+      Array<string>(5).fill(surface),
+      Array<string>(5).fill(stripe),
+    ]);
   });
 });
 
