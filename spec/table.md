@@ -6750,7 +6750,8 @@ state in their own statements.
 ### PRD musts not yet traced
 
 - Accessibility beyond the read-only table: PRD-A5, PRD-A7.
-- Large pages and memory: PRD-P1, PRD-P4 (the size budgets PRD-P3 and PRD-P5 are `spec/package.md`'s SIZE-01 to SIZE-05).
+- Large pages and memory: PRD-P1, PRD-P4 (the size budgets PRD-P3 and PRD-P5 are `spec/package.md`'s SIZE-01 to
+  SIZE-05).
 - Packaging: PRD-K1 and PRD-K2 (in part in `spec/package.md`).
 - Gate: PRD-G1, PRD-G3 (PRD-G2 in part, see above).
 - Documentation: PRD-D1 and PRD-D2 (in part in `spec/package.md`), PRD-D3 and PRD-D9 (in part, see above), PRD-D4, PRD-D5, PRD-D6, PRD-D7, PRD-D8.

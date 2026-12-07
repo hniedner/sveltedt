@@ -23,10 +23,10 @@ with the library-first evaluation of method section 8. Figures were measured on 
   (`preserveEntrySignatures: "strict"`), size-limit's form of an import. Without the kept exports the build shakes the
   components out and keeps 1,918 bytes; a plain import used once measures the same as the re-export (30,222 against
   30,238 bytes on main). A probe that also mounts both components measures 31,885 bytes on main and **32,979 bytes on
-  the selection feature's commit bba88b92 before its merge, over the budget**. The import reading is taken (reviewer,
-  2026-12-07): PRD-P3 says "a probe entry importing the table and the pager", and `mount` is the Svelte runtime every
-  application pays once, whatever table it shows. Both readings and the headroom went to the owner the same day; if he
-  takes the mount reading, it is a breach and the stop rule applies.
+  the tip of the branch `feat/selection` at bba88b92 (merge of #602), before selection merged into main, over the
+  budget**. The import reading is taken (reviewer, 2026-12-07): PRD-P3 says "a probe entry importing the table and the
+  pager", and `mount` is the Svelte runtime every application pays once, whatever table it shows. Both readings and the
+  headroom went to the owner the same day; if he takes the mount reading, it is a breach and the stop rule applies.
 - **What is pinned:** Vite and Rolldown, exactly. Vite 8 bundles with Rolldown, and its minifier (Oxc's) runs inside
   Rolldown; esbuild is only an optional peer and is not installed. Vite asks for `~1.3.4`, so Rolldown can move
   without Vite. Svelte and the Svelte plugin also move the figure; PRD-P3 does not pin them, and the report records
@@ -36,17 +36,17 @@ with the library-first evaluation of method section 8. Figures were measured on 
   (reviewer, 2026-12-07).
 - **Baseline (MEASURED 2026-12-07):**
 
-  | Figure, gzip 9                             | main                                      | selection, bba88b92 | Budget   |
-  | ------------------------------------------ | ----------------------------------------- | ------------------- | -------- |
-  | probe                                      | 30,238 B (minified 84,629, brotli 27,465) | 31,324 B            | 32,000 B |
-  | probe, `svelte` external                   | 13,376 B                                  |                     | none     |
-  | stylesheet as packed                       | 7,274 B (raw 24,985, brotli 6,205)        | 7,442 B             | 8,000 B  |
-  | `./connection`, difference                 | 1,738 B                                   | 1,679 B             | 8,000 B  |
-  | `./local`, difference                      | 4,205 B                                   | 4,154 B             | 8,000 B  |
-  | `./query`, difference (standalone 3,653 B) | 3,378 B                                   |                     | 8,000 B  |
+  | Figure, gzip 9                             | main                                      | feat/selection, bba88b92 | Budget   |
+  | ------------------------------------------ | ----------------------------------------- | ------------------------ | -------- |
+  | probe                                      | 30,238 B (minified 84,629, brotli 27,465) | 31,324 B                 | 32,000 B |
+  | probe, `svelte` external                   | 13,376 B                                  |                          | none     |
+  | stylesheet as packed                       | 7,274 B (raw 24,985, brotli 6,205)        | 7,442 B                  | 8,000 B  |
+  | `./connection`, difference                 | 1,738 B                                   | 1,679 B                  | 8,000 B  |
+  | `./local`, difference                      | 4,205 B                                   | 4,154 B                  | 8,000 B  |
+  | `./query`, difference (standalone 3,653 B) | 3,378 B                                   |                          | 8,000 B  |
 
 - **A re-base:** the pull request that moves Vite or Rolldown runs the size step, records the new versions in
   `scripts/check-size.ts` and writes the old and new figures in its text; the budgets stay. Dependabot moves Vite and
-  Rolldown in groups of their own, so that pull request holds no other update back. An unresolved import fails Vite's
-  build (MEASURED 2026-12-07), so a dependency missing from the laid-out install stops the step; it cannot drop out of
-  the figure.
+  Rolldown in groups of their own, so that pull request holds no other update back. A dependency of the packed manifest
+  missing from the repository's install fails the layout's link before any build, and an import that resolves to nothing
+  fails Vite's build (MEASURED 2026-12-07); either stops the step, so no module can drop out of the figure.

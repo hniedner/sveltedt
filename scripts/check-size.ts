@@ -2,7 +2,8 @@
 // the repository's Vite in production mode as a consumer's install (decision record 014).
 //   node scripts/check-size.ts [--root <dir>]
 // Exit codes (docs/engineering/gates.md, G1): 0 pass, 1 finding, 2 usage or crash, 3 could not check.
-// Every run writes reports/size/size.json and prints each budget's figure and headroom, whether it passes or not.
+// Every run empties reports/size/; a run that builds the probes writes size.json there and prints each budget's figure
+// and headroom, whether it passes or not.
 import { svelte } from "@sveltejs/vite-plugin-svelte";
 import {
   mkdirSync,

@@ -1405,24 +1405,24 @@ gzip.
   | the probe also exporting a function that imports the planted module with `import()` | likewise, from a lazy chunk |
   | a file that is not JavaScript (a component's style as CSS) in the probe, the svelte-external build or a path's build | finding: neither figure would count it |
 
-  Could not check, unless the build read the package: the entry's exports are exactly `DataTable` and `Pagination`,
-  and the build's modules include the file the packed manifest exports for `.` (`dist/index.js`) of the laid-out
-  package; or when a canary row does not rise by its planted gzip less 1,000 bytes, or the dynamic one emits a single
-  JavaScript file (no lazy chunk). The verdict is could not check first, then every finding, then the canaries. Break
-  that turns it red: a
-  statement holding the planted 40,000 characters added at module level to the packed `dist/index.js` (a side effect,
-  which the build keeps).
+  Could not check, unless the build read the package: the entry's exports are exactly `DataTable` and `Pagination`, and
+  the build's modules include the file the packed manifest exports for `.` (`dist/index.js`) of the laid-out package; or
+  when a canary row does not rise by its planted gzip less 1,000 bytes, or the dynamic one emits a single JavaScript
+  file (no lazy chunk). The verdict is could not check first, then every finding, then the canaries. Break that turns it
+  red: a statement holding the planted 40,000 characters added at module level to the packed `dist/index.js` (a side
+  effect, which the build keeps).
 - Reason: PRD-P3's budget, measured as libraries that enforce one do (size-limit's tree-shaken probe), on what a
   consumer installs. Without its exports kept the probe keeps 1,918 bytes (MEASURED 2026-12-07), so the exports and the
   package's modules are the proof that the figure is the table's; a canary that only goes over the budget would pass on
   the dynamic loader's own bytes, so each must show its planted bytes counted. A probe that also mounts both components
-  measures 32,979 bytes at the selection feature's commit bba88b92 before its merge (MEASURED 2026-12-07): `mount` is
-  the runtime every Svelte application pays once, not the table's (decision record 014).
+  measures 32,979 bytes at the tip of the branch `feat/selection` at bba88b92 (merge of #602), before selection merged
+  into main (MEASURED 2026-12-07): `mount` is the runtime every Svelte application pays once, not the table's (decision
+  record 014).
 - Layer: gate step `size`.
 - Traces: PRD-P3.
 
-**SIZE-02** The installed `vite` and `rolldown` MUST be the exact versions recorded beside the budgets in
-`scripts/check-size.ts`.
+**SIZE-02** The `vite` and `rolldown` that build the probes (the versions the running Vite reports) MUST be the exact
+versions recorded beside the budgets in `scripts/check-size.ts`.
 - Examples:
 
   | Installed | Result |
@@ -1450,8 +1450,8 @@ package.
   | the canary: only `svelte` and `svelte/internal/client` external | modules of `svelte` in the output, as it must find |
 
   Could not check, unless the build read the package: its entry exports exactly `DataTable` and `Pagination` and its
-  modules include the laid-out package's; or when the canary finds no module of `svelte`. Break
-  that turns it red: the external list narrowed to the canary's.
+  modules include the laid-out package's; or when the canary finds no module of `svelte`. Break that turns it red: the
+  external list narrowed to the canary's.
 - Reason: PRD-P3's runtime-external build tells a change of the Svelte runtime apart from the component's own growth;
   it says so only if no runtime module is left in it (29 are left with the canary's list, MEASURED 2026-12-07).
 - Layer: gate step `size`.
