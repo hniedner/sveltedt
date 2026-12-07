@@ -80,6 +80,9 @@ The data table. Its props are {@link DataTableProps}.
   // reference: NVDA in Chrome and Edge keeps a description whose element changed only its text (SORT-06, #477)
   const sortHintId = (column: DataTableColumn<Row>): string => {
     const { direction, rank } = sortState(order, column.id);
+    // The text for no direction only has to differ from the directions' names, so an empty text would do as well. The
+    // directive also disables the line's other string mutants, which SORT-06's and ID-01's rows kill
+    // Stryker disable next-line StringLiteral: equivalent, see above
     return `${uid}-sort-${columns.indexOf(column)}-${direction ?? "none"}${rank ?? ""}`;
   };
   // Shift held at the Enter or Space keydown (null: no such key pending) decides the next click with no pointer,
@@ -233,13 +236,17 @@ The data table. Its props are {@link DataTableProps}.
   // The given columns in the display order (COL-09), and those shown (COL-01). Ordered only while the input is valid,
   // since an invalid `columns` or `order` cannot be ordered; with a fault the toolbar, where Reset table stays
   // (FILT-30), takes them as given
+  // The move announcement reads the order under a fault too and relies on this guard alone: an invalid `columns` is
+  // never ordered, and an empty order places no column, so a pending move is not announced. A placeholder entry in
+  // place of the empty fallback names no column either
   const orderIds = $derived(
     fault === null
       ? columnOrder(
           columns.map(({ id }) => id),
           columnState?.order,
         )
-      : [],
+      : // Stryker disable next-line ArrayDeclaration: equivalent, see above
+        [],
   );
   const orderedColumns = $derived(
     fault === null
@@ -311,7 +318,11 @@ The data table. Its props are {@link DataTableProps}.
       resizing = { id, from, x, rtl, width: from };
       return true;
     },
+    // pointerDrag (drag.ts) calls `move` and `drop` only during the drag its `start` opened, which ends only there, so
+    // the two guards below never return; they narrow the type. Each directive also disables its guard set to true,
+    // which the separator drag rows of COL-31 and COL-37 kill
     move(x: number): void {
+      // Stryker disable next-line ConditionalExpression: unreachable, see above
       if (resizing === null) return;
       resizing.width = draggedWidth(
         resizing.from,
@@ -322,6 +333,7 @@ The data table. Its props are {@link DataTableProps}.
     drop(x: number): void {
       const held = resizing;
       resizing = null;
+      // Stryker disable next-line ConditionalExpression: unreachable, see `move`
       if (held === null) return;
       const width = draggedWidth(held.from, x - held.x, held.rtl);
       // Compared in whole px, as a release at the press's point gives it, so a stored 100.4 and a click emit nothing
@@ -361,6 +373,8 @@ The data table. Its props are {@link DataTableProps}.
   // column a release would place it at, for the marks (COL-39); with the drag's last point, from its press on, read
   // again when the region scrolls under a still pointer
   let drag = $state<{ id: string; over: string | null } | null>(null);
+  // Read only during a drag, and a drag's start sets it first
+  // Stryker disable next-line ObjectLiteral: equivalent, see above
   let last = { x: 0, y: 0 };
   // The column of the header cell or body cell at a point of the viewport, null for anything else: outside the table,
   // the caption, or the cell that spans the row when there are no rows. The elements at the point include the cell's
@@ -410,6 +424,9 @@ The data table. Its props are {@link DataTableProps}.
     if (drag === null) return null;
     if (drag.id === id) return "dragged";
     if (drag.over !== id) return null;
+    // Equal places are the dragged column's own, which returned above, so `>=` is equivalent. The directive also
+    // disables `<=`, which swaps the marks and COL-39's rows kill
+    // Stryker disable next-line EqualityOperator: equivalent, see above
     return orderIds.indexOf(id) > orderIds.indexOf(drag.id) ? "end" : "start";
   }
   // The first `columnState` after a move announces it if it shows it, and only then (COL-12); its `order` is read too,
@@ -421,7 +438,8 @@ The data table. Its props are {@link DataTableProps}.
     untrack(() => {
       const awaited = awaitedMove;
       awaitedMove = null;
-      if (awaited === null || fault !== null) return;
+      // With a fault the order is empty (orderIds), so the position check returns
+      if (awaited === null) return;
       if (orderIds.indexOf(awaited.id) + 1 !== awaited.position) return;
       moved = {
         text: words.columnMoved({
@@ -429,6 +447,8 @@ The data table. Its props are {@link DataTableProps}.
           position: awaited.position,
           count: orderIds.length,
         }),
+        // Any new key makes a new element
+        // Stryker disable next-line ArithmeticOperator: equivalent, see above
         key: moved.key + 1,
       };
     });
@@ -524,6 +544,8 @@ The data table. Its props are {@link DataTableProps}.
   // there: see TableView)
   const view = new TableView(
     () => pending,
+    // Only a browser run on Svelte's peer floor kills its mutant (CON-49; see view.svelte.ts)
+    // Stryker disable next-line ArrowFunction: see above
     () => keepFocus(cancelButton),
     () => region,
   );

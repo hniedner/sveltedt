@@ -314,6 +314,17 @@ describe("SORT-12", () => {
     },
   );
 });
+// No marker: A11Y-19 and A11Y-17 are real-browser statements (site/browser/press.spec.ts); this row pins the call that
+// focuses the pressed sort button without scrolling, which the simulated DOM's click does not do itself
+describe("A11Y-19 and A11Y-17, a sort press focuses its button without scrolling, in the simulated DOM", () => {
+  it("a press on Name focuses Name's button once, without scrolling", async () => {
+    mount();
+    const pressed = sortButton("Name");
+    const focus = vi.spyOn(pressed, "focus");
+    await fireEvent.click(pressed);
+    expect(focus.mock.calls).toEqual([[{ preventScroll: true }]]);
+  });
+});
 // @spec("SORT-14")
 describe("SORT-14", () => {
   it("renders the rows in the order given while sort is [name asc]", () => {

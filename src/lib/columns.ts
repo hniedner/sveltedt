@@ -25,7 +25,9 @@ export function columnOrder(
   ids: readonly string[],
   order: readonly string[] | null | undefined,
 ): string[] {
-  // null is no order, as an absent one (COL-25 checks only an order that is given)
+  // null is no order, as an absent one (COL-25 checks only an order that is given). A placeholder entry in place of
+  // the empty fallback names no given column, so it shifts every rank by one and changes no place (COL-09)
+  // Stryker disable next-line ArrayDeclaration: equivalent, see above
   const named = order ?? [];
   const rank = (id: string) => {
     const at = named.indexOf(id);
