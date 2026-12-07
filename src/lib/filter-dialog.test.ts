@@ -290,6 +290,17 @@ describe("FILT-17, a categorical filter's checkboxes in the simulated DOM", () =
     await fireEvent.click(active);
     expect(active.checked).toBe(false);
   });
+  // A checked box the answer keeps checked: the render writes no change, so only the reset shows it checked again
+  it("show a pressed box checked when the answer inside onfilter keeps it selected", async () => {
+    const table = render(AnswerProbe, { answer: ["inactive", "active"] });
+    await toggle(table, 0, "open");
+    const inactive = within(table.container).getByLabelText<HTMLInputElement>(
+      "Inactive",
+      { exact: true },
+    );
+    await fireEvent.click(inactive);
+    expect(inactive.checked).toBe(true);
+  });
 });
 
 describe("FILT-53, the option for no value in the simulated DOM", () => {

@@ -530,6 +530,14 @@ const sortFaults: [keyof typeof SORT_ALERTS, Partial<DataTableProps<Item>>][] =
         columns: [sortable("name", "Name", ["up"] as unknown as Directions)],
       },
     ],
+    [
+      "sortableInvalid",
+      {
+        columns: [
+          sortable("name", "Name", ["asc", "up"] as unknown as Directions),
+        ],
+      },
+    ],
     ["sortHandlerMissing", { onsort: undefined }],
     ["sortInvalid", { sort: [null] as unknown as DataTableSortEntry[] }],
     ["sortColumnUnknown", { sort: order("zzz asc") }],
@@ -615,6 +623,10 @@ describe("SORT-15", () => {
     ["an entry that is null", [null]],
     ["an entry that is an array", [["name"]]],
     ["an entry that is not an object", ["name"]],
+    [
+      "an entry that is a function, holding an id and a direction",
+      [Object.assign(() => undefined, { id: "name", direction: "asc" })],
+    ],
     ["an entry's id left out", [{ direction: "asc" }]],
     ["an entry's id not a string", [{ id: 5, direction: "asc" }]],
     ["an entry's id null", [{ id: null, direction: "asc" }]],

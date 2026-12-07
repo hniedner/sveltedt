@@ -92,6 +92,7 @@
   $effect(() => {
     const element = gripElement;
     const table = grip;
+    // Stryker disable next-line LogicalOperator: equivalent, the grip is rendered exactly while `grip` is given
     if (element && table)
       return pointerDrag(element, {
         start: (x, y) => table.start(column.id, x, y),
@@ -110,6 +111,7 @@
   $effect(() => {
     const element = separatorElement;
     const table = resizer;
+    // Stryker disable next-line LogicalOperator: equivalent, the separator is rendered exactly while `resizer` is given
     if (element && table)
       return pointerDrag(element, {
         start: (x) => {
@@ -124,6 +126,7 @@
   $effect(() => {
     const element = separatorElement;
     const size = width;
+    // Stryker disable next-line LogicalOperator: equivalent, the separator is rendered exactly while `width` is given
     if (element && size) return resizeKeys(element, size);
   });
 </script>
@@ -172,7 +175,10 @@
       class="sdt-order"
       aria-hidden="true"
       data-sdt-direction={sorting.direction ?? undefined}
-      data-sdt-ranked={sorting.rank === null ? undefined : ""}
+      data-sdt-ranked={sorting.rank === null
+        ? undefined
+        : // Stryker disable next-line StringLiteral: equivalent, SORT-05 and the stylesheet read only that it is present
+          ""}
     >
       {#if sorting.rank !== null}<span class="sdt-rank">
           {words.sortRank(sorting.rank)}

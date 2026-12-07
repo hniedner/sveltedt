@@ -598,11 +598,14 @@ describe("the marks of a drag (COL-39)", () => {
       const held = drag(table, "Name");
       held.move(headerCell(table, "Date"));
       expect(marks(table)).toEqual({ Name: SOURCE, Date: END });
-      // The held grip shows the grabbing cursor through its class, and every end takes it off
-      expect(held.grip.classList.contains("sdt-grip-held")).toBe(true);
+      // The grip is drawn through its class, the held grip's grabbing cursor through a second, which every end takes off
+      expect([...held.grip.classList].sort()).toEqual([
+        "sdt-grip",
+        "sdt-grip-held",
+      ]);
       end(held);
       expect(marks(table)).toEqual({});
-      expect(held.grip.classList.contains("sdt-grip-held")).toBe(false);
+      expect([...held.grip.classList]).toEqual(["sdt-grip"]);
       held.move(headerCell(table, "Date"));
       expect(marks(table)).toEqual({});
     },

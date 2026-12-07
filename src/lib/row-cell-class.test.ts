@@ -97,6 +97,16 @@ describe("THEME-24", () => {
     mount({ rowClass }, { rows: [], status: "ready" });
     expect(rowClass).not.toHaveBeenCalled();
   });
+  // Rows given, as a page keeps its last rows while it loads again: no data row is shown, so none is marked
+  it.each(["loading", "failed", "stopped"] as const)(
+    "is not called with status %s, which shows no data row",
+    (status) => {
+      const rowClass = vi.fn(() => "");
+      mount({ rowClass }, { status });
+      expect(screen.queryByText("Beta")).toBeNull();
+      expect(rowClass).not.toHaveBeenCalled();
+    },
+  );
   it.each([undefined, null])("%s counts as not given", (rowClass) => {
     mount({ rowClass });
     expect(trs()).toEqual([["sdt-row"], ["sdt-row"]]);

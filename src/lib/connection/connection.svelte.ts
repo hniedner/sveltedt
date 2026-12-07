@@ -155,7 +155,11 @@ export function createConnection<Row = unknown>(
     if (controller === undefined) return;
     controller.abort();
     controller = undefined;
-    if (busy && answer !== undefined) {
+    if (
+      busy &&
+      // Stryker disable next-line ConditionalExpression: equivalent, busy is set only while an answer is on screen
+      answer !== undefined
+    ) {
       busy = false;
       // The rows on screen are that answer's again, so a failure written meanwhile (a refused load) no longer holds
       status = "ready";

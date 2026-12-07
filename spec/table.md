@@ -2216,11 +2216,11 @@ the code the examples below list.
 
   | Invalid input | Code | Console text (development) |
   |---|---|---|
-  | a column's `sortable` lists no direction, or a direction other than `asc` and `desc` | `sortableInvalid` | "A column's sort directions are invalid." |
+  | a column's `sortable` lists no direction, or a direction other than `asc` and `desc` (`[]`, `['up']`, `['asc', 'up']`) | `sortableInvalid` | "A column's sort directions are invalid." |
   | a column's `sortable` names a direction twice (`['asc', 'asc']`) | `sortableInvalid` | "A column's sort directions are invalid." |
   | a column is sortable and `onsort` is not given | `sortHandlerMissing` | "A sortable column has no sort handler." |
   | `sort` is given, is neither `undefined` nor `null`, and is not an array (the text "name", `{ id: 'name', direction: 'asc' }`) | `sortInvalid` | "The sort is not valid." |
-  | an entry of `sort` is `null`, an array or not an object (`[null]`, `[['name']]`, `["name"]`) | `sortInvalid` | "The sort is not valid." |
+  | an entry of `sort` is `null`, an array or not an object (`[null]`, `[['name']]`, `["name"]`, a function holding an `id` and a `direction`) | `sortInvalid` | "The sort is not valid." |
   | an entry's `id` is left out or is not a string (`[{ direction: 'asc' }]`, `[{ id: 5, direction: 'asc' }]`, `[{ id: null, direction: 'asc' }]`) | `sortInvalid` | "The sort is not valid." |
   | an entry's `direction` is left out or is neither `'asc'` nor `'desc'` (`[{ id: 'name' }]`, `[{ id: 'name', direction: undefined }]`, `[{ id: 'name', direction: null }]`, `[{ id: 'name', direction: 'up' }]`, `[{ id: 'name', direction: 'ASC' }]`, `[{ id: 'name', desc: false }]`) | `sortInvalid` | "The sort is not valid." |
   | `sort` names a column that is not configured | `sortColumnUnknown` | "The sort names an unknown column." |
@@ -5731,7 +5731,8 @@ reads them; this group's build adds that row to FILT-30's test.
   | `({ row }) => row.name === 'Beta' ? 'hot' : undefined` | holds `hot` and `sdt-row` | holds `sdt-row` only; no alert |
   | `({ row }) => row.name === 'Beta' ? 'hot' : null` | holds `hot` and `sdt-row` | holds `sdt-row` only; no alert |
 
-  With `status 'ready'` and no rows, `rowClass` is not called.
+  With `status 'ready'` and no rows, `rowClass` is not called; with `status` `'loading'`, `'failed'` or `'stopped'`
+  and rows given, no data row shows and `rowClass` is not called.
 - Reason: DataTables' `createdRow` marks rows by their data (PRD-T8).
 - Layer: component.
 - Traces: PRD-T8.
