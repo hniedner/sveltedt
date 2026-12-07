@@ -1380,16 +1380,18 @@ fragment MUST be empty, `top`, one of that file's heading anchors, or an `id` or
 
 ## 5. The size budgets (SIZE)
 
-The size step (`scripts/check-size.ts`) packs the package as PKG-01 does, lays the unpacked package out as a
-consumer's install (`node_modules/@coding_doc/sveltedt` in a folder of its own, with its own `package.json` and the
-repository's installs of the packed manifest's `dependencies` and `peerDependencies`), and builds probe entries there
-with the repository's Vite in production mode and the Svelte plugin. A probe's figure is the sum over every JavaScript
-file the build emits (the entry and every chunk, eager and lazy, the Svelte runtime included): its bytes as minified,
-gzip at level 9 and brotli. KB is 1,000 bytes (PRD-P3); figures are given in bytes. Each run writes
-`reports/size/size.json` (the versions of Vite, Rolldown, Svelte and the Svelte plugin, every figure, each budget and
-its headroom), which CI keeps with the other reports, and prints one line per budget with its figure, budget and
-headroom, whether it passes or not. A figure over its budget stops the work and goes to the owner (PRD-P3, PRD-P5);
-a budget changes only by the owner's word.
+The size step (`scripts/check-size.ts`) packs the package as PKG-01 does, lays the unpacked package out as a consumer's
+install (`node_modules/@coding_doc/sveltedt` in a folder of its own, with its own `package.json` and the repository's
+installs of the packed manifest's `dependencies` and `peerDependencies`), and builds probe entries there with the
+repository's Vite in production mode and the Svelte plugin. A probe's figure is the sum over every JavaScript file the
+build emits (the entry and every chunk, eager and lazy, the Svelte runtime included): its bytes as minified, gzip at
+level 9 and brotli. KB is 1,000 bytes (PRD-P3); figures are given in bytes. Each run empties `reports/size/` first; a
+run that builds the probes writes `reports/size/size.json` there (its verdict, the versions of Vite and Rolldown that
+built and of Svelte and the Svelte plugin, every figure, each budget and its headroom), which CI keeps with the other
+reports, and prints one line per budget with its figure, budget and headroom, whether it passes or not. A run that stops
+before it builds (the package cannot be packed, or its manifest exports no file under `dist/` for a probed path) is
+could not check and writes no report. A figure over its budget stops the work and goes to the owner (PRD-P3, PRD-P5); a
+budget changes only by the owner's word.
 
 **SIZE-01** The probe that re-exports `DataTable` and `Pagination` from the package MUST measure at most 32,000 bytes
 gzip.
@@ -1401,19 +1403,21 @@ gzip.
   | the probe | passes at 32,000 bytes or less; one byte more is a finding naming figure, budget and headroom |
   | the probe also re-exporting a planted module (40,000 characters from a seeded generator, which gzip cannot shrink much) | the figure rises by at least the planted module's own gzip less 1,000 bytes: found |
   | the probe also exporting a function that imports the planted module with `import()` | likewise, from a lazy chunk |
-  | a file the build emits that is not JavaScript (a component's style as CSS) | finding: neither figure would count it |
+  | a file that is not JavaScript (a component's style as CSS) in the probe, the svelte-external build or a path's build | finding: neither figure would count it |
 
   Could not check, unless the build read the package: the entry's exports are exactly `DataTable` and `Pagination`,
   and the build's modules include the file the packed manifest exports for `.` (`dist/index.js`) of the laid-out
-  package; or when a canary row does not rise by its planted gzip less 1,000 bytes. Break that turns it red: a
+  package; or when a canary row does not rise by its planted gzip less 1,000 bytes, or the dynamic one emits a single
+  JavaScript file (no lazy chunk). The verdict is could not check first, then every finding, then the canaries. Break
+  that turns it red: a
   statement holding the planted 40,000 characters added at module level to the packed `dist/index.js` (a side effect,
   which the build keeps).
 - Reason: PRD-P3's budget, measured as libraries that enforce one do (size-limit's tree-shaken probe), on what a
-  consumer installs. Without its exports kept the probe keeps 1,918 bytes (MEASURED 2026-12-07), so the exports and
-  the package's modules are the proof that the figure is the table's; a canary that only goes over the budget would
-  pass on the dynamic loader's own bytes, so each must show its planted bytes counted. A probe that also mounts both
-  components measures 32,979 bytes on the selection branch (MEASURED 2026-12-07): `mount` is the runtime every Svelte
-  application pays once, not the table's (decision record 014).
+  consumer installs. Without its exports kept the probe keeps 1,918 bytes (MEASURED 2026-12-07), so the exports and the
+  package's modules are the proof that the figure is the table's; a canary that only goes over the budget would pass on
+  the dynamic loader's own bytes, so each must show its planted bytes counted. A probe that also mounts both components
+  measures 32,979 bytes at the selection feature's commit bba88b92 before its merge (MEASURED 2026-12-07): `mount` is
+  the runtime every Svelte application pays once, not the table's (decision record 014).
 - Layer: gate step `size`.
 - Traces: PRD-P3.
 
@@ -1443,9 +1447,10 @@ package.
   | Build | Result |
   |---|---|
   | the probe with `/^svelte($\|\/)/` external | passes: no module under `node_modules/svelte/` |
-  | the canary: only `svelte` and `svelte/internal/client` external | finding: modules of `svelte` in the output |
+  | the canary: only `svelte` and `svelte/internal/client` external | modules of `svelte` in the output, as it must find |
 
-  Could not check, unless the build's modules include the laid-out package's; or when the canary finds none. Break
+  Could not check, unless the build read the package: its entry exports exactly `DataTable` and `Pagination` and its
+  modules include the laid-out package's; or when the canary finds no module of `svelte`. Break
   that turns it red: the external list narrowed to the canary's.
 - Reason: PRD-P3's runtime-external build tells a change of the Svelte runtime apart from the component's own growth;
   it says so only if no runtime module is left in it (29 are left with the canary's list, MEASURED 2026-12-07).

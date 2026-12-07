@@ -305,7 +305,8 @@ function pack(root: string, list: Set<string>): Result {
 }
 
 // check-size.ts builds probes of the packed package with the repository's Vite and holds them to the size budgets
-// (the statements it proves: PROVES in trace.ts). With nothing tracked under src/lib there is no package: not applicable.
+// (the statements it proves: PROVES in trace.ts). With nothing tracked under src/lib there is no package: not
+// applicable.
 function size(root: string, list: Set<string>): Result {
   if (![...list].some((f) => f.startsWith("src/lib/")))
     return result(NA, "nothing is tracked under src/lib");

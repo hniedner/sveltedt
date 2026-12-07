@@ -13,11 +13,10 @@ import {
   symlinkSync,
   writeFileSync,
 } from "node:fs";
-import { createRequire } from "node:module";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { brotliCompressSync, gzipSync } from "node:zlib";
-import { build } from "vite";
+import { build, rolldownVersion, version as viteVersion } from "vite";
 import type { Rolldown } from "vite";
 import { packed } from "./check-package.ts";
 import { freshReports, result, scriptMain } from "./gate-step.ts";
@@ -43,7 +42,7 @@ export const PROBE_NAMES = ["DataTable", "Pagination"] as const;
 const PLANTED_JS = 40_000;
 const PLANTED_CSS = 9_000;
 
-/** One file a build emitted; a chunk also carries its exports, the ids of the modules in it, and whether it is the entry. */
+/** One file a build emitted; a chunk also carries its exports, the ids of its modules, and whether it is the entry. */
 export interface Emitted {
   fileName: string;
   bytes: Uint8Array;
@@ -229,6 +228,9 @@ function unread(m: Measured): string[] {
     found.push(
       `SIZE-01 the probe's build holds no module of the package's dist/${m.entries["."]}`,
     );
+  const externalWrong = wrong(m.external, false);
+  if (externalWrong)
+    found.push(`SIZE-03 the svelte-external build's entry ${externalWrong}`);
   if (!idsOf(m.external).some((id) => id.startsWith(`${m.dist}/`)))
     found.push(
       "SIZE-03 the svelte-external build holds no module of the laid-out package",
@@ -414,15 +416,13 @@ const SOURCES: Record<string, string> = {
 const versionOf = (file: string): string =>
   (JSON.parse(readFileSync(file, "utf8")) as { version: string }).version;
 
-/** The installed versions, read from the repository's install (Rolldown from Vite's own folder). */
+/** The versions that build: Vite's and Rolldown's as the running Vite reports them; Svelte's and the plugin's. */
 function installed(root: string): Versions {
   const at = (name: string): string =>
     join(root, "node_modules", name, "package.json");
-  // Vite's real folder: pnpm links it, and Rolldown is found only beside the real one
-  const vite = realpathSync(at("vite"));
   return {
-    vite: versionOf(vite),
-    rolldown: versionOf(createRequire(vite).resolve("rolldown/package.json")),
+    vite: viteVersion,
+    rolldown: rolldownVersion,
     svelte: versionOf(at("svelte")),
     plugin: versionOf(at("@sveltejs/vite-plugin-svelte")),
   };
@@ -430,6 +430,8 @@ function installed(root: string): Versions {
 
 /** Packs, lays out, builds every probe, writes the report, and judges: the step's result. */
 export async function check(root: string): Promise<Result> {
+  // Emptied first: a run that stops early leaves no earlier run's report to be read as its own
+  const reports = freshReports(root, "size");
   // The real path: Rolldown names modules by it, and on macOS the temp folder is reached through a link
   const dir = realpathSync(mkdtempSync(join(tmpdir(), "size-")));
   try {
@@ -499,13 +501,14 @@ export async function check(root: string): Promise<Result> {
       paths,
       stylesheet: made.contents.get("dist/styles.css"),
     };
-    // The report first, so a version mismatch or a breach still leaves the figures for its re-base or its owner
-    const r = report(m);
+    // Written whatever the verdict, with it: a version mismatch or a breach still leaves the figures for its re-base or
+    // its owner, and a run that did not read the package says so beside its figures
+    const v = verdict(m);
     writeFileSync(
-      join(freshReports(root, "size"), "size.json"),
-      `${JSON.stringify({ ...r, budget: BUDGET }, null, 2)}\n`,
+      join(reports, "size.json"),
+      `${JSON.stringify({ verdict: { code: v.code, summary: v.summary }, ...report(m), budget: BUDGET }, null, 2)}\n`,
     );
-    return verdict(m);
+    return v;
   } finally {
     rmSync(dir, { recursive: true, force: true });
   }

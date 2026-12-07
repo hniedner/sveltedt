@@ -221,6 +221,10 @@ test("SIZE-01: a probe at exactly 32,000 bytes gzip passes; one byte over is a f
   const r = verdict(good({ probe: probeOf(BUDGET.probe + 1) }));
   assert.equal(r.code, FINDING, text(r));
   assert.equal(r.details[0], "probe 32,001 of 32,000 B gzip, 1 B over");
+  assert.match(
+    text(r),
+    /^SIZE-01 probe measures 32,001 B gzip, over its budget of 32,000 B/m,
+  );
 });
 
 test("SIZE-01: a file that is not JavaScript is a finding in any build whose figure is reported", () => {
@@ -305,7 +309,11 @@ test("SIZE-01: every finding is listed, not only the first", () => {
   m.probe = [...m.probe, { fileName: "leak.css", bytes: Buffer.from("a{}") }];
   const r = verdict(m);
   assert.equal(r.code, FINDING, text(r));
-  for (const marker of ["9.9.9", "leak.css", "8,001"]) {
+  for (const marker of [
+    "9.9.9",
+    "leak.css",
+    "SIZE-04 stylesheet measures 8,001",
+  ]) {
     assert.ok(text(r).includes(marker), `${marker} listed: ${text(r)}`);
   }
 });
@@ -356,6 +364,13 @@ test("SIZE-03: an external build with no module of the laid-out package is could
   assert.match(text(r), /external/i);
 });
 
+test("SIZE-03: an external build whose entry does not export exactly DataTable and Pagination is could not check", () => {
+  const external = withEntry(good().external, { exports: [] });
+  const r = verdict(good({ external }));
+  assert.equal(r.code, CANNOT, text(r));
+  assert.match(text(r), /^SIZE-03 the svelte-external build's entry exports/m);
+});
+
 test("SIZE-03: a canary that finds no svelte module is could not check", () => {
   const narrow = withEntry(good().narrow, { moduleIds: [`${DIST}/index.js`] });
   const r = verdict(good({ narrow }));
@@ -371,6 +386,15 @@ test("SIZE-04: a stylesheet at exactly 8,000 bytes gzip passes, one byte more is
   const over = verdict(good({ stylesheet: exactGzip(BUDGET.stylesheet + 1) }));
   assert.equal(over.code, FINDING, text(over));
   assert.ok(text(over).includes("stylesheet 8,001 of 8,000 B gzip, 1 B over"));
+  assert.match(text(over), /^SIZE-04 stylesheet measures 8,001 B gzip/m);
+});
+
+test("SIZE-04: a stylesheet that already holds the planted comment does not rise by it: could not check", () => {
+  const comment = Buffer.from(`/*${planted(9_000)}*/`);
+  const stylesheet = Buffer.concat([Buffer.from("a{}"), comment, comment]);
+  const r = verdict(good({ stylesheet }));
+  assert.equal(r.code, CANNOT, text(r));
+  assert.match(text(r), /^SIZE-04 the stylesheet with its planted comment/m);
 });
 
 test("SIZE-04: a tarball with no stylesheet is could not check", () => {
@@ -395,6 +419,10 @@ for (const path of PATHS) {
       text(over).includes(`${path} 8,001 of 8,000 B gzip, 1 B over`),
       text(over),
     );
+    assert.ok(
+      text(over).includes(`SIZE-05 ${path} measures 8,001 B gzip, over`),
+      text(over),
+    );
   });
 
   test(`SIZE-05: ${path} whose entry exports are not a strict superset of DataTable and Pagination is could not check`, () => {
@@ -406,7 +434,7 @@ for (const path of PATHS) {
       };
       const r = verdict(good({ paths }));
       assert.equal(r.code, CANNOT, `${exports.join()}: ${text(r)}`);
-      assert.ok(text(r).includes(path), text(r));
+      assert.ok(text(r).includes(`the probe with ${path} exports`), text(r));
     }
   });
 
@@ -418,7 +446,18 @@ for (const path of PATHS) {
     };
     const r = verdict(good({ paths }));
     assert.equal(r.code, CANNOT, text(r));
-    assert.ok(text(r).includes(path), text(r));
+    assert.ok(text(r).includes(`the probe with ${path} holds no`), text(r));
+  });
+
+  test(`SIZE-05: ${path} whose build alone lacks its dist/${path}/index.js is could not check`, () => {
+    const paths = good().paths;
+    paths[path] = {
+      ...paths[path],
+      alone: withEntry(paths[path].alone, { moduleIds: [] }),
+    };
+    const r = verdict(good({ paths }));
+    assert.equal(r.code, CANNOT, text(r));
+    assert.ok(text(r).includes(`the build of ${path} alone holds no`), text(r));
   });
 }
 

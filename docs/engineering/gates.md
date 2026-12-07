@@ -30,7 +30,8 @@ A standard tool is judged by its exit code. A check of our own (`scripts/check-*
 - **a planted canary** where a PRD statement asks for one: the inline-script scan (PRD-W4), the stylesheet scans
   (PRD-E1 and the theming statements), the class scan (THEME-08) and the workflow and settings scan (SUP-01, SUP-03
   and SUP-06 to SUP-10 of `spec/release.md`); the diff-coverage reader also reads a planted report first; the size
-  step (SIZE-01, SIZE-03 and SIZE-04 of `spec/package.md`) builds its planted probes and stylesheet with every run.
+  step (SIZE-01, SIZE-03 and SIZE-04 of `spec/package.md`) builds its planted probes and measures its planted
+  stylesheet comment with every run.
 
 **The size step.** `check-size.ts` holds the packed package to PRD-P3's and PRD-P5's budgets and writes
 `reports/size/size.json`, which CI keeps with the other reports; every run prints each figure, its budget and its
