@@ -49,7 +49,7 @@ export const release: Release = {
     {
       name: "Rows open their details",
       sentence:
-        "With the detail snippet, detailName, expanded and onexpand each row gets a details button after the box column; a press calls onexpand with the whole next expanded list, and once the application sets expanded to it a detail row under the row shows the snippet, here a paragraph and a link.",
+        "With the detail snippet, detailName, expanded and onexpand each row gets a details button after the box column; a press calls onexpand with the whole next expanded list, and once the application sets expanded to it a detail row under the row shows the snippet, here a paragraph and a link, and the button's icon turns to point down.",
       views: [
         {
           label: "Details on the selection page",
