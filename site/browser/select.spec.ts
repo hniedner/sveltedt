@@ -313,3 +313,30 @@ test("CHILD-07, focus stays on a pressed details button", async ({ page }) => {
   expect((await calls(page)).onexpand).toEqual([["r1"], []]);
   await expect(button).toBeFocused();
 });
+
+// @spec("CHILD-12")
+test.describe("CHILD-12, while resizable the details column is 40 px wide with no separator, and the table counts it", () => {
+  test("detail, selection, widths { name: 200, code: 120, date: 120 }: the details column's header cell 40 px, no separator in it, the table 520", async ({
+    page,
+  }) => {
+    await resizable(page);
+    await expectWidth(detailsHead(page), 40);
+    await expect(detailsHead(page).getByRole("separator")).toHaveCount(0);
+    await expectWidth(page.getByRole("table"), 520);
+  });
+
+  test("every details button, a focus outline of 2 px included, lies inside its cell, at least 24 by 24 px", async ({
+    page,
+  }) => {
+    await resizable(page);
+    await expectWidth(detailsHead(page), 40);
+    const buttons = page.getByRole("button", { name: /^Details for / });
+    await expect(buttons).toHaveCount(2);
+    expect(await spilled(page, "button[aria-expanded]")).toEqual([]);
+    for (const button of await buttons.all()) {
+      const box = await button.boundingBox();
+      expect(box?.width).toBeGreaterThanOrEqual(24);
+      expect(box?.height).toBeGreaterThanOrEqual(24);
+    }
+  });
+});
