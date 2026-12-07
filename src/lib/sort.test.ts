@@ -505,7 +505,7 @@ const line = (code: keyof typeof SORT_ALERTS, place = ""): string =>
   `SvelteDT: ${code}: ${SORT_ALERTS[code]}${place === "" ? "" : `: ${place}`}.`;
 const SORT_ALERTS = {
   sortableInvalid:
-    'A column\'s sortable must be a list of directions such as ["asc", "desc"]',
+    "A column's sortable must be a list of directions such as ['asc', 'desc']",
   sortHandlerMissing: "A sortable column has no onsort handler",
   sortInvalid: "The sort is not valid",
   sortColumnUnknown: "The sort names an unknown column",

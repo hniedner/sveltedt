@@ -2232,8 +2232,8 @@ the code the examples below list.
 
   | Invalid input | Code | Console text (development) |
   |---|---|---|
-  | a column's `sortable` is not a list, lists no direction, or a direction other than `asc` and `desc` (`true`, `[]`, `['up']`, `['asc', 'up']`) | `sortableInvalid` | "A column's sortable must be a list of directions such as ["asc", "desc"]: columns[i]." |
-  | a column's `sortable` names a direction twice (`['asc', 'asc']`) | `sortableInvalid` | "A column's sortable must be a list of directions such as ["asc", "desc"]: columns[i]." |
+  | a column's `sortable` is not a list, lists no direction, or a direction other than `asc` and `desc` (`true`, `[]`, `['up']`, `['asc', 'up']`) | `sortableInvalid` | "A column's sortable must be a list of directions such as ['asc', 'desc']: columns[i]." |
+  | a column's `sortable` names a direction twice (`['asc', 'asc']`) | `sortableInvalid` | "A column's sortable must be a list of directions such as ['asc', 'desc']: columns[i]." |
   | a column is sortable and `onsort` is not given | `sortHandlerMissing` | "A sortable column has no onsort handler: columns[i]." |
   | `sort` is given, is neither `undefined` nor `null`, and is not an array (the text "name", `{ id: 'name', direction: 'asc' }`) | `sortInvalid` | "The sort is not valid." |
   | an entry of `sort` is `null`, an array or not an object (`[null]`, `[['name']]`, `["name"]`, a function holding an `id` and a `direction`) | `sortInvalid` | "The sort is not valid." |

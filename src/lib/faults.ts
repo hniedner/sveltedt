@@ -71,7 +71,7 @@ export function faultLine(code: FaultCode, place = ""): string {
     rowIdDuplicate: "Two rows share an id",
     rowIdUnreadable: "A row id could not be read",
     sortableInvalid:
-      'A column\'s sortable must be a list of directions such as ["asc", "desc"]',
+      "A column's sortable must be a list of directions such as ['asc', 'desc']",
     sortHandlerMissing: "A sortable column has no onsort handler",
     sortInvalid: "The sort is not valid",
     sortColumnUnknown: "The sort names an unknown column",
