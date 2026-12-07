@@ -13,11 +13,13 @@ import { join } from "node:path";
 import { test } from "node:test";
 import { parse } from "yaml";
 import {
+  CI_STEPS,
   SVELTE_ESM_ENV,
   commit,
   expect,
   git,
   here,
+  knownSteps,
   pkg,
   put,
   realFile,
@@ -304,11 +306,9 @@ test("supply: with no workflow tracked the step cannot check", () => {
     3,
   );
 });
-// The steps CI runs each in a job of its own, which `all` leaves out
-const CI_STEPS = ["chromium", "firefox", "webkit", "branded"];
+// @spec("GATE-10")
 test("all: every step of all except browser is in the command of ci.yml's static job, in order", () => {
-  const usage = run(["no-such-step"]).out;
-  const steps = /one or more of (.+)$/m.exec(usage)![1].split(", ");
+  const steps = knownSteps();
   const ci = readFileSync(join(here, "..", ".github/workflows/ci.yml"), "utf8");
   const listed = /run: node scripts\/check-repo\.ts (dependencies [^\n]*)$/m
     .exec(ci)![1]
@@ -351,6 +351,7 @@ const gateCommand = (job: CiJob): string[] =>
     const values = job.strategy?.matrix?.[/matrix\.(\w+)/.exec(value!)![1]];
     return (values ?? []).map((v) => run.replace(`"\${${name}}"`, v));
   });
+// @spec("GATE-10")
 test("ci.yml: each step CI runs on its own has a job, and the gate job needs every job that runs the runner", () => {
   const jobs = ciJobs();
   for (const command of CI_STEPS.map(
@@ -367,6 +368,7 @@ test("ci.yml: each step CI runs on its own has a job, and the gate job needs eve
   assert.ok(runners.length >= 4, `runner jobs: ${runners.join(", ")}`);
   assert.deepEqual([...(jobs.gate.needs ?? [])].sort(), runners.sort());
 });
+// @spec("GATE-10")
 test("ci.yml: the browser job runs each engine on Linux, each uploading its results under a name of its own", () => {
   const { browser } = ciJobs();
   assert.deepEqual(

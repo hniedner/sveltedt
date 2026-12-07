@@ -211,6 +211,12 @@ export function expect(
   return r.out;
 }
 
+/** The steps CI runs each in a job of its own, which `all` leaves out. */
+export const CI_STEPS = ["chromium", "firefox", "webkit", "branded"];
+/** Every step check-repo.ts knows, in its order, read from its usage line. */
+export const knownSteps = (): string[] =>
+  /one or more of (.+)$/m.exec(run(["no-such-step"]).out)![1].split(", ");
+
 export const remove = (path: string) => (root: string) =>
   rmSync(join(root, path));
 
