@@ -1,11 +1,12 @@
 // The consumer project's statements in a real browser (spec/package.md CON-06, CON-08, CON-10, CON-12, CON-13, CON-15,
-// CON-17, CON-18, CON-19, CON-28 to CON-30, CON-39 to CON-41, CON-45, CON-46 and CON-48), in each engine of
+// CON-17, CON-18, CON-19, CON-28 to CON-30, CON-39 to CON-41, CON-45, CON-46, CON-48 and CON-49), in each engine of
 // playwright.config.ts, from one copy that the packed package is installed into (scripts/consumer-serve.ts): the
 // Tailwind 4 app's production server on 4174 and its development server on 4175, which runs the copy without the import
 // of the package's stylesheet (CON-10's second row); the plain app's production server on 4176 and its development
 // server on 4177, likewise without its layout's import (CON-29's second row); on 4178 the control, the plain app built
 // without its style-src-attr allowance; and on 4179 the Bootstrap app's production server.
 import { expect, test, type Page, type Route } from "@playwright/test";
+import { CANCEL_GOES, cancelGoes, open } from "./slow-page.ts";
 import { cellPadding, expectTheme10 } from "./theme-table.ts";
 
 const PROD = "http://127.0.0.1:4174";
@@ -471,6 +472,18 @@ test("CON-48: the production local page shows the server's first page of the pac
     await expect(rows).toHaveText(numbered(1, 5));
     await expect(pager).toContainText("Showing 1 to 5 of 20 rows");
   });
+});
+
+// @spec("CON-49")
+test.describe("CON-49, A11Y-28 at the Svelte peer floor", () => {
+  for (const [title, state, props] of CANCEL_GOES)
+    test(`the production slow page moves focus to the table without scrolling when a focused Cancel goes: the consumer passes ${title}`, async ({
+      page,
+    }) => {
+      await open(page, `${PROD}/slow`);
+      await hydrated(page);
+      await cancelGoes(page, state, props);
+    });
 });
 
 // @spec("CON-29")
