@@ -78,11 +78,12 @@ Cost is measured (section 12) only to plan; it is never a reason to skip a check
 
 ## 4. Coverage without padding
 
-**Every change covers at least 95 % of its changed lines.** This is the only coverage rule. A changed file that is
-missing from the coverage report counts as *could not check* (`diff-coverage`, G4). When a change is below that
-floor, a changed line that no statement's test reaches is removed, given a statement, or reached by running a
-statement's test through the real entry point; a test written to reach it is padding. A line that still cannot be
-reached is the owner's exception, recorded with its reason.
+**Every change covers at least 95 % of its changed lines, and `src/lib` keeps at least 95 % line coverage (PRD-G1,
+checked on every run).** These are the only coverage rules. A changed file that is missing from the coverage report
+counts as *could not check* (`diff-coverage`, G4). When a change is below that floor, a changed line that no
+statement's test reaches is removed, given a statement, or reached by running a statement's test through the real
+entry point; a test written to reach it is padding. A line that still cannot be reached is the owner's exception,
+recorded with its reason.
 
 Two checks keep the tests honest:
 - **"Can this test fail?"** For each new test the author names the one-line break that turns it red. A review

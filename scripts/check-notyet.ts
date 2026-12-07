@@ -1,18 +1,9 @@
-// DOC-02 of spec/package.md: every PRD must that no test names is listed on the page docs/not-yet.md or in the table
-// of musts in 0.1.0 without a statement test, so the list of what is missing cannot drift.
+// DOC-02 of spec/package.md: every PRD must that no test names is listed on the page docs/not-yet.md, so the list of
+// what is missing cannot drift.
 import { execFileSync } from "node:child_process";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { childEnv } from "./gate-step.ts";
-
-export const IN_RELEASE: readonly (readonly [id: string, what: string])[] = [
-  [
-    "PRD-G1",
-    "in part: the changed-lines floor of 95 % (the gate's coverage step); the release-wide floor over `src/lib` is not yet a check of its own",
-  ],
-  ["PRD-G3", "`pnpm gate` and CI's `gate`"],
-  ["PRD-D7", "`CONTRIBUTING.md`"],
-];
 
 export interface NotYetInput {
   prd: string;
@@ -20,7 +11,6 @@ export interface NotYetInput {
   tests: Readonly<Record<string, string>>;
   stylesheet: string;
   page: string;
-  table: readonly string[];
 }
 
 const PRD_ID = /PRD-[A-Z]+\d+/g;
@@ -75,7 +65,7 @@ function traced(
   return byPrd;
 }
 
-/** DOC-02's findings; none means the not-yet page and the table account for every untested must. */
+/** DOC-02's findings; none means the not-yet page accounts for every untested must. */
 export function notYet(input: NotYetInput): string[] {
   const findings: string[] = [];
   const named = new Set(input.page.match(PRD_ID) ?? []);
@@ -87,20 +77,8 @@ export function notYet(input: NotYetInput): string[] {
   findings.push(...problems);
   const byPrd = traced(input.specs);
   for (const [id, must] of musts)
-    if (
-      must &&
-      !(byPrd.get(id) ?? []).some(isTested) &&
-      !named.has(id) &&
-      !input.table.includes(id)
-    )
-      findings.push(
-        `${id}: a must with no test, in neither docs/not-yet.md nor the table`,
-      );
-  for (const id of input.table)
-    if (!musts.has(id))
-      findings.push(`${id}: in the table but no PRD requirement`);
-    else if (!musts.get(id))
-      findings.push(`${id}: in the table but not a PRD must`);
+    if (must && !(byPrd.get(id) ?? []).some(isTested) && !named.has(id))
+      findings.push(`${id}: a must with no test, not on docs/not-yet.md`);
   return findings;
 }
 
@@ -125,6 +103,5 @@ export function repoInput(root: string): NotYetInput {
     ),
     stylesheet: read("src/lib/styles.css"),
     page: read("docs/not-yet.md"),
-    table: IN_RELEASE.map(([id]) => id),
   };
 }
