@@ -119,10 +119,11 @@
   text-align: end;
 }
 
-/* The default row divider (docs/departures.md): on the cells of every data row but the last, lighter than the rule
-   below the header and below the last row, the empty message's included (PRD-T17) */
+/* The default row divider (docs/departures.md): on the cells of every body row but the last, an open detail row
+   included (CHILD-19), lighter than the rule below the header and below the last row, the empty message's included
+   (PRD-T17). The table's own rows only: a table inside a detail row keeps its own */
 /* @spec("THEME-10") */
-:where(.sdt-row:not(:last-child)) > .sdt-cell {
+:where(.sdt-table > tbody > tr:not(:last-child)) > .sdt-cell {
   border-block-end: 1px solid
     var(--sdt-border, color-mix(in srgb, CanvasText 15%, Canvas));
 }
@@ -142,9 +143,10 @@
   background-color: inherit;
 }
 
-/* Counted over the rows of the page: the body holds data rows or one message row, never both (PRD-T6) */
+/* Counted over the data rows of the page: an open detail row is skipped (THEME-20), and the body holds data rows or
+   one message row, never both (PRD-T6) */
 /* @spec("THEME-62") */
-:where(.sdt-striped > tbody) > tr:where(.sdt-row:nth-child(odd)) {
+:where(.sdt-striped > tbody) > tr:where(.sdt-row:nth-child(odd of .sdt-row)) {
   background-color: var(
     --sdt-stripe,
     color-mix(in srgb, CanvasText 4%, Canvas)
@@ -490,12 +492,30 @@
 }
 
 /* While the columns are resizable, the widths are the application's (COL-33): the component sets each header cell's
-   width and the table's, their sum, through the CSSOM; the fixed layout keeps them, so no column takes spare space,
-   and every cell's text wraps inside its cell, a long word included, as cut text would be lost data */
+   width and the table's, their sum, through the CSSOM, the box and details columns' 40 px included (SEL-12,
+   CHILD-12); the fixed layout keeps them, so no column takes spare space, and every cell's text wraps inside its
+   cell, a long word included, as cut text would be lost data */
 /* @spec("COL-33") */
 .sdt-fixed {
   table-layout: fixed;
   overflow-wrap: anywhere;
+}
+
+/* While the columns are resizable, the box column and the details column are 40 px wide (SEL-12, CHILD-12): their
+   cells drop the inline padding and centre their control, so the details button, 34 px wide at the default font,
+   keeps room on each side for its focus indicator; the box column's cells get the same rule. After the cells' paddings
+   and alignments, which it ties with */
+/* @spec("CHILD-12") */
+:where(.sdt-fixed) .sdt-control {
+  padding-inline: 0;
+  text-align: center;
+}
+
+/* An open row's details icon points down where a closed one's points right, as DataTables' control does; at once,
+   so there is no motion to reduce. Only a control cell's button: a filter button's aria-expanded leaves its icon */
+/* @spec("CHILD-18") */
+:where(.sdt-control > [aria-expanded="true"]) > svg {
+  transform: rotate(90deg);
 }
 
 /* A column's separator (COL-21): a pointer target of 24 by 24 px at the header cell's end edge, over the cell's end

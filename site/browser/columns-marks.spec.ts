@@ -123,11 +123,11 @@ test.describe("COL-39, a drag shows the dragged column and where a release would
       );
       await expect.poll(() => marks(page)).toEqual(row.marked);
       // No callback of any kind before the release
-      const { oncolumnstate, onsort, onfilter, resets } = await calls(page);
-      expect({ oncolumnstate, onsort, onfilter, resets }).toEqual({
+      const { oncolumnstate, onsort, onfilters, resets } = await calls(page);
+      expect({ oncolumnstate, onsort, onfilters, resets }).toEqual({
         oncolumnstate: [],
         onsort: [],
-        onfilter: [],
+        onfilters: [],
         resets: 0,
       });
     });

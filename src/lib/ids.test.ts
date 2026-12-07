@@ -2,6 +2,7 @@ import { render } from "@testing-library/svelte";
 import { DEV } from "esm-env";
 import { flushSync, hydrate, tick, unmount } from "svelte";
 import { afterEach, describe, expect, it, vi } from "vitest";
+import DetailTable from "../../test/DetailTable.svelte";
 import IdPage from "../../test/IdPage.svelte";
 import { plant as put, serverBody } from "../../test/server-html.ts";
 
@@ -100,10 +101,10 @@ describe("ID-01", () => {
       "pager-2",
     ]);
     // Each table's ids: the sort descriptions, the search field, its hint and both alerts, the filter dialog and the
-    // field inside it with its hint, and the chooser's dialog. The pager holds none today (the ID section allows that);
-    // one it gains is checked.
+    // field inside it with its hint, the chooser's dialog, and the open detail row. The pager holds none today (the ID
+    // section allows that); one it gains is checked.
     for (const name of ["table-1", "table-2"])
-      expect(ids(byInstance.get(name) as Element).length).toBe(10);
+      expect(ids(byInstance.get(name) as Element).length).toBe(11);
     // Disjoint across the instances, and no id twice anywhere in the document
     expect(repeated([...byInstance.values()].flatMap(ids))).toEqual([]);
     expect(repeated(ids(document.body))).toEqual([]);
@@ -127,42 +128,43 @@ describe("ID-02", () => {
   });
 });
 
+// Hydration as ID-03 states it, for ID-03 and CHILD-11
+let target: HTMLElement | undefined;
+let app: ReturnType<typeof hydrate> | undefined;
+afterEach(async () => {
+  if (app) await unmount(app);
+  target?.remove();
+  app = undefined;
+  target = undefined;
+});
+
+// Puts the server's body into the document and hydrates it in development mode; returns the ids and references
+// before and after, and every console line Svelte wrote meanwhile
+async function hydrated(plant: (body: string) => string = (body) => body) {
+  const body = plant(await serverBody("IdPage.svelte"));
+  target = document.body.appendChild(document.createElement("div"));
+  put(target, body);
+  const before = snapshot(target);
+  const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
+  const error = vi.spyOn(console, "error").mockImplementation(() => {});
+  try {
+    app = hydrate(IdPage, { target });
+    flushSync();
+    return {
+      before,
+      after: snapshot(target),
+      console: [...warn.mock.calls, ...error.mock.calls].map((call) =>
+        String(call[0]),
+      ),
+    };
+  } finally {
+    warn.mockRestore();
+    error.mockRestore();
+  }
+}
+
 // @spec("ID-03")
 describe("ID-03", () => {
-  let target: HTMLElement | undefined;
-  let app: ReturnType<typeof hydrate> | undefined;
-  afterEach(async () => {
-    if (app) await unmount(app);
-    target?.remove();
-    app = undefined;
-    target = undefined;
-  });
-
-  // Puts the server's body into the document and hydrates it in development mode; returns the ids and references
-  // before and after, and every console line Svelte wrote meanwhile
-  async function hydrated(plant: (body: string) => string = (body) => body) {
-    const body = plant(await serverBody("IdPage.svelte"));
-    target = document.body.appendChild(document.createElement("div"));
-    put(target, body);
-    const before = snapshot(target);
-    const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
-    const error = vi.spyOn(console, "error").mockImplementation(() => {});
-    try {
-      app = hydrate(IdPage, { target });
-      flushSync();
-      return {
-        before,
-        after: snapshot(target),
-        console: [...warn.mock.calls, ...error.mock.calls].map((call) =>
-          String(call[0]),
-        ),
-      };
-    } finally {
-      warn.mockRestore();
-      error.mockRestore();
-    }
-  }
-
   it("keeps every id and id reference of the four instances through hydration, with no mismatch reported", async () => {
     // Svelte's development mode, in which it reports a hydration mismatch
     expect(DEV).toBe(true);
@@ -232,5 +234,78 @@ describe("ID-03", () => {
     expect(idChanges(before, after)).toEqual([
       `table-2: id=planted -> id=${original}`,
     ]);
+  });
+});
+
+// @spec("CHILD-11")
+describe("CHILD-11", () => {
+  // The id a details button's aria-controls names, and the element it resolves to
+  const controlled = (button: Element) => {
+    const id = button.getAttribute("aria-controls") ?? "";
+    return { id, target: document.getElementById(id) };
+  };
+
+  it("two tables side by side, both with r1 open: different detail-row ids, each resolving inside its own table", async () => {
+    const byInstance = await mounted();
+    const named = ["table-1", "table-2"].map((name) => {
+      const element = byInstance.get(name) as Element;
+      const button = element.querySelector(
+        'button[aria-label="Details for Alpha"]',
+      ) as Element;
+      const { id, target } = controlled(button);
+      expect(target?.tagName).toBe("TR");
+      expect(target?.textContent.trim()).toBe("More about Alpha");
+      expect(element.contains(target)).toBe(true);
+      return id;
+    });
+    expect(new Set(named).size).toBe(2);
+  });
+
+  it("a row whose id is 'a b', open: the detail row's id holds no white space and the reference resolves to it", () => {
+    interface Spaced {
+      id: string;
+      name: string;
+    }
+    const { container } = render(DetailTable<Spaced>, {
+      rows: [{ id: "a b", name: "Beta" }],
+      columns: [
+        {
+          id: "name",
+          label: "Name",
+          value: ({ row }: { row: Spaced }) => row.name,
+        },
+      ],
+      getRowId: ({ row }: { row: Spaced }) => row.id,
+      caption: "Orders",
+      regionLabel: "Orders table",
+      detailName: ({ row }: { row: Spaced }) => "Details for " + row.name,
+      expanded: ["a b"],
+      onexpand: () => {},
+    });
+    const { id, target } = controlled(
+      container.querySelector(
+        'button[aria-label="Details for Beta"]',
+      ) as Element,
+    );
+    expect(id).not.toMatch(/\s/);
+    expect(target?.textContent).toContain("More about Beta");
+  });
+
+  it("a server-rendered table with r1 open, hydrated as in ID-03: the detail row's id and reference stay the same", async () => {
+    const { before, after } = await hydrated();
+    for (const [name, element] of instances(target as HTMLElement)) {
+      if (!name.startsWith("table")) continue;
+      // The detail row the hydrated button names; the server's render held the same id and the same reference
+      const { id, target: row } = controlled(
+        element.querySelector(
+          'button[aria-label="Details for Alpha"]',
+        ) as Element,
+      );
+      expect(row?.textContent.trim()).toBe("More about Alpha");
+      for (const entry of [`id=${id}`, `aria-controls=${id}`]) {
+        expect(before[name]).toContain(entry);
+        expect(after[name]?.indexOf(entry)).toBe(before[name]?.indexOf(entry));
+      }
+    }
   });
 });

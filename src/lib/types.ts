@@ -230,6 +230,41 @@ export interface DataTableMessages {
   readonly sortSummary: (
     summary: Readonly<{ entries: readonly DataTableSortSummaryEntry[] }>,
   ) => string;
+  /** The name of the box in the box column's header, which selects or clears the rows on the page (`onselectpage`). */
+  readonly selectPage: string;
+  /** The header of the details column (`detail`), hidden visually: the column holds each row's details button. */
+  readonly detailsColumn: string;
+}
+
+/**
+ * The application's row selection, which the table shows in a first column of boxes. The application owns the
+ * selected set, across pages, and the anchor of a range; the table only asks it.
+ */
+export interface DataTableSelection<Row> {
+  /**
+   * Whether the row is selected, which its box shows; a value that is not a boolean is read as true or false. Called
+   * for the rows given, again when they or reactive state it reads change; it must only read. A throw while the table
+   * renders or checks its input shows the invalid-input alert.
+   */
+  readonly isSelected: (context: { readonly row: Row }) => boolean;
+  /**
+   * The accessible name of the row's box, for example `'Select row ' + row.name`. Called as `isSelected`; an empty
+   * or blank text, another type or a throw shows the invalid-input alert.
+   */
+  readonly name: (context: { readonly row: Row }) => string;
+}
+
+/** What a press on a row's box asks for: the row, by its id, and the state its box should take. */
+export interface DataTableSelectRowEvent {
+  /** The row's id, as `getRowId` gave it. */
+  readonly rowId: string | number;
+  /** The box's next state: the opposite of what the box shows, which is what `isSelected` said for the row. */
+  readonly selected: boolean;
+  /**
+   * Present, and true, when Shift was held: the application selects or clears from its anchor to this row. Absent
+   * otherwise.
+   */
+  readonly range?: true;
 }
 
 /**
@@ -286,20 +321,18 @@ export interface DataTableProps<Row> {
    */
   filters?: Readonly<Record<string, DataTableFilterState>> | null;
   /**
-   * Called with `{ id, state }`: the column id and its next filter state; it, `onclearfilter` and `onclearfilters`
-   * are required while any column has a filter.
+   * Called with the whole next `filters` record on each change of a column filter: a new object with the other
+   * entries as given and the changed column's state, or no key for that column while its state applies nothing (a
+   * blank text, an empty selection, a pressed badge); `{}` on a press of "Clear column filters". Required while any
+   * column has a filter. The record is built on the `filters` given at the change: set `filters` to it at once, before
+   * any saving that takes time, or a second change made before `filters` answers builds on the record without the
+   * first (the presses in one categorical filter's open dialog excepted: each builds on the one before).
    */
-  onfilter?: (
-    change: Readonly<{ id: string; state: DataTableFilterState }>,
-  ) => void;
-  /** Called with `{ id }`, the column id, when a filter's badge is cleared. */
-  onclearfilter?: (change: Readonly<{ id: string }>) => void;
-  /** Called with no argument on a press of "Clear column filters". */
-  onclearfilters?: () => void;
+  onfilters?: (next: Readonly<Record<string, DataTableFilterState>>) => void;
   /**
    * Called with no argument on a press of "Reset table"; the button shows while this is given and a column is
    * sortable or offers a filter (applied or not), and no invalid-input alert shows but one about the sort, filter,
-   * search, column state or class props.
+   * search, column state, selection or class props.
    */
   onreset?: () => void;
   /**
@@ -398,6 +431,58 @@ export interface DataTableProps<Row> {
    * column ends no drag.
    */
   oncolumnstate?: (next: DataTableColumnState) => void;
+  /**
+   * The application's row selection; null or absent: no box column. While it is given the table shows a first column
+   * of boxes: one per row, and one in the header for the rows on the page, checked while all of them are selected,
+   * mixed while some are, and `aria-disabled` while there are none. `onselectrow` and `onselectpage` are required
+   * with it; a selection that is not an object or lacks either function shows the invalid-input alert.
+   */
+  selection?: DataTableSelection<Row> | null;
+  /**
+   * Called once on a press of a row's box, with the row's id and the box's next state, and `range: true` when Shift
+   * was held. A press on the row outside its box calls nothing.
+   */
+  onselectrow?: (event: DataTableSelectRowEvent) => void;
+  /**
+   * Called once on a press of the header box: false while every row on the page is selected, true otherwise. With
+   * no rows on the page the box calls nothing.
+   */
+  onselectpage?: (selected: boolean) => void;
+  /**
+   * The details of a row, rendered in a detail row under it while its id is in `expanded`; null or absent: no child
+   * rows. While it is given the table shows a leading column, after the box column, with one disclosure button per row,
+   * named by `detailName`; `detailName` and `onexpand` are required with it, and a `detail` that is not a snippet shows
+   * the invalid-input alert. The table opens no row itself: a row opens only once `expanded`, set from `onexpand`,
+   * holds its id.
+   */
+  detail?: Snippet<
+    [
+      {
+        /** The row whose details these are. */
+        readonly row: Row;
+      },
+    ]
+  > | null;
+  /**
+   * The accessible name of the row's details button, for example `'Details for ' + row.name`. Called for the rows
+   * given while `detail` is given, and again, more than once per row, when the row is a new object or reactive state
+   * it reads changes; it must only read, and give the same answer for the same row and state. An empty or blank text,
+   * another type or a throw shows the invalid-input alert.
+   */
+  detailName?: (context: { readonly row: Row }) => string;
+  /**
+   * The ids of the rows whose details are open; null or absent: none. An id on no row of the page opens nothing and
+   * is kept; 1 and "1" are the same id. A value that is not a list, or an entry that is neither a string nor a finite
+   * number (a row object in place of its id), shows the invalid-input alert. The table shows the open rows it is given
+   * and never changes them itself.
+   */
+  expanded?: readonly (string | number)[] | null;
+  /**
+   * Called once on a press of a row's details button, with the whole next `expanded` list: a new list holding the
+   * entries as given, with the row's id, as `getRowId` gave it, added at the end, or with every entry that is the same
+   * id left out while the row's details are open. The table shows the change only once `expanded` changes.
+   */
+  onexpand?: (next: (string | number)[]) => void;
 }
 
 /**
@@ -420,8 +505,9 @@ export interface DataTableColumnState {
   readonly order?: readonly string[] | null;
   /**
    * The column widths in CSS px, by column id. While it is given (an empty object included) and `oncolumnstate` is
-   * given, the columns are resizable: each header cell ends with a separator that Left, Right, Home and End and a
-   * pointer drag resize, the table has a fixed layout and is as wide as its shown columns' widths together, and every
+   * given, the columns are resizable: each data column's header cell ends with a separator that Left, Right, Home and
+   * End and a pointer drag resize, the table has a fixed layout and is as wide as its shown columns' widths together,
+   * plus 40 px for each of the box column and the details column, which are 40 px wide with no separator, and every
    * cell's text wraps inside its cell. A column without an entry, or whose entry is not a finite number, is 150 px
    * wide; a width below 50 is drawn at 50, above 1000 at 1000. Entries of hidden columns are kept. Each chooser entry,
    * a hidden column's too, then holds "Narrower" and "Wider". Null or absent: the browser's layout, from the content,
@@ -459,15 +545,7 @@ export interface DataTableQuery {
  */
 export interface DataTableQueryProps<Row> extends Readonly<
   Required<
-    Pick<
-      DataTableProps<Row>,
-      | "rows"
-      | "onfilter"
-      | "onclearfilter"
-      | "onclearfilters"
-      | "onsearch"
-      | "onreset"
-    >
+    Pick<DataTableProps<Row>, "rows" | "onfilters" | "onsearch" | "onreset">
   >
 > {
   // Written out, not picked: the prop's `null` is not a value a helper produces

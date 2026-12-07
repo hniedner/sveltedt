@@ -330,8 +330,8 @@ test.describe("COL-35, a key changes nothing on screen until columnState changes
     const target = await focusSeparator(page, "Name");
     await target.press("ArrowRight");
     expect(await settled(page)).toEqual([stateOf({ ...WIDTHS, name: 210 })]);
-    const { onsort, onfilter } = await calls(page);
-    expect([onsort, onfilter]).toEqual([[], []]);
+    const { onsort, onfilters } = await calls(page);
+    expect([onsort, onfilters]).toEqual([[], []]);
     await expect(target).toHaveAttribute("aria-valuenow", "200");
     await expectWidth(page, "Name", 200);
   });

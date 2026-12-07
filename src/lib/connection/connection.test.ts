@@ -1035,7 +1035,7 @@ describe("CONN-20", () => {
     const beta = { kind: "text" as const, text: "beta" };
     const probe = mount();
     await probe.answer(0, A1());
-    probe.connection.table.onfilter({ id: "name", state: beta });
+    probe.connection.table.onfilters({ name: beta });
     await probe.fail(1, E);
     expect(probe.connection.table.status).toBe("failed");
     expect(probe.connection.table.busy).toBe(false);
@@ -1502,38 +1502,31 @@ describe("CONN-28", () => {
     const request = probe.send.mock.calls[1]?.[0]?.request;
     return (key: string) => request?.get(key);
   };
-  it("sends one request from the first row with the filter set on table.onfilter", async () => {
+  it("sends one request from the first row with the filter set on table.onfilters", async () => {
     const probe = await settled();
-    probe.connection.table.onfilter({ id: "name", state: beta });
+    probe.connection.table.onfilters({ name: beta });
     const read = sent(probe);
     expect(read("start")).toBe("0");
     expect(read("columns[0][search][value]")).toBe("beta");
     expect(probe.connection.table.filters.name).toBe(beta);
     expect(probe.connection.pager?.offset).toBe(0);
   });
-  it("sends one request from the first row with the filter gone on table.onclearfilter", async () => {
-    const probe = await settled({ filters: { name: beta } });
-    probe.connection.table.onclearfilter({ id: "name" });
+  it("sends the record as given on table.onfilters: a filter it leaves out goes, the search stays", async () => {
+    const code = text("B");
+    const next = { code };
+    const probe = await settled({ filters: { name: beta }, search: "x" });
+    probe.connection.table.onfilters(next);
     const read = sent(probe);
     expect(read("start")).toBe("0");
     expect(read("columns[0][search][value]")).toBe("");
-    expect(probe.connection.table.filters).toEqual({});
-    expect(probe.connection.pager?.offset).toBe(0);
-  });
-  it("keeps the other filters and the search on table.onclearfilter", async () => {
-    const code = text("B");
-    const probe = await settled({ filters: { name: beta, code }, search: "x" });
-    probe.connection.table.onclearfilter({ id: "name" });
-    const read = sent(probe);
-    expect(read("columns[0][search][value]")).toBe("");
     expect(read("columns[1][search][value]")).toBe("B");
     expect(read("search[value]")).toBe("x");
-    expect(probe.connection.table.filters).toEqual({ code });
+    expect(probe.connection.table.filters).toBe(next);
     expect(probe.connection.table.search).toBe("x");
   });
-  it("clears every filter and keeps the search on table.onclearfilters", async () => {
+  it("clears every filter and keeps the search on table.onfilters({})", async () => {
     const probe = await settled({ filters: { name: beta }, search: "x" });
-    probe.connection.table.onclearfilters();
+    probe.connection.table.onfilters({});
     const read = sent(probe);
     expect(read("start")).toBe("0");
     for (const i of [0, 1, 2])
@@ -1562,34 +1555,21 @@ describe("CONN-28", () => {
     expect(probe.connection.table.search).toBe("beta");
     expect(probe.connection.pager).toBeUndefined();
   });
-  it("keeps the filters already set on table.onfilter for another column", async () => {
-    const code = text("B");
-    const probe = await settled({ filters: { code } });
-    probe.connection.table.onfilter({ id: "name", state: beta });
-    const read = sent(probe);
-    expect(read("columns[0][search][value]")).toBe("beta");
-    expect(read("columns[1][search][value]")).toBe("B");
-    expect(probe.connection.table.filters).toEqual({ name: beta, code });
-  });
-  // A column id every object inherits stays an own key of the filters, set and kept (FILT-31)
+  // A column id every object inherits stays an own key of the filters it holds and sends (FILT-31)
   it.each(["__proto__", "constructor"])(
-    "keeps the column id %s an own key of table.filters on table.onfilter and table.onclearfilter",
+    "keeps the column id %s an own key of table.filters on table.onfilters and sends its filter",
     async (id) => {
       const probe = mount({ columns: [...M, { data: "x", name: "x", id }] });
       await probe.answer(0, A1());
-      probe.connection.table.onfilter({ id, state: beta });
+      probe.connection.table.onfilters(Object.fromEntries([[id, beta]]));
       const request = probe.send.mock.calls[1]?.[0]?.request;
       expect(request?.get("columns[3][search][value]")).toBe("beta");
       expect(Object.keys(probe.connection.table.filters)).toEqual([id]);
-      probe.connection.table.onclearfilter({ id: "name" });
-      expect(Object.keys(probe.connection.table.filters)).toEqual([id]);
-      probe.connection.table.onclearfilter({ id });
-      expect(Object.keys(probe.connection.table.filters)).toEqual([]);
     },
   );
-  it("keeps the search on table.onfilter and the filters on table.onsearch", async () => {
+  it("keeps the search on table.onfilters and the filters on table.onsearch", async () => {
     const withSearch = await settled({ search: "x" });
-    withSearch.connection.table.onfilter({ id: "name", state: beta });
+    withSearch.connection.table.onfilters({ name: beta });
     expect(sent(withSearch)("search[value]")).toBe("x");
     expect(withSearch.connection.table.search).toBe("x");
     const withFilter = await settled({ filters: { name: beta } });
@@ -1604,10 +1584,10 @@ describe("CONN-28", () => {
 describe("CONN-29", () => {
   const filters = { code: text("B") };
   const refused = () => mount({ columns: MNoCode, query: { ...Q0, filters } });
-  it("sends nothing, keeps the filters and names code once on table.onfilter for code", async () => {
+  it("sends nothing, keeps the filters and names code once on table.onfilters with code", async () => {
     const probe = mount({ columns: MNoCode });
     await probe.answer(0, A1());
-    probe.connection.table.onfilter({ id: "code", state: filters.code });
+    probe.connection.table.onfilters(filters);
     expect(probe.send).toHaveBeenCalledTimes(1);
     expect(probe.connection.table.filters).toEqual({});
     expect(messages(probe)).toEqual([expect.stringContaining("code")]);
@@ -1629,9 +1609,9 @@ describe("CONN-29", () => {
       expect.stringContaining("code"),
     ]);
   });
-  it("recovers from the failed state on table.onclearfilters after a refused mount: sends one request and shows loading", () => {
+  it("recovers from the failed state on table.onfilters({}) after a refused mount: sends one request and shows loading", () => {
     const probe = refused();
-    probe.connection.table.onclearfilters();
+    probe.connection.table.onfilters({});
     expect(probe.send).toHaveBeenCalledTimes(1);
     expect(probe.connection.table.filters).toEqual({});
     expect(probe.connection.table.status).toBe("loading");
@@ -1656,7 +1636,7 @@ describe("CONN-14", () => {
       await probe.answer(0, A1());
       table.onsort([codeDesc]);
       await probe.answer(1, A1({ draw: 2 }));
-      table.onfilter({ id: "name", state: text("beta") });
+      table.onfilters({ name: text("beta") });
       await probe.answer(2, A1({ draw: 3 }));
       table.onsearch("x");
       await probe.answer(3, A1({ draw: 4 }));
@@ -1727,12 +1707,9 @@ describe("CONN-33", () => {
       1,
     ],
     [
-      "table.onfilter(name beta)",
+      "table.onfilters({ name: beta })",
       ({ connection }) =>
-        connection.table.onfilter({
-          id: "name",
-          state: { kind: "text", text: "beta" },
-        }),
+        connection.table.onfilters({ name: { kind: "text", text: "beta" } }),
       1,
     ],
     [

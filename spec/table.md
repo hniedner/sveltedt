@@ -41,20 +41,19 @@ to the consumer as one callback (stated with the statements that add user action
   `messages`, `onpage(offset)`, `onsize(n)` and `unfilteredTotal` (optional). Later groups add their own props: the slow-load statements of
   milestone 3 add the `status` value `'stopped'`, `oncancel()`, `onretry()` and the `messages` keys `stillLoading`,
   `cancel`, `stopped` and `retry`; the filter statements of milestone 4 add a column's `filter`, `filters`,
-  `onfilter({ id, state })`, `searchDelay`, `searchOnEnter` and `maxLength` (section 11), and `onclearfilter({ id })`,
-  `onclearfilters()`, `onreset()` and the snippet `criteria`, and `search` and `onsearch(text)` (the global search);
+  `onfilters(next)`, `searchDelay`, `searchOnEnter` and `maxLength` (section 11), and `onreset()` and the snippet
+  `criteria`, and `search` and `onsearch(text)` (the global search);
   the panels statements of milestone 4 add the snippet `panels` (section 4);
   the column statements of milestone 5 add `columnState` and `oncolumnstate(next)` (section 12); the selection
   statements of milestone 6 add `selection`, `onselectrow(event)` and `onselectpage(selected)` (section 13), the
   sticky statements `stickyHeader`, `stickyTop` and a column's `sticky` (section 14), and the child-row statements the
-  snippet `detail` (rendered with `{ row }`), `detailName({ row })`, `expanded` and `onexpand(event)` (section 15); and the class hooks of milestone 8
+  snippet `detail` (rendered with `{ row }`), `detailName({ row })`, `expanded` and `onexpand(next)` (section 15); and the class hooks of milestone 8
   a column's `class`, `headerClass` and `align`, `rowClass({ row })` and `cellClass({ row, column })` (section 17). Every function and snippet in these props follows
   "One object argument" below.
 - **Orders in examples** are written `[code asc, name desc]`: the lead first; `asc` is `{ id, direction: 'asc' }`.
   Column Name has id `name`, Code has id `code`, Date has id `date`. Every sortable column in an example allows both
-  directions unless the row says otherwise. An example with a sortable column passes an `onsort`; an example with a column filter passes `onfilter`,
-  `onclearfilter` and `onclearfilters`; an example pager
-  passes an `onpage`, and an `onsize` when it has `sizes`.
+  directions unless the row says otherwise. An example with a sortable column passes an `onsort`; an example with a
+  column filter passes `onfilters`; an example pager passes an `onpage`, and an `onsize` when it has `sizes`.
 - **Pager places.** The pager shows page numbers and gaps; each counts as one place. "Page n" is a page number
   button. A row such as `1 … 4 5 6 … 20` lists the places in order.
 - **The region** is the element with `role="region"` that holds the table (A11Y-09). **The alert** is the alert of
@@ -81,7 +80,9 @@ to the consumer as one callback (stated with the statements that add user action
   element of a named tag or selector, and may read a checkbox's `checked` and `indeterminate` properties; never a test
   id or a class, except THEME-09 and THEME-49, which test the public classes of PRD-K3 themselves, THEME-48 and
   THEME-50, which test where the stylesheet's internal classes sit, and THEME-23, THEME-24, THEME-27, THEME-28,
-  THEME-29, THEME-53 and THEME-54, which test the classes the hook props write and the THEME-09 classes beside them. One
+  THEME-29, THEME-53, THEME-54 and THEME-65, which test the classes the hook props write and the THEME-09 classes
+  beside them, and CHILD-01, whose header cell's visible text is read as its text outside the visually hidden
+  `sdt-sr-only` element. One
   component test of a column's `align`, which carries no statement's id since THEME-26 is tested in a real browser, may
   read the internal alignment classes `sdt-center` and `sdt-end` it writes, so the markup's mutants can be killed. The
   unmarked component and server-render rows of STATE-15 and STATE-29 read the status line's class `sdt-status`: the room
@@ -92,9 +93,9 @@ to the consumer as one callback (stated with the statements that add user action
   that receives anything, takes at most ONE argument: an object, read-only in its type, whose fields a later release
   only adds (it never removes, renames or reorders one), or a single value. A row is passed inside the object
   (`value({ row })`, `getRowId({ row })`), never alone. A callback that reports one new state value receives that
-  value alone (`onsort(next)`, `onpage(offset)`); one with nothing to report receives nothing (`onclearfilters()`);
+  value alone (`onsort(next)`, `onpage(offset)`); one with nothing to report receives nothing (`oncancel()`);
   a snippet with nothing to show takes nothing (`heading`, `actions`, `criteria`, `panels`); none receives two or more
-  arguments (`onfilter({ id, state })`, never `onfilter(id, state)`). The words' functions follow the same rule
+  arguments (`cellClass({ row, column })`, never `cellClass(row, column)`). The words' functions follow the same rule
   (`rowCount(count)`, `info({ first, last, total })`). Reason: a positional list can only grow at its end and never
   drop a place without breaking every caller, and PRD-K3 makes each signature public; one object lets a later
   release add a field without a break and lets a consumer take only the fields it needs. AG Grid passes one object
@@ -1557,7 +1558,7 @@ each option's `label` inside it (FILT-04) `sdt-option`; the element that holds t
 
   | Props | `sdt-button` | `sdt-sort` | `sdt-field` | `sdt-dialog` | `sdt-option` |
   |---|---|---|---|---|---|
-  | `status 'ready'`, 2 rows, two sortable columns, a text filter on the first and a categorical one of 11 options on the second, both applied, with `onfilter`, `onclearfilter`, `onclearfilters`, `onreset`, `onsort` and `onsearch` (2 badges, "Clear column filters", "Reset table", 2 filter buttons; the search field; the two closed dialogs, which exist while closed) | 6 | 2 | 1 | 2 | 0 |
+  | `status 'ready'`, 2 rows, two sortable columns, a text filter on the first and a categorical one of 11 options on the second, both applied, with `onfilters`, `onreset`, `onsort` and `onsearch` (2 badges, "Clear column filters", "Reset table", 2 filter buttons; the search field; the two closed dialogs, which exist while closed) | 6 | 2 | 1 | 2 | 0 |
   | the row above with both filter dialogs open (the text filter's field and the find field of FILT-52; the 11 option labels) | 6 | 2 | 3 | 2 | 11 |
   | `status 'failed'`, 2 columns, `onretry` ("Try again") | 1 | 0 | 0 | 0 | 0 |
   | `status 'loading'`, 2 columns, `oncancel`, at 6000 ms ("Cancel", STATE-17) | 1 | 0 | 0 | 0 | 0 |
@@ -1664,14 +1665,14 @@ listed for it below, the computed value that the literal table of its test state
   The builder writes each expected value literally: the computed form of the stylesheet's declaration for that element
   and property (lengths in CSS px at a 16 px root), or, where the stylesheet sets nothing for it, the value computed on
   the "none" page in each engine; where the engines differ, the row gives one value per engine. The default row divider
-  (no `row-border` variant, `docs/departures.md`) is in these rows: each body data row but the last has a block-end
-  border on its cells, and the header cells, the last row's cells and the empty message's cell have the rule of
-  THEME-59. The header cells are bold and the body cells not, on every host, and the header cells also under an element
-  rule `th { font-weight: inherit }`, as a reset such as Eric Meyer's gives (THEME-11's application file holds it: an
-  element rule loses to the stylesheet's one class in any load order). The caption also measures at most 1 by 1 CSS px
-  on both hosts, as A11Y-13 measures. The test lands with the first stylesheet commit (PRD-T11), so that commit comes
-  with or after the first commit after which the CI `browser` job (`docs/engineering/gates.md`) runs a test; until then
-  this statement is not yet tested.
+  (no `row-border` variant, `docs/departures.md`) is in these rows: each body row but the last, an open detail row
+  included (CHILD-19), has a block-end border on its cells, and the header cells, the last row's cells and the empty
+  message's cell have the rule of THEME-59. The header cells are bold and the body cells not, on every host, and the
+  header cells also under an element rule `th { font-weight: inherit }`, as a reset such as Eric Meyer's gives
+  (THEME-11's application file holds it: an element rule loses to the stylesheet's one class in any load order). The
+  caption also measures at most 1 by 1 CSS px on both hosts, as A11Y-13 measures. The test lands with the first
+  stylesheet commit (PRD-T11), so that commit comes with or after the first commit after which the CI `browser` job
+  (`docs/engineering/gates.md`) runs a test; until then this statement is not yet tested.
 - Reason: the table must look the same whatever the application loaded first (PRD-T11 (a)); a literal table makes the
   "none" host able to fail, where a comparison with it could not. Bootstrap's reboot changed caption padding, `th`
   alignment and the dividers of a seed table (MEASURED 2026-11-18 in an earlier probe). Loaded in the reverse order (the
@@ -1822,9 +1823,10 @@ contains the word `not` anywhere (the operator, or `selector(:not(...))`), and i
   an inline configuration comment, which the check does not obey) is a finding too. Limits: only a declaration's
   top-level value is read, so a function, unit or word inside `calc()`, `min()` or a `var()` fallback, and the
   descriptors inside an at-rule (such as those of `@font-face`) pass unread, though the at-rule's own name is read
-  (`@property` is a finding); a feature web-features does not map passes unseen; a parse error is a finding even inside
-  `@supports`; any condition without the word `not` exempts its block, whose rules answer to the real-browser statement
-  their markers name (THEME-13). The year is stricter than the floor: Baseline 2022 is what Chrome 108, Edge 108,
+  (`@property` is a finding); a selector is looked up by its name only, so the syntax of its argument passes unread
+  (`:nth-child(odd of S)` passes, `:has()` is a finding); a feature web-features does not map passes unseen; a parse
+  error is a finding even inside `@supports`; any condition without the word `not` exempts its block, whose rules
+  answer to the real-browser statement their markers name (THEME-13). The year is stricter than the floor: Baseline 2022 is what Chrome 108, Edge 108,
   Firefox 108 and Safari 16.2 shipped (the last releases of 2022), all below the floor, so a feature inside the floor
   that became Baseline later (such as `:has()`) is a finding until the allow-list names it.
 - Reason: PRD-E1's stylesheet half, checked statically; a browser below the floor is not run. The exception is for
@@ -3056,19 +3058,19 @@ receives that number.
 These statements add a column's `filter`, either `{ kind: 'text' }` or `{ kind: 'categorical', options }` with
 `options` a list of `{ value, label }` and an optional `emptyOption`, a boolean (default `false`, FILT-53);
 `filters`, the applied filter of each column id, `{ kind: 'text', text }` or
-`{ kind: 'categorical', selected }` with `selected` a list of option values; `onfilter({ id, state })`, called
-with a state of that shape; `searchDelay` (milliseconds, default 400), `searchOnEnter` (default `false`) and
-`maxLength` (default 255) (PRD-B6, PRD-B7). A column's filter is edited in its filter dialog, opened by the filter
-button of FILT-29. The dialog is a popover in the top layer (the dialog statements state how it opens and closes);
-the simulated DOM has no popover (jsdom 31.0.1 implements neither `showPopover` nor `popovertarget`, MEASURED), so
-every statement here that opens the dialog is tested in a real browser, in Chromium, Firefox and WebKit, with time
-moved by fake timers as in the slow-load statements. In the examples, column Name (id `name`) has a text filter
-and column Status (id `status`) a categorical filter with the options `active` "Active" and `inactive` "Inactive",
-in that order. "Type" means key presses into the open dialog's field, which take no time; a text that holds a
-control character, which no key types, is put in by one paste from the clipboard. Times are counted from the first key
-of the example. "Filter Name text" is the text field of Name's dialog. `maxLength` counts characters as code points
-(an emoji such as U+1F600 counts 1). The real-browser tests of these statements run on the filter dialog test page,
-`site/filter-dialog.html`, whose columns are those of the examples.
+`{ kind: 'categorical', selected }` with `selected` a list of option values; `onfilters(next)`, called with the
+whole next `filters` record (FILT-70), written in the examples as its entries; `searchDelay` (milliseconds, default
+400), `searchOnEnter` (default `false`) and `maxLength` (default 255) (PRD-B6, PRD-B7). A column's filter is edited in
+its filter dialog, opened by the filter button of FILT-29. The dialog is a popover in the top layer (the dialog
+statements state how it opens and closes); the simulated DOM has no popover (jsdom 31.0.1 implements neither
+`showPopover` nor `popovertarget`, MEASURED), so every statement here that opens the dialog is tested in a real browser,
+in Chromium, Firefox and WebKit, with time moved by fake timers as in the slow-load statements. In the examples, column
+Name (id `name`) has a text filter and column Status (id `status`) a categorical filter with the options `active`
+"Active" and `inactive` "Inactive", in that order. "Type" means key presses into the open dialog's field, which take no
+time; a text that holds a control character, which no key types, is put in by one paste from the clipboard. Times are
+counted from the first key of the example. "Filter Name text" is the text field of Name's dialog. `maxLength` counts
+characters as code points (an emoji such as U+1F600 counts 1). The real-browser tests of these statements run on the
+filter dialog test page, `site/filter-dialog.html`, whose columns are those of the examples.
 
 **FILT-29** A column with a `filter` MUST show the button "Filter <label>" in its header cell.
 - Examples (the test runs every row; columns Name with a text filter and Note without one):
@@ -3101,14 +3103,14 @@ of the example. "Filter Name text" is the text field of Name's dialog. `maxLengt
 - Layer: real browser (Chromium, Firefox, WebKit).
 - Traces: PRD-A2, PRD-A1.
 
-**FILT-01** A text filter MUST emit `onfilter` once typing pauses for `searchDelay` milliseconds, with the field's
+**FILT-01** A text filter MUST emit `onfilters` once typing pauses for `searchDelay` milliseconds, with the field's
 text, and not while typing goes on.
 - Examples (the test runs every row; `filters` holds no filter for Name):
 
-  | Steps | `onfilter` calls |
+  | Steps | `onfilters` calls |
   |---|---|
   | type "beta"; at 399 ms | none |
-  | type "beta"; at 400 ms | one: `({ id: 'name', state: { kind: 'text', text: 'beta' } })` |
+  | type "beta"; at 400 ms | one: `({ name: { kind: 'text', text: 'beta' } })` |
   | type "be"; at 300 ms type "ta"; at 699 ms | none |
   | type "be"; at 300 ms type "ta"; at 700 ms | one, with "beta" |
   | `searchDelay={1000}`; type "beta"; at 999 ms, then at 1000 ms | none, then one with "beta" |
@@ -3120,10 +3122,10 @@ text, and not while typing goes on.
 - Layer: real browser (Chromium, Firefox, WebKit).
 - Traces: PRD-B6.
 
-**FILT-27** Enter in a text filter's field MUST emit `onfilter` at once, and the pause then emits nothing more.
+**FILT-27** Enter in a text filter's field MUST emit `onfilters` at once, and the pause then emits nothing more.
 - Examples (the test runs every row):
 
-  | Steps | `onfilter` calls |
+  | Steps | `onfilters` calls |
   |---|---|
   | type "beta"; at 100 ms press Enter | one with "beta" at 100 ms, and still one at 600 ms |
   | `filters` holds `name: { kind: 'text', text: 'beta' }`; press Enter in the field | none: the text equals the applied one |
@@ -3134,7 +3136,7 @@ text, and not while typing goes on.
 - Layer: real browser (Chromium, Firefox, WebKit).
 - Traces: PRD-B6.
 
-**FILT-28** With `searchOnEnter`, a text filter MUST emit `onfilter` only on Enter.
+**FILT-28** With `searchOnEnter`, a text filter MUST emit `onfilters` only on Enter.
 - Example: `searchOnEnter`; type "beta"; at 1000 ms no call; press Enter: one call with "beta".
 - Reason: some servers are too slow for a query per pause; DataTables' `search.return` is the same setting (PRD-B6).
 - Layer: real browser (Chromium, Firefox, WebKit).
@@ -3160,7 +3162,7 @@ text, and not while typing goes on.
 - Layer: real browser (Chromium, Firefox, WebKit).
 - Traces: PRD-B6.
 
-**FILT-03** A text filter MUST NOT emit `onfilter` while its text, without leading and trailing white space, holds a
+**FILT-03** A text filter MUST NOT emit `onfilters` while its text, without leading and trailing white space, holds a
 control character (Unicode category Cc) or is longer than `maxLength` characters (code points), neither after the
 pause nor on Enter.
 - Examples (the test runs every row: type, wait 400 ms, press Enter; no call):
@@ -3234,15 +3236,15 @@ FILT-18), each checked exactly while its value is in `selected`, except as FILT-
 - Layer: real browser (Chromium, Firefox, WebKit).
 - Traces: PRD-B7, PRD-B2.
 
-**FILT-04** Each toggle of a categorical option MUST emit `onfilter` once, at once, with the next selection's values in
-the options' order.
+**FILT-04** Each toggle of a categorical option MUST emit `onfilters` once, at once, with the next selection's values in
+the options' order, or with no entry for the column when the next selection is empty (FILT-70).
 - Examples (the test runs every row; one press each):
 
-  | `selected` before | Press | `onfilter` call |
+  | `selected` before | Press | `onfilters` call |
   |---|---|---|
-  | `[]` | "Inactive" | `({ id: 'status', state: { kind: 'categorical', selected: ['inactive'] } })` |
-  | `['inactive']` | "Active" | `({ id: 'status', state: { kind: 'categorical', selected: ['active', 'inactive'] } })` |
-  | `['active', 'inactive']` | "Active" | `({ id: 'status', state: { kind: 'categorical', selected: ['inactive'] } })` |
+  | `[]` | "Inactive" | `({ status: { kind: 'categorical', selected: ['inactive'] } })` |
+  | `['inactive']` | "Active" | `({ status: { kind: 'categorical', selected: ['active', 'inactive'] } })` |
+  | `['active', 'inactive']` | "Active" | `({ status: { kind: 'categorical', selected: ['inactive'] } })` |
 
 - Reason: the server matches on values, labels are for people, and a click has no half-typed state to wait for
   (PRD-B7).
@@ -3256,9 +3258,10 @@ selection of an earlier press it waits for answers that press only, and any othe
 them; closing the dialog ends it too.
 - Examples (the test runs every row; Status's dialog is opened with `filters` holding
   `status: { kind: 'categorical', selected: ['inactive'] }`, which changes only where the row says; a call is shown by
-  its `selected`; selections are compared by their values, in any order):
+  Status's `selected`, `[]` for a call with no entry for Status (FILT-70); "`filters` becomes `[]`" gives Status the
+  selection `[]`, the same selection as no entry for Status; selections are compared by their values, in any order):
 
-  | Steps | `onfilter` calls |
+  | Steps | `onfilters` calls |
   |---|---|
   | press "Active"; press "Inactive" | `['active', 'inactive']`, then `['active']` |
   | press "Active"; press "Active" | `['active', 'inactive']`, then `['inactive']` |
@@ -3326,16 +3329,17 @@ says; otherwise it keeps its text.
 - Layer: real browser (Chromium, Firefox, WebKit).
 - Traces: PRD-B6.
 
-**FILT-59** A text filter MUST emit its text without leading and trailing white space.
+**FILT-59** A text filter MUST emit its text without leading and trailing white space, or no entry for the column when
+nothing is left (FILT-70).
 - Examples (the test runs every row; `filters` holds no filter for Name unless the row says; white space as
   JavaScript's `String.prototype.trim` removes it):
 
-  | Steps | `onfilter` calls |
+  | Steps | `onfilters` calls |
   |---|---|
-  | type " beta "; at 400 ms | one: `({ id: 'name', state: { kind: 'text', text: 'beta' } })` |
+  | type " beta "; at 400 ms | one: `({ name: { kind: 'text', text: 'beta' } })` |
   | paste "beta", U+0009; at 400 ms | one with "beta" (an outer tab is white space, not a refused character) |
   | `filters` holds `name: { kind: 'text', text: 'beta' }`; type " "; at 400 ms | none: the trimmed text equals the applied one |
-  | `filters` holds `name: { kind: 'text', text: 'beta' }`; the field is set to " "; at 400 ms | one with "" |
+  | `filters` holds `name: { kind: 'text', text: 'beta' }`; the field is set to " "; at 400 ms | one: `({})`, no entry for Name (FILT-70) |
   | type " beta "; at 100 ms press Enter | one with "beta" |
   | paste `" beta "`, with its quotes; at 400 ms | one with `'" beta "'` (the spaces of a quoted phrase stay) |
 
@@ -3452,14 +3456,14 @@ while the filter has more than 10 options, the option of FILT-53 included.
 - Traces: PRD-B29, PRD-B7.
 
 **FILT-53** A categorical filter with `emptyOption: true` MUST offer one more option after its given ones, the
-checkbox named by the `emptyOption` message, whose value in `selected` and in `onfilter` is `''`.
+checkbox named by the `emptyOption` message, whose value in `selected` and in `onfilters` is `''`.
 - Examples (the test runs every row; Status with `emptyOption: true`; press its filter button, then the press):
 
-  | `selected` before | Checkboxes, in order (checked) | Press | `onfilter` call |
+  | `selected` before | Checkboxes, in order (checked) | Press | `onfilters` call |
   |---|---|---|---|
-  | `[]` | "Active", "Inactive", "(empty)" (none) | "(empty)" | `({ id: 'status', state: { kind: 'categorical', selected: [''] } })` |
-  | `['']` | "Active", "Inactive", "(empty)" ("(empty)") | "Active" | `({ id: 'status', state: { kind: 'categorical', selected: ['active', ''] } })` |
-  | `['active', '']` | "Active", "Inactive", "(empty)" ("Active", "(empty)") | "(empty)" | `({ id: 'status', state: { kind: 'categorical', selected: ['active'] } })` |
+  | `[]` | "Active", "Inactive", "(empty)" (none) | "(empty)" | `({ status: { kind: 'categorical', selected: [''] } })` |
+  | `['']` | "Active", "Inactive", "(empty)" ("(empty)") | "Active" | `({ status: { kind: 'categorical', selected: ['active', ''] } })` |
+  | `['active', '']` | "Active", "Inactive", "(empty)" ("Active", "(empty)") | "(empty)" | `({ status: { kind: 'categorical', selected: ['active'] } })` |
 
   Without `emptyOption`, Status's dialog holds "Active" and "Inactive" only (FILT-17). FILT-18, FILT-22 and FILT-52
   each hold an example with the option.
@@ -3600,7 +3604,7 @@ while an option is shown.
 
 **FILT-35** Closing a filter dialog MUST emit nothing for text typed and not yet emitted.
 - Examples (the test runs every row; type "be" in "Filter Name text" with `filters` holding no filter for Name,
-  then close at 100 ms; at 1000 ms no `onfilter` call; pressing "Filter Name" again shows an empty field):
+  then close at 100 ms; at 1000 ms no `onfilters` call; pressing "Filter Name" again shows an empty field):
 
   | Closed by |
   |---|
@@ -3615,8 +3619,8 @@ while an option is shown.
 
 ### Badges, clearing, "Reset table" and the application's criteria (milestone 4)
 
-These statements add `onclearfilter({ id })`, `onclearfilters()`, `onreset()` and the snippet `criteria` (PRD-B8,
-section 5.2 of the PRD). A filter applies when its entry in `filters` holds a non-empty text or a non-empty
+These statements add the calls of `onfilters` that clear, `onreset()` and the snippet `criteria` (PRD-B8, section
+5.2 of the PRD). A filter applies when its entry in `filters` holds a non-empty text or a non-empty
 selection. The examples use the columns of section 11 and Code (sortable), with every handler passed. Hidden columns
 come with the column statements (milestone 5), which state the badges and focus for them.
 
@@ -3643,8 +3647,9 @@ come with the column statements (milestone 5), which state the badges and focus 
 - Layer: component.
 - Traces: PRD-B7, PRD-B8.
 
-**FILT-09** A press on a badge MUST emit `onclearfilter` once, with `{ id }` of its column.
-- Example: press "Clear filter Name: contains “Beta”": `onclearfilter({ id: 'name' })`, as "emits once" defines it.
+**FILT-09** A press on a badge MUST emit `onfilters` once, with no entry for its column.
+- Example: Name's text "Beta" and Status's `['active']` apply; press "Clear filter Name: contains “Beta”":
+  `onfilters({ status: { kind: 'categorical', selected: ['active'] } })`, as "emits once" defines it.
 - Reason: one press is one query (PRD-B2, PRD-B8).
 - Layer: component.
 - Traces: PRD-B8, PRD-B2.
@@ -3671,12 +3676,44 @@ come with the column statements (milestone 5), which state the badges and focus 
 - Layer: component.
 - Traces: PRD-B8.
 
-**FILT-25** A press on "Clear column filters" MUST emit `onclearfilters` once.
-- Example: Name's text "Beta" and Status's `['active']` apply; one press: `onclearfilters()`, as "emits once"
-  defines it, so `onclearfilter` is not called.
+**FILT-25** A press on "Clear column filters" MUST emit `onfilters` once, with `{}`.
+- Example: Name's text "Beta" and Status's `['active']` apply; one press: `onfilters({})`, as "emits once" defines
+  it, not one call per filter.
 - Reason: one press is one query, not one per filter (PRD-B2, PRD-B8).
 - Layer: component.
 - Traces: PRD-B8, PRD-B2.
+
+**FILT-70** Each call of `onfilters` MUST receive the whole next `filters` record: a new object with every other
+entry of `filters` as given, and the changed column's next state, or no key at all for that column when its next
+state applies nothing (a text that is empty after trimming, an empty selection, a pressed badge); "Clear column
+filters" gives `{}`. The `filters` object given is not changed.
+- Examples (the test runs every row, with `searchDelay={0}`, so a typed text is emitted at its key; `filters` holds
+  Name's text "beta" and Status's `['active']` unless the row says; a record is compared by its own keys and their
+  entries, in any order, and "no key" means `Object.hasOwn` is false for it; after every row the given `filters` is
+  unchanged and is not the record of the call):
+
+  | Steps | `onfilters` call |
+  |---|---|
+  | `filters` holds Status's `['active']` only; type "g" in "Filter Name text" | `({ status: { kind: 'categorical', selected: ['active'] }, name: { kind: 'text', text: 'g' } })` |
+  | empty "Filter Name text" at once (its text selected and deleted, one input) | `({ status: { kind: 'categorical', selected: ['active'] } })`, no key `name` |
+  | press "Active" in Status's dialog | `({ name: { kind: 'text', text: 'beta' } })`, no key `status` |
+  | press "Inactive" in Status's dialog | `({ name: { kind: 'text', text: 'beta' }, status: { kind: 'categorical', selected: ['active', 'inactive'] } })` |
+  | press "Clear filter Name: contains “beta”" | `({ status: { kind: 'categorical', selected: ['active'] } })`, no key `name` |
+  | press "Clear column filters" | `({})` |
+  | `filters` holds Name's text `''` and Status's `['active']`; press "Inactive" in Status's dialog | `({ name: { kind: 'text', text: '' }, status: { kind: 'categorical', selected: ['active', 'inactive'] } })`: the entry the press did not change passes as given |
+  | Name's column id is `__proto__`, `constructor`, `toString` or `valueOf` (a run each), `filters` holding that id's text "beta" and Status's `['active']`; press "Clear filter Status: Active" | a record whose own key of that id holds `{ kind: 'text', text: 'beta' }`, no key `status` |
+  | as the row above; press "Clear filter Name: contains “beta”" | `({ status: { kind: 'categorical', selected: ['active'] } })`, no own key of that id |
+
+- Reason: every state the table receives as one value comes back whole, as `onsort(next)` and `oncolumnstate(next)`
+  do (the owner's decision of 2026-12-05): an application that holds its filters writes `filters = next`, one
+  handler for every change. A filter that applies nothing has one form, no key, whether it was emptied in its dialog
+  or cleared by its badge, so an application's equality check needs no normalising. As for `onsort`, the record is
+  built on the `filters` the table holds at the press: an application sets `filters` to `next` at once, before any
+  saving that takes time, or a second change made before `filters` answers builds on the record without the first
+  (the presses in one categorical filter's open dialog excepted: each builds on the one before, FILT-61).
+- Layer: component; the rows that type or press in a dialog in a real browser (Chromium, Firefox, WebKit), as the
+  dialog statements are (section 11).
+- Traces: PRD-B2, PRD-B6, PRD-B7, PRD-B8.
 
 **FILT-30** "Reset table" MUST be shown exactly while `onreset` is given and a column is sortable or has a filter
 (FILT-32 says when a categorical filter is none).
@@ -3705,7 +3742,7 @@ come with the column statements (milestone 5), which state the badges and focus 
 
   | Applied | Not called |
   |---|---|
-  | the order `[code asc]` and Name's text "Beta" | `onsort`, `onclearfilters` |
+  | the order `[code asc]` and Name's text "Beta" | `onsort`, `onfilters` |
 
 - Reason: the application restores sort and filters in one query (PRD-B2, PRD-B8).
 - Layer: component.
@@ -3751,7 +3788,7 @@ for the code the examples below list.
   | an option's value or label in `options` is empty (the option of FILT-53 is not in `options`) | `filterInvalid` | "A column filter is not valid." |
   | a categorical filter's `emptyOption` is `'yes'` or `1`, or a text filter's is `true` (`undefined` and `null` are not given) | `filterInvalid` | "A column filter is not valid." |
   | two options share a value, or labels equal after trimming, the option of FILT-53 with its shown label included (Status with an option `none` "(empty)" and `emptyOption: true`) | `filterInvalid` | "A column filter is not valid." |
-  | a column has a filter and `onfilter`, `onclearfilter` or `onclearfilters` is not given | `filterHandlerMissing` | "A filter has no handler." |
+  | a column has a filter and `onfilters` is not given | `filterHandlerMissing` | "A filter has no onfilters handler." |
   | `filters`, one of its entries, or a categorical entry's `selected` is not of its type (`filters` a list or the text "name"; an entry `null`; `selected` the text "active") | `filterStateInvalid` | "An applied filter is not valid." |
   | `filters` names a column that is not configured or has no filter | `filterStateInvalid` | "An applied filter is not valid." |
   | `filters` names a column whose categorical filter's `options` is an empty list (Status with `emptyOption: true` and `selected: ['']`) | `filterStateInvalid` | "An applied filter is not valid." |
@@ -3852,7 +3889,7 @@ for the code the examples below list.
 ### The global search (milestone 4)
 
 These statements add `search`, the applied search text (default `""`), and `onsearch(text)` (PRD-B25). The search
-field follows the same rules as a text filter's field (PRD-B6), with `onsearch(text)` in place of `onfilter`; it is
+field follows the same rules as a text filter's field (PRD-B6), with `onsearch(text)` in place of `onfilters`; it is
 not in a dialog, so its statements are tested in the simulated DOM, with time moved by fake timers, counted from the
 first key, keys taking no time and a control character pasted, as in section 11, except FILT-65, FILT-67 and FILT-68,
 which need an engine. "Search" is the field found by role
@@ -3985,7 +4022,7 @@ its text as typed.
 - Traces: PRD-B25, PRD-B6.
 
 **FILT-46** A press on "Clear column filters" MUST leave the search field's text as it is.
-- Example: `search` "beta" and Name's text "Gamma" apply; press "Clear column filters": `onclearfilters()` is called
+- Example: `search` "beta" and Name's text "Gamma" apply; press "Clear column filters": `onfilters({})` is called
   once, as "emits once" defines it, so `onsearch` is not; "Search" still reads "beta".
 - Reason: "Clear column filters" leaves the search (PRD-B8); "Reset table", an `onreset` that emits nothing else
   (FILT-26), is the application's reset of the search too.
@@ -4012,7 +4049,7 @@ form the table sits in (the Enter that ends a composition is the input method's,
   |---|---|---|
   | "Search" | 0 | one `onsearch` call `('beta')` |
   | "Search", with `searchOnEnter` | 0 | one `onsearch` call `('beta')` |
-  | "Filter Name text", in Name's open dialog | 0 | one `onfilter` call with "beta" |
+  | "Filter Name text", in Name's open dialog | 0 | one `onfilters` call with "beta" |
   | "Find Kind options", in Kind's open dialog (FILT-52) | 0 | none |
   | the checkbox "Active", in Status's open dialog | 0 | none |
   | the checkbox "Name", in the open column chooser (section 12) | 0 | none |
@@ -4038,7 +4075,7 @@ apply the field's text.
   | "Search", `searchOnEnter` | none | none |
   | "Search", `searchOnEnter` | press Enter | one: `('ベータ')` |
   | "Search" | at 100 ms the check; then at 400 ms | none at 100 ms; one `('ベータ')` at 400 ms: the pause still applies the text |
-  | "Filter Name text", `searchOnEnter` | none, then press Enter | none, then one `onfilter` call with "ベータ" |
+  | "Filter Name text", `searchOnEnter` | none, then press Enter | none, then one `onfilters` call with "ベータ" |
 
 - Reason: that Enter confirms the characters, not the search; a search on it would query a word the user may still
   be writing, and under `searchOnEnter` the next Enter, the user's own, applies it (PRD-B6). DataTables applies on
@@ -4907,12 +4944,28 @@ property false. In the examples the rows are r1 `{ id: 'r1', name: 'Beta' }` and
 `{ id: 'r2', name: 'alpha' }`, in that order, with `name: ({ row }) => 'Select row ' + row.name` and both callbacks passed.
 
 **SEL-01** With `selection`, the table MUST show a first column of boxes whose header box is named "Select all rows on
-this page" and whose header cell shows no visible text.
-- Example: the first header cell holds one checkbox named "Select all rows on this page", and that cell's visible text
-  is empty; each body row's first cell holds one checkbox. Without `selection`: no checkbox in the table.
-- Reason: the box column is the first thing reached in each row, and the name says what the header box does (PRD-B13).
+this page" and whose header cell is a `th` with `scope="col"` that shows no visible text.
+- Example: the first header cell is a `th` with `scope="col"` that holds one checkbox named "Select all rows on this
+  page", and that cell's visible text is empty; each body row's first cell holds one checkbox. Without `selection`: no
+  checkbox in the table.
+- Reason: the box column is the first thing reached in each row, and the name says what the header box does (PRD-B13);
+  its header is a column header as every other (A11Y-02).
 - Layer: component.
-- Traces: PRD-B13, PRD-A1.
+- Traces: PRD-B13, PRD-A1, PRD-A2.
+
+**SEL-13** With `selection`, the body cell that holds the empty message (STATE-03) or the stopped message (STATE-20)
+MUST span the box column too.
+- Examples (the test runs every row; three given columns):
+
+  | Props | Body |
+  |---|---|
+  | `rows []` | one cell, with `colspan="4"`, holding "No data." |
+  | `status 'stopped'`, rows r1 and r2 | one cell, with `colspan="4"`, holding "Loading stopped"; no checkbox in the body |
+
+- Reason: a message squeezed beside an empty box column reads as a row's value, as STATE-03 and STATE-20 say for the
+  data columns (PRD-B15).
+- Layer: component.
+- Traces: PRD-B13, PRD-B15.
 
 **SEL-06** Each row's box MUST be named by `selection.name({ row })`.
 - Example: the boxes "Select row Beta" and "Select row alpha", in row order.
@@ -5260,15 +5313,16 @@ the region scrolls sideways.
 
 These statements add the snippet `detail` (called with `{ row }`), `detailName({ row })` (the accessible name of that row's
 disclosure button), `expanded` (a list of the row ids whose details are open; default empty) and the callback
-`onexpand({ rowId, expanded })` (PRD-B27). The application owns which rows are open; the table shows what `expanded`
-says. The pattern is a disclosure button in a leading column of its own, as the practice check of 2026-11-19 found in
+`onexpand(next)`, called with the whole next `expanded` list (PRD-B27). The application owns which rows are open; the
+table shows what `expanded` says. A row id is in `expanded` when an entry is the same row id (Conventions). The pattern is a disclosure button in a leading column of its own, as the practice check of 2026-11-19 found in
 the accessible examples (Adrian Roselli's expandable rows, FETCHED); DataTables' row-details example uses an unnamed
 cell (FETCHED; `docs/departures.md`). In the examples the rows are r1 `{ id: 'r1', name: 'Beta' }` and r2
 `{ id: 'r2', name: 'alpha' }`, `detailName: ({ row }) => 'Details for ' + row.name`, a `detail` snippet holding the paragraph
 "More about <name>" and a link "Open <name>", and `onexpand` passed. The columns are those of section 12.
 
-**CHILD-01** With `detail`, the table MUST show a leading column whose header cell holds the word `detailsColumn`
-("Details") hidden visually, and whose body cells each hold one button named by `detailName({ row })`.
+**CHILD-01** With `detail`, the table MUST show a leading column whose header cell is a `th` with `scope="col"` that
+holds the word `detailsColumn` ("Details") hidden visually, and whose body cells each hold one button named by
+`detailName({ row })`.
 - Examples (the test runs every row):
 
   | Props | Leading columns, in order |
@@ -5278,29 +5332,43 @@ cell (FETCHED; `docs/departures.md`). In the examples the rows are r1 `{ id: 'r1
   | `detailName` and `onexpand` given, no `detail` | none: three column headers, none named "Details", and no button whose name starts with "Details for" |
   | `detail` given, and a fourth given column labelled "Details" | the details column first; no alert; two column headers named "Details" |
 
-  The header cell of the details column has the accessible text "Details" and no visible text. A given column labelled
-  "Details" is no fault: its header is a different cell.
+  The header cell of the details column is a `th` with `scope="col"` whose accessible text is "Details" and whose
+  visible text, its text outside the element with `sdt-sr-only`, is empty. A given column labelled "Details" is no
+  fault: its header is a different cell.
 - Reason: a disclosure button the user can reach in every row, named by its row (PRD-B27); a column header names what
-  the column holds.
+  the column holds, and it is a column header as every other (A11Y-02).
 - Layer: component.
-- Traces: PRD-B27, PRD-A1.
+- Traces: PRD-B27, PRD-A1, PRD-A2.
 
 **CHILD-02** A row's button MUST have `aria-expanded="true"` exactly while its row id is in `expanded`.
 - Examples (the test runs every row): `expanded` `['r1']`: "Details for Beta" has "true", "Details for alpha"
-  "false"; `expanded` `[]`: both "false"; `expanded` `['r9']` (not on the page): both "false", and no fault.
+  "false"; `expanded` `[]`: both "false"; `expanded` `['r9']` (not on the page): both "false", and no fault;
+  `getRowId` giving the number 7 for r1 and 'r2' for r2, and `expanded` `['7']`: "Details for Beta" has "true",
+  "Details for alpha" "false".
 - Reason: assistive technology says whether the details are open (APG disclosure, FETCHED; PRD-B27).
 - Layer: component.
 - Traces: PRD-B27.
 
-**CHILD-03** A press on a row's button MUST emit `onexpand` once with the row's id and the next state.
-- Examples (the test runs every row; one press, as "emits once" defines it):
+**CHILD-03** A press on a row's button MUST emit `onexpand` once with the whole next `expanded` list: a new list
+holding the entries of `expanded` in their order, with the row's id, as `getRowId` gave it, added at the end when its
+row is closed, or with every entry that is the same row id left out when it is open. The `expanded` list given is
+not changed.
+- Examples (the test runs every row; one press, as "emits once" defines it; after every row the given `expanded` is
+  unchanged and is not the list of the call):
 
   | `expanded` | Press | `onexpand` receives |
   |---|---|---|
-  | `[]` | "Details for Beta" | `{ rowId: 'r1', expanded: true }` |
-  | `['r1']` | "Details for Beta" | `{ rowId: 'r1', expanded: false }` |
+  | `[]` | "Details for Beta" | `['r1']` |
+  | `['r1']` | "Details for Beta" | `[]` |
+  | `['r9', 'r2']` (r9 not on the page) | "Details for Beta" | `['r9', 'r2', 'r1']` |
+  | `['r9', 'r1', 'r2']` | "Details for Beta" | `['r9', 'r2']` |
+  | `[]`, with `getRowId` giving the number 7 for r1 and 'r2' for r2 | "Details for Beta" | `[7]` |
+  | `['7', 7]`, with `getRowId` giving the number 7 for r1 and 'r2' for r2 | "Details for Beta" | `[]` |
 
-- Reason: one press is one change; the application keeps the open set (PRD-B27, PRD-B2).
+- Reason: every state the table receives as one value comes back whole, as `onsort(next)` and `onfilters(next)` do
+  (the owner's decision of 2026-12-05): an application writes `expanded = next`. Ids of rows on other pages stay, since
+  rows come and go between pages; the row's id is handed back as given (RND-05's numeric ids). One press is one change
+  (PRD-B27, PRD-B2).
 - Layer: component.
 - Traces: PRD-B27, PRD-B2.
 
@@ -5332,6 +5400,21 @@ cell (FETCHED; `docs/departures.md`). In the examples the rows are r1 `{ id: 'r1
 - Reason: the details belong under their row, across the whole width (PRD-B27).
 - Layer: component.
 - Traces: PRD-B27.
+
+**CHILD-17** With `detail`, the body cell that holds the empty message (STATE-03) or the stopped message (STATE-20)
+MUST span the details column too.
+- Examples (the test runs every row; `detail` and three given columns):
+
+  | Props | Body |
+  |---|---|
+  | `rows []` | one cell, with `colspan="4"`, holding "No data." |
+  | `status 'stopped'`, rows r1 and r2, `expanded` `['r1']` | one cell, with `colspan="4"`, holding "Loading stopped"; no button named "Details for Beta" and no detail row |
+  | `selection` given too, `rows []` | one cell, with `colspan="5"`, holding "No data." |
+
+- Reason: a message squeezed beside an empty details column reads as a row's value, as SEL-13 says for the box column
+  (PRD-B15).
+- Layer: component.
+- Traces: PRD-B27, PRD-B15.
 
 **CHILD-14** An open row's button MUST name its detail row in `aria-controls`, and a closed row's button MUST have no
 `aria-controls`.
@@ -5423,6 +5506,46 @@ controls of its open detail row, before the next row.
 - Layer: real browser (Chromium, Firefox, WebKit).
 - Traces: PRD-B27, PRD-A3.
 
+**CHILD-18** A row's details button MUST show its icon a quarter turn clockwise from its closed position, pointing down
+where it pointed right, exactly while the button has `aria-expanded="true"`, and the turn MUST take effect at once.
+- Examples (the test runs every row; the icon is the button's `svg` element, read once as soon as the button's
+  `aria-expanded` has its new value; "a quarter turn" is a computed `transform` whose matrix has a and d within 1e-6 of
+  0, b within 1e-6 of 1 and c within 1e-6 of -1, and "no turn" is `none`):
+
+  | Steps | "Details for Beta" | "Details for alpha" |
+  |---|---|---|
+  | the page loaded, `expanded` `[]` | no turn | no turn |
+  | press "Details for Beta" | a quarter turn | no turn |
+  | press "Details for Beta" again | no turn | no turn |
+
+- Reason: the open state must show to the eye, not only to assistive technology (PRD-B27): DataTables' control turns
+  its triangle from pointing right to pointing down while the row's child row is shown (FETCHED 2026-12-07, DataTables
+  3.1.5's `dt-control`). At once, since an animated turn would need a reduced-motion variant and adds nothing
+  (INFERRED). The icon is not mirrored under `dir="rtl"`, as DataTables' is not: a stated limit.
+- Layer: real browser (Chromium, Firefox, WebKit).
+- Traces: PRD-B27.
+
+**CHILD-19** An open detail row MUST be divided as a body row is: the divider of THEME-59 below its row's cells and
+below its own cell, and, where the detail row is the body's last row, the rule below the last row on its cell instead.
+- Examples (the test runs every row; "the divider" is a 1 px solid block-end border of
+  `color-mix(in srgb, CanvasText 15%, Canvas)` and "the rule" one of `color-mix(in srgb, CanvasText 30%, Canvas)`, each
+  colour computed on a reference element of the same page, as THEME-59 computes them):
+
+  | `expanded` | Cells | Block-end border |
+  |---|---|---|
+  | `['r1']` | r1's cells | the divider |
+  | `['r1']` | r1's detail row's cell | the divider |
+  | `['r1']` | r2's cells | the rule |
+  | `['r2']` | r2's cells | the divider |
+  | `['r2']` | r2's detail row's cell | the rule |
+
+- Reason: PRD-T17's light dividers between rows. DataTables draws its divider above every body row but the first, a
+  child row included, so a line lies between a row and its child row and another above the next row, if any; with no
+  footer it draws its header's rule below the body's last row, a child row included (FETCHED 2026-12-07, DataTables
+  3.1.5's `row-border`, `display` and `dt-empty-footer`). THEME-59's rule below the last row is that rule.
+- Layer: real browser (Chromium, Firefox, WebKit).
+- Traces: PRD-B27, PRD-T17.
+
 **CHILD-09** For invalid child-row input the table MUST render the alert of RND-05 and write the console line of RND-17
 for the code below.
 - Examples (as RND-05; the test runs every row and every alternative in it: one element with `role="alert"` holding
@@ -5430,14 +5553,18 @@ for the code below.
 
   | Invalid input | Code | Console text (development) |
   |---|---|---|
-  | `detail` is given and `detailName` or `onexpand` is not, or `detailName` is not a function | `detailInvalid` | "The row details are not valid." |
+  | `detail` is given and is not a function | `detailInvalid` | "The row details are not valid." |
+  | `detail` is given, and `detailName` or `onexpand` is not given or is not a function | `detailInvalid` | "The row details are not valid." |
   | `expanded` is given and is not a list | `detailInvalid` | "The row details are not valid." |
-  | `detailName` returns an empty text, a value that is not a text, or throws, for r1 | `detailInvalid` | "The row details are not valid." |
+  | `expanded` holds an entry that is neither a string nor a finite number (a row object, `null`, `NaN`) | `detailInvalid` | "The row details are not valid." |
+  | `detail` is given, and `detailName` returns an empty text, a value that is not a text, or throws, for r1 | `detailInvalid` | "The row details are not valid." |
 
   With several faults at once, the console line names the faults of RND-05, SORT-15, FILT-32, COL-25 and SEL-10 first,
   in that order. An id in `expanded` that is on no row of the page is no fault (rows come and go between pages). The
-  alert and the console line hold no value taken from the rows or a thrown error (as RND-09).
-- Reason: a disclosure button with no name, or one that does nothing, misleads (PRD-B16, PRD-B3).
+  alert and the console line hold no value taken from the rows or a thrown error (as RND-09): with a `detailName` that
+  throws an error saying "token-9", "token-9" is in neither.
+- Reason: a disclosure button with no name, or one that does nothing, misleads (PRD-B16, PRD-B3); an entry that can be
+  no row id, such as the row object in place of its id, would open nothing and say nothing.
 - Layer: component.
 - Traces: PRD-B16, PRD-B27.
 
@@ -5695,8 +5822,8 @@ the given columns in data rows. A hook, class or alignment given as
 `{ id: 'r2', name: 'alpha', code: 'A-1' }` and the columns Name and Code.
 
 Out of milestone order, this group is built before the column, selection and child-row groups (COL, milestone 5; SEL
-and CHILD, milestone 6). What it states about them is split into THEME-53 to THEME-55, which the last of those groups
-to be built tests.
+and CHILD, milestone 6). What it states about them is split into THEME-53 to THEME-55 and THEME-65, which the last
+of those groups to be built tests.
 
 FILT-30 covers this group's faults ("exactly while"): "Reset table" stays while the alert shows `classInvalid`
 (THEME-31, THEME-56) or `alignInvalid` (THEME-31), since the columns have passed RND-05's checks there and the rule
@@ -5883,6 +6010,16 @@ line of RND-17 for the code below.
 - Layer: component.
 - Traces: PRD-T8.
 
+**THEME-65** `cellClass`'s classes MUST NOT appear on the details cells or on a detail row's cell.
+- Example: `cellClass: () => 'low'`, `detail` given and `expanded` `['r1']`: every data cell of Name and Code holds
+  `low`; no details cell and no cell of r1's detail row (CHILD) holds it, and `cellClass` is never called with the
+  details column.
+- Reason: `cellClass` is called for the cells of the given columns (PRD-T8); the details column and the detail row are
+  the table's own, as THEME-54 says for the box column. Split from THEME-28, whose other rows this group's build runs
+  before child rows are built.
+- Layer: component.
+- Traces: PRD-T8.
+
 **THEME-55** With several faults at once, the console line MUST name the faults of RND-05, SORT-15, FILT-32, COL-25,
 SEL-10 and CHILD-09 first, in that order, then `classInvalid` (THEME-31, THEME-56), `alignInvalid` (THEME-31) and
 `variantInvalid` (THEME-61).
@@ -6034,18 +6171,17 @@ THEME-10's named set.
 - Traces: PRD-T5.
 
 **THEME-20** With `striped`, the stripe MUST be counted over data rows only, also where a data row has a child row
-open, and a sticky cell of a striped row MUST show the stripe.
-- Examples (the test runs every row; the light view):
+open.
+- Example (on the selection page, which defines no token, so the surface is `Canvas` and the stripe its fallback; the
+  test first asserts that the two differ):
 
   | Body rows, in order | Cells with the stripe surface |
   |---|---|
-  | r1, r1's child row, r2, r3 | the cells of r1 and r3; the child row's cells keep the surface |
-  | r1 to r4, Name sticky | the cells of r1 and r3, their Name cell included |
+  | r1, r1's child row, r2, r3 | the cells of r1 and r3; the child row's cell keeps the surface |
 
-  Not yet tested: the child rows (CHILD) and sticky cells (STK) arrive in later milestones; THEME-62 states and tests
-  the stripe without them. Stripe and hover are painted on each body cell (PRD-T6).
-- Reason: DataTables' `stripe`; a child row is not a data row, so it must not shift the pattern (PRD-T6). Which
-  surface wins on a striped cell is THEME-41's.
+  The stripe on a sticky cell is stated with the sticky columns (#104).
+- Reason: a child row is not a data row, so it must not shift the pattern (PRD-T6); DataTables' `stripe` counts it
+  (DEP-71). Which surface wins on a striped cell is THEME-41's.
 - Layer: real browser (Chromium, Firefox, WebKit).
 - Traces: PRD-T6.
 
@@ -6497,6 +6633,7 @@ default, `true`.
 | FILT-24 | PRD-B8, PRD-A3 |
 | FILT-10 | PRD-B8 |
 | FILT-25 | PRD-B8, PRD-B2 |
+| FILT-70 | PRD-B2, PRD-B6, PRD-B7, PRD-B8 |
 | FILT-30 | PRD-B8, PRD-B3 |
 | FILT-26 | PRD-B8, PRD-B2 |
 | FILT-54 | PRD-B8, PRD-B25 |
@@ -6569,7 +6706,7 @@ default, `true`.
 | COL-35 | PRD-B12, PRD-B2 |
 | COL-36 | PRD-I1, PRD-B12 |
 | THEME-16 | PRD-T11 |
-| SEL-01 | PRD-B13, PRD-A1 |
+| SEL-01 | PRD-B13, PRD-A1, PRD-A2 |
 | SEL-06 | PRD-B13, PRD-A1 |
 | SEL-02 | PRD-B13 |
 | SEL-03 | PRD-B13, PRD-B2 |
@@ -6579,6 +6716,7 @@ default, `true`.
 | SEL-05 | PRD-B13, PRD-B2 |
 | SEL-09 | PRD-B11, PRD-B13 |
 | SEL-12 | PRD-B13, PRD-B12 |
+| SEL-13 | PRD-B13, PRD-B15 |
 | SEL-10 | PRD-B16, PRD-B13 |
 | SEL-11 | PRD-I1 |
 | STK-01 | PRD-B14 |
@@ -6592,11 +6730,12 @@ default, `true`.
 | STK-08 | PRD-B14, PRD-A1 |
 | STK-11 | PRD-B16, PRD-B14 |
 | STK-13 | PRD-B14 |
-| CHILD-01 | PRD-B27, PRD-A1 |
+| CHILD-01 | PRD-B27, PRD-A1, PRD-A2 |
 | CHILD-02 | PRD-B27 |
 | CHILD-03 | PRD-B27, PRD-B2 |
 | CHILD-04 | PRD-B27, PRD-B2 |
 | CHILD-05 | PRD-B27 |
+| CHILD-17 | PRD-B27, PRD-B15 |
 | CHILD-14 | PRD-B27 |
 | CHILD-15 | PRD-B27, PRD-A4 |
 | CHILD-11 | PRD-B18, PRD-B27 |
@@ -6606,6 +6745,8 @@ default, `true`.
 | CHILD-08 | PRD-B27, PRD-B11 |
 | CHILD-12 | PRD-B27, PRD-B12 |
 | CHILD-16 | PRD-B27, PRD-A3 |
+| CHILD-18 | PRD-B27 |
+| CHILD-19 | PRD-B27, PRD-T17 |
 | CHILD-09 | PRD-B16, PRD-B27 |
 | CHILD-10 | PRD-I1, PRD-B27 |
 | A11Y-36 | PRD-A9 |
@@ -6630,6 +6771,7 @@ default, `true`.
 | THEME-31 | PRD-B16, PRD-T7, PRD-T14 |
 | THEME-53 | PRD-T8 |
 | THEME-54 | PRD-T8 |
+| THEME-65 | PRD-T8 |
 | THEME-55 | PRD-B16 |
 | THEME-56 | PRD-B16, PRD-T8 |
 | THEME-57 | PRD-E1 |
@@ -6682,28 +6824,28 @@ state in their own statements.
 | PRD id | Statements | Coverage |
 |---|---|---|
 | PRD-B1 | RND-01, STATE-05, SORT-14, RND-15, RND-16, CHILD-06, THEME-29 | in part: the filter group states in its own statement that given filters still leave the rows unfiltered; an empty or duplicate row or column id is refused by RND-05 (PRD-B16) |
-| PRD-B2 | STATE-05, SORT-01, SORT-03, SORT-12, PAGE-01, PAGE-12, PAGE-13, PAGE-14, PAGE-21, PAGE-22, STATE-18, STATE-19, STATE-29, FILT-37, FILT-35, FILT-09, FILT-25, FILT-26, FILT-44, FILT-18, FILT-17, FILT-61, FILT-62, COL-01, COL-05, COL-06, COL-04, COL-09, COL-08, COL-14, COL-22, COL-35, COL-37, SEL-03, SEL-07, SEL-05, CHILD-03, CHILD-04 | in part: the filter, column and selection groups add their one-callback and props-only statements and the rest of the internal-state list |
+| PRD-B2 | STATE-05, SORT-01, SORT-03, SORT-12, PAGE-01, PAGE-12, PAGE-13, PAGE-14, PAGE-21, PAGE-22, STATE-18, STATE-19, STATE-29, FILT-37, FILT-35, FILT-09, FILT-25, FILT-70, FILT-26, FILT-44, FILT-18, FILT-17, FILT-61, FILT-62, COL-01, COL-05, COL-06, COL-04, COL-09, COL-08, COL-14, COL-22, COL-35, COL-37, SEL-03, SEL-07, SEL-05, CHILD-03, CHILD-04 | in part: the filter, column and selection groups add their one-callback and props-only statements and the rest of the internal-state list |
 | PRD-B3 | RND-02, RND-08, RND-05, RND-07, RND-11, RND-12, SORT-10, SORT-15, STATE-17, STATE-23, FILT-29, FILT-30 | in full |
 | PRD-B4 | SORT-10, SORT-01, SORT-02, SORT-03, SORT-04, SORT-12, SORT-15, SORT-26, SORT-27 | in full |
 | PRD-B5 | SORT-09, SORT-13, SORT-29, SORT-05, SORT-06, SORT-07, SORT-08, A11Y-35, SORT-28 | in full |
-| PRD-B6 | FILT-01, FILT-27, FILT-28, FILT-13, FILT-14, FILT-03, FILT-15, FILT-16, FILT-05, FILT-29, FILT-37, FILT-02, FILT-34, FILT-69, FILT-11, FILT-12, FILT-06, FILT-19, FILT-07, FILT-20, FILT-21, FILT-63, FILT-35, FILT-36, FILT-32, FILT-41, FILT-42, FILT-43, FILT-44, FILT-48, FILT-49, FILT-57, FILT-58, FILT-59, FILT-60 | in full |
-| PRD-B7 | FILT-17, FILT-04, FILT-29, FILT-02, FILT-11, FILT-12, FILT-06, FILT-19, FILT-07, FILT-20, FILT-21, FILT-63, FILT-36, FILT-22, FILT-32, FILT-52, FILT-53, FILT-47, FILT-18, FILT-61, FILT-62 | in full for the columns so far |
+| PRD-B6 | FILT-01, FILT-27, FILT-28, FILT-13, FILT-14, FILT-03, FILT-15, FILT-16, FILT-05, FILT-29, FILT-37, FILT-02, FILT-34, FILT-69, FILT-11, FILT-12, FILT-06, FILT-19, FILT-07, FILT-20, FILT-21, FILT-63, FILT-35, FILT-36, FILT-32, FILT-41, FILT-42, FILT-43, FILT-44, FILT-48, FILT-49, FILT-57, FILT-58, FILT-59, FILT-60, FILT-70 | in full |
+| PRD-B7 | FILT-17, FILT-04, FILT-29, FILT-02, FILT-11, FILT-12, FILT-06, FILT-19, FILT-07, FILT-20, FILT-21, FILT-63, FILT-36, FILT-22, FILT-32, FILT-52, FILT-53, FILT-47, FILT-18, FILT-61, FILT-62, FILT-70 | in full for the columns so far |
 | PRD-B10 | COL-01, COL-24, COL-02, COL-05, COL-06, COL-03, COL-04, SORT-07, SORT-26, FILT-23, FILT-51, COL-25, COL-29, COL-26, COL-27, COL-28, COL-40, SORT-27 | in full |
 | PRD-B11 | COL-09, COL-08, COL-10, COL-11, COL-12, COL-30, COL-38, COL-25, COL-13, COL-14, COL-15, COL-16, COL-17, COL-18, COL-19, COL-39, COL-20, SEL-09, STK-07, CHILD-08 | in full |
 | PRD-B12 | COL-21, COL-22, COL-31, COL-32, COL-33, COL-34, COL-35, COL-36, COL-25, COL-37, SEL-12, CHILD-12 | in full |
 | PRD-A6 | COL-33, A11Y-39, THEME-22 | in full |
 | PRD-I3 | COL-22, I18N-02, I18N-03, THEME-30, STK-06 | in part: sticky columns at the inline start are the sticky group's |
-| PRD-B13 | SEL-01, SEL-06, SEL-02, SEL-03, SEL-07, SEL-08, SEL-04, SEL-05, SEL-09, SEL-10, SEL-12 | in full |
+| PRD-B13 | SEL-01, SEL-06, SEL-02, SEL-03, SEL-07, SEL-08, SEL-04, SEL-05, SEL-09, SEL-10, SEL-12, SEL-13 | in full |
 | PRD-B14 | STK-01, STK-04, STK-09, STK-10, STK-03, STK-05, STK-06, STK-07, STK-08, STK-11, STK-13 | in part: the later sticky branch states the rest (section 14's set-up) |
 | PRD-D3 | STK-10 | in part: the warning for design D's layout duty; the accessibility statement itself comes with the documentation group |
 | PRD-A11 | STK-04, A11Y-40, A11Y-41, A11Y-42, A11Y-49, THEME-42 | in full, by the clipping check of PRD section 4.3, which tests overlap between controls only |
-| PRD-B27 | CHILD-01, CHILD-02, CHILD-03, CHILD-04, CHILD-05, CHILD-14, CHILD-15, CHILD-11, CHILD-06, CHILD-07, CHILD-13, CHILD-08, CHILD-12, CHILD-16, CHILD-09, CHILD-10 | in full |
+| PRD-B27 | CHILD-01, CHILD-02, CHILD-03, CHILD-04, CHILD-05, CHILD-17, CHILD-14, CHILD-15, CHILD-11, CHILD-06, CHILD-07, CHILD-13, CHILD-08, CHILD-12, CHILD-16, CHILD-18, CHILD-19, CHILD-09, CHILD-10 | in full |
 | PRD-B25 | FILT-40, FILT-41, FILT-42, FILT-48, FILT-43, FILT-44, FILT-49, FILT-57, FILT-58, FILT-45, FILT-46, FILT-32, FILT-55, FILT-54 | in full |
 | PRD-B29 | FILT-52, FILT-18, FILT-64, FILT-12, FILT-47 | in full |
-| PRD-B8 | RND-12, FILT-08, FILT-22, FILT-09, FILT-24, FILT-10, FILT-25, FILT-30, FILT-26, FILT-54, FILT-31, FILT-46, FILT-23, FILT-50, FILT-51, COL-38 | in full |
+| PRD-B8 | RND-12, FILT-08, FILT-22, FILT-09, FILT-24, FILT-10, FILT-25, FILT-70, FILT-30, FILT-26, FILT-54, FILT-31, FILT-46, FILT-23, FILT-50, FILT-51, COL-38 | in full |
 | PRD-B9 | PAGE-41, and PAGE-01 to PAGE-27 except PAGE-19 and PAGE-20 | in full |
 | PRD-B26 | PAGE-37, PAGE-38, PAGE-39, PAGE-40, PAGE-16, PAGE-19, I18N-01 | in full |
-| PRD-B15 | STATE-01, STATE-02, STATE-03, STATE-04, STATE-06, STATE-07, STATE-08, A11Y-15, RND-13, A11Y-05, STATE-20, STATE-21, A11Y-21, STATE-28 | in full |
+| PRD-B15 | STATE-01, STATE-02, STATE-03, SEL-13, CHILD-17, STATE-04, STATE-06, STATE-07, STATE-08, A11Y-15, RND-13, A11Y-05, STATE-20, STATE-21, A11Y-21, STATE-28 | in full |
 | PRD-B16 | RND-05, RND-09, RND-10, RND-13, RND-14, RND-17, STATE-08, EXP-02, EXP-04, SORT-15, SORT-16, STATE-22, STATE-24, FILT-32, FILT-39, COL-25, SEL-10, CHILD-09, THEME-31, THEME-55, THEME-56, THEME-38, THEME-61, STK-11 | in full for the props so far; later groups state the faults of their own props in their own statements |
 | PRD-B17 | EXP-02, EXP-01, EXP-03 | in full |
 | PRD-B31 | EXP-04, EXP-06, EXP-05 | in full |
@@ -6713,7 +6855,7 @@ state in their own statements.
 | PRD-B23 | STATE-11, STATE-15, STATE-16, STATE-17, STATE-18, STATE-19, STATE-26, A11Y-25, A11Y-27, A11Y-28, A11Y-31 | in full |
 | PRD-B24 | STATE-18, STATE-19, STATE-20, STATE-21, STATE-22, STATE-23, STATE-24, STATE-25, STATE-26, STATE-28, A11Y-21, A11Y-23, A11Y-25, A11Y-26, A11Y-29, A11Y-30, A11Y-32 | in full |
 | PRD-A1 | A11Y-06, A11Y-07, A11Y-16, A11Y-18, THEME-03, THEME-06, SORT-09, SORT-13, SORT-29, SORT-18, SORT-19, SORT-20, SORT-21, SORT-22, PAGE-09, PAGE-11, PAGE-04, PAGE-24, PAGE-28, PAGE-29, PAGE-30, PAGE-34, PAGE-35, A11Y-25, THEME-15, FILT-13, FILT-15, FILT-02, FILT-34, FILT-69, FILT-11, FILT-12, FILT-07, FILT-20, FILT-21, FILT-63, FILT-08, FILT-48, COL-26, COL-27, COL-40, COL-08, COL-10, COL-13, COL-21, COL-32, SEL-01, SEL-06, CHILD-01, A11Y-43, A11Y-44, A11Y-39, A11Y-40, A11Y-41, A11Y-42, A11Y-45, A11Y-49, I18N-02, THEME-43, THEME-44, STK-08, FILT-56, FILT-64 | in part: "with none" (no tokens) is THEME-03, THEME-06, SORT-21, SORT-22, PAGE-34 and PAGE-35; "with the example tokens" is THEME-17 and THEME-33, the browser check a later theming branch's; target size is A11Y-39; the remaining criteria of PRD section 4.3 arrive with the controls they concern |
-| PRD-A2 | A11Y-01, A11Y-13, A11Y-09, A11Y-12, A11Y-08, A11Y-02, A11Y-04, A11Y-03, SORT-06, SORT-08, A11Y-35, STK-09, SORT-28, FILT-56 | in full |
+| PRD-A2 | A11Y-01, A11Y-13, A11Y-09, A11Y-12, A11Y-08, A11Y-02, SEL-01, CHILD-01, A11Y-04, A11Y-03, SORT-06, SORT-08, A11Y-35, STK-09, SORT-28, FILT-56 | in full |
 | PRD-A3 | A11Y-12, A11Y-08, A11Y-10, FOOT-03, RND-14, SORT-11, PAGE-10, PAGE-05, PAGE-21, PAGE-06, PAGE-23, A11Y-17, A11Y-19, PAGE-33, STATE-25, A11Y-23, A11Y-24, A11Y-27, A11Y-28, A11Y-29, A11Y-30, A11Y-31, FILT-24, FILT-31, EXP-04, FILT-45, FILT-50, COL-29, COL-11, PAGE-40, CHILD-07, CHILD-13, CHILD-16, A11Y-37, A11Y-38, A11Y-48, I18N-03 | in part: focus and no-scroll after the intents of later groups, and the place of the sort buttons and "Reset table" in the Tab order, arrive as the later groups' own statements |
 | PRD-A4 | A11Y-05, A11Y-14, A11Y-15, A11Y-22, A11Y-20, A11Y-26, COL-12, COL-18, PAGE-39, CHILD-15, FILT-64 | in full |
 | PRD-A8 | A11Y-11, THEME-45, COL-39, SORT-29 | in part: the Windows contrast-theme run holds A11Y-11's rows that the site's pages serve today (focus on the sort, pager, filter, local-data, slow-load and wide-table pages, the one-column and the rank-2 sort marks, the progress indicator, "Still loading", "Cancel" and "Try again"); the row boxes, the separators, the skip link and the full page come with their controls (#494); WebKit's limit is stated in PRD-D3 |
@@ -6738,10 +6880,10 @@ state in their own statements.
 | PRD-T15 | THEME-04, THEME-08, FOOT-04 | in part: the built-package half runs once the package is built (PRD-K2); the hook props' own classes are stated with PRD-T7, PRD-T8 and PRD-T14 |
 | PRD-T11 | THEME-10, THEME-11, THEME-50, THEME-51, THEME-52, SORT-25, PAGE-36, THEME-16 | in part: the Tailwind 4 host is CON-12 and CON-13 of `spec/package.md`, and the Bootstrap 5.3 host in a SvelteKit app CON-40 and CON-41, which measure the table only; the sort marks, the dialogs (the chooser, the grips and the separators: THEME-16) and the progress indicator add their own statements as THEME-10 for them; the owner's checkpoint at the end of the walking-skeleton milestone is the plan's |
 | PRD-T16 | THEME-12 | in full |
-| PRD-T6 | THEME-62, THEME-63, THEME-64, THEME-61, THEME-20, THEME-41, THEME-36, THEME-38 | in part: the stripe with child rows and on sticky cells (THEME-20) comes with those features |
+| PRD-T6 | THEME-62, THEME-63, THEME-64, THEME-61, THEME-20, THEME-41, THEME-36, THEME-38 | in part: the stripe on sticky cells comes with the sticky columns (#104) |
 | PRD-E1 | THEME-57 | in part: the stylesheet's static check; the JavaScript floor is eslint-plugin-compat's (docs/decisions/001-quality-tooling.md), and the browser runs are CI's jobs, neither stated here |
 | PRD-T7 | THEME-23, THEME-31 | in full |
-| PRD-T8 | THEME-24, THEME-28, THEME-29, THEME-53, THEME-54, THEME-56 | in full |
+| PRD-T8 | THEME-24, THEME-28, THEME-29, THEME-53, THEME-54, THEME-65, THEME-56 | in full |
 | PRD-T14 | THEME-27, THEME-26, THEME-30, THEME-31 | in full |
 | PRD-K3 | THEME-09, THEME-48, THEME-49, THEME-50, RND-18 | in part: the public classes on their elements (THEME-09, THEME-49; THEME-48 and THEME-50 pin internal classes) and the one-object argument of the functions and snippets in the props; the documented ARIA state selectors and what counts as breaking are not stated yet |
 | PRD-G2 | THEME-07 | in full with GATE-03 to GATE-08 of `spec/gate.md`: THEME-07 is rule (b) for `style:`, the gate spec states the other forms and rules (a), (c) to (e) |

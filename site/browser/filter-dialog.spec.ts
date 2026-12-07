@@ -5,17 +5,16 @@ import { expect, test, type Locator, type Page } from "@playwright/test";
 import { paste } from "./reads.ts";
 
 type DialogWindow = Window & {
-  __calls: { onfilter: unknown[] };
+  __calls: { onfilters: unknown[] };
   __table: { set(props: object): void };
 };
 
 const START = new Date("2026-01-01T00:00:00Z");
 
-// The `onfilter` argument of a column's text field, as the page recorded it
-const text = (id: string, value: string) => ({
-  id,
-  state: { kind: "text", text: value },
-});
+// The `onfilters` record of a column's text field with no other filter applied, as the page recorded it: an emptied
+// text has no entry (FILT-70)
+const text = (id: string, value: string) =>
+  value === "" ? {} : { [id]: { kind: "text", text: value } };
 
 // Replaces the filters the application has applied, as a changed `filters` prop does
 async function setFilters(page: Page, filters: object) {
@@ -40,7 +39,7 @@ async function echoed(page: Page, applied: string) {
 // Opens the dialog of "Filter <label>" on the page, `address` setting `searchDelay` and the like, with the clock paused
 // at the start: page time moves only by `at`, so "400 ms" is exact. `filters` is what the application has applied.
 // Returns the dialog, `at(ms)` that moves the clock to `ms` after the dialog opened (keys take no time), and
-// `calls()` that reads every `onfilter` argument so far
+// `calls()` that reads every `onfilters` record so far
 async function openDialog(
   page: Page,
   label: string,
@@ -68,7 +67,7 @@ async function openDialog(
     elapsed = ms;
   };
   const calls = () =>
-    page.evaluate(() => (window as unknown as DialogWindow).__calls.onfilter);
+    page.evaluate(() => (window as unknown as DialogWindow).__calls.onfilters);
   expect(await calls(), "could not check: a call before any input").toEqual([]);
   return { dialog, at, calls };
 }
@@ -689,11 +688,9 @@ async function pressed(
   return first;
 }
 
-// The `onfilter` argument of Status's selection
-const statusCall = (selected: string[]) => ({
-  id: "status",
-  state: { kind: "categorical", selected },
-});
+// The `onfilters` record of Status's selection with no other filter applied: an empty selection has no entry (FILT-70)
+const statusCall = (selected: string[]) =>
+  selected.length === 0 ? {} : { status: { kind: "categorical", selected } };
 
 // @spec("FILT-04")
 test.describe("FILT-04, each toggle of a categorical option emits the next selection at once", () => {
@@ -716,6 +713,86 @@ test.describe("FILT-04, each toggle of a categorical option emits the next selec
           `could not check: ${name} is not in the expected state`,
         ).toBeChecked({ checked: row.before.includes(value) });
       expect(await pressed(opened, row.press)).toEqual([statusCall(row.after)]);
+    });
+});
+
+// @spec("FILT-70")
+test.describe("FILT-70, a dialog's change emits the whole next filters record", () => {
+  const beta = { kind: "text", text: "beta" };
+  const active = { kind: "categorical", selected: ["active"] };
+  // The badges' names: the page does not answer, so they show the given filters, unchanged by the call
+  const badges = (page: Page) =>
+    page
+      .getByRole("button", { name: /^Clear filter / })
+      .evaluateAll((all) =>
+        all.map((badge) => badge.getAttribute("aria-label")),
+      );
+  const rows: {
+    name: string;
+    filters: object;
+    label: "Name" | "Status";
+    act: (dialog: Locator) => Promise<void>;
+    record: object;
+  }[] = [
+    {
+      name: "Status's ['active'] only; type g in Filter Name text",
+      filters: { status: active },
+      label: "Name",
+      act: (dialog) =>
+        dialog.getByLabel("Filter Name text").pressSequentially("g"),
+      record: { status: active, name: { kind: "text", text: "g" } },
+    },
+    {
+      name: "empty Filter Name text at once (one input)",
+      filters: { name: beta, status: active },
+      label: "Name",
+      act: (dialog) => dialog.getByLabel("Filter Name text").fill(""),
+      record: { status: active },
+    },
+    {
+      name: "press Active in Status's dialog",
+      filters: { name: beta, status: active },
+      label: "Status",
+      act: (dialog) =>
+        dialog.getByRole("checkbox", { name: "Active", exact: true }).click(),
+      record: { name: beta },
+    },
+    {
+      name: "press Inactive in Status's dialog",
+      filters: { name: beta, status: active },
+      label: "Status",
+      act: (dialog) =>
+        dialog.getByRole("checkbox", { name: "Inactive", exact: true }).click(),
+      record: {
+        name: beta,
+        status: { kind: "categorical", selected: ["active", "inactive"] },
+      },
+    },
+    {
+      name: "Name's text '' and Status's ['active']; press Inactive in Status's dialog",
+      filters: { name: { kind: "text", text: "" }, status: active },
+      label: "Status",
+      act: (dialog) =>
+        dialog.getByRole("checkbox", { name: "Inactive", exact: true }).click(),
+      record: {
+        name: { kind: "text", text: "" },
+        status: { kind: "categorical", selected: ["active", "inactive"] },
+      },
+    },
+  ];
+  for (const row of rows)
+    test(row.name, async ({ page }) => {
+      const { dialog, calls } = await openDialog(
+        page,
+        row.label,
+        "/filter-dialog.html?delay=0",
+        row.filters,
+      );
+      const before = await badges(page);
+      await row.act(dialog);
+      await expect.poll(calls).toHaveLength(1);
+      expect(await calls()).toEqual([row.record]);
+      expect(await badges(page)).toEqual(before);
     });
 });
 
@@ -964,15 +1041,15 @@ test.describe("FILT-52, a categorical filter's dialog shows a find field exactly
     });
 });
 
-// Every callback argument the page recorded so far, `onfilter`, `onsort` and `onclearfilter` together
+// Every callback argument the page recorded so far, `onfilters` and `onsort` together
 const callbacks = (page: Page) =>
   page.evaluate(() => {
     const calls = (
       window as unknown as {
-        __calls: Record<"onfilter" | "onsort" | "onclearfilter", unknown[]>;
+        __calls: Record<"onfilters" | "onsort", unknown[]>;
       }
     ).__calls;
-    return [...calls.onfilter, ...calls.onsort, ...calls.onclearfilter];
+    return [...calls.onfilters, ...calls.onsort];
   });
 
 // @spec("FILT-18")
