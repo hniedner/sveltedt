@@ -20,41 +20,17 @@ export interface Release {
 
 // Each sentence is true of the views it links: where a test page only records a press, the sentence says so.
 export const release: Release = {
-  version: "0.5.0",
+  version: "0.6.0",
   features: [
     {
-      name: "Filters come back whole",
+      name: "Large pages: every row, added in parts",
       sentence:
-        "DataTable takes one onfilters in place of onfilter, onclearfilter and onclearfilters: a typed text, a toggled option, a badge press and \"Clear column filters\" each call it once with the whole next filters record, the other columns' entries as given and no key for a column whose filter applies nothing, so a page that holds its filters writes filters = next; the local page's filters run on it.",
+        "Every row given is drawn, with no virtualisation; more than 250 rows with new ids, at a mount or on a new page, are added in parts, the first 250 at once and 250 more after each frame, so the table page's 1,000 rows show their first part sooner and are all in the document after three frames, while rows already drawn stay.",
       views: [
         {
-          label: "The local page's filters",
-          href: "/local.html",
-          shows: "Item 22",
-        },
-      ],
-    },
-    {
-      name: "Rows can be selected",
-      sentence:
-        "With selection, onselectrow and onselectpage the table shows a first column of boxes, one per row and a header box \"Select all rows on this page\"; a box shows only what the application's isSelected says, so a press calls the callback and the box changes once the application's selection does, as the selection page's does at once.",
-      views: [
-        {
-          label: "Boxes on the selection page",
-          href: "/select.html",
-          shows: "Go Beta",
-        },
-      ],
-    },
-    {
-      name: "Rows open their details",
-      sentence:
-        "With the detail snippet, detailName, expanded and onexpand each row gets a details button after the box column; a press calls onexpand with the whole next expanded list, and once the application sets expanded to it a detail row under the row shows the snippet, here a paragraph and a link, and the button's icon turns to point down.",
-      views: [
-        {
-          label: "Details on the selection page",
-          href: "/select.html",
-          shows: "Go Beta",
+          label: "1,000 rows on the table page",
+          href: "/table.html?rows=1000",
+          shows: "Item 1000",
         },
       ],
     },
