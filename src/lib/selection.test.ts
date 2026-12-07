@@ -192,6 +192,8 @@ describe("SEL-03", () => {
       await fireEvent.click(box("Select row Beta"));
       expect(onselectrow.mock.calls).toEqual([[event]]);
       expect(onselectpage).not.toHaveBeenCalled();
+      // The callback changes nothing, so the box keeps the state it showed (SEL-05)
+      expect(box("Select row Beta").checked).toBe(!event.selected);
     },
   );
 
@@ -214,17 +216,19 @@ describe("SEL-03", () => {
 
 // @spec("SEL-07")
 describe("SEL-07", () => {
-  it.each<[string, string[], boolean]>([
-    ["none", [], true],
-    ["r1", ["r1"], true],
-    ["r1, r2", ["r1", "r2"], false],
+  // The callbacks change nothing, so the box keeps the state it showed (SEL-05's real-browser rows prove the same)
+  it.each<[string, string[], boolean, string]>([
+    ["none", [], true, "not checked"],
+    ["r1", ["r1"], true, "mixed"],
+    ["r1, r2", ["r1", "r2"], false, "checked"],
   ])(
     "shown rows selected %s: a press emits onselectpage once",
-    async (_, selected, next) => {
+    async (_, selected, next, state) => {
       const { onselectrow, onselectpage } = mount(selected);
       await fireEvent.click(headerBox());
       expect(onselectpage.mock.calls).toEqual([[next]]);
       expect(onselectrow).not.toHaveBeenCalled();
+      expect(stateOf(headerBox())).toBe(state);
     },
   );
 
@@ -234,8 +238,7 @@ describe("SEL-07", () => {
     await fireEvent.click(headerBox());
     expect(onselectpage).not.toHaveBeenCalled();
     expect(onselectrow).not.toHaveBeenCalled();
-    // The press is a dead one: the box does not take the state the browser would give it (the box's state after a
-    // press is SEL-05's, in a real browser, #98)
+    // The press is a dead one: the box does not take the state the browser would give it (SEL-05)
     expect(stateOf(headerBox())).toBe("not checked");
   });
 });

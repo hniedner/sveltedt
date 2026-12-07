@@ -34,5 +34,29 @@ export const release: Release = {
         },
       ],
     },
+    {
+      name: "Rows can be selected",
+      sentence:
+        "With selection, onselectrow and onselectpage the table shows a first column of boxes, one per row and a header box \"Select all rows on this page\"; a box shows only what the application's isSelected says, so a press calls the callback and the box changes once the application's selection does, as the selection page's does at once.",
+      views: [
+        {
+          label: "Boxes on the selection page",
+          href: "/select.html",
+          shows: "Beta",
+        },
+      ],
+    },
+    {
+      name: "Rows open their details",
+      sentence:
+        "With the detail snippet, detailName, expanded and onexpand each row gets a details button after the box column; a press calls onexpand with the whole next expanded list, and once the application sets expanded to it a detail row under the row shows the snippet, here a paragraph and a link.",
+      views: [
+        {
+          label: "Details on the selection page",
+          href: "/select.html",
+          shows: "Beta",
+        },
+      ],
+    },
   ],
 };

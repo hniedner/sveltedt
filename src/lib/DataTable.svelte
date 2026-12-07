@@ -111,14 +111,19 @@ The data table. Its props are {@link DataTableProps}.
   }
   // Stryker restore OptionalChaining,ArrayDeclaration
   // A press on a row's box asks for the opposite of what the box shows, the `isSelected` of its render, so a box the
-  // browser toggled itself does not decide it (SEL-03), with `range` while Shift was held (SEL-04). The callback's
-  // fallback cannot be reached: a box shows only with a valid selection, which has both callbacks (SEL-10)
-  function selectRow(row: Row, selected: boolean, event: MouseEvent): void {
+  // browser toggled itself does not decide it (SEL-03), with `range` while Shift was held (SEL-04). Then the box is set
+  // back to what `shown` says now: the browser toggled it before this listener, and Svelte writes `checked` only when
+  // `shown` changes, so a press the application refuses or answers later would leave the toggle (SEL-05). The click is
+  // not cancelled, as a cancelled one is restored after Svelte's update and would undo an answer given at once. The
+  // callback's fallback cannot be reached: a box shows only with a valid selection, which has both callbacks (SEL-10)
+  function selectRow(row: Row, shown: () => boolean, event: MouseEvent): void {
     const rowId = getRowId({ row });
+    const selected = !shown();
     // Stryker disable next-line OptionalChaining: unreachable, see above
     onselectrow?.(
       shiftOf(event) ? { rowId, selected, range: true } : { rowId, selected },
     );
+    (event.currentTarget as HTMLInputElement).checked = shown();
   }
   // A press on a row's details button emits the whole next `expanded` list and changes nothing itself (CHILD-03,
   // CHILD-04). The fallback cannot be reached: a details button shows only with valid child rows, which have
@@ -208,13 +213,16 @@ The data table. Its props are {@link DataTableProps}.
   const allSelected = $derived(
     pageRows.length > 0 && selectedOnPage.length === pageRows.length,
   );
-  // The header box asks to clear the page only while every row on it is selected. With no rows it asks nothing
-  // (SEL-07) and cancels the press, so the browser puts back the state it toggled. The fallback is unreachable, as
-  // selectRow's
+  const mixed = $derived(selectedOnPage.length > 0 && !allSelected);
+  // The header box asks to clear the page only while every row on it is selected, and with no rows asks nothing
+  // (SEL-07). Then it is set back to what the selection says now, as a row's box is (SEL-05). The fallback is
+  // unreachable, as selectRow's
   function selectPage(event: MouseEvent): void {
     // Stryker disable next-line OptionalChaining: unreachable, see above
     if (pageRows.length > 0) onselectpage?.(!allSelected);
-    else event.preventDefault();
+    const box = event.currentTarget as HTMLInputElement;
+    box.checked = allSelected;
+    box.indeterminate = mixed;
   }
   // The given columns in the display order (COL-09), and those shown (COL-01). Ordered only while the input is valid,
   // since an invalid `columns` or `order` cannot be ordered; with a fault the toolbar, where Reset table stays
@@ -609,7 +617,7 @@ The data table. Its props are {@link DataTableProps}.
                   aria-label={words.selectPage}
                   aria-disabled={pageRows.length === 0 ? "true" : undefined}
                   checked={allSelected}
-                  indeterminate={selectedOnPage.length > 0 && !allSelected}
+                  indeterminate={mixed}
                   onclick={selectPage}
                 />
               </th>{/if}
@@ -664,7 +672,7 @@ The data table. Its props are {@link DataTableProps}.
                       checked={shown}
                       onkeydown={holdBoxShift}
                       onblur={() => (keyShift = null)}
-                      onclick={(event) => selectRow(row, !shown, event)}
+                      onclick={(event) => selectRow(row, () => shown, event)}
                     />
                   </td>{/if}
                 {#if detail}<td class="sdt-cell">
