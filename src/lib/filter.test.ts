@@ -340,6 +340,17 @@ const faults: [string, Props, keyof typeof TEXTS, string?][] = [
     "columns[1]",
   ],
   [
+    "a column with no filter before one whose filter is not valid",
+    {
+      columns: [
+        column("status", "Status"),
+        column("name", "Name", { kind: "range" }),
+      ],
+    },
+    "filterInvalid",
+    "columns[1]",
+  ],
+  [
     "an option value that is no text",
     { columns: [withStatus({ options: [{ value: 5, label: "A" }] })] },
     "filterInvalid",

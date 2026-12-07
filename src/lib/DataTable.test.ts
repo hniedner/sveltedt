@@ -772,6 +772,37 @@ const rnd05Rows: [string, Partial<DataTableProps<Item>>, FaultCode, string][] =
       "rows[1] and rows[2]",
     ],
     [
+      "two columns share an id, apart (a, b, a)",
+      {
+        columns: [column("a", "One"), column("b", "Two"), column("a", "Three")],
+      },
+      "columnIdDuplicate",
+      "columns[0] and columns[2]",
+    ],
+    [
+      "a readable row id, then one that throws",
+      {
+        rows: twoRows,
+        getRowId: ({ row }) => (row.id === "r2" ? unreadable() : "ok"),
+      },
+      "rowIdUnreadable",
+      "rows[1]",
+    ],
+    [
+      "two row ids that throw, then two rows sharing an id",
+      {
+        rows: [
+          ...twoRows,
+          { id: "r3", name: "Gamma" },
+          { id: "r4", name: "Delta" },
+        ],
+        getRowId: ({ row }) =>
+          row.id === "r1" || row.id === "r2" ? unreadable() : "same",
+      },
+      "rowIdDuplicate",
+      "rows[2] and rows[3]",
+    ],
+    [
       "a row id that throws, then an empty row id",
       {
         rows: twoRows,

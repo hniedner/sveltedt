@@ -336,9 +336,10 @@ the line, in the browser only.
   | the table rendered on the server | none |
 
   Each mounted table logs once for each change of its line, so a remount logs again, and in development a fault that
-  moves to other columns or rows logs again: a developer who fixed one duplicate learns of the next. The line is for the developer,
-  not a word the table shows: English only, no entry of `messages`. In production the texts are absent and the code
-  remains, as in Svelte's own warnings and AG Grid's errors. The line holds no value from the input (RND-09).
+  moves to other columns or rows logs again: a developer who fixed one duplicate learns of the next. The line is for
+  the developer, not a word the table shows: English only, no entry of `messages`. In production the texts are absent
+  and the code remains, as in Svelte's own warnings and AG Grid's errors. The line holds no value from the input
+  (RND-09).
 - Reason: the user needs no developer text and a translator no list of them, but the developer needs the cause, and
   the code is what they search for; texts that only development shows keep every production bundle free of them.
 - Layer: component; the server row is a component test in a Node environment.
@@ -3818,8 +3819,9 @@ for the code the examples below list.
 
   With several faults at once, the console line names a fault of RND-05's table first, then SORT-15's, then the first
   row above that applies. `i` is the place of RND-05: the first column whose filter is invalid, or for
-  `filterHandlerMissing` the first column with a filter. An applied text that the field would refuse (FILT-03) is no fault: the rows are already
-  narrowed by it, its badge shows it, and the field marks it as FILT-15 says when the dialog opens.
+  `filterHandlerMissing` the first column with a filter. An applied text that the field would refuse (FILT-03) is no
+  fault: the rows are already narrowed by it, its badge shows it, and the field marks it as FILT-15 says when the
+  dialog opens.
 
   `filter` given as `null` means the column has no filter, as when it is left out (the rule of `sortable` in SORT-15),
   and is no fault. A categorical filter whose `options` is an empty list is no filter either, with or without

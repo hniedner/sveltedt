@@ -547,6 +547,18 @@ const sortFaults: [
     },
     "columns[1]",
   ],
+  // The place is the index in `columns`: Note, not sortable, comes first
+  [
+    "sortableInvalid",
+    {
+      columns: [
+        note,
+        code,
+        sortable("name", "Name", ["up"] as unknown as Directions),
+      ],
+    },
+    "columns[2]",
+  ],
   // The likely cause from plain JavaScript; the text shows the form expected
   [
     "sortableInvalid",
