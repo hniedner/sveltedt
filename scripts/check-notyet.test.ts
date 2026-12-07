@@ -1,38 +1,20 @@
-// DOC-02 of spec/package.md: the table equals the spec's, the real repo passes, and each canary row gives its finding.
+// DOC-02 of spec/package.md: the real repo passes, and each canary row gives its finding.
 // The planted texts use fake ids only (PRD-X1.., TST-01, TST-02): a real statement id here would count as tested.
 import assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";
-import {
-  mkdirSync,
-  mkdtempSync,
-  readFileSync,
-  rmSync,
-  writeFileSync,
-} from "node:fs";
+import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { test } from "node:test";
 import { GIT_ENV } from "./check-repo.fixture.ts";
 import { HERE } from "./gate-step.ts";
-import { IN_RELEASE, notYet, repoInput } from "./check-notyet.ts";
+import { notYet, repoInput } from "./check-notyet.ts";
 import type { NotYetInput } from "./check-notyet.ts";
 
 const ROOT = join(HERE, "..");
 
-test("DOC-02: the table holds the rows of the spec's table of musts in 0.1.0, in order", () => {
-  const spec = readFileSync(join(ROOT, "spec/package.md"), "utf8");
-  const doc02 = spec.slice(
-    spec.indexOf("**DOC-02**"),
-    spec.indexOf("## Trace"),
-  );
-  const rows = [...doc02.matchAll(/^ {2}\| (PRD-[A-Z]+\d+) \| (.+) \|$/gm)].map(
-    ([, id, what]) => [id, what],
-  );
-  assert.deepEqual(IN_RELEASE, rows);
-});
-
 // @spec("DOC-02")
-test("DOC-02: the real repo has every untested must on the not-yet page or in the table", () => {
+test("DOC-02: the real repo has every untested must on the not-yet page", () => {
   assert.deepEqual(notYet(repoInput(ROOT)), []);
 });
 
@@ -45,9 +27,8 @@ const page = (...ids: string[]): string =>
 
 const BASE: NotYetInput = {
   prd:
-    ["PRD-X1", "PRD-X2", "PRD-X3", "PRD-X4"]
-      .map((id) => prd(id, "must"))
-      .join("") + prd("PRD-X5", "should"),
+    ["PRD-X1", "PRD-X2", "PRD-X4"].map((id) => prd(id, "must")).join("") +
+    prd("PRD-X5", "should"),
   specs: {
     "spec/t.md":
       statement("TST-01", "PRD-X1") + statement("TST-02", "PRD-X2, PRD-X5"),
@@ -55,10 +36,9 @@ const BASE: NotYetInput = {
   tests: { "a.test.ts": "// TST-01\n" },
   stylesheet: "a { color: red; }\n",
   page: page("PRD-X2", "PRD-X4"),
-  table: ["PRD-X3"],
 };
 const untested = (id: string): string =>
-  `${id}: a must with no test, in neither docs/not-yet.md nor the table`;
+  `${id}: a must with no test, not on docs/not-yet.md`;
 
 const ROWS: { row: string; change: Partial<NotYetInput>; expect: string[] }[] =
   [
@@ -74,7 +54,7 @@ const ROWS: { row: string; change: Partial<NotYetInput>; expect: string[] }[] =
       expect: [untested("PRD-X4")],
     },
     {
-      row: "an empty page, the table row only",
+      row: "an empty page",
       change: { page: "" },
       expect: [untested("PRD-X2"), untested("PRD-X4")],
     },
@@ -145,14 +125,6 @@ const ROWS: { row: string; change: Partial<NotYetInput>; expect: string[] }[] =
         'docs/PRD.md: "#### PRD-X7 (draft)" is not a requirement heading',
       ],
     },
-    {
-      row: "the table also holds PRD-X5 and PRD-X9",
-      change: { table: ["PRD-X3", "PRD-X5", "PRD-X9"] },
-      expect: [
-        "PRD-X5: in the table but not a PRD must",
-        "PRD-X9: in the table but no PRD requirement",
-      ],
-    },
   ];
 
 for (const { row, change, expect } of ROWS) {
@@ -183,13 +155,13 @@ test("DOC-02: the repo input reads the not-yet page, not README.md, and tracked 
     execFileSync("git", ["init", "-q"], { cwd: root, env: GIT_ENV });
     execFileSync("git", ["add", "."], { cwd: root, env: GIT_ENV });
     writeFileSync(join(root, "src/c.test.ts"), "// TST-01\n");
-    const read = { ...repoInput(root), table: [] };
-    assert.deepEqual(notYet(read), [untested("PRD-X1"), untested("PRD-X2")]);
-    writeFileSync(join(root, "src/d.spec.mjs"), "// TST-01\n");
-    execFileSync("git", ["add", "src/d.spec.mjs"], { cwd: root, env: GIT_ENV });
-    assert.deepEqual(notYet({ ...repoInput(root), table: [] }), [
+    assert.deepEqual(notYet(repoInput(root)), [
+      untested("PRD-X1"),
       untested("PRD-X2"),
     ]);
+    writeFileSync(join(root, "src/d.spec.mjs"), "// TST-01\n");
+    execFileSync("git", ["add", "src/d.spec.mjs"], { cwd: root, env: GIT_ENV });
+    assert.deepEqual(notYet(repoInput(root)), [untested("PRD-X2")]);
     rmSync(join(root, "docs/not-yet.md"));
     assert.throws(() => repoInput(root), { code: "ENOENT" });
   } finally {
