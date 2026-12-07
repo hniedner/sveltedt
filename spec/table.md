@@ -224,23 +224,28 @@ cannot be shown.") instead of the table.
   | `regionLabel` is empty | `regionLabelEmpty` | "Table region label must not be empty." |
   | `columns` is empty | `noColumns` | "Table has no columns." |
   | `columns` is not an array (left out) | `noColumns` | "Table has no columns." |
-  | a column is not an object (`null`, the text "name") | `columnIdEmpty` | "A column id is empty." |
-  | a column id is empty | `columnIdEmpty` | "A column id is empty." |
-  | a column id is not a string (the number 7) | `columnIdEmpty` | "A column id is empty." |
-  | two columns share an id | `columnIdDuplicate` | "Two columns share an id." |
-  | a column label is empty | `columnLabelEmpty` | "A column label is empty." |
-  | a column label is not a string (left out) | `columnLabelEmpty` | "A column label is empty." |
-  | two column labels are equal after trimming ("Name" and "Name ") | `columnLabelDuplicate` | "Two columns share a label." |
-  | a column has neither `value` nor `cell` | `columnContentMissing` | "A column has no value and no cell." |
-  | a column's `value` is given and is not a function (the text "name"), and it has no `cell` snippet | `columnContentMissing` | "A column has no value and no cell." |
-  | a column's `cell` is given and is not a snippet (the text "name"), and it has no `value` function | `columnContentMissing` | "A column has no value and no cell." |
+  | a column is not an object (`null`, the text "name") | `columnIdEmpty` | "A column id is empty: columns[i]." |
+  | a column id is empty | `columnIdEmpty` | "A column id is empty: columns[i]." |
+  | a column id is not a string (the number 7) | `columnIdEmpty` | "A column id is empty: columns[i]." |
+  | two columns share an id | `columnIdDuplicate` | "Two columns share an id: columns[i] and columns[j]." |
+  | a column label is empty | `columnLabelEmpty` | "A column label is empty: columns[i]." |
+  | a column label is not a string (left out) | `columnLabelEmpty` | "A column label is empty: columns[i]." |
+  | two column labels are equal after trimming ("Name" and "Name ") | `columnLabelDuplicate` | "Two columns share a label: columns[i] and columns[j]." |
+  | a column has neither `value` nor `cell` | `columnContentMissing` | "A column has no value and no cell: columns[i]." |
+  | a column's `value` is given and is not a function (the text "name"), and it has no `cell` snippet | `columnContentMissing` | "A column has no value and no cell: columns[i]." |
+  | a column's `cell` is given and is not a snippet (the text "name"), and it has no `value` function | `columnContentMissing` | "A column has no value and no cell: columns[i]." |
   | `status` is a value outside its type (the text "done", `null`) | `statusUnknown` | "Table status is not known." |
   | `rows` is not an array (left out), with `status 'ready'` | `rowsNotList` | "Table has no list of rows." |
-  | a row id is empty | `rowIdEmpty` | "A row id is empty." |
-  | two rows share an id | `rowIdDuplicate` | "Two rows share an id." |
-  | two rows share an id in its text form (the number 1 and the string "1") | `rowIdDuplicate` | "Two rows share an id." |
-  | `getRowId` throws | `rowIdUnreadable` | "A row id could not be read." |
-  | `getRowId` returns a value that is neither a string nor a finite number (`NaN`, `Infinity`, `null`) | `rowIdUnreadable` | "A row id could not be read." |
+  | a row id is empty | `rowIdEmpty` | "A row id is empty: rows[i]." |
+  | two rows share an id | `rowIdDuplicate` | "Two rows share an id: rows[i] and rows[j]." |
+  | two rows share an id in its text form (the number 1 and the string "1") | `rowIdDuplicate` | "Two rows share an id: rows[i] and rows[j]." |
+  | `getRowId` throws | `rowIdUnreadable` | "A row id could not be read: rows[i]." |
+  | `getRowId` returns a value that is neither a string nor a finite number (`NaN`, `Infinity`, `null`) | `rowIdUnreadable` | "A row id could not be read: rows[i]." |
+
+  A console text ending in a place names the fault's position: `i` is the index in `columns` or `rows` of the first
+  column or row the fault lies in; for two that share an id or a label, `j` is the first index whose id or label an
+  earlier column or row has, and `i` that earlier one's (ids `a`, `b`, `b`, `a`: `columns[1] and columns[2]`). An
+  index counts from 0, as the array does. A row's place is its index, never its id.
 
   A finite number is a valid row id: rows with ids 0 and 1 (numbers, as server JSON gives them) show the table and
   no alert. `rows` that is not an array is no fault while `status` is `loading`, `failed` or `stopped` (STATE-08,
@@ -269,12 +274,17 @@ a thrown error.
 - Examples (the test runs every row, and in each it first finds the alert and the console line RND-17 gives that
   input):
 
-  | Invalid input | Text that must not appear in the alert or the console line |
-  |---|---|
-  | two rows with id `r2`, the second named "Hidden-77" | "r2", "Hidden-77" |
-  | a `getRowId` that throws an error saying "token-9" | "token-9" |
-  | two columns with id `col-x9` | "col-x9" |
-  | a column with id `col-y7` and an empty label | "col-y7" |
+  | Invalid input | Text that must not appear in the alert or the console line | The line's place (development) |
+  |---|---|---|
+  | two rows with id `r2`, the second named "Hidden-77" | "r2", "Hidden-77" | `rows[0] and rows[1]` |
+  | a `getRowId` that throws an error saying "token-9" | "token-9" | `rows[0]` |
+  | two columns with id `col-x9` | "col-x9" | `columns[0] and columns[1]` |
+  | a column with id `col-y7` and an empty label | "col-y7" | `columns[0]` |
+
+  A place (the index of a column or a row, RND-05) and the name of a prop are no value from the input, and the line
+  may hold them. A column id stays out of the line although the errors of LOCAL-05 and LOCAL-28 name one: those are
+  thrown to the application's code, which decides where the text goes, while the table writes this line itself, and
+  the index finds the column as surely.
 
 - Reason: alerts and console lines are often logged, screenshotted or sent to an error tracker, and row values may be
   confidential (PRD-S4).
@@ -306,26 +316,30 @@ a thrown error.
 - Traces: PRD-B16, PRD-B15.
 
 **RND-17** For invalid input the table MUST write one `console.error` line naming the fault, once for each change of
-the fault, in the browser only.
+the line, in the browser only.
 - Examples (the test runs every row with a spy on `console.error`; "development" is a build in which `esm-env`'s
   `DEV` is true, "production" one in which it is false; the codes and texts are those of RND-05's and SORT-15's
   tables):
 
   | Case | `console.error` calls |
   |---|---|
-  | each row of RND-05's and SORT-15's tables, in development | one: `SvelteDT: <code>: <console text>` |
+  | each row of RND-05's and SORT-15's tables, in development | one: `SvelteDT: <code>: <console text>`, with the row's place |
   | the same rows, in production | one: `SvelteDT: <code>` |
   | valid input | none |
   | the same fault, props rerendered | still one |
+  | the same fault in another place (two columns share an id, then two other columns do), in development | two, one per place |
+  | the same, in production | still one |
   | a fault, then another fault | two, one per code |
   | a fault, then valid input, then the same fault | two |
   | two mounted tables with a fault each | one each |
   | several faults at once | one, naming the first row that applies (RND-05's table, then SORT-15's) |
   | the table rendered on the server | none |
 
-  Each mounted table logs once for each change of its fault, so a remount logs again. The line is for the developer,
-  not a word the table shows: English only, no entry of `messages`. In production the texts are absent and the code
-  remains, as in Svelte's own warnings and AG Grid's errors. The line holds no value from the input (RND-09).
+  Each mounted table logs once for each change of its line, so a remount logs again, and in development a fault that
+  moves to other columns or rows logs again: a developer who fixed one duplicate learns of the next. The line is for
+  the developer, not a word the table shows: English only, no entry of `messages`. In production the texts are absent
+  and the code remains, as in Svelte's own warnings and AG Grid's errors. The line holds no value from the input
+  (RND-09).
 - Reason: the user needs no developer text and a translator no list of them, but the developer needs the cause, and
   the code is what they search for; texts that only development shows keep every production bundle free of them.
 - Layer: component; the server row is a component test in a Node environment.
@@ -2219,9 +2233,9 @@ the code the examples below list.
 
   | Invalid input | Code | Console text (development) |
   |---|---|---|
-  | a column's `sortable` lists no direction, or a direction other than `asc` and `desc` (`[]`, `['up']`, `['asc', 'up']`) | `sortableInvalid` | "A column's sort directions are invalid." |
-  | a column's `sortable` names a direction twice (`['asc', 'asc']`) | `sortableInvalid` | "A column's sort directions are invalid." |
-  | a column is sortable and `onsort` is not given | `sortHandlerMissing` | "A sortable column has no sort handler." |
+  | a column's `sortable` is not a list, lists no direction, or a direction other than `asc` and `desc` (`true`, `[]`, `['up']`, `['asc', 'up']`) | `sortableInvalid` | "A column's sortable must be a list of directions such as ['asc', 'desc']: columns[i]." |
+  | a column's `sortable` names a direction twice (`['asc', 'asc']`) | `sortableInvalid` | "A column's sortable must be a list of directions such as ['asc', 'desc']: columns[i]." |
+  | a column is sortable and `onsort` is not given | `sortHandlerMissing` | "A sortable column has no onsort handler: columns[i]." |
   | `sort` is given, is neither `undefined` nor `null`, and is not an array (the text "name", `{ id: 'name', direction: 'asc' }`) | `sortInvalid` | "The sort is not valid." |
   | an entry of `sort` is `null`, an array or not an object (`[null]`, `[['name']]`, `["name"]`, a function holding an `id` and a `direction`) | `sortInvalid` | "The sort is not valid." |
   | an entry's `id` is left out or is not a string (`[{ direction: 'asc' }]`, `[{ id: 5, direction: 'asc' }]`, `[{ id: null, direction: 'asc' }]`) | `sortInvalid` | "The sort is not valid." |
@@ -2234,6 +2248,10 @@ the code the examples below list.
   With several faults at once, a fault of RND-05's table wins over one of the table above, and within the table above
   the first row that applies is the one the console line names (for example an empty caption and an unknown sort
   column: `captionEmpty`).
+
+  `i` is the place of RND-05: the first column whose `sortable` is invalid, or for `sortHandlerMissing` the first
+  sortable column. `sortable: true`, which plain JavaScript can pass, gets the first row's text, which shows the form
+  expected.
 
   `sort` left out, given as `undefined` or `null`, or given as an empty list means no order and is no fault; a press
   then emits as from `[]`.
@@ -2681,8 +2699,8 @@ cannot be shown.") instead of its controls.
   | `label` is empty or blank | `labelEmpty` | "Pager label must not be empty." |
   | `sizes` is not a list (a string, a number), or holds 0, 2.5, the same size twice or a hole (`[10, , 25]`) | `sizesInvalid` | "The page sizes are not valid." |
   | `sizes` is not empty and does not hold `limit` | `limitNotInSizes` | "The page size is not one of the offered sizes." |
-  | `onpage` is not given | `pageHandlerMissing` | "The pager has no page handler." |
-  | `sizes` is not empty and `onsize` is not given | `sizeHandlerMissing` | "The page-size select has no handler." |
+  | `onpage` is not given | `pageHandlerMissing` | "The pager has no onpage handler." |
+  | `sizes` is not empty and `onsize` is not given | `sizeHandlerMissing` | "The page-size select has no onsize handler." |
   | `unfilteredTotal` is given and is -1, 1.5, `NaN`, `Infinity` or 2^53 | `unfilteredTotalInvalid` | "The unfiltered row total is not a valid number." |
 
   A valid number here is a safe non-negative integer (`limit`: a safe positive integer). `unfilteredTotal` sends no
@@ -3783,12 +3801,12 @@ for the code the examples below list.
 
   | Invalid input | Code | Console text (development) |
   |---|---|---|
-  | a column's `filter` has a `kind` other than `'text'` and `'categorical'` | `filterInvalid` | "A column filter is not valid." |
-  | a categorical filter's `options` is not a list (the text "active", `''`, left out) | `filterInvalid` | "A column filter is not valid." |
-  | an option's value or label in `options` is empty (the option of FILT-53 is not in `options`) | `filterInvalid` | "A column filter is not valid." |
-  | a categorical filter's `emptyOption` is `'yes'` or `1`, or a text filter's is `true` (`undefined` and `null` are not given) | `filterInvalid` | "A column filter is not valid." |
-  | two options share a value, or labels equal after trimming, the option of FILT-53 with its shown label included (Status with an option `none` "(empty)" and `emptyOption: true`) | `filterInvalid` | "A column filter is not valid." |
-  | a column has a filter and `onfilters` is not given | `filterHandlerMissing` | "A filter has no onfilters handler." |
+  | a column's `filter` has a `kind` other than `'text'` and `'categorical'` | `filterInvalid` | "A column filter is not valid: columns[i]." |
+  | a categorical filter's `options` is not a list (the text "active", `''`, left out) | `filterInvalid` | "A column filter is not valid: columns[i]." |
+  | an option's value or label in `options` is empty (the option of FILT-53 is not in `options`) | `filterInvalid` | "A column filter is not valid: columns[i]." |
+  | a categorical filter's `emptyOption` is `'yes'` or `1`, or a text filter's is `true` (`undefined` and `null` are not given) | `filterInvalid` | "A column filter is not valid: columns[i]." |
+  | two options share a value, or labels equal after trimming, the option of FILT-53 with its shown label included (Status with an option `none` "(empty)" and `emptyOption: true`) | `filterInvalid` | "A column filter is not valid: columns[i]." |
+  | a column has a filter and `onfilters` is not given | `filterHandlerMissing` | "A filter has no onfilters handler: columns[i]." |
   | `filters`, one of its entries, or a categorical entry's `selected` is not of its type (`filters` a list or the text "name"; an entry `null`; `selected` the text "active") | `filterStateInvalid` | "An applied filter is not valid." |
   | `filters` names a column that is not configured or has no filter | `filterStateInvalid` | "An applied filter is not valid." |
   | `filters` names a column whose categorical filter's `options` is an empty list (Status with `emptyOption: true` and `selected: ['']`) | `filterStateInvalid` | "An applied filter is not valid." |
@@ -3800,8 +3818,10 @@ for the code the examples below list.
   | `maxLength` is 0, -1, 1.5, `NaN` or `Infinity` | `maxLengthInvalid` | "The text length limit is not a valid number." |
 
   With several faults at once, the console line names a fault of RND-05's table first, then SORT-15's, then the first
-  row above that applies. An applied text that the field would refuse (FILT-03) is no fault: the rows are already
-  narrowed by it, its badge shows it, and the field marks it as FILT-15 says when the dialog opens.
+  row above that applies. `i` is the place of RND-05: the first column whose filter is invalid, or for
+  `filterHandlerMissing` the first column with a filter. An applied text that the field would refuse (FILT-03) is no
+  fault: the rows are already narrowed by it, its badge shows it, and the field marks it as FILT-15 says when the
+  dialog opens.
 
   `filter` given as `null` means the column has no filter, as when it is left out (the rule of `sortable` in SORT-15),
   and is no fault. A categorical filter whose `options` is an empty list is no filter either, with or without

@@ -35,7 +35,7 @@ const TEXTS = {
   limitInvalid: "The page size is not a valid number.",
   sizesInvalid: "The page sizes are not valid.",
   limitNotInSizes: "The page size is not one of the offered sizes.",
-  sizeHandlerMissing: "The page-size select has no handler.",
+  sizeHandlerMissing: "The page-size select has no onsize handler.",
 };
 type Code = keyof typeof TEXTS;
 const line = (code: Code): string => `SvelteDT: ${code}: ${TEXTS[code]}`;

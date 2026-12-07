@@ -709,10 +709,10 @@ test("CON-14: the texts are read from faultLine in src/lib/faults.ts, every one 
     readFileSync(new URL("../src/lib/faults.ts", import.meta.url), "utf8"),
   );
   assert.deepEqual(unread, []);
-  assert.equal(texts.get("captionEmpty"), "Table caption must not be empty.");
+  assert.equal(texts.get("captionEmpty"), "Table caption must not be empty");
   assert.equal(
     texts.get("limitInvalid"),
-    "The page size is not a valid number.",
+    "The page size is not a valid number",
   );
   assert.ok(texts.size >= 30, `only ${texts.size} texts read`);
 });

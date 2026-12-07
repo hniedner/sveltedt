@@ -8,7 +8,6 @@ The data table. Its props are {@link DataTableProps}.
   import { rowKey } from "./checks.js";
   import { columnOrder, movedColumnState } from "./columns.js";
   import { detailRows } from "./detail-rows.js";
-  import { faultLine } from "./faults.js";
   import { appliedFilter, applies } from "./filters.js";
   import { nextExpanded, nextFilters } from "./intents.js";
   import { defaultMessages, mergeMessages } from "./messages.js";
@@ -22,7 +21,7 @@ The data table. Its props are {@link DataTableProps}.
     DataTableFilterState,
     DataTableProps,
   } from "./types.js";
-  import { validateTable } from "./validate.js";
+  import { tableFaultLine, validateTable } from "./validate.js";
   import { TableView } from "./view.svelte.js";
   import {
     CONTROL_WIDTH,
@@ -175,37 +174,37 @@ The data table. Its props are {@link DataTableProps}.
       }),
     });
   });
-  const fault = $derived(
-    validateTable({
-      rows,
-      columns,
-      getRowId,
-      caption,
-      regionLabel,
-      status,
-      sort,
-      onsort,
-      filters,
-      onfilters,
-      search,
-      searchDelay,
-      maxLength,
-      rowClass,
-      cellClass,
-      columnState,
-      selection,
-      onselectrow,
-      onselectpage,
-      detail,
-      detailName,
-      expanded,
-      onexpand,
-      striped,
-      hover,
-      cellBorders,
-      emptyOption: words.emptyOption,
-    }),
-  );
+  // The props validateTable checks, which faultPlace reads again in development (RND-17)
+  const checked = $derived({
+    rows,
+    columns,
+    getRowId,
+    caption,
+    regionLabel,
+    status,
+    sort,
+    onsort,
+    filters,
+    onfilters,
+    search,
+    searchDelay,
+    maxLength,
+    rowClass,
+    cellClass,
+    columnState,
+    selection,
+    onselectrow,
+    onselectpage,
+    detail,
+    detailName,
+    expanded,
+    onexpand,
+    striped,
+    hover,
+    cellBorders,
+    emptyOption: words.emptyOption,
+  });
+  const fault = $derived(validateTable(checked));
   // The rows on the page, which only a ready table shows: `rows` may be left out or stale in the other states
   // (STATE-08), and the header box speaks for these rows only (SEL-02). None while there is a fault: selectPage reads
   // them again after `onselectpage`, which may have made the input invalid, and a throwing `isSelected` must not
@@ -438,10 +437,13 @@ The data table. Its props are {@link DataTableProps}.
   $effect(() => {
     if (fault !== null) moved.text = "";
   });
-  // The cause of a fault goes to the developer (RND-17). `fault` is a derived code, so the effect runs again only when
-  // it changes: once for each change, and never on the server
+  // The cause of a fault goes to the developer (RND-17). The line is a derived text, so the effect runs again only when
+  // it changes: once for each change of the code, or in development of the place too, and never on the server
+  const faultText = $derived(
+    fault === null ? null : tableFaultLine(fault, checked),
+  );
   $effect(() => {
-    if (fault !== null) console.error(faultLine(fault));
+    if (faultText !== null) console.error(faultText);
   });
   // More than PART new rows (rows whose ids no drawn row has) come in parts of PART, each after a frame showed the
   // last, or after 100 ms where no frame comes, as in a hidden page (ROWS-02, ROWS-03; decision record 015). A table

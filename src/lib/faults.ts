@@ -49,54 +49,56 @@ export type TableFault =
 // The code of each fault of either component: the table's, then the pager's (PAGE-16)
 type FaultCode = TableFault | PagerFault;
 
-// The line of RND-17 for the table and of PAGE-41 for the pager. The texts are for the developer: English only, no
-// entry of `messages`, and none holds a value from the input (RND-09, PAGE-41). They sit behind DEV, so a production
-// bundle drops them and keeps the code (CON-14 proves it on the consumer's build).
-export function faultLine(code: FaultCode): string {
+// The line of RND-17 for the table and of PAGE-41 for the pager; in development a table fault's text ends in its place
+// (RND-05). The texts are for the developer: English only, no entry of `messages`, and none holds a value from the
+// input (RND-09, PAGE-41). They sit behind DEV, so a production bundle drops them and keeps the code (CON-14 proves it
+// on the consumer's build).
+export function faultLine(code: FaultCode, place = ""): string {
   if (!DEV) return `SvelteDT: ${code}`;
   const texts: Record<FaultCode, string> = {
-    captionEmpty: "Table caption must not be empty.",
-    regionLabelEmpty: "Table region label must not be empty.",
-    noColumns: "Table has no columns.",
-    columnIdEmpty: "A column id is empty.",
-    columnIdDuplicate: "Two columns share an id.",
-    columnLabelEmpty: "A column label is empty.",
-    columnLabelDuplicate: "Two columns share a label.",
-    columnContentMissing: "A column has no value and no cell.",
-    statusUnknown: "Table status is not known.",
-    rowsNotList: "Table has no list of rows.",
-    rowIdEmpty: "A row id is empty.",
-    rowIdDuplicate: "Two rows share an id.",
-    rowIdUnreadable: "A row id could not be read.",
-    sortableInvalid: "A column's sort directions are invalid.",
-    sortHandlerMissing: "A sortable column has no sort handler.",
-    sortInvalid: "The sort is not valid.",
-    sortColumnUnknown: "The sort names an unknown column.",
-    sortColumnNotSortable: "The sort names a column that cannot be sorted.",
+    captionEmpty: "Table caption must not be empty",
+    regionLabelEmpty: "Table region label must not be empty",
+    noColumns: "Table has no columns",
+    columnIdEmpty: "A column id is empty",
+    columnIdDuplicate: "Two columns share an id",
+    columnLabelEmpty: "A column label is empty",
+    columnLabelDuplicate: "Two columns share a label",
+    columnContentMissing: "A column has no value and no cell",
+    statusUnknown: "Table status is not known",
+    rowsNotList: "Table has no list of rows",
+    rowIdEmpty: "A row id is empty",
+    rowIdDuplicate: "Two rows share an id",
+    rowIdUnreadable: "A row id could not be read",
+    sortableInvalid:
+      "A column's sortable must be a list of directions such as ['asc', 'desc']",
+    sortHandlerMissing: "A sortable column has no onsort handler",
+    sortInvalid: "The sort is not valid",
+    sortColumnUnknown: "The sort names an unknown column",
+    sortColumnNotSortable: "The sort names a column that cannot be sorted",
     sortDirectionNotAllowed:
-      "The sort uses a direction a column does not allow.",
-    sortColumnDuplicate: "The sort names a column twice.",
-    filterInvalid: "A column filter is not valid.",
-    filterHandlerMissing: "A filter has no onfilters handler.",
-    filterStateInvalid: "An applied filter is not valid.",
-    searchInvalid: "The applied search is not valid.",
-    searchDelayInvalid: "The search delay is not a valid number.",
-    maxLengthInvalid: "The text length limit is not a valid number.",
-    classInvalid: "A class setting is not valid.",
-    alignInvalid: "A column alignment is not valid.",
-    variantInvalid: "A table variant setting is not valid.",
-    columnStateInvalid: "The column state is not valid.",
-    selectionInvalid: "The row selection is not valid.",
-    detailInvalid: "The row details are not valid.",
-    totalInvalid: "The row total is not a valid number.",
-    offsetInvalid: "The page offset is not a valid number.",
-    limitInvalid: "The page size is not a valid number.",
-    labelEmpty: "Pager label must not be empty.",
-    sizesInvalid: "The page sizes are not valid.",
-    limitNotInSizes: "The page size is not one of the offered sizes.",
-    pageHandlerMissing: "The pager has no page handler.",
-    sizeHandlerMissing: "The page-size select has no handler.",
-    unfilteredTotalInvalid: "The unfiltered row total is not a valid number.",
+      "The sort uses a direction a column does not allow",
+    sortColumnDuplicate: "The sort names a column twice",
+    filterInvalid: "A column filter is not valid",
+    filterHandlerMissing: "A filter has no onfilters handler",
+    filterStateInvalid: "An applied filter is not valid",
+    searchInvalid: "The applied search is not valid",
+    searchDelayInvalid: "The search delay is not a valid number",
+    maxLengthInvalid: "The text length limit is not a valid number",
+    classInvalid: "A class setting is not valid",
+    alignInvalid: "A column alignment is not valid",
+    variantInvalid: "A table variant setting is not valid",
+    columnStateInvalid: "The column state is not valid",
+    selectionInvalid: "The row selection is not valid",
+    detailInvalid: "The row details are not valid",
+    totalInvalid: "The row total is not a valid number",
+    offsetInvalid: "The page offset is not a valid number",
+    limitInvalid: "The page size is not a valid number",
+    labelEmpty: "Pager label must not be empty",
+    sizesInvalid: "The page sizes are not valid",
+    limitNotInSizes: "The page size is not one of the offered sizes",
+    pageHandlerMissing: "The pager has no onpage handler",
+    sizeHandlerMissing: "The page-size select has no onsize handler",
+    unfilteredTotalInvalid: "The unfiltered row total is not a valid number",
   };
-  return `SvelteDT: ${code}: ${texts[code]}`;
+  return `SvelteDT: ${code}: ${texts[code]}${place === "" ? "" : `: ${place}`}.`;
 }

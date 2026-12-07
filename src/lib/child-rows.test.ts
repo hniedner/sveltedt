@@ -194,7 +194,7 @@ describe("CHILD-09", () => {
         columns: [{ ...columns[0], filter: cast({}) }, columns[1], columns[2]],
         onfilters: () => {},
       },
-      "SvelteDT: filterInvalid: A column filter is not valid.",
+      "SvelteDT: filterInvalid: A column filter is not valid: columns[0].",
     ],
     [
       "a column state that is a text",
@@ -286,7 +286,7 @@ describe("THEME-55", () => {
     [
       "FILT-32",
       { columns: [filtered], onfilters: () => {} },
-      "SvelteDT: filterInvalid: A column filter is not valid.",
+      "SvelteDT: filterInvalid: A column filter is not valid: columns[0].",
     ],
     [
       "COL-25",

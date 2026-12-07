@@ -498,80 +498,121 @@ describe("SORT-06", () => {
   );
 });
 // The alert of RND-05 is one fixed text; SORT-15's cause is the console line of RND-17: its code and its text in
-// development
+// development, ending in the place of RND-05 where the fault has one
 const FIXED = "This table cannot be shown.";
 const errors = useConsoleErrors();
-const line = (code: keyof typeof SORT_ALERTS): string =>
-  `SvelteDT: ${code}: ${SORT_ALERTS[code]}`;
+const line = (code: keyof typeof SORT_ALERTS, place = ""): string =>
+  `SvelteDT: ${code}: ${SORT_ALERTS[code]}${place === "" ? "" : `: ${place}`}.`;
 const SORT_ALERTS = {
-  sortableInvalid: "A column's sort directions are invalid.",
-  sortHandlerMissing: "A sortable column has no sort handler.",
-  sortInvalid: "The sort is not valid.",
-  sortColumnUnknown: "The sort names an unknown column.",
-  sortColumnNotSortable: "The sort names a column that cannot be sorted.",
-  sortDirectionNotAllowed: "The sort uses a direction a column does not allow.",
-  sortColumnDuplicate: "The sort names a column twice.",
+  sortableInvalid:
+    "A column's sortable must be a list of directions such as ['asc', 'desc']",
+  sortHandlerMissing: "A sortable column has no onsort handler",
+  sortInvalid: "The sort is not valid",
+  sortColumnUnknown: "The sort names an unknown column",
+  sortColumnNotSortable: "The sort names a column that cannot be sorted",
+  sortDirectionNotAllowed: "The sort uses a direction a column does not allow",
+  sortColumnDuplicate: "The sort names a column twice",
 };
 
-// Props that raise each message of SORT-15's alert
-const sortFaults: [keyof typeof SORT_ALERTS, Partial<DataTableProps<Item>>][] =
+// Props that raise each message of SORT-15's alert, and the place its line names
+const sortFaults: [
+  keyof typeof SORT_ALERTS,
+  Partial<DataTableProps<Item>>,
+  string,
+][] = [
   [
-    [
-      "sortableInvalid",
-      { columns: [sortable("name", "Name", [] as unknown as Directions)] },
-    ],
-    [
-      "sortableInvalid",
-      { columns: [sortable("name", "Name", ["asc", "asc"])] },
-    ],
-    [
-      "sortableInvalid",
-      {
-        columns: [sortable("name", "Name", ["up"] as unknown as Directions)],
-      },
-    ],
-    [
-      "sortableInvalid",
-      {
-        columns: [
-          sortable("name", "Name", ["asc", "up"] as unknown as Directions),
-        ],
-      },
-    ],
-    ["sortHandlerMissing", { onsort: undefined }],
-    ["sortInvalid", { sort: [null] as unknown as DataTableSortEntry[] }],
-    ["sortColumnUnknown", { sort: order("zzz asc") }],
-    [
-      "sortColumnNotSortable",
-      { columns: [code, note], sort: order("note asc") },
-    ],
-    [
-      "sortDirectionNotAllowed",
-      {
-        columns: [sortable("date", "Date", ["desc"])],
-        sort: order("date asc"),
-      },
-    ],
-    ["sortColumnDuplicate", { sort: order("name asc, name desc") }],
-  ];
+    "sortableInvalid",
+    { columns: [sortable("name", "Name", [] as unknown as Directions)] },
+    "columns[0]",
+  ],
+  [
+    "sortableInvalid",
+    { columns: [sortable("name", "Name", ["asc", "asc"])] },
+    "columns[0]",
+  ],
+  [
+    "sortableInvalid",
+    {
+      columns: [sortable("name", "Name", ["up"] as unknown as Directions)],
+    },
+    "columns[0]",
+  ],
+  [
+    "sortableInvalid",
+    {
+      columns: [
+        code,
+        sortable("name", "Name", ["asc", "up"] as unknown as Directions),
+      ],
+    },
+    "columns[1]",
+  ],
+  // The place is the index in `columns`: Note, not sortable, comes first
+  [
+    "sortableInvalid",
+    {
+      columns: [
+        note,
+        code,
+        sortable("name", "Name", ["up"] as unknown as Directions),
+      ],
+    },
+    "columns[2]",
+  ],
+  // The likely cause from plain JavaScript; the text shows the form expected
+  [
+    "sortableInvalid",
+    {
+      columns: [
+        code,
+        { ...name, sortable: true } as unknown as DataTableColumn<Item>,
+      ],
+    },
+    "columns[1]",
+  ],
+  // The first sortable column is the place: Note is not sortable
+  [
+    "sortHandlerMissing",
+    { columns: [note, code, name], onsort: undefined },
+    "columns[1]",
+  ],
+  ["sortInvalid", { sort: [null] as unknown as DataTableSortEntry[] }, ""],
+  ["sortColumnUnknown", { sort: order("zzz asc") }, ""],
+  [
+    "sortColumnNotSortable",
+    { columns: [code, note], sort: order("note asc") },
+    "",
+  ],
+  [
+    "sortDirectionNotAllowed",
+    {
+      columns: [sortable("date", "Date", ["desc"])],
+      sort: order("date asc"),
+    },
+    "",
+  ],
+  ["sortColumnDuplicate", { sort: order("name asc, name desc") }, ""],
+];
 
 // A column's sortable with no direction is a type error, as well as SORT-15's alert at run time
 expectTypeOf<readonly []>().not.toExtend<Directions>();
 // @spec("SORT-15")
 describe("SORT-15", () => {
   it.each(sortFaults)(
-    "shows only the fixed alert, no table, and logs the code %s",
-    (key, props) => {
+    "shows only the fixed alert, no table, and logs the code %s and its place (row %#)",
+    (key, props, place) => {
       const { container } = mount(props);
       expect(
         screen.getAllByRole("alert").map((alert) => alert.textContent),
       ).toEqual([FIXED]);
       expect(container.querySelector("table")).toBeNull();
-      expect(errors()).toEqual([line(key)]);
+      expect(errors()).toEqual([line(key, place)]);
     },
   );
 
-  it.each<[string, Partial<DataTableProps<Item>>, keyof typeof SORT_ALERTS]>([
+  it.each<
+    [string, Partial<DataTableProps<Item>>, keyof typeof SORT_ALERTS, string?]
+  >([
     [
       "a sortable column with no direction and no onsort",
       {
@@ -579,11 +620,13 @@ describe("SORT-15", () => {
         onsort: undefined,
       },
       "sortableInvalid",
+      "columns[0]",
     ],
     [
       "no onsort and a sort naming an unknown column",
       { onsort: undefined, sort: order("zzz asc") },
       "sortHandlerMissing",
+      "columns[0]",
     ],
     [
       "a sort naming a column that cannot be sorted, then an unknown one",
@@ -602,6 +645,7 @@ describe("SORT-15", () => {
       "no onsort and a sort that is the text name",
       { onsort: undefined, sort: "name" as unknown as DataTableSortEntry[] },
       "sortHandlerMissing",
+      "columns[0]",
     ],
     [
       "a sort entry whose id is the number 5",
@@ -610,11 +654,14 @@ describe("SORT-15", () => {
       },
       "sortInvalid",
     ],
-  ])("lets the first row that applies win: %s", (_faults, props, key) => {
-    mount(props);
-    expect(screen.getByRole("alert").textContent).toBe(FIXED);
-    expect(errors()).toEqual([line(key)]);
-  });
+  ])(
+    "lets the first row that applies win: %s",
+    (_faults, props, key, place) => {
+      mount(props);
+      expect(screen.getByRole("alert").textContent).toBe(FIXED);
+      expect(errors()).toEqual([line(key, place)]);
+    },
+  );
 
   // A caller the type does not reach (plain JavaScript, untyped state) passes these
   it.each<[string, unknown]>([
