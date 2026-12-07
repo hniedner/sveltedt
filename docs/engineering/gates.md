@@ -9,7 +9,7 @@ others keep their numbers. Facts marked *(fetched)* were read from the named pag
 gate's own `node:test` files, among them the document checks DOC-01 to DOC-06 and REF-01 to REF-04; their
 `scripts/no-skip.ts` reporter makes a skipped or todo test a finding, since node exits 0 on one) followed by
 `node scripts/check-repo.ts all`, whose steps are `dependencies`, `supply`, `site`, `inline`, `stylesheet`,
-`classes`, `package`, `consumer`, `test`, `trace`, `diff-coverage` and `browser`, in
+`classes`, `package`, `size`, `consumer`, `test`, `trace`, `diff-coverage` and `browser`, in
 that order, stopping at the first that does not pass. `node scripts/check-repo.ts <step>...` runs the named steps; four
 steps run only when named, in CI: `chromium`, `firefox` and `webkit` (the browser specs in one engine each, a job each,
 `webkit` also on macOS) and `branded` (in Google Chrome), since `browser` already runs the three engines on a
@@ -26,7 +26,7 @@ A standard tool is judged by its exit code. A check of our own (`scripts/check-*
 - **could not check blocks** exactly like a finding, and it is reported under its own name, never as pass;
 - four non-blocking states, each exiting 0 and printed under its own name, never as pass: G6's *not yet tested*,
   *held by review* and *PRD musts no statement traces*, and *not applicable*, with its reason, when nothing of the
-  step's kind is present (no site, no stylesheet yet, no change under `src/`);
+  step's kind is present (no site, no stylesheet yet, nothing under `src/` to judge);
 - **a planted canary** where a PRD statement asks for one: the inline-script scan (PRD-W4), the stylesheet scans
   (PRD-E1 and the theming statements), the class scan (THEME-08) and the workflow and settings scan (SUP-01, SUP-03
   and SUP-06 to SUP-10 of `spec/release.md`); the diff-coverage reader also reads a planted report first; the size
@@ -78,6 +78,13 @@ only on Linux, in CI.
   out. A Svelte markup line carries data only when it holds an expression or a block, so a change to static markup
   alone is *not applicable*. Locally, a new file counts once it is tracked.
 - *Could not check* when a changed or added source file is missing from the report, or the report is empty.
+- **The `src/lib` floor** (GATE-02 of `spec/gate.md`): the same step holds all of `src/lib` to 95 % of its lines with
+  data, on every run of a pull request or a local run, whether or not the change touches `src/`; PRD-G1 asks it at
+  each release, and every run is stricter. Each file with an uncovered line is named with its count; a tracked file
+  under `src/lib` missing from the report is *could not check*. With no changed line under `src/` the changed-lines
+  part reads *not applicable* inside the summary and the step passes or fails on the floor alone; it is *not
+  applicable* as a whole only on a push (left to its pull request) or with no source file under `src/lib`. The
+  planted canary must be found by both figures.
 
 ## G6. `trace`
 
@@ -131,6 +138,8 @@ only on Linux, in CI.
   review.
 
 ## G8. `mutation` (weekly and before a release)
+
+GATE-06 and GATE-07 of `spec/gate.md` state the run and the handling of its survivors.
 
 - StrykerJS with the Vitest runner (`stryker.config.mjs`) mutates `src/lib/**/*.ts` and `*.svelte`, tests excluded,
   in Stryker's sandbox copy. A mutant's tests may run 1.5 times their unmutated time plus 30 s (`timeoutMS`), so a

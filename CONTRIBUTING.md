@@ -37,6 +37,9 @@ checks read tracked files: a new file counts once it is added with `git add`.
   like a finding (method section 6). `node scripts/check-repo.ts <step>...` runs the named steps.
   - **dependencies:** what ships is `esm-env` (the range Svelte declares) and the `svelte` peer; development versions
     are exact (PRD-S5).
+  - **supply:** the workflows, the Dependabot configuration and the package-manager settings keep the supply-chain
+    rules SUP-01, SUP-03 and SUP-06 to SUP-10, and the release workflows REL-01, REL-03 and REL-05 to REL-07
+    (`spec/release.md`).
   - **site:** Vite builds the test site into `site/dist` (as `pnpm site:build` does); the site's HTTP tests read it,
     so run `pnpm site:build` before running them on their own.
   - **inline:** no inline script, event handler, `javascript:` URL or `style` element in the built pages (POL-03).
@@ -46,6 +49,8 @@ checks read tracked files: a new file counts once it is added with `git add`.
     forms THEME-08 lists.
   - **package:** builds and packs the package and reads the tarball: PKG-01 to PKG-04, PKG-07, PKG-08, PKG-12, a
     plain Node import of `./query` from it (PKG-11) and publint.
+  - **size:** builds the size probes from the packed package and holds them and the stylesheet to their budgets
+    (SIZE-01 to SIZE-05 of `spec/package.md`); a figure over its budget goes to the owner (gates.md G1).
   - **consumer:** installs the tarball into a copy of `consumer/` (a pnpm workspace: the SvelteKit app with Tailwind 4
     at its root, the plain app without Tailwind in `consumer/plain/`, the Bootstrap 5.3 app in `consumer/bootstrap/`),
     builds and serves the three: CON-01 to CON-05, CON-09, CON-11, CON-14, CON-16, CON-20 to CON-25, CON-27,
@@ -62,7 +67,8 @@ checks read tracked files: a new file counts once it is added with `git add`.
     (`PROVES` in `scripts/trace.ts`) passed earlier in the same run, and is otherwise listed as not yet tested; a
     statement whose layer is review is listed as held by review, and a marker that names it is a finding (gates.md
     G6).
-  - **diff-coverage:** at least 95 % of the changed lines under `src/` are covered (gates.md G4).
+  - **diff-coverage:** at least 95 % of the changed lines under `src/` are covered, and at least 95 % of all of
+    `src/lib`'s lines, on every run (gates.md G4).
   - **browser:** Playwright runs `site/browser/` in Chromium, Firefox and WebKit against the built site, and judges
     the specs' markers. A failed test keeps its Playwright trace in `test-results/`, beside the consumer
     servers' `consumer-serve.log`; never attach a local trace or log to an issue (they can hold local paths).
@@ -95,8 +101,8 @@ the pull request.
   statement and is shown failing for the right reason before the code is written; the commit message names the break
   that turned it red (method section 2, steps 4-6).
 - **One statement, one commit**, holding its tests and its code, so no commit holds a failing test.
-- **Coverage and mutation:** at least 95 % of changed lines covered; the weekly mutation run's survivors are killed
-  by tests (method section 4).
+- **Coverage and mutation:** at least 95 % of changed lines covered, and of `src/lib` as a whole; the weekly
+  mutation run's survivors are killed by tests (method section 4).
 - **The connection helper's request fixtures.** A change of what the helper sends turns CONN-37 red: rewrite
   `test/fixtures/connection-requests.json` with `pnpm test src/lib/connection/fixtures.test.ts -u` and review its diff,
   since datatables-backend's tests read that file at a pinned commit, which its session then moves.
