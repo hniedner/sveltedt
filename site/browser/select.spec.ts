@@ -11,6 +11,7 @@ import {
   gripOf,
   set,
 } from "./columns-page.ts";
+import { computed } from "./colours.ts";
 import { settled, tabKey } from "./reads.ts";
 
 type SelectWindow = Window & {
@@ -506,4 +507,63 @@ test("CHILD-18, a details button's icon is a quarter turn clockwise exactly whil
   await beta.click();
   await expect(beta).toHaveAttribute("aria-expanded", "false");
   expect(await turns()).toEqual(["none", "none"]);
+});
+
+// The block-end border of each of the cells: width, style and colour as computed
+const bordersBelow = (cells: Locator) =>
+  cells.evaluateAll((elements) =>
+    elements.map((element) => {
+      const style = getComputedStyle(element);
+      return `${style.borderBottomWidth} ${style.borderBottomStyle} ${style.borderBottomColor}`;
+    }),
+  );
+
+// @spec("CHILD-19")
+test.describe("CHILD-19, an open detail row is divided as a body row is", () => {
+  const dataRow = (page: Page, name: string) =>
+    page.getByRole("row").filter({ has: detailsButton(page, name) });
+  const detailRow = (page: Page, name: string) =>
+    page.getByRole("row").filter({ hasText: `More about ${name}` });
+  const cases: {
+    expanded: string[];
+    rows: [row: string, detail: boolean, border: "divider" | "rule"][];
+  }[] = [
+    {
+      expanded: ["r1"],
+      rows: [
+        ["Beta", false, "divider"],
+        ["Beta", true, "divider"],
+        ["alpha", false, "rule"],
+      ],
+    },
+    {
+      expanded: ["r2"],
+      rows: [
+        ["alpha", false, "divider"],
+        ["alpha", true, "rule"],
+      ],
+    },
+  ];
+  for (const { expanded, rows } of cases)
+    test(`expanded ${JSON.stringify(expanded)}`, async ({ page }) => {
+      await page.goto("/select.html");
+      await set(page, { expanded });
+      const lines = {
+        divider: `1px solid ${await computed(page, "color-mix(in srgb, CanvasText 15%, Canvas)")}`,
+        rule: `1px solid ${await computed(page, "color-mix(in srgb, CanvasText 30%, Canvas)")}`,
+      };
+      // The two lines differ, so each row can fail
+      expect(lines.divider).not.toBe(lines.rule);
+      for (const [name, detail, border] of rows) {
+        const row = detail ? detailRow(page, name) : dataRow(page, name);
+        await expect(row).toHaveCount(1);
+        const cells = row.getByRole("cell");
+        // A data row's box, details and three data cells; a detail row's one cell
+        await expect(cells).toHaveCount(detail ? 1 : 5);
+        expect(
+          await bordersBelow(cells),
+          `${detail ? "the detail row of " : ""}${name}`,
+        ).toEqual(Array<string>(detail ? 1 : 5).fill(lines[border]));
+      }
+    });
 });

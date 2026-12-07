@@ -119,10 +119,11 @@
   text-align: end;
 }
 
-/* The default row divider (docs/departures.md): on the cells of every data row but the last, lighter than the rule
-   below the header and below the last row, the empty message's included (PRD-T17) */
+/* The default row divider (docs/departures.md): on the cells of every body row but the last, an open detail row
+   included (CHILD-19), lighter than the rule below the header and below the last row, the empty message's included
+   (PRD-T17). The table's own rows only: a table inside a detail row keeps its own */
 /* @spec("THEME-10") */
-:where(.sdt-row:not(:last-child)) > .sdt-cell {
+:where(.sdt-table > tbody > tr:not(:last-child)) > .sdt-cell {
   border-block-end: 1px solid
     var(--sdt-border, color-mix(in srgb, CanvasText 15%, Canvas));
 }
