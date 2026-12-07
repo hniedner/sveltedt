@@ -29,17 +29,20 @@ report that lists no file, is could not check.
 - Examples (the rows of `scripts/diff-coverage.test.ts`, on planted diffs and reports and on fixture repositories with
   the real Vitest): 19 of 20 changed lines covered passes, 18 of 20 is a finding naming the uncovered lines; a changed
   file missing from the report cannot be checked; deleted lines and files outside `src/` never count; the reader must
-  first find the uncovered line of its planted canary.
+  first find the uncovered line of its planted canary, and so must GATE-02's floor.
 - Reason: a change whose new lines no test reaches is unproven where it is newest (method section 4).
 - Layer: static check.
 - Traces: PRD-G1.
 
-**GATE-02** At least 95 % of the library's lines with data MUST be covered, on every run of the `diff-coverage` step,
-whether or not the change touches `src/`; each library file with an uncovered line is named with its count, and a
+**GATE-02** At least 95 % of the library's lines with data MUST be covered, on every run of the `diff-coverage` step
+on a pull request or locally, whether or not the change touches `src/` (a push is left to its pull request); each
+library file with an uncovered line is named with its count, and a
 tracked library file missing from the report, or no line with data, is could not check.
 - Examples: 19 of 20 lines covered passes; 18 of 20 is a finding naming the file; a fixture whose change touches only
   `README.md` reports the changed lines as not applicable and still checks the floor, which a library function no test
-  calls turns into a finding. The real repository: 1,392 of 1,394 lines (MEASURED 2026-12-07).
+  calls turns into a finding; with nothing under `src/lib` and no
+  changed line the step is not applicable. When written, the real repository had 1,392 of 1,394 lines covered
+  (MEASURED 2026-12-07).
 - Reason: PRD-G1 asks for the floor at each release; checking it on every run is stricter and costs nothing, since
   the test run writes the report anyway, and a fall below it shows in the change that caused it, not at the release.
 - Layer: static check.
@@ -111,17 +114,19 @@ comment that names the real-browser statement proving its style.
 
 **GATE-09** `pnpm gate` MUST run `pnpm run static` and then `node scripts/check-repo.ts all`; `static` MUST run
 Prettier, ESLint, the suppression scan, tsc over `scripts/`, svelte-check, jscpd and the gate's own tests, and `all`
-MUST hold the steps `size`, `test`, `trace`, `diff-coverage` and `browser` (Chromium, Firefox and WebKit).
-- Examples (read from `package.json` and `check-repo.ts`'s list of steps): each command and step above is present;
-  the gate's own tests include the docs tests DOC-01 to DOC-06 and the API report's REF-01 to REF-04.
+MUST run, in this order, `dependencies`, `supply`, `site`, `inline`, `stylesheet`, `classes`, `package`, `size`,
+`consumer`, `test`, `trace`, `diff-coverage` and `browser`, whose engines are also steps of their own: `chromium`,
+`firefox` and `webkit`.
+- Examples: each command of `static` is in `package.json`; a run of `all` over a fixture repository prints the steps
+  in that order.
 - Reason: one command a contributor can run is the whole gate (PRD-G3).
 - Layer: static check.
 - Traces: PRD-G3.
 
 **GATE-10** CI MUST run on every pull request and on every push to `main`; its `static` job MUST run the secret scan
 of the commits and their messages, commitlint over their headers, `pnpm run static`, and every step of `all` but
-`browser`, in its order; a job each MUST run the browser steps in Chromium, Firefox and WebKit, and the `gate` job
-MUST need every job that runs a gate step.
+`browser`, those steps in `all`'s order; a job each MUST run the browser steps in Chromium, Firefox and WebKit (CI
+adds Google Chrome and WebKit on macOS), and the `gate` job MUST need every job that runs a gate step.
 - Examples (read from `.github/workflows/ci.yml`): the `on` keys `pull_request` and `push` to `main`; the static job's
   `gitleaks git`, `gitleaks stdin` and `commitlint` steps; the rows of `scripts/check-repo.test.ts` that compare the
   job's `check-repo` command with `all`, the browser job's engines and the `gate` job's needs.
@@ -129,7 +134,8 @@ MUST need every job that runs a gate step.
 - Layer: static check.
 - Traces: PRD-G3.
 
-**GATE-11** The ruleset of `main` MUST require CI's `gate` check and a branch up to date with `main`.
+**GATE-11** The ruleset of `main` MUST require the checks `gate` and `dependency-review` and a branch up to date with
+`main` (G13 row R1 of gates.md).
 - Reason: a repository setting, readable only with an administration scope that CI's token does not hold; the owner
   reads it into the release record (G13 of gates.md), and a change to it is the owner's alone.
 - Layer: review.
@@ -146,7 +152,8 @@ MUST need every job that runs a gate step.
 **GATE-13** `CONTRIBUTING.md` MUST describe the gate, the test layers, red first, statement ids and the trace, the
 mutation rule and synthetic data only, citing only files in the repository.
 - Reason: a public contributor cannot read private documents (PRD-D7). Whether prose explains a rule is a judgment a
-  check of headings or words cannot make; its links are held to tracked files by REF-04 of `spec/package.md`.
+  check of headings or words cannot make; its Markdown links and images are held to tracked files by REF-04 of
+  `spec/package.md`, and a file it names in prose by this review.
 - Layer: review.
 - Traces: PRD-D7.
 

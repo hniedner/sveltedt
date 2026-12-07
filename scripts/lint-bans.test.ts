@@ -277,6 +277,7 @@ const BANNED: [string, string, string, string][] = [
   ["GATE-03", "<input bind:value={x} />", BINDING, SVELTE],
   ["GATE-03", "<C bind:open />", BINDING, SVELTE],
   ["GATE-03", "<p {@attach f}></p>", ATTACH, SVELTE],
+  ["GATE-03", "<C {@attach f} />", ATTACH, SVELTE],
   ["RND-04", "{@html x}", AT_HTML, SVELTE],
   ["RND-04", "el.innerHTML = x;", ASSIGN, TS],
   ["RND-04", 'el["innerHTML"] = x;', ASSIGN, TS],
@@ -502,8 +503,8 @@ test("RND-04: only the DOMParser ban is lifted, and only for the site's tests an
 });
 
 // GATE-03 (PRD-G2 b): the mutation tool mutates only the library (stryker.config.mjs), so the spread ban holds there
-// alone (GATE-03's test above, through the spread rows of BANNED); a site component may spread, and keeps every other ban the
-// rows above name. The consumer apps are outside this config (they are not linted).
+// alone (GATE-03's test above, through the spread rows of BANNED); a site component may spread, and keeps every other
+// ban the rows above name. The consumer apps are outside this config (they are not linted).
 test("GATE-03: no site component carries the spread ban, and each keeps every other ban", async () => {
   const kept = [
     ...new Set([...bansFor(TS), ...bansFor(SVELTE), SHORTHAND, DIRECTIVE]),

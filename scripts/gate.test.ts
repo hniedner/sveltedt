@@ -7,12 +7,26 @@ import { join } from "node:path";
 import { test } from "node:test";
 import { pathToFileURL } from "node:url";
 import { parse } from "yaml";
-import { CI_STEPS, here, knownSteps } from "./check-repo.fixture.ts";
+import { here, knownSteps, repo, run } from "./check-repo.fixture.ts";
 
 const ROOT = join(here, "..");
 const read = (path: string): string => readFileSync(join(ROOT, path), "utf8");
 const known = knownSteps();
-const all = known.filter((s) => !CI_STEPS.includes(s));
+// The steps `all` runs, in order, as a run over the fixture repository prints them
+const all = [
+  ...run(["all", "--root", repo()]).out.matchAll(
+    /^(?:PASS|NOT APPLICABLE) ([\w-]+):/gm,
+  ),
+]
+  .map((m) => m[1])
+  .filter((s) => s !== "check-repo");
+const ALL =
+  "dependencies supply site inline stylesheet classes package size consumer test trace diff-coverage browser".split(
+    " ",
+  );
+const { scripts } = JSON.parse(read("package.json")) as {
+  scripts: Record<string, string>;
+};
 interface Workflow {
   on: Record<string, unknown>;
   jobs: Record<string, { steps?: { run?: string }[] }>;
@@ -44,13 +58,16 @@ test("GATE-06: the mutation run mutates the whole library weekly and by hand, on
     /select\(\.status == "Survived" or \.status == "NoCoverage"\)/,
   );
   assert.match(filing, /^title="Mutation survivors"$/m);
+  for (const gate of [
+    scripts.gate,
+    scripts.static,
+    read(".github/workflows/ci.yml"),
+  ])
+    assert.doesNotMatch(gate, /stryker/i);
 });
 
 // @spec("GATE-09")
 test("GATE-09: pnpm gate runs static and then all; static runs each tool, and all holds the steps PRD-G3 names", () => {
-  const { scripts } = JSON.parse(read("package.json")) as {
-    scripts: Record<string, string>;
-  };
   assert.equal(
     scripts.gate,
     "pnpm run static && node scripts/check-repo.ts all",
@@ -66,8 +83,7 @@ test("GATE-09: pnpm gate runs static and then all; static runs each tool, and al
   ])
     assert.ok(scripts.static.includes(tool), `static lacks ${tool}`);
   assert.match(scripts.static, / scripts\/\*\.test\.ts$/);
-  for (const step of ["size", "test", "trace", "diff-coverage", "browser"])
-    assert.ok(all.includes(step), `all lacks ${step}`);
+  assert.deepEqual(all, ALL);
   for (const engine of ["chromium", "firefox", "webkit"])
     assert.ok(known.includes(engine), `no step runs ${engine}`);
 });
@@ -92,13 +108,15 @@ test("GATE-10: CI runs on every pull request and push to main; its static job sc
 
 /** The steps of `all` the guide names in no list item `**<step>:**` of their own. */
 const unnamed = (guide: string): string[] =>
-  all.filter((s) => !new RegExp(`^\\s*- \\*\\*${s}:\\*\\*`, "m").test(guide));
+  all.filter(
+    (s) => !new RegExp(`^[ \\t]*- \\*\\*${s}:\\*\\*`, "m").test(guide),
+  );
 // @spec("GATE-12")
 test("GATE-12: CONTRIBUTING.md names every step of all in a list item of its own, and a step left out is named", () => {
   const guide = read("CONTRIBUTING.md");
   assert.deepEqual(unnamed(guide), []);
   assert.deepEqual(
-    unnamed(guide.replace(/^(\s*)- \*\*trace:\*\*/m, "$1- trace:")),
+    unnamed(guide.replace(/^([ \t]*)- \*\*trace:\*\*/m, "$1- trace:")),
     ["trace"],
   );
 });

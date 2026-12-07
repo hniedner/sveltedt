@@ -172,7 +172,7 @@ export function libraryFloor(
 }
 
 /** The changed-lines result and the src/lib floor's, as one: the worse code, both figures. */
-function both(lines: Result, whole: Result): Result {
+export function both(lines: Result, whole: Result): Result {
   const codes = [lines.code, whole.code];
   const code = codes.includes(CANNOT)
     ? CANNOT
