@@ -109,13 +109,16 @@ export function repo(change: (root: string) => void = () => {}): string {
   const root = tempDir();
   const files = {
     "README.md": "# Fixture\n",
+    // The PRD the trace reads (G6): the id the fixture specs trace, a should, so no must is listed
+    "docs/PRD.md":
+      "# PRD\n\n#### PRD-A1\n\nA requirement.\n\n- **Priority:** should\n",
     LICENSE,
     NOTICE: "Fixture\nadapted from vincjo/datatables\n",
     ".gitignore": "/tmp/\n/node_modules\n/reports/\n/coverage/\n",
     "package.json": `${JSON.stringify(PACKAGE, null, 2)}\n`,
     // One clean workflow, so the supply step has a file to read, with the dependency review (SUP-08)
     ".github/workflows/ci.yml": CLEAN_WORKFLOW,
-    // Dependabot: npm for the root and GitHub Actions, each with a cooldown and a group for version updates (SUP-07)
+    // Dependabot: npm for the root and GitHub Actions, each with a group for version updates (SUP-07)
     ".github/dependabot.yml": DEPENDABOT,
     // The release workflows and the Node version, as the repository's (REL-01 to REL-07; REL-09's step is in ci.yml)
     ".github/workflows/tag.yml": realFile(".github/workflows/tag.yml"),

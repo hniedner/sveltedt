@@ -3,6 +3,9 @@ import { untrack } from "svelte";
 // A focus by script on a region that is no Tab stop: tabindex -1 for that focus, gone when the region loses it, unless
 // A11Y-12 has made it a stop (0) meanwhile. Once per focus: a region that already holds -1 has its blur listener
 function holdFocus(box: HTMLElement): void {
+  // A second hold would set -1 again and add a second one-shot listener; both run on the same blur and act the same.
+  // The `true` mutant is not equivalent (no hold at all): FILT-50's rows kill it
+  // Stryker disable next-line ConditionalExpression,StringLiteral: equivalent, see above
   if (box.getAttribute("tabindex") === "-1") return;
   box.tabIndex = -1;
   box.addEventListener(
@@ -11,6 +14,9 @@ function holdFocus(box: HTMLElement): void {
       if (box.getAttribute("tabindex") === "-1")
         box.removeAttribute("tabindex");
     },
+    // A listener left in place removes only a -1, which only a hold for the current focus sets, so it acts as that
+    // hold's own listener would
+    // Stryker disable next-line ObjectLiteral,BooleanLiteral: equivalent, see above
     { once: true },
   );
 }
@@ -46,7 +52,11 @@ export class TableView {
         if (!this.held) {
           // A block that depends on state a plain $effect writes is removed in the same flush, before any pre-effect
           // runs (measured with Svelte 5.57.3, an effect-order detail that may change): so focus is kept here, in the
-          // effect that writes `still`, before it is written. A11Y-28's browser rows fail without this call
+          // effect that writes `still`, before it is written. Under Svelte 5.57.1, the peer floor, A11Y-28's browser
+          // rows fail without this call; under 5.59.2 the table's pre-effect alone keeps focus (measured 2026-12-06).
+          // Only a browser run on 5.57.1 kills its mutant: CON-49's rows (spec/package.md), which the mutation run does
+          // not reach
+          // Stryker disable next-line CallExpression: see above
           untrack(ending);
           this.shown = false;
           this.still = false;

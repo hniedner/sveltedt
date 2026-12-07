@@ -131,12 +131,18 @@ describe("A11Y-12, the region's Tab stop in the simulated DOM", () => {
     expect(region.hasAttribute("tabindex")).toBe(false);
   });
 
+  // The stop held for the focus (-1) becomes a Tab stop (0) while focused: the blur that ends the hold keeps it
   it("keeps the Tab stop of a wide region on blur", async () => {
     const { region, observer } = await mount();
-    measure(region, 600, 600);
-    region.tabIndex = -1;
-    region.focus();
+    measure(region, 700, 600);
     observer.callback();
+    region.focus();
+    measure(region, 600, 600);
+    observer.callback();
+    expect(
+      region.getAttribute("tabindex"),
+      "could not check: no stop held for the focus",
+    ).toBe("-1");
     measure(region, 700, 600);
     observer.callback();
     region.blur();

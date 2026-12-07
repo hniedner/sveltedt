@@ -398,6 +398,7 @@ describe("LOCAL-37", () => {
       expect(screen.queryByRole("button", { name: "Try again" })).toBeNull();
       expect(probe.source().pager).toBeUndefined();
       expect(probe.source().table.status).toBe("failed");
+      expect(probe.source().table.rows).toEqual([]);
       expect(onerror).toHaveBeenCalledTimes(1);
       expect(probe.afterCreation()).toBe(1);
       received(onerror.mock.calls[0]?.[0]);
@@ -411,6 +412,27 @@ describe("LOCAL-37", () => {
 
 // @spec("LOCAL-38")
 describe("LOCAL-38", () => {
+  it("reads no row when rows returns the list of creation again", async () => {
+    let reads = 0;
+    const all = R().map((row) => ({
+      get id() {
+        reads += 1;
+        return row.id;
+      },
+    }));
+    const rows = vi.fn((l: readonly Row[]) => l);
+    const { probe } = mount(
+      { query: { sort: [{ id: "id", direction: "desc" }], limit: 10 }, rows },
+      all,
+    );
+    const created = reads;
+    expect(created).toBeGreaterThan(0);
+    // `rows` runs again and returns the list it returned at creation
+    probe.touch();
+    await tick();
+    expect(rows).toHaveBeenCalledTimes(2);
+    expect(reads).toBe(created);
+  });
   it("answers a new list with the held query and reads no row for the same list", async () => {
     let reads = 0;
     class Counted {

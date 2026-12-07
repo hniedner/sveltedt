@@ -1,9 +1,9 @@
 // readme-screenshot: the README's image of the table, taken from the built test site so it can be redone at each
 // release (issue #445). Build the site first, then run it:
 //   pnpm site:build && node scripts/readme-screenshot.ts
-// It serves site/dist on 127.0.0.1 at a free port, opens the local page in Playwright's Chromium, sorts the Amount
-// column so the sort mark shows, frames the table without the page's heading, and writes the table and its pager to
-// docs/images/table.png. Exit codes (docs/engineering/gates.md, G1): 0 written, 3 could not serve, open or write.
+// It serves site/dist on 127.0.0.1 at a free port, opens the example page (spec/site.md, section 12) in Playwright's
+// Chromium, frames the table without the page's heading, and writes the table and its pager to docs/images/table.png.
+// Exit codes (docs/engineering/gates.md, G1): 0 written, 3 could not serve, open or write.
 import { once } from "node:events";
 import type { AddressInfo } from "node:net";
 import { join } from "node:path";
@@ -24,14 +24,12 @@ async function main(): Promise<void> {
   try {
     browser = await chromium.launch();
     const page = await browser.newPage({
-      viewport: { width: 760, height: 900 },
+      viewport: { width: 960, height: 900 },
       deviceScaleFactor: 2,
       colorScheme: "light",
     });
-    await page.goto(`http://127.0.0.1:${String(port)}/local.html`);
-    await page.getByRole("button", { name: /^Amount/ }).click();
-    await page.getByRole("button", { name: /^Amount/ }).click();
-    await page.locator("th[aria-sort='descending']").waitFor();
+    await page.goto(`http://127.0.0.1:${String(port)}/example.html`);
+    await page.locator("th[aria-sort='ascending']").waitFor();
     await page.mouse.move(0, 0);
     // The page's own frame only: its heading goes and the body gets a margin, through the CSSOM, which the site's
     // policy allows; the table and the pager are as the site renders them

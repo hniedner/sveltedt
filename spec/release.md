@@ -16,16 +16,18 @@
   (or an example table: the test runs every row), the reason, the test layer and a `Traces:` line naming the
   requirements of `docs/PRD.md` it serves. It says what happens, never how. Each test carries its statement's id.
 - **Before its test.** A statement may land before the test that proves it; what an untested statement blocks is
-  the method's rule (section 2, step 7). SUP-01 to SUP-10 are checked by the gate (steps `supply` and
-  `dependencies`). REL-02 is tested by its behaviour test and REL-08 by the `package` step; REL-09 by its behaviour
-  test and the `supply` step, REL-10 by its behaviour test; REL-04 is held by review; the other REL statements are
-  checked by the `supply` step (`scripts/check-release.ts`).
+  the method's rule (section 2, step 7). SUP-01, SUP-03, SUP-04 and SUP-06 to SUP-10 are checked by the gate
+  (steps `supply` and `dependencies`); SUP-02 and SUP-05 are retired (see the trace). REL-02 is tested by its
+  behaviour test and REL-08 by the `package` step; REL-09 by its behaviour test and the `supply` step, REL-10 by its
+  behaviour test; REL-04 is held by review; the other REL statements are checked by the `supply` step
+  (`scripts/check-release.ts`).
 - **Test layers.**
   - **static check**: a scan of the repository's files, run in the gate, behind a wrapper that must find a planted
     canary. Each scan reports how many files it read; when it reads none, or a file it needs is missing, it reports
     "could not check", which blocks like a finding (PRD rule 4.0).
   - **review**: held by the review of each change to the files the statement names; no gate step proves it, so the
-    trace lists it as not yet tested, which blocks the close of its milestone and 1.0 (method section 2 step 7).
+    trace lists it as held by review, which blocks nothing, and a marker that names it fails (gates.md G6, method
+    section 2 step 7).
 - **The workflows** are the files under `.github/workflows/`; the actions of this repository are those under
   `.github/actions/`.
 - **Jobs, by workflow file and job id.** `ci.yml`: `static`, `browser`, `branded`, `webkit-macos`,
@@ -43,108 +45,43 @@
 - **The package manifest** is the `package.json` whose `name` is `@coding_doc/sveltedt`; **the lockfile** is
   `pnpm-lock.yaml` at the repository root; **the package manager's settings** are `pnpm-workspace.yaml` at the root.
 - **Exact version.** A version written as three numbers, `11.6.2`; `11`, `^11`, `~11.6` and `latest` are not exact.
-- **A package-manager command** starts at a word `pnpm`, `pn`, `pnpx`, `pnx`, `npm`, `npx`, `yarn`, `yarnpkg` or
-  `corepack` (also as the last part of a path) anywhere in a line of a `run:` block or of a script of the package
-  manifest (also after `sudo`, `env` or `$(`), and ends at the line's end or its next `&&`, `||`, `;`, `|` or `&`; a
-  line ending in `\` goes on in the next, unless the `\` is in a comment. A `#` that starts a word ends the line when
-  no quote or backslash comes before it, outside a comment, in the `run:` block or script. The words after `corepack
-  enable` or `corepack disable` name package managers and run nothing. Its subcommand is its first word not starting
-  with `-`; an option before it other than `-s`, `-g` and their long forms makes it unreadable, and an option that
-  picks another package of the workspace or changes which packages it reads (`-C`, `--dir`, `-F`, `-r`, `--recursive`,
-  `-w`, `--prefix`, `--cwd`, and every long option holding `filter` or `workspace`, such as `--filter-prod`,
-  `--workspaces` or `--ignore-workspace`; also written `--name=value`), and a short option of more than one letter
-  (`-ws`, `-rw`, `-Csub`), is a finding anywhere in the command: the scan reads the root package manifest only.
-- **An install** is a step that may fetch packages: every package-manager command except those known to fetch
-  nothing, and the `pnpm/action-setup` action. Known to fetch nothing: the subcommands `run`, `exec` (pnpm), `test`,
-  `licenses`, `publish`, `pack`, `why`, `list`, `ls`, `audit` (without `fix` or `--fix`), `view`, `help`, `store
-  path`, `config get`, a script name of the package manifest that is not a built-in command of pnpm or yarn (pnpm
-  and yarn), and `corepack enable` or `disable`. So an install the scan does not know (`pnpm update`, `pnpm fetch`,
-  `npm install-test`, a missing subcommand, one holding `$`) is a finding, never an unread pass; so is any use of an
-  installer of another ecosystem (`go`, `uv`, `uvx`, `pip`, `pip3`, `pipx`, `cargo`, `gem`, `bun`, `bunx`, `deno`,
-  `brew`, `apt`, `apt-get`), any `${{` in `run:` text, a step's `shell:` other than `bash` or `sh`, a
-  package-manager setting by environment (an `npm_config_` or `pnpm_config_` name anywhere in `run:` text, read with
-  its quotes and backslashes dropped as the shell drops them; that name or `XDG_CONFIG_HOME` as a key of a workflow's,
-  job's, job container's or step's `env:`; an expression naming `env` (`github.env`) in an `env:` value; an `env:`
-  that is not a mapping; a job container's `options` that are not text, or name such a setting or `XDG_CONFIG_HOME`
-  or hold `--env-file`), and any mention in `run:` text
-  of `.npmrc`, `.pnpmfile`, `pnpm-workspace.yaml`, `.config/pnpm`, `XDG_CONFIG_HOME` or `GITHUB_ENV` (a write to one
-  of them can change how a later install runs). **A tool
-  install** is `install`, `i` or `add` with `--global` or `-g` (not yarn), `pnpm dlx`, `yarn dlx`, `npx`, `pnpx`,
-  `pnx`, `npm exec`, `corepack prepare` or the `pnpm/action-setup` action (which installs pnpm itself). Its packages
-  are the values of `--package` or `-p` or, with none, its first word after the subcommand not starting with `-`
-  (`dlx`, `npx`, `pnpx`, `pnx`, `npm exec`), or every such word (the others); when that first package is a package
-  manager, the command given to it is judged too. The action passes with an exact `version`, or with none when the
-  package manifest's `packageManager` is an exact pnpm; its input names are read without regard to case, and
-  `package_json_file` is a finding. The action's `run_install: true` and every other install are dependency
-  installs; only `pnpm install` and `pnpm i` can be frozen: with `--frozen-lockfile`, no option other than
-  `--offline`, `--prefer-offline`, `--ignore-scripts`, `-s` and `--silent` (so an option naming the lockfile, a
-  `--config.` option or one that lets install scripts run is a finding), and no package. A word holding `$` in an
-  install is a finding: its value cannot be read. A download pinned by a checksum (`curl` and `sha256sum`) is not an
-  install. Stated limits: a heredoc, a called script file, `eval`, a command name held in a variable (`$PM install`),
-  a job's `defaults.run.shell`, an action other than `pnpm/action-setup` that installs, and a `PATH` change
-  (`GITHUB_PATH`) are not read as above.
 - **Data.** Example values are synthetic.
 - **Ids.** A statement keeps its id while its meaning stays. A new behaviour takes the next free number in its group.
   A requirement id from `docs/PRD.md` is written `PRD-S5`.
 
 ## 1. Supply chain (SUP)
 
-**SUP-01** Every action and reusable workflow a workflow uses from outside this repository MUST be pinned by a full
-40-character commit SHA, and every container image by its `sha256` digest.
-- Examples (the scan reads the workflows and the actions of this repository; a local path passes only when it names
-  an action or a workflow file the scan reads; the test runs every row as a canary: a workflow file, an action or
-  both):
+**SUP-01** Every container image a workflow or an action of this repository runs MUST be pinned by its `sha256`
+digest.
+- Examples (the scan reads the workflows and the actions of this repository; the test runs every row as a canary: a
+  workflow file or an action):
 
-  | `uses:` value | Result |
+  | Image | Result |
   |---|---|
-  | `actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1` | passes |
-  | `./.github/actions/setup` (an action in this repository, whose `action.yml` the scan reads) | passes |
-  | `./tools/x` (a local action outside `.github/actions/`, which the scan does not read) | finding |
-  | a step's `./.github/workflows/d` (an action beside the workflows, which the scan does not read) | finding |
-  | `actions/checkout@v4` | finding |
-  | `actions/checkout@main` | finding |
-  | `actions/checkout@3d3c42e` (a short SHA) | finding |
-  | `docker://node:22` | finding |
-  | `docker://node@sha256:` followed by 64 hex characters | passes |
-  | a job's `uses: hniedner/workflows/.github/workflows/x.yml@v1` (a reusable workflow by tag) | finding |
-  | a job's `uses: ./.github/workflows/x.yml` (a reusable workflow in this repository) | passes |
+  | a step's `uses: docker://node:22` | finding |
+  | a step's `uses: docker://node@sha256:` followed by 64 hex characters | passes |
   | a job's `container: node:22` | finding |
   | a job's `services:` entry with `image: postgres:17` | finding |
   | `container:` or `services:` image `node@sha256:` followed by 64 hex characters | passes |
   | image `node:22@sha256:` followed by 64 hex characters (tag and digest, as Dependabot writes it) | passes |
-  | `./.github/actions/none` (no `action.yml` there that the scan reads: missing, or behind a symlinked folder) | finding |
-  | a composite action under `.github/actions/` whose step uses `actions/checkout@v4` | finding |
   | an action's `runs.image: docker://node:22` | finding |
   | an action's `runs.image: Dockerfile` (the Dockerfile's base image is not read) | finding |
   | an action's `runs.image: docker://node@sha256:` followed by 64 hex characters | passes |
 
-- Reason: a tag or branch can be moved to new code after review; a full SHA or digest cannot.
+  Checked elsewhere: that every action and reusable workflow used from outside this repository is pinned by a full
+  40-character commit SHA is zizmor's (its `unpinned-uses` audit, `.github/zizmor.yml`, in `ci.yml`'s static job);
+  zizmor's `unpinned-images` audit misses `node:22` at its default persona (MEASURED, zizmor 1.32.0), so images stay
+  here. zizmor reads every
+  action of the repository; this scan reads those under `.github/actions/` (stated limit: an action elsewhere, which
+  review holds, is not read here).
+- Reason: a tag can be moved to new code after review; a digest cannot.
 - Layer: static check.
 - Traces: PRD-S5.
 
-**SUP-02** Every workflow MUST grant its token no write scope at the top level.
-- Examples (the test runs every row as the top-level `permissions` of a canary workflow):
-
-  | Top-level `permissions` | Result |
-  |---|---|
-  | `contents: read` | passes |
-  | `{}` | passes |
-  | `read-all` | passes |
-  | missing | finding |
-  | `write-all` | finding |
-  | `contents: write` | finding |
-  | `id-token: write` | finding |
-
-  A job may widen its own permissions; SUP-03 limits where.
-- Reason: a job that needs a write scope names it, so every other job runs read-only even if the repository default
-  changes.
-- Layer: static check.
-- Traces: PRD-S5.
-
-**SUP-03** A job-level write scope MUST appear only in the jobs this table names; a scope the table does not name is
-allowed in no job.
-- Examples (the scan lists every job-level write scope in every workflow and compares it with this table; the test
-  plants each canary in turn):
+**SUP-03** A write scope a job holds MUST appear only in the jobs this table names; a scope the table does not name is
+allowed in no job. A job holds its own `permissions`, or, without them, the workflow's top-level grant.
+- Examples (the scan lists every write scope each job holds in every workflow and compares it with this table; the
+  test plants each canary in turn):
 
   | Scope | Allowed only in |
   |---|---|
@@ -163,7 +100,12 @@ allowed in no job.
   finding; `pages: write` in the publish job is a finding; `issues: write`
   in the mutation job is a finding; `packages: write`, `pull-requests: write`, `actions: write` or
   `attestations: write` in any other job, and `issues: write` in any job but the survivors job, is a finding; a job's
-  `permissions: write-all` is a finding.
+  `permissions: write-all` is a finding. A top-level `contents: write` over `ci.yml`'s `static` job without
+  `permissions` of its own is a finding; a top-level `id-token: write` over the publish job without `permissions` of
+  its own passes. A top-level write grant that every job overrides reaches no job and passes.
+
+  zizmor's `excessive-permissions` audit reads the same grants but passes a workflow whose one job inherits a top-level
+  write (MEASURED, zizmor 1.32.0), so the scan holds it.
 - Reason: the token that can create a tag cannot publish, and the token that can publish cannot write to the
   repository; a leak in one job costs only that job's power.
 - Layer: static check.
@@ -196,100 +138,6 @@ manifest declares for it, and `svelte` MUST be its only peer dependency.
 - Layer: static check.
 - Traces: PRD-S5.
 
-**SUP-05** Every dependency install in a workflow MUST install from the committed lockfile unchanged, and every tool
-install MUST name an exact version.
-- Examples (the test runs every row as a canary; a command row as a step of a canary workflow, alone and inside a
-  multi-line `run:` block):
-
-  | Step | Result |
-  |---|---|
-  | `pnpm install --frozen-lockfile` | passes |
-  | `pnpm install` | finding |
-  | `pnpm install --no-frozen-lockfile` | finding |
-  | `pnpm install --lockfile-only` | finding |
-  | `pnpm install --frozen-lockfile=false` | finding |
-  | `pnpm install --frozen-lockfile $FLAGS` | finding (`$FLAGS` cannot be read) |
-  | `pnpm -C site install` | finding |
-  | `pnpm/action-setup` with `run_install: true` | finding |
-  | `pnpm i` | finding |
-  | `pnpm add left-pad` | finding |
-  | `pnpm add left-pad@1.3.0` (a dependency install, even at an exact version) | finding |
-  | `pnpm/action-setup` with `version: 10` | finding |
-  | `pnpm/action-setup` with no `version` (it reads the exact `packageManager` of `package.json`) | passes |
-  | `curl -fsSL -o x.tgz <url>` then `sha256sum -c` (a checksum-pinned download) | passes |
-  | `npm install` | finding |
-  | `npm ci` | finding (the repository's lockfile is pnpm's) |
-  | `yarn install` | finding |
-  | `npm install --global npm@11.6.2` (a tool at a pinned version, not a dependency) | passes |
-  | `npm install --global npm@latest` | finding |
-  | `npm install --global npm@^11` | finding |
-  | `pnpm dlx publint@0.3.12` | passes |
-  | `npx publint@0.3.12` | passes |
-  | `npx -p publint@0.3.12 publint` | passes |
-  | `pnpm dlx publint` | finding |
-  | `npx publint` | finding |
-  | `npx -p publint publint@0.3.12` | finding (the package is `publint`, unversioned) |
-  | `npm exec publint` | finding |
-  | `corepack prepare pnpm@11.6.2 --activate` | passes |
-  | `corepack prepare pnpm@latest --activate` | finding |
-  | `echo ready && sudo npm ci` | finding |
-  | `pnpm update` | finding (not known to fetch nothing) |
-  | `pnpm $CMD` | finding |
-  | `pnpm install --frozen-lockfile --config.lockfile=false` | finding |
-  | `pnpm install --frozen-lockfile left-pad` | finding (a package named) |
-  | `pnpm install --frozen-lockfile --dangerously-allow-all-builds` | finding (it lets every install script run) |
-  | `pnpm install --frozen-lockfile --allow-build=esbuild` | finding |
-  | `pnpm install --frozen-lockfile --offline` | passes |
-  | `npm --prefix test install` | finding (an option before the subcommand that the scan does not read) |
-  | `pnpm --dir test install` | finding (another package of the workspace) |
-  | `pnpm --filter app gate` | finding (another package's script, not read) |
-  | `pnpm --filter-prod app gate` | finding |
-  | `pnpm test --filter=app` | finding |
-  | `pnpm install --frozen-lockfile -Csub` | finding |
-  | `npm run build --workspaces` | finding |
-  | `npm test -ws` | finding |
-  | `npm audit fix` | finding |
-  | `npx pnpm@11.6.2 add left-pad` | finding (the pinned pnpm runs an install) |
-  | `corepack enable pnpm` | passes (not an install) |
-  | `go install example.com/tool@latest` | finding (an installer of another ecosystem) |
-  | `yarnpkg add left-pad` | finding |
-  | `pnpm install # --frozen-lockfile` | finding (the flag is a comment) |
-  | `echo setup # note \` then `pnpm add left-pad` on the next line | finding (a comment does not continue) |
-  | `echo "a` then `# " && pnpm add left-pad` on the next line | finding (the `#` is inside a quote) |
-  | `echo \ #; pnpm add left-pad` | finding (the space is escaped, so the `#` starts no comment) |
-  | `npm_config_lockfile=false pnpm install --frozen-lockfile` | finding |
-  | a step with `env: {npm_config_lockfile: "false"}` | finding |
-  | a job container with `env: {npm_config_lockfile: "false"}` | finding |
-  | a job container with `options: -e npm_config_lockfile=false` | finding |
-  | `export npm_config_lockfile` | finding (a setting by environment, its value set elsewhere) |
-  | `export pnpm\_config_dangerously_allow_all_builds=true` | finding (the shell drops the backslash) |
-  | a step with `env: {XDG_CONFIG_HOME: ci}` | finding (pnpm reads its settings from there) |
-  | `echo "lockfile: false" >> pnpm-workspace.yaml` | finding |
-  | `echo "$SETTING" >> "$GITHUB_ENV"` | finding (a later step's environment, unread) |
-  | `pnpm ${{ inputs.cmd }}` | finding |
-  | `pnpm update` where the package manifest has a script `update` | finding (the built-in runs) |
-  | a package manifest script `lint: npx publint` | finding |
-  | a step with `shell: python {0}` | finding |
-  | a step with `working-directory: windows` running `pnpm install --frozen-lockfile` | passes (a project folder of SUP-10) |
-  | a step with `working-directory: tools` | finding (a `pnpm <script>` there runs a manifest the scan does not read) |
-  | a job with `defaults.run.working-directory: tools` | finding |
-  | a workflow with `defaults.run.working-directory: tools` | finding |
-  | `Pnpm/Action-Setup` with `run_install: true` | finding |
-  | `pnpm/action-setup` with `RUN_INSTALL: true` | finding |
-  | `pnpm/action-setup` with no version and `packageManager` `pnpm@11` | finding |
-  | `pnpm i` in a composite action | finding |
-  | `npm publish` | passes (not an install) |
-  | `pnpm gate` | passes (a script of the package manifest) |
-  | `pnpm run build` | passes (not an install) |
-  | `pnpm exec playwright test` | passes (not an install) |
-  | `corepack enable` | passes (not an install) |
-  | `test "$(pnpm licenses list --json \| jq 'has("Unknown")')" = false` | passes (not an install) |
-
-- Reason: development dependencies stay locked (PRD-S5): an install that may rewrite the lockfile, or a tool at a
-  floating version, can pull code nobody reviewed.
-- Layer: static check.
-- Traces: PRD-S5.
-
 **SUP-06** Dependency install scripts MUST NOT run, except for the packages of the reviewed allow-list.
 - Examples (the scan reads the package manager's settings; the test runs every row as a canary):
 
@@ -319,71 +167,81 @@ install MUST name an exact version.
   | `devEngines.packageManager` pnpm 9.15.9 beside an exact pnpm 12 `packageManager` | finding (pnpm and `pnpm/action-setup` take it first) |
   | a tracked `pnpm-workspace.yaml` in another folder | finding (an install there reads it) |
   | a tracked `package.yaml` | finding (a manifest the scan does not read) |
-  | a script `gate` in `site/package.json`, a package of the workspace | finding (SUP-05 reads the root's scripts only) |
-  | a script `gate` in a tracked `tools/package.json`, which `cd tools && pnpm gate` would run | finding |
-  | the same `tools/package.json` starting with a byte-order mark | finding (pnpm drops the mark and runs the script) |
+  | a `postinstall` script in a tracked `tools/package.json`, no project of a workspace | finding (an install in `tools/` runs it) |
+  | a workspace package's manifest starting with a byte-order mark | finding (pnpm drops the mark and reads it) |
+  | a job `env` `pnpm_config_dangerously_allow_all_builds` | finding (a setting by environment overrides the file) |
+  | a step `env` `PNPM_CONFIG_HOME` in an action | finding (it brings a settings file the scan does not read) |
+  | `pnpm/action-setup` with `package_json_file` | finding (it may take another manifest's pnpm) |
+  | `pnpm/action-setup` with an exact `version` | passes |
+  | a job `env` `CI` and `MY_npm_config_x` | passes (no setting) |
+  | a workflow `env` `NPM_CONFIG_LOCKFILE` | finding |
+  | a job container `env` `XDG_CONFIG_HOME` | finding |
+  | a job container's `options` passing `-e pnpm_config_dangerously_allow_all_builds=true` | finding |
+  | a job container's `options` with `--env-file` | finding (a file the scan does not read) |
+  | a job container's `options` that are a list, not text | finding |
+  | a job container's `options` passing `XDG_CONFIG_HOME` | finding |
+  | a job container's `options` with the setting split by quotes, `-e "npm_con""fig_lockfile=false"` | finding (the shell joins the word) |
+  | a job container's `options` that are an expression, `${{ matrix.opts }}` | finding (they cannot be read) |
+  | a job container's `options` `--user 1001` | passes |
+  | a step `env` that is an expression, not a mapping | finding (it cannot be read) |
+  | `pnpm/action-setup` with no inputs | passes |
+  | `pnpm/action-setup` whose inputs are text | finding (they cannot be read) |
+  | `pnpm/action-setup` with `version` and `Version` | finding (the runner reads input names without case) |
+  | `Pnpm/Action-Setup` with `PACKAGE_JSON_FILE` | finding |
+  | `pnpm/action-setup-x` with `package_json_file` (another action) | passes |
+  | `pnpm/action-setup` with `package_json_file` in an action | finding |
 
   The allow-list is the settings' `allowBuilds`, a block mapping (or `{}`, or missing); each allowed entry carries its
   reason in a comment holding a letter after its value on the same line, or on the line directly above it.
   `strictDepBuilds: true` is written. The settings may hold only `packages`, `pmOnFail`, `allowBuilds`,
   `strictDepBuilds`, `dangerouslyAllowAllBuilds` (`false` only), `minimumReleaseAge`, `minimumReleaseAgeExclude` and
-  `overrides`; any other key is a finding, because it is not read (`packages`, `pmOnFail`, the two release-age keys
-  and `overrides` are allowed and not judged here: none lets a dependency's script run). These rules are pnpm 12's,
-  so the package manifest's `packageManager` is an exact pnpm 12 and it has no `devEngines.packageManager`. A
-  settings file other than this one and those of SUP-10, and a manifest written as `package.yaml`, `package.yml` or
-  `package.json5`, is a finding. The root's manifest has no install hook (`pnpm:devPreinstall`, `preinstall`,
-  `install`, `postinstall`, `preprepare`, `prepare`, `postprepare`): pnpm runs them on every install, whatever the
-  allow-list says. Every other tracked `package.json` (a `packages` entry, a literal folder holding one, or any other)
-  holds no script at all: SUP-05 reads the root's scripts only, and a `cd` or a `working-directory` into its folder
-  would run them unread; one the scan cannot read is a finding, because pnpm reads more than JSON does (a
-  byte-order mark first). A missing or unreadable settings file, or one with a YAML directive (`%YAML`,
-  `%TAG`; so is every file this part's scans read), is "could not check". Stated limits: the user's and the runner's
-  global settings, a manifest's `pnpm` field (pnpm 12 does not read it), and whether a reason says why.
+  `overrides`; any other key is a finding, because it is not read (`packages`, `pmOnFail`, the two release-age keys and
+  `overrides` are allowed and not judged here: none lets a dependency's script run). These rules are pnpm 12's, so the
+  package manifest's `packageManager` is an exact pnpm 12 and it has no `devEngines.packageManager`. A settings file
+  other than this one and those of SUP-10, and a manifest written as `package.yaml`, `package.yml` or `package.json5`,
+  is a finding. No tracked `package.json` has an install hook (`pnpm:devPreinstall`, `preinstall`, `install`,
+  `postinstall`, `preprepare`, `prepare`, `postprepare`): pnpm runs them on every install in its folder, whatever the
+  allow-list says; one the scan cannot read is a finding, because pnpm reads more than JSON does (a byte-order mark
+  first). In the workflows and actions, an `env:` (of a workflow, a job, its container or a step) that is not a mapping
+  or names a key starting with `npm_config_` or `pnpm_config_`, or `XDG_CONFIG_HOME` or `PNPM_CONFIG_HOME`, in any case,
+  is a finding (pnpm reads those as settings over the file), and so are a job container's `options` that are not text,
+  hold an expression, or name such a key or `--env-file` (read with their quotes and backslashes dropped, as the shell
+  drops them), and a `pnpm/action-setup` step whose inputs are not a mapping or hold `package_json_file`. A missing or
+  unreadable settings file, or one with a YAML directive (`%YAML`, `%TAG`; so is every file this part's scans read), is
+  "could not check". Stated limits: the user's and the runner's global settings, a setting made in `run:` text (an
+  `export` or a write to `GITHUB_ENV`), a manifest's `pnpm` field (pnpm 12 does not read it), and whether a reason says
+  why.
 - Reason: an install script runs with the developer's and the runner's rights before any test or review.
 - Layer: static check.
 - Traces: PRD-S5.
 
-**SUP-07** The Dependabot configuration MUST cover npm for the repository root and GitHub Actions, each with a
-cooldown whose every day field is at least 1, and grouped version updates.
+**SUP-07** The Dependabot configuration MUST cover npm for the repository root and GitHub Actions, each with grouped
+version updates.
 - Examples (the scan reads `.github/dependabot.yml`; the test runs every row as a canary):
 
   | Configuration | Result |
   |---|---|
-  | `npm` for directory `/` and `github-actions`, each with a cooldown of at least 1 day and a `groups` entry for version updates | passes |
+  | `npm` for directory `/` and `github-actions`, each with a `groups` entry for version updates | passes |
   | the `npm` entry with `directories: ["/"]` | passes |
   | a `groups` entry with no `applies-to` (it then applies to version updates) | passes |
   | the `npm` entry missing | finding |
   | the `npm` entry for another directory only | finding |
-  | the `github-actions` entry without `cooldown` | finding |
+  | the `npm` entry with `directories: ["/*"]` only | finding (a glob is not read as covering) |
   | the `npm` entry without a group for version updates | finding |
   | the `github-actions` entry without a group for version updates | finding |
   | a group with `applies-to: security-updates` only | finding (no group for version updates) |
-  | a cooldown of `default-days: 0` | finding |
-  | an `npm` cooldown of `semver-patch-days: 3` and no other field | passes |
-  | an `npm` cooldown of `default-days: 0` and `semver-patch-days: 3` | finding |
-  | the `github-actions` cooldown with `semver-major-days: 30` | finding (GitHub Actions reads `default-days` only) |
-  | the `npm` entry with `open-pull-requests-limit: 0` | finding (version updates turned off) |
-  | the `npm` entry with `target-branch: next` | finding (a key the scan does not read) |
-  | the `npm` entry with an `ignore` entry `dependency-name: "*"` | finding (every update ignored) |
-  | the `npm` entry with `directories: ["/*"]` only | finding (a glob is not read as covering) |
-  | the `npm` entry with an `ignore` entry `dependency-name: vite` | finding (an ignore also stops security updates) |
-  | an `npm` cooldown of `default-days: 7` and `exclude: ["*"]` | finding (every dependency taken out of the delay) |
-  | a further `npm` entry for `/site` without `cooldown` | finding (every entry is judged) |
 
   An entry covers a folder for an ecosystem when its `package-ecosystem` is that ecosystem and its `directory`, or one
-  of its `directories`, is the folder (one trailing `/` ignored). Every entry is judged, under the statement of each
-  required folder it covers (SUP-07 when it covers none). Its `package-ecosystem` is `npm` or `github-actions`; it has
-  either a `directory` or a non-empty `directories` list of folders, not both. Its keys may only be
-  `package-ecosystem`, `directory`, `directories`, `schedule`, `commit-message`, `cooldown`, `groups`, `ignore` and
-  `open-pull-requests-limit` (at least 1). The one allowed `ignore` is `dependency-name: svelte` in the `npm` entry
-  for `/consumer` alone (CON-16): Dependabot's `ignore` stops security updates too. Its `cooldown` holds at least one
-  of `default-days`, `semver-major-days`, `semver-minor-days` and `semver-patch-days` (for GitHub Actions
-  `default-days`), each a whole number of at least 1, and no other field (`include` and `exclude` take dependencies
-  out of the delay). The file holds only `version: 2` and an `updates` list of mappings; another key, or a tracked
-  `.github/dependabot.yaml` beside it, is a finding. A missing or unreadable file, or one without `version: 2` or an
-  `updates` list of mappings, is "could not check". Stated limits: the schedule's interval and the groups' patterns
-  are not judged.
+  of its `directories`, is the folder (one trailing `/` ignored). Every entry that covers a required folder is judged,
+  so a clean entry beside it does not excuse it. A missing or unreadable file, or one without `version: 2` and an
+  `updates` list of mappings, is "could not check".
 
+  Checked elsewhere: that every entry has a cooldown is zizmor's (its `dependabot-cooldown` audit, `default-days` of at
+  least 7 days, `.github/zizmor.yml`); run with `--strict-collection`, zizmor also fails a configuration that breaks
+  Dependabot's schema. Held by the review of each change to the file: the keys that narrow or stop the updates
+  (`ignore`, `open-pull-requests-limit`, `target-branch`, a cooldown's `semver-*-days`, `include` and `exclude`), and a
+  second configuration file (`.github/dependabot.yaml`), which this scan does not read; the one reviewed `ignore` is
+  `svelte` for `/consumer` (CON-16).
 - Reason: grouped, delayed updates keep the review load small and let a bad release be withdrawn before it lands.
 - Layer: static check.
 - Traces: PRD-S5.
@@ -393,14 +251,10 @@ cooldown whose every day field is at least 1, and grouped version updates.
 
   | Workflows | Result |
   |---|---|
-  | one workflow on `pull_request`, with no filter, whose job `dependency-review` runs a step using `actions/dependency-review-action` | passes |
+  | one workflow on `pull_request` whose job `dependency-review` runs a step using `actions/dependency-review-action` | passes |
   | the same with the job id `review` | finding (the ruleset's required check `dependency-review` would never report) |
-  | that workflow with a `paths` filter on its `pull_request` trigger | finding (it would skip some pull requests) |
-  | that workflow with a `branches` filter on its `pull_request` trigger | finding |
   | that job with an `if:` condition | finding |
   | the review step with an `if:` condition | finding |
-  | a `paths-ignore` or `branches-ignore` filter | finding |
-  | a `types:` list on `pull_request` that omits any one of `opened`, `synchronize`, `reopened` (for example `[opened, synchronize]`) | finding (that pull request event is not reviewed) |
   | the step or its job with `continue-on-error: true` | finding |
   | the step with `warn-only: true` | finding |
   | the step with `fail-on-severity: low`, `fail-on-scopes: runtime, development`, `allow-licenses` and `allow-ghsas` | passes |
@@ -410,8 +264,6 @@ cooldown whose every day field is at least 1, and grouped version updates.
   | the step with `allow-dependencies-licenses: pkg:npm/xmlbuilder`, no version | finding |
   | the step with `fail-on-severity: critical` | finding |
   | the step with `base-ref` and `head-ref` | finding (a diff of one commit with itself is empty) |
-  | that job with `env: {INPUT_WARN-ONLY: "true"}` | finding |
-  | that job with `name: review`, and another job with `name: dependency-review` | finding (the other job reports the required check) |
   | a second job `dependency-review`, in another workflow, with an `if:` condition | finding |
   | the step with a `config-file` | finding (its settings are not in the workflow) |
   | the step with `vulnerability-check: false` | finding |
@@ -421,15 +273,17 @@ cooldown whose every day field is at least 1, and grouped version updates.
   | no workflow using `actions/dependency-review-action` | finding |
   | the step only in a workflow on `push` | finding |
 
-  Every job whose id is `dependency-review`, or whose `name` may report as it (in any case or spacing, an expression,
-  not text), is judged. The review step's inputs may only be
+  Every job whose id is `dependency-review` is judged. The review step's inputs may only be
   `fail-on-severity: low`, `fail-on-scopes` holding `runtime` and `development`, `allow-licenses` and `allow-ghsas`
   (the reviewed exceptions of decision 001, not judged here), `allow-dependencies-licenses` holding only
   comma-separated `pkg:npm/<name>@<exact version>` entries (decision 001's exemptions; the action ignores the version,
   so a version of such a package in any tracked `pnpm-lock.yaml` that no entry names is a finding, and so, while an
   entry exists, is a tracked lockfile of another package manager, which is not read), `warn-only: false`, `vulnerability-check: true` and
-  `license-check: true`; input names are read without regard to case, a value holding `${{` is a finding, and so is
-  an `INPUT_` name in the step's, job's or workflow's `env:`.
+  `license-check: true`; input names are read without regard to case, and a value holding `${{` is a finding.
+
+  Held by the review of each workflow change: the `pull_request` trigger's filters (`paths`, `branches` and their
+  `-ignore` forms) and its `types`, which would skip some pull requests; a job `name` that reports as
+  `dependency-review`; an `INPUT_` name in an `env:`, which can set an input.
 
 - Reason: a new or changed dependency is reviewed before it can merge; the `main` ruleset requires a check of that
   name, and the release record records that setting.
@@ -437,26 +291,22 @@ cooldown whose every day field is at least 1, and grouped version updates.
 - Traces: PRD-S5.
 
 **SUP-09** The Dependabot configuration MUST cover npm for the folder of each project with settings of its own, the
-consumer project's `/consumer` and the Windows tests' `/windows`, with a cooldown whose every day field is at least 1,
-and grouped version updates.
-- Examples (the scan reads `.github/dependabot.yml`; the test runs every row as a canary; cooldown and group are judged
-  as in SUP-07):
+consumer project's `/consumer` and the Windows tests' `/windows`, with grouped version updates.
+- Examples (the scan reads `.github/dependabot.yml`; the test runs every row as a canary; covering and the group are
+  judged as in SUP-07):
 
   | Configuration | Result |
   |---|---|
-  | an `npm` entry for directory `/consumer` with a cooldown of at least 1 day and a `groups` entry for version updates | passes |
-  | the `npm` entry with `directories: ["/", "/consumer"]`, cooldown and group as above | passes |
+  | an `npm` entry for directory `/consumer` with a `groups` entry for version updates | passes |
+  | the `npm` entry with `directories: ["/", "/consumer"]`, group as above | passes |
   | no `npm` entry covering `/consumer` | finding |
-  | the `/consumer` entry without `cooldown` | finding |
   | the `/consumer` entry without a group for version updates | finding |
-  | the `/consumer` entry with an `ignore` entry `dependency-name: svelte` | passes (CON-16 holds Svelte at the peer floor; a Svelte alert there is fixed by raising the floor) |
-  | an `npm` entry for directory `/windows`, cooldown and group as above | passes |
+  | an `npm` entry for directory `/windows`, group as above | passes |
   | no `npm` entry covering `/windows` | finding |
-  | the `/windows` entry with an `ignore` entry `dependency-name: svelte` | finding (the ignore is reviewed for `/consumer` only) |
 
   For each folder the statement applies when the repository tracks its `package.json` or `pnpm-workspace.yaml`, as
   SUP-10; with neither, it does not apply to that folder. Break that turns it red: the `/consumer` entry removed from
-  the configuration.
+  the configuration. The cooldown and the keys held by review are as in SUP-07.
 - Reason: the consumer project (CON-01 of `spec/package.md`) and the Windows tests (PRD-A5) each have their own
   manifest and lockfile, which the root's entry does not cover; their dependencies need the same delayed, grouped
   updates as the root's.
@@ -484,11 +334,11 @@ of the reviewed allow-list.
   | `windows/pnpm-workspace.yaml` allowing no package, an unlisted package with a script failing the install, and an optional dependency removed by an override | passes |
   | every package allowed in `windows/pnpm-workspace.yaml` | finding |
   | a `postinstall` script in `windows/package.json` | finding |
-  | a script `build` in `windows/package.json` | finding (a `pnpm build` in that folder runs text SUP-05 does not read) |
+  | a script `build` in `windows/package.json` | passes (not an install hook) |
 
   For each folder the statement applies when the repository tracks its `package.json` or `pnpm-workspace.yaml`; with
   neither, it does not apply to that folder. Each folder's manifest and its `packages` entries are judged as the
-  root's in SUP-06 (an exact pnpm 12, no install hook), and they hold no script at all.
+  root's in SUP-06 (an exact pnpm 12, no install hook).
 
   Break that turns it red: `esbuild: true` with no reason in the consumer's settings.
 - Reason: with settings like the root's (no build allowed, unlisted builds failing) the consumer's install refuses
@@ -696,10 +546,8 @@ a finding, and one that does not load, exports no version or has uncommitted cha
 | Statement | PRD ids |
 |---|---|
 | SUP-01 | PRD-S5 |
-| SUP-02 | PRD-S5 |
 | SUP-03 | PRD-S5 |
 | SUP-04 | PRD-S5 |
-| SUP-05 | PRD-S5 |
 | SUP-06 | PRD-S5 |
 | SUP-07 | PRD-S5 |
 | SUP-08 | PRD-S5 |
@@ -720,8 +568,17 @@ a finding, and one that does not load, exports no version or has uncommitted cha
 
 | PRD id | Statements | Coverage |
 |---|---|---|
-| PRD-S5 | SUP-01, SUP-02, SUP-03, SUP-04, SUP-05, SUP-06, SUP-07, SUP-08, SUP-09, SUP-10 | in part: "development dependencies locked, installs frozen" is SUP-05; the repository settings (secret scanning with push protection, Dependabot alerts and security updates, read-only default token, the required checks) are read by the owner into the release record |
+| PRD-S5 | SUP-01, SUP-03, SUP-04, SUP-06, SUP-07, SUP-08, SUP-09, SUP-10 | in part: "development dependencies locked, installs frozen" is held by the review of each workflow change (pnpm freezes the lockfile in CI by default); "actions pinned by commit SHA" and Dependabot's cooldown are zizmor's, in `ci.yml`'s static job (`pnpm run suppressions` refuses an inline zizmor ignore comment for either, and a tracked file `.gitignore` hides from it; a change to `.github/zizmor.yml` is held by review); the repository settings (secret scanning with push protection, Dependabot alerts and security updates, read-only default token, the required checks) are read by the owner into the release record |
 
 | PRD-S7 | REL-01, REL-02, REL-03, REL-04, REL-05, REL-06, REL-07, REL-08, REL-09, REL-10 | in part: the trusted-publisher set-up, the rehearsal, the owner's preview and approval and the release record are the owner's steps; all of REL-04, held by review; what REL-01, REL-03 and REL-07 name as held by review |
+
+SUP-05 (every install frozen and every tool pinned, read from `run:` text, the manifest's scripts, `working-directory`,
+`shell:` and pnpm/action-setup's version and `run_install`) is retired (#474): its reader of shell text had false passes
+and false failures of its own and caught no real mistake in 633 runs; the review of each workflow change holds it. Its
+id is not reused; its reading of settings by environment (the `env:` keys and a job container's `options`) and of
+pnpm/action-setup's `package_json_file` moved to SUP-06.
+
+SUP-02 (no write scope at the top level of a workflow) is retired (#474): a top-level grant reaches only the jobs
+without `permissions` of their own, and SUP-03 judges the grant each of those jobs inherits. Its id is not reused.
 
 PRD musts of the release path left to later parts: PRD-K3's version rules (REL-09 covers its release notes).

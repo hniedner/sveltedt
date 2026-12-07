@@ -111,6 +111,16 @@ describe("LOCAL-20", () => {
   it.each(table)("text filter %j keeps %s", (filter, expected) => {
     expect(found(values, text(filter))).toEqual(answer(expected, 8));
   });
+  // Beyond the spec's table: quotes that enclose nothing are no phrase, and after a phrase the text still splits at
+  // spaces into words
+  const more: [string, string][] = [
+    ['""red', "a b"],
+    ["“”red", "none"],
+    ['!"red apple" pear', "b"],
+  ];
+  it.each(more)("text filter %j keeps %s", (filter, expected) => {
+    expect(found(values, text(filter))).toEqual(answer(expected, 8));
+  });
   it("removes the combining marks of text already decomposed", () => {
     const decomposed = ["Cafe\u0301 au lait", "Cafe"];
     expect(found(decomposed, text('"cafe au"'))).toEqual(["a"]);
@@ -308,11 +318,20 @@ describe("LOCAL-24", () => {
       expect(message).toContain("filterValue");
       expect(message).not.toContain("s3cr3t");
     };
-    it("refuses a text filter that reads it, then answers", () => {
-      const query = build(rows());
-      remedyOf(refusal(() => query(text("x"))).message);
-      expect(ids(query(all).rows)).toEqual(["a", "b", "c"]);
-    });
+    // A filter's remedy is filterValue alone: searchable: false would not lift the refusal of a filter
+    it.each([
+      ["text filter", text("x")],
+      ["selection", selection(["x"])],
+    ])(
+      "refuses a %s that reads it, naming no searchable, then answers",
+      (_row, q) => {
+        const query = build(rows());
+        const message = refusal(() => query(q)).message;
+        remedyOf(message);
+        expect(message).not.toContain("searchable");
+        expect(ids(query(all).rows)).toEqual(["a", "b", "c"]);
+      },
+    );
     it("refuses a search that reads it, naming searchable too", () => {
       const query = build(rows());
       const message = refusal(() => query(search("x"))).message;

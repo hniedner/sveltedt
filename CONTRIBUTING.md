@@ -59,8 +59,9 @@ checks read tracked files: a new file counts once it is added with `git add`.
   - **trace:** ties each spec statement (`spec/*.md`) to the tests that prove it, through a `// @spec("<id>")`
     marker leading a test; a marked test that is skipped or failing, a marker with no test under it, or an id no
     spec holds is a finding; a statement no marker names counts as tested when the `check-repo` step that proves it
-    (`PROVES` in `scripts/trace.ts`) passed earlier in the same run, and is otherwise listed as not yet tested
-    (gates.md G6).
+    (`PROVES` in `scripts/trace.ts`) passed earlier in the same run, and is otherwise listed as not yet tested; a
+    statement whose layer is review is listed as held by review, and a marker that names it is a finding (gates.md
+    G6).
   - **diff-coverage:** at least 95 % of the changed lines under `src/` are covered (gates.md G4).
   - **browser:** Playwright runs `site/browser/` in Chromium, Firefox and WebKit against the built site, and judges
     the specs' markers. A failed test keeps its Playwright trace in `test-results/`, beside the consumer
@@ -72,8 +73,8 @@ checks read tracked files: a new file counts once it is added with `git add`.
 
 CI (`.github/workflows/ci.yml`) runs the same plus the secret scan of the commits and their messages, commitlint over
 their headers, actionlint and zizmor; its `gate` check is required on `main`. Mutation testing runs weekly
-(gates.md G8). Before a pull request, run the checks your change touches; run the whole `pnpm gate` when the change
-touches the gate, the build or many files.
+and before each release (gates.md G8). Before a pull request, run the checks your change touches; run the whole
+`pnpm gate` when the change touches the gate, the build or many files.
 
 ## Git hooks and commit headers
 
@@ -118,6 +119,10 @@ holds exactly three sections:
 - `## Upgrade impact`: breaking or not, and the steps an adopter takes. When a released commit is breaking, it says
   "breaking" in a sentence that does not deny it ("not breaking", "non-breaking").
 - `## Security`: each fixed vulnerability with its `GHSA-` or `CVE-` id, or `None`.
+
+**The mutation run.** Before the pull request whose merge tags the release merges, and after `main` was last merged
+into it, start the mutation run on its branch with `gh workflow run mutation.yml --ref <branch>`, then read the
+survivors in the "Mutation survivors" issue it updates. A run after the merge comes after the tag (gates.md G8).
 
 **The release list.** The same pull request sets the `version` of `site/src/release.ts` (the "New in this release"
 page of the release preview) to the version the release will get, or the `static` job fails with both versions.
@@ -167,8 +172,10 @@ authentication when the workflow cannot publish and a security fix cannot wait) 
   and code ownership cover it; a check that the gate job runs the gate unchanged is planned.
 - Inline suppressions: `pnpm run suppressions` refuses `svelte-ignore`, `@ts-expect-error`, `@ts-nocheck`,
   `jscpd:ignore`, `prettier-ignore` and the coverage hints the V8 provider reads in code files; typescript-eslint's
-  `ban-ts-comment` refuses `@ts-ignore`; ESLint ignores its inline configuration. The secret scan ignores gitleaks
-  allow comments and refuses a `.gitleaksignore`. A zizmor ignore comment is not refused; review covers it.
+  `ban-ts-comment` refuses `@ts-ignore`; ESLint ignores its inline configuration. The secret scan ignores gitleaks allow
+  comments and refuses a `.gitleaksignore`. A zizmor ignore comment for `unpinned-uses`, `excessive-permissions` or
+  `dependabot-cooldown` is refused, and so is a tracked file that `.gitignore` hides, which zizmor skips; another zizmor
+  ignore and a change to `.github/zizmor.yml` are covered by review.
 
 - CodeQL merge protection does not apply to Dependabot pull requests analysed by CodeQL default setup.
 - CodeQL default setup does not scan pull requests from forks.

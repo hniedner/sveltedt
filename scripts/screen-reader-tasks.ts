@@ -7,7 +7,7 @@
 export const DRIVEN = {
   table: ["N1", "N2", "N3", "N4"],
   sort: ["N5", "N6", "N7"],
-  pager: ["N8", "N9", "N10"],
+  pager: ["N8", "N9", "N10", "N11"],
 } as const;
 
 export interface Task {
