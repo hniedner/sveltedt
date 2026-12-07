@@ -24,9 +24,9 @@ A standard tool is judged by its exit code. A check of our own (`scripts/check-*
   *could not check*;
 - **distinct exit codes**: 0 pass, 1 finding, 2 crash or bad input, 3 could not check;
 - **could not check blocks** exactly like a finding, and it is reported under its own name, never as pass;
-- three non-blocking states, each exiting 0 and printed under its own name, never as pass: G6's *not yet tested*
-  and *held by review*, and *not applicable*, with its reason, when nothing of the step's kind is present (no site,
-  no stylesheet yet, no change under `src/`);
+- four non-blocking states, each exiting 0 and printed under its own name, never as pass: G6's *not yet tested*,
+  *held by review* and *PRD musts no statement traces*, and *not applicable*, with its reason, when nothing of the
+  step's kind is present (no site, no stylesheet yet, no change under `src/`);
 - **a planted canary** where a PRD statement asks for one: the inline-script scan (PRD-W4), the stylesheet scans
   (PRD-E1 and the theming statements), the class scan (THEME-08) and the workflow and settings scan (SUP-01, SUP-03
   and SUP-06 to SUP-10 of `spec/release.md`); the diff-coverage reader also reads a planted report first.
@@ -110,6 +110,17 @@ only on Linux, in CI.
   give the untested count; from 1.0 on a release needs every statement tested (PRD release criteria), except a
   statement whose layer is `review` alone, which the check lists under *held by review*; a marker that names it
   fails.
+- *PRD musts no statement traces* lists each requirement of `docs/PRD.md` whose `- **Priority:**` is `must` and
+  whose id no statement's `- Traces:` bullet names, and the PASS line counts them. Any PRD id in the bullet counts,
+  a statement held by review included. The step exits 0 on the list, before 1.0 and after: a must may wait for its
+  group, and release criterion 1 (no must untraced at 1.0) is checked by reading this list at the release, not by
+  the step failing. It fails on what would let a must drop out of the list unseen: a requirement section
+  (`#### PRD-<id>`, up to the next heading outside a code fence) with no or two priority lines, or a priority other
+  than `must`, `should` or `later`; an unclosed code fence; an id defined twice; a heading that looks like a
+  requirement but is not one (`### PRD-A1`, `#### PRD-A1: Title`); a Traces id the PRD does not hold. A
+  `docs/PRD.md` git does not track is could not check. The list says only that some statement names the must;
+  whether the statements cover all of it is the trace table's *in full* or *in part* in each spec file, kept by
+  review.
 
 ## G8. `mutation` (weekly and before a release)
 

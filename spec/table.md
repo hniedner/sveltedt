@@ -6747,13 +6747,7 @@ state in their own statements.
 | PRD-G2 | THEME-07 | in part: rule (b) for `style:` only; the other forms and rules (a), (c) to (e) come with the gate statements |
 | PRD-G4 | THEME-13, THEME-14 | in part: a rule that only the consumer project's tests can prove gets its marker statement with the consumer project |
 
-### PRD musts not yet traced
+### PRD musts no statement traces
 
-- Accessibility beyond the read-only table: PRD-A5, PRD-A7.
-- Large pages, size and memory: PRD-P1, PRD-P3, PRD-P4, PRD-P5.
-- Packaging: PRD-K1 and PRD-K2 (in part in `spec/package.md`).
-- Gate: PRD-G1, PRD-G3 (PRD-G2 in part, see above).
-- Documentation: PRD-D1 and PRD-D2 (in part in `spec/package.md`), PRD-D3 and PRD-D9 (in part, see above), PRD-D4, PRD-D5, PRD-D6, PRD-D7, PRD-D8.
-- Licence: PRD-L1.
-- Supply chain and publishing: PRD-S5, PRD-S7.
-- Test site and consumer project: PRD-W1, PRD-W2, PRD-W3, PRD-W4, PRD-W5, PRD-W6, PRD-W7, PRD-W8, PRD-W9, PRD-W10.
+The `trace` step reads them from the PRD and the statements' `Traces:` lines and lists them on every run, under
+*PRD musts no statement traces* (`docs/engineering/gates.md`, G6); no list is kept here by hand.
