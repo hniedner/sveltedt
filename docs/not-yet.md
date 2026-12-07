@@ -14,8 +14,7 @@ Planned, in this order:
   table that gives `columnState.widths` is affected, and rendered on the server it shows equal columns at the region's
   width until it hydrates.
 - **The sticky header and sticky columns** (PRD-B14; [#104], [#173]): they need the column and selection columns in
-  place first. The stripe that skips an open detail row (THEME-20) comes with them, since its last example needs sticky
-  cells.
+  place first.
 - **Accessibility beyond the automated checks**: forced colours (PRD-A8), 200 % zoom, 320 px width and text spacing
   (PRD-A11), right-to-left (PRD-I3), the "Skip past table" link (PRD-A9), the contrast check over the token pairs
   (PRD-A12), the target size of every control (PRD-A6), and the criterion-by-criterion proof of PRD section 4.3

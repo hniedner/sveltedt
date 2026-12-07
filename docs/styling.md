@@ -119,7 +119,7 @@ it.
 Two props change the body rows' look, each `true` by default, as DataTables' `display` class:
 
 - `striped`: every other data row, from the first, shows `--sdt-stripe`. The count starts on each page; the empty
-  and the stopped message are not counted.
+  and the stopped message are not counted, nor is an open detail row, so the rows after it keep their stripes.
 - `hover`: the data row under the pointer shows `--sdt-hover`, only where the device can hover (not on a touch
   screen).
 

@@ -234,9 +234,8 @@ is in [What SvelteDT does not do yet](not-yet.md). SvelteDT holds:
   on each page, and `hover` a surface on the data row under the pointer where the device can hover; each surface and
   the rows' text read a token, with system-colour fallbacks whose body text keeps a contrast of 4.5 (proved in
   Chromium, Firefox and WebKit); `false` turns one off, and a value that is not a boolean gets the alert
-  ([styling guide](styling.md)). Limits: a row class's background replaces both on its row; an open detail row counts
-  as a row for the stripe, so the rows after it swap stripes, until
-  [#104](https://github.com/hniedner/sveltedt/issues/104);
+  ([styling guide](styling.md)); an open detail row is not counted, so the rows after it keep their stripes. Limit: a
+  row class's background replaces both on its row;
 - cell borders, off by default: `cellBorders` draws a border between the columns in the divider's token, so that with
   the row dividers and the header's rule each side two cells share has one (proved in Chromium, Firefox and WebKit);
   a value that is not a boolean gets the alert.

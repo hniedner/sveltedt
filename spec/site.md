@@ -543,7 +543,7 @@ URL as VIEW-01 to VIEW-03 state them for the list page.
 - Traces: PRD-W7, PRD-W6.
 
 **FULL-04** The full page MUST show the rows its `rows`, `pageSize` and `page` parameters ask for.
-- Examples (the test runs every row; THEME-20 needs the first two):
+- Examples (the test runs every row; the stripe's views need the first two):
 
   | URL | Body rows |
   |---|---|
@@ -556,7 +556,7 @@ URL as VIEW-01 to VIEW-03 state them for the list page.
   `rows` takes only `none`; `pageSize` and `page` reach the table and the pager unchecked, so a typo shows by their own
   fault handling, as the `pageSize=4` row shows.
 
-- Reason: THEME-20 counts stripes on an empty page and on page 2 of `pageSize` 3; a URL reaches them in one step.
+- Reason: the stripe is viewed on an empty page and on a later page (THEME-62); a URL reaches each in one step.
 - Layer: real browser.
 - Traces: PRD-W6.
 

@@ -1823,8 +1823,9 @@ contains the word `not` anywhere (the operator, or `selector(:not(...))`), and i
   an inline configuration comment, which the check does not obey) is a finding too. Limits: only a declaration's
   top-level value is read, so a function, unit or word inside `calc()`, `min()` or a `var()` fallback, and the
   descriptors inside an at-rule (such as those of `@font-face`) pass unread, though the at-rule's own name is read
-  (`@property` is a finding); a feature web-features does not map passes unseen; a parse error is a finding even inside
-  `@supports`; any condition without the word `not` exempts its block, whose rules answer to the real-browser statement
+  (`@property` is a finding); a selector is looked up by its name only, so the syntax of its argument passes unread
+  (`:nth-child(odd of S)` passes, `:has()` is a finding); a feature web-features does not map passes unseen; a parse
+  error is a finding even inside `@supports`; any condition without the word `not` exempts its block, whose rules answer to the real-browser statement
   their markers name (THEME-13). The year is stricter than the floor: Baseline 2022 is what Chrome 108, Edge 108,
   Firefox 108 and Safari 16.2 shipped (the last releases of 2022), all below the floor, so a feature inside the floor
   that became Baseline later (such as `:has()`) is a finding until the allow-list names it.

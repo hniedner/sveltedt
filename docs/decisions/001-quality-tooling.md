@@ -96,9 +96,14 @@ each choice.
   Baseline year; MDN browser-compat-data 8.1.12, FETCHED 2026-12-04). `color-mix()` (Baseline 2023) is inside the
   floor at Chrome 111, Edge 111, Firefox 113, Safari 16.2 (MDN browser-compat-data `css.types.color.color-mix`,
   FETCHED 2026-12-05); the stylesheet uses it only in a `var()` fallback (THEME-01), which the check does not read
-  (the limit below), so it needs no allow-list entry.
+  (the limit below), so it needs no allow-list entry. The stripe's `:nth-child(odd of .sdt-row)` (THEME-20) is inside
+  the floor at Chrome 111, Edge 111, Firefox 113, Safari 9 (MDN browser-compat-data `css.selectors.nth-child.of_syntax`,
+  FETCHED 2026-12-07); the check reads only the selector's name, `nth-child`, which is older than Baseline, so it
+  needs no allow-list entry either.
 - **Measured limit:** only a declaration's top-level value is read: `round()`, `rcap` or `ruby` inside `calc()`, `min()`
-  or a `var()` fallback pass, as do at-rule descriptors; a feature web-features does not map passes unseen. The
+  or a `var()` fallback pass, as do at-rule descriptors; a selector is looked up by its name only, so the `of S`
+  argument of `:nth-child()` passes while `:has()` is a finding (measured 2026-12-07); a feature web-features does not
+  map passes unseen. The
   support statement says the stylesheet check has these limits.
 
 ## Duplication
