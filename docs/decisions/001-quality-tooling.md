@@ -191,8 +191,8 @@ Three more joined the list by the owner's decision, 2026-11-17, all development 
 
 - CC-BY-4.0 (Category B, READ): caniuse-lite, through browserslist under eslint-plugin-compat; needed from the
   pull request that brings the Svelte checks on.
-- MPL-2.0 (Category B, READ): lightningcss, through Vite and @tailwindcss/node; needed from the first build of the
-  component on.
+- MPL-2.0 (Category B, READ): lightningcss, through Vite and @tailwindcss/node, and since #627 directly, pinned
+  exactly for the size step (decision 014); needed from the first build of the component on.
 - 0BSD (Category A, READ: "Zero-Clause BSD"): tslib, through an optional WebAssembly part of Vite's bundler; needed
   from the first build of the component on.
 
