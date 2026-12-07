@@ -1680,9 +1680,10 @@ breaks the policy on purpose and the test must see the report; the site has no i
 
 Page "plain": sort, both filter kinds, clear and reset, the global search box, pager with sizes up to 1000 (PRD-P6) and
 the information line, a fixed 48 px app bar, a column `class`, an `align: "end"` column with a `headerClass`. The site
-uses no Tailwind: its pages import the stylesheet as an application without Tailwind does (PRD-T3).
+is a Tailwind 4 application: its pages import the stylesheet with the layered import (PRD-T3); the import without
+Tailwind is the consumer project's plain app (PRD-W8).
 
-- **Reason:** The common read-only use. One less moving part: the Tailwind host is the consumer project's (PRD-W8).
+- **Reason:** The common read-only use.
 - **Priority:** must
 
 #### PRD-W6
@@ -1736,16 +1737,21 @@ gallery with live tables in a static data mode, shaped as section 8 Q5 describes
 and, in tabs, the component code, the server handler and the last request and response.
 
 With 1.0.0 the gallery also holds the styling examples, and the README links to them: one page per way of styling,
-each a very attractive, professional table in light and dark, with its styling source shown. Each page loads only its
-own styling, so no page changes another's look. The five ways are plain CSS through the `--sdt-*` tokens; Tailwind 4
-utilities through the class hooks; and shadcn-svelte, daisyUI and Bootstrap 5.3, each mapping its own theme variables
-onto the `--sdt-*` tokens. The last three were chosen on 2026-12-06 by npm downloads (which count every framework) and
-the State of CSS 2025 survey (#573); neither State of CSS nor State of JS 2025 publishes figures for Svelte
-applications alone. Each page meets PRD-A1 and PRD-S1.
+each a very attractive, professional table in light and dark, with its styling source shown. The five ways are plain
+CSS, Tailwind 4 utilities, and the themes of shadcn-svelte, daisyUI and Bootstrap 5.3, each library's theme mapped onto
+the `--sdt-*` tokens. Each page styles the table only through what PRD-K3 guarantees (the tokens, the seven public
+classes, the documented ARIA state selectors and the class hooks), never through an internal `sdt-*` class, and loads
+only its own styling, so no page changes another's look. Each page meets PRD-A1 and PRD-S1. Whether the pages are very
+attractive and professional is judged by the owner's acceptance of the release preview (PRD-S7).
 
 - **Reason:** A visitor can read, see and try the table before installing; tested pages cannot drift from the code
   (owner, 2026-11-17, Q5). The styling examples show an adopter the table in their own application's look, made by
   the means they already use, as DataTables shows one styling example per CSS framework (owner, 2026-12-06).
+  shadcn-svelte and daisyUI were chosen on 2026-12-06 by npm downloads (bits-ui, which shadcn-svelte builds on;
+  daisyUI's count covers every framework) and the State of CSS 2025 survey (#573); neither State of CSS nor State of
+  JS 2025 publishes figures for Svelte applications alone. Bootstrap 5.3 is the one way that is not built on Tailwind,
+  is what an application moving from DataTables has, and is already a tested host (PRD-T11). The three library maps
+  are also the test of the token names before PRD-K3 holds them fixed at 1.0.
 - **Priority:** must
 
 #### PRD-W11
