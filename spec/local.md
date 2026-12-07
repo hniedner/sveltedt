@@ -21,7 +21,8 @@
   every row), the reason, the layer and a `Traces:` line; each test carries its statement's id.
 - **Layer.** Every statement of sections 1 to 6 is tested at the public interface: a test in the `node` environment
   imports `createLocalQuery` from `src/lib/local/query.ts` and calls it, except LOCAL-07, which runs the file in a plain
-  Node process, and LOCAL-42, which runs it in a browser. Section 7 states its own layer.
+  Node process, and LOCAL-42, which runs it in a browser; LOCAL-16 and LOCAL-46 run in a browser as well. Section 7
+  states its own layer.
 - **The options.** `createLocalQuery({ rows, columns, locale })` reads `rows`, a list of the application's row objects;
   `columns`, the column map: an object whose own keys are column ids, each holding an entry `{ value, type,
   sortValue, filterValue, searchable }`, every field optional, the three functions taking one object `{ row }`
@@ -336,11 +337,15 @@ any other kind is refused as in LOCAL-10.
   space for the `T`) and a microsecond fraction are read alike too (MEASURED 2026-12-04: Node 26.13.1, Chromium 159,
   Firefox 159 and WebKit 27.2 give the same time for each row above that is not empty). Outside the calendar or the
   clock the engines differ ('2024-02-30' is 1 March in Node, Chromium and Firefox and none in WebKit; Firefox alone
-  reads '2024-00-10', WebKit alone a 60th second; MEASURED the same day), so such text is empty. A date-only text is
-  UTC, a date
-  and time without an offset is local time (ECMAScript), so text with and without an offset compares by the host's
-  time zone; giving every value an offset avoids it.
-- Layer: public interface.
+  reads '2024-00-10', and with a space for the `T` an hour past 24 and a minute, second or offset minute past 59;
+  WebKit alone a 60th second; MEASURED the same day and 2026-12-06), so such text is empty. A date-only text is UTC, a
+  date and time without an offset is local time (ECMAScript), so text with and without an offset compares by the
+  host's time zone; giving every value an offset avoids it.
+- Layer: public interface, and in each browser of the site's browser tests, as LOCAL-42 loads the source, since Node's
+  own parser already refuses most text outside the clock: the test reads each text of the table above, and the texts
+  that an engine's own parser reads though they are outside the calendar or the clock, as empty or as the time given.
+  Break that turns it red: a planted source without any one range of the month, hour, minute, second or offset,
+  each in at least one engine (MEASURED 2026-12-06).
 - Traces: PRD-B21, PRD-S4.
 
 **LOCAL-17** A column whose entry declares `type: 'string'` MUST order its strings, numbers, bigints and booleans as
@@ -911,11 +916,14 @@ expressions cannot hold, with an `Error` that says it is too long to match and h
 - Examples: over rows a, b, c holding 'x', 'y', '一', the search, the text filter and the selection of one word of
   40,000 `x`, and of one word of 40,000 `一`, are each refused with a message under 200 characters that says "too long
   to match"; the search 'y' then gives b.
-- Reason: the host builds a regular expression per word, and one of about 32,000 characters or more is too large for
-  it in V8, the engine of Node and Chrome (other engines' limits differ, Safari's is higher); its own error would
-  repeat the whole text, which a server may log or return, and is no refusal that names the problem. A route caps its
-  texts (the guide's "On a server"), so the table's fields never reach this.
-- Layer: public interface.
+- Reason: the host builds a regular expression per word, and one of 32,767 characters or more is too large for it in
+  V8, the engine of Node and Chrome, and in Firefox, one of about a million in WebKit (MEASURED 2026-12-06: Chromium
+  159, Firefox 159, WebKit 27.2); its own error would repeat the whole text, which a server may log or return, and is
+  no refusal that names the problem. A route caps its texts (the guide's "On a server"), so the table's fields never
+  reach this.
+- Layer: public interface, and in each browser of the site's browser tests, as LOCAL-42 loads the source, with the
+  example's words at 1,100,000 characters, past every engine's limit. Break that turns it red: a planted source that
+  tests no two-byte text (Chromium and Firefox) or lets the host's own error through (each engine).
 - Traces: PRD-B21.
 
 ## Trace

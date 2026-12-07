@@ -5,6 +5,7 @@ import {
   expectedOrders,
   show,
 } from "../../../test/collation-pairs.ts";
+import { EMPTY, READS_AS } from "../../../test/date-texts.ts";
 import { createLocalQuery } from "./query.ts";
 import type { DataTableQuery } from "../types.ts";
 import type { LocalColumn, LocalQueryOptions } from "./query.ts";
@@ -310,22 +311,8 @@ describe("LOCAL-16", () => {
     ];
     expect(order(values, "asc", entry)).toEqual(ofIds("c e f g h b d a"));
   });
-  const readsAs: [string, string][] = [
-    ["2024-01-05T10:00:00+02:00", "2024-01-05T08:00:00.000Z"],
-    ["2024-01-05T10:00Z", "2024-01-05T10:00:00.000Z"],
-    ["2024", "2024-01-01T00:00:00.000Z"],
-    ["2024-02", "2024-02-01T00:00:00.000Z"],
-    ["+002024-01-05", "2024-01-05T00:00:00.000Z"],
-    ["2024-01-05 10:00:00.0019Z", "2024-01-05T10:00:00.001Z"],
-    ["2024-01-05T10:00:00.0009Z", "2024-01-05T10:00:00.000Z"],
-    ["2024-02-29", "2024-02-29T00:00:00.000Z"],
-    ["2024-01-01T24:00:00Z", "2024-01-02T00:00:00.000Z"],
-    ["2024-01-01T24:00Z", "2024-01-02T00:00:00.000Z"],
-    ["2024-01-01 24:00:00.0000Z", "2024-01-02T00:00:00.000Z"],
-    ["2024-01-01T24:00:00+02:00", "2024-01-01T22:00:00.000Z"],
-  ];
   // Between the dates a millisecond before and after its time: anything else, empty included, moves it
-  it.each(readsAs)("reads %s as %s", (text, iso) => {
+  it.each(READS_AS)("reads %s as %s", (text, iso) => {
     const time = Date.parse(iso);
     const values = [new Date(time - 1), text, new Date(time + 1)];
     expect(order(values, "asc", entry)).toEqual(ofIds("a b c"));
@@ -340,23 +327,7 @@ describe("LOCAL-16", () => {
     ];
     expect(order(values, "asc", entry)).toEqual(ofIds("a b c"));
   });
-  it.each([
-    "2024-1-5",
-    "2024-02-30",
-    "2023-02-29",
-    "2024-00-10",
-    "2024-01-00",
-    "2024-01-01T24:30:00Z",
-    "2024-01-01T10:60:00Z",
-    "2024-01-01T10:00:60Z",
-    "2024-01-05T10:00:00+24:00",
-    "-000000-01-01",
-    // With a space for the T, V8 reads these itself (MEASURED 2026-12-06, Node 26.13.1): only the guard empties them
-    "2024-01-05 10:00:00+24:00",
-    "2024-01-01 24:00:00.0001Z",
-    // V8 also reads a month past 12 in the years 0001 to 0012 itself
-    "0001-13-01",
-  ])("reads %s as empty", (text) => {
+  it.each(EMPTY)("reads %s as empty", (text) => {
     // A date of the year -271821 is the earliest there is: only an empty value sorts before it
     const earliest = new Date(-8.64e15);
     expect(order([earliest, text], "asc", entry)).toEqual(ofIds("b a"));
