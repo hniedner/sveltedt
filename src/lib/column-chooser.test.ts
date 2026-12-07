@@ -1,6 +1,6 @@
 import { render, within } from "@testing-library/svelte";
 import { tick } from "svelte";
-import { describe, expect, it, vi } from "vitest";
+import { describe, expect, it, onTestFinished, vi } from "vitest";
 import { columnOrder, movedColumnState, nextColumnState } from "./columns.js";
 import { watchAdditions } from "../../test/watch-additions.ts";
 import DataTable from "./DataTable.svelte";
@@ -583,6 +583,27 @@ describe("COL-12, move announcements in the simulated DOM", () => {
     expect(table.container.querySelector('[role="alert"]')).toBeNull();
     expect(seen.inRegion()).toBe(false);
     expect(seen.added()).toBe(1);
+  });
+
+  // The state that answers the move comes with a `columns` that is not a list: the order cannot be read
+  it("a move pending when the input turns invalid: the alert, and nothing announced", async () => {
+    const errors = vi.spyOn(console, "error").mockImplementation(() => {});
+    onTestFinished(() => errors.mockRestore());
+    const table = mount();
+    await beforeToggle(table, "open");
+    const seen = watchAdditions(table.container, "moved to position");
+    await pressMoveLater(table);
+    await table.rerender({
+      columns: "name" as unknown as DataTableColumn<Item>[],
+      columnState: follows,
+    });
+    expect(
+      within(table.container)
+        .getAllByRole("alert")
+        .map((alert) => alert.textContent),
+    ).toEqual(["This table cannot be shown."]);
+    expect(seen.added()).toBe(0);
+    expect(errors).toHaveBeenCalledOnce();
   });
 
   it("a new columnState that does not show the move announces nothing", async () => {
