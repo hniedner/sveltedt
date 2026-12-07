@@ -8,13 +8,8 @@ list (a feature tested in part is listed by hand).
 
 Planned, in this order:
 
-- **Columns** (PRD-B10, PRD-B11, PRD-B12, PRD-A7; [#89] to [#92]): the column chooser, hiding, reordering and
-  resizing, each with a way that needs no drag. They come as one group, after the local data source of 0.3.0.
-  Resizing sets the widths in the browser, as a strict content-security policy refuses them in the markup: only a
-  table that gives `columnState.widths` is affected, and rendered on the server it shows equal columns at the region's
-  width until it hydrates.
-- **The sticky header and sticky columns** (PRD-B14; [#104], [#173]): they need the column and selection columns in
-  place first.
+- **The sticky header and sticky columns** (PRD-B14; [#104], [#173]): they were planned after the column and
+  selection columns, which are in place.
 - **Accessibility beyond the automated checks**: forced colours (PRD-A8), 200 % zoom, 320 px width and text spacing
   (PRD-A11), right-to-left (PRD-I3), the "Skip past table" link (PRD-A9), the contrast check over the token pairs
   (PRD-A12), the target size of every control (PRD-A6), and the criterion-by-criterion proof of PRD section 4.3
@@ -23,18 +18,18 @@ Planned, in this order:
 - **Announcing a local page that keeps its row count** ([#414]): with the local data source, a page change, search
   or filter that leaves the number of rows on the page unchanged is not announced (LOCAL-35); the live count
   changes only with that number, as the source never sets `busy`.
-- **Screen-reader runs beyond the first task script** (PRD-A5, [#432]): NVDA runs the first part of the
+- **Screen-reader runs beyond the first task script** (PRD-A5, [#637], [#638]): NVDA runs the first part of the
   [screen-reader task script](screen-reader-tasks.md) in Firefox, Chrome and Edge in the Windows workflow, which is
   not a required check; filters, loading, selection and moving a column are not in the script yet, VoiceOver is not
-  driven in CI, and no screen reader is run by hand before the 1.0 release.
+  driven in CI, the release notes do not yet say which reader runs are not done, no record of the reader and browser
+  versions is kept per release, and no screen reader is run by hand before the 1.0 release.
 - **The browser floor and real Safari** (PRD-E1, [#181]): the tests run in the browsers' current versions, not in
   Chrome and Edge 114, Firefox 128 or Safari 17; those floor versions are covered only in part, by static checks of
   the JavaScript APIs and the stylesheet; WebKit stands for Safari, which Playwright cannot drive.
 - **Styling variants, and the sort mark at an aligned edge** (PRD-T13, PRD-T10, PRD-T14 in part; [#118], [#400]):
   `orderColumn`, the compact variant, and the sort mark at the edge a column's `align`
   names. Until then the public classes and the class hooks of the [styling guide](styling.md) style the table.
-- **The test site's page with every feature** (PRD-W6, [#172]) and its check that the site imports SvelteDT only
-  through the package's exports (PRD-W1): the page needs the features above, and the import check is not yet built.
+- **The test site's page with every feature** (PRD-W6, [#172]): the page needs the features above.
 - **Speed and memory budgets** (PRD-P1, PRD-P4, PRD-P6, and the 50,000-row dataset they run on, PRD-W3): SvelteDT
   renders every row it is given, with no virtualisation, but its speed with 1,000 rows is not yet held to a budget. Its
   bundle and stylesheet sizes are (PRD-P3, PRD-P5).
@@ -59,6 +54,11 @@ Not yet scheduled:
 - **A `CHANGELOG.md` and upgrade notes** (PRD-D5): until then, the notes of each release on GitHub say what changed and
   its upgrade impact.
 
+After the 1.0 release, as PRD-A5's hand runs:
+
+- **Further screen readers and touch** (PRD-A13, PRD-A14, PRD-E2): the task script with JAWS and Chrome, with
+  VoiceOver on iOS and with TalkBack on Android, and touch in emulated iOS Safari and Android Chrome.
+
 Not planned (owner's decisions; each may follow if adopters ask):
 
 - **A `layout` option**: the table keeps one fixed order of its parts, takes the application's content through
@@ -66,8 +66,6 @@ Not planned (owner's decisions; each may follow if adopters ask):
 - **An advanced-search builder** (conditions combined with and/or): it stays the application's (PRD section 5.2),
   shown in the `panels` snippet; a separate optional component may follow.
 
-[#89]: https://github.com/hniedner/sveltedt/issues/89
-[#92]: https://github.com/hniedner/sveltedt/issues/92
 [#100]: https://github.com/hniedner/sveltedt/issues/100
 [#104]: https://github.com/hniedner/sveltedt/issues/104
 [#118]: https://github.com/hniedner/sveltedt/issues/118
@@ -81,6 +79,7 @@ Not planned (owner's decisions; each may follow if adopters ask):
 [#309]: https://github.com/hniedner/sveltedt/issues/309
 [#400]: https://github.com/hniedner/sveltedt/issues/400
 [#414]: https://github.com/hniedner/sveltedt/issues/414
-[#432]: https://github.com/hniedner/sveltedt/issues/432
 [#460]: https://github.com/hniedner/sveltedt/issues/460
 [#461]: https://github.com/hniedner/sveltedt/issues/461
+[#637]: https://github.com/hniedner/sveltedt/issues/637
+[#638]: https://github.com/hniedner/sveltedt/issues/638

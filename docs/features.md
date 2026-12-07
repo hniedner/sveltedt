@@ -134,6 +134,18 @@ is in [What SvelteDT does not do yet](not-yet.md). SvelteDT holds:
   "Clear column filters" included, calls `onfilters` once with the whole next `filters` record: the other entries as
   given, and no key for a column whose next state applies nothing (proved by component tests and in the three
   engines);
+- the columns, driven by the application's `columnState` (`hidden`, `order`, `widths`), which it keeps and stores:
+  with `oncolumnstate`, the button "Columns" opens the column chooser, a dialog with a checkbox per column (the last
+  shown column cannot be hidden) and "Move earlier" and "Move later" per entry; each header cell holds a grip that
+  takes mouse, pen and touch drags to reorder. With `widths` the columns are resizable: each header cell ends with a
+  separator, a Tab stop that Left, Right, Home and End move in steps of 10 px and that takes a drag, and the
+  chooser's "Narrower" and "Wider" resize with one pointer and no drag. Every drag has a way with one press and a way
+  by keyboard. Each change calls `oncolumnstate` once with the whole next column state and shows on screen only once
+  `columnState` does; a move is announced. A hidden column keeps its place in the sort, which the table then states
+  in words before the table, and its filter, whose badge is marked as a hidden column's. An invalid column state gets
+  the alert. Proved by component tests, and in Chromium, Firefox and WebKit on the test site's columns page. The
+  widths are set in the browser, as a strict content-security policy refuses them in the markup, so a
+  server-rendered table that gives `widths` shows equal columns until it hydrates;
 - row selection, driven by the application's `selection` (`isSelected({ row })` and `name({ row })`): a first column
   of boxes, its header cell a column header with no visible text. Each row's box is named by `name` and shows
   `isSelected`; the header box, "Select all rows on this page" (the `selectPage` message), is checked while every row
