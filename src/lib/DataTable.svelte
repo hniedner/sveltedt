@@ -24,6 +24,7 @@ The data table. Its props are {@link DataTableProps}.
   import { validateTable } from "./validate.js";
   import { TableView } from "./view.svelte.js";
   import {
+    CONTROL_WIDTH,
     draggedWidth,
     drawnWidth,
     pinWidth,
@@ -245,11 +246,11 @@ The data table. Its props are {@link DataTableProps}.
   const shownColumns = $derived(
     orderedColumns.filter((column) => !hidden.includes(column.id)),
   );
+  // The number of the box and details columns given
+  const controls = $derived((selection ? 1 : 0) + (detail ? 1 : 0));
   // The number of cells in a row, the box and details columns' included (SEL-13, CHILD-17), which the cells that span
   // a row span (the stopped and empty rows, a detail row)
-  const span = $derived(
-    shownColumns.length + (selection ? 1 : 0) + (detail ? 1 : 0),
-  );
+  const span = $derived(shownColumns.length + controls);
   // The keys of the open rows' ids (CHILD-02); read only while the input is valid
   const open = $derived(new Set((expanded ?? []).map(rowKey)));
   // A detail row's id: unique per table, free of white space whatever the row id, and the same on the server, as the
@@ -275,6 +276,8 @@ The data table. Its props are {@link DataTableProps}.
   // The dragged width of column `id` during the drag, null otherwise
   const previewOf = (id: string): number | null =>
     resizing?.id === id ? resizing.width : null;
+  // The table's width while the columns are resizable: the shown columns' widths and the box and details columns'
+  // (SEL-12, CHILD-12)
   const tableWidth = $derived(
     sizing === null
       ? null
@@ -282,10 +285,12 @@ The data table. Its props are {@link DataTableProps}.
           (sum, column) =>
             sum +
             (previewOf(column.id) ?? drawnWidth(sizing.widths, column.id)),
-          0,
+          controls * CONTROL_WIDTH,
         ),
   );
   $effect(() => pinWidth(table, tableWidth));
+  $effect(() => pinWidth(boxHead, sizing ? CONTROL_WIDTH : null));
+  $effect(() => pinWidth(detailsHead, sizing ? CONTROL_WIDTH : null));
   // What the header cells' separators report: a press, a move and a release at a point, and a drag ended with no
   // release (Escape, a cancelled pointer, the separator gone). One separator holds a drag at a time, so a second
   // pointer's press starts nothing (COL-31). The object stays the same while the columns are
@@ -456,6 +461,10 @@ The data table. Its props are {@link DataTableProps}.
   // otherwise)
   let region = $state<HTMLDivElement | null>(null);
   let table = $state<HTMLTableElement | null>(null);
+  // The box and details columns' header cells, pinned at their width while the columns are resizable (SEL-12,
+  // CHILD-12)
+  let boxHead = $state<HTMLTableCellElement | null>(null);
+  let detailsHead = $state<HTMLTableCellElement | null>(null);
   let cancelButton = $state<HTMLButtonElement | null>(null);
   let retryButton = $state<HTMLButtonElement | null>(null);
   // A focused button about to go hands focus to the table, which takes it without scrolling (A11Y-28, A11Y-30). The
@@ -611,7 +620,11 @@ The data table. Its props are {@link DataTableProps}.
         </caption>
         <thead>
           <tr class="sdt-head-row">
-            {#if selection}<th class="sdt-th" scope="col">
+            {#if selection}<th
+                class="sdt-th sdt-control"
+                scope="col"
+                bind:this={boxHead}
+              >
                 <input
                   type="checkbox"
                   aria-label={words.selectPage}
@@ -621,7 +634,11 @@ The data table. Its props are {@link DataTableProps}.
                   onclick={selectPage}
                 />
               </th>{/if}
-            {#if detail}<th class="sdt-th" scope="col">
+            {#if detail}<th
+                class="sdt-th sdt-control"
+                scope="col"
+                bind:this={detailsHead}
+              >
                 <span class="sdt-sr-only">{words.detailsColumn}</span>
               </th>{/if}
             {#each shownColumns as column (column.id)}
@@ -664,7 +681,7 @@ The data table. Its props are {@link DataTableProps}.
               {@const isOpen = open.has(rowKey(rowId))}
               <tr class={["sdt-row", rowClass?.({ row })]}>
                 {#if selection}{@const shown = selection.isSelected({ row })}<td
-                    class="sdt-cell"
+                    class="sdt-cell sdt-control"
                   >
                     <input
                       type="checkbox"
@@ -675,7 +692,7 @@ The data table. Its props are {@link DataTableProps}.
                       onclick={(event) => selectRow(row, () => shown, event)}
                     />
                   </td>{/if}
-                {#if detail}<td class="sdt-cell">
+                {#if detail}<td class="sdt-cell sdt-control">
                     <button
                       type="button"
                       class="sdt-button"

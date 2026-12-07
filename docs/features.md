@@ -144,8 +144,8 @@ is in [What SvelteDT does not do yet](not-yet.md). SvelteDT holds:
   an object with both functions, a missing callback, or a `name` that is empty, not a text or throws (or an
   `isSelected` that throws) for a row given gets the alert, which keeps "Reset table". Proved by component tests, and
   in Chromium, Firefox and WebKit on the test site's selection page: a box shows only what `isSelected` says, also
-  after a press the application refuses, Shift+Space, and the box column staying first when columns move. Limit,
-  until [#579](https://github.com/hniedner/sveltedt/issues/579): the box column's width while columns are resizable;
+  after a press the application refuses, Shift+Space, the box column staying first when columns move, and the box
+  column 40 px wide, counted in the table's width, while columns are resizable;
 - child rows, driven by the application's `expanded` (the ids of the open rows; 1 and "1" are one id): with the
   `detail` snippet, a column after the box column whose header cell is a column header that says "Details" (the
   `detailsColumn` message) to assistive technology and shows no text, and in each row a disclosure button named by
@@ -157,9 +157,10 @@ is in [What SvelteDT does not do yet](not-yet.md). SvelteDT holds:
   or `cellClass`, and is not counted by the live count. The empty and stopped cells span the details column. A
   `detail` that is not a snippet, a `detail` without a `detailName` or an `onexpand`, an `expanded` that is not a list
   of row ids, or a `detailName` that gives no text for a row gets the alert, which keeps "Reset table". Proved by
-  component tests, and focus staying on a pressed button in Chromium, Firefox and WebKit on the test site's selection
-  page. Limits: the Tab order through a detail row and the details column's place and width when columns move or
-  resize are not yet proved in a browser ([#579](https://github.com/hniedner/sveltedt/issues/579)); the button shows
+  component tests, and in Chromium, Firefox and WebKit on the test site's selection page: focus staying on a pressed
+  button, and the details column 40 px wide, counted in the table's width, while columns are resizable. Limits: the
+  Tab order through a detail row and the details column's place when columns move are not yet proved in a browser
+  ([#579](https://github.com/hniedner/sveltedt/issues/579)); the button shows
   its open or closed state to assistive technology only, not to the eye
   ([#580](https://github.com/hniedner/sveltedt/issues/580)); focus does not yet move to the button when a detail row
   that holds it closes ([#582](https://github.com/hniedner/sveltedt/issues/582));
