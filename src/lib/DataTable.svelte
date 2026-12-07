@@ -7,6 +7,7 @@ The data table. Its props are {@link DataTableProps}.
   import { columnOfCell, headerCellOf } from "./cells.js";
   import { rowKey } from "./checks.js";
   import { columnOrder, movedColumnState } from "./columns.js";
+  import { detailRows } from "./detail-rows.js";
   import { faultLine } from "./faults.js";
   import { appliedFilter, applies } from "./filters.js";
   import { nextExpanded, nextFilters } from "./intents.js";
@@ -517,39 +518,25 @@ The data table. Its props are {@link DataTableProps}.
       if (goneRetry) keepFocus(retryButton);
     });
   });
-  // The rows the DOM shows, set after each update; a detail row's id counts its row's place in them (detailId)
-  let drawn: readonly Row[] = [];
-  $effect(() => {
-    drawn = pageRows;
-  });
-  // The detail row that holds focus, as its row and its row's details button; null while focus is elsewhere. Among the
-  // body rows only a detail row has an id, and its row comes directly before it. Found by :focus-within, which also
-  // works inside a shadow root, where document.activeElement is the host
-  function focusedDetail(): { row: Row; button: HTMLElement } | null {
-    const holder = table?.querySelector(":scope > tbody > tr[id]:focus-within");
-    if (!holder) return null;
-    const row =
-      drawn[drawn.findIndex((_, index) => detailId(index) === holder.id)];
-    const before = holder.previousElementSibling as Element;
-    const button = before.querySelector(":scope > td.sdt-control > button");
-    return { row, button: button as HTMLElement };
-  }
+  // The drawn detail rows, which each detail row's bind:this keeps (CHILD-13)
+  const drawnDetails = detailRows();
   // When `expanded` closes a detail row that holds focus and its row stays, focus moves to that row's button, not to
-  // the page body (CHILD-13). As for "Cancel" above, a pre-effect runs before the DOM update removes the detail row
-  // (not under Svelte's experimental.async, where blocks update first: a stated limit, #616)
+  // the page body (CHILD-13); the button is in the row directly before the detail row. As for "Cancel" above, a
+  // pre-effect runs before the DOM update removes the detail row (not under Svelte's experimental.async, where blocks
+  // update first: a stated limit, #616). With no `detail` the button goes too, so focus is not moved
   $effect.pre(() => {
-    if (fault !== null) return;
+    if (fault !== null || !detail) return;
     const kept = open;
-    const shown = pageRows;
     untrack(() => {
-      const focused = focusedDetail();
-      if (!focused) return;
-      const key = rowKey(getRowId({ row: focused.row }));
-      if (
-        !kept.has(key) &&
-        shown.some((row) => rowKey(getRowId({ row })) === key)
-      )
-        focused.button.focus();
+      const closing = drawnDetails.closing(kept);
+      if (closing === null) return;
+      const [key, element] = closing;
+      if (pageRows.some((row) => rowKey(getRowId({ row })) === key))
+        (
+          (element.previousElementSibling as Element).querySelector(
+            ":scope > td.sdt-control > button",
+          ) as HTMLElement
+        ).focus();
     });
   });
 </script>
@@ -766,7 +753,14 @@ The data table. Its props are {@link DataTableProps}.
               </tr>
               <!-- No rowClass, no cellClass and no class of its own: the detail row is not a data row (THEME-53,
                    THEME-65) -->
-              {#if detail && isOpen}<tr id={detailId(index)}>
+              {#if detail && isOpen}<tr
+                  id={detailId(index)}
+                  bind:this={
+                    () => drawnDetails.get(rowKey(rowId)),
+                    (element: HTMLTableRowElement | null) =>
+                      drawnDetails.keep(rowKey(rowId), element)
+                  }
+                >
                   <td class="sdt-cell" colspan={span}>
                     {@render detail({ row })}
                   </td>
