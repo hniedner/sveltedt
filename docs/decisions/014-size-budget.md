@@ -4,7 +4,7 @@ The method behind SIZE-01 to SIZE-05 of `spec/package.md` and the gate step `siz
 with the library-first evaluation of method section 8. Figures were measured on 2026-12-07 with Vite 8.4.1, Rolldown
 1.3.4, Svelte 5.59.2 and `@sveltejs/vite-plugin-svelte` 7.3.2, gzip at level 9; KB is 1,000 bytes (PRD-P3).
 
-- **Need:** PRD-P3 (at most 34 KB gzip for a probe entry importing the table and the pager, built by the repository's
+- **Need:** PRD-P3 (at most 35 KB gzip for a probe entry importing the table and the pager, built by the repository's
   Vite in production mode, every emitted chunk counted with the Svelte runtime; Vite and its minifier pinned; a size
   report kept by CI with gzip, minified and brotli figures and a runtime-external build; proven able to fail by a
   planted static and a planted dynamic import; the stylesheet at most 8,000 bytes gzip) and PRD-P5 (each further
@@ -26,8 +26,9 @@ with the library-first evaluation of method section 8. Figures were measured on 
   the tip of the branch `feat/selection` at bba88b92 (merge of #602), before selection merged into main, over the
   budget of the time (32,000 B)**. The import reading is taken (reviewer, 2026-12-07): PRD-P3 says "a probe entry
   importing the table and the pager", and `mount` is the Svelte runtime every application pays once, whatever table it
-  shows. Both readings and the headroom went to the owner the same day; the mount reading's 32,979 bytes are within
-  the budget of 34,000 bytes set later that day.
+  shows. Both readings and the headroom went to the owner the same day; this record holds no answer from him on the
+  reading, and the import reading stays the measure. Mounting added 1,647 bytes on main and 1,655 on `feat/selection`,
+  so a mount reading would stay about 1.6 KB above the import reading under any budget (INFERRED).
 - **What is pinned:** Vite and Rolldown, exactly. Vite 8 bundles with Rolldown, and its minifier (Oxc's) runs inside
   Rolldown; esbuild is only an optional peer and is not installed. Vite asks for `~1.3.4`, so Rolldown can move
   without Vite. Svelte and the Svelte plugin also move the figure; PRD-P3 does not pin them, and the report records
@@ -39,17 +40,19 @@ with the library-first evaluation of method section 8. Figures were measured on 
 
   | Figure, gzip 9                             | main                                      | feat/selection, bba88b92 | Budget   |
   | ------------------------------------------ | ----------------------------------------- | ------------------------ | -------- |
-  | probe                                      | 30,238 B (minified 84,629, brotli 27,465) | 31,324 B                 | 34,000 B |
+  | probe                                      | 30,238 B (minified 84,629, brotli 27,465) | 31,324 B                 | 35,000 B |
   | probe, `svelte` external                   | 13,376 B                                  |                          | none     |
   | stylesheet as packed                       | 7,274 B (raw 24,985, brotli 6,205)        | 7,442 B                  | 8,000 B  |
   | `./connection`, difference                 | 1,738 B                                   | 1,679 B                  | 8,000 B  |
   | `./local`, difference                      | 4,205 B                                   | 4,154 B                  | 8,000 B  |
   | `./query`, difference (standalone 3,653 B) | 3,378 B                                   |                          | 8,000 B  |
 
-- **The probe budget raised (owner, 2026-12-07, #627):** from 32,000 to 34,000 bytes. The 0.5.0 candidate measured
-  31,573 B in CI (427 B left; the `svelte`-external build 14,698 B), progressive population (#604) measured +268 B in
-  its probe, and the musts without code (#104, #608, #173, #466) were estimated at 600 to 1,230 B more (INFERRED).
-  The figures in the table above stay as measured; only the budget column moved.
+- **The probe budget raised (owner, 2026-12-07, #627):** from 32,000 to 35,000 bytes. The 0.5.0 candidate measured
+  31,573 B in CI (427 B left; the `svelte`-external build 14,698 B), progressive population (#604) measured +268 B in a
+  local probe, and the other 1.0 musts without code were estimated (INFERRED) at 600 to 1,230 B (#104, #608, #173, #466)
+  and 200 to 820 B (#118, #100, #414, #616, #400): 32,641 to 33,891 B in all. 34,000 B would leave about 110 B at the
+  upper estimate; 35,000 B leaves about 1.1 KB, room for a change in Svelte's runtime, which is not pinned. The figures
+  in the table above stay as measured; only the budget column moved.
 - **A re-base:** the pull request that moves Vite or Rolldown runs the size step, records the new versions in
   `scripts/check-size.ts` and writes the old and new figures in its text; the budgets stay. Dependabot moves Vite and
   Rolldown in groups of their own, so that pull request holds no other update back. A dependency of the packed manifest

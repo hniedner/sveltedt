@@ -1289,7 +1289,7 @@ Svelte's minor changes; budgets change only through that record. The pager does 
 
 #### PRD-P3
 
-Size (KB = 1,000 bytes): at most 34 KB min+gz for a probe entry importing the table and the pager, built by the repo's
+Size (KB = 1,000 bytes): at most 35 KB min+gz for a probe entry importing the table and the pager, built by the repo's
 Vite in production mode, all emitted JS (every chunk, eager and lazy) gzipped at level 9, Svelte runtime share included.
 Vite, and its minifier when that is a separate package, are pinned to exact versions recorded beside the budget, and the
 check fails when the installed versions differ, so an upgrade is a recorded re-base of the budget, never a silent one.
@@ -1301,16 +1301,17 @@ report (the file exactly as it ships in the packed tarball: raw bytes, gzip leve
 8,000 bytes gzip; a breach stops work and goes to the owner, and a planted growth must turn the check red.
 
 - **Reason:** A prototype without chooser, order, resize and skip link measured 26.1 KB the same way (MEASURED); 32 KB
-  was INFERRED to fit. Raised to 34 KB by the owner on 2026-12-07: the 0.5.0 candidate measured 31,573 B (427 B left;
-  Svelte's runtime about 16.9 KB of it, the probe less its `svelte`-external build), while progressive population
-  (PRD-P6, +268 B in a probe) and the musts still without code (sticky header and columns, column footers) need an
-  estimated 870 to 1,500 B more (INFERRED). A breach stops work and goes to the owner, never a silent raise. The
-  stylesheet's budget: DataTables 2.3.2 core plus Select, FixedHeader, FixedColumns, ColReorder and Buttons, each
-  minified file gzipped at level 9 and summed: 7,685 B; the same CSS as one file: 6,491 B (MEASURED 2026-11-18);
-  size-limit's `@size-limit/file` checks a CSS file with gzip (FETCHED 2026-11-18). The method follows the practice of
-  libraries that enforce a size budget: a hard limit on a tree-shaken probe (size-limit in TanStack Table and Query and
-  in nanostores), Solid's own script with an exactly pinned bundler, Lit's own script; Vue reports minified, gzip and
-  brotli sizes (FETCHED 2026-11-18; the sources go into a decision record when the size check is built).
+  was INFERRED to fit. Raised to 35 KB by the owner on 2026-12-07: the 0.5.0 candidate measured 31,573 B (427 B left;
+  Svelte's runtime about 16.9 KB of it, the probe less its `svelte`-external build); progressive population (PRD-P6)
+  added 268 B in a local probe (MEASURED), and the other 1.0 musts still without code are estimated at 800 to 2,050 B
+  more (INFERRED), which leaves about 1.1 KB at the upper estimate, room for a change in Svelte's runtime, which this
+  budget does not pin. A breach stops work and goes to the owner, never a silent raise. The stylesheet's budget:
+  DataTables 2.3.2 core plus Select, FixedHeader, FixedColumns, ColReorder and Buttons, each minified file gzipped at
+  level 9 and summed: 7,685 B; the same CSS as one file: 6,491 B (MEASURED 2026-11-18); size-limit's `@size-limit/file`
+  checks a CSS file with gzip (FETCHED 2026-11-18). The method follows the practice of libraries that enforce a size
+  budget: a hard limit on a tree-shaken probe (size-limit in TanStack Table and Query and in nanostores), Solid's own
+  script with an exactly pinned bundler, Lit's own script; Vue reports minified, gzip and brotli sizes (FETCHED
+  2026-11-18; the sources go into a decision record when the size check is built).
 - **Priority:** must
 
 #### PRD-P4

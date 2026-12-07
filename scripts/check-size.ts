@@ -28,7 +28,7 @@ import { CANNOT, FINDING, PASS } from "./pinned.ts";
 export const PINNED = { vite: "8.4.1", rolldown: "1.3.4" } as const;
 /** SIZE-01, SIZE-04, SIZE-05: the budgets in bytes, gzip level 9 (KB = 1,000 bytes, PRD-P3). */
 export const BUDGET = {
-  probe: 34_000,
+  probe: 35_000,
   stylesheet: 8_000,
   path: 8_000,
 } as const;
@@ -194,7 +194,7 @@ const budgets = (
     "PRD-P5",
   ]),
 ];
-/** One line per budget: `probe 30,238 of 34,000 B gzip, 3,762 B left` (or `... B over`). */
+/** One line per budget: `probe 30,238 of 35,000 B gzip, 4,762 B left` (or `... B over`). */
 const headroomLines = (r: Report): string[] =>
   budgets(r).map(([, name, figure, budget]) => {
     if (figure === null) return `${name}: the tarball holds no dist/styles.css`;
@@ -323,7 +323,7 @@ function missedCanaries(m: Measured, r: Report): string[] {
 }
 
 /**
- * The verdict on `m`. Its details always start with one line per budget (`probe 30,238 of 34,000 B gzip, 3,762 B
+ * The verdict on `m`. Its details always start with one line per budget (`probe 30,238 of 35,000 B gzip, 4,762 B
  * left`, or `... B over`). Order: a build that did not read the package is could not check (nothing else is judged);
  * then every finding (a version other than PINNED, a figure over its budget, a `svelte` module in the external build,
  * a file that is not JavaScript); then the canaries, each could not check when it does not show its planted bytes
