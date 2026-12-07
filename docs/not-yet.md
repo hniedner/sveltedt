@@ -13,10 +13,10 @@ Planned, in this order:
   Resizing sets the widths in the browser, as a strict content-security policy refuses them in the markup: only a
   table that gives `columnState.widths` is affected, and rendered on the server it shows equal columns at the region's
   width until it hydrates.
-- **Row selection and child rows, the rest in a browser** (PRD-B13, PRD-B27; [#579], [#580], [#582]): both columns'
-  width while columns are resizable, the details column's place when columns move and the Tab order through a detail
-  row come with [#579]; an open or closed state the eye can see on the details button, and the row divider after an
-  open detail row, with [#580]; focus moving to the details button when a detail row that holds it closes, with [#582].
+- **Row selection and child rows, the rest in a browser** (PRD-B13, PRD-B27; [#579], [#580], [#582]): the details
+  column's place when columns move and the Tab order through a detail row come with [#579]; an open or closed state the
+  eye can see on the details button, and the row divider after an open detail row, with [#580]; focus moving to the
+  details button when a detail row that holds it closes, with [#582].
 - **The sticky header and sticky columns** (PRD-B14; [#104], [#173]): they need the column and selection columns in
   place first. The stripe that skips an open detail row (THEME-20) comes with them, since its last example needs sticky
   cells.

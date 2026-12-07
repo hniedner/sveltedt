@@ -35,8 +35,9 @@ stored order outlives a release that adds or removes a column.
 
 The column widths in CSS px, by column id. While it is given (an empty object included) and `oncolumnstate` is
 given, the columns are resizable: each header cell ends with a separator that Left, Right, Home and End and a
-pointer drag resize, the table has a fixed layout and is as wide as its shown columns' widths together, and every
-cell's text wraps inside its cell. A column without an entry, or whose entry is not a finite number, is 150 px
+pointer drag resize, the table has a fixed layout and is as wide as its shown columns' widths together, plus 40 px
+for each of the box column and the details column, which are 40 px wide, and every cell's text wraps inside its
+cell. A column without an entry, or whose entry is not a finite number, is 150 px
 wide; a width below 50 is drawn at 50, above 1000 at 1000. Entries of hidden columns are kept. Each chooser entry,
 a hidden column's too, then holds "Narrower" and "Wider". Null or absent: the browser's layout, from the content,
 and no separator or width buttons. The widths are set in the browser, as a strict content-security policy refuses
