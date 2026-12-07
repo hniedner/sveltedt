@@ -116,10 +116,11 @@ only on Linux, in CI.
   group, and release criterion 1 (no must untraced at 1.0) is checked by reading this list at the release, not by
   the step failing. It fails on what would let a must drop out of the list unseen: a requirement section
   (`#### PRD-<id>`, up to the next heading outside a code fence) with no or two priority lines, or a priority other
-  than `must`, `should` or `later`; an unclosed code fence; an id defined twice; a heading that looks like a requirement but is not one
-  (`### PRD-A1`, `#### PRD-A1: Title`); a Traces id the PRD does not hold. A `docs/PRD.md` git does not track is
-  could not check. The list says only that some statement names the must; whether the statements cover all of it
-  is the trace table's *in full* or *in part* in each spec file, kept by review.
+  than `must`, `should` or `later`; an unclosed code fence; an id defined twice; a heading that looks like a
+  requirement but is not one (`### PRD-A1`, `#### PRD-A1: Title`); a Traces id the PRD does not hold. A
+  `docs/PRD.md` git does not track is could not check. The list says only that some statement names the must;
+  whether the statements cover all of it is the trace table's *in full* or *in part* in each spec file, kept by
+  review.
 
 ## G8. `mutation` (weekly and before a release)
 
