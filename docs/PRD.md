@@ -1735,8 +1735,17 @@ One public site on GitHub Pages, deployed by CI from each release tag: the docum
 gallery with live tables in a static data mode, shaped as section 8 Q5 describes. Each example page shows the live table
 and, in tabs, the component code, the server handler and the last request and response.
 
+With 1.0.0 the gallery also holds the styling examples, and the README links to them: one page per way of styling,
+each a very attractive, professional table in light and dark, with its styling source shown. Each page loads only its
+own styling, so no page changes another's look. The five ways are plain CSS through the `--sdt-*` tokens; Tailwind 4
+utilities through the class hooks; and shadcn-svelte, daisyUI and Bootstrap 5.3, each mapping its own theme variables
+onto the `--sdt-*` tokens. The last three were chosen on 2026-12-06 by npm downloads (which count every framework) and
+the State of CSS 2025 survey (#573); neither State of CSS nor State of JS 2025 publishes figures for Svelte
+applications alone. Each page meets PRD-A1 and PRD-S1.
+
 - **Reason:** A visitor can read, see and try the table before installing; tested pages cannot drift from the code
-  (owner, 2026-11-17, Q5).
+  (owner, 2026-11-17, Q5). The styling examples show an adopter the table in their own application's look, made by
+  the means they already use, as DataTables shows one styling example per CSS framework (owner, 2026-12-06).
 - **Priority:** must
 
 #### PRD-W11
