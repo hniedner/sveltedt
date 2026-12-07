@@ -103,8 +103,7 @@ each choice.
 - **Measured limit:** only a declaration's top-level value is read: `round()`, `rcap` or `ruby` inside `calc()`, `min()`
   or a `var()` fallback pass, as do at-rule descriptors; a selector is looked up by its name only, so the `of S`
   argument of `:nth-child()` passes while `:has()` is a finding (measured 2026-12-07); a feature web-features does not
-  map passes unseen. The
-  support statement says the stylesheet check has these limits.
+  map passes unseen. The support statement says the stylesheet check has these limits.
 
 ## Duplication
 
