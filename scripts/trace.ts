@@ -88,7 +88,9 @@ export function parseSpec(
     const at = `${file}:${i + 1}: ${id}`;
     if (reason < 0) problems.push(`${at}: no "- Reason:" line`);
     else if (layer < 0) problems.push(`${at}: no "- Layer:" line`);
-    const traces = block.findIndex((l) => l.startsWith("- Traces:"));
+    const traces = block.findIndex(
+      (l, n) => !fenced[i + n] && l.startsWith("- Traces:"),
+    );
     statements.push({
       id,
       file,
@@ -108,57 +110,90 @@ export function parseSpec(
 
 const PRD_FILE = "docs/PRD.md";
 const REQUIREMENT = /^#### (PRD-[A-Z]+\d+)\s*$/;
+/** A heading naming a PRD id that the reader does not take as a requirement (a typo would hide a must). */
+const LOOSE_REQUIREMENT = /^#{1,6}\s*PRD-/i;
 const PRIORITY = /^- \*\*Priority:\*\* (.*?)\.?$/;
 const PRIORITIES = new Set(["must", "should", "later"]);
 
 /**
- * The PRD's musts, in their order: each `#### PRD-<id>` section, up to the next heading, holds one
- * `- **Priority:**` line. A section with none, or with a word the reader does not know, is a problem, so a must is
- * never dropped from the list unseen.
+ * The PRD's requirement ids and its musts, in their order: each `#### PRD-<id>` section, up to the next heading
+ * outside a code fence, holds one `- **Priority:**` line. A section with none or two, a word the reader does not know,
+ * an id defined twice or a heading that looks like a requirement but is not one is a problem, so a must is never
+ * dropped from the list unseen.
  */
 export function parsePrd(text: string): {
+  ids: string[];
   musts: string[];
   problems: string[];
 } {
   const lines = text.split("\n");
+  let fence = false;
+  const fenced = lines.map((l) => {
+    const edge = FENCE.test(l);
+    if (edge) fence = !fence;
+    return edge || fence;
+  });
+  const ids: string[] = [];
   const musts: string[] = [];
   const problems: string[] = [];
   for (let i = 0; i < lines.length; i++) {
+    if (fenced[i]) continue;
     const id = REQUIREMENT.exec(lines[i])?.[1];
-    if (!id) continue;
-    let end = i + 1;
-    while (end < lines.length && !/^#/.test(lines[end])) end++;
-    const at = lines.slice(i + 1, end).findIndex((l) => PRIORITY.test(l));
-    const where = `${PRD_FILE}:${i + 1}: ${id}`;
-    if (at < 0) {
-      problems.push(`${where}: no "- **Priority:**" line`);
+    if (!id) {
+      if (LOOSE_REQUIREMENT.test(lines[i]))
+        problems.push(
+          `${PRD_FILE}:${i + 1}: looks like a requirement heading, which is "#### PRD-A1"`,
+        );
       continue;
     }
-    const word = PRIORITY.exec(lines[i + 1 + at])![1];
-    if (!PRIORITIES.has(word))
+    const where = `${PRD_FILE}:${i + 1}: ${id}`;
+    if (ids.includes(id)) problems.push(`${where}: defined twice`);
+    ids.push(id);
+    let end = i + 1;
+    while (end < lines.length && (fenced[end] || !/^#/.test(lines[end]))) end++;
+    const words = lines
+      .slice(i + 1, end)
+      .filter((l, n) => !fenced[i + 1 + n])
+      .map((l) => PRIORITY.exec(l)?.[1])
+      .filter((w) => w !== undefined);
+    if (words.length !== 1)
       problems.push(
-        `${where}: priority "${word}" is not must, should or later`,
+        `${where}: ${words.length ? "more than one" : "no"} "- **Priority:**" line`,
       );
-    else if (word === "must") musts.push(id);
+    else if (!PRIORITIES.has(words[0]))
+      problems.push(
+        `${where}: priority "${words[0]}" is not must, should or later`,
+      );
+    else if (words[0] === "must") musts.push(id);
   }
-  return { musts, problems };
+  return { ids, musts, problems };
 }
 
 /**
- * The PRD's musts that no statement's Traces line names: listed, blocking nothing before 1.0 (release criterion 1
- * needs none). `null` when the PRD is not tracked, which the step says.
+ * The PRD's musts that no statement's Traces line names: listed, blocking nothing (gates.md G6). A Traces id the PRD
+ * does not hold is a problem, so a typo cannot pass for a trace. A PRD that is not tracked cannot be checked.
  */
 function untracedMusts(
   root: string,
   list: Set<string>,
   statements: Statement[],
-): { untraced: string[] | null; problems: string[] } {
-  if (!list.has(PRD_FILE)) return { untraced: null, problems: [] };
+): string | { untraced: string[]; problems: string[] } {
+  if (!list.has(PRD_FILE))
+    return `${PRD_FILE} is not tracked: the PRD musts cannot be read`;
   const prd = parsePrd(readFileSync(join(root, PRD_FILE), "utf8"));
+  const known = new Set(prd.ids);
+  const unknown = statements.flatMap((s) =>
+    s.traces
+      .filter((t) => !known.has(t))
+      .map(
+        (t) =>
+          `${s.file}:${s.line}: ${s.id}: traces ${t}, which ${PRD_FILE} does not hold`,
+      ),
+  );
   const traced = new Set(statements.flatMap((s) => s.traces));
   return {
     untraced: prd.musts.filter((id) => !traced.has(id)),
-    problems: prd.problems,
+    problems: [...prd.problems, ...unknown],
   };
 }
 
@@ -591,8 +626,6 @@ function trace(
     findings.push(...r.problems);
   }
   findings.push(...duplicateIds(statements));
-  const { untraced, problems } = untracedMusts(root, list, statements);
-  findings.push(...problems);
   // Anything else under spec/ may hold statements the step does not read: never skipped
   cannot.push(
     ...[...list]
@@ -619,6 +652,10 @@ function trace(
     !findings.length
   )
     return result(NA, "no spec file and no marker");
+  const musts = untracedMusts(root, list, statements);
+  if (typeof musts === "string") cannot.push(musts);
+  else findings.push(...musts.problems);
+  const untraced = typeof musts === "string" ? [] : musts.untraced;
   findings.push(...judgeMarkers(markers, statements));
   // A browser spec's results are the browser step's, from its own Playwright run (in CI, in its own job): its markers
   // are checked here like any other, but this step never counts them as tested, and reports/trace/ gets no file
@@ -662,9 +699,7 @@ function trace(
   const listed = [
     ...heading("not yet tested", untested),
     ...heading("held by review", held),
-    ...(untraced === null
-      ? [`PRD musts not read: ${PRD_FILE} is not tracked`]
-      : heading("PRD musts no statement traces", untraced)),
+    ...heading("PRD musts no statement traces", untraced),
   ];
   if (findings.length)
     return result(FINDING, `${findings.length} problem(s)`, [
@@ -679,7 +714,7 @@ function trace(
     ]);
   return result(
     PASS,
-    `${specFiles.length} spec file(s), ${statements.length} statement(s), ${markers.length} marker(s), ${results} test result(s) read; ${tested.size} of ${statements.length} statements tested${byGate.length ? ` by a marked test, ${byGate.length} by a gate step (${gateSteps.join(", ")})` : ""}${held.length ? `, ${held.length} held by review` : ""}${left.length ? `; ${left.length} marker(s) left to the browser step` : ""}${untraced?.length ? `; ${untraced.length} PRD must(s) no statement traces` : ""}`,
+    `${specFiles.length} spec file(s), ${statements.length} statement(s), ${markers.length} marker(s), ${results} test result(s) read; ${tested.size} of ${statements.length} statements tested${byGate.length ? ` by a marked test, ${byGate.length} by a gate step (${gateSteps.join(", ")})` : ""}${held.length ? `, ${held.length} held by review` : ""}${left.length ? `; ${left.length} marker(s) left to the browser step` : ""}${untraced.length ? `; ${untraced.length} PRD must(s) no statement traces` : ""}`,
     listed,
   );
 }

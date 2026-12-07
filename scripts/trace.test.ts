@@ -113,6 +113,20 @@ test("trace: a statement's Traces line gives its PRD ids, continuation lines inc
   const [none] = parseSpec("spec/a.md", spec({ traces: "" })).statements;
   assert.deepEqual(none.traces, []);
 });
+test("trace: a Traces bullet ends at the next bullet, and one inside a code fence is not read", () => {
+  const next = "- Traces: PRD-A1.\n- Notes: PRD-Z9 comes later.";
+  assert.deepEqual(
+    parseSpec("spec/a.md", spec({ traces: next })).statements[0].traces,
+    ["PRD-A1"],
+  );
+  const fenced = spec({
+    example: "```\n- Traces: PRD-Z9.\n```",
+    traces: "- Traces: PRD-A1.",
+  });
+  assert.deepEqual(parseSpec("spec/a.md", fenced).statements[0].traces, [
+    "PRD-A1",
+  ]);
+});
 
 /** A PRD with one requirement per entry: its id and its priority line (`null` for none). */
 const prd = (reqs: [string, string | null][]): string =>
@@ -132,7 +146,52 @@ test("trace: the PRD's musts are its requirements whose priority is must, in the
       ["PRD-W3", "later"],
     ]),
   );
-  assert.deepEqual(r, { musts: ["PRD-B2", "PRD-A2"], problems: [] });
+  assert.deepEqual(r, {
+    ids: ["PRD-B2", "PRD-A1", "PRD-A2", "PRD-W3"],
+    musts: ["PRD-B2", "PRD-A2"],
+    problems: [],
+  });
+});
+test("trace: a heading that looks like a requirement but is not one is a problem, so its must is not lost", () => {
+  for (const heading of [
+    "#### PRD-A2: Title",
+    "### PRD-A2",
+    "#### PRD-a2",
+    "####PRD-A2",
+  ]) {
+    const text = `${prd([["PRD-A1", "must"]])}\n${heading}\n\n- **Priority:** must\n`;
+    const r = parsePrd(text);
+    assert.match(
+      r.problems.join("\n"),
+      /docs\/PRD\.md:\d+: looks like a requirement heading, which is "#### PRD-A1"/,
+      heading,
+    );
+  }
+});
+test("trace: a requirement defined twice, or holding two priority lines, is a problem", () => {
+  const twice = parsePrd(
+    prd([
+      ["PRD-A1", "must"],
+      ["PRD-A1", "should"],
+    ]),
+  );
+  assert.match(twice.problems.join("\n"), /PRD-A1: defined twice/);
+  const two = parsePrd(prd([["PRD-A1", "should\n- **Priority:** must"]]));
+  assert.match(
+    two.problems.join("\n"),
+    /PRD-A1: more than one "- \*\*Priority:\*\*" line/,
+  );
+  assert.deepEqual(two.musts, []);
+});
+test("trace: inside a code fence of the PRD nothing is a requirement, a priority or a section's end", () => {
+  const text = prd([
+    ["PRD-A1", "must\n\n```\n#### PRD-Z9\n- **Priority:** should\n```"],
+  ]);
+  assert.deepEqual(parsePrd(text), {
+    ids: ["PRD-A1"],
+    musts: ["PRD-A1"],
+    problems: [],
+  });
 });
 test("trace: a requirement with no priority line, or one the reader does not know, is a problem naming it", () => {
   const r = parsePrd(
@@ -447,11 +506,15 @@ const vitestFile = (body: string): string =>
 const ONE = (id = "TST-01"): string =>
   vitestFile(`${mark(id)}\ntest("one", () => {\n  expect(1).toBe(1);\n});\n`);
 
-/** A committed repository holding the spec, a Vitest config for src/, and `files`; the real node_modules is linked. */
+/**
+ * A committed repository holding the spec, a PRD whose one must the spec traces, a Vitest config for src/, and
+ * `files`; the real node_modules is linked.
+ */
 function fixture(files: Record<string, string> = {}): string {
   const root = tempDir();
   const all: Record<string, string> = {
     "spec/a.md": SPEC_TEXT,
+    "docs/PRD.md": prd([["PRD-A1", "must"]]),
     "vitest.config.ts":
       'export default { test: { include: ["src/**/*.test.ts"] } };\n',
     ".gitignore": "/node_modules\n",
@@ -565,9 +628,75 @@ test("trace: a PRD requirement the reader cannot classify is a finding", () => {
   );
   assert.match(out, /docs\/PRD\.md:\d+: PRD-A1: no "- \*\*Priority:\*\*" line/);
 });
-test("trace: with no tracked docs/PRD.md the musts are not read, and the output says so", () => {
-  const out = expectTrace(fixture({ "src/a.test.ts": ONE() }), 0);
-  assert.match(out, /^ {2}PRD musts not read: docs\/PRD\.md is not tracked$/m);
+test("trace: a docs/PRD.md on disk that git does not track cannot be checked, and the output says why", () => {
+  const out = expectTrace(
+    fixture({
+      "src/a.test.ts": ONE(),
+      ".gitignore": "/node_modules\n/docs/PRD.md\n",
+    }),
+    3,
+  );
+  assert.match(
+    out,
+    /docs\/PRD\.md is not tracked: the PRD musts cannot be read/,
+  );
+});
+test("trace: a Traces id that the PRD does not hold is a finding naming the statement", () => {
+  const out = expectTrace(
+    fixture({
+      "src/a.test.ts": ONE(),
+      "docs/PRD.md": prd([["PRD-A2", "must"]]),
+    }),
+    1,
+  );
+  assert.match(
+    out,
+    /spec\/a\.md:3: TST-01: traces PRD-A1, which docs\/PRD\.md does not hold/,
+  );
+});
+test("trace: a must that only a statement held by review traces is traced, not listed", () => {
+  const out = expectTrace(
+    fixture({
+      "spec/a.md": REVIEW_SPEC.replace(
+        "- Layer: review.\n- Traces: PRD-A1.",
+        "- Layer: review.\n- Traces: PRD-A2.",
+      ),
+      "src/a.test.ts": ONE(),
+      "docs/PRD.md": prd([
+        ["PRD-A1", "must"],
+        ["PRD-A2", "must"],
+      ]),
+    }),
+    0,
+  );
+  assert.match(out, /^ {2}held by review \(1\):\n {4}TST-02$/m);
+  assert.doesNotMatch(out, /PRD must/);
+});
+test("trace: a must is traced only by its own id, not by a longer id it is a prefix of", () => {
+  const prd13 = prd([
+    ["PRD-A1", "must"],
+    ["PRD-A13", "must"],
+  ]);
+  for (const [traced, listed] of [
+    ["PRD-A13", "PRD-A1"],
+    ["PRD-A1", "PRD-A13"],
+  ]) {
+    const out = expectTrace(
+      fixture({
+        "spec/a.md": SPEC_TEXT.replaceAll("PRD-A1.", `${traced}.`),
+        "src/a.test.ts": ONE(),
+        "docs/PRD.md": prd13,
+      }),
+      0,
+    );
+    assert.match(
+      out,
+      new RegExp(
+        `^ {2}PRD musts no statement traces \\(1\\):\\n {4}${listed}$`,
+        "m",
+      ),
+    );
+  }
 });
 test("trace: a marker that names a statement held by review is the one finding, beside a good marker", () => {
   const out = expectTrace(
