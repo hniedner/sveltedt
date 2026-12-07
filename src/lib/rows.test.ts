@@ -308,7 +308,9 @@ describe("ROWS-07", () => {
         frame++
       ) {
         await vi.advanceTimersByTimeAsync(17);
-        check(then.filter((row) => elementsOf(container).has(row.id)));
+        // The body read once per step: read per row, 1000 reads of 1000 rows ran past the test timeout in CI
+        const now = elementsOf(container);
+        check(then.filter((row) => now.has(row.id)));
       }
       await frames();
       check(then);
