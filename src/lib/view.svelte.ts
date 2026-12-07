@@ -54,7 +54,8 @@ export class TableView {
           // runs (measured with Svelte 5.57.3, an effect-order detail that may change): so focus is kept here, in the
           // effect that writes `still`, before it is written. Under Svelte 5.57.1, the peer floor, A11Y-28's browser
           // rows fail without this call; under 5.59.2 the table's pre-effect alone keeps focus (measured 2026-12-06).
-          // Only those rows under 5.57.1 kill its mutant; a browser run under the floor is tracked in #589
+          // Only a browser run on 5.57.1 kills its mutant: CON-49's rows (spec/package.md), which the mutation run does
+          // not reach
           // Stryker disable next-line CallExpression: see above
           untrack(ending);
           this.shown = false;

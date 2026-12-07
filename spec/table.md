@@ -1054,7 +1054,8 @@ without scrolling.
 - Reason: focus that falls to the page body sends a keyboard user back to the top of the page (WCAG 2.4.3); a scroll
   would move the content the user was reading (PRD-B23). With invalid input there is no `table` element (RND-13);
   where focus goes then is not stated here.
-- Layer: real browser (Chromium, Firefox, WebKit).
+- Layer: real browser (Chromium, Firefox, WebKit), on the test site's Svelte; on the Svelte peer floor CON-49 of
+  `spec/package.md` runs these rows in the consumer's production build.
 - Traces: PRD-B23, PRD-A3.
 
 **A11Y-29** "Try again" MUST NOT take focus when it appears or returns.

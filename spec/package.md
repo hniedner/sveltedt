@@ -37,6 +37,8 @@
   hold none of its rules (PRD-W8, in part).
   CON-48 states that the `./local` export works in the consumer's production build, rendered on the server and
   hydrated (PRD-B21, in part).
+  CON-49 states A11Y-28's focus hand-off of `spec/table.md` in the consumer's production build at the Svelte peer floor
+  (PRD-K2, PRD-B23, in part).
   REF-01 to REF-03 state the API reference generated from the packed declarations and its descriptions, and REF-04
   the docs' links (PRD-D2, in part); REF-01 is also PRD-K1's report of the exports.
 
@@ -75,7 +77,7 @@
   "Bootstrap 5.3"); each member has its own manifest, configuration, page shell, listener, root layout and list page.
   "The consumer" in CON-01 to CON-19 is the Tailwind 4 app; CON-20 to CON-30 name the plain app, and CON-31 to
   CON-38, CON-42 and CON-43 the Bootstrap app; CON-44 and CON-47 read two apps' builds; CON-45 and CON-46 open the plain
-  app's hook page; CON-48 is the Tailwind 4 app's. Each member's list page is its page at `/`, as the list page.
+  app's hook page; CON-48 and CON-49 are the Tailwind 4 app's. Each member's list page is its page at `/`, as the list page.
   Limit: Node's lookup from a member reaches the Tailwind 4 app's install, so CON-27 and CON-38 hold that their builds
   have no Tailwind.
 - **Data.** Example data is synthetic.
@@ -1041,6 +1043,29 @@ same row elements; and answer a press of the pager and of the sort header.
 - Layer: consumer browser.
 - Traces: PRD-B21, PRD-W8.
 
+**CON-49** In the consumer's slow page, built for production, when "Cancel" goes while it has focus, focus MUST move
+to the `table` element without scrolling, as A11Y-28 of `spec/table.md` states.
+- Examples (the slow page is the consumer's page at `/slow`; it renders a `DataTable` with the caption "Orders",
+  `status` `loading`, no rows and `oncancel` passed, sets `overflow-anchor: none` and has room to scroll below the table;
+  once mounted it takes the next props from the test. The test pauses Playwright's clock before the page loads, opens
+  it in each engine, waits until it is hydrated, then runs A11Y-28's steps and rows, the same function the test site's
+  rows run):
+
+  | Consumer passes |
+  |---|
+  | `status 'ready'` with 25 rows |
+  | `status 'stopped'` |
+  | `status 'failed'` |
+
+  Break that turns it red: the call that hands focus on in the effect that ends the slow load removed
+  (`untrack(ending)` in `src/lib/view.svelte.ts`): all nine rows fail (MEASURED 2026-12-06), while under Svelte
+  5.59.2 the test site's A11Y-28 rows still pass without it (#589).
+- Reason: the hand-off depends on the order in which Svelte runs its effects, which changed between the peer floor and
+  the current Svelte. The test site and its A11Y-28 rows run only the root's pinned Svelte; the consumer runs the floor
+  (CON-16), so only here does a consumer on the floor keep its focus tested (PRD-K2, PRD-B23).
+- Layer: consumer browser.
+- Traces: PRD-K2, PRD-B23.
+
 ## 3. The README's and the guides' checked parts (DOC)
 
 **DOC-01** Each file the table names MUST appear in its document as a fenced code block whose text equals the file's
@@ -1374,6 +1399,7 @@ fragment MUST be empty, `top`, one of that file's heading anchors, or an `id` or
 | CON-40 | PRD-T11, PRD-T3, PRD-W8 |
 | CON-41 | PRD-T11, PRD-D9, PRD-W8 |
 | CON-48 | PRD-B21, PRD-W8 |
+| CON-49 | PRD-K2, PRD-B23 |
 | DOC-01 | PRD-D1, PRD-W8 |
 | DOC-02 | none: PRD section 6.1, item 12 |
 | DOC-03 | PRD-D1, PRD-W8 |
@@ -1389,7 +1415,7 @@ fragment MUST be empty, `top`, one of that file's heading anchors, or an `id` or
 
 | PRD id | Statements | Coverage |
 |---|---|---|
-| PRD-K2 | PKG-01, PKG-02, PKG-03, PKG-04, PKG-07, PKG-08, PKG-11, PKG-12, CON-09, CON-11, CON-16, CON-25, CON-36 | in part (as amended by the owner on 2026-11-17: the consumer's type check, CON-09, replaces the earlier third-party types check): PKG-03 holds the shape of what the build packs; CON-16 runs the consumer at the Svelte peer floor; every `exports` path in PKG-01's table; built with `svelte-package` is shown by the tarball's shape, not stated |
+| PRD-K2 | PKG-01, PKG-02, PKG-03, PKG-04, PKG-07, PKG-08, PKG-11, PKG-12, CON-09, CON-11, CON-16, CON-25, CON-36, CON-49 | in part (as amended by the owner on 2026-11-17: the consumer's type check, CON-09, replaces the earlier third-party types check): PKG-03 holds the shape of what the build packs; CON-16 runs the consumer at the Svelte peer floor, and CON-49 holds A11Y-28 there; every `exports` path in PKG-01's table; built with `svelte-package` is shown by the tarball's shape, not stated |
 | PRD-K3 | PKG-01 | in part: removing an `exports` path or condition fails PKG-01's table; the rest of PRD-K3 is not this file's (REL-09 of `spec/release.md` states its release notes) |
 | PRD-K4 | CON-02, CON-06, CON-08, CON-21, CON-28, CON-32, CON-39 | in full for what Svelte reports: server rendering without browser globals (CON-02, CON-21, CON-32), a re-render after a structural mismatch on the production build (CON-06, CON-28, CON-39), every hydration warning in development (CON-08, the Tailwind 4 app); a text that differs between server and browser is neither warned about nor re-rendered by Svelte, so no test can see it |
 | PRD-W8 | CON-01, CON-02, CON-03, CON-04, CON-05, CON-09, CON-10, CON-11, CON-12, CON-15, CON-18, CON-19, CON-20, CON-21, CON-22, CON-23, CON-24, CON-25, CON-27, CON-29, CON-30, CON-31, CON-32, CON-33, CON-34, CON-35, CON-36, CON-38, CON-40, CON-41, CON-42, CON-43, CON-44, CON-47, CON-48, DOC-01, DOC-03, DOC-04, DOC-05, DOC-06 | in part: the three apps (none, Bootstrap 5.3, Tailwind 4), each with its install, server HTML, policy header, listener, hydration and type check; the plain app's control run (CON-30); the README's blocks equal to the apps' files (DOC-01, DOC-03 to DOC-06); that the apps share no CSS is held for Tailwind's output (CON-27, CON-38), the Bootstrap app's own rules (CON-44) and the plain app's own rules (CON-47) |
@@ -1403,6 +1429,7 @@ fragment MUST be empty, `top`, one of that file's heading anchors, or an `id` or
 | PRD-L1 | PKG-04 | in part: the files' presence and text in the repository and `"license"` in `package.json` are not this file's |
 | PRD-T3 | PKG-01, CON-10, CON-13, CON-29, CON-40 | in part: the export (PKG-01), the Tailwind 4 app's layered import (CON-10), the plain app's import (CON-29) and the Bootstrap app's (CON-40); one static, unlayered stylesheet is THEME-04 of `spec/table.md` |
 | PRD-B22 | CON-17 | in part: hydration of a server-rendered loading or busy table; the rest is section 2 of `spec/table.md` |
+| PRD-B23 | CON-49 | in part: A11Y-28 at the Svelte peer floor; the rest is sections 2 and 3 of `spec/table.md` |
 | PRD-T11 | CON-12, CON-13, CON-40, CON-41, CON-42, CON-43 | in part: the Tailwind 4 host; the Bootstrap 5.3 host in a SvelteKit app (CON-40 to CON-43); the none and Bootstrap 5.3 hosts are THEME-10 and THEME-11 of `spec/table.md` |
 | PRD-D9 | CON-41, CON-45, CON-46 | in part: an application's rule of a class and an element on the Bootstrap host (CON-41), a single-class hook rule in both load orders (CON-45) and a hook rule in a component's `<style>` block, scoped and with `:global(...)` (CON-46); the rest is THEME-11 and THEME-47 of `spec/table.md` and the styling guide |
 | PRD-S1 | CON-03, CON-04, CON-05, CON-22, CON-23, CON-24, CON-33, CON-34, CON-35 | in part: of the server-rendered half, the server HTML, the header and the listener, in the three apps; the zero-violation check of the server half: no statement yet, owner decision pending (CON-07 reserved); the client-rendered half is in `spec/site.md` (POL-01, POL-02, POL-04); the component injecting no `style`, `link` or `script` is `spec/table.md`'s FOOT-04, and its build holding no `eval`, `new Function` or string timers has no statement yet |
