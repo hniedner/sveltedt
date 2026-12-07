@@ -23,6 +23,24 @@ const isSortEntry = (entry: unknown): boolean =>
 // No type guard on purpose: Array.isArray would widen a readonly array to any[]
 const isList = (value: unknown): boolean => Array.isArray(value);
 
+// The fields of a column the shared tests below read, as unknown where a caller the types do not reach can pass anything;
+// a column of any row type fits
+interface Column {
+  readonly id: string;
+  readonly label: string;
+  readonly value?: unknown;
+  readonly cell?: unknown;
+  readonly sortable?: unknown;
+}
+
+// The tests of RND-05's column rows, each for one column; validateTable asks whether a column fails, faultPlace which
+// is the first. A column that is not an object has no id (RND-05); a cell snippet is a function too
+const idEmpty = (column: Column): boolean =>
+  isEmpty((column as Partial<Column> | null)?.id);
+const labelEmpty = (column: Column): boolean => isEmpty(column.label);
+const contentMissing = (column: Column): boolean =>
+  typeof column.value !== "function" && typeof column.cell !== "function";
+
 // The code of the first fault, in the order of RND-05's table, SORT-15's, FILT-32's, COL-25's, SEL-10's, CHILD-09's,
 // THEME-31's and then THEME-61's, or null when the input is valid
 export function validateTable<Row>(
@@ -63,37 +81,18 @@ export function validateTable<Row>(
       ["captionEmpty", () => isEmpty(caption)],
       ["regionLabelEmpty", () => isEmpty(regionLabel)],
       ["noColumns", () => !isList(columns) || columns.length === 0],
-      // A column that is not an object has no id (RND-05)
-      [
-        "columnIdEmpty",
-        () =>
-          columns.some((column) =>
-            isEmpty((column as Partial<typeof column> | null)?.id),
-          ),
-      ],
+      ["columnIdEmpty", () => columns.some(idEmpty)],
       [
         "columnIdDuplicate",
         () => hasDuplicate(columns.map((column) => column.id)),
       ],
-      [
-        "columnLabelEmpty",
-        () => columns.some((column) => isEmpty(column.label)),
-      ],
+      ["columnLabelEmpty", () => columns.some(labelEmpty)],
       // Every label is a string here: isEmpty above refused the rest
       [
         "columnLabelDuplicate",
         () => hasDuplicate(columns.map((column) => column.label.trim())),
       ],
-      // A cell snippet is a function too
-      [
-        "columnContentMissing",
-        () =>
-          columns.some(
-            (column) =>
-              typeof column.value !== "function" &&
-              typeof column.cell !== "function",
-          ),
-      ],
+      ["columnContentMissing", () => columns.some(contentMissing)],
       ["statusUnknown", () => !STATUSES.includes(status)],
       // Only with status ready are rows that are not a list a fault; with loading, failed or stopped they are not
       // (STATE-08, STATE-22), and a sort fault still counts
@@ -318,32 +317,36 @@ function rowFault<Row>(
   ]);
 }
 
+// A sortable given as null is not sortable, as left out (SORT-15)
+const isSortable = (column: Column): boolean =>
+  (column.sortable ?? undefined) !== undefined;
+
+// A sortable column whose directions are no list, none, one other than asc and desc, or one twice: a direction named
+// twice would make a press repeat it, and the column would never leave the order
+function sortableInvalid(column: Column): boolean {
+  const sortable: unknown = column.sortable;
+  return (
+    isSortable(column) &&
+    (!isList(sortable) ||
+      (sortable as unknown[]).length === 0 ||
+      (sortable as unknown[]).some((d) => d !== "asc" && d !== "desc") ||
+      hasDuplicate(sortable as unknown[]))
+  );
+}
+
 // The first row of SORT-15's table that applies; each row is checked across all columns or entries before the next
 function sortFault<Row>(
   columns: DataTableProps<Row>["columns"],
   sort: DataTableProps<Row>["sort"],
   onsort: DataTableProps<Row>["onsort"],
 ): TableFault | null {
-  const invalid = (sortable: unknown): boolean =>
-    !isList(sortable) ||
-    (sortable as unknown[]).length === 0 ||
-    (sortable as unknown[]).some((d) => d !== "asc" && d !== "desc") ||
-    // A direction named twice would make a press repeat it, and the column would never leave the order
-    new Set(sortable as unknown[]).size !== (sortable as unknown[]).length;
-  // A sortable given as null is not sortable, as left out (SORT-15)
-  const sortables = columns.filter(
-    (column) => (column.sortable ?? undefined) !== undefined,
-  );
   const order = sort ?? [];
   const columnOf = (id: string) => columns.find((column) => column.id === id);
   return firstFault<TableFault>([
-    [
-      "sortableInvalid",
-      () => sortables.some((column) => invalid(column.sortable)),
-    ],
+    ["sortableInvalid", () => columns.some(sortableInvalid)],
     [
       "sortHandlerMissing",
-      () => sortables.length > 0 && typeof onsort !== "function",
+      () => columns.some(isSortable) && typeof onsort !== "function",
     ],
     [
       "sortInvalid",
@@ -442,19 +445,24 @@ function entryFault(entry: unknown, filter: unknown): boolean {
     : selectionFault(entry["selected"], optionValues(filter));
 }
 
+const hasFilter = (column: FilterInput["columns"][number]): boolean =>
+  filterOf(column) !== null;
+
+// A column whose filter is not as its type says, `emptyLabel` the shown label of FILT-53's option
+const filterInvalid =
+  (emptyLabel: string) =>
+  (column: FilterInput["columns"][number]): boolean =>
+    hasFilter(column) && filterShapeFault(filterOf(column), emptyLabel);
+
 // The filter faults of FILT-32's table, the first row that applies; a filter given as null, or categorical with an
 // empty options list, is no filter, as left out (filterOf)
 function filterFault(input: FilterInput): TableFault | null {
   const { columns, filters, emptyOption } = input;
-  const filtered = columns.map(filterOf).filter((filter) => filter !== null);
   return firstFault<TableFault>([
-    [
-      "filterInvalid",
-      () => filtered.some((filter) => filterShapeFault(filter, emptyOption)),
-    ],
+    ["filterInvalid", () => columns.some(filterInvalid(emptyOption))],
     [
       "filterHandlerMissing",
-      () => filtered.length > 0 && typeof input.onfilters !== "function",
+      () => columns.some(hasFilter) && typeof input.onfilters !== "function",
     ],
     // `filters` given and not an object
     ["filterStateInvalid", () => filters != null && !isObject(filters)],
@@ -491,4 +499,54 @@ function searchFault(input: FilterInput): TableFault | null {
       () => maxLength !== undefined && !wholeFrom(maxLength, 1),
     ],
   ]);
+}
+
+// The place of RND-05 for RND-17's development line: the indexes of the column or row the fault lies in, the first
+// that fails its row's test, or for two that share an id or a label the first pair; "" for a fault with no place.
+// Never an id or a value (RND-09). Called only for the fault validateTable found, so the lists it reads are lists
+export function faultPlace<Row>(
+  fault: TableFault,
+  input: Pick<
+    Parameters<typeof validateTable<Row>>[0],
+    "columns" | "rows" | "getRowId" | "emptyOption"
+  >,
+): string {
+  const { columns, rows, getRowId } = input;
+  const ids = (): (string | null)[] =>
+    Array.from(rows, (row) => readId(getRowId, row));
+  const column = (fails: (column: Column) => boolean): string =>
+    at("columns", [columns.findIndex(fails)]);
+  const places: Partial<Record<TableFault, () => string>> = {
+    columnIdEmpty: () => column(idEmpty),
+    columnIdDuplicate: () =>
+      at("columns", firstPair(columns.map((each) => each.id))),
+    columnLabelEmpty: () => column(labelEmpty),
+    columnLabelDuplicate: () =>
+      at("columns", firstPair(columns.map((each) => each.label.trim()))),
+    columnContentMissing: () => column(contentMissing),
+    rowIdEmpty: () =>
+      at("rows", [ids().findIndex((id) => id !== null && isEmpty(id))]),
+    rowIdDuplicate: () => at("rows", firstPair(ids())),
+    rowIdUnreadable: () => at("rows", [ids().indexOf(null)]),
+    sortableInvalid: () => column(sortableInvalid),
+    sortHandlerMissing: () => column(isSortable),
+    filterInvalid: () => column(filterInvalid(input.emptyOption)),
+    filterHandlerMissing: () => column(hasFilter),
+  };
+  return places[fault]?.() ?? "";
+}
+
+// `columns[1] and columns[2]`
+const at = (list: string, indexes: readonly number[]): string =>
+  indexes.map((index) => `${list}[${index}]`).join(" and ");
+
+// The first index whose key an earlier index has, and that earlier one; a null key (an unreadable row id) is skipped
+function firstPair(keys: readonly unknown[]): number[] {
+  const seen = new Map<unknown, number>();
+  for (const [index, key] of keys.entries()) {
+    const earlier = seen.get(key);
+    if (earlier !== undefined) return [earlier, index];
+    if (key !== null) seen.set(key, index);
+  }
+  return [];
 }

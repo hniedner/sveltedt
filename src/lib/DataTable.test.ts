@@ -85,23 +85,24 @@ function showWithSnippets(
 // in development (RND-05's table)
 const FIXED = "This table cannot be shown.";
 const FAULT_TEXTS = {
-  captionEmpty: "Table caption must not be empty.",
-  regionLabelEmpty: "Table region label must not be empty.",
-  noColumns: "Table has no columns.",
-  columnIdEmpty: "A column id is empty.",
-  columnIdDuplicate: "Two columns share an id.",
-  columnLabelEmpty: "A column label is empty.",
-  columnLabelDuplicate: "Two columns share a label.",
-  columnContentMissing: "A column has no value and no cell.",
-  statusUnknown: "Table status is not known.",
-  rowsNotList: "Table has no list of rows.",
-  rowIdEmpty: "A row id is empty.",
-  rowIdDuplicate: "Two rows share an id.",
-  rowIdUnreadable: "A row id could not be read.",
+  captionEmpty: "Table caption must not be empty",
+  regionLabelEmpty: "Table region label must not be empty",
+  noColumns: "Table has no columns",
+  columnIdEmpty: "A column id is empty",
+  columnIdDuplicate: "Two columns share an id",
+  columnLabelEmpty: "A column label is empty",
+  columnLabelDuplicate: "Two columns share a label",
+  columnContentMissing: "A column has no value and no cell",
+  statusUnknown: "Table status is not known",
+  rowsNotList: "Table has no list of rows",
+  rowIdEmpty: "A row id is empty",
+  rowIdDuplicate: "Two rows share an id",
+  rowIdUnreadable: "A row id could not be read",
 };
 type FaultCode = keyof typeof FAULT_TEXTS;
-const line = (code: FaultCode): string =>
-  `SvelteDT: ${code}: ${FAULT_TEXTS[code]}`;
+// The place of RND-05 (`columns[1]`, `rows[0] and rows[1]`) ends the text of a fault that has one
+const line = (code: FaultCode, place = ""): string =>
+  `SvelteDT: ${code}: ${FAULT_TEXTS[code]}${place === "" ? "" : `: ${place}`}.`;
 // The texts passed to console.error since the test began
 const errors = useConsoleErrors();
 
@@ -496,230 +497,302 @@ function unreadable(): string {
 }
 
 // The rows of RND-05's table: the invalid input, and the code of its fault
-const rnd05Rows: [string, Partial<DataTableProps<Item>>, FaultCode][] = [
-  ["caption is empty", { caption: " " }, "captionEmpty"],
-  // The "not a string" rows: a caller the type does not reach (plain JavaScript, untyped server JSON) passes one
-  ["caption is not a string", { caption: undefined }, "captionEmpty"],
-  ["regionLabel is empty", { regionLabel: "" }, "regionLabelEmpty"],
-  ["columns is empty", { columns: [] }, "noColumns"],
-  ["columns is not an array", { columns: undefined }, "noColumns"],
-  ...[null, "name"].map(
-    (value): [string, Partial<DataTableProps<Item>>, FaultCode] => [
-      `a column is not an object (${String(value)})`,
+const rnd05Rows: [string, Partial<DataTableProps<Item>>, FaultCode, string][] =
+  [
+    ["caption is empty", { caption: " " }, "captionEmpty", ""],
+    // The "not a string" rows: a caller the type does not reach (plain JavaScript, untyped server JSON) passes one
+    ["caption is not a string", { caption: undefined }, "captionEmpty", ""],
+    ["regionLabel is empty", { regionLabel: "" }, "regionLabelEmpty", ""],
+    ["columns is empty", { columns: [] }, "noColumns", ""],
+    ["columns is not an array", { columns: undefined }, "noColumns", ""],
+    ...[null, "name"].map(
+      (value): [string, Partial<DataTableProps<Item>>, FaultCode, string] => [
+        `a column is not an object (${String(value)})`,
+        {
+          columns: [
+            column("ok", "Ok"),
+            value as unknown as DataTableColumn<Item>,
+          ],
+        },
+        "columnIdEmpty",
+        "columns[1]",
+      ],
+    ),
+    [
+      "a column id is empty",
+      { columns: [column("ok", "Ok"), column("", "Name")] },
+      "columnIdEmpty",
+      "columns[1]",
+    ],
+    [
+      "a column id is not a string",
+      { columns: [column("ok", "Ok"), column(7 as unknown as string, "Name")] },
+      "columnIdEmpty",
+      "columns[1]",
+    ],
+    [
+      "two columns share an id",
+      { columns: [column("c", "Name"), column("c", "Code")] },
+      "columnIdDuplicate",
+      "columns[0] and columns[1]",
+    ],
+    [
+      "a column label is empty",
+      { columns: [column("ok", "Ok"), column("a", "")] },
+      "columnLabelEmpty",
+      "columns[1]",
+    ],
+    [
+      "a column label is not a string",
       {
         columns: [
           column("ok", "Ok"),
-          value as unknown as DataTableColumn<Item>,
+          column("a", undefined as unknown as string),
         ],
       },
+      "columnLabelEmpty",
+      "columns[1]",
+    ],
+    [
+      "two column labels are equal after trimming",
+      { columns: [column("a", "Name"), column("b", "Name ")] },
+      "columnLabelDuplicate",
+      "columns[0] and columns[1]",
+    ],
+    [
+      "a column has neither value nor cell",
+      // A caller the type does not reach (plain JavaScript): a column with neither value nor cell
+      {
+        columns: [
+          column("ok", "Ok"),
+          { id: "a", label: "Name" } as unknown as DataTableColumn<Item>,
+        ],
+      },
+      "columnContentMissing",
+      "columns[1]",
+    ],
+    [
+      "a column's value is not a function and it has no cell",
+      {
+        columns: [
+          column("ok", "Ok"),
+          {
+            id: "a",
+            label: "Name",
+            value: "name",
+          } as unknown as DataTableColumn<Item>,
+        ],
+      },
+      "columnContentMissing",
+      "columns[1]",
+    ],
+    [
+      "a column's cell is not a snippet and it has no value",
+      {
+        columns: [
+          column("ok", "Ok"),
+          {
+            id: "a",
+            label: "Name",
+            cell: "name",
+          } as unknown as DataTableColumn<Item>,
+        ],
+      },
+      "columnContentMissing",
+      "columns[1]",
+    ],
+    ...["done", null].map(
+      (status): [string, Partial<DataTableProps<Item>>, FaultCode, string] => [
+        `status is outside its type (${String(status)})`,
+        { status: status as unknown as DataTableStatus },
+        "statusUnknown",
+        "",
+      ],
+    ),
+    ["a row id is empty", { getRowId: () => "" }, "rowIdEmpty", "rows[0]"],
+    [
+      "two rows share an id",
+      { rows: twoRows, getRowId: () => "same" },
+      "rowIdDuplicate",
+      "rows[0] and rows[1]",
+    ],
+    [
+      'two rows share an id in its text form, 1 and "1"',
+      { rows: twoRows, getRowId: ({ row }) => (row.id === "r1" ? 1 : "1") },
+      "rowIdDuplicate",
+      "rows[0] and rows[1]",
+    ],
+    ["getRowId throws", { getRowId: unreadable }, "rowIdUnreadable", "rows[0]"],
+    [
+      "getRowId returns NaN",
+      { getRowId: () => Number.NaN },
+      "rowIdUnreadable",
+      "rows[0]",
+    ],
+    [
+      "getRowId returns Infinity",
+      { getRowId: () => Number.POSITIVE_INFINITY },
+      "rowIdUnreadable",
+      "rows[0]",
+    ],
+    [
+      "getRowId returns null",
+      { getRowId: () => null as unknown as string },
+      "rowIdUnreadable",
+      "rows[0]",
+    ],
+    [
+      "several faults: an empty caption and two rows sharing an id",
+      { caption: "", rows: twoRows, getRowId: () => "same" },
+      "captionEmpty",
+      "",
+    ],
+    [
+      "several faults: two empty column ids",
+      { columns: [column("", "Name"), column("", "Code")] },
       "columnIdEmpty",
+      "columns[0]",
     ],
-  ),
-  [
-    "a column id is empty",
-    { columns: [column("ok", "Ok"), column("", "Name")] },
-    "columnIdEmpty",
-  ],
-  [
-    "a column id is not a string",
-    { columns: [column("ok", "Ok"), column(7 as unknown as string, "Name")] },
-    "columnIdEmpty",
-  ],
-  [
-    "two columns share an id",
-    { columns: [column("c", "Name"), column("c", "Code")] },
-    "columnIdDuplicate",
-  ],
-  [
-    "a column label is empty",
-    { columns: [column("ok", "Ok"), column("a", "")] },
-    "columnLabelEmpty",
-  ],
-  [
-    "a column label is not a string",
-    {
-      columns: [
-        column("ok", "Ok"),
-        column("a", undefined as unknown as string),
-      ],
-    },
-    "columnLabelEmpty",
-  ],
-  [
-    "two column labels are equal after trimming",
-    { columns: [column("a", "Name"), column("b", "Name ")] },
-    "columnLabelDuplicate",
-  ],
-  [
-    "a column has neither value nor cell",
-    // A caller the type does not reach (plain JavaScript): a column with neither value nor cell
-    {
-      columns: [
-        column("ok", "Ok"),
-        { id: "a", label: "Name" } as unknown as DataTableColumn<Item>,
-      ],
-    },
-    "columnContentMissing",
-  ],
-  [
-    "a column's value is not a function and it has no cell",
-    {
-      columns: [
-        column("ok", "Ok"),
-        {
-          id: "a",
-          label: "Name",
-          value: "name",
-        } as unknown as DataTableColumn<Item>,
-      ],
-    },
-    "columnContentMissing",
-  ],
-  [
-    "a column's cell is not a snippet and it has no value",
-    {
-      columns: [
-        column("ok", "Ok"),
-        {
-          id: "a",
-          label: "Name",
-          cell: "name",
-        } as unknown as DataTableColumn<Item>,
-      ],
-    },
-    "columnContentMissing",
-  ],
-  ...["done", null].map(
-    (status): [string, Partial<DataTableProps<Item>>, FaultCode] => [
-      `status is outside its type (${String(status)})`,
-      { status: status as unknown as DataTableStatus },
+    [
+      "several faults: two empty column labels",
+      { columns: [column("a", ""), column("b", "")] },
+      "columnLabelEmpty",
+      "columns[0]",
+    ],
+    [
+      "several faults: two empty row ids",
+      { rows: twoRows, getRowId: () => "" },
+      "rowIdEmpty",
+      "rows[0]",
+    ],
+    [
+      "several faults: an empty row id, then a row id that throws",
+      {
+        rows: twoRows,
+        getRowId: ({ row }) => (row.id === "r2" ? unreadable() : ""),
+      },
+      "rowIdEmpty",
+      "rows[0]",
+    ],
+    // The pairs below are adjacent in RND-05's order of faults: each fails if its two checks swap order
+    [
+      "several faults: an empty caption and an empty region label",
+      { caption: "", regionLabel: "" },
+      "captionEmpty",
+      "",
+    ],
+    [
+      "several faults: an empty region label and no columns",
+      { regionLabel: "", columns: [] },
+      "regionLabelEmpty",
+      "",
+    ],
+    [
+      "several faults: two columns sharing an id, one with an empty label",
+      { columns: [column("c", "Name"), column("c", "")] },
+      "columnIdDuplicate",
+      "columns[0] and columns[1]",
+    ],
+    [
+      "several faults: two columns sharing a label, one with neither value nor cell",
+      {
+        columns: [
+          column("a", "Name"),
+          { id: "b", label: "Name" } as unknown as DataTableColumn<Item>,
+        ],
+      },
+      "columnLabelDuplicate",
+      "columns[0] and columns[1]",
+    ],
+    [
+      "several faults: a column with neither value nor cell and an empty row id",
+      {
+        columns: [
+          { id: "a", label: "Name" } as unknown as DataTableColumn<Item>,
+        ],
+        getRowId: () => "",
+      },
+      "columnContentMissing",
+      "columns[0]",
+    ],
+    [
+      "several faults: a column with neither value nor cell and status 'done'",
+      {
+        columns: [
+          { id: "a", label: "Name" } as unknown as DataTableColumn<Item>,
+        ],
+        status: "done" as unknown as DataTableStatus,
+      },
+      "columnContentMissing",
+      "columns[0]",
+    ],
+    [
+      "several faults: status 'done' and rows that are not an array",
+      { status: "done" as unknown as DataTableStatus, rows: undefined },
       "statusUnknown",
+      "",
     ],
-  ),
-  ["a row id is empty", { getRowId: () => "" }, "rowIdEmpty"],
-  [
-    "two rows share an id",
-    { rows: twoRows, getRowId: () => "same" },
-    "rowIdDuplicate",
-  ],
-  [
-    'two rows share an id in its text form, 1 and "1"',
-    { rows: twoRows, getRowId: ({ row }) => (row.id === "r1" ? 1 : "1") },
-    "rowIdDuplicate",
-  ],
-  ["getRowId throws", { getRowId: unreadable }, "rowIdUnreadable"],
-  ["getRowId returns NaN", { getRowId: () => Number.NaN }, "rowIdUnreadable"],
-  [
-    "getRowId returns Infinity",
-    { getRowId: () => Number.POSITIVE_INFINITY },
-    "rowIdUnreadable",
-  ],
-  [
-    "getRowId returns null",
-    { getRowId: () => null as unknown as string },
-    "rowIdUnreadable",
-  ],
-  [
-    "several faults: an empty caption and two rows sharing an id",
-    { caption: "", rows: twoRows, getRowId: () => "same" },
-    "captionEmpty",
-  ],
-  [
-    "several faults: two empty column ids",
-    { columns: [column("", "Name"), column("", "Code")] },
-    "columnIdEmpty",
-  ],
-  [
-    "several faults: two empty column labels",
-    { columns: [column("a", ""), column("b", "")] },
-    "columnLabelEmpty",
-  ],
-  [
-    "several faults: two empty row ids",
-    { rows: twoRows, getRowId: () => "" },
-    "rowIdEmpty",
-  ],
-  [
-    "several faults: an empty row id, then a row id that throws",
-    {
-      rows: twoRows,
-      getRowId: ({ row }) => (row.id === "r2" ? unreadable() : ""),
-    },
-    "rowIdEmpty",
-  ],
-  // The pairs below are adjacent in RND-05's order of faults: each fails if its two checks swap order
-  [
-    "several faults: an empty caption and an empty region label",
-    { caption: "", regionLabel: "" },
-    "captionEmpty",
-  ],
-  [
-    "several faults: an empty region label and no columns",
-    { regionLabel: "", columns: [] },
-    "regionLabelEmpty",
-  ],
-  [
-    "several faults: two columns sharing an id, one with an empty label",
-    { columns: [column("c", "Name"), column("c", "")] },
-    "columnIdDuplicate",
-  ],
-  [
-    "several faults: two columns sharing a label, one with neither value nor cell",
-    {
-      columns: [
-        column("a", "Name"),
-        { id: "b", label: "Name" } as unknown as DataTableColumn<Item>,
-      ],
-    },
-    "columnLabelDuplicate",
-  ],
-  [
-    "several faults: a column with neither value nor cell and an empty row id",
-    {
-      columns: [{ id: "a", label: "Name" } as unknown as DataTableColumn<Item>],
-      getRowId: () => "",
-    },
-    "columnContentMissing",
-  ],
-  [
-    "several faults: a column with neither value nor cell and status 'done'",
-    {
-      columns: [{ id: "a", label: "Name" } as unknown as DataTableColumn<Item>],
-      status: "done" as unknown as DataTableStatus,
-    },
-    "columnContentMissing",
-  ],
-  [
-    "several faults: status 'done' and rows that are not an array",
-    { status: "done" as unknown as DataTableStatus, rows: undefined },
-    "statusUnknown",
-  ],
-  [
-    "several faults: two rows sharing an id, then a row id that throws",
-    {
-      rows: [...twoRows, { id: "r3", name: "Gamma" }],
-      getRowId: ({ row }) => (row.id === "r3" ? unreadable() : "same"),
-    },
-    "rowIdDuplicate",
-  ],
-  [
-    "rows is not an array, with status ready",
-    { rows: undefined, status: "ready" },
-    "rowsNotList",
-  ],
-];
+    [
+      "several faults: two rows sharing an id, then a row id that throws",
+      {
+        rows: [...twoRows, { id: "r3", name: "Gamma" }],
+        getRowId: ({ row }) => (row.id === "r3" ? unreadable() : "same"),
+      },
+      "rowIdDuplicate",
+      "rows[0] and rows[1]",
+    ],
+    [
+      "rows is not an array, with status ready",
+      { rows: undefined, status: "ready" },
+      "rowsNotList",
+      "",
+    ],
+    // The places of RND-05: the first pair is the first index whose id an earlier one has, with that earlier one; a
+    // row's index counts the rows whose id cannot be read
+    [
+      "two pairs of columns share an id (a, b, b, a)",
+      {
+        columns: [
+          column("a", "One"),
+          column("b", "Two"),
+          column("b", "Three"),
+          column("a", "Four"),
+        ],
+      },
+      "columnIdDuplicate",
+      "columns[1] and columns[2]",
+    ],
+    [
+      "a row id that throws, then two rows sharing an id",
+      {
+        rows: [...twoRows, { id: "r3", name: "Gamma" }],
+        getRowId: ({ row }) => (row.id === "r1" ? unreadable() : "same"),
+      },
+      "rowIdDuplicate",
+      "rows[1] and rows[2]",
+    ],
+    [
+      "a row id that throws, then an empty row id",
+      {
+        rows: twoRows,
+        getRowId: ({ row }) => (row.id === "r1" ? unreadable() : ""),
+      },
+      "rowIdEmpty",
+      "rows[1]",
+    ],
+  ];
 
 // @spec("RND-05")
 describe("RND-05", () => {
   it.each(rnd05Rows)(
     "shows only the one fixed alert, no table, and logs the code, when %s",
-    (_fault, props, code) => {
+    (_fault, props, code, place) => {
       const component = show(props);
       expect(
         screen.getAllByRole("alert").map((alert) => alert.textContent),
       ).toEqual([FIXED]);
       expect(component.querySelector("table")).toBeNull();
-      expect(errors()).toEqual([line(code)]);
+      expect(errors()).toEqual([line(code, place)]);
     },
   );
 
@@ -769,46 +842,52 @@ describe("RND-05", () => {
 
 // @spec("RND-09")
 describe("RND-09", () => {
-  it.each<[string, Partial<DataTableProps<Item>>, FaultCode, string[]]>([
+  it.each<[string, Partial<DataTableProps<Item>>, FaultCode, string, string[]]>(
     [
-      "two rows with id r2, the second named Hidden-77",
-      {
-        rows: [
-          { id: "r2", name: "Alpha" },
-          { id: "r2", name: "Hidden-77" },
-        ],
-      },
-      "rowIdDuplicate",
-      ["r2", "Hidden-77"],
-    ],
-    [
-      "a getRowId that throws an error saying token-9",
-      {
-        getRowId: () => {
-          throw new Error("token-9");
+      [
+        "two rows with id r2, the second named Hidden-77",
+        {
+          rows: [
+            { id: "r2", name: "Alpha" },
+            { id: "r2", name: "Hidden-77" },
+          ],
         },
-      },
-      "rowIdUnreadable",
-      ["token-9"],
+        "rowIdDuplicate",
+        "rows[0] and rows[1]",
+        ["r2", "Hidden-77"],
+      ],
+      [
+        "a getRowId that throws an error saying token-9",
+        {
+          getRowId: () => {
+            throw new Error("token-9");
+          },
+        },
+        "rowIdUnreadable",
+        "rows[0]",
+        ["token-9"],
+      ],
+      [
+        "two columns with id col-x9",
+        { columns: [column("col-x9", "Name"), column("col-x9", "Code")] },
+        "columnIdDuplicate",
+        "columns[0] and columns[1]",
+        ["col-x9"],
+      ],
+      [
+        "a column with id col-y7 and an empty label",
+        { columns: [column("col-y7", "")] },
+        "columnLabelEmpty",
+        "columns[0]",
+        ["col-y7"],
+      ],
     ],
-    [
-      "two columns with id col-x9",
-      { columns: [column("col-x9", "Name"), column("col-x9", "Code")] },
-      "columnIdDuplicate",
-      ["col-x9"],
-    ],
-    [
-      "a column with id col-y7 and an empty label",
-      { columns: [column("col-y7", "")] },
-      "columnLabelEmpty",
-      ["col-y7"],
-    ],
-  ])(
-    "keeps the value out of the alert and the console line for %s",
-    (_input, props, code, forbidden) => {
+  )(
+    "keeps the value out of the alert and the console line, which names the place, for %s",
+    (_input, props, code, place, forbidden) => {
       show(props);
       const texts = [screen.getByRole("alert").textContent ?? "", ...errors()];
-      expect(texts).toEqual([FIXED, line(code)]);
+      expect(texts).toEqual([FIXED, line(code, place)]);
       for (const word of forbidden)
         for (const text of texts) expect(text).not.toContain(word);
     },
@@ -1398,6 +1477,39 @@ describe("RND-17", () => {
     const { rerender } = render(DataTable<Item>, { ...base, ...bad });
     await rerender({ columns: [nameColumn], caption: "" });
     expect(errors()).toEqual([line("noColumns"), line("captionEmpty")]);
+  });
+
+  // Columns a, a, b, then a, b, b: the same code in another place
+  const movedDuplicate = [
+    [column("a", "One"), column("a", "Two"), column("b", "Three")],
+    [column("a", "One"), column("b", "Two"), column("b", "Three")],
+  ];
+
+  it("writes a line again when the fault moves to other columns, in development", async () => {
+    const { rerender } = render(DataTable<Item>, {
+      ...base,
+      columns: movedDuplicate[0],
+    });
+    await rerender({ columns: movedDuplicate[1] });
+    expect(errors()).toEqual([
+      line("columnIdDuplicate", "columns[0] and columns[1]"),
+      line("columnIdDuplicate", "columns[1] and columns[2]"),
+    ]);
+  });
+
+  it("writes one line when the fault moves to other columns, in production", async () => {
+    await inProduction(async () => {
+      const { render: renderAgain, cleanup } =
+        await import("@testing-library/svelte");
+      const { default: Table } = await import("./DataTable.svelte");
+      const { rerender } = renderAgain(Table<Item>, {
+        ...base,
+        columns: movedDuplicate[0],
+      });
+      await rerender({ columns: movedDuplicate[1] });
+      cleanup();
+    });
+    expect(errors()).toEqual(["SvelteDT: columnIdDuplicate"]);
   });
 
   it("writes the same line again after a valid state", async () => {

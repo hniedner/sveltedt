@@ -57,44 +57,64 @@ function mount(props: Partial<DataTableProps<Item>> = {}) {
 const FIXED = "This table cannot be shown.";
 const errors = useConsoleErrors();
 const TEXTS = {
-  filterInvalid: "A column filter is not valid.",
-  filterHandlerMissing: "A filter has no onfilters handler.",
-  filterStateInvalid: "An applied filter is not valid.",
-  searchInvalid: "The applied search is not valid.",
-  searchDelayInvalid: "The search delay is not a valid number.",
-  maxLengthInvalid: "The text length limit is not a valid number.",
+  filterInvalid: "A column filter is not valid",
+  filterHandlerMissing: "A filter has no onfilters handler",
+  filterStateInvalid: "An applied filter is not valid",
+  searchInvalid: "The applied search is not valid",
+  searchDelayInvalid: "The search delay is not a valid number",
+  maxLengthInvalid: "The text length limit is not a valid number",
 };
-const line = (code: keyof typeof TEXTS): string =>
-  `SvelteDT: ${code}: ${TEXTS[code]}`;
+// The development text ends in the place of RND-05 where the fault has one (FILT-32)
+const line = (code: keyof typeof TEXTS, place = ""): string =>
+  `SvelteDT: ${code}: ${TEXTS[code]}${place === "" ? "" : `: ${place}`}.`;
 
 type Props = Partial<DataTableProps<Item>>;
 const cast = (value: unknown): never => value as never;
 
-const faults: [string, Props, keyof typeof TEXTS][] = [
+const faults: [string, Props, keyof typeof TEXTS, string?][] = [
   // `filter` has a kind other than text and categorical
   [
     "kind 'range'",
     { columns: [column("name", "Name", { kind: "range", options })] },
     "filterInvalid",
+    "columns[0]",
   ],
-  ["no kind", { columns: [column("name", "Name", {})] }, "filterInvalid"],
-  ["a text", { columns: [column("name", "Name", "text")] }, "filterInvalid"],
+  [
+    "no kind",
+    { columns: [column("name", "Name", {})] },
+    "filterInvalid",
+    "columns[0]",
+  ],
+  [
+    "a text",
+    { columns: [column("name", "Name", "text")] },
+    "filterInvalid",
+    "columns[0]",
+  ],
   // `options` is not a list (an empty list is no filter, the test of that below)
-  ["options ''", { columns: [withStatus({ options: "" })] }, "filterInvalid"],
+  [
+    "options ''",
+    { columns: [withStatus({ options: "" })] },
+    "filterInvalid",
+    "columns[0]",
+  ],
   [
     "kind 'range' with options []",
     { columns: [column("name", "Name", { kind: "range", options: [] })] },
     "filterInvalid",
+    "columns[0]",
   ],
   [
     "options a text",
     { columns: [withStatus({ options: "active" })] },
     "filterInvalid",
+    "columns[0]",
   ],
   [
     "options left out",
     { columns: [withStatus({ options: undefined })] },
     "filterInvalid",
+    "columns[0]",
   ],
   // an option's value or label is empty
   [
@@ -110,6 +130,7 @@ const faults: [string, Props, keyof typeof TEXTS][] = [
       ],
     },
     "filterInvalid",
+    "columns[0]",
   ],
   [
     "an empty label",
@@ -124,27 +145,32 @@ const faults: [string, Props, keyof typeof TEXTS][] = [
       ],
     },
     "filterInvalid",
+    "columns[0]",
   ],
   [
     "an option null",
     { columns: [withStatus({ options: [{ value: "a", label: "A" }, null] })] },
     "filterInvalid",
+    "columns[0]",
   ],
   // emptyOption of the wrong type
   [
     "emptyOption 'yes'",
     { columns: [withStatus({ emptyOption: "yes" })] },
     "filterInvalid",
+    "columns[0]",
   ],
   [
     "emptyOption 1",
     { columns: [withStatus({ emptyOption: 1 })] },
     "filterInvalid",
+    "columns[0]",
   ],
   [
     "emptyOption on text",
     { columns: [column("name", "Name", { kind: "text", emptyOption: true })] },
     "filterInvalid",
+    "columns[0]",
   ],
   // duplicates
   [
@@ -160,6 +186,7 @@ const faults: [string, Props, keyof typeof TEXTS][] = [
       ],
     },
     "filterInvalid",
+    "columns[0]",
   ],
   [
     "labels equal after trimming",
@@ -174,6 +201,7 @@ const faults: [string, Props, keyof typeof TEXTS][] = [
       ],
     },
     "filterInvalid",
+    "columns[0]",
   ],
   [
     "the shown label of emptyOption",
@@ -186,10 +214,21 @@ const faults: [string, Props, keyof typeof TEXTS][] = [
       ],
     },
     "filterInvalid",
+    "columns[0]",
   ],
   // handlers
-  ["no onfilters", { onfilters: undefined }, "filterHandlerMissing"],
-  ["onfilters null", { onfilters: cast(null) }, "filterHandlerMissing"],
+  [
+    "no onfilters",
+    { onfilters: undefined },
+    "filterHandlerMissing",
+    "columns[0]",
+  ],
+  [
+    "onfilters null",
+    { onfilters: cast(null) },
+    "filterHandlerMissing",
+    "columns[0]",
+  ],
   [
     "no onfilters, a text filter beside a categorical one with options []",
     {
@@ -197,6 +236,16 @@ const faults: [string, Props, keyof typeof TEXTS][] = [
       onfilters: undefined,
     },
     "filterHandlerMissing",
+    "columns[0]",
+  ],
+  [
+    "no onfilters, a column with no filter before one with a filter",
+    {
+      columns: [column("status", "Status"), nameColumn],
+      onfilters: undefined,
+    },
+    "filterHandlerMissing",
+    "columns[1]",
   ],
   // applied filters
   ["filters a list", { filters: cast([]) }, "filterStateInvalid"],
@@ -281,22 +330,26 @@ const faults: [string, Props, keyof typeof TEXTS][] = [
       messages: { emptyOption: "(none) " },
     },
     "filterInvalid",
+    "columns[0]",
   ],
   // more than one column or entry
   [
     "a second filter column that is not valid",
     { columns: [nameColumn, column("status", "Status", { kind: "range" })] },
     "filterInvalid",
+    "columns[1]",
   ],
   [
     "an option value that is no text",
     { columns: [withStatus({ options: [{ value: 5, label: "A" }] })] },
     "filterInvalid",
+    "columns[0]",
   ],
   [
     "an option label that is no text",
     { columns: [withStatus({ options: [{ value: "a", label: 5 }] })] },
     "filterInvalid",
+    "columns[0]",
   ],
   [
     "an applied filter on a column whose options are an empty list",
@@ -336,14 +389,14 @@ const faults: [string, Props, keyof typeof TEXTS][] = [
 // @spec("FILT-32")
 describe("FILT-32", () => {
   it.each(faults)(
-    "with %s shows only the fixed alert, no table, and logs the code",
-    (_input, props, code) => {
+    "with %s shows only the fixed alert, no table, and logs the code and its place",
+    (_input, props, code, place) => {
       const { container } = mount(props);
       expect(
         screen.getAllByRole("alert").map((alert) => alert.textContent),
       ).toEqual([FIXED]);
       expect(container.querySelector("table")).toBeNull();
-      expect(errors()).toEqual([line(code)]);
+      expect(errors()).toEqual([line(code, place)]);
     },
   );
 
@@ -520,7 +573,7 @@ describe("FILT-32", () => {
 
 // @spec("FILT-39")
 describe("FILT-39", () => {
-  it.each<[Props, keyof typeof TEXTS, string[]]>([
+  it.each<[Props, keyof typeof TEXTS, string[], string?]>([
     [
       {
         columns: [
@@ -534,6 +587,7 @@ describe("FILT-39", () => {
       },
       "filterInvalid",
       ["val-q8", "Secret-6"],
+      "columns[0]",
     ],
     [
       { filters: { status: { kind: "categorical", selected: ["val-p3"] } } },
@@ -542,13 +596,13 @@ describe("FILT-39", () => {
     ],
   ])(
     "holds no filter value in the alert or the console line",
-    (props, code, words) => {
+    (props, code, words, place) => {
       mount(props);
       const alerts = screen
         .getAllByRole("alert")
         .map((alert) => alert.textContent);
       expect(alerts).toEqual([FIXED]);
-      expect(errors()).toEqual([line(code)]);
+      expect(errors()).toEqual([line(code, place)]);
       for (const word of words)
         for (const text of [...alerts, ...errors()])
           expect(String(text)).not.toContain(word);
