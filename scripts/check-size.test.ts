@@ -463,7 +463,7 @@ test("SIZE-04: a stylesheet that already holds the planted rules does not rise b
   assert.equal(verdict(good({ stylesheet })).code, PASS);
 });
 
-test("SIZE-04: a stylesheet Lightning CSS cannot parse is could not check", () => {
+test("SIZE-04: a stylesheet Lightning CSS cannot parse is could not check, and its figure cannot be measured", () => {
   const m = good({ stylesheet: Buffer.from("a { color: red; ; }}") });
   const r = verdict(m);
   assert.equal(r.code, CANNOT, text(r));

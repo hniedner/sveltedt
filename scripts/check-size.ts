@@ -136,7 +136,7 @@ export function figureOf(bytes: Uint8Array): Figure {
 
 /**
  * SIZE-04: `css` minified by Lightning CSS, or why it gives no measure: its parse error, or nothing left (an empty
- * file, comments alone, or a cut-off rule, which Lightning CSS closes or drops without an error).
+ * file, comments alone, or a lone cut-off rule, which Lightning CSS closes or drops without an error).
  */
 export function minifyCss(css: Uint8Array): Uint8Array | string {
   let min: Uint8Array;
@@ -357,11 +357,11 @@ function missedCanaries(m: Measured, r: Report): string[] {
 }
 
 /**
- * The verdict on `m`. Its details always start with one line per budget (`probe 30,238 of 35,000 B gzip, 4,762 B
- * left`, or `... B over`). Order: a build that did not read the package is could not check (nothing else is judged);
- * then a stylesheet Lightning CSS cannot measure, likewise; then every finding (a version other than PINNED, a figure over its budget, a `svelte` module in the external build,
- * a file that is not JavaScript); then the canaries, each could not check when it does not show its planted bytes
- * counted or its leak found; else pass.
+ * The verdict on `m`. Its details always start with one line per budget (`probe 30,238 of 35,000 B gzip, 4,762 B left`,
+ * or `... B over`). Order: a build that did not read the package is could not check (nothing else is judged); then a
+ * stylesheet Lightning CSS cannot measure, likewise; then every finding (a version other than PINNED, a figure over its
+ * budget, a `svelte` module in the external build, a file that is not JavaScript); then the canaries, each could not
+ * check when it does not show its planted bytes counted or its leak found; else pass.
  */
 export function verdict(m: Measured): Result {
   const r = report(m);
