@@ -13,10 +13,9 @@ Planned, in this order:
   Resizing sets the widths in the browser, as a strict content-security policy refuses them in the markup: only a
   table that gives `columnState.widths` is affected, and rendered on the server it shows equal columns at the region's
   width until it hydrates.
-- **Row selection and child rows, the rest in a browser** (PRD-B13, PRD-B27; [#579], [#580], [#582]): the details
-  column's place when columns move and the Tab order through a detail row come with [#579]; an open or closed state the
-  eye can see on the details button, and the row divider after an open detail row, with [#580]; focus moving to the
-  details button when a detail row that holds it closes, with [#582].
+- **Child rows, the rest in a browser** (PRD-B27; [#580], [#582]): an open or closed state the eye can see on the
+  details button, and the row divider after an open detail row, come with [#580]; focus moving to the details button
+  when a detail row that holds it closes, with [#582].
 - **The sticky header and sticky columns** (PRD-B14; [#104], [#173]): they need the column and selection columns in
   place first. The stripe that skips an open detail row (THEME-20) comes with them, since its last example needs sticky
   cells.
@@ -92,6 +91,5 @@ Not planned (owner's decisions; each may follow if adopters ask):
 [#432]: https://github.com/hniedner/sveltedt/issues/432
 [#460]: https://github.com/hniedner/sveltedt/issues/460
 [#461]: https://github.com/hniedner/sveltedt/issues/461
-[#579]: https://github.com/hniedner/sveltedt/issues/579
 [#580]: https://github.com/hniedner/sveltedt/issues/580
 [#582]: https://github.com/hniedner/sveltedt/issues/582
