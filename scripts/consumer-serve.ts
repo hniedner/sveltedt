@@ -1,11 +1,11 @@
 // consumer-serve: the consumer project's servers, from one copy that the packed package is installed into
 // (check-consumer's `prepare`), for the browser tests: the Tailwind 4 app's production server (port 4174) and
-// development server (4175) for CON-06, CON-07, CON-08, CON-10, CON-12, CON-13, CON-15, CON-17, CON-18, CON-19, CON-48
-// and CON-49; the plain app's production server (4176) and development server (4177) for CON-07, CON-28, CON-29, CON-45
-// and CON-46; the control (4178), the plain app built without its style-src-attr allowance, for CON-30 and CON-07's
-// canary; and the Bootstrap app's production server (4179) for CON-07 and CON-39 to CON-41. A production server runs
-// the build `prepare` made; a development server compiles the copy's sources as they are when it starts, so the plants
-// below reach only it.
+// development server (4175) for CON-06, CON-08, CON-10, CON-12, CON-13, CON-15, CON-17, CON-18, CON-19, CON-48 and
+// CON-49; the plain app's production server (4176) and development server (4177) for CON-28, CON-29, CON-45 and CON-46;
+// the control (4178), the plain app built without its style-src-attr allowance, for CON-30 and CON-07's canary; and the
+// Bootstrap app's production server (4179) for CON-39 to CON-41. CON-07 reads the three production servers, 4174, 4176
+// and 4179. A production server runs the build `prepare` made; a development server compiles the copy's sources as they
+// are when it starts, so the plants below reach only it.
 // Playwright starts its webServer before any global setup, so the command that serves also prepares.
 //   node scripts/consumer-serve.ts [--root <dir>]
 // It prints one line when every server answers and then runs until it is stopped. Exit codes: 2 usage, 3 could not

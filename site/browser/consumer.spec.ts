@@ -531,9 +531,10 @@ const attrEntries = async (page: Page, step: string): Promise<number> =>
   ).length;
 
 // A client-side navigation to `path` by a press of a link added after hydration (SvelteKit's router takes any link of
-// the document). The mark on the window and the URL show that the navigation stayed on this page's window, not a full
-// load with a fresh listener's list
+// the document), from a page that holds a table. The mark on the window and the URL show that the navigation stayed on
+// this page's window, not a full load with a fresh listener's list; it ends once the page's table has left the document
 async function navigate(page: Page, base: string, path: string): Promise<void> {
+  const left = await page.locator("table").first().elementHandle();
   await page.evaluate((href) => {
     (window as unknown as { __kept?: boolean }).__kept = true;
     const link = document.body.appendChild(document.createElement("a"));
@@ -548,6 +549,7 @@ async function navigate(page: Page, base: string, path: string): Promise<void> {
     ),
     "the navigation was a full load, not a client-side one",
   ).toBe(true);
+  await page.waitForFunction((table) => !table?.isConnected, left);
 }
 
 // @spec("CON-30")
@@ -611,17 +613,18 @@ const APPS = [
   },
 ];
 
-// The page at `path` shows what it renders: its table, and on /connection the route's first page of rows; then two
-// frames, so the effects of that render have run
+// CON-07's pages whose table has no body row: loading (it never settles) or empty
+const ROWLESS = ["/slow", "/status", "/theme?rows=0"];
+
+// The page at `path` shows what it renders: its table, with its first body row unless the page is rowless, and on
+// /connection the route's first page of rows; then two frames, so the effects of that render have run
 async function shown(page: Page, path: string): Promise<void> {
-  await expect(page.locator("table").first()).toBeVisible();
+  const table = page.locator("table").first();
+  await expect(table).toBeVisible();
+  if (!ROWLESS.includes(path))
+    await expect(table.locator("tbody").getByRole("row").first()).toBeVisible();
   if (path === "/connection")
-    await expect(
-      page
-        .getByRole("table", { name: "Orders" })
-        .locator("tbody")
-        .getByRole("row"),
-    ).toHaveCount(5);
+    await expect(table.locator("tbody").getByRole("row")).toHaveCount(5);
   await page.evaluate(
     () =>
       new Promise((done) =>

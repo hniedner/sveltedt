@@ -8,8 +8,8 @@
 - **Scope:** part 1: the packed package's `exports`, what the tarball holds and its licence files (PRD-K2,
   PRD-L1), and the consumer project's install, peer check, type check, stylesheet import, server rendering,
   hydration, server HTML and policy header (PRD-K2, PRD-K4, PRD-T3, PRD-W8, part of PRD-S1). CON-07 states that the
-  three apps' pages raise no policy violation with the allowance (PRD-S1, the server-rendered half). PKG-01 states every
-  `exports` path in one table: the root, `./connection`, `./local`, `./query` and `./styles.css` (PRD-K3, PRD-T3,
+  three apps' pages raise no policy violation with PRD-W8's allowance (PRD-S1, the server-rendered half). PKG-01 states
+  every `exports` path in one table: the root, `./connection`, `./local`, `./query` and `./styles.css` (PRD-K3, PRD-T3,
   PRD-B20, PRD-B21, in part), PKG-11 a plain Node import of `./query` (PRD-B21, in part), and PKG-12 that the packed
   manifest has no `sideEffects` field (PRD-K2). The rule
   that `svelte` is the only peer dependency and that `esm-env` is the only runtime dependency is SUP-04 of
@@ -75,10 +75,10 @@
   two members are `consumer/plain/`, the plain app, which has no Tailwind (the host "none" of PRD-T11), and
   `consumer/bootstrap/`, the Bootstrap app, which loads Bootstrap 5.3's CSS before the package's stylesheet (the host
   "Bootstrap 5.3"); each member has its own manifest, configuration, page shell, listener, root layout and list page.
-  "The consumer" in CON-01 to CON-19 is the Tailwind 4 app, except in CON-07, which names the three apps; CON-20 to CON-30 name the plain app, and CON-31 to
-  CON-38, CON-42 and CON-43 the Bootstrap app; CON-44 and CON-47 read two apps' builds; CON-45 and CON-46 open the plain
-  app's hook page; CON-48 and CON-49 are the Tailwind 4 app's. Each member's list page is its page at `/`, as the list
-  page.
+  "The consumer" in CON-01 to CON-19 is the Tailwind 4 app, except in CON-07, which names the three apps; CON-20 to
+  CON-30 name the plain app, and CON-31 to CON-38, CON-42 and CON-43 the Bootstrap app; CON-44 and CON-47 read two
+  apps' builds; CON-45 and CON-46 open the plain app's hook page; CON-48 and CON-49 are the Tailwind 4 app's. Each
+  member's list page is its page at `/`, as the list page.
   Limit: Node's lookup from a member reaches the Tailwind 4 app's install, so CON-27 and CON-38 hold that their builds
   have no Tailwind.
 - **Data.** Example data is synthetic.
@@ -438,19 +438,25 @@ back to it.
   | the plain app | `/`, `/hook` | none |
   | the Bootstrap app | `/`, `/theme`, `/theme?rows=0`, `/theme?app` | none |
 
-  Each page is opened and read once hydrated and its table shows (on `/connection`, its first five rows). Then a press
-  of a link added after hydration, as in CON-30, goes to the app's list page `/` (from `/` itself, to the Tailwind 4 and
-  Bootstrap apps' `/theme` or the plain app's `/hook`), and a second one back to the page; each is read once that page
-  shows, and each is shown to stay on the page's window, not a full load. Canary, in CON-30's control (the plain app
-  built without the allowance) with a second planted route `/canary` whose page holds a `style` attribute: its first
-  load of `/` gives one `style-src-attr` entry (the route announcer's style), and a client-side navigation to `/canary`
-  adds one more (its planted style); both found. Break that turns it red: a `style` attribute on an element of the
-  plain app's `/hook` page.
+  Each page is opened and read once hydrated, its table shows with its first body row (none on `/slow` and `/status`,
+  which stay loading, or on `/theme?rows=0`, which is empty; on `/connection`, its first five rows) and two frames have
+  passed, so the effects of that render have run. Then a press of a link added after hydration, as in CON-30, goes to
+  the app's list page `/` (from `/` itself, to the Tailwind 4 and Bootstrap apps' `/theme` or the plain app's `/hook`),
+  and a second one back to the page; each is shown to stay on the page's window, not a full load, ends once the earlier
+  page's table has left the document, and is read in the same way once that page shows. A state a page reaches later,
+  by time or by a test's input (the slow page's "Cancel" from 6 seconds of loading, the states CON-17 and CON-49
+  drive), is not read here: the component's states under the strict policy are read on the test site (`spec/site.md`,
+  POL-04 and PRD-S1's client-rendered half). Break that turns the rows red: a `style` attribute on an element of the
+  plain app's `/hook` page (the row of `/hook` on its first load, the row of `/` on its navigation to `/hook`).
+  Canary, the counting shown to find an entry on each step: in CON-30's control (the plain app built without the
+  allowance) with a second planted route `/canary` whose page holds a `style` attribute, its first load of `/` gives one
+  `style-src-attr` entry (the route announcer's style), and a client-side navigation to `/canary` adds one more (its
+  planted style); both found.
 - Reason: PRD-S1 asks for no violation on every page of the server-rendered consumer project under PRD-W8's policy,
   after a first load and after a client-side navigation. A first load parses the server's HTML and hydrates it; a
   client-side navigation renders the next page in the browser, where the component creates its markup itself. A
   `style` attribute, an inline style or a script the policy does not allow is blocked either way: the reader's page
-  loses it, and every reader's report endpoint receives the report. The server HTML holding no `style` attribute
+  loses it, and the browser raises a violation, which a reader's report endpoint would receive. The server HTML holding no `style` attribute
   (CON-03) does not show what the browser renders.
 - Layer: consumer browser.
 - Traces: PRD-S1, PRD-W8.
