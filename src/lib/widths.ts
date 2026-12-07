@@ -24,7 +24,12 @@ export function drawnWidth(
 ): number {
   const entry = Object.hasOwn(widths, id) ? widths[id] : undefined;
   return clampWidth(
-    typeof entry === "number" && Number.isFinite(entry) ? entry : DEFAULT_WIDTH,
+    Number.isFinite(entry) &&
+      // Number.isFinite is false for anything but a number: this check only narrows the type
+      // Stryker disable next-line ConditionalExpression: equivalent, see above
+      typeof entry === "number"
+      ? entry
+      : DEFAULT_WIDTH,
   );
 }
 
