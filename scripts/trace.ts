@@ -46,6 +46,21 @@ const FENCE = /^\s*(?:```|~~~)/;
 const REVIEW = /^- Layer: review\.?$/i;
 
 /**
+ * Which lines sit in a code fence, the fence lines included: inside one nothing is an id or a heading. A fence left
+ * open would swallow the rest of the file, so it is a problem pushed to `problems`.
+ */
+function fences(file: string, lines: string[], problems: string[]): boolean[] {
+  let open = -1;
+  const fenced = lines.map((l, i) => {
+    const edge = FENCE.test(l);
+    if (edge) open = open < 0 ? i : -1;
+    return edge || open >= 0;
+  });
+  if (open >= 0) problems.push(`${file}:${open + 1}: unclosed code fence`);
+  return fenced;
+}
+
+/**
  * The statements of one spec file. A statement runs from its `**ID**` line to the next one (or a heading); one
  * lacking its `- Reason:` line or its `- Layer:` line after it is a problem.
  */
@@ -56,14 +71,7 @@ export function parseSpec(
   const lines = text.split("\n");
   const statements: Statement[] = [];
   const problems: string[] = [];
-  // Inside a code fence nothing is an id or a heading; a fence left open would swallow the rest, so it is a problem
-  let open = -1;
-  const fenced = lines.map((l, i) => {
-    const edge = FENCE.test(l);
-    if (edge) open = open < 0 ? i : -1;
-    return edge || open >= 0;
-  });
-  if (open >= 0) problems.push(`${file}:${open + 1}: unclosed code fence`);
+  const fenced = fences(file, lines, problems);
   for (let i = 0; i < lines.length; i++) {
     if (fenced[i]) continue;
     const id = STATEMENT.exec(lines[i])?.[1];
@@ -127,17 +135,10 @@ export function parsePrd(text: string): {
   problems: string[];
 } {
   const lines = text.split("\n");
-  // As in parseSpec: a fence left open would hide every requirement after it, so it is a problem
-  let open = -1;
-  const fenced = lines.map((l, i) => {
-    const edge = FENCE.test(l);
-    if (edge) open = open < 0 ? i : -1;
-    return edge || open >= 0;
-  });
   const ids: string[] = [];
   const musts: string[] = [];
   const problems: string[] = [];
-  if (open >= 0) problems.push(`${PRD_FILE}:${open + 1}: unclosed code fence`);
+  const fenced = fences(PRD_FILE, lines, problems);
   for (let i = 0; i < lines.length; i++) {
     if (fenced[i]) continue;
     const id = REQUIREMENT.exec(lines[i])?.[1];

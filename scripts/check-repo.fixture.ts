@@ -109,6 +109,9 @@ export function repo(change: (root: string) => void = () => {}): string {
   const root = tempDir();
   const files = {
     "README.md": "# Fixture\n",
+    // The PRD the trace reads (G6): the id the fixture specs trace, a should, so no must is listed
+    "docs/PRD.md":
+      "# PRD\n\n#### PRD-A1\n\nA requirement.\n\n- **Priority:** should\n",
     LICENSE,
     NOTICE: "Fixture\nadapted from vincjo/datatables\n",
     ".gitignore": "/tmp/\n/node_modules\n/reports/\n/coverage/\n",
