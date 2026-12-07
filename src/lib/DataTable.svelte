@@ -446,11 +446,11 @@ The data table. Its props are {@link DataTableProps}.
     typeof document !== "undefined" && document.getElementById(uid) !== null;
   // The rows last seen; while `since` is that list, the keys drawn before its parts began (`had`) and how many of its
   // new rows are drawn so far (`admitted`), in the given order
-  let prior: Row[] = [];
+  let prior: readonly Row[] = [];
   let had = new Set<string>();
-  let since = $state.raw<Row[]>([]);
+  let since = $state.raw<readonly Row[]>([]);
   let admitted = $state(0);
-  const drawn = (list: Row[]): Row[] => {
+  const drawn = (list: readonly Row[]): Row[] => {
     let n = 0;
     return list.filter((row) => had.has(keyOf(row)) || n++ < admitted);
   };
