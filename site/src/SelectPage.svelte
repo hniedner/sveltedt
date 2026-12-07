@@ -9,10 +9,10 @@
   // The page of the real-browser selection and child-row tests (spec/table.md sections 13 and 15), and the view of
   // both on "New in this release": the rows r1 "Beta" and r2 "alpha" and the columns Name, Code and Date of section 12,
   // with `selection`, a `detail` snippet (the paragraph "More about <name>" and the link "Open <name>"), a Name cell
-  // holding the link "Go <name>" (CHILD-16) and `oncolumnstate`, so each column has a grip (COL-13). Every callback records a copy of its argument in
-  // window.__calls and applies it, as an application does, unless `?still` is given, where the selection callbacks
-  // change nothing (SEL-05). `?nodetail` drops the details column (SEL-09). A test replaces `rows`, `selected`,
-  // `expanded` and `columnState` through window.__table.set.
+  // holding the link "Go <name>" (CHILD-16) and `oncolumnstate`, so each column has a grip (COL-13). Every callback
+  // records a copy of its argument in window.__calls and applies it, as an application does, unless `?still` is given,
+  // where the selection callbacks change nothing (SEL-05). `?nodetail` drops the details column (SEL-09). A test
+  // replaces `rows`, `selected`, `expanded` and `columnState` through window.__table.set.
   interface Item {
     id: string;
     name: string;
