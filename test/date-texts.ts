@@ -15,6 +15,12 @@ export const READS_AS: readonly (readonly [string, string])[] = [
   ["2024-01-01T24:00Z", "2024-01-02T00:00:00.000Z"],
   ["2024-01-01 24:00:00.0000Z", "2024-01-02T00:00:00.000Z"],
   ["2024-01-01T24:00:00+02:00", "2024-01-01T22:00:00.000Z"],
+  // The edges of each range: the guards keep them
+  ["2024-12-31", "2024-12-31T00:00:00.000Z"],
+  ["2024-01-05T00:00:00Z", "2024-01-05T00:00:00.000Z"],
+  ["2024-01-05 23:59:59Z", "2024-01-05T23:59:59.000Z"],
+  ["2024-01-05T10:00+23:59", "2024-01-04T10:01:00.000Z"],
+  ["2024-01-05 10:00:00-23:59", "2024-01-06T09:59:00.000Z"],
 ];
 
 /** Texts outside the format, the calendar or the clock, each empty. A comment names the engines whose own Date.parse

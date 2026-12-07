@@ -463,8 +463,8 @@ interface Words {
 // Escaped text is always a valid pattern, so the host refuses one only as too large, when it builds or first compiles
 // it: V8 and Firefox compile on the first match, apart for one-byte and two-byte text, hence the test of "Ā"; the
 // one-byte compile failed at the length the two-byte one did in V8, Firefox and WebKit for each Latin-1 word measured
-// (2026-12-06), so no test of one-byte text is needed. The host's message would repeat the whole text, so the refusal
-// says what is wrong without it (LOCAL-46)
+// (x, k, s, é, µ, ß, ÿ, a dot; 2026-12-06), so no test of one-byte text is needed. The host's message would repeat
+// the whole text, so the refusal says what is wrong without it (LOCAL-46)
 const pattern = (escaped: string): RegExp => {
   try {
     const compiled = new RegExp(escaped, "i");
