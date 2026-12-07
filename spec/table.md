@@ -1664,14 +1664,14 @@ listed for it below, the computed value that the literal table of its test state
   The builder writes each expected value literally: the computed form of the stylesheet's declaration for that element
   and property (lengths in CSS px at a 16 px root), or, where the stylesheet sets nothing for it, the value computed on
   the "none" page in each engine; where the engines differ, the row gives one value per engine. The default row divider
-  (no `row-border` variant, `docs/departures.md`) is in these rows: each body data row but the last has a block-end
-  border on its cells, and the header cells, the last row's cells and the empty message's cell have the rule of
-  THEME-59. The header cells are bold and the body cells not, on every host, and the header cells also under an element
-  rule `th { font-weight: inherit }`, as a reset such as Eric Meyer's gives (THEME-11's application file holds it: an
-  element rule loses to the stylesheet's one class in any load order). The caption also measures at most 1 by 1 CSS px
-  on both hosts, as A11Y-13 measures. The test lands with the first stylesheet commit (PRD-T11), so that commit comes
-  with or after the first commit after which the CI `browser` job (`docs/engineering/gates.md`) runs a test; until then
-  this statement is not yet tested.
+  (no `row-border` variant, `docs/departures.md`) is in these rows: each body row but the last, an open detail row
+  included (CHILD-19), has a block-end border on its cells, and the header cells, the last row's cells and the empty
+  message's cell have the rule of THEME-59. The header cells are bold and the body cells not, on every host, and the
+  header cells also under an element rule `th { font-weight: inherit }`, as a reset such as Eric Meyer's gives
+  (THEME-11's application file holds it: an element rule loses to the stylesheet's one class in any load order). The
+  caption also measures at most 1 by 1 CSS px on both hosts, as A11Y-13 measures. The test lands with the first
+  stylesheet commit (PRD-T11), so that commit comes with or after the first commit after which the CI `browser` job
+  (`docs/engineering/gates.md`) runs a test; until then this statement is not yet tested.
 - Reason: the table must look the same whatever the application loaded first (PRD-T11 (a)); a literal table makes the
   "none" host able to fail, where a comparison with it could not. Bootstrap's reboot changed caption padding, `th`
   alignment and the dividers of a seed table (MEASURED 2026-11-18 in an earlier probe). Loaded in the reverse order (the
@@ -5504,6 +5504,46 @@ controls of its open detail row, before the next row.
 - Layer: real browser (Chromium, Firefox, WebKit).
 - Traces: PRD-B27, PRD-A3.
 
+**CHILD-18** A row's details button MUST show its icon a quarter turn clockwise from its closed position, pointing down
+where it pointed right, exactly while the button has `aria-expanded="true"`, and the turn MUST take effect at once.
+- Examples (the test runs every row; the icon is the button's `svg` element, read once as soon as the button's
+  `aria-expanded` has its new value; "a quarter turn" is a computed `transform` whose matrix has a and d within 1e-6 of
+  0, b within 1e-6 of 1 and c within 1e-6 of -1, and "no turn" is `none`):
+
+  | Steps | "Details for Beta" | "Details for alpha" |
+  |---|---|---|
+  | the page loaded, `expanded` `[]` | no turn | no turn |
+  | press "Details for Beta" | a quarter turn | no turn |
+  | press "Details for Beta" again | no turn | no turn |
+
+- Reason: the open state must show to the eye, not only to assistive technology (PRD-B27): DataTables' control turns
+  its triangle from pointing right to pointing down while the row's child row is shown (FETCHED 2026-12-07, DataTables
+  3.1.5's `dt-control`). At once, since an animated turn would need a reduced-motion variant and adds nothing
+  (INFERRED). The icon is not mirrored under `dir="rtl"`, as DataTables' is not: a stated limit.
+- Layer: real browser (Chromium, Firefox, WebKit).
+- Traces: PRD-B27.
+
+**CHILD-19** An open detail row MUST be divided as a body row is: the divider of THEME-59 below its row's cells and
+below its own cell, and, where the detail row is the body's last row, the rule below the last row on its cell instead.
+- Examples (the test runs every row; "the divider" is a 1 px solid block-end border of
+  `color-mix(in srgb, CanvasText 15%, Canvas)` and "the rule" one of `color-mix(in srgb, CanvasText 30%, Canvas)`, each
+  colour computed on a reference element of the same page, as THEME-59 computes them):
+
+  | `expanded` | Cells | Block-end border |
+  |---|---|---|
+  | `['r1']` | r1's cells | the divider |
+  | `['r1']` | r1's detail row's cell | the divider |
+  | `['r1']` | r2's cells | the rule |
+  | `['r2']` | r2's cells | the divider |
+  | `['r2']` | r2's detail row's cell | the rule |
+
+- Reason: PRD-T17's light dividers between rows. DataTables draws its divider above every body row but the first, a
+  child row included, so a line lies between a row and its child row and another above the next row, if any; with no
+  footer it draws its header's rule below the body's last row, a child row included (FETCHED 2026-12-07, DataTables
+  3.1.5's `row-border`, `display` and `dt-empty-footer`). THEME-59's rule below the last row is that rule.
+- Layer: real browser (Chromium, Firefox, WebKit).
+- Traces: PRD-B27, PRD-T17.
+
 **CHILD-09** For invalid child-row input the table MUST render the alert of RND-05 and write the console line of RND-17
 for the code below.
 - Examples (as RND-05; the test runs every row and every alternative in it: one element with `role="alert"` holding
@@ -6703,6 +6743,8 @@ default, `true`.
 | CHILD-08 | PRD-B27, PRD-B11 |
 | CHILD-12 | PRD-B27, PRD-B12 |
 | CHILD-16 | PRD-B27, PRD-A3 |
+| CHILD-18 | PRD-B27 |
+| CHILD-19 | PRD-B27, PRD-T17 |
 | CHILD-09 | PRD-B16, PRD-B27 |
 | CHILD-10 | PRD-I1, PRD-B27 |
 | A11Y-36 | PRD-A9 |
@@ -6795,7 +6837,7 @@ state in their own statements.
 | PRD-B14 | STK-01, STK-04, STK-09, STK-10, STK-03, STK-05, STK-06, STK-07, STK-08, STK-11, STK-13 | in part: the later sticky branch states the rest (section 14's set-up) |
 | PRD-D3 | STK-10 | in part: the warning for design D's layout duty; the accessibility statement itself comes with the documentation group |
 | PRD-A11 | STK-04, A11Y-40, A11Y-41, A11Y-42, A11Y-49, THEME-42 | in full, by the clipping check of PRD section 4.3, which tests overlap between controls only |
-| PRD-B27 | CHILD-01, CHILD-02, CHILD-03, CHILD-04, CHILD-05, CHILD-17, CHILD-14, CHILD-15, CHILD-11, CHILD-06, CHILD-07, CHILD-13, CHILD-08, CHILD-12, CHILD-16, CHILD-09, CHILD-10 | in full |
+| PRD-B27 | CHILD-01, CHILD-02, CHILD-03, CHILD-04, CHILD-05, CHILD-17, CHILD-14, CHILD-15, CHILD-11, CHILD-06, CHILD-07, CHILD-13, CHILD-08, CHILD-12, CHILD-16, CHILD-18, CHILD-19, CHILD-09, CHILD-10 | in full |
 | PRD-B25 | FILT-40, FILT-41, FILT-42, FILT-48, FILT-43, FILT-44, FILT-49, FILT-57, FILT-58, FILT-45, FILT-46, FILT-32, FILT-55, FILT-54 | in full |
 | PRD-B29 | FILT-52, FILT-18, FILT-64, FILT-12, FILT-47 | in full |
 | PRD-B8 | RND-12, FILT-08, FILT-22, FILT-09, FILT-24, FILT-10, FILT-25, FILT-70, FILT-30, FILT-26, FILT-54, FILT-31, FILT-46, FILT-23, FILT-50, FILT-51, COL-38 | in full |
