@@ -5538,9 +5538,9 @@ below its own cell, and, where the detail row is the body's last row, the rule b
   | `['r2']` | r2's detail row's cell | the rule |
 
 - Reason: PRD-T17's light dividers between rows. DataTables draws its divider above every body row but the first, a
-  child row included, so a line lies between a row and its child row and another after the child row (FETCHED
-  2026-12-07, DataTables 3.1.5's `row-border` and `display`); CHILD-18's turned icon shows which row a detail row
-  belongs to.
+  child row included, so a line lies between a row and its child row and another above the next row, if any (FETCHED
+  2026-12-07, DataTables 3.1.5's `row-border` and `display`). The rule below a last detail row is THEME-59's rule below
+  the last row, which DataTables does not draw (PRD-T17).
 - Layer: real browser (Chromium, Firefox, WebKit).
 - Traces: PRD-B27, PRD-T17.
 
@@ -6837,7 +6837,7 @@ state in their own statements.
 | PRD-B14 | STK-01, STK-04, STK-09, STK-10, STK-03, STK-05, STK-06, STK-07, STK-08, STK-11, STK-13 | in part: the later sticky branch states the rest (section 14's set-up) |
 | PRD-D3 | STK-10 | in part: the warning for design D's layout duty; the accessibility statement itself comes with the documentation group |
 | PRD-A11 | STK-04, A11Y-40, A11Y-41, A11Y-42, A11Y-49, THEME-42 | in full, by the clipping check of PRD section 4.3, which tests overlap between controls only |
-| PRD-B27 | CHILD-01, CHILD-02, CHILD-03, CHILD-04, CHILD-05, CHILD-17, CHILD-14, CHILD-15, CHILD-11, CHILD-06, CHILD-07, CHILD-13, CHILD-08, CHILD-12, CHILD-16, CHILD-09, CHILD-10 | in full |
+| PRD-B27 | CHILD-01, CHILD-02, CHILD-03, CHILD-04, CHILD-05, CHILD-17, CHILD-14, CHILD-15, CHILD-11, CHILD-06, CHILD-07, CHILD-13, CHILD-08, CHILD-12, CHILD-16, CHILD-18, CHILD-19, CHILD-09, CHILD-10 | in full |
 | PRD-B25 | FILT-40, FILT-41, FILT-42, FILT-48, FILT-43, FILT-44, FILT-49, FILT-57, FILT-58, FILT-45, FILT-46, FILT-32, FILT-55, FILT-54 | in full |
 | PRD-B29 | FILT-52, FILT-18, FILT-64, FILT-12, FILT-47 | in full |
 | PRD-B8 | RND-12, FILT-08, FILT-22, FILT-09, FILT-24, FILT-10, FILT-25, FILT-70, FILT-30, FILT-26, FILT-54, FILT-31, FILT-46, FILT-23, FILT-50, FILT-51, COL-38 | in full |
