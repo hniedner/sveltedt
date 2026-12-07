@@ -143,9 +143,10 @@
   background-color: inherit;
 }
 
-/* Counted over the rows of the page: the body holds data rows or one message row, never both (PRD-T6) */
+/* Counted over the data rows of the page: an open detail row is skipped (THEME-20), and the body holds data rows or
+   one message row, never both (PRD-T6) */
 /* @spec("THEME-62") */
-:where(.sdt-striped > tbody) > tr:where(.sdt-row:nth-child(odd)) {
+:where(.sdt-striped > tbody) > tr:where(.sdt-row:nth-child(odd of .sdt-row)) {
   background-color: var(
     --sdt-stripe,
     color-mix(in srgb, CanvasText 4%, Canvas)
