@@ -1,6 +1,7 @@
 import { fireEvent, render, screen } from "@testing-library/svelte";
 import { flushSync } from "svelte";
 import { describe, expect, it, onTestFinished, vi } from "vitest";
+import { useConsoleErrors } from "../../test/console-spy.ts";
 import DetailTable from "../../test/DetailTable.svelte";
 import DataTable from "./DataTable.svelte";
 import { pinWidth } from "./widths.js";
@@ -546,5 +547,48 @@ describe("the box and details columns while resizable (SEL-12, CHILD-12)", () =>
     await rerender({ columnState: { hidden: [] } });
     expect(tableWidth()).toBe("");
     expect(controlWidths()).toEqual(["", ""]);
+  });
+});
+
+// No marker: COL-33's fixed layout is a real-browser statement (site/browser/columns-widths.spec.ts); these rows pin the
+// class that carries it (docs/styling.md, "Column widths"), on the table exactly while the columns are resizable
+describe("the fixed layout's class (COL-33)", () => {
+  const classes = (): string[] => [...screen.getByRole("table").classList];
+  it.each<[string, Partial<DataTableProps<Item>>, string[]]>([
+    ["resizable", {}, ["sdt-table", "sdt-fixed", "sdt-striped", "sdt-hover"]],
+    [
+      "no widths given",
+      { columnState: { hidden: [] } },
+      ["sdt-table", "sdt-striped", "sdt-hover"],
+    ],
+    [
+      "no oncolumnstate given",
+      { oncolumnstate: undefined },
+      ["sdt-table", "sdt-striped", "sdt-hover"],
+    ],
+  ])("%s: the table's classes are %j", (_, props, expected) => {
+    mount(props);
+    expect(classes()).toEqual(expected);
+  });
+});
+
+// COL-21's columns are resizable only while the input is valid: invalid input with `widths` and `oncolumnstate` given
+// shows the alert alone (RND-05), with no sum of widths read from columns that cannot be listed
+describe("invalid input while widths and oncolumnstate are given (COL-21, RND-05)", () => {
+  const errors = useConsoleErrors();
+  it.each<[string, Record<string, unknown>]>([
+    ["columns not a list", { columns: "name" }],
+    ["a column null", { columns: [columns[0], null] }],
+    [
+      "hidden not a list",
+      { columnState: stateOf({ name: 200 }, { hidden: 5 }) },
+    ],
+  ])("%s: the alert, no table", (_, invalid) => {
+    const { container } = mount(invalid);
+    expect(
+      screen.getAllByRole("alert").map((alert) => alert.textContent),
+    ).toEqual(["This table cannot be shown."]);
+    expect(container.querySelector("table")).toBeNull();
+    expect(errors()).toHaveLength(1);
   });
 });
