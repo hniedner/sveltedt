@@ -127,15 +127,17 @@ export function parsePrd(text: string): {
   problems: string[];
 } {
   const lines = text.split("\n");
-  let fence = false;
-  const fenced = lines.map((l) => {
+  // As in parseSpec: a fence left open would hide every requirement after it, so it is a problem
+  let open = -1;
+  const fenced = lines.map((l, i) => {
     const edge = FENCE.test(l);
-    if (edge) fence = !fence;
-    return edge || fence;
+    if (edge) open = open < 0 ? i : -1;
+    return edge || open >= 0;
   });
   const ids: string[] = [];
   const musts: string[] = [];
   const problems: string[] = [];
+  if (open >= 0) problems.push(`${PRD_FILE}:${open + 1}: unclosed code fence`);
   for (let i = 0; i < lines.length; i++) {
     if (fenced[i]) continue;
     const id = REQUIREMENT.exec(lines[i])?.[1];

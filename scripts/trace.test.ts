@@ -183,6 +183,12 @@ test("trace: a requirement defined twice, or holding two priority lines, is a pr
   );
   assert.deepEqual(two.musts, []);
 });
+test("trace: an unclosed code fence in the PRD is a problem, so the requirements after it are not lost unseen", () => {
+  const text = `# PRD\n\n\`\`\`\nstray\n\n${prd([["PRD-A1", "must"]])}`;
+  const r = parsePrd(text);
+  assert.deepEqual(r.musts, []);
+  assert.deepEqual(r.problems, ["docs/PRD.md:3: unclosed code fence"]);
+});
 test("trace: inside a code fence of the PRD nothing is a requirement, a priority or a section's end", () => {
   const text = prd([
     ["PRD-A1", "must\n\n```\n#### PRD-Z9\n- **Priority:** should\n```"],
