@@ -51,9 +51,6 @@ Not yet scheduled:
 - **Column footers** (PRD-B28).
 - **The connection helper's writable query and a first page loaded on the server** (PRD-B20): the helper reads the
   query once, when it is created, and loads the first page in the browser.
-- **A zero-violation check of the strict policy on a server-rendered page** (PRD-S1): the consumer project's server
-  HTML and policy header are checked, and the test site's pages are checked for zero violations; the check of the
-  server-rendered page waits for a decision on the requirement's text.
 - **The server implementer guide** (PRD-D6): until then the [connection spec](../spec/connection.md) states the requests
   the helper sends and the answers it reads.
 - **The default words and the CSS names in the API report** (PRD-K1): the [API reference](api/README.md) is the
