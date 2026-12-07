@@ -1,6 +1,7 @@
 import { fireEvent, render, screen, within } from "@testing-library/svelte";
 import { describe, expect, it, vi } from "vitest";
 import { useConsoleErrors } from "../../test/console-spy.ts";
+import SelectPageHost from "../../test/SelectPageHost.svelte";
 import DataTable from "./DataTable.svelte";
 import type {
   DataTableColumn,
@@ -393,6 +394,34 @@ describe("SEL-10", () => {
     });
     expect(container.textContent).not.toContain("token-9");
     expect(errors().join(" ")).not.toContain("token-9");
+  });
+
+  // The header box reads the selection again after `onselectpage` (SEL-05): an application whose callback turns the
+  // selection invalid at once gets the alert and the line, and no error escapes the press
+  it("isSelected throwing once onselectpage has run: the press throws nothing, then the alert and the line show", async () => {
+    const uncaught: unknown[] = [];
+    const record = (event: ErrorEvent): void => {
+      uncaught.push(event.error);
+      event.preventDefault();
+    };
+    window.addEventListener("error", record);
+    try {
+      render(SelectPageHost<Item>, {
+        rows: [r1, r2],
+        columns,
+        getRowId,
+        caption: "Orders",
+        regionLabel: "Orders table",
+      });
+      await fireEvent.click(headerBox());
+    } finally {
+      window.removeEventListener("error", record);
+    }
+    expect(uncaught).toEqual([]);
+    expect(
+      screen.getAllByRole("alert").map((alert) => alert.textContent),
+    ).toEqual(["This table cannot be shown."]);
+    expect(errors()).toEqual([LINE]);
   });
 
   // With several faults at once the faults of RND-05, SORT-15, FILT-32 and COL-25 come first (SEL-10), and the
