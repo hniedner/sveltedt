@@ -470,3 +470,40 @@ test("CHILD-16, Tab reaches a row's box, details button and cell controls, then 
     "Go alpha",
   ]);
 });
+
+const detailsButton = (page: Page, name: string) =>
+  page.getByRole("button", { name: `Details for ${name}`, exact: true });
+// The turn of a details button's icon, its `svg`, from the computed `transform`: "quarter" for a quarter turn
+// clockwise (a and d within 1e-6 of 0, b of 1, c of -1), "none", or the value as computed
+const turnOf = async (button: Locator) => {
+  const icon = button.locator("svg");
+  await expect(icon).toHaveCount(1);
+  return icon.evaluate((svg) => {
+    const value = getComputedStyle(svg).transform;
+    if (value === "none") return value;
+    const { a, b, c, d } = new DOMMatrixReadOnly(value);
+    const near = (x: number, y: number) => Math.abs(x - y) <= 1e-6;
+    return near(a, 0) && near(b, 1) && near(c, -1) && near(d, 0)
+      ? "quarter"
+      : value;
+  });
+};
+
+// @spec("CHILD-18")
+test("CHILD-18, a details button's icon is a quarter turn clockwise exactly while it is expanded, at once", async ({
+  page,
+}) => {
+  await page.goto("/select.html");
+  const beta = detailsButton(page, "Beta");
+  const alpha = detailsButton(page, "alpha");
+  const turns = async () => [await turnOf(beta), await turnOf(alpha)];
+  await expect(beta).toHaveAttribute("aria-expanded", "false");
+  expect(await turns()).toEqual(["none", "none"]);
+  // Each read is the first after the new aria-expanded: an animated turn would not be there yet
+  await beta.click();
+  await expect(beta).toHaveAttribute("aria-expanded", "true");
+  expect(await turns()).toEqual(["quarter", "none"]);
+  await beta.click();
+  await expect(beta).toHaveAttribute("aria-expanded", "false");
+  expect(await turns()).toEqual(["none", "none"]);
+});

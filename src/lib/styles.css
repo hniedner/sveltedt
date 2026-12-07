@@ -509,6 +509,13 @@
   text-align: center;
 }
 
+/* An open row's details icon points down where a closed one's points right, as DataTables' control does; at once,
+   so there is no motion to reduce. Only a control cell's button: a filter button's aria-expanded leaves its icon */
+/* @spec("CHILD-18") */
+:where(.sdt-control > [aria-expanded="true"]) > svg {
+  transform: rotate(90deg);
+}
+
 /* A column's separator (COL-21): a pointer target of 24 by 24 px at the header cell's end edge, over the cell's end
    padding. It floats there after the cell's last part, so it never covers one: on the last line where that line has
    room, below it where not. Its line is 14 px shorter, so an end-aligned header ends 14 px off its data (THEME-58) */
