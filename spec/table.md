@@ -6444,6 +6444,147 @@ default, `true`.
 - Layer: component.
 - Traces: PRD-B16, PRD-T6.
 
+## 19. Large pages: every row, added in parts (ROWS, milestone 10)
+
+These statements add no prop. A row is **drawn** when its `tr` is in the document. The **new rows** of a change are
+the given rows whose ids no drawn row has; at a mount every given row is new. A **frame** is one update of the
+rendering, read by a test in a `ResizeObserver` on the body, installed before the change: it runs after layout and
+before paint, once per frame in which the body's size changed. The rows of a page are added **in parts** when the
+first frame that shows any new row shows only some of them: the first k × 250 new rows in the given order, k × 250
+less than the number of new rows; later frames add more. The part of 250 rows and the wait for a frame between parts
+were chosen by a probe in Chromium, Firefox and WebKit (decision record 015). The application's `rows` stays the data
+throughout: the row count, the select-page box and the detail rows speak for every given row. Stated limit: under
+Svelte's `experimental.async` compile option the parts are not kept (#616).
+
+**ROWS-01** Once its rows are all added, a table MUST draw every given row, up to 1000, in the order given.
+- Examples (the test runs every row; `table.html?cols=15`, each row's last frame read after the frames stop):
+
+  | Change | Body rows drawn, in order |
+  |---|---|
+  | a mount with 1000 rows | the 1000 rows, the first given first, the last given last |
+  | `rows` changes from 25 rows to 1000 rows with new ids | the 1000 new rows, in the given order, none of the 25 |
+
+  Break that turns it red: the body drawing `rows.slice(0, 999)`.
+- Reason: find-in-page and the table navigation of a screen reader need every row in the document; the table does
+  not virtualise (PRD-P1).
+- Layer: real browser (Chromium, Firefox, WebKit).
+- Traces: PRD-P1, PRD-B1.
+
+**ROWS-02** More than 250 new rows that come at once in the browser MUST be added in parts, in the order given.
+- Examples (the test runs every row; `table.html?cols=15`; each frame holds a leading run of the given rows):
+
+  | Change | The first frame showing a new row | A later frame |
+  |---|---|---|
+  | a mount with 1000 rows (`?long`, then mounted) | the first k × 250 rows, k × 250 below 1000 | all 1000 |
+  | `rows` changes from 25 rows to 1000 rows with new ids | the first k × 250 new rows, k × 250 below 1000 | all 1000 |
+
+- Reason: 1000 rows at once take one long task before the first painted frame on a slow device; parts show the first
+  rows sooner and keep the page responsive between them (PRD-P6). The test reads frames, not times: the probe saw
+  k = 1 in every run, and on a loaded runner the timer that serves a hidden page, which has no frames, may add a
+  second part before the first frame (decision record 015).
+- Layer: real browser (Chromium, Firefox, WebKit).
+- Traces: PRD-P6.
+
+**ROWS-03** 250 or fewer new rows MUST be drawn at once, and 251 or more MUST be drawn 250 at first.
+- Examples (the test runs every row; the rows drawn read right after the props update, before any frame):
+
+  | Rows drawn before | `rows` then | Drawn right after | Drawn once the frames have run |
+  |---|---|---|---|
+  | none (a mount) | 250 rows | 250 | 250 |
+  | none (a mount) | 251 rows | the first 250 | 251 |
+  | 350 rows | those 350 and 250 rows with new ids, in one order | 600 | 600 |
+  | 350 rows | those 350 and 251 rows with new ids | the 350 and the first 250 new rows, in the given order | 601 |
+  | 600 rows, then `status 'failed'` | the same 600 rows, `status 'ready'` | the first 250 | 600 |
+  | none (a mount), in a page that gives no frame | 251 rows | the first 250 | 251 after 100 ms, and not before |
+
+  The fifth row: a table that left its ready state draws no row, so the same ids come back as new rows. The last row:
+  a hidden page gets no frame (the HTML standard's rendering update skips it), so a timer adds the next part there.
+  Each further part comes after a frame, well before that timer: a mount with 600 rows draws 250, then 500 after one
+  frame, then 600 after the next.
+- Reason: below the threshold one frame is fast enough (PRD-P6: 250 rows at once took 53 ms at 4x CPU throttle); the
+  same number as the part gives one rule a reader can check.
+- Layer: component.
+- Traces: PRD-P6.
+
+**ROWS-04** A table rendered on the server MUST hold every given row in its HTML, and hydration MUST keep each of
+those row elements, adding and removing none.
+- Examples (the test runs every row):
+
+  | Set-up | Result |
+  |---|---|
+  | a table of 600 rows rendered on the server, put into the simulated DOM and hydrated in development mode | the HTML holds the 600 rows; after hydration and once every frame and timer has run, each `tr` is the same element (`===`) as before, none is added, and Svelte reports no hydration mismatch |
+  | as above, and a second table of 600 rows that the page mounts after hydration | the first table as above; the second draws 250 rows right after its mount and 600 once the frames have run |
+  | as the first row, then the first table's `rows` changes to 600 rows with new ids | 250 of them right after the change, 600 once the frames have run |
+  | the consumer's `/theme?rows=1000`, loaded in a real browser | the server's HTML holds the 1000 rows; from before parsing until the frames stop no row is removed (a `MutationObserver` on the document), and 1000 rows are drawn at the end |
+
+  Break that turns the first row red: hydration drawing the first 250 rows only.
+- Reason: a page rendered on the server already shows its rows; taking them away on hydration would remove rows the
+  reader sees, and Svelte removes a server row the client's first render lacks without a warning (PRD-P6, PRD-K4).
+- Layer: component; the last row in a real browser (Chromium, Firefox, WebKit).
+- Traces: PRD-P6, PRD-K4.
+
+**ROWS-05** A change of `rows` while rows are being added in parts MUST end with exactly the newest rows drawn.
+- Examples (the test runs every row; a mount with 600 rows, then the change right after its first part):
+
+  | `rows` then | Drawn right after | Drawn once the frames have run |
+  |---|---|---|
+  | 400 rows with other new ids | the first 250 of them | exactly those 400, in order, and no row of the 600 |
+  | the first 300 of the 600 | those 300 | exactly those 300, in order |
+  | the 600 and 300 rows with new ids after them | the first 500 of the 600 | the 900, in order |
+
+  The third row: the 350 of the 600 not yet drawn are new rows of the change, as the 300 are.
+
+- Reason: a page swap during population shows the page asked for last, as a page swap without it does (PRD-B1).
+- Layer: component.
+- Traces: PRD-P6, PRD-B1.
+
+**ROWS-06** Unmounting a table while its rows are being added in parts MUST leave no timer or frame callback of the
+table pending.
+- Examples (the test runs every row): a mount with 600 rows, unmounted right after its first part, and unmounted
+  after its first frame came but before the part that frame starts: a callback is pending before the unmount; after
+  it, and after the microtasks that follow, none is pending, and none runs later. Break that turns it red: the table
+  not cancelling its next part on unmount.
+- Reason: a callback that outlives the component would run against a table that no longer exists (PRD-P6).
+- Layer: component.
+- Traces: PRD-P6.
+
+**ROWS-07** While new rows are added in parts, each row drawn before the change MUST stay the same element in the
+document, and the rows drawn MUST keep the given order.
+- Examples (the test runs every row; a `MutationObserver` on the body records every removed node; "each step" is right
+  after the change and after each frame until the frames stop):
+
+  | Rows drawn before | `rows` then | At each step | Once the frames have run |
+  |---|---|---|---|
+  | 600 rows | those 600 and 400 rows with new ids, one new row after each of the first 400 of the 600 | each of the 600 is the same `tr` (`===`) as before and none is removed; the rows drawn are the given rows in the given order, some new ones left out | the 1000 in the given order |
+
+  Right after the change the 600 and the first 250 new rows are drawn, so the 400 come in more than one part. Breaks
+  that turn it red: the body keyed by its index (the stay half), and every new row drawn at once (the parts half).
+- Reason: a row the reader sees, or one that holds focus, must not vanish or be rebuilt while others are added
+  (PRD-B1). The test runs in the simulated DOM, not in three engines: the elements are kept by the table's keyed
+  rendering, whatever the engine, and ROWS-02 reads the painted frames. Where new rows land between drawn rows, the
+  stripes of the drawn rows and an open detail row's id may change from step to step (decision record 015).
+- Layer: component.
+- Traces: PRD-P6, PRD-B1.
+
+**ROWS-08** While rows are added in parts, the row count, the header box and the detail rows MUST speak for every
+given row, drawn or not.
+- Examples (the test runs every row; the first four read right after a mount with 600 rows, while 250 are drawn):
+
+  | Set-up | Result |
+  |---|---|
+  | none | the live region states "600 rows displayed" (A11Y-05) |
+  | `selection`, `isSelected` true for all 600 | the header box is checked; a press emits `onselectpage(false)` (SEL-02, SEL-07) |
+  | `selection`, `isSelected` true for all but the 600th row, which is not drawn yet | the header box is mixed; a press emits `onselectpage(true)` |
+  | `selection`, `isSelected` true for the 350 rows not drawn yet only | the header box is mixed; a press emits `onselectpage(true)` |
+  | `detail`, 600 rows drawn with `expanded` holding the 1st and the 600th row and the 300th new row, then `rows` changes as in ROWS-07 | at each step each open row drawn is followed by its detail row, whose id its button's `aria-controls` names, and no detail row stands without its row: the 300th new row, in the second part, has none right after the change |
+
+  Breaks that turn it red: the count and the header box read from the rows drawn in place of the given rows, and a
+  button's `aria-controls` taken from its row's place among the given rows.
+- Reason: the rows are the application's data while the table adds their elements; a count, a header box or an open
+  detail that followed the drawing would change while the data did not (PRD-P6, PRD-A4, PRD-B13, PRD-B27).
+- Layer: component.
+- Traces: PRD-P6, PRD-A4, PRD-B13, PRD-B27.
+
 ## Trace
 
 ### Statement -> PRD
@@ -6836,6 +6977,14 @@ default, `true`.
 | PAGE-25 | PRD-B9 |
 | PAGE-26 | PRD-B9 |
 | PAGE-27 | PRD-B9 |
+| ROWS-01 | PRD-P1, PRD-B1 |
+| ROWS-02 | PRD-P6 |
+| ROWS-03 | PRD-P6 |
+| ROWS-04 | PRD-P6, PRD-K4 |
+| ROWS-05 | PRD-P6, PRD-B1 |
+| ROWS-06 | PRD-P6 |
+| ROWS-07 | PRD-P6, PRD-B1 |
+| ROWS-08 | PRD-P6, PRD-A4, PRD-B13, PRD-B27 |
 
 ### PRD must -> statements (the musts the statements so far touch)
 
@@ -6844,7 +6993,7 @@ state in their own statements.
 
 | PRD id | Statements | Coverage |
 |---|---|---|
-| PRD-B1 | RND-01, STATE-05, SORT-14, RND-15, RND-16, CHILD-06, THEME-29 | in part: the filter group states in its own statement that given filters still leave the rows unfiltered; an empty or duplicate row or column id is refused by RND-05 (PRD-B16) |
+| PRD-B1 | RND-01, STATE-05, SORT-14, RND-15, RND-16, CHILD-06, THEME-29, ROWS-01, ROWS-05, ROWS-07 | in part: the filter group states in its own statement that given filters still leave the rows unfiltered; an empty or duplicate row or column id is refused by RND-05 (PRD-B16) |
 | PRD-B2 | STATE-05, SORT-01, SORT-03, SORT-12, PAGE-01, PAGE-12, PAGE-13, PAGE-14, PAGE-21, PAGE-22, STATE-18, STATE-19, STATE-29, FILT-37, FILT-35, FILT-09, FILT-25, FILT-70, FILT-26, FILT-44, FILT-18, FILT-17, FILT-61, FILT-62, COL-01, COL-05, COL-06, COL-04, COL-09, COL-08, COL-14, COL-22, COL-35, COL-37, SEL-03, SEL-07, SEL-05, CHILD-03, CHILD-04 | in part: the filter, column and selection groups add their one-callback and props-only statements and the rest of the internal-state list |
 | PRD-B3 | RND-02, RND-08, RND-05, RND-07, RND-11, RND-12, SORT-10, SORT-15, STATE-17, STATE-23, FILT-29, FILT-30 | in full |
 | PRD-B4 | SORT-10, SORT-01, SORT-02, SORT-03, SORT-04, SORT-12, SORT-15, SORT-26, SORT-27 | in full |
@@ -6856,11 +7005,11 @@ state in their own statements.
 | PRD-B12 | COL-21, COL-22, COL-31, COL-32, COL-33, COL-34, COL-35, COL-36, COL-25, COL-37, SEL-12, CHILD-12 | in full |
 | PRD-A6 | COL-33, A11Y-39, THEME-22 | in full |
 | PRD-I3 | COL-22, I18N-02, I18N-03, THEME-30, STK-06 | in part: sticky columns at the inline start are the sticky group's |
-| PRD-B13 | SEL-01, SEL-06, SEL-02, SEL-03, SEL-07, SEL-08, SEL-04, SEL-05, SEL-09, SEL-10, SEL-12, SEL-13 | in full |
+| PRD-B13 | SEL-01, SEL-06, SEL-02, SEL-03, SEL-07, SEL-08, SEL-04, SEL-05, SEL-09, SEL-10, SEL-12, SEL-13, ROWS-08 | in full |
 | PRD-B14 | STK-01, STK-04, STK-09, STK-10, STK-03, STK-05, STK-06, STK-07, STK-08, STK-11, STK-13 | in part: the later sticky branch states the rest (section 14's set-up) |
 | PRD-D3 | STK-10 | in part: the warning for design D's layout duty; the accessibility statement itself comes with the documentation group |
 | PRD-A11 | STK-04, A11Y-40, A11Y-41, A11Y-42, A11Y-49, THEME-42 | in full, by the clipping check of PRD section 4.3, which tests overlap between controls only |
-| PRD-B27 | CHILD-01, CHILD-02, CHILD-03, CHILD-04, CHILD-05, CHILD-17, CHILD-14, CHILD-15, CHILD-11, CHILD-06, CHILD-07, CHILD-13, CHILD-08, CHILD-12, CHILD-16, CHILD-18, CHILD-19, CHILD-09, CHILD-10 | in full |
+| PRD-B27 | CHILD-01, CHILD-02, CHILD-03, CHILD-04, CHILD-05, CHILD-17, CHILD-14, CHILD-15, CHILD-11, CHILD-06, CHILD-07, CHILD-13, CHILD-08, CHILD-12, CHILD-16, CHILD-18, CHILD-19, CHILD-09, CHILD-10, ROWS-08 | in full |
 | PRD-B25 | FILT-40, FILT-41, FILT-42, FILT-48, FILT-43, FILT-44, FILT-49, FILT-57, FILT-58, FILT-45, FILT-46, FILT-32, FILT-55, FILT-54 | in full |
 | PRD-B29 | FILT-52, FILT-18, FILT-64, FILT-12, FILT-47 | in full |
 | PRD-B8 | RND-12, FILT-08, FILT-22, FILT-09, FILT-24, FILT-10, FILT-25, FILT-70, FILT-30, FILT-26, FILT-54, FILT-31, FILT-46, FILT-23, FILT-50, FILT-51, COL-38 | in full |
@@ -6878,7 +7027,7 @@ state in their own statements.
 | PRD-A1 | A11Y-06, A11Y-07, A11Y-16, A11Y-18, THEME-03, THEME-06, SORT-09, SORT-13, SORT-29, SORT-18, SORT-19, SORT-20, SORT-21, SORT-22, PAGE-09, PAGE-11, PAGE-04, PAGE-24, PAGE-28, PAGE-29, PAGE-30, PAGE-34, PAGE-35, A11Y-25, THEME-15, FILT-13, FILT-15, FILT-02, FILT-34, FILT-69, FILT-11, FILT-12, FILT-07, FILT-20, FILT-21, FILT-63, FILT-08, FILT-48, COL-26, COL-27, COL-40, COL-08, COL-10, COL-13, COL-21, COL-32, SEL-01, SEL-06, CHILD-01, A11Y-43, A11Y-44, A11Y-39, A11Y-40, A11Y-41, A11Y-42, A11Y-45, A11Y-49, I18N-02, THEME-43, THEME-44, STK-08, FILT-56, FILT-64 | in part: "with none" (no tokens) is THEME-03, THEME-06, SORT-21, SORT-22, PAGE-34 and PAGE-35; "with the example tokens" is THEME-17 and THEME-33, the browser check a later theming branch's; target size is A11Y-39; the remaining criteria of PRD section 4.3 arrive with the controls they concern |
 | PRD-A2 | A11Y-01, A11Y-13, A11Y-09, A11Y-12, A11Y-08, A11Y-02, SEL-01, CHILD-01, A11Y-04, A11Y-03, SORT-06, SORT-08, A11Y-35, STK-09, SORT-28, FILT-56 | in full |
 | PRD-A3 | A11Y-12, A11Y-08, A11Y-10, FOOT-03, RND-14, SORT-11, PAGE-10, PAGE-05, PAGE-21, PAGE-06, PAGE-23, A11Y-17, A11Y-19, PAGE-33, STATE-25, A11Y-23, A11Y-24, A11Y-27, A11Y-28, A11Y-29, A11Y-30, A11Y-31, FILT-24, FILT-31, EXP-04, FILT-45, FILT-50, COL-29, COL-11, PAGE-40, CHILD-07, CHILD-13, CHILD-16, A11Y-37, A11Y-38, A11Y-48, I18N-03 | in part: focus and no-scroll after the intents of later groups, and the place of the sort buttons and "Reset table" in the Tab order, arrive as the later groups' own statements |
-| PRD-A4 | A11Y-05, A11Y-14, A11Y-15, A11Y-22, A11Y-20, A11Y-26, COL-12, COL-18, PAGE-39, CHILD-15, FILT-64 | in full |
+| PRD-A4 | A11Y-05, A11Y-14, A11Y-15, A11Y-22, A11Y-20, A11Y-26, COL-12, COL-18, PAGE-39, CHILD-15, FILT-64, ROWS-08 | in full |
 | PRD-A8 | A11Y-11, THEME-45, COL-39, SORT-29 | in part: the Windows contrast-theme run holds A11Y-11's rows that the site's pages serve today (focus on the sort, pager, filter, local-data, slow-load and wide-table pages, the one-column and the rank-2 sort marks, the progress indicator, "Still loading", "Cancel" and "Try again"); the row boxes, the separators, the skip link and the full page come with their controls (#494); WebKit's limit is stated in PRD-D3 |
 | PRD-A10 | A11Y-16, SORT-18, PAGE-28, A11Y-46 | in part: the skip-link and dialog groups state their own controls in their own statements |
 | PRD-I1 | RND-06, SORT-17, PAGE-19, I18N-01, STATE-26, FILT-33, FILT-55, FILT-47, COL-23, COL-30, COL-36, PAGE-37, PAGE-38, SEL-11, CHILD-10, A11Y-47 | in part: later groups state their own words in their own statements |
@@ -6889,7 +7038,9 @@ state in their own statements.
 | PRD-S3 | EXP-03 | in part: no network request, cookie or web storage arrive with the strict-policy group |
 | PRD-S4 | RND-09, RND-17, SORT-16, PAGE-16, PAGE-41, FILT-39 | in full for the props so far |
 | PRD-P2 | PAGE-03 | in part: the large-pages group adds the time budgets |
-| PRD-K4 | ID-03 | in part: the release and site specs prove it on the packed package and in three engines |
+| PRD-P1 | ROWS-01 | in full |
+| PRD-P6 | ROWS-02, ROWS-03, ROWS-04, ROWS-05, ROWS-06, ROWS-07, ROWS-08 | in full |
+| PRD-K4 | ID-03, ROWS-04 | in part: the release and site specs prove it on the packed package and in three engines |
 | PRD-T4 | THEME-33, THEME-17, THEME-34, THEME-47 | in full |
 | PRD-D9 | THEME-11, THEME-47 | in part: the overrides (THEME-11) and the place and form of the token table and the token-pair table; the consumer project's hook tests are CON-41, CON-45 and CON-46 of `spec/package.md`; the rest of the guide comes with the docs |
 | PRD-A12 | THEME-33, THEME-17, THEME-41, THEME-64 | in part: the browser check of computed colours in each theme view is THEME-64's for the surface, the stripe and the hover surface; the other surfaces come with a later theming branch |

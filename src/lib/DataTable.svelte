@@ -445,6 +445,73 @@ The data table. Its props are {@link DataTableProps}.
   $effect(() => {
     if (faultText !== null) console.error(faultText);
   });
+  // More than PART new rows (rows whose ids no drawn row has) come in parts of PART, each after a frame showed the
+  // last, or after 100 ms where no frame comes, as in a hidden page (ROWS-02, ROWS-03; decision record 015). A table
+  // rendered on the server is in the document before its script runs, found by its root's id (equal after hydration,
+  // ID-03), and its first render keeps every row (ROWS-04). Not under Svelte's experimental.async, where blocks update
+  // before this pre-effect: a stated limit, #616
+  const PART = 250;
+  const keyOf = (row: Row): string => rowKey(getRowId({ row }));
+  const rootId = `${uid}-table`;
+  let hydrating =
+    typeof document !== "undefined" && document.getElementById(rootId) !== null;
+  // The rows last seen; while `since` is that list, the keys drawn before its parts began (`had`) and how many of its
+  // new rows are drawn so far (`admitted`), in the given order
+  let prior: readonly Row[] = [];
+  let had = new Set<string>();
+  let since = $state.raw<readonly Row[]>([]);
+  let admitted = $state(0);
+  const drawn = (list: readonly Row[]): Row[] => {
+    let n = 0;
+    return list.filter((row) => had.has(keyOf(row)) || n++ < admitted);
+  };
+  const drawnRows = $derived(since === pageRows ? drawn(pageRows) : pageRows);
+  $effect.pre(() => {
+    const list = pageRows;
+    let frame = 0;
+    let timer: ReturnType<typeof setTimeout>;
+    let fallback: ReturnType<typeof setTimeout>;
+    let live = true;
+    untrack(() => {
+      const before = new Set(
+        (since === prior ? drawn(prior) : prior).map(keyOf),
+      );
+      prior = list;
+      const fresh = list.filter((row) => !before.has(keyOf(row))).length;
+      if (fresh <= PART || hydrating) {
+        hydrating = false;
+        since = [];
+        return;
+      }
+      had = before;
+      admitted = PART;
+      since = list;
+      // After the next frame, or a timer where no frame comes (a hidden document has none). The timer starts once the
+      // part is written (a microtask after Svelte's update), so a slow part's own render never counts as a missing frame
+      const next = (): void => {
+        frame = requestAnimationFrame(() => (timer = setTimeout(step)));
+        queueMicrotask(() => {
+          if (live) fallback = setTimeout(step, 100);
+        });
+      };
+      const step = (): void => {
+        cancelAnimationFrame(frame);
+        clearTimeout(timer);
+        clearTimeout(fallback);
+        admitted += PART;
+        if (admitted < fresh) next();
+        else since = [];
+      };
+      next();
+    });
+    // A new `rows` or an unmount cancels the next part (ROWS-05, ROWS-06)
+    return () => {
+      live = false;
+      cancelAnimationFrame(frame);
+      clearTimeout(timer);
+      clearTimeout(fallback);
+    };
+  });
   // Counted only while the rows shown are the answer (A11Y-05)
   const count = $derived(
     fault === null && status === "ready" && !busy
@@ -550,7 +617,7 @@ The data table. Its props are {@link DataTableProps}.
   });
 </script>
 
-<div class="sdt">
+<div class="sdt" id={rootId}>
   {@render heading?.()}
   {@render actions?.()}
   {#if onsearch && fault === null}<Search
@@ -706,8 +773,9 @@ The data table. Its props are {@link DataTableProps}.
             </tr>
           {:else if status === "ready"}
             <!-- Keyed by the id's key, so an id that comes as 7 and later as "7" keeps its elements (RND-15, CHILD-06).
-                 A detail row is inside its row's item, so it moves with it -->
-            {#each rows as row, index (rowKey(getRowId({ row })))}
+                 A detail row is inside its row's item, so it moves with it. The rows drawn so far: all, unless a large
+                 page is being added in parts (ROWS-02) -->
+            {#each drawnRows as row, index (rowKey(getRowId({ row })))}
               {@const rowId = getRowId({ row })}
               {@const isOpen = open.has(rowKey(rowId))}
               <tr class={["sdt-row", rowClass?.({ row })]}>
