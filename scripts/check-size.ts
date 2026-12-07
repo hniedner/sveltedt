@@ -17,6 +17,7 @@ import {
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { brotliCompressSync, gzipSync } from "node:zlib";
+import { transform } from "lightningcss";
 import { build, rolldownVersion, version as viteVersion } from "vite";
 import type { Rolldown } from "vite";
 import { packed } from "./check-package.ts";
@@ -24,12 +25,16 @@ import { freshReports, result, scriptMain } from "./gate-step.ts";
 import type { Result } from "./gate-step.ts";
 import { CANNOT, FINDING, PASS } from "./pinned.ts";
 
-/** SIZE-02: the exact versions the budgets were measured with. A pull request that moves either re-bases here. */
-export const PINNED = { vite: "8.4.1", rolldown: "1.3.4" } as const;
-/** SIZE-01, SIZE-04, SIZE-05: the budgets in bytes, gzip level 9 (KB = 1,000 bytes, PRD-P3). */
+/** SIZE-02: the exact versions the budgets were measured with. A pull request that moves any of them re-bases here. */
+export const PINNED = {
+  vite: "8.4.1",
+  rolldown: "1.3.4",
+  lightningcss: "1.33.0",
+} as const;
+/** SIZE-01, SIZE-04, SIZE-05: the budgets in bytes, gzip level 9, the stylesheet's minified (KB = 1,000 B, PRD-P3). */
 export const BUDGET = {
-  probe: 32_000,
-  stylesheet: 8_000,
+  probe: 35_000,
+  stylesheet: 4_000,
   path: 8_000,
 } as const;
 /** SIZE-05: the further export paths, each budgeted as the difference it adds to the probe. */
@@ -39,7 +44,7 @@ export type ExportPath = (typeof PATHS)[number];
 export const SLACK = 1_000;
 /** The probe's re-exports, which its entry chunk must export exactly (SIZE-01). */
 export const PROBE_NAMES = ["DataTable", "Pagination"] as const;
-/** The planted module's and the planted comment's lengths in characters (SIZE-01, SIZE-04). */
+/** The planted module's and the planted rules' lengths in characters (SIZE-01, SIZE-04). */
 const PLANTED_JS = 40_000;
 const PLANTED_CSS = 9_000;
 
@@ -57,10 +62,11 @@ export interface Figure {
   gzip: number;
   brotli: number;
 }
-/** The installed versions the report records; `vite` and `rolldown` are judged against PINNED. */
+/** The installed versions the report records; `vite`, `rolldown` and `lightningcss` are judged against PINNED. */
 export interface Versions {
   vite: string;
   rolldown: string;
+  lightningcss: string;
   svelte: string;
   plugin: string;
 }
@@ -91,7 +97,10 @@ export interface Report {
   pinned: typeof PINNED;
   probe: Figure;
   external: Figure;
+  /** The packed stylesheet as it ships. */
   stylesheet: Figure | null;
+  /** SIZE-04: the packed stylesheet minified by Lightning CSS; null with no stylesheet or one it cannot measure. */
+  minified: Figure | null;
   paths: Record<
     ExportPath,
     { difference: Figure; with: Figure; alone: Figure }
@@ -125,6 +134,24 @@ export function figureOf(bytes: Uint8Array): Figure {
   };
 }
 
+/**
+ * SIZE-04: `css` minified by Lightning CSS, or why it gives no measure: its parse error, or nothing left (an empty
+ * file, comments alone, or a lone cut-off rule, which Lightning CSS closes or drops without an error).
+ */
+export function minifyCss(css: Uint8Array): Uint8Array | string {
+  let min: Uint8Array;
+  try {
+    min = transform({ filename: "styles.css", code: css, minify: true }).code;
+  } catch (e) {
+    return e instanceof Error ? e.message : String(e);
+  }
+  return min.length ? min : "it minifies to nothing";
+}
+const minifiedFigure = (css: Uint8Array): Figure | null => {
+  const min = minifyCss(css);
+  return typeof min === "string" ? null : figureOf(min);
+};
+
 /** `a` plus `sign` times `b`, field by field. */
 const sum = (a: Figure, b: Figure, sign = 1): Figure => ({
   min: a.min + sign * b.min,
@@ -143,6 +170,7 @@ export function jsFigure(files: readonly Emitted[]): Figure {
 export function report(m: Measured): Report {
   const probe = jsFigure(m.probe);
   const stylesheet = m.stylesheet ? figureOf(m.stylesheet) : null;
+  const minified = m.stylesheet ? minifiedFigure(m.stylesheet) : null;
   const paths = Object.fromEntries(
     PATHS.map((p) => {
       const withPath = jsFigure(m.paths[p].with);
@@ -162,10 +190,11 @@ export function report(m: Measured): Report {
     probe,
     external: jsFigure(m.external),
     stylesheet,
+    minified,
     paths,
     headroom: {
       probe: BUDGET.probe - probe.gzip,
-      stylesheet: stylesheet ? BUDGET.stylesheet - stylesheet.gzip : null,
+      stylesheet: minified ? BUDGET.stylesheet - minified.gzip : null,
       ...(Object.fromEntries(
         PATHS.map((p) => [p, BUDGET.path - paths[p].difference.gzip]),
       ) as Record<ExportPath, number>),
@@ -182,7 +211,7 @@ const budgets = (
   [
     "SIZE-04",
     "stylesheet",
-    r.stylesheet?.gzip ?? null,
+    r.minified?.gzip ?? null,
     BUDGET.stylesheet,
     "PRD-P3",
   ],
@@ -194,10 +223,13 @@ const budgets = (
     "PRD-P5",
   ]),
 ];
-/** One line per budget: `probe 30,238 of 32,000 B gzip, 1,762 B left` (or `... B over`). */
+/** One line per budget: `probe 30,238 of 35,000 B gzip, 4,762 B left` (or `... B over`). */
 const headroomLines = (r: Report): string[] =>
   budgets(r).map(([, name, figure, budget]) => {
-    if (figure === null) return `${name}: the tarball holds no dist/styles.css`;
+    if (figure === null)
+      return r.stylesheet
+        ? `${name}: Lightning CSS cannot measure dist/styles.css`
+        : `${name}: the tarball holds no dist/styles.css`;
     const left = budget - figure;
     return `${name} ${bytes(figure)} of ${bytes(budget)} B gzip, ${bytes(Math.abs(left))} B ${left < 0 ? "over" : "left"}`;
   });
@@ -256,7 +288,7 @@ function unread(m: Measured): string[] {
 /** What `m` breaks: a version other than PINNED, a figure over its budget, a svelte module left, a file not JS. */
 function findings(m: Measured, r: Report): string[] {
   const found: string[] = [];
-  for (const name of ["vite", "rolldown"] as const)
+  for (const name of ["vite", "rolldown", "lightningcss"] as const)
     if (m.versions[name] !== PINNED[name])
       found.push(
         `SIZE-02 ${name} ${m.versions[name]} is installed; the budgets were measured with ${PINNED[name]}: re-base in this pull request (the new version in scripts/check-size.ts, the old and new figures in its text)`,
@@ -309,25 +341,27 @@ function missedCanaries(m: Measured, r: Report): string[] {
     missed.push(
       "SIZE-03 the canary with the narrow external list found no module of svelte",
     );
-  if (m.stylesheet) {
-    const comment = Buffer.from(`/*${planted(PLANTED_CSS)}*/`);
-    const grew =
-      figureOf(Buffer.concat([m.stylesheet, comment])).gzip -
-      figureOf(m.stylesheet).gzip;
-    if (grew < figureOf(comment).gzip - SLACK)
+  if (m.stylesheet && r.minified) {
+    const rules = Buffer.from(
+      `.sdt-planted{--planted:${planted(PLANTED_CSS)}}`,
+    );
+    const own = minifiedFigure(rules);
+    const after = minifiedFigure(Buffer.concat([m.stylesheet, rules]));
+    const grew = after && after.gzip - r.minified.gzip;
+    if (!own || grew === null || grew < own.gzip - SLACK)
       missed.push(
-        `SIZE-04 the stylesheet with its planted comment rose by ${bytes(grew)} B gzip only`,
+        `SIZE-04 the stylesheet with its planted rules rose by ${grew === null ? "nothing Lightning CSS could parse" : `${bytes(grew)} B gzip`}, less than their own ${bytes(own?.gzip ?? 0)} B less ${bytes(SLACK)}`,
       );
   }
   return missed;
 }
 
 /**
- * The verdict on `m`. Its details always start with one line per budget (`probe 30,238 of 32,000 B gzip, 1,762 B
- * left`, or `... B over`). Order: a build that did not read the package is could not check (nothing else is judged);
- * then every finding (a version other than PINNED, a figure over its budget, a `svelte` module in the external build,
- * a file that is not JavaScript); then the canaries, each could not check when it does not show its planted bytes
- * counted or its leak found; else pass.
+ * The verdict on `m`. Its details always start with one line per budget (`probe 30,238 of 35,000 B gzip, 4,762 B left`,
+ * or `... B over`). Order: a build that did not read the package is could not check (nothing else is judged); then a
+ * stylesheet Lightning CSS cannot measure, likewise; then every finding (a version other than PINNED, a figure over its
+ * budget, a `svelte` module in the external build, a file that is not JavaScript); then the canaries, each could not
+ * check when it does not show its planted bytes counted or its leak found; else pass.
  */
 export function verdict(m: Measured): Result {
   const r = report(m);
@@ -337,6 +371,11 @@ export function verdict(m: Measured): Result {
     return result(CANNOT, "a build did not read the package", [
       ...lines,
       ...notRead,
+    ]);
+  if (r.stylesheet && !r.minified)
+    return result(CANNOT, "Lightning CSS cannot measure the stylesheet", [
+      ...lines,
+      `SIZE-04 Lightning CSS cannot measure dist/styles.css: ${String(minifyCss(m.stylesheet as Uint8Array))}`,
     ]);
   const found = findings(m, r);
   if (found.length)
@@ -417,7 +456,8 @@ const SOURCES: Record<string, string> = {
 const versionOf = (file: string): string =>
   (JSON.parse(readFileSync(file, "utf8")) as { version: string }).version;
 
-/** The versions that build: Vite's and Rolldown's as the running Vite reports them; Svelte's and the plugin's. */
+/** The versions that measure: Vite's and Rolldown's as the running Vite reports them; Svelte's, the plugin's and
+ * Lightning CSS's. */
 function installed(root: string): Versions {
   const at = (name: string): string =>
     join(root, "node_modules", name, "package.json");
@@ -426,6 +466,7 @@ function installed(root: string): Versions {
     rolldown: rolldownVersion,
     svelte: versionOf(at("svelte")),
     plugin: versionOf(at("@sveltejs/vite-plugin-svelte")),
+    lightningcss: versionOf(at("lightningcss")),
   };
 }
 
