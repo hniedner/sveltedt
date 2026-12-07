@@ -1374,8 +1374,8 @@ installs of the packed manifest's `dependencies` and `peerDependencies`), and bu
 repository's Vite in production mode and the Svelte plugin. A probe's figure is the sum over every JavaScript file the
 build emits (the entry and every chunk, eager and lazy, the Svelte runtime included): its bytes as minified, gzip at
 level 9 and brotli. KB is 1,000 bytes (PRD-P3); figures are given in bytes. Each run empties `reports/size/` first; a
-run that builds the probes writes `reports/size/size.json` there (its verdict, the versions of Vite and Rolldown that
-built and of Svelte and the Svelte plugin, every figure, each budget and its headroom), which CI keeps with the other
+run that builds the probes writes `reports/size/size.json` there (its verdict, the versions of Vite, Rolldown and
+Lightning CSS that measured and of Svelte and the Svelte plugin, every figure, each budget and its headroom), which CI keeps with the other
 reports, and prints one line per budget with its figure, budget and headroom, whether it passes or not. A run that stops
 before it builds (the package cannot be packed, or its manifest exports no file under `dist/` for a probed path) is
 could not check and writes no report. A figure over its budget stops the work and goes to the owner (PRD-P3, PRD-P5); a
@@ -1409,22 +1409,25 @@ gzip.
 - Layer: gate step `size`.
 - Traces: PRD-P3.
 
-**SIZE-02** The `vite` and `rolldown` that build the probes (the versions the running Vite reports) MUST be the exact
-versions recorded beside the budgets in `scripts/check-size.ts`.
+**SIZE-02** The `vite` and `rolldown` that build the probes (the versions the running Vite reports) and the
+`lightningcss` that minifies the stylesheet MUST be the exact versions recorded beside the budgets in
+`scripts/check-size.ts`.
 - Examples:
 
   | Installed | Result |
   |---|---|
-  | both as recorded | passes |
+  | all three as recorded | passes |
   | `vite` another version | finding naming both versions and the re-base |
   | `rolldown` another version, `vite` as recorded | likewise |
+  | `lightningcss` another version, the other two as recorded | likewise |
 
   The report is written before the versions are judged, so a re-base has the new figures. Break that turns it red:
-  the recorded `rolldown` version changed.
-- Reason: PRD-P3 pins the bundler and its minifier so that an upgrade is a recorded re-base of the budget, never a
+  the recorded `rolldown` version changed, and likewise the recorded `lightningcss` version.
+- Reason: PRD-P3 pins the bundler and its minifiers so that an upgrade is a recorded re-base of the budget, never a
   silent one. Vite 8 bundles with Rolldown, and its minifier (Oxc's) runs inside Rolldown; Vite asks for `~1.3.4`, so
-  Rolldown can move without Vite. A re-base happens in the pull request that moves either: the new versions in
-  `check-size.ts` and the old and new figures in its text; the budgets stay.
+  Rolldown can move without Vite. Lightning CSS minifies the stylesheet SIZE-04 budgets; it is a development dependency
+  of its own, pinned exactly, since Vite and Tailwind 4 each ask for a range of it. A re-base happens in the pull request
+  that moves any of them: the new versions in `check-size.ts` and the old and new figures in its text; the budgets stay.
 - Layer: gate step `size`.
 - Traces: PRD-P3.
 
@@ -1445,18 +1448,22 @@ package.
 - Layer: gate step `size`.
 - Traces: PRD-P3.
 
-**SIZE-04** The stylesheet exactly as the tarball holds it (`dist/styles.css`) MUST measure at most 8,000 bytes gzip.
-- Examples (raw, gzip and brotli go into the report):
+**SIZE-04** The stylesheet the tarball holds (`dist/styles.css`), minified by Lightning CSS, MUST measure at most
+4,000 bytes gzip.
+- Examples (the report holds the packed file's raw, gzip and brotli bytes beside the minified file's):
 
   | Stylesheet | Result |
   |---|---|
-  | the packed file | passes at 8,000 bytes or less; one byte more is a finding |
-  | the packed file and a planted comment of 9,000 characters from the seeded generator | the figure rises by at least the comment's own gzip less 1,000 bytes: found |
+  | the packed file | its minified figure passes at 4,000 bytes or less; one byte more is a finding |
+  | the packed file and a planted comment of 9,000 characters | the minified figure is the packed file's: a comment is not measured; the shipped figure rises |
+  | the packed file and planted rules holding 9,000 characters from the seeded generator | the minified figure rises by at least the planted rules' own minified gzip less 1,000 bytes: found |
 
-  Could not check when the tarball holds no `dist/styles.css`, or when the canary falls short. Break that turns it
-  red: the planted comment added to the packed file.
-- Reason: PRD-P3's stylesheet budget, measured on what ships: DataTables' core and its extensions' CSS sum to 7,685
-  bytes gzip the same way (MEASURED 2026-11-18, PRD-P3).
+  Could not check when the tarball holds no `dist/styles.css`, when Lightning CSS cannot parse it, or when the canary
+  of planted rules falls short. Break that turns it red: the planted rules added to the packed file.
+- Reason: PRD-P3's stylesheet budget is held on the minified file, as DataTables' figures are (its core and
+  extensions' minified CSS as one file: 6,491 bytes gzip, MEASURED 2026-11-18) and as an application's production
+  build serves an imported stylesheet; the shipped figures stay in the report for an application that links the file
+  without a build. The canary plants rules, not a comment, because minifying drops a comment.
 - Layer: gate step `size`.
 - Traces: PRD-P3.
 
@@ -1579,7 +1586,7 @@ package.
 | PRD-T11 | CON-12, CON-13, CON-40, CON-41, CON-42, CON-43 | in part: the Tailwind 4 host; the Bootstrap 5.3 host in a SvelteKit app (CON-40 to CON-43); the none and Bootstrap 5.3 hosts are THEME-10 and THEME-11 of `spec/table.md` |
 | PRD-D9 | CON-41, CON-45, CON-46 | in part: an application's rule of a class and an element on the Bootstrap host (CON-41), a single-class hook rule in both load orders (CON-45) and a hook rule in a component's `<style>` block, scoped and with `:global(...)` (CON-46); the rest is THEME-11 and THEME-47 of `spec/table.md` and the styling guide |
 | PRD-S1 | CON-03, CON-04, CON-05, CON-07, CON-22, CON-23, CON-24, CON-33, CON-34, CON-35 | in part: the server-rendered half, in the three apps: the server HTML, the header, the listener, and no violation on their pages after a first load and a client-side navigation (CON-07); the client-rendered half is in `spec/site.md` (POL-01, POL-02, POL-04); the component injecting no `style`, `link` or `script` is `spec/table.md`'s FOOT-04, and its build holding no `eval`, `new Function` or string timers has no statement yet |
-| PRD-P3 | SIZE-01, SIZE-02, SIZE-03, SIZE-04 | in full: the probe and its canaries, the pinned Vite and Rolldown, the runtime-external build, the stylesheet's figure and budget, the report CI keeps |
+| PRD-P3 | SIZE-01, SIZE-02, SIZE-03, SIZE-04 | in full: the probe and its canaries, the pinned Vite, Rolldown and Lightning CSS, the runtime-external build, the stylesheet's figures and its budget on the minified file, the report CI keeps |
 | PRD-P5 | SIZE-05 | in full: the differences of `./connection`, `./local` and `./query` (its figure INFERRED from P5), each path's standalone figure in the report |
 
 PRD musts touched by this file and left to later parts: PRD-K1, PRD-K2, PRD-W8, PRD-D1, PRD-D2, PRD-D9, PRD-S1, PRD-T3, PRD-T11, PRD-D3 and PRD-B14
