@@ -127,6 +127,26 @@ describe("ROWS-03", () => {
     expect(drawn(container)).toMatch(new RegExp(`^${once} rows`));
     expect(drawn(container)).toBe(ids(then));
   });
+
+  // A hidden page gets no frame: the next part comes from a timer
+  it("draws the first 250 of 251 rows in a page that gives no frame, and 251 after 100 ms", async () => {
+    const frame = vi
+      .spyOn(window, "requestAnimationFrame")
+      .mockImplementation(() => 0);
+    try {
+      const { container } = render(DataTable<Item>, {
+        ...base,
+        rows: make("a", 251),
+      });
+      expect(drawn(container)).toBe(ids(make("a", 250)));
+      await vi.advanceTimersByTimeAsync(99);
+      expect(drawn(container)).toBe(ids(make("a", 250)));
+      await vi.advanceTimersByTimeAsync(1);
+      expect(drawn(container)).toBe(ids(make("a", 251)));
+    } finally {
+      frame.mockRestore();
+    }
+  });
 });
 
 // A mount of 600 rows, its first part drawn and no frame run yet

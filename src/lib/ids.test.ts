@@ -100,11 +100,11 @@ describe("ID-01", () => {
       "pager-1",
       "pager-2",
     ]);
-    // Each table's ids: the sort descriptions, the search field, its hint and both alerts, the filter dialog and the
-    // field inside it with its hint, the chooser's dialog, and the open detail row. The pager holds none today (the ID
-    // section allows that); one it gains is checked.
+    // Each table's ids: its root (ROWS-04), the sort descriptions, the search field, its hint and both alerts, the
+    // filter dialog and the field inside it with its hint, the chooser's dialog, and the open detail row. The pager
+    // holds none today (the ID section allows that); one it gains is checked.
     for (const name of ["table-1", "table-2"])
-      expect(ids(byInstance.get(name) as Element).length).toBe(11);
+      expect(ids(byInstance.get(name) as Element).length).toBe(12);
     // Disjoint across the instances, and no id twice anywhere in the document
     expect(repeated([...byInstance.values()].flatMap(ids))).toEqual([]);
     expect(repeated(ids(document.body))).toEqual([]);

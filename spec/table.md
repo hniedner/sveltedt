@@ -6473,8 +6473,10 @@ throughout: the row count, the select-page box and the detail rows speak for eve
   | 350 rows | those 350 and 250 rows with new ids, in one order | 600 | 600 |
   | 350 rows | those 350 and 251 rows with new ids | the 350 and the first 250 new rows, in the given order | 601 |
   | 600 rows, then `status 'failed'` | the same 600 rows, `status 'ready'` | the first 250 | 600 |
+  | none (a mount), in a page that gives no frame | 251 rows | the first 250 | 251 after 100 ms, and not before |
 
-  The last row: a table that left its ready state draws no row, so the same ids come back as new rows.
+  The fifth row: a table that left its ready state draws no row, so the same ids come back as new rows. The last row:
+  a hidden page gets no frame (the HTML standard's rendering update skips it), so a timer adds the next part there.
 - Reason: below the threshold one frame is fast enough (PRD-P6: 250 rows at once took 53 ms at 4x CPU throttle); the
   same number as the part gives one rule a reader can check.
 - Layer: component.
