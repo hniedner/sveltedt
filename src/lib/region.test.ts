@@ -164,9 +164,7 @@ describe("A11Y-12, the region's Tab stop in the simulated DOM", () => {
           { id: "note", label: "Note", value: () => "" },
         ],
         filters: { id: { kind: "text", text: "r" } },
-        onfilter: () => {},
-        onclearfilter: () => {},
-        onclearfilters: () => {},
+        onfilters: () => {},
         columnState: { hidden: ["id"] },
       }),
     );

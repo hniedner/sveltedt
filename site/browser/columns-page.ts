@@ -6,7 +6,7 @@ export type ColumnsWindow = Window & {
   __calls: {
     oncolumnstate: unknown[];
     onsort: unknown[];
-    onfilter: unknown[];
+    onfilters: unknown[];
     escapes: number;
     resets: number;
   };
@@ -16,10 +16,10 @@ export type ColumnsWindow = Window & {
 // What the page recorded: each callback's arguments and the Escapes its listener on `document` counted
 export const calls = (page: Page) =>
   page.evaluate(() => {
-    const { oncolumnstate, onsort, onfilter, escapes, resets } = (
+    const { oncolumnstate, onsort, onfilters, escapes, resets } = (
       window as unknown as ColumnsWindow
     ).__calls;
-    return { oncolumnstate, onsort, onfilter, escapes, resets };
+    return { oncolumnstate, onsort, onfilters, escapes, resets };
   });
 export const emitted = async (page: Page) => (await calls(page)).oncolumnstate;
 // The calls after the page's next frame, so a second call the same press caused would be there too

@@ -704,7 +704,7 @@ text filter to its route `/connection/orders` and show the rows and counts the r
 refuse a request whose paging it cannot answer with HTTP 400, and the page MUST then show the failed state with
 "Try again".
 - Examples (consumer browser): the page of CON-15, its Order column with a text filter and the helper's `search`,
-  `onsearch`, `filters`, `onfilter`, `onclearfilter`, `onclearfilters`, `onreset`, `oncancel` and `onretry` passed to
+  `onsearch`, `filters`, `onfilters`, `onreset`, `oncancel` and `onretry` passed to
   `DataTable`. The route reads `search[value]` and `columns[1][search][value]` and keeps the rows whose name contains
   both, ignoring case. The test opens `/connection` in each engine and takes these steps in order:
 

@@ -67,7 +67,7 @@ Set a token on any ancestor of the table and the pager (or on `:root`) to change
 | `--sdt-text`              | the body rows' text, set with `--sdt-surface`                                                                                                                                                                                                                                                                                                                                                               | `CanvasText`                                      |
 | `--sdt-stripe`            | the surface of every other data row, from the first, with `striped`                                                                                                                                                                                                                                                                                                                                         | `color-mix(in srgb, CanvasText 4%, Canvas)`       |
 | `--sdt-hover`             | the surface of the data row under the pointer, with `hover`                                                                                                                                                                                                                                                                                                                                                 | `color-mix(in srgb, CanvasText 8%, Canvas)`       |
-| `--sdt-border`            | the divider between two data rows, and the cell borders                                                                                                                                                                                                                                                                                                                                                     | `color-mix(in srgb, CanvasText 15%, Canvas)`      |
+| `--sdt-border`            | the divider between two body rows, a row and its open detail row too, and the cell borders                                                                                                                                                                                                                                                                                                                  | `color-mix(in srgb, CanvasText 15%, Canvas)`      |
 | `--sdt-header-border`     | the rule below the header cells and below the last body row                                                                                                                                                                                                                                                                                                                                                 | `color-mix(in srgb, CanvasText 30%, Canvas)`      |
 | `--sdt-progress`          | the progress indicator's bar                                                                                                                                                                                                                                                                                                                                                                                | `CanvasText`                                      |
 | `--sdt-control-border`    | the border of the buttons and fields of the table and the pager (not the sort buttons; of the filter buttons only under the pointer, on focus and while their dialog is open; of the pager's buttons only the current page's and the one under the pointer), of the filter dialogs and the column chooser, a column's drag marks, a grip or separator mark, until in use, and a sort mark's muted triangles | `color-mix(in srgb, CanvasText 55%, Canvas)`      |
@@ -119,7 +119,7 @@ it.
 Two props change the body rows' look, each `true` by default, as DataTables' `display` class:
 
 - `striped`: every other data row, from the first, shows `--sdt-stripe`. The count starts on each page; the empty
-  and the stopped message are not counted.
+  and the stopped message are not counted, nor is an open detail row, so the rows after it keep their stripes.
 - `hover`: the data row under the pointer shows `--sdt-hover`, only where the device can hover (not on a touch
   screen).
 
@@ -228,16 +228,18 @@ the page buttons at the end.
 ## Column widths
 
 While `columnState.widths` and `oncolumnstate` are given, the table has a fixed layout (`sdt-fixed`), is as wide as its
-shown columns' widths together, and wraps every cell's text inside its cell, a long word included. The widths are set
-on the header cells and the table through the CSSOM, which a strict content-security policy allows; before a
-server-rendered table hydrates, its columns are equal at the region's width. Each header cell ends with a separator
-(`sdt-separator`), a 24 by 24 px target over the cell's end padding, after the cell's last part; its
-`margin-inline-end` of `-0.625rem` matches the header cell's default padding, so a rule that changes that padding
-changes the separator's margin with it. The separator shows the `col-resize` cursor and takes touch drags for itself
-(`touch-action: none`); during a drag its column is drawn at the dragged width through the same CSSOM route. Two
-limits: the
-separator shortens the line it ends by 14 px, so an end-aligned header sits 14 px (a centred one 7 px) off its data;
-and Chrome and Edge 114 to 117 place it by a `dir="rtl"` around the table, not by a direction set in CSS alone.
+shown columns' widths together, plus 40 px for each of the box column and the details column, which are 40 px wide, and
+wraps every cell's text inside its cell, a long word included. The widths are set on the header cells and the table
+through the CSSOM, which a strict content-security policy allows; before a server-rendered table hydrates, its columns
+are equal at the region's width. The box and details cells drop their inline padding and centre their control, so the 34
+px details button keeps room for its focus ring; a rule that gives them inline padding again, such as one on `.sdt-table
+.sdt-cell`, crowds the control out of its 40 px. Each data column's header cell ends with a separator (`sdt-separator`),
+a 24 by 24 px target over the cell's end padding, after the cell's last part; its `margin-inline-end` of `-0.625rem`
+matches the header cell's default padding, so a rule that changes that padding changes the separator's margin with it.
+The separator shows the `col-resize` cursor and takes touch drags for itself (`touch-action: none`); during a drag its
+column is drawn at the dragged width through the same CSSOM route. Two limits: the separator shortens the line it ends
+by 14 px, so an end-aligned header sits 14 px (a centred one 7 px) off its data; and Chrome and Edge 114 to 117 place it
+by a `dir="rtl"` around the table, not by a direction set in CSS alone.
 
 In the column chooser, each entry then has a second line (`sdt-option sdt-sizes`) holding "Narrower" and "Wider" at
 the dialog's inline end, on every entry, a hidden column's too, so an entry keeps its height when its box is pressed.

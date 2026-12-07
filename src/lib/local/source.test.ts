@@ -312,9 +312,7 @@ describe("LOCAL-36", () => {
     [
       "a filter on an id the map lacks",
       (probe) =>
-        probe
-          .source()
-          .table.onfilter({ id: "nope", state: { kind: "text", text: "x" } }),
+        probe.source().table.onfilters({ nope: { kind: "text", text: "x" } }),
       "nope",
     ],
   ];
@@ -553,14 +551,10 @@ describe("LOCAL-40", () => {
       (p) => p.source().table.onsort([{ id: "id", direction: "asc" }]),
     ],
     [
-      "onfilter",
-      (p) =>
-        p
-          .source()
-          .table.onfilter({ id: "id", state: { kind: "text", text: "r" } }),
+      "onfilters",
+      (p) => p.source().table.onfilters({ id: { kind: "text", text: "r" } }),
     ],
-    ["onclearfilter", (p) => p.source().table.onclearfilter({ id: "id" })],
-    ["onclearfilters", (p) => p.source().table.onclearfilters()],
+    ["onfilters {}", (p) => p.source().table.onfilters({})],
     ["onsearch", (p) => p.source().table.onsearch("r")],
     ["onreset", (p) => p.source().table.onreset()],
   ];

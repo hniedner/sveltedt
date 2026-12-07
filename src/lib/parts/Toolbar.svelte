@@ -12,8 +12,8 @@
     // The ids of the hidden columns, whose badges come last (FILT-23)
     hidden: readonly string[];
     // The table's side of a badge press and of "Clear column filters"
-    onclear?: (change: Readonly<{ id: string }>) => void;
-    onclearall?: () => void;
+    onclear: (change: Readonly<{ id: string }>) => void;
+    onclearall: () => void;
   };
 
   const {
@@ -37,27 +37,18 @@
 <!-- No element of its own: the controls render in place, in this order, as the table's direct children. A wrapper, a
      role="toolbar" included, would change the document and how it reads -->
 {#each badgeList as badge (badge.id)}
-  <!-- A badge exists only for a column with a filter, so the table has an onclearfilter (FILT-32) -->
   <button
     class="sdt-button"
     type="button"
     aria-label={words.clearFilter(badge.text)}
-    onclick={() =>
-      // Stryker disable next-line OptionalChaining: unreachable fallback, a badge exists only with an onclearfilter (FILT-32)
-      onclear?.({ id: badge.id })}
+    onclick={() => onclear({ id: badge.id })}
   >
     {badge.text}
   </button>
 {/each}
 {@render criteria?.()}
 {#if badgeList.length > 0}
-  <button
-    class="sdt-button"
-    type="button"
-    onclick={() =>
-      // Stryker disable next-line OptionalChaining: unreachable fallback, the table has an onclearfilters (FILT-32)
-      onclearall?.()}
-  >
+  <button class="sdt-button" type="button" onclick={() => onclearall()}>
     {words.clearFilters}
   </button>
 {/if}

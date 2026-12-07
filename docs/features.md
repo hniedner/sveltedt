@@ -51,7 +51,9 @@ is in [What SvelteDT does not do yet](not-yet.md). SvelteDT holds:
   (proved in Chromium, Firefox and WebKit on the test site's slow-load page), and the table can take focus only until
   focus leaves it. If the window loses focus right after the move, for example when the user switches window, the table
   gives up that focus while it is still the active element and focus lands on the page body. With invalid input there is
-  no table, so a focused button that goes then leaves focus on the page body. "Cancel" takes no focus when it appears
+  no table, so a focused button that goes then leaves focus on the page body. In an application compiled with Svelte's
+  `experimental.async` option this focus move is not made, and focus falls to the page body
+  ([#616](https://github.com/hniedner/sveltedt/issues/616)). "Cancel" takes no focus when it appears
   and "Try again" none when it appears or returns; Tab reaches "Try again" after the actions, and "Cancel" after the
   actions and before the controls in the cells; axe finds no serious or critical violation in the long-loading, busy,
   stopped and failed states, on `/slow.html` and with no token defined on `/slow-plain.html` (proved in Chromium,
@@ -98,14 +100,14 @@ is in [What SvelteDT does not do yet](not-yet.md). SvelteDT holds:
   `search` only after the answer arrives should still pass the new text at once, as the connection helper does;
 - the filter controls, driven by the application's `filters`: a button "Filter <label>" in the header cell of each
   filtered column, which opens the column's filter dialog, a popover named "<label> filter". A text filter's field in
-  it emits through `onfilter` by the search field's rules (the pause, at once on Enter, on Enter only with
+  it emits through `onfilters` by the search field's rules (the pause, at once on Enter, on Enter only with
   `searchOnEnter`, outer white space trimmed and the typed text kept; the field shows the applied text when its
   dialog opens and takes a newer one while nothing new is typed in it; under `searchOnEnter` it is described by "Press
   Enter to apply."; text that, trimmed, holds a control character or is longer than `maxLength` is marked invalid with
   one alert per reason and not emitted; proved in Chromium, Firefox and WebKit on the test site's filter dialog
   page). A categorical filter's dialog offers its options as checkboxes in the given order (with `emptyOption: true` one
   more, "(empty)", last, whose value is `''`), each ticked while `filters` selects it, or while a press `filters` has
-  not yet answered selects it; a press emits the next selection's values in the options' order through `onfilter` and
+  not yet answered selects it; a press emits the next selection's values in the options' order through `onfilters` and
   ticks or unticks its box at once. With more than 10 options, "(empty)" included, a find field "Find <label> options"
   above them narrows the ones shown to those whose label contains its text, ignoring case; it emits nothing, says "No
   options match." when none does (in a status region, for screen readers), and is empty again when the dialog reopens. A
@@ -128,7 +130,46 @@ is in [What SvelteDT does not do yet](not-yet.md). SvelteDT holds:
   for each applied filter, whose press moves focus to the column's filter button (proved there too), "Clear column
   filters", "Reset table" (while `onreset` is given) and the application's own `criteria` snippet, every header cell
   named by its column label alone (proved in Chromium, Firefox and WebKit on the test site's filter page), and an
-  invalid filter, `search`, `searchDelay` or `maxLength` prop gets the alert;
+  invalid filter, `search`, `searchDelay` or `maxLength` prop gets the alert. Every filter change, a badge press and
+  "Clear column filters" included, calls `onfilters` once with the whole next `filters` record: the other entries as
+  given, and no key for a column whose next state applies nothing (proved by component tests and in the three
+  engines);
+- row selection, driven by the application's `selection` (`isSelected({ row })` and `name({ row })`): a first column
+  of boxes, its header cell a column header with no visible text. Each row's box is named by `name` and shows
+  `isSelected`; the header box, "Select all rows on this page" (the `selectPage` message), is checked while every row
+  on the page is selected, mixed while some are, and `aria-disabled` with none, also while loading, stopped or
+  failed. A press on a row's box calls `onselectrow({ rowId, selected, range })` once, with the opposite of what
+  `isSelected` says, `rowId` as `getRowId` gave it, and `range: true` only while Shift is held; a press on the header
+  box calls `onselectpage(false)` while every row on the page is selected and `onselectpage(true)` otherwise, and
+  nothing with no rows; a press on the row outside its box calls nothing. The application keeps the selected set,
+  across pages, and the range's anchor. The empty and stopped cells span the box column. A `selection` that is not
+  an object with both functions, a missing callback, or a `name` that is empty, not a text or throws (or an
+  `isSelected` that throws) for a row given gets the alert, which keeps "Reset table". Proved by component tests, and
+  in Chromium, Firefox and WebKit on the test site's selection page: a box shows only what `isSelected` says, also
+  after a press the application refuses, Shift+Space, the box column staying first when columns move, and the box
+  column 40 px wide, counted in the table's width, while columns are resizable;
+- child rows, driven by the application's `expanded` (the ids of the open rows; 1 and "1" are one id): with the
+  `detail` snippet, a column after the box column whose header cell is a column header that says "Details" (the
+  `detailsColumn` message) to assistive technology and shows no text, and in each row a disclosure button named by
+  `detailName({ row })`, with `aria-expanded` true while the row's id is in `expanded`. A press calls `onexpand(next)`
+  once with the whole next list: the entries as given, with the row's id, as `getRowId` gave it, added at the end, or
+  every entry that is the row's id left out; the table changes nothing until `expanded` does. Each open row is followed
+  by a detail row whose one cell spans every shown column and holds `detail({ row })`, named by the open row's button
+  in `aria-controls`; a detail row keeps its elements when the rows come again in another order, takes no `rowClass`
+  or `cellClass`, and is not counted by the live count. The empty and stopped cells span the details column. A
+  `detail` that is not a snippet, a `detail` without a `detailName` or an `onexpand`, an `expanded` that is not a list
+  of row ids, or a `detailName` that gives no text for a row gets the alert, which keeps "Reset table". Proved by
+  component tests, and in Chromium, Firefox and WebKit on the test site's selection page: focus staying on a pressed
+  button, the details column 40 px wide, counted in the table's width, while columns are resizable, the details column
+  staying directly after the box column when columns move, the Tab order through a row and its open detail row, the
+  button's icon pointing right, and down while its row is open, and an open detail row divided as any body row: the
+  row divider below its row and below it, or the rule below the last row where it is last, and focus moving to a row's
+  button when `expanded` closes its detail row while focus is inside it. Limits: the icon is not mirrored under
+  `dir="rtl"`, as DataTables' is not; focus inside a detail row that goes with its row, or with the details column,
+  is not moved and falls to the page body; where its row moves to another place in the same change, focus moves to the
+  button and then falls to the page body as the row moves; in an application compiled with Svelte's
+  `experimental.async` option focus is not moved and falls to the page body
+  ([#616](https://github.com/hniedner/sveltedt/issues/616));
 - the `panels` snippet, for the application's own panels (an advanced search, batch actions) that a button in its
   `actions` snippet opens: rendered after the toolbar's controls and before the status line, in every state, the
   invalid-input alert's included, with its elements kept when the state changes (proved by component tests). A block
@@ -147,8 +188,8 @@ is in [What SvelteDT does not do yet](not-yet.md). SvelteDT holds:
   is; if your transport's errors carry a string `code` (axios does), tell them apart in `send`. To show your own text
   for a code, pass it as `messages.failed` of `DataTable`. The answer or rejection of a superseded request, or of one
   running at unmount, is dropped, and its signal is aborted. Its sort intent (`table.onsort`) and page-size intent
-  (`pager.onsize`) each set the query at once and send one request; so do its filter intents (`table.onfilter`,
-  `onclearfilter`, `onclearfilters`) and its search intent (`table.onsearch`), and each of these filter and search
+  (`pager.onsize`) each set the query at once and send one request; so do its filter intent (`table.onfilters`,
+  which takes the whole next record) and its search intent (`table.onsearch`), and each of these filter and search
   intents returns to the first page (the page-size intent keeps the page of the first row shown): a text filter and
   the search go out as given, a categorical filter as an anchored alternation of its escaped values with `regex=true`
   (a server that ignores `regex` and matches by substring finds no row), `query.filters` and `query.search` give the
@@ -193,7 +234,8 @@ is in [What SvelteDT does not do yet](not-yet.md). SvelteDT holds:
   on each page, and `hover` a surface on the data row under the pointer where the device can hover; each surface and
   the rows' text read a token, with system-colour fallbacks whose body text keeps a contrast of 4.5 (proved in
   Chromium, Firefox and WebKit); `false` turns one off, and a value that is not a boolean gets the alert
-  ([styling guide](styling.md)). Limit: a row class's background replaces both on its row;
+  ([styling guide](styling.md)); an open detail row is not counted, so the rows after it keep their stripes. Limit: a
+  row class's background replaces both on its row;
 - cell borders, off by default: `cellBorders` draws a border between the columns in the divider's token, so that with
   the row dividers and the header's rule each side two cells share has one (proved in Chromium, Firefox and WebKit);
   a value that is not a boolean gets the alert.

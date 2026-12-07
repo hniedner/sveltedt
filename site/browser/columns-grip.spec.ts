@@ -28,10 +28,10 @@ const dateCell = (page: Page) =>
 async function expectEmittedOnce(page: Page, next: object) {
   await expect.poll(() => emitted(page)).toEqual([next]);
   expect(await settled(page)).toEqual([next]);
-  const { onsort, onfilter, resets } = await calls(page);
-  expect({ onsort, onfilter, resets }).toEqual({
+  const { onsort, onfilters, resets } = await calls(page);
+  expect({ onsort, onfilters, resets }).toEqual({
     onsort: [],
-    onfilter: [],
+    onfilters: [],
     resets: 0,
   });
 }
@@ -400,11 +400,11 @@ test.describe("COL-15, a press on a header cell anywhere but its grip keeps its 
       .poll(async () => (await calls(page)).onsort)
       .toEqual([[{ id: "code", direction: "asc" }]]);
     await frames(page);
-    const { onsort, oncolumnstate, onfilter } = await calls(page);
-    expect({ onsort: onsort.length, oncolumnstate, onfilter }).toEqual({
+    const { onsort, oncolumnstate, onfilters } = await calls(page);
+    expect({ onsort: onsort.length, oncolumnstate, onfilters }).toEqual({
       onsort: 1,
       oncolumnstate: [],
-      onfilter: [],
+      onfilters: [],
     });
   });
 

@@ -119,7 +119,7 @@ that failed, or a truthy `error`), a `send` failure passed as it is (a rejection
 promise is a `TypeError` the helper provokes), and a refused sort or filter (a sort entry or a filter names a
 column id that no map entry serves). For a failure of a sent request, `table.busy` is false and `table.status` is
 `'failed'` before the call; the same status holds for a refusal on the load path (which leaves `busy` as it was);
-a refused `onsort` or `onfilter` leaves both as they were.
+a refused `onsort` or `onfilters` leaves both as they were.
 
 An answer's failure carries `code`, a string or `null`; a rejection is your `send`'s own error: if your
 transport's errors carry a string `code` (axios does), tell them apart in `send`.
@@ -220,7 +220,7 @@ that failed, or a truthy `error`), a `send` failure passed as it is (a rejection
 promise is a `TypeError` the helper provokes), and a refused sort or filter (a sort entry or a filter names a
 column id that no map entry serves). For a failure of a sent request, `table.busy` is false and `table.status` is
 `'failed'` before the call; the same status holds for a refusal on the load path (which leaves `busy` as it was);
-a refused `onsort` or `onfilter` leaves both as they were.
+a refused `onsort` or `onfilters` leaves both as they were.
 
 An answer's failure carries `code`, a string or `null`; a rejection is your `send`'s own error: if your
 transport's errors carry a string `code` (axios does), tell them apart in `send`.
@@ -371,8 +371,8 @@ Connects `DataTable` and `Pagination` to a server that speaks the DataTables ser
 
 Call it in a component's script: it registers an `onMount`, which must run while that component initialises, and
 Svelte does not run it on the server. It sends one request on mount and one more for each `pager.onpage`,
-`pager.onsize`, `table.onsort`, `table.onfilter`, `table.onclearfilter`, `table.onclearfilters`, `table.onsearch`,
-`table.onreset`, `table.onretry` and `reload()` (none when a sort or a filter is refused), and maps each answer; a
+`pager.onsize`, `table.onsort`, `table.onfilters`, `table.onsearch`, `table.onreset`,
+`table.onretry` and `reload()` (none when a sort or a filter is refused), and maps each answer; a
 later request, `table.oncancel` and unmounting abort the one still running. It reads `options` when it builds each
 request, except the query: it is read once, at creation, and then held by the helper.
 

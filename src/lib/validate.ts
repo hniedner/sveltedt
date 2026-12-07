@@ -1,4 +1,10 @@
-import { firstFault, hasDuplicate, isEmpty } from "./checks.js";
+import {
+  firstFault,
+  hasDuplicate,
+  isEmpty,
+  isRowId,
+  rowKey,
+} from "./checks.js";
 import type { TableFault } from "./faults.ts";
 import { filterOf } from "./filters.js";
 import type { DataTableProps } from "./types.ts";
@@ -17,8 +23,8 @@ const isSortEntry = (entry: unknown): boolean =>
 // No type guard on purpose: Array.isArray would widen a readonly array to any[]
 const isList = (value: unknown): boolean => Array.isArray(value);
 
-// The code of the first fault, in the order of RND-05's table, SORT-15's, FILT-32's, COL-25's, THEME-31's and then
-// THEME-61's, or null when the input is valid
+// The code of the first fault, in the order of RND-05's table, SORT-15's, FILT-32's, COL-25's, SEL-10's, CHILD-09's,
+// THEME-31's and then THEME-61's, or null when the input is valid
 export function validateTable<Row>(
   input: Pick<
     DataTableProps<Row>,
@@ -31,15 +37,20 @@ export function validateTable<Row>(
     | "sort"
     | "onsort"
     | "filters"
-    | "onfilter"
-    | "onclearfilter"
-    | "onclearfilters"
+    | "onfilters"
     | "search"
     | "searchDelay"
     | "maxLength"
     | "rowClass"
     | "cellClass"
     | "columnState"
+    | "selection"
+    | "onselectrow"
+    | "onselectpage"
+    | "detail"
+    | "detailName"
+    | "expanded"
+    | "onexpand"
     | "striped"
     | "hover"
     | "cellBorders"
@@ -100,8 +111,17 @@ const propFault = <Row>(
   sortFault(input.columns, input.sort, input.onsort) ??
   filterFault(input) ??
   searchFault(input) ??
-  columnStateFault(input.columnState) ??
+  stateFault(input) ??
   styleFault(input);
+
+// The faults of the state the application keeps for the table: the column state's (COL-25), then the selection's
+// (SEL-10), then the child rows' (CHILD-09)
+const stateFault = <Row>(
+  input: Parameters<typeof validateTable<Row>>[0],
+): TableFault | null =>
+  columnStateFault(input.columnState) ??
+  rowSelectionFault(input) ??
+  detailFault(input);
 
 // COL-25: the column state given and not an object, `hidden` not a list, `order` given and not a list, `widths` given
 // and not an object: a wrong shape. Null is no state, no order and no widths; content that no longer fits the columns
@@ -115,6 +135,73 @@ function columnStateFault(columnState: unknown): TableFault | null {
     ["columnStateInvalid", () => given(order) && !isList(order)],
     ["columnStateInvalid", () => given(widths) && !isObject(widths)],
   ]);
+}
+
+// SEL-10: a selection given that is not an object with `isSelected` and `name` functions, or given without both
+// callbacks; then a fault of `rowsNamed`. Null and undefined are no selection
+function rowSelectionFault<Row>(
+  input: Parameters<typeof validateTable<Row>>[0],
+): TableFault | null {
+  const { selection } = input;
+  if (!given(selection)) return null;
+  if (
+    !isObject(selection) ||
+    !functions(
+      selection.isSelected,
+      selection.name,
+      input.onselectrow,
+      input.onselectpage,
+    )
+  )
+    return "selectionInvalid";
+  return rowsNamed(input.rows, (row) => {
+    selection.isSelected({ row });
+    return selection.name({ row });
+  })
+    ? null
+    : "selectionInvalid";
+}
+
+// CHILD-09: `expanded` given and not a list of row ids; `detail` given and not a function, or given without both
+// functions, or with a fault of `rowsNamed`. Null and undefined are no list and no detail; `detailName` is read only
+// with `detail`, and an id on no row of the page is no fault
+function detailFault<Row>(
+  input: Parameters<typeof validateTable<Row>>[0],
+): TableFault | null {
+  const { detail, detailName, expanded } = input;
+  const named = (): boolean =>
+    typeof detailName === "function" &&
+    rowsNamed(input.rows, (row) => detailName({ row }));
+  return firstFault<TableFault>([
+    [
+      "detailInvalid",
+      () =>
+        given(expanded) &&
+        !(isList(expanded) && (expanded as unknown[]).every(isRowId)),
+    ],
+    [
+      "detailInvalid",
+      () => given(detail) && !(functions(detail, input.onexpand) && named()),
+    ],
+  ]);
+}
+
+const functions = (...values: unknown[]): boolean =>
+  values.every((value) => typeof value === "function");
+
+// For each row given, the name `nameOf` reads (a box's, SEL-10, or a details button's, CHILD-09) is a text with a
+// character and no call throws. Run before the markup, as THEME-56's hooks, so a throw never reaches it. `rows` may be
+// left out while not ready (STATE-08); rows given then are read as RND-05 reads their ids
+function rowsNamed<Row>(
+  rows: DataTableProps<Row>["rows"],
+  nameOf: (row: Row) => unknown,
+): boolean {
+  if (!isList(rows)) return true;
+  try {
+    return rows.every((row) => !isEmpty(nameOf(row)));
+  } catch {
+    return false;
+  }
 }
 
 const ALIGNS: readonly unknown[] = ["start", "center", "end"];
@@ -205,7 +292,7 @@ function readId<Row>(
 ): string | null {
   try {
     const id: unknown = getRowId({ row });
-    return typeof id === "string" || Number.isFinite(id) ? String(id) : null;
+    return isRowId(id) ? rowKey(id) : null;
   } catch {
     return null;
   }
@@ -282,9 +369,7 @@ function sortFault<Row>(
 interface FilterInput {
   columns: readonly { id: string; filter?: unknown }[];
   filters?: unknown;
-  onfilter?: unknown;
-  onclearfilter?: unknown;
-  onclearfilters?: unknown;
+  onfilters?: unknown;
   search?: unknown;
   searchDelay?: unknown;
   maxLength?: unknown;
@@ -365,11 +450,7 @@ function filterFault(input: FilterInput): TableFault | null {
     ],
     [
       "filterHandlerMissing",
-      () =>
-        filtered.length > 0 &&
-        [input.onfilter, input.onclearfilter, input.onclearfilters].some(
-          (handler) => typeof handler !== "function",
-        ),
+      () => filtered.length > 0 && typeof input.onfilters !== "function",
     ],
     // `filters` given and not an object
     ["filterStateInvalid", () => filters != null && !isObject(filters)],

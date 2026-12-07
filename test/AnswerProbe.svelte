@@ -1,5 +1,5 @@
 <script lang="ts">
-  // The probe of a categorical press an application answers at once: it plays an application whose `onfilter` sets its
+  // The probe of a categorical press an application answers at once: it plays an application whose `onfilters` sets its
   // own `$state` `filters` to `answer` (no `flushSync`), so the answer is rendered after the press's handler has
   // returned, as an application's is. A `rerender` of the testing library runs `flushSync` and cannot play this.
   import DataTable from "../src/lib/DataTable.svelte";
@@ -39,9 +39,7 @@
   caption="Orders"
   regionLabel="Orders table"
   {filters}
-  onfilter={() => {
+  onfilters={() => {
     filters = { status: { kind: "categorical", selected: answer } };
   }}
-  onclearfilter={() => undefined}
-  onclearfilters={() => undefined}
 />

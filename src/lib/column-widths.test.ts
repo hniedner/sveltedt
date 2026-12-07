@@ -1,6 +1,7 @@
 import { fireEvent, render, screen } from "@testing-library/svelte";
 import { flushSync } from "svelte";
 import { describe, expect, it, onTestFinished, vi } from "vitest";
+import DetailTable from "../../test/DetailTable.svelte";
 import DataTable from "./DataTable.svelte";
 import { pinWidth } from "./widths.js";
 import type {
@@ -35,9 +36,10 @@ const columns = [
 const stateOf = (widths: unknown, rest: object = {}): DataTableColumnState =>
   ({ hidden: [], ...rest, widths }) as DataTableColumnState;
 
-function mount(props: Partial<DataTableProps<Item>> = {}) {
+// With `details`, through the fixture that declares the `detail` snippet in markup, as a consumer writes one
+function mount(props: Partial<DataTableProps<Item>> = {}, details = false) {
   const oncolumnstate = vi.fn<(next: DataTableColumnState) => void>();
-  const view = render(DataTable<Item>, {
+  const view = render(details ? DetailTable<Item> : DataTable<Item>, {
     rows: [{ id: "r1", name: "Alpha", code: "A-1", date: "2026-01-01" }],
     columns,
     getRowId: ({ row }: { row: Item }) => row.id,
@@ -471,5 +473,78 @@ describe("a pointer drag of a separator (COL-31, COL-37)", () => {
     expect(oncolumnstate.mock.calls[1]).toEqual([
       { hidden: [], widths: { ...NAMED, name: 260 } },
     ]);
+  });
+});
+
+// The box column and the details column while the columns are resizable (SEL-12, CHILD-12, whose drawn widths are
+// real-browser rows in site/browser/select.spec.ts): each pinned at 40 px and counted in the table's width, per column
+// given, so a sum off by one column shows; neither pinned, nor the table, while the columns are not resizable
+const withBox = {
+  selection: {
+    isSelected: () => false,
+    name: ({ row }: { row: Item }) => `Select row ${row.name}`,
+  },
+  onselectrow: () => undefined,
+  onselectpage: () => undefined,
+};
+// The details column's props but the snippet, which the fixture gives (mount's `details`)
+const withDetails = {
+  detailName: ({ row }: { row: Item }) => `Details for ${row.name}`,
+  expanded: [],
+  onexpand: () => undefined,
+};
+// The style width of the box column's and the details column's header cells, "" for a cell that is not there
+const controlWidths = () => {
+  flushSync();
+  const box = screen
+    .queryByRole("checkbox", { name: "Select all rows on this page" })
+    ?.closest("th");
+  const details = screen.queryByRole("columnheader", { name: "Details" });
+  return [box?.style.width ?? "", details?.style.width ?? ""];
+};
+
+describe("the box and details columns while resizable (SEL-12, CHILD-12)", () => {
+  it.each<[string, Partial<DataTableProps<Item>>, boolean, string, string[]]>([
+    ["neither", {}, false, "440px", ["", ""]],
+    ["selection only", withBox, false, "480px", ["40px", ""]],
+    ["detail only", withDetails, true, "480px", ["", "40px"]],
+    ["both", { ...withBox, ...withDetails }, true, "520px", ["40px", "40px"]],
+  ])(
+    "%s: the table's width and the control cells' widths",
+    (_, props, details, table, cells) => {
+      mount(props, details);
+      expect(tableWidth()).toBe(table);
+      expect(controlWidths()).toEqual(cells);
+    },
+  );
+
+  it("selection given after mount: pinned and counted", async () => {
+    const { rerender } = mount();
+    expect(tableWidth(), "could not check: not resizable").toBe("440px");
+    await rerender(withBox);
+    expect(tableWidth()).toBe("480px");
+    expect(controlWidths()).toEqual(["40px", ""]);
+  });
+
+  it("the details column appearing after mount (an invalid `expanded` made valid): pinned and counted", async () => {
+    const invalid = { expanded: "r1" } as unknown as Partial<
+      DataTableProps<Item>
+    >;
+    const { rerender } = mount({ ...withDetails, ...invalid }, true);
+    expect(
+      screen.queryByRole("table"),
+      "could not check: the table is shown",
+    ).toBeNull();
+    await rerender({ expanded: [] });
+    expect(tableWidth()).toBe("480px");
+    expect(controlWidths()).toEqual(["", "40px"]);
+  });
+
+  it("columnState without widths (not resizable): neither cell nor the table has a width", async () => {
+    const { rerender } = mount({ ...withBox, ...withDetails }, true);
+    expect(tableWidth(), "could not check: not resizable").toBe("520px");
+    await rerender({ columnState: { hidden: [] } });
+    expect(tableWidth()).toBe("");
+    expect(controlWidths()).toEqual(["", ""]);
   });
 });

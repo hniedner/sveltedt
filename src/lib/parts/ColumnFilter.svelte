@@ -20,7 +20,7 @@
     // The filter the application applied to this column
     applied: DataTableFilterState | undefined;
     // The table's side of a change of this column's filter: its id and next state
-    onapply?: (
+    onapply: (
       change: Readonly<{ id: string; state: DataTableFilterState }>,
     ) => void;
     words: Pick<
@@ -118,8 +118,7 @@
         {searchOnEnter}
         {maxLength}
         onsearch={(next: string) =>
-          // Stryker disable next-line OptionalChaining: unreachable fallback, a filter exists only with an onfilter (FILT-32)
-          onapply?.({ id, state: { kind: "text", text: next } })}
+          onapply({ id, state: { kind: "text", text: next } })}
       />
     {:else}
       {@const options = offered(filter, words.emptyOption)}
@@ -147,8 +146,7 @@
               event.currentTarget.checked = isSelected(option.value);
               const next = toggled(options, isSelected, option.value);
               picks.press(next);
-              // Stryker disable next-line OptionalChaining: unreachable fallback, a filter exists only with an onfilter (FILT-32)
-              onapply?.({
+              onapply({
                 id,
                 state: {
                   kind: "categorical",

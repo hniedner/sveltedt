@@ -5,19 +5,27 @@ The data table. Its props are {@link DataTableProps}.
 <script lang="ts" generics="Row">
   import { untrack } from "svelte";
   import { columnOfCell, headerCellOf } from "./cells.js";
+  import { rowKey } from "./checks.js";
   import { columnOrder, movedColumnState } from "./columns.js";
+  import { detailRows } from "./detail-rows.js";
   import { faultLine } from "./faults.js";
-  import { appliedFilter } from "./filters.js";
+  import { appliedFilter, applies } from "./filters.js";
+  import { nextExpanded, nextFilters } from "./intents.js";
   import { defaultMessages, mergeMessages } from "./messages.js";
   import ColumnChooser from "./parts/ColumnChooser.svelte";
   import HeaderCell from "./parts/HeaderCell.svelte";
   import Search from "./parts/Search.svelte";
   import Toolbar from "./parts/Toolbar.svelte";
   import { nextOrder, sortState } from "./sort.js";
-  import type { DataTableColumn, DataTableProps } from "./types.js";
+  import type {
+    DataTableColumn,
+    DataTableFilterState,
+    DataTableProps,
+  } from "./types.js";
   import { validateTable } from "./validate.js";
   import { TableView } from "./view.svelte.js";
   import {
+    CONTROL_WIDTH,
     draggedWidth,
     drawnWidth,
     pinWidth,
@@ -39,9 +47,7 @@ The data table. Its props are {@link DataTableProps}.
     oncancel,
     onretry,
     filters,
-    onfilter,
-    onclearfilter,
-    onclearfilters,
+    onfilters,
     onreset,
     criteria,
     onsearch,
@@ -56,6 +62,13 @@ The data table. Its props are {@link DataTableProps}.
     cellClass,
     columnState,
     oncolumnstate,
+    selection,
+    onselectrow,
+    onselectpage,
+    detail,
+    detailName,
+    expanded,
+    onexpand,
     striped,
     hover,
     cellBorders,
@@ -71,10 +84,15 @@ The data table. Its props are {@link DataTableProps}.
     return `${uid}-sort-${columns.indexOf(column)}-${direction ?? "none"}${rank ?? ""}`;
   };
   // Shift held at the Enter or Space keydown (null: no such key pending) decides the next click with no pointer,
-  // whatever Shift that click carries or another key changes; the click or a blur clears it
+  // whatever Shift that click carries or another key changes; the click or a blur clears it. A row box records Space
+  // only (SEL-04): Enter presses no box, and a Shift+Enter left pending would make a later click with no key, as a
+  // screen reader's, a range
   let keyShift: boolean | null = null;
-  function sortKey(event: KeyboardEvent): void {
+  function holdShift(event: KeyboardEvent): void {
     if (event.key === "Enter" || event.key === " ") keyShift = event.shiftKey;
+  }
+  function holdBoxShift(event: KeyboardEvent): void {
+    if (event.key === " ") keyShift = event.shiftKey;
   }
   function shiftOf(event: MouseEvent): boolean {
     const shift =
@@ -94,6 +112,32 @@ The data table. Its props are {@link DataTableProps}.
     );
   }
   // Stryker restore OptionalChaining,ArrayDeclaration
+  // A press on a row's box asks for the opposite of what the box shows, the `isSelected` of its render, so a box the
+  // browser toggled itself does not decide it (SEL-03), with `range` while Shift was held (SEL-04). Then the box is set
+  // back to what `shown` says now: the browser toggled it before this listener, and Svelte writes `checked` only when
+  // `shown` changes, so a press the application refuses or answers later would leave the toggle (SEL-05). The click is
+  // not cancelled, as a cancelled one is restored after Svelte's update and would undo an answer given at once. The
+  // callback's fallback cannot be reached: a box shows only with a valid selection, which has both callbacks (SEL-10)
+  function selectRow(row: Row, shown: () => boolean, event: MouseEvent): void {
+    const rowId = getRowId({ row });
+    const selected = !shown();
+    // Stryker disable next-line OptionalChaining: unreachable, see above
+    onselectrow?.(
+      shiftOf(event) ? { rowId, selected, range: true } : { rowId, selected },
+    );
+    (event.currentTarget as HTMLInputElement).checked = shown();
+  }
+  // A press on a row's details button emits the whole next `expanded` list and changes nothing itself (CHILD-03,
+  // CHILD-04). The fallback cannot be reached: a details button shows only with valid child rows, which have
+  // `onexpand` (CHILD-09)
+  function expand(rowId: string | number): void {
+    // Stryker disable next-line OptionalChaining: unreachable, see above
+    onexpand?.(nextExpanded(expanded ?? [], rowId));
+  }
+  // The name of a row's details button; the fallback cannot be reached, as `expand`'s: the button shows only with
+  // valid child rows, which have `detailName`
+  // Stryker disable next-line OptionalChaining: unreachable, see above
+  const detailNameOf = (row: Row) => detailName?.({ row });
   // The text of a cell without a snippet; RND-05 refuses a column with neither, so its value is there
   // Stryker disable OptionalChaining: unreachable, see above
   const textOf = (column: DataTableColumn<Row>, row: Row) =>
@@ -142,21 +186,46 @@ The data table. Its props are {@link DataTableProps}.
       sort,
       onsort,
       filters,
-      onfilter,
-      onclearfilter,
-      onclearfilters,
+      onfilters,
       search,
       searchDelay,
       maxLength,
       rowClass,
       cellClass,
       columnState,
+      selection,
+      onselectrow,
+      onselectpage,
+      detail,
+      detailName,
+      expanded,
+      onexpand,
       striped,
       hover,
       cellBorders,
       emptyOption: words.emptyOption,
     }),
   );
+  // The rows on the page, which only a ready table shows: `rows` may be left out or stale in the other states
+  // (STATE-08), and the header box speaks for these rows only (SEL-02)
+  const pageRows = $derived(fault === null && status === "ready" ? rows : []);
+  const selectedOnPage = $derived(
+    selection ? pageRows.filter((row) => selection.isSelected({ row })) : [],
+  );
+  const allSelected = $derived(
+    pageRows.length > 0 && selectedOnPage.length === pageRows.length,
+  );
+  const mixed = $derived(selectedOnPage.length > 0 && !allSelected);
+  // The header box asks to clear the page only while every row on it is selected, and with no rows asks nothing
+  // (SEL-07). Then it is set back to what the selection says now, as a row's box is (SEL-05). The fallback is
+  // unreachable, as selectRow's
+  function selectPage(event: MouseEvent): void {
+    // Stryker disable next-line OptionalChaining: unreachable, see above
+    if (pageRows.length > 0) onselectpage?.(!allSelected);
+    const box = event.currentTarget as HTMLInputElement;
+    box.checked = allSelected;
+    box.indeterminate = mixed;
+  }
   // The given columns in the display order (COL-09), and those shown (COL-01). Ordered only while the input is valid,
   // since an invalid `columns` or `order` cannot be ordered; with a fault the toolbar, where Reset table stays
   // (FILT-30), takes them as given
@@ -178,8 +247,16 @@ The data table. Its props are {@link DataTableProps}.
   const shownColumns = $derived(
     orderedColumns.filter((column) => !hidden.includes(column.id)),
   );
-  // The number of cells in a row, which the cells that span a row span (the stopped and empty rows, later a detail row)
-  const span = $derived(shownColumns.length);
+  // The number of the box and details columns given
+  const controls = $derived((selection ? 1 : 0) + (detail ? 1 : 0));
+  // The number of cells in a row, the box and details columns' included (SEL-13, CHILD-17), which the cells that span
+  // a row span (the stopped and empty rows, a detail row)
+  const span = $derived(shownColumns.length + controls);
+  // The keys of the open rows' ids (CHILD-02); read only while the input is valid
+  const open = $derived(new Set((expanded ?? []).map(rowKey)));
+  // A detail row's id: unique per table, free of white space whatever the row id, and the same on the server, as the
+  // sort hints' ids are (CHILD-11, ID-01 to ID-03). It follows the row's place on the page
+  const detailId = (index: number): string => `${uid}-detail-${index}`;
   // While `columnState.widths` and `oncolumnstate` are given and the input is valid, the columns are resizable
   // (COL-21): the state a resize builds on, the drawn width of each shown column, and the table as wide as their sum
   // (COL-33); null otherwise, which leaves the browser's layout. COL-25 refuses `widths` that are not an object
@@ -200,6 +277,8 @@ The data table. Its props are {@link DataTableProps}.
   // The dragged width of column `id` during the drag, null otherwise
   const previewOf = (id: string): number | null =>
     resizing?.id === id ? resizing.width : null;
+  // The table's width while the columns are resizable: the shown columns' widths and the box and details columns'
+  // (SEL-12, CHILD-12)
   const tableWidth = $derived(
     sizing === null
       ? null
@@ -207,10 +286,12 @@ The data table. Its props are {@link DataTableProps}.
           (sum, column) =>
             sum +
             (previewOf(column.id) ?? drawnWidth(sizing.widths, column.id)),
-          0,
+          controls * CONTROL_WIDTH,
         ),
   );
   $effect(() => pinWidth(table, tableWidth));
+  $effect(() => pinWidth(boxHead, sizing ? CONTROL_WIDTH : null));
+  $effect(() => pinWidth(detailsHead, sizing ? CONTROL_WIDTH : null));
   // What the header cells' separators report: a press, a move and a release at a point, and a drag ended with no
   // release (Escape, a cancelled pointer, the separator gone). One separator holds a drag at a time, so a second
   // pointer's press starts nothing (COL-31). The object stays the same while the columns are
@@ -381,6 +462,10 @@ The data table. Its props are {@link DataTableProps}.
   // otherwise)
   let region = $state<HTMLDivElement | null>(null);
   let table = $state<HTMLTableElement | null>(null);
+  // The box and details columns' header cells, pinned at their width while the columns are resizable (SEL-12,
+  // CHILD-12)
+  let boxHead = $state<HTMLTableCellElement | null>(null);
+  let detailsHead = $state<HTMLTableCellElement | null>(null);
   let cancelButton = $state<HTMLButtonElement | null>(null);
   let retryButton = $state<HTMLButtonElement | null>(null);
   // A focused button about to go hands focus to the table, which takes it without scrolling (A11Y-28, A11Y-30). The
@@ -395,8 +480,8 @@ The data table. Its props are {@link DataTableProps}.
   // A pressed badge goes, so focus moves to its column's filter button, not to the page body (FILT-24), or to the region
   // for a hidden column, which has no button (FILT-50). Before the callback, so an application that moves focus itself
   // keeps its choice. A badge shows only while no fault does (FILT-08), and FILT-32 refuses a filter on a column
-  // without one and a column filter without onclearfilter, so the table, a shown column's button and the callback are
-  // there; a shown column's button that is not found would also leave focus on the region, not on the page body
+  // without one, so the table and a shown column's button are there; a shown column's button that is not found would
+  // also leave focus on the region, not on the page body
   function clearFilter(change: Readonly<{ id: string }>): void {
     const button =
       table &&
@@ -405,10 +490,24 @@ The data table. Its props are {@link DataTableProps}.
       );
     if (button) button.focus();
     else view.focusRegion();
-    // Stryker disable OptionalChaining: unreachable fallback, see above
-    onclearfilter?.(change);
-    // Stryker restore OptionalChaining
+    emitFilters(nextFilters(filters ?? {}, change.id, null));
   }
+  // Every filter change goes out whole, as the next record (FILT-70)
+  // Stryker disable OptionalChaining: unreachable fallback, a filter exists only with an onfilters (FILT-32)
+  const emitFilters = (next: Readonly<Record<string, DataTableFilterState>>) =>
+    onfilters?.(next);
+  // Stryker restore OptionalChaining
+  // A column's next state: its entry set, or no key for the column while the state applies nothing (FILT-70)
+  const applyFilter = (
+    change: Readonly<{ id: string; state: DataTableFilterState }>,
+  ): void =>
+    emitFilters(
+      nextFilters(
+        filters ?? {},
+        change.id,
+        applies(change.state) ? change.state : null,
+      ),
+    );
   // A button goes with the props: a props flush, where a pre-effect runs before the DOM update. Both are read, so
   // either going reruns it
   $effect.pre(() => {
@@ -417,6 +516,27 @@ The data table. Its props are {@link DataTableProps}.
     untrack(() => {
       if (goneCancel) keepFocus(cancelButton);
       if (goneRetry) keepFocus(retryButton);
+    });
+  });
+  // The drawn detail rows, which each detail row's bind:this keeps (CHILD-13)
+  const drawnDetails = detailRows();
+  // When `expanded` closes a detail row that holds focus and its row stays, focus moves to that row's button, not to
+  // the page body (CHILD-13); the button is in the row directly before the detail row. As for "Cancel" above, a
+  // pre-effect runs before the DOM update removes the detail row (not under Svelte's experimental.async, where blocks
+  // update first: a stated limit, #616). With no `detail` the button goes too, so focus is not moved
+  $effect.pre(() => {
+    if (fault !== null || !detail) return;
+    const kept = open;
+    untrack(() => {
+      const closing = drawnDetails.closing(kept);
+      if (closing === null) return;
+      const [key, element] = closing;
+      if (pageRows.some((row) => rowKey(getRowId({ row })) === key))
+        (
+          (element.previousElementSibling as Element).querySelector(
+            ":scope > td.sdt-control > button",
+          ) as HTMLElement
+        ).focus();
     });
   });
 </script>
@@ -441,7 +561,7 @@ The data table. Its props are {@link DataTableProps}.
     {words}
     {criteria}
     onclear={clearFilter}
-    onclearall={onclearfilters}
+    onclearall={() => emitFilters({})}
     {onreset}
     {hidden}
   />
@@ -522,13 +642,34 @@ The data table. Its props are {@link DataTableProps}.
         </caption>
         <thead>
           <tr class="sdt-head-row">
+            {#if selection}<th
+                class="sdt-th sdt-control"
+                scope="col"
+                bind:this={boxHead}
+              >
+                <input
+                  type="checkbox"
+                  aria-label={words.selectPage}
+                  aria-disabled={pageRows.length === 0 ? "true" : undefined}
+                  checked={allSelected}
+                  indeterminate={mixed}
+                  onclick={selectPage}
+                />
+              </th>{/if}
+            {#if detail}<th
+                class="sdt-th sdt-control"
+                scope="col"
+                bind:this={detailsHead}
+              >
+                <span class="sdt-sr-only">{words.detailsColumn}</span>
+              </th>{/if}
             {#each shownColumns as column (column.id)}
               <HeaderCell
                 {column}
                 {order}
                 describedBy={sortHintId(column)}
                 {words}
-                onkeydown={sortKey}
+                onkeydown={holdShift}
                 onblur={() => (keyShift = null)}
                 onpress={(event: MouseEvent) => press(column, event)}
                 grip={oncolumnstate ? grip : undefined}
@@ -540,7 +681,7 @@ The data table. Its props are {@link DataTableProps}.
                 {searchDelay}
                 {searchOnEnter}
                 {maxLength}
-                onapply={onfilter}
+                onapply={applyFilter}
               />
             {/each}
           </tr>
@@ -555,8 +696,44 @@ The data table. Its props are {@link DataTableProps}.
               </td>
             </tr>
           {:else if status === "ready"}
-            {#each rows as row (getRowId({ row }))}
+            <!-- Keyed by the id's key, so an id that comes as 7 and later as "7" keeps its elements (RND-15, CHILD-06).
+                 A detail row is inside its row's item, so it moves with it -->
+            {#each rows as row, index (rowKey(getRowId({ row })))}
+              {@const rowId = getRowId({ row })}
+              {@const isOpen = open.has(rowKey(rowId))}
               <tr class={["sdt-row", rowClass?.({ row })]}>
+                {#if selection}{@const shown = selection.isSelected({ row })}<td
+                    class="sdt-cell sdt-control"
+                  >
+                    <input
+                      type="checkbox"
+                      aria-label={selection.name({ row })}
+                      checked={shown}
+                      onkeydown={holdBoxShift}
+                      onblur={() => (keyShift = null)}
+                      onclick={(event) => selectRow(row, () => shown, event)}
+                    />
+                  </td>{/if}
+                {#if detail}<td class="sdt-cell sdt-control">
+                    <button
+                      type="button"
+                      class="sdt-button"
+                      aria-label={detailNameOf(row)}
+                      aria-expanded={isOpen}
+                      aria-controls={isOpen ? detailId(index) : undefined}
+                      onclick={() => expand(rowId)}
+                    >
+                      <svg
+                        aria-hidden="true"
+                        focusable="false"
+                        viewBox="0 0 16 16"
+                        width="12"
+                        height="12"
+                      >
+                        <path d="M5 2l6 6-6 6z" fill="currentColor" />
+                      </svg>
+                    </button>
+                  </td>{/if}
                 {#each shownColumns as column (column.id)}
                   <td
                     class={[
@@ -574,6 +751,20 @@ The data table. Its props are {@link DataTableProps}.
                   </td>
                 {/each}
               </tr>
+              <!-- No rowClass, no cellClass and no class of its own: the detail row is not a data row (THEME-53,
+                   THEME-65) -->
+              {#if detail && isOpen}<tr
+                  id={detailId(index)}
+                  bind:this={
+                    () => drawnDetails.get(rowKey(rowId)),
+                    (element: HTMLTableRowElement | null) =>
+                      drawnDetails.keep(rowKey(rowId), element)
+                  }
+                >
+                  <td class="sdt-cell" colspan={span}>
+                    {@render detail({ row })}
+                  </td>
+                </tr>{/if}
             {:else}
               <tr>
                 <td class="sdt-cell sdt-empty" colspan={span}>

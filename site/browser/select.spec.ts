@@ -1,0 +1,625 @@
+// The real-browser statements of row selection and child rows (spec/table.md sections 13 and 15), and THEME-20, against
+// site/select.html: rows r1 "Beta" and r2 "alpha", the columns Name, Code and Date, a box column and a details column.
+// The page applies every callback as an application does, unless `?still` is given, where the selection callbacks
+// change nothing; `?nodetail` drops the details column. A test sets `rows`, `selected`, `expanded` and `columnState`.
+import { expect, test, type Locator, type Page } from "@playwright/test";
+import {
+  beginDrag,
+  centreOf,
+  chooser,
+  columnsButton,
+  gripOf,
+  set,
+} from "./columns-page.ts";
+import { computed, STRIPE } from "./colours.ts";
+import { settled, tabKey } from "./reads.ts";
+
+type SelectWindow = Window & {
+  __calls: {
+    onselectrow: unknown[];
+    onselectpage: unknown[];
+    onexpand: unknown[];
+    oncolumnstate: unknown[];
+  };
+};
+// Every call the page recorded, read after two frames, so a second call the same press caused would be there too
+const calls = async (page: Page) => {
+  await settled(page);
+  return page.evaluate(() => (window as unknown as SelectWindow).__calls);
+};
+
+const pageBox = (page: Page) =>
+  page.getByRole("checkbox", {
+    name: "Select all rows on this page",
+    exact: true,
+  });
+const rowBox = (page: Page, name: string) =>
+  page.getByRole("checkbox", { name: `Select row ${name}`, exact: true });
+// What a box shows: `checked`, and `mixed` for `indeterminate` (section 13: mixed is indeterminate and not checked)
+const shown = (box: Locator) =>
+  box.evaluate((el: HTMLInputElement) => ({
+    checked: el.checked,
+    mixed: el.indeterminate,
+  }));
+const NOT = { checked: false, mixed: false };
+const CHECKED = { checked: true, mixed: false };
+const MIXED = { checked: false, mixed: true };
+
+// @spec("SEL-05")
+test.describe("SEL-05, a box shows only what isSelected says, also after a press", () => {
+  test("callbacks change nothing; press Select row Beta: not checked", async ({
+    page,
+  }) => {
+    await page.goto("/select.html?still");
+    await rowBox(page, "Beta").click();
+    expect((await calls(page)).onselectrow).toEqual([
+      { rowId: "r1", selected: true },
+    ]);
+    expect(await shown(rowBox(page, "Beta"))).toEqual(NOT);
+    // Until isSelected does: an answer that comes later is shown
+    await set(page, { selected: ["r1"] });
+    await expect.poll(() => shown(rowBox(page, "Beta"))).toEqual(CHECKED);
+  });
+
+  test("callbacks change nothing; press the header box: not checked, not mixed", async ({
+    page,
+  }) => {
+    await page.goto("/select.html?still");
+    await pageBox(page).click();
+    expect((await calls(page)).onselectpage).toEqual([true]);
+    expect(await shown(pageBox(page))).toEqual(NOT);
+  });
+
+  // A second press, which the application answers by clearing r1 at once, shows the box cleared
+  test("onselectrow selects r1; press Select row Beta: checked", async ({
+    page,
+  }) => {
+    await page.goto("/select.html");
+    await rowBox(page, "Beta").click();
+    expect((await calls(page)).onselectrow).toEqual([
+      { rowId: "r1", selected: true },
+    ]);
+    expect(await shown(rowBox(page, "Beta"))).toEqual(CHECKED);
+    await rowBox(page, "Beta").click();
+    expect((await calls(page)).onselectrow).toEqual([
+      { rowId: "r1", selected: true },
+      { rowId: "r1", selected: false },
+    ]);
+    expect(await shown(rowBox(page, "Beta"))).toEqual(NOT);
+  });
+
+  test("onselectpage selects r1 and r2; press the header box: checked, and both row boxes checked", async ({
+    page,
+  }) => {
+    await page.goto("/select.html");
+    await pageBox(page).click();
+    expect((await calls(page)).onselectpage).toEqual([true]);
+    expect(await shown(pageBox(page))).toEqual(CHECKED);
+    expect(await shown(rowBox(page, "Beta"))).toEqual(CHECKED);
+    expect(await shown(rowBox(page, "alpha"))).toEqual(CHECKED);
+    // A second press, which the application answers by clearing both rows at once, shows every box cleared
+    await pageBox(page).click();
+    expect((await calls(page)).onselectpage).toEqual([true, false]);
+    for (const box of [
+      pageBox(page),
+      rowBox(page, "Beta"),
+      rowBox(page, "alpha"),
+    ])
+      expect(await shown(box)).toEqual(NOT);
+  });
+
+  test("r1 selected, callbacks change nothing; press the header box: mixed", async ({
+    page,
+  }) => {
+    await page.goto("/select.html?still");
+    await set(page, { selected: ["r1"] });
+    await expect
+      .poll(() => shown(pageBox(page)), "could not check: the box is not mixed")
+      .toEqual(MIXED);
+    await pageBox(page).click();
+    expect((await calls(page)).onselectpage).toEqual([true]);
+    expect(await shown(pageBox(page))).toEqual(MIXED);
+  });
+
+  test("no rows on the page; press the header box: not checked, not mixed, still focusable", async ({
+    page,
+  }) => {
+    await page.goto("/select.html?still");
+    await set(page, { rows: [] });
+    await expect(
+      rowBox(page, "Beta"),
+      "could not check: the rows are still there",
+    ).toHaveCount(0);
+    // aria-disabled: Playwright takes the box for not enabled, so the press is forced
+    await pageBox(page).click({ force: true });
+    expect((await calls(page)).onselectpage).toEqual([]);
+    expect(await shown(pageBox(page))).toEqual(NOT);
+    // Focus by script, not by the click: WebKit does not focus a clicked control
+    await pageBox(page).focus();
+    await expect(pageBox(page)).toBeFocused();
+  });
+});
+
+// @spec("SEL-04")
+test("SEL-04, Shift and Space with focus on Select row alpha emits one range event", async ({
+  page,
+}) => {
+  await page.goto("/select.html?still");
+  await rowBox(page, "alpha").focus();
+  await page.keyboard.press("Shift+Space");
+  const { onselectrow, onselectpage } = await calls(page);
+  expect({ onselectrow, onselectpage }).toEqual({
+    onselectrow: [{ rowId: "r2", selected: true, range: true }],
+    onselectpage: [],
+  });
+});
+
+// The control columns come first: the first header cell holds the header box, then, with `details`, the details
+// column's header cell, then the cells headed by `labels` in that order; each body row starts with its box and, with
+// `details`, its details button (the order of the other cells is COL-09's)
+async function expectControlsFirst(
+  page: Page,
+  labels: string[],
+  details = false,
+) {
+  const headers = page.getByRole("columnheader");
+  await expect(headers.first().getByRole("checkbox")).toHaveAccessibleName(
+    "Select all rows on this page",
+  );
+  await expect(headers).toHaveText([
+    "",
+    ...(details ? ["Details"] : []),
+    ...labels.map((l) => new RegExp(`^${l}`)),
+  ]);
+  for (const name of ["Beta", "alpha"]) {
+    const cells = page
+      .getByRole("row")
+      .filter({ has: rowBox(page, name) })
+      .getByRole("cell");
+    await expect(cells.first().getByRole("checkbox")).toHaveCount(1);
+    if (details)
+      await expect(
+        cells.nth(1).getByRole("button", {
+          name: `Details for ${name}`,
+          exact: true,
+        }),
+      ).toHaveCount(1);
+  }
+}
+
+// @spec("SEL-09")
+test.describe("SEL-09, the box column stays first", () => {
+  test('press "Columns": the chooser holds no checkbox for the box column', async ({
+    page,
+  }) => {
+    await page.goto("/select.html?nodetail");
+    await columnsButton(page).click();
+    const boxes = chooser(page).getByRole("checkbox");
+    await expect(boxes).toHaveCount(3);
+    for (const [index, label] of ["Name", "Code", "Date"].entries())
+      await expect(boxes.nth(index)).toHaveAccessibleName(label);
+  });
+
+  test("drag Date's grip to the box column's header cell: no oncolumnstate call", async ({
+    page,
+  }) => {
+    await page.goto("/select.html?nodetail");
+    const drag = await beginDrag(page, gripOf(page, "Date"));
+    await drag.moveTo(await centreOf(page.getByRole("columnheader").first()));
+    await drag.release();
+    expect((await calls(page)).oncolumnstate).toEqual([]);
+    await expectControlsFirst(page, ["Name", "Code", "Date"]);
+  });
+
+  test("columnState.order ['date', 'name', 'code']: the box column first, then Date, Name, Code", async ({
+    page,
+  }) => {
+    await page.goto("/select.html?nodetail");
+    await set(page, {
+      columnState: { hidden: [], order: ["date", "name", "code"] },
+    });
+    await expectControlsFirst(page, ["Date", "Name", "Code"]);
+  });
+
+  test('press "Move earlier Date" twice, the state following each: the box column still first', async ({
+    page,
+  }) => {
+    await page.goto("/select.html?nodetail");
+    await columnsButton(page).click();
+    const earlier = chooser(page).getByRole("button", {
+      name: "Move earlier Date",
+      exact: true,
+    });
+    await earlier.click();
+    await expectControlsFirst(page, ["Name", "Date", "Code"]);
+    await earlier.click();
+    await expectControlsFirst(page, ["Date", "Name", "Code"]);
+    expect((await calls(page)).oncolumnstate).toEqual([
+      { hidden: [], order: ["name", "date", "code"] },
+      { hidden: [], order: ["date", "name", "code"] },
+    ]);
+  });
+});
+
+// The page with the columns resizable at section 12's example widths; Name's separator proves it, so a missing one in
+// a control column's header cell is not the separators missing everywhere
+const WIDTHS = { name: 200, code: 120, date: 120 };
+async function resizable(page: Page, query = "") {
+  await page.goto(`/select.html${query}`);
+  await set(page, { columnState: { hidden: [], widths: WIDTHS } });
+  await expect(
+    page.getByRole("separator", { name: "Name width", exact: true }),
+    "could not check: the columns are not resizable",
+  ).toHaveCount(1);
+}
+// An element's border-box width, polled until it is within 1 px of `wanted`: the widths land in an effect after `set`
+const expectWidth = (target: Locator, wanted: number) =>
+  expect
+    .poll(async () => {
+      const box = await target.boundingBox();
+      return box === null ? null : Math.abs(box.width - wanted);
+    })
+    .toBeLessThanOrEqual(1);
+const boxHead = (page: Page) =>
+  page.getByRole("columnheader").filter({ has: pageBox(page) });
+const detailsHead = (page: Page) =>
+  page.getByRole("columnheader", { name: "Details", exact: true });
+// The controls (`selector`, in the header and every body row) whose border box, with 2 px around it for a focus
+// outline, does not lie inside their cell's border box: how many it measured and the names of those, none expected, so
+// a selector that matches nothing cannot pass. The stylesheet sets no
+// focus outline of its own, so the 2 px stand for each engine's default ring; the details button keeps 3 px on each
+// side in its 40 px cell, and an application's thicker outline is its own to fit
+const spilled = (page: Page, selector: string) =>
+  page.getByRole("table").evaluate((table, sel) => {
+    const out: string[] = [];
+    const controls = table.querySelectorAll(sel);
+    for (const control of controls) {
+      const c = control.getBoundingClientRect();
+      const cell = control.closest("th, td")!.getBoundingClientRect();
+      if (
+        c.left - 2 < cell.left - 0.5 ||
+        c.right + 2 > cell.right + 0.5 ||
+        c.top - 2 < cell.top - 0.5 ||
+        c.bottom + 2 > cell.bottom + 0.5
+      )
+        out.push(control.getAttribute("aria-label") ?? control.tagName);
+    }
+    return { measured: controls.length, spilled: out };
+  }, selector);
+
+// @spec("SEL-12")
+test.describe("SEL-12, while resizable the box column is 40 px wide with no separator, and the table counts it", () => {
+  test("selection, widths { name: 200, code: 120, date: 120 }: the box column's header cell 40 px, no separator in it, the table 480", async ({
+    page,
+  }) => {
+    await resizable(page, "?nodetail");
+    await expect(
+      detailsHead(page),
+      "could not check: a details column",
+    ).toHaveCount(0);
+    await expectWidth(boxHead(page), 40);
+    await expect(boxHead(page).getByRole("separator")).toHaveCount(0);
+    await expectWidth(page.getByRole("table"), 480);
+  });
+
+  test("every box, a focus outline of 2 px included, lies inside its cell", async ({
+    page,
+  }) => {
+    await resizable(page, "?nodetail");
+    await expectWidth(boxHead(page), 40);
+    expect(await spilled(page, 'input[type="checkbox"]')).toEqual({
+      measured: 3,
+      spilled: [],
+    });
+  });
+});
+
+// @spec("CHILD-07")
+test("CHILD-07, focus stays on a pressed details button", async ({ page }) => {
+  await page.goto("/select.html");
+  const button = page.getByRole("button", {
+    name: "Details for Beta",
+    exact: true,
+  });
+  await button.focus();
+  await page.keyboard.press("Enter");
+  await expect(button).toHaveAttribute("aria-expanded", "true");
+  expect((await calls(page)).onexpand).toEqual([["r1"]]);
+  await expect(button).toBeFocused();
+  await page.keyboard.press("Enter");
+  await expect(button).toHaveAttribute("aria-expanded", "false");
+  expect((await calls(page)).onexpand).toEqual([["r1"], []]);
+  await expect(button).toBeFocused();
+});
+
+// @spec("CHILD-13")
+test.describe("CHILD-13, a closing detail row that holds focus hands it to its row's details button", () => {
+  test('expanded [\'r1\']; focus the link "Open Beta"; expanded []: focus on "Details for Beta"', async ({
+    page,
+  }) => {
+    await page.goto("/select.html");
+    await set(page, { expanded: ["r1"] });
+    const link = page.getByRole("link", { name: "Open Beta", exact: true });
+    await link.focus();
+    await expect(link).toBeFocused();
+    await set(page, { expanded: [] });
+    await expect(
+      page.getByRole("button", { name: "Details for Beta", exact: true }),
+    ).toBeFocused();
+  });
+});
+
+// @spec("THEME-20")
+test.describe("THEME-20, the stripe counts data rows only", () => {
+  test("r1, r1's child row, r2, r3: the cells of r1 and r3 striped, the child row's the surface", async ({
+    page,
+  }) => {
+    await page.goto("/select.html");
+    await set(page, {
+      rows: [
+        { id: "r1", name: "Beta", code: "C-1", date: "2026-01-01" },
+        { id: "r2", name: "alpha", code: "C-2", date: "2026-01-02" },
+        { id: "r3", name: "Gamma", code: "C-3", date: "2026-01-03" },
+      ],
+      expanded: ["r1"],
+    });
+    const body = page.getByRole("table").locator("tbody tr");
+    await expect(body).toHaveCount(4);
+    // hover is on by default: the pointer rests outside the table
+    await page.mouse.move(0, 0);
+    // The page defines no token: the surface is Canvas, the stripe its fallback; a test that could not tell them
+    // apart proves nothing
+    const surface = await computed(page, "Canvas");
+    const stripe = await computed(page, STRIPE);
+    expect(surface, "the surface and the stripe differ").not.toBe(stripe);
+    // Each body row's cells, top to bottom: a data row's box, details and three data cells; the child row's one cell
+    expect(
+      await body.evaluateAll((trs: HTMLTableRowElement[]) =>
+        trs.map((tr) =>
+          [...tr.cells].map((td) => getComputedStyle(td).backgroundColor),
+        ),
+      ),
+    ).toEqual([
+      Array<string>(5).fill(stripe),
+      [surface],
+      Array<string>(5).fill(surface),
+      Array<string>(5).fill(stripe),
+    ]);
+  });
+});
+
+// @spec("CHILD-08")
+test.describe("CHILD-08, the details column stays directly after the box column", () => {
+  test('press "Columns": the chooser holds no checkbox for the details column', async ({
+    page,
+  }) => {
+    await page.goto("/select.html");
+    await columnsButton(page).click();
+    const boxes = chooser(page).getByRole("checkbox");
+    await expect(boxes).toHaveCount(3);
+    for (const [index, label] of ["Name", "Code", "Date"].entries())
+      await expect(boxes.nth(index)).toHaveAccessibleName(label);
+  });
+
+  test("the details column's header cell holds no grip", async ({ page }) => {
+    await page.goto("/select.html");
+    await expect(
+      gripOf(page, "Date"),
+      "could not check: the columns have no grips",
+    ).toHaveCount(1);
+    await expect(
+      detailsHead(page),
+      "could not check: no details column's header cell",
+    ).toHaveCount(1);
+    await expect(detailsHead(page).locator("[data-sdt-grip]")).toHaveCount(0);
+  });
+
+  test("columnState.order ['date', 'name', 'code']: the details column, then Date, Name, Code", async ({
+    page,
+  }) => {
+    await page.goto("/select.html");
+    await set(page, {
+      columnState: { hidden: [], order: ["date", "name", "code"] },
+    });
+    await expectControlsFirst(page, ["Date", "Name", "Code"], true);
+  });
+
+  test("drag Date's grip to the details column's header cell: no oncolumnstate call", async ({
+    page,
+  }) => {
+    await page.goto("/select.html");
+    const drag = await beginDrag(page, gripOf(page, "Date"));
+    await drag.moveTo(await centreOf(detailsHead(page)));
+    await drag.release();
+    expect((await calls(page)).oncolumnstate).toEqual([]);
+    await expectControlsFirst(page, ["Name", "Code", "Date"], true);
+  });
+
+  test('press "Move earlier Date" twice, the state following each: the details column still directly before Date', async ({
+    page,
+  }) => {
+    await page.goto("/select.html");
+    await columnsButton(page).click();
+    const earlier = chooser(page).getByRole("button", {
+      name: "Move earlier Date",
+      exact: true,
+    });
+    await earlier.click();
+    await expectControlsFirst(page, ["Name", "Date", "Code"], true);
+    await earlier.click();
+    await expectControlsFirst(page, ["Date", "Name", "Code"], true);
+    expect((await calls(page)).oncolumnstate).toEqual([
+      { hidden: [], order: ["name", "date", "code"] },
+      { hidden: [], order: ["date", "name", "code"] },
+    ]);
+  });
+});
+
+// @spec("CHILD-12")
+test.describe("CHILD-12, while resizable the details column is 40 px wide with no separator, and the table counts it", () => {
+  test("detail, selection, widths { name: 200, code: 120, date: 120 }: the details column's header cell 40 px, no separator in it, the table 520", async ({
+    page,
+  }) => {
+    await resizable(page);
+    await expectWidth(detailsHead(page), 40);
+    await expect(detailsHead(page).getByRole("separator")).toHaveCount(0);
+    await expectWidth(boxHead(page), 40);
+    await expectWidth(page.getByRole("table"), 520);
+  });
+
+  test("every details button and every box, a focus outline of 2 px included, lies inside its cell; each button at least 24 by 24 px", async ({
+    page,
+  }) => {
+    await resizable(page);
+    await expectWidth(detailsHead(page), 40);
+    const buttons = page.getByRole("button", { name: /^Details for / });
+    await expect(buttons).toHaveCount(2);
+    expect(await spilled(page, "button[aria-expanded]")).toEqual({
+      measured: 2,
+      spilled: [],
+    });
+    expect(await spilled(page, 'input[type="checkbox"]')).toEqual({
+      measured: 3,
+      spilled: [],
+    });
+    for (const button of await buttons.all()) {
+      const box = await button.boundingBox();
+      expect(box?.width).toBeGreaterThanOrEqual(24);
+      expect(box?.height).toBeGreaterThanOrEqual(24);
+    }
+  });
+});
+
+// @spec("CHILD-16")
+test("CHILD-16, Tab reaches a row's box, details button and cell controls, then its open detail row's, before the next row", async ({
+  page,
+  browserName,
+}) => {
+  await page.goto("/select.html");
+  await set(page, { expanded: ["r1"] });
+  await expect(
+    page.getByRole("link", { name: "Open Beta", exact: true }),
+    "could not check: Beta's detail row is not open",
+  ).toBeVisible();
+  await pageBox(page).focus();
+  // The name of each control focus lands on: its aria-label, else its text
+  const reached: string[] = [];
+  for (let press = 0; press < 7; press += 1) {
+    await page.keyboard.press(tabKey(browserName));
+    reached.push(
+      await page.evaluate(() => {
+        const active = document.activeElement;
+        return (
+          active?.getAttribute("aria-label") ??
+          active?.textContent?.trim() ??
+          ""
+        );
+      }),
+    );
+  }
+  expect(reached).toEqual([
+    "Select row Beta",
+    "Details for Beta",
+    "Go Beta",
+    "Open Beta",
+    "Select row alpha",
+    "Details for alpha",
+    "Go alpha",
+  ]);
+});
+
+const detailsButton = (page: Page, name: string) =>
+  page.getByRole("button", { name: `Details for ${name}`, exact: true });
+// The turn of a details button's icon, its `svg`, from the computed `transform`: "quarter" for a quarter turn
+// clockwise (a and d within 1e-6 of 0, b of 1, c of -1), "none", or the value as computed
+const turnOf = async (button: Locator) => {
+  const icon = button.locator("svg");
+  await expect(icon).toHaveCount(1);
+  return icon.evaluate((svg) => {
+    const value = getComputedStyle(svg).transform;
+    if (value === "none") return value;
+    const { a, b, c, d } = new DOMMatrixReadOnly(value);
+    const near = (x: number, y: number) => Math.abs(x - y) <= 1e-6;
+    return near(a, 0) && near(b, 1) && near(c, -1) && near(d, 0)
+      ? "quarter"
+      : value;
+  });
+};
+
+// @spec("CHILD-18")
+test("CHILD-18, a details button's icon is a quarter turn clockwise exactly while it is expanded, at once", async ({
+  page,
+}) => {
+  await page.goto("/select.html");
+  const beta = detailsButton(page, "Beta");
+  const alpha = detailsButton(page, "alpha");
+  const turns = async () => [await turnOf(beta), await turnOf(alpha)];
+  await expect(beta).toHaveAttribute("aria-expanded", "false");
+  expect(await turns()).toEqual(["none", "none"]);
+  // Each read is the first after the new aria-expanded: an animated turn would not be there yet
+  await beta.click();
+  await expect(beta).toHaveAttribute("aria-expanded", "true");
+  expect(await turns()).toEqual(["quarter", "none"]);
+  await beta.click();
+  await expect(beta).toHaveAttribute("aria-expanded", "false");
+  expect(await turns()).toEqual(["none", "none"]);
+});
+
+// The block-end border of each of the cells: width, style and colour as computed
+const bordersBelow = (cells: Locator) =>
+  cells.evaluateAll((elements) =>
+    elements.map((element) => {
+      const style = getComputedStyle(element);
+      return `${style.borderBottomWidth} ${style.borderBottomStyle} ${style.borderBottomColor}`;
+    }),
+  );
+
+// @spec("CHILD-19")
+test.describe("CHILD-19, an open detail row is divided as a body row is", () => {
+  const dataRow = (page: Page, name: string) =>
+    page.getByRole("row").filter({ has: detailsButton(page, name) });
+  const detailRow = (page: Page, name: string) =>
+    page.getByRole("row").filter({ hasText: `More about ${name}` });
+  const cases: {
+    expanded: string[];
+    rows: [row: string, detail: boolean, border: "divider" | "rule"][];
+  }[] = [
+    {
+      expanded: ["r1"],
+      rows: [
+        ["Beta", false, "divider"],
+        ["Beta", true, "divider"],
+        ["alpha", false, "rule"],
+      ],
+    },
+    {
+      expanded: ["r2"],
+      rows: [
+        ["alpha", false, "divider"],
+        ["alpha", true, "rule"],
+      ],
+    },
+  ];
+  for (const { expanded, rows } of cases)
+    test(`expanded ${JSON.stringify(expanded)}`, async ({ page }) => {
+      await page.goto("/select.html");
+      await set(page, { expanded });
+      const lines = {
+        divider: `1px solid ${await computed(page, "color-mix(in srgb, CanvasText 15%, Canvas)")}`,
+        rule: `1px solid ${await computed(page, "color-mix(in srgb, CanvasText 30%, Canvas)")}`,
+      };
+      // The two lines differ, so each row can fail
+      expect(lines.divider).not.toBe(lines.rule);
+      for (const [name, detail, border] of rows) {
+        const row = detail ? detailRow(page, name) : dataRow(page, name);
+        await expect(row).toHaveCount(1);
+        const cells = row.getByRole("cell");
+        // A data row's box, details and three data cells; a detail row's one cell
+        await expect(cells).toHaveCount(detail ? 1 : 5);
+        expect(
+          await bordersBelow(cells),
+          `${detail ? "the detail row of " : ""}${name}`,
+        ).toEqual(Array<string>(detail ? 1 : 5).fill(lines[border]));
+      }
+    });
+});

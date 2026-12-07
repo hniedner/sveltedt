@@ -47,8 +47,8 @@
       filter: { kind: "text" },
     },
     // `code` and `status` only give the intents three ids; their values are not meant to match the labels. Each column
-    // has a filter, so the table needs the three filter handlers (validate.ts, filterFault) and accepts a filter state
-    // for each id; the options of Status are every value a test selects.
+    // has a filter, so the table needs onfilters (validate.ts, filterFault) and accepts a filter state for each id; the
+    // options of Status are every value a test selects.
     {
       id: "code",
       label: "Code",
@@ -82,9 +82,7 @@
   sort={connection.table.sort}
   onsort={connection.table.onsort}
   filters={connection.table.filters}
-  onfilter={connection.table.onfilter}
-  onclearfilter={connection.table.onclearfilter}
-  onclearfilters={connection.table.onclearfilters}
+  onfilters={connection.table.onfilters}
   search={connection.table.search}
   onsearch={connection.table.onsearch}
   oncancel={connection.table.oncancel}
