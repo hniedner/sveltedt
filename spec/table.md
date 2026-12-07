@@ -6527,6 +6527,42 @@ table pending.
 - Layer: component.
 - Traces: PRD-P6.
 
+**ROWS-07** While new rows are added in parts, each row drawn before the change MUST stay the same element in the
+document, and the rows drawn MUST keep the given order.
+- Examples (the test runs every row; a `MutationObserver` on the body records every removed node; "each step" is right
+  after the change and after each frame until the frames stop):
+
+  | Rows drawn before | `rows` then | At each step | Once the frames have run |
+  |---|---|---|---|
+  | 600 rows | those 600 and 400 rows with new ids, one new row after each of the first 400 of the 600 | each of the 600 is the same `tr` (`===`) as before and none is removed; the rows drawn are the given rows in the given order, some new ones left out | the 1000 in the given order |
+
+  Right after the change the 600 and the first 250 new rows are drawn, so the 400 come in more than one part. Breaks
+  that turn it red: the body keyed by its index (the stay half), and every new row drawn at once (the parts half).
+- Reason: a row the reader sees, or one that holds focus, must not vanish or be rebuilt while others are added
+  (PRD-B1). The test runs in the simulated DOM, not in three engines: the elements are kept by the table's keyed
+  rendering, whatever the engine, and ROWS-02 reads the painted frames. Where new rows land between drawn rows, the
+  stripes of the drawn rows and an open detail row's id may change from step to step (decision record 015).
+- Layer: component.
+- Traces: PRD-P6, PRD-B1.
+
+**ROWS-08** While rows are added in parts, the row count, the header box and the detail rows MUST speak for every
+given row, drawn or not.
+- Examples (the test runs every row; the first three read right after a mount with 600 rows, while 250 are drawn):
+
+  | Set-up | Result |
+  |---|---|
+  | none | the live region states "600 rows displayed" (A11Y-05) |
+  | `selection`, `isSelected` true for all 600 | the header box is checked; a press emits `onselectpage(false)` (SEL-02, SEL-07) |
+  | `selection`, `isSelected` true for all but the 600th row, which is not drawn yet | the header box is mixed; a press emits `onselectpage(true)` |
+  | `detail`, 600 rows drawn with `expanded` holding the 1st and the 600th, then `rows` changes as in ROWS-07 | at each step each open row is followed by its detail row, whose id its button's `aria-controls` names, and no detail row stands without its row |
+
+  Breaks that turn it red: the count and the header box read from the rows drawn in place of the given rows, and a
+  button's `aria-controls` taken from its row's place among the given rows.
+- Reason: the rows are the application's data while the table adds their elements; a count, a header box or an open
+  detail that followed the drawing would change while the data did not (PRD-P6, PRD-A4, PRD-B13, PRD-B27).
+- Layer: component.
+- Traces: PRD-P6, PRD-A4, PRD-B13, PRD-B27.
+
 ## Trace
 
 ### Statement -> PRD
@@ -6925,6 +6961,8 @@ table pending.
 | ROWS-04 | PRD-P6, PRD-K4 |
 | ROWS-05 | PRD-P6, PRD-B1 |
 | ROWS-06 | PRD-P6 |
+| ROWS-07 | PRD-P6, PRD-B1 |
+| ROWS-08 | PRD-P6, PRD-A4, PRD-B13, PRD-B27 |
 
 ### PRD must -> statements (the musts the statements so far touch)
 
@@ -6933,7 +6971,7 @@ state in their own statements.
 
 | PRD id | Statements | Coverage |
 |---|---|---|
-| PRD-B1 | RND-01, STATE-05, SORT-14, RND-15, RND-16, CHILD-06, THEME-29, ROWS-01, ROWS-05 | in part: the filter group states in its own statement that given filters still leave the rows unfiltered; an empty or duplicate row or column id is refused by RND-05 (PRD-B16) |
+| PRD-B1 | RND-01, STATE-05, SORT-14, RND-15, RND-16, CHILD-06, THEME-29, ROWS-01, ROWS-05, ROWS-07 | in part: the filter group states in its own statement that given filters still leave the rows unfiltered; an empty or duplicate row or column id is refused by RND-05 (PRD-B16) |
 | PRD-B2 | STATE-05, SORT-01, SORT-03, SORT-12, PAGE-01, PAGE-12, PAGE-13, PAGE-14, PAGE-21, PAGE-22, STATE-18, STATE-19, STATE-29, FILT-37, FILT-35, FILT-09, FILT-25, FILT-70, FILT-26, FILT-44, FILT-18, FILT-17, FILT-61, FILT-62, COL-01, COL-05, COL-06, COL-04, COL-09, COL-08, COL-14, COL-22, COL-35, COL-37, SEL-03, SEL-07, SEL-05, CHILD-03, CHILD-04 | in part: the filter, column and selection groups add their one-callback and props-only statements and the rest of the internal-state list |
 | PRD-B3 | RND-02, RND-08, RND-05, RND-07, RND-11, RND-12, SORT-10, SORT-15, STATE-17, STATE-23, FILT-29, FILT-30 | in full |
 | PRD-B4 | SORT-10, SORT-01, SORT-02, SORT-03, SORT-04, SORT-12, SORT-15, SORT-26, SORT-27 | in full |
@@ -6945,11 +6983,11 @@ state in their own statements.
 | PRD-B12 | COL-21, COL-22, COL-31, COL-32, COL-33, COL-34, COL-35, COL-36, COL-25, COL-37, SEL-12, CHILD-12 | in full |
 | PRD-A6 | COL-33, A11Y-39, THEME-22 | in full |
 | PRD-I3 | COL-22, I18N-02, I18N-03, THEME-30, STK-06 | in part: sticky columns at the inline start are the sticky group's |
-| PRD-B13 | SEL-01, SEL-06, SEL-02, SEL-03, SEL-07, SEL-08, SEL-04, SEL-05, SEL-09, SEL-10, SEL-12, SEL-13 | in full |
+| PRD-B13 | SEL-01, SEL-06, SEL-02, SEL-03, SEL-07, SEL-08, SEL-04, SEL-05, SEL-09, SEL-10, SEL-12, SEL-13, ROWS-08 | in full |
 | PRD-B14 | STK-01, STK-04, STK-09, STK-10, STK-03, STK-05, STK-06, STK-07, STK-08, STK-11, STK-13 | in part: the later sticky branch states the rest (section 14's set-up) |
 | PRD-D3 | STK-10 | in part: the warning for design D's layout duty; the accessibility statement itself comes with the documentation group |
 | PRD-A11 | STK-04, A11Y-40, A11Y-41, A11Y-42, A11Y-49, THEME-42 | in full, by the clipping check of PRD section 4.3, which tests overlap between controls only |
-| PRD-B27 | CHILD-01, CHILD-02, CHILD-03, CHILD-04, CHILD-05, CHILD-17, CHILD-14, CHILD-15, CHILD-11, CHILD-06, CHILD-07, CHILD-13, CHILD-08, CHILD-12, CHILD-16, CHILD-18, CHILD-19, CHILD-09, CHILD-10 | in full |
+| PRD-B27 | CHILD-01, CHILD-02, CHILD-03, CHILD-04, CHILD-05, CHILD-17, CHILD-14, CHILD-15, CHILD-11, CHILD-06, CHILD-07, CHILD-13, CHILD-08, CHILD-12, CHILD-16, CHILD-18, CHILD-19, CHILD-09, CHILD-10, ROWS-08 | in full |
 | PRD-B25 | FILT-40, FILT-41, FILT-42, FILT-48, FILT-43, FILT-44, FILT-49, FILT-57, FILT-58, FILT-45, FILT-46, FILT-32, FILT-55, FILT-54 | in full |
 | PRD-B29 | FILT-52, FILT-18, FILT-64, FILT-12, FILT-47 | in full |
 | PRD-B8 | RND-12, FILT-08, FILT-22, FILT-09, FILT-24, FILT-10, FILT-25, FILT-70, FILT-30, FILT-26, FILT-54, FILT-31, FILT-46, FILT-23, FILT-50, FILT-51, COL-38 | in full |
@@ -6967,7 +7005,7 @@ state in their own statements.
 | PRD-A1 | A11Y-06, A11Y-07, A11Y-16, A11Y-18, THEME-03, THEME-06, SORT-09, SORT-13, SORT-29, SORT-18, SORT-19, SORT-20, SORT-21, SORT-22, PAGE-09, PAGE-11, PAGE-04, PAGE-24, PAGE-28, PAGE-29, PAGE-30, PAGE-34, PAGE-35, A11Y-25, THEME-15, FILT-13, FILT-15, FILT-02, FILT-34, FILT-69, FILT-11, FILT-12, FILT-07, FILT-20, FILT-21, FILT-63, FILT-08, FILT-48, COL-26, COL-27, COL-40, COL-08, COL-10, COL-13, COL-21, COL-32, SEL-01, SEL-06, CHILD-01, A11Y-43, A11Y-44, A11Y-39, A11Y-40, A11Y-41, A11Y-42, A11Y-45, A11Y-49, I18N-02, THEME-43, THEME-44, STK-08, FILT-56, FILT-64 | in part: "with none" (no tokens) is THEME-03, THEME-06, SORT-21, SORT-22, PAGE-34 and PAGE-35; "with the example tokens" is THEME-17 and THEME-33, the browser check a later theming branch's; target size is A11Y-39; the remaining criteria of PRD section 4.3 arrive with the controls they concern |
 | PRD-A2 | A11Y-01, A11Y-13, A11Y-09, A11Y-12, A11Y-08, A11Y-02, SEL-01, CHILD-01, A11Y-04, A11Y-03, SORT-06, SORT-08, A11Y-35, STK-09, SORT-28, FILT-56 | in full |
 | PRD-A3 | A11Y-12, A11Y-08, A11Y-10, FOOT-03, RND-14, SORT-11, PAGE-10, PAGE-05, PAGE-21, PAGE-06, PAGE-23, A11Y-17, A11Y-19, PAGE-33, STATE-25, A11Y-23, A11Y-24, A11Y-27, A11Y-28, A11Y-29, A11Y-30, A11Y-31, FILT-24, FILT-31, EXP-04, FILT-45, FILT-50, COL-29, COL-11, PAGE-40, CHILD-07, CHILD-13, CHILD-16, A11Y-37, A11Y-38, A11Y-48, I18N-03 | in part: focus and no-scroll after the intents of later groups, and the place of the sort buttons and "Reset table" in the Tab order, arrive as the later groups' own statements |
-| PRD-A4 | A11Y-05, A11Y-14, A11Y-15, A11Y-22, A11Y-20, A11Y-26, COL-12, COL-18, PAGE-39, CHILD-15, FILT-64 | in full |
+| PRD-A4 | A11Y-05, A11Y-14, A11Y-15, A11Y-22, A11Y-20, A11Y-26, COL-12, COL-18, PAGE-39, CHILD-15, FILT-64, ROWS-08 | in full |
 | PRD-A8 | A11Y-11, THEME-45, COL-39, SORT-29 | in part: the Windows contrast-theme run holds A11Y-11's rows that the site's pages serve today (focus on the sort, pager, filter, local-data, slow-load and wide-table pages, the one-column and the rank-2 sort marks, the progress indicator, "Still loading", "Cancel" and "Try again"); the row boxes, the separators, the skip link and the full page come with their controls (#494); WebKit's limit is stated in PRD-D3 |
 | PRD-A10 | A11Y-16, SORT-18, PAGE-28, A11Y-46 | in part: the skip-link and dialog groups state their own controls in their own statements |
 | PRD-I1 | RND-06, SORT-17, PAGE-19, I18N-01, STATE-26, FILT-33, FILT-55, FILT-47, COL-23, COL-30, COL-36, PAGE-37, PAGE-38, SEL-11, CHILD-10, A11Y-47 | in part: later groups state their own words in their own statements |
@@ -6979,7 +7017,7 @@ state in their own statements.
 | PRD-S4 | RND-09, RND-17, SORT-16, PAGE-16, PAGE-41, FILT-39 | in full for the props so far |
 | PRD-P2 | PAGE-03 | in part: the large-pages group adds the time budgets |
 | PRD-P1 | ROWS-01 | in full |
-| PRD-P6 | ROWS-02, ROWS-03, ROWS-04, ROWS-05, ROWS-06 | in part: rows that stay while new ones come in parts keep their elements (the next build of this group) |
+| PRD-P6 | ROWS-02, ROWS-03, ROWS-04, ROWS-05, ROWS-06, ROWS-07, ROWS-08 | in full |
 | PRD-K4 | ID-03, ROWS-04 | in part: the release and site specs prove it on the packed package and in three engines |
 | PRD-T4 | THEME-33, THEME-17, THEME-34, THEME-47 | in full |
 | PRD-D9 | THEME-11, THEME-47 | in part: the overrides (THEME-11) and the place and form of the token table and the token-pair table; the consumer project's hook tests are CON-41, CON-45 and CON-46 of `spec/package.md`; the rest of the guide comes with the docs |

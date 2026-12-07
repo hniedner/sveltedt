@@ -1,7 +1,8 @@
-import { render } from "@testing-library/svelte";
+import { fireEvent, render } from "@testing-library/svelte";
 import { DEV } from "esm-env";
 import { flushSync, hydrate, unmount } from "svelte";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import DetailTable from "../../test/DetailTable.svelte";
 import RowsPage from "../../test/RowsPage.svelte";
 import { fixture } from "../../test/rows-flag.svelte.ts";
 import { useConsoleErrors } from "../../test/console-spy.ts";
@@ -23,6 +24,8 @@ function make(prefix: string, count: number, from = 1): Item[] {
     id: `${prefix}${from + index}`,
   }));
 }
+const cellText = (row: Element): string =>
+  [...row.querySelectorAll("td")].at(-1)?.textContent.trim() ?? "";
 const ids = (rows: Item[]): string => runs(rows.map((row) => row.id));
 
 const base: DataTableProps<Item> = {
@@ -49,12 +52,13 @@ function runs(list: string[]): string {
   return `${list.length} rows: ${out.join(", ") || "none"}`;
 }
 
-// The text of the first cell of each body row drawn in the element, top to bottom: the row ids (a tag read, as the
-// spec's Queries allow; a role query over 600 rows is too slow in the simulated DOM)
+// The text of the last cell of each body row drawn in the element, top to bottom: the row ids, as the id column follows
+// the control columns of selection and detail (a tag read, as the spec's Queries allow; a role query over 600 rows is
+// too slow in the simulated DOM)
 function drawn(root: ParentNode): string {
   return runs(
     [...root.querySelectorAll("tbody tr")]
-      .map((row) => row.querySelector("td")?.textContent.trim() ?? "")
+      .map((row) => cellText(row))
       // The one row of an empty table holds its message, which is no row of the given rows
       .filter((text) => text !== "No data."),
   );
@@ -243,6 +247,196 @@ describe("ROWS-06", () => {
     } finally {
       frame.mockRestore();
     }
+  });
+});
+
+// ROWS-07 and ROWS-08's change: the 600 rows a1..a600 and 400 rows with new ids, one new row after each of the first 400
+// of the 600
+const interleaved = (): Item[] => [
+  ...make("a", 400).flatMap((row, index) => [row, ...make("b", 1, index + 1)]),
+  ...make("a", 200, 401),
+];
+// The rows of `list` that are drawn right after the change: the 600 and the first 250 new ones, in the given order
+const firstPart = (list: Item[]): Item[] =>
+  list.filter(
+    (row) => row.id.startsWith("a") || Number(row.id.slice(1)) <= 250,
+  );
+// The body's row elements by the id in their last cell
+const elementsOf = (root: ParentNode): Map<string, Element> =>
+  new Map(
+    [...root.querySelectorAll("tbody tr")].map((row) => [cellText(row), row]),
+  );
+
+// @spec("ROWS-07")
+describe("ROWS-07", () => {
+  it("keeps each of 600 drawn rows as the same element, removes none and keeps the given order at each step while 400 new rows come in parts", async () => {
+    const { container, rerender } = render(DataTable<Item>, {
+      ...base,
+      rows: make("a", 600),
+    });
+    await frames();
+    expect(drawn(container)).toBe(ids(make("a", 600)));
+    const before = elementsOf(container);
+    expect(before.size).toBe(600);
+    const removed: Node[] = [];
+    const observer = new MutationObserver((records) => {
+      for (const record of records) removed.push(...record.removedNodes);
+    });
+    observer.observe(container.querySelector("tbody") as Element, {
+      childList: true,
+      subtree: true,
+    });
+    const then = interleaved();
+    const steps: string[] = [];
+    // Each step: the 600 are the elements they were, none was removed, and the drawn rows are given rows in order
+    const check = (expected: Item[]): void => {
+      removed.push(
+        ...observer.takeRecords().flatMap((r) => [...r.removedNodes]),
+      );
+      expect(removed).toEqual([]);
+      const now = elementsOf(container);
+      const replaced = [...before].filter(([id, row]) => now.get(id) !== row);
+      expect(replaced.map(([id]) => id)).toEqual([]);
+      expect(drawn(container)).toBe(ids(expected));
+      steps.push(ids(expected));
+    };
+    try {
+      await rerender({ rows: then });
+      check(firstPart(then));
+      for (
+        let frame = 0;
+        frame < 10 && elementsOf(container).size < 1000;
+        frame++
+      ) {
+        await vi.advanceTimersByTimeAsync(17);
+        check(then.filter((row) => elementsOf(container).has(row.id)));
+      }
+      await frames();
+      check(then);
+    } finally {
+      observer.disconnect();
+    }
+    // More than one part: the first step drew 850 of the 1000
+    expect(steps[0]).toBe(ids(firstPart(then)));
+    expect(firstPart(then)).toHaveLength(850);
+  });
+});
+
+// ROWS-08's selection: the table over 600 rows right after a mount, 250 drawn, where `selected` ids are selected
+function mountedSelecting(isSelected: (id: string) => boolean) {
+  const onselectpage = vi.fn<(selected: boolean) => void>();
+  const view = render(DataTable<Item>, {
+    ...base,
+    rows: make("a", 600),
+    selection: {
+      isSelected: ({ row }: { row: Item }) => isSelected(row.id),
+      name: ({ row }: { row: Item }) => "Select row " + row.id,
+    },
+    onselectrow: vi.fn(),
+    onselectpage,
+  });
+  expect(drawn(view.container)).toBe(ids(make("a", 250)));
+  const box = view.container.querySelector(
+    "thead input[type=checkbox]",
+  ) as HTMLInputElement;
+  expect(box.getAttribute("aria-label")).toBe("Select all rows on this page");
+  return { ...view, box, onselectpage };
+}
+
+// The detail rows (the only rows with an id) and the ids of the data rows drawn
+const dataRows = (root: ParentNode): string[] =>
+  [...root.querySelectorAll("tbody tr:not([id])")].map(cellText);
+const detailRows = (root: ParentNode): Element[] => [
+  ...root.querySelectorAll("tbody tr[id]"),
+];
+
+// @spec("ROWS-08")
+describe("ROWS-08", () => {
+  it("states 600 rows displayed while 250 are drawn", () => {
+    const { container } = render(DataTable<Item>, {
+      ...base,
+      rows: make("a", 600),
+    });
+    expect(drawn(container)).toBe(ids(make("a", 250)));
+    expect(
+      container
+        .querySelector('[aria-live="polite"]:not([role])')
+        ?.textContent.trim(),
+    ).toBe("600 rows displayed");
+  });
+
+  it("checks the header box when all 600 rows are selected, and a press asks to clear them", async () => {
+    const { box, onselectpage } = mountedSelecting(() => true);
+    expect(box.checked).toBe(true);
+    expect(box.indeterminate).toBe(false);
+    await fireEvent.click(box);
+    expect(onselectpage.mock.calls).toEqual([[false]]);
+  });
+
+  it("shows the header box mixed when the 600th row, not drawn yet, is the one not selected, and a press asks to select all", async () => {
+    const { box, onselectpage } = mountedSelecting((id) => id !== "a600");
+    expect(box.checked).toBe(false);
+    expect(box.indeterminate).toBe(true);
+    await fireEvent.click(box);
+    expect(onselectpage.mock.calls).toEqual([[true]]);
+  });
+
+  it("follows each open row with its detail row, named by its button's aria-controls, at each step while 400 new rows come in parts", async () => {
+    interface Named extends Item {
+      name: string;
+    }
+    const named = (list: Item[]): Named[] =>
+      list.map((row) => ({ ...row, name: row.id }));
+    const { container, rerender } = render(DetailTable<Named>, {
+      caption: base.caption,
+      regionLabel: base.regionLabel,
+      columns: [
+        { id: "id", label: "Id", value: ({ row }: { row: Named }) => row.id },
+      ],
+      getRowId: ({ row }: { row: Named }) => row.id,
+      rows: named(make("a", 600)),
+      detailName: ({ row }: { row: Named }) => "Details for " + row.name,
+      expanded: ["a1", "a600"],
+      onexpand: vi.fn(),
+    });
+    await frames();
+    expect(detailRows(container)).toHaveLength(2);
+    // Each open row (a1, a600) has its detail row next, the one its button's aria-controls names, and every detail row
+    // follows an open row
+    const check = (): void => {
+      const rows = [...container.querySelectorAll("tbody tr")];
+      let followed = 0;
+      for (const [at, row] of rows.entries()) {
+        const controls = row
+          .querySelector("button")
+          ?.getAttribute("aria-controls");
+        if (controls === undefined || controls === null) continue;
+        // Named by the open row's id, so a failure shows which row's button is wrong
+        expect([cellText(row), rows[at + 1]?.id]).toEqual([
+          cellText(row),
+          controls,
+        ]);
+        followed++;
+      }
+      expect(followed).toBe(detailRows(container).length);
+      expect(detailRows(container).length).toBe(
+        ["a1", "a600"].filter((id) => dataRows(container).includes(id)).length,
+      );
+    };
+    await rerender({ rows: named(interleaved()) });
+    check();
+    for (
+      let frame = 0;
+      frame < 10 && dataRows(container).length < 1000;
+      frame++
+    ) {
+      await vi.advanceTimersByTimeAsync(17);
+      check();
+    }
+    await frames();
+    check();
+    expect(dataRows(container)).toHaveLength(1000);
+    expect(detailRows(container)).toHaveLength(2);
   });
 });
 
