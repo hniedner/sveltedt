@@ -1,0 +1,231 @@
+// The real-browser statements of row selection and child rows (spec/table.md sections 13 and 15) against
+// site/select.html: rows r1 "Beta" and r2 "alpha", the columns Name, Code and Date, a box column and a details column.
+// The page applies every callback as an application does, unless `?still` is given, where the selection callbacks
+// change nothing; `?nodetail` drops the details column. A test sets `rows`, `selected`, `expanded` and `columnState`.
+import { expect, test, type Locator, type Page } from "@playwright/test";
+import {
+  beginDrag,
+  centreOf,
+  chooser,
+  columnsButton,
+  gripOf,
+  headerOf,
+  set,
+} from "./columns-page.ts";
+import { settled } from "./reads.ts";
+
+type SelectWindow = Window & {
+  __calls: {
+    onselectrow: unknown[];
+    onselectpage: unknown[];
+    onexpand: unknown[];
+    oncolumnstate: unknown[];
+  };
+};
+// Every call the page recorded, read after two frames, so a second call the same press caused would be there too
+const calls = async (page: Page) => {
+  await settled(page);
+  return page.evaluate(() => (window as unknown as SelectWindow).__calls);
+};
+
+const pageBox = (page: Page) =>
+  page.getByRole("checkbox", {
+    name: "Select all rows on this page",
+    exact: true,
+  });
+const rowBox = (page: Page, name: string) =>
+  page.getByRole("checkbox", { name: `Select row ${name}`, exact: true });
+// What a box shows: `checked`, and `mixed` for `indeterminate` (section 13: mixed is indeterminate and not checked)
+const shown = (box: Locator) =>
+  box.evaluate((el: HTMLInputElement) => ({
+    checked: el.checked,
+    mixed: el.indeterminate,
+  }));
+const NOT = { checked: false, mixed: false };
+const CHECKED = { checked: true, mixed: false };
+const MIXED = { checked: false, mixed: true };
+
+// @spec("SEL-05")
+test.describe("SEL-05, a box shows only what isSelected says, also after a press", () => {
+  test("callbacks change nothing; press Select row Beta: not checked", async ({
+    page,
+  }) => {
+    await page.goto("/select.html?still");
+    await rowBox(page, "Beta").click();
+    expect((await calls(page)).onselectrow).toEqual([
+      { rowId: "r1", selected: true },
+    ]);
+    expect(await shown(rowBox(page, "Beta"))).toEqual(NOT);
+  });
+
+  test("callbacks change nothing; press the header box: not checked, not mixed", async ({
+    page,
+  }) => {
+    await page.goto("/select.html?still");
+    await pageBox(page).click();
+    expect((await calls(page)).onselectpage).toEqual([true]);
+    expect(await shown(pageBox(page))).toEqual(NOT);
+  });
+
+  test("onselectrow selects r1; press Select row Beta: checked", async ({
+    page,
+  }) => {
+    await page.goto("/select.html");
+    await rowBox(page, "Beta").click();
+    expect((await calls(page)).onselectrow).toHaveLength(1);
+    expect(await shown(rowBox(page, "Beta"))).toEqual(CHECKED);
+  });
+
+  test("onselectpage selects r1 and r2; press the header box: checked, and both row boxes checked", async ({
+    page,
+  }) => {
+    await page.goto("/select.html");
+    await pageBox(page).click();
+    expect((await calls(page)).onselectpage).toEqual([true]);
+    expect(await shown(pageBox(page))).toEqual(CHECKED);
+    expect(await shown(rowBox(page, "Beta"))).toEqual(CHECKED);
+    expect(await shown(rowBox(page, "alpha"))).toEqual(CHECKED);
+  });
+
+  test("r1 selected, callbacks change nothing; press the header box: mixed", async ({
+    page,
+  }) => {
+    await page.goto("/select.html?still");
+    await set(page, { selected: ["r1"] });
+    await expect
+      .poll(() => shown(pageBox(page)), "could not check: the box is not mixed")
+      .toEqual(MIXED);
+    await pageBox(page).click();
+    expect((await calls(page)).onselectpage).toEqual([true]);
+    expect(await shown(pageBox(page))).toEqual(MIXED);
+  });
+
+  test("no rows on the page; press the header box: not checked, not mixed, still focusable", async ({
+    page,
+  }) => {
+    await page.goto("/select.html?still");
+    await set(page, { rows: [] });
+    await expect(
+      rowBox(page, "Beta"),
+      "could not check: the rows are still there",
+    ).toHaveCount(0);
+    // aria-disabled: Playwright takes the box for not enabled, so the press is forced
+    await pageBox(page).click({ force: true });
+    expect((await calls(page)).onselectpage).toEqual([]);
+    expect(await shown(pageBox(page))).toEqual(NOT);
+    // Focus by script, not by the click: WebKit does not focus a clicked control
+    await pageBox(page).focus();
+    await expect(pageBox(page)).toBeFocused();
+  });
+});
+
+// @spec("SEL-04")
+test("SEL-04, Shift and Space with focus on Select row alpha emits one range event", async ({
+  page,
+}) => {
+  await page.goto("/select.html?still");
+  await rowBox(page, "alpha").focus();
+  await page.keyboard.press("Shift+Space");
+  const { onselectrow, onselectpage } = await calls(page);
+  expect({ onselectrow, onselectpage }).toEqual({
+    onselectrow: [{ rowId: "r2", selected: true, range: true }],
+    onselectpage: [],
+  });
+});
+
+// The header cells after the box column's, by label, and each body row's cells after its box, in the order shown
+async function expectBoxFirst(page: Page, labels: string[]) {
+  const headers = page.getByRole("columnheader");
+  await expect(headers.first().getByRole("checkbox")).toHaveAccessibleName(
+    "Select all rows on this page",
+  );
+  await expect(headers).toHaveText([
+    "",
+    ...labels.map((l) => new RegExp(`^${l}`)),
+  ]);
+  for (const name of ["Beta", "alpha"])
+    await expect(
+      page
+        .getByRole("row")
+        .filter({ has: rowBox(page, name) })
+        .getByRole("cell")
+        .first()
+        .getByRole("checkbox"),
+    ).toHaveCount(1);
+}
+
+// @spec("SEL-09")
+test.describe("SEL-09, the box column stays first", () => {
+  test('press "Columns": the chooser holds no checkbox for the box column', async ({
+    page,
+  }) => {
+    await page.goto("/select.html?nodetail");
+    await columnsButton(page).click();
+    const boxes = chooser(page).getByRole("checkbox");
+    await expect(boxes).toHaveCount(3);
+    for (const [index, label] of ["Name", "Code", "Date"].entries())
+      await expect(boxes.nth(index)).toHaveAccessibleName(label);
+  });
+
+  test("drag Date's grip to the box column's header cell: no oncolumnstate call", async ({
+    page,
+  }) => {
+    await page.goto("/select.html?nodetail");
+    const drag = await beginDrag(page, gripOf(page, "Date"));
+    await drag.moveTo(await centreOf(page.getByRole("columnheader").first()));
+    await drag.release();
+    expect((await calls(page)).oncolumnstate).toEqual([]);
+    await expectBoxFirst(page, ["Name", "Code", "Date"]);
+  });
+
+  test("columnState.order ['date', 'name', 'code']: the box column first, then Date, Name, Code", async ({
+    page,
+  }) => {
+    await page.goto("/select.html?nodetail");
+    await set(page, {
+      columnState: { hidden: [], order: ["date", "name", "code"] },
+    });
+    await expectBoxFirst(page, ["Date", "Name", "Code"]);
+  });
+
+  test('press "Move earlier Date" twice, the state following each: the box column still first', async ({
+    page,
+  }) => {
+    await page.goto("/select.html?nodetail");
+    await columnsButton(page).click();
+    const earlier = chooser(page).getByRole("button", {
+      name: "Move earlier Date",
+      exact: true,
+    });
+    await earlier.click();
+    await expect(headerOf(page, "Date")).toHaveCount(1);
+    await expect
+      .poll(async () => (await calls(page)).oncolumnstate.length)
+      .toBe(1);
+    await earlier.click();
+    const { oncolumnstate } = await calls(page);
+    expect(oncolumnstate.at(-1)).toEqual({
+      hidden: [],
+      order: ["date", "name", "code"],
+    });
+    await expectBoxFirst(page, ["Date", "Name", "Code"]);
+  });
+});
+
+// @spec("CHILD-07")
+test("CHILD-07, focus stays on a pressed details button", async ({ page }) => {
+  await page.goto("/select.html");
+  const button = page.getByRole("button", {
+    name: "Details for Beta",
+    exact: true,
+  });
+  await button.focus();
+  await page.keyboard.press("Enter");
+  await expect(button).toHaveAttribute("aria-expanded", "true");
+  expect((await calls(page)).onexpand).toEqual([["r1"]]);
+  await expect(button).toBeFocused();
+  await page.keyboard.press("Enter");
+  await expect(button).toHaveAttribute("aria-expanded", "false");
+  expect((await calls(page)).onexpand).toEqual([["r1"], []]);
+  await expect(button).toBeFocused();
+});
