@@ -517,6 +517,41 @@ The data table. Its props are {@link DataTableProps}.
       if (goneRetry) keepFocus(retryButton);
     });
   });
+  // The rows the DOM shows, set after each update; a detail row's id counts its row's place in them (detailId)
+  let drawn: readonly Row[] = [];
+  $effect(() => {
+    drawn = pageRows;
+  });
+  // The detail row that holds focus, as its row and its row's details button; null while focus is elsewhere. Among the
+  // body rows only a detail row has an id, and its row comes directly before it. Found by :focus-within, which also
+  // works inside a shadow root, where document.activeElement is the host
+  function focusedDetail(): { row: Row; button: HTMLElement } | null {
+    const holder = table?.querySelector(":scope > tbody > tr[id]:focus-within");
+    if (!holder) return null;
+    const row =
+      drawn[drawn.findIndex((_, index) => detailId(index) === holder.id)];
+    const before = holder.previousElementSibling as Element;
+    const button = before.querySelector(":scope > td.sdt-control > button");
+    return { row, button: button as HTMLElement };
+  }
+  // When `expanded` closes a detail row that holds focus and its row stays, focus moves to that row's button, not to
+  // the page body (CHILD-13). As for "Cancel" above, a pre-effect runs before the DOM update removes the detail row
+  // (not under Svelte's experimental.async, where blocks update first: a stated limit, #616)
+  $effect.pre(() => {
+    if (fault !== null) return;
+    const kept = open;
+    const shown = pageRows;
+    untrack(() => {
+      const focused = focusedDetail();
+      if (!focused) return;
+      const key = rowKey(getRowId({ row: focused.row }));
+      if (
+        !kept.has(key) &&
+        shown.some((row) => rowKey(getRowId({ row })) === key)
+      )
+        focused.button.focus();
+    });
+  });
 </script>
 
 <div class="sdt">
