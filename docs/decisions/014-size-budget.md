@@ -24,9 +24,10 @@ with the library-first evaluation of method section 8. Figures were measured on 
   components out and keeps 1,918 bytes; a plain import used once measures the same as the re-export (30,222 against
   30,238 bytes on main). A probe that also mounts both components measures 31,885 bytes on main and **32,979 bytes on
   the tip of the branch `feat/selection` at bba88b92 (merge of #602), before selection merged into main, over the
-  budget of the time (32,000 B)**. The import reading is taken (reviewer, 2026-12-07): PRD-P3 says "a probe entry importing the table and the
-  pager", and `mount` is the Svelte runtime every application pays once, whatever table it shows. Both readings and the
-  headroom went to the owner the same day; if he takes the mount reading, it is a breach and the stop rule applies.
+  budget of the time (32,000 B)**. The import reading is taken (reviewer, 2026-12-07): PRD-P3 says "a probe entry
+  importing the table and the pager", and `mount` is the Svelte runtime every application pays once, whatever table it
+  shows. Both readings and the headroom went to the owner the same day; the mount reading's 32,979 bytes are within
+  the budget of 34,000 bytes set later that day.
 - **What is pinned:** Vite and Rolldown, exactly. Vite 8 bundles with Rolldown, and its minifier (Oxc's) runs inside
   Rolldown; esbuild is only an optional peer and is not installed. Vite asks for `~1.3.4`, so Rolldown can move
   without Vite. Svelte and the Svelte plugin also move the figure; PRD-P3 does not pin them, and the report records

@@ -1301,16 +1301,16 @@ report (the file exactly as it ships in the packed tarball: raw bytes, gzip leve
 8,000 bytes gzip; a breach stops work and goes to the owner, and a planted growth must turn the check red.
 
 - **Reason:** A prototype without chooser, order, resize and skip link measured 26.1 KB the same way (MEASURED); 32 KB
-  was INFERRED to fit. Raised to 34 KB by the owner on 2026-12-07: the 0.5.0 candidate measured 31,573 B (427 B left,
-  Svelte's runtime about 16.9 KB of it), while progressive population (PRD-P6, +268 B in a probe) and the musts still
-  without code (sticky header and columns, column footers) need an estimated 870 to 1,500 B more (INFERRED). A breach
-  stops work and goes to the owner, never a silent raise. The stylesheet's budget: DataTables
-  2.3.2 core plus Select, FixedHeader, FixedColumns, ColReorder and Buttons, each minified file gzipped at level 9 and
-  summed: 7,685 B; the same CSS as one file: 6,491 B (MEASURED 2026-11-18); size-limit's `@size-limit/file` checks a CSS
-  file with gzip (FETCHED 2026-11-18). The method follows the practice of libraries that enforce a size budget: a hard
-  limit on a tree-shaken probe (size-limit in TanStack Table and Query and in nanostores), Solid's own script with an
-  exactly pinned bundler, Lit's own script; Vue reports minified, gzip and brotli sizes (FETCHED 2026-11-18; the sources
-  go into a decision record when the size check is built).
+  was INFERRED to fit. Raised to 34 KB by the owner on 2026-12-07: the 0.5.0 candidate measured 31,573 B (427 B left;
+  Svelte's runtime about 16.9 KB of it, the probe less its `svelte`-external build), while progressive population
+  (PRD-P6, +268 B in a probe) and the musts still without code (sticky header and columns, column footers) need an
+  estimated 870 to 1,500 B more (INFERRED). A breach stops work and goes to the owner, never a silent raise. The
+  stylesheet's budget: DataTables 2.3.2 core plus Select, FixedHeader, FixedColumns, ColReorder and Buttons, each
+  minified file gzipped at level 9 and summed: 7,685 B; the same CSS as one file: 6,491 B (MEASURED 2026-11-18);
+  size-limit's `@size-limit/file` checks a CSS file with gzip (FETCHED 2026-11-18). The method follows the practice of
+  libraries that enforce a size budget: a hard limit on a tree-shaken probe (size-limit in TanStack Table and Query and
+  in nanostores), Solid's own script with an exactly pinned bundler, Lit's own script; Vue reports minified, gzip and
+  brotli sizes (FETCHED 2026-11-18; the sources go into a decision record when the size check is built).
 - **Priority:** must
 
 #### PRD-P4
