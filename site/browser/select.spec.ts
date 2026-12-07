@@ -11,6 +11,7 @@ import {
   gripOf,
   set,
 } from "./columns-page.ts";
+import { computed } from "./colours.ts";
 import { settled, tabKey } from "./reads.ts";
 
 type SelectWindow = Window & {
@@ -469,4 +470,100 @@ test("CHILD-16, Tab reaches a row's box, details button and cell controls, then 
     "Details for alpha",
     "Go alpha",
   ]);
+});
+
+const detailsButton = (page: Page, name: string) =>
+  page.getByRole("button", { name: `Details for ${name}`, exact: true });
+// The turn of a details button's icon, its `svg`, from the computed `transform`: "quarter" for a quarter turn
+// clockwise (a and d within 1e-6 of 0, b of 1, c of -1), "none", or the value as computed
+const turnOf = async (button: Locator) => {
+  const icon = button.locator("svg");
+  await expect(icon).toHaveCount(1);
+  return icon.evaluate((svg) => {
+    const value = getComputedStyle(svg).transform;
+    if (value === "none") return value;
+    const { a, b, c, d } = new DOMMatrixReadOnly(value);
+    const near = (x: number, y: number) => Math.abs(x - y) <= 1e-6;
+    return near(a, 0) && near(b, 1) && near(c, -1) && near(d, 0)
+      ? "quarter"
+      : value;
+  });
+};
+
+// @spec("CHILD-18")
+test("CHILD-18, a details button's icon is a quarter turn clockwise exactly while it is expanded, at once", async ({
+  page,
+}) => {
+  await page.goto("/select.html");
+  const beta = detailsButton(page, "Beta");
+  const alpha = detailsButton(page, "alpha");
+  const turns = async () => [await turnOf(beta), await turnOf(alpha)];
+  await expect(beta).toHaveAttribute("aria-expanded", "false");
+  expect(await turns()).toEqual(["none", "none"]);
+  // Each read is the first after the new aria-expanded: an animated turn would not be there yet
+  await beta.click();
+  await expect(beta).toHaveAttribute("aria-expanded", "true");
+  expect(await turns()).toEqual(["quarter", "none"]);
+  await beta.click();
+  await expect(beta).toHaveAttribute("aria-expanded", "false");
+  expect(await turns()).toEqual(["none", "none"]);
+});
+
+// The block-end border of each of the cells: width, style and colour as computed
+const bordersBelow = (cells: Locator) =>
+  cells.evaluateAll((elements) =>
+    elements.map((element) => {
+      const style = getComputedStyle(element);
+      return `${style.borderBottomWidth} ${style.borderBottomStyle} ${style.borderBottomColor}`;
+    }),
+  );
+
+// @spec("CHILD-19")
+test.describe("CHILD-19, an open detail row is divided as a body row is", () => {
+  const dataRow = (page: Page, name: string) =>
+    page.getByRole("row").filter({ has: detailsButton(page, name) });
+  const detailRow = (page: Page, name: string) =>
+    page.getByRole("row").filter({ hasText: `More about ${name}` });
+  const cases: {
+    expanded: string[];
+    rows: [row: string, detail: boolean, border: "divider" | "rule"][];
+  }[] = [
+    {
+      expanded: ["r1"],
+      rows: [
+        ["Beta", false, "divider"],
+        ["Beta", true, "divider"],
+        ["alpha", false, "rule"],
+      ],
+    },
+    {
+      expanded: ["r2"],
+      rows: [
+        ["alpha", false, "divider"],
+        ["alpha", true, "rule"],
+      ],
+    },
+  ];
+  for (const { expanded, rows } of cases)
+    test(`expanded ${JSON.stringify(expanded)}`, async ({ page }) => {
+      await page.goto("/select.html");
+      await set(page, { expanded });
+      const lines = {
+        divider: `1px solid ${await computed(page, "color-mix(in srgb, CanvasText 15%, Canvas)")}`,
+        rule: `1px solid ${await computed(page, "color-mix(in srgb, CanvasText 30%, Canvas)")}`,
+      };
+      // The two lines differ, so each row can fail
+      expect(lines.divider).not.toBe(lines.rule);
+      for (const [name, detail, border] of rows) {
+        const row = detail ? detailRow(page, name) : dataRow(page, name);
+        await expect(row).toHaveCount(1);
+        const cells = row.getByRole("cell");
+        // A data row's box, details and three data cells; a detail row's one cell
+        await expect(cells).toHaveCount(detail ? 1 : 5);
+        expect(
+          await bordersBelow(cells),
+          `${detail ? "the detail row of " : ""}${name}`,
+        ).toEqual(Array<string>(detail ? 1 : 5).fill(lines[border]));
+      }
+    });
 });

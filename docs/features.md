@@ -159,10 +159,11 @@ is in [What SvelteDT does not do yet](not-yet.md). SvelteDT holds:
   of row ids, or a `detailName` that gives no text for a row gets the alert, which keeps "Reset table". Proved by
   component tests, and in Chromium, Firefox and WebKit on the test site's selection page: focus staying on a pressed
   button, the details column 40 px wide, counted in the table's width, while columns are resizable, the details column
-  staying directly after the box column when columns move, and the Tab order through a row and its open detail row.
-  Limits: the button shows its open or closed state to assistive technology only, not to the eye
-  ([#580](https://github.com/hniedner/sveltedt/issues/580)); focus does not yet move to the button when a detail row
-  that holds it closes ([#582](https://github.com/hniedner/sveltedt/issues/582));
+  staying directly after the box column when columns move, the Tab order through a row and its open detail row, the
+  button's icon pointing right, and down while its row is open, and an open detail row divided as any body row: the
+  row divider below its row and below it, or the rule below the last row where it is last. Limits: the icon is not
+  mirrored under `dir="rtl"`, as DataTables' is not; focus does not yet move to the button when a detail row that
+  holds it closes ([#582](https://github.com/hniedner/sveltedt/issues/582));
 - the `panels` snippet, for the application's own panels (an advanced search, batch actions) that a button in its
   `actions` snippet opens: rendered after the toolbar's controls and before the status line, in every state, the
   invalid-input alert's included, with its elements kept when the state changes (proved by component tests). A block
