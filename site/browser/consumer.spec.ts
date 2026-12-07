@@ -1,5 +1,5 @@
 // The consumer project's statements in a real browser (spec/package.md CON-06 to CON-08, CON-10, CON-12, CON-13,
-// CON-15, CON-17, CON-18, CON-19, CON-28 to CON-30, CON-39 to CON-41, CON-45, CON-46, CON-48 and CON-49), in each
+// CON-15, CON-17, CON-18, CON-19, CON-28 to CON-30, CON-39 to CON-41, CON-45, CON-46, CON-48 and CON-49, and the last row of ROWS-04 in spec/table.md), in each
 // engine of playwright.config.ts, from one copy that the packed package is installed into (scripts/consumer-serve.ts):
 // the Tailwind 4 app's production server on 4174 and its development server on 4175, which runs the copy without the
 // import of the package's stylesheet (CON-10's second row); the plain app's production server on 4176 and its
@@ -786,4 +786,63 @@ test("CON-46: in the plain app, a hook class styled in a page's <style> block re
 }) => {
   await page.goto(`${PLAIN}/hook`);
   expect(await hookPadding(page)).toEqual([STYLESHEET, HOOK, STYLESHEET, HOOK]);
+});
+
+// @spec("ROWS-04")
+test("ROWS-04: the production /theme?rows=1000 holds its 1000 rows in the server's HTML, and hydration adds and removes no body row", async ({
+  page,
+}) => {
+  const url = `${PROD}/theme?rows=1000`;
+  const html = await (await page.request.get(url)).text();
+  // The rows between the body's tags, counted as text: the markup is read, never parsed
+  const body = html.slice(html.indexOf("<tbody"), html.indexOf("</tbody>"));
+  expect(
+    body.match(/<tr[\s>]/g)?.length,
+    "body rows in the server's HTML",
+  ).toBe(1000);
+  // From the end of parsing (the parser's own insertion of the rows is not a change), a MutationObserver on the document
+  // keeps every row added or removed. Hydration starts after that: SvelteKit's start script waits for its imports.
+  await page.addInitScript(() => {
+    const seen = window as unknown as { __rowChanges: string[] };
+    seen.__rowChanges = [];
+    const isRow = (node: Node): boolean =>
+      node instanceof Element &&
+      (node.localName === "tr" || node.querySelector("tr") !== null);
+    const watch = (): void => {
+      new MutationObserver((records) => {
+        for (const record of records)
+          for (const [kind, nodes] of [
+            ["added", record.addedNodes],
+            ["removed", record.removedNodes],
+          ] as const)
+            for (const node of nodes)
+              if (isRow(node))
+                seen.__rowChanges.push(
+                  `${kind} ${(node as Element).localName}`,
+                );
+      }).observe(document, { childList: true, subtree: true });
+    };
+    if (document.readyState === "loading")
+      document.addEventListener("readystatechange", watch, { once: true });
+    else watch();
+  });
+  await page.goto(url);
+  await hydrated(page);
+  // Five frames after hydration: the frames of the section, counted, not timed
+  await page.evaluate(
+    () =>
+      new Promise<void>((done) => {
+        let left = 5;
+        const frame = (): void => {
+          if (--left > 0) requestAnimationFrame(frame);
+          else done();
+        };
+        requestAnimationFrame(frame);
+      }),
+  );
+  const changes = await page.evaluate(
+    () => (window as unknown as { __rowChanges: string[] }).__rowChanges,
+  );
+  expect(changes.length, `${changes.slice(0, 3).join(", ")} ...`).toBe(0);
+  await expect(page.locator("tbody tr")).toHaveCount(1000);
 });
