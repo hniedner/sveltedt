@@ -76,6 +76,9 @@ importers:
       jsdom:
         specifier: 31.0.1
         version: 31.0.1
+      lightningcss:
+        specifier: 1.33.0
+        version: 1.33.0
       markdown-it:
         specifier: 15.0.3
         version: 15.0.3
