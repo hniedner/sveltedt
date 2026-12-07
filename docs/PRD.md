@@ -106,6 +106,8 @@
   Amended by the owner on 2026-12-07 at 06:46 PST ("yes, approved"): PRD-W10's gallery holds five styling examples
   with 1.0.0 (plain CSS, Tailwind 4, shadcn-svelte, daisyUI, Bootstrap 5.3), linked from the README, each styling the
   table only through PRD-K3's surface; PRD-W5 says the test site is a Tailwind 4 application (#573).
+  Amended by the owner on 2026-12-07 at 14:27 PST ("yes"): PRD-P3's probe budget is 35 KB, and the stylesheet's budget
+  is 4,000 B gzip on the file minified by Lightning CSS, its shipped figure kept in the report (#627).
   Order: PRD (approved) -> spec -> plan -> tests -> code. Order of work (owner): first perfect SvelteDT with its test
   site, only then move on; the first app starts on 1.0.
 - **Date:** 2026-11-17.
