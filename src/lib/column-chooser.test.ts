@@ -531,6 +531,16 @@ describe("FILT-65, Enter on a chooser box in the simulated DOM", () => {
       true,
     );
   });
+
+  // Only a field's Enter is held back: Enter on a button keeps its default, which presses the button
+  it("is not default-prevented on a move button, so Enter still presses it", async () => {
+    const table = mount();
+    await beforeToggle(table, "open");
+    expect(
+      press(entryButton(table, "Move later Name"), "Enter").event
+        .defaultPrevented,
+    ).toBe(false);
+  });
 });
 
 // The chooser's move buttons in the simulated DOM, where the announcement's additions can be counted. The simulated DOM

@@ -312,6 +312,21 @@ describe("PAGE-13", () => {
   });
 });
 
+// No marker: A11Y-19 and A11Y-17 are real-browser statements (site/browser/press.spec.ts); these rows pin the call that
+// focuses the pressed button without scrolling, which the simulated DOM's click does not do itself
+describe("A11Y-19 and A11Y-17, a pager press focuses its button without scrolling, in the simulated DOM", () => {
+  it.each([
+    ["Next page", "a step that moves"],
+    ["Previous page", "a step that cannot move (PAGE-05)"],
+  ])("%s at offset 0, %s", async (name) => {
+    mount();
+    const pressed = button(name);
+    const focus = vi.spyOn(pressed, "focus");
+    await fireEvent.click(pressed);
+    expect(focus.mock.calls).toEqual([[{ preventScroll: true }]]);
+  });
+});
+
 // @spec("PAGE-22")
 describe("PAGE-22", () => {
   const props = { offset: 20, sizes: [10, 25, 50] };
