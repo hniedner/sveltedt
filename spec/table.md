@@ -6744,7 +6744,7 @@ state in their own statements.
 | PRD-T8 | THEME-24, THEME-28, THEME-29, THEME-53, THEME-54, THEME-56 | in full |
 | PRD-T14 | THEME-27, THEME-26, THEME-30, THEME-31 | in full |
 | PRD-K3 | THEME-09, THEME-48, THEME-49, THEME-50, RND-18 | in part: the public classes on their elements (THEME-09, THEME-49; THEME-48 and THEME-50 pin internal classes) and the one-object argument of the functions and snippets in the props; the documented ARIA state selectors and what counts as breaking are not stated yet |
-| PRD-G2 | THEME-07 | in part: rule (b) for `style:` only; the other forms and rules (a), (c) to (e) come with the gate statements |
+| PRD-G2 | THEME-07 | in full with GATE-03 to GATE-08 of `spec/gate.md`: THEME-07 is rule (b) for `style:`, the gate spec states the other forms and rules (a), (c) to (e) |
 | PRD-G4 | THEME-13, THEME-14 | in part: a rule that only the consumer project's tests can prove gets its marker statement with the consumer project |
 
 ### PRD musts no statement traces

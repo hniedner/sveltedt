@@ -263,11 +263,21 @@ const ELEMENT = "style, link or script element (PRD-S1)";
 const CREATE = "createElement of style, link or script (PRD-S1)";
 const SHEET = "constructed or inserted style sheet (PRD-S1, PRD-T3)";
 const SPREAD = "spread attribute (PRD-G2 b)";
+const CLASS_DIRECTIVE = "class: directive (PRD-G2 b)";
+const ACTION = "use: action (PRD-G2 b)";
+const BINDING = "bind: other than bind:this (PRD-G2 b)";
+const ATTACH = "{@attach} (PRD-G2 b)";
 const TS = "src/lib/canary.ts";
 const SVELTE = "src/lib/Canary.svelte";
 const BANNED: [string, string, string, string][] = [
-  ["PRD-G2 (b)", "<p {...x}></p>", SPREAD, SVELTE],
-  ["PRD-G2 (b)", "<C {...x.table} cols={1} />", SPREAD, SVELTE],
+  ["GATE-03", "<p {...x}></p>", SPREAD, SVELTE],
+  ["GATE-03", "<C {...x.table} cols={1} />", SPREAD, SVELTE],
+  ["GATE-03", "<p class:on={x}></p>", CLASS_DIRECTIVE, SVELTE],
+  ["GATE-03", "<p use:act></p>", ACTION, SVELTE],
+  ["GATE-03", "<input bind:value={x} />", BINDING, SVELTE],
+  ["GATE-03", "<C bind:open />", BINDING, SVELTE],
+  ["GATE-03", "<p {@attach f}></p>", ATTACH, SVELTE],
+  ["GATE-03", "<C {@attach f} />", ATTACH, SVELTE],
   ["RND-04", "{@html x}", AT_HTML, SVELTE],
   ["RND-04", "el.innerHTML = x;", ASSIGN, TS],
   ["RND-04", 'el["innerHTML"] = x;', ASSIGN, TS],
@@ -388,7 +398,11 @@ for (const [id, text, ban, path] of BANNED)
 
 // A near miss of each ban stays clean: a ban that fires on everything goes red here
 const CLEAN: [string, string, string][] = [
-  ["PRD-G2 (b)", "<p class={x}></p><C {x} />", SVELTE],
+  [
+    "GATE-03",
+    "<p class={x} bind:this={el}></p><C {x} bind:this={c} />",
+    SVELTE,
+  ],
   ["RND-04", "<p>{x}</p>", SVELTE],
   ["RND-04", "el.textContent = x; const h = el.innerHTML;", TS],
   ["RND-04", 'el["textContent"] = x; const o = el["outerHTML"];', TS],
@@ -457,6 +471,10 @@ test("RND-04: every tracked component source file is linted with its bans, and {
 test("FOOT-04: every tracked component source file is linted with its bans", async () => {
   await everySourceHas(bansOfKind("FOOT-04"));
 });
+// @spec("GATE-03")
+test("GATE-03: every tracked component source file is linted with its bans", async () => {
+  await everySourceHas(bansOfKind("GATE-03"));
+});
 
 // The site's test files and the hydration tests' planting helper may parse markup with DOMParser, and lose no other
 // ban; any other file keeps that ban too, the hydration tests themselves included
@@ -484,10 +502,10 @@ test("RND-04: only the DOMParser ban is lifted, and only for the site's tests an
     );
 });
 
-// PRD-G2 (b): the mutation tool mutates only the library (stryker.config.mjs), so the spread ban holds there alone (the
-// coverage test above, through the spread rows of BANNED); a site component may spread, and keeps every other ban the
-// rows above name. The consumer apps are outside this config (they are not linted).
-test("PRD-G2 (b): no site component carries the spread ban, and each keeps every other ban", async () => {
+// GATE-03 (PRD-G2 b): the mutation tool mutates only the library (stryker.config.mjs), so the spread ban holds there
+// alone (GATE-03's test above, through the spread rows of BANNED); a site component may spread, and keeps every other
+// ban the rows above name. The consumer apps are outside this config (they are not linted).
+test("GATE-03: no site component carries the spread ban, and each keeps every other ban", async () => {
   const kept = [
     ...new Set([...bansFor(TS), ...bansFor(SVELTE), SHORTHAND, DIRECTIVE]),
   ].filter((b) => b !== SPREAD);

@@ -4,7 +4,7 @@ import assert from "node:assert/strict";
 import { symlinkSync } from "node:fs";
 import { join } from "node:path";
 import { test } from "node:test";
-import { judge } from "./diff-coverage.ts";
+import { both, judge, libraryFloor } from "./diff-coverage.ts";
 import {
   canaryDir,
   commit,
@@ -54,6 +54,7 @@ test("diff-coverage: an uncovered changed line is a finding naming file and line
   assert.equal(r.code, FINDING);
   assert.deepEqual(r.details, ["src/a.ts:2"]);
 });
+// @spec("GATE-01")
 test("diff-coverage: exactly 95 % passes and one line less is a finding", () => {
   const diff = diffOf("src/a.ts", [1, 20]);
   assert.equal(judge(diff, lcovOf("src/a.ts", hits(20, 19)), ROOT).code, PASS);
@@ -74,6 +75,7 @@ test("diff-coverage: the pass line gives the figure and the lines without covera
     "2/2 changed lines covered (100.0 %), 1 changed line(s) without coverage data",
   );
 });
+// @spec("GATE-01")
 test("diff-coverage: a changed file missing from the report cannot be checked", () => {
   const r = judge(
     diffOf("src/b.ts", [1, 1]),
@@ -136,6 +138,7 @@ test("diff-coverage: a renamed file counts only its changed lines", () => {
   assert.equal(r.code, PASS);
   assert.match(r.summary, /^1\/1 /);
 });
+// @spec("GATE-01")
 test("diff-coverage: files outside src/ and test files under it are not counted", () => {
   const diff = [
     diffOf("site/x.ts", [1, 1]),
@@ -185,6 +188,46 @@ test("diff-coverage: a path git quoted cannot be checked, a path with a space an
   );
 });
 
+// @spec("GATE-02")
+test("diff-coverage: the src/lib floor: exactly 95 % of its lines passes, one line less is a finding naming the file", () => {
+  const files = ["src/lib/a.ts", "src/lib/b.ts"];
+  const lcov = (a: number) =>
+    [
+      lcovOf("src/lib/a.ts", hits(10, a)),
+      lcovOf("src/lib/b.ts", hits(10, 10)),
+    ].join("\n");
+  const at = libraryFloor(lcov(9), ROOT, files);
+  assert.equal(at.code, PASS);
+  assert.equal(at.summary, "src/lib: 19/20 lines covered (95.0 %)");
+  const below = libraryFloor(lcov(8), ROOT, files);
+  assert.equal(below.code, FINDING);
+  assert.deepEqual(below.details, ["src/lib/a.ts: 2 of 10 lines uncovered"]);
+});
+// @spec("GATE-02")
+test("diff-coverage: the src/lib floor cannot check a tracked file missing from the report, or no line with data", () => {
+  const lcov = lcovOf("src/lib/a.ts", hits(10, 10));
+  const absent = libraryFloor(lcov, ROOT, ["src/lib/a.ts", "src/lib/b.ts"]);
+  assert.equal(absent.code, CANNOT);
+  assert.deepEqual(absent.details, ["src/lib/b.ts"]);
+  assert.equal(
+    libraryFloor(lcovOf("src/lib/a.ts", {}), ROOT, ["src/lib/a.ts"]).code,
+    CANNOT,
+  );
+});
+
+// @spec("GATE-02")
+test("diff-coverage: the two figures merge to the worse code, keeping both summaries and details", () => {
+  const r = (code: number, text: string) => ({
+    code,
+    summary: text,
+    details: [text],
+  });
+  const merged = { code: FINDING, summary: "a; b", details: ["a", "b"] };
+  assert.deepEqual(both(r(FINDING, "a"), r(PASS, "b")), merged);
+  assert.equal(both(r(CANNOT, "a"), r(FINDING, "b")).code, CANNOT);
+  assert.equal(both(r(NA, "a"), r(FINDING, "b")).code, FINDING);
+});
+
 // The step on a fixture repository: origin/main is the first commit (with `base` on top of the defaults), the change
 // is staged on top.
 const MODULE =
@@ -218,6 +261,7 @@ function fixture(
   return root;
 }
 
+// @spec("GATE-01")
 test("diff-coverage step: a changed line the tests do not reach is a finding", () => {
   const out = expect("diff-coverage", fixture({ "src/a.ts": MODULE }), FINDING);
   assert.match(out, /src\/a\.ts:3$/m);
@@ -297,15 +341,60 @@ test("diff-coverage step: covered changed lines pass with the figure", () => {
     /^PASS diff-coverage: 3\/3 changed lines covered \(100\.0 %\), 3 changed line\(s\) without coverage data$/m,
   );
 });
-test("diff-coverage step: a reader that misses the canary's uncovered line cannot check", () => {
-  const blind = canaryDir("diff-coverage", {
-    "change.diff": diffOf("src/canary.ts", [1, 1]),
-    "lcov.info": lcovOf("src/canary.ts", { 1: 1 }),
-  });
-  const out = expect("diff-coverage", fixture({ "src/a.ts": MODULE }), CANNOT, {
-    canaries: blind,
-  });
-  assert.match(out, /canary's uncovered line/);
+const LIB = "export const b = (n: number): number => n + 1;\n";
+const LIB_TEST =
+  'import { expect, test } from "vitest";\nimport { b } from "./b.ts";\ntest("b", () => {\n  expect(b(1)).toBe(2);\n});\n';
+// @spec("GATE-02")
+test("diff-coverage step: with no changed line under src/, the src/lib floor is still checked", () => {
+  const root = fixture(
+    { "README.md": "# Fixture\n" },
+    { "src/lib/b.ts": LIB, "src/lib/b.test.ts": LIB_TEST },
+  );
+  const out = expect("diff-coverage", root, PASS);
+  assert.match(
+    out,
+    /^PASS diff-coverage: changed lines not applicable \(no changed line under src\/\); src\/lib: 1\/1 lines covered \(100\.0 %\)$/m,
+  );
+});
+// @spec("GATE-02")
+test("diff-coverage step: src/lib below the floor is a finding though none of its lines changed", () => {
+  const root = fixture(
+    { "README.md": "# Fixture\n" },
+    {
+      "src/lib/b.ts": `${LIB}export function c(): number {\n  return 3;\n}\n`,
+      "src/lib/b.test.ts": LIB_TEST,
+    },
+  );
+  const out = expect("diff-coverage", root, FINDING);
+  assert.match(out, /^ {2}src\/lib\/b\.ts: 1 of 2 lines uncovered$/m);
+  assert.match(out, /the floor is 95 %$/m);
+});
+// @spec("GATE-01")
+test("diff-coverage step: a reader that misses the canary's uncovered line, in either figure, cannot check", () => {
+  // Both figures blind; only the changed lines' (line 2 is unchanged); only the floor's (39 of 40 lines covered)
+  const rows: Record<number, number>[] = [
+    { 1: 1 },
+    { 1: 1, 2: 0 },
+    { ...hits(40, 40), 1: 0 },
+  ];
+  for (const lines of rows) {
+    const blind = canaryDir("diff-coverage", {
+      "change.diff": diffOf("src/lib/canary.ts", [1, 1]),
+      "lcov.info": lcovOf("src/lib/canary.ts", lines),
+    });
+    const root = fixture({ "src/a.ts": MODULE });
+    const out = expect("diff-coverage", root, CANNOT, { canaries: blind });
+    assert.match(out, /canary's uncovered line/);
+  }
+});
+// @spec("GATE-02")
+test("diff-coverage step: with nothing under src/lib and no changed line under src/, the step is not applicable", () => {
+  const r = run(["diff-coverage", "--root", fixture({ "README.md": "# x\n" })]);
+  assert.equal(r.code, 0, r.out);
+  assert.match(
+    r.out,
+    /^NOT APPLICABLE diff-coverage: no changed line under src\/$/m,
+  );
 });
 test("diff-coverage step: a test run that writes no lcov report cannot check", () => {
   const out = expect("diff-coverage", fixture({ "src/a.ts": MODULE }), CANNOT, {
@@ -314,8 +403,9 @@ test("diff-coverage step: a test run that writes no lcov report cannot check", (
   assert.match(out, /wrote no reports\/test\/coverage\/lcov\.info/);
   assert.match(out, /cannot run .*no-vitest: ENOENT/);
 });
-test("diff-coverage step: a push to main is left to its pull request", () => {
-  const root = fixture({ "src/a.ts": MODULE });
+test("diff-coverage step: a push to main is left to its pull request, the src/lib floor too", () => {
+  const uncovered = `${LIB}export function c(): number {\n  return 3;\n}\n`;
+  const root = fixture({ "src/a.ts": MODULE }, { "src/lib/b.ts": uncovered });
   const r = run(["diff-coverage", "--root", root], {
     extraEnv: {
       GITHUB_ACTIONS: "true",
