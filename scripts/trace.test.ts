@@ -265,6 +265,7 @@ const STEP_SCRIPTS: Record<string, string[]> = {
   supply: ["check-supply.ts", "check-release.ts"],
   stylesheet: ["check-stylesheet.ts"],
   package: ["check-package.ts"],
+  size: ["check-size.ts"],
   consumer: ["check-consumer.ts"],
 };
 test("trace: each id a step proves is a statement of the real spec, not one held by review, and is named in that step's script", () => {

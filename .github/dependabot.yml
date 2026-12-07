@@ -55,6 +55,14 @@ updates:
       typedoc:
         applies-to: version-updates
         patterns: ["typedoc", "typedoc-plugin-markdown"]
+      # A Vite bump fails the size step (SIZE-02 of spec/package.md) until its pull request re-bases the recorded
+      # versions in scripts/check-size.ts, so it carries nothing else and holds no other update back.
+      vite:
+        applies-to: version-updates
+        patterns: ["vite"]
+      vite-security:
+        applies-to: security-updates
+        patterns: ["vite"]
       npm-minor-and-patch:
         applies-to: version-updates
         update-types: [minor, patch]

@@ -1,11 +1,28 @@
 // check-size: the size budgets of spec/package.md section 5 (SIZE-01 to SIZE-05) over the packed package, built with
-// the repository's Vite in production mode as a consumer's install.
+// the repository's Vite in production mode as a consumer's install (decision record 014).
 //   node scripts/check-size.ts [--root <dir>]
 // Exit codes (docs/engineering/gates.md, G1): 0 pass, 1 finding, 2 usage or crash, 3 could not check.
-// STUB (#605): the exports below are the planned interface; their bodies come after the failing tests.
+// Every run writes reports/size/size.json and prints each budget's figure and headroom, whether it passes or not.
+import { svelte } from "@sveltejs/vite-plugin-svelte";
+import {
+  mkdirSync,
+  mkdtempSync,
+  readFileSync,
+  realpathSync,
+  rmSync,
+  symlinkSync,
+  writeFileSync,
+} from "node:fs";
+import { createRequire } from "node:module";
+import { tmpdir } from "node:os";
+import { dirname, join } from "node:path";
+import { brotliCompressSync, gzipSync } from "node:zlib";
+import { build } from "vite";
+import type { Rolldown } from "vite";
+import { packed } from "./check-package.ts";
+import { freshReports, result, scriptMain } from "./gate-step.ts";
 import type { Result } from "./gate-step.ts";
-import { result } from "./gate-step.ts";
-import { CANNOT } from "./pinned.ts";
+import { CANNOT, FINDING, PASS } from "./pinned.ts";
 
 /** SIZE-02: the exact versions the budgets were measured with. A pull request that moves either re-bases here. */
 export const PINNED = { vite: "8.4.1", rolldown: "1.3.4" } as const;
@@ -22,6 +39,9 @@ export type ExportPath = (typeof PATHS)[number];
 export const SLACK = 1_000;
 /** The probe's re-exports, which its entry chunk must export exactly (SIZE-01). */
 export const PROBE_NAMES = ["DataTable", "Pagination"] as const;
+/** The planted module's and the planted comment's lengths in characters (SIZE-01, SIZE-04). */
+const PLANTED_JS = 40_000;
+const PLANTED_CSS = 9_000;
 
 /** One file a build emitted; a chunk also carries its exports, the ids of the modules in it, and whether it is the entry. */
 export interface Emitted {
@@ -45,12 +65,14 @@ export interface Versions {
   plugin: string;
 }
 /**
- * What one run measured. `dist` is the absolute path of the laid-out package's `dist` folder, which the read proofs
- * look for among module ids. `stylesheet` is the packed `dist/styles.css`, undefined when the tarball holds none.
+ * What one run measured. `dist` is the absolute path of the laid-out package's `dist` folder, and `entries` the file
+ * under it that the packed manifest's export of `.` and of each further path names: the read proofs look for them
+ * among module ids. `stylesheet` is the packed `dist/styles.css`, undefined when the tarball holds none.
  */
 export interface Measured {
   versions: Versions;
   dist: string;
+  entries: Record<"." | ExportPath, string>;
   probe: Emitted[];
   /** SIZE-03: the probe with `/^svelte($|\/)/` external. */
   external: Emitted[];
@@ -80,41 +102,233 @@ export interface Report {
 
 /** `length` characters from a seeded generator, the same on every run, which gzip cannot shrink much. */
 export function planted(length: number): string {
-  return "".padEnd(length, "a");
+  const alphabet =
+    "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/";
+  let state = 605;
+  const out: string[] = [];
+  for (let i = 0; i < length; i++) {
+    // mulberry32
+    state = (state + 0x6d2b79f5) | 0;
+    let t = Math.imul(state ^ (state >>> 15), 1 | state);
+    t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+    out.push(alphabet[((t ^ (t >>> 14)) >>> 0) % 64]);
+  }
+  return out.join("");
 }
 
 /** The figure of `bytes`. */
 export function figureOf(bytes: Uint8Array): Figure {
-  return { min: bytes.length, gzip: 0, brotli: 0 };
+  return {
+    min: bytes.length,
+    gzip: gzipSync(bytes, { level: 9 }).length,
+    brotli: brotliCompressSync(bytes).length,
+  };
 }
+
+const plus = (a: Figure, b: Figure): Figure => ({
+  min: a.min + b.min,
+  gzip: a.gzip + b.gzip,
+  brotli: a.brotli + b.brotli,
+});
+const minus = (a: Figure, b: Figure): Figure => ({
+  min: a.min - b.min,
+  gzip: a.gzip - b.gzip,
+  brotli: a.brotli - b.brotli,
+});
+const isJs = (f: Emitted): boolean => f.fileName.endsWith(".js");
 
 /** The sum of the figures of the `.js` files among `files`; other files are not counted. */
 export function jsFigure(files: readonly Emitted[]): Figure {
-  return { min: files.length, gzip: 0, brotli: 0 };
+  return files.filter(isJs).reduce((sum, f) => plus(sum, figureOf(f.bytes)), {
+    min: 0,
+    gzip: 0,
+    brotli: 0,
+  });
 }
 
 /** The report of `m`: every figure, each path's difference (with minus probe, field by field), the headroom. */
 export function report(m: Measured): Report {
-  const zero = { min: 0, gzip: 0, brotli: 0 };
+  const probe = jsFigure(m.probe);
+  const stylesheet = m.stylesheet ? figureOf(m.stylesheet) : null;
+  const paths = Object.fromEntries(
+    PATHS.map((p) => {
+      const withPath = jsFigure(m.paths[p].with);
+      return [
+        p,
+        {
+          difference: minus(withPath, probe),
+          with: withPath,
+          alone: jsFigure(m.paths[p].alone),
+        },
+      ];
+    }),
+  ) as Report["paths"];
   return {
     versions: m.versions,
     pinned: PINNED,
-    probe: zero,
-    external: zero,
-    stylesheet: null,
-    paths: {
-      connection: { difference: zero, with: zero, alone: zero },
-      local: { difference: zero, with: zero, alone: zero },
-      query: { difference: zero, with: zero, alone: zero },
-    },
+    probe,
+    external: jsFigure(m.external),
+    stylesheet,
+    paths,
     headroom: {
-      probe: null,
-      stylesheet: null,
-      connection: null,
-      local: null,
-      query: null,
+      probe: BUDGET.probe - probe.gzip,
+      stylesheet: stylesheet ? BUDGET.stylesheet - stylesheet.gzip : null,
+      ...(Object.fromEntries(
+        PATHS.map((p) => [p, BUDGET.path - paths[p].difference.gzip]),
+      ) as Record<ExportPath, number>),
     },
   };
+}
+
+const bytes = (n: number): string => n.toLocaleString("en-US");
+/** One line per budget: `probe 30,238 of 32,000 B gzip, 1,762 B left` (or `... B over`). */
+function headroomLines(r: Report): string[] {
+  const line = (name: string, figure: number, budget: number): string => {
+    const left = budget - figure;
+    return `${name} ${bytes(figure)} of ${bytes(budget)} B gzip, ${bytes(Math.abs(left))} B ${left < 0 ? "over" : "left"}`;
+  };
+  return [
+    line("probe", r.probe.gzip, BUDGET.probe),
+    r.stylesheet
+      ? line("stylesheet", r.stylesheet.gzip, BUDGET.stylesheet)
+      : "stylesheet: the tarball holds no dist/styles.css",
+    ...PATHS.map((p) => line(p, r.paths[p].difference.gzip, BUDGET.path)),
+  ];
+}
+
+const entryOf = (files: readonly Emitted[]): Emitted | undefined =>
+  files.find((f) => f.isEntry);
+const idsOf = (files: readonly Emitted[]): string[] =>
+  files.flatMap((f) => f.moduleIds ?? []);
+const svelteIds = (files: readonly Emitted[]): string[] =>
+  idsOf(files).filter((id) => id.includes("/node_modules/svelte/"));
+
+/** Why the builds of `m` do not show that they read the laid-out package (SIZE-01, SIZE-03, SIZE-04, SIZE-05). */
+function unread(m: Measured): string[] {
+  const reads = (files: readonly Emitted[], file: string): boolean =>
+    idsOf(files).includes(`${m.dist}/${file}`);
+  const exported = (files: readonly Emitted[]): string[] =>
+    entryOf(files)?.exports ?? [];
+  const found: string[] = [];
+  const probeExports = exported(m.probe);
+  if (
+    probeExports.length !== PROBE_NAMES.length ||
+    !PROBE_NAMES.every((n) => probeExports.includes(n))
+  )
+    found.push(
+      `SIZE-01 the probe's entry exports [${probeExports.join(", ")}], not exactly ${PROBE_NAMES.join(" and ")}`,
+    );
+  if (!reads(m.probe, m.entries["."]))
+    found.push(
+      `SIZE-01 the probe's build holds no module of the package's dist/${m.entries["."]}`,
+    );
+  if (!idsOf(m.external).some((id) => id.startsWith(`${m.dist}/`)))
+    found.push(
+      "SIZE-03 the svelte-external build holds no module of the laid-out package",
+    );
+  for (const p of PATHS) {
+    const names = exported(m.paths[p].with);
+    if (
+      names.length <= PROBE_NAMES.length ||
+      !PROBE_NAMES.every((n) => names.includes(n))
+    )
+      found.push(
+        `SIZE-05 the probe with ${p} exports [${names.join(", ")}], not ${PROBE_NAMES.join(" and ")} and more`,
+      );
+    if (!reads(m.paths[p].with, m.entries[p]))
+      found.push(
+        `SIZE-05 the probe with ${p} holds no module of the package's dist/${m.entries[p]}`,
+      );
+    if (!reads(m.paths[p].alone, m.entries[p]))
+      found.push(
+        `SIZE-05 the build of ${p} alone holds no module of the package's dist/${m.entries[p]}`,
+      );
+  }
+  if (!m.stylesheet)
+    found.push("SIZE-04 the tarball holds no stylesheet at dist/styles.css");
+  return found;
+}
+
+/** What `m` breaks: a version other than PINNED, a figure over its budget, a svelte module left, a file not JS. */
+function findings(m: Measured, r: Report): string[] {
+  const found: string[] = [];
+  for (const name of ["vite", "rolldown"] as const)
+    if (m.versions[name] !== PINNED[name])
+      found.push(
+        `SIZE-02 ${name} ${m.versions[name]} is installed; the budgets were measured with ${PINNED[name]}: re-base in this pull request (the new version in scripts/check-size.ts, the old and new figures in its text)`,
+      );
+  const stop = "this stops the work and goes to the owner";
+  if (r.headroom.probe !== null && r.headroom.probe < 0)
+    found.push(
+      `SIZE-01 the probe measures ${bytes(r.probe.gzip)} B gzip, over its budget of ${bytes(BUDGET.probe)} B: ${stop} (PRD-P3)`,
+    );
+  if (
+    r.stylesheet &&
+    r.headroom.stylesheet !== null &&
+    r.headroom.stylesheet < 0
+  )
+    found.push(
+      `SIZE-04 the stylesheet measures ${bytes(r.stylesheet.gzip)} B gzip, over its budget of ${bytes(BUDGET.stylesheet)} B: ${stop} (PRD-P3)`,
+    );
+  for (const p of PATHS)
+    if (r.paths[p].difference.gzip > BUDGET.path)
+      found.push(
+        `SIZE-05 ${p} adds ${bytes(r.paths[p].difference.gzip)} B gzip to the probe, over its budget of ${bytes(BUDGET.path)} B: ${stop} (PRD-P5)`,
+      );
+  const leaked = svelteIds(m.external);
+  if (leaked.length)
+    found.push(
+      `SIZE-03 the svelte-external build holds ${leaked.length} module(s) of svelte, e.g. ${leaked[0]}`,
+    );
+  const builds: [string, Emitted[]][] = [
+    ["the probe", m.probe],
+    ["the svelte-external build", m.external],
+    ...PATHS.flatMap((p): [string, Emitted[]][] => [
+      [`the probe with ${p}`, m.paths[p].with],
+      [`the build of ${p} alone`, m.paths[p].alone],
+    ]),
+  ];
+  for (const [name, files] of builds)
+    for (const f of files.filter((f) => !isJs(f)))
+      found.push(
+        `SIZE-01 ${name} emits ${f.fileName}, which is not JavaScript and which no figure counts`,
+      );
+  return found;
+}
+
+/** The canaries that did not give their stated result (SIZE-01, SIZE-03, SIZE-04). */
+function missedCanaries(m: Measured, r: Report): string[] {
+  const missed: string[] = [];
+  const needed = figureOf(Buffer.from(planted(PLANTED_JS))).gzip - SLACK;
+  const rise = (files: readonly Emitted[]): number =>
+    jsFigure(files).gzip - r.probe.gzip;
+  if (rise(m.staticCanary) < needed)
+    missed.push(
+      `SIZE-01 the static canary rose by ${bytes(rise(m.staticCanary))} B gzip, less than its planted ${bytes(needed + SLACK)} B less ${bytes(SLACK)}`,
+    );
+  if (m.dynamicCanary.filter(isJs).length < 2)
+    missed.push(
+      "SIZE-01 the dynamic canary emitted a single JavaScript file: no lazy chunk was counted",
+    );
+  else if (rise(m.dynamicCanary) < needed)
+    missed.push(
+      `SIZE-01 the dynamic canary rose by ${bytes(rise(m.dynamicCanary))} B gzip, less than its planted ${bytes(needed + SLACK)} B less ${bytes(SLACK)}`,
+    );
+  if (!svelteIds(m.narrow).length)
+    missed.push(
+      "SIZE-03 the canary with the narrow external list found no module of svelte",
+    );
+  if (m.stylesheet) {
+    const comment = Buffer.from(`/*${planted(PLANTED_CSS)}*/`);
+    const grew =
+      figureOf(Buffer.concat([m.stylesheet, comment])).gzip -
+      figureOf(m.stylesheet).gzip;
+    if (grew < figureOf(comment).gzip - SLACK)
+      missed.push(
+        `SIZE-04 the stylesheet with its planted comment rose by ${bytes(grew)} B gzip only`,
+      );
+  }
+  return missed;
 }
 
 /**
@@ -125,12 +339,194 @@ export function report(m: Measured): Report {
  * counted or its leak found; else pass.
  */
 export function verdict(m: Measured): Result {
-  void m;
-  return result(CANNOT, "not built yet");
+  const r = report(m);
+  const lines = headroomLines(r);
+  const notRead = unread(m);
+  if (notRead.length)
+    return result(CANNOT, "a build did not read the package", [
+      ...lines,
+      ...notRead,
+    ]);
+  const found = findings(m, r);
+  if (found.length)
+    return result(FINDING, `${found.length} finding(s)`, [...lines, ...found]);
+  const missed = missedCanaries(m, r);
+  if (missed.length)
+    return result(CANNOT, "a canary did not give its stated result", [
+      ...lines,
+      ...missed,
+    ]);
+  return result(
+    PASS,
+    `the probe, the stylesheet and ${PATHS.length} export paths within budget; canaries found`,
+    lines,
+  );
+}
+
+/** The files of one build, read from Rolldown's output in memory. */
+function emitted(out: Rolldown.RolldownOutput): Emitted[] {
+  return out.output.map((o) =>
+    o.type === "chunk"
+      ? {
+          fileName: o.fileName,
+          bytes: Buffer.from(o.code),
+          exports: o.exports,
+          moduleIds: o.moduleIds,
+          isEntry: o.isEntry,
+        }
+      : {
+          fileName: o.fileName,
+          bytes:
+            typeof o.source === "string" ? Buffer.from(o.source) : o.source,
+        },
+  );
+}
+
+/** Builds `entry` of folder `dir` as a consumer's production build, with `external` left out of the bundle. */
+async function built(
+  dir: string,
+  entry: string,
+  external: (string | RegExp)[] = [],
+): Promise<Emitted[]> {
+  const out = await build({
+    configFile: false,
+    root: dir,
+    logLevel: "silent",
+    mode: "production",
+    plugins: [svelte()],
+    build: {
+      write: false,
+      rolldownOptions: {
+        input: join(dir, entry),
+        preserveEntrySignatures: "strict",
+        external,
+      },
+    },
+  });
+  const outputs = Array.isArray(out) ? out : [out];
+  return outputs.flatMap((o) => ("output" in o ? emitted(o) : []));
+}
+
+const PACKAGE = "@coding_doc/sveltedt";
+const PROBE = `export { ${PROBE_NAMES.join(", ")} } from "${PACKAGE}";\n`;
+/** The probe entries, by file name, written beside the laid-out package. */
+const SOURCES: Record<string, string> = {
+  "probe.js": PROBE,
+  "planted.js": `export const planted = "${planted(PLANTED_JS)}";\n`,
+  "static.js": `${PROBE}export { planted } from "./planted.js";\n`,
+  "dynamic.js": `${PROBE}export const later = () => import("./planted.js");\n`,
+  ...Object.fromEntries(
+    PATHS.flatMap((p) => [
+      [`with-${p}.js`, `${PROBE}export * from "${PACKAGE}/${p}";\n`],
+      [`alone-${p}.js`, `export * from "${PACKAGE}/${p}";\n`],
+    ]),
+  ),
+};
+
+const versionOf = (file: string): string =>
+  (JSON.parse(readFileSync(file, "utf8")) as { version: string }).version;
+
+/** The installed versions, read from the repository's install (Rolldown from Vite's own folder). */
+function installed(root: string): Versions {
+  // Vite's real folder: pnpm links it, and Rolldown is found only beside the real one
+  const vite = realpathSync(join(root, "node_modules", "vite", "package.json"));
+  return {
+    vite: versionOf(vite),
+    rolldown: versionOf(createRequire(vite).resolve("rolldown/package.json")),
+    svelte: versionOf(join(root, "node_modules", "svelte", "package.json")),
+    plugin: versionOf(
+      join(
+        root,
+        "node_modules",
+        "@sveltejs",
+        "vite-plugin-svelte",
+        "package.json",
+      ),
+    ),
+  };
 }
 
 /** Packs, lays out, builds every probe, writes the report, and judges: the step's result. */
-export function check(root: string): Promise<Result> {
-  void root;
-  return Promise.resolve(result(CANNOT, "not built yet"));
+export async function check(root: string): Promise<Result> {
+  // The real path: Rolldown names modules by it, and on macOS the temp folder is reached through a link
+  const dir = realpathSync(mkdtempSync(join(tmpdir(), "size-")));
+  try {
+    const made = packed(root, dir);
+    if (typeof made === "string") return result(CANNOT, made);
+    // The package as a consumer's install, in a folder with its own package.json, so nothing resolves to the
+    // repository's own sources by the package's name
+    const probe = join(dir, "probe");
+    const installedAt = join(probe, "node_modules", PACKAGE);
+    for (const [path, content] of made.contents) {
+      mkdirSync(dirname(join(installedAt, path)), { recursive: true });
+      writeFileSync(join(installedAt, path), content);
+    }
+    writeFileSync(
+      join(probe, "package.json"),
+      '{ "name": "size-probe", "private": true, "type": "module" }\n',
+    );
+    const manifest = JSON.parse(
+      made.contents.get("package.json")?.toString() ?? "{}",
+    ) as {
+      exports?: Record<string, Record<string, string>>;
+      dependencies?: Record<string, string>;
+      peerDependencies?: Record<string, string>;
+    };
+    // Each probed path's file, as the packed manifest exports it (the condition a Svelte build takes, else default)
+    const entries = {} as Measured["entries"];
+    for (const p of [".", ...PATHS] as const) {
+      const at = manifest.exports?.[p === "." ? "." : `./${p}`];
+      const file = at?.svelte ?? at?.default;
+      if (!file?.startsWith("./dist/"))
+        return result(
+          CANNOT,
+          `the packed manifest exports no file under dist/ for ${p === "." ? "." : `./${p}`}`,
+        );
+      entries[p] = file.slice("./dist/".length);
+    }
+    for (const name of Object.keys({
+      ...manifest.dependencies,
+      ...manifest.peerDependencies,
+    })) {
+      const at = join(probe, "node_modules", name);
+      mkdirSync(dirname(at), { recursive: true });
+      symlinkSync(realpathSync(join(root, "node_modules", name)), at, "dir");
+    }
+    for (const [file, source] of Object.entries(SOURCES))
+      writeFileSync(join(probe, file), source);
+    const svelteRuntime = /^svelte($|\/)/;
+    // One build at a time: the figures must not depend on what runs beside them
+    const paths = {} as Measured["paths"];
+    for (const p of PATHS)
+      paths[p] = {
+        with: await built(probe, `with-${p}.js`),
+        alone: await built(probe, `alone-${p}.js`),
+      };
+    const m: Measured = {
+      versions: installed(root),
+      dist: join(installedAt, "dist"),
+      entries,
+      probe: await built(probe, "probe.js"),
+      external: await built(probe, "probe.js", [svelteRuntime]),
+      narrow: await built(probe, "probe.js", [
+        "svelte",
+        "svelte/internal/client",
+      ]),
+      staticCanary: await built(probe, "static.js"),
+      dynamicCanary: await built(probe, "dynamic.js"),
+      paths,
+      stylesheet: made.contents.get("dist/styles.css"),
+    };
+    // The report first, so a version mismatch or a breach still leaves the figures for its re-base or its owner
+    const r = report(m);
+    writeFileSync(
+      join(freshReports(root, "size"), "size.json"),
+      `${JSON.stringify({ ...r, budget: BUDGET }, null, 2)}\n`,
+    );
+    return verdict(m);
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
 }
+
+await scriptMain("check-size", import.meta.url, check);

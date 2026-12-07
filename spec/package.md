@@ -1404,8 +1404,10 @@ gzip.
   | a file the build emits that is not JavaScript (a component's style as CSS) | finding: neither figure would count it |
 
   Could not check, unless the build read the package: the entry's exports are exactly `DataTable` and `Pagination`,
-  and the build's modules include `dist/index.js` of the laid-out package; or when a canary row does not rise by its
-  planted gzip less 1,000 bytes. Break that turns it red: the planted module re-exported by the probe itself.
+  and the build's modules include the file the packed manifest exports for `.` (`dist/index.js`) of the laid-out
+  package; or when a canary row does not rise by its planted gzip less 1,000 bytes. Break that turns it red: a
+  statement holding the planted 40,000 characters added at module level to the packed `dist/index.js` (a side effect,
+  which the build keeps).
 - Reason: PRD-P3's budget, measured as libraries that enforce one do (size-limit's tree-shaken probe), on what a
   consumer installs. Without its exports kept the probe keeps 1,918 bytes (MEASURED 2026-12-07), so the exports and
   the package's modules are the proof that the figure is the table's; a canary that only goes over the budget would
@@ -1476,8 +1478,9 @@ package.
   | `./query` | 8,000 bytes |
 
   One byte over is a finding naming the path. Could not check, unless each build read the package: the entry's
-  exports hold `DataTable`, `Pagination` and more, and its modules include the path's `dist/<path>/index.js`. Break
-  that turns it red: the probe of `./local` also re-exporting the planted module.
+  exports hold `DataTable`, `Pagination` and more, and its modules (and those of the path alone) include the file the
+  packed manifest exports for the path (`dist/connection/index.js`, `dist/local/index.js`, `dist/local/query.js`).
+  Break that turns it red: the probe of `./local` also re-exporting the planted module.
 - Reason: importing a data source must not cost the table's budget (PRD-P5). P5 names 8 KB for the connection helper
   and the local data source; `./query` takes the same figure, INFERRED from P5's "each further export path has a size
   budget", the only figure it gives (decision record 014).

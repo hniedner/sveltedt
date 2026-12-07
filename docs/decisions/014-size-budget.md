@@ -1,0 +1,50 @@
+# 014: How the size budgets are measured (PRD-P3, PRD-P5)
+
+The method behind SIZE-01 to SIZE-05 of `spec/package.md` and the gate step `size` (`scripts/check-size.ts`, #605),
+with the library-first evaluation of method section 8. Figures were measured on 2026-12-07 with Vite 8.4.1, Rolldown
+1.3.4, Svelte 5.59.2 and `@sveltejs/vite-plugin-svelte` 7.3.2, gzip at level 9; KB is 1,000 bytes (PRD-P3).
+
+- **Need:** PRD-P3 (at most 32 KB gzip for a probe entry importing the table and the pager, built by the repository's
+  Vite in production mode, every emitted chunk counted with the Svelte runtime; Vite and its minifier pinned; a size
+  report kept by CI with gzip, minified and brotli figures and a runtime-external build; proven able to fail by a
+  planted static and a planted dynamic import; the stylesheet at most 8,000 bytes gzip) and PRD-P5 (each further
+  export path at most 8 KB as the difference it adds to that probe).
+- **Candidates:**
+  - **size-limit** (fetched: https://github.com/ai/size-limit, 2026-12-07): its `import` option is a "partial import to
+    test tree-shaking", built by a plugin that adds the library to an empty project: `@size-limit/webpack`,
+    `@size-limit/esbuild` or `@size-limit/rolldown`; `@size-limit/file` measures brotli by default, gzip or raw on
+    request. PRD-P3 cites it as the practice (TanStack Table and Query, nanostores). Not taken: it builds with its own
+    bundler, not the repository's Vite with the Svelte plugin that PRD-P3 names, and it would add a dependency for
+    what a check of our own over Vite's build API does.
+  - **Our own script over Vite's JS API**, as Solid's own pinned-bundler script and Lit's script do (PRD-P3, fetched
+    2026-11-18): taken. It builds with the Vite and Svelte plugin a consumer uses, reads Rolldown's output in memory
+    (`build.write: false` gives the same bytes as a written build, MEASURED), and needs no new package.
+- **The probe:** `export { DataTable, Pagination } from "@coding_doc/sveltedt";`, its entry's exports kept
+  (`preserveEntrySignatures: "strict"`), size-limit's form of an import. Without the kept exports the build shakes the
+  components out and keeps 1,918 bytes; a plain import used once measures the same as the re-export (30,222 against
+  30,238 bytes on main). A probe that also mounts both components measures 31,885 bytes on main and **32,979 bytes on
+  the selection branch, over the budget**. The import reading is taken (reviewer, 2026-12-07): PRD-P3 says "a probe
+  entry importing the table and the pager", and `mount` is the Svelte runtime every application pays once, whatever
+  table it shows. Both readings and the headroom went to the owner the same day; if he takes the mount reading, it is
+  a breach and the stop rule applies.
+- **What is pinned:** Vite and Rolldown, exactly. Vite 8 bundles with Rolldown, and its minifier (Oxc's) runs inside
+  Rolldown; esbuild is only an optional peer and is not installed. Vite asks for `~1.3.4`, so Rolldown can move
+  without Vite. Svelte and the Svelte plugin also move the figure; PRD-P3 does not pin them, and the report records
+  their versions and the runtime-external figure, so their share is told apart.
+- **`./query`:** PRD-P5 opens "each further export path has a size budget" and names 8 KB for the connection helper
+  and the local data source; `./query` takes the same 8,000 bytes, INFERRED from P5 as the only figure it gives
+  (reviewer, 2026-12-07).
+- **Baseline (MEASURED 2026-12-07):**
+
+  | Figure, gzip 9                             | main                                      | selection branch | Budget   |
+  | ------------------------------------------ | ----------------------------------------- | ---------------- | -------- |
+  | probe                                      | 30,238 B (minified 84,629, brotli 27,465) | 31,324 B         | 32,000 B |
+  | probe, `svelte` external                   | 13,376 B                                  |                  | none     |
+  | stylesheet as packed                       | 7,274 B (raw 24,985, brotli 6,205)        | 7,442 B          | 8,000 B  |
+  | `./connection`, difference                 | 1,738 B                                   | 1,679 B          | 8,000 B  |
+  | `./local`, difference                      | 4,205 B                                   | 4,154 B          | 8,000 B  |
+  | `./query`, difference (standalone 3,653 B) | 3,378 B                                   |                  | 8,000 B  |
+
+- **A re-base:** the pull request that moves Vite or Rolldown runs the size step, records the new versions in
+  `scripts/check-size.ts` and writes the old and new figures in its text; the budgets stay. Dependabot moves Vite in
+  a group of its own, so that pull request holds no other update back.

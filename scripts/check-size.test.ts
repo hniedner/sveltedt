@@ -141,6 +141,12 @@ function good(over: Partial<Measured> = {}): Measured {
       plugin: "6.0.0",
     },
     dist: DIST,
+    entries: {
+      ".": "index.js",
+      connection: "connection/index.js",
+      local: "local/index.js",
+      query: "query/index.js",
+    },
     probe,
     external: [
       { ...ENTRY, moduleIds: [`${DIST}/index.js`] },
@@ -224,18 +230,19 @@ test("SIZE-01: a probe one byte over is a finding naming figure, budget and the 
   assert.equal(r.details[0], "probe 32,001 of 32,000 B gzip, 1 B over");
 });
 
-test("SIZE-01: a file the build emits that is not JavaScript is a finding, in any build", () => {
+test("SIZE-01: a file that is not JavaScript is a finding in any build whose figure is reported", () => {
   const css: Emitted = { fileName: "leak.css", bytes: Buffer.from("a{}") };
-  const builds = [
-    "probe",
-    "external",
-    "narrow",
-    "staticCanary",
-    "dynamicCanary",
-  ] as const;
-  for (const build of builds) {
+  const plants: [string, (m: Measured) => void][] = [
+    ["probe", (m) => m.probe.push(css)],
+    ["external", (m) => m.external.push(css)],
+    ...PATHS.flatMap((p): [string, (m: Measured) => void][] => [
+      [`${p} with`, (m) => m.paths[p].with.push(css)],
+      [`${p} alone`, (m) => m.paths[p].alone.push(css)],
+    ]),
+  ];
+  for (const [build, plant] of plants) {
     const m = good();
-    m[build] = [...m[build], css];
+    plant(m);
     const r = verdict(m);
     assert.equal(r.code, FINDING, `${build}: ${text(r)}`);
     assert.match(text(r), /leak\.css/, build);

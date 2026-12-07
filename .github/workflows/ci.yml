@@ -99,14 +99,14 @@ jobs:
         run: test "$(pnpm licenses list --json | jq 'has("Unknown")')" = false
       - name: Format, lint, types, copies and the gate's own tests
         run: pnpm run static
-      - name: Build, package, consumer, tests, trace and changed-line coverage
+      - name: Build, package, size budgets, consumer, tests, trace and changed-line coverage
         env:
           # The pull request's commits, or the ones pushed to main
           GATE_BASE: ${{ github.event.pull_request.base.sha || github.event.before }}
           GATE_HEAD: ${{ github.event.pull_request.head.sha || github.sha }}
           # The diff-coverage step picks its base commit by the event
           GATE_EVENT: ${{ github.event_name }}
-        run: node scripts/check-repo.ts dependencies supply site inline stylesheet classes package consumer test trace diff-coverage
+        run: node scripts/check-repo.ts dependencies supply site inline stylesheet classes package size consumer test trace diff-coverage
       # Also when a step fails: the reports say why. A run that stopped before writing any only warns.
       - name: Upload the reports
         if: ${{ !cancelled() }}
