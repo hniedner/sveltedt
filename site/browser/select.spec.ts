@@ -153,26 +153,37 @@ test("SEL-04, Shift and Space with focus on Select row alpha emits one range eve
   });
 });
 
-// The box column is first: the first header cell holds the header box, the others are headed by `labels` in that
-// order, and each body row's first cell holds its box (the order of the other cells is COL-09's)
-async function expectBoxFirst(page: Page, labels: string[]) {
+// The control columns come first: the first header cell holds the header box, then, with `details`, the details
+// column's header cell, then the cells headed by `labels` in that order; each body row starts with its box and, with
+// `details`, its details button (the order of the other cells is COL-09's)
+async function expectControlsFirst(
+  page: Page,
+  labels: string[],
+  details = false,
+) {
   const headers = page.getByRole("columnheader");
   await expect(headers.first().getByRole("checkbox")).toHaveAccessibleName(
     "Select all rows on this page",
   );
   await expect(headers).toHaveText([
     "",
+    ...(details ? ["Details"] : []),
     ...labels.map((l) => new RegExp(`^${l}`)),
   ]);
-  for (const name of ["Beta", "alpha"])
-    await expect(
-      page
-        .getByRole("row")
-        .filter({ has: rowBox(page, name) })
-        .getByRole("cell")
-        .first()
-        .getByRole("checkbox"),
-    ).toHaveCount(1);
+  for (const name of ["Beta", "alpha"]) {
+    const cells = page
+      .getByRole("row")
+      .filter({ has: rowBox(page, name) })
+      .getByRole("cell");
+    await expect(cells.first().getByRole("checkbox")).toHaveCount(1);
+    if (details)
+      await expect(
+        cells.nth(1).getByRole("button", {
+          name: `Details for ${name}`,
+          exact: true,
+        }),
+      ).toHaveCount(1);
+  }
 }
 
 // @spec("SEL-09")
@@ -196,7 +207,7 @@ test.describe("SEL-09, the box column stays first", () => {
     await drag.moveTo(await centreOf(page.getByRole("columnheader").first()));
     await drag.release();
     expect((await calls(page)).oncolumnstate).toEqual([]);
-    await expectBoxFirst(page, ["Name", "Code", "Date"]);
+    await expectControlsFirst(page, ["Name", "Code", "Date"]);
   });
 
   test("columnState.order ['date', 'name', 'code']: the box column first, then Date, Name, Code", async ({
@@ -206,7 +217,7 @@ test.describe("SEL-09, the box column stays first", () => {
     await set(page, {
       columnState: { hidden: [], order: ["date", "name", "code"] },
     });
-    await expectBoxFirst(page, ["Date", "Name", "Code"]);
+    await expectControlsFirst(page, ["Date", "Name", "Code"]);
   });
 
   test('press "Move earlier Date" twice, the state following each: the box column still first', async ({
@@ -219,9 +230,9 @@ test.describe("SEL-09, the box column stays first", () => {
       exact: true,
     });
     await earlier.click();
-    await expectBoxFirst(page, ["Name", "Date", "Code"]);
+    await expectControlsFirst(page, ["Name", "Date", "Code"]);
     await earlier.click();
-    await expectBoxFirst(page, ["Date", "Name", "Code"]);
+    await expectControlsFirst(page, ["Date", "Name", "Code"]);
     expect((await calls(page)).oncolumnstate).toEqual([
       { hidden: [], order: ["name", "date", "code"] },
       { hidden: [], order: ["date", "name", "code"] },
@@ -318,6 +329,73 @@ test("CHILD-07, focus stays on a pressed details button", async ({ page }) => {
   await expect(button).toHaveAttribute("aria-expanded", "false");
   expect((await calls(page)).onexpand).toEqual([["r1"], []]);
   await expect(button).toBeFocused();
+});
+
+// @spec("CHILD-08")
+test.describe("CHILD-08, the details column stays directly after the box column", () => {
+  test('press "Columns": the chooser holds no checkbox for the details column', async ({
+    page,
+  }) => {
+    await page.goto("/select.html");
+    await columnsButton(page).click();
+    const boxes = chooser(page).getByRole("checkbox");
+    await expect(boxes).toHaveCount(3);
+    for (const [index, label] of ["Name", "Code", "Date"].entries())
+      await expect(boxes.nth(index)).toHaveAccessibleName(label);
+  });
+
+  test("the details column's header cell holds no grip", async ({ page }) => {
+    await page.goto("/select.html");
+    await expect(
+      gripOf(page, "Date"),
+      "could not check: the columns have no grips",
+    ).toHaveCount(1);
+    await expect(
+      detailsHead(page),
+      "could not check: no details column's header cell",
+    ).toHaveCount(1);
+    await expect(detailsHead(page).locator("[data-sdt-grip]")).toHaveCount(0);
+  });
+
+  test("columnState.order ['date', 'name', 'code']: the details column, then Date, Name, Code", async ({
+    page,
+  }) => {
+    await page.goto("/select.html");
+    await set(page, {
+      columnState: { hidden: [], order: ["date", "name", "code"] },
+    });
+    await expectControlsFirst(page, ["Date", "Name", "Code"], true);
+  });
+
+  test("drag Date's grip to the details column's header cell: no oncolumnstate call", async ({
+    page,
+  }) => {
+    await page.goto("/select.html");
+    const drag = await beginDrag(page, gripOf(page, "Date"));
+    await drag.moveTo(await centreOf(detailsHead(page)));
+    await drag.release();
+    expect((await calls(page)).oncolumnstate).toEqual([]);
+    await expectControlsFirst(page, ["Name", "Code", "Date"], true);
+  });
+
+  test('press "Move earlier Date" twice, the state following each: the details column still directly before Date', async ({
+    page,
+  }) => {
+    await page.goto("/select.html");
+    await columnsButton(page).click();
+    const earlier = chooser(page).getByRole("button", {
+      name: "Move earlier Date",
+      exact: true,
+    });
+    await earlier.click();
+    await expectControlsFirst(page, ["Name", "Date", "Code"], true);
+    await earlier.click();
+    await expectControlsFirst(page, ["Date", "Name", "Code"], true);
+    expect((await calls(page)).oncolumnstate).toEqual([
+      { hidden: [], order: ["name", "date", "code"] },
+      { hidden: [], order: ["date", "name", "code"] },
+    ]);
+  });
 });
 
 // @spec("CHILD-12")
