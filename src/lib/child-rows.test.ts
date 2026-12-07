@@ -609,7 +609,7 @@ describe("CHILD-13, the focus move of a closing detail row in the simulated DOM"
     expect(document.activeElement).toBe(button("Details for alpha"));
   });
 
-  // A detail row that closed before is no longer one the table looks at
+  // A detail row that closed before leaves nothing behind that stops the search for the one that closes now
   it("both open, expanded ['r2'], then focus Open alpha, expanded []: focus on Details for alpha", async () => {
     const { rerender } = mount({ expanded: ["r1", "r2"] });
     await rerender({ expanded: ["r2"] });
