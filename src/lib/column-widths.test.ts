@@ -119,8 +119,9 @@ describe("COL-21", () => {
 });
 
 // pinWidth's own contract, which each caller's $effect relies on: no element, nothing set. The table's callers today
-// pass a null element only with a null width, so this row states it directly
-describe("pinWidth", () => {
+// pass a null element only with a null width, so no table row reaches it; a caller that pins a fixed width to an
+// element that may be missing would, so this row states the contract directly rather than disabling it as unreachable
+describe("pinWidth, the helper's contract for its callers", () => {
   it("with no element and a width: sets nothing and gives no cleanup", () => {
     expect(pinWidth(null, 120)).toBeUndefined();
   });
