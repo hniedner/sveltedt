@@ -445,8 +445,8 @@ back to it.
   and a second one back to the page; each is shown to stay on the page's window, not a full load, ends once the earlier
   page's table has left the document, and is read in the same way once that page shows. A state a page reaches later,
   by time or by a test's input (the slow page's "Cancel" from 6 seconds of loading, the states CON-17 and CON-49
-  drive), is not read here: the component's states under the strict policy are read on the test site (`spec/site.md`,
-  POL-04 and PRD-S1's client-rendered half). Break that turns the rows red: a `style` attribute on an element of the
+  drive), is not read here: the component's states under the strict policy are PRD-S1's client-rendered half, on the
+  test site (`spec/site.md`). Break that turns the rows red: a `style` attribute on an element of the
   plain app's `/hook` page (the row of `/hook` on its first load, the row of `/` on its navigation to `/hook`).
   Canary, the counting shown to find an entry on each step: in CON-30's control (the plain app built without the
   allowance) with a second planted route `/canary` whose page holds a `style` attribute, its first load of `/` gives one
@@ -456,8 +456,8 @@ back to it.
   after a first load and after a client-side navigation. A first load parses the server's HTML and hydrates it; a
   client-side navigation renders the next page in the browser, where the component creates its markup itself. A
   `style` attribute, an inline style or a script the policy does not allow is blocked either way: the reader's page
-  loses it, and the browser raises a violation, which a reader's report endpoint would receive. The server HTML holding no `style` attribute
-  (CON-03) does not show what the browser renders.
+  loses it, and the browser raises a violation, which a reader's report endpoint would receive. The server HTML
+  holding no `style` attribute (CON-03) does not show what the browser renders.
 - Layer: consumer browser.
 - Traces: PRD-S1, PRD-W8.
 
