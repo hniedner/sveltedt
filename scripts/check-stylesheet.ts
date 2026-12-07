@@ -1,5 +1,5 @@
-// check-stylesheet: THEME-01, 02, 04, 12, 13, 34, 46, 47 and 57 and EXP-07 (spec/table.md) over the package's stylesheet, the
-// example token set and the styling guide.
+// check-stylesheet: THEME-01, 02, 04, 12, 13, 34, 46, 47 and 57 and EXP-07 (spec/table.md) over the package's
+// stylesheet, the example token set and the styling guide.
 //   node scripts/check-stylesheet.ts [--root <dir>]
 // Exit codes (docs/engineering/gates.md, G1): 0 pass, 1 finding, 2 usage or crash, 3 could not check.
 import { readFileSync } from "node:fs";

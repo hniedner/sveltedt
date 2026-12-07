@@ -231,10 +231,19 @@ test("EXP-07: a url(), src() or image-set() in a declaration or an at-rule's pre
     ],
   );
 });
+test("EXP-07: a url() in a nested rule and one spelled in a string are findings", () => {
+  assert.deepEqual(
+    found(
+      '@media (min-width: 1px) { .a { background: url(x.png) } } .b { content: "url(x)" }',
+      "EXP-07",
+    ),
+    ["background: url() loads a resource", "content: url() loads a resource"],
+  );
+});
 test("EXP-07: a name that only ends in url or src, a local() font and an @import (THEME-04's) are not its findings", () => {
   assert.deepEqual(
     found(
-      '.a { --x: var(--sdt-url, none); grid-area: imgsrc; content: "a url" } @font-face { font-family: sdt-x; src: local(sdt-x) } @import "x.css";',
+      '.a { --x: var(--sdt-url, none); filter: sdturl(1); grid-area: imgsrc; content: "a url" } @font-face { font-family: sdt-x; src: local(sdt-x) } @import "x.css"; @import url("y.css");',
       "EXP-07",
     ),
     [],

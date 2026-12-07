@@ -19,7 +19,7 @@
   the method's rule (section 2, step 7). SUP-01, SUP-03, SUP-04 and SUP-06 to SUP-10 are checked by the gate
   (steps `supply` and `dependencies`); SUP-02 and SUP-05 are retired (see the trace). REL-02 is tested by its
   behaviour test and REL-08 by the `package` step; REL-09 by its behaviour test and the `supply` step, REL-10 by its
-  behaviour test; REL-04 is held by review; the other REL statements are checked by the `supply` step
+  behaviour test; REL-04 and REL-11 are held by review; the other REL statements are checked by the `supply` step
   (`scripts/check-release.ts`).
 - **Test layers.**
   - **static check**: a scan of the repository's files, run in the gate, behind a wrapper that must find a planted

@@ -239,7 +239,7 @@ output when it listens, and MUST write nothing there when it refuses.
   | `import P from 'lib/src/lib/parts/Pager.svelte'` (record 004's own pattern) |
 
   These stay clean: `@coding_doc/sveltedt`, `@coding_doc/sveltedt/connection` and `@coding_doc/sveltedt/styles.css`;
-  `../lib/rows.ts` from `site/src/`; `../src/release.ts` from `site/browser/` (the site's own `src/`);
+  `./columns.ts` and a planted `../lib/rows.ts` from `site/src/`; `../src/release.ts` from `site/browser/` (the site's own `src/`);
   `../../scripts/check-stylesheet.ts` and `../../test/date-texts.ts`. Every tracked site source file is linted with
   both patterns.
 
@@ -1217,7 +1217,7 @@ token set, with no data request.
 
 | PRD id | Statements | Coverage |
 |---|---|---|
-| PRD-W1 | IMP-01 | in full |
+| PRD-W1 | IMP-01 | in full for static imports and exports; a dynamic `import()`, a CSS `@import` and a bundler alias are IMP-01's stated limits, held by review |
 | PRD-W4 | SRV-02, POL-01, POL-02, POL-03, POL-04, VIEW-04, FULL-06, API-05, CPAGE-03, LPAGE-05 | in part: SRV-02 binds every response, the JSON endpoint's included, but its examples show page paths only; API-05 proves the header on the route's responses |
 | PRD-W5 | SRV-01, SRV-03, SRV-04, LIST-01, LIST-02, LIST-03, LIST-04 | in part: sort by more than one column, both filter kinds, clear and reset, sizes up to 1000 (PRD-P6) and the fixed 48 px app bar come with later parts |
 | PRD-S1 | POL-01, POL-02, POL-04, VIEW-04, FULL-06, CPAGE-03, NEW-03, SWEEP-01, LPAGE-05 | in part: the client-rendered half, on every HTML page of the site's build; the server-rendered half comes with the consumer project (PRD-W8) |

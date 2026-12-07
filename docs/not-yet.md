@@ -8,8 +8,8 @@ list (a feature tested in part is listed by hand).
 
 Planned, in this order:
 
-- **The sticky header and sticky columns** (PRD-B14; [#104], [#173]): they were planned after the column and
-  selection columns, which are in place.
+- **The sticky header and sticky columns** (PRD-B14; [#104], [#173]): they come after the column and selection
+  columns, which are in place.
 - **Accessibility beyond the automated checks**: forced colours (PRD-A8), 200 % zoom, 320 px width and text spacing
   (PRD-A11), right-to-left (PRD-I3), the "Skip past table" link (PRD-A9), the contrast check over the token pairs
   (PRD-A12), the target size of every control (PRD-A6), and the criterion-by-criterion proof of PRD section 4.3
@@ -54,10 +54,10 @@ Not yet scheduled:
 - **A `CHANGELOG.md` and upgrade notes** (PRD-D5): until then, the notes of each release on GitHub say what changed and
   its upgrade impact.
 
-After the 1.0 release, as PRD-A5's hand runs:
+After the 1.0 release ([#611]):
 
-- **Further screen readers and touch** (PRD-A13, PRD-A14, PRD-E2): the task script with JAWS and Chrome, with
-  VoiceOver on iOS and with TalkBack on Android, and touch in emulated iOS Safari and Android Chrome.
+- **Further screen readers and touch** (PRD-A13, PRD-A14, PRD-E2, each a should): the task script with JAWS and Chrome,
+  with VoiceOver on iOS and with TalkBack on Android, and touch in emulated iOS Safari and Android Chrome.
 
 Not planned (owner's decisions; each may follow if adopters ask):
 
@@ -81,5 +81,6 @@ Not planned (owner's decisions; each may follow if adopters ask):
 [#414]: https://github.com/hniedner/sveltedt/issues/414
 [#460]: https://github.com/hniedner/sveltedt/issues/460
 [#461]: https://github.com/hniedner/sveltedt/issues/461
+[#611]: https://github.com/hniedner/sveltedt/issues/611
 [#637]: https://github.com/hniedner/sveltedt/issues/637
 [#638]: https://github.com/hniedner/sveltedt/issues/638

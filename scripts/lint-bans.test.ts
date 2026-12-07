@@ -43,6 +43,7 @@ async function bansOf(file: string): Promise<string[]> {
 // imports are core rules (IMP-01's harness is its own, below)
 const AT_HTML = "svelte/no-at-html-tags";
 const GLOBALS = "no-restricted-globals";
+const BUTTON_TYPE = "svelte/button-has-type";
 const IMPORTS = "no-restricted-imports";
 async function only(file: string, files: string[]) {
   const config = await configOf(file);
@@ -52,7 +53,7 @@ async function only(file: string, files: string[]) {
   const rules: Config["rules"] = {
     "no-restricted-syntax": config.rules["no-restricted-syntax"],
   };
-  for (const rule of [AT_HTML, GLOBALS])
+  for (const rule of [AT_HTML, GLOBALS, BUTTON_TYPE])
     if (config.rules[rule] !== undefined) rules[rule] = config.rules[rule];
   return {
     files,
@@ -547,6 +548,123 @@ test("GATE-03: no site component carries the spread ban, and each keeps every ot
 // no-restricted-globals', the rest no-restricted-syntax's. Its own lists, as BANNED's rows are bans every component
 // keeps, and the site fetches.
 const S3 = "a request, a cookie, web storage or a download (PRD-S3, EXP-07)";
+// EXP-07's lists as its statement gives them, written out here and not read from the config, so a name the config
+// drops goes red: each name alone, as a reference and in brackets; each URL property assigned, as an object key and
+// through setAttribute; each URL attribute in markup and through setAttribute; each loading element written out and as
+// svelte:element; `open` on each window and the document
+const S3_NAMES = [
+  "fetch",
+  "XMLHttpRequest",
+  "WebSocket",
+  "WebTransport",
+  "EventSource",
+  "RTCPeerConnection",
+  "sendBeacon",
+  "Worker",
+  "SharedWorker",
+  "serviceWorker",
+  "importScripts",
+  "cookie",
+  "cookieStore",
+  "localStorage",
+  "sessionStorage",
+  "indexedDB",
+  "caches",
+  "createObjectURL",
+  "showSaveFilePicker",
+  "showOpenFilePicker",
+  "showDirectoryPicker",
+  "fetchLater",
+  "WebSocketStream",
+  "location",
+  "navigation",
+  "Image",
+  "Audio",
+];
+const URL_PROPS = [
+  "src",
+  "srcset",
+  "href",
+  "action",
+  "formAction",
+  "poster",
+  "ping",
+  "download",
+];
+const URL_ATTRS = [
+  ...URL_PROPS.filter((a) => a !== "formAction"),
+  "formaction",
+  "xlink:href",
+  "data",
+  "background",
+  "manifest",
+];
+const LOADERS = [
+  "form",
+  "iframe",
+  "frame",
+  "object",
+  "embed",
+  "portal",
+  "base",
+  "meta",
+];
+const EXP07_FORMS: [string, string][] = [
+  ...S3_NAMES.flatMap((n): [string, string][] => [
+    [`const v = ${n};`, TS],
+    [`const v = holder["${n}"];`, TS],
+  ]),
+  ...["open", "submit", "requestSubmit", ...URL_PROPS].map(
+    (n): [string, string] => [`const v = el["${n}"];`, TS],
+  ),
+  ...URL_PROPS.flatMap((n): [string, string][] => [
+    [`el.${n} = x;`, TS],
+    [`Object.assign(el, { ${n}: x });`, TS],
+  ]),
+  ...URL_ATTRS.flatMap((n): [string, string][] => [
+    [`<div ${n}={x}></div>`, SVELTE],
+    [`el.setAttribute("${n}", x);`, TS],
+    [`el.setAttributeNS(ns, "${n}", x);`, TS],
+  ]),
+  ["el.setAttribute(`src`, x);", TS],
+  ...LOADERS.flatMap((n): [string, string][] => [
+    [
+      ["embed", "base", "meta"].includes(n) ? `<${n} />` : `<${n}></${n}>`,
+      SVELTE,
+    ],
+    [`<svelte:element this="${n}"></svelte:element>`, SVELTE],
+    [`<svelte:element this={"${n}"}></svelte:element>`, SVELTE],
+  ]),
+  ...[
+    "window",
+    "globalThis",
+    "self",
+    "top",
+    "parent",
+    "opener",
+    "frames",
+    "document",
+  ].map((o): [string, string] => [`${o}.open(x);`, TS]),
+  ["el.ownerDocument.open();", TS],
+  ["(window as Window).open(x);", TS],
+  ["window!.open(x);", TS],
+  ["const { open: o } = window;", TS],
+  ['await import("https://cdn.example/x.js");', TS],
+  ["import(x);", TS],
+  ["history.back();", TS],
+  ['window.history.pushState(s, "", u);', TS],
+  ["navigator.storage.getDirectory();", TS],
+  ["CSS.paintWorklet.addModule(u);", TS],
+  ['el.style.setProperty("background-image", `url(${u})`);', TS],
+  ["el.style.backgroundImage = `url(${u})`;", TS],
+  ['el.style.cssText = "background: url(x.png)";', TS],
+  ['new FontFace("x", "url(x.woff2)");', TS],
+  ['el.style.maskImage = "image-set(\\"x.png\\" 1x)";', TS],
+  ['<svg><rect fill="url(https://cdn.example/y.svg#g)" /></svg>', SVELTE],
+  ['<button type="submit">x</button>', SVELTE],
+  ['<input type="image" alt="x" />', SVELTE],
+  ['<a href="https://x.example">x</a>', SVELTE],
+];
 const REQUESTS: [string, string][] = [
   ['fetch("/rows");', TS],
   ['window.fetch("/rows");', TS],
@@ -612,6 +730,7 @@ const REQUESTS: [string, string][] = [
   ['<svelte:element this="form"></svelte:element>', SVELTE],
   ['<svelte:element this={"iframe"}></svelte:element>', SVELTE],
   ['<script lang="ts">fetch(x);</script>', SVELTE],
+  ...EXP07_FORMS,
 ];
 // @spec("EXP-07")
 for (const [text, path] of REQUESTS)
@@ -622,6 +741,15 @@ for (const [text, path] of REQUESTS)
       JSON.stringify(found.map((m) => m.message.slice(0, 60))),
     );
   });
+
+// @spec("EXP-07")
+test("EXP-07: a button with no type is a finding of svelte/button-has-type, as it would submit a form around the table", async () => {
+  const found = await findings("<button>x</button>", SVELTE);
+  assert.ok(
+    found.some((m) => m.ruleId === BUTTON_TYPE),
+    JSON.stringify(found.map((m) => m.ruleId)),
+  );
+});
 
 // A near miss of each EXP-07 ban stays clean: a ban that fires on everything goes red here
 const NEAR: [string, string][] = [
@@ -634,6 +762,34 @@ const NEAR: [string, string][] = [
   ["event.submitter; const storage = 1;", TS],
   ['<p data-id={x} title={x}>x</p><button type="button">x</button>', SVELTE],
   ['<svelte:element this="p"></svelte:element>', SVELTE],
+  [
+    '<svelte:element this={tag}></svelte:element><svelte:element this={"p"}></svelte:element>',
+    SVELTE,
+  ],
+  ["<Form /><Meta /><Base />", SVELTE],
+  [
+    '<a href="#end">x</a><a href="#{id}-end">x</a><svg><use href="#icon" /><rect fill="url(#g)" /></svg>',
+    SVELTE,
+  ],
+  ['<button type="button">x</button><input type="search" />', SVELTE],
+  [
+    'const ref = "url(#g)"; const t = "a url"; const history = []; history.push(1);',
+    TS,
+  ],
+  ["<Part data={x} {href} src={y} />", SVELTE],
+  [
+    'const o = { location: "before", action: "hide", src: 1 }; class C { cookie = 1; action = ""; m() { this.action = "x"; } }',
+    TS,
+  ],
+  ["interface T { navigation: string; caches: number }", TS],
+  [
+    "const { open } = props; el.document2.opened; x.submit; props.onsubmit();",
+    TS,
+  ],
+  [
+    'el.setAttributeNS("src", "aria-label", x); el.setAttribute("datatype", x);',
+    TS,
+  ],
 ];
 for (const [text, path] of NEAR)
   test(`EXP-07: ${text} in ${path} stays clean`, async () => {
@@ -653,8 +809,44 @@ test("EXP-07: every tracked component source file is linted with the request ban
     assert.ok(
       entry &&
         (entry[0] === 2 || entry[0] === "error") &&
-        entry.slice(1).some((g) => typeof g === "object" && g.name === "open"),
+        entry
+          .slice(1)
+          .some((g) => typeof g === "object" && g.name === "open") &&
+        entry
+          .slice(1)
+          .some((g) => typeof g === "object" && g.name === "history"),
       `${file} lacks the ban of the global open`,
+    );
+    if (!file.endsWith(".svelte")) continue;
+    const type = (await configOf(file)).rules[BUTTON_TYPE];
+    const severity = Array.isArray(type) ? type[0] : type;
+    assert.ok(
+      severity === 2 || severity === "error",
+      `${file} lacks ${BUTTON_TYPE}`,
+    );
+  }
+});
+
+test("EXP-07: the library's tests, the site and the scripts carry no request ban (the site fetches)", async () => {
+  const others = [
+    ...tracked("src/lib").filter((f) => f.endsWith(".test.ts")),
+    ...tracked("site", "scripts"),
+  ];
+  assert.ok(
+    others.some((f) => f.startsWith("site/")),
+    "no site file was found",
+  );
+  for (const file of others) {
+    assert.ok(
+      !(await bansOf(file)).some((b) => b.startsWith(S3)),
+      `${file} has the request ban`,
+    );
+    const globals = (await configOf(file)).rules[GLOBALS];
+    assert.ok(
+      globals === undefined ||
+        (Array.isArray(globals) ? globals[0] : globals) === 0 ||
+        (Array.isArray(globals) ? globals[0] : globals) === "off",
+      `${file} bans a global`,
     );
   }
 });
@@ -754,6 +946,11 @@ const IMPORT_NEAR: [string, string][] = [
   ],
   ['import "@coding_doc/sveltedt/styles.css";', SITE_TS],
   ['import { rows } from "../lib/rows.ts";', SITE_TS],
+  ['import { columns } from "./columns.ts";', SITE_TS],
+  ['import { x } from "../src/library/x.ts";', "site/server.ts"],
+  ['import { x } from "../../distinct/x.ts";', SITE_TS],
+  ['import { x } from "@coding_doc/sveltedt/srcs";', SITE_TS],
+  ['import { x } from "@coding_doc/sveltedt-extra/src/x";', SITE_TS],
   ['import { pages } from "../src/release.ts";', SITE_DEEP],
   ['import { check } from "../../scripts/check-stylesheet.ts";', SITE_DEEP],
   ['import { texts } from "../../test/date-texts.ts";', SITE_TS],

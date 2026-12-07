@@ -204,41 +204,68 @@ const classBans = [
 // starts no download; data comes in through the props and goes out through the application's `send`. A name below is
 // banned as any identifier, so a global call, a member of window, globalThis, self, navigator or document and a
 // destructured name are all caught; the bracket form is the second ban, a bare global `open` the no-restricted-globals
-// block below. A name reached through a variable or built from strings is left to review. The stylesheet's url() and
-// image-set() are EXP-07's finding in scripts/check-stylesheet.ts, its @import THEME-04's.
+// block below. A name reached through a variable or built from strings is left to review. The stylesheet's url(), src()
+// and image-set() are EXP-07's finding in scripts/check-stylesheet.ts, its @import THEME-04's.
 const S3 =
   "a request, a cookie, web storage or a download (PRD-S3, EXP-07): the table, the local data source and the connection helper start none; data comes in through the props and goes out through the application's send";
 const S3_NAMES =
-  "fetch|XMLHttpRequest|WebSocket|WebTransport|EventSource|RTCPeerConnection|sendBeacon|Worker|SharedWorker|serviceWorker|importScripts|cookie|cookieStore|localStorage|sessionStorage|indexedDB|caches|createObjectURL|location|navigation|Image|Audio";
+  "fetch|XMLHttpRequest|WebSocket|WebTransport|EventSource|RTCPeerConnection|sendBeacon|Worker|SharedWorker|serviceWorker|importScripts|cookie|cookieStore|localStorage|sessionStorage|indexedDB|caches|createObjectURL|showSaveFilePicker|showOpenFilePicker|showDirectoryPicker|fetchLater|WebSocketStream|location|navigation|Image|Audio";
 // The attributes and properties whose value the browser loads, follows or submits to
 const URL_PROPS = "src|srcset|href|action|formAction|poster|ping|download";
 const URL_ATTRS = `${URL_PROPS}|xlink:href|data|background|manifest`;
 // The elements that load, submit or navigate by themselves
 const LOADERS = "form|iframe|frame|object|embed|portal|base|meta";
+// A CSS function that loads a resource, in a string of a script or of markup (an inline style set from a script, an
+// SVG paint); url(#id), a reference inside the document, loads nothing
+const LOADS = "/\\b(url|src|image-set)\\((?!['\"]?#)/i";
 const requestBans = [
-  [`Identifier[name=/^(${S3_NAMES})$/]`],
+  // not as a key of an object literal, a class or an interface: such a name is the application's own (a drop's
+  // `location`), not the browser's API
+  [
+    `Identifier[name=/^(${S3_NAMES})$/]:not(ObjectExpression > Property > Identifier.key, PropertyDefinition > Identifier.key, TSPropertySignature > Identifier.key, MethodDefinition > Identifier.key)`,
+  ],
+  ["ImportExpression"],
   [
     `MemberExpression[computed=true]${named("property", `/^(${S3_NAMES}|open|submit|requestSubmit|${URL_PROPS})$/`)}`,
   ],
+  // any call of a method named open (window.open, (window as Window).open, document.open), and open destructured
+  // from a window
+  ["CallExpression[callee.property.name='open']"],
   [
-    "MemberExpression[property.name='open']:matches([object.name=/^(window|globalThis|self|top|parent|opener|frames|document)$/], [object.property.name=/^(window|defaultView|document|ownerDocument)$/])",
+    "VariableDeclarator[init.name=/^(window|globalThis|self|top|parent|opener)$/] > ObjectPattern > Property[key.name='open']",
   ],
   ["CallExpression[callee.property.name=/^(submit|requestSubmit)$/]"],
+  [
+    "MemberExpression[object.name=/^(window|globalThis|self|top|parent)$/][property.name='history']",
+  ],
+  ["MemberExpression[object.name='navigator'][property.name='storage']"],
+  ["MemberExpression[property.name='addModule']"],
+  [`Literal[value=${LOADS}]`],
+  [`TemplateElement[value.cooked=${LOADS}]`],
   [
     `CallExpression[callee.property.name='setAttribute']${named("arguments.0", `/^(${URL_ATTRS})$/i`)}`,
   ],
   [
     `CallExpression[callee.property.name='setAttributeNS']${named("arguments.1", `/^(${URL_ATTRS})$/i`)}`,
   ],
-  [`AssignmentExpression[left.property.name=/^(${URL_PROPS})$/]`],
+  // an element's property assigned or set through Object.assign; a field of the library's own class (this.action)
+  // is not an element's
   [
-    `ObjectExpression > Property:matches([key.name=/^(${URL_PROPS})$/], [key.value=/^(${URL_PROPS})$/])`,
+    `AssignmentExpression[left.object.type!='ThisExpression'][left.property.name=/^(${URL_PROPS})$/]`,
+  ],
+  [
+    `CallExpression[callee.object.name='Object'][callee.property.name='assign'] > ObjectExpression > Property:matches([key.name=/^(${URL_PROPS})$/], [key.value=/^(${URL_PROPS})$/])`,
   ],
 ].map(([selector]) => ({ selector, message: S3 }));
 const requestMarkupBans = [
   [
-    `:matches(SvelteAttribute, SvelteShorthandAttribute)[key.name=/^(${URL_ATTRS})$/i]`,
+    `SvelteElement[kind!='component'] > SvelteStartTag > :matches(SvelteAttribute, SvelteShorthandAttribute)[key.name=/^(${URL_ATTRS})$/i]:not([value.0.type='SvelteLiteral'][value.0.value=/^#/])`,
   ],
+  // a button or input that submits the application's form around the table
+  [
+    "SvelteElement[kind='html'][name.name=/^(button|input)$/i] > SvelteStartTag > SvelteAttribute[key.name=/^type$/i][value.0.value=/^(submit|image)$/i]",
+  ],
+  [`SvelteLiteral[value=${LOADS}]`],
   [`SvelteElement[kind='html'][name.name=/^(${LOADERS})$/i]`],
   [
     `SvelteElement[name.name='svelte:element'] > SvelteStartTag > SvelteAttribute[key.name='this'][value.0.value=/^(${LOADERS})$/i]`,
@@ -405,14 +432,22 @@ export default [
         ...requestBans,
         ...requestMarkupBans,
       ],
+      // EXP-07: a button with no type submits the application's form around the table (a submit type is the
+      // markup ban's)
+      "svelte/button-has-type": "error",
     },
   },
   {
-    // EXP-07: the global `open` (window.open); scope-aware, so a local `open` stays allowed
+    // EXP-07: the globals `open` (window.open) and `history` (a navigation); scope-aware, so a local of either name
+    // stays allowed
     files: ["src/lib/**"],
     ignores: ["**/*.test.ts"],
     rules: {
-      "no-restricted-globals": ["error", { name: "open", message: S3 }],
+      "no-restricted-globals": [
+        "error",
+        { name: "open", message: S3 },
+        { name: "history", message: S3 },
+      ],
     },
   },
   // PRD-E1: browser APIs above the support floor, in TypeScript and components (the Node scripts use none). It flags only part of

@@ -117,13 +117,13 @@ Releases come from the commit headers (`spec/release.md`, REL-01 to REL-11; PRD-
 minor, anything else the patch.
 
 **What counts as breaking** (PRD-K3; REL-11): a commit that makes one of these changes marks its header with `!`.
-"Removing an `exports` path or condition; removing or renaming a prop, callback, snippet, message key or token;
-changing a payload shape, a default role or a default English accessible name; raising the Svelte or browser floor;
-removing or renaming a public class or moving it to another element; removing a documented ARIA state selector;
-changing a variant's default or the element a hook lands on." The public classes and the ARIA state selectors are in
-the [styling guide](docs/styling.md#classes). "A change to a token's fallback value is a minor, named in the release
-notes." "Deprecation: in a minor, with a documented replacement and a development-only warning; removal only in the
-next major."
+PRD-K3: "Breaking: removing an `exports` path or condition (READ); removing or renaming a prop, callback, snippet,
+message key or token; changing a payload shape, a default role or a default English accessible name; raising the Svelte
+or browser floor; removing or renaming a public class or moving it to another element; removing a documented ARIA state
+selector; changing a variant's default or the element a hook lands on." The public classes and the ARIA state selectors
+are in the [styling guide](docs/styling.md#classes). "A change to a token's fallback value is a minor, named in the
+release notes." "Deprecation: in a minor, with a documented replacement and a development-only warning; removal only in
+the next major."
 
 **The release summary.** Every release's notes open with `docs/release-summary.md`, followed by the list of its
 commits. A pull request with a commit that would release rewrites that file, or CI's `static` job fails. The file
