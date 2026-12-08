@@ -31,6 +31,8 @@ const EARLIER: readonly { href: string; shows: string }[] = [
   { href: "/?tokens=none", shows: "Order 07" },
   { href: "/host-none.html?controls", shows: "Reset table" },
   { href: "/host-bootstrap.html?controls", shows: "Reset table" },
+  { href: "/host-none.html?controls&placeholder", shows: "Search" },
+  { href: "/host-none.html?rowheader", shows: "Beta" },
 ];
 
 // Each view once, those the release list links and the earlier ones, with the text it shows

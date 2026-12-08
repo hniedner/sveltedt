@@ -63,12 +63,11 @@ is in [What SvelteDT does not do yet](not-yet.md). SvelteDT holds:
   focus leaves it. If the window loses focus right after the move, for example when the user switches window, the table
   gives up that focus while it is still the active element and focus lands on the page body. With invalid input there is
   no table, so a focused button that goes then leaves focus on the page body. The move holds in an application
-  compiled with Svelte's `experimental.async` option too (proved in the simulated DOM). "Cancel" takes no focus when it
-  appears
-  and "Try again" none when it appears or returns; Tab reaches "Try again" after the actions, and "Cancel" after the
-  actions and before the controls in the cells; axe finds no serious or critical violation in the long-loading, busy,
-  stopped and failed states, on `/slow.html` and with no token defined on `/slow-plain.html` (proved in Chromium,
-  Firefox and WebKit);
+  compiled with Svelte's `experimental.async` option too (proved in the simulated DOM). "Cancel" takes no focus when
+  it appears and "Try again" none when it appears or returns; Tab reaches "Try again" after the actions, and "Cancel"
+  after the actions and before the controls in the cells; axe finds no serious or critical violation in the
+  long-loading, busy, stopped and failed states, on `/slow.html` and with no token defined on `/slow-plain.html`
+  (proved in Chromium, Firefox and WebKit);
 - the four words of a slow load ("Still loading", "Cancel", "Loading stopped", "Try again") as the `messages` keys
   `stillLoading`, `cancel`, `stopped` and `retry`, shown as plain text;
 - every fixed word as a `messages` prop with an English default;

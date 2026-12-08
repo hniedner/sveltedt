@@ -25,7 +25,7 @@ export const release: Release = {
     {
       name: "Focus kept when a control goes, also under experimental.async",
       sentence:
-        'When "Try again" goes while it has focus, focus moves to the table, not to the page body, and the same holds for "Cancel" and for a detail row that closes while focus is inside it, now also when the application compiles with Svelte\'s experimental.async: on the failing connection page, press "Try again" with the keyboard; this site is compiled without that option, which the unit tests cover.',
+        'When "Try again" or "Cancel" goes while it has focus, focus moves to the table, and when a detail row closes while focus is inside it, to that row\'s details button, not to the page body, now also when the application compiles with Svelte\'s experimental.async: the failing connection page shows "Try again"; press it with the keyboard and focus moves to the table. This site is compiled without that option, which the unit tests cover.',
       views: [
         {
           label: "Try again on the failing connection page",
