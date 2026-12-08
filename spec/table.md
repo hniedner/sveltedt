@@ -49,7 +49,8 @@ to the consumer as one callback (stated with the statements that add user action
   statements of milestone 6 add `selection`, `onselectrow(event)` and `onselectpage(selected)` (section 13), the
   sticky statements `stickyHeader`, `stickyTop` and a column's `sticky` (section 14), and the child-row statements the
   snippet `detail` (rendered with `{ row }`), `detailName({ row })`, `expanded` and `onexpand(next)` (section 15); and the class hooks of milestone 8
-  a column's `class`, `headerClass` and `align`, `rowClass({ row })` and `cellClass({ row, column })` (section 17). Every function and snippet in these props follows
+  a column's `class`, `headerClass` and `align`, `rowClass({ row })` and `cellClass({ row, column })` (section 17); and
+  the footer statements of milestone 13 a column's `footer` (text, or a snippet rendered with `{ column }`, section 20). Every function and snippet in these props follows
   "One object argument" below.
 - **Orders in examples** are written `[code asc, name desc]`: the lead first; `asc` is `{ id, direction: 'asc' }`.
   Column Name has id `name`, Code has id `code`, Date has id `date`. Every sortable column in an example allows both
@@ -82,7 +83,7 @@ to the consumer as one callback (stated with the statements that add user action
   id or a class, except THEME-09 and THEME-49, which test the public classes of PRD-K3 themselves, THEME-48 and
   THEME-50, which test where the stylesheet's internal classes sit, and THEME-23, THEME-24, THEME-27, THEME-28,
   THEME-29, THEME-53, THEME-54 and THEME-65, which test the classes the hook props write and the THEME-09 classes
-  beside them, and CHILD-01, whose header cell's visible text is read as its text outside the visually hidden
+  beside them, FTR-01 and FTR-08, which test the classes a footer cell carries and those it does not, and CHILD-01, whose header cell's visible text is read as its text outside the visually hidden
   `sdt-sr-only` element. One
   component test of a column's `align`, which carries no statement's id since THEME-26 is tested in a real browser, may
   read the internal alignment classes `sdt-center` and `sdt-end` it writes, so the markup's mutants can be killed. The
@@ -5193,7 +5194,8 @@ zoom or the 320 view of PRD section 4.3. In the examples the table has 200 rows 
 and Date, each Date cell holding a link "Go <row>"; "the bar" is a fixed element of the page `stickyTop` px tall at the
 viewport top. A later branch states the paint order and opacity of the stuck parts (PRD-T2), the progress indicator beside the stuck header
 (PRD-B22), the offsets after a viewport resize (STK-05), the order emitted while sticky columns are given, the zoom
-view's 2.4.11 row, and that no listener on `window`, `document` or a media query outlives the table.
+view's 2.4.11 row, and that no listener on `window`, `document` or a media query outlives the table. The footer cells of
+section 20 stick with their column.
 
 **STK-01** With `stickyHeader`, the header row MUST stay at `stickyTop` below the viewport top while the document
 scrolls its body rows under it.
@@ -6649,6 +6651,182 @@ given row, drawn or not.
 - Layer: component.
 - Traces: PRD-P6, PRD-A4, PRD-B13, PRD-B27.
 
+## 20. Column footers (FTR, milestone 13)
+
+These statements add a column's `footer`: text, or a snippet rendered with `{ column }` (PRD-B28). A column **has a
+footer** when its `footer` is a snippet or a text that is not empty (Conventions: `" "` is empty); absent, `null`, `""`
+and `" "` are none. The footer row is the one row of the table's `tfoot`; the table fills it with what the columns
+give and computes nothing for it (no totals). A snippet that renders nothing still counts as a footer: the table cannot
+see what a snippet renders (stated limit). In the examples the columns are Name, Code and Date over the rows r1 and
+r2; "the footers" lists each shown column's footer cell in display order, `·` standing for an empty cell. The sticky
+columns of section 14 are not built yet; their build makes the footer cells of a sticky column stick with it.
+
+Covered by earlier statements, rows added by this group's build (their words reach every state or the whole mounted
+life): FILT-30 (`footerInvalid` with Code sortable and `onreset` given: "Reset table" is shown beside the alert);
+RND-13 (a `footerInvalid` input with footers given: the alert is the only state, no `tfoot`, no `table`).
+
+**FTR-01** While a shown column has a footer, the table MUST hold one `tfoot` with one row, holding one cell per
+shown column in display order with that column's footer, an empty cell under a shown column without one, and one
+empty cell each under the box column and the details column.
+- Examples (the test runs every row, each also rendered with Svelte's server renderer and hydrated: the same `tfoot`
+  before and after hydration, and no hydration mismatch):
+
+  | Props | The `tfoot` row's cells, in order |
+  |---|---|
+  | Name `footer 'Total'` | `Total`, `·`, `·` |
+  | Code `footer` a snippet rendering `<strong>2 codes</strong>` | `·`, a cell holding the `strong` "2 codes", `·` |
+  | Name `footer 'Total'`, Code the snippet above, Date none | `Total`, the `strong`, `·` |
+  | as the row above, `selection` and `detail` given | `·` (box), `·` (details), `Total`, the `strong`, `·` |
+  | Name `footer 'Total'`, Code `footer ''` | `Total`, `·`, `·` |
+  | Name `footer '<b>x</b>'` | the text `<b>x</b>`, no `b` element; `·`, `·` |
+
+  In every row each footer cell is a `td` (role `cell`); the `tfoot` row carries no `sdt-row` and no cell of it
+  carries `sdt-cell` (PRD-K3: those classes mark the body's data rows and cells). In the snippet rows the snippet
+  receives one object whose `column` is the column object given (`===`).
+- Reason: a footer is the application's text about the column, read with the column's header above it ("Code, 2
+  codes"); a `th` would be a second column header. The box and details columns keep their places so each footer
+  stays under its column.
+- Layer: component.
+- Traces: PRD-B28, PRD-K3.
+
+**FTR-02** While no shown column has a footer, the table MUST NOT hold a `tfoot`, on the server render as in the
+browser.
+- Examples (the test runs every row, each also rendered with Svelte's server renderer):
+
+  | Props |
+  |---|
+  | no column gives a `footer` |
+  | every column `footer null` |
+  | every column `footer ''` |
+  | every column `footer ' '` |
+  | Name `footer 'Total'`, `columnState { hidden: ['name'] }` |
+
+- Reason: a row of empty cells reads as a fault and a screen reader reads it as a row of blanks; a footer is hidden
+  with its column (PRD-B28). DataTables hides an empty footer too (`tfoot:empty`, FETCHED 2026-12-08).
+- Layer: component.
+- Traces: PRD-B28.
+
+**FTR-03** The footer cells MUST follow a change of `columnState.hidden` and `columnState.order`, and the footer row
+MUST appear and go as a shown column comes to have a footer and no longer has one.
+- Examples (the test runs the rows in order on one mounted table; Name `footer 'N'`, Code `footer 'C'`, Date
+  `footer 'D'`; after each change the footers in display order):
+
+  | Change | The footers |
+  |---|---|
+  | (mount) | `N`, `C`, `D` |
+  | `columnState { hidden: ['code'] }` | `N`, `D` |
+  | `columnState { hidden: ['code'], order: ['date', 'name', 'code'] }` | `D`, `N` |
+  | `columnState { hidden: [], order: ['date', 'name', 'code'] }` | `D`, `N`, `C` |
+  | `columnState { hidden: ['name', 'code', 'date'] }` | no `tfoot` |
+  | `columnState { hidden: [] }`, then Name's `footer` changed to `'N2'` | `N2`, `C`, `D` |
+
+- Reason: PRD-B28 moves and hides a footer with its column.
+- Layer: component.
+- Traces: PRD-B28.
+
+**FTR-04** Each footer cell MUST span its column horizontally: its left edge and width within 1 px of its column's
+header cell.
+- Examples (the test runs every row; the columns page with `?widths&footer`):
+
+  | Case |
+  |---|
+  | `columnState.widths` given, `oncolumnstate` applying each next state |
+  | after Right on Name's separator, once the next state is applied |
+
+- Reason: PRD-B28 resizes a footer with its column. Without sizing the browser lays each column out over all its cells,
+  the footer's included, which is the table model itself.
+- Layer: real browser (Chromium, Firefox, WebKit).
+- Traces: PRD-B28.
+
+**FTR-05** A footer cell MUST be a `cell` to assistive technology, set apart in bold, with the body cells' padding and
+no border of its own but the column edges of `cellBorders`, and aligned as its column.
+- Examples (the test runs every row; the columns page with `?footer`, where Name's footer is "2 items", Date's a snippet,
+  and Code has `align: 'end'` and `footer 'C'`):
+
+  | Read | Expected |
+  |---|---|
+  | the accessibility tree: Name's footer cell | role `cell`, not `columnheader` |
+  | axe over the page | no serious or critical violation |
+  | Name's footer cell: computed `font-weight` | 700 or more |
+  | Code's footer cell: computed padding (block, inline) | 8 px, 10 px |
+  | Name's footer cell: computed border widths, all four sides | 0 |
+  | `cellBorders` true: the inline-end border of Name's and Code's footer cells; Date's (last) | 1 px or more each; 0 |
+  | Code's footer cell: computed `text-align` | `end` or `right` |
+
+- Reason: a total in normal weight directly under the data reads as one more data row; bold under the rule of
+  PRD-T17 marks a summary row, as DataTables' footer cells (`th`, bold) look. The padding and borders keep the
+  footer on the body cells' grid. One declaration each, so a column's `class` or an application rule takes it back
+  (THEME-11).
+- Layer: real browser (Chromium, Firefox, WebKit).
+- Traces: PRD-B28, PRD-T17.
+
+**FTR-06** For a `footer` that is neither a text, a snippet nor null, the table MUST render the alert of RND-05 and
+write the console line of RND-17 for `footerInvalid`, which names no place.
+- Examples (as RND-05; the test runs every row: one element with `role="alert"` holding `invalidInput`'s text, no
+  `table` element, and the console line of the row):
+
+  | Input | Console line |
+  |---|---|
+  | Name `footer 5` | `SvelteDT: footerInvalid: A column footer is not valid.` |
+  | Name `footer true` | the same |
+  | Name `footer {}` | the same |
+  | Name `footer ['a']` | the same |
+  | Name `align 'left'`, Code `footer 5` | `SvelteDT: alignInvalid: A column alignment is not valid.` |
+  | Name `footer 5`, `striped 'yes'` | `SvelteDT: footerInvalid: A column footer is not valid.` |
+
+- Reason: a footer the type refuses, from an untyped caller, would print `[object Object]` or `5` in the footer; the
+  order puts it after the column's alignment and before the table's variants, as the column's own settings come
+  first (THEME-61).
+- Layer: component.
+- Traces: PRD-B28, PRD-B16.
+
+**FTR-07** The footer row MUST show in every status the table is drawn in.
+- Examples (the test runs every row; Name `footer 'Total'`; the footers are `Total`, `·`, `·` in each):
+
+  | Props |
+  |---|
+  | `status 'ready'`, 2 rows |
+  | `status 'ready'`, no rows (the empty text in the body) |
+  | `status 'loading'` |
+  | `status 'failed'` |
+  | `status 'stopped'` |
+  | `status 'ready'`, `busy` |
+
+- Reason: the footer is the application's text about the columns, not about the page shown; it keeps its place while
+  the body changes, so the table does not jump.
+- Layer: component.
+- Traces: PRD-B28.
+
+**FTR-08** A column's `class` and `align` MUST reach its footer cell as they reach its body cells, and its
+`headerClass` and the table's `cellClass` MUST NOT.
+- Examples (the test runs every row; Name `footer 'Total'`):
+
+  | Name's props, the table's props | Name's footer cell's classes |
+  |---|---|
+  | `class 'w-32 tabular'` | `w-32` and `tabular` |
+  | `align 'end'` | `sdt-end` |
+  | `align 'center'` | `sdt-center` |
+  | `headerClass 'hc'`, `cellClass` returning `'cc'` | neither `hc` nor `cc` |
+
+- Reason: a total under an end-aligned number column must be end-aligned; DataTables adds `columns.className` to the
+  header and footer cells alike (`dataTables.js`, FETCHED 2026-12-08). `cellClass` takes a row, which a footer has
+  not.
+- Layer: component.
+- Traces: PRD-B28, PRD-T7.
+
+**FTR-09** A grip drag moved over another column's footer cell MUST show that column's landing mark of COL-39, and
+released there MUST move the dragged column to that column's place, as over its body cells (COL-14).
+- Examples (the test runs every row; the columns page with `?footer`; Name's grip dragged by mouse):
+
+  | Released over | `oncolumnstate`'s `order` | The landing mark during the move |
+  |---|---|---|
+  | Date's footer cell | `['code', 'date', 'name']` | on Date's header cell, at its end |
+  | Code's footer cell | `['code', 'name', 'date']` | on Code's header cell, at its end |
+
+- Reason: COL-14 drops over a column's header cell or one of its cells; the footer cell is one of them.
+- Layer: real browser (Chromium, Firefox, WebKit).
+- Traces: PRD-B28, PRD-B11.
+
 ## Trace
 
 ### Statement -> PRD
@@ -7050,6 +7228,15 @@ given row, drawn or not.
 | ROWS-06 | PRD-P6 |
 | ROWS-07 | PRD-P6, PRD-B1 |
 | ROWS-08 | PRD-P6, PRD-A4, PRD-B13, PRD-B27 |
+| FTR-01 | PRD-B28, PRD-K3 |
+| FTR-02 | PRD-B28 |
+| FTR-03 | PRD-B28 |
+| FTR-04 | PRD-B28 |
+| FTR-05 | PRD-B28, PRD-T17 |
+| FTR-06 | PRD-B28, PRD-B16 |
+| FTR-07 | PRD-B28 |
+| FTR-08 | PRD-B28, PRD-T7 |
+| FTR-09 | PRD-B28, PRD-B11 |
 
 ### PRD must -> statements (the musts the statements so far touch)
 
@@ -7066,7 +7253,7 @@ state in their own statements.
 | PRD-B6 | FILT-01, FILT-27, FILT-28, FILT-13, FILT-14, FILT-03, FILT-15, FILT-16, FILT-05, FILT-29, FILT-37, FILT-02, FILT-34, FILT-69, FILT-11, FILT-12, FILT-06, FILT-19, FILT-07, FILT-20, FILT-21, FILT-63, FILT-35, FILT-36, FILT-32, FILT-41, FILT-42, FILT-43, FILT-44, FILT-48, FILT-49, FILT-57, FILT-58, FILT-59, FILT-60, FILT-70 | in full |
 | PRD-B7 | FILT-17, FILT-04, FILT-29, FILT-02, FILT-11, FILT-12, FILT-06, FILT-19, FILT-07, FILT-20, FILT-21, FILT-63, FILT-36, FILT-22, FILT-32, FILT-52, FILT-53, FILT-47, FILT-18, FILT-61, FILT-62, FILT-70 | in full for the columns so far |
 | PRD-B10 | COL-01, COL-24, COL-02, COL-05, COL-06, COL-03, COL-04, SORT-07, SORT-26, FILT-23, FILT-51, COL-25, COL-29, COL-26, COL-27, COL-28, COL-40, SORT-27 | in full |
-| PRD-B11 | COL-09, COL-08, COL-10, COL-11, COL-12, COL-30, COL-38, COL-25, COL-13, COL-14, COL-15, COL-16, COL-17, COL-18, COL-19, COL-39, COL-20, SEL-09, STK-07, CHILD-08 | in full |
+| PRD-B11 | COL-09, COL-08, COL-10, COL-11, COL-12, COL-30, COL-38, COL-25, COL-13, COL-14, COL-15, COL-16, COL-17, COL-18, COL-19, COL-39, COL-20, SEL-09, STK-07, CHILD-08, FTR-09 | in full |
 | PRD-B12 | COL-21, COL-22, COL-31, COL-32, COL-33, COL-34, COL-35, COL-36, COL-25, COL-37, SEL-12, CHILD-12 | in full |
 | PRD-A6 | COL-33, A11Y-39, THEME-22 | in full |
 | PRD-A7 | COL-08, COL-22, COL-32 | in full: the two drags are the grip's (COL-14) and the separator's (COL-31); the chooser's buttons (COL-08, COL-32) are their single-pointer ways and, as buttons, their keyboard ways, and the separator's keys (COL-22) a second keyboard way for widths |
@@ -7075,6 +7262,7 @@ state in their own statements.
 | PRD-B14 | STK-01, STK-04, STK-09, STK-10, STK-03, STK-05, STK-06, STK-07, STK-08, STK-11, STK-13 | in part: the later sticky branch states the rest (section 14's set-up) |
 | PRD-D3 | STK-10 | in part: the warning for design D's layout duty; the accessibility statement itself comes with the documentation group |
 | PRD-A11 | STK-04, A11Y-40, A11Y-41, A11Y-42, A11Y-49, THEME-42 | in full, by the clipping check of PRD section 4.3, which tests overlap between controls only |
+| PRD-B28 | FTR-01, FTR-02, FTR-03, FTR-04, FTR-05, FTR-06, FTR-07, FTR-08, FTR-09 | in full |
 | PRD-B27 | CHILD-01, CHILD-02, CHILD-03, CHILD-04, CHILD-05, CHILD-17, CHILD-14, CHILD-15, CHILD-11, CHILD-06, CHILD-07, CHILD-13, CHILD-08, CHILD-12, CHILD-16, CHILD-18, CHILD-19, CHILD-09, CHILD-10, ROWS-08 | in full |
 | PRD-B25 | FILT-40, FILT-41, FILT-42, FILT-48, FILT-43, FILT-44, FILT-49, FILT-57, FILT-58, FILT-45, FILT-46, FILT-32, FILT-55, FILT-54 | in full |
 | PRD-B29 | FILT-52, FILT-18, FILT-64, FILT-12, FILT-47 | in full |
@@ -7082,7 +7270,7 @@ state in their own statements.
 | PRD-B9 | PAGE-41, and PAGE-01 to PAGE-27 except PAGE-19 and PAGE-20 | in full |
 | PRD-B26 | PAGE-37, PAGE-38, PAGE-39, PAGE-40, PAGE-16, PAGE-19, I18N-01 | in full |
 | PRD-B15 | STATE-01, STATE-02, STATE-03, SEL-13, CHILD-17, STATE-04, STATE-06, STATE-07, STATE-08, A11Y-15, RND-13, A11Y-05, STATE-20, STATE-21, A11Y-21, STATE-28 | in full |
-| PRD-B16 | RND-05, RND-09, RND-10, RND-13, RND-14, RND-17, STATE-08, EXP-02, EXP-04, SORT-15, SORT-16, STATE-22, STATE-24, FILT-32, FILT-39, COL-25, SEL-10, CHILD-09, THEME-31, THEME-55, THEME-56, THEME-38, THEME-61, STK-11 | in full for the props so far; later groups state the faults of their own props in their own statements |
+| PRD-B16 | RND-05, RND-09, RND-10, RND-13, RND-14, RND-17, STATE-08, EXP-02, EXP-04, SORT-15, SORT-16, STATE-22, STATE-24, FILT-32, FILT-39, COL-25, SEL-10, CHILD-09, THEME-31, THEME-55, THEME-56, THEME-38, THEME-61, STK-11, FTR-06 | in full for the props so far; later groups state the faults of their own props in their own statements |
 | PRD-B17 | EXP-02, EXP-01, EXP-07 | in full |
 | PRD-B31 | EXP-04, EXP-06, EXP-05 | in full |
 | PRD-B18 | ID-01, ID-02, ID-03, CHILD-11 | in part: each later group that adds an id reference states its instances in its own statement |
@@ -7121,10 +7309,10 @@ state in their own statements.
 | PRD-T16 | THEME-12 | in full |
 | PRD-T6 | THEME-62, THEME-63, THEME-64, THEME-61, THEME-20, THEME-41, THEME-36, THEME-38 | in part: the stripe on sticky cells comes with the sticky columns (#104) |
 | PRD-E1 | THEME-57 | in part: the stylesheet's static check; the JavaScript floor is eslint-plugin-compat's (docs/decisions/001-quality-tooling.md), and the browser runs are CI's jobs, neither stated here |
-| PRD-T7 | THEME-23, THEME-31 | in full |
+| PRD-T7 | THEME-23, THEME-31, FTR-08 | in full |
 | PRD-T8 | THEME-24, THEME-28, THEME-29, THEME-53, THEME-54, THEME-65, THEME-56 | in full |
 | PRD-T14 | THEME-27, THEME-26, THEME-30, THEME-31 | in full |
-| PRD-K3 | THEME-09, THEME-48, THEME-49, THEME-50, RND-18, STATE-04, A11Y-03, PAGE-04 | in full together with `spec/release.md` and `spec/package.md`: the public classes on their elements (THEME-09, THEME-49; THEME-48 and THEME-50 pin internal classes), the one-object argument of the functions and snippets in the props, and the three documented ARIA state selectors on their elements (`aria-busy` STATE-04, `aria-sort` A11Y-03, `aria-current="page"` PAGE-04); a consumer that passes its own words is untouched by a default-word change, as every fixed word is a prop with an English default (RND-06 and the word statements of each group: SORT-17, FILT-47, COL-23, COL-30, COL-36 and the rest PRD-I1 lists); the release notes, the mark of a breaking change, the deprecation rule and a token's fallback value are REL-09 and REL-11 of `spec/release.md`, the exports paths PKG-01 of `spec/package.md` |
+| PRD-K3 | THEME-09, THEME-48, THEME-49, THEME-50, RND-18, STATE-04, A11Y-03, PAGE-04, FTR-01 | in full together with `spec/release.md` and `spec/package.md`: the public classes on their elements (THEME-09, THEME-49; THEME-48 and THEME-50 pin internal classes), the one-object argument of the functions and snippets in the props, and the three documented ARIA state selectors on their elements (`aria-busy` STATE-04, `aria-sort` A11Y-03, `aria-current="page"` PAGE-04); a consumer that passes its own words is untouched by a default-word change, as every fixed word is a prop with an English default (RND-06 and the word statements of each group: SORT-17, FILT-47, COL-23, COL-30, COL-36 and the rest PRD-I1 lists); the release notes, the mark of a breaking change, the deprecation rule and a token's fallback value are REL-09 and REL-11 of `spec/release.md`, the exports paths PKG-01 of `spec/package.md` |
 | PRD-G2 | THEME-07 | in full with GATE-03 to GATE-08 of `spec/gate.md`: THEME-07 is rule (b) for `style:`, the gate spec states the other forms and rules (a), (c) to (e) |
 | PRD-G4 | THEME-13, THEME-14 | in part: a rule that only the consumer project's tests can prove gets its marker statement with the consumer project |
 
