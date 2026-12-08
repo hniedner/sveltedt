@@ -11,9 +11,9 @@ compares the two (PRD-D8). Each `## ` section is a kind: the six of the core, th
   `docs/event/` and `docs/api/` in [DataTables/DataTablesSrc](https://github.com/DataTables/DataTablesSrc) at tag
   `3.1.6` (commit `ad9897880a85092ce06b176a7c7f09552a2eb889`), one file per entry, from which the reference index on
   datatables.net is built; on 2026-12-07 the site's index of core options and of core events held the same names, and
-  on 2026-12-08 its API index held the 176 API names, beside the extensions' methods it lists too. Sent parameters and
-  returned data: the tables of the [server-side processing manual](https://datatables.net/manual/server-side), the
-  row properties `DT_Row*` included.
+  its API index the 176 API names, beside the extensions' methods it lists too. Sent parameters and returned data: the
+  tables of the [server-side processing manual](https://datatables.net/manual/server-side), the row properties
+  `DT_Row*` included.
 - **Source of the extensions.** The files of `docs/option/`, `docs/feature/`, `docs/event/` and `docs/button/` in each
   extension's repository under [DataTables](https://github.com/DataTables), at its newest X.Y.Z tag, the version npm
   calls latest: Buttons `4.1.4` (commit `b7f9b6f0bce41a1e5871764f3c87d509cbe87cdd`), ColReorder `3.1.3`
@@ -22,13 +22,13 @@ compares the two (PRD-D8). Each `## ` section is a kind: the six of the core, th
   (`0bdb06b41e8948ecfdc84e6daf593c5c5ad9077e`) and Select `4.1.1` (`60545c462ae016652eec40667e142a0f2d943a0b`). On
   2026-12-07 the site's index of options, features, events and buttons held the same names for each of the six, by its
   Library column.
-- **Taken** 2026-12-07, the API methods 2026-12-08, with
+- **Taken** 2026-12-07, with
   `gh api "repos/DataTables/<repository>/git/trees/<commit>?recursive=1" --jq '.tree[].path'` (the file names under
   those folders, without `.xml`) and the manual page. Each section is in case-insensitive name order, except the
   server-side ones, which keep the manual's order. A new release is taken the same way, by hand.
 - **Not in this snapshot.** The other extensions' entries, later parts of the guide: SearchPanes and SearchBuilder
   (#653), and AutoFill, KeyTable, StateRestore, RowGroup, RowReorder, Scroller, ColumnControl, CardView and Editor
-  (#654). Each extension's methods and selector types (its `docs/api/` and `docs/type/`), a later part too (#662).
+  (#654). Each extension's methods and selector types (its `docs/api/` and any `docs/type/`), a later part too (#662).
   The 28 files of the core's `docs/type/` (`integer`, `node`, `DataTable.Api` and the rest): they name the types of
   the API's arguments and results, no entry a project sets or calls. And four parameters that the 3.1.6 source sends
   but the manual does not list (`search[fixed]`, `search[groups]`, `search[groupsFixed]`, `columns[i][search][fixed]`).

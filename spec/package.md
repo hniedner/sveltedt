@@ -1258,21 +1258,21 @@ snapshot; each item of a list of entries not answered yet MUST start with `equiv
 guide MUST have each kind's `## ` section and its `### ` subsection under `## Not answered yet`, each once, and no
 other `### ` there than the kinds' and `Departures`; no `## ` heading of the guide MUST repeat; and while any of the
 lists holds a name, the page `docs/not-yet.md` MUST name PRD-D8.
-- Definitions: the kinds are the `## ` sections of the snapshot, by heading text: the six core kinds Options,
-  Features, Events, Sent parameters, Returned data and API (DataTables' API methods, such as `row().child()`), and
-  each extension's, headed `<Library>: <kind>` (such as
-  `Select: options`), present even when empty (an empty one is DOC-09's finding, not an unknown `### `); each kind's
-  heading is the `## ` heading of its section in the guide too; a snapshot entry is a list item `` - `name` `` of
-  its kind's section; an answer is a table row of the guide's kind section, and its names are the backticked names in
-  the row's first cell (a cell may hold several, such as `` `language.info`, `language.infoEmpty` ``); a list item is a
-  line starting with `-`, `*` or `+` and a space, indented or not (a nested item is an item of its own), with the
-  indented lines without a marker that follow it; the names of a list not answered yet are all the backticked names in
-  its items under the guide's `### <kind>` heading inside `## Not answered yet` (an item holds names only, so a
-  backticked word that is no entry is a finding); `equivalent` means SvelteDT has it and its answer is still to write,
-  `departure` that a departure-list entry answers it, `open` that its prop, callback, snippet or departure is still to
-  decide or build (never a method on the table: DEP-12; not the status "open" of `docs/departures.md`); a name counts
-  under its kind only, so `info`, an option, a feature and an event, is given three times; the page `docs/not-yet.md`
-  names PRD-D8 when the id appears in it as a whole word; each finding starts with its statement's id.
+- Definitions: the kinds are the `## ` sections of the snapshot, by heading text: the six core kinds Options, Features,
+  Events, Sent parameters, Returned data and API (DataTables' API methods, such as `row().child()`), and each
+  extension's, headed `<Library>: <kind>` (such as `Select: options`), present even when empty (an empty one is DOC-09's
+  finding, not an unknown `### `); each kind's heading is the `## ` heading of its section in the guide too; a snapshot
+  entry is a list item `` - `name` `` of its kind's section; an answer is a table row of the guide's kind section, and
+  its names are the backticked names in the row's first cell (a cell may hold several, such as
+  `` `language.info`, `language.infoEmpty` ``); a list item is a line starting with `-`, `*` or `+` and a space,
+  indented or not (a nested item is an item of its own), with the indented lines without a marker that follow it; the
+  names of a list not answered yet are all the backticked names in its items under the guide's `### <kind>` heading
+  inside `## Not answered yet` (an item holds names only, so a backticked word that is no entry is a finding);
+  `equivalent` means SvelteDT has it and its answer is still to write, `departure` that a departure-list entry answers
+  it, `open` that its prop, callback, snippet or departure is still to decide or build (never a method on the table:
+  DEP-12; not the status "open" of `docs/departures.md`); a name counts under its kind only, so `info`, an option, a
+  feature and an event, is given three times; the page `docs/not-yet.md` names PRD-D8 when the id appears in it as a
+  whole word; each finding starts with its statement's id.
 - Examples. The canary rows run on a planted snapshot of the six core kinds and one extension kind `Select: options`
   (`select`, `select.style`), in which `info` is an option, a feature and an event, `paging` an option and a feature,
   `draw` a sent parameter and returned data, and the API holds `$()`, `row().child`, `row().child()` and
@@ -1313,7 +1313,8 @@ lists holds a name, the page `docs/not-yet.md` MUST name PRD-D8.
   lets the guide land in parts while a new or lost entry turns the test red, and its sort counts what is still to
   build or decide (`open`); the page names PRD-D8 until the list is empty, because the guide is complete only then (PRD
   section 6, item 7). The API methods are a kind because the owner's decision of 2026-12-07 that SvelteDT has no
-  imperative API (DEP-12) rests on every API call having its answer here. Stated limits: whether a sort word or an
+  imperative API (DEP-12) rests on every core API method being answered here or listed as not answered yet (the
+  extensions' methods: #662). Stated limits: whether a sort word or an
   answer is true is review's, not the test's; the snapshot holds DataTables' core index and the extensions it names;
   the other extensions (#653, #654) and the extensions' API methods (#662) are later parts of PRD-D8.
 - Layer: static check (node:test in `pnpm run static`, as DOC-02).
