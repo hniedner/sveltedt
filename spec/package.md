@@ -1258,8 +1258,9 @@ snapshot; each item of a list of entries not answered yet MUST start with `equiv
 guide MUST have each kind's `## ` section and its `### ` subsection under `## Not answered yet`, each once, and no
 other `### ` there than the kinds' and `Departures`; no `## ` heading of the guide MUST repeat; and while any of the
 lists holds a name, the page `docs/not-yet.md` MUST name PRD-D8.
-- Definitions: the kinds are the `## ` sections of the snapshot, by heading text: the five core kinds Options,
-  Features, Events, Sent parameters and Returned data, and each extension's, headed `<Library>: <kind>` (such as
+- Definitions: the kinds are the `## ` sections of the snapshot, by heading text: the six core kinds Options,
+  Features, Events, Sent parameters, Returned data and API (DataTables' API methods, such as `row().child()`), and
+  each extension's, headed `<Library>: <kind>` (such as
   `Select: options`), present even when empty (an empty one is DOC-09's finding, not an unknown `### `); each kind's
   heading is the `## ` heading of its section in the guide too; a snapshot entry is a list item `` - `name` `` of
   its kind's section; an answer is a table row of the guide's kind section, and its names are the backticked names in
@@ -1272,9 +1273,10 @@ lists holds a name, the page `docs/not-yet.md` MUST name PRD-D8.
   decide or build (never a method on the table: DEP-12; not the status "open" of `docs/departures.md`); a name counts
   under its kind only, so `info`, an option, a feature and an event, is given three times; the page `docs/not-yet.md`
   names PRD-D8 when the id appears in it as a whole word; each finding starts with its statement's id.
-- Examples. The canary rows run on a planted snapshot of the five core kinds and one extension kind `Select: options`
+- Examples. The canary rows run on a planted snapshot of the six core kinds and one extension kind `Select: options`
   (`select`, `select.style`), in which `info` is an option, a feature and an event, `paging` an option and a feature,
-  and `draw` a sent parameter and returned data, and a planted guide that answers or lists each entry once:
+  `draw` a sent parameter and returned data, and the API holds `$()`, `row().child`, `row().child()` and
+  `DataTable.util.get()`, and a planted guide that answers or lists each entry once:
 
   | Planted change | Result |
   |---|---|
@@ -1304,14 +1306,16 @@ lists holds a name, the page `docs/not-yet.md` MUST name PRD-D8.
   | the same heading without an item | finding naming the heading |
   | a second, empty `## Options` section in the guide | finding: repeated heading |
   | a second, empty `### Options` under `## Not answered yet`, the first listing `info` | finding: repeated heading |
+  | `row().child()` answered, `row().child` neither answered nor listed | one finding, for `row().child` |
 
   Break that turns it red: one name removed from the real guide's lists not answered yet.
 - Reason: a project leaving DataTables finds every entry its code uses (PRD-D8); a list of entries not answered yet
   lets the guide land in parts while a new or lost entry turns the test red, and its sort counts what is still to
   build or decide (`open`); the page names PRD-D8 until the list is empty, because the guide is complete only then (PRD
-  section 6, item 7). Stated limits: whether a sort word or an answer is true is review's, not the test's; the
-  snapshot holds DataTables' core index and the extensions it names; the other extensions (#653, #654) and the API
-  methods (#649) are later parts of PRD-D8.
+  section 6, item 7). The API methods are a kind because the owner's decision of 2026-12-07 that SvelteDT has no
+  imperative API (DEP-12) rests on every API call having its answer here. Stated limits: whether a sort word or an
+  answer is true is review's, not the test's; the snapshot holds DataTables' core index and the extensions it names;
+  the other extensions (#653, #654) and the extensions' API methods (#662) are later parts of PRD-D8.
 - Layer: static check (node:test in `pnpm run static`, as DOC-02).
 - Traces: PRD-D8.
 
@@ -1341,7 +1345,7 @@ there MUST be a departure.
 - Layer: static check, as DOC-07.
 - Traces: PRD-D8.
 
-**DOC-09** The snapshot `docs/datatables-index.md` MUST hold DataTables' MIT licence notice and each of the five core
+**DOC-09** The snapshot `docs/datatables-index.md` MUST hold DataTables' MIT licence notice and each of the six core
 kinds of DOC-07 as a `## ` section; each of its `## ` sections MUST hold at least one entry and appear once, and every
 list item of those sections MUST be an entry.
 - Definitions: the notice is held when the snapshot contains both "Permission is hereby granted" and "SpryMedia"; list
@@ -1351,7 +1355,8 @@ list item of those sections MUST be an entry.
   left without entries, a finding; with a line `` - `x` note `` or `` * `x` `` added to its Options, a finding naming
   the line; with its `## Select: options` left without entries and the guide's answers of it kept, one DOC-09 finding
   and no DOC-07 finding; with a second, empty `## Options` section, a finding: repeated heading; with its
-  `## Select: options` removed together with the guide's two `Select: options` sections, it passes (the limit below).
+  `## Select: options` removed together with the guide's two `Select: options` sections, it passes (the limit below);
+  with its `## API` removed together with the guide's two `API` sections, a finding (a core kind).
   Break that turns it red: the notice removed from the real snapshot.
 - Reason: PRD-D8 requires the notice on the copied index; a lost or emptied section, or a line that is not read as an
   entry, would leave DOC-07 nothing to compare for it, so it would pass; a repeated heading would leave one of its two
@@ -1701,7 +1706,7 @@ package.
 | PRD-B23 | CON-49 | in part: A11Y-28 at the Svelte peer floor; the rest is sections 2 and 3 of `spec/table.md` |
 | PRD-T11 | CON-12, CON-13, CON-40, CON-41, CON-42, CON-43 | in part: the Tailwind 4 host; the Bootstrap 5.3 host in a SvelteKit app (CON-40 to CON-43); the none and Bootstrap 5.3 hosts are THEME-10 and THEME-11 of `spec/table.md` |
 | PRD-D9 | CON-41, CON-45, CON-46 | in part: an application's rule of a class and an element on the Bootstrap host (CON-41), a single-class hook rule in both load orders (CON-45) and a hook rule in a component's `<style>` block, scoped and with `:global(...)` (CON-46); the rest is THEME-11 and THEME-47 of `spec/table.md` and the styling guide |
-| PRD-D8 | DOC-07, DOC-08, DOC-09 | in part: DataTables' core index (options, features, events, sent parameters, returned data), the index entries of Select, FixedHeader, FixedColumns, ColReorder, Buttons and Responsive, and the departure list, each entry answered or listed as not answered yet; the other extensions (#653, #654) and the API methods (#649) are later parts |
+| PRD-D8 | DOC-07, DOC-08, DOC-09 | in part: DataTables' core index (options, features, events, sent parameters, returned data, API methods), the index entries of Select, FixedHeader, FixedColumns, ColReorder, Buttons and Responsive, and the departure list, each entry answered or listed as not answered yet; the other extensions (#653, #654) and the extensions' API methods (#662) are later parts |
 | PRD-S1 | CON-03, CON-04, CON-05, CON-07, CON-22, CON-23, CON-24, CON-33, CON-34, CON-35 | in part: the server-rendered half, in the three apps: the server HTML, the header, the listener, and no violation on their pages after a first load and a client-side navigation (CON-07); the client-rendered half is in `spec/site.md` (POL-01, POL-02, POL-04); the component injecting no `style`, `link` or `script` is `spec/table.md`'s FOOT-04, and its build holding no `eval`, `new Function` or string timers has no statement yet |
 | PRD-P3 | SIZE-01, SIZE-02, SIZE-03, SIZE-04 | in full: the probe and its canaries, the pinned Vite, Rolldown and Lightning CSS, the runtime-external build, the stylesheet's figures and its budget on the minified file, the report CI keeps |
 | PRD-P5 | SIZE-05 | in full: the differences of `./connection`, `./local` and `./query` (its figure INFERRED from P5), each path's standalone figure in the report |

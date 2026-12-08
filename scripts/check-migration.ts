@@ -1,6 +1,6 @@
 // DOC-07 to DOC-09 of spec/package.md: the migration guide from DataTables gives every entry of the snapshot of
 // DataTables' reference index (core and the extensions it holds) and every departure once, answered or listed as not
-// answered yet, and the snapshot holds DataTables' licence notice, its five core kinds and no empty or repeated kind.
+// answered yet, and the snapshot holds DataTables' licence notice, its six core kinds and no empty or repeated kind.
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 
@@ -22,6 +22,7 @@ export const KINDS = [
   "Events",
   "Sent parameters",
   "Returned data",
+  "API",
 ] as const;
 const SORTS = ["equivalent", "departure", "open"];
 const NOT_ANSWERED = "Not answered yet";
