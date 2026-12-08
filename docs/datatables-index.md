@@ -7,13 +7,22 @@ or the reason there is none, or lists it as not answered yet; its docs test (DOC
 compares the two (PRD-D8). Each `## ` section is a kind: the six of the core, then each extension's, headed
 `<Library>: <kind>`.
 
+- **The rule (PRD-D8).** The snapshot takes names only from a source under an MIT notice, at a named commit. An
+  extension that has left MIT keeps its last MIT release while that release's names are still the current ones;
+  otherwise, and for an extension that never had an MIT source, the guide answers the extension once, by its name, with
+  a link to its index on datatables.net. Every section below is taken from such a source.
 - **Source.** Core options, features, events and API methods: the files of `docs/option/`, `docs/feature/`,
   `docs/event/` and `docs/api/` in [DataTables/DataTablesSrc](https://github.com/DataTables/DataTablesSrc) at tag
   `3.1.6` (commit `ad9897880a85092ce06b176a7c7f09552a2eb889`), one file per entry, from which the reference index on
   datatables.net is built; on 2026-12-07 the site's index of core options and of core events held the same names, and
   its API index the 176 API names, beside the extensions' methods it lists too. Sent parameters and returned data: the
-  tables of the [server-side processing manual](https://datatables.net/manual/server-side), the row properties
-  `DT_Row*` included.
+  same source at the same commit. The parameters are those `ajaxParameters()` in `js/core/ajax.ts` builds, written in
+  the form encoding of the [server-side processing manual](https://datatables.net/manual/server-side)
+  (`columns[i][data]` for the object's `columns[i].data`); the returned data are the answer's `draw`, `recordsTotal`,
+  `recordsFiltered`, `error` and `data` (the default `ajax.dataSrc`), read in the same file, and the row properties
+  `DT_RowId` (the default `rowId`, `js/model/defaults.ts`), `DT_RowClass`, `DT_RowData` and `DT_RowAttr`
+  (`js/core/draw.ts`). The manual's tables are the cross-check: on 2026-12-08 they held the same names, apart from the
+  four parameters below.
 - **Source of the extensions.** The files of `docs/option/`, `docs/feature/`, `docs/event/`, `docs/button/`,
   `docs/content/` and `docs/api/` in each extension's repository under [DataTables](https://github.com/DataTables), at
   its newest X.Y.Z tag, the version npm calls latest (SearchPanes: the next item): AutoFill `3.1.3` (commit
@@ -33,13 +42,17 @@ compares the two (PRD-D8). Each `## ` section is a kind: the six of the core, th
   release under the MIT licence. The licence file of `3.0.0` (published 2026-10-16) and of `3.0.1`, the version npm
   calls latest, says SearchPanes is part of the DataTables Plus suite; on 2026-12-08 the files under `docs/` of `3.0.1`
   had the same names as those of `2.3.5`, so its entries hold for the current release too.
-- **Taken** 2026-12-07; the extensions' API methods, and the entries of the extensions the 2026-12-07 check above does
-  not name, on 2026-12-08; with
+- **Taken** 2026-12-07; the extensions' API methods, the entries of the extensions the 2026-12-07 check above does
+  not name, and the server-side names from the source, on 2026-12-08; with
   `gh api "repos/DataTables/<repository>/git/trees/<commit>?recursive=1" --jq '.tree[].path'` (the file names under
-  those folders, without `.xml`) and the manual page. Each section is in case-insensitive name order, except the
-  server-side ones, which keep the manual's order. A new release is taken the same way, by hand.
-- **Not in this snapshot.** The entries of StateRestore, CardView and Editor, whose current releases are under the
-  DataTables Plus licence with no MIT source for their names, a later part of the guide (#670; their API methods #664).
+  those folders, without `.xml`), the three source files named above and the manual page. Each section is in
+  case-insensitive name order, except the server-side ones, which keep the manual's order. A new release is taken the
+  same way, by hand.
+- **Not in this snapshot.** The entries of StateRestore, CardView and Editor, their API methods included: their
+  current releases are under the DataTables Plus licence, and no MIT source has their current names (StateRestore's
+  last MIT release, `1.4.3`, has other names than `2.2.0`, the version npm calls latest), so under the rule above the
+  guide answers each of them once, by its name, in its section
+  [StateRestore, CardView and Editor](guides/migrate-from-datatables.md#staterestore-cardview-and-editor).
   DataTables DateTime (`/ref/datetime`): a date-picker component of its own, not an extension of the table; SvelteDT
   ships no date picker, and its uses inside SearchBuilder, ColumnControl (`searchDateTime`) and Editor are answered with
   them. The 28 files of the core's `docs/type/` (`integer`, `node`, `DataTable.Api` and the rest), the two of Buttons'

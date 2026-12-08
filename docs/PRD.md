@@ -112,6 +112,8 @@
   lands (the owner: "PRD-T7 change agreed"); PRD-B28's footer row shows while a shown column has a footer snippet or
   footer text that is not empty, agreed with the advisor under the owner's rule of that day for wording that carries
   out an agreed call.
+  Amended by the owner on 2026-12-08 ("Yes, land the rule"): PRD-D8's snapshot takes names only from a source under an
+  MIT notice, at a named commit, and answers an extension without one once, by its name (#670).
   Order: PRD (approved) -> spec -> plan -> tests -> code. Order of work (owner): first perfect SvelteDT with its test
   site, only then move on; the first app starts on 1.0.
 - **Date:** 2026-11-17.
@@ -1625,9 +1627,13 @@ DataTables release when the guide is written, its SvelteDT equivalent or the rea
 the departure list (`docs/departures.md`, which holds the measured examples) with its reason; the docs test compares the
 guide with a checked-in snapshot of that index, which carries DataTables' MIT licence notice, and fails on an entry the
 guide does not list; the docs test also fails on a list entry the guide does not have; an open entry of class owner is
-the owner's to decide.
+the owner's to decide. The snapshot takes names only from a source under an MIT notice, at a named commit. An extension
+that has left MIT keeps its last MIT release while that release's names are still the current ones; otherwise, and for
+an extension that never had an MIT source, the guide answers the extension once, by its name, with a link to its index
+on datatables.net.
 
-- **Reason:** Adoption by projects leaving DataTables is a goal.
+- **Reason:** Adoption by projects leaving DataTables is a goal. Names come only from an MIT source because "we do not
+  want to jeopardize reusability by restrictive licences creeping in" (owner, 2026-12-08).
 - **Priority:** must
 
 #### PRD-D9
