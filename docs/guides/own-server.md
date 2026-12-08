@@ -16,11 +16,12 @@ A change the user makes is a call of one of the table's or the pager's callbacks
 
 - `sort`: the order, the lead column first; each entry is `{ id, direction }`, the column's id and `"asc"` or
   `"desc"`. `[]` is no order: the server's own. `onsort` gives the whole next order.
-- `filters`: the applied filter of each column, by column id. A text filter is `{ kind: "text", text }`, the text as
-  typed (what it matches, such as "contains, ignoring case", is your server's choice); a categorical filter is
+- `filters`: the applied filter of each column, by column id. A text filter is `{ kind: "text", text }`, the text
+  typed without leading and trailing white space (what it matches, such as "contains, ignoring case", is your
+  server's choice); a categorical filter is
   `{ kind: "categorical", selected }`, the values of the selected options, where `""` stands for the option for "no
   value" (`emptyOption`). A column with nothing applied has no key. `onfilters` gives the whole next record.
-- `search`: the global search text; `""` is none. `onsearch` gives it.
+- `search`: the global search text, without leading and trailing white space; `""` is none. `onsearch` gives it.
 - `offset`: where the page starts, a zero-based row index: the third page of 10 rows starts at 20. `onpage` of
   `Pagination` gives it.
 - `limit`: the page size. `onsize` gives it, when `Pagination` offers `sizes`.
@@ -36,9 +37,9 @@ The answer gives the rows of the page, which go to `rows`, and two counts for th
 the filters and the search, and `unfilteredTotal`, all rows, which the information line names while they differ.
 
 The connection helper sends the same query in DataTables' request: `start` and `length` for the offset and the
-limit, `order[i]` for each sort entry, `columns[i][search]` for each column's filter (a categorical one as an anchored
-pattern of the selected values) and `search[value]` for the search. Its [spec](../../spec/connection.md), section 1,
-states each pair.
+limit, `order[i]` for each sort entry, `columns[i][search][value]` for each column's filter (a categorical one as an
+anchored pattern of the selected values) and `search[value]` for the search. Its [spec](../../spec/connection.md),
+section 1, states each pair.
 
 ## The page
 
@@ -80,6 +81,18 @@ its own with no helper. It posts the whole query as JSON:
   // The request that runs, if one does
   let running: AbortController | undefined;
 
+  // An answer the table and the pager can show: a list of rows and the two counts
+  function isPage(answer: unknown): answer is typeof page {
+    const { rows, total, unfilteredTotal } = (answer ?? {}) as Partial<
+      typeof page
+    >;
+    return (
+      Array.isArray(rows) &&
+      Number.isSafeInteger(total) &&
+      Number.isSafeInteger(unfilteredTotal)
+    );
+  }
+
   // Sets the query and asks the route for its page. A request a later one supersedes, or that is cancelled, is
   // aborted; its answer or its rejection, whenever it comes, changes nothing.
   async function load(next: Required<DataTableQuery>): Promise<void> {
@@ -99,14 +112,15 @@ its own with no helper. It posts the whole query as JSON:
       });
       if (!response.ok)
         throw new Error(`The route answered ${response.status}.`);
-      const answer = await response.json();
+      const answer: unknown = await response.json();
       if (request.signal.aborted) return;
+      if (!isPage(answer)) throw new Error("The route's answer is no page.");
       page = answer;
       answered = next;
       status = "ready";
     } catch (error) {
       if (request.signal.aborted) return;
-      // A refusal or a network error: the table shows its failed state and "Try again"
+      // A refusal, an answer that is no page or a network error: the table shows its failed state and "Try again"
       console.error(error);
       answered = undefined;
       status = "failed";
@@ -170,23 +184,24 @@ stay readable; with none (the first load, or after a failure, whose rows the fai
 `"loading"`. An answer sets `"ready"` and clears `busy`. After a second of either, the table shows a progress
 indicator, and after 6 seconds it adds that the load is still running.
 
-**A refusal.** A request your server refuses (an HTTP error, or an answer it marks as one) and a network error show the
-failed state: `status` `"failed"` and `busy` false. The table shows its failed message and no text from the server; for
+**A refusal.** A request your server refuses (here an HTTP error), an answer that is no page (the page checks for the
+rows and the two counts before it shows them) and a network error show the failed state: `status` `"failed"` and
+`busy` false. The table shows its failed message and no text from the server; for
 words of your own, pass `messages.failed`. The page logs the error, as an application would report it.
 
-**Cancel.** "Cancel" shows beside that text, while `oncancel` is passed.
-On a press, abort the request that runs; its late answer is then dropped, as above. With an answer on screen (an
-answer of 0 rows included), clear `busy` and return the query to the one that answer was asked with, sending nothing:
-the marks, the boxes and the pager then match the rows again. With none (a first load, or after a failure), set
-`status` to `"stopped"`, which shows "Loading stopped", and keep the query. A press after the answer has arrived
-changes nothing.
+**Cancel.** "Cancel" shows beside the still-loading text, so after 6 seconds of a load or of a `busy` refresh, while
+`oncancel` is passed. On a press, abort the request that runs; its late answer is then dropped, as above. With an
+answer on screen (an answer of 0 rows included), clear `busy` and return the query to the one that answer was asked
+with, sending nothing: the marks, the boxes and the pager then match the rows again. With none (a first load, or
+after a failure), set `status` to `"stopped"`, which shows "Loading stopped", and keep the query. A press after the
+answer has arrived changes nothing.
 
 **Try again.** "Try again" shows in the stopped and the failed state while `onretry` is passed; send the current query
 again. Pass `onretry` only if you act on it, as a button that does nothing misleads. The connection helper's
 `table.onretry` always sends the query again; to hide "Try again" with the helper, pass `onretry={undefined}` after
 the spread: a prop after `{...connection.table}` overrides it.
 
-The helper does all of this itself: the same rules are CONN-22 and CONN-33 to CONN-35 of its spec.
+The helper does all of this itself: the same rules are CONN-22, CONN-30 and CONN-33 to CONN-35 of its spec.
 
 ## The route
 
@@ -223,12 +238,23 @@ function parse(text: string): unknown {
 }
 
 export const POST: RequestHandler = async ({ request }) => {
-  // Cap first what the query's cost grows with: its texts and selected values, by the body's length, and the page
-  // size. Then the query function checks the rest: it throws on a malformed query and on a column it has no entry for.
-  const text = await request.text();
-  const query = text.length <= 2000 ? parse(text) : undefined;
+  // Cap first what a query's cost grows with. The body's declared length, before it is read: a browser sends it,
+  // the server reads no more, and 2,000 bytes hold any query this page sends. Then the page size.
+  const length = request.headers.get("content-length");
+  if (length === null || !(Number(length) <= 2000))
+    error(400, "Invalid query.");
+  const query = parse(await request.text());
   const limit = (query as { limit?: unknown } | null | undefined)?.limit;
-  if (typeof limit !== "number" || limit > 100) error(400, "Invalid query.");
+  if (
+    typeof limit !== "number" ||
+    !Number.isInteger(limit) ||
+    limit < 1 ||
+    limit > 100
+  )
+    error(400, "Invalid query.");
+  // The query function checks the rest of the query (its shape, the directions, the column ids) and throws on what
+  // it cannot answer; over these fixed rows and this map nothing else makes it throw. A route over a database checks
+  // the query itself and answers its own faults with HTTP 500.
   try {
     return json(answer(query as DataTableQuery));
   } catch {
@@ -237,14 +263,27 @@ export const POST: RequestHandler = async ({ request }) => {
 };
 ```
 
-Everything in the request comes from the browser, and anyone can send it by hand. Cap first what a query's cost grows
-with: the page size, the length of the search and filter texts and the number of selected values; this route caps the
-page size at 100 and the whole body at 2,000 characters (the table's own fields send at most 255 characters each).
-Against a database, pass the texts as bound parameters, never as part of the query's text; take a sort or filter
-column only from a list of columns your server holds, never by the id the request sends; and check access as on every
-other route of your app. A query your server cannot answer is refused, here with HTTP 400, and the page shows the
-failed state. What the query function costs on a server, and how it reads values, is in the guide [Rows the
-application holds](local-rows.md), under "On a server".
+Everything in the request comes from the browser, and anyone can send it by hand:
+
+- Cap first what a query's cost grows with: the page size, the length of the search and filter texts and the number
+  of selected values. This route refuses a body whose declared length is over 2,000 bytes before reading it, and a
+  `limit` that is not a whole number from 1 to 100. The table's own fields send at most 255 characters by default
+  (`maxLength`). A body sent without a declared length is refused too; how much your server reads at all is its
+  own limit (adapter-node's `BODY_SIZE_LIMIT`, 512 KB by default).
+- Check the query's shape. The query function refuses what it cannot answer: a direction other than `"asc"` and
+  `"desc"`, an unknown column id, an offset or a filter of the wrong kind. A route over a database checks these itself:
+  it writes a direction as the fixed keyword `ASC` or `DESC`, and it looks each column id up in a map of the
+  columns it holds (`Object.hasOwn` or a `Map`, so `"constructor"` is no column) and writes the map's column name,
+  never the id.
+- Pass the texts and the selected values as bound parameters, never as part of the query's text; in a `LIKE`
+  pattern, escape `%`, `_` and the escape character first.
+- Answer only the rows the user may see, and only the fields the page shows: the query function returns the row
+  objects it was given whole. Check access as on every other route of your app.
+
+A query the route cannot answer is refused with HTTP 400, and the page shows the failed state. Over these fixed rows
+only a bad query makes the query function throw; a route over a database answers its own faults with HTTP 500, which
+the page shows the same way. What the query function costs on a server, and how it reads values, is in the guide
+[Rows the application holds](local-rows.md), under "On a server".
 
 ## What this guide does not cover yet
 

@@ -56,7 +56,8 @@ ajax-datatables-rails, which reads the bracketed form, has none.
 | [ajax-datatables-rails][rails]                                  | Ruby: Rails                                         | `bracketed` (default)               | No test planned        |
 
 datatables-backend is on PyPI as `datatables-backend`. Its tests read the requests the helper sends, and the
-helper's tests read its answers. The [server guide](docs/guides/connect-a-server.md) shows the helper and a route.
+helper's tests read its answers. The guide [Connect a server](docs/guides/connect-a-server.md) shows the helper and a
+route.
 
 [dtb]: https://github.com/hniedner/datatables-backend
 [ssp]: https://github.com/DataTables/DataTablesSrc/blob/master/examples/server_side/scripts/ssp.class.php

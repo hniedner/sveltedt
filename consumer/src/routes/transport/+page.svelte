@@ -30,6 +30,18 @@
   // The request that runs, if one does
   let running: AbortController | undefined;
 
+  // An answer the table and the pager can show: a list of rows and the two counts
+  function isPage(answer: unknown): answer is typeof page {
+    const { rows, total, unfilteredTotal } = (answer ?? {}) as Partial<
+      typeof page
+    >;
+    return (
+      Array.isArray(rows) &&
+      Number.isSafeInteger(total) &&
+      Number.isSafeInteger(unfilteredTotal)
+    );
+  }
+
   // Sets the query and asks the route for its page. A request a later one supersedes, or that is cancelled, is
   // aborted; its answer or its rejection, whenever it comes, changes nothing.
   async function load(next: Required<DataTableQuery>): Promise<void> {
@@ -49,14 +61,15 @@
       });
       if (!response.ok)
         throw new Error(`The route answered ${response.status}.`);
-      const answer = await response.json();
+      const answer: unknown = await response.json();
       if (request.signal.aborted) return;
+      if (!isPage(answer)) throw new Error("The route's answer is no page.");
       page = answer;
       answered = next;
       status = "ready";
     } catch (error) {
       if (request.signal.aborted) return;
-      // A refusal or a network error: the table shows its failed state and "Try again"
+      // A refusal, an answer that is no page or a network error: the table shows its failed state and "Try again"
       console.error(error);
       answered = undefined;
       status = "failed";

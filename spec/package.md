@@ -1110,52 +1110,65 @@ to the `table` element without scrolling, as A11Y-28 of `spec/table.md` states.
 - Traces: PRD-K2, PRD-B23.
 
 **CON-50** The consumer's transport page, built for production, MUST send each intent's query to its route
-`/transport/orders` and show the rows and counts the route answers; drop a superseded request; on "Cancel" return to
-the rows on screen without a request, or show the stopped state while none are; and show the failed state for a
-request the route refuses, which it MUST do with HTTP 400 for a query it cannot answer.
+`/transport/orders` and show the rows and counts the route answers; abort a superseded request and drop its result;
+on "Cancel" abort the request and return to the rows on screen and their query without a request, or show the stopped
+state while none are; and show the failed state for a request the route refuses or an answer that is no page. The
+route MUST refuse with HTTP 400 a query it cannot answer.
 - Examples (consumer browser): the transport page is the consumer's page at `/transport`. It renders a `DataTable`
-  with the caption "Orders", an Order column sortable ascending and descending, and `onsearch`, `onreset`, `oncancel`
-  and `onretry`, and a `Pagination` labelled "Orders pages", wired by hand without the connection helper. Each intent
-  posts the whole query (`sort`, `filters`, `search`, `offset`, `limit`) as JSON; the route answers it with
-  `createLocalQuery` of `@coding_doc/sveltedt/query` over the list page's fixed list, `columns: { name: {} }` and
-  `locale: 'en'`. The test opens `/transport` in each engine:
+  with the caption "Orders", an Order column sortable ascending and descending, and `onsort`, `onsearch`, `onreset`,
+  `oncancel` and `onretry`, and a `Pagination` labelled "Orders pages", wired by hand without the connection helper.
+  Each intent posts the whole query (`sort`, `filters`, `search`, `offset`, `limit`) as JSON; the route answers it
+  over the list page's fixed list. The test opens `/transport` in each engine:
 
   | Step | The table's body rows (first cells) | The pager |
   |---|---|---|
   | once the first page shows | "Order 07", "Order 03", "Order 15", "Order 01", "Order 20" | reads "Showing 1 to 5 of 20 rows" |
-  | the Order column's sort button pressed | "Order 01" to "Order 05" | the same |
-  | "Page 2" pressed | "Order 06" to "Order 10" | reads "Showing 6 to 10 of 20 rows" |
-  | "7" typed in the search field "Search", then Enter | "Order 07", "Order 17" | reads "Showing 1 to 2 of 2 rows (filtered from 20 total rows)" |
+  | "Page 2" pressed | "Order 11", "Order 05", "Order 18", "Order 09", "Order 13" | reads "Showing 6 to 10 of 20 rows" |
+  | the Order column's sort button pressed | "Order 01" to "Order 05" (a sort goes to the first page) | reads "Showing 1 to 5 of 20 rows" |
+  | the sort button pressed again | "Order 20" to "Order 16" | |
+  | "Page 2" pressed | "Order 15" to "Order 11" | reads "Showing 6 to 10 of 20 rows" |
+  | "7" typed in the search field "Search", then Enter | "Order 17", "Order 07" | reads "Showing 1 to 2 of 2 rows (filtered from 20 total rows)" |
   | "Reset table" pressed | the first step's rows | reads "Showing 1 to 5 of 20 rows" |
 
-  With the requests the test holds (it answers them through the route only when the row says), from the first page:
+  With the requests the test holds (it answers one only when the row says), from the first page; "aborted" is a
+  failed request in the engine's network events:
 
   | Held | Then | Shown |
   |---|---|---|
-  | the sort's request | "7" typed in the search field, then Enter, and while that request is held | the table's `aria-busy` is `true`, the first step's rows, no alert; once the search's request is answered: "Order 07", "Order 17" |
-  | the sort's request | 6 seconds of loading run on the page's paused clock, then "Cancel" pressed | the first step's rows, the Order header without `aria-sort`, no alert, no further request; then "Page 2" pressed: "Order 11", "Order 05", "Order 18", "Order 09", "Order 13" (the query returned, unsorted) |
-  | the first request, from the page's load | 6 seconds of loading run, then "Cancel" pressed | "Loading stopped" and "Try again"; then "Try again" pressed and answered: 5 rows |
-  | every request, answered HTTP 400 | | "The data could not be loaded." and "Try again"; once the route answers again, "Try again" pressed: 5 rows |
+  | the sort's request | "7" typed in the search field, then Enter | the sort's request aborted; while the search's is held, the table's `aria-busy` is `true`, the first step's rows, no alert; once it is answered: "Order 07", "Order 17" |
+  | the sort's request | 6 seconds of loading run on the page's paused clock, then "Cancel" pressed | the request aborted; the first step's rows, the Order header without `aria-sort`, no alert; then "Page 2" pressed: the next request held is the second, with the query `{ sort: [], filters: {}, search: "", offset: 5, limit: 5 }`; answered: the second step's rows |
+  | the first request, from the page's load | 6 seconds of loading run, then "Cancel" pressed | the request aborted; "Loading stopped" and "Try again"; then "Try again" pressed: the second request held, with the first one's query; answered: 5 rows |
+  | every request, answered HTTP 400 with "Invalid query." | | "The data could not be loaded."; once the route answers again, "Try again" pressed: 5 rows |
+  | every request, answered HTTP 200 with `{}` | | the same |
 
-  A request sent straight to the route, as a POST with this body:
+  A request sent straight to the route, as a POST of this body as JSON:
 
   | Body | Answer |
   |---|---|
   | `{"limit":5}` | HTTP 200, 5 rows, `total` 20 |
-  | `{"limit":101}` | HTTP 400 |
+  | `{"limit":100}` | HTTP 200, 20 rows, `total` 20 |
+  | `{"limit":101}`; `{"limit":-1}` | HTTP 400 |
   | `{"limit":5,"offset":-1}` | HTTP 400 |
-  | `{"limit":5,"sort":[{"id":"x","direction":"asc"}]}` | HTTP 400 |
+  | `{"limit":5,"sort":[{"id":"x","direction":"asc"}]}`; the same with `"id":"name","direction":"up"` | HTTP 400 |
   | `{"limit":5,"search":"` and 2,000 `a`, then `"}` | HTTP 400 |
-  | `limit=5` | HTTP 400 |
+  | `limit=5` (not JSON) | HTTP 400 |
+  | `{"limit":5}` sent in chunks with no `content-length` | HTTP 400 |
 
-  The page holds no rows of its own, so every row shown is the route's answer. Breaks that turn it red: the page's
-  check that a request is still its latest removed (the superseded or cancelled request's rejection shows the failed
-  state); its cancel not returning the query (the Order header keeps its `aria-sort`); the route's cap of
-  100 rows removed; `onretry` left off (no "Try again" shows).
+  The page holds no rows of its own, so every row shown is the route's answer. Breaks that turn it red: the abort of
+  the request that runs removed from the page's load (the superseded request is not aborted) or from its cancel (the
+  cancelled one is not); the page's check that a request is still its latest removed (the aborted request's rejection
+  shows the failed state); its cancel not returning the query (the Order header keeps its `aria-sort`); its check
+  that an answer is a page removed; a sort that keeps the offset (the third step shows "Order 06" to "Order 10"); the
+  route's cap of 100 rows, its cap on the body's declared length, its refusal of a body with none or its refusal
+  of a body that is not JSON removed; `onretry`
+  left off (no "Try again" shows). Limit: `{"limit":-1}` is refused by the route's own check and by the query
+  function's, so no row can tell them apart; the route's check is there for a route over a database, which has no
+  query function to refuse it.
 - Reason: the guide `docs/guides/own-server.md` shows this page and its route (DOC-01) as the way to answer the table
-  from a server or transport of your own; this test proves that the code the reader copies sends each intent, drops
-  what it no longer asked for, stops and returns as the table's Cancel promises, and recovers from a refusal, with the
-  installed package. The connection helper's same duties are CONN-22, CONN-33 and CONN-34 of `spec/connection.md`.
+  from a server or transport of your own; this test proves that the code the reader copies sends each intent, aborts
+  and drops what it no longer asked for, stops and returns as the table's Cancel promises, and recovers from a
+  refusal, with the installed package. The connection helper's same duties are CONN-22, CONN-30 and CONN-33 to
+  CONN-35 of `spec/connection.md`.
 - Layer: consumer browser.
 - Traces: PRD-D6, PRD-W8.
 
@@ -1702,7 +1715,7 @@ package.
 | CON-48 | PRD-B21, PRD-W8 |
 | CON-49 | PRD-K2, PRD-B23 |
 | CON-50 | PRD-D6, PRD-W8 |
-| DOC-01 | PRD-D1, PRD-W8 |
+| DOC-01 | PRD-D1, PRD-W8, PRD-D6 |
 | DOC-02 | none: PRD section 6.1, item 12 |
 | DOC-03 | PRD-D1, PRD-W8 |
 | DOC-04 | PRD-D1, PRD-W8 |
