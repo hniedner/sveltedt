@@ -178,6 +178,8 @@ changed.
    than the tag, or when the tagged checkout has uncommitted changes.
 4. On approval the tarball is published to npm with provenance (a prerelease under the dist-tag of its identifier),
    and the draft release gets the tarball and is published.
+5. For a stable version, the Release workflow's `deploy` job then deploys the gallery (`site/dist/gallery`, built in
+   the build job) to https://hniedner.github.io/sveltedt/ (`spec/release.md`, REL-12). A prerelease deploys nothing.
 
 A declined release is **rejected** in the environment, never left waiting, and its draft is deleted
 (`gh release delete v<version>`, which keeps the tag). Its tag stays (`v*` tags can be neither moved nor deleted),
@@ -186,7 +188,8 @@ and its changes go into the next release's notes under the next free version. A 
 changes. If a run stops after the tag was
 created, re-run the Tag job while `main` is still at that commit (it resumes the tag), or start the release by hand:
 `gh workflow run release.yml --ref v<version>`. If the finish job fails, the package is on
-npm and the release is still a draft: re-run that job. The break-glass (a hand publish with two-factor
+npm and the release is still a draft: re-run that job. If the deploy job fails, the package and the release are out:
+re-run that job (within 30 days, while the build job's artifact is kept); after that, the next release deploys. The break-glass (a hand publish with two-factor
 authentication when the workflow cannot publish and a security fix cannot wait) is PRD-S7's.
 
 ## Known limits of the merge rules

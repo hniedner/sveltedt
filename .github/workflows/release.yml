@@ -154,7 +154,8 @@ jobs:
   # that is not on npm; a prerelease deploys nothing, the site shows `latest`. Runs no repository code: its one step
   # hands the artifact to Pages. If it fails, the package and the release are out: re-run this job.
   deploy:
-    needs: [build]
+    needs: [build, finish]
+    if: ${{ !contains(needs.build.outputs.version, '-') }}
     runs-on: ubuntu-latest
     timeout-minutes: 10
     environment:
