@@ -307,24 +307,30 @@ describe("CHILD-13, a closing detail row holds focus and its row stays", () => {
 });
 
 describe("a callback replaced while its button stays", () => {
-  it("Try again: a press calls the new onretry, not the old one", async () => {
+  it("Try again: it keeps focus, and a press calls the new onretry, not the old one", async () => {
     const first = vi.fn();
     const second = vi.fn();
     const table = mount({ status: "stopped", rows: [], onretry: first });
+    const retry = button("Try again");
+    retry.focus();
     await table.change({ status: "stopped", rows: [], onretry: second });
+    expect(focused()).toBe(retry);
     await fireEvent.click(button("Try again"));
     expect(second).toHaveBeenCalledTimes(1);
     expect(first).not.toHaveBeenCalled();
   });
 
-  it("Cancel: a press calls the new oncancel, not the old one", async () => {
+  it("Cancel: it keeps focus, and a press calls the new oncancel, not the old one", async () => {
     const first = vi.fn();
     const second = vi.fn();
     vi.useFakeTimers();
     const table = mount({ status: "loading", rows: [], oncancel: first });
     await vi.advanceTimersByTimeAsync(6000);
     vi.useRealTimers();
+    const cancel = button("Cancel");
+    cancel.focus();
     await table.change({ status: "loading", rows: [], oncancel: second });
+    expect(focused()).toBe(cancel);
     await fireEvent.click(button("Cancel"));
     expect(second).toHaveBeenCalledTimes(1);
     expect(first).not.toHaveBeenCalled();
