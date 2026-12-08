@@ -278,7 +278,15 @@ export type DataTableStatus = "loading" | "ready" | "failed" | "stopped";
  * filters the rows itself; the application (or the connection helper) answers each callback.
  */
 export interface DataTableProps<Row> {
-  /** The rows to show, in this order. */
+  /**
+   * The rows to show, in this order; every row is drawn, with no virtualisation (proved up to 1000 rows). In the
+   * browser, more than 250 rows whose ids are not drawn yet (a mount or a new page) are added in parts: the first 250
+   * at once, then 250 more after each frame, or after 100 ms in a hidden page, which gets no frames. Rows already
+   * drawn keep their elements, and the row count, the header box and the detail rows speak for every row given. A
+   * table rendered on the server holds every row. Code that reads every row right after such a change waits for the
+   * parts: in a test with fake timers, run them with an async call (`await vi.runAllTimersAsync()`), as each part's
+   * timer starts in a microtask; otherwise wait until the last row is in the document (`waitFor`, `expect.poll`).
+   */
   rows: readonly Row[];
   /** The columns, in this order. */
   columns: readonly DataTableColumn<Row>[];

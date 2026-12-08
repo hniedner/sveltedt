@@ -448,7 +448,7 @@ describe("SEL-10", () => {
         columns: [{ ...columns[0], filter: cast({}) }, columns[1], columns[2]],
         onfilters: () => {},
       },
-      "SvelteDT: filterInvalid: A column filter is not valid.",
+      "SvelteDT: filterInvalid: A column filter is not valid: columns[0].",
     ],
     [
       "a column state that is a text",
