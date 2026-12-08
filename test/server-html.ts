@@ -1,24 +1,58 @@
+import { mkdtemp, rm } from "node:fs/promises";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
 import type { Component } from "svelte";
 import { svelte } from "@sveltejs/vite-plugin-svelte";
 import { createServer } from "vite";
 
 // The body Svelte's server renderer writes for a fixture under test/, in the simulated-DOM test that hydrates it. That
 // test compiles components for the client, so the server build comes from a second Vite server with the same Svelte
-// plugin and svelte.config.js; it renders through that build's own copy of svelte/server.
+// plugin and svelte.config.js; it renders through that build's own copy of svelte/server. In the async unit run
+// (vitest.async.config.ts sets SVELTEDT_ASYNC) it compiles with `experimental.async` too, so a hydration test pairs the
+// two compiles as an adopter's build does. `conditions` replaces the server build's resolve conditions, with this
+// package's one dependency, esm-env, bundled under them as an adopter's bundler does (a Cloudflare Workers build
+// resolves `browser` on the server)
 export async function serverBody(
   fixture: string,
   props: Record<string, unknown> = {},
+  conditions?: string[],
 ): Promise<string> {
+  // Its own cache of pre-bundled dependencies, new for each call and removed after it: bundled under other conditions,
+  // they would replace the ones a server of another test file is loading at the same time, which Vite then refuses as
+  // outdated (measured with one shared cache); a new one is also the cold cache CI starts with
+  const cacheDir =
+    conditions && (await mkdtemp(join(tmpdir(), "sveltedt-conditions-")));
   const server = await createServer({
     configFile: false,
     // Vitest runs from the project root
     root: process.cwd(),
     logLevel: "silent",
-    plugins: [svelte()],
+    plugins: [
+      process.env.SVELTEDT_ASYNC === "1"
+        ? svelte({
+            configFile: false,
+            compilerOptions: { runes: true, experimental: { async: true } },
+          })
+        : svelte(),
+    ],
+    ...(conditions && {
+      cacheDir,
+      ssr: { noExternal: ["esm-env"], resolve: { conditions } },
+    }),
     server: { middlewareMode: true, hmr: false, watch: null },
     appType: "custom",
   });
   try {
+    // The conditions reached the bundle: esm-env's BROWSER is what they say, else a render under them proves nothing
+    if (conditions) {
+      const { BROWSER } = (await server.ssrLoadModule(
+        "esm-env",
+      )) as typeof import("esm-env");
+      if (BROWSER !== conditions.includes("browser"))
+        throw new Error(
+          `could not check: esm-env's BROWSER is ${String(BROWSER)} under the conditions ${conditions.join(", ")}`,
+        );
+    }
     const { render } = (await server.ssrLoadModule(
       "svelte/server",
     )) as typeof import("svelte/server");
@@ -28,6 +62,7 @@ export async function serverBody(
     return render(component, { props }).body;
   } finally {
     await server.close();
+    if (cacheDir) await rm(cacheDir, { recursive: true, force: true });
   }
 }
 

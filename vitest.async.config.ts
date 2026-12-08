@@ -7,7 +7,7 @@ import { defineConfig } from "vitest/config";
 // this config beside vitest.config.ts, with the same forced flags
 // Files the default run runs too, for behaviour that must hold in both compiles. One that is renamed or gone stops the
 // run here, so the async proof cannot drop out while the default run still counts the file as run
-const BOTH = ["src/lib/focus-handoff.test.ts"];
+const BOTH = ["src/lib/focus-handoff.test.ts", "src/lib/rows.test.ts"];
 for (const file of BOTH)
   if (!existsSync(new URL(file, import.meta.url)))
     throw new Error(`vitest.async.config.ts runs ${file}, which is not there`);
@@ -29,6 +29,8 @@ export default defineConfig({
     environment: "jsdom",
     include: ["test/async/**/*.test.ts", ...BOTH],
     setupFiles: ["./test/vitest-setup.ts"],
+    // test/server-html.ts compiles its server build with the same option when this is set
+    env: { SVELTEDT_ASYNC: "1" },
     expect: { requireAssertions: true },
   },
 });

@@ -19,6 +19,9 @@ Search field at its end; a striped table of staff with the columns Name, Positio
 each with its sort mark, sorted by name; below the table the line Showing 1 to 10 of 48 rows and page
 buttons](docs/images/table.png)
 
+[Live example](https://hniedner.github.io/sveltedt/), with its component code, server handler and the last request
+and response.
+
 ## Features
 
 - Rows from a server that answers DataTables' server-side requests, through the connection helper (see
