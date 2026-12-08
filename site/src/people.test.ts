@@ -75,8 +75,8 @@ describe("API-06", () => {
 });
 
 // The expected order, computed here and not by the query function: text by Intl.Collator("en"), numbers by value, ISO
-// dates as text, a descending key by the reversed comparison, rows equal on every key in the dataset's order
-// (Array.prototype.toSorted is stable)
+// dates as text, a descending key by the reversed comparison; rows equal on every key in the dataset's order, reversed
+// when the first entry is descending (LOCAL-13, LOCAL-14), told by their ids, which are the dataset's order padded
 const collator = new Intl.Collator("en");
 const KEYS = ["name", "position", "office", "age", "start", "salary"] as const;
 function compareOn(column: number, a: Person, b: Person): number {
@@ -92,7 +92,8 @@ const orderedBy = (entries: readonly (readonly [number, "asc" | "desc"])[]) =>
       const result = compareOn(column, a, b);
       if (result !== 0) return dir === "asc" ? result : -result;
     }
-    return 0;
+    const tie = a.id < b.id ? -1 : a.id > b.id ? 1 : 0;
+    return entries[0]?.[1] === "desc" ? -tie : tie;
   });
 const order = (i: number, column: number, dir: string) => ({
   [`order[${String(i)}][column]`]: String(column),

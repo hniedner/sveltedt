@@ -757,10 +757,11 @@ policy.
 - Traces: PRD-W2, PRD-W3.
 
 **API-07** `order[i]` entries on the handler's columns, sent as orderable, MUST order the rows by the first entry, then
-by each next entry among rows equal on the ones before, rows equal on all keeping the dataset's order, before `start`
-and `length` take the page; an entry whose column is not sent as orderable is skipped.
+by each next entry among rows equal on the ones before, before `start` and `length` take the page; rows equal on all
+keep the dataset's order, reversed when the first entry is descending, as the query function orders them (LOCAL-13,
+LOCAL-14 of `spec/local.md`); an entry whose column is not sent as orderable is skipped.
 - Examples (the test runs every row; it computes the expected rows over the 50,000 rows with `Intl.Collator("en")`
-  for text, numbers by value, ISO dates as text and the dataset's order for ties):
+  for text, numbers by value, ISO dates as text and the tie rule above):
 
   | P with | Ordered by |
   |---|---|

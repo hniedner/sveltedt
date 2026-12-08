@@ -33,5 +33,5 @@ export function peopleQuery(
   for (const [key, value] of Object.entries(changes))
     if (value === null) pairs.delete(key);
     else pairs.set(key, value);
-  return new URLSearchParams([...pairs, ...added]);
+  return new URLSearchParams([...pairs, ...added].map(([k, v]) => [k, v]));
 }
