@@ -476,9 +476,11 @@ The data table. Its props are {@link DataTableProps}.
   let hydrating =
     typeof document !== "undefined" && document.getElementById(rootId) !== null;
   // The rows last seen; while `since` is that list, the keys drawn before its parts began (`had`) and how many of its
-  // new rows are drawn so far (`admitted`), in the given order
+  // new rows are drawn so far (`admitted`), in the given order. `since` is read only in comparisons by identity with
+  // the given lists of rows, so each empty list it is given here and below only has to be none of them
   let prior: readonly Row[] = [];
   let had = new Set<string>();
+  // Stryker disable next-line ArrayDeclaration: equivalent, see above
   let since = $state.raw<readonly Row[]>([]);
   let admitted = $state(0);
   const drawn = (list: readonly Row[]): Row[] => {
@@ -497,9 +499,15 @@ The data table. Its props are {@link DataTableProps}.
         (since === prior ? drawn(prior) : prior).map(keyOf),
       );
       prior = list;
+      // Counting every row as new, or exactly 250 new rows as more than a part, only starts parts whose first part
+      // already draws every new row: equivalent on screen, at the cost of idle frames. The directive also disables
+      // `fresh > PART`, which ROWS-03's mount of 251 rows kills
+      // Stryker disable next-line MethodExpression: equivalent, see above
       const fresh = list.filter((row) => !before.has(keyOf(row))).length;
+      // Stryker disable next-line EqualityOperator: equivalent, see above
       if (fresh <= PART || hydrating) {
         hydrating = false;
+        // Stryker disable next-line ArrayDeclaration: equivalent, see the lists above
         since = [];
         return;
       }
@@ -519,7 +527,12 @@ The data table. Its props are {@link DataTableProps}.
         clearTimeout(timer);
         clearTimeout(fallback);
         admitted += PART;
+        // With new rows a multiple of 250, `<=` asks for one more part that adds no row: equivalent on screen, at the
+        // cost of an idle frame. The directive also disables `admitted >= fresh`, which ROWS-03's mount of 600 rows
+        // kills (500 after one frame)
+        // Stryker disable next-line EqualityOperator: equivalent, see above
         if (admitted < fresh) next();
+        // Stryker disable next-line ArrayDeclaration: equivalent, see the lists above
         else since = [];
       };
       next();

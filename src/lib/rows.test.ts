@@ -331,8 +331,11 @@ describe("ROWS-06", () => {
       // No frame came: the timer added the second part
       await vi.advanceTimersByTimeAsync(100);
       expect(drawn(container)).toBe(ids(make("a", 500)));
+      expect(late.pending()).toBeGreaterThan(0);
       remove();
       expect([late.pending(), vi.getTimerCount()]).toEqual([0, 0]);
+      late.run();
+      await frames();
       expect(errors()).toEqual([]);
     } finally {
       late.restore();

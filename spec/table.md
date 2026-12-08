@@ -6556,15 +6556,19 @@ Svelte's `experimental.async` compile option the parts are not kept (#616).
   |---|---|---|---|
   | none (a mount) | 250 rows | 250 | 250 |
   | none (a mount) | 251 rows | the first 250 | 251 |
+  | 100 rows | those 100 and 250 rows with new ids | 350 | 350 |
   | 350 rows | those 350 and 250 rows with new ids, in one order | 600 | 600 |
   | 350 rows | those 350 and 251 rows with new ids | the 350 and the first 250 new rows, in the given order | 601 |
   | 600 rows, then `status 'failed'` | the same 600 rows, `status 'ready'` | the first 250 | 600 |
   | none (a mount), in a page that gives no frame | 251 rows | the first 250 | 251 after 100 ms, and not before |
 
-  The fifth row: a table that left its ready state draws no row, so the same ids come back as new rows. The last row:
-  a hidden page gets no frame (the HTML standard's rendering update skips it), so a timer adds the next part there.
-  Each further part comes after a frame, well before that timer: a mount with 600 rows draws 250, then 500 after one
-  frame, then 600 after the next.
+  The third row: rows drawn at once count as drawn, as the fourth row's 350 drawn in parts do. The sixth row: a table
+  that left its ready state draws no row, so the same ids come back as new rows. The last row: a hidden page gets no
+  frame (the HTML standard's rendering update skips it), so a timer adds the next part there. Each further part comes
+  after a frame, well before that timer: a mount with 600 rows draws 250, then 500 after one frame, then 600 after the
+  next. Each part is one step, and the 100 ms count from the last part: on a page whose frames come late, a mount with
+  1000 rows draws 500 after a frame at 10 ms, and 750 at 110 ms with no further frame, not before; a frame and the
+  timer that come at the same moment add one part, 500, and the next frame adds the next.
 - Reason: below the threshold one frame is fast enough (PRD-P6: 250 rows at once took 53 ms at 4x CPU throttle); the
   same number as the part gives one rule a reader can check.
 - Layer: component.
@@ -6604,10 +6608,10 @@ those row elements, adding and removing none.
 
 **ROWS-06** Unmounting a table while its rows are being added in parts MUST leave no timer or frame callback of the
 table pending.
-- Examples (the test runs every row): a mount with 600 rows, unmounted right after its first part, and unmounted
-  after its first frame came but before the part that frame starts: a callback is pending before the unmount; after
-  it, and after the microtasks that follow, none is pending, and none runs later. Break that turns it red: the table
-  not cancelling its next part on unmount.
+- Examples (the test runs every row): a mount with 600 rows, unmounted right after its first part, unmounted after
+  its first frame came but before the part that frame starts, and unmounted after a second part the 100 ms timer
+  added where no frame came: a callback is pending before the unmount; after it, and after the microtasks that follow,
+  none is pending, and none runs later. Break that turns it red: the table not cancelling its next part on unmount.
 - Reason: a callback that outlives the component would run against a table that no longer exists (PRD-P6).
 - Layer: component.
 - Traces: PRD-P6.
