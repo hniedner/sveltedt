@@ -355,7 +355,7 @@ describe("a row moves while focus is inside it", () => {
     ["Details for Beta", {}, () => button("Details for Beta")],
     [
       "the box Select Beta",
-      { selection },
+      { selection, onselectrow: () => {}, onselectpage: () => {} },
       () => screen.getByRole("checkbox", { name: "Select Beta" }),
     ],
     [
