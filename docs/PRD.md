@@ -114,6 +114,8 @@
   out an agreed call.
   Amended by the owner on 2026-12-08 ("Yes, land the rule"): PRD-D8's snapshot takes names only from a source under an
   MIT notice, at a named commit, and answers an extension without one once, by its name (#670).
+  Amended by the owner on 2026-12-07 ("I agree NO column groups (multi-row headers) in 1.0"): PRD-X8 on the Later
+  list (#647).
   Order: PRD (approved) -> spec -> plan -> tests -> code. Order of work (owner): first perfect SvelteDT with its test
   site, only then move on; the first app starts on 1.0.
 - **Date:** 2026-11-17.
@@ -1815,10 +1817,12 @@ helper's request serialiser and answer mapper against every set.
 **Later:** (PRD-X1, header drag to reorder, moved into 1.0 by the owner: B11 b); PRD-X2 fit width to content; PRD-X3 columns sticky at the inline end;
 PRD-X5 a region-scrolling sticky layout for app-shell pages (design R of section 5.1); PRD-B30 the vocabulary helper of the local data source; PRD-X6 a built-in number or date
 range filter (until then the application's criteria, section 5.2); PRD-X7 an advanced-search builder, a separate
-optional component, on adopter demand (until then the application's own, in the `panels` snippet, PRD-B31).
+optional component, on adopter demand (until then the application's own, in the `panels` snippet, PRD-B31); PRD-X8
+column groups (multi-row headers), not in 1.0 (owner, 2026-12-07: "I agree NO column groups (multi-row headers) in
+1.0").
 
 **Counts:** 99 must (none depends on an open question), 7 should,
-6 later.
+7 later.
 
 ## 5. Decisions made in this PRD
 
