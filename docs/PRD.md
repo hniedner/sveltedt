@@ -548,10 +548,12 @@ invalid-input alert of PRD-B16 is shown.
 A global search box shows when the application passes its callback: a labelled search field (its label a prop, "Search"
 by default) that emits the search text by PRD-B6's rules; the applied search text is a prop and the field shows it. What
 matches is the data source's: the server's (PRD-D6), the connection helper's request (PRD-B20) or the local data
-source's (PRD-B21).
+source's (PRD-B21). A placeholder text for the field is a prop too, with none by default; the label stays.
 
 - **Reason:** It is a control of DataTables' default layout, at the top end (FETCHED 2026-11-18,
-  datatables.net/reference/option/layout); a user finds a row without knowing its column.
+  datatables.net/reference/option/layout); a user finds a row without knowing its column. The placeholder answers
+  DataTables' `language.searchPlaceholder` and `search.placeholder` (owner, 2026-12-07: "yes to all 3", on the
+  placeholder and two other DataTables entries).
 - **Priority:** must
 
 #### PRD-B26

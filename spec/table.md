@@ -3926,6 +3926,7 @@ for the code the examples below list.
   | `pressEnter` | "Press Enter to apply." | FILT-43, with `searchOnEnter` |
   | `textHiddenCharacter` | "The text contains a hidden character, often from pasted text. Clear the field and type the text again." | FILT-48, with U+0001 pasted |
   | `textTooLong` (a function of `maxLength`) | "Use at most 255 characters." for 255 | FILT-48, with 256 characters pasted |
+  | `searchPlaceholder` | none: no placeholder | FILT-71 |
 
 - Reason: consumers translate and reword without forking the component (PRD-I1, PRD-B25).
 - Layer: component.
@@ -3979,6 +3980,24 @@ show.
   vouch for a search it could not validate, as for the badges (FILT-08).
 - Layer: component.
 - Traces: PRD-B25.
+
+**FILT-71** The search field MUST carry `messages.searchPlaceholder` as its `placeholder` while that message is given
+and not blank, and no `placeholder` otherwise; a text filter's field MUST NOT carry one.
+- Examples (the test runs every row; `onsearch` given, and Name with a text filter, whose field is in the page while
+  its dialog is closed):
+
+  | `messages.searchPlaceholder` | The search field's `placeholder` | Name's field's `placeholder` |
+  |---|---|---|
+  | not given | none | none |
+  | "Name, code or note" | "Name, code or note" | none |
+  | "  " (blank: as not given, RND-06) | none | none |
+
+  With "Name, code or note", the search field's accessible name stays "Search".
+- Reason: DataTables' `language.searchPlaceholder` hints what the box searches; with no default, a table shows none
+  unless its application words one. The label stays the field's name, since a placeholder vanishes as the user types
+  (WCAG 3.3.2). A filter's field already names its column, so it gets none.
+- Layer: component.
+- Traces: PRD-B25, PRD-I1.
 
 **FILT-41** The search field MUST emit `onsearch` by the rules of FILT-01, FILT-27 and FILT-28.
 - Examples (the test runs every row; `search` is `""`):
@@ -6097,6 +6116,28 @@ line of RND-17 for the code below.
 - Layer: component.
 - Traces: PRD-T8.
 
+**THEME-66** The search field's placeholder MUST take the control border's colour at full opacity, and it MUST have a
+contrast of at least 4.5 against the page with the fallbacks and with each set of the example token set.
+- Examples (each host page of THEME-10 with the controls of THEME-51 and `messages.searchPlaceholder` "Name or id";
+  the test runs every row in Chromium, Firefox and WebKit; the placeholder is read as the field's `::placeholder`;
+  "the control border" is `color-mix(in srgb, CanvasText 55%, Canvas)` computed on a reference element as SORT-29
+  computes it, or `--sdt-control-border` where it is set; "the page" is the first opaque `background-color` from the
+  field up, `Canvas` where none is):
+
+  | Case | The placeholder |
+  |---|---|
+  | the light and the dark `color-scheme`, no token | its `color` is the control border, its `opacity` is "1", and its contrast against the page is at least 4.5 |
+  | `--sdt-control-border` set on the root element | its `color` is the token's value |
+  | the light and the dark set of `site/src/example-tokens.css`: its `--sdt-control-border` on the root element, its `--sdt-surface` as the body's background, as the example page gives it | its contrast against the page is at least 4.5 |
+
+- Reason: a placeholder is text (WCAG 1.4.3). The field's background is transparent, so the placeholder stands on the
+  page, as the field's border does; an engine's own placeholder colour is not the table's to vouch for, and Firefox
+  gives `::placeholder` an `opacity` of 0.54 of its own, which would dim any colour the stylesheet sets. The rule is
+  `:where(.sdt-field)::placeholder`, below one class (THEME-12), so an application's rule wins. A token set that
+  colours the border for 3:1 alone fails here: the styling guide says so.
+- Layer: real browser (Chromium, Firefox, WebKit).
+- Traces: PRD-A12, PRD-B25, PRD-T4.
+
 **THEME-65** `cellClass`'s classes MUST NOT appear on the details cells or on a detail row's cell.
 - Example: `cellClass: () => 'low'`, `detail` given and `expanded` `['r1']`: every data cell of Name and Code holds
   `low`; no details cell and no cell of r1's detail row (CHILD) holds it, and `cellClass` is never called with the
@@ -7071,6 +7112,7 @@ released there MUST move the dragged column to that column's place, as over its 
 | FILT-55 | PRD-I1, PRD-B25 |
 | FILT-47 | PRD-I1, PRD-I2, PRD-B29, PRD-B7 |
 | FILT-40 | PRD-B25 |
+| FILT-71 | PRD-B25, PRD-I1 |
 | FILT-41 | PRD-B25, PRD-B6 |
 | FILT-42 | PRD-B25, PRD-B6 |
 | FILT-48 | PRD-B25, PRD-B6, PRD-A1 |
@@ -7200,6 +7242,7 @@ released there MUST move the dragged column to that column's place, as over its 
 | THEME-53 | PRD-T8 |
 | THEME-54 | PRD-T8 |
 | THEME-65 | PRD-T8 |
+| THEME-66 | PRD-A12, PRD-B25, PRD-T4 |
 | THEME-55 | PRD-B16 |
 | THEME-56 | PRD-B16, PRD-T8 |
 | THEME-57 | PRD-E1 |
@@ -7288,7 +7331,7 @@ state in their own statements.
 | PRD-A11 | STK-04, A11Y-40, A11Y-41, A11Y-42, A11Y-49, THEME-42 | in full, by the clipping check of PRD section 4.3, which tests overlap between controls only |
 | PRD-B28 | FTR-01, FTR-02, FTR-03, FTR-04, FTR-05, FTR-06, FTR-07, FTR-08, FTR-09 | in full |
 | PRD-B27 | CHILD-01, CHILD-02, CHILD-03, CHILD-04, CHILD-05, CHILD-17, CHILD-14, CHILD-15, CHILD-11, CHILD-06, CHILD-07, CHILD-13, CHILD-08, CHILD-12, CHILD-16, CHILD-18, CHILD-19, CHILD-09, CHILD-10, ROWS-08 | in full |
-| PRD-B25 | FILT-40, FILT-41, FILT-42, FILT-48, FILT-43, FILT-44, FILT-49, FILT-57, FILT-58, FILT-45, FILT-46, FILT-32, FILT-55, FILT-54 | in full |
+| PRD-B25 | FILT-40, FILT-41, FILT-42, FILT-48, FILT-43, FILT-44, FILT-49, FILT-57, FILT-58, FILT-45, FILT-46, FILT-32, FILT-55, FILT-54, FILT-71, THEME-66 | in full |
 | PRD-B29 | FILT-52, FILT-18, FILT-64, FILT-12, FILT-47 | in full |
 | PRD-B8 | RND-12, FILT-08, FILT-22, FILT-09, FILT-24, FILT-10, FILT-25, FILT-70, FILT-30, FILT-26, FILT-54, FILT-31, FILT-46, FILT-23, FILT-50, FILT-51, COL-38 | in full |
 | PRD-B9 | PAGE-41, and PAGE-01 to PAGE-27 except PAGE-19 and PAGE-20 | in full |
@@ -7309,7 +7352,7 @@ state in their own statements.
 | PRD-A5 | A11Y-50 | in part: NVDA in Firefox, Chrome and Edge runs the first task script (A11Y-50; the Playwright, axe and accessibility-tree half of the release gate is PRD-A1's statements); filters, loading, selection and moving a column are not in the script yet (#638), VoiceOver is not driven in CI (decision 011), and the release statement of the reader runs and the version records per release are #637; no reader is run by hand before 1.0 |
 | PRD-A8 | A11Y-11, THEME-45, COL-39, SORT-29 | in part: the Windows contrast-theme run holds A11Y-11's rows that the site's pages serve today (focus on the sort, pager, filter, local-data, slow-load and wide-table pages, the one-column and the rank-2 sort marks, the progress indicator, "Still loading", "Cancel" and "Try again"); the row boxes, the separators, the skip link and the full page come with their controls (#494); WebKit's limit is stated in PRD-D3 |
 | PRD-A10 | A11Y-16, SORT-18, PAGE-28, A11Y-46 | in part: the skip-link and dialog groups state their own controls in their own statements |
-| PRD-I1 | RND-06, SORT-17, PAGE-19, I18N-01, STATE-26, FILT-33, FILT-55, FILT-47, COL-23, COL-30, COL-36, PAGE-37, PAGE-38, SEL-11, CHILD-10, A11Y-47 | in part: later groups state their own words in their own statements |
+| PRD-I1 | RND-06, SORT-17, PAGE-19, I18N-01, STATE-26, FILT-33, FILT-55, FILT-47, COL-23, COL-30, COL-36, PAGE-37, PAGE-38, SEL-11, CHILD-10, A11Y-47, FILT-71 | in part: later groups state their own words in their own statements |
 | PRD-A9 | A11Y-36, A11Y-46, A11Y-48 | in full |
 | PRD-I2 | RND-06, SORT-17, I18N-01, FILT-47, COL-30, PAGE-37, PAGE-38 | in part: later groups state the numbers they show in their own statements |
 | PRD-S1 | FOOT-04, THEME-07 | in part: the client-rendered zero-violation half is `spec/site.md`'s (POL-01, POL-02, POL-04); the server-rendered half is `spec/package.md`'s (CON-03 to CON-05, its zero-violation check CON-07); no `eval`, `new Function` or string timers in the build comes with the built-package scans (PRD-K2) |
@@ -7320,9 +7363,9 @@ state in their own statements.
 | PRD-P1 | ROWS-01 | in full |
 | PRD-P6 | ROWS-02, ROWS-03, ROWS-04, ROWS-05, ROWS-06, ROWS-07, ROWS-08, ROWS-09 | in full |
 | PRD-K4 | ID-03, ROWS-04 | in part: the release and site specs prove it on the packed package and in three engines |
-| PRD-T4 | THEME-33, THEME-17, THEME-34, THEME-47 | in full |
+| PRD-T4 | THEME-33, THEME-17, THEME-34, THEME-47, THEME-66 | in full |
 | PRD-D9 | THEME-11, THEME-47 | in part: the overrides (THEME-11) and the place and form of the token table and the token-pair table; the consumer project's hook tests are CON-41, CON-45 and CON-46 of `spec/package.md`; the rest of the guide comes with the docs |
-| PRD-A12 | THEME-33, THEME-17, THEME-41, THEME-64 | in part: the browser check of computed colours in each theme view is THEME-64's for the surface, the stripe and the hover surface; the other surfaces come with a later theming branch |
+| PRD-A12 | THEME-33, THEME-17, THEME-41, THEME-64, THEME-66 | in part: the browser check of computed colours in each theme view is THEME-64's for the surface, the stripe and the hover surface; the other surfaces come with a later theming branch |
 | PRD-T10 | THEME-22, THEME-42, THEME-43, THEME-44, THEME-45 | in part: the P2 and P3 budgets of the variants are the performance group's |
 | PRD-T13 | THEME-25, THEME-38, THEME-41 | in part: the no-token view's sorted cells come with a later theming branch |
 | PRD-T1 | THEME-01, THEME-02, THEME-46, THEME-64 | in part: the built-package half of each scan runs once the package is built (PRD-K2) |

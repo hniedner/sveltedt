@@ -22,13 +22,15 @@ its manual (`search[fixed]`, `search[groups]`, `search[groupsFixed]`, `columns[i
 
 ## Options
 
-| DataTables | SvelteDT |
-| ---------- | -------- |
+| DataTables                   | SvelteDT                                                                                                                                            |
+| ---------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `language.searchPlaceholder` | `messages.searchPlaceholder`: the search box's placeholder text, none by default. The label "Search" (`messages.searchLabel`) stays the box's name. |
 
 ## Features
 
-| DataTables | SvelteDT |
-| ---------- | -------- |
+| DataTables           | SvelteDT                                                           |
+| -------------------- | ------------------------------------------------------------------ |
+| `search.placeholder` | `messages.searchPlaceholder`, as for `language.searchPlaceholder`. |
 
 ## Events
 
@@ -154,7 +156,7 @@ its manual (`search[fixed]`, `search[groups]`, `search[groupsFixed]`, `columns[i
   `rowCallback`, `scrollCollapse`, `scrollX`, `scrollY`, `serverSide`, `stateDuration`, `stateLoadCallback`,
   `stateLoaded`, `stateLoadParams`, `stateSave`, `stateSaveCallback`, `stateSaveParams`, `typeDetect`
 - open: `columnDefs`, `columnDefs.target`, `columnDefs.targets`, `columns.ariaTitle`, `columns.cellType`,
-  `columns.footer`, `columns.orderDataType`, `deferLoading`, `language.searchPlaceholder`, `language.zeroRecords`,
+  `columns.footer`, `columns.orderDataType`, `deferLoading`, `language.zeroRecords`,
   `orderCellsTop`, `orderDescReverse`, `orderFixed`, `ordering.handler`, `orderMulti`, `pagingType`,
   `search.caseInsensitive`, `search.regex`, `search.smart`, `tabIndex`, `titleRow`
 
@@ -164,7 +166,7 @@ its manual (`search[fixed]`, `search[groups]`, `search[groupsFixed]`, `columns[i
   `pageLength.menu`, `pageLength.text`, `paging`, `search`, `search.processing`, `search.text`
 - departure: `div`, `div.className`, `div.html`, `div.id`, `div.text`
 - open: `paging.boundaryNumbers`, `paging.buttons`, `paging.firstLast`, `paging.numbers`, `paging.previousNext`,
-  `paging.type`, `search.columns`, `search.placeholder`
+  `paging.type`, `search.columns`
 
 ### Events
 
