@@ -1354,8 +1354,8 @@ list item of those sections MUST be an entry.
   `## Select: options` removed together with the guide's two `Select: options` sections, it passes (the limit below).
   Break that turns it red: the notice removed from the real snapshot.
 - Reason: PRD-D8 requires the notice on the copied index; a lost or emptied section, or a line that is not read as an
-  entry, would leave DOC-07 nothing to compare for it, so it would pass; a repeated heading would hide the first
-  section, as only the last is read. Stated limit: the kinds are read from the snapshot, so an extension's section
+  entry, would leave DOC-07 nothing to compare for it, so it would pass; a repeated heading would leave one of its two
+  sections unread, so it is a finding. Stated limit: the kinds are read from the snapshot, so an extension's section
   removed from the snapshot together with its guide sections passes; such a removal is a visible deletion in review,
   and a list of kinds kept in the same file would be removed by the same edit.
 - Layer: static check, as DOC-07.
