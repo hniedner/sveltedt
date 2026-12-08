@@ -4,7 +4,7 @@ import { beforeAll, describe, expect, it } from "vitest";
 import { peopleQuery } from "../../test/people-request.ts";
 import { syntheticRows, type Person } from "./dataset.ts";
 import { answerPeople, type PeopleRow } from "./people.ts";
-import { OFFICES, POSITIONS } from "./staff.ts";
+import { LAST, OFFICES, POSITIONS } from "./staff.ts";
 
 // The people handler's tests (spec/site.md, section 7, API-06 to API-09). The 50,000 rows are built once for the file;
 // the request is P of test/people-request.ts, written out because the helper's request builder is not exported.
@@ -197,6 +197,10 @@ const query = createLocalQuery({
 });
 const OFFICE = OFFICES[5];
 const POSITION = POSITIONS[1];
+// The words of the plain-filter rows: a salary's and an age's digits, a last name, a start month, an office, a position
+const PLAIN = ["48000", "70", LAST[0], "2019-03", OFFICES[0], POSITIONS[0]];
+const holds = (row: Person, key: (typeof KEYS)[number], word: string) =>
+  String(row[key]).toLowerCase().includes(word.toLowerCase());
 
 // @spec("API-08")
 describe("API-08", () => {
@@ -216,31 +220,35 @@ describe("API-08", () => {
     expect(body.data).toEqual(expected.rows.map(shown));
   });
 
-  // Computed without the query function: the rows any of whose six columns, as text, holds the digits (digits have no
-  // case or diacritics, so a plain test of the text is the search's own rule). 48000 is held by salaries 48000 and
-  // 148000; 70 by an age of 70 and by salaries such as 70500, so a search that leaves out a numeric column fails.
-  it.each(["48000", "70"])(
+  // Computed without the query function: the rows any of whose six columns, as text in lower case, holds the word in
+  // lower case. The words are ASCII with no space, so this plain test is the search's own rule for them (each word
+  // occurs in a column's text, ignoring case and diacritics). Each column holds one of the words alone in some row
+  // (the precondition below), so a search that leaves out any column keeps a different set.
+  it.each(PLAIN)(
     "keeps the rows whose six columns hold %s, as a plain filter finds them",
-    (digits) => {
+    (word) => {
       const held = rows.filter((row) =>
-        KEYS.some((key) => String(row[key]).includes(digits)),
+        KEYS.some((key) => holds(row, key, word)),
       );
       const body = bodyOf(
-        peopleQuery({ "search[value]": digits, length: "1000" }),
+        peopleQuery({ "search[value]": word, length: "1000" }),
       );
       expect(body.recordsFiltered).toBe(held.length);
       expect(body.data).toEqual(held.slice(0, 1000).map(shown));
     },
   );
 
-  // The precondition of the rows above: each set holds both a salary and an age or a salary of 148000, so a handler
-  // that searched only some columns would keep a different set
-  it("finds 70 in ages and in salaries, and 48000 in two salaries", () => {
-    const where = (digits: string, key: "age" | "salary") =>
-      rows.some((row) => String(row[key]).includes(digits));
-    expect(where("70", "age") && where("70", "salary")).toBe(true);
-    expect(rows.some((row) => row.salary === 148_000)).toBe(true);
-    expect(rows.some((row) => row.salary === 48_000)).toBe(true);
+  // The precondition of the rows above: for each column, some row holds one of the words in that column and in no other
+  it.each(KEYS)("has a word some row holds in %s alone", (key) => {
+    expect(
+      PLAIN.some((word) =>
+        rows.some(
+          (row) =>
+            holds(row, key, word) &&
+            KEYS.every((other) => other === key || !holds(row, other, word)),
+        ),
+      ),
+    ).toBe(true);
   });
 
   // The precondition that makes the rows above meaningful: a word that keeps some rows but not all

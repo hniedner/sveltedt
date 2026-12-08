@@ -740,7 +740,8 @@ policy.
 - Layer: unit (vitest, Node) for the handler; HTTP (`siteServer` on a port the system assigns) for the route.
 
 **API-06** For P, the people handler MUST answer status 200 with the request's `draw` as a number (1 for P),
-`recordsTotal` and `recordsFiltered` both 50,000, and `data` the rows from `start`, at most `length` of them, in the dataset's order.
+`recordsTotal` and `recordsFiltered` both 50,000, and `data` the rows from `start`, at most `length` of them, in the
+dataset's order.
 - Examples (the test runs every row):
 
   | P with | `data`, by id |
@@ -794,7 +795,7 @@ columns, `recordsFiltered` counting them and `recordsTotal` staying 50,000; an e
   | `search[value]=` an office name of the staff list | the rows holding that word in any column, counted |
   | `search[value]=` that office in upper case, a space and a position name | the rows holding both words |
   | `search[value]=` a word no row holds | `recordsFiltered` 0, `data` `[]` |
-  | `search[value]=48000`; `search[value]=70` | the rows whose name, position, office, age, start or salary, as text, holds it (computed by the test with a plain filter: a salary of 48000 or 148000, an age of 70, a salary such as 70500) |
+  | `search[value]=` each of `48000`, `70`, a last name, `2019-03`, an office, a position | the rows whose name, position, office, age, start or salary, as text and ignoring case, holds it, computed by the test with a plain filter; each column holds one of these words alone in some row |
 
   Break that turns it red: `search[value]` not read; a column left out of the search.
 - Reason: PRD-W2 asks for a global search; the gallery's search field must search the server's rows (PRD-W10).
