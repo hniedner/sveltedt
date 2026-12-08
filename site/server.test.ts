@@ -12,6 +12,8 @@ import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { get } from "../test/http.ts";
+import { peopleQuery } from "../test/people-request.ts";
+import { syntheticRows } from "./src/dataset.ts";
 import { siteServer } from "./server.ts";
 
 const PARENT = '{ "name": "parent-of-the-build-folder" }';
@@ -407,4 +409,44 @@ describe("API-05", () => {
       expect(answer.policies).toEqual([STRICT]);
     },
   );
+});
+
+// @spec("API-10")
+describe("API-10", () => {
+  let server: Server;
+  beforeAll(async () => {
+    server = (await serve({ "index.html": INDEX })).server;
+  });
+  const people = (changes: Record<string, string | null> = {}): string =>
+    `/api/people?${peopleQuery(changes).toString()}`;
+
+  it("answers P with 200, JSON, the body of API-06's first row and one strict policy", async () => {
+    const answer = await get(server, people());
+    expect(answer.status).toBe(200);
+    expect(answer.type).toBe("application/json");
+    expect(JSON.parse(answer.body)).toEqual({
+      draw: 1,
+      recordsTotal: 50_000,
+      recordsFiltered: 50_000,
+      data: syntheticRows(10).map(
+        ({ id, name, position, office, age, start, salary }) => ({
+          id,
+          name,
+          position,
+          office,
+          age,
+          start,
+          salary,
+        }),
+      ),
+    });
+    expect(answer.policies).toEqual([STRICT]);
+  });
+
+  it("answers P with length=0 with 400, an empty body and one strict policy", async () => {
+    const answer = await get(server, people({ length: "0" }));
+    expect(answer.status).toBe(400);
+    expect(answer.body).toBe("");
+    expect(answer.policies).toEqual([STRICT]);
+  });
 });

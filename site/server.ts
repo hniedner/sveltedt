@@ -1,7 +1,8 @@
 // The test site's server, on Node's own http module. At start it reads every file of the build folder into a map
 // from URL path to contents; a request is answered only by a lookup in that map, so no request text ever becomes a
-// file path. The one exception is the route /api/orders, which answers from the site's fixed list through the local
-// data source's query function and reads no file.
+// file path. The two exceptions are the routes /api/orders, which answers from the site's fixed list, and /api/people,
+// which answers from PRD-W3's rows (site/src/people.ts); both answer through the local data source's query function and
+// read no file.
 // Start it after the site's build with: node site/server.ts (it serves the folder dist beside this file)
 import { existsSync, readdirSync, readFileSync } from "node:fs";
 import { createServer, type Server, type ServerResponse } from "node:http";
@@ -9,6 +10,8 @@ import { extname, join, relative, sep } from "node:path";
 import { createLocalQuery } from "@coding_doc/sveltedt/query";
 import type { DataTableSortEntry } from "@coding_doc/sveltedt";
 import { orders } from "./src/orders.ts";
+import { count } from "./src/count.ts";
+import { answerPeople } from "./src/people.ts";
 
 const TYPES: Readonly<Record<string, string>> = {
   ".html": "text/html; charset=utf-8",
@@ -66,14 +69,6 @@ function sortOf(query: URLSearchParams): DataTableSortEntry[] {
   )
     return [];
   return [{ id: column === "0" ? "id" : "name", direction }];
-}
-
-// A count the route accepts: the decimal text of a safe non-negative integer, else undefined
-function count(text: string | null): number | undefined {
-  const number = Number(text);
-  return text !== null && /^\d+$/.test(text) && Number.isSafeInteger(number)
-    ? number
-    : undefined;
 }
 
 // The keys the route may read: both columns' `orderable` keys, though only the ordered column's is used
@@ -139,6 +134,17 @@ function serve(files: ReadonlyMap<string, BuiltFile>): Server {
     response.setHeader("Content-Security-Policy", POLICY);
     if (path === "/api/orders") {
       answerOrders(new URLSearchParams(url.slice(path.length + 1)), response);
+      return;
+    }
+    if (path === "/api/people") {
+      const answer = answerPeople(
+        new URLSearchParams(url.slice(path.length + 1)),
+      );
+      if (answer.status === 400) refuseRequest(response);
+      else
+        response
+          .writeHead(200, { "Content-Type": "application/json" })
+          .end(JSON.stringify(answer.body));
       return;
     }
     if (!file) {
