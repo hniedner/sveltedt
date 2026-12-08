@@ -25,17 +25,29 @@ without listing them in its manual (`search[fixed]`, `search[groups]`, `search[g
 
 ## Options
 
-| DataTables                   | SvelteDT                                                                                                                                                                                                                                                                                   |
-| ---------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| `columns.cellType`           | A column's `rowHeader: true`: its body cells render as `th scope="row"`, with a body cell's classes and look; DataTables' `"th"` value. Any other value keeps `td`.                                                                                                                        |
-| `language.searchPlaceholder` | `messages.searchPlaceholder`: the search box's placeholder text, none by default. The label "Search" (`messages.searchLabel`) stays the box's name.                                                                                                                                        |
-| `language.zeroRecords`       | `messages.noMatch`, default "No matching rows.": the body's message while the table is ready with no rows and its search or a column filter applies. Rows that the application's own criteria emptied show `messages.empty` ("No data."), which the application sets for that case itself. |
+| DataTables                                               | SvelteDT                                                                                                                                                                                                                                                                                                               |
+| -------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `columnDefs`, `columnDefs.target`, `columnDefs.targets`  | DEP-74: each column is one entry of the typed `columns` array; settings that several columns share come from a spread or a map in your code.                                                                                                                                                                           |
+| `columns.ariaTitle`                                      | DEP-75: a column's accessible name is its header's visible `label`; a name that does not contain the visible label would fail WCAG 2.5.3 Label in Name.                                                                                                                                                                |
+| `columns.cellType`                                       | A column's `rowHeader: true`: its body cells render as `th scope="row"`, with a body cell's classes and look; DataTables' `"th"` value. Any other value keeps `td`.                                                                                                                                                    |
+| `columns.footer`                                         | A column's `footer`, plain text or a snippet, shown in one footer row in `td` cells; text, never HTML; no totals (DEP-30).                                                                                                                                                                                             |
+| `columns.orderDataType`                                  | DEP-19: each value is compared by its own type, and nothing is read back from the page; with the local data source, a column's `sortValue` gives the value it sorts by.                                                                                                                                                |
+| `language.searchPlaceholder`                             | `messages.searchPlaceholder`: the search box's placeholder text, none by default. The label "Search" (`messages.searchLabel`) stays the box's name.                                                                                                                                                                    |
+| `language.zeroRecords`                                   | `messages.noMatch`, default "No matching rows.": the body's message while the table is ready with no rows and its search or a column filter applies. Rows that the application's own criteria emptied show `messages.empty` ("No data."), which the application sets for that case itself.                             |
+| `orderCellsTop`, `titleRow`                              | DEP-79: one header row in 1.0; no column groups (multi-row headers).                                                                                                                                                                                                                                                   |
+| `orderDescReverse`                                       | Matched with DataTables' default, `true`: in the local data source, descending order is the exact reverse of ascending, so rows tied on every sort entry keep the given order, reversed when the lead entry is descending. The setting `false` is not offered. With the connection helper, the server orders the rows. |
+| `orderFixed`, `orderMulti`, `ordering.handler`           | DEP-76: the sort is your controlled state. Wrap or replace `onsort` after spreading the connection helper's or local source's props (`{...connection.table}`); a single-column sort also replaces `messages.sortDescription`, whose default names Shift+click.                                                         |
+| `pagingType`                                             | DEP-77: one pager; a different pager is your own, built from the same props.                                                                                                                                                                                                                                           |
+| `search.caseInsensitive`, `search.regex`, `search.smart` | DEP-78: the local data source always searches smart and case-insensitive, never by a regular expression. The connection helper sends the global search and a text filter with `regex` false, and a categorical filter's escaped values with `regex` true; the server decides its own search.                           |
+| `tabIndex`                                               | DEP-63: the focus order is the document's; the table's region is a Tab stop only while its content overflows.                                                                                                                                                                                                          |
 
 ## Features
 
-| DataTables           | SvelteDT                                                           |
-| -------------------- | ------------------------------------------------------------------ |
-| `search.placeholder` | `messages.searchPlaceholder`, as for `language.searchPlaceholder`. |
+| DataTables                                                                                                             | SvelteDT                                                                                                                                                                                                                                                    |
+| ---------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `paging.boundaryNumbers`, `paging.buttons`, `paging.firstLast`, `paging.numbers`, `paging.previousNext`, `paging.type` | DEP-77, as for `pagingType`.                                                                                                                                                                                                                                |
+| `search.columns`                                                                                                       | A column map entry's `searchable: false`: with the local data source it keeps the column out of the global search, while the column's own filter still reads it; with the connection helper it is sent as `columns[i][searchable]`, and the server decides. |
+| `search.placeholder`                                                                                                   | `messages.searchPlaceholder`, as for `language.searchPlaceholder`.                                                                                                                                                                                          |
 
 ## Events
 
@@ -49,8 +61,10 @@ without listing them in its manual (`search[fixed]`, `search[groups]`, `search[g
 
 ## Returned data
 
-| DataTables | SvelteDT |
-| ---------- | -------- |
+| DataTables   | SvelteDT                                                                                                     |
+| ------------ | ------------------------------------------------------------------------------------------------------------ |
+| `DT_RowAttr` | DEP-36: no attributes from the answer go onto the row element; the table's `rowClass` gives a row classes.   |
+| `DT_RowData` | Stays on the row object as the server sent it, so every snippet and callback that receives the row reads it. |
 
 ## API
 
@@ -337,17 +351,13 @@ index pages, by the Library column), so theirs leads to the extension's page.
   `language.url`, `layout`, `on`, `orderClasses`, `ordering.indicators`, `preDrawCallback`, `renderer`, `retrieve`,
   `rowCallback`, `scrollCollapse`, `scrollX`, `scrollY`, `serverSide`, `stateDuration`, `stateLoadCallback`,
   `stateLoaded`, `stateLoadParams`, `stateSave`, `stateSaveCallback`, `stateSaveParams`, `typeDetect`
-- open: `columnDefs`, `columnDefs.target`, `columnDefs.targets`, `columns.ariaTitle`, `columns.footer`,
-  `columns.orderDataType`, `deferLoading`, `orderCellsTop`, `orderDescReverse`, `orderFixed`, `ordering.handler`,
-  `orderMulti`, `pagingType`, `search.caseInsensitive`, `search.regex`, `search.smart`, `tabIndex`, `titleRow`
+- open: `deferLoading`
 
 ### Features
 
 - equivalent: `info`, `info.callback`, `info.empty`, `info.postfix`, `info.search`, `info.text`, `pageLength`,
   `pageLength.menu`, `pageLength.text`, `paging`, `search`, `search.processing`, `search.text`
 - departure: `div`, `div.className`, `div.html`, `div.id`, `div.text`
-- open: `paging.boundaryNumbers`, `paging.buttons`, `paging.firstLast`, `paging.numbers`, `paging.previousNext`,
-  `paging.type`, `search.columns`
 
 ### Events
 
@@ -365,7 +375,6 @@ index pages, by the Library column), so theirs leads to the extension's page.
 ### Returned data
 
 - equivalent: `draw`, `recordsTotal`, `recordsFiltered`, `data`, `error`, `DT_RowId`, `DT_RowClass`
-- open: `DT_RowData`, `DT_RowAttr`
 
 ### API
 
@@ -699,4 +708,5 @@ index pages, by the Library column), so theirs leads to the extension's page.
   DEP-16, DEP-17, DEP-18, DEP-19, DEP-20, DEP-21, DEP-25, DEP-26, DEP-27, DEP-28, DEP-29, DEP-30, DEP-31, DEP-32,
   DEP-33, DEP-35, DEP-36, DEP-37, DEP-38, DEP-39, DEP-40, DEP-41, DEP-42, DEP-43, DEP-44, DEP-45, DEP-46, DEP-47,
   DEP-48, DEP-49, DEP-50, DEP-51, DEP-52, DEP-53, DEP-54, DEP-55, DEP-56, DEP-57, DEP-58, DEP-59, DEP-60, DEP-61,
-  DEP-62, DEP-63, DEP-64, DEP-65, DEP-66, DEP-67, DEP-68, DEP-69, DEP-70, DEP-71, DEP-72, DEP-73
+  DEP-62, DEP-63, DEP-64, DEP-65, DEP-66, DEP-67, DEP-68, DEP-69, DEP-70, DEP-71, DEP-72, DEP-73, DEP-74, DEP-75,
+  DEP-76, DEP-77, DEP-78, DEP-79
