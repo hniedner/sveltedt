@@ -241,8 +241,9 @@ instead, follow the guides below.
 
 ## Status
 
-Below 1.0 a minor release may break; [the release notes](https://github.com/hniedner/sveltedt/releases) say when,
-and [the milestones](https://github.com/hniedner/sveltedt/milestones) say what comes next.
+[The release notes](https://github.com/hniedner/sveltedt/releases) are the changelog: each opens with what changed
+for adopters, its upgrade impact and the vulnerabilities it fixes. Below 1.0 a minor release may break; one that does
+says so in its upgrade impact. [The milestones](https://github.com/hniedner/sveltedt/milestones) say what comes next.
 
 ## Contributing and security
 

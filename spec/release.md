@@ -506,9 +506,10 @@ range's base and its head, or the `static` job fails.
 - Reason: PRD-S7 and PRD-K3: a release's notes say in words what changed, what an upgrade costs and which
   vulnerabilities it fixes (OpenSSF `release_notes`, `release_notes_vulns`); a generated list alone does not. Checking
   each pull request's own commits forces the change that ships to bring its words, and blames no pull request for
-  the state of `main`.
+  the state of `main`. PRD-D5: these notes are the changelog, and each one's Upgrade impact section is that release's
+  upgrade notes, so no `CHANGELOG.md` repeats them and none can drift from them.
 - Layer: behaviour test of `scripts/release-version.ts`; static check that the `static` job runs it on its range.
-- Traces: PRD-S7, PRD-K3.
+- Traces: PRD-S7, PRD-K3, PRD-D5.
 
 **REL-10** For every pull request and push to `main`, over its own commits: when one of them would release (REL-02),
 the version of the release list (`site/src/release.ts`, `spec/site.md` section 10) MUST be the version that release
@@ -576,7 +577,7 @@ list the changes PRD-K3 calls breaking.
 | REL-06 | PRD-S7 |
 | REL-07 | PRD-S7 |
 | REL-08 | PRD-S7 |
-| REL-09 | PRD-S7, PRD-K3 |
+| REL-09 | PRD-S7, PRD-K3, PRD-D5 |
 | REL-10 | PRD-S7 |
 | REL-11 | PRD-K3 |
 
@@ -587,6 +588,7 @@ list the changes PRD-K3 calls breaking.
 | PRD-S5 | SUP-01, SUP-03, SUP-04, SUP-06, SUP-07, SUP-08, SUP-09, SUP-10 | in part: "development dependencies locked, installs frozen" is held by the review of each workflow change (pnpm freezes the lockfile in CI by default); "actions pinned by commit SHA" and Dependabot's cooldown are zizmor's, in `ci.yml`'s static job (`pnpm run suppressions` refuses an inline zizmor ignore comment for either, and a tracked file `.gitignore` hides from it; a change to `.github/zizmor.yml` is held by review); the repository settings (secret scanning with push protection, Dependabot alerts and security updates, read-only default token, the required checks) are read by the owner into the release record |
 | PRD-S7 | REL-01, REL-02, REL-03, REL-04, REL-05, REL-06, REL-07, REL-08, REL-09, REL-10 | in part: the trusted-publisher set-up, the rehearsal, the owner's preview and approval and the release record are the owner's steps; all of REL-04, held by review; what REL-01, REL-03 and REL-07 name as held by review |
 | PRD-K3 | REL-09, REL-11 | in part: its release notes (REL-09), and the mark of a breaking change, the deprecation rule and a token's fallback value (REL-11, held by review); the exports paths are PKG-01 of `spec/package.md`, the public classes, the ARIA state selectors and the one-object arguments are `spec/table.md`'s |
+| PRD-D5 | REL-09 | in part: the release notes as the changelog and their Upgrade impact section as the upgrade notes (REL-09); `SECURITY.md` (private vulnerability reporting, the support promise) is held by review; that private vulnerability reporting is turned on is a repository setting (`docs/engineering/gates.md`, G13 row S2) |
 
 SUP-05 (every install frozen and every tool pinned, read from `run:` text, the manifest's scripts, `working-directory`,
 `shell:` and pnpm/action-setup's version and `run_install`) is retired (#474): its reader of shell text had false passes
