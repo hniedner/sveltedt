@@ -133,7 +133,7 @@ function render(p: Plant): MigrationInput {
     KINDS.filter((k) => k !== p.noSnapshotSection)
       .map(section)
       .join("") +
-    (p.dupSnapshot ? section(p.dupSnapshot) : "");
+    (p.dupSnapshot ? `## ${p.dupSnapshot}\n\n` : "");
   const guide =
     `# Migrate\n\n` +
     KINDS.filter((k) => k !== p.noSection)
@@ -388,17 +388,27 @@ const DOC07: Row[] = [
       p.gapSections = "### Select: rows\n\n- open: `rows`\n\n";
       p.notYet = PRD_D8;
     },
-    want: [["### Select: rows"]],
+    want: [['"### Select: rows"', "no kind of the snapshot"]],
+  },
+  {
+    row: "an empty `### Select: rows` under Not answered yet, no such snapshot section",
+    edit: (p) => (p.gapSections = "### Select: rows\n\n"),
+    want: [['"### Select: rows"', "no kind of the snapshot"]],
   },
   {
     row: "a second, empty `## Options` section in the guide",
     edit: (p) => (p.guideSections = "## Options\n\n"),
-    want: [["## Options", "repeated"]],
+    want: [["migration guide", '"## Options" is repeated']],
   },
   {
-    row: "a second, empty `### Options` under Not answered yet",
-    edit: (p) => (p.gapSections = "### Options\n\n"),
-    want: [["### Options", "repeated"]],
+    row: "a second, empty `### Options` under Not answered yet, the first listing `info`",
+    edit: (p) => {
+      p.answers.Options = without(p.answers.Options, "`info`");
+      p.open.Options = ["- open: `info`"];
+      p.notYet = PRD_D8;
+      p.gapSections = "### Options\n\n";
+    },
+    want: [["Not answered yet", '"### Options" is repeated']],
   },
 ];
 
@@ -491,17 +501,14 @@ const DOC09: Row[] = [
     want: [["* `x`", "no entry"]],
   },
   {
-    row: "`## Select: options` left without entries, the guide's sections of it empty",
-    edit: (p) => {
-      p.entries["Select: options"] = [];
-      p.answers["Select: options"] = [];
-    },
+    row: "`## Select: options` left without entries, the guide's answers of it kept",
+    edit: (p) => (p.entries["Select: options"] = []),
     want: [["## Select: options"]],
   },
   {
-    row: "a second `## Options` section in the snapshot, a copy of the first",
+    row: "a second, empty `## Options` section in the snapshot",
     edit: (p) => (p.dupSnapshot = "Options"),
-    want: [["## Options", "repeated"]],
+    want: [["docs/datatables-index.md", '"## Options" is repeated']],
   },
   {
     row: "`## Select: options` removed from the snapshot with the guide's two sections (stated limit)",

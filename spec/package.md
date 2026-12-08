@@ -1301,8 +1301,9 @@ lists holds a name, the page `docs/not-yet.md` MUST name PRD-D8.
   | `select.style`'s answer row removed from the guide's `## Select: options` | finding for `Select: options` |
   | `select` answered under Options instead of `Select: options` | finding: no entry of Options; finding for `Select: options` |
   | a `### Select: rows` with an item under `## Not answered yet`, no such snapshot section | finding naming the heading |
+  | the same heading without an item | finding naming the heading |
   | a second, empty `## Options` section in the guide | finding: repeated heading |
-  | a second, empty `### Options` under `## Not answered yet` | finding: repeated heading |
+  | a second, empty `### Options` under `## Not answered yet`, the first listing `info` | finding: repeated heading |
 
   Break that turns it red: one name removed from the real guide's lists not answered yet.
 - Reason: a project leaving DataTables finds every entry its code uses (PRD-D8); a list of entries not answered yet
@@ -1348,8 +1349,8 @@ list item of those sections MUST be an entry.
 - Examples: the planted snapshot of DOC-07 passes; with "Permission is hereby granted" removed, a finding; with
   "SpryMedia" removed, a finding; with its `## Events` section removed, a finding; with its `## Returned data` section
   left without entries, a finding; with a line `` - `x` note `` or `` * `x` `` added to its Options, a finding naming
-  the line; with its `## Select: options` left without entries and the guide's `Select: options` sections empty, one
-  DOC-09 finding and no DOC-07 finding; with a second `## Options` section, a finding: repeated heading; with its
+  the line; with its `## Select: options` left without entries and the guide's answers of it kept, one DOC-09 finding
+  and no DOC-07 finding; with a second, empty `## Options` section, a finding: repeated heading; with its
   `## Select: options` removed together with the guide's two `Select: options` sections, it passes (the limit below).
   Break that turns it red: the notice removed from the real snapshot.
 - Reason: PRD-D8 requires the notice on the copied index; a lost or emptied section, or a line that is not read as an
