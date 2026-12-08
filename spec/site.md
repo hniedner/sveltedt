@@ -74,7 +74,7 @@
 ## 1. Serving (SRV)
 
 **SRV-01** The site server MUST answer each file its build folder held when it started at that file's path, `/` with
-`index.html`, and every other path with 404, the route of section 7 (`/api/orders`) excepted.
+`index.html`, and every other path with 404, the routes of section 7 (`/api/orders` and `/api/people`) excepted.
 - Examples (the test runs every row; the build folder holds `index.html` and `assets/app.js` when the server starts,
   its parent folder holds a `package.json`, and the test adds `late.html` to the build folder afterwards; "no file"
   means the body holds the bytes of none of these files):
@@ -715,6 +715,128 @@ policy.
   its own.
 - Layer: HTTP.
 - Traces: PRD-W4.
+
+### The people route (#596)
+
+- "The people handler" is `answerPeople(query)` of `site/src/people.ts`: it takes a request's query string as
+  `URLSearchParams` and gives `{ status: 200, body }` or `{ status: 400 }`. "The people route" is the site server's
+  answer at `/api/people`: the handler's status, and its body as JSON with the content type `application/json` (an
+  empty body with 400). The gallery's static data mode will call the same handler in the browser, so the code the
+  gallery shows as its server handler is the code that answers.
+- "The rows" are the dataset's first 50,000 rows, `syntheticRows(50_000)` (section 13), built once when the module
+  loads, so at the server's start. The handler orders, searches and pages them with PRD-B21's query function,
+  `createLocalQuery` from `@coding_doc/sveltedt/query`, created once over them.
+- The handler's columns are, by index, 0 `name`, 1 `position`, 2 `office`, 3 `age`, 4 `start`, 5 `salary`. Like the
+  orders route, it reads a column by its index into its own list, never by the sent `columns[i][data]`. `age` and
+  `salary` order as numbers and `start` as an ISO date; the search reads each column's own text (a salary by its
+  digits, as `48000`).
+- Each row of `data` is exactly `{ id, name, position, office, age, start, salary }` of the dataset's row.
+- "P" is the request the connection helper builds for the six columns, each mapped as `{ data, name, id }` with its
+  column's name, the query `{ limit: 10 }` and `draw=1`. A row names only the pairs it changes, adds or removes.
+- Read: `draw`, `start`, `length`, `search[value]`, `search[regex]`, `order[i][column]` and `order[i][dir]` for i
+  from 0 to 5, and `columns[c][orderable]` and `columns[c][search][value]` for c from 0 to 5. No other key is read.
+- Stated limits, not tested: `columns[c][searchable]` is not read, so the search reads all six columns; column
+  filters and PRD-W2's test-mode switches are later parts.
+- Layer: unit (vitest, Node) for the handler; HTTP (`siteServer` on a port the system assigns) for the route.
+
+**API-06** For P, the people handler MUST answer status 200 with the request's `draw` as a number (1 for P),
+`recordsTotal` and `recordsFiltered` both 50,000, and `data` the rows from `start`, at most `length` of them, in the
+dataset's order.
+- Examples (the test runs every row):
+
+  | P with | `data`, by id |
+  |---|---|
+  | (as is) | p000001 to p000010 |
+  | `length=1` | p000001 |
+  | `start=49000`, `length=1000` | p049001 to p050000, 1000 rows: page 50 at 1000 rows per page |
+  | `start=50000`; `start=9007199254740991` | none (`[]`) |
+  | `draw=7` | p000001 to p000010, with `draw` 7 |
+
+  Each row of `data` has exactly the seven keys above, with the dataset row's values. Break that turns it red: the rows
+  built as `syntheticRows(1000)`.
+- Reason: PRD-W3: "50 pages even at 1000 rows proves server paging; one page cannot fake it." The rows of `data` hold
+  only what the six columns and the row id need.
+- Layer: unit.
+- Traces: PRD-W2, PRD-W3.
+
+**API-07** `order[i]` entries on the handler's columns, sent as orderable, MUST order the rows by the first entry, then
+by each next entry among rows equal on the ones before, before `start` and `length` take the page; an entry whose column
+is not sent as orderable (its `columns[c][orderable]` is not the exact text `true`, or is absent) is skipped; rows equal
+on all keep the dataset's order, reversed when the first entry not skipped is descending, as the query function orders
+them (LOCAL-13, LOCAL-14 of `spec/local.md`).
+- Examples (the test runs every row; it computes the expected rows over the 50,000 rows with `Intl.Collator("en")`
+  for text, numbers by value, ISO dates as text and the tie rule above):
+
+  | P with | Ordered by |
+  |---|---|
+  | `order[0][column]=0`, `order[0][dir]=asc` | name ascending |
+  | `order[0][column]=3`, `order[0][dir]=desc` | age descending (70 first) |
+  | `order[0][column]=2`, `order[0][dir]=asc`, `order[1][column]=5`, `order[1][dir]=desc` | office, then salary descending |
+  | `order[0][column]=4`, `order[0][dir]=asc`, `start=49990` | start date ascending, the last 10 rows |
+  | `order[0][column]=3`, `order[0][dir]=asc`, `columns[3][orderable]=false` | the dataset's order |
+  | `order[0][column]=3`, `order[0][dir]=asc`, `columns[3][orderable]` removed | the dataset's order |
+  | `order[0][column]=3`, `order[0][dir]=desc`, `columns[3][orderable]=false`, `order[1][column]=0`, `order[1][dir]=asc` | name ascending, ties in the dataset's order |
+  | `order[0][column]=3`, `order[0][dir]=asc`, `columns[3][data]=salary` | age ascending (the column by its index, not its `data`) |
+  | `order[01][column]=3`, `order[01][dir]=asc` (no key the handler reads) | the dataset's order |
+
+  Break that turns it red: the second entry not read.
+- Reason: PRD-W2 asks for multi-column sort. `ssp.class.php` orders by every `order[i]` entry in turn, skipping one
+  whose column is not sent as orderable (READ ad98978 l.128-146).
+- Layer: unit.
+- Traces: PRD-W2.
+
+**API-08** A `search[value]` MUST keep only the rows the query function's search keeps for that text over the six
+columns, `recordsFiltered` counting them and `recordsTotal` staying 50,000; an empty `search[value]` keeps every row.
+- Examples (the test runs every row; it computes the expected rows and count with its own `createLocalQuery` over the
+  rows and the six columns, so the statement is about what the handler hands the query function):
+
+  | P with | Answer |
+  |---|---|
+  | `search[value]=` an office name of the staff list | the rows holding that word in any column, counted |
+  | `search[value]=` that office in upper case, a space and a position name | the rows holding both words |
+  | `search[value]=` a word no row holds | `recordsFiltered` 0, `data` `[]` |
+  | `search[value]=` each of `48000`, `70`, a last name, `2019-03`, an office, a position | the rows whose name, position, office, age, start or salary, as text and ignoring case, holds it, computed by the test with a plain filter; each column holds one of these words alone in some row |
+
+  Break that turns it red: `search[value]` not read; a column left out of the search.
+- Reason: PRD-W2 asks for a global search; the gallery's search field must search the server's rows (PRD-W10).
+- Layer: unit.
+- Traces: PRD-W2.
+
+**API-09** The people handler MUST answer status 400 and no body for a request:
+- that API-04 would refuse for its `draw`, `start` or `length`;
+- whose `order[i]` names a column outside 0 to 5, a direction other than `asc` and `desc`, or only one of its two
+  keys, or names a column a second time;
+- that has an `order[i]` key with i above 0 and no `order[i-1]` (a seventh entry always names a column a second time);
+- whose `search[regex]` is `true`, whose `search[value]` is over 255 code points, or whose `columns[c][search][value]`
+  is not empty;
+- that sends a read key more than once.
+- Examples (the test runs every row; each is P with one change):
+
+  | Change | Status |
+  |---|---|
+  | `draw` removed; `draw=`; `draw=1a`; `draw=0x1`; `start=-1`; `start=1.0`; `start=1.5`; `start=%201` (raw: a space, then 1); `start=%2B1` (raw); `start=9007199254740992`; `length=0`; `length=1001`; `length=-1`; `length=1e1` | 400 |
+  | `order[0][column]=6` with `asc`; `order[0][dir]=ASC` with column 0; `order[0][column]=0` alone | 400 |
+  | `order[0]` and `order[1]` both on column 3 | 400 |
+  | `order[1][column]=0`, `order[1][dir]=asc` and no `order[0]`; `order[6][column]=0`, `order[6][dir]=asc` | 400 |
+  | `search[regex]=true`; `search[value]=` 256 letters; `columns[c][search][value]=Tokyo` for each c from 0 to 5 | 400 |
+  | `search[value]=` 255 letters no row holds | 200, `recordsFiltered` 0 |
+  | one of each group of read keys added to P beside its own: `draw`, `start`, `length`, `search[value]`, `search[regex]`, `columns[0][orderable]`, `columns[5][orderable]`, `columns[5][search][value]`; and `order[0][column]` or `order[0][dir]` added beside an order entry | 400 |
+
+  Break that turns it red: a column ordered twice handed to the query function (it throws).
+- Reason: PRD-W2: the endpoint refuses what it cannot answer with an error. The query function throws on a column
+  sorted twice. A regex search and column filters are not built in this part, and answering them as if they were
+  absent would show rows the user did not ask for. 255 is the search field's default `maxLength` (DEP-66).
+- Layer: unit.
+- Traces: PRD-W2.
+
+**API-10** The people route MUST answer each request with the handler's status and body, and the strict policy.
+- Examples (the test runs every row): P gives 200, `application/json`, the body of API-06's first row and one
+  `Content-Security-Policy` header with the strict policy; P with `length=0` gives 400, an empty body and the policy.
+  Break that turns it red: the route not registered (404).
+- Reason: the code the gallery shows as the server handler is the code that answers at `/api/people` (PRD-W10); PRD-W4
+  asks for the policy on every response.
+- Layer: HTTP.
+- Traces: PRD-W2, PRD-W4.
 
 ## 8. The connection page (CPAGE, milestone 3)
 
@@ -1375,6 +1497,11 @@ counterpart, and it MUST report could not check for a file set it cannot fully c
 | API-03 | PRD-W2 |
 | API-04 | PRD-W2 |
 | API-05 | PRD-W4 |
+| API-06 | PRD-W2, PRD-W3 |
+| API-07 | PRD-W2 |
+| API-08 | PRD-W2 |
+| API-09 | PRD-W2 |
+| API-10 | PRD-W2, PRD-W4 |
 | CPAGE-01 | PRD-B20 |
 | CPAGE-02 | PRD-B20, PRD-B9 |
 | CPAGE-03 | PRD-S1, PRD-W4 |
@@ -1412,14 +1539,14 @@ counterpart, and it MUST report could not check for a file set it cannot fully c
 | PRD id | Statements | Coverage |
 |---|---|---|
 | PRD-W1 | IMP-01 | in full for static imports and exports; a dynamic `import()`, a CSS `@import` and a bundler alias are IMP-01's stated limits, held by review |
-| PRD-W4 | SRV-02, POL-01, POL-02, POL-03, POL-04, VIEW-04, FULL-06, API-05, CPAGE-03, LPAGE-05 | in part: SRV-02 binds every response, the JSON endpoint's included, but its examples show page paths only; API-05 proves the header on the route's responses |
+| PRD-W4 | SRV-02, POL-01, POL-02, POL-03, POL-04, VIEW-04, FULL-06, API-05, API-10, CPAGE-03, LPAGE-05 | in part: SRV-02 binds every response, the JSON endpoint's included, but its examples show page paths only; API-05 and API-10 prove the header on the routes' responses |
 | PRD-W5 | SRV-01, SRV-03, SRV-04, LIST-01, LIST-02, LIST-03, LIST-04, LIST-05 | in part: sort by more than one column, both filter kinds, clear and reset and the fixed 48 px app bar come with later parts |
 | PRD-S1 | POL-01, POL-02, POL-04, VIEW-04, FULL-06, CPAGE-03, NEW-03, SWEEP-01, LPAGE-05 | in part: the client-rendered half, on every HTML page of the site's build; the server-rendered half comes with the consumer project (PRD-W8) |
 | PRD-S7 | NEW-01, NEW-02, NEW-03, PREV-01, PREV-02, SWEEP-01, LPAGE-06, LPAGE-07 | in part: the preview and its "New in this release" page; the workflow's statements are in `spec/release.md`, and the owner's acceptance is his step |
 | PRD-W6 | FULL-01, FULL-02, FULL-03, FULL-04, FULL-05, FULL-06 | in part: the table that `spec/table.md` sections 16 and 18 run on; the page's answers to intents other than the sort and its loading and failed states come with the part that brings the JSON endpoint and the dataset; the rest of PRD-W6 comes later |
 | PRD-W7 | VIEW-01, VIEW-02, VIEW-03, VIEW-04, VIEW-05, FULL-03 | in part: the token set, the density and the variants; `dir=rtl`, the spacing view, the planted slowdowns and two tables on one page come with the parts that need them |
 | PRD-T4 | VIEW-01, EXPAGE-01 | in part: the site ships the set; its values and pairs are `spec/table.md`'s THEME-17, THEME-33 and THEME-34 |
-| PRD-W2 | API-01, API-02, API-03, API-04, API-05 | in part: the route answers the first part of the endpoint, with paging, one ordering column, a refusal of malformed requests and a fixed list; search, column search and further order entries come with later parts; part 9 orders and pages with PRD-B21's query function, as PRD 5.3 asks, which a review reads (section 7) |
+| PRD-W2 | API-01, API-02, API-03, API-04, API-05, API-06, API-07, API-08, API-09, API-10 | in part: the orders route answers the first part of the endpoint, with paging, one ordering column, a refusal of malformed requests and a fixed list; the people route adds multi-column sort and the global search over PRD-W3's rows (#596); column filters and the test-mode switches come with later parts; both order and page with PRD-B21's query function, as PRD 5.3 asks |
 | PRD-B20 | CPAGE-01, CPAGE-02, CPAGE-04, CPAGE-05, CPAGE-06 | in part: the connection page shows the helper loading, paging, sorting, changing the page size of a fixed list through the route and recovering from a failed load; filters on that page come with the helper's later parts |
 | PRD-W9 | SRV-05, SRV-06, SRV-07 | in part, enabling only: SRV-05 to SRV-07 give the real-browser runs one known address; none of W9's own text (the runs, the three engines, CI, the consumer project's journeys, P2) is proven until a statement proves it |
 | PRD-B31 | PANEL-01, PANEL-02 | in part: the panels page shows an application's toggle and panel; the slot itself is spec/table.md's EXP-04 to EXP-06 |
@@ -1429,7 +1556,7 @@ counterpart, and it MUST report could not check for a file set it cannot fully c
 | PRD-A1 | EXPAGE-02 | in part: the example page holds no axe violation; the criteria's own statements are `spec/table.md`'s |
 | PRD-T17 | EXPAGE-01, EXPAGE-02 | in part: the page the README's image is taken from shows the finished look with the stylesheet and the example token set; the look's own statements are `spec/table.md`'s |
 | PRD-D4 | PANEL-01, PANEL-02 | in part: the guide `docs/guides/panels.md` links the panels page's source; quoting the source waits for a check that holds a quote to its file |
-| PRD-W3 | DATA-01, DATA-02, DATA-03, DATA-04, DATA-05, DATA-06, DATA-07 | in part: the generator, its rows and the synthetic-shape check; building the rows at the site's start and the paging past page 50 come with the gallery (#596) |
+| PRD-W3 | DATA-01, DATA-02, DATA-03, DATA-04, DATA-05, DATA-06, DATA-07, API-06 | in part: the generator, its rows and the synthetic-shape check; the people route builds the rows at the server's start and pages past page 50 at 1000 rows (API-06); building them in the browser comes with the gallery (#596) |
 
 PRD musts of the site left to later parts: PRD-W2 (in part), PRD-W3 (in part, see above), PRD-W6 and PRD-W7 (in
 part, see above), PRD-W8, PRD-W9 (all of its own text; SRV-05 to SRV-07 only enable it), PRD-W10.
