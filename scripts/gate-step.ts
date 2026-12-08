@@ -225,15 +225,16 @@ let shared:
   { root: string; runs: Map<boolean, Result | VitestRun> } | undefined;
 
 /**
- * The Vitest run of the gate process (one per root and config; the last root is kept), shared by `test`, `trace` and
- * `diff-coverage`: the first caller starts it, the next gets the same answer. Flags win over the config (measured):
- * unhandled errors fail the run, a test without an assertion fails, the tests run rather than only being
- * type-checked, a snapshot with nothing stored fails instead of being written (outside CI vitest writes it and
- * passes), and every test carries its own line for the trace. The default run (`vitest.config.ts`) also writes V8
- * coverage, its lcov report under COVERAGE_DIR; the async run (`async`, ASYNC_CONFIG) gets the same flags, no coverage,
- * and its own reports folder, `reports/test-async/`. The config must be tracked (the callers check). No flag overrides
- * onUnhandledError, and two flags do not reach a project (measured): a config that names either cannot be checked.
- * Read as text: a name in a module the config imports or built at run time is not seen (CONTRIBUTING.md).
+ * A Vitest run of the gate process, one per root and config (the last root is kept). The default run is shared by
+ * `test`, `trace` and `diff-coverage`, the async run is `test`'s alone; the first caller starts a run, the next gets
+ * the same answer. Flags win over the config (measured): unhandled errors fail the run, a test without an assertion
+ * fails, the tests run rather than only being type-checked, a snapshot with nothing stored fails instead of being
+ * written (outside CI vitest writes it and passes), and every test carries its own line for the trace. The default
+ * run (`vitest.config.ts`) also writes V8 coverage, its lcov report under COVERAGE_DIR; the async run (`async`,
+ * ASYNC_CONFIG) gets the same flags, no coverage, and its own reports folder, `reports/test-async/`. The config must
+ * be tracked (the callers check). No flag overrides onUnhandledError, and two flags do not reach a project
+ * (measured): a config that names either cannot be checked. Read as text: a name in a module the config imports or
+ * built at run time is not seen (CONTRIBUTING.md).
  */
 export function testRun(root: string, async = false): Result | VitestRun {
   if (shared?.root !== root) shared = { root, runs: new Map() };

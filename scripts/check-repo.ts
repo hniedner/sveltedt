@@ -340,9 +340,10 @@ function classes(root: string, list: Set<string>): Result {
   return scan(root, "check-classes.ts");
 }
 
-// Vitest with the tracked vitest.config.ts, and vitest.async.config.ts where it is tracked: every tracked test file outside scripts/ (node:test files, run by
-// `pnpm run static`) and site/browser/ must have run with at least one passing test, no test may fail or be skipped,
-// and vitest itself must exit 0 (an unhandled error is not in the JSON report).
+// Vitest with the tracked vitest.config.ts, and vitest.async.config.ts where it is tracked: every tracked test file
+// outside scripts/ (node:test files, run by `pnpm run static`) and site/browser/ must have run with at least one
+// passing test, no test may fail or be skipped, and each vitest run must exit 0 (an unhandled error is not in the JSON
+// report).
 function test(root: string, list: Set<string>): Result {
   const mine = [...list]
     // scripts/ holds node:test files; site/browser/ the browser step's Playwright specs (*.spec.ts only)
@@ -369,6 +370,7 @@ function test(root: string, list: Set<string>): Result {
   const reports: VitestReport[] = [];
   let status = 0;
   let out = "";
+  let exited = "";
   for (const async of list.has(ASYNC_CONFIG) ? [false, true] : [false]) {
     const shared = testRun(root, async);
     if (isResult(shared)) return shared;
@@ -384,6 +386,7 @@ function test(root: string, list: Set<string>): Result {
     if (status === 0 && shared.status !== 0) {
       status = shared.status ?? 1;
       out = shared.out;
+      exited = async ? ASYNC_CONFIG : "vitest.config.ts";
     }
   }
   const sum = (
@@ -420,7 +423,7 @@ function test(root: string, list: Set<string>): Result {
   if (status !== 0)
     return result(
       FINDING,
-      `vitest exited ${status} though no test failed`,
+      `vitest exited ${status} though no test failed (${exited})`,
       tail(out),
     );
   const idle = mine.filter(

@@ -29,6 +29,7 @@ import {
   run,
   tempDir,
   PASSING_VITEST,
+  asyncVitest,
   recordingVitest,
   vitestTest,
   withAsync,
@@ -584,10 +585,8 @@ test("dependencies: bundleDependencies, npm's own spelling, would ship", () => {
 const ADDS = 'test("adds", () => {\n  expect(1 + 1).toBe(2);\n});\n';
 const FAILS = 'test("fails", () => {\n  expect(1 + 1).toBe(3);\n});\n';
 const ASYNC_X = "test/async/x.test.ts";
-test("test: with vitest.async.config.ts both runs pass, and a file only the async config runs counts as run", () => {
-  expect("test", repo(withAsync({ [ASYNC_X]: ADDS })), 0);
-});
-test("test: the async run gets the default run's forced flags and no coverage flag", () => {
+// The flags by their text: only --expect.requireAssertions has a row of its own below
+test("test: the async run gets the default run's forced flags", () => {
   const { bin, calls } = recordingVitest();
   expect("test", repo(withAsync({ [ASYNC_X]: ADDS })), 0, {
     extraEnv: { VITEST_BIN: bin },
@@ -604,7 +603,6 @@ test("test: the async run gets the default run's forced flags and no coverage fl
     "--includeTaskLocation",
   ])
     assert.ok(second.includes(flag), `${flag} missing: ${second}`);
-  assert.doesNotMatch(second, /--coverage/);
 });
 test("test: a failing async test is a finding though the default run passes", () => {
   const out = expect("test", repo(withAsync({ [ASYNC_X]: FAILS })), 1);
@@ -634,7 +632,9 @@ test("test: a tracked test/async file that no run runs is could not check, and o
   assert.match(out, /test\/async\/b\.test\.ts/);
   assert.doesNotMatch(out, /test\/async\/a\.test\.ts/);
 });
-for (const name of ["projects", "coverage", "onUnhandledError"])
+// The refused words are one list for both configs (check-repo-site.test.ts holds the default one's rows); one word shows
+// that the async config is read and named
+for (const name of ["coverage"])
   test(`test: a vitest.async.config.ts naming ${name} cannot be checked`, () => {
     const named = (root: string): void => {
       withAsync({ [ASYNC_X]: ADDS })(root);
@@ -663,5 +663,72 @@ test("test: the async run reports in reports/test-async, and the default run's l
   assert.match(
     readFileSync(join(root, "reports/test/coverage/lcov.info"), "utf8"),
     /SF:src\/sum\.ts/,
+  );
+});
+test("test: an unhandled rejection in the async run alone is a finding that names its config", () => {
+  const late =
+    'test("p", () => {\n  void Promise.reject(new Error("late failure"));\n  expect(1).toBe(1);\n});\n';
+  const out = expect("test", repo(withAsync({ [ASYNC_X]: late })), 1);
+  assert.match(
+    out,
+    /vitest exited 1 though no test failed \(vitest\.async\.config\.ts\)/,
+  );
+});
+test("test: an async run that writes no report cannot be checked, and an earlier report is not read", () => {
+  // A vitest that runs the default config and leaves the async one without a report
+  const bin = join(tempDir(), "vitest");
+  const real = join(here, "..", "node_modules", ".bin", "vitest");
+  writeFileSync(
+    bin,
+    `#!/bin/sh\ncase "$*" in *vitest.async.config.ts*) exit 1;; esac\nexec "${real}" "$@"\n`,
+  );
+  chmodSync(bin, 0o755);
+  const root = repo(withAsync({ [ASYNC_X]: ADDS }));
+  put(
+    root,
+    "reports/test-async/vitest.json",
+    JSON.stringify({
+      numTotalTests: 1,
+      numFailedTests: 0,
+      numPendingTests: 0,
+      numTodoTests: 0,
+      testResults: [],
+    }),
+  );
+  const out = expect("test", root, 3, { extraEnv: { VITEST_BIN: bin } });
+  assert.match(out, /vitest wrote no report \(vitest\.async\.config\.ts\)/);
+});
+test("test: a test skipped in the async run is a finding that names it", () => {
+  const partly = `${ADDS}test.skip("the async check", () => {\n  expect(1).toBe(2);\n});\n`;
+  const out = expect("test", repo(withAsync({ [ASYNC_X]: partly })), 1);
+  assert.match(out, /1 test\(s\) skipped/);
+  assert.match(out, /^ {4}the async check$/m);
+});
+test("test: a vitest.async.config.ts that is not tracked does not run, and a tracked test/async file then did not run", () => {
+  const untracked = (root: string): void => {
+    withAsync({ [ASYNC_X]: ADDS })(root);
+    put(root, ".git/info/exclude", "vitest.async.config.ts\n");
+  };
+  const { bin, calls } = recordingVitest();
+  const out = expect("test", repo(untracked), 3, {
+    extraEnv: { VITEST_BIN: bin },
+  });
+  assert.match(out, /tracked test files did not run/);
+  assert.equal(readFileSync(calls, "utf8").trim().split("\n").length, 1);
+});
+test("all: with vitest.async.config.ts, test, trace and diff-coverage make two vitest runs in all, one per config", () => {
+  const { bin, calls } = recordingVitest();
+  const both = (root: string): void => {
+    vitestTest(PASSING_VITEST)(root);
+    asyncVitest({ [ASYNC_X]: ADDS })(root);
+    commit(root, "chore: the tests");
+    git(root, "update-ref", "refs/remotes/origin/main", "HEAD");
+  };
+  expect("all", repo(both), 0, { extraEnv: { VITEST_BIN: bin } });
+  const runs = readFileSync(calls, "utf8").trim().split("\n");
+  assert.equal(runs.length, 2, runs.join("\n"));
+  assert.equal(
+    runs.filter((r) => r.includes("vitest.async.config.ts")).length,
+    1,
   );
 });

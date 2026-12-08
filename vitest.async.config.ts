@@ -5,7 +5,16 @@ import { defineConfig } from "vitest/config";
 // package's .svelte files, so a behaviour that must hold in both modes is run here as well. The gate's test step runs
 // this config beside vitest.config.ts, with the same forced flags
 export default defineConfig({
-  plugins: [svelte({ configFile: "test/async/svelte.config.js" })],
+  // The options of test/async/svelte.config.js written out, not loaded from it: Vitest's module cache keys on this
+  // file's text, so a change here compiles the components again instead of serving the ones compiled before. A drift
+  // between the two fails either way: svelte-check refuses the fixtures' `await` without the nested file's option, and
+  // compile-mode.test.ts fails without this one
+  plugins: [
+    svelte({
+      configFile: false,
+      compilerOptions: { runes: true, experimental: { async: true } },
+    }),
+  ],
   // As in vitest.config.ts: the client build of Svelte under jsdom (decision 001)
   resolve: { conditions: ["browser"] },
   test: {
