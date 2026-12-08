@@ -855,7 +855,11 @@ The data table. Its props are {@link DataTableProps}.
                     </button>
                   </td>{/if}
                 {#each shownColumns as column (column.id)}
-                  <td
+                  <!-- A row header is a th scope="row" with a body cell's hooks, never sdt-th (THEME-67) -->
+                  {@const rowHeader = column.rowHeader === true}
+                  <svelte:element
+                    this={rowHeader ? "th" : "td"}
+                    scope={rowHeader ? "row" : undefined}
                     class={[
                       "sdt-cell",
                       column.class,
@@ -868,7 +872,7 @@ The data table. Its props are {@link DataTableProps}.
                     {#if typeof column.cell === "function"}{@render column.cell(
                         { row, column },
                       )}{:else}{textOf(column, row)}{/if}
-                  </td>
+                  </svelte:element>
                 {/each}
               </tr>
               <!-- No rowClass, no cellClass and no class of its own: the detail row is not a data row (THEME-53,
