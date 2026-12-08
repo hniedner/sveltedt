@@ -120,7 +120,7 @@ describe("a column's align as its classes", () => {
 
 // @spec("THEME-67")
 describe("THEME-67", () => {
-  // Name with the given extra settings (the type has no rowHeader yet, so the settings go in loosely, as code() takes them)
+  // Name with the given extra settings, taken loosely as code() takes them, so the rows can pass `null` and `"yes"`
   const nameWith = (extra: Record<string, unknown>): DataTableColumn<Item> => ({
     ...name,
     ...extra,

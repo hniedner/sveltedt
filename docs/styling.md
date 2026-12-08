@@ -204,10 +204,10 @@ one name wherever it is read.
 ## Row and cell classes
 
 `rowClass({ row })` gives classes for a body row's `tr`, and `cellClass({ row, column })` for a body cell (`td`, or `th`
-for a row header),
-after the column's `class`; `column` is the column definition, the same object a `cell` snippet gets. Each returns a
-string of classes, or `undefined` or `null` for none, and the table's own classes stay. The table calls them again
-when a row is a new object or reactive state they read changes, so a row whose data changed is passed as a new object.
+for a row header), after the column's `class`; `column` is the column definition, the same object a `cell` snippet
+gets. Each returns a string of classes, or `undefined` or `null` for none, and the table's own classes stay. The table
+calls them again when a row is a new object or reactive state they read changes, so a row whose data changed is passed
+as a new object.
 
 ```ts
 const rowClass = ({ row }) => (row.overdue ? "overdue" : undefined);

@@ -855,7 +855,9 @@ The data table. Its props are {@link DataTableProps}.
                     </button>
                   </td>{/if}
                 {#each shownColumns as column (column.id)}
-                  <!-- A row header is a th scope="row" with a body cell's hooks, never sdt-th (THEME-67) -->
+                  <!-- A row header is a th scope="row" with a body cell's hooks, never sdt-th (THEME-67). One dynamic
+                       element: the server writes about 21 bytes of markers more per cell than a plain td (MEASURED
+                       2026-12-08), fewer than an if block around a td and a th -->
                   {@const rowHeader = column.rowHeader === true}
                   <svelte:element
                     this={rowHeader ? "th" : "td"}

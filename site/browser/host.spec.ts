@@ -228,6 +228,10 @@ test.describe("THEME-68", () => {
           ),
         LOOK,
       );
+      // The first row is striped (the default), so the surface rule shows: a th it missed would stay transparent
+      expect(code["background-color"], "Code's cell is opaque").not.toBe(
+        "rgba(0, 0, 0, 0)",
+      );
       for (const prop of LOOK)
         await expect(nameCell, prop).toHaveCSS(prop, code[prop]);
     });
