@@ -21,7 +21,7 @@ compares the two (PRD-D8). Each `## ` section is a kind: the six of the core, th
   FixedHeader `5.1.2` (`6e79e740b9d516045a8252589d3316f74ce0f547`), Responsive `4.1.1`
   (`0bdb06b41e8948ecfdc84e6daf593c5c5ad9077e`) and Select `4.1.1` (`60545c462ae016652eec40667e142a0f2d943a0b`). On
   2026-12-07 the site's index of options, features, events and buttons held the same names for each of the six, by its
-  Library column, and on 2026-12-08 its API index the same methods.
+  Library column, and on 2026-12-08 its API index held the names of their `docs/api/` files.
 - **Taken** 2026-12-07 (the extensions' API methods 2026-12-08), with
   `gh api "repos/DataTables/<repository>/git/trees/<commit>?recursive=1" --jq '.tree[].path'` (the file names under
   those folders, without `.xml`) and the manual page. Each section is in case-insensitive name order, except the

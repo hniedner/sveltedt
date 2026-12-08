@@ -365,9 +365,8 @@ its manual (`search[fixed]`, `search[groups]`, `search[groupsFixed]`, `columns[i
 
 ### Select: API
 
-- equivalent: `row().deselect()`, `row().select()`, `row().selected()`, `rows().deselect()`, `rows().select()`,
-  `select()`
-- departure: `row().blur()`, `row().focus()`, `select.keys()`
+- equivalent: `row().deselect()`, `row().select()`, `row().selected()`, `rows().deselect()`, `rows().select()`
+- departure: `row().blur()`, `row().focus()`, `select()`, `select.keys()`
 - open: `cell().deselect()`, `cell().select()`, `cell().selected()`, `cells().deselect()`, `cells().select()`,
   `column().deselect()`, `column().select()`, `column().selected()`, `columns().deselect()`, `columns().select()`,
   `select.blurable()`, `select.info()`, `select.items()`, `select.selectable()`, `select.selector()`, `select.style()`,
