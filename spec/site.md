@@ -1240,6 +1240,70 @@ round trip.
 - Layer: unit.
 - Traces: PRD-W3, PRD-W11.
 
+### The synthetic-shape check
+
+- "The check" is `syntheticShape(files)` of `scripts/check-synthetic.ts`. It takes files as path and text and gives
+  a result of `scripts/gate-step.ts`: pass, finding (one detail line per finding, naming the file) or could not check.
+  `repoInput(root)` gives every file that `git ls-files test/fixtures` lists, with its text.
+- Licence and notice files (`LICENSE*`, `NOTICE*` and `*.license*` by file name) are exempt. Each other file's text is
+  scanned as it is and once more after percent-decoding (`+` read as a space); a text that does not decode is scanned
+  as it is only. A `.json` file is also read as JSON for rule 3.
+- The rules:
+  1. The domain of every email address, and the host of every `http://` or `https://` URL, is reserved: one of
+     example.com, example.net and example.org or a name under one of them, or a name ending in .example, .test,
+     .invalid or .localhost (RFC 2606, RFC 6761). A URL's host may also be one of the sources the fixtures cite:
+     github.com, packagist.org, pypi.org, repo1.maven.org and datatables.net. The host is read with `URL`.
+  2. Every IP address, standing alone or as a URL's host, is in a documentation or loopback range: 192.0.2.0/24,
+     198.51.100.0/24, 203.0.113.0/24, 127.0.0.0/8, 2001:db8::/32, 3fff::/20 or ::1. Addresses are read with
+     node:net, not by hand.
+  3. Every `id` or `DT_RowId` of an object that is an element of an array under a `data` or `rows` key matches
+     `^[a-z]+\d+$` (such as "r01" or "p000001").
+  4. No absolute user or server path: `/Users/`, `/home/`, `C:\Users\` or `/var/www/`.
+- Names in fixtures cannot be checked (a dictionary cannot tell a real name). Review keeps them synthetic, as
+  CONTRIBUTING.md says.
+- Layer: unit (node:test, run by `pnpm static`).
+
+**DATA-05** The dataset's rows MUST pass the check.
+- Example: `syntheticShape` of one file `rows.json` holding `JSON.stringify(syntheticRows(50_000))` passes.
+  - Break that turns it red: one email domain of the dataset changed to "@mail.com".
+- Reason: the dataset seeds the backend fixture sets (PRD-W11), so it keeps the shapes the fixtures must keep (PRD-W3).
+- Layer: unit.
+- Traces: PRD-W3.
+
+**DATA-06** The check MUST give a finding for each value outside the reserved shapes and pass the value's reserved
+counterpart, and it MUST report could not check when it has no file or a `.json` file that does not parse.
+- Example table (each row is one file `f.json` holding the value in a JSON string, or as said):
+
+  | Value | Result | Reserved counterpart that passes |
+  |---|---|---|
+  | `ann@mail.com` | finding, rule 1 | `ann@example.com`, `ann@hr.example.org` |
+  | `ann@notexample.com` | finding, rule 1 | `ann@site.test` |
+  | `https://shop.io/x` | finding, rule 1 | `https://api.example.net/x`, `https://github.com/x` |
+  | `ann@github.com` | finding, rule 1 (the sources are allowed in URLs only) | `https://github.com/ann` |
+  | `ann%40mail.com` | finding, rule 1 (after percent-decoding) | `ann%40example.com` |
+  | `10.1.2.3` | finding, rule 2 | `192.0.2.7` |
+  | `http://[2001:4860::1]/` | finding, rule 2 | `http://[2001:db8::1]/`, `http://[::1]/` |
+  | `{"data":[{"id":"42"}]}` as the file | finding, rule 3 | `{"data":[{"id":"r42"}]}`, `{"columns":[{"id":"name"}]}` |
+  | `/Users/x/data` | finding, rule 4 | `/srv/data` |
+  | `ann@mail.com` in a file `LICENSE` | pass (exempt) | |
+  | no file | could not check | |
+  | `{"data":` as the file | could not check | |
+
+  - Break that turns it red: the scan without percent-decoding (`ann%40mail.com` passes).
+- Reason: fixtures use a reserved identifier shape that a check enforces (method section 9); a fixture that cannot be
+  read is unchecked, not clean.
+- Layer: unit.
+- Traces: PRD-W3.
+
+**DATA-07** The repository's fixtures MUST pass the check, and the check MUST read every file git tracks under
+`test/fixtures/`.
+- Example: `syntheticShape(repoInput(root))` passes, and the paths of `repoInput(root)` equal the lines of
+  `git ls-files test/fixtures`.
+  - Break that turns it red: `repoInput` reading only `*.json` files of one fixed folder.
+- Reason: a fixture in a new folder or of a new kind is checked without a change to the check (gates.md, G11).
+- Layer: unit.
+- Traces: PRD-W3.
+
 ## Trace
 
 ### Statement -> PRD
@@ -1307,6 +1371,9 @@ round trip.
 | DATA-02 | PRD-W3, PRD-P4 |
 | DATA-03 | PRD-W3 |
 | DATA-04 | PRD-W3, PRD-W11 |
+| DATA-05 | PRD-W3 |
+| DATA-06 | PRD-W3 |
+| DATA-07 | PRD-W3 |
 
 ### PRD must -> statements
 
@@ -1330,7 +1397,7 @@ round trip.
 | PRD-A1 | EXPAGE-02 | in part: the example page holds no axe violation; the criteria's own statements are `spec/table.md`'s |
 | PRD-T17 | EXPAGE-01, EXPAGE-02 | in part: the page the README's image is taken from shows the finished look with the stylesheet and the example token set; the look's own statements are `spec/table.md`'s |
 | PRD-D4 | PANEL-01, PANEL-02 | in part: the guide `docs/guides/panels.md` links the panels page's source; quoting the source waits for a check that holds a quote to its file |
-| PRD-W3 | DATA-01, DATA-02, DATA-03, DATA-04 | in part: the generator and its rows; building them at the site's start and the paging past page 50 come with the gallery (#596), and the synthetic-shape check with its own statements |
+| PRD-W3 | DATA-01, DATA-02, DATA-03, DATA-04, DATA-05, DATA-06, DATA-07 | in part: the generator, its rows and the synthetic-shape check; building the rows at the site's start and the paging past page 50 come with the gallery (#596) |
 
 PRD musts of the site left to later parts: PRD-W2 (in part), PRD-W3 (in part, see above), PRD-W6 and PRD-W7 (in
 part, see above), PRD-W8, PRD-W9 (all of its own text; SRV-05 to SRV-07 only enable it), PRD-W10.
