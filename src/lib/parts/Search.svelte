@@ -10,7 +10,8 @@
     words: Pick<
       DataTableMessages,
       "pressEnter" | "textHiddenCharacter" | "textTooLong"
-    >;
+    > &
+      Partial<Pick<DataTableMessages, "searchPlaceholder">>;
     onsearch: (text: string) => void;
     // The table's global search, whose element the stylesheet places on the line above the table (THEME-60)
     global?: boolean;
@@ -52,6 +53,7 @@
     {id}
     type="search"
     autocomplete="off"
+    placeholder={global ? words.searchPlaceholder || undefined : undefined}
     value={box.text}
     aria-invalid={box.hidden || box.tooLong ? "true" : undefined}
     aria-describedby={[

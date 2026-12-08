@@ -380,9 +380,12 @@ viewport height; above that it scrolls with the table (proven in the 320 and zoo
 
 States: loading shows the loading text, never the empty text, with `aria-busy`; failed shows the failed text in an alert
 and no count; stopped shows the stopped text instead of rows, as failed does, not as an alert, with no count and no
-empty text (PRD-B24); ready with 0 rows shows the empty text across all columns.
+empty text (PRD-B24); ready with 0 rows shows the empty text across all columns, or the no-match text instead while
+the table's search or a column filter applies.
 
-- **Reason:** A false "no data" is wrong data.
+- **Reason:** A false "no data" is wrong data. A search or filter that matches nothing says so, as DataTables'
+  `language.zeroRecords` does; rows that the application's own criteria emptied keep the empty text, which the
+  application rewords (owner, 2026-12-07: "yes to all 3", on the no-match text and two other DataTables entries).
 - **Priority:** must
 
 #### PRD-B16
@@ -550,10 +553,12 @@ invalid-input alert of PRD-B16 is shown.
 A global search box shows when the application passes its callback: a labelled search field (its label a prop, "Search"
 by default) that emits the search text by PRD-B6's rules; the applied search text is a prop and the field shows it. What
 matches is the data source's: the server's (PRD-D6), the connection helper's request (PRD-B20) or the local data
-source's (PRD-B21).
+source's (PRD-B21). A placeholder text for the field is a prop too, with none by default; the label stays.
 
 - **Reason:** It is a control of DataTables' default layout, at the top end (FETCHED 2026-11-18,
-  datatables.net/reference/option/layout); a user finds a row without knowing its column.
+  datatables.net/reference/option/layout); a user finds a row without knowing its column. The placeholder answers
+  DataTables' `language.searchPlaceholder` and `search.placeholder` (owner, 2026-12-07: "yes to all 3", on the
+  placeholder and two other DataTables entries).
 - **Priority:** must
 
 #### PRD-B26
@@ -671,9 +676,12 @@ none.
 #### PRD-A2
 
 Native `table`, `caption`, `th scope="col"`, `aria-sort` on the lead column only, a named region. The region is in the
-Tab order exactly while it is a scroll container whose content overflows (section 5.1).
+Tab order exactly while it is a scroll container whose content overflows (section 5.1). A column the application marks
+as a row header renders its body cells as `th scope="row"`, with a body cell's look and class hooks.
 
-- **Reason:** Keeps table navigation; a focus stop that scrolls nothing is noise.
+- **Reason:** Keeps table navigation; a focus stop that scrolls nothing is noise. A row header lets a screen reader
+  name the row as it moves across columns (WCAG 1.3.1), as DataTables' `columns.cellType` does (owner, 2026-12-07:
+  "yes to all 3", on row headers and two other DataTables entries).
 - **Priority:** must
 
 #### PRD-A3
