@@ -40,8 +40,8 @@ Planned, in this order:
 - **The migration guide's answers** (PRD-D8; [#647], [#675] to [#680]): the
   [migration guide](guides/migrate-from-datatables.md) answers 196 entries of DataTables' core reference index, every
   departure, and StateRestore, CardView and Editor once each, by name (CardView's answer is open). Every other entry of
-  the core index and of fourteen of its extensions, their API methods included, is listed as not answered yet, sorted; `deferLoading` waits for a first page loaded on the server ([#684]), and `orderClasses` for
-  `orderColumn` ([#118]).
+  the core index and of fourteen of its extensions, their API methods included, is listed as not answered yet, sorted;
+  `deferLoading` waits for a first page loaded on the server ([#684]), and `orderClasses` for `orderColumn` ([#118]).
 - **The server guide's section for projects leaving DataTables** (PRD-D6, in part; [#645]): what each DataTables
   backend sends and expects through the connection helper. The [guide for your own server](guides/own-server.md) is
   written; until the section is, the [connection spec](../spec/connection.md) states the requests the helper sends
