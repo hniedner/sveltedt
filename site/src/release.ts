@@ -20,17 +20,17 @@ export interface Release {
 
 // Each sentence is true of the views it links: where a test page only records a press, the sentence says so.
 export const release: Release = {
-  version: "0.6.0",
+  version: "0.7.0",
   features: [
     {
-      name: "Large pages: every row, added in parts",
+      name: "Column footers",
       sentence:
-        "Every row given is drawn, with no virtualisation; more than 250 rows with new ids, at a mount or on a new page, are added in parts, the first 250 at once and 250 more after each frame, so the table page's 1,000 rows show their first part sooner and are all in the document after three frames, while rows already drawn stay.",
+        "A column may give a footer, text or a snippet; while a shown column has one, the table ends with one footer row, each footer under its column, hidden, moved and resized with it, and the table computes nothing for it: the columns page shows Name's text footer, Code's end-aligned footer and Date's snippet footer.",
       views: [
         {
-          label: "1,000 rows on the table page",
-          href: "/table.html?rows=1000",
-          shows: "Item 1000",
+          label: "Footers on the columns page",
+          href: "/columns.html?footer",
+          shows: "2 items",
         },
       ],
     },
