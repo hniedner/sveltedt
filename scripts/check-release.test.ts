@@ -1,4 +1,4 @@
-// Tests for check-release.ts (REL-01, REL-03, REL-05 to REL-07 and REL-09's step of spec/release.md). Every violation
+// Tests for check-release.ts (REL-01, REL-03, REL-05 to REL-07, REL-12 and REL-09's step of spec/release.md). Every violation
 // is planted in a copy of the repository's real workflow files (one change, staged in a scratch git repository) and
 // found through the script's command line, the way the gate runs it; a rewording that keeps the checked words passes.
 // Messages are not asserted (wording is the script's); the id, the file and the exit code are.
@@ -188,6 +188,24 @@ const VIOLATIONS: [name: string, id: string, file: string, edits: Edit[]][] = [
     "REL-07",
     RELEASE,
     [[RELEASE, 'gh release upload "$TAG"', '# gh release upload "$TAG"']],
+  ],
+  [
+    "the gallery's upload kept for the action's default day",
+    "REL-12",
+    RELEASE,
+    [[RELEASE, "          retention-days: 30\n", ""]],
+  ],
+  [
+    "a run step before the deploy step",
+    "REL-12",
+    RELEASE,
+    [
+      [
+        RELEASE,
+        "      - id: deployment\n",
+        "      - run: true\n      - id: deployment\n",
+      ],
+    ],
   ],
 ];
 

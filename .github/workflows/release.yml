@@ -1,7 +1,8 @@
 name: Release
 
 # Publishes the version of a tag v<version> to npm by trusted publishing (no token is stored) after the owner's approval
-# in the `npm` environment, then makes its draft GitHub release public (spec/release.md REL-04 to REL-07). tag.yml
+# in the `npm` environment, then makes its draft GitHub release public (spec/release.md REL-04 to REL-07), then deploys
+# the gallery of a stable version to GitHub Pages (REL-12). tag.yml
 # starts it by a dispatch on the tag it created; npm's trusted publisher names this file. Before approving, the owner
 # has accepted the release preview (PRD-S7); a declined release is rejected in the environment, never left waiting.
 on:
@@ -71,6 +72,14 @@ jobs:
           name: tarball
           path: ${{ runner.temp }}/pack/${{ steps.pack.outputs.tarball }}
           if-no-files-found: error
+      # The public site (PRD-W10): only the gallery folder, never the test site's other pages. A site that does not
+      # build stops the release before npm. Kept 30 days, since the approval may wait longer than the default day.
+      - name: Build the site
+        run: pnpm site:build
+      - uses: actions/upload-pages-artifact@fc324d3547104276b827a68afc52ff2a11cc49c9 # v5.0.0
+        with:
+          path: site/dist/gallery
+          retention-days: 30
 
   # Waits for the owner's approval in the `npm` environment. Runs no repository code: it downloads the build job's
   # tarball and hands it to npm. It cannot write to the repository.
@@ -140,3 +149,20 @@ jobs:
           else
             gh release edit "$TAG" --draft=false --latest
           fi
+
+  # Deploys the build job's gallery to GitHub Pages once the release is published, so the site never shows a version
+  # that is not on npm; a prerelease deploys nothing, the site shows `latest`. Runs no repository code: its one step
+  # hands the artifact to Pages. If it fails, the package and the release are out: re-run this job.
+  deploy:
+    needs: [build]
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    permissions:
+      pages: write # deploys the artifact
+      id-token: write # the OIDC token Pages checks the deploy's origin with
+    steps:
+      - id: deployment
+        uses: actions/deploy-pages@368f82528645a54fb793d4d04e342629a3f51346 # v5.0.1

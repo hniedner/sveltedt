@@ -1,4 +1,4 @@
-// check-release: the static checks of REL-01, REL-03, REL-05 to REL-07 and REL-09's pull-request check of
+// check-release: the static checks of REL-01, REL-03, REL-05 to REL-07, REL-12 and REL-09's pull-request check of
 // spec/release.md over the release path: ci.yml's `release` caller and the `static` job's summary check, tag.yml and
 // release.yml, every other workflow and action, the package manifest's scripts and `.node-version` (all but the other
 // workflows and actions needed), read with check-supply's YAML reader. The rules read YAML keys; of the shell in `run:`
@@ -102,6 +102,15 @@ const tagging = (v: View): Map_ | undefined =>
 const relJob = (v: View, id: string): Map_ => m(m(v.release.jobs)[id]);
 const pack = (v: View): Map_ | undefined =>
   steps(relJob(v, "build")).find((s) => s.id === "pack");
+/** The build job's upload of the Pages artifact. */
+const pagesUpload = (s: Map_): boolean =>
+  usesOf(s).startsWith("actions/upload-pages-artifact@");
+/** A GitHub-hosted runner label. */
+const HOSTED =
+  /^(?:ubuntu-(?:latest|\d\d\.\d\d)(?:-arm)?|windows-(?:latest|\d{4})|macos-(?:latest|\d+))$/;
+/** An `if` without its `${{ }}`, its whitespace collapsed. */
+const cond = (x: unknown): string =>
+  flat(x).replace(/^\$\{\{\s*([^]*?)\s*\}\}$/, "$1");
 const finishRun = (v: View): string =>
   steps(relJob(v, "finish"))
     .map((s) => run(s))
@@ -300,10 +309,7 @@ const RULES: Rule[] = [
     "REL-05",
     RELEASE,
     "the publish job runs on a GitHub-hosted runner",
-    (v) =>
-      /^(?:ubuntu-(?:latest|\d\d\.\d\d)(?:-arm)?|windows-(?:latest|\d{4})|macos-(?:latest|\d+))$/.test(
-        String(relJob(v, "publish")["runs-on"]),
-      ),
+    (v) => HOSTED.test(String(relJob(v, "publish")["runs-on"])),
   ],
   [
     "REL-05",
@@ -409,6 +415,62 @@ const RULES: Rule[] = [
     RELEASE,
     "the finish job attaches the tarball, then publishes the release",
     (v) => inOrder(finishRun(v), "gh release upload", "gh release edit"),
+  ],
+  // ---- REL-12: the build job uploads the gallery; the deploy job, after the finish job, runs no repository code
+  [
+    "REL-12",
+    RELEASE,
+    "the build job builds the site and uploads only site/dist/gallery as the Pages artifact, kept 30 days",
+    (v) => {
+      const s = steps(relJob(v, "build"));
+      const up = s.filter(pagesUpload);
+      const w = m(up[0]?.with);
+      return (
+        s.some((x) => /^pnpm (?:run )?site:build$/.test(run(x))) &&
+        up.length === 1 &&
+        keys(w) === "path retention-days" &&
+        w.path === "site/dist/gallery" &&
+        String(w["retention-days"]) === "30"
+      );
+    },
+  ],
+  [
+    "REL-12",
+    RELEASE,
+    "the deploy job needs the build and finish jobs, runs in github-pages on a GitHub-hosted runner, and is skipped for a prerelease",
+    (v) => {
+      const j = relJob(v, "deploy");
+      const needs = list(j.needs);
+      return (
+        needs.includes("build") &&
+        needs.includes("finish") &&
+        (j.environment === "github-pages" ||
+          m(j.environment).name === "github-pages") &&
+        HOSTED.test(String(j["runs-on"])) &&
+        cond(j.if) === "!contains(needs.build.outputs.version, '-')"
+      );
+    },
+  ],
+  [
+    "REL-12",
+    RELEASE,
+    "the deploy job runs no repository code: only its own keys, pages: write and id-token: write, and one step, the action deploy-pages",
+    (v) => {
+      const j = relJob(v, "deploy");
+      const s = steps(j);
+      const p = m(j.permissions);
+      return (
+        keys(j) ===
+          "environment if needs permissions runs-on steps timeout-minutes" &&
+        keys(p) === "id-token pages" &&
+        p.pages === "write" &&
+        p["id-token"] === "write" &&
+        list(j.steps).length === 1 &&
+        s.length === 1 &&
+        Object.keys(s[0]).every((k) => ["id", "name", "uses"].includes(k)) &&
+        /^actions\/deploy-pages@[0-9a-f]{40}$/.test(usesOf(s[0]))
+      );
+    },
   ],
   // ---- REL-09: every pull request and push to main checks the release summary over its own commits
   [
@@ -1004,6 +1066,103 @@ const REL07: Table = [
     },
   ],
 ];
+const uploadWith = (d: Map_): Map_ =>
+  m(steps(jobIn(d, "build")).find(pagesUpload)?.with);
+const deployStep = (d: Map_): Map_ => steps(jobIn(d, "deploy"))[0] ?? {};
+const REL12: Table = [
+  [
+    "the site build removed from the build job",
+    true,
+    R,
+    (d) =>
+      void (jobIn(d, "build").steps = steps(jobIn(d, "build")).filter(
+        (s) => !runs("site:build")(s),
+      )),
+  ],
+  [
+    "the upload without retention-days",
+    true,
+    R,
+    (d) => void delete uploadWith(d)["retention-days"],
+  ],
+  [
+    "the upload of site/dist",
+    true,
+    R,
+    (d) => void (uploadWith(d).path = "site/dist"),
+  ],
+  [
+    "the deploy job without needs: finish",
+    true,
+    R,
+    (d) => void (jobIn(d, "deploy").needs = ["build"]),
+  ],
+  [
+    "the deploy job without its prerelease if",
+    true,
+    R,
+    (d) => void delete jobIn(d, "deploy").if,
+  ],
+  [
+    "the prerelease if without its ${{ }}",
+    false,
+    R,
+    (d) =>
+      void (jobIn(d, "deploy").if =
+        "!contains(needs.build.outputs.version, '-')"),
+  ],
+  [
+    "the deploy job in another environment",
+    true,
+    R,
+    (d) => void (jobIn(d, "deploy").environment = "production"),
+  ],
+  [
+    "the deploy job self-hosted",
+    true,
+    R,
+    (d) => void (jobIn(d, "deploy")["runs-on"] = "self-hosted"),
+  ],
+  [
+    "contents: write on the deploy job",
+    true,
+    R,
+    (d) =>
+      void (jobIn(d, "deploy").permissions = {
+        ...m(jobIn(d, "deploy").permissions),
+        contents: "write",
+      }),
+  ],
+  [
+    "a checkout in the deploy job",
+    true,
+    R,
+    addStep("deploy", {
+      uses: "actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1",
+    }),
+  ],
+  [
+    "a run step before the deploy step",
+    true,
+    R,
+    (d) => {
+      const j = jobIn(d, "deploy");
+      j.steps = [{ run: "true" }, ...steps(j)];
+    },
+  ],
+  [
+    "an env on the deploy step",
+    true,
+    R,
+    (d) => void (deployStep(d).env = { NODE_OPTIONS: "--require ./x.js" }),
+  ],
+  [
+    "the deploy action by tag",
+    true,
+    R,
+    (d) => void (deployStep(d).uses = "actions/deploy-pages@v5"),
+  ],
+];
 const SUMMARY_STEP = (s: Map_): boolean => runs("release-version.ts")(s);
 const REL09: Table = [
   [
@@ -1062,6 +1221,7 @@ export const ROWS: Row<Files>[] = [
   ...NODE_ROWS,
   ...tableRows("REL-06", REL06),
   ...tableRows("REL-07", REL07),
+  ...tableRows("REL-12", REL12),
   ...tableRows("REL-09", REL09),
 ];
 
