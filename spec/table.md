@@ -6717,8 +6717,8 @@ MUST appear and go as a shown column comes to have a footer and no longer has on
   | `columnState { hidden: ['code'] }` | `N`, `D` |
   | `columnState { hidden: ['code'], order: ['date', 'name', 'code'] }` | `D`, `N` |
   | `columnState { hidden: [], order: ['date', 'name', 'code'] }` | `D`, `N`, `C` |
-  | `columnState { hidden: ['name', 'code', 'date'] }` | no `tfoot` |
-  | `columnState { hidden: [] }`, then Name's `footer` changed to `'N2'` | `N2`, `C`, `D` |
+  | every column's `footer` changed to `null` | no `tfoot` |
+  | Name's `footer` changed to `'N2'` | `·`, `N2`, `·` |
 
 - Reason: PRD-B28 moves and hides a footer with its column.
 - Layer: component.
