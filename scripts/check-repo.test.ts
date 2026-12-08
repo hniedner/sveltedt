@@ -634,20 +634,18 @@ test("test: a tracked test/async file that no run runs is could not check, and o
 });
 // The refused words are one list for both configs (check-repo-site.test.ts holds the default one's rows); one word shows
 // that the async config is read and named
-for (const name of ["coverage"])
-  test(`test: a vitest.async.config.ts naming ${name} cannot be checked`, () => {
-    const named = (root: string): void => {
-      withAsync({ [ASYNC_X]: ADDS })(root);
-      put(
-        root,
-        "vitest.async.config.ts",
-        `// ${name}\nexport default { test: { include: ["test/async/**/*.test.ts"] } };\n`,
-      );
-    };
-    const out = expect("test", repo(named), 3);
-    assert.match(out, /vitest\.async\.config\.ts/);
-    assert.match(out, new RegExp(name));
-  });
+test("test: a vitest.async.config.ts naming coverage cannot be checked, and the step names that config", () => {
+  const named = (root: string): void => {
+    withAsync({ [ASYNC_X]: ADDS })(root);
+    put(
+      root,
+      "vitest.async.config.ts",
+      `// coverage\nexport default { test: { include: ["test/async/**/*.test.ts"] } };\n`,
+    );
+  };
+  const out = expect("test", repo(named), 3);
+  assert.match(out, /vitest\.async\.config\.ts sets coverage options/);
+});
 test("test: the async run reports in reports/test-async, and the default run's lcov report stays", () => {
   const root = repo((r) => {
     withAsync({ [ASYNC_X]: ADDS })(r);
@@ -662,7 +660,8 @@ test("test: the async run reports in reports/test-async, and the default run's l
   assert.ok(existsSync(join(root, "reports/test-async/vitest.json")));
   assert.match(
     readFileSync(join(root, "reports/test/coverage/lcov.info"), "utf8"),
-    /SF:src\/sum\.ts/,
+    // The default run's hits: an async run that wrote coverage there too would list sum.ts with none
+    /SF:src\/sum\.ts\nFN[^]*?DA:1,1\n/,
   );
 });
 test("test: an unhandled rejection in the async run alone is a finding that names its config", () => {

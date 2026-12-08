@@ -6,9 +6,9 @@ import { defineConfig } from "vitest/config";
 // this config beside vitest.config.ts, with the same forced flags
 export default defineConfig({
   // The options of test/async/svelte.config.js written out, not loaded from it: Vitest's module cache keys on this
-  // file's text, so a change here compiles the components again instead of serving the ones compiled before. A drift
-  // between the two fails either way: svelte-check refuses the fixtures' `await` without the nested file's option, and
-  // compile-mode.test.ts fails without this one
+  // file's text (measured: an option dropped here compiles the components again), so no stale compile is served. A
+  // drift in `experimental.async` fails either way: svelte-check refuses the fixtures' `await` without the nested
+  // file's option, and compile-mode.test.ts fails without this one
   plugins: [
     svelte({
       configFile: false,
