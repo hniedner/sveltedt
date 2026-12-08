@@ -39,10 +39,11 @@ Planned, in this order:
   tests use the answers of one backend, datatables-backend, not recordings of four.
 - **The migration guide's answers** (PRD-D8; [#647], [#675] to [#680]): the
   [migration guide](guides/migrate-from-datatables.md) answers every entry of DataTables' core reference index but
-  two, every departure, StateRestore, CardView and Editor once each, by name (CardView's answer is open), and the
-  entries of AutoFill, Buttons, ColReorder, ColumnControl and KeyTable sorted equivalent or departure. Every other entry
-  of the fourteen extensions, their API methods included, is listed as not answered yet, sorted; of the core's two,
-  `deferLoading` waits for a first page loaded on the server ([#684]), and `orderClasses` for `orderColumn` ([#118]).
+  two, every departure, StateRestore, CardView and Editor once each, by name (CardView's answer is open), every entry
+  of AutoFill and KeyTable, and the entries of Buttons, ColReorder and ColumnControl sorted equivalent or departure.
+  Every other entry of the fourteen extensions, their API methods included, is listed as not answered yet, sorted; of
+  the core's two, `deferLoading` waits for a first page loaded on the server ([#684]), and `orderClasses` for
+  `orderColumn` ([#118]).
 - **The server guide's section for projects leaving DataTables** (PRD-D6, in part; [#645]): what each DataTables
   backend sends and expects through the connection helper. The [guide for your own server](guides/own-server.md) is
   written; until the section is, the [connection spec](../spec/connection.md) states the requests the helper sends
