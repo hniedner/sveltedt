@@ -25,7 +25,8 @@ export const KINDS = [
 const SORTS = ["equivalent", "departure", "open"];
 const NOT_ANSWERED = "Not answered yet";
 const NAME = /`([^`]+)`/g;
-const DEP_ID = /\bDEP-\d{2}\b/g;
+const DEP_ID = /\bDEP-\d+\b/g;
+const ITEM = /^\s*[-*+] /;
 
 /** The body of each section whose heading has `level` hashes, by its heading text. */
 function sections(text: string, level: 2 | 3): Map<string, string> {
@@ -40,21 +41,27 @@ function sections(text: string, level: 2 | 3): Map<string, string> {
   );
 }
 
-/** The names in the first cell of each table row of a section. */
-function answered(section: string, pattern: RegExp): string[] {
-  return section
+/** The first cell of each table row of a text, trimmed. */
+function firstCells(text: string): string[] {
+  return text
     .split("\n")
     .filter((line) => line.startsWith("|"))
-    .flatMap((line) => [...(line.split("|")[1] ?? "").matchAll(pattern)])
+    .map((line) => (line.split("|")[1] ?? "").trim());
+}
+
+/** The names in the first cell of each table row of a section. */
+function answered(section: string, pattern: RegExp): string[] {
+  return firstCells(section)
+    .flatMap((cell) => [...cell.matchAll(pattern)])
     .map((m) => m[1] ?? m[0]);
 }
 
-/** Each list item of a section, its continuation lines joined to it. */
+/** Each list item of a section, nested ones included, its continuation lines (indented, no marker) joined to it. */
 function items(section: string): string[] {
   const found: string[] = [];
   let open = false;
   for (const line of section.split("\n"))
-    if (line.startsWith("- ")) {
+    if (ITEM.test(line)) {
       found.push(line);
       open = true;
     } else if (open && /^\s+\S/.test(line))
@@ -89,51 +96,75 @@ function compare(
   return findings;
 }
 
+/** The entries of a kind's snapshot section; a finding (DOC-09) for each of its list items that is no entry. */
+function entriesOf(
+  kind: string,
+  section: string,
+  findings: string[],
+): string[] {
+  const entries: string[] = [];
+  for (const line of items(section)) {
+    const name = /^- `([^`]+)`$/.exec(line.trimEnd())?.[1];
+    if (name) entries.push(name);
+    else
+      findings.push(
+        `DOC-09: ${kind}: the snapshot's line "${line.slice(0, 60)}" is no entry`,
+      );
+  }
+  return entries;
+}
+
+/** The names of a kind's list not answered yet; a finding (DOC-07) for each item without a sort word. */
+function unansweredOf(
+  kind: string,
+  list: string,
+  findings: string[],
+): string[] {
+  const names: string[] = [];
+  for (const item of items(list)) {
+    const sort = /^\s*[-*+] (\w+):/.exec(item)?.[1];
+    if (!sort || !SORTS.includes(sort))
+      findings.push(
+        `DOC-07: ${kind}: the item "${item.trim().slice(0, 60)}" starts with none of equivalent:, departure:, open:`,
+      );
+    names.push(...[...item.matchAll(NAME)].map((m) => m[1] ?? ""));
+  }
+  return names;
+}
+
 /** DOC-07 to DOC-09's findings; none means the guide, the snapshot and the departure list hold. */
 export function migration(input: MigrationInput): string[] {
   const findings: string[] = [];
   const snapshot = sections(input.snapshot, 2);
   const guide = sections(input.guide, 2);
   const gaps = sections(guide.get(NOT_ANSWERED) ?? "", 3);
-  // DOC-09
   for (const phrase of ["Permission is hereby granted", "SpryMedia"])
     if (!input.snapshot.includes(phrase))
       findings.push(
-        `docs/datatables-index.md: DataTables' MIT licence notice lacks "${phrase}"`,
+        `DOC-09: docs/datatables-index.md: DataTables' MIT licence notice lacks "${phrase}"`,
       );
   let listed = 0;
   for (const kind of KINDS) {
-    const entries = [
-      ...(snapshot.get(kind) ?? "").matchAll(/^- `([^`]+)`\s*$/gm),
-    ].map((m) => m[1] ?? "");
+    const entries = entriesOf(kind, snapshot.get(kind) ?? "", findings);
     if (!entries.length) {
       findings.push(
-        `docs/datatables-index.md: no "## ${kind}" section with an entry`,
+        `DOC-09: docs/datatables-index.md: no "## ${kind}" section with an entry`,
       );
       continue;
     }
-    // DOC-07
     const answers = guide.get(kind);
     const list = gaps.get(kind);
     if (answers === undefined)
-      findings.push(`migration guide: no "## ${kind}" section`);
+      findings.push(`DOC-07: migration guide: no "## ${kind}" section`);
     if (list === undefined)
       findings.push(
-        `migration guide: no "### ${kind}" under "## ${NOT_ANSWERED}"`,
+        `DOC-07: migration guide: no "### ${kind}" under "## ${NOT_ANSWERED}"`,
       );
-    const unanswered: string[] = [];
-    for (const item of items(list ?? "")) {
-      const sort = /^- (\w+):/.exec(item)?.[1];
-      if (!sort || !SORTS.includes(sort))
-        findings.push(
-          `${kind}: the item "${item.slice(0, 60)}" starts with none of equivalent:, departure:, open:`,
-        );
-      unanswered.push(...[...item.matchAll(NAME)].map((m) => m[1] ?? ""));
-    }
+    const unanswered = unansweredOf(kind, list ?? "", findings);
     listed += unanswered.length;
     findings.push(
       ...compare(
-        kind,
+        `DOC-07: ${kind}`,
         entries,
         [...answered(answers ?? "", NAME), ...unanswered],
         (n) => `\`${n}\``,
@@ -143,15 +174,14 @@ export function migration(input: MigrationInput): string[] {
   }
   if (listed && !/\bPRD-D8\b/.test(input.notYet))
     findings.push(
-      `docs/not-yet.md: names no PRD-D8 while ${listed} entries are not answered yet`,
+      `DOC-07: docs/not-yet.md: names no PRD-D8 while ${listed} entries are not answered yet`,
     );
-  // DOC-08
-  const departures = [...input.departures.matchAll(/^\| (DEP-\d{2}) \|/gm)].map(
-    (m) => m[1] ?? "",
+  const departures = firstCells(input.departures).filter((cell) =>
+    /^DEP-\d{2}$/.test(cell),
   );
   findings.push(
     ...compare(
-      "Departures",
+      "DOC-08: Departures",
       departures,
       [
         ...answered(guide.get("Departures") ?? "", DEP_ID),

@@ -1260,13 +1260,15 @@ five lists holds a name, the page `docs/not-yet.md` MUST name PRD-D8.
 - Definitions: the five kinds are, in this order, Options, Features, Events, Sent parameters and Returned data, each
   the `## ` heading of its section in the snapshot and in the guide; a snapshot entry is a list item `` - `name` `` of
   its kind's section; an answer is a table row of the guide's kind section, and its names are the backticked names in
-  the row's first cell (a cell may hold several, such as `` `language.info`, `language.infoEmpty` ``); the names of a
-  list not answered yet are the backticked names in the list items, continuation lines included, under the guide's
-  `### <kind>` heading inside `## Not answered yet`; `equivalent` means SvelteDT has it and its answer is still to
-  write, `departure` that a departure-list entry answers it, `open` that its prop, callback, snippet or departure is
-  still to decide or build (never a method on the table: DEP-12); a name counts under its kind only, so `info`, an
-  option, a feature and an event, is given three times; the page `docs/not-yet.md` names PRD-D8 when the id appears
-  in it as a whole word.
+  the row's first cell (a cell may hold several, such as `` `language.info`, `language.infoEmpty` ``); a list item is a
+  line starting with `-`, `*` or `+` and a space, indented or not (a nested item is an item of its own), with the
+  indented lines without a marker that follow it; the names of a list not answered yet are all the backticked names in
+  its items under the guide's `### <kind>` heading inside `## Not answered yet` (an item holds names only, so a
+  backticked word that is no entry is a finding); `equivalent` means SvelteDT has it and its answer is still to write,
+  `departure` that a departure-list entry answers it, `open` that its prop, callback, snippet or departure is still to
+  decide or build (never a method on the table: DEP-12; not the status "open" of `docs/departures.md`); a name counts
+  under its kind only, so `info`, an option, a feature and an event, is given three times; the page `docs/not-yet.md`
+  names PRD-D8 when the id appears in it as a whole word; each finding starts with its statement's id.
 - Examples. The canary rows run on a planted snapshot of the five kinds, in which `info` is an option, a feature and
   an event, `paging` an option and a feature, and `draw` a sent parameter and returned data, and a planted guide that
   answers or lists each entry once:
@@ -1275,15 +1277,19 @@ five lists holds a name, the page `docs/not-yet.md` MUST name PRD-D8.
   |---|---|
   | none | passes |
   | an option's answer row removed | finding: that option is given neither as an answer nor as not answered yet |
-  | an answered option also listed as not answered yet | finding: given twice |
-  | the same name in two answer rows of one kind | finding: given twice |
-  | an answer row naming `pagingg`, no entry of Options | finding: no snapshot entry of that kind |
+  | an answered option also listed as not answered yet | finding: given 2 times |
+  | the same name in two answer rows of one kind | finding: given 2 times |
+  | an answer row naming `pagingg`, no entry of Options | finding: no entry of the snapshot's Options |
   | `info` answered under Options only, its Features and Events rows removed | a finding for each of the two kinds |
   | `paging` given under Features only, its Options row removed | finding for Options |
   | `draw` answered under Sent parameters only | finding for Returned data |
   | a first cell holding two answered options, their two rows removed | passes |
   | an option's name moved from the first cell to the second | finding: that option is not given |
   | a list item starting `- maybe:` | finding naming the item |
+  | two items, the second holding two names | passes |
+  | a second item starting `- maybe:` after a good one | finding naming it |
+  | a nested item `  - bogus:` under a good one | finding naming it |
+  | an item `- open` with no colon, or starting `- openly:` | finding naming the item |
   | the guide's `## Events` section removed, its names listed as not answered yet | finding: no `## Events` section |
   | the guide's `### Features` heading under `## Not answered yet` removed, no feature left in its list | finding |
   | a name listed as not answered yet, and the page does not name PRD-D8 | finding |
@@ -1292,8 +1298,8 @@ five lists holds a name, the page `docs/not-yet.md` MUST name PRD-D8.
 
   Break that turns it red: one name removed from the real guide's lists not answered yet.
 - Reason: a project leaving DataTables finds every entry its code uses (PRD-D8); a list of entries not answered yet
-  lets the guide land in parts while a new or lost entry turns the test red, and its first sort counts what is still
-  to build or decide; the page names PRD-D8 until the list is empty, because the guide is complete only then (PRD
+  lets the guide land in parts while a new or lost entry turns the test red, and its sort counts what is still to
+  build or decide (`open`); the page names PRD-D8 until the list is empty, because the guide is complete only then (PRD
   section 6, item 7). Stated limits: whether a sort word or an answer is true is review's, not the test's; the
   snapshot holds DataTables' core index only: the extensions' entries and the API methods are later parts of PRD-D8.
 - Layer: static check (node:test in `pnpm run static`, as DOC-02).
@@ -1302,9 +1308,10 @@ five lists holds a name, the page `docs/not-yet.md` MUST name PRD-D8.
 **DOC-08** Every departure of `docs/departures.md` MUST be given in the migration guide exactly once: in a row of its
 `## Departures` section or in the `### Departures` list under `## Not answered yet`; every departure id the guide gives
 there MUST be a departure.
-- Definitions: a departure is a table row of `docs/departures.md` whose first cell is `DEP-` and two digits; the guide
-  gives the ids `DEP-` and two digits in a row's first cell of `## Departures` and in the items of the `### Departures`
-  list; a withdrawn number, named only in the departure list's prose, is no departure.
+- Definitions: a departure is a table row of `docs/departures.md` whose first cell, trimmed, is `DEP-` and two digits;
+  the guide gives the ids `DEP-` and digits (`DEP-100` too) in a row's first cell of `## Departures` and in the items
+  of the `### Departures` list, and nowhere else; a withdrawn number, named only in the departure list's prose, is no
+  departure.
 - Examples, on a planted departure list of `DEP-01` to `DEP-03` whose prose names the withdrawn `DEP-04`:
 
   | Planted guide | Result |
@@ -1313,6 +1320,10 @@ there MUST be a departure.
   | `DEP-03` neither answered nor listed | finding for `DEP-03` |
   | `DEP-02` answered and listed | finding: given twice |
   | `DEP-04` also answered | finding: `DEP-04` is no departure |
+  | `DEP-03` unlisted, named only in a row of the guide's Options answers | finding for `DEP-03` |
+  | `DEP-100` also answered | finding: `DEP-100` is no departure |
+  | a departure-list row `DEP-1`, also answered | finding: `DEP-1` is no departure |
+  | the departure list's first cells padded with extra spaces | passes |
 
   Break that turns it red: one id removed from the real guide's `### Departures` list.
 - Reason: PRD-D8: the guide gives every departure with its reason, so a project leaving DataTables reads each
@@ -1321,13 +1332,16 @@ there MUST be a departure.
 - Traces: PRD-D8.
 
 **DOC-09** The snapshot `docs/datatables-index.md` MUST hold DataTables' MIT licence notice and each of the five kinds
-of DOC-07 as a `## ` section with at least one entry.
-- Definitions: the notice is held when the snapshot contains both "Permission is hereby granted" and "SpryMedia".
-- Examples: the planted snapshot of DOC-07 passes; with "Permission is hereby granted" removed, a finding; with its
-  `## Events` section removed, a finding; with its `## Returned data` section left without entries, a finding.
+of DOC-07 as a `## ` section with at least one entry, and every list item of those sections MUST be an entry.
+- Definitions: the notice is held when the snapshot contains both "Permission is hereby granted" and "SpryMedia"; list
+  items and entries are DOC-07's.
+- Examples: the planted snapshot of DOC-07 passes; with "Permission is hereby granted" removed, a finding; with
+  "SpryMedia" removed, a finding; with its `## Events` section removed, a finding; with its `## Returned data` section
+  left without entries, a finding; with a line `` - `x` note `` or `` * `x` `` added to its Options, a finding naming
+  the line.
   Break that turns it red: the notice removed from the real snapshot.
-- Reason: PRD-D8 requires the notice on the copied index; a lost or emptied section would leave DOC-07 nothing to
-  compare, so it would pass.
+- Reason: PRD-D8 requires the notice on the copied index; a lost or emptied section, or a line that is not read as an
+  entry, would leave DOC-07 nothing to compare for it, so it would pass.
 - Layer: static check, as DOC-07.
 - Traces: PRD-D8.
 

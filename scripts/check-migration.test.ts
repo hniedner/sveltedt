@@ -9,19 +9,30 @@ import type { MigrationInput } from "./check-migration.ts";
 
 const ROOT = join(HERE, "..");
 
+/** The real repository's findings of one statement. */
+const real = (id: string): string[] =>
+  migration(repoInput(ROOT)).filter((f) => f.startsWith(`${id}: `));
+
 // @spec("DOC-07")
 test("DOC-07: the real guide gives every entry of the snapshot once", () => {
-  assert.deepEqual(migration(repoInput(ROOT)), []);
+  assert.deepEqual(real("DOC-07"), []);
 });
 
 // @spec("DOC-08")
 test("DOC-08: the real guide gives every departure once", () => {
-  assert.deepEqual(migration(repoInput(ROOT)), []);
+  assert.deepEqual(real("DOC-08"), []);
 });
 
 // @spec("DOC-09")
 test("DOC-09: the real snapshot holds the notice and the five sections", () => {
-  assert.deepEqual(migration(repoInput(ROOT)), []);
+  assert.deepEqual(real("DOC-09"), []);
+});
+
+test("the real repository gives no finding outside DOC-07 to DOC-09", () => {
+  assert.deepEqual(
+    migration(repoInput(ROOT)).filter((f) => !/^DOC-0[789]: /.test(f)),
+    [],
+  );
 });
 
 const KINDS = [
@@ -52,6 +63,8 @@ interface Plant {
   noSubsection?: Kind;
   /** a kind's `## ` section left out of the snapshot */
   noSnapshotSection?: Kind;
+  /** lines added to the snapshot's Options section as they are */
+  snapshotLines?: string[];
 }
 
 const none = (): ByKind => ({
@@ -108,7 +121,8 @@ function render(p: Plant): MigrationInput {
     KINDS.filter((k) => k !== p.noSnapshotSection)
       .map(
         (k) =>
-          `## ${k}\n\n${p.entries[k].map((n) => `- \`${n}\`\n`).join("")}\n`,
+          `## ${k}\n\n${p.entries[k].map((n) => `- \`${n}\`\n`).join("")}` +
+          `${k === "Options" ? (p.snapshotLines ?? []).map((l) => `${l}\n`).join("") : ""}\n`,
       )
       .join("");
   const guide =
@@ -135,10 +149,11 @@ const without = (items: string[], item: string): string[] =>
   items.filter((i) => i !== item);
 const PRD_D8 = "# Not yet\n\n- PRD-D8: the guide is partial\n";
 
-/** `want`: one group of words per finding; each finding holds its whole group. */
-function check(p: Plant, want: string[][]): void {
+/** `want`: one group of words per finding; each finding is the statement's and holds its whole group. */
+function check(id: string, p: Plant, want: string[][]): void {
   const findings = migration(render(p));
   assert.equal(findings.length, want.length, findings.join("\n"));
+  for (const f of findings) assert.ok(f.startsWith(`${id}: `), f);
   for (const words of want) {
     assert.ok(
       findings.some((f) => words.every((w) => f.includes(w))),
@@ -159,7 +174,7 @@ const DOC07: Row[] = [
     row: "an option's answer row removed",
     edit: (p) =>
       (p.answers.Options = without(p.answers.Options, "`pageLength`")),
-    want: [["pageLength", "Options"]],
+    want: [["pageLength", "Options", "neither"]],
   },
   {
     row: "an answered option also listed as not answered yet",
@@ -167,17 +182,17 @@ const DOC07: Row[] = [
       p.open.Options = ["- open: `info`"];
       p.notYet = PRD_D8;
     },
-    want: [["info", "Options"]],
+    want: [["info", "Options", "2 times"]],
   },
   {
     row: "the same name in two answer rows of one kind",
     edit: (p) => p.answers.Options.push("`pageLength`"),
-    want: [["pageLength", "Options"]],
+    want: [["pageLength", "Options", "2 times"]],
   },
   {
     row: "an answer row naming pagingg, no entry of Options, added",
     edit: (p) => p.answers.Options.push("`pagingg`"),
-    want: [["pagingg", "Options"]],
+    want: [["pagingg", "Options", "no entry"]],
   },
   {
     row: "info answered under Options only, its Features and Events rows removed",
@@ -186,14 +201,14 @@ const DOC07: Row[] = [
       p.answers.Events = [];
     },
     want: [
-      ["info", "Features"],
-      ["info", "Events"],
+      ["info", "Features", "neither"],
+      ["info", "Events", "neither"],
     ],
   },
   {
     row: "paging given under Features only, its Options row removed",
     edit: (p) => (p.answers.Options = without(p.answers.Options, "`paging`")),
-    want: [["paging", "Options"]],
+    want: [["paging", "Options", "neither"]],
   },
   {
     row: "draw answered under Sent parameters only",
@@ -202,7 +217,7 @@ const DOC07: Row[] = [
         p.answers["Returned data"],
         "`draw`",
       )),
-    want: [["draw", "Returned data"]],
+    want: [["draw", "Returned data", "neither"]],
   },
   {
     row: "a first cell holding two answered options, their two rows removed",
@@ -220,12 +235,61 @@ const DOC07: Row[] = [
       (p.answers.Options = p.answers.Options.map((c) =>
         c === "`paging`" ? "answer | `paging`" : c,
       )),
-    want: [["paging", "Options"]],
+    want: [["paging", "Options", "neither"]],
   },
   {
     row: "a list item starting `- maybe:`",
     edit: (p) => (p.open.Options = ["- maybe: later"]),
-    want: [["maybe"]],
+    want: [["maybe", "starts with none"]],
+  },
+  {
+    row: "two items, the second holding two names, the page naming PRD-D8",
+    edit: (p) => {
+      p.answers.Options = ["`language.info`, `language.infoEmpty`"];
+      p.open.Options = [
+        "- open: `pageLength`",
+        "- departure: `paging`, `info`",
+      ];
+      p.notYet = PRD_D8;
+    },
+    want: [],
+  },
+  {
+    row: "a second item starting `- maybe:` after a good one",
+    edit: (p) => {
+      p.answers.Options = without(p.answers.Options, "`pageLength`");
+      p.open.Options = ["- open: `pageLength`", "- maybe: later"];
+      p.notYet = PRD_D8;
+    },
+    want: [["maybe", "starts with none"]],
+  },
+  {
+    row: "a nested item starting `- bogus:` under a good one",
+    edit: (p) => {
+      p.answers.Options = without(p.answers.Options, "`pageLength`");
+      p.open.Options = ["- open: `info`", "  - bogus: `pageLength`"];
+      p.answers.Options = without(p.answers.Options, "`info`");
+      p.notYet = PRD_D8;
+    },
+    want: [["bogus", "starts with none"]],
+  },
+  {
+    row: "an item with its sort word but no colon",
+    edit: (p) => {
+      p.answers.Options = without(p.answers.Options, "`pageLength`");
+      p.open.Options = ["- open `pageLength`"];
+      p.notYet = PRD_D8;
+    },
+    want: [["open `pageLength`", "starts with none"]],
+  },
+  {
+    row: "an item starting `- openly:`",
+    edit: (p) => {
+      p.answers.Options = without(p.answers.Options, "`pageLength`");
+      p.open.Options = ["- openly: `pageLength`"];
+      p.notYet = PRD_D8;
+    },
+    want: [["openly", "starts with none"]],
   },
   {
     row: "the guide's `## Events` section removed, its names listed as not answered yet",
@@ -296,17 +360,43 @@ const DOC08: Row[] = [
   {
     row: "DEP-03 neither answered nor listed",
     edit: (p) => (p.depOpen = []),
-    want: [["DEP-03"]],
+    want: [["DEP-03", "neither"]],
   },
   {
     row: "DEP-02 answered and listed",
     edit: (p) => p.depOpen.push("- DEP-02: reason"),
-    want: [["DEP-02"]],
+    want: [["DEP-02", "2 times"]],
   },
   {
     row: "DEP-04 (withdrawn, named in prose only) also answered",
     edit: (p) => p.depAnswers.push("DEP-04"),
-    want: [["DEP-04"]],
+    want: [["DEP-04", "no departure"]],
+  },
+  {
+    row: "DEP-03 unlisted, named only in a row of the guide's Options answers",
+    edit: (p) => {
+      p.depOpen = [];
+      p.answers.Options.push("DEP-03");
+    },
+    want: [["DEP-03", "neither"]],
+  },
+  {
+    row: "DEP-100 also answered",
+    edit: (p) => p.depAnswers.push("DEP-100"),
+    want: [["DEP-100", "no departure"]],
+  },
+  {
+    row: "a departure row whose first cell is DEP-1, also answered",
+    edit: (p) => {
+      p.departures.push("DEP-1");
+      p.depAnswers.push("DEP-1");
+    },
+    want: [["DEP-1 ", "no departure"]],
+  },
+  {
+    row: "the departure list's first cells padded with extra spaces, all given",
+    edit: (p) => (p.departures = ["DEP-01  ", "DEP-02", " DEP-03"]),
+    want: [],
   },
 ];
 
@@ -339,6 +429,16 @@ const DOC09: Row[] = [
     edit: (p) => (p.notice = "Permission is hereby granted, free of charge."),
     want: [["SpryMedia"]],
   },
+  {
+    row: "a line - `x` note in the snapshot's Options",
+    edit: (p) => (p.snapshotLines = ["- `x` note"]),
+    want: [["`x` note", "no entry"]],
+  },
+  {
+    row: "a line * `x` in the snapshot's Options",
+    edit: (p) => (p.snapshotLines = ["* `x`"]),
+    want: [["* `x`", "no entry"]],
+  },
 ];
 
 for (const [id, rows] of [
@@ -350,7 +450,7 @@ for (const [id, rows] of [
     test(`${id}: ${row}`, () => {
       const p = structuredClone(BASE);
       edit(p);
-      check(p, want);
+      check(id, p, want);
     });
   }
 }

@@ -15,9 +15,9 @@ entry once, with its SvelteDT equivalent or the reason there is none, or lists i
   `gh api "repos/DataTables/DataTablesSrc/git/trees/<commit>?recursive=1" --jq '.tree[].path'` (the file names under
   the three folders, without `.xml`) and the manual page. Each section is in case-insensitive name order, except the
   server-side ones, which keep the manual's order. A new DataTables release is taken the same way, by hand.
-- **Not in this snapshot.** The extensions' entries (Buttons, Select, Responsive and the others: about 375 options,
-  54 events and 94 features on datatables.net), a later part of the guide; the 176 methods of the API index, a later
-  part too, each to be answered by a prop, callback, snippet or departure; and four parameters that the 3.1.6 source
+- **Not in this snapshot.** The extensions' entries (Buttons, Select, Responsive and the others), a later part of the
+  guide; the API index (the 176 files of `docs/api/` at the tag), a later part too, each method to be answered by a
+  prop, callback, snippet or departure; and four parameters that the 3.1.6 source
   sends but the manual does not list (`search[fixed]`, `search[groups]`, `search[groupsFixed]`,
   `columns[i][search][fixed]`).
 
