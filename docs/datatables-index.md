@@ -1,7 +1,7 @@
 # DataTables' reference index, a snapshot
 
 This file lists the entries of the reference index of DataTables 3.1.6, the current release when it was taken, and of
-eight of its extensions, by name only. The migration guide from DataTables
+fourteen of its extensions, by name only. The migration guide from DataTables
 ([migrate-from-datatables.md](guides/migrate-from-datatables.md)) gives each entry once, with its SvelteDT equivalent
 or the reason there is none, or lists it as not answered yet; its docs test (DOC-07 to DOC-09 of `spec/package.md`)
 compares the two (PRD-D8). Each `## ` section is a kind: the six of the core, then each extension's, headed
@@ -14,31 +14,38 @@ compares the two (PRD-D8). Each `## ` section is a kind: the six of the core, th
   its API index the 176 API names, beside the extensions' methods it lists too. Sent parameters and returned data: the
   tables of the [server-side processing manual](https://datatables.net/manual/server-side), the row properties
   `DT_Row*` included.
-- **Source of the extensions.** The files of `docs/option/`, `docs/feature/`, `docs/event/`, `docs/button/` and
-  `docs/api/` in each extension's repository under [DataTables](https://github.com/DataTables), at its newest X.Y.Z tag,
-  the version npm calls latest (SearchPanes: the next item): Buttons `4.1.4` (commit
-  `b7f9b6f0bce41a1e5871764f3c87d509cbe87cdd`), ColReorder `3.1.3` (`d598bdd707662127a5a6d06bc07668052d37d4a7`),
-  FixedColumns `6.1.2` (`3b4515b7ea6ba181ed6d4f656e42b829c4c1b42a`), FixedHeader `5.1.2`
-  (`6e79e740b9d516045a8252589d3316f74ce0f547`), Responsive `4.1.1` (`0bdb06b41e8948ecfdc84e6daf593c5c5ad9077e`),
+- **Source of the extensions.** The files of `docs/option/`, `docs/feature/`, `docs/event/`, `docs/button/`,
+  `docs/content/` and `docs/api/` in each extension's repository under [DataTables](https://github.com/DataTables), at
+  its newest X.Y.Z tag, the version npm calls latest (SearchPanes: the next item): AutoFill `3.1.3` (commit
+  `dff4c5f581544608fa8e65c4becc404945c316e9`), Buttons `4.1.4` (`b7f9b6f0bce41a1e5871764f3c87d509cbe87cdd`), ColReorder
+  `3.1.3` (`d598bdd707662127a5a6d06bc07668052d37d4a7`), ColumnControl `2.1.3`
+  (`b89bcda90c90b1784e8b3e456d90590979edf3a0`), FixedColumns `6.1.2` (`3b4515b7ea6ba181ed6d4f656e42b829c4c1b42a`),
+  FixedHeader `5.1.2` (`6e79e740b9d516045a8252589d3316f74ce0f547`), KeyTable `3.1.2`
+  (`aa2499bfabdb4ffad55cf53234bf787a172df8d9`), Responsive `4.1.1` (`0bdb06b41e8948ecfdc84e6daf593c5c5ad9077e`),
+  RowGroup `2.1.1` (`9ac514fee19651bdf0d2431547dc11b18b54ecf8`), RowReorder `2.1.1`
+  (`025085178766203f9389d4ba9e639703f439c0dd`), Scroller `3.1.1` (`765c735689d148f345b390767e7a2e2c53c1dde3`),
   SearchBuilder `2.1.1` (`184fb4dfd022d1c21da07e9b6b2db16c2c9a0b6c`) and Select `4.1.1`
   (`60545c462ae016652eec40667e142a0f2d943a0b`). On 2026-12-07 the site's index of options, features, events and buttons
-  held the same names for each of these but SearchBuilder, by its Library column, and on 2026-12-08 its API index held
-  the names of their `docs/api/` files; on 2026-12-08 every index page held SearchBuilder's and SearchPanes' names the
-  same way.
+  held the same names for Buttons, ColReorder, FixedColumns, FixedHeader, Responsive and Select, by its Library column,
+  and on 2026-12-08 its API index held the names of their `docs/api/` files; on 2026-12-08 every index page, the content
+  index included, held the other extensions' names the same way.
 - **SearchPanes' source.** The same folders at `2.3.5` (`6ee874aeb86cc3b394258c77093e65d44cde9827`), SearchPanes' last
   release under the MIT licence. The licence file of `3.0.0` (published 2026-10-16) and of `3.0.1`, the version npm
   calls latest, says SearchPanes is part of the DataTables Plus suite; on 2026-12-08 the files under `docs/` of `3.0.1`
   had the same names as those of `2.3.5`, so its entries hold for the current release too.
-- **Taken** 2026-12-07 (the extensions' API methods, SearchBuilder and SearchPanes 2026-12-08), with
+- **Taken** 2026-12-07; the extensions' API methods, and the entries of the extensions the 2026-12-07 check above does
+  not name, on 2026-12-08; with
   `gh api "repos/DataTables/<repository>/git/trees/<commit>?recursive=1" --jq '.tree[].path'` (the file names under
   those folders, without `.xml`) and the manual page. Each section is in case-insensitive name order, except the
   server-side ones, which keep the manual's order. A new release is taken the same way, by hand.
-- **Not in this snapshot.** The other extensions' entries, later parts of the guide: AutoFill, KeyTable, StateRestore,
-  RowGroup, RowReorder, Scroller, ColumnControl, CardView and Editor (#654), and their API methods (#664). The 28 files
-  of the core's `docs/type/` (`integer`, `node`, `DataTable.Api` and the rest), the two of Buttons' (`button-selector`,
+- **Not in this snapshot.** The entries of StateRestore, CardView and Editor, whose current releases are under the
+  DataTables Plus licence with no MIT source for their names, a later part of the guide (#670; their API methods #664).
+  DataTables DateTime (`/ref/datetime`): a date-picker component of its own, not an extension of the table; SvelteDT
+  ships no date picker, and its uses inside SearchBuilder and Editor are answered with them. The 28 files of the core's
+  `docs/type/` (`integer`, `node`, `DataTable.Api` and the rest), the two of Buttons' (`button-selector`,
   `button-group-selector`) and the two of SearchBuilder's (`SearchBuilder.Condition`, `SearchBuilder.Criteria`), the
-  only ones of the eight extensions: they name the types of the API's arguments and results, no entry a project sets or
-  calls. And four parameters that the 3.1.6 source sends but the manual does not list (`search[fixed]`,
+  only ones of the fourteen extensions: they name the types of the API's arguments and results, no entry a project sets
+  or calls. And four parameters that the 3.1.6 source sends but the manual does not list (`search[fixed]`,
   `search[groups]`, `search[groupsFixed]`, `columns[i][search][fixed]`).
 
 The names are taken from DataTables and its extensions, which carry this notice (SearchPanes in the licence file of
@@ -50,11 +57,17 @@ The MIT License (MIT)
 
 Copyright (C) 2008-present, SpryMedia Ltd.
 
+AutoFill: Copyright (c) 2008-2015 SpryMedia Limited
 Buttons: Copyright (c) 2015-2016 SpryMedia Limited
 ColReorder: Copyright (c) 2010-2015 SpryMedia Limited
+ColumnControl: Copyright (c) SpryMedia Limited
 FixedColumns: Copyright (c) 2010-2016 SpryMedia Limited
 FixedHeader: Copyright (c) 2009-2015 SpryMedia Limited
+KeyTable: Copyright (c) 2009-2015 SpryMedia Limited
 Responsive: Copyright (c) 2014-2015 SpryMedia Limited
+RowGroup: Copyright (c) 2017 SpryMedia Limited
+RowReorder: Copyright (c) 2015 SpryMedia Limited
+Scroller: Copyright (c) 2011-2015 SpryMedia Limited
 SearchBuilder: Copyright (c) 2019 SpryMedia Limited
 SearchPanes: Copyright (c) 2019 SpryMedia Limited
 Select: Copyright (c) 2015-2016 SpryMedia Limited
@@ -458,6 +471,37 @@ THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLI
 - `unique()`
 - `unshift()`
 
+## AutoFill: options
+
+- `autoFill`
+- `autoFill.alwaysAsk`
+- `autoFill.columns`
+- `autoFill.editor`
+- `autoFill.enable`
+- `autoFill.focus`
+- `autoFill.horizontal`
+- `autoFill.update`
+- `autoFill.vertical`
+- `language.autoFill`
+- `language.autoFill.button`
+- `language.autoFill.cancel`
+- `language.autoFill.fill`
+- `language.autoFill.fillHorizontal`
+- `language.autoFill.fillVertical`
+- `language.autoFill.increment`
+- `language.autoFill.info`
+
+## AutoFill: events
+
+- `autoFill`
+- `preAutoFill`
+
+## AutoFill: API
+
+- `autoFill().disable()`
+- `autoFill().enable()`
+- `autoFill().enabled()`
+
 ## Buttons: options
 
 - `buttons`
@@ -590,6 +634,57 @@ THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLI
 - `colReorder.reset()`
 - `colReorder.transpose()`
 
+## ColumnControl: options
+
+- `columnControl`
+- `columnControl.className`
+- `columnControl.content`
+- `columnControl.target`
+- `columns.columnControl`
+- `language.columnControl`
+
+## ColumnControl: buttons
+
+- `ccSearchClear`
+
+## ColumnControl: content
+
+- `colVis`
+- `colVisDropdown`
+- `dropdown`
+- `info`
+- `order`
+- `orderAddAsc`
+- `orderAddDesc`
+- `orderAsc`
+- `orderClear`
+- `orderDesc`
+- `orderRemove`
+- `orderStatus`
+- `reorder`
+- `reorderLeft`
+- `reorderRight`
+- `rowGroup`
+- `rowGroupAdd`
+- `rowGroupClear`
+- `rowGroupRemove`
+- `search`
+- `searchClear`
+- `searchDateTime`
+- `searchDropdown`
+- `searchList`
+- `searchNumber`
+- `searchText`
+- `spacer`
+- `title`
+
+## ColumnControl: API
+
+- `column().columnControl.searchClear()`
+- `column().columnControl.searchList()`
+- `columns().columnControl.searchClear()`
+- `columns().columnControl.searchList()`
+
 ## FixedColumns: options
 
 - `fixedColumns`
@@ -634,6 +729,38 @@ THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLI
 - `fixedHeader.footerOffset()`
 - `fixedHeader.headerOffset()`
 
+## KeyTable: options
+
+- `keys`
+- `keys.blurable`
+- `keys.className`
+- `keys.clipboard`
+- `keys.clipboardOrthogonal`
+- `keys.columns`
+- `keys.editOnFocus`
+- `keys.editor`
+- `keys.focus`
+- `keys.keys`
+- `keys.tabIndex`
+
+## KeyTable: events
+
+- `key`
+- `key-blur`
+- `key-focus`
+- `key-prefocus`
+- `key-refocus`
+- `key-return-submit`
+
+## KeyTable: API
+
+- `cell().focus()`
+- `cell.blur()`
+- `keys.disable()`
+- `keys.enable()`
+- `keys.enabled()`
+- `keys.move()`
+
 ## Responsive: options
 
 - `columns.responsivePriority`
@@ -659,6 +786,69 @@ THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLI
 - `responsive.index()`
 - `responsive.rebuild()`
 - `responsive.recalc()`
+
+## RowGroup: options
+
+- `rowGroup`
+- `rowGroup.className`
+- `rowGroup.dataSrc`
+- `rowGroup.emptyDataGroup`
+- `rowGroup.enable`
+- `rowGroup.endClassName`
+- `rowGroup.endRender`
+- `rowGroup.startClassName`
+- `rowGroup.startRender`
+
+## RowGroup: events
+
+- `rowgroup-datasrc`
+
+## RowGroup: API
+
+- `rowGroup().dataSrc()`
+- `rowGroup().disable()`
+- `rowGroup().enable()`
+- `rowGroup().enabled()`
+
+## RowReorder: options
+
+- `rowReorder`
+- `rowReorder.cancelable`
+- `rowReorder.dataSrc`
+- `rowReorder.editor`
+- `rowReorder.enable`
+- `rowReorder.formOptions`
+- `rowReorder.selector`
+- `rowReorder.snapX`
+- `rowReorder.update`
+
+## RowReorder: events
+
+- `pre-row-reorder`
+- `row-reorder`
+- `row-reorder-canceled`
+- `row-reorder-changed`
+- `row-reordered`
+
+## RowReorder: API
+
+- `rowReorder.disable()`
+- `rowReorder.enable()`
+
+## Scroller: options
+
+- `scroller`
+- `scroller.boundaryScale`
+- `scroller.displayBuffer`
+- `scroller.rowHeight`
+- `scroller.serverWait`
+
+## Scroller: API
+
+- `row().scrollTo()`
+- `scroller.measure()`
+- `scroller.page()`
+- `scroller.toPosition()`
 
 ## SearchBuilder: options
 
