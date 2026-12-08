@@ -12,7 +12,7 @@ export interface Staff {
   salary: number;
 }
 
-const FIRST = [
+export const FIRST = [
   "Aiko",
   "Amara",
   "Ben",
@@ -30,7 +30,7 @@ const FIRST = [
   "Omar",
   "Priya",
 ];
-const LAST = [
+export const LAST = [
   "Ashford",
   "Brooks",
   "Castillo",
@@ -44,7 +44,7 @@ const LAST = [
   "Novak",
   "Okafor",
 ];
-const POSITIONS = [
+export const POSITIONS = [
   "Accountant",
   "Data Analyst",
   "Designer",
@@ -55,7 +55,7 @@ const POSITIONS = [
   "Software Engineer",
   "Support Lead",
 ];
-const OFFICES = [
+export const OFFICES = [
   "Berlin",
   "London",
   "New York",
