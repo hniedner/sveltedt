@@ -27,6 +27,11 @@ export type DataTableColumn<Row> = {
   /** The inline alignment of the column's header, body and footer cells; absent or null: `"start"`. */
   readonly align?: "start" | "center" | "end" | null;
   /**
+   * `true`: each body cell of the column is a row header, `th scope="row"`, with a body cell's classes and look; any
+   * other value: `td`. More than one column may be one.
+   */
+  readonly rowHeader?: boolean | null;
+  /**
    * The column's footer: plain text, shown as text, or a snippet given this column (a snippet, not a function that
    * returns text). While a shown column has one, the table ends with one footer row, each footer under its column.
    * Absent, null, or text that is empty or only white space: none. A snippet always counts, also one that renders
@@ -406,8 +411,8 @@ export interface DataTableProps<Row> {
   rowClass?:
     ((context: { readonly row: Row }) => string | null | undefined) | null;
   /**
-   * Classes for a body cell's `td`, after the column's `class`: a string, or undefined or null for none. `column` is
-   * the column definition given. Called, and held to the same rules, as `rowClass`.
+   * Classes for a body cell (`td`, or `th` for a row header), after the column's `class`: a string, or undefined or
+   * null for none. `column` is the column definition given. Called, and held to the same rules, as `rowClass`.
    */
   cellClass?:
     | ((context: {

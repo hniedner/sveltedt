@@ -520,8 +520,8 @@ but a boolean shows the invalid-input alert.
 
 > `optional` **cellClass?**: ((`context`) => `string` \| `null` \| `undefined`) \| `null`
 
-Classes for a body cell's `td`, after the column's `class`: a string, or undefined or null for none. `column` is
-the column definition given. Called, and held to the same rules, as `rowClass`.
+Classes for a body cell (`td`, or `th` for a row header), after the column's `class`: a string, or undefined or
+null for none. `column` is the column definition given. Called, and held to the same rules, as `rowClass`.
 
 ##### columns
 
@@ -1613,6 +1613,13 @@ The column's id, unique among the columns; sort entries and filters name the col
 > `readonly` **label**: `string`
 
 The column's name, shown in its header cell.
+
+##### rowHeader?
+
+> `readonly` `optional` **rowHeader?**: `boolean` \| `null`
+
+`true`: each body cell of the column is a row header, `th scope="row"`, with a body cell's classes and look; any
+other value: `td`. More than one column may be one.
 
 ##### sortable?
 

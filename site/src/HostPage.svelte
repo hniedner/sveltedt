@@ -13,7 +13,9 @@
   // outside it (THEME-11). The controls' statements (THEME-51, SORT-25, PAGE-36) add: ?controls, both columns sortable
   // and filtered, with "Reset table" and the search field; ?failed, "Try again"; ?loading, loading with `oncancel`;
   // ?pager, a Pagination beside the table. THEME-26 adds ?align=<value>: the columns Name and Code, Code's align the
-  // value ("absent" leaves it out; "null" and "undefined" give those values), and a text filter on Code. The layout
+  // value ("absent" leaves it out; "null" and "undefined" give those values), and a text filter on Code. THEME-68 adds
+  // ?rowheader: the rows r1 { Beta, B-2 } and r2 { alpha, A-1 }, the columns Name, with rowHeader true, and Code; with
+  // ?align=<value> as well, the value is the align of both columns, and neither column has a filter. The layout
   // statements add: ?snippets, a heading snippet with an h2 and an actions snippet with a button "Export", a link
   // "Help", a span "Hint", a label "Size" around a select and an input "Note" (THEME-60); ?size, without
   // ?snippets, an actions snippet holding only a PageSize (sizes 10, 25 and 50), as the docs place it (THEME-60);
@@ -25,13 +27,20 @@
   interface Item {
     id: string;
     name: string;
+    code?: string;
   }
   const params = new URLSearchParams(location.search);
   const count = Number(params.get("rows") ?? 2);
-  const rows: Item[] = Array.from({ length: count }, (_, index) => ({
-    id: `r${index + 1}`,
-    name: `Item ${index + 1}`,
-  }));
+  const rowheader = params.has("rowheader");
+  const rows: Item[] = rowheader
+    ? [
+        { id: "r1", name: "Beta", code: "B-2" },
+        { id: "r2", name: "alpha", code: "A-1" },
+      ]
+    : Array.from({ length: count }, (_, index) => ({
+        id: `r${index + 1}`,
+        name: `Item ${index + 1}`,
+      }));
   const columns: DataTableColumn<Item>[] = [
     { id: "id", label: "Id", value: ({ row }) => row.id },
     { id: "name", label: "Name", value: ({ row }) => row.name },
@@ -97,6 +106,24 @@
     filter: { kind: "text" },
     ...(Object.hasOwn(GIVEN, align ?? "") ? GIVEN[align ?? ""] : { align }),
   } as DataTableColumn<Item>;
+  const alignGiven = (
+    align === null ? {} : Object.hasOwn(GIVEN, align) ? GIVEN[align] : { align }
+  ) as Partial<DataTableColumn<Item>>;
+  const withRowHeader: DataTableColumn<Item>[] = [
+    {
+      id: "name",
+      label: "Name",
+      value: ({ row }) => row.name,
+      rowHeader: true,
+      ...alignGiven,
+    },
+    {
+      id: "code",
+      label: "Code",
+      value: ({ row }) => row.code ?? "",
+      ...alignGiven,
+    },
+  ] as DataTableColumn<Item>[];
   const three: DataTableColumn<Item>[] = [
     columns[0],
     columns[1],
@@ -120,13 +147,15 @@
 {#snippet table(caption: string, regionLabel: string)}
   <DataTable
     {rows}
-    columns={params.has("wide")
-      ? wide
-      : chooser
-        ? three
-        : align === null
-          ? shown
-          : [columns[1], code]}
+    columns={rowheader
+      ? withRowHeader
+      : params.has("wide")
+        ? wide
+        : chooser
+          ? three
+          : align === null
+            ? shown
+            : [columns[1], code]}
     heading={snippets ? heading : undefined}
     actions={snippets ? actions : params.has("size") ? size : undefined}
     {getRowId}

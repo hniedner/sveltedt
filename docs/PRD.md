@@ -674,9 +674,12 @@ none.
 #### PRD-A2
 
 Native `table`, `caption`, `th scope="col"`, `aria-sort` on the lead column only, a named region. The region is in the
-Tab order exactly while it is a scroll container whose content overflows (section 5.1).
+Tab order exactly while it is a scroll container whose content overflows (section 5.1). A column the application marks
+as a row header renders its body cells as `th scope="row"`, with a body cell's look and class hooks.
 
-- **Reason:** Keeps table navigation; a focus stop that scrolls nothing is noise.
+- **Reason:** Keeps table navigation; a focus stop that scrolls nothing is noise. A row header lets a screen reader
+  name the row as it moves across columns (WCAG 1.3.1), as DataTables' `columns.cellType` does (owner, 2026-12-07:
+  "yes to all 3", on row headers and two other DataTables entries).
 - **Priority:** must
 
 #### PRD-A3

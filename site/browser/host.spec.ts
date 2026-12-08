@@ -184,6 +184,84 @@ test.describe("THEME-26", () => {
     });
 });
 
+// THEME-68: a row header cell looks as a data cell does. The page has the columns Name (rowHeader true) and Code; the
+// first body row's cells are found by their place, as Name's cell is a td until it is a th
+function fourSides(name: string): string[] {
+  return ["top", "right", "bottom", "left"].map((side) =>
+    name.replace("*", side),
+  );
+}
+const LOOK = [
+  "font-weight",
+  "text-align",
+  "background-color",
+  "color",
+  ...fourSides("padding-*"),
+  ...fourSides("border-*-width"),
+  ...fourSides("border-*-style"),
+  ...fourSides("border-*-color"),
+];
+const firstBodyRow = (page: Page) =>
+  page.getByRole("table", { name: "Orders" }).locator("tbody tr").first();
+
+// @spec("THEME-68")
+test.describe("THEME-68", () => {
+  for (const host of HOSTS) {
+    test(`on the ${host.name} host: Name's first data cell is a th that looks as Code's td does, with the same values`, async ({
+      page,
+    }) => {
+      await page.goto(`/host-${host.page}.html?rowheader`);
+      const row = firstBodyRow(page);
+      const nameCell = row.locator(":scope > :nth-child(1)");
+      const codeCell = row.locator(":scope > :nth-child(2)");
+      // The precondition: the cell is a row header, so equal looks of two td cells cannot pass
+      await expect(nameCell).toHaveJSProperty("tagName", "TH");
+      await expect(nameCell).toHaveAttribute("scope", "row");
+      await expect(codeCell).toHaveJSProperty("tagName", "TD");
+      const code = await codeCell.evaluate(
+        (cell, props) =>
+          Object.fromEntries(
+            props.map((prop) => [
+              prop,
+              getComputedStyle(cell).getPropertyValue(prop),
+            ]),
+          ),
+        LOOK,
+      );
+      // The first row is striped (the default), so the surface rule shows: a th it missed would stay transparent
+      expect(code["background-color"], "Code's cell is opaque").not.toBe(
+        "rgba(0, 0, 0, 0)",
+      );
+      for (const prop of LOOK)
+        await expect(nameCell, prop).toHaveCSS(prop, code[prop]);
+    });
+    test(`on the ${host.name} host with Name's align end: both cells' text-align is end`, async ({
+      page,
+    }) => {
+      await page.goto(`/host-${host.page}.html?rowheader&align=end`);
+      const row = firstBodyRow(page);
+      const nameCell = row.locator(":scope > :nth-child(1)");
+      await expect(nameCell).toHaveJSProperty("tagName", "TH");
+      await expect(nameCell).toHaveCSS("text-align", "end");
+      await expect(row.locator(":scope > :nth-child(2)")).toHaveCSS(
+        "text-align",
+        "end",
+      );
+    });
+  }
+  for (const host of HOSTS)
+    test(`on the ${host.name} host: the first body row's accessible tree is a rowheader Beta then a cell B-2`, async ({
+      page,
+    }) => {
+      await page.goto(`/host-${host.page}.html?rowheader`);
+      await expect(firstBodyRow(page)).toMatchAriaSnapshot(`
+        - row:
+          - rowheader "Beta"
+          - cell "B-2"
+      `);
+    });
+});
+
 // The list page takes the stylesheet through the package's export, as a consumer's application does, beside its own
 // Tailwind: its cells have the stylesheet's padding
 test("the list page's cells have the stylesheet's padding", async ({

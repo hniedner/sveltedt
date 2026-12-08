@@ -139,8 +139,15 @@
 }
 
 /* @spec("THEME-62") */
-:where(.sdt-table > tbody > tr) > td {
+:where(.sdt-table > tbody > tr) > :is(td, th) {
   background-color: inherit;
+}
+
+/* A row header cell (THEME-67) reads as the row's other values, not as the engine's bold th; .sdt-cell already aligns
+   it. One element, so an application's rule wins (THEME-11) */
+/* @spec("THEME-68") */
+:where(.sdt-table > tbody > tr) > th {
+  font-weight: inherit;
 }
 
 /* Counted over the data rows of the page: an open detail row is skipped (THEME-20), and the body holds data rows or

@@ -24,6 +24,7 @@ its manual (`search[fixed]`, `search[groups]`, `search[groupsFixed]`, `columns[i
 
 | DataTables                   | SvelteDT                                                                                                                                                                                                                                                                                   |
 | ---------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `columns.cellType`           | A column's `rowHeader: true`: its body cells render as `th scope="row"`, with a body cell's classes and look; DataTables' `"th"` value. Any other value keeps `td`.                                                                                                                        |
 | `language.searchPlaceholder` | `messages.searchPlaceholder`: the search box's placeholder text, none by default. The label "Search" (`messages.searchLabel`) stays the box's name.                                                                                                                                        |
 | `language.zeroRecords`       | `messages.noMatch`, default "No matching rows.": the body's message while the table is ready with no rows and its search or a column filter applies. Rows that the application's own criteria emptied show `messages.empty` ("No data."), which the application sets for that case itself. |
 
@@ -156,10 +157,9 @@ its manual (`search[fixed]`, `search[groups]`, `search[groupsFixed]`, `columns[i
   `language.url`, `layout`, `on`, `orderClasses`, `ordering.indicators`, `preDrawCallback`, `renderer`, `retrieve`,
   `rowCallback`, `scrollCollapse`, `scrollX`, `scrollY`, `serverSide`, `stateDuration`, `stateLoadCallback`,
   `stateLoaded`, `stateLoadParams`, `stateSave`, `stateSaveCallback`, `stateSaveParams`, `typeDetect`
-- open: `columnDefs`, `columnDefs.target`, `columnDefs.targets`, `columns.ariaTitle`, `columns.cellType`,
-  `columns.footer`, `columns.orderDataType`, `deferLoading`, `orderCellsTop`, `orderDescReverse`, `orderFixed`,
-  `ordering.handler`, `orderMulti`, `pagingType`, `search.caseInsensitive`, `search.regex`, `search.smart`, `tabIndex`,
-  `titleRow`
+- open: `columnDefs`, `columnDefs.target`, `columnDefs.targets`, `columns.ariaTitle`, `columns.footer`,
+  `columns.orderDataType`, `deferLoading`, `orderCellsTop`, `orderDescReverse`, `orderFixed`, `ordering.handler`,
+  `orderMulti`, `pagingType`, `search.caseInsensitive`, `search.regex`, `search.smart`, `tabIndex`, `titleRow`
 
 ### Features
 
