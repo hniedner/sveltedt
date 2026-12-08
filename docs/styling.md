@@ -192,9 +192,19 @@ the body cells' padding. It has no public class; select it through the table's o
 cells as `.sdt-table > tfoot td`. Such a rule beats the stylesheet's in any load order. A column's `class` reaches its
 footer cell too, so a rule for that class styles the column's footer with its body cells.
 
+## Row header cells
+
+A column with `rowHeader: true` renders its body cells as `th scope="row"`, so a screen reader names the row by that
+cell as it moves across the row. They keep a body cell's hooks and look: `sdt-cell`, the column's `class`, `cellClass`
+and `align`, never `sdt-th`, and the stylesheet undoes the browser's bold, centred `th`. `.sdt-row > .sdt-cell`
+selects every body cell, row headers included; `.sdt-row > th` selects the row headers alone. More than one column may
+be a row header. Give the row header the text that `selection.name` and `detailName` use for the row, so the row has
+one name wherever it is read.
+
 ## Row and cell classes
 
-`rowClass({ row })` gives classes for a body row's `tr`, and `cellClass({ row, column })` for a body cell's `td`,
+`rowClass({ row })` gives classes for a body row's `tr`, and `cellClass({ row, column })` for a body cell (`td`, or `th`
+for a row header),
 after the column's `class`; `column` is the column definition, the same object a `cell` snippet gets. Each returns a
 string of classes, or `undefined` or `null` for none, and the table's own classes stay. The table calls them again
 when a row is a new object or reactive state they read changes, so a row whose data changed is passed as a new object.
