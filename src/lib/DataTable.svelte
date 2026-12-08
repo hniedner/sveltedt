@@ -649,9 +649,11 @@ The data table. Its props are {@link DataTableProps}.
   const drawnDetails = detailRows();
   // The open rows as drawn. A detail row that closes while focus is inside it and whose row stays hands focus to that
   // row's button, which is in the row directly before the detail row. With invalid input no row is drawn (and `open`
-  // may not be readable), so none is open; with no `detail` the button goes too, so focus is not moved
+  // may not be readable), so none is open, one set for every such flush; with no `detail` the button goes too, so focus
+  // is not moved
+  const noneOpen: ReadonlySet<string> = new Set();
   const shownOpen = handOver(
-    () => (fault === null ? open : new Set<string>()),
+    () => (fault === null ? open : noneOpen),
     (kept) => {
       if (!detail) return;
       const closing = drawnDetails.closing(kept);
