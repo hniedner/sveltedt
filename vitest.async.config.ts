@@ -29,6 +29,8 @@ export default defineConfig({
     environment: "jsdom",
     include: ["test/async/**/*.test.ts", ...BOTH],
     setupFiles: ["./test/vitest-setup.ts"],
+    // test/server-html.ts compiles its server build with the same option when this is set
+    env: { SVELTEDT_ASYNC: "1" },
     expect: { requireAssertions: true },
   },
 });

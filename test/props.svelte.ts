@@ -26,9 +26,10 @@ export function mountSync<Props extends Record<string, unknown>>(
       Reflect.getOwnPropertyDescriptor(current, key),
   });
   const app = mount(component, { target, props });
-  flushSync();
+  // Kept before the first flush, so a mount whose first flush throws is still unmounted after the test
   const entry = { app, target, gone: false };
   mounted.push(entry);
+  flushSync();
   return {
     container: target,
     rerender: (next: Partial<Props>): void => {
@@ -49,10 +50,18 @@ export function press(element: HTMLElement): void {
   flushSync(() => element.click());
 }
 
-// Unmounts what the test mounted and removes its target; for an `afterEach`
+// Unmounts what the test mounted and removes its target; for an `afterEach`. One unmount that throws stops none of the
+// others: their tables would keep frames and timers into the next test. The errors are thrown together at the end
 export async function unmountAll(): Promise<void> {
+  const errors: unknown[] = [];
   for (const { app, target, gone } of mounted.splice(0)) {
-    if (!gone) await unmount(app);
-    target.remove();
+    try {
+      if (!gone) await unmount(app);
+    } catch (error) {
+      errors.push(error);
+    } finally {
+      target.remove();
+    }
   }
+  if (errors.length > 0) throw new AggregateError(errors, "unmount failed");
 }
