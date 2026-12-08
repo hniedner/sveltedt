@@ -275,8 +275,8 @@ Everything in the request comes from the browser, and anyone can send it by hand
   it writes a direction as the fixed keyword `ASC` or `DESC`, and it looks each column id up in a map of the
   columns it holds (`Object.hasOwn` or a `Map`, so `"constructor"` is no column) and writes the map's column name,
   never the id.
-- Pass the texts and the selected values as bound parameters, never as part of the query's text; in a `LIKE`
-  pattern, escape `%`, `_` and the escape character first.
+- Pass the texts, the selected values, the offset and the limit as bound parameters, never as part of the query's
+  text, even where a type says they are numbers; in a `LIKE` pattern, escape `%`, `_` and the escape character first.
 - Answer only the rows the user may see, and only the fields the page shows: the query function returns the row
   objects it was given whole. Check access as on every other route of your app.
 
