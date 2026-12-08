@@ -38,11 +38,11 @@ Planned, in this order:
   gate.
 - **Recorded exchanges with four DataTables backends** (PRD-W11; [#248] to [#250], [#252]): the connection helper's
   tests use the answers of one backend, datatables-backend, not recordings of four.
-- **The migration guide's answers** (PRD-D8; [#647], [#653], [#654], [#664]): the
+- **The migration guide's answers** (PRD-D8; [#647], [#654], [#664]): the
   [migration guide](guides/migrate-from-datatables.md) lists every entry of DataTables' core reference index and of
-  the extensions Buttons, ColReorder, FixedColumns, FixedHeader, Responsive and Select, their API methods included,
-  and every departure, each sorted, but answers none yet ([#647]); the other extensions' entries ([#653], [#654]) and
-  their API methods ([#664]) are not in its snapshot yet.
+  the extensions Buttons, ColReorder, FixedColumns, FixedHeader, Responsive, SearchBuilder, SearchPanes and Select,
+  their API methods included, and every departure, each sorted, but answers none yet ([#647]); the other extensions'
+  entries ([#654]) and their API methods ([#664]) are not in its snapshot yet.
 - **The server guide's section for projects leaving DataTables** (PRD-D6, in part; [#645]): what each DataTables
   backend sends and expects through the connection helper. The [guide for your own server](guides/own-server.md) is
   written; until the section is, the [connection spec](../spec/connection.md) states the requests the helper sends
@@ -93,7 +93,6 @@ Not planned (owner's decisions; each may follow if adopters ask):
 [#638]: https://github.com/hniedner/sveltedt/issues/638
 [#645]: https://github.com/hniedner/sveltedt/issues/645
 [#647]: https://github.com/hniedner/sveltedt/issues/647
-[#653]: https://github.com/hniedner/sveltedt/issues/653
 [#654]: https://github.com/hniedner/sveltedt/issues/654
 [#656]: https://github.com/hniedner/sveltedt/issues/656
 [#664]: https://github.com/hniedner/sveltedt/issues/664

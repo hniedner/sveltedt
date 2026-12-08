@@ -1,11 +1,11 @@
 # Migrating from DataTables
 
 This guide maps DataTables to SvelteDT, entry by entry. For every option, feature, event, sent server-side parameter,
-returned data entry and API method of DataTables' core reference index, and every option, feature, event, button and
-API method of the extensions Buttons, ColReorder, FixedColumns, FixedHeader, Responsive and Select, as listed in the
-[snapshot of that index](../datatables-index.md) (DataTables 3.1.6), it gives the SvelteDT equivalent or the reason
-there is none, and it gives every entry of the [departures from DataTables](../departures.md) with its reason. An
-extension's entries are under its own headings, such as Select: options.
+returned data entry and API method of DataTables' core reference index, and every option, feature, event, button and API
+method of the extensions Buttons, ColReorder, FixedColumns, FixedHeader, Responsive, SearchBuilder, SearchPanes and
+Select, as listed in the [snapshot of that index](../datatables-index.md) (DataTables 3.1.6), it gives the SvelteDT
+equivalent or the reason there is none, and it gives every entry of the [departures from DataTables](../departures.md)
+with its reason. An extension's entries are under its own headings, such as Select: options.
 
 SvelteDT has no imperative API: there is no table object to call, and no events to listen to. What a DataTables call,
 option or event does is done by a prop, a callback or a snippet, or is a departure with its reason; nothing here is
@@ -16,7 +16,7 @@ The guide is written in parts. The tables below hold the entries answered so far
 `departure` (an entry of the departure list answers it) or `open` (its prop, callback, snippet or departure is still
 to decide or build; not the status "open" of the departure list). Those lists hold names only. A docs test fails when
 an entry of the snapshot or of the departure list is in neither place or in both, or when a name is no such entry.
-The other extensions' entries (SearchPanes, SearchBuilder and the rest), their API methods included, are not in the
+The other extensions' entries (AutoFill, KeyTable, Editor and the rest), their API methods included, are not in the
 snapshot yet; they follow in later parts. Four parameters that DataTables 3.1.6 sends without listing them in
 its manual (`search[fixed]`, `search[groups]`, `search[groupsFixed]`, `columns[i][search][fixed]`) are not covered.
 
@@ -131,6 +131,51 @@ its manual (`search[fixed]`, `search[groups]`, `search[groupsFixed]`, `columns[i
 | ---------- | -------- |
 
 ## Responsive: API
+
+| DataTables | SvelteDT |
+| ---------- | -------- |
+
+## SearchBuilder: options
+
+| DataTables | SvelteDT |
+| ---------- | -------- |
+
+## SearchBuilder: features
+
+| DataTables | SvelteDT |
+| ---------- | -------- |
+
+## SearchBuilder: events
+
+| DataTables | SvelteDT |
+| ---------- | -------- |
+
+## SearchBuilder: buttons
+
+| DataTables | SvelteDT |
+| ---------- | -------- |
+
+## SearchBuilder: API
+
+| DataTables | SvelteDT |
+| ---------- | -------- |
+
+## SearchPanes: options
+
+| DataTables | SvelteDT |
+| ---------- | -------- |
+
+## SearchPanes: features
+
+| DataTables | SvelteDT |
+| ---------- | -------- |
+
+## SearchPanes: buttons
+
+| DataTables | SvelteDT |
+| ---------- | -------- |
+
+## SearchPanes: API
 
 | DataTables | SvelteDT |
 | ---------- | -------- |
@@ -343,6 +388,88 @@ its manual (`search[fixed]`, `search[groups]`, `search[groupsFixed]`, `columns[i
 - departure: `responsive.index()`
 - open: `column().responsiveHidden()`, `columns().responsiveHidden()`, `responsive.hasHidden()`, `responsive.rebuild()`,
   `responsive.recalc()`
+
+### SearchBuilder: options
+
+- departure: `button.searchBuilder`, `columns.searchBuilder.defaultCondition`, `columns.searchBuilder.orthogonal`,
+  `columns.searchBuilderTitle`, `columns.searchBuilderType`, `language.searchBuilder.add`,
+  `language.searchBuilder.button`, `language.searchBuilder.clearAll`, `language.searchBuilder.condition`,
+  `language.searchBuilder.conditions`, `language.searchBuilder.conditions.array`,
+  `language.searchBuilder.conditions.date`, `language.searchBuilder.conditions.number`,
+  `language.searchBuilder.conditions.string`, `language.searchBuilder.conditions[type]`, `language.searchBuilder.data`,
+  `language.searchBuilder.delete`, `language.searchBuilder.deleteTitle`, `language.searchBuilder.left`,
+  `language.searchBuilder.leftTitle`, `language.searchBuilder.logicAnd`, `language.searchBuilder.logicOr`,
+  `language.searchBuilder.right`, `language.searchBuilder.rightTitle`, `language.searchBuilder.search`,
+  `language.searchBuilder.title`, `language.searchBuilder.value`, `language.searchBuilder.valueJoiner`, `searchBuilder`,
+  `searchBuilder.columns`, `searchBuilder.conditions`, `searchBuilder.depthLimit`, `searchBuilder.enterSearch`,
+  `searchBuilder.filterChanged`, `searchBuilder.greyscale`, `searchBuilder.liveSearch`, `searchBuilder.logic`,
+  `searchBuilder.preDefined`
+
+### SearchBuilder: features
+
+- departure: `searchBuilder`, `searchBuilder.columns`, `searchBuilder.conditions`, `searchBuilder.depthLimit`,
+  `searchBuilder.enterSearch`, `searchBuilder.filterChanged`, `searchBuilder.greyscale`, `searchBuilder.liveSearch`,
+  `searchBuilder.logic`, `searchBuilder.preDefined`
+
+### SearchBuilder: events
+
+- departure: `dtsb-inserted`
+
+### SearchBuilder: buttons
+
+- departure: `searchBuilder`
+
+### SearchBuilder: API
+
+- departure: `searchBuilder.container()`, `searchBuilder.getDetails()`, `searchBuilder.rebuild()`
+
+### SearchPanes: options
+
+- equivalent: `columns.searchPanes`, `columns.searchPanes.emptyMessage`, `columns.searchPanes.header`,
+  `columns.searchPanes.preSelect`, `columns.searchPanes.show`, `language.searchPanes`,
+  `language.searchPanes.clearMessage`, `language.searchPanes.emptyMessage`, `searchPanes`, `searchPanes.columns`,
+  `searchPanes.emptyMessage`, `searchPanes.i18n`, `searchPanes.i18n.clearMessage`, `searchPanes.i18n.emptyMessage`,
+  `searchPanes.preSelect`
+- departure: `button.searchPanes`, `columns.searchPanes.className`, `columns.searchPanes.collapse`,
+  `columns.searchPanes.combiner`, `columns.searchPanes.controls`, `columns.searchPanes.dtOpts`,
+  `columns.searchPanes.hideCount`, `columns.searchPanes.initCollapsed`, `columns.searchPanes.name`,
+  `columns.searchPanes.options`, `columns.searchPanes.orderable`, `columns.searchPanes.orthogonal`,
+  `columns.searchPanes.threshold`, `columns.searchPanes.viewCount`, `language.searchPanes.collapse`,
+  `language.searchPanes.collapseMessage`, `language.searchPanes.count`, `language.searchPanes.countFiltered`,
+  `language.searchPanes.emptyPanes`, `language.searchPanes.loadMessage`, `language.searchPanes.showMessage`,
+  `language.searchPanes.title`, `searchPanes.cascadePanes`, `searchPanes.clear`, `searchPanes.collapse`,
+  `searchPanes.controls`, `searchPanes.dtOpts`, `searchPanes.filterChanged`, `searchPanes.hideCount`,
+  `searchPanes.i18n.collapse`, `searchPanes.i18n.collapseMessage`, `searchPanes.i18n.count`,
+  `searchPanes.i18n.countFiltered`, `searchPanes.i18n.emptyPanes`, `searchPanes.i18n.loadMessage`,
+  `searchPanes.i18n.showMessage`, `searchPanes.i18n.title`, `searchPanes.initCollapsed`, `searchPanes.layout`,
+  `searchPanes.order`, `searchPanes.orderable`, `searchPanes.panes`, `searchPanes.panes.className`,
+  `searchPanes.panes.dtOpts`, `searchPanes.panes.header`, `searchPanes.panes.options`,
+  `searchPanes.panes.options.className`, `searchPanes.panes.options.label`, `searchPanes.panes.options.value`,
+  `searchPanes.panes.preSelect`, `searchPanes.threshold`, `searchPanes.viewCount`, `searchPanes.viewTotal`
+
+### SearchPanes: features
+
+- equivalent: `searchPanes`, `searchPanes.columns`, `searchPanes.emptyMessage`, `searchPanes.i18n`,
+  `searchPanes.i18n.clearMessage`, `searchPanes.i18n.emptyMessage`, `searchPanes.preSelect`
+- departure: `searchPanes.cascadePanes`, `searchPanes.clear`, `searchPanes.collapse`, `searchPanes.controls`,
+  `searchPanes.dtOpts`, `searchPanes.filterChanged`, `searchPanes.hideCount`, `searchPanes.i18n.collapse`,
+  `searchPanes.i18n.collapseMessage`, `searchPanes.i18n.count`, `searchPanes.i18n.countFiltered`,
+  `searchPanes.i18n.emptyPanes`, `searchPanes.i18n.loadMessage`, `searchPanes.i18n.showMessage`,
+  `searchPanes.i18n.title`, `searchPanes.initCollapsed`, `searchPanes.layout`, `searchPanes.order`,
+  `searchPanes.orderable`, `searchPanes.panes`, `searchPanes.panes.className`, `searchPanes.panes.dtOpts`,
+  `searchPanes.panes.header`, `searchPanes.panes.options`, `searchPanes.panes.options.className`,
+  `searchPanes.panes.options.label`, `searchPanes.panes.options.value`, `searchPanes.panes.preSelect`,
+  `searchPanes.threshold`, `searchPanes.viewCount`, `searchPanes.viewTotal`
+
+### SearchPanes: buttons
+
+- equivalent: `searchPanesClear`
+- departure: `searchPanes`
+
+### SearchPanes: API
+
+- equivalent: `searchPanes.clearSelections()`
+- departure: `searchPanes.container()`, `searchPanes.rebuildPane()`, `searchPanes.resizePanes()`
 
 ### Select: options
 
