@@ -37,6 +37,9 @@ Planned, in this order:
 - **Recorded exchanges with four DataTables backends, and the migration guide from DataTables** (PRD-W11, PRD-D8;
   [#248] to [#250], [#252]): the connection helper's tests use the answers of one backend, datatables-backend, not
   recordings of four.
+- **The server implementer guide** (PRD-D6; [#644], and its section on connecting a DataTables backend, [#645]):
+  until then the [connection spec](../spec/connection.md) states the requests the helper sends and the answers it
+  reads.
 
 Not yet scheduled:
 
@@ -46,9 +49,6 @@ Not yet scheduled:
 - **Column footers** (PRD-B28).
 - **The connection helper's writable query and a first page loaded on the server** (PRD-B20): the helper reads the
   query once, when it is created, and loads the first page in the browser.
-- **The server implementer guide** (PRD-D6; [#644], and its section on connecting a DataTables backend, [#645]):
-  until then the [connection spec](../spec/connection.md) states the requests the helper sends and the answers it
-  reads.
 - **The default words and the CSS names in the API report** (PRD-K1): the [API reference](api/README.md) is the
   report of the exported types and fails CI on an unreviewed change; the default-word map, the stylesheet's `--sdt-*`
   names and the public classes are not in it yet.
