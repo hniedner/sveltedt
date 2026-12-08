@@ -560,9 +560,9 @@ only when the build job's version holds no `-`). It MUST build the site (`pnpm s
 `continue-on-error` or `shell`) and upload only its gallery folder, `site/dist/gallery`, with
 `actions/upload-pages-artifact`, kept for 30 days; no other job of `release.yml` MUST build the site or upload a Pages
 artifact. The deploy job MUST need the site job and run in the `github-pages` environment on a GitHub-hosted runner,
-with no permission but `pages: write` and `id-token: write` and no key but its environment, needs, permissions,
-runner, steps and timeout. Its one step MUST be `actions/deploy-pages`, pinned by commit SHA, with no key but `id`,
-`name` and `uses`.
+with no permission but `pages` and `id-token` (`write`, which the deploy needs) and no key but its environment,
+needs, permissions, runner, steps and timeout. Its one step MUST be `actions/deploy-pages`, pinned by commit SHA,
+with no key but `id`, `name` and `uses`.
 - Held by review: what the gallery holds (`spec/site.md` section 14). The `github-pages` environment admits `main`
   and `v*` tags, and Pages builds from GitHub Actions (repository settings).
 - Examples: `v0.9.0` deploys the gallery once its release is published; `v0.9.0-rehearsal.0` deploys nothing; a
