@@ -1,4 +1,3 @@
-import { fireEvent, render } from "@testing-library/svelte";
 import { DEV } from "esm-env";
 import { flushSync, hydrate, unmount } from "svelte";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
@@ -6,6 +5,7 @@ import DetailTable from "../../test/DetailTable.svelte";
 import RowsPage from "../../test/RowsPage.svelte";
 import { fixture } from "../../test/rows-flag.svelte.ts";
 import { useConsoleErrors } from "../../test/console-spy.ts";
+import { mountSync, press, unmountAll } from "../../test/props.svelte.ts";
 import { plant, serverBody } from "../../test/server-html.ts";
 import DataTable from "./DataTable.svelte";
 import type { DataTableProps, DataTableStatus } from "./types.ts";
@@ -13,6 +13,9 @@ import type { DataTableProps, DataTableStatus } from "./types.ts";
 // The spec's frames and waits for them (section 19) are fake here: Vitest's fake timers also fake requestAnimationFrame
 beforeEach(() => vi.useFakeTimers());
 afterEach(() => vi.useRealTimers());
+// Props change and clicks go through flushSync, never Testing Library's `rerender` and `fireEvent`, which await Svelte's
+// tick(): under `experimental.async` it races frames and timers, hangs under fake timers and leaves callbacks of its own
+afterEach(unmountAll);
 
 interface Item {
   id: string;
@@ -55,14 +58,48 @@ function runs(list: string[]): string {
 // The text of the last cell of each body row drawn in the element, top to bottom: the row ids, as the id column follows
 // the control columns of selection and detail (a tag read, as the spec's Queries allow; a role query over 600 rows is
 // too slow in the simulated DOM)
-function drawn(root: ParentNode): string {
-  return runs(
+function drawnIds(root: ParentNode): string[] {
+  return (
     [...root.querySelectorAll("tbody tr")]
       .map((row) => cellText(row))
       // The one row of an empty table holds its message, which is no row of the given rows
-      .filter((text) => text !== "No data."),
+      .filter((text) => text !== "No data.")
   );
 }
+const drawn = (root: ParentNode): string => runs(drawnIds(root));
+
+// Records every body row added to the element from now on, also inside an added subtree (a mount adds the table whole),
+// as a browser does work for each: the rows drawn and then removed again in the same flush are seen here, and not in
+// the DOM read right after the change
+function watchAdded(root: Element) {
+  const added: string[] = [];
+  const collect = (records: MutationRecord[]): void => {
+    for (const record of records)
+      for (const node of record.addedNodes) {
+        if (!(node instanceof Element)) continue;
+        const rows = node.matches("tr") ? [node] : [];
+        for (const row of [...rows, ...node.querySelectorAll("tr")])
+          if (cellText(row) !== "No data.") added.push(cellText(row));
+      }
+  };
+  const observer = new MutationObserver(collect);
+  observer.observe(root, { childList: true, subtree: true });
+  return {
+    // The ids of the rows added since the watch began, sorted, as a run list; stops the watch
+    ids: (): string => {
+      collect(observer.takeRecords());
+      observer.disconnect();
+      return runs(added.sort(byNumber));
+    },
+  };
+}
+const byNumber = (a: string, b: string): number =>
+  a.localeCompare(b, "en", { numeric: true });
+// The rows drawn after a change that were not drawn before it: the only rows the change may add
+const newRows = (before: string[], after: string[]): string => {
+  const had = new Set(before);
+  return runs(after.filter((id) => !had.has(id)).sort(byNumber));
+};
 
 // Every frame and timer of the table has run
 const frames = () => vi.runAllTimersAsync();
@@ -121,19 +158,23 @@ describe("ROWS-03", () => {
       once: 600,
     },
   ])("draws $name", async ({ before, status, then, right, once }) => {
-    const { container, rerender } = render(DataTable<Item>, {
+    const { container, rerender } = mountSync(DataTable<Item>, {
       ...base,
       rows: before,
     });
     await frames();
     expect(drawn(container)).toBe(ids(before));
     if (status) {
-      await rerender({ status });
+      rerender({ status });
       expect(drawn(container)).toBe(ids([]));
     }
-    await rerender({ rows: then, status: "ready" });
+    const seen = drawnIds(container);
+    const added = watchAdded(container);
+    rerender({ rows: then, status: "ready" });
     // Right after the update, before any frame
     expect(drawn(container)).toBe(right);
+    // The change adds only the new rows among those drawn: not every new row, to remove all but the first part again
+    expect(added.ids()).toBe(newRows(seen, drawnIds(container)));
     await frames();
     expect(drawn(container)).toBe(ids(then));
     expect(then).toHaveLength(once);
@@ -142,7 +183,7 @@ describe("ROWS-03", () => {
   // Each part after a frame, well before the 100 ms of a page that gives none: Vitest's fake frames come every 16 ms,
   // and 17 ms runs a frame and the part it starts
   it("draws a mount of 600 rows 250 at first, 500 after one frame and 600 after the next", async () => {
-    const { container } = render(DataTable<Item>, {
+    const { container } = mountSync(DataTable<Item>, {
       ...base,
       rows: make("a", 600),
     });
@@ -159,7 +200,7 @@ describe("ROWS-03", () => {
       .spyOn(window, "requestAnimationFrame")
       .mockImplementation(() => 0);
     try {
-      const { container } = render(DataTable<Item>, {
+      const { container } = mountSync(DataTable<Item>, {
         ...base,
         rows: make("a", 251),
       });
@@ -183,7 +224,7 @@ describe("ROWS-03", () => {
     afterEach(() => late.restore());
 
     it("draws 1000 rows 250 at first, 500 after a frame at 10 ms, and 750 at 110 ms with no further frame, not before", async () => {
-      const { container } = render(DataTable<Item>, {
+      const { container } = mountSync(DataTable<Item>, {
         ...base,
         rows: make("a", 1000),
       });
@@ -201,7 +242,7 @@ describe("ROWS-03", () => {
     it("draws 1000 rows 250 at first, and 500 when a frame and the 100 ms timer come at the same moment, until the next frame", async () => {
       // Started before the mount, so at 100 ms the frame runs first and the part it starts waits behind the timer
       setTimeout(() => late.run(), 100);
-      const { container } = render(DataTable<Item>, {
+      const { container } = mountSync(DataTable<Item>, {
         ...base,
         rows: make("a", 1000),
       });
@@ -247,7 +288,7 @@ function handFrames() {
 
 // A mount of 600 rows, its first part drawn and no frame run yet
 function mountedInParts() {
-  const mounted = render(DataTable<Item>, { ...base, rows: make("a", 600) });
+  const mounted = mountSync(DataTable<Item>, { ...base, rows: make("a", 600) });
   // The precondition of ROWS-05 and ROWS-06: the rows are being added in parts
   expect(drawn(mounted.container)).toBe(ids(make("a", 250)));
   return mounted;
@@ -279,8 +320,11 @@ describe("ROWS-05", () => {
     "ends with exactly the newest rows drawn when rows becomes $name",
     async ({ then, right, frame }) => {
       const { container, rerender } = mountedInParts();
-      await rerender({ rows: then });
+      const seen = drawnIds(container);
+      const added = watchAdded(container);
+      rerender({ rows: then });
       expect(drawn(container)).toBe(ids(right));
+      expect(added.ids()).toBe(newRows(seen, drawnIds(container)));
       await vi.advanceTimersByTimeAsync(17);
       expect(drawn(container)).toBe(ids(frame));
       await frames();
@@ -366,7 +410,7 @@ const elementsOf = (root: ParentNode): Map<string, Element> =>
 // @spec("ROWS-07")
 describe("ROWS-07", () => {
   it("keeps each of 600 drawn rows as the same element, removes none and keeps the given order at each step while 400 new rows come in parts", async () => {
-    const { container, rerender } = render(DataTable<Item>, {
+    const { container, rerender } = mountSync(DataTable<Item>, {
       ...base,
       rows: make("a", 600),
     });
@@ -395,7 +439,7 @@ describe("ROWS-07", () => {
       expect(drawn(container)).toBe(ids(expected));
     };
     try {
-      await rerender({ rows: then });
+      rerender({ rows: then });
       // More than one part: 850 of the 1000 right after the change
       check(firstPart(then));
       for (
@@ -419,7 +463,7 @@ describe("ROWS-07", () => {
 // ROWS-08's selection: the table over 600 rows right after a mount, 250 drawn, where `selected` ids are selected
 function mountedSelecting(isSelected: (id: string) => boolean) {
   const onselectpage = vi.fn<(selected: boolean) => void>();
-  const view = render(DataTable<Item>, {
+  const view = mountSync(DataTable<Item>, {
     ...base,
     rows: make("a", 600),
     selection: {
@@ -447,7 +491,7 @@ const detailRows = (root: ParentNode): Element[] => [
 // @spec("ROWS-08")
 describe("ROWS-08", () => {
   it("states 600 rows displayed while 250 are drawn", () => {
-    const { container } = render(DataTable<Item>, {
+    const { container } = mountSync(DataTable<Item>, {
       ...base,
       rows: make("a", 600),
     });
@@ -459,29 +503,29 @@ describe("ROWS-08", () => {
     ).toBe("600 rows displayed");
   });
 
-  it("checks the header box when all 600 rows are selected, and a press asks to clear them", async () => {
+  it("checks the header box when all 600 rows are selected, and a press asks to clear them", () => {
     const { box, onselectpage } = mountedSelecting(() => true);
     expect(box.checked).toBe(true);
     expect(box.indeterminate).toBe(false);
-    await fireEvent.click(box);
+    press(box);
     expect(onselectpage.mock.calls).toEqual([[false]]);
   });
 
-  it("shows the header box mixed when the 600th row, not drawn yet, is the one not selected, and a press asks to select all", async () => {
+  it("shows the header box mixed when the 600th row, not drawn yet, is the one not selected, and a press asks to select all", () => {
     const { box, onselectpage } = mountedSelecting((id) => id !== "a600");
     expect(box.checked).toBe(false);
     expect(box.indeterminate).toBe(true);
-    await fireEvent.click(box);
+    press(box);
     expect(onselectpage.mock.calls).toEqual([[true]]);
   });
 
-  it("shows the header box mixed when only the 350 rows not drawn yet are selected, and a press asks to select all", async () => {
+  it("shows the header box mixed when only the 350 rows not drawn yet are selected, and a press asks to select all", () => {
     const { box, onselectpage } = mountedSelecting(
       (id) => Number(id.slice(1)) > 250,
     );
     expect(box.checked).toBe(false);
     expect(box.indeterminate).toBe(true);
-    await fireEvent.click(box);
+    press(box);
     expect(onselectpage.mock.calls).toEqual([[true]]);
   });
 
@@ -491,7 +535,7 @@ describe("ROWS-08", () => {
     }
     const named = (list: Item[]): Named[] =>
       list.map((row) => ({ ...row, name: row.id }));
-    const { container, rerender } = render(DetailTable<Named>, {
+    const { container, rerender } = mountSync(DetailTable<Named>, {
       caption: base.caption,
       regionLabel: base.regionLabel,
       columns: [
@@ -529,7 +573,7 @@ describe("ROWS-08", () => {
           .length,
       );
     };
-    await rerender({ rows: named(interleaved()) });
+    rerender({ rows: named(interleaved()) });
     check();
     expect(dataRows(container)).not.toContain("b300");
     for (
@@ -570,13 +614,13 @@ describe("ROWS-09", () => {
   ])(
     "leaves no timer or animation frame callback pending once all rows are drawn: $name",
     async ({ before, then, wait }) => {
-      const { container, rerender } = render(DataTable<Item>, {
+      const { container, rerender } = mountSync(DataTable<Item>, {
         ...base,
         rows: before ?? then,
       });
       if (before) {
         await frames();
-        await rerender({ rows: then });
+        rerender({ rows: then });
       }
       await vi.advanceTimersByTimeAsync(wait);
       expect(drawn(container)).toBe(ids(then));
@@ -658,9 +702,14 @@ describe("ROWS-04", () => {
 
   it("adds a hydrated table's next 600 rows with new ids in parts: 250 right after the change, 600 once the frames have run", async () => {
     const { element } = await hydrated();
+    const seen = drawnIds(table(element, "table-1"));
+    const added = watchAdded(table(element, "table-1"));
     fixture.fresh = true;
     flushSync();
     expect(drawn(table(element, "table-1"))).toBe(ids(make("n", 250)));
+    expect(added.ids()).toBe(
+      newRows(seen, drawnIds(table(element, "table-1"))),
+    );
     await frames();
     expect(drawn(table(element, "table-1"))).toBe(ids(make("n", 600)));
   });
