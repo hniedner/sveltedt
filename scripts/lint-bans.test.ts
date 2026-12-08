@@ -544,14 +544,14 @@ test("GATE-03: no site component carries the spread ban, and each keeps every ot
 });
 
 // EXP-07 (spec/table.md, PRD-S3): the library's source starts no request, sets no cookie, uses no web storage and
-// starts no download. Each row is a finding of the ban in the file kind it is written for; the global `open` is
-// no-restricted-globals', the rest no-restricted-syntax's. Its own lists, as BANNED's rows are bans every component
-// keeps, and the site fetches.
+// starts no download. Each row is a finding of the ban in the file kind it is written for; the globals `open` and
+// `history` are no-restricted-globals', the rest no-restricted-syntax's. Its own lists, as BANNED's rows are bans
+// every component keeps, and the site fetches.
 const S3 = "a request, a cookie, web storage or a download (PRD-S3, EXP-07)";
 // EXP-07's lists as its statement gives them, written out here and not read from the config, so a name the config
 // drops goes red: each name alone, as a reference and in brackets; each URL property assigned, as an object key and
 // through setAttribute; each URL attribute in markup and through setAttribute; each loading element written out and as
-// svelte:element; `open` on each window and the document
+// svelte:element; `open` and `history` on each window and document, also as a member and behind stacked casts
 const S3_NAMES = [
   "fetch",
   "XMLHttpRequest",
@@ -655,14 +655,31 @@ const EXP07_FORMS: [string, string][] = [
     "parent",
     "opener",
     "document",
+    "frames",
   ].flatMap((o): [string, string][] => [
     [`const { open: o } = ${o};`, TS],
     [`const { history: h } = ${o};`, TS],
+    [`${o}.history.back();`, TS],
   ]),
   ["const { open } = el.ownerDocument;", TS],
-  ...["window", "globalThis", "self", "top", "parent"].map(
-    (o): [string, string] => [`${o}.history.back();`, TS],
-  ),
+  ["ctx.window.open(x);", TS],
+  // a window of a window: an iframe's top, parent or opener
+  ["window.top.open(x);", TS],
+  ["window.top!.open(x);", TS],
+  ["globalThis.parent.history.back();", TS],
+  ["const { history: h } = window.opener;", TS],
+  ["el.ownerDocument.defaultView.parent.open(x);", TS],
+  ["x.document.history.back();", TS],
+  // stacked casts and `!`, on a name and on a member
+  ["(window as unknown as Window).open(x);", TS],
+  ["(window as unknown as Window)!.history.back();", TS],
+  ["const { open: o } = window as unknown as Window;", TS],
+  ["const { history: h } = window!;", TS],
+  ["(el.ownerDocument as Document).open();", TS],
+  ["el.defaultView!.history.back();", TS],
+  ["(navigator as unknown as Navigator).storage.persist();", TS],
+  ["navigator!.storage.persist();", TS],
+  ["(ctx.audioWorklet as unknown as AudioWorklet).addModule(u);", TS],
   ["(window as Window).history.back();", TS],
   ["el.ownerDocument.defaultView?.history.back();", TS],
   ["window.navigator.storage.getDirectory();", TS],
@@ -689,6 +706,7 @@ const EXP07_FORMS: [string, string][] = [
   ['el.style.setProperty("background-image", `url(${u})`);', TS],
   ["el.style.backgroundImage = `url(${u})`;", TS],
   ['el.style.cssText = "background: url(x.png)";', TS],
+  ["el.style.cssText = \"background: url('x.png')\";", TS],
   ['new FontFace("x", "url(x.woff2)");', TS],
   ['el.style.maskImage = "image-set(\\"x.png\\" 1x)";', TS],
   ['<svg><rect fill="url(https://cdn.example/y.svg#g)" /></svg>', SVELTE],
@@ -701,6 +719,8 @@ const REQUESTS: [string, string][] = [
   ['window.fetch("/rows");', TS],
   ['globalThis.fetch("/rows");', TS],
   ['self.fetch("/rows");', TS],
+  ['navigator.fetch("/rows");', TS],
+  ['document.fetch("/rows");', TS],
   ['window["fetch"]("/rows");', TS],
   ["globalThis[`fetch`](x);", TS],
   ["const { fetch: get } = globalThis;", TS],
@@ -800,7 +820,7 @@ const NEAR: [string, string][] = [
   ],
   ["<Form /><Meta /><Base />", SVELTE],
   [
-    '<a href="#end">x</a><a href="#{id}-end">x</a><svg><use href="#icon" /><rect fill="url(#g)" /></svg>',
+    '<a href="#end">x</a><a HREF="#top">x</a><a href="#{id}-end">x</a><svg><use href="#icon" /><use xlink:href="#icon" /><rect fill="url(#g)" /></svg>',
     SVELTE,
   ],
   ['<button type="button">x</button><input type="search" />', SVELTE],
@@ -816,11 +836,16 @@ const NEAR: [string, string][] = [
   ["interface T { navigation: string; caches: number; fetch(): void }", TS],
   ["class C { location() { return 1; } }", TS],
   ["class P { open() {} m() { this.open(); new P().open(); } }", TS],
+  [
+    "abstract class A { abstract location: string; abstract fetch(): void }",
+    TS,
+  ],
+  ["row.parent.open(); node.top.history;", TS],
   ["props.storage.get(); const s = x.storage; registry.addModule(x);", TS],
   [`const a = "sdturl(1)"; const b = "url('#g')"; const c = 'url("#g")';`, TS],
 
   [
-    "const { open } = props; el.document2.opened; x.submit; props.onsubmit();",
+    "const { open } = props; const { history } = props; el.document2.opened; x.submit; props.onsubmit();",
     TS,
   ],
   [
@@ -837,7 +862,7 @@ for (const [text, path] of NEAR)
   });
 
 // @spec("EXP-07")
-test("EXP-07: every tracked component source file is linted with the request bans, the global open included", async () => {
+test("EXP-07: every tracked component source file is linted with the request bans, the globals open and history included", async () => {
   await everySourceHas(() => [S3]);
   for (const file of sources) {
     const entry = (await configOf(file)).rules[GLOBALS] as
@@ -852,7 +877,7 @@ test("EXP-07: every tracked component source file is linted with the request ban
         entry
           .slice(1)
           .some((g) => typeof g === "object" && g.name === "history"),
-      `${file} lacks the ban of the global open`,
+      `${file} lacks the ban of the globals open and history`,
     );
     if (!file.endsWith(".svelte")) continue;
     const type = (await configOf(file)).rules[BUTTON_TYPE];

@@ -203,10 +203,10 @@ const classBans = [
 // EXP-07 (PRD-S3): the library's source (its tests aside) starts no request, sets no cookie, uses no web storage and
 // starts no download; data comes in through the props and goes out through the application's `send`. A name below is
 // banned as any identifier, so a global call, a member of window, globalThis, self, navigator or document and a
-// destructured name are all caught; the bracket form is the second ban, the globals `open` and `history` the
-// no-restricted-globals block below. A name reached through a variable or built from strings is left to review. The
-// stylesheet's url(), src() and image-set() are EXP-07's finding in scripts/check-stylesheet.ts, its @import
-// THEME-04's.
+// destructured name are all caught; the bracket form is the MemberExpression[computed=true] ban, the globals `open`
+// and `history` the no-restricted-globals block below. A name reached through a variable or built from strings is
+// left to review. The stylesheet's url(), src() and image-set() are EXP-07's finding in scripts/check-stylesheet.ts,
+// its @import THEME-04's.
 const S3 =
   "a request, a cookie, web storage or a download (PRD-S3, EXP-07): the table, the local data source and the connection helper start none; data comes in through the props and goes out through the application's send";
 const S3_NAMES =
@@ -219,17 +219,37 @@ const LOADERS = "form|iframe|frame|object|embed|portal|base|meta";
 // A CSS function that loads a resource, in a string of a script or of markup (an inline style set from a script, an
 // SVG paint); url(#id), a reference inside the document, loads nothing
 const LOADS = "/\\b(url|src|image-set)\\((?!['\"]?#)/i";
-// A window or a document as an object, written as a name (window), behind a cast or `!` ((window as Window)) or as a
-// member (el.ownerDocument.defaultView)
+// The object at path passes one of the tests, either behind up to three casts or `!` ((window as unknown as Window)!)
+const on = (path, ...tests) =>
+  `:matches(${[
+    "",
+    ".expression",
+    ".expression.expression",
+    ".expression.expression.expression",
+  ]
+    .flatMap((cast) => tests.map((test) => test(`${path}${cast}`)))
+    .join(", ")})`;
+const isName = (name) => (p) => `[${p}.name=${name}]`;
+const isMember = (name) => (p) => `[${p}.property.name=${name}]`;
+// A window or a document: one of the names below, a member named window, defaultView, document or ownerDocument
+// (el.ownerDocument.defaultView), or one of the names below as a member of either (window.top,
+// el.ownerDocument.defaultView.parent); not a member named top or parent of anything else, which is a tree's own
 const WINDOW = "/^(window|globalThis|self|top|parent|opener|frames|document)$/";
 const WINDOW_MEMBER = "/^(window|defaultView|document|ownerDocument)$/";
 const onWindow = (path) =>
-  `:matches([${path}.name=${WINDOW}], [${path}.expression.name=${WINDOW}], [${path}.property.name=${WINDOW_MEMBER}], [${path}.expression.property.name=${WINDOW_MEMBER}])`;
+  on(
+    path,
+    isName(WINDOW),
+    isMember(WINDOW_MEMBER),
+    (p) => `[${p}.object.name=${WINDOW}][${p}.property.name=${WINDOW}]`,
+    (p) =>
+      `[${p}.object.property.name=${WINDOW_MEMBER}][${p}.property.name=${WINDOW}]`,
+  );
 const requestBans = [
   // not as a key of an object literal, a class or an interface: such a name is the application's own (a drop's
   // `location`), not the browser's API
   [
-    `Identifier[name=/^(${S3_NAMES})$/]:not(ObjectExpression > Property[computed=false] > Identifier.key, PropertyDefinition[computed=false] > Identifier.key, MethodDefinition[computed=false] > Identifier.key, TSPropertySignature[computed=false] > Identifier.key, TSMethodSignature[computed=false] > Identifier.key)`,
+    `Identifier[name=/^(${S3_NAMES})$/]:not(ObjectExpression > Property[computed=false] > Identifier.key, PropertyDefinition[computed=false] > Identifier.key, MethodDefinition[computed=false] > Identifier.key, TSAbstractPropertyDefinition[computed=false] > Identifier.key, TSAbstractMethodDefinition[computed=false] > Identifier.key, TSPropertySignature[computed=false] > Identifier.key, TSMethodSignature[computed=false] > Identifier.key)`,
   ],
   ["ImportExpression"],
   [
@@ -243,11 +263,11 @@ const requestBans = [
   ["CallExpression[callee.property.name=/^(submit|requestSubmit)$/]"],
   [`MemberExpression[property.name='history']${onWindow("object")}`],
   [
-    "MemberExpression[property.name='storage']:matches([object.name='navigator'], [object.expression.name='navigator'], [object.property.name='navigator'])",
+    `MemberExpression[property.name='storage']${on("object", isName("'navigator'"), isMember("'navigator'"))}`,
   ],
   // a worklet's module (CSS.paintWorklet, an audio context's audioWorklet)
   [
-    "MemberExpression[property.name='addModule']:matches([object.name=/Worklet$/], [object.property.name=/Worklet$/])",
+    `MemberExpression[property.name='addModule']${on("object", isName("/Worklet$/"), isMember("/Worklet$/"))}`,
   ],
   [`Literal[value=${LOADS}]`],
   [`TemplateElement[value.cooked=${LOADS}]`],

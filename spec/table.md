@@ -1232,16 +1232,21 @@ that does not focus a button on a click.
 **EXP-07** The library's source (`src/lib` outside its test files: the table, the local data source and the
 connection helper) MUST start no request, set no cookie, use no web storage and start no download; data comes in
 through the props and goes out only through the application's `send`.
-- Examples (the lint plants each name of each row in each form the row names, in a `.ts` file or a component of
-  `src/lib`, and each must be found. Each name of the first three rows but `addModule`, `import()`, `navigator.storage`,
-  `history`, `open`, `submit()` and `requestSubmit()` is caught as a global, as a member of `window`, `globalThis`,
-  `self`, `navigator` or `document`, destructured, and in brackets as a string or a template without substitutions, but
-  not as a key of an object literal, a class or an interface, which is the library's own name. A window or a document is
-  `window`, `globalThis`, `self`, `top`, `parent`, `opener`, `frames` or `document`, as a name, behind a cast or `!`, or
-  as a member (`el.ownerDocument.defaultView`). `open` is caught as the global, called on a window or a document,
-  destructured from one and in brackets; `history` as the global, as a member of a window and destructured from one;
-  `navigator.storage` on `navigator` or a member named so; `addModule` on a worklet; `submit()`, `requestSubmit()` and
-  `import()` in the one form each names):
+- Examples (the lint finds each name of each row in each form below, in a `.ts` file or a component of `src/lib`. Its
+  test plants each name of the first three rows as a global and in brackets, `fetch` in each other form, the names
+  excepted next in the forms given for them, each name of the URL and element rows in each form its row names, and each
+  form of the CSS row with at least one of its names. Each name of the first three rows but `addModule`, `import()`,
+  `navigator.storage`, `history`, `open`, `submit()` and `requestSubmit()` is caught as a global, as a member of
+  `window`, `globalThis`, `self`, `navigator` or `document`, destructured, and in brackets as a string or a template
+  without substitutions, but not as a key of an object literal, a class or an interface, which is the library's own
+  name. A window or a document is the name `window`, `globalThis`, `self`, `top`, `parent`, `opener`, `frames` or
+  `document`, a member named `window`, `defaultView`, `document` or `ownerDocument` (`el.ownerDocument.defaultView`), or
+  one of those eight names as a member of either (`window.top`, `el.ownerDocument.defaultView.parent`, not a tree's own
+  `row.parent`), each behind up to three casts or `!`. `open` is caught as the global, called on a window or a document,
+  destructured from one in a declaration and in brackets; `history` as the global, as a member of a window and
+  destructured from one in a declaration; `navigator.storage` on `navigator` or a member named so, each behind up to
+  three casts or `!`; `addModule` on a name or a member that ends in `Worklet`, likewise; `submit()` and
+  `requestSubmit()` called and in brackets; `import()` in its one form):
 
   | Kind | Banned |
   |---|---|
@@ -1255,10 +1260,10 @@ through the props and goes out only through the application's `send`.
   A near miss of each stays clean: a local `open`, a dialog's `open` read, the library's own `open()` method, `open`
   destructured from the props, `send`, `title`, `data-*` and `datatype` attributes, reading `src`, components named
   `Form`, `Meta` and `Base`, a component's `data`, `href` and `src` props, `location`, `action`, `src` and `fetch` as
-  object, class and interface keys and methods, `this.action` assigned, `storage` and `addModule` on other objects, an
-  `href` or `url()` to `#` a place in the page, `sdturl(1)`, a `button` of type `button`, a local `history`,
-  `svelte:element` with another or a variable name, a CSS name that only ends in `url`, a `local()` font, and an
-  `@import url()`, which is THEME-04's alone. Every tracked source file of `src/lib` is linted with these bans; the
+  object, class (abstract too) and interface keys and methods, `this.action` assigned, `storage` and `addModule` on
+  other objects, an `href` or `url()` to `#` a place in the page, `sdturl(1)`, a `button` of type `button`, a local
+  `history`, `svelte:element` with another or a variable name, a CSS name that only ends in `url`, a `local()` font, and
+  an `@import url()`, which is THEME-04's alone. Every tracked source file of `src/lib` is linted with these bans; the
   library's tests, the site and the scripts are not. A name reached through a variable, built from strings or reached
   indirectly, and an API the list does not name, are left to review, and the lint reads the library's own source, not
   Svelte's runtime or the code of a dependency.
