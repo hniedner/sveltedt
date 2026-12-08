@@ -27,6 +27,11 @@ export type DataTableColumn<Row> = {
   /** The inline alignment of the column's header, body and footer cells; absent or null: `"start"`. */
   readonly align?: "start" | "center" | "end" | null;
   /**
+   * `true`: each body cell of the column is a row header, `th scope="row"`, with a body cell's classes and look; any
+   * other value: `td`. More than one column may be one.
+   */
+  readonly rowHeader?: boolean | null;
+  /**
    * The column's footer: plain text, shown as text, or a snippet given this column (a snippet, not a function that
    * returns text). While a shown column has one, the table ends with one footer row, each footer under its column.
    * Absent, null, or text that is empty or only white space: none. A snippet always counts, also one that renders
@@ -147,8 +152,10 @@ export interface DataTableMessages {
   readonly loading: string;
   /** The alert when the rows could not be loaded (status `'failed'`). */
   readonly failed: string;
-  /** The body's message when the table is ready with no rows. */
+  /** The body's message when the table is ready with no rows and neither its search nor a column filter applies. */
   readonly empty: string;
+  /** The body's message when the table is ready with no rows while its search or a column filter applies. */
+  readonly noMatch: string;
   /** The message when the user stopped the load (status `'stopped'`). */
   readonly stopped: string;
   /**
@@ -225,6 +232,11 @@ export interface DataTableMessages {
   readonly wider: string;
   /** The visible label and the name of the global search field. */
   readonly searchLabel: string;
+  /**
+   * The global search field's placeholder text; default `""`, no placeholder. The label stays the field's name, and a
+   * text filter's field never shows it.
+   */
+  readonly searchPlaceholder: string;
   /** The hint under the search field and a text filter's field while `searchOnEnter` is set. */
   readonly pressEnter: string;
   /** The refusal of a search or filter text that holds a control character. */
@@ -399,8 +411,8 @@ export interface DataTableProps<Row> {
   rowClass?:
     ((context: { readonly row: Row }) => string | null | undefined) | null;
   /**
-   * Classes for a body cell's `td`, after the column's `class`: a string, or undefined or null for none. `column` is
-   * the column definition given. Called, and held to the same rules, as `rowClass`.
+   * Classes for a body cell (`td`, or `th` for a row header), after the column's `class`: a string, or undefined or
+   * null for none. `column` is the column definition given. Called, and held to the same rules, as `rowClass`.
    */
   cellClass?:
     | ((context: {

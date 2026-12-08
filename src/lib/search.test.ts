@@ -1,4 +1,5 @@
 import { fireEvent, render, screen } from "@testing-library/svelte";
+import { tick } from "svelte";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import CriteriaTable from "../../test/CriteriaTable.svelte";
 import DataTable from "./DataTable.svelte";
@@ -460,6 +461,69 @@ describe("FILT-55", () => {
     // Checks the visible text only (textContent); attribute values are covered by the label and describedby assertions
     for (const word of english)
       expect(document.body.textContent).not.toContain(word);
+  });
+
+  it("shows no placeholder in the search field by default (searchPlaceholder)", () => {
+    const table = mount();
+    expect(table.field.hasAttribute("placeholder")).toBe(false);
+  });
+});
+
+// @spec("FILT-71")
+describe("FILT-71", () => {
+  // The simulated DOM hides a filter dialog and never opens one, so the test sends the dialog's beforetoggle and
+  // finds its field by attribute (see filter-dialog.test.ts). The field exists only while the dialog is open (FILT-01)
+  const open = async (container: HTMLElement) => {
+    const dialog = container.querySelector("[popover]");
+    if (!dialog) throw new Error("could not check: no dialog");
+    dialog.dispatchEvent(
+      Object.assign(new Event("beforetoggle"), { newState: "open" }),
+    );
+    await tick();
+  };
+  const filterField = (container: HTMLElement) =>
+    container.querySelector<HTMLInputElement>('[popover] input[type="search"]');
+  // A table with a text filter on Name; `text` is the message, left out when undefined
+  const table = (text?: string) => ({
+    columns: [
+      {
+        id: "name",
+        label: "Name",
+        value: ({ row }: { row: Item }) => row.name,
+        filter: { kind: "text" as const },
+      },
+    ],
+    onfilters: vi.fn(),
+    ...(text === undefined
+      ? {}
+      : {
+          messages: { searchPlaceholder: text } as Partial<DataTableMessages>,
+        }),
+  });
+
+  it.each([
+    ["not given", undefined, null],
+    ["given", "Name, code or note", "Name, code or note"],
+    ["blank", "  ", null],
+  ] as const)(
+    "%s: the search field's placeholder, none on the text filter's field",
+    async (_case, text, expected) => {
+      const { container } = render(DataTable<Item>, props(table(text)));
+      const search = screen.getByRole<HTMLInputElement>("searchbox");
+      expect(search.getAttribute("placeholder")).toBe(expected);
+      await open(container);
+      const filter = filterField(container);
+      expect(filter, "could not check: no filter field").not.toBeNull();
+      expect(filter?.hasAttribute("placeholder")).toBe(false);
+    },
+  );
+
+  it('keeps the search field\'s accessible name "Search" beside the placeholder', () => {
+    render(DataTable<Item>, props(table("Name, code or note")));
+    const search = screen.getByRole<HTMLInputElement>("searchbox", {
+      name: "Search",
+    });
+    expect(search.labels?.[0]?.textContent).toBe("Search");
   });
 });
 

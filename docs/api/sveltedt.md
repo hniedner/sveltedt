@@ -185,7 +185,7 @@ The header of the details column (`detail`), hidden visually: the column holds e
 
 > `readonly` **empty**: `string`
 
-The body's message when the table is ready with no rows.
+The body's message when the table is ready with no rows and neither its search nor a column filter applies.
 
 ##### emptyOption
 
@@ -310,6 +310,12 @@ The visible words of a chooser entry's button that moves its column one place la
 
 The visible words of a chooser entry's button that makes its column one step narrower; its name adds the label.
 
+##### noMatch
+
+> `readonly` **noMatch**: `string`
+
+The body's message when the table is ready with no rows while its search or a column filter applies.
+
 ##### noOptions
 
 > `readonly` **noOptions**: `string`
@@ -355,6 +361,13 @@ The live count that announces the rows shown, called with their number.
 > `readonly` **searchLabel**: `string`
 
 The visible label and the name of the global search field.
+
+##### searchPlaceholder
+
+> `readonly` **searchPlaceholder**: `string`
+
+The global search field's placeholder text; default `""`, no placeholder. The label stays the field's name, and a
+text filter's field never shows it.
 
 ##### selectPage
 
@@ -507,8 +520,8 @@ but a boolean shows the invalid-input alert.
 
 > `optional` **cellClass?**: ((`context`) => `string` \| `null` \| `undefined`) \| `null`
 
-Classes for a body cell's `td`, after the column's `class`: a string, or undefined or null for none. `column` is
-the column definition given. Called, and held to the same rules, as `rowClass`.
+Classes for a body cell (`td`, or `th` for a row header), after the column's `class`: a string, or undefined or
+null for none. `column` is the column definition given. Called, and held to the same rules, as `rowClass`.
 
 ##### columns
 
@@ -1600,6 +1613,13 @@ The column's id, unique among the columns; sort entries and filters name the col
 > `readonly` **label**: `string`
 
 The column's name, shown in its header cell.
+
+##### rowHeader?
+
+> `readonly` `optional` **rowHeader?**: `boolean` \| `null`
+
+`true`: each body cell of the column is a row header, `th scope="row"`, with a body cell's classes and look; any
+other value: `td`. More than one column may be one.
 
 ##### sortable?
 

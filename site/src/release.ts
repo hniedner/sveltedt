@@ -20,17 +20,41 @@ export interface Release {
 
 // Each sentence is true of the views it links: where a test page only records a press, the sentence says so.
 export const release: Release = {
-  version: "0.7.0",
+  version: "0.8.0",
   features: [
     {
-      name: "Column footers",
+      name: "No-match message",
       sentence:
-        "A column may give a footer, text or a snippet; while a shown column has one, the table ends with one footer row, each footer under its column, hidden, moved and resized with it, and the table computes nothing for it: the columns page shows Name's text footer, Code's end-aligned footer and Date's snippet footer.",
+        'While the table is ready with no rows and its search or a column filter applies, its one body cell says "No matching rows." (messages.noMatch) in place of "No data.": on the local page, type a word no row holds into Search.',
       views: [
         {
-          label: "Footers on the columns page",
-          href: "/columns.html?footer",
-          shows: "2 items",
+          label: "Search on the local page",
+          href: "/local.html",
+          shows: "Item 22",
+        },
+      ],
+    },
+    {
+      name: "Search placeholder",
+      sentence:
+        "The search box may show a placeholder text (messages.searchPlaceholder), none by default, in the control border's colour at full opacity, while its label stays its name: the host page's Search box shows \"Name or id\".",
+      views: [
+        {
+          label: "The search placeholder on the host page",
+          href: "/host-none.html?controls&placeholder",
+          shows: "Search",
+        },
+      ],
+    },
+    {
+      name: "Row header cells",
+      sentence:
+        "A column's rowHeader makes its body cells row headers (th scope=\"row\"), which a screen reader reads as the row's name, with the look of the other cells: on the host page, Name's cells Beta and alpha are row headers.",
+      views: [
+        {
+          label: "Row headers on the host page",
+          href: "/host-none.html?rowheader",
+          shows: "Beta",
         },
       ],
     },
