@@ -428,6 +428,7 @@ cells MUST be rendered by the same element as before.
   | `loading` | "Loading data…" | STATE-01 |
   | `failed` | "The data could not be loaded." | STATE-02 |
   | `empty` | "No data." | STATE-03 |
+  | `noMatch` | "No matching rows." | STATE-30 |
   | `rowCount` (a function of the count) | "2 rows displayed" for 2 rows; "1 row displayed" for 1 row | A11Y-05 |
   | `invalidInput` | "This table cannot be shown." | RND-05 |
   | any entry given as `undefined` (a translation lookup that misses) or `null`, or not of its type (the number 5 for a word; a text for `rowCount`), or an empty or blank text | that entry's English default | the statement that shows the entry |
@@ -482,6 +483,29 @@ shown column.
 - Reason: a message squeezed into one column reads as a value in that column.
 - Layer: component.
 - Traces: PRD-B15.
+
+**STATE-30** With `status 'ready'` and no rows, while `search` is not blank or an entry of `filters` applies (a text
+that is not blank, a selection that is not empty, FILT-08), the body MUST show the no-match message in place of the
+empty message, in the same one spanning cell.
+- Examples (the test runs every row; three columns, Name with a text filter and Note with a categorical filter of the
+  options a and b, `rows []`, `status 'ready'`):
+
+  | Applied | The body's one cell, with `colspan="3"` |
+  |---|---|
+  | `search 'zz'` | "No matching rows." |
+  | `filters` with Name's text "zz" | "No matching rows." |
+  | `filters` with Note's selection ["a"] | "No matching rows." |
+  | `search '  '` and `filters` with Name's text "  " (both blank) | "No data." |
+  | `filters` with Note's selection [] | "No data." |
+  | neither: the application's own criteria emptied the rows | "No data." |
+
+  With `search 'zz'` and `status 'failed'`: "The data could not be loaded." is shown, and neither "No matching
+  rows." nor "No data." is; the same with `status 'loading'` and "Loading data…".
+- Reason: a user whose search or filter matches nothing learns that, not that the table holds no data (DataTables'
+  `language.zeroRecords`). The table knows only its own search and filters: rows that the application's own criteria
+  emptied keep the empty message, and the application words that case through `messages.empty`.
+- Layer: component.
+- Traces: PRD-B15, PRD-I1.
 
 **STATE-04** The table's `aria-busy` MUST be "true" exactly while `busy` is true or `status` is `loading`, and "false"
 otherwise.
