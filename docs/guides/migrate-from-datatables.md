@@ -230,78 +230,117 @@ without listing them in its manual (`search[fixed]`, `search[groups]`, `search[g
 
 ## AutoFill: options
 
-| DataTables | SvelteDT |
-| ---------- | -------- |
+| DataTables                                                                                                                                                                                                                                                                                                                                                                                                        | SvelteDT                                                                                                                                         |
+| ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `autoFill`, `autoFill.alwaysAsk`, `autoFill.columns`, `autoFill.editor`, `autoFill.enable`, `autoFill.focus`, `autoFill.horizontal`, `autoFill.update`, `autoFill.vertical`, `language.autoFill`, `language.autoFill.button`, `language.autoFill.cancel`, `language.autoFill.fill`, `language.autoFill.fillHorizontal`, `language.autoFill.fillVertical`, `language.autoFill.increment`, `language.autoFill.info` | DEP-01: no cell editing, cell cursor or grid keyboard, so no cell is filled by a drag; your rows change in your own code, as for `row().data()`. |
 
 ## AutoFill: events
 
-| DataTables | SvelteDT |
-| ---------- | -------- |
+| DataTables                | SvelteDT                                                          |
+| ------------------------- | ----------------------------------------------------------------- |
+| `autoFill`, `preAutoFill` | DEP-01: no cell editing, so there is no fill to report or cancel. |
 
 ## AutoFill: API
 
-| DataTables | SvelteDT |
-| ---------- | -------- |
+| DataTables                                                            | SvelteDT                                                          |
+| --------------------------------------------------------------------- | ----------------------------------------------------------------- |
+| `autoFill().disable()`, `autoFill().enable()`, `autoFill().enabled()` | DEP-01: no cell editing, so there is no fill to switch on or off. |
 
 ## Buttons: options
 
-| DataTables | SvelteDT |
-| ---------- | -------- |
+| DataTables                                                                                                                                                                                                                                                                                                                                                                                                                                                               | SvelteDT                                                                                                                                                                                                                                   |
+| ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `buttons`, `buttons.buttons`                                                                                                                                                                                                                                                                                                                                                                                                                                             | Your `actions` snippet, rendered after the `heading` snippet: your buttons are your own elements in it, each with its own action.                                                                                                          |
+| `buttons.buttons.action`, `buttons.buttons.async`, `buttons.buttons.attr`, `buttons.buttons.available`, `buttons.buttons.className`, `buttons.buttons.destroy`, `buttons.buttons.dropIcon`, `buttons.buttons.enabled`, `buttons.buttons.extend`, `buttons.buttons.init`, `buttons.buttons.key`, `buttons.buttons.name`, `buttons.buttons.namespace`, `buttons.buttons.split`, `buttons.buttons.tag`, `buttons.buttons.text`, `buttons.buttons.titleAttr`, `buttons.name` | DEP-12: there are no button objects to configure, name or extend; each button is your own element in the `actions` snippet, so its text, title, classes, attributes, state, key, dropdown, action and life cycle are your markup and code. |
 
 ## Buttons: features
 
-| DataTables | SvelteDT |
-| ---------- | -------- |
+| DataTables                                                                                                                                                                                                                                                                                                                                                                                                                                                               | SvelteDT                                                                                                                        |
+| ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------- |
+| `buttons`, `buttons.buttons`                                                                                                                                                                                                                                                                                                                                                                                                                                             | Your `actions` snippet, as for the option `buttons`; it renders after `heading`, as the parts come in one fixed order (DEP-56). |
+| `buttons.buttons.action`, `buttons.buttons.async`, `buttons.buttons.attr`, `buttons.buttons.available`, `buttons.buttons.className`, `buttons.buttons.destroy`, `buttons.buttons.dropIcon`, `buttons.buttons.enabled`, `buttons.buttons.extend`, `buttons.buttons.init`, `buttons.buttons.key`, `buttons.buttons.name`, `buttons.buttons.namespace`, `buttons.buttons.split`, `buttons.buttons.tag`, `buttons.buttons.text`, `buttons.buttons.titleAttr`, `buttons.name` | DEP-12, as for the options of the same names: each button is your own element in the `actions` snippet.                         |
 
 ## Buttons: events
 
-| DataTables | SvelteDT |
-| ---------- | -------- |
+| DataTables                             | SvelteDT                                                                                         |
+| -------------------------------------- | ------------------------------------------------------------------------------------------------ |
+| `buttons-action`, `buttons-processing` | DEP-12: no events; your button's own click handler runs its action and shows its own busy state. |
 
 ## Buttons: buttons
 
-| DataTables | SvelteDT |
-| ---------- | -------- |
+| DataTables                                                                                | SvelteDT                                                                                                                                                                                                                        |
+| ----------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `columnsToggle`, `columnsVisibility`, `colvis`                                            | The column chooser: while `oncolumnstate` is given, the "Columns" button (`messages.columns`) opens it, and a press on a column's checkbox gives the next `columnState` with the column's id added to or removed from `hidden`. |
+| `columnToggle`, `columnVisibility`                                                        | A button of yours in the `actions` snippet that passes the next `columnState`, with those columns' ids added to or removed from `hidden`.                                                                                       |
+| `copy`, `copyHtml5`, `csv`, `csvHtml5`, `excel`, `excelHtml5`, `pdf`, `pdfHtml5`, `print` | DEP-03: no export, print or copy; export policy is the application's, so a button of yours in the `actions` snippet exports what your policy allows, from the rows in your code.                                                |
+| `pageLength`                                                                              | `PageSize`, the page-size select on its own, or the `sizes` of `Pagination`; no "All" size (DEP-13).                                                                                                                            |
 
 ## Buttons: API
 
-| DataTables | SvelteDT |
-| ---------- | -------- |
+| DataTables                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                  | SvelteDT                                                                                                                                                                                            |
+| ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `button()`, `button().action()`, `button().active()`, `button().add()`, `button().collectionRebuild()`, `button().disable()`, `button().enable()`, `button().index()`, `button().popover()`, `button().processing()`, `button().remove()`, `button().text()`, `button().trigger()`, `buttons()`, `buttons().action()`, `buttons().active()`, `buttons().collectionRebuild()`, `buttons().destroy()`, `buttons().disable()`, `buttons().enable()`, `buttons().processing()`, `buttons().remove()`, `buttons().text()`, `buttons().trigger()` | DEP-12: there are no button objects to select, change or trigger; your buttons are your own elements in the `actions` snippet, so their text, state, action and presence are your state and markup. |
+| `button().node()`, `buttons().container()`, `buttons().containers()`, `buttons().nodes()`                                                                                                                                                                                                                                                                                                                                                                                                                                                   | DEP-73: no element handles; your buttons are your own elements in the `actions` snippet, where you reach them.                                                                                      |
+| `buttons.exportData()`, `buttons.exportInfo()`, `DataTable.fileSave()`                                                                                                                                                                                                                                                                                                                                                                                                                                                                      | DEP-03: no export; the data is in your rows and `columns`, so your code builds and saves what your export policy allows.                                                                            |
+| `buttons.info()`                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                            | DEP-12: no message helper; show your own message or dialog in your page.                                                                                                                            |
 
 ## ColReorder: options
 
-| DataTables | SvelteDT |
-| ---------- | -------- |
+| DataTables         | SvelteDT                                                                                                                                                                                                                                                                                         |
+| ------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `colReorder`       | `oncolumnstate`: while it is given, the user moves columns by the chooser's "Move earlier" and "Move later" and by dragging a header cell's grip, and each move gives the next `columnState` with `order`. It also offers hiding columns, and resizing them while `columnState.widths` is given. |
+| `colReorder.order` | `columnState.order`, the display order as a list of column ids; null or absent: the order of `columns`.                                                                                                                                                                                          |
 
 ## ColReorder: events
 
-| DataTables | SvelteDT |
-| ---------- | -------- |
+| DataTables                            | SvelteDT                                                                                                                                                                                                                                 |
+| ------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `column-reorder`, `columns-reordered` | `oncolumnstate`, called once with the next `columnState` when the user moves a column, the new order in `order`; once the move shows, the status region announces it (`messages.columnMoved`). An order you pass yourself calls nothing. |
 
 ## ColReorder: API
 
-| DataTables | SvelteDT |
-| ---------- | -------- |
+| DataTables                                                      | SvelteDT                                                                                                                                                  |
+| --------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `colReorder.move()`, `colReorder.order()`, `colReorder.reset()` | `columnState.order`: read it for the order, pass the next `columnState` with a new `order` to move columns, and `order: null` for the order of `columns`. |
+| `colReorder.transpose()`                                        | DEP-12: no index translation; `columnState.order` holds column ids, and a column is named by its `id` wherever it shows.                                  |
 
 ## ColumnControl: options
 
-| DataTables | SvelteDT |
-| ---------- | -------- |
+| DataTables                                                                 | SvelteDT                                                                                                                                                                                                                                |
+| -------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `columnControl`, `columns.columnControl`                                   | The header's own controls, set per column: a sort button while the column has `sortable`, a filter button, which opens its filter dialog, while it has `filter`, and a grip while `oncolumnstate` is given.                             |
+| `columnControl.className`, `columnControl.content`, `columnControl.target` | DEP-56: the parts come in one fixed order, and a header cell holds the column's `label` and its controls; no content types or target rows to set. A header cell's classes come from a column's `class` and `headerClass`.               |
+| `language.columnControl`                                                   | The `messages` of `DataTable`: the words of the column controls, such as `filterButton`, `filterDialog`, `filterText`, `findOptions`, `clearFilter`, `clearFilters`, `moveEarlier` and `moveLater`, each replacing its English default. |
 
 ## ColumnControl: buttons
 
-| DataTables | SvelteDT |
-| ---------- | -------- |
+| DataTables      | SvelteDT                                                                                                                                                                                                                                                                      |
+| --------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `ccSearchClear` | "Clear column filters" (`messages.clearFilters`), shown while a column filter applies, calls `onfilters` with `{}` (DEP-54). It leaves the search, which the user clears in its field, or a control of yours by calling `onsearch` (the helper's `table.onsearch`) with `""`. |
 
 ## ColumnControl: content
 
-| DataTables | SvelteDT |
-| ---------- | -------- |
+| DataTables                                                   | SvelteDT                                                                                                                                                                                                                                                                                                                                                                                                    |
+| ------------------------------------------------------------ | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `colVis`, `colVisDropdown`                                   | The column chooser, as for Buttons' `colvis`: the "Columns" button opens it while `oncolumnstate` is given, and its checkboxes give the next `columnState.hidden`.                                                                                                                                                                                                                                          |
+| `dropdown`, `spacer`, `title`                                | DEP-56, as for `columnControl.content`: a header cell holds the column's `label` and its controls, in a fixed order.                                                                                                                                                                                                                                                                                        |
+| `order`, `orderAsc`, `orderDesc`, `orderStatus`              | The column's sort button in its header, while the column has `sortable`: a press sorts the table by this column alone, stepping through the directions `sortable` lists, and the mark shows its direction, with its rank while two or more columns are sorted.                                                                                                                                              |
+| `orderAddAsc`, `orderAddDesc`, `orderRemove`                 | Shift with a press on the column's sort button (Shift+click, Shift+Enter or Shift+Space): a column not in the order joins it at the end with the first direction of its `sortable`, and a column in it steps on in its place, leaving the order after its last direction. No press picks a direction or removes a column at once: a control of yours does that by calling `onsort` with the order you want. |
+| `orderClear`                                                 | Your `onreset`: "Reset table" asks you to restore the order and the filters, for example to `sort: []` and `filters: {}`. A control of yours clears the order alone by calling `onsort` (the helper's `table.onsort`) with `[]`.                                                                                                                                                                            |
+| `reorder`, `reorderLeft`, `reorderRight`                     | While `oncolumnstate` is given, the grip in each header cell, dragged onto another column, and the chooser's "Move earlier" and "Move later": each gives the next `columnState` with `order`.                                                                                                                                                                                                               |
+| `rowGroup`, `rowGroupAdd`, `rowGroupClear`, `rowGroupRemove` | DEP-09: no grouping rows.                                                                                                                                                                                                                                                                                                                                                                                   |
+| `search`, `searchDropdown`                                   | The column's `filter` and its filter button in the header, which opens the filter dialog: `{ kind: "text" }` or `{ kind: "categorical", options }`, as you choose it; no filter or input is picked from the column's data. Number and date inputs: as for `searchNumber` and `searchDateTime`.                                                                                                              |
+| `searchClear`                                                | The column's filter badge, a button named by `messages.clearFilter`: a press calls `onfilters` without the column's entry (DEP-54).                                                                                                                                                                                                                                                                         |
+| `searchDateTime`, `searchNumber`                             | DEP-26: no built-in range filter in 1.0; a range goes through your criteria. Other comparisons, such as equals or greater than, are your criteria too, in your `criteria` snippet (DEP-10).                                                                                                                                                                                                                 |
+| `searchList`                                                 | A categorical filter, `{ kind: "categorical", options }`: its dialog offers the options as checkboxes, and `onfilters` gets the selected values (DEP-68).                                                                                                                                                                                                                                                   |
+| `searchText`                                                 | A text filter, `{ kind: "text" }`: a field in the column's filter dialog. The local data source matches its words as it does the search's (DEP-78); with the connection helper the server decides. Its other comparisons (equals, starts with, empty and the rest) are your criteria (DEP-10).                                                                                                              |
 
 ## ColumnControl: API
 
-| DataTables | SvelteDT |
-| ---------- | -------- |
+| DataTables                                                                      | SvelteDT                                                                                                                                                                    |
+| ------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `column().columnControl.searchClear()`, `columns().columnControl.searchClear()` | Call `onfilters` (the helper's `table.onfilters`) with the record without those columns' entries, or with `{}` for none.                                                    |
+| `column().columnControl.searchList()`, `columns().columnControl.searchList()`   | Pass the column a new `filter` with the new `options`; while the list is empty the column shows no filter button, so the options can load from your server after the table. |
 
 ## FixedColumns: options
 
@@ -335,18 +374,21 @@ without listing them in its manual (`search[fixed]`, `search[groups]`, `search[g
 
 ## KeyTable: options
 
-| DataTables | SvelteDT |
-| ---------- | -------- |
+| DataTables                                                                                                                                                                             | SvelteDT                                                                                                |
+| -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------- |
+| `keys`, `keys.blurable`, `keys.className`, `keys.clipboard`, `keys.clipboardOrthogonal`, `keys.columns`, `keys.editOnFocus`, `keys.editor`, `keys.focus`, `keys.keys`, `keys.tabIndex` | DEP-01: no cell editing, cell cursor or grid keyboard; and no copy of a cell to the clipboard (DEP-03). |
 
 ## KeyTable: events
 
-| DataTables | SvelteDT |
-| ---------- | -------- |
+| DataTables                                                                         | SvelteDT                                                                             |
+| ---------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------ |
+| `key`, `key-blur`, `key-focus`, `key-prefocus`, `key-refocus`, `key-return-submit` | DEP-01: there is no cell cursor to focus, blur or take keys; and no events (DEP-12). |
 
 ## KeyTable: API
 
-| DataTables | SvelteDT |
-| ---------- | -------- |
+| DataTables                                                                                          | SvelteDT                                                           |
+| --------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------ |
+| `cell().focus()`, `cell.blur()`, `keys.disable()`, `keys.enable()`, `keys.enabled()`, `keys.move()` | DEP-01: there is no cell cursor to move, focus, blur or switch on. |
 
 ## Responsive: options
 
@@ -587,94 +629,63 @@ Every API method is answered above.
 
 ### AutoFill: options
 
-- departure: `autoFill`, `autoFill.alwaysAsk`, `autoFill.columns`, `autoFill.editor`, `autoFill.enable`,
-  `autoFill.focus`, `autoFill.horizontal`, `autoFill.update`, `autoFill.vertical`, `language.autoFill`,
-  `language.autoFill.button`, `language.autoFill.cancel`, `language.autoFill.fill`, `language.autoFill.fillHorizontal`,
-  `language.autoFill.fillVertical`, `language.autoFill.increment`, `language.autoFill.info`
+Every option is answered above.
 
 ### AutoFill: events
 
-- departure: `autoFill`, `preAutoFill`
+Every event is answered above.
 
 ### AutoFill: API
 
-- departure: `autoFill().disable()`, `autoFill().enable()`, `autoFill().enabled()`
+Every API method is answered above.
 
 ### Buttons: options
 
-- equivalent: `buttons`, `buttons.buttons`
-- departure: `buttons.buttons.action`, `buttons.buttons.async`, `buttons.buttons.attr`, `buttons.buttons.available`,
-  `buttons.buttons.className`, `buttons.buttons.destroy`, `buttons.buttons.dropIcon`, `buttons.buttons.enabled`,
-  `buttons.buttons.extend`, `buttons.buttons.init`, `buttons.buttons.key`, `buttons.buttons.name`,
-  `buttons.buttons.namespace`, `buttons.buttons.split`, `buttons.buttons.tag`, `buttons.buttons.text`,
-  `buttons.buttons.titleAttr`, `buttons.name`
+Every option is answered above.
 
 ### Buttons: features
 
-- equivalent: `buttons`, `buttons.buttons`
-- departure: `buttons.buttons.action`, `buttons.buttons.async`, `buttons.buttons.attr`, `buttons.buttons.available`,
-  `buttons.buttons.className`, `buttons.buttons.destroy`, `buttons.buttons.dropIcon`, `buttons.buttons.enabled`,
-  `buttons.buttons.extend`, `buttons.buttons.init`, `buttons.buttons.key`, `buttons.buttons.name`,
-  `buttons.buttons.namespace`, `buttons.buttons.split`, `buttons.buttons.tag`, `buttons.buttons.text`,
-  `buttons.buttons.titleAttr`, `buttons.name`
+Every feature is answered above.
 
 ### Buttons: events
 
-- departure: `buttons-action`, `buttons-processing`
+Every event is answered above.
 
 ### Buttons: buttons
 
-- equivalent: `columnsToggle`, `columnsVisibility`, `columnToggle`, `columnVisibility`, `colvis`, `pageLength`
-- departure: `copy`, `copyHtml5`, `csv`, `csvHtml5`, `excel`, `excelHtml5`, `pdf`, `pdfHtml5`, `print`
 - open: `collection`, `colOrder`, `columnOrder`, `colvisGroup`, `colvisRestore`, `spacer`
 
 ### Buttons: API
 
-- departure: `button()`, `button().action()`, `button().active()`, `button().add()`, `button().collectionRebuild()`,
-  `button().disable()`, `button().enable()`, `button().index()`, `button().node()`, `button().popover()`,
-  `button().processing()`, `button().remove()`, `button().text()`, `button().trigger()`, `buttons()`,
-  `buttons().action()`, `buttons().active()`, `buttons().collectionRebuild()`, `buttons().container()`,
-  `buttons().containers()`, `buttons().destroy()`, `buttons().disable()`, `buttons().enable()`, `buttons().nodes()`,
-  `buttons().processing()`, `buttons().remove()`, `buttons().text()`, `buttons().trigger()`, `buttons.exportData()`,
-  `buttons.exportInfo()`, `buttons.info()`, `DataTable.fileSave()`
+Every API method is answered above.
 
 ### ColReorder: options
 
-- equivalent: `colReorder`, `colReorder.order`
 - open: `colReorder.columns`, `colReorder.enable`, `colReorder.headerRows`
 
 ### ColReorder: events
 
-- equivalent: `column-reorder`, `columns-reordered`
+Every event is answered above.
 
 ### ColReorder: API
 
-- equivalent: `colReorder.move()`, `colReorder.order()`, `colReorder.reset()`
-- departure: `colReorder.transpose()`
 - open: `colReorder.disable()`, `colReorder.enable()`
 
 ### ColumnControl: options
 
-- equivalent: `columnControl`, `columns.columnControl`, `language.columnControl`
-- departure: `columnControl.className`, `columnControl.content`, `columnControl.target`
+Every option is answered above.
 
 ### ColumnControl: buttons
 
-- equivalent: `ccSearchClear`
+Every button is answered above.
 
 ### ColumnControl: content
 
-- equivalent: `colVis`, `colVisDropdown`, `order`, `orderAddAsc`, `orderAddDesc`, `orderAsc`, `orderClear`, `orderDesc`,
-  `orderRemove`, `orderStatus`, `reorder`, `reorderLeft`, `reorderRight`, `search`, `searchClear`, `searchDropdown`,
-  `searchList`, `searchText`
-- departure: `dropdown`, `rowGroup`, `rowGroupAdd`, `rowGroupClear`, `rowGroupRemove`, `searchDateTime`, `searchNumber`,
-  `spacer`, `title`
 - open: `info`
 
 ### ColumnControl: API
 
-- equivalent: `column().columnControl.searchClear()`, `column().columnControl.searchList()`,
-  `columns().columnControl.searchClear()`, `columns().columnControl.searchList()`
+Every API method is answered above.
 
 ### FixedColumns: options
 
@@ -706,16 +717,15 @@ Every API method is answered above.
 
 ### KeyTable: options
 
-- departure: `keys`, `keys.blurable`, `keys.className`, `keys.clipboard`, `keys.clipboardOrthogonal`, `keys.columns`,
-  `keys.editOnFocus`, `keys.editor`, `keys.focus`, `keys.keys`, `keys.tabIndex`
+Every option is answered above.
 
 ### KeyTable: events
 
-- departure: `key`, `key-blur`, `key-focus`, `key-prefocus`, `key-refocus`, `key-return-submit`
+Every event is answered above.
 
 ### KeyTable: API
 
-- departure: `cell().focus()`, `cell.blur()`, `keys.disable()`, `keys.enable()`, `keys.enabled()`, `keys.move()`
+Every API method is answered above.
 
 ### Responsive: options
 

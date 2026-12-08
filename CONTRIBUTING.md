@@ -38,7 +38,7 @@ checks read tracked files: a new file counts once it is added with `git add`.
   - **dependencies:** what ships is `esm-env` (the range Svelte declares) and the `svelte` peer; development versions
     are exact (PRD-S5).
   - **supply:** the workflows, the Dependabot configuration and the package-manager settings keep the supply-chain
-    rules SUP-01, SUP-03 and SUP-06 to SUP-10, and the release workflows REL-01, REL-03 and REL-05 to REL-07
+    rules SUP-01, SUP-03 and SUP-06 to SUP-10, and the release workflows REL-01, REL-03, REL-05 to REL-07 and REL-12
     (`spec/release.md`).
   - **site:** Vite builds the test site into `site/dist` (as `pnpm site:build` does); the site's HTTP tests read it,
     so run `pnpm site:build` before running them on their own.
@@ -168,16 +168,21 @@ changed.
    after that release is published releases the rest (or start the Tag workflow by hand).
 2. The Release workflow (`.github/workflows/release.yml`) packs the tarball of the tag and checks it; its publish
    job then waits in the `npm` environment for the owner's approval.
-3. Before approving a minor or major release, the owner accepts its preview (the test site built from the release
-   candidate, with its "New in this release" page) and reads the draft release's notes. A fix release may be approved
-   at once. Approve only a run on the tag the draft release names. To start the preview: `git fetch --tags`, a
-   worktree at `v<version>`, `pnpm install --frozen-lockfile`, then `node scripts/preview.ts`. It packs the tag's
+3. The owner reviews the preview of a release (the test site built from the release candidate, with its "New in
+   this release" page) only when his review could change something: a decision that is not clear-cut, a fact that
+   needs him, or a tiebreak (PRD-S7); then the approval waits for his acceptance. A minor or major release is approved
+   only once its PRD-A5 checks are green. Approve only a run on the tag the draft release names. To start the
+   preview: `git fetch --tags`, a worktree at `v<version>`, `pnpm install --frozen-lockfile`, then
+   `node scripts/preview.ts`. It packs the tag's
    sources (with the repository's version field, not the release run's tarball), builds the site against that
    tarball, prints the version and serves http://127.0.0.1:4173/new.html until stopped (4173 must be free). It refuses
    when the list in `site/src/release.ts`, which the pull requests of each release rewrite, is for another version
    than the tag, or when the tagged checkout has uncommitted changes.
 4. On approval the tarball is published to npm with provenance (a prerelease under the dist-tag of its identifier),
    and the draft release gets the tarball and is published.
+5. For a stable version, the Release workflow's `site` job then builds the gallery (`site/dist/gallery`) and its
+   `deploy` job deploys it to https://hniedner.github.io/sveltedt/ (`spec/release.md`, REL-12). A prerelease deploys
+   nothing.
 
 A declined release is **rejected** in the environment, never left waiting, and its draft is deleted
 (`gh release delete v<version>`, which keeps the tag). Its tag stays (`v*` tags can be neither moved nor deleted),
@@ -186,8 +191,11 @@ and its changes go into the next release's notes under the next free version. A 
 changes. If a run stops after the tag was
 created, re-run the Tag job while `main` is still at that commit (it resumes the tag), or start the release by hand:
 `gh workflow run release.yml --ref v<version>`. If the finish job fails, the package is on
-npm and the release is still a draft: re-run that job. The break-glass (a hand publish with two-factor
-authentication when the workflow cannot publish and a security fix cannot wait) is PRD-S7's.
+npm and the release is still a draft: re-run that job. If the site or deploy job fails, the package and the release are
+out: re-run the failed jobs while it is the newest release (the site job's artifact is kept 30 days); after that, the
+next release deploys. A re-run of an older release's deploy puts its gallery back over the newer one. The
+break-glass (a hand publish with two-factor authentication when the workflow cannot publish and a security fix cannot
+wait) is PRD-S7's.
 
 ## Known limits of the merge rules
 
