@@ -108,6 +108,10 @@
   table only through PRD-K3's surface; PRD-W5 says the test site is a Tailwind 4 application (#573).
   Amended by the owner on 2026-12-07 at 14:27 PST ("yes"): PRD-P3's probe budget is 35 KB, and the stylesheet's budget
   is 4,000 B gzip on the file minified by Lightning CSS, its shipped figure kept in the report (#627).
+  Amended on 2026-12-08 for the column footers (#608): PRD-T7 names the footer cell among the places a column's `class`
+  lands (the owner: "PRD-T7 change agreed"); PRD-B28's footer row shows while a shown column has a footer snippet or
+  footer text that is not empty, agreed with the advisor under the owner's rule of that day for wording that carries
+  out an agreed call.
   Order: PRD (approved) -> spec -> plan -> tests -> code. Order of work (owner): first perfect SvelteDT with its test
   site, only then move on; the first app starts on 1.0.
 - **Date:** 2026-11-17.
@@ -575,9 +579,9 @@ and a row keeps its detail row when rows come in another order (PRD-B1).
 
 #### PRD-B28
 
-A column definition may give a footer (text or a snippet); when any column has one, the table shows one footer row with
-each column's footer in that column's place, hidden, moved and resized with its column. The application fills it; the
-table computes nothing for it (no totals).
+A column definition may give a footer (text or a snippet); when any shown column has a footer snippet or footer text
+that is not empty, the table shows one footer row with each column's footer in that column's place, hidden, moved and
+resized with its column. The application fills it; the table computes nothing for it (no totals).
 
 - **Reason:** DataTables' footer is the application's markup and callbacks (`footerCallback`, READ 2026-11-17); totals
   stay the application's, so the non-goal on aggregation rows stands.
@@ -1081,8 +1085,8 @@ sort and focus keep their own non-colour marks (PRD-A8).
 
 #### PRD-T7
 
-A column definition takes `class`, a string; it lands, unchanged, on that column's header cell and each of its body
-cells.
+A column definition takes `class`, a string; it lands, unchanged, on that column's header cell, each of its body cells
+and its footer cell.
 
 - **Reason:** DataTables' `columns.className` (FETCHED 2026-11-18). Every surveyed grid has class hooks and DataTables
   users rely on them; the owner's instruction is to match DataTables in everything that matters (owner, 2026-11-18).

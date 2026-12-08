@@ -174,6 +174,24 @@
     var(--sdt-border, color-mix(in srgb, CanvasText 15%, Canvas));
 }
 
+/* The footer cells (FTR-05): on the body cells' grid, bold as a summary row under the rule below the last body row.
+   No public class (FTR-01); one element each, so a column's class or an application rule wins (THEME-11) */
+/* @spec("FTR-05") */
+:where(.sdt-table > tfoot > tr) > td {
+  box-sizing: border-box;
+  border: 0 none;
+  padding: 0.5rem 0.625rem;
+  text-align: start;
+  font-weight: bold;
+}
+
+/* The edges between the footer's columns under cellBorders, as THEME-36's between the body's; after the rule above */
+/* @spec("FTR-05") */
+:where(.sdt-cell-borders > tfoot > tr) > :where(td):not(:last-child) {
+  border-inline-end: 1px solid
+    var(--sdt-border, color-mix(in srgb, CanvasText 15%, Canvas));
+}
+
 /* @spec("THEME-59") */
 .sdt-th,
 :where(.sdt-table > tbody > tr:last-child) > .sdt-cell {

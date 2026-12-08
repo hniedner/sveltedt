@@ -5,7 +5,7 @@ The data table. Its props are {@link DataTableProps}.
 <script lang="ts" generics="Row">
   import { untrack } from "svelte";
   import { columnOfCell, headerCellOf } from "./cells.js";
-  import { rowKey } from "./checks.js";
+  import { isEmpty, rowKey } from "./checks.js";
   import { columnOrder, movedColumnState } from "./columns.js";
   import { detailRows } from "./detail-rows.js";
   import { appliedFilter, applies } from "./filters.js";
@@ -263,6 +263,11 @@ The data table. Its props are {@link DataTableProps}.
   // The number of cells in a row, the box and details columns' included (SEL-13, CHILD-17), which the cells that span
   // a row span (the stopped and empty rows, a detail row)
   const span = $derived(shownColumns.length + controls);
+  // A footer: a snippet, or a text that is not empty (FTR-01, FTR-02); the footer row shows while a shown column has
+  // one
+  const hasFooter = (column: DataTableColumn<Row>): boolean =>
+    typeof column.footer === "function" || !isEmpty(column.footer);
+  const footed = $derived(shownColumns.some(hasFooter));
   // The keys of the open rows' ids (CHILD-02); read only while the input is valid. A placeholder entry in place of
   // the empty fallback would open only a row whose id is that placeholder
   // Stryker disable next-line ArrayDeclaration: equivalent, see above
@@ -376,8 +381,9 @@ The data table. Its props are {@link DataTableProps}.
   // Read only during a drag, and a drag's start sets it first
   // Stryker disable next-line ObjectLiteral: equivalent, see above
   let last = { x: 0, y: 0 };
-  // The column of the header cell or body cell at a point of the viewport, null for anything else: outside the table,
-  // the caption, or the cell that spans the row when there are no rows. The elements at the point include the cell's
+  // The column of the header cell, body cell or footer cell at a point of the viewport, null for anything else: outside
+  // the table, the caption, the cell that spans the row when there are no rows, or a footer cell of the box or details
+  // column, which names no column (FTR-09). The elements at the point include the cell's
   // ancestors, so a cell of another table that a cell's snippet holds is passed over for the cell that holds it. They
   // are read from the table's own root, which sees into a shadow root the table is in, where the document does not.
   // A grip shows only with the table, so the table is there
@@ -387,7 +393,7 @@ The data table. Its props are {@link DataTableProps}.
       .elementsFromPoint(x, y)
       .find(
         (el) =>
-          el.matches(".sdt-th, .sdt-row > .sdt-cell") &&
+          el.matches(".sdt-th, .sdt-row > .sdt-cell, tfoot > tr > td") &&
           el.closest("table") === table,
       );
     return cell instanceof HTMLTableCellElement ? columnOfCell(cell) : null;
@@ -880,6 +886,28 @@ The data table. Its props are {@link DataTableProps}.
             {/each}
           {/if}
         </tbody>
+        <!-- FTR-01: td, not th: a footer is the application's text about its column, read with the column's header; no
+             sdt-row and no sdt-cell, which mark the body (PRD-K3). In every status (FTR-07) -->
+        {#if footed}<tfoot>
+            <tr>
+              {#if selection}<td></td>{/if}
+              {#if detail}<td></td>{/if}
+              {#each shownColumns as column (column.id)}
+                <td
+                  class={[
+                    column.class,
+                    column.align === "center" && "sdt-center",
+                    column.align === "end" && "sdt-end",
+                  ]}
+                  data-sdt-column={column.id}
+                >
+                  {#if typeof column.footer === "function"}{@render column.footer(
+                      { column },
+                    )}{:else if hasFooter(column)}{column.footer}{/if}
+                </td>
+              {/each}
+            </tr>
+          </tfoot>{/if}
       </table>
     </div>
     {#if retry}<button
