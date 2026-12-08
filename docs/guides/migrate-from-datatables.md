@@ -1,8 +1,8 @@
 # Migrating from DataTables
 
-This guide maps DataTables to SvelteDT, entry by entry. For every option, feature, event, sent server-side parameter
-and returned data entry of DataTables' core reference index, and every option, feature, event and button of the
-extensions Buttons, ColReorder, FixedColumns, FixedHeader, Responsive and Select, as listed in the
+This guide maps DataTables to SvelteDT, entry by entry. For every option, feature, event, sent server-side parameter,
+returned data entry and API method of DataTables' core reference index, and every option, feature, event and button of
+the extensions Buttons, ColReorder, FixedColumns, FixedHeader, Responsive and Select, as listed in the
 [snapshot of that index](../datatables-index.md) (DataTables 3.1.6), it gives the SvelteDT equivalent or the reason
 there is none, and it gives every entry of the [departures from DataTables](../departures.md) with its reason. An
 extension's entries are under its own headings, such as Select: options.
@@ -16,8 +16,8 @@ The guide is written in parts. The tables below hold the entries answered so far
 `departure` (an entry of the departure list answers it) or `open` (its prop, callback, snippet or departure is still
 to decide or build; not the status "open" of the departure list). Those lists hold names only. A docs test fails when
 an entry of the snapshot or of the departure list is in neither place or in both, or when a name is no such entry.
-The other extensions' entries (SearchPanes, SearchBuilder and the rest) and the methods of DataTables' API index are
-not in the snapshot yet; they follow in later parts. Four parameters that DataTables 3.1.6 sends without listing them in
+The other extensions' entries (SearchPanes, SearchBuilder and the rest) and the extensions' API methods are not in the
+snapshot yet; they follow in later parts. Four parameters that DataTables 3.1.6 sends without listing them in
 its manual (`search[fixed]`, `search[groups]`, `search[groupsFixed]`, `columns[i][search][fixed]`) are not covered.
 
 ## Options
@@ -41,6 +41,11 @@ its manual (`search[fixed]`, `search[groups]`, `search[groupsFixed]`, `columns[i
 | ---------- | -------- |
 
 ## Returned data
+
+| DataTables | SvelteDT |
+| ---------- | -------- |
+
+## API
 
 | DataTables | SvelteDT |
 | ---------- | -------- |
@@ -179,6 +184,40 @@ its manual (`search[fixed]`, `search[groups]`, `search[groupsFixed]`, `columns[i
 - equivalent: `draw`, `recordsTotal`, `recordsFiltered`, `data`, `error`, `DT_RowId`, `DT_RowClass`
 - open: `DT_RowData`, `DT_RowAttr`
 
+### API
+
+- equivalent: `cell().data()`, `cell().render()`, `cells().render()`, `clear()`, `column().dataSrc()`,
+  `column().init()`, `column().name()`, `column().order()`, `column().orderable()`, `column().render()`,
+  `column().search()`, `column().title()`, `column().visible()`, `columns().dataSrc()`, `columns().init()`,
+  `columns().names()`, `columns().order()`, `columns().orderable()`, `columns().render()`, `columns().search()`,
+  `columns().titles()`, `columns().visible()`, `data()`, `i18n()`, `order()`, `page()`, `page.info()`, `page.len()`,
+  `processing()`, `row().data()`, `row().id()`, `row().remove()`, `row.add()`, `rows().data()`, `rows().ids()`,
+  `rows().remove()`, `rows.add()`, `search()`
+- departure: `$()`, `ajax`, `ajax.json()`, `ajax.params()`, `ajax.reload()`, `ajax.url()`, `ajax.url().load()`, `any()`,
+  `caption()`, `caption.node()`, `cell()`, `cell().index()`, `cell().invalidate()`, `cell().node()`, `cells()`,
+  `cells().data()`, `cells().every()`, `cells().indexes()`, `cells().invalidate()`, `cells().nodes()`, `column()`,
+  `column().data()`, `column().footer()`, `column().header()`, `column().index()`, `column().nodes()`,
+  `column().search.fixed()`, `column().type()`, `column().width()`, `column.index()`, `columns()`, `columns().data()`,
+  `columns().every()`, `columns().footer()`, `columns().header()`, `columns().indexes()`, `columns().nodes()`,
+  `columns().search.fixed()`, `columns().types()`, `columns().widths()`, `columns.adjust()`, `count()`,
+  `DataTable.ajax()`, `DataTable.datetime()`, `DataTable.feature.register()`, `DataTable.isDataTable()`,
+  `DataTable.key()`, `DataTable.tables()`, `DataTable.type()`, `DataTable.types()`, `DataTable.use()`,
+  `DataTable.util.debounce()`, `DataTable.util.diacritics()`, `DataTable.util.escapeHtml()`,
+  `DataTable.util.escapeRegex()`, `DataTable.util.get()`, `DataTable.util.set()`, `DataTable.util.stripHtml()`,
+  `DataTable.util.throttle()`, `DataTable.util.unique()`, `DataTable.versionCheck()`, `destroy()`, `dom()`, `draw()`,
+  `each()`, `eq()`, `error()`, `filter()`, `flatten()`, `get()`, `includes()`, `indexOf()`, `init()`, `iterator()`,
+  `join()`, `lastIndexOf()`, `length`, `map()`, `off()`, `on()`, `one()`, `pluck()`, `pop()`, `push()`, `ready()`,
+  `reduce()`, `reduceRight()`, `reverse()`, `row()`, `row().child`, `row().child()`, `row().child().hide()`,
+  `row().child().remove()`, `row().child().show()`, `row().child.hide()`, `row().child.isShown()`,
+  `row().child.remove()`, `row().child.show()`, `row().index()`, `row().invalidate()`, `row().node()`, `rows()`,
+  `rows().every()`, `rows().indexes()`, `rows().invalidate()`, `rows().nodes()`, `search.fixed()`, `settings()`,
+  `shift()`, `slice()`, `sort()`, `splice()`, `state()`, `state.clear()`, `state.loaded()`, `state.save()`, `table()`,
+  `table().body()`, `table().container()`, `table().footer()`, `table().footer.structure()`, `table().header()`,
+  `table().header.structure()`, `table().node()`, `tables()`, `tables().body()`, `tables().containers()`,
+  `tables().footer()`, `tables().header()`, `tables().nodes()`, `to$()`, `toArray()`, `toJQuery()`, `trigger()`,
+  `unique()`, `unshift()`
+- open: `order.fixed()`, `order.listener()`
+
 ### Buttons: options
 
 - equivalent: `buttons`, `buttons.buttons`
@@ -269,4 +308,5 @@ its manual (`search[fixed]`, `search[groups]`, `search[groupsFixed]`, `columns[i
   DEP-16, DEP-17, DEP-18, DEP-19, DEP-20, DEP-21, DEP-25, DEP-26, DEP-27, DEP-28, DEP-29, DEP-30, DEP-31, DEP-32,
   DEP-33, DEP-35, DEP-36, DEP-37, DEP-38, DEP-39, DEP-40, DEP-41, DEP-42, DEP-43, DEP-44, DEP-45, DEP-46, DEP-47,
   DEP-48, DEP-49, DEP-50, DEP-51, DEP-52, DEP-53, DEP-54, DEP-55, DEP-56, DEP-57, DEP-58, DEP-59, DEP-60, DEP-61,
-  DEP-62, DEP-63, DEP-64, DEP-65, DEP-66, DEP-67, DEP-68, DEP-69, DEP-70, DEP-71, DEP-72
+  DEP-62, DEP-63, DEP-64, DEP-65, DEP-66, DEP-67, DEP-68, DEP-69, DEP-70, DEP-71, DEP-72,
+  DEP-73
