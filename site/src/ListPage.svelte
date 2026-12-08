@@ -5,7 +5,7 @@
     type DataTableColumn,
     type DataTableSortEntry,
   } from "@coding_doc/sveltedt";
-  import { orders, type Order } from "./orders.ts";
+  import { longOrders, type Order } from "./orders.ts";
 
   // A `tokens` value the page does not know, shown instead of the table (VIEW-03); not given for a known one. The
   // variants as the URL gives them (VIEW-05): not in it, not given; empty or 1, true; 0, false; any other text as given
@@ -23,7 +23,7 @@
       sortable: ["asc", "desc"],
     },
   ];
-  // The page sorts its own fixed list, as an application asks its server to: the site's server answers files only
+  // The page sorts its own long list, as an application asks its server to: the site's server answers files only
   let sort = $state<DataTableSortEntry[]>([]);
   let offset = $state(0);
   let limit = $state(25);
@@ -42,10 +42,11 @@
   }
   const sorted = $derived(
     sort[0] === undefined
-      ? orders
-      : orders.toSorted(
+      ? longOrders
+      : // By the order's number, so "Order 100" follows "Order 99" (LIST-03)
+        longOrders.toSorted(
           (a, b) =>
-            a.name.localeCompare(b.name) *
+            a.name.localeCompare(b.name, undefined, { numeric: true }) *
             (sort[0]?.direction === "desc" ? -1 : 1),
         ),
   );
@@ -76,7 +77,7 @@
       {limit}
       total={sorted.length}
       label="Orders pages"
-      sizes={[5, 10, 25]}
+      sizes={[5, 10, 25, 100, 1000]}
       {onpage}
       {onsize}
     />
