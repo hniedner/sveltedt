@@ -3983,8 +3983,8 @@ show.
 
 **FILT-71** The search field MUST carry `messages.searchPlaceholder` as its `placeholder` while that message is given
 and not blank, and no `placeholder` otherwise; a text filter's field MUST NOT carry one.
-- Examples (the test runs every row; `onsearch` given, and Name with a text filter, whose field is in the page while
-  its dialog is closed):
+- Examples (the test runs every row; `onsearch` given, and Name with a text filter, whose field is read with its
+  dialog open, FILT-01):
 
   | `messages.searchPlaceholder` | The search field's `placeholder` | Name's field's `placeholder` |
   |---|---|---|
@@ -6126,7 +6126,7 @@ contrast of at least 4.5 against the page with the fallbacks and with each set o
 
   | Case | The placeholder |
   |---|---|
-  | the light and the dark `color-scheme`, no token | its `color` is the control border, its `opacity` is "1", and its contrast against the page is at least 4.5 |
+  | no token: on the none host in the light and the dark `color-scheme`; on the Bootstrap host in the light one | its `color` is the control border, its `opacity` is "1", and its contrast against the page is at least 4.5 |
   | `--sdt-control-border` set on the root element | its `color` is the token's value |
   | the light and the dark set of `site/src/example-tokens.css`: its `--sdt-control-border` on the root element, its `--sdt-surface` as the body's background, as the example page gives it | its contrast against the page is at least 4.5 |
 
@@ -6134,7 +6134,10 @@ contrast of at least 4.5 against the page with the fallbacks and with each set o
   page, as the field's border does; an engine's own placeholder colour is not the table's to vouch for, and Firefox
   gives `::placeholder` an `opacity` of 0.54 of its own, which would dim any colour the stylesheet sets. The rule is
   `:where(.sdt-field)::placeholder`, below one class (THEME-12), so an application's rule wins. A token set that
-  colours the border for 3:1 alone fails here: the styling guide says so.
+  colours the border for 3:1 alone fails here: the styling guide says so. The Bootstrap host keeps its white body under
+  a dark `color-scheme`, where the fallback is a light grey (about 2.9:1 on white, computed from the fallback Chromium
+  gave on 2026-12-08), as it is for the field's border: a page that paints its own background checks the page pairs
+  against it (`docs/styling.md`).
 - Layer: real browser (Chromium, Firefox, WebKit).
 - Traces: PRD-A12, PRD-B25, PRD-T4.
 
