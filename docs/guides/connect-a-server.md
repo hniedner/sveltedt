@@ -125,5 +125,5 @@ once to `onerror`, and the table shows its failed state with "Try again"; no tex
 your own, pass the text you choose as `messages.failed` of `DataTable`. To choose by the kind of failure, read it in
 `onerror`: an answer with `error` arrives as an error whose `code` is the answer's `errorCode` when that is a string,
 else `null`; an HTTP error arrives as what your `send` throws, so give that error what you need (this page's `send`
-throws a plain `Error` that names the status). The full guide for server implementers is not written yet ([what SvelteDT
-does not do yet](../not-yet.md)).
+throws a plain `Error` that names the status). What each change asks of the server, answers that arrive out of order,
+and "Cancel" and "Try again" are in [Answer the table from your own server](own-server.md).
