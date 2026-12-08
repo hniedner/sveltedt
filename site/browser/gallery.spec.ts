@@ -185,7 +185,9 @@ test("GAL-06: the staff page raises no axe violation, opened, sorted, searched, 
   await expect(
     table(page).getByRole("columnheader", { name: /Name/ }),
   ).toHaveAttribute("aria-sort", "descending");
-  // Settled: the rows drawn are the descending ones, not the first page by name
+  // Settled: a page of rows is drawn (loading leaves the body empty, where a negated text check passes at once), and
+  // they are the descending ones, not the first page by name
+  await expect(table(page).locator("tbody tr")).toHaveCount(10);
   await expect(firstCells(page).first()).not.toHaveText("Aiko Ashford");
   await axeClean(page, testInfo);
   await page
