@@ -1565,7 +1565,8 @@ The inline alignment of the column's header, body and footer cells; absent or nu
 
 > `readonly` `optional` **class?**: `string` \| `null`
 
-Classes for the column's header cell, each of its body cells and its footer cell, added as given beside the table's own.
+Classes for the column's header cell, each of its body cells and its footer cell, added as given beside the table's
+own.
 
 ##### filter?
 
@@ -1577,9 +1578,10 @@ The filter the column offers; absent or null: none.
 
 > `readonly` `optional` **footer?**: `string` \| `Snippet`\<\[\{ `column`: [`DataTableColumn`](#datatablecolumn)\<`Row`\>; \}\]\> \| `null`
 
-The column's footer: text, shown as text, or a snippet given this column. While a shown column has one that is not
-empty, the table ends with one footer row, each footer under its column; absent, null or empty: none. The table
-computes nothing for it.
+The column's footer: plain text, shown as text, or a snippet given this column (a snippet, not a function that
+returns text). While a shown column has one, the table ends with one footer row, each footer under its column.
+Absent, null, or text that is empty or only white space: none. A snippet always counts, also one that renders
+nothing, so give null to show no footer. The table computes nothing for it.
 
 ##### headerClass?
 
