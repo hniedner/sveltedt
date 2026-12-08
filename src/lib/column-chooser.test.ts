@@ -1,6 +1,6 @@
 import { render, within } from "@testing-library/svelte";
 import { tick } from "svelte";
-import { describe, expect, it, vi } from "vitest";
+import { describe, expect, it, onTestFinished, vi } from "vitest";
 import { columnOrder, movedColumnState, nextColumnState } from "./columns.js";
 import { watchAdditions } from "../../test/watch-additions.ts";
 import DataTable from "./DataTable.svelte";
@@ -318,8 +318,11 @@ function press(target: Element, key: string) {
 }
 
 describe("COL-05, a press on a chooser box in the simulated DOM", () => {
-  it.each<[string, DataTableColumnState, string, DataTableColumnState]>([
+  it.each<
+    [string, DataTableColumnState | undefined, string, DataTableColumnState]
+  >([
     ["Code", { hidden: [] }, "Code", { hidden: ["code"] }],
+    ["Code, no columnState given", undefined, "Code", { hidden: ["code"] }],
     ["Code shown again", { hidden: ["code"] }, "Code", { hidden: [] }],
     ["Date", { hidden: ["code"] }, "Date", { hidden: ["code", "date"] }],
   ])("%s emits once with the next state", async (_, state, label, next) => {
@@ -545,22 +548,28 @@ describe("FILT-65, Enter on a chooser box in the simulated DOM", () => {
 
 // The chooser's move buttons in the simulated DOM, where the announcement's additions can be counted. The simulated DOM
 // has no engine focus or layout: the real-browser rows (COL-08 to COL-12) own what a user does
-describe("COL-12, a fault that comes and goes after a move announcement", () => {
+describe("COL-12, move announcements in the simulated DOM", () => {
   const MOVED = "Name moved to position 2 of 3";
   const follows: DataTableColumnState = {
     hidden: [],
     order: ["code", "name", "date"],
   };
-  it("does not add the move words again", async () => {
-    const table = mount();
-    await beforeToggle(table, "open");
-    const seen = watchAdditions(table.container, MOVED);
+  // Presses "Move later Name" on a table in the given order and checks that it emitted the move
+  async function pressMoveLater(table: Table): Promise<void> {
+    table.oncolumnstate.mockClear();
     entryButton(table, "Move later Name").click();
     await tick();
     expect(
       table.oncolumnstate.mock.calls,
-      "could not check: the press did not emit the move",
+      "could not check: the press did not emit the move once",
     ).toEqual([[follows]]);
+  }
+
+  it("a fault ends the move words and does not add them again", async () => {
+    const table = mount();
+    await beforeToggle(table, "open");
+    const seen = watchAdditions(table.container, MOVED);
+    await pressMoveLater(table);
     await table.rerender({ columnState: follows });
     expect(seen.inRegion(), "could not check: no announcement").toBe(true);
     expect(
@@ -570,9 +579,58 @@ describe("COL-12, a fault that comes and goes after a move announcement", () => 
     // The fault: a caption that is empty, and back
     await table.rerender({ columnState: follows, caption: " " });
     expect(table.container.querySelector('[role="alert"]')).not.toBeNull();
+    expect(seen.inRegion()).toBe(false);
     await table.rerender({ columnState: follows, caption: "Orders" });
     expect(table.container.querySelector('[role="alert"]')).toBeNull();
+    expect(seen.inRegion()).toBe(false);
     expect(seen.added()).toBe(1);
+  });
+
+  // The state that answers the move comes with a `columns` that is not a list: the order cannot be read
+  it("a move pending when the input turns invalid: the alert, and nothing announced", async () => {
+    const errors = vi.spyOn(console, "error").mockImplementation(() => {});
+    onTestFinished(() => errors.mockRestore());
+    const table = mount();
+    await beforeToggle(table, "open");
+    const seen = watchAdditions(table.container, "moved to position");
+    await pressMoveLater(table);
+    const invalid = {
+      columns: "name",
+      columnState: follows,
+    } as unknown as Partial<DataTableProps<Item>>;
+    await table.rerender(invalid);
+    expect(
+      within(table.container)
+        .getAllByRole("alert")
+        .map((alert) => alert.textContent),
+    ).toEqual(["This table cannot be shown."]);
+    expect(seen.added()).toBe(0);
+    expect(errors).toHaveBeenCalledOnce();
+  });
+
+  it("a new columnState that does not show the move announces nothing", async () => {
+    const table = mount();
+    await beforeToggle(table, "open");
+    // Any column's move words: a wrong announcement would name the column now at position 2
+    const seen = watchAdditions(table.container, "moved to position");
+    await pressMoveLater(table);
+    await table.rerender({ columnState: { hidden: [] } });
+    expect(seen.inRegion()).toBe(false);
+    expect(seen.added()).toBe(0);
+  });
+
+  // The words of the second move equal the first's, so only a new element puts them in the region again
+  it("the same move made again, after the application put the order back, is added again", async () => {
+    const table = mount();
+    await beforeToggle(table, "open");
+    const seen = watchAdditions(table.container, MOVED);
+    await pressMoveLater(table);
+    await table.rerender({ columnState: follows });
+    expect(seen.added(), "could not check: no first announcement").toBe(1);
+    await table.rerender({ columnState: { hidden: [] } });
+    await pressMoveLater(table);
+    await table.rerender({ columnState: { ...follows } });
+    expect(seen.added()).toBe(2);
   });
 });
 
