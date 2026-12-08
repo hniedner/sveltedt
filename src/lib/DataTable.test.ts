@@ -780,6 +780,18 @@ const rnd05Rows: [string, Partial<DataTableProps<Item>>, FaultCode, string][] =
       "columns[0] and columns[2]",
     ],
     [
+      "two columns share a label, after one that does not (One, Name, Name )",
+      {
+        columns: [
+          column("a", "One"),
+          column("b", "Name"),
+          column("c", "Name "),
+        ],
+      },
+      "columnLabelDuplicate",
+      "columns[1] and columns[2]",
+    ],
+    [
       "a readable row id, then one that throws",
       {
         rows: twoRows,
