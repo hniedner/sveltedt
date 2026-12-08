@@ -10,7 +10,8 @@ import { extname, join, relative, sep } from "node:path";
 import { createLocalQuery } from "@coding_doc/sveltedt/query";
 import type { DataTableSortEntry } from "@coding_doc/sveltedt";
 import { orders } from "./src/orders.ts";
-import { answerPeople, count } from "./src/people.ts";
+import { count } from "./src/count.ts";
+import { answerPeople } from "./src/people.ts";
 
 const TYPES: Readonly<Record<string, string>> = {
   ".html": "text/html; charset=utf-8",

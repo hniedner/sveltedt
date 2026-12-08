@@ -41,20 +41,27 @@ const idsFrom = (first: number, last: number): string[] =>
 // @spec("API-06")
 describe("API-06", () => {
   it.each([
-    ["P as is", {}, idsFrom(1, 10)],
+    ["P as is", {}, idsFrom(1, 10), 1],
+    ["length=1", { length: "1" }, idsFrom(1, 1), 1],
     [
       "start=49000, length=1000: page 50 at 1000 rows per page",
       { start: "49000", length: "1000" },
       idsFrom(49_001, 50_000),
+      1,
     ],
-    ["start=50000", { start: "50000" }, []],
-  ])("answers %s with 200, the counts and its rows", (_row, changes, ids) => {
-    const body = bodyOf(peopleQuery(changes));
-    expect(body.draw).toBe(1);
-    expect(body.recordsTotal).toBe(50_000);
-    expect(body.recordsFiltered).toBe(50_000);
-    expect(body.data.map((row) => row.id)).toEqual(ids);
-  });
+    ["start=50000", { start: "50000" }, [], 1],
+    ["start=9007199254740991", { start: "9007199254740991" }, [], 1],
+    ["draw=7", { draw: "7" }, idsFrom(1, 10), 7],
+  ])(
+    "answers %s with 200, the counts and its rows",
+    (_row, changes, ids, draw) => {
+      const body = bodyOf(peopleQuery(changes));
+      expect(body.draw).toBe(draw);
+      expect(body.recordsTotal).toBe(50_000);
+      expect(body.recordsFiltered).toBe(50_000);
+      expect(body.data.map((row) => row.id)).toEqual(ids);
+    },
+  );
 
   // Exactly the seven keys, with the dataset row's values (toEqual would pass a row with extra keys that are undefined,
   // so the keys are compared too)
@@ -134,6 +141,30 @@ describe("API-07", () => {
       { ...order(0, 3, "asc"), "columns[3][orderable]": "false" },
       () => rows.slice(0, 10),
     ],
+    [
+      "the dataset's order, age's orderable key absent",
+      { ...order(0, 3, "asc"), "columns[3][orderable]": null },
+      () => rows.slice(0, 10),
+    ],
+    [
+      "name ascending, ties in the dataset's order, a descending first entry skipped",
+      {
+        ...order(0, 3, "desc"),
+        "columns[3][orderable]": "false",
+        ...order(1, 0, "asc"),
+      },
+      () => orderedBy([[0, "asc"]]).slice(0, 10),
+    ],
+    [
+      "age ascending, the column by its index and not by its data",
+      { ...order(0, 3, "asc"), "columns[3][data]": "salary" },
+      () => orderedBy([[3, "asc"]]).slice(0, 10),
+    ],
+    [
+      "the dataset's order, order[01] being no key the handler reads",
+      { "order[01][column]": "3", "order[01][dir]": "asc" },
+      () => rows.slice(0, 10),
+    ],
   ])("orders by %s", (_row, changes, expected) => {
     const { data } = bodyOf(peopleQuery(changes));
     expect(data).toEqual(expected().map(shown));
@@ -185,6 +216,33 @@ describe("API-08", () => {
     expect(body.data).toEqual(expected.rows.map(shown));
   });
 
+  // Computed without the query function: the rows any of whose six columns, as text, holds the digits (digits have no
+  // case or diacritics, so a plain test of the text is the search's own rule). 48000 is held by salaries 48000 and
+  // 148000; 70 by an age of 70 and by salaries such as 70500, so a search that leaves out a numeric column fails.
+  it.each(["48000", "70"])(
+    "keeps the rows whose six columns hold %s, as a plain filter finds them",
+    (digits) => {
+      const held = rows.filter((row) =>
+        KEYS.some((key) => String(row[key]).includes(digits)),
+      );
+      const body = bodyOf(
+        peopleQuery({ "search[value]": digits, length: "1000" }),
+      );
+      expect(body.recordsFiltered).toBe(held.length);
+      expect(body.data).toEqual(held.slice(0, 1000).map(shown));
+    },
+  );
+
+  // The precondition of the rows above: each set holds both a salary and an age or a salary of 148000, so a handler
+  // that searched only some columns would keep a different set
+  it("finds 70 in ages and in salaries, and 48000 in two salaries", () => {
+    const where = (digits: string, key: "age" | "salary") =>
+      rows.some((row) => String(row[key]).includes(digits));
+    expect(where("70", "age") && where("70", "salary")).toBe(true);
+    expect(rows.some((row) => row.salary === 148_000)).toBe(true);
+    expect(rows.some((row) => row.salary === 48_000)).toBe(true);
+  });
+
   // The precondition that makes the rows above meaningful: a word that keeps some rows but not all
   it("has an office word and a pair of words that keep some rows and not all", () => {
     for (const search of [OFFICE, `${OFFICE.toUpperCase()} ${POSITION}`]) {
@@ -204,10 +262,27 @@ describe("API-09", () => {
   // itself unless the row needs an order entry), so a handler that refuses everything fails every row
   it.each([
     ["draw removed", peopleQuery({ draw: null }), peopleQuery()],
-    ["start=-1", peopleQuery({ start: "-1" }), peopleQuery()],
-    ["length=0", peopleQuery({ length: "0" }), peopleQuery()],
-    ["length=1001", peopleQuery({ length: "1001" }), peopleQuery()],
-    ["length=-1", peopleQuery({ length: "-1" }), peopleQuery()],
+    ...(
+      [
+        ["draw", ""],
+        ["draw", "1a"],
+        ["draw", "0x1"],
+        ["start", "-1"],
+        ["start", "1.0"],
+        ["start", "1.5"],
+        ["start", " 1"],
+        ["start", "+1"],
+        ["start", "9007199254740992"],
+        ["length", "0"],
+        ["length", "1001"],
+        ["length", "-1"],
+        ["length", "1e1"],
+      ] as const
+    ).map(([key, value]): [string, URLSearchParams, URLSearchParams] => [
+      `${key}=${JSON.stringify(value)}`,
+      peopleQuery({ [key]: value }),
+      peopleQuery(),
+    ]),
     [
       "order[0] column 6 asc",
       peopleQuery(order(0, 6, "asc")),
@@ -253,20 +328,38 @@ describe("API-09", () => {
       peopleQuery({ "search[value]": "\u{1F600}".repeat(256) }),
       peopleQuery({ "search[value]": "\u{1F600}".repeat(255) }),
     ],
-    [
-      "columns[2][search][value]=Tokyo",
-      peopleQuery({ "columns[2][search][value]": "Tokyo" }),
+    ...[0, 1, 2, 3, 4, 5].map(
+      (c): [string, URLSearchParams, URLSearchParams] => [
+        `columns[${String(c)}][search][value]=Tokyo`,
+        peopleQuery({ [`columns[${String(c)}][search][value]`]: "Tokyo" }),
+        peopleQuery(),
+      ],
+    ),
+    ...(
+      [
+        ["draw", "2"],
+        ["start", "0"],
+        ["length", "0"],
+        ["search[value]", "a"],
+        ["search[regex]", "false"],
+        ["columns[0][orderable]", "true"],
+        ["columns[5][orderable]", "true"],
+        ["columns[5][search][value]", ""],
+      ] as const
+    ).map(([key, value]): [string, URLSearchParams, URLSearchParams] => [
+      `${key} sent twice`,
+      peopleQuery({}, [[key, value]]),
       peopleQuery(),
+    ]),
+    [
+      "order[0][column] sent twice",
+      peopleQuery(one, [["order[0][column]", "0"]]),
+      peopleQuery(one),
     ],
     [
-      "search[value] sent twice",
-      peopleQuery({}, [["search[value]", "a"]]),
-      peopleQuery(),
-    ],
-    [
-      "columns[0][orderable] sent twice",
-      peopleQuery({}, [["columns[0][orderable]", "true"]]),
-      peopleQuery(),
+      "order[0][dir] sent twice",
+      peopleQuery(one, [["order[0][dir]", "asc"]]),
+      peopleQuery(one),
     ],
   ])("refuses %s with 400 and no body", (_row, refused, allowed) => {
     expect(answerPeople(allowed).status).toBe(200);

@@ -1,9 +1,10 @@
 // The people handler (spec/site.md section 7, API-06 to API-10): DataTables' server-side protocol over PRD-W3's first
-// 50,000 rows. The site's server answers `/api/people` with it, and the gallery's static data mode calls it in the
+// 50,000 rows. The site's server answers `/api/people` with it, and the gallery's static data mode will call it in the
 // browser, so the handler the gallery shows is the one that answers. It reads the request, refuses what it cannot
 // answer, and hands the order, the search and the page to the package's query function.
 import type { DataTableSortEntry } from "@coding_doc/sveltedt";
 import { createLocalQuery } from "@coding_doc/sveltedt/query";
+import { count } from "./count.ts";
 import { syntheticRows, type Person } from "./dataset.ts";
 
 /** A row of the answer: the dataset row's id and the six columns the handler serves. */
@@ -51,9 +52,9 @@ const query = createLocalQuery<Person>({
     name: {},
     position: {},
     office: {},
-    age: {},
+    age: { type: "number" },
     start: { type: "date" },
-    salary: {},
+    salary: { type: "number" },
   },
   locale: "en",
 });
@@ -78,17 +79,10 @@ const ORDER_KEY = /^order\[(0|[1-9]\d*)\]\[(?:column|dir)\]$/;
 const MAX_SEARCH = 255;
 const REFUSED = { status: 400 } as const;
 
-/** A count the protocol sends: the decimal text of a safe non-negative integer, else undefined. */
-export function count(text: string | null): number | undefined {
-  const number = Number(text);
-  return text !== null && /^\d+$/.test(text) && Number.isSafeInteger(number)
-    ? number
-    : undefined;
-}
-
-// The sort the `order[i]` entries ask for, or undefined when they cannot be answered: an index past the columns, a gap
-// before an entry, an entry with one key, an unknown column or direction, or a column named twice. An entry on a column
-// not sent as orderable is skipped, as ssp.class.php skips it.
+// The sort the `order[i]` entries ask for, or undefined when they cannot be answered: a gap before an entry, an entry
+// with one key, an unknown column or direction, or a column named twice (so a seventh entry, or any past the sixth, is
+// refused too). An entry on a column not sent as orderable (`columns[c][orderable]` other than `true`) is skipped, as
+// ssp.class.php skips it. An index written with a leading zero (`order[01]`) is no key the handler reads.
 function sortOf(request: URLSearchParams): DataTableSortEntry[] | undefined {
   const entries = new Set<number>();
   for (const key of request.keys()) {
@@ -98,7 +92,7 @@ function sortOf(request: URLSearchParams): DataTableSortEntry[] | undefined {
   const sort: DataTableSortEntry[] = [];
   const named = new Set<string>();
   for (let i = 0; i < entries.size; i++) {
-    if (!entries.has(i) || i >= COLUMNS.length) return undefined;
+    if (!entries.has(i)) return undefined;
     const column = request.get(`order[${String(i)}][column]`);
     const direction = request.get(`order[${String(i)}][dir]`);
     if (

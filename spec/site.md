@@ -739,15 +739,17 @@ policy.
   filters and PRD-W2's test-mode switches are later parts.
 - Layer: unit (vitest, Node) for the handler; HTTP (`siteServer` on a port the system assigns) for the route.
 
-**API-06** For P, the people handler MUST answer status 200 with `draw` 1, `recordsTotal` and `recordsFiltered` both
-50,000, and `data` the rows from `start`, at most `length` of them, in the dataset's order.
+**API-06** For P, the people handler MUST answer status 200 with the request's `draw` as a number (1 for P),
+`recordsTotal` and `recordsFiltered` both 50,000, and `data` the rows from `start`, at most `length` of them, in the dataset's order.
 - Examples (the test runs every row):
 
   | P with | `data`, by id |
   |---|---|
   | (as is) | p000001 to p000010 |
+  | `length=1` | p000001 |
   | `start=49000`, `length=1000` | p049001 to p050000, 1000 rows: page 50 at 1000 rows per page |
-  | `start=50000` | none (`[]`) |
+  | `start=50000`; `start=9007199254740991` | none (`[]`) |
+  | `draw=7` | p000001 to p000010, with `draw` 7 |
 
   Each row of `data` has exactly the seven keys above, with the dataset row's values. Break that turns it red: the rows
   built as `syntheticRows(1000)`.
@@ -757,9 +759,10 @@ policy.
 - Traces: PRD-W2, PRD-W3.
 
 **API-07** `order[i]` entries on the handler's columns, sent as orderable, MUST order the rows by the first entry, then
-by each next entry among rows equal on the ones before, before `start` and `length` take the page; rows equal on all
-keep the dataset's order, reversed when the first entry is descending, as the query function orders them (LOCAL-13,
-LOCAL-14 of `spec/local.md`); an entry whose column is not sent as orderable is skipped.
+by each next entry among rows equal on the ones before, before `start` and `length` take the page; an entry whose column
+is not sent as orderable (its `columns[c][orderable]` is not the exact text `true`, or is absent) is skipped; rows equal
+on all keep the dataset's order, reversed when the first entry not skipped is descending, as the query function orders
+them (LOCAL-13, LOCAL-14 of `spec/local.md`).
 - Examples (the test runs every row; it computes the expected rows over the 50,000 rows with `Intl.Collator("en")`
   for text, numbers by value, ISO dates as text and the tie rule above):
 
@@ -770,6 +773,10 @@ LOCAL-14 of `spec/local.md`); an entry whose column is not sent as orderable is 
   | `order[0][column]=2`, `order[0][dir]=asc`, `order[1][column]=5`, `order[1][dir]=desc` | office, then salary descending |
   | `order[0][column]=4`, `order[0][dir]=asc`, `start=49990` | start date ascending, the last 10 rows |
   | `order[0][column]=3`, `order[0][dir]=asc`, `columns[3][orderable]=false` | the dataset's order |
+  | `order[0][column]=3`, `order[0][dir]=asc`, `columns[3][orderable]` removed | the dataset's order |
+  | `order[0][column]=3`, `order[0][dir]=desc`, `columns[3][orderable]=false`, `order[1][column]=0`, `order[1][dir]=asc` | name ascending, ties in the dataset's order |
+  | `order[0][column]=3`, `order[0][dir]=asc`, `columns[3][data]=salary` | age ascending (the column by its index, not its `data`) |
+  | `order[01][column]=3`, `order[01][dir]=asc` (no key the handler reads) | the dataset's order |
 
   Break that turns it red: the second entry not read.
 - Reason: PRD-W2 asks for multi-column sort. `ssp.class.php` orders by every `order[i]` entry in turn, skipping one
@@ -787,8 +794,9 @@ columns, `recordsFiltered` counting them and `recordsTotal` staying 50,000; an e
   | `search[value]=` an office name of the staff list | the rows holding that word in any column, counted |
   | `search[value]=` that office in upper case, a space and a position name | the rows holding both words |
   | `search[value]=` a word no row holds | `recordsFiltered` 0, `data` `[]` |
+  | `search[value]=48000`; `search[value]=70` | the rows whose name, position, office, age, start or salary, as text, holds it (computed by the test with a plain filter: a salary of 48000 or 148000, an age of 70, a salary such as 70500) |
 
-  Break that turns it red: `search[value]` not read.
+  Break that turns it red: `search[value]` not read; a column left out of the search.
 - Reason: PRD-W2 asks for a global search; the gallery's search field must search the server's rows (PRD-W10).
 - Layer: unit.
 - Traces: PRD-W2.
@@ -797,7 +805,7 @@ columns, `recordsFiltered` counting them and `recordsTotal` staying 50,000; an e
 - that API-04 would refuse for its `draw`, `start` or `length`;
 - whose `order[i]` names a column outside 0 to 5, a direction other than `asc` and `desc`, or only one of its two
   keys, or names a column a second time;
-- that has an `order[i]` key with i above 5, or with i above 0 and no `order[i-1]`;
+- that has an `order[i]` key with i above 0 and no `order[i-1]` (a seventh entry always names a column a second time);
 - whose `search[regex]` is `true`, whose `search[value]` is over 255 code points, or whose `columns[c][search][value]`
   is not empty;
 - that sends a read key more than once.
@@ -805,13 +813,13 @@ columns, `recordsFiltered` counting them and `recordsTotal` staying 50,000; an e
 
   | Change | Status |
   |---|---|
-  | `draw` removed; `start=-1`; `length=0`; `length=1001`; `length=-1` | 400 |
+  | `draw` removed; `draw=`; `draw=1a`; `draw=0x1`; `start=-1`; `start=1.0`; `start=1.5`; `start=%201` (raw: a space, then 1); `start=%2B1` (raw); `start=9007199254740992`; `length=0`; `length=1001`; `length=-1`; `length=1e1` | 400 |
   | `order[0][column]=6` with `asc`; `order[0][dir]=ASC` with column 0; `order[0][column]=0` alone | 400 |
   | `order[0]` and `order[1]` both on column 3 | 400 |
   | `order[1][column]=0`, `order[1][dir]=asc` and no `order[0]`; `order[6][column]=0`, `order[6][dir]=asc` | 400 |
-  | `search[regex]=true`; `search[value]=` 256 letters; `columns[2][search][value]=Tokyo` | 400 |
+  | `search[regex]=true`; `search[value]=` 256 letters; `columns[c][search][value]=Tokyo` for each c from 0 to 5 | 400 |
   | `search[value]=` 255 letters no row holds | 200, `recordsFiltered` 0 |
-  | `search[value]=a` added to P beside its own; `columns[0][orderable]=true` added to P beside its own | 400 |
+  | one of each group of read keys added to P beside its own: `draw`, `start`, `length`, `search[value]`, `search[regex]`, `columns[0][orderable]`, `columns[5][orderable]`, `columns[5][search][value]`; and `order[0][column]` or `order[0][dir]` added beside an order entry | 400 |
 
   Break that turns it red: a column ordered twice handed to the query function (it throws).
 - Reason: PRD-W2: the endpoint refuses what it cannot answer with an error. The query function throws on a column
