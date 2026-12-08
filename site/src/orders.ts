@@ -11,3 +11,13 @@ export const orders: readonly Order[] = NUMBERS.split(" ").map((number) => ({
   id: `o${number}`,
   name: `Order ${number}`,
 }));
+
+// The list page's long list (LIST-01): the fixed list, then "Order 21" to "Order 1200" in ascending order, long enough
+// for a page of 1000 rows and a page after it
+export const longOrders: readonly Order[] = [
+  ...orders,
+  ...Array.from({ length: 1180 }, (_, i) => ({
+    id: `o${String(i + 21)}`,
+    name: `Order ${String(i + 21)}`,
+  })),
+];
