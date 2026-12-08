@@ -39,8 +39,12 @@ async function bansOf(file: string): Promise<string[]> {
   return bans.map((e) => (typeof e === "string" ? "" : (e.message ?? "")));
 }
 
-// RND-04's ban of {@html}: the Svelte plugin's rule, as the real config sets it
+// RND-04's ban of {@html}: the Svelte plugin's rule, as the real config sets it; EXP-07's global `open` and IMP-01's
+// imports are core rules (IMP-01's harness is its own, below)
 const AT_HTML = "svelte/no-at-html-tags";
+const GLOBALS = "no-restricted-globals";
+const BUTTON_TYPE = "svelte/button-has-type";
+const IMPORTS = "no-restricted-imports";
 async function only(file: string, files: string[]) {
   const config = await configOf(file);
   const parserOptions = { ...config.languageOptions.parserOptions };
@@ -49,8 +53,8 @@ async function only(file: string, files: string[]) {
   const rules: Config["rules"] = {
     "no-restricted-syntax": config.rules["no-restricted-syntax"],
   };
-  if (config.rules[AT_HTML] !== undefined)
-    rules[AT_HTML] = config.rules[AT_HTML];
+  for (const rule of [AT_HTML, GLOBALS, BUTTON_TYPE])
+    if (config.rules[rule] !== undefined) rules[rule] = config.rules[rule];
   return {
     files,
     plugins: { svelte },
@@ -431,10 +435,13 @@ const CLEAN: [string, string, string][] = [
   ["FOOT-04", "const n = document.styleSheets.length;", TS],
   ["FOOT-04", "list.insert(rule); const r = sheet.cssRules;", TS],
 ];
+// The library's own request ban (EXP-07, below) also finds a src, an href and an iframe; its rows are its own
 for (const [id, text, path] of CLEAN)
   test(`${id}: ${text} in ${path} stays clean`, async () => {
     assert.deepEqual(
-      (await findings(text, path)).map((m) => m.message.slice(0, 60)),
+      (await findings(text, path))
+        .filter((m) => !m.message.startsWith(S3))
+        .map((m) => m.message.slice(0, 60)),
       [],
     );
   });
@@ -533,5 +540,519 @@ test("GATE-03: no site component carries the spread ban, and each keeps every ot
       severity === 2 || severity === "error",
       `${file} lacks ${AT_HTML} as an error`,
     );
+  }
+});
+
+// EXP-07 (spec/table.md, PRD-S3): the library's source starts no request, sets no cookie, uses no web storage and
+// starts no download. Each row is a finding of the ban in the file kind it is written for; the globals `open` and
+// `history` are no-restricted-globals', the rest no-restricted-syntax's. Its own lists, as BANNED's rows are bans
+// every component keeps, and the site fetches.
+const S3 = "a request, a cookie, web storage or a download (PRD-S3, EXP-07)";
+// EXP-07's lists as its statement gives them, written out here and not read from the config, so a name the config
+// drops goes red: each name alone, as a reference and in brackets; each URL property assigned, as an object key and
+// through setAttribute; each URL attribute in markup and through setAttribute; each loading element written out and as
+// svelte:element; `open` and `history` on each window and document, also as a member and behind stacked casts
+const S3_NAMES = [
+  "fetch",
+  "XMLHttpRequest",
+  "WebSocket",
+  "WebTransport",
+  "EventSource",
+  "RTCPeerConnection",
+  "sendBeacon",
+  "Worker",
+  "SharedWorker",
+  "serviceWorker",
+  "importScripts",
+  "cookie",
+  "cookieStore",
+  "localStorage",
+  "sessionStorage",
+  "indexedDB",
+  "caches",
+  "createObjectURL",
+  "showSaveFilePicker",
+  "showOpenFilePicker",
+  "showDirectoryPicker",
+  "fetchLater",
+  "WebSocketStream",
+  "location",
+  "navigation",
+  "Image",
+  "Audio",
+];
+const URL_PROPS = [
+  "src",
+  "srcset",
+  "href",
+  "action",
+  "formAction",
+  "poster",
+  "ping",
+  "download",
+];
+const URL_ATTRS = [
+  ...URL_PROPS.filter((a) => a !== "formAction"),
+  "formaction",
+  "xlink:href",
+  "data",
+  "background",
+  "manifest",
+];
+const LOADERS = [
+  "form",
+  "iframe",
+  "frame",
+  "object",
+  "embed",
+  "portal",
+  "base",
+  "meta",
+];
+const EXP07_FORMS: [string, string][] = [
+  ...S3_NAMES.flatMap((n): [string, string][] => [
+    [`const v = ${n};`, TS],
+    [`const v = holder["${n}"];`, TS],
+  ]),
+  ...["open", "submit", "requestSubmit", ...URL_PROPS].map(
+    (n): [string, string] => [`const v = el["${n}"];`, TS],
+  ),
+  ...URL_PROPS.flatMap((n): [string, string][] => [
+    [`el.${n} = x;`, TS],
+    [`Object.assign(el, { ${n}: x });`, TS],
+  ]),
+  ...URL_ATTRS.flatMap((n): [string, string][] => [
+    [`<div ${n}={x}></div>`, SVELTE],
+    [`el.setAttribute("${n}", x);`, TS],
+    [`el.setAttributeNS(ns, "${n}", x);`, TS],
+  ]),
+  ["el.setAttribute(`src`, x);", TS],
+  ...LOADERS.flatMap((n): [string, string][] => [
+    [
+      ["embed", "base", "meta"].includes(n) ? `<${n} />` : `<${n}></${n}>`,
+      SVELTE,
+    ],
+    [`<svelte:element this="${n}"></svelte:element>`, SVELTE],
+    [`<svelte:element this={"${n}"}></svelte:element>`, SVELTE],
+  ]),
+  ...[
+    "window",
+    "globalThis",
+    "self",
+    "top",
+    "parent",
+    "opener",
+    "frames",
+    "document",
+  ].map((o): [string, string] => [`${o}.open(x);`, TS]),
+  ["el.ownerDocument.open();", TS],
+  ["(window as Window).open(x);", TS],
+  ...[
+    "window",
+    "globalThis",
+    "self",
+    "top",
+    "parent",
+    "opener",
+    "document",
+    "frames",
+  ].flatMap((o): [string, string][] => [
+    [`const { open: o } = ${o};`, TS],
+    [`const { history: h } = ${o};`, TS],
+    [`${o}.history.back();`, TS],
+  ]),
+  ["const { open } = el.ownerDocument;", TS],
+  ["ctx.window.open(x);", TS],
+  // a window of a window: an iframe's top, parent or opener
+  ["window.top.open(x);", TS],
+  ["window.top!.open(x);", TS],
+  ["globalThis.parent.history.back();", TS],
+  ["const { history: h } = window.opener;", TS],
+  ["el.ownerDocument.defaultView.parent.open(x);", TS],
+  // a cast or `!` on the inner window
+  ["el.ownerDocument.defaultView!.parent.open(x);", TS],
+  ["(window as unknown as Window)!.top.history.back();", TS],
+  [
+    "const { open: o } = (el.ownerDocument as Document).defaultView!.opener;",
+    TS,
+  ],
+  ["x.document.history.back();", TS],
+  // stacked casts and `!`, on a name and on a member
+  ["(window as unknown as Window).open(x);", TS],
+  ["(window as unknown as Window)!.history.back();", TS],
+  ["const { open: o } = window as unknown as Window;", TS],
+  ["const { history: h } = window!;", TS],
+  ["(el.ownerDocument as Document).open();", TS],
+  ["el.defaultView!.history.back();", TS],
+  ["(navigator as unknown as Navigator).storage.persist();", TS],
+  ["navigator!.storage.persist();", TS],
+  ["(ctx.audioWorklet as unknown as AudioWorklet).addModule(u);", TS],
+  ["(window as Window).history.back();", TS],
+  ["el.ownerDocument.defaultView?.history.back();", TS],
+  ["window.navigator.storage.getDirectory();", TS],
+  ["ctx.audioWorklet.addModule(u);", TS],
+  ["paintWorklet.addModule(u);", TS],
+  ['<a href="https://x.example/#top">x</a>', SVELTE],
+  ['<a ping="#x">x</a>', SVELTE],
+  ['<img src="#x" alt="" />', SVELTE],
+  ["<svelte:element this={tag} href={x}></svelte:element>", SVELTE],
+  ["<img SRC={x} alt='' />", SVELTE],
+  ['el.style.cssText = "src(x)";', TS],
+  ['el.style.cssText = "background: URL(x.png)";', TS],
+  ['<button type="SUBMIT">x</button>', SVELTE],
+  ['<button type="image">x</button>', SVELTE],
+  ["this.el.src = x;", TS],
+  ["class C { [location]() {} }", TS],
+  ["window!.open(x);", TS],
+  ["const { open: o } = window;", TS],
+  ['await import("https://cdn.example/x.js");', TS],
+  ["import(x);", TS],
+  ["history.back();", TS],
+  ['window.history.pushState(s, "", u);', TS],
+  ["navigator.storage.getDirectory();", TS],
+  ["CSS.paintWorklet.addModule(u);", TS],
+  ['el.style.setProperty("background-image", `url(${u})`);', TS],
+  ["el.style.backgroundImage = `url(${u})`;", TS],
+  ['el.style.cssText = "background: url(x.png)";', TS],
+  ["el.style.cssText = \"background: url('x.png')\";", TS],
+  ['new FontFace("x", "url(x.woff2)");', TS],
+  ['el.style.maskImage = "image-set(\\"x.png\\" 1x)";', TS],
+  ['<svg><rect fill="url(https://cdn.example/y.svg#g)" /></svg>', SVELTE],
+  ['<button type="submit">x</button>', SVELTE],
+  ['<input type="image" alt="x" />', SVELTE],
+  ['<a href="https://x.example">x</a>', SVELTE],
+];
+const REQUESTS: [string, string][] = [
+  ['fetch("/rows");', TS],
+  ['window.fetch("/rows");', TS],
+  ['globalThis.fetch("/rows");', TS],
+  ['self.fetch("/rows");', TS],
+  ['navigator.fetch("/rows");', TS],
+  ['document.fetch("/rows");', TS],
+  ['window["fetch"]("/rows");', TS],
+  ["globalThis[`fetch`](x);", TS],
+  ["const { fetch: get } = globalThis;", TS],
+  ["const o = { [fetch]: 1 };", TS],
+  ["new XMLHttpRequest();", TS],
+  ["new WebSocket(x);", TS],
+  ["new WebTransport(x);", TS],
+  ["new EventSource(x);", TS],
+  ["new RTCPeerConnection();", TS],
+  ["navigator.sendBeacon(x, y);", TS],
+  ["new Worker(x);", TS],
+  ["new SharedWorker(x);", TS],
+  ["navigator.serviceWorker.register(x);", TS],
+  ["importScripts(x);", TS],
+  ['document.cookie = "a=1";', TS],
+  ["cookieStore.set(x, y);", TS],
+  ['localStorage.setItem("a", x);', TS],
+  ['window.sessionStorage.setItem("a", x);', TS],
+  ['indexedDB.open("a");', TS],
+  ['caches.open("a");', TS],
+  ["URL.createObjectURL(blob);", TS],
+  ["location.assign(x);", TS],
+  ["window.location.href = x;", TS],
+  ["location.replace(x);", TS],
+  ["navigation.navigate(x);", TS],
+  ["new Image();", TS],
+  ["new Audio(x);", TS],
+  ["open(x);", TS],
+  ["window.open(x);", TS],
+  ["globalThis.open(x);", TS],
+  ['window["open"](x);', TS],
+  ["el.ownerDocument.defaultView.open(x);", TS],
+  ["form.submit();", TS],
+  ["form.requestSubmit();", TS],
+  ['el.setAttribute("src", x);', TS],
+  ['el.setAttribute("HREF", x);', TS],
+  ['el.setAttribute("download", "");', TS],
+  ['el.setAttributeNS(XLINK, "xlink:href", x);', TS],
+  ["img.src = x;", TS],
+  ["a.href = x;", TS],
+  ["a.download = x;", TS],
+  ["button.formAction = x;", TS],
+  ['el["src"] = x;', TS],
+  ["Object.assign(img, { src: x });", TS],
+  ['Object.assign(a, { "href": x });', TS],
+  ['<img src={x} alt="" />', SVELTE],
+  ["<img {src} alt='' />", SVELTE],
+  ['<img srcset={x} alt="" />', SVELTE],
+  ["<a href={x}>x</a>", SVELTE],
+  ['<a href="#t" download>x</a>', SVELTE],
+  ["<button formaction={x}>x</button>", SVELTE],
+  ["<video poster={x}></video>", SVELTE],
+  ['<object data={x} title="x"></object>', SVELTE],
+  ["<form><button>x</button></form>", SVELTE],
+  ['<iframe title="x"></iframe>', SVELTE],
+  ["<embed />", SVELTE],
+  ['<base target="_blank" />', SVELTE],
+  ['<meta http-equiv="refresh" content="0" />', SVELTE],
+  ['<svelte:element this="form"></svelte:element>', SVELTE],
+  ['<svelte:element this={"iframe"}></svelte:element>', SVELTE],
+  ['<script lang="ts">fetch(x);</script>', SVELTE],
+  ...EXP07_FORMS,
+];
+// @spec("EXP-07")
+for (const [text, path] of REQUESTS)
+  test(`EXP-07 row: ${text} in ${path} is a finding of "${S3}"`, async () => {
+    const found = await findings(text, path);
+    assert.ok(
+      found.some((m) => m.message.includes(S3)),
+      JSON.stringify(found.map((m) => m.message.slice(0, 60))),
+    );
+  });
+
+// @spec("EXP-07")
+test("EXP-07: a button with no type is a finding of svelte/button-has-type, as it would submit a form around the table", async () => {
+  const found = await findings("<button>x</button>", SVELTE);
+  assert.ok(
+    found.some((m) => m.ruleId === BUTTON_TYPE),
+    JSON.stringify(found.map((m) => m.ruleId)),
+  );
+});
+
+// A near miss of each EXP-07 ban stays clean: a ban that fires on everything goes red here
+const NEAR: [string, string][] = [
+  ["const open = (x: number) => x; open(1); pop.open = true;", TS],
+  ["dialog.open; el.showPopover(); el.togglePopover();", TS],
+  ["const send = props.send; send({ request: x }); const fetched = 1;", TS],
+  ["const page = { offset: 0, limit: 10 }; const loc = x.locale;", TS],
+  ['el.setAttribute("aria-label", x); el.setAttribute("data-id", x);', TS],
+  ["el.dataset.id = x; el.title = x; const s = el.src;", TS],
+  ["event.submitter; const storage = 1;", TS],
+  ['<p data-id={x} title={x}>x</p><button type="button">x</button>', SVELTE],
+  ['<svelte:element this="p"></svelte:element>', SVELTE],
+  [
+    '<svelte:element this={tag}></svelte:element><svelte:element this={"p"}></svelte:element>',
+    SVELTE,
+  ],
+  ["<Form /><Meta /><Base />", SVELTE],
+  [
+    '<a href="#end">x</a><a HREF="#top">x</a><a href="#{id}-end">x</a><svg><use href="#icon" /><use xlink:href="#icon" /><rect fill="url(#g)" /></svg>',
+    SVELTE,
+  ],
+  ['<button type="button">x</button><input type="search" />', SVELTE],
+  [
+    'const ref = "url(#g)"; const t = "a url"; const history = []; history.push(1);',
+    TS,
+  ],
+  ["<Part data={x} {href} src={y} />", SVELTE],
+  [
+    'const o = { location: "before", action: "hide", src: 1 }; class C { cookie = 1; action = ""; m() { this.action = "x"; } }',
+    TS,
+  ],
+  ["interface T { navigation: string; caches: number; fetch(): void }", TS],
+  ["class C { location() { return 1; } }", TS],
+  ["class P { open() {} m() { this.open(); new P().open(); } }", TS],
+  [
+    "abstract class A { abstract location: string; abstract fetch(): void }",
+    TS,
+  ],
+  [
+    "abstract class B { accessor location = 1; abstract accessor caches: number }",
+    TS,
+  ],
+  ["row.parent.open(); node.top.history;", TS],
+  ["props.storage.get(); const s = x.storage; registry.addModule(x);", TS],
+  [`const a = "sdturl(1)"; const b = "url('#g')"; const c = 'url("#g")';`, TS],
+
+  [
+    "const { open } = props; const { history } = props; el.document2.opened; x.submit; props.onsubmit();",
+    TS,
+  ],
+  [
+    'el.setAttributeNS("src", "aria-label", x); el.setAttribute("datatype", x);',
+    TS,
+  ],
+];
+for (const [text, path] of NEAR)
+  test(`EXP-07: ${text} in ${path} stays clean`, async () => {
+    assert.deepEqual(
+      (await findings(text, path)).map((m) => m.message.slice(0, 60)),
+      [],
+    );
+  });
+
+// @spec("EXP-07")
+test("EXP-07: every tracked component source file is linted with the request bans, the globals open and history included", async () => {
+  await everySourceHas(() => [S3]);
+  for (const file of sources) {
+    const entry = (await configOf(file)).rules[GLOBALS] as
+      | [Linter.RuleSeverity, ...{ name: string; message?: string }[]]
+      | undefined;
+    assert.ok(
+      entry &&
+        (entry[0] === 2 || entry[0] === "error") &&
+        entry
+          .slice(1)
+          .some((g) => typeof g === "object" && g.name === "open") &&
+        entry
+          .slice(1)
+          .some((g) => typeof g === "object" && g.name === "history"),
+      `${file} lacks the ban of the globals open and history`,
+    );
+    if (!file.endsWith(".svelte")) continue;
+    const type = (await configOf(file)).rules[BUTTON_TYPE];
+    const severity = Array.isArray(type) ? type[0] : type;
+    assert.ok(
+      severity === 2 || severity === "error",
+      `${file} lacks ${BUTTON_TYPE}`,
+    );
+  }
+});
+
+test("EXP-07: the library's tests, the site and the scripts carry no request ban (the site fetches)", async () => {
+  const others = [
+    ...tracked("src/lib").filter((f) => f.endsWith(".test.ts")),
+    ...tracked("site", "scripts"),
+  ];
+  assert.ok(
+    others.some((f) => f.startsWith("site/")),
+    "no site file was found",
+  );
+  for (const file of others) {
+    assert.ok(
+      !(await bansOf(file)).some((b) => b.startsWith(S3)),
+      `${file} has the request ban`,
+    );
+    const globals = (await configOf(file)).rules[GLOBALS];
+    assert.ok(
+      globals === undefined ||
+        (Array.isArray(globals) ? globals[0] : globals) === 0 ||
+        (Array.isArray(globals) ? globals[0] : globals) === "off",
+      `${file} bans a global`,
+    );
+  }
+});
+
+// IMP-01 (spec/site.md, PRD-W1): the site imports SvelteDT only through the package's exports. Its harness lints with
+// no-restricted-imports as a real site file computes it, a .ts and a .svelte one.
+for (const file of ["site/src/main.ts", "site/src/ListPage.svelte"])
+  assert.ok(
+    existsSync(`${ROOT}${file}`),
+    `${file}, IMP-01's config source, is gone`,
+  );
+async function importsOnly(file: string, files: string[]) {
+  const config = await configOf(file);
+  const parserOptions = { ...config.languageOptions.parserOptions };
+  delete parserOptions.projectService;
+  delete parserOptions.project;
+  return {
+    files,
+    plugins: { svelte },
+    languageOptions: { ...config.languageOptions, parserOptions },
+    rules: { [IMPORTS]: config.rules[IMPORTS] },
+  };
+}
+const siteLint = new ESLint({
+  cwd: ROOT,
+  overrideConfigFile: true,
+  overrideConfig: [
+    await importsOnly("site/src/main.ts", ["**/*.ts"]),
+    await importsOnly("site/src/ListPage.svelte", ["**/*.svelte"]),
+  ],
+});
+async function siteImports(text: string, filePath: string) {
+  const [r] = await siteLint.lintText(text, {
+    filePath: `${ROOT}${filePath}`,
+  });
+  assert.ok(r, "ESLint returned no result");
+  assert.deepEqual(
+    r.messages.filter((m) => m.fatal || m.ruleId === null),
+    [],
+    `${filePath} did not lint`,
+  );
+  return r.messages.map((m) => m.message);
+}
+const OUTSIDE = "SvelteDT from outside its exports (IMP-01, PRD-W1)";
+const RECORD_004 = "a part or view.svelte.ts from outside src/lib (record 004";
+const SITE_TS = "site/src/canary.ts";
+const SITE_SVELTE = "site/src/Canary.svelte";
+const SITE_DEEP = "site/browser/canary.spec.ts";
+const IMPORT_ROWS: [string, string, string][] = [
+  [
+    'import { DataTable } from "../../src/lib/DataTable.svelte";',
+    SITE_TS,
+    OUTSIDE,
+  ],
+  ['export { DataTable } from "../../src/lib/index.ts";', SITE_TS, OUTSIDE],
+  ['import { DataTable } from "../../dist/index.js";', SITE_TS, OUTSIDE],
+  ['import "../../src/lib/styles.css";', SITE_TS, OUTSIDE],
+  ['import { DataTable } from "./../../src/lib";', SITE_TS, OUTSIDE],
+  [
+    'import { DataTable } from "../src/lib/index.ts";',
+    "site/server.ts",
+    OUTSIDE,
+  ],
+  [
+    '<script lang="ts">import { DataTable } from "../../src/lib/DataTable.svelte";</script>',
+    SITE_SVELTE,
+    OUTSIDE,
+  ],
+  [
+    'import { DataTable } from "@coding_doc/sveltedt/src/lib/DataTable.svelte";',
+    SITE_TS,
+    OUTSIDE,
+  ],
+  [
+    'import { DataTable } from "@coding_doc/sveltedt/dist/index.js";',
+    SITE_TS,
+    OUTSIDE,
+  ],
+  // record 004's own pattern, which the site's block repeats: a path no IMP-01 branch reads
+  ['import P from "lib/src/lib/parts/Pager.svelte";', SITE_TS, RECORD_004],
+];
+// @spec("IMP-01")
+for (const [text, path, ban] of IMPORT_ROWS)
+  test(`IMP-01 row: ${text} in ${path} is a finding of "${ban}"`, async () => {
+    const found = await siteImports(text, path);
+    assert.ok(
+      found.some((m) => m.includes(ban)),
+      JSON.stringify(found.map((m) => m.slice(0, 80))),
+    );
+  });
+
+const IMPORT_NEAR: [string, string][] = [
+  ['import { DataTable } from "@coding_doc/sveltedt";', SITE_TS],
+  [
+    'import { createConnection } from "@coding_doc/sveltedt/connection";',
+    SITE_TS,
+  ],
+  ['import "@coding_doc/sveltedt/styles.css";', SITE_TS],
+  ['import { rows } from "../lib/rows.ts";', SITE_TS],
+  ['import { columns } from "./columns.ts";', SITE_TS],
+  ['import { x } from "../src/library/x.ts";', "site/server.ts"],
+  ['import { x } from "../../distinct/x.ts";', SITE_TS],
+  ['import { x } from "@coding_doc/sveltedt/srcs";', SITE_TS],
+  ['import { x } from "@coding_doc/sveltedt-extra/src/x";', SITE_TS],
+  ['import { pages } from "../src/release.ts";', SITE_DEEP],
+  ['import { check } from "../../scripts/check-stylesheet.ts";', SITE_DEEP],
+  ['import { texts } from "../../test/date-texts.ts";', SITE_TS],
+];
+for (const [text, path] of IMPORT_NEAR)
+  test(`IMP-01: ${text} in ${path} stays clean`, async () => {
+    assert.deepEqual(await siteImports(text, path), []);
+  });
+
+// @spec("IMP-01")
+test("IMP-01: every tracked site source file is linted with the exports ban and record 004's", async () => {
+  const site = execFileSync("git", ["ls-files", "site"], {
+    cwd: ROOT,
+    encoding: "utf8",
+  })
+    .split("\n")
+    .filter((f) => /\.(svelte|ts|js|mjs)$/.test(f));
+  assert.ok(site.length > 0, "no site source file was found");
+  for (const file of site) {
+    if (await real.isPathIgnored(file)) continue;
+    const entry = (await configOf(file)).rules[IMPORTS] as
+      [Linter.RuleSeverity, { patterns?: { message?: string }[] }] | undefined;
+    const messages = (entry?.[1]?.patterns ?? []).map((p) => p.message ?? "");
+    for (const ban of [OUTSIDE, RECORD_004])
+      assert.ok(
+        (entry?.[0] === 2 || entry?.[0] === "error") &&
+          messages.some((m) => m.includes(ban)),
+        `${file} lacks "${ban}"`,
+      );
   }
 });

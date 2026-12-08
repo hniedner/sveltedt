@@ -1,5 +1,5 @@
-// check-stylesheet: THEME-01, 02, 04, 12, 13, 34, 46, 47 and 57 (spec/table.md) over the package's stylesheet, the
-// example token set and the styling guide.
+// check-stylesheet: THEME-01, 02, 04, 12, 13, 34, 46, 47 and 57 and EXP-07 (spec/table.md) over the package's
+// stylesheet, the example token set and the styling guide.
 //   node scripts/check-stylesheet.ts [--root <dir>]
 // Exit codes (docs/engineering/gates.md, G1): 0 pass, 1 finding, 2 usage or crash, 3 could not check.
 import { readFileSync } from "node:fs";
@@ -544,6 +544,26 @@ const isMarked = (node: ChildNode): boolean =>
   (node.type === "atrule" &&
     /^(?:-\w+-)?keyframes$|^font-face$|^property$/i.test(node.name));
 
+/**
+ * The CSS functions that load a resource: url() (and its string form src()), image-set() and its prefixed form. A
+ * string that only spells one, as in `content: "url(x)"`, is a finding too: the stylesheet needs none.
+ */
+const LOADS = /(?:-webkit-image-set|\b(?:url|src|image-set))\(/gi;
+
+/** EXP-07 (PRD-S3): a resource the browser would load for the stylesheet is a request the component starts. */
+function loadFindings(node: ChildNode): Finding[] {
+  const [where, text] =
+    node.type === "decl"
+      ? [node.prop, node.value]
+      : node.type === "atrule" && !/^import$/i.test(node.name)
+        ? [`@${node.name}`, node.params]
+        : ["", ""];
+  return [...text.matchAll(LOADS)].map(([call]) => ({
+    id: "EXP-07",
+    message: `${where}: ${call}) loads a resource`,
+  }));
+}
+
 export function analyse(
   css: string,
   specs: Map<string, boolean>,
@@ -580,6 +600,7 @@ export function analyse(
         id: "THEME-04",
         message: `the stylesheet holds an @${node.name} rule`,
       });
+    findings.push(...loadFindings(node));
     if (node.type === "rule" && !inKeyframes(node)) {
       ruleSpec(node, (spec, text) => {
         reads.selectors++;

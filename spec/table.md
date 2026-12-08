@@ -7,7 +7,8 @@
 - **Scope:** the statements a read-only table needs: rows in the given order with text or snippet cells, the
   loading, failed, empty and busy states, the invalid-input alert, the `heading` and `actions` snippets, the words as
   props, the APG table pattern, no global footprint, and theming by prefixed tokens; the strict-policy rules for
-  the component source (no raw-HTML path, no injected style, link or script, no inline style). Then server-driven
+  the component source (no raw-HTML path, no injected style, link or script, no inline style, and no request, cookie,
+  web storage or download). Then server-driven
   multi-column sort, the pager, ids that stay unique per instance and across hydration, numbers through replaceable
   functions, and focus and window scroll after a sort or pager intent. Then slow loads: the progress indicator,
   "Cancel", the stopped state and "Try again".
@@ -493,9 +494,11 @@ otherwise.
   | `failed` | false | "false" |
 
   A rerender from the second row to the first turns "true" into "false".
-- Reason: assistive technology learns that the content is about to change.
+- Reason: assistive technology learns that the content is about to change. `aria-busy` on the table is also a
+  documented state selector (PRD-K3): an application's style rules select the loading table by it, so it stays on the
+  `table` and off the region.
 - Layer: component.
-- Traces: PRD-B15.
+- Traces: PRD-B15, PRD-K3.
 
 **STATE-05** While `status` is `ready` and `busy` is true, the table MUST keep showing the rows it was given.
 - Example: 25 rows with `status 'ready'` and `busy true`: 25 body rows are shown.
@@ -548,7 +551,7 @@ life): STATE-04 (`status 'stopped'`: "false"); A11Y-05 (`status 'stopped'`: the 
 from `failed` to `stopped`); RND-13 (`status 'stopped'`: "Loading stopped" is not shown; `status 'loading'` with
 `oncancel` passed, at 6000 ms: no progress indicator, no "Still loading", no "Cancel"; `status 'loading'`, at
 1100 ms `columns []`: no progress indicator); RND-14 and EXP-02 (`status
-'stopped'`, with and without `onretry`); EXP-01 and EXP-03 (the same states); FOOT-01 and FOOT-03 (a rerender run
+'stopped'`, with and without `onretry`); EXP-01 (the same states); FOOT-01 and FOOT-03 (a rerender run
 through the indicator, the still-loading text with "Cancel", `stopped` with "Try again" and `failed` with "Try
 again"); FOOT-02 (the same run, with a press on each button).
 
@@ -1240,11 +1243,49 @@ that does not focus a button on a click.
 - Layer: component.
 - Traces: PRD-B17.
 
-**EXP-03** The component MUST NOT start a download.
-- Example: `URL.createObjectURL` is replaced by a spy (the simulated DOM has none); during mount, a rerender through
-  every state of EXP-02 and a Tab through the table, the spy is not called and no `a[download]` element appears.
-- Reason: downloads are the consumer's; a component that writes files works around the consumer's policy.
-- Layer: component.
+**EXP-07** The library's source (`src/lib` outside its test files: the table, the local data source and the
+connection helper) MUST start no request, set no cookie, use no web storage and start no download; data comes in
+through the props and goes out only through the application's `send`.
+- Examples (the lint finds each name of each row in each form below, in a `.ts` file or a component of `src/lib`. Its
+  test plants each name of the first three rows as a global and in brackets, `fetch` in each other form, the names
+  excepted next in the forms given for them, each name of the URL and element rows in each form its row names, and each
+  script and markup form of the CSS row with at least one of its names. Each name of the first three rows but
+  `addModule`, `import()`, `navigator.storage`, `history`, `open`, `submit()` and `requestSubmit()` is caught as a
+  global, as a member of `window`, `globalThis`, `self`, `navigator` or `document`, destructured, and in brackets as a
+  string or a template without substitutions, but not as a key of an object literal, a class or an interface, which is
+  the library's own name. A window or a document is the name `window`, `globalThis`, `self`, `top`, `parent`, `opener`,
+  `frames` or `document`, a member named `window`, `defaultView`, `document` or `ownerDocument`
+  (`el.ownerDocument.defaultView`), or one of those eight names as a member of either (`window.top`,
+  `el.ownerDocument.defaultView!.parent`, not a tree's own `row.parent`); the window as a whole and the inner window of
+  such a member each behind up to three casts or `!`. `open` is caught as the global, called on a window or a document,
+  destructured from one in a declaration and in brackets; `history` as the global, as a member of a window and
+  destructured from one in a declaration; `navigator.storage` on `navigator` or a member named so, each behind up to
+  three casts or `!`; `addModule` on a name or a member that ends in `Worklet`, likewise; `submit()` and
+  `requestSubmit()` called and in brackets; `import()` in its one form):
+
+  | Kind | Banned |
+  |---|---|
+  | a request | `fetch`, `XMLHttpRequest`, `WebSocket`, `WebTransport`, `EventSource`, `RTCPeerConnection`, `sendBeacon`, `Worker`, `SharedWorker`, `serviceWorker`, `importScripts`, `Image`, `Audio`, `fetchLater`, `WebSocketStream`, a worklet's `addModule`, and any dynamic `import()` |
+  | a cookie or web storage | `cookie`, `cookieStore`, `localStorage`, `sessionStorage`, `indexedDB`, `caches`, `navigator.storage` |
+  | a download or a navigation | `createObjectURL`, `showSaveFilePicker`, `showOpenFilePicker`, `showDirectoryPicker`, `location`, `navigation`, `history`, `open` on a window or a document (`window.open`, `(window as Window).open`, `document.open`), `submit()`, `requestSubmit()`; in markup a `button` with no `type` (the lint rule `svelte/button-has-type`) and a `button` or `input` of type `submit` or `image`, each of which submits a form the application puts around the table |
+  | a URL the browser loads, follows or submits to | on an element in markup (not a component's prop) the attributes `src`, `srcset`, `href`, `xlink:href`, `action`, `formaction`, `poster`, `ping`, `download`, `data`, `background` and `manifest`, an `href` or `xlink:href` whose value starts with `#` (a place in the page) excepted; in a script `setAttribute` or `setAttributeNS` of one of them, or an assignment (not to a field of `this`) or a key in `Object.assign` of the properties `src`, `srcset`, `href`, `action`, `formAction`, `poster`, `ping` and `download` |
+  | an element that loads, submits or navigates by itself | `form`, `iframe`, `frame`, `object`, `embed`, `portal`, `base` and `meta`, written out or as `svelte:element` with a fixed name |
+  | a CSS resource | in the package's stylesheet `url()`, `src()`, `image-set()` and `-webkit-image-set()` in a declaration or an at-rule's prelude (the stylesheet check; an `@import` is THEME-04's); in a string or template of a script and an attribute value in markup (an inline style set from a script, an SVG paint) `url(`, `src(` or `image-set(` not followed by `#`, bare or quoted |
+
+  A near miss of each stays clean: a local `open`, a dialog's `open` read, the library's own `open()` method, `open`
+  destructured from the props, `send`, `title`, `data-*` and `datatype` attributes, reading `src`, components named
+  `Form`, `Meta` and `Base`, a component's `data`, `href` and `src` props, `location`, `action`, `src` and `fetch` as
+  object, class (abstract and accessor too) and interface keys and methods, `this.action` assigned, `storage` and
+  `addModule` on other objects, an `href` or `url()` to `#` a place in the page, `sdturl(1)`, a `button` of type
+  `button`, a local `history`, `svelte:element` with another or a variable name, a CSS name that only ends in `url`, a
+  `local()` font, and an `@import url()`, which is THEME-04's alone. Every tracked source file of `src/lib` is linted
+  with these bans; the library's tests, the site and the scripts are not. A name reached through a variable, built from
+  strings or reached indirectly, and an API the list does not name, are left to review, and the lint reads the library's
+  own source, not Svelte's runtime or the code of a dependency.
+- Reason: data and its destinations are the consumer's (PRD-S3); downloads and their file formats are the consumer's
+  too, so the table has no built-in export (PRD-B17). A static ban reads every path of the source, where a runtime spy
+  sees only the paths a test drives, and it names what to write instead.
+- Layer: static check.
 - Traces: PRD-S3, PRD-B17.
 
 ### The panels snippet (milestone 4)
@@ -2075,8 +2116,10 @@ after it passes the new order and rows, or a failure.
 
   The column group states the case where the lead column is hidden in its own statement.
 - Reason: the APG sortable table puts `aria-sort` on one header at a time; several would announce conflicting orders.
+  `aria-sort` on the lead header is also a documented state selector (PRD-K3): an application's style rules select
+  the sorted column's header by it.
 - Layer: component.
-- Traces: PRD-A2.
+- Traces: PRD-A2, PRD-K3.
 
 **SORT-09** A sort button's accessible name MUST be its visible label alone, in every sort state, and the button MUST
 carry no `aria-label` attribute.
@@ -2550,8 +2593,10 @@ offsets on the page grid.
 - Example: `offset 25, limit 25, total 130`: "Page 2" has `aria-current="page"`; no other element in the pager has
   `aria-current`.
 - Reason: assistive technology announces which page is shown, and colour alone would not (WCAG 1.4.1).
+  `aria-current="page"` is also a documented state selector (PRD-K3): an application's style rules select the current
+  page's button by it.
 - Layer: component.
-- Traces: PRD-B9, PRD-A1.
+- Traces: PRD-B9, PRD-A1, PRD-K3.
 
 **PAGE-12** A press on the current page's button MUST emit nothing while `offset` is that page's own offset.
 - Example: `offset 25, limit 25, total 130`: pressing "Page 2" calls neither `onpage` nor `onsize`.
@@ -4462,9 +4507,10 @@ words and the column's label, and a press MUST emit `oncolumnstate` once with th
   `order` in the emitted state lists every given column once, in the order shown, and no other id: with `order`
   `['gone', 'date']`, "Move later Date" emits `order: ['name', 'date', 'code']`. The name of each button is its visible words followed by
   the label, so the visible words stay in the name (WCAG 2.5.3).
-- Reason: the keyboard and single-pointer way to reorder (PRD-B11 (a), WCAG 2.5.7); one press is one change.
+- Reason: the keyboard and single-pointer way to reorder (PRD-B11 (a), WCAG 2.5.7), so the grip's drag (COL-14) has
+  both (PRD-A7); one press is one change.
 - Layer: real browser (Chromium, Firefox, WebKit).
-- Traces: PRD-B11, PRD-B2, PRD-A1.
+- Traces: PRD-B11, PRD-B2, PRD-A1, PRD-A7.
 
 **COL-10** "Move earlier" of the first column that is not `sticky` and "Move later" of the last MUST be `aria-disabled="true"`, and a press
 on either MUST emit nothing and leave focus on it.
@@ -4791,9 +4837,10 @@ to 50 and 1000, and nothing when the width would not change.
   Left widens it. With Alt, Ctrl or Meta held, the key is the browser's (Alt+Left is Back in Chrome and Firefox on
   Windows and Linux): no call, its default not prevented.
 - Reason: one key step is one change, never a flood (PRD-B12); arrows move the separator the way they point, and the
-  APG pattern uses Left and Right for a vertical separator.
+  APG pattern uses Left and Right for a vertical separator. The keys are the keyboard way of the separator's drag
+  (PRD-A7); the chooser's buttons of COL-32 are its single-pointer way.
 - Layer: component (the right-to-left row: real browser, Chromium, Firefox, WebKit).
-- Traces: PRD-B12, PRD-B2, PRD-I3.
+- Traces: PRD-B12, PRD-B2, PRD-I3, PRD-A7.
 
 **COL-31** A pointer drag of a separator MUST emit `oncolumnstate` once, on the release, with the column's width at the
 release, wherever the pointer is, and only when that width differs from the one the drag started at; Escape during the
@@ -4870,9 +4917,10 @@ with the button `aria-disabled="true"` and keeping focus, at the bound it cannot
   | 1000 | "Wider Name" | no call; the button has `aria-disabled="true"` and keeps focus |
 
 - Reason: a single-pointer way that needs no drag (WCAG 2.5.7: keyboard operation alone does not meet it, FETCHED
-  2026-11-19; PRD-B12); a disabled control keeps the user's place (as COL-10).
+  2026-11-19; PRD-B12), so the separator's drag (COL-31) has one (PRD-A7); a disabled control keeps the user's place
+  (as COL-10).
 - Layer: real browser (Chromium, Firefox, WebKit).
-- Traces: PRD-B12, PRD-A1.
+- Traces: PRD-B12, PRD-A1, PRD-A7.
 
 **COL-33** While columns are resizable, each shown column MUST be drawn at its width of the model above, the table as
 wide as their sum, with every cell's text wrapping inside its cell.
@@ -5759,6 +5807,22 @@ views with density "compact" and the variants are section 18's (THEME-22, THEME-
 - Layer: real browser (Chromium, Firefox, WebKit).
 - Traces: PRD-A11, PRD-A1.
 
+**A11Y-50** NVDA, driven by Guidepup, MUST say each phrase of every row of the screen-reader task script
+(`docs/screen-reader-tasks.md`) in Firefox, Chrome and Edge, in the one announcement that row's last key produced.
+- Examples: the task table's rows N1 to N11 on the test site's `table-plain`, `sort-plain` and `pager-plain` pages,
+  for instance N10: from "Previous page", Down Arrow in browse mode says `Page 1` and `current page`. The test reads
+  every expected phrase from the table, so the two cannot differ; a phrase matches on word boundaries only. A row
+  whose reader fault has an issue is marked `not run: #N` and skipped, its phrase kept; each test ends by proving it
+  handled exactly its rows, so a dropped check cannot pass unseen. A table the reader of the task script cannot read
+  (a row without a phrase, text outside the backticks, another cell count, a second row of an id, ids other than the
+  driven ones, every row marked) fails before NVDA starts; those rules are tested on every machine
+  (`scripts/screen-reader-tasks.test.ts`).
+- Reason: automated accessibility checks cannot hear what is announced; a reader driven in CI can (PRD-A5). No retry:
+  a phrase that does not repeat is a finding, not noise to hide.
+- Layer: Windows runner (`windows/nvda-tasks.ts`, the Windows workflow's `nvda` job, one per browser). The trace step
+  does not read its results, so it lists the statement as not yet tested.
+- Traces: PRD-A5.
+
 **A11Y-45** Every control of the component but the region MUST show a visible focus indicator when it is focused by
 keyboard.
 - Examples (the test runs every row; the default view; Tab through every control, each dialog opened in turn; each
@@ -6612,7 +6676,7 @@ given row, drawn or not.
 | STATE-01 | PRD-B15 |
 | STATE-02 | PRD-B15 |
 | STATE-03 | PRD-B15 |
-| STATE-04 | PRD-B15 |
+| STATE-04 | PRD-B15, PRD-K3 |
 | STATE-05 | PRD-B2, PRD-B1 |
 | STATE-06 | PRD-B15 |
 | STATE-07 | PRD-B15 |
@@ -6667,7 +6731,7 @@ given row, drawn or not.
 | A11Y-06 | PRD-A1 |
 | EXP-02 | PRD-B17, PRD-B16 |
 | EXP-01 | PRD-B17 |
-| EXP-03 | PRD-S3, PRD-B17 |
+| EXP-07 | PRD-S3, PRD-B17 |
 | EXP-04 | PRD-B31, PRD-B16, PRD-A3 |
 | EXP-06 | PRD-B31 |
 | EXP-05 | PRD-B31 |
@@ -6697,7 +6761,7 @@ given row, drawn or not.
 | SORT-04 | PRD-B4 |
 | SORT-12 | PRD-B2, PRD-B4 |
 | SORT-11 | PRD-A3 |
-| A11Y-03 | PRD-A2 |
+| A11Y-03 | PRD-A2, PRD-K3 |
 | SORT-09 | PRD-B5, PRD-A1 |
 | SORT-13 | PRD-B5, PRD-A1, PRD-T17 |
 | SORT-29 | PRD-T17, PRD-B5, PRD-A1, PRD-A8 |
@@ -6723,7 +6787,7 @@ given row, drawn or not.
 | PAGE-03 | PRD-B9, PRD-P2 |
 | PAGE-17 | PRD-B9 |
 | PAGE-18 | PRD-B9 |
-| PAGE-04 | PRD-B9, PRD-A1 |
+| PAGE-04 | PRD-B9, PRD-A1, PRD-K3 |
 | PAGE-12 | PRD-B9, PRD-B2 |
 | PAGE-05 | PRD-B9, PRD-A3 |
 | PAGE-13 | PRD-B9, PRD-B2 |
@@ -6843,7 +6907,7 @@ given row, drawn or not.
 | COL-25 | PRD-B16, PRD-B10, PRD-B11, PRD-B12 |
 | COL-23 | PRD-I1 |
 | COL-09 | PRD-B11, PRD-B2 |
-| COL-08 | PRD-B11, PRD-B2, PRD-A1 |
+| COL-08 | PRD-B11, PRD-B2, PRD-A1, PRD-A7 |
 | COL-10 | PRD-B11, PRD-A1 |
 | COL-11 | PRD-B11, PRD-A3 |
 | COL-12 | PRD-A4, PRD-B11 |
@@ -6859,10 +6923,10 @@ given row, drawn or not.
 | COL-19 | PRD-B11 |
 | COL-39 | PRD-B11, PRD-A8 |
 | COL-21 | PRD-B12, PRD-A1 |
-| COL-22 | PRD-B12, PRD-B2, PRD-I3 |
+| COL-22 | PRD-B12, PRD-B2, PRD-I3, PRD-A7 |
 | COL-31 | PRD-B12, PRD-B19 |
 | COL-37 | PRD-B12, PRD-B2 |
-| COL-32 | PRD-B12, PRD-A1 |
+| COL-32 | PRD-B12, PRD-A1, PRD-A7 |
 | COL-33 | PRD-B12, PRD-A6 |
 | COL-34 | PRD-B12 |
 | COL-35 | PRD-B12, PRD-B2 |
@@ -6918,6 +6982,7 @@ given row, drawn or not.
 | A11Y-41 | PRD-A11, PRD-A1 |
 | A11Y-42 | PRD-A11, PRD-A1 |
 | A11Y-49 | PRD-A11, PRD-A1 |
+| A11Y-50 | PRD-A5 |
 | A11Y-45 | PRD-A1 |
 | A11Y-11 | PRD-A8 |
 | I18N-02 | PRD-I3, PRD-A1 |
@@ -7004,6 +7069,7 @@ state in their own statements.
 | PRD-B11 | COL-09, COL-08, COL-10, COL-11, COL-12, COL-30, COL-38, COL-25, COL-13, COL-14, COL-15, COL-16, COL-17, COL-18, COL-19, COL-39, COL-20, SEL-09, STK-07, CHILD-08 | in full |
 | PRD-B12 | COL-21, COL-22, COL-31, COL-32, COL-33, COL-34, COL-35, COL-36, COL-25, COL-37, SEL-12, CHILD-12 | in full |
 | PRD-A6 | COL-33, A11Y-39, THEME-22 | in full |
+| PRD-A7 | COL-08, COL-22, COL-32 | in full: the two drags are the grip's (COL-14) and the separator's (COL-31); the chooser's buttons (COL-08, COL-32) are their single-pointer ways and, as buttons, their keyboard ways, and the separator's keys (COL-22) a second keyboard way for widths |
 | PRD-I3 | COL-22, I18N-02, I18N-03, THEME-30, STK-06 | in part: sticky columns at the inline start are the sticky group's |
 | PRD-B13 | SEL-01, SEL-06, SEL-02, SEL-03, SEL-07, SEL-08, SEL-04, SEL-05, SEL-09, SEL-10, SEL-12, SEL-13, ROWS-08 | in full |
 | PRD-B14 | STK-01, STK-04, STK-09, STK-10, STK-03, STK-05, STK-06, STK-07, STK-08, STK-11, STK-13 | in part: the later sticky branch states the rest (section 14's set-up) |
@@ -7017,7 +7083,7 @@ state in their own statements.
 | PRD-B26 | PAGE-37, PAGE-38, PAGE-39, PAGE-40, PAGE-16, PAGE-19, I18N-01 | in full |
 | PRD-B15 | STATE-01, STATE-02, STATE-03, SEL-13, CHILD-17, STATE-04, STATE-06, STATE-07, STATE-08, A11Y-15, RND-13, A11Y-05, STATE-20, STATE-21, A11Y-21, STATE-28 | in full |
 | PRD-B16 | RND-05, RND-09, RND-10, RND-13, RND-14, RND-17, STATE-08, EXP-02, EXP-04, SORT-15, SORT-16, STATE-22, STATE-24, FILT-32, FILT-39, COL-25, SEL-10, CHILD-09, THEME-31, THEME-55, THEME-56, THEME-38, THEME-61, STK-11 | in full for the props so far; later groups state the faults of their own props in their own statements |
-| PRD-B17 | EXP-02, EXP-01, EXP-03 | in full |
+| PRD-B17 | EXP-02, EXP-01, EXP-07 | in full |
 | PRD-B31 | EXP-04, EXP-06, EXP-05 | in full |
 | PRD-B18 | ID-01, ID-02, ID-03, CHILD-11 | in part: each later group that adds an id reference states its instances in its own statement |
 | PRD-B19 | FOOT-01, FOOT-02, FOOT-03, FOOT-04, SORT-24, PAGE-31, PAGE-32, PAGE-33, FOOT-05, FILT-19, FILT-36, COL-28, COL-16, COL-31 | in part: the filter dialog adds no listener on `document` or `window` (FILT-19 by the browser's light dismiss) and states the Escape rule (FILT-36); B19's oracle allows "at most one passive outside-press listener" for the open dialog, and the filter dialog adds none; the column chooser states its own |
@@ -7028,6 +7094,7 @@ state in their own statements.
 | PRD-A2 | A11Y-01, A11Y-13, A11Y-09, A11Y-12, A11Y-08, A11Y-02, SEL-01, CHILD-01, A11Y-04, A11Y-03, SORT-06, SORT-08, A11Y-35, STK-09, SORT-28, FILT-56 | in full |
 | PRD-A3 | A11Y-12, A11Y-08, A11Y-10, FOOT-03, RND-14, SORT-11, PAGE-10, PAGE-05, PAGE-21, PAGE-06, PAGE-23, A11Y-17, A11Y-19, PAGE-33, STATE-25, A11Y-23, A11Y-24, A11Y-27, A11Y-28, A11Y-29, A11Y-30, A11Y-31, FILT-24, FILT-31, EXP-04, FILT-45, FILT-50, COL-29, COL-11, PAGE-40, CHILD-07, CHILD-13, CHILD-16, A11Y-37, A11Y-38, A11Y-48, I18N-03 | in part: focus and no-scroll after the intents of later groups, and the place of the sort buttons and "Reset table" in the Tab order, arrive as the later groups' own statements |
 | PRD-A4 | A11Y-05, A11Y-14, A11Y-15, A11Y-22, A11Y-20, A11Y-26, COL-12, COL-18, PAGE-39, CHILD-15, FILT-64, ROWS-08 | in full |
+| PRD-A5 | A11Y-50 | in part: NVDA in Firefox, Chrome and Edge runs the first task script (A11Y-50; the Playwright, axe and accessibility-tree half of the release gate is PRD-A1's statements); filters, loading, selection and moving a column are not in the script yet (#638), VoiceOver is not driven in CI (decision 011), and the release statement of the reader runs and the version records per release are #637; no reader is run by hand before 1.0 |
 | PRD-A8 | A11Y-11, THEME-45, COL-39, SORT-29 | in part: the Windows contrast-theme run holds A11Y-11's rows that the site's pages serve today (focus on the sort, pager, filter, local-data, slow-load and wide-table pages, the one-column and the rank-2 sort marks, the progress indicator, "Still loading", "Cancel" and "Try again"); the row boxes, the separators, the skip link and the full page come with their controls (#494); WebKit's limit is stated in PRD-D3 |
 | PRD-A10 | A11Y-16, SORT-18, PAGE-28, A11Y-46 | in part: the skip-link and dialog groups state their own controls in their own statements |
 | PRD-I1 | RND-06, SORT-17, PAGE-19, I18N-01, STATE-26, FILT-33, FILT-55, FILT-47, COL-23, COL-30, COL-36, PAGE-37, PAGE-38, SEL-11, CHILD-10, A11Y-47 | in part: later groups state their own words in their own statements |
@@ -7035,7 +7102,7 @@ state in their own statements.
 | PRD-I2 | RND-06, SORT-17, I18N-01, FILT-47, COL-30, PAGE-37, PAGE-38 | in part: later groups state the numbers they show in their own statements |
 | PRD-S1 | FOOT-04, THEME-07 | in part: the client-rendered zero-violation half is `spec/site.md`'s (POL-01, POL-02, POL-04); the server-rendered half is `spec/package.md`'s (CON-03 to CON-05, its zero-violation check CON-07); no `eval`, `new Function` or string timers in the build comes with the built-package scans (PRD-K2) |
 | PRD-S2 | RND-03, RND-04, SORT-23, PAGE-20, STATE-27 | in part: later groups state their own props in their own statements |
-| PRD-S3 | EXP-03 | in part: no network request, cookie or web storage arrive with the strict-policy group |
+| PRD-S3 | EXP-07 | in full: EXP-07 bans by name the request, cookie, storage, download and navigation paths it lists, in the library's scripts, markup and stylesheet; a name reached through a variable, built from strings or reached indirectly, and an API the list does not name, are left to review |
 | PRD-S4 | RND-09, RND-17, SORT-16, PAGE-16, PAGE-41, FILT-39 | in full for the props so far |
 | PRD-P2 | PAGE-03 | in part: the large-pages group adds the time budgets |
 | PRD-P1 | ROWS-01 | in full |
@@ -7057,9 +7124,14 @@ state in their own statements.
 | PRD-T7 | THEME-23, THEME-31 | in full |
 | PRD-T8 | THEME-24, THEME-28, THEME-29, THEME-53, THEME-54, THEME-65, THEME-56 | in full |
 | PRD-T14 | THEME-27, THEME-26, THEME-30, THEME-31 | in full |
-| PRD-K3 | THEME-09, THEME-48, THEME-49, THEME-50, RND-18 | in part: the public classes on their elements (THEME-09, THEME-49; THEME-48 and THEME-50 pin internal classes) and the one-object argument of the functions and snippets in the props; the documented ARIA state selectors and what counts as breaking are not stated yet |
+| PRD-K3 | THEME-09, THEME-48, THEME-49, THEME-50, RND-18, STATE-04, A11Y-03, PAGE-04 | in full together with `spec/release.md` and `spec/package.md`: the public classes on their elements (THEME-09, THEME-49; THEME-48 and THEME-50 pin internal classes), the one-object argument of the functions and snippets in the props, and the three documented ARIA state selectors on their elements (`aria-busy` STATE-04, `aria-sort` A11Y-03, `aria-current="page"` PAGE-04); a consumer that passes its own words is untouched by a default-word change, as every fixed word is a prop with an English default (RND-06 and the word statements of each group: SORT-17, FILT-47, COL-23, COL-30, COL-36 and the rest PRD-I1 lists); the release notes, the mark of a breaking change, the deprecation rule and a token's fallback value are REL-09 and REL-11 of `spec/release.md`, the exports paths PKG-01 of `spec/package.md` |
 | PRD-G2 | THEME-07 | in full with GATE-03 to GATE-08 of `spec/gate.md`: THEME-07 is rule (b) for `style:`, the gate spec states the other forms and rules (a), (c) to (e) |
 | PRD-G4 | THEME-13, THEME-14 | in part: a rule that only the consumer project's tests can prove gets its marker statement with the consumer project |
+
+EXP-03 (the component starts no download, proved by a spy on `URL.createObjectURL` and a look for `a[download]`
+during mount, a rerender through the states of EXP-02 and a pass of the focus) is retired (#611): EXP-07's static
+ban of `createObjectURL`, the `download` attribute and every other download path reaches each path of the source,
+where the spy reached only the paths its test ran. Its id is not reused.
 
 ### PRD musts no statement traces
 

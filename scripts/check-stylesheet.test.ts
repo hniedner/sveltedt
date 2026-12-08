@@ -214,6 +214,41 @@ test("THEME-01: a url() and a string are not read for colours", () => {
     [],
   );
 });
+// @spec("EXP-07")
+test("EXP-07: a url(), src() or image-set() in a declaration or an at-rule's prelude is a finding, named by where it is", () => {
+  assert.deepEqual(
+    found(
+      '.a { background-image: url(x.png) } .b { background: -webkit-image-set("x.png" 1x) } @font-face { font-family: sdt-x; src: src("x.woff2") } @namespace svg url(http://www.w3.org/2000/svg); .c { mask: image-set("y.png" 1x), URL(z.svg) }',
+      "EXP-07",
+    ),
+    [
+      "background-image: url() loads a resource",
+      "background: -webkit-image-set() loads a resource",
+      "src: src() loads a resource",
+      "@namespace: url() loads a resource",
+      "mask: image-set() loads a resource",
+      "mask: URL() loads a resource",
+    ],
+  );
+});
+test("EXP-07: a url() in a nested rule and one spelled in a string are findings", () => {
+  assert.deepEqual(
+    found(
+      '@media (min-width: 1px) { .a { background: url(x.png) } } .b { content: "url(x)" }',
+      "EXP-07",
+    ),
+    ["background: url() loads a resource", "content: url() loads a resource"],
+  );
+});
+test("EXP-07: a name that only ends in url or src, a local() font and an @import (THEME-04's) are not its findings", () => {
+  assert.deepEqual(
+    found(
+      '.a { --x: var(--sdt-url, none); filter: sdturl(1); grid-area: imgsrc; content: "a url" } @font-face { font-family: sdt-x; src: local(sdt-x) } @import "x.css"; @import url("y.css");',
+      "EXP-07",
+    ),
+    [],
+  );
+});
 test("THEME-01: the declarations read are counted, those inside forced-colors included", () => {
   assert.equal(
     analyse(
