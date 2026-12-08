@@ -1309,16 +1309,16 @@ five lists holds a name, the page `docs/not-yet.md` MUST name PRD-D8.
 `## Departures` section or in the `### Departures` list under `## Not answered yet`; every departure id the guide gives
 there MUST be a departure.
 - Definitions: a departure is a table row of `docs/departures.md` whose first cell, trimmed, is `DEP-` and two digits;
-  the guide gives the ids `DEP-` and digits (`DEP-100` too) in a row's first cell of `## Departures` and in the items
-  of the `### Departures` list, and nowhere else; a withdrawn number, named only in the departure list's prose, is no
-  departure.
+  the guide gives the ids `DEP-` and digits (`DEP-100` too) in a row's first cell of `## Departures` and in the items of
+  the `### Departures` list, and nowhere else (an item holds ids only, so every id in it counts); a withdrawn number,
+  named only in the departure list's prose, is no departure.
 - Examples, on a planted departure list of `DEP-01` to `DEP-03` whose prose names the withdrawn `DEP-04`:
 
   | Planted guide | Result |
   |---|---|
   | `DEP-01` and `DEP-02` answered, `DEP-03` listed | passes |
   | `DEP-03` neither answered nor listed | finding for `DEP-03` |
-  | `DEP-02` answered and listed | finding: given twice |
+  | `DEP-02` answered and listed | finding: given 2 times |
   | `DEP-04` also answered | finding: `DEP-04` is no departure |
   | `DEP-03` unlisted, named only in a row of the guide's Options answers | finding for `DEP-03` |
   | `DEP-100` also answered | finding: `DEP-100` is no departure |
@@ -1334,7 +1334,7 @@ there MUST be a departure.
 **DOC-09** The snapshot `docs/datatables-index.md` MUST hold DataTables' MIT licence notice and each of the five kinds
 of DOC-07 as a `## ` section with at least one entry, and every list item of those sections MUST be an entry.
 - Definitions: the notice is held when the snapshot contains both "Permission is hereby granted" and "SpryMedia"; list
-  items and entries are DOC-07's.
+  items are DOC-07's, and an entry is an unindented item `` - `name` `` and nothing else.
 - Examples: the planted snapshot of DOC-07 passes; with "Permission is hereby granted" removed, a finding; with
   "SpryMedia" removed, a finding; with its `## Events` section removed, a finding; with its `## Returned data` section
   left without entries, a finding; with a line `` - `x` note `` or `` * `x` `` added to its Options, a finding naming
