@@ -1,9 +1,10 @@
 name: Release
 
 # Publishes the version of a tag v<version> to npm by trusted publishing (no token is stored) after the owner's approval
-# in the `npm` environment, then makes its draft GitHub release public (spec/release.md REL-04 to REL-07). tag.yml
-# starts it by a dispatch on the tag it created; npm's trusted publisher names this file. Before approving, the owner
-# has accepted the release preview (PRD-S7); a declined release is rejected in the environment, never left waiting.
+# in the `npm` environment, then makes its draft GitHub release public (spec/release.md REL-04 to REL-07), then deploys
+# the gallery of a stable version to GitHub Pages (REL-12). tag.yml starts it by a dispatch on the tag it created;
+# npm's trusted publisher names this file. Before approving, the owner has accepted the release preview (PRD-S7); a
+# declined release is rejected in the environment, never left waiting.
 on:
   workflow_dispatch:
 
@@ -140,3 +141,48 @@ jobs:
           else
             gh release edit "$TAG" --draft=false --latest
           fi
+
+  # Builds the public site's gallery (PRD-W10) once the release is published, so the site never shows a version that
+  # is not on npm, and so the site's toolchain never runs beside the tarball before it is published. A prerelease
+  # builds and deploys nothing: the site shows `latest`. Only the gallery folder is uploaded, never the test site's
+  # other pages; it is kept 30 days, so a failed deploy can be re-run later.
+  site:
+    needs: [build, finish]
+    if: ${{ !contains(needs.build.outputs.version, '-') }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version-file: .node-version
+          package-manager-cache: false
+      - name: Install the locked development dependencies
+        run: pnpm install --frozen-lockfile
+      - name: Build the site
+        run: pnpm site:build
+      - uses: actions/upload-pages-artifact@fc324d3547104276b827a68afc52ff2a11cc49c9 # v5.0.0
+        with:
+          path: site/dist/gallery
+          retention-days: 30
+
+  # Deploys the site job's gallery to GitHub Pages. Runs no repository code: its one step hands the artifact to Pages.
+  # If it fails, the package and the release are out: re-run this job.
+  deploy:
+    needs: site
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    permissions:
+      pages: write # deploys the artifact
+      id-token: write # the OIDC token Pages checks the deploy's origin with
+    steps:
+      - id: deployment
+        uses: actions/deploy-pages@368f82528645a54fb793d4d04e342629a3f51346 # v5.0.1

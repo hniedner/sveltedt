@@ -114,6 +114,10 @@
   out an agreed call.
   Amended by the owner on 2026-12-08 ("Yes, land the rule"): PRD-D8's snapshot takes names only from a source under an
   MIT notice, at a named commit, and answers an extension without one once, by its name (#670).
+  Amended by the owner on 2026-12-08 ("If there is no solid chance that my review will change anything [...] then I
+  do not need to review them. this is irrespective of fix release or not."): PRD-S7's owner review of a release preview
+  happens only when it could change something: a decision that is not clear-cut, a fact that needs him, or a tiebreak;
+  the `npm` approval stays his (#696).
   Amended by the owner on 2026-12-07 ("I agree NO column groups (multi-row headers) in 1.0"): PRD-X8 on the Later
   list (#647).
   Order: PRD (approved) -> spec -> plan -> tests -> code. Order of work (owner): first perfect SvelteDT with its test
@@ -994,11 +998,11 @@ workflow works out the next version from the conventional commit messages, creat
 GitHub release with the release notes below; it pushes no commit to `main`. The publish happens in a
 workflow run on that version tag, never in a run on `main`, and publishes the build of that tag. Its publish job runs in
 the `npm` environment, which admits only `v*` tags and has the owner as required reviewer, and waits for the owner's
-approval: a fix release may be approved at once, a minor or major release only after the owner has accepted its preview
-and the PRD-A5 checks for it are green. Versions stay at 0.x until the owner decides on 1.0. The tool that computes the
-version is chosen by a library-first evaluation that includes the owner's existing release workflow; whichever it is, it
-runs only `npm publish` (with `--tag` for a prerelease) and moves no dist-tag. The workflow files reference no npm token
-(static check); the npm setting is recorded in the release record.
+approval: a minor or major release only after the PRD-A5 checks for it are green, and a release whose preview the
+owner reviews (below) only after his acceptance. Versions stay at 0.x until the owner decides on 1.0. The tool that
+computes the version is chosen by a library-first evaluation that includes the owner's existing release workflow;
+whichever it is, it runs only `npm publish` (with `--tag` for a prerelease) and moves no dist-tag. The workflow files
+reference no npm token (static check); the npm setting is recorded in the release record.
 
 **Release notes (owner, 2026-11-25):** every release's notes open with a written summary: what changed for adopters,
 the upgrade impact (breaking or not, and the steps an adopter takes), and the fixed vulnerabilities with their advisory
@@ -1012,11 +1016,13 @@ requiring-2fa-for-package-publishing-and-settings-modification). That version ha
 "manual, no provenance" and why; it is the one exception criterion 7 names, and the next version goes through the
 workflow.
 
-**Owner acceptance before every release (owner, 2026-11-22):** before any release publishes, the test site built from
-the release candidate runs as a preview with a "New in this release" page that lists each new feature and links to its
-example. The owner is told the address, the version and the list, and the publish waits for his acceptance; the `npm`
-environment's required-reviewer approval is given only after it. A finding from his test is fixed and the preview shown
-again.
+**Owner review of a release (owner, 2026-11-22; amended 2026-12-08):** the test site built from the release candidate
+runs as a preview with a "New in this release" page that lists each new feature and links to its example. The owner
+reviews it only when his review could change something: a decision that is not clear-cut, a fact that cannot be
+ascertained without him, or a tiebreak, for a fix release as for any other. He is then told the address, the version
+and the list, the publish waits for his acceptance, and a finding from his test is fixed and the preview shown again.
+When the answer is clear, the maintainer and the advisor agree and there is no reasonable doubt, the release proceeds
+without his review. The `npm` environment's required-reviewer approval stays his.
 
 - **Reason:** Consumers can verify every real release; the manual steps are named and recorded.
 - **Priority:** must

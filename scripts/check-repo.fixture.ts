@@ -121,7 +121,7 @@ export function repo(change: (root: string) => void = () => {}): string {
     ".github/workflows/ci.yml": CLEAN_WORKFLOW,
     // Dependabot: npm for the root and GitHub Actions, each with a group for version updates (SUP-07)
     ".github/dependabot.yml": DEPENDABOT,
-    // The release workflows and the Node version, as the repository's (REL-01 to REL-07; REL-09's step is in ci.yml)
+    // The release workflows and the Node version, as the repository's (REL-01 to REL-07 and REL-12; REL-09's step is in ci.yml)
     ".github/workflows/tag.yml": realFile(".github/workflows/tag.yml"),
     ".github/workflows/release.yml": realFile(".github/workflows/release.yml"),
     ".node-version": realFile(".node-version"),
