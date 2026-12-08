@@ -43,9 +43,10 @@ Planned, in this order:
   extensions Buttons, ColReorder, FixedColumns, FixedHeader, Responsive and Select, and every departure, each sorted,
   but answers none yet ([#647]); the other extensions' entries ([#653], [#654]) and the API methods ([#649]) are not in
   its snapshot yet.
-- **The server implementer guide** (PRD-D6; [#644], and its section on connecting a DataTables backend, [#645]):
-  until then the [connection spec](../spec/connection.md) states the requests the helper sends and the answers it
-  reads.
+- **The server guide's section for projects leaving DataTables** (PRD-D6, in part; [#645]): what each DataTables
+  backend sends and expects through the connection helper. The [guide for your own server](guides/own-server.md) is
+  written; until the section is, the [connection spec](../spec/connection.md) states the requests the helper sends
+  and the answers it reads.
 
 Not yet scheduled:
 
@@ -90,7 +91,6 @@ Not planned (owner's decisions; each may follow if adopters ask):
 [#611]: https://github.com/hniedner/sveltedt/issues/611
 [#637]: https://github.com/hniedner/sveltedt/issues/637
 [#638]: https://github.com/hniedner/sveltedt/issues/638
-[#644]: https://github.com/hniedner/sveltedt/issues/644
 [#645]: https://github.com/hniedner/sveltedt/issues/645
 [#647]: https://github.com/hniedner/sveltedt/issues/647
 [#649]: https://github.com/hniedner/sveltedt/issues/649

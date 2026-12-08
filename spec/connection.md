@@ -800,4 +800,5 @@ request is sent, until "Cancel" shows (STATE-17 in `spec/table.md`), and presses
 | PRD-B26 | CONN-17 | in part: the rest is `spec/table.md`'s |
 | PRD-S4 | CONN-26 | in part: the rest is `spec/table.md`'s |
 
-PRD-D6, the server guide, is cited in the reasons of CONN-09 and CONN-10 and traced by none: its text is the guide's.
+PRD-D6, the server guide, is cited in the reasons of CONN-09 and CONN-10 and traced by none here: its text is the
+guide's, held by DOC-01 and CON-50 of `spec/package.md`.
