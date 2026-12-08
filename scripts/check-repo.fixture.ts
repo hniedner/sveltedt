@@ -3,6 +3,7 @@
 import assert from "node:assert/strict";
 import { execFileSync, spawnSync } from "node:child_process";
 import {
+  chmodSync,
   mkdirSync,
   mkdtempSync,
   readFileSync,
@@ -249,3 +250,37 @@ export const vitestTest =
   };
 export const PASSING_VITEST =
   'test("adds", () => {\n  expect(1 + 1).toBe(2);\n});\n';
+/**
+ * A tracked `vitest.async.config.ts`, a plain Vitest config (the gate cares about the file name and its runs, not
+ * Svelte), that runs `include`, and the test files `files` (path -> body after the vitest import).
+ */
+export const asyncVitest =
+  (files: Record<string, string>, include = ["test/async/**/*.test.ts"]) =>
+  (root: string): void => {
+    put(
+      root,
+      "vitest.async.config.ts",
+      `export default { test: { include: ${JSON.stringify(include)} } };\n`,
+    );
+    for (const [path, body] of Object.entries(files))
+      put(root, path, `import { expect, test } from "vitest";\n${body}`);
+  };
+/** Both configs of a repo: the passing default run and the async config with `files`. */
+export const withAsync =
+  (files: Record<string, string>, include?: string[]) =>
+  (root: string): void => {
+    vitestTest(PASSING_VITEST)(root);
+    asyncVitest(files, include)(root);
+  };
+/** A `vitest` that appends each run's arguments (one line) to `calls`, then runs the real one: `VITEST_BIN`. */
+export function recordingVitest(): { bin: string; calls: string } {
+  const calls = join(tempDir(), "calls");
+  const bin = join(tempDir(), "vitest");
+  const real = join(here, "..", "node_modules", ".bin", "vitest");
+  writeFileSync(
+    bin,
+    `#!/bin/sh\necho "$*" >> "${calls}"\nexec "${real}" "$@"\n`,
+  );
+  chmodSync(bin, 0o755);
+  return { bin, calls };
+}

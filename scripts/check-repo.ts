@@ -20,6 +20,7 @@ import { parse } from "parse5";
 import type { DefaultTreeAdapterTypes } from "parse5";
 import { CANNOT, FINDING, PASS, USAGE } from "./pinned.ts";
 import {
+  ASYNC_CONFIG,
   canaries,
   childEnv,
   errorCode,
@@ -32,7 +33,7 @@ import {
   tail,
   testRun,
 } from "./gate-step.ts";
-import type { Result } from "./gate-step.ts";
+import type { Result, VitestReport } from "./gate-step.ts";
 import { check as diffCoverage } from "./diff-coverage.ts";
 import { privateTemp, reportLitter } from "./no-litter.ts";
 import {
@@ -339,9 +340,10 @@ function classes(root: string, list: Set<string>): Result {
   return scan(root, "check-classes.ts");
 }
 
-// Vitest with the one tracked vitest.config.ts: every tracked test file outside scripts/ (node:test files, run by
-// `pnpm run static`) and site/browser/ must have run with at least one passing test, no test may fail or be skipped,
-// and vitest itself must exit 0 (an unhandled error is not in the JSON report).
+// Vitest with the tracked vitest.config.ts, and vitest.async.config.ts where it is tracked: every tracked test file
+// outside scripts/ (node:test files, run by `pnpm run static`) and site/browser/ must have run with at least one
+// passing test, no test may fail or be skipped, and each vitest run must exit 0 (an unhandled error is not in the JSON
+// report).
 function test(root: string, list: Set<string>): Result {
   const mine = [...list]
     // scripts/ holds node:test files; site/browser/ the browser step's Playwright specs (*.spec.ts only)
@@ -362,12 +364,42 @@ function test(root: string, list: Set<string>): Result {
       : result(NA, "no test file and no code under src/ or site/");
   if (!list.has("vitest.config.ts"))
     return result(CANNOT, "vitest.config.ts is not tracked");
-  // The run is shared with `trace`; see testRun for the flags it forces and the configs it cannot check
-  const shared = testRun(root);
-  if (isResult(shared)) return shared;
-  const { report: run, status, out, error } = shared;
-  if (error) return result(CANNOT, error);
-  if (!run) return result(CANNOT, "vitest wrote no report", tail(out));
+  // The default run is shared with `trace`; see testRun for the flags it forces and the configs it cannot check. Where
+  // vitest.async.config.ts is tracked its run joins: the two reports are judged as one, so a file counts as run when
+  // either runs it, and a failure, a skip or a non-zero exit of either is the step's
+  const reports: VitestReport[] = [];
+  let status = 0;
+  let out = "";
+  let exited = "";
+  for (const async of list.has(ASYNC_CONFIG) ? [false, true] : [false]) {
+    const shared = testRun(root, async);
+    if (isResult(shared)) return shared;
+    const { report, error } = shared;
+    if (error) return result(CANNOT, error);
+    if (!report)
+      return result(
+        CANNOT,
+        `vitest wrote no report (${async ? ASYNC_CONFIG : "vitest.config.ts"})`,
+        tail(shared.out),
+      );
+    reports.push(report);
+    if (status === 0 && shared.status !== 0) {
+      status = shared.status ?? 1;
+      out = shared.out;
+      exited = async ? ASYNC_CONFIG : "vitest.config.ts";
+    }
+  }
+  const sum = (
+    key:
+      "numTotalTests" | "numFailedTests" | "numPendingTests" | "numTodoTests",
+  ): number => reports.reduce((n, r) => n + r[key], 0);
+  const run: VitestReport = {
+    numTotalTests: sum("numTotalTests"),
+    numFailedTests: sum("numFailedTests"),
+    numPendingTests: sum("numPendingTests"),
+    numTodoTests: sum("numTodoTests"),
+    testResults: reports.flatMap((r) => r.testResults),
+  };
   // Vitest names each file by its real path; the root may reach it through a link (macOS: /var -> /private/var).
   const real = realpathSync(root);
   const byFile = new Map(
@@ -391,7 +423,7 @@ function test(root: string, list: Set<string>): Result {
   if (status !== 0)
     return result(
       FINDING,
-      `vitest exited ${status} though no test failed`,
+      `vitest exited ${status} though no test failed (${exited})`,
       tail(out),
     );
   const idle = mine.filter(
