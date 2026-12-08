@@ -108,8 +108,9 @@ the pull request.
   since datatables-backend's tests read that file at a pinned commit, which its session then moves.
 - **Synthetic data only.** No real data, names or hosts in code, tests or fixtures (method section 9). Every file
   under `test/fixtures/` passes the synthetic-shape check (`scripts/check-synthetic.ts`, run by `pnpm static`):
-  emails and URLs on reserved domains such as example.com, IPs from the documentation ranges, row ids such as "r01",
-  no absolute user path. Names are not checked, so review reads them.
+  emails and URLs on reserved domains such as example.com, IPs from the documentation or loopback ranges, row ids
+  such as "r01" or "row_1", no absolute user path. Names and host names standing alone (without a scheme or an `@`)
+  are not checked, so review reads them.
 - **Pull requests** merge with a merge commit after review against the method. Nothing merges automatically.
 
 ## How a release is made

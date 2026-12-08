@@ -4,7 +4,7 @@
 import { readFileSync } from "node:fs";
 import { BlockList, isIP } from "node:net";
 import { basename, join } from "node:path";
-import { isResult, result, trackedFiles } from "./gate-step.ts";
+import { errorCode, isResult, result, trackedFiles } from "./gate-step.ts";
 import type { Result } from "./gate-step.ts";
 import { CANNOT, FINDING, PASS } from "./pinned.ts";
 
@@ -14,7 +14,7 @@ interface Fixture {
 }
 
 const FIXTURES = "test/fixtures/";
-const EXEMPT = /^(LICENSE|NOTICE)|\.license/;
+const EXEMPT = /^(LICENSE|NOTICE)(\.(md|txt))?$|\.license$/;
 const RESERVED = [
   /(^|\.)example\.(com|net|org)$/,
   /(^|\.)(example|test|invalid|localhost)$/,
@@ -27,11 +27,15 @@ const SOURCES = new Set([
   "repo1.maven.org",
   "datatables.net",
 ]);
-const EMAIL = /[\w.%+-]+@([a-z0-9-]+(?:\.[a-z0-9-]+)+)/gi;
-const URL_TEXT = /https?:\/\/[^\s"'<>\\]+/gi;
-const IPV4 = /(?<![\d.])\d{1,3}(?:\.\d{1,3}){3}(?![\d.])/g;
-const IPV6 = /(?<![\w:.])[0-9a-f]*:[0-9a-f:.]*(?![\w:.])/gi;
-const ROW_ID = /^[a-z]+\d+$/;
+// The last label holds a letter, so a package's version (left-pad@1.3.0) is no email domain.
+const EMAIL = /[\w.%+-]+@((?:[a-z0-9-]+\.)+[a-z0-9-]*[a-z][a-z0-9-]*)/gi;
+const URL_TEXT = /\b[a-z][a-z0-9+.-]*:\/\/[^\s"'<>\\]+/gi;
+// Not after a name, a dot, a slash or a hyphen, so a version (Chrome/120.0.0.0, v1.2.3.4) is no address; a full stop
+// may end the sentence after one.
+const IPV4 = /(?<![\w./-])\d{1,3}(?:\.\d{1,3}){3}(?!\d|\.\d)/g;
+const IPV6 = /(?<![\w:.])[0-9a-f]*:[0-9a-f:.]*(?![\w:])/gi;
+const ROW_ID = /^[a-z]+[-_]?\d+$/;
+const UTF8 = new TextDecoder("utf-8", { fatal: true });
 // Not after a name, a dot or a hyphen, so a URL's path (https://x.example/home/) is no user path.
 const USER_PATH =
   /(?<![\w.-])(\/Users\/|\/home\/|\/var\/www\/|[A-Za-z]:\\Users\\)/g;
@@ -63,13 +67,16 @@ function ipFinding(ip: string): string | undefined {
     : `rule 2: ${ip} is outside the documentation ranges`;
 }
 
-/** The text with each run of percent escapes decoded; a run that does not decode stays as it is. */
+/** The text with each run of percent escapes decoded; in a run that does not decode as UTF-8, each ASCII escape is
+ * decoded alone and the others stay as they are. */
 const percentDecoded = (text: string): string =>
   text.replace(/(?:%[0-9A-Fa-f]{2})+/g, (run) => {
     try {
       return decodeURIComponent(run);
     } catch {
-      return run;
+      return run.replace(/%([0-7][0-9A-Fa-f])/g, (_, hex: string) =>
+        String.fromCharCode(parseInt(hex, 16)),
+      );
     }
   });
 
@@ -86,13 +93,19 @@ function scan(text: string, findings: Set<string>): void {
       findings.add(`rule 1: the URL ${found} has no host that can be read`);
       continue;
     }
+    if (host === "") continue; // file:///path: rule 4 reads the path
     const ip = ipFinding(host);
     if (ip) findings.add(ip);
     else if (!isIP(host) && !reserved(host) && !SOURCES.has(host))
       findings.add(`rule 1: the URL host ${host} is not reserved`);
   }
-  for (const [found] of [...text.matchAll(IPV4), ...text.matchAll(IPV6)]) {
-    const ip = ipFinding(found);
+  // An IPv4 address with leading zeros (010.001.002.003) is read as its numbers.
+  for (const [found] of text.matchAll(IPV4)) {
+    const ip = ipFinding(found.split(".").map(Number).join("."));
+    if (ip) findings.add(ip);
+  }
+  for (const [found] of text.matchAll(IPV6)) {
+    const ip = ipFinding(found.replace(/\.+$/, ""));
     if (ip) findings.add(ip);
   }
   for (const [found] of text.matchAll(USER_PATH))
@@ -143,7 +156,7 @@ export function syntheticShape(files: readonly Fixture[]): Result {
     }
     const findings = new Set<string>();
     let texts = [text];
-    if (path.endsWith(".json")) {
+    if (path.toLowerCase().endsWith(".json")) {
       let value: unknown;
       try {
         value = JSON.parse(text);
@@ -160,9 +173,11 @@ export function syntheticShape(files: readonly Fixture[]): Result {
     }
     for (const f of findings) details.push(`${path}: ${f}`);
   }
+  if (files.length === exempt)
+    return result(CANNOT, "every fixture is exempt; nothing checked");
   const checked = `${files.length - exempt} files checked, ${exempt} exempt`;
   if (cannot.length > 0)
-    return result(CANNOT, `${cannot.length} files could not be read`, [
+    return result(CANNOT, `${cannot.length} files are not valid JSON`, [
       ...cannot,
       ...details,
     ]);
@@ -175,11 +190,33 @@ export function syntheticShape(files: readonly Fixture[]): Result {
     : result(PASS, checked);
 }
 
-/** Every file git tracks under test/fixtures/, with its text, or the result that stops the check. */
+/** Every file git tracks under test/fixtures/, with its text, or the result that stops the check: a tracked file
+ * that is not a file in the working tree, or not UTF-8 text, cannot be checked. */
 export function repoInput(root: string): Fixture[] | Result {
   const tracked = trackedFiles(root);
   if (isResult(tracked)) return tracked;
-  return tracked
-    .filter((path) => path.startsWith(FIXTURES))
-    .map((path) => ({ path, text: readFileSync(join(root, path), "utf8") }));
+  const files: Fixture[] = [];
+  for (const path of tracked.filter((p) => p.startsWith(FIXTURES))) {
+    let bytes: Buffer;
+    try {
+      bytes = readFileSync(join(root, path));
+    } catch (e) {
+      const code = errorCode(e as NodeJS.ErrnoException);
+      if (code === "ENOENT" || code === "EISDIR")
+        return result(
+          CANNOT,
+          `${path}: tracked, but no file to read (${code})`,
+        );
+      throw e;
+    }
+    let text: string | undefined;
+    try {
+      text = bytes.includes(0) ? undefined : UTF8.decode(bytes);
+    } catch {
+      text = undefined;
+    }
+    if (text === undefined) return result(CANNOT, `${path}: not UTF-8 text`);
+    files.push({ path, text });
+  }
+  return files;
 }

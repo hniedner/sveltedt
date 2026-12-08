@@ -380,9 +380,9 @@ Sources (2026-11-17): *dbot-ecosystems* docs.github.com/en/code-security/dependa
 - Workflows from **all external contributors** need approval. The default covers only first-time contributors
   *(fetched, actions-settings)*.
 - Contributed fixtures pass the synthetic-shape check: `scripts/check-synthetic.ts` reads every file git tracks under
-  `test/fixtures/` and allows only reserved email domains and URL hosts, documentation IP ranges, sequence row ids and
-  no absolute user path (`spec/site.md`, DATA-05 to DATA-07). `pnpm static` runs it on every change. Names cannot be
-  checked; review keeps them synthetic.
+  `test/fixtures/` and allows only reserved email domains and URL hosts, documentation and loopback IP ranges, sequence
+  row ids and no absolute user path (`spec/site.md`, DATA-05 to DATA-07). `pnpm static` runs it on every change. Names
+  and host names standing alone cannot be checked; review keeps them synthetic.
 - Contributor sign-off (DCO or none) is the owner's decision. The default is none until outside contributions arrive.
 - Commits use the address the owner chose for the project; no other personal, employer or institutional address appears.
 - **Stays local only:**

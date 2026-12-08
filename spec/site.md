@@ -1244,26 +1244,33 @@ round trip.
 
 - "The check" is `syntheticShape(files)` of `scripts/check-synthetic.ts`. It takes files as path and text and gives
   a result of `scripts/gate-step.ts`: pass, finding (one detail line per finding, naming the file) or could not check.
-  `repoInput(root)` gives every file that `git ls-files test/fixtures` lists, with its text.
-- Licence and notice files (`LICENSE*`, `NOTICE*` and `*.license*` by file name) are exempt. Each other file's text is
-  scanned as it is and once more with each run of percent escapes decoded (a run that does not decode stays as it
-  is). A `.json` file is also read as JSON: its strings, keys included, are scanned the same way (so a `\u0040` escape
-  is read as `@`), and its values are checked by rule 3.
+  `repoInput(root)` gives every file that `git ls-files test/fixtures` lists, with its text; a listed path with no file
+  to read, or a file that is not UTF-8 text (a NUL byte counts as not text), is could not check.
+- Licence and notice files (named `LICENSE` or `NOTICE`, alone or with `.md` or `.txt`, or ending in `.license`) are
+  exempt. Each other file's text is scanned as it is and once more with each run of percent escapes decoded (in a run
+  that does not decode as UTF-8, each ASCII escape is decoded alone). A `.json` file (in any case) is also read as
+  JSON: its strings, keys included, are scanned the same way (so a `\u0040` escape is read as `@`), and its values are
+  checked by rule 3.
+- The check is could not check, and the details name every finding too, when it has no file, when every file is
+  exempt, or when a `.json` file does not parse.
 - The rules:
-  1. The domain of every email address, and the host of every `http://` or `https://` URL, is reserved: one of
-     example.com, example.net and example.org, or example, test, invalid and localhost, or a name under one of
-     them (RFC 2606, RFC 6761). A URL's host may also be one of the sources the fixtures cite: github.com,
-     packagist.org, pypi.org, repo1.maven.org and datatables.net. The host is read with `URL`; a URL whose host
-     cannot be read is a finding.
+  1. The domain of every email address (its last label holds a letter, so `left-pad@1.3.0` is none), and the host of
+     every URL (a scheme followed by `://`), is reserved: one of example.com, example.net and example.org, or
+     example, test, invalid and localhost, or a name under one of them (RFC 2606, RFC 6761). A URL's host may also be
+     one of the sources the fixtures cite: github.com, packagist.org, pypi.org, repo1.maven.org and datatables.net.
+     The host is read with `URL`; a URL whose host cannot be read is a finding, and one with no host (`file:///`) has
+     only its path read, by rule 4.
   2. Every IP address, standing alone or as a URL's host, is in a documentation or loopback range: 192.0.2.0/24,
      198.51.100.0/24, 203.0.113.0/24, 127.0.0.0/8, 2001:db8::/32, 3fff::/20 or ::1. Addresses are read with
-     node:net, not by hand.
-  3. Every `id` or `DT_RowId` of an object that is an element of an array under a `data` or `rows` key matches
-     `^[a-z]+\d+$` (such as "r01" or "p000001").
+     node:net, not by hand. An IPv4 address standing alone does not follow a letter, a digit, `_`, a dot, a slash or
+     a hyphen (so `Chrome/120.0.0.0` and `v1.2.3.4` are versions) and may end a sentence; one with leading zeros is
+     read as its numbers.
+  3. Every `id` or `DT_RowId` of an object that is an element of an array under a `data` or `rows` key, at any depth,
+     matches `^[a-z]+[-_]?\d+$` (such as "r01", "p000001" or DataTables' "row_1").
   4. No absolute user or server path: `/Users/`, `/home/`, `C:\Users\` or `/var/www/`, unless it follows a letter,
      a digit, `_`, a dot or a hyphen (so a URL's path such as `https://site.example/home/` is not one).
-- Names in fixtures cannot be checked (a dictionary cannot tell a real name). Review keeps them synthetic, as
-  CONTRIBUTING.md says.
+- Not checked, so review reads them: names (a dictionary cannot tell a real name), a host name standing alone,
+  without a scheme or an `@`, and an email domain of one label (`ann@intranet`). CONTRIBUTING.md says so.
 - Layer: unit (node:test, run by `pnpm static`).
 
 **DATA-05** The dataset's rows MUST pass the check.
@@ -1274,23 +1281,38 @@ round trip.
 - Traces: PRD-W3.
 
 **DATA-06** The check MUST give a finding for each value outside the reserved shapes and pass the value's reserved
-counterpart, and it MUST report could not check when it has no file or a `.json` file that does not parse.
+counterpart, and it MUST report could not check for a file set it cannot fully check.
 - Example table (each row is one file `f.json` holding the value in a JSON string, or as said):
 
   | Value | Result | Reserved counterpart that passes |
   |---|---|---|
-  | `ann@mail.com` | finding, rule 1 | `ann@example.com`, `ann@hr.example.org` |
+  | `ann@mail.com` | finding, rule 1 | `ann@example.com`, `ann@hr.example.org`, `ann@Example.COM` |
   | `ann@notexample.com` | finding, rule 1 | `ann@site.test` |
-  | `https://shop.io/x` | finding, rule 1 | `https://api.example.net/x`, `https://github.com/x` |
+  | `ann@x.attest` | finding, rule 1 | `ann@nowhere.invalid`, `http://localhost/`, `left-pad@1.3.0` |
+  | `https://shop.io/x` | finding, rule 1 | `https://api.example.net/x` and each source's `https://<source>/x` |
+  | `wss://live.shop.io/x` | finding, rule 1 | `wss://live.example.com/x`, `file:///srv/data` |
+  | `http://[::1` | finding, rule 1 (no host that can be read) | |
   | `ann@github.com` | finding, rule 1 (the sources are allowed in URLs only) | `https://github.com/ann` |
   | `ann%40mail.com` | finding, rule 1 (after percent-decoding) | `ann%40example.com` |
-  | `10.1.2.3` | finding, rule 2 | `192.0.2.7` |
+  | `%FF%61%6E%6E%40mail.com` | finding, rule 1 (each ASCII escape decoded alone) | `%FF%61%6E%6E%40example.com` |
+  | `"ann\u0040mail.com"` as the file | finding, rule 1 (the JSON string) | `"ann\u0040example.com"` as the file |
+  | `{"ann@mail.com":1}` as the file | finding, rule 1 (a key) | `{"ann@example.com":1}` as the file |
+  | `"ann\u0040mail.com"` as the file `f.JSON` | finding, rule 1 | |
+  | `10.1.2.3` | finding, rule 2 | `192.0.2.7`, `198.51.100.9`, `203.0.113.9`, `127.0.0.2`, `Chrome/120.0.0.0`, `v1.2.3.4` |
+  | `Reached from 10.1.2.3.` | finding, rule 2 | `Reached from 192.0.2.7.` |
+  | `010.001.002.003` | finding, rule 2 | `192.000.002.007` |
+  | `2001:4860::1` | finding, rule 2 | `2001:db8::1`, `3fff:fff::1`, `::1` |
+  | `3fff:1000::1` | finding, rule 2 | |
   | `http://[2001:4860::1]/` | finding, rule 2 | `http://[2001:db8::1]/`, `http://[::1]/` |
+  | `http://3232235777/` (the URL reads it as 192.168.1.1) | finding, rule 2 | `http://3221225991/` (192.0.2.7) |
   | `{"data":[{"id":"42"}]}` as the file | finding, rule 3 | `{"data":[{"id":"r42"}]}`, `{"columns":[{"id":"name"}]}` |
-  | `/Users/x/data` | finding, rule 4 | `/srv/data` |
-  | `ann@mail.com` in a file `LICENSE` | pass (exempt) | |
-  | no file | could not check | |
-  | `{"data":` as the file | could not check | |
+  | `{"result":{"rows":[{"DT_RowId":"1r"}]}}` as the file | finding, rule 3 | `{"result":{"rows":[{"DT_RowId":"row_1"}]}}` |
+  | `/Users/x/data` | finding, rule 4 | `/srv/data`, `https://site.example/Users/x` |
+  | `/home/x`, `/var/www/x`, `C:\Users\x` (each its own file) | finding, rule 4 | `https://site.example/home/x` |
+  | `ann@mail.com` in a file `LICENSE`, `sub/NOTICE.md` or `a.json.license`, beside a file `f.json` holding `"r1"` | pass (exempt) | |
+  | `ann@mail.com` in a file `LICENSE-data.json` or `NOTLICENSE.json` | finding, rule 1 (not exempt) | |
+  | no file; only the file `LICENSE` | could not check | |
+  | `{"data":` as the file; it beside a file holding `"ann@mail.com"` | could not check, the details naming both files | |
 
   - Break that turns it red: the scan without percent-decoding (`ann%40mail.com` passes).
 - Reason: fixtures use a reserved identifier shape that a check enforces (method section 9); a fixture that cannot be
@@ -1299,9 +1321,10 @@ counterpart, and it MUST report could not check when it has no file or a `.json`
 - Traces: PRD-W3.
 
 **DATA-07** The repository's fixtures MUST pass the check, and the check MUST read every file git tracks under
-`test/fixtures/`.
+`test/fixtures/`, or report could not check for one it cannot read.
 - Example: `syntheticShape(repoInput(root))` passes, and the paths of `repoInput(root)` equal the lines of
-  `git ls-files test/fixtures`.
+  `git ls-files test/fixtures`. In a scratch repository, a tracked fixture deleted from the working tree, and one
+  holding a NUL byte, each make `repoInput` could not check, naming the file.
   - Break that turns it red: `repoInput` reading a fixed list of file names that leaves one tracked fixture out.
 - Reason: a fixture in a new folder or of a new kind is checked without a change to the check (gates.md, G11).
 - Layer: unit.
