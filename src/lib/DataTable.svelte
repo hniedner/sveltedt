@@ -562,13 +562,9 @@ The data table. Its props are {@link DataTableProps}.
   );
   // Loading or busy, with valid input: what the slow-load feedback waits on (STATE-09)
   const pending = $derived(fault === null && (status === "loading" || busy));
-  // The slow-load state of PRD-B2; its first effect keeps focus off a Cancel that is about to go (A11Y-28; why it is
-  // there: see TableView)
+  // The slow-load state of PRD-B2
   const view = new TableView(
     () => pending,
-    // Only a browser run on Svelte's peer floor kills its mutant (CON-49; see view.svelte.ts)
-    // Stryker disable next-line ArrowFunction: see above
-    () => keepFocus(cancelButton),
     () => region,
   );
   // The callback of "Cancel" while it is shown (STATE-17), nothing otherwise; the markup reads it through shownCancel
