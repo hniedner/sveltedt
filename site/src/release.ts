@@ -20,17 +20,17 @@ export interface Release {
 
 // Each sentence is true of the views it links: where a test page only records a press, the sentence says so.
 export const release: Release = {
-  version: "0.8.1",
+  version: "0.8.2",
   features: [
     {
-      name: "Focus kept when a control goes, also under experimental.async",
+      name: "Large pages in parts, also under experimental.async",
       sentence:
-        'When "Try again" or "Cancel" goes while it has focus, focus moves to the table, and when a detail row closes while focus is inside it, to that row\'s details button, not to the page body, now also when the application compiles with Svelte\'s experimental.async: the failing connection page shows "Try again"; press it with the keyboard and focus moves to the table. This site is compiled without that option, which the unit tests cover.',
+        "When rows changes to more than 250 rows not drawn yet, the table draws the first 250 at once and the rest 250 after each frame, now also when the application compiles with Svelte's experimental.async, where every new row was drawn and all but 250 removed again in one long update: the table page with 1,000 rows adds them in parts and ends with Item 1000. This site is compiled without that option, so it shows the parts as before; the unit tests cover the option.",
       views: [
         {
-          label: "Try again on the failing connection page",
-          href: "/connection.html?fail",
-          shows: "The data could not be loaded.",
+          label: "The table page with 1,000 rows",
+          href: "/table.html?rows=1000",
+          shows: "Item 1000",
         },
       ],
     },
