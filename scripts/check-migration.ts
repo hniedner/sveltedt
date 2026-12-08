@@ -1,6 +1,6 @@
 // DOC-07 to DOC-09 of spec/package.md: the migration guide from DataTables gives every entry of the snapshot of
-// DataTables' core reference index and every departure once, answered or listed as not answered yet, and the snapshot
-// holds DataTables' licence notice and its five kinds.
+// DataTables' reference index (core and the extensions it holds) and every departure once, answered or listed as not
+// answered yet, and the snapshot holds DataTables' licence notice, its five core kinds and no empty or repeated kind.
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 
@@ -15,6 +15,7 @@ export interface MigrationInput {
   notYet: string;
 }
 
+/** The core kinds every snapshot holds; each other `## ` section of the snapshot is an extension's kind. */
 export const KINDS = [
   "Options",
   "Features",
@@ -28,17 +29,25 @@ const NAME = /`([^`]+)`/g;
 const DEP_ID = /\bDEP-\d+\b/g;
 const ITEM = /^\s*[-*+] /;
 
-/** The body of each section whose heading has `level` hashes, by its heading text. */
-function sections(text: string, level: 2 | 3): Map<string, string> {
-  const parts = text.split(level === 2 ? /^## /m : /^### /m).slice(1);
-  return new Map(
-    parts.map((part) => {
-      const end = part.indexOf("\n");
-      return end < 0
-        ? [part.trim(), ""]
-        : [part.slice(0, end).trim(), part.slice(end + 1)];
-    }),
-  );
+/** The body of each section whose heading has `level` hashes, by its heading text; a repeated heading keeps its
+ * first section and gives a finding, starting with `id`, about `where`. */
+function sections(
+  text: string,
+  level: 2 | 3,
+  id: string,
+  where: string,
+  findings: string[],
+): Map<string, string> {
+  const hashes = "#".repeat(level);
+  const found = new Map<string, string>();
+  for (const part of text.split(level === 2 ? /^## /m : /^### /m).slice(1)) {
+    const end = part.indexOf("\n");
+    const heading = (end < 0 ? part : part.slice(0, end)).trim();
+    if (found.has(heading))
+      findings.push(`${id}: ${where}: "${hashes} ${heading}" is repeated`);
+    else found.set(heading, end < 0 ? "" : part.slice(end + 1));
+  }
+  return found;
 }
 
 /** The first cell of each table row of a text, trimmed. */
@@ -135,16 +144,34 @@ function unansweredOf(
 /** DOC-07 to DOC-09's findings; none means the guide, the snapshot and the departure list hold. */
 export function migration(input: MigrationInput): string[] {
   const findings: string[] = [];
-  const snapshot = sections(input.snapshot, 2);
-  const guide = sections(input.guide, 2);
-  const gaps = sections(guide.get(NOT_ANSWERED) ?? "", 3);
+  const snapshot = sections(
+    input.snapshot,
+    2,
+    "DOC-09",
+    "docs/datatables-index.md",
+    findings,
+  );
+  const guide = sections(input.guide, 2, "DOC-07", "migration guide", findings);
+  const gaps = sections(
+    guide.get(NOT_ANSWERED) ?? "",
+    3,
+    "DOC-07",
+    `migration guide, under "## ${NOT_ANSWERED}"`,
+    findings,
+  );
+  const kinds = [...new Set([...KINDS, ...snapshot.keys()])];
+  for (const heading of gaps.keys())
+    if (heading !== "Departures" && !kinds.includes(heading))
+      findings.push(
+        `DOC-07: migration guide: "### ${heading}" under "## ${NOT_ANSWERED}" is no kind of the snapshot`,
+      );
   for (const phrase of ["Permission is hereby granted", "SpryMedia"])
     if (!input.snapshot.includes(phrase))
       findings.push(
         `DOC-09: docs/datatables-index.md: DataTables' MIT licence notice lacks "${phrase}"`,
       );
   let listed = 0;
-  for (const kind of KINDS) {
+  for (const kind of kinds) {
     const entries = entriesOf(kind, snapshot.get(kind) ?? "", findings);
     if (!entries.length) {
       findings.push(
