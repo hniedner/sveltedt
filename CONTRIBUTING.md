@@ -106,7 +106,11 @@ the pull request.
 - **The connection helper's request fixtures.** A change of what the helper sends turns CONN-37 red: rewrite
   `test/fixtures/connection-requests.json` with `pnpm test src/lib/connection/fixtures.test.ts -u` and review its diff,
   since datatables-backend's tests read that file at a pinned commit, which its session then moves.
-- **Synthetic data only.** No real data, names or hosts in code, tests or fixtures (method section 9).
+- **Synthetic data only.** No real data, names or hosts in code, tests or fixtures (method section 9). Every file
+  under `test/fixtures/` passes the synthetic-shape check (`scripts/check-synthetic.ts`, run by `pnpm static`):
+  emails and URLs on reserved domains such as example.com, IPs from the documentation or loopback ranges, row ids
+  such as "r01" or "row_1", no absolute user path. Names and host names standing alone (without a scheme or an `@`)
+  are not checked, so review reads them.
 - **Pull requests** merge with a merge commit after review against the method. Nothing merges automatically.
 
 ## How a release is made
