@@ -189,7 +189,8 @@ changes. If a run stops after the tag was
 created, re-run the Tag job while `main` is still at that commit (it resumes the tag), or start the release by hand:
 `gh workflow run release.yml --ref v<version>`. If the finish job fails, the package is on
 npm and the release is still a draft: re-run that job. If the deploy job fails, the package and the release are out:
-re-run that job (within 30 days, while the build job's artifact is kept); after that, the next release deploys. The break-glass (a hand publish with two-factor
+re-run that job while it is the newest release and within 30 days (the build job's artifact is kept that long); after
+that, the next release deploys. A re-run of an older release's deploy puts its gallery back over the newer one. The break-glass (a hand publish with two-factor
 authentication when the workflow cannot publish and a security fix cannot wait) is PRD-S7's.
 
 ## Known limits of the merge rules

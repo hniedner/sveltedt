@@ -555,7 +555,8 @@ list the changes PRD-K3 calls breaking.
 - Layer: review.
 - Traces: PRD-K3.
 
-**REL-12** The build job MUST build the site (`pnpm site:build`) and upload only its gallery folder,
+**REL-12** The build job MUST build the site (`pnpm site:build`, a step with no `if`, `continue-on-error` or
+`shell`, so a site that does not build stops the release before npm) and upload only its gallery folder,
 `site/dist/gallery`, with `actions/upload-pages-artifact`, kept for 30 days. The deploy job MUST need the build job
 and the finish job, run in the `github-pages` environment on a GitHub-hosted runner, and be skipped for a prerelease
 (its `if` runs it only when the build job's version holds no `-`). It MUST hold no permission but `pages: write` and
@@ -566,8 +567,8 @@ MUST be `actions/deploy-pages`, with no key but `id`, `name` and `uses`.
 - Examples: `v0.9.0` deploys the gallery once its release is published; `v0.9.0-rehearsal.0` deploys nothing; an
   approval that waits three days still finds the artifact; a declined release deploys nothing. Canary rows: `finish`
   missing from the deploy job's needs; a checkout or a `run` step in the deploy job; the deploy job without its
-  prerelease `if`; the upload without `retention-days`; the upload of `site/dist`; `contents: write` on the deploy
-  job.
+  prerelease `if`; the site build with `continue-on-error`; the upload without `retention-days`; the upload of
+  `site/dist`; `contents: write` on the deploy job.
 - Reason: PRD-W10 deploys the public site from each release tag. After the finish job, the site never shows a version
   that is not on npm and on the release page. A prerelease would replace the stable site with a page nothing links
   to. The upload's default retention is one day, shorter than an approval may wait. The deploy job holds the Pages

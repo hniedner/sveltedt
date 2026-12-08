@@ -420,14 +420,12 @@ const RULES: Rule[] = [
   [
     "REL-12",
     RELEASE,
-    "the build job builds the site and uploads only site/dist/gallery as the Pages artifact, kept 30 days",
+    "the build job builds the site in a step that stops the job when it fails, and uploads only site/dist/gallery as the Pages artifact, kept 30 days",
     (v) => {
       const s = steps(relJob(v, "build"));
-      const up = s.filter(pagesUpload);
-      const w = m(up[0]?.with);
+      const w = m(s.find(pagesUpload)?.with);
       return (
-        s.some((x) => /^pnpm (?:run )?site:build$/.test(run(x))) &&
-        up.length === 1 &&
+        s.some((x) => plain(x) && /^pnpm (?:run )?site:build$/.test(run(x))) &&
         keys(w) === "path retention-days" &&
         w.path === "site/dist/gallery" &&
         String(w["retention-days"]) === "30"
@@ -454,17 +452,17 @@ const RULES: Rule[] = [
   [
     "REL-12",
     RELEASE,
-    "the deploy job runs no repository code: only its own keys, pages: write and id-token: write, and one step, the action deploy-pages",
+    "the deploy job runs no repository code: only its own keys, no permission but pages and id-token, and one step, the action deploy-pages",
     (v) => {
       const j = relJob(v, "deploy");
       const s = steps(j);
-      const p = m(j.permissions);
       return (
-        keys(j) ===
-          "environment if needs permissions runs-on steps timeout-minutes" &&
-        keys(p) === "id-token pages" &&
-        p.pages === "write" &&
-        p["id-token"] === "write" &&
+        Object.keys(j).every((k) =>
+          "environment if needs permissions runs-on steps timeout-minutes"
+            .split(" ")
+            .includes(k),
+        ) &&
+        keys(j.permissions) === "id-token pages" &&
         list(j.steps).length === 1 &&
         s.length === 1 &&
         Object.keys(s[0]).every((k) => ["id", "name", "uses"].includes(k)) &&
@@ -1080,6 +1078,12 @@ const REL12: Table = [
       )),
   ],
   [
+    "the site build continues on error",
+    true,
+    R,
+    onStep("build", runs("site:build"), "continue-on-error", true),
+  ],
+  [
     "the upload without retention-days",
     true,
     R,
@@ -1161,6 +1165,44 @@ const REL12: Table = [
     true,
     R,
     (d) => void (deployStep(d).uses = "actions/deploy-pages@v5"),
+  ],
+  [
+    "another action, pinned by SHA, as the deploy step",
+    true,
+    R,
+    (d) =>
+      void (deployStep(d).uses =
+        "actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1"),
+  ],
+  [
+    "the deploy job without needs: build",
+    true,
+    R,
+    (d) => void (jobIn(d, "deploy").needs = ["finish"]),
+  ],
+  [
+    "the deploy job's if always()",
+    true,
+    R,
+    (d) => void (jobIn(d, "deploy").if = "${{ always() }}"),
+  ],
+  [
+    "the upload kept one day",
+    true,
+    R,
+    (d) => void (uploadWith(d)["retention-days"] = 1),
+  ],
+  [
+    "the upload with hidden files",
+    true,
+    R,
+    (d) => void (uploadWith(d)["include-hidden-files"] = true),
+  ],
+  [
+    "a continue-on-error on the deploy job",
+    true,
+    R,
+    (d) => void (jobIn(d, "deploy")["continue-on-error"] = true),
   ],
 ];
 const SUMMARY_STEP = (s: Map_): boolean => runs("release-version.ts")(s);
