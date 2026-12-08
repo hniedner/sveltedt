@@ -263,7 +263,8 @@ The data table. Its props are {@link DataTableProps}.
   // The number of cells in a row, the box and details columns' included (SEL-13, CHILD-17), which the cells that span
   // a row span (the stopped and empty rows, a detail row)
   const span = $derived(shownColumns.length + controls);
-  // A footer: a snippet, or a text that is not empty (FTR-01, FTR-02); the footer row shows while a shown column has one
+  // A footer: a snippet, or a text that is not empty (FTR-01, FTR-02); the footer row shows while a shown column has
+  // one
   const hasFooter = (column: DataTableColumn<Row>): boolean =>
     typeof column.footer === "function" || !isEmpty(column.footer);
   const footed = $derived(shownColumns.some(hasFooter));

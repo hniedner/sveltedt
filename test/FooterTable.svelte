@@ -4,7 +4,8 @@
   // writes them. `footers` is each column's `footer`, as given (a test passes what a plain JavaScript caller might);
   // `snippets` lists the columns whose footer is the snippet `total`, which renders <strong>2 codes</strong>; `identity`
   // adds to it whether it got the given column itself; `extra` adds props to a column (class, align, headerClass);
-  // `withBoxAndDetails` adds `selection` and `detail`; every other prop passes through to the table (FTR-01)
+  // `withBox` adds `selection` (the box column), `withDetails` adds `detail` (the details column); every other prop
+  // passes through to the table (FTR-01)
   import DataTable from "../src/lib/DataTable.svelte";
   import type { DataTableColumn, DataTableProps } from "../src/lib/types.ts";
 
@@ -20,14 +21,16 @@
     snippets = [],
     identity = false,
     extra = {},
-    withBoxAndDetails = false,
+    withBox = false,
+    withDetails = false,
     ...rest
   }: {
     footers?: Partial<Record<"name" | "code" | "date", unknown>>;
     snippets?: readonly ("name" | "code" | "date")[];
     identity?: boolean;
     extra?: Partial<Record<"name" | "code" | "date", Record<string, unknown>>>;
-    withBoxAndDetails?: boolean;
+    withBox?: boolean;
+    withDetails?: boolean;
   } & Partial<DataTableProps<Item>> = $props();
 
   const rows: Item[] = [
@@ -77,19 +80,19 @@
   {getRowId}
   caption="Orders"
   regionLabel="Orders table"
-  selection={withBoxAndDetails
+  selection={withBox
     ? {
         isSelected: () => false,
         name: ({ row }: { row: Item }) => "Select row " + row.name,
       }
     : undefined}
-  onselectrow={withBoxAndDetails ? () => {} : undefined}
-  onselectpage={withBoxAndDetails ? () => {} : undefined}
-  detail={withBoxAndDetails ? detail : undefined}
-  detailName={withBoxAndDetails
+  onselectrow={withBox ? () => {} : undefined}
+  onselectpage={withBox ? () => {} : undefined}
+  detail={withDetails ? detail : undefined}
+  detailName={withDetails
     ? ({ row }: { row: Item }) => "Details for " + row.name
     : undefined}
-  expanded={withBoxAndDetails ? [] : undefined}
-  onexpand={withBoxAndDetails ? () => {} : undefined}
+  expanded={withDetails ? [] : undefined}
+  onexpand={withDetails ? () => {} : undefined}
   {...rest}
 />

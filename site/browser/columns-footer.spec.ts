@@ -10,6 +10,7 @@ import {
   headerOf,
   set,
 } from "./columns-page.ts";
+import { listOf, open } from "./csp.ts";
 import { axeClean } from "./reads.ts";
 
 const LABELS = ["Name", "Code", "Date"] as const;
@@ -20,6 +21,12 @@ const FOOTERS: Record<Label, string> = {
   Date: "Latest",
 };
 
+// The page opens under the strict policy with its listener (csp.ts): no row may end with a violation
+test.afterEach(async ({ page }) => {
+  const list = await listOf(page);
+  expect(list, `violations: ${JSON.stringify(list)}`).toEqual([]);
+});
+
 // A footer cell, found as a user's tools find it: by its role `cell` and its text
 const footerOf = (page: Page, label: Label) =>
   page.getByRole("cell", { name: FOOTERS[label], exact: true });
@@ -28,7 +35,7 @@ const separator = (page: Page, label: Label) =>
 
 // The page, with its grip there (so a page that did not load fails on that), then its three footers
 async function start(page: Page, query: string) {
-  await page.goto(`/columns.html?footer${query}`);
+  await open(page, `/columns.html?footer${query}`);
   await expect(
     gripOf(page, "Name"),
     "could not check: the page has no grip on Name",
@@ -164,11 +171,15 @@ test.describe("FTR-05, a footer cell is a cell, bold, padded as the body cells, 
       .toEqual([0, 0, 0, 0]);
   });
 
-  test("cellBorders true: the inline-end border of Name's and Code's footer cells is 1 px or more, Date's (the last) 0", async ({
+  test("cellBorders true: the inline-end border of Name's and Code's footer cells is 1 px or more, Date's (the last) 0, and Name's other three edges 0", async ({
     page,
   }) => {
     await start(page, "");
     await set(page, { cellBorders: true });
+    const edges = (label: Label, sides: string[]) =>
+      Promise.all(
+        sides.map((side) => px(footerOf(page, label), `border-${side}-width`)),
+      );
     await expect
       .poll(async () => ({
         name:
@@ -176,8 +187,10 @@ test.describe("FTR-05, a footer cell is a cell, bold, padded as the body cells, 
         code:
           (await px(footerOf(page, "Code"), "border-inline-end-width")) >= 1,
         date: await px(footerOf(page, "Date"), "border-inline-end-width"),
+        // Name's other three edges: top, bottom and inline-start
+        nameOthers: await edges("Name", ["top", "bottom", "inline-start"]),
       }))
-      .toEqual({ name: true, code: true, date: 0 });
+      .toEqual({ name: true, code: true, date: 0, nameOthers: [0, 0, 0] });
   });
 
   test("Code's footer cell: computed text-align end or right", async ({

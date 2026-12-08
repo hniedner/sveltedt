@@ -59,36 +59,50 @@ async function hydrated(props: Props) {
 
 // @spec("FTR-01")
 describe("FTR-01", () => {
-  const rows: [string, Props, string[], number][] = [
-    ["Name 'Total'", { footers: { name: "Total" } }, ["Total", "", ""], -1],
-    ["Code the snippet", { snippets: ["code"] }, ["", "2 codes", ""], 1],
+  // The fourth entry is the column whose cell holds the snippet's strong, or ""
+  const rows: [string, Props, string[], string][] = [
+    ["Name 'Total'", { footers: { name: "Total" } }, ["Total", "", ""], ""],
+    ["Code the snippet", { snippets: ["code"] }, ["", "2 codes", ""], "code"],
     [
       "Name 'Total', Code the snippet, Date none",
       { footers: { name: "Total" }, snippets: ["code"] },
       ["Total", "2 codes", ""],
-      1,
+      "code",
     ],
     [
       "as the row above, selection and detail given",
       {
         footers: { name: "Total" },
         snippets: ["code"],
-        withBoxAndDetails: true,
+        withBox: true,
+        withDetails: true,
       },
       ["", "", "Total", "2 codes", ""],
-      3,
+      "code",
+    ],
+    [
+      "as the row above, selection only",
+      { footers: { name: "Total" }, snippets: ["code"], withBox: true },
+      ["", "Total", "2 codes", ""],
+      "code",
+    ],
+    [
+      "as the row above, detail only",
+      { footers: { name: "Total" }, snippets: ["code"], withDetails: true },
+      ["", "Total", "2 codes", ""],
+      "code",
     ],
     [
       "Name 'Total', Code ''",
       { footers: { name: "Total", code: "" } },
       ["Total", "", ""],
-      -1,
+      "",
     ],
     [
       "Name '<b>x</b>'",
       { footers: { name: "<b>x</b>" } },
       ["<b>x</b>", "", ""],
-      -1,
+      "",
     ],
   ];
 
@@ -110,10 +124,11 @@ describe("FTR-01", () => {
       expect(tr.classList.contains("sdt-row")).toBe(false);
       for (const cell of tr.children)
         expect(cell.classList.contains("sdt-cell")).toBe(false);
-      if (at >= 0)
-        expect(tr.children[at]?.querySelector("strong")?.textContent).toBe(
-          "2 codes",
-        );
+      // The snippet's cell is the one under its column, wherever the box and details columns put it
+      if (at !== "")
+        expect(
+          tr.querySelector(`[data-sdt-column="${at}"] strong`)?.textContent,
+        ).toBe("2 codes");
       // Text is text: no element is made of it
       expect(foot.querySelector("b")).toBeNull();
       // The body still shows its two rows beside the footer
@@ -262,48 +277,94 @@ describe("FTR-06", () => {
 
 // @spec("FTR-07")
 describe("FTR-07", () => {
-  const rows: [string, Props][] = [
-    ["status 'ready', 2 rows", { status: "ready" }],
-    ["status 'ready', no rows", { status: "ready", rows: [] }],
-    ["status 'loading'", { status: "loading" }],
-    ["status 'failed'", { status: "failed" }],
-    ["status 'stopped'", { status: "stopped" }],
-    ["status 'ready', busy", { status: "ready", busy: true }],
+  // What shows the status took effect, so a row cannot pass on a table that ignored it
+  const rows: [string, Props, () => void][] = [
+    ["status 'ready', 2 rows", { status: "ready" }, () => {}],
+    [
+      "status 'ready', no rows",
+      { status: "ready", rows: [] },
+      () => expect(screen.getByText("No data.")).toBeTruthy(),
+    ],
+    [
+      "status 'loading'",
+      { status: "loading" },
+      () => expect(screen.getByText("Loading data…")).toBeTruthy(),
+    ],
+    [
+      "status 'failed'",
+      { status: "failed" },
+      () =>
+        expect(screen.getByRole("alert").textContent).toBe(
+          "The data could not be loaded.",
+        ),
+    ],
+    [
+      "status 'stopped'",
+      { status: "stopped" },
+      () =>
+        expect(screen.getAllByText("Loading stopped").length).toBeGreaterThan(
+          0,
+        ),
+    ],
+    ["status 'ready', busy", { status: "ready", busy: true }, () => {}],
   ];
-  it.each(rows)("%s: the footers are Total, ·, ·", (_row, props) => {
+  it.each(rows)("%s: the footers are Total, ·, ·", (_row, props, took) => {
     const { container } = mount({ footers: { name: "Total" }, ...props });
+    took();
     expect(footerCells(container)).toEqual(["Total", "", ""]);
   });
 });
 
 // @spec("FTR-08")
 describe("FTR-08", () => {
-  const footerCell = (container: HTMLElement): Element => {
-    const cell = container.querySelector("tfoot td");
+  // A column's footer cell, by the column it sits under (the box and details columns' cells have none)
+  const footerCell = (container: HTMLElement, id: string): Element => {
+    const cell = container.querySelector(`tfoot td[data-sdt-column="${id}"]`);
     expect(
       cell,
-      "could not check: the table has no footer cell",
+      `could not check: the table has no footer cell of ${id}`,
     ).not.toBeNull();
     return cell as Element;
   };
-  it.each<[string, Record<string, unknown>, string[]]>([
-    ["class 'w-32 tabular'", { class: "w-32 tabular" }, ["w-32", "tabular"]],
-    ["align 'end'", { align: "end" }, ["sdt-end"]],
-    ["align 'center'", { align: "center" }, ["sdt-center"]],
+  const footers = { name: "N", code: "Total", date: "D" };
+  const positions = ["sdt-end", "sdt-center"];
+  // The classes given to Code, which must reach its footer cell and its body cells and no other column's, and the
+  // alignment classes that must not appear
+  it.each<[string, Record<string, unknown>, Props, string[], string[]]>([
+    [
+      "class 'w-32 tabular'",
+      { class: "w-32 tabular" },
+      {},
+      ["w-32", "tabular"],
+      positions,
+    ],
+    ["align 'end'", { align: "end" }, {}, ["sdt-end"], ["sdt-center"]],
+    ["align 'center'", { align: "center" }, {}, ["sdt-center"], ["sdt-end"]],
+    [
+      "class 'w-32' with the box and details columns",
+      { class: "w-32" },
+      { withBox: true, withDetails: true },
+      ["w-32"],
+      positions,
+    ],
   ])(
-    "Name %s reaches its footer cell as it reaches its body cells",
-    (_row, name, classes) => {
-      const { container } = mount({
-        footers: { name: "Total" },
-        extra: { name },
-      });
-      const body = within(screen.getAllByRole("row")[1]).getAllByRole(
-        "cell",
-      )[0] as Element;
-      for (const token of classes) {
-        expect(body.classList.contains(token)).toBe(true);
-        expect(footerCell(container).classList.contains(token)).toBe(true);
+    "Code %s reaches its footer cell as it reaches its body cells, and no other footer cell",
+    (_row, code, more, classes, absent) => {
+      const { container } = mount({ footers, extra: { code }, ...more });
+      const bodyCell = container.querySelector(
+        'tbody td[data-sdt-column="code"]',
+      ) as Element;
+      for (const cell of [bodyCell, footerCell(container, "code")]) {
+        for (const token of classes)
+          expect(cell.classList.contains(token)).toBe(true);
+        for (const token of absent)
+          expect(cell.classList.contains(token)).toBe(false);
       }
+      for (const id of ["name", "date"])
+        for (const token of [...classes, ...positions])
+          expect(footerCell(container, id).classList.contains(token)).toBe(
+            false,
+          );
     },
   );
 
@@ -324,7 +385,7 @@ describe("FTR-08", () => {
         .querySelector("td")
         ?.classList.contains("cc"),
     ).toBe(true);
-    const foot = footerCell(container);
+    const foot = footerCell(container, "name");
     expect(foot.textContent.trim()).toBe("Total");
     expect(foot.classList.contains("hc")).toBe(false);
     expect(foot.classList.contains("cc")).toBe(false);

@@ -6657,7 +6657,8 @@ These statements add a column's `footer`: text, or a snippet rendered with `{ co
 footer** when its `footer` is a snippet or a text that is not empty (Conventions: `" "` is empty); absent, `null`, `""`
 and `" "` are none. The footer row is the one row of the table's `tfoot`; the table fills it with what the columns
 give and computes nothing for it (no totals). A snippet that renders nothing still counts as a footer: the table cannot
-see what a snippet renders (stated limit). In the examples the columns are Name, Code and Date over the rows r1 and
+see what a snippet renders (stated limit). A function that is not a snippet (a TanStack-style `() => 'Total'`) is not
+refused: Svelte gives no way to tell the two apart at run time, as for `cell` (stated limit; the type refuses it). In the examples the columns are Name, Code and Date over the rows r1 and
 r2; "the footers" lists each shown column's footer cell in display order, `·` standing for an empty cell. The sticky
 columns of section 14 are not built yet; their build makes the footer cells of a sticky column stick with it.
 
@@ -6677,6 +6678,8 @@ empty cell each under the box column and the details column.
   | Code `footer` a snippet rendering `<strong>2 codes</strong>` | `·`, a cell holding the `strong` "2 codes", `·` |
   | Name `footer 'Total'`, Code the snippet above, Date none | `Total`, the `strong`, `·` |
   | as the row above, `selection` and `detail` given | `·` (box), `·` (details), `Total`, the `strong`, `·` |
+  | as the row above, `selection` only | `·` (box), `Total`, the `strong`, `·` |
+  | as the row above, `detail` only | `·` (details), `Total`, the `strong`, `·` |
   | Name `footer 'Total'`, Code `footer ''` | `Total`, `·`, `·` |
   | Name `footer '<b>x</b>'` | the text `<b>x</b>`, no `b` element; `·`, `·` |
 

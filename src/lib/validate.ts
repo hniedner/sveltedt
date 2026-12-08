@@ -256,8 +256,9 @@ function resultsInvalid<Row>({
 }
 
 // THEME-31's faults, with THEME-56's as classInvalid, then FTR-06's: a footer given and neither text nor a snippet (no
-// place, as alignInvalid), then THEME-61's: a variant given and not a boolean (null and undefined are the default). They stay after SORT-15's, FILT-32's and the search's; COL-25's, SEL-10's and CHILD-09's
-// go before this call (THEME-55), THEME-38's after it.
+// place, as alignInvalid), then THEME-61's: a variant given and not a boolean (null and undefined are the default).
+// They stay after SORT-15's, FILT-32's and the search's; COL-25's, SEL-10's and CHILD-09's go before this call
+// (THEME-55), THEME-38's after it.
 function styleFault<Row>(
   input: Parameters<typeof validateTable<Row>>[0],
 ): TableFault | null {
