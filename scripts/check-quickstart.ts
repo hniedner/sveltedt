@@ -18,6 +18,11 @@ export const DOC_01: Rows = [
     "consumer/src/routes/connection/orders/+server.ts",
   ],
   ["docs/guides/local-rows.md", "consumer/src/routes/local/+page.svelte"],
+  ["docs/guides/own-server.md", "consumer/src/routes/transport/+page.svelte"],
+  [
+    "docs/guides/own-server.md",
+    "consumer/src/routes/transport/orders/+server.ts",
+  ],
   ["docs/styling.md", "consumer/src/app.css"],
 ];
 

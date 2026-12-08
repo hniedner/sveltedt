@@ -1,5 +1,5 @@
 // The consumer project's statements in a real browser (spec/package.md CON-06 to CON-08, CON-10, CON-12, CON-13,
-// CON-15, CON-17, CON-18, CON-19, CON-28 to CON-30, CON-39 to CON-41, CON-45, CON-46, CON-48 and CON-49, and the
+// CON-15, CON-17, CON-18, CON-19, CON-28 to CON-30, CON-39 to CON-41, CON-45, CON-46, CON-48 to CON-50, and the
 // last row of ROWS-04 in spec/table.md), in each
 // engine of playwright.config.ts, from one copy that the packed package is installed into (scripts/consumer-serve.ts):
 // the Tailwind 4 app's production server on 4174 and its development server on 4175, which runs the copy without the
@@ -7,7 +7,13 @@
 // development server on 4177, likewise without its layout's import (CON-29's second row); on 4178 the control, the
 // plain app built without its style-src-attr allowance, with the planted routes /second (CON-30) and /canary (CON-07's
 // canary); and on 4179 the Bootstrap app's production server.
-import { expect, test, type Page, type Route } from "@playwright/test";
+import {
+  expect,
+  test,
+  type APIRequestContext,
+  type Page,
+  type Route,
+} from "@playwright/test";
 import { CANCEL_GOES, cancelGoes, open } from "./slow-page.ts";
 import { cellPadding, expectTheme10 } from "./theme-table.ts";
 
@@ -486,6 +492,243 @@ test.describe("CON-49, A11Y-28 at the Svelte peer floor", () => {
       await hydrated(page);
       await cancelGoes(page, state, props);
     });
+});
+
+const TRANSPORT = "**/transport/orders";
+// The transport page's first page: the fixed list's first five
+const FIRST = ["Order 07", "Order 03", "Order 15", "Order 01", "Order 20"];
+// The fixed list's second page of five
+const SECOND = ["Order 11", "Order 05", "Order 18", "Order 09", "Order 13"];
+const transportRows = (page: Page) =>
+  page.getByRole("table", { name: "Orders" }).locator("tbody").getByRole("row");
+const press = (page: Page, name: string) =>
+  page.getByRole("button", { name, exact: true }).click();
+async function searchFor(page: Page, text: string): Promise<void> {
+  const search = page.getByRole("searchbox", { name: "Search", exact: true });
+  await search.fill(text);
+  await search.press("Enter");
+}
+
+// From now on, holds each request to the transport route, in the order sent, until the test answers it
+async function hold(page: Page): Promise<Route[]> {
+  const held: Route[] = [];
+  await page.route(TRANSPORT, (route) => {
+    held.push(route);
+  });
+  return held;
+}
+// Ends the holding: the requests held stay unanswered, later ones reach the route
+const release = (page: Page) => page.unrouteAll({ behavior: "ignoreErrors" });
+// The requests to the transport route that failed: the page aborted them
+function aborted(page: Page): unknown[] {
+  const failed: unknown[] = [];
+  page.on("requestfailed", (request) => {
+    if (new URL(request.url()).pathname === "/transport/orders")
+      failed.push(request);
+  });
+  return failed;
+}
+// The query a held request posted
+const posted = (route: Route | undefined): unknown =>
+  route?.request().postDataJSON();
+
+// The transport page with its clock paused (as the slow page's) and its first page shown
+async function openTransport(page: Page): Promise<void> {
+  await open(page, `${PROD}/transport`);
+  await hydrated(page);
+  await expect(
+    transportRows(page),
+    "could not check: the first page did not arrive",
+  ).toHaveText(FIRST);
+}
+
+// @spec("CON-50")
+test("CON-50: the production transport page sends each intent's query to its route and shows the rows it answers", async ({
+  page,
+}) => {
+  await page.goto(`${PROD}/transport`);
+  await hydrated(page);
+  const rows = transportRows(page);
+  const pager = page.getByRole("navigation", { name: "Orders pages" });
+  await expect(
+    rows,
+    "could not check: the first page did not arrive",
+  ).toHaveText(FIRST);
+  await expect(pager).toContainText("Showing 1 to 5 of 20 rows");
+  await press(page, "Page 2");
+  await expect(rows).toHaveText(SECOND);
+  await expect(pager).toContainText("Showing 6 to 10 of 20 rows");
+  await press(page, "Order");
+  await expect(rows).toHaveText(numbered(1, 5));
+  await expect(pager).toContainText("Showing 1 to 5 of 20 rows");
+  await press(page, "Order");
+  await expect(rows).toHaveText(numbered(20, 16));
+  await press(page, "Page 2");
+  await expect(rows).toHaveText(numbered(15, 11));
+  await expect(pager).toContainText("Showing 6 to 10 of 20 rows");
+  await searchFor(page, "7");
+  await expect(rows).toHaveText(["Order 17", "Order 07"]);
+  await expect(pager).toContainText(
+    "Showing 1 to 2 of 2 rows (filtered from 20 total rows)",
+  );
+  await press(page, "Reset table");
+  await expect(rows).toHaveText(FIRST);
+  await expect(pager).toContainText("Showing 1 to 5 of 20 rows");
+});
+
+// @spec("CON-50")
+test.describe("CON-50, the transport page with requests held", () => {
+  test("a superseded request is aborted and changes nothing: the table stays busy with its rows until the latest is answered", async ({
+    page,
+  }) => {
+    await openTransport(page);
+    const failed = aborted(page);
+    const held = await hold(page);
+    await press(page, "Order");
+    await expect.poll(() => held.length).toBe(1);
+    await searchFor(page, "7");
+    await expect.poll(() => held.length).toBe(2);
+    await expect.poll(() => failed.length).toBe(1);
+    // The abort's rejection reaches the page before the table could show it: busy, not failed, proves it dropped
+    await expect(page.getByRole("table", { name: "Orders" })).toHaveAttribute(
+      "aria-busy",
+      "true",
+    );
+    await expect(transportRows(page)).toHaveText(FIRST);
+    await expect(page.getByRole("alert")).toHaveCount(0);
+    await held[1]?.continue();
+    await expect(transportRows(page)).toHaveText(["Order 07", "Order 17"]);
+  });
+
+  test("Cancel with rows on screen aborts the request and returns to the rows and their query, sending nothing", async ({
+    page,
+  }) => {
+    await openTransport(page);
+    const failed = aborted(page);
+    const held = await hold(page);
+    await press(page, "Order");
+    await expect.poll(() => held.length).toBe(1);
+    await page.clock.runFor(6000);
+    await press(page, "Cancel");
+    await expect(page.getByRole("button", { name: "Cancel" })).toHaveCount(0);
+    await expect(transportRows(page)).toHaveText(FIRST);
+    await expect(
+      page.getByRole("columnheader", { name: "Order" }),
+    ).not.toHaveAttribute("aria-sort", /./);
+    await expect(page.getByRole("alert")).toHaveCount(0);
+    await expect.poll(() => failed.length).toBe(1);
+    // The next request is the second held: Cancel sent none, and it asks for the returned query's page 2
+    await press(page, "Page 2");
+    await expect.poll(() => held.length).toBe(2);
+    expect(posted(held[1])).toEqual({
+      sort: [],
+      filters: {},
+      search: "",
+      offset: 5,
+      limit: 5,
+    });
+    await held[1]?.continue();
+    await expect(transportRows(page)).toHaveText(SECOND);
+  });
+
+  test("Cancel on the first load aborts it and shows the stopped state, and Try again sends the query again", async ({
+    page,
+  }) => {
+    const failed = aborted(page);
+    const held = await hold(page);
+    await open(page, `${PROD}/transport`);
+    await hydrated(page);
+    await expect.poll(() => held.length).toBe(1);
+    await page.clock.runFor(6000);
+    await press(page, "Cancel");
+    await expect(
+      page.getByRole("status").getByText("Loading stopped"),
+    ).toBeVisible();
+    await expect(
+      page.getByRole("button", { name: "Try again", exact: true }),
+    ).toBeVisible();
+    await expect.poll(() => failed.length).toBe(1);
+    await press(page, "Try again");
+    await expect.poll(() => held.length).toBe(2);
+    expect(posted(held[1])).toEqual(posted(held[0]));
+    await held[1]?.continue();
+    await expect(transportRows(page)).toHaveText(FIRST);
+  });
+
+  for (const [title, status, body] of [
+    ["a refused request (HTTP 400)", 400, "Invalid query."],
+    ["an answer that is no page (HTTP 200, {})", 200, "{}"],
+  ] as const)
+    test(`${title} shows the failed state, and Try again loads the page`, async ({
+      page,
+    }) => {
+      await page.route(TRANSPORT, (route) =>
+        route.fulfill({ status, body, contentType: "application/json" }),
+      );
+      await page.goto(`${PROD}/transport`);
+      await hydrated(page);
+      await expect(
+        page.getByText("The data could not be loaded."),
+      ).toBeVisible();
+      await release(page);
+      await press(page, "Try again");
+      await expect(transportRows(page)).toHaveText(FIRST);
+    });
+});
+
+// A POST of `body`'s bytes as they are to the transport route, typed as JSON (SvelteKit refuses a form type from no
+// origin); a Buffer, as Playwright would send a string that is not JSON as a JSON string
+const postQuery = (request: APIRequestContext, body: string) =>
+  request.post(`${PROD}/transport/orders`, {
+    data: Buffer.from(body),
+    headers: { "content-type": "application/json" },
+  });
+
+// @spec("CON-50")
+test.describe("CON-50, the transport route answers what it can and refuses the rest", () => {
+  for (const [body, count] of [
+    ['{"limit":5}', 5],
+    ['{"limit":100}', 20],
+  ] as const)
+    test(`${body}: HTTP 200, ${count} rows, total 20`, async ({ request }) => {
+      const answer = await postQuery(request, body);
+      expect(answer.status()).toBe(200);
+      const page = (await answer.json()) as { rows: unknown[]; total: number };
+      expect(page.rows).toHaveLength(count);
+      expect(page.total).toBe(20);
+    });
+  for (const [title, body] of [
+    ['{"limit":101}', '{"limit":101}'],
+    ['{"limit":-1}', '{"limit":-1}'],
+    ['{"limit":5,"offset":-1}', '{"limit":5,"offset":-1}'],
+    [
+      'a sort on the column id "x"',
+      '{"limit":5,"sort":[{"id":"x","direction":"asc"}]}',
+    ],
+    [
+      'a sort direction "up"',
+      '{"limit":5,"sort":[{"id":"name","direction":"up"}]}',
+    ],
+    [
+      "a search of 2,000 characters",
+      `{"limit":5,"search":"${"a".repeat(2000)}"}`,
+    ],
+    ["limit=5, not JSON", "limit=5"],
+  ])
+    test(`${title}: HTTP 400`, async ({ request }) => {
+      expect((await postQuery(request, body)).status()).toBe(400);
+    });
+  test('{"limit":5} sent in chunks with no declared length: HTTP 400', async () => {
+    // Node's fetch sends a stream body in chunks, with no content-length
+    const chunked = new Blob(['{"limit":5}']).stream();
+    const answer = await fetch(`${PROD}/transport/orders`, {
+      method: "POST",
+      body: chunked,
+      headers: { "content-type": "application/json" },
+      duplex: "half",
+    } as RequestInit);
+    expect(answer.status).toBe(400);
+  });
 });
 
 // @spec("CON-29")

@@ -41,6 +41,9 @@
   hydrated (PRD-B21, in part).
   CON-49 states A11Y-28's focus hand-off of `spec/table.md` in the consumer's production build at the Svelte peer floor
   (PRD-K2, PRD-B23, in part).
+  CON-50 states the own-transport page and its route, which the server implementer guide shows: the table wired to a
+  server without the connection helper, with cancel and Try again, and the query function answering on a server
+  (PRD-D6, in part).
   REF-01 to REF-03 state the API reference generated from the packed declarations and its descriptions, and REF-04
   the docs' links (PRD-D2, in part); REF-01 is also PRD-K1's report of the exports.
   SIZE-01 to SIZE-05 state the size budgets of the gate: the table and pager's probe, the pinned bundler, the
@@ -81,7 +84,7 @@
   "Bootstrap 5.3"); each member has its own manifest, configuration, page shell, listener, root layout and list page.
   "The consumer" in CON-01 to CON-19 is the Tailwind 4 app, except in CON-07, which names the three apps; CON-20 to
   CON-30 name the plain app, and CON-31 to CON-38, CON-42 and CON-43 the Bootstrap app; CON-44 and CON-47 read two
-  apps' builds; CON-45 and CON-46 open the plain app's hook page; CON-48 and CON-49 are the Tailwind 4 app's. Each
+  apps' builds; CON-45 and CON-46 open the plain app's hook page; CON-48 to CON-50 are the Tailwind 4 app's. Each
   member's list page is its page at `/`, as the list page.
   Limit: Node's lookup from a member reaches the Tailwind 4 app's install, so CON-27 and CON-38 hold that their builds
   have no Tailwind.
@@ -1106,6 +1109,69 @@ to the `table` element without scrolling, as A11Y-28 of `spec/table.md` states.
 - Layer: consumer browser.
 - Traces: PRD-K2, PRD-B23.
 
+**CON-50** The consumer's transport page, built for production, MUST send each intent's query to its route
+`/transport/orders` and show the rows and counts the route answers; abort a superseded request and drop its result;
+on "Cancel" abort the request and return to the rows on screen and their query without a request, or show the stopped
+state while none are; and show the failed state for a request the route refuses or an answer that is no page. The
+route MUST refuse with HTTP 400 a query it cannot answer.
+- Examples (consumer browser): the transport page is the consumer's page at `/transport`. It renders a `DataTable`
+  with the caption "Orders", an Order column sortable ascending and descending, and `onsort`, `onsearch`, `onreset`,
+  `oncancel` and `onretry`, and a `Pagination` labelled "Orders pages", wired by hand without the connection helper.
+  Each intent posts the whole query (`sort`, `filters`, `search`, `offset`, `limit`) as JSON; the route answers it
+  over the list page's fixed list. The test opens `/transport` in each engine:
+
+  | Step | The table's body rows (first cells) | The pager |
+  |---|---|---|
+  | once the first page shows | "Order 07", "Order 03", "Order 15", "Order 01", "Order 20" | reads "Showing 1 to 5 of 20 rows" |
+  | "Page 2" pressed | "Order 11", "Order 05", "Order 18", "Order 09", "Order 13" | reads "Showing 6 to 10 of 20 rows" |
+  | the Order column's sort button pressed | "Order 01" to "Order 05" (a sort goes to the first page) | reads "Showing 1 to 5 of 20 rows" |
+  | the sort button pressed again | "Order 20" to "Order 16" | |
+  | "Page 2" pressed | "Order 15" to "Order 11" | reads "Showing 6 to 10 of 20 rows" |
+  | "7" typed in the search field "Search", then Enter | "Order 17", "Order 07" | reads "Showing 1 to 2 of 2 rows (filtered from 20 total rows)" |
+  | "Reset table" pressed | the first step's rows | reads "Showing 1 to 5 of 20 rows" |
+
+  With the requests the test holds (it answers one only when the row says), from the first page; "aborted" is a
+  failed request in the engine's network events:
+
+  | Held | Then | Shown |
+  |---|---|---|
+  | the sort's request | "7" typed in the search field, then Enter | the sort's request aborted; while the search's is held, the table's `aria-busy` is `true`, the first step's rows, no alert; once it is answered: "Order 07", "Order 17" |
+  | the sort's request | 6 seconds of loading run on the page's paused clock, then "Cancel" pressed | the request aborted; the first step's rows, the Order header without `aria-sort`, no alert; then "Page 2" pressed: the next request held is the second, with the query `{ sort: [], filters: {}, search: "", offset: 5, limit: 5 }`; answered: the second step's rows |
+  | the first request, from the page's load | 6 seconds of loading run, then "Cancel" pressed | the request aborted; "Loading stopped" and "Try again"; then "Try again" pressed: the second request held, with the first one's query; answered: 5 rows |
+  | every request, answered HTTP 400 with "Invalid query." | | "The data could not be loaded."; once the route answers again, "Try again" pressed: 5 rows |
+  | every request, answered HTTP 200 with `{}` | | the same |
+
+  A request sent straight to the route, as a POST of this body as JSON:
+
+  | Body | Answer |
+  |---|---|
+  | `{"limit":5}` | HTTP 200, 5 rows, `total` 20 |
+  | `{"limit":100}` | HTTP 200, 20 rows, `total` 20 |
+  | `{"limit":101}`; `{"limit":-1}` | HTTP 400 |
+  | `{"limit":5,"offset":-1}` | HTTP 400 |
+  | `{"limit":5,"sort":[{"id":"x","direction":"asc"}]}`; the same with `"id":"name","direction":"up"` | HTTP 400 |
+  | `{"limit":5,"search":"` and 2,000 `a`, then `"}` | HTTP 400 |
+  | `limit=5` (not JSON) | HTTP 400 |
+  | `{"limit":5}` sent in chunks with no `content-length` | HTTP 400 |
+
+  The page holds no rows of its own, so every row shown is the route's answer. Breaks that turn it red: the abort of
+  the request that runs removed from the page's load (the superseded request is not aborted) or from its cancel (the
+  cancelled one is not); the page's check that a request is still its latest removed (the aborted request's rejection
+  shows the failed state); its cancel not returning the query (the Order header keeps its `aria-sort`); its check
+  that an answer is a page removed; a sort that keeps the offset (the third step shows "Order 06" to "Order 10"); the
+  route's cap of 100 rows, its cap on the body's declared length, its refusal of a body with none or its refusal
+  of a body that is not JSON removed; `onretry`
+  left off (no "Try again" shows). Limit: `{"limit":-1}` is refused by the route's own check and by the query
+  function's, so no row can tell them apart; the route's check is there for a route over a database, which has no
+  query function to refuse it.
+- Reason: the guide `docs/guides/own-server.md` shows this page and its route (DOC-01) as the way to answer the table
+  from a server or transport of your own; this test proves that the code the reader copies sends each intent, aborts
+  and drops what it no longer asked for, stops and returns as the table's Cancel promises, and recovers from a
+  refusal, with the installed package. The connection helper's same duties are CONN-22, CONN-30 and CONN-33 to
+  CONN-35 of `spec/connection.md`.
+- Layer: consumer browser.
+- Traces: PRD-D6, PRD-W8.
+
 ## 3. The README's and the guides' checked parts (DOC)
 
 **DOC-01** Each file the table names MUST appear in its document as a fenced code block whose text equals the file's
@@ -1122,6 +1188,8 @@ text and whose opening fence is the first non-blank line after the line `<!-- qu
   | `docs/guides/connect-a-server.md` | `consumer/src/routes/connection/+page.svelte` |
   | `docs/guides/connect-a-server.md` | `consumer/src/routes/connection/orders/+server.ts` |
   | `docs/guides/local-rows.md` | `consumer/src/routes/local/+page.svelte` |
+  | `docs/guides/own-server.md` | `consumer/src/routes/transport/+page.svelte` |
+  | `docs/guides/own-server.md` | `consumer/src/routes/transport/orders/+server.ts` |
   | `docs/styling.md` | `consumer/src/app.css` |
 
   | `D.md` | Result |
@@ -1142,10 +1210,11 @@ text and whose opening fence is the first non-blank line after the line `<!-- qu
 - Reason: setup is where adoption fails (PRD-D1); a quick start copied by hand drifts from the project the consumer
   tests run, and a reader then copies code nobody ran. The styling guide's Tailwind block is held too, so the two
   copies of the import lines cannot part; so are the page and route of the guide "Connect a server", which CON-19
-  runs, and the page of the guide "Rows the application holds".
+  runs, the page of the guide "Rows the application holds", and the page and route of the server implementer guide,
+  which CON-50 runs.
 - Layer: static check (as `spec/release.md` defines it; the canary rows are its planted canaries, and a missing
   document or file stops the test with an error).
-- Traces: PRD-D1, PRD-W8.
+- Traces: PRD-D1, PRD-W8, PRD-D6.
 
 **DOC-02** Every PRD requirement whose priority is must and none of whose statements is named by a test MUST have its
 id on the page `docs/not-yet.md`, and every `#### PRD-` heading of `docs/PRD.md` MUST be a bare id whose section has
@@ -1667,7 +1736,8 @@ package.
 | CON-41 | PRD-T11, PRD-D9, PRD-W8 |
 | CON-48 | PRD-B21, PRD-W8 |
 | CON-49 | PRD-K2, PRD-B23 |
-| DOC-01 | PRD-D1, PRD-W8 |
+| CON-50 | PRD-D6, PRD-W8 |
+| DOC-01 | PRD-D1, PRD-W8, PRD-D6 |
 | DOC-02 | none: PRD section 6.1, item 12 |
 | DOC-03 | PRD-D1, PRD-W8 |
 | DOC-04 | PRD-D1, PRD-W8 |
@@ -1693,7 +1763,7 @@ package.
 | PRD-K2 | PKG-01, PKG-02, PKG-03, PKG-04, PKG-07, PKG-08, PKG-11, PKG-12, CON-09, CON-11, CON-16, CON-25, CON-36, CON-49 | in part (as amended by the owner on 2026-11-17: the consumer's type check, CON-09, replaces the earlier third-party types check): PKG-03 holds the shape of what the build packs; CON-16 runs the consumer at the Svelte peer floor, and CON-49 holds A11Y-28 there; every `exports` path in PKG-01's table; built with `svelte-package` is shown by the tarball's shape, not stated |
 | PRD-K3 | PKG-01 | in part: removing an `exports` path or condition fails PKG-01's table; the rest of PRD-K3 is not this file's (`spec/table.md` states the public classes, the ARIA state selectors and the props' one-object arguments; REL-09 and REL-11 of `spec/release.md` the release notes, the mark of a breaking change, the deprecation rule and a token's fallback value) |
 | PRD-K4 | CON-02, CON-06, CON-08, CON-21, CON-28, CON-32, CON-39 | in full for what Svelte reports: server rendering without browser globals (CON-02, CON-21, CON-32), a re-render after a structural mismatch on the production build (CON-06, CON-28, CON-39), every hydration warning in development (CON-08, the Tailwind 4 app); a text that differs between server and browser is neither warned about nor re-rendered by Svelte, so no test can see it |
-| PRD-W8 | CON-01, CON-02, CON-03, CON-04, CON-05, CON-07, CON-09, CON-10, CON-11, CON-12, CON-15, CON-18, CON-19, CON-20, CON-21, CON-22, CON-23, CON-24, CON-25, CON-27, CON-29, CON-30, CON-31, CON-32, CON-33, CON-34, CON-35, CON-36, CON-38, CON-40, CON-41, CON-42, CON-43, CON-44, CON-47, CON-48, DOC-01, DOC-03, DOC-04, DOC-05, DOC-06 | in part: the three apps (none, Bootstrap 5.3, Tailwind 4), each with its install, server HTML, policy header, listener, hydration and type check; no policy violation on their pages (CON-07); the plain app's control run (CON-30); the README's blocks equal to the apps' files (DOC-01, DOC-03 to DOC-06); that the apps share no CSS is held for Tailwind's output (CON-27, CON-38), the Bootstrap app's own rules (CON-44) and the plain app's own rules (CON-47) |
+| PRD-W8 | CON-01, CON-02, CON-03, CON-04, CON-05, CON-07, CON-09, CON-10, CON-11, CON-12, CON-15, CON-18, CON-19, CON-20, CON-21, CON-22, CON-23, CON-24, CON-25, CON-27, CON-29, CON-30, CON-31, CON-32, CON-33, CON-34, CON-35, CON-36, CON-38, CON-40, CON-41, CON-42, CON-43, CON-44, CON-47, CON-48, CON-50, DOC-01, DOC-03, DOC-04, DOC-05, DOC-06 | in part: the three apps (none, Bootstrap 5.3, Tailwind 4), each with its install, server HTML, policy header, listener, hydration and type check; no policy violation on their pages (CON-07); the plain app's control run (CON-30); the README's blocks equal to the apps' files (DOC-01, DOC-03 to DOC-06); that the apps share no CSS is held for Tailwind's output (CON-27, CON-38), the Bootstrap app's own rules (CON-44) and the plain app's own rules (CON-47) |
 | PRD-D1 | DOC-01, DOC-03, DOC-04, DOC-05, DOC-06, CON-18, CON-19 | in part: the Tailwind lines, the three layouts, the list page and its data (the plain and Bootstrap apps' too, DOC-04 and DOC-06), and the connection page and its route |
 | PRD-K1 | REF-01 | in part: the report of the exported types, held to the packed declarations; the default words (not exported) and the CSS section (the `--sdt-*` names and the public classes, with its canary) are not in it yet, and REF-01's "file TypeDoc does not write" row changes when they join it; runes, generics and no `any` are not stated here |
 | PRD-D2 | REF-01, REF-02, REF-03, REF-04 | in part: the reference generated from the types and held to them, every export, prop, callback, snippet and message key described, and the docs' relative links resolved; the tokens are described in the styling guide's token table (THEME-47 of `spec/table.md`), not yet in the API report, which shows them when PRD-K1's CSS section joins it |
@@ -1705,6 +1775,7 @@ package.
 | PRD-T3 | PKG-01, CON-10, CON-13, CON-29, CON-40 | in part: the export (PKG-01), the Tailwind 4 app's layered import (CON-10), the plain app's import (CON-29) and the Bootstrap app's (CON-40); one static, unlayered stylesheet is THEME-04 of `spec/table.md` |
 | PRD-B22 | CON-17 | in part: hydration of a server-rendered loading or busy table; the rest is section 2 of `spec/table.md` |
 | PRD-B23 | CON-49 | in part: A11Y-28 at the Svelte peer floor; the rest is sections 2 and 3 of `spec/table.md` |
+| PRD-D6 | CON-50, DOC-01 | in part: the guide's blocks held to the transport page and its route (DOC-01), which CON-50 runs; the section for projects leaving DataTables is a later part |
 | PRD-T11 | CON-12, CON-13, CON-40, CON-41, CON-42, CON-43 | in part: the Tailwind 4 host; the Bootstrap 5.3 host in a SvelteKit app (CON-40 to CON-43); the none and Bootstrap 5.3 hosts are THEME-10 and THEME-11 of `spec/table.md` |
 | PRD-D9 | CON-41, CON-45, CON-46 | in part: an application's rule of a class and an element on the Bootstrap host (CON-41), a single-class hook rule in both load orders (CON-45) and a hook rule in a component's `<style>` block, scoped and with `:global(...)` (CON-46); the rest is THEME-11 and THEME-47 of `spec/table.md` and the styling guide |
 | PRD-D8 | DOC-07, DOC-08, DOC-09 | in part: DataTables' core index (options, features, events, sent parameters, returned data, API methods), the index entries of Select, FixedHeader, FixedColumns, ColReorder, Buttons and Responsive, and the departure list, each entry answered or listed as not answered yet; the other extensions (#653, #654) and the extensions' API methods (#662) are later parts |
@@ -1712,7 +1783,7 @@ package.
 | PRD-P3 | SIZE-01, SIZE-02, SIZE-03, SIZE-04 | in full: the probe and its canaries, the pinned Vite, Rolldown and Lightning CSS, the runtime-external build, the stylesheet's figures and its budget on the minified file, the report CI keeps |
 | PRD-P5 | SIZE-05 | in full: the differences of `./connection`, `./local` and `./query` (its figure INFERRED from P5), each path's standalone figure in the report |
 
-PRD musts touched by this file and left to later parts: PRD-K1, PRD-K2, PRD-W8, PRD-D1, PRD-D2, PRD-D9, PRD-S1, PRD-T3, PRD-T11, PRD-D3, PRD-D8 and PRD-B14
+PRD musts touched by this file and left to later parts: PRD-K1, PRD-K2, PRD-W8, PRD-D1, PRD-D2, PRD-D9, PRD-S1, PRD-T3, PRD-T11, PRD-D3, PRD-D8, PRD-B14 and PRD-D6
 (as above). PRD-W9's
 three engines for the consumer's browser statements are carried by the consumer browser layer; their CI wiring is the
 gates'.
