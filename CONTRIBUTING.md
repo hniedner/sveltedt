@@ -168,10 +168,12 @@ changed.
    after that release is published releases the rest (or start the Tag workflow by hand).
 2. The Release workflow (`.github/workflows/release.yml`) packs the tarball of the tag and checks it; its publish
    job then waits in the `npm` environment for the owner's approval.
-3. Before approving a minor or major release, the owner accepts its preview (the test site built from the release
-   candidate, with its "New in this release" page) and reads the draft release's notes. A fix release may be approved
-   at once. Approve only a run on the tag the draft release names. To start the preview: `git fetch --tags`, a
-   worktree at `v<version>`, `pnpm install --frozen-lockfile`, then `node scripts/preview.ts`. It packs the tag's
+3. The owner reviews the preview of a release (the test site built from the release candidate, with its "New in
+   this release" page) only when his review could change something: a decision that is not clear-cut, a fact that
+   needs him, or a tiebreak (PRD-S7); then the approval waits for his acceptance. A minor or major release is approved
+   only once its PRD-A5 checks are green. Approve only a run on the tag the draft release names. To start the
+   preview: `git fetch --tags`, a worktree at `v<version>`, `pnpm install --frozen-lockfile`, then
+   `node scripts/preview.ts`. It packs the tag's
    sources (with the repository's version field, not the release run's tarball), builds the site against that
    tarball, prints the version and serves http://127.0.0.1:4173/new.html until stopped (4173 must be free). It refuses
    when the list in `site/src/release.ts`, which the pull requests of each release rewrite, is for another version
