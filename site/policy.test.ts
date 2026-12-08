@@ -32,8 +32,36 @@ function htmlFiles(folder: string): string[] {
     .sort();
 }
 
-// A path on the site: one leading slash, no scheme or host
-const SITE_PATH = /^\/(?!\/)/;
+// The listener of POL-01 as the server answers a page: the page's script elements, and the first whose `src`, resolved
+// against the page's own URL, is on the server's origin and which has no async, defer or type attribute (-1 when none)
+async function scriptsOf(
+  server: Server,
+  path: string,
+): Promise<{
+  status: number;
+  scripts: HTMLScriptElement[];
+  first: number;
+  url: URL | undefined;
+}> {
+  const answer = await get(server, path);
+  const address = server.address();
+  const origin = `http://127.0.0.1:${typeof address === "object" && address !== null ? address.port : 0}`;
+  const scripts = [
+    ...new DOMParser()
+      .parseFromString(answer.body, "text/html")
+      .querySelectorAll("script"),
+  ];
+  const urls = scripts.map((script) => {
+    const src = script.getAttribute("src");
+    return src === null ? undefined : new URL(src, `${origin}${path}`);
+  });
+  const first = scripts.findIndex(
+    (script, index) =>
+      urls[index]?.origin === origin &&
+      !["async", "defer", "type"].some((name) => script.hasAttribute(name)),
+  );
+  return { status: answer.status, scripts, first, url: urls[first] };
+}
 
 // @spec("POL-01")
 describe("POL-01", () => {
@@ -56,26 +84,13 @@ describe("POL-01", () => {
   it.each(pages)(
     "%s loads the listener from the site before every other script",
     async (page) => {
-      const answer = await get(
+      const { status, scripts, first, url } = await scriptsOf(
         server,
         page === "index.html" ? "/" : `/${page}`,
       );
-      expect(answer.status).toBe(200);
-      const scripts = [
-        ...new DOMParser()
-          .parseFromString(answer.body, "text/html")
-          .querySelectorAll("script"),
-      ];
-      const first = scripts.findIndex(
-        (script) =>
-          SITE_PATH.test(script.getAttribute("src") ?? "") &&
-          !["async", "defer", "type"].some((name) => script.hasAttribute(name)),
-      );
+      expect(status).toBe(200);
       expect(first).toBeGreaterThanOrEqual(0);
-      const listener = await get(
-        server,
-        scripts[first]?.getAttribute("src") ?? "",
-      );
+      const listener = await get(server, `${url?.pathname}${url?.search}`);
       expect(listener).toMatchObject({
         status: 200,
         type: "text/javascript; charset=utf-8",
@@ -92,6 +107,60 @@ describe("POL-01", () => {
       expect(early).toEqual([]);
     },
   );
+
+  // Planted pages in a build folder of their own, each served by the real server at its path
+  describe("the listener by its origin", () => {
+    const LISTENER = readFileSync(
+      join(import.meta.dirname, "public", "csp-listener.js"),
+    );
+    let folder: string;
+    let planted: Server;
+    beforeAll(async () => {
+      folder = mkdtempSync(join(tmpdir(), "pol-01-"));
+      mkdirSync(join(folder, "gallery"));
+      writeFileSync(join(folder, "index.html"), "<html></html>");
+      writeFileSync(join(folder, "csp-listener.js"), LISTENER);
+      writeFileSync(join(folder, "gallery", "csp-listener.js"), LISTENER);
+      const page = (src: string): string =>
+        `<!doctype html><html><head><script src="${src}"></script></head><body></body></html>`;
+      writeFileSync(
+        join(folder, "gallery", "relative.html"),
+        page("./csp-listener.js"),
+      );
+      writeFileSync(
+        join(folder, "gallery", "other-origin.html"),
+        page("http://example.invalid/csp-listener.js"),
+      );
+      writeFileSync(
+        join(folder, "gallery", "protocol-relative.html"),
+        page("//example.invalid/csp-listener.js"),
+      );
+      planted = siteServer(folder);
+      await new Promise<void>((done) => planted.listen(0, "127.0.0.1", done));
+    });
+    afterAll(async () => {
+      await new Promise<void>((done) => planted.close(() => done()));
+      rmSync(folder, { recursive: true, force: true });
+    });
+
+    it("counts ./csp-listener.js on a page under /gallery/ as the listener, which the server answers", async () => {
+      const { first, url } = await scriptsOf(planted, "/gallery/relative.html");
+      expect(first).toBe(0);
+      expect(url?.pathname).toBe("/gallery/csp-listener.js");
+      expect(await get(planted, url?.pathname ?? "")).toMatchObject({
+        status: 200,
+        type: "text/javascript; charset=utf-8",
+      });
+    });
+
+    it.each(["other-origin", "protocol-relative"])(
+      "does not count a src on another origin (%s) as the listener",
+      async (name) => {
+        const { first } = await scriptsOf(planted, `/gallery/${name}.html`);
+        expect(first).toBe(-1);
+      },
+    );
+  });
 });
 
 // POL-03 at its layer, the static check: the gate's `inline` step (which first proves itself on its own planted pages)

@@ -51,6 +51,11 @@ test.describe("POL-04", () => {
         await expect(
           page.getByRole("heading", { level: 1, name: "New in this release" }),
         ).toBeVisible();
+      // The gallery's index holds no table either: its navigation (section 14)
+      else if (file === "gallery/index.html")
+        await expect(
+          page.getByRole("navigation", { name: "Examples" }),
+        ).toBeVisible();
       // Any other page shows a table's region, an alert or (the pager page) a pager's nav
       else
         await expect(
