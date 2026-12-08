@@ -1,7 +1,7 @@
 // PRD-W3's synthetic dataset (spec/site.md, section 13): `syntheticRows(count)` builds the rows from one stream of
 // numbers seeded with a fixed seed and drawn in row order, so a smaller count gives the first rows of a larger one.
-// Integer and text arithmetic only (no Date, no locale formatting, no Math.random), so every machine and time zone
-// gets the same rows. Every word comes from a fixed list; addresses use RFC 2606's example domains.
+// Integer and text arithmetic and one division by 10 (no Date, no locale formatting, no Math.random), so every
+// machine and time zone gets the same rows. Every word comes from a fixed list; addresses use RFC 2606's example domains.
 import { FIRST, LAST, OFFICES, POSITIONS } from "./staff.ts";
 
 export interface Person {

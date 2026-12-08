@@ -95,5 +95,5 @@ Not planned (owner's decisions; each may follow if adopters ask):
 [#647]: https://github.com/hniedner/sveltedt/issues/647
 [#649]: https://github.com/hniedner/sveltedt/issues/649
 [#653]: https://github.com/hniedner/sveltedt/issues/653
-[#656]: https://github.com/hniedner/sveltedt/issues/656
 [#654]: https://github.com/hniedner/sveltedt/issues/654
+[#656]: https://github.com/hniedner/sveltedt/issues/656

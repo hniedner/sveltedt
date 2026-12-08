@@ -1168,8 +1168,9 @@ token set, with no data request.
 ## 13. The synthetic dataset (DATA)
 
 - "The dataset" is `syntheticRows(count)` of `site/src/dataset.ts`: PRD-W3's rows, built from one stream of numbers
-  seeded with a fixed seed and drawn in row order, with integer and text arithmetic only (no date object, no locale
-  formatting, no unseeded random number), so the rows are the same on every machine and in every time zone.
+  seeded with a fixed seed and drawn in row order, with integer and text arithmetic and one division of an integer by
+  10 (no date object, no locale formatting, no unseeded random number), so the rows are the same on every machine and
+  in every time zone.
 - "A row" has 16 fields, for row i counted from 0:
   - `id` is "p" and i + 1 in six digits ("p000001");
   - `name` is a first name and a last name from the staff's lists (section 12);
@@ -1205,7 +1206,7 @@ count that is not an integer from 0 to 100,000.
   | `syntheticRows(10_000)` | the first 10,000 rows of `syntheticRows(50_000)` |
   | `syntheticRows(1)` | the first row of `syntheticRows(50_000)` |
   | `syntheticRows(0)` | no rows |
-  | `syntheticRows(100_000)` | 100,000 rows |
+  | `syntheticRows(100_000)` | 100,000 rows, the first 50,000 of them the rows of `syntheticRows(50_000)` |
   | `syntheticRows(-1)`, `syntheticRows(1.5)`, `syntheticRows(100_001)`, `syntheticRows(NaN)` | a RangeError |
 
   - Break that turns it red: a draw that depends on the count (the 10,000 rows differ from the first 10,000).
@@ -1218,10 +1219,12 @@ count that is not an integer from 0 to 100,000.
 word from its list.
 - Example: in `syntheticRows(50_000)` every row has exactly the 16 fields; the ids are "p000001" to "p050000" in order;
   every `name` is a first and a last name from the staff's lists; every `position`, `office`, `department`, `status`,
-  `team` and `region` is from its list; every number is within its range; every `start` is a valid date in its range;
-  every `email` ends in a reserved domain of RFC 2606.
+  `team` and `region` is from its list, and every word of the last four lists occurs; every number is within its
+  range and both ends of each range occur; every `start` is a valid date in its range; every `email` ends in a
+  reserved domain of RFC 2606.
   - Break that turns it red: one name drawn from a list outside the staff's.
-- Reason: reserved shapes only (PRD-W3); a name outside the lists could be a real person's.
+- Reason: reserved shapes only (PRD-W3); the lists' words are the only ones reviewed for not pointing at a real
+  person or place.
 - Layer: unit.
 - Traces: PRD-W3.
 
@@ -1328,5 +1331,5 @@ round trip.
 | PRD-D4 | PANEL-01, PANEL-02 | in part: the guide `docs/guides/panels.md` links the panels page's source; quoting the source waits for a check that holds a quote to its file |
 | PRD-W3 | DATA-01, DATA-02, DATA-03, DATA-04 | in part: the generator and its rows; building them at the site's start and the paging past page 50 come with the gallery (#596), and the synthetic-shape check with its own statements |
 
-PRD musts of the site left to later parts: PRD-W2 (in part), PRD-W3 (in part, see above), PRD-W6 and PRD-W7 (in part, see above), PRD-W8,
-PRD-W9 (all of its own text; SRV-05 to SRV-07 only enable it), PRD-W10.
+PRD musts of the site left to later parts: PRD-W2 (in part), PRD-W3 (in part, see above), PRD-W6 and PRD-W7 (in
+part, see above), PRD-W8, PRD-W9 (all of its own text; SRV-05 to SRV-07 only enable it), PRD-W10.
