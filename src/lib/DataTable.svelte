@@ -482,9 +482,11 @@ The data table. Its props are {@link DataTableProps}.
   let hydrating =
     typeof document !== "undefined" && document.getElementById(rootId) !== null;
   // The rows last seen; while `since` is that list, the keys drawn before its parts began (`had`) and how many of its
-  // new rows are drawn so far (`admitted`), in the given order
+  // new rows are drawn so far (`admitted`), in the given order. `since` is read only in comparisons by identity with
+  // the given lists of rows, so each empty list it is given here and below only has to be none of them
   let prior: readonly Row[] = [];
   let had = new Set<string>();
+  // Stryker disable next-line ArrayDeclaration: equivalent, see above
   let since = $state.raw<readonly Row[]>([]);
   let admitted = $state(0);
   const drawn = (list: readonly Row[]): Row[] => {
@@ -506,6 +508,7 @@ The data table. Its props are {@link DataTableProps}.
       const fresh = list.filter((row) => !before.has(keyOf(row))).length;
       if (fresh <= PART || hydrating) {
         hydrating = false;
+        // Stryker disable next-line ArrayDeclaration: equivalent, see the lists above
         since = [];
         return;
       }
@@ -525,9 +528,13 @@ The data table. Its props are {@link DataTableProps}.
         clearTimeout(timer);
         clearTimeout(fallback);
         admitted += PART;
+        // `since = []`, an empty list as above. The range ends at the statement after `step`: a directive must lead a
+        // statement, and none starts on the `else` line or follows it in `step`
+        // Stryker disable ArrayDeclaration: equivalent, see above
         if (admitted < fresh) next();
         else since = [];
       };
+      // Stryker restore ArrayDeclaration
       next();
     });
     // A new `rows` or an unmount cancels the next part (ROWS-05, ROWS-06)

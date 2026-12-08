@@ -547,17 +547,23 @@ export function faultPlace<Row>(
 }
 
 // RND-17's line for the table: faultPlace runs in development only, so a production bundle drops it with the texts.
-// Here, not in faults.ts, which the filter helpers import: there it would bring this module into their bundles
+// Here, not in faults.ts, which the filter helpers import: there it would bring this module into their bundles. The
+// production place is never read, since faultLine writes the code alone there. The range holds only this statement,
+// whose one string is that place (a directive must lead a statement, and none starts on its line)
+// Stryker disable StringLiteral: equivalent, see above
 export const tableFaultLine = <Row>(
   code: TableFault,
   input: Parameters<typeof faultPlace<Row>>[1],
 ): string => faultLine(code, DEV ? faultPlace(code, input) : "");
+// Stryker restore StringLiteral
 
 // `columns[1] and columns[2]`
 const at = (list: string, indexes: readonly number[]): string =>
   indexes.map((index) => `${list}[${index}]`).join(" and ");
 
-// The first index whose key an earlier index has, and that earlier one; a null key (an unreadable row id) is skipped
+// The first index whose key an earlier index has, and that earlier one; a null key (an unreadable row id) is skipped.
+// It runs only for a duplicate fault, which hasDuplicate found among the same keys (a Set compares them as this Map
+// does), so a pair is always found
 function firstPair(keys: readonly unknown[]): number[] {
   const seen = new Map<unknown, number>();
   for (const [index, key] of keys.entries()) {
@@ -565,5 +571,6 @@ function firstPair(keys: readonly unknown[]): number[] {
     if (earlier !== undefined) return [earlier, index];
     if (key !== null) seen.set(key, index);
   }
+  // Stryker disable next-line ArrayDeclaration: unreachable, see above
   return [];
 }

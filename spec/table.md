@@ -6558,15 +6558,19 @@ Svelte's `experimental.async` compile option the parts are not kept (#616).
   |---|---|---|---|
   | none (a mount) | 250 rows | 250 | 250 |
   | none (a mount) | 251 rows | the first 250 | 251 |
+  | 100 rows | those 100 and 250 rows with new ids | 350 | 350 |
   | 350 rows | those 350 and 250 rows with new ids, in one order | 600 | 600 |
   | 350 rows | those 350 and 251 rows with new ids | the 350 and the first 250 new rows, in the given order | 601 |
   | 600 rows, then `status 'failed'` | the same 600 rows, `status 'ready'` | the first 250 | 600 |
   | none (a mount), in a page that gives no frame | 251 rows | the first 250 | 251 after 100 ms, and not before |
 
-  The fifth row: a table that left its ready state draws no row, so the same ids come back as new rows. The last row:
-  a hidden page gets no frame (the HTML standard's rendering update skips it), so a timer adds the next part there.
-  Each further part comes after a frame, well before that timer: a mount with 600 rows draws 250, then 500 after one
-  frame, then 600 after the next.
+  The third row: rows drawn at once count as drawn, as the fourth row's 350 drawn in parts do. The sixth row: a table
+  that left its ready state draws no row, so the same ids come back as new rows. The last row: a hidden page gets no
+  frame (the HTML standard's rendering update skips it), so a timer adds the next part there. Each further part comes
+  after a frame, well before that timer: a mount with 600 rows draws 250, then 500 after one frame, then 600 after the
+  next. Each part is one step, and the 100 ms count from the last part: on a page whose frames come late, a mount with
+  1000 rows draws 500 after a frame at 10 ms, and 750 at 110 ms with no further frame, not before; a frame and the
+  timer that come at the same moment add one part, 500, and the next frame adds the next.
 - Reason: below the threshold one frame is fast enough (PRD-P6: 250 rows at once took 53 ms at 4x CPU throttle); the
   same number as the part gives one rule a reader can check.
 - Layer: component.
@@ -6606,10 +6610,11 @@ those row elements, adding and removing none.
 
 **ROWS-06** Unmounting a table while its rows are being added in parts MUST leave no timer or frame callback of the
 table pending.
-- Examples (the test runs every row): a mount with 600 rows, unmounted right after its first part, and unmounted
-  after its first frame came but before the part that frame starts: a callback is pending before the unmount; after
-  it, and after the microtasks that follow, none is pending, and none runs later. Break that turns it red: the table
-  not cancelling its next part on unmount.
+- Examples (the test runs every row): a mount with 600 rows, unmounted right after its first part, unmounted after
+  its first frame came but before the part that frame starts, and unmounted after a second part the 100 ms timer
+  added where no frame came: a callback is pending before the unmount; after it, and after the microtasks that follow,
+  none is pending, and none runs later. Breaks that turn it red: the table not cancelling its next part on unmount, and
+  a part the timer added not cancelling the frame asked for before it.
 - Reason: a callback that outlives the component would run against a table that no longer exists (PRD-P6).
 - Layer: component.
 - Traces: PRD-P6.
@@ -6650,6 +6655,21 @@ given row, drawn or not.
   detail that followed the drawing would change while the data did not (PRD-P6, PRD-A4, PRD-B13, PRD-B27).
 - Layer: component.
 - Traces: PRD-P6, PRD-A4, PRD-B13, PRD-B27.
+
+**ROWS-09** Once its rows are all drawn, at once or in parts, the table MUST leave no frame or timer callback of its
+own pending.
+- Examples (the test runs every row; pending read after the microtasks that follow the last row drawn):
+
+  | Change | Drawn | Pending then |
+  |---|---|---|
+  | a mount with 250 rows | 250, at once | none |
+  | 100 rows drawn, then `rows` changes to those 100 and 250 rows with new ids | 350, at once | none |
+  | a mount with 500 rows | 500, after one frame | none |
+
+  Break that turns it red: the table asking for one more part after the last one.
+- Reason: idle callbacks are work on the user's page with nothing left to draw (PRD-P6).
+- Layer: component.
+- Traces: PRD-P6.
 
 ## 20. Column footers (FTR, milestone 13)
 
@@ -7231,6 +7251,7 @@ released there MUST move the dragged column to that column's place, as over its 
 | ROWS-06 | PRD-P6 |
 | ROWS-07 | PRD-P6, PRD-B1 |
 | ROWS-08 | PRD-P6, PRD-A4, PRD-B13, PRD-B27 |
+| ROWS-09 | PRD-P6 |
 | FTR-01 | PRD-B28, PRD-K3 |
 | FTR-02 | PRD-B28 |
 | FTR-03 | PRD-B28 |
@@ -7297,7 +7318,7 @@ state in their own statements.
 | PRD-S4 | RND-09, RND-17, SORT-16, PAGE-16, PAGE-41, FILT-39 | in full for the props so far |
 | PRD-P2 | PAGE-03 | in part: the large-pages group adds the time budgets |
 | PRD-P1 | ROWS-01 | in full |
-| PRD-P6 | ROWS-02, ROWS-03, ROWS-04, ROWS-05, ROWS-06, ROWS-07, ROWS-08 | in full |
+| PRD-P6 | ROWS-02, ROWS-03, ROWS-04, ROWS-05, ROWS-06, ROWS-07, ROWS-08, ROWS-09 | in full |
 | PRD-K4 | ID-03, ROWS-04 | in part: the release and site specs prove it on the packed package and in three engines |
 | PRD-T4 | THEME-33, THEME-17, THEME-34, THEME-47 | in full |
 | PRD-D9 | THEME-11, THEME-47 | in part: the overrides (THEME-11) and the place and form of the token table and the token-pair table; the consumer project's hook tests are CON-41, CON-45 and CON-46 of `spec/package.md`; the rest of the guide comes with the docs |
