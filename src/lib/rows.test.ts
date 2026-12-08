@@ -177,7 +177,9 @@ describe("ROWS-03", () => {
   // by hand
   describe("on a page whose frames come late", () => {
     let late: ReturnType<typeof handFrames>;
-    beforeEach(() => (late = handFrames()));
+    beforeEach(() => {
+      late = handFrames();
+    });
     afterEach(() => late.restore());
 
     it("draws 1000 rows 250 at first, 500 after a frame at 10 ms, and 750 at 110 ms with no further frame, not before", async () => {
@@ -185,6 +187,7 @@ describe("ROWS-03", () => {
         ...base,
         rows: make("a", 1000),
       });
+      expect(drawn(container)).toBe(ids(make("a", 250)));
       await vi.advanceTimersByTimeAsync(10);
       late.run();
       await vi.advanceTimersByTimeAsync(0);
@@ -542,6 +545,44 @@ describe("ROWS-08", () => {
     expect(dataRows(container)).toHaveLength(1000);
     expect(detailRows(container)).toHaveLength(3);
   });
+});
+
+// @spec("ROWS-09")
+describe("ROWS-09", () => {
+  it.each<{ name: string; before?: Item[]; then: Item[]; wait: number }>([
+    {
+      name: "a mount with 250 rows, drawn at once",
+      then: make("a", 250),
+      wait: 0,
+    },
+    {
+      name: "100 rows and then 250 rows with new ids, drawn at once",
+      before: make("a", 100),
+      then: [...make("a", 100), ...make("b", 250)],
+      wait: 0,
+    },
+    // One frame: 17 ms runs a frame and the part it starts
+    {
+      name: "a mount with 500 rows, drawn after one frame",
+      then: make("a", 500),
+      wait: 17,
+    },
+  ])(
+    "leaves no timer or animation frame callback pending once all rows are drawn: $name",
+    async ({ before, then, wait }) => {
+      const { container, rerender } = render(DataTable<Item>, {
+        ...base,
+        rows: before ?? then,
+      });
+      if (before) {
+        await frames();
+        await rerender({ rows: then });
+      }
+      await vi.advanceTimersByTimeAsync(wait);
+      expect(drawn(container)).toBe(ids(then));
+      expect(vi.getTimerCount()).toBe(0);
+    },
+  );
 });
 
 // Hydration as ROWS-04 states it: the server's body is put into the document and hydrated in development mode, with

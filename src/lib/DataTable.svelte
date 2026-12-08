@@ -499,12 +499,7 @@ The data table. Its props are {@link DataTableProps}.
         (since === prior ? drawn(prior) : prior).map(keyOf),
       );
       prior = list;
-      // Counting every row as new, or exactly 250 new rows as more than a part, only starts parts whose first part
-      // already draws every new row: equivalent on screen, at the cost of idle frames. The directive also disables
-      // `fresh > PART`, which ROWS-03's mount of 251 rows kills
-      // Stryker disable next-line MethodExpression: equivalent, see above
       const fresh = list.filter((row) => !before.has(keyOf(row))).length;
-      // Stryker disable next-line EqualityOperator: equivalent, see above
       if (fresh <= PART || hydrating) {
         hydrating = false;
         // Stryker disable next-line ArrayDeclaration: equivalent, see the lists above
@@ -527,15 +522,13 @@ The data table. Its props are {@link DataTableProps}.
         clearTimeout(timer);
         clearTimeout(fallback);
         admitted += PART;
-        // With new rows a multiple of 250, `<=` asks for one more part that adds no row: equivalent on screen, at the
-        // cost of an idle frame. The range also disables `admitted >= fresh`, which ROWS-03's mount of 600 rows kills
-        // (500 after one frame), and holds the empty list of the lists above. It ends at the statement after `step`: a
-        // directive must lead a statement, and none starts on the `else` line or follows it in `step`
-        // Stryker disable EqualityOperator,ArrayDeclaration: equivalent, see above
+        // The empty list of the lists above. The range ends at the statement after `step`: a directive must lead a
+        // statement, and none starts on the `else` line or follows it in `step`
+        // Stryker disable ArrayDeclaration: equivalent, see above
         if (admitted < fresh) next();
         else since = [];
       };
-      // Stryker restore EqualityOperator,ArrayDeclaration
+      // Stryker restore ArrayDeclaration
       next();
     });
     // A new `rows` or an unmount cancels the next part (ROWS-05, ROWS-06)

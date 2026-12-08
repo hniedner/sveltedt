@@ -6611,7 +6611,8 @@ table pending.
 - Examples (the test runs every row): a mount with 600 rows, unmounted right after its first part, unmounted after
   its first frame came but before the part that frame starts, and unmounted after a second part the 100 ms timer
   added where no frame came: a callback is pending before the unmount; after it, and after the microtasks that follow,
-  none is pending, and none runs later. Break that turns it red: the table not cancelling its next part on unmount.
+  none is pending, and none runs later. Breaks that turn it red: the table not cancelling its next part on unmount, and
+  a part the timer added not cancelling the frame asked for before it.
 - Reason: a callback that outlives the component would run against a table that no longer exists (PRD-P6).
 - Layer: component.
 - Traces: PRD-P6.
@@ -6652,6 +6653,21 @@ given row, drawn or not.
   detail that followed the drawing would change while the data did not (PRD-P6, PRD-A4, PRD-B13, PRD-B27).
 - Layer: component.
 - Traces: PRD-P6, PRD-A4, PRD-B13, PRD-B27.
+
+**ROWS-09** Once its rows are all drawn, at once or in parts, the table MUST leave no frame or timer callback of its
+own pending.
+- Examples (the test runs every row; pending read after the microtasks that follow the last row drawn):
+
+  | Change | Drawn | Pending then |
+  |---|---|---|
+  | a mount with 250 rows | 250, at once | none |
+  | 100 rows drawn, then `rows` changes to those 100 and 250 rows with new ids | 350, at once | none |
+  | a mount with 500 rows | 250, then 500 after one frame | none |
+
+  Break that turns it red: the table asking for one more part after the last one.
+- Reason: idle callbacks are work on the user's page with nothing left to draw (PRD-P6).
+- Layer: component.
+- Traces: PRD-P6.
 
 ## Trace
 
@@ -7054,6 +7070,7 @@ given row, drawn or not.
 | ROWS-06 | PRD-P6 |
 | ROWS-07 | PRD-P6, PRD-B1 |
 | ROWS-08 | PRD-P6, PRD-A4, PRD-B13, PRD-B27 |
+| ROWS-09 | PRD-P6 |
 
 ### PRD must -> statements (the musts the statements so far touch)
 
@@ -7110,7 +7127,7 @@ state in their own statements.
 | PRD-S4 | RND-09, RND-17, SORT-16, PAGE-16, PAGE-41, FILT-39 | in full for the props so far |
 | PRD-P2 | PAGE-03 | in part: the large-pages group adds the time budgets |
 | PRD-P1 | ROWS-01 | in full |
-| PRD-P6 | ROWS-02, ROWS-03, ROWS-04, ROWS-05, ROWS-06, ROWS-07, ROWS-08 | in full |
+| PRD-P6 | ROWS-02, ROWS-03, ROWS-04, ROWS-05, ROWS-06, ROWS-07, ROWS-08, ROWS-09 | in full |
 | PRD-K4 | ID-03, ROWS-04 | in part: the release and site specs prove it on the packed package and in three engines |
 | PRD-T4 | THEME-33, THEME-17, THEME-34, THEME-47 | in full |
 | PRD-D9 | THEME-11, THEME-47 | in part: the overrides (THEME-11) and the place and form of the token table and the token-pair table; the consumer project's hook tests are CON-41, CON-45 and CON-46 of `spec/package.md`; the rest of the guide comes with the docs |
