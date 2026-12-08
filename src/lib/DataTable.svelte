@@ -268,6 +268,14 @@ The data table. Its props are {@link DataTableProps}.
   const hasFooter = (column: DataTableColumn<Row>): boolean =>
     typeof column.footer === "function" || !isEmpty(column.footer);
   const footed = $derived(shownColumns.some(hasFooter));
+  // The empty body's message: no match while the table's own search or a column filter applies, as applies() reads a
+  // filter; no data otherwise, the rows the application's own criteria emptied included (STATE-03, STATE-30). Read
+  // only while the input is valid
+  const emptyText = $derived(
+    (search ?? "").trim() !== "" || Object.values(filters ?? {}).some(applies)
+      ? words.noMatch
+      : words.empty,
+  );
   // The keys of the open rows' ids (CHILD-02); read only while the input is valid. A placeholder entry in place of
   // the empty fallback would open only a row whose id is that placeholder
   // Stryker disable next-line ArrayDeclaration: equivalent, see above
@@ -880,7 +888,7 @@ The data table. Its props are {@link DataTableProps}.
             {:else}
               <tr>
                 <td class="sdt-cell sdt-empty" colspan={span}>
-                  {words.empty}
+                  {emptyText}
                 </td>
               </tr>
             {/each}
