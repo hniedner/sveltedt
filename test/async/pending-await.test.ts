@@ -1,5 +1,5 @@
 import { render, screen } from "@testing-library/svelte";
-import { expect, it } from "vitest";
+import { afterEach, expect, it, vi } from "vitest";
 import type { DataTableProps } from "../../src/lib/types.ts";
 import AwaitParent from "./AwaitParent.svelte";
 
@@ -28,21 +28,33 @@ const given: DataTableProps<Item> = {
   onexpand: () => {},
 };
 
-// `wait` answers at once until the test holds it; the next call then settles when `release` is called
+// `wait` answers at once until the test holds it; every call from then on settles when `release` is called. `release`
+// first waits until the table's change has called `wait(true)`, so it cannot run before the await it releases exists
 function held() {
-  let release = (): void => {};
+  const pending: (() => void)[] = [];
+  let asked = 0;
   let hold = false;
   return {
-    wait: (next: boolean): Promise<string> =>
-      hold
-        ? new Promise((resolve) => (release = () => resolve("settled " + next)))
-        : Promise.resolve("settled " + next),
+    wait: (next: boolean): Promise<string> => {
+      if (!hold) return Promise.resolve("settled " + next);
+      if (next) asked++;
+      return new Promise((resolve) =>
+        pending.push(() => resolve("settled " + next)),
+      );
+    },
     hold: (): void => {
       hold = true;
     },
-    release: (): void => release(),
+    release: async (): Promise<void> => {
+      await expect.poll(() => asked).toBeGreaterThan(0);
+      for (const settle of pending.splice(0)) settle();
+    },
   };
 }
+
+afterEach(() => {
+  vi.useRealTimers();
+});
 
 const awaited = (): string | null => screen.getByTestId("awaited").textContent;
 
@@ -89,8 +101,42 @@ it.each<
     expect(awaited()).toBe("settled false");
     expect(before.isConnected).toBe(true);
     expect(document.activeElement).toBe(before);
-    gate.release();
+    await gate.release();
     await expect.poll(awaited).toBe("settled true");
     await expect.poll(() => document.activeElement).toBe(handedTo());
   },
 );
+
+// A11Y-28 needs Cancel, which shows after 6 s of loading: the fake clock runs to it, then the real one returns, since
+// under async Svelte's tick() races requestAnimationFrame against setTimeout and never ends under a fake clock
+it("A11Y-28: while the await is pending the focused Cancel stays and keeps focus; once it settles focus is on the table", async () => {
+  const gate = held();
+  vi.useFakeTimers();
+  const view = render(AwaitParent, {
+    ...given,
+    rows: [],
+    status: "loading",
+    oncancel: () => {},
+    after: { status: "ready", rows: given.rows },
+    next: false,
+    wait: gate.wait,
+  });
+  await vi.advanceTimersByTimeAsync(6000);
+  vi.useRealTimers();
+  expect(awaited()).toBe("settled false");
+  const cancel = screen.getByRole("button", { name: "Cancel" });
+  cancel.focus();
+  gate.hold();
+  await view.rerender({ next: true });
+  // The batch is held: Cancel is still in the document with focus, and the table still shows no rows
+  expect(awaited()).toBe("settled false");
+  expect(cancel.isConnected).toBe(true);
+  expect(document.activeElement).toBe(cancel);
+  expect(screen.queryByRole("row", { name: /Beta/ })).toBeNull();
+  await gate.release();
+  await expect.poll(awaited).toBe("settled true");
+  await expect
+    .poll(() => document.activeElement)
+    .toBe(screen.getByRole("table"));
+  expect(screen.queryByRole("button", { name: "Cancel" })).toBeNull();
+});
