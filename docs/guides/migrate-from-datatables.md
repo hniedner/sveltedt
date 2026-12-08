@@ -354,8 +354,9 @@ without listing them in its manual (`search[fixed]`, `search[groups]`, `search[g
 
 ## FixedColumns: API
 
-| DataTables | SvelteDT |
-| ---------- | -------- |
+| DataTables       | SvelteDT                                           |
+| ---------------- | -------------------------------------------------- |
+| `fixedColumns()` | DEP-12: no API object, so no namespace of methods. |
 
 ## FixedHeader: options
 
@@ -402,28 +403,33 @@ without listing them in its manual (`search[fixed]`, `search[groups]`, `search[g
 
 ## Responsive: API
 
-| DataTables | SvelteDT |
-| ---------- | -------- |
+| DataTables           | SvelteDT                                                                                                                                                                                              |
+| -------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `responsive.index()` | DEP-12: no cell index to read from a details element; your snippets get the row itself. Responsive's own reference says the method is no longer needed since DataTables 1.10.11 and Responsive 2.0.2. |
 
 ## RowGroup: options
 
-| DataTables | SvelteDT |
-| ---------- | -------- |
+| DataTables                                                                                                                                                                                           | SvelteDT                                                                                      |
+| ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------- |
+| `rowGroup`, `rowGroup.className`, `rowGroup.dataSrc`, `rowGroup.emptyDataGroup`, `rowGroup.enable`, `rowGroup.endClassName`, `rowGroup.endRender`, `rowGroup.startClassName`, `rowGroup.startRender` | DEP-09: no grouping rows, so no group start or end rows, their classes, texts or data source. |
 
 ## RowGroup: events
 
-| DataTables | SvelteDT |
-| ---------- | -------- |
+| DataTables         | SvelteDT                                                                           |
+| ------------------ | ---------------------------------------------------------------------------------- |
+| `rowgroup-datasrc` | DEP-09: no grouping rows, so no grouping source to change; and no events (DEP-12). |
 
 ## RowGroup: API
 
-| DataTables | SvelteDT |
-| ---------- | -------- |
+| DataTables                                                                                    | SvelteDT                                                                    |
+| --------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------- |
+| `rowGroup().dataSrc()`, `rowGroup().disable()`, `rowGroup().enable()`, `rowGroup().enabled()` | DEP-09: no grouping rows to switch on or off or to group by another source. |
 
 ## RowReorder: options
 
-| DataTables | SvelteDT |
-| ---------- | -------- |
+| DataTables                                    | SvelteDT                                                                                  |
+| --------------------------------------------- | ----------------------------------------------------------------------------------------- |
+| `rowReorder.editor`, `rowReorder.formOptions` | DEP-01: there is no Editor to attach, and no form to submit a row's new position through. |
 
 ## RowReorder: events
 
@@ -437,13 +443,15 @@ without listing them in its manual (`search[fixed]`, `search[groups]`, `search[g
 
 ## Scroller: options
 
-| DataTables | SvelteDT |
-| ---------- | -------- |
+| DataTables                                                                                                  | SvelteDT                                                                                                  |
+| ----------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------- |
+| `scroller`, `scroller.boundaryScale`, `scroller.displayBuffer`, `scroller.rowHeight`, `scroller.serverWait` | DEP-08: no virtualisation: every row given is drawn in the page, and `Pagination` pages through the rest. |
 
 ## Scroller: API
 
-| DataTables | SvelteDT |
-| ---------- | -------- |
+| DataTables                                                                           | SvelteDT                                                                                                                               |
+| ------------------------------------------------------------------------------------ | -------------------------------------------------------------------------------------------------------------------------------------- |
+| `row().scrollTo()`, `scroller.measure()`, `scroller.page()`, `scroller.toPosition()` | DEP-08: no virtual scroll position to measure, read or set; the rows of a page are all in the page, where the browser scrolls to them. |
 
 ## SearchBuilder: options
 
@@ -526,13 +534,19 @@ without listing them in its manual (`search[fixed]`, `search[groups]`, `search[g
 
 ## Select: options
 
-| DataTables | SvelteDT |
-| ---------- | -------- |
+| DataTables                            | SvelteDT                                                                                                                                                                                                                                                                                                                                                                                                                    |
+| ------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `language.select.aria.headerCheckbox` | `messages.selectPage`, default "Select all rows on this page": the header box's accessible name.                                                                                                                                                                                                                                                                                                                            |
+| `language.select.aria.rowCheckbox`    | `selection.name({ row })`: each row's box gets its own accessible name, such as `'Select row ' + row.name`.                                                                                                                                                                                                                                                                                                                 |
+| `select`                              | `selection`, with `onselectrow` and `onselectpage`: a first column of boxes, one per row and one in the header; you hold the selected set, across pages, which `selection.isSelected` reads. A press on a box asks you to change it, and Shift with the press asks for a range from your anchor. Select's other ways, such as a press on the row, its styles, and columns or cells, are among its entries not answered yet. |
+| `select.headerCheckbox`               | The header box, shown while `selection` is given: it covers the rows on the page, as `select-page` does, checked while all are selected and mixed while some are, and a press calls `onselectpage`. No `select-all` across pages, which a control of yours can do, and no `none`.                                                                                                                                           |
+| `select.keys`, `select.keysWrap`      | DEP-01: no grid keyboard, so no arrow key moves focus between rows; each row's box is a checkbox, reached by Tab and pressed with Space; Shift with the press calls `onselectrow` with `range: true`, and you extend the range from your own anchor.                                                                                                                                                                        |
 
 ## Select: events
 
-| DataTables | SvelteDT |
-| ---------- | -------- |
+| DataTables           | SvelteDT                                                                                                                                                                                                                                                                                              |
+| -------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `deselect`, `select` | `onselectrow`, called with `{ rowId, selected }`, plus `range: true` when Shift was held, and `onselectpage`, called with `true` or `false` for the header box. They ask, on a user's press only: the selection changes once your `isSelected` says so, and a change of yours calls nothing (DEP-12). |
 
 ## Select: buttons
 
@@ -541,8 +555,12 @@ without listing them in its manual (`search[fixed]`, `search[groups]`, `search[g
 
 ## Select: API
 
-| DataTables | SvelteDT |
-| ---------- | -------- |
+| DataTables                                                                   | SvelteDT                                                                                                                                                                   |
+| ---------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `row().blur()`, `row().focus()`, `select.keys()`                             | DEP-01: no grid keyboard, so no row focus to move and no keyboard navigation to switch, and no methods to call (DEP-12); the boxes are checkboxes in the page's Tab order. |
+| `row().deselect()`, `row().select()`, `rows().deselect()`, `rows().select()` | Change your selection state, which `selection.isSelected` reads; the boxes show it once you pass it.                                                                       |
+| `row().selected()`                                                           | `selection.isSelected({ row })`, or your selection state, which it reads.                                                                                                  |
+| `select()`                                                                   | DEP-12: nothing to initialise; selection is on while `selection` is given.                                                                                                 |
 
 ## StateRestore, CardView and Editor
 
@@ -732,7 +750,6 @@ Every API method is answered above.
 
 ### FixedColumns: API
 
-- departure: `fixedColumns()`
 - open: `fixedColumns().end()`, `fixedColumns().left()`, `fixedColumns().right()`, `fixedColumns().start()`
 
 ### FixedHeader: options
@@ -742,7 +759,7 @@ Every API method is answered above.
 
 ### FixedHeader: events
 
-- departure: `fixedheader-mode`
+- open: `fixedheader-mode`
 
 ### FixedHeader: API
 
@@ -773,28 +790,23 @@ Every API method is answered above.
 
 ### Responsive: API
 
-- departure: `responsive.index()`
-- open: `column().responsiveHidden()`, `columns().responsiveHidden()`, `responsive.hasHidden()`, `responsive.rebuild()`,
-  `responsive.recalc()`
+- open: `column().responsiveHidden()`, `columns().responsiveHidden()`, `responsive.hasHidden()`, `responsive.rebuild()`, `responsive.recalc()`
 
 ### RowGroup: options
 
-- departure: `rowGroup`, `rowGroup.className`, `rowGroup.dataSrc`, `rowGroup.emptyDataGroup`, `rowGroup.enable`,
-  `rowGroup.endClassName`, `rowGroup.endRender`, `rowGroup.startClassName`, `rowGroup.startRender`
+Every option is answered above.
 
 ### RowGroup: events
 
-- departure: `rowgroup-datasrc`
+Every event is answered above.
 
 ### RowGroup: API
 
-- departure: `rowGroup().dataSrc()`, `rowGroup().disable()`, `rowGroup().enable()`, `rowGroup().enabled()`
+Every API method is answered above.
 
 ### RowReorder: options
 
-- departure: `rowReorder.editor`, `rowReorder.formOptions`
-- open: `rowReorder`, `rowReorder.cancelable`, `rowReorder.dataSrc`, `rowReorder.enable`, `rowReorder.selector`,
-  `rowReorder.snapX`, `rowReorder.update`
+- open: `rowReorder`, `rowReorder.cancelable`, `rowReorder.dataSrc`, `rowReorder.enable`, `rowReorder.selector`, `rowReorder.snapX`, `rowReorder.update`
 
 ### RowReorder: events
 
@@ -806,11 +818,11 @@ Every API method is answered above.
 
 ### Scroller: options
 
-- departure: `scroller`, `scroller.boundaryScale`, `scroller.displayBuffer`, `scroller.rowHeight`, `scroller.serverWait`
+Every option is answered above.
 
 ### Scroller: API
 
-- departure: `row().scrollTo()`, `scroller.measure()`, `scroller.page()`, `scroller.toPosition()`
+Every API method is answered above.
 
 ### SearchBuilder: options
 
@@ -850,16 +862,10 @@ Every API method is answered above.
 
 ### Select: options
 
-- equivalent: `language.select.aria.headerCheckbox`, `language.select.aria.rowCheckbox`, `select`,
-  `select.headerCheckbox`
-- departure: `select.keys`, `select.keysWrap`
-- open: `language.select`, `language.select.cells`, `language.select.columns`, `language.select.rows`,
-  `select.blurable`, `select.className`, `select.info`, `select.items`, `select.selectable`, `select.selector`,
-  `select.style`, `select.toggleable`
+- open: `language.select`, `language.select.cells`, `language.select.columns`, `language.select.rows`, `select.blurable`, `select.className`, `select.info`, `select.items`, `select.selectable`, `select.selector`, `select.style`, `select.toggleable`
 
 ### Select: events
 
-- equivalent: `deselect`, `select`
 - open: `select-blur`, `selectItems`, `selectStyle`, `user-select`
 
 ### Select: buttons
@@ -869,12 +875,7 @@ Every API method is answered above.
 
 ### Select: API
 
-- equivalent: `row().deselect()`, `row().select()`, `row().selected()`, `rows().deselect()`, `rows().select()`
-- departure: `row().blur()`, `row().focus()`, `select()`, `select.keys()`
-- open: `cell().deselect()`, `cell().select()`, `cell().selected()`, `cells().deselect()`, `cells().select()`,
-  `column().deselect()`, `column().select()`, `column().selected()`, `columns().deselect()`, `columns().select()`,
-  `select.blurable()`, `select.info()`, `select.items()`, `select.selectable()`, `select.selector()`, `select.style()`,
-  `select.toggleable()`
+- open: `cell().deselect()`, `cell().select()`, `cell().selected()`, `cells().deselect()`, `cells().select()`, `column().deselect()`, `column().select()`, `column().selected()`, `columns().deselect()`, `columns().select()`, `select.blurable()`, `select.info()`, `select.items()`, `select.selectable()`, `select.selector()`, `select.style()`, `select.toggleable()`
 
 ### Departures
 
