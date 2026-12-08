@@ -1,5 +1,7 @@
 // @vitest-environment jsdom
-// The gallery's static check (GAL-01), over the real build folder (site/dist/gallery, written by `pnpm site:build`).
+// The gallery's static check (GAL-01), over the real build folder (site/dist/gallery, written by `pnpm site:build`). It
+// reads the folder as it is on disk: the gate's site step builds it afresh before its tests, a bare local run reads the
+// last build.
 // One function holds the check; the real pages and every planted canary run through it, so the canaries prove the check
 // the real pages get.
 import {
@@ -165,8 +167,8 @@ describe("GAL-01", () => {
       "</main>",
       '<a href="https://github.com/hniedner/sveltedt/">SvelteDT</a></main>',
     );
-    expect(planted(page)).toEqual(planted(clean));
-    expect(planted(page).filter((line) => line.includes("github"))).toEqual([]);
+    expect(planted(clean)).toEqual([]);
+    expect(planted(page)).toEqual([]);
   });
 
   it("finds a file canary.html beside the gallery's pages", () => {

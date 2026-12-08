@@ -14,8 +14,9 @@
   table's `panels` snippet. Part 8: the release preview and its "New in this release" page (section 10). Part 9: the
   local data source's query function behind the route (section 7) and the local page (section 11). Part 10: the
   example page (section 12), the table the README shows. Part 11: the list page's long list and its page of 1000 rows
-  (LIST-05). Part 12: the gallery's build and its index page (section 14). Other request methods (beyond the header SRV-02 puts on every response), the rest of the JSON endpoint,
-  the dataset and the other views of PRD-W7 come with later parts.
+  (LIST-05). Part 12: the gallery's build and its index page (section 14). Other request methods (beyond the header
+  SRV-02 puts on every response), the rest of the JSON endpoint, the dataset and the other views of PRD-W7 come with
+  later parts.
 
 ## Conventions
 
@@ -1346,11 +1347,13 @@ counterpart, and it MUST report could not check for a file set it cannot fully c
   this folder is published to GitHub Pages; the test site's other pages (the canary, the host pages, the views) never
   are.
 - Pages serves the gallery under the repository's path (`/sveltedt/`), and the site's server under `/gallery/`, so the
-  gallery's own URLs are relative (Vite's `base: "./"`), and a link names its file (`index.html`): Pages answers a
-  folder's path with its `index.html`, the site's server only `/`.
+  gallery's own URLs are relative: a page writes its listener and its links relative, Vite's `base: "./"` writes the
+  bundled files' URLs relative once a page has one (part two), and a link names its file (`index.html`): Pages answers
+  a folder's path with its `index.html`, the site's server only `/`.
 - Pages sends no headers, so each gallery page carries the strict policy as a `<meta http-equiv>` element. The site's
   server sends the header too, as on every answer (SRV-02), and the browser tests run the header-served site only
-  (PRD section 8, Q5); this section's static check holds the meta element to the header's text.
+  (PRD section 8, Q5). There the header's policy applies, so a browser test cannot tell a missing meta element; this
+  section's static check holds the meta element to the header's text.
 - "A gallery page" is an `.html` file of the build folder's `gallery/` folder.
 - Part one (this part): the gallery's build and its index page. The page frame, the static data mode and the first
   example come with part two (#596).
@@ -1372,7 +1375,7 @@ configuration builds.
   | `<a href="https://github.com/hniedner/sveltedt/">` | passes (not relative) |
   | a file `canary.html` beside the gallery's pages | found: a page the configuration does not build |
 
-  Break that turns it red: the gallery's configuration without `base: "./"` (Vite then writes root paths).
+  Break that turns it red: the index page's listener written `/csp-listener.js`.
 - Reason: on Pages the meta element is the only policy; it applies from where the parser meets it, so it must come
   first. A root path or a folder link works under the site's server and breaks under `/sveltedt/`, or the reverse.
   A test page of the site in the published folder would publish its planted violations.

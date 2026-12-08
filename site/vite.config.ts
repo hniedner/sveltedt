@@ -22,12 +22,13 @@ const packageStylesheet = (): Plugin => ({
 });
 
 // Builds the gallery (spec/site.md, section 14) once the site's own build has written its files, so every build of the
-// site (`pnpm site:build`, the gate's site step, the release preview) writes the gallery too. Only in a build: the
-// hook does not run under the dev server.
+// site (`pnpm site:build`, the gate's site step, the release preview) writes the gallery too. `writeBundle` runs only
+// after a write that succeeded, so a failed site build is reported as itself. Only in a build: the hook does not run
+// under the dev server.
 const gallery = (): Plugin => ({
   name: "gallery",
   apply: "build",
-  async closeBundle() {
+  async writeBundle() {
     await build({
       configFile: join(import.meta.dirname, "gallery", "vite.config.ts"),
     });

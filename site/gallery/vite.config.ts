@@ -21,7 +21,8 @@ const listener = (): Plugin => ({
 // the only folder published to GitHub Pages. The site's build (site/vite.config.ts) runs it after its own.
 export default defineConfig({
   root: import.meta.dirname,
-  // Relative URLs: Pages serves the gallery under /sveltedt/, the site's server under /gallery/
+  // Relative URLs for the files Vite bundles (none yet; part two's pages): Pages serves the gallery under /sveltedt/,
+  // the site's server under /gallery/
   base: "./",
   publicDir: false,
   plugins: [listener()],
