@@ -34,9 +34,12 @@ Planned, in this order:
   every row it is given, up to 1,000, with no virtualisation, and adds more than 250 new rows in parts (PRD-P1,
   PRD-P6), but its speed and memory with 1,000 rows are not yet held to a budget. Its bundle and stylesheet sizes are
   (PRD-P3, PRD-P5).
-- **Recorded exchanges with four DataTables backends, and the migration guide from DataTables** (PRD-W11, PRD-D8;
-  [#248] to [#250], [#252]): the connection helper's tests use the answers of one backend, datatables-backend, not
-  recordings of four.
+- **Recorded exchanges with four DataTables backends** (PRD-W11; [#248] to [#250], [#252]): the connection helper's
+  tests use the answers of one backend, datatables-backend, not recordings of four.
+- **The migration guide's answers** (PRD-D8; [#647], [#648], [#649]): the
+  [migration guide](guides/migrate-from-datatables.md) lists every entry of DataTables' core reference index and every
+  departure, each sorted, but answers none yet ([#647]); the extensions' entries ([#648]) and the API methods ([#649])
+  are not in its snapshot yet.
 - **The server implementer guide** (PRD-D6; [#644], and its section on connecting a DataTables backend, [#645]):
   until then the [connection spec](../spec/connection.md) states the requests the helper sends and the answers it
   reads.
@@ -86,3 +89,6 @@ Not planned (owner's decisions; each may follow if adopters ask):
 [#638]: https://github.com/hniedner/sveltedt/issues/638
 [#644]: https://github.com/hniedner/sveltedt/issues/644
 [#645]: https://github.com/hniedner/sveltedt/issues/645
+[#647]: https://github.com/hniedner/sveltedt/issues/647
+[#648]: https://github.com/hniedner/sveltedt/issues/648
+[#649]: https://github.com/hniedner/sveltedt/issues/649

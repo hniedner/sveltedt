@@ -1,0 +1,109 @@
+# Migrating from DataTables
+
+This guide maps DataTables to SvelteDT, entry by entry. For every option, feature, event and server-side parameter of
+DataTables' core reference index, as listed in the [snapshot of that index](../datatables-index.md) (DataTables
+3.1.6), it gives the SvelteDT equivalent or the reason there is none, and it gives every entry of the
+[departures from DataTables](../departures.md) with its reason.
+
+SvelteDT has no imperative API: there is no table object to call, and no events to listen to. What a DataTables call,
+option or event does is done by a prop, a callback or a snippet, or is a departure with its reason; nothing here is
+answered by a method to add later.
+
+The guide is written in parts. The tables below hold the entries answered so far; every other entry is under
+[Not answered yet](#not-answered-yet), sorted as `equivalent` (SvelteDT has it, and its line is still to write),
+`departure` (an entry of the departure list answers it) or `open` (its prop, callback, snippet or departure is still
+to decide or build). A docs test fails when an entry of the snapshot or of the departure list is in neither place.
+The extensions' entries (Buttons, Select, Responsive and the others) and the methods of DataTables' API index are not
+in the snapshot yet; they follow in later parts.
+
+## Options
+
+| DataTables | SvelteDT |
+| ---------- | -------- |
+
+## Features
+
+| DataTables | SvelteDT |
+| ---------- | -------- |
+
+## Events
+
+| DataTables | SvelteDT |
+| ---------- | -------- |
+
+## Sent parameters
+
+| DataTables | SvelteDT |
+| ---------- | -------- |
+
+## Returned data
+
+| DataTables | SvelteDT |
+| ---------- | -------- |
+
+## Departures
+
+| Departure | SvelteDT |
+| --------- | -------- |
+
+## Not answered yet
+
+### Options
+
+- equivalent: `ajax.data`, `ajax.dataSrc`, `ajax.submitAs`, `columnDefs`, `columnDefs.target`, `columnDefs.targets`,
+  `columns`, `columns.className`, `columns.data`, `columns.defaultContent`, `columns.name`, `columns.orderable`,
+  `columns.orderData`, `columns.orderSequence`, `columns.render`, `columns.search`, `columns.searchable`,
+  `columns.title`, `columns.type`, `columns.visible`, `columns.width`, `data`, `deferRender`, `displayStart`,
+  `formatNumber`, `info`, `infoCallback`, `language`, `language.aria`, `language.aria.orderable`,
+  `language.aria.orderableRemove`, `language.aria.orderableReverse`, `language.aria.paginate`,
+  `language.aria.paginate.first`, `language.aria.paginate.last`, `language.aria.paginate.next`,
+  `language.aria.paginate.number`, `language.aria.paginate.previous`, `language.aria.sortAscending`,
+  `language.aria.sortDescending`, `language.emptyTable`, `language.info`, `language.infoEmpty`, `language.infoFiltered`,
+  `language.infoPostFix`, `language.lengthLabels`, `language.lengthMenu`, `language.loadingRecords`,
+  `language.paginate`, `language.paginate.first`, `language.paginate.last`, `language.paginate.next`,
+  `language.paginate.previous`, `language.processing`, `language.search`, `language.thousands`, `lengthChange`,
+  `lengthMenu`, `order`, `ordering`, `orderMulti`, `pageLength`, `paging`, `processing`, `rowId`, `scrollX`, `search`,
+  `search.return`, `search.search`, `searchCols`, `searchDelay`, `searching`
+- departure: `ajax`, `autoWidth`, `caption`, `columns.contentPadding`, `columns.createdCell`, `columns.widthCalc`,
+  `createdRow`, `DataTable.ext.errMode`, `destroy`, `dom`, `drawCallback`, `footerCallback`, `headerCallback`,
+  `initComplete`, `language.ajax`, `language.decimal`, `language.entries`, `language.url`, `layout`, `on`,
+  `orderClasses`, `ordering.indicators`, `preDrawCallback`, `renderer`, `retrieve`, `rowCallback`, `scrollCollapse`,
+  `scrollY`, `serverSide`, `stateDuration`, `stateLoadCallback`, `stateLoaded`, `stateLoadParams`, `stateSave`,
+  `stateSaveCallback`, `stateSaveParams`, `typeDetect`
+- open: `columns.ariaTitle`, `columns.cellType`, `columns.footer`, `columns.orderDataType`, `deferLoading`,
+  `language.searchPlaceholder`, `language.zeroRecords`, `orderCellsTop`, `orderDescReverse`, `orderFixed`,
+  `ordering.handler`, `pagingType`, `search.caseInsensitive`, `search.regex`, `search.smart`, `tabIndex`, `titleRow`
+
+### Features
+
+- equivalent: `info`, `info.callback`, `info.empty`, `info.postfix`, `info.search`, `info.text`, `pageLength`,
+  `pageLength.menu`, `pageLength.text`, `paging`, `search`, `search.processing`, `search.text`
+- departure: `div`, `div.className`, `div.html`, `div.id`, `div.text`
+- open: `paging.boundaryNumbers`, `paging.buttons`, `paging.firstLast`, `paging.numbers`, `paging.previousNext`,
+  `paging.type`, `search.columns`, `search.placeholder`
+
+### Events
+
+- equivalent: `childRow`, `column-sizing`, `column-visibility`, `dt-error`, `length`, `order`, `page`, `preXhr`,
+  `requestChild`, `search`, `xhr`
+- departure: `destroy`, `draw`, `info`, `init`, `options`, `preDraw`, `preInit`, `processing`, `rowInvalidate`,
+  `stateLoaded`, `stateLoadParams`, `stateSaveParams`
+
+### Sent parameters
+
+- equivalent: `draw`, `start`, `length`, `search[value]`, `search[regex]`, `order[i][column]`, `order[i][dir]`,
+  `order[i][name]`, `columns[i][data]`, `columns[i][name]`, `columns[i][searchable]`, `columns[i][orderable]`,
+  `columns[i][search][value]`, `columns[i][search][regex]`
+
+### Returned data
+
+- equivalent: `draw`, `recordsTotal`, `recordsFiltered`, `data`, `error`, `DT_RowId`, `DT_RowClass`
+- departure: `DT_RowData`, `DT_RowAttr`
+
+### Departures
+
+- DEP-01, DEP-02, DEP-03, DEP-04, DEP-05, DEP-06, DEP-07, DEP-08, DEP-09, DEP-10, DEP-11, DEP-12, DEP-13, DEP-15,
+  DEP-16, DEP-17, DEP-18, DEP-19, DEP-20, DEP-21, DEP-25, DEP-26, DEP-27, DEP-28, DEP-29, DEP-30, DEP-31, DEP-32,
+  DEP-33, DEP-35, DEP-36, DEP-37, DEP-38, DEP-39, DEP-40, DEP-41, DEP-42, DEP-43, DEP-44, DEP-45, DEP-46, DEP-47,
+  DEP-48, DEP-49, DEP-50, DEP-51, DEP-52, DEP-53, DEP-54, DEP-55, DEP-56, DEP-57, DEP-58, DEP-59, DEP-60, DEP-61,
+  DEP-62, DEP-63, DEP-64, DEP-65, DEP-66, DEP-67, DEP-68, DEP-69, DEP-70, DEP-71, DEP-72
