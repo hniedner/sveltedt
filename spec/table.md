@@ -495,6 +495,7 @@ empty message, in the same one spanning cell.
   | `search 'zz'` | "No matching rows." |
   | `filters` with Name's text "zz" | "No matching rows." |
   | `filters` with Note's selection ["a"] | "No matching rows." |
+  | `filters` with Name's text "  " first and Note's selection ["a"] (one entry of two applies) | "No matching rows." |
   | `search '  '` and `filters` with Name's text "  " (both blank) | "No data." |
   | `filters` with Note's selection [] | "No data." |
   | neither: the application's own criteria emptied the rows | "No data." |
@@ -6901,6 +6902,7 @@ released there MUST move the dragged column to that column's place, as over its 
 | STATE-01 | PRD-B15 |
 | STATE-02 | PRD-B15 |
 | STATE-03 | PRD-B15 |
+| STATE-30 | PRD-B15, PRD-I1 |
 | STATE-04 | PRD-B15, PRD-K3 |
 | STATE-05 | PRD-B2, PRD-B1 |
 | STATE-06 | PRD-B15 |
@@ -7317,7 +7319,7 @@ state in their own statements.
 | PRD-B8 | RND-12, FILT-08, FILT-22, FILT-09, FILT-24, FILT-10, FILT-25, FILT-70, FILT-30, FILT-26, FILT-54, FILT-31, FILT-46, FILT-23, FILT-50, FILT-51, COL-38 | in full |
 | PRD-B9 | PAGE-41, and PAGE-01 to PAGE-27 except PAGE-19 and PAGE-20 | in full |
 | PRD-B26 | PAGE-37, PAGE-38, PAGE-39, PAGE-40, PAGE-16, PAGE-19, I18N-01 | in full |
-| PRD-B15 | STATE-01, STATE-02, STATE-03, SEL-13, CHILD-17, STATE-04, STATE-06, STATE-07, STATE-08, A11Y-15, RND-13, A11Y-05, STATE-20, STATE-21, A11Y-21, STATE-28 | in full |
+| PRD-B15 | STATE-01, STATE-02, STATE-03, SEL-13, CHILD-17, STATE-04, STATE-06, STATE-07, STATE-08, A11Y-15, RND-13, A11Y-05, STATE-20, STATE-21, A11Y-21, STATE-28, STATE-30 | in full |
 | PRD-B16 | RND-05, RND-09, RND-10, RND-13, RND-14, RND-17, STATE-08, EXP-02, EXP-04, SORT-15, SORT-16, STATE-22, STATE-24, FILT-32, FILT-39, COL-25, SEL-10, CHILD-09, THEME-31, THEME-55, THEME-56, THEME-38, THEME-61, STK-11, FTR-06 | in full for the props so far; later groups state the faults of their own props in their own statements |
 | PRD-B17 | EXP-02, EXP-01, EXP-07 | in full |
 | PRD-B31 | EXP-04, EXP-06, EXP-05 | in full |
@@ -7333,7 +7335,7 @@ state in their own statements.
 | PRD-A5 | A11Y-50 | in part: NVDA in Firefox, Chrome and Edge runs the first task script (A11Y-50; the Playwright, axe and accessibility-tree half of the release gate is PRD-A1's statements); filters, loading, selection and moving a column are not in the script yet (#638), VoiceOver is not driven in CI (decision 011), and the release statement of the reader runs and the version records per release are #637; no reader is run by hand before 1.0 |
 | PRD-A8 | A11Y-11, THEME-45, COL-39, SORT-29 | in part: the Windows contrast-theme run holds A11Y-11's rows that the site's pages serve today (focus on the sort, pager, filter, local-data, slow-load and wide-table pages, the one-column and the rank-2 sort marks, the progress indicator, "Still loading", "Cancel" and "Try again"); the row boxes, the separators, the skip link and the full page come with their controls (#494); WebKit's limit is stated in PRD-D3 |
 | PRD-A10 | A11Y-16, SORT-18, PAGE-28, A11Y-46 | in part: the skip-link and dialog groups state their own controls in their own statements |
-| PRD-I1 | RND-06, SORT-17, PAGE-19, I18N-01, STATE-26, FILT-33, FILT-55, FILT-47, COL-23, COL-30, COL-36, PAGE-37, PAGE-38, SEL-11, CHILD-10, A11Y-47 | in part: later groups state their own words in their own statements |
+| PRD-I1 | RND-06, SORT-17, PAGE-19, I18N-01, STATE-26, FILT-33, FILT-55, FILT-47, COL-23, COL-30, COL-36, PAGE-37, PAGE-38, SEL-11, CHILD-10, A11Y-47, STATE-30 | in part: later groups state their own words in their own statements |
 | PRD-A9 | A11Y-36, A11Y-46, A11Y-48 | in full |
 | PRD-I2 | RND-06, SORT-17, I18N-01, FILT-47, COL-30, PAGE-37, PAGE-38 | in part: later groups state the numbers they show in their own statements |
 | PRD-S1 | FOOT-04, THEME-07 | in part: the client-rendered zero-violation half is `spec/site.md`'s (POL-01, POL-02, POL-04); the server-rendered half is `spec/package.md`'s (CON-03 to CON-05, its zero-violation check CON-07); no `eval`, `new Function` or string timers in the build comes with the built-package scans (PRD-K2) |

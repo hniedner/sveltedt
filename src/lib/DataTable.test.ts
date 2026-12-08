@@ -413,6 +413,16 @@ describe("STATE-30", () => {
       { filters: { note: { kind: "categorical", selected: ["a"] } } },
     ],
     [
+      "filters with Name's text '  ' first and Note's selection ['a']",
+      "No matching rows.",
+      {
+        filters: {
+          name: { kind: "text", text: "  " },
+          note: { kind: "categorical", selected: ["a"] },
+        },
+      },
+    ],
+    [
       "a blank search and a blank Name text",
       "No data.",
       {
