@@ -100,7 +100,7 @@ const BASE: Plant = {
     "Select: options": ["select", "select.style"],
   },
   notice:
-    "Copyright SpryMedia. Permission is hereby granted, free of charge, to any person.",
+    "Copyright SpryMedia.\nSelect: Copyright (c) 2015\nPermission is hereby granted, free of charge, to any person.",
   answers: {
     Options: [
       "`info`",
@@ -479,8 +479,16 @@ const DOC09: Row[] = [
   { row: "the planted snapshot", edit: () => {}, want: [] },
   {
     row: "with 'Permission is hereby granted' removed",
-    edit: (p) => (p.notice = "Copyright SpryMedia."),
+    edit: (p) =>
+      (p.notice = "Copyright SpryMedia.\nSelect: Copyright (c) 2015"),
     want: [["Permission is hereby granted"]],
+  },
+  {
+    row: "with its line 'Select: Copyright' removed",
+    edit: (p) =>
+      (p.notice =
+        "Copyright SpryMedia.\nPermission is hereby granted, free of charge."),
+    want: [["Select: Copyright"]],
   },
   {
     row: "with its `## Events` section removed (its guide answers dropped to match)",
@@ -501,7 +509,9 @@ const DOC09: Row[] = [
   },
   {
     row: "with 'SpryMedia' removed",
-    edit: (p) => (p.notice = "Permission is hereby granted, free of charge."),
+    edit: (p) =>
+      (p.notice =
+        "Select: Copyright (c) 2015\nPermission is hereby granted, free of charge."),
     want: [["SpryMedia"]],
   },
   {
