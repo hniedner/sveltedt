@@ -92,6 +92,13 @@ describe("ROWS-03", () => {
       once: 251,
     },
     {
+      name: "100 rows drawn at once and 250 rows with new ids come at once: 350",
+      before: make("a", 100),
+      then: [...make("a", 100), ...make("b", 250)],
+      right: ids([...make("a", 100), ...make("b", 250)]),
+      once: 350,
+    },
+    {
       name: "350 rows and 250 rows with new ids come at once: 600",
       before: make("a", 350),
       then: [...make("a", 350), ...make("b", 250)],
@@ -165,7 +172,75 @@ describe("ROWS-03", () => {
       frame.mockRestore();
     }
   });
+
+  // Each part is one step, whichever of the frame and the 100 ms timer comes first: a page whose frames come late, run
+  // by hand
+  describe("on a page whose frames come late", () => {
+    let late: ReturnType<typeof handFrames>;
+    beforeEach(() => (late = handFrames()));
+    afterEach(() => late.restore());
+
+    it("draws 1000 rows 250 at first, 500 after a frame at 10 ms, and 750 at 110 ms with no further frame, not before", async () => {
+      const { container } = render(DataTable<Item>, {
+        ...base,
+        rows: make("a", 1000),
+      });
+      await vi.advanceTimersByTimeAsync(10);
+      late.run();
+      await vi.advanceTimersByTimeAsync(0);
+      expect(drawn(container)).toBe(ids(make("a", 500)));
+      await vi.advanceTimersByTimeAsync(99);
+      expect(drawn(container)).toBe(ids(make("a", 500)));
+      await vi.advanceTimersByTimeAsync(1);
+      expect(drawn(container)).toBe(ids(make("a", 750)));
+    });
+
+    it("draws 1000 rows 250 at first, and 500 when a frame and the 100 ms timer come at the same moment, until the next frame", async () => {
+      // Started before the mount, so at 100 ms the frame runs first and the part it starts waits behind the timer
+      setTimeout(() => late.run(), 100);
+      const { container } = render(DataTable<Item>, {
+        ...base,
+        rows: make("a", 1000),
+      });
+      expect(drawn(container)).toBe(ids(make("a", 250)));
+      await vi.advanceTimersByTimeAsync(100);
+      expect(drawn(container)).toBe(ids(make("a", 500)));
+      await vi.advanceTimersByTimeAsync(50);
+      expect(drawn(container)).toBe(ids(make("a", 500)));
+      late.run();
+      await vi.advanceTimersByTimeAsync(0);
+      expect(drawn(container)).toBe(ids(make("a", 750)));
+    });
+  });
 });
+
+// Frames that come only when the test runs them: `run` runs every frame callback requested and not cancelled, as one
+// frame of a browser runs them all
+function handFrames() {
+  const pending = new Map<number, FrameRequestCallback>();
+  let last = 0;
+  const request = vi
+    .spyOn(window, "requestAnimationFrame")
+    .mockImplementation((callback) => {
+      pending.set(++last, callback);
+      return last;
+    });
+  const cancel = vi
+    .spyOn(window, "cancelAnimationFrame")
+    .mockImplementation((id) => void pending.delete(id));
+  return {
+    pending: (): number => pending.size,
+    run: (): void => {
+      const now = [...pending.values()];
+      pending.clear();
+      for (const callback of now) callback(performance.now());
+    },
+    restore: (): void => {
+      request.mockRestore();
+      cancel.mockRestore();
+    },
+  };
+}
 
 // A mount of 600 rows, its first part drawn and no frame run yet
 function mountedInParts() {
@@ -246,6 +321,21 @@ describe("ROWS-06", () => {
       expect(errors()).toEqual([]);
     } finally {
       frame.mockRestore();
+    }
+  });
+
+  it("leaves no timer or animation frame callback pending after an unmount that follows a part the 100 ms timer added", async () => {
+    const late = handFrames();
+    try {
+      const { container, unmount: remove } = mountedInParts();
+      // No frame came: the timer added the second part
+      await vi.advanceTimersByTimeAsync(100);
+      expect(drawn(container)).toBe(ids(make("a", 500)));
+      remove();
+      expect([late.pending(), vi.getTimerCount()]).toEqual([0, 0]);
+      expect(errors()).toEqual([]);
+    } finally {
+      late.restore();
     }
   });
 });
