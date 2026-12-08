@@ -238,9 +238,16 @@ is in [What SvelteDT does not do yet](not-yet.md). SvelteDT holds:
   (`/local.html`) sorts, searches and filters its items with it, proved in Chromium, Firefox and WebKit. Limit: a page
   change, search or filter that keeps the number of rows on the page is not announced (LOCAL-35). Its
   options, failures and server use are in [Rows the application holds](guides/local-rows.md);
-- column classes and alignment: a column's `class` on its header cell and body cells, `headerClass` on its header
-  cell only, after `class`, and `align` (`"start"`, the default, `"center"` or `"end"`, following the text
-  direction) for its header and body cells, while its filter dialog keeps its own alignment (the alignment proved in
+- column footers: a column's `footer`, text (shown as text, never as HTML) or a snippet given `{ column }`; while a
+  shown column has a non-empty one, the table ends with one footer row, a `tfoot` of `td` cells, each under its
+  column, hidden, moved and resized with it, bold with the body cells' padding, and present in every status. The
+  table computes nothing for it: totals are the application's. A grip drag may be released over a footer cell. A
+  footer of the wrong kind gets the alert. Proved in Chromium, Firefox and WebKit for the cells' place, look and role,
+  the rest in the simulated DOM and the server render. Limit: a snippet footer that renders nothing still makes the
+  row show;
+- column classes and alignment: a column's `class` on its header cell, body cells and footer cell, `headerClass` on its
+  header cell only, after `class`, and `align` (`"start"`, the default, `"center"` or `"end"`, following the text
+  direction) for its header, body and footer cells, while its filter dialog keeps its own alignment (the alignment proved in
   Chromium, Firefox and WebKit); a value of the wrong kind gets the alert ([styling guide](styling.md));
 - row and cell classes from the data: `rowClass({ row })` adds classes to a body row's `tr` and
   `cellClass({ row, column })` to a body cell's `td`, after the column's `class`, called again when a row is a new

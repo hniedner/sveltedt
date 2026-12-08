@@ -47,7 +47,10 @@
         id,
         label: labels[id],
         value: ({ row }: { row: Item }) => row[id],
-        ...(footer === undefined && !(id in footers) ? {} : { footer }),
+        // Cast: FTR-06 passes footers the type refuses, as an untyped caller might
+        ...(footer === undefined && !(id in footers)
+          ? {}
+          : { footer: footer as DataTableColumn<Item>["footer"] }),
         ...extra[id],
       };
     }),

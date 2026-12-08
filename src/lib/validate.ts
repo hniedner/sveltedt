@@ -43,7 +43,7 @@ const contentMissing = (column: Column): boolean =>
   typeof column.value !== "function" && typeof column.cell !== "function";
 
 // The code of the first fault, in the order of RND-05's table, SORT-15's, FILT-32's, COL-25's, SEL-10's, CHILD-09's,
-// THEME-31's and then THEME-61's, or null when the input is valid
+// THEME-31's, FTR-06's and then THEME-61's, or null when the input is valid
 export function validateTable<Row>(
   input: Pick<
     DataTableProps<Row>,
@@ -255,8 +255,8 @@ function resultsInvalid<Row>({
   }
 }
 
-// THEME-31's faults, with THEME-56's as classInvalid, then THEME-61's: a variant given and not a boolean (null and
-// undefined are the default). They stay after SORT-15's, FILT-32's and the search's; COL-25's, SEL-10's and CHILD-09's
+// THEME-31's faults, with THEME-56's as classInvalid, then FTR-06's: a footer given and neither text nor a snippet (no
+// place, as alignInvalid), then THEME-61's: a variant given and not a boolean (null and undefined are the default). They stay after SORT-15's, FILT-32's and the search's; COL-25's, SEL-10's and CHILD-09's
 // go before this call (THEME-55), THEME-38's after it.
 function styleFault<Row>(
   input: Parameters<typeof validateTable<Row>>[0],
@@ -279,6 +279,14 @@ function styleFault<Row>(
       () =>
         columns.some(
           (column) => given(column.align) && !ALIGNS.includes(column.align),
+        ),
+    ],
+    [
+      "footerInvalid",
+      () =>
+        columns.some(
+          (column) =>
+            notText(column.footer) && typeof column.footer !== "function",
         ),
     ],
     [
