@@ -106,11 +106,36 @@ const ENTRY_FIELDS: readonly (readonly [
   (value: unknown) => boolean,
   string,
 ])[] = [
-  ["value", isFunction, "a function"],
-  ["sortValue", isFunction, "a function"],
-  ["filterValue", isFunction, "a function"],
-  ["type", (value) => TYPES.includes(value), "'string', 'number' or 'date'"],
-  ["searchable", (value) => typeof value === "boolean", "true or false"],
+  [
+    "value",
+    isFunction,
+    // Stryker disable next-line StringLiteral: wording that no statement fixes
+    "a function",
+  ],
+  [
+    "sortValue",
+    isFunction,
+    // Stryker disable next-line StringLiteral: wording that no statement fixes
+    "a function",
+  ],
+  [
+    "filterValue",
+    isFunction,
+    // Stryker disable next-line StringLiteral: wording that no statement fixes
+    "a function",
+  ],
+  [
+    "type",
+    (value) => TYPES.includes(value),
+    // Stryker disable next-line StringLiteral: wording that no statement fixes
+    "'string', 'number' or 'date'",
+  ],
+  [
+    "searchable",
+    (value) => typeof value === "boolean",
+    // Stryker disable next-line StringLiteral: wording that no statement fixes
+    "true or false",
+  ],
 ];
 
 function checkEntry(id: string, entry: unknown): void {
@@ -164,7 +189,13 @@ const QUERY_FIELDS: readonly (readonly [
   (value: unknown) => boolean,
   string,
 ])[] = [
-  ["offset", 0, isCount, "a whole number of 0 or more"],
+  [
+    "offset",
+    0,
+    isCount,
+    // Stryker disable next-line StringLiteral: wording that no statement fixes
+    "a whole number of 0 or more",
+  ],
   [
     "limit",
     undefined,
@@ -181,8 +212,20 @@ const QUERY_FIELDS: readonly (readonly [
       new Set(value.map((entry) => entry.id)).size === value.length,
     "a list of { id, direction } entries, direction 'asc' or 'desc', each column at most once",
   ],
-  ["filters", {}, isRecord, "an object of filter states by column id"],
-  ["search", "", (value) => typeof value === "string", "a text"],
+  [
+    "filters",
+    {},
+    isRecord,
+    // Stryker disable next-line StringLiteral: wording that no statement fixes
+    "an object of filter states by column id",
+  ],
+  [
+    "search",
+    "",
+    (value) => typeof value === "string",
+    // Stryker disable next-line StringLiteral: wording that no statement fixes
+    "a text",
+  ],
 ];
 
 // The query with its defaults, or a refusal naming its first field that is not of its shape
@@ -392,8 +435,10 @@ function sortKeys<Row>(
     if (key === undefined)
       refuse(
         `The column id ${JSON.stringify(id)} cannot sort a value of kind ${typeof held} (row ${index})` +
-          // Stryker disable next-line ConditionalExpression,EqualityOperator: wording that no statement fixes
-          `${entry.type === undefined ? "" : ` as type '${entry.type}'`}; give its entry a sortValue that returns a ` +
+          `${
+            // Stryker disable next-line ConditionalExpression,EqualityOperator,StringLiteral: wording that no statement fixes
+            entry.type === undefined ? "" : ` as type '${entry.type}'`
+          }; give its entry a sortValue that returns a ` +
           // Stryker disable next-line StringLiteral: wording that no statement fixes
           "number, bigint, boolean, date or string.",
       );
