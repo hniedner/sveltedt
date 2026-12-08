@@ -1506,7 +1506,7 @@ counterpart, and it MUST report could not check for a file set it cannot fully c
   and `aria-controls` naming its panel, and each panel (`role="tabpanel"`, named by its tab) is focusable, since it
   holds no focusable element.
 - The gallery's index lists the staff page in its navigation "Examples" as the link "Staff" (`staff.html`).
-- Layer of GAL-02 to GAL-06: real browser, in Chromium, Firefox and WebKit, on the site's server (`/gallery/`).
+- GAL-02 to GAL-06 run on the site's server (`/gallery/`).
 
 **GAL-01** Each gallery page MUST have, as the first child of its `head`, a `meta` element whose `http-equiv` is
 `Content-Security-Policy` and whose `content` is exactly the strict policy, and MUST hold no `src` or `href` that
@@ -1540,6 +1540,7 @@ no request outside the gallery's folder.
   `/gallery/`.
   - Break that turns it red: the page's `send` fetches `/api/people` (the rows match; the request does not).
 - Reason: Pages has no server; Q5's static data mode runs the same generator and handler in the browser.
+- Layer: real browser, in Chromium, Firefox and WebKit.
 - Traces: PRD-W10, PRD-W3.
 
 **GAL-03** The "Component" and "Server handler" tabs MUST hold exactly the text of `site/gallery/StaffExample.svelte`
@@ -1548,6 +1549,7 @@ and `site/src/people.ts`.
   handler": the same for `people.ts`.
   - Break that turns it red: the "Server handler" tab given `count.ts`.
 - Reason: the code a visitor copies is the code that runs.
+- Layer: real browser, in Chromium, Firefox and WebKit.
 - Traces: PRD-W10.
 
 **GAL-04** The "Request and response" tab MUST show the last exchange.
@@ -1556,6 +1558,7 @@ and `site/src/people.ts`.
   body whose `"draw"` is that number and whose first row's `"salary"` is the table's first Salary amount.
   - Break that turns it red: `record` called before the first request only.
 - Reason: the protocol a server must speak is shown by the request it receives and the answer it gives.
+- Layer: real browser, in Chromium, Firefox and WebKit.
 - Traces: PRD-W10.
 
 **GAL-05** The tabs MUST follow the tabs pattern.
@@ -1565,6 +1568,7 @@ and `site/src/people.ts`.
   panel. Each tab's `aria-controls` names the panel whose `aria-labelledby` names the tab.
   - Break that turns it red: every tab with `tabindex` 0.
 - Reason: a visitor on the keyboard reaches the source the same way as with a mouse (PRD-A1).
+- Layer: real browser, in Chromium, Firefox and WebKit.
 - Traces: PRD-W10, PRD-A1.
 
 **GAL-06** The gallery's index and the staff page MUST raise no axe violation.
@@ -1573,6 +1577,7 @@ and `site/src/people.ts`.
   "Tokyo", a press on the pager's next page, and with each tab selected.
   - Break that turns it red: a panel without its `tabindex` (its text scrolls where no key reaches it).
 - Reason: the gallery is a page set a visitor uses, held to PRD-A1 as the test site's pages are.
+- Layer: real browser, in Chromium, Firefox and WebKit.
 - Traces: PRD-W10, PRD-A1.
 
 **GAL-07** The static data mode MUST record each exchange, resolve a 200 with its body and reject a 400.
