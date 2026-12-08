@@ -1231,7 +1231,8 @@ word from its list.
 **DATA-04** The dataset MUST hold long unbroken values and markup-looking texts, and every value MUST survive a JSON
 round trip.
 - Example: `syntheticRows(50_000)` holds 516 notes of 120 or more characters with no white space (rows 0, 97, 194 and
-  so on) and 3,847 labels that are one of the module's markup-looking texts (rows 0, 13, 26 and so on);
+  so on; every other note holds white space and is under 120 characters) and 3,847 labels that are one of the
+  module's markup-looking texts (rows 0, 13, 26 and so on; every other label is one lower-case word);
   `JSON.parse(JSON.stringify(rows))` deep-equals the rows.
   - Break that turns it red: notes made of words joined by spaces.
 - Reason: long values test wrapping and markup-looking values test that text stays text (PRD-W3); a backend is seeded
