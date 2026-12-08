@@ -6631,8 +6631,9 @@ before paint, once per frame in which the body's size changed. The rows of a pag
 first frame that shows any new row shows only some of them: the first k × 250 new rows in the given order, k × 250
 less than the number of new rows; later frames add more. The part of 250 rows and the wait for a frame between parts
 were chosen by a probe in Chromium, Firefox and WebKit (decision record 015). The application's `rows` stays the data
-throughout: the row count, the select-page box and the detail rows speak for every given row. Stated limit: under
-Svelte's `experimental.async` compile option the parts are not kept (#688).
+throughout: the row count, the select-page box and the detail rows speak for every given row. ROWS-03 to ROWS-09 hold
+with Svelte's `experimental.async` compile option on or off, and their simulated-DOM rows run in both compiles (the
+gate's async unit run, #688); ROWS-01, ROWS-02 and the browser row of ROWS-04 run without the option.
 
 **ROWS-01** Once its rows are all added, a table MUST draw every given row, up to 1000, in the order given.
 - Examples (the test runs every row; `table.html?cols=15`, each row's last frame read after the frames stop):
@@ -6664,7 +6665,9 @@ Svelte's `experimental.async` compile option the parts are not kept (#688).
 - Traces: PRD-P6.
 
 **ROWS-03** 250 or fewer new rows MUST be drawn at once, and 251 or more MUST be drawn 250 at first.
-- Examples (the test runs every row; the rows drawn read right after the props update, before any frame):
+- Examples (the test runs every row; the rows drawn read right after the props update, before any frame; a
+  `MutationObserver` installed before the change records every `tr` added, and the only ones added are the new rows
+  among those drawn right after):
 
   | Rows drawn before | `rows` then | Drawn right after | Drawn once the frames have run |
   |---|---|---|---|
@@ -6682,7 +6685,9 @@ Svelte's `experimental.async` compile option the parts are not kept (#688).
   after a frame, well before that timer: a mount with 600 rows draws 250, then 500 after one frame, then 600 after the
   next. Each part is one step, and the 100 ms count from the last part: on a page whose frames come late, a mount with
   1000 rows draws 500 after a frame at 10 ms, and 750 at 110 ms with no further frame, not before; a frame and the
-  timer that come at the same moment add one part, 500, and the next frame adds the next.
+  timer that come at the same moment add one part, 500, and the next frame adds the next. Break that turns the
+  `MutationObserver` half red: every new row drawn and all but the first part removed again in the same update (the
+  order of Svelte's `experimental.async`, where blocks update before the table's pre-effect).
 - Reason: below the threshold one frame is fast enough (PRD-P6: 250 rows at once took 53 ms at 4x CPU throttle); the
   same number as the part gives one rule a reader can check.
 - Layer: component.
@@ -6696,7 +6701,7 @@ those row elements, adding and removing none.
   |---|---|
   | a table of 600 rows rendered on the server, put into the simulated DOM and hydrated in development mode | the HTML holds the 600 rows; after hydration and once every frame and timer has run, each `tr` is the same element (`===`) as before, none is added, and Svelte reports no hydration mismatch |
   | as above, and a second table of 600 rows that the page mounts after hydration | the first table as above; the second draws 250 rows right after its mount and 600 once the frames have run |
-  | as the first row, then the first table's `rows` changes to 600 rows with new ids | 250 of them right after the change, 600 once the frames have run |
+  | as the first row, then the first table's `rows` changes to 600 rows with new ids | 250 of them right after the change, and only those 250 added (as in ROWS-03), 600 once the frames have run |
   | the consumer's `/theme?rows=1000`, loaded in a real browser | the server's HTML holds the 1000 rows; from before parsing until the frames stop no row is removed (a `MutationObserver` on the document), and 1000 rows are drawn at the end |
 
   Break that turns the first row red: hydration drawing the first 250 rows only.
@@ -6706,7 +6711,8 @@ those row elements, adding and removing none.
 - Traces: PRD-P6, PRD-K4.
 
 **ROWS-05** A change of `rows` while rows are being added in parts MUST end with exactly the newest rows drawn.
-- Examples (the test runs every row; a mount with 600 rows, then the change right after its first part):
+- Examples (the test runs every row; a mount with 600 rows, then the change right after its first part; the only `tr`
+  added right after are the new rows among those drawn, as in ROWS-03):
 
   | `rows` then | Drawn right after | Drawn once the frames have run |
   |---|---|---|

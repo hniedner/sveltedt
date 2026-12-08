@@ -67,10 +67,11 @@ id makes a browser mount draw its rows at once.
 
 - An application or test that reads every row right after a large page renders must wait for the parts (a frame per
   part, or a timer of 100 ms or more in a hidden page); the release summary and the API docs say how.
-- The mechanism relies on Svelte running the table's pre-effect before its blocks update. Under the
-  `experimental.async` compile option blocks update first, so every new row is drawn at once and then all but the
-  first part are dropped; #688 is to cover it (a stated limit, inferred from #616's measurement of the focus
-  hand-offs, not run).
+- The rows drawn are a derived value keyed by the given list: a list the table's pre-effect has not seen yet gets
+  its first part from the derived itself, as the effect then writes it. So the first part does not depend on the order
+  in which Svelte runs the effect and the blocks; under the `experimental.async` compile option blocks update first
+  (#688, measured: before, a change to 600 new rows drew all 600 and removed 350 again in the same update). The
+  simulated-DOM rows of ROWS-03 to ROWS-09 run in both compiles.
 - Where new rows land between rows already drawn, those rows may change while parts are added: the stripe counts
   drawn rows, so it flips; an open detail row's id follows its place. Columns of automatic width may widen as parts
   land.
