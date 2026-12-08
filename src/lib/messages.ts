@@ -13,6 +13,7 @@ export const defaultMessages: DataTableMessages = {
   loading: "Loading data…",
   failed: "The data could not be loaded.",
   empty: "No data.",
+  noMatch: "No matching rows.",
   stopped: "Loading stopped",
   stillLoading: "Still loading",
   cancel: "Cancel",
