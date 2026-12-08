@@ -362,6 +362,13 @@ The live count that announces the rows shown, called with their number.
 
 The visible label and the name of the global search field.
 
+##### searchPlaceholder
+
+> `readonly` **searchPlaceholder**: `string`
+
+The global search field's placeholder text; default `""`, no placeholder. The label stays the field's name, and a
+text filter's field never shows it.
+
 ##### selectPage
 
 > `readonly` **selectPage**: `string`

@@ -232,6 +232,11 @@ export interface DataTableMessages {
   readonly wider: string;
   /** The visible label and the name of the global search field. */
   readonly searchLabel: string;
+  /**
+   * The global search field's placeholder text; default `""`, no placeholder. The label stays the field's name, and a
+   * text filter's field never shows it.
+   */
+  readonly searchPlaceholder: string;
   /** The hint under the search field and a text filter's field while `searchOnEnter` is set. */
   readonly pressEnter: string;
   /** The refusal of a search or filter text that holds a control character. */
