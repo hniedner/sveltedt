@@ -1,5 +1,5 @@
 // The people handler (spec/site.md section 7, API-06 to API-10): DataTables' server-side protocol over PRD-W3's first
-// 50,000 rows. The site's server answers `/api/people` with it, and the gallery's static data mode will call it in the
+// 50,000 rows. The site's server answers `/api/people` with it, and the gallery's static data mode calls it in the
 // browser, so the handler the gallery shows is the one that answers. It reads the request, refuses what it cannot
 // answer, and hands the order, the search and the page to the package's query function.
 import type { DataTableSortEntry } from "@coding_doc/sveltedt";

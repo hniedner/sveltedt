@@ -19,22 +19,24 @@ describe("GAL-07: the static data mode records each exchange, resolves a 200 and
     expect(body).toBeDefined();
     expect(body.draw).toBe(3);
     expect(body.data).toHaveLength(10);
-    expect(recorded).toHaveLength(1);
-    // The query string as URLSearchParams writes it: brackets percent-encoded, as a fetch would send them
-    expect(recorded[0]?.request).toBe(new URLSearchParams(OK).toString());
-    expect(recorded[0]?.status).toBe(200);
-    expect(recorded[0]?.body).toBe(body);
+    // One exchange: the query string brackets percent-encoded, as a fetch would send it, and the body resolved
+    expect(recorded).toEqual([
+      {
+        request:
+          "draw=3&start=0&length=10&search%5Bvalue%5D=&search%5Bregex%5D=false",
+        status: 200,
+        body,
+      },
+    ]);
   });
 
   it("a 400 is recorded with no body and rejects with an Error naming 400", async () => {
     const recorded: Exchange[] = [];
     const send = createStaticSend((exchange) => recorded.push(exchange));
-    await expect(
-      send({ request: new URLSearchParams(REFUSED) }),
-    ).rejects.toThrow(/400/);
-    expect(recorded).toHaveLength(1);
-    expect(recorded[0]?.request).toBe(REFUSED);
-    expect(recorded[0]?.status).toBe(400);
-    expect(recorded[0]?.body).toBeUndefined();
+    const sent = send({ request: new URLSearchParams(REFUSED) });
+    await expect(sent).rejects.toBeInstanceOf(Error);
+    await expect(sent).rejects.toThrow(/400/);
+    // toStrictEqual: an exchange holding a `body` key, even undefined, fails
+    expect(recorded).toStrictEqual([{ request: REFUSED, status: 400 }]);
   });
 });

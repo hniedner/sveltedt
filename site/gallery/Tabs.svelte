@@ -16,14 +16,18 @@
   const buttons: HTMLButtonElement[] = [];
 
   function onkeydown(event: KeyboardEvent): void {
+    // A key held with a modifier is the browser's or the system's (Alt+Left goes back)
+    if (event.altKey || event.ctrlKey || event.metaKey) return;
     const last = tabs.length - 1;
-    const next = {
+    const moves: Record<string, number> = {
       ArrowRight: selected === last ? 0 : selected + 1,
       ArrowLeft: selected === 0 ? last : selected - 1,
       Home: 0,
       End: last,
-    }[event.key];
-    if (next === undefined) return;
+    };
+    // Own keys only: an inherited name such as "toString" is no move
+    if (!Object.hasOwn(moves, event.key)) return;
+    const next = moves[event.key] ?? 0;
     event.preventDefault();
     selected = next;
     buttons[next]?.focus();

@@ -3,7 +3,7 @@
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { expect, test, type Page } from "@playwright/test";
-import { open } from "./csp.ts";
+import { listOf, open } from "./csp.ts";
 import { axeClean } from "./reads.ts";
 
 const STAFF = "/gallery/staff.html";
@@ -85,11 +85,6 @@ test("GAL-04: the Request and response tab shows the last exchange", async ({
   await expect(shown).toContainText("order[0][column]=5");
   await expect(shown).toContainText("order[0][dir]=asc");
   await expect(shown).toContainText("Status 200");
-  const salary = await table(page)
-    .locator("tbody tr")
-    .first()
-    .locator("td:nth-child(6)")
-    .innerText();
   const text = (await shown.textContent()) ?? "";
   const lines = text.split("\n");
   const draw = /^draw=(\d+)$/m.exec(text);
@@ -104,7 +99,10 @@ test("GAL-04: the Request and response tab shows the last exchange", async ({
     data: { salary: number }[];
   };
   expect(body.draw).toBe(Number(draw?.[1]));
-  expect(`$${body.data[0]?.salary.toLocaleString("en")}`).toBe(salary.trim());
+  // A retrying read: aria-sort and the panel can update before the table has drawn the sorted rows
+  await expect(
+    table(page).locator("tbody tr").first().locator("td:nth-child(6)"),
+  ).toHaveText(`$${String(body.data[0]?.salary.toLocaleString("en"))}`);
 });
 
 // @spec("GAL-05")
@@ -187,6 +185,8 @@ test("GAL-06: the staff page raises no axe violation, opened, sorted, searched, 
   await expect(
     table(page).getByRole("columnheader", { name: /Name/ }),
   ).toHaveAttribute("aria-sort", "descending");
+  // Settled: the rows drawn are the descending ones, not the first page by name
+  await expect(firstCells(page).first()).not.toHaveText("Aiko Ashford");
   await axeClean(page, testInfo);
   await page
     .getByRole("searchbox", { name: "Search", exact: true })
@@ -194,6 +194,9 @@ test("GAL-06: the staff page raises no axe violation, opened, sorted, searched, 
   await expect(
     table(page).locator("tbody tr").filter({ hasNotText: "Tokyo" }),
   ).toHaveCount(0);
+  // Settled: a full page of found rows, counted out of fewer than all 50,000
+  await expect(table(page).locator("tbody tr")).toHaveCount(10);
+  await expect(pager(page)).not.toContainText("of 50,000 rows");
   await axeClean(page, testInfo);
   await pager(page).getByRole("button", { name: "Next page" }).click();
   await expect(pager(page)).toContainText("Showing 11 to 20 of");
@@ -203,4 +206,6 @@ test("GAL-06: the staff page raises no axe violation, opened, sorted, searched, 
     await expect(tab(page, name)).toHaveAttribute("aria-selected", "true");
     await axeClean(page, testInfo);
   }
+  // Nor did any of it break the strict policy (POL-04 checks the page as loaded only)
+  expect(await listOf(page)).toEqual([]);
 });

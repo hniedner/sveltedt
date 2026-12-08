@@ -70,6 +70,7 @@
   ];
   // The server reads a column by its index in this list, so the list follows the handler's order
   const connection = createConnection<Staff>({
+    // Read at each call, so the helper always uses the prop's current value
     send: (context) => send(context),
     columns: columns.map(({ id }) => ({ data: id, name: id, id })),
     query: { limit: 10, sort: [{ id: "name", direction: "asc" }] },
