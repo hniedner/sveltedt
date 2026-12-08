@@ -1,8 +1,8 @@
 # Migrating from DataTables
 
 This guide maps DataTables to SvelteDT, entry by entry. For every option, feature, event, sent server-side parameter,
-returned data entry and API method of DataTables' core reference index, and every option, feature, event and button of
-the extensions Buttons, ColReorder, FixedColumns, FixedHeader, Responsive and Select, as listed in the
+returned data entry and API method of DataTables' core reference index, and every option, feature, event, button and
+API method of the extensions Buttons, ColReorder, FixedColumns, FixedHeader, Responsive and Select, as listed in the
 [snapshot of that index](../datatables-index.md) (DataTables 3.1.6), it gives the SvelteDT equivalent or the reason
 there is none, and it gives every entry of the [departures from DataTables](../departures.md) with its reason. An
 extension's entries are under its own headings, such as Select: options.
@@ -16,7 +16,7 @@ The guide is written in parts. The tables below hold the entries answered so far
 `departure` (an entry of the departure list answers it) or `open` (its prop, callback, snippet or departure is still
 to decide or build; not the status "open" of the departure list). Those lists hold names only. A docs test fails when
 an entry of the snapshot or of the departure list is in neither place or in both, or when a name is no such entry.
-The other extensions' entries (SearchPanes, SearchBuilder and the rest) and the extensions' API methods are not in the
+The other extensions' entries (SearchPanes, SearchBuilder and the rest), their API methods included, are not in the
 snapshot yet; they follow in later parts. Four parameters that DataTables 3.1.6 sends without listing them in
 its manual (`search[fixed]`, `search[groups]`, `search[groupsFixed]`, `columns[i][search][fixed]`) are not covered.
 
@@ -70,12 +70,22 @@ its manual (`search[fixed]`, `search[groups]`, `search[groupsFixed]`, `columns[i
 | DataTables | SvelteDT |
 | ---------- | -------- |
 
+## Buttons: API
+
+| DataTables | SvelteDT |
+| ---------- | -------- |
+
 ## ColReorder: options
 
 | DataTables | SvelteDT |
 | ---------- | -------- |
 
 ## ColReorder: events
+
+| DataTables | SvelteDT |
+| ---------- | -------- |
+
+## ColReorder: API
 
 | DataTables | SvelteDT |
 | ---------- | -------- |
@@ -90,6 +100,11 @@ its manual (`search[fixed]`, `search[groups]`, `search[groupsFixed]`, `columns[i
 | DataTables | SvelteDT |
 | ---------- | -------- |
 
+## FixedColumns: API
+
+| DataTables | SvelteDT |
+| ---------- | -------- |
+
 ## FixedHeader: options
 
 | DataTables | SvelteDT |
@@ -100,12 +115,22 @@ its manual (`search[fixed]`, `search[groups]`, `search[groupsFixed]`, `columns[i
 | DataTables | SvelteDT |
 | ---------- | -------- |
 
+## FixedHeader: API
+
+| DataTables | SvelteDT |
+| ---------- | -------- |
+
 ## Responsive: options
 
 | DataTables | SvelteDT |
 | ---------- | -------- |
 
 ## Responsive: events
+
+| DataTables | SvelteDT |
+| ---------- | -------- |
+
+## Responsive: API
 
 | DataTables | SvelteDT |
 | ---------- | -------- |
@@ -121,6 +146,11 @@ its manual (`search[fixed]`, `search[groups]`, `search[groupsFixed]`, `columns[i
 | ---------- | -------- |
 
 ## Select: buttons
+
+| DataTables | SvelteDT |
+| ---------- | -------- |
+
+## Select: API
 
 | DataTables | SvelteDT |
 | ---------- | -------- |
@@ -245,6 +275,16 @@ its manual (`search[fixed]`, `search[groups]`, `search[groupsFixed]`, `columns[i
 - departure: `copy`, `copyHtml5`, `csv`, `csvHtml5`, `excel`, `excelHtml5`, `pdf`, `pdfHtml5`, `print`
 - open: `collection`, `colOrder`, `columnOrder`, `colvisGroup`, `colvisRestore`, `spacer`
 
+### Buttons: API
+
+- departure: `button()`, `button().action()`, `button().active()`, `button().add()`, `button().collectionRebuild()`,
+  `button().disable()`, `button().enable()`, `button().index()`, `button().node()`, `button().popover()`,
+  `button().processing()`, `button().remove()`, `button().text()`, `button().trigger()`, `buttons()`,
+  `buttons().action()`, `buttons().active()`, `buttons().collectionRebuild()`, `buttons().container()`,
+  `buttons().containers()`, `buttons().destroy()`, `buttons().disable()`, `buttons().enable()`, `buttons().nodes()`,
+  `buttons().processing()`, `buttons().remove()`, `buttons().text()`, `buttons().trigger()`, `buttons.exportData()`,
+  `buttons.exportInfo()`, `buttons.info()`, `DataTable.fileSave()`
+
 ### ColReorder: options
 
 - equivalent: `colReorder`, `colReorder.order`
@@ -253,6 +293,12 @@ its manual (`search[fixed]`, `search[groups]`, `search[groupsFixed]`, `columns[i
 ### ColReorder: events
 
 - equivalent: `column-reorder`, `columns-reordered`
+
+### ColReorder: API
+
+- equivalent: `colReorder.move()`, `colReorder.order()`, `colReorder.reset()`
+- departure: `colReorder.transpose()`
+- open: `colReorder.disable()`, `colReorder.enable()`
 
 ### FixedColumns: options
 
@@ -263,6 +309,11 @@ its manual (`search[fixed]`, `search[groups]`, `search[groupsFixed]`, `columns[i
 
 - open: `fixedColumns`
 
+### FixedColumns: API
+
+- departure: `fixedColumns()`
+- open: `fixedColumns().end()`, `fixedColumns().left()`, `fixedColumns().right()`, `fixedColumns().start()`
+
 ### FixedHeader: options
 
 - open: `fixedHeader`, `fixedHeader.footer`, `fixedHeader.footerOffset`, `fixedHeader.header`,
@@ -271,6 +322,11 @@ its manual (`search[fixed]`, `search[groups]`, `search[groupsFixed]`, `columns[i
 ### FixedHeader: events
 
 - departure: `fixedheader-mode`
+
+### FixedHeader: API
+
+- open: `fixedHeader.adjust()`, `fixedHeader.disable()`, `fixedHeader.enable()`, `fixedHeader.enabled()`,
+  `fixedHeader.footerOffset()`, `fixedHeader.headerOffset()`
 
 ### Responsive: options
 
@@ -281,6 +337,12 @@ its manual (`search[fixed]`, `search[groups]`, `search[groupsFixed]`, `columns[i
 ### Responsive: events
 
 - open: `responsive-display`, `responsive-resize`
+
+### Responsive: API
+
+- departure: `responsive.index()`
+- open: `column().responsiveHidden()`, `columns().responsiveHidden()`, `responsive.hasHidden()`, `responsive.rebuild()`,
+  `responsive.recalc()`
 
 ### Select: options
 
@@ -300,6 +362,16 @@ its manual (`search[fixed]`, `search[groups]`, `search[groupsFixed]`, `columns[i
 
 - open: `selectAll`, `selectCells`, `selectColumns`, `selected`, `selectedSingle`, `selectNone`, `selectRows`,
   `showSelected`
+
+### Select: API
+
+- equivalent: `row().deselect()`, `row().select()`, `row().selected()`, `rows().deselect()`, `rows().select()`,
+  `select()`
+- departure: `row().blur()`, `row().focus()`, `select.keys()`
+- open: `cell().deselect()`, `cell().select()`, `cell().selected()`, `cells().deselect()`, `cells().select()`,
+  `column().deselect()`, `column().select()`, `column().selected()`, `columns().deselect()`, `columns().select()`,
+  `select.blurable()`, `select.info()`, `select.items()`, `select.selectable()`, `select.selector()`, `select.style()`,
+  `select.toggleable()`
 
 ### Departures
 

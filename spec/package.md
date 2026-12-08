@@ -1382,10 +1382,10 @@ lists holds a name, the page `docs/not-yet.md` MUST name PRD-D8.
   lets the guide land in parts while a new or lost entry turns the test red, and its sort counts what is still to
   build or decide (`open`); the page names PRD-D8 until the list is empty, because the guide is complete only then (PRD
   section 6, item 7). The API methods are a kind because the owner's decision of 2026-12-07 that SvelteDT has no
-  imperative API (DEP-12) rests on every core API method being answered here or listed as not answered yet (the
-  extensions' methods: #662). Stated limits: whether a sort word or an
-  answer is true is review's, not the test's; the snapshot holds DataTables' core index and the extensions it names;
-  the other extensions (#653, #654) and the extensions' API methods (#662) are later parts of PRD-D8.
+  imperative API (DEP-12) rests on every API method, the core's and those of the extensions the snapshot holds, being
+  answered here or listed as not answered yet. Stated limits: whether a sort word or an answer is true is review's,
+  not the test's; the snapshot holds DataTables' core index and the extensions it names; the other extensions (#653,
+  #654) and their API methods (#664) are later parts of PRD-D8.
 - Layer: static check (node:test in `pnpm run static`, as DOC-02).
 - Traces: PRD-D8.
 
@@ -1778,7 +1778,7 @@ package.
 | PRD-D6 | CON-50, DOC-01 | in part: the guide's blocks held to the transport page and its route (DOC-01), which CON-50 runs; the section for projects leaving DataTables is a later part |
 | PRD-T11 | CON-12, CON-13, CON-40, CON-41, CON-42, CON-43 | in part: the Tailwind 4 host; the Bootstrap 5.3 host in a SvelteKit app (CON-40 to CON-43); the none and Bootstrap 5.3 hosts are THEME-10 and THEME-11 of `spec/table.md` |
 | PRD-D9 | CON-41, CON-45, CON-46 | in part: an application's rule of a class and an element on the Bootstrap host (CON-41), a single-class hook rule in both load orders (CON-45) and a hook rule in a component's `<style>` block, scoped and with `:global(...)` (CON-46); the rest is THEME-11 and THEME-47 of `spec/table.md` and the styling guide |
-| PRD-D8 | DOC-07, DOC-08, DOC-09 | in part: DataTables' core index (options, features, events, sent parameters, returned data, API methods), the index entries of Select, FixedHeader, FixedColumns, ColReorder, Buttons and Responsive, and the departure list, each entry answered or listed as not answered yet; the other extensions (#653, #654) and the extensions' API methods (#662) are later parts |
+| PRD-D8 | DOC-07, DOC-08, DOC-09 | in part: DataTables' core index (options, features, events, sent parameters, returned data, API methods), the index entries of Select, FixedHeader, FixedColumns, ColReorder, Buttons and Responsive, their API methods included, and the departure list, each entry answered or listed as not answered yet; the other extensions (#653, #654) and their API methods (#664) are later parts |
 | PRD-S1 | CON-03, CON-04, CON-05, CON-07, CON-22, CON-23, CON-24, CON-33, CON-34, CON-35 | in part: the server-rendered half, in the three apps: the server HTML, the header, the listener, and no violation on their pages after a first load and a client-side navigation (CON-07); the client-rendered half is in `spec/site.md` (POL-01, POL-02, POL-04); the component injecting no `style`, `link` or `script` is `spec/table.md`'s FOOT-04, and its build holding no `eval`, `new Function` or string timers has no statement yet |
 | PRD-P3 | SIZE-01, SIZE-02, SIZE-03, SIZE-04 | in full: the probe and its canaries, the pinned Vite, Rolldown and Lightning CSS, the runtime-external build, the stylesheet's figures and its budget on the minified file, the report CI keeps |
 | PRD-P5 | SIZE-05 | in full: the differences of `./connection`, `./local` and `./query` (its figure INFERRED from P5), each path's standalone figure in the report |
