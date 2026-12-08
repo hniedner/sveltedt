@@ -41,6 +41,7 @@ const KINDS = [
   "Events",
   "Sent parameters",
   "Returned data",
+  "API",
   "Select: options",
 ] as const;
 type Kind = (typeof KINDS)[number];
@@ -79,6 +80,7 @@ const none = (): ByKind => ({
   Events: [],
   "Sent parameters": [],
   "Returned data": [],
+  API: [],
   "Select: options": [],
 });
 const BASE: Plant = {
@@ -94,6 +96,7 @@ const BASE: Plant = {
     Events: ["info"],
     "Sent parameters": ["draw", "columns[i][data]"],
     "Returned data": ["draw", "recordsTotal"],
+    API: ["$()", "row().child", "row().child()", "DataTable.util.get()"],
     "Select: options": ["select", "select.style"],
   },
   notice:
@@ -109,6 +112,12 @@ const BASE: Plant = {
     Events: ["`info`"],
     "Sent parameters": ["`draw`", "`columns[i][data]`"],
     "Returned data": ["`draw`", "`recordsTotal`"],
+    API: [
+      "`$()`",
+      "`row().child`",
+      "`row().child()`",
+      "`DataTable.util.get()`",
+    ],
     "Select: options": ["`select`", "`select.style`"],
   },
   open: none(),
@@ -410,6 +419,11 @@ const DOC07: Row[] = [
     },
     want: [["Not answered yet", '"### Options" is repeated']],
   },
+  {
+    row: "`row().child()` answered, `row().child` neither answered nor listed",
+    edit: (p) => (p.answers.API = without(p.answers.API, "`row().child`")),
+    want: [["`row().child`", "API", "neither"]],
+  },
 ];
 
 const DOC08: Row[] = [
@@ -509,6 +523,15 @@ const DOC09: Row[] = [
     row: "a second, empty `## Options` section in the snapshot",
     edit: (p) => (p.dupSnapshot = "Options"),
     want: [["docs/datatables-index.md", '"## Options" is repeated']],
+  },
+  {
+    row: "`## API` removed from the snapshot with the guide's two sections",
+    edit: (p) => {
+      p.noSnapshotSection = "API";
+      p.noSection = "API";
+      p.noSubsection = "API";
+    },
+    want: [["## API"]],
   },
   {
     row: "`## Select: options` removed from the snapshot with the guide's two sections (stated limit)",

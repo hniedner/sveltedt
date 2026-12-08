@@ -4,15 +4,16 @@ This file lists the entries of the reference index of DataTables 3.1.6, the curr
 six of its extensions, by name only. The migration guide from DataTables
 ([migrate-from-datatables.md](guides/migrate-from-datatables.md)) gives each entry once, with its SvelteDT equivalent
 or the reason there is none, or lists it as not answered yet; its docs test (DOC-07 to DOC-09 of `spec/package.md`)
-compares the two (PRD-D8). Each `## ` section is a kind: the five of the core, then each extension's, headed
+compares the two (PRD-D8). Each `## ` section is a kind: the six of the core, then each extension's, headed
 `<Library>: <kind>`.
 
-- **Source.** Core options, features and events: the files of `docs/option/`, `docs/feature/` and `docs/event/` in
-  [DataTables/DataTablesSrc](https://github.com/DataTables/DataTablesSrc) at tag `3.1.6` (commit
-  `ad9897880a85092ce06b176a7c7f09552a2eb889`), one file per entry, from which the reference index on datatables.net is
-  built; on 2026-12-07 the site's index of core options and of core events held the same names. Sent parameters and
-  returned data: the tables of the [server-side processing manual](https://datatables.net/manual/server-side), the
-  row properties `DT_Row*` included.
+- **Source.** Core options, features, events and API methods: the files of `docs/option/`, `docs/feature/`,
+  `docs/event/` and `docs/api/` in [DataTables/DataTablesSrc](https://github.com/DataTables/DataTablesSrc) at tag
+  `3.1.6` (commit `ad9897880a85092ce06b176a7c7f09552a2eb889`), one file per entry, from which the reference index on
+  datatables.net is built; on 2026-12-07 the site's index of core options and of core events held the same names, and
+  its API index the 176 API names, beside the extensions' methods it lists too. Sent parameters and returned data: the
+  tables of the [server-side processing manual](https://datatables.net/manual/server-side), the row properties
+  `DT_Row*` included.
 - **Source of the extensions.** The files of `docs/option/`, `docs/feature/`, `docs/event/` and `docs/button/` in each
   extension's repository under [DataTables](https://github.com/DataTables), at its newest X.Y.Z tag, the version npm
   calls latest: Buttons `4.1.4` (commit `b7f9b6f0bce41a1e5871764f3c87d509cbe87cdd`), ColReorder `3.1.3`
@@ -27,10 +28,10 @@ compares the two (PRD-D8). Each `## ` section is a kind: the five of the core, t
   server-side ones, which keep the manual's order. A new release is taken the same way, by hand.
 - **Not in this snapshot.** The other extensions' entries, later parts of the guide: SearchPanes and SearchBuilder
   (#653), and AutoFill, KeyTable, StateRestore, RowGroup, RowReorder, Scroller, ColumnControl, CardView and Editor
-  (#654). The API index (the 176 files of `docs/api/` at the core tag, and each extension's `docs/api/`), a later part
-  too (#649), each method to be answered by a prop, callback, snippet or departure; with it the extensions' selector
-  types (`docs/type/`), which only the API takes. And four parameters that the 3.1.6 source sends but the manual does
-  not list (`search[fixed]`, `search[groups]`, `search[groupsFixed]`, `columns[i][search][fixed]`).
+  (#654). Each extension's methods and selector types (its `docs/api/` and any `docs/type/`), a later part too (#662).
+  The 28 files of the core's `docs/type/` (`integer`, `node`, `DataTable.Api` and the rest): they name the types of
+  the API's arguments and results, no entry a project sets or calls. And four parameters that the 3.1.6 source sends
+  but the manual does not list (`search[fixed]`, `search[groups]`, `search[groupsFixed]`, `columns[i][search][fixed]`).
 
 The names are taken from DataTables and its extensions, which carry this notice; each extension's licence file gives
 the same permission text, apart from line breaks, under its own copyright line, given below the core's:
@@ -266,6 +267,185 @@ THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLI
 - `DT_RowClass`
 - `DT_RowData`
 - `DT_RowAttr`
+
+## API
+
+- `$()`
+- `ajax`
+- `ajax.json()`
+- `ajax.params()`
+- `ajax.reload()`
+- `ajax.url()`
+- `ajax.url().load()`
+- `any()`
+- `caption()`
+- `caption.node()`
+- `cell()`
+- `cell().data()`
+- `cell().index()`
+- `cell().invalidate()`
+- `cell().node()`
+- `cell().render()`
+- `cells()`
+- `cells().data()`
+- `cells().every()`
+- `cells().indexes()`
+- `cells().invalidate()`
+- `cells().nodes()`
+- `cells().render()`
+- `clear()`
+- `column()`
+- `column().data()`
+- `column().dataSrc()`
+- `column().footer()`
+- `column().header()`
+- `column().index()`
+- `column().init()`
+- `column().name()`
+- `column().nodes()`
+- `column().order()`
+- `column().orderable()`
+- `column().render()`
+- `column().search()`
+- `column().search.fixed()`
+- `column().title()`
+- `column().type()`
+- `column().visible()`
+- `column().width()`
+- `column.index()`
+- `columns()`
+- `columns().data()`
+- `columns().dataSrc()`
+- `columns().every()`
+- `columns().footer()`
+- `columns().header()`
+- `columns().indexes()`
+- `columns().init()`
+- `columns().names()`
+- `columns().nodes()`
+- `columns().order()`
+- `columns().orderable()`
+- `columns().render()`
+- `columns().search()`
+- `columns().search.fixed()`
+- `columns().titles()`
+- `columns().types()`
+- `columns().visible()`
+- `columns().widths()`
+- `columns.adjust()`
+- `count()`
+- `data()`
+- `DataTable.ajax()`
+- `DataTable.datetime()`
+- `DataTable.feature.register()`
+- `DataTable.isDataTable()`
+- `DataTable.key()`
+- `DataTable.tables()`
+- `DataTable.type()`
+- `DataTable.types()`
+- `DataTable.use()`
+- `DataTable.util.debounce()`
+- `DataTable.util.diacritics()`
+- `DataTable.util.escapeHtml()`
+- `DataTable.util.escapeRegex()`
+- `DataTable.util.get()`
+- `DataTable.util.set()`
+- `DataTable.util.stripHtml()`
+- `DataTable.util.throttle()`
+- `DataTable.util.unique()`
+- `DataTable.versionCheck()`
+- `destroy()`
+- `dom()`
+- `draw()`
+- `each()`
+- `eq()`
+- `error()`
+- `filter()`
+- `flatten()`
+- `get()`
+- `i18n()`
+- `includes()`
+- `indexOf()`
+- `init()`
+- `iterator()`
+- `join()`
+- `lastIndexOf()`
+- `length`
+- `map()`
+- `off()`
+- `on()`
+- `one()`
+- `order()`
+- `order.fixed()`
+- `order.listener()`
+- `page()`
+- `page.info()`
+- `page.len()`
+- `pluck()`
+- `pop()`
+- `processing()`
+- `push()`
+- `ready()`
+- `reduce()`
+- `reduceRight()`
+- `reverse()`
+- `row()`
+- `row().child`
+- `row().child()`
+- `row().child().hide()`
+- `row().child().remove()`
+- `row().child().show()`
+- `row().child.hide()`
+- `row().child.isShown()`
+- `row().child.remove()`
+- `row().child.show()`
+- `row().data()`
+- `row().id()`
+- `row().index()`
+- `row().invalidate()`
+- `row().node()`
+- `row().remove()`
+- `row.add()`
+- `rows()`
+- `rows().data()`
+- `rows().every()`
+- `rows().ids()`
+- `rows().indexes()`
+- `rows().invalidate()`
+- `rows().nodes()`
+- `rows().remove()`
+- `rows.add()`
+- `search()`
+- `search.fixed()`
+- `settings()`
+- `shift()`
+- `slice()`
+- `sort()`
+- `splice()`
+- `state()`
+- `state.clear()`
+- `state.loaded()`
+- `state.save()`
+- `table()`
+- `table().body()`
+- `table().container()`
+- `table().footer()`
+- `table().footer.structure()`
+- `table().header()`
+- `table().header.structure()`
+- `table().node()`
+- `tables()`
+- `tables().body()`
+- `tables().containers()`
+- `tables().footer()`
+- `tables().header()`
+- `tables().nodes()`
+- `to$()`
+- `toArray()`
+- `toJQuery()`
+- `trigger()`
+- `unique()`
+- `unshift()`
 
 ## Buttons: options
 
