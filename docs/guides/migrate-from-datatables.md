@@ -14,12 +14,12 @@ answered by a method to add later.
 
 The guide is written in parts. The tables below hold the entries answered so far; every other entry is under
 [Not answered yet](#not-answered-yet), sorted as `equivalent` (SvelteDT has it, and its line is still to write),
-`departure` (an entry of the departure list answers it) or `open` (its prop, callback, snippet or departure is still
-to decide or build; not the status "open" of the departure list). Those lists hold names only. A docs test fails when
-an entry of the snapshot or of the departure list is in neither place or in both, or when a name is no such entry.
-The entries of StateRestore, CardView and Editor, their API methods included, are not in the snapshot yet; they follow
-in a later part. Four parameters that DataTables 3.1.6 sends without listing them in
-its manual (`search[fixed]`, `search[groups]`, `search[groupsFixed]`, `columns[i][search][fixed]`) are not covered.
+`departure` (an entry of the departure list answers it) or `open` (its prop, callback, snippet or departure is still to
+decide or build; not the status "open" of the departure list). Those lists hold names only. A docs test fails when an
+entry of the snapshot or of the departure list is in neither place or in both, or when a name is no such entry. The
+entries of StateRestore, CardView and Editor, their API methods included, are not in the snapshot yet; they follow in a
+later part. Four parameters that DataTables 3.1.6 sends without listing them in its manual (`search[fixed]`,
+`search[groups]`, `search[groupsFixed]`, `columns[i][search][fixed]`) are not covered.
 
 ## Options
 
@@ -465,8 +465,9 @@ its manual (`search[fixed]`, `search[groups]`, `search[groupsFixed]`, `columns[i
 - equivalent: `colVis`, `colVisDropdown`, `order`, `orderAddAsc`, `orderAddDesc`, `orderAsc`, `orderClear`, `orderDesc`,
   `orderRemove`, `orderStatus`, `reorder`, `reorderLeft`, `reorderRight`, `search`, `searchClear`, `searchDropdown`,
   `searchList`, `searchText`
-- departure: `dropdown`, `info`, `rowGroup`, `rowGroupAdd`, `rowGroupClear`, `rowGroupRemove`, `searchDateTime`,
-  `searchNumber`, `spacer`, `title`
+- departure: `dropdown`, `rowGroup`, `rowGroupAdd`, `rowGroupClear`, `rowGroupRemove`, `searchDateTime`, `searchNumber`,
+  `spacer`, `title`
+- open: `info`
 
 ### ColumnControl: API
 

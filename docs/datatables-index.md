@@ -41,12 +41,12 @@ compares the two (PRD-D8). Each `## ` section is a kind: the six of the core, th
 - **Not in this snapshot.** The entries of StateRestore, CardView and Editor, whose current releases are under the
   DataTables Plus licence with no MIT source for their names, a later part of the guide (#670; their API methods #664).
   DataTables DateTime (`/ref/datetime`): a date-picker component of its own, not an extension of the table; SvelteDT
-  ships no date picker, and its uses inside SearchBuilder and Editor are answered with them. The 28 files of the core's
-  `docs/type/` (`integer`, `node`, `DataTable.Api` and the rest), the two of Buttons' (`button-selector`,
-  `button-group-selector`) and the two of SearchBuilder's (`SearchBuilder.Condition`, `SearchBuilder.Criteria`), the
-  only ones of the fourteen extensions: they name the types of the API's arguments and results, no entry a project sets
-  or calls. And four parameters that the 3.1.6 source sends but the manual does not list (`search[fixed]`,
-  `search[groups]`, `search[groupsFixed]`, `columns[i][search][fixed]`).
+  ships no date picker, and its uses inside SearchBuilder, ColumnControl (`searchDateTime`) and Editor are answered with
+  them. The 28 files of the core's `docs/type/` (`integer`, `node`, `DataTable.Api` and the rest), the two of Buttons'
+  (`button-selector`, `button-group-selector`) and the two of SearchBuilder's (`SearchBuilder.Condition`,
+  `SearchBuilder.Criteria`), the only ones of the fourteen extensions: they name the types of the API's arguments and
+  results, no entry a project sets or calls. And four parameters that the 3.1.6 source sends but the manual does not
+  list (`search[fixed]`, `search[groups]`, `search[groupsFixed]`, `columns[i][search][fixed]`).
 
 The names are taken from DataTables and its extensions, which carry this notice (SearchPanes in the licence file of
 `2.3.5`); each extension's licence file gives the same permission text, apart from line breaks, under its own copyright
