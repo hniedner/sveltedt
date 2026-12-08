@@ -37,10 +37,11 @@ Planned, in this order:
   fixtures exist, but the site does not yet build its rows at start or page through them.
 - **Recorded exchanges with four DataTables backends** (PRD-W11; [#248] to [#250], [#252]): the connection helper's
   tests use the answers of one backend, datatables-backend, not recordings of four.
-- **The migration guide's answers** (PRD-D8; [#647]): the [migration guide](guides/migrate-from-datatables.md) lists
-  every entry of DataTables' core reference index and of fourteen of its extensions, their API methods included, and
-  every departure, each sorted, but answers none of them yet ([#647]); only StateRestore, CardView and Editor are
-  answered, once each, by name (CardView's answer is open).
+- **The migration guide's answers** (PRD-D8; [#647], [#675] to [#680]): the
+  [migration guide](guides/migrate-from-datatables.md) answers 30 entries of DataTables' core reference index, and
+  StateRestore, CardView and Editor once each, by name (CardView's answer is open). Every other entry of the core
+  index and of fourteen of its extensions, their API methods included, and every departure is listed as not answered
+  yet, sorted; `deferLoading` waits for a first page loaded on the server ([#684]).
 - **The server guide's section for projects leaving DataTables** (PRD-D6, in part; [#645]): what each DataTables
   backend sends and expects through the connection helper. The [guide for your own server](guides/own-server.md) is
   written; until the section is, the [connection spec](../spec/connection.md) states the requests the helper sends
@@ -51,8 +52,8 @@ Not yet scheduled:
 - **Easier column reordering, and the column state saved on the server** (PRD-B32, PRD-B33; [#460], [#461]): the
   reordering the columns group brings works but is awkward; the table emits its column state and the application keeps
   it where it chooses, with no help from the connection helper to load or save it on the server.
-- **The connection helper's writable query and a first page loaded on the server** (PRD-B20): the helper reads the
-  query once, when it is created, and loads the first page in the browser.
+- **The connection helper's writable query and a first page loaded on the server** (PRD-B20; [#684]): the helper reads
+  the query once, when it is created, and loads the first page in the browser.
 - **The default words and the CSS names in the API report** (PRD-K1): the [API reference](api/README.md) is the
   report of the exported types and fails CI on an unreviewed change; the default-word map, the stylesheet's `--sdt-*`
   names and the public classes are not in it yet.
@@ -91,3 +92,6 @@ Not planned (owner's decisions; each may follow if adopters ask):
 [#638]: https://github.com/hniedner/sveltedt/issues/638
 [#645]: https://github.com/hniedner/sveltedt/issues/645
 [#647]: https://github.com/hniedner/sveltedt/issues/647
+[#675]: https://github.com/hniedner/sveltedt/issues/675
+[#680]: https://github.com/hniedner/sveltedt/issues/680
+[#684]: https://github.com/hniedner/sveltedt/issues/684
