@@ -522,7 +522,7 @@ The data table. Its props are {@link DataTableProps}.
         clearTimeout(timer);
         clearTimeout(fallback);
         admitted += PART;
-        // The empty list of the lists above. The range ends at the statement after `step`: a directive must lead a
+        // `since = []`, an empty list as above. The range ends at the statement after `step`: a directive must lead a
         // statement, and none starts on the `else` line or follows it in `step`
         // Stryker disable ArrayDeclaration: equivalent, see above
         if (admitted < fresh) next();

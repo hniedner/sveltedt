@@ -6662,7 +6662,7 @@ own pending.
   |---|---|---|
   | a mount with 250 rows | 250, at once | none |
   | 100 rows drawn, then `rows` changes to those 100 and 250 rows with new ids | 350, at once | none |
-  | a mount with 500 rows | 250, then 500 after one frame | none |
+  | a mount with 500 rows | 500, after one frame | none |
 
   Break that turns it red: the table asking for one more part after the last one.
 - Reason: idle callbacks are work on the user's page with nothing left to draw (PRD-P6).
