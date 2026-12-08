@@ -1,3 +1,6 @@
+import { mkdtemp, rm } from "node:fs/promises";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
 import type { Component } from "svelte";
 import { svelte } from "@sveltejs/vite-plugin-svelte";
 import { createServer } from "vite";
@@ -14,6 +17,11 @@ export async function serverBody(
   props: Record<string, unknown> = {},
   conditions?: string[],
 ): Promise<string> {
+  // Its own cache of pre-bundled dependencies, new for each call and removed after it: bundled under other conditions,
+  // they would replace the ones a server of another test file is loading at the same time, which Vite then refuses as
+  // outdated (measured with one shared cache); a new one is also the cold cache CI starts with
+  const cacheDir =
+    conditions && (await mkdtemp(join(tmpdir(), "sveltedt-conditions-")));
   const server = await createServer({
     configFile: false,
     // Vitest runs from the project root
@@ -27,16 +35,24 @@ export async function serverBody(
           })
         : svelte(),
     ],
-    // Its own cache of pre-bundled dependencies: bundled under other conditions, they would replace the ones a server
-    // of another test file is loading at the same time, which Vite then refuses as outdated (measured)
     ...(conditions && {
-      cacheDir: "node_modules/.vite-conditions",
+      cacheDir,
       ssr: { noExternal: ["esm-env"], resolve: { conditions } },
     }),
     server: { middlewareMode: true, hmr: false, watch: null },
     appType: "custom",
   });
   try {
+    // The conditions reached the bundle: esm-env's BROWSER is what they say, else a render under them proves nothing
+    if (conditions) {
+      const { BROWSER } = (await server.ssrLoadModule(
+        "esm-env",
+      )) as typeof import("esm-env");
+      if (BROWSER !== conditions.includes("browser"))
+        throw new Error(
+          `could not check: esm-env's BROWSER is ${String(BROWSER)} under the conditions ${conditions.join(", ")}`,
+        );
+    }
     const { render } = (await server.ssrLoadModule(
       "svelte/server",
     )) as typeof import("svelte/server");
@@ -46,6 +62,7 @@ export async function serverBody(
     return render(component, { props }).body;
   } finally {
     await server.close();
+    if (cacheDir) await rm(cacheDir, { recursive: true, force: true });
   }
 }
 

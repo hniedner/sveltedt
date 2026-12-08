@@ -688,10 +688,11 @@ const table = (element: Element, name: string): Element =>
 // @spec("ROWS-04")
 describe("ROWS-04", () => {
   // A server bundle that resolves the `browser` condition, as a Cloudflare Workers build does: esm-env's BROWSER is true
-  // there, and there is no document
+  // there, and there is no document and no window (without the condition esm-env would read the missing window)
   it("holds the 600 rows in a server render whose bundle resolves the browser condition, with no document", async () => {
     vi.useRealTimers();
     vi.stubGlobal("document", undefined);
+    vi.stubGlobal("window", undefined);
     let body: string;
     try {
       body = await serverBody("RowsPage.svelte", {}, [
