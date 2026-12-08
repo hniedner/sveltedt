@@ -5,7 +5,7 @@
 
 ## Upgrade impact
 
-Not breaking. A table whose search or column filter matches nothing now says "No matching rows." where it said "No data."; an application that replaced `messages.empty` for that case sets `messages.noMatch` as well. A table without `messages.searchPlaceholder` shows no placeholder, as before; an application that sets `--sdt-control-border` and gives one checks that colour at 4.5:1 against its page.
+Not breaking. A table whose search or column filter matches nothing now says "No matching rows." where it said "No data."; an application that replaced `messages.empty` for that case sets `messages.noMatch` as well. A table without `messages.searchPlaceholder` shows no placeholder, as before; an application that sets `--sdt-control-border` and gives a placeholder checks that colour at 4.5:1 against its page.
 
 ## Security
 
