@@ -1298,7 +1298,7 @@ lists holds a name, the page `docs/not-yet.md` MUST name PRD-D8.
   | a name listed as not answered yet, and the page does not name PRD-D8 | finding |
   | nothing listed as not answered yet, and the page does not name PRD-D8 | passes |
   | a name in a list item's continuation line, the item's first line holding none | passes |
-  | `select.style` removed from the guide's `### Select: options` list | finding for `Select: options` |
+  | `select.style`'s answer row removed from the guide's `## Select: options` | finding for `Select: options` |
   | `select` answered under Options instead of `Select: options` | finding: no entry of Options; finding for `Select: options` |
   | a `### Select: rows` with an item under `## Not answered yet`, no such snapshot section | finding naming the heading |
   | a second, empty `## Options` section in the guide | finding: repeated heading |

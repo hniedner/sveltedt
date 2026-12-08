@@ -24,7 +24,7 @@ test("DOC-08: the real guide gives every departure once", () => {
 });
 
 // @spec("DOC-09")
-test("DOC-09: the real snapshot holds the notice and the five sections", () => {
+test("DOC-09: the real snapshot holds the notice and every section with entries", () => {
   assert.deepEqual(real("DOC-09"), []);
 });
 
@@ -41,6 +41,7 @@ const KINDS = [
   "Events",
   "Sent parameters",
   "Returned data",
+  "Select: options",
 ] as const;
 type Kind = (typeof KINDS)[number];
 type ByKind = Record<Kind, string[]>;
@@ -65,6 +66,11 @@ interface Plant {
   noSnapshotSection?: Kind;
   /** lines added to the snapshot's Options section as they are */
   snapshotLines?: string[];
+  /** a kind's snapshot section given a second time */
+  dupSnapshot?: Kind;
+  /** sections as they are, in the guide before `## Departures`, and under `## Not answered yet` at its end */
+  guideSections?: string;
+  gapSections?: string;
 }
 
 const none = (): ByKind => ({
@@ -73,6 +79,7 @@ const none = (): ByKind => ({
   Events: [],
   "Sent parameters": [],
   "Returned data": [],
+  "Select: options": [],
 });
 const BASE: Plant = {
   entries: {
@@ -87,6 +94,7 @@ const BASE: Plant = {
     Events: ["info"],
     "Sent parameters": ["draw", "columns[i][data]"],
     "Returned data": ["draw", "recordsTotal"],
+    "Select: options": ["select", "select.style"],
   },
   notice:
     "Copyright SpryMedia. Permission is hereby granted, free of charge, to any person.",
@@ -101,6 +109,7 @@ const BASE: Plant = {
     Events: ["`info`"],
     "Sent parameters": ["`draw`", "`columns[i][data]`"],
     "Returned data": ["`draw`", "`recordsTotal`"],
+    "Select: options": ["`select`", "`select.style`"],
   },
   open: none(),
   departures: ["DEP-01", "DEP-02", "DEP-03"],
@@ -116,28 +125,29 @@ const table = (cells: string[]): string =>
 
 /** The four documents of a plant. */
 function render(p: Plant): MigrationInput {
+  const section = (k: Kind): string =>
+    `## ${k}\n\n${p.entries[k].map((n) => `- \`${n}\`\n`).join("")}` +
+    `${k === "Options" ? (p.snapshotLines ?? []).map((l) => `${l}\n`).join("") : ""}\n`;
   const snapshot =
     `# Index\n\n${p.notice}\n\n` +
     KINDS.filter((k) => k !== p.noSnapshotSection)
-      .map(
-        (k) =>
-          `## ${k}\n\n${p.entries[k].map((n) => `- \`${n}\`\n`).join("")}` +
-          `${k === "Options" ? (p.snapshotLines ?? []).map((l) => `${l}\n`).join("") : ""}\n`,
-      )
-      .join("");
+      .map(section)
+      .join("") +
+    (p.dupSnapshot ? section(p.dupSnapshot) : "");
   const guide =
     `# Migrate\n\n` +
     KINDS.filter((k) => k !== p.noSection)
       .map((k) => `## ${k}\n\n${table(p.answers[k])}\n`)
       .join("") +
-    `## Departures\n\n${table(p.depAnswers)}\n## Not answered yet\n\n` +
+    `${p.guideSections ?? ""}## Departures\n\n${table(p.depAnswers)}\n## Not answered yet\n\n` +
     [...KINDS, "Departures" as const]
       .filter((k) => k !== p.noSubsection)
       .map(
         (k) =>
           `### ${k}\n\n${list(k === "Departures" ? p.depOpen : p.open[k])}\n`,
       )
-      .join("");
+      .join("") +
+    (p.gapSections ?? "");
   const departures =
     `# Departures\n\n| ID | Departure |\n|---|---|\n` +
     p.departures.map((id) => `| ${id} | text |\n`).join("") +
@@ -349,6 +359,47 @@ const DOC07: Row[] = [
     },
     want: [],
   },
+  {
+    row: "`select.style` removed from the guide's `Select: options` answers",
+    edit: (p) =>
+      (p.answers["Select: options"] = without(
+        p.answers["Select: options"],
+        "`select.style`",
+      )),
+    want: [["select.style", "Select: options", "neither"]],
+  },
+  {
+    row: "`select` answered under Options instead of `Select: options`",
+    edit: (p) => {
+      p.answers["Select: options"] = without(
+        p.answers["Select: options"],
+        "`select`",
+      );
+      p.answers.Options.push("`select`");
+    },
+    want: [
+      ["select", "Options", "no entry"],
+      ["select", "Select: options", "neither"],
+    ],
+  },
+  {
+    row: "a `### Select: rows` with an item under Not answered yet, no such snapshot section",
+    edit: (p) => {
+      p.gapSections = "### Select: rows\n\n- open: `rows`\n\n";
+      p.notYet = PRD_D8;
+    },
+    want: [["### Select: rows"]],
+  },
+  {
+    row: "a second, empty `## Options` section in the guide",
+    edit: (p) => (p.guideSections = "## Options\n\n"),
+    want: [["## Options", "repeated"]],
+  },
+  {
+    row: "a second, empty `### Options` under Not answered yet",
+    edit: (p) => (p.gapSections = "### Options\n\n"),
+    want: [["### Options", "repeated"]],
+  },
 ];
 
 const DOC08: Row[] = [
@@ -438,6 +489,28 @@ const DOC09: Row[] = [
     row: "a line * `x` in the snapshot's Options",
     edit: (p) => (p.snapshotLines = ["* `x`"]),
     want: [["* `x`", "no entry"]],
+  },
+  {
+    row: "`## Select: options` left without entries, the guide's sections of it empty",
+    edit: (p) => {
+      p.entries["Select: options"] = [];
+      p.answers["Select: options"] = [];
+    },
+    want: [["## Select: options"]],
+  },
+  {
+    row: "a second `## Options` section in the snapshot, a copy of the first",
+    edit: (p) => (p.dupSnapshot = "Options"),
+    want: [["## Options", "repeated"]],
+  },
+  {
+    row: "`## Select: options` removed from the snapshot with the guide's two sections (stated limit)",
+    edit: (p) => {
+      p.noSnapshotSection = "Select: options";
+      p.noSection = "Select: options";
+      p.noSubsection = "Select: options";
+    },
+    want: [],
   },
 ];
 
