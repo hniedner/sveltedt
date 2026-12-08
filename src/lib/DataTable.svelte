@@ -528,12 +528,13 @@ The data table. Its props are {@link DataTableProps}.
         clearTimeout(fallback);
         admitted += PART;
         // With new rows a multiple of 250, `<=` asks for one more part that adds no row: equivalent on screen, at the
-        // cost of an idle frame. The directive also disables `admitted >= fresh`, which ROWS-03's mount of 600 rows
-        // kills (500 after one frame)
-        // Stryker disable next-line EqualityOperator: equivalent, see above
+        // cost of an idle frame. The range also disables `admitted >= fresh`, which ROWS-03's mount of 600 rows kills
+        // (500 after one frame), and holds the empty list of the lists above (a directive must lead a statement, and
+        // none starts on the `else` line)
+        // Stryker disable EqualityOperator,ArrayDeclaration: equivalent, see above
         if (admitted < fresh) next();
-        // Stryker disable next-line ArrayDeclaration: equivalent, see the lists above
         else since = [];
+        // Stryker restore EqualityOperator,ArrayDeclaration
       };
       next();
     });
