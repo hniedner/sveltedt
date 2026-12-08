@@ -70,7 +70,12 @@ const drawn = (root: ParentNode): string => runs(drawnIds(root));
 
 // Records every body row added to the element from now on, also inside an added subtree (a mount adds the table whole),
 // as a browser does work for each: the rows drawn and then removed again in the same flush are seen here, and not in
-// the DOM read right after the change
+// the DOM read right after the change. Read right after the change and again once the frames have run, so a later part
+// that adds a row twice, or adds one again, is seen too; every watch stops after its test
+const watching: MutationObserver[] = [];
+afterEach(() => {
+  for (const observer of watching.splice(0)) observer.disconnect();
+});
 function watchAdded(root: Element) {
   const added: string[] = [];
   const collect = (records: MutationRecord[]): void => {
@@ -84,12 +89,12 @@ function watchAdded(root: Element) {
   };
   const observer = new MutationObserver(collect);
   observer.observe(root, { childList: true, subtree: true });
+  watching.push(observer);
   return {
-    // The ids of the rows added since the watch began, sorted, as a run list; stops the watch
+    // The ids of the rows added since the watch began, sorted, as a run list
     ids: (): string => {
       collect(observer.takeRecords());
-      observer.disconnect();
-      return runs(added.sort(byNumber));
+      return runs([...added].sort(byNumber));
     },
   };
 }
@@ -177,6 +182,8 @@ describe("ROWS-03", () => {
     expect(added.ids()).toBe(newRows(seen, drawnIds(container)));
     await frames();
     expect(drawn(container)).toBe(ids(then));
+    // and the parts that follow add each other new row once
+    expect(added.ids()).toBe(newRows(seen, drawnIds(container)));
     expect(then).toHaveLength(once);
   });
 
@@ -329,6 +336,7 @@ describe("ROWS-05", () => {
       expect(drawn(container)).toBe(ids(frame));
       await frames();
       expect(drawn(container)).toBe(ids(then));
+      expect(added.ids()).toBe(newRows(seen, drawnIds(container)));
     },
   );
 });
@@ -679,6 +687,27 @@ const table = (element: Element, name: string): Element =>
 
 // @spec("ROWS-04")
 describe("ROWS-04", () => {
+  // A server bundle that resolves the `browser` condition, as a Cloudflare Workers build does: esm-env's BROWSER is true
+  // there, and there is no document
+  it("holds the 600 rows in a server render whose bundle resolves the browser condition, with no document", async () => {
+    vi.useRealTimers();
+    vi.stubGlobal("document", undefined);
+    let body: string;
+    try {
+      body = await serverBody("RowsPage.svelte", {}, [
+        "workerd",
+        "worker",
+        "browser",
+      ]);
+    } finally {
+      vi.unstubAllGlobals();
+    }
+    const element = document.body.appendChild(document.createElement("div"));
+    target = element;
+    plant(element, body);
+    expect(drawn(element)).toBe(ids(make("r", 600)));
+  });
+
   it("keeps each row element the server sent through hydration, adding and removing none", async () => {
     const { element, sent, console } = await hydrated();
     const after = [...element.querySelectorAll("tbody tr")];
@@ -712,5 +741,8 @@ describe("ROWS-04", () => {
     );
     await frames();
     expect(drawn(table(element, "table-1"))).toBe(ids(make("n", 600)));
+    expect(added.ids()).toBe(
+      newRows(seen, drawnIds(table(element, "table-1"))),
+    );
   });
 });

@@ -6667,7 +6667,7 @@ gate's async unit run, #688); ROWS-01, ROWS-02 and the browser row of ROWS-04 ru
 **ROWS-03** 250 or fewer new rows MUST be drawn at once, and 251 or more MUST be drawn 250 at first.
 - Examples (the test runs every row; the rows drawn read right after the props update, before any frame; a
   `MutationObserver` installed before the change records every `tr` added, and the only ones added are the new rows
-  among those drawn right after):
+  among those drawn, each once, read right after and again once the frames have run):
 
   | Rows drawn before | `rows` then | Drawn right after | Drawn once the frames have run |
   |---|---|---|---|
@@ -6702,9 +6702,11 @@ those row elements, adding and removing none.
   | a table of 600 rows rendered on the server, put into the simulated DOM and hydrated in development mode | the HTML holds the 600 rows; after hydration and once every frame and timer has run, each `tr` is the same element (`===`) as before, none is added, and Svelte reports no hydration mismatch |
   | as above, and a second table of 600 rows that the page mounts after hydration | the first table as above; the second draws 250 rows right after its mount and 600 once the frames have run |
   | as the first row, then the first table's `rows` changes to 600 rows with new ids | 250 of them right after the change, and only those 250 added (as in ROWS-03), 600 once the frames have run |
+  | a table of 600 rows rendered on the server by a build that resolves the `browser` export condition, with no `document` (as a Cloudflare Workers build) | the render throws nothing, and the HTML holds the 600 rows |
   | the consumer's `/theme?rows=1000`, loaded in a real browser | the server's HTML holds the 1000 rows; from before parsing until the frames stop no row is removed (a `MutationObserver` on the document), and 1000 rows are drawn at the end |
 
-  Break that turns the first row red: hydration drawing the first 250 rows only.
+  Breaks that turn them red: hydration drawing the first 250 rows only (the first row), and a server known by esm-env's
+  `BROWSER` alone, which is true in such a build (the fourth row: the render reads the missing `document`).
 - Reason: a page rendered on the server already shows its rows; taking them away on hydration would remove rows the
   reader sees, and Svelte removes a server row the client's first render lacks without a warning (PRD-P6, PRD-K4).
 - Layer: component; the last row in a real browser (Chromium, Firefox, WebKit).
@@ -6712,7 +6714,7 @@ those row elements, adding and removing none.
 
 **ROWS-05** A change of `rows` while rows are being added in parts MUST end with exactly the newest rows drawn.
 - Examples (the test runs every row; a mount with 600 rows, then the change right after its first part; the only `tr`
-  added right after are the new rows among those drawn, as in ROWS-03):
+  added are the new rows among those drawn, each once, as in ROWS-03):
 
   | `rows` then | Drawn right after | Drawn once the frames have run |
   |---|---|---|

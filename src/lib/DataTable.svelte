@@ -484,11 +484,16 @@ The data table. Its props are {@link DataTableProps}.
   // More than PART new rows (rows whose ids no drawn row has) come in parts of PART, each after a frame showed the
   // last, or after 100 ms where no frame comes, as in a hidden page (ROWS-02, ROWS-03; decision record 015). A table
   // rendered on the server holds every row, and its first render in the browser keeps them: found by its root's id,
-  // equal after hydration (ID-03), as the server's table is in the document before its script runs (ROWS-04)
+  // equal after hydration (ID-03), as the server's table is in the document before its script runs (ROWS-04). A server
+  // is known by esm-env's BROWSER or by no document: a server bundle may resolve the `browser` condition (Cloudflare
+  // Workers), and a test's server render may run beside a simulated document
   const PART = 250;
   const keyOf = (row: Row): string => rowKey(getRowId({ row }));
   const rootId = `${uid}-table`;
-  let whole = !BROWSER || document.getElementById(rootId) !== null;
+  let whole =
+    !BROWSER ||
+    typeof document === "undefined" ||
+    document.getElementById(rootId) !== null;
   // The list the effect below saw last, the keys drawn before its parts began (`had`), and how many of its new rows
   // are drawn (`admitted`). The first list is read only in a comparison by identity with the given lists and as drawn
   // before the first: so it only has to be none of them, and drawing none of its rows, it gives no key
