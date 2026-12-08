@@ -1099,7 +1099,9 @@ without scrolling.
   would move the content the user was reading (PRD-B23). With invalid input there is no `table` element (RND-13);
   where focus goes then is not stated here.
 - Layer: real browser (Chromium, Firefox, WebKit), on the test site's Svelte; on the Svelte peer floor CON-49 of
-  `spec/package.md` runs these rows in the consumer's production build.
+  `spec/package.md` runs these rows in the consumer's production build. Under Svelte's `experimental.async` compile
+  option, which an adopter's own compiler options may turn on, the rows run in the simulated DOM only (the gate's
+  async unit run, #616).
 - Traces: PRD-B23, PRD-A3.
 
 **A11Y-29** "Try again" MUST NOT take focus when it appears or returns.
@@ -1126,7 +1128,8 @@ element without scrolling.
 - Reason: PRD-B24 names the retry that turns `status` to `loading`; any other way the button goes would drop focus to
   the page body the same way (WCAG 2.4.3). With invalid input there is no `table` element (RND-13); where focus goes
   then is not stated here.
-- Layer: real browser (Chromium, Firefox, WebKit).
+- Layer: real browser (Chromium, Firefox, WebKit). Under Svelte's `experimental.async` compile option the rows run in
+  the simulated DOM only (the gate's async unit run, #616).
 - Traces: PRD-B24, PRD-A3.
 
 **A11Y-31** The Tab order MUST reach "Cancel" after the `actions` snippet's controls and before the region and the
@@ -5583,8 +5586,10 @@ button.
   |---|---|
   | `expanded` `['r1']`; focus the link "Open Beta"; `expanded` becomes `[]` | "Details for Beta" |
 
-- Reason: focus must never fall to the page body (PRD-A3); the button is where the user opened the details.
-- Layer: real browser (Chromium, Firefox, WebKit).
+- Reason: focus must never fall to the page body (PRD-A3); the button is where the user opened the details. Stated
+  limit: a row that moves in the same change (another row now before it) loses focus to the page body (#690).
+- Layer: real browser (Chromium, Firefox, WebKit). Under Svelte's `experimental.async` compile option the example
+  runs in the simulated DOM only (the gate's async unit run, #616).
 - Traces: PRD-B27, PRD-A3.
 
 **CHILD-08** The details column MUST stay in place as the box column does (SEL-09): directly after it, before every
@@ -6627,7 +6632,7 @@ first frame that shows any new row shows only some of them: the first k × 250 n
 less than the number of new rows; later frames add more. The part of 250 rows and the wait for a frame between parts
 were chosen by a probe in Chromium, Firefox and WebKit (decision record 015). The application's `rows` stays the data
 throughout: the row count, the select-page box and the detail rows speak for every given row. Stated limit: under
-Svelte's `experimental.async` compile option the parts are not kept (#616).
+Svelte's `experimental.async` compile option the parts are not kept (#688).
 
 **ROWS-01** Once its rows are all added, a table MUST draw every given row, up to 1000, in the order given.
 - Examples (the test runs every row; `table.html?cols=15`, each row's last frame read after the frames stop):

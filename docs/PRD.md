@@ -244,8 +244,8 @@ the region overflows; the text of the last column-move announcement; whether the
 timer, its minimum display time and whether it shows the still-loading text (B22); whether a load or a refetch has
 started since mount, from which the status line keeps its room until unmount (B22); the focus target pending after any
 intent whose control can vanish (a cleared badge, "Clear column filters", "Next page" on the new last page) and after a
-control goes while focused (Cancel when the answer or a cancel removes it, Try again; PRD-B23, PRD-B24). It resets on
-remount and is documented.
+control goes while focused (Cancel when the answer or a cancel removes it, Try again, a detail row that closes while
+focus is inside it; PRD-B23, PRD-B24, PRD-B27). It resets on remount and is documented.
 
 - **Reason:** One source of truth; two emits are two requests that can race.
 - **Priority:** must
