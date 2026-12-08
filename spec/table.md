@@ -5957,13 +5957,15 @@ row, focus MUST stay on that element, wherever the row moves.
   | Focus on | Change | Focus after |
   |---|---|---|
   | "Details for Beta" | `rows` [r1, r2, r3] becomes [r2, r3, r1] | "Details for Beta" |
-  | the box "Select Beta" | `rows` [r1, r2, r3] becomes [r2, r3, r1] | "Select Beta" |
+  | the box "Select row Beta" | `rows` [r1, r2, r3] becomes [r2, r3, r1] | "Select row Beta" |
   | the link "Open Beta" in r1's open detail row | `rows` [r1, r2, r3] becomes [r2, r3, r1], `expanded` stays ['r1'] | "Open Beta" |
 
 - Reason: a row is moved by taking its elements out of the document and putting them back, which drops focus to the
   page body (WCAG 2.4.3, PRD-A3); an application that refreshes or re-sorts its rows while a keyboard user is in one
-  must not send them to the top of the page. Stated limit: an element that the application's snippet draws anew is
-  not the same element, and focus on it falls as before; so does focus in a row that goes.
+  must not send them to the top of the page. Where the row moves out of view, the window may follow focus to it: the
+  change is the application's, and focus must stay visible (WCAG 2.4.11). Stated limit: an element that the
+  application's snippet draws anew is not the same element, and focus on it falls as before; so does focus in a row
+  that goes.
 - Layer: real browser (Chromium, Firefox, WebKit). Under Svelte's `experimental.async` compile option the examples run
   in the simulated DOM only (the gate's async unit run, #616).
 - Traces: PRD-A3, PRD-B27.

@@ -64,6 +64,25 @@ function watchFocusIn(container: HTMLElement): (EventTarget | null)[] {
   return seen;
 }
 
+// The rows the next change takes out of the body. A move takes a row out and puts it back, so a test asserts its row is
+// among them: a change in which rows Svelte moves cannot let the test pass without a move. Read once, after the change
+function removedRows(container: HTMLElement): () => Node[] {
+  const removed: Node[] = [];
+  const keep = (records: MutationRecord[]): void => {
+    for (const record of records) removed.push(...record.removedNodes);
+  };
+  const observer = new MutationObserver(keep);
+  observer.observe(container.querySelector("tbody") as Node, {
+    childList: true,
+  });
+  return () => {
+    keep(observer.takeRecords());
+    observer.disconnect();
+    return removed;
+  };
+}
+const rowOf = (element: HTMLElement): Node => element.closest("tr") as Node;
+
 // What the code under test writes to console.error and console.warn while `run` runs (nothing reaches the output)
 async function consoleOutput(run: () => Promise<void>): Promise<unknown[]> {
   const error = vi.spyOn(console, "error").mockImplementation(() => {});
@@ -213,9 +232,17 @@ describe("CHILD-13, a closing detail row holds focus and its row stays", () => {
     "r1 closes and its row is %s at once: focus moves to Details for Beta",
     async (_row, before, after) => {
       const table = mount({ rows: before, expanded: ["r1"] });
+      const details = button("Details for Beta");
       link("Open Beta").focus();
+      const removed = removedRows(table.container);
+      const seen = watchFocusIn(table.container);
       await table.change({ rows: after, expanded: [] });
-      expect(focused()).toBe(button("Details for Beta"));
+      expect(removed(), "could not check: r1's row did not move").toContain(
+        rowOf(details),
+      );
+      expect(focused()).toBe(details);
+      // The hand-off before the move, then the return after it
+      expect(seen).toEqual([details, details]);
     },
   );
 
@@ -348,15 +375,15 @@ describe("a row moves while focus is inside it", () => {
   const three = [r1, r2, r3];
   const selection = {
     isSelected: () => false,
-    name: ({ row }: { row: Item }) => "Select " + row.name,
+    name: ({ row }: { row: Item }) => "Select row " + row.name,
   };
 
   it.each<[string, Props, () => HTMLElement]>([
     ["Details for Beta", {}, () => button("Details for Beta")],
     [
-      "the box Select Beta",
+      "the box Select row Beta",
       { selection, onselectrow: () => {}, onselectpage: () => {} },
-      () => screen.getByRole("checkbox", { name: "Select Beta" }),
+      () => screen.getByRole("checkbox", { name: "Select row Beta" }),
     ],
     [
       "Open Beta in r1's open detail row",
@@ -370,26 +397,60 @@ describe("a row moves while focus is inside it", () => {
       const inside = find();
       inside.focus();
       expect(focused()).toBe(inside);
+      const removed = removedRows(table.container);
+      const seen = watchFocusIn(table.container);
       await table.change({ rows: moved, ...props });
+      expect(removed(), "could not check: r1's row did not move").toContain(
+        rowOf(button("Details for Beta")),
+      );
       expect(focused()).toBe(inside);
+      // One focus event: the return after the move
+      expect(seen).toEqual([inside]);
     },
   );
 
-  it("focus is on the page body: it stays there and nothing in the table takes it", async () => {
+  it("r3 goes and r1 moves in the same change, focus on Details for Beta: focus stays on it", async () => {
     const table = mount({ rows: three });
-    (focused() as HTMLElement).blur();
-    expect(focused()).toBe(document.body);
+    const details = button("Details for Beta");
+    details.focus();
+    const removed = removedRows(table.container);
+    await table.change({ rows: [r2, r1] });
+    expect(removed(), "could not check: r1's row did not move").toContain(
+      rowOf(details),
+    );
+    expect(focused()).toBe(details);
+  });
+
+  it("the row with focus goes: focus falls to the page body and nothing in the table takes it", async () => {
+    const table = mount({ rows: three });
+    button("Details for Beta").focus();
     const seen = watchFocusIn(table.container);
-    await table.change({ rows: moved });
+    await table.change({ rows: [r2, r3] });
     expect(focused()).toBe(document.body);
     expect(seen).toEqual([]);
   });
 
-  it("focus left Details for Beta for the body before the move: no stale restore", async () => {
+  it("inside a shadow root, focus on Details for Beta while rows [r1, r2] become [r2, r1]: focus stays on it", async () => {
+    const host = document.body.appendChild(document.createElement("div"));
+    try {
+      const target = host.attachShadow({ mode: "open" });
+      const view = render(DetailTable<Item>, { target, props: state({}) });
+      const details = within(target as unknown as HTMLElement).getByRole(
+        "button",
+        { name: "Details for Beta" },
+      );
+      details.focus();
+      expect(target.activeElement).toBe(details);
+      await view.rerender(state({ rows: [r2, r1] }));
+      expect(target.activeElement).toBe(details);
+    } finally {
+      host.remove();
+    }
+  });
+
+  it("focus is on the page body: it stays there and nothing in the table takes it", async () => {
     const table = mount({ rows: three });
-    const details = button("Details for Beta");
-    details.focus();
-    details.blur();
+    (focused() as HTMLElement).blur();
     expect(focused()).toBe(document.body);
     const seen = watchFocusIn(table.container);
     await table.change({ rows: moved });

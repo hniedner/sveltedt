@@ -1,7 +1,7 @@
 import { untrack } from "svelte";
 
 // A value the markup reads one step behind the props, so focus can leave an element before the change removes it
-// (A11Y-28, A11Y-30, CHILD-13; #616). `given` reads the value from the props; `before(next)` runs with the elements
+// (A11Y-28, A11Y-30, CHILD-13; #616), and so the table can find focus inside a row before the row moves (A11Y-51). `given` reads the value from the props; `before(next)` runs with the elements
 // of the old value still in the document, then `current` becomes `next`. Each flush ends with `current` equal to
 // `given()`, and no paint falls between: the write below makes the blocks that read `current` update in the same
 // flush (measured with Svelte 5.59.2 in both compiles, also while a template `await` holds the batch).

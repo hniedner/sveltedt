@@ -686,28 +686,34 @@ The data table. Its props are {@link DataTableProps}.
   );
   // A row that moves is taken out of the document and put back, which drops focus inside it to the page body (A11Y-51).
   // The rows are drawn from a copy, so the element that holds focus in the body is found before the move, in Svelte's
-  // default compile and under experimental.async alike (#616). Declared after `shownOpen`, so its hand-off runs first
-  // and a closing detail row's button is the element found where its row moves in the same change (CHILD-13). Once the
-  // rows are drawn, focus goes back to that element unless it has gone elsewhere in the meantime, as for a moved
-  // column's button (COL-11). focus() on an element that has gone does nothing
+  // default compile and under experimental.async alike (#616). Declared after `shownOpen`, so `shownOpen`'s hand-off
+  // runs before this one, and where a closing detail row's row moves in the same change, the element found is the
+  // button it handed focus to (CHILD-13). Found as the active element of the table's document or shadow root, which
+  // stays while the window has lost system focus, where :focus matches nothing. Once the rows are drawn, focus goes
+  // back to that element unless it has gone elsewhere in the meantime, as for a moved column's button (COL-11). Every
+  // change of the rows finds it anew; focus() on an element that has gone does nothing
   let held: HTMLElement | null = null;
   const shownRows = handOver(
     () => drawnRows,
     () => {
-      held = table?.tBodies[0].querySelector<HTMLElement>(":focus") ?? null;
+      held = null;
+      if (!table) return;
+      const root = table.getRootNode() as Document | ShadowRoot;
+      const active = root.activeElement as HTMLElement | null;
+      // The body only, as A11Y-51 states. Equivalent on screen elsewhere but where the same change drops focus from an
+      // element it moves outside the body (a header's button as columns reorder), which no statement covers yet
+      // Stryker disable next-line ConditionalExpression: see above
+      if (table.tBodies[0].contains(active)) held = active;
     },
   );
   $effect(() => {
     void shownRows.current;
     untrack(() => {
-      const back = held;
-      // Not to keep an element the rows may no longer hold
-      held = null;
       // Its mutant is killed only in the unit run compiled with experimental.async (focus-handoff.test.ts, an
       // application effect that moves focus), which Stryker does not run
       // Stryker disable next-line ConditionalExpression: see above
       if ([document.body, null].includes(document.activeElement as HTMLElement))
-        back?.focus();
+        held?.focus();
     });
   });
 </script>
