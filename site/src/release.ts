@@ -46,5 +46,17 @@ export const release: Release = {
         },
       ],
     },
+    {
+      name: "Row header cells",
+      sentence:
+        "A column's rowHeader makes its body cells row headers (th scope=\"row\"), which a screen reader reads as the row's name, with the look of the other cells: on the host page, Name's cells Beta and alpha are row headers.",
+      views: [
+        {
+          label: "Row headers on the host page",
+          href: "/host-none.html?rowheader",
+          shows: "Beta",
+        },
+      ],
+    },
   ],
 };
