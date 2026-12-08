@@ -447,48 +447,82 @@ without listing them in its manual (`search[fixed]`, `search[groups]`, `search[g
 
 ## SearchBuilder: options
 
-| DataTables | SvelteDT |
-| ---------- | -------- |
+| DataTables                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                  | SvelteDT                                                                                                                                                                                                                                                                                    |
+| ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `button.searchBuilder`, `columns.searchBuilder.defaultCondition`, `columns.searchBuilder.orthogonal`, `columns.searchBuilderTitle`, `columns.searchBuilderType`, `searchBuilder`, `searchBuilder.columns`, `searchBuilder.conditions`, `searchBuilder.depthLimit`, `searchBuilder.enterSearch`, `searchBuilder.filterChanged`, `searchBuilder.greyscale`, `searchBuilder.liveSearch`, `searchBuilder.logic`, `searchBuilder.preDefined`                                                                                                                                                                                                                                                                                                                                                                                                                     | DEP-10: no query builder. A query across columns, with its conditions and its AND and OR groups, is your criteria: your controls in the `criteria` snippet, applied by filtering the rows you give the local data source, or added to the request in your `send` for the connection helper. |
+| `language.searchBuilder.add`, `language.searchBuilder.button`, `language.searchBuilder.clearAll`, `language.searchBuilder.condition`, `language.searchBuilder.conditions`, `language.searchBuilder.conditions.array`, `language.searchBuilder.conditions.date`, `language.searchBuilder.conditions.number`, `language.searchBuilder.conditions.string`, `language.searchBuilder.conditions[type]`, `language.searchBuilder.data`, `language.searchBuilder.delete`, `language.searchBuilder.deleteTitle`, `language.searchBuilder.left`, `language.searchBuilder.leftTitle`, `language.searchBuilder.logicAnd`, `language.searchBuilder.logicOr`, `language.searchBuilder.right`, `language.searchBuilder.rightTitle`, `language.searchBuilder.search`, `language.searchBuilder.title`, `language.searchBuilder.value`, `language.searchBuilder.valueJoiner` | DEP-10: no query builder, so none of its words; the words of your `criteria` snippet are your own.                                                                                                                                                                                          |
 
 ## SearchBuilder: features
 
-| DataTables | SvelteDT |
-| ---------- | -------- |
+| DataTables                                                                                                                                                                                                                                                             | SvelteDT                                                                                                           |
+| ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------ |
+| `searchBuilder`, `searchBuilder.columns`, `searchBuilder.conditions`, `searchBuilder.depthLimit`, `searchBuilder.enterSearch`, `searchBuilder.filterChanged`, `searchBuilder.greyscale`, `searchBuilder.liveSearch`, `searchBuilder.logic`, `searchBuilder.preDefined` | DEP-10, as for the options of the same names: a query across columns is your criteria, in your `criteria` snippet. |
 
 ## SearchBuilder: events
 
-| DataTables | SvelteDT |
-| ---------- | -------- |
+| DataTables      | SvelteDT                                                                               |
+| --------------- | -------------------------------------------------------------------------------------- |
+| `dtsb-inserted` | DEP-10: no query builder to insert; your `criteria` snippet renders your own controls. |
 
 ## SearchBuilder: buttons
 
-| DataTables | SvelteDT |
-| ---------- | -------- |
+| DataTables      | SvelteDT                                                                                          |
+| --------------- | ------------------------------------------------------------------------------------------------- |
+| `searchBuilder` | DEP-10: no query builder to open in a pop-up; a button of yours opens your own criteria controls. |
 
 ## SearchBuilder: API
 
-| DataTables | SvelteDT |
-| ---------- | -------- |
+| DataTables                                              | SvelteDT                                                                                            |
+| ------------------------------------------------------- | --------------------------------------------------------------------------------------------------- |
+| `searchBuilder.container()`                             | DEP-73: no element handles; your criteria controls are your own elements in the `criteria` snippet. |
+| `searchBuilder.getDetails()`, `searchBuilder.rebuild()` | DEP-10: your criteria are your own state, so your code reads and sets them.                         |
 
 ## SearchPanes: options
 
-| DataTables | SvelteDT |
-| ---------- | -------- |
+| DataTables                                                                                                                                                                                                                                                                                                                                                                                                                                                                              | SvelteDT                                                                                                                                                                                                                                                                                                                                                                                   |
+| --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `button.searchPanes`, `columns.searchPanes.className`, `columns.searchPanes.collapse`, `columns.searchPanes.controls`, `columns.searchPanes.dtOpts`, `columns.searchPanes.header`, `columns.searchPanes.initCollapsed`, `columns.searchPanes.name`, `columns.searchPanes.orderable`, `searchPanes.collapse`, `searchPanes.controls`, `searchPanes.dtOpts`, `searchPanes.filterChanged`, `searchPanes.initCollapsed`, `searchPanes.layout`, `searchPanes.order`, `searchPanes.orderable` | DEP-10: no panes, so no pane tables, layout, order, titles, collapse or pop-up; a column's filter opens from its button in the header, and the badges show what applies (DEP-54).                                                                                                                                                                                                          |
+| `columns.searchPanes`, `columns.searchPanes.show`, `searchPanes`, `searchPanes.columns`                                                                                                                                                                                                                                                                                                                                                                                                 | A categorical filter on each column that has one: `filter: { kind: "categorical", options }`, set per column; a column without `filter`, or with no options yet, offers none, as with `show: false`. The column's filter button opens its dialog, which offers the options as checkboxes (DEP-68). SvelteDT gathers no options from the rows: you give them, for example from your server. |
+| `columns.searchPanes.combiner`                                                                                                                                                                                                                                                                                                                                                                                                                                                          | The local data source matches any of a categorical filter's selected values, as the default `or` does; with the connection helper your server decides. `and` is your criteria (DEP-10).                                                                                                                                                                                                    |
+| `columns.searchPanes.hideCount`, `columns.searchPanes.viewCount`, `language.searchPanes.count`, `language.searchPanes.countFiltered`, `searchPanes.cascadePanes`, `searchPanes.hideCount`, `searchPanes.i18n.count`, `searchPanes.i18n.countFiltered`, `searchPanes.viewCount`, `searchPanes.viewTotal`                                                                                                                                                                                 | DEP-10: no counts beside the options, and no options narrowed by the other filters; the options are the ones you give.                                                                                                                                                                                                                                                                     |
+| `columns.searchPanes.options`, `searchPanes.panes`, `searchPanes.panes.className`, `searchPanes.panes.dtOpts`, `searchPanes.panes.header`, `searchPanes.panes.options`, `searchPanes.panes.options.className`, `searchPanes.panes.options.label`, `searchPanes.panes.options.value`, `searchPanes.panes.preSelect`                                                                                                                                                                      | DEP-10: no panes across columns and no options that test rows; a filter offers values of its own column. Such a choice is your criteria, in your `criteria` snippet.                                                                                                                                                                                                                       |
+| `columns.searchPanes.orthogonal`                                                                                                                                                                                                                                                                                                                                                                                                                                                        | With the local data source, the column map entry's `filterValue` gives the text the column's filter matches; with the connection helper, the server decides. The options and their labels are the ones you give, and a cell holding a list is not split into options.                                                                                                                      |
+| `columns.searchPanes.preSelect`, `searchPanes.preSelect`                                                                                                                                                                                                                                                                                                                                                                                                                                | The query's `filters` (`createConnection`, `createLocalSource`), or the table's `filters` with `onfilters`: `{ [id]: { kind: "categorical", selected } }` holds a column's values selected at the start.                                                                                                                                                                                   |
+| `columns.searchPanes.threshold`, `searchPanes.threshold`                                                                                                                                                                                                                                                                                                                                                                                                                                | No filter is picked from the column's data, so there is no threshold: a column offers one while it has a `filter`, a categorical one once it has options.                                                                                                                                                                                                                                  |
+| `language.searchPanes`, `searchPanes.i18n`                                                                                                                                                                                                                                                                                                                                                                                                                                              | The `messages` of `DataTable`, for the words SvelteDT has: `emptyOption`, `clearFilters`, and the filter dialog's, such as `filterButton`, `filterDialog`, `findOptions` and `noOptions`. The panes' other words are DEP-10.                                                                                                                                                               |
+| `language.searchPanes.clearMessage`, `searchPanes.i18n.clearMessage`                                                                                                                                                                                                                                                                                                                                                                                                                    | `messages.clearFilters`, default "Clear column filters": the button that clears every applied column filter (DEP-54).                                                                                                                                                                                                                                                                      |
+| `language.searchPanes.collapse`, `language.searchPanes.collapseMessage`, `language.searchPanes.emptyPanes`, `language.searchPanes.loadMessage`, `language.searchPanes.showMessage`, `language.searchPanes.title`, `searchPanes.i18n.collapse`, `searchPanes.i18n.collapseMessage`, `searchPanes.i18n.emptyPanes`, `searchPanes.i18n.loadMessage`, `searchPanes.i18n.showMessage`, `searchPanes.i18n.title`                                                                              | DEP-10: no panes, so none of their words: the title, the collapse and show buttons, and the loading and no-panes messages.                                                                                                                                                                                                                                                                 |
+| `language.searchPanes.emptyMessage`, `searchPanes.emptyMessage`, `searchPanes.i18n.emptyMessage`                                                                                                                                                                                                                                                                                                                                                                                        | `messages.emptyOption`, default "(empty)": the label of the option for no value, which a categorical filter offers while it has `emptyOption: true`, not because a cell is empty; one text for the table.                                                                                                                                                                                  |
+| `searchPanes.clear`                                                                                                                                                                                                                                                                                                                                                                                                                                                                     | DEP-54: applied column filters show as clearable badges, with "Clear column filters"; no option hides them.                                                                                                                                                                                                                                                                                |
 
 ## SearchPanes: features
 
-| DataTables | SvelteDT |
-| ---------- | -------- |
+| DataTables                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                           | SvelteDT                                                                                                                                                        |
+| ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `searchPanes`, `searchPanes.columns`                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                 | A categorical filter on each column that has one, as for the option `searchPanes`; it opens from the column's header, not from a place a layout picks (DEP-56). |
+| `searchPanes.cascadePanes`, `searchPanes.collapse`, `searchPanes.controls`, `searchPanes.dtOpts`, `searchPanes.filterChanged`, `searchPanes.hideCount`, `searchPanes.i18n.collapse`, `searchPanes.i18n.collapseMessage`, `searchPanes.i18n.count`, `searchPanes.i18n.countFiltered`, `searchPanes.i18n.emptyPanes`, `searchPanes.i18n.loadMessage`, `searchPanes.i18n.showMessage`, `searchPanes.i18n.title`, `searchPanes.initCollapsed`, `searchPanes.layout`, `searchPanes.order`, `searchPanes.orderable`, `searchPanes.panes`, `searchPanes.panes.className`, `searchPanes.panes.dtOpts`, `searchPanes.panes.header`, `searchPanes.panes.options`, `searchPanes.panes.options.className`, `searchPanes.panes.options.label`, `searchPanes.panes.options.value`, `searchPanes.panes.preSelect`, `searchPanes.viewCount`, `searchPanes.viewTotal` | DEP-10, as for the options of the same names: no panes, so none of their custom panes, counts, cascade, interface or words.                                     |
+| `searchPanes.clear`                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                  | DEP-54, as for the option `searchPanes.clear`: applied column filters show as clearable badges.                                                                 |
+| `searchPanes.emptyMessage`, `searchPanes.i18n.emptyMessage`                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                          | `messages.emptyOption`, as for the option `searchPanes.emptyMessage`.                                                                                           |
+| `searchPanes.i18n`                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                   | The `messages` of `DataTable`, as for the option `searchPanes.i18n`.                                                                                            |
+| `searchPanes.i18n.clearMessage`                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                      | `messages.clearFilters`, as for the option of the same name.                                                                                                    |
+| `searchPanes.preSelect`                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                              | The initial `filters`, as for the option `searchPanes.preSelect`.                                                                                               |
+| `searchPanes.threshold`                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                              | As for the option `searchPanes.threshold`: no filter is picked from the column's data, so there is no threshold.                                                |
 
 ## SearchPanes: buttons
 
-| DataTables | SvelteDT |
-| ---------- | -------- |
+| DataTables         | SvelteDT                                                                                                                                                     |
+| ------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `searchPanes`      | DEP-10: no panes to open in a pop-up; each column's filter opens from its button in the header.                                                              |
+| `searchPanesClear` | "Clear column filters" (`messages.clearFilters`), shown while a column filter applies, calls `onfilters` with `{}` (DEP-54); it clears the text filters too. |
 
 ## SearchPanes: API
 
-| DataTables | SvelteDT |
-| ---------- | -------- |
+| DataTables                      | SvelteDT                                                                                                                                                                                        |
+| ------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `searchPanes.clearSelections()` | Call `onfilters` (the helper's `table.onfilters`) with `{}`, as "Clear column filters" does; that clears the text filters too, so to keep them pass the record without the categorical entries. |
+| `searchPanes.container()`       | DEP-73: no element handles; there is no panes container, and your snippets own their elements.                                                                                                  |
+| `searchPanes.rebuildPane()`     | Pass the column a new `filter` with the new `options`, as for ColumnControl's `searchList()`. SvelteDT gathers no options from the rows, so your code gives them.                               |
+| `searchPanes.resizePanes()`     | DEP-10: no panes to resize.                                                                                                                                                                     |
 
 ## Select: options
 
@@ -780,85 +814,39 @@ Every API method is answered above.
 
 ### SearchBuilder: options
 
-- departure: `button.searchBuilder`, `columns.searchBuilder.defaultCondition`, `columns.searchBuilder.orthogonal`,
-  `columns.searchBuilderTitle`, `columns.searchBuilderType`, `language.searchBuilder.add`,
-  `language.searchBuilder.button`, `language.searchBuilder.clearAll`, `language.searchBuilder.condition`,
-  `language.searchBuilder.conditions`, `language.searchBuilder.conditions.array`,
-  `language.searchBuilder.conditions.date`, `language.searchBuilder.conditions.number`,
-  `language.searchBuilder.conditions.string`, `language.searchBuilder.conditions[type]`, `language.searchBuilder.data`,
-  `language.searchBuilder.delete`, `language.searchBuilder.deleteTitle`, `language.searchBuilder.left`,
-  `language.searchBuilder.leftTitle`, `language.searchBuilder.logicAnd`, `language.searchBuilder.logicOr`,
-  `language.searchBuilder.right`, `language.searchBuilder.rightTitle`, `language.searchBuilder.search`,
-  `language.searchBuilder.title`, `language.searchBuilder.value`, `language.searchBuilder.valueJoiner`, `searchBuilder`,
-  `searchBuilder.columns`, `searchBuilder.conditions`, `searchBuilder.depthLimit`, `searchBuilder.enterSearch`,
-  `searchBuilder.filterChanged`, `searchBuilder.greyscale`, `searchBuilder.liveSearch`, `searchBuilder.logic`,
-  `searchBuilder.preDefined`
+Every option is answered above.
 
 ### SearchBuilder: features
 
-- departure: `searchBuilder`, `searchBuilder.columns`, `searchBuilder.conditions`, `searchBuilder.depthLimit`,
-  `searchBuilder.enterSearch`, `searchBuilder.filterChanged`, `searchBuilder.greyscale`, `searchBuilder.liveSearch`,
-  `searchBuilder.logic`, `searchBuilder.preDefined`
+Every feature is answered above.
 
 ### SearchBuilder: events
 
-- departure: `dtsb-inserted`
+Every event is answered above.
 
 ### SearchBuilder: buttons
 
-- departure: `searchBuilder`
+Every button is answered above.
 
 ### SearchBuilder: API
 
-- departure: `searchBuilder.container()`, `searchBuilder.getDetails()`, `searchBuilder.rebuild()`
+Every API method is answered above.
 
 ### SearchPanes: options
 
-- equivalent: `columns.searchPanes`, `columns.searchPanes.preSelect`, `columns.searchPanes.show`,
-  `language.searchPanes`, `language.searchPanes.clearMessage`, `language.searchPanes.emptyMessage`, `searchPanes`,
-  `searchPanes.columns`, `searchPanes.emptyMessage`, `searchPanes.i18n`, `searchPanes.i18n.clearMessage`,
-  `searchPanes.i18n.emptyMessage`, `searchPanes.preSelect`
-- departure: `button.searchPanes`, `columns.searchPanes.className`, `columns.searchPanes.collapse`,
-  `columns.searchPanes.combiner`, `columns.searchPanes.controls`, `columns.searchPanes.dtOpts`,
-  `columns.searchPanes.header`, `columns.searchPanes.hideCount`, `columns.searchPanes.initCollapsed`,
-  `columns.searchPanes.name`, `columns.searchPanes.options`, `columns.searchPanes.orderable`,
-  `columns.searchPanes.orthogonal`, `columns.searchPanes.threshold`, `columns.searchPanes.viewCount`,
-  `language.searchPanes.collapse`, `language.searchPanes.collapseMessage`, `language.searchPanes.count`,
-  `language.searchPanes.countFiltered`, `language.searchPanes.emptyPanes`, `language.searchPanes.loadMessage`,
-  `language.searchPanes.showMessage`, `language.searchPanes.title`, `searchPanes.cascadePanes`, `searchPanes.clear`,
-  `searchPanes.collapse`, `searchPanes.controls`, `searchPanes.dtOpts`, `searchPanes.filterChanged`,
-  `searchPanes.hideCount`, `searchPanes.i18n.collapse`, `searchPanes.i18n.collapseMessage`, `searchPanes.i18n.count`,
-  `searchPanes.i18n.countFiltered`, `searchPanes.i18n.emptyPanes`, `searchPanes.i18n.loadMessage`,
-  `searchPanes.i18n.showMessage`, `searchPanes.i18n.title`, `searchPanes.initCollapsed`, `searchPanes.layout`,
-  `searchPanes.order`, `searchPanes.orderable`, `searchPanes.panes`, `searchPanes.panes.className`,
-  `searchPanes.panes.dtOpts`, `searchPanes.panes.header`, `searchPanes.panes.options`,
-  `searchPanes.panes.options.className`, `searchPanes.panes.options.label`, `searchPanes.panes.options.value`,
-  `searchPanes.panes.preSelect`, `searchPanes.threshold`, `searchPanes.viewCount`, `searchPanes.viewTotal`
 - open: `columns.searchPanes.emptyMessage`
 
 ### SearchPanes: features
 
-- equivalent: `searchPanes`, `searchPanes.columns`, `searchPanes.emptyMessage`, `searchPanes.i18n`,
-  `searchPanes.i18n.clearMessage`, `searchPanes.i18n.emptyMessage`, `searchPanes.preSelect`
-- departure: `searchPanes.cascadePanes`, `searchPanes.clear`, `searchPanes.collapse`, `searchPanes.controls`,
-  `searchPanes.dtOpts`, `searchPanes.filterChanged`, `searchPanes.hideCount`, `searchPanes.i18n.collapse`,
-  `searchPanes.i18n.collapseMessage`, `searchPanes.i18n.count`, `searchPanes.i18n.countFiltered`,
-  `searchPanes.i18n.emptyPanes`, `searchPanes.i18n.loadMessage`, `searchPanes.i18n.showMessage`,
-  `searchPanes.i18n.title`, `searchPanes.initCollapsed`, `searchPanes.layout`, `searchPanes.order`,
-  `searchPanes.orderable`, `searchPanes.panes`, `searchPanes.panes.className`, `searchPanes.panes.dtOpts`,
-  `searchPanes.panes.header`, `searchPanes.panes.options`, `searchPanes.panes.options.className`,
-  `searchPanes.panes.options.label`, `searchPanes.panes.options.value`, `searchPanes.panes.preSelect`,
-  `searchPanes.threshold`, `searchPanes.viewCount`, `searchPanes.viewTotal`
+Every feature is answered above.
 
 ### SearchPanes: buttons
 
-- equivalent: `searchPanesClear`
-- departure: `searchPanes`
+Every button is answered above.
 
 ### SearchPanes: API
 
-- equivalent: `searchPanes.clearSelections()`
-- departure: `searchPanes.container()`, `searchPanes.rebuildPane()`, `searchPanes.resizePanes()`
+Every API method is answered above.
 
 ### Select: options
 
