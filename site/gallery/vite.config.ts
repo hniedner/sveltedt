@@ -1,3 +1,4 @@
+import { svelte } from "@sveltejs/vite-plugin-svelte";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { defineConfig, type Plugin } from "vite";
@@ -21,16 +22,20 @@ const listener = (): Plugin => ({
 // the only folder published to GitHub Pages. The site's build (site/vite.config.ts) runs it after its own.
 export default defineConfig({
   root: import.meta.dirname,
-  // Relative URLs for the files Vite bundles (none yet; part two's pages): Pages serves the gallery under /sveltedt/,
+  // Relative URLs for the files Vite bundles: Pages serves the gallery under /sveltedt/,
   // the site's server under /gallery/
   base: "./",
   publicDir: false,
-  plugins: [listener()],
+  // The Svelte options come from the repository's one svelte.config.js, as in the site's build
+  plugins: [svelte({ configFile: "../../svelte.config.js" }), listener()],
   build: {
     outDir: join(import.meta.dirname, "..", "dist", "gallery"),
     emptyOutDir: true,
     rollupOptions: {
-      input: [join(import.meta.dirname, "index.html")],
+      input: [
+        join(import.meta.dirname, "index.html"),
+        join(import.meta.dirname, "staff.html"),
+      ],
     },
   },
 });
