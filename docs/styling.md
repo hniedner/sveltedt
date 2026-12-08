@@ -165,10 +165,10 @@ and a header holds only the column's `label` text. Give such a control a class o
 
 ## Column classes and alignment
 
-A column's `class` adds its classes, as given, to the column's header cell and to each of its body cells, beside the
-table's own; `headerClass` adds classes to the header cell only, after `class`. A column's `align`, `"start"` (the
-default), `"center"` or `"end"`, sets the inline alignment of its header cell and body cells; `"start"` and `"end"`
-follow the text direction.
+A column's `class` adds its classes, as given, to the column's header cell, to each of its body cells and to its footer
+cell, beside the table's own; `headerClass` adds classes to the header cell only, after `class`. A column's `align`,
+`"start"` (the default), `"center"` or `"end"`, sets the inline alignment of its header cell, body cells and footer
+cell; `"start"` and `"end"` follow the text direction.
 
 ```ts
 const columns = [
@@ -184,6 +184,13 @@ const columns = [
 ```
 
 A rule for such a class follows the load-order rule under "Import".
+
+## Footer row
+
+While a shown column has a `footer`, the table ends with a footer row: a `tfoot` holding one `td` per column, bold, with
+the body cells' padding. It has no public class; select it through the table's own class, `.sdt-table > tfoot`, and its
+cells as `.sdt-table > tfoot td`. Such a rule beats the stylesheet's in any load order. A column's `class` reaches its
+footer cell too, so a rule for that class styles the column's footer with its body cells.
 
 ## Row and cell classes
 

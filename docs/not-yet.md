@@ -50,7 +50,6 @@ Not yet scheduled:
 - **Easier column reordering, and the column state saved on the server** (PRD-B32, PRD-B33; [#460], [#461]): the
   reordering the columns group brings works but is awkward; the table emits its column state and the application keeps
   it where it chooses, with no help from the connection helper to load or save it on the server.
-- **Column footers** (PRD-B28).
 - **The connection helper's writable query and a first page loaded on the server** (PRD-B20): the helper reads the
   query once, when it is created, and loads the first page in the browser.
 - **The default words and the CSS names in the API report** (PRD-K1): the [API reference](api/README.md) is the

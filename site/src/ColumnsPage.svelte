@@ -22,7 +22,9 @@
   // COL-22, COL-33, COL-35, COL-36): the region is 600 px wide, the first column's left padding of COL-27 is dropped
   // (it would add 320 px to Name's width), and row 1's Name is "Supercalifragilisticexpialidocious". A test sets
   // `cellBorders` through window.__table.set. `?words` also words the separator ("Breite Name") and the chooser's width
-  // buttons ("Schmaler", "Breiter", COL-36).
+  // buttons ("Schmaler", "Breiter", COL-36). `?footer` is the page of the column footers (FTR-04, FTR-05, FTR-09), off by
+  // default so the other specs keep their cells and rows: Name's footer is "2 items", Code has `align: 'end'` and the
+  // footer "C", Date's footer is a snippet (the text "Latest" in an `em`); it combines with `?widths`.
   interface Item {
     id: string;
     name: string;
@@ -30,6 +32,7 @@
     date: string;
   }
   const query = new URLSearchParams(location.search);
+  const footers = query.has("footer");
 
   // Raw: the table and structuredClone get plain objects, not state proxies
   let columnState = $state.raw<DataTableColumnState | null>({ hidden: [] });
@@ -103,18 +106,21 @@
       value: ({ row }) => row.name,
       sortable: ["asc", "desc"],
       filter: { kind: "text" },
+      ...(footers ? { footer: "2 items" } : {}),
     },
     {
       id: "code",
       label: "Code",
       value: ({ row }) => row.code,
       sortable: ["asc", "desc"],
+      ...(footers ? { align: "end", footer: "C" } : {}),
     },
     {
       id: "date",
       label: "Date",
       value: ({ row }) => row.date,
       sortable: ["asc", "desc"],
+      ...(footers ? { footer: dateFooter } : {}),
     },
     ...Array.from(
       { length: query.has("many") ? 997 : 0 },
@@ -146,6 +152,10 @@
   };
   const getRowId = ({ row }: { row: Item }): string => row.id;
 </script>
+
+{#snippet dateFooter()}
+  <em>Latest</em>
+{/snippet}
 
 {#snippet items()}
   <DataTable

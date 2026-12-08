@@ -1559,19 +1559,29 @@ type does not reach).
 
 > `readonly` `optional` **align?**: `"start"` \| `"center"` \| `"end"` \| `null`
 
-The inline alignment of the column's header and body cells; absent or null: `"start"`.
+The inline alignment of the column's header, body and footer cells; absent or null: `"start"`.
 
 ##### class?
 
 > `readonly` `optional` **class?**: `string` \| `null`
 
-Classes for the column's header cell and each of its body cells, added as given beside the table's own.
+Classes for the column's header cell, each of its body cells and its footer cell, added as given beside the table's
+own.
 
 ##### filter?
 
 > `readonly` `optional` **filter?**: [`DataTableFilter`](#datatablefilter) \| `null`
 
 The filter the column offers; absent or null: none.
+
+##### footer?
+
+> `readonly` `optional` **footer?**: `string` \| `Snippet`\<\[\{ `column`: [`DataTableColumn`](#datatablecolumn)\<`Row`\>; \}\]\> \| `null`
+
+The column's footer: plain text, shown as text, or a snippet given this column (a snippet, not a function that
+returns text). While a shown column has one, the table ends with one footer row, each footer under its column.
+Absent, null, or text that is empty or only white space: none. A snippet always counts, also one that renders
+nothing, so give null to show no footer. The table computes nothing for it.
 
 ##### headerClass?
 
