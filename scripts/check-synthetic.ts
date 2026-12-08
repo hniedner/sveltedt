@@ -1,0 +1,185 @@
+// DATA-05 to DATA-07 of spec/site.md: the synthetic-shape check (PRD-W3, method section 9, gates.md G11). Every file
+// git tracks under test/fixtures/ keeps the reserved shapes: email domains and URL hosts, IP addresses, row ids and no
+// absolute user or server path. Names cannot be checked; review keeps them synthetic.
+import { readFileSync } from "node:fs";
+import { BlockList, isIP } from "node:net";
+import { basename, join } from "node:path";
+import { isResult, result, trackedFiles } from "./gate-step.ts";
+import type { Result } from "./gate-step.ts";
+import { CANNOT, FINDING, PASS } from "./pinned.ts";
+
+interface Fixture {
+  path: string;
+  text: string;
+}
+
+const FIXTURES = "test/fixtures/";
+const EXEMPT = /^(LICENSE|NOTICE)|\.license/;
+const RESERVED = [
+  /(^|\.)example\.(com|net|org)$/,
+  /(^|\.)(example|test|invalid|localhost)$/,
+];
+/** The sources the fixtures cite, allowed as a URL's host only. */
+const SOURCES = new Set([
+  "github.com",
+  "packagist.org",
+  "pypi.org",
+  "repo1.maven.org",
+  "datatables.net",
+]);
+const EMAIL = /[\w.%+-]+@([a-z0-9-]+(?:\.[a-z0-9-]+)+)/gi;
+const URL_TEXT = /https?:\/\/[^\s"'<>\\]+/gi;
+const IPV4 = /(?<![\d.])\d{1,3}(?:\.\d{1,3}){3}(?![\d.])/g;
+const IPV6 = /(?<![\w:.])[0-9a-f]*:[0-9a-f:.]*(?![\w:.])/gi;
+const ROW_ID = /^[a-z]+\d+$/;
+// Not after a name, a dot or a hyphen, so a URL's path (https://x.example/home/) is no user path.
+const USER_PATH =
+  /(?<![\w.-])(\/Users\/|\/home\/|\/var\/www\/|[A-Za-z]:\\Users\\)/g;
+
+const DOCUMENTATION = new BlockList();
+for (const [net, prefix] of [
+  ["192.0.2.0", 24],
+  ["198.51.100.0", 24],
+  ["203.0.113.0", 24],
+  ["127.0.0.0", 8],
+] as const)
+  DOCUMENTATION.addSubnet(net, prefix, "ipv4");
+for (const [net, prefix] of [
+  ["2001:db8::", 32],
+  ["3fff::", 20],
+  ["::1", 128],
+] as const)
+  DOCUMENTATION.addSubnet(net, prefix, "ipv6");
+
+const reserved = (domain: string): boolean =>
+  RESERVED.some((r) => r.test(domain.toLowerCase()));
+
+/** The finding for an IP address outside the documentation and loopback ranges, if it is one. */
+function ipFinding(ip: string): string | undefined {
+  const version = isIP(ip);
+  if (version === 0) return undefined;
+  return DOCUMENTATION.check(ip, version === 4 ? "ipv4" : "ipv6")
+    ? undefined
+    : `rule 2: ${ip} is outside the documentation ranges`;
+}
+
+/** The text with each run of percent escapes decoded; a run that does not decode stays as it is. */
+const percentDecoded = (text: string): string =>
+  text.replace(/(?:%[0-9A-Fa-f]{2})+/g, (run) => {
+    try {
+      return decodeURIComponent(run);
+    } catch {
+      return run;
+    }
+  });
+
+/** Rules 1, 2 and 4 over one text. */
+function scan(text: string, findings: Set<string>): void {
+  for (const [, domain] of text.matchAll(EMAIL))
+    if (!reserved(domain))
+      findings.add(`rule 1: the email domain ${domain} is not reserved`);
+  for (const [found] of text.matchAll(URL_TEXT)) {
+    let host: string;
+    try {
+      host = new URL(found).hostname.replace(/^\[|\]$/g, "");
+    } catch {
+      findings.add(`rule 1: the URL ${found} has no host that can be read`);
+      continue;
+    }
+    const ip = ipFinding(host);
+    if (ip) findings.add(ip);
+    else if (!isIP(host) && !reserved(host) && !SOURCES.has(host))
+      findings.add(`rule 1: the URL host ${host} is not reserved`);
+  }
+  for (const [found] of [...text.matchAll(IPV4), ...text.matchAll(IPV6)]) {
+    const ip = ipFinding(found);
+    if (ip) findings.add(ip);
+  }
+  for (const [found] of text.matchAll(USER_PATH))
+    findings.add(`rule 4: the absolute path ${found}`);
+}
+
+/** Every string of a JSON value, keys included, so a `@` escape is read as `@`. */
+function strings(value: unknown, out: string[]): string[] {
+  if (typeof value === "string") out.push(value);
+  else if (Array.isArray(value)) for (const v of value) strings(v, out);
+  else if (value && typeof value === "object")
+    for (const [k, v] of Object.entries(value)) {
+      out.push(k);
+      strings(v, out);
+    }
+  return out;
+}
+
+/** Rule 3: each `id` or `DT_RowId` of an object that is an element of an array under a `data` or `rows` key. */
+function rowIds(value: unknown, findings: Set<string>): void {
+  if (Array.isArray(value)) for (const v of value) rowIds(v, findings);
+  else if (value && typeof value === "object")
+    for (const [key, v] of Object.entries(value)) {
+      if ((key === "data" || key === "rows") && Array.isArray(v))
+        for (const row of v)
+          for (const name of ["id", "DT_RowId"])
+            if (row && typeof row === "object" && name in row) {
+              const id = String((row as Record<string, unknown>)[name]);
+              if (!ROW_ID.test(id))
+                findings.add(
+                  `rule 3: the row ${name} "${id}" is not a sequence id`,
+                );
+            }
+      rowIds(v, findings);
+    }
+}
+
+/** The check over the files: pass, a finding per value outside the reserved shapes, or could not check. */
+export function syntheticShape(files: readonly Fixture[]): Result {
+  if (files.length === 0) return result(CANNOT, "no fixture to check");
+  const details: string[] = [];
+  const cannot: string[] = [];
+  let exempt = 0;
+  for (const { path, text } of files) {
+    if (EXEMPT.test(basename(path))) {
+      exempt += 1;
+      continue;
+    }
+    const findings = new Set<string>();
+    let texts = [text];
+    if (path.endsWith(".json")) {
+      let value: unknown;
+      try {
+        value = JSON.parse(text);
+      } catch {
+        cannot.push(`${path}: not valid JSON`);
+        continue;
+      }
+      rowIds(value, findings);
+      texts = texts.concat(strings(value, []));
+    }
+    for (const t of texts) {
+      scan(t, findings);
+      scan(percentDecoded(t), findings);
+    }
+    for (const f of findings) details.push(`${path}: ${f}`);
+  }
+  const checked = `${files.length - exempt} files checked, ${exempt} exempt`;
+  if (cannot.length > 0)
+    return result(CANNOT, `${cannot.length} files could not be read`, [
+      ...cannot,
+      ...details,
+    ]);
+  return details.length > 0
+    ? result(
+        FINDING,
+        `${details.length} values outside the reserved shapes; ${checked}`,
+        details,
+      )
+    : result(PASS, checked);
+}
+
+/** Every file git tracks under test/fixtures/, with its text, or the result that stops the check. */
+export function repoInput(root: string): Fixture[] | Result {
+  const tracked = trackedFiles(root);
+  if (isResult(tracked)) return tracked;
+  return tracked
+    .filter((path) => path.startsWith(FIXTURES))
+    .map((path) => ({ path, text: readFileSync(join(root, path), "utf8") }));
+}

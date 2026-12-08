@@ -1246,19 +1246,22 @@ round trip.
   a result of `scripts/gate-step.ts`: pass, finding (one detail line per finding, naming the file) or could not check.
   `repoInput(root)` gives every file that `git ls-files test/fixtures` lists, with its text.
 - Licence and notice files (`LICENSE*`, `NOTICE*` and `*.license*` by file name) are exempt. Each other file's text is
-  scanned as it is and once more after percent-decoding (`+` read as a space); a text that does not decode is scanned
-  as it is only. A `.json` file is also read as JSON for rule 3.
+  scanned as it is and once more with each run of percent escapes decoded (a run that does not decode stays as it
+  is). A `.json` file is also read as JSON: its strings, keys included, are scanned the same way (so a `\u0040` escape
+  is read as `@`), and its values are checked by rule 3.
 - The rules:
   1. The domain of every email address, and the host of every `http://` or `https://` URL, is reserved: one of
-     example.com, example.net and example.org or a name under one of them, or a name ending in .example, .test,
-     .invalid or .localhost (RFC 2606, RFC 6761). A URL's host may also be one of the sources the fixtures cite:
-     github.com, packagist.org, pypi.org, repo1.maven.org and datatables.net. The host is read with `URL`.
+     example.com, example.net and example.org, or example, test, invalid and localhost, or a name under one of
+     them (RFC 2606, RFC 6761). A URL's host may also be one of the sources the fixtures cite: github.com,
+     packagist.org, pypi.org, repo1.maven.org and datatables.net. The host is read with `URL`; a URL whose host
+     cannot be read is a finding.
   2. Every IP address, standing alone or as a URL's host, is in a documentation or loopback range: 192.0.2.0/24,
      198.51.100.0/24, 203.0.113.0/24, 127.0.0.0/8, 2001:db8::/32, 3fff::/20 or ::1. Addresses are read with
      node:net, not by hand.
   3. Every `id` or `DT_RowId` of an object that is an element of an array under a `data` or `rows` key matches
      `^[a-z]+\d+$` (such as "r01" or "p000001").
-  4. No absolute user or server path: `/Users/`, `/home/`, `C:\Users\` or `/var/www/`.
+  4. No absolute user or server path: `/Users/`, `/home/`, `C:\Users\` or `/var/www/`, unless it follows a letter,
+     a digit, `_`, a dot or a hyphen (so a URL's path such as `https://site.example/home/` is not one).
 - Names in fixtures cannot be checked (a dictionary cannot tell a real name). Review keeps them synthetic, as
   CONTRIBUTING.md says.
 - Layer: unit (node:test, run by `pnpm static`).
@@ -1299,7 +1302,7 @@ counterpart, and it MUST report could not check when it has no file or a `.json`
 `test/fixtures/`.
 - Example: `syntheticShape(repoInput(root))` passes, and the paths of `repoInput(root)` equal the lines of
   `git ls-files test/fixtures`.
-  - Break that turns it red: `repoInput` reading only `*.json` files of one fixed folder.
+  - Break that turns it red: `repoInput` reading a fixed list of file names that leaves one tracked fixture out.
 - Reason: a fixture in a new folder or of a new kind is checked without a change to the check (gates.md, G11).
 - Layer: unit.
 - Traces: PRD-W3.
