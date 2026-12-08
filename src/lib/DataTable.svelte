@@ -490,16 +490,18 @@ The data table. Its props are {@link DataTableProps}.
   const rootId = `${uid}-table`;
   let whole = !BROWSER || document.getElementById(rootId) !== null;
   // The list the effect below saw last, the keys drawn before its parts began (`had`), and how many of its new rows
-  // are drawn (`admitted`, Infinity once all are)
+  // are drawn (`admitted`). The first list is read only in a comparison by identity with the given lists and as drawn
+  // before the first: so it only has to be none of them, and drawing none of its rows, it gives no key
   interface Progress {
     readonly list: readonly Row[];
     readonly had: ReadonlySet<string>;
     readonly admitted: number;
   }
   let progress = $state.raw<Progress>({
+    // Stryker disable next-line ArrayDeclaration: equivalent, see above
     list: [],
     had: new Set(),
-    admitted: Infinity,
+    admitted: 0,
   });
   // The rows of a list drawn under a progress: those drawn before its parts began and the first `admitted` new ones,
   // in the given order
@@ -508,7 +510,6 @@ The data table. Its props are {@link DataTableProps}.
     had: ReadonlySet<string>,
     admitted: number,
   ): readonly Row[] => {
-    if (admitted === Infinity) return list;
     let n = 0;
     return list.filter((row) => had.has(keyOf(row)) || n++ < admitted);
   };
@@ -534,7 +535,7 @@ The data table. Its props are {@link DataTableProps}.
       const fresh = list.filter((row) => !had.has(keyOf(row))).length;
       if (fresh <= PART || whole) {
         whole = false;
-        progress = { list, had, admitted: Infinity };
+        progress = { list, had, admitted: fresh };
         return;
       }
       let admitted = PART;
@@ -552,11 +553,7 @@ The data table. Its props are {@link DataTableProps}.
         clearTimeout(timer);
         clearTimeout(fallback);
         admitted += PART;
-        progress = {
-          list,
-          had,
-          admitted: admitted < fresh ? admitted : Infinity,
-        };
+        progress = { list, had, admitted };
         if (admitted < fresh) next();
       };
       next();
