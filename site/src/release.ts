@@ -30,7 +30,7 @@ export const release: Release = {
         {
           label: "Search on the local page",
           href: "/local.html",
-          shows: "Search",
+          shows: "Item 22",
         },
       ],
     },
