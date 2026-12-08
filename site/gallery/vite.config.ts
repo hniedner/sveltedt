@@ -1,0 +1,36 @@
+import { readFileSync } from "node:fs";
+import { join } from "node:path";
+import { defineConfig, type Plugin } from "vite";
+
+// Writes the site's listener (PRD-S1) into the gallery's folder as a plain file: the gallery has no public folder of its
+// own, so that it publishes nothing of the test site's (its host stylesheet, its vendored files)
+const listener = (): Plugin => ({
+  name: "gallery-listener",
+  generateBundle() {
+    this.emitFile({
+      type: "asset",
+      fileName: "csp-listener.js",
+      source: readFileSync(
+        join(import.meta.dirname, "..", "public", "csp-listener.js"),
+      ),
+    });
+  },
+});
+
+// The gallery's build (spec/site.md, section 14): the pages of site/gallery into the build folder's gallery folder,
+// the only folder published to GitHub Pages. The site's build (site/vite.config.ts) runs it after its own.
+export default defineConfig({
+  root: import.meta.dirname,
+  // Relative URLs for the files Vite bundles (none yet; part two's pages): Pages serves the gallery under /sveltedt/,
+  // the site's server under /gallery/
+  base: "./",
+  publicDir: false,
+  plugins: [listener()],
+  build: {
+    outDir: join(import.meta.dirname, "..", "dist", "gallery"),
+    emptyOutDir: true,
+    rollupOptions: {
+      input: [join(import.meta.dirname, "index.html")],
+    },
+  },
+});
