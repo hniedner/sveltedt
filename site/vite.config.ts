@@ -3,7 +3,7 @@ import tailwindcss from "@tailwindcss/vite";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
-import { defineConfig, type Plugin } from "vite";
+import { build, defineConfig, type Plugin } from "vite";
 
 // Writes the package's stylesheet to the build folder as the file the package ships, unbundled and unminified: the host
 // pages of THEME-10 link it as a static file. Read through the package's export, so the release preview's copy
@@ -21,6 +21,19 @@ const packageStylesheet = (): Plugin => ({
   },
 });
 
+// Builds the gallery (spec/site.md, section 14) once the site's own build has written its files, so every build of the
+// site (`pnpm site:build`, the gate's site step, the release preview) writes the gallery too. Only in a build: the
+// hook does not run under the dev server.
+const gallery = (): Plugin => ({
+  name: "gallery",
+  apply: "build",
+  async closeBundle() {
+    await build({
+      configFile: join(import.meta.dirname, "gallery", "vite.config.ts"),
+    });
+  },
+});
+
 // Builds the pages of site/ (index, canary, sort, sort-plain, pager, pager-plain, filters, filter-dialog, slow,
 // slow-plain, table, table-plain, connection, local, example, panels, columns, select, new and the four host pages) and
 // what they load into site/dist, the folder site/server.ts serves.
@@ -31,6 +44,7 @@ export default defineConfig({
     tailwindcss(),
     svelte({ configFile: "../svelte.config.js" }),
     packageStylesheet(),
+    gallery(),
   ],
   build: {
     rollupOptions: {

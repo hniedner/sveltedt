@@ -2,7 +2,7 @@
 
 - **Name:** the test site in `site/`, a private package that shows SvelteDT on pages a real browser can open. It is
   served by a TypeScript server on Node that uses only `node:http` (PRD section 5.3).
-- **Status:** parts 1 to 11 of the site spec. Later parts add their statements to this file; the trace at the end says
+- **Status:** parts 1 to 12 of the site spec. Later parts add their statements to this file; the trace at the end says
   which requirements the statements so far cover.
 - **Scope:** part 1: serving the built site to `GET` requests, the site's imports of SvelteDT, and the list page that
   shows the table with a fixed list of rows. Part 2: the strict policy on the site (the header, SRV-02; the listener,
@@ -14,7 +14,7 @@
   table's `panels` snippet. Part 8: the release preview and its "New in this release" page (section 10). Part 9: the
   local data source's query function behind the route (section 7) and the local page (section 11). Part 10: the
   example page (section 12), the table the README shows. Part 11: the list page's long list and its page of 1000 rows
-  (LIST-05). Other request methods (beyond the header SRV-02 puts on every response), the rest of the JSON endpoint,
+  (LIST-05). Part 12: the gallery's build and its index page (section 14). Other request methods (beyond the header SRV-02 puts on every response), the rest of the JSON endpoint,
   the dataset and the other views of PRD-W7 come with later parts.
 
 ## Conventions
@@ -333,9 +333,10 @@ before every other script of the page.
   | `canary.html` (`GET /canary.html`) | present | after the listener, or a module script without `async` |
   | any other `.html` file of the build, at its path | present | after the listener, or a module script without `async` |
 
-  "The listener" here means: a `script` element with a `src` that is a path on the site (it starts with one `/` and
-  names no scheme or host), which the server answers with 200 and `text/javascript; charset=utf-8`, and which has no
-  `async`, no `defer` and no `type` attribute. Such a script runs as the parser reaches it, and a module script
+  "The listener" here means: a `script` element whose `src`, resolved against the page's own URL, is on the site's
+  origin (`/csp-listener.js` on a page at the root, `./csp-listener.js` on a gallery page of section 14), which the
+  server answers with 200 and `text/javascript; charset=utf-8`, and which has no `async`, no `defer` and no `type`
+  attribute. Such a script runs as the parser reaches it, and a module script
   without `async` runs only after parsing ends, so either way the listener runs first. Break that turns it red: the
   listener's element given `defer`, or a classic script placed before it.
 - Reason: the listener must record every violation the bundle causes from its first statement; a listener that
@@ -395,6 +396,7 @@ time it has loaded and its table has rendered.
   |---|---|
   | `index.html` (`GET /`) | the table's 25 body rows (LIST-01) |
   | `new.html`, the new page of section 10 (it holds no table) | the heading "New in this release" |
+  | `gallery/index.html`, the gallery's index of section 14 (it holds no table) | its navigation "Examples" |
   | any other `.html` file of the build except `canary.html`, at its path | at least one region of a table (A11Y-09) or the alert of RND-05 |
 
   Break that turns it red: a `style` attribute on an element inside the `body` of the list page's `index.html`.
@@ -1336,6 +1338,47 @@ counterpart, and it MUST report could not check for a file set it cannot fully c
 - Layer: unit.
 - Traces: PRD-W3.
 
+## 14. The gallery (GAL, #596)
+
+- "The gallery" is the public site's examples gallery (PRD-W10): the pages under `site/gallery/`, built by their own
+  Vite configuration, `site/gallery/vite.config.ts`, into the build folder's `gallery/` folder. The site's build runs
+  it after its own, so `pnpm site:build`, the gate's `site` step and the release preview (PREV-01) all write it. Only
+  this folder is published to GitHub Pages; the test site's other pages (the canary, the host pages, the views) never
+  are.
+- Pages serves the gallery under the repository's path (`/sveltedt/`), and the site's server under `/gallery/`, so the
+  gallery's own URLs are relative (Vite's `base: "./"`), and a link names its file (`index.html`): Pages answers a
+  folder's path with its `index.html`, the site's server only `/`.
+- Pages sends no headers, so each gallery page carries the strict policy as a `<meta http-equiv>` element. The site's
+  server sends the header too, as on every answer (SRV-02), and the browser tests run the header-served site only
+  (PRD section 8, Q5); this section's static check holds the meta element to the header's text.
+- "A gallery page" is an `.html` file of the build folder's `gallery/` folder.
+- Part one (this part): the gallery's build and its index page. The page frame, the static data mode and the first
+  example come with part two (#596).
+
+**GAL-01** Each gallery page MUST have, as the first child of its `head`, a `meta` element whose `http-equiv` is
+`Content-Security-Policy` and whose `content` is exactly the strict policy, and MUST hold no `src` or `href` that
+starts with `/` and no relative `href` that ends with `/`; the gallery's pages MUST be exactly the pages its
+configuration builds.
+- Examples (the test runs every row; it lists the gallery's `.html` files and reports "could not check" when the list
+  is empty; each canary is planted in a copy of the built `gallery/index.html` and must be found):
+
+  | The built page, or the canary in it | Result |
+  |---|---|
+  | each gallery page as built | passes |
+  | the meta element moved after `<meta charset>` | found: not the first child |
+  | the meta element's `content` with `'unsafe-inline'` added to `style-src` | found: not the strict policy |
+  | `<script src="/csp-listener.js"></script>` | found: a root path |
+  | `<a href="./">Examples</a>` | found: a link to a folder |
+  | `<a href="https://github.com/hniedner/sveltedt/">` | passes (not relative) |
+  | a file `canary.html` beside the gallery's pages | found: a page the configuration does not build |
+
+  Break that turns it red: the gallery's configuration without `base: "./"` (Vite then writes root paths).
+- Reason: on Pages the meta element is the only policy; it applies from where the parser meets it, so it must come
+  first. A root path or a folder link works under the site's server and breaks under `/sveltedt/`, or the reverse.
+  A test page of the site in the published folder would publish its planted violations.
+- Layer: static check (vitest, Node, over the real build folder).
+- Traces: PRD-W10, PRD-S1.
+
 ## Trace
 
 ### Statement -> PRD
@@ -1406,6 +1449,7 @@ counterpart, and it MUST report could not check for a file set it cannot fully c
 | DATA-05 | PRD-W3 |
 | DATA-06 | PRD-W3 |
 | DATA-07 | PRD-W3 |
+| GAL-01 | PRD-W10, PRD-S1 |
 
 ### PRD must -> statements
 
@@ -1413,8 +1457,9 @@ counterpart, and it MUST report could not check for a file set it cannot fully c
 |---|---|---|
 | PRD-W1 | IMP-01 | in full for static imports and exports; a dynamic `import()`, a CSS `@import` and a bundler alias are IMP-01's stated limits, held by review |
 | PRD-W4 | SRV-02, POL-01, POL-02, POL-03, POL-04, VIEW-04, FULL-06, API-05, CPAGE-03, LPAGE-05 | in part: SRV-02 binds every response, the JSON endpoint's included, but its examples show page paths only; API-05 proves the header on the route's responses |
+| PRD-W10 | GAL-01 | in part: the gallery's build, its policy as a meta element and its relative URLs; the page frame, the static data mode and the examples come with part two of #596, the deploy with #681, the documentation pages and the styling examples with their issues |
 | PRD-W5 | SRV-01, SRV-03, SRV-04, LIST-01, LIST-02, LIST-03, LIST-04, LIST-05 | in part: sort by more than one column, both filter kinds, clear and reset and the fixed 48 px app bar come with later parts |
-| PRD-S1 | POL-01, POL-02, POL-04, VIEW-04, FULL-06, CPAGE-03, NEW-03, SWEEP-01, LPAGE-05 | in part: the client-rendered half, on every HTML page of the site's build; the server-rendered half comes with the consumer project (PRD-W8) |
+| PRD-S1 | POL-01, POL-02, POL-04, VIEW-04, FULL-06, CPAGE-03, NEW-03, SWEEP-01, LPAGE-05, GAL-01 | in part: the client-rendered half, on every HTML page of the site's build; the server-rendered half comes with the consumer project (PRD-W8) |
 | PRD-S7 | NEW-01, NEW-02, NEW-03, PREV-01, PREV-02, SWEEP-01, LPAGE-06, LPAGE-07 | in part: the preview and its "New in this release" page; the workflow's statements are in `spec/release.md`, and the owner's acceptance is his step |
 | PRD-W6 | FULL-01, FULL-02, FULL-03, FULL-04, FULL-05, FULL-06 | in part: the table that `spec/table.md` sections 16 and 18 run on; the page's answers to intents other than the sort and its loading and failed states come with the part that brings the JSON endpoint and the dataset; the rest of PRD-W6 comes later |
 | PRD-W7 | VIEW-01, VIEW-02, VIEW-03, VIEW-04, VIEW-05, FULL-03 | in part: the token set, the density and the variants; `dir=rtl`, the spacing view, the planted slowdowns and two tables on one page come with the parts that need them |
@@ -1432,4 +1477,5 @@ counterpart, and it MUST report could not check for a file set it cannot fully c
 | PRD-W3 | DATA-01, DATA-02, DATA-03, DATA-04, DATA-05, DATA-06, DATA-07 | in part: the generator, its rows and the synthetic-shape check; building the rows at the site's start and the paging past page 50 come with the gallery (#596) |
 
 PRD musts of the site left to later parts: PRD-W2 (in part), PRD-W3 (in part, see above), PRD-W6 and PRD-W7 (in
-part, see above), PRD-W8, PRD-W9 (all of its own text; SRV-05 to SRV-07 only enable it), PRD-W10.
+part, see above), PRD-W8, PRD-W9 (all of its own text; SRV-05 to SRV-07 only enable it), PRD-W10 (in part, see
+above).
