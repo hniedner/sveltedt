@@ -378,9 +378,12 @@ viewport height; above that it scrolls with the table (proven in the 320 and zoo
 
 States: loading shows the loading text, never the empty text, with `aria-busy`; failed shows the failed text in an alert
 and no count; stopped shows the stopped text instead of rows, as failed does, not as an alert, with no count and no
-empty text (PRD-B24); ready with 0 rows shows the empty text across all columns.
+empty text (PRD-B24); ready with 0 rows shows the empty text across all columns, or the no-match text instead while
+the table's search or a column filter applies.
 
-- **Reason:** A false "no data" is wrong data.
+- **Reason:** A false "no data" is wrong data. A search or filter that matches nothing says so, as DataTables'
+  `language.zeroRecords` does; rows that the application's own criteria emptied keep the empty text, which the
+  application rewords (owner, 2026-12-07: "yes to all 3", on the no-match text and two other DataTables entries).
 - **Priority:** must
 
 #### PRD-B16

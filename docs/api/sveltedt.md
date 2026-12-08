@@ -185,7 +185,7 @@ The header of the details column (`detail`), hidden visually: the column holds e
 
 > `readonly` **empty**: `string`
 
-The body's message when the table is ready with no rows.
+The body's message when the table is ready with no rows and neither its search nor a column filter applies.
 
 ##### emptyOption
 
@@ -309,6 +309,12 @@ The visible words of a chooser entry's button that moves its column one place la
 > `readonly` **narrower**: `string`
 
 The visible words of a chooser entry's button that makes its column one step narrower; its name adds the label.
+
+##### noMatch
+
+> `readonly` **noMatch**: `string`
+
+The body's message when the table is ready with no rows while its search or a column filter applies.
 
 ##### noOptions
 

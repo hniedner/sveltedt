@@ -374,6 +374,94 @@ describe("STATE-03", () => {
   );
 });
 
+// @spec("STATE-30")
+describe("STATE-30", () => {
+  const filterColumns: DataTableColumn<Item>[] = [
+    idColumn,
+    { ...nameColumn, filter: { kind: "text" } },
+    {
+      ...noteColumn,
+      filter: {
+        kind: "categorical",
+        options: [
+          { value: "a", label: "A" },
+          { value: "b", label: "B" },
+        ],
+      },
+    },
+  ];
+  const noRows = (
+    props: Partial<DataTableProps<Item>>,
+  ): Partial<DataTableProps<Item>> => ({
+    rows: [],
+    columns: filterColumns,
+    status: "ready",
+    onfilters: vi.fn(),
+    ...props,
+  });
+
+  it.each<[string, string, Partial<DataTableProps<Item>>]>([
+    ["search 'zz'", "No matching rows.", { search: "zz" }],
+    [
+      "filters with Name's text 'zz'",
+      "No matching rows.",
+      { filters: { name: { kind: "text", text: "zz" } } },
+    ],
+    [
+      "filters with Note's selection ['a']",
+      "No matching rows.",
+      { filters: { note: { kind: "categorical", selected: ["a"] } } },
+    ],
+    [
+      "filters with Name's text '  ' first and Note's selection ['a']",
+      "No matching rows.",
+      {
+        filters: {
+          name: { kind: "text", text: "  " },
+          note: { kind: "categorical", selected: ["a"] },
+        },
+      },
+    ],
+    [
+      "a blank search and a blank Name text",
+      "No data.",
+      {
+        search: "  ",
+        filters: { name: { kind: "text", text: "  " } },
+      },
+    ],
+    [
+      "Note's selection empty",
+      "No data.",
+      { filters: { note: { kind: "categorical", selected: [] } } },
+    ],
+    ["neither search nor filters", "No data.", {}],
+  ])(
+    "with status ready, no rows and %s, shows %s in one cell spanning every column",
+    (_applied, text, props) => {
+      show(noRows(props));
+      expect(screen.getAllByRole("cell")).toHaveLength(1);
+      expect(screen.getByRole("cell").getAttribute("colspan")).toBe("3");
+      expect(screen.getByRole("cell").textContent.trim()).toBe(text);
+    },
+  );
+
+  it.each<[DataTableStatus, string]>([
+    ["failed", FAILED],
+    ["loading", LOADING],
+  ])(
+    "with search 'zz' and status %s, shows %s and neither the no-match nor the empty message",
+    (status, text) => {
+      show(noRows({ search: "zz", status }));
+      expect(
+        screen.getByRole(status === "failed" ? "alert" : "status").textContent,
+      ).toContain(text);
+      expect(screen.queryByText("No matching rows.")).toBeNull();
+      expect(screen.queryByText(EMPTY)).toBeNull();
+    },
+  );
+});
+
 // @spec("STATE-20")
 describe("STATE-20", () => {
   it.each<[string, Item[], string[], DataTableColumn<Item>[]]>([
@@ -1339,11 +1427,12 @@ describe("RND-06", () => {
   // Only the words of RND-06: the other statements own the rest (SORT-17, STATE-26, FILT-47)
   const foreign: Pick<
     DataTableMessages,
-    "loading" | "failed" | "empty" | "rowCount" | "invalidInput"
+    "loading" | "failed" | "empty" | "noMatch" | "rowCount" | "invalidInput"
   > = {
     loading: "Laden…",
     failed: "Laden fehlgeschlagen.",
     empty: "Keine Daten.",
+    noMatch: "Keine passenden Zeilen.",
     rowCount: (count) => (count === 1 ? "1 Zeile" : `${count} Zeilen`),
     invalidInput: "Diese Tabelle kann nicht gezeigt werden.",
   };
@@ -1351,6 +1440,7 @@ describe("RND-06", () => {
     LOADING,
     FAILED,
     EMPTY,
+    "No matching rows.",
     "rows displayed",
     "row displayed",
     FIXED,
@@ -1364,6 +1454,7 @@ describe("RND-06", () => {
     ["loading", { status: "loading" }, status, "Laden…"],
     ["failed", { status: "failed" }, alert, "Laden fehlgeschlagen."],
     ["empty", { rows: [] }, cell, "Keine Daten."],
+    ["noMatch", { rows: [], search: "zz" }, cell, "Keine passenden Zeilen."],
     ["rowCount, 2 rows", { rows: twoRows }, live, "2 Zeilen"],
     ["rowCount, 1 row", {}, live, "1 Zeile"],
     [

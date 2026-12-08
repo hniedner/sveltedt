@@ -147,8 +147,10 @@ export interface DataTableMessages {
   readonly loading: string;
   /** The alert when the rows could not be loaded (status `'failed'`). */
   readonly failed: string;
-  /** The body's message when the table is ready with no rows. */
+  /** The body's message when the table is ready with no rows and neither its search nor a column filter applies. */
   readonly empty: string;
+  /** The body's message when the table is ready with no rows while its search or a column filter applies. */
+  readonly noMatch: string;
   /** The message when the user stopped the load (status `'stopped'`). */
   readonly stopped: string;
   /**
