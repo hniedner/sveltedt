@@ -16,10 +16,12 @@ The guide is written in parts. The tables below hold the entries answered so far
 [Not answered yet](#not-answered-yet), sorted as `equivalent` (SvelteDT has it, and its line is still to write),
 `departure` (an entry of the departure list answers it) or `open` (its prop, callback, snippet or departure is still to
 decide or build; not the status "open" of the departure list). Those lists hold names only. A docs test fails when an
-entry of the snapshot or of the departure list is in neither place or in both, or when a name is no such entry. The
-entries of StateRestore, CardView and Editor, their API methods included, are not in the snapshot yet; they follow in a
-later part. Four parameters that DataTables 3.1.6 sends without listing them in its manual (`search[fixed]`,
-`search[groups]`, `search[groupsFixed]`, `columns[i][search][fixed]`) are not covered.
+entry of the snapshot or of the departure list is in neither place or in both, or when a name is no such entry.
+StateRestore, CardView and Editor have no source under the MIT licence for their current names, so the snapshot holds
+none of their entries, and the guide answers each of them once, by its name, under
+[StateRestore, CardView and Editor](#staterestore-cardview-and-editor). Four parameters that DataTables 3.1.6 sends
+without listing them in its manual (`search[fixed]`, `search[groups]`, `search[groupsFixed]`,
+`columns[i][search][fixed]`) are not covered.
 
 ## Options
 
@@ -290,6 +292,18 @@ later part. Four parameters that DataTables 3.1.6 sends without listing them in 
 
 | DataTables | SvelteDT |
 | ---------- | -------- |
+
+## StateRestore, CardView and Editor
+
+Each answer covers every entry of the extension, its API methods included. The link leads to the extension's
+reference index on datatables.net; StateRestore and CardView have none of their own (their entries are in the shared
+index pages, by the Library column), so theirs leads to the extension's page.
+
+| Extension                                                              | SvelteDT                                                                                                                                                                                                                     |
+| ---------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| [StateRestore](https://datatables.net/manual/extensions/staterestore/) | DEP-04: no saving of table state; storage is the application's, and the component stores nothing.                                                                                                                            |
+| [CardView](https://datatables.net/manual/extensions/cardview/)         | Open: a card layout for narrow screens is neither built nor decided; Responsive's entries are open too.                                                                                                                      |
+| [Editor](https://datatables.net/ref/editor/)                           | DEP-01: no cell editing, cell cursor or grid keyboard; SvelteDT is a data table, not a spreadsheet grid. Editing a row is the application's, for example through a form it opens from a button in a column's `cell` snippet. |
 
 ## Departures
 
