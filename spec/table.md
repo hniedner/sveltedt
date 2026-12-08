@@ -6117,7 +6117,8 @@ line of RND-17 for the code below.
 - Traces: PRD-T8.
 
 **THEME-66** The search field's placeholder MUST take the control border's colour at full opacity, and it MUST have a
-contrast of at least 4.5 against the page with the fallbacks and with each set of the example token set.
+contrast of at least 4.5 against the page with each set of the example token set, and with the fallbacks on a page
+whose background follows its `color-scheme`.
 - Examples (each host page of THEME-10 with the controls of THEME-51 and `messages.searchPlaceholder` "Name or id";
   the test runs every row in Chromium, Firefox and WebKit; the placeholder is read as the field's `::placeholder`;
   "the control border" is `color-mix(in srgb, CanvasText 55%, Canvas)` computed on a reference element as SORT-29
@@ -6133,11 +6134,11 @@ contrast of at least 4.5 against the page with the fallbacks and with each set o
 - Reason: a placeholder is text (WCAG 1.4.3). The field's background is transparent, so the placeholder stands on the
   page, as the field's border does; an engine's own placeholder colour is not the table's to vouch for, and Firefox
   gives `::placeholder` an `opacity` of 0.54 of its own, which would dim any colour the stylesheet sets. The rule is
-  `:where(.sdt-field)::placeholder`, below one class (THEME-12), so an application's rule wins. A token set that
-  colours the border for 3:1 alone fails here: the styling guide says so. The Bootstrap host keeps its white body under
-  a dark `color-scheme`, where the fallback is a light grey (about 2.9:1 on white, computed from the fallback Chromium
-  gave on 2026-12-08), as it is for the field's border: a page that paints its own background checks the page pairs
-  against it (`docs/styling.md`).
+  `:where(.sdt-field)::placeholder`, below one class (THEME-12), so an application's rule of a class or an element
+  wins in any load order. A token set that colours the border for 3:1 alone fails here: the styling guide says so.
+  The Bootstrap host keeps its white body under a dark `color-scheme`, where the fallback is a light grey (about 2.9:1
+  on white, computed from the fallback Chromium gave on 2026-12-08), as it is for the field's border: a page that
+  paints its own background checks the page pairs against it (`docs/styling.md`).
 - Layer: real browser (Chromium, Firefox, WebKit).
 - Traces: PRD-A12, PRD-B25, PRD-T4.
 

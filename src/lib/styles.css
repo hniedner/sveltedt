@@ -301,8 +301,8 @@
 }
 
 /* The search field's placeholder stands on the page, as the field's border does, so it takes the border's colour, at
-   4.5:1 on the page; Firefox's own placeholder rule dims it to 0.54, hence the opacity. Below one class, so any
-   application rule wins */
+   4.5:1 on the page; Firefox's own placeholder rule dims it to 0.54, hence the opacity. Below one class, so an
+   application rule of a class or an element wins in any load order */
 /* @spec("THEME-66") */
 :where(.sdt-field)::placeholder {
   color: var(--sdt-control-border, color-mix(in srgb, CanvasText 55%, Canvas));
