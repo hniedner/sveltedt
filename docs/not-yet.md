@@ -33,16 +33,15 @@ Planned, in this order:
 - **Speed and memory budgets** (PRD-P2, PRD-P4): SvelteDT draws every row it is given, up to 1,000, with no
   virtualisation, and adds more than 250 new rows in parts (PRD-P1, PRD-P6), but its speed and memory with 1,000 rows
   are not yet held to a budget. Its bundle and stylesheet sizes are (PRD-P3, PRD-P5).
-- **The 50,000-row dataset on the site** (PRD-W3, [#596]): the generator exists, but the site does not yet build its
-  rows at start or page through them, and the synthetic-shape check of checked-in fixtures ([#656]) is not yet in the
-  gate.
+- **The 50,000-row dataset on the site** (PRD-W3, [#596]): the generator and the synthetic-shape check of checked-in
+  fixtures exist, but the site does not yet build its rows at start or page through them.
 - **Recorded exchanges with four DataTables backends** (PRD-W11; [#248] to [#250], [#252]): the connection helper's
   tests use the answers of one backend, datatables-backend, not recordings of four.
-- **The migration guide's answers** (PRD-D8; [#647], [#653], [#654], [#662]): the
-  [migration guide](guides/migrate-from-datatables.md) lists every entry of DataTables' core reference index, its API
-  methods included, of the extensions Buttons, ColReorder, FixedColumns, FixedHeader, Responsive and Select, and every
-  departure, each sorted, but answers none yet ([#647]); the other extensions' entries ([#653], [#654]) and the
-  extensions' API methods ([#662]) are not in its snapshot yet.
+- **The migration guide's answers** (PRD-D8; [#647], [#654], [#664]): the
+  [migration guide](guides/migrate-from-datatables.md) lists every entry of DataTables' core reference index and of
+  the extensions Buttons, ColReorder, FixedColumns, FixedHeader, Responsive, SearchBuilder, SearchPanes and Select,
+  their API methods included, and every departure, each sorted, but answers none yet ([#647]); the other extensions'
+  entries ([#654]) and their API methods ([#664]) are not in its snapshot yet.
 - **The server guide's section for projects leaving DataTables** (PRD-D6, in part; [#645]): what each DataTables
   backend sends and expects through the connection helper. The [guide for your own server](guides/own-server.md) is
   written; until the section is, the [connection spec](../spec/connection.md) states the requests the helper sends
@@ -93,7 +92,5 @@ Not planned (owner's decisions; each may follow if adopters ask):
 [#638]: https://github.com/hniedner/sveltedt/issues/638
 [#645]: https://github.com/hniedner/sveltedt/issues/645
 [#647]: https://github.com/hniedner/sveltedt/issues/647
-[#653]: https://github.com/hniedner/sveltedt/issues/653
 [#654]: https://github.com/hniedner/sveltedt/issues/654
-[#656]: https://github.com/hniedner/sveltedt/issues/656
-[#662]: https://github.com/hniedner/sveltedt/issues/662
+[#664]: https://github.com/hniedner/sveltedt/issues/664

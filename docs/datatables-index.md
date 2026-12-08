@@ -1,7 +1,7 @@
 # DataTables' reference index, a snapshot
 
 This file lists the entries of the reference index of DataTables 3.1.6, the current release when it was taken, and of
-six of its extensions, by name only. The migration guide from DataTables
+eight of its extensions, by name only. The migration guide from DataTables
 ([migrate-from-datatables.md](guides/migrate-from-datatables.md)) gives each entry once, with its SvelteDT equivalent
 or the reason there is none, or lists it as not answered yet; its docs test (DOC-07 to DOC-09 of `spec/package.md`)
 compares the two (PRD-D8). Each `## ` section is a kind: the six of the core, then each extension's, headed
@@ -14,27 +14,36 @@ compares the two (PRD-D8). Each `## ` section is a kind: the six of the core, th
   its API index the 176 API names, beside the extensions' methods it lists too. Sent parameters and returned data: the
   tables of the [server-side processing manual](https://datatables.net/manual/server-side), the row properties
   `DT_Row*` included.
-- **Source of the extensions.** The files of `docs/option/`, `docs/feature/`, `docs/event/` and `docs/button/` in each
-  extension's repository under [DataTables](https://github.com/DataTables), at its newest X.Y.Z tag, the version npm
-  calls latest: Buttons `4.1.4` (commit `b7f9b6f0bce41a1e5871764f3c87d509cbe87cdd`), ColReorder `3.1.3`
-  (`d598bdd707662127a5a6d06bc07668052d37d4a7`), FixedColumns `6.1.2` (`3b4515b7ea6ba181ed6d4f656e42b829c4c1b42a`),
-  FixedHeader `5.1.2` (`6e79e740b9d516045a8252589d3316f74ce0f547`), Responsive `4.1.1`
-  (`0bdb06b41e8948ecfdc84e6daf593c5c5ad9077e`) and Select `4.1.1` (`60545c462ae016652eec40667e142a0f2d943a0b`). On
-  2026-12-07 the site's index of options, features, events and buttons held the same names for each of the six, by its
-  Library column.
-- **Taken** 2026-12-07, with
+- **Source of the extensions.** The files of `docs/option/`, `docs/feature/`, `docs/event/`, `docs/button/` and
+  `docs/api/` in each extension's repository under [DataTables](https://github.com/DataTables), at its newest X.Y.Z tag,
+  the version npm calls latest (SearchPanes: the next item): Buttons `4.1.4` (commit
+  `b7f9b6f0bce41a1e5871764f3c87d509cbe87cdd`), ColReorder `3.1.3` (`d598bdd707662127a5a6d06bc07668052d37d4a7`),
+  FixedColumns `6.1.2` (`3b4515b7ea6ba181ed6d4f656e42b829c4c1b42a`), FixedHeader `5.1.2`
+  (`6e79e740b9d516045a8252589d3316f74ce0f547`), Responsive `4.1.1` (`0bdb06b41e8948ecfdc84e6daf593c5c5ad9077e`),
+  SearchBuilder `2.1.1` (`184fb4dfd022d1c21da07e9b6b2db16c2c9a0b6c`) and Select `4.1.1`
+  (`60545c462ae016652eec40667e142a0f2d943a0b`). On 2026-12-07 the site's index of options, features, events and buttons
+  held the same names for each of these but SearchBuilder, by its Library column, and on 2026-12-08 its API index held
+  the names of their `docs/api/` files; on 2026-12-08 every index page held SearchBuilder's and SearchPanes' names the
+  same way.
+- **SearchPanes' source.** The same folders at `2.3.5` (`6ee874aeb86cc3b394258c77093e65d44cde9827`), SearchPanes' last
+  release under the MIT licence. The licence file of `3.0.0` (published 2026-10-16) and of `3.0.1`, the version npm
+  calls latest, says SearchPanes is part of the DataTables Plus suite; on 2026-12-08 the files under `docs/` of `3.0.1`
+  had the same names as those of `2.3.5`, so its entries hold for the current release too.
+- **Taken** 2026-12-07 (the extensions' API methods, SearchBuilder and SearchPanes 2026-12-08), with
   `gh api "repos/DataTables/<repository>/git/trees/<commit>?recursive=1" --jq '.tree[].path'` (the file names under
   those folders, without `.xml`) and the manual page. Each section is in case-insensitive name order, except the
   server-side ones, which keep the manual's order. A new release is taken the same way, by hand.
-- **Not in this snapshot.** The other extensions' entries, later parts of the guide: SearchPanes and SearchBuilder
-  (#653), and AutoFill, KeyTable, StateRestore, RowGroup, RowReorder, Scroller, ColumnControl, CardView and Editor
-  (#654). Each extension's methods and selector types (its `docs/api/` and any `docs/type/`), a later part too (#662).
-  The 28 files of the core's `docs/type/` (`integer`, `node`, `DataTable.Api` and the rest): they name the types of
-  the API's arguments and results, no entry a project sets or calls. And four parameters that the 3.1.6 source sends
-  but the manual does not list (`search[fixed]`, `search[groups]`, `search[groupsFixed]`, `columns[i][search][fixed]`).
+- **Not in this snapshot.** The other extensions' entries, later parts of the guide: AutoFill, KeyTable, StateRestore,
+  RowGroup, RowReorder, Scroller, ColumnControl, CardView and Editor (#654), and their API methods (#664). The 28 files
+  of the core's `docs/type/` (`integer`, `node`, `DataTable.Api` and the rest), the two of Buttons' (`button-selector`,
+  `button-group-selector`) and the two of SearchBuilder's (`SearchBuilder.Condition`, `SearchBuilder.Criteria`), the
+  only ones of the eight extensions: they name the types of the API's arguments and results, no entry a project sets or
+  calls. And four parameters that the 3.1.6 source sends but the manual does not list (`search[fixed]`,
+  `search[groups]`, `search[groupsFixed]`, `columns[i][search][fixed]`).
 
-The names are taken from DataTables and its extensions, which carry this notice; each extension's licence file gives
-the same permission text, apart from line breaks, under its own copyright line, given below the core's:
+The names are taken from DataTables and its extensions, which carry this notice (SearchPanes in the licence file of
+`2.3.5`); each extension's licence file gives the same permission text, apart from line breaks, under its own copyright
+line, given below the core's:
 
 ```text
 The MIT License (MIT)
@@ -46,6 +55,8 @@ ColReorder: Copyright (c) 2010-2015 SpryMedia Limited
 FixedColumns: Copyright (c) 2010-2016 SpryMedia Limited
 FixedHeader: Copyright (c) 2009-2015 SpryMedia Limited
 Responsive: Copyright (c) 2014-2015 SpryMedia Limited
+SearchBuilder: Copyright (c) 2019 SpryMedia Limited
+SearchPanes: Copyright (c) 2019 SpryMedia Limited
 Select: Copyright (c) 2015-2016 SpryMedia Limited
 
 Permission is hereby granted, free of charge, to any person obtaining a copy of this software and associated documentation files (the "Software"), to deal in the Software without restriction, including without limitation the rights to use, copy, modify, merge, publish, distribute, sublicense, and/or sell copies of the Software, and to permit persons to whom the Software is furnished to do so, subject to the following conditions:
@@ -522,6 +533,41 @@ THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLI
 - `print`
 - `spacer`
 
+## Buttons: API
+
+- `button()`
+- `button().action()`
+- `button().active()`
+- `button().add()`
+- `button().collectionRebuild()`
+- `button().disable()`
+- `button().enable()`
+- `button().index()`
+- `button().node()`
+- `button().popover()`
+- `button().processing()`
+- `button().remove()`
+- `button().text()`
+- `button().trigger()`
+- `buttons()`
+- `buttons().action()`
+- `buttons().active()`
+- `buttons().collectionRebuild()`
+- `buttons().container()`
+- `buttons().containers()`
+- `buttons().destroy()`
+- `buttons().disable()`
+- `buttons().enable()`
+- `buttons().nodes()`
+- `buttons().processing()`
+- `buttons().remove()`
+- `buttons().text()`
+- `buttons().trigger()`
+- `buttons.exportData()`
+- `buttons.exportInfo()`
+- `buttons.info()`
+- `DataTable.fileSave()`
+
 ## ColReorder: options
 
 - `colReorder`
@@ -534,6 +580,15 @@ THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLI
 
 - `column-reorder`
 - `columns-reordered`
+
+## ColReorder: API
+
+- `colReorder.disable()`
+- `colReorder.enable()`
+- `colReorder.move()`
+- `colReorder.order()`
+- `colReorder.reset()`
+- `colReorder.transpose()`
 
 ## FixedColumns: options
 
@@ -550,6 +605,14 @@ THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLI
 
 - `fixedColumns`
 
+## FixedColumns: API
+
+- `fixedColumns()`
+- `fixedColumns().end()`
+- `fixedColumns().left()`
+- `fixedColumns().right()`
+- `fixedColumns().start()`
+
 ## FixedHeader: options
 
 - `fixedHeader`
@@ -561,6 +624,15 @@ THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLI
 ## FixedHeader: events
 
 - `fixedheader-mode`
+
+## FixedHeader: API
+
+- `fixedHeader.adjust()`
+- `fixedHeader.disable()`
+- `fixedHeader.enable()`
+- `fixedHeader.enabled()`
+- `fixedHeader.footerOffset()`
+- `fixedHeader.headerOffset()`
 
 ## Responsive: options
 
@@ -578,6 +650,207 @@ THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLI
 
 - `responsive-display`
 - `responsive-resize`
+
+## Responsive: API
+
+- `column().responsiveHidden()`
+- `columns().responsiveHidden()`
+- `responsive.hasHidden()`
+- `responsive.index()`
+- `responsive.rebuild()`
+- `responsive.recalc()`
+
+## SearchBuilder: options
+
+- `button.searchBuilder`
+- `columns.searchBuilder.defaultCondition`
+- `columns.searchBuilder.orthogonal`
+- `columns.searchBuilderTitle`
+- `columns.searchBuilderType`
+- `language.searchBuilder.add`
+- `language.searchBuilder.button`
+- `language.searchBuilder.clearAll`
+- `language.searchBuilder.condition`
+- `language.searchBuilder.conditions`
+- `language.searchBuilder.conditions.array`
+- `language.searchBuilder.conditions.date`
+- `language.searchBuilder.conditions.number`
+- `language.searchBuilder.conditions.string`
+- `language.searchBuilder.conditions[type]`
+- `language.searchBuilder.data`
+- `language.searchBuilder.delete`
+- `language.searchBuilder.deleteTitle`
+- `language.searchBuilder.left`
+- `language.searchBuilder.leftTitle`
+- `language.searchBuilder.logicAnd`
+- `language.searchBuilder.logicOr`
+- `language.searchBuilder.right`
+- `language.searchBuilder.rightTitle`
+- `language.searchBuilder.search`
+- `language.searchBuilder.title`
+- `language.searchBuilder.value`
+- `language.searchBuilder.valueJoiner`
+- `searchBuilder`
+- `searchBuilder.columns`
+- `searchBuilder.conditions`
+- `searchBuilder.depthLimit`
+- `searchBuilder.enterSearch`
+- `searchBuilder.filterChanged`
+- `searchBuilder.greyscale`
+- `searchBuilder.liveSearch`
+- `searchBuilder.logic`
+- `searchBuilder.preDefined`
+
+## SearchBuilder: features
+
+- `searchBuilder`
+- `searchBuilder.columns`
+- `searchBuilder.conditions`
+- `searchBuilder.depthLimit`
+- `searchBuilder.enterSearch`
+- `searchBuilder.filterChanged`
+- `searchBuilder.greyscale`
+- `searchBuilder.liveSearch`
+- `searchBuilder.logic`
+- `searchBuilder.preDefined`
+
+## SearchBuilder: events
+
+- `dtsb-inserted`
+
+## SearchBuilder: buttons
+
+- `searchBuilder`
+
+## SearchBuilder: API
+
+- `searchBuilder.container()`
+- `searchBuilder.getDetails()`
+- `searchBuilder.rebuild()`
+
+## SearchPanes: options
+
+- `button.searchPanes`
+- `columns.searchPanes`
+- `columns.searchPanes.className`
+- `columns.searchPanes.collapse`
+- `columns.searchPanes.combiner`
+- `columns.searchPanes.controls`
+- `columns.searchPanes.dtOpts`
+- `columns.searchPanes.emptyMessage`
+- `columns.searchPanes.header`
+- `columns.searchPanes.hideCount`
+- `columns.searchPanes.initCollapsed`
+- `columns.searchPanes.name`
+- `columns.searchPanes.options`
+- `columns.searchPanes.orderable`
+- `columns.searchPanes.orthogonal`
+- `columns.searchPanes.preSelect`
+- `columns.searchPanes.show`
+- `columns.searchPanes.threshold`
+- `columns.searchPanes.viewCount`
+- `language.searchPanes`
+- `language.searchPanes.clearMessage`
+- `language.searchPanes.collapse`
+- `language.searchPanes.collapseMessage`
+- `language.searchPanes.count`
+- `language.searchPanes.countFiltered`
+- `language.searchPanes.emptyMessage`
+- `language.searchPanes.emptyPanes`
+- `language.searchPanes.loadMessage`
+- `language.searchPanes.showMessage`
+- `language.searchPanes.title`
+- `searchPanes`
+- `searchPanes.cascadePanes`
+- `searchPanes.clear`
+- `searchPanes.collapse`
+- `searchPanes.columns`
+- `searchPanes.controls`
+- `searchPanes.dtOpts`
+- `searchPanes.emptyMessage`
+- `searchPanes.filterChanged`
+- `searchPanes.hideCount`
+- `searchPanes.i18n`
+- `searchPanes.i18n.clearMessage`
+- `searchPanes.i18n.collapse`
+- `searchPanes.i18n.collapseMessage`
+- `searchPanes.i18n.count`
+- `searchPanes.i18n.countFiltered`
+- `searchPanes.i18n.emptyMessage`
+- `searchPanes.i18n.emptyPanes`
+- `searchPanes.i18n.loadMessage`
+- `searchPanes.i18n.showMessage`
+- `searchPanes.i18n.title`
+- `searchPanes.initCollapsed`
+- `searchPanes.layout`
+- `searchPanes.order`
+- `searchPanes.orderable`
+- `searchPanes.panes`
+- `searchPanes.panes.className`
+- `searchPanes.panes.dtOpts`
+- `searchPanes.panes.header`
+- `searchPanes.panes.options`
+- `searchPanes.panes.options.className`
+- `searchPanes.panes.options.label`
+- `searchPanes.panes.options.value`
+- `searchPanes.panes.preSelect`
+- `searchPanes.preSelect`
+- `searchPanes.threshold`
+- `searchPanes.viewCount`
+- `searchPanes.viewTotal`
+
+## SearchPanes: features
+
+- `searchPanes`
+- `searchPanes.cascadePanes`
+- `searchPanes.clear`
+- `searchPanes.collapse`
+- `searchPanes.columns`
+- `searchPanes.controls`
+- `searchPanes.dtOpts`
+- `searchPanes.emptyMessage`
+- `searchPanes.filterChanged`
+- `searchPanes.hideCount`
+- `searchPanes.i18n`
+- `searchPanes.i18n.clearMessage`
+- `searchPanes.i18n.collapse`
+- `searchPanes.i18n.collapseMessage`
+- `searchPanes.i18n.count`
+- `searchPanes.i18n.countFiltered`
+- `searchPanes.i18n.emptyMessage`
+- `searchPanes.i18n.emptyPanes`
+- `searchPanes.i18n.loadMessage`
+- `searchPanes.i18n.showMessage`
+- `searchPanes.i18n.title`
+- `searchPanes.initCollapsed`
+- `searchPanes.layout`
+- `searchPanes.order`
+- `searchPanes.orderable`
+- `searchPanes.panes`
+- `searchPanes.panes.className`
+- `searchPanes.panes.dtOpts`
+- `searchPanes.panes.header`
+- `searchPanes.panes.options`
+- `searchPanes.panes.options.className`
+- `searchPanes.panes.options.label`
+- `searchPanes.panes.options.value`
+- `searchPanes.panes.preSelect`
+- `searchPanes.preSelect`
+- `searchPanes.threshold`
+- `searchPanes.viewCount`
+- `searchPanes.viewTotal`
+
+## SearchPanes: buttons
+
+- `searchPanes`
+- `searchPanesClear`
+
+## SearchPanes: API
+
+- `searchPanes.clearSelections()`
+- `searchPanes.container()`
+- `searchPanes.rebuildPane()`
+- `searchPanes.resizePanes()`
 
 ## Select: options
 
@@ -619,3 +892,32 @@ THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLI
 - `selectNone`
 - `selectRows`
 - `showSelected`
+
+## Select: API
+
+- `cell().deselect()`
+- `cell().select()`
+- `cell().selected()`
+- `cells().deselect()`
+- `cells().select()`
+- `column().deselect()`
+- `column().select()`
+- `column().selected()`
+- `columns().deselect()`
+- `columns().select()`
+- `row().blur()`
+- `row().deselect()`
+- `row().focus()`
+- `row().select()`
+- `row().selected()`
+- `rows().deselect()`
+- `rows().select()`
+- `select()`
+- `select.blurable()`
+- `select.info()`
+- `select.items()`
+- `select.keys()`
+- `select.selectable()`
+- `select.selector()`
+- `select.style()`
+- `select.toggleable()`

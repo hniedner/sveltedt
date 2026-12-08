@@ -1,6 +1,7 @@
 // DOC-07 to DOC-09 of spec/package.md: the migration guide from DataTables gives every entry of the snapshot of
 // DataTables' reference index (core and the extensions it holds) and every departure once, answered or listed as not
-// answered yet, and the snapshot holds DataTables' licence notice, its six core kinds and no empty or repeated kind.
+// answered yet, and the snapshot holds DataTables' licence notice with each extension's copyright line, its six core
+// kinds and no empty or repeated kind.
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 
@@ -170,6 +171,16 @@ export function migration(input: MigrationInput): string[] {
     if (!input.snapshot.includes(phrase))
       findings.push(
         `DOC-09: docs/datatables-index.md: DataTables' MIT licence notice lacks "${phrase}"`,
+      );
+  const extensions = new Set(
+    [...snapshot.keys()].flatMap((h) =>
+      h.includes(": ") ? [h.slice(0, h.indexOf(": "))] : [],
+    ),
+  );
+  for (const ext of extensions)
+    if (!input.snapshot.includes(`${ext}: Copyright`))
+      findings.push(
+        `DOC-09: docs/datatables-index.md: the licence notice has no line "${ext}: Copyright"`,
       );
   let listed = 0;
   for (const kind of kinds) {
