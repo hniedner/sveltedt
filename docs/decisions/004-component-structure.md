@@ -47,6 +47,7 @@ decision (see Region order).
   and `bind:this` reference are the root's, `src/lib/DataTable.svelte:112-115`). The loading line (status region,
   Cancel, progress indicator) meets rule (2), but the rule applies from the next feature on and #146 decides the line: a
   part would move the Cancel button's `bind:this` and the `ending` hand-off across a part boundary (INFERRED).
+  Amended 2026-12-08 (#616): `ending` is gone; the hand-off is the root's `handOver` copy (below).
 - **Logic:** pure functions in `.ts` beside the parts (`src/lib/sort.ts:16-52`, `src/lib/filters.ts`), reactive logic in
   `.svelte.ts` (`src/lib/view.svelte.ts`). A new module comes when a function has a statement to test on its own.
 - Today's pattern, not a rule: both parts are `generics="Row"` like the root (`src/lib/DataTable.svelte:1`,
@@ -110,7 +111,11 @@ decision (see Region order).
     the table's pending state runs that effect again, and `ending`, the table's focus hand-off (A11Y-28), which the same
     effect calls untracked just before it hides the indicator and the still-loading text. Both stay closed over inside
     the effect: no field holds them, and `TableView` holds none of the consumer's callbacks
-    (`src/lib/view.svelte.ts:15-28`; `src/lib/DataTable.svelte:106-109`).
+    (`src/lib/view.svelte.ts:15-28`; `src/lib/DataTable.svelte:106-109`). Amended 2026-12-08 (#616): `TableView` is
+    built with `pending` and `region` only. The call answered Svelte 5.57.1 removing a block that reads `still`
+    before any pre-effect ran; Cancel's block now reads the hand-over copy, which only the hand-off writes, so no
+    effect order removes it first (MEASURED on 5.57.1 in the simulated DOM: main without the call fails five rows of
+    `src/lib/slow-load.test.ts`, the branch without it passes them).
   - **Lifetime:** built once while the root's script initialises (`src/lib/view.svelte.ts:12-14`,
     `src/lib/DataTable.svelte:104-109`). A new instance per mount gives "resets on remount" and shares nothing between
     server requests; effects "only run in the browser, not during server-side rendering" (FETCHED,
@@ -130,7 +135,15 @@ decision (see Region order).
     `src/lib/DataTable.svelte:117`); the connection helper, a separate entry, is not covered by this claim. Values
     computed from props are `$derived` (`src/lib/DataTable.svelte:68-115`). Unsent search and filter text, when those
     branches add it, shows over the applied prop only while it is newer (FILT-05, `spec/table.md:2763`, not built at
-    b20d582).
+    b20d582). Amended 2026-12-08 (#616), replacing "No `$state` cell starts from a prop" for three cells: the copies
+    of `cancel`, `retry` and the open rows that the markup reads (`shownCancel`, `shownRetry`, `shownOpen` in
+    `src/lib/DataTable.svelte`, each a `handOver` of `src/lib/hand-over.svelte.ts`), PRD-B2's "focus target pending
+    after ... a control goes while focused". (1) Only `handOver`'s pre-effect writes them, after it has moved focus.
+    (2) Each equals its prop-derived value after every flush, with no paint between (MEASURED with Svelte 5.59.2 in
+    the default compile and under `experimental.async`, also while a template `await` holds the batch). (3) Only
+    the markup reads them: "Cancel" and "Try again" with their presses, and each row's open state. The grep above,
+    run again, adds `src/lib/hand-over.svelte.ts:22` (`let current = $state.raw(untrack(given))`) as the one cell
+    that starts from a prop.
   - **Kept outside `TableView` (a reading of PRD-B2, INFERRED):** `keyShift`, a plain variable between a keydown and the
     click it decides, from which nothing renders (`src/lib/DataTable.svelte:41-52`), and the element references that
     `bind:this` sets for the focus hand-off (`src/lib/DataTable.svelte:118-120`).

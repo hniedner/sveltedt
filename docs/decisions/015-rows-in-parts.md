@@ -69,8 +69,8 @@ id makes a browser mount draw its rows at once.
   part, or a timer of 100 ms or more in a hidden page); the release summary and the API docs say how.
 - The mechanism relies on Svelte running the table's pre-effect before its blocks update. Under the
   `experimental.async` compile option blocks update first, so every new row is drawn at once and then all but the
-  first part are dropped; the order-independent mechanism of #616 is to cover it (a stated limit, inferred from #616's
-  measurement, not run).
+  first part are dropped; #688 is to cover it (a stated limit, inferred from #616's measurement of the focus
+  hand-offs, not run).
 - Where new rows land between rows already drawn, those rows may change while parts are added: the stripe counts
   drawn rows, so it flips; an open detail row's id follows its place. Columns of automatic width may widen as parts
   land.

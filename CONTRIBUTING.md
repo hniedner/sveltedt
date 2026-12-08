@@ -62,7 +62,8 @@ checks read tracked files: a new file counts once it is added with `git add`.
   - **test:** Vitest; every tracked test file must run with a passing test, none may fail or be skipped. The same run
     writes the coverage `diff-coverage` reads. A second run, `vitest.async.config.ts` (`pnpm run test:async`), compiles
     the components with Svelte's `experimental.async`, as an adopter's own compiler options may: it runs
-    `test/async/`, with the same forced flags and no coverage, and a test file counts as run when either run runs it.
+    `test/async/` and the files its `BOTH` list shares with the default run, with the same forced flags and no
+    coverage, and a test file counts as run when either run runs it.
     `trace` reads the default run only, so a `@spec` marker goes in a file that run runs.
   - **trace:** ties each spec statement (`spec/*.md`) to the tests that prove it, through a `// @spec("<id>")`
     marker leading a test; a marked test that is skipped or failing, a marker with no test under it, or an id no
