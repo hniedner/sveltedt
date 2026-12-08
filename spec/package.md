@@ -23,6 +23,8 @@
   CON-18 and DOC-01 state the README quick start and the guides' code: the list page it shows sorts and pages, and
   its blocks and the guides' blocks equal the consumer project's files (PRD-D1, in part).
   DOC-02 states the page `docs/not-yet.md` against the PRD's musts (PRD section 6.1, item 12).
+  DOC-07 to DOC-09 state the migration guide from DataTables against a snapshot of DataTables' core reference index and
+  against the departure list, and the snapshot's licence notice (PRD-D8, in part).
   CON-20 to CON-30, DOC-03 and DOC-04 state the plain app (no Tailwind) of PRD-W8: the earlier checks that apply to
   every app, the control run of its policy allowance, and its import line and files in the README (PRD-W8, PRD-D1,
   PRD-T3, in part).
@@ -1249,6 +1251,100 @@ README's quick start shows.
 - Layer: static check.
 - Traces: PRD-D1, PRD-W8.
 
+**DOC-07** Under each of the five kinds, every entry of the snapshot `docs/datatables-index.md` MUST be given in the
+migration guide `docs/guides/migrate-from-datatables.md` exactly once: in a row of that kind's answers or in that
+kind's list of entries not answered yet; every name the guide gives under a kind MUST be an entry of that kind in the
+snapshot; each item of a list of entries not answered yet MUST start with `equivalent:`, `departure:` or `open:`; the
+guide MUST have each kind's `## ` section and its `### ` subsection under `## Not answered yet`; and while any of the
+five lists holds a name, the page `docs/not-yet.md` MUST name PRD-D8.
+- Definitions: the five kinds are, in this order, Options, Features, Events, Sent parameters and Returned data, each
+  the `## ` heading of its section in the snapshot and in the guide; a snapshot entry is a list item `` - `name` `` of
+  its kind's section; an answer is a table row of the guide's kind section, and its names are the backticked names in
+  the row's first cell (a cell may hold several, such as `` `language.info`, `language.infoEmpty` ``); a list item is a
+  line starting with `-`, `*` or `+` and a space, indented or not (a nested item is an item of its own), with the
+  indented lines without a marker that follow it; the names of a list not answered yet are all the backticked names in
+  its items under the guide's `### <kind>` heading inside `## Not answered yet` (an item holds names only, so a
+  backticked word that is no entry is a finding); `equivalent` means SvelteDT has it and its answer is still to write,
+  `departure` that a departure-list entry answers it, `open` that its prop, callback, snippet or departure is still to
+  decide or build (never a method on the table: DEP-12; not the status "open" of `docs/departures.md`); a name counts
+  under its kind only, so `info`, an option, a feature and an event, is given three times; the page `docs/not-yet.md`
+  names PRD-D8 when the id appears in it as a whole word; each finding starts with its statement's id.
+- Examples. The canary rows run on a planted snapshot of the five kinds, in which `info` is an option, a feature and
+  an event, `paging` an option and a feature, and `draw` a sent parameter and returned data, and a planted guide that
+  answers or lists each entry once:
+
+  | Planted change | Result |
+  |---|---|
+  | none | passes |
+  | an option's answer row removed | finding: that option is given neither as an answer nor as not answered yet |
+  | an answered option also listed as not answered yet | finding: given 2 times |
+  | the same name in two answer rows of one kind | finding: given 2 times |
+  | an answer row naming `pagingg`, no entry of Options | finding: no entry of the snapshot's Options |
+  | `info` answered under Options only, its Features and Events rows removed | a finding for each of the two kinds |
+  | `paging` given under Features only, its Options row removed | finding for Options |
+  | `draw` answered under Sent parameters only | finding for Returned data |
+  | a first cell holding two answered options, their two rows removed | passes |
+  | an option's name moved from the first cell to the second | finding: that option is not given |
+  | a list item starting `- maybe:` | finding naming the item |
+  | two items, the second holding two names | passes |
+  | a second item starting `- maybe:` after a good one | finding naming it |
+  | a nested item `  - bogus:` under a good one | finding naming it |
+  | an item `- open` with no colon, or starting `- openly:` | finding naming the item |
+  | the guide's `## Events` section removed, its names listed as not answered yet | finding: no `## Events` section |
+  | the guide's `### Features` heading under `## Not answered yet` removed, no feature left in its list | finding |
+  | a name listed as not answered yet, and the page does not name PRD-D8 | finding |
+  | nothing listed as not answered yet, and the page does not name PRD-D8 | passes |
+  | a name in a list item's continuation line, the item's first line holding none | passes |
+
+  Break that turns it red: one name removed from the real guide's lists not answered yet.
+- Reason: a project leaving DataTables finds every entry its code uses (PRD-D8); a list of entries not answered yet
+  lets the guide land in parts while a new or lost entry turns the test red, and its sort counts what is still to
+  build or decide (`open`); the page names PRD-D8 until the list is empty, because the guide is complete only then (PRD
+  section 6, item 7). Stated limits: whether a sort word or an answer is true is review's, not the test's; the
+  snapshot holds DataTables' core index only: the extensions' entries and the API methods are later parts of PRD-D8.
+- Layer: static check (node:test in `pnpm run static`, as DOC-02).
+- Traces: PRD-D8.
+
+**DOC-08** Every departure of `docs/departures.md` MUST be given in the migration guide exactly once: in a row of its
+`## Departures` section or in the `### Departures` list under `## Not answered yet`; every departure id the guide gives
+there MUST be a departure.
+- Definitions: a departure is a table row of `docs/departures.md` whose first cell, trimmed, is `DEP-` and two digits;
+  the guide gives the ids `DEP-` and digits (`DEP-100` too) in a row's first cell of `## Departures` and in the items of
+  the `### Departures` list, and nowhere else (an item holds ids only, so every id in it counts); a withdrawn number,
+  named only in the departure list's prose, is no departure.
+- Examples, on a planted departure list of `DEP-01` to `DEP-03` whose prose names the withdrawn `DEP-04`:
+
+  | Planted guide | Result |
+  |---|---|
+  | `DEP-01` and `DEP-02` answered, `DEP-03` listed | passes |
+  | `DEP-03` neither answered nor listed | finding for `DEP-03` |
+  | `DEP-02` answered and listed | finding: given 2 times |
+  | `DEP-04` also answered | finding: `DEP-04` is no departure |
+  | `DEP-03` unlisted, named only in a row of the guide's Options answers | finding for `DEP-03` |
+  | `DEP-100` also answered | finding: `DEP-100` is no departure |
+  | a departure-list row `DEP-1`, also answered | finding: `DEP-1` is no departure |
+  | the departure list's first cells padded with extra spaces | passes |
+
+  Break that turns it red: one id removed from the real guide's `### Departures` list.
+- Reason: PRD-D8: the guide gives every departure with its reason, so a project leaving DataTables reads each
+  difference in one place.
+- Layer: static check, as DOC-07.
+- Traces: PRD-D8.
+
+**DOC-09** The snapshot `docs/datatables-index.md` MUST hold DataTables' MIT licence notice and each of the five kinds
+of DOC-07 as a `## ` section with at least one entry, and every list item of those sections MUST be an entry.
+- Definitions: the notice is held when the snapshot contains both "Permission is hereby granted" and "SpryMedia"; list
+  items are DOC-07's, and an entry is an unindented item `` - `name` `` and nothing else.
+- Examples: the planted snapshot of DOC-07 passes; with "Permission is hereby granted" removed, a finding; with
+  "SpryMedia" removed, a finding; with its `## Events` section removed, a finding; with its `## Returned data` section
+  left without entries, a finding; with a line `` - `x` note `` or `` * `x` `` added to its Options, a finding naming
+  the line.
+  Break that turns it red: the notice removed from the real snapshot.
+- Reason: PRD-D8 requires the notice on the copied index; a lost or emptied section, or a line that is not read as an
+  entry, would leave DOC-07 nothing to compare for it, so it would pass.
+- Layer: static check, as DOC-07.
+- Traces: PRD-D8.
+
 ## 4. The API reference (REF)
 
 **REF-01** The files under `docs/api/` MUST equal, byte for byte and file for file, the Markdown that TypeDoc with
@@ -1555,6 +1651,9 @@ package.
 | DOC-04 | PRD-D1, PRD-W8 |
 | DOC-05 | PRD-D1, PRD-W8 |
 | DOC-06 | PRD-D1, PRD-W8 |
+| DOC-07 | PRD-D8 |
+| DOC-08 | PRD-D8 |
+| DOC-09 | PRD-D8 |
 | REF-01 | PRD-D2, PRD-K1 |
 | REF-02 | PRD-D2 |
 | REF-03 | PRD-D2 |
@@ -1586,11 +1685,12 @@ package.
 | PRD-B23 | CON-49 | in part: A11Y-28 at the Svelte peer floor; the rest is sections 2 and 3 of `spec/table.md` |
 | PRD-T11 | CON-12, CON-13, CON-40, CON-41, CON-42, CON-43 | in part: the Tailwind 4 host; the Bootstrap 5.3 host in a SvelteKit app (CON-40 to CON-43); the none and Bootstrap 5.3 hosts are THEME-10 and THEME-11 of `spec/table.md` |
 | PRD-D9 | CON-41, CON-45, CON-46 | in part: an application's rule of a class and an element on the Bootstrap host (CON-41), a single-class hook rule in both load orders (CON-45) and a hook rule in a component's `<style>` block, scoped and with `:global(...)` (CON-46); the rest is THEME-11 and THEME-47 of `spec/table.md` and the styling guide |
+| PRD-D8 | DOC-07, DOC-08, DOC-09 | in part: DataTables' core index (options, features, events, sent parameters, returned data) and the departure list, each entry answered or listed as not answered yet; the extensions' entries and the API methods are later parts |
 | PRD-S1 | CON-03, CON-04, CON-05, CON-07, CON-22, CON-23, CON-24, CON-33, CON-34, CON-35 | in part: the server-rendered half, in the three apps: the server HTML, the header, the listener, and no violation on their pages after a first load and a client-side navigation (CON-07); the client-rendered half is in `spec/site.md` (POL-01, POL-02, POL-04); the component injecting no `style`, `link` or `script` is `spec/table.md`'s FOOT-04, and its build holding no `eval`, `new Function` or string timers has no statement yet |
 | PRD-P3 | SIZE-01, SIZE-02, SIZE-03, SIZE-04 | in full: the probe and its canaries, the pinned Vite, Rolldown and Lightning CSS, the runtime-external build, the stylesheet's figures and its budget on the minified file, the report CI keeps |
 | PRD-P5 | SIZE-05 | in full: the differences of `./connection`, `./local` and `./query` (its figure INFERRED from P5), each path's standalone figure in the report |
 
-PRD musts touched by this file and left to later parts: PRD-K1, PRD-K2, PRD-W8, PRD-D1, PRD-D2, PRD-D9, PRD-S1, PRD-T3, PRD-T11, PRD-D3 and PRD-B14
+PRD musts touched by this file and left to later parts: PRD-K1, PRD-K2, PRD-W8, PRD-D1, PRD-D2, PRD-D9, PRD-S1, PRD-T3, PRD-T11, PRD-D3, PRD-D8 and PRD-B14
 (as above). PRD-W9's
 three engines for the consumer's browser statements are carried by the consumer browser layer; their CI wiring is the
 gates'.
