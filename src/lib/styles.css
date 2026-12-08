@@ -139,8 +139,15 @@
 }
 
 /* @spec("THEME-62") */
-:where(.sdt-table > tbody > tr) > td {
+:where(.sdt-table > tbody > tr) > :is(td, th) {
   background-color: inherit;
+}
+
+/* A row header cell (THEME-67) reads as the row's other values, not as the engine's bold th; .sdt-cell already aligns
+   it. One element, so an application's rule wins (THEME-11) */
+/* @spec("THEME-68") */
+:where(.sdt-table > tbody > tr) > th {
+  font-weight: inherit;
 }
 
 /* Counted over the data rows of the page: an open detail row is skipped (THEME-20), and the body holds data rows or
@@ -298,6 +305,15 @@
 /* @spec("THEME-51") */
 .sdt-field {
   appearance: auto;
+}
+
+/* The search field's placeholder stands on the page, as the field's border does, so it takes the border's colour, at
+   4.5:1 on the page; Firefox's own placeholder rule dims it to 0.54, hence the opacity. Below one class, so an
+   application rule of a class or an element wins in any load order */
+/* @spec("THEME-66") */
+:where(.sdt-field)::placeholder {
+  color: var(--sdt-control-border, color-mix(in srgb, CanvasText 55%, Canvas));
+  opacity: 1;
 }
 
 /* The sort button reads as the header's text; its minimum size keeps a short label at 24 by 24 px (A11Y-39) */

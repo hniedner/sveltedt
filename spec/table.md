@@ -428,6 +428,7 @@ cells MUST be rendered by the same element as before.
   | `loading` | "Loading data…" | STATE-01 |
   | `failed` | "The data could not be loaded." | STATE-02 |
   | `empty` | "No data." | STATE-03 |
+  | `noMatch` | "No matching rows." | STATE-30 |
   | `rowCount` (a function of the count) | "2 rows displayed" for 2 rows; "1 row displayed" for 1 row | A11Y-05 |
   | `invalidInput` | "This table cannot be shown." | RND-05 |
   | any entry given as `undefined` (a translation lookup that misses) or `null`, or not of its type (the number 5 for a word; a text for `rowCount`), or an empty or blank text | that entry's English default | the statement that shows the entry |
@@ -482,6 +483,30 @@ shown column.
 - Reason: a message squeezed into one column reads as a value in that column.
 - Layer: component.
 - Traces: PRD-B15.
+
+**STATE-30** With `status 'ready'` and no rows, while `search` is not blank or an entry of `filters` applies (a text
+that is not blank, a selection that is not empty, FILT-08), the body MUST show the no-match message in place of the
+empty message, in the same one spanning cell.
+- Examples (the test runs every row; three columns, Name with a text filter and Note with a categorical filter of the
+  options a and b, `rows []`, `status 'ready'`):
+
+  | Applied | The body's one cell, with `colspan="3"` |
+  |---|---|
+  | `search 'zz'` | "No matching rows." |
+  | `filters` with Name's text "zz" | "No matching rows." |
+  | `filters` with Note's selection ["a"] | "No matching rows." |
+  | `filters` with Name's text "  " first and Note's selection ["a"] (one entry of two applies) | "No matching rows." |
+  | `search '  '` and `filters` with Name's text "  " (both blank) | "No data." |
+  | `filters` with Note's selection [] | "No data." |
+  | neither: the application's own criteria emptied the rows | "No data." |
+
+  With `search 'zz'` and `status 'failed'`: "The data could not be loaded." is shown, and neither "No matching
+  rows." nor "No data." is; the same with `status 'loading'` and "Loading data…".
+- Reason: a user whose search or filter matches nothing learns that, not that the table holds no data (DataTables'
+  `language.zeroRecords`). The table knows only its own search and filters: rows that the application's own criteria
+  emptied keep the empty message, and the application words that case through `messages.empty`.
+- Layer: component.
+- Traces: PRD-B15, PRD-I1.
 
 **STATE-04** The table's `aria-busy` MUST be "true" exactly while `busy` is true or `status` is `loading`, and "false"
 otherwise.
@@ -3926,6 +3951,7 @@ for the code the examples below list.
   | `pressEnter` | "Press Enter to apply." | FILT-43, with `searchOnEnter` |
   | `textHiddenCharacter` | "The text contains a hidden character, often from pasted text. Clear the field and type the text again." | FILT-48, with U+0001 pasted |
   | `textTooLong` (a function of `maxLength`) | "Use at most 255 characters." for 255 | FILT-48, with 256 characters pasted |
+  | `searchPlaceholder` | none: no placeholder | FILT-71 |
 
 - Reason: consumers translate and reword without forking the component (PRD-I1, PRD-B25).
 - Layer: component.
@@ -3979,6 +4005,24 @@ show.
   vouch for a search it could not validate, as for the badges (FILT-08).
 - Layer: component.
 - Traces: PRD-B25.
+
+**FILT-71** The search field MUST carry `messages.searchPlaceholder` as its `placeholder` while that message is given
+and not blank, and no `placeholder` otherwise; a text filter's field MUST NOT carry one.
+- Examples (the test runs every row; `onsearch` given, and Name with a text filter, whose field is read with its
+  dialog open, FILT-01):
+
+  | `messages.searchPlaceholder` | The search field's `placeholder` | Name's field's `placeholder` |
+  |---|---|---|
+  | not given | none | none |
+  | "Name, code or note" | "Name, code or note" | none |
+  | "  " (blank: as not given, RND-06) | none | none |
+
+  With "Name, code or note", the search field's accessible name stays "Search".
+- Reason: DataTables' `language.searchPlaceholder` hints what the box searches; with no default, a table shows none
+  unless its application words one. The label stays the field's name, since a placeholder vanishes as the user types
+  (WCAG 3.3.2). A filter's field already names its column, so it gets none.
+- Layer: component.
+- Traces: PRD-B25, PRD-I1.
 
 **FILT-41** The search field MUST emit `onsearch` by the rules of FILT-01, FILT-27 and FILT-28.
 - Examples (the test runs every row; `search` is `""`):
@@ -6000,6 +6044,43 @@ and the replacement of a row by a new object, and an unchanged row MUST keep its
 - Layer: real browser (Chromium, Firefox, WebKit), since the computed style comes from the package's stylesheet.
 - Traces: PRD-T14.
 
+**THEME-67** A column whose `rowHeader` is `true` MUST render each of its data cells as `th` with `scope="row"`,
+carrying the classes and attributes a data cell carries and never `sdt-th`; any other value renders `td`.
+- Examples (the test runs every row; "a data cell's hooks" are `sdt-cell`, the column's `class`, `cellClass`'s
+  classes, `sdt-center` or `sdt-end` for its `align`, and `data-sdt-column`; the cells found with `querySelectorAll`
+  on the body rows):
+
+  | Columns | Name's data cells | Code's data cells |
+  |---|---|---|
+  | Name `rowHeader: true` | `th`, `scope="row"`; role `rowheader`, named "Beta" and "alpha" | `td`; role `cell` |
+  | Name and Code `rowHeader: true` | `th`, `scope="row"` | `th`, `scope="row"` |
+  | Name `rowHeader` not given, `false`, `null` or `"yes"` | `td` | `td` |
+  | Name `rowHeader: true`, `class: "lead"`, `align: "end"`, and `cellClass` giving `"c-x"` | `th` holding `sdt-cell`, `lead`, `sdt-end` and `c-x`, with `data-sdt-column="name"`, and not `sdt-th` | `td` |
+
+  In the first row, Name's header cell stays `th` with `scope="col"`, and the empty message's cell with `rows []`
+  stays one `td`.
+- Reason: a row header lets a screen reader name the row as it moves across its cells (WCAG 1.3.1; DataTables'
+  `columns.cellType`). It is a data cell in every other way, so the hooks an application styles body cells by reach
+  it. More than one row header column is allowed, as HTML allows. The flag is independent of `selection.name` and
+  `detailName`, which name the row in their own words; the styling guide advises that they agree.
+- Layer: component.
+- Traces: PRD-A2, PRD-T7.
+
+**THEME-68** A row header cell (THEME-67) MUST look as a data cell does, not as the engine's own `th`.
+- Examples (the test runs every row, on each host page of THEME-10, with `?rowheader`: the columns Name and Code, Name
+  `rowHeader: true`; in Chromium, Firefox and WebKit):
+
+  | Read | Then |
+  |---|---|
+  | the computed `font-weight`, `text-align`, `padding-*`, `background-color`, `color` and `border-*` of Name's first data cell | each equals that of Code's first data cell |
+  | the same with Name's `align` `'end'` (`?rowheader&align=end`, which also aligns Code) | `text-align` is `end` for both |
+  | the accessible tree of the first body row (Playwright's `ariaSnapshot`) | a `rowheader` "Beta" followed by a `cell` "B-2" |
+
+- Reason: the engine's `th` is bold and centred; a row header is still one of the row's values, so only its markup
+  changes (PRD-A2). The reset has the specificity of one element, so an application's rule wins (THEME-11).
+- Layer: real browser (Chromium, Firefox, WebKit).
+- Traces: PRD-A2, PRD-T17.
+
 **THEME-30** A sortable column's sort button, holding its text and its mark, MUST sit at the inline edge its `align`
 names.
 - Examples (the test runs every row; Code sortable, 300 CSS px wide while resizable (`columnState.widths`
@@ -6096,6 +6177,32 @@ line of RND-17 for the code below.
   from THEME-28, whose other rows this group's build runs before selection is built.
 - Layer: component.
 - Traces: PRD-T8.
+
+**THEME-66** The search field's placeholder MUST take the control border's colour at full opacity, and it MUST have a
+contrast of at least 4.5 against the page with each set of the example token set, and with the fallbacks on a page
+whose background follows its `color-scheme`.
+- Examples (each host page of THEME-10 with the controls of THEME-51 and `messages.searchPlaceholder` "Name or id";
+  the test runs every row in Chromium, Firefox and WebKit; the placeholder is read as the field's `::placeholder`;
+  "the control border" is `color-mix(in srgb, CanvasText 55%, Canvas)` computed on a reference element as SORT-29
+  computes it, or `--sdt-control-border` where it is set; "the page" is the first opaque `background-color` from the
+  field up, `Canvas` where none is):
+
+  | Case | The placeholder |
+  |---|---|
+  | no token: on the none host in the light and the dark `color-scheme`; on the Bootstrap host in the light one | its `color` is the control border, its `opacity` is "1", and its contrast against the page is at least 4.5 |
+  | `--sdt-control-border` set on the root element | its `color` is the token's value |
+  | the light and the dark set of `site/src/example-tokens.css`: its `--sdt-control-border` on the root element, its `--sdt-surface` as the body's background, as the example page gives it | its contrast against the page is at least 4.5 |
+
+- Reason: a placeholder is text (WCAG 1.4.3). The field's background is transparent, so the placeholder stands on the
+  page, as the field's border does; an engine's own placeholder colour is not the table's to vouch for, and Firefox
+  gives `::placeholder` an `opacity` of 0.54 of its own, which would dim any colour the stylesheet sets. The rule is
+  `:where(.sdt-field)::placeholder`, below one class (THEME-12), so an application's rule of a class or an element
+  wins in any load order. A token set that colours the border for 3:1 alone fails here: the styling guide says so.
+  The Bootstrap host keeps its white body under a dark `color-scheme`, where the fallback is a light grey (about 2.9:1
+  on white, computed from the fallback Chromium gave on 2026-12-08), as it is for the field's border: a page that
+  paints its own background checks the page pairs against it (`docs/styling.md`).
+- Layer: real browser (Chromium, Firefox, WebKit).
+- Traces: PRD-A12, PRD-B25, PRD-T4.
 
 **THEME-65** `cellClass`'s classes MUST NOT appear on the details cells or on a detail row's cell.
 - Example: `cellClass: () => 'low'`, `detail` given and `expanded` `['r1']`: every data cell of Name and Code holds
@@ -6877,6 +6984,7 @@ released there MUST move the dragged column to that column's place, as over its 
 | STATE-01 | PRD-B15 |
 | STATE-02 | PRD-B15 |
 | STATE-03 | PRD-B15 |
+| STATE-30 | PRD-B15, PRD-I1 |
 | STATE-04 | PRD-B15, PRD-K3 |
 | STATE-05 | PRD-B2, PRD-B1 |
 | STATE-06 | PRD-B15 |
@@ -7071,6 +7179,7 @@ released there MUST move the dragged column to that column's place, as over its 
 | FILT-55 | PRD-I1, PRD-B25 |
 | FILT-47 | PRD-I1, PRD-I2, PRD-B29, PRD-B7 |
 | FILT-40 | PRD-B25 |
+| FILT-71 | PRD-B25, PRD-I1 |
 | FILT-41 | PRD-B25, PRD-B6 |
 | FILT-42 | PRD-B25, PRD-B6 |
 | FILT-48 | PRD-B25, PRD-B6, PRD-A1 |
@@ -7194,12 +7303,15 @@ released there MUST move the dragged column to that column's place, as over its 
 | THEME-28 | PRD-T8 |
 | THEME-29 | PRD-T8, PRD-B1 |
 | THEME-26 | PRD-T14 |
+| THEME-67 | PRD-A2, PRD-T7 |
+| THEME-68 | PRD-A2, PRD-T17 |
 | THEME-30 | PRD-T14, PRD-I3 |
 | THEME-58 | PRD-T2, PRD-I3 |
 | THEME-31 | PRD-B16, PRD-T7, PRD-T14 |
 | THEME-53 | PRD-T8 |
 | THEME-54 | PRD-T8 |
 | THEME-65 | PRD-T8 |
+| THEME-66 | PRD-A12, PRD-B25, PRD-T4 |
 | THEME-55 | PRD-B16 |
 | THEME-56 | PRD-B16, PRD-T8 |
 | THEME-57 | PRD-E1 |
@@ -7288,12 +7400,12 @@ state in their own statements.
 | PRD-A11 | STK-04, A11Y-40, A11Y-41, A11Y-42, A11Y-49, THEME-42 | in full, by the clipping check of PRD section 4.3, which tests overlap between controls only |
 | PRD-B28 | FTR-01, FTR-02, FTR-03, FTR-04, FTR-05, FTR-06, FTR-07, FTR-08, FTR-09 | in full |
 | PRD-B27 | CHILD-01, CHILD-02, CHILD-03, CHILD-04, CHILD-05, CHILD-17, CHILD-14, CHILD-15, CHILD-11, CHILD-06, CHILD-07, CHILD-13, CHILD-08, CHILD-12, CHILD-16, CHILD-18, CHILD-19, CHILD-09, CHILD-10, ROWS-08 | in full |
-| PRD-B25 | FILT-40, FILT-41, FILT-42, FILT-48, FILT-43, FILT-44, FILT-49, FILT-57, FILT-58, FILT-45, FILT-46, FILT-32, FILT-55, FILT-54 | in full |
+| PRD-B25 | FILT-40, FILT-41, FILT-42, FILT-48, FILT-43, FILT-44, FILT-49, FILT-57, FILT-58, FILT-45, FILT-46, FILT-32, FILT-55, FILT-54, FILT-71, THEME-66 | in full |
 | PRD-B29 | FILT-52, FILT-18, FILT-64, FILT-12, FILT-47 | in full |
 | PRD-B8 | RND-12, FILT-08, FILT-22, FILT-09, FILT-24, FILT-10, FILT-25, FILT-70, FILT-30, FILT-26, FILT-54, FILT-31, FILT-46, FILT-23, FILT-50, FILT-51, COL-38 | in full |
 | PRD-B9 | PAGE-41, and PAGE-01 to PAGE-27 except PAGE-19 and PAGE-20 | in full |
 | PRD-B26 | PAGE-37, PAGE-38, PAGE-39, PAGE-40, PAGE-16, PAGE-19, I18N-01 | in full |
-| PRD-B15 | STATE-01, STATE-02, STATE-03, SEL-13, CHILD-17, STATE-04, STATE-06, STATE-07, STATE-08, A11Y-15, RND-13, A11Y-05, STATE-20, STATE-21, A11Y-21, STATE-28 | in full |
+| PRD-B15 | STATE-01, STATE-02, STATE-03, SEL-13, CHILD-17, STATE-04, STATE-06, STATE-07, STATE-08, A11Y-15, RND-13, A11Y-05, STATE-20, STATE-21, A11Y-21, STATE-28, STATE-30 | in full |
 | PRD-B16 | RND-05, RND-09, RND-10, RND-13, RND-14, RND-17, STATE-08, EXP-02, EXP-04, SORT-15, SORT-16, STATE-22, STATE-24, FILT-32, FILT-39, COL-25, SEL-10, CHILD-09, THEME-31, THEME-55, THEME-56, THEME-38, THEME-61, STK-11, FTR-06 | in full for the props so far; later groups state the faults of their own props in their own statements |
 | PRD-B17 | EXP-02, EXP-01, EXP-07 | in full |
 | PRD-B31 | EXP-04, EXP-06, EXP-05 | in full |
@@ -7303,13 +7415,13 @@ state in their own statements.
 | PRD-B23 | STATE-11, STATE-15, STATE-16, STATE-17, STATE-18, STATE-19, STATE-26, A11Y-25, A11Y-27, A11Y-28, A11Y-31 | in full |
 | PRD-B24 | STATE-18, STATE-19, STATE-20, STATE-21, STATE-22, STATE-23, STATE-24, STATE-25, STATE-26, STATE-28, A11Y-21, A11Y-23, A11Y-25, A11Y-26, A11Y-29, A11Y-30, A11Y-32 | in full |
 | PRD-A1 | A11Y-06, A11Y-07, A11Y-16, A11Y-18, THEME-03, THEME-06, SORT-09, SORT-13, SORT-29, SORT-18, SORT-19, SORT-20, SORT-21, SORT-22, PAGE-09, PAGE-11, PAGE-04, PAGE-24, PAGE-28, PAGE-29, PAGE-30, PAGE-34, PAGE-35, A11Y-25, THEME-15, FILT-13, FILT-15, FILT-02, FILT-34, FILT-69, FILT-11, FILT-12, FILT-07, FILT-20, FILT-21, FILT-63, FILT-08, FILT-48, COL-26, COL-27, COL-40, COL-08, COL-10, COL-13, COL-21, COL-32, SEL-01, SEL-06, CHILD-01, A11Y-43, A11Y-44, A11Y-39, A11Y-40, A11Y-41, A11Y-42, A11Y-45, A11Y-49, I18N-02, THEME-43, THEME-44, STK-08, FILT-56, FILT-64 | in part: "with none" (no tokens) is THEME-03, THEME-06, SORT-21, SORT-22, PAGE-34 and PAGE-35; "with the example tokens" is THEME-17 and THEME-33, the browser check a later theming branch's; target size is A11Y-39; the remaining criteria of PRD section 4.3 arrive with the controls they concern |
-| PRD-A2 | A11Y-01, A11Y-13, A11Y-09, A11Y-12, A11Y-08, A11Y-02, SEL-01, CHILD-01, A11Y-04, A11Y-03, SORT-06, SORT-08, A11Y-35, STK-09, SORT-28, FILT-56 | in full |
+| PRD-A2 | A11Y-01, A11Y-13, A11Y-09, A11Y-12, A11Y-08, A11Y-02, SEL-01, CHILD-01, A11Y-04, A11Y-03, SORT-06, SORT-08, A11Y-35, STK-09, SORT-28, FILT-56, THEME-67, THEME-68 | in full |
 | PRD-A3 | A11Y-12, A11Y-08, A11Y-10, FOOT-03, RND-14, SORT-11, PAGE-10, PAGE-05, PAGE-21, PAGE-06, PAGE-23, A11Y-17, A11Y-19, PAGE-33, STATE-25, A11Y-23, A11Y-24, A11Y-27, A11Y-28, A11Y-29, A11Y-30, A11Y-31, FILT-24, FILT-31, EXP-04, FILT-45, FILT-50, COL-29, COL-11, PAGE-40, CHILD-07, CHILD-13, CHILD-16, A11Y-37, A11Y-38, A11Y-48, I18N-03 | in part: focus and no-scroll after the intents of later groups, and the place of the sort buttons and "Reset table" in the Tab order, arrive as the later groups' own statements |
 | PRD-A4 | A11Y-05, A11Y-14, A11Y-15, A11Y-22, A11Y-20, A11Y-26, COL-12, COL-18, PAGE-39, CHILD-15, FILT-64, ROWS-08 | in full |
 | PRD-A5 | A11Y-50 | in part: NVDA in Firefox, Chrome and Edge runs the first task script (A11Y-50; the Playwright, axe and accessibility-tree half of the release gate is PRD-A1's statements); filters, loading, selection and moving a column are not in the script yet (#638), VoiceOver is not driven in CI (decision 011), and the release statement of the reader runs and the version records per release are #637; no reader is run by hand before 1.0 |
 | PRD-A8 | A11Y-11, THEME-45, COL-39, SORT-29 | in part: the Windows contrast-theme run holds A11Y-11's rows that the site's pages serve today (focus on the sort, pager, filter, local-data, slow-load and wide-table pages, the one-column and the rank-2 sort marks, the progress indicator, "Still loading", "Cancel" and "Try again"); the row boxes, the separators, the skip link and the full page come with their controls (#494); WebKit's limit is stated in PRD-D3 |
 | PRD-A10 | A11Y-16, SORT-18, PAGE-28, A11Y-46 | in part: the skip-link and dialog groups state their own controls in their own statements |
-| PRD-I1 | RND-06, SORT-17, PAGE-19, I18N-01, STATE-26, FILT-33, FILT-55, FILT-47, COL-23, COL-30, COL-36, PAGE-37, PAGE-38, SEL-11, CHILD-10, A11Y-47 | in part: later groups state their own words in their own statements |
+| PRD-I1 | RND-06, SORT-17, PAGE-19, I18N-01, STATE-26, FILT-33, FILT-55, FILT-47, COL-23, COL-30, COL-36, PAGE-37, PAGE-38, SEL-11, CHILD-10, A11Y-47, STATE-30, FILT-71 | in part: later groups state their own words in their own statements |
 | PRD-A9 | A11Y-36, A11Y-46, A11Y-48 | in full |
 | PRD-I2 | RND-06, SORT-17, I18N-01, FILT-47, COL-30, PAGE-37, PAGE-38 | in part: later groups state the numbers they show in their own statements |
 | PRD-S1 | FOOT-04, THEME-07 | in part: the client-rendered zero-violation half is `spec/site.md`'s (POL-01, POL-02, POL-04); the server-rendered half is `spec/package.md`'s (CON-03 to CON-05, its zero-violation check CON-07); no `eval`, `new Function` or string timers in the build comes with the built-package scans (PRD-K2) |
@@ -7320,9 +7432,9 @@ state in their own statements.
 | PRD-P1 | ROWS-01 | in full |
 | PRD-P6 | ROWS-02, ROWS-03, ROWS-04, ROWS-05, ROWS-06, ROWS-07, ROWS-08, ROWS-09 | in full |
 | PRD-K4 | ID-03, ROWS-04 | in part: the release and site specs prove it on the packed package and in three engines |
-| PRD-T4 | THEME-33, THEME-17, THEME-34, THEME-47 | in full |
+| PRD-T4 | THEME-33, THEME-17, THEME-34, THEME-47, THEME-66 | in full |
 | PRD-D9 | THEME-11, THEME-47 | in part: the overrides (THEME-11) and the place and form of the token table and the token-pair table; the consumer project's hook tests are CON-41, CON-45 and CON-46 of `spec/package.md`; the rest of the guide comes with the docs |
-| PRD-A12 | THEME-33, THEME-17, THEME-41, THEME-64 | in part: the browser check of computed colours in each theme view is THEME-64's for the surface, the stripe and the hover surface; the other surfaces come with a later theming branch |
+| PRD-A12 | THEME-33, THEME-17, THEME-41, THEME-64, THEME-66 | in part: the browser check of computed colours in each theme view is THEME-64's for the surface, the stripe and the hover surface; the other surfaces come with a later theming branch |
 | PRD-T10 | THEME-22, THEME-42, THEME-43, THEME-44, THEME-45 | in part: the P2 and P3 budgets of the variants are the performance group's |
 | PRD-T13 | THEME-25, THEME-38, THEME-41 | in part: the no-token view's sorted cells come with a later theming branch |
 | PRD-T1 | THEME-01, THEME-02, THEME-46, THEME-64 | in part: the built-package half of each scan runs once the package is built (PRD-K2) |
@@ -7333,7 +7445,7 @@ state in their own statements.
 | PRD-T16 | THEME-12 | in full |
 | PRD-T6 | THEME-62, THEME-63, THEME-64, THEME-61, THEME-20, THEME-41, THEME-36, THEME-38 | in part: the stripe on sticky cells comes with the sticky columns (#104) |
 | PRD-E1 | THEME-57 | in part: the stylesheet's static check; the JavaScript floor is eslint-plugin-compat's (docs/decisions/001-quality-tooling.md), and the browser runs are CI's jobs, neither stated here |
-| PRD-T7 | THEME-23, THEME-31, FTR-08 | in full |
+| PRD-T7 | THEME-23, THEME-31, FTR-08, THEME-67 | in full |
 | PRD-T8 | THEME-24, THEME-28, THEME-29, THEME-53, THEME-54, THEME-65, THEME-56 | in full |
 | PRD-T14 | THEME-27, THEME-26, THEME-30, THEME-31 | in full |
 | PRD-K3 | THEME-09, THEME-48, THEME-49, THEME-50, RND-18, STATE-04, A11Y-03, PAGE-04, FTR-01 | in full together with `spec/release.md` and `spec/package.md`: the public classes on their elements (THEME-09, THEME-49; THEME-48 and THEME-50 pin internal classes), the one-object argument of the functions and snippets in the props, and the three documented ARIA state selectors on their elements (`aria-busy` STATE-04, `aria-sort` A11Y-03, `aria-current="page"` PAGE-04); a consumer that passes its own words is untouched by a default-word change, as every fixed word is a prop with an English default (RND-06 and the word statements of each group: SORT-17, FILT-47, COL-23, COL-30, COL-36 and the rest PRD-I1 lists); the release notes, the mark of a breaking change, the deprecation rule and a token's fallback value are REL-09 and REL-11 of `spec/release.md`, the exports paths PKG-01 of `spec/package.md` |
