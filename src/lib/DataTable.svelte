@@ -8,6 +8,7 @@ The data table. Its props are {@link DataTableProps}.
   import { isEmpty, rowKey } from "./checks.js";
   import { columnOrder, movedColumnState } from "./columns.js";
   import { detailRows } from "./detail-rows.js";
+  import { handOver } from "./hand-over.svelte.js";
   import { appliedFilter, applies } from "./filters.js";
   import { nextExpanded, nextFilters } from "./intents.js";
   import { defaultMessages, mergeMessages } from "./messages.js";
@@ -483,7 +484,7 @@ The data table. Its props are {@link DataTableProps}.
   // last, or after 100 ms where no frame comes, as in a hidden page (ROWS-02, ROWS-03; decision record 015). A table
   // rendered on the server is in the document before its script runs, found by its root's id (equal after hydration,
   // ID-03), and its first render keeps every row (ROWS-04). Not under Svelte's experimental.async, where blocks update
-  // before this pre-effect: a stated limit, #616
+  // before this pre-effect: a stated limit, #688
   const PART = 250;
   const keyOf = (row: Row): string => rowKey(getRowId({ row }));
   const rootId = `${uid}-table`;
@@ -561,16 +562,12 @@ The data table. Its props are {@link DataTableProps}.
   );
   // Loading or busy, with valid input: what the slow-load feedback waits on (STATE-09)
   const pending = $derived(fault === null && (status === "loading" || busy));
-  // The slow-load state of PRD-B2; its first effect keeps focus off a Cancel that is about to go (A11Y-28; why it is
-  // there: see TableView)
+  // The slow-load state of PRD-B2
   const view = new TableView(
     () => pending,
-    // Only a browser run on Svelte's peer floor kills its mutant (CON-49; see view.svelte.ts)
-    // Stryker disable next-line ArrowFunction: see above
-    () => keepFocus(cancelButton),
     () => region,
   );
-  // The callback of "Cancel" while it is shown (STATE-17), nothing otherwise; the markup and the focus hand-off read it
+  // The callback of "Cancel" while it is shown (STATE-17), nothing otherwise; the markup reads it through shownCancel
   const cancel = $derived(view.still ? oncancel : undefined);
   // The callback of "Try again" while it is shown (STATE-23), nothing otherwise
   const retry = $derived(
@@ -627,26 +624,38 @@ The data table. Its props are {@link DataTableProps}.
         applies(change.state) ? change.state : null,
       ),
     );
-  // A button goes with the props: a props flush, where a pre-effect runs before the DOM update. Both are read, so
-  // either going reruns it
-  $effect.pre(() => {
-    const goneCancel = !cancel;
-    const goneRetry = !retry;
-    untrack(() => {
-      if (goneCancel) keepFocus(cancelButton);
-      if (goneRetry) keepFocus(retryButton);
-    });
-  });
+  // A button that goes with the props hands focus to the table first (A11Y-28, A11Y-30), and so does a detail row that
+  // closes while focus is inside it, to its row's button (CHILD-13). The markup reads the copies handOver keeps, which
+  // follow `cancel`, `retry` and `open` only after the hand-off: in Svelte's default compile and under
+  // experimental.async alike (#616; why: see hand-over.svelte.ts). A press reads the copy; the button is drawn only
+  // while it holds a callback, so its `?.` never finds none
+  const shownCancel = handOver(
+    () => cancel,
+    (next) => {
+      if (!next) keepFocus(cancelButton);
+    },
+  );
+  const shownRetry = handOver(
+    () => retry,
+    (next) => {
+      if (!next) keepFocus(retryButton);
+    },
+  );
+  // Stryker disable next-line OptionalChaining: unreachable, see above
+  const pressCancel = (): void => shownCancel.current?.();
+  // Stryker disable next-line OptionalChaining: unreachable, see above
+  const pressRetry = (): void => shownRetry.current?.();
   // The drawn detail rows, which each detail row's bind:this keeps (CHILD-13)
   const drawnDetails = detailRows();
-  // When `expanded` closes a detail row that holds focus and its row stays, focus moves to that row's button, not to
-  // the page body (CHILD-13); the button is in the row directly before the detail row. As for "Cancel" above, a
-  // pre-effect runs before the DOM update removes the detail row (not under Svelte's experimental.async, where blocks
-  // update first: a stated limit, #616). With no `detail` the button goes too, so focus is not moved
-  $effect.pre(() => {
-    if (fault !== null || !detail) return;
-    const kept = open;
-    untrack(() => {
+  // The open rows as drawn. A detail row that closes while focus is inside it and whose row stays hands focus to that
+  // row's button, which is in the row directly before the detail row. With invalid input no row is drawn (and `open`
+  // may not be readable), so none is open, one set for every such flush; with no `detail` the button goes too, so focus
+  // is not moved
+  const noneOpen: ReadonlySet<string> = new Set();
+  const shownOpen = handOver(
+    () => (fault === null ? open : noneOpen),
+    (kept) => {
+      if (!detail) return;
       const closing = drawnDetails.closing(kept);
       if (closing === null) return;
       const [key, element] = closing;
@@ -656,8 +665,8 @@ The data table. Its props are {@link DataTableProps}.
             ":scope > td.sdt-control > button",
           ) as HTMLElement
         ).focus();
-    });
-  });
+    },
+  );
 </script>
 
 <div class="sdt" id={rootId}>
@@ -713,11 +722,11 @@ The data table. Its props are {@link DataTableProps}.
           {words.stopped}
         </div>{/if}
     </div>
-    {#if cancel}<button
+    {#if shownCancel.current}<button
         class="sdt-button"
         bind:this={cancelButton}
         type="button"
-        onclick={() => cancel()}
+        onclick={pressCancel}
       >
         {words.cancel}
       </button>{/if}
@@ -820,7 +829,7 @@ The data table. Its props are {@link DataTableProps}.
                  page is being added in parts (ROWS-02) -->
             {#each drawnRows as row, index (rowKey(getRowId({ row })))}
               {@const rowId = getRowId({ row })}
-              {@const isOpen = open.has(rowKey(rowId))}
+              {@const isOpen = shownOpen.current.has(rowKey(rowId))}
               <tr class={["sdt-row", rowClass?.({ row })]}>
                 {#if selection}{@const shown = selection.isSelected({ row })}<td
                     class="sdt-cell sdt-control"
@@ -924,11 +933,11 @@ The data table. Its props are {@link DataTableProps}.
           </tfoot>{/if}
       </table>
     </div>
-    {#if retry}<button
+    {#if shownRetry.current}<button
         class="sdt-button"
         bind:this={retryButton}
         type="button"
-        onclick={() => retry()}
+        onclick={pressRetry}
       >
         {words.retry}
       </button>{/if}

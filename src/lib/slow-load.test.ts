@@ -489,7 +489,8 @@ describe("A11Y-26", () => {
 });
 
 // No marker: A11Y-28 is a real-browser statement (site/browser/slow-load.spec.ts); these rows pin the focus move in the
-// simulated DOM, where the unit gate and mutation testing can see it
+// simulated DOM, where the unit gate and mutation testing can see it. The rows of the move itself are in
+// focus-handoff.test.ts, which runs in both compiles; these are the ones only the default run holds
 describe("A11Y-28, the focus move of a focused Cancel in the simulated DOM", () => {
   const oncancel = (): void => {};
   const focused = (): Element | null => document.activeElement;
@@ -497,40 +498,6 @@ describe("A11Y-28, the focus move of a focused Cancel in the simulated DOM", () 
     within(container).getByRole("button", { name: "Cancel" });
   const tableOf = (container: HTMLElement): HTMLElement =>
     within(container).getByRole("table");
-
-  it.each<[string, Partial<DataTableProps<Item>>]>([
-    ["ready with two rows", { rows: twoRows }],
-    ["stopped", { status: "stopped" }],
-    ["failed", { status: "failed" }],
-  ])(
-    "moves focus to the table without scrolling when the consumer passes %s",
-    async (_row, props) => {
-      const table = mount({ status: "loading", oncancel });
-      await table.at(6000);
-      const cancel = cancelOf(table.container);
-      cancel.focus();
-      expect(focused()).toBe(cancel);
-      const focus = vi.spyOn(HTMLElement.prototype, "focus");
-      try {
-        await table.change({ ...props, oncancel });
-        expect(focused()).toBe(tableOf(table.container));
-        expect(tableOf(table.container).getAttribute("tabindex")).toBe("-1");
-        expect(focus).toHaveBeenLastCalledWith({ preventScroll: true });
-      } finally {
-        focus.mockRestore();
-      }
-    },
-  );
-
-  it("moves focus to the table when the consumer stops passing oncancel", async () => {
-    const table = mount({ status: "loading", oncancel });
-    await table.at(6000);
-    const cancel = cancelOf(table.container);
-    cancel.focus();
-    expect(focused()).toBe(cancel);
-    await table.change({ status: "loading", oncancel: undefined });
-    expect(focused()).toBe(tableOf(table.container));
-  });
 
   it("takes the tabindex off the table when focus leaves it", async () => {
     const table = mount({ status: "loading", oncancel });
@@ -541,20 +508,6 @@ describe("A11Y-28, the focus move of a focused Cancel in the simulated DOM", () 
     try {
       expect(focused()).toBe(tableOf(table.container));
       outside.focus();
-      expect(tableOf(table.container).hasAttribute("tabindex")).toBe(false);
-    } finally {
-      outside.remove();
-    }
-  });
-
-  it("leaves focus alone when a Cancel without focus goes", async () => {
-    const table = mount({ status: "loading", oncancel });
-    await table.at(6000);
-    const outside = document.body.appendChild(document.createElement("button"));
-    try {
-      outside.focus();
-      await table.change({ rows: twoRows, oncancel });
-      expect(focused()).toBe(outside);
       expect(tableOf(table.container).hasAttribute("tabindex")).toBe(false);
     } finally {
       outside.remove();
@@ -587,34 +540,6 @@ describe("A11Y-30, the focus move of a focused Try again in the simulated DOM", 
     within(container).getByRole("button", { name });
   const tableOf = (container: HTMLElement): HTMLElement =>
     within(container).getByRole("table");
-
-  it.each<[string, "stopped" | "failed", Partial<DataTableProps<Item>>]>([
-    ["stopped, then loading", "stopped", { status: "loading" }],
-    ["failed, then loading", "failed", { status: "loading" }],
-    ["stopped, then ready with two rows", "stopped", { rows: twoRows }],
-  ])(
-    "moves focus to the table when a focused Try again goes: %s",
-    async (_row, first, next) => {
-      const table = mount({ status: first, onretry });
-      const retry = button(table.container, "Try again");
-      retry.focus();
-      expect(focused()).toBe(retry);
-      await table.change({ ...next, onretry });
-      expect(focused()).toBe(tableOf(table.container));
-    },
-  );
-
-  it("leaves focus alone when a Try again without focus goes", async () => {
-    const table = mount({ status: "stopped", onretry });
-    const outside = document.body.appendChild(document.createElement("button"));
-    try {
-      outside.focus();
-      await table.change({ status: "loading", onretry });
-      expect(focused()).toBe(outside);
-    } finally {
-      outside.remove();
-    }
-  });
 
   it("keeps focus on a focused Cancel when Try again goes", async () => {
     const table = mount(both);

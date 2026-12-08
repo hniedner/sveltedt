@@ -20,41 +20,17 @@ export interface Release {
 
 // Each sentence is true of the views it links: where a test page only records a press, the sentence says so.
 export const release: Release = {
-  version: "0.8.0",
+  version: "0.8.1",
   features: [
     {
-      name: "No-match message",
+      name: "Focus kept when a control goes, also under experimental.async",
       sentence:
-        'While the table is ready with no rows and its search or a column filter applies, its one body cell says "No matching rows." (messages.noMatch) in place of "No data.": on the local page, type a word no row holds into Search.',
+        'When "Try again" or "Cancel" goes while it has focus, focus moves to the table, and when a detail row closes while focus is inside it, to that row\'s details button, not to the page body, now also when the application compiles with Svelte\'s experimental.async: the failing connection page shows "Try again"; press it with the keyboard and focus moves to the table. This site is compiled without that option, which the unit tests cover.',
       views: [
         {
-          label: "Search on the local page",
-          href: "/local.html",
-          shows: "Item 22",
-        },
-      ],
-    },
-    {
-      name: "Search placeholder",
-      sentence:
-        "The search box may show a placeholder text (messages.searchPlaceholder), none by default, in the control border's colour at full opacity, while its label stays its name: the host page's Search box shows \"Name or id\".",
-      views: [
-        {
-          label: "The search placeholder on the host page",
-          href: "/host-none.html?controls&placeholder",
-          shows: "Search",
-        },
-      ],
-    },
-    {
-      name: "Row header cells",
-      sentence:
-        "A column's rowHeader makes its body cells row headers (th scope=\"row\"), which a screen reader reads as the row's name, with the look of the other cells: on the host page, Name's cells Beta and alpha are row headers.",
-      views: [
-        {
-          label: "Row headers on the host page",
-          href: "/host-none.html?rowheader",
-          shows: "Beta",
+          label: "Try again on the failing connection page",
+          href: "/connection.html?fail",
+          shows: "The data could not be loaded.",
         },
       ],
     },

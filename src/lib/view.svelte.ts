@@ -1,5 +1,3 @@
-import { untrack } from "svelte";
-
 // A focus by script on a region that is no Tab stop: tabindex -1 for that focus, gone when the region loses it, unless
 // A11Y-12 has made it a stop (0) meanwhile. Once per focus: a region that already holds -1 has its blur listener
 function holdFocus(box: HTMLElement): void {
@@ -37,27 +35,15 @@ export class TableView {
   readonly #region: () => HTMLElement | null;
 
   // Built only while a component initialises (its effects need that context), at the place the table's script gives
-  // it. `pending` is read in the first effect, so a change of it reruns that one; `ending` is the table's focus
-  // hand-off; `region` is the element the Tab stop belongs to, null while there is none
-  constructor(
-    pending: () => boolean,
-    ending: () => void,
-    region: () => HTMLElement | null,
-  ) {
+  // it. `pending` is read in the first effect, so a change of it reruns that one; `region` is the element the Tab stop
+  // belongs to, null while there is none
+  constructor(pending: () => boolean, region: () => HTMLElement | null) {
     this.#region = region;
     // 1 s of pending without a gap shows the indicator (STATE-09); a gap clears the delay. Once nothing is pending and
     // the minimum has passed, the indicator goes (STATE-10) and the still-loading text with it (STATE-12)
     $effect(() => {
       if (!pending()) {
         if (!this.held) {
-          // A block that depends on state a plain $effect writes is removed in the same flush, before any pre-effect
-          // runs (measured with Svelte 5.57.3, an effect-order detail that may change): so focus is kept here, in the
-          // effect that writes `still`, before it is written. Under Svelte 5.57.1, the peer floor, A11Y-28's browser
-          // rows fail without this call; under 5.59.2 the table's pre-effect alone keeps focus (measured 2026-12-06).
-          // Only a browser run on 5.57.1 kills its mutant: CON-49's rows (spec/package.md), which the mutation run does
-          // not reach
-          // Stryker disable next-line CallExpression: see above
-          untrack(ending);
           this.shown = false;
           this.still = false;
         }
