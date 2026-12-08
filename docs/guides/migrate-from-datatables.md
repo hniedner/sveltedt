@@ -1,11 +1,12 @@
 # Migrating from DataTables
 
 This guide maps DataTables to SvelteDT, entry by entry. For every option, feature, event, sent server-side parameter,
-returned data entry and API method of DataTables' core reference index, and every option, feature, event, button and API
-method of the extensions Buttons, ColReorder, FixedColumns, FixedHeader, Responsive, SearchBuilder, SearchPanes and
-Select, as listed in the [snapshot of that index](../datatables-index.md) (DataTables 3.1.6), it gives the SvelteDT
-equivalent or the reason there is none, and it gives every entry of the [departures from DataTables](../departures.md)
-with its reason. An extension's entries are under its own headings, such as Select: options.
+returned data entry and API method of DataTables' core reference index, and every option, feature, event, button,
+content type and API method of the extensions AutoFill, Buttons, ColReorder, ColumnControl, FixedColumns, FixedHeader,
+KeyTable, Responsive, RowGroup, RowReorder, Scroller, SearchBuilder, SearchPanes and Select, as listed in the
+[snapshot of that index](../datatables-index.md) (DataTables 3.1.6), it gives the SvelteDT equivalent or the reason
+there is none, and it gives every entry of the [departures from DataTables](../departures.md) with its reason. An
+extension's entries are under its own headings, such as Select: options.
 
 SvelteDT has no imperative API: there is no table object to call, and no events to listen to. What a DataTables call,
 option or event does is done by a prop, a callback or a snippet, or is a departure with its reason; nothing here is
@@ -13,12 +14,12 @@ answered by a method to add later.
 
 The guide is written in parts. The tables below hold the entries answered so far; every other entry is under
 [Not answered yet](#not-answered-yet), sorted as `equivalent` (SvelteDT has it, and its line is still to write),
-`departure` (an entry of the departure list answers it) or `open` (its prop, callback, snippet or departure is still
-to decide or build; not the status "open" of the departure list). Those lists hold names only. A docs test fails when
-an entry of the snapshot or of the departure list is in neither place or in both, or when a name is no such entry.
-The other extensions' entries (AutoFill, KeyTable, Editor and the rest), their API methods included, are not in the
-snapshot yet; they follow in later parts. Four parameters that DataTables 3.1.6 sends without listing them in
-its manual (`search[fixed]`, `search[groups]`, `search[groupsFixed]`, `columns[i][search][fixed]`) are not covered.
+`departure` (an entry of the departure list answers it) or `open` (its prop, callback, snippet or departure is still to
+decide or build; not the status "open" of the departure list). Those lists hold names only. A docs test fails when an
+entry of the snapshot or of the departure list is in neither place or in both, or when a name is no such entry. The
+entries of StateRestore, CardView and Editor, their API methods included, are not in the snapshot yet; they follow in a
+later part. Four parameters that DataTables 3.1.6 sends without listing them in its manual (`search[fixed]`,
+`search[groups]`, `search[groupsFixed]`, `columns[i][search][fixed]`) are not covered.
 
 ## Options
 
@@ -46,6 +47,21 @@ its manual (`search[fixed]`, `search[groups]`, `search[groupsFixed]`, `columns[i
 | ---------- | -------- |
 
 ## API
+
+| DataTables | SvelteDT |
+| ---------- | -------- |
+
+## AutoFill: options
+
+| DataTables | SvelteDT |
+| ---------- | -------- |
+
+## AutoFill: events
+
+| DataTables | SvelteDT |
+| ---------- | -------- |
+
+## AutoFill: API
 
 | DataTables | SvelteDT |
 | ---------- | -------- |
@@ -90,6 +106,26 @@ its manual (`search[fixed]`, `search[groups]`, `search[groupsFixed]`, `columns[i
 | DataTables | SvelteDT |
 | ---------- | -------- |
 
+## ColumnControl: options
+
+| DataTables | SvelteDT |
+| ---------- | -------- |
+
+## ColumnControl: buttons
+
+| DataTables | SvelteDT |
+| ---------- | -------- |
+
+## ColumnControl: content
+
+| DataTables | SvelteDT |
+| ---------- | -------- |
+
+## ColumnControl: API
+
+| DataTables | SvelteDT |
+| ---------- | -------- |
+
 ## FixedColumns: options
 
 | DataTables | SvelteDT |
@@ -120,6 +156,21 @@ its manual (`search[fixed]`, `search[groups]`, `search[groupsFixed]`, `columns[i
 | DataTables | SvelteDT |
 | ---------- | -------- |
 
+## KeyTable: options
+
+| DataTables | SvelteDT |
+| ---------- | -------- |
+
+## KeyTable: events
+
+| DataTables | SvelteDT |
+| ---------- | -------- |
+
+## KeyTable: API
+
+| DataTables | SvelteDT |
+| ---------- | -------- |
+
 ## Responsive: options
 
 | DataTables | SvelteDT |
@@ -131,6 +182,46 @@ its manual (`search[fixed]`, `search[groups]`, `search[groupsFixed]`, `columns[i
 | ---------- | -------- |
 
 ## Responsive: API
+
+| DataTables | SvelteDT |
+| ---------- | -------- |
+
+## RowGroup: options
+
+| DataTables | SvelteDT |
+| ---------- | -------- |
+
+## RowGroup: events
+
+| DataTables | SvelteDT |
+| ---------- | -------- |
+
+## RowGroup: API
+
+| DataTables | SvelteDT |
+| ---------- | -------- |
+
+## RowReorder: options
+
+| DataTables | SvelteDT |
+| ---------- | -------- |
+
+## RowReorder: events
+
+| DataTables | SvelteDT |
+| ---------- | -------- |
+
+## RowReorder: API
+
+| DataTables | SvelteDT |
+| ---------- | -------- |
+
+## Scroller: options
+
+| DataTables | SvelteDT |
+| ---------- | -------- |
+
+## Scroller: API
 
 | DataTables | SvelteDT |
 | ---------- | -------- |
@@ -292,6 +383,21 @@ its manual (`search[fixed]`, `search[groups]`, `search[groupsFixed]`, `columns[i
   `tables().footer()`, `tables().header()`, `tables().nodes()`, `to$()`, `toArray()`, `toJQuery()`, `trigger()`,
   `unique()`, `unshift()`
 
+### AutoFill: options
+
+- departure: `autoFill`, `autoFill.alwaysAsk`, `autoFill.columns`, `autoFill.editor`, `autoFill.enable`,
+  `autoFill.focus`, `autoFill.horizontal`, `autoFill.update`, `autoFill.vertical`, `language.autoFill`,
+  `language.autoFill.button`, `language.autoFill.cancel`, `language.autoFill.fill`, `language.autoFill.fillHorizontal`,
+  `language.autoFill.fillVertical`, `language.autoFill.increment`, `language.autoFill.info`
+
+### AutoFill: events
+
+- departure: `autoFill`, `preAutoFill`
+
+### AutoFill: API
+
+- departure: `autoFill().disable()`, `autoFill().enable()`, `autoFill().enabled()`
+
 ### Buttons: options
 
 - equivalent: `buttons`, `buttons.buttons`
@@ -345,6 +451,29 @@ its manual (`search[fixed]`, `search[groups]`, `search[groupsFixed]`, `columns[i
 - departure: `colReorder.transpose()`
 - open: `colReorder.disable()`, `colReorder.enable()`
 
+### ColumnControl: options
+
+- equivalent: `columnControl`, `columns.columnControl`, `language.columnControl`
+- departure: `columnControl.className`, `columnControl.content`, `columnControl.target`
+
+### ColumnControl: buttons
+
+- equivalent: `ccSearchClear`
+
+### ColumnControl: content
+
+- equivalent: `colVis`, `colVisDropdown`, `order`, `orderAddAsc`, `orderAddDesc`, `orderAsc`, `orderClear`, `orderDesc`,
+  `orderRemove`, `orderStatus`, `reorder`, `reorderLeft`, `reorderRight`, `search`, `searchClear`, `searchDropdown`,
+  `searchList`, `searchText`
+- departure: `dropdown`, `rowGroup`, `rowGroupAdd`, `rowGroupClear`, `rowGroupRemove`, `searchDateTime`, `searchNumber`,
+  `spacer`, `title`
+- open: `info`
+
+### ColumnControl: API
+
+- equivalent: `column().columnControl.searchClear()`, `column().columnControl.searchList()`,
+  `columns().columnControl.searchClear()`, `columns().columnControl.searchList()`
+
 ### FixedColumns: options
 
 - open: `fixedColumns`, `fixedColumns.end`, `fixedColumns.left`, `fixedColumns.leftColumns`, `fixedColumns.right`,
@@ -373,6 +502,19 @@ its manual (`search[fixed]`, `search[groups]`, `search[groupsFixed]`, `columns[i
 - open: `fixedHeader.adjust()`, `fixedHeader.disable()`, `fixedHeader.enable()`, `fixedHeader.enabled()`,
   `fixedHeader.footerOffset()`, `fixedHeader.headerOffset()`
 
+### KeyTable: options
+
+- departure: `keys`, `keys.blurable`, `keys.className`, `keys.clipboard`, `keys.clipboardOrthogonal`, `keys.columns`,
+  `keys.editOnFocus`, `keys.editor`, `keys.focus`, `keys.keys`, `keys.tabIndex`
+
+### KeyTable: events
+
+- departure: `key`, `key-blur`, `key-focus`, `key-prefocus`, `key-refocus`, `key-return-submit`
+
+### KeyTable: API
+
+- departure: `cell().focus()`, `cell.blur()`, `keys.disable()`, `keys.enable()`, `keys.enabled()`, `keys.move()`
+
 ### Responsive: options
 
 - open: `columns.responsivePriority`, `responsive`, `responsive.breakpoints`, `responsive.details`,
@@ -388,6 +530,41 @@ its manual (`search[fixed]`, `search[groups]`, `search[groupsFixed]`, `columns[i
 - departure: `responsive.index()`
 - open: `column().responsiveHidden()`, `columns().responsiveHidden()`, `responsive.hasHidden()`, `responsive.rebuild()`,
   `responsive.recalc()`
+
+### RowGroup: options
+
+- departure: `rowGroup`, `rowGroup.className`, `rowGroup.dataSrc`, `rowGroup.emptyDataGroup`, `rowGroup.enable`,
+  `rowGroup.endClassName`, `rowGroup.endRender`, `rowGroup.startClassName`, `rowGroup.startRender`
+
+### RowGroup: events
+
+- departure: `rowgroup-datasrc`
+
+### RowGroup: API
+
+- departure: `rowGroup().dataSrc()`, `rowGroup().disable()`, `rowGroup().enable()`, `rowGroup().enabled()`
+
+### RowReorder: options
+
+- departure: `rowReorder.editor`, `rowReorder.formOptions`
+- open: `rowReorder`, `rowReorder.cancelable`, `rowReorder.dataSrc`, `rowReorder.enable`, `rowReorder.selector`,
+  `rowReorder.snapX`, `rowReorder.update`
+
+### RowReorder: events
+
+- open: `pre-row-reorder`, `row-reorder`, `row-reorder-canceled`, `row-reorder-changed`, `row-reordered`
+
+### RowReorder: API
+
+- open: `rowReorder.disable()`, `rowReorder.enable()`
+
+### Scroller: options
+
+- departure: `scroller`, `scroller.boundaryScale`, `scroller.displayBuffer`, `scroller.rowHeight`, `scroller.serverWait`
+
+### Scroller: API
+
+- departure: `row().scrollTo()`, `scroller.measure()`, `scroller.page()`, `scroller.toPosition()`
 
 ### SearchBuilder: options
 
