@@ -37,8 +37,8 @@
   to `main`, calls `tag.yml` after `gate`). `tag.yml`: `tag` (**the tag job**: creates the version tag and the draft
   GitHub release, and starts the release run on the tag). `release.yml`: `build` (**the build job**: packs the
   tarball of the tag), `publish` (**the publish job**: runs `npm publish`), `finish` (**the finish job**: attaches
-  the tarball and publishes the GitHub release), `deploy` (**the deploy job**: deploys the public site to GitHub
-  Pages).
+  the tarball and publishes the GitHub release), `site` (**the site job**: builds the public site's gallery),
+  `deploy` (**the deploy job**: deploys the gallery to GitHub Pages).
 - **A stable version** is three numbers (`0.2.1`); **a prerelease** adds `-<identifier>.<number>`
   (`0.1.0-rehearsal.0`). **A published release** is a GitHub release that is not a draft. **The shipped files** are
   those the packed package is made of: `src/lib/`, `package.json`, `LICENSE`, `NOTICE` and `README.md`.
@@ -555,25 +555,29 @@ list the changes PRD-K3 calls breaking.
 - Layer: review.
 - Traces: PRD-K3.
 
-**REL-12** The build job MUST build the site (`pnpm site:build`, a step with no `if`, `continue-on-error` or
-`shell`, so a site that does not build stops the release before npm) and upload only its gallery folder,
-`site/dist/gallery`, with `actions/upload-pages-artifact`, kept for 30 days. The deploy job MUST need the build job
-and the finish job, run in the `github-pages` environment on a GitHub-hosted runner, and be skipped for a prerelease
-(its `if` runs it only when the build job's version holds no `-`). It MUST hold no permission but `pages: write` and
-`id-token: write`, and no key but its environment, `if`, needs, permissions, runner, steps and timeout. Its one step
-MUST be `actions/deploy-pages`, with no key but `id`, `name` and `uses`.
+**REL-12** The site job MUST need the build job and the finish job and be skipped for a prerelease (its `if` runs it
+only when the build job's version holds no `-`). It MUST build the site (`pnpm site:build`, in a step with no `if`,
+`continue-on-error` or `shell`) and upload only its gallery folder, `site/dist/gallery`, with
+`actions/upload-pages-artifact`, kept for 30 days; no other job of `release.yml` MUST build the site or upload a Pages
+artifact. The deploy job MUST need the site job and run in the `github-pages` environment on a GitHub-hosted runner,
+with no permission but `pages: write` and `id-token: write` and no key but its environment, needs, permissions,
+runner, steps and timeout. Its one step MUST be `actions/deploy-pages`, pinned by commit SHA, with no key but `id`,
+`name` and `uses`.
 - Held by review: what the gallery holds (`spec/site.md` section 14). The `github-pages` environment admits `main`
   and `v*` tags, and Pages builds from GitHub Actions (repository settings).
-- Examples: `v0.9.0` deploys the gallery once its release is published; `v0.9.0-rehearsal.0` deploys nothing; an
-  approval that waits three days still finds the artifact; a declined release deploys nothing. Canary rows: `finish`
-  missing from the deploy job's needs; a checkout or a `run` step in the deploy job; the deploy job without its
-  prerelease `if`; the site build with `continue-on-error`; the upload without `retention-days`; the upload of
-  `site/dist`; `contents: write` on the deploy job.
+- Examples: `v0.9.0` deploys the gallery once its release is published; `v0.9.0-rehearsal.0` deploys nothing; a
+  declined release deploys nothing; a failed deploy re-run a week later still finds the artifact. Canary rows (one per
+  clause): the site job without `finish` or `build` in its needs, without its prerelease `if` or with `always()`; the
+  site build with `continue-on-error`, or in the build job; the upload without `retention-days`, kept one day, of
+  `site/dist` or with hidden files; the deploy job without `site` in its needs, in another environment, self-hosted,
+  with an `if`, `continue-on-error` or `contents: write`; a checkout or a `run` step in the deploy job; an `env` on its
+  step; `deploy-pages` by tag, or another action as its step.
 - Reason: PRD-W10 deploys the public site from each release tag. After the finish job, the site never shows a version
-  that is not on npm and on the release page. A prerelease would replace the stable site with a page nothing links
-  to. The upload's default retention is one day, shorter than an approval may wait. The deploy job holds the Pages
-  token, so, like the publish job (REL-05), it runs no repository code. Only the gallery is published, never the test
-  site's canary or host pages.
+  that is not on npm and on the release page, and the site's toolchain (Vite, Tailwind and their native binaries)
+  never runs on the runner, or in the run, before the checked tarball is published. A prerelease would replace the
+  stable site with a page nothing links to. The deploy job holds the Pages token, so, like the publish job (REL-05),
+  it runs no repository code. Only the gallery is published, never the test site's canary or host pages. The upload's
+  default retention of one day would leave a failed deploy only a day to be re-run.
 - Layer: static check.
 - Traces: PRD-W10.
 

@@ -416,16 +416,36 @@ const RULES: Rule[] = [
     "the finish job attaches the tarball, then publishes the release",
     (v) => inOrder(finishRun(v), "gh release upload", "gh release edit"),
   ],
-  // ---- REL-12: the build job uploads the gallery; the deploy job, after the finish job, runs no repository code
+  // ---- REL-12: the site job builds the gallery after the release is published; the deploy job runs no repository code
   [
     "REL-12",
     RELEASE,
-    "the build job builds the site in a step that stops the job when it fails, and uploads only site/dist/gallery as the Pages artifact, kept 30 days",
+    "the site job needs the build and finish jobs and is skipped for a prerelease",
     (v) => {
-      const s = steps(relJob(v, "build"));
-      const w = m(s.find(pagesUpload)?.with);
+      const j = relJob(v, "site");
+      const needs = list(j.needs);
       return (
-        s.some((x) => plain(x) && /^pnpm (?:run )?site:build$/.test(run(x))) &&
+        needs.includes("build") &&
+        needs.includes("finish") &&
+        cond(j.if) === "!contains(needs.build.outputs.version, '-')"
+      );
+    },
+  ],
+  [
+    "REL-12",
+    RELEASE,
+    "only the site job builds the site, in a step that stops the job when it fails, and uploads only site/dist/gallery as the Pages artifact, kept 30 days",
+    (v) => {
+      const s = steps(relJob(v, "site"));
+      const w = m(s.find(pagesUpload)?.with);
+      const site = (x: Map_): boolean => /\bsite:build\b/.test(run(x));
+      return (
+        s.some((x) => plain(x) && site(x)) &&
+        Object.entries(m(v.release.jobs)).every(
+          ([id, j]) =>
+            id === "site" ||
+            !steps(m(j)).some((x) => site(x) || pagesUpload(x)),
+        ) &&
         keys(w) === "path retention-days" &&
         w.path === "site/dist/gallery" &&
         String(w["retention-days"]) === "30"
@@ -435,17 +455,14 @@ const RULES: Rule[] = [
   [
     "REL-12",
     RELEASE,
-    "the deploy job needs the build and finish jobs, runs in github-pages on a GitHub-hosted runner, and is skipped for a prerelease",
+    "the deploy job needs the site job and runs in github-pages on a GitHub-hosted runner",
     (v) => {
       const j = relJob(v, "deploy");
-      const needs = list(j.needs);
       return (
-        needs.includes("build") &&
-        needs.includes("finish") &&
+        list(j.needs).includes("site") &&
         (j.environment === "github-pages" ||
           m(j.environment).name === "github-pages") &&
-        HOSTED.test(String(j["runs-on"])) &&
-        cond(j.if) === "!contains(needs.build.outputs.version, '-')"
+        HOSTED.test(String(j["runs-on"]))
       );
     },
   ],
@@ -458,7 +475,7 @@ const RULES: Rule[] = [
       const s = steps(j);
       return (
         Object.keys(j).every((k) =>
-          "environment if needs permissions runs-on steps timeout-minutes"
+          "environment needs permissions runs-on steps timeout-minutes"
             .split(" ")
             .includes(k),
         ) &&
@@ -1065,15 +1082,47 @@ const REL07: Table = [
   ],
 ];
 const uploadWith = (d: Map_): Map_ =>
-  m(steps(jobIn(d, "build")).find(pagesUpload)?.with);
+  m(steps(jobIn(d, "site")).find(pagesUpload)?.with);
 const deployStep = (d: Map_): Map_ => steps(jobIn(d, "deploy"))[0] ?? {};
 const REL12: Table = [
   [
-    "the site build removed from the build job",
+    "the site job without needs: finish",
+    true,
+    R,
+    (d) => void (jobIn(d, "site").needs = ["build"]),
+  ],
+  [
+    "the site job without needs: build",
+    true,
+    R,
+    (d) => void (jobIn(d, "site").needs = ["finish"]),
+  ],
+  [
+    "the site job without its prerelease if",
+    true,
+    R,
+    (d) => void delete jobIn(d, "site").if,
+  ],
+  [
+    "the site job's if always()",
+    true,
+    R,
+    (d) => void (jobIn(d, "site").if = "${{ always() }}"),
+  ],
+  [
+    "the prerelease if without its ${{ }}",
+    false,
+    R,
+    (d) =>
+      void (jobIn(d, "site").if =
+        "!contains(needs.build.outputs.version, '-')"),
+  ],
+  [
+    "the site build removed from the site job",
     true,
     R,
     (d) =>
-      void (jobIn(d, "build").steps = steps(jobIn(d, "build")).filter(
+      void (jobIn(d, "site").steps = steps(jobIn(d, "site")).filter(
         (s) => !runs("site:build")(s),
       )),
   ],
@@ -1081,7 +1130,13 @@ const REL12: Table = [
     "the site build continues on error",
     true,
     R,
-    onStep("build", runs("site:build"), "continue-on-error", true),
+    onStep("site", runs("site:build"), "continue-on-error", true),
+  ],
+  [
+    "the site built in the build job, beside the tarball",
+    true,
+    R,
+    addStep("build", { run: "pnpm site:build" }),
   ],
   [
     "the upload without retention-days",
@@ -1090,30 +1145,28 @@ const REL12: Table = [
     (d) => void delete uploadWith(d)["retention-days"],
   ],
   [
+    "the upload kept one day",
+    true,
+    R,
+    (d) => void (uploadWith(d)["retention-days"] = 1),
+  ],
+  [
     "the upload of site/dist",
     true,
     R,
     (d) => void (uploadWith(d).path = "site/dist"),
   ],
   [
-    "the deploy job without needs: finish",
+    "the upload with hidden files",
     true,
     R,
-    (d) => void (jobIn(d, "deploy").needs = ["build"]),
+    (d) => void (uploadWith(d)["include-hidden-files"] = true),
   ],
   [
-    "the deploy job without its prerelease if",
+    "the deploy job without needs: site",
     true,
     R,
-    (d) => void delete jobIn(d, "deploy").if,
-  ],
-  [
-    "the prerelease if without its ${{ }}",
-    false,
-    R,
-    (d) =>
-      void (jobIn(d, "deploy").if =
-        "!contains(needs.build.outputs.version, '-')"),
+    (d) => void (jobIn(d, "deploy").needs = ["finish"]),
   ],
   [
     "the deploy job in another environment",
@@ -1126,6 +1179,18 @@ const REL12: Table = [
     true,
     R,
     (d) => void (jobIn(d, "deploy")["runs-on"] = "self-hosted"),
+  ],
+  [
+    "an if on the deploy job",
+    true,
+    R,
+    (d) => void (jobIn(d, "deploy").if = "${{ always() }}"),
+  ],
+  [
+    "a continue-on-error on the deploy job",
+    true,
+    R,
+    (d) => void (jobIn(d, "deploy")["continue-on-error"] = true),
   ],
   [
     "contents: write on the deploy job",
@@ -1173,36 +1238,6 @@ const REL12: Table = [
     (d) =>
       void (deployStep(d).uses =
         "actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1"),
-  ],
-  [
-    "the deploy job without needs: build",
-    true,
-    R,
-    (d) => void (jobIn(d, "deploy").needs = ["finish"]),
-  ],
-  [
-    "the deploy job's if always()",
-    true,
-    R,
-    (d) => void (jobIn(d, "deploy").if = "${{ always() }}"),
-  ],
-  [
-    "the upload kept one day",
-    true,
-    R,
-    (d) => void (uploadWith(d)["retention-days"] = 1),
-  ],
-  [
-    "the upload with hidden files",
-    true,
-    R,
-    (d) => void (uploadWith(d)["include-hidden-files"] = true),
-  ],
-  [
-    "a continue-on-error on the deploy job",
-    true,
-    R,
-    (d) => void (jobIn(d, "deploy")["continue-on-error"] = true),
   ],
 ];
 const SUMMARY_STEP = (s: Map_): boolean => runs("release-version.ts")(s);
