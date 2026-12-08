@@ -1165,6 +1165,77 @@ token set, with no data request.
 - Layer: real browser.
 - Traces: PRD-A1, PRD-T17.
 
+## 13. The synthetic dataset (DATA)
+
+- "The dataset" is `syntheticRows(count)` of `site/src/dataset.ts`: PRD-W3's rows, built from one stream of numbers
+  seeded with a fixed seed and drawn in row order, with integer and text arithmetic only (no date object, no locale
+  formatting, no unseeded random number), so the rows are the same on every machine and in every time zone.
+- "A row" has 16 fields, for row i counted from 0:
+  - `id` is "p" and i + 1 in six digits ("p000001");
+  - `name` is a first name and a last name from the staff's lists (section 12);
+  - `position` and `office` are from the staff's lists; `age` is an integer from 18 to 70; `start` is an ISO date
+    text from 2000-01-01 to 2025-12-28 with a day from 1 to 28; `salary` is an integer from 30000 to 250000;
+  - `email` is the name in lower case with a dot for the space, a dot, i + 1 and "@example.com", "@example.org" or
+    "@example.net";
+  - `department`, `status` ("active", "on leave" or "left"), `team` and `region` are each from a fixed list of the
+    module;
+  - `rating` is a number from 0 to 5 with one decimal; `extension` is an integer from 1000 to 9999;
+  - `note` is, where i is a multiple of 97, one unbroken text of 120 to 400 letters with no white space, else a short
+    phrase of the module's words;
+  - `label` is, where i is a multiple of 13, one of the module's markup-looking texts (such as `<b>Amara</b>`,
+    `a &amp; b`, `<img src=x onerror=alert(1)>` and `{@html x}`), else one of its words.
+- Layer: unit (vitest, Node).
+
+**DATA-01** The dataset MUST give the same rows for the same count, on every call and on every machine.
+- Example: `syntheticRows(50_000)` called twice gives equal rows. Row 0's `id` is "p000001", its `note` has no white
+  space and 120 to 400 characters, and its `label` is markup-looking. A digest of the 50,000 rows equals the value
+  pinned from the first run. The test's comment says that changing the digest means re-recording the backend fixture
+  sets (PRD-W11).
+  - Break that turns it red: one field drawn from `Math.random()` (two calls differ).
+- Reason: the budgets (PRD-P4), the gallery and the backend recordings compare runs over the same rows (PRD-W3).
+- Layer: unit.
+- Traces: PRD-W3.
+
+**DATA-02** The dataset MUST take the row count, give the first n rows of a longer dataset for a count n, and refuse a
+count that is not an integer from 0 to 100,000.
+- Example table:
+
+  | Call | Result |
+  |---|---|
+  | `syntheticRows(10_000)` | the first 10,000 rows of `syntheticRows(50_000)` |
+  | `syntheticRows(1)` | the first row of `syntheticRows(50_000)` |
+  | `syntheticRows(0)` | no rows |
+  | `syntheticRows(100_000)` | 100,000 rows |
+  | `syntheticRows(-1)`, `syntheticRows(1.5)`, `syntheticRows(100_001)`, `syntheticRows(NaN)` | a RangeError |
+
+  - Break that turns it red: a draw that depends on the count (the 10,000 rows differ from the first 10,000).
+- Reason: PRD-P4 measures at 10,000 and 100,000 rows; its numbers compare with the 50,000 only when the smaller set is
+  the same rows.
+- Layer: unit.
+- Traces: PRD-W3, PRD-P4.
+
+**DATA-03** Each row of the dataset MUST hold the 16 fields of their kinds, with ids distinct and in sequence and every
+word from its list.
+- Example: in `syntheticRows(50_000)` every row has exactly the 16 fields; the ids are "p000001" to "p050000" in order;
+  every `name` is a first and a last name from the staff's lists; every `position`, `office`, `department`, `status`,
+  `team` and `region` is from its list; every number is within its range; every `start` is a valid date in its range;
+  every `email` ends in a reserved domain of RFC 2606.
+  - Break that turns it red: one name drawn from a list outside the staff's.
+- Reason: reserved shapes only (PRD-W3); a name outside the lists could be a real person's.
+- Layer: unit.
+- Traces: PRD-W3.
+
+**DATA-04** The dataset MUST hold long unbroken values and markup-looking texts, and every value MUST survive a JSON
+round trip.
+- Example: `syntheticRows(50_000)` holds 516 notes of 120 or more characters with no white space (rows 0, 97, 194 and
+  so on) and 3,847 labels that are one of the module's markup-looking texts (rows 0, 13, 26 and so on);
+  `JSON.parse(JSON.stringify(rows))` deep-equals the rows.
+  - Break that turns it red: notes made of words joined by spaces.
+- Reason: long values test wrapping and markup-looking values test that text stays text (PRD-W3); a backend is seeded
+  from the rows as JSON (PRD-W11).
+- Layer: unit.
+- Traces: PRD-W3, PRD-W11.
+
 ## Trace
 
 ### Statement -> PRD
@@ -1228,6 +1299,10 @@ token set, with no data request.
 | LPAGE-08 | PRD-B9, PRD-B21 |
 | EXPAGE-01 | PRD-T17, PRD-T4 |
 | EXPAGE-02 | PRD-A1, PRD-T17 |
+| DATA-01 | PRD-W3 |
+| DATA-02 | PRD-W3, PRD-P4 |
+| DATA-03 | PRD-W3 |
+| DATA-04 | PRD-W3, PRD-W11 |
 
 ### PRD must -> statements
 
@@ -1251,6 +1326,7 @@ token set, with no data request.
 | PRD-A1 | EXPAGE-02 | in part: the example page holds no axe violation; the criteria's own statements are `spec/table.md`'s |
 | PRD-T17 | EXPAGE-01, EXPAGE-02 | in part: the page the README's image is taken from shows the finished look with the stylesheet and the example token set; the look's own statements are `spec/table.md`'s |
 | PRD-D4 | PANEL-01, PANEL-02 | in part: the guide `docs/guides/panels.md` links the panels page's source; quoting the source waits for a check that holds a quote to its file |
+| PRD-W3 | DATA-01, DATA-02, DATA-03, DATA-04 | in part: the generator and its rows; building them at the site's start and the paging past page 50 come with the gallery (#596), and the synthetic-shape check with its own statements |
 
-PRD musts of the site left to later parts: PRD-W2 (in part), PRD-W3, PRD-W6 and PRD-W7 (in part, see above), PRD-W8,
+PRD musts of the site left to later parts: PRD-W2 (in part), PRD-W3 (in part, see above), PRD-W6 and PRD-W7 (in part, see above), PRD-W8,
 PRD-W9 (all of its own text; SRV-05 to SRV-07 only enable it), PRD-W10.
