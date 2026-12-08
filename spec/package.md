@@ -1415,24 +1415,28 @@ there MUST be a departure.
 - Layer: static check, as DOC-07.
 - Traces: PRD-D8.
 
-**DOC-09** The snapshot `docs/datatables-index.md` MUST hold DataTables' MIT licence notice and each of the six core
-kinds of DOC-07 as a `## ` section; each of its `## ` sections MUST hold at least one entry and appear once, and every
-list item of those sections MUST be an entry.
-- Definitions: the notice is held when the snapshot contains both "Permission is hereby granted" and "SpryMedia"; list
-  items are DOC-07's, and an entry is an unindented item `` - `name` `` and nothing else.
+**DOC-09** The snapshot `docs/datatables-index.md` MUST hold DataTables' MIT licence notice with a copyright line for
+each extension it holds, and each of the six core kinds of DOC-07 as a `## ` section; each of its `## ` sections MUST
+hold at least one entry and appear once, and every list item of those sections MUST be an entry.
+- Definitions: the notice is held when the snapshot contains both "Permission is hereby granted" and "SpryMedia"; an
+  extension is the text before `: ` in a `## ` heading, and its copyright line is held when the snapshot contains
+  `<extension>: Copyright`; list items are DOC-07's, and an entry is an unindented item `` - `name` `` and nothing else.
 - Examples: the planted snapshot of DOC-07 passes; with "Permission is hereby granted" removed, a finding; with
-  "SpryMedia" removed, a finding; with its `## Events` section removed, a finding; with its `## Returned data` section
-  left without entries, a finding; with a line `` - `x` note `` or `` * `x` `` added to its Options, a finding naming
-  the line; with its `## Select: options` left without entries and the guide's answers of it kept, one DOC-09 finding
-  and no DOC-07 finding; with a second, empty `## Options` section, a finding: repeated heading; with its
-  `## Select: options` removed together with the guide's two `Select: options` sections, it passes (the limit below);
-  with its `## API` removed together with the guide's two `API` sections, a finding (a core kind).
-  Break that turns it red: the notice removed from the real snapshot.
-- Reason: PRD-D8 requires the notice on the copied index; a lost or emptied section, or a line that is not read as an
-  entry, would leave DOC-07 nothing to compare for it, so it would pass; a repeated heading would leave one of its two
-  sections unread, so it is a finding. Stated limit: the kinds are read from the snapshot, so an extension's section
-  removed from the snapshot together with its guide sections passes; such a removal is a visible deletion in review,
-  and a list of kinds kept in the same file would be removed by the same edit.
+  "SpryMedia" removed, a finding; with its line `Select: Copyright (c) ...` removed, a finding naming Select; with its
+  `## Events` section removed, a finding; with its `## Returned data` section left without entries, a finding; with a
+  line `` - `x` note `` or `` * `x` `` added to its Options, a finding naming the line; with its `## Select: options`
+  left without entries and the guide's answers of it kept, one DOC-09 finding and no DOC-07 finding; with a second,
+  empty `## Options` section, a finding: repeated heading; with its `## Select: options` removed together with the
+  guide's two `Select: options` sections, it passes (the limit below); with its `## API` removed together with the
+  guide's two `API` sections, a finding (a core kind). Break that turns it red: the notice removed from the real
+  snapshot.
+- Reason: PRD-D8 requires the notice on the copied index, and the MIT licence asks that each copyright notice stay with
+  the copies: an extension added without its line, or a line lost, would pass on the core's phrases alone; a lost or
+  emptied section, or a line that is not read as an entry, would leave DOC-07 nothing to compare for it, so it would
+  pass; a repeated heading would leave one of its two sections unread, so it is a finding. Stated limit: the kinds are
+  read from the snapshot, so an extension's section removed from the snapshot together with its guide sections passes;
+  such a removal is a visible deletion in review, and a list of kinds kept in the same file would be removed by the same
+  edit.
 - Layer: static check, as DOC-07.
 - Traces: PRD-D8.
 

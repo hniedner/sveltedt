@@ -425,27 +425,27 @@ its manual (`search[fixed]`, `search[groups]`, `search[groupsFixed]`, `columns[i
 
 ### SearchPanes: options
 
-- equivalent: `columns.searchPanes`, `columns.searchPanes.emptyMessage`, `columns.searchPanes.header`,
-  `columns.searchPanes.preSelect`, `columns.searchPanes.show`, `language.searchPanes`,
-  `language.searchPanes.clearMessage`, `language.searchPanes.emptyMessage`, `searchPanes`, `searchPanes.columns`,
-  `searchPanes.emptyMessage`, `searchPanes.i18n`, `searchPanes.i18n.clearMessage`, `searchPanes.i18n.emptyMessage`,
-  `searchPanes.preSelect`
+- equivalent: `columns.searchPanes`, `columns.searchPanes.preSelect`, `columns.searchPanes.show`,
+  `language.searchPanes`, `language.searchPanes.clearMessage`, `language.searchPanes.emptyMessage`, `searchPanes`,
+  `searchPanes.columns`, `searchPanes.emptyMessage`, `searchPanes.i18n`, `searchPanes.i18n.clearMessage`,
+  `searchPanes.i18n.emptyMessage`, `searchPanes.preSelect`
 - departure: `button.searchPanes`, `columns.searchPanes.className`, `columns.searchPanes.collapse`,
   `columns.searchPanes.combiner`, `columns.searchPanes.controls`, `columns.searchPanes.dtOpts`,
-  `columns.searchPanes.hideCount`, `columns.searchPanes.initCollapsed`, `columns.searchPanes.name`,
-  `columns.searchPanes.options`, `columns.searchPanes.orderable`, `columns.searchPanes.orthogonal`,
-  `columns.searchPanes.threshold`, `columns.searchPanes.viewCount`, `language.searchPanes.collapse`,
-  `language.searchPanes.collapseMessage`, `language.searchPanes.count`, `language.searchPanes.countFiltered`,
-  `language.searchPanes.emptyPanes`, `language.searchPanes.loadMessage`, `language.searchPanes.showMessage`,
-  `language.searchPanes.title`, `searchPanes.cascadePanes`, `searchPanes.clear`, `searchPanes.collapse`,
-  `searchPanes.controls`, `searchPanes.dtOpts`, `searchPanes.filterChanged`, `searchPanes.hideCount`,
-  `searchPanes.i18n.collapse`, `searchPanes.i18n.collapseMessage`, `searchPanes.i18n.count`,
+  `columns.searchPanes.header`, `columns.searchPanes.hideCount`, `columns.searchPanes.initCollapsed`,
+  `columns.searchPanes.name`, `columns.searchPanes.options`, `columns.searchPanes.orderable`,
+  `columns.searchPanes.orthogonal`, `columns.searchPanes.threshold`, `columns.searchPanes.viewCount`,
+  `language.searchPanes.collapse`, `language.searchPanes.collapseMessage`, `language.searchPanes.count`,
+  `language.searchPanes.countFiltered`, `language.searchPanes.emptyPanes`, `language.searchPanes.loadMessage`,
+  `language.searchPanes.showMessage`, `language.searchPanes.title`, `searchPanes.cascadePanes`, `searchPanes.clear`,
+  `searchPanes.collapse`, `searchPanes.controls`, `searchPanes.dtOpts`, `searchPanes.filterChanged`,
+  `searchPanes.hideCount`, `searchPanes.i18n.collapse`, `searchPanes.i18n.collapseMessage`, `searchPanes.i18n.count`,
   `searchPanes.i18n.countFiltered`, `searchPanes.i18n.emptyPanes`, `searchPanes.i18n.loadMessage`,
   `searchPanes.i18n.showMessage`, `searchPanes.i18n.title`, `searchPanes.initCollapsed`, `searchPanes.layout`,
   `searchPanes.order`, `searchPanes.orderable`, `searchPanes.panes`, `searchPanes.panes.className`,
   `searchPanes.panes.dtOpts`, `searchPanes.panes.header`, `searchPanes.panes.options`,
   `searchPanes.panes.options.className`, `searchPanes.panes.options.label`, `searchPanes.panes.options.value`,
   `searchPanes.panes.preSelect`, `searchPanes.threshold`, `searchPanes.viewCount`, `searchPanes.viewTotal`
+- open: `columns.searchPanes.emptyMessage`
 
 ### SearchPanes: features
 
