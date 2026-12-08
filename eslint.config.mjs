@@ -203,9 +203,10 @@ const classBans = [
 // EXP-07 (PRD-S3): the library's source (its tests aside) starts no request, sets no cookie, uses no web storage and
 // starts no download; data comes in through the props and goes out through the application's `send`. A name below is
 // banned as any identifier, so a global call, a member of window, globalThis, self, navigator or document and a
-// destructured name are all caught; the bracket form is the second ban, a bare global `open` the no-restricted-globals
-// block below. A name reached through a variable or built from strings is left to review. The stylesheet's url(), src()
-// and image-set() are EXP-07's finding in scripts/check-stylesheet.ts, its @import THEME-04's.
+// destructured name are all caught; the bracket form is the second ban, the globals `open` and `history` the
+// no-restricted-globals block below. A name reached through a variable or built from strings is left to review. The
+// stylesheet's url(), src() and image-set() are EXP-07's finding in scripts/check-stylesheet.ts, its @import
+// THEME-04's.
 const S3 =
   "a request, a cookie, web storage or a download (PRD-S3, EXP-07): the table, the local data source and the connection helper start none; data comes in through the props and goes out through the application's send";
 const S3_NAMES =
@@ -218,28 +219,36 @@ const LOADERS = "form|iframe|frame|object|embed|portal|base|meta";
 // A CSS function that loads a resource, in a string of a script or of markup (an inline style set from a script, an
 // SVG paint); url(#id), a reference inside the document, loads nothing
 const LOADS = "/\\b(url|src|image-set)\\((?!['\"]?#)/i";
+// A window or a document as an object, written as a name (window), behind a cast or `!` ((window as Window)) or as a
+// member (el.ownerDocument.defaultView)
+const WINDOW = "/^(window|globalThis|self|top|parent|opener|frames|document)$/";
+const WINDOW_MEMBER = "/^(window|defaultView|document|ownerDocument)$/";
+const onWindow = (path) =>
+  `:matches([${path}.name=${WINDOW}], [${path}.expression.name=${WINDOW}], [${path}.property.name=${WINDOW_MEMBER}], [${path}.expression.property.name=${WINDOW_MEMBER}])`;
 const requestBans = [
   // not as a key of an object literal, a class or an interface: such a name is the application's own (a drop's
   // `location`), not the browser's API
   [
-    `Identifier[name=/^(${S3_NAMES})$/]:not(ObjectExpression > Property > Identifier.key, PropertyDefinition > Identifier.key, TSPropertySignature > Identifier.key, MethodDefinition > Identifier.key)`,
+    `Identifier[name=/^(${S3_NAMES})$/]:not(ObjectExpression > Property[computed=false] > Identifier.key, PropertyDefinition[computed=false] > Identifier.key, MethodDefinition[computed=false] > Identifier.key, TSPropertySignature[computed=false] > Identifier.key, TSMethodSignature[computed=false] > Identifier.key)`,
   ],
   ["ImportExpression"],
   [
     `MemberExpression[computed=true]${named("property", `/^(${S3_NAMES}|open|submit|requestSubmit|${URL_PROPS})$/`)}`,
   ],
-  // any call of a method named open (window.open, (window as Window).open, document.open), and open destructured
-  // from a window
-  ["CallExpression[callee.property.name='open']"],
+  // open called on a window or a document, and destructured from one; the library's own open (a dialog's) stays
+  [`CallExpression[callee.property.name='open']${onWindow("callee.object")}`],
   [
-    "VariableDeclarator[init.name=/^(window|globalThis|self|top|parent|opener)$/] > ObjectPattern > Property[key.name='open']",
+    `VariableDeclarator${onWindow("init")} > ObjectPattern > Property[key.name=/^(open|history)$/]`,
   ],
   ["CallExpression[callee.property.name=/^(submit|requestSubmit)$/]"],
+  [`MemberExpression[property.name='history']${onWindow("object")}`],
   [
-    "MemberExpression[object.name=/^(window|globalThis|self|top|parent)$/][property.name='history']",
+    "MemberExpression[property.name='storage']:matches([object.name='navigator'], [object.expression.name='navigator'], [object.property.name='navigator'])",
   ],
-  ["MemberExpression[object.name='navigator'][property.name='storage']"],
-  ["MemberExpression[property.name='addModule']"],
+  // a worklet's module (CSS.paintWorklet, an audio context's audioWorklet)
+  [
+    "MemberExpression[property.name='addModule']:matches([object.name=/Worklet$/], [object.property.name=/Worklet$/])",
+  ],
   [`Literal[value=${LOADS}]`],
   [`TemplateElement[value.cooked=${LOADS}]`],
   [
@@ -259,7 +268,11 @@ const requestBans = [
 ].map(([selector]) => ({ selector, message: S3 }));
 const requestMarkupBans = [
   [
-    `SvelteElement[kind!='component'] > SvelteStartTag > :matches(SvelteAttribute, SvelteShorthandAttribute)[key.name=/^(${URL_ATTRS})$/i]:not([value.0.type='SvelteLiteral'][value.0.value=/^#/])`,
+    `SvelteElement[kind!='component'] > SvelteStartTag > :matches(SvelteAttribute, SvelteShorthandAttribute)[key.name=/^(${URL_ATTRS})$/i]:not([key.name=/^(xlink:)?href$/i])`,
+  ],
+  // a link to a place in the page (`#end`, the skip link) loads nothing
+  [
+    "SvelteElement[kind!='component'] > SvelteStartTag > :matches(SvelteAttribute, SvelteShorthandAttribute)[key.name=/^(xlink:)?href$/i]:not([value.0.type='SvelteLiteral'][value.0.value=/^#/])",
   ],
   // a button or input that submits the application's form around the table
   [

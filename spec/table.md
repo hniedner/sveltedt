@@ -1233,23 +1233,30 @@ that does not focus a button on a click.
 connection helper) MUST start no request, set no cookie, use no web storage and start no download; data comes in
 through the props and goes out only through the application's `send`.
 - Examples (the lint plants each name of each row in each form the row names, in a `.ts` file or a component of
-  `src/lib`, and each must be found; a name of the first three rows is caught as a global, as a member of `window`,
-  `globalThis`, `self`, `navigator` or `document`, destructured, and in brackets as a string or a template without
-  substitutions, but not as a key of an object literal, a class or an interface, which is the library's own name):
+  `src/lib`, and each must be found. Each name of the first three rows but `addModule`, `import()`, `navigator.storage`,
+  `history`, `open`, `submit()` and `requestSubmit()` is caught as a global, as a member of `window`, `globalThis`,
+  `self`, `navigator` or `document`, destructured, and in brackets as a string or a template without substitutions, but
+  not as a key of an object literal, a class or an interface, which is the library's own name. A window or a document is
+  `window`, `globalThis`, `self`, `top`, `parent`, `opener`, `frames` or `document`, as a name, behind a cast or `!`, or
+  as a member (`el.ownerDocument.defaultView`). `open` is caught as the global, called on a window or a document,
+  destructured from one and in brackets; `history` as the global, as a member of a window and destructured from one;
+  `navigator.storage` on `navigator` or a member named so; `addModule` on a worklet; `submit()`, `requestSubmit()` and
+  `import()` in the one form each names):
 
   | Kind | Banned |
   |---|---|
   | a request | `fetch`, `XMLHttpRequest`, `WebSocket`, `WebTransport`, `EventSource`, `RTCPeerConnection`, `sendBeacon`, `Worker`, `SharedWorker`, `serviceWorker`, `importScripts`, `Image`, `Audio`, `fetchLater`, `WebSocketStream`, a worklet's `addModule`, and any dynamic `import()` |
   | a cookie or web storage | `cookie`, `cookieStore`, `localStorage`, `sessionStorage`, `indexedDB`, `caches`, `navigator.storage` |
-  | a download or a navigation | `createObjectURL`, `showSaveFilePicker`, `showOpenFilePicker`, `showDirectoryPicker`, `location`, `navigation`, the global `history` and `history` of a window, the global `open`, a call of any method named `open` (`window.open`, `(window as Window).open`, `document.open`), `open` destructured from a window, `submit()`, `requestSubmit()`; in markup a `button` with no `type` (the lint rule `svelte/button-has-type`) and a `button` or `input` of type `submit` or `image`, each of which submits a form the application puts around the table |
-  | a URL the browser loads, follows or submits to | on an element in markup (not a component's prop), unless its value starts with `#` (a place in the page), the attributes `src`, `srcset`, `href`, `xlink:href`, `action`, `formaction`, `poster`, `ping`, `download`, `data`, `background` and `manifest`; in a script `setAttribute` or `setAttributeNS` of one of them, or an assignment (not to a field of `this`) or a key in `Object.assign` of the properties `src`, `srcset`, `href`, `action`, `formAction`, `poster`, `ping` and `download` |
+  | a download or a navigation | `createObjectURL`, `showSaveFilePicker`, `showOpenFilePicker`, `showDirectoryPicker`, `location`, `navigation`, `history`, `open` on a window or a document (`window.open`, `(window as Window).open`, `document.open`), `submit()`, `requestSubmit()`; in markup a `button` with no `type` (the lint rule `svelte/button-has-type`) and a `button` or `input` of type `submit` or `image`, each of which submits a form the application puts around the table |
+  | a URL the browser loads, follows or submits to | on an element in markup (not a component's prop) the attributes `src`, `srcset`, `href`, `xlink:href`, `action`, `formaction`, `poster`, `ping`, `download`, `data`, `background` and `manifest`, an `href` or `xlink:href` whose value starts with `#` (a place in the page) excepted; in a script `setAttribute` or `setAttributeNS` of one of them, or an assignment (not to a field of `this`) or a key in `Object.assign` of the properties `src`, `srcset`, `href`, `action`, `formAction`, `poster`, `ping` and `download` |
   | an element that loads, submits or navigates by itself | `form`, `iframe`, `frame`, `object`, `embed`, `portal`, `base` and `meta`, written out or as `svelte:element` with a fixed name |
-  | a CSS resource | in the package's stylesheet `url()`, `src()`, `image-set()` and `-webkit-image-set()` in a declaration or an at-rule's prelude (the stylesheet check; an `@import` is THEME-04's); in a string or template of a script and a text of markup (an inline style set from a script, an SVG paint) `url(`, `src(` or `image-set(` not followed by `#` |
+  | a CSS resource | in the package's stylesheet `url()`, `src()`, `image-set()` and `-webkit-image-set()` in a declaration or an at-rule's prelude (the stylesheet check; an `@import` is THEME-04's); in a string or template of a script and a text of markup (an inline style set from a script, an SVG paint) `url(`, `src(` or `image-set(` not followed by `#`, bare or quoted |
 
-  A near miss of each stays clean: a local `open`, a dialog's `open` read, `open` destructured from the props, `send`,
-  `title`, `data-*` and `datatype` attributes, reading `src`, components named `Form`, `Meta` and `Base`, a component's
-  `data`, `href` and `src` props, `location`, `action` and `src` as object, class and interface keys, `this.action`
-  assigned, an `href` or `url()` to `#` a place in the page, a `button` of type `button`, a local `history`,
+  A near miss of each stays clean: a local `open`, a dialog's `open` read, the library's own `open()` method, `open`
+  destructured from the props, `send`, `title`, `data-*` and `datatype` attributes, reading `src`, components named
+  `Form`, `Meta` and `Base`, a component's `data`, `href` and `src` props, `location`, `action`, `src` and `fetch` as
+  object, class and interface keys and methods, `this.action` assigned, `storage` and `addModule` on other objects, an
+  `href` or `url()` to `#` a place in the page, `sdturl(1)`, a `button` of type `button`, a local `history`,
   `svelte:element` with another or a variable name, a CSS name that only ends in `url`, a `local()` font, and an
   `@import url()`, which is THEME-04's alone. Every tracked source file of `src/lib` is linted with these bans; the
   library's tests, the site and the scripts are not. A name reached through a variable, built from strings or reached

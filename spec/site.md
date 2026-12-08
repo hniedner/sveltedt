@@ -239,9 +239,9 @@ output when it listens, and MUST write nothing there when it refuses.
   | `import P from 'lib/src/lib/parts/Pager.svelte'` (record 004's own pattern) |
 
   These stay clean: `@coding_doc/sveltedt`, `@coding_doc/sveltedt/connection` and `@coding_doc/sveltedt/styles.css`;
-  `./columns.ts` and a planted `../lib/rows.ts` from `site/src/`; `../src/release.ts` from `site/browser/` (the site's own `src/`);
-  `../../scripts/check-stylesheet.ts` and `../../test/date-texts.ts`. Every tracked site source file is linted with
-  both patterns.
+  `./columns.ts` and a planted `../lib/rows.ts` from `site/src/`; `../src/release.ts` from `site/browser/` (the site's
+  own `src/`); `../../scripts/check-stylesheet.ts` and `../../test/date-texts.ts`. Every tracked site source file is
+  linted with both patterns.
 
   Stated limits: the lint reads no dynamic `import()` and no CSS `@import`, and it does not see a bundler alias or a
   TypeScript `paths` entry that redirects the package name; the site has none (`site/vite.config.ts` and the
