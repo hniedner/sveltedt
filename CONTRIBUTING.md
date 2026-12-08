@@ -60,7 +60,9 @@ checks read tracked files: a new file counts once it is added with `git add`.
     (CON-16 finds an app's pin left behind) and their lockfile with it. The current Svelte runs in the tests and the
     site.
   - **test:** Vitest; every tracked test file must run with a passing test, none may fail or be skipped. The same run
-    writes the coverage `diff-coverage` reads.
+    writes the coverage `diff-coverage` reads. A second run, `vitest.async.config.ts` (`pnpm run test:async`), compiles
+    the components with Svelte's `experimental.async`, as an adopter's own compiler options may: it runs
+    `test/async/`, with the same forced flags and no coverage, and a test file counts as run when either run runs it.
   - **trace:** ties each spec statement (`spec/*.md`) to the tests that prove it, through a `// @spec("<id>")`
     marker leading a test; a marked test that is skipped or failing, a marker with no test under it, or an id no
     spec holds is a finding; a statement no marker names counts as tested when the `check-repo` step that proves it

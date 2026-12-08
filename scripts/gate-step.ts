@@ -218,23 +218,31 @@ const COVERAGE_INCLUDE = "src/**/*.{ts,svelte}";
 export const isCovered = (f: string): boolean =>
   /^src\/.+\.(?:ts|svelte)$/.test(f) && !f.endsWith(".test.ts");
 
-let shared: { root: string; run: Result | VitestRun } | undefined;
+/** The second Vitest config, compiled with Svelte's `experimental.async` (#691); the gate runs it where it is tracked. */
+export const ASYNC_CONFIG = "vitest.async.config.ts";
+
+let shared:
+  { root: string; runs: Map<boolean, Result | VitestRun> } | undefined;
 
 /**
- * The Vitest run of the gate process (one per root; the last root is kept), shared by `test`, `trace` and
+ * The Vitest run of the gate process (one per root and config; the last root is kept), shared by `test`, `trace` and
  * `diff-coverage`: the first caller starts it, the next gets the same answer. Flags win over the config (measured):
  * unhandled errors fail the run, a test without an assertion fails, the tests run rather than only being
  * type-checked, a snapshot with nothing stored fails instead of being written (outside CI vitest writes it and
- * passes), and every test carries its own line for the trace; with V8 coverage, its lcov report under COVERAGE_DIR.
- * `vitest.config.ts` must be tracked (the callers check). No flag overrides onUnhandledError, and two flags do not
- * reach a project (measured): a config that names either cannot be checked. Read as text: a name in a module the
- * config imports or built at run time is not seen (CONTRIBUTING.md).
+ * passes), and every test carries its own line for the trace. The default run (`vitest.config.ts`) also writes V8
+ * coverage, its lcov report under COVERAGE_DIR; the async run (`async`, ASYNC_CONFIG) gets the same flags, no coverage,
+ * and its own reports folder, `reports/test-async/`. The config must be tracked (the callers check). No flag overrides
+ * onUnhandledError, and two flags do not reach a project (measured): a config that names either cannot be checked.
+ * Read as text: a name in a module the config imports or built at run time is not seen (CONTRIBUTING.md).
  */
-export function testRun(root: string): Result | VitestRun {
-  if (shared?.root === root) return shared.run;
+export function testRun(root: string, async = false): Result | VitestRun {
+  if (shared?.root !== root) shared = { root, runs: new Map() };
+  const known = shared.runs.get(async);
+  if (known) return known;
+  const name = async ? ASYNC_CONFIG : "vitest.config.ts";
   // This run's reports only, whichever branch follows: an earlier run's report is never left to be read
-  const reports = freshReports(root, "test");
-  const config = join(root, "vitest.config.ts");
+  const reports = freshReports(root, async ? "test-async" : "test");
+  const config = join(root, name);
   const unchecked = [
     ["onUnhandledError", "lets an unhandled error pass"],
     [
@@ -245,12 +253,12 @@ export function testRun(root: string): Result | VitestRun {
       "coverage",
       "sets coverage options (read as text), which could take lines out of diff-coverage's count",
     ],
-  ].filter(([name]) => readFileSync(config, "utf8").includes(name));
+  ].filter(([word]) => readFileSync(config, "utf8").includes(word));
   const run = unchecked.length
     ? result(
         CANNOT,
-        `vitest.config.ts ${unchecked.map(([, why]) => why).join("; ")}`,
-        unchecked.map(([name]) => name),
+        `${name} ${unchecked.map(([, why]) => why).join("; ")}`,
+        unchecked.map(([word]) => word),
       )
     : vitest(
         root,
@@ -263,15 +271,19 @@ export function testRun(root: string): Result | VitestRun {
           "--update=none",
           "--includeTaskLocation",
           // The lcov report diff-coverage reads; a file of the include glob that no test imports is listed at 0 %
-          "--coverage.enabled",
-          "--coverage.provider=v8",
-          "--coverage.reporter=lcov",
-          `--coverage.include=${COVERAGE_INCLUDE}`,
-          `--coverage.reportsDirectory=${join(root, COVERAGE_DIR)}`,
+          ...(async
+            ? []
+            : [
+                "--coverage.enabled",
+                "--coverage.provider=v8",
+                "--coverage.reporter=lcov",
+                `--coverage.include=${COVERAGE_INCLUDE}`,
+                `--coverage.reportsDirectory=${join(root, COVERAGE_DIR)}`,
+              ]),
         ],
         reports,
       );
-  shared = { root, run };
+  shared.runs.set(async, run);
   return run;
 }
 
