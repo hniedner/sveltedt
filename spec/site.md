@@ -1247,14 +1247,16 @@ round trip.
   `repoInput(root)` gives every file that `git ls-files test/fixtures` lists, with its text; a listed path with no file
   to read, or a file that is not UTF-8 text (a NUL byte counts as not text), is could not check.
 - Licence and notice files (named `LICENSE` or `NOTICE`, alone or with `.md` or `.txt`, or ending in `.license`) are
-  exempt. Each other file's text is scanned as it is and once more with each run of percent escapes decoded (in a run
-  that does not decode as UTF-8, each ASCII escape is decoded alone). A `.json` file (in any case) is also read as
+  exempt. Each other file's text is scanned as it is, once more with each `\uXXXX` escape decoded, and each of these
+  once more with each run of percent escapes decoded (in a run that does not decode as UTF-8, each ASCII escape is
+  decoded alone). A `.json` file (in any case) is also read as
   JSON: its strings, keys included, are scanned the same way (so a `\u0040` escape is read as `@`), and its values are
   checked by rule 3.
 - The check is could not check, and the details name every finding too, when it has no file, when every file is
   exempt, or when a `.json` file does not parse.
 - The rules:
-  1. The domain of every email address (its last label holds a letter, so `left-pad@1.3.0` is none), and the host of
+  1. The domain of every email address (its last label starts with a letter, so `left-pad@1.3.0` and
+     `react@19.0.0-rc.1` are none), and the host (in lower case) of
      every URL (a scheme followed by `://`), is reserved: one of example.com, example.net and example.org, or
      example, test, invalid and localhost, or a name under one of them (RFC 2606, RFC 6761). A URL's host may also be
      one of the sources the fixtures cite: github.com, packagist.org, pypi.org, repo1.maven.org and datatables.net.
@@ -1262,9 +1264,10 @@ round trip.
      only its path read, by rule 4.
   2. Every IP address, standing alone or as a URL's host, is in a documentation or loopback range: 192.0.2.0/24,
      198.51.100.0/24, 203.0.113.0/24, 127.0.0.0/8, 2001:db8::/32, 3fff::/20 or ::1. Addresses are read with
-     node:net, not by hand. An IPv4 address standing alone does not follow a letter, a digit, `_`, a dot, a slash or
-     a hyphen (so `Chrome/120.0.0.0` and `v1.2.3.4` are versions) and may end a sentence; one with leading zeros is
-     read as its numbers.
+     node:net, not by hand. An IPv4 address standing alone does not follow a letter, a digit, `_` or a dot, nor a
+     slash or a hyphen that follows a letter or `_` (so `Chrome/120.0.0.0`, `v1.2.3.4` and `ip-10.1.2.3` are read as
+     versions, while `192.0.2.1-10.1.2.9` and `//10.1.2.3/x` are read); it is not followed by a digit or a dot and a
+     digit (`10.1.2.3.5` is none), but may end a sentence; one with leading zeros is read as its numbers.
   3. Every `id` or `DT_RowId` of an object that is an element of an array under a `data` or `rows` key, at any depth,
      matches `^[a-z]+[-_]?\d+$` (such as "r01", "p000001" or DataTables' "row_1").
   4. No absolute user or server path: `/Users/`, `/home/`, `C:\Users\` or `/var/www/`, unless it follows a letter,
@@ -1288,8 +1291,8 @@ counterpart, and it MUST report could not check for a file set it cannot fully c
   |---|---|---|
   | `ann@mail.com` | finding, rule 1 | `ann@example.com`, `ann@hr.example.org`, `ann@Example.COM` |
   | `ann@notexample.com` | finding, rule 1 | `ann@site.test` |
-  | `ann@x.attest` | finding, rule 1 | `ann@nowhere.invalid`, `http://localhost/`, `left-pad@1.3.0` |
-  | `https://shop.io/x` | finding, rule 1 | `https://api.example.net/x` and each source's `https://<source>/x` |
+  | `ann@x.attest` | finding, rule 1 | `ann@nowhere.invalid`, `http://localhost/`, `left-pad@1.3.0`, `react@19.0.0-rc.1` |
+  | `https://shop.io/x` | finding, rule 1 | `https://api.example.net/x`, each source's `https://<source>/x`, `git+ssh://GitHub.com/x` |
   | `wss://live.shop.io/x` | finding, rule 1 | `wss://live.example.com/x`, `file:///srv/data` |
   | `http://[::1` | finding, rule 1 (no host that can be read) | |
   | `ann@github.com` | finding, rule 1 (the sources are allowed in URLs only) | `https://github.com/ann` |
@@ -1298,8 +1301,11 @@ counterpart, and it MUST report could not check for a file set it cannot fully c
   | `"ann\u0040mail.com"` as the file | finding, rule 1 (the JSON string) | `"ann\u0040example.com"` as the file |
   | `{"ann@mail.com":1}` as the file | finding, rule 1 (a key) | `{"ann@example.com":1}` as the file |
   | `"ann\u0040mail.com"` as the file `f.JSON` | finding, rule 1 | |
+  | `"ann\u0040mail.com"` as the file `f.jsonl` | finding, rule 1 | |
   | `10.1.2.3` | finding, rule 2 | `192.0.2.7`, `198.51.100.9`, `203.0.113.9`, `127.0.0.2`, `Chrome/120.0.0.0`, `v1.2.3.4` |
   | `Reached from 10.1.2.3.` | finding, rule 2 | `Reached from 192.0.2.7.` |
+  | `192.0.2.1-10.1.2.9` | finding, rule 2 | `192.0.2.1-192.0.2.9` |
+  | `//10.1.2.3/x` | finding, rule 2 | `//192.0.2.7/x` |
   | `010.001.002.003` | finding, rule 2 | `192.000.002.007` |
   | `2001:4860::1` | finding, rule 2 | `2001:db8::1`, `3fff:fff::1`, `::1` |
   | `3fff:1000::1` | finding, rule 2 | |

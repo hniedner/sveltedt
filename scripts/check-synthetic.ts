@@ -27,12 +27,13 @@ const SOURCES = new Set([
   "repo1.maven.org",
   "datatables.net",
 ]);
-// The last label holds a letter, so a package's version (left-pad@1.3.0) is no email domain.
-const EMAIL = /[\w.%+-]+@((?:[a-z0-9-]+\.)+[a-z0-9-]*[a-z][a-z0-9-]*)/gi;
+// The last label starts with a letter, so a package's version (left-pad@1.3.0, react@19.0.0-rc.1) is no email domain.
+const EMAIL = /[\w.%+-]+@((?:[a-z0-9-]+\.)+[a-z][a-z0-9-]*)/gi;
 const URL_TEXT = /\b[a-z][a-z0-9+.-]*:\/\/[^\s"'<>\\]+/gi;
-// Not after a name, a dot, a slash or a hyphen, so a version (Chrome/120.0.0.0, v1.2.3.4) is no address; a full stop
-// may end the sentence after one.
-const IPV4 = /(?<![\w./-])\d{1,3}(?:\.\d{1,3}){3}(?!\d|\.\d)/g;
+// Not after a letter, a digit, `_` or a dot, nor after a slash or a hyphen that follows a letter or `_`, so a version
+// (Chrome/120.0.0.0, v1.2.3.4) is no address, while a range (192.0.2.1-10.1.2.9) and //10.1.2.3 are read; a full
+// stop may end the sentence after one.
+const IPV4 = /(?<![\w.]|[A-Za-z_][/-])\d{1,3}(?:\.\d{1,3}){3}(?!\d|\.\d)/g;
 const IPV6 = /(?<![\w:.])[0-9a-f]*:[0-9a-f:.]*(?![\w:])/gi;
 const ROW_ID = /^[a-z]+[-_]?\d+$/;
 const UTF8 = new TextDecoder("utf-8", { fatal: true });
@@ -80,6 +81,12 @@ const percentDecoded = (text: string): string =>
     }
   });
 
+/** The text with each `\\uXXXX` escape decoded. */
+const unicodeDecoded = (text: string): string =>
+  text.replace(/\\u([0-9A-Fa-f]{4})/g, (_, hex: string) =>
+    String.fromCharCode(parseInt(hex, 16)),
+  );
+
 /** Rules 1, 2 and 4 over one text. */
 function scan(text: string, findings: Set<string>): void {
   for (const [, domain] of text.matchAll(EMAIL))
@@ -88,7 +95,7 @@ function scan(text: string, findings: Set<string>): void {
   for (const [found] of text.matchAll(URL_TEXT)) {
     let host: string;
     try {
-      host = new URL(found).hostname.replace(/^\[|\]$/g, "");
+      host = new URL(found).hostname.replace(/^\[|\]$/g, "").toLowerCase();
     } catch {
       findings.add(`rule 1: the URL ${found} has no host that can be read`);
       continue;
@@ -167,6 +174,8 @@ export function syntheticShape(files: readonly Fixture[]): Result {
       rowIds(value, findings);
       texts = texts.concat(strings(value, []));
     }
+    // A JSON-like file of another name (.jsonl) hides no `@` behind a `\u0040` escape either.
+    texts.push(unicodeDecoded(text));
     for (const t of texts) {
       scan(t, findings);
       scan(percentDecoded(t), findings);

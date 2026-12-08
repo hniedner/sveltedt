@@ -59,7 +59,12 @@ const ROWS: Row[] = [
   {
     name: "email on a name that only ends in a reserved name's letters",
     value: "ann@x.attest",
-    reserved: ["ann@nowhere.invalid", "http://localhost/", "left-pad@1.3.0"],
+    reserved: [
+      "ann@nowhere.invalid",
+      "http://localhost/",
+      "left-pad@1.3.0",
+      "react@19.0.0-rc.1",
+    ],
   },
   {
     name: "URL on a real host",
@@ -67,6 +72,7 @@ const ROWS: Row[] = [
     reserved: [
       "https://api.example.net/x",
       ...SOURCES.map((s) => `https://${s}/x`),
+      "git+ssh://GitHub.com/x",
     ],
   },
   {
@@ -114,6 +120,13 @@ const ROWS: Row[] = [
     reserved: [],
   },
   {
+    name: "email behind a JSON escape in a .jsonl file",
+    value: '"ann\\u0040mail.com"',
+    asFile: true,
+    path: "fixtures/f.jsonl",
+    reserved: [],
+  },
+  {
     name: "IPv4 outside the documentation ranges",
     value: "10.1.2.3",
     reserved: [
@@ -129,6 +142,16 @@ const ROWS: Row[] = [
     name: "IPv4 ending a sentence",
     value: "Reached from 10.1.2.3.",
     reserved: ["Reached from 192.0.2.7."],
+  },
+  {
+    name: "IPv4 after a reserved one in a range",
+    value: "192.0.2.1-10.1.2.9",
+    reserved: ["192.0.2.1-192.0.2.9"],
+  },
+  {
+    name: "IPv4 as the host of a scheme-relative URL",
+    value: "//10.1.2.3/x",
+    reserved: ["//192.0.2.7/x"],
   },
   {
     name: "IPv4 with leading zeros",
