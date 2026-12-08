@@ -1,32 +1,51 @@
-# DataTables' core reference index, a snapshot
+# DataTables' reference index, a snapshot
 
-This file lists the entries of the reference index of DataTables 3.1.6, the current release when it was taken, by name
-only. The migration guide from DataTables ([migrate-from-datatables.md](guides/migrate-from-datatables.md)) gives each
-entry once, with its SvelteDT equivalent or the reason there is none, or lists it as not answered yet; its docs test
-(DOC-07 to DOC-09 of `spec/package.md`) compares the two (PRD-D8).
+This file lists the entries of the reference index of DataTables 3.1.6, the current release when it was taken, and of
+six of its extensions, by name only. The migration guide from DataTables
+([migrate-from-datatables.md](guides/migrate-from-datatables.md)) gives each entry once, with its SvelteDT equivalent
+or the reason there is none, or lists it as not answered yet; its docs test (DOC-07 to DOC-09 of `spec/package.md`)
+compares the two (PRD-D8). Each `## ` section is a kind: the five of the core, then each extension's, headed
+`<Library>: <kind>`.
 
-- **Source.** Options, features and events: the files of `docs/option/`, `docs/feature/` and `docs/event/` in
+- **Source.** Core options, features and events: the files of `docs/option/`, `docs/feature/` and `docs/event/` in
   [DataTables/DataTablesSrc](https://github.com/DataTables/DataTablesSrc) at tag `3.1.6` (commit
   `ad9897880a85092ce06b176a7c7f09552a2eb889`), one file per entry, from which the reference index on datatables.net is
   built; on 2026-12-07 the site's index of core options and of core events held the same names. Sent parameters and
   returned data: the tables of the [server-side processing manual](https://datatables.net/manual/server-side), the
   row properties `DT_Row*` included.
+- **Source of the extensions.** The files of `docs/option/`, `docs/feature/`, `docs/event/` and `docs/button/` in each
+  extension's repository under [DataTables](https://github.com/DataTables), at its newest X.Y.Z tag, the version npm
+  calls latest: Buttons `4.1.4` (commit `b7f9b6f0bce41a1e5871764f3c87d509cbe87cdd`), ColReorder `3.1.3`
+  (`d598bdd707662127a5a6d06bc07668052d37d4a7`), FixedColumns `6.1.2` (`3b4515b7ea6ba181ed6d4f656e42b829c4c1b42a`),
+  FixedHeader `5.1.2` (`6e79e740b9d516045a8252589d3316f74ce0f547`), Responsive `4.1.1`
+  (`0bdb06b41e8948ecfdc84e6daf593c5c5ad9077e`) and Select `4.1.1` (`60545c462ae016652eec40667e142a0f2d943a0b`). On
+  2026-12-07 the site's index of options, features, events and buttons held the same names for each of the six, by its
+  Library column.
 - **Taken** 2026-12-07, with
-  `gh api "repos/DataTables/DataTablesSrc/git/trees/<commit>?recursive=1" --jq '.tree[].path'` (the file names under
-  the three folders, without `.xml`) and the manual page. Each section is in case-insensitive name order, except the
-  server-side ones, which keep the manual's order. A new DataTables release is taken the same way, by hand.
-- **Not in this snapshot.** The extensions' entries (Buttons, Select, Responsive and the others), a later part of the
-  guide; the API index (the 176 files of `docs/api/` at the tag), a later part too, each method to be answered by a
-  prop, callback, snippet or departure; and four parameters that the 3.1.6 source
-  sends but the manual does not list (`search[fixed]`, `search[groups]`, `search[groupsFixed]`,
-  `columns[i][search][fixed]`).
+  `gh api "repos/DataTables/<repository>/git/trees/<commit>?recursive=1" --jq '.tree[].path'` (the file names under
+  those folders, without `.xml`) and the manual page. Each section is in case-insensitive name order, except the
+  server-side ones, which keep the manual's order. A new release is taken the same way, by hand.
+- **Not in this snapshot.** The other extensions' entries, later parts of the guide: SearchPanes and SearchBuilder
+  (#653), and AutoFill, KeyTable, StateRestore, RowGroup, RowReorder, Scroller, ColumnControl, CardView and Editor
+  (#654). The API index (the 176 files of `docs/api/` at the core tag, and each extension's `docs/api/`), a later part
+  too (#649), each method to be answered by a prop, callback, snippet or departure; with it the extensions' selector
+  types (`docs/type/`), which only the API takes. And four parameters that the 3.1.6 source sends but the manual does
+  not list (`search[fixed]`, `search[groups]`, `search[groupsFixed]`, `columns[i][search][fixed]`).
 
-The names are taken from DataTables, which carries this notice:
+The names are taken from DataTables and its extensions, which carry this notice; each extension's licence file gives
+the same permission text, apart from line breaks, under its own copyright line, given below the core's:
 
 ```text
 The MIT License (MIT)
 
 Copyright (C) 2008-present, SpryMedia Ltd.
+
+Buttons: Copyright (c) 2015-2016 SpryMedia Limited
+ColReorder: Copyright (c) 2010-2015 SpryMedia Limited
+FixedColumns: Copyright (c) 2010-2016 SpryMedia Limited
+FixedHeader: Copyright (c) 2009-2015 SpryMedia Limited
+Responsive: Copyright (c) 2014-2015 SpryMedia Limited
+Select: Copyright (c) 2015-2016 SpryMedia Limited
 
 Permission is hereby granted, free of charge, to any person obtaining a copy of this software and associated documentation files (the "Software"), to deal in the Software without restriction, including without limitation the rights to use, copy, modify, merge, publish, distribute, sublicense, and/or sell copies of the Software, and to permit persons to whom the Software is furnished to do so, subject to the following conditions:
 
@@ -247,3 +266,176 @@ THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLI
 - `DT_RowClass`
 - `DT_RowData`
 - `DT_RowAttr`
+
+## Buttons: options
+
+- `buttons`
+- `buttons.buttons`
+- `buttons.buttons.action`
+- `buttons.buttons.async`
+- `buttons.buttons.attr`
+- `buttons.buttons.available`
+- `buttons.buttons.className`
+- `buttons.buttons.destroy`
+- `buttons.buttons.dropIcon`
+- `buttons.buttons.enabled`
+- `buttons.buttons.extend`
+- `buttons.buttons.init`
+- `buttons.buttons.key`
+- `buttons.buttons.name`
+- `buttons.buttons.namespace`
+- `buttons.buttons.split`
+- `buttons.buttons.tag`
+- `buttons.buttons.text`
+- `buttons.buttons.titleAttr`
+- `buttons.name`
+
+## Buttons: features
+
+- `buttons`
+- `buttons.buttons`
+- `buttons.buttons.action`
+- `buttons.buttons.async`
+- `buttons.buttons.attr`
+- `buttons.buttons.available`
+- `buttons.buttons.className`
+- `buttons.buttons.destroy`
+- `buttons.buttons.dropIcon`
+- `buttons.buttons.enabled`
+- `buttons.buttons.extend`
+- `buttons.buttons.init`
+- `buttons.buttons.key`
+- `buttons.buttons.name`
+- `buttons.buttons.namespace`
+- `buttons.buttons.split`
+- `buttons.buttons.tag`
+- `buttons.buttons.text`
+- `buttons.buttons.titleAttr`
+- `buttons.name`
+
+## Buttons: events
+
+- `buttons-action`
+- `buttons-processing`
+
+## Buttons: buttons
+
+- `collection`
+- `colOrder`
+- `columnOrder`
+- `columnsToggle`
+- `columnsVisibility`
+- `columnToggle`
+- `columnVisibility`
+- `colvis`
+- `colvisGroup`
+- `colvisRestore`
+- `copy`
+- `copyHtml5`
+- `csv`
+- `csvHtml5`
+- `excel`
+- `excelHtml5`
+- `pageLength`
+- `pdf`
+- `pdfHtml5`
+- `print`
+- `spacer`
+
+## ColReorder: options
+
+- `colReorder`
+- `colReorder.columns`
+- `colReorder.enable`
+- `colReorder.headerRows`
+- `colReorder.order`
+
+## ColReorder: events
+
+- `column-reorder`
+- `columns-reordered`
+
+## FixedColumns: options
+
+- `fixedColumns`
+- `fixedColumns.end`
+- `fixedColumns.left`
+- `fixedColumns.leftColumns`
+- `fixedColumns.right`
+- `fixedColumns.rightColumns`
+- `fixedColumns.start`
+- `language.fixedColumns.button`
+
+## FixedColumns: buttons
+
+- `fixedColumns`
+
+## FixedHeader: options
+
+- `fixedHeader`
+- `fixedHeader.footer`
+- `fixedHeader.footerOffset`
+- `fixedHeader.header`
+- `fixedHeader.headerOffset`
+
+## FixedHeader: events
+
+- `fixedheader-mode`
+
+## Responsive: options
+
+- `columns.responsivePriority`
+- `responsive`
+- `responsive.breakpoints`
+- `responsive.details`
+- `responsive.details.display`
+- `responsive.details.renderer`
+- `responsive.details.target`
+- `responsive.details.type`
+- `responsive.orthogonal`
+
+## Responsive: events
+
+- `responsive-display`
+- `responsive-resize`
+
+## Select: options
+
+- `language.select`
+- `language.select.aria.headerCheckbox`
+- `language.select.aria.rowCheckbox`
+- `language.select.cells`
+- `language.select.columns`
+- `language.select.rows`
+- `select`
+- `select.blurable`
+- `select.className`
+- `select.headerCheckbox`
+- `select.info`
+- `select.items`
+- `select.keys`
+- `select.keysWrap`
+- `select.selectable`
+- `select.selector`
+- `select.style`
+- `select.toggleable`
+
+## Select: events
+
+- `deselect`
+- `select`
+- `select-blur`
+- `selectItems`
+- `selectStyle`
+- `user-select`
+
+## Select: buttons
+
+- `selectAll`
+- `selectCells`
+- `selectColumns`
+- `selected`
+- `selectedSingle`
+- `selectNone`
+- `selectRows`
+- `showSelected`
