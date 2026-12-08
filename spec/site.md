@@ -1477,8 +1477,36 @@ counterpart, and it MUST report could not check for a file set it cannot fully c
   (PRD section 8, Q5). There the header's policy applies, so a browser test cannot tell a missing meta element; this
   section's static check holds the meta element to the header's text.
 - "A gallery page" is an `.html` file of the build folder's `gallery/` folder.
-- Part one (this part): the gallery's build and its index page. The page frame, the static data mode and the first
-  example come with part two (#596).
+- Part one: the gallery's build and its index page (GAL-01). Part two: the static data mode, the page frame and the
+  staff example (GAL-02 to GAL-07). The deploy comes with #681.
+- "The static data mode" is `createStaticSend(record)` of `site/src/static-send.ts`: it returns a `send` for
+  `createConnection` (bracketed form) that answers each request in the browser with `answerPeople` (section 7), so the
+  handler a page shows is the one that answers, and sends no network request. It passes each exchange to `record`
+  before it settles: the request's query string as `URLSearchParams` writes it (brackets percent-encoded), the
+  answer's status and, for 200, its body. It resolves with the body of a 200 and rejects with an `Error` naming the
+  status for a 400, as a failed `fetch` does in the connection page's transport. `people.ts` builds the dataset's
+  first 50,000 rows when it loads (PRD-W3): about 70 to 90 ms more to the first row than the example page's 48 rows
+  (MEASURED 2026-12-08, median of five, Chromium, Firefox and WebKit on an Apple-silicon Mac).
+- "The staff example" is `site/gallery/StaffExample.svelte`, with one prop, `send`; its comment shows the `fetch`
+  form for a real server. It calls `createConnection` with that `send`, the six columns `name`, `position`, `office`,
+  `age`, `start` and `salary` in the handler's order, and the query
+  `{ limit: 10, sort: [{ id: "name", direction: "asc" }] }`, and renders `DataTable` (caption "Staff", region "Staff
+  table", row id `id`) with the helper's props, the columns of the example page (section 12) with search, `PageSize`
+  (`sizes` 10, 100 and 1000) as the table's `actions` snippet and `Pagination` ("Staff pages") after the table.
+- "The staff page" is the gallery's `staff.html`: under the heading "Staff" (`h1`) and a link "All examples" to
+  `index.html`, the staff example given the static data mode's `send`, then the heading "Source" (`h2`), which names
+  a tab list of three tabs, in this order: "Component" (the text of `StaffExample.svelte`), "Server handler" (the
+  text of `site/src/people.ts`) and "Request and response" (the last exchange: the request's parameters, decoded, one
+  `key=value` per line; an empty line; "Status" and the status; for 200, the body as JSON indented by two spaces). A
+  panel shows its text as text (never as markup) in a `pre`; the panel, which is focusable, scrolls it. The files'
+  texts come from the build (Vite's `?raw`), so a tab cannot drift from its file.
+- "The tabs" follow the ARIA Authoring Practices' tabs pattern with automatic activation (FETCHED 2026-12-08,
+  https://www.w3.org/WAI/ARIA/apg/patterns/tabs/): the selected tab alone is in the tab sequence, Right and Left
+  arrows select the next and previous tab (wrapping), Home and End the first and last; each tab has `aria-selected`
+  and `aria-controls` naming its panel, and each panel (`role="tabpanel"`, named by its tab) is focusable, since it
+  holds no focusable element.
+- The gallery's index lists the staff page in its navigation "Examples" as the link "Staff" (`staff.html`).
+- GAL-02 to GAL-06 run on the site's server (`/gallery/`).
 
 **GAL-01** Each gallery page MUST have, as the first child of its `head`, a `meta` element whose `http-equiv` is
 `Content-Security-Policy` and whose `content` is exactly the strict policy, and MUST hold no `src` or `href` that
@@ -1503,6 +1531,67 @@ configuration builds.
   A test page of the site in the published folder would publish its planted violations.
 - Layer: static check (vitest, Node, over the real build folder).
 - Traces: PRD-W10, PRD-S1.
+
+**GAL-02** The staff page MUST show the first 10 of the dataset's 50,000 rows by name, answered in the browser, with
+no request outside the gallery's folder.
+- Example: open `/gallery/staff.html`. The header row holds Name, Position, Office, Age, Start date and Salary; the
+  ten first cells (the "Name" cells) each read "Aiko Ashford"; the first row's Salary cell reads "$109,500"; the pager
+  "Staff pages" reads "Showing 1 to 10 of 50,000 rows"; every request the page made has a path that starts with
+  `/gallery/`.
+  - Break that turns it red: the page's `send` fetches `/api/people` (the rows match; the request does not).
+- Reason: Pages has no server; Q5's static data mode runs the same generator and handler in the browser.
+- Layer: real browser, in Chromium, Firefox and WebKit.
+- Traces: PRD-W10, PRD-W3.
+
+**GAL-03** The "Component" and "Server handler" tabs MUST hold exactly the text of `site/gallery/StaffExample.svelte`
+and `site/src/people.ts`.
+- Example: select "Component": its panel's text equals the file's text, read from disk by the test; select "Server
+  handler": the same for `people.ts`.
+  - Break that turns it red: the "Server handler" tab given `count.ts`.
+- Reason: the code a visitor copies is the code that runs.
+- Layer: real browser, in Chromium, Firefox and WebKit.
+- Traces: PRD-W10.
+
+**GAL-04** The "Request and response" tab MUST show the last exchange.
+- Example: press "Salary" in the table's header, then select "Request and response": the panel holds the lines
+  `order[0][column]=5` and `order[0][dir]=asc`, a line `draw=` with the draw of that request, "Status 200", and a
+  body whose `"draw"` is that number and whose first row's `"salary"` is the table's first Salary amount.
+  - Break that turns it red: `record` called before the first request only.
+- Reason: the protocol a server must speak is shown by the request it receives and the answer it gives.
+- Layer: real browser, in Chromium, Firefox and WebKit.
+- Traces: PRD-W10.
+
+**GAL-05** The tabs MUST follow the tabs pattern.
+- Example: Tab from the pager's last button reaches "Component" (selected, `tabindex` 0, the others -1);
+  Right selects "Server handler" and shows its panel only; End selects "Request and response"; Right wraps to
+  "Component"; Left wraps to "Request and response"; Home selects "Component"; Tab from the selected tab focuses its
+  panel. Each tab's `aria-controls` names the panel whose `aria-labelledby` names the tab.
+  - Break that turns it red: every tab with `tabindex` 0.
+- Reason: a visitor on the keyboard reaches the source the same way as with a mouse (PRD-A1).
+- Layer: real browser, in Chromium, Firefox and WebKit.
+- Traces: PRD-W10, PRD-A1.
+
+**GAL-06** The gallery's index and the staff page MUST raise no axe violation.
+- Example: open `/gallery/index.html`: its navigation "Examples" holds the link "Staff" to `staff.html`, and axe
+  reports no violation. Open `/gallery/staff.html`: none; again after a press on "Name" (descending), a search for
+  "Tokyo", a press on the pager's next page, and with each tab selected.
+  - Break that turns it red: a panel without its `tabindex` (its text scrolls where no key reaches it).
+- Reason: the gallery is a page set a visitor uses, held to PRD-A1 as the test site's pages are.
+- Layer: real browser, in Chromium, Firefox and WebKit.
+- Traces: PRD-W10, PRD-A1.
+
+**GAL-07** The static data mode MUST record each exchange, resolve a 200 with its body and reject a 400.
+- Examples (the test runs every row, over `answerPeople` in Node):
+
+  | The request | `record` gets | `send` |
+  |---|---|---|
+  | `draw=3&start=0&length=10&search[value]=&search[regex]=false` | the query string, 200 and the body | resolves with that body (draw 3, 10 rows) |
+  | `draw=4&start=0&length=0` | the query string and 400, no body | rejects with an `Error` whose message names 400 |
+
+  - Break that turns it red: a 400 resolved with `undefined`.
+- Reason: a refusal must reach the table's failed state, never an empty table.
+- Layer: unit (vitest, Node).
+- Traces: PRD-W10.
 
 ## Trace
 
@@ -1580,6 +1669,12 @@ configuration builds.
 | DATA-06 | PRD-W3 |
 | DATA-07 | PRD-W3 |
 | GAL-01 | PRD-W10, PRD-S1 |
+| GAL-02 | PRD-W10, PRD-W3 |
+| GAL-03 | PRD-W10 |
+| GAL-04 | PRD-W10 |
+| GAL-05 | PRD-W10, PRD-A1 |
+| GAL-06 | PRD-W10, PRD-A1 |
+| GAL-07 | PRD-W10 |
 
 ### PRD must -> statements
 
@@ -1587,7 +1682,7 @@ configuration builds.
 |---|---|---|
 | PRD-W1 | IMP-01 | in full for static imports and exports; a dynamic `import()`, a CSS `@import` and a bundler alias are IMP-01's stated limits, held by review |
 | PRD-W4 | SRV-02, POL-01, POL-02, POL-03, POL-04, VIEW-04, FULL-06, API-05, API-10, CPAGE-03, LPAGE-05 | in part: SRV-02 binds every response, the JSON endpoint's included, but its examples show page paths only; API-05 and API-10 prove the header on the routes' responses |
-| PRD-W10 | GAL-01 | in part: the gallery's build, its policy as a meta element and its relative URLs; the page frame, the static data mode and the examples come with part two of #596, the deploy with #681, the documentation pages and the styling examples with their issues |
+| PRD-W10 | GAL-01, GAL-02, GAL-03, GAL-04, GAL-05, GAL-06, GAL-07 | in part: the gallery's build, its policy as a meta element, its relative URLs, the static data mode and the staff example with its three tabs; the deploy comes with #681, the documentation pages and the styling examples with their issues |
 | PRD-W5 | SRV-01, SRV-03, SRV-04, LIST-01, LIST-02, LIST-03, LIST-04, LIST-05 | in part: sort by more than one column, both filter kinds, clear and reset and the fixed 48 px app bar come with later parts |
 | PRD-S1 | POL-01, POL-02, POL-04, VIEW-04, FULL-06, CPAGE-03, NEW-03, SWEEP-01, LPAGE-05, GAL-01 | in part: the client-rendered half, on every HTML page of the site's build; the server-rendered half comes with the consumer project (PRD-W8) |
 | PRD-S7 | NEW-01, NEW-02, NEW-03, PREV-01, PREV-02, SWEEP-01, LPAGE-06, LPAGE-07 | in part: the preview and its "New in this release" page; the workflow's statements are in `spec/release.md`, and the owner's acceptance is his step |
@@ -1601,10 +1696,10 @@ configuration builds.
 | PRD-B21 | LPAGE-01, LPAGE-02, LPAGE-03, LPAGE-04 | in part: the local page shows the wrapper sorting, searching, filtering and paging the site's items; the source's own statements are `spec/local.md`'s |
 | PRD-T8 | LPAGE-06 | in part: the local page shows one rule of each hook; the hooks' own statements are `spec/table.md`'s (section 17) |
 | PRD-B10 | LPAGE-07 | in part: the local page shows the chooser hiding and showing a column; the columns' own statements are `spec/table.md`'s (section 12) |
-| PRD-A1 | EXPAGE-02 | in part: the example page holds no axe violation; the criteria's own statements are `spec/table.md`'s |
+| PRD-A1 | EXPAGE-02, GAL-05, GAL-06 | in part: the example page and the gallery's pages hold no axe violation, and the gallery's tabs follow the tabs pattern; the criteria's own statements are `spec/table.md`'s |
 | PRD-T17 | EXPAGE-01, EXPAGE-02 | in part: the page the README's image is taken from shows the finished look with the stylesheet and the example token set; the look's own statements are `spec/table.md`'s |
 | PRD-D4 | PANEL-01, PANEL-02 | in part: the guide `docs/guides/panels.md` links the panels page's source; quoting the source waits for a check that holds a quote to its file |
-| PRD-W3 | DATA-01, DATA-02, DATA-03, DATA-04, DATA-05, DATA-06, DATA-07, API-06 | in part: the generator, its rows and the synthetic-shape check; the people route builds the rows at the server's start and pages past page 50 at 1000 rows (API-06); building them in the browser comes with the gallery (#596) |
+| PRD-W3 | DATA-01, DATA-02, DATA-03, DATA-04, DATA-05, DATA-06, DATA-07, API-06, GAL-02 | in part: the generator, its rows and the synthetic-shape check; the people route builds the rows at the server's start and pages past page 50 at 1000 rows (API-06); the gallery builds them in the browser (GAL-02) |
 
 PRD musts of the site left to later parts: PRD-W2 (in part), PRD-W3 (in part, see above), PRD-W6 and PRD-W7 (in
 part, see above), PRD-W8, PRD-W9 (all of its own text; SRV-05 to SRV-07 only enable it), PRD-W10 (in part, see

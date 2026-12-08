@@ -1,0 +1,63 @@
+/* The gallery's frame (spec/site.md, section 14): the page around an example and its tabs, as plain CSS. It styles no
+   table element and no sdt- class: the table's look is the package's stylesheet and the example token set. */
+body {
+  margin: 2rem;
+  font-family:
+    system-ui,
+    -apple-system,
+    "Segoe UI",
+    Roboto,
+    "Helvetica Neue",
+    Arial,
+    sans-serif;
+  color: var(--sdt-text);
+  background: var(--sdt-surface);
+}
+
+main {
+  max-inline-size: 64rem;
+}
+
+a {
+  color: inherit;
+}
+
+.tablist {
+  display: flex;
+  gap: 0.25rem;
+  border-block-end: 1px solid currentColor;
+}
+
+[role="tab"] {
+  padding: 0.5rem 1rem;
+  border: 1px solid transparent;
+  border-block-end: none;
+  border-radius: 0.375rem 0.375rem 0 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  cursor: pointer;
+}
+
+[role="tab"][aria-selected="true"] {
+  border-color: currentColor;
+  font-weight: 600;
+}
+
+[role="tab"]:focus-visible,
+.tabpanel:focus-visible {
+  outline: 2px solid currentColor;
+  outline-offset: 2px;
+}
+
+/* The panel, which is focusable, scrolls its text */
+.tabpanel {
+  max-block-size: 32rem;
+  overflow: auto;
+}
+
+.tabpanel pre {
+  margin: 0;
+  padding: 1rem;
+  font-size: 0.875rem;
+}

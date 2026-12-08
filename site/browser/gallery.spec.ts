@@ -1,0 +1,213 @@
+// The gallery's staff page and index against the site's own server (spec/site.md, section 14, GAL-02 to GAL-06), in
+// each engine of playwright.config.ts. The source files are read from disk by the test, never through the page's code.
+import { readFileSync } from "node:fs";
+import { join } from "node:path";
+import { expect, test, type Page } from "@playwright/test";
+import { listOf, open } from "./csp.ts";
+import { axeClean } from "./reads.ts";
+
+const STAFF = "/gallery/staff.html";
+const SITE = join(import.meta.dirname, "..");
+const TABS = ["Component", "Server handler", "Request and response"] as const;
+
+const table = (page: Page) => page.getByRole("table", { name: "Staff" });
+const firstCells = (page: Page) =>
+  table(page).locator("tbody tr").locator("td:first-child");
+const pager = (page: Page) =>
+  page.getByRole("navigation", { name: "Staff pages" });
+const tab = (page: Page, name: string) =>
+  page.getByRole("tab", { name, exact: true });
+const panel = (page: Page, name: string) =>
+  page.getByRole("tabpanel", { name, exact: true });
+
+// @spec("GAL-02")
+test("GAL-02: the staff page shows the first 10 of 50,000 rows by name, with no request outside /gallery/", async ({
+  page,
+}) => {
+  const paths: string[] = [];
+  page.on("request", (request) => {
+    paths.push(new URL(request.url()).pathname);
+  });
+  await open(page, STAFF);
+  await expect(table(page).locator("thead th")).toHaveText([
+    /Name/,
+    /Position/,
+    /Office/,
+    /Age/,
+    /Start date/,
+    /Salary/,
+  ]);
+  await expect(firstCells(page)).toHaveText(Array(10).fill("Aiko Ashford"));
+  await expect(table(page).locator("tbody tr").first()).toContainText(
+    "$109,500",
+  );
+  await expect(pager(page)).toContainText("Showing 1 to 10 of 50,000 rows");
+  expect(paths.length).toBeGreaterThan(0);
+  expect(paths.filter((path) => !path.startsWith("/gallery/"))).toEqual([]);
+});
+
+// @spec("GAL-03")
+test.describe("GAL-03: the source tabs hold exactly the text of their files", () => {
+  for (const [name, file] of [
+    ["Component", join(SITE, "gallery", "StaffExample.svelte")],
+    ["Server handler", join(SITE, "src", "people.ts")],
+  ] as const)
+    test(name, async ({ page }) => {
+      const text = readFileSync(file, "utf8");
+      await open(page, STAFF);
+      await expect(tab(page, name)).toBeVisible();
+      await tab(page, name).click();
+      // textContent, not toHaveText's whitespace-normalised text: the claim is exact
+      await expect
+        .poll(() =>
+          panel(page, name)
+            .evaluate((node) => node.textContent)
+            .catch(() => null),
+        )
+        .toBe(text);
+    });
+});
+
+// @spec("GAL-04")
+test("GAL-04: the Request and response tab shows the last exchange", async ({
+  page,
+}) => {
+  await open(page, STAFF);
+  await expect(firstCells(page)).toHaveText(Array(10).fill("Aiko Ashford"));
+  await table(page)
+    .getByRole("button", { name: /^Salary/ })
+    .click();
+  await expect(
+    table(page).getByRole("columnheader", { name: /Salary/ }),
+  ).toHaveAttribute("aria-sort", "ascending");
+  await tab(page, "Request and response").click();
+  const shown = panel(page, "Request and response");
+  await expect(shown).toContainText("order[0][column]=5");
+  await expect(shown).toContainText("order[0][dir]=asc");
+  await expect(shown).toContainText("Status 200");
+  const text = (await shown.textContent()) ?? "";
+  const lines = text.split("\n");
+  const draw = /^draw=(\d+)$/m.exec(text);
+  expect(draw, "a line draw= with the request's draw").not.toBeNull();
+  expect(lines).toContain("order[0][column]=5");
+  expect(lines).toContain("order[0][dir]=asc");
+  expect(lines).toContain("");
+  const split = lines.indexOf("Status 200");
+  expect(split, "a line Status 200").toBeGreaterThan(-1);
+  const body = JSON.parse(lines.slice(split + 1).join("\n")) as {
+    draw: number;
+    data: { salary: number }[];
+  };
+  expect(body.draw).toBe(Number(draw?.[1]));
+  // A retrying read: aria-sort and the panel can update before the table has drawn the sorted rows
+  await expect(
+    table(page).locator("tbody tr").first().locator("td:nth-child(6)"),
+  ).toHaveText(`$${String(body.data[0]?.salary.toLocaleString("en"))}`);
+});
+
+// @spec("GAL-05")
+test("GAL-05: the source tabs follow the tabs pattern", async ({ page }) => {
+  await open(page, STAFF);
+  await expect(firstCells(page)).toHaveText(Array(10).fill("Aiko Ashford"));
+  const only = async (selected: (typeof TABS)[number]) => {
+    for (const name of TABS) {
+      await expect(tab(page, name)).toHaveAttribute(
+        "aria-selected",
+        String(name === selected),
+      );
+      await expect(tab(page, name)).toHaveAttribute(
+        "tabindex",
+        name === selected ? "0" : "-1",
+      );
+    }
+    await expect(page.getByRole("tabpanel")).toHaveCount(1);
+    await expect(panel(page, selected)).toBeVisible();
+  };
+  // The last focusable element before the tab list is the pager's last button; Tab leaves it for the first tab stop
+  await pager(page).getByRole("button").last().focus();
+  await page.keyboard.press("Tab");
+  await expect(tab(page, "Component")).toBeFocused();
+  await only("Component");
+  await page.keyboard.press("ArrowRight");
+  await expect(tab(page, "Server handler")).toBeFocused();
+  await only("Server handler");
+  await page.keyboard.press("End");
+  await expect(tab(page, "Request and response")).toBeFocused();
+  await only("Request and response");
+  await page.keyboard.press("ArrowRight");
+  await expect(tab(page, "Component")).toBeFocused();
+  await only("Component");
+  await page.keyboard.press("ArrowLeft");
+  await expect(tab(page, "Request and response")).toBeFocused();
+  await only("Request and response");
+  await page.keyboard.press("Home");
+  await expect(tab(page, "Component")).toBeFocused();
+  await only("Component");
+  await page.keyboard.press("Tab");
+  await expect(panel(page, "Component")).toBeFocused();
+  for (const name of TABS) {
+    const controls = await tab(page, name).getAttribute("aria-controls");
+    const id = await tab(page, name).getAttribute("id");
+    expect(controls, `${name}: aria-controls`).toBeTruthy();
+    expect(id, `${name}: id`).toBeTruthy();
+    await expect(page.locator(`[id="${controls}"]`)).toHaveAttribute(
+      "aria-labelledby",
+      id ?? "",
+    );
+    await expect(page.locator(`[id="${controls}"]`)).toHaveAttribute(
+      "role",
+      "tabpanel",
+    );
+  }
+});
+
+// @spec("GAL-06")
+test("GAL-06: the gallery's index lists Staff and raises no axe violation", async ({
+  page,
+}, testInfo) => {
+  await open(page, "/gallery/index.html");
+  await expect(
+    page
+      .getByRole("navigation", { name: "Examples" })
+      .getByRole("link", { name: "Staff", exact: true }),
+  ).toHaveAttribute("href", "staff.html");
+  await axeClean(page, testInfo, undefined, "main");
+});
+
+// @spec("GAL-06")
+test("GAL-06: the staff page raises no axe violation, opened, sorted, searched, paged and with each tab", async ({
+  page,
+}, testInfo) => {
+  await open(page, STAFF);
+  await expect(firstCells(page)).toHaveText(Array(10).fill("Aiko Ashford"));
+  await axeClean(page, testInfo);
+  await table(page).getByRole("button", { name: /^Name/ }).click();
+  await expect(
+    table(page).getByRole("columnheader", { name: /Name/ }),
+  ).toHaveAttribute("aria-sort", "descending");
+  // Settled: a page of rows is drawn (loading leaves the body empty, where a negated text check passes at once), and
+  // they are the descending ones, not the first page by name
+  await expect(table(page).locator("tbody tr")).toHaveCount(10);
+  await expect(firstCells(page).first()).not.toHaveText("Aiko Ashford");
+  await axeClean(page, testInfo);
+  await page
+    .getByRole("searchbox", { name: "Search", exact: true })
+    .fill("Tokyo");
+  await expect(
+    table(page).locator("tbody tr").filter({ hasNotText: "Tokyo" }),
+  ).toHaveCount(0);
+  // Settled: a full page of found rows, counted out of fewer than all 50,000
+  await expect(table(page).locator("tbody tr")).toHaveCount(10);
+  await expect(pager(page)).not.toContainText("of 50,000 rows");
+  await axeClean(page, testInfo);
+  await pager(page).getByRole("button", { name: "Next page" }).click();
+  await expect(pager(page)).toContainText("Showing 11 to 20 of");
+  await axeClean(page, testInfo);
+  for (const name of TABS) {
+    await tab(page, name).click();
+    await expect(tab(page, name)).toHaveAttribute("aria-selected", "true");
+    await axeClean(page, testInfo);
+  }
+  // Nor did any of it break the strict policy (POL-04 checks the page as loaded only)
+  expect(await listOf(page)).toEqual([]);
+});
