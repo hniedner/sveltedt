@@ -34,5 +34,17 @@ export const release: Release = {
         },
       ],
     },
+    {
+      name: "Search placeholder",
+      sentence:
+        "The search box may show a placeholder text (messages.searchPlaceholder), none by default, in the control border's colour at full opacity, while its label stays its name: the host page's Search box shows \"Name or id\".",
+      views: [
+        {
+          label: "The search placeholder on the host page",
+          href: "/host-none.html?controls&placeholder",
+          shows: "Search",
+        },
+      ],
+    },
   ],
 };

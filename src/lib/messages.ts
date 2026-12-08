@@ -43,6 +43,8 @@ export const defaultMessages: DataTableMessages = {
   narrower: "Narrower",
   wider: "Wider",
   searchLabel: "Search",
+  // None by default: a placeholder is the application's hint for its own data (FILT-71)
+  searchPlaceholder: "",
   pressEnter: "Press Enter to apply.",
   textHiddenCharacter:
     "The text contains a hidden character, often from pasted text. Clear the field and type the text again.",
