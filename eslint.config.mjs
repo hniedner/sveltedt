@@ -232,8 +232,9 @@ const on = (path, ...tests) =>
 const isName = (name) => (p) => `[${p}.name=${name}]`;
 const isMember = (name) => (p) => `[${p}.property.name=${name}]`;
 // A window or a document: one of the names below, a member named window, defaultView, document or ownerDocument
-// (el.ownerDocument.defaultView), or one of the names below as a member of either (window.top,
-// el.ownerDocument.defaultView.parent); not a member named top or parent of anything else, which is a tree's own
+// (el.ownerDocument.defaultView), or one of the names below as a member of either, itself behind casts or `!`
+// (window.top, el.ownerDocument.defaultView!.parent); not a member named top or parent of anything else, which is a
+// tree's own
 const WINDOW = "/^(window|globalThis|self|top|parent|opener|frames|document)$/";
 const WINDOW_MEMBER = "/^(window|defaultView|document|ownerDocument)$/";
 const onWindow = (path) =>
@@ -241,15 +242,14 @@ const onWindow = (path) =>
     path,
     isName(WINDOW),
     isMember(WINDOW_MEMBER),
-    (p) => `[${p}.object.name=${WINDOW}][${p}.property.name=${WINDOW}]`,
     (p) =>
-      `[${p}.object.property.name=${WINDOW_MEMBER}][${p}.property.name=${WINDOW}]`,
+      `[${p}.property.name=${WINDOW}]${on(`${p}.object`, isName(WINDOW), isMember(WINDOW_MEMBER))}`,
   );
 const requestBans = [
   // not as a key of an object literal, a class or an interface: such a name is the application's own (a drop's
   // `location`), not the browser's API
   [
-    `Identifier[name=/^(${S3_NAMES})$/]:not(ObjectExpression > Property[computed=false] > Identifier.key, PropertyDefinition[computed=false] > Identifier.key, MethodDefinition[computed=false] > Identifier.key, TSAbstractPropertyDefinition[computed=false] > Identifier.key, TSAbstractMethodDefinition[computed=false] > Identifier.key, TSPropertySignature[computed=false] > Identifier.key, TSMethodSignature[computed=false] > Identifier.key)`,
+    `Identifier[name=/^(${S3_NAMES})$/]:not(ObjectExpression > Property[computed=false] > Identifier.key, PropertyDefinition[computed=false] > Identifier.key, MethodDefinition[computed=false] > Identifier.key, AccessorProperty[computed=false] > Identifier.key, TSAbstractAccessorProperty[computed=false] > Identifier.key, TSAbstractPropertyDefinition[computed=false] > Identifier.key, TSAbstractMethodDefinition[computed=false] > Identifier.key, TSPropertySignature[computed=false] > Identifier.key, TSMethodSignature[computed=false] > Identifier.key)`,
   ],
   ["ImportExpression"],
   [

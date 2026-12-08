@@ -669,6 +669,13 @@ const EXP07_FORMS: [string, string][] = [
   ["globalThis.parent.history.back();", TS],
   ["const { history: h } = window.opener;", TS],
   ["el.ownerDocument.defaultView.parent.open(x);", TS],
+  // a cast or `!` on the inner window
+  ["el.ownerDocument.defaultView!.parent.open(x);", TS],
+  ["(window as unknown as Window)!.top.history.back();", TS],
+  [
+    "const { open: o } = (el.ownerDocument as Document).defaultView!.opener;",
+    TS,
+  ],
   ["x.document.history.back();", TS],
   // stacked casts and `!`, on a name and on a member
   ["(window as unknown as Window).open(x);", TS],
@@ -684,6 +691,7 @@ const EXP07_FORMS: [string, string][] = [
   ["el.ownerDocument.defaultView?.history.back();", TS],
   ["window.navigator.storage.getDirectory();", TS],
   ["ctx.audioWorklet.addModule(u);", TS],
+  ["paintWorklet.addModule(u);", TS],
   ['<a href="https://x.example/#top">x</a>', SVELTE],
   ['<a ping="#x">x</a>', SVELTE],
   ['<img src="#x" alt="" />', SVELTE],
@@ -838,6 +846,10 @@ const NEAR: [string, string][] = [
   ["class P { open() {} m() { this.open(); new P().open(); } }", TS],
   [
     "abstract class A { abstract location: string; abstract fetch(): void }",
+    TS,
+  ],
+  [
+    "abstract class B { accessor location = 1; abstract accessor caches: number }",
     TS,
   ],
   ["row.parent.open(); node.top.history;", TS],
