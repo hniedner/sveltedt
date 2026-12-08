@@ -188,7 +188,7 @@ test.describe("THEME-26", () => {
 // first body row's cells are found by their place, as Name's cell is a td until it is a th
 function fourSides(name: string): string[] {
   return ["top", "right", "bottom", "left"].map((side) =>
-    name.replace("*", side),
+    name.replaceAll("*", side),
   );
 }
 const LOOK = [
