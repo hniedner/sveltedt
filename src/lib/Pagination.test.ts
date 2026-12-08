@@ -414,8 +414,8 @@ const PAGER_FAULTS = {
   labelEmpty: "Pager label must not be empty.",
   sizesInvalid: "The page sizes are not valid.",
   limitNotInSizes: "The page size is not one of the offered sizes.",
-  pageHandlerMissing: "The pager has no page handler.",
-  sizeHandlerMissing: "The page-size select has no handler.",
+  pageHandlerMissing: "The pager has no onpage handler.",
+  sizeHandlerMissing: "The page-size select has no onsize handler.",
   unfilteredTotalInvalid: "The unfiltered row total is not a valid number.",
 };
 type PagerCode = keyof typeof PAGER_FAULTS;

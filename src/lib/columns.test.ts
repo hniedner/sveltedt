@@ -435,6 +435,14 @@ describe("SORT-08", () => {
     });
   });
 
+  // "Nothing": before the region, where the summary goes, the table holds only the words of its live count, whatever
+  // text a summary would hold
+  const beforeRegion = (container: HTMLElement): string => {
+    const range = document.createRange();
+    range.setStart(container, 0);
+    range.setEndBefore(within(container).getByRole("region"));
+    return range.toString().replace(/\s+/g, " ").trim();
+  };
   it.each<[string, Props]>([
     ["nothing hidden", {}],
     [
@@ -443,7 +451,7 @@ describe("SORT-08", () => {
     ],
   ])("states nothing with %s", (_, props) => {
     const { container } = mount({ sort: CODE_THEN_NAME, ...props });
-    expect(container.textContent).not.toContain("Sort:");
+    expect(beforeRegion(container)).toBe("2 rows displayed");
   });
 });
 
