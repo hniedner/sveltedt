@@ -1081,8 +1081,8 @@ sort and focus keep their own non-colour marks (PRD-A8).
 
 #### PRD-T7
 
-A column definition takes `class`, a string; it lands, unchanged, on that column's header cell and each of its body
-cells.
+A column definition takes `class`, a string; it lands, unchanged, on that column's header cell, each of its body cells
+and its footer cell.
 
 - **Reason:** DataTables' `columns.className` (FETCHED 2026-11-18). Every surveyed grid has class hooks and DataTables
   users rely on them; the owner's instruction is to match DataTables in everything that matters (owner, 2026-11-18).
