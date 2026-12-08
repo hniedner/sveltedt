@@ -118,6 +118,91 @@ describe("a column's align as its classes", () => {
   });
 });
 
+// @spec("THEME-67")
+describe("THEME-67", () => {
+  // Name with the given extra settings (the type has no rowHeader yet, so the settings go in loosely, as code() takes them)
+  const nameWith = (extra: Record<string, unknown>): DataTableColumn<Item> => ({
+    ...name,
+    ...extra,
+  });
+  // A column's data cells in the body rows, by the column's place
+  const bodyCells = (at: number): Element[] =>
+    [...document.querySelectorAll("tbody tr")]
+      .filter((tr) => tr.querySelector(".sdt-cell") !== null)
+      .map((tr) => tr.children[at]);
+  const tags = (cells: Element[]) => cells.map((cell) => cell.tagName);
+  const scopes = (cells: Element[]) =>
+    cells.map((cell) => cell.getAttribute("scope"));
+
+  it("Name rowHeader true: Name's cells are th scope row, rowheaders named Beta and alpha; Code's are td cells", () => {
+    mount([nameWith({ rowHeader: true }), code()]);
+    expect(tags(bodyCells(0))).toEqual(["TH", "TH"]);
+    expect(scopes(bodyCells(0))).toEqual(["row", "row"]);
+    expect(
+      screen.getAllByRole("rowheader").map((cell) => cell.textContent?.trim()),
+    ).toEqual(["Beta", "alpha"]);
+    expect(tags(bodyCells(1))).toEqual(["TD", "TD"]);
+    expect(scopes(bodyCells(1))).toEqual([null, null]);
+    expect(
+      screen.getAllByRole("cell").map((cell) => cell.textContent?.trim()),
+    ).toEqual(["B-2", "A-1"]);
+  });
+  it("Name and Code rowHeader true: both columns' cells are th scope row", () => {
+    mount([nameWith({ rowHeader: true }), code({ rowHeader: true })]);
+    for (const at of [0, 1]) {
+      expect(tags(bodyCells(at))).toEqual(["TH", "TH"]);
+      expect(scopes(bodyCells(at))).toEqual(["row", "row"]);
+    }
+  });
+  it.each<[string, Record<string, unknown>]>([
+    ["not given", {}],
+    ["false", { rowHeader: false }],
+    ["null", { rowHeader: null }],
+    ["'yes'", { rowHeader: "yes" }],
+  ])("Name rowHeader %s: every data cell is a td", (_row, extra) => {
+    mount([nameWith(extra), code()]);
+    expect(tags(bodyCells(0))).toEqual(["TD", "TD"]);
+    expect(tags(bodyCells(1))).toEqual(["TD", "TD"]);
+    expect(screen.queryAllByRole("rowheader")).toEqual([]);
+  });
+  it("a row header keeps a data cell's hooks and never gets sdt-th", () => {
+    mount(
+      [
+        nameWith({
+          rowHeader: true,
+          class: "lead",
+          align: "end",
+        }),
+        code(),
+      ],
+      {
+        cellClass: ({ column }) => (column.id === "name" ? "c-x" : undefined),
+      },
+    );
+    for (const cell of bodyCells(0)) {
+      expect(cell.tagName).toBe("TH");
+      expect(cell.classList.contains("sdt-th")).toBe(false);
+      expect([...cell.classList].sort()).toEqual(
+        ["c-x", "lead", "sdt-cell", "sdt-end"].sort(),
+      );
+      expect(cell.getAttribute("data-sdt-column")).toBe("name");
+    }
+    expect(tags(bodyCells(1))).toEqual(["TD", "TD"]);
+  });
+  it("Name's header cell stays th scope col", () => {
+    mount([nameWith({ rowHeader: true }), code()]);
+    const head = screen.getByRole("columnheader", { name: "Name" });
+    expect(head.tagName).toBe("TH");
+    expect(head.getAttribute("scope")).toBe("col");
+  });
+  it("with rows [] the empty message's cell stays one td", () => {
+    mount([nameWith({ rowHeader: true }), code()], { rows: [] });
+    const cells = [...document.querySelectorAll("tbody td, tbody th")];
+    expect(cells.map((cell) => cell.tagName)).toEqual(["TD"]);
+    expect(screen.queryAllByRole("rowheader")).toEqual([]);
+  });
+});
+
 const FIXED = "This table cannot be shown.";
 const LINES = {
   classInvalid: "SvelteDT: classInvalid: A class setting is not valid.",
