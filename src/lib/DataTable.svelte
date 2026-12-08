@@ -700,8 +700,9 @@ The data table. Its props are {@link DataTableProps}.
       if (!table) return;
       const root = table.getRootNode() as Document | ShadowRoot;
       const active = root.activeElement as HTMLElement | null;
-      // The body only, as A11Y-51 states. Equivalent on screen elsewhere but where the same change drops focus from an
-      // element it moves outside the body (a header's button as columns reorder), which no statement covers yet
+      // The body only, as A11Y-51 states. Without this check the table would differ only where the same change drops
+      // focus from an element it moves outside the body (a header's button as columns reorder), which no statement
+      // covers yet
       // Stryker disable next-line ConditionalExpression: see above
       if (table.tBodies[0].contains(active)) held = active;
     },

@@ -424,6 +424,7 @@ describe("a row moves while focus is inside it", () => {
   it("the row with focus goes: focus falls to the page body and nothing in the table takes it", async () => {
     const table = mount({ rows: three });
     button("Details for Beta").focus();
+    expect(focused()).toBe(button("Details for Beta"));
     const seen = watchFocusIn(table.container);
     await table.change({ rows: [r2, r3] });
     expect(focused()).toBe(document.body);
@@ -441,16 +442,22 @@ describe("a row moves while focus is inside it", () => {
       );
       details.focus();
       expect(target.activeElement).toBe(details);
+      const removed = removedRows(target as unknown as HTMLElement);
       await view.rerender(state({ rows: [r2, r1] }));
+      expect(removed(), "could not check: r1's row did not move").toContain(
+        rowOf(details),
+      );
       expect(target.activeElement).toBe(details);
     } finally {
       host.remove();
     }
   });
 
-  it("focus is on the page body: it stays there and nothing in the table takes it", async () => {
+  it("focus left Details for Beta for the page body before the move: it stays there and nothing in the table takes it", async () => {
     const table = mount({ rows: three });
-    (focused() as HTMLElement).blur();
+    const details = button("Details for Beta");
+    details.focus();
+    details.blur();
     expect(focused()).toBe(document.body);
     const seen = watchFocusIn(table.container);
     await table.change({ rows: moved });

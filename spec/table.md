@@ -5590,8 +5590,8 @@ button.
   | `rows` [r1, r2], `expanded` `['r1']`; focus "Open Beta"; `rows` [r2, r4, r1] and `expanded` `[]` at once (moved, a row added) | "Details for Beta" |
 
 - Reason: focus must never fall to the page body (PRD-A3); the button is where the user opened the details. Where the
-  row moves, the window may follow focus to the button's new place: the change is the application's, and focus must
-  stay visible (WCAG 2.4.11).
+  row moves, the window may follow focus to the button's new place: the change is the application's, and a keyboard
+  user must still see where focus is.
 - Layer: real browser (Chromium, Firefox, WebKit). Under Svelte's `experimental.async` compile option the example
   runs in the simulated DOM only (the gate's async unit run, #616).
 - Traces: PRD-B27, PRD-A3.
@@ -5963,7 +5963,7 @@ row, focus MUST stay on that element, wherever the row moves.
 - Reason: a row is moved by taking its elements out of the document and putting them back, which drops focus to the
   page body (WCAG 2.4.3, PRD-A3); an application that refreshes or re-sorts its rows while a keyboard user is in one
   must not send them to the top of the page. Where the row moves out of view, the window may follow focus to it: the
-  change is the application's, and focus must stay visible (WCAG 2.4.11). Stated limit: an element that the
+  change is the application's, and a keyboard user must still see where focus is. Stated limit: an element that the
   application's snippet draws anew is not the same element, and focus on it falls as before; so does focus in a row
   that goes.
 - Layer: real browser (Chromium, Firefox, WebKit). Under Svelte's `experimental.async` compile option the examples run
