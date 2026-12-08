@@ -332,6 +332,12 @@ test("CHILD-07, focus stays on a pressed details button", async ({ page }) => {
   await expect(button).toBeFocused();
 });
 
+const threeRows = [
+  { id: "r1", name: "Beta", code: "C-1", date: "2026-01-01" },
+  { id: "r2", name: "alpha", code: "C-2", date: "2026-01-02" },
+  { id: "r3", name: "Gamma", code: "C-3", date: "2026-01-03" },
+];
+
 // @spec("CHILD-13")
 test.describe("CHILD-13, a closing detail row that holds focus hands it to its row's details button", () => {
   test('expanded [\'r1\']; focus the link "Open Beta"; expanded []: focus on "Details for Beta"', async ({
@@ -346,6 +352,46 @@ test.describe("CHILD-13, a closing detail row that holds focus hands it to its r
     await expect(
       page.getByRole("button", { name: "Details for Beta", exact: true }),
     ).toBeFocused();
+  });
+  test('rows [r1, r2] become [r2, r1] and expanded [] at once, r1\'s link focused: focus on "Details for Beta"', async ({
+    page,
+  }) => {
+    await page.goto("/select.html");
+    await set(page, { rows: threeRows.slice(0, 2), expanded: ["r1"] });
+    const link = page.getByRole("link", { name: "Open Beta", exact: true });
+    await link.focus();
+    await expect(link).toBeFocused();
+    await set(page, {
+      rows: [threeRows[1], threeRows[0]],
+      expanded: [],
+    });
+    await expect(
+      page.getByRole("button", { name: "Details for Beta", exact: true }),
+    ).toBeFocused();
+  });
+});
+
+// @spec("A11Y-51")
+test.describe("A11Y-51, focus on an element of a row that stays drawn stays there as the row moves", () => {
+  test('focus "Details for Beta"; rows [r1, r2, r3] become [r2, r3, r1]: focus stays on "Details for Beta"', async ({
+    page,
+  }) => {
+    await page.goto("/select.html");
+    await set(page, { rows: threeRows });
+    const details = page.getByRole("button", {
+      name: "Details for Beta",
+      exact: true,
+    });
+    await details.focus();
+    await expect(details).toBeFocused();
+    await set(page, {
+      rows: [threeRows[1], threeRows[2], threeRows[0]],
+    });
+    await expect(
+      page.getByRole("table").locator("tbody tr").nth(2),
+      "could not check: r1 did not move last",
+    ).toContainText("Beta");
+    await expect(details).toBeFocused();
   });
 });
 

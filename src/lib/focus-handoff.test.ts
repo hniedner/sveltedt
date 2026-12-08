@@ -2,6 +2,7 @@ import { fireEvent, render, screen, within } from "@testing-library/svelte";
 import { tick } from "svelte";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import DetailTable from "../../test/DetailTable.svelte";
+import RowsEffectTable from "../../test/RowsEffectTable.svelte";
 import StateTable from "../../test/StateTable.svelte";
 import type { DataTableProps } from "./types.ts";
 
@@ -18,6 +19,8 @@ interface Item {
 }
 const r1: Item = { id: "r1", name: "Beta" };
 const r2: Item = { id: "r2", name: "alpha" };
+const r3: Item = { id: "r3", name: "Gamma" };
+const r4: Item = { id: "r4", name: "Delta" };
 const twoRows = [r1, r2];
 
 type Props = Partial<DataTableProps<Item>>;
@@ -201,6 +204,21 @@ describe("CHILD-13, a closing detail row holds focus and its row stays", () => {
     expect(focused()).toBe(button("Details for Beta"));
   });
 
+  // Svelte's keyed each moves a row's nodes with insertBefore, which drops focus inside them to the page body
+  it.each<[string, Item[], Item[]]>([
+    ["moved later", [r1, r2], [r2, r1]],
+    ["moved earlier", [r2, r3, r1], [r1, r2, r3]],
+    ["moved, a row added", [r1, r2], [r2, r4, r1]],
+  ])(
+    "r1 closes and its row is %s at once: focus moves to Details for Beta",
+    async (_row, before, after) => {
+      const table = mount({ rows: before, expanded: ["r1"] });
+      link("Open Beta").focus();
+      await table.change({ rows: after, expanded: [] });
+      expect(focused()).toBe(button("Details for Beta"));
+    },
+  );
+
   it("another row's detail closes: focus stays where it is", async () => {
     const table = mount({ expanded: ["r1", "r2"] });
     const inside = link("Open alpha");
@@ -303,6 +321,91 @@ describe("CHILD-13, a closing detail row holds focus and its row stays", () => {
     } finally {
       host.remove();
     }
+  });
+
+  it("inside a shadow root, r1 closes and its row moves later at once: focus moves to Details for Beta", async () => {
+    const host = document.body.appendChild(document.createElement("div"));
+    try {
+      const target = host.attachShadow({ mode: "open" });
+      const view = render(DetailTable<Item>, {
+        target,
+        props: state({ expanded: ["r1"] }),
+      });
+      const shadow = within(target as unknown as HTMLElement);
+      shadow.getByRole("link", { name: "Open Beta" }).focus();
+      await view.rerender(state({ rows: [r2, r1], expanded: [] }));
+      expect(target.activeElement).toBe(
+        shadow.getByRole("button", { name: "Details for Beta" }),
+      );
+    } finally {
+      host.remove();
+    }
+  });
+});
+
+describe("a row moves while focus is inside it", () => {
+  const moved = [r2, r3, r1];
+  const three = [r1, r2, r3];
+  const selection = {
+    isSelected: () => false,
+    name: ({ row }: { row: Item }) => "Select " + row.name,
+  };
+
+  it.each<[string, Props, () => HTMLElement]>([
+    ["Details for Beta", {}, () => button("Details for Beta")],
+    [
+      "the box Select Beta",
+      { selection },
+      () => screen.getByRole("checkbox", { name: "Select Beta" }),
+    ],
+    [
+      "Open Beta in r1's open detail row",
+      { expanded: ["r1"] },
+      () => link("Open Beta"),
+    ],
+  ])(
+    "focus is on %s while rows [r1, r2, r3] become [r2, r3, r1]: focus stays on it",
+    async (_row, props, find) => {
+      const table = mount({ rows: three, ...props });
+      const inside = find();
+      inside.focus();
+      expect(focused()).toBe(inside);
+      await table.change({ rows: moved, ...props });
+      expect(focused()).toBe(inside);
+    },
+  );
+
+  it("focus is on the page body: it stays there and nothing in the table takes it", async () => {
+    const table = mount({ rows: three });
+    (focused() as HTMLElement).blur();
+    expect(focused()).toBe(document.body);
+    const seen = watchFocusIn(table.container);
+    await table.change({ rows: moved });
+    expect(focused()).toBe(document.body);
+    expect(seen).toEqual([]);
+  });
+
+  it("focus left Details for Beta for the body before the move: no stale restore", async () => {
+    const table = mount({ rows: three });
+    const details = button("Details for Beta");
+    details.focus();
+    details.blur();
+    expect(focused()).toBe(document.body);
+    const seen = watchFocusIn(table.container);
+    await table.change({ rows: moved });
+    expect(focused()).toBe(document.body);
+    expect(seen).toEqual([]);
+  });
+
+  // The "focus is lost" check is held by this guard in the async run only: in the default compile the table's effect
+  // runs before the application's, so focus is still inside the table when the table looks
+  it("the application's own $effect moves focus to a button outside the table: focus stays on that button", async () => {
+    const view = render(RowsEffectTable<Item>, state({ rows: three }));
+    const details = button("Details for Beta");
+    details.focus();
+    const outside = button("Outside the table");
+    await view.rerender(state({ rows: moved }));
+    expect(focused()).toBe(outside);
   });
 });
 
