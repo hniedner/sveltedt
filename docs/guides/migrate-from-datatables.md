@@ -403,9 +403,9 @@ without listing them in its manual (`search[fixed]`, `search[groups]`, `search[g
 
 ## Responsive: API
 
-| DataTables           | SvelteDT                                                                                                                                                                                              |
-| -------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `responsive.index()` | DEP-12: no cell index to read from a details element; your snippets get the row itself. Responsive's own reference says the method is no longer needed since DataTables 1.10.11 and Responsive 2.0.2. |
+| DataTables           | SvelteDT                                                                                                                                                                                                                                                          |
+| -------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `responsive.index()` | DEP-12: no method to call. SvelteDT's snippets, such as a column's `cell` and the table's `detail`, get the row itself, so no cell index is needed. Responsive's own reference says the method is no longer needed since DataTables 1.10.11 and Responsive 2.0.2. |
 
 ## RowGroup: options
 
@@ -427,9 +427,9 @@ without listing them in its manual (`search[fixed]`, `search[groups]`, `search[g
 
 ## RowReorder: options
 
-| DataTables                                    | SvelteDT                                                                                  |
-| --------------------------------------------- | ----------------------------------------------------------------------------------------- |
-| `rowReorder.editor`, `rowReorder.formOptions` | DEP-01: there is no Editor to attach, and no form to submit a row's new position through. |
+| DataTables                                    | SvelteDT                                                                                         |
+| --------------------------------------------- | ------------------------------------------------------------------------------------------------ |
+| `rowReorder.editor`, `rowReorder.formOptions` | DEP-01: there is no Editor to attach, and no Editor form to submit a row's new position through. |
 
 ## RowReorder: events
 
@@ -443,15 +443,16 @@ without listing them in its manual (`search[fixed]`, `search[groups]`, `search[g
 
 ## Scroller: options
 
-| DataTables                                                                                                  | SvelteDT                                                                                                  |
-| ----------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------- |
-| `scroller`, `scroller.boundaryScale`, `scroller.displayBuffer`, `scroller.rowHeight`, `scroller.serverWait` | DEP-08: no virtualisation: every row given is drawn in the page, and `Pagination` pages through the rest. |
+| DataTables                                                                                                  | SvelteDT                                                                                                                 |
+| ----------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------ |
+| `scroller`, `scroller.boundaryScale`, `scroller.displayBuffer`, `scroller.rowHeight`, `scroller.serverWait` | DEP-08: no virtualisation; the rows given are all drawn in the page. To show fewer at once, page them with `Pagination`. |
 
 ## Scroller: API
 
-| DataTables                                                                           | SvelteDT                                                                                                                               |
-| ------------------------------------------------------------------------------------ | -------------------------------------------------------------------------------------------------------------------------------------- |
-| `row().scrollTo()`, `scroller.measure()`, `scroller.page()`, `scroller.toPosition()` | DEP-08: no virtual scroll position to measure, read or set; the rows of a page are all in the page, where the browser scrolls to them. |
+| DataTables                                  | SvelteDT                                                                                                                                                                                                                         |
+| ------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `row().scrollTo()`, `scroller.toPosition()` | DEP-08: no virtual scroll position to set. No call makes the table show a given row (DEP-12): to reach one on another page, pass the `offset` of its page (the helper's `pager.onpage`); on the page, the browser scrolls to it. |
+| `scroller.measure()`, `scroller.page()`     | DEP-08: no virtual scroll position to measure or read; the rows of a page are all in the page.                                                                                                                                   |
 
 ## SearchBuilder: options
 
@@ -539,7 +540,7 @@ without listing them in its manual (`search[fixed]`, `search[groups]`, `search[g
 | `language.select.aria.headerCheckbox` | `messages.selectPage`, default "Select all rows on this page": the header box's accessible name.                                                                                                                                                                                                                                                                                                                            |
 | `language.select.aria.rowCheckbox`    | `selection.name({ row })`: each row's box gets its own accessible name, such as `'Select row ' + row.name`.                                                                                                                                                                                                                                                                                                                 |
 | `select`                              | `selection`, with `onselectrow` and `onselectpage`: a first column of boxes, one per row and one in the header; you hold the selected set, across pages, which `selection.isSelected` reads. A press on a box asks you to change it, and Shift with the press asks for a range from your anchor. Select's other ways, such as a press on the row, its styles, and columns or cells, are among its entries not answered yet. |
-| `select.headerCheckbox`               | The header box, shown while `selection` is given: it covers the rows on the page, as `select-page` does, checked while all are selected and mixed while some are, and a press calls `onselectpage`. No `select-all` across pages, which a control of yours can do, and no `none`.                                                                                                                                           |
+| `select.headerCheckbox`               | The header box, shown while `selection` is given: it covers the rows on the page, as `select-page` does, checked while all are selected and mixed while some are; a press calls `onselectpage`, and nothing while the page has no rows. No `select-all` across pages, which a control of yours can do, no clearing of rows beyond the page, and no `none`.                                                                  |
 | `select.keys`, `select.keysWrap`      | DEP-01: no grid keyboard, so no arrow key moves focus between rows; each row's box is a checkbox, reached by Tab and pressed with Space; Shift with the press calls `onselectrow` with `range: true`, and you extend the range from your own anchor.                                                                                                                                                                        |
 
 ## Select: events
