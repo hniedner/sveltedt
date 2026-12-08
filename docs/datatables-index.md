@@ -14,24 +14,25 @@ compares the two (PRD-D8). Each `## ` section is a kind: the six of the core, th
   its API index the 176 API names, beside the extensions' methods it lists too. Sent parameters and returned data: the
   tables of the [server-side processing manual](https://datatables.net/manual/server-side), the row properties
   `DT_Row*` included.
-- **Source of the extensions.** The files of `docs/option/`, `docs/feature/`, `docs/event/` and `docs/button/` in each
-  extension's repository under [DataTables](https://github.com/DataTables), at its newest X.Y.Z tag, the version npm
-  calls latest: Buttons `4.1.4` (commit `b7f9b6f0bce41a1e5871764f3c87d509cbe87cdd`), ColReorder `3.1.3`
+- **Source of the extensions.** The files of `docs/option/`, `docs/feature/`, `docs/event/`, `docs/button/` and
+  `docs/api/` in each extension's repository under [DataTables](https://github.com/DataTables), at its newest X.Y.Z tag,
+  the version npm calls latest: Buttons `4.1.4` (commit `b7f9b6f0bce41a1e5871764f3c87d509cbe87cdd`), ColReorder `3.1.3`
   (`d598bdd707662127a5a6d06bc07668052d37d4a7`), FixedColumns `6.1.2` (`3b4515b7ea6ba181ed6d4f656e42b829c4c1b42a`),
   FixedHeader `5.1.2` (`6e79e740b9d516045a8252589d3316f74ce0f547`), Responsive `4.1.1`
   (`0bdb06b41e8948ecfdc84e6daf593c5c5ad9077e`) and Select `4.1.1` (`60545c462ae016652eec40667e142a0f2d943a0b`). On
   2026-12-07 the site's index of options, features, events and buttons held the same names for each of the six, by its
-  Library column.
-- **Taken** 2026-12-07, with
+  Library column, and on 2026-12-08 its API index held the names of their `docs/api/` files.
+- **Taken** 2026-12-07 (the extensions' API methods 2026-12-08), with
   `gh api "repos/DataTables/<repository>/git/trees/<commit>?recursive=1" --jq '.tree[].path'` (the file names under
   those folders, without `.xml`) and the manual page. Each section is in case-insensitive name order, except the
   server-side ones, which keep the manual's order. A new release is taken the same way, by hand.
 - **Not in this snapshot.** The other extensions' entries, later parts of the guide: SearchPanes and SearchBuilder
   (#653), and AutoFill, KeyTable, StateRestore, RowGroup, RowReorder, Scroller, ColumnControl, CardView and Editor
-  (#654). Each extension's methods and selector types (its `docs/api/` and any `docs/type/`), a later part too (#662).
-  The 28 files of the core's `docs/type/` (`integer`, `node`, `DataTable.Api` and the rest): they name the types of
-  the API's arguments and results, no entry a project sets or calls. And four parameters that the 3.1.6 source sends
-  but the manual does not list (`search[fixed]`, `search[groups]`, `search[groupsFixed]`, `columns[i][search][fixed]`).
+  (#654), and their API methods (#664). The 28 files of the core's `docs/type/` (`integer`, `node`, `DataTable.Api` and
+  the rest) and the two of Buttons' (`button-selector`, `button-group-selector`), the only ones of the six extensions:
+  they name the types of the API's arguments and results, no entry a project sets or calls. And four parameters that the
+  3.1.6 source sends but the manual does not list (`search[fixed]`, `search[groups]`, `search[groupsFixed]`,
+  `columns[i][search][fixed]`).
 
 The names are taken from DataTables and its extensions, which carry this notice; each extension's licence file gives
 the same permission text, apart from line breaks, under its own copyright line, given below the core's:
@@ -522,6 +523,41 @@ THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLI
 - `print`
 - `spacer`
 
+## Buttons: API
+
+- `button()`
+- `button().action()`
+- `button().active()`
+- `button().add()`
+- `button().collectionRebuild()`
+- `button().disable()`
+- `button().enable()`
+- `button().index()`
+- `button().node()`
+- `button().popover()`
+- `button().processing()`
+- `button().remove()`
+- `button().text()`
+- `button().trigger()`
+- `buttons()`
+- `buttons().action()`
+- `buttons().active()`
+- `buttons().collectionRebuild()`
+- `buttons().container()`
+- `buttons().containers()`
+- `buttons().destroy()`
+- `buttons().disable()`
+- `buttons().enable()`
+- `buttons().nodes()`
+- `buttons().processing()`
+- `buttons().remove()`
+- `buttons().text()`
+- `buttons().trigger()`
+- `buttons.exportData()`
+- `buttons.exportInfo()`
+- `buttons.info()`
+- `DataTable.fileSave()`
+
 ## ColReorder: options
 
 - `colReorder`
@@ -534,6 +570,15 @@ THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLI
 
 - `column-reorder`
 - `columns-reordered`
+
+## ColReorder: API
+
+- `colReorder.disable()`
+- `colReorder.enable()`
+- `colReorder.move()`
+- `colReorder.order()`
+- `colReorder.reset()`
+- `colReorder.transpose()`
 
 ## FixedColumns: options
 
@@ -550,6 +595,14 @@ THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLI
 
 - `fixedColumns`
 
+## FixedColumns: API
+
+- `fixedColumns()`
+- `fixedColumns().end()`
+- `fixedColumns().left()`
+- `fixedColumns().right()`
+- `fixedColumns().start()`
+
 ## FixedHeader: options
 
 - `fixedHeader`
@@ -561,6 +614,15 @@ THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLI
 ## FixedHeader: events
 
 - `fixedheader-mode`
+
+## FixedHeader: API
+
+- `fixedHeader.adjust()`
+- `fixedHeader.disable()`
+- `fixedHeader.enable()`
+- `fixedHeader.enabled()`
+- `fixedHeader.footerOffset()`
+- `fixedHeader.headerOffset()`
 
 ## Responsive: options
 
@@ -578,6 +640,15 @@ THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLI
 
 - `responsive-display`
 - `responsive-resize`
+
+## Responsive: API
+
+- `column().responsiveHidden()`
+- `columns().responsiveHidden()`
+- `responsive.hasHidden()`
+- `responsive.index()`
+- `responsive.rebuild()`
+- `responsive.recalc()`
 
 ## Select: options
 
@@ -619,3 +690,32 @@ THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLI
 - `selectNone`
 - `selectRows`
 - `showSelected`
+
+## Select: API
+
+- `cell().deselect()`
+- `cell().select()`
+- `cell().selected()`
+- `cells().deselect()`
+- `cells().select()`
+- `column().deselect()`
+- `column().select()`
+- `column().selected()`
+- `columns().deselect()`
+- `columns().select()`
+- `row().blur()`
+- `row().deselect()`
+- `row().focus()`
+- `row().select()`
+- `row().selected()`
+- `rows().deselect()`
+- `rows().select()`
+- `select()`
+- `select.blurable()`
+- `select.info()`
+- `select.items()`
+- `select.keys()`
+- `select.selectable()`
+- `select.selector()`
+- `select.style()`
+- `select.toggleable()`
