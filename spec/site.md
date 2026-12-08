@@ -1481,23 +1481,25 @@ counterpart, and it MUST report could not check for a file set it cannot fully c
   staff example (GAL-02 to GAL-07). The deploy comes with #681.
 - "The static data mode" is `createStaticSend(record)` of `site/src/static-send.ts`: it returns a `send` for
   `createConnection` (bracketed form) that answers each request in the browser with `answerPeople` (section 7), so the
-  handler a page shows is the one that answers, and sends no network request. It passes each exchange (the request's
-  query string, the answer's status and, for 200, its body) to `record` before it settles, resolves with the body of a
-  200 and rejects with an `Error` naming the status for a 400, as a failed `fetch` does in the connection page's
-  transport. `people.ts` builds the dataset's first 50,000 rows when it loads (PRD-W3).
-- "The staff example" is `site/gallery/StaffExample.svelte`, with one prop, `send`; its doc comment shows the
-  `fetch` form for a real server. It calls `createConnection` with that `send`, the six columns `name`, `position`,
-  `office`, `age`, `start` and `salary` in the handler's order, and the query
+  handler a page shows is the one that answers, and sends no network request. It passes each exchange to `record`
+  before it settles: the request's query string as `URLSearchParams` writes it (brackets percent-encoded), the
+  answer's status and, for 200, its body. It resolves with the body of a 200 and rejects with an `Error` naming the
+  status for a 400, as a failed `fetch` does in the connection page's transport. `people.ts` builds the dataset's
+  first 50,000 rows when it loads (PRD-W3): about 70 to 90 ms more to the first row than the example page's 48 rows
+  (MEASURED 2026-12-08, median of five, Chromium, Firefox and WebKit on an Apple-silicon Mac).
+- "The staff example" is `site/gallery/StaffExample.svelte`, with one prop, `send`; its comment shows the `fetch`
+  form for a real server. It calls `createConnection` with that `send`, the six columns `name`, `position`, `office`,
+  `age`, `start` and `salary` in the handler's order, and the query
   `{ limit: 10, sort: [{ id: "name", direction: "asc" }] }`, and renders `DataTable` (caption "Staff", region "Staff
   table", row id `id`) with the helper's props, the columns of the example page (section 12) with search, `PageSize`
   (`sizes` 10, 100 and 1000) as the table's `actions` snippet and `Pagination` ("Staff pages") after the table.
 - "The staff page" is the gallery's `staff.html`: under the heading "Staff" (`h1`) and a link "All examples" to
-  `index.html`, the staff example given the static data mode's `send`, then the heading "Source" (`h2`) and a tab list
-  "Source" with three tabs, in this order: "Component" (the text of `StaffExample.svelte`), "Server handler" (the text
-  of `site/src/people.ts`) and "Request and response" (the last exchange: the request's parameters, decoded, one
+  `index.html`, the staff example given the static data mode's `send`, then the heading "Source" (`h2`), which names
+  a tab list of three tabs, in this order: "Component" (the text of `StaffExample.svelte`), "Server handler" (the
+  text of `site/src/people.ts`) and "Request and response" (the last exchange: the request's parameters, decoded, one
   `key=value` per line; an empty line; "Status" and the status; for 200, the body as JSON indented by two spaces). A
-  panel shows its text as text (never as markup), in a `pre` that scrolls inside the panel. The files' texts come
-  from the build (Vite's `?raw`), so a tab cannot drift from its file.
+  panel shows its text as text (never as markup) in a `pre`; the panel, which is focusable, scrolls it. The files'
+  texts come from the build (Vite's `?raw`), so a tab cannot drift from its file.
 - "The tabs" follow the ARIA Authoring Practices' tabs pattern with automatic activation (FETCHED 2026-12-08,
   https://www.w3.org/WAI/ARIA/apg/patterns/tabs/): the selected tab alone is in the tab sequence, Right and Left
   arrows select the next and previous tab (wrapping), Home and End the first and last; each tab has `aria-selected`
@@ -1557,7 +1559,7 @@ and `site/src/people.ts`.
 - Traces: PRD-W10.
 
 **GAL-05** The tabs MUST follow the tabs pattern.
-- Example: Tab from the link before the tab list reaches "Component" (selected, `tabindex` 0, the others -1);
+- Example: Tab from the pager's last button reaches "Component" (selected, `tabindex` 0, the others -1);
   Right selects "Server handler" and shows its panel only; End selects "Request and response"; Right wraps to
   "Component"; Left wraps to "Request and response"; Home selects "Component"; Tab from the selected tab focuses its
   panel. Each tab's `aria-controls` names the panel whose `aria-labelledby` names the tab.
@@ -1569,7 +1571,7 @@ and `site/src/people.ts`.
 - Example: open `/gallery/index.html`: its navigation "Examples" holds the link "Staff" to `staff.html`, and axe
   reports no violation. Open `/gallery/staff.html`: none; again after a press on "Name" (descending), a search for
   "Tokyo", a press on the pager's next page, and with each tab selected.
-  - Break that turns it red: the tab list without its name "Source".
+  - Break that turns it red: a panel without its `tabindex` (its text scrolls where no key reaches it).
 - Reason: the gallery is a page set a visitor uses, held to PRD-A1 as the test site's pages are.
 - Traces: PRD-W10, PRD-A1.
 

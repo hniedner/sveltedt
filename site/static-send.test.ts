@@ -20,7 +20,8 @@ describe("GAL-07: the static data mode records each exchange, resolves a 200 and
     expect(body.draw).toBe(3);
     expect(body.data).toHaveLength(10);
     expect(recorded).toHaveLength(1);
-    expect(recorded[0]?.request).toBe(OK);
+    // The query string as URLSearchParams writes it: brackets percent-encoded, as a fetch would send them
+    expect(recorded[0]?.request).toBe(new URLSearchParams(OK).toString());
     expect(recorded[0]?.status).toBe(200);
     expect(recorded[0]?.body).toBe(body);
   });
