@@ -81,10 +81,19 @@ const percentDecoded = (text: string): string =>
     }
   });
 
-/** The text with each `\\uXXXX` escape decoded. */
-const unicodeDecoded = (text: string): string =>
-  text.replace(/\\u([0-9A-Fa-f]{4})/g, (_, hex: string) =>
-    String.fromCharCode(parseInt(hex, 16)),
+const ESCAPED: Record<string, string> = {
+  b: "\b",
+  f: "\f",
+  n: "\n",
+  r: "\r",
+  t: "\t",
+};
+/** The text with each JSON escape (`\\n`, `\\uXXXX` and the others) decoded. */
+const jsonUnescaped = (text: string): string =>
+  text.replace(/\\(u[0-9A-Fa-f]{4}|["\\/bfnrt])/g, (_, e: string) =>
+    e.length === 5
+      ? String.fromCharCode(parseInt(e.slice(1), 16))
+      : (ESCAPED[e] ?? e),
   );
 
 /** Rules 1, 2 and 4 over one text. */
@@ -174,8 +183,8 @@ export function syntheticShape(files: readonly Fixture[]): Result {
       rowIds(value, findings);
       texts = texts.concat(strings(value, []));
     }
-    // A JSON-like file of another name (.jsonl) hides no `@` behind a `\u0040` escape either.
-    texts.push(unicodeDecoded(text));
+    // A JSON-like file of another name (.jsonl) hides no value behind an escape (`\u0040`, `\n`) either.
+    texts.push(jsonUnescaped(text));
     for (const t of texts) {
       scan(t, findings);
       scan(percentDecoded(t), findings);

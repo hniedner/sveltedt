@@ -127,6 +127,13 @@ const ROWS: Row[] = [
     reserved: [],
   },
   {
+    name: "IPv4 behind a newline escape in a .jsonl file",
+    value: '{"a":"x\\n10.1.2.3"}',
+    asFile: true,
+    path: "fixtures/f.jsonl",
+    reserved: ['{"a":"x\\n192.0.2.7"}'],
+  },
+  {
     name: "IPv4 outside the documentation ranges",
     value: "10.1.2.3",
     reserved: [

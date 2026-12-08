@@ -1247,7 +1247,7 @@ round trip.
   `repoInput(root)` gives every file that `git ls-files test/fixtures` lists, with its text; a listed path with no file
   to read, or a file that is not UTF-8 text (a NUL byte counts as not text), is could not check.
 - Licence and notice files (named `LICENSE` or `NOTICE`, alone or with `.md` or `.txt`, or ending in `.license`) are
-  exempt. Each other file's text is scanned as it is, once more with each `\uXXXX` escape decoded, and each of these
+  exempt. Each other file's text is scanned as it is, once more with each JSON escape (such as `\n` or `\uXXXX`) decoded, and each of these
   once more with each run of percent escapes decoded (in a run that does not decode as UTF-8, each ASCII escape is
   decoded alone). A `.json` file (in any case) is also read as
   JSON: its strings, keys included, are scanned the same way (so a `\u0040` escape is read as `@`), and its values are
@@ -1302,6 +1302,7 @@ counterpart, and it MUST report could not check for a file set it cannot fully c
   | `{"ann@mail.com":1}` as the file | finding, rule 1 (a key) | `{"ann@example.com":1}` as the file |
   | `"ann\u0040mail.com"` as the file `f.JSON` | finding, rule 1 | |
   | `"ann\u0040mail.com"` as the file `f.jsonl` | finding, rule 1 | |
+  | `{"a":"x\n10.1.2.3"}` as the file `f.jsonl` | finding, rule 2 | `{"a":"x\n192.0.2.7"}` as the file `f.jsonl` |
   | `10.1.2.3` | finding, rule 2 | `192.0.2.7`, `198.51.100.9`, `203.0.113.9`, `127.0.0.2`, `Chrome/120.0.0.0`, `v1.2.3.4` |
   | `Reached from 10.1.2.3.` | finding, rule 2 | `Reached from 192.0.2.7.` |
   | `192.0.2.1-10.1.2.9` | finding, rule 2 | `192.0.2.1-192.0.2.9` |
