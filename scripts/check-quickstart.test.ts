@@ -34,6 +34,11 @@ test("DOC-01: the table lists the quick start's files in README.md, the guides' 
       "consumer/src/routes/connection/orders/+server.ts",
     ],
     ["docs/guides/local-rows.md", "consumer/src/routes/local/+page.svelte"],
+    ["docs/guides/own-server.md", "consumer/src/routes/transport/+page.svelte"],
+    [
+      "docs/guides/own-server.md",
+      "consumer/src/routes/transport/orders/+server.ts",
+    ],
     ["docs/styling.md", "consumer/src/app.css"],
   ]);
 });
