@@ -114,10 +114,14 @@ test.describe("ROWS-01, a table draws every given row, up to 1000, in the order 
     });
 });
 
+// A count of new rows that parts can show: none, all 1000, or a first part of 100 and k more parts of 250
+const inParts = (count: number): boolean =>
+  count === 0 || count === 1000 || (count >= 100 && (count - 100) % 250 === 0);
+
 // @spec("ROWS-02")
 test.describe("ROWS-02, more than 250 new rows that come at once are added in parts, in the order given", () => {
   for (const kase of CHANGES)
-    test(`${kase.name}: the first frame that shows a new row shows k x 250 of them, k x 250 below 1000`, async ({
+    test(`${kase.name}: the first frame that shows a new row shows 100 + k x 250 of them, below 1000`, async ({
       page,
     }) => {
       await start(page, kase.query);
@@ -126,17 +130,19 @@ test.describe("ROWS-02, more than 250 new rows that come at once are added in pa
       // Each frame holds a leading run of the given rows
       for (const frame of frames)
         expect(frame.names).toEqual(given(frame.names.length));
-      // The new rows only grow, by parts of 250
+      // The new rows only grow, by a first part of 100 and parts of 250
       const added = frames.map((frame) => frame.names.length - frame.old);
       for (const [at, count] of added.entries()) {
-        expect(count % 250, `frame ${at} shows ${count} new rows`).toBe(0);
+        expect(inParts(count), `frame ${at} shows ${count} new rows`).toBe(
+          true,
+        );
         expect(count).toBeGreaterThanOrEqual(added[at - 1] ?? 0);
       }
       const first = frames.find((frame) => frame.names.length > frame.old);
       const shown = (first?.names.length ?? 0) - (first?.old ?? 0);
       const message = `the first frame that shows a new row shows ${shown}`;
       expect(shown, message).toBeGreaterThan(0);
-      expect(shown % 250, message).toBe(0);
+      expect(inParts(shown), message).toBe(true);
       expect(shown, message).toBeLessThan(1000);
     });
 });
