@@ -161,7 +161,8 @@ const NO_SHADOW_ONLY = Object.fromEntries(
 
 // A finite animation (the progress indicator grows from its centre in 5 s of real time) is run to its end first, so
 // the box measured is the box shot. `unclassed`: the element's mark is a pseudo-element, which the CSSOM cannot style,
-// so the planted break also takes the element's class away (a separator's line is its ::before's border)
+// so the planted break also takes the element's class away (a separator's line is its ::before's border); the box
+// the class gave it is kept inline, so the break is shot in the same box as the element
 async function expectDrawn(
   found: Locator,
   name: string,
@@ -178,14 +179,34 @@ async function expectDrawn(
   const classes = await element.evaluate(
     (el) => el.getAttribute("class") ?? "",
   );
-  if (unclassed) await element.evaluate((el) => el.removeAttribute("class"));
-  await style(element, SHADOW_ONLY);
+  const clip = unclassed ? await clipOf(page, element) : null;
+  const kept = unclassed
+    ? await element.evaluate((el) => {
+        const computed = getComputedStyle(el);
+        const box = Object.fromEntries(
+          ["float", "width", "height", "margin-left", "margin-right"].map(
+            (name) => [name, computed.getPropertyValue(name)],
+          ),
+        );
+        el.removeAttribute("class");
+        return box;
+      })
+    : {};
+  await style(element, { ...SHADOW_ONLY, ...kept });
+  if (clip)
+    expect(
+      await clipOf(page, element),
+      `could not check: ${name}'s planted break moved its box`,
+    ).toEqual(clip);
   await expectShots(
     true,
     await drawn(page, element),
     `${name}: the planted break (a mark drawn by box-shadow only) is still drawn, so the check cannot fail`,
   );
-  await style(element, NO_SHADOW_ONLY);
+  await style(element, {
+    ...NO_SHADOW_ONLY,
+    ...Object.fromEntries(Object.keys(kept).map((k) => [k, null])),
+  });
   if (unclassed)
     await element.evaluate(
       (el, value) => el.setAttribute("class", value),
@@ -202,17 +223,30 @@ const STATE_SHADOWS = [
 ];
 
 // A box's states differ pairwise. `states` puts the box in each state, in order; the box is unfocused for each shot, and
-// every shot is of the box's box in the first state, which it must keep
+// every shot is of the box's box as found, once two reads a frame apart agree (an opened dialog may still be placed),
+// which every state must keep
 async function expectStatesDiffer(
   found: Locator,
   name: string,
   states: [string, () => Promise<void>][],
 ): Promise<void> {
+  if (states.length > STATE_SHADOWS.length)
+    throw new Error(`could not check: ${name} has more states than shadows`);
   await expect(found, `could not check: ${name} is not shown`).toBeVisible();
   const page = found.page();
   const element = await found.elementHandle();
   if (!element) throw new Error(`could not check: no ${name}`);
-  const clip = await clipOf(page, element);
+  let clip = await clipOf(page, element);
+  await expect
+    .poll(async () => {
+      await page.evaluate(
+        () => new Promise((resolve) => requestAnimationFrame(resolve)),
+      );
+      const last = clip;
+      clip = await clipOf(page, element);
+      return JSON.stringify(clip) === JSON.stringify(last);
+    }, `could not check: ${name} does not keep still`)
+    .toBe(true);
   const shots = async (broken: boolean) => {
     const taken: [string, Buffer][] = [];
     for (const [i, [state, enter]] of states.entries()) {
@@ -656,7 +690,8 @@ test.describe("A11Y-11 under the contrast theme", () => {
     ]);
   });
 
-  // local.html: the chooser opened and its box pressed by keys, so the mouse stays outside the component
+  // local.html: the chooser opened and each box pressed by keys, so the mouse stays outside the component; blur leaves
+  // the chooser open (it closes when focus moves elsewhere, not when it leaves the page's elements)
   test("the column chooser's boxes: unchecked and checked differ", async ({
     page,
   }) => {
@@ -664,21 +699,24 @@ test.describe("A11Y-11 under the contrast theme", () => {
     await page
       .getByRole("button", { name: "Columns", exact: true })
       .press("Enter");
-    const box = page
-      .getByRole("dialog", { name: "Columns", exact: true })
-      .getByRole("checkbox", { name: "Region", exact: true });
-    const to = (checked: boolean) => async () => {
-      if ((await box.isChecked()) !== checked) await box.press("Space");
-      await expect(box).toBeChecked({ checked });
-    };
-    await expectStatesDiffer(box, "the chooser's Region box", [
-      ["checked", to(true)],
-      ["unchecked", to(false)],
-    ]);
+    const chooser = page.getByRole("dialog", { name: "Columns", exact: true });
+    for (const label of ["Name", "Region", "Amount"]) {
+      const box = chooser.getByRole("checkbox", { name: label, exact: true });
+      const to = (checked: boolean) => async () => {
+        if ((await box.isChecked()) !== checked) await box.press("Space");
+        await expect(box).toBeChecked({ checked });
+      };
+      await expectStatesDiffer(box, `the chooser's ${label} box`, [
+        ["checked", to(true)],
+        ["unchecked", to(false)],
+      ]);
+      // Shown again, so the next box's column is the only one hidden
+      await to(true)();
+    }
   });
 
   // columns.html?widths: the columns resizable once the application's state has widths
-  test("a column separator is drawn", async ({ page }) => {
+  test("the column separators are drawn", async ({ page }) => {
     await open(page, "/columns.html?widths");
     await page.evaluate(
       (next) => (window as unknown as TableWindow).__table.set(next),
@@ -689,10 +727,11 @@ test.describe("A11Y-11 under the contrast theme", () => {
         },
       },
     );
-    await expectDrawn(
-      page.getByRole("separator", { name: "Name width", exact: true }),
-      "Name's separator",
-      true,
-    );
+    for (const label of ["Name", "Code", "Date"])
+      await expectDrawn(
+        page.getByRole("separator", { name: `${label} width`, exact: true }),
+        `${label}'s separator`,
+        true,
+      );
   });
 });
