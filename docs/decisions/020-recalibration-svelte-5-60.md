@@ -1,9 +1,9 @@
 # 020: The budgets and the memory tolerance, recalibrated for Svelte 5.60 (PRD-P2, PRD-P4)
 
-Svelte 5.59.2 became 5.60.0 (#741), a new Svelte minor, so TIME-02 of `spec/table.md` turned red and asked for the
-recalibration records 016, 017 and 019 describe. This record measures their figures again by their counting rules and
-from now on sets what TIME-01 and LOCAL-47 assert (the time budgets) and what LOCAL-49 asserts (the memory
-tolerance), and `CALIBRATED`. Measured on 2026-12-09 PST (2026-12-09 UTC) in CI's `budget` job.
+The Svelte the site is built with moved from 5.59.2 to 5.60.0 (#741), a new minor, so TIME-02 of `spec/table.md` turned
+red and asked for the recalibration records 016, 017 and 019 describe. This record measures their figures again by their
+counting rules and from now on sets what TIME-01 and LOCAL-47 assert (the time budgets) and what LOCAL-49 asserts (the
+memory tolerance), and `CALIBRATED`. Measured on 2026-12-09 PST (2026-12-09 UTC) in CI's `budget` job.
 
 - **Where:** GitHub's `ubuntu-24.04` runner, image version 20261129.29.1 (each job log's "Set up job"), in Playwright's
   image `mcr.microsoft.com/playwright:v1.65.2-noble` (digest
@@ -42,9 +42,9 @@ The page change's budget and target are the page-swap budget above, which PRD-P4
   up to its target of 70 ms. The slowest run medians have 1.62 (page swap), 1.46 (selection change) and 1.78 (page
   change) times headroom to their budgets. A slower runner shows as a TIME-01 or LOCAL-47 failure with its figures in
   the job summary; it is met by a new record, never by a quiet edit.
-- **What moved:** the mount's figure rose by half (45.05 to 67.20 ms), a new sort's by 15 % and a new filter's by
-  20 %, and the frame that shows all 1000 rows by about a third (below); the page swap, the selection change and the
-  page change hardly moved. Budgets rose to mount 150 ms, selection change 70 ms, new sort 300 ms and new filter
+- **What moved:** the mount's figure rose by half (45.05 to 67.20 ms), a selection change's and a new sort's by 15 % and
+  a new filter's by 20 %, and the frame that shows all 1000 rows by about a third (below); the page swap rose by 6 % and
+  the page change fell by 9 %. Budgets rose to mount 150 ms, selection change 70 ms, new sort 300 ms and new filter
   250 ms, each within its target.
 - **Its cause is not attributed.** Two other states of the code were measured on the same day in the same `budget`
   job; record 016 gives the fourth. The medians, in ms, one row per attempt (all rows: the frame that shows all 1000
@@ -53,7 +53,7 @@ The page change's budget and target are the page-swap budget above, which PRD-P4
   | Code, Svelte                 | Run, head                | Mount | All rows | Page swap | All rows |
   | ---------------------------- | ------------------------ | ----- | -------- | --------- | -------- |
   | before sticky, 5.59.2        | record 016 (median of 3) | 45.05 | 519.5    | 110.45    | 542.4    |
-  | before sticky, 5.60.0        | 48401094308, `0a32318`   | 42.90 | 463.9    | 80.90     | 498.8    |
+  | before sticky, 5.60.0        | 48401094308, `0a323181`  | 42.90 | 463.9    | 80.90     | 498.8    |
   |                              |                          | 49.65 | 569.0    | 103.25    | 622.3    |
   |                              |                          | 66.90 | 706.7    | 114.80    | 735.0    |
   | sticky, 5.59.2               | 48415905298, `97c054e7`  | 51.60 | 569.8    | 100.40    | 560.9    |
@@ -64,8 +64,9 @@ The page change's budget and target are the page-swap budget above, which PRD-P4
   The same code, before sticky on Svelte 5.60.0, ranged from 42.90 to 66.90 ms for a mount across its three attempts
   (1.56), while the three calibration attempts lay within 1.06 of each other: attempts differ by as much as the rise
   itself, so a single attempt can neither calibrate a budget nor attribute a change, and this record uses three. The
-  one consistent signal is that all three attempts of sticky on Svelte 5.60.0 sat at the top of that range (mount
-  64.50 to 68.60 ms, the all-rows frame 681.4 to 759.6 ms); a later rise is compared against it.
+  one consistent signal is that all three attempts of sticky on Svelte 5.60.0 sat at the top of that range or above
+  it: mount 64.50 to 68.60 ms against 42.90 to 66.90, the all-rows frame after a mount 681.4 to 717.9 ms against 463.9
+  to 706.7, and after a swap 705.6 to 759.6 ms against 498.8 to 735.0; a later rise is compared against them.
 
 - **Planted slowdowns:** each run's planted pages added busy work equal to record 016's and 017's budgets, which these
   runs still asserted (100, 200, 60, 200, 250 and 200 ms); their medians were 166.60 to 171.15, 313.05 to 323.50,
