@@ -110,3 +110,74 @@ export function watchListeners(
       .filter(([key, n]) => n !== 0 && !svelte.has(key))
       .map(([key]) => key);
 }
+
+// A media query list the table watched: the event types a listener was added for, and those still held (added minus
+// removed)
+export interface RecordedMediaList {
+  readonly query: string;
+  readonly added: Set<string>;
+  held(): string[];
+}
+
+// Replaces `matchMedia` (jsdom has none) by one that records every list it returns and every listener added to or
+// removed from it, `addListener` and `removeListener` included, as `change` listeners. The caller restores it
+// (vi.unstubAllGlobals). Returns the lists in the order they were made. Stated limit: a list the table obtains by
+// another call than `matchMedia` is not seen. The sticky header watches the viewport only where it can also observe
+// the header row's height, so `ResizeObserver` (jsdom has none either) is replaced too, by one that reports once when
+// an element is observed, as a browser does, and again on `report()` (a change of the row's height) for every observer
+// not yet disconnected; `observing()` counts those.
+export function recordMediaLists(): {
+  lists: RecordedMediaList[];
+  report: () => void;
+  observing: () => number;
+} {
+  const lists: RecordedMediaList[] = [];
+  const live = new Set<() => void>();
+  vi.stubGlobal(
+    "ResizeObserver",
+    class {
+      readonly #report: () => void;
+      constructor(report: () => void) {
+        this.#report = report;
+      }
+      observe(): void {
+        live.add(this.#report);
+        this.#report();
+      }
+      disconnect(): void {
+        live.delete(this.#report);
+      }
+    },
+  );
+  vi.stubGlobal("matchMedia", (query: string) => {
+    const counts = new Map<string, number>();
+    const added = new Set<string>();
+    const count = (type: string, step: number): void => {
+      counts.set(type, (counts.get(type) ?? 0) + step);
+      if (step > 0) added.add(type);
+    };
+    lists.push({
+      query,
+      added,
+      held: () => [...counts].filter(([, n]) => n !== 0).map(([type]) => type),
+    });
+    return {
+      matches: false,
+      media: query,
+      onchange: null,
+      addEventListener: (type: string) => count(type, 1),
+      removeEventListener: (type: string) => count(type, -1),
+      addListener: () => count("change", 1),
+      removeListener: () => count("change", -1),
+      dispatchEvent: () => false,
+    };
+  });
+  return {
+    lists,
+    report: () => {
+      for (const report of [...live]) report();
+    },
+    // The observers not yet disconnected
+    observing: () => live.size,
+  };
+}

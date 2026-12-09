@@ -4,7 +4,7 @@ The method behind SIZE-01 to SIZE-05 of `spec/package.md` and the gate step `siz
 with the library-first evaluation of method section 8. Figures were measured on 2026-12-07 with Vite 8.4.1, Rolldown
 1.3.4, Svelte 5.59.2 and `@sveltejs/vite-plugin-svelte` 7.3.2, gzip at level 9; KB is 1,000 bytes (PRD-P3).
 
-- **Need:** PRD-P3 (at most 35 KB gzip for a probe entry importing the table and the pager, built by the repository's
+- **Need:** PRD-P3 (at most 37 KB gzip for a probe entry importing the table and the pager, built by the repository's
   Vite in production mode, every emitted chunk counted with the Svelte runtime; Vite and its minifier pinned; a size
   report kept by CI with gzip, minified and brotli figures and a runtime-external build; proven able to fail by a
   planted static and a planted dynamic import; the stylesheet, minified, at most 4,000 bytes gzip) and PRD-P5 (each
@@ -42,7 +42,7 @@ with the library-first evaluation of method section 8. Figures were measured on 
 
   | Figure, gzip 9                             | main                                      | feat/selection, bba88b92 | Budget   |
   | ------------------------------------------ | ----------------------------------------- | ------------------------ | -------- |
-  | probe                                      | 30,238 B (minified 84,629, brotli 27,465) | 31,324 B                 | 35,000 B |
+  | probe                                      | 30,238 B (minified 84,629, brotli 27,465) | 31,324 B                 | 37,000 B |
   | probe, `svelte` external                   | 13,376 B                                  |                          | none     |
   | stylesheet as packed                       | 7,274 B (raw 24,985, brotli 6,205)        | 7,442 B                  | none     |
   | `./connection`, difference                 | 1,738 B                                   | 1,679 B                  | 8,000 B  |
@@ -55,6 +55,11 @@ with the library-first evaluation of method section 8. Figures were measured on 
   and 200 to 820 B (#118, #100, #414, #616, #400): 32,641 to 33,891 B in all. 34,000 B would leave about 110 B at the
   upper estimate; 35,000 B leaves about 1.1 KB, room for a change in Svelte's runtime, which is not pinned. The figures
   in the table above stay as measured; only the budget column moved.
+- **The probe budget raised again (owner, 2026-12-08, #703):** from 35,000 to 37,000 bytes, his choice of three
+  (36,000, 37,000, or 35,000 with a trim first). `feat/sticky` with the sticky header measured 34,936 B (64 B left) and
+  with sticky columns 35,396 B, 460 B more (MEASURED locally); keeping focus clear of the sticky parts (#704), with the
+  development warning of #173 merged in (stripped in production), measured 35,976 B, 580 B more, which leaves 1,024 B
+  (MEASURED locally, 2026-12-09). The figures in the table above stay as measured; only the budget column moved.
 - **The stylesheet measured minified (owner, 2026-12-07, #627):** the budget moved from 8,000 bytes on the file as
   packed to 4,000 bytes on the file minified by Lightning CSS. On main at 5e5ac0b5 (0.5.0) the file measured 7,621 B
   gzip as packed (raw 26,081; 147 comments, 15,469 raw bytes of them) and 2,127 B minified (raw 8,413), MEASURED: about

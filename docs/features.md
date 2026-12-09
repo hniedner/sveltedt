@@ -270,7 +270,27 @@ is in [What SvelteDT does not do yet](not-yet.md). SvelteDT holds:
   row class's background replaces both on its row;
 - cell borders, off by default: `cellBorders` draws a border between the columns in the divider's token, so that with
   the row dividers and the header's rule each side two cells share has one (proved in Chromium, Firefox and WebKit);
-  a value that is not a boolean gets the alert.
+  a value that is not a boolean gets the alert;
+- a sticky header: with `stickyHeader` the header row sticks `stickyTop` CSS px below the viewport's top (the height of
+  the application's fixed bar) while the page scrolls the rows under it, opaque over them; it sticks only while
+  `stickyTop` plus its height is at most 30 % of the viewport's height, so on a small or zoomed screen it scrolls with
+  the table; the region then scrolls nothing itself, so a wide table scrolls the page sideways, toolbar and status
+  line included (proved in Chromium, Firefox and WebKit). The application keeps every ancestor's `overflow` at
+  `visible` or `clip` and gives a wide table a container that can grow, as it overflows and paints over what lies
+  beside it; the table becomes a stacking context. A `stickyTop` that is not a finite number of 0 or more, or a
+  `stickyHeader` that is not a boolean, gets the alert;
+- sticky columns: a column with `sticky: true` stays at the inline start while the page (with `stickyHeader`) or the
+  region (without it) scrolls sideways, at the sum of the drawn widths of the sticky columns before it, which the
+  table follows after a resize, a hidden column, a new order or a wider content, also right-to-left; the box and
+  details columns stick before them, and their header, body and footer cells paint over what scrolls under them,
+  body cells keeping their row's stripe and hover (proved in Chromium, Firefox and WebKit). Sticky columns come first,
+  in their given order, whatever `columnState.order` says, with no grip and no move buttons, and no move or drop
+  places a column before them; with one, the table becomes a stacking context;
+- a warning for a header that cannot stick: with `stickyHeader`, a development build warns in the console naming the
+  nearest ancestor whose `overflow` keeps the header from sticking (proved in Chromium, Firefox and WebKit);
+- focus clear of the sticky parts: a control inside the component that receives keyboard focus under the application's
+  bar, the stuck header or a sticky column is scrolled just far enough to uncover it, also in a smooth-scrolling page
+  (proved in Chromium, Firefox and WebKit).
 
 What it does not do yet: [What SvelteDT does not do yet](not-yet.md).
 

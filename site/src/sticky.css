@@ -1,0 +1,48 @@
+/* The sticky page's own parts (spec/table.md section 14): the bar, which a script sizes to `stickyTop` through the
+   CSSOM (the policy refuses a style attribute), the spacer that keeps the first element from lying under the bar at
+   the top of the page, a 150 px wide text and the positioned "Due" element (a solid red box, which a transparent header would show) */
+.bar {
+  position: fixed;
+  inset: 0 0 auto 0;
+  z-index: 100;
+  box-sizing: border-box;
+  overflow: hidden;
+  background: #fde68a;
+  color: #1e1b4b;
+}
+.bar-spacer {
+  display: block;
+}
+.w150 {
+  display: inline-block;
+  width: 150px;
+}
+.due {
+  position: relative;
+  padding-inline: 0.25rem;
+  background: #be123c;
+  color: #fff;
+  margin-inline-start: 0.5rem;
+}
+.wide-code {
+  width: 12rem;
+  min-width: 12rem;
+}
+.vw {
+  display: inline-block;
+  inline-size: 20vw;
+}
+/* STK-08's application elements: a popover and a modal dialog (both in the top layer) at the viewport's top left, under
+   the bar's place, and the smooth scrolling of the page's html element */
+.app-top {
+  position: fixed;
+  inset: 0 auto auto 0;
+  margin: 0;
+}
+html.smooth {
+  scroll-behavior: smooth;
+}
+/* STK-08's footer row: room after the table, so its footer can scroll up to the stuck header */
+.page-end {
+  block-size: 100vh;
+}

@@ -20,22 +20,42 @@ export interface Release {
 
 // Each sentence is true of the views it links: where a test page only records a press, the sentence says so.
 export const release: Release = {
-  version: "0.10.0",
+  version: "0.11.0",
   features: [
     {
-      name: "A compact density and size tokens",
+      name: "A sticky header",
       sentence:
-        "The density prop's compact value lowers the header, body and footer cells' padding to the compact padding tokens and changes nothing else, and eleven size tokens set the cells' font sizes and padding, the rows' minimum height, the corner radius, the sort mark, the header cells' alignment and the fields' padding. The list page shows the compact table with the example token set, in its light and its dark set.",
+        "With stickyHeader the header row sticks stickyTop CSS px below the viewport's top, under the application's fixed bar, while the page scrolls the rows under it, opaque over them; it sticks only while stickyTop plus its height is at most 30 % of the viewport's height, and a wide table then scrolls the page sideways: the sticky page with a 48 px bar shows 200 rows under a header that stays below the bar.",
       views: [
         {
-          label: "The compact list page, light",
-          href: "/?density=compact",
-          shows: "Order 07",
+          label: "The sticky page with a 48 px bar",
+          href: "/sticky.html?stickyHeader&stickyTop=48&bar",
+          shows: "Go Row 200",
         },
+      ],
+    },
+    {
+      name: "Sticky columns",
+      sentence:
+        "A column with sticky true stays at the inline start while the table scrolls sideways, the page with stickyHeader and the region without it, at an offset the table computes from the drawn widths; sticky columns come first, the box and details columns before them, and cannot be moved: the sticky page with 30 columns, Name and Code sticky, keeps Name and Code beside Column 30.",
+      views: [
         {
-          label: "The compact list page, dark",
-          href: "/?tokens=dark&density=compact",
-          shows: "Order 07",
+          label: "The sticky page with Name and Code sticky",
+          href: "/sticky.html?stickyHeader&stickyTop=48&bar&cols=30&stickyCols=name,code",
+          shows: "Column 30",
+        },
+      ],
+    },
+    {
+      name: "Focus clear of the sticky parts",
+      sentence:
+        "A control that receives keyboard focus under the bar, the stuck header or a sticky column is scrolled just far enough to uncover it: on the sticky page with a 48 px bar and Name and Code sticky, Shift+Tab back through the Go links keeps each one below the header and beside Code.",
+      views: [
+        {
+          label:
+            "The sticky page with a 48 px bar, Name and Code sticky and a far link in each row",
+          href: "/sticky.html?stickyHeader&stickyTop=48&bar&cols=30&stickyCols=name,code&far",
+          shows: "Go Row 200",
         },
       ],
     },

@@ -8,8 +8,6 @@ list (a feature tested in part is listed by hand).
 
 Planned, in this order:
 
-- **The sticky header and sticky columns** (PRD-B14; [#104], [#173]): they come after the column and selection
-  columns, which are in place.
 - **Accessibility beyond the automated checks**: forced colours (PRD-A8), 200 % zoom, 320 px width and text spacing
   (PRD-A11), right-to-left (PRD-I3), the "Skip past table" link (PRD-A9), the contrast check over the token pairs
   (PRD-A12), the target size of every control (PRD-A6), and the criterion-by-criterion proof of PRD section 4.3
@@ -73,10 +71,8 @@ Not planned (owner's decisions; each may follow if adopters ask):
   shown in the `panels` snippet; a separate optional component may follow.
 
 [#100]: https://github.com/hniedner/sveltedt/issues/100
-[#104]: https://github.com/hniedner/sveltedt/issues/104
 [#120]: https://github.com/hniedner/sveltedt/issues/120
 [#172]: https://github.com/hniedner/sveltedt/issues/172
-[#173]: https://github.com/hniedner/sveltedt/issues/173
 [#181]: https://github.com/hniedner/sveltedt/issues/181
 [#248]: https://github.com/hniedner/sveltedt/issues/248
 [#250]: https://github.com/hniedner/sveltedt/issues/250

@@ -1,0 +1,4 @@
+/* STK-18: an application rule of one class, given by cellClass, loaded before the package's stylesheet (THEME-11) */
+.app-mark {
+  background-color: rgb(200, 230, 255);
+}

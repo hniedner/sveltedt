@@ -1,0 +1,210 @@
+// The offsets of the sticky columns (spec/table.md section 14): the leading cells of each header, body and footer row
+// stick at the inline start, each at the sum of the drawn widths of the sticky cells before it (STK-03), written on
+// the cell through the CSSOM, as a strict policy refuses a style attribute
+
+const PROPERTY = "inset-inline-start";
+
+// The offset of each of the header row's leading `cells`: the sum of the widths of those before it, fractional
+export function offsetsOf(cells: readonly Element[]): number[] {
+  let sum = 0;
+  return cells.map((cell) => {
+    const at = sum;
+    sum += cell.getBoundingClientRect().width;
+    return at;
+  });
+}
+
+// Writes the offsets on the sticky cells of each row of `table`, and removes an offset from every cell that has left
+// the sticky set, which a positioned cell (a drag's mark, COL-39) would otherwise take. A row's sticky cells are its
+// leading ones that carry `sdt-sticky`; a cell that spans its row (a detail row, the message row) carries none
+export function placeSticky(
+  table: HTMLTableElement,
+  offsets: readonly number[],
+): void {
+  for (const row of table.rows) placeRow(row, offsets);
+  for (const cell of table.querySelectorAll<HTMLElement>(
+    `:scope > * > tr > :not(.sdt-sticky)[style*="${PROPERTY}"]`,
+  ))
+    cell.style.removeProperty(PROPERTY);
+}
+
+function placeRow(row: HTMLTableRowElement, offsets: readonly number[]): void {
+  for (const [index, offset] of offsets.entries()) {
+    const cell = row.cells.item(index);
+    if (!cell?.matches(".sdt-sticky")) return;
+    cell.style.setProperty(PROPERTY, `${String(offset)}px`);
+  }
+}
+
+// A box or the room a focused control must lie in, in physical CSS px of the viewport
+export interface Edges {
+  top: number;
+  bottom: number;
+  left: number;
+  right: number;
+}
+
+// The distance to scroll so `box` lies in `band` (STK-08): on each axis the start side is brought in, else the far
+// side, but never so far that the start side leaves the band, so the start sides win where the box is larger. The
+// inline start is the left, or the right in right-to-left
+export function clearance(
+  box: Edges,
+  band: Edges,
+  rtl: boolean,
+): { x: number; y: number } {
+  return {
+    y: into(box.top, box.bottom, band.top, band.bottom),
+    // Mirrored for right to left; `0 -` keeps a zero distance +0
+    x: rtl
+      ? 0 - into(-box.right, -box.left, -band.right, -band.left)
+      : into(box.left, box.right, band.left, band.right),
+  };
+}
+
+// The shift that brings [start, end] inside [from, to], the start first
+function into(start: number, end: number, from: number, to: number): number {
+  if (start < from) return start - from;
+  if (end > to) return Math.min(end - to, start - from);
+  return 0;
+}
+
+// What the focus scroll reads of the table (STK-08)
+interface FocusParts {
+  table: HTMLTableElement;
+  region: HTMLElement;
+  // The document scrolls the table (`stickyHeader`), else the region scrolls it sideways
+  flow: boolean;
+  stuck: boolean;
+  // `stickyTop`: the bar's height
+  top: number;
+}
+
+// Scrolls a control that received keyboard focus clear of the bar, the stuck header and the sticky cells of its row
+// (STK-08), measured after the browser's own focus scroll. No scroll of 0: it would end a smooth scroll short
+export function clearFocus(target: Element, parts: FocusParts): void {
+  if (exempt(target, parts.table)) return;
+  const rtl = getComputedStyle(parts.table).direction === "rtl";
+  const { x, y } = clearance(
+    target.getBoundingClientRect(),
+    bandOf(target, parts, rtl),
+    rtl,
+  );
+  if (x !== 0 || y !== 0)
+    (parts.flow ? window : parts.region).scrollBy({
+      left: x,
+      top: y,
+      behavior: "instant",
+    });
+}
+
+// The room the control must lie in: the viewport below the bar (the document scrolls) or the region's inner box
+// sideways, then below the stuck header and past the sticky cells of the control's row. The row is the table's own:
+// a control of a table nested in a detail row is judged by that detail row
+function bandOf(target: Element, parts: FocusParts, rtl: boolean): Edges {
+  const row = [...parts.table.rows].find((each) => each.contains(target));
+  const band = parts.flow ? viewport(parts.top) : sides(parts.region);
+  band.top = Math.max(band.top, headerEnd(row, parts));
+  narrow(band, covering(target, row)?.getBoundingClientRect(), rtl);
+  return band;
+}
+
+// The `table` element and the region of any SvelteDT table, a nested one's too, as `focusin` bubbles, take focus
+// without a scroll (A11Y-28, A11Y-30, FILT-50); mouse focus on a link or button moves nothing; the top layer (a
+// popover, a modal dialog) lies above the bar and the table, unless it holds the table
+function exempt(target: Element, table: HTMLTableElement): boolean {
+  const layer = target.closest(":modal, [popover]");
+  return (
+    target.matches(".sdt-table, .sdt-region") ||
+    !target.matches(":focus-visible") ||
+    (layer !== null && !layer.contains(table))
+  );
+}
+
+// The viewport below the bar, where the document scrolls the table
+function viewport(top: number): Edges {
+  const view = document.documentElement;
+  return { top, bottom: view.clientHeight, left: 0, right: view.clientWidth };
+}
+
+// The region's inner box sideways; it never scrolls the block axis, so that axis is unbounded
+function sides(region: HTMLElement): Edges {
+  const left = region.getBoundingClientRect().left + region.clientLeft;
+  return {
+    top: -Infinity,
+    bottom: Infinity,
+    left,
+    right: left + region.clientWidth,
+  };
+}
+
+// The stuck header's block end, for a control in a body or footer row; nothing otherwise
+function headerEnd(
+  row: HTMLTableRowElement | undefined,
+  { table, stuck }: FocusParts,
+): number {
+  const head = table.tHead;
+  return stuck && head && row && row.parentElement !== head
+    ? head.getBoundingClientRect().bottom
+    : -Infinity;
+}
+
+// The last sticky cell of the control's row, for a control outside the sticky cells; none for a row without one (a
+// detail row, the message row) or a control in no row of the table
+function covering(
+  target: Element,
+  row: HTMLTableRowElement | undefined,
+): Element | undefined {
+  const sticky = row
+    ? [...row.cells].filter((cell) => cell.matches(".sdt-sticky"))
+    : [];
+  return sticky.some((cell) => cell.contains(target))
+    ? undefined
+    : sticky.at(-1);
+}
+
+// The band starts past the covering cell's inline end: its right, or its left in right-to-left
+function narrow(band: Edges, edge: DOMRect | undefined, rtl: boolean): void {
+  if (!edge) return;
+  if (rtl) band.right = Math.min(band.right, edge.left);
+  else band.left = Math.max(band.left, edge.right);
+}
+
+// The nearest ancestor of the table whose overflow keeps the sticky header from sticking (STK-10), by its tag, id and
+// classes, or null
+export function clipper(table: Element): string | null {
+  const html = table.ownerDocument.documentElement;
+  for (
+    let element = table.parentElement;
+    element && element !== html;
+    element = element.parentElement
+  )
+    if (clips(element, html)) return nameOf(element);
+  return null;
+}
+
+// `html`'s overflow goes to the viewport, and `body`'s does while `html`'s is `visible` on both axes (`clip` on `html`
+// keeps `body`'s own)
+function clips(element: Element, html: Element): boolean {
+  if (element === element.ownerDocument.body && open(html, ["visible"]))
+    return false;
+  return !open(element, ["visible", "clip"]);
+}
+
+const open = (element: Element, values: readonly string[]): boolean => {
+  const style = getComputedStyle(element);
+  return [style.overflowX, style.overflowY].every((value) =>
+    values.includes(value),
+  );
+};
+
+// The tag, then `#` and the id if there is one, then `.` and each class
+function nameOf(element: Element): string {
+  const classes = (element.getAttribute("class") ?? "")
+    .split(/\s+/)
+    .filter(Boolean);
+  return [
+    element.localName,
+    element.id ? `#${element.id}` : "",
+    ...classes.map((name) => `.${name}`),
+  ].join("");
+}

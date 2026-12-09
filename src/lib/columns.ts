@@ -36,6 +36,15 @@ export function columnOrder(
   return [...ids].sort((a, b) => rank(a) - rank(b));
 }
 
+// The display order with the sticky columns first, in their given order, whatever `order` says (STK-07); the other
+// columns keep their places in `order` after them
+export function stickyFirst(
+  order: readonly string[],
+  sticky: readonly string[],
+): string[] {
+  return [...sticky, ...order.filter((id) => !sticky.includes(id))];
+}
+
 // The whole next column state after a move of column `id` to index `to` of `order`, the display order the table
 // applies: one place earlier or later from the chooser (COL-08), the place of the column a grip drag is released over
 // (COL-14). The next `order` lists every given column once and no other id; `hidden` and every other key are passed on

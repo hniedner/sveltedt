@@ -92,9 +92,16 @@ async function setBusy(page: Page, busy: boolean): Promise<void> {
   await expect(table(page)).toHaveAttribute("aria-busy", String(busy));
 }
 
+// The row the consumer's page at the peer floor (CON-49) does not run: its slow route has no `stickyHeader`
+const STICKY_CANCEL: [string, string, object] = [
+  "status 'ready' with 25 rows, stickyHeader on",
+  "ready",
+  { status: "ready", rows: rows25, stickyHeader: true },
+];
+
 // @spec("A11Y-28")
 test.describe("A11Y-28", () => {
-  for (const [title, state, props] of CANCEL_GOES)
+  for (const [title, state, props] of [...CANCEL_GOES, STICKY_CANCEL])
     test(`moves focus to the table without scrolling when a focused Cancel goes: the consumer passes ${title}`, async ({
       page,
     }) => {
