@@ -120,6 +120,8 @@
   the `npm` approval stays his (#696).
   Amended by the owner on 2026-12-07 ("I agree NO column groups (multi-row headers) in 1.0"): PRD-X8 on the Later
   list (#647).
+  Amended by the owner on 2026-12-08 (his choice "Raise to 37 KB"): PRD-P3's probe budget is 37 KB, after sticky
+  columns measured 35,396 B against 35,000 B (#703).
   Order: PRD (approved) -> spec -> plan -> tests -> code. Order of work (owner): first perfect SvelteDT with its test
   site, only then move on; the first app starts on 1.0.
 - **Date:** 2026-11-17.
@@ -1315,7 +1317,7 @@ Svelte's minor changes; budgets change only through that record. The pager does 
 
 #### PRD-P3
 
-Size (KB = 1,000 bytes): at most 35 KB min+gz for a probe entry importing the table and the pager, built by the repo's
+Size (KB = 1,000 bytes): at most 37 KB min+gz for a probe entry importing the table and the pager, built by the repo's
 Vite in production mode, all emitted JS (every chunk, eager and lazy) gzipped at level 9, Svelte runtime share included.
 Vite, and its minifier when that is a separate package, are pinned to exact versions recorded beside the budget, and the
 check fails when the installed versions differ, so an upgrade is a recorded re-base of the budget, never a silent one.
@@ -1332,7 +1334,9 @@ bytes gzip; a breach stops work and goes to the owner, and a planted growth must
   Svelte's runtime about 16.9 KB of it, the probe less its `svelte`-external build); progressive population (PRD-P6)
   added 268 B in a local probe (MEASURED), and the other 1.0 musts still without code are estimated at 800 to 2,050 B
   more (INFERRED), which leaves about 1.1 KB at the upper estimate, room for a change in Svelte's runtime, which this
-  budget does not pin. A breach stops work and goes to the owner, never a silent raise. The stylesheet's budget is held
+  budget does not pin. Raised to 37 KB by the owner on 2026-12-08: sticky columns (#703) measured 35,396 B, 460 B over
+  the sticky header's 34,936 B (MEASURED), and keeping focus clear of the sticky parts (#704) is still to come. A
+  breach stops work and goes to the owner, never a silent raise. The stylesheet's budget is held
   on the minified file, as DataTables' figures below are and as an application's production build serves an imported
   stylesheet (INFERRED; an application that links the file without a build serves the shipped figure, which stays in the
   report). It replaced 8,000 B on the file as shipped, by the owner on 2026-12-07: the file then measured 7,621 B gzip

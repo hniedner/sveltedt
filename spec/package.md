@@ -1575,14 +1575,14 @@ not. A run that stops before it builds (the package cannot be packed, or its man
 a probed path) is could not check and writes no report. A figure over its budget stops the work and goes to the owner
 (PRD-P3, PRD-P5); a budget changes only by the owner's word.
 
-**SIZE-01** The probe that re-exports `DataTable` and `Pagination` from the package MUST measure at most 35,000 bytes
+**SIZE-01** The probe that re-exports `DataTable` and `Pagination` from the package MUST measure at most 37,000 bytes
 gzip.
 - Examples (the probe is `export { DataTable, Pagination } from "@coding_doc/sveltedt";`, its entry's exports kept
   as written; the canaries run with every check, in the same folder):
 
   | Build | Result |
   |---|---|
-  | the probe | passes at 35,000 bytes or less; one byte more is a finding naming figure, budget and headroom |
+  | the probe | passes at 37,000 bytes or less; one byte more is a finding naming figure, budget and headroom |
   | the probe also re-exporting a planted module (40,000 characters from a seeded generator, which gzip cannot shrink much) | the figure rises by at least the planted module's own gzip less 1,000 bytes: found |
   | the probe also exporting a function that imports the planted module with `import()` | likewise, from a lazy chunk |
   | a file that is not JavaScript (a component's style as CSS) in the probe, the svelte-external build or a path's build | finding: neither figure would count it |

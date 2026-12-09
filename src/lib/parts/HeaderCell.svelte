@@ -142,6 +142,7 @@
     mark === "dragged" && "sdt-dragged",
     mark === "start" && "sdt-drop-start",
     mark === "end" && "sdt-drop-end",
+    column.sticky === true && "sdt-sticky",
   ]}
   scope="col"
   data-sdt-column={column.id}

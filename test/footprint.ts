@@ -125,10 +125,11 @@ export interface RecordedMediaList {
 // another call than `matchMedia` is not seen. The sticky header watches the viewport only where it can also observe
 // the header row's height, so `ResizeObserver` (jsdom has none either) is replaced too, by one that reports once when
 // an element is observed, as a browser does, and again on `report()` (a change of the row's height) for every observer
-// not yet disconnected.
+// not yet disconnected; `observing()` counts those.
 export function recordMediaLists(): {
   lists: RecordedMediaList[];
   report: () => void;
+  observing: () => number;
 } {
   const lists: RecordedMediaList[] = [];
   const live = new Set<() => void>();
@@ -176,5 +177,7 @@ export function recordMediaLists(): {
     report: () => {
       for (const report of [...live]) report();
     },
+    // The observers not yet disconnected
+    observing: () => live.size,
   };
 }

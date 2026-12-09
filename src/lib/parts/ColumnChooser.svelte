@@ -56,9 +56,13 @@
     event.currentTarget.checked = isShown(id);
     if (!locked(id)) oncolumnstate(nextColumnState(columnState, hidden, id));
   };
-  // The first entry cannot move earlier, the last cannot move later (COL-10)
+  // The sticky columns come first and have no move buttons (STK-07); the first entry after them cannot move earlier,
+  // the last cannot move later (COL-10)
+  const pinned = $derived(
+    columns.filter((column) => column.sticky === true).length,
+  );
   const atEnd = (index: number, step: -1 | 1) =>
-    index + step < 0 || index + step >= columns.length;
+    index + step < pinned || index + step >= columns.length;
   // The move button whose move was emitted, until the next columns, for the focus of COL-11
   let pressed: HTMLButtonElement | null = null;
   // A press focuses the button, also where a click does not (WebKit), so focus stays on it (COL-10); a move is
@@ -143,26 +147,26 @@
           />
           {column.label}
         </label>
-        <button
-          class="sdt-button"
-          type="button"
-          aria-disabled={atEnd(index, -1) ? "true" : undefined}
-          onclick={(event) => move(event, index, -1)}
-        >
-          {words.moveEarlier}{SPACE}<span class="sdt-sr-only">
-            {column.label}
-          </span>
-        </button>
-        <button
-          class="sdt-button"
-          type="button"
-          aria-disabled={atEnd(index, 1) ? "true" : undefined}
-          onclick={(event) => move(event, index, 1)}
-        >
-          {words.moveLater}{SPACE}<span class="sdt-sr-only">
-            {column.label}
-          </span>
-        </button>
+        {#if column.sticky !== true}<button
+            class="sdt-button"
+            type="button"
+            aria-disabled={atEnd(index, -1) ? "true" : undefined}
+            onclick={(event) => move(event, index, -1)}
+          >
+            {words.moveEarlier}{SPACE}<span class="sdt-sr-only">
+              {column.label}
+            </span>
+          </button>
+          <button
+            class="sdt-button"
+            type="button"
+            aria-disabled={atEnd(index, 1) ? "true" : undefined}
+            onclick={(event) => move(event, index, 1)}
+          >
+            {words.moveLater}{SPACE}<span class="sdt-sr-only">
+              {column.label}
+            </span>
+          </button>{/if}
       </div>
       <!-- While the columns are resizable, the entry's second line: its width buttons at the dialog's inline end, on
            every entry, so toggling a box never changes an entry's height (COL-40) -->
