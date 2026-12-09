@@ -42,17 +42,17 @@ const pick = (id: string, selected: string[]): Filters => ({
 const DEPARTMENT_4 = ["Engineering", "Finance", "Legal", "Marketing"];
 const DEPARTMENT_3 = ["Research", "Sales", "Support"];
 const STATUS_2 = ["active", "on leave"];
-const STATUS_1 = ["left"];
 const THREE = by("name", "salary", "start");
 const BOTH = {
   ...pick("department", DEPARTMENT_4),
   ...pick("status", STATUS_2),
 };
-// The three states the twelve changes cycle through, four times each
+// The three states the twelve changes cycle through, four times each. The second changes the sort alone, so the kept
+// positions are put in the new order without testing a row again (LOCAL-31)
 const CYCLES = 4;
 const CYCLE: { sort: Sort; filters: Filters }[] = [
   { sort: by("salary desc"), filters: pick("department", DEPARTMENT_3) },
-  { sort: by("start", "name"), filters: pick("status", STATUS_1) },
+  { sort: by("start", "name"), filters: pick("department", DEPARTMENT_3) },
   { sort: by("name desc"), filters: BOTH },
 ];
 // Step 0 is the source as created (no sort); steps 1-3 sort by three named columns, 4-5 filter two, 6-17 change both
@@ -268,14 +268,15 @@ async function published(browser: Browser, figures: Figures): Promise<object> {
   return sizes;
 }
 
-// The steps whose growth is off the formula by more than the tolerance (steps 0-3: over it)
+// The steps whose growth is off the formula by more than the tolerance (steps 0-3: over it); a growth or formula that
+// is not a number is off
 const off = ({ growth, formula }: Figures): number[] =>
   STEPS.flatMap((_, index) => {
     const excess = growth[index] - formula[index];
     const bad =
       index < FIRST_FILTERED
-        ? excess > MEMORY_TOLERANCE
-        : Math.abs(excess) > MEMORY_TOLERANCE;
+        ? !(excess <= MEMORY_TOLERANCE)
+        : !(Math.abs(excess) <= MEMORY_TOLERANCE);
     return bad ? [index] : [];
   });
 
@@ -285,11 +286,17 @@ test.describe("LOCAL-49, the source adds only its Int32Arrays, however many quer
     browser,
   }, testInfo) => {
     const figures = await measure(browser, "");
-    await report(testInfo, "local-memory", {
-      ...figures,
-      published: await published(browser, figures),
-      ...where(browser),
-    });
+    // The figures are written even when the published ones fail
+    let extra = {};
+    try {
+      extra = { published: await published(browser, figures) };
+    } finally {
+      await report(testInfo, "local-memory", {
+        ...figures,
+        ...extra,
+        ...where(browser),
+      });
+    }
     expect(off(figures), "steps off the formula").toEqual([]);
     for (const drift of figures.drift)
       expect(

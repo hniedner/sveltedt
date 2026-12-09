@@ -50,7 +50,11 @@ const CYCLE = [
     sort: by("salary desc"),
     filters: pick("department", DEPARTMENTS.slice(4)),
   },
-  { sort: by("start", "name"), filters: pick("status", STATUSES.slice(2)) },
+  // The sort alone changes: the kept positions are put in the new order (LOCAL-31)
+  {
+    sort: by("start", "name"),
+    filters: pick("department", DEPARTMENTS.slice(4)),
+  },
   { sort: by("name desc"), filters: BOTH },
 ];
 const STEPS = [
@@ -89,8 +93,12 @@ describe("LOCAL-51, the kept lists are Int32Arrays, one per sorted column, the o
     for (const { sort, filters, sorted } of STEPS) {
       const { total } = query({ sort, filters, limit: 1000 });
       const now = held();
-      // Positions of their own only while a filter leaves rows out; otherwise they are the order itself
-      const positions = total < N ? 1 : 0;
+      // Positions of their own only while a filter leaves rows out, which every filtered step does; otherwise they are
+      // the order itself
+      const filtered = Object.keys(filters).length > 0;
+      if (filtered) expect(total).toBeGreaterThan(0);
+      expect(total < N).toBe(filtered);
+      const positions = filtered ? 1 : 0;
       expect({
         lists: now.lists - before.lists,
         bytes: now.bytes - before.bytes,

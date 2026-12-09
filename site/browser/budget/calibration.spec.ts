@@ -1,7 +1,7 @@
 // TIME-02 of spec/table.md (section 21): the budgets hold only where they were calibrated, the runner label, Chromium
 // major and Svelte minor of their decision records (RECORD for TIME-01's, LOCAL_RECORD for LOCAL-47's, MEMORY_RECORD
-// for LOCAL-49's tolerance), and only with those records' figures. A change to any of them turns this test red until a new record recalibrates the budgets
-// (PRD-P2's recalibration).
+// for LOCAL-49's tolerance), and only with those records' figures. A change to any of them turns this test red until
+// a new record recalibrates the budgets (PRD-P2's recalibration).
 import { expect, test } from "@playwright/test";
 import { readFileSync } from "node:fs";
 import { parse } from "yaml";
@@ -83,8 +83,11 @@ test.describe("TIME-02, the budgets are their record's and hold only where it me
   test(`${MEMORY_RECORD} names the label, versions and tolerance budgets.ts holds`, () => {
     const record = readFileSync(MEMORY_RECORD, "utf8");
     expectCalibrated(record);
+    const tolerance = MEMORY_TOLERANCE.toFixed(1);
     expect(record).toContain(
-      `the tolerance, \`MEMORY_TOLERANCE\` in \`site/browser/budget/budgets.ts\`, is ${MEMORY_TOLERANCE.toFixed(1)} bytes per row`,
+      `the tolerance, \`MEMORY_TOLERANCE\` in \`site/browser/budget/budgets.ts\`, is ${tolerance} bytes per row`,
     );
+    // LOCAL-49: half of what one more kept list adds, so LOCAL-50's planted faults stay clearly outside it
+    expect(MEMORY_TOLERANCE).toBeLessThanOrEqual(2);
   });
 });

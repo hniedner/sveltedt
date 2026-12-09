@@ -978,11 +978,12 @@ of 1000 rows, with no table; the test passes each step's sort and filters to the
 the one read before the wrapper was created. The **sequence** is 17 steps: sort by Name; by Name and Salary; by Name,
 Salary and Start; then a filter on Department (4 of its 8 values); then one on Status as well (2 of its 3); then twelve
 changes cycling four times through three states of sort and filters among those columns (Salary descending with 3
-departments; Start and Name with 1 status; Name descending with both filters of the step before).
+departments; Start and Name with the same 3 departments, a change of the sort alone; Name descending with both filters
+of step 5).
 
 **LOCAL-49** On the memory page, what the local source adds per row between 10,000 and 100,000 rows MUST equal what its
-Int32Arrays hold, within a tolerance below 4 bytes per row, at every step of the sequence, and MUST NOT grow with the
-number of query changes.
+Int32Arrays hold, within a tolerance of at most 2 bytes per row, at every step of the sequence, and MUST NOT grow with
+the number of query changes.
 - Examples (the test runs every row; G is the growth per row: the median of five runs of what the source adds at
   100,000 rows, less that at 10,000, over 90,000; k the columns sorted so far; F the rows that pass the filters):
 
@@ -992,7 +993,7 @@ number of query changes.
   | 4 to 17 | the same | G is within the tolerance of the formula, above or below it |
   | each of the three states of the changes | | its G in the fourth cycle less its G in the first is at most the tolerance |
   | before the steps | | a held Int32Array of 1,000,000 elements moves the heap figure by 4,000,000 to 4,100,000 bytes, or the test fails "could not check" |
-  | each reading | | two readings agree within 10, or the test fails "could not check" |
+  | each reading | | two consecutive readings are equal within the first 10, or the test fails "could not check" |
   | every step | | the source refused nothing; from step 4, some rows pass and not all |
 
   The job's report `local-memory.json` holds every step's G, formula and medians, and the published figures: at
@@ -1005,8 +1006,8 @@ number of query changes.
   per row for each column sorted so far, the order and the filtered positions, however many queries have run.
   Between the two sizes, what does not grow with the rows (the page of 1000, the query, the source's own objects)
   cancels out. `usedSize` alone leaves out the arrays' storage, so the figure adds `backingStorageSize`. The tolerance
-  is `MEMORY_TOLERANCE` in `site/browser/budget/budgets.ts`, fixed by record 019 from CI's runs; TIME-02 of
-  `spec/table.md` holds it to that record.
+  is `MEMORY_TOLERANCE` in `site/browser/budget/budgets.ts`, fixed by record 019 from CI's runs, at most 2 so one
+  more kept list of 4 bytes per row stays clearly outside it; TIME-02 of `spec/table.md` holds it to that record.
 - Layer: real browser (Chromium, in CI's `budget` job).
 - Traces: PRD-P4.
 
@@ -1038,7 +1039,7 @@ of those that pass.
 
   Breaks that turn it red: the order as a Uint32Array (the bytes hold, the count does not) or as an Array.
 - Reason: PRD-P4: a unit test checks that each kept list is an Int32Array. A kept text is not an array buffer, so
-  LOCAL-49 and LOCAL-50 are what catch one.
+  LOCAL-49 and LOCAL-50 are what catch one, and LOCAL-32 that the search keeps none of its text.
 - Layer: public interface: a test in the `node` environment calls `createLocalQuery` and counts with Node's `v8`
   module (`--expose-gc` set in the test).
 - Traces: PRD-P4.
