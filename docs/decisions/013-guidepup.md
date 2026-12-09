@@ -62,9 +62,9 @@ not yet taken and not measured here.
   - **Own cost:** the third candidate above: several days to build the add-on, the key sender and the window focus,
     then following every NVDA release and every change of the browsers' window titles (INFERRED from records 009
     and 010, not measured).
-  - **Exit cost:** `windows/` (its manifest, settings, lockfile, Playwright configuration and `nvda-tasks.ts`) and
-    the NVDA install step of `.github/workflows/windows.yml`. The task script and its expected phrases are the
-    reader's words, not Guidepup's, and stay.
+  - **Exit cost:** `windows/` (its manifest, settings, lockfile, Playwright configuration, `nvda-tasks.ts` and
+    `foreground.ps1`) and the NVDA install step of `.github/workflows/windows.yml`. The task script and its expected
+    phrases are the reader's words, not Guidepup's, and stay.
 - **Decision:** Guidepup, at exact versions in `windows/`'s own lockfile, bumped by Dependabot's `/windows` entry,
   whose pull request runs the Windows workflow. Accepted: `@guidepup/setup` has no provenance; the NVDA it downloads
   is guarded by the sha256 of `@guidepup/guidepup`'s manifest. Reopened when that check is removed, when a release of
