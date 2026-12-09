@@ -344,7 +344,10 @@ of the reviewed allow-list.
 
   For each folder the statement applies when the repository tracks its `package.json` or `pnpm-workspace.yaml`; with
   neither, it does not apply to that folder. Each folder's manifest and its `packages` entries are judged as the
-  root's in SUP-06 (an exact pnpm 12, no install hook).
+  root's in SUP-06 (an exact pnpm 12, no install hook). A patch of a dependency (`patchedDependencies`) is allowed in
+  `windows/` only, keyed by the exact version its manifest pins, from a tracked file of `windows/patches/`, for a
+  package not allowed to build (pnpm 12 builds a package whose patch adds a build script only under `allowBuilds`); what
+  a patch's code does is the pull request's review, not the scan's.
 
   Break that turns it red: `esbuild: true` with no reason in the consumer's settings.
 - Reason: with settings like the root's (no build allowed, unlisted builds failing) the consumer's install refuses
