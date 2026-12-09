@@ -1,5 +1,8 @@
 # 017: The local source's time budgets at 10,000 rows, fixed from CI's measured runs (PRD-P4)
 
+**Superseded by 020** for its figures: record 020 (`020-recalibration-svelte-5-60.md`) recalibrated these budgets for
+Svelte 5.60 and sets the budgets LOCAL-47 asserts. This record keeps the reasoning; its figures below are history.
+
 The budgets LOCAL-47 of `spec/local.md` (section 8) asserts from this record on, how they were counted, and where they
 were measured, which TIME-02 of `spec/table.md` holds the budget job to (#705). Measured on 2026-12-08 PST
 (2026-12-09 UTC) in CI's `budget` job, on the local reference page `site/budget-local.html`: 10,000 rows of the site's
