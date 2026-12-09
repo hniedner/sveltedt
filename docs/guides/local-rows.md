@@ -142,6 +142,14 @@ the pager out (until then it would read "Showing 0 to 0 of 0 rows"); when the ro
 
 Rows from a SvelteKit `load` function need none of this: the server-rendered page already holds them.
 
+**How many rows.** 10,000 rows is the size the local source is budgeted for. With 10,000 rows of 16 columns in pages of
+1000, on a standard 4-CPU GitHub runner in Chromium, CI's budget job holds the median of 30 presses, from the press to
+the painted frame that shows the new rows, to 200 ms for a page change, 250 ms for a new sort and 200 ms for a new
+filter; the measured medians were 122.60, 155.10 and 127.90 ms ([decision record
+017](../decisions/017-local-time-budgets.md)). 100,000 rows is beyond the recommended size: there the same actions took
+114.75, 240.65 and 135.40 ms, with no budget held. The sort is the first sort of a text column, which ranks every row,
+and the filter the first filter of the page; a slower device takes longer.
+
 **Failures.** A sort the values cannot order, a filter on a column the map lacks, a `rows` function that throws or new
 rows that fail go to `onerror`, or to the console without it. `onerror` is optional here and required in the connection
 helper: a failure here comes from your page's own rows, column map or query, which the console shows while you develop

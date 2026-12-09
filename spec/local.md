@@ -3,16 +3,17 @@
 - **Name:** the local data source of SvelteDT (PRD-B21): a pure query function, `createLocalQuery`, and its reactive
   wrapper, `createLocalSource`. It sorts, filters, searches and pages rows the application holds, in the browser, on
   a Node server and in tests.
-- **Status:** parts 1 to 5 of the source's spec: the query function's shape, its page and its refusals; the order;
-  the filters and the global search; what a later query reuses; the reactive wrapper. Later parts add their
-  statements to this file; the trace at the end says which requirements the statements so far cover.
+- **Status:** parts 1 to 6 of the source's spec: the query function's shape, its page and its refusals; the order;
+  the filters and the global search; what a later query reuses; the reactive wrapper; its time budgets. Later parts
+  add their statements to this file; the trace at the end says which requirements the statements so far cover.
 - **Scope:** part 1: the options and the query the function reads, the page it returns, a bad query, bad options,
   and a sort or filter on a column the map lacks. Part 2: the order of the rows, by each value's type, a collator for
   the given locale and the column map's `value`, `type` and `sortValue`. Part 3: the text and categorical filters,
   the global search, the text they read and the map's `filterValue` and `searchable`. Part 4: which values of the rows
   a later query of the same function reads again. Part 5 (section 7): the reactive wrapper, which holds a query
-  for `DataTable` and `Pagination`. The export paths, a plain Node import of the packed query function and the wrapper
-  in a consumer's build are PKG-01, PKG-11 and CON-48 of `spec/package.md`.
+  for `DataTable` and `Pagination`. Part 6 (section 8): PRD-P4's time budgets at 10,000 rows. The export paths, a
+  plain Node import of the packed query function and the wrapper in a consumer's build are PKG-01, PKG-11 and CON-48
+  of `spec/package.md`.
   The decision to build the source rather than adopt a library is `docs/decisions/008-local-data-source.md`.
 
 ## Conventions
@@ -21,8 +22,8 @@
   every row), the reason, the layer and a `Traces:` line; each test carries its statement's id.
 - **Layer.** Every statement of sections 1 to 6 is tested at the public interface: a test in the `node` environment
   imports `createLocalQuery` from `src/lib/local/query.ts` and calls it, except LOCAL-07, which runs the file in a plain
-  Node process, and LOCAL-42, which runs it in a browser; LOCAL-16 and LOCAL-46 run in a browser as well. Section 7
-  states its own layer.
+  Node process, and LOCAL-42, which runs it in a browser; LOCAL-16 and LOCAL-46 run in a browser as well. Sections 7
+  and 8 state their own layer.
 - **The options.** `createLocalQuery({ rows, columns, locale })` reads `rows`, a list of the application's row objects;
   `columns`, the column map: an object whose own keys are column ids, each holding an entry `{ value, type,
   sortValue, filterValue, searchable }`, every field optional, the three functions taking one object `{ row }`
@@ -927,6 +928,44 @@ expressions cannot hold, with an `Error` that says it is too long to match and h
   tests no two-byte text (Chromium and Firefox) or lets the host's own error through (each engine).
 - Traces: PRD-B21.
 
+## 8. Time budgets at 10,000 rows (LOCAL, milestone 10)
+
+These statements add no option. The **local reference page** is the test site's `budget-local.html` (PRD-P4): the
+reactive wrapper over `syntheticRows(n)` of the site's dataset (n = 10,000, or 100,000 with `?rows=100000`), all 16 of
+its fields as columns, locale `en`, pages of 1000 rows, Name sortable, a categorical filter on Department with its
+8 values, `Pagination` under the table, the shipped stylesheet and the example token set, and nothing else styled.
+A run **starts** at a press (the click's time stamp) and **ends** as a run of TIME-01 (`spec/table.md`, section 21)
+ends: with a task posted from the first frame after it. The figures are taken where TIME-01's are, in CI's `budget` job.
+
+**LOCAL-47** On the local reference page with 10,000 rows, the median of 30 runs of each action MUST be at most its
+budget.
+- Examples (the test runs every row; each run checks the frame it ends on, as the row says, and that no part was added
+  before the run ended; a kept row is drawn at once, as ROWS-02 draws it):
+
+  | Action | 30 runs | The frame shows | Budget (target) | Break that turns it red |
+  |---|---|---|---|---|
+  | page change | in one page, presses on Next page and Previous page in turn, each after the last part of the one before | 100 + k × 250 rows, below 1000, none of the rows drawn before | 200 ms (P2's page-swap budget, TIME-01) | `?plant=page`: the budget's time of busy work in the first cell read after the press |
+  | new sort | one per page load: a press on Name, the first sort of the page | the rows drawn before that the sorted page keeps and 100 + k × 250 new ones, below 1000 in all, in ascending order of Name, and Name's header `aria-sort="ascending"` | record 017's (500 ms) | `?plant=sort`: the same after the press |
+  | new filter | one per page load: Department's filter dialog opened, then a press on its first option, the first filter of the page | the rows drawn before that the filtered page keeps and 100 + k × 250 new ones, below 1000 in all, each of that department | record 017's (500 ms) | `?plant=filter`: the same after the press |
+
+  Each break is a test of its own, which asserts that every planted run and the planted median are over the budget.
+- Reason: PRD-P4's time figures: a page change on an unchanged sort and filter within P2's page-swap budget (no
+  request is sent; the slice is inside it), and a new sort or a new filter within the target 500 ms. A run per page
+  load makes every sort the first one, which ranks all 10,000 Names with the collator (LOCAL-29), and every filter the
+  first. The budgets of the sort and the filter are decision record 017's, fixed as record 016 fixes TIME-01's;
+  TIME-02 holds them to that record.
+- Layer: real browser (Chromium, in CI's `budget` job).
+- Traces: PRD-P4.
+
+**LOCAL-48** The three actions of LOCAL-47 MUST be measured on the local reference page with 100,000 rows, 30 runs each,
+each run checked as there, and their medians written beside the 10,000-row figures, with no budget.
+- Examples: the job's reports hold `local-100k-page.json`, `local-100k-sort.json` and `local-100k-filter.json`; the
+  guide `docs/guides/local-rows.md` publishes record 017's medians at both sizes and calls 100,000 rows beyond the
+  recommended size.
+- Reason: PRD-P4: the same actions at 100,000 rows are measured and published as beyond the recommended size.
+- Layer: real browser (Chromium, in CI's `budget` job).
+- Traces: PRD-P4.
+
 ## Trace
 
 ### Statement -> PRD
@@ -979,6 +1018,8 @@ expressions cannot hold, with an `Error` that says it is too long to match and h
 | LOCAL-44 | PRD-B21 |
 | LOCAL-45 | PRD-B21 |
 | LOCAL-46 | PRD-B21 |
+| LOCAL-47 | PRD-P4 |
+| LOCAL-48 | PRD-P4 |
 
 ### PRD must -> statements
 
@@ -989,7 +1030,7 @@ expressions cannot hold, with an `Error` that says it is too long to match and h
 | PRD-B26 | LOCAL-01, LOCAL-23, LOCAL-33 | in part: the rest is `spec/table.md`'s |
 | PRD-B25 | LOCAL-23 | in part: the search field is `spec/table.md`'s |
 | PRD-B7 | LOCAL-26 | in part: the filter's options are `spec/table.md`'s |
-| PRD-P4 | LOCAL-29 to LOCAL-32, LOCAL-41 | in part: the budgets, the Int32Array check and the memory test come with a later milestone |
+| PRD-P4 | LOCAL-29 to LOCAL-32, LOCAL-41, LOCAL-47, LOCAL-48 | in part: the budgets' record is held by TIME-02 of `spec/table.md`; the Int32Array check and the memory test come with #706 |
 | PRD-B6 | LOCAL-33 | in part: the search field's timing is `spec/table.md`'s |
 | PRD-B15 | LOCAL-37, LOCAL-40, LOCAL-43 | in part: the failed state is `spec/table.md`'s |
 | PRD-K2 | LOCAL-07 | in part: the export paths' conditions are PKG-01 of `spec/package.md` |

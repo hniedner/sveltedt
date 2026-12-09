@@ -227,14 +227,15 @@ jobs:
           overwrite: true
           if-no-files-found: error
 
-  # PRD-P2's time budgets (spec/table.md TIME-01, TIME-02): the specs under site/browser/budget/ in Playwright's
-  # pinned Chromium, in Playwright's image as the browser job, on a runner label pinned to the class the budgets are
-  # calibrated on, so a new runner image major comes only with an edit here and its recalibration
-  # (docs/engineering/gates.md). The figures of every run go to the job summary and to the reports artifact, also when
-  # a budget is missed.
+  # PRD-P2's and PRD-P4's time budgets (spec/table.md TIME-01, TIME-02; spec/local.md LOCAL-47, LOCAL-48): the specs
+  # under site/browser/budget/ in Playwright's pinned Chromium, in Playwright's image as the browser job, on a runner
+  # label pinned to the class the budgets are calibrated on, so a new runner image major comes only with an edit here
+  # and its recalibration (docs/engineering/gates.md). The figures of every run go to the job summary and to the
+  # reports artifact, also when a budget is missed.
   budget:
     runs-on: ubuntu-24.04
-    # Six tests of at most 3 minutes each and TIME-02's two, with the install and the site's build
+    # Set from the job's measured time (decision record 017), not from the sum of the per-test limits (3 minutes for
+    # each of TIME-01's and LOCAL-47's twelve tests, 10 for each of LOCAL-48's three), which only end a hung test
     timeout-minutes: 30
     container:
       image: mcr.microsoft.com/playwright:v1.65.2-noble@sha256:d25b33f3d4d72b7cdc149823ebe8ced8df5d9cd2ceb543cfc92e1bfac071d2e5
@@ -260,13 +261,16 @@ jobs:
           node -e '
             const fs = require("node:fs");
             console.log("| Run | Median, ms | Budget, ms | Chromium | Svelte |\n|---|---|---|---|---|");
-            for (const action of ["mount", "swap", "select"])
-              for (const run of [action, action + "-planted"]) {
-                const file = "reports/budget/" + run + ".json";
-                const r = fs.existsSync(file) ? JSON.parse(fs.readFileSync(file, "utf8")) : null;
-                const cells = r ? [r.median.toFixed(1), r.budget, r.chromium, r.svelte] : ["no figures", "", "", ""];
-                console.log("| " + [run, ...cells].join(" | ") + " |");
-              }
+            const timed = ["mount", "swap", "select", "local-page", "local-sort", "local-filter"];
+            const runs = timed.flatMap((action) => [action, action + "-planted"]);
+            // LOCAL-48: measured at 100,000 rows, with no budget and no planted run
+            runs.push("local-100k-page", "local-100k-sort", "local-100k-filter");
+            for (const run of runs) {
+              const file = "reports/budget/" + run + ".json";
+              const r = fs.existsSync(file) ? JSON.parse(fs.readFileSync(file, "utf8")) : null;
+              const cells = r ? [r.median.toFixed(1), r.budget ?? "none", r.chromium, r.svelte] : ["no figures", "", "", ""];
+              console.log("| " + [run, ...cells].join(" | ") + " |");
+            }
           ' >> "${GITHUB_STEP_SUMMARY}"
       - name: Upload the time figures
         if: ${{ !cancelled() }}
