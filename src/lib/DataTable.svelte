@@ -1099,10 +1099,9 @@ The data table. Its props are {@link DataTableProps}.
              sdt-row and no sdt-cell, which mark the body (PRD-K3). In every status (FTR-07) -->
         {#if footed}<tfoot>
             <tr>
-              {#if selection}<td
-                  class={stickyCount > 0 ? "sdt-sticky" : undefined}
+              {#if selection}<td class={[stickyCount > 0 && "sdt-sticky"]}
                 ></td>{/if}
-              {#if detail}<td class={stickyCount > 0 ? "sdt-sticky" : undefined}
+              {#if detail}<td class={[stickyCount > 0 && "sdt-sticky"]}
                 ></td>{/if}
               {#each shownColumns as column (column.id)}
                 <td
