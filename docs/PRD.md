@@ -1538,8 +1538,9 @@ cost a wrapper and a CI job for findings a weekly run gives a few days later). R
 #### PRD-G3
 
 One local command, `pnpm gate`, runs format, lint, types, all tests (real-browser tests in Chromium, Firefox and
-WebKit), coverage and trace; the size, API report and docs test checks join it when they are built (PRD-P2 to P5,
-PRD-K1, PRD-D2). CI (GitHub Actions on every pull request and on main, required by the main ruleset) runs the same
+WebKit), coverage and trace; the size, API report and docs test checks join it when they are built (PRD-P3 to P5,
+PRD-K1, PRD-D2); the time budgets of PRD-P2, which hold only on CI's runner class, are a step of CI's gate, not of the
+local command. CI (GitHub Actions on every pull request and on main, required by the main ruleset) runs the same
 plus the secret scan and the commit-header check; mutation runs weekly and before a release (PRD-G2).
 
 - **Reason:** The gate record that counts is the one GitHub writes.

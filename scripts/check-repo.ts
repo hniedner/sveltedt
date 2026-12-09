@@ -1,6 +1,6 @@
 // check-repo: the gate's steps that need the product built or run, and `all`, which runs them in order.
 //   node scripts/check-repo.ts <step>... [--root <dir>]   the named steps in order, or `all` (the second half of `pnpm gate`)
-// `all` leaves out chromium, firefox, webkit and branded, which CI runs in jobs of their own.
+// `all` leaves out chromium, firefox, webkit, branded and budget, which CI runs in jobs of their own.
 // The first half of `pnpm gate` is `pnpm run static` (Prettier, ESLint, tsc, svelte-check, jscpd, the gate's own tests),
 // plain tool calls in package.json. Exit codes (docs/engineering/gates.md, G1): 0 pass, 1 finding, 2 usage or crash,
 // 3 could not check. The files the steps read come from `git ls-files`.
@@ -454,7 +454,19 @@ function test(root: string, list: Set<string>): Result {
   );
 }
 
-const PW_CONFIG = "playwright.config.ts";
+// The two Playwright configurations and the folders of their specs: the browser steps run every spec under
+// site/browser/ but budget/, and the `budget` step the specs under site/browser/budget/ (PRD-P2's time budgets, in
+// Chromium only)
+interface PwConfig {
+  file: string;
+  dir: string;
+}
+const BUDGET_DIR = `${BROWSER_DIR}budget/`;
+const PW_MAIN: PwConfig = { file: "playwright.config.ts", dir: BROWSER_DIR };
+const PW_BUDGET: PwConfig = {
+  file: "playwright.budget.config.ts",
+  dir: BUDGET_DIR,
+};
 const playwrightBin = (): string =>
   process.env.PLAYWRIGHT_BIN ||
   join(HERE, "..", "node_modules", ".bin", "playwright");
@@ -466,7 +478,7 @@ const NO_BROWSER = "Executable doesn't exist at";
 const NO_CHANNEL = "Chromium distribution";
 // Every tracked spec must run in each project of its step: the three engines the method names (browser), or one of
 // them (chromium, firefox, webkit: CI runs each in a job of its own, webkit also on its macOS runner), and the shipped
-// Chrome of CI's Linux runner (branded, PRD-E1)
+// Chrome of CI's Linux runner (branded, PRD-E1); the time budgets' specs in their one project (budget, PRD-P2)
 const ENGINES = ["chromium", "firefox", "webkit"];
 interface PwTest {
   projectName: string;
@@ -499,7 +511,7 @@ interface PwRun {
  * One Playwright run of `projects` in `cwd`: its JSON report (null when it wrote none or none readable), exit status
  * and output.
  */
-function playwright(cwd: string, projects: string[]): PwRun {
+function playwright(cwd: string, projects: string[], config: string): PwRun {
   const dir = mkdtempSync(join(tmpdir(), "playwright-"));
   try {
     const file = join(dir, "report.json");
@@ -508,7 +520,7 @@ function playwright(cwd: string, projects: string[]): PwRun {
       [
         "test",
         "--config",
-        PW_CONFIG,
+        config,
         "--reporter=json",
         ...projects.flatMap((p) => ["--project", p]),
       ],
@@ -586,19 +598,30 @@ const pwBad = ([file, title, t]: PwRow): string[] => {
   return [`${head}: ${why.slice(0, 3).join(" / ")}`];
 };
 
-/** The browser specs run in `projects`, each tracked spec required in each of them. */
+/** The browser specs of `config` run in `projects`, each tracked spec required in each of them. */
 const browserIn =
-  (projects: string[]) =>
+  (projects: string[], config: PwConfig = PW_MAIN) =>
   (root: string, list: Set<string>): Result => {
-    const specs = [...list].filter(isBrowserSpec);
+    const specs = [...list].filter(
+      (f) =>
+        isBrowserSpec(f) &&
+        f.startsWith(config.dir) &&
+        (config === PW_BUDGET || !f.startsWith(BUDGET_DIR)),
+    );
     if (!specs.length)
       return result(
         NA,
-        `no tracked spec under ${BROWSER_DIR}: no browser test to run`,
+        `no tracked spec under ${config.dir}: no browser test to run`,
       );
-    if (!list.has(PW_CONFIG))
-      return result(CANNOT, `${PW_CONFIG} is not tracked`, specs);
-    return pwJudge(playwright(root, projects), specs, root, projects);
+    if (!list.has(config.file))
+      return result(CANNOT, `${config.file} is not tracked`, specs);
+    return pwJudge(
+      playwright(root, projects, config.file),
+      specs,
+      root,
+      projects,
+      config.dir,
+    );
   };
 
 /**
@@ -656,6 +679,7 @@ function pwJudge(
   specs: string[],
   root: string,
   projects: string[],
+  dir: string,
 ): Result {
   const stopped = pwCannot(run);
   if (stopped) return stopped;
@@ -665,7 +689,7 @@ function pwJudge(
   const missed = specs.flatMap((f) => {
     const ran = new Set(
       tests
-        .filter(([file]) => `${BROWSER_DIR}${file}` === f)
+        .filter(([file]) => `${dir}${file}` === f)
         .map(([, , t]) => t.projectName),
     );
     const not = projects.filter((e) => !ran.has(e));
@@ -697,7 +721,7 @@ function pwJudge(
       `playwright exited ${run.status} with every test passed`,
       tail(run.out),
     );
-  const marked = pwMarkers(root, specs, tests, BROWSER_DIR, projects);
+  const marked = pwMarkers(root, specs, tests, dir, projects);
   if (marked.findings.length)
     return result(
       FINDING,
@@ -741,10 +765,11 @@ const CHECKS: Record<
   browser: browserIn(ENGINES),
   ...Object.fromEntries(ENGINES.map((e) => [e, browserIn([e])])),
   branded: browserIn(["chrome"]),
+  budget: browserIn(["budget"], PW_BUDGET),
 };
 // Steps only CI runs, each in its own job: `browser` runs the three engines on a maintainer's machine, which need not
-// have Chrome
-const CI_ONLY = new Set([...ENGINES, "branded"]);
+// have Chrome; `budget` holds the time budgets, which hold only on CI's runner class, so it has no local twin
+const CI_ONLY = new Set([...ENGINES, "branded", "budget"]);
 
 let verdict = ""; // the last verdict line printed, printed again after a failed run's litter
 function report(name: string, r: Result): number {

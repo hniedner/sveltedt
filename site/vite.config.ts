@@ -36,7 +36,7 @@ const gallery = (): Plugin => ({
 });
 
 // Builds the pages of site/ (index, canary, sort, sort-plain, pager, pager-plain, filters, filter-dialog, slow,
-// slow-plain, table, table-plain, connection, local, example, panels, columns, select, new and the four host pages) and
+// slow-plain, table, table-plain, connection, local, example, panels, columns, select, new, budget and the four host pages) and
 // what they load into site/dist, the folder site/server.ts serves.
 // The Svelte options come from the repository's one svelte.config.js.
 export default defineConfig({
@@ -69,6 +69,7 @@ export default defineConfig({
         join(import.meta.dirname, "columns.html"),
         join(import.meta.dirname, "select.html"),
         join(import.meta.dirname, "new.html"),
+        join(import.meta.dirname, "budget.html"),
         join(import.meta.dirname, "host-none.html"),
         join(import.meta.dirname, "host-bootstrap.html"),
         join(import.meta.dirname, "host-none-app.html"),

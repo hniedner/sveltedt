@@ -6970,6 +6970,35 @@ released there MUST move the dragged column to that column's place, as over its 
 - Layer: real browser (Chromium, Firefox, WebKit).
 - Traces: PRD-B28, PRD-B11.
 
+## 21. Time budgets on the reference page (TIME, milestone 10)
+
+These statements add no prop. The **reference page** is the test site's `budget.html` (PRD-P2): a table of 1000 rows
+by 15 columns of the site's dataset, with `selection` applied by the page as an application applies it, the shipped
+stylesheet and the example token set, and nothing else styled. Its two pages of 1000 rows have ids of their own, so a
+**page swap** gives the table 1000 new rows. A run **ends** with a task posted from the first frame after its start,
+in that frame's animation-frame callback: the task runs once the frame's style, layout and paint are done, and before
+the table's next part (ROWS-02), whose callback comes after it. The figures are taken in Playwright's pinned Chromium,
+in CI's `budget` job, on the runner class the budgets are calibrated on (`docs/engineering/gates.md`).
+
+**TIME-01** On the reference page, the median of 30 runs of each action MUST be at most its budget.
+- Examples (the test runs every row; each run checks that the frame it ends on shows k × 250 new rows, k × 250 below
+  1000, and none of the rows drawn before, and that no part was added before the run ended):
+
+  | Action | A run starts | 30 runs | Target, the budget until the budgets are fixed | Break that turns it red |
+  |---|---|---|---|---|
+  | mount | just before the state change that mounts the table, on a page just loaded with the table left out | one per page load | 500 ms | `?plant=mount`: the budget's time of busy work in the first cell read after the mount |
+  | page swap | just before the table is given the other page | in one page, every swap after the last part of the one before | 200 ms | `?plant=swap`: the same in the first cell read after the swap |
+  | selection change | at the press on a row's box (the click's time stamp) | on the first 15 rows' boxes, each selected, then each cleared | 50 ms | `?plant=select`: the same in the first `isSelected` call after the press |
+
+  Each break is a test of its own, which asserts that the planted page's median is over the budget. The mount and the
+  swap end on the frame with the first part, as PRD-P2 says for the swap; the time to the frame with all 1000 rows
+  and Chromium's Element Timing of the first new cell are written beside the figures and asserted by no test.
+- Reason: PRD-P2's three figures, on its reference, with a planted slowdown per action that must turn its test red.
+  The test asserts the targets until a decision record fixes the budgets from CI's first measured runs (the median ×
+  1.5, rounded up to 50 ms for mount and swap and to 10 ms for a selection change), and those budgets from then on.
+- Layer: real browser (Chromium, in CI's `budget` job).
+- Traces: PRD-P2.
+
 ## Trace
 
 ### Statement -> PRD
@@ -7386,6 +7415,7 @@ released there MUST move the dragged column to that column's place, as over its 
 | FTR-07 | PRD-B28 |
 | FTR-08 | PRD-B28, PRD-T7 |
 | FTR-09 | PRD-B28, PRD-B11 |
+| TIME-01 | PRD-P2 |
 
 ### PRD must -> statements (the musts the statements so far touch)
 
@@ -7441,7 +7471,7 @@ state in their own statements.
 | PRD-S2 | RND-03, RND-04, SORT-23, PAGE-20, STATE-27 | in part: later groups state their own props in their own statements |
 | PRD-S3 | EXP-07 | in full: EXP-07 bans by name the request, cookie, storage, download and navigation paths it lists, in the library's scripts, markup and stylesheet; a name reached through a variable, built from strings or reached indirectly, and an API the list does not name, are left to review |
 | PRD-S4 | RND-09, RND-17, SORT-16, PAGE-16, PAGE-41, FILT-39 | in full for the props so far |
-| PRD-P2 | PAGE-03 | in part: the large-pages group adds the time budgets |
+| PRD-P2 | PAGE-03, TIME-01 | in part: TIME-01 asserts the targets until a decision record fixes the budgets; the recalibration rule comes with that record |
 | PRD-P1 | ROWS-01 | in full |
 | PRD-P6 | ROWS-02, ROWS-03, ROWS-04, ROWS-05, ROWS-06, ROWS-07, ROWS-08, ROWS-09 | in full |
 | PRD-K4 | ID-03, ROWS-04 | in part: the release and site specs prove it on the packed package and in three engines |

@@ -410,6 +410,64 @@ test("branded: a branded browser that is not installed cannot be checked, and sa
   );
   assert.match(out, /^ {2}chrome$/m);
 });
+// The browser site with a time-budget spec and the budget step's own configuration beside it
+const budgetSite = (root: string): void => {
+  browserSite()(root);
+  put(
+    root,
+    "playwright.budget.config.ts",
+    'import { defineConfig } from "@playwright/test";\nexport default defineConfig({ testDir: "site/browser/budget", projects: [{ name: "budget" }] });\n',
+  );
+  put(
+    root,
+    "site/browser/budget/t.spec.ts",
+    'import { test } from "@playwright/test";\ntest("times", () => {});\n',
+  );
+};
+test("budget: runs Playwright with its own configuration, in its one project", () => {
+  const argvFile = join(tempDir(), "argv");
+  const report = pwReport("expected", [], "t.spec.ts", ["budget"]);
+  const out = expect("budget", repo(budgetSite), 0, {
+    extraEnv: { ...withPw(report).extraEnv, FAKE_ARGV: argvFile },
+  });
+  assert.match(out, /^PASS budget: 1 test\(s\) in 1 file\(s\) passed/m);
+  const argv = JSON.parse(readFileSync(argvFile, "utf8")) as string[];
+  assert.equal(
+    argv[argv.indexOf("--config") + 1],
+    "playwright.budget.config.ts",
+  );
+  assert.deepEqual(
+    argv.flatMap((a, i) => (argv[i - 1] === "--project" ? [a] : [])),
+    ["budget"],
+  );
+});
+test("budget: a spec under site/browser/budget/ must run in its step, and only there", () => {
+  // The browser step's report, without the budget spec: budget cannot check it, browser does not need it
+  assert.match(
+    expect("budget", repo(budgetSite), 3, withPw(pwReport("expected"))),
+    /^ {2}site\/browser\/budget\/t\.spec\.ts: not in budget$/m,
+  );
+  assert.match(
+    expect("browser", repo(budgetSite), 0, withPw(pwReport("expected"))),
+    /3 test\(s\) in 1 file\(s\) passed/,
+  );
+});
+test("budget: without a budget spec it is not applicable; without its configuration it cannot be checked", () => {
+  const r = run(["budget", "--root", repo(browserSite())]);
+  assert.equal(r.code, 0, r.out);
+  assert.match(
+    r.out,
+    /^NOT APPLICABLE budget: no tracked spec under site\/browser\/budget\//m,
+  );
+  const noConfig = repo((root) => {
+    budgetSite(root);
+    rmSync(join(root, "playwright.budget.config.ts"));
+  });
+  assert.match(
+    expect("budget", noConfig, 3),
+    /playwright\.budget\.config\.ts is not tracked/,
+  );
+});
 // a.spec.ts with a marked test: the marker on line 2, its test( on line 3
 const markedSite = (root: string): void => {
   browserSite()(root);

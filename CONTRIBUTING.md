@@ -82,7 +82,9 @@ checks read tracked files: a new file counts once it is added with `git add`.
     `pnpm site:build && SDT_SITE_ONLY=1 pnpm exec playwright test site/browser/sort.spec.ts --project=chromium`.
 
 CI (`.github/workflows/ci.yml`) runs the same plus the secret scan of the commits and their messages, commitlint over
-their headers, actionlint and zizmor; its `gate` check is required on `main`. Mutation testing runs weekly
+their headers, actionlint and zizmor, and the `budget` job: PRD-P2's time budgets in Chromium
+(`node scripts/check-repo.ts site budget`), which hold only on CI's runner, so a local run of it informs and proves
+nothing; its `gate` check is required on `main`. Mutation testing runs weekly
 and before each release (gates.md G8). Before a pull request, run the checks your change touches; run the whole
 `pnpm gate` when the change touches the gate, the build or many files.
 
