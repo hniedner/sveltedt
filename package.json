@@ -120,7 +120,7 @@
     "prettier": "3.10.2",
     "prettier-plugin-svelte": "4.2.0",
     "publint": "0.3.25",
-    "svelte": "5.59.2",
+    "svelte": "5.60.0",
     "svelte-check": "4.7.9",
     "tailwindcss": "4.3.5",
     "typedoc": "0.28.20",
