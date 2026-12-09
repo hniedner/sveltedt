@@ -532,8 +532,9 @@
    at the offset the component writes on each through the CSSOM. The table is a stacking context, so their z-index lifts
    them over the positioned content of the other cells and over nothing outside the table; the stuck header is above
    them. Each takes its row's surface, which the header and footer rows get here as the body rows have it (THEME-62),
-   so they are opaque and a body cell keeps its row's stripe and hover (STK-18). After the marks' rule above, which it
-   ties with */
+   so they are opaque and a body cell keeps its row's stripe and hover (STK-18); the surface rule has no weight, so an
+   application's class wins in any load order (THEME-11). The position rule comes after the marks' rule above, which
+   it ties with */
 /* @spec("STK-17") */
 :where(.sdt-sticky-columns) {
   isolation: isolate;
@@ -545,11 +546,15 @@
   color: var(--sdt-text, CanvasText);
 }
 
+/* @spec("STK-18") */
+:where(.sdt-table > * > tr > .sdt-sticky) {
+  background-color: inherit;
+}
+
 /* @spec("STK-03") */
 :where(.sdt-table > * > tr) > .sdt-sticky {
   position: sticky;
   z-index: 1;
-  background-color: inherit;
 }
 
 /* @spec("COL-39") */

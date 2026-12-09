@@ -240,16 +240,17 @@ The data table. Its props are {@link DataTableProps}.
     box.checked = allSelected;
     box.indeterminate = mixed;
   }
+  // The sticky columns' ids, in their given order (section 14): they come first and do not move (STK-07).
+  // Read only while the input is valid: in the ordering below and by a grip, which shows only then
+  const pinned = $derived(
+    columns.filter((column) => column.sticky === true).map(({ id }) => id),
+  );
   // The given columns in the display order (COL-09), and those shown (COL-01). Ordered only while the input is valid,
   // since an invalid `columns` or `order` cannot be ordered; with a fault the toolbar, where Reset table stays
   // (FILT-30), takes them as given
   // The move announcement reads the order under a fault too and relies on this guard alone: an invalid `columns` is
   // never ordered, and an empty order places no column, so a pending move is not announced. A placeholder entry in
   // place of the empty fallback names no column either
-  // The sticky columns' ids, in their given order (section 14): they come first and do not move (STK-07)
-  const pinned = $derived(
-    columns.filter((column) => column.sticky === true).map(({ id }) => id),
-  );
   const orderIds = $derived(
     fault === null
       ? stickyFirst(
@@ -802,10 +803,18 @@ The data table. Its props are {@link DataTableProps}.
     const row = headRow;
     const count = stickyCount;
     if (!row || count === 0 || typeof ResizeObserver === "undefined") return;
-    // Read after the check: with a fault the columns may be no list
+    // Read after the check: with a fault the columns may be no list. The box and details columns are read too, as one
+    // can replace the other in one change that keeps the count
     void shownColumns;
+    void selection;
+    void detail;
     const cells = [...row.cells].slice(0, count);
-    const observer = new ResizeObserver(() => (offsets = offsetsOf(cells)));
+    // Equal offsets are not set again, so a resize that moves no sticky cell rewrites none
+    const observer = new ResizeObserver(() => {
+      const next = offsetsOf(cells);
+      if (next.some((offset, index) => offset !== offsets[index]))
+        offsets = next;
+    });
     for (const cell of cells) observer.observe(cell);
     return () => observer.disconnect();
   });
@@ -820,6 +829,8 @@ The data table. Its props are {@link DataTableProps}.
     // Read after the check, as above
     void shownRows.current;
     void shownColumns;
+    void selection;
+    void detail;
     void footed;
     hadSticky = stickyCount > 0;
     placeSticky(element, at);
