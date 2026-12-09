@@ -6,7 +6,14 @@ import { existsSync, readdirSync, readFileSync, statSync } from "node:fs";
 import { join, relative } from "node:path";
 import { pathToFileURL } from "node:url";
 import { parseAstAsync } from "vite";
-import { isCovered } from "./gate-step.ts";
+import {
+  BROWSER_DIR,
+  isBrowserSpec,
+  isCovered,
+  result,
+  type Result,
+} from "./gate-step.ts";
+import { CANNOT } from "./pinned.ts";
 
 /** The address the site's server answers on: only scripts it served are mapped. */
 export const SITE_ORIGIN = "http://127.0.0.1:4173";
@@ -103,4 +110,74 @@ export function notMinified(dist: string): string[] {
   };
   walk(dist);
   return found.sort();
+}
+
+/** The specs diff-coverage's run takes: the browser specs but budget/'s and the consumer apps' (other ports). */
+export const coverageSpecs = (list: Set<string>): string[] =>
+  [...list]
+    .filter(
+      (f) =>
+        isBrowserSpec(f) &&
+        !f.startsWith(`${BROWSER_DIR}budget/`) &&
+        f !== `${BROWSER_DIR}consumer.spec.ts`,
+    )
+    .sort();
+
+// A script Vite bundled (under an `assets` folder): the copy's build writes its source map beside it
+const BUNDLE = /(^|\/)assets\/[^/]+\.js$/;
+
+/**
+ * The figure of diff-coverage's run: the fixture's dump folder `v8` read against the copy's build `dist`. Could not
+ * check when the run wrote no coverage, a dump file cannot be read, a bundle the pages loaded has no source map, or
+ * the figure maps no file under src/.
+ */
+export async function figureFrom(
+  root: string,
+  dist: string,
+  v8: string,
+): Promise<Result | Figure> {
+  const files = existsSync(v8)
+    ? readdirSync(v8).filter((f) => f.endsWith(".json"))
+    : [];
+  const entries: ScriptCoverage[] = [];
+  for (const f of files)
+    try {
+      entries.push(
+        ...(JSON.parse(readFileSync(join(v8, f), "utf8")) as ScriptCoverage[]),
+      );
+    } catch (e) {
+      return result(CANNOT, `cannot read the V8 coverage file ${f}`, [
+        String(e),
+      ]);
+    }
+  if (!entries.length)
+    return result(
+      CANNOT,
+      "the chromium run wrote no V8 coverage (does every spec import test from ./fixture.ts?)",
+    );
+  const unmapped = [
+    ...new Set(
+      entries
+        .filter((e) => e.url.startsWith(`${SITE_ORIGIN}/`))
+        .map((e) => new URL(e.url).pathname.slice(1))
+        .filter((p) => BUNDLE.test(p) && !existsSync(join(dist, `${p}.map`))),
+    ),
+  ];
+  if (unmapped.length)
+    return result(
+      CANNOT,
+      `${unmapped.length} bundle(s) the pages loaded have no source map`,
+      unmapped,
+    );
+  let figure: Figure;
+  try {
+    figure = await browserFigure(root, dist, entries);
+  } catch (e) {
+    return result(CANNOT, "the browser figure could not be mapped", [
+      String(e),
+    ]);
+  }
+  return figure.size
+    ? figure
+    : result(CANNOT, "the browser figure lists no file under src/");
 }

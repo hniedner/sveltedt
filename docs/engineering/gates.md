@@ -92,10 +92,13 @@ only on Linux, in CI.
   browser figure is Chromium's alone (V8 coverage) and the production build's: a line behind `DEV` gets none, nor does
   a page a test opens beyond its `page`, nor the consumer apps (ports 4174 to 4179). Of Vitest's lines with data,
   1678 of 1780 had browser data on the #704 branch (MEASURED 2026-12-09); the minified build gave 1415, which is why
-  the copy is unminified. A Svelte markup line carries data only when it holds an expression or a block, so a change
-  to static markup alone is *not applicable*. Locally, a new file counts once it is tracked.
-- *Could not check* when a changed or added source file is missing from the report, or the report is empty; when
-  the browser specs are tracked but the browser figure lists no file under `src/`; and when the copy's build fails.
+  the copy is unminified. A line counts by the statements the source map places on it, as in Vitest's figure, so a
+  statement the Svelte compiler adds and maps to a line can mark that line run; the details list every changed line
+  the browser alone covered, for review. A Svelte markup line carries data only when it holds an expression or a
+  block, so a change to static markup alone is *not applicable*. Locally, a new file counts once it is tracked.
+- *Could not check* when a changed or added source file is missing from the report, or the report is empty; and, with
+  browser specs tracked, when the copy's build fails, the run wrote no V8 coverage, a dump file cannot be read, a
+  bundle the pages loaded has no source map, or the browser figure lists no file under `src/`.
   With no tracked browser spec, Vitest's figure counts alone (stricter) and the details say so.
 - **The `src/lib` floor** (GATE-02 of `spec/gate.md`): the same step holds all of `src/lib` to 95 % of its lines with
   data, on every run of a pull request or a local run, whether or not the change touches `src/`; PRD-G1 asks it at

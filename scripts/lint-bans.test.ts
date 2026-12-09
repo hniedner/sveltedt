@@ -1083,6 +1083,7 @@ for (const text of [
   'import { test } from "@playwright/test";',
   'import { expect, test } from "@playwright/test";',
   'import { test as base, type Page } from "@playwright/test";',
+  'import * as pw from "@playwright/test";',
 ])
   test(`browser specs: ${text} in a spec under site/browser/ is an error naming the fixture`, async () => {
     const found = await spec(text, SPEC, SPEC_FILE);

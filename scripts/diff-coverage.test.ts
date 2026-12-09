@@ -6,7 +6,7 @@ import { join } from "node:path";
 import { test } from "node:test";
 import { browserFigure } from "./browser-coverage.ts";
 import type { Figure, ScriptCoverage } from "./browser-coverage.ts";
-import { both, judge, libraryFloor } from "./diff-coverage.ts";
+import { both, check, judge, libraryFloor } from "./diff-coverage.ts";
 import {
   canaryDir,
   commit,
@@ -449,6 +449,8 @@ test("diff-coverage step: covered changed lines pass with the figure", () => {
     out,
     /^PASS diff-coverage: 3\/3 changed lines covered \(100\.0 %\), 3 changed line\(s\) without coverage data$/m,
   );
+  // No browser spec is tracked: the step says it counted Vitest's figure alone
+  assert.match(out, /^ {2}no tracked browser spec: Vitest's figure alone$/m);
 });
 const LIB = "export const b = (n: number): number => n + 1;\n";
 const LIB_TEST =
@@ -494,6 +496,55 @@ test("diff-coverage step: a reader that misses the canary's uncovered line, in e
     const root = fixture({ "src/a.ts": MODULE });
     const out = expect("diff-coverage", root, CANNOT, { canaries: blind });
     assert.match(out, /canary's uncovered line/);
+  }
+});
+// @spec("GATE-01")
+test("diff-coverage step: the real canary without its planted V8 coverage cannot check", () => {
+  const files = Object.fromEntries(
+    [
+      "change.diff",
+      "lcov.info",
+      "src/lib/canary.ts",
+      "site/dist/assets/canary.js",
+      "site/dist/assets/canary.js.map",
+    ].map((f) => [f, readFileSync(join(canaryRoot(), f), "utf8")]),
+  );
+  const out = expect("diff-coverage", fixture({ "src/a.ts": MODULE }), CANNOT, {
+    canaries: canaryDir("diff-coverage", files),
+  });
+  assert.match(out, /canary's uncovered line through the browser figure/);
+});
+// @spec("GATE-01")
+test("diff-coverage step: the browser run's result stops the step, its figure reaches both figures", async () => {
+  const root = fixture(
+    { "src/a.ts": MODULE },
+    { "src/lib/b.ts": LIB, "src/lib/b.test.ts": LIB_TEST },
+  );
+  const list = new Set(git(root, "ls-files").split("\n").filter(Boolean));
+  // In process, as check-repo calls it: the local truth table, whatever job runs this test
+  const ci = process.env.GITHUB_ACTIONS;
+  delete process.env.GITHUB_ACTIONS;
+  try {
+    const stopped = {
+      code: CANNOT,
+      summary: "the browser run stopped",
+      details: [],
+    };
+    assert.deepEqual(
+      await check(root, list, () => Promise.resolve(stopped)),
+      stopped,
+    );
+    // MODULE's line 3 is the one TEST misses: the browser figure covers it
+    const figure: Figure = new Map([["src/a.ts", new Map([[3, 1]])]]);
+    const r = await check(root, list, () => Promise.resolve(figure));
+    assert.equal(r.code, PASS, r.summary);
+    assert.match(
+      r.summary,
+      /1 by the browser alone; src\/lib: 1\/1 lines covered/,
+    );
+    assert.ok(!r.details.some((d) => d.includes("Vitest's figure alone")));
+  } finally {
+    if (ci !== undefined) process.env.GITHUB_ACTIONS = ci;
   }
 });
 // @spec("GATE-02")

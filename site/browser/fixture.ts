@@ -18,7 +18,7 @@ export const test = base.extend({
     await page.coverage.startJSCoverage({ resetOnNavigation: false });
     await use(page);
     const entries = (await page.coverage.stopJSCoverage())
-      .filter((e) => e.url.startsWith(baseURL))
+      .filter((e) => e.url.startsWith(`${baseURL}/`))
       .map(({ url, functions }) => ({ url, functions }));
     mkdirSync(DIR, { recursive: true });
     writeFileSync(join(DIR, `${info.testId}.json`), JSON.stringify(entries));

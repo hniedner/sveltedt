@@ -34,7 +34,7 @@ import {
   testRun,
 } from "./gate-step.ts";
 import type { Result, VitestReport } from "./gate-step.ts";
-import { browserFigure, notMinified, readEntries } from "./browser-coverage.ts";
+import { coverageSpecs, figureFrom, notMinified } from "./browser-coverage.ts";
 import type { Figure } from "./browser-coverage.ts";
 import { check as diffCoverage } from "./diff-coverage.ts";
 import { privateTemp, reportLitter } from "./no-litter.ts";
@@ -627,9 +627,6 @@ const pwBad = ([file, title, t]: PwRow): string[] => {
   return [`${head}: ${why.slice(0, 3).join(" / ")}`];
 };
 
-// The spec of the consumer apps, whose pages other servers send (ports 4174 to 4179): no part of the browser figure
-const CONSUMER_SPEC = `${BROWSER_DIR}consumer.spec.ts`;
-
 /**
  * diff-coverage's browser figure (G4): the site built afresh, unminified with source maps, into a folder of its own
  * (site/dist stays the minified build the other steps measure), served by site/server.ts from there, and the
@@ -640,13 +637,7 @@ async function browserCoverage(
   root: string,
   list: Set<string>,
 ): Promise<Result | Figure | null> {
-  const specs = [...list].filter(
-    (f) =>
-      isBrowserSpec(f) &&
-      f.startsWith(BROWSER_DIR) &&
-      !f.startsWith(BUDGET_DIR) &&
-      f !== CONSUMER_SPEC,
-  );
+  const specs = coverageSpecs(list);
   if (!specs.length) return null;
   const dir = mkdtempSync(join(tmpdir(), "sdt-coverage-"));
   try {
@@ -670,15 +661,7 @@ async function browserCoverage(
       ["chromium"],
       PW_MAIN.dir,
     );
-    if (run.code !== PASS) return run;
-    const figure = await browserFigure(
-      root,
-      dist,
-      existsSync(v8) ? readEntries(v8) : [],
-    );
-    return figure.size
-      ? figure
-      : result(CANNOT, "the browser figure lists no file under src/");
+    return run.code === PASS ? await figureFrom(root, dist, v8) : run;
   } finally {
     rmSync(dir, { recursive: true, force: true });
   }

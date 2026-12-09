@@ -6,10 +6,13 @@ import { join } from "node:path";
 import { test } from "node:test";
 import {
   browserFigure,
+  coverageSpecs,
+  figureFrom,
   notMinified,
   readEntries,
   SITE_ORIGIN,
 } from "./browser-coverage.ts";
+import { CANNOT } from "./pinned.ts";
 import type { ScriptCoverage } from "./browser-coverage.ts";
 import { here, put, tempDir } from "./check-repo.fixture.ts";
 
@@ -103,4 +106,82 @@ test("browser figure: a minified script whose template strings keep their line b
   const dist = tempDir();
   put(dist, "assets/min.js", `${"x".repeat(500)}\n`.repeat(20));
   assert.deepEqual(notMinified(dist), []);
+});
+
+// The step's reading of its own run (figureFrom): the dump folder the fixture wrote, the copy's build, the figure
+/** A dump folder holding `entries` as one test's file, inside `root`. */
+const dumped = (root: string, entries: unknown = entriesOf(root)): string => {
+  put(root, "v8/test-1.json", JSON.stringify(entries));
+  return join(root, "v8");
+};
+const readOf = (root: string, v8: string) =>
+  figureFrom(root, join(root, "site", "dist"), v8);
+const cannot = (r: unknown, why: RegExp): void => {
+  assert.ok(!(r instanceof Map), "a figure, not a result");
+  const { code, summary, details } = r as {
+    code: number;
+    summary: string;
+    details: string[];
+  };
+  assert.equal(code, CANNOT, summary);
+  assert.match(`${summary}\n${details.join("\n")}`, why);
+};
+// @spec("GATE-01")
+test("browser run: the planted run's dump folder gives the figure", async () => {
+  const root = copy();
+  const r = await readOf(root, dumped(root));
+  assert.ok(r instanceof Map, JSON.stringify(r));
+  assert.equal(r.get(FILE)?.get(5), 0);
+});
+// @spec("GATE-01")
+test("browser run: a run whose fixture wrote nothing, or an empty file list, cannot be checked", async () => {
+  const root = copy();
+  cannot(await readOf(root, join(root, "v8")), /wrote no V8 coverage/);
+  cannot(await readOf(root, dumped(root, [])), /wrote no V8 coverage/);
+});
+// @spec("GATE-01")
+test("browser run: a bundle of the copy served without its source map cannot be checked and is named", async () => {
+  const root = copy();
+  rmSync(join(root, "site/dist/assets/canary.js.map"));
+  cannot(await readOf(root, dumped(root)), /assets\/canary\.js/);
+});
+test("browser run: a script outside the build's assets (a copy of site/public) needs no source map", async () => {
+  const root = copy();
+  const listener = { url: `${SITE_ORIGIN}/csp-listener.js`, functions: [] };
+  put(root, "site/dist/csp-listener.js", "void 0;\n");
+  const r = await readOf(root, dumped(root, [...entriesOf(root), listener]));
+  assert.ok(r instanceof Map, JSON.stringify(r));
+});
+// @spec("GATE-01")
+test("browser run: a dump file that is not JSON cannot be checked, naming the file", async () => {
+  const root = copy();
+  const v8 = dumped(root);
+  put(root, "v8/test-2.json", '[{"url": ');
+  cannot(await readOf(root, v8), /test-2\.json/);
+});
+// @spec("GATE-01")
+test("browser run: a figure that maps no file under src/ cannot be checked", async () => {
+  const root = copy();
+  const mapFile = join(root, "site/dist/assets/canary.js.map");
+  const map = JSON.parse(readFileSync(mapFile, "utf8")) as {
+    sources: string[];
+  };
+  map.sources = ["../../../site/canary.ts"];
+  writeFileSync(mapFile, JSON.stringify(map));
+  cannot(await readOf(root, dumped(root)), /lists no file under src\//);
+});
+test("browser run: the specs it runs are the browser specs but budget/'s and the consumer's", () => {
+  assert.deepEqual(
+    coverageSpecs(
+      new Set([
+        "site/browser/a.spec.ts",
+        "site/browser/consumer.spec.ts",
+        "site/browser/budget/time.spec.ts",
+        "site/browser/fixture.ts",
+        "site/a.spec.ts",
+        "site/browser/b.spec.ts",
+      ]),
+    ),
+    ["site/browser/a.spec.ts", "site/browser/b.spec.ts"],
+  );
 });
