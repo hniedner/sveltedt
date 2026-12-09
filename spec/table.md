@@ -6648,15 +6648,16 @@ default, `true`.
 
 ## 19. Large pages: every row, added in parts (ROWS, milestone 10)
 
-These statements add no prop. A row is **drawn** when its `tr` is in the document. The **new rows** of a change are
-the given rows whose ids no drawn row has; at a mount every given row is new. A **frame** is one update of the
-rendering, read by a test in a `ResizeObserver` on the body, installed before the change: it runs after layout and
-before paint, once per frame in which the body's size changed. The rows of a page are added **in parts** when the
-first frame that shows any new row shows only some of them: the first k × 250 new rows in the given order, k × 250
-less than the number of new rows; later frames add more. The part of 250 rows and the wait for a frame between parts
-were chosen by a probe in Chromium, Firefox and WebKit (decision record 015). The application's `rows` stays the data
-throughout: the row count, the select-page box and the detail rows speak for every given row. ROWS-03 to ROWS-09 hold
-with Svelte's `experimental.async` compile option on or off, and their simulated-DOM rows run in both compiles (the
+These statements add no prop. A row is **drawn** when its `tr` is in the document. The **new rows** of a change are the
+given rows whose ids no drawn row has; at a mount every given row is new. A **frame** is one update of the rendering,
+read by a test in a `ResizeObserver` on the body, installed before the change: it runs after layout and before paint,
+once per frame in which the body's size changed. More than 250 new rows (PRD-P6's threshold) are added **in parts**: a
+first part of 100 rows, then parts of 250, so the rows drawn grow by 100, 350, 600, 850 and so on; the first frame that
+shows any new row shows only some of them, the first 100 + k × 250 new rows in the given order, fewer than the number of
+new rows, and later frames add more. The parts and the wait for a frame between them were chosen by probes in Chromium,
+Firefox and WebKit, the first part's 100 by PRD-P2's page swap (decision record 015). The application's `rows` stays the
+data throughout: the row count, the select-page box and the detail rows speak for every given row. ROWS-03 to ROWS-09
+hold with Svelte's `experimental.async` compile option on or off, and their simulated-DOM rows run in both compiles (the
 gate's async unit run, #688); ROWS-01, ROWS-02 and the browser row of ROWS-04 run without the option.
 
 **ROWS-01** Once its rows are all added, a table MUST draw every given row, up to 1000, in the order given.
@@ -6678,17 +6679,20 @@ gate's async unit run, #688); ROWS-01, ROWS-02 and the browser row of ROWS-04 ru
 
   | Change | The first frame showing a new row | A later frame |
   |---|---|---|
-  | a mount with 1000 rows (`?long`, then mounted) | the first k × 250 rows, k × 250 below 1000 | all 1000 |
-  | `rows` changes from 25 rows to 1000 rows with new ids | the first k × 250 new rows, k × 250 below 1000 | all 1000 |
+  | a mount with 1000 rows (`?long`, then mounted) | the first 100 + k × 250 rows, 100 + k × 250 below 1000 | all 1000 |
+  | `rows` changes from 25 rows to 1000 rows with new ids | the first 100 + k × 250 new rows, 100 + k × 250 below 1000 | all 1000 |
 
 - Reason: 1000 rows at once take one long task before the first painted frame on a slow device; parts show the first
-  rows sooner and keep the page responsive between them (PRD-P6). The test reads frames, not times: the probe saw
-  k = 1 in every run, and on a loaded runner the timer that serves a hidden page, which has no frames, may add a
-  second part before the first frame (decision record 015).
+  rows sooner and keep the page responsive between them (PRD-P6). The test reads frames, not times: the first frame
+  is expected to show the first part alone (k = 0), as the probes saw in every run, and on a loaded runner the timer
+  that serves a hidden page, which has no frames, may add a second part before the first frame (decision record
+  015). So this test checks that each frame holds a count parts can give; the exact sizes of the parts are ROWS-03's
+  and ROWS-05's rows.
 - Layer: real browser (Chromium, Firefox, WebKit).
 - Traces: PRD-P6.
 
-**ROWS-03** 250 or fewer new rows MUST be drawn at once, and 251 or more MUST be drawn 250 at first.
+**ROWS-03** 250 or fewer new rows MUST be drawn at once, and 251 or more MUST be drawn 100 at first, then 250 after
+each frame.
 - Examples (the test runs every row; the rows drawn read right after the props update, before any frame; a
   `MutationObserver` installed before the change records every `tr` added, and the only ones added are the new rows
   among those drawn, each once, read right after and again once the frames have run):
@@ -6696,24 +6700,27 @@ gate's async unit run, #688); ROWS-01, ROWS-02 and the browser row of ROWS-04 ru
   | Rows drawn before | `rows` then | Drawn right after | Drawn once the frames have run |
   |---|---|---|---|
   | none (a mount) | 250 rows | 250 | 250 |
-  | none (a mount) | 251 rows | the first 250 | 251 |
+  | none (a mount) | 251 rows | the first 100 | 251 |
   | 100 rows | those 100 and 250 rows with new ids | 350 | 350 |
   | 350 rows | those 350 and 250 rows with new ids, in one order | 600 | 600 |
-  | 350 rows | those 350 and 251 rows with new ids | the 350 and the first 250 new rows, in the given order | 601 |
-  | 600 rows, then `status 'failed'` | the same 600 rows, `status 'ready'` | the first 250 | 600 |
-  | none (a mount), in a page that gives no frame | 251 rows | the first 250 | 251 after 100 ms, and not before |
+  | 350 rows | those 350 and 251 rows with new ids | the 350 and the first 100 new rows, in the given order | 601 |
+  | 600 rows, then `status 'failed'` | the same 600 rows, `status 'ready'` | the first 100 | 600 |
+  | none (a mount), in a page that gives no frame | 251 rows | the first 100 | 251 after 100 ms, and not before |
 
   The third row: rows drawn at once count as drawn, as the fourth row's 350 drawn in parts do. The sixth row: a table
   that left its ready state draws no row, so the same ids come back as new rows. The last row: a hidden page gets no
   frame (the HTML standard's rendering update skips it), so a timer adds the next part there. Each further part comes
-  after a frame, well before that timer: a mount with 600 rows draws 250, then 500 after one frame, then 600 after the
+  after a frame, well before that timer: a mount with 600 rows draws 100, then 350 after one frame, then 600 after the
   next. Each part is one step, and the 100 ms count from the last part: on a page whose frames come late, a mount with
-  1000 rows draws 500 after a frame at 10 ms, and 750 at 110 ms with no further frame, not before; a frame and the
-  timer that come at the same moment add one part, 500, and the next frame adds the next. Break that turns the
+  1000 rows draws 350 after a frame at 10 ms, and 600 at 110 ms with no further frame, not before; a frame and the
+  timer that come at the same moment add one part, 350, and the next frame adds the next. Break that turns the
   `MutationObserver` half red: every new row drawn and all but the first part removed again in the same update (the
   order of Svelte's `experimental.async`, where blocks update before the table's pre-effect).
-- Reason: below the threshold one frame is fast enough (PRD-P6: 250 rows at once took 53 ms at 4x CPU throttle); the
-  same number as the part gives one rule a reader can check.
+- Reason: below the threshold one frame is fast enough (PRD-P6: 250 rows at once took 53 ms at 4x CPU throttle). Above
+  it the first part is smaller than the threshold, so the first frame of a page swap fits PRD-P2's budget (a first part
+  of 100 drew a 1000-row swap's first frame in 39 ms against 62 ms with 250, on the maintainer's Mac), and the later
+  parts are 250, since each part's cost grows with the rows already drawn (parts of 100 throughout took a quarter
+  longer to draw all 1000; decision record 015).
 - Layer: component.
 - Traces: PRD-P6.
 
@@ -6724,12 +6731,12 @@ those row elements, adding and removing none.
   | Set-up | Result |
   |---|---|
   | a table of 600 rows rendered on the server, put into the simulated DOM and hydrated in development mode | the HTML holds the 600 rows; after hydration and once every frame and timer has run, each `tr` is the same element (`===`) as before, none is added, and Svelte reports no hydration mismatch |
-  | as above, and a second table of 600 rows that the page mounts after hydration | the first table as above; the second draws 250 rows right after its mount and 600 once the frames have run |
-  | as the first row, then the first table's `rows` changes to 600 rows with new ids | 250 of them right after the change, and only those 250 added (as in ROWS-03), 600 once the frames have run |
+  | as above, and a second table of 600 rows that the page mounts after hydration | the first table as above; the second draws 100 rows right after its mount and 600 once the frames have run |
+  | as the first row, then the first table's `rows` changes to 600 rows with new ids | 100 of them right after the change, and only those 100 added (as in ROWS-03), 600 once the frames have run |
   | a table of 600 rows rendered on the server by a build that resolves the `browser` export condition, with no `document` (as a Cloudflare Workers build) | the render throws nothing, and the HTML holds the 600 rows |
   | the consumer's `/theme?rows=1000`, loaded in a real browser | the server's HTML holds the 1000 rows; from before parsing until the frames stop no row is removed (a `MutationObserver` on the document), and 1000 rows are drawn at the end |
 
-  Breaks that turn them red: hydration drawing the first 250 rows only (the first row), and a server known by esm-env's
+  Breaks that turn them red: hydration drawing the first 100 rows only (the first row), and a server known by esm-env's
   `BROWSER` alone, which is true in such a build (the fourth row: the render reads the missing `document`).
 - Reason: a page rendered on the server already shows its rows; taking them away on hydration would remove rows the
   reader sees, and Svelte removes a server row the client's first render lacks without a warning (PRD-P6, PRD-K4).
@@ -6742,11 +6749,12 @@ those row elements, adding and removing none.
 
   | `rows` then | Drawn right after | Drawn once the frames have run |
   |---|---|---|
-  | 400 rows with other new ids | the first 250 of them | exactly those 400, in order, and no row of the 600 |
+  | 400 rows with other new ids | the first 100 of them | exactly those 400, in order, and no row of the 600 |
   | the first 300 of the 600 | those 300 | exactly those 300, in order |
-  | the 600 and 300 rows with new ids after them | the first 500 of the 600 | the 900, in order |
+  | the 600 and 300 rows with new ids after them | the first 200 of the 600 | the 900, in order |
 
-  The third row: the 350 of the 600 not yet drawn are new rows of the change, as the 300 are.
+  The second row: 200 of the 300 are new, few enough to draw at once. The third row: the 500 of the 600 not yet drawn
+  are new rows of the change, as the 300 are.
 
 - Reason: a page swap during population shows the page asked for last, as a page swap without it does (PRD-B1).
 - Layer: component.
@@ -6772,7 +6780,7 @@ document, and the rows drawn MUST keep the given order.
   |---|---|---|---|
   | 600 rows | those 600 and 400 rows with new ids, one new row after each of the first 400 of the 600 | each of the 600 is the same `tr` (`===`) as before and none is removed; the rows drawn are the given rows in the given order, some new ones left out | the 1000 in the given order |
 
-  Right after the change the 600 and the first 250 new rows are drawn, so the 400 come in more than one part. Breaks
+  Right after the change the 600 and the first 100 new rows are drawn, so the 400 come in more than one part. Breaks
   that turn it red: the body keyed by its index (the stay half), and every new row drawn at once (the parts half).
 - Reason: a row the reader sees, or one that holds focus, must not vanish or be rebuilt while others are added
   (PRD-B1). The test runs in the simulated DOM, not in three engines: the elements are kept by the table's keyed
@@ -6783,14 +6791,14 @@ document, and the rows drawn MUST keep the given order.
 
 **ROWS-08** While rows are added in parts, the row count, the header box and the detail rows MUST speak for every
 given row, drawn or not.
-- Examples (the test runs every row; the first four read right after a mount with 600 rows, while 250 are drawn):
+- Examples (the test runs every row; the first four read right after a mount with 600 rows, while 100 are drawn):
 
   | Set-up | Result |
   |---|---|
   | none | the live region states "600 rows displayed" (A11Y-05) |
   | `selection`, `isSelected` true for all 600 | the header box is checked; a press emits `onselectpage(false)` (SEL-02, SEL-07) |
   | `selection`, `isSelected` true for all but the 600th row, which is not drawn yet | the header box is mixed; a press emits `onselectpage(true)` |
-  | `selection`, `isSelected` true for the 350 rows not drawn yet only | the header box is mixed; a press emits `onselectpage(true)` |
+  | `selection`, `isSelected` true for the 500 rows not drawn yet only | the header box is mixed; a press emits `onselectpage(true)` |
   | `detail`, 600 rows drawn with `expanded` holding the 1st and the 600th row and the 300th new row, then `rows` changes as in ROWS-07 | at each step each open row drawn is followed by its detail row, whose id its button's `aria-controls` names, and no detail row stands without its row: the 300th new row, in the second part, has none right after the change |
 
   Breaks that turn it red: the count and the header box read from the rows drawn in place of the given rows, and a
@@ -6808,7 +6816,7 @@ own pending.
   |---|---|---|
   | a mount with 250 rows | 250, at once | none |
   | 100 rows drawn, then `rows` changes to those 100 and 250 rows with new ids | 350, at once | none |
-  | a mount with 500 rows | 500, after one frame | none |
+  | a mount with 600 rows | 600, after two frames: the last part ends on the last row | none |
 
   Break that turns it red: the table asking for one more part after the last one.
 - Reason: idle callbacks are work on the user's page with nothing left to draw (PRD-P6).
@@ -6993,6 +7001,35 @@ released there MUST move the dragged column to that column's place, as over its 
 - Reason: COL-14 drops over a column's header cell or one of its cells; the footer cell is one of them.
 - Layer: real browser (Chromium, Firefox, WebKit).
 - Traces: PRD-B28, PRD-B11.
+
+## 21. Time budgets on the reference page (TIME, milestone 10)
+
+These statements add no prop. The **reference page** is the test site's `budget.html` (PRD-P2): a table of 1000 rows
+by 15 columns of the site's dataset, with `selection` applied by the page as an application applies it, the shipped
+stylesheet and the example token set, and nothing else styled. Its two pages of 1000 rows have ids of their own, so a
+**page swap** gives the table 1000 new rows. A run **ends** with a task posted from the first frame after its start,
+in that frame's animation-frame callback: the task runs once the frame's style, layout and paint are done, and before
+the table's next part (ROWS-02), whose callback comes after it. The figures are taken in Playwright's pinned Chromium,
+in CI's `budget` job, on the runner class the budgets are calibrated on (`docs/engineering/gates.md`).
+
+**TIME-01** On the reference page, the median of 30 runs of each action MUST be at most its budget.
+- Examples (the test runs every row; each run checks that the frame it ends on shows 100 + k × 250 new rows, 100 + k ×
+  250 below 1000, and none of the rows drawn before, and that no part was added before the run ended):
+
+  | Action | A run starts | 30 runs | Target, the budget until the budgets are fixed | Break that turns it red |
+  |---|---|---|---|---|
+  | mount | just before the state change that mounts the table, on a page just loaded with the table left out | one per page load | 500 ms | `?plant=mount`: the budget's time of busy work in the first cell read after the mount |
+  | page swap | just before the table is given the other page | in one page, every swap after the last part of the one before | 200 ms | `?plant=swap`: the same in the first cell read after the swap |
+  | selection change | at the press on a row's box (the click's time stamp) | on the first 15 rows' boxes, each selected, then each cleared | 70 ms | `?plant=select`: the same in the first `isSelected` call after the press |
+
+  Each break is a test of its own, which asserts that the planted page's median is over the budget. The mount and the
+  swap end on the frame with the first part, as PRD-P2 says for the swap; the time to the frame with all 1000 rows
+  and Chromium's Element Timing of the first new cell are written beside the figures and asserted by no test.
+- Reason: PRD-P2's three figures, on its reference, with a planted slowdown per action that must turn its test red.
+  The test asserts the targets until a decision record fixes the budgets from CI's first measured runs (the median ×
+  1.5, rounded up to 50 ms for mount and swap and to 10 ms for a selection change), and those budgets from then on.
+- Layer: real browser (Chromium, in CI's `budget` job).
+- Traces: PRD-P2.
 
 ## Trace
 
@@ -7411,6 +7448,7 @@ released there MUST move the dragged column to that column's place, as over its 
 | FTR-07 | PRD-B28 |
 | FTR-08 | PRD-B28, PRD-T7 |
 | FTR-09 | PRD-B28, PRD-B11 |
+| TIME-01 | PRD-P2 |
 
 ### PRD must -> statements (the musts the statements so far touch)
 
@@ -7466,7 +7504,7 @@ state in their own statements.
 | PRD-S2 | RND-03, RND-04, SORT-23, PAGE-20, STATE-27 | in part: later groups state their own props in their own statements |
 | PRD-S3 | EXP-07 | in full: EXP-07 bans by name the request, cookie, storage, download and navigation paths it lists, in the library's scripts, markup and stylesheet; a name reached through a variable, built from strings or reached indirectly, and an API the list does not name, are left to review |
 | PRD-S4 | RND-09, RND-17, SORT-16, PAGE-16, PAGE-41, FILT-39 | in full for the props so far |
-| PRD-P2 | PAGE-03 | in part: the large-pages group adds the time budgets |
+| PRD-P2 | PAGE-03, TIME-01 | in part: TIME-01 asserts the targets until a decision record fixes the budgets; the recalibration rule comes with that record |
 | PRD-P1 | ROWS-01 | in full |
 | PRD-P6 | ROWS-02, ROWS-03, ROWS-04, ROWS-05, ROWS-06, ROWS-07, ROWS-08, ROWS-09 | in full |
 | PRD-K4 | ID-03, ROWS-04 | in part: the release and site specs prove it on the packed package and in three engines |
