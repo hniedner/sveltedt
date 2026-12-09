@@ -92,8 +92,8 @@ describe("CONN-44", () => {
 });
 
 // The type rows of CONN-44, checked by the repository's type check (`svelte-check`), not by Vitest; the instantiation
-// expression runs nothing. The suppressions gate bans `@ts-expect-error`, so the refused `form` is stated with
-// `not.toExtend` on the parameter instead.
+// expression runs nothing. The suppressions gate bans an expected-error directive, so the refused `form` is stated
+// with `not.toExtend` on the parameter instead.
 type Options = Parameters<typeof createConnectionRequest>[0];
 type Built<O extends Options> = ReturnType<typeof createConnectionRequest<O>>;
 type Columns = { readonly columns: readonly ConnectionColumn[] };
