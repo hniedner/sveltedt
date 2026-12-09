@@ -68,8 +68,10 @@ public static class Front {
 '@
 # Compiling the C# takes seconds, so it is done once per version of it, into a library in the temporary folder; the
 # task script reads once before its first test (nvda-tasks.ts), so no test waits for the compile
-$stream = [IO.MemoryStream]::new([Text.Encoding]::UTF8.GetBytes($source))
-$library = Join-Path $env:TEMP "foreground-$((Get-FileHash -InputStream $stream).Hash.Substring(0, 16)).dll"
+# (the hash through .NET: Get-FileHash's module does not load when Node starts this Windows PowerShell on the runner)
+$bytes = [Text.Encoding]::UTF8.GetBytes($source)
+$hash = [BitConverter]::ToString([Security.Cryptography.SHA256]::Create().ComputeHash($bytes))
+$library = Join-Path $env:TEMP "foreground-$($hash.Replace('-', '').Substring(0, 16)).dll"
 if (-not (Test-Path $library)) { Add-Type -TypeDefinition $source -OutputAssembly $library }
 Add-Type -Path $library
 # Virtual-key codes, each side apart: a key-up of the generic Control, Alt or Shift lets go of the left one only. The
