@@ -30,6 +30,8 @@ import {
   PLAIN_IMPORT,
   PORTS,
   SECOND,
+  SOURCE_CONFIG,
+  sourceAliases,
   start,
 } from "./consumer-serve.ts";
 import type { Ports } from "./consumer-serve.ts";
@@ -140,10 +142,113 @@ test(
     assert.ok(
       existsSync(join(copy, "src", "routes", "mismatch", "+page.svelte")),
     );
+    assert.ok(!existsSync(join(copy, SOURCE_CONFIG)), "source mode is off");
     assert.equal(readFileSync(join(copy, "src", "app.css"), "utf8"), TAILWIND);
     assert.equal((await fetch(`http://127.0.0.1:${ports.prod}/`)).status, 200);
     started.stop();
     assert.ok(await allClosed(ports), "a server still answers after stop");
+  },
+);
+// The repository whose src/lib a source-mode development server compiles
+const ROOT = join(HERE, "..");
+test("source mode: each entry of the package's exports, and nothing else, resolves to its file under src/lib", () => {
+  const aliases = sourceAliases(ROOT);
+  if (typeof aliases === "string") assert.fail(aliases);
+  const to = (spec: string): string | undefined =>
+    aliases.find((a) => a.find.test(spec))?.replacement;
+  assert.equal(to("@coding_doc/sveltedt"), join(ROOT, "src/lib/index.ts"));
+  assert.equal(
+    to("@coding_doc/sveltedt/local"),
+    join(ROOT, "src/lib/local/index.ts"),
+  );
+  assert.equal(
+    to("@coding_doc/sveltedt/styles.css"),
+    join(ROOT, "src/lib/styles.css"),
+  );
+  assert.equal(to("@coding_doc/sveltedt/localx"), undefined);
+  assert.equal(to("@coding_doc/sveltedt/dist/index.js"), undefined);
+  assert.equal(to("@coding_doc/sveltedtXlocal"), undefined);
+});
+test("source mode: an export it cannot alias exactly (a pattern, a types-only entry) is named, not passed over", () => {
+  const root = mkdtempSync(join(tmpdir(), "source-root-"));
+  after(() => rmSync(root, { recursive: true, force: true }));
+  // Why the root with these exports cannot be aliased, or "" when it can
+  const with_ = (exports: object): string => {
+    writeFileSync(
+      join(root, "package.json"),
+      JSON.stringify({ name: "p", exports }),
+    );
+    const aliases = sourceAliases(root);
+    return typeof aliases === "string" ? aliases : "";
+  };
+  assert.match(with_({ "./*": "./src/lib/*.ts" }), /export "\.\/\*"/);
+  assert.match(with_({ "./t": { types: "./src/lib/t.ts" } }), /export "\.\/t"/);
+  assert.match(with_({ ".": "./dist/index.js" }), /export "\."/);
+  assert.equal(with_({ ".": "./src/lib/index.ts" }), "");
+});
+test(
+  "start: in source mode the Tailwind 4 app's development server alone starts with the written source config",
+  { timeout: 30_000 },
+  async () => {
+    // Each fake development server writes its arguments into its own folder before it listens
+    const record = `require("node:fs").writeFileSync("dev-args", JSON.stringify(process.argv.slice(2))); ${GOOD.dev}`;
+    const copy = fake({
+      dev: record,
+      prod: GOOD.prod,
+      plain: { dev: record, prod: GOOD.prod },
+    });
+    const ports = await freePorts();
+    const started = await start(copy, ports, 5000, undefined, [], ROOT);
+    assert.ok(
+      typeof started !== "string",
+      `the servers did not start: ${typeof started === "string" ? started : ""}`,
+    );
+    after(() => started.stop());
+    const args = (dir: string): string[] =>
+      JSON.parse(readFileSync(join(dir, "dev-args"), "utf8")) as string[];
+    assert.deepEqual(args(copy).slice(-2), ["--config", SOURCE_CONFIG]);
+    assert.ok(!args(join(copy, "plain")).includes("--config"));
+    // The written config, loaded against a stub vite and app config: the app's own kept, the aliases, one Svelte,
+    // the package left out of pre-bundling, src/lib served beside Vite's own allowance
+    mkdirSync(join(copy, "node_modules", "vite"));
+    writeFileSync(
+      join(copy, "node_modules", "vite", "package.json"),
+      '{"name":"vite","type":"module","main":"index.js"}',
+    );
+    writeFileSync(
+      join(copy, "node_modules", "vite", "index.js"),
+      "export const mergeConfig = (a, b) => ({ ...a, ...b });\nexport const searchForWorkspaceRoot = (d) => `ws:${d}`;\n",
+    );
+    writeFileSync(
+      join(copy, "vite.config.js"),
+      'export default { plugins: ["app"] };\n',
+    );
+    const config = (
+      (await import(pathToFileURL(join(copy, SOURCE_CONFIG)).href)) as {
+        default: {
+          plugins: string[];
+          resolve: {
+            alias: { find: RegExp; replacement: string }[];
+            dedupe: string[];
+          };
+          optimizeDeps: { exclude: string[] };
+          server: { fs: { allow: string[] } };
+        };
+      }
+    ).default;
+    assert.deepEqual(config.plugins, ["app"]);
+    assert.equal(
+      config.resolve.alias.find((a) => a.find.test("@coding_doc/sveltedt"))
+        ?.replacement,
+      join(ROOT, "src/lib/index.ts"),
+    );
+    assert.deepEqual(config.resolve.dedupe, ["svelte"]);
+    assert.deepEqual(config.optimizeDeps.exclude, ["@coding_doc/sveltedt"]);
+    assert.deepEqual(config.server.fs.allow, [
+      `ws:${process.cwd()}`,
+      join(ROOT, "src", "lib"),
+    ]);
+    started.stop();
   },
 );
 test(

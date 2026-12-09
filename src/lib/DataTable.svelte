@@ -76,6 +76,7 @@ The data table. Its props are {@link DataTableProps}.
     cellBorders,
     stickyHeader,
     stickyTop,
+    density,
   }: DataTableProps<Row> = $props();
   // The caption text and the hint (SORT-28) are one name: Svelte trims a bare space beside a tag, so it is a value
   const SPACE = " ";
@@ -212,6 +213,7 @@ The data table. Its props are {@link DataTableProps}.
     cellBorders,
     stickyHeader,
     stickyTop,
+    density,
     emptyOption: words.emptyOption,
   });
   const fault = $derived(validateTable(checked));
@@ -934,6 +936,7 @@ The data table. Its props are {@link DataTableProps}.
           flow && "sdt-sticky-header",
           stuck && "sdt-stuck",
           stickyCount > 0 && "sdt-sticky-columns",
+          density === "compact" && "sdt-compact",
         ]}
         aria-busy={busy || status === "loading"}
         onblur={(event) => event.currentTarget.removeAttribute("tabindex")}

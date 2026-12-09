@@ -275,8 +275,14 @@ export type BrowserRun = (
   list: Set<string>,
 ) => Promise<Result | Figure | null>;
 
-// The planted canary's line the test run missed and the browser figure must cover, and the one both missed
-const CANARY_MISSED = ["src/lib/canary.ts:5", "browser: src/lib/canary.ts:9"];
+// The planted canary's lines both figures missed, then those the test run missed and the browser figure must cover:
+// the site's (canary.ts) and the development server's (dev-canary.ts)
+const CANARY_MISSED = [
+  "src/lib/canary.ts:5",
+  "src/lib/dev-canary.ts:9",
+  "browser: src/lib/canary.ts:9",
+  "browser: src/lib/dev-canary.ts:8",
+];
 
 /**
  * The step. The reader must first find the planted uncovered line of its canary, in both of its figures, with the
@@ -292,14 +298,17 @@ export async function check(
 ): Promise<Result> {
   const planted = canaries("diff-coverage");
   const plantedLcov = readFileSync(join(planted, "lcov.info"), "utf8");
-  // A canary without its planted V8 coverage gives an empty figure, which misses its line
-  const v8 = join(planted, "v8.json");
+  // A canary without its planted V8 coverage (the site's v8.json, the development server's dev.json) gives a figure
+  // that misses its lines
+  const dumps = ["v8.json", "dev.json"].map((f) => join(planted, f));
   const plantedFigure = await browserFigure(
     planted,
     join(planted, "site", "dist"),
-    existsSync(v8)
-      ? (JSON.parse(readFileSync(v8, "utf8")) as ScriptCoverage[])
-      : [],
+    dumps.flatMap((f) =>
+      existsSync(f)
+        ? (JSON.parse(readFileSync(f, "utf8")) as ScriptCoverage[])
+        : [],
+    ),
   );
   const canary = [
     judge(
