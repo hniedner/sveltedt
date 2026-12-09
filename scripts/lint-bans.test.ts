@@ -197,10 +197,14 @@ test("THEME-08: reading className (destructured too) or the class attribute, and
   );
 });
 
+// The linted source files: the gate's planted canaries are not (ESLint ignores scripts/canaries/)
 const tracked = (...paths: string[]) =>
   execFileSync("git", ["ls-files", ...paths], { cwd: ROOT, encoding: "utf8" })
     .split("\n")
-    .filter((f) => /\.(svelte|ts|js|mjs)$/.test(f));
+    .filter(
+      (f) =>
+        /\.(svelte|ts|js|mjs)$/.test(f) && !f.startsWith("scripts/canaries/"),
+    );
 
 test("THEME-08: the library's tests, the site and the scripts may still use classes from a script", async () => {
   const others = [

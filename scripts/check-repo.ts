@@ -156,7 +156,10 @@ const viteBin = (): string =>
   process.env.VITE_BIN || join(HERE, "..", "node_modules", ".bin", "vite");
 const SITE_CONFIG = "site/vite.config.ts";
 
-/** The site's build into `dist` with Vite's extra `flags`: the result that stops the caller, or its page count. */
+/**
+ * The site's build with Vite's extra `flags` into `dist`, the folder the config or the flags name: the result that
+ * stops the caller, or its page count.
+ */
 function buildSite(
   root: string,
   dist: string,
@@ -164,16 +167,12 @@ function buildSite(
 ): Result | number {
   // A folder left from an earlier build must not pass for this one
   rmSync(dist, { recursive: true, force: true });
-  const r = spawnSync(
-    viteBin(),
-    ["build", "--config", SITE_CONFIG, "--outDir", dist, ...flags],
-    {
-      cwd: root,
-      encoding: "utf8",
-      env: childEnv(),
-      maxBuffer: 64 * 1024 * 1024,
-    },
-  );
+  const r = spawnSync(viteBin(), ["build", "--config", SITE_CONFIG, ...flags], {
+    cwd: root,
+    encoding: "utf8",
+    env: childEnv(),
+    maxBuffer: 64 * 1024 * 1024,
+  });
   if (r.error)
     return result(CANNOT, `cannot run ${viteBin()}: ${errorCode(r.error)}`);
   if (r.status !== 0)
@@ -188,7 +187,10 @@ function buildSite(
         (e) => e.isFile() && e.name.endsWith(".html"),
       ).length
     : 0;
-  return pages || result(CANNOT, `the build left no HTML page in ${dist}`);
+  return (
+    pages ||
+    result(CANNOT, `the build left no HTML page in ${relative(root, dist)}`)
+  );
 }
 
 // The site's build, before the test step: the HTTP and browser tests read the real build folder site/dist. A build
@@ -644,6 +646,8 @@ async function browserCoverage(
     const dist = join(dir, "dist");
     const v8 = join(dir, "v8");
     const built = buildSite(root, dist, [
+      "--outDir",
+      dist,
       "--emptyOutDir",
       "--sourcemap",
       "--minify",

@@ -87,7 +87,7 @@ only on Linux, in CI.
   source map with vite's parser and ast-v8-to-istanbul (what Vitest's provider does) onto `src/`, a line's hits the
   largest of the statements starting on it, over all tests. Every test of the run must pass. The details name each
   changed line only the browser covered. CI runs the step in a job of its own, `coverage`, in Playwright's image;
-  locally it adds that run (MEASURED in the pull request) to the step.
+  locally the step took 445 s on the #704 branch with it (MEASURED 2026-12-09, a laptop), most of it that run.
 - Limits, measured on 2026-11-22 and 2026-12-09. Only `src/` counts; the gate's own `scripts/` are left out. The
   browser figure is Chromium's alone (V8 coverage) and the production build's: a line behind `DEV` gets none, nor does
   a page a test opens beyond its `page`, nor the consumer apps (ports 4174 to 4179). Of Vitest's lines with data,

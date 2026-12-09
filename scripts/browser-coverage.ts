@@ -96,19 +96,19 @@ export async function browserFigure(
  */
 export function notMinified(dist: string): string[] {
   const found: string[] = [];
-  const walk = (folder: string): void => {
-    for (const entry of readdirSync(folder, { withFileTypes: true })) {
-      const path = join(folder, entry.name);
-      if (entry.isDirectory()) walk(path);
-      else if (entry.name.endsWith(".map")) found.push(relative(dist, path));
-      else if (entry.name.endsWith(".js")) {
-        const size = statSync(path).size;
-        const lines = readFileSync(path, "utf8").split("\n").length;
-        if (size > 2048 && size / lines < 120) found.push(relative(dist, path));
-      }
+  for (const entry of readdirSync(dist, {
+    recursive: true,
+    withFileTypes: true,
+  })) {
+    if (!entry.isFile()) continue;
+    const path = join(entry.parentPath, entry.name);
+    if (entry.name.endsWith(".map")) found.push(relative(dist, path));
+    else if (entry.name.endsWith(".js")) {
+      const size = statSync(path).size;
+      const lines = readFileSync(path, "utf8").split("\n").length;
+      if (size > 2048 && size / lines < 120) found.push(relative(dist, path));
     }
-  };
-  walk(dist);
+  }
   return found.sort();
 }
 

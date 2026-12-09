@@ -332,10 +332,11 @@ const siteExports = {
 
 export default [
   // What the builds, the test run and Stryker write; the consumer project's own code, linted in its own install
-  // (CON-09); and the Windows tests, whose own install exists only on a Windows runner (their types are checked in
-  // the Windows workflow)
+  // (CON-09); the Windows tests, whose own install exists only on a Windows runner (their types are checked in
+  // the Windows workflow); and the gate's planted canaries, read byte for byte (a built script among them)
   {
     ignores: [
+      "scripts/canaries/**",
       "site/dist/**",
       "dist/**",
       "reports/**",
