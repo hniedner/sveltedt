@@ -31,7 +31,7 @@
 - **The workflows** are the files under `.github/workflows/`; the actions of this repository are those under
   `.github/actions/`.
 - **Jobs, by workflow file and job id.** `ci.yml`: `static`, `browser`, `branded`, `webkit-macos`,
-  `gate`. `mutation.yml`: `mutation`, `survivors`
+  `budget`, `gate`. `mutation.yml`: `mutation`, `survivors`
   (**the survivors job**: files the survivors in one issue). `dependency-review.yml`: `dependency-review`.
   `scorecard.yml`: `analysis` (**the scorecard job**). `ci.yml` also has `release` (**the release caller**: on a push
   to `main`, calls `tag.yml` after `gate`). `tag.yml`: `tag` (**the tag job**: creates the version tag and the draft

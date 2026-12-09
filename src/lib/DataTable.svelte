@@ -485,12 +485,16 @@ The data table. Its props are {@link DataTableProps}.
   $effect(() => {
     if (faultText !== null) console.error(faultText);
   });
-  // More than PART new rows (rows whose ids no drawn row has) come in parts of PART, each after a frame showed the
-  // last, or after 100 ms where no frame comes, as in a hidden page (ROWS-02, ROWS-03; decision record 015). A table
-  // rendered on the server holds every row, and its first render in the browser keeps them: found by its root's id,
-  // equal after hydration (ID-03), as the server's table is in the document before its script runs (ROWS-04). A server
-  // is known by esm-env's BROWSER or by no document: a server bundle may resolve the `browser` condition (Cloudflare
-  // Workers), and a test's server render may run beside a simulated document
+  // More than AT_ONCE new rows (rows whose ids no drawn row has; PRD-P6's threshold) come in parts: FIRST, then PART
+  // each after a frame showed the last, or after 100 ms where no frame comes, as in a hidden page (ROWS-02, ROWS-03;
+  // decision record 015). The first part is the smaller, so a page swap's first frame is quick (PRD-P2), and the later
+  // ones larger, as each part costs more with every row already drawn. A table rendered on the server holds every row,
+  // and its first render in the browser keeps them: found by its root's id, equal after hydration (ID-03), as the
+  // server's table is in the document before its script runs (ROWS-04). A server is known by esm-env's BROWSER or by no
+  // document: a server bundle may resolve the `browser` condition (Cloudflare Workers), and a test's server render may
+  // run beside a simulated document
+  const AT_ONCE = 250;
+  const FIRST = 100;
   const PART = 250;
   const keyOf = (row: Row): string => rowKey(getRowId({ row }));
   const rootId = `${uid}-table`;
@@ -531,7 +535,7 @@ The data table. Its props are {@link DataTableProps}.
       ? drawnOf(pageRows, progress.had, progress.admitted)
       : whole
         ? pageRows
-        : drawnOf(pageRows, keysDrawn(progress), PART),
+        : drawnOf(pageRows, keysDrawn(progress), FIRST),
   );
   $effect.pre(() => {
     const list = pageRows;
@@ -542,12 +546,12 @@ The data table. Its props are {@link DataTableProps}.
     untrack(() => {
       const had = keysDrawn(progress);
       const fresh = list.filter((row) => !had.has(keyOf(row))).length;
-      if (fresh <= PART || whole) {
+      if (fresh <= AT_ONCE || whole) {
         whole = false;
         progress = { list, had, admitted: fresh };
         return;
       }
-      let admitted = PART;
+      let admitted = FIRST;
       progress = { list, had, admitted };
       // After the next frame, or a timer where no frame comes (a hidden document has none). The timer starts once the
       // part is written (a microtask after Svelte's update), so a slow part's own render never counts as a missing frame

@@ -17,6 +17,7 @@
     "test",
     "vitest.config.ts",
     "vitest.async.config.ts",
-    "playwright.config.ts"
+    "playwright.config.ts",
+    "playwright.budget.config.ts"
   ]
 }

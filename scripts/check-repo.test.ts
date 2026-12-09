@@ -325,7 +325,10 @@ test("all: every step of all except browser is in the command of ci.yml's static
 });
 test("all: runs none of the steps CI runs in jobs of their own", () => {
   const out = expect("all", repo(), 0);
-  assert.doesNotMatch(out, /^[A-Z ]+ (chromium|firefox|webkit|branded):/m);
+  assert.doesNotMatch(
+    out,
+    /^[A-Z ]+ (chromium|firefox|webkit|branded|budget):/m,
+  );
 });
 interface CiJob {
   needs?: string[];

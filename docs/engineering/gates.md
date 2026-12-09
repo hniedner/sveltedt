@@ -10,10 +10,12 @@ gate's own `node:test` files, among them the document checks DOC-01 to DOC-06 an
 `scripts/no-skip.ts` reporter makes a skipped or todo test a finding, since node exits 0 on one) followed by
 `node scripts/check-repo.ts all`, whose steps are `dependencies`, `supply`, `site`, `inline`, `stylesheet`,
 `classes`, `package`, `size`, `consumer`, `test`, `trace`, `diff-coverage` and `browser`, in
-that order, stopping at the first that does not pass. `node scripts/check-repo.ts <step>...` runs the named steps; four
+that order, stopping at the first that does not pass. `node scripts/check-repo.ts <step>...` runs the named steps; five
 steps run only when named, in CI: `chromium`, `firefox` and `webkit` (the browser specs in one engine each, a job each,
 `webkit` also on macOS) and `branded` (in Google Chrome), since `browser` already runs the three engines on a
-maintainer's machine, which need not have Chrome. CI runs the same commands plus the secret scan, commitlint, the
+maintainer's machine, which need not have Chrome; and `budget` (PRD-P2's time budgets), the first with no local twin:
+its budgets hold only on CI's runner class (PRD-G3), so run on a laptop it informs, and a red there on a slow machine
+means nothing. CI runs the same commands plus the secret scan, commitlint, the
 release-summary and release-list check (REL-09, REL-10), actionlint and zizmor (G10).
 
 ## G1. Our own checks
@@ -217,6 +219,13 @@ $0 budget, no self-hosted runners.
   - `webkit-macos`: `check-repo.ts site webkit` on a `macos-15` runner, the specs in Playwright's WebKit, the
     closest run to Safari that Playwright offers *(fetched, playwright-browsers)*; Playwright cannot drive real Safari,
     so WebKit stands for it (PRD-E1, owner 2026-12-04). The job writes the macOS version to its summary.
+  - `budget`: `check-repo.ts site budget`, PRD-P2's time budgets (TIME-01 of `spec/table.md`): the specs under
+    `site/browser/budget/`, with their own `playwright.budget.config.ts` (Chromium only, the site's server only, no
+    trace, which would take snapshots inside the measured runs), in Playwright's image as `browser`, on the runner
+    label `ubuntu-24.04`, pinned so a new image major comes only with an edit to the job and the recalibration PRD-P2
+    asks for. The job writes each median, its budget and the Chromium and Svelte versions to its summary and uploads
+    every run's figures (`reports/budget/`). A red time step may be rerun once (a job rerun); a second red is a finding
+    for whoever changed the code, never a reason to edit a budget, which changes only through its decision record.
   - `gate`: `needs:` every job above, `if: always()`; a shell step fails unless every needed job's result is
     `success` (a `failure`, `cancelled` or `skipped` job fails it). `gate` is the one `ci.yml` check the ruleset
     requires, so adding or removing a job never touches the ruleset.
