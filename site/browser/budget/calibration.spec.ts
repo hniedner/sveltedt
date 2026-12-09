@@ -1,13 +1,42 @@
 // TIME-02 of spec/table.md (section 21): the budgets hold only where they were calibrated, the runner label, Chromium
-// major and Svelte minor of their decision record (RECORD), and only with that record's figures. A change to any of
-// them turns this test red until a new record recalibrates the budgets (PRD-P2's recalibration).
+// major and Svelte minor of their decision records (RECORD for TIME-01's, LOCAL_RECORD for LOCAL-47's), and only with
+// those records' figures. A change to any of them turns this test red until a new record recalibrates the budgets
+// (PRD-P2's recalibration).
 import { expect, test } from "@playwright/test";
 import { readFileSync } from "node:fs";
 import { parse } from "yaml";
-import { BUDGETS, CALIBRATED, RECORD, SVELTE, TARGETS } from "./budgets.ts";
+import {
+  BUDGETS,
+  CALIBRATED,
+  LOCAL_BUDGETS,
+  LOCAL_RECORD,
+  LOCAL_TARGETS,
+  RECORD,
+  SVELTE,
+  TARGETS,
+} from "./budgets.ts";
 
-// The record's figures table: the budget column of each action's row
-const ROW = { mount: "mount", swap: "page swap", select: "selection change" };
+// Each record's figures table: the label of each action's row, whose last two cells are its budget and target
+interface Calibrated {
+  file: string;
+  rows: Record<string, string>;
+  budgets: Record<string, number>;
+  targets: Record<string, number>;
+}
+const RECORDS: Calibrated[] = [
+  {
+    file: RECORD,
+    rows: { mount: "mount", swap: "page swap", select: "selection change" },
+    budgets: BUDGETS,
+    targets: TARGETS,
+  },
+  {
+    file: LOCAL_RECORD,
+    rows: { page: "page change", sort: "new sort", filter: "new filter" },
+    budgets: LOCAL_BUDGETS,
+    targets: LOCAL_TARGETS,
+  },
+];
 
 // @spec("TIME-02")
 test.describe("TIME-02, the budgets are their record's and hold only where it measured them", () => {
@@ -26,17 +55,20 @@ test.describe("TIME-02, the budgets are their record's and hold only where it me
       "a new label, Chromium major or Svelte minor needs a recalibration record (PRD-P2)",
     ).toEqual(CALIBRATED);
   });
-  test("the record names the label, versions and budgets budgets.ts holds", () => {
-    const record = readFileSync(RECORD, "utf8");
-    expect(record).toContain(`\`${CALIBRATED.runsOn}\``);
-    expect(record).toMatch(new RegExp(`Chromium ${CALIBRATED.chromium}\\.\\d`));
-    expect(record).toMatch(new RegExp(`Svelte ${CALIBRATED.svelte}\\.\\d`));
-    for (const action of Object.keys(ROW) as (keyof typeof ROW)[])
-      expect(record, `${RECORD}: the ${ROW[action]} row`).toMatch(
-        new RegExp(
-          `^ *\\| ${ROW[action]} +\\|.*\\| ${BUDGETS[action]} ms +\\| ${TARGETS[action]} ms +\\|$`,
-          "m",
-        ),
+  for (const { file, rows, budgets, targets } of RECORDS)
+    test(`${file} names the label, versions and budgets budgets.ts holds`, () => {
+      const record = readFileSync(file, "utf8");
+      expect(record).toContain(`\`${CALIBRATED.runsOn}\``);
+      expect(record).toMatch(
+        new RegExp(`Chromium ${CALIBRATED.chromium}\\.\\d`),
       );
-  });
+      expect(record).toMatch(new RegExp(`Svelte ${CALIBRATED.svelte}\\.\\d`));
+      for (const [action, label] of Object.entries(rows))
+        expect(record, `${file}: the ${label} row`).toMatch(
+          new RegExp(
+            `^ *\\| ${label} +\\|.*\\| ${String(budgets[action])} ms +\\| ${String(targets[action])} ms +\\|$`,
+            "m",
+          ),
+        );
+    });
 });
