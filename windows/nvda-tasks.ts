@@ -35,15 +35,31 @@ interface Rows {
   front: Record<string, Front>;
 }
 
-/** The window in front, as Windows reports it, and the modifier keys it holds down (windows/foreground.ps1). */
+/** The window in front, as Windows reports it, the modifier keys it holds down, and what was done to put the page in
+ * front, if that was asked (windows/foreground.ps1). */
 interface Front {
   title: string;
   class: string;
   process: string | null;
   down: string[];
+  repaired?: string[];
 }
 
-function front(): Front {
+// The process of each project's browser, as Windows names it
+const PROCESS: Record<string, string> = {
+  firefox: "firefox",
+  chrome: "chrome",
+  msedge: "msedge",
+};
+
+// The title open() gives the page; the browser's window title starts with it
+const TITLE = "Tasks";
+
+/** Reads the window in front; with `testInfo`, first puts the test's page in front if it is not. */
+function front(testInfo?: TestInfo): Front {
+  const raise = testInfo
+    ? ["-Process", PROCESS[testInfo.project.name], "-Title", TITLE]
+    : [];
   return JSON.parse(
     execFileSync(
       "powershell.exe",
@@ -54,6 +70,7 @@ function front(): Front {
         "Bypass",
         "-File",
         fileURLToPath(new URL("foreground.ps1", import.meta.url)),
+        ...raise,
       ],
       // Hidden: a console window of its own would itself take the front
       { encoding: "utf8", timeout: 30_000, windowsHide: true },
@@ -61,18 +78,11 @@ function front(): Front {
   ) as Front;
 }
 
-// The process of each project's browser, as Windows names it
-const PROCESS: Record<string, string> = {
-  firefox: "firefox",
-  chrome: "chrome",
-  msedge: "msedge",
-};
-
 /** Whether the test's page is the window in front: its keys reach it, not another window. */
 function inFront(seen: Front, testInfo: TestInfo): boolean {
   return (
     seen.process === PROCESS[testInfo.project.name] &&
-    seen.title.startsWith("Tasks")
+    seen.title.startsWith(TITLE)
   );
 }
 
@@ -166,9 +176,11 @@ async function open(
   rows.front["before the page opened"] = front();
   await page.goto(path);
   await page.locator("main").waitFor();
-  await page.evaluate(() => {
-    document.title = "Tasks";
-  });
+  await page.evaluate((title) => {
+    document.title = title;
+  }, TITLE);
+  // Another window can hold the front, or a modifier key be left down, between tests (#727): both are undone first
+  rows.front["before the focus step"] = front(testInfo);
   try {
     await nvda.navigateToWebContent();
   } catch (error) {
