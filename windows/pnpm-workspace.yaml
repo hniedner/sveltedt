@@ -11,7 +11,7 @@ minimumReleaseAge: 4320
 # loads it, lazily and with a warning when it is missing; `guidepup install nvda` never does (READ, setup 0.29.3).
 overrides:
   "@guidepup/setup>@guidepup/record": "-"
-# One hunk in Guidepup's NVDA client: a capture waits up to 15 s for NVDA's first phrase after a key, as NVDA's core
+# A patch of Guidepup's NVDA client: a capture waits up to 15 s for NVDA's first phrase after a key, as NVDA's core
 # freezes for seconds in Firefox (#730, record 013). Exact version only; Dependabot ignores Guidepup, which moves by
 # hand with the patch remade or dropped.
 patchedDependencies:

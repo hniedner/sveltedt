@@ -140,7 +140,8 @@ function check(rows: Rows, id: string, said: string): void {
     rows.skipped.push(`${id}: ${task.skip}`);
     return;
   }
-  // "" after the patched capture's wait: NVDA spoke nothing for 15 s after the key, its core busy or the key lost
+  // "" after the patched capture's wait: NVDA spoke nothing for 15 s after the key, its core busy or the key lost.
+  // Each such key costs 15 s: the pager test's dozen keys all silent add 3 min, inside the 5 min test timeout
   const silent =
     said === "" ? " (NVDA spoke nothing within 15 s of the key, #730)" : "";
   for (const phrase of task.phrases)
@@ -266,7 +267,7 @@ test("a sort button, the row count after a sort and the button's sort state", as
     await open(page, nvda, "/sort-plain.html", rows, testInfo);
     await nvda.press("Tab");
     check(rows, "N5", await nvda.lastSpokenPhrase());
-    // No row reads the press's speech (NVDA says nothing for it), so it is not captured: a capture would wait 15 s
+    // No row reads the press's speech, so it is not captured: a capture that heard nothing would wait 15 s
     await nvda.press("Enter", { capture: false });
     // The press reached the button: the page records the consumer's onsort call (SORT-01). Uncaptured, the press
     // returns once the key is sent, before NVDA has handled it, so the page is polled, as long as a capture waits
