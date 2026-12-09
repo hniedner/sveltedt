@@ -232,10 +232,9 @@ text, as the examples above do, unless the page has a reason to name the region 
 159.0 said "Orders table, region, Orders, table, with 26 rows and 3 columns, caption, Orders". That site names the
 region "Orders table" and the caption "Orders", two different texts so that its tests can tell the names apart. Only
 "Orders table, region" comes from `regionLabel`; the rest is NVDA reading the captioned table (inferred from that one
-page). Whether the region needs its role and name at all is an open question: the source of this pattern, Adrian
-Roselli's
-[Under-Engineered Responsive Tables](https://adrianroselli.com/2020/11/under-engineered-responsive-tables.html), names
-the region by its caption, and its update of 5 October 2026 says a focusable element does not need a role.
+page). Whether the region needs its role and name at all is still open. The source of this pattern, Adrian Roselli's
+post [Under-Engineered Responsive Tables](https://adrianroselli.com/2020/11/under-engineered-responsive-tables.html),
+names the region by its caption, and its update of 5 October 2026 says a focusable element does not need a role.
 
 ## Guides
 
