@@ -51,6 +51,8 @@ const RUNS = 30;
 const url = (parts: string[]): string =>
   `/budget.html?${parts.filter(Boolean).join("&")}`;
 const ROWS = 1000;
+// The table's first part and the parts after it (ROWS-02, ROWS-03)
+const FIRST = 100;
 const PART = 250;
 
 // Installed before every page load of the test
@@ -186,13 +188,13 @@ const after = (page: Page, run: Run, tag: string) =>
     { start: run.start, tag, rows: ROWS },
   );
 
-// A mount or a swap must end on the frame with the first part: k x 250 new rows, k x 250 below 1000, none of the old,
+// A mount or a swap must end on the frame with the first part: 100 + k x 250 new rows, below 1000, none of the old,
 // and the rows the frame counted still the rows drawn, so the end task did not run after the next part
 function checkRun(run: Run, at: number): void {
   const where = `run ${at}: ${JSON.stringify(run)}`;
   expect(run.frame, where).toBe(run.drawn);
   expect(run.old, where).toBe(0);
-  expect(run.drawn % PART, where).toBe(0);
+  expect((run.drawn - FIRST) % PART, where).toBe(0);
   expect(run.drawn, where).toBeGreaterThan(0);
   expect(run.drawn, where).toBeLessThan(ROWS);
 }
@@ -224,7 +226,7 @@ async function mounts(page: Page, plant: string): Promise<Figures> {
     await allDrawn(page);
     const late = await after(page, run, tag);
     figures.times.push(run.end - run.start);
-    figures.parts.push(run.drawn / PART);
+    figures.parts.push((run.drawn - FIRST) / PART + 1);
     figures.allRows.push(late.allRows);
     figures.elementTiming.push(late.elementTiming);
   }
@@ -255,7 +257,7 @@ async function swaps(page: Page, plant: string): Promise<Figures> {
     await allDrawn(page);
     const late = await after(page, run, tag);
     figures.times.push(run.end - run.start);
-    figures.parts.push(run.drawn / PART);
+    figures.parts.push((run.drawn - FIRST) / PART + 1);
     figures.allRows.push(late.allRows);
     figures.elementTiming.push(late.elementTiming);
   }
