@@ -24,3 +24,7 @@
   color: #fff;
   margin-inline-start: 0.5rem;
 }
+.wide-code {
+  width: 12rem;
+  min-width: 12rem;
+}

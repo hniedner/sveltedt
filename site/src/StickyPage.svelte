@@ -2,6 +2,7 @@
   import {
     DataTable,
     type DataTableColumn,
+    type DataTableColumnState,
     type DataTableSortEntry,
   } from "@coding_doc/sveltedt";
 
@@ -14,6 +15,20 @@
   //   ?cols=30          30 columns, the 27 after Date holding a 150 px wide text (STK-09)
   //   ?due              a positioned element "Due" after each link (STK-16)
   //   ?tokens=light     the example token set, `light` or `dark`; not given: no token defined
+  // The sticky columns (spec/table.md STK-03 to STK-07, STK-13, STK-17 to STK-19) add:
+  //   ?stickyCols=name,code  the ids of the columns whose `sticky` is true (not given: none)
+  //   ?select           `selection` (a box column), `?detail` a `detail` snippet (a details column); both change nothing
+  //   ?state            `columnState` `{ hidden: [] }` and an `oncolumnstate` that records a copy of each call in
+  //                     window.__calls.oncolumnstate and applies it, as an application does (so "Columns" shows)
+  //   ?widths           as `?state`, with `columnState.widths` `{ name: 200 }` (the columns are resizable)
+  //   ?order=date,code,name  as `?state`, with that `columnState.order`
+  //   ?footer           Name's `footer` "Total" and Date's `footer` "Last"
+  //   ?rtl              `dir="rtl"` on the page's html element
+  //   ?wideCode         Code's `class` "wide-code" (12 rem wide, site/src/sticky.css): the links and "Due" elements of the
+  //                     Date column then lie in Code's inline extent when Date's left edge is at Code's (STK-17, STK-19)
+  // A test changes the table after the mount through window.__table.set({ columnState, sticky, given, longName }):
+  // `columnState` replaces it, `sticky` is the list of the sticky column ids, `given` the ids in the order `columns`
+  // gives them, `longName` true gives every Name a long text of one word, so Name grows wider.
   // The button "Turn on stickyHeader", outside the table, turns `stickyHeader` on after the mount, and "Set stickyTop to
   // 250" sets `stickyTop` to 250 after it (the bar follows); "Before the table" is the focusable element just before the
   // table.
@@ -32,39 +47,116 @@
   let stickyTop = $state(
     params.has("stickyTop") ? Number(params.get("stickyTop")) : undefined,
   );
+  if (params.has("rtl")) document.documentElement.dir = "rtl";
   const wide = Number(params.get("cols") ?? 3);
   const due = params.has("due");
+  const list = (name: string): string[] | undefined =>
+    params.get(name)?.split(",");
 
-  const rows: Item[] = Array.from({ length: 200 }, (_, index) => {
-    const n = String(index + 1).padStart(3, "0");
-    return {
-      id: `r${n}`,
-      name: `Row ${n}`,
-      code: `C-${n}`,
-      date: `2026-01-${String((index % 28) + 1).padStart(2, "0")}`,
-    };
-  });
+  // Raw: the table gets plain objects, not state proxies
+  let stickyIds = $state.raw(list("stickyCols") ?? []);
+  let given = $state.raw<string[]>([]);
+  let longName = $state.raw(false);
+  let columnState = $state.raw<DataTableColumnState | null>(
+    params.has("widths")
+      ? { hidden: [], widths: { name: 200 } }
+      : params.has("order")
+        ? { hidden: [], order: list("order") }
+        : params.has("state")
+          ? { hidden: [] }
+          : null,
+  );
+  const calls: { oncolumnstate: unknown[] } = { oncolumnstate: [] };
+
+  const rows: Item[] = $derived(
+    Array.from({ length: 200 }, (_, index) => {
+      const n = String(index + 1).padStart(3, "0");
+      return {
+        id: `r${n}`,
+        name: `Row ${n}${longName ? ` ${"x".repeat(60)}` : ""}`,
+        code: `C-${n}`,
+        date: `2026-01-${String((index % 28) + 1).padStart(2, "0")}`,
+      };
+    }),
+  );
   const getRowId = ({ row }: { row: Item }): string => row.id;
-  const columns: DataTableColumn<Item>[] = [
+  const base: DataTableColumn<Item>[] = [
     {
       id: "name",
       label: "Name",
       value: ({ row }) => row.name,
       sortable: ["asc", "desc"],
+      ...(params.has("footer") ? { footer: "Total" } : {}),
     },
-    { id: "code", label: "Code", value: ({ row }) => row.code },
-    { id: "date", label: "Date", cell: go },
+    {
+      id: "code",
+      label: "Code",
+      value: ({ row }) => row.code,
+      ...(params.has("wideCode") ? { class: "wide-code" } : {}),
+    },
+    {
+      id: "date",
+      label: "Date",
+      cell: go,
+      ...(params.has("footer") ? { footer: "Last" } : {}),
+    },
     ...Array.from({ length: Math.max(wide - 3, 0) }, (_, index) => {
       const label = `Column ${String(index + 4).padStart(2, "0")}`;
       return { id: `c${index + 4}`, label, cell: text };
     }),
   ];
+  // The columns in the order `given` names (the rest follow), each with its `sticky`
+  const columns = $derived(
+    [...base]
+      .sort(
+        (one, two) =>
+          (given.includes(one.id) ? given.indexOf(one.id) : given.length) -
+          (given.includes(two.id) ? given.indexOf(two.id) : given.length),
+      )
+      .map((column) => ({ ...column, sticky: stickyIds.includes(column.id) })),
+  );
   const sorts: DataTableSortEntry[][] = [];
-  Object.assign(window, { __sorts: sorts });
+  Object.assign(window, {
+    __sorts: sorts,
+    __calls: calls,
+    __table: {
+      set: (next: {
+        columnState?: DataTableColumnState | null;
+        sticky?: string[];
+        given?: string[];
+        longName?: boolean;
+      }): void => {
+        if ("columnState" in next) columnState = next.columnState ?? null;
+        if (next.sticky) stickyIds = next.sticky;
+        if (next.given) given = next.given;
+        if (next.longName !== undefined) longName = next.longName;
+      },
+    },
+  });
 
   // The table's props the page may give, passed as one spread: `stickyHeader` and `stickyTop` are the props of this
   // statement group
   const sticky = $derived({ stickyHeader, stickyTop });
+  // The props of the sticky columns' statements, each only while its parameter is given
+  const extra = {
+    ...(params.has("select")
+      ? {
+          selection: {
+            isSelected: () => false,
+            name: ({ row }: { row: Item }) => `Select row ${row.name}`,
+          },
+          onselectrow: () => undefined,
+          onselectpage: () => undefined,
+        }
+      : {}),
+    ...(params.has("detail")
+      ? {
+          detail,
+          detailName: ({ row }: { row: Item }) => `Details for ${row.name}`,
+          onexpand: () => undefined,
+        }
+      : {}),
+  };
 
   // The bar's and the spacer's height, written through the CSSOM: the policy refuses a style attribute
   let bar = $state<HTMLElement>();
@@ -79,6 +171,10 @@
   <a href="#go-{row.id}">Go {row.name}</a>{#if due}<span class="due">
       Due
     </span>{/if}
+{/snippet}
+
+{#snippet detail({ row }: { readonly row: Item })}
+  <p>More about {row.name}</p>
 {/snippet}
 
 {#snippet text({ row }: { readonly row: Item })}
@@ -105,6 +201,14 @@
     caption="Items"
     regionLabel="Items table"
     onsort={(next: DataTableSortEntry[]) => sorts.push(next)}
+    {columnState}
+    oncolumnstate={columnState === null
+      ? undefined
+      : (next: DataTableColumnState) => {
+          calls.oncolumnstate.push(structuredClone(next));
+          columnState = next;
+        }}
+    {...extra}
     {...sticky}
   />
 </main>

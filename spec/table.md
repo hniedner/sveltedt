@@ -5460,15 +5460,16 @@ the region scrolls sideways.
 
 **STK-17** A sticky column's cells MUST paint over the cells that scroll under them, and the stuck header row over the
 sticky columns' body cells.
-- Examples (the test runs every row; 30 columns, Name and Code `sticky`; each Date cell holds, after its link, the
-  positioned element "Due" of STK-16; scrolled sideways until Date's left edge is at Code's, and the test first asserts
-  that Date's header cell and some "Go <row>" links lie inside Code's inline extent):
+- Examples (the test runs every row; 30 columns, Name and Code `sticky`, Code given a class 12rem wide so that Date's
+  content fits inside it; each Date cell holds, after its link, the positioned element "Due" of STK-16; scrolled
+  sideways until Date's left edge is at Code's; Code's inline extent is from its offset to its offset plus its width;
+  the test first asserts that Date's header cell and some "Go <row>" links lie inside it):
 
   | Layout | Check |
   |---|---|
   | `stickyHeader`, the window scrolled | at the centre of Date's header cell and of each "Go <row>" link and "Due" element inside Code's inline extent, the topmost element is Code's cell of that row or inside it |
   | no `stickyHeader`, the region scrolled | the same |
-  | `stickyHeader`, `stickyTop` 48 with the bar, the window also scrolled down 3000 px | at the centre of each Name and Code body cell whose centre lies inside the header row's box, the topmost element is the header row or inside it |
+  | `stickyHeader`, `stickyTop` 48 with the bar, the window also scrolled down about 3000 px, to where a body row's centre lies inside the header row's box | at the centre of each Name and Code body cell whose centre lies inside the header row's box, the topmost element is the header row or inside it |
 
 - Reason: a sticky column that shows the values scrolling under it cannot be read (PRD-B14, PRD-T2: opaque over rows).
 - Layer: real browser (Chromium, Firefox, WebKit).
@@ -5476,7 +5477,8 @@ sticky columns' body cells.
 
 **STK-18** A sticky column's body cells MUST show their row's surface: the stripe of THEME-62 and the hover colour of
 THEME-63 as the row's other cells do.
-- Examples (the test runs every row; `stickyHeader`, Name `sticky`, no token, the window scrolled right 2000 px; the
+- Examples (the test runs every row; `stickyHeader`, 30 columns, Name `sticky`, no token, the window scrolled right
+  2000 px; the
   rows r1 to r4 are the page's first four; the test first asserts that the surface, the stripe and the hover colour
   differ):
 
@@ -5493,13 +5495,14 @@ THEME-63 as the row's other cells do.
 
 **STK-19** With a footer row (section 20), the footer cells of the sticky columns, the box column's and the details
 column's included, MUST stay at their columns' offsets and paint over the footer cells that scroll under them.
-- Examples (the test runs every row; `stickyHeader`, 30 columns, Name and Code `sticky`, Name `footer 'Total'`, Date
-  `footer 'Last'`; the window scrolled to the table's end; offsets within 1 px of the same column's header cell's):
+- Examples (the test runs every row; `stickyHeader`, 30 columns, Name and Code `sticky`, Code as in STK-17, Name
+  `footer 'Total'`, Date `footer 'Last'`; the window scrolled down to the page's end; each footer cell's left edge is
+  within 1 px of its column's header cell's, which is at its STK-03 offset):
 
   | Selection, child rows, scroll | Check |
   |---|---|
-  | off, off, right 2000 px | Name's and Code's footer cells' left edges are Name's and Code's |
-  | on, on, right 2000 px | the box column's, the details column's, Name's and Code's footer cells' left edges are their columns' |
+  | off, off, right 2000 px | Name's and Code's footer cells' left edges |
+  | on, on, right 2000 px | the box column's, the details column's, Name's and Code's footer cells' left edges |
   | off, off, until Date's left edge is at Code's | at the centre of the text "Last", the topmost element is Code's footer cell |
 
 - Reason: a footer row whose sticky cells scrolled away would set the totals beside the wrong columns (PRD-B28,
