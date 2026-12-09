@@ -2,9 +2,9 @@
 # the NVDA task script (nvda-tasks.ts, #727): a task whose keys reach another window than the browser's checks nothing.
 # With -Process and -Title it first puts that window in front, if it is not: it lets go of every modifier key Windows
 # holds down (a held Control turns NVDA's Escape into Control+Escape, which opens Start) and brings the process's
-# visible window whose title starts with -Title to the front, pressing Escape and trying once more if Start or Search
-# keeps it. The JSON then has "repaired": what was done or found, empty when nothing was needed; the caller checks the
-# result, which is read after the repair.
+# visible window whose title starts with -Title to the front, pressing Escape and trying once more if a window of the
+# shell (Start, Search) keeps it. The JSON then has "repaired": what was done or found, empty when nothing was
+# needed; the caller checks the result, which is read after the repair.
 param([string]$Process, [string]$Title)
 $ErrorActionPreference = 'Stop'
 Add-Type -TypeDefinition @'
@@ -68,7 +68,8 @@ public static class Front {
 '@
 # Virtual-key codes, each side apart: a key-up of the generic Control, Alt or Shift lets go of the left one only. The
 # right-hand Control and Alt and the Windows keys are extended keys. Alt is released too, though a lone Alt key-up
-# can open the browser's menu bar: the focus step's first key, Escape, closes it.
+# can open the browser's menu bar: the focus step's first key, Escape, closes it. Insert is left out: it is NVDA's own
+# key, held for a moment by every NVDA command.
 $keys = [ordered]@{
   LeftControl = @(0xA2, $false); RightControl = @(0xA3, $true); LeftAlt = @(0xA4, $false); RightAlt = @(0xA5, $true)
   LeftShift = @(0xA0, $false); RightShift = @(0xA1, $false); LeftWindows = @(0x5B, $true); RightWindows = @(0x5C, $true)
@@ -85,7 +86,7 @@ function Seen {
   }
 }
 # The shell's own windows that keep the front against SetForegroundWindow and close on Escape
-$shell = @('SearchHost', 'StartMenuExperienceHost', 'ShellExperienceHost')
+$shell = @('SearchHost', 'SearchApp', 'SearchUI', 'StartMenuExperienceHost', 'ShellExperienceHost')
 $repaired = @()
 if ($Process) {
   $released = @(Held)

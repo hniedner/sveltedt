@@ -208,10 +208,8 @@ async function open(
     try {
       seen = await settled();
     } catch (probe) {
-      throw new AggregateError(
-        [error, probe],
-        "The focus step failed, and the window in front could not be read",
-      );
+      console.error("The window in front could not be read:", probe);
+      throw error;
     }
     requireFront(rows, "when the focus step failed", testInfo, seen, error);
     throw error;
