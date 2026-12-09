@@ -63,6 +63,10 @@ test.describe("TIME-02, the budgets are their record's and hold only where it me
         new RegExp(`Chromium ${CALIBRATED.chromium}\\.\\d`),
       );
       expect(record).toMatch(new RegExp(`Svelte ${CALIBRATED.svelte}\\.\\d`));
+      // Every action budgets.ts holds has its row
+      expect(Object.keys(rows).sort(), `${file}: the rows`).toEqual(
+        Object.keys(budgets).sort(),
+      );
       for (const [action, label] of Object.entries(rows))
         expect(record, `${file}: the ${label} row`).toMatch(
           new RegExp(

@@ -950,10 +950,10 @@ budget.
 
   Each break is a test of its own, which asserts that every planted run and the planted median are over the budget.
 - Reason: PRD-P4's time figures: a page change on an unchanged sort and filter within P2's page-swap budget (no
-  request is sent; the slice is inside it), and a new sort or a new filter within 500 ms. A run per page load makes
-  every sort the first one, which ranks all 10,000 Names with the collator (LOCAL-29), and every filter the first. The
-  budgets of the sort and the filter are decision record 017's, fixed as record 016 fixes TIME-01's; TIME-02 holds
-  them to that record.
+  request is sent; the slice is inside it), and a new sort or a new filter within the target 500 ms. A run per page
+  load makes every sort the first one, which ranks all 10,000 Names with the collator (LOCAL-29), and every filter the
+  first. The budgets of the sort and the filter are decision record 017's, fixed as record 016 fixes TIME-01's;
+  TIME-02 holds them to that record.
 - Layer: real browser (Chromium, in CI's `budget` job).
 - Traces: PRD-P4.
 

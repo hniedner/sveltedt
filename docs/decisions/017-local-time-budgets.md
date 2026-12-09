@@ -20,7 +20,7 @@ seeded dataset, its 16 columns, pages of 1000 rows, the shipped stylesheet and t
   | Action      | Run medians, ms        | Figure | Spread                  | x 1.5 | Budget | Target |
   | ----------- | ---------------------- | ------ | ----------------------- | ----- | ------ | ------ |
   | page change | 92.30, 122.60, 126.10  | 122.60 | 92.30 to 126.10 (1.37)  | 183.9 | 200 ms | 200 ms |
-  | new sort    | 138.20, 155.10, 191.95 | 155.10 | 138.20 to 191.95 (1.39) | 232.6 | 250 ms | 500 ms |
+  | new sort    | 138.20, 155.10, 191.95 | 155.10 | 138.20 to 191.95 (1.39) | 232.7 | 250 ms | 500 ms |
   | new filter  | 111.60, 127.90, 139.65 | 127.90 | 111.60 to 139.65 (1.25) | 191.9 | 200 ms | 500 ms |
 
   The page change's budget and target are P2's page-swap budget (record 016), which PRD-P4 names.
