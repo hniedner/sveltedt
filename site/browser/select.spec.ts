@@ -2,7 +2,7 @@
 // site/select.html: rows r1 "Beta" and r2 "alpha", the columns Name, Code and Date, a box column and a details column.
 // The page applies every callback as an application does, unless `?still` is given, where the selection callbacks
 // change nothing; `?nodetail` drops the details column. A test sets `rows`, `selected`, `expanded` and `columnState`.
-import { expect, test, type Locator, type Page } from "@playwright/test";
+import { expect, test, type Locator, type Page } from "./fixture.ts";
 import {
   beginDrag,
   centreOf,

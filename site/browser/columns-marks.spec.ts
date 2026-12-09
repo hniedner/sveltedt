@@ -2,7 +2,7 @@
 // dragged column's header cell, the landing mark at the edge where a release would place it, the end of every drag, and
 // how the line is drawn. The marks are the classes `sdt-dragged`, `sdt-drop-end` and `sdt-drop-start` on a header cell.
 // `?many` gives 997 more columns ("Extra 1" ...), so the table's region scrolls sideways.
-import { expect, test, type Locator, type Page } from "@playwright/test";
+import { expect, test, type Locator, type Page } from "./fixture.ts";
 import {
   beginDrag,
   calls,

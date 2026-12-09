@@ -13,10 +13,10 @@ gate's own `node:test` files, among them the document checks DOC-01 to DOC-06 an
 that order, stopping at the first that does not pass. `node scripts/check-repo.ts <step>...` runs the named steps; five
 steps run only when named, in CI: `chromium`, `firefox` and `webkit` (the browser specs in one engine each, a job each,
 `webkit` also on macOS) and `branded` (in Google Chrome), since `browser` already runs the three engines on a
-maintainer's machine, which need not have Chrome; and `budget` (PRD-P2's time budgets), the first with no local twin:
-its budgets hold only on CI's runner class (PRD-G3), so run on a laptop it informs, and a red there on a slow machine
-means nothing. CI runs the same commands plus the secret scan, commitlint, the
-release-summary and release-list check (REL-09, REL-10), actionlint and zizmor (G10).
+maintainer's machine, which need not have Chrome; and `budget` (PRD-P2's and PRD-P4's time budgets and PRD-P4's memory
+test), the first with no local twin: its budgets hold only on CI's runner class (PRD-G3), so run on a laptop it
+informs, and a red there on a slow machine means nothing. CI runs the same commands plus the secret scan, commitlint,
+the release-summary and release-list check (REL-09, REL-10), actionlint and zizmor (G10).
 
 ## G1. Our own checks
 
@@ -31,9 +31,10 @@ A standard tool is judged by its exit code. A check of our own (`scripts/check-*
   step's kind is present (no site, no stylesheet yet, nothing under `src/` to judge);
 - **a planted canary** where a PRD statement asks for one: the inline-script scan (PRD-W4), the stylesheet scans
   (PRD-E1 and the theming statements), the class scan (THEME-08) and the workflow and settings scan (SUP-01, SUP-03
-  and SUP-06 to SUP-10 of `spec/release.md`); the diff-coverage reader also reads a planted report first; the size
-  step (SIZE-01, SIZE-03 and SIZE-04 of `spec/package.md`) builds its planted probes and measures its planted
-  stylesheet rules with every run.
+  and SUP-06 to SUP-10 of `spec/release.md`); the diff-coverage reader also reads a planted report first, with a
+  planted browser figure through the real converter, which must cover one of the two lines the report misses and
+  leave the other; the size step (SIZE-01, SIZE-03 and SIZE-04 of `spec/package.md`) builds its planted probes and
+  measures its planted stylesheet rules with every run.
 
 **The size step.** `check-size.ts` holds the packed package to PRD-P3's and PRD-P5's budgets; a run that builds the
 probes writes `reports/size/size.json`, which CI keeps with the other reports, and prints each figure, its budget and
@@ -75,11 +76,30 @@ only on Linux, in CI.
   which passes a missing file and an empty report, and over the Node tools, none of which reports *could not check*
   (evaluated 2026-11-22). The shared run refuses a Vitest config that sets coverage options, which could take a line
   out of the count.
-- Limits, measured on 2026-11-22. Only `src/` counts: the test site's pages are proven by the `browser` step, which has
-  no coverage. A `src/` line proven only in a real browser reads as uncovered. The gate's own `scripts/` are left
-  out. A Svelte markup line carries data only when it holds an expression or a block, so a change to static markup
-  alone is *not applicable*. Locally, a new file counts once it is tracked.
-- *Could not check* when a changed or added source file is missing from the report, or the report is empty.
+- **The browser figure** (#717, owner 2026-12-09): a line Vitest's report gives data counts as covered when Vitest's
+  run or the browser figure hits it; a line only the browser figure has is not counted, so the lines with data stay
+  Vitest's. The figure comes from the step's own run: it builds a copy of the site unminified with source maps into a
+  temporary folder (`site/dist`, which every other step and job measures, stays minified with no map: the `site` step
+  fails a build that is not), serves it with `site/server.ts` (`SDT_SITE_DIR`), and runs the specs under
+  `site/browser/` but `budget/` and `consumer.spec.ts` in the `chromium` project with `SDT_V8_DIR` set. Their `test`
+  comes from `site/browser/fixture.ts`, whose `page` then writes Chromium's V8 coverage of the scripts the site's
+  server sent; ESLint holds every spec to that import. `scripts/browser-coverage.ts` maps each script through its
+  source map with vite's parser and ast-v8-to-istanbul (what Vitest's provider does) onto `src/`, a line's hits the
+  largest of the statements starting on it, over all tests. Every test of the run must pass. The details name each
+  changed line only the browser covered. CI runs the step in a job of its own, `coverage`, in Playwright's image;
+  locally the step took 445 s on the #704 branch with it (MEASURED 2026-12-09, a laptop), most of it that run.
+- Limits, measured on 2026-11-22 and 2026-12-09. Only `src/` counts; the gate's own `scripts/` are left out. The
+  browser figure is Chromium's alone (V8 coverage) and the production build's: a line behind `DEV` gets none, nor does
+  a page a test opens beyond its `page`, nor the consumer apps (ports 4174 to 4179). Of Vitest's lines with data,
+  1678 of 1780 had browser data on the #704 branch (MEASURED 2026-12-09); the minified build gave 1415, which is why
+  the copy is unminified. A line counts by the statements the source map places on it, as in Vitest's figure, so a
+  statement the Svelte compiler adds and maps to a line can mark that line run; the details list every changed line
+  the browser alone covered, for review. A Svelte markup line carries data only when it holds an expression or a
+  block, so a change to static markup alone is *not applicable*. Locally, a new file counts once it is tracked.
+- *Could not check* when a changed or added source file is missing from the report, or the report is empty; and, with
+  browser specs tracked, when the copy's build fails, the run wrote no V8 coverage, a dump file cannot be read, a
+  bundle the pages loaded has no source map, or the browser figure lists no file under `src/`.
+  With no tracked browser spec, Vitest's figure counts alone (stricter) and the details say so.
 - **The `src/lib` floor** (GATE-02 of `spec/gate.md`): the same step holds all of `src/lib` to 95 % of its lines with
   data, on every run of a pull request or a local run, whether or not the change touches `src/`; PRD-G1 asks it at
   each release, and every run is stricter. Each file with an uncovered line is named with its count; a tracked file
@@ -200,14 +220,17 @@ $0 budget, no self-hosted runners.
     (`release-version.ts --since`, REL-09 and REL-10) over the change's commits, actionlint and zizmor (pinned binaries,
     installed by checksum; zizmor reads the whole repository, `--strict-collection` failing a file it cannot read, and
     `.github/zizmor.yml` requires a hash pin for every action and a Dependabot cooldown of 7 days),
-    `pnpm run static`, then `check-repo.ts` with every step of `all` but `browser`. The steps' reports (`reports/`) are
-    uploaded as one artifact, also when the job fails.
+    `pnpm run static`, then `check-repo.ts` with every step of `all` but `browser` and `diff-coverage`. The steps'
+    reports (`reports/`) are uploaded as one artifact, also when the job fails.
   - `browser`: real-browser component tests and journey tests, `check-repo.ts site <engine>`, one job for each of
     Playwright's three projects `chromium`, `firefox` and `webkit` (a matrix, each job running to its end). The step
     requires every spec in its engine and names the engine of each failure. The jobs run in Playwright's own image
     (`mcr.microsoft.com/playwright`, pinned by tag and digest, `--user 1001` as in its CI example) with the engines
     inside *(fetched, playwright-ci, playwright-docker)*. Its tag must equal the `@playwright/test` pin: Dependabot does
-    not update an image under `container:`, so the `@playwright/test` pull request edits the tag and digest by hand.
+    not update an image under `container:`, so the `@playwright/test` pull request edits the tag and digest by hand,
+    in each job that runs it (`browser`, `coverage`, `budget`).
+  - `coverage`: `check-repo.ts site diff-coverage` (G4), in the same image: the Vitest run and the browser specs in
+    Chromium against the step's own unminified copy of the site. Its reports and any failed test's trace are uploaded.
   - `branded`: `check-repo.ts site branded`, the browser specs in the stable Google Chrome that the `ubuntu-latest`
     image installs, through Playwright's `chrome` channel (PRD-E1). Edge, the same engine, is not run on its own (owner,
     2026-12-05: in 63 runs it caught nothing the other jobs missed). No container: the Playwright image has no Chrome
@@ -219,13 +242,21 @@ $0 budget, no self-hosted runners.
   - `webkit-macos`: `check-repo.ts site webkit` on a `macos-15` runner, the specs in Playwright's WebKit, the
     closest run to Safari that Playwright offers *(fetched, playwright-browsers)*; Playwright cannot drive real Safari,
     so WebKit stands for it (PRD-E1, owner 2026-12-04). The job writes the macOS version to its summary.
-  - `budget`: `check-repo.ts site budget`, PRD-P2's time budgets (TIME-01 of `spec/table.md`): the specs under
-    `site/browser/budget/`, with their own `playwright.budget.config.ts` (Chromium only, the site's server only, no
-    trace, which would take snapshots inside the measured runs), in Playwright's image as `browser`, on the runner
+  - `budget`: `check-repo.ts site budget`, PRD-P2's time budgets (TIME-01 and TIME-02 of `spec/table.md`) and PRD-P4's
+    (LOCAL-47 of `spec/local.md`, with LOCAL-48's figures at 100,000 rows, which have no budget), and PRD-P4's memory
+    test (LOCAL-49 and LOCAL-50, which fail "could not check" when the heap readings do not settle or the heap figure
+    lacks the arrays' storage): the specs
+    under `site/browser/budget/`, with their own `playwright.budget.config.ts` (Chromium only, the site's server only,
+    no trace, which would take snapshots inside the measured runs), in Playwright's image as `browser`, on the runner
     label `ubuntu-24.04`, pinned so a new image major comes only with an edit to the job and the recalibration PRD-P2
-    asks for. The job writes each median, its budget and the Chromium and Svelte versions to its summary and uploads
-    every run's figures (`reports/budget/`). A red time step may be rerun once (a job rerun); a second red is a finding
-    for whoever changed the code, never a reason to edit a budget, which changes only through its decision record.
+    asks for. The job writes each median, its budget and the Chromium and Svelte versions to its summary, with what
+    the local source adds at 10,000 and 100,000 rows and the growth's largest distance from its formula beside the
+    tolerance, and uploads every run's figures (`reports/budget/`). A red time step may be rerun once (a job rerun);
+    a second red is a finding for whoever changed the code, never a reason to edit a budget, which changes only
+    through its decision record.
+    A red TIME-02 (a new runner label, Chromium major or Svelte minor) is not rerun: its pull request measures the
+    budgets and the tolerance again in new records (`docs/decisions/016-time-budgets.md` sets the rule, which records
+    017 and 019 follow).
   - `gate`: `needs:` every job above, `if: always()`; a shell step fails unless every needed job's result is
     `success` (a `failure`, `cancelled` or `skipped` job fails it). `gate` is the one `ci.yml` check the ruleset
     requires, so adding or removing a job never touches the ruleset.

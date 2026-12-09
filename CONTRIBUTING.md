@@ -72,7 +72,10 @@ checks read tracked files: a new file counts once it is added with `git add`.
     statement whose layer is review is listed as held by review, and a marker that names it is a finding (gates.md
     G6).
   - **diff-coverage:** at least 95 % of the changed lines under `src/` are covered, and at least 95 % of all of
-    `src/lib`'s lines, on every run (gates.md G4).
+    `src/lib`'s lines, on every run (gates.md G4). A line counts as covered when Vitest or the browser figure hits
+    it: the step builds its own unminified copy of the site and runs the browser specs in Chromium against it, so it
+    needs Playwright's Chromium and takes as long as that run. A spec under `site/browser/` takes `test` and `expect`
+    from `./fixture.ts`, which collects that coverage.
   - **browser:** Playwright runs `site/browser/` in Chromium, Firefox and WebKit against the built site, and judges
     the specs' markers. A failed test keeps its Playwright trace in `test-results/`, beside the consumer
     servers' `consumer-serve.log`; never attach a local trace or log to an issue (they can hold local paths).

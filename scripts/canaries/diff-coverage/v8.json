@@ -1,0 +1,45 @@
+[
+  {
+    "url": "http://127.0.0.1:4173/assets/canary.js",
+    "functions": [
+      {
+        "functionName": "",
+        "ranges": [
+          {
+            "startOffset": 0,
+            "endOffset": 149,
+            "count": 1
+          }
+        ],
+        "isBlockCoverage": true
+      },
+      {
+        "functionName": "canary",
+        "ranges": [
+          {
+            "startOffset": 13,
+            "endOffset": 54,
+            "count": 1
+          },
+          {
+            "startOffset": 41,
+            "endOffset": 53,
+            "count": 0
+          }
+        ],
+        "isBlockCoverage": true
+      },
+      {
+        "functionName": "seen",
+        "ranges": [
+          {
+            "startOffset": 67,
+            "endOffset": 87,
+            "count": 1
+          }
+        ],
+        "isBlockCoverage": true
+      }
+    ]
+  }
+]

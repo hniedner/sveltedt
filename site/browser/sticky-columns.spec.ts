@@ -5,7 +5,7 @@
 // sticky header (STK-01, STK-04, STK-09, STK-16) are in sticky.spec.ts. `wideCode` widens Code to 12 rem where a row
 // needs the links, the Due elements and the text Last of Date's cells to lie in Code's extent (the natural width of Code
 // is under 60 px, and the engines differ in it).
-import { expect, test, type Locator, type Page } from "@playwright/test";
+import { expect, test, type Locator, type Page } from "./fixture.ts";
 import {
   beginDrag,
   centreOf,
