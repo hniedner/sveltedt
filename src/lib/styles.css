@@ -85,10 +85,11 @@
   color: var(--sdt-text, CanvasText);
 }
 
+/* Above the sticky columns' body cells, which pass under it (STK-17) */
 /* @spec("STK-01") */
 :where(.sdt-stuck) > thead {
   position: sticky;
-  z-index: 1;
+  z-index: 2;
 }
 
 /* The table fills its region; a wider one still scrolls it (PRD-T17) */
@@ -525,6 +526,30 @@
 .sdt-drop-start,
 .sdt-drop-end {
   position: relative;
+}
+
+/* Sticky columns (STK-03, STK-17): the leading cells of each header, body and footer row stick at the inline start,
+   at the offset the component writes on each through the CSSOM. The table is a stacking context, so their z-index lifts
+   them over the positioned content of the other cells and over nothing outside the table; the stuck header is above
+   them. Each takes its row's surface, which the header and footer rows get here as the body rows have it (THEME-62),
+   so they are opaque and a body cell keeps its row's stripe and hover (STK-18). After the marks' rule above, which it
+   ties with */
+/* @spec("STK-17") */
+:where(.sdt-sticky-columns) {
+  isolation: isolate;
+}
+
+/* @spec("STK-17") */
+:where(.sdt-sticky-columns > :is(thead, tfoot)) > tr {
+  background-color: var(--sdt-surface, Canvas);
+  color: var(--sdt-text, CanvasText);
+}
+
+/* @spec("STK-03") */
+:where(.sdt-table > * > tr) > .sdt-sticky {
+  position: sticky;
+  z-index: 1;
+  background-color: inherit;
 }
 
 /* @spec("COL-39") */

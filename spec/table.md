@@ -1391,13 +1391,17 @@ unchanged.
 - Traces: PRD-B19.
 
 **FOOT-02** While mounted and after unmount, the table MUST hold no event listener on `document` or `window` beyond
-those Svelte adds for any component, and after unmount none on a media query list it watched (STK-04).
+those Svelte adds for any component, and after unmount none on a media query list it watched (STK-04), and no
+`ResizeObserver` it made may still observe (STK-03).
 - Example: before the first mount, wrap `addEventListener` and `removeEventListener` on `document` and `window`; mount
   and unmount a control component that handles every event type the table's own elements handle to measure the listeners Svelte itself
   delegates to the document, which are excluded. Then mount the table through the states of FOOT-01: while it is
   mounted, the listeners added minus those removed, per target and event type, are none; after unmount, likewise none.
   Then, with `matchMedia` replaced by one that records the lists it returns, mount the table with `stickyHeader`, turn
-  it off and on, and unmount it: some list got a `change` listener, and after unmount every list holds none.
+  it off and on, and unmount it: some list got a `change` listener, and after unmount every list holds none. With
+  `ResizeObserver` replaced likewise, by one that reports when it observes, mount the table with Name `sticky`, turn
+  Name's `sticky` off and on, and unmount it: while it is sticky, Name's header cell holds its offset, an observer having
+  reported; while it is not, the cell holds none; after unmount no observer observes.
 - Reason: a global listener outlives the component or fights the app's own handlers.
 - Layer: component.
 - Traces: PRD-B19.

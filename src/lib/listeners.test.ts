@@ -99,4 +99,38 @@ describe("FOOT-02", () => {
       vi.unstubAllGlobals();
     }
   });
+
+  it("observes a sticky column's cells while it is sticky, clears its offset when it is not, and no observer observes after unmount", async () => {
+    try {
+      const { observing } = recordMediaLists();
+      const name = (sticky: boolean) =>
+        footprintProps({
+          columns: [
+            { id: "name", label: "Name", value: ({ row }) => row.name, sticky },
+          ],
+        });
+      const { container, rerender, unmount } = render(
+        DataTable<FootprintRow>,
+        name(true),
+      );
+      const offset = (): string =>
+        (
+          container.querySelector(
+            'th[data-sdt-column="name"]',
+          ) as HTMLTableCellElement
+        ).style.getPropertyValue("inset-inline-start");
+      // The positive state first: an observer reported, so the cell got its offset, and "none observes" below cannot
+      // pass for want of an observer
+      expect(offset()).toBe("0px");
+      expect(observing()).toBeGreaterThan(0);
+      await rerender(name(false));
+      expect(offset()).toBe("");
+      await rerender(name(true));
+      expect(offset()).toBe("0px");
+      unmount();
+      expect(observing()).toBe(0);
+    } finally {
+      vi.unstubAllGlobals();
+    }
+  });
 });

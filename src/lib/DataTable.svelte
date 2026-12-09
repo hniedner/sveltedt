@@ -7,7 +7,8 @@ The data table. Its props are {@link DataTableProps}.
   import { untrack } from "svelte";
   import { columnOfCell, headerCellOf } from "./cells.js";
   import { isEmpty, rowKey } from "./checks.js";
-  import { columnOrder, movedColumnState } from "./columns.js";
+  import { columnOrder, movedColumnState, stickyFirst } from "./columns.js";
+  import { offsetsOf, placeSticky } from "./sticky.js";
   import { detailRows } from "./detail-rows.js";
   import { handOver } from "./hand-over.svelte.js";
   import { appliedFilter, applies } from "./filters.js";
@@ -245,11 +246,18 @@ The data table. Its props are {@link DataTableProps}.
   // The move announcement reads the order under a fault too and relies on this guard alone: an invalid `columns` is
   // never ordered, and an empty order places no column, so a pending move is not announced. A placeholder entry in
   // place of the empty fallback names no column either
+  // The sticky columns' ids, in their given order (section 14): they come first and do not move (STK-07)
+  const pinned = $derived(
+    columns.filter((column) => column.sticky === true).map(({ id }) => id),
+  );
   const orderIds = $derived(
     fault === null
-      ? columnOrder(
-          columns.map(({ id }) => id),
-          columnState?.order,
+      ? stickyFirst(
+          columnOrder(
+            columns.map(({ id }) => id),
+            columnState?.order,
+          ),
+          pinned,
         )
       : // Stryker disable next-line ArrayDeclaration: equivalent, see above
         [],
@@ -266,6 +274,15 @@ The data table. Its props are {@link DataTableProps}.
   );
   // The number of the box and details columns given
   const controls = $derived((selection ? 1 : 0) + (detail ? 1 : 0));
+  // The number of the shown sticky columns, which come first; the box and details columns stick before them whenever
+  // one does (section 14). The leading cells of each header, body and footer row are the sticky ones. None with a
+  // fault, where the columns may be no list and no table is drawn
+  const shownPinned = $derived(
+    fault === null
+      ? shownColumns.filter((column) => column.sticky === true).length
+      : 0,
+  );
+  const stickyCount = $derived(shownPinned > 0 ? controls + shownPinned : 0);
   // The number of cells in a row, the box and details columns' included (SEL-13, CHILD-17), which the cells that span
   // a row span (the stopped and empty rows, a detail row)
   const span = $derived(shownColumns.length + controls);
@@ -400,7 +417,8 @@ The data table. Its props are {@link DataTableProps}.
   // column, which names no column (FTR-09). The elements at the point include the cell's
   // ancestors, so a cell of another table that a cell's snippet holds is passed over for the cell that holds it. They
   // are read from the table's own root, which sees into a shadow root the table is in, where the document does not.
-  // A grip shows only with the table, so the table is there
+  // A grip shows only with the table, so the table is there. A sticky column is no place to land: no drop places a
+  // column before or between the sticky ones, and none marks them (STK-07)
   function columnAt(x: number, y: number): string | null {
     const root = table?.getRootNode() as Document | ShadowRoot;
     const cell = root
@@ -410,7 +428,8 @@ The data table. Its props are {@link DataTableProps}.
           el.matches(".sdt-th, .sdt-row > .sdt-cell, tfoot > tr > td") &&
           el.closest("table") === table,
       );
-    return cell instanceof HTMLTableCellElement ? columnOfCell(cell) : null;
+    const id = cell instanceof HTMLTableCellElement ? columnOfCell(cell) : null;
+    return id !== null && pinned.includes(id) ? null : id;
   }
   // What the header cells' grips report: a press, a move and a release at a point, and a drag ended with no drop
   // (Escape, a cancelled pointer, the grip gone). A release over another column moves the dragged one to its place
@@ -774,6 +793,37 @@ The data table. Its props are {@link DataTableProps}.
         held?.focus();
     });
   });
+  // The sticky cells' inline-start offsets (STK-03, STK-05): the sum of the drawn widths of the sticky cells before
+  // each, read from the header row's leading cells by an observer, at once and on each change of their size (a resize,
+  // a wider content, a viewport change). The cells it watches follow the shown columns and the box and details
+  // columns. Without a ResizeObserver (an adopter's jsdom test, a server render) no cell gets an offset
+  let offsets = $state.raw<readonly number[]>([]);
+  $effect(() => {
+    const row = headRow;
+    const count = stickyCount;
+    if (!row || count === 0 || typeof ResizeObserver === "undefined") return;
+    // Read after the check: with a fault the columns may be no list
+    void shownColumns;
+    const cells = [...row.cells].slice(0, count);
+    const observer = new ResizeObserver(() => (offsets = offsetsOf(cells)));
+    for (const cell of cells) observer.observe(cell);
+    return () => observer.disconnect();
+  });
+  // The offsets go on every sticky cell (placeSticky), again when the drawn rows, the columns or the offsets change.
+  // A table that has had no sticky column since its mount does nothing here; one whose last sticky column has gone
+  // clears its cells' offsets once
+  let hadSticky = false;
+  $effect(() => {
+    const at = offsets.slice(0, stickyCount);
+    const element = table;
+    if (!element || (stickyCount === 0 && !hadSticky)) return;
+    // Read after the check, as above
+    void shownRows.current;
+    void shownColumns;
+    void footed;
+    hadSticky = stickyCount > 0;
+    placeSticky(element, at);
+  });
 </script>
 
 <div class="sdt" id={rootId}>
@@ -868,6 +918,7 @@ The data table. Its props are {@link DataTableProps}.
           cellBorders && "sdt-cell-borders",
           flow && "sdt-sticky-header",
           stuck && "sdt-stuck",
+          stickyCount > 0 && "sdt-sticky-columns",
         ]}
         aria-busy={busy || status === "loading"}
         onblur={(event) => event.currentTarget.removeAttribute("tabindex")}
@@ -880,7 +931,7 @@ The data table. Its props are {@link DataTableProps}.
         <thead bind:this={thead}>
           <tr class="sdt-head-row" bind:this={headRow}>
             {#if selection}<th
-                class="sdt-th sdt-control"
+                class={["sdt-th sdt-control", stickyCount > 0 && "sdt-sticky"]}
                 scope="col"
                 bind:this={boxHead}
               >
@@ -894,7 +945,7 @@ The data table. Its props are {@link DataTableProps}.
                 />
               </th>{/if}
             {#if detail}<th
-                class="sdt-th sdt-control"
+                class={["sdt-th sdt-control", stickyCount > 0 && "sdt-sticky"]}
                 scope="col"
                 bind:this={detailsHead}
               >
@@ -909,7 +960,9 @@ The data table. Its props are {@link DataTableProps}.
                 onkeydown={holdShift}
                 onblur={() => (keyShift = null)}
                 onpress={(event: MouseEvent) => press(column, event)}
-                grip={oncolumnstate ? grip : undefined}
+                grip={oncolumnstate && column.sticky !== true
+                  ? grip
+                  : undefined}
                 mark={markOf(column.id)}
                 width={widthOf(column.id)}
                 resizer={sizing ? resizer : undefined}
@@ -941,7 +994,10 @@ The data table. Its props are {@link DataTableProps}.
               {@const isOpen = shownOpen.current.has(rowKey(rowId))}
               <tr class={["sdt-row", rowClass?.({ row })]}>
                 {#if selection}{@const shown = selection.isSelected({ row })}<td
-                    class="sdt-cell sdt-control"
+                    class={[
+                      "sdt-cell sdt-control",
+                      stickyCount > 0 && "sdt-sticky",
+                    ]}
                   >
                     <input
                       type="checkbox"
@@ -952,7 +1008,12 @@ The data table. Its props are {@link DataTableProps}.
                       onclick={(event) => selectRow(row, () => shown, event)}
                     />
                   </td>{/if}
-                {#if detail}<td class="sdt-cell sdt-control">
+                {#if detail}<td
+                    class={[
+                      "sdt-cell sdt-control",
+                      stickyCount > 0 && "sdt-sticky",
+                    ]}
+                  >
                     <button
                       type="button"
                       class="sdt-button"
@@ -986,6 +1047,7 @@ The data table. Its props are {@link DataTableProps}.
                       cellClass?.({ row, column }),
                       column.align === "center" && "sdt-center",
                       column.align === "end" && "sdt-end",
+                      column.sticky === true && "sdt-sticky",
                     ]}
                     data-sdt-column={column.id}
                   >
@@ -1022,14 +1084,18 @@ The data table. Its props are {@link DataTableProps}.
              sdt-row and no sdt-cell, which mark the body (PRD-K3). In every status (FTR-07) -->
         {#if footed}<tfoot>
             <tr>
-              {#if selection}<td></td>{/if}
-              {#if detail}<td></td>{/if}
+              {#if selection}<td
+                  class={stickyCount > 0 ? "sdt-sticky" : undefined}
+                ></td>{/if}
+              {#if detail}<td class={stickyCount > 0 ? "sdt-sticky" : undefined}
+                ></td>{/if}
               {#each shownColumns as column (column.id)}
                 <td
                   class={[
                     column.class,
                     column.align === "center" && "sdt-center",
                     column.align === "end" && "sdt-end",
+                    column.sticky === true && "sdt-sticky",
                   ]}
                   data-sdt-column={column.id}
                 >

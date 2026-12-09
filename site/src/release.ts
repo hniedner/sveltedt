@@ -34,5 +34,17 @@ export const release: Release = {
         },
       ],
     },
+    {
+      name: "Sticky columns",
+      sentence:
+        "A column with sticky true stays at the inline start while the table scrolls sideways, the page with stickyHeader and the region without it, at an offset the table computes from the drawn widths; sticky columns come first, the box and details columns before them, and cannot be moved: the sticky page with 30 columns, Name and Code sticky, keeps Name and Code beside Column 30.",
+      views: [
+        {
+          label: "The sticky page with Name and Code sticky",
+          href: "/sticky.html?stickyHeader&stickyTop=48&bar&cols=30&stickyCols=name,code",
+          shows: "Column 30",
+        },
+      ],
+    },
   ],
 };

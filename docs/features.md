@@ -274,7 +274,14 @@ is in [What SvelteDT does not do yet](not-yet.md). SvelteDT holds:
   line included (proved in Chromium, Firefox and WebKit). The application keeps every ancestor's `overflow` at
   `visible` or `clip` and gives a wide table a container that can grow, as it overflows and paints over what lies
   beside it; the table becomes a stacking context. A `stickyTop` that is not a finite number of 0 or more, or a
-  `stickyHeader` that is not a boolean, gets the alert.
+  `stickyHeader` that is not a boolean, gets the alert;
+- sticky columns: a column with `sticky: true` stays at the inline start while the page (with `stickyHeader`) or the
+  region (without it) scrolls sideways, at the sum of the drawn widths of the sticky columns before it, which the
+  table follows after a resize, a hidden column, a new order or a wider content, also right-to-left; the box and
+  details columns stick before them, and their header, body and footer cells paint over what scrolls under them,
+  body cells keeping their row's stripe and hover (proved in Chromium, Firefox and WebKit). Sticky columns come first,
+  in their given order, whatever `columnState.order` says, with no grip and no move buttons, and no move or drop
+  places a column before them; with one, the table becomes a stacking context.
 
 What it does not do yet: [What SvelteDT does not do yet](not-yet.md).
 
