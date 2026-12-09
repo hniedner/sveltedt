@@ -1,8 +1,8 @@
-// PRD-P2's time figures in ms. The targets are the PRD's, which the owner confirms once. The budgets are what TIME-01
-// asserts, fixed by RECORD from CI's first measured runs (the median x 1.5, rounded up to 50 ms for mount and page
-// swap, to 10 ms for a selection change). They change only through a recalibration record (PRD-P2), which TIME-02 asks
-// for when the budget job's runner label, Chromium major or Svelte minor moves from CALIBRATED, and which TIME-02
-// holds these figures to.
+// PRD-P2's time figures in ms. The targets are the PRD's, confirmed by the owner (2026-12-08). The budgets are what
+// TIME-01 asserts, fixed by RECORD from CI's first measured runs (the median x 1.5, rounded up to 50 ms for mount and
+// page swap, to 10 ms for a selection change). They change only through a recalibration record (PRD-P2), which
+// TIME-02 asks for when the budget job's runner label, Chromium major or Svelte minor moves from CALIBRATED, and which
+// TIME-02 holds these figures to.
 import { readFileSync } from "node:fs";
 
 export const RECORD = "docs/decisions/016-time-budgets.md";

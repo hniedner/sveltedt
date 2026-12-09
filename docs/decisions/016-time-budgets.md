@@ -34,6 +34,8 @@ were measured, which TIME-02 holds the budget job to (#606). Measured on 2026-12
   (`CALIBRATED` in `site/browser/budget/budgets.ts`: `ubuntu-24.04`, 159, 5.59). A change to any of them turns TIME-02
   red; the pull request that makes it measures again by the counting rule above and records the old and new figures in
   a new record, which sets the budgets and `CALIBRATED`. A budget is never edited outside such a record.
+- **The owner's confirmation:** "Confirm" (owner 2026-12-08): the targets mount 500 ms, page swap 200 ms and selection
+  change 70 ms, with the budgets 100, 200 and 60 ms, after this record's figures table was put to him.
 - **Origin:** timing an action to the first animation frame after it and attaching the figures as JSON comes from the
   owner's public repository github.com/hniedner/ontoprism (Apache-2.0, `frontend/e2e/repositories.spec.ts` at
   `e4f05c25`), as an idea; no code is taken.
