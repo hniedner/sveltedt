@@ -2,7 +2,7 @@
 // stacked triangles, the borders of the mark's `::before` (up) and `::after` (down) clipped to triangles, muted or full,
 // and the rank in the place of the missing triangle in an order of more than one column. The mark is the one hidden
 // element of the header cell (SORT-13).
-import { expect, test, type Locator, type Page } from "@playwright/test";
+import { expect, test, type Locator, type Page } from "./fixture.ts";
 import { computed, contrast } from "./colours.ts";
 import { expectNoToken, type TableWindow } from "./reads.ts";
 

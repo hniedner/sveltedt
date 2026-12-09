@@ -2,7 +2,7 @@
 // FILT-68), against site/filter-dialog.html with `?search`, which shows the search field. The real clock runs: a test
 // waits for a call rather than moving time; where only Enter may apply, `?delay=60000` keeps the pause from applying.
 import AxeBuilder from "@axe-core/playwright";
-import { expect, test, type Page, type TestInfo } from "@playwright/test";
+import { expect, test, type Page, type TestInfo } from "./fixture.ts";
 import { axeClean, paste } from "./reads.ts";
 
 type SearchWindow = Window & {

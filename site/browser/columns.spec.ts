@@ -1,7 +1,7 @@
 // The column chooser's statements (spec/table.md section 12) against site/columns.html: the button "Columns", its
 // dialog, and the words of the columns. The dialog is counted by its role and name, never by whether it is visible. The
 // page applies every `oncolumnstate` as an application does, unless `?still` is given, and records each call.
-import { expect, test, type Locator, type Page } from "@playwright/test";
+import { expect, test, type Locator, type Page } from "./fixture.ts";
 import {
   box,
   calls,

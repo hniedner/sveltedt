@@ -4,7 +4,7 @@
 // end, not sortable, with a filter; with &resizable, 200 px wide and resizable). A part is found by its place in the
 // cell, not by its class or text, so a later sort mark of another shape keeps these rows; a column's separator, found
 // by its role, is no part.
-import { expect, test, type Locator, type Page } from "@playwright/test";
+import { expect, test, type Locator, type Page } from "./fixture.ts";
 import { headerOf, set } from "./columns-page.ts";
 
 type Measure = {

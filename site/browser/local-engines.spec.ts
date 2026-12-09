@@ -1,6 +1,6 @@
 // LOCAL-16 and LOCAL-46 (spec/local.md) in each engine of playwright.config.ts: the source guards what an engine's own
 // Date.parse and regular expressions do differently, and the unit tests run in Node (V8) only.
-import { expect, test } from "@playwright/test";
+import { expect, test } from "./fixture.ts";
 import { EMPTY, READS_AS } from "../../test/date-texts.ts";
 import { loadLocalQuery, type InPage } from "./local-query.ts";
 

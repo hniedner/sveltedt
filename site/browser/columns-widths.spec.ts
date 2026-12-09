@@ -5,7 +5,7 @@
 // and name, and every width is read from a header cell's border box. The chooser's "Narrower" and "Wider" (COL-32,
 // COL-34, COL-35's press, COL-36's words) follow COL-36's separator row; COL-21's "no Narrower or Wider in the chooser"
 // row is a component row (src/lib/column-chooser.test.ts). The drag of a separator (COL-31, COL-37) is at the end.
-import { expect, test, type Locator, type Page } from "@playwright/test";
+import { expect, test, type Locator, type Page } from "./fixture.ts";
 import {
   beginDrag,
   calls,
