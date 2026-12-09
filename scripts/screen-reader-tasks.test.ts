@@ -3,7 +3,12 @@
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { test } from "node:test";
-import { DRIVEN, readTasks, words } from "./screen-reader-tasks.ts";
+import {
+  DRIVEN,
+  oneAnnouncement,
+  readTasks,
+  words,
+} from "./screen-reader-tasks.ts";
 
 const DOC = readFileSync(
   new URL("../docs/screen-reader-tasks.md", import.meta.url),
@@ -92,4 +97,21 @@ test("a phrase matches on word boundaries only, with its punctuation as written"
   );
   assert.match("Ein Bär", words("Bär"));
   assert.doesNotMatch("Bären", words("Bär"));
+});
+
+test("the focus step's Ctrl+Home is one announcement, unless the step's keys ran late after it (#738)", () => {
+  // Each page's phrase as NVDA spoke it in all 269 green focus steps of the #730 proof runs (270 steps, one red), in
+  // all three browsers
+  assert.ok(oneAnnouncement("heading, level 1, Pager"));
+  assert.ok(oneAnnouncement("button, Export"));
+  assert.ok(
+    oneAnnouncement("out of table, out of region, heading, level 1, Sort"),
+  );
+  // Firefox, run 48384785752: the late Tab's focus, 162 ms after Ctrl+Home's phrase, in the same capture
+  assert.ok(
+    !oneAnnouncement(
+      "heading, level 1, Pager. Items pages, navigation landmark, First page, button, unavailable",
+    ),
+  );
+  assert.ok(!oneAnnouncement(""));
 });

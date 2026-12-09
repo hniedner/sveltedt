@@ -11,7 +11,12 @@ import { readFileSync } from "node:fs";
 import { writeFile } from "node:fs/promises";
 import { release } from "node:os";
 import { fileURLToPath } from "node:url";
-import { DRIVEN, readTasks, words } from "../scripts/screen-reader-tasks.ts";
+import {
+  DRIVEN,
+  oneAnnouncement,
+  readTasks,
+  words,
+} from "../scripts/screen-reader-tasks.ts";
 
 // The task script of PRD-A5 with NVDA (docs/screen-reader-tasks.md). The table there holds every expected phrase,
 // read by scripts/screen-reader-tasks.ts; this file holds the keys. Each row is checked on the one announcement its
@@ -231,6 +236,26 @@ async function open(
     throw error;
   }
   requireFront(rows, "after the focus step", testInfo, await settled());
+  // The focus step ends with a captured Ctrl+Home. A freeze in NVDA can hold the step's earlier keys until after it,
+  // and the late Tab's focus then moves the reading cursor into the page (#738): its phrase joins Ctrl+Home's in the
+  // capture. Ctrl+Home is pressed once more, shown as a repair, as it is when NVDA spoke nothing in the capture's 15 s;
+  // a second miss fails the test. A late phrase after the capture's 1 s of silence is not caught here (none in 270
+  // focus steps of the #730 runs); it joins the test's first capture, and that row fails if the late focus moved the
+  // reading cursor.
+  // What a capture that is not one announcement heard: nothing within the patch's first-phrase wait, or more phrases
+  const heard = (said: string): string =>
+    said === "" ? "nothing within 15 s" : `"${said}"`;
+  const first = await nvda.lastSpokenPhrase();
+  if (oneAnnouncement(first)) return;
+  const description = `the focus step's Ctrl+Home heard ${heard(first)}: Ctrl+Home again`;
+  testInfo.annotations.push({ type: "repaired", description });
+  console.warn(`${testInfo.title}: ${description}`);
+  await nvda.press("Control+Home");
+  const again = await nvda.lastSpokenPhrase();
+  if (!oneAnnouncement(again))
+    throw new Error(
+      `Could not check: the focus step's Ctrl+Home heard ${heard(first)}, and Ctrl+Home again heard ${heard(again)}`,
+    );
 }
 
 test("the table, its rows and a cell with its header", async ({
