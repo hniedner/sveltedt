@@ -339,6 +339,7 @@ of the reviewed allow-list.
   | the same patch entry in `consumer/pnpm-workspace.yaml` | finding |
   | a patch entry for a version `windows/package.json` does not pin | finding |
   | a patch entry whose file is not a tracked `windows/patches/` file | finding |
+  | a patch entry whose file is `windows/package.json` | finding |
   | a patch entry for a package `allowBuilds` allows | finding |
 
   For each folder the statement applies when the repository tracks its `package.json` or `pnpm-workspace.yaml`; with
