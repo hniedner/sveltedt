@@ -34,7 +34,12 @@ import {
   testRun,
 } from "./gate-step.ts";
 import type { Result, VitestReport } from "./gate-step.ts";
-import { coverageSpecs, figureFrom, notMinified } from "./browser-coverage.ts";
+import {
+  CONSUMER_SPEC,
+  coverageSpecs,
+  figureFrom,
+  notMinified,
+} from "./browser-coverage.ts";
 import type { Figure } from "./browser-coverage.ts";
 import { check as diffCoverage } from "./diff-coverage.ts";
 import { privateTemp, reportLitter } from "./no-litter.ts";
@@ -632,8 +637,9 @@ const pwBad = ([file, title, t]: PwRow): string[] => {
 /**
  * diff-coverage's browser figure (G4): the site built afresh, unminified with source maps, into a folder of its own
  * (site/dist stays the minified build the other steps measure), served by site/server.ts from there, and the
- * browser specs but budget/'s and the consumer's run against it in the chromium project, whose fixture writes each
- * test's V8 coverage; every test must pass. Null when no browser spec is tracked.
+ * browser specs but budget/'s run against it in the chromium project, whose fixture writes each test's V8 coverage;
+ * the consumer's development server compiles src/lib (source mode, consumer-serve.ts). Every test must pass. Null when
+ * no browser spec is tracked.
  */
 async function browserCoverage(
   root: string,
@@ -656,8 +662,8 @@ async function browserCoverage(
     if (typeof built !== "number") return built;
     const run = pwJudge(
       playwright(root, ["chromium"], PW_MAIN.file, {
+        SDT_CONSUMER_SOURCE: "1",
         SDT_SITE_DIR: dist,
-        SDT_SITE_ONLY: "1",
         SDT_V8_DIR: v8,
       }),
       specs,
@@ -665,7 +671,9 @@ async function browserCoverage(
       ["chromium"],
       PW_MAIN.dir,
     );
-    return run.code === PASS ? await figureFrom(root, dist, v8) : run;
+    return run.code === PASS
+      ? await figureFrom(root, dist, v8, specs.includes(CONSUMER_SPEC))
+      : run;
   } finally {
     rmSync(dir, { recursive: true, force: true });
   }

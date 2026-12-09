@@ -40,6 +40,62 @@ export const PORTS = {
   bootstrap: 4179,
 };
 export type Ports = typeof PORTS;
+
+/**
+ * Source mode (SDT_CONSUMER_SOURCE=1, set by diff-coverage's run only, G4): the Tailwind 4 app's development server
+ * starts with this config, written into the copy. It takes the app's own and resolves each entry of the package's
+ * exports to its file under the root's src/lib, so the server compiles src/lib and maps each module onto it; the
+ * other servers keep the packed package.
+ */
+export const SOURCE_CONFIG = "vite.source.config.js";
+
+/** The root's package.json: its name and its exports, each a path or a map of conditions to paths. */
+const rootPackage = (root: string) =>
+  JSON.parse(readFileSync(join(root, "package.json"), "utf8")) as {
+    name: string;
+    exports: Record<string, string | Record<string, string>>;
+  };
+
+/** One exact alias per entry of the root package.json's `exports`: the entry's name to its file under the root. */
+export function sourceAliases(
+  root: string,
+): { find: RegExp; replacement: string }[] {
+  const pkg = rootPackage(root);
+  return Object.entries(pkg.exports).map(([entry, to]) => {
+    const target = typeof to === "string" ? to : (to.svelte ?? to.default);
+    const name = `${pkg.name}${entry.slice(1)}`.replace(
+      /[.*+?^${}()|[\]\\/]/g,
+      "\\$&",
+    );
+    return { find: new RegExp(`^${name}$`), replacement: join(root, target) };
+  });
+}
+
+/** The text of SOURCE_CONFIG for `root`: the app's config merged with the aliases, one Svelte, src/lib served too. */
+const sourceConfig = (root: string): string =>
+  `import { mergeConfig, searchForWorkspaceRoot } from "vite";
+import base from "./vite.config.js";
+
+export default mergeConfig(base, {
+  resolve: {
+    alias: [
+${sourceAliases(root)
+  .map(
+    (a) =>
+      `      { find: new RegExp(${JSON.stringify(a.find.source)}), replacement: ${JSON.stringify(a.replacement)} },`,
+  )
+  .join("\n")}
+    ],
+    dedupe: ["svelte"],
+  },
+  optimizeDeps: { exclude: [${JSON.stringify(rootPackage(root).name)}] },
+  server: {
+    fs: {
+      allow: [searchForWorkspaceRoot(process.cwd()), ${JSON.stringify(join(root, "src", "lib"))}],
+    },
+  },
+});
+`;
 /** CON-08's second row: a route whose `img` has another `src` on the server than in the browser. */
 export const MISMATCH = `<script lang="ts">
   const src = typeof window === "undefined" ? "/a.png" : "/b.png";
@@ -227,13 +283,14 @@ interface Spec {
 }
 
 /** The servers in their launch order; the Tailwind 4 app's production server last, as Playwright waits on it alone. */
-function specs(copy: string, ports: Ports): Spec[] {
+function specs(copy: string, ports: Ports, source: boolean): Spec[] {
   const plain = join(copy, "plain");
   const dev = (
     name: string,
     cwd: string,
     port: number,
     paths: string[],
+    config: string[] = [],
   ): Spec => ({
     name,
     cmd: join(cwd, "node_modules", ".bin", "vite"),
@@ -244,6 +301,7 @@ function specs(copy: string, ports: Ports): Spec[] {
       "--port",
       String(port),
       "--strictPort",
+      ...config,
     ],
     cwd,
     env: childEnv(),
@@ -259,7 +317,13 @@ function specs(copy: string, ports: Ports): Spec[] {
   });
   return [
     // The first request compiles a route: both are asked for once before the tests start
-    dev("the development server", copy, ports.dev, ["/", "/mismatch"]),
+    dev(
+      "the development server",
+      copy,
+      ports.dev,
+      ["/", "/mismatch"],
+      source ? ["--config", SOURCE_CONFIG] : [],
+    ),
     dev("the plain development server", plain, ports.plainDev, ["/"]),
     prod("the plain production server", plain, ports.plainProd),
     prod("the control server", join(copy, "plain-control"), ports.control),
@@ -276,8 +340,9 @@ function specs(copy: string, ports: Ports): Spec[] {
  * Plants what the development servers and the control need (the Tailwind 4 app's mismatch route and its app.css
  * without the package's stylesheet; the plain app's layout without its import; the control, built), or returns why it
  * could not; then launches the servers one by one, each once the one before answers, the Tailwind 4 app's production
- * server last: so when 4174 answers, so do the others. A stop function and a promise of why a server died later, or
- * what failed.
+ * server last: so when 4174 answers, so do the others. With `source` (the root whose src/lib it compiles) the Tailwind
+ * 4 app's development server starts in source mode. A stop function and a promise of why a server died later, or what
+ * failed.
  */
 export async function start(
   copy: string,
@@ -285,6 +350,7 @@ export async function start(
   ms = 60_000,
   log?: string,
   launched: ChildProcess[] = [],
+  source?: string,
 ): Promise<{ stop: () => void; died: Promise<string> } | string> {
   if (log) {
     mkdirSync(dirname(log), { recursive: true });
@@ -309,6 +375,7 @@ export async function start(
     join(copy, "src", "routes", "mismatch", "+page.svelte"),
     MISMATCH,
   );
+  if (source) writeFileSync(join(copy, SOURCE_CONFIG), sourceConfig(source));
   // Each child goes into `launched` as it starts, so the caller can stop it while start still waits
   const servers: Server[] = [];
   const stop = (): void => {
@@ -316,7 +383,7 @@ export async function start(
   };
   let report: (why: string) => void = () => undefined;
   const died = new Promise<string>((resolve) => (report = resolve));
-  for (const spec of specs(copy, ports)) {
+  for (const spec of specs(copy, ports, source !== undefined)) {
     // A port that answers before its server starts is held by another process, which the tests would then read
     const [first] = spec.urls;
     if (first && (await answers(first))) {
@@ -390,6 +457,7 @@ async function main(argv: string[]): Promise<number> {
     undefined,
     join(root, "test-results", "consumer-serve.log"),
     launched,
+    process.env.SDT_CONSUMER_SOURCE === "1" ? root : undefined,
   );
   if (typeof started === "string") return fail(started);
   console.log(

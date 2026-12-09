@@ -304,7 +304,7 @@ test("diff-coverage: the src/lib floor reads the merged figure", () => {
   assert.deepEqual(zero.details, ["src/lib/a.ts: 1 of 10 lines uncovered"]);
 });
 // @spec("GATE-01")
-test("diff-coverage: on the planted canary the browser figure takes line 9 and leaves only line 5 uncovered", async () => {
+test("diff-coverage: on the planted canary the browser figure takes line 9 and the development server's line 8, and leaves lines 5 and the development server's 9 uncovered", async () => {
   const planted = canaryRoot();
   const diff = readFileSync(join(planted, "change.diff"), "utf8");
   const lcov = readFileSync(join(planted, "lcov.info"), "utf8");
@@ -312,14 +312,17 @@ test("diff-coverage: on the planted canary the browser figure takes line 9 and l
   assert.deepEqual(without.details, [
     "src/lib/canary.ts:5",
     "src/lib/canary.ts:9",
+    "src/lib/dev-canary.ts:8",
+    "src/lib/dev-canary.ts:9",
   ]);
   assert.equal(
     libraryFloor(lcov, planted, ["src/lib/canary.ts"]).details[0],
     "src/lib/canary.ts: 2 of 5 lines uncovered",
   );
-  const entries = JSON.parse(
-    readFileSync(join(planted, "v8.json"), "utf8"),
-  ) as ScriptCoverage[];
+  const entries = ["v8.json", "dev.json"].flatMap(
+    (f) =>
+      JSON.parse(readFileSync(join(planted, f), "utf8")) as ScriptCoverage[],
+  );
   const figure = await browserFigure(
     planted,
     join(planted, "site", "dist"),
@@ -329,7 +332,9 @@ test("diff-coverage: on the planted canary the browser figure takes line 9 and l
   assert.equal(r.code, FINDING);
   assert.deepEqual(r.details, [
     "src/lib/canary.ts:5",
+    "src/lib/dev-canary.ts:9",
     "browser: src/lib/canary.ts:9",
+    "browser: src/lib/dev-canary.ts:8",
   ]);
   const floor = libraryFloor(lcov, planted, ["src/lib/canary.ts"], figure);
   assert.deepEqual(floor.details, [

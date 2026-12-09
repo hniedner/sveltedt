@@ -30,6 +30,8 @@ import {
   PLAIN_IMPORT,
   PORTS,
   SECOND,
+  SOURCE_CONFIG,
+  sourceAliases,
   start,
 } from "./consumer-serve.ts";
 import type { Ports } from "./consumer-serve.ts";
@@ -144,6 +146,54 @@ test(
     assert.equal((await fetch(`http://127.0.0.1:${ports.prod}/`)).status, 200);
     started.stop();
     assert.ok(await allClosed(ports), "a server still answers after stop");
+  },
+);
+// The repository whose src/lib a source-mode development server compiles
+const ROOT = join(HERE, "..");
+test("source mode: each entry of the package's exports, and nothing else, resolves to its file under src/lib", () => {
+  const aliases = sourceAliases(ROOT);
+  const to = (spec: string): string | undefined =>
+    aliases.find((a) => a.find.test(spec))?.replacement;
+  assert.equal(to("@coding_doc/sveltedt"), join(ROOT, "src/lib/index.ts"));
+  assert.equal(
+    to("@coding_doc/sveltedt/local"),
+    join(ROOT, "src/lib/local/index.ts"),
+  );
+  assert.equal(
+    to("@coding_doc/sveltedt/styles.css"),
+    join(ROOT, "src/lib/styles.css"),
+  );
+  assert.equal(to("@coding_doc/sveltedt/localx"), undefined);
+  assert.equal(to("@coding_doc/sveltedt/dist/index.js"), undefined);
+});
+test(
+  "start: in source mode the Tailwind 4 app's development server alone starts with the written source config",
+  { timeout: 30_000 },
+  async () => {
+    // Each fake development server writes its arguments into its own folder before it listens
+    const record = `require("node:fs").writeFileSync("dev-args", JSON.stringify(process.argv.slice(2))); ${GOOD.dev}`;
+    const copy = fake({
+      dev: record,
+      prod: GOOD.prod,
+      plain: { dev: record, prod: GOOD.prod },
+    });
+    const ports = await freePorts();
+    const started = await start(copy, ports, 5000, undefined, [], ROOT);
+    assert.ok(
+      typeof started !== "string",
+      `the servers did not start: ${typeof started === "string" ? started : ""}`,
+    );
+    after(() => started.stop());
+    const args = (dir: string): string[] =>
+      JSON.parse(readFileSync(join(dir, "dev-args"), "utf8")) as string[];
+    assert.deepEqual(args(copy).slice(-2), ["--config", SOURCE_CONFIG]);
+    assert.ok(!args(join(copy, "plain")).includes("--config"));
+    assert.ok(
+      readFileSync(join(copy, SOURCE_CONFIG), "utf8").includes(
+        JSON.stringify(join(ROOT, "src/lib/index.ts")),
+      ),
+    );
+    started.stop();
   },
 );
 test(

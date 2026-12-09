@@ -7,6 +7,7 @@ import { test } from "node:test";
 import {
   browserFigure,
   coverageSpecs,
+  DEV_ORIGIN,
   figureFrom,
   notMinified,
   readEntries,
@@ -28,6 +29,13 @@ function copy(): string {
 }
 const figureOf = (root: string, entries = entriesOf(root)) =>
   browserFigure(root, join(root, "site", "dist"), entries);
+// The canary's development-server entry (dev.json): `src/lib/dev-canary.ts` as a Vite development server sent it, its
+// url under the root written /@fs/ROOT/ as the fixture writes it. Re-recorded by serving a folder that holds the module
+// under src/lib/ and esm-env under node_modules/ with `vite`, calling `warned(true)` in Chromium with JS coverage on,
+// and keeping the module's entry (url, functions, source); the folder's own path must not appear in the source.
+const DEV_FILE = "src/lib/dev-canary.ts";
+const devOf = (root: string): ScriptCoverage[] =>
+  JSON.parse(readFileSync(join(root, "dev.json"), "utf8")) as ScriptCoverage[];
 
 // @spec("GATE-01")
 test("browser figure: the planted V8 coverage gives the unreached line 0 and the reached lines hits", async () => {
@@ -36,6 +44,20 @@ test("browser figure: the planted V8 coverage gives the unreached line 0 and the
   assert.equal(lines.get(5), 0);
   assert.ok((lines.get(4) ?? 0) > 0, "line 4 ran");
   assert.ok((lines.get(9) ?? 0) > 0, "line 9 ran");
+});
+// @spec("GATE-01")
+test("browser figure: a development server's script counts the development-only line it ran and not the one it did not", async () => {
+  const lines = (await figureOf(CANARY, devOf(CANARY))).get(DEV_FILE);
+  assert.ok(lines, "no figure for src/lib/dev-canary.ts");
+  assert.ok((lines.get(8) ?? 0) > 0, "line 8 ran");
+  assert.equal(lines.get(9), 0);
+});
+test("browser figure: a development server's script outside the root's src/ adds nothing, the consumer's own included", async () => {
+  const [entry] = devOf(CANARY);
+  const at = (url: string) => figureOf(CANARY, [{ ...entry, url }]);
+  // The consumer app's own src/lib is served from its root, not under /@fs/
+  assert.equal((await at(`${DEV_ORIGIN}/src/lib/dev-canary.ts`)).size, 0);
+  assert.equal((await at(`${DEV_ORIGIN}/@fs/ROOT/site/dev-canary.ts`)).size, 0);
 });
 test("browser figure: a script the site's origin did not serve is ignored", async () => {
   const root = copy();
@@ -114,8 +136,8 @@ const dumped = (root: string, entries: unknown = entriesOf(root)): string => {
   put(root, "v8/test-1.json", JSON.stringify(entries));
   return join(root, "v8");
 };
-const readOf = (root: string, v8: string) =>
-  figureFrom(root, join(root, "site", "dist"), v8);
+const readOf = (root: string, v8: string, consumer = false) =>
+  figureFrom(root, join(root, "site", "dist"), v8, consumer);
 const cannot = (r: unknown, why: RegExp): void => {
   assert.ok(!(r instanceof Map), "a figure, not a result");
   const { code, summary, details } = r as {
@@ -170,7 +192,32 @@ test("browser run: a figure that maps no file under src/ cannot be checked", asy
   writeFileSync(mapFile, JSON.stringify(map));
   cannot(await readOf(root, dumped(root)), /lists no file under src\//);
 });
-test("browser run: the specs it runs are the browser specs but budget/'s and the consumer's", () => {
+// @spec("GATE-01")
+test("browser run: a run that took the consumer's specs reads its development server's scripts, and cannot be checked without one", async () => {
+  const root = copy();
+  const r = await readOf(
+    root,
+    dumped(root, [...entriesOf(root), ...devOf(root)]),
+    true,
+  );
+  assert.ok(r instanceof Map, JSON.stringify(r));
+  assert.equal(r.get(DEV_FILE)?.get(9), 0);
+  cannot(await readOf(root, dumped(root), true), /development server/);
+});
+// @spec("GATE-01")
+test("browser run: a development server's script without its inline source map cannot be checked and is named", async () => {
+  const root = copy();
+  const [entry] = devOf(root);
+  const bare = {
+    ...entry,
+    source: entry.source?.replace(/\/\/# sourceMappingURL=\S+/, ""),
+  };
+  cannot(
+    await readOf(root, dumped(root, [...entriesOf(root), bare]), true),
+    /dev-canary\.ts/,
+  );
+});
+test("browser run: the specs it runs are the browser specs, the consumer's included, but budget/'s", () => {
   assert.deepEqual(
     coverageSpecs(
       new Set([
@@ -182,6 +229,10 @@ test("browser run: the specs it runs are the browser specs but budget/'s and the
         "site/browser/b.spec.ts",
       ]),
     ),
-    ["site/browser/a.spec.ts", "site/browser/b.spec.ts"],
+    [
+      "site/browser/a.spec.ts",
+      "site/browser/b.spec.ts",
+      "site/browser/consumer.spec.ts",
+    ],
   );
 });
