@@ -3,6 +3,7 @@
     DataTable,
     type DataTableColumn,
     type DataTableColumnState,
+    type DataTableDensity,
     type DataTableFilterState,
     type DataTableMessages,
     type DataTableSortEntry,
@@ -21,7 +22,7 @@
   // (FILT-65). `?nostate` passes no `oncolumnstate` (COL-13). `?widths` is the page of the column widths (COL-21,
   // COL-22, COL-33, COL-35, COL-36): the region is 600 px wide, the first column's left padding of COL-27 is dropped
   // (it would add 320 px to Name's width), and row 1's Name is "Supercalifragilisticexpialidocious". A test sets
-  // `cellBorders` through window.__table.set. `?words` also words the separator ("Breite Name") and the chooser's width
+  // `cellBorders` and `density` through window.__table.set. `?words` also words the separator ("Breite Name") and the chooser's width
   // buttons ("Schmaler", "Breiter", COL-36). `?footer` is the page of the column footers (FTR-04, FTR-05, FTR-09), off by
   // default so the other specs keep their cells and rows: Name's footer is "2 items", Code has `align: 'end'` and the
   // footer "C", Date's footer is a snippet (the text "Latest" in an `em`); it combines with `?widths`.
@@ -40,6 +41,7 @@
   let sort = $state.raw<DataTableSortEntry[]>([]);
   let status = $state.raw<"loading" | "ready">("ready");
   let cellBorders = $state.raw(false);
+  let density = $state.raw<DataTableDensity>("normal");
   const calls: {
     oncolumnstate: unknown[];
     onsort: unknown[];
@@ -67,6 +69,7 @@
         sort?: DataTableSortEntry[];
         status?: "loading" | "ready";
         cellBorders?: boolean;
+        density?: DataTableDensity;
       }): void => {
         for (const key of Object.keys(next))
           if (
@@ -76,6 +79,7 @@
               "sort",
               "status",
               "cellBorders",
+              "density",
             ].includes(key)
           )
             throw new Error(`unknown prop ${key}`);
@@ -84,6 +88,7 @@
         if (next.sort) sort = next.sort;
         if (next.status) status = next.status;
         if (next.cellBorders !== undefined) cellBorders = next.cellBorders;
+        if (next.density) density = next.density;
       },
     },
   });
@@ -169,6 +174,7 @@
     {columnState}
     {status}
     {cellBorders}
+    {density}
     onreset={query.has("reset")
       ? () => {
           calls.resets += 1;
