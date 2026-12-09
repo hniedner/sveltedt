@@ -1,9 +1,10 @@
 // The real-browser statement of the focus scroll (spec/table.md section 14: STK-08), against site/sticky.html (the
-// page's parameters are listed at the top of site/src/StickyPage.svelte): 50 rows, the columns Name, Code and Date (a
-// link "Go <row>" in each Date cell), 30 columns, selection on, Name and Code `sticky`, `stickyHeader` and `stickyTop`
-// 48 with the bar, the document scrolling, the viewport 1280 by 800 CSS px unless a describe names the zoom view (640 by
-// 400 at factor 2) or the 320 view (320 by 256 at factor 4) of PRD section 4.3. "The walk" presses Tab from "Before the
-// table" through every control of the component and Shift+Tab back, and checks the focused control after each key.
+// page's parameters are listed at the top of site/src/StickyPage.svelte): 50 rows (12 for a walk), the columns Name, Code
+// and Date (a link "Go <row>" in each Date cell), 30 columns, selection on, Name and Code `sticky`, `stickyHeader` and
+// `stickyTop` 48 with the bar, the document scrolling, the viewport 1280 by 800 CSS px unless a describe names the zoom
+// view (640 by 400 at factor 2) or the 320 view (320 by 256 at factor 4) of PRD section 4.3. "The walk" presses Tab from
+// "Before the table" through every control of the component and Shift+Tab back, and checks the focused control after
+// each key.
 import { expect, test, type Locator, type Page } from "./fixture.ts";
 import { open } from "./csp.ts";
 import { shiftTabKey, tabKey, type TableWindow } from "./reads.ts";
@@ -12,7 +13,11 @@ const VIEW = { width: 1280, height: 800 };
 const ZOOM = { viewport: { width: 640, height: 400 }, deviceScaleFactor: 2 };
 const NARROW = { viewport: { width: 320, height: 256 }, deviceScaleFactor: 4 };
 
-const BASE = "?cols=30&stickyCols=name,code&select&rows=50&far";
+const BASE = "?cols=30&stickyCols=name,code&select&far";
+// A walk's rows: each kind of control is in every row, and 12 rows of 89 px still overflow each view (the page is
+// 1,233 px tall with the bar), so the way back leaves controls above the viewport for the browser to bring in under the
+// bar and the stuck header
+const WALK = 12;
 const BAR = `?stickyHeader&stickyTop=48&bar&${BASE.slice(1)}`;
 
 const region = (page: Page) =>
@@ -23,11 +28,11 @@ const header = (page: Page) => page.locator("thead th").first();
 // Code's header cell: the box column's, Name's and Code's are the first three
 const code = (page: Page) => page.locator("thead th").nth(2);
 
-// Opens the page with the table drawn: the 50 links of the Date column are there
-async function start(page: Page, query: string): Promise<void> {
-  await open(page, `/sticky.html${query}`);
+// Opens the page with `rows` rows and the table drawn: the links of the Date column are there
+async function start(page: Page, query: string, rows = 50): Promise<void> {
+  await open(page, `/sticky.html${query}&rows=${rows}`);
   await expect(region(page)).toBeVisible();
-  await expect(page.getByRole("link", { name: /^Go Row/ })).toHaveCount(50);
+  await expect(page.getByRole("link", { name: /^Go Row/ })).toHaveCount(rows);
 }
 
 // The window scrolled at once (a page with `scroll-behavior: smooth` would animate a plain scrollTo), and waited for
@@ -119,9 +124,12 @@ async function startAbove(
 
 // The window scrolled down 600 px, where the table's own header would be out of view and body rows are in view
 const AWAY = 600;
+// A walk's page scrolled down 300 px: its header (from 96 px down) would be out of view, and the page of 12 rows can
+// scroll that far in each view (433 px at 1280 by 800)
+const DOWN = 300;
 // The page's header is sticky: it holds stickyTop 48 with the document scrolled, then the page goes back to its start
 async function expectStuck(page: Page): Promise<void> {
-  await scrollWindow(page, 0, AWAY);
+  await scrollWindow(page, 0, DOWN);
   await expect
     .poll(() =>
       header(page).evaluate((cell) => cell.getBoundingClientRect().top),
@@ -131,7 +139,7 @@ async function expectStuck(page: Page): Promise<void> {
 }
 // The page's header is not sticky: it scrolls out of view with the table, while body rows are in view
 async function expectNotStuck(page: Page): Promise<void> {
-  await scrollWindow(page, 0, AWAY);
+  await scrollWindow(page, 0, DOWN);
   await expect(header(page)).not.toBeInViewport();
   await expect
     .poll(() =>
@@ -251,9 +259,11 @@ async function walk(
   await expect(before(page), "could not check: no focus").toBeFocused();
   const forward = await walkOne(page, tabKey(browserName), options);
   const back = await walkOne(page, shiftTabKey(browserName), options);
-  // Every control was visited, both ways: the sort button, the box column's boxes, the 50 Go links and the 50 Far links
-  expect(forward.names.filter((name) => /^Go Row/.test(name))).toHaveLength(50);
-  expect(forward.names.at(-1)).toBe("Far Row 050");
+  // Every control was visited, both ways: the sort button, the box column's boxes, the Go links and the Far links
+  expect(forward.names.filter((name) => /^Go Row/.test(name))).toHaveLength(
+    WALK,
+  );
+  expect(forward.names.at(-1)).toBe(`Far Row ${String(WALK).padStart(3, "0")}`);
   expect([...back.names].reverse()).toEqual(forward.names);
   const failures = [...forward.problems, ...back.problems];
   expect({ count: failures.length, first: failures.slice(0, 5) }).toEqual({
@@ -270,7 +280,7 @@ test.describe("STK-08, a control that receives keyboard focus is not left hidden
     test.use({ viewport: VIEW });
 
     test("the walk", async ({ page, browserName }) => {
-      await start(page, BAR);
+      await start(page, BAR, WALK);
       await expectStuck(page);
       await walk(page, browserName);
     });
@@ -279,7 +289,7 @@ test.describe("STK-08, a control that receives keyboard focus is not left hidden
       page,
       browserName,
     }) => {
-      await start(page, `${BAR}&rtl`);
+      await start(page, `${BAR}&rtl`, WALK);
       await expectStuck(page);
       await walk(page, browserName, { rtl: true });
     });
@@ -288,7 +298,7 @@ test.describe("STK-08, a control that receives keyboard focus is not left hidden
       page,
       browserName,
     }) => {
-      await start(page, `${BAR}&smooth`);
+      await start(page, `${BAR}&smooth`, WALK);
       // Smooth scrolling is in effect: a scroll by script 400 px down has not ended two frames later
       const early = await page.evaluate(async () => {
         const frame = () => new Promise((done) => requestAnimationFrame(done));
@@ -311,7 +321,7 @@ test.describe("STK-08, a control that receives keyboard focus is not left hidden
       page,
       browserName,
     }) => {
-      await start(page, BAR.replace("stickyTop=48", "stickyTop=100"));
+      await start(page, BAR.replace("stickyTop=48", "stickyTop=100"), WALK);
       await expectNotStuck(page);
       await walk(page, browserName);
     });
@@ -323,7 +333,7 @@ test.describe("STK-08, a control that receives keyboard focus is not left hidden
       page,
       browserName,
     }) => {
-      await start(page, BAR);
+      await start(page, BAR, WALK);
       await expectNotStuck(page);
       await walk(page, browserName);
     });
@@ -332,7 +342,7 @@ test.describe("STK-08, a control that receives keyboard focus is not left hidden
       page,
       browserName,
     }) => {
-      await start(page, BASE);
+      await start(page, BASE, WALK);
       await walk(page, browserName, { block: false });
     });
   });
