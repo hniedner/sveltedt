@@ -35,6 +35,7 @@ import {
   manifestHooks,
   otherProblems,
   OWN_PROJECTS,
+  PATCH,
   projectProblems,
   PROJECTS,
   SETTINGS,
@@ -1312,6 +1313,7 @@ export function check(root: string, rows: Row<Files>[] = ROWS): Result {
     (f) =>
       isRead(f) ||
       isSettingsFile(f) ||
+      PATCH.test(f) ||
       PNPM_LOCK.test(f) ||
       OTHER_LOCK.test(f) ||
       f === DEPENDABOT,

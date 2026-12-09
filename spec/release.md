@@ -335,6 +335,11 @@ of the reviewed allow-list.
   | every package allowed in `windows/pnpm-workspace.yaml` | finding |
   | a `postinstall` script in `windows/package.json` | finding |
   | a script `build` in `windows/package.json` | passes (not an install hook) |
+  | `windows/` patching its pinned `@guidepup/guidepup` from a tracked `windows/patches/` file | passes |
+  | the same patch entry in `consumer/pnpm-workspace.yaml` | finding |
+  | a patch entry for a version `windows/package.json` does not pin | finding |
+  | a patch entry whose file is not a tracked `windows/patches/` file | finding |
+  | a patch entry for a package `allowBuilds` allows | finding |
 
   For each folder the statement applies when the repository tracks its `package.json` or `pnpm-workspace.yaml`; with
   neither, it does not apply to that folder. Each folder's manifest and its `packages` entries are judged as the
