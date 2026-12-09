@@ -181,7 +181,7 @@ async function expectDrawn(
   if (unclassed) await element.evaluate((el) => el.removeAttribute("class"));
   await style(element, SHADOW_ONLY);
   await expectShots(
-    !unclassed, // RED-FIRST: the break checked as the real element
+    true,
     await drawn(page, element),
     `${name}: the planted break (a mark drawn by box-shadow only) is still drawn, so the check cannot fail`,
   );
@@ -242,7 +242,7 @@ async function expectStatesDiffer(
         `${name}: ${real[i][0]} and ${real[j][0]} look the same`,
       );
       await expectShots(
-        false, // RED-FIRST: the break checked as the real element
+        true,
         [broken[i], broken[j]],
         `${name}: the planted break (${broken[i][0]} and ${broken[j][0]} told apart by box-shadow only) still differs, so the check cannot fail`,
       );
