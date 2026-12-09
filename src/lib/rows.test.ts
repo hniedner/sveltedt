@@ -613,10 +613,10 @@ describe("ROWS-09", () => {
       then: [...make("a", 100), ...make("b", 250)],
       wait: 0,
     },
-    // Two frames: 17 ms runs a frame and the part it starts
+    // Two frames: 17 ms runs a frame and the part it starts; 100 + 250 + 250, so the last part ends on the last row
     {
-      name: "a mount with 500 rows, drawn after two frames",
-      then: make("a", 500),
+      name: "a mount with 600 rows, drawn after two frames",
+      then: make("a", 600),
       wait: 34,
     },
   ])(

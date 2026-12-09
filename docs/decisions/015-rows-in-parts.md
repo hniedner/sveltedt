@@ -46,10 +46,9 @@ a 70 to 73 ms long task in Chromium. No part of 250 or fewer gave a long task un
 
 At 4x CPU throttle (Chromium) no part size kept every task under 50 ms: each part's task grows with the rows already
 drawn (part 50: 51 to 64 ms; part 100: 50 to 78 ms; part 250: 61 to 98 ms), so the cost is the table's layout of
-every drawn row, not the part. **Chosen: 250** (the first part is 100 since #709, below), the same number as PRD-P6's
-threshold: the fewest parts (four for
-1000 rows), the earliest end, no long task unthrottled, a first frame at about a third of all at once, and one number
-instead of two. The final mechanism, five runs per engine, mount and swap: the frames held exactly 250, 500, 750 and
+every drawn row, not the part. **Chosen: 250**, the same number as PRD-P6's threshold: the fewest parts (four for
+1000 rows), the earliest end, no long task unthrottled, a first frame at about a third of all at once. Since #709 the
+first part is 100 and the later parts stay 250 (below), so 1000 rows come in five parts. The final mechanism, five runs per engine, mount and swap: the frames held exactly 250, 500, 750 and
 1000 rows; all rows in 151 to 183 ms unthrottled, 497 to 518 ms at 4x in Chromium, longest task 110 ms.
 
 ## The first part made smaller (#709, 2026-12-08)
@@ -72,7 +71,10 @@ medians in ms, the first part confirmed in each run:
 The two with a first part of 100 have the same first frame; parts of 100 throughout take a quarter longer to draw all
 the rows, since each part costs more with every row already drawn (above), so the later parts stay 250. Against
 250 each, all the rows take 5 to 8 % longer, published here and in the release summary, not budgeted. 1000 rows now
-come in five parts, not four: an application that waits for every row waits for one more frame.
+come in five parts, not four: an application that waits for every row waits for one more frame. The TIME-01 test's
+own runs on the Mac (30 each, medians) gave the first frame of a mount 27.0 ms with the first part of 100 against 44.0
+and 44.7 ms in two runs with parts of 250, and of a page swap 50.2 against 66.4 and 68.8 ms: the swap fell by a quarter
+there and by a third in the probe above (INFERRED: the test's harness does more work inside the frame).
 
 ## A page rendered on the server
 

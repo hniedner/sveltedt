@@ -6655,8 +6655,8 @@ before paint, once per frame in which the body's size changed. More than 250 new
 **in parts**: a first part of 100 rows, then parts of 250, so the rows drawn grow by 100, 350, 600, 850 and so on;
 the first frame that shows any new row shows only some of them, the first 100 + k × 250 new rows in the given order,
 fewer than the number of new rows, and later frames add more. The parts and the wait for a frame between them were
-chosen by probes in Chromium, Firefox and WebKit, the first part's 100 by PRD-P2's page swap (decision record 015). The application's `rows` stays the data
-throughout: the row count, the select-page box and the detail rows speak for every given row. ROWS-03 to ROWS-09 hold
+chosen by probes in Chromium, Firefox and WebKit, the first part's 100 by PRD-P2's page swap (decision record 015).
+The application's `rows` stays the data throughout: the row count, the select-page box and the detail rows speak for every given row. ROWS-03 to ROWS-09 hold
 with Svelte's `experimental.async` compile option on or off, and their simulated-DOM rows run in both compiles (the
 gate's async unit run, #688); ROWS-01, ROWS-02 and the browser row of ROWS-04 run without the option.
 
@@ -6683,9 +6683,11 @@ gate's async unit run, #688); ROWS-01, ROWS-02 and the browser row of ROWS-04 ru
   | `rows` changes from 25 rows to 1000 rows with new ids | the first 100 + k × 250 new rows, 100 + k × 250 below 1000 | all 1000 |
 
 - Reason: 1000 rows at once take one long task before the first painted frame on a slow device; parts show the first
-  rows sooner and keep the page responsive between them (PRD-P6). The test reads frames, not times: the probe saw
-  k = 1 in every run, and on a loaded runner the timer that serves a hidden page, which has no frames, may add a
-  second part before the first frame (decision record 015).
+  rows sooner and keep the page responsive between them (PRD-P6). The test reads frames, not times: the first frame
+  is expected to show the first part alone (k = 0), as the probes saw in every run, and on a loaded runner the timer
+  that serves a hidden page, which has no frames, may add a second part before the first frame (decision record
+  015). So this test checks that each frame holds a count parts can give; the exact sizes of the parts are ROWS-03's
+  and ROWS-05's rows.
 - Layer: real browser (Chromium, Firefox, WebKit).
 - Traces: PRD-P6.
 
@@ -6814,7 +6816,7 @@ own pending.
   |---|---|---|
   | a mount with 250 rows | 250, at once | none |
   | 100 rows drawn, then `rows` changes to those 100 and 250 rows with new ids | 350, at once | none |
-  | a mount with 500 rows | 500, after two frames | none |
+  | a mount with 600 rows | 600, after two frames: the last part ends on the last row | none |
 
   Break that turns it red: the table asking for one more part after the last one.
 - Reason: idle callbacks are work on the user's page with nothing left to draw (PRD-P6).
