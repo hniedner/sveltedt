@@ -116,9 +116,9 @@ jobs:
   # after another in one job, they made it the longest job by far (#473). Each job runs to its end when another fails.
   # Run in Playwright's own image (browsers and system packages inside, the example of playwright.dev/docs/ci): an apt
   # mirror stall in the install step made runs flaky. The tag must equal the pinned @playwright/test (Dependabot moves
-  # both). The limit is about twice the slowest engine's time: Firefox took 11m41, WebKit 10m47 and Chromium 8m49 on
-  # run 48373759183 (#716, MEASURED 2026-12-09); the sticky focus specs (#704) added 2m36 to Chromium and took Firefox
-  # and WebKit past the earlier 15 minutes (run 48377525236).
+  # both). The limit is about twice the slowest engine's job time without the sticky focus specs of #704 (Firefox
+  # 11m41, MEASURED 2026-12-09, run 48373759183). With them, Chromium's job rose from 8m49 to 11m25 and Firefox's and
+  # WebKit's ran past the earlier limit of 15 minutes (run 48377525236); #735 is to shorten those specs.
   browser:
     strategy:
       fail-fast: false
