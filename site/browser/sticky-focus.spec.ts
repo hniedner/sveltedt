@@ -4,7 +4,7 @@
 // 48 with the bar, the document scrolling, the viewport 1280 by 800 CSS px unless a describe names the zoom view (640 by
 // 400 at factor 2) or the 320 view (320 by 256 at factor 4) of PRD section 4.3. "The walk" presses Tab from "Before the
 // table" through every control of the component and Shift+Tab back, and checks the focused control after each key.
-import { expect, test, type Locator, type Page } from "@playwright/test";
+import { expect, test, type Locator, type Page } from "./fixture.ts";
 import { open } from "./csp.ts";
 import { shiftTabKey, tabKey, type TableWindow } from "./reads.ts";
 
