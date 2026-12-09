@@ -387,7 +387,7 @@ loaded from) or an inline `style` element.
 - Traces: PRD-W4.
 
 **POL-04** Each HTML page the build folder holds, other than the canary page, MUST raise no policy violation by the
-time it has loaded and its table has rendered.
+time it has loaded and shows what its row below names.
 - Examples (the test lists the build folder's `.html` files and reports "could not check" when the list lacks
   `index.html`; it runs every row in each engine, in this order: the response carries the strict policy (SRV-02);
   the listener's list exists; the page has loaded; the page shows what the row names; then the list holds 0 entries.

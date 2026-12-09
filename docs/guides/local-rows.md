@@ -159,12 +159,12 @@ three sorted columns, two filters and twelve changes of them:
 
 | Rows    | The rows' own memory | The rows as JSON | Cells     | Added by the source |
 | ------- | -------------------- | ---------------- | --------- | ------------------- |
-| 10,000  | CALIBRATION MB       | CALIBRATION MB   | 160,000   | CALIBRATION MB      |
-| 100,000 | CALIBRATION MB       | CALIBRATION MB   | 1,600,000 | CALIBRATION MB      |
+| 10,000  | 4.08 MB              | 3.24 MB          | 160,000   | 0.47 MB             |
+| 100,000 | 40.06 MB             | 32.52 MB         | 1,600,000 | 2.03 MB             |
 
-The first sort of a text column at 100,000 rows allocates up to about CALIBRATION MB while it ranks the rows, which
-the browser collects afterwards. These figures are for that dataset: your own rows' size as JSON is a guide to theirs,
-not a limit.
+The first sort of a column at 100,000 rows allocates up to about 12 MB while it ranks the rows (8.6 MB for Name, 12.3 MB
+for Start, a date written as text), which the browser collects afterwards. These figures are for that dataset: your own
+rows' size as JSON is a guide to theirs, not a limit.
 
 **Failures.** A sort the values cannot order, a filter on a column the map lacks, a `rows` function that throws or new
 rows that fail go to `onerror`, or to the console without it. `onerror` is optional here and required in the connection

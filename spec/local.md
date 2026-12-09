@@ -972,15 +972,14 @@ each run checked as there, and their medians written beside the 10,000-row figur
 These statements add no option. The **memory page** is the test site's `budget-memory.html` (PRD-P4): it holds
 `syntheticRows(n)` of the site's dataset from its load (n = 10,000, or the count of `?rows=`, 0 to 100,000) and, when
 the test starts it, creates the reactive wrapper over them with all 16 of its fields as columns, locale `en` and pages
-of 1000 rows, with no table (the page shows only its heading "Local source memory"); the test passes each step's
-sort and filters to the wrapper as the table would. The
-**heap figure** is Chromium's, over the DevTools Protocol: a forced collection, then `usedSize + backingStorageSize` of
-`Runtime.getHeapUsage`, read again until two readings agree. What the source **adds** at a step is that figure less
-the one read before the wrapper was created. The **sequence** is 17 steps: sort by Name; by Name and Salary; by Name,
-Salary and Start; then a filter on Department (4 of its 8 values); then one on Status as well (2 of its 3); then twelve
-changes cycling four times through three states of sort and filters among those columns (Salary descending with 3
-departments; Start and Name with the same 3 departments, a change of the sort alone; Name descending with both filters
-of step 5).
+of 1000 rows, with no table (the page shows only its heading "Local source memory"); the test passes each step's sort
+and filters to the wrapper as the table would. The **heap figure** is Chromium's, over the DevTools Protocol: a forced
+collection, then `usedSize + backingStorageSize` of `Runtime.getHeapUsage`, read again until two readings agree. What
+the source **adds** at a step is that figure less the one read before the wrapper was created. The **sequence** is 17
+steps: sort by Name; by Name and Salary; by Name, Salary and Start; then a filter on Department (4 of its 8 values);
+then one on Status as well (2 of its 3); then twelve changes cycling four times through three states of sort and filters
+among those columns (Salary descending with 3 departments; Start and Name with the same 3 departments, a change of the
+sort alone; Name descending with both filters of step 5).
 
 **LOCAL-49** On the memory page, what the local source adds per row between 10,000 and 100,000 rows MUST equal what its
 Int32Arrays hold, within a tolerance of at most 2 bytes per row, at every step of the sequence, and MUST NOT grow with
