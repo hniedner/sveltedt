@@ -20,17 +20,17 @@ export interface Release {
 
 // Each sentence is true of the views it links: where a test page only records a press, the sentence says so.
 export const release: Release = {
-  version: "0.8.3",
+  version: "0.9.0",
   features: [
     {
-      name: "Focus stays inside a row that moves",
+      name: "A sticky header",
       sentence:
-        "When rows changes while focus is on an element inside a row that stays, focus now stays on that element wherever the row moves, and a closing detail row that holds focus hands it to its row's details button also when the row moves in the same change; until now the move dropped focus to the page body. The selection page holds the rows and detail rows the browser tests move; it has no control of its own that moves rows.",
+        "With stickyHeader the header row sticks stickyTop CSS px below the viewport's top, under the application's fixed bar, while the page scrolls the rows under it, opaque over them; it sticks only while stickyTop plus its height is at most 30 % of the viewport's height, and a wide table then scrolls the page sideways: the sticky page with a 48 px bar shows 200 rows under a header that stays below the bar.",
       views: [
         {
-          label: "The selection page",
-          href: "/select.html",
-          shows: "Go Beta",
+          label: "The sticky page with a 48 px bar",
+          href: "/sticky.html?stickyHeader&stickyTop=48&bar",
+          shows: "Go Row 200",
         },
       ],
     },

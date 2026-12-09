@@ -36,8 +36,12 @@ export class TableView {
 
   // Built only while a component initialises (its effects need that context), at the place the table's script gives
   // it. `pending` is read in the first effect, so a change of it reruns that one; `region` is the element the Tab stop
-  // belongs to, null while there is none
-  constructor(pending: () => boolean, region: () => HTMLElement | null) {
+  // belongs to, null while there is none; `flow` is true while the region scrolls nothing (STK-09)
+  constructor(
+    pending: () => boolean,
+    region: () => HTMLElement | null,
+    flow: () => boolean,
+  ) {
     this.#region = region;
     // 1 s of pending without a gap shows the indicator (STATE-09); a gap clears the delay. Once nothing is pending and
     // the minimum has passed, the indicator goes (STATE-10) and the still-loading text with it (STATE-12)
@@ -73,12 +77,14 @@ export class TableView {
     // is not supported: it would scroll vertically without a stop). Watched on the region (the viewport's width) and on
     // the region's children, the table (its columns and rows). The attribute is written here, not in the markup, where
     // Svelte flags a dynamic tabindex on a region (a11y_no_noninteractive_tabindex). Without a ResizeObserver (an
-    // adopter's jsdom test) there is no stop.
+    // adopter's jsdom test) there is no stop. With the sticky header the region scrolls nothing, so it is never a stop
+    // (STK-09); `flow` is read here, so turning it on reruns the effect, whose observer reports at once
     $effect(() => {
       const box = region();
+      const flowing = flow();
       if (!box || typeof ResizeObserver === "undefined") return;
       const observer = new ResizeObserver(() => {
-        if (box.scrollWidth > box.clientWidth) box.tabIndex = 0;
+        if (!flowing && box.scrollWidth > box.clientWidth) box.tabIndex = 0;
         // A focused region keeps a stop for its focus (FILT-50): with none, the browser would move focus to the body.
         // :focus, not document.activeElement, which is the shadow host for a table inside a shadow root
         else if (box.matches(":focus")) holdFocus(box);

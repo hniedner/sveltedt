@@ -1,10 +1,20 @@
 ## What changed for adopters
 
-- Focus inside a row that moves: when `rows` changes while focus is on an element inside a row that stays (its details button, its selection box, a link in its cell or in its open detail row), focus now stays on that element wherever the row moves. Until now, a row that the change moved to another place dropped focus to the page body, because a moved row's elements are taken out of the document and put back. The same holds where `expanded` closes a detail row that holds focus while its row moves in the same change: focus goes to the row's details button, as it already did for a row that stays in place. It holds in an application compiled with Svelte's `experimental.async` option too, where the move had already dropped focus before the table could hand it to the button. Where a row moves out of view, the window may follow focus to it. An element that the application's own snippet draws anew is not the same element, and focus on it falls as before.
+- A sticky header: with `stickyHeader`, the header row sticks `stickyTop` CSS px below the top of the viewport (the
+  height of your fixed app bar) while the page scrolls the rows under it, and the rows never show through it. It
+  sticks only while `stickyTop` plus its height is at most 30 % of the viewport's height, so on a small or zoomed
+  screen it scrolls with the table. With it, the table's region scrolls nothing itself: a wide table scrolls the page
+  sideways, toolbar and status line included. Keep every ancestor's `overflow` at `visible` or `clip`, or the header
+  cannot stick. A `stickyTop` that is not a finite number of 0 or more shows the invalid-input alert, with the code
+  `stickyTopInvalid`.
+- The table's borders are drawn as separate borders with no spacing instead of collapsed ones; every border is one
+  cell's side, so they look the same, and a stuck header keeps its rule.
 
 ## Upgrade impact
 
-Not breaking. A table whose rows keep their order behaves as before; a focused element in a moved row receives one more `focus` event, as focus returns to it after the move.
+Not breaking. Without `stickyHeader` the table behaves as before. A stylesheet of yours that relied on
+`border-collapse: collapse` on the table, for example a border on a row, now needs the cells to carry it, or its own
+`border-collapse` rule.
 
 ## Security
 

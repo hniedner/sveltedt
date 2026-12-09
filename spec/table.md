@@ -1391,11 +1391,13 @@ unchanged.
 - Traces: PRD-B19.
 
 **FOOT-02** While mounted and after unmount, the table MUST hold no event listener on `document` or `window` beyond
-those Svelte adds for any component.
+those Svelte adds for any component, and after unmount none on a media query list it watched (STK-04).
 - Example: before the first mount, wrap `addEventListener` and `removeEventListener` on `document` and `window`; mount
   and unmount a control component that handles every event type the table's own elements handle to measure the listeners Svelte itself
   delegates to the document, which are excluded. Then mount the table through the states of FOOT-01: while it is
   mounted, the listeners added minus those removed, per target and event type, are none; after unmount, likewise none.
+  Then, with `matchMedia` replaced by one that records the lists it returns, mount the table with `stickyHeader`, turn
+  it off and on, and unmount it: some list got a `change` listener, and after unmount every list holds none.
 - Reason: a global listener outlives the component or fights the app's own handlers.
 - Layer: component.
 - Traces: PRD-B19.
@@ -5239,22 +5241,23 @@ sideways (A11Y-12) and sticky columns stick inside it (STK-13). All statements h
 Chromium, Firefox and WebKit, on a page whose document scrolls, in a 1280 by 800 CSS px viewport unless a row names the
 zoom or the 320 view of PRD section 4.3. In the examples the table has 200 rows and the columns Name (sortable), Code
 and Date, each Date cell holding a link "Go <row>"; "the bar" is a fixed element of the page `stickyTop` px tall at the
-viewport top. A later branch states the paint order and opacity of the stuck parts (PRD-T2), the progress indicator beside the stuck header
-(PRD-B22), the offsets after a viewport resize (STK-05), the order emitted while sticky columns are given, the zoom
-view's 2.4.11 row, and that no listener on `window`, `document` or a media query outlives the table. The footer cells of
-section 20 stick with their column.
+viewport top. The header's paint order and opacity are STK-16's; that no listener on a media query outlives the table
+is FOOT-02's; the status line is never under the stuck header because it sits above the table (PRD-B22), which needs no
+statement. A later branch states the stuck columns' paint order, the offsets after a viewport resize (STK-05), the
+order emitted while sticky columns are given, the zoom view's 2.4.11 row, and that the footer cells of section 20 stick
+with their column.
 
 **STK-01** With `stickyHeader`, the header row MUST stay at `stickyTop` below the viewport top while the document
 scrolls its body rows under it.
 - Examples (the test runs every row; the window scrolled down 3000 CSS px):
 
-  | `stickyTop` | Header row's top edge |
+  | `stickyTop` | Top edge of the header cells |
   |---|---|
   | 0 | within 1 px of the viewport top |
   | 48, with the bar | within 1 px of 48 |
 
   The first body row visible below the header is not row 1. Without `stickyHeader`, the header row scrolls out of
-  view with the table.
+  view with the table. The header's boxes are its cells'.
 - Reason: column labels stay readable on long pages, below the application's bar (PRD-B14).
 - Layer: real browser (Chromium, Firefox, WebKit).
 - Traces: PRD-B14.
@@ -5271,6 +5274,7 @@ viewport's height; otherwise it scrolls with the table.
   | the 320 view (320 by 256) | 48 | scrolled out of view with the table |
   | 1280 by 800, then the viewport resized to 1280 by 256 | 48 | scrolled out of view, after the resize |
   | 1280 by 256, then resized to 1280 by 800 | 48 | sticks at 48, after the resize |
+  | 1280 by 800 | 48, then 250 (250 plus the header is over 240) | sticks at 48, then scrolled out of view with the table |
 
 - Reason: on small or zoomed screens a sticky band would take the page (PRD-B14; Understanding Reflow advises static
   positioning there).
@@ -5279,9 +5283,15 @@ viewport's height; otherwise it scrolls with the table.
 
 **STK-09** With `stickyHeader`, the region MUST NOT be a scroll container, and so MUST NOT be a Tab stop, also when the
 table is wider than the viewport.
-- Example: `stickyHeader`, 30 columns of 150 px wide text: the region's computed `overflow-x` and `overflow-y` are
-  "visible", the document scrolls sideways, and Tab from the element before the table lands on the sort button of
-  Name, not on the region.
+- Examples (the test runs every row; 30 columns of 150 px wide text; the region's computed `overflow-x` and
+  `overflow-y` are "visible", the document scrolls sideways, and Tab from the element before the table lands on the
+  sort button of Name, not on the region):
+
+  | `stickyHeader` |
+  |---|
+  | on from the mount |
+  | off at the mount (the region is then a Tab stop), turned on after it |
+
 - Reason: design D, in which the header sticks to the viewport; a region that scrolled would hold the header instead
   (PRD section 5.1, PRD-A2).
 - Layer: real browser (Chromium, Firefox, WebKit).
@@ -5326,6 +5336,24 @@ without `stickyHeader`, it MUST NOT warn.
   site server; every other real-browser statement runs on the usual build. The first row going green on the second
   build shows that `DEV` is true there.
 - Traces: PRD-B14, PRD-D3.
+
+**STK-16** With `stickyHeader`, while the header row is stuck, it MUST paint over the body rows that scroll under it,
+and its bottom rule MUST stay drawn.
+- Examples (the test runs every row; `stickyTop` 48 with the bar; each Date cell holds, after its link, a positioned
+  element (`position: relative`) with the text "Due"; the window scrolled down 3000 px; the test first asserts that the
+  header is stuck and that some links and "Due" elements lie under it):
+
+  | Tokens | Check |
+  |---|---|
+  | none | at the centre of each "Go <row>" link and "Due" element whose centre lies inside the header row's box, the topmost element is the header row or inside it |
+  | the example token set | the same |
+  | none | the header row's bottom rule (THEME-10) is drawn: in a screenshot, the pixel row 1 px above the header row's bottom edge, under Code's header cell, has the rule's colour |
+
+- Reason: a header that shows the rows through it cannot be read (PRD-T2: the header is opaque over rows); a stuck
+  cell of a collapsed-border table leaves its border behind in all three engines (MEASURED 2026-12-08), so the rule
+  that separates the labels from the values would vanish.
+- Layer: real browser (Chromium, Firefox, WebKit).
+- Traces: PRD-T2, PRD-B14.
 
 **STK-03** Each column with `sticky` MUST stay at its inline-start offset while the document scrolls sideways, the
 offset being the sum of the widths of the sticky columns before it.
@@ -5410,6 +5438,7 @@ the code below.
   | Invalid input | Code | Console text (development) |
   |---|---|---|
   | `stickyTop` is -1, `NaN` or `Infinity` | `stickyTopInvalid` | "The sticky top offset is not a valid number." |
+  | `stickyHeader` is `"true"` or 1 (null or undefined is the default, false) | `variantInvalid` | "A table variant setting is not valid." |
 
   With several faults at once, the console line names the faults of RND-05, SORT-15, FILT-32, COL-25, SEL-10 and
   CHILD-09 first, in that order.
@@ -7303,6 +7332,7 @@ released there MUST move the dragged column to that column's place, as over its 
 | STK-08 | PRD-B14, PRD-A1 |
 | STK-11 | PRD-B16, PRD-B14 |
 | STK-13 | PRD-B14 |
+| STK-16 | PRD-T2, PRD-B14 |
 | CHILD-01 | PRD-B27, PRD-A1, PRD-A2 |
 | CHILD-02 | PRD-B27 |
 | CHILD-03 | PRD-B27, PRD-B2 |
@@ -7433,7 +7463,7 @@ state in their own statements.
 | PRD-A7 | COL-08, COL-22, COL-32 | in full: the two drags are the grip's (COL-14) and the separator's (COL-31); the chooser's buttons (COL-08, COL-32) are their single-pointer ways and, as buttons, their keyboard ways, and the separator's keys (COL-22) a second keyboard way for widths |
 | PRD-I3 | COL-22, I18N-02, I18N-03, THEME-30, STK-06 | in part: sticky columns at the inline start are the sticky group's |
 | PRD-B13 | SEL-01, SEL-06, SEL-02, SEL-03, SEL-07, SEL-08, SEL-04, SEL-05, SEL-09, SEL-10, SEL-12, SEL-13, ROWS-08 | in full |
-| PRD-B14 | STK-01, STK-04, STK-09, STK-10, STK-03, STK-05, STK-06, STK-07, STK-08, STK-11, STK-13 | in part: the later sticky branch states the rest (section 14's set-up) |
+| PRD-B14 | STK-01, STK-04, STK-09, STK-10, STK-03, STK-05, STK-06, STK-07, STK-08, STK-11, STK-13, STK-16 | in part: the later sticky branch states the rest (section 14's set-up) |
 | PRD-D3 | STK-10 | in part: the warning for design D's layout duty; the accessibility statement itself comes with the documentation group |
 | PRD-A11 | STK-04, A11Y-40, A11Y-41, A11Y-42, A11Y-49, THEME-42 | in full, by the clipping check of PRD section 4.3, which tests overlap between controls only |
 | PRD-B28 | FTR-01, FTR-02, FTR-03, FTR-04, FTR-05, FTR-06, FTR-07, FTR-08, FTR-09 | in full |
@@ -7449,7 +7479,7 @@ state in their own statements.
 | PRD-B31 | EXP-04, EXP-06, EXP-05 | in full |
 | PRD-B18 | ID-01, ID-02, ID-03, CHILD-11 | in part: each later group that adds an id reference states its instances in its own statement |
 | PRD-B19 | FOOT-01, FOOT-02, FOOT-03, FOOT-04, SORT-24, PAGE-31, PAGE-32, PAGE-33, FOOT-05, FILT-19, FILT-36, COL-28, COL-16, COL-31 | in part: the filter dialog adds no listener on `document` or `window` (FILT-19 by the browser's light dismiss) and states the Escape rule (FILT-36); B19's oracle allows "at most one passive outside-press listener" for the open dialog, and the filter dialog adds none; the column chooser states its own |
-| PRD-B22 | STATE-09, STATE-10, STATE-11, STATE-12, STATE-13, STATE-14, STATE-15, STATE-29, STATE-16, STATE-26, FOOT-05, A11Y-25, A11Y-20, A11Y-32 | in part: not under the sticky header arrives with the later sticky branch; colours from tokens: THEME-01, which reaches every colour of the stylesheet; hydration of a server-rendered loading or busy table: CON-17 of `spec/package.md` |
+| PRD-B22 | STATE-09, STATE-10, STATE-11, STATE-12, STATE-13, STATE-14, STATE-15, STATE-29, STATE-16, STATE-26, FOOT-05, A11Y-25, A11Y-20, A11Y-32 | in part: never under the sticky header holds by the layout, the status line sitting above the table (section 14's set-up); colours from tokens: THEME-01, which reaches every colour of the stylesheet; hydration of a server-rendered loading or busy table: CON-17 of `spec/package.md` |
 | PRD-B23 | STATE-11, STATE-15, STATE-16, STATE-17, STATE-18, STATE-19, STATE-26, A11Y-25, A11Y-27, A11Y-28, A11Y-31 | in full |
 | PRD-B24 | STATE-18, STATE-19, STATE-20, STATE-21, STATE-22, STATE-23, STATE-24, STATE-25, STATE-26, STATE-28, A11Y-21, A11Y-23, A11Y-25, A11Y-26, A11Y-29, A11Y-30, A11Y-32 | in full |
 | PRD-A1 | A11Y-06, A11Y-07, A11Y-16, A11Y-18, THEME-03, THEME-06, SORT-09, SORT-13, SORT-29, SORT-18, SORT-19, SORT-20, SORT-21, SORT-22, PAGE-09, PAGE-11, PAGE-04, PAGE-24, PAGE-28, PAGE-29, PAGE-30, PAGE-34, PAGE-35, A11Y-25, THEME-15, FILT-13, FILT-15, FILT-02, FILT-34, FILT-69, FILT-11, FILT-12, FILT-07, FILT-20, FILT-21, FILT-63, FILT-08, FILT-48, COL-26, COL-27, COL-40, COL-08, COL-10, COL-13, COL-21, COL-32, SEL-01, SEL-06, CHILD-01, A11Y-43, A11Y-44, A11Y-39, A11Y-40, A11Y-41, A11Y-42, A11Y-45, A11Y-49, I18N-02, THEME-43, THEME-44, STK-08, FILT-56, FILT-64 | in part: "with none" (no tokens) is THEME-03, THEME-06, SORT-21, SORT-22, PAGE-34 and PAGE-35; "with the example tokens" is THEME-17 and THEME-33, the browser check a later theming branch's; target size is A11Y-39; the remaining criteria of PRD section 4.3 arrive with the controls they concern |
@@ -7476,7 +7506,7 @@ state in their own statements.
 | PRD-T10 | THEME-22, THEME-42, THEME-43, THEME-44, THEME-45 | in part: the P2 and P3 budgets of the variants are the performance group's |
 | PRD-T13 | THEME-25, THEME-38, THEME-41 | in part: the no-token view's sorted cells come with a later theming branch |
 | PRD-T1 | THEME-01, THEME-02, THEME-46, THEME-64 | in part: the built-package half of each scan runs once the package is built (PRD-K2) |
-| PRD-T2 | THEME-03, THEME-06, SORT-21, SORT-22, PAGE-34, PAGE-35, THEME-15 | in part: the later sticky branch states "the header is opaque over rows" |
+| PRD-T2 | THEME-03, THEME-06, SORT-21, SORT-22, PAGE-34, PAGE-35, THEME-15, STK-16 | in part: the later sticky branch states the stuck columns' paint order |
 | PRD-T3 | THEME-04, FOOT-04 | in part: the export path is PKG-01 and the consumer's layered import CON-10, both of `spec/package.md`; the documented import lines arrive with PRD-D1; the built-package half runs once the package is built (PRD-K2) |
 | PRD-T15 | THEME-04, THEME-08, FOOT-04 | in part: the built-package half runs once the package is built (PRD-K2); the hook props' own classes are stated with PRD-T7, PRD-T8 and PRD-T14 |
 | PRD-T11 | THEME-10, THEME-11, THEME-50, THEME-51, THEME-52, SORT-25, PAGE-36, THEME-16 | in part: the Tailwind 4 host is CON-12 and CON-13 of `spec/package.md`, and the Bootstrap 5.3 host in a SvelteKit app CON-40 and CON-41, which measure the table only; the sort marks, the dialogs (the chooser, the grips and the separators: THEME-16) and the progress indicator add their own statements as THEME-10 for them; the owner's checkpoint at the end of the walking-skeleton milestone is the plan's |

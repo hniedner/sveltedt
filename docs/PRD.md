@@ -512,8 +512,9 @@ no gap), a visual progress indicator appears, and it goes when neither holds. It
 technology, covers no control and is none (PRD-B23's Cancel button sits beside the still-loading text, outside the
 indicator), and, once its line has appeared (the one move is stated below), moves nothing (the table region's bounding
 box is the same with and without it, the still indicator's text and PRD-B23's button included, so nothing appears under
-a pointer); the indicator, its text and the button sit outside the region's horizontal scroll area, never scrolled
-horizontally out of view, nor under the sticky header. The room for them is one line above the region, reserved from the
+a pointer); the indicator, its text and the button sit outside the region's horizontal scroll area, so the region never
+scrolls them out of view; with `stickyHeader` the document scrolls and takes them with it (section 5.1); they are never
+under the sticky header. The room for them is one line above the region, reserved from the
 first load or refetch until unmount. A table that never loads has no status line; any other table moves down once, by at
 most the height of that line, when its first load or refetch starts (measured for a table mounted ready; for one mounted
 in another state the move is that line less what it replaces, not browser-proved). A failed notice adds a line of its

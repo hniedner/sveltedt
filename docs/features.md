@@ -266,7 +266,15 @@ is in [What SvelteDT does not do yet](not-yet.md). SvelteDT holds:
   row class's background replaces both on its row;
 - cell borders, off by default: `cellBorders` draws a border between the columns in the divider's token, so that with
   the row dividers and the header's rule each side two cells share has one (proved in Chromium, Firefox and WebKit);
-  a value that is not a boolean gets the alert.
+  a value that is not a boolean gets the alert;
+- a sticky header: with `stickyHeader` the header row sticks `stickyTop` CSS px below the viewport's top (the height of
+  the application's fixed bar) while the page scrolls the rows under it, opaque over them; it sticks only while
+  `stickyTop` plus its height is at most 30 % of the viewport's height, so on a small or zoomed screen it scrolls with
+  the table; the region then scrolls nothing itself, so a wide table scrolls the page sideways, toolbar and status
+  line included (proved in Chromium, Firefox and WebKit). The application keeps every ancestor's `overflow` at
+  `visible` or `clip` and gives a wide table a container that can grow, as it overflows and paints over what lies
+  beside it; the table becomes a stacking context. A `stickyTop` that is not a finite number of 0 or more, or a
+  `stickyHeader` that is not a boolean, gets the alert.
 
 What it does not do yet: [What SvelteDT does not do yet](not-yet.md).
 
