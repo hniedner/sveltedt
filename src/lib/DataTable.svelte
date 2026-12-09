@@ -843,8 +843,9 @@ The data table. Its props are {@link DataTableProps}.
   // In development, a warning names the ancestor that keeps the sticky header from sticking (STK-10): checked when the
   // table mounts with `stickyHeader` and when it turns on, and at no other time (no observer, PRD-B19)
   $effect(() => {
+    if (!DEV) return;
     const element = table;
-    if (!DEV || !flow || !element) return;
+    if (!flow || !element) return;
     const name = clipper(element);
     if (name) console.warn(stickyWarning(name));
   });

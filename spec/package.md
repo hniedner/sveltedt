@@ -581,8 +581,8 @@ without `!`.
 table and the pager (RND-17 and PAGE-41 of `spec/table.md`) or the fixed text of the development warning of STK-10, and
 MUST hold that line's production form (`SvelteDT: ` and the code) and every fault code as a string.
 - Examples (consumer files: the test reads each fault code and its text from the `texts` object inside `faultLine` in
-  `src/lib/faults.ts`, so a new fault is covered, and the warning's fixed text from `stickyWarning` there, and reads every `.js` file under the build's `client/` folder; a
-  code counts when it stands in quotes):
+  `src/lib/faults.ts`, so a new fault is covered, and the fixed parts of the template `stickyWarning` returns there,
+  and reads every `.js` file under the build's `client/` folder; a code counts when it stands in quotes):
 
   | Client build, or what `faults.ts` gives | Then |
   |---|---|
@@ -592,10 +592,13 @@ MUST hold that line's production form (`SvelteDT: ` and the code) and every faul
   | `SvelteDT: ` removed from every file of it | a finding |
   | one code removed from every file of it | a finding naming the code |
   | a `texts` entry that is not a plain name with a plain string of printable ASCII without `"` or `\` (a bundler could write it escaped or split) | could not check, naming the entry |
-  | no text read, or no `.js` file in the build | could not check |
+  | a fixed part of the warning's template that is not a plain string of printable ASCII without `"` or `\` | could not check, naming the part |
+  | no text read, no part of the warning read, or no `.js` file in the build | could not check |
 
-  Break that turns it red: a fault text written behind a check that is true in production (measured: with
-  `faultLine`'s `!DEV` return made unreachable, the check names all 35 texts in the chunk that holds them).
+  Break that turns it red: a fault text or the warning written behind a check that is true in production (measured:
+  with `faultLine`'s `!DEV` return made unreachable, the check names all 35 texts in the chunk that holds them; with
+  `stickyWarning`'s and that of the table's effect that calls it both made unreachable, it names the warning's two
+  parts, while either one alone still keeps them out).
   Limits: the texts are searched as written, so a bundler that splits one string literal would hide it; only `.js`
   files are read, which is what the consumer's build emits as script.
 - Reason: `esm-env`'s `DEV` is false under the production condition, so the bundler drops what sits behind it: the

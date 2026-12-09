@@ -807,6 +807,15 @@ test("CON-14: the warning's fixed parts are read from stickyWarning in src/lib/f
   assert.deepEqual(real.unread, []);
 });
 
+test("CON-14: a part of the warning's template the search could miss is unread, not searched", () => {
+  const read = faultTexts(
+    STICKY_SOURCE.replace("cannot stick inside ", 'cannot stick inside "'),
+  );
+  assert.deepEqual(read.warning, [STICKY_TAIL]);
+  assert.equal(read.unread.length, 1);
+  assert.ok(read.unread[0]?.includes('inside "'), read.unread[0]);
+});
+
 test("CON-14: the warning's fixed text planted into a client file is a finding naming the file and the text", () => {
   const planted: State = {
     ...GOOD,

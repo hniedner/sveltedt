@@ -5320,6 +5320,7 @@ without `stickyHeader`, it MUST NOT warn.
   | on | none | none |
   | on | `body { overflow: hidden }`, `html` left `visible` | none: `body`'s overflow applies to the viewport |
   | on | `html, body { overflow-x: hidden }` | one, naming body |
+  | on | `html { overflow: clip }`, `body { overflow-x: hidden }` | one, naming body: `clip` on `html` keeps `body`'s overflow from the viewport |
   | off | `#wrap { overflow: hidden }` | none |
   | off, then on | `#wrap { overflow: hidden }` | one, after the change |
   | on, then off, then on | `#wrap { overflow: hidden }` | two: one at mount, one after it turns on again |
