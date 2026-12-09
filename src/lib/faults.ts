@@ -49,6 +49,13 @@ export type TableFault =
   | "rowIdUnreadable"
   | (typeof KEEPS_RESET)[number];
 
+// STK-10's warning, naming the ancestor whose overflow keeps the sticky header from sticking. For the developer, as the
+// fault texts: behind DEV, so a production bundle holds no part of it (CON-14 proves it on the consumer's build)
+export function stickyWarning(name: string): string {
+  if (!DEV) return "";
+  return `SvelteDT: the sticky header cannot stick inside ${name}, whose overflow is not visible or clip.`;
+}
+
 // The code of each fault of either component: the table's, then the pager's (PAGE-16)
 type FaultCode = TableFault | PagerFault;
 
