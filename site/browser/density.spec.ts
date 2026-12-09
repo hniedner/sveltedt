@@ -4,7 +4,7 @@
 // the filter page, which loads no token set, for the filter field.
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
-import { expect, test, type Locator, type Page } from "@playwright/test";
+import { expect, test, type Locator, type Page } from "./fixture.ts";
 import { exampleSets, TOKEN_SET } from "../../scripts/check-stylesheet.ts";
 
 const ROOT = join(import.meta.dirname, "..", "..");
