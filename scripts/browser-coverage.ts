@@ -81,7 +81,12 @@ export async function browserFigure(
   return figure;
 }
 
-/** The scripts of a build folder that are not minified (over 2 KB with more than 3 lines) and any `.map` file in it. */
+/**
+ * The scripts of a build folder that are not minified, and any `.map` file in it. A script over 2 KB whose lines
+ * average under 120 characters is read as not minified: Vite's unminified output averages 17 to 40, a minified one
+ * is a line or two, or some hundred lines when it keeps multi-line template strings (the gallery's: 267 lines over
+ * 137 KB, MEASURED 2026-12-09).
+ */
 export function notMinified(dist: string): string[] {
   const found: string[] = [];
   const walk = (folder: string): void => {
@@ -89,12 +94,11 @@ export function notMinified(dist: string): string[] {
       const path = join(folder, entry.name);
       if (entry.isDirectory()) walk(path);
       else if (entry.name.endsWith(".map")) found.push(relative(dist, path));
-      else if (
-        entry.name.endsWith(".js") &&
-        statSync(path).size > 2048 &&
-        readFileSync(path, "utf8").split("\n").length > 3
-      )
-        found.push(relative(dist, path));
+      else if (entry.name.endsWith(".js")) {
+        const size = statSync(path).size;
+        const lines = readFileSync(path, "utf8").split("\n").length;
+        if (size > 2048 && size / lines < 120) found.push(relative(dist, path));
+      }
     }
   };
   walk(dist);

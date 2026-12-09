@@ -98,3 +98,9 @@ test("browser figure: a minified build passes the unminified check, a readable s
   put(dist, "assets/min.js.map", "{}");
   assert.match(named(), /min\.js\.map/);
 });
+test("browser figure: a minified script whose template strings keep their line breaks passes the unminified check", () => {
+  // The gallery's minified bundle keeps multi-line template literals: 267 lines over 137 KB (MEASURED 2026-12-09)
+  const dist = tempDir();
+  put(dist, "assets/min.js", `${"x".repeat(500)}\n`.repeat(20));
+  assert.deepEqual(notMinified(dist), []);
+});
