@@ -238,20 +238,23 @@ async function open(
   requireFront(rows, "after the focus step", testInfo, await settled());
   // The focus step ends with a captured Ctrl+Home. A freeze in NVDA can hold the step's earlier keys until after it,
   // and the late Tab's focus then moves the reading cursor into the page (#738): its phrase joins Ctrl+Home's in the
-  // capture. Ctrl+Home is pressed once more, shown as a repair; a second late phrase fails the test. A late phrase
-  // after the capture's 1 s of silence is not caught here (none in 270 focus steps of the #730 runs); it would join
-  // the test's first capture, and that row fails.
+  // capture. Ctrl+Home is pressed once more, shown as a repair, as it is when NVDA spoke nothing in the capture's 15 s;
+  // a second miss fails the test. A late phrase after the capture's 1 s of silence is not caught here (none in 270
+  // focus steps of the #730 runs); it joins the test's first capture, and that row fails if the late focus moved the
+  // reading cursor.
+  const why = (heard: string): string =>
+    heard === ""
+      ? "NVDA spoke nothing within 15 s of the focus step's Ctrl+Home"
+      : `the focus step's keys ran late ("${heard}")`;
   let said = await nvda.lastSpokenPhrase();
   if (oneAnnouncement(said)) return;
-  const description = `the focus step's keys ran late ("${said}"): Ctrl+Home again`;
+  const description = `${why(said)}: Ctrl+Home again`;
   testInfo.annotations.push({ type: "repaired", description });
   console.warn(`${testInfo.title}: ${description}`);
   await nvda.press("Control+Home");
   said = await nvda.lastSpokenPhrase();
   if (!oneAnnouncement(said))
-    throw new Error(
-      `Could not check: the focus step's keys ran late, and Ctrl+Home again heard "${said}"`,
-    );
+    throw new Error(`Could not check: ${why(said)}, after Ctrl+Home again`);
 }
 
 test("the table, its rows and a cell with its header", async ({

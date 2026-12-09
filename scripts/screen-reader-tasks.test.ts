@@ -98,8 +98,10 @@ test("a phrase matches on word boundaries only, with its punctuation as written"
   assert.match("Ein Bär", words("Bär"));
   assert.doesNotMatch("Bären", words("Bär"));
 });
+
 test("the focus step's Ctrl+Home is one announcement, unless the step's keys ran late after it (#738)", () => {
-  // Each page's phrase as NVDA spoke it in all 269 green focus steps of the #730 proof runs, in all three browsers
+  // Each page's phrase as NVDA spoke it in all 269 green focus steps of the #730 proof runs (270 steps, one red), in
+  // all three browsers
   assert.ok(oneAnnouncement("heading, level 1, Pager"));
   assert.ok(oneAnnouncement("button, Export"));
   assert.ok(
