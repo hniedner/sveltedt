@@ -7,7 +7,7 @@
 # needed; the caller checks the result, which is read after the repair.
 param([string]$Process, [string]$Title)
 $ErrorActionPreference = 'Stop'
-Add-Type -TypeDefinition @'
+$source = @'
 using System;
 using System.Collections.Generic;
 using System.Runtime.InteropServices;
@@ -66,6 +66,12 @@ public static class Front {
   }
 }
 '@
+# Compiling the C# takes seconds, so it is done once per version of it, into a library in the temporary folder; the
+# task script reads once before its first test (nvda-tasks.ts), so no test waits for the compile
+$stream = [IO.MemoryStream]::new([Text.Encoding]::UTF8.GetBytes($source))
+$library = Join-Path $env:TEMP "foreground-$((Get-FileHash -InputStream $stream).Hash.Substring(0, 16)).dll"
+if (-not (Test-Path $library)) { Add-Type -TypeDefinition $source -OutputAssembly $library }
+Add-Type -Path $library
 # Virtual-key codes, each side apart: a key-up of the generic Control, Alt or Shift lets go of the left one only. The
 # right-hand Control and Alt and the Windows keys are extended keys. Alt is released too, though a lone Alt key-up
 # can open the browser's menu bar: the focus step's first key, Escape, closes it. Insert is left out: it is NVDA's own

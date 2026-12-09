@@ -75,7 +75,7 @@ function front(testInfo?: TestInfo): Front {
     ],
     // Hidden: a console window of its own would itself take the front. A first reading on a fresh runner took over
     // 30 s once (#727: a slow compile of the script's C# or a blocked raise, not known; `ms` will tell)
-    { encoding: "utf8", timeout: 60_000, windowsHide: true },
+    { encoding: "utf8", timeout: 120_000, windowsHide: true },
   );
   try {
     return {
@@ -123,6 +123,11 @@ async function settled(): Promise<Front> {
   await new Promise((resolve) => setTimeout(resolve, 500));
   return front();
 }
+
+// The first reading compiles foreground.ps1's C#, once for the run: done here, so no test's time includes it
+test.beforeAll(() => {
+  console.log(`The first reading of the window in front took ${front().ms} ms`);
+});
 
 /** Checks row `id` on `said`, the announcement of its last key; soft, so one run reports every missing phrase. A row
  * marked not run is skipped, and its mark shows in the phrase log (the list reporter prints no annotation). */
