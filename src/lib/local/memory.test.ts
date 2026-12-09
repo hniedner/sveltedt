@@ -1,5 +1,5 @@
 // @vitest-environment node
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import { setFlagsFromString, queryObjects } from "node:v8";
 import { runInNewContext } from "node:vm";
 import { createLocalQuery } from "./query.ts";
@@ -80,6 +80,11 @@ const held = (): { lists: number; bytes: number } => {
     bytes: process.memoryUsage().arrayBuffers,
   };
 };
+
+// The test counts memory, not time: 17 queries over N rows and 18 full collections take about 1 s alone but
+// passed at 4.1 and 4.5 s in CI's full parallel run, and failed once at Vitest's default 5 s (#724). The limit, for
+// this file only, is no time check: PRD-P2's time budgets are measured in the browser.
+vi.setConfig({ testTimeout: 30_000 });
 
 // @spec("LOCAL-51")
 describe("LOCAL-51, the kept lists are Int32Arrays, one per sorted column, the order and the positions", () => {
