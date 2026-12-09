@@ -219,13 +219,15 @@ $0 budget, no self-hosted runners.
   - `webkit-macos`: `check-repo.ts site webkit` on a `macos-15` runner, the specs in Playwright's WebKit, the
     closest run to Safari that Playwright offers *(fetched, playwright-browsers)*; Playwright cannot drive real Safari,
     so WebKit stands for it (PRD-E1, owner 2026-12-04). The job writes the macOS version to its summary.
-  - `budget`: `check-repo.ts site budget`, PRD-P2's time budgets (TIME-01 of `spec/table.md`): the specs under
-    `site/browser/budget/`, with their own `playwright.budget.config.ts` (Chromium only, the site's server only, no
-    trace, which would take snapshots inside the measured runs), in Playwright's image as `browser`, on the runner
+  - `budget`: `check-repo.ts site budget`, PRD-P2's time budgets (TIME-01 and TIME-02 of `spec/table.md`): the specs
+    under `site/browser/budget/`, with their own `playwright.budget.config.ts` (Chromium only, the site's server only,
+    no trace, which would take snapshots inside the measured runs), in Playwright's image as `browser`, on the runner
     label `ubuntu-24.04`, pinned so a new image major comes only with an edit to the job and the recalibration PRD-P2
     asks for. The job writes each median, its budget and the Chromium and Svelte versions to its summary and uploads
     every run's figures (`reports/budget/`). A red time step may be rerun once (a job rerun); a second red is a finding
     for whoever changed the code, never a reason to edit a budget, which changes only through its decision record.
+    A red TIME-02 (a new runner label, Chromium major or Svelte minor) is not rerun: its pull request measures the
+    budgets again in a new record (`docs/decisions/016-time-budgets.md` sets the rule).
   - `gate`: `needs:` every job above, `if: always()`; a shell step fails unless every needed job's result is
     `success` (a `failure`, `cancelled` or `skipped` job fails it). `gate` is the one `ci.yml` check the ruleset
     requires, so adding or removing a job never touches the ruleset.

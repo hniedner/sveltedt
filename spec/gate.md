@@ -126,8 +126,8 @@ MUST run, in this order, `dependencies`, `supply`, `site`, `inline`, `stylesheet
 **GATE-10** CI MUST run on every pull request and on every push to `main`; its `static` job MUST run the secret scan
 of the commits and their messages, commitlint over their headers, `pnpm run static`, and every step of `all` but
 `browser`, those steps in `all`'s order; a job each MUST run the browser steps in Chromium, Firefox and WebKit (CI
-adds Google Chrome and WebKit on macOS) and the time budgets' step (`budget`, TIME-01 of `spec/table.md`), and the
-`gate` job MUST need every job that runs a gate step.
+adds Google Chrome and WebKit on macOS) and the time budgets' step (`budget`, TIME-01 and TIME-02 of
+`spec/table.md`), and the `gate` job MUST need every job that runs a gate step.
 - Examples (read from `.github/workflows/ci.yml`): the `on` keys `pull_request` and `push` to `main`; the static job's
   `gitleaks git`, `gitleaks stdin` and `commitlint` steps; the rows of `scripts/check-repo.test.ts` that compare the
   job's `check-repo` command with `all`, the browser job's engines and the `gate` job's needs.

@@ -12,10 +12,10 @@ import {
   type Page,
   type TestInfo,
 } from "@playwright/test";
-import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
+import { mkdirSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { open } from "../csp.ts";
-import { BUDGETS, TARGETS } from "./budgets.ts";
+import { BUDGETS, SVELTE, TARGETS } from "./budgets.ts";
 
 type Action = keyof typeof TARGETS;
 // One run of a mount or a page swap, in ms on the page's clock
@@ -308,12 +308,6 @@ const median = (figures: number[]): number => {
   return (sorted[half - 1] + sorted[half]) / 2;
 };
 
-const svelte = (
-  JSON.parse(
-    readFileSync(join("node_modules", "svelte", "package.json"), "utf8"),
-  ) as { version: string }
-).version;
-
 // The one comparison both tests of an action make: within its budget or not
 const within = (action: Action, figure: number): boolean =>
   figure <= BUDGETS[action];
@@ -333,7 +327,7 @@ async function measure(
     budget: BUDGETS[action],
     target: TARGETS[action],
     chromium: browser.version(),
-    svelte,
+    svelte: SVELTE,
     ...figures,
   };
   const name = `${action}${planted ? "-planted" : ""}.json`;

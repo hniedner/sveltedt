@@ -7016,19 +7016,31 @@ in CI's `budget` job, on the runner class the budgets are calibrated on (`docs/e
 - Examples (the test runs every row; each run checks that the frame it ends on shows 100 + k × 250 new rows, 100 + k ×
   250 below 1000, and none of the rows drawn before, and that no part was added before the run ended):
 
-  | Action | A run starts | 30 runs | Target, the budget until the budgets are fixed | Break that turns it red |
+  | Action | A run starts | 30 runs | Budget (target) | Break that turns it red |
   |---|---|---|---|---|
-  | mount | just before the state change that mounts the table, on a page just loaded with the table left out | one per page load | 500 ms | `?plant=mount`: the budget's time of busy work in the first cell read after the mount |
-  | page swap | just before the table is given the other page | in one page, every swap after the last part of the one before | 200 ms | `?plant=swap`: the same in the first cell read after the swap |
-  | selection change | at the press on a row's box (the click's time stamp) | on the first 15 rows' boxes, each selected, then each cleared | 70 ms | `?plant=select`: the same in the first `isSelected` call after the press |
+  | mount | just before the state change that mounts the table, on a page just loaded with the table left out | one per page load | 100 ms (500 ms) | `?plant=mount`: the budget's time of busy work in the first cell read after the mount |
+  | page swap | just before the table is given the other page | in one page, every swap after the last part of the one before | 200 ms (200 ms) | `?plant=swap`: the same in the first cell read after the swap |
+  | selection change | at the press on a row's box (the click's time stamp) | on the first 15 rows' boxes, each selected, then each cleared | 60 ms (70 ms) | `?plant=select`: the same in the first `isSelected` call after the press |
 
   Each break is a test of its own, which asserts that the planted page's median is over the budget. The mount and the
   swap end on the frame with the first part, as PRD-P2 says for the swap; the time to the frame with all 1000 rows
   and Chromium's Element Timing of the first new cell are written beside the figures and asserted by no test.
 - Reason: PRD-P2's three figures, on its reference, with a planted slowdown per action that must turn its test red.
-  The test asserts the targets until a decision record fixes the budgets from CI's first measured runs (the median ×
-  1.5, rounded up to 50 ms for mount and swap and to 10 ms for a selection change), and those budgets from then on.
+  The budgets are decision record 016's, fixed from CI's first measured runs (the median × 1.5, rounded up to 50 ms
+  for mount and swap and to 10 ms for a selection change); no budget is over its target.
 - Layer: real browser (Chromium, in CI's `budget` job).
+- Traces: PRD-P2.
+
+**TIME-02** The `budget` job MUST run on the runner label, Chromium major and Svelte minor its budgets' decision record
+names, and the budgets TIME-01 asserts MUST be that record's.
+- Examples: record 016 names `ubuntu-24.04`, Chromium 159 and Svelte 5.59. A Playwright update that brings Chromium
+  160, a Svelte 5.60, or the job moved to `ubuntu-26.04` turns the test red until a new record measures the budgets
+  again and names the new versions; so does a budget, label or version edited in the test's figures without the record
+  that names it.
+- Reason: PRD-P2 recalibrates the budgets, through a record, when the runner image's major, Chromium's major or
+  Svelte's minor changes; this red is what asks for it.
+- Layer: real browser (Chromium, in CI's `budget` job), which reads the job's `runs-on` in `.github/workflows/ci.yml`
+  and the record's text.
 - Traces: PRD-P2.
 
 ## Trace
@@ -7449,6 +7461,7 @@ in CI's `budget` job, on the runner class the budgets are calibrated on (`docs/e
 | FTR-08 | PRD-B28, PRD-T7 |
 | FTR-09 | PRD-B28, PRD-B11 |
 | TIME-01 | PRD-P2 |
+| TIME-02 | PRD-P2 |
 
 ### PRD must -> statements (the musts the statements so far touch)
 
@@ -7504,7 +7517,7 @@ state in their own statements.
 | PRD-S2 | RND-03, RND-04, SORT-23, PAGE-20, STATE-27 | in part: later groups state their own props in their own statements |
 | PRD-S3 | EXP-07 | in full: EXP-07 bans by name the request, cookie, storage, download and navigation paths it lists, in the library's scripts, markup and stylesheet; a name reached through a variable, built from strings or reached indirectly, and an API the list does not name, are left to review |
 | PRD-S4 | RND-09, RND-17, SORT-16, PAGE-16, PAGE-41, FILT-39 | in full for the props so far |
-| PRD-P2 | PAGE-03, TIME-01 | in part: TIME-01 asserts the targets until a decision record fixes the budgets; the recalibration rule comes with that record |
+| PRD-P2 | PAGE-03, TIME-01, TIME-02 | in full |
 | PRD-P1 | ROWS-01 | in full |
 | PRD-P6 | ROWS-02, ROWS-03, ROWS-04, ROWS-05, ROWS-06, ROWS-07, ROWS-08, ROWS-09 | in full |
 | PRD-K4 | ID-03, ROWS-04 | in part: the release and site specs prove it on the packed package and in three engines |

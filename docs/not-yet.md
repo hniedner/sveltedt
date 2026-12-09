@@ -30,11 +30,10 @@ Planned, in this order:
   `orderColumn`, the compact variant, and the sort mark at the edge a column's `align`
   names. Until then the public classes and the class hooks of the [styling guide](styling.md) style the table.
 - **The test site's page with every feature** (PRD-W6, [#172]): the page needs the features above.
-- **Speed and memory budgets** (PRD-P2, PRD-P4): SvelteDT draws every row it is given, up to 1,000, with no
-  virtualisation, and adds more than 250 new rows in parts (PRD-P1, PRD-P6). CI holds its speed with 1,000 rows to
-  PRD-P2's targets (mount 500 ms, page swap 200 ms, selection change 70 ms), but not yet to budgets measured on CI's
-  runner ([#606]), and its speed and memory with 10,000 rows are not yet held to a budget (PRD-P4). Its bundle and
-  stylesheet sizes are (PRD-P3, PRD-P5).
+- **Speed and memory budgets at 10,000 rows** (PRD-P4, [#705], [#706]): SvelteDT draws every row it is given, up to
+  1,000, with no virtualisation, and adds more than 250 new rows in parts (PRD-P1, PRD-P6). CI holds its speed with
+  1,000 rows to budgets measured on its runner (PRD-P2, decision record 016) and its bundle and stylesheet sizes
+  (PRD-P3, PRD-P5), but not yet the local source's speed and memory with 10,000 rows.
 - **The 50,000-row dataset on the site** (PRD-W3, [#596]): the generator and the synthetic-shape check of checked-in
   fixtures exist, but the site does not yet build its rows at start or page through them.
 - **Recorded exchanges with four DataTables backends** (PRD-W11; [#248] to [#250], [#252]): the connection helper's
@@ -92,11 +91,12 @@ Not planned (owner's decisions; each may follow if adopters ask):
 [#460]: https://github.com/hniedner/sveltedt/issues/460
 [#461]: https://github.com/hniedner/sveltedt/issues/461
 [#596]: https://github.com/hniedner/sveltedt/issues/596
-[#606]: https://github.com/hniedner/sveltedt/issues/606
 [#611]: https://github.com/hniedner/sveltedt/issues/611
 [#637]: https://github.com/hniedner/sveltedt/issues/637
 [#638]: https://github.com/hniedner/sveltedt/issues/638
 [#645]: https://github.com/hniedner/sveltedt/issues/645
 [#647]: https://github.com/hniedner/sveltedt/issues/647
 [#675]: https://github.com/hniedner/sveltedt/issues/675
+[#705]: https://github.com/hniedner/sveltedt/issues/705
+[#706]: https://github.com/hniedner/sveltedt/issues/706
 [#711]: https://github.com/hniedner/sveltedt/issues/711
