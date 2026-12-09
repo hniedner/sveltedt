@@ -12,6 +12,7 @@ import {
   type Page,
   type TestInfo,
 } from "@playwright/test";
+import { syntheticRows } from "../../src/dataset.ts";
 import { open } from "../csp.ts";
 import { LOCAL_BUDGETS, LOCAL_TARGETS, SVELTE } from "./budgets.ts";
 import { RUNS, idle, median, report } from "./harness.ts";
@@ -145,15 +146,72 @@ function checkParts(run: Press, where: string): void {
   expect(run.drawn, where).toBeLessThan(ROWS);
 }
 
+// The source's collator for `en` (createLocalQuery's options)
 const collator = new Intl.Collator("en", {
   numeric: true,
   sensitivity: "accent",
 });
 
-// Page change: in one page, Next page and Previous page in turn; each frame shows none of the rows drawn before
-async function pageChanges(page: Page, url: string): Promise<Press[]> {
+// What each action's page must hold once all its parts are drawn, from the page's own rows: the ids of the second
+// and first page, the Names of the first page sorted by Name, and the ids of the first page of the department
+function expected(count: number) {
+  const rows = syntheticRows(count);
+  const ids = rows.map((row) => row.id);
+  return {
+    count,
+    next: ids.slice(ROWS, 2 * ROWS),
+    previous: ids.slice(0, ROWS),
+    sorted: rows
+      .map((row) => row.name)
+      .sort((a, b) => collator.compare(a, b))
+      .slice(0, ROWS),
+    filtered: rows
+      .filter((row) => row.department === DEPARTMENT)
+      .slice(0, ROWS)
+      .map((row) => row.id),
+  };
+}
+type Expected = ReturnType<typeof expected>;
+
+// Opens the page and waits for its first 1000 rows; the pager's line says it holds `count` rows
+async function loaded(page: Page, url: string, count: number): Promise<void> {
   await open(page, url);
   await allDrawn(page);
+  await expect(
+    page.getByRole("navigation", { name: "People pages", exact: true }),
+  ).toContainText(`of ${count.toLocaleString("en")} rows`);
+}
+
+// The Id, Name and Department cells of every drawn row, once all the page's parts are drawn (outside a run)
+async function drawnPage(
+  page: Page,
+): Promise<{ ids: string[]; names: string[]; departments: string[] }> {
+  await allDrawn(page);
+  return page.evaluate(() => {
+    const heads = [...document.querySelectorAll("thead th")];
+    const rows = [
+      ...document.querySelectorAll<HTMLTableRowElement>("tbody tr"),
+    ];
+    const texts = (label: string): string[] => {
+      const index = heads.findIndex((th) => th.textContent.includes(label));
+      return rows.map((row) => row.cells[index]?.textContent.trim() ?? "");
+    };
+    return {
+      ids: texts("Id"),
+      names: texts("Name"),
+      departments: texts("Department"),
+    };
+  });
+}
+
+// Page change: in one page, Next page and Previous page in turn; each frame shows none of the rows drawn before, and
+// the page once drawn is the second page, then the first again
+async function pageChanges(
+  page: Page,
+  url: string,
+  want: Expected,
+): Promise<Press[]> {
+  await loaded(page, url, want.count);
   const runs: Press[] = [];
   for (let at = 0; at < RUNS; at++) {
     const label = at % 2 === 0 ? "Next page" : "Previous page";
@@ -165,18 +223,24 @@ async function pageChanges(page: Page, url: string): Promise<Press[]> {
     const where = `run ${String(at)}: ${JSON.stringify({ ...run, names: [], departments: [] })}`;
     checkParts(run, where);
     expect(run.old, where).toBe(0);
+    expect((await drawnPage(page)).ids, where).toEqual(
+      at % 2 === 0 ? want.next : want.previous,
+    );
     runs.push(run);
-    await allDrawn(page);
   }
   return runs;
 }
 
-// New sort: one page load per run, a press on Name; the frame's rows in ascending order of Name
-async function sorts(page: Page, url: string): Promise<Press[]> {
+// New sort: one page load per run, a press on Name; the frame's rows in ascending order of Name, and the page once
+// drawn the first 1000 Names of all the rows in that order
+async function sorts(
+  page: Page,
+  url: string,
+  want: Expected,
+): Promise<Press[]> {
   const runs: Press[] = [];
   for (let at = 0; at < RUNS; at++) {
-    await open(page, url);
-    await allDrawn(page);
+    await loaded(page, url, want.count);
     const run = await press(
       page,
       () => page.getByRole("button", { name: "Name", exact: true }).click(),
@@ -190,18 +254,22 @@ async function sorts(page: Page, url: string): Promise<Press[]> {
       (name, i) => i > 0 && collator.compare(run.names[i - 1], name) > 0,
     );
     expect(out, `${where}: row ${String(out)} out of order`).toBe(-1);
+    expect((await drawnPage(page)).names, where).toEqual(want.sorted);
     runs.push(run);
   }
   return runs;
 }
 
 // New filter: one page load per run, Department's dialog opened, then a press on its first option; every row of the
-// frame of that department
-async function filters(page: Page, url: string): Promise<Press[]> {
+// frame of that department, and the page once drawn the first 1000 rows of that department, in the given order
+async function filters(
+  page: Page,
+  url: string,
+  want: Expected,
+): Promise<Press[]> {
   const runs: Press[] = [];
   for (let at = 0; at < RUNS; at++) {
-    await open(page, url);
-    await allDrawn(page);
+    await loaded(page, url, want.count);
     await page
       .getByRole("button", { name: "Filter Department", exact: true })
       .click();
@@ -216,12 +284,16 @@ async function filters(page: Page, url: string): Promise<Press[]> {
       run.departments.filter((department) => department !== DEPARTMENT),
       where,
     ).toEqual([]);
+    expect((await drawnPage(page)).ids, where).toEqual(want.filtered);
     runs.push(run);
   }
   return runs;
 }
 
-const MEASURE: Record<Action, (page: Page, url: string) => Promise<Press[]>> = {
+const MEASURE: Record<
+  Action,
+  (page: Page, url: string, want: Expected) => Promise<Press[]>
+> = {
   page: pageChanges,
   sort: sorts,
   filter: filters,
@@ -240,7 +312,7 @@ async function measure(
   const plant = planted
     ? `plant=${action}&ms=${String(LOCAL_BUDGETS[action])}`
     : "";
-  const runs = await MEASURE[action](page, url(count, plant));
+  const runs = await MEASURE[action](page, url(count, plant), expected(count));
   expect(runs).toHaveLength(RUNS);
   const times = runs.map((run) => run.end - run.start);
   const result = {

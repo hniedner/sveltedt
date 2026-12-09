@@ -4,15 +4,16 @@
   wrapper, `createLocalSource`. It sorts, filters, searches and pages rows the application holds, in the browser, on
   a Node server and in tests.
 - **Status:** parts 1 to 6 of the source's spec: the query function's shape, its page and its refusals; the order;
-  the filters and the global search; what a later query reuses; the reactive wrapper; its time budgets. Later parts add their
-  statements to this file; the trace at the end says which requirements the statements so far cover.
+  the filters and the global search; what a later query reuses; the reactive wrapper; its time budgets. Later parts
+  add their statements to this file; the trace at the end says which requirements the statements so far cover.
 - **Scope:** part 1: the options and the query the function reads, the page it returns, a bad query, bad options,
   and a sort or filter on a column the map lacks. Part 2: the order of the rows, by each value's type, a collator for
   the given locale and the column map's `value`, `type` and `sortValue`. Part 3: the text and categorical filters,
   the global search, the text they read and the map's `filterValue` and `searchable`. Part 4: which values of the rows
   a later query of the same function reads again. Part 5 (section 7): the reactive wrapper, which holds a query
-  for `DataTable` and `Pagination`. Part 6 (section 8): PRD-P4's time budgets at 10,000 rows. The export paths, a plain Node import of the packed query function and the wrapper
-  in a consumer's build are PKG-01, PKG-11 and CON-48 of `spec/package.md`.
+  for `DataTable` and `Pagination`. Part 6 (section 8): PRD-P4's time budgets at 10,000 rows. The export paths, a
+  plain Node import of the packed query function and the wrapper in a consumer's build are PKG-01, PKG-11 and CON-48
+  of `spec/package.md`.
   The decision to build the source rather than adopt a library is `docs/decisions/008-local-data-source.md`.
 
 ## Conventions
