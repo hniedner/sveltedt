@@ -166,6 +166,66 @@ test.describe("THEME-19", () => {
     });
 });
 
+// The compact padding beyond the header and body cells, on the columns page (no token set): its footer cells (FTR-05)
+// and the column separator, which sits over the header cell's end padding (COL-21)
+type Density = "normal" | "compact";
+// The density, with the column widths set as the application's state, which shows the separators (COL-21)
+const setDensity = (page: Page, density: Density) =>
+  page.evaluate((d) => {
+    (
+      window as unknown as {
+        __table: { set: (next: object) => void };
+      }
+    ).__table.set({
+      density: d,
+      columnState: {
+        hidden: [],
+        widths: { name: 200, code: 120, date: 120 },
+      },
+    });
+  }, density);
+// @spec("THEME-19")
+test.describe("THEME-19, the footer cells and the column separator", () => {
+  for (const [density, block, inline] of [
+    ["normal", "8px", "10px"],
+    ["compact", "4px", "4px"],
+  ] as const)
+    test(`${density}: a footer cell's padding is ${block} ${inline}, and Name's separator reaches its header cell's end edge`, async ({
+      page,
+    }) => {
+      await page.goto("/columns.html?footer&widths");
+      await expect(page.locator("tfoot td").first()).toBeVisible();
+      await setDensity(page, density);
+      const separator = page.getByRole("separator", {
+        name: "Name width",
+        exact: true,
+      });
+      await expect(separator).toBeVisible();
+      await expect(page.locator("table")).toHaveClass(
+        density === "compact" ? /sdt-compact/ : /^(?!.*sdt-compact)/,
+      );
+      const footer = page.locator("tfoot td").first();
+      expect(
+        await footer.evaluate((td) => {
+          const style = getComputedStyle(td);
+          return [
+            style.paddingTop,
+            style.paddingRight,
+            style.paddingBottom,
+            style.paddingLeft,
+          ];
+        }),
+      ).toEqual([block, inline, block, inline]);
+      expect(await read(separator, "margin-inline-end")).toBe(`-${inline}`);
+      // The separator's end edge is its header cell's border edge, within 0.5 px
+      const edges = await separator.evaluate((element) => [
+        element.getBoundingClientRect().right,
+        (element.closest("th") as Element).getBoundingClientRect().right,
+      ]);
+      expect(Math.abs(edges[0] - edges[1])).toBeLessThanOrEqual(0.5);
+    });
+});
+
 // The container of the component on each page: the element that holds its root
 const container = (page: Page) => page.locator(".sdt").first().locator("..");
 const define = (page: Page, name: string, value: string) =>
