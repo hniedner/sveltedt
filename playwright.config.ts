@@ -21,7 +21,10 @@ const SITE_ONLY = process.env.SDT_SITE_ONLY === "1";
 export default defineConfig({
   testDir: "site/browser",
   // budget/: the time budgets' own step and configuration (playwright.budget.config.ts), in Chromium only
-  testIgnore: ["budget/**", ...(SITE_ONLY ? ["consumer.spec.ts"] : [])],
+  testIgnore: [
+    "**/site/browser/budget/**",
+    ...(SITE_ONLY ? ["consumer.spec.ts"] : []),
+  ],
   // A focused test must not pass for the whole run; a flaky test is a defect to find, not to retry (decision 001)
   forbidOnly: true,
   retries: 0,

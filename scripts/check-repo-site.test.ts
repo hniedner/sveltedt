@@ -442,14 +442,48 @@ test("budget: runs Playwright with its own configuration, in its one project", (
   );
 });
 test("budget: a spec under site/browser/budget/ must run in its step, and only there", () => {
-  // The browser step's report, without the budget spec: budget cannot check it, browser does not need it
-  assert.match(
-    expect("budget", repo(budgetSite), 3, withPw(pwReport("expected"))),
-    /^ {2}site\/browser\/budget\/t\.spec\.ts: not in budget$/m,
+  // The browser step's report, without the budget spec: budget cannot check it, browser does not need it, and
+  // budget does not ask for the browser steps' spec
+  const out = expect(
+    "budget",
+    repo(budgetSite),
+    3,
+    withPw(pwReport("expected")),
   );
+  assert.match(out, /^ {2}site\/browser\/budget\/t\.spec\.ts: not in budget$/m);
+  assert.doesNotMatch(out, /a\.spec\.ts: not in budget/);
   assert.match(
     expect("browser", repo(budgetSite), 0, withPw(pwReport("expected"))),
     /3 test\(s\) in 1 file\(s\) passed/,
+  );
+});
+test("budget: a marked test under site/browser/budget/ counts its marker when it passed in budget, and not otherwise", () => {
+  const site = (root: string): void => {
+    budgetSite(root);
+    put(
+      root,
+      "site/browser/budget/t.spec.ts",
+      'import { expect, test } from "@playwright/test";\n// @spec("TST-01")\ntest("times", () => {\n  expect(1).toBe(1);\n});\n',
+    );
+  };
+  assert.match(
+    expect(
+      "budget",
+      repo(site),
+      0,
+      withPw(pwReport("expected", [], "t.spec.ts", ["budget"])),
+    ),
+    /1 test\(s\) in 1 file\(s\) passed; 1 marker\(s\) with passing tests in every engine/,
+  );
+  // The marked test failed: the marker has no passing test
+  assert.match(
+    expect(
+      "budget",
+      repo(site),
+      1,
+      withPw(pwReport("unexpected", [], "t.spec.ts", ["budget"])),
+    ),
+    /t\.spec\.ts > opens \[budget\]/,
   );
 });
 test("budget: without a budget spec it is not applicable; without its configuration it cannot be checked", () => {

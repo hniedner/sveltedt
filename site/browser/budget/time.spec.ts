@@ -2,9 +2,16 @@
 // 30 runs of a mount, a page swap and a selection change, each from its start to the end of the first frame after it,
 // and the same runs with the page's planted slowdown, which must go over the budget. Run by the `budget` step in
 // Chromium (playwright.budget.config.ts). The frame log is the one of ROWS-01 and ROWS-02 (rows.spec.ts): a
-// ResizeObserver on each tbody, installed before the page loads; here it only counts rows, so the log costs little
-// inside the measured frame. Each test's figures, with the browser's and Svelte's versions, go to reports/budget/<action>[-planted].json.
-import { expect, test, type Page, type TestInfo } from "@playwright/test";
+// ResizeObserver on each tbody, installed before the page loads; here it only counts rows, so it costs less inside the
+// measured frame than the name log there. Each test's figures, with the browser's and Svelte's versions, go to
+// reports/budget/<action>[-planted].json.
+import {
+  expect,
+  test,
+  type Browser,
+  type Page,
+  type TestInfo,
+} from "@playwright/test";
 import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { open } from "../csp.ts";
@@ -29,6 +36,7 @@ interface Press {
 type Logged = Window & {
   __frames: { at: number; rows: number }[];
   __tag: string | null;
+  __old: WeakSet<Element>;
   __elements: Record<string, number>;
   __presses: Press[];
   __run: (next: Record<string, unknown>) => Promise<Run>;
@@ -47,6 +55,7 @@ function install(): void {
   const w = window as unknown as Logged;
   w.__frames = [];
   w.__tag = null;
+  w.__old = new WeakSet();
   w.__elements = {};
   w.__presses = [];
   const observer = new ResizeObserver((entries) => {
@@ -72,17 +81,21 @@ function install(): void {
         seen.add(body);
         observer.observe(body);
       }
-    // The first change after a run starts draws its rows (the box cell holds no text, so its first text cell)
-    const cell = [...document.querySelectorAll("tbody tr:first-child td")].find(
-      (td) => td.textContent.trim(),
-    );
-    if (!w.__tag || !cell) return;
+    if (!w.__tag) return;
+    // The first row the run draws, once drawn (the box cell holds no text, so its first text cell)
+    const row = document.querySelector("tbody tr");
+    const cell =
+      row && !w.__old.has(row)
+        ? [...row.querySelectorAll("td")].find((td) => td.textContent.trim())
+        : undefined;
+    if (!cell) return;
     cell.setAttribute("elementtiming", w.__tag);
     w.__tag = null;
   }).observe(document, { childList: true, subtree: true });
   // The end of a run: a task posted from the first frame's animation-frame callback, which runs once that frame's
-  // style, layout and paint are done. Registered before the change, so it runs before the table's own callback that
-  // schedules its next part, and its task is queued before that part's
+  // rendering step on the main thread (style, layout, paint) is done; the compositor's raster and presentation come
+  // after it, which Element Timing's figure shows. Registered before the change, so it runs before the table's own
+  // callback that schedules its next part, and its task is queued before that part's
   const afterNextFrame = (then: (end: number) => void): void => {
     requestAnimationFrame(() => {
       const channel = new MessageChannel();
@@ -95,6 +108,7 @@ function install(): void {
   w.__run = (next) =>
     new Promise((resolve) => {
       const old = new Set(document.querySelectorAll("tbody tr"));
+      for (const row of old) w.__old.add(row);
       w.__frames.length = 0;
       afterNextFrame((end) => {
         const rows = [...document.querySelectorAll("tbody tr")];
@@ -149,7 +163,8 @@ const after = (page: Page, run: Run, tag: string) =>
       const paint = w.__elements[tag];
       return {
         allRows: all ? all.at - start : null,
-        elementTiming: paint === undefined ? null : paint - start,
+        // 0: Chromium gave no render time
+        elementTiming: paint ? paint - start : null,
       };
     },
     { start: run.start, tag, rows: ROWS },
@@ -279,12 +294,16 @@ const svelte = (
   ) as { version: string }
 ).version;
 
+// The one comparison both tests of an action make: within its budget or not
+const within = (action: Action, figure: number): boolean =>
+  figure <= BUDGETS[action];
+
 async function measure(
-  page: Page,
+  { page, browser }: { page: Page; browser: Browser },
   testInfo: TestInfo,
   action: Action,
   planted: boolean,
-): Promise<number> {
+): Promise<Figures & { median: number }> {
   await page.addInitScript(install);
   const plant = planted ? `plant=${action}&ms=${BUDGETS[action]}` : "";
   const figures = await MEASURE[action](page, plant);
@@ -293,7 +312,7 @@ async function measure(
     median: median(figures.times),
     budget: BUDGETS[action],
     target: TARGETS[action],
-    chromium: page.context().browser()?.version(),
+    chromium: browser.version(),
     svelte,
     ...figures,
   };
@@ -302,7 +321,7 @@ async function measure(
   mkdirSync(join("reports", "budget"), { recursive: true });
   writeFileSync(join("reports", "budget", name), body);
   await testInfo.attach(name, { body, contentType: "application/json" });
-  return result.median;
+  return result;
 }
 
 // @spec("TIME-01")
@@ -310,17 +329,31 @@ test.describe("TIME-01, the median of 30 runs of each action on the reference pa
   for (const action of Object.keys(TARGETS) as Action[]) {
     test(`${action}: within ${BUDGETS[action]} ms`, async ({
       page,
+      browser,
     }, testInfo) => {
-      expect(await measure(page, testInfo, action, false)).toBeLessThanOrEqual(
-        BUDGETS[action],
+      // A budget over its target stops the work (PRD-P2), so none is ever set above it
+      expect(BUDGETS[action]).toBeLessThanOrEqual(TARGETS[action]);
+      const { median } = await measure(
+        { page, browser },
+        testInfo,
+        action,
+        false,
       );
+      expect(within(action, median), `median ${median} ms`).toBe(true);
     });
     test(`${action}: the page's planted slowdown of ${BUDGETS[action]} ms goes over it`, async ({
       page,
+      browser,
     }, testInfo) => {
-      expect(await measure(page, testInfo, action, true)).toBeGreaterThan(
-        BUDGETS[action],
+      const { median, times } = await measure(
+        { page, browser },
+        testInfo,
+        action,
+        true,
       );
+      // The plant slows every run, so every run holds its time
+      expect(Math.min(...times)).toBeGreaterThan(BUDGETS[action]);
+      expect(within(action, median), `median ${median} ms`).toBe(false);
     });
   }
 });

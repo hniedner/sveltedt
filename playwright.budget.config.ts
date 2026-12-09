@@ -12,8 +12,13 @@ export default defineConfig({
   retries: 0,
   workers: 1,
   timeout: 180_000,
-  // No trace: recording one takes snapshots during the runs it would measure
-  use: { baseURL: "http://127.0.0.1:4173", trace: "off" },
+  // No trace: recording one takes snapshots during the runs it would measure. A wait that never ends (a frame or a
+  // press never logged) fails its test after 30 s, so the job ends with a named failure and keeps the other figures
+  use: {
+    baseURL: "http://127.0.0.1:4173",
+    trace: "off",
+    actionTimeout: 30_000,
+  },
   projects: [{ name: "budget", use: devices["Desktop Chrome"] }],
   webServer: {
     command: "node site/server.ts",
