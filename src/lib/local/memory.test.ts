@@ -73,8 +73,8 @@ const STEPS = [
 ];
 
 // The live Int32Arrays and the bytes of array buffers, after a full collection, read at once: no turn of the event
-// loop first, so a list kept past its query is counted. Such a list was the 10,000-byte mask of a filter's closure,
-// at times still held under load (#728, #737)
+// loop first, so a buffer kept past its query is counted. One such was the 10,000-byte mask of the kept positions,
+// at times still alive under load while they were reordered with order.filter (#728, #737)
 const held = (): { lists: number; bytes: number } => {
   gc();
   return {
