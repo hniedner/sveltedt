@@ -2,8 +2,8 @@
 # the NVDA task script (nvda-tasks.ts, #727): a task whose keys reach another window than the browser's checks nothing.
 # With -Process and -Title it first puts that window in front, if it is not: it lets go of every modifier key Windows
 # holds down (a held Control turns NVDA's Escape into Control+Escape, which opens Start) and brings the process's
-# visible window whose title starts with -Title to the front. The JSON then has "repaired": what was done, empty when
-# nothing was needed.
+# visible window whose title starts with -Title to the front, pressing Escape and trying once more if Start or Search
+# keeps it. The JSON then has "repaired": what was done, empty when nothing was needed.
 param([string]$Process, [string]$Title)
 $ErrorActionPreference = 'Stop'
 Add-Type -TypeDefinition @'
@@ -36,6 +36,10 @@ public static class Front {
   public static bool Down(int key) { return (GetAsyncKeyState(key) & 0x8000) != 0; }
   public static void Release(int key, bool extended) {
     keybd_event((byte)key, 0, KEYUP | (extended ? EXTENDED : 0), UIntPtr.Zero);
+  }
+  public static void Press(int key) {
+    keybd_event((byte)key, 0, 0, UIntPtr.Zero);
+    keybd_event((byte)key, 0, KEYUP, UIntPtr.Zero);
   }
   // The first visible window of one of `pids` whose title starts with `title`
   public static IntPtr Find(int[] pids, string title) {
@@ -90,8 +94,18 @@ if ($Process) {
     $pids = @(Get-Process -Name $Process -ErrorAction SilentlyContinue | ForEach-Object { $_.Id })
     $target = [Front]::Find([int[]]$pids, $Title)
     if ($target -eq [IntPtr]::Zero) { $repaired += "no window of $Process titled $Title" }
-    elseif ([Front]::Raise($target)) { $repaired += "brought $Process to the front from $($before.process) '$($before.title)'" }
-    else { $repaired += "could not bring $Process to the front from $($before.process) '$($before.title)'" }
+    else {
+      $from = "$($before.process) '$($before.title)'"
+      $raised = [Front]::Raise($target)
+      # Start and Search keep the front against SetForegroundWindow; Escape closes them
+      if (-not $raised) {
+        [Front]::Press(0x1B)
+        $raised = [Front]::Raise($target)
+        $from += " after Escape"
+      }
+      if ($raised) { $repaired += "brought $Process to the front from $from" }
+      else { $repaired += "could not bring $Process to the front from $from" }
+    }
   }
 }
 $result = Seen
