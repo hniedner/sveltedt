@@ -543,6 +543,14 @@ state it is given and never changes it itself.
 The application's own criteria controls: between the filter badges and "Clear column filters"; shown also while
 the invalid-input alert shows.
 
+##### density?
+
+> `optional` **density?**: [`DataTableDensity`](#datatabledensity) \| `null`
+
+The cells' padding: `'normal'`, the default, or `'compact'`, which gives the header, body and footer cells
+`--sdt-compact-cell-padding-inline` and `--sdt-compact-cell-padding-block` instead of the normal padding. Null or
+undefined is the default; any other value shows the invalid-input alert.
+
 ##### detail?
 
 > `optional` **detail?**: `Snippet`\<\[\{ `row`: `Row`; \}\]\> \| `null`
@@ -1631,6 +1639,15 @@ other value: `td`. More than one column may be one.
 > `readonly` `optional` **sortable?**: readonly \[[`SortDirection`](#sortdirection), `...SortDirection[]`\]
 
 The directions a sort press steps through, in this order, at least one; absent: the column is not sortable.
+
+***
+
+### DataTableDensity
+
+> **DataTableDensity** = `"normal"` \| `"compact"`
+
+How much room the cells give their content: `normal`, or `compact`, which lowers the header, body and footer cells'
+padding to the compact padding tokens and changes nothing else.
 
 ***
 

@@ -10,7 +10,8 @@ const params = new URLSearchParams(location.search);
 const tokens = params.get("tokens") ?? "light";
 const known = tokens === "light" || tokens === "dark" || tokens === "none";
 if (known && tokens !== "none") document.documentElement.dataset.theme = tokens;
-// A variant by URL (VIEW-05): not in it, not given; empty or 1, true; 0, false; any other text passed as given
+// A variant by URL (VIEW-05): not in it, not given; empty or 1, true; 0, false; any other text passed as given. The
+// density by URL (VIEW-02): not in it, not given; any text passed as given
 const variant = (name: string): unknown => {
   const value = params.get(name);
   if (value === null) return undefined;
@@ -21,6 +22,10 @@ const variant = (name: string): unknown => {
 mount(ListPage, {
   target: document.body,
   props: known
-    ? { striped: variant("striped"), hover: variant("hover") }
+    ? {
+        striped: variant("striped"),
+        hover: variant("hover"),
+        density: params.get("density") ?? undefined,
+      }
     : { unknownTokens: tokens },
 });

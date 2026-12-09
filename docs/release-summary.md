@@ -1,11 +1,25 @@
 ## What changed for adopters
 
-- A first page loaded on the server: `createConnection` takes a new option, `answer`, the answer body your server loaded for the initial `query` (in a SvelteKit `load` function, for example). The table shows it from the start, so the server's HTML already holds its rows and the pager, and no request goes out on mount; the helper's first request then sends `draw=2`, as DataTables does after `deferLoading`. An `answer` that cannot be read, or a query that sorts or filters by a column id no map entry serves, starts the table in its failed state with "Try again", and `onerror` is called once, at mount, so never on the server.
-- `createConnectionRequest(options, query)`, a new export of `@coding_doc/sveltedt/connection`: the request the helper sends for a query with the given column map and `form`, as `draw=1`, so a server load can fetch the first page from a DataTables backend with exactly that request. It returns `URLSearchParams` in the bracketed or dotted form and the plain object for `form: "json"`, typed by the `form` you pass, and throws, with the message `onerror` would receive, when the query names a column id no map entry serves.
+- A compact density: `DataTable` takes a new prop, `density`, typed by the new export `DataTableDensity`: `'normal'`,
+  the default, or `'compact'`, which lowers the padding of the header, body and footer cells to the compact padding
+  tokens (4 px by default, DataTables' compact padding) and changes nothing else. Any other value shows the
+  invalid-input alert with the new fault `densityInvalid`, "The density is not valid".
+- Eleven size tokens: the header and body cells' font sizes, the cells' padding and their compact padding, the body
+  rows' minimum height, one corner radius for the region, the buttons and the fields, the sort mark's size, the header
+  cells' vertical alignment and the fields' inline padding. Each falls back to the stylesheet's own size; the
+  [token table](https://github.com/hniedner/sveltedt/blob/main/docs/styling.md#tokens) lists them with their
+  fallbacks, and the example token set gives each a value.
 
 ## Upgrade impact
 
-Not breaking. A connection created without `answer` behaves as before.
+Not breaking. With no token set, the package's own defaults move in two places (measured in Chromium against the
+0.9.0 stylesheet); everything else is as before:
+
+- A field's inline padding (the search box, the filter fields, the page-size select) is now 0.625rem instead of
+  0.625em: the same 10 px when the table's font size is the root's 16 px; under a 14 px font it is 10 px, where it was
+  8.75 px.
+- The sort mark is 0.5rem wide and 5/8 of that tall instead of a fixed 8 by 5 px: the same at a 16 px root font size;
+  at a 20 px root it is 10 by 6 px.
 
 ## Security
 

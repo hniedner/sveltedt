@@ -1,5 +1,5 @@
 // @vitest-environment node
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import { setFlagsFromString, queryObjects } from "node:v8";
 import { runInNewContext } from "node:vm";
 import { createLocalQuery } from "./query.ts";
@@ -72,8 +72,10 @@ const STEPS = [
   ).flat(),
 ];
 
-// The live Int32Arrays and the bytes of array buffers, after a full collection
-const held = (): { lists: number; bytes: number } => {
+// The live Int32Arrays and the bytes of array buffers, after a turn of the event loop and a full collection. Without
+// the turn, 10,000 more bytes were at times still counted under load, gone after one turn (cause unknown, #728)
+const held = async (): Promise<{ lists: number; bytes: number }> => {
+  await new Promise((resolve) => setTimeout(resolve, 0));
   gc();
   return {
     lists: queryObjects(Int32Array, { format: "count" }),
@@ -81,10 +83,15 @@ const held = (): { lists: number; bytes: number } => {
   };
 };
 
+// The test counts memory, not time: 17 queries over N rows and 18 full collections take about 1 s alone but
+// passed at 4.1 and 4.5 s in CI's full parallel run, and failed once at Vitest's default 5 s (#724). The limit, for
+// this file only, is no time check: PRD-P2's time budgets are measured in the browser.
+vi.setConfig({ testTimeout: 30_000 });
+
 // @spec("LOCAL-51")
 describe("LOCAL-51, the kept lists are Int32Arrays, one per sorted column, the order and the positions", () => {
-  it("after each step of LOCAL-49's sequence, the counts and bytes are those of its Int32Arrays alone", () => {
-    const before = held();
+  it("after each step of LOCAL-49's sequence, the counts and bytes are those of its Int32Arrays alone", async () => {
+    const before = await held();
     const query = createLocalQuery({
       rows,
       locale: "en",
@@ -92,7 +99,7 @@ describe("LOCAL-51, the kept lists are Int32Arrays, one per sorted column, the o
     });
     for (const { sort, filters, sorted } of STEPS) {
       const { total } = query({ sort, filters, limit: 1000 });
-      const now = held();
+      const now = await held();
       // Positions of their own only while a filter leaves rows out, which every filtered step does; otherwise they are
       // the order itself
       const filtered = Object.keys(filters).length > 0;

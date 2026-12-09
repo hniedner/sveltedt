@@ -185,6 +185,56 @@ test("THEME-46: the finding names the property and how it is defined", () => {
     ],
   );
 });
+// @spec("THEME-21")
+test("THEME-21: each finding names the declaration and what its fallback must be", () => {
+  assert.deepEqual(
+    found(
+      ".sdt-x { padding: var(--sdt-a, 8px) var(--sdt-b, 0.5rem); height: var(--sdt-c); font-size: var(--sdt-d, 1rem) }",
+      "THEME-21",
+    ),
+    [
+      "padding: var(--sdt-a, 8px) does not fall back to 0 or a rem value",
+      "height: var(--sdt-c) does not fall back to 0 or a rem value",
+      "font-size: var(--sdt-d, 1rem) does not fall back to inherit",
+    ],
+  );
+});
+test("THEME-21: every length property is read, the logical and min/max forms too; a nested var() is followed to its last fallback, of any name and in any case", () => {
+  for (const decl of [
+    "padding-inline-start: var(--sdt-a, 4px)",
+    "inline-size: var(--sdt-a, 4px)",
+    "min-height: var(--sdt-a, 4px)",
+    "border-start-start-radius: var(--sdt-a, 4px)",
+    "padding: calc(var(--sdt-a, 4px) * 2)",
+  ])
+    assert.equal(found(`.sdt-x { ${decl} }`, "THEME-21").length, 1, decl);
+  for (const decl of [
+    "padding: var(--sdt-a, var(--app-pad, 8px))",
+    "padding: VAR(--sdt-a, 8px)",
+    "padding: var(--sdt-a, var(--app-pad))",
+  ])
+    assert.equal(found(`.sdt-x { ${decl} }`, "THEME-21").length, 1, decl);
+  for (const decl of [
+    "margin-inline-end: calc(-1 * var(--sdt-a, 0.625rem))",
+    "padding: var(--sdt-a, var(--sdt-b, 0.5rem))",
+    "padding: var(--sdt-a, var(--app-pad, 0.5rem))",
+    "padding: var(--sdt-a, 0.5rem 0.625rem)",
+    "width: var(--sdt-a, -0.5rem)",
+    "padding: 4px",
+  ])
+    assert.deepEqual(found(`.sdt-x { ${decl} }`, "THEME-21"), [], decl);
+});
+test("THEME-21: a stylesheet with no length or font-size declaration cannot be checked", () => {
+  const r = check(
+    fixture({
+      ...GOOD,
+      "src/lib/styles.css":
+        '/* @spec("THEME-10") */\n.sdt-x { border-color: var(--sdt-border, GrayText) }\n',
+    }),
+  );
+  assert.equal(r.code, 3);
+  assert.match(r.summary, /^0 length or font-size declaration\(s\) read/);
+});
 test("THEME-01: colour functions of CSS Color 4 and 5 are colours anywhere in a value", () => {
   for (const value of [
     "rgb(0 0 0 / 50%)",
@@ -321,7 +371,7 @@ const PAIRS =
   "## Token pairs\n\n| Foreground role | Foreground token | Background role | Background token | Ratio |\n|---|---|---|---|---|\n| a | `--sdt-border` | b | none | 3 |\n";
 const GUIDE = `## Tokens\n\n| Token | Paints | Fallback |\n|---|---|---|\n| \`--sdt-border\` | x | \`GrayText\` |\n\n${PAIRS}`;
 const GOOD_SHEET =
-  '/* @spec("THEME-10") */\n.sdt-x { border-color: var(--sdt-border, GrayText) }\n';
+  '/* @spec("THEME-10") */\n.sdt-x { border-color: var(--sdt-border, GrayText); padding: 0 }\n';
 const tmp = mkdtempSync(join(tmpdir(), "check-stylesheet-"));
 after(() => rmSync(tmp, { recursive: true, force: true }));
 let n = 0;
@@ -357,7 +407,7 @@ test("the step passes on a stylesheet that every statement accepts, exit 0, and 
   assert.equal(r.status, 0, r.out);
   assert.match(
     r.out,
-    /PASS check-stylesheet: 1 declaration\(s\), 1 selector\(s\), 1 rule\(s\), 1 token name\(s\) read; 1 token table name\(s\) defined in the light and the dark set; canaries found/,
+    /PASS check-stylesheet: 2 declaration\(s\), 1 selector\(s\), 1 rule\(s\), 1 token name\(s\), 1 length or font-size declaration\(s\) read; 1 token table name\(s\) defined in the light and the dark set; canaries found/,
   );
 });
 test("the step exits 1 with each finding listed when a statement finds one", () => {

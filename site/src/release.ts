@@ -20,16 +20,21 @@ export interface Release {
 
 // Each sentence is true of the views it links: where a test page only records a press, the sentence says so.
 export const release: Release = {
-  version: "0.9.0",
+  version: "0.10.0",
   features: [
     {
-      name: "A first page loaded on the server",
+      name: "A compact density and size tokens",
       sentence:
-        "The connection helper takes the answer your server loaded for its first query, so the server's HTML already shows the rows and no request goes out on mount, and createConnectionRequest builds the request for that query. The connection page loads its orders through the helper in the browser, as this site renders no page on a server; the consumer project's first-page page shows the server-loaded page.",
+        "The density prop's compact value lowers the header, body and footer cells' padding to the compact padding tokens and changes nothing else, and eleven size tokens set the cells' font sizes and padding, the rows' minimum height, the corner radius, the sort mark, the header cells' alignment and the fields' padding. The list page shows the compact table with the example token set, in its light and its dark set.",
       views: [
         {
-          label: "The connection page",
-          href: "/connection.html",
+          label: "The compact list page, light",
+          href: "/?density=compact",
+          shows: "Order 07",
+        },
+        {
+          label: "The compact list page, dark",
+          href: "/?tokens=dark&density=compact",
           shows: "Order 07",
         },
       ],

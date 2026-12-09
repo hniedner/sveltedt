@@ -1,4 +1,4 @@
-// check-stylesheet: THEME-01, 02, 04, 12, 13, 34, 46, 47 and 57 and EXP-07 (spec/table.md) over the package's
+// check-stylesheet: THEME-01, 02, 04, 12, 13, 21, 34, 46, 47 and 57 and EXP-07 (spec/table.md) over the package's
 // stylesheet, the example token set and the styling guide.
 //   node scripts/check-stylesheet.ts [--root <dir>]
 // Exit codes (docs/engineering/gates.md, G1): 0 pass, 1 finding, 2 usage or crash, 3 could not check.
@@ -7,7 +7,7 @@ import { join } from "node:path";
 import css from "@eslint/css";
 import { Linter } from "eslint";
 import postcss, { CssSyntaxError, list } from "postcss";
-import type { AtRule, ChildNode, Node, Root, Rule } from "postcss";
+import type { AtRule, ChildNode, Declaration, Node, Root, Rule } from "postcss";
 import selectorParser from "postcss-selector-parser";
 import { parse } from "svelte/compiler";
 import { isResult, result, scriptMain, trackedFiles } from "./gate-step.ts";
@@ -25,6 +25,8 @@ export interface Reads {
   rules: number;
   /** The distinct `--sdt-*` names the declarations read, in order of first use. */
   tokens: string[];
+  /** The length and font-size declarations THEME-21 reads. */
+  sizes: number;
 }
 /** One row of a statement's example table: the stylesheet it plants and whether the statement must find it. */
 export interface Canary {
@@ -343,6 +345,66 @@ export const CANARIES: Canary[] = [
     found: false,
   },
   {
+    id: "THEME-21",
+    row: "padding-block, a rem fallback",
+    css: ".sdt-x { padding-block: var(--sdt-cell-padding-block, 0.5rem) }",
+    found: false,
+  },
+  {
+    id: "THEME-21",
+    row: "padding-block, a px fallback",
+    css: ".sdt-x { padding-block: var(--sdt-cell-padding-block, 8px) }",
+    found: true,
+  },
+  {
+    id: "THEME-21",
+    row: "font-size, inherit",
+    css: ".sdt-x { font-size: var(--sdt-body-font-size, inherit) }",
+    found: false,
+  },
+  {
+    id: "THEME-21",
+    row: "font-size, a rem fallback",
+    css: ".sdt-x { font-size: var(--sdt-body-font-size, 0.875rem) }",
+    found: true,
+  },
+  {
+    id: "THEME-21",
+    row: "vertical-align, a keyword token",
+    css: ".sdt-x { vertical-align: var(--sdt-header-align, bottom) }",
+    found: false,
+  },
+  {
+    id: "THEME-21",
+    row: "height on a body cell, a rem fallback",
+    css: ".sdt-x { height: var(--sdt-row-min-height, 2.5rem) }",
+    found: false,
+  },
+  {
+    id: "THEME-21",
+    row: "height, no fallback",
+    css: ".sdt-x { height: var(--sdt-row-min-height) }",
+    found: true,
+  },
+  {
+    id: "THEME-21",
+    row: "padding-inline, 0",
+    css: ".sdt-x { padding-inline: var(--sdt-cell-padding-inline, 0) }",
+    found: false,
+  },
+  {
+    id: "THEME-21",
+    row: "padding-inline, an em fallback",
+    css: ".sdt-x { padding-inline: var(--sdt-cell-padding-inline, 1em) }",
+    found: true,
+  },
+  {
+    id: "THEME-21",
+    row: "border-radius, a calc() fallback",
+    css: ".sdt-x { border-radius: var(--sdt-radius, calc(0.25rem + 1px)) }",
+    found: true,
+  },
+  {
     id: "THEME-04",
     row: "a layer",
     css: "@layer sdt { .sdt-x { color: inherit } }",
@@ -361,6 +423,89 @@ export const CANARIES: Canary[] = [
     found: false,
   },
 ];
+
+// THEME-21: a length property (padding, a width or height in any form, a corner radius) and font-size. A token read in
+// any other property (a margin, a gap, a border width) is not scanned: the statement names these properties only
+const LENGTH =
+  /^(?:padding(?:-[\w-]+)?|(?:(?:min|max)-)?(?:width|height|inline-size|block-size)|border(?:-[\w-]+)?-radius)$/i;
+const REM = /^-?(?:\d+\.?\d*|\.\d+)rem$/;
+const VAR = /^var\(/i;
+
+/**
+ * Each `var()` of a value whose name matches `names`, with its fallback as written (undefined: none); a fallback's own
+ * var() is read too. CSS function names ignore case, so `VAR(` is read as `var(`.
+ */
+function varReads(
+  value: string,
+  names = "--sdt-[\\w-]+",
+): { name: string; fallback?: string }[] {
+  const found: { name: string; fallback?: string }[] = [];
+  for (const start of value.matchAll(
+    new RegExp(`var\\(\\s*(${names})\\s*(,?)`, "gi"),
+  )) {
+    let depth = 1;
+    let end = start.index + start[0].length;
+    while (end < value.length && depth > 0) {
+      if (value[end] === "(") depth++;
+      else if (value[end] === ")") depth--;
+      end++;
+    }
+    found.push({
+      name: start[1],
+      fallback: start[2]
+        ? value.slice(start.index + start[0].length, end - 1).trim()
+        : undefined,
+    });
+  }
+  return found;
+}
+
+/** The value a fallback ends in, following a var() of any name to its own fallback; undefined where one has none. */
+function lastFallback(fallback: string | undefined): string | undefined {
+  let last = fallback;
+  while (last !== undefined && VAR.test(last))
+    last = varReads(last, "--[\\w-]+")[0]?.fallback;
+  return last;
+}
+
+/** THEME-21's finding for a declaration, or null: each token read falls back to 0 or rem, a font size to inherit. */
+function sizeProblem(prop: string, value: string): string | null {
+  const font = /^font-size$/i.test(prop);
+  const wrong = varReads(value).find(({ fallback }) => {
+    const last = lastFallback(fallback);
+    if (last === undefined) return true;
+    if (font) return last !== "inherit";
+    return !last.split(/\s+/).every((part) => part === "0" || REM.test(part));
+  });
+  if (!wrong) return null;
+  const read = `var(${wrong.name}${wrong.fallback === undefined ? "" : `, ${wrong.fallback}`})`;
+  return `${prop}: ${read} does not fall back to ${font ? "inherit" : "0 or a rem value"}`;
+}
+
+/** A declaration's findings of THEME-01, THEME-12 and THEME-21, counting what it reads into `reads`. */
+function declFindings(node: Declaration, reads: Reads): Finding[] {
+  const findings: Finding[] = [];
+  reads.declarations++;
+  for (const [, name] of node.value.matchAll(/var\(\s*(--sdt-[\w-]+)/gi))
+    if (!reads.tokens.includes(name)) reads.tokens.push(name);
+  if (LENGTH.test(node.prop) || /^font-size$/i.test(node.prop)) {
+    reads.sizes++;
+    const problem = sizeProblem(node.prop, node.value);
+    if (problem) findings.push({ id: "THEME-21", message: problem });
+  }
+  if (node.important)
+    findings.push({
+      id: "THEME-12",
+      message: `${node.prop} is declared !important`,
+    });
+  if (!inForcedColors(node) && !zeroWidth(node.prop, node.value))
+    for (const colour of rawColours(node.prop, node.value))
+      findings.push({
+        id: "THEME-01",
+        message: `${node.prop}: ${colour} is not a --sdt-* property with a system-colour fallback`,
+      });
+  return findings;
+}
 
 type Spec = [number, number, number];
 const ZERO: Spec = [0, 0, 0];
@@ -568,7 +713,13 @@ export function analyse(
   css: string,
   specs: Map<string, boolean>,
 ): { reads: Reads; findings: Finding[] } {
-  const reads: Reads = { selectors: 0, declarations: 0, rules: 0, tokens: [] };
+  const reads: Reads = {
+    selectors: 0,
+    declarations: 0,
+    rules: 0,
+    tokens: [],
+    sizes: 0,
+  };
   const findings: Finding[] = [];
   postcss.parse(css).walk((node) => {
     if (isMarked(node)) {
@@ -610,22 +761,8 @@ export function analyse(
             message: `${text} has the specificity (${spec.join(",")}), above (0,1,0)`,
           });
       });
-    } else if (node.type === "decl") {
-      reads.declarations++;
-      for (const [, name] of node.value.matchAll(/var\(\s*(--sdt-[\w-]+)/g))
-        if (!reads.tokens.includes(name)) reads.tokens.push(name);
-      if (node.important)
-        findings.push({
-          id: "THEME-12",
-          message: `${node.prop} is declared !important`,
-        });
-      if (!inForcedColors(node) && !zeroWidth(node.prop, node.value))
-        for (const colour of rawColours(node.prop, node.value))
-          findings.push({
-            id: "THEME-01",
-            message: `${node.prop}: ${colour} is not a --sdt-* property with a system-colour fallback`,
-          });
-    }
+    } else if (node.type === "decl")
+      findings.push(...declFindings(node, reads));
   });
   return { reads, findings: [...findings, ...floorFindings(css)] };
 }
@@ -1282,7 +1419,13 @@ export function check(root: string): Result {
   if (!tracked.includes(TOKEN_SET))
     return result(CANNOT, `${TOKEN_SET} is not tracked`);
   const specs = specIds(specFiles.map(text));
-  const reads: Reads = { selectors: 0, declarations: 0, rules: 0, tokens: [] };
+  const reads: Reads = {
+    selectors: 0,
+    declarations: 0,
+    rules: 0,
+    tokens: [],
+    sizes: 0,
+  };
   const findings = layout(files);
   for (const [f, css] of Object.entries(files).filter(([f]) =>
     f.endsWith(".css"),
@@ -1291,6 +1434,7 @@ export function check(root: string): Result {
     reads.selectors += one.reads.selectors;
     reads.declarations += one.reads.declarations;
     reads.rules += one.reads.rules;
+    reads.sizes += one.reads.sizes;
     reads.tokens.push(
       ...one.reads.tokens.filter((t) => !reads.tokens.includes(t)),
     );
@@ -1321,6 +1465,7 @@ export function check(root: string): Result {
   const empty = [
     ["declaration", reads.declarations],
     ["selector", reads.selectors],
+    ["length or font-size declaration", reads.sizes],
   ].filter(([, n]) => n === 0);
   if (empty.length)
     return result(CANNOT, `0 ${empty[0][0]}(s) read from the stylesheet`);
@@ -1328,7 +1473,7 @@ export function check(root: string): Result {
   if (typeof set === "string") return result(CANNOT, set);
   return result(
     PASS,
-    `${reads.declarations} declaration(s), ${reads.selectors} selector(s), ${reads.rules} rule(s), ${reads.tokens.length} token name(s) read; ${listed.length} token table name(s) defined in the light and the dark set; canaries found`,
+    `${reads.declarations} declaration(s), ${reads.selectors} selector(s), ${reads.rules} rule(s), ${reads.tokens.length} token name(s), ${reads.sizes} length or font-size declaration(s) read; ${listed.length} token table name(s) defined in the light and the dark set; canaries found`,
   );
 }
 
