@@ -57,9 +57,9 @@ with the library-first evaluation of method section 8. Figures were measured on 
   in the table above stay as measured; only the budget column moved.
 - **The probe budget raised again (owner, 2026-12-08, #703):** from 35,000 to 37,000 bytes, his choice of three
   (36,000, 37,000, or 35,000 with a trim first). `feat/sticky` with the sticky header measured 34,936 B (64 B left) and
-  with sticky columns 35,396 B, 460 B more (MEASURED locally); keeping focus clear of the sticky parts (#704) will add
-  more in production, not yet measured (the development warning of #173 is stripped there). 37,000 B leaves about
-  1.6 KB after sticky columns. The figures in the table above stay as measured; only the budget column moved.
+  with sticky columns 35,396 B, 460 B more (MEASURED locally); keeping focus clear of the sticky parts (#704), with the
+  development warning of #173 merged in (stripped in production), measured 35,976 B, 580 B more, which leaves 1,024 B
+  (MEASURED locally, 2026-12-09). The figures in the table above stay as measured; only the budget column moved.
 - **The stylesheet measured minified (owner, 2026-12-07, #627):** the budget moved from 8,000 bytes on the file as
   packed to 4,000 bytes on the file minified by Lightning CSS. On main at 5e5ac0b5 (0.5.0) the file measured 7,621 B
   gzip as packed (raw 26,081; 147 comments, 15,469 raw bytes of them) and 2,127 B minified (raw 8,413), MEASURED: about

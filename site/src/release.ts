@@ -46,5 +46,18 @@ export const release: Release = {
         },
       ],
     },
+    {
+      name: "Focus clear of the sticky parts",
+      sentence:
+        "A control that receives keyboard focus under the bar, the stuck header or a sticky column is scrolled just far enough to uncover it: on the sticky page with a 48 px bar and Name and Code sticky, Shift+Tab back through the Go links keeps each one below the header and beside Code.",
+      views: [
+        {
+          label:
+            "The sticky page with a 48 px bar, Name and Code sticky and a far link in each row",
+          href: "/sticky.html?stickyHeader&stickyTop=48&bar&cols=30&stickyCols=name,code&far",
+          shows: "Go Row 200",
+        },
+      ],
+    },
   ],
 };

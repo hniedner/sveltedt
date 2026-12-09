@@ -32,3 +32,17 @@
   display: inline-block;
   inline-size: 20vw;
 }
+/* STK-08's application elements: a popover and a modal dialog (both in the top layer) at the viewport's top left, under
+   the bar's place, and the smooth scrolling of the page's html element */
+.app-top {
+  position: fixed;
+  inset: 0 auto auto 0;
+  margin: 0;
+}
+html.smooth {
+  scroll-behavior: smooth;
+}
+/* STK-08's footer row: room after the table, so its footer can scroll up to the stuck header */
+.page-end {
+  block-size: 100vh;
+}

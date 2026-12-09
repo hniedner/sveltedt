@@ -1092,6 +1092,7 @@ without scrolling.
   | Consumer passes |
   |---|
   | `status 'ready'` with 25 rows |
+  | `status 'ready'` with 25 rows, `stickyHeader` on (the focus scroll of STK-08 leaves the `table` element alone; the test also asserts that the table matches `:focus-visible`, a focus that scroll would judge) |
   | `status 'stopped'` |
   | `status 'failed'` |
 
@@ -5249,7 +5250,7 @@ and Date, each Date cell holding a link "Go <row>"; "the bar" is a fixed element
 viewport top. The header's paint order and opacity are STK-16's; that no listener on a media query outlives the table
 is FOOT-02's; the status line is never under the stuck header because it sits above the table (PRD-B22), which needs no
 statement. A sticky column's cells are its header cell, its body cells and its footer cell (section 20); the cells that
-span a row (a detail row, the message row) are no column's. A later branch states the zoom view's 2.4.11 row.
+span a row (a detail row, the message row) are no column's.
 
 **STK-01** With `stickyHeader`, the header row MUST stay at `stickyTop` below the viewport top while the document
 scrolls its body rows under it.
@@ -5422,23 +5423,55 @@ move or drop places a column before or between them (COL-08 to COL-14 apply to t
 - Layer: real browser (Chromium, Firefox, WebKit).
 - Traces: PRD-B11, PRD-B14.
 
-**STK-08** While the document scrolls under the sticky header and sticky columns, a control that receives focus MUST
-NOT be fully hidden by the bar, the sticky header or a sticky column, unless it lies inside that header or column.
+**STK-08** A control inside the component that receives keyboard focus MUST NOT be left fully hidden by the bar, the
+stuck header or a sticky column, and the component MUST scroll it clear of them itself: by the least distance that
+puts its block-start side below the bar (with `stickyHeader`) and, in a body or footer row while the header is stuck,
+below the header row, and its inline-start side past the last sticky cell of its own row, while it stays in the
+viewport; where the control is larger than the room left, its start sides win. It MUST NOT scroll for the `table`
+element or the region of any SvelteDT table (a table nested in a detail row too), for a control inside a sticky cell
+on the inline axis, for a control in a row without a sticky cell on the inline axis, for a control inside a popover or
+a modal dialog that does not hold the table, or for focus that does not match `:focus-visible`.
 - Examples (the test runs every row; `stickyHeader`, `stickyTop` 48 with the bar, Name and Code `sticky`, 30 columns,
-  selection on; Tab forward from the element before the table through every control, then Shift+Tab back from the
-  last one; after each key, the focused control's box is not fully inside the bar's, the header row's (while it is
-  sticky) or a sticky column's box, except a control inside that header row or column; the links "Go <row>" are the
-  body controls that pass under them):
+  selection on, 50 rows and Column 30's cells holding a link "Far <row>", unless the row says otherwise; "the walk":
+  Tab forward from "Before the table" through every control of the component, then Shift+Tab back from the last one,
+  waiting two frames after each key; after each key of the walk the focused control's box intersects the viewport, its
+  block-start side is not above the bar's block-end side nor, for a control in a body or footer row while the header
+  is stuck, above the header row's, and, for a control in a non-sticky cell of a row that has a sticky cell, its
+  inline-start side is not before the inline-end side of that row's last sticky cell; the links "Go <row>" and "Far
+  <row>" are the body controls that pass under them; "a key press, then focused": the test presses Shift, focuses the
+  control by script, asserts that it matches `:focus-visible` and waits two frames):
 
-  | View | Direction |
+  | View | Then |
   |---|---|
-  | 1280 by 800 (the test first asserts that the header is sticky) | left to right |
-  | 1280 by 800 | `dir="rtl"` on the page's `html` element |
-  | the 320 view (the test first asserts that the header is not sticky) | left to right |
+  | 1280 by 800 (the test first asserts that the header is sticky) | the walk |
+  | 1280 by 800, `dir="rtl"` on the page's `html` element | the walk |
+  | 1280 by 800, `scroll-behavior: smooth` on the page's `html` element (the test first asserts that it is in effect: a scroll by script 400 px down has not ended two frames later) | the walk, each check read once the window's scroll position is the same in two frames in a row (a check still waiting after 300 frames fails) |
+  | the zoom view, `stickyTop` 100 (the test first asserts that the header is not sticky) | the walk |
+  | the 320 view (the test first asserts that the header is not sticky) | the walk |
+  | the 320 view, no `stickyHeader`, no bar: the region scrolls sideways | the walk, its inline check only |
+  | 1280 by 800, the window scrolled so that "Go Row 020" lies half under Code | a key press, then that link focused: its inline-start side lies within 1 px of Code's inline-end side |
+  | 1280 by 800, the window scrolled so that "Go Row 020" starts 10 px above the stuck header row's block-end side; the same for a link "Foot link" in Date's footer cell | a key press, then that link focused: its block-start side lies within 1 px of the header row's block-end side |
+  | the zoom view, `stickyTop` 100, the window scrolled so that "Go Row 005" starts 10 px above the bar's block-end side | a key press, then that link focused: its block-start side lies within 1 px of the bar's block-end side |
+  | no `stickyHeader`, no bar, the table inside an application `dialog` opened with `showModal()`, the region scrolled so that "Go Row 001" lies half under Code | a key press, then that link focused: its inline-start side lies within 1 px of Code's inline-end side |
+  | 1280 by 800, a text field "Note Row 020" after the link in row 20's Date cell, the window scrolled so that it lies half under Code | a mouse click on its visible half: it is the focused element, and its inline-start side lies within 1 px of Code's inline-end side |
+  | 1280 by 800, the window scrolled 600 px down and 100 px sideways | a key press, then Name's sort button focused, then the box of the row whose top is nearest the viewport's middle: the window's scroll position is unchanged after each |
+  | 1280 by 800, `detail` with row 1 expanded, its detail holding the link "Open Row 001" after a text; the window scrolled sideways 100 px | Tab from the control before "Open Row 001" onto it: the window's scroll position is unchanged |
+  | 1280 by 800, `detail` with row 1 expanded, its detail holding a nested SvelteDT table (`status 'stopped'`, `onretry` passed, which passes `status 'loading'`); the window scrolled so that the nested table starts 10 px above the stuck header row's block-end side | a key press, then its "Try again" focused, then Enter (focus moves to the nested `table` element, A11Y-30): the window's scroll position is unchanged |
+  | 1280 by 800, the window scrolled down and sideways so that a "Go <row>" link lies half under Code | a mouse click on it: the window's scroll position is unchanged (and in Chromium and Firefox, where a click focuses a link, it is the focused element) |
+  | 1280 by 800, an application `popover` element in row 1's Date cell, shown at the viewport's top left, holding a button | a key press, then that button focused: the window's scroll position is unchanged |
+  | 1280 by 800, an application `dialog` in row 1's Date cell opened with `showModal()` at the viewport's top left, holding a button | the same |
+  | FILT-50's page, `stickyHeader`, `stickyTop` 48, 60 rows, `overflow-anchor: none` on the page's `html` element, Name hidden with its text filter applied; the window scrolled so that the region starts 20 px above the viewport | Enter on Name's badge, focused without a scroll (focus moves to the region, which matches `:focus-visible`): the window's scroll position is unchanged |
+  | a simulated DOM without layout (jsdom, where an adopter's unit tests run), Name `sticky`, no `stickyHeader` | a key, then Name's sort button focused, then two frames: no error is reported and nothing scrolls |
 
-- Reason: WCAG 2.4.11 (PRD-A1, section 4.3); whether an engine honours the component's scroll margins is proved here
-  per engine, and where one does not, the component scrolls the focused control clear itself (PRD section 5.1).
-- Layer: real browser (Chromium, Firefox, WebKit).
+  A control the mouse focused that gains its focus ring on a later key press gets no focus event, so nothing scrolls;
+  it was clickable, so it is not fully hidden. A click into a text field matches `:focus-visible` and is scrolled
+  clear: the caret would otherwise sit under a sticky column. An application element with `position: fixed` inside a
+  cell is not exempt (a stated limit).
+- Reason: WCAG 2.4.11 (PRD-A1, section 4.3, PRD section 5.1). `scroll-margin` alone does not do it: on Tab, Chromium
+  and WebKit ignore its inline-start side (decision record 018). The focus scroll of the browser comes first, so the
+  component measures a frame later; with `scroll-behavior: smooth` that frame comes before the animation moves, so it
+  also keeps the far side in view, or its own scroll would end the animation short.
+- Layer: real browser (Chromium, Firefox, WebKit); the jsdom row in the simulated DOM.
 - Traces: PRD-B14, PRD-A1.
 
 **STK-11** For invalid sticky input the table MUST render the alert of RND-05 and write the console line of RND-17 for
@@ -7587,7 +7620,7 @@ state in their own statements.
 | PRD-A7 | COL-08, COL-22, COL-32 | in full: the two drags are the grip's (COL-14) and the separator's (COL-31); the chooser's buttons (COL-08, COL-32) are their single-pointer ways and, as buttons, their keyboard ways, and the separator's keys (COL-22) a second keyboard way for widths |
 | PRD-I3 | COL-22, I18N-02, I18N-03, THEME-30, STK-06 | in part: sticky columns at the inline start are the sticky group's |
 | PRD-B13 | SEL-01, SEL-06, SEL-02, SEL-03, SEL-07, SEL-08, SEL-04, SEL-05, SEL-09, SEL-10, SEL-12, SEL-13, ROWS-08 | in full |
-| PRD-B14 | STK-01, STK-04, STK-09, STK-10, STK-03, STK-05, STK-06, STK-07, STK-08, STK-11, STK-13, STK-16, STK-17, STK-18, STK-19 | in part: the later sticky branch states the zoom view's 2.4.11 row (section 14's set-up) |
+| PRD-B14 | STK-01, STK-04, STK-09, STK-10, STK-03, STK-05, STK-06, STK-07, STK-08, STK-11, STK-13, STK-16, STK-17, STK-18, STK-19 | in part: the warning's absence from a production build is CON-14 of `spec/package.md` |
 | PRD-D3 | STK-10 | in part: the warning for design D's layout duty; the accessibility statement itself comes with the documentation group |
 | PRD-A11 | STK-04, A11Y-40, A11Y-41, A11Y-42, A11Y-49, THEME-42 | in full, by the clipping check of PRD section 4.3, which tests overlap between controls only |
 | PRD-B28 | FTR-01, FTR-02, FTR-03, FTR-04, FTR-05, FTR-06, FTR-07, FTR-08, FTR-09, STK-19 | in full |

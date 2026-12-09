@@ -35,7 +35,7 @@ export type DataTableColumn<Row> = {
    * `true`: the column sticks at the inline start while the table scrolls sideways, the document with `stickyHeader`,
    * the region without it; any other value: it scrolls. Sticky columns come first, in their given order, whatever
    * `columnState.order` says, and cannot be moved; the box and details columns stick before them. The table computes
-   * their offsets from the drawn widths.
+   * their offsets from the drawn widths, and scrolls a control that receives keyboard focus under them clear of them.
    */
   readonly sticky?: boolean | null;
   /**
@@ -465,8 +465,9 @@ export interface DataTableProps<Row> {
    * grow, or no neighbour in its row. The table becomes a stacking context, so a positioned element in a cell that is
    * not in the top layer stays inside it; the header row takes the body's surface, which hides a background set on
    * `thead` (one on the row or a cell still shows). It sticks only in a browser: where `ResizeObserver` or
-   * `matchMedia` is missing (a jsdom test, a server render until hydration) it does not. Default false; null or
-   * undefined is the default; any value but a boolean shows the invalid-input alert.
+   * `matchMedia` is missing (a jsdom test, a server render until hydration) it does not. A control inside the component
+   * that receives keyboard focus under the bar, the stuck header or a sticky column is scrolled clear of them. Default
+   * false; null or undefined is the default; any value but a boolean shows the invalid-input alert.
    */
   stickyHeader?: boolean | null;
   /**
