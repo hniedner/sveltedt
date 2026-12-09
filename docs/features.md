@@ -288,8 +288,8 @@ is in [What SvelteDT does not do yet](not-yet.md). SvelteDT holds:
   places a column before them; with one, the table becomes a stacking context;
 - a warning for a header that cannot stick: with `stickyHeader`, a development build warns in the console naming the
   nearest ancestor whose `overflow` keeps the header from sticking (proved in Chromium, Firefox and WebKit);
-- focus clear of the sticky parts: a control of the table that receives keyboard focus under the application's bar,
-  the stuck header or a sticky column is scrolled just far enough to uncover it, also in a smooth-scrolling page
+- focus clear of the sticky parts: a control inside the component that receives keyboard focus under the application's
+  bar, the stuck header or a sticky column is scrolled just far enough to uncover it, also in a smooth-scrolling page
   (proved in Chromium, Firefox and WebKit).
 
 What it does not do yet: [What SvelteDT does not do yet](not-yet.md).

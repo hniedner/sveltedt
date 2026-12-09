@@ -4,9 +4,9 @@
 // 48 with the bar, the document scrolling, the viewport 1280 by 800 CSS px unless a describe names the zoom view (640 by
 // 400 at factor 2) or the 320 view (320 by 256 at factor 4) of PRD section 4.3. "The walk" presses Tab from "Before the
 // table" through every control of the component and Shift+Tab back, and checks the focused control after each key.
-import { expect, test, type Page } from "@playwright/test";
+import { expect, test, type Locator, type Page } from "@playwright/test";
 import { open } from "./csp.ts";
-import { shiftTabKey, tabKey } from "./reads.ts";
+import { shiftTabKey, tabKey, type TableWindow } from "./reads.ts";
 
 const VIEW = { width: 1280, height: 800 };
 const ZOOM = { viewport: { width: 640, height: 400 }, deviceScaleFactor: 2 };
@@ -20,6 +20,8 @@ const region = (page: Page) =>
 const before = (page: Page) =>
   page.getByRole("button", { name: "Before the table" });
 const header = (page: Page) => page.locator("thead th").first();
+// Code's header cell: the box column's, Name's and Code's are the first three
+const code = (page: Page) => page.locator("thead th").nth(2);
 
 // Opens the page with the table drawn: the 50 links of the Date column are there
 async function start(page: Page, query: string): Promise<void> {
@@ -40,22 +42,80 @@ const scrolls = (page: Page) =>
   page.evaluate(() => ({ x: scrollX, y: scrollY }));
 
 // Two animation frames, as the statement says: the component measures a frame after the browser's own focus scroll. With
-// `smooth`, then on until the window's scroll position is the same in two frames in a row (the animation has ended)
+// `smooth`, then on until the window's scroll position is the same in two frames in a row (the animation has ended),
+// failing after 300 frames
 const frames = (page: Page, smooth = false) =>
   page.evaluate(async (wait) => {
     const frame = () =>
       new Promise<void>((done) => requestAnimationFrame(() => done()));
     await frame();
     await frame();
-    if (!wait) return;
     let last = `${scrollX},${scrollY}`;
-    for (let same = 0, left = 300; same < 2 && left > 0; left -= 1) {
+    for (let same = 0, left = 300; wait && same < 2; left -= 1) {
+      if (left === 0) throw new Error("the scroll never settled in 300 frames");
       await frame();
       const now = `${scrollX},${scrollY}`;
       same = now === last ? same + 1 : 0;
       last = now;
     }
   }, smooth);
+
+// "A key press, then focused": Shift, the control focused by script (it then matches `:focus-visible`), two frames
+async function keyFocus(page: Page, control: Locator): Promise<void> {
+  await page.keyboard.press("Shift");
+  await control.focus();
+  await expect(control).toBeFocused();
+  expect(await control.evaluate((el) => el.matches(":focus-visible"))).toBe(
+    true,
+  );
+  await frames(page);
+}
+
+// The control's start side less the end side of `edge`: the left less the right, or the top less the bottom
+async function startGap(
+  control: Locator,
+  edge: Locator,
+  axis: "x" | "y",
+): Promise<number> {
+  const [one, two] = await Promise.all([
+    control.boundingBox(),
+    edge.boundingBox(),
+  ]);
+  if (!one || !two) throw new Error("could not check: no box");
+  return axis === "x"
+    ? one.x - (two.x + two.width)
+    : one.y - (two.y + two.height);
+}
+
+// Scrolls the window, its row to the viewport's middle, or the region so that `control` lies half under Code's cell
+async function halfUnderCode(
+  page: Page,
+  control: Locator,
+  by: "window" | "region" = "window",
+): Promise<void> {
+  await control.evaluate((element, region) => {
+    const at = element.getBoundingClientRect();
+    const end = document
+      .querySelectorAll("thead th")[2]
+      .getBoundingClientRect();
+    const left = at.left - (end.right - at.width / 2);
+    if (region) document.querySelector(".sdt-region")?.scrollBy({ left });
+    else window.scrollBy({ left, top: at.top - innerHeight / 2 });
+  }, by === "region");
+  await expect.poll(() => startGap(control, code(page), "x")).toBeLessThan(-1);
+}
+
+// Scrolls the window so that `control` starts 10 px above the end side of `edge`
+async function startAbove(
+  page: Page,
+  control: Locator,
+  edge: Locator,
+): Promise<void> {
+  const by = await startGap(control, edge, "y");
+  const { x, y } = await scrolls(page);
+  await scrollWindow(page, x, Math.round(y + by + 10));
+  expect(Math.abs((await startGap(control, edge, "y")) + 10)).toBeLessThan(1);
+}
 
 // The window scrolled down 600 px, where the table's own header would be out of view and body rows are in view
 const AWAY = 600;
@@ -229,6 +289,17 @@ test.describe("STK-08, a control that receives keyboard focus is not left hidden
       browserName,
     }) => {
       await start(page, `${BAR}&smooth`);
+      // Smooth scrolling is in effect: a scroll by script 400 px down has not ended two frames later
+      const early = await page.evaluate(async () => {
+        const frame = () => new Promise((done) => requestAnimationFrame(done));
+        window.scrollBy({ top: 400 });
+        await frame();
+        await frame();
+        return scrollY;
+      });
+      expect(early).toBeLessThan(400);
+      await expect.poll(() => scrolls(page)).toEqual({ x: 0, y: 400 });
+      await scrollWindow(page, 0, 0);
       await expectStuck(page);
       await walk(page, browserName, { smooth: true });
     });
@@ -369,11 +440,163 @@ test.describe("STK-08, a control that receives keyboard focus is not left hidden
         // showModal() focuses the dialog's button as it opens: blurred first, so the focus below is a focus event
         await button.evaluate((element) => (element as HTMLElement).blur());
         await expect(button).not.toBeFocused();
-        await page.keyboard.press("Shift");
-        await button.focus();
-        await expect(button).toBeFocused();
-        await frames(page);
+        await keyFocus(page, button);
         expect(await scrolls(page)).toEqual({ x: 100, y: 300 });
       });
+
+    test("the window scrolled 600 px down and 100 px sideways: a key press, then Name's sort button focused, then the box of the row nearest the viewport's middle, leaves the scroll position as it is after each", async ({
+      page,
+    }) => {
+      await start(page, BAR);
+      await scrollWindow(page, 100, AWAY);
+      await keyFocus(page, page.locator("thead th").nth(1).getByRole("button"));
+      expect(await scrolls(page)).toEqual({ x: 100, y: AWAY });
+      const name = await page.evaluate(() => {
+        const boxes = [...document.querySelectorAll("tbody input")];
+        const off = (box: Element) =>
+          Math.abs(box.getBoundingClientRect().top - innerHeight / 2);
+        return boxes
+          .sort((a, b) => off(a) - off(b))[0]
+          .getAttribute("aria-label");
+      });
+      expect(name).toMatch(/^Select row Row/);
+      await keyFocus(
+        page,
+        page.getByRole("checkbox", { name: name ?? "", exact: true }),
+      );
+      expect(await scrolls(page)).toEqual({ x: 100, y: AWAY });
+    });
+
+    test("a nested table in row 1's detail, starting 10 px above the stuck header row's end: a key press, its Try again focused, then Enter (focus moves to the nested table) leaves the scroll position as it is", async ({
+      page,
+    }) => {
+      await start(page, `${BAR.replace("&far", "")}&detail&expanded&nested`);
+      await scrollWindow(page, 0, AWAY);
+      const inner = page
+        .getByRole("region", { name: "Inner table" })
+        .locator("table");
+      await startAbove(page, inner, header(page));
+      // The outer header is stuck at the bar's end
+      expect(
+        await header(page).evaluate((cell) => cell.getBoundingClientRect().top),
+      ).toBeCloseTo(48, 0);
+      const retry = page.getByRole("button", { name: "Try again" });
+      await keyFocus(page, retry);
+      const before = await scrolls(page);
+      await page.keyboard.press("Enter");
+      await expect(inner).toBeFocused();
+      expect(await inner.evaluate((el) => el.matches(":focus-visible"))).toBe(
+        true,
+      );
+      await frames(page);
+      expect(await scrolls(page)).toEqual(before);
+    });
+
+    test("FILT-50's page with stickyHeader and 60 rows, Name hidden with its text filter applied: Enter on its badge (focus moves to the region) leaves the scroll position as it is", async ({
+      page,
+    }) => {
+      await open(page, "/filter-dialog.html?answer&stickyHeader&rows=60");
+      await page.evaluate(() =>
+        (window as unknown as TableWindow).__table.set({
+          hidden: ["name"],
+          filters: { name: { kind: "text", text: "x1" } },
+        }),
+      );
+      // Two settings keep the browser's own scrolls out of the reading, so only the component could move the page.
+      // `overflow-anchor: none`: when the badge's row goes, the browser's scroll anchoring would shift the page by its
+      // 50 px. The region starts 20 px above the viewport: the browser's own focus scroll leaves a region taller than
+      // the viewport alone only then (at its top inside, it aligns that top with the viewport's, which would hide the
+      // jump). The badge above it is focused without a scroll
+      await page.evaluate(() =>
+        document.documentElement.style.setProperty("overflow-anchor", "none"),
+      );
+      const badge = page.getByRole("button", { name: /^Clear filter Name/ });
+      await expect(badge).toBeVisible();
+      const items = page.getByRole("region", { name: "Items table" });
+      const top = await items.evaluate(
+        (el) => el.getBoundingClientRect().top + scrollY,
+      );
+      await scrollWindow(page, 0, Math.round(top) + 20);
+      await badge.evaluate((el) =>
+        (el as HTMLElement).focus({ preventScroll: true }),
+      );
+      await expect(badge).toBeFocused();
+      const before = await scrolls(page);
+      await page.keyboard.press("Enter");
+      await expect(items).toBeFocused();
+      expect(await items.evaluate((el) => el.matches(":focus-visible"))).toBe(
+        true,
+      );
+      await frames(page);
+      expect(await scrolls(page)).toEqual(before);
+    });
+  });
+
+  test.describe("the least distance", () => {
+    test.use({ viewport: VIEW });
+
+    test("Go Row 020 half under Code: a key press, then that link focused, puts its inline start within 1 px of Code's end", async ({
+      page,
+    }) => {
+      await start(page, BAR);
+      const link = page.getByRole("link", { name: "Go Row 020" });
+      await halfUnderCode(page, link);
+      await keyFocus(page, link);
+      expect(Math.abs(await startGap(link, code(page), "x"))).toBeLessThan(1);
+    });
+
+    test("Go Row 020 starting 10 px above the stuck header row's end: a key press, then that link focused, puts its block start within 1 px of the header row's end", async ({
+      page,
+    }) => {
+      await start(page, BAR);
+      await scrollWindow(page, 0, AWAY);
+      const link = page.getByRole("link", { name: "Go Row 020" });
+      await startAbove(page, link, header(page));
+      await keyFocus(page, link);
+      expect(Math.abs(await startGap(link, header(page), "y"))).toBeLessThan(1);
+    });
+
+    test("no stickyHeader, the table inside an application modal dialog, the region scrolled so that Go Row 001 lies half under Code: a key press, then that link focused, puts its inline start within 1 px of Code's end", async ({
+      page,
+    }) => {
+      await start(page, `${BASE}&inDialog`);
+      const link = page.getByRole("link", { name: "Go Row 001" });
+      await halfUnderCode(page, link, "region");
+      await keyFocus(page, link);
+      expect(Math.abs(await startGap(link, code(page), "x"))).toBeLessThan(1);
+    });
+
+    test("a text field half under Code: a mouse click on its visible half focuses it and puts its inline start within 1 px of Code's end", async ({
+      page,
+    }) => {
+      await start(page, `${BAR}&field`);
+      const field = page.getByRole("textbox", { name: "Note Row 020" });
+      await halfUnderCode(page, field);
+      const [box, end] = await Promise.all([
+        field.boundingBox(),
+        code(page).boundingBox(),
+      ]);
+      if (!box || !end) throw new Error("could not check: no box");
+      const right = end.x + end.width;
+      await page.mouse.click((right + box.x + box.width) / 2, box.y + 5);
+      await expect(field).toBeFocused();
+      await frames(page);
+      expect(Math.abs(await startGap(field, code(page), "x"))).toBeLessThan(1);
+    });
+
+    test.describe("the zoom view", () => {
+      test.use(ZOOM);
+      test("Go Row 005 starting 10 px above the bar's end: a key press, then that link focused, puts its block start within 1 px of the bar's end", async ({
+        page,
+      }) => {
+        await start(page, BAR.replace("stickyTop=48", "stickyTop=100"));
+        const link = page.getByRole("link", { name: "Go Row 005" });
+        await startAbove(page, link, page.locator(".bar"));
+        await keyFocus(page, link);
+        expect(
+          Math.abs(await startGap(link, page.locator(".bar"), "y")),
+        ).toBeLessThan(1);
+      });
+    });
   });
 });

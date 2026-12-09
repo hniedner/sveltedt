@@ -82,7 +82,7 @@ interface FocusParts {
 // Scrolls a control that received keyboard focus clear of the bar, the stuck header and the sticky cells of its row
 // (STK-08), measured after the browser's own focus scroll. No scroll of 0: it would end a smooth scroll short
 export function clearFocus(target: Element, parts: FocusParts): void {
-  if (exempt(target, parts)) return;
+  if (exempt(target, parts.table)) return;
   const rtl = getComputedStyle(parts.table).direction === "rtl";
   const { x, y } = clearance(
     target.getBoundingClientRect(),
@@ -98,8 +98,8 @@ export function clearFocus(target: Element, parts: FocusParts): void {
 }
 
 // The room the control must lie in: the viewport below the bar (the document scrolls) or the region's inner box
-// sideways, then below the stuck header and past the sticky cells of the control's row. The row is the table's own,
-// so a table in a detail row is judged by its own rows
+// sideways, then below the stuck header and past the sticky cells of the control's row. The row is the table's own:
+// a control of a table nested in a detail row is judged by that detail row
 function bandOf(target: Element, parts: FocusParts, rtl: boolean): Edges {
   const row = [...parts.table.rows].find((each) => each.contains(target));
   const band = parts.flow ? viewport(parts.top) : sides(parts.region);
@@ -108,13 +108,17 @@ function bandOf(target: Element, parts: FocusParts, rtl: boolean): Edges {
   return band;
 }
 
-// The table and the region take focus without a scroll (A11Y-28, A11Y-30), mouse focus on a link or button moves
-// nothing, and the top layer (a popover, a modal dialog) lies above the bar and the table
-const exempt = (target: Element, { table, region }: FocusParts): boolean =>
-  target === table ||
-  target === region ||
-  !target.matches(":focus-visible") ||
-  target.closest(":modal, [popover]") !== null;
+// The `table` element and the region of any SvelteDT table, a nested one's too, as `focusin` bubbles, take focus without
+// a scroll (A11Y-28, A11Y-30, FILT-50); mouse focus on a link or button moves nothing; the top layer (a popover, a modal
+// dialog) lies above the bar and the table, unless it holds the table
+function exempt(target: Element, table: HTMLTableElement): boolean {
+  const layer = target.closest(":modal, [popover]");
+  return (
+    target.matches(".sdt-table, .sdt-region") ||
+    !target.matches(":focus-visible") ||
+    (layer !== null && !layer.contains(table))
+  );
+}
 
 // The viewport below the bar, where the document scrolls the table
 function viewport(top: number): Edges {

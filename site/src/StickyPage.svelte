@@ -40,6 +40,10 @@
   //                     (sticky.css), holding the button "Popover action"
   //   ?dialog           an application `dialog` in row 1's Date cell, opened with `showModal()` at the viewport's top
   //                     left (sticky.css), holding the button "Dialog action"
+  //   ?field            a text field "Note Row 020" after the link in row 20's Date cell
+  //   ?nested           with `?expanded`, row 1's detail holds a nested table ("Inner table", no rows, `status`
+  //                     'stopped' and an `onretry` that passes 'loading') in place of the text and the link
+  //   ?inDialog         the table inside an application `dialog`, opened with `showModal()`
   // A test changes the table after the mount through window.__table.set({ columnState, sticky, given, longName, otherIds }):
   // `columnState` replaces it, `sticky` is the list of the sticky column ids, `given` the ids in the order `columns`
   // gives them, `longName` true gives every Name a long text of one word, so Name grows wider, `otherIds` true gives every row another id (`s001` for `r001`) and the same texts.
@@ -197,8 +201,15 @@
   // The application's popover and modal dialog of row 1 (STK-08): both open as soon as they are drawn
   let popover = $state<HTMLElement>();
   let dialog = $state<HTMLDialogElement>();
+  let holder = $state<HTMLDialogElement>();
   $effect(() => popover?.showPopover());
   $effect(() => dialog?.showModal());
+  $effect(() => holder?.showModal());
+  // The nested table of `?nested`
+  let innerStatus = $state<"stopped" | "loading">("stopped");
+  const inner: DataTableColumn<Item>[] = [
+    { id: "name", label: "Name", value: ({ row }) => row.name },
+  ];
   $effect(() => {
     for (const element of [bar, spacer])
       element?.style.setProperty("height", `${stickyTop ?? 0}px`);
@@ -220,11 +231,23 @@
       bind:this={dialog}
     >
       <button type="button">Dialog action</button>
-    </dialog>{/if}
+    </dialog>{/if}{#if row.id === "r020" && params.has("field")}<input
+      aria-label="Note {row.name}"
+    />{/if}
 {/snippet}
 
 {#snippet detail({ row }: { readonly row: Item })}
-  <p>More about {row.name} <a href="#open-{row.id}">Open {row.name}</a></p>
+  {#if row.id === "r001" && params.has("nested")}<DataTable
+      rows={[] as Item[]}
+      columns={inner}
+      {getRowId}
+      caption="Inner"
+      regionLabel="Inner table"
+      status={innerStatus}
+      onretry={() => (innerStatus = "loading")}
+    />{:else}<p>
+      More about {row.name} <a href="#open-{row.id}">Open {row.name}</a>
+    </p>{/if}
 {/snippet}
 
 {#snippet vw({ row }: { readonly row: Item })}
@@ -252,6 +275,15 @@
     Set stickyTop to 250
   </button>
   <button type="button">Before the table</button>
+  {#if params.has("inDialog")}<dialog
+      aria-label="Table dialog"
+      bind:this={holder}
+    >
+      {@render items()}
+    </dialog>{:else}{@render items()}{/if}
+</main>
+
+{#snippet items()}
   <DataTable
     {rows}
     {columns}
@@ -269,4 +301,4 @@
     {...extra}
     {...sticky}
   />
-</main>
+{/snippet}

@@ -1,5 +1,5 @@
-import { render, screen } from "@testing-library/svelte";
-import { describe, expect, it } from "vitest";
+import { fireEvent, render, screen } from "@testing-library/svelte";
+import { describe, expect, it, vi } from "vitest";
 import { useConsoleErrors } from "../../test/console-spy.ts";
 import DataTable from "./DataTable.svelte";
 import { clearance } from "./sticky.ts";
@@ -221,5 +221,30 @@ describe("clearance", () => {
       x: -50,
       y: -28,
     });
+  });
+});
+
+// @spec("STK-08")
+describe("STK-08 in a simulated DOM without layout (jsdom, where an adopter's unit tests run)", () => {
+  it("a key, then Name's sort button focused, then two frames: no error is reported and nothing scrolls", async () => {
+    const scrollBy = vi.spyOn(window, "scrollBy");
+    mount({
+      columns: [
+        { ...column("name", "Name"), sticky: true, sortable: ["asc"] },
+        column("code", "Code"),
+      ],
+      onsort: () => undefined,
+    });
+    const button = screen.getByRole("button", { name: /^Name/ });
+    fireEvent.keyDown(button, { key: "Shift" });
+    button.focus();
+    expect(document.activeElement).toBe(button);
+    await new Promise((done) =>
+      requestAnimationFrame(() => requestAnimationFrame(done)),
+    );
+    expect(errors()).toEqual([]);
+    expect(scrollBy).not.toHaveBeenCalled();
+    // jsdom has no scrollBy on an element: a call would throw in the frame, which fails the run
+    expect(screen.getByRole("region").scrollLeft).toBe(0);
   });
 });
