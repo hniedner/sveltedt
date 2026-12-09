@@ -94,6 +94,20 @@ The options of the JSON form: `send` receives the plain object, which the applic
 
 #### Properties
 
+##### answer?
+
+> `readonly` `optional` **answer?**: `unknown`
+
+The answer body your backend gave for `query`, loaded on the server (in a SvelteKit `load`, for example): the
+table shows it from creation, so the server's HTML holds its rows, and no request goes out on mount. It is read
+with the checks of every answer, except `draw`, and counts as draw 1, so the first request sends `draw=2`. Build
+the server's request with `createConnectionRequest`. When it cannot be read, or the query names a column id no
+map entry serves, the table starts failed and `onerror` is called once, at mount, so never on the server.
+
+###### Inherited from
+
+`ConnectionBaseOptions.answer`
+
 ##### columns
 
 > `readonly` **columns**: readonly [`ConnectionColumn`](#connectioncolumn)[]
@@ -193,6 +207,20 @@ JavaScript) is sent bracketed.
 - `ConnectionBaseOptions`
 
 #### Properties
+
+##### answer?
+
+> `readonly` `optional` **answer?**: `unknown`
+
+The answer body your backend gave for `query`, loaded on the server (in a SvelteKit `load`, for example): the
+table shows it from creation, so the server's HTML holds its rows, and no request goes out on mount. It is read
+with the checks of every answer, except `draw`, and counts as draw 1, so the first request sends `draw=2`. Build
+the server's request with `createConnectionRequest`. When it cannot be read, or the query names a column id no
+map entry serves, the table starts failed and `onerror` is called once, at mount, so never on the server.
+
+###### Inherited from
+
+`ConnectionBaseOptions.answer`
 
 ##### columns
 
@@ -370,7 +398,8 @@ The query. The helper reads the whole query once, at creation, and then holds th
 Connects `DataTable` and `Pagination` to a server that speaks the DataTables server-side protocol.
 
 Call it in a component's script: it registers an `onMount`, which must run while that component initialises, and
-Svelte does not run it on the server. It sends one request on mount and one more for each `pager.onpage`,
+Svelte does not run it on the server. With `answer` given it shows that page from creation, on the server too, and
+sends nothing on mount; without it, it sends one request on mount. It sends one more for each `pager.onpage`,
 `pager.onsize`, `table.onsort`, `table.onfilters`, `table.onsearch`, `table.onreset`,
 `table.onretry` and `reload()` (none when a sort or a filter is refused), and maps each answer; a
 later request, `table.oncancel` and unmounting abort the one still running. It reads `options` when it builds each
@@ -395,3 +424,38 @@ had when it was copied. `table` is a plain object, so `const { table } = connect
 #### Returns
 
 [`Connection`](#connection)\<`Row`\>
+
+***
+
+### createConnectionRequest()
+
+> **createConnectionRequest**\<`Options`\>(`options`, `query`): `Options` *extends* `object` ? [`ConnectionRequest`](#connectionrequest) : `URLSearchParams`
+
+The request `createConnection` sends on mount for `query`, with the given `columns` and `form`, as draw 1: the
+request a server sends its DataTables backend for the first page it passes to `createConnection` as `answer`. It
+reads only `columns` and `form`, so the helper's whole options object can be passed. A `URLSearchParams` in the
+bracketed (default) or dotted form, the plain object for `form: "json"`.
+
+Throws, with the message `onerror` would receive, when a sort entry or a filter names a column id that no map entry
+serves. Exported from `./connection`, whose `svelte` condition a SvelteKit server resolves; a server that is not
+built by a Svelte-aware bundler cannot import it.
+
+#### Type Parameters
+
+##### Options
+
+`Options` *extends* `object`
+
+#### Parameters
+
+##### options
+
+`Options`
+
+##### query
+
+[`DataTableQuery`](sveltedt.md#datatablequery)
+
+#### Returns
+
+`Options` *extends* `object` ? [`ConnectionRequest`](#connectionrequest) : `URLSearchParams`

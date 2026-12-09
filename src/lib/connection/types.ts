@@ -96,6 +96,14 @@ interface ConnectionBaseOptions {
   /** The initial query, read once, at creation. */
   readonly query: ConnectionQuery;
   /**
+   * The answer body your backend gave for `query`, loaded on the server (in a SvelteKit `load`, for example): the
+   * table shows it from creation, so the server's HTML holds its rows, and no request goes out on mount. It is read
+   * with the checks of every answer, except `draw`, and counts as draw 1, so the first request sends `draw=2`. Build
+   * the server's request with `createConnectionRequest`. When it cannot be read, or the query names a column id no
+   * map entry serves, the table starts failed and `onerror` is called once, at mount, so never on the server.
+   */
+  readonly answer?: unknown;
+  /**
    * Called once for each failure: an answer's failure (an answer that cannot be mapped, its message naming the check
    * that failed, or a truthy `error`), a `send` failure passed as it is (a rejection or a thrown value; a missing
    * promise is a `TypeError` the helper provokes), and a refused sort or filter (a sort entry or a filter names a

@@ -8,7 +8,7 @@ import { nextQuery } from "../intents.js";
 import type { QueryIntent } from "../intents.ts";
 import { readAnswer } from "./answer.js";
 import type { Answer } from "./answer.ts";
-import { buildRequest, servedIndex, toParams } from "./request.js";
+import { buildRequest, refusal, toParams, withDefaults } from "./request.js";
 import type {
   Connection,
   ConnectionOptions,
@@ -20,7 +20,8 @@ import type {
  * Connects `DataTable` and `Pagination` to a server that speaks the DataTables server-side protocol.
  *
  * Call it in a component's script: it registers an `onMount`, which must run while that component initialises, and
- * Svelte does not run it on the server. It sends one request on mount and one more for each `pager.onpage`,
+ * Svelte does not run it on the server. With `answer` given it shows that page from creation, on the server too, and
+ * sends nothing on mount; without it, it sends one request on mount. It sends one more for each `pager.onpage`,
  * `pager.onsize`, `table.onsort`, `table.onfilters`, `table.onsearch`, `table.onreset`,
  * `table.onretry` and `reload()` (none when a sort or a filter is refused), and maps each answer; a
  * later request, `table.oncancel` and unmounting abort the one still running. It reads `options` when it builds each
@@ -38,35 +39,20 @@ export function createConnection<Row = unknown>(
   let status = $state<DataTableStatus>("loading");
   // True while a request runs with an answer on screen to keep
   let busy = $state(false);
-  let offset = $state(options.query.offset ?? 0);
-  let limit = $state(options.query.limit);
+  const initial = withDefaults(options.query);
+  let offset = $state(initial.offset);
+  let limit = $state(initial.limit);
   // The sort of the query, which a reset restores (CONN-14)
-  const initialSort = options.query.sort ?? [];
+  const initialSort = initial.sort;
   let sort = $state.raw<readonly DataTableSortEntry[]>(initialSort);
   let filters = $state.raw<Readonly<Record<string, DataTableFilterState>>>(
-    options.query.filters ?? {},
+    initial.filters,
   );
-  let search = $state(options.query.search ?? "");
-  // The draw of the last request sent, 0 before the first
-  let draw = 0;
+  let search = $state(initial.search);
+  // The draw of the last request sent, 0 before the first; a given answer counts as draw 1 (CONN-40)
+  let draw = options.answer === undefined ? 0 : 1;
   // The controller of the request now running; none once it settled
   let controller: AbortController | undefined;
-  // The refusal when an entry of `entries`, or an id of `ids`, names a column that no map entry serves; none otherwise
-  function refusal(
-    entries: readonly DataTableSortEntry[],
-    ids: readonly string[] = [],
-  ): Error | undefined {
-    const entry = entries.find((e) => servedIndex(options.columns, e.id) < 0);
-    if (entry !== undefined)
-      return new Error(
-        `No column map entry serves the sort's column id ${JSON.stringify(entry.id)}.`,
-      );
-    const id = ids.find((key) => servedIndex(options.columns, key) < 0);
-    if (id === undefined) return undefined;
-    return new Error(
-      `No column map entry serves the filter's column id ${JSON.stringify(id)}.`,
-    );
-  }
   // Sends the request in the connection's form (the object for JSON, else its bracketed or dotted pairs) and returns the
   // promise of the body
   const send = (request: ConnectionRequest, signal: AbortSignal) =>
@@ -77,7 +63,7 @@ export function createConnection<Row = unknown>(
           signal,
         });
   function load(): void {
-    const refused = refusal(sort, Object.keys(filters));
+    const refused = refusal(options.columns, sort, Object.keys(filters));
     if (refused !== undefined) {
       status = "failed";
       options.onerror(refused);
@@ -128,14 +114,14 @@ export function createConnection<Row = unknown>(
   }
   const onpage = (next: number): void => apply({ kind: "page", offset: next });
   function onsort(next: DataTableSortEntry[]): void {
-    const refused = refusal(next);
+    const refused = refusal(options.columns, next);
     if (refused !== undefined) return options.onerror(refused);
     apply({ kind: "sort", sort: next });
   }
   function onfilters(
     next: Readonly<Record<string, DataTableFilterState>>,
   ): void {
-    const refused = refusal([], Object.keys(next));
+    const refused = refusal(options.columns, [], Object.keys(next));
     if (refused !== undefined) return options.onerror(refused);
     apply({ kind: "filters", filters: next });
   }
@@ -166,8 +152,24 @@ export function createConnection<Row = unknown>(
       limit = answer.asked.limit;
     } else status = "stopped";
   }
+  // The failure of a given answer, or of a query it cannot send, reported at mount: never on the server (CONN-41)
+  let unreported: Error | undefined;
+  if (options.answer !== undefined) {
+    const asked = { sort, filters, search, offset, limit };
+    const read =
+      refusal(options.columns, sort, Object.keys(filters)) ??
+      readAnswer<Row>(options.answer, undefined);
+    if (read instanceof Error) {
+      status = "failed";
+      unreported = read;
+    } else {
+      answer = { ...read, asked };
+      status = "ready";
+    }
+  }
   onMount(() => {
-    load();
+    if (options.answer === undefined) load();
+    else if (unreported !== undefined) options.onerror(unreported);
     return () => controller?.abort();
   });
   return {

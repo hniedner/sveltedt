@@ -20,17 +20,17 @@ export interface Release {
 
 // Each sentence is true of the views it links: where a test page only records a press, the sentence says so.
 export const release: Release = {
-  version: "0.8.3",
+  version: "0.9.0",
   features: [
     {
-      name: "Focus stays inside a row that moves",
+      name: "A first page loaded on the server",
       sentence:
-        "When rows changes while focus is on an element inside a row that stays, focus now stays on that element wherever the row moves, and a closing detail row that holds focus hands it to its row's details button also when the row moves in the same change; until now the move dropped focus to the page body. The selection page holds the rows and detail rows the browser tests move; it has no control of its own that moves rows.",
+        "The connection helper takes the answer your server loaded for its first query, so the server's HTML already shows the rows and no request goes out on mount, and createConnectionRequest builds the request for that query. The connection page loads its orders through the helper in the browser, as this site renders no page on a server; the consumer project's first-page page shows the server-loaded page.",
       views: [
         {
-          label: "The selection page",
-          href: "/select.html",
-          shows: "Go Beta",
+          label: "The connection page",
+          href: "/connection.html",
+          shows: "Order 07",
         },
       ],
     },

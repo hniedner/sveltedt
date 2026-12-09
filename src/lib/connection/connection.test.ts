@@ -2,6 +2,16 @@ import { render, screen, within } from "@testing-library/svelte";
 import { tick } from "svelte";
 import { describe, expect, it, vi } from "vitest";
 import Probe from "../../../test/ConnectionProbe.svelte";
+import {
+  A1,
+  A1without,
+  D,
+  M,
+  mount,
+  mountJson,
+  Q0,
+} from "../../../test/connection-harness.ts";
+import type { Body, Row } from "../../../test/connection-harness.ts";
 import type {
   Connection,
   ConnectionColumn,
@@ -10,111 +20,6 @@ import type {
   ConnectionParamsOptions,
   ConnectionQuery,
 } from "./index.ts";
-
-// The map M and the initial query Q0 of spec/connection.md (the server knows the columns by data and name)
-const M: ConnectionColumn[] = [
-  { data: "name", name: "n", id: "name" },
-  { data: "code", name: "c", id: "code" },
-  { data: "status", name: "s", id: "status" },
-];
-const Q0: ConnectionOptions["query"] = {
-  sort: [{ id: "name", direction: "asc" }],
-  limit: 10,
-};
-
-// The rows D of A1, each shown by its name
-const D = Array.from({ length: 10 }, (_, i) => ({
-  id: `r${i}`,
-  name: `Row ${i}`,
-}));
-type Row = (typeof D)[number];
-type Body = Record<string, unknown>;
-// The answer A1, with the given fields replaced or added
-const A1 = (fields: Body = {}): Body => ({
-  draw: 1,
-  recordsTotal: 1000,
-  recordsFiltered: 57,
-  data: D,
-  ...fields,
-});
-// A1 without the given field
-const A1without = (field: string): Body => {
-  const body = A1();
-  delete body[field];
-  return body;
-};
-
-// Renders the probe with the options `make` builds around a `send` that records its calls, each settled only by
-// `answer`, and an `onerror` that records its calls; `connection` is what the helper returned
-function run<Send>(
-  makeSend: (pending: () => Promise<unknown>) => Send,
-  make: (
-    send: Send,
-    onerror: ConnectionOptions["onerror"],
-  ) => ConnectionOptions,
-  // What each call of `onerror` also does, given the connection (it exists before the helper's first request)
-  onError?: (connection: Connection<Row>) => void,
-) {
-  const settle: {
-    resolve: (body: unknown) => void;
-    reject: (reason: unknown) => void;
-  }[] = [];
-  const send = makeSend(
-    () => new Promise((resolve, reject) => settle.push({ resolve, reject })),
-  );
-  let connected: Connection<Row> | undefined;
-  const onerror = vi.fn<ConnectionOptions["onerror"]>(() => {
-    if (connected !== undefined) onError?.(connected);
-  });
-  const { unmount } = render(Probe, {
-    options: make(send, onerror),
-    onconnect: (connection: Connection<Row>) => (connected = connection),
-  });
-  return {
-    send,
-    onerror,
-    unmount,
-    // Settles the call of `send` with index `n` with `body`, then lets the probe update
-    answer: async (n: number, body: unknown) => {
-      settle[n]?.resolve(body);
-      await tick();
-    },
-    // Rejects call `n` with `reason`, then lets the probe update
-    fail: async (n: number, reason: unknown) => {
-      settle[n]?.reject(reason);
-      await tick();
-    },
-    get connection(): Connection<Row> {
-      if (connected === undefined)
-        throw new Error("the probe gave no connection");
-      return connected;
-    },
-  };
-}
-function mount(
-  options: Partial<ConnectionParamsOptions> = {},
-  onError?: (connection: Connection<Row>) => void,
-) {
-  return run(
-    (pending) => vi.fn<ConnectionParamsOptions["send"]>(pending),
-    (send, onerror) => ({ send, onerror, columns: M, query: Q0, ...options }),
-    onError,
-  );
-}
-// As `mount`, for the JSON form: `send` receives the plain object
-function mountJson(options: Partial<ConnectionJsonOptions> = {}) {
-  return run(
-    (pending) => vi.fn<ConnectionJsonOptions["send"]>(pending),
-    (send, onerror) => ({
-      form: "json",
-      send,
-      onerror,
-      columns: M,
-      query: Q0,
-      ...options,
-    }),
-  );
-}
 
 // @spec("CONN-01")
 describe("CONN-01", () => {
