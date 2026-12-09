@@ -1,5 +1,5 @@
 // The consumer project's statements in a real browser (spec/package.md CON-06 to CON-08, CON-10, CON-12, CON-13,
-// CON-15, CON-17, CON-18, CON-19, CON-28 to CON-30, CON-39 to CON-41, CON-45, CON-46, CON-48 to CON-50, and the
+// CON-15, CON-17, CON-18, CON-19, CON-28 to CON-30, CON-39 to CON-41, CON-45, CON-46, CON-48 to CON-51, and the
 // last row of ROWS-04 in spec/table.md), in each
 // engine of playwright.config.ts, from one copy that the packed package is installed into (scripts/consumer-serve.ts):
 // the Tailwind 4 app's production server on 4174 and its development server on 4175, which runs the copy without the
@@ -482,6 +482,88 @@ test("CON-48: the production local page shows the server's first page of the pac
   });
 });
 
+// @spec("CON-51")
+test("CON-51: the production first-page page shows the server load's first page, hydrates the same row elements without a request, and sends draw=2 on Page 2", async ({
+  page,
+}) => {
+  const rows = page
+    .getByRole("table", { name: "Orders" })
+    .locator("tbody")
+    .getByRole("row");
+  const pager = page.getByRole("navigation", { name: "Orders pages" });
+  const first = ["Order 07", "Order 03", "Order 15", "Order 01", "Order 20"];
+  // Every request the page sends to the data route, recorded from before it opens
+  const sent: URL[] = [];
+  page.on("request", (request) => {
+    const url = new URL(request.url());
+    if (url.pathname === "/connection/orders") sent.push(url);
+  });
+  // The page's entry scripts are held, so the server's HTML is read with no script of the app run on it
+  const held: Route[] = [];
+  let hold = true;
+  await page.route("**/_app/immutable/entry/**", (route) =>
+    hold ? held.push(route) : route.continue(),
+  );
+  const handles =
+    await test.step("the server's HTML holds the first page", async () => {
+      await page.goto(`${PROD}/first-page`, { waitUntil: "domcontentloaded" });
+      await page.waitForFunction(() =>
+        [
+          ...document.querySelectorAll<HTMLLinkElement>(
+            'link[rel="stylesheet"]',
+          ),
+        ].every((link) => link.sheet !== null),
+      );
+      await expect.poll(() => held.length).toBeGreaterThan(0);
+      expect(await page.locator("#svelte-announcer").count()).toBe(0);
+      await expect(rows).toHaveText(first);
+      await expect(pager).toContainText("Showing 1 to 5 of 20 rows");
+      expect(sent).toEqual([]);
+      // The orders route answers `draw`; the load passes on only the fields the helper reads, so the HTML has none
+      expect(await page.content()).not.toMatch(/\bdraw\b/);
+      const found = await rows.elementHandles();
+      expect(found).toHaveLength(first.length);
+      return found;
+    });
+  await test.step("hydration keeps the same row elements and sends nothing", async () => {
+    hold = false;
+    for (const route of held) await route.continue();
+    await hydrated(page);
+    // Two frames: the effects that hydration scheduled have run and the page is laid out again
+    await page.evaluate(
+      () =>
+        new Promise((done) =>
+          requestAnimationFrame(() => requestAnimationFrame(done)),
+        ),
+    );
+    await expect(rows).toHaveText(first);
+    await expect(pager).toContainText("Showing 1 to 5 of 20 rows");
+    for (const [i, handle] of handles.entries())
+      expect(
+        await rows.nth(i).evaluate((row, held) => row === held, handle),
+        `row ${i} is the element the server's HTML held`,
+      ).toBe(true);
+    expect(sent).toEqual([]);
+  });
+  await test.step("a press of Page 2 sends one request with draw=2", async () => {
+    await page.getByRole("button", { name: "Page 2", exact: true }).click();
+    await expect(rows).toHaveText([
+      "Order 11",
+      "Order 05",
+      "Order 18",
+      "Order 09",
+      "Order 13",
+    ]);
+    await expect(pager).toContainText("Showing 6 to 10 of 20 rows");
+    expect(sent).toHaveLength(1);
+    expect(Object.fromEntries(sent[0]?.searchParams ?? [])).toMatchObject({
+      draw: "2",
+      start: "5",
+      length: "5",
+    });
+  });
+});
+
 // @spec("CON-49")
 test.describe("CON-49, A11Y-28 at the Svelte peer floor", () => {
   for (const [title, state, props] of CANCEL_GOES)
@@ -839,6 +921,7 @@ const APPS = [
     pages: [
       "/",
       "/connection",
+      "/first-page",
       "/local",
       "/slow",
       "/status",

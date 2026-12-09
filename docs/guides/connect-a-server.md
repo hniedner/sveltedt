@@ -127,3 +127,76 @@ your own, pass the text you choose as `messages.failed` of `DataTable`. To choos
 else `null`; an HTTP error arrives as what your `send` throws, so give that error what you need (this page's `send`
 throws a plain `Error` that names the status). What each change asks of the server, answers that arrive out of order,
 and "Cancel" and "Try again" are in [Answer the table from your own server](own-server.md).
+
+## The first page from the server
+
+With server rendering, the server can load the first page, so its HTML already shows rows and the browser sends no
+request for them. This is DataTables' `deferLoading`, with the rows themselves instead of the HTML. The consumer
+project's page `src/routes/first-page/+page.svelte` does it in three files. The column map and the query live in one
+module that both the server load and the page import:
+
+<!-- quick start: consumer/src/lib/first-page.ts -->
+
+```ts
+// The column map and the query the first-page page and its server load share, so the server fetches the page the
+// helper would ask for. Entry i is the server's column i; `id` names the table column it serves.
+import type {
+  ConnectionColumn,
+  ConnectionQuery,
+} from "@coding_doc/sveltedt/connection";
+
+export const map: ConnectionColumn[] = [
+  { data: "id", name: "id" },
+  { data: "name", name: "name", id: "name" },
+];
+export const query: ConnectionQuery = { limit: 5 };
+```
+
+The server load, `src/routes/first-page/+page.server.ts`, builds the request the helper would send for that query
+with `createConnectionRequest`, sends it to the route, and returns the answer's fields the helper reads:
+
+<!-- quick start: consumer/src/routes/first-page/+page.server.ts -->
+
+```ts
+// The first page, loaded on the server: the request the connection helper would send for the page's query, sent to
+// the orders route; its answer goes to the page, which shows it without a request of its own.
+import { error } from "@sveltejs/kit";
+import type { PageServerLoad } from "./$types";
+import { createConnectionRequest } from "@coding_doc/sveltedt/connection";
+import { map, query } from "../../lib/first-page.ts";
+
+export const load: PageServerLoad = async ({ fetch }) => {
+  const request = createConnectionRequest({ columns: map }, query);
+  const answer = await fetch(`/connection/orders?${request}`);
+  if (!answer.ok) error(502, "The orders route did not answer.");
+  // What a load returns is written into the page's HTML: only the fields the helper reads, whether the answer
+  // reports an error and its code, never the backend's text
+  const body = (await answer.json()) as Record<string, unknown>;
+  const { data, recordsTotal, recordsFiltered, errorCode } = body;
+  return {
+    answer: {
+      data,
+      recordsTotal,
+      recordsFiltered,
+      error: Boolean(body.error),
+      errorCode: typeof errorCode === "string" ? errorCode : undefined,
+    },
+  };
+};
+```
+
+`createConnectionRequest` takes the column map and `form` (the helper's whole options object will do) and returns the
+request in that form, as `draw=1`; it throws, with the message `onerror` would get, when the query sorts or filters by
+a column id that no map entry serves, which SvelteKit answers as an error 500 unless your load catches it. When the
+query comes from the page's address, the request is as untrusted as one from the browser: your backend checks it as
+the section above says. When your server reads its own data store instead of a DataTables backend, give the page the
+same three fields, `data`, `recordsTotal` and `recordsFiltered`.
+
+Everything a load returns is written into the page's HTML, where anyone can read it: return only those fields and
+whether the answer reports an `error`, never the backend's error text, and rows holding only what the page may show.
+
+The page is the connection page above, with the map and query imported and one more option, `answer: data.answer`.
+The helper shows that answer from the start, in the server's HTML too, and sends nothing on mount; its first request,
+on a page, sort, filter or search change, sends `draw=2`, as DataTables does after `deferLoading`. An `answer` the
+helper cannot read, such as one with `error` set, is a failure like any other: the table starts in its failed state
+with "Try again", and `onerror` is called once, in the browser.

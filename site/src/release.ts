@@ -20,7 +20,7 @@ export interface Release {
 
 // Each sentence is true of the views it links: where a test page only records a press, the sentence says so.
 export const release: Release = {
-  version: "0.9.0",
+  version: "0.10.0",
   features: [
     {
       name: "A sticky header",

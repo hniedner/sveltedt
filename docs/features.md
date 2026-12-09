@@ -223,8 +223,12 @@ is in [What SvelteDT does not do yet](not-yet.md). SvelteDT holds:
   stopped state and keeps the query; `table.onretry` sends the current query again, as `reload()` does; each column
   map entry can say `searchable` and `orderable`; the request goes out in the bracketed
   form by default, dotted with `form: "dotted"`, or as the plain object with `form: "json"`; and a sort or filter on a
-  column id no map entry serves sends nothing and is reported once through `onerror`. Its tests use answers written by
-  hand.
+  column id no map entry serves sends nothing and is reported once through `onerror`. With `answer`, the answer body
+  a server loaded for the starting query, it shows that page from the start, in the server's HTML too, sends nothing on
+  mount and counts on from `draw=2`; an `answer` it cannot read starts the failed state and reaches `onerror` once, in
+  the browser. `createConnectionRequest` builds the request it sends for a query, as `draw=1`, for that server load,
+  and throws when the query names a column id no map entry serves. Its tests use answers written by hand; the
+  consumer project's first-page page loads its first page on the server.
   The test site's connection page (`/connection.html`) loads its orders through it from the site's own route
   `/api/orders`, pages them with `Pagination`, sorts them by the Order column and changes the page size, proved in
   Chromium, Firefox and WebKit ([Connect a server](guides/connect-a-server.md));
