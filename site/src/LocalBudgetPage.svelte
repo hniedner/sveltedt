@@ -7,7 +7,12 @@
     type DataTableSortEntry,
   } from "@coding_doc/sveltedt";
   import { createLocalSource } from "@coding_doc/sveltedt/local";
-  import { syntheticRows, type Person } from "./dataset.ts";
+  import {
+    DEPARTMENTS,
+    PERSON_KEYS,
+    syntheticRows,
+    type Person,
+  } from "./dataset.ts";
 
   // PRD-P4's local reference page (spec/local.md section 8, LOCAL-47, LOCAL-48): the local data source over 10,000 rows
   // of the site's dataset (`?rows=100000`: 100,000), all 16 fields as columns, pages of 1000 rows, Name sortable,
@@ -29,35 +34,7 @@
   };
 
   const rows = syntheticRows(Number(params.get("rows") ?? 10_000));
-  const KEYS = [
-    "id",
-    "name",
-    "position",
-    "office",
-    "age",
-    "start",
-    "salary",
-    "email",
-    "department",
-    "status",
-    "team",
-    "region",
-    "rating",
-    "extension",
-    "note",
-    "label",
-  ] as const;
-  const DEPARTMENTS = [
-    "Engineering",
-    "Finance",
-    "Legal",
-    "Marketing",
-    "Operations",
-    "Research",
-    "Sales",
-    "Support",
-  ];
-  const columns: DataTableColumn<Person>[] = KEYS.map((key) => ({
+  const columns: DataTableColumn<Person>[] = PERSON_KEYS.map((key) => ({
     id: key,
     label: key[0].toUpperCase() + key.slice(1),
     value: ({ row }) => {
@@ -74,7 +51,7 @@
   }));
   const source = createLocalSource<Person>({
     rows: () => rows,
-    columns: Object.fromEntries(KEYS.map((key) => [key, {}])),
+    columns: Object.fromEntries(PERSON_KEYS.map((key) => [key, {}])),
     locale: "en",
     query: { limit: 1000 },
   });

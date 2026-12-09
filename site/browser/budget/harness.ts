@@ -1,6 +1,6 @@
-// What the time-budget specs share on the test's side (TIME-01 of spec/table.md, LOCAL-47 and LOCAL-48 of
-// spec/local.md): the run count, the pause before a run, the median and the report each test writes. What runs in the
-// page is each spec's own init script: Playwright serialises it into the page, so it can import nothing.
+// What the budget specs share on the test's side (TIME-01 of spec/table.md, LOCAL-47 to LOCAL-50 of spec/local.md):
+// the time specs' run count and pause before a run, the median and the report each test writes. What runs in the page
+// is each spec's own init script: Playwright serialises it into the page, so it can import nothing.
 import type { Page, TestInfo } from "@playwright/test";
 import { mkdirSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
@@ -21,11 +21,13 @@ export const idle = (page: Page): Promise<void> =>
       }),
   );
 
-// The median of an even count is the mean of the two middle figures
+// The middle figure of an odd count; of an even count, the mean of the two middle figures
 export const median = (figures: number[]): number => {
   const sorted = [...figures].sort((a, b) => a - b);
-  const half = sorted.length / 2;
-  return (sorted[half - 1] + sorted[half]) / 2;
+  const half = Math.floor(sorted.length / 2);
+  return sorted.length % 2 === 1
+    ? sorted[half]
+    : (sorted[half - 1] + sorted[half]) / 2;
 };
 
 // Writes a test's figures to reports/budget/<name>.json, which CI keeps, and attaches them to the test

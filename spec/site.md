@@ -387,7 +387,7 @@ loaded from) or an inline `style` element.
 - Traces: PRD-W4.
 
 **POL-04** Each HTML page the build folder holds, other than the canary page, MUST raise no policy violation by the
-time it has loaded and its table has rendered.
+time it has loaded and shows what its row below names.
 - Examples (the test lists the build folder's `.html` files and reports "could not check" when the list lacks
   `index.html`; it runs every row in each engine, in this order: the response carries the strict policy (SRV-02);
   the listener's list exists; the page has loaded; the page shows what the row names; then the list holds 0 entries.
@@ -398,6 +398,7 @@ time it has loaded and its table has rendered.
   | `index.html` (`GET /`) | the table's 25 body rows (LIST-01) |
   | `new.html`, the new page of section 10 (it holds no table) | the heading "New in this release" |
   | `gallery/index.html`, the gallery's index of section 14 (it holds no table) | its navigation "Examples" |
+  | `budget-memory.html`, the memory page of `spec/local.md` section 9 (it holds no table) | the heading "Local source memory" |
   | any other `.html` file of the build except `canary.html`, at its path | at least one region of a table (A11Y-09) or the alert of RND-05 |
 
   Break that turns it red: a `style` attribute on an element inside the `body` of the list page's `index.html`.
