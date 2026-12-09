@@ -6,9 +6,11 @@ import {
   type Page,
   type TestInfo,
 } from "@playwright/test";
+import { execFileSync } from "node:child_process";
 import { readFileSync } from "node:fs";
 import { writeFile } from "node:fs/promises";
 import { release } from "node:os";
+import { fileURLToPath } from "node:url";
 import { DRIVEN, readTasks, words } from "../scripts/screen-reader-tasks.ts";
 
 // The task script of PRD-A5 with NVDA (docs/screen-reader-tasks.md). The table there holds every expected phrase,
@@ -25,10 +27,70 @@ const TASKS = readTasks(
   ),
 );
 
-/** One test's rows: every row it reached, in order, and those of them skipped, each with its mark. */
+/** One test's rows: every row it reached, in order, and those of them skipped, each with its mark; and the window
+ * in front at each point the test looked. */
 interface Rows {
   handled: string[];
   skipped: string[];
+  front: Record<string, Front>;
+}
+
+/** The window in front, as Windows reports it, and the modifier keys it holds down (windows/foreground.ps1). */
+interface Front {
+  title: string;
+  class: string;
+  process: string | null;
+  down: string[];
+}
+
+function front(): Front {
+  return JSON.parse(
+    execFileSync(
+      "powershell.exe",
+      [
+        "-NoProfile",
+        "-NonInteractive",
+        "-ExecutionPolicy",
+        "Bypass",
+        "-File",
+        fileURLToPath(new URL("foreground.ps1", import.meta.url)),
+      ],
+      // Hidden: a console window of its own would itself take the front
+      { encoding: "utf8", timeout: 30_000, windowsHide: true },
+    ),
+  ) as Front;
+}
+
+// The process of each project's browser, as Windows names it
+const PROCESS: Record<string, string> = {
+  firefox: "firefox",
+  chrome: "chrome",
+  msedge: "msedge",
+};
+
+/** Whether the test's page is the window in front: its keys reach it, not another window. */
+function inFront(seen: Front, testInfo: TestInfo): boolean {
+  return (
+    seen.process === PROCESS[testInfo.project.name] &&
+    seen.title.startsWith("Tasks")
+  );
+}
+
+/** Records the window in front at `point`; throws when the page is not in front, so the test's rows are reported as
+ * not checked, never as wrong speech. `cause` is the error that led here, if one did. */
+function requireFront(
+  rows: Rows,
+  point: string,
+  testInfo: TestInfo,
+  cause?: unknown,
+): void {
+  const seen = front();
+  rows.front[point] = seen;
+  if (!inFront(seen, testInfo))
+    throw new Error(
+      `Could not check: the page is not the window in front ${point} (${JSON.stringify(seen)})`,
+      { cause },
+    );
 }
 
 /** Checks row `id` on `said`, the announcement of its last key; soft, so one run reports every missing phrase. A row
@@ -60,6 +122,7 @@ async function keepLog(
   rows: Rows,
 ): Promise<void> {
   try {
+    rows.front["at the end"] = front();
     const record = {
       test: testInfo.title,
       project: testInfo.project.name,
@@ -89,13 +152,22 @@ async function open(
   page: Page,
   nvda: NVDAPlaywright,
   path: string,
+  rows: Rows,
+  testInfo: TestInfo,
 ): Promise<void> {
+  rows.front["before the page opened"] = front();
   await page.goto(path);
   await page.locator("main").waitFor();
   await page.evaluate(() => {
     document.title = "Tasks";
   });
-  await nvda.navigateToWebContent();
+  try {
+    await nvda.navigateToWebContent();
+  } catch (error) {
+    requireFront(rows, "when the focus step failed", testInfo, error);
+    throw error;
+  }
+  requireFront(rows, "after the focus step", testInfo);
 }
 
 test("the table, its rows and a cell with its header", async ({
@@ -103,9 +175,9 @@ test("the table, its rows and a cell with its header", async ({
   nvda,
   browser,
 }, testInfo) => {
-  const rows: Rows = { handled: [], skipped: [] };
+  const rows: Rows = { handled: [], skipped: [], front: {} };
   try {
-    await open(page, nvda, "/table-plain.html");
+    await open(page, nvda, "/table-plain.html", rows, testInfo);
     // T stops on the caption (decision 009), so Down enters the header row before the table commands
     await nvda.perform(NVDAKeyCodeCommands.moveToNextTable);
     check(rows, "N1", await nvda.lastSpokenPhrase());
@@ -115,6 +187,7 @@ test("the table, its rows and a cell with its header", async ({
     check(rows, "N3", await nvda.lastSpokenPhrase());
     await nvda.perform(NVDAKeyCodeCommands.moveToNextColumn);
     check(rows, "N4", await nvda.lastSpokenPhrase());
+    requireFront(rows, "after the last key", testInfo);
     handledAll(rows, DRIVEN.table);
   } finally {
     await keepLog(nvda, browser, testInfo, rows);
@@ -126,9 +199,9 @@ test("a sort button, the row count after a sort and the button's sort state", as
   nvda,
   browser,
 }, testInfo) => {
-  const rows: Rows = { handled: [], skipped: [] };
+  const rows: Rows = { handled: [], skipped: [], front: {} };
   try {
-    await open(page, nvda, "/sort-plain.html");
+    await open(page, nvda, "/sort-plain.html", rows, testInfo);
     await nvda.press("Tab");
     check(rows, "N5", await nvda.lastSpokenPhrase());
     await nvda.press("Enter");
@@ -161,6 +234,7 @@ test("a sort button, the row count after a sort and the button's sort state", as
     check(rows, "N6", spokenPhrase);
     await nvda.perform(NVDAKeyCodeCommands.reportCurrentFocus);
     check(rows, "N7", await nvda.lastSpokenPhrase());
+    requireFront(rows, "after the last key", testInfo);
     handledAll(rows, DRIVEN.sort);
   } finally {
     await keepLog(nvda, browser, testInfo, rows);
@@ -172,9 +246,9 @@ test("the pager, a blocked step and the current page", async ({
   nvda,
   browser,
 }, testInfo) => {
-  const rows: Rows = { handled: [], skipped: [] };
+  const rows: Rows = { handled: [], skipped: [], front: {} };
   try {
-    await open(page, nvda, "/pager-plain.html");
+    await open(page, nvda, "/pager-plain.html", rows, testInfo);
     // The reader starts in main, at the page's heading, so the first D reaches the pager's navigation (first run)
     await nvda.nextLandmark();
     check(rows, "N8", await nvda.lastSpokenPhrase());
@@ -188,6 +262,7 @@ test("the pager, a blocked step and the current page", async ({
     // Seven items to the last button: a stop between any two of them would leave the seventh key short (#543)
     for (let i = 0; i < 7; i++) await nvda.next();
     check(rows, "N11", await nvda.lastSpokenPhrase());
+    requireFront(rows, "after the last key", testInfo);
     handledAll(rows, DRIVEN.pager);
   } finally {
     await keepLog(nvda, browser, testInfo, rows);
