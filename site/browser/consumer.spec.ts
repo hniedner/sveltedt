@@ -1190,7 +1190,7 @@ test.describe("STK-10", () => {
   const toggle = (page: Page) =>
     page.getByRole("button", { name: "Toggle stickyHeader" });
 
-  // Opens /sticky, puts `css` in place, and, unless `mount` is false, presses Mount and waits for the table
+  // Opens /sticky, puts `css` in place, presses Mount and waits for the table
   async function open(
     page: Page,
     css: string,
@@ -1227,6 +1227,7 @@ test.describe("STK-10", () => {
     ["main { overflow: hidden }", "main"],
     ["#wrap, main { overflow: hidden }", "div#wrap.card"],
     ["html, body { overflow-x: hidden }", "body"],
+    ["html { overflow: clip } body { overflow-x: hidden }", "body"],
   ] as const)
     test(`on, ${css}: one warning naming ${name}`, async ({ page }) => {
       const { seen } = await open(page, css);

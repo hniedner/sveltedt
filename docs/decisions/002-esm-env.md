@@ -7,8 +7,8 @@ Library-first evaluation (method section 8) for the one runtime dependency of th
 
 - **Need:** SUP-04 of `spec/release.md` (the package's `dependencies` are exactly `esm-env`); RND-17 of
   `spec/table.md` (the console line for invalid input: the full text in development, the code only in production);
-  CON-14 of `spec/package.md` (the production client build holds no fault text and no warning text); STK-10 later
-  uses the same switch.
+  CON-14 of `spec/package.md` (the production client build holds no fault text and no warning text); STK-10's
+  development warning uses the same switch.
 - **Constraints:** a library for Svelte 5 that runs in any bundler and under Node's server rendering; MIT; no
   install script (PRD-S5); no inline script or `eval` (PRD-S1); a production bundle must be able to drop what only
   development shows.

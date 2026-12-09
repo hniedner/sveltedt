@@ -178,16 +178,18 @@ export function clipper(table: Element): string | null {
   return null;
 }
 
-// `html`'s overflow goes to the viewport, and `body`'s does while `html`'s is visible
+// `html`'s overflow goes to the viewport, and `body`'s does while `html`'s is `visible` on both axes (`clip` on `html`
+// keeps `body`'s own)
 function clips(element: Element, html: Element): boolean {
-  if (element === element.ownerDocument.body && open(html)) return false;
-  return !open(element);
+  if (element === element.ownerDocument.body && open(html, ["visible"]))
+    return false;
+  return !open(element, ["visible", "clip"]);
 }
 
-const open = (element: Element): boolean => {
+const open = (element: Element, values: readonly string[]): boolean => {
   const style = getComputedStyle(element);
-  return [style.overflowX, style.overflowY].every(
-    (value) => value === "visible" || value === "clip",
+  return [style.overflowX, style.overflowY].every((value) =>
+    values.includes(value),
   );
 };
 
