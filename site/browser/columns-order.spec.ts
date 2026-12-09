@@ -3,7 +3,7 @@
 // "Move later" of each chooser entry, focus after a move, the announcement in the status region, and the words. The
 // page applies every `oncolumnstate` as an application does, unless `?still` is given, and records each call; `?reset`
 // passes an `onreset`, `?words` gives the words in German and `?many` makes 1000 columns.
-import { expect, test, type Page } from "@playwright/test";
+import { expect, test, type Page } from "./fixture.ts";
 import {
   box,
   calls,

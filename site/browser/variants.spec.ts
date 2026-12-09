@@ -3,7 +3,7 @@
 // table page, which defines no token. The token values are read from the example token set, as VIEW-01 reads them.
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
-import { expect, test, type Page } from "@playwright/test";
+import { expect, test, type Page } from "./fixture.ts";
 import { exampleSets, TOKEN_SET } from "../../scripts/check-stylesheet.ts";
 import { channels, computed, contrast, STRIPE } from "./colours.ts";
 

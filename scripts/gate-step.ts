@@ -65,8 +65,9 @@ export function fingerprint(root: string, files: Iterable<string>): string {
 }
 
 /**
- * The variables that change a step's context (`inCI()`, `canaries()`, the range, and the browser step's specs:
- * SDT_SITE_ONLY in playwright.config.ts). `childEnv()` strips them, so a child started with `env: childEnv()` never
+ * The variables that change a step's context (`inCI()`, `canaries()`, the range, the browser step's specs:
+ * SDT_SITE_ONLY in playwright.config.ts, and diff-coverage's own browser run: SDT_SITE_DIR in site/server.ts,
+ * SDT_V8_DIR in site/browser/fixture.ts). `childEnv()` strips them, so a child started with `env: childEnv()` never
  * sees them; a spawn that passes no `env` inherits them.
  */
 export const GATE_VARS: readonly string[] = [
@@ -75,7 +76,9 @@ export const GATE_VARS: readonly string[] = [
   "GATE_EVENT",
   "GATE_HEAD",
   "GITHUB_ACTIONS",
+  "SDT_SITE_DIR",
   "SDT_SITE_ONLY",
+  "SDT_V8_DIR",
 ];
 
 /**

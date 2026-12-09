@@ -1,9 +1,11 @@
 // Tests for diff-coverage.ts. The reader is pure, so judge() is called directly on diffs and lcov reports in git's
 // and Vitest's own formats; the step itself runs through check-repo.ts on a fixture repository with the real Vitest.
 import assert from "node:assert/strict";
-import { symlinkSync } from "node:fs";
+import { readFileSync, symlinkSync } from "node:fs";
 import { join } from "node:path";
 import { test } from "node:test";
+import { browserFigure } from "./browser-coverage.ts";
+import type { Figure, ScriptCoverage } from "./browser-coverage.ts";
 import { both, judge, libraryFloor } from "./diff-coverage.ts";
 import {
   canaryDir,
@@ -44,6 +46,7 @@ const hits = (total: number, covered: number): Record<number, number> =>
     Array.from({ length: total }, (_, i) => [i + 1, i < covered ? 1 : 0]),
   );
 const ROOT = tempDir();
+const canaryRoot = (): string => join(here, "canaries", "diff-coverage");
 
 test("diff-coverage: an uncovered changed line is a finding naming file and line", () => {
   const r = judge(
@@ -226,6 +229,112 @@ test("diff-coverage: the two figures merge to the worse code, keeping both summa
   assert.deepEqual(both(r(FINDING, "a"), r(PASS, "b")), merged);
   assert.equal(both(r(CANNOT, "a"), r(FINDING, "b")).code, CANNOT);
   assert.equal(both(r(NA, "a"), r(FINDING, "b")).code, FINDING);
+});
+
+// The browser figure (#717): Chromium's V8 coverage mapped onto src/. A line with Vitest data is covered when Vitest or
+// the browser hit it; a line only the browser has is ignored; a browser 0 never uncovers a Vitest hit.
+const browserOf = (file: string, lines: Record<number, number>): Figure =>
+  new Map([[file, new Map(Object.entries(lines).map(([n, h]) => [+n, h]))]]);
+// @spec("GATE-01")
+test("diff-coverage: a changed line only the browser hit is covered, and listed after the missed lines", () => {
+  const diff = diffOf("src/a.ts", [1, 3]);
+  const lcov = lcovOf("src/a.ts", { 1: 1, 2: 0, 3: 0 });
+  const r = judge(diff, lcov, ROOT, browserOf("src/a.ts", { 2: 4 }));
+  assert.equal(r.code, FINDING);
+  assert.deepEqual(r.details, ["src/a.ts:3", "browser: src/a.ts:2"]);
+  assert.equal(
+    r.summary,
+    "2/3 changed lines covered (66.7 %), 0 changed line(s) without coverage data, 1 by the browser alone; the floor is 95 %",
+  );
+});
+// @spec("GATE-01")
+test("diff-coverage: the pass line counts the lines the browser alone covered", () => {
+  const r = judge(
+    diffOf("src/a.ts", [1, 2]),
+    lcovOf("src/a.ts", { 1: 1, 2: 0 }),
+    ROOT,
+    browserOf("src/a.ts", { 2: 1 }),
+  );
+  assert.equal(r.code, PASS);
+  assert.equal(
+    r.summary,
+    "2/2 changed lines covered (100.0 %), 0 changed line(s) without coverage data, 1 by the browser alone",
+  );
+  assert.deepEqual(r.details, ["browser: src/a.ts:2"]);
+});
+// @spec("GATE-01")
+test("diff-coverage: a line only the browser has data for is ignored, the figure and its denominator unchanged", () => {
+  const diff = diffOf("src/a.ts", [1, 2]);
+  const lcov = lcovOf("src/a.ts", { 1: 1 });
+  const without = judge(diff, lcov, ROOT);
+  const r = judge(diff, lcov, ROOT, browserOf("src/a.ts", { 1: 1, 2: 5 }));
+  assert.equal(r.code, PASS);
+  assert.equal(r.summary, without.summary);
+  assert.deepEqual(r.details, without.details);
+});
+// @spec("GATE-01")
+test("diff-coverage: a browser 0 does not uncover a line Vitest hit, and no browser figure for the file changes nothing", () => {
+  const diff = diffOf("src/a.ts", [1, 2]);
+  const lcov = lcovOf("src/a.ts", { 1: 3, 2: 0 });
+  const zero = judge(diff, lcov, ROOT, browserOf("src/a.ts", { 1: 0, 2: 0 }));
+  assert.equal(zero.code, FINDING);
+  assert.deepEqual(zero.details, ["src/a.ts:2"]);
+  const other = judge(diff, lcov, ROOT, browserOf("src/b.ts", { 1: 1, 2: 1 }));
+  assert.deepEqual(other.details, ["src/a.ts:2"]);
+});
+// @spec("GATE-02")
+test("diff-coverage: the src/lib floor reads the merged figure", () => {
+  const files = ["src/lib/a.ts"];
+  const lcov = lcovOf("src/lib/a.ts", hits(10, 8));
+  const merged = libraryFloor(
+    lcov,
+    ROOT,
+    files,
+    browserOf("src/lib/a.ts", { 9: 1, 10: 1, 11: 1 }),
+  );
+  assert.equal(merged.code, PASS);
+  assert.equal(merged.summary, "src/lib: 10/10 lines covered (100.0 %)");
+  const zero = libraryFloor(
+    lcov,
+    ROOT,
+    files,
+    browserOf("src/lib/a.ts", { 1: 0, 9: 1 }),
+  );
+  assert.equal(zero.code, FINDING);
+  assert.deepEqual(zero.details, ["src/lib/a.ts: 1 of 10 lines uncovered"]);
+});
+// @spec("GATE-01")
+test("diff-coverage: on the planted canary the browser figure takes line 9 and leaves only line 5 uncovered", async () => {
+  const planted = canaryRoot();
+  const diff = readFileSync(join(planted, "change.diff"), "utf8");
+  const lcov = readFileSync(join(planted, "lcov.info"), "utf8");
+  const without = judge(diff, lcov, planted);
+  assert.deepEqual(without.details, [
+    "src/lib/canary.ts:5",
+    "src/lib/canary.ts:9",
+  ]);
+  assert.equal(
+    libraryFloor(lcov, planted, ["src/lib/canary.ts"]).details[0],
+    "src/lib/canary.ts: 2 of 5 lines uncovered",
+  );
+  const entries = JSON.parse(
+    readFileSync(join(planted, "v8.json"), "utf8"),
+  ) as ScriptCoverage[];
+  const figure = await browserFigure(
+    planted,
+    join(planted, "site", "dist"),
+    entries,
+  );
+  const r = judge(diff, lcov, planted, figure);
+  assert.equal(r.code, FINDING);
+  assert.deepEqual(r.details, [
+    "src/lib/canary.ts:5",
+    "browser: src/lib/canary.ts:9",
+  ]);
+  const floor = libraryFloor(lcov, planted, ["src/lib/canary.ts"], figure);
+  assert.deepEqual(floor.details, [
+    "src/lib/canary.ts: 1 of 5 lines uncovered",
+  ]);
 });
 
 // The step on a fixture repository: origin/main is the first commit (with `base` on top of the defaults), the change

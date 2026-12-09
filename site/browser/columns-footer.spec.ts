@@ -1,7 +1,7 @@
 // The column footers that need an engine (spec/table.md section 20: FTR-04, FTR-05 and FTR-09) against
 // site/columns.html?footer: Name's footer "2 items", Code with `align: 'end'` and the footer "C", Date's footer a snippet
 // ("Latest"). `?widths` gives the page of the column widths (600 px region); the page applies each emitted state.
-import { expect, test, type Locator, type Page } from "@playwright/test";
+import { expect, test, type Locator, type Page } from "./fixture.ts";
 import {
   beginDrag,
   centreOf,

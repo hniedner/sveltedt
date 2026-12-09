@@ -201,4 +201,6 @@ export function startSite(buildFolder: string): Promise<Server | null> {
 }
 
 // The program's entry, one call; import.meta.main is false when the file is imported, so an import starts nothing
-if (import.meta.main) void startSite(join(import.meta.dirname, "dist"));
+// SDT_SITE_DIR: another build folder, the one the diff-coverage step builds for its own run (gates.md G4)
+if (import.meta.main)
+  void startSite(process.env.SDT_SITE_DIR || join(import.meta.dirname, "dist"));

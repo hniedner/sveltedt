@@ -1,6 +1,6 @@
 // The example page against the site's own server (spec/site.md, section 12), in each engine of playwright.config.ts:
 // the table the README shows, the staff in the order of their names under the light example token set.
-import { expect, test, type Page } from "@playwright/test";
+import { expect, test, type Page } from "./fixture.ts";
 import { open } from "./csp.ts";
 import { axeClean } from "./reads.ts";
 

@@ -322,6 +322,13 @@ const outsideParts = {
   message:
     "a part or view.svelte.ts from outside src/lib (record 004: internal to the table): import DataTable or Pagination from the package entry, and test through a mounted DataTable",
 };
+// IMP-01 (PRD-W1): SvelteDT from outside its exports, for the site's and its browser specs' blocks below
+const siteExports = {
+  regex:
+    "^(\\./)?(\\.\\./)+(src/lib|dist)(/|$)|^@coding_doc/sveltedt/(src|dist)(/|$)",
+  message:
+    "SvelteDT from outside its exports (IMP-01, PRD-W1): the site imports it as a consumer does, from @coding_doc/sveltedt or a subpath its exports field names",
+};
 
 export default [
   // What the builds, the test run and Stryker write; the consumer project's own code, linted in its own install
@@ -547,13 +554,27 @@ export default [
       "no-restricted-imports": [
         "error",
         {
-          patterns: [
-            outsideParts,
+          patterns: [outsideParts, siteExports],
+        },
+      ],
+    },
+  },
+  // GATE-01 (gates.md G4): a browser spec takes `test` from site/browser/fixture.ts, whose page collects Chromium's
+  // coverage for diff-coverage's run; one from Playwright would run uncollected. budget/'s specs time a bare page and
+  // are not matched. The block replaces the site's for the specs, so it repeats both patterns.
+  {
+    files: ["site/browser/*.spec.ts"],
+    rules: {
+      "no-restricted-imports": [
+        "error",
+        {
+          patterns: [outsideParts, siteExports],
+          paths: [
             {
-              regex:
-                "^(\\./)?(\\.\\./)+(src/lib|dist)(/|$)|^@coding_doc/sveltedt/(src|dist)(/|$)",
+              name: "@playwright/test",
+              importNames: ["test"],
               message:
-                "SvelteDT from outside its exports (IMP-01, PRD-W1): the site imports it as a consumer does, from @coding_doc/sveltedt or a subpath its exports field names",
+                "a browser spec imports test (and expect) from ./fixture.ts, whose page collects the coverage diff-coverage reads (gates.md G4)",
             },
           ],
         },

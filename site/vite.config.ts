@@ -1,7 +1,7 @@
 import { svelte } from "@sveltejs/vite-plugin-svelte";
 import tailwindcss from "@tailwindcss/vite";
 import { readFileSync } from "node:fs";
-import { join } from "node:path";
+import { join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { build, defineConfig, type Plugin } from "vite";
 
@@ -22,18 +22,25 @@ const packageStylesheet = (): Plugin => ({
 });
 
 // Builds the gallery (spec/site.md, section 14) once the site's own build has written its files, so every build of the
-// site (`pnpm site:build`, the gate's site step, the release preview) writes the gallery too. `writeBundle` runs only
-// after a write that succeeded, so a failed site build is reported as itself. Only in a build: the hook does not run
-// under the dev server.
-const gallery = (): Plugin => ({
-  name: "gallery",
-  apply: "build",
-  async writeBundle() {
-    await build({
-      configFile: join(import.meta.dirname, "gallery", "vite.config.ts"),
-    });
-  },
-});
+// site (`pnpm site:build`, the gate's site step, the release preview, diff-coverage's own copy) writes the gallery too,
+// into the folder `gallery` of the site's output folder. `writeBundle` runs only after a write that succeeded, so a
+// failed site build is reported as itself. Only in a build: the hook does not run under the dev server.
+const gallery = (): Plugin => {
+  let outDir = "";
+  return {
+    name: "gallery",
+    apply: "build",
+    configResolved(config) {
+      outDir = resolve(config.root, config.build.outDir);
+    },
+    async writeBundle() {
+      await build({
+        configFile: join(import.meta.dirname, "gallery", "vite.config.ts"),
+        build: { outDir: join(outDir, "gallery") },
+      });
+    },
+  };
+};
 
 // Builds the pages of site/ (index, canary, sort, sort-plain, pager, pager-plain, filters, filter-dialog, slow,
 // slow-plain, table, table-plain, connection, local, example, panels, columns, select, new, budget, budget-local,
