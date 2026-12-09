@@ -112,6 +112,11 @@ updates:
       semver-major-days: 30
       semver-minor-days: 7
       semver-patch-days: 3
+    # Guidepup moves by hand: windows/ patches its exact version (record 013, #730), and a bump would leave the patch
+    # unused, which fails pnpm's install and so Dependabot's update with no pull request. Security updates are held
+    # back too; an advisory still shows as an alert
+    ignore:
+      - dependency-name: "@guidepup/guidepup"
     groups:
       windows-tests:
         applies-to: version-updates
