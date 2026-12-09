@@ -36,13 +36,14 @@ interface Rows {
 }
 
 /** The window in front, as Windows reports it, the modifier keys it holds down, and what was done to put the page in
- * front, if that was asked (windows/foreground.ps1). */
+ * front, if that was asked (windows/foreground.ps1); `ms`, how long the reading took. */
 interface Front {
   title: string;
   class: string;
   process: string | null;
   down: string[];
   repaired?: string[];
+  ms: number;
 }
 
 // The process of each project's browser, as Windows names it
@@ -60,6 +61,7 @@ function front(testInfo?: TestInfo): Front {
   const raise = testInfo
     ? ["-Process", PROCESS[testInfo.project.name], "-Title", TITLE]
     : [];
+  const started = Date.now();
   const output = execFileSync(
     "powershell.exe",
     [
@@ -71,11 +73,15 @@ function front(testInfo?: TestInfo): Front {
       fileURLToPath(new URL("foreground.ps1", import.meta.url)),
       ...raise,
     ],
-    // Hidden: a console window of its own would itself take the front
-    { encoding: "utf8", timeout: 30_000, windowsHide: true },
+    // Hidden: a console window of its own would itself take the front. A first reading on a fresh runner took over
+    // 30 s once (#727: a slow compile of the script's C# or a blocked raise, not known; `ms` will tell)
+    { encoding: "utf8", timeout: 60_000, windowsHide: true },
   );
   try {
-    return JSON.parse(output) as Front;
+    return {
+      ...(JSON.parse(output) as Omit<Front, "ms">),
+      ms: Date.now() - started,
+    };
   } catch (error) {
     throw new Error(`foreground.ps1 printed no JSON: ${output.slice(0, 200)}`, {
       cause: error,
