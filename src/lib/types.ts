@@ -326,7 +326,14 @@ export interface DataTableProps<Row> {
   getRowId: (context: { readonly row: Row }) => string | number;
   /** The table's caption, which names it. */
   caption: string;
-  /** The name of the scrolling region that holds the table. */
+  /**
+   * The name of the scrolling region that holds the table; `caption` names the table itself. Give it the caption's
+   * text unless the page has a reason to name the region differently, and leave out the words "table" and "region":
+   * a screen reader says the role itself. Entering the table, NVDA 2026.3 with Firefox 159.0 said "Orders table,
+   * region, Orders, table, with 26 rows and 3 columns, caption, Orders" for the `regionLabel` "Orders table" and the
+   * caption "Orders"; only "Orders table, region" comes from this name, and the rest is NVDA reading the captioned
+   * table.
+   */
   regionLabel: string;
   /** Where the rows stand; default `'ready'`. */
   status?: DataTableStatus;

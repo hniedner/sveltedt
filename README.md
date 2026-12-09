@@ -226,6 +226,17 @@ The table keeps no copy of the data: it shows the rows, the sort and the page it
 asks for through `onsort`, `onpage` and `onsize`; the page answers. To let a server or the local data source answer
 instead, follow the guides below.
 
+`caption` names the table, and `regionLabel` names the scrolling region around it, a name only a screen reader says.
+Give `regionLabel` the caption's text, as above, unless the page has a reason to name the region
+differently, and leave out the words "table" and "region": the reader says the role itself. Entering the table, NVDA
+2026.3 with Firefox 159.0 said "Orders table, region, Orders, table, with 26 rows and 3 columns, caption, Orders" for
+the `regionLabel` "Orders table" and the caption "Orders"; only "Orders table, region" comes from `regionLabel`, and
+the rest is NVDA reading the captioned table. (The test site keeps "Orders table" so that its tests can tell the two
+names apart.) Whether the region needs its role and name at all is an open question: the source of this pattern,
+Adrian Roselli's
+[Under-Engineered Responsive Tables](https://adrianroselli.com/2020/11/under-engineered-responsive-tables.html), names
+the region by its caption, and its update of 5 October 2026 says a focusable element does not need a role.
+
 ## Guides
 
 - [Connect a server](docs/guides/connect-a-server.md): the connection helper and a DataTables server-side route.
