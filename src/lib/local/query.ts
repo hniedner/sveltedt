@@ -760,8 +760,9 @@ const passing = (order: Int32Array, tests: readonly RowTest[]): Int32Array =>
     ? order
     : order.filter((index) => tests.every((test) => test(index)));
 
-// The given positions in the given order. A plain loop, not order.filter: under load V8 at times still held the
-// filter's closure after a full collection, and with it the mask, one byte per row (#737)
+// The given positions in the given order. A plain loop, not order.filter: with order.filter, under load, the mask
+// (one byte per row) was at times still alive after a full collection, likely through the filter's closure; with the
+// loop it never was (#737)
 function inOrder(order: Int32Array, positions: Int32Array): Int32Array {
   const passed = new Uint8Array(order.length);
   for (const index of positions) passed[index] = 1;
