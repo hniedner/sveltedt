@@ -24,11 +24,15 @@
   //   ?order=date,code,name  as `?state`, with that `columnState.order`
   //   ?footer           Name's `footer` "Total" and Date's `footer` "Last"
   //   ?rtl              `dir="rtl"` on the page's html element
+  //   ?vwName           Name's body cells hold a text (the name in an inline-block element) 20 % of the viewport's width
+  //                     wide, so Name's width follows the viewport (STK-05)
+  //   ?cellBg           `cellClass` gives r2's Name cell the class "app-mark" (site/public/sticky-app.css, loaded by
+  //                     sticky.html before the package's stylesheet): a background of rgb(200, 230, 255) (STK-18)
   //   ?wideCode         Code's `class` "wide-code" (12 rem wide, site/src/sticky.css): the links and "Due" elements of the
   //                     Date column then lie in Code's inline extent when Date's left edge is at Code's (STK-17, STK-19)
-  // A test changes the table after the mount through window.__table.set({ columnState, sticky, given, longName }):
+  // A test changes the table after the mount through window.__table.set({ columnState, sticky, given, longName, otherIds }):
   // `columnState` replaces it, `sticky` is the list of the sticky column ids, `given` the ids in the order `columns`
-  // gives them, `longName` true gives every Name a long text of one word, so Name grows wider.
+  // gives them, `longName` true gives every Name a long text of one word, so Name grows wider, `otherIds` true gives every row another id (`s001` for `r001`) and the same texts.
   // The button "Turn on stickyHeader", outside the table, turns `stickyHeader` on after the mount, and "Set stickyTop to
   // 250" sets `stickyTop` to 250 after it (the bar follows); "Before the table" is the focusable element just before the
   // table.
@@ -57,6 +61,7 @@
   let stickyIds = $state.raw(list("stickyCols") ?? []);
   let given = $state.raw<string[]>([]);
   let longName = $state.raw(false);
+  let otherIds = $state.raw(false);
   let columnState = $state.raw<DataTableColumnState | null>(
     params.has("widths")
       ? { hidden: [], widths: { name: 200 } }
@@ -72,7 +77,7 @@
     Array.from({ length: 200 }, (_, index) => {
       const n = String(index + 1).padStart(3, "0");
       return {
-        id: `r${n}`,
+        id: `${otherIds ? "s" : "r"}${n}`,
         name: `Row ${n}${longName ? ` ${"x".repeat(60)}` : ""}`,
         code: `C-${n}`,
         date: `2026-01-${String((index % 28) + 1).padStart(2, "0")}`,
@@ -86,6 +91,7 @@
       label: "Name",
       value: ({ row }) => row.name,
       sortable: ["asc", "desc"],
+      ...(params.has("vwName") ? { cell: vw } : {}),
       ...(params.has("footer") ? { footer: "Total" } : {}),
     },
     {
@@ -125,11 +131,13 @@
         sticky?: string[];
         given?: string[];
         longName?: boolean;
+        otherIds?: boolean;
       }): void => {
         if ("columnState" in next) columnState = next.columnState ?? null;
         if (next.sticky) stickyIds = next.sticky;
         if (next.given) given = next.given;
         if (next.longName !== undefined) longName = next.longName;
+        if (next.otherIds !== undefined) otherIds = next.otherIds;
       },
     },
   });
@@ -139,6 +147,18 @@
   const sticky = $derived({ stickyHeader, stickyTop });
   // The props of the sticky columns' statements, each only while its parameter is given
   const extra = {
+    ...(params.has("cellBg")
+      ? {
+          cellClass: ({
+            row,
+            column,
+          }: {
+            row: Item;
+            column: DataTableColumn<Item>;
+          }) =>
+            row.id.endsWith("002") && column.id === "name" ? "app-mark" : null,
+        }
+      : {}),
     ...(params.has("select")
       ? {
           selection: {
@@ -175,6 +195,10 @@
 
 {#snippet detail({ row }: { readonly row: Item })}
   <p>More about {row.name}</p>
+{/snippet}
+
+{#snippet vw({ row }: { readonly row: Item })}
+  <span class="vw">{row.name}</span>
 {/snippet}
 
 {#snippet text({ row }: { readonly row: Item })}

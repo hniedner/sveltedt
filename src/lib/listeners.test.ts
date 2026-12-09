@@ -100,33 +100,60 @@ describe("FOOT-02", () => {
     }
   });
 
-  it("observes a sticky column's cells while it is sticky, clears its offset when it is not, and no observer observes after unmount", async () => {
+  it("observes the sticky columns' cells while they are sticky, clears a column's offset on every cell when it is not, and no observer observes after unmount", async () => {
     try {
       const { observing } = recordMediaLists();
-      const name = (sticky: boolean) =>
+      const columns = (nameSticky: boolean): DataTableProps<FootprintRow> =>
         footprintProps({
+          rows: [
+            { id: "r1", name: "Beta" },
+            { id: "r2", name: "Gamma" },
+          ],
           columns: [
-            { id: "name", label: "Name", value: ({ row }) => row.name, sticky },
+            {
+              id: "name",
+              label: "Name",
+              value: ({ row }) => row.name,
+              footer: "Total",
+              sticky: nameSticky,
+            },
+            {
+              id: "code",
+              label: "Code",
+              value: ({ row }) => row.id,
+              sticky: true,
+            },
           ],
         });
       const { container, rerender, unmount } = render(
         DataTable<FootprintRow>,
-        name(true),
+        columns(true),
       );
-      const offset = (): string =>
-        (
-          container.querySelector(
-            'th[data-sdt-column="name"]',
-          ) as HTMLTableCellElement
-        ).style.getPropertyValue("inset-inline-start");
-      // The positive state first: an observer reported, so the cell got its offset, and "none observes" below cannot
-      // pass for want of an observer
-      expect(offset()).toBe("0px");
+      // The offsets on a column's header, body and footer cells, found by the header cell's place in its row
+      const offsets = (id: string): string[] => {
+        const head = container.querySelector(
+          `th[data-sdt-column="${id}"]`,
+        ) as HTMLTableCellElement;
+        const place = [...head.parentElement!.children].indexOf(head);
+        return [
+          ...container.querySelectorAll("thead tr, tbody tr, tfoot tr"),
+        ].map((row) =>
+          (row.children[place] as HTMLElement).style.getPropertyValue(
+            "inset-inline-start",
+          ),
+        );
+      };
+      // The positive state first: an observer reported, so the cells got their offsets (jsdom's widths are 0), and
+      // "none observes" below cannot pass for want of an observer
+      expect(offsets("name")).toEqual(["0px", "0px", "0px", "0px"]);
+      expect(offsets("code")).toEqual(["0px", "0px", "0px", "0px"]);
       expect(observing()).toBeGreaterThan(0);
-      await rerender(name(false));
-      expect(offset()).toBe("");
-      await rerender(name(true));
-      expect(offset()).toBe("0px");
+      await rerender(columns(false));
+      expect(offsets("name")).toEqual(["", "", "", ""]);
+      expect(offsets("code")).toEqual(["0px", "0px", "0px", "0px"]);
+      expect(observing()).toBeGreaterThan(0);
+      await rerender(columns(true));
+      expect(offsets("name")).toEqual(["0px", "0px", "0px", "0px"]);
       unmount();
       expect(observing()).toBe(0);
     } finally {

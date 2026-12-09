@@ -5362,7 +5362,8 @@ and its bottom rule MUST stay drawn.
 **STK-03** Each column with `sticky` MUST stay at its inline-start offset while the document scrolls sideways, the
 offset being the sum of the widths of the sticky columns before it.
 - Examples (the test runs every row; `stickyHeader`; 30 columns as in STK-09, Name and Code `sticky`; the window
-  scrolled right 2000 px; offsets measured from the viewport's left edge, within 1 px):
+  scrolled right 2000 px; offsets measured from the viewport's left edge, within 1 px, on the column's header cell and
+  on each of its body cells in view):
 
   | Selection, child rows | Left edge of the box column | of the details column | of Name | of Code |
   |---|---|---|---|---|
@@ -5375,7 +5376,8 @@ offset being the sum of the widths of the sticky columns before it.
 - Layer: real browser (Chromium, Firefox, WebKit).
 - Traces: PRD-B14.
 
-**STK-05** The offsets of sticky columns MUST follow a change of their widths, their visibility or their given order.
+**STK-05** The offsets of sticky columns MUST follow a change of their widths, their visibility or their given order,
+and reach every body cell drawn later.
 - Examples (the test runs every row; as STK-03 without selection; after the change and a new sideways scroll; widths
   measured):
 
@@ -5386,7 +5388,8 @@ offset being the sum of the widths of the sticky columns before it.
   | the `sticky` of Name becomes false | 0, and Name scrolls with the rest |
   | `columns` given with Code before Name, both `sticky` | 0, and Name's left edge is Code's width |
   | the rows change so that a Name cell holds a longer text and Name grows wider (not resizable) | Name's new width |
-  | the viewport resized to 640 by 800 | Name's width, measured after the resize |
+  | the rows replaced by rows of other ids with the same texts, so no width changes | Name's width, on each body row in view |
+  | Name's cells hold a text 20 % of the viewport's width wide (an application class), the viewport resized from 1280 to 640 by 800 | Name's new width, which the test first asserts is about half the old |
 
 - Reason: offsets from stale widths would cover or uncover columns (PRD-B14: correct after resize, reorder and hide).
 - Layer: real browser (Chromium, Firefox, WebKit).
@@ -5491,6 +5494,7 @@ THEME-63 as the row's other cells do.
   | r1, r3 | the stripe |
   | r2, r4 | the surface, `Canvas` |
   | r2 under the pointer (where the pointer can hover) | the hover colour |
+  | r2, its Name cell given by `cellClass` a class whose rule of one class sets a background, in a file loaded before the package's stylesheet (THEME-11) | that class's colour |
 
 - Reason: a sticky cell needs a background of its own to cover what scrolls under it, which must still be its row's
   (PRD-T6); THEME-20 counts the stripe, this statement reaches the sticky cells.

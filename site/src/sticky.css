@@ -28,3 +28,7 @@
   width: 12rem;
   min-width: 12rem;
 }
+.vw {
+  display: inline-block;
+  inline-size: 20vw;
+}

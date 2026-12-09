@@ -71,8 +71,9 @@ const rectOf = (target: Locator): Promise<Rect> =>
     return { left, right, width };
   });
 
-// For the first `count` header cells: how far each one's inline-start edge is from the sum of the widths of the cells
-// before it, measured from the viewport's start edge (the region's inner start edge with `region`; the right edge
+// For the first `count` columns: how far the header cell's inline-start edge, and the worst of the edges of its body
+// cells in view (the rows with the column's cell that lie in the viewport), is from the sum of the widths of the header
+// cells before it, measured from the viewport's start edge (the region's inner start edge with `region`; the right edge
 // under `rtl`), 0 within 1 px, else the rounded distance. A sticky column's cells all sit at that offset, so a list of
 // zeros says every one of them stays where STK-03 puts it, and a column that scrolls away shows how far
 const offsets = (
@@ -87,28 +88,73 @@ const offsets = (
         ? box.getBoundingClientRect().left + box.clientLeft
         : 0;
       const end = document.documentElement.clientWidth;
+      const away = (cell: Element, sum: number) => {
+        const at = cell.getBoundingClientRect();
+        const off = how.rtl ? end - at.right - sum : at.left - start - sum;
+        return Math.abs(off) <= 1 ? 0 : Math.round(off);
+      };
+      // The rows that hold a cell of every sticky column: a detail row spans and holds none
+      const rows = [...document.querySelectorAll("tbody tr")].filter((row) => {
+        const at = row.getBoundingClientRect();
+        return (
+          row.children.length > count && at.bottom > 0 && at.top < innerHeight
+        );
+      });
       let sum = 0;
       return [...document.querySelectorAll("thead th")]
         .slice(0, count)
-        .map((cell) => {
-          const at = cell.getBoundingClientRect();
-          const off = how.rtl ? end - at.right - sum : at.left - start - sum;
-          sum += at.width;
-          return Math.abs(off) <= 1 ? 0 : Math.round(off);
+        .map((cell, index) => {
+          const found = {
+            header: away(cell, sum),
+            body:
+              rows
+                .map((row) => away(row.children[index], sum))
+                .find((off) => off !== 0) ?? 0,
+          };
+          sum += cell.getBoundingClientRect().width;
+          return found;
         });
     },
     { count, how },
   );
-const expectOffsets = (
+// Body rows lie in the viewport: the drawn state a check of their cells needs first
+const bodyRowsInView = (page: Page) =>
+  page.evaluate(
+    () =>
+      [...document.querySelectorAll("tbody tr")].filter((row) => {
+        const at = row.getBoundingClientRect();
+        return at.bottom > 0 && at.top < innerHeight;
+      }).length,
+  );
+const expectOffsets = async (
   page: Page,
   count: number,
   how: { region?: boolean; rtl?: boolean } = {},
-) =>
-  expect
-    .poll(() => offsets(page, count, how), {
-      message: "a sticky column is not at its inline-start offset",
+) => {
+  await expect
+    .poll(() => bodyRowsInView(page), {
+      message: "could not check: no body row in view",
     })
-    .toEqual(Array(count).fill(0));
+    .toBeGreaterThan(0);
+  await expect
+    .poll(() => offsets(page, count, how), {
+      message:
+        "a sticky column's header cell or a body cell in view is not at its inline-start offset",
+    })
+    .toEqual(Array(count).fill({ header: 0, body: 0 }));
+};
+
+// Within 1 px, as the offsets are: `read` less `want`
+async function expectNear(
+  read: () => Promise<number>,
+  want: number,
+  message: string,
+): Promise<void> {
+  await expect.poll(read, { message }).toBeGreaterThanOrEqual(want - 1);
+  await expect.poll(read, { message }).toBeLessThanOrEqual(want + 1);
+}
+const widthOfName = (page: Page) =>
+  rectOf(headerOf(page, "Name")).then((r) => r.width);
 
 // The header cell `index` is the column `label` (so a count of cells means the columns the row names)
 const expectColumn = (page: Page, index: number, label: string) =>
@@ -153,14 +199,10 @@ test.describe("STK-05, the offsets follow a change of the widths, the visibility
     page,
   }) => {
     await start(page, `${STICKY}&widths`);
-    await expect
-      .poll(() => rectOf(headerOf(page, "Name")).then((r) => r.width))
-      .toBeCloseTo(200, 0);
+    await expectNear(() => widthOfName(page), 200, "Name is not 200 wide");
     await scrollWindow(page, 2000);
     await set(page, { columnState: { hidden: [], widths: { name: 250 } } });
-    await expect
-      .poll(() => rectOf(headerOf(page, "Name")).then((r) => r.width))
-      .toBeCloseTo(250, 0);
+    await expectNear(() => widthOfName(page), 250, "Name is not 250 wide");
     await scrollRight(page);
     await expectOffsets(page, 2);
   });
@@ -187,9 +229,11 @@ test.describe("STK-05, the offsets follow a change of the widths, the visibility
     const natural = await rectOf(headerOf(page, "Name"));
     await scrollRight(page);
     await expectOffsets(page, 1);
-    await expect
-      .poll(() => rectOf(headerOf(page, "Name")).then((r) => r.left))
-      .toBeCloseTo(natural.left - 2000, 0);
+    await expectNear(
+      () => rectOf(headerOf(page, "Name")).then((r) => r.left),
+      natural.left - 2000,
+      "Name does not scroll with the rest",
+    );
   });
 
   test("columns given with Code before Name, both sticky: Code's left edge is 0 and Name's is Code's width", async ({
@@ -220,17 +264,41 @@ test.describe("STK-05, the offsets follow a change of the widths, the visibility
     await expectOffsets(page, 2);
   });
 
-  test("the viewport resized to 640 by 800: Code's left edge is Name's width, measured after the resize", async ({
+  test("the rows replaced by rows of other ids with the same texts: Code's body cells in view are at Name's width", async ({
     page,
   }) => {
     await start(page, STICKY);
+    const before = await widthOfName(page);
     await scrollWindow(page, 2000);
+    await set(page, { otherIds: true });
+    await expect(
+      page.locator('a[href^="#go-s"]').first(),
+      "could not check: the new rows are not drawn",
+    ).toBeAttached();
+    await expect(page.locator('a[href^="#go-r"]')).toHaveCount(0);
+    await expectNear(
+      () => widthOfName(page),
+      before,
+      "could not check: Name's width changed",
+    );
+    await scrollRight(page);
+    await expectOffsets(page, 2);
+  });
+
+  test("Name's cells hold a text 20 % of the viewport wide, the viewport resized from 1280 to 640 by 800: Code's left edge is Name's new width", async ({
+    page,
+  }) => {
+    await start(page, `${STICKY}&vwName`);
+    const wide = await widthOfName(page);
+    await scrollWindow(page, 2000);
+    await expectOffsets(page, 2);
     await page.setViewportSize({ width: 640, height: 800 });
     await expect
-      .poll(() => page.evaluate(() => innerWidth), {
-        message: "could not check: the viewport was not resized",
+      .poll(() => widthOfName(page), {
+        message: "could not check: Name is not about half as wide",
       })
-      .toBe(640);
+      .toBeLessThan(wide * 0.65);
+    await expect.poll(() => widthOfName(page)).toBeGreaterThan(wide * 0.4);
     await scrollRight(page);
     await expectOffsets(page, 2);
   });
@@ -464,8 +532,12 @@ test.describe("STK-17, a sticky column's cells paint over the cells that scroll 
 const cellBackground = (cell: Locator) =>
   cell.evaluate((element) => getComputedStyle(element).backgroundColor);
 
+// The cell of the body row `row` (0 is r1) that is the column `index`
+const bodyCell = (page: Page, row: number, index: number) =>
+  page.locator("tbody tr").nth(row).locator("> *").nth(index);
+
 // @spec("STK-18")
-test.describe("STK-18, a sticky column's body cells show their row's surface: the stripe and the hover colour", () => {
+test.describe("STK-18, a sticky column's body cells show their row's surface: the stripe, the hover colour and an application's class", () => {
   test.use({ viewport: VIEW });
   test("no token, Name sticky, scrolled right 2000: r1 and r3 show the stripe, r2 and r4 the surface, r2 under the pointer the hover colour", async ({
     page,
@@ -483,23 +555,59 @@ test.describe("STK-18, a sticky column's body cells show their row's surface: th
       await page.evaluate(() => matchMedia("(hover: hover)").matches),
       "could not check: the device cannot hover",
     ).toBe(true);
-    // The cell sticks first: a cell that scrolled away shows what its row shows by inheritance whatever the rule says
+    // Name's body cells stick first (the header cell and each body cell in view at 0): a cell that scrolled away shows
+    // what its row shows by inheritance whatever the rule says
     await expectOffsets(page, 1);
-    const cells = [0, 1, 2, 3].map((row) =>
-      page.locator("tbody tr").nth(row).locator("> *").first(),
-    );
+    const cells = [0, 1, 2, 3].map((row) => bodyCell(page, row, 0));
     for (const [index, want] of [stripe, surface, stripe, surface].entries())
       await expect
         .poll(() => cellBackground(cells[index]), {
           message: `r${index + 1}'s Name cell`,
         })
         .toBe(want);
-    await cells[1].hover();
+    // A cell of r2 that is not Name's and lies in the viewport, to the right of the stuck Name: the pointer is on the
+    // row, not on the sticky cell
+    const other = await page.evaluate(() => {
+      const row = document.querySelectorAll("tbody tr")[1];
+      const edge = row.children[0].getBoundingClientRect().right;
+      return [...row.children].findIndex((cell) => {
+        const at = cell.getBoundingClientRect();
+        return (
+          at.left >= edge && at.right <= innerWidth && at.top < innerHeight
+        );
+      });
+    });
+    expect(
+      other,
+      "could not check: no other cell of r2 in view",
+    ).toBeGreaterThan(0);
+    await bodyCell(page, 1, other).hover();
     await expect
       .poll(() => cellBackground(cells[1]), {
-        message: "r2's Name cell under the pointer",
+        message: "r2's Name cell with the pointer on r2's other cell",
       })
       .toBe(hover);
+  });
+
+  test("r2's Name cell given by cellClass a class of one rule, in a file loaded before the package's stylesheet: the cell shows that class's colour", async ({
+    page,
+  }) => {
+    await start(page, "?stickyHeader&cols=30&stickyCols=name&cellBg");
+    const sheets = await page.evaluate(() =>
+      [...document.styleSheets].map((sheet) => sheet.href ?? ""),
+    );
+    expect(
+      sheets.length > 1 && sheets[0].endsWith("/sticky-app.css"),
+      `could not check: the application's file is not loaded first (${sheets.join(", ")})`,
+    ).toBe(true);
+    await scrollWindow(page, 2000);
+    await expectOffsets(page, 1);
+    const mark = await computed(page, "rgb(200, 230, 255)");
+    await expect
+      .poll(() => cellBackground(bodyCell(page, 1, 0)), {
+        message: "r2's Name cell",
+      })
+      .toBe(mark);
   });
 });
 
@@ -655,17 +763,24 @@ test.describe("STK-07, sticky columns stay first, in their given order, when col
     );
   });
 
-  test("Date's grip dragged over Name's header cell, not released: no landing mark on Name's header cell", async ({
+  test("Date's grip dragged over Column 04's header cell, then over Name's, not released: Column 04 shows a landing mark first, and then no landing mark on Name's header cell", async ({
     page,
   }) => {
-    await start(page, MOVING);
+    await start(page, `${MOVING}&cols=30`);
     const drag = await beginDrag(page, gripOf(page, "Date"));
+    await drag.moveTo(await centreOf(headerOf(page, "Column 04")));
+    await expect
+      .poll(async () => (await marks(page))["Column 04"], {
+        message: "could not check: Column 04 shows no landing mark",
+      })
+      .toMatch(/^sdt-drop-(start|end)$/);
     await drag.moveTo(await centreOf(headerOf(page, "Name")));
     await expect
-      .poll(async () => (await marks(page)).Date, {
-        message: "could not check: Date's drag is not under way",
+      .poll(async () => {
+        const held = await marks(page);
+        return { date: held.Date, column: held["Column 04"] };
       })
-      .toBe("sdt-dragged");
+      .toEqual({ date: "sdt-dragged", column: undefined });
     expect((await marks(page)).Name).toBeUndefined();
   });
 
