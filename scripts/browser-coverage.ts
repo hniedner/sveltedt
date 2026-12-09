@@ -2,7 +2,7 @@
 // browser specs' fixture (site/browser/fixture.ts) and mapped through the source maps of an unminified copy of the
 // site's build onto src/, as @vitest/coverage-v8 maps a module's: vite's parser, then ast-v8-to-istanbul.
 import convert from "ast-v8-to-istanbul";
-import { existsSync, readdirSync, readFileSync, statSync } from "node:fs";
+import { existsSync, readdirSync, readFileSync } from "node:fs";
 import { join, relative } from "node:path";
 import { pathToFileURL } from "node:url";
 import { parseAstAsync } from "vite";
@@ -104,8 +104,9 @@ export function notMinified(dist: string): string[] {
     const path = join(entry.parentPath, entry.name);
     if (entry.name.endsWith(".map")) found.push(relative(dist, path));
     else if (entry.name.endsWith(".js")) {
-      const size = statSync(path).size;
-      const lines = readFileSync(path, "utf8").split("\n").length;
+      const bytes = readFileSync(path);
+      const size = bytes.length;
+      const lines = bytes.toString("utf8").split("\n").length;
       if (size > 2048 && size / lines < 120) found.push(relative(dist, path));
     }
   }
