@@ -73,6 +73,8 @@ The data table. Its props are {@link DataTableProps}.
     striped,
     hover,
     cellBorders,
+    stickyHeader,
+    stickyTop,
   }: DataTableProps<Row> = $props();
   // The caption text and the hint (SORT-28) are one name: Svelte trims a bare space beside a tag, so it is a value
   const SPACE = " ";
@@ -207,6 +209,7 @@ The data table. Its props are {@link DataTableProps}.
     striped,
     hover,
     cellBorders,
+    stickyTop,
     emptyOption: words.emptyOption,
   });
   const fault = $derived(validateTable(checked));
@@ -579,11 +582,62 @@ The data table. Its props are {@link DataTableProps}.
   );
   // Loading or busy, with valid input: what the slow-load feedback waits on (STATE-09)
   const pending = $derived(fault === null && (status === "loading" || busy));
+  // With the sticky header and valid input the region scrolls nothing and the document scrolls the table (STK-09,
+  // PRD section 5.1, design D)
+  const flow = $derived(fault === null && stickyHeader === true);
   // The slow-load state of PRD-B2
   const view = new TableView(
     () => pending,
     () => region,
+    () => flow,
   );
+  // The header sticks only while `stickyTop` plus its height is at most 30 % of the viewport's height (STK-04): an
+  // observer of the header row reads its height, at once and on each change, and watches the viewport through a media
+  // query list for that height and offset; the list's listener goes with the next list or the effect, so there is no
+  // listener on `window` or `document` (FOOT-02). Without the two APIs (an adopter's jsdom test) the header does not
+  // stick. A server render has neither, so a server-rendered header sticks from hydration on
+  let headRow = $state<HTMLTableRowElement | null>(null);
+  let thead = $state<HTMLTableSectionElement | null>(null);
+  let fits = $state(false);
+  const top = $derived(stickyTop ?? 0);
+  $effect(() => {
+    const row = headRow;
+    const offset = top;
+    if (
+      !flow ||
+      !row ||
+      typeof ResizeObserver === "undefined" ||
+      typeof matchMedia === "undefined"
+    )
+      return;
+    let list: MediaQueryList | null = null;
+    // Runs only once `watch` has set a list
+    const update = (): void => {
+      fits = (list as MediaQueryList).matches;
+    };
+    const watch = (): void => {
+      list?.removeEventListener("change", update);
+      const height = row.getBoundingClientRect().height;
+      list = matchMedia(`(min-height: ${String((offset + height) / 0.3)}px)`);
+      list.addEventListener("change", update);
+      update();
+    };
+    const observer = new ResizeObserver(watch);
+    observer.observe(row);
+    return () => {
+      observer.disconnect();
+      list?.removeEventListener("change", update);
+    };
+  });
+  const stuck = $derived(flow && fits);
+  // The offset goes through the CSSOM, as a strict policy refuses a style attribute; no custom property, which would be
+  // a token of the stylesheet. Without `stuck` the header is not positioned, so the offset does nothing
+  $effect(() => {
+    const head = thead;
+    if (!flow || !head) return;
+    head.style.setProperty("top", `${String(top)}px`);
+    return () => head.style.removeProperty("top");
+  });
   // The callback of "Cancel" while it is shown (STATE-17), nothing otherwise; the markup reads it through shownCancel
   const cancel = $derived(view.still ? oncancel : undefined);
   // The callback of "Try again" while it is shown (STATE-23), nothing otherwise
@@ -763,7 +817,7 @@ The data table. Its props are {@link DataTableProps}.
     {#if sortSummary}<div>{sortSummary}</div>{/if}
     <div
       bind:this={region}
-      class="sdt-region"
+      class={["sdt-region", flow && "sdt-flow"]}
       onscroll={() => grip.move(last.x, last.y)}
       role="region"
       aria-label={regionLabel}
@@ -776,6 +830,8 @@ The data table. Its props are {@link DataTableProps}.
           (striped ?? true) && "sdt-striped",
           (hover ?? true) && "sdt-hover",
           cellBorders && "sdt-cell-borders",
+          flow && "sdt-sticky-header",
+          stuck && "sdt-stuck",
         ]}
         aria-busy={busy || status === "loading"}
         onblur={(event) => event.currentTarget.removeAttribute("tabindex")}
@@ -785,8 +841,8 @@ The data table. Its props are {@link DataTableProps}.
               {words.sortableHint}
             </span>{/if}
         </caption>
-        <thead>
-          <tr class="sdt-head-row">
+        <thead bind:this={thead}>
+          <tr class="sdt-head-row" bind:this={headRow}>
             {#if selection}<th
                 class="sdt-th sdt-control"
                 scope="col"

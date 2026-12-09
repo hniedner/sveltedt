@@ -43,7 +43,7 @@ const contentMissing = (column: Column): boolean =>
   typeof column.value !== "function" && typeof column.cell !== "function";
 
 // The code of the first fault, in the order of RND-05's table, SORT-15's, FILT-32's, COL-25's, SEL-10's, CHILD-09's,
-// THEME-31's, FTR-06's and then THEME-61's, or null when the input is valid
+// THEME-31's, FTR-06's, THEME-61's and then STK-11's, or null when the input is valid
 export function validateTable<Row>(
   input: Pick<
     DataTableProps<Row>,
@@ -73,6 +73,7 @@ export function validateTable<Row>(
     | "striped"
     | "hover"
     | "cellBorders"
+    | "stickyTop"
   > & { emptyOption: string },
 ): TableFault | null {
   const { rows, columns, getRowId, caption, regionLabel, status } = input;
@@ -112,7 +113,21 @@ const propFault = <Row>(
   filterFault(input) ??
   searchFault(input) ??
   stateFault(input) ??
-  styleFault(input);
+  layoutFault(input);
+
+// The look's faults (THEME-31, FTR-06, THEME-61), then the sticky offset's (STK-11): an offset that is no finite
+// number of 0 or more would place the header where it hides rows; null or undefined is the default
+const layoutFault = <Row>(
+  input: Parameters<typeof validateTable<Row>>[0],
+): TableFault | null => {
+  const top = input.stickyTop;
+  return (
+    styleFault(input) ??
+    (top == null || (Number.isFinite(top) && top >= 0)
+      ? null
+      : "stickyTopInvalid")
+  );
+};
 
 // The faults of the state the application keeps for the table: the column state's (COL-25), then the selection's
 // (SEL-10), then the child rows' (CHILD-09)

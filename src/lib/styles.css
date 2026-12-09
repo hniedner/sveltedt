@@ -50,11 +50,45 @@
   overflow-x: auto;
 }
 
+/* With the sticky header the region scrolls nothing, so the header sticks to the viewport and the document scrolls a
+   wide table (STK-09, PRD section 5.1, design D); after the rule above, which it ties with. The region keeps the
+   root's width, as a scroll container's automatic minimum gives it: a flex item as wide as the table would overflow
+   the root's end-justified line towards its start, where the document cannot scroll */
+/* @spec("STK-09") */
+.sdt-flow {
+  overflow: visible;
+  min-width: 0;
+}
+
+/* Separate borders with no spacing: every border here is one cell's side, so they draw as collapsed ones would, and a
+   stuck header keeps its rule, which a collapsed border leaves behind in all three engines (STK-16) */
 /* @spec("THEME-10") */
 .sdt-table {
   border: 0 none;
-  border-collapse: collapse;
+  border-collapse: separate;
+  border-spacing: 0;
   caption-side: top;
+}
+
+/* The sticky header (STK-01, STK-16): the table is a stacking context, so the header's z-index lifts it over the
+   positioned content of the rows and over nothing outside the table. The header row has the body's surface and text
+   colour with `stickyHeader`, so rows never show through it, whether it is stuck or not; it sticks only while the
+   30 % rule holds (STK-04). Its `top` is `stickyTop`, set through the CSSOM */
+/* @spec("STK-16") */
+:where(.sdt-sticky-header) {
+  isolation: isolate;
+}
+
+/* @spec("STK-16") */
+:where(.sdt-sticky-header > thead) > tr {
+  background-color: var(--sdt-surface, Canvas);
+  color: var(--sdt-text, CanvasText);
+}
+
+/* @spec("STK-01") */
+:where(.sdt-stuck) > thead {
+  position: sticky;
+  z-index: 1;
 }
 
 /* The table fills its region; a wider one still scrolls it (PRD-T17) */

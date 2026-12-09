@@ -4,10 +4,18 @@ import {
   footprintProps,
   footprintStates,
   type FootprintRow,
+  recordMediaLists,
   slowLoadRun,
   watchListeners,
 } from "../../test/footprint.ts";
 import DataTable from "./DataTable.svelte";
+import type { DataTableProps } from "./types.ts";
+
+// `stickyHeader` is in the types only once the feature is built: a cast, so the run is the proof
+const sticky = (on: boolean): Partial<DataTableProps<FootprintRow>> => {
+  const props: object = { stickyHeader: on };
+  return props;
+};
 
 // @spec("FOOT-02")
 describe("FOOT-02", () => {
@@ -68,6 +76,24 @@ describe("FOOT-02", () => {
     } finally {
       vi.useRealTimers();
       vi.restoreAllMocks();
+    }
+  });
+
+  it("holds a change listener on a media query list while stickyHeader is on, and none on any list after unmount", async () => {
+    try {
+      const lists = recordMediaLists();
+      const { rerender, unmount } = render(
+        DataTable<FootprintRow>,
+        footprintProps(sticky(true)),
+      );
+      // The positive state first: a list was watched, so "none held" below cannot pass for want of a watcher
+      expect(lists.some((list) => list.added.has("change"))).toBe(true);
+      await rerender(footprintProps(sticky(false)));
+      await rerender(footprintProps(sticky(true)));
+      unmount();
+      expect(lists.map((list) => list.held())).toEqual(lists.map(() => []));
+    } finally {
+      vi.unstubAllGlobals();
     }
   });
 });

@@ -437,6 +437,19 @@ export interface DataTableProps<Row> {
    */
   cellBorders?: boolean | null;
   /**
+   * The header row sticks below the top of the viewport while the document scrolls its rows under it (PRD section 5.1,
+   * design D): the region then scrolls nothing itself, so a wide table scrolls the page sideways. It sticks only while
+   * `stickyTop` plus its height is at most 30 % of the viewport's height. No ancestor of the table may set `overflow`
+   * other than `visible` or `clip`. Default false; null or undefined is the default.
+   */
+  stickyHeader?: boolean | null;
+  /**
+   * The distance in CSS px from the viewport's top at which the sticky header sticks: the height of the application's
+   * fixed bar. Default 0; null or undefined is the default; any value but a finite number of 0 or more shows the
+   * invalid-input alert.
+   */
+  stickyTop?: number | null;
+  /**
    * The application's column state: the columns it hides. Null or absent: every column shows. The table shows the
    * state it is given and never changes it itself.
    */

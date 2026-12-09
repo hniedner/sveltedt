@@ -20,17 +20,17 @@ export interface Release {
 
 // Each sentence is true of the views it links: where a test page only records a press, the sentence says so.
 export const release: Release = {
-  version: "0.8.2",
+  version: "0.9.0",
   features: [
     {
-      name: "Large pages in parts, also under experimental.async",
+      name: "A sticky header",
       sentence:
-        "When rows changes to more than 250 rows not drawn yet, the table draws the first 250 at once and the rest 250 after each frame, now also when the application compiles with Svelte's experimental.async, where every new row was drawn and all but 250 removed again in one long update: the table page with 1,000 rows adds them in parts and ends with Item 1000. This site is compiled without that option, so it shows the parts as before; the unit tests cover the option.",
+        "With stickyHeader the header row sticks stickyTop CSS px below the viewport's top, under the application's fixed bar, while the page scrolls the rows under it, opaque over them; it sticks only while stickyTop plus its height is at most 30 % of the viewport's height, and a wide table then scrolls the page sideways: the sticky page with a 48 px bar shows 200 rows under a header that stays below the bar.",
       views: [
         {
-          label: "The table page with 1,000 rows",
-          href: "/table.html?rows=1000",
-          shows: "Item 1000",
+          label: "The sticky page with a 48 px bar",
+          href: "/sticky.html?stickyHeader&stickyTop=48&bar",
+          shows: "Go 200",
         },
       ],
     },
