@@ -11,12 +11,10 @@ import {
   type Browser,
   type CDPSession,
   type Page,
-  type TestInfo,
 } from "@playwright/test";
-import { mkdirSync, writeFileSync } from "node:fs";
-import { join } from "node:path";
 import { open } from "../csp.ts";
 import { MEMORY_TOLERANCE, SVELTE } from "./budgets.ts";
+import { median, report } from "./harness.ts";
 
 type Sort = { id: string; direction: "asc" | "desc" }[];
 type Filters = Record<string, { kind: "categorical"; selected: string[] }>;
@@ -167,9 +165,6 @@ async function run(
   }
 }
 
-const middle = (figures: number[]): number =>
-  [...figures].sort((a, b) => a - b)[(figures.length - 1) / 2];
-
 interface Figures {
   // Per step: what the source adds per row between the two sizes, and what its Int32Arrays hold per row
   growth: number[];
@@ -186,7 +181,7 @@ async function measure(browser: Browser, plant: string): Promise<Figures> {
   const added = Object.fromEntries(
     SIZES.map((rows) => [
       rows,
-      STEPS.map((_, index) => middle(runs[rows].map((r) => r.added[index]))),
+      STEPS.map((_, index) => median(runs[rows].map((r) => r.added[index]))),
     ]),
   );
   const growth = STEPS.map(
@@ -211,34 +206,17 @@ async function measure(browser: Browser, plant: string): Promise<Figures> {
     drift,
     added,
     rows: Object.fromEntries(
-      SIZES.map((rows) => [rows, middle(runs[rows].map((r) => r.rows))]),
+      SIZES.map((rows) => [rows, median(runs[rows].map((r) => r.rows))]),
     ),
   };
 }
 
-async function report(
-  testInfo: TestInfo,
-  browser: Browser,
-  name: string,
-  figures: object,
-): Promise<void> {
-  const body = `${JSON.stringify(
-    {
-      ...figures,
-      tolerance: MEMORY_TOLERANCE,
-      chromium: browser.version(),
-      svelte: SVELTE,
-    },
-    null,
-    2,
-  )}\n`;
-  mkdirSync(join("reports", "budget"), { recursive: true });
-  writeFileSync(join("reports", "budget", `${name}.json`), body);
-  await testInfo.attach(`${name}.json`, {
-    body,
-    contentType: "application/json",
-  });
-}
+// What every report of this spec carries beside its figures
+const where = (browser: Browser): object => ({
+  tolerance: MEMORY_TOLERANCE,
+  chromium: browser.version(),
+  svelte: SVELTE,
+});
 
 // PRD-P4's published figures for the site's dataset at each size: the rows' own bytes (the rows-only heap less the
 // page's with no rows), their JSON bytes, the cell count, what the source adds after the last step, and per sorted
@@ -307,9 +285,10 @@ test.describe("LOCAL-49, the source adds only its Int32Arrays, however many quer
     browser,
   }, testInfo) => {
     const figures = await measure(browser, "");
-    await report(testInfo, browser, "local-memory", {
+    await report(testInfo, "local-memory", {
       ...figures,
       published: await published(browser, figures),
+      ...where(browser),
     });
     expect(off(figures), "steps off the formula").toEqual([]);
     for (const drift of figures.drift)
@@ -330,7 +309,10 @@ test.describe("LOCAL-50, a planted extra order and a planted search column break
       browser,
     }, testInfo) => {
       const figures = await measure(browser, plant);
-      await report(testInfo, browser, `local-memory-${plant}`, figures);
+      await report(testInfo, `local-memory-${plant}`, {
+        ...figures,
+        ...where(browser),
+      });
       expect(off(figures).filter((index) => index >= FIRST_FILTERED)).toEqual(
         FILTERED,
       );

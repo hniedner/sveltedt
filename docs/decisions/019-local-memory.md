@@ -5,8 +5,8 @@ was measured, which TIME-02 of `spec/table.md` holds the budget job to (#706). M
 `budget` job.
 
 - **Where:** GitHub's `ubuntu-24.04` runner, image version CALIBRATION-IMAGE (each job log's "Set up job"), in
-  Playwright's image `mcr.microsoft.com/playwright:v1.65.2-noble`, Chromium CALIBRATION-CHROMIUM, Svelte
-  CALIBRATION-SVELTE; the head of #706 (CALIBRATION-HEAD).
+  Playwright's image `mcr.microsoft.com/playwright:v1.65.2-noble`, Chromium 159.0.8154.6, Svelte 5.59.2; the head of
+  #706 (CALIBRATION-HEAD).
 - **What is measured:** the page `site/budget-memory.html` holds the site's synthetic rows from its load and creates
   the local data source over them with all 16 fields as columns, with no table. After each of 17 steps (three sorts
   that add a column each, two filters, then twelve changes of sort and filters among those columns, four times round
@@ -26,8 +26,8 @@ was measured, which TIME-02 of `spec/table.md` holds the budget job to (#706). M
   | ---- | -------------- | ------------ | ------------ | ------------ | ---------------- |
   | 1-17 | CALIBRATION    | CALIBRATION  | CALIBRATION  | CALIBRATION  | CALIBRATION      |
 
-  E = CALIBRATION bytes per row; the tolerance, `MEMORY_TOLERANCE` in `site/browser/budget/budgets.ts`, is
-  CALIBRATION bytes per row.
+  E = CALIBRATION bytes per row (E + 0.5, rounded up to 0.5, is CALIBRATION), so
+  the tolerance, `MEMORY_TOLERANCE` in `site/browser/budget/budgets.ts`, is 1.0 bytes per row.
 
 - **Published, asserted by no test** (the median of the three attempts):
 

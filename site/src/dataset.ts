@@ -46,7 +46,7 @@ export const PERSON_KEYS: readonly (keyof Person)[] = [
 const SEED = 0x5d7d_2026;
 const MAX_COUNT = 100_000;
 
-const DEPARTMENTS = [
+export const DEPARTMENTS = [
   "Engineering",
   "Finance",
   "Legal",

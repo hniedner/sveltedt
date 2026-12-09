@@ -150,6 +150,22 @@ filter; the measured medians were 122.60, 155.10 and 127.90 ms ([decision record
 114.75, 240.65 and 135.40 ms, with no budget held. The sort is the first sort of a text column, which ranks every row,
 and the filter the first filter of the page; a slower device takes longer.
 
+**How much memory.** Beside your rows, the page and the query, the local source keeps only lists of 4-byte integers:
+one rank per row for each column sorted so far, the sorted order and the positions of the rows that pass the filters.
+So it adds at most 4 bytes per row times (the columns sorted so far + 2), however many sorts and filters have run, and
+keeps no copy of a row, a value or a text. CI's budget job holds it to that in Chromium ([decision record
+019](../decisions/019-local-memory.md)). For the test site's dataset, 16 columns of short texts and numbers, after
+three sorted columns, two filters and twelve changes of them:
+
+| Rows    | The rows' own memory | The rows as JSON | Cells     | Added by the source |
+| ------- | -------------------- | ---------------- | --------- | ------------------- |
+| 10,000  | CALIBRATION MB       | CALIBRATION MB   | 160,000   | CALIBRATION MB      |
+| 100,000 | CALIBRATION MB       | CALIBRATION MB   | 1,600,000 | CALIBRATION MB      |
+
+The first sort of a text column at 100,000 rows allocates up to about CALIBRATION MB while it ranks the rows, which
+the browser collects afterwards. These figures are for that dataset: your own rows' size as JSON is a guide to theirs,
+not a limit.
+
 **Failures.** A sort the values cannot order, a filter on a column the map lacks, a `rows` function that throws or new
 rows that fail go to `onerror`, or to the console without it. `onerror` is optional here and required in the connection
 helper: a failure here comes from your page's own rows, column map or query, which the console shows while you develop

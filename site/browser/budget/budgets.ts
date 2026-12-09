@@ -40,6 +40,7 @@ export const SVELTE = (
 ).version;
 
 // PRD-P4's memory test (LOCAL-49 of spec/local.md): how far, in bytes per row, what the local source adds may sit from
-// what its Int32Arrays hold. Below 4, so one more kept list of 4 bytes per row breaks it; until CI's calibration runs
-// fix it, 1
+// what its Int32Arrays hold. Below 4, so one more kept list of 4 bytes per row breaks it; fixed by MEMORY_RECORD from
+// CI's measured runs, at the label and versions of CALIBRATED
+export const MEMORY_RECORD = "docs/decisions/019-local-memory.md";
 export const MEMORY_TOLERANCE = 1;
