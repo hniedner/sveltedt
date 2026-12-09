@@ -20,17 +20,17 @@ export interface Release {
 
 // Each sentence is true of the views it links: where a test page only records a press, the sentence says so.
 export const release: Release = {
-  version: "0.8.4",
+  version: "0.9.0",
   features: [
     {
-      name: "Large pages show their first rows sooner",
+      name: "A first page loaded on the server",
       sentence:
-        "When rows changes to more than 250 rows not drawn yet, the table now draws the first 100 at once and the rest 250 after each frame, where it drew 250 each time, so a page swap's first frame comes sooner: the table page with 1,000 rows adds them in parts and ends with Item 1000.",
+        "The connection helper takes the answer your server loaded for its first query, so the server's HTML already shows the rows and no request goes out on mount, and createConnectionRequest builds the request for that query. The connection page loads its orders through the helper in the browser, as this site renders no page on a server; the consumer project's first-page page shows the server-loaded page.",
       views: [
         {
-          label: "The table page with 1,000 rows",
-          href: "/table.html?rows=1000",
-          shows: "Item 1000",
+          label: "The connection page",
+          href: "/connection.html",
+          shows: "Order 07",
         },
       ],
     },

@@ -1,0 +1,178 @@
+import { describe, expect, expectTypeOf, it, vi } from "vitest";
+import {
+  M,
+  mount,
+  mountJson,
+  recorded,
+} from "../../../test/connection-harness.ts";
+import { createConnectionRequest } from "./index.ts";
+import type {
+  ConnectionColumn,
+  ConnectionJsonOptions,
+  ConnectionOptions,
+  ConnectionParamsOptions,
+  ConnectionQuery,
+  ConnectionRequest,
+} from "./index.ts";
+
+const FORMS = ["bracketed", "dotted", "json"] as const;
+const { columns: COLUMNS, states: STATES } = recorded();
+
+// The pairs in the order sent and the form-encoded text, as the fixture records them
+const asRecorded = (request: URLSearchParams) => ({
+  pairs: [...request.entries()],
+  body: request.toString(),
+});
+
+// @spec("CONN-44")
+describe("CONN-44", () => {
+  it.each(
+    STATES.flatMap((s) => FORMS.map((form) => [s.name, form, s] as const)),
+  )(
+    "%s, %s: the request equals the one the fixture set records",
+    (_, form, state) => {
+      if (form === "json")
+        expect(
+          createConnectionRequest({ columns: COLUMNS, form }, state.query),
+        ).toEqual(state.json);
+      else
+        expect(
+          asRecorded(
+            createConnectionRequest({ columns: COLUMNS, form }, state.query),
+          ),
+        ).toEqual(state[form]);
+    },
+  );
+
+  // Every field but the required limit left to its default: not given, and given as undefined
+  const DEFAULTED: [string, ConnectionQuery][] = [
+    ["{ limit: 10 }", { limit: 10 }],
+    [
+      "{ limit: 10 } and every other field undefined",
+      {
+        limit: 10,
+        offset: undefined,
+        sort: undefined,
+        filters: undefined,
+        search: undefined,
+      },
+    ],
+  ];
+  it.each(
+    DEFAULTED.flatMap((row) =>
+      (["bracketed", "dotted"] as const).map((form) => [...row, form] as const),
+    ),
+  )(
+    "M and %s, %s: equals the request a mounted probe sends",
+    (_row, query, form) => {
+      const probe = mount({ form, query });
+      const [{ request }] = probe.send.mock.calls[0] ?? [];
+      probe.unmount();
+      expect(
+        createConnectionRequest({ columns: M, form }, query).toString(),
+      ).toBe(request.toString());
+    },
+  );
+  it.each(DEFAULTED)(
+    "M and %s, json: equals the request a mounted probe sends",
+    (_row, query) => {
+      const probe = mountJson({ query });
+      const [{ request }] = probe.send.mock.calls[0] ?? [];
+      probe.unmount();
+      expect(
+        createConnectionRequest({ columns: M, form: "json" }, query),
+      ).toEqual(request);
+    },
+  );
+
+  it("a whole options object builds the request of the query passed, and calls neither send nor onerror", () => {
+    const send = vi.fn();
+    const onerror = vi.fn();
+    const options = {
+      columns: M,
+      send,
+      onerror,
+      query: { limit: 25, offset: 50, search: "other" },
+    };
+    const passed: ConnectionQuery = { limit: 10 };
+    expect(createConnectionRequest(options, passed).toString()).toBe(
+      createConnectionRequest({ columns: M }, passed).toString(),
+    );
+    expect(send).not.toHaveBeenCalled();
+    expect(onerror).not.toHaveBeenCalled();
+  });
+
+  it("each call returns a new object", () => {
+    const options = { columns: M, form: "json" } as const;
+    expect(createConnectionRequest(options, { limit: 10 })).not.toBe(
+      createConnectionRequest(options, { limit: 10 }),
+    );
+  });
+});
+
+// The type rows of CONN-44, checked by the repository's type check (`svelte-check`), not by Vitest; the instantiation
+// expression runs nothing. The suppressions gate bans an expected-error directive, so the refused `form` is stated
+// with `not.toExtend` on the parameter instead.
+type Options = Parameters<typeof createConnectionRequest>[0];
+type Built<O extends Options> = ReturnType<typeof createConnectionRequest<O>>;
+type Columns = { readonly columns: readonly ConnectionColumn[] };
+expectTypeOf<
+  Built<Columns & { form: "json" }>
+>().toEqualTypeOf<ConnectionRequest>();
+expectTypeOf<Built<ConnectionJsonOptions>>().toEqualTypeOf<ConnectionRequest>();
+expectTypeOf<Built<Columns>>().toEqualTypeOf<URLSearchParams>();
+expectTypeOf<
+  Built<Columns & { form: "bracketed" }>
+>().toEqualTypeOf<URLSearchParams>();
+expectTypeOf<
+  Built<Columns & { form: "dotted" }>
+>().toEqualTypeOf<URLSearchParams>();
+expectTypeOf<Built<ConnectionParamsOptions>>().toEqualTypeOf<URLSearchParams>();
+expectTypeOf<Built<ConnectionOptions>>().toEqualTypeOf<
+  ConnectionRequest | URLSearchParams
+>();
+expectTypeOf<Columns & { form: "jsn" }>().not.toExtend<Options>();
+// A `form` that is not one literal may be the JSON form: the union, never only URLSearchParams
+expectTypeOf<
+  Built<Columns & { form: "bracketed" | "dotted" | "json" }>
+>().toEqualTypeOf<ConnectionRequest | URLSearchParams>();
+expectTypeOf<Built<Columns & { form?: "json" }>>().toEqualTypeOf<
+  ConnectionRequest | URLSearchParams
+>();
+
+// The message `onerror` gets from a probe mounted with `options` (CONN-16, CONN-29)
+const MNoCode = M.map((c, i) => (i === 1 ? { data: c.data, name: c.name } : c));
+const noId = [
+  { direction: "asc" },
+] as unknown as Required<ConnectionQuery>["sort"];
+
+// @spec("CONN-45")
+describe("CONN-45", () => {
+  const rows: [string, ConnectionQuery, string | undefined][] = [
+    [
+      "sort [code asc]",
+      { limit: 10, sort: [{ id: "code", direction: "asc" }] },
+      "code",
+    ],
+    [
+      "filters { code: text B }",
+      { limit: 10, filters: { code: { kind: "text", text: "B" } } },
+      "code",
+    ],
+    ["a sort entry without an id", { limit: 10, sort: noId }, undefined],
+  ];
+  it.each(rows.flatMap((row) => FORMS.map((form) => [form, ...row] as const)))(
+    "%s, %s: throws the message onerror gets from a probe mounted with the same map and query",
+    (form, _, query, named) => {
+      const probe = mount({ columns: MNoCode, query });
+      expect(probe.onerror).toHaveBeenCalledTimes(1);
+      const [error] = probe.onerror.mock.calls[0] ?? [];
+      probe.unmount();
+      const build = () =>
+        createConnectionRequest({ columns: MNoCode, form }, query);
+      expect(build).toThrow(Error);
+      expect(build).toThrow((error as Error).message);
+      if (named !== undefined) expect(build).toThrow(named);
+    },
+  );
+});

@@ -3,17 +3,17 @@
 - **Name:** `createConnection`, the connection helper of SvelteDT (`@coding_doc/sveltedt/connection`, PKG-01 of
   `spec/package.md`), which connects `DataTable` and `Pagination` to a server that speaks the DataTables
   server-side protocol (PRD-B20).
-- **Status:** parts 1 and 2 of the helper's spec. Later parts add their statements to this file; the trace at the end
+- **Status:** parts 1 to 3 of the helper's spec. Later parts add their statements to this file; the trace at the end
   says which requirements the statements so far cover.
 - **Scope:** part 1: the request the helper sends (its keys, its three forms, the query's sort, filters, search,
   offset and limit, `draw`), the return to the first page and "Reset table", the answer it maps and the answers it
   refuses, `onerror`, dropping a superseded answer, aborting a superseded or unmounted request, `busy` and `loading`,
   the pager props before the first answer, `reload()`, the empty option of a categorical filter (in CONN-10; the id
   CONN-11 stays unused), the checked-in set of the requests it sends (CONN-37) and datatables-backend's answers to
-  them (CONN-38). Part 2 (section 3): cancel, the stopped state and `onretry` (PRD-B23, PRD-B24). The text of both
-  parts holds 37 statements. Later parts: writing the query; the first page loaded on the server, which needs the
-  site's server route; and the contract tests against the recorded backends (PRD-W11), which need recordings not yet
-  made.
+  them (CONN-38). Part 2 (section 3): cancel, the stopped state and `onretry` (PRD-B23, PRD-B24). Part 3 (section 4):
+  the first page loaded on the server and the request builder for it (PRD-B20). The text of the three parts holds 44
+  statements. Later parts: reading and writing the query (#711); and the contract tests against the recorded backends
+  (PRD-W11), which need recordings not yet made.
 
 ## Conventions
 
@@ -30,8 +30,8 @@
   `searchable` and `orderable` booleans (default `true`). A given `name` is the name the server knows the column by,
   never a free label: a server may resolve a column by `name` when it is not empty and by `data` otherwise, and may
   read `order[i][name]` or ignore it in favour of the index. `form`, `'bracketed'` (default), `'dotted'` or `'json'`;
-  `query`, the initial query (required); `onerror(error)`. A later part adds the option of a first page loaded on
-  the server (PRD-B20); every statement of this part is without it. Where a statement says what `send` receives, it
+  `query`, the initial query (required); `onerror(error)`; `answer`, the answer body for `query`, loaded on the
+  server (section 4). Every statement of sections 1 to 3 is without `answer`. Where a statement says what `send` receives, it
   means the `request` of the one object `send` is called with.
 - **The query** is `{ sort, filters, search, offset, limit }` with the shapes of `spec/table.md`: `sort` a list of
   `{ id, direction }`, lead first (default `[]`); `filters` the applied filter of each column id (default `{}`);
@@ -739,6 +739,153 @@ request is sent, until "Cancel" shows (STATE-17 in `spec/table.md`), and presses
 - Layer: component.
 - Traces: PRD-B20.
 
+## 4. The first page loaded on the server (CONN)
+
+These statements add the option `answer`: the body the backend answered for the initial `query`, loaded on the server
+(in a SvelteKit `load` function, for example) and passed in with that query, so the server's HTML already shows rows
+and no request goes out on mount (PRD-B20). It is what `send` would have resolved with, read by the same checks
+(section 2), except `draw`, which is not checked: the helper did not send that request. It counts as the answer of
+draw 1. DataTables' `deferLoading` is the same option for HTML rows: it skips the first request, and the first draw
+counts it (FETCHED 2026-12-08, datatables.net/reference/option/deferLoading). In the server-render rows the probe is
+rendered by `svelte/server` and its body hydrated in the simulated DOM, as LOCAL-34 of `spec/local.md` does.
+
+**CONN-39** With `answer` given and mapped, the helper MUST give at creation `table.rows` its `data` itself,
+`table.status` `'ready'`, `table.busy` `false` and `pager` with the query's `offset` and `limit` and the answer's
+totals, and MUST NOT call `send` on mount.
+- Examples (the test runs every row; read after mount, nothing settled):
+
+  | `answer`, query | `table`, `pager` |
+  |---|---|
+  | A1, Q0 | `rows === D`, `'ready'`, not busy; `offset` 0, `limit` 10, `total` 57, `unfilteredTotal` 1000 |
+  | A1 with `draw: 7`, Q0; A1 with `draw: 'abc'`, Q0 | the same: the draw is not checked |
+  | A1 with `recordsFiltered: '57'` and `recordsTotal: '1000'`, Q0 | the same: the counts read as numbers (CONN-17) |
+  | A1, Q0 with offset 20 | the same, `offset` 20 |
+
+  In every row `send` is not called and `onerror` is not called; the probe shows `Pagination`. `answer` given as
+  `undefined` is no answer: the helper sends on mount (CONN-01), `draw=1`, `'loading'`, `pager` `undefined`.
+- Reason: the server's HTML shows rows, and the browser must not ask for the page it already has (PRD-B20); with the
+  totals known, the pager has its props from the start (CONN-25 holds without `answer`).
+- Layer: component.
+- Traces: PRD-B20.
+
+**CONN-40** After a given answer, the first request the helper sends MUST hold `draw=2`, each later one one more,
+and every other pair by the rules of sections 1 to 3.
+- Examples (the test runs every row; A1 given, Q0; the requests unsettled unless a row says otherwise):
+
+  | Then | The requests |
+  |---|---|
+  | `pager.onpage(10)` | `draw=2`, `start=10`, `length=10`, `order[0][column]=0` |
+  | `pager.onpage(10)`, answered by A1 with `draw: 2`, then `table.onsort([code desc])` | `draw=2`, `start=10`; then `draw=3`, `start=0`, `order[0][column]=1`, `order[0][dir]=desc` |
+  | `reload()` | `draw=2`; every other pair as the request of Q0 (CONN-02) |
+  | `table.oncancel()` | none: nothing runs (CONN-36); `'ready'`, `rows === D` |
+  | `pager.onpage(10)`, then `table.oncancel()` | `draw=2`; then `'ready'`, `rows === D`, `pager.offset` 0 (CONN-33) |
+  | the query sort `[code desc]`, search `b`, offset 20, limit 5; `pager.onpage(25)`, then `table.oncancel()`, then `reload()` | `draw=2`; then `pager.offset` 20, `pager.limit` 5, `table.sort` `[code desc]`, `table.search` `b`; then `draw=3`, `start=20`, `length=5`, `search[value]=b`, `order[0][column]=1` |
+
+- Reason: the server sent the request of draw 1 for the given answer (`createConnectionRequest` builds it with `draw=1`,
+  CONN-44), so the helper's own requests go on from it. DataTables does the same: its
+  `drawCount` starts at 0 (`js/model/settings.ts` l.572), the deferred first draw adds one (`js/core/draw.ts`
+  l.501-503) and each Ajax request adds one more (`js/core/ajax.ts` l.164) and sends it as `draw` (l.195), so its
+  first request after `deferLoading` sends `draw=2` (FETCHED 2026-12-08, DataTablesSrc 2ca6128). The given answer is
+  on screen, so the rules of a request with an answer on screen hold (CONN-23, CONN-33).
+- Layer: component.
+- Traces: PRD-B20.
+
+**CONN-41** An `answer` the helper cannot map, or given with a query whose sort or filters name a column id no map
+entry serves, MUST give `table.status` `'failed'` at creation and `pager` `undefined`, MUST NOT call `send` on mount,
+and MUST call `onerror` once, at mount, with the failure's `Error`.
+- Examples (the test runs every row; Q0 unless a row says otherwise; `onerror` read in the probe's script, then after
+  mount):
+
+  | `answer`, query | `onerror` at mount |
+  |---|---|
+  | `null` | message `The answer does not match the request: it is not an object.` |
+  | A1 without `data` | message `... data is not a list.` |
+  | A1 without `recordsTotal` | message `... recordsTotal is not a count.` |
+  | `{ error: 'SQL near WHERE', errorCode: 'E' }` | message `The answer reports an error.`, `code` `'E'` |
+  | A1, the map M without entry 1's `id`, sort `[code asc]` | message holds `code` (CONN-16) |
+  | A1, the map M without entry 1's `id`, filters `{ code: { kind: 'text', text: 'B' } }` | message holds `code` (CONN-29) |
+
+  In every row `onerror` has not been called when the probe's script runs, the document holds the failed message
+  (`messages.failed`) and no text from the answer, and `send` is not called. Then `table.onretry()` sends one request,
+  `draw=2`, in the rows whose query is served.
+- Reason: a first page that cannot be read is a failure like any answer's (CONN-18, CONN-19), and a query the helper
+  cannot send would fail at the first sort or page (CONN-16, CONN-29); showing the failed state from the start says
+  so before the user acts, and "Try again" loads the page in the browser (PRD-B20, PRD-B24). `onerror` waits for the
+  mount because Svelte runs no `onMount` on the server, so a server render never calls the application's error
+  handler, and the browser calls it once; the local data source reports at creation instead, because its failure
+  comes from the page's own rows and map, which the browser computes again anyway (LOCAL-34 of `spec/local.md`).
+- Layer: component.
+- Traces: PRD-B20.
+
+**CONN-42** The server render of a page with `answer` MUST show the given page, or the failed message when CONN-41
+holds, and MUST NOT call `send` or `onerror`.
+- Examples (the test runs every row; Q0):
+
+  | `answer` | The server's body |
+  |---|---|
+  | A1 | the names `Row 0` to `Row 9` in body rows, and "Showing 1 to 10 of 57 rows (filtered from 1,000 total rows)" |
+  | `null` | the failed message (`messages.failed`), no pager and no body row |
+  | `{ error: 'SQL near WHERE' }` | the failed message, and not `SQL near WHERE` |
+
+- Reason: the point of the option is the server's HTML showing rows (PRD-B20); no effect runs on the server, so the
+  state is set at creation, and the server has no request to send and no error handler to call.
+- Layer: component (server render).
+- Traces: PRD-B20, PRD-S4.
+
+**CONN-43** Hydrating the server render of a page with `answer` MUST keep its body rows and pager line, the same row
+elements, and MUST NOT call `send`.
+- Examples (the test runs every row; Q0; the server body of CONN-42 hydrated):
+
+  | `answer` | After hydration |
+  |---|---|
+  | A1 | the same names and pager line; the first body row the server's element (`===`); `onerror` not called |
+  | `null` | the failed message, the server's alert element (`===`); `onerror` called once |
+
+- Reason: the browser takes over the server's rows without a request or a redraw (PRD-B20; PRD section 5.3); the
+  failure reaches the application once, in the browser (CONN-41).
+- Layer: component (server render, then hydration).
+- Traces: PRD-B20.
+
+**CONN-44** `createConnectionRequest(options, query)` MUST return the request `createConnection` sends on mount for
+that query with those `columns` and that `form`, `draw=1`.
+- Examples (the test runs every row):
+
+  | Options, query | The request returned |
+  |---|---|
+  | each state of CONN-37, in each form | the state's recorded request: the same pairs in the same order and the same `body` text, or the same plain object for `json` |
+  | M, `{ limit: 10 }`, and the same with `offset`, `sort`, `filters` and `search` given as `undefined` (every field but the required `limit` left to its default), in each form | the request a mounted probe's `send` receives for that query, compared as `toString()` or deep-equal |
+  | a whole options object (with `send`, `onerror`, and a `query` other than the one passed) | the request of the query passed, not of `options.query`; `send` and `onerror` never called |
+
+  Its type, without a cast (a type check): `ConnectionRequest` for a literal `{ columns, form: 'json' }` and for a
+  `ConnectionJsonOptions`; `URLSearchParams` for `{ columns }`, a `form` of `'bracketed'` or `'dotted'` and a
+  `ConnectionParamsOptions`; `ConnectionRequest | URLSearchParams` for a `ConnectionOptions`, a `form` typed as the
+  union of the three and an optional `form: 'json'`; a `form` the types do not allow (`'jsn'`) is refused. It reads only `columns` and `form`; it holds no state, so each call returns a new
+  object.
+- Reason: a server that loads the first page from a DataTables backend must send the request the helper would have
+  sent for the same query, or the rows on screen do not match the marks; the encoding (the column entries, the order
+  names, the escaped categorical pattern, the form) is what PRD-B20 gives the helper because it is easy to get wrong.
+  Draw 1 is the request the given answer counts as (CONN-40). The function imports no Svelte code, so a later export
+  path with a `default` condition could carry it for a server that is not SvelteKit.
+- Layer: component (the pure function beside the mounted probe).
+- Traces: PRD-B20.
+
+**CONN-45** `createConnectionRequest` MUST throw, and return no request, when a sort entry or a filter names a column
+id that no map entry serves; the `Error`'s message is the helper's (CONN-16, CONN-29).
+- Examples (the test runs every row; the map M without entry 1's `id`):
+
+  | Query | Thrown |
+  |---|---|
+  | sort `[code asc]` | an `Error` whose message holds `code` |
+  | filters `{ code: { kind: 'text', text: 'B' } }` | an `Error` whose message holds `code` |
+  | sort `[{ direction: 'asc' }]` (no `id`; plain JavaScript) | an `Error` |
+
+  In every row the message equals the one `onerror` receives from a probe mounted with the same map and query.
+
+- Reason: the function has no `onerror`; a request without the column would show rows that do not match the marks,
+  so it fails loudly with the message the helper gives for the same query, never skipping the entry (PRD-B20).
+- Layer: component.
+- Traces: PRD-B20.
+
 ## Trace
 
 ### Statement -> PRD
@@ -782,12 +929,19 @@ request is sent, until "Cancel" shows (STATE-17 in `spec/table.md`), and presses
 | CONN-36 | PRD-B20 |
 | CONN-37 | PRD-B20 |
 | CONN-38 | PRD-B20 |
+| CONN-39 | PRD-B20 |
+| CONN-40 | PRD-B20 |
+| CONN-41 | PRD-B20 |
+| CONN-42 | PRD-B20, PRD-S4 |
+| CONN-43 | PRD-B20 |
+| CONN-44 | PRD-B20 |
+| CONN-45 | PRD-B20 |
 
 ### PRD must -> statements
 
 | PRD id | Statements | Coverage |
 |---|---|---|
-| PRD-B20 | CONN-01 to CONN-10, CONN-12 to CONN-38 | in part: the export path is PKG-01 of `spec/package.md`; reading and writing the query, and the first page loaded on the server come with later parts |
+| PRD-B20 | CONN-01 to CONN-10, CONN-12 to CONN-45 | in part: the export path is PKG-01 of `spec/package.md`; reading and writing the query comes with a later part (#711) |
 | PRD-B4 | CONN-08, CONN-13 | in part: the rest is `spec/table.md`'s |
 | PRD-B6 | CONN-09 | in part: the rest is `spec/table.md`'s |
 | PRD-B7 | CONN-10 | in part: the rest is `spec/table.md`'s |
@@ -798,7 +952,7 @@ request is sent, until "Cancel" shows (STATE-17 in `spec/table.md`), and presses
 | PRD-B24 | CONN-24, CONN-34 | in part: the rest is `spec/table.md`'s |
 | PRD-B25 | CONN-12, CONN-28 | in part: the rest is `spec/table.md`'s |
 | PRD-B26 | CONN-17 | in part: the rest is `spec/table.md`'s |
-| PRD-S4 | CONN-26 | in part: the rest is `spec/table.md`'s |
+| PRD-S4 | CONN-26, CONN-42 | in part: the rest is `spec/table.md`'s |
 
 PRD-D6, the server guide, is cited in the reasons of CONN-09 and CONN-10 and traced by none here: its text is the
 guide's, held by DOC-01 and CON-50 of `spec/package.md`.
