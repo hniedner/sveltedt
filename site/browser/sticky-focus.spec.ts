@@ -482,6 +482,8 @@ test.describe("STK-08, a control that receives keyboard focus is not left hidden
       ).toBeCloseTo(48, 0);
       const retry = page.getByRole("button", { name: "Try again" });
       await keyFocus(page, retry);
+      // Still under the header: the focus of Try again moved nothing
+      expect(await startGap(inner, header(page), "y")).toBeLessThan(0);
       const before = await scrolls(page);
       await page.keyboard.press("Enter");
       await expect(inner).toBeFocused();
@@ -545,16 +547,22 @@ test.describe("STK-08, a control that receives keyboard focus is not left hidden
       expect(Math.abs(await startGap(link, code(page), "x"))).toBeLessThan(1);
     });
 
-    test("Go Row 020 starting 10 px above the stuck header row's end: a key press, then that link focused, puts its block start within 1 px of the header row's end", async ({
-      page,
-    }) => {
-      await start(page, BAR);
-      await scrollWindow(page, 0, AWAY);
-      const link = page.getByRole("link", { name: "Go Row 020" });
-      await startAbove(page, link, header(page));
-      await keyFocus(page, link);
-      expect(Math.abs(await startGap(link, header(page), "y"))).toBeLessThan(1);
-    });
+    for (const [name, row] of [
+      ["Go Row 020", "a body row"],
+      ["Foot link", "the footer row"],
+    ])
+      test(`${name} in ${row}, starting 10 px above the stuck header row's end: a key press, then that link focused, puts its block start within 1 px of the header row's end`, async ({
+        page,
+      }) => {
+        await start(page, `${BAR}&footLink`);
+        await scrollWindow(page, 0, AWAY);
+        const link = page.getByRole("link", { name });
+        await startAbove(page, link, header(page));
+        await keyFocus(page, link);
+        expect(Math.abs(await startGap(link, header(page), "y"))).toBeLessThan(
+          1,
+        );
+      });
 
     test("no stickyHeader, the table inside an application modal dialog, the region scrolled so that Go Row 001 lies half under Code: a key press, then that link focused, puts its inline start within 1 px of Code's end", async ({
       page,

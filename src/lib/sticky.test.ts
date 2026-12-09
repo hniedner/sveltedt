@@ -1,5 +1,5 @@
 import { fireEvent, render, screen } from "@testing-library/svelte";
-import { describe, expect, it, vi } from "vitest";
+import { describe, expect, it, onTestFinished, vi } from "vitest";
 import { useConsoleErrors } from "../../test/console-spy.ts";
 import DataTable from "./DataTable.svelte";
 import { clearance } from "./sticky.ts";
@@ -227,7 +227,18 @@ describe("clearance", () => {
 // @spec("STK-08")
 describe("STK-08 in a simulated DOM without layout (jsdom, where an adopter's unit tests run)", () => {
   it("a key, then Name's sort button focused, then two frames: no error is reported and nothing scrolls", async () => {
-    const scrollBy = vi.spyOn(window, "scrollBy");
+    // jsdom has scrollBy on the window only, as a stub that reports "not implemented"; one recorder stands in for both,
+    // so a scroll of the region (the path without `stickyHeader`) is read too
+    const scrollBy = vi.fn();
+    vi.spyOn(window, "scrollBy").mockImplementation(scrollBy);
+    Object.defineProperty(Element.prototype, "scrollBy", {
+      value: scrollBy,
+      configurable: true,
+    });
+    onTestFinished(() => {
+      Reflect.deleteProperty(Element.prototype, "scrollBy");
+      vi.restoreAllMocks();
+    });
     mount({
       columns: [
         { ...column("name", "Name"), sticky: true, sortable: ["asc"] },
@@ -236,7 +247,7 @@ describe("STK-08 in a simulated DOM without layout (jsdom, where an adopter's un
       onsort: () => undefined,
     });
     const button = screen.getByRole("button", { name: /^Name/ });
-    fireEvent.keyDown(button, { key: "Shift" });
+    await fireEvent.keyDown(button, { key: "Shift" });
     button.focus();
     expect(document.activeElement).toBe(button);
     await new Promise((done) =>
@@ -244,7 +255,5 @@ describe("STK-08 in a simulated DOM without layout (jsdom, where an adopter's un
     );
     expect(errors()).toEqual([]);
     expect(scrollBy).not.toHaveBeenCalled();
-    // jsdom has no scrollBy on an element: a call would throw in the frame, which fails the run
-    expect(screen.getByRole("region").scrollLeft).toBe(0);
   });
 });

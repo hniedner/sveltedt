@@ -41,6 +41,8 @@
   //   ?dialog           an application `dialog` in row 1's Date cell, opened with `showModal()` at the viewport's top
   //                     left (sticky.css), holding the button "Dialog action"
   //   ?field            a text field "Note Row 020" after the link in row 20's Date cell
+  //   ?footLink         Date's `footer` holds the link "Foot link", and a viewport-tall block follows the table (so
+  //                     the footer can scroll up to the header)
   //   ?nested           with `?expanded`, row 1's detail holds a nested table ("Inner table", no rows, `status`
   //                     'stopped' and an `onretry` that passes 'loading') in place of the text and the link
   //   ?inDialog         the table inside an application `dialog`, opened with `showModal()`
@@ -120,6 +122,7 @@
       label: "Date",
       cell: go,
       ...(params.has("footer") ? { footer: "Last" } : {}),
+      ...(params.has("footLink") ? { footer: footLink } : {}),
     },
     ...Array.from({ length: Math.max(wide - 3, 0) }, (_, index) => {
       const label = `Column ${String(index + 4).padStart(2, "0")}`;
@@ -250,6 +253,10 @@
     </p>{/if}
 {/snippet}
 
+{#snippet footLink({ column }: { readonly column: DataTableColumn<Item> })}
+  <a href="#foot-{column.id}">Foot link</a>
+{/snippet}
+
 {#snippet vw({ row }: { readonly row: Item })}
   <span class="vw">{row.name}</span>
 {/snippet}
@@ -281,6 +288,7 @@
     >
       {@render items()}
     </dialog>{:else}{@render items()}{/if}
+  {#if params.has("footLink")}<div class="page-end"></div>{/if}
 </main>
 
 {#snippet items()}

@@ -108,9 +108,9 @@ function bandOf(target: Element, parts: FocusParts, rtl: boolean): Edges {
   return band;
 }
 
-// The `table` element and the region of any SvelteDT table, a nested one's too, as `focusin` bubbles, take focus without
-// a scroll (A11Y-28, A11Y-30, FILT-50); mouse focus on a link or button moves nothing; the top layer (a popover, a modal
-// dialog) lies above the bar and the table, unless it holds the table
+// The `table` element and the region of any SvelteDT table, a nested one's too, as `focusin` bubbles, take focus
+// without a scroll (A11Y-28, A11Y-30, FILT-50); mouse focus on a link or button moves nothing; the top layer (a
+// popover, a modal dialog) lies above the bar and the table, unless it holds the table
 function exempt(target: Element, table: HTMLTableElement): boolean {
   const layer = target.closest(":modal, [popover]");
   return (

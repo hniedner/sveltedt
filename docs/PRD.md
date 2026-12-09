@@ -1336,8 +1336,9 @@ bytes gzip; a breach stops work and goes to the owner, and a planted growth must
   more (INFERRED), which leaves about 1.1 KB at the upper estimate, room for a change in Svelte's runtime, which this
   budget does not pin. Raised to 37 KB by the owner on 2026-12-08: sticky columns (#703) measured 35,396 B, 460 B over
   the sticky header's 34,936 B (MEASURED), and keeping focus clear of the sticky parts (#704) measured 35,976 B, 580 B
-  more, which leaves 1,024 B (MEASURED). A breach stops work and goes to the owner, never a silent raise. The
-  stylesheet's budget is held on the minified file, as DataTables' figures below are and as an application's production build serves an imported
+  more, which leaves 1,024 B (MEASURED). A breach stops work and goes to the owner, never a silent raise.
+  The stylesheet's budget is held
+  on the minified file, as DataTables' figures below are and as an application's production build serves an imported
   stylesheet (INFERRED; an application that links the file without a build serves the shipped figure, which stays in the
   report). It replaced 8,000 B on the file as shipped, by the owner on 2026-12-07: the file then measured 7,621 B gzip
   as shipped, about 72 % of it comments and whitespace, and 2,127 B minified (MEASURED), so the old budget grew with the

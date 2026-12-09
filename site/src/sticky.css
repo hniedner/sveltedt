@@ -42,3 +42,7 @@
 html.smooth {
   scroll-behavior: smooth;
 }
+/* STK-08's footer row: room after the table, so its footer can scroll up to the stuck header */
+.page-end {
+  block-size: 100vh;
+}

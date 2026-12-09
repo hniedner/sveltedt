@@ -58,4 +58,6 @@ A `focusin` handler on the component's root waits one animation frame, then meas
 
 An element the application positions with `position: fixed` inside a cell is not exempt: its box does not move with the
 scroll, so the remedy scrolls once for nothing. A control larger than the band keeps its start sides clear and its far
-sides cut off.
+sides cut off. A table with `stickyHeader` inside a modal dialog that scrolls (its header cannot stick there, and
+STK-10's warning names the dialog) has the window scrolled, not the dialog, so a control under its sticky columns is
+not uncovered.

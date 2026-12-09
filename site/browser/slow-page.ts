@@ -115,7 +115,7 @@ export async function cancelGoes(
   await expect(cancel).toHaveCount(0);
   await expect(table(page)).toBeFocused();
   // With `stickyHeader`, a focus STK-08's focus scroll would judge, so only its exemption holds the table still
-  if ("stickyHeader" in props)
+  if ((props as { stickyHeader?: boolean }).stickyHeader === true)
     expect(
       await table(page).evaluate((el) => el.matches(":focus-visible")),
     ).toBe(true);

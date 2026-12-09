@@ -1092,7 +1092,7 @@ without scrolling.
   | Consumer passes |
   |---|
   | `status 'ready'` with 25 rows |
-  | `status 'ready'` with 25 rows, `stickyHeader` on (the focus scroll of STK-08 leaves the `table` element alone) |
+  | `status 'ready'` with 25 rows, `stickyHeader` on (the focus scroll of STK-08 leaves the `table` element alone; the test also asserts that the table matches `:focus-visible`, a focus that scroll would judge) |
   | `status 'stopped'` |
   | `status 'failed'` |
 
@@ -5450,7 +5450,7 @@ a modal dialog that does not hold the table, or for focus that does not match `:
   | the 320 view (the test first asserts that the header is not sticky) | the walk |
   | the 320 view, no `stickyHeader`, no bar: the region scrolls sideways | the walk, its inline check only |
   | 1280 by 800, the window scrolled so that "Go Row 020" lies half under Code | a key press, then that link focused: its inline-start side lies within 1 px of Code's inline-end side |
-  | 1280 by 800, the window scrolled so that "Go Row 020" starts 10 px above the stuck header row's block-end side | a key press, then that link focused: its block-start side lies within 1 px of the header row's block-end side |
+  | 1280 by 800, the window scrolled so that "Go Row 020" starts 10 px above the stuck header row's block-end side; the same for a link "Foot link" in Date's footer cell | a key press, then that link focused: its block-start side lies within 1 px of the header row's block-end side |
   | the zoom view, `stickyTop` 100, the window scrolled so that "Go Row 005" starts 10 px above the bar's block-end side | a key press, then that link focused: its block-start side lies within 1 px of the bar's block-end side |
   | no `stickyHeader`, no bar, the table inside an application `dialog` opened with `showModal()`, the region scrolled so that "Go Row 001" lies half under Code | a key press, then that link focused: its inline-start side lies within 1 px of Code's inline-end side |
   | 1280 by 800, a text field "Note Row 020" after the link in row 20's Date cell, the window scrolled so that it lies half under Code | a mouse click on its visible half: it is the focused element, and its inline-start side lies within 1 px of Code's inline-end side |
