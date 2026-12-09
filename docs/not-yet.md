@@ -24,9 +24,10 @@ Planned, in this order:
 - **The browser floor and real Safari** (PRD-E1, [#181]): the tests run in the browsers' current versions, not in
   Chrome and Edge 114, Firefox 128 or Safari 17; those floor versions are covered only in part, by static checks of
   the JavaScript APIs and the stylesheet; WebKit stands for Safari, which Playwright cannot drive.
-- **Styling variants, and the sort mark at an aligned edge** (PRD-T13, PRD-T10, PRD-T14 in part; [#118], [#400]):
-  `orderColumn`, the compact variant, and the sort mark at the edge a column's `align`
-  names. Until then the public classes and the class hooks of the [styling guide](styling.md) style the table.
+- **Styling variants, and the sort mark at an aligned edge** (PRD-T13, PRD-T10, PRD-T14 in part; [#720], [#400]):
+  `orderColumn`, the proof that the compact view keeps the default view's accessibility, and the sort mark at the
+  edge a column's `align` names. Until then the public classes and the class hooks of the [styling guide](styling.md)
+  style the table.
 - **The test site's page with every feature** (PRD-W6, [#172]): the page needs the features above.
 - **The 50,000-row dataset on the site** (PRD-W3, [#596]): the generator and the synthetic-shape check of checked-in
   fixtures exist, but the site does not yet build its rows at start or page through them.
@@ -38,7 +39,7 @@ Planned, in this order:
   of AutoFill, KeyTable, RowGroup, Scroller and SearchBuilder, and the entries of Buttons, ColReorder, ColumnControl,
   FixedColumns, Responsive, RowReorder, SearchPanes and Select sorted equivalent or departure. Every other entry of
   the fourteen extensions, their API methods included, is listed as not answered yet, sorted open; the core's one,
-  `orderClasses`, waits for `orderColumn` ([#118]).
+  `orderClasses`, waits for `orderColumn` ([#720]).
 - **The server guide's section for projects leaving DataTables** (PRD-D6, in part; [#645]): what each DataTables
   backend sends and expects through the connection helper. The [guide for your own server](guides/own-server.md) is
   written; until the section is, the [connection spec](../spec/connection.md) states the requests the helper sends
@@ -70,7 +71,6 @@ Not planned (owner's decisions; each may follow if adopters ask):
   shown in the `panels` snippet; a separate optional component may follow.
 
 [#100]: https://github.com/hniedner/sveltedt/issues/100
-[#118]: https://github.com/hniedner/sveltedt/issues/118
 [#120]: https://github.com/hniedner/sveltedt/issues/120
 [#172]: https://github.com/hniedner/sveltedt/issues/172
 [#181]: https://github.com/hniedner/sveltedt/issues/181
@@ -90,3 +90,4 @@ Not planned (owner's decisions; each may follow if adopters ask):
 [#647]: https://github.com/hniedner/sveltedt/issues/647
 [#675]: https://github.com/hniedner/sveltedt/issues/675
 [#711]: https://github.com/hniedner/sveltedt/issues/711
+[#720]: https://github.com/hniedner/sveltedt/issues/720

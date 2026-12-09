@@ -5994,10 +5994,13 @@ views with density "compact" and the variants are section 18's (THEME-22, THEME-
   for instance N10: from "Previous page", Down Arrow in browse mode says `Page 1` and `current page`. The test reads
   every expected phrase from the table, so the two cannot differ; a phrase matches on word boundaries only. A row
   whose reader fault has an issue is marked `not run: #N` and skipped, its phrase kept; each test ends by proving it
-  handled exactly its rows, so a dropped check cannot pass unseen. A table the reader of the task script cannot read
-  (a row without a phrase, text outside the backticks, another cell count, a second row of an id, ids other than the
-  driven ones, every row marked) fails before NVDA starts; those rules are tested on every machine
-  (`scripts/screen-reader-tasks.test.ts`).
+  handled exactly its rows, so a dropped check cannot pass unseen. Keys that reach another window check nothing: before
+  the focus step each test lets go of any modifier key left down and puts its page in front, and it fails as "could
+  not check" when its page is not the window in front, or a modifier key is held, before or after that step or after
+  its last key (beside the rows it heard wrong, if the page was lost after the focus step). A table the reader of the
+  task script cannot read (a row without a phrase, text outside the backticks, another cell count, a second row of an
+  id, ids other than the driven ones, every row marked) fails before NVDA starts; those rules are tested on every
+  machine (`scripts/screen-reader-tasks.test.ts`).
 - Reason: automated accessibility checks cannot hear what is announced; a reader driven in CI can (PRD-A5). No retry:
   a phrase that does not repeat is a finding, not noise to hide.
 - Layer: Windows runner (`windows/nvda-tasks.ts`, the Windows workflow's `nvda` job, one per browser). The trace step
@@ -6665,12 +6668,13 @@ token MUST fall back to `inherit`.
   | the header font size, `1.25rem` | a header cell | `font-size` 20px |
   | the cell padding (inline), `1rem` | a body cell and a header cell | `padding-inline-start` 16px |
   | the cell padding (block), `1rem` | a body cell and a header cell | `padding-block-start` 16px |
-  | the compact cell padding (inline), `0.25rem`, with `density 'compact'` | a body cell | `padding-inline-start` 4px |
+  | the compact cell padding (inline), `0.375rem`, with `density 'compact'` | a body cell | `padding-inline-start` 6px |
   | the compact cell padding (block), `0.125rem`, with `density 'compact'` | a body cell | `padding-block-start` 2px |
   | the minimum row height, `3rem` | a body cell of one line | border-box height (`getBoundingClientRect`) 48px (the minimum is the cells' `height`: browsers ignore `min-height` on table rows and cells; taller content still grows the row) |
   | the corner radius, `0.5rem` | the region, a button, a filter field | `border-top-left-radius` 8px |
   | the sort-mark size, `1rem` | a sort mark | `width` 16px |
   | the header vertical alignment, `top` | a header cell | `vertical-align` top |
+  | none, the header row's `vertical-align` top (the default middle first asserted) | a header cell | `vertical-align` top (the row's, inherited as without the token) |
   | the input padding, `0.5rem` | a filter field | `padding-inline-start` 8px |
 
   The tokens' names are those of THEME-02's table.
@@ -6746,8 +6750,8 @@ for the code below.
   With several faults at once, the console line names the faults of RND-05, SORT-15, FILT-32, COL-25, SEL-10, CHILD-09,
   THEME-31 and THEME-56 first, in THEME-55's order, then the first two rows of this table in their order.
   `density null` with `cellBorders null` renders no alert, the normal density and no cell borders (as not given).
-  THEME-61 states the same fault for `striped` and `hover`. The rows of `cellBorders` alone are tested now, with
-  `0` beside `'yes'` and 1; those with `density` or `orderColumn` come with those props.
+  THEME-61 states the same fault for `striped` and `hover`. The rows of `cellBorders` and `density` are tested now,
+  `cellBorders` with `0` beside `'yes'` and 1; those with `orderColumn` come with that prop.
 - Reason: a variant the application meant to set and the table silently dropped changes what users see (PRD-B16).
 - Layer: component.
 - Traces: PRD-B16, PRD-T5, PRD-T6, PRD-T13.

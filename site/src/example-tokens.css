@@ -18,6 +18,17 @@
   --sdt-dialog-background: #f8fafc;
   --sdt-dialog-text: #0f172a;
   --sdt-dialog-shadow: #0f172a2e;
+  --sdt-body-font-size: 1em;
+  --sdt-header-font-size: 1em;
+  --sdt-cell-padding-inline: 0.625rem;
+  --sdt-cell-padding-block: 0.5rem;
+  --sdt-compact-cell-padding-inline: 0.3125rem;
+  --sdt-compact-cell-padding-block: 0.1875rem;
+  --sdt-row-min-height: 0;
+  --sdt-radius: 0.25rem;
+  --sdt-sort-mark-size: 0.5rem;
+  --sdt-header-align: middle;
+  --sdt-input-padding-inline: 0.625rem;
 }
 
 [data-theme="dark"] {
@@ -35,4 +46,15 @@
   --sdt-dialog-background: #1e293b;
   --sdt-dialog-text: #f1f5f9;
   --sdt-dialog-shadow: #00000080;
+  --sdt-body-font-size: 1em;
+  --sdt-header-font-size: 1em;
+  --sdt-cell-padding-inline: 0.625rem;
+  --sdt-cell-padding-block: 0.5rem;
+  --sdt-compact-cell-padding-inline: 0.3125rem;
+  --sdt-compact-cell-padding-block: 0.1875rem;
+  --sdt-row-min-height: 0;
+  --sdt-radius: 0.25rem;
+  --sdt-sort-mark-size: 0.5rem;
+  --sdt-header-align: middle;
+  --sdt-input-padding-inline: 0.625rem;
 }

@@ -75,6 +75,7 @@ export function validateTable<Row>(
     | "cellBorders"
     | "stickyHeader"
     | "stickyTop"
+    | "density"
   > & { emptyOption: string },
 ): TableFault | null {
   const { rows, columns, getRowId, caption, regionLabel, status } = input;
@@ -272,13 +273,14 @@ function resultsInvalid<Row>({
 }
 
 // THEME-31's faults, with THEME-56's as classInvalid, then FTR-06's: a footer given and neither text nor a snippet (no
-// place, as alignInvalid), then THEME-61's: a variant given and not a boolean (null and undefined are the default).
+// place, as alignInvalid), then THEME-61's: `striped` or `hover` given and not a boolean, then THEME-38's: a density
+// given and not 'normal' or 'compact', then `cellBorders` given and not a boolean. Null and undefined are the default.
 // They stay after SORT-15's, FILT-32's and the search's; COL-25's, SEL-10's and CHILD-09's go before this call
-// (THEME-55), THEME-38's after it.
+// (THEME-55).
 function styleFault<Row>(
   input: Parameters<typeof validateTable<Row>>[0],
 ): TableFault | null {
-  const { columns, striped, hover, cellBorders, stickyHeader } = input;
+  const { columns, striped, hover, cellBorders, stickyHeader, density } = input;
   const notText = (value: unknown): boolean =>
     given(value) && typeof value !== "string";
   const notBoolean = (value: unknown): boolean =>
@@ -306,13 +308,12 @@ function styleFault<Row>(
             notText(column.footer) && typeof column.footer !== "function",
         ),
     ],
+    ["variantInvalid", () => [striped, hover].some(notBoolean)],
     [
-      "variantInvalid",
-      () =>
-        [striped, hover, cellBorders, stickyHeader].some((variant) =>
-          notBoolean(variant),
-        ),
+      "densityInvalid",
+      () => given(density) && density !== "normal" && density !== "compact",
     ],
+    ["variantInvalid", () => [cellBorders, stickyHeader].some(notBoolean)],
   ]);
 }
 

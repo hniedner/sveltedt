@@ -10,6 +10,7 @@ export { default as PageSize } from "./PageSize.svelte";
 export type {
   DataTableColumn,
   DataTableColumnState,
+  DataTableDensity,
   DataTableFilter,
   DataTableFilterOption,
   DataTableFilterState,

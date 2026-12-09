@@ -270,13 +270,13 @@ describe("FILT-30", () => {
     },
   );
 
-  // A variant fault (THEME-61) keeps it too; the alert is asserted, since a prop the table ignored would show the button
-  it("shows the button beside the alert of a variant fault", () => {
-    mount({
-      columns: [sortableCode],
-      onreset: vi.fn(),
-      striped: "yes" as unknown as boolean,
-    });
+  // A variant or density fault (THEME-61, THEME-38) keeps it too; the alert is asserted, since a prop the table ignored
+  // would show the button
+  it.each<[string, Partial<DataTableProps<Item>>]>([
+    ["a variant fault", { striped: "yes" as unknown as boolean }],
+    ["a density fault", { density: "dense" as unknown as "compact" }],
+  ])("shows the button beside the alert of %s", (_row, fault) => {
+    mount({ columns: [sortableCode], onreset: vi.fn(), ...fault });
     expect(screen.getByRole("alert")).toBeTruthy();
     expect(resetButtons()).toHaveLength(1);
   });
