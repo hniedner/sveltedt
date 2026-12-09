@@ -3,17 +3,18 @@
 - **Name:** the local data source of SvelteDT (PRD-B21): a pure query function, `createLocalQuery`, and its reactive
   wrapper, `createLocalSource`. It sorts, filters, searches and pages rows the application holds, in the browser, on
   a Node server and in tests.
-- **Status:** parts 1 to 6 of the source's spec: the query function's shape, its page and its refusals; the order;
-  the filters and the global search; what a later query reuses; the reactive wrapper; its time budgets. Later parts
-  add their statements to this file; the trace at the end says which requirements the statements so far cover.
+- **Status:** parts 1 to 7 of the source's spec: the query function's shape, its page and its refusals; the order;
+  the filters and the global search; what a later query reuses; the reactive wrapper; its time budgets; its memory.
+  Later parts add their statements to this file; the trace at the end says which requirements the statements so far
+  cover.
 - **Scope:** part 1: the options and the query the function reads, the page it returns, a bad query, bad options,
   and a sort or filter on a column the map lacks. Part 2: the order of the rows, by each value's type, a collator for
   the given locale and the column map's `value`, `type` and `sortValue`. Part 3: the text and categorical filters,
   the global search, the text they read and the map's `filterValue` and `searchable`. Part 4: which values of the rows
   a later query of the same function reads again. Part 5 (section 7): the reactive wrapper, which holds a query
-  for `DataTable` and `Pagination`. Part 6 (section 8): PRD-P4's time budgets at 10,000 rows. The export paths, a
-  plain Node import of the packed query function and the wrapper in a consumer's build are PKG-01, PKG-11 and CON-48
-  of `spec/package.md`.
+  for `DataTable` and `Pagination`. Part 6 (section 8): PRD-P4's time budgets at 10,000 rows. Part 7 (section 9):
+  PRD-P4's memory: what the source keeps between queries. The export paths, a plain Node import of the packed query
+  function and the wrapper in a consumer's build are PKG-01, PKG-11 and CON-48 of `spec/package.md`.
   The decision to build the source rather than adopt a library is `docs/decisions/008-local-data-source.md`.
 
 ## Conventions
@@ -23,7 +24,7 @@
 - **Layer.** Every statement of sections 1 to 6 is tested at the public interface: a test in the `node` environment
   imports `createLocalQuery` from `src/lib/local/query.ts` and calls it, except LOCAL-07, which runs the file in a plain
   Node process, and LOCAL-42, which runs it in a browser; LOCAL-16 and LOCAL-46 run in a browser as well. Sections 7
-  and 8 state their own layer.
+  to 9 state their own layer.
 - **The options.** `createLocalQuery({ rows, columns, locale })` reads `rows`, a list of the application's row objects;
   `columns`, the column map: an object whose own keys are column ids, each holding an entry `{ value, type,
   sortValue, filterValue, searchable }`, every field optional, the three functions taking one object `{ row }`
@@ -966,6 +967,83 @@ each run checked as there, and their medians written beside the 10,000-row figur
 - Layer: real browser (Chromium, in CI's `budget` job).
 - Traces: PRD-P4.
 
+## 9. Memory at 10,000 and 100,000 rows (LOCAL, milestone 10)
+
+These statements add no option. The **memory page** is the test site's `budget-memory.html` (PRD-P4): it holds
+`syntheticRows(n)` of the site's dataset from its load (n = 10,000, or the count of `?rows=`, 0 to 100,000) and, when
+the test starts it, creates the reactive wrapper over them with all 16 of its fields as columns, locale `en` and pages
+of 1000 rows, with no table (the page shows only its heading "Local source memory"); the test passes each step's sort
+and filters to the wrapper as the table would. The **heap figure** is Chromium's, over the DevTools Protocol: a forced
+collection, then `usedSize + backingStorageSize` of `Runtime.getHeapUsage`, read again until two readings agree. What
+the source **adds** at a step is that figure less the one read before the wrapper was created. The **sequence** is 17
+steps: sort by Name; by Name and Salary; by Name, Salary and Start; then a filter on Department (4 of its 8 values);
+then one on Status as well (2 of its 3); then twelve changes cycling four times through three states of sort and filters
+among those columns (Salary descending with 3 departments; Start and Name with the same 3 departments, a change of the
+sort alone; Name descending with both filters of step 5).
+
+**LOCAL-49** On the memory page, what the local source adds per row between 10,000 and 100,000 rows MUST equal what its
+Int32Arrays hold, within a tolerance of at most 2 bytes per row, at every step of the sequence, and MUST NOT grow with
+the number of query changes.
+- Examples (the test runs every row; G is the growth per row: the median of five runs of what the source adds at
+  100,000 rows, less that at 10,000, over 90,000; k the columns sorted so far; F the rows that pass the filters):
+
+  | Steps | The formula, bytes per row | Holds when |
+  |---|---|---|
+  | 0 (the source as created) to 3 (no filter: the positions are the order itself) | 4 × (k + 1) + 4 × (F at 100,000 − F at 10,000) / 90,000 | G is at most the formula plus the tolerance |
+  | 4 to 17 | the same | G is within the tolerance of the formula, above or below it |
+  | each of the three states of the changes | | its G in the fourth cycle less its G in the first is at most the tolerance |
+  | before the steps | | a held Int32Array of 1,000,000 elements moves the heap figure by 4,000,000 to 4,100,000 bytes, or the test fails "could not check" |
+  | each reading | | two consecutive readings are equal within the first 10, or the test fails "could not check" |
+  | every step | | the source refused nothing; from step 4, some rows pass and not all |
+
+  The job's report `local-memory.json` holds every step's G, formula and medians, and the published figures: at
+  10,000 and 100,000 rows the rows' own bytes (the heap with the rows held less the page's with none), their size as
+  JSON, the cell count, what the source adds after step 17, and for Name, Salary and Start what the first sort of the
+  column allocates (an upper bound on the peak while ranking: the sampled heap with collected objects counted, every
+  64 bytes, and the Int32Arrays it creates; ICU's memory outside the heap is not counted). The guide
+  `docs/guides/local-rows.md` publishes them from decision record 019.
+- Reason: PRD-P4's memory test: beside the rows, the page and the query, the source keeps only Int32Arrays, one rank
+  per row for each column sorted so far, the order and the filtered positions, however many queries have run.
+  Between the two sizes, what does not grow with the rows (the page of 1000, the query, the source's own objects)
+  cancels out. `usedSize` alone leaves out the arrays' storage, so the figure adds `backingStorageSize`. The tolerance
+  is `MEMORY_TOLERANCE` in `site/browser/budget/budgets.ts`, fixed by record 019 from CI's runs, at most 2 so one
+  more kept list of 4 bytes per row stays clearly outside it; TIME-02 of `spec/table.md` holds it to that record.
+- Layer: real browser (Chromium, in CI's `budget` job).
+- Traces: PRD-P4.
+
+**LOCAL-50** Each planted fault of the memory page MUST put the growth of LOCAL-49 off its formula at every step from
+4 to 17.
+- Examples (each row is a test of its own, which runs LOCAL-49's measurement on the planted page):
+
+  | Plant | What the page keeps beside the source | Expected |
+  |---|---|---|
+  | `?plant=order` | one more order of all rows, an Int32Array | steps 4 to 17 each off the formula by more than the tolerance |
+  | `?plant=fold` | each row's Name as the search reads it (line breaks to spaces, decomposed, combining marks dropped, the dotless i as i): a cached search column | the same |
+
+- Reason: PRD-P4: one cached text column and one extra kept order must turn the test red. For this dataset's ASCII
+  names the folded text is the name itself, so the cached column adds only its 4-byte references per row: the
+  smallest such fault.
+- Layer: real browser (Chromium, in CI's `budget` job).
+- Traces: PRD-P4.
+
+**LOCAL-51** Between queries the local query function MUST keep its lists as Int32Arrays and nothing else in array
+buffers: the ranks of each column sorted so far, the order and, while a filter leaves some rows out, the positions
+of those that pass.
+- Examples (10,000 rows, the 17 steps of LOCAL-49's sequence; after each, a full collection; k the columns sorted so
+  far, F the rows that pass):
+
+  | After a step | Live Int32Arrays added | Array-buffer bytes added |
+  |---|---|---|
+  | no row filtered out (steps 1 to 3) | k + 1 | 4 × 10,000 × (k + 1) |
+  | some rows filtered out (steps 4 to 17) | k + 2 | 4 × (10,000 × (k + 1) + F) |
+
+  Breaks that turn it red: the order as a Uint32Array (the bytes hold, the count does not) or as an Array.
+- Reason: PRD-P4: a unit test checks that each kept list is an Int32Array. A kept text is not an array buffer, so
+  LOCAL-49 and LOCAL-50 are what catch one, and LOCAL-32 that the search keeps none of its text.
+- Layer: public interface: a test in the `node` environment calls `createLocalQuery` and counts with Node's `v8`
+  module (`--expose-gc` set in the test).
+- Traces: PRD-P4.
+
 ## Trace
 
 ### Statement -> PRD
@@ -1020,6 +1098,9 @@ each run checked as there, and their medians written beside the 10,000-row figur
 | LOCAL-46 | PRD-B21 |
 | LOCAL-47 | PRD-P4 |
 | LOCAL-48 | PRD-P4 |
+| LOCAL-49 | PRD-P4 |
+| LOCAL-50 | PRD-P4 |
+| LOCAL-51 | PRD-P4 |
 
 ### PRD must -> statements
 
@@ -1030,7 +1111,7 @@ each run checked as there, and their medians written beside the 10,000-row figur
 | PRD-B26 | LOCAL-01, LOCAL-23, LOCAL-33 | in part: the rest is `spec/table.md`'s |
 | PRD-B25 | LOCAL-23 | in part: the search field is `spec/table.md`'s |
 | PRD-B7 | LOCAL-26 | in part: the filter's options are `spec/table.md`'s |
-| PRD-P4 | LOCAL-29 to LOCAL-32, LOCAL-41, LOCAL-47, LOCAL-48 | in part: the budgets' record is held by TIME-02 of `spec/table.md`; the Int32Array check and the memory test come with #706 |
+| PRD-P4 | LOCAL-29 to LOCAL-32, LOCAL-41, LOCAL-47 to LOCAL-51 | in part: the budgets' and the tolerance's records are held by TIME-02 of `spec/table.md` |
 | PRD-B6 | LOCAL-33 | in part: the search field's timing is `spec/table.md`'s |
 | PRD-B15 | LOCAL-37, LOCAL-40, LOCAL-43 | in part: the failed state is `spec/table.md`'s |
 | PRD-K2 | LOCAL-07 | in part: the export paths' conditions are PKG-01 of `spec/package.md` |
