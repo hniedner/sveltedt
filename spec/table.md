@@ -6539,7 +6539,7 @@ token MUST fall back to `inherit`.
   | the header font size, `1.25rem` | a header cell | `font-size` 20px |
   | the cell padding (inline), `1rem` | a body cell and a header cell | `padding-inline-start` 16px |
   | the cell padding (block), `1rem` | a body cell and a header cell | `padding-block-start` 16px |
-  | the compact cell padding (inline), `0.25rem`, with `density 'compact'` | a body cell | `padding-inline-start` 4px |
+  | the compact cell padding (inline), `0.375rem`, with `density 'compact'` | a body cell | `padding-inline-start` 6px |
   | the compact cell padding (block), `0.125rem`, with `density 'compact'` | a body cell | `padding-block-start` 2px |
   | the minimum row height, `3rem` | a body cell of one line | border-box height (`getBoundingClientRect`) 48px (the minimum is the cells' `height`: browsers ignore `min-height` on table rows and cells; taller content still grows the row) |
   | the corner radius, `0.5rem` | the region, a button, a filter field | `border-top-left-radius` 8px |

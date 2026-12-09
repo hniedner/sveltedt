@@ -43,6 +43,13 @@
   border: 0 none;
 }
 
+/* The corner radius token rounds the region, the buttons and the fields alike (THEME-37); the region has none
+   without it */
+/* @spec("THEME-37") */
+.sdt-region {
+  border-radius: var(--sdt-radius, 0);
+}
+
 /* The region scrolls sideways when the table is wider than it (PRD section 5.1); overflow-y then computes to auto too,
    and the region's Tab stop follows widths only (a height cap on the region is not supported) */
 /* @spec("A11Y-08") */
@@ -94,18 +101,45 @@
   border: 0 none;
 }
 
-/* DataTables' paddings (PRD-T17); a header cell is bold, also under a reset that gives th its parent's font */
+/* DataTables' paddings (PRD-T17), each the fallback of the cell padding tokens (THEME-37): one pair serves the
+   header and the body cells, so setting it makes them equal. A header cell is bold, also under a reset that gives th
+   its parent's font */
 /* @spec("THEME-10") */
 .sdt-th {
-  padding: 0.625rem;
+  padding: var(--sdt-cell-padding-block, 0.625rem)
+    var(--sdt-cell-padding-inline, 0.625rem);
   font-weight: bold;
   text-align: start;
 }
 
 /* @spec("THEME-10") */
 .sdt-cell {
-  padding: 0.5rem 0.625rem;
+  padding: var(--sdt-cell-padding-block, 0.5rem)
+    var(--sdt-cell-padding-inline, 0.625rem);
   text-align: start;
+}
+
+/* The other size tokens of the cells (THEME-37): the font sizes inherit, so the table takes its container's; the
+   minimum row height is the body cells' height, which a cell's content still grows (THEME-19) */
+/* @spec("THEME-37") */
+.sdt-th {
+  font-size: var(--sdt-header-font-size, inherit);
+  vertical-align: var(--sdt-header-align, middle);
+}
+
+/* @spec("THEME-37") */
+.sdt-cell {
+  font-size: var(--sdt-body-font-size, inherit);
+  height: var(--sdt-row-min-height, 0);
+}
+
+/* The compact density lowers the header and body cells' padding to its own tokens and changes nothing else
+   (THEME-19); DataTables' compact padding is 4 px. The table's own rows only, so a table in a detail row keeps its
+   own density; after the rules above, which it ties with */
+/* @spec("THEME-19") */
+:where(.sdt-compact > * > tr) > :is(.sdt-th, .sdt-cell) {
+  padding: var(--sdt-compact-cell-padding-block, 0.25rem)
+    var(--sdt-compact-cell-padding-inline, 0.25rem);
 }
 
 /* A column's align (THEME-26): after the rule above, which they tie with, so they win by order */
@@ -187,9 +221,17 @@
 :where(.sdt-table > tfoot > tr) > td {
   box-sizing: border-box;
   border: 0 none;
-  padding: 0.5rem 0.625rem;
+  padding: var(--sdt-cell-padding-block, 0.5rem)
+    var(--sdt-cell-padding-inline, 0.625rem);
   text-align: start;
   font-weight: bold;
+}
+
+/* A compact table's footer cells take the compact padding, as its body cells do (THEME-19) */
+/* @spec("FTR-05") */
+:where(.sdt-compact > tfoot > tr) > td {
+  padding: var(--sdt-compact-cell-padding-block, 0.25rem)
+    var(--sdt-compact-cell-padding-inline, 0.25rem);
 }
 
 /* The edges between the footer's columns under cellBorders, as THEME-36's between the body's; after the rule above */
@@ -266,7 +308,7 @@
   background: transparent;
   border: 1px solid
     var(--sdt-control-border, color-mix(in srgb, CanvasText 55%, Canvas));
-  border-radius: 0.25rem;
+  border-radius: var(--sdt-radius, 0.25rem);
 }
 
 /* @spec("THEME-51") */
@@ -307,6 +349,13 @@
   appearance: auto;
 }
 
+/* A field's inline padding is a size token (THEME-37), in rem as every padding token is; after the controls' rule,
+   which it ties with */
+/* @spec("THEME-37") */
+.sdt-field {
+  padding-inline: var(--sdt-input-padding-inline, 0.625rem);
+}
+
 /* The search field's placeholder stands on the page, as the field's border does, so it takes the border's colour, at
    4.5:1 on the page; Firefox's own placeholder rule dims it to 0.54, hence the opacity. Below one class, so an
    application rule of a class or an element wins in any load order */
@@ -345,6 +394,12 @@
   vertical-align: middle;
 }
 
+/* The mark's size is a token (THEME-37): its width, which its triangles fill, each 5/8 of it tall */
+/* @spec("THEME-37") */
+.sdt-order {
+  width: var(--sdt-sort-mark-size, 0.5rem);
+}
+
 /* The rank, smaller than the label; on an element of its own, so the mark keeps the cell's font size and THEME-58's gap
    */
 /* @spec("SORT-29") */
@@ -353,25 +408,27 @@
   line-height: 1;
 }
 
-/* Each triangle is a border box of 8 by 5 px clipped to a triangle: forced colours paint a transparent border opaque,
+/* Each triangle is a border box as wide as the mark and 5/8 of that tall (8 by 5 px by default), clipped to a triangle: forced colours paint a transparent border opaque,
    so the usual border triangle, whose side borders are transparent, would show there as a block; a clip path stays */
 /* @spec("SORT-29") */
 .sdt-order::before,
 .sdt-order::after {
   content: "";
-  inline-size: 8px;
+  inline-size: 100%;
   color: var(--sdt-control-border, color-mix(in srgb, CanvasText 55%, Canvas));
 }
 
 /* @spec("SORT-29") */
 .sdt-order::before {
-  border-block-end: 5px solid;
+  border-block-end-style: solid;
+  border-block-end-width: calc(var(--sdt-sort-mark-size, 0.5rem) * 0.625);
   clip-path: polygon(50% 0, 100% 100%, 0 100%);
 }
 
 /* @spec("SORT-29") */
 .sdt-order::after {
-  border-block-start: 5px solid;
+  border-block-start-style: solid;
+  border-block-start-width: calc(var(--sdt-sort-mark-size, 0.5rem) * 0.625);
   clip-path: polygon(0 0, 100% 0, 50% 100%);
 }
 
@@ -561,7 +618,13 @@
   box-sizing: border-box;
   inline-size: 24px;
   block-size: 24px;
-  margin-inline-end: -0.625rem;
+  margin-inline-end: calc(-1 * var(--sdt-cell-padding-inline, 0.625rem));
+}
+
+/* Over a compact header cell's end padding (THEME-19); after the rule above, which it ties with */
+/* @spec("COL-21") */
+:where(.sdt-compact) .sdt-separator {
+  margin-inline-end: calc(-1 * var(--sdt-compact-cell-padding-inline, 0.25rem));
 }
 
 /* A pointer drag resizes the column: the resize cursor of a column's edge, and touch drags taken for the separator,
