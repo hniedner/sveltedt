@@ -284,6 +284,10 @@ const SUP06: [label: string, found: boolean][] = [
     "a workspace package's manifest starting with a byte-order mark, which pnpm reads and the scan cannot",
     true,
   ],
+  [
+    "a patchedDependencies entry in the root's settings, the dependency pinned and the patch tracked",
+    true,
+  ],
   ["a job env pnpm_config_dangerously_allow_all_builds", true],
   ["a step env PNPM_CONFIG_HOME in an action", true],
   ["pnpm/action-setup with package_json_file", true],
@@ -527,6 +531,18 @@ const SUP10: [label: string, found: boolean][] = [
   ["every package allowed in windows/pnpm-workspace.yaml", true],
   ["a postinstall script in windows/package.json", true],
   ["a script build in windows/package.json (not an install hook)", false],
+  [
+    "windows/ patching its pinned @guidepup/guidepup from a tracked windows/patches/ file",
+    false,
+  ],
+  ["the same patch entry in consumer/pnpm-workspace.yaml", true],
+  ["a patch entry for a version windows/package.json does not pin", true],
+  ["a patch entry keyed by the version range windows/package.json pins", true],
+  ["a patch entry keyed by the package name alone", true],
+  ["a patch entry whose file is not a tracked windows/patches/ file", true],
+  ["a patch entry whose file is windows/package.json", true],
+  ["a patch entry for a package allowBuilds allows", true],
+  ["a patch entry for a package allowBuilds allows by version", true],
 ];
 test("SUP-10: the row table holds the statement's rows and results", () => {
   assert.deepEqual(
@@ -1639,6 +1655,28 @@ test("check: a consumer settings finding names SUP-10 and its file; a missing co
     [gone.summary, ...gone.details].join("\n"),
     /consumer\/pnpm-workspace\.yaml/,
   );
+});
+test("check: a tracked windows/patches/ file is read, so the patch entry naming it gives no finding", () => {
+  const r = check(
+    fixture(
+      new Map([
+        ...BASE,
+        [
+          WINDOWS_MANIFEST,
+          JSON.stringify({
+            packageManager: "pnpm@12.19.0",
+            devDependencies: { "@guidepup/guidepup": "0.40.0" },
+          }),
+        ],
+        [
+          WINDOWS_SETTINGS,
+          `${CLEAN_SETTINGS}patchedDependencies:\n  "@guidepup/guidepup@0.40.0": patches/g.patch\n`,
+        ],
+        ["windows/patches/g.patch", "diff --git a/x.js b/x.js\n"],
+      ]),
+    ),
+  );
+  assert.doesNotMatch(r.details.join("\n"), /patchedDependencies/);
 });
 test("check: a repository without a workflow cannot be checked", () => {
   const r = check(fixture(new Map([["README.md", "x"]])));

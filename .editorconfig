@@ -8,3 +8,7 @@ indent_style = space
 indent_size = 2
 insert_final_newline = true
 trim_trailing_whitespace = true
+
+# A patch's context lines keep their spaces, or the patch no longer applies
+[*.patch]
+trim_trailing_whitespace = false
