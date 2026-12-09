@@ -12,8 +12,7 @@ import {
 import { plant, serverBody } from "../../../test/server-html.ts";
 import type { ConnectionParamsOptions } from "./index.ts";
 
-// The option `answer` is not in the types yet: this helper adds it to the options a test builds, typed as the options
-// without it (a spread, so no cast), and goes when the option is typed
+// The options a test builds, with `answer` added (given as the value passed, `undefined` included)
 const withAnswer = <Options extends object>(
   options: Options,
   answer: unknown,
@@ -51,6 +50,7 @@ describe("CONN-39", () => {
       A1({ recordsFiltered: "57", recordsTotal: "1000" }),
       0,
     ],
+    ["A1 with draw 'abc', Q0", A1({ draw: "abc" }), 0],
     ["A1, Q0 with offset 20", A1(), 20],
   ];
   it.each(rows)(
@@ -73,6 +73,14 @@ describe("CONN-39", () => {
       expect(onerror).not.toHaveBeenCalled();
     },
   );
+  it("loads on mount, as without it, when answer is given as undefined", () => {
+    const { send, onerror, connection } = mount(withAnswer({}, undefined));
+    expect(send).toHaveBeenCalledTimes(1);
+    expect(send.mock.calls[0]?.[0].request.get("draw")).toBe("1");
+    expect(connection.table.status).toBe("loading");
+    expect(connection.pager).toBeUndefined();
+    expect(onerror).not.toHaveBeenCalled();
+  });
 });
 
 // @spec("CONN-40")
@@ -123,6 +131,28 @@ describe("CONN-40", () => {
     expect(probe.connection.table.status).toBe("ready");
     expect(probe.connection.table.rows).toBe(D);
   });
+  it("returns to the given page's own query on table.oncancel(), with no default in it", () => {
+    const sort = [{ id: "code", direction: "desc" }] as const;
+    const probe = mount(
+      withAnswer({ query: { sort, search: "b", offset: 20, limit: 5 } }, A1()),
+    );
+    probe.connection.pager?.onpage(25);
+    probe.connection.table.oncancel();
+    const { table, pager } = probe.connection;
+    expect([pager?.offset, pager?.limit]).toEqual([20, 5]);
+    expect([table.sort, table.search]).toEqual([sort, "b"]);
+    probe.connection.reload();
+    expect(sent(probe)[1]).toEqual(
+      expect.objectContaining({
+        draw: "3",
+        start: "20",
+        length: "5",
+        "search[value]": "b",
+        "order[0][column]": "1",
+        "order[0][dir]": "desc",
+      }),
+    );
+  });
   it("returns to the given page and its pager on table.oncancel() of the first request", () => {
     const probe = mount(withAnswer({}, A1()));
     probe.connection.pager?.onpage(10);
@@ -171,7 +201,7 @@ describe("CONN-41", () => {
     ],
     [
       "an error answer",
-      { error: "x", errorCode: "E" },
+      { error: "SQL near WHERE", errorCode: "E" },
       {},
       "The answer reports an error.",
       "E",
@@ -211,6 +241,7 @@ describe("CONN-41", () => {
       expect((error as Error).message).toContain(message);
       if (code !== null) expect(error).toHaveProperty("code", code);
       expect(document.body.textContent).toContain(FAILED);
+      expect(document.body.textContent).not.toContain("SQL near WHERE");
       expect(names()).toEqual([]);
       expect(probe.send).not.toHaveBeenCalled();
       if (served) {

@@ -33,6 +33,11 @@ test("DOC-01: the table lists the quick start's files in README.md, the guides' 
       "docs/guides/connect-a-server.md",
       "consumer/src/routes/connection/orders/+server.ts",
     ],
+    ["docs/guides/connect-a-server.md", "consumer/src/lib/first-page.ts"],
+    [
+      "docs/guides/connect-a-server.md",
+      "consumer/src/routes/first-page/+page.server.ts",
+    ],
     ["docs/guides/local-rows.md", "consumer/src/routes/local/+page.svelte"],
     ["docs/guides/own-server.md", "consumer/src/routes/transport/+page.svelte"],
     [

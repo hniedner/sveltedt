@@ -11,9 +11,9 @@
   the pager props before the first answer, `reload()`, the empty option of a categorical filter (in CONN-10; the id
   CONN-11 stays unused), the checked-in set of the requests it sends (CONN-37) and datatables-backend's answers to
   them (CONN-38). Part 2 (section 3): cancel, the stopped state and `onretry` (PRD-B23, PRD-B24). Part 3 (section 4):
-  the first page loaded on the server and the request builder for it (PRD-B20). The text of the three parts holds 44 statements. Later parts:
-  reading and writing the query (#711); and the contract tests against the recorded backends (PRD-W11), which need
-  recordings not yet made.
+  the first page loaded on the server and the request builder for it (PRD-B20). The text of the three parts holds 44
+  statements. Later parts: reading and writing the query (#711); and the contract tests against the recorded backends
+  (PRD-W11), which need recordings not yet made.
 
 ## Conventions
 
@@ -757,11 +757,12 @@ totals, and MUST NOT call `send` on mount.
   | `answer`, query | `table`, `pager` |
   |---|---|
   | A1, Q0 | `rows === D`, `'ready'`, not busy; `offset` 0, `limit` 10, `total` 57, `unfilteredTotal` 1000 |
-  | A1 with `draw: 7`, Q0 | the same: the draw is not checked |
+  | A1 with `draw: 7`, Q0; A1 with `draw: 'abc'`, Q0 | the same: the draw is not checked |
   | A1 with `recordsFiltered: '57'` and `recordsTotal: '1000'`, Q0 | the same: the counts read as numbers (CONN-17) |
   | A1, Q0 with offset 20 | the same, `offset` 20 |
 
-  In every row `send` is not called and `onerror` is not called; the probe shows `Pagination`.
+  In every row `send` is not called and `onerror` is not called; the probe shows `Pagination`. `answer` given as
+  `undefined` is no answer: the helper sends on mount (CONN-01), `draw=1`, `'loading'`, `pager` `undefined`.
 - Reason: the server's HTML shows rows, and the browser must not ask for the page it already has (PRD-B20); with the
   totals known, the pager has its props from the start (CONN-25 holds without `answer`).
 - Layer: component.
@@ -778,6 +779,7 @@ and every other pair by the rules of sections 1 to 3.
   | `reload()` | `draw=2`; every other pair as the request of Q0 (CONN-02) |
   | `table.oncancel()` | none: nothing runs (CONN-36); `'ready'`, `rows === D` |
   | `pager.onpage(10)`, then `table.oncancel()` | `draw=2`; then `'ready'`, `rows === D`, `pager.offset` 0 (CONN-33) |
+  | the query sort `[code desc]`, search `b`, offset 20, limit 5; `pager.onpage(25)`, then `table.oncancel()`, then `reload()` | `draw=2`; then `pager.offset` 20, `pager.limit` 5, `table.sort` `[code desc]`, `table.search` `b`; then `draw=3`, `start=20`, `length=5`, `search[value]=b`, `order[0][column]=1` |
 
 - Reason: the server sent the request of draw 1 for the given answer (`createConnectionRequest` builds it with `draw=1`,
   CONN-44), so the helper's own requests go on from it. DataTables does the same: its
@@ -799,7 +801,7 @@ and MUST call `onerror` once, at mount, with the failure's `Error`.
   | `null` | message `The answer does not match the request: it is not an object.` |
   | A1 without `data` | message `... data is not a list.` |
   | A1 without `recordsTotal` | message `... recordsTotal is not a count.` |
-  | `{ error: 'x', errorCode: 'E' }` | message `The answer reports an error.`, `code` `'E'` |
+  | `{ error: 'SQL near WHERE', errorCode: 'E' }` | message `The answer reports an error.`, `code` `'E'` |
   | A1, the map M without entry 1's `id`, sort `[code asc]` | message holds `code` (CONN-16) |
   | A1, the map M without entry 1's `id`, filters `{ code: { kind: 'text', text: 'B' } }` | message holds `code` (CONN-29) |
 
@@ -851,13 +853,13 @@ that query with those `columns` and that `form`, `draw=1`.
   | Options, query | The request returned |
   |---|---|
   | each state of CONN-37, in each form | the state's recorded request: the same pairs in the same order and the same `body` text, or the same plain object for `json` |
-  | M, `{ limit: 10 }` (every field but the required `limit` left to its default), in each form | the request a mounted probe's `send` receives for that query, compared as `toString()` or deep-equal |
+  | M, `{ limit: 10 }`, and the same with `offset`, `sort`, `filters` and `search` given as `undefined` (every field but the required `limit` left to its default), in each form | the request a mounted probe's `send` receives for that query, compared as `toString()` or deep-equal |
   | a whole options object (with `send`, `onerror`, and a `query` other than the one passed) | the request of the query passed, not of `options.query`; `send` and `onerror` never called |
 
   Its type, without a cast (a type check): `ConnectionRequest` for a literal `{ columns, form: 'json' }` and for a
   `ConnectionJsonOptions`; `URLSearchParams` for `{ columns }`, a `form` of `'bracketed'` or `'dotted'` and a
-  `ConnectionParamsOptions`; `ConnectionRequest | URLSearchParams` for a `ConnectionOptions`; a `form` the types do not
-  allow (`'jsn'`) is refused. It reads only `columns` and `form`; it holds no state, so each call returns a new
+  `ConnectionParamsOptions`; `ConnectionRequest | URLSearchParams` for a `ConnectionOptions`, a `form` typed as the
+  union of the three and an optional `form: 'json'`; a `form` the types do not allow (`'jsn'`) is refused. It reads only `columns` and `form`; it holds no state, so each call returns a new
   object.
 - Reason: a server that loads the first page from a DataTables backend must send the request the helper would have
   sent for the same query, or the rows on screen do not match the marks; the encoding (the column entries, the order

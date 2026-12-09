@@ -153,13 +153,13 @@ export const query: ConnectionQuery = { limit: 5 };
 ```
 
 The server load, `src/routes/first-page/+page.server.ts`, builds the request the helper would send for that query
-with `createConnectionRequest`, sends it to the route, and returns the answer body:
+with `createConnectionRequest`, sends it to the route, and returns the answer's fields the helper reads:
 
 <!-- quick start: consumer/src/routes/first-page/+page.server.ts -->
 
 ```ts
 // The first page, loaded on the server: the request the connection helper would send for the page's query, sent to
-// the orders route; its answer body goes to the page, which shows it without a request of its own.
+// the orders route; its answer goes to the page, which shows it without a request of its own.
 import { error } from "@sveltejs/kit";
 import type { PageServerLoad } from "./$types";
 import { createConnectionRequest } from "@coding_doc/sveltedt/connection";
@@ -169,14 +169,25 @@ export const load: PageServerLoad = async ({ fetch }) => {
   const request = createConnectionRequest({ columns: map }, query);
   const answer = await fetch(`/connection/orders?${request}`);
   if (!answer.ok) error(502, "The orders route did not answer.");
-  return { answer: (await answer.json()) as unknown };
+  // What a load returns is written into the page's HTML: only the fields the helper reads, and whether the answer
+  // reports an error, never the backend's text
+  const body = (await answer.json()) as Record<string, unknown>;
+  const { data, recordsTotal, recordsFiltered } = body;
+  return {
+    answer: { data, recordsTotal, recordsFiltered, error: Boolean(body.error) },
+  };
 };
 ```
 
 `createConnectionRequest` takes the column map and `form` (the helper's whole options object will do) and returns the
 request in that form, as `draw=1`; it throws, with the message `onerror` would get, when the query sorts or filters by
-a column id that no map entry serves. When your server reads its own data store instead of a DataTables backend, give
-the page the same three fields, `data`, `recordsTotal` and `recordsFiltered`.
+a column id that no map entry serves, which SvelteKit answers as an error 500 unless your load catches it. When the
+query comes from the page's address, the request is as untrusted as one from the browser: your backend checks it as
+the section above says. When your server reads its own data store instead of a DataTables backend, give the page the
+same three fields, `data`, `recordsTotal` and `recordsFiltered`.
+
+Everything a load returns is written into the page's HTML, where anyone can read it: return only those fields and
+whether the answer reports an `error`, never the backend's error text, and rows holding only what the page may show.
 
 The page is the connection page above, with the map and query imported and one more option, `answer: data.answer`.
 The helper shows that answer from the start, in the server's HTML too, and sends nothing on mount; its first request,

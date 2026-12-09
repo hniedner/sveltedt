@@ -44,10 +44,27 @@ describe("CONN-44", () => {
     },
   );
 
-  it.each(["bracketed", "dotted"] as const)(
-    "M and { limit: 10 }, %s: equals the request a mounted probe sends",
-    (form) => {
-      const query: ConnectionQuery = { limit: 10 };
+  // Every field but the required limit left to its default: not given, and given as undefined
+  const DEFAULTED: [string, ConnectionQuery][] = [
+    ["{ limit: 10 }", { limit: 10 }],
+    [
+      "{ limit: 10 } and every other field undefined",
+      {
+        limit: 10,
+        offset: undefined,
+        sort: undefined,
+        filters: undefined,
+        search: undefined,
+      },
+    ],
+  ];
+  it.each(
+    DEFAULTED.flatMap((row) =>
+      (["bracketed", "dotted"] as const).map((form) => [...row, form] as const),
+    ),
+  )(
+    "M and %s, %s: equals the request a mounted probe sends",
+    (_row, query, form) => {
       const probe = mount({ form, query });
       const [{ request }] = probe.send.mock.calls[0] ?? [];
       probe.unmount();
@@ -56,15 +73,17 @@ describe("CONN-44", () => {
       ).toBe(request.toString());
     },
   );
-  it("M and { limit: 10 }, json: equals the request a mounted probe sends", () => {
-    const query: ConnectionQuery = { limit: 10 };
-    const probe = mountJson({ query });
-    const [{ request }] = probe.send.mock.calls[0] ?? [];
-    probe.unmount();
-    expect(
-      createConnectionRequest({ columns: M, form: "json" }, query),
-    ).toEqual(request);
-  });
+  it.each(DEFAULTED)(
+    "M and %s, json: equals the request a mounted probe sends",
+    (_row, query) => {
+      const probe = mountJson({ query });
+      const [{ request }] = probe.send.mock.calls[0] ?? [];
+      probe.unmount();
+      expect(
+        createConnectionRequest({ columns: M, form: "json" }, query),
+      ).toEqual(request);
+    },
+  );
 
   it("a whole options object builds the request of the query passed, and calls neither send nor onerror", () => {
     const send = vi.fn();
@@ -113,6 +132,13 @@ expectTypeOf<Built<ConnectionOptions>>().toEqualTypeOf<
   ConnectionRequest | URLSearchParams
 >();
 expectTypeOf<Columns & { form: "jsn" }>().not.toExtend<Options>();
+// A `form` that is not one literal may be the JSON form: the union, never only URLSearchParams
+expectTypeOf<
+  Built<Columns & { form: "bracketed" | "dotted" | "json" }>
+>().toEqualTypeOf<ConnectionRequest | URLSearchParams>();
+expectTypeOf<Built<Columns & { form?: "json" }>>().toEqualTypeOf<
+  ConnectionRequest | URLSearchParams
+>();
 
 // The message `onerror` gets from a probe mounted with `options` (CONN-16, CONN-29)
 const MNoCode = M.map((c, i) => (i === 1 ? { data: c.data, name: c.name } : c));

@@ -50,7 +50,9 @@ export function createConnection<Row = unknown>(
   );
   let search = $state(initial.search);
   // The draw of the last request sent, 0 before the first; a given answer counts as draw 1 (CONN-40)
-  let draw = options.answer === undefined ? 0 : 1;
+  // Whether a first page was given, read once: the mount below follows what creation did
+  const given = options.answer !== undefined;
+  let draw = given ? 1 : 0;
   // The controller of the request now running; none once it settled
   let controller: AbortController | undefined;
   // Sends the request in the connection's form (the object for JSON, else its bracketed or dotted pairs) and returns the
@@ -154,7 +156,7 @@ export function createConnection<Row = unknown>(
   }
   // The failure of a given answer, or of a query it cannot send, reported at mount: never on the server (CONN-41)
   let unreported: Error | undefined;
-  if (options.answer !== undefined) {
+  if (given) {
     const asked = { sort, filters, search, offset, limit };
     const read =
       refusal(options.columns, sort, Object.keys(filters)) ??
@@ -168,7 +170,7 @@ export function createConnection<Row = unknown>(
     }
   }
   onMount(() => {
-    if (options.answer === undefined) load();
+    if (!given) load();
     else if (unreported !== undefined) options.onerror(unreported);
     return () => controller?.abort();
   });

@@ -103,6 +103,11 @@ table shows it from creation, so the server's HTML holds its rows, and no reques
 with the checks of every answer, except `draw`, and counts as draw 1, so the first request sends `draw=2`. Build
 the server's request with `createConnectionRequest`. When it cannot be read, or the query names a column id no
 map entry serves, the table starts failed and `onerror` is called once, at mount, so never on the server.
+`undefined` is no answer: the helper then loads the first page on mount.
+
+What a SvelteKit `load` returns is written into the page's HTML: pass only `data`, `recordsTotal`,
+`recordsFiltered` and whether there is an `error`, never the backend's error text, and rows holding only what
+the page may show.
 
 ###### Inherited from
 
@@ -217,6 +222,11 @@ table shows it from creation, so the server's HTML holds its rows, and no reques
 with the checks of every answer, except `draw`, and counts as draw 1, so the first request sends `draw=2`. Build
 the server's request with `createConnectionRequest`. When it cannot be read, or the query names a column id no
 map entry serves, the table starts failed and `onerror` is called once, at mount, so never on the server.
+`undefined` is no answer: the helper then loads the first page on mount.
+
+What a SvelteKit `load` returns is written into the page's HTML: pass only `data`, `recordsTotal`,
+`recordsFiltered` and whether there is an `error`, never the backend's error text, and rows holding only what
+the page may show.
 
 ###### Inherited from
 
@@ -372,6 +382,27 @@ The search text.
 
 The query's offset.
 
+***
+
+### ConnectionRequestOptions
+
+What `createConnectionRequest` reads of its options: the column map and the form, as `createConnection` takes them,
+so the helper's whole options object can be passed.
+
+#### Properties
+
+##### columns
+
+> `readonly` **columns**: readonly [`ConnectionColumn`](#connectioncolumn)[]
+
+The column map: entry `i` describes the backend's column `i`.
+
+##### form?
+
+> `readonly` `optional` **form?**: `"json"` \| `"bracketed"` \| `"dotted"`
+
+The form of the request: the bracketed one when not given.
+
 ## Type Aliases
 
 ### ConnectionOptions
@@ -388,6 +419,23 @@ The options of `createConnection`: one of the two forms' options.
 
 The query. The helper reads the whole query once, at creation, and then holds the live query: read it back from
 `table.sort`, `table.filters`, `table.search` and `pager` (`pager` is `undefined` before the first answer).
+
+***
+
+### ConnectionRequestFor
+
+> **ConnectionRequestFor**\<`Options`\> = `"form"` *extends* keyof `Options` ? \[`Options`\[`"form"`\]\] *extends* \[`"json"`\] ? [`ConnectionRequest`](#connectionrequest) : `"json"` *extends* `Options`\[`"form"`\] ? [`ConnectionRequest`](#connectionrequest) \| `URLSearchParams` : `URLSearchParams` : `URLSearchParams`
+
+The type of the request `createConnectionRequest` returns for options of type `Options`: the plain object for a
+`form` that is always `"json"`, a `URLSearchParams` for a `form` that never is (or none), and either when `form`
+may be `"json"` or not (a `ConnectionOptions`, a `form` typed as a union, an optional `"json"`). A `form` the types
+do not allow, such as `"jsn"`, is a compile error; a `form` widened to `string` needs `as const` or `satisfies`.
+
+#### Type Parameters
+
+##### Options
+
+`Options` *extends* [`ConnectionRequestOptions`](#connectionrequestoptions)
 
 ## Functions
 
@@ -429,12 +477,12 @@ had when it was copied. `table` is a plain object, so `const { table } = connect
 
 ### createConnectionRequest()
 
-> **createConnectionRequest**\<`Options`\>(`options`, `query`): `Options` *extends* `object` ? [`ConnectionRequest`](#connectionrequest) : `URLSearchParams`
+> **createConnectionRequest**\<`Options`\>(`options`, `query`): [`ConnectionRequestFor`](#connectionrequestfor)\<`Options`\>
 
 The request `createConnection` sends on mount for `query`, with the given `columns` and `form`, as draw 1: the
 request a server sends its DataTables backend for the first page it passes to `createConnection` as `answer`. It
 reads only `columns` and `form`, so the helper's whole options object can be passed. A `URLSearchParams` in the
-bracketed (default) or dotted form, the plain object for `form: "json"`.
+bracketed (default) or dotted form, the plain object for `form: "json"` ([ConnectionRequestFor](#connectionrequestfor)).
 
 Throws, with the message `onerror` would receive, when a sort entry or a filter names a column id that no map entry
 serves. Exported from `./connection`, whose `svelte` condition a SvelteKit server resolves; a server that is not
@@ -444,7 +492,7 @@ built by a Svelte-aware bundler cannot import it.
 
 ##### Options
 
-`Options` *extends* `object`
+`Options` *extends* [`ConnectionRequestOptions`](#connectionrequestoptions)
 
 #### Parameters
 
@@ -458,4 +506,4 @@ built by a Svelte-aware bundler cannot import it.
 
 #### Returns
 
-`Options` *extends* `object` ? [`ConnectionRequest`](#connectionrequest) : `URLSearchParams`
+[`ConnectionRequestFor`](#connectionrequestfor)\<`Options`\>

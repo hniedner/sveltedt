@@ -101,6 +101,11 @@ interface ConnectionBaseOptions {
    * with the checks of every answer, except `draw`, and counts as draw 1, so the first request sends `draw=2`. Build
    * the server's request with `createConnectionRequest`. When it cannot be read, or the query names a column id no
    * map entry serves, the table starts failed and `onerror` is called once, at mount, so never on the server.
+   * `undefined` is no answer: the helper then loads the first page on mount.
+   *
+   * What a SvelteKit `load` returns is written into the page's HTML: pass only `data`, `recordsTotal`,
+   * `recordsFiltered` and whether there is an `error`, never the backend's error text, and rows holding only what
+   * the page may show.
    */
   readonly answer?: unknown;
   /**
@@ -165,6 +170,32 @@ export interface ConnectionJsonOptions extends ConnectionBaseOptions {
 
 /** The options of `createConnection`: one of the two forms' options. */
 export type ConnectionOptions = ConnectionParamsOptions | ConnectionJsonOptions;
+
+/**
+ * What `createConnectionRequest` reads of its options: the column map and the form, as `createConnection` takes them,
+ * so the helper's whole options object can be passed.
+ */
+export interface ConnectionRequestOptions {
+  /** The column map: entry `i` describes the backend's column `i`. */
+  readonly columns: readonly ConnectionColumn[];
+  /** The form of the request: the bracketed one when not given. */
+  readonly form?: "bracketed" | "dotted" | "json";
+}
+
+/**
+ * The type of the request `createConnectionRequest` returns for options of type `Options`: the plain object for a
+ * `form` that is always `"json"`, a `URLSearchParams` for a `form` that never is (or none), and either when `form`
+ * may be `"json"` or not (a `ConnectionOptions`, a `form` typed as a union, an optional `"json"`). A `form` the types
+ * do not allow, such as `"jsn"`, is a compile error; a `form` widened to `string` needs `as const` or `satisfies`.
+ */
+export type ConnectionRequestFor<Options extends ConnectionRequestOptions> =
+  "form" extends keyof Options
+    ? [Options["form"]] extends ["json"]
+      ? ConnectionRequest
+      : "json" extends Options["form"]
+        ? ConnectionRequest | URLSearchParams
+        : URLSearchParams
+    : URLSearchParams;
 
 /**
  * What `createConnection` returns: the props of `DataTable` and, once an answer is mapped, of `Pagination`. `Row` is

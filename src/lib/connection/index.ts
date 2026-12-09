@@ -14,4 +14,6 @@ export type {
   ConnectionParamsOptions,
   ConnectionQuery,
   ConnectionRequest,
+  ConnectionRequestFor,
+  ConnectionRequestOptions,
 } from "./types.ts";

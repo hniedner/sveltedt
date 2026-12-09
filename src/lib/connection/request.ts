@@ -3,6 +3,8 @@ import type {
   ConnectionColumn,
   ConnectionQuery,
   ConnectionRequest,
+  ConnectionRequestFor,
+  ConnectionRequestOptions,
 } from "./types.ts";
 
 // The name the server knows a column by: none given is the empty text
@@ -128,28 +130,15 @@ export function toParams(
  * The request `createConnection` sends on mount for `query`, with the given `columns` and `form`, as draw 1: the
  * request a server sends its DataTables backend for the first page it passes to `createConnection` as `answer`. It
  * reads only `columns` and `form`, so the helper's whole options object can be passed. A `URLSearchParams` in the
- * bracketed (default) or dotted form, the plain object for `form: "json"`.
+ * bracketed (default) or dotted form, the plain object for `form: "json"` ({@link ConnectionRequestFor}).
  *
  * Throws, with the message `onerror` would receive, when a sort entry or a filter names a column id that no map entry
  * serves. Exported from `./connection`, whose `svelte` condition a SvelteKit server resolves; a server that is not
  * built by a Svelte-aware bundler cannot import it.
  */
 export function createConnectionRequest<
-  Options extends {
-    /** The column map, as `createConnection` takes it. */
-    readonly columns: readonly ConnectionColumn[];
-    /** The form of the request, as `createConnection` takes it: the bracketed one when not given. */
-    readonly form?: "bracketed" | "dotted" | "json";
-  },
->(
-  options: Options,
-  query: ConnectionQuery,
-): Options extends {
-  /** The JSON form, for which the plain object is returned. */
-  readonly form: "json";
-}
-  ? ConnectionRequest
-  : URLSearchParams {
+  Options extends ConnectionRequestOptions,
+>(options: Options, query: ConnectionQuery): ConnectionRequestFor<Options> {
   const held = withDefaults(query);
   const refused = refusal(
     options.columns,
@@ -162,7 +151,5 @@ export function createConnectionRequest<
     options.form === "json"
       ? request
       : toParams(request, options.form === "dotted")
-  ) as Options extends { readonly form: "json" }
-    ? ConnectionRequest
-    : URLSearchParams;
+  ) as ConnectionRequestFor<Options>;
 }
