@@ -7032,13 +7032,15 @@ in CI's `budget` job, on the runner class the budgets are calibrated on (`docs/e
 - Traces: PRD-P2.
 
 **TIME-02** The `budget` job MUST run on the runner label, Chromium major and Svelte minor its budgets' decision record
-names.
+names, and the budgets TIME-01 asserts MUST be that record's.
 - Examples: record 016 names `ubuntu-24.04`, Chromium 159 and Svelte 5.59. A Playwright update that brings Chromium
   160, a Svelte 5.60, or the job moved to `ubuntu-26.04` turns the test red until a new record measures the budgets
-  again and names the new versions.
+  again and names the new versions; so does a budget, label or version edited in the test's figures without the record
+  that names it.
 - Reason: PRD-P2 recalibrates the budgets, through a record, when the runner image's major, Chromium's major or
   Svelte's minor changes; this red is what asks for it.
-- Layer: real browser (Chromium, in CI's `budget` job), which reads the job's `runs-on` in `.github/workflows/ci.yml`.
+- Layer: real browser (Chromium, in CI's `budget` job), which reads the job's `runs-on` in `.github/workflows/ci.yml`
+  and the record's text.
 - Traces: PRD-P2.
 
 ## Trace

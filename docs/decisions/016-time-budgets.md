@@ -1,7 +1,8 @@
 # 016: The time budgets, fixed from CI's first measured runs (PRD-P2)
 
 The budgets TIME-01 of `spec/table.md` (section 21) asserts from this record on, how they were counted, and where they
-were measured, which TIME-02 holds the budget job to (#606). Measured on 2026-12-09 in CI's `budget` job.
+were measured, which TIME-02 holds the budget job to (#606). Measured on 2026-12-08 PST (2026-12-09 UTC) in CI's
+`budget` job.
 
 - **Where:** GitHub's `ubuntu-24.04` runner, image version 20261129.29.1 (each job log's "Set up job"), in Playwright's
   image `mcr.microsoft.com/playwright:v1.65.2-noble` (digest
