@@ -5427,29 +5427,41 @@ move or drop places a column before or between them (COL-08 to COL-14 apply to t
 stuck header or a sticky column, and the component MUST scroll it clear of them itself: by the least distance that
 puts its block-start side below the bar (with `stickyHeader`) and, in a body or footer row while the header is stuck,
 below the header row, and its inline-start side past the last sticky cell of its own row, while it stays in the
-viewport; where the control is larger than the room left, its start sides win. It MUST NOT scroll for the `table` element or the region, for a control inside a sticky cell on the inline
-axis, for a control in a row without a sticky cell on the inline axis, for a control inside a popover or a modal
-dialog, or for focus that does not match `:focus-visible`.
+viewport; where the control is larger than the room left, its start sides win. It MUST NOT scroll for the `table`
+element or the region of any SvelteDT table (a table nested in a detail row too), for a control inside a sticky cell
+on the inline axis, for a control in a row without a sticky cell on the inline axis, for a control inside a popover or
+a modal dialog that does not hold the table, or for focus that does not match `:focus-visible`.
 - Examples (the test runs every row; `stickyHeader`, `stickyTop` 48 with the bar, Name and Code `sticky`, 30 columns,
-  selection on, 50 rows and Column 30's cells holding a link "Far <row>", unless the row says otherwise; "the walk": Tab forward from "Before the table" through every
-  control of the component, then Shift+Tab back from the last one, waiting two frames after each key; after each key of
-  the walk the focused control's box intersects the viewport, its block-start side is not above the bar's block-end side
-  nor, for a control in a body or footer row while the header is stuck, above the header row's, and, for a control in a
-  non-sticky cell of a row that has a sticky cell, its inline-start side is not before the inline-end side of that
-  row's last sticky cell; the links "Go <row>" and "Far <row>" are the body controls that pass under them):
+  selection on, 50 rows and Column 30's cells holding a link "Far <row>", unless the row says otherwise; "the walk":
+  Tab forward from "Before the table" through every control of the component, then Shift+Tab back from the last one,
+  waiting two frames after each key; after each key of the walk the focused control's box intersects the viewport, its
+  block-start side is not above the bar's block-end side nor, for a control in a body or footer row while the header
+  is stuck, above the header row's, and, for a control in a non-sticky cell of a row that has a sticky cell, its
+  inline-start side is not before the inline-end side of that row's last sticky cell; the links "Go <row>" and "Far
+  <row>" are the body controls that pass under them; "a key press, then focused": the test presses Shift, focuses the
+  control by script, asserts that it matches `:focus-visible` and waits two frames):
 
   | View | Then |
   |---|---|
   | 1280 by 800 (the test first asserts that the header is sticky) | the walk |
   | 1280 by 800, `dir="rtl"` on the page's `html` element | the walk |
-  | 1280 by 800, `scroll-behavior: smooth` on the page's `html` element | the walk, each check read once the window's scroll position is the same in two frames in a row |
+  | 1280 by 800, `scroll-behavior: smooth` on the page's `html` element (the test first asserts that it is in effect: a scroll by script 400 px down has not ended two frames later) | the walk, each check read once the window's scroll position is the same in two frames in a row (a check still waiting after 300 frames fails) |
   | the zoom view, `stickyTop` 100 (the test first asserts that the header is not sticky) | the walk |
   | the 320 view (the test first asserts that the header is not sticky) | the walk |
   | the 320 view, no `stickyHeader`, no bar: the region scrolls sideways | the walk, its inline check only |
+  | 1280 by 800, the window scrolled so that "Go Row 020" lies half under Code | a key press, then that link focused: its inline-start side lies within 1 px of Code's inline-end side |
+  | 1280 by 800, the window scrolled so that "Go Row 020" starts 10 px above the stuck header row's block-end side | a key press, then that link focused: its block-start side lies within 1 px of the header row's block-end side |
+  | the zoom view, `stickyTop` 100, the window scrolled so that "Go Row 005" starts 10 px above the bar's block-end side | a key press, then that link focused: its block-start side lies within 1 px of the bar's block-end side |
+  | no `stickyHeader`, no bar, the table inside an application `dialog` opened with `showModal()`, the region scrolled so that "Go Row 001" lies half under Code | a key press, then that link focused: its inline-start side lies within 1 px of Code's inline-end side |
+  | 1280 by 800, a text field "Note Row 020" after the link in row 20's Date cell, the window scrolled so that it lies half under Code | a mouse click on its visible half: it is the focused element, and its inline-start side lies within 1 px of Code's inline-end side |
+  | 1280 by 800, the window scrolled 600 px down and 100 px sideways | a key press, then Name's sort button focused, then the box of the row whose top is nearest the viewport's middle: the window's scroll position is unchanged after each |
   | 1280 by 800, `detail` with row 1 expanded, its detail holding the link "Open Row 001" after a text; the window scrolled sideways 100 px | Tab from the control before "Open Row 001" onto it: the window's scroll position is unchanged |
+  | 1280 by 800, `detail` with row 1 expanded, its detail holding a nested SvelteDT table (`status 'stopped'`, `onretry` passed, which passes `status 'loading'`); the window scrolled so that the nested table starts 10 px above the stuck header row's block-end side | a key press, then its "Try again" focused, then Enter (focus moves to the nested `table` element, A11Y-30): the window's scroll position is unchanged |
   | 1280 by 800, the window scrolled down and sideways so that a "Go <row>" link lies half under Code | a mouse click on it: the window's scroll position is unchanged (and in Chromium and Firefox, where a click focuses a link, it is the focused element) |
   | 1280 by 800, an application `popover` element in row 1's Date cell, shown at the viewport's top left, holding a button | a key press, then that button focused: the window's scroll position is unchanged |
   | 1280 by 800, an application `dialog` in row 1's Date cell opened with `showModal()` at the viewport's top left, holding a button | the same |
+  | FILT-50's page, `stickyHeader`, `stickyTop` 48, 60 rows, `overflow-anchor: none` on the page's `html` element, Name hidden with its text filter applied; the window scrolled so that the region starts 20 px above the viewport | Enter on Name's badge, focused without a scroll (focus moves to the region, which matches `:focus-visible`): the window's scroll position is unchanged |
+  | a simulated DOM without layout (jsdom, where an adopter's unit tests run), Name `sticky`, no `stickyHeader` | a key, then Name's sort button focused, then two frames: no error is reported and nothing scrolls |
 
   A control the mouse focused that gains its focus ring on a later key press gets no focus event, so nothing scrolls;
   it was clickable, so it is not fully hidden. A click into a text field matches `:focus-visible` and is scrolled
@@ -5459,7 +5471,7 @@ dialog, or for focus that does not match `:focus-visible`.
   and WebKit ignore its inline-start side (decision record 018). The focus scroll of the browser comes first, so the
   component measures a frame later; with `scroll-behavior: smooth` that frame comes before the animation moves, so it
   also keeps the far side in view, or its own scroll would end the animation short.
-- Layer: real browser (Chromium, Firefox, WebKit).
+- Layer: real browser (Chromium, Firefox, WebKit); the jsdom row in the simulated DOM.
 - Traces: PRD-B14, PRD-A1.
 
 **STK-11** For invalid sticky input the table MUST render the alert of RND-05 and write the console line of RND-17 for

@@ -32,9 +32,10 @@ A `focusin` handler on the component's root waits one animation frame, then meas
 - **Timing.** `focusin` fires before the browser's own focus scroll (the HTML focusing steps run the events first), so
   boxes read in the handler are stale. Measured: one frame later the browser's scroll has happened in all three
   engines, for Tab, Shift+Tab and `focus()`, and no later scroll of the browser undoes the correction.
-- **Which focus.** Only focus that matches `:focus-visible`: a mouse click on a half-covered link or button does not move
-  the page. A click into a text field does match it and is cleared, as the caret would sit under a sticky column. A
-  control focused by the mouse that gains its ring on a later key gets no focus event; it was clickable, so 2.4.11 holds.
+- **Which focus.** Only focus that matches `:focus-visible`: a mouse click on a half-covered link or button does not
+  move the page. A click into a text field does match it and is cleared, as the caret would sit under a sticky column.
+  A control focused by the mouse that gains its ring on a later key gets no focus event; it was clickable, so 2.4.11
+  holds.
 - **The band.** The room a control must lie in: below the bar (`stickyTop`, with `stickyHeader`) and, for a control in
   a body or footer row while the header is stuck, below the header row; past the inline-end side of the last sticky
   cell of the control's own row; inside the viewport (or the region, which scrolls sideways without `stickyHeader`).
@@ -43,12 +44,15 @@ A `focusin` handler on the component's root waits one animation frame, then meas
   `scrollBy` on one axis ended the other axis's animation short: measured, a link Tab reached ended below the viewport
   (Chromium in both runs, WebKit in one of two). Bringing the far side into the band too fixed it in all three engines,
   so a smooth-scrolling document needs nothing from the application.
-- **Exemptions.** The `table` element and the region (the focus hand-offs of A11Y-28 and A11Y-30 take focus without
-  scrolling, and match `:focus-visible` after a key press: measured, the page jumped from 1200 to 273 px without this);
-  a control inside a sticky cell on the inline axis, and inside the header row for the header (the bar still counts);
-  a control in a row with no sticky cell on the inline axis (a detail row's or the message row's cell is under no
-  sticky cell); a control inside a popover or a modal dialog (the top layer is above the bar and the table). The row
-  is one of the table's own rows, so a table nested in a detail row is judged by its own handler.
+- **Exemptions.** The `table` element and the region of any SvelteDT table (the focus hand-offs of A11Y-28, A11Y-30
+  and FILT-50 take focus without scrolling, or where the browser scrolls, and match `:focus-visible` after a key press:
+  measured, the page jumped from 1200 to 273 px without this). `focusin` bubbles, so a table nested in a detail row
+  reaches the outer table's handler too, which must leave the nested one's hand-offs alone as well. A control inside a
+  sticky cell on the inline axis, and inside the header row for the header (the bar still counts); a control in a row
+  with no sticky cell on the inline axis (a detail row's or the message row's cell is under no sticky cell); a control
+  inside a popover or a modal dialog that does not hold the table (the top layer is above the bar and the table). A
+  layer that holds the table is not exempt: its sticky columns still cover its controls. A control of a nested table
+  reaches both handlers: the outer one judges it by the outer table's row that holds it, the detail row.
 
 ## Limits
 
