@@ -5,7 +5,7 @@
 // adds the bar, 30 columns, the "Due" elements and a token set; "Turn on stickyHeader" turns the prop on after the mount
 // and "Set stickyTop to 250" sets the offset to 250 after it.
 import { inflateSync } from "node:zlib";
-import { expect, test, type Locator, type Page } from "@playwright/test";
+import { expect, test, type Locator, type Page } from "./fixture.ts";
 import { channels } from "./colours.ts";
 import { open } from "./csp.ts";
 import { tabKey } from "./reads.ts";

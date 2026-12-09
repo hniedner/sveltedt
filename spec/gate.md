@@ -18,7 +18,8 @@
   - **review**: held by the review of each change to the files the statement names; the trace lists it as held by
     review (gates.md G6). Each such statement's reason says why no check is practical.
 - **The library** is `src/lib`, its test files excluded. **A line with data** is a line the lcov report of the gate's
-  test run gives a hit count (gates.md G4).
+  test run gives a hit count (gates.md G4). **Covered**: such a line that the test run or the browser figure (Chromium's
+  coverage of the browser specs, gates.md G4) hits; a line only the browser figure has is not a line with data.
 - **Ids.** A statement keeps its id while its meaning stays; a new one takes the next free number.
 
 ## Statements
@@ -28,8 +29,10 @@
 report that lists no file, is could not check.
 - Examples (the rows of `scripts/diff-coverage.test.ts`, on planted diffs and reports and on fixture repositories with
   the real Vitest): 19 of 20 changed lines covered passes, 18 of 20 is a finding naming the uncovered lines; a changed
-  file missing from the report cannot be checked; deleted lines and files outside `src/` never count; the reader must
-  first find the uncovered line of its planted canary, and so must GATE-02's floor.
+  file missing from the report cannot be checked; deleted lines and files outside `src/` never count; a line the test
+  run missed and the browser figure hit is covered, a line only the browser figure has is not counted; the reader must
+  first find the uncovered line of its planted canary, and so must GATE-02's floor, with the planted browser figure
+  covering the canary's other line.
 - Reason: a change whose new lines no test reaches is unproven where it is newest (method section 4).
 - Layer: static check.
 - Traces: PRD-G1.
@@ -125,12 +128,14 @@ MUST run, in this order, `dependencies`, `supply`, `site`, `inline`, `stylesheet
 
 **GATE-10** CI MUST run on every pull request and on every push to `main`; its `static` job MUST run the secret scan
 of the commits and their messages, commitlint over their headers, `pnpm run static`, and every step of `all` but
-`browser`, those steps in `all`'s order; a job each MUST run the browser steps in Chromium, Firefox and WebKit (CI
-adds Google Chrome and WebKit on macOS) and the time budgets' step (`budget`, TIME-01 of `spec/table.md`), and the
-`gate` job MUST need every job that runs a gate step.
+`browser` and `diff-coverage`, those steps in `all`'s order; a job each MUST run the browser steps in Chromium, Firefox
+and WebKit (CI adds Google Chrome and WebKit on macOS), `diff-coverage` after `site` (the `coverage` job) and the time
+budgets' step (`budget`, TIME-01 and TIME-02 of `spec/table.md`), and the `gate` job MUST need every job that runs a
+gate step.
 - Examples (read from `.github/workflows/ci.yml`): the `on` keys `pull_request` and `push` to `main`; the static job's
   `gitleaks git`, `gitleaks stdin` and `commitlint` steps; the rows of `scripts/check-repo.test.ts` that compare the
-  job's `check-repo` command with `all`, the browser job's engines and the `gate` job's needs.
+  job's `check-repo` command with `all`, the browser job's engines, the coverage job's command and the `gate` job's
+  needs.
 - Reason: the gate record that counts is the one GitHub writes (PRD-G3).
 - Layer: static check.
 - Traces: PRD-G3.

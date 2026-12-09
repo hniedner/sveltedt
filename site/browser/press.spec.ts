@@ -1,7 +1,7 @@
 // What a pointer press on a sort button or a pager button does to the window and to focus in a real engine
 // (spec/table.md A11Y-17, A11Y-19), against site/sort.html and site/pager.html: a test passes the consumer's steps
 // through window.__table or window.__pager and reads the emits from window.__sorts or window.__pages and __sizes.
-import { expect, test, type Locator, type Page } from "@playwright/test";
+import { expect, test, type Locator, type Page } from "./fixture.ts";
 import { settled } from "./reads.ts";
 
 type Emits = { __sorts?: unknown[]; __pages?: unknown[]; __sizes?: unknown[] };

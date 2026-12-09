@@ -820,6 +820,21 @@ test("site: a build that writes no HTML page cannot be checked", () => {
   );
 });
 
+test("site: a build that writes a source map is a finding that names it (every other step measures the minified build an adopter ships)", () => {
+  const mapped = (root: string): void => {
+    siteFiles(
+      "export default { root: import.meta.dirname, build: { sourcemap: true } };\n",
+    )(root);
+    put(
+      root,
+      "site/index.html",
+      '<!doctype html><title>site</title><script type="module" src="./main.js"></script>\n',
+    );
+    put(root, "site/main.js", "export const a = 1;\nconsole.log(a);\n");
+  };
+  assert.match(expect("site", repo(mapped), 1), /\.js\.map/);
+});
+
 // The inline step's own contract; POL-03's rows run in site/policy.test.ts against the real build
 const builtPage = (html: string) => (root: string) => {
   put(root, "site/vite.config.ts", "export default {};\n");
