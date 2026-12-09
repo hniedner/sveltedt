@@ -169,7 +169,7 @@ manifest declares for it, and `svelte` MUST be its only peer dependency.
   | a tracked `package.yaml` | finding (a manifest the scan does not read) |
   | a `postinstall` script in a tracked `tools/package.json`, no project of a workspace | finding (an install in `tools/` runs it) |
   | a workspace package's manifest starting with a byte-order mark | finding (pnpm drops the mark and reads it) |
-  | a `patchedDependencies` entry in the root's settings, the dependency pinned and the patch tracked | finding (SUP-10: `windows/` only) |
+  | a `patchedDependencies` entry in the root's settings, the dependency pinned and the patch tracked | finding (SUP-10's rule: `windows/` only) |
   | a job `env` `pnpm_config_dangerously_allow_all_builds` | finding (a setting by environment overrides the file) |
   | a step `env` `PNPM_CONFIG_HOME` in an action | finding (it brings a settings file the scan does not read) |
   | `pnpm/action-setup` with `package_json_file` | finding (it may take another manifest's pnpm) |
@@ -196,9 +196,10 @@ manifest declares for it, and `svelte` MUST be its only peer dependency.
   reason in a comment holding a letter after its value on the same line, or on the line directly above it.
   `strictDepBuilds: true` is written. The settings may hold only `packages`, `pmOnFail`, `allowBuilds`,
   `strictDepBuilds`, `dangerouslyAllowAllBuilds` (`false` only), `minimumReleaseAge`, `minimumReleaseAgeExclude`,
-  `overrides` and `patchedDependencies` (judged in SUP-10: refused outside `windows/`); any other key is a finding, because it is not read (`packages`, `pmOnFail`, the two release-age keys and
-  `overrides` are allowed and not judged here: none lets a dependency's script run). These rules are pnpm 12's, so the
-  package manifest's `packageManager` is an exact pnpm 12 and it has no `devEngines.packageManager`. A settings file
+  `overrides` and `patchedDependencies` (judged in SUP-10: refused outside `windows/`); any other key is a finding,
+  because it is not read (`packages`, `pmOnFail`, the two release-age keys and `overrides` are allowed and not judged
+  here: none lets a dependency's script run). These rules are pnpm 12's, so the package manifest's `packageManager` is
+  an exact pnpm 12 and it has no `devEngines.packageManager`. A settings file
   other than this one and those of SUP-10, and a manifest written as `package.yaml`, `package.yml` or `package.json5`,
   is a finding. No tracked `package.json` has an install hook (`pnpm:devPreinstall`, `preinstall`, `install`,
   `postinstall`, `preprepare`, `prepare`, `postprepare`): pnpm runs them on every install in its folder, whatever the

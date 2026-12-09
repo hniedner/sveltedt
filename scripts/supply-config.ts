@@ -11,11 +11,11 @@
 // `postinstall`, `prepare`, ...), which pnpm runs on every install in its folder whatever `allowBuilds` says, and one
 // the scan cannot read (pnpm reads more than JSON.parse does, such as a byte-order mark first) is a finding.
 // `pmOnFail`, `minimumReleaseAge`, `minimumReleaseAgeExclude` and `overrides` are allowed and not judged here: none
-// lets a script run; `patchedDependencies` is SUP-10's (refused outside `windows/`). The files of `consumer/` and `windows/` are SUP-10's, each folder's read when its manifest or
-// settings are tracked. Stated limits: the user's and the runner's global pnpm settings are not read, nor settings by
-// environment (check-supply.ts reads those in the workflows), nor the scripts a project runs by name, nor the `pnpm`
-// field of a manifest (pnpm 12 no longer reads it: its CHANGELOG, 12.x "Running scripts and commands"), nor a comment
-// that is a reason in form but not in content.
+// lets a script run; `patchedDependencies` is SUP-10's (refused outside `windows/`). The files of `consumer/` and
+// `windows/` are SUP-10's, each folder's read when its manifest or settings are tracked. Stated limits: the user's and
+// the runner's global pnpm settings are not read, nor settings by environment (check-supply.ts reads those in the
+// workflows), nor the scripts a project runs by name, nor the `pnpm` field of a manifest (pnpm 12 no longer reads it:
+// its CHANGELOG, 12.x "Running scripts and commands"), nor a comment that is a reason in form but not in content.
 import { isMap, isScalar, isSeq } from "yaml";
 import type { Pair, YAMLMap } from "yaml";
 
