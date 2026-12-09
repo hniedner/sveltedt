@@ -1015,13 +1015,14 @@ test("trace: a marker that is malformed, with no spec file at all, is a finding 
   assert.match(expectTrace(root, 1), /malformed @spec marker/);
 });
 
-test("gate: GATE_VARS names the eight context variables, and childEnv strips each from a child", () => {
+test("gate: GATE_VARS names the nine context variables, and childEnv strips each from a child", () => {
   assert.deepEqual([...GATE_VARS].sort(), [
     "CANARY_DIR",
     "GATE_BASE",
     "GATE_EVENT",
     "GATE_HEAD",
     "GITHUB_ACTIONS",
+    "SDT_CONSUMER_SOURCE", // #726: the browser step's development server would test src/lib, not the packed package
     "SDT_SITE_DIR", // #717: the browser step would test diff-coverage's unminified copy instead of site/dist
     "SDT_SITE_ONLY", // #475: set in a developer's shell, it would leave the consumer spec out of the browser step
     "SDT_V8_DIR", // #717: every chromium run would collect coverage

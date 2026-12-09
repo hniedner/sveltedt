@@ -313,6 +313,12 @@ export interface DataTableSelectRowEvent {
 export type DataTableStatus = "loading" | "ready" | "failed" | "stopped";
 
 /**
+ * How much room the cells give their content: `normal`, or `compact`, which lowers the header, body and footer cells'
+ * padding to the compact padding tokens and changes nothing else.
+ */
+export type DataTableDensity = "normal" | "compact";
+
+/**
  * The props of `DataTable`. The table shows the rows, the order and the filters it is given and never sorts or
  * filters the rows itself; the application (or the connection helper) answers each callback.
  */
@@ -469,6 +475,12 @@ export interface DataTableProps<Row> {
    * invalid-input alert.
    */
   stickyTop?: number | null;
+  /**
+   * The cells' padding: `'normal'`, the default, or `'compact'`, which gives the header, body and footer cells
+   * `--sdt-compact-cell-padding-inline` and `--sdt-compact-cell-padding-block` instead of the normal padding. Null or
+   * undefined is the default; any other value shows the invalid-input alert.
+   */
+  density?: DataTableDensity | null;
   /**
    * The application's column state: the columns it hides. Null or absent: every column shows. The table shows the
    * state it is given and never changes it itself.

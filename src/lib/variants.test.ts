@@ -113,8 +113,11 @@ describe("THEME-61", () => {
 
 const hasCellBorders = (): boolean =>
   screen.getByRole("table").classList.contains("sdt-cell-borders");
+const isCompact = (): boolean =>
+  screen.getByRole("table").classList.contains("sdt-compact");
+const DENSITY_LINE = "SvelteDT: densityInvalid: The density is not valid.";
 
-// The rows of `cellBorders`; those with `density` and `orderColumn` come with those props
+// The rows of `cellBorders` and `density`; those with `orderColumn` come with that prop
 // @spec("THEME-38")
 describe("THEME-38", () => {
   it.each<[string, Record<string, unknown>]>([
@@ -159,5 +162,61 @@ describe("THEME-38", () => {
   it("striped 'yes' and cellBorders 'yes': one variantInvalid line", () => {
     mount({ striped: "yes", cellBorders: "yes" });
     expect(errors()).toEqual([VARIANT_LINE]);
+  });
+  it.each<[string, Record<string, unknown>]>([
+    ["density 'dense'", { density: "dense" }],
+    ["density 5", { density: 5 }],
+    ["density ''", { density: "" }],
+    ["density true", { density: true }],
+  ])(
+    "%s: only the fixed alert, no table, the densityInvalid line",
+    (_row, variants) => {
+      const { container } = mount(variants);
+      expect(
+        screen.getAllByRole("alert").map((alert) => alert.textContent),
+      ).toEqual([FIXED]);
+      expect(container.querySelector("table")).toBeNull();
+      expect(errors()).toEqual([DENSITY_LINE]);
+    },
+  );
+  it.each<[string, Record<string, unknown>, boolean]>([
+    ["not given", {}, false],
+    ["undefined", { density: undefined }, false],
+    ["null", { density: null }, false],
+    ["'normal'", { density: "normal" }, false],
+    ["'compact'", { density: "compact" }, true],
+  ])(
+    "density %s: the table, compact as its row says, and no line",
+    (_row, variants, compact) => {
+      mount(variants);
+      expect(isCompact()).toBe(compact);
+      expect(errors()).toEqual([]);
+    },
+  );
+  it("density null and cellBorders null: no alert, the normal density and no cell borders", () => {
+    mount({ density: null, cellBorders: null });
+    expect(screen.queryByRole("alert")).toBeNull();
+    expect(isCompact()).toBe(false);
+    expect(hasCellBorders()).toBe(false);
+  });
+  // THEME-61's fault, of striped and hover, comes before THEME-38's; THEME-38's density row before its variants row
+  it.each<[string, Record<string, unknown>]>([
+    ["striped 'yes'", { striped: "yes" }],
+    ["hover 1", { hover: 1 }],
+  ])("%s and density 'dense': the variant fault is named", (_row, variant) => {
+    mount({ density: "dense", ...variant });
+    expect(errors()).toEqual([VARIANT_LINE]);
+  });
+  it("density 'dense' and cellBorders 'yes': the density fault is named", () => {
+    mount({ density: "dense", cellBorders: "yes" });
+    expect(errors()).toEqual([DENSITY_LINE]);
+  });
+  it("a column's align 'left' and density 'dense': the alignment fault is named", () => {
+    mount({ density: "dense" }, [
+      { ...name, align: "left" as unknown as "start" },
+    ]);
+    expect(errors()).toEqual([
+      "SvelteDT: alignInvalid: A column alignment is not valid.",
+    ]);
   });
 });
