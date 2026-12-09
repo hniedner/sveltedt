@@ -25,13 +25,13 @@ is in [What SvelteDT does not do yet](not-yet.md). SvelteDT holds:
 - row ids that are strings or finite numbers, as server JSON gives them;
 - large pages: every row given is drawn, with no virtualisation, so find-in-page and a screen reader's table
   navigation reach every row (proved up to 1,000 rows). In the browser, more than 250 rows with ids not drawn yet (a
-  mount or a new page) are added in parts: the first 250 at once, then 250 more after each frame, or after 100 ms in a
+  mount or a new page) are added in parts: the first 100 at once, then 250 more after each frame, or after 100 ms in a
   hidden page, which gets no frames; rows already drawn keep their elements, and the row count, the header box and the
   detail rows speak for every given row throughout. A table rendered on the server holds every row in its HTML and
   keeps them on hydration. Proved in Chromium, Firefox and WebKit for 1,000 rows, the rest in the simulated DOM,
   compiled with Svelte's `experimental.async` option and without it. Limits: an application or test that reads every
   row right after a large page renders must wait for the parts; a server-rendered table inside a shadow root, or
-  hydrated into an element not yet in the document, removes its rows after the first 250 on hydration and adds them
+  hydrated into an element not yet in the document, removes its rows after the first 100 on hydration and adds them
   again in parts;
 - the loading, failed and busy states: the loading text in a status element, the failure in an alert, `aria-busy`
   on the table, the rows kept while busy, and the row count in a polite live region, its digits grouped the

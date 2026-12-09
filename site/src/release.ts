@@ -20,17 +20,17 @@ export interface Release {
 
 // Each sentence is true of the views it links: where a test page only records a press, the sentence says so.
 export const release: Release = {
-  version: "0.8.3",
+  version: "0.8.4",
   features: [
     {
-      name: "Focus stays inside a row that moves",
+      name: "Large pages show their first rows sooner",
       sentence:
-        "When rows changes while focus is on an element inside a row that stays, focus now stays on that element wherever the row moves, and a closing detail row that holds focus hands it to its row's details button also when the row moves in the same change; until now the move dropped focus to the page body. The selection page holds the rows and detail rows the browser tests move; it has no control of its own that moves rows.",
+        "When rows changes to more than 250 rows not drawn yet, the table now draws the first 100 at once and the rest 250 after each frame, where it drew 250 each time, so a page swap's first frame comes sooner: the table page with 1,000 rows adds them in parts and ends with Item 1000.",
       views: [
         {
-          label: "The selection page",
-          href: "/select.html",
-          shows: "Go Beta",
+          label: "The table page with 1,000 rows",
+          href: "/table.html?rows=1000",
+          shows: "Item 1000",
         },
       ],
     },
