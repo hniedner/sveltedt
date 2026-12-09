@@ -534,6 +534,7 @@ const SUP10: [label: string, found: boolean][] = [
   ["the same patch entry in consumer/pnpm-workspace.yaml", true],
   ["a patch entry for a version windows/package.json does not pin", true],
   ["a patch entry whose file is not a tracked windows/patches/ file", true],
+  ["a patch entry whose file is windows/package.json", true],
   ["a patch entry for a package allowBuilds allows", true],
 ];
 test("SUP-10: the row table holds the statement's rows and results", () => {

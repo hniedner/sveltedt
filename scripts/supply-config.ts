@@ -576,7 +576,12 @@ export const SUP10: [string, boolean, Record<string, string>][] = [
   [
     "a patch entry whose file is not a tracked windows/patches/ file",
     true,
-    patched("windows/", CLEAN + patches(PATCH_KEY, "../patches/x.patch")),
+    patched("windows/", CLEAN + patches(PATCH_KEY, "patches/other.patch")),
+  ],
+  [
+    "a patch entry whose file is windows/package.json",
+    true,
+    patched("windows/", CLEAN + patches(PATCH_KEY, "package.json")),
   ],
   [
     "a patch entry for a package allowBuilds allows",
