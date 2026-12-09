@@ -7012,7 +7012,7 @@ in CI's `budget` job, on the runner class the budgets are calibrated on (`docs/e
   |---|---|---|---|---|
   | mount | just before the state change that mounts the table, on a page just loaded with the table left out | one per page load | 500 ms | `?plant=mount`: the budget's time of busy work in the first cell read after the mount |
   | page swap | just before the table is given the other page | in one page, every swap after the last part of the one before | 200 ms | `?plant=swap`: the same in the first cell read after the swap |
-  | selection change | at the press on a row's box (the click's time stamp) | on the first 15 rows' boxes, each selected, then each cleared | 50 ms | `?plant=select`: the same in the first `isSelected` call after the press |
+  | selection change | at the press on a row's box (the click's time stamp) | on the first 15 rows' boxes, each selected, then each cleared | 70 ms | `?plant=select`: the same in the first `isSelected` call after the press |
 
   Each break is a test of its own, which asserts that the planted page's median is over the budget. The mount and the
   swap end on the frame with the first part, as PRD-P2 says for the swap; the time to the frame with all 1000 rows

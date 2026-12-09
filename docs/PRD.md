@@ -1289,15 +1289,16 @@ mount, page swap (new rows to the painted frame that shows them, under PRD-P6 th
 selection change (press to painted frame).
 
 **Targets, to be confirmed once by the owner:** page swap 200 ms (INP "good" threshold, READ web.dev); selection change
-50 ms (RAIL: process input within 50 ms, READ web.dev, which now prefers Core Web Vitals); mount 500 ms (INP's "needs
-improvement" upper bound, used as an INFERRED target since no standard covers a component mount).
+70 ms (owner, 2026-12-08: the measured budget; the press costs about 2 ms of script and 8 ms of paint, the rest is the
+frame wait, which no component change removed, #709; it replaced 50 ms, RAIL's "process input within 50 ms"); mount
+500 ms (INP's "needs improvement" upper bound, used as an INFERRED target since no standard covers a component mount).
 
 **Budgets (test-first exception, owner-visible):** no SvelteDT table exists when the P2 statements are written, so the
 statements carry the targets, and the budgets are fixed once, from SvelteDT's own first implementation that can run the
 full scenario on that runner class: the median of 30 runs x 1.5, rounded up to 50 ms (mount, page swap) or 10 ms
 (selection change), recorded with the runner image and Chromium versions in `docs/decisions/`. The P2 tests assert the
 targets until that record exists and the budgets from then on. The budgets are calibrated on no table other than
-SvelteDT's own. If a budget exceeds its target (mount 500 ms, page swap 200 ms, selection change 50 ms), work stops and
+SvelteDT's own. If a budget exceeds its target (mount 500 ms, page swap 200 ms, selection change 70 ms), work stops and
 goes to the owner.
 
 **Planted slowdowns, one per measured action:** site views add busy work equal to that action's budget to the first
