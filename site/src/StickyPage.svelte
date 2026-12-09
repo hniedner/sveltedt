@@ -30,6 +30,16 @@
   //                     sticky.html before the package's stylesheet): a background of rgb(200, 230, 255) (STK-18)
   //   ?wideCode         Code's `class` "wide-code" (12 rem wide, site/src/sticky.css): the links and "Due" elements of the
   //                     Date column then lie in Code's inline extent when Date's left edge is at Code's (STK-17, STK-19)
+  // The focus scroll (spec/table.md STK-08) adds:
+  //   ?rows=50          that many rows (not given: 200)
+  //   ?smooth           `scroll-behavior: smooth` on the page's html element (the class "smooth", sticky.css)
+  //   ?expanded         with `?detail`, row 1's details open; its detail holds a text, then the link "Open <name>"
+  //   ?far              the last of the 30 columns holds the link "Far <name>" (a control far to the inline end, so the
+  //                     window or the region scrolls sideways under the walk)
+  //   ?popover          an application `popover` element in row 1's Date cell, shown at the viewport's top left
+  //                     (sticky.css), holding the button "Popover action"
+  //   ?dialog           an application `dialog` in row 1's Date cell, opened with `showModal()` at the viewport's top
+  //                     left (sticky.css), holding the button "Dialog action"
   // A test changes the table after the mount through window.__table.set({ columnState, sticky, given, longName, otherIds }):
   // `columnState` replaces it, `sticky` is the list of the sticky column ids, `given` the ids in the order `columns`
   // gives them, `longName` true gives every Name a long text of one word, so Name grows wider, `otherIds` true gives every row another id (`s001` for `r001`) and the same texts.
@@ -52,6 +62,7 @@
     params.has("stickyTop") ? Number(params.get("stickyTop")) : undefined,
   );
   if (params.has("rtl")) document.documentElement.dir = "rtl";
+  if (params.has("smooth")) document.documentElement.classList.add("smooth");
   const wide = Number(params.get("cols") ?? 3);
   const due = params.has("due");
   const list = (name: string): string[] | undefined =>
@@ -74,7 +85,7 @@
   const calls: { oncolumnstate: unknown[] } = { oncolumnstate: [] };
 
   const rows: Item[] = $derived(
-    Array.from({ length: 200 }, (_, index) => {
+    Array.from({ length: Number(params.get("rows") ?? 200) }, (_, index) => {
       const n = String(index + 1).padStart(3, "0");
       return {
         id: `${otherIds ? "s" : "r"}${n}`,
@@ -108,7 +119,8 @@
     },
     ...Array.from({ length: Math.max(wide - 3, 0) }, (_, index) => {
       const label = `Column ${String(index + 4).padStart(2, "0")}`;
-      return { id: `c${index + 4}`, label, cell: text };
+      const last = index + 4 === wide && params.has("far");
+      return { id: `c${index + 4}`, label, cell: last ? far : text };
     }),
   ];
   // The columns in the order `given` names (the rest follow), each with its `sticky`
@@ -174,6 +186,7 @@
           detail,
           detailName: ({ row }: { row: Item }) => `Details for ${row.name}`,
           onexpand: () => undefined,
+          ...(params.has("expanded") ? { expanded: ["r001"] } : {}),
         }
       : {}),
   };
@@ -181,6 +194,11 @@
   // The bar's and the spacer's height, written through the CSSOM: the policy refuses a style attribute
   let bar = $state<HTMLElement>();
   let spacer = $state<HTMLElement>();
+  // The application's popover and modal dialog of row 1 (STK-08): both open as soon as they are drawn
+  let popover = $state<HTMLElement>();
+  let dialog = $state<HTMLDialogElement>();
+  $effect(() => popover?.showPopover());
+  $effect(() => dialog?.showModal());
   $effect(() => {
     for (const element of [bar, spacer])
       element?.style.setProperty("height", `${stickyTop ?? 0}px`);
@@ -190,15 +208,31 @@
 {#snippet go({ row }: { readonly row: Item })}
   <a href="#go-{row.id}">Go {row.name}</a>{#if due}<span class="due">
       Due
-    </span>{/if}
+    </span>{/if}{#if row.id === "r001" && params.has("popover")}<div
+      popover="manual"
+      class="app-top"
+      bind:this={popover}
+    >
+      <button type="button">Popover action</button>
+    </div>{/if}{#if row.id === "r001" && params.has("dialog")}<dialog
+      class="app-top"
+      aria-label="Application dialog"
+      bind:this={dialog}
+    >
+      <button type="button">Dialog action</button>
+    </dialog>{/if}
 {/snippet}
 
 {#snippet detail({ row }: { readonly row: Item })}
-  <p>More about {row.name}</p>
+  <p>More about {row.name} <a href="#open-{row.id}">Open {row.name}</a></p>
 {/snippet}
 
 {#snippet vw({ row }: { readonly row: Item })}
   <span class="vw">{row.name}</span>
+{/snippet}
+
+{#snippet far({ row }: { readonly row: Item })}
+  <a href="#far-{row.id}">Far {row.name}</a>
 {/snippet}
 
 {#snippet text({ row }: { readonly row: Item })}

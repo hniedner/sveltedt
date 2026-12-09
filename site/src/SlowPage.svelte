@@ -9,7 +9,8 @@
   // callbacks passed (Cancel shows from 6 seconds of loading, Try again once `status` is stopped or failed), so the
   // clock of a test counts from the mount. A test passes the consumer's next props through window.__table and reads
   // every press of "Cancel" and "Try again" from window.__calls. With ?cols= the table has that many columns (at
-  // least the two of "Name" and "Link"), each at least 120 px wide (slow.css), so it scrolls sideways (STATE-16).
+  // least the two of "Name" and "Link"), each at least 120 px wide (slow.css), so it scrolls sideways (STATE-16). The
+  // consumer's next props may also hold `stickyHeader` (A11Y-28's row with the sticky header on).
   interface Item {
     id: string;
     name: string;
@@ -23,7 +24,15 @@
     busy: boolean;
     cancel: boolean;
     retry: boolean;
-  }>({ rows: [], status: mounted, busy: false, cancel: true, retry: true });
+    stickyHeader: boolean;
+  }>({
+    rows: [],
+    status: mounted,
+    busy: false,
+    cancel: true,
+    retry: true,
+    stickyHeader: false,
+  });
 
   const calls = { cancel: 0, retry: 0 };
   Object.assign(window, {
@@ -77,6 +86,7 @@
     regionLabel="Orders table"
     status={table.status}
     busy={table.busy}
+    stickyHeader={table.stickyHeader}
     oncancel={table.cancel ? oncancel : undefined}
     onretry={table.retry ? onretry : undefined}
     {heading}

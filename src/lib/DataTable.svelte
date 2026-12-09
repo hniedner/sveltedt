@@ -3,13 +3,14 @@
 The data table. Its props are {@link DataTableProps}.
 -->
 <script lang="ts" generics="Row">
-  import { BROWSER } from "esm-env";
+  import { BROWSER, DEV } from "esm-env";
   import { untrack } from "svelte";
   import { columnOfCell, headerCellOf } from "./cells.js";
   import { isEmpty, rowKey } from "./checks.js";
   import { columnOrder, movedColumnState, stickyFirst } from "./columns.js";
-  import { offsetsOf, placeSticky } from "./sticky.js";
+  import { clearFocus, clipper, offsetsOf, placeSticky } from "./sticky.js";
   import { detailRows } from "./detail-rows.js";
+  import { stickyWarning } from "./faults.js";
   import { handOver } from "./hand-over.svelte.js";
   import { appliedFilter, applies } from "./filters.js";
   import { nextExpanded, nextFilters } from "./intents.js";
@@ -839,9 +840,30 @@ The data table. Its props are {@link DataTableProps}.
     hadSticky = stickyCount > 0;
     placeSticky(element, at);
   });
+  // A control that receives keyboard focus is scrolled clear of the bar, the stuck header and the sticky cells
+  // (STK-08), while anything sticks: a frame later, as `focusin` comes before the browser's own focus scroll
+  let focusFrame = 0;
+  function onfocusin(event: FocusEvent): void {
+    if (!flow && stickyCount === 0) return;
+    cancelAnimationFrame(focusFrame);
+    const target = event.target as Element;
+    focusFrame = requestAnimationFrame(() => {
+      if (table && region)
+        clearFocus(target, { table, region, flow, stuck, top });
+    });
+  }
+  $effect(() => () => cancelAnimationFrame(focusFrame));
+  // In development, a warning names the ancestor that keeps the sticky header from sticking (STK-10): checked when the
+  // table mounts with `stickyHeader` and when it turns on, and at no other time (no observer, PRD-B19)
+  $effect(() => {
+    const element = table;
+    if (!DEV || !flow || !element) return;
+    const name = clipper(element);
+    if (name) console.warn(stickyWarning(name));
+  });
 </script>
 
-<div class="sdt" id={rootId}>
+<div class="sdt" id={rootId} {onfocusin}>
   {@render heading?.()}
   {@render actions?.()}
   {#if onsearch && fault === null}<Search

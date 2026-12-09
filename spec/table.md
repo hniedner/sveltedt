@@ -5430,21 +5430,21 @@ viewport; where the control is larger than the room left, its start sides win. I
 axis, for a control in a row without a sticky cell on the inline axis, for a control inside a popover or a modal
 dialog, or for focus that does not match `:focus-visible`.
 - Examples (the test runs every row; `stickyHeader`, `stickyTop` 48 with the bar, Name and Code `sticky`, 30 columns,
-  selection on and 50 rows, unless the row says otherwise; "the walk": Tab forward from "Before the table" through every
+  selection on, 50 rows and Column 30's cells holding a link "Far <row>", unless the row says otherwise; "the walk": Tab forward from "Before the table" through every
   control of the component, then Shift+Tab back from the last one, waiting two frames after each key; after each key of
   the walk the focused control's box intersects the viewport, its block-start side is not above the bar's block-end side
   nor, for a control in a body or footer row while the header is stuck, above the header row's, and, for a control in a
   non-sticky cell of a row that has a sticky cell, its inline-start side is not before the inline-end side of that
-  row's last sticky cell; the links "Go <row>" are the body controls that pass under them):
+  row's last sticky cell; the links "Go <row>" and "Far <row>" are the body controls that pass under them):
 
   | View | Then |
   |---|---|
   | 1280 by 800 (the test first asserts that the header is sticky) | the walk |
   | 1280 by 800, `dir="rtl"` on the page's `html` element | the walk |
   | 1280 by 800, `scroll-behavior: smooth` on the page's `html` element | the walk, each check read once the window's scroll position is the same in two frames in a row |
-  | the zoom view (the test first asserts that the header is not sticky) | the walk |
+  | the zoom view, `stickyTop` 100 (the test first asserts that the header is not sticky) | the walk |
   | the 320 view (the test first asserts that the header is not sticky) | the walk |
-  | 1280 by 800, no `stickyHeader`, no bar: the region scrolls sideways | the walk, its inline check only |
+  | the 320 view, no `stickyHeader`, no bar: the region scrolls sideways | the walk, its inline check only |
   | 1280 by 800, `detail` with row 1 expanded, its detail holding the link "Open Row 001" after a text; the window scrolled sideways 100 px | Tab from the control before "Open Row 001" onto it: the window's scroll position is unchanged |
   | 1280 by 800, the window scrolled down and sideways so that a "Go <row>" link lies half under Code | a mouse click on it: the window's scroll position is unchanged (and in Chromium and Firefox, where a click focuses a link, it is the focused element) |
   | 1280 by 800, an application `popover` element in row 1's Date cell, shown at the viewport's top left, holding a button | a key press, then that button focused: the window's scroll position is unchanged |
