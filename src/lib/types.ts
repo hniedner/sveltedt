@@ -32,6 +32,13 @@ export type DataTableColumn<Row> = {
    */
   readonly rowHeader?: boolean | null;
   /**
+   * `true`: the column sticks at the inline start while the table scrolls sideways, the document with `stickyHeader`,
+   * the region without it; any other value: it scrolls. Sticky columns come first, in their given order, whatever
+   * `columnState.order` says, and cannot be moved; the box and details columns stick before them. The table computes
+   * their offsets from the drawn widths.
+   */
+  readonly sticky?: boolean | null;
+  /**
    * The column's footer: plain text, shown as text, or a snippet given this column (a snippet, not a function that
    * returns text). While a shown column has one, the table ends with one footer row, each footer under its column.
    * Absent, null, or text that is empty or only white space: none. A snippet always counts, also one that renders

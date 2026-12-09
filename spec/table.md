@@ -5233,7 +5233,8 @@ for the code below.
 
 These statements add `stickyHeader` (default `false`), `stickyTop` (CSS px, default 0: the height of the application's
 fixed bar) and a column's `sticky` (default `false`) (PRD-B14, design D of PRD section 5.1: the document scrolls, the
-header sticks to the viewport). Sticky columns come first, in their given order, before every other column whatever
+header sticks to the viewport). A column is sticky while its `sticky` is `true`; any other value is not sticky, as for
+`rowHeader`. Sticky columns come first, in their given order, before every other column whatever
 `columnState.order` says, after the box column (selection on) and the details column (child rows on, section 15); the
 box column and the details column are sticky whenever a column is, in that order, before the sticky data columns. The
 component computes their inline-start offsets from the rendered widths. Without `stickyHeader` the region scrolls
@@ -5243,9 +5244,8 @@ zoom or the 320 view of PRD section 4.3. In the examples the table has 200 rows 
 and Date, each Date cell holding a link "Go <row>"; "the bar" is a fixed element of the page `stickyTop` px tall at the
 viewport top. The header's paint order and opacity are STK-16's; that no listener on a media query outlives the table
 is FOOT-02's; the status line is never under the stuck header because it sits above the table (PRD-B22), which needs no
-statement. A later branch states the stuck columns' paint order, the offsets after a viewport resize (STK-05), the
-order emitted while sticky columns are given, the zoom view's 2.4.11 row, and that the footer cells of section 20 stick
-with their column.
+statement. A sticky column's cells are its header cell, its body cells and its footer cell (section 20); the cells that
+span a row (a detail row, the message row) are no column's. A later branch states the zoom view's 2.4.11 row.
 
 **STK-01** With `stickyHeader`, the header row MUST stay at `stickyTop` below the viewport top while the document
 scrolls its body rows under it.
@@ -5382,6 +5382,7 @@ offset being the sum of the widths of the sticky columns before it.
   | the `sticky` of Name becomes false | 0, and Name scrolls with the rest |
   | `columns` given with Code before Name, both `sticky` | 0, and Name's left edge is Code's width |
   | the rows change so that a Name cell holds a longer text and Name grows wider (not resizable) | Name's new width |
+  | the viewport resized to 640 by 800 | Name's width, measured after the resize |
 
 - Reason: offsets from stale widths would cover or uncover columns (PRD-B14: correct after resize, reorder and hide).
 - Layer: real browser (Chromium, Firefox, WebKit).
@@ -5404,8 +5405,10 @@ move or drop places a column before or between them (COL-08 to COL-14 apply to t
   |---|---|
   | Name's and Code's header cells | no grip |
   | press "Columns" | the entries of Name and Code hold no "Move earlier" or "Move later"; "Move earlier Date" has `aria-disabled="true"` |
+  | drag Date's grip over Name's header cell, not released | no landing mark on Name's header cell (COL-39) |
   | drag Date's grip to Name's header cell | no `oncolumnstate` call |
   | `columnState.order` `['date', 'code', 'name']` | Name, Code, Date |
+  | 30 columns, `columnState.order` `['date', 'code', 'name']`, press "Move later Date" | one `oncolumnstate` call, whose `order` starts `name`, `code`, Column 04's id, `date` |
 
 - Reason: moving a sticky column would break the offsets the user reads by (PRD-B11, PRD-B14).
 - Layer: real browser (Chromium, Firefox, WebKit).
@@ -5454,6 +5457,55 @@ the region scrolls sideways.
   the scroll container (A11Y-12).
 - Layer: real browser (Chromium, Firefox, WebKit).
 - Traces: PRD-B14.
+
+**STK-17** A sticky column's cells MUST paint over the cells that scroll under them, and the stuck header row over the
+sticky columns' body cells.
+- Examples (the test runs every row; 30 columns, Name and Code `sticky`; each Date cell holds, after its link, the
+  positioned element "Due" of STK-16; scrolled sideways until Date's left edge is at Code's, and the test first asserts
+  that Date's header cell and some "Go <row>" links lie inside Code's inline extent):
+
+  | Layout | Check |
+  |---|---|
+  | `stickyHeader`, the window scrolled | at the centre of Date's header cell and of each "Go <row>" link and "Due" element inside Code's inline extent, the topmost element is Code's cell of that row or inside it |
+  | no `stickyHeader`, the region scrolled | the same |
+  | `stickyHeader`, `stickyTop` 48 with the bar, the window also scrolled down 3000 px | at the centre of each Name and Code body cell whose centre lies inside the header row's box, the topmost element is the header row or inside it |
+
+- Reason: a sticky column that shows the values scrolling under it cannot be read (PRD-B14, PRD-T2: opaque over rows).
+- Layer: real browser (Chromium, Firefox, WebKit).
+- Traces: PRD-B14, PRD-T2.
+
+**STK-18** A sticky column's body cells MUST show their row's surface: the stripe of THEME-62 and the hover colour of
+THEME-63 as the row's other cells do.
+- Examples (the test runs every row; `stickyHeader`, Name `sticky`, no token, the window scrolled right 2000 px; the
+  rows r1 to r4 are the page's first four; the test first asserts that the surface, the stripe and the hover colour
+  differ):
+
+  | Row | Name's cell's computed background |
+  |---|---|
+  | r1, r3 | the stripe |
+  | r2, r4 | the surface, `Canvas` |
+  | r2 under the pointer (where the pointer can hover) | the hover colour |
+
+- Reason: a sticky cell needs a background of its own to cover what scrolls under it, which must still be its row's
+  (PRD-T6); THEME-20 counts the stripe, this statement reaches the sticky cells.
+- Layer: real browser (Chromium, Firefox, WebKit).
+- Traces: PRD-T6, PRD-B14.
+
+**STK-19** With a footer row (section 20), the footer cells of the sticky columns, the box column's and the details
+column's included, MUST stay at their columns' offsets and paint over the footer cells that scroll under them.
+- Examples (the test runs every row; `stickyHeader`, 30 columns, Name and Code `sticky`, Name `footer 'Total'`, Date
+  `footer 'Last'`; the window scrolled to the table's end; offsets within 1 px of the same column's header cell's):
+
+  | Selection, child rows, scroll | Check |
+  |---|---|
+  | off, off, right 2000 px | Name's and Code's footer cells' left edges are Name's and Code's |
+  | on, on, right 2000 px | the box column's, the details column's, Name's and Code's footer cells' left edges are their columns' |
+  | off, off, until Date's left edge is at Code's | at the centre of the text "Last", the topmost element is Code's footer cell |
+
+- Reason: a footer row whose sticky cells scrolled away would set the totals beside the wrong columns (PRD-B28,
+  PRD-B14).
+- Layer: real browser (Chromium, Firefox, WebKit).
+- Traces: PRD-B14, PRD-B28.
 
 ## 15. Child rows (CHILD, milestone 6)
 
@@ -6431,7 +6483,7 @@ open.
   |---|---|
   | r1, r1's child row, r2, r3 | the cells of r1 and r3; the child row's cell keeps the surface |
 
-  The stripe on a sticky cell is stated with the sticky columns (#104).
+  The stripe on a sticky cell is STK-18's.
 - Reason: a child row is not a data row, so it must not shift the pattern (PRD-T6); DataTables' `stripe` counts it
   (DEP-71). Which surface wins on a striped cell is THEME-41's.
 - Layer: real browser (Chromium, Firefox, WebKit).
@@ -6852,8 +6904,8 @@ and `" "` are none. The footer row is the one row of the table's `tfoot`; the ta
 give and computes nothing for it (no totals). A snippet that renders nothing still counts as a footer: the table cannot
 see what a snippet renders (stated limit). A function that is not a snippet (a TanStack-style `() => 'Total'`) is not
 refused: Svelte gives no way to tell the two apart at run time, as for `cell` (stated limit; the type refuses it). In the examples the columns are Name, Code and Date over the rows r1 and
-r2; "the footers" lists each shown column's footer cell in display order, `·` standing for an empty cell. The sticky
-columns of section 14 are not built yet; their build makes the footer cells of a sticky column stick with it.
+r2; "the footers" lists each shown column's footer cell in display order, `·` standing for an empty cell. The footer
+cells of a sticky column stick with it (STK-19).
 
 Covered by earlier statements, rows added by this group's build (their words reach every state or the whole mounted
 life): FILT-30 (`footerInvalid` with Code sortable and `onreset` given: "Reset table" is shown beside the alert);
@@ -7333,6 +7385,9 @@ released there MUST move the dragged column to that column's place, as over its 
 | STK-11 | PRD-B16, PRD-B14 |
 | STK-13 | PRD-B14 |
 | STK-16 | PRD-T2, PRD-B14 |
+| STK-17 | PRD-B14, PRD-T2 |
+| STK-18 | PRD-T6, PRD-B14 |
+| STK-19 | PRD-B14, PRD-B28 |
 | CHILD-01 | PRD-B27, PRD-A1, PRD-A2 |
 | CHILD-02 | PRD-B27 |
 | CHILD-03 | PRD-B27, PRD-B2 |
@@ -7463,10 +7518,10 @@ state in their own statements.
 | PRD-A7 | COL-08, COL-22, COL-32 | in full: the two drags are the grip's (COL-14) and the separator's (COL-31); the chooser's buttons (COL-08, COL-32) are their single-pointer ways and, as buttons, their keyboard ways, and the separator's keys (COL-22) a second keyboard way for widths |
 | PRD-I3 | COL-22, I18N-02, I18N-03, THEME-30, STK-06 | in part: sticky columns at the inline start are the sticky group's |
 | PRD-B13 | SEL-01, SEL-06, SEL-02, SEL-03, SEL-07, SEL-08, SEL-04, SEL-05, SEL-09, SEL-10, SEL-12, SEL-13, ROWS-08 | in full |
-| PRD-B14 | STK-01, STK-04, STK-09, STK-10, STK-03, STK-05, STK-06, STK-07, STK-08, STK-11, STK-13, STK-16 | in part: the later sticky branch states the rest (section 14's set-up) |
+| PRD-B14 | STK-01, STK-04, STK-09, STK-10, STK-03, STK-05, STK-06, STK-07, STK-08, STK-11, STK-13, STK-16, STK-17, STK-18, STK-19 | in part: the later sticky branch states the zoom view's 2.4.11 row (section 14's set-up) |
 | PRD-D3 | STK-10 | in part: the warning for design D's layout duty; the accessibility statement itself comes with the documentation group |
 | PRD-A11 | STK-04, A11Y-40, A11Y-41, A11Y-42, A11Y-49, THEME-42 | in full, by the clipping check of PRD section 4.3, which tests overlap between controls only |
-| PRD-B28 | FTR-01, FTR-02, FTR-03, FTR-04, FTR-05, FTR-06, FTR-07, FTR-08, FTR-09 | in full |
+| PRD-B28 | FTR-01, FTR-02, FTR-03, FTR-04, FTR-05, FTR-06, FTR-07, FTR-08, FTR-09, STK-19 | in full |
 | PRD-B27 | CHILD-01, CHILD-02, CHILD-03, CHILD-04, CHILD-05, CHILD-17, CHILD-14, CHILD-15, CHILD-11, CHILD-06, CHILD-07, CHILD-13, CHILD-08, CHILD-12, CHILD-16, CHILD-18, CHILD-19, CHILD-09, CHILD-10, ROWS-08, A11Y-51 | in full |
 | PRD-B25 | FILT-40, FILT-41, FILT-42, FILT-48, FILT-43, FILT-44, FILT-49, FILT-57, FILT-58, FILT-45, FILT-46, FILT-32, FILT-55, FILT-54, FILT-71, THEME-66 | in full |
 | PRD-B29 | FILT-52, FILT-18, FILT-64, FILT-12, FILT-47 | in full |
@@ -7506,12 +7561,12 @@ state in their own statements.
 | PRD-T10 | THEME-22, THEME-42, THEME-43, THEME-44, THEME-45 | in part: the P2 and P3 budgets of the variants are the performance group's |
 | PRD-T13 | THEME-25, THEME-38, THEME-41 | in part: the no-token view's sorted cells come with a later theming branch |
 | PRD-T1 | THEME-01, THEME-02, THEME-46, THEME-64 | in part: the built-package half of each scan runs once the package is built (PRD-K2) |
-| PRD-T2 | THEME-03, THEME-06, SORT-21, SORT-22, PAGE-34, PAGE-35, THEME-15, STK-16 | in part: the later sticky branch states the stuck columns' paint order |
+| PRD-T2 | THEME-03, THEME-06, SORT-21, SORT-22, PAGE-34, PAGE-35, THEME-15, STK-16, STK-17 | in full |
 | PRD-T3 | THEME-04, FOOT-04 | in part: the export path is PKG-01 and the consumer's layered import CON-10, both of `spec/package.md`; the documented import lines arrive with PRD-D1; the built-package half runs once the package is built (PRD-K2) |
 | PRD-T15 | THEME-04, THEME-08, FOOT-04 | in part: the built-package half runs once the package is built (PRD-K2); the hook props' own classes are stated with PRD-T7, PRD-T8 and PRD-T14 |
 | PRD-T11 | THEME-10, THEME-11, THEME-50, THEME-51, THEME-52, SORT-25, PAGE-36, THEME-16 | in part: the Tailwind 4 host is CON-12 and CON-13 of `spec/package.md`, and the Bootstrap 5.3 host in a SvelteKit app CON-40 and CON-41, which measure the table only; the sort marks, the dialogs (the chooser, the grips and the separators: THEME-16) and the progress indicator add their own statements as THEME-10 for them; the owner's checkpoint at the end of the walking-skeleton milestone is the plan's |
 | PRD-T16 | THEME-12 | in full |
-| PRD-T6 | THEME-62, THEME-63, THEME-64, THEME-61, THEME-20, THEME-41, THEME-36, THEME-38 | in part: the stripe on sticky cells comes with the sticky columns (#104) |
+| PRD-T6 | THEME-62, THEME-63, THEME-64, THEME-61, THEME-20, THEME-41, THEME-36, THEME-38, STK-18 | in full |
 | PRD-E1 | THEME-57 | in part: the stylesheet's static check; the JavaScript floor is eslint-plugin-compat's (docs/decisions/001-quality-tooling.md), and the browser runs are CI's jobs, neither stated here |
 | PRD-T7 | THEME-23, THEME-31, FTR-08, THEME-67 | in full |
 | PRD-T8 | THEME-24, THEME-28, THEME-29, THEME-53, THEME-54, THEME-65, THEME-56 | in full |

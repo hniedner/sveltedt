@@ -1649,6 +1649,15 @@ other value: `td`. More than one column may be one.
 
 The directions a sort press steps through, in this order, at least one; absent: the column is not sortable.
 
+##### sticky?
+
+> `readonly` `optional` **sticky?**: `boolean` \| `null`
+
+`true`: the column sticks at the inline start while the table scrolls sideways, the document with `stickyHeader`,
+the region without it; any other value: it scrolls. Sticky columns come first, in their given order, whatever
+`columnState.order` says, and cannot be moved; the box and details columns stick before them. The table computes
+their offsets from the drawn widths.
+
 ***
 
 ### DataTableFilter
