@@ -11,11 +11,11 @@
 // `postinstall`, `prepare`, ...), which pnpm runs on every install in its folder whatever `allowBuilds` says, and one
 // the scan cannot read (pnpm reads more than JSON.parse does, such as a byte-order mark first) is a finding.
 // `pmOnFail`, `minimumReleaseAge`, `minimumReleaseAgeExclude` and `overrides` are allowed and not judged here: none
-// lets a script run. The files of `consumer/` and `windows/` are SUP-10's, each folder's read when its manifest or
-// settings are tracked. Stated limits: the user's and the runner's global pnpm settings are not read, nor settings by
-// environment (check-supply.ts reads those in the workflows), nor the scripts a project runs by name, nor the `pnpm`
-// field of a manifest (pnpm 12 no longer reads it: its CHANGELOG, 12.x "Running scripts and commands"), nor a comment
-// that is a reason in form but not in content.
+// lets a script run; `patchedDependencies` is SUP-10's (refused outside `windows/`). The files of `consumer/` and
+// `windows/` are SUP-10's, each folder's read when its manifest or settings are tracked. Stated limits: the user's and
+// the runner's global pnpm settings are not read, nor settings by environment (check-supply.ts reads those in the
+// workflows), nor the scripts a project runs by name, nor the `pnpm` field of a manifest (pnpm 12 no longer reads it:
+// its CHANGELOG, 12.x "Running scripts and commands"), nor a comment that is a reason in form but not in content.
 import { isMap, isScalar, isSeq } from "yaml";
 import type { Pair, YAMLMap } from "yaml";
 
@@ -243,6 +243,14 @@ function patchProblems(
     ...(isRecord(m?.devDependencies) ? m.devDependencies : {}),
   };
   const allow = top?.get("allowBuilds", true);
+  // The packages allowBuilds allows, by name: a key may also carry versions or a git source (`nx@21.6.4 || 21.6.5`)
+  const builds = new Set(
+    (isMap(allow) ? allow.items : [])
+      .filter((p) => isScalar(p.value) && p.value.value === true)
+      .map(
+        (p) => /^@?[^@]+/.exec(String(isScalar(p.key) ? p.key.value : ""))?.[0],
+      ),
+  );
   return entries.items.flatMap((pair) => {
     const key = isScalar(pair.key) ? pair.key.value : undefined;
     const value = isScalar(pair.value) ? pair.value.value : undefined;
@@ -254,13 +262,13 @@ function patchProblems(
       );
     if (
       typeof value !== "string" ||
-      !PATCH.test(value) ||
+      !PATCH.test(dir + value) ||
       !files.has(dir + value)
     )
       found.push(
-        `patchedDependencies "${String(key)}": ${JSON.stringify(value)} is not a tracked file of ${dir}patches/`,
+        `patchedDependencies "${String(key)}": ${JSON.stringify(value)} is not a tracked .patch file directly in ${dir}patches/`,
       );
-    if (name && isMap(allow) && allow.get(name) === true)
+    if (name && builds.has(name))
       found.push(
         `patchedDependencies "${String(key)}": ${name} is allowed to build, so its patch could change code that runs at install`,
       );
@@ -291,6 +299,20 @@ export const manifestHooks = (
 const allowed = (entries: string, extra = ""): string =>
   `strictDepBuilds: true\n${extra}allowBuilds:\n${entries}`;
 const plain = (text: string): Record<string, string> => ({ [SETTINGS]: text });
+const CLEAN = "allowBuilds: {}\nstrictDepBuilds: true\n";
+// A project in `dir` pinning Guidepup (0.40.0 unless `pin`), with `settings` and a tracked patch file under its patches/
+const PATCH_KEY = '"@guidepup/guidepup@0.40.0"';
+const PATCH_FILE = "patches/@guidepup__guidepup@0.40.0.patch";
+const patches = (key = PATCH_KEY, file = PATCH_FILE): string =>
+  `patchedDependencies:\n  ${key}: ${file}\n`;
+const patched = (dir: string, settings: string, pin = "0.40.0") => ({
+  [`${dir}package.json`]: JSON.stringify({
+    packageManager: "pnpm@12.19.0",
+    devDependencies: { "@guidepup/guidepup": pin },
+  }),
+  [`${dir}${SETTINGS}`]: settings,
+  [`${dir}${PATCH_FILE}`]: "diff --git a/x.js b/x.js\n",
+});
 export const SUP06: [string, boolean, Record<string, string>][] = [
   [
     "no package allowed, and an unlisted package with a script fails the install",
@@ -453,6 +475,11 @@ export const SUP06: [string, boolean, Record<string, string>][] = [
       "app/package.json": "\uFEFF" + JSON.stringify({ name: "app" }),
     },
   ],
+  [
+    "a patchedDependencies entry in the root's settings, the dependency pinned and the patch tracked",
+    true,
+    patched("", CLEAN + patches()),
+  ],
 ];
 /** A project in `dir` whose settings are `text`: SUP-10's rows plant one, so they apply in a repository without it. */
 const project = (dir: string) => (text: string) => ({
@@ -461,20 +488,6 @@ const project = (dir: string) => (text: string) => ({
 });
 const consumer = project("consumer/");
 const windows = project("windows/");
-const CLEAN = "allowBuilds: {}\nstrictDepBuilds: true\n";
-// A project in `dir` pinning Guidepup 0.40.0, with `settings` and a tracked patch file under its patches/
-const PATCH_KEY = '"@guidepup/guidepup@0.40.0"';
-const PATCH_FILE = "patches/@guidepup__guidepup@0.40.0.patch";
-const patches = (key = PATCH_KEY, file = PATCH_FILE): string =>
-  `patchedDependencies:\n  ${key}: ${file}\n`;
-const patched = (dir: string, settings: string) => ({
-  [`${dir}package.json`]: JSON.stringify({
-    packageManager: "pnpm@12.19.0",
-    devDependencies: { "@guidepup/guidepup": "0.40.0" },
-  }),
-  [`${dir}${SETTINGS}`]: settings,
-  [`${dir}${PATCH_FILE}`]: "diff --git a/x.js b/x.js\n",
-});
 /** Clean consumer and Windows projects, which SUP-09's rows plant so they apply in a repository without them. */
 export const OWN_PROJECTS = { ...consumer(CLEAN), ...windows(CLEAN) };
 export const SUP10: [string, boolean, Record<string, string>][] = [
@@ -574,6 +587,20 @@ export const SUP10: [string, boolean, Record<string, string>][] = [
     patched("windows/", CLEAN + patches('"@guidepup/guidepup@0.39.0"')),
   ],
   [
+    "a patch entry keyed by the version range windows/package.json pins",
+    true,
+    patched(
+      "windows/",
+      CLEAN + patches('"@guidepup/guidepup@^0.40.0"'),
+      "^0.40.0",
+    ),
+  ],
+  [
+    "a patch entry keyed by the package name alone",
+    true,
+    patched("windows/", CLEAN + patches('"@guidepup/guidepup"')),
+  ],
+  [
     "a patch entry whose file is not a tracked windows/patches/ file",
     true,
     patched("windows/", CLEAN + patches(PATCH_KEY, "patches/other.patch")),
@@ -589,6 +616,15 @@ export const SUP10: [string, boolean, Record<string, string>][] = [
     patched(
       "windows/",
       allowed('  "@guidepup/guidepup": true # a reason for the row\n') +
+        patches(),
+    ),
+  ],
+  [
+    "a patch entry for a package allowBuilds allows by version",
+    true,
+    patched(
+      "windows/",
+      allowed('  "@guidepup/guidepup@0.40.0": true # a reason for the row\n') +
         patches(),
     ),
   ],
