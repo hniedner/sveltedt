@@ -73,7 +73,7 @@ const STEPS = [
 ];
 
 // The live Int32Arrays and the bytes of array buffers, after a turn of the event loop and a full collection. Without
-// the turn, a buffer the last query dropped was at times still held under load (10,000 bytes, gone after one; #728)
+// the turn, 10,000 more bytes were at times still counted under load, gone after one turn (cause unknown, #728)
 const held = async (): Promise<{ lists: number; bytes: number }> => {
   await new Promise((resolve) => setTimeout(resolve, 0));
   gc();
