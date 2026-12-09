@@ -1,5 +1,9 @@
 # 016: The time budgets, fixed from CI's first measured runs (PRD-P2)
 
+**Superseded by 020** for its figures: record 020 (`020-recalibration-svelte-5-60.md`) recalibrated these budgets for
+Svelte 5.60 and sets the budgets TIME-01 asserts. This record keeps the counting rule, the recalibration rule and the
+owner's confirmation of the targets; its figures below are history.
+
 The budgets TIME-01 of `spec/table.md` (section 21) asserts from this record on, how they were counted, and where they
 were measured, which TIME-02 holds the budget job to (#606). Measured on 2026-12-08 PST (2026-12-09 UTC) in CI's
 `budget` job.

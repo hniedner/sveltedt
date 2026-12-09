@@ -1,5 +1,9 @@
 # 019: The local source's memory, fixed from CI's first measured runs (PRD-P4)
 
+**Superseded by 020** for its figures: record 020 (`020-recalibration-svelte-5-60.md`) recalibrated this tolerance
+for Svelte 5.60 and sets the tolerance LOCAL-49 asserts. This record keeps the measurement and the counting rule; its
+figures below are history.
+
 The tolerance LOCAL-49 of `spec/local.md` (section 9) asserts from this record on, how it was counted, and where it
 was measured, which TIME-02 of `spec/table.md` holds the budget job to (#706). Measured on 2026-12-08 PST
 (2026-12-09 UTC) in CI's `budget` job.

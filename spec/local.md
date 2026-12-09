@@ -946,14 +946,14 @@ budget.
   | Action | 30 runs | The frame shows | Budget (target) | Break that turns it red |
   |---|---|---|---|---|
   | page change | in one page, presses on Next page and Previous page in turn, each after the last part of the one before | 100 + k × 250 rows, below 1000, none of the rows drawn before | 200 ms (P2's page-swap budget, TIME-01) | `?plant=page`: the budget's time of busy work in the first cell read after the press |
-  | new sort | one per page load: a press on Name, the first sort of the page | the rows drawn before that the sorted page keeps and 100 + k × 250 new ones, below 1000 in all, in ascending order of Name, and Name's header `aria-sort="ascending"` | record 017's (500 ms) | `?plant=sort`: the same after the press |
-  | new filter | one per page load: Department's filter dialog opened, then a press on its first option, the first filter of the page | the rows drawn before that the filtered page keeps and 100 + k × 250 new ones, below 1000 in all, each of that department | record 017's (500 ms) | `?plant=filter`: the same after the press |
+  | new sort | one per page load: a press on Name, the first sort of the page | the rows drawn before that the sorted page keeps and 100 + k × 250 new ones, below 1000 in all, in ascending order of Name, and Name's header `aria-sort="ascending"` | record 020's (500 ms) | `?plant=sort`: the same after the press |
+  | new filter | one per page load: Department's filter dialog opened, then a press on its first option, the first filter of the page | the rows drawn before that the filtered page keeps and 100 + k × 250 new ones, below 1000 in all, each of that department | record 020's (500 ms) | `?plant=filter`: the same after the press |
 
   Each break is a test of its own, which asserts that every planted run and the planted median are over the budget.
 - Reason: PRD-P4's time figures: a page change on an unchanged sort and filter within P2's page-swap budget (no
   request is sent; the slice is inside it), and a new sort or a new filter within the target 500 ms. A run per page
   load makes every sort the first one, which ranks all 10,000 Names with the collator (LOCAL-29), and every filter the
-  first. The budgets of the sort and the filter are decision record 017's, fixed as record 016 fixes TIME-01's;
+  first. The budgets of the sort and the filter are decision record 020's, which recalibrated record 017's;
   TIME-02 holds them to that record.
 - Layer: real browser (Chromium, in CI's `budget` job).
 - Traces: PRD-P4.
@@ -961,7 +961,7 @@ budget.
 **LOCAL-48** The three actions of LOCAL-47 MUST be measured on the local reference page with 100,000 rows, 30 runs each,
 each run checked as there, and their medians written beside the 10,000-row figures, with no budget.
 - Examples: the job's reports hold `local-100k-page.json`, `local-100k-sort.json` and `local-100k-filter.json`; the
-  guide `docs/guides/local-rows.md` publishes record 017's medians at both sizes and calls 100,000 rows beyond the
+  guide `docs/guides/local-rows.md` publishes record 020's medians at both sizes and calls 100,000 rows beyond the
   recommended size.
 - Reason: PRD-P4: the same actions at 100,000 rows are measured and published as beyond the recommended size.
 - Layer: real browser (Chromium, in CI's `budget` job).
@@ -1001,12 +1001,12 @@ the number of query changes.
   JSON, the cell count, what the source adds after step 17, and for Name, Salary and Start what the first sort of the
   column allocates (an upper bound on the peak while ranking: the sampled heap with collected objects counted, every
   64 bytes, and the Int32Arrays it creates; ICU's memory outside the heap is not counted). The guide
-  `docs/guides/local-rows.md` publishes them from decision record 019.
+  `docs/guides/local-rows.md` publishes them from decision record 020.
 - Reason: PRD-P4's memory test: beside the rows, the page and the query, the source keeps only Int32Arrays, one rank
   per row for each column sorted so far, the order and the filtered positions, however many queries have run.
   Between the two sizes, what does not grow with the rows (the page of 1000, the query, the source's own objects)
   cancels out. `usedSize` alone leaves out the arrays' storage, so the figure adds `backingStorageSize`. The tolerance
-  is `MEMORY_TOLERANCE` in `site/browser/budget/budgets.ts`, fixed by record 019 from CI's runs, at most 2 so one
+  is `MEMORY_TOLERANCE` in `site/browser/budget/budgets.ts`, fixed by record 020 from CI's runs, at most 2 so one
   more kept list of 4 bytes per row stays clearly outside it; TIME-02 of `spec/table.md` holds it to that record.
 - Layer: real browser (Chromium, in CI's `budget` job).
 - Traces: PRD-P4.
