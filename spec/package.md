@@ -597,8 +597,8 @@ MUST hold that line's production form (`SvelteDT: ` and the code) and every faul
 
   Break that turns it red: a fault text or the warning written behind a check that is true in production (measured:
   with `faultLine`'s `!DEV` return made unreachable, the check names all 35 texts in the chunk that holds them; with
-  `stickyWarning`'s and that of the table's effect that calls it both made unreachable, it names the warning's two
-  parts, while either one alone still keeps them out).
+  the `!DEV` returns of `stickyWarning` and of the table's effect that calls it both made unreachable, it names the
+  warning's two parts, while either one alone still keeps them out).
   Limits: the texts are searched as written, so a bundler that splits one string literal would hide it; only `.js`
   files are read, which is what the consumer's build emits as script.
 - Reason: `esm-env`'s `DEV` is false under the production condition, so the bundler drops what sits behind it: the
