@@ -199,7 +199,7 @@ test("THEME-21: each finding names the declaration and what its fallback must be
     ],
   );
 });
-test("THEME-21: every length property is read, the logical and min/max forms too; a nested var() is read as written", () => {
+test("THEME-21: every length property is read, the logical and min/max forms too; a nested var() is followed to its last fallback, of any name and in any case", () => {
   for (const decl of [
     "padding-inline-start: var(--sdt-a, 4px)",
     "inline-size: var(--sdt-a, 4px)",
@@ -209,8 +209,16 @@ test("THEME-21: every length property is read, the logical and min/max forms too
   ])
     assert.equal(found(`.sdt-x { ${decl} }`, "THEME-21").length, 1, decl);
   for (const decl of [
+    "padding: var(--sdt-a, var(--app-pad, 8px))",
+    "padding: VAR(--sdt-a, 8px)",
+    "padding: var(--sdt-a, var(--app-pad))",
+  ])
+    assert.equal(found(`.sdt-x { ${decl} }`, "THEME-21").length, 1, decl);
+  for (const decl of [
     "margin-inline-end: calc(-1 * var(--sdt-a, 0.625rem))",
     "padding: var(--sdt-a, var(--sdt-b, 0.5rem))",
+    "padding: var(--sdt-a, var(--app-pad, 0.5rem))",
+    "padding: var(--sdt-a, 0.5rem 0.625rem)",
     "width: var(--sdt-a, -0.5rem)",
     "padding: 4px",
   ])

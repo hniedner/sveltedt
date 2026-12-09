@@ -79,7 +79,14 @@ const read = (mark: Locator) =>
       down: triangle("::after", "start"),
       header: getComputedStyle(element.closest("th") as Element).color,
       text: element.textContent,
-      rank: rank && { top: rank.top, bottom: rank.bottom },
+      rank: rank && {
+        top: rank.top,
+        bottom: rank.bottom,
+        left: rank.left,
+        right: rank.right,
+      },
+      left: box.left,
+      right: box.right,
       top: box.top,
       bottom: box.bottom,
       image: getComputedStyle(element).backgroundImage,
@@ -201,6 +208,26 @@ test.describe("SORT-29, the sort mark: DataTables' stacked triangles, muted or f
           found.bottom - found.down.height + 0.5,
         );
     });
+
+  // The mark takes its rank's width, whatever the mark size token (THEME-37): a smaller token never pushes the rank out
+  test("[code asc, name asc], --sdt-sort-mark-size 0.25rem: the rank stays inside the mark", async ({
+    page,
+  }) => {
+    await start(page, "code asc, name asc");
+    await page
+      .getByRole("table")
+      .evaluate((table: HTMLElement) =>
+        table.style.setProperty("--sdt-sort-mark-size", "0.25rem"),
+      );
+    const found = await read(markOf(page, "Name"));
+    if (!found.rank) throw new Error("could not check: the rank has no box");
+    expect(
+      found.rank.right - found.rank.left,
+      "the rank is wider than 4px",
+    ).toBeGreaterThan(4);
+    expect(found.rank.left).toBeGreaterThanOrEqual(found.left - 0.5);
+    expect(found.rank.right).toBeLessThanOrEqual(found.right + 0.5);
+  });
 
   for (const scheme of ["light", "dark"])
     test(`[], the ${scheme} colour scheme: the muted triangle is at least 3:1 against the header`, async ({

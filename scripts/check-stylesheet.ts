@@ -424,15 +424,25 @@ export const CANARIES: Canary[] = [
   },
 ];
 
-// THEME-21: a length property (padding, a width or height in any form, a corner radius) and font-size
+// THEME-21: a length property (padding, a width or height in any form, a corner radius) and font-size. A token read in
+// any other property (a margin, a gap, a border width) is not scanned: the statement names these properties only
 const LENGTH =
   /^(?:padding(?:-[\w-]+)?|(?:(?:min|max)-)?(?:width|height|inline-size|block-size)|border(?:-[\w-]+)?-radius)$/i;
 const REM = /^-?(?:\d+\.?\d*|\.\d+)rem$/;
+const VAR = /^var\(/i;
 
-/** Each `var(--sdt-*)` of a value, with its fallback as written (undefined: none); a fallback's own var() is read too. */
-function tokenReads(value: string): { name: string; fallback?: string }[] {
+/**
+ * Each `var()` of a value whose name matches `names`, with its fallback as written (undefined: none); a fallback's own
+ * var() is read too. CSS function names ignore case, so `VAR(` is read as `var(`.
+ */
+function varReads(
+  value: string,
+  names = "--sdt-[\\w-]+",
+): { name: string; fallback?: string }[] {
   const found: { name: string; fallback?: string }[] = [];
-  for (const start of value.matchAll(/var\(\s*(--sdt-[\w-]+)\s*(,?)/g)) {
+  for (const start of value.matchAll(
+    new RegExp(`var\\(\\s*(${names})\\s*(,?)`, "gi"),
+  )) {
     let depth = 1;
     let end = start.index + start[0].length;
     while (end < value.length && depth > 0) {
@@ -450,20 +460,23 @@ function tokenReads(value: string): { name: string; fallback?: string }[] {
   return found;
 }
 
+/** The value a fallback ends in, following a var() of any name to its own fallback; undefined where one has none. */
+function lastFallback(fallback: string | undefined): string | undefined {
+  let last = fallback;
+  while (last !== undefined && VAR.test(last))
+    last = varReads(last, "--[\\w-]+")[0]?.fallback;
+  return last;
+}
+
 /** THEME-21's finding for a declaration, or null: each token read falls back to 0 or rem, a font size to inherit. */
 function sizeProblem(prop: string, value: string): string | null {
   const font = /^font-size$/i.test(prop);
-  const wrong = tokenReads(value).find(({ fallback }) =>
-    fallback === undefined
-      ? true
-      : font
-        ? fallback !== "inherit"
-        : !(
-            fallback === "0" ||
-            REM.test(fallback) ||
-            fallback.startsWith("var(")
-          ),
-  );
+  const wrong = varReads(value).find(({ fallback }) => {
+    const last = lastFallback(fallback);
+    if (last === undefined) return true;
+    if (font) return last !== "inherit";
+    return !last.split(/\s+/).every((part) => part === "0" || REM.test(part));
+  });
   if (!wrong) return null;
   const read = `var(${wrong.name}${wrong.fallback === undefined ? "" : `, ${wrong.fallback}`})`;
   return `${prop}: ${read} does not fall back to ${font ? "inherit" : "0 or a rem value"}`;
@@ -473,7 +486,7 @@ function sizeProblem(prop: string, value: string): string | null {
 function declFindings(node: Declaration, reads: Reads): Finding[] {
   const findings: Finding[] = [];
   reads.declarations++;
-  for (const [, name] of node.value.matchAll(/var\(\s*(--sdt-[\w-]+)/g))
+  for (const [, name] of node.value.matchAll(/var\(\s*(--sdt-[\w-]+)/gi))
     if (!reads.tokens.includes(name)) reads.tokens.push(name);
   if (LENGTH.test(node.prop) || /^font-size$/i.test(node.prop)) {
     reads.sizes++;

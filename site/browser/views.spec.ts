@@ -23,11 +23,14 @@ if (
 )
   throw new Error(`could not check: no token table name (${String(names)})`);
 
+// The build's minifier writes a number without its leading zero (0.5rem as .5rem): the same value, read in that form
+const minified = (value: string): string =>
+  value.replace(/(^|[^\d.])0\.(\d)/g, "$1.$2");
 const values = (set: "light" | "dark" | "none"): Record<string, string> =>
   Object.fromEntries(
     names.map((name) => [
       name,
-      set === "none" ? "" : (sets[set].get(name) ?? "(not defined)"),
+      set === "none" ? "" : minified(sets[set].get(name) ?? "(not defined)"),
     ]),
   );
 const TOKEN_ROWS = [

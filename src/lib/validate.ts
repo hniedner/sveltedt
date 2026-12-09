@@ -257,9 +257,10 @@ function resultsInvalid<Row>({
 }
 
 // THEME-31's faults, with THEME-56's as classInvalid, then FTR-06's: a footer given and neither text nor a snippet (no
-// place, as alignInvalid), then THEME-38's: a density given and not 'normal' or 'compact', then a variant given and
-// not a boolean (THEME-61's too). Null and undefined are the default. They stay after SORT-15's, FILT-32's and the
-// search's; COL-25's, SEL-10's and CHILD-09's go before this call (THEME-55).
+// place, as alignInvalid), then THEME-61's: `striped` or `hover` given and not a boolean, then THEME-38's: a density
+// given and not 'normal' or 'compact', then `cellBorders` given and not a boolean. Null and undefined are the default.
+// They stay after SORT-15's, FILT-32's and the search's; COL-25's, SEL-10's and CHILD-09's go before this call
+// (THEME-55).
 function styleFault<Row>(
   input: Parameters<typeof validateTable<Row>>[0],
 ): TableFault | null {
@@ -291,15 +292,12 @@ function styleFault<Row>(
             notText(column.footer) && typeof column.footer !== "function",
         ),
     ],
+    ["variantInvalid", () => [striped, hover].some(notBoolean)],
     [
       "densityInvalid",
       () => given(density) && density !== "normal" && density !== "compact",
     ],
-    [
-      "variantInvalid",
-      () =>
-        [striped, hover, cellBorders].some((variant) => notBoolean(variant)),
-    ],
+    ["variantInvalid", () => notBoolean(cellBorders)],
   ]);
 }
 

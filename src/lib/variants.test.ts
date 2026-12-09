@@ -199,6 +199,14 @@ describe("THEME-38", () => {
     expect(isCompact()).toBe(false);
     expect(hasCellBorders()).toBe(false);
   });
+  // THEME-61's fault, of striped and hover, comes before THEME-38's; THEME-38's density row before its variants row
+  it.each<[string, Record<string, unknown>]>([
+    ["striped 'yes'", { striped: "yes" }],
+    ["hover 1", { hover: 1 }],
+  ])("%s and density 'dense': the variant fault is named", (_row, variant) => {
+    mount({ density: "dense", ...variant });
+    expect(errors()).toEqual([VARIANT_LINE]);
+  });
   it("density 'dense' and cellBorders 'yes': the density fault is named", () => {
     mount({ density: "dense", cellBorders: "yes" });
     expect(errors()).toEqual([DENSITY_LINE]);

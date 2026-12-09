@@ -394,12 +394,6 @@
   vertical-align: middle;
 }
 
-/* The mark's size is a token (THEME-37): its width, which its triangles fill, each 5/8 of it tall */
-/* @spec("THEME-37") */
-.sdt-order {
-  width: var(--sdt-sort-mark-size, 0.5rem);
-}
-
 /* The rank, smaller than the label; on an element of its own, so the mark keeps the cell's font size and THEME-58's gap
    */
 /* @spec("SORT-29") */
@@ -408,13 +402,15 @@
   line-height: 1;
 }
 
-/* Each triangle is a border box as wide as the mark and 5/8 of that tall (8 by 5 px by default), clipped to a triangle: forced colours paint a transparent border opaque,
-   so the usual border triangle, whose side borders are transparent, would show there as a block; a clip path stays */
+/* Each triangle is a border box as wide as the mark size token and 5/8 of that tall (THEME-37; 8 by 5 px by default),
+   clipped to a triangle: forced colours paint a transparent border opaque, so the usual border triangle, whose side
+   borders are transparent, would show there as a block; a clip path stays. The mark itself takes the wider of its
+   triangles and its rank */
 /* @spec("SORT-29") */
 .sdt-order::before,
 .sdt-order::after {
   content: "";
-  inline-size: 100%;
+  inline-size: var(--sdt-sort-mark-size, 0.5rem);
   color: var(--sdt-control-border, color-mix(in srgb, CanvasText 55%, Canvas));
 }
 
@@ -621,9 +617,10 @@
   margin-inline-end: calc(-1 * var(--sdt-cell-padding-inline, 0.625rem));
 }
 
-/* Over a compact header cell's end padding (THEME-19); after the rule above, which it ties with */
+/* Over a compact header cell's end padding (THEME-19), in the table's own header only, so a table in a detail row
+   keeps its own; after the rule above, which it ties with */
 /* @spec("COL-21") */
-:where(.sdt-compact) .sdt-separator {
+:where(.sdt-compact > thead > tr > .sdt-th) .sdt-separator {
   margin-inline-end: calc(-1 * var(--sdt-compact-cell-padding-inline, 0.25rem));
 }
 

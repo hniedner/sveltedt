@@ -100,6 +100,11 @@ async function open(page: Page, url: string): Promise<void> {
   await page.goto(url);
   await expect(page.locator("tbody tr").first()).toBeVisible();
 }
+const read = (target: Locator, property: string) =>
+  target.evaluate(
+    (element, p) => getComputedStyle(element).getPropertyValue(p),
+    property,
+  );
 const header = (page: Page) => page.locator("thead th").first();
 const body = (page: Page) => page.locator("tbody td").first();
 
@@ -136,6 +141,9 @@ test.describe("THEME-19", () => {
   }) => {
     await open(page, view("normal"));
     const normal = await namedSet(page);
+    // Every group holds an element, so no group can compare two empty lists
+    for (const [index, group] of normal.entries())
+      expect(group.length, NAMED[index][0]).toBeGreaterThan(0);
     await open(page, view("compact"));
     expect(await namedSet(page)).toEqual(normal);
   });
@@ -144,19 +152,17 @@ test.describe("THEME-19", () => {
       page,
     }) => {
       await open(page, view(density));
-      const rows = page.locator("tbody tr");
-      const one = (await rows.nth(1).boundingBox())?.height ?? 0;
-      await rows
-        .first()
-        .locator("td")
-        .first()
-        .evaluate((td) => {
-          for (const line of ["2", "3", "4", "5"])
-            td.append(document.createElement("br"), line);
-        });
-      const five = (await rows.first().boundingBox())?.height ?? 0;
+      const row = page.locator("tbody tr").first();
+      const one = (await row.boundingBox())?.height ?? 0;
+      const fontSize = parseFloat(await read(body(page), "font-size"));
+      await body(page).evaluate((td) => {
+        for (const line of ["2", "3", "4", "5"])
+          td.append(document.createElement("br"), line);
+      });
+      const five = (await row.boundingBox())?.height ?? 0;
       expect(one).toBeGreaterThan(0);
-      expect(five).toBeGreaterThan(one * 3);
+      // Four more lines, each at least nine tenths of the font size tall, whatever the engine's line metrics
+      expect(five - one).toBeGreaterThanOrEqual(4 * fontSize * 0.9);
     });
 });
 
@@ -166,11 +172,6 @@ const define = (page: Page, name: string, value: string) =>
   container(page).evaluate(
     (element: HTMLElement, [n, v]) => element.style.setProperty(n, v),
     [name, value],
-  );
-const read = (target: Locator, property: string) =>
-  target.evaluate(
-    (element, p) => getComputedStyle(element).getPropertyValue(p),
-    property,
   );
 
 interface Row {

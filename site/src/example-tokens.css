@@ -22,8 +22,8 @@
   --sdt-header-font-size: 1em;
   --sdt-cell-padding-inline: 0.625rem;
   --sdt-cell-padding-block: 0.5rem;
-  --sdt-compact-cell-padding-inline: 0.25rem;
-  --sdt-compact-cell-padding-block: 0.25rem;
+  --sdt-compact-cell-padding-inline: 0.3125rem;
+  --sdt-compact-cell-padding-block: 0.1875rem;
   --sdt-row-min-height: 0;
   --sdt-radius: 0.25rem;
   --sdt-sort-mark-size: 0.5rem;
@@ -50,8 +50,8 @@
   --sdt-header-font-size: 1em;
   --sdt-cell-padding-inline: 0.625rem;
   --sdt-cell-padding-block: 0.5rem;
-  --sdt-compact-cell-padding-inline: 0.25rem;
-  --sdt-compact-cell-padding-block: 0.25rem;
+  --sdt-compact-cell-padding-inline: 0.3125rem;
+  --sdt-compact-cell-padding-block: 0.1875rem;
   --sdt-row-min-height: 0;
   --sdt-radius: 0.25rem;
   --sdt-sort-mark-size: 0.5rem;

@@ -6620,8 +6620,8 @@ for the code below.
   With several faults at once, the console line names the faults of RND-05, SORT-15, FILT-32, COL-25, SEL-10, CHILD-09,
   THEME-31 and THEME-56 first, in THEME-55's order, then the first two rows of this table in their order.
   `density null` with `cellBorders null` renders no alert, the normal density and no cell borders (as not given).
-  THEME-61 states the same fault for `striped` and `hover`. The rows of `cellBorders` alone are tested now, with
-  `0` beside `'yes'` and 1; those with `density` or `orderColumn` come with those props.
+  THEME-61 states the same fault for `striped` and `hover`. The rows of `cellBorders` and `density` are tested now,
+  `cellBorders` with `0` beside `'yes'` and 1; those with `orderColumn` come with that prop.
 - Reason: a variant the application meant to set and the table silently dropped changes what users see (PRD-B16).
 - Layer: component.
 - Traces: PRD-B16, PRD-T5, PRD-T6, PRD-T13.
