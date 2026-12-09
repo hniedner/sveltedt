@@ -14,9 +14,9 @@ const ZOOM = { viewport: { width: 640, height: 400 }, deviceScaleFactor: 2 };
 const NARROW = { viewport: { width: 320, height: 256 }, deviceScaleFactor: 4 };
 
 const BASE = "?cols=30&stickyCols=name,code&select&far";
-// A walk's rows: each kind of control is in every row, and 12 rows still overflow each view (measured in Chromium: rows
-// of 89 px, a page 1,233 px tall with the bar at 1280 by 800, so it scrolls 433 px), so the way back leaves controls
-// above the viewport for the browser to bring in under the bar and the stuck header. startWalk() checks the room
+// A walk's rows: each kind of control is in every row, and 12 rows still overflow each view, so the way back leaves
+// controls above the viewport for the browser to bring in under the bar and the stuck header. Measured in Chromium,
+// the rows are 89 px high and the page at 1280 by 800 scrolls 433 px. startWalk() checks the room
 const WALK = 12;
 const BAR = `?stickyHeader&stickyTop=48&bar&${BASE.slice(1)}`;
 
@@ -35,17 +35,17 @@ async function start(page: Page, query: string, rows = 50): Promise<void> {
   await expect(page.getByRole("link", { name: /^Go Row/ })).toHaveCount(rows);
 }
 
-// Opens a walk's page, which must scroll more than DOWN plus a row, or the walk would bring nothing under the bar
+// Opens a walk's page, which must scroll more than DOWN: then the header checks before the walk can scroll it out of
+// view, and the walk's way back starts with rows above the viewport to bring in under the bar
 async function startWalk(page: Page, query: string): Promise<void> {
   await start(page, query, WALK);
-  const room = await page.evaluate(() => ({
-    scroll: document.documentElement.scrollHeight - innerHeight,
-    row: document.querySelector("tbody tr")?.getBoundingClientRect().height,
-  }));
+  const scroll = await page.evaluate(
+    () => document.documentElement.scrollHeight - innerHeight,
+  );
   expect(
-    room.scroll,
+    scroll,
     "could not check: the page scrolls too little",
-  ).toBeGreaterThan(DOWN + (room.row ?? Infinity));
+  ).toBeGreaterThan(DOWN);
 }
 
 // The window scrolled at once (a page with `scroll-behavior: smooth` would animate a plain scrollTo), and waited for

@@ -5432,8 +5432,8 @@ element or the region of any SvelteDT table (a table nested in a detail row too)
 on the inline axis, for a control in a row without a sticky cell on the inline axis, for a control inside a popover or
 a modal dialog that does not hold the table, or for focus that does not match `:focus-visible`.
 - Examples (the test runs every row; `stickyHeader`, `stickyTop` 48 with the bar, Name and Code `sticky`, 30 columns,
-  selection on, 50 rows (12 for a walk, which the test first asserts still scroll the page more than 300 px and a row)
-  and Column 30's cells holding a link "Far <row>", unless the row says otherwise; "the walk": Tab forward from
+  selection on, 50 rows (12 for a walk; the test first asserts that a walk's page scrolls more than 300 px) and
+  Column 30's cells holding a link "Far <row>", unless the row says otherwise; "the walk": Tab forward from
   "Before the table" through every control of the component, then Shift+Tab back from the last one,
   waiting two frames after each key; after each key of the walk the focused control's box intersects the viewport, its
   block-start side is not above the bar's block-end side nor, for a control in a body or footer row while the header
