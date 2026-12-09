@@ -14,12 +14,12 @@ public static class Front {
   public static IntPtr Window() { return GetForegroundWindow(); }
   public static string Title(IntPtr h) { var s = new StringBuilder(512); GetWindowText(h, s, s.Capacity); return s.ToString(); }
   public static string Class(IntPtr h) { var s = new StringBuilder(256); GetClassName(h, s, s.Capacity); return s.ToString(); }
-  public static uint Process(IntPtr h) { uint pid; GetWindowThreadProcessId(h, out pid); return pid; }
+  public static int Owner(IntPtr h) { uint pid; GetWindowThreadProcessId(h, out pid); return (int)pid; }
   public static bool Down(int key) { return (GetAsyncKeyState(key) & 0x8000) != 0; }
 }
 '@
 $window = [Front]::Window()
-$id = [Front]::Process($window)
+$id = [Front]::Owner($window)
 $process = if ($id) { (Get-Process -Id $id -ErrorAction SilentlyContinue).ProcessName } else { $null }
 $keys = [ordered]@{ Control = 0x11; Alt = 0x12; Shift = 0x10; LeftWindows = 0x5B; RightWindows = 0x5C; Insert = 0x2D }
 $down = @($keys.Keys | Where-Object { [Front]::Down($keys[$_]) })

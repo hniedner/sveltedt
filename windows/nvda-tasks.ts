@@ -123,6 +123,14 @@ async function keepLog(
 ): Promise<void> {
   try {
     rows.front["at the end"] = front();
+  } catch (error) {
+    console.error(
+      `The window in front at the end of "${testInfo.title}" was not read:`,
+      error,
+    );
+    expect.soft(error, "the window in front was read").toBeUndefined();
+  }
+  try {
     const record = {
       test: testInfo.title,
       project: testInfo.project.name,
