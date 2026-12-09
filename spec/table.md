@@ -5868,7 +5868,10 @@ views with density "compact" and the variants are section 18's (THEME-22, THEME-
   for instance N10: from "Previous page", Down Arrow in browse mode says `Page 1` and `current page`. The test reads
   every expected phrase from the table, so the two cannot differ; a phrase matches on word boundaries only. A row
   whose reader fault has an issue is marked `not run: #N` and skipped, its phrase kept; each test ends by proving it
-  handled exactly its rows, so a dropped check cannot pass unseen. A table the reader of the task script cannot read
+  handled exactly its rows, so a dropped check cannot pass unseen. Keys that reach another window check nothing: before
+  the focus step each test lets go of any modifier key left down and puts its page in front, and it fails as "could
+  not check", never as wrong speech, when the page is not the window in front after that step or after its last key.
+  A table the reader of the task script cannot read
   (a row without a phrase, text outside the backticks, another cell count, a second row of an id, ids other than the
   driven ones, every row marked) fails before NVDA starts; those rules are tested on every machine
   (`scripts/screen-reader-tasks.test.ts`).
