@@ -3,7 +3,7 @@
 // the names from the styling guide's token table, the values from the example token set.
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
-import { expect, test, type Page } from "@playwright/test";
+import { expect, test, type Page } from "./fixture.ts";
 import {
   exampleSets,
   tokenTable,

@@ -2,7 +2,7 @@
 // each engine of playwright.config.ts. The source files are read from disk by the test, never through the page's code.
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
-import { expect, test, type Page } from "@playwright/test";
+import { expect, test, type Page } from "./fixture.ts";
 import { listOf, open } from "./csp.ts";
 import { axeClean } from "./reads.ts";
 

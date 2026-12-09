@@ -211,6 +211,10 @@ picomatch entry below.
   install script: @babel/parser, @babel/types and @babel/helper-string-parser 7.29.14, @bcoe/v8-coverage 1.0.2,
   @vitest/istanbul-lib-coverage and @vitest/istanbul-lib-report 2.1.1, ast-v8-to-istanbul 1.0.8, js-tokens 10.0.0,
   magicast 0.5.5, tinyrainbow 3.2.0. Dependabot moves it with vitest in one group (G11).
+- **ast-v8-to-istanbul 1.0.8:** the converter @vitest/coverage-v8 runs (already installed through it, `^1.0.8`, one
+  copy), a direct exact dependency since #717: the diff-coverage step maps Chromium's V8 coverage of the browser specs
+  through the site copy's source maps with it (gates.md G4). MIT, no install script, no package of its own beyond
+  the provider's. Dependabot moves it in the vitest group.
 - **@vitest/eslint-plugin 1.6.28:** the Vitest team's lint rules; five are used (no test without an assertion, no
   expect without a matcher, no focused and no skipped test, and `no-restricted-vi-methods`, which bans `vi.mock` and
   `vi.doMock` (#276)), with one exception: `test/console-spy.ts` may call `vi.doMock` for esm-env's `DEV` (#213). The

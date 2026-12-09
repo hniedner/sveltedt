@@ -2,7 +2,7 @@
 // ?cols=15: a table of 1000 rows, read frame by frame. A frame is one callback of a ResizeObserver on the body, as the
 // section defines it, installed before the page loads and on every tbody that appears; each one logs the first cell of
 // every body row it saw. The tests assert on that log, never on a time.
-import { expect, test, type Page } from "@playwright/test";
+import { expect, test, type Page } from "./fixture.ts";
 import { open } from "./csp.ts";
 
 interface Frame {

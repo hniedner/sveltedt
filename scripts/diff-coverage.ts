@@ -1,11 +1,17 @@
 // The diff-coverage step (G4): at least 95 % of the changed lines under src/ that carry coverage data are covered
-// by the shared test run, and so are at least 95 % of the lines with data of all of src/lib (GATE-01 and GATE-02 of
-// spec/gate.md). Changed lines come from `git diff -U0 -M <base>` to the working tree (the new side of each hunk),
-// coverage from the lcov report the run writes; a changed or tracked src/lib file the report does not list, or a report
-// that lists no file, is could not check.
+// by the shared test run or the browser figure, and so are at least 95 % of the lines with data of all of src/lib
+// (GATE-01 and GATE-02 of spec/gate.md). Changed lines come from `git diff -U0 -M <base>` to the working tree (the new
+// side of each hunk), coverage from the lcov report the run writes, which sets the lines with data, and from the
+// browser figure (browser-coverage.ts); a changed or tracked src/lib file the report does not list, or a report that
+// lists no file, is could not check.
 import { spawnSync } from "node:child_process";
 import { existsSync, readFileSync, realpathSync } from "node:fs";
 import { isAbsolute, join, relative } from "node:path";
+import {
+  browserFigure,
+  type Figure,
+  type ScriptCoverage,
+} from "./browser-coverage.ts";
 import {
   baseCommit,
   canaries,
@@ -81,6 +87,28 @@ export function readLcov(
 const realOr = (path: string): string =>
   existsSync(path) ? realpathSync(path) : path;
 
+/**
+ * The lcov report with the browser figure merged in: the report's lines with data only, a line with no hit taking the
+ * figure's hits for it. `alone` names each such line the figure alone covered, as `file:line`.
+ */
+function merged(
+  lcov: string,
+  root: string,
+  browser: Figure | undefined,
+): { report: Map<string, Map<number, number>>; alone: Set<string> } {
+  const report = readLcov(lcov, root);
+  const alone = new Set<string>();
+  for (const [file, lines] of report)
+    for (const [n, hits] of lines) {
+      const seen = browser?.get(file)?.get(n) ?? 0;
+      if (!hits && seen) {
+        lines.set(n, seen);
+        alone.add(`${file}:${n}`);
+      }
+    }
+  return { report, alone };
+}
+
 /** The changed lines under src/ per file, sorted, and the changed paths the reader cannot read. */
 function sourceChanges(diff: string): {
   changed: [string, number[]][];
@@ -95,13 +123,18 @@ function sourceChanges(diff: string): {
   };
 }
 
-/** The figure for one diff and one lcov report, read against `root`. */
-export function judge(diff: string, lcov: string, root: string): Result {
+/** The figure for one diff and one lcov report, with the browser figure when there is one, read against `root`. */
+export function judge(
+  diff: string,
+  lcov: string,
+  root: string,
+  browser?: Figure,
+): Result {
   const { changed, unreadable } = sourceChanges(diff);
   if (unreadable.length)
     return result(CANNOT, "a changed path the reader cannot read", unreadable);
   if (!changed.length) return result(NA, "no changed line under src/");
-  const report = readLcov(lcov, root);
+  const { report, alone } = merged(lcov, root, browser);
   if (!report.size) return result(CANNOT, "the coverage report lists no file");
   const absent = changed.filter(([file]) => !report.has(file)).map(([f]) => f);
   if (absent.length)
@@ -113,6 +146,7 @@ export function judge(diff: string, lcov: string, root: string): Result {
   let counted = 0;
   let noData = 0;
   const missed: string[] = [];
+  const browserAlone: string[] = [];
   for (const [file, lines] of changed) {
     const data = report.get(file)!; // every changed file is in the report (checked above)
     for (const n of lines) {
@@ -121,28 +155,38 @@ export function judge(diff: string, lcov: string, root: string): Result {
       else {
         counted++;
         if (!hits) missed.push(`${file}:${n}`);
+        else if (alone.has(`${file}:${n}`))
+          browserAlone.push(`browser: ${file}:${n}`);
       }
     }
   }
   const without = `${noData} changed line(s) without coverage data`;
   if (!counted) return result(NA, without);
   const covered = counted - missed.length;
-  const figure = `${covered}/${counted} changed lines covered (${((100 * covered) / counted).toFixed(1)} %), ${without}`;
+  const byBrowser = browserAlone.length
+    ? `, ${browserAlone.length} by the browser alone`
+    : "";
+  const figure = `${covered}/${counted} changed lines covered (${((100 * covered) / counted).toFixed(1)} %), ${without}${byBrowser}`;
   return covered * 100 >= counted * FLOOR
-    ? result(PASS, figure)
-    : result(FINDING, `${figure}; the floor is ${FLOOR} %`, missed);
+    ? result(PASS, figure, browserAlone)
+    : result(FINDING, `${figure}; the floor is ${FLOOR} %`, [
+        ...missed,
+        ...browserAlone,
+      ]);
 }
 
 /**
  * PRD-G1's release-wide floor, checked on every run: of the lines with data of the tracked source files under src/lib
- * (`sources`), at least FLOOR % are covered. Each file with an uncovered line is named with its count.
+ * (`sources`), at least FLOOR % are covered, by the test run or the browser figure. Each file with an uncovered line
+ * is named with its count.
  */
 export function libraryFloor(
   lcov: string,
   root: string,
   sources: string[],
+  browser?: Figure,
 ): Result {
-  const report = readLcov(lcov, root);
+  const { report } = merged(lcov, root, browser);
   const absent = sources.filter((f) => !report.has(f));
   if (absent.length)
     return result(
@@ -223,26 +267,56 @@ function sourceDiff(root: string, base: string): Result | string {
 }
 
 /**
- * The step. The reader must first find the planted uncovered line of its canary, in both of its figures; then the diff
- * to the base is read, and the shared test run's lcov report is judged when the diff changes a line under src/ or
- * src/lib holds a tracked source file. A push is checked on its pull request. A new file counts once it is tracked:
- * the diff to the working tree does not list an untracked file (CI's checkout has none).
+ * The browser figure of the repository's browser specs (check-repo.ts runs them on its own copy of the site): null when
+ * no browser spec is tracked, else the figure or the result that stopped the run.
  */
-export function check(root: string, list: Set<string>): Result {
+export type BrowserRun = (
+  root: string,
+  list: Set<string>,
+) => Promise<Result | Figure | null>;
+
+// The planted canary's line the test run missed and the browser figure must cover, and the one both missed
+const CANARY_MISSED = ["src/lib/canary.ts:5", "browser: src/lib/canary.ts:9"];
+
+/**
+ * The step. The reader must first find the planted uncovered line of its canary, in both of its figures, with the
+ * planted browser figure converted by the real converter covering the canary's other line; then the diff to the base is
+ * read, and the shared test run's lcov report, with the browser figure of `browser`, is judged when the diff changes a
+ * line under src/ or src/lib holds a tracked source file. A push is checked on its pull request. A new file counts once
+ * it is tracked: the diff to the working tree does not list an untracked file (CI's checkout has none).
+ */
+export async function check(
+  root: string,
+  list: Set<string>,
+  browser: BrowserRun,
+): Promise<Result> {
   const planted = canaries("diff-coverage");
   const plantedLcov = readFileSync(join(planted, "lcov.info"), "utf8");
+  // A canary without its planted V8 coverage gives an empty figure, which misses its line
+  const v8 = join(planted, "v8.json");
+  const plantedFigure = await browserFigure(
+    planted,
+    join(planted, "site", "dist"),
+    existsSync(v8)
+      ? (JSON.parse(readFileSync(v8, "utf8")) as ScriptCoverage[])
+      : [],
+  );
   const canary = [
     judge(
       readFileSync(join(planted, "change.diff"), "utf8"),
       plantedLcov,
       planted,
+      plantedFigure,
     ),
-    libraryFloor(plantedLcov, planted, ["src/lib/canary.ts"]),
+    libraryFloor(plantedLcov, planted, ["src/lib/canary.ts"], plantedFigure),
   ];
-  if (canary.some((r) => r.code !== FINDING))
+  if (
+    canary.some((r) => r.code !== FINDING) ||
+    canary[0].details.join() !== CANARY_MISSED.join()
+  )
     return result(
       CANNOT,
-      "the reader did not find the canary's uncovered line",
+      "the reader did not find the canary's uncovered line through the browser figure",
       canary.map((r) => r.summary),
     );
   const base = baseCommit(root);
@@ -267,8 +341,16 @@ export function check(root: string, list: Set<string>): Result {
       run.error ? [run.error] : tail(run.out),
     );
   const text = readFileSync(lcov, "utf8");
-  const lines = judge(diff, text, root);
-  return sources.length
-    ? both(lines, libraryFloor(text, root, sources))
+  const figure = await browser(root, list);
+  if (figure && !(figure instanceof Map)) return figure;
+  const lines = judge(diff, text, root, figure ?? undefined);
+  const r = sources.length
+    ? both(lines, libraryFloor(text, root, sources, figure ?? undefined))
     : lines;
+  return figure
+    ? r
+    : result(r.code, r.summary, [
+        "no tracked browser spec: Vitest's figure alone",
+        ...r.details,
+      ]);
 }

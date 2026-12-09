@@ -2,7 +2,7 @@
 // page links and every earlier view of the site, opened at its own address, raises no policy violation, logs no
 // console error, fails no request and has no serious or critical axe violation (none at all where a statement asks
 // it).
-import { expect, test } from "@playwright/test";
+import { expect, test } from "./fixture.ts";
 import { release } from "../src/release.ts";
 import { listOf, open } from "./csp.ts";
 import { axeClean, settled } from "./reads.ts";

@@ -1,6 +1,6 @@
 // The sort statements that need a real engine (spec/table.md section 7), against site/sort.html and, with no token
 // defined, site/sort-plain.html.
-import { expect, test, type Page } from "@playwright/test";
+import { expect, test, type Page } from "./fixture.ts";
 import {
   axeClean,
   expectNoToken,

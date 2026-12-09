@@ -1,7 +1,7 @@
 // The statements of the filter dialog and its fields (spec/table.md section 11), against site/filter-dialog.html. The
 // dialog is a popover, and an empty popover has no box, so a test counts the dialog by its role and name and never asks
 // whether it is visible.
-import { expect, test, type Locator, type Page } from "@playwright/test";
+import { expect, test, type Locator, type Page } from "./fixture.ts";
 import { paste } from "./reads.ts";
 
 type DialogWindow = Window & {
