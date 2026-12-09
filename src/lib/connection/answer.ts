@@ -24,7 +24,10 @@ const failure = (message: string, code: unknown): Error =>
 const mismatch = (reason: string, code: unknown = null): Error =>
   failure(`${MISMATCH}: ${reason}.`, code);
 
-function read<Row>(body: unknown, sent: number): Answer<Row> | Error {
+function read<Row>(
+  body: unknown,
+  sent: number | undefined,
+): Answer<Row> | Error {
   if (typeof body !== "object" || body === null)
     return mismatch("it is not an object");
   const { data, draw, error, errorCode, recordsFiltered, recordsTotal } =
@@ -46,11 +49,15 @@ function read<Row>(body: unknown, sent: number): Answer<Row> | Error {
   );
 }
 
+// Whether an answer's `draw` fits: not given, no request sent (a given first page), or read as the one `sent`
+const drawMatches = (draw: unknown, sent: number | undefined): boolean =>
+  draw === undefined || sent === undefined || readCount(draw) === sent;
+
 // The answer, or the mismatch when a count is not a count or a `draw` that is given is not the one `sent`
 function counted<Row>(
   rows: readonly Row[],
   counts: { draw: unknown; recordsFiltered: unknown; recordsTotal: unknown },
-  sent: number,
+  sent: number | undefined,
   code: unknown,
 ): Answer<Row> | Error {
   const { draw, recordsFiltered, recordsTotal } = counts;
@@ -60,17 +67,18 @@ function counted<Row>(
   const unfilteredTotal = readCount(recordsTotal);
   if (unfilteredTotal === undefined)
     return mismatch("recordsTotal is not a count", code);
-  if (draw !== undefined && readCount(draw) !== sent)
+  if (!drawMatches(draw, sent))
     return mismatch("draw is not the one sent", code);
   return { rows, total, unfilteredTotal };
 }
 
 // An answer body read as given: its `data` is the rows, the list itself, each count is read by `readCount`, and a
-// `draw` that is given must read to `sent`, the draw of the request answered. An `Error` when the answer's `error` is
+// `draw` that is given must read to `sent`, the draw of the request answered (no check when `sent` is undefined: an
+// answer the helper did not ask for, loaded on the server). An `Error` when the answer's `error` is
 // truthy, when a check fails, naming the first one, or when a property of the body throws when read.
 export function readAnswer<Row>(
   body: unknown,
-  sent: number,
+  sent: number | undefined,
 ): Answer<Row> | Error {
   try {
     return read(body, sent);

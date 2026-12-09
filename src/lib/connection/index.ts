@@ -5,6 +5,7 @@
  * @module connection
  */
 export { createConnection } from "./connection.svelte.js";
+export { createConnectionRequest } from "./request.js";
 export type {
   Connection,
   ConnectionColumn,
@@ -13,4 +14,6 @@ export type {
   ConnectionParamsOptions,
   ConnectionQuery,
   ConnectionRequest,
+  ConnectionRequestFor,
+  ConnectionRequestOptions,
 } from "./types.ts";

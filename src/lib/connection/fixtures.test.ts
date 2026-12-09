@@ -1,10 +1,12 @@
 import { render } from "@testing-library/svelte";
 import { createHash } from "node:crypto";
 import { readFileSync } from "node:fs";
+import { isAbsolute } from "node:path";
 import { fileURLToPath } from "node:url";
 import { describe, expect, it, vi } from "vitest";
 import { useConsoleErrors } from "../../../test/console-spy.ts";
 import Probe from "../../../test/ConnectionProbe.svelte";
+import { FIXTURE } from "../../../test/connection-harness.ts";
 import type {
   Connection,
   ConnectionColumn,
@@ -14,7 +16,6 @@ import type {
 
 // The fixture set of CONN-37: datatables-backend's gate reads this file at a pinned commit. Rewrite it with
 // `pnpm test src/lib/connection/fixtures.test.ts -u` and review the diff.
-const FIXTURE = "../../../test/fixtures/connection-requests.json";
 
 // The map M of spec/connection.md, and a fourth entry without name or id whose booleans are false
 const COLUMNS: ConnectionColumn[] = [
@@ -183,7 +184,9 @@ const CODES = [
 
 // The file's bytes, and their checksum
 const bytes = (path: string): Buffer =>
-  readFileSync(fileURLToPath(new URL(path, import.meta.url)));
+  readFileSync(
+    isAbsolute(path) ? path : fileURLToPath(new URL(path, import.meta.url)),
+  );
 const sha256 = (path: string): string =>
   createHash("sha256").update(bytes(path)).digest("hex");
 

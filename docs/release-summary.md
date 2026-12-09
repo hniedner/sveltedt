@@ -1,10 +1,11 @@
 ## What changed for adopters
 
-- Large pages show their first rows sooner: when more than 250 rows with ids not drawn yet come at once (a mount or a new page), the table now draws the first 100 at once and then 250 more after each frame, where it drew 250 each time. On the reference page of 1,000 rows by 15 columns, the first frame of a page swap took a quarter to a third less time and a mount's about 40 % less (Chromium on a developer machine, medians of 30). Drawing all the rows takes slightly longer, about 5 to 8 % on that page, and 1,000 rows come in five parts, not four. 250 or fewer new rows are still drawn at once.
+- A first page loaded on the server: `createConnection` takes a new option, `answer`, the answer body your server loaded for the initial `query` (in a SvelteKit `load` function, for example). The table shows it from the start, so the server's HTML already holds its rows and the pager, and no request goes out on mount; the helper's first request then sends `draw=2`, as DataTables does after `deferLoading`. An `answer` that cannot be read, or a query that sorts or filters by a column id no map entry serves, starts the table in its failed state with "Try again", and `onerror` is called once, at mount, so never on the server.
+- `createConnectionRequest(options, query)`, a new export of `@coding_doc/sveltedt/connection`: the request the helper sends for a query with the given column map and `form`, as `draw=1`, so a server load can fetch the first page from a DataTables backend with exactly that request. It returns `URLSearchParams` in the bracketed or dotted form and the plain object for `form: "json"`, typed by the `form` you pass, and throws, with the message `onerror` would receive, when the query names a column id no map entry serves.
 
 ## Upgrade impact
 
-Not breaking. An application or a test that reads the rows right after a change of more than 250 new rows finds 100 drawn, not 250, and one that waits for every row waits for one more part: wait for the last row (`waitFor`, `expect.poll`), or run the timers with an async call in a test with fake timers (`await vi.runAllTimersAsync()`), as before.
+Not breaking. A connection created without `answer` behaves as before.
 
 ## Security
 
