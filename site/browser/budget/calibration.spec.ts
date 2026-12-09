@@ -20,6 +20,7 @@ import {
 
 // Each record's figures table: the label of each action's row, whose last two cells are its budget and target
 interface Calibrated {
+  statement: string;
   file: string;
   rows: Record<string, string>;
   budgets: Record<string, number>;
@@ -27,12 +28,14 @@ interface Calibrated {
 }
 const RECORDS: Calibrated[] = [
   {
+    statement: "TIME-01",
     file: RECORD,
     rows: { mount: "mount", swap: "page swap", select: "selection change" },
     budgets: BUDGETS,
     targets: TARGETS,
   },
   {
+    statement: "LOCAL-47",
     file: LOCAL_RECORD,
     rows: { page: "page change", sort: "new sort", filter: "new filter" },
     budgets: LOCAL_BUDGETS,
@@ -64,8 +67,8 @@ test.describe("TIME-02, the budgets are their record's and hold only where it me
       "a new label, Chromium major or Svelte minor needs a recalibration record (PRD-P2)",
     ).toEqual(CALIBRATED);
   });
-  for (const { file, rows, budgets, targets } of RECORDS)
-    test(`${file} names the label, versions and budgets budgets.ts holds`, () => {
+  for (const { statement, file, rows, budgets, targets } of RECORDS)
+    test(`${file} names the label, versions and ${statement}'s budgets budgets.ts holds`, () => {
       const record = readFileSync(file, "utf8");
       expectCalibrated(record);
       // Every action budgets.ts holds has its row
