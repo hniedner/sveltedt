@@ -242,19 +242,20 @@ async function open(
   // a second miss fails the test. A late phrase after the capture's 1 s of silence is not caught here (none in 270
   // focus steps of the #730 runs); it joins the test's first capture, and that row fails if the late focus moved the
   // reading cursor.
-  const why = (heard: string): string =>
-    heard === ""
-      ? "NVDA spoke nothing within 15 s of the focus step's Ctrl+Home"
-      : `the focus step's keys ran late ("${heard}")`;
-  let said = await nvda.lastSpokenPhrase();
-  if (oneAnnouncement(said)) return;
-  const description = `${why(said)}: Ctrl+Home again`;
+  // What a capture that is not one announcement heard: nothing within the patch's first-phrase wait, or more phrases
+  const heard = (said: string): string =>
+    said === "" ? "nothing within 15 s" : `"${said}"`;
+  const first = await nvda.lastSpokenPhrase();
+  if (oneAnnouncement(first)) return;
+  const description = `the focus step's Ctrl+Home heard ${heard(first)}: Ctrl+Home again`;
   testInfo.annotations.push({ type: "repaired", description });
   console.warn(`${testInfo.title}: ${description}`);
   await nvda.press("Control+Home");
-  said = await nvda.lastSpokenPhrase();
-  if (!oneAnnouncement(said))
-    throw new Error(`Could not check: ${why(said)}, after Ctrl+Home again`);
+  const again = await nvda.lastSpokenPhrase();
+  if (!oneAnnouncement(again))
+    throw new Error(
+      `Could not check: the focus step's Ctrl+Home heard ${heard(first)}, and Ctrl+Home again heard ${heard(again)}`,
+    );
 }
 
 test("the table, its rows and a cell with its header", async ({
