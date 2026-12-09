@@ -31,7 +31,10 @@ interface Run {
 interface Press {
   start: number;
   end: number;
+  // The row's box, which the table's click handler sets from `isSelected`, and the header box's mixed state, which
+  // only the table's render after the press sets
   checked: boolean;
+  mixed: boolean;
 }
 type Logged = Window & {
   __frames: { at: number; rows: number }[];
@@ -106,7 +109,11 @@ function install(): void {
     });
   };
   w.__run = (next) =>
-    new Promise((resolve) => {
+    new Promise((resolve, reject) => {
+      // evaluate() has no timeout of its own: a page that draws no frame fails here, named, after 30 s
+      setTimeout(() => {
+        reject(new Error("no frame within 30 s of the run's start"));
+      }, 30_000);
       const old = new Set(document.querySelectorAll("tbody tr"));
       for (const row of old) w.__old.add(row);
       w.__frames.length = 0;
@@ -130,7 +137,13 @@ function install(): void {
       const box = event.target;
       if (!(box instanceof HTMLInputElement) || !box.closest("tbody")) return;
       afterNextFrame((end) => {
-        w.__presses.push({ start: event.timeStamp, end, checked: box.checked });
+        const head = document.querySelector("thead input[type=checkbox]");
+        w.__presses.push({
+          start: event.timeStamp,
+          end,
+          checked: box.checked,
+          mixed: head instanceof HTMLInputElement && head.indeterminate,
+        });
       });
     },
     { capture: true },
@@ -141,7 +154,10 @@ function install(): void {
 const idle = (page: Page): Promise<void> =>
   page.evaluate(
     () =>
-      new Promise<void>((resolve) => {
+      new Promise<void>((resolve, reject) => {
+        setTimeout(() => {
+          reject(new Error("no frame within 30 s of the pause's start"));
+        }, 30_000);
         requestAnimationFrame(() =>
           requestAnimationFrame(() => setTimeout(resolve, 100)),
         );
@@ -262,10 +278,12 @@ async function presses(page: Page, plant: string): Promise<Figures> {
   const logged = await page.evaluate(
     () => (window as unknown as Logged).__presses,
   );
+  // The first 15 presses select, the next 15 clear: some rows of the page stay selected until the last
   for (const [at, press] of logged.entries())
-    expect(press.checked, `press ${at}: ${JSON.stringify(press)}`).toBe(
-      at < 15,
-    );
+    expect(
+      { checked: press.checked, mixed: press.mixed },
+      `press ${at}: ${JSON.stringify(press)}`,
+    ).toEqual({ checked: at < 15, mixed: at < RUNS - 1 });
   return {
     times: logged.map((press) => press.end - press.start),
     parts: [],

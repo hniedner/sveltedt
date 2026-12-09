@@ -475,7 +475,7 @@ test("budget: a marked test under site/browser/budget/ counts its marker when it
     ),
     /1 test\(s\) in 1 file\(s\) passed; 1 marker\(s\) with passing tests in every engine/,
   );
-  // The marked test failed: the marker has no passing test
+  // The marked test failed: a finding, so the step passes no marker
   assert.match(
     expect(
       "budget",
