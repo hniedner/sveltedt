@@ -26,9 +26,7 @@ const columns = [
 ];
 
 type Props = Partial<DataTableProps<Item>>;
-// Props the types do not allow (invalid values), and the sticky props, which the types hold only once the feature is
-// built: a cast, so the run, not the compiler, is the proof
-const given = (props: object): Props => props;
+// A value the types do not allow: a cast, so the run, not the compiler, is the proof
 const cast = (value: unknown): never => value as never;
 
 function mount(props: Props = {}) {
@@ -51,7 +49,7 @@ describe("STK-11", () => {
   describe.each([
     ["stickyHeader left out", {}],
     ["stickyHeader on", { stickyHeader: true }],
-  ])("%s", (_, sticky) => {
+  ] as const)("%s", (_, sticky) => {
     it.each([
       ["-1", -1],
       ["NaN", Number.NaN],
@@ -59,7 +57,7 @@ describe("STK-11", () => {
     ])(
       "stickyTop %s shows only the fixed alert, no table, and logs the code",
       (_, stickyTop) => {
-        const { container } = mount(given({ ...sticky, stickyTop }));
+        const { container } = mount({ ...sticky, stickyTop });
         expect(
           screen.getAllByRole("alert").map((alert) => alert.textContent),
         ).toEqual(["This table cannot be shown."]);
@@ -69,11 +67,28 @@ describe("STK-11", () => {
     );
   });
 
+  it.each([
+    ['the text "true"', "true"],
+    ["the number 1", 1],
+  ])(
+    "stickyHeader %s shows only the fixed alert, no table, and logs variantInvalid",
+    (_, stickyHeader) => {
+      const { container } = mount({ stickyHeader: cast(stickyHeader) });
+      expect(
+        screen.getAllByRole("alert").map((alert) => alert.textContent),
+      ).toEqual(["This table cannot be shown."]);
+      expect(container.querySelector("table")).toBeNull();
+      expect(errors()).toEqual([
+        "SvelteDT: variantInvalid: A table variant setting is not valid.",
+      ]);
+    },
+  );
+
   // The refusal alone passes when the feature is broken: a valid offset still shows the table
   it.each([0, 48, 48.5])(
     "stickyTop %s with stickyHeader shows the table",
     (stickyTop) => {
-      mount(given({ stickyHeader: true, stickyTop }));
+      mount({ stickyHeader: true, stickyTop });
       expect(screen.getByRole("table")).toBeTruthy();
       expect(screen.queryByRole("alert")).toBeNull();
       expect(errors()).toEqual([]);
@@ -120,7 +135,7 @@ describe("STK-11", () => {
       "SvelteDT: detailInvalid: The row details are not valid.",
     ],
   ])("with %s, the line names the first fault", (_, props, line) => {
-    mount(given({ ...props, stickyHeader: true, stickyTop: -1 }));
+    mount({ ...props, stickyHeader: true, stickyTop: -1 });
     expect(errors()).toEqual([line]);
   });
 });

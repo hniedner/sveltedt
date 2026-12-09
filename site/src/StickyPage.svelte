@@ -14,8 +14,9 @@
   //   ?cols=30          30 columns, the 27 after Date holding a 150 px wide text (STK-09)
   //   ?due              a positioned element "Due" after each link (STK-16)
   //   ?tokens=light     the example token set, `light` or `dark`; not given: no token defined
-  // The button "Turn on stickyHeader", outside the table, turns `stickyHeader` on after the mount; "Before the table"
-  // is the focusable element just before it.
+  // The button "Turn on stickyHeader", outside the table, turns `stickyHeader` on after the mount, and "Set stickyTop to
+  // 250" sets `stickyTop` to 250 after it (the bar follows); "Before the table" is the focusable element just before the
+  // table.
   interface Item {
     id: string;
     name: string;
@@ -28,9 +29,9 @@
     document.documentElement.dataset.theme = tokens;
 
   let stickyHeader = $state(params.has("stickyHeader"));
-  const stickyTop = params.has("stickyTop")
-    ? Number(params.get("stickyTop"))
-    : undefined;
+  let stickyTop = $state(
+    params.has("stickyTop") ? Number(params.get("stickyTop")) : undefined,
+  );
   const wide = Number(params.get("cols") ?? 3);
   const due = params.has("due");
 
@@ -92,6 +93,9 @@
   <h1>Sticky header</h1>
   <button type="button" onclick={() => (stickyHeader = true)}>
     Turn on stickyHeader
+  </button>
+  <button type="button" onclick={() => (stickyTop = 250)}>
+    Set stickyTop to 250
   </button>
   <button type="button">Before the table</button>
   <DataTable

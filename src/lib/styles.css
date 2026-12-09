@@ -518,8 +518,8 @@
 
 /* The marks of a drag (COL-39), each drawn by a border on a placed pseudo-element, so forced colours keep it and it
    takes no room: a dashed frame inside the dragged column's header cell, and a line along the edge of the header cell
-   where it would land. The cell anchors its mark only while marked. A sticky header cell's rule (section 14) must come
-   after this one, which it ties with, so a marked cell stays sticky; sticky anchors the mark as well */
+   where it would land. The cell anchors its mark only while marked. A sticky column's header cell rule (section 14)
+   must come after this one, which it ties with, so a marked cell stays sticky; sticky anchors the mark as well */
 /* @spec("COL-39") */
 .sdt-dragged,
 .sdt-drop-start,

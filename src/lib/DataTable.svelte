@@ -209,6 +209,7 @@ The data table. Its props are {@link DataTableProps}.
     striped,
     hover,
     cellBorders,
+    stickyHeader,
     stickyTop,
     emptyOption: words.emptyOption,
   });
@@ -627,6 +628,8 @@ The data table. Its props are {@link DataTableProps}.
     return () => {
       observer.disconnect();
       list?.removeEventListener("change", update);
+      // The next list decides afresh, so a header turned off and on again shows no frame of the old answer
+      fits = false;
     };
   });
   const stuck = $derived(flow && fits);

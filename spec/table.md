@@ -5257,7 +5257,7 @@ scrolls its body rows under it.
   | 48, with the bar | within 1 px of 48 |
 
   The first body row visible below the header is not row 1. Without `stickyHeader`, the header row scrolls out of
-  view with the table. The header's boxes are its cells': a stuck cell leaves its row's box in the flow.
+  view with the table. The header's boxes are its cells'.
 - Reason: column labels stay readable on long pages, below the application's bar (PRD-B14).
 - Layer: real browser (Chromium, Firefox, WebKit).
 - Traces: PRD-B14.
@@ -5274,6 +5274,7 @@ viewport's height; otherwise it scrolls with the table.
   | the 320 view (320 by 256) | 48 | scrolled out of view with the table |
   | 1280 by 800, then the viewport resized to 1280 by 256 | 48 | scrolled out of view, after the resize |
   | 1280 by 256, then resized to 1280 by 800 | 48 | sticks at 48, after the resize |
+  | 1280 by 800 | 48, then 250 (250 plus the header is over 240) | sticks at 48, then scrolled out of view with the table |
 
 - Reason: on small or zoomed screens a sticky band would take the page (PRD-B14; Understanding Reflow advises static
   positioning there).
@@ -5437,6 +5438,7 @@ the code below.
   | Invalid input | Code | Console text (development) |
   |---|---|---|
   | `stickyTop` is -1, `NaN` or `Infinity` | `stickyTopInvalid` | "The sticky top offset is not a valid number." |
+  | `stickyHeader` is `"true"` or 1 (null or undefined is the default, false) | `variantInvalid` | "A table variant setting is not valid." |
 
   With several faults at once, the console line names the faults of RND-05, SORT-15, FILT-32, COL-25, SEL-10 and
   CHILD-09 first, in that order.

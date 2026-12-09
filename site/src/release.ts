@@ -30,7 +30,7 @@ export const release: Release = {
         {
           label: "The sticky page with a 48 px bar",
           href: "/sticky.html?stickyHeader&stickyTop=48&bar",
-          shows: "Go 200",
+          shows: "Go Row 200",
         },
       ],
     },

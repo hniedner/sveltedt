@@ -23,7 +23,7 @@ const box = (display: string, position: string, boxSizing: string): Values => ({
 const region = box("block", "relative", "border-box");
 const table = {
   ...box("table", "static", "border-box"),
-  "border-collapse": "collapse",
+  "border-collapse": "separate",
 };
 const caption: Values = {
   ...box("block", "absolute", "border-box"),

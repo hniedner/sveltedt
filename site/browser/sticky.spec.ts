@@ -2,7 +2,8 @@
 // site/sticky.html: 200 rows, the columns Name (sortable), Code and Date (a link "Go <row>" in each cell), the
 // document scrolling, the viewport 1280 by 800 CSS px unless a describe names the zoom view (640 by 400 at factor 2)
 // or the 320 view (320 by 256 at factor 4) of PRD section 4.3. The query turns on `stickyHeader`, sets `stickyTop`,
-// adds the bar, 30 columns, the "Due" elements and a token set; "Turn on stickyHeader" turns the prop on after the mount.
+// adds the bar, 30 columns, the "Due" elements and a token set; "Turn on stickyHeader" turns the prop on after the mount
+// and "Set stickyTop to 250" sets the offset to 250 after it.
 import { inflateSync } from "node:zlib";
 import { expect, test, type Locator, type Page } from "@playwright/test";
 import { channels } from "./colours.ts";
@@ -15,8 +16,8 @@ const NARROW = { viewport: { width: 320, height: 256 }, deviceScaleFactor: 4 };
 
 const region = (page: Page) =>
   page.getByRole("region", { name: "Items table" });
-// The header row as it is drawn: its first cell. Where the row's own box stays in the flow and the cells stick (a
-// th with `position: sticky`), the row's box is not where the header is seen
+// The header as it is drawn: its first cell. The whole `thead` sticks and the header's boxes are its cells' (STK-01),
+// so the first cell's box is where the header is seen, whatever the row's own box does
 const headerRow = (page: Page) => page.locator("thead th").first();
 const sortButton = (page: Page) => page.getByRole("button", { name: /^Name/ });
 const before = (page: Page) =>
@@ -125,6 +126,21 @@ test.describe("STK-04, the header is sticky only while stickyTop plus its height
     });
   });
 
+  test.describe("1280 by 800, the offset changes", () => {
+    test.use({ viewport: VIEW });
+    test("stickyTop 48, then 250 (250 plus the header is over 240): sticks at 48, then scrolled out of view with the table", async ({
+      page,
+    }) => {
+      await start(page, "?stickyHeader&stickyTop=48&bar");
+      await expectHeaderHeight(page);
+      await scrollTo(page, 3000);
+      await expectStuckAt(page, 48);
+      await page.getByRole("button", { name: "Set stickyTop to 250" }).click();
+      await scrollTo(page, 3000);
+      await expectScrolledAway(page);
+    });
+  });
+
   test.describe("the zoom view", () => {
     test.use(ZOOM);
     test("stickyTop 100: scrolled out of view with the table", async ({
@@ -178,10 +194,54 @@ async function tabFromBefore(page: Page, browserName: string): Promise<string> {
   });
 }
 
-// The region is no scroll container, the document scrolls sideways, and Tab leads to the sort button of Name
+// The table is reachable: at the start of the page the region lies inside the root and Name's header cell is in the
+// viewport (a region as wide as the table, left to overflow an end-justified root towards its start, would put them
+// out of reach of any scroll); at the end of it the last column's header cell is in the viewport
+async function expectReachable(page: Page): Promise<void> {
+  await page.evaluate(() => window.scrollTo(0, 0));
+  await expect.poll(() => page.evaluate(() => window.scrollX)).toBe(0);
+  // The root has no role: its class is the only handle on the box the region must stay within
+  const sides = () =>
+    page.evaluate(() => {
+      const root = document.querySelector(".sdt")!.getBoundingClientRect();
+      const box = document
+        .querySelector("[role=region]")!
+        .getBoundingClientRect();
+      return { left: box.left, width: box.width, rootWidth: root.width };
+    });
+  const at = await sides();
+  expect(at.left).toBeGreaterThanOrEqual(0);
+  expect(at.width).toBeLessThanOrEqual(at.rootWidth + 1);
+  await expect(
+    page.getByRole("columnheader", { name: /^Name/ }),
+  ).toBeInViewport();
+  await page.evaluate(() =>
+    window.scrollTo(document.documentElement.scrollWidth, 0),
+  );
+  await expect
+    .poll(() => page.evaluate(() => window.scrollX))
+    .toBeGreaterThan(0);
+  const end = await page.evaluate(() => ({
+    last: document
+      .querySelector("thead tr")!
+      .lastElementChild!.getBoundingClientRect().right,
+    inner: innerWidth,
+    scrollWidth: document.documentElement.scrollWidth,
+    table: document.querySelector("table")!.getBoundingClientRect().width,
+  }));
+  expect(end.last).toBeLessThanOrEqual(end.inner + 1);
+  // scrollWidth is a whole number, the table's width is not
+  expect(end.scrollWidth).toBeGreaterThanOrEqual(end.table - 1);
+  await page.evaluate(() => window.scrollTo(0, 0));
+  await expect.poll(() => page.evaluate(() => window.scrollX)).toBe(0);
+}
+
+// The region is no scroll container, the table is reachable, the document scrolls sideways, and Tab leads to the sort
+// button of Name
 async function expectNoStop(page: Page, browserName: string): Promise<void> {
   await expect(region(page)).toHaveCSS("overflow-x", "visible");
   await expect(region(page)).toHaveCSS("overflow-y", "visible");
+  await expectReachable(page);
   // The document scrolls sideways: a scroll to 2000 CSS px lands there (the scroll itself is read, not the root's
   // scrollWidth)
   await page.evaluate(() => window.scrollTo(2000, 0));
@@ -312,7 +372,53 @@ test.describe("STK-16, a stuck header paints over the rows under it and keeps it
       expect((await probe(page)).offenders).toEqual([]);
     });
 
-  test("tokens none: the pixel row 1 px above the header's bottom edge, under Code, has the rule's colour", async ({
+  for (const [tokens, query] of [
+    ["none", ""],
+    ["the example token set", "&tokens=light"],
+  ] as const)
+    test(`tokens ${tokens}: a Due element under the header's padding shows the header's own surface, not itself`, async ({
+      page,
+    }) => {
+      await startStuck(page, query);
+      // The topmost-element check ignores transparency: a header with no background lets the Due element's own red
+      // (sticky.css) show through, which only a pixel read sees. The point is the Due box's first CSS px, inside the
+      // header's box and left of where a header's text is
+      const at = await page.evaluate(() => {
+        const header = document
+          .querySelector("thead tr")!
+          .getBoundingClientRect();
+        const cell = document
+          .querySelector("thead th")!
+          .getBoundingClientRect();
+        for (const due of document.querySelectorAll(".due")) {
+          const box = due.getBoundingClientRect();
+          const y = Math.floor(box.top + box.height / 2);
+          if (
+            y > cell.top + 1 &&
+            y < cell.bottom - 1 &&
+            box.left > header.left &&
+            box.left + 1 < header.right
+          )
+            return { x: box.left + 1, y };
+        }
+        return null;
+      });
+      if (at === null)
+        throw new Error("could not check: no Due under the header");
+      // The header's surface as the stylesheet names it, resolved by the browser (a probe element, as `Canvas` is a
+      // system colour that the computed style of a transparent row does not give)
+      const surface = await page.evaluate(() => {
+        const probe = document.createElement("div");
+        probe.style.backgroundColor = "var(--sdt-surface, Canvas)";
+        document.body.append(probe);
+        const colour = getComputedStyle(probe).backgroundColor;
+        probe.remove();
+        return colour;
+      });
+      expectColour(await pixelAt(page, at.x, at.y), surface);
+    });
+
+  test("tokens none: the pixel row at the header's bottom edge, under Code, has the rule's colour, whichever row the edge rounds to", async ({
     page,
   }) => {
     await startStuck(page, "");
@@ -330,8 +436,13 @@ test.describe("STK-16, a stuck header paints over the rows under it and keeps it
       .getByText("Bar", { exact: true })
       .evaluate((element) => getComputedStyle(element).backgroundColor);
     expectColour(await pixelAt(page, 640, 10), bar);
+    // A fractional bottom edge: the last painted pixel row is the one before the rounded edge
     expectColour(
-      await pixelAt(page, cell.x + cell.width / 2, cell.y + cell.height - 1),
+      await pixelAt(
+        page,
+        cell.x + cell.width / 2,
+        Math.round(cell.y + cell.height) - 1,
+      ),
       rule,
     );
   });

@@ -124,9 +124,14 @@ export interface RecordedMediaList {
 // (vi.unstubAllGlobals). Returns the lists in the order they were made. Stated limit: a list the table obtains by
 // another call than `matchMedia` is not seen. The sticky header watches the viewport only where it can also observe
 // the header row's height, so `ResizeObserver` (jsdom has none either) is replaced too, by one that reports once when
-// an element is observed, as a browser does.
-export function recordMediaLists(): RecordedMediaList[] {
+// an element is observed, as a browser does, and again on `report()` (a change of the row's height) for every observer
+// not yet disconnected.
+export function recordMediaLists(): {
+  lists: RecordedMediaList[];
+  report: () => void;
+} {
   const lists: RecordedMediaList[] = [];
+  const live = new Set<() => void>();
   vi.stubGlobal(
     "ResizeObserver",
     class {
@@ -135,9 +140,12 @@ export function recordMediaLists(): RecordedMediaList[] {
         this.#report = report;
       }
       observe(): void {
+        live.add(this.#report);
         this.#report();
       }
-      disconnect(): void {}
+      disconnect(): void {
+        live.delete(this.#report);
+      }
     },
   );
   vi.stubGlobal("matchMedia", (query: string) => {
@@ -163,5 +171,10 @@ export function recordMediaLists(): RecordedMediaList[] {
       dispatchEvent: () => false,
     };
   });
-  return lists;
+  return {
+    lists,
+    report: () => {
+      for (const report of [...live]) report();
+    },
+  };
 }

@@ -272,7 +272,9 @@ is in [What SvelteDT does not do yet](not-yet.md). SvelteDT holds:
   `stickyTop` plus its height is at most 30 % of the viewport's height, so on a small or zoomed screen it scrolls with
   the table; the region then scrolls nothing itself, so a wide table scrolls the page sideways, toolbar and status
   line included (proved in Chromium, Firefox and WebKit). The application keeps every ancestor's `overflow` at
-  `visible` or `clip`; a `stickyTop` that is not a finite number of 0 or more gets the alert.
+  `visible` or `clip` and gives a wide table a container that can grow, as it overflows and paints over what lies
+  beside it; the table becomes a stacking context. A `stickyTop` that is not a finite number of 0 or more, or a
+  `stickyHeader` that is not a boolean, gets the alert.
 
 What it does not do yet: [What SvelteDT does not do yet](not-yet.md).
 

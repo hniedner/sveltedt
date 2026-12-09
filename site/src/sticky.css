@@ -1,6 +1,6 @@
 /* The sticky page's own parts (spec/table.md section 14): the bar, which a script sizes to `stickyTop` through the
    CSSOM (the policy refuses a style attribute), the spacer that keeps the first element from lying under the bar at
-   the top of the page, a 150 px wide text and the positioned "Due" element */
+   the top of the page, a 150 px wide text and the positioned "Due" element (a solid red box, which a transparent header would show) */
 .bar {
   position: fixed;
   inset: 0 0 auto 0;
@@ -19,5 +19,8 @@
 }
 .due {
   position: relative;
+  padding-inline: 0.25rem;
+  background: #be123c;
+  color: #fff;
   margin-inline-start: 0.5rem;
 }

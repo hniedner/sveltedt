@@ -1,4 +1,4 @@
-import { fireEvent, render, screen } from "@testing-library/svelte";
+import { act, fireEvent, render, screen } from "@testing-library/svelte";
 import { describe, expect, it, vi } from "vitest";
 import {
   footprintProps,
@@ -11,11 +11,9 @@ import {
 import DataTable from "./DataTable.svelte";
 import type { DataTableProps } from "./types.ts";
 
-// `stickyHeader` is in the types only once the feature is built: a cast, so the run is the proof
-const sticky = (on: boolean): Partial<DataTableProps<FootprintRow>> => {
-  const props: object = { stickyHeader: on };
-  return props;
-};
+const sticky = (on: boolean): Partial<DataTableProps<FootprintRow>> => ({
+  stickyHeader: on,
+});
 
 // @spec("FOOT-02")
 describe("FOOT-02", () => {
@@ -81,13 +79,18 @@ describe("FOOT-02", () => {
 
   it("holds a change listener on a media query list while stickyHeader is on, and none on any list after unmount", async () => {
     try {
-      const lists = recordMediaLists();
+      const { lists, report } = recordMediaLists();
       const { rerender, unmount } = render(
         DataTable<FootprintRow>,
         footprintProps(sticky(true)),
       );
       // The positive state first: a list was watched, so "none held" below cannot pass for want of a watcher
       expect(lists.some((list) => list.added.has("change"))).toBe(true);
+      // The header's height changes: the observer reports again, and the table releases the first list before it
+      // watches the second (the release is the line under test: the first list ends with no listener)
+      await act(report);
+      expect(lists).toHaveLength(2);
+      expect(lists.map((list) => list.held())).toEqual([[], ["change"]]);
       await rerender(footprintProps(sticky(false)));
       await rerender(footprintProps(sticky(true)));
       unmount();
