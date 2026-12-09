@@ -12,10 +12,9 @@ import {
   type Page,
   type TestInfo,
 } from "@playwright/test";
-import { mkdirSync, writeFileSync } from "node:fs";
-import { join } from "node:path";
 import { open } from "../csp.ts";
 import { BUDGETS, SVELTE, TARGETS } from "./budgets.ts";
+import { RUNS, idle, median, report } from "./harness.ts";
 
 type Action = keyof typeof TARGETS;
 // One run of a mount or a page swap, in ms on the page's clock
@@ -46,7 +45,6 @@ type Logged = Window & {
   __budget: { set: (next: Record<string, unknown>) => void };
 };
 
-const RUNS = 30;
 // The reference page with the given query parts, empty ones left out
 const url = (parts: string[]): string =>
   `/budget.html?${parts.filter(Boolean).join("&")}`;
@@ -151,20 +149,6 @@ function install(): void {
     { capture: true },
   );
 }
-
-// The same pause before every run: two frames and 100 ms, so the run does not start in the wake of the last one
-const idle = (page: Page): Promise<void> =>
-  page.evaluate(
-    () =>
-      new Promise<void>((resolve, reject) => {
-        setTimeout(() => {
-          reject(new Error("no frame within 30 s of the pause's start"));
-        }, 30_000);
-        requestAnimationFrame(() =>
-          requestAnimationFrame(() => setTimeout(resolve, 100)),
-        );
-      }),
-  );
 
 const allDrawn = (page: Page): Promise<unknown> =>
   page.waitForFunction(
@@ -301,13 +285,6 @@ const MEASURE: Record<Action, (page: Page, plant: string) => Promise<Figures>> =
     select: presses,
   };
 
-// The median of an even count is the mean of the two middle figures
-const median = (figures: number[]): number => {
-  const sorted = [...figures].sort((a, b) => a - b);
-  const half = sorted.length / 2;
-  return (sorted[half - 1] + sorted[half]) / 2;
-};
-
 // The one comparison both tests of an action make: within its budget or not
 const within = (action: Action, figure: number): boolean =>
   figure <= BUDGETS[action];
@@ -330,11 +307,7 @@ async function measure(
     svelte: SVELTE,
     ...figures,
   };
-  const name = `${action}${planted ? "-planted" : ""}.json`;
-  const body = `${JSON.stringify(result, null, 2)}\n`;
-  mkdirSync(join("reports", "budget"), { recursive: true });
-  writeFileSync(join("reports", "budget", name), body);
-  await testInfo.attach(name, { body, contentType: "application/json" });
+  await report(testInfo, `${action}${planted ? "-planted" : ""}`, result);
   return result;
 }
 

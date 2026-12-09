@@ -12,6 +12,20 @@ export const BUDGETS: Record<keyof typeof TARGETS, number> = {
   swap: 200,
   select: 60,
 };
+// PRD-P4's time figures at 10,000 rows on the local reference page (LOCAL-47 of spec/local.md). A page change is held
+// to P2's page-swap budget, which PRD-P4 names; a new sort and a new filter have the target 500 ms, confirmed by the
+// owner, and the budgets LOCAL_RECORD fixes as RECORD fixes P2's. Until it does, LOCAL-47 asserts the targets.
+export const LOCAL_RECORD = "docs/decisions/017-local-time-budgets.md";
+export const LOCAL_TARGETS = {
+  page: BUDGETS.swap,
+  sort: 500,
+  filter: 500,
+} as const;
+export const LOCAL_BUDGETS: Record<keyof typeof LOCAL_TARGETS, number> = {
+  page: BUDGETS.swap,
+  sort: 500,
+  filter: 500,
+};
 // Where RECORD measured the budgets: the budget job's runs-on label, Chromium's major and Svelte's minor
 export const CALIBRATED = {
   runsOn: "ubuntu-24.04",
