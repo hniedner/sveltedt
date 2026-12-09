@@ -519,6 +519,8 @@ test("CON-51: the production first-page page shows the server load's first page,
       await expect(rows).toHaveText(first);
       await expect(pager).toContainText("Showing 1 to 5 of 20 rows");
       expect(sent).toEqual([]);
+      // The orders route answers `draw`; the load passes on only the fields the helper reads, so the HTML has none
+      expect(await page.content()).not.toMatch(/\bdraw\b/);
       const found = await rows.elementHandles();
       expect(found).toHaveLength(first.length);
       return found;

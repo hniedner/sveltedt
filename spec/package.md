@@ -1094,7 +1094,8 @@ request, and send the helper's first request, `draw=2`, on a press of "Page 2".
 - Example (consumer browser): the first-page page is the consumer's page at `/first-page`. Its server load
   (`+page.server.ts`) imports `createConnectionRequest` from `@coding_doc/sveltedt/connection` of the installed
   package, builds the request of the query `{ limit: 5 }` with the connection page's column map, fetches
-  `/connection/orders` with it (CON-15's route) and returns the answer body; the page passes that body as `answer`,
+  `/connection/orders` with it (CON-15's route) and returns of the answer only `data`, `recordsTotal`,
+  `recordsFiltered`, whether it reports an error and `errorCode` when it is a string; the page passes that as `answer`,
   with the same query and map, to `createConnection`, and renders `DataTable` (caption "Orders") and `Pagination`
   ("Orders pages") as the connection page does. The test records every request the page sends to
   `/connection/orders` from before it opens the page, opens `/first-page` in each engine with the page's entry scripts
@@ -1103,12 +1104,13 @@ request, and send the helper's first request, `draw=2`, on a press of "Page 2".
 
   | Step | The table's body rows (first cells) | The pager | Requests to `/connection/orders` |
   |---|---|---|---|
-  | server HTML, before any script of the app | "Order 07", "Order 03", "Order 15", "Order 01", "Order 20" | reads "Showing 1 to 5 of 20 rows" | none |
+  | server HTML, before any script of the app (holds no word `draw`) | "Order 07", "Order 03", "Order 15", "Order 01", "Order 20" | reads "Showing 1 to 5 of 20 rows" | none |
   | once hydrated | the same five row elements, with the same text | the same | none |
   | after a press of "Page 2" | "Order 11", "Order 05", "Order 18", "Order 09", "Order 13" | reads "Showing 6 to 10 of 20 rows" | one, with `draw=2`, `start=5`, `length=5` |
 
   Breaks that turn it red: a helper that ignores `answer` (the server's HTML then has no rows, and a request goes out
-  on mount); a helper that counts from draw 1 after it; the `./connection` entry removed from the packed manifest's
+  on mount); a helper that counts from draw 1 after it; a load that returns the whole answer body (its `draw` is in
+  the HTML); the `./connection` entry removed from the packed manifest's
   `exports` (the build cannot resolve the imports, and the check reports "could not check").
 - Reason: the option exists so the server's HTML shows rows and the browser sends nothing for them (PRD-B20);
   CONN-42 and CONN-43 prove it with the repository's source, this with a consumer's production build of the packed
