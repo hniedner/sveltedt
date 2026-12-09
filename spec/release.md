@@ -169,6 +169,7 @@ manifest declares for it, and `svelte` MUST be its only peer dependency.
   | a tracked `package.yaml` | finding (a manifest the scan does not read) |
   | a `postinstall` script in a tracked `tools/package.json`, no project of a workspace | finding (an install in `tools/` runs it) |
   | a workspace package's manifest starting with a byte-order mark | finding (pnpm drops the mark and reads it) |
+  | a `patchedDependencies` entry in the root's settings, the dependency pinned and the patch tracked | finding (SUP-10: `windows/` only) |
   | a job `env` `pnpm_config_dangerously_allow_all_builds` | finding (a setting by environment overrides the file) |
   | a step `env` `PNPM_CONFIG_HOME` in an action | finding (it brings a settings file the scan does not read) |
   | `pnpm/action-setup` with `package_json_file` | finding (it may take another manifest's pnpm) |
@@ -194,8 +195,8 @@ manifest declares for it, and `svelte` MUST be its only peer dependency.
   The allow-list is the settings' `allowBuilds`, a block mapping (or `{}`, or missing); each allowed entry carries its
   reason in a comment holding a letter after its value on the same line, or on the line directly above it.
   `strictDepBuilds: true` is written. The settings may hold only `packages`, `pmOnFail`, `allowBuilds`,
-  `strictDepBuilds`, `dangerouslyAllowAllBuilds` (`false` only), `minimumReleaseAge`, `minimumReleaseAgeExclude` and
-  `overrides`; any other key is a finding, because it is not read (`packages`, `pmOnFail`, the two release-age keys and
+  `strictDepBuilds`, `dangerouslyAllowAllBuilds` (`false` only), `minimumReleaseAge`, `minimumReleaseAgeExclude`,
+  `overrides` and `patchedDependencies` (judged in SUP-10: refused outside `windows/`); any other key is a finding, because it is not read (`packages`, `pmOnFail`, the two release-age keys and
   `overrides` are allowed and not judged here: none lets a dependency's script run). These rules are pnpm 12's, so the
   package manifest's `packageManager` is an exact pnpm 12 and it has no `devEngines.packageManager`. A settings file
   other than this one and those of SUP-10, and a manifest written as `package.yaml`, `package.yml` or `package.json5`,
@@ -315,7 +316,9 @@ consumer project's `/consumer` and the Windows tests' `/windows`, with grouped v
 
 **SUP-10** The own package-manager settings of each project with settings of its own, the consumer project
 (`consumer/`) and the Windows tests (`windows/`), MUST let no dependency install script run, except for the packages
-of the reviewed allow-list.
+of the reviewed allow-list, and MUST patch a dependency's code (`patchedDependencies`) only in the Windows tests: for
+the exact version their manifest pins, from a tracked `.patch` file directly in `windows/patches/`, for a package not
+allowed to build.
 - Examples (the scan reads each folder's `pnpm-workspace.yaml`, which the root's settings do not reach because the
   folder is not a member of the root's workspace (the consumer is a workspace of its own, with the members
   `consumer/plain/` and `consumer/bootstrap/`; the Windows tests have no members); each row is judged as in SUP-06;
@@ -338,16 +341,19 @@ of the reviewed allow-list.
   | `windows/` patching its pinned `@guidepup/guidepup` from a tracked `windows/patches/` file | passes |
   | the same patch entry in `consumer/pnpm-workspace.yaml` | finding |
   | a patch entry for a version `windows/package.json` does not pin | finding |
+  | a patch entry keyed by the version range `windows/package.json` pins | finding |
+  | a patch entry keyed by the package name alone | finding |
   | a patch entry whose file is not a tracked `windows/patches/` file | finding |
   | a patch entry whose file is `windows/package.json` | finding |
   | a patch entry for a package `allowBuilds` allows | finding |
+  | a patch entry for a package `allowBuilds` allows by version (`name@0.40.0: true`) | finding |
 
   For each folder the statement applies when the repository tracks its `package.json` or `pnpm-workspace.yaml`; with
   neither, it does not apply to that folder. Each folder's manifest and its `packages` entries are judged as the
-  root's in SUP-06 (an exact pnpm 12, no install hook). A patch of a dependency (`patchedDependencies`) is allowed in
-  `windows/` only, keyed by the exact version its manifest pins, from a tracked file of `windows/patches/`, for a
-  package not allowed to build (pnpm 12 builds a package whose patch adds a build script only under `allowBuilds`); what
-  a patch's code does is the pull request's review, not the scan's.
+  root's in SUP-06 (an exact pnpm 12, no install hook). A patch is judged by its key (`name@x.y.z`, as the manifest
+  pins it; pnpm also takes a range or the name alone, which the rule refuses), its file and the package's `allowBuilds`
+  entries by name, versioned keys included (pnpm 12 builds a package whose patch adds an install script only under
+  `allowBuilds`); what a patch's code does is the pull request's review, not the scan's.
 
   Break that turns it red: `esbuild: true` with no reason in the consumer's settings.
 - Reason: with settings like the root's (no build allowed, unlisted builds failing) the consumer's install refuses
