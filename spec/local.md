@@ -972,7 +972,8 @@ each run checked as there, and their medians written beside the 10,000-row figur
 These statements add no option. The **memory page** is the test site's `budget-memory.html` (PRD-P4): it holds
 `syntheticRows(n)` of the site's dataset from its load (n = 10,000, or the count of `?rows=`, 0 to 100,000) and, when
 the test starts it, creates the reactive wrapper over them with all 16 of its fields as columns, locale `en` and pages
-of 1000 rows, with no table; the test passes each step's sort and filters to the wrapper as the table would. The
+of 1000 rows, with no table (the page shows only its heading "Local source memory"); the test passes each step's
+sort and filters to the wrapper as the table would. The
 **heap figure** is Chromium's, over the DevTools Protocol: a forced collection, then `usedSize + backingStorageSize` of
 `Runtime.getHeapUsage`, read again until two readings agree. What the source **adds** at a step is that figure less
 the one read before the wrapper was created. The **sequence** is 17 steps: sort by Name; by Name and Salary; by Name,

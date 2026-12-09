@@ -56,6 +56,11 @@ test.describe("POL-04", () => {
         await expect(
           page.getByRole("navigation", { name: "Examples" }),
         ).toBeVisible();
+      // The local source's memory page holds no table either: its heading (spec/local.md section 9)
+      else if (file === "budget-memory.html")
+        await expect(
+          page.getByRole("heading", { level: 1, name: "Local source memory" }),
+        ).toBeVisible();
       // Any other page shows a table's region, an alert or (the pager page) a pager's nav
       else
         await expect(

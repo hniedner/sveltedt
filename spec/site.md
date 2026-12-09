@@ -398,6 +398,7 @@ time it has loaded and its table has rendered.
   | `index.html` (`GET /`) | the table's 25 body rows (LIST-01) |
   | `new.html`, the new page of section 10 (it holds no table) | the heading "New in this release" |
   | `gallery/index.html`, the gallery's index of section 14 (it holds no table) | its navigation "Examples" |
+  | `budget-memory.html`, the memory page of `spec/local.md` section 9 (it holds no table) | the heading "Local source memory" |
   | any other `.html` file of the build except `canary.html`, at its path | at least one region of a table (A11Y-09) or the alert of RND-05 |
 
   Break that turns it red: a `style` attribute on an element inside the `body` of the list page's `index.html`.
