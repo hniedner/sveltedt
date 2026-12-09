@@ -6545,6 +6545,7 @@ token MUST fall back to `inherit`.
   | the corner radius, `0.5rem` | the region, a button, a filter field | `border-top-left-radius` 8px |
   | the sort-mark size, `1rem` | a sort mark | `width` 16px |
   | the header vertical alignment, `top` | a header cell | `vertical-align` top |
+  | none, the header row's `vertical-align` top (the default middle first asserted) | a header cell | `vertical-align` top (the row's, inherited as without the token) |
   | the input padding, `0.5rem` | a filter field | `padding-inline-start` 8px |
 
   The tokens' names are those of THEME-02's table.

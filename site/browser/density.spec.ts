@@ -364,6 +364,22 @@ test.describe("THEME-37", () => {
     for (const cell of [body(page), header(page)])
       expect(await read(cell, "font-size")).toBe("20px");
   });
+  test("no token, the header row's vertical-align top: a header cell is top, as without the stylesheet", async ({
+    page,
+  }) => {
+    await open(page, LIST);
+    expect(
+      await read(header(page), "vertical-align"),
+      "the default differs from top",
+    ).toBe("middle");
+    await page
+      .locator("thead tr")
+      .first()
+      .evaluate((element: HTMLElement) => {
+        element.style.verticalAlign = "top";
+      });
+    expect(await read(header(page), "vertical-align")).toBe("top");
+  });
   for (const row of ROWS)
     test(`${row.token} ${row.value}: ${row.property} ${row.expected}`, async ({
       page,

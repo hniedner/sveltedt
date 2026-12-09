@@ -12,7 +12,7 @@
 
 ## Upgrade impact
 
-Not breaking. With no token set, the package's own defaults move in three places (measured in Chromium against the
+Not breaking. With no token set, the package's own defaults move in two places (measured in Chromium against the
 0.9.0 stylesheet); everything else is as before:
 
 - A field's inline padding (the search box, the filter fields, the page-size select) is now 0.625rem instead of
@@ -20,9 +20,6 @@ Not breaking. With no token set, the package's own defaults move in three places
   8.75 px.
 - The sort mark is 0.5rem wide and 5/8 of that tall instead of a fixed 8 by 5 px: the same at a 16 px root font size;
   at a 20 px root it is 10 by 6 px.
-- A header cell's vertical alignment is now set to `middle` by the stylesheet instead of inherited from its row: the
-  same unless your application sets `vertical-align` on the header row, which no longer reaches the header cells; set
-  `--sdt-header-align` instead.
 
 ## Security
 

@@ -119,12 +119,13 @@
   text-align: start;
 }
 
-/* The other size tokens of the cells (THEME-37): the font sizes inherit, so the table takes its container's; the
-   minimum row height is the body cells' height, which a cell's content still grows (THEME-19) */
+/* The other size tokens of the cells (THEME-37): the font sizes inherit, so the table takes its container's, and so
+   does the header cells' alignment, so a row's vertical-align still reaches them (middle by the browser's own sheet);
+   the minimum row height is the body cells' height, which a cell's content still grows (THEME-19) */
 /* @spec("THEME-37") */
 .sdt-th {
   font-size: var(--sdt-header-font-size, inherit);
-  vertical-align: var(--sdt-header-align, middle);
+  vertical-align: var(--sdt-header-align, inherit);
 }
 
 /* @spec("THEME-37") */
