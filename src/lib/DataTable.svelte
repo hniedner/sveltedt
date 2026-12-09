@@ -738,6 +738,39 @@ The data table. Its props are {@link DataTableProps}.
         ).focus();
     },
   );
+  // A row that moves is taken out of the document and put back, which drops focus inside it to the page body (A11Y-51).
+  // The rows are drawn from a copy, so the element that holds focus in the body is found before the move, in Svelte's
+  // default compile and under experimental.async alike (#616). Declared after `shownOpen`, so `shownOpen`'s hand-off
+  // runs before this one, and where a closing detail row's row moves in the same change, the element found is the
+  // button it handed focus to (CHILD-13). Found as the active element of the table's document or shadow root, which
+  // stays while the window has lost system focus, where :focus matches nothing. Once the rows are drawn, focus goes
+  // back to that element unless it has gone elsewhere in the meantime, as for a moved column's button (COL-11). Every
+  // change of the rows finds it anew; focus() on an element that has gone does nothing
+  let held: HTMLElement | null = null;
+  const shownRows = handOver(
+    () => drawnRows,
+    () => {
+      held = null;
+      if (!table) return;
+      const root = table.getRootNode() as Document | ShadowRoot;
+      const active = root.activeElement as HTMLElement | null;
+      // The body only, as A11Y-51 states. Without this check the table would differ only where the same change drops
+      // focus from an element it moves outside the body (a header's button as columns reorder), which no statement
+      // covers yet
+      // Stryker disable next-line ConditionalExpression: see above
+      if (table.tBodies[0].contains(active)) held = active;
+    },
+  );
+  $effect(() => {
+    void shownRows.current;
+    untrack(() => {
+      // Its mutant is killed only in the unit run compiled with experimental.async (focus-handoff.test.ts, an
+      // application effect that moves focus), which Stryker does not run
+      // Stryker disable next-line ConditionalExpression: see above
+      if ([document.body, null].includes(document.activeElement as HTMLElement))
+        held?.focus();
+    });
+  });
 </script>
 
 <div class="sdt" id={rootId}>
@@ -900,7 +933,7 @@ The data table. Its props are {@link DataTableProps}.
             <!-- Keyed by the id's key, so an id that comes as 7 and later as "7" keeps its elements (RND-15, CHILD-06).
                  A detail row is inside its row's item, so it moves with it. The rows drawn so far: all, unless a large
                  page is being added in parts (ROWS-02) -->
-            {#each drawnRows as row, index (rowKey(getRowId({ row })))}
+            {#each shownRows.current as row, index (rowKey(getRowId({ row })))}
               {@const rowId = getRowId({ row })}
               {@const isOpen = shownOpen.current.has(rowKey(rowId))}
               <tr class={["sdt-row", rowClass?.({ row })]}>

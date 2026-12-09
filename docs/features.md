@@ -185,12 +185,12 @@ is in [What SvelteDT does not do yet](not-yet.md). SvelteDT holds:
   staying directly after the box column when columns move, the Tab order through a row and its open detail row, the
   button's icon pointing right, and down while its row is open, and an open detail row divided as any body row: the
   row divider below its row and below it, or the rule below the last row where it is last, and focus moving to a row's
-  button when `expanded` closes its detail row while focus is inside it. Limits: the icon is not mirrored under
-  `dir="rtl"`, as DataTables' is not; focus inside a detail row that goes with its row, or with the details column,
-  is not moved and falls to the page body; where its row moves to another place in the same change, focus moves to the
-  button and then falls to the page body as the row moves
-  ([#690](https://github.com/hniedner/sveltedt/issues/690)). The move holds in an application compiled with Svelte's
-  `experimental.async` option too (proved in the simulated DOM);
+  button when `expanded` closes its detail row while focus is inside it, also where its row moves to another place in
+  the same change. When `rows` changes while focus is on an element inside a row that stays, or inside its open detail
+  row, focus stays on that element wherever the row moves. Limits: the icon is not mirrored under `dir="rtl"`, as
+  DataTables' is not; focus inside a detail row that goes with its row, or with the details column, is not moved and
+  falls to the page body, as does focus on an element the application's snippet draws anew. The focus moves hold in an
+  application compiled with Svelte's `experimental.async` option too (proved in the simulated DOM);
 - the `panels` snippet, for the application's own panels (an advanced search, batch actions) that a button in its
   `actions` snippet opens: rendered after the toolbar's controls and before the status line, in every state, the
   invalid-input alert's included, with its elements kept when the state changes (proved by component tests). A block

@@ -34,6 +34,7 @@ const EARLIER: readonly { href: string; shows: string }[] = [
   { href: "/host-none.html?controls&placeholder", shows: "Search" },
   { href: "/host-none.html?rowheader", shows: "Beta" },
   { href: "/table.html?rows=1000", shows: "Item 1000" },
+  { href: "/select.html", shows: "Go Beta" },
 ];
 
 // Each view once, those the release list links and the earlier ones, with the text it shows

@@ -37,13 +37,13 @@ Planned, in this order:
   fixtures exist, but the site does not yet build its rows at start or page through them.
 - **Recorded exchanges with four DataTables backends** (PRD-W11; [#248] to [#250], [#252]): the connection helper's
   tests use the answers of one backend, datatables-backend, not recordings of four.
-- **The migration guide's answers** (PRD-D8; [#647], [#675] to [#680], [#699]): the
+- **The migration guide's answers** (PRD-D8; [#647], [#675]): the
   [migration guide](guides/migrate-from-datatables.md) answers every entry of DataTables' core reference index but
   two, every departure, StateRestore, CardView and Editor once each, by name (CardView's answer is open), every entry
-  of AutoFill and KeyTable, and the entries of Buttons, ColReorder, ColumnControl, SearchBuilder and SearchPanes
-  sorted equivalent or departure. Every other entry of the fourteen extensions, their API methods included, is listed
-  as not answered yet, sorted; of the core's two, `deferLoading` waits for a first page loaded on the server ([#684]),
-  and `orderClasses` for `orderColumn` ([#118]).
+  of AutoFill, KeyTable, RowGroup, Scroller and SearchBuilder, and the entries of Buttons, ColReorder, ColumnControl,
+  FixedColumns, Responsive, RowReorder, SearchPanes and Select sorted equivalent or departure. Every other entry of
+  the fourteen extensions, their API methods included, is listed as not answered yet, sorted open; of the core's two,
+  `deferLoading` waits for a first page loaded on the server ([#684]), and `orderClasses` for `orderColumn` ([#118]).
 - **The server guide's section for projects leaving DataTables** (PRD-D6, in part; [#645]): what each DataTables
   backend sends and expects through the connection helper. The [guide for your own server](guides/own-server.md) is
   written; until the section is, the [connection spec](../spec/connection.md) states the requests the helper sends
@@ -94,8 +94,6 @@ Not planned (owner's decisions; each may follow if adopters ask):
 [#645]: https://github.com/hniedner/sveltedt/issues/645
 [#647]: https://github.com/hniedner/sveltedt/issues/647
 [#675]: https://github.com/hniedner/sveltedt/issues/675
-[#680]: https://github.com/hniedner/sveltedt/issues/680
 [#684]: https://github.com/hniedner/sveltedt/issues/684
-[#699]: https://github.com/hniedner/sveltedt/issues/699
 [#703]: https://github.com/hniedner/sveltedt/issues/703
 [#704]: https://github.com/hniedner/sveltedt/issues/704

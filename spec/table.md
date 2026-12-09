@@ -5612,9 +5612,13 @@ button.
   | Steps | Focus after |
   |---|---|
   | `expanded` `['r1']`; focus the link "Open Beta"; `expanded` becomes `[]` | "Details for Beta" |
+  | `rows` [r1, r2], `expanded` `['r1']`; focus "Open Beta"; `rows` [r2, r1] and `expanded` `[]` at once (moved later) | "Details for Beta" |
+  | `rows` [r2, r3, r1], `expanded` `['r1']`; focus "Open Beta"; `rows` [r1, r2, r3] and `expanded` `[]` at once (moved earlier) | "Details for Beta" |
+  | `rows` [r1, r2], `expanded` `['r1']`; focus "Open Beta"; `rows` [r2, r4, r1] and `expanded` `[]` at once (moved, a row added) | "Details for Beta" |
 
-- Reason: focus must never fall to the page body (PRD-A3); the button is where the user opened the details. Stated
-  limit: a row that moves in the same change (another row now before it) loses focus to the page body (#690).
+- Reason: focus must never fall to the page body (PRD-A3); the button is where the user opened the details. Where the
+  row moves, the window may follow focus to the button's new place: the change is the application's, and a keyboard
+  user must still see where focus is.
 - Layer: real browser (Chromium, Firefox, WebKit). Under Svelte's `experimental.async` compile option the example
   runs in the simulated DOM only (the gate's async unit run, #616).
 - Traces: PRD-B27, PRD-A3.
@@ -5972,6 +5976,26 @@ the "Cancel" and "Try again" buttons MUST stay visible.
 - Reason: arrow keys follow the reading direction (PRD-I3), as A11Y-08 states left to right.
 - Layer: real browser (Chromium, Firefox, WebKit).
 - Traces: PRD-I3, PRD-A3.
+
+**A11Y-51** When `rows` changes while focus is on an element inside a row that stays drawn, or inside its open detail
+row, focus MUST stay on that element, wherever the row moves.
+- Examples (the test runs every row; `detail` and `selection` on, rows r1 "Beta", r2 "alpha", r3 "Gamma"):
+
+  | Focus on | Change | Focus after |
+  |---|---|---|
+  | "Details for Beta" | `rows` [r1, r2, r3] becomes [r2, r3, r1] | "Details for Beta" |
+  | the box "Select row Beta" | `rows` [r1, r2, r3] becomes [r2, r3, r1] | "Select row Beta" |
+  | the link "Open Beta" in r1's open detail row | `rows` [r1, r2, r3] becomes [r2, r3, r1], `expanded` stays ['r1'] | "Open Beta" |
+
+- Reason: a row is moved by taking its elements out of the document and putting them back, which drops focus to the
+  page body (WCAG 2.4.3, PRD-A3); an application that refreshes or re-sorts its rows while a keyboard user is in one
+  must not send them to the top of the page. Where the row moves out of view, the window may follow focus to it: the
+  change is the application's, and a keyboard user must still see where focus is. Stated limit: an element that the
+  application's snippet draws anew is not the same element, and focus on it falls as before; so does focus in a row
+  that goes.
+- Layer: real browser (Chromium, Firefox, WebKit). Under Svelte's `experimental.async` compile option the examples run
+  in the simulated DOM only (the gate's async unit run, #616).
+- Traces: PRD-A3, PRD-B27.
 
 ## 17. Class hooks and alignment (THEME, milestone 8)
 
@@ -7338,6 +7362,7 @@ released there MUST move the dragged column to that column's place, as over its 
 | A11Y-11 | PRD-A8 |
 | I18N-02 | PRD-I3, PRD-A1 |
 | I18N-03 | PRD-I3, PRD-A3 |
+| A11Y-51 | PRD-A3, PRD-B27 |
 | THEME-23 | PRD-T7 |
 | THEME-27 | PRD-T14 |
 | THEME-24 | PRD-T8 |
@@ -7440,7 +7465,7 @@ state in their own statements.
 | PRD-D3 | STK-10 | in part: the warning for design D's layout duty; the accessibility statement itself comes with the documentation group |
 | PRD-A11 | STK-04, A11Y-40, A11Y-41, A11Y-42, A11Y-49, THEME-42 | in full, by the clipping check of PRD section 4.3, which tests overlap between controls only |
 | PRD-B28 | FTR-01, FTR-02, FTR-03, FTR-04, FTR-05, FTR-06, FTR-07, FTR-08, FTR-09 | in full |
-| PRD-B27 | CHILD-01, CHILD-02, CHILD-03, CHILD-04, CHILD-05, CHILD-17, CHILD-14, CHILD-15, CHILD-11, CHILD-06, CHILD-07, CHILD-13, CHILD-08, CHILD-12, CHILD-16, CHILD-18, CHILD-19, CHILD-09, CHILD-10, ROWS-08 | in full |
+| PRD-B27 | CHILD-01, CHILD-02, CHILD-03, CHILD-04, CHILD-05, CHILD-17, CHILD-14, CHILD-15, CHILD-11, CHILD-06, CHILD-07, CHILD-13, CHILD-08, CHILD-12, CHILD-16, CHILD-18, CHILD-19, CHILD-09, CHILD-10, ROWS-08, A11Y-51 | in full |
 | PRD-B25 | FILT-40, FILT-41, FILT-42, FILT-48, FILT-43, FILT-44, FILT-49, FILT-57, FILT-58, FILT-45, FILT-46, FILT-32, FILT-55, FILT-54, FILT-71, THEME-66 | in full |
 | PRD-B29 | FILT-52, FILT-18, FILT-64, FILT-12, FILT-47 | in full |
 | PRD-B8 | RND-12, FILT-08, FILT-22, FILT-09, FILT-24, FILT-10, FILT-25, FILT-70, FILT-30, FILT-26, FILT-54, FILT-31, FILT-46, FILT-23, FILT-50, FILT-51, COL-38 | in full |
@@ -7457,7 +7482,7 @@ state in their own statements.
 | PRD-B24 | STATE-18, STATE-19, STATE-20, STATE-21, STATE-22, STATE-23, STATE-24, STATE-25, STATE-26, STATE-28, A11Y-21, A11Y-23, A11Y-25, A11Y-26, A11Y-29, A11Y-30, A11Y-32 | in full |
 | PRD-A1 | A11Y-06, A11Y-07, A11Y-16, A11Y-18, THEME-03, THEME-06, SORT-09, SORT-13, SORT-29, SORT-18, SORT-19, SORT-20, SORT-21, SORT-22, PAGE-09, PAGE-11, PAGE-04, PAGE-24, PAGE-28, PAGE-29, PAGE-30, PAGE-34, PAGE-35, A11Y-25, THEME-15, FILT-13, FILT-15, FILT-02, FILT-34, FILT-69, FILT-11, FILT-12, FILT-07, FILT-20, FILT-21, FILT-63, FILT-08, FILT-48, COL-26, COL-27, COL-40, COL-08, COL-10, COL-13, COL-21, COL-32, SEL-01, SEL-06, CHILD-01, A11Y-43, A11Y-44, A11Y-39, A11Y-40, A11Y-41, A11Y-42, A11Y-45, A11Y-49, I18N-02, THEME-43, THEME-44, STK-08, FILT-56, FILT-64 | in part: "with none" (no tokens) is THEME-03, THEME-06, SORT-21, SORT-22, PAGE-34 and PAGE-35; "with the example tokens" is THEME-17 and THEME-33, the browser check a later theming branch's; target size is A11Y-39; the remaining criteria of PRD section 4.3 arrive with the controls they concern |
 | PRD-A2 | A11Y-01, A11Y-13, A11Y-09, A11Y-12, A11Y-08, A11Y-02, SEL-01, CHILD-01, A11Y-04, A11Y-03, SORT-06, SORT-08, A11Y-35, STK-09, SORT-28, FILT-56, THEME-67, THEME-68 | in full |
-| PRD-A3 | A11Y-12, A11Y-08, A11Y-10, FOOT-03, RND-14, SORT-11, PAGE-10, PAGE-05, PAGE-21, PAGE-06, PAGE-23, A11Y-17, A11Y-19, PAGE-33, STATE-25, A11Y-23, A11Y-24, A11Y-27, A11Y-28, A11Y-29, A11Y-30, A11Y-31, FILT-24, FILT-31, EXP-04, FILT-45, FILT-50, COL-29, COL-11, PAGE-40, CHILD-07, CHILD-13, CHILD-16, A11Y-37, A11Y-38, A11Y-48, I18N-03 | in part: focus and no-scroll after the intents of later groups, and the place of the sort buttons and "Reset table" in the Tab order, arrive as the later groups' own statements |
+| PRD-A3 | A11Y-12, A11Y-08, A11Y-10, FOOT-03, RND-14, SORT-11, PAGE-10, PAGE-05, PAGE-21, PAGE-06, PAGE-23, A11Y-17, A11Y-19, PAGE-33, STATE-25, A11Y-23, A11Y-24, A11Y-27, A11Y-28, A11Y-29, A11Y-30, A11Y-31, FILT-24, FILT-31, EXP-04, FILT-45, FILT-50, COL-29, COL-11, PAGE-40, CHILD-07, CHILD-13, CHILD-16, A11Y-37, A11Y-38, A11Y-48, I18N-03, A11Y-51 | in part: focus and no-scroll after the intents of later groups, and the place of the sort buttons and "Reset table" in the Tab order, arrive as the later groups' own statements |
 | PRD-A4 | A11Y-05, A11Y-14, A11Y-15, A11Y-22, A11Y-20, A11Y-26, COL-12, COL-18, PAGE-39, CHILD-15, FILT-64, ROWS-08 | in full |
 | PRD-A5 | A11Y-50 | in part: NVDA in Firefox, Chrome and Edge runs the first task script (A11Y-50; the Playwright, axe and accessibility-tree half of the release gate is PRD-A1's statements); filters, loading, selection and moving a column are not in the script yet (#638), VoiceOver is not driven in CI (decision 011), and the release statement of the reader runs and the version records per release are #637; no reader is run by hand before 1.0 |
 | PRD-A8 | A11Y-11, THEME-45, COL-39, SORT-29 | in part: the Windows contrast-theme run holds A11Y-11's rows that the site's pages serve today (focus on the sort, pager, filter, local-data, slow-load and wide-table pages, the one-column and the rank-2 sort marks, the progress indicator, "Still loading", "Cancel" and "Try again"); the row boxes, the separators, the skip link and the full page come with their controls (#494); WebKit's limit is stated in PRD-D3 |
