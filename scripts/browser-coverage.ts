@@ -77,7 +77,9 @@ export async function browserFigure(
     if (entry.url.startsWith(DEV_SOURCE)) {
       const inline = inlineMap(entry.source);
       if (!entry.source || !inline) continue;
-      file = join(root, "src", entry.url.slice(DEV_SOURCE.length));
+      // An HMR update adds a query (?t=...): the file is the path before it
+      const [path] = entry.url.slice(DEV_SOURCE.length).split("?");
+      file = join(root, "src", path);
       code = entry.source;
       map = Buffer.from(inline, "base64").toString("utf8");
     } else if (entry.url.startsWith(`${SITE_ORIGIN}/`)) {
@@ -143,6 +145,38 @@ export function notMinified(dist: string): string[] {
 
 /** The consumer apps' spec: its development server's scripts join the figure. */
 export const CONSUMER_SPEC = `${BROWSER_DIR}consumer.spec.ts`;
+
+/**
+ * A failed run in which a consumer test failed, saying that test ran on src/lib (source mode): the browser step proves
+ * the packed package on the same server, so a failure only here points at source mode. A report names a spec's file
+ * under the config's testDir.
+ */
+export const sourceModeNote = (run: Result): Result =>
+  run.details.some((d) =>
+    d.startsWith(`${CONSUMER_SPEC.slice(BROWSER_DIR.length)} > `),
+  )
+    ? result(
+        run.code,
+        `${run.summary} (${CONSUMER_SPEC} ran its development server on src/lib, in source mode)`,
+        run.details,
+      )
+    : run;
+
+/**
+ * The environment of diff-coverage's run of `specs`: the copy's build `dist`, the dump folder `v8`, and with the
+ * consumer's spec the development server in source mode, else no consumer servers at all (SDT_SITE_ONLY).
+ */
+export const coverageEnv = (
+  specs: string[],
+  dist: string,
+  v8: string,
+): Record<string, string> => ({
+  SDT_SITE_DIR: dist,
+  SDT_V8_DIR: v8,
+  ...(specs.includes(CONSUMER_SPEC)
+    ? { SDT_CONSUMER_SOURCE: "1" }
+    : { SDT_SITE_ONLY: "1" }),
+});
 
 /** The specs diff-coverage's run takes: the browser specs but budget/'s. */
 export const coverageSpecs = (list: Set<string>): string[] =>
@@ -211,7 +245,8 @@ export async function figureFrom(
   if (consumer && !dev.length)
     return result(
       CANNOT,
-      "the run took the consumer's specs, but its development server sent no script compiled from src/ (was it started in source mode?)",
+      "the run took the consumer's specs, but its development server sent no script compiled from src/ " +
+        "(was it started in source mode?)",
     );
   let figure: Figure;
   try {

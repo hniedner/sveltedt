@@ -95,7 +95,10 @@ only on Linux, in CI.
   keeps those scripts with their code (the root written `ROOT`), and each is mapped through its own inline source map.
   The installed package cannot serve: its `dist/` has no source map and other line numbers (MEASURED 2026-12-09). The
   other servers, and every other step and job, keep the packed package. The planted canary holds a development
-  server's script too (`dev.json`), so the step's self-check reads that path on every run.
+  server's script too (`dev.json`), so the step's self-check reads that path on every run. On the #716 branch it took
+  the five `DEV` lines that Vitest left uncovered (23 of 23 changed lines); the step, consumer servers included, took
+  352 s locally, and the consumer spec's development-server scripts, kept per test, came to 1.3 MB on main (MEASURED
+  2026-12-09, a laptop). A failed consumer test says it ran in source mode, as the browser step tests the packed package there.
 - Limits, measured on 2026-11-22 and 2026-12-09. Only `src/` counts; the gate's own `scripts/` are left out. The
   browser figure is Chromium's alone (V8 coverage), the site's production build's and the Tailwind 4 app's development
   server's: a line behind `DEV` gets data only from that server, a page a test opens beyond its `page` none, nor do the

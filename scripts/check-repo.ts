@@ -35,10 +35,11 @@ import {
 } from "./gate-step.ts";
 import type { Result, VitestReport } from "./gate-step.ts";
 import {
-  CONSUMER_SPEC,
+  coverageEnv,
   coverageSpecs,
   figureFrom,
   notMinified,
+  sourceModeNote,
 } from "./browser-coverage.ts";
 import type { Figure } from "./browser-coverage.ts";
 import { check as diffCoverage } from "./diff-coverage.ts";
@@ -660,20 +661,17 @@ async function browserCoverage(
       "false",
     ]);
     if (typeof built !== "number") return built;
+    const env = coverageEnv(specs, dist, v8);
+    const source = env.SDT_CONSUMER_SOURCE === "1";
     const run = pwJudge(
-      playwright(root, ["chromium"], PW_MAIN.file, {
-        SDT_CONSUMER_SOURCE: "1",
-        SDT_SITE_DIR: dist,
-        SDT_V8_DIR: v8,
-      }),
+      playwright(root, ["chromium"], PW_MAIN.file, env),
       specs,
       root,
       ["chromium"],
       PW_MAIN.dir,
     );
-    return run.code === PASS
-      ? await figureFrom(root, dist, v8, specs.includes(CONSUMER_SPEC))
-      : run;
+    if (run.code === PASS) return await figureFrom(root, dist, v8, source);
+    return source ? sourceModeNote(run) : run;
   } finally {
     rmSync(dir, { recursive: true, force: true });
   }

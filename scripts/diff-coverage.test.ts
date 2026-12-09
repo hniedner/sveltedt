@@ -519,6 +519,23 @@ test("diff-coverage step: the real canary without its planted V8 coverage cannot
   });
   assert.match(out, /canary's uncovered line through the browser figure/);
 });
+test("diff-coverage step: the real canary without its development server's dump cannot check", () => {
+  const files = Object.fromEntries(
+    [
+      "change.diff",
+      "lcov.info",
+      "v8.json",
+      "src/lib/canary.ts",
+      "src/lib/dev-canary.ts",
+      "site/dist/assets/canary.js",
+      "site/dist/assets/canary.js.map",
+    ].map((f) => [f, readFileSync(join(canaryRoot(), f), "utf8")]),
+  );
+  const out = expect("diff-coverage", fixture({ "src/a.ts": MODULE }), CANNOT, {
+    canaries: canaryDir("diff-coverage", files),
+  });
+  assert.match(out, /canary's uncovered line through the browser figure/);
+});
 // @spec("GATE-01")
 test("diff-coverage step: the browser run's result stops the step, its figure reaches both figures", async () => {
   const root = fixture(

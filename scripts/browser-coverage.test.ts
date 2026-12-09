@@ -6,14 +6,17 @@ import { join } from "node:path";
 import { test } from "node:test";
 import {
   browserFigure,
+  coverageEnv,
   coverageSpecs,
   DEV_ORIGIN,
   figureFrom,
   notMinified,
   readEntries,
   SITE_ORIGIN,
+  sourceModeNote,
 } from "./browser-coverage.ts";
-import { CANNOT } from "./pinned.ts";
+import { result } from "./gate-step.ts";
+import { CANNOT, FINDING } from "./pinned.ts";
 import type { ScriptCoverage } from "./browser-coverage.ts";
 import { here, put, tempDir } from "./check-repo.fixture.ts";
 
@@ -58,6 +61,13 @@ test("browser figure: a development server's script outside the root's src/ adds
   // The consumer app's own src/lib is served from its root, not under /@fs/
   assert.equal((await at(`${DEV_ORIGIN}/src/lib/dev-canary.ts`)).size, 0);
   assert.equal((await at(`${DEV_ORIGIN}/@fs/ROOT/site/dev-canary.ts`)).size, 0);
+});
+test("browser figure: a development server's script updated in place (?t=...) maps to the same file", async () => {
+  const [entry] = devOf(CANARY);
+  const lines = (
+    await figureOf(CANARY, [{ ...entry, url: `${entry.url}?t=1` }])
+  ).get(DEV_FILE);
+  assert.ok((lines?.get(8) ?? 0) > 0, "line 8 ran");
 });
 test("browser figure: a script the site's origin did not serve is ignored", async () => {
   const root = copy();
@@ -216,6 +226,36 @@ test("browser run: a development server's script without its inline source map c
     await readOf(root, dumped(root, [...entriesOf(root), bare]), true),
     /dev-canary\.ts/,
   );
+  const none = { url: entry.url, functions: entry.functions };
+  cannot(
+    await readOf(root, dumped(root, [...entriesOf(root), none]), true),
+    /dev-canary\.ts/,
+  );
+});
+test("browser run: with the consumer's spec the run starts its development server in source mode, without it no consumer server", () => {
+  const env = (specs: string[]) => coverageEnv(specs, "/d", "/v");
+  assert.deepEqual(
+    env(["site/browser/a.spec.ts", "site/browser/consumer.spec.ts"]),
+    {
+      SDT_SITE_DIR: "/d",
+      SDT_V8_DIR: "/v",
+      SDT_CONSUMER_SOURCE: "1",
+    },
+  );
+  assert.deepEqual(env(["site/browser/a.spec.ts"]), {
+    SDT_SITE_DIR: "/d",
+    SDT_V8_DIR: "/v",
+    SDT_SITE_ONLY: "1",
+  });
+});
+test("browser run: a failed consumer test says it ran on src/lib; another failure is left as it is", () => {
+  const failed = (row: string) =>
+    result(FINDING, "1 browser test(s) failed", [row]);
+  const consumer = failed("consumer.spec.ts > CON-08 [chromium]: boom");
+  assert.match(sourceModeNote(consumer).summary, /source mode/);
+  assert.deepEqual(sourceModeNote(consumer).details, consumer.details);
+  const site = failed("sort.spec.ts > SORT-01 [chromium]: boom");
+  assert.deepEqual(sourceModeNote(site), site);
 });
 test("browser run: the specs it runs are the browser specs, the consumer's included, but budget/'s", () => {
   assert.deepEqual(
