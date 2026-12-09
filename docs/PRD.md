@@ -1665,7 +1665,7 @@ its own stylesheet) and a utilities-layer plugin rule such as the typography plu
 when a table sits in prose content; the consumer project's Tailwind host adds an unlayered `th` rule and a `prose`
 wrapper, and the docs state the outcome. A hook class styled in an application component's own `<style>` block is scoped
 by Svelte and must be written with `:global(...)`; the plain consumer app tests it. SvelteDT sets some properties inline
-through CSSOM (the sticky offsets, `scroll-margin`, column widths); these follow props, and no class rule can override
+through CSSOM (the sticky offsets, column widths); these follow props, and no class rule can override
 them without `!important`. The safe route for a hook class is setting `--sdt-*` tokens. Hook classes in a Tailwind
 application must be complete literals in files its build scans; `@source inline(...)` forces names that are not in
 source (FETCHED https://tailwindcss.com/docs/detecting-classes-in-source-files, 2026-11-18). The Tailwind examples are
@@ -1860,15 +1860,12 @@ Without `stickyHeader` the region scrolls horizontally only. The region is in th
 scroll container whose content overflows (A2), so with `stickyHeader` it is never a stop.
 Sticky leading columns are marked by the consumer; the component computes their inline-start offsets from rendered
 widths and recomputes them on resize, reorder and hide (no consumer offsets). Logical properties mirror the layout in
-right-to-left. For 2.4.11 the component sets `scroll-margin` on its own focusable cells and controls: at the block start,
-`stickyTop` plus the header height while the header is sticky, and `stickyTop` only while the 30 % rule has made the
-header scroll; at the inline start, the sticky columns' width. Focus
-then scrolls them clear without writing to the document. `scroll-margin` on the component's own elements is used, not
-the `scroll-padding` that WCAG technique C43 names, because the scroller is the consumer's document, which the component
-must not style (B19). That focus scrolling honours `scroll-margin` in all three engines is INFERRED (an older Firefox
-ignored it; WebKit's current behaviour is unconfirmed) and is proven per engine by the 2.4.11 BT; where an engine fails
-it, the remedy is the component's own (it scrolls the focused control clear on focus), settled in the spec and recorded,
-never a consumer duty. Styles go through CSSOM only
+right-to-left. For 2.4.11 the component scrolls a focused control clear itself.
+When a control inside the component receives keyboard focus and the bar or the stuck header (both with
+`stickyHeader` only) or a sticky column covers any part of it, the component scrolls the document (for a sticky column
+without `stickyHeader`: the region) just far enough to uncover it. It writes no style on the document or on the
+application's elements, and this is never a consumer duty. `scroll-margin` alone does not do it: on Tab, Chromium and
+WebKit ignore its inline-start side (measured 2026-12-08; decision record 018). Styles go through CSSOM only
 (MEASURED: allowed by the strict policy). Rejected: a script-synced detached header (breaks table semantics, writes
 styles on every scroll).
 

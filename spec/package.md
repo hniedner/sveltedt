@@ -578,17 +578,17 @@ without `!`.
 - Traces: PRD-T11, PRD-T3.
 
 **CON-14** The consumer's production client build MUST NOT hold the English fault texts of the console line of the
-table and the pager (RND-17 and PAGE-41 of `spec/table.md`), and MUST hold that line's production form
-(`SvelteDT: ` and the code) and every fault code as a string. SvelteDT has no development warning yet; STK-10's must be
-added to this check when it is built.
+table and the pager (RND-17 and PAGE-41 of `spec/table.md`) or the fixed text of the development warning of STK-10, and
+MUST hold that line's production form (`SvelteDT: ` and the code) and every fault code as a string.
 - Examples (consumer files: the test reads each fault code and its text from the `texts` object inside `faultLine` in
-  `src/lib/faults.ts`, so a new fault is covered, and reads every `.js` file under the build's `client/` folder; a
+  `src/lib/faults.ts`, so a new fault is covered, and the warning's fixed text from `stickyWarning` there, and reads every `.js` file under the build's `client/` folder; a
   code counts when it stands in quotes):
 
   | Client build, or what `faults.ts` gives | Then |
   |---|---|
   | the consumer's production build | no file holds a text; `SvelteDT: ` and every code are in some file |
   | one text planted into a file of it | a finding naming the file and the text |
+  | the warning's fixed text planted into a file of it | a finding naming the file and the text |
   | `SvelteDT: ` removed from every file of it | a finding |
   | one code removed from every file of it | a finding naming the code |
   | a `texts` entry that is not a plain name with a plain string of printable ASCII without `"` or `\` (a bundler could write it escaped or split) | could not check, naming the entry |
