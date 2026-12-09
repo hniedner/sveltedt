@@ -5432,8 +5432,9 @@ element or the region of any SvelteDT table (a table nested in a detail row too)
 on the inline axis, for a control in a row without a sticky cell on the inline axis, for a control inside a popover or
 a modal dialog that does not hold the table, or for focus that does not match `:focus-visible`.
 - Examples (the test runs every row; `stickyHeader`, `stickyTop` 48 with the bar, Name and Code `sticky`, 30 columns,
-  selection on, 50 rows and Column 30's cells holding a link "Far <row>", unless the row says otherwise; "the walk":
-  Tab forward from "Before the table" through every control of the component, then Shift+Tab back from the last one,
+  selection on, 50 rows (12 for a walk, which the test first asserts still scroll the page more than 300 px and a row)
+  and Column 30's cells holding a link "Far <row>", unless the row says otherwise; "the walk": Tab forward from
+  "Before the table" through every control of the component, then Shift+Tab back from the last one,
   waiting two frames after each key; after each key of the walk the focused control's box intersects the viewport, its
   block-start side is not above the bar's block-end side nor, for a control in a body or footer row while the header
   is stuck, above the header row's, and, for a control in a non-sticky cell of a row that has a sticky cell, its
@@ -5445,7 +5446,7 @@ a modal dialog that does not hold the table, or for focus that does not match `:
   |---|---|
   | 1280 by 800 (the test first asserts that the header is sticky) | the walk |
   | 1280 by 800, `dir="rtl"` on the page's `html` element | the walk |
-  | 1280 by 800, `scroll-behavior: smooth` on the page's `html` element (the test first asserts that it is in effect: a scroll by script 400 px down has not ended two frames later) | the walk, each check read once the window's scroll position is the same in two frames in a row (a check still waiting after 300 frames fails) |
+  | 1280 by 800, `scroll-behavior: smooth` on the page's `html` element (the test first asserts that it is in effect: a scroll by script 300 px down has not ended two frames later) | the walk, each check read once the window's scroll position is the same in two frames in a row (a check still waiting after 300 frames fails) |
   | the zoom view, `stickyTop` 100 (the test first asserts that the header is not sticky) | the walk |
   | the 320 view (the test first asserts that the header is not sticky) | the walk |
   | the 320 view, no `stickyHeader`, no bar: the region scrolls sideways | the walk, its inline check only |
