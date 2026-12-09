@@ -81,16 +81,28 @@ only on Linux, in CI.
   Vitest's. The figure comes from the step's own run: it builds a copy of the site unminified with source maps into a
   temporary folder (`site/dist`, which every other step and job measures, stays minified with no map: the `site` step
   fails a build that is not), serves it with `site/server.ts` (`SDT_SITE_DIR`), and runs the specs under
-  `site/browser/` but `budget/` and `consumer.spec.ts` in the `chromium` project with `SDT_V8_DIR` set. Their `test`
-  comes from `site/browser/fixture.ts`, whose `page` then writes Chromium's V8 coverage of the scripts the site's
-  server sent; ESLint holds every spec to that import. `scripts/browser-coverage.ts` maps each script through its
+  `site/browser/` but `budget/` in the `chromium` project with `SDT_V8_DIR` set. Their `test` comes from
+  `site/browser/fixture.ts`, whose `page` then writes Chromium's V8 coverage of the scripts the site's server sent;
+  ESLint holds every spec to that import. `scripts/browser-coverage.ts` maps each script through its
   source map with vite's parser and ast-v8-to-istanbul (what Vitest's provider does) onto `src/`, a line's hits the
   largest of the statements starting on it, over all tests. Every test of the run must pass. The details name each
   changed line only the browser covered. CI runs the step in a job of its own, `coverage`, in Playwright's image;
   locally the step took 445 s on the #704 branch with it (MEASURED 2026-12-09, a laptop), most of it that run.
+- **The development server's lines** (#726): a line behind esm-env's `DEV` runs only in a development build, which
+  the site is not. The run sets `SDT_CONSUMER_SOURCE=1`, under which `scripts/consumer-serve.ts` starts the Tailwind 4
+  app's development server (4175) with a config of its own: each entry of the package's `exports` resolves to its
+  file under `src/lib`, so the server compiles `src/lib` and serves each module under `/@fs/<root>/src/`. The fixture
+  keeps those scripts with their code (the root written `ROOT`), and each is mapped through its own inline source map.
+  The installed package cannot serve: its `dist/` has no source map and other line numbers (MEASURED 2026-12-09). The
+  other servers, and every other step and job, keep the packed package. The planted canary holds a development
+  server's script too (`dev.json`), so the step's self-check reads that path on every run. On the #716 branch it took
+  the five `DEV` lines that Vitest left uncovered (23 of 23 changed lines); the step, consumer servers included, took
+  352 s locally, and the consumer spec's development-server scripts, kept per test, came to 1.3 MB on main (MEASURED
+  2026-12-09, a laptop). A failed consumer test says it ran in source mode, as the browser step tests the packed package there.
 - Limits, measured on 2026-11-22 and 2026-12-09. Only `src/` counts; the gate's own `scripts/` are left out. The
-  browser figure is Chromium's alone (V8 coverage) and the production build's: a line behind `DEV` gets none, nor does
-  a page a test opens beyond its `page`, nor the consumer apps (ports 4174 to 4179). Of Vitest's lines with data,
+  browser figure is Chromium's alone (V8 coverage), the site's production build's and the Tailwind 4 app's development
+  server's: a line behind `DEV` gets data only from that server, a page a test opens beyond its `page` none, nor do the
+  other consumer servers (4174, 4176 to 4179). Of Vitest's lines with data,
   1678 of 1780 had browser data on the #704 branch (MEASURED 2026-12-09); the minified build gave 1415, which is why
   the copy is unminified. A line counts by the statements the source map places on it, as in Vitest's figure, so a
   statement the Svelte compiler adds and maps to a line can mark that line run; the details list every changed line
@@ -98,7 +110,9 @@ only on Linux, in CI.
   block, so a change to static markup alone is *not applicable*. Locally, a new file counts once it is tracked.
 - *Could not check* when a changed or added source file is missing from the report, or the report is empty; and, with
   browser specs tracked, when the copy's build fails, the run wrote no V8 coverage, a dump file cannot be read, a
-  bundle the pages loaded has no source map, or the browser figure lists no file under `src/`.
+  bundle the pages loaded has no source map, a development server's script has none inline, the run took
+  `consumer.spec.ts` but holds no script the development server compiled from `src/` (source mode did not take), or
+  the browser figure lists no file under `src/`.
   With no tracked browser spec, Vitest's figure counts alone (stricter) and the details say so.
 - **The `src/lib` floor** (GATE-02 of `spec/gate.md`): the same step holds all of `src/lib` to 95 % of its lines with
   data, on every run of a pull request or a local run, whether or not the change touches `src/`; PRD-G1 asks it at

@@ -1,0 +1,40 @@
+[
+  {
+    "url": "http://127.0.0.1:4175/@fs/ROOT/src/lib/dev-canary.ts",
+    "functions": [
+      {
+        "functionName": "",
+        "isBlockCoverage": true,
+        "ranges": [
+          {
+            "startOffset": 0,
+            "endOffset": 1425,
+            "count": 1
+          }
+        ]
+      },
+      {
+        "functionName": "warned",
+        "isBlockCoverage": true,
+        "ranges": [
+          {
+            "startOffset": 400,
+            "endOffset": 476,
+            "count": 1
+          },
+          {
+            "startOffset": 421,
+            "endOffset": 431,
+            "count": 0
+          },
+          {
+            "startOffset": 457,
+            "endOffset": 475,
+            "count": 0
+          }
+        ]
+      }
+    ],
+    "source": "// The diff-coverage canary's development-only lines (8 and 9 run only where esm-env's DEV is true): the planted Vitest\n// report leaves both uncovered; the planted dev-server entry of v8.json ran `warned(true)` on a Vite development\n// server, so only line 9 stays uncovered once the browser figure is read\nimport { DEV } from \"/node_modules/.vite/deps/esm-env.js?v=713412ff\";\nexport const warned = (on) => {\n\tif (!DEV) return \"\";\n\tif (on) return \"warned\";\n\treturn \"quiet\";\n};\n\n//# sourceMappingURL=data:application/json;base64,eyJtYXBwaW5ncyI6Ijs7O0FBR0EsU0FBUyxXQUFXO0FBRXBCLE9BQU8sTUFBTSxVQUFVLE9BQXdCO0NBQzdDLElBQUksQ0FBQyxLQUFLLE9BQU87Q0FDakIsSUFBSSxJQUFJLE9BQU87Q0FDZixPQUFPO0FBQ1QiLCJuYW1lcyI6W10sInNvdXJjZXMiOlsiZGV2LWNhbmFyeS50cyJdLCJ2ZXJzaW9uIjozLCJzb3VyY2VzQ29udGVudCI6WyIvLyBUaGUgZGlmZi1jb3ZlcmFnZSBjYW5hcnkncyBkZXZlbG9wbWVudC1vbmx5IGxpbmVzICg4IGFuZCA5IHJ1biBvbmx5IHdoZXJlIGVzbS1lbnYncyBERVYgaXMgdHJ1ZSk6IHRoZSBwbGFudGVkIFZpdGVzdFxuLy8gcmVwb3J0IGxlYXZlcyBib3RoIHVuY292ZXJlZDsgdGhlIHBsYW50ZWQgZGV2LXNlcnZlciBlbnRyeSBvZiB2OC5qc29uIHJhbiBgd2FybmVkKHRydWUpYCBvbiBhIFZpdGUgZGV2ZWxvcG1lbnRcbi8vIHNlcnZlciwgc28gb25seSBsaW5lIDkgc3RheXMgdW5jb3ZlcmVkIG9uY2UgdGhlIGJyb3dzZXIgZmlndXJlIGlzIHJlYWRcbmltcG9ydCB7IERFViB9IGZyb20gXCJlc20tZW52XCI7XG5cbmV4cG9ydCBjb25zdCB3YXJuZWQgPSAob246IGJvb2xlYW4pOiBzdHJpbmcgPT4ge1xuICBpZiAoIURFVikgcmV0dXJuIFwiXCI7XG4gIGlmIChvbikgcmV0dXJuIFwid2FybmVkXCI7XG4gIHJldHVybiBcInF1aWV0XCI7XG59O1xuIl19"
+  }
+]
