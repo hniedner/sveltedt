@@ -81,9 +81,9 @@ const held = (): { lists: number; bytes: number } => {
   };
 };
 
-// The test counts memory, not time: 18 queries over N rows, each followed by a full collection, take about 1 s alone but
+// The test counts memory, not time: 17 queries over N rows and 18 full collections take about 1 s alone but
 // passed at 4.1 and 4.5 s in CI's full parallel run, and failed once at Vitest's default 5 s (#724). The limit, for
-// this file only, catches a hang; PRD-P2's time budgets are measured in the browser.
+// this file only, is no time check: PRD-P2's time budgets are measured in the browser.
 vi.setConfig({ testTimeout: 30_000 });
 
 // @spec("LOCAL-51")
