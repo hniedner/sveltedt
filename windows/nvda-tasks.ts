@@ -60,47 +60,62 @@ function front(testInfo?: TestInfo): Front {
   const raise = testInfo
     ? ["-Process", PROCESS[testInfo.project.name], "-Title", TITLE]
     : [];
-  return JSON.parse(
-    execFileSync(
-      "powershell.exe",
-      [
-        "-NoProfile",
-        "-NonInteractive",
-        "-ExecutionPolicy",
-        "Bypass",
-        "-File",
-        fileURLToPath(new URL("foreground.ps1", import.meta.url)),
-        ...raise,
-      ],
-      // Hidden: a console window of its own would itself take the front
-      { encoding: "utf8", timeout: 30_000, windowsHide: true },
-    ),
-  ) as Front;
+  const output = execFileSync(
+    "powershell.exe",
+    [
+      "-NoProfile",
+      "-NonInteractive",
+      "-ExecutionPolicy",
+      "Bypass",
+      "-File",
+      fileURLToPath(new URL("foreground.ps1", import.meta.url)),
+      ...raise,
+    ],
+    // Hidden: a console window of its own would itself take the front
+    { encoding: "utf8", timeout: 30_000, windowsHide: true },
+  );
+  try {
+    return JSON.parse(output) as Front;
+  } catch (error) {
+    throw new Error(`foreground.ps1 printed no JSON: ${output.slice(0, 200)}`, {
+      cause: error,
+    });
+  }
 }
 
-/** Whether the test's page is the window in front: its keys reach it, not another window. */
+/** Whether the test's keys reach its page: the page is the window in front and no modifier key is held. */
 function inFront(seen: Front, testInfo: TestInfo): boolean {
   return (
     seen.process === PROCESS[testInfo.project.name] &&
-    seen.title.startsWith(TITLE)
+    seen.title.startsWith(TITLE) &&
+    seen.down.length === 0
   );
 }
 
-/** Records the window in front at `point`; throws when the page is not in front, so the test's rows are reported as
- * not checked, never as wrong speech. `cause` is the error that led here, if one did. */
+/** Records `seen` at `point`; throws when the test's keys would not reach its page, so the test fails as "Could not
+ * check" (beside any row it already heard wrong, if the page was lost after the focus step). `cause` is the error
+ * that led here, if one did. */
 function requireFront(
   rows: Rows,
   point: string,
   testInfo: TestInfo,
+  seen: Front,
   cause?: unknown,
 ): void {
-  const seen = front();
   rows.front[point] = seen;
   if (!inFront(seen, testInfo))
     throw new Error(
-      `Could not check: the page is not the window in front ${point} (${JSON.stringify(seen)})`,
+      `Could not check: the page is not the window in front, or a modifier key is held, ${point} (${JSON.stringify(seen)})`,
       { cause },
     );
+}
+
+/** The window in front, read twice when Windows names none: it does for a moment while windows change. */
+async function settled(): Promise<Front> {
+  const seen = front();
+  if (seen.process !== null) return seen;
+  await new Promise((resolve) => setTimeout(resolve, 500));
+  return front();
 }
 
 /** Checks row `id` on `said`, the announcement of its last key; soft, so one run reports every missing phrase. A row
@@ -173,21 +188,35 @@ async function open(
   rows: Rows,
   testInfo: TestInfo,
 ): Promise<void> {
-  rows.front["before the page opened"] = front();
   await page.goto(path);
   await page.locator("main").waitFor();
   await page.evaluate((title) => {
     document.title = title;
   }, TITLE);
-  // Another window can hold the front, or a modifier key be left down, between tests (#727): both are undone first
-  rows.front["before the focus step"] = front(testInfo);
+  // Another window can hold the front, or a modifier key be left down, between tests (#727): both are undone first,
+  // and every repair is shown in the report, so a repair that recurs is seen
+  const repaired = front(testInfo);
+  for (const description of repaired.repaired ?? []) {
+    testInfo.annotations.push({ type: "repaired", description });
+    console.warn(`${testInfo.title}: ${description}`);
+  }
+  requireFront(rows, "before the focus step", testInfo, repaired);
   try {
     await nvda.navigateToWebContent();
   } catch (error) {
-    requireFront(rows, "when the focus step failed", testInfo, error);
+    let seen: Front;
+    try {
+      seen = await settled();
+    } catch (probe) {
+      throw new AggregateError(
+        [error, probe],
+        "The focus step failed, and the window in front could not be read",
+      );
+    }
+    requireFront(rows, "when the focus step failed", testInfo, seen, error);
     throw error;
   }
-  requireFront(rows, "after the focus step", testInfo);
+  requireFront(rows, "after the focus step", testInfo, await settled());
 }
 
 test("the table, its rows and a cell with its header", async ({
@@ -207,7 +236,7 @@ test("the table, its rows and a cell with its header", async ({
     check(rows, "N3", await nvda.lastSpokenPhrase());
     await nvda.perform(NVDAKeyCodeCommands.moveToNextColumn);
     check(rows, "N4", await nvda.lastSpokenPhrase());
-    requireFront(rows, "after the last key", testInfo);
+    requireFront(rows, "after the last key", testInfo, await settled());
     handledAll(rows, DRIVEN.table);
   } finally {
     await keepLog(nvda, browser, testInfo, rows);
@@ -254,7 +283,7 @@ test("a sort button, the row count after a sort and the button's sort state", as
     check(rows, "N6", spokenPhrase);
     await nvda.perform(NVDAKeyCodeCommands.reportCurrentFocus);
     check(rows, "N7", await nvda.lastSpokenPhrase());
-    requireFront(rows, "after the last key", testInfo);
+    requireFront(rows, "after the last key", testInfo, await settled());
     handledAll(rows, DRIVEN.sort);
   } finally {
     await keepLog(nvda, browser, testInfo, rows);
@@ -282,7 +311,7 @@ test("the pager, a blocked step and the current page", async ({
     // Seven items to the last button: a stop between any two of them would leave the seventh key short (#543)
     for (let i = 0; i < 7; i++) await nvda.next();
     check(rows, "N11", await nvda.lastSpokenPhrase());
-    requireFront(rows, "after the last key", testInfo);
+    requireFront(rows, "after the last key", testInfo, await settled());
     handledAll(rows, DRIVEN.pager);
   } finally {
     await keepLog(nvda, browser, testInfo, rows);

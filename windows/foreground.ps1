@@ -3,7 +3,8 @@
 # With -Process and -Title it first puts that window in front, if it is not: it lets go of every modifier key Windows
 # holds down (a held Control turns NVDA's Escape into Control+Escape, which opens Start) and brings the process's
 # visible window whose title starts with -Title to the front, pressing Escape and trying once more if Start or Search
-# keeps it. The JSON then has "repaired": what was done, empty when nothing was needed.
+# keeps it. The JSON then has "repaired": what was done or found, empty when nothing was needed; the caller checks the
+# result, which is read after the repair.
 param([string]$Process, [string]$Title)
 $ErrorActionPreference = 'Stop'
 Add-Type -TypeDefinition @'
@@ -46,7 +47,7 @@ public static class Front {
     var wanted = new HashSet<int>(pids);
     IntPtr found = IntPtr.Zero;
     EnumWindows((h, p) => {
-      if (IsWindowVisible(h) && wanted.Contains(Owner(h)) && Title(h).StartsWith(title)) { found = h; return false; }
+      if (IsWindowVisible(h) && wanted.Contains(Owner(h)) && Title(h).StartsWith(title, StringComparison.Ordinal)) { found = h; return false; }
       return true;
     }, IntPtr.Zero);
     return found;
@@ -65,10 +66,12 @@ public static class Front {
   }
 }
 '@
-# Virtual-key codes; the Windows keys and Insert are extended keys
+# Virtual-key codes, each side apart: a key-up of the generic Control, Alt or Shift lets go of the left one only. The
+# right-hand Control and Alt and the Windows keys are extended keys. Alt is released too, though a lone Alt key-up
+# can open the browser's menu bar: the focus step's first key, Escape, closes it.
 $keys = [ordered]@{
-  Control = @(0x11, $false); Alt = @(0x12, $false); Shift = @(0x10, $false)
-  LeftWindows = @(0x5B, $true); RightWindows = @(0x5C, $true); Insert = @(0x2D, $true)
+  LeftControl = @(0xA2, $false); RightControl = @(0xA3, $true); LeftAlt = @(0xA4, $false); RightAlt = @(0xA5, $true)
+  LeftShift = @(0xA0, $false); RightShift = @(0xA1, $false); LeftWindows = @(0x5B, $true); RightWindows = @(0x5C, $true)
 }
 function Held { @($keys.Keys | Where-Object { [Front]::Down($keys[$_][0]) }) }
 function Seen {
@@ -81,24 +84,26 @@ function Seen {
     down = @(Held)
   }
 }
+# The shell's own windows that keep the front against SetForegroundWindow and close on Escape
+$shell = @('SearchHost', 'StartMenuExperienceHost', 'ShellExperienceHost')
 $repaired = @()
 if ($Process) {
-  foreach ($key in Held) {
+  $released = @(Held)
+  foreach ($key in $released) {
     [Front]::Release($keys[$key][0], $keys[$key][1])
     $repaired += "released $key"
   }
   # Letting go of a held Windows key alone opens Start: wait for it, so the check below sees it
-  if ($repaired) { Start-Sleep -Milliseconds 500 }
+  if ($released) { Start-Sleep -Milliseconds 500 }
   $before = Seen
-  if ($before.process -ne $Process -or -not $before.title.StartsWith($Title)) {
+  if ($before.process -ne $Process -or -not $before.title.StartsWith($Title, [StringComparison]::Ordinal)) {
     $pids = @(Get-Process -Name $Process -ErrorAction SilentlyContinue | ForEach-Object { $_.Id })
     $target = [Front]::Find([int[]]$pids, $Title)
-    if ($target -eq [IntPtr]::Zero) { $repaired += "no window of $Process titled $Title" }
+    $from = "$($before.process) '$($before.title)'"
+    if ($target -eq [IntPtr]::Zero) { $repaired += "found no window of $Process titled $Title" }
     else {
-      $from = "$($before.process) '$($before.title)'"
       $raised = [Front]::Raise($target)
-      # Start and Search keep the front against SetForegroundWindow; Escape closes them
-      if (-not $raised) {
+      if (-not $raised -and $shell -contains $before.process) {
         [Front]::Press(0x1B)
         $raised = [Front]::Raise($target)
         $from += " after Escape"

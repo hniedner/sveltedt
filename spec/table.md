@@ -5870,11 +5870,11 @@ views with density "compact" and the variants are section 18's (THEME-22, THEME-
   whose reader fault has an issue is marked `not run: #N` and skipped, its phrase kept; each test ends by proving it
   handled exactly its rows, so a dropped check cannot pass unseen. Keys that reach another window check nothing: before
   the focus step each test lets go of any modifier key left down and puts its page in front, and it fails as "could
-  not check", never as wrong speech, when the page is not the window in front after that step or after its last key.
-  A table the reader of the task script cannot read
-  (a row without a phrase, text outside the backticks, another cell count, a second row of an id, ids other than the
-  driven ones, every row marked) fails before NVDA starts; those rules are tested on every machine
-  (`scripts/screen-reader-tasks.test.ts`).
+  not check" when its page is not the window in front, or a modifier key is held, before or after that step or after
+  its last key (beside the rows it heard wrong, if the page was lost after the focus step). A table the reader of the
+  task script cannot read (a row without a phrase, text outside the backticks, another cell count, a second row of an
+  id, ids other than the driven ones, every row marked) fails before NVDA starts; those rules are tested on every
+  machine (`scripts/screen-reader-tasks.test.ts`).
 - Reason: automated accessibility checks cannot hear what is announced; a reader driven in CI can (PRD-A5). No retry:
   a phrase that does not repeat is a finding, not noise to hide.
 - Layer: Windows runner (`windows/nvda-tasks.ts`, the Windows workflow's `nvda` job, one per browser). The trace step
