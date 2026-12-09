@@ -3,7 +3,7 @@
 // opacity, legible against the page. The placeholder is read as the field's `::placeholder`.
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
-import { expect, test, type Locator, type Page } from "@playwright/test";
+import { expect, test, type Locator, type Page } from "./fixture.ts";
 import { exampleSets, TOKEN_SET } from "../../scripts/check-stylesheet.ts";
 import { computed, contrast } from "./colours.ts";
 

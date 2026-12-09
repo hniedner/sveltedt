@@ -1291,10 +1291,11 @@ of 1000 rows x 15 columns with selection, the shipped stylesheet and the example
 mount, page swap (new rows to the painted frame that shows them, under PRD-P6 the frame with the first part) and one
 selection change (press to painted frame).
 
-**Targets, to be confirmed once by the owner:** page swap 200 ms (INP "good" threshold, READ web.dev); selection change
-70 ms (owner, 2026-12-08: the measured budget; the press costs about 2 ms of script and 8 ms of paint, the rest is the
-frame wait, which no component change removed, #709; it replaced 50 ms, RAIL's "process input within 50 ms"); mount
-500 ms (INP's "needs improvement" upper bound, used as an INFERRED target since no standard covers a component mount).
+**Targets, confirmed by the owner ("Confirm", owner 2026-12-08, with the budgets of record 016):** page swap 200 ms
+(INP "good" threshold, READ web.dev); selection change 70 ms (owner, 2026-12-08: the measured budget; the press costs
+about 2 ms of script and 8 ms of paint, the rest is the frame wait, which no component change removed, #709; it
+replaced 50 ms, RAIL's "process input within 50 ms"); mount 500 ms (INP's "needs improvement" upper bound, used as an
+INFERRED target since no standard covers a component mount).
 
 **Budgets (test-first exception, owner-visible):** no SvelteDT table exists when the P2 statements are written, so the
 statements carry the targets, and the budgets are fixed once, from SvelteDT's own first implementation that can run the

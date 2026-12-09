@@ -23,10 +23,30 @@ export interface Person {
   label: string;
 }
 
+// Every field of a Person in the order of the interface, for a page that shows or keeps all of them as columns
+export const PERSON_KEYS: readonly (keyof Person)[] = [
+  "id",
+  "name",
+  "position",
+  "office",
+  "age",
+  "start",
+  "salary",
+  "email",
+  "department",
+  "status",
+  "team",
+  "region",
+  "rating",
+  "extension",
+  "note",
+  "label",
+];
+
 const SEED = 0x5d7d_2026;
 const MAX_COUNT = 100_000;
 
-const DEPARTMENTS = [
+export const DEPARTMENTS = [
   "Engineering",
   "Finance",
   "Legal",

@@ -1,6 +1,6 @@
 // The filter statements that need an engine's own accessible-name computation (spec/table.md section 11), against
 // site/filters.html, which has a text filter on Link and on Region.
-import { expect, test } from "@playwright/test";
+import { expect, test } from "./fixture.ts";
 
 // @spec("FILT-56")
 test.describe("FILT-56, a header cell is named by its label alone", () => {

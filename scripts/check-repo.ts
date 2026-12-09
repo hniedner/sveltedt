@@ -34,6 +34,8 @@ import {
   testRun,
 } from "./gate-step.ts";
 import type { Result, VitestReport } from "./gate-step.ts";
+import { coverageSpecs, figureFrom, notMinified } from "./browser-coverage.ts";
+import type { Figure } from "./browser-coverage.ts";
 import { check as diffCoverage } from "./diff-coverage.ts";
 import { privateTemp, reportLitter } from "./no-litter.ts";
 import {
@@ -154,15 +156,18 @@ const viteBin = (): string =>
   process.env.VITE_BIN || join(HERE, "..", "node_modules", ".bin", "vite");
 const SITE_CONFIG = "site/vite.config.ts";
 
-// The site's build, before the test step: the HTTP and browser tests read the real build folder site/dist. A build
-// that fails is a finding; a build that leaves no HTML page in site/dist cannot be checked (nothing to test).
-function site(root: string, list: Set<string>): Result {
-  if (!list.has(SITE_CONFIG))
-    return result(NA, `no tracked ${SITE_CONFIG}: no site to build`);
+/**
+ * The site's build with Vite's extra `flags` into `dist`, the folder the config or the flags name: the result that
+ * stops the caller, or its page count.
+ */
+function buildSite(
+  root: string,
+  dist: string,
+  flags: string[],
+): Result | number {
   // A folder left from an earlier build must not pass for this one
-  const dist = join(root, "site", "dist");
   rmSync(dist, { recursive: true, force: true });
-  const r = spawnSync(viteBin(), ["build", "--config", SITE_CONFIG], {
+  const r = spawnSync(viteBin(), ["build", "--config", SITE_CONFIG, ...flags], {
     cwd: root,
     encoding: "utf8",
     env: childEnv(),
@@ -182,9 +187,30 @@ function site(root: string, list: Set<string>): Result {
         (e) => e.isFile() && e.name.endsWith(".html"),
       ).length
     : 0;
-  return pages
-    ? result(PASS, `vite build wrote ${pages} page(s) to site/dist`)
-    : result(CANNOT, "the build left no HTML page in site/dist");
+  return (
+    pages ||
+    result(CANNOT, `the build left no HTML page in ${relative(root, dist)}`)
+  );
+}
+
+// The site's build, before the test step: the HTTP and browser tests read the real build folder site/dist. A build
+// that fails is a finding; a build that leaves no HTML page in site/dist cannot be checked (nothing to test). The
+// build every other step and job measures (the time budgets' records among them) is the one an adopter ships:
+// minified and without source maps; only diff-coverage's own copy is not (G4), so a build that is not is a finding.
+function site(root: string, list: Set<string>): Result {
+  if (!list.has(SITE_CONFIG))
+    return result(NA, `no tracked ${SITE_CONFIG}: no site to build`);
+  const dist = join(root, "site", "dist");
+  const pages = buildSite(root, dist, []);
+  if (typeof pages !== "number") return pages;
+  const loose = notMinified(dist);
+  return loose.length
+    ? result(
+        FINDING,
+        `${loose.length} file(s) of site/dist not minified or a source map`,
+        loose,
+      )
+    : result(PASS, `vite build wrote ${pages} page(s) to site/dist`);
 }
 
 // POL-03: no inline script and no inline style in the site's build, read by parse5, the WHATWG parser jsdom uses
@@ -508,10 +534,15 @@ interface PwRun {
 }
 
 /**
- * One Playwright run of `projects` in `cwd`: its JSON report (null when it wrote none or none readable), exit status
- * and output.
+ * One Playwright run of `projects` in `cwd` with `env` added to the child's: its JSON report (null when it wrote none
+ * or none readable), exit status and output.
  */
-function playwright(cwd: string, projects: string[], config: string): PwRun {
+function playwright(
+  cwd: string,
+  projects: string[],
+  config: string,
+  env: Record<string, string> = {},
+): PwRun {
   const dir = mkdtempSync(join(tmpdir(), "playwright-"));
   try {
     const file = join(dir, "report.json");
@@ -527,7 +558,7 @@ function playwright(cwd: string, projects: string[], config: string): PwRun {
       {
         cwd,
         encoding: "utf8",
-        env: { ...childEnv(), PLAYWRIGHT_JSON_OUTPUT_FILE: file },
+        env: { ...childEnv(), ...env, PLAYWRIGHT_JSON_OUTPUT_FILE: file },
         maxBuffer: 64 * 1024 * 1024,
       },
     );
@@ -597,6 +628,48 @@ const pwBad = ([file, title, t]: PwRow): string[] => {
   const why = tail(t.results.at(-1)?.error?.message ?? t.status);
   return [`${head}: ${why.slice(0, 3).join(" / ")}`];
 };
+
+/**
+ * diff-coverage's browser figure (G4): the site built afresh, unminified with source maps, into a folder of its own
+ * (site/dist stays the minified build the other steps measure), served by site/server.ts from there, and the
+ * browser specs but budget/'s and the consumer's run against it in the chromium project, whose fixture writes each
+ * test's V8 coverage; every test must pass. Null when no browser spec is tracked.
+ */
+async function browserCoverage(
+  root: string,
+  list: Set<string>,
+): Promise<Result | Figure | null> {
+  const specs = coverageSpecs(list);
+  if (!specs.length) return null;
+  const dir = mkdtempSync(join(tmpdir(), "sdt-coverage-"));
+  try {
+    const dist = join(dir, "dist");
+    const v8 = join(dir, "v8");
+    const built = buildSite(root, dist, [
+      "--outDir",
+      dist,
+      "--emptyOutDir",
+      "--sourcemap",
+      "--minify",
+      "false",
+    ]);
+    if (typeof built !== "number") return built;
+    const run = pwJudge(
+      playwright(root, ["chromium"], PW_MAIN.file, {
+        SDT_SITE_DIR: dist,
+        SDT_SITE_ONLY: "1",
+        SDT_V8_DIR: v8,
+      }),
+      specs,
+      root,
+      ["chromium"],
+      PW_MAIN.dir,
+    );
+    return run.code === PASS ? await figureFrom(root, dist, v8) : run;
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+}
 
 /** The browser specs of `config` run in `projects`, each tracked spec required in each of them. */
 const browserIn =
@@ -761,7 +834,7 @@ const CHECKS: Record<
   consumer,
   test,
   trace,
-  "diff-coverage": diffCoverage,
+  "diff-coverage": (root, list) => diffCoverage(root, list, browserCoverage),
   browser: browserIn(ENGINES),
   ...Object.fromEntries(ENGINES.map((e) => [e, browserIn([e])])),
   branded: browserIn(["chrome"]),

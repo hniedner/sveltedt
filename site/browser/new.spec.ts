@@ -1,6 +1,6 @@
 // The "New in this release" page (spec/site.md, section 10, NEW-03), in each engine of playwright.config.ts: no policy
 // violation and no axe violation, and every link of the release list opens a view that shows its text.
-import { expect, test } from "@playwright/test";
+import { expect, test } from "./fixture.ts";
 import { release } from "../src/release.ts";
 import { listOf, open } from "./csp.ts";
 import { axeClean } from "./reads.ts";

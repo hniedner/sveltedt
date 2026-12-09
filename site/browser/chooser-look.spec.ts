@@ -1,7 +1,7 @@
 // COL-40: the open column chooser lies under "Columns" with its inline-end edge at the button's, has the filter
 // dialog's look, and gives each entry's label the free width (spec/table.md section 12), against site/columns.html.
 // "Widths given" sets `columnState.widths` `{}`, so each entry holds a second line with "Narrower" and "Wider".
-import { expect, test, type Page } from "@playwright/test";
+import { expect, test, type Page } from "./fixture.ts";
 import { chooser, columnsButton, set } from "./columns-page.ts";
 import { edgesShown, tabKey } from "./reads.ts";
 

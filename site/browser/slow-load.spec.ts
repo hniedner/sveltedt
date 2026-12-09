@@ -1,7 +1,7 @@
 // The slow-load statements that need an engine (spec/table.md sections 2 and 3, and THEME-15), against site/slow.html
 // and site/slow-plain.html, which defines no token. The clock is Playwright's, paused before the page loads: page time
 // moves only by runFor, so "6000 ms" is exact.
-import { expect, test, type Locator, type Page } from "@playwright/test";
+import { expect, test, type Locator, type Page } from "./fixture.ts";
 import { axeClean, expectNoToken, tabKey } from "./reads.ts";
 import {
   CANCEL_GOES,

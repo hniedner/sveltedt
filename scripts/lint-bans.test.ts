@@ -197,10 +197,14 @@ test("THEME-08: reading className (destructured too) or the class attribute, and
   );
 });
 
+// The linted source files: the gate's planted canaries are not (ESLint ignores scripts/canaries/)
 const tracked = (...paths: string[]) =>
   execFileSync("git", ["ls-files", ...paths], { cwd: ROOT, encoding: "utf8" })
     .split("\n")
-    .filter((f) => /\.(svelte|ts|js|mjs)$/.test(f));
+    .filter(
+      (f) =>
+        /\.(svelte|ts|js|mjs)$/.test(f) && !f.startsWith("scripts/canaries/"),
+    );
 
 test("THEME-08: the library's tests, the site and the scripts may still use classes from a script", async () => {
   const others = [
@@ -1054,5 +1058,74 @@ test("IMP-01: every tracked site source file is linted with the exports ban and 
           messages.some((m) => m.includes(ban)),
         `${file} lacks "${ban}"`,
       );
+  }
+});
+
+// GATE-01 (G4): a browser spec takes `test` from site/browser/fixture.ts, whose page collects Chromium's V8 coverage; a
+// spec that imports it from Playwright runs without collecting, and its lines stay uncovered. The calibration specs
+// under budget/ run a bare page. Each row lints a planted spec with no-restricted-imports as the real config computes
+// it for a real file of the same folder; the block must keep IMP-01's patterns.
+const spec = async (text: string, configFile: string, filePath: string) => {
+  const [r] = await new ESLint({
+    cwd: ROOT,
+    overrideConfigFile: true,
+    overrideConfig: [await importsOnly(configFile, ["**/*.ts"])],
+  }).lintText(text, { filePath: `${ROOT}${filePath}` });
+  assert.ok(r, "ESLint returned no result");
+  assert.deepEqual(
+    r.messages.filter((m) => m.fatal),
+    [],
+    `${filePath} did not lint`,
+  );
+  return r.messages.filter((m) => m.ruleId === IMPORTS).map((m) => m.message);
+};
+const SPEC = "site/browser/look.spec.ts";
+const SPEC_FILE = "site/browser/canary.spec.ts";
+const FROM_FIXTURE = /\.\/fixture\.ts/;
+// @spec("GATE-01")
+for (const text of [
+  'import { test } from "@playwright/test";',
+  'import { expect, test } from "@playwright/test";',
+  'import { test as base, type Page } from "@playwright/test";',
+  'import * as pw from "@playwright/test";',
+])
+  test(`browser specs: ${text} in a spec under site/browser/ is an error naming the fixture`, async () => {
+    const found = await spec(text, SPEC, SPEC_FILE);
+    assert.equal(found.length, 1, JSON.stringify(found));
+    assert.match(found[0], FROM_FIXTURE);
+  });
+for (const [text, configFile, path] of [
+  ['import { test } from "./fixture.ts";', SPEC, SPEC_FILE],
+  ['import { expect, test, type Page } from "./fixture.ts";', SPEC, SPEC_FILE],
+  [
+    'import { expect, type Page, type Locator } from "@playwright/test";',
+    SPEC,
+    SPEC_FILE,
+  ],
+  [
+    'import { test } from "@playwright/test";',
+    "site/browser/budget/calibration.spec.ts",
+    "site/browser/budget/canary.spec.ts",
+  ],
+  [
+    'import { test as base } from "@playwright/test";',
+    "site/browser/fixture.ts",
+    "site/browser/fixture.ts",
+  ],
+])
+  test(`browser specs: ${text} in ${path} stays clean`, async () => {
+    assert.deepEqual(await spec(text, configFile, path), []);
+  });
+// @spec("IMP-01")
+test("browser specs: the block for them keeps IMP-01's exports ban and record 004's", async () => {
+  for (const [text, ban] of [
+    ['import { DataTable } from "../../src/lib/DataTable.svelte";', OUTSIDE],
+    ['import P from "lib/src/lib/parts/Pager.svelte";', RECORD_004],
+  ]) {
+    const found = await spec(text, SPEC, SPEC_FILE);
+    assert.ok(
+      found.some((m) => m.includes(ban)),
+      `${text}: ${JSON.stringify(found.map((m) => m.slice(0, 80)))}`,
+    );
   }
 });

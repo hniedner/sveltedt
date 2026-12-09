@@ -3,7 +3,7 @@
 // MEASURED when A11Y-08 was built, not a proof on the current head: with the effect's attribute writes deleted by hand,
 // A11Y-12's five rows in three engines gave Chromium failing row 5 (a cell link), WebKit failing rows 2-5, and Firefox
 // passing all five.
-import { expect, test, type Locator, type Page } from "@playwright/test";
+import { expect, test, type Locator, type Page } from "./fixture.ts";
 import { open } from "./csp.ts";
 import { expectRing, ring, settled, tabKey, visibleNow } from "./reads.ts";
 import type { TableWindow } from "./reads.ts";

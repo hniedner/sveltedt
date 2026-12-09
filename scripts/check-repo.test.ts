@@ -311,7 +311,7 @@ test("supply: with no workflow tracked the step cannot check", () => {
   );
 });
 // @spec("GATE-10")
-test("all: every step of all except browser is in the command of ci.yml's static job, in order", () => {
+test("all: every step of all except browser and diff-coverage is in the command of ci.yml's static job, in order", () => {
   const steps = knownSteps();
   const ci = readFileSync(join(here, "..", ".github/workflows/ci.yml"), "utf8");
   const listed = /run: node scripts\/check-repo\.ts (dependencies [^\n]*)$/m
@@ -319,9 +319,10 @@ test("all: every step of all except browser is in the command of ci.yml's static
     .split(" ");
   assert.deepEqual(
     listed,
-    steps.filter((s) => !["browser", ...CI_STEPS].includes(s)),
+    steps.filter((s) => !["browser", "diff-coverage", ...CI_STEPS].includes(s)),
   );
   assert.ok(steps.includes("supply"), "supply is a step of all");
+  assert.ok(steps.includes("diff-coverage"), "diff-coverage is a step of all");
 });
 test("all: runs none of the steps CI runs in jobs of their own", () => {
   const out = expect("all", repo(), 0);
@@ -374,6 +375,17 @@ test("ci.yml: each step CI runs on its own has a job, and the gate job needs eve
   );
   assert.ok(runners.length >= 4, `runner jobs: ${runners.join(", ")}`);
   assert.deepEqual([...(jobs.gate.needs ?? [])].sort(), runners.sort());
+});
+// @spec("GATE-10")
+test("ci.yml: the coverage job runs diff-coverage on its own, and the gate job needs it", () => {
+  const jobs = ciJobs();
+  assert.deepEqual(gateCommand(jobs.coverage ?? {}), [
+    "node scripts/check-repo.ts site diff-coverage",
+  ]);
+  assert.ok(
+    jobs.gate.needs?.includes("coverage"),
+    "gate does not need coverage",
+  );
 });
 // @spec("GATE-10")
 test("ci.yml: the browser job runs each engine on Linux, each uploading its results under a name of its own", () => {

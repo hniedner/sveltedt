@@ -2,7 +2,7 @@
 // it, in each engine of playwright.config.ts.
 import { readdirSync } from "node:fs";
 import { join, relative, sep } from "node:path";
-import { expect, test } from "@playwright/test";
+import { expect, test } from "./fixture.ts";
 import { listOf, open } from "./csp.ts";
 
 const DIST = join(import.meta.dirname, "..", "dist");
@@ -55,6 +55,11 @@ test.describe("POL-04", () => {
       else if (file === "gallery/index.html")
         await expect(
           page.getByRole("navigation", { name: "Examples" }),
+        ).toBeVisible();
+      // The local source's memory page holds no table either: its heading (spec/local.md section 9)
+      else if (file === "budget-memory.html")
+        await expect(
+          page.getByRole("heading", { level: 1, name: "Local source memory" }),
         ).toBeVisible();
       // Any other page shows a table's region, an alert or (the pager page) a pager's nav
       else

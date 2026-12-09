@@ -1,5 +1,5 @@
 // The list page statements that need a real engine (spec/site.md section 3), against the site's index.html.
-import { expect, test } from "@playwright/test";
+import { expect, test } from "./fixture.ts";
 
 // The first 1000 of the long list of LIST-01: the fixed list of LIST-02, then "Order 21" onwards in ascending order
 const FIRST_1000 = [

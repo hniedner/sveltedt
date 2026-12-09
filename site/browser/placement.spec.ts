@@ -1,6 +1,6 @@
 // FILT-69: the open filter dialog lies next to its button where the viewport has room, and centred where it has not or
 // where the browser lacks anchor positioning (spec/table.md section 11), against site/filter-dialog.html under Tailwind 4.
-import { expect, test, type Page } from "@playwright/test";
+import { expect, test, type Page } from "./fixture.ts";
 import { edgesShown } from "./reads.ts";
 
 const VIEWPORTS = [

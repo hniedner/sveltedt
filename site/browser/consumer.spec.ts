@@ -13,7 +13,7 @@ import {
   type APIRequestContext,
   type Page,
   type Route,
-} from "@playwright/test";
+} from "./fixture.ts";
 import { CANCEL_GOES, cancelGoes, open } from "./slow-page.ts";
 import { cellPadding, expectTheme10 } from "./theme-table.ts";
 
