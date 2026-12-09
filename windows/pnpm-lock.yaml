@@ -7,16 +7,19 @@ settings:
 overrides:
   '@guidepup/setup>@guidepup/record': '-'
 
+patchedDependencies:
+  '@guidepup/guidepup@0.40.0': d7c264b129d0e9740a0bf30a5c71a5da8d6611bac2f49b84cc639c7d33fdb872
+
 importers:
 
   .:
     devDependencies:
       '@guidepup/guidepup':
         specifier: 0.40.0
-        version: 0.40.0(supports-color@7.2.0)
+        version: 0.40.0(patch_hash=d7c264b129d0e9740a0bf30a5c71a5da8d6611bac2f49b84cc639c7d33fdb872)(supports-color@7.2.0)
       '@guidepup/playwright':
         specifier: 0.21.0
-        version: 0.21.0(@guidepup/guidepup@0.40.0(supports-color@7.2.0))(@playwright/test@1.65.2)
+        version: 0.21.0(@guidepup/guidepup@0.40.0(patch_hash=d7c264b129d0e9740a0bf30a5c71a5da8d6611bac2f49b84cc639c7d33fdb872)(supports-color@7.2.0))(@playwright/test@1.65.2)
       '@guidepup/setup':
         specifier: 0.29.3
         version: 0.29.3
@@ -183,7 +186,7 @@ packages:
 
 snapshots:
 
-  '@guidepup/guidepup@0.40.0(supports-color@7.2.0)':
+  '@guidepup/guidepup@0.40.0(patch_hash=d7c264b129d0e9740a0bf30a5c71a5da8d6611bac2f49b84cc639c7d33fdb872)(supports-color@7.2.0)':
     dependencies:
       dbus-native: 0.15.2
       debug: 4.4.3(supports-color@7.2.0)
@@ -191,9 +194,9 @@ snapshots:
     transitivePeerDependencies:
       - supports-color
 
-  '@guidepup/playwright@0.21.0(@guidepup/guidepup@0.40.0(supports-color@7.2.0))(@playwright/test@1.65.2)':
+  '@guidepup/playwright@0.21.0(@guidepup/guidepup@0.40.0(patch_hash=d7c264b129d0e9740a0bf30a5c71a5da8d6611bac2f49b84cc639c7d33fdb872)(supports-color@7.2.0))(@playwright/test@1.65.2)':
     dependencies:
-      '@guidepup/guidepup': 0.40.0(supports-color@7.2.0)
+      '@guidepup/guidepup': 0.40.0(patch_hash=d7c264b129d0e9740a0bf30a5c71a5da8d6611bac2f49b84cc639c7d33fdb872)(supports-color@7.2.0)
       '@playwright/test': 1.65.2
 
   '@guidepup/setup@0.29.3':

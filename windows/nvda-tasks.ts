@@ -17,7 +17,8 @@ import { DRIVEN, readTasks, words } from "../scripts/screen-reader-tasks.ts";
 // read by scripts/screen-reader-tasks.ts; this file holds the keys. Each row is checked on the one announcement its
 // last key produced.
 
-// Every phrase NVDA speaks during an action, until 1 s of silence: "initial" would keep only the first speech message
+// Every phrase NVDA speaks during an action, until 1 s of silence after a phrase (the first may take up to 15 s: the
+// Guidepup patch of windows/patches/, #730): "initial" would keep only the first speech message
 test.use({ nvdaStartOptions: { capture: true } });
 
 const TASKS = readTasks(
@@ -139,8 +140,11 @@ function check(rows: Rows, id: string, said: string): void {
     rows.skipped.push(`${id}: ${task.skip}`);
     return;
   }
+  // "" after the patched capture's wait: NVDA spoke nothing for 15 s after the key, its core busy or the key lost
+  const silent =
+    said === "" ? " (NVDA spoke nothing within 15 s of the key, #730)" : "";
   for (const phrase of task.phrases)
-    expect.soft(said, `${id}: "${phrase}"`).toMatch(words(phrase));
+    expect.soft(said, `${id}: "${phrase}"${silent}`).toMatch(words(phrase));
 }
 
 /** The end of a test that reached its last key: it handled exactly its rows, in order, so a dropped check fails. */
@@ -262,16 +266,23 @@ test("a sort button, the row count after a sort and the button's sort state", as
     await open(page, nvda, "/sort-plain.html", rows, testInfo);
     await nvda.press("Tab");
     check(rows, "N5", await nvda.lastSpokenPhrase());
-    await nvda.press("Enter");
-    // The press reached the button: the page records the consumer's onsort call (SORT-01)
-    expect(
-      await page.evaluate(
-        () => (window as unknown as { __sorts: unknown[] }).__sorts,
-      ),
-    ).toEqual([[{ id: "code", direction: "asc" }]]);
+    // No row reads the press's speech (NVDA says nothing for it), so it is not captured: a capture would wait 15 s
+    await nvda.press("Enter", { capture: false });
+    // The press reached the button: the page records the consumer's onsort call (SORT-01). Uncaptured, the press
+    // returns once the key is sent, before NVDA has handled it, so the page is polled, as long as a capture waits
+    await expect
+      .poll(
+        () =>
+          page.evaluate(
+            () => (window as unknown as { __sorts: unknown[] }).__sorts,
+          ),
+        { timeout: 15_000 },
+      )
+      .toEqual([[{ id: "code", direction: "asc" }]]);
     // The consumer's answer, as one that sets busy while it fetches: busy first, then the new order and rows. Two
     // calls with a render between them, or the count never leaves the live region. Speech outside an action is never
-    // logged, so the answer comes inside one, which waits past Guidepup's 1 s silence cut-off.
+    // logged, so the answer comes inside one, which waits past Guidepup's 1 s silence cut-off (the answer is spoken
+    // during the action, so the 15 s wait for a first phrase does not apply).
     const { spokenPhrase } = await nvda.capture(async () => {
       await page.evaluate(() =>
         (

@@ -1,0 +1,23 @@
+diff --git a/lib/windows/NVDA/NVDAClient.js b/lib/windows/NVDA/NVDAClient.js
+--- a/lib/windows/NVDA/NVDAClient.js
++++ b/lib/windows/NVDA/NVDAClient.js
+@@ -28,6 +28,10 @@ const MAX_CONSECUTIVE_CONNECTION_FAILURES = 20;
+ const CANCEL_DEBOUNCE_TIMEOUT = 250;
+ const CANCEL_NOT_FIRE_TIMEOUT = 1000;
+ const SPEAK_DEBOUNCE_TIMEOUT = 1000;
++// NVDA's core can be busy for seconds after a key (its watchdog logs "Potential freeze"; sveltedt #730). The capture
++// waits for the first speech after the key up to 15 s, above the longest freeze measured (9.5 s, Firefox 159), then
++// keeps the 1 s silence cut-off after each phrase
++const FIRST_SPEECH_TIMEOUT = 15000;
+ const isChannelJoinedMessage = (message) => {
+     return message.type === CHANNEL_JOINED;
+ };
+@@ -254,7 +258,7 @@ class NVDAClient extends node_events_1.EventEmitter {
+                 };
+                 this.addListener(SPEAK, speakHandler);
+                 result = await action();
+-                timeoutId = setTimeout(timeoutHandler, SPEAK_DEBOUNCE_TIMEOUT);
++                timeoutId = setTimeout(timeoutHandler, spokenPhrases.length ? SPEAK_DEBOUNCE_TIMEOUT : FIRST_SPEECH_TIMEOUT);
+                 await speakPromise;
+                 timeoutId = null;
+             }
