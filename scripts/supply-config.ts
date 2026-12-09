@@ -47,6 +47,7 @@ const KEYS = new Set([
   "minimumReleaseAge",
   "minimumReleaseAgeExclude",
   "overrides",
+  "patchedDependencies",
 ]);
 /** A comment line's text holding a letter, and not an allow-list entry commented out (`# esbuild: true`). */
 const REASON =
@@ -207,7 +208,64 @@ export function projectProblems(
     }
   for (const f of projects)
     if (!files.has(f)) found.push([f, "the manifest is missing"]);
+  for (const msg of patchProblems(dir, files, top, m))
+    found.push([dir + SETTINGS, msg]);
   return found;
+}
+
+/** A tracked patch file of a project folder, which SUP-10 reads beside its settings. */
+export const PATCH = /^(?:consumer\/|windows\/)?patches\/[^/\\]+\.patch$/;
+
+/**
+ * SUP-10: `patchedDependencies`, which changes a dependency's code before anything runs it. Allowed in `windows/`
+ * only (a root patch would test against code consumers never get; a consumer patch defeats the consumer's install as
+ * a consumer does it). Each entry's key is `name@x.y.z` for the exact version the folder's manifest pins, its value a
+ * tracked file of the folder's `patches/`, and the patched package is not allowed to build: a patch then changes no
+ * code that runs at install, as pnpm 12 builds a package whose patch adds a build script only under `allowBuilds`.
+ * pnpm itself fails a missing, unused or changed patch. Not judged: what a patch's code does (the pull request's
+ * review), and an `overrides` entry that moves the installed version (pnpm then fails the Windows job: unused patch).
+ */
+function patchProblems(
+  dir: string,
+  files: Map<string, string>,
+  top: YAMLMap | null,
+  m: Record<string, unknown> | null,
+): string[] {
+  const entries = top?.get("patchedDependencies", true);
+  if (entries === undefined) return [];
+  if (dir !== "windows/")
+    return [
+      "patchedDependencies outside windows/, the only folder whose tests may run patched code",
+    ];
+  if (!isMap(entries)) return ["patchedDependencies is not a mapping"];
+  const pins = {
+    ...(isRecord(m?.dependencies) ? m.dependencies : {}),
+    ...(isRecord(m?.devDependencies) ? m.devDependencies : {}),
+  };
+  const allow = top?.get("allowBuilds", true);
+  return entries.items.flatMap((pair) => {
+    const key = isScalar(pair.key) ? pair.key.value : undefined;
+    const value = isScalar(pair.value) ? pair.value.value : undefined;
+    const [, name, version] = /^(.+)@(\d+\.\d+\.\d+)$/.exec(String(key)) ?? [];
+    const found: string[] = [];
+    if (!name || pins[name] !== version)
+      found.push(
+        `patchedDependencies "${String(key)}" is not name@version for the exact version ${dir}package.json pins`,
+      );
+    if (
+      typeof value !== "string" ||
+      !PATCH.test(value) ||
+      !files.has(dir + value)
+    )
+      found.push(
+        `patchedDependencies "${String(key)}": ${JSON.stringify(value)} is not a tracked file of ${dir}patches/`,
+      );
+    if (name && isMap(allow) && allow.get(name) === true)
+      found.push(
+        `patchedDependencies "${String(key)}": ${name} is allowed to build, so its patch could change code that runs at install`,
+      );
+    return found;
+  });
 }
 
 /** SUP-06 and SUP-10: every tracked manifest's install hooks, or that it cannot be read, as [id, file, message]: an
@@ -404,6 +462,19 @@ const project = (dir: string) => (text: string) => ({
 const consumer = project("consumer/");
 const windows = project("windows/");
 const CLEAN = "allowBuilds: {}\nstrictDepBuilds: true\n";
+// A project in `dir` pinning Guidepup 0.40.0, with `settings` and a tracked patch file under its patches/
+const PATCH_KEY = '"@guidepup/guidepup@0.40.0"';
+const PATCH_FILE = "patches/@guidepup__guidepup@0.40.0.patch";
+const patches = (key = PATCH_KEY, file = PATCH_FILE): string =>
+  `patchedDependencies:\n  ${key}: ${file}\n`;
+const patched = (dir: string, settings: string) => ({
+  [`${dir}package.json`]: JSON.stringify({
+    packageManager: "pnpm@12.19.0",
+    devDependencies: { "@guidepup/guidepup": "0.40.0" },
+  }),
+  [`${dir}${SETTINGS}`]: settings,
+  [`${dir}${PATCH_FILE}`]: "diff --git a/x.js b/x.js\n",
+});
 /** Clean consumer and Windows projects, which SUP-09's rows plant so they apply in a repository without them. */
 export const OWN_PROJECTS = { ...consumer(CLEAN), ...windows(CLEAN) };
 export const SUP10: [string, boolean, Record<string, string>][] = [
@@ -486,5 +557,34 @@ export const SUP10: [string, boolean, Record<string, string>][] = [
         scripts: { build: "pnpm add left-pad" },
       }),
     },
+  ],
+  [
+    "windows/ patching its pinned @guidepup/guidepup from a tracked windows/patches/ file",
+    false,
+    patched("windows/", CLEAN + patches()),
+  ],
+  [
+    "the same patch entry in consumer/pnpm-workspace.yaml",
+    true,
+    patched("consumer/", CLEAN + patches()),
+  ],
+  [
+    "a patch entry for a version windows/package.json does not pin",
+    true,
+    patched("windows/", CLEAN + patches('"@guidepup/guidepup@0.39.0"')),
+  ],
+  [
+    "a patch entry whose file is not a tracked windows/patches/ file",
+    true,
+    patched("windows/", CLEAN + patches(PATCH_KEY, "../patches/x.patch")),
+  ],
+  [
+    "a patch entry for a package allowBuilds allows",
+    true,
+    patched(
+      "windows/",
+      allowed('  "@guidepup/guidepup": true # a reason for the row\n') +
+        patches(),
+    ),
   ],
 ];

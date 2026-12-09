@@ -527,6 +527,14 @@ const SUP10: [label: string, found: boolean][] = [
   ["every package allowed in windows/pnpm-workspace.yaml", true],
   ["a postinstall script in windows/package.json", true],
   ["a script build in windows/package.json (not an install hook)", false],
+  [
+    "windows/ patching its pinned @guidepup/guidepup from a tracked windows/patches/ file",
+    false,
+  ],
+  ["the same patch entry in consumer/pnpm-workspace.yaml", true],
+  ["a patch entry for a version windows/package.json does not pin", true],
+  ["a patch entry whose file is not a tracked windows/patches/ file", true],
+  ["a patch entry for a package allowBuilds allows", true],
 ];
 test("SUP-10: the row table holds the statement's rows and results", () => {
   assert.deepEqual(
