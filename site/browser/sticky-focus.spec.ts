@@ -508,22 +508,22 @@ test.describe("STK-08, a control that receives keyboard focus is not left hidden
       // `overflow-anchor: none`: when the badge's row goes, the browser's scroll anchoring would shift the page by its
       // 50 px. The region starts 20 px above the viewport: the browser's own focus scroll leaves a region taller than
       // the viewport alone only then (at its top inside, it aligns that top with the viewport's, which would hide the
-      // jump). The badge above it is focused without a scroll
+      // jump). The badge is focused first, while it is in view, and two frames pass, so the focus scrolls of the badge
+      // (the browser's and the component's) are over before the window is scrolled
       await page.evaluate(() =>
         document.documentElement.style.setProperty("overflow-anchor", "none"),
       );
       const badge = page.getByRole("button", { name: /^Clear filter Name/ });
       await expect(badge).toBeVisible();
       const items = page.getByRole("region", { name: "Items table" });
+      await badge.focus();
+      await expect(badge).toBeFocused();
+      await frames(page);
       const top = await items.evaluate(
         (el) => el.getBoundingClientRect().top + scrollY,
       );
-      await scrollWindow(page, 0, Math.round(top) + 20);
-      await badge.evaluate((el) =>
-        (el as HTMLElement).focus({ preventScroll: true }),
-      );
-      await expect(badge).toBeFocused();
-      const before = await scrolls(page);
+      const before = { x: 0, y: Math.round(top) + 20 };
+      await scrollWindow(page, before.x, before.y);
       await page.keyboard.press("Enter");
       await expect(items).toBeFocused();
       expect(await items.evaluate((el) => el.matches(":focus-visible"))).toBe(
