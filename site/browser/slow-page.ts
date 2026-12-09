@@ -97,7 +97,8 @@ export const CANCEL_GOES: [string, string, object][] = [
 ];
 
 // A11Y-28 on a page opened by `open` and ready for `set`: at 6000 ms a focused "Cancel", the whole table scrolled above
-// the viewport, then the row's props; the table holds focus and neither scroll position moved
+// the viewport, then the row's props; the table holds focus and neither scroll position moved, also after the paused
+// clock runs past the frames a deferred scroll would wait for (STK-08's focus scroll waits one)
 export async function cancelGoes(
   page: Page,
   state: string,
@@ -113,5 +114,6 @@ export async function cancelGoes(
   await drawn(page, state);
   await expect(cancel).toHaveCount(0);
   await expect(table(page)).toBeFocused();
+  await page.clock.runFor(50);
   expect(await scrolls(page)).toEqual(before);
 }

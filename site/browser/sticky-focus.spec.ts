@@ -366,6 +366,9 @@ test.describe("STK-08, a control that receives keyboard focus is not left hidden
         });
         expect(at.top).toBeLessThan(48);
         expect(at.left).toBeLessThan(100);
+        // showModal() focuses the dialog's button as it opens: blurred first, so the focus below is a focus event
+        await button.evaluate((element) => (element as HTMLElement).blur());
+        await expect(button).not.toBeFocused();
         await page.keyboard.press("Shift");
         await button.focus();
         await expect(button).toBeFocused();
