@@ -285,7 +285,9 @@ is in [What SvelteDT does not do yet](not-yet.md). SvelteDT holds:
   details columns stick before them, and their header, body and footer cells paint over what scrolls under them,
   body cells keeping their row's stripe and hover (proved in Chromium, Firefox and WebKit). Sticky columns come first,
   in their given order, whatever `columnState.order` says, with no grip and no move buttons, and no move or drop
-  places a column before them; with one, the table becomes a stacking context.
+  places a column before them; with one, the table becomes a stacking context;
+- a warning for a header that cannot stick: with `stickyHeader`, a development build warns in the console naming the
+  nearest ancestor whose `overflow` keeps the header from sticking (proved in Chromium, Firefox and WebKit).
 
 What it does not do yet: [What SvelteDT does not do yet](not-yet.md).
 

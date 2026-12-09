@@ -1162,3 +1162,150 @@ test("ROWS-04: the production /theme?rows=1000 holds its 1000 rows in the server
   expect(changes.length, `${changes.slice(0, 3).join(", ")} ...`).toBe(0);
   await expect(page.locator("tbody tr")).toHaveCount(1000);
 });
+
+// STK-10 of spec/table.md, in the Tailwind 4 app's development server (where esm-env's DEV is true): the /sticky route
+// mounts its table in main > div#wrap.card only when "Mount" is pressed, so the styles a row names are in place first.
+// A warning is a console.warn call; the page's console is read over the whole test, so a second warning is seen too.
+const WARNING = (name: string) =>
+  `SvelteDT: the sticky header cannot stick inside ${name}, whose overflow is not visible or clip.`;
+
+// The page's warnings as they arrive; `settle` is a round trip after which messages sent before it have arrived
+function watch(page: Page): { seen: string[]; settle: () => Promise<void> } {
+  const seen: string[] = [];
+  // Every warning counts but SvelteKit's own, which the app's unwrapped %sveltekit.body% raises in development
+  page.on(
+    "console",
+    (m) =>
+      m.type() === "warning" &&
+      !m.text().includes("app_body_unwrapped") &&
+      seen.push(m.text()),
+  );
+  return { seen, settle: () => page.evaluate(() => 0).then(() => undefined) };
+}
+
+// @spec("STK-10")
+test.describe("STK-10", () => {
+  const table = (page: Page) => page.getByRole("table", { name: "Orders" });
+  const rows = (page: Page) => table(page).locator("tbody").getByRole("row");
+  const toggle = (page: Page) =>
+    page.getByRole("button", { name: "Toggle stickyHeader" });
+
+  // Opens /sticky, puts `css` in place, and, unless `mount` is false, presses Mount and waits for the table
+  async function open(
+    page: Page,
+    css: string,
+    query = "",
+  ): Promise<ReturnType<typeof watch>> {
+    const warned = watch(page);
+    await page.addInitScript(() => {
+      const blocked: string[] = [];
+      Object.assign(window, { __csp: blocked });
+      document.addEventListener("securitypolicyviolation", (e) =>
+        blocked.push(e.violatedDirective),
+      );
+    });
+    await page.goto(`${DEV}/sticky${query}`);
+    await hydrated(page);
+    if (css) await page.addStyleTag({ content: css });
+    // Precondition: the policy let the style in, or a "none" row would pass for the wrong reason
+    expect(
+      await page.evaluate(
+        () => (window as unknown as { __csp: string[] }).__csp,
+      ),
+      "the page's policy blocked the test's style",
+    ).toEqual([]);
+    await page.getByRole("button", { name: "Mount" }).click();
+    await expect(table(page)).toBeVisible();
+    await warned.settle();
+    return warned;
+  }
+
+  for (const [css, name] of [
+    ["#wrap { overflow: hidden }", "div#wrap.card"],
+    ["#wrap { overflow: auto }", "div#wrap.card"],
+    ["#wrap { overflow-x: hidden }", "div#wrap.card"],
+    ["main { overflow: hidden }", "main"],
+    ["#wrap, main { overflow: hidden }", "div#wrap.card"],
+    ["html, body { overflow-x: hidden }", "body"],
+  ] as const)
+    test(`on, ${css}: one warning naming ${name}`, async ({ page }) => {
+      const { seen } = await open(page, css);
+      expect(seen).toEqual([WARNING(name)]);
+    });
+
+  for (const css of [
+    "#wrap { overflow: clip }",
+    "#wrap { overflow-x: clip }",
+    "",
+    "body { overflow: hidden }",
+  ])
+    test(`on, ${css || "no styles"}: no warning`, async ({ page }) => {
+      const { seen } = await open(page, css);
+      expect(seen).toEqual([]);
+    });
+
+  test("off, #wrap { overflow: hidden }: no warning", async ({ page }) => {
+    const { seen } = await open(
+      page,
+      "#wrap { overflow: hidden }",
+      "?sticky=off",
+    );
+    expect(seen).toEqual([]);
+  });
+
+  test("off, then on, #wrap { overflow: hidden }: one warning, after the change", async ({
+    page,
+  }) => {
+    const { seen, settle } = await open(
+      page,
+      "#wrap { overflow: hidden }",
+      "?sticky=off",
+    );
+    expect(seen).toEqual([]);
+    await toggle(page).click();
+    await expect.poll(() => seen).toEqual([WARNING("div#wrap.card")]);
+    await settle();
+    expect(seen).toHaveLength(1);
+  });
+
+  test("on, then off, then on, #wrap { overflow: hidden }: two warnings, one at mount and one after it turns on again", async ({
+    page,
+  }) => {
+    const { seen, settle } = await open(page, "#wrap { overflow: hidden }");
+    expect(seen).toEqual([WARNING("div#wrap.card")]);
+    await toggle(page).click();
+    await settle();
+    expect(seen).toHaveLength(1);
+    await toggle(page).click();
+    await expect
+      .poll(() => seen)
+      .toEqual([WARNING("div#wrap.card"), WARNING("div#wrap.card")]);
+  });
+
+  test("on, then a sort, the next page and new rows, #wrap { overflow: hidden }: one warning in all", async ({
+    page,
+  }) => {
+    const { seen, settle } = await open(page, "#wrap { overflow: hidden }");
+    await page.getByRole("button", { name: "Name", exact: true }).click();
+    await expect(rows(page).first()).toHaveText("Order 01");
+    await page.getByRole("button", { name: "Page 2", exact: true }).click();
+    await expect(rows(page).first()).toHaveText("Order 06");
+    await page.getByRole("button", { name: "New rows" }).click();
+    await expect(rows(page).first()).toHaveText("Order 06");
+    await expect(rows(page)).toHaveCount(5);
+    await settle();
+    expect(seen).toEqual([WARNING("div#wrap.card")]);
+  });
+
+  test("on, then #wrap given overflow: hidden after the mount: no warning, though the style holds from then on", async ({
+    page,
+  }) => {
+    const { seen, settle } = await open(page, "");
+    await page.addStyleTag({ content: "#wrap { overflow: hidden }" });
+    // A change after the mount that the component could react to: a sort, and the header turning off and on is not it
+    await page.getByRole("button", { name: "Name", exact: true }).click();
+    await expect(rows(page).first()).toHaveText("Order 01");
+    await settle();
+    expect(seen).toEqual([]);
+  });
+});

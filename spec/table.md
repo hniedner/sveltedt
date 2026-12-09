@@ -5334,11 +5334,11 @@ without `stickyHeader`, it MUST NOT warn.
   naming the element finds the cause of a header that does not stick. `html`'s overflow always goes to the viewport,
   and `body`'s does while `html`'s is `visible`; otherwise `body` is a scroll container that holds the header (the
   common `html, body { overflow-x: hidden }`).
-- Layer: real browser (Chromium, Firefox, WebKit), on a second build of the site made with the `development` export
-  condition added to the bundler's resolve conditions (as CON-14's second row; the site's usual build resolves
-  `production`, where `esm-env`'s `DEV` is false), written to its own build folder and served by its own start of the
-  site server; every other real-browser statement runs on the usual build. The first row going green on the second
-  build shows that `DEV` is true there.
+- Layer: consumer browser (Chromium, Firefox, WebKit): the consumer's Tailwind 4 app under its development server
+  (`vite dev`, where `esm-env`'s `DEV` is true, as an adopter meets the warning), on its route `/sticky`, which mounts
+  the table only when "Mount" is pressed, so the test's styles are in place before the check runs; the route offers
+  "Toggle stickyHeader", a sortable Name, a pager and "New rows". The first row going green shows that `DEV` is true
+  there.
 - Traces: PRD-B14, PRD-D3.
 
 **STK-16** With `stickyHeader`, while the header row is stuck, it MUST paint over the body rows that scroll under it,

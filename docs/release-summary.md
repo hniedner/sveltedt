@@ -5,8 +5,8 @@
   sticks only while `stickyTop` plus its height is at most 30 % of the viewport's height, so on a small or zoomed
   screen it scrolls with the table. With it, the table's region scrolls nothing itself: a wide table scrolls the page
   sideways, toolbar and status line included. Keep every ancestor's `overflow` at `visible` or `clip`, or the header
-  cannot stick. A `stickyTop` that is not a finite number of 0 or more shows the invalid-input alert, with the code
-  `stickyTopInvalid`.
+  cannot stick: in a development build a console warning names the nearest ancestor that breaks it. A `stickyTop`
+  that is not a finite number of 0 or more shows the invalid-input alert, with the code `stickyTopInvalid`.
 - Sticky columns: a column with `sticky: true` stays at the inline start while the table scrolls sideways (the page
   with `stickyHeader`, the table's region without it), at an offset the table computes from the drawn widths, also
   right-to-left and after a resize, a hidden column or a new order. Sticky columns come first, in the order `columns`

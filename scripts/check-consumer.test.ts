@@ -111,6 +111,15 @@ const BOOTSTRAP_HTTP: State["http"] = {
     ),
   },
 };
+// STK-10's warning as faults.ts holds it: the name between two fixed parts, the template literal CON-14 reads
+const STICKY_SOURCE = `
+  export function stickyWarning(name: string): string {
+    if (!DEV) return "";
+    return \`SvelteDT: the sticky header cannot stick inside \${name}, whose overflow is not visible or clip.\`;
+  }`;
+const STICKY_HEAD = "SvelteDT: the sticky header cannot stick inside ";
+const STICKY_TAIL = ", whose overflow is not visible or clip.";
+
 const GOOD: State = {
   listener: LISTENER,
   before: {
@@ -172,6 +181,7 @@ const GOOD: State = {
       ["captionEmpty", "Table caption must not be empty."],
       ["limitInvalid", "The page size is not a valid number."],
     ]),
+    warning: [STICKY_HEAD, STICKY_TAIL],
     unread: [],
   },
 };
@@ -742,6 +752,7 @@ test("CON-14: a texts entry the search could miss is unread, and only faultLine'
   assert.equal(read.unread.length, 5);
   assert.deepEqual(faultTexts("const texts = { a: 'x' };"), {
     texts: new Map(),
+    warning: [],
     unread: [],
   });
 });
@@ -784,9 +795,49 @@ test("CON-14: each finding names the file and the text, or the missing code", ()
   ]);
 });
 
-test("CON-14: no text read, an unread entry or no client file is could not check", () => {
+test("CON-14: the warning's fixed parts are read from stickyWarning in src/lib/faults.ts, and the real file holds it", () => {
+  assert.deepEqual(faultTexts(STICKY_SOURCE).warning, [
+    STICKY_HEAD,
+    STICKY_TAIL,
+  ]);
+  const real = faultTexts(
+    readFileSync(new URL("../src/lib/faults.ts", import.meta.url), "utf8"),
+  );
+  assert.deepEqual(real.warning, [STICKY_HEAD, STICKY_TAIL]);
+  assert.deepEqual(real.unread, []);
+});
+
+test("CON-14: the warning's fixed text planted into a client file is a finding naming the file and the text", () => {
+  const planted: State = {
+    ...GOOD,
+    client: {
+      ...GOOD.client,
+      files: new Map([
+        ...GOOD.client.files,
+        [
+          "_app/immutable/chunks/c.js",
+          `const w=n=>\`${STICKY_HEAD}\${n}${STICKY_TAIL}\`;`,
+        ],
+      ]),
+    },
+  };
+  const messages = found(planted, "CON-14");
+  assert.ok(messages.length > 0, "no finding for the planted warning");
+  for (const m of messages)
+    assert.ok(m.includes("_app/immutable/chunks/c.js"), m);
+  for (const part of [STICKY_HEAD, STICKY_TAIL])
+    assert.ok(
+      messages.some((m) => m.includes(`"${part}"`)),
+      `no finding names ${part}`,
+    );
+  // The build without it is clean, so a finding above is the plant's
+  assert.deepEqual(found(GOOD, "CON-14"), []);
+});
+
+test("CON-14: no text read, no warning read, an unread entry or no client file is could not check", () => {
   for (const client of [
     { ...GOOD.client, texts: new Map<string, string>() },
+    { ...GOOD.client, warning: [] },
     { ...GOOD.client, unread: ['joined: "A " + "text."'] },
     { ...GOOD.client, files: new Map<string, string>() },
   ])

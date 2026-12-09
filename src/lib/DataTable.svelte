@@ -3,13 +3,14 @@
 The data table. Its props are {@link DataTableProps}.
 -->
 <script lang="ts" generics="Row">
-  import { BROWSER } from "esm-env";
+  import { BROWSER, DEV } from "esm-env";
   import { untrack } from "svelte";
   import { columnOfCell, headerCellOf } from "./cells.js";
   import { isEmpty, rowKey } from "./checks.js";
   import { columnOrder, movedColumnState, stickyFirst } from "./columns.js";
-  import { offsetsOf, placeSticky } from "./sticky.js";
+  import { clipper, offsetsOf, placeSticky } from "./sticky.js";
   import { detailRows } from "./detail-rows.js";
+  import { stickyWarning } from "./faults.js";
   import { handOver } from "./hand-over.svelte.js";
   import { appliedFilter, applies } from "./filters.js";
   import { nextExpanded, nextFilters } from "./intents.js";
@@ -838,6 +839,14 @@ The data table. Its props are {@link DataTableProps}.
     void footed;
     hadSticky = stickyCount > 0;
     placeSticky(element, at);
+  });
+  // In development, a warning names the ancestor that keeps the sticky header from sticking (STK-10): checked when the
+  // table mounts with `stickyHeader` and when it turns on, and at no other time (no observer, PRD-B19)
+  $effect(() => {
+    const element = table;
+    if (!DEV || !flow || !element) return;
+    const name = clipper(element);
+    if (name) console.warn(stickyWarning(name));
   });
 </script>
 

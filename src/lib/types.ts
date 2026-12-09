@@ -447,12 +447,13 @@ export interface DataTableProps<Row> {
    * The header row sticks below the top of the viewport while the document scrolls its rows under it (PRD section 5.1,
    * design D): the region then scrolls nothing itself, so a wide table scrolls the page sideways. It sticks only while
    * `stickyTop` plus its height is at most 30 % of the viewport's height. No ancestor of the table may set `overflow`
-   * other than `visible` or `clip`. A table wider than its container then overflows it and paints over what lies
-   * beside it, so give it a container that can grow, or no neighbour in its row. The table becomes a stacking context,
-   * so a positioned element in a cell that is not in the top layer stays inside it; the header row takes the body's
-   * surface, which hides a background set on `thead` (one on the row or a cell still shows). It sticks only in a
-   * browser: where `ResizeObserver` or `matchMedia` is missing (a jsdom test, a server render until hydration) it
-   * does not. Default false; null or undefined is the default; any value but a boolean shows the invalid-input alert.
+   * other than `visible` or `clip`; in a development build a console warning names the nearest one that does. A table
+   * wider than its container then overflows it and paints over what lies beside it, so give it a container that can
+   * grow, or no neighbour in its row. The table becomes a stacking context, so a positioned element in a cell that is
+   * not in the top layer stays inside it; the header row takes the body's surface, which hides a background set on
+   * `thead` (one on the row or a cell still shows). It sticks only in a browser: where `ResizeObserver` or
+   * `matchMedia` is missing (a jsdom test, a server render until hydration) it does not. Default false; null or
+   * undefined is the default; any value but a boolean shows the invalid-input alert.
    */
   stickyHeader?: boolean | null;
   /**

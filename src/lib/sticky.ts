@@ -35,3 +35,41 @@ function placeRow(row: HTMLTableRowElement, offsets: readonly number[]): void {
     cell.style.setProperty(PROPERTY, `${String(offset)}px`);
   }
 }
+
+// The nearest ancestor of the table whose overflow keeps the sticky header from sticking (STK-10), by its tag, id and
+// classes, or null
+export function clipper(table: Element): string | null {
+  const html = table.ownerDocument.documentElement;
+  for (
+    let element = table.parentElement;
+    element && element !== html;
+    element = element.parentElement
+  )
+    if (clips(element, html)) return nameOf(element);
+  return null;
+}
+
+// `html`'s overflow goes to the viewport, and `body`'s does while `html`'s is visible
+function clips(element: Element, html: Element): boolean {
+  if (element === element.ownerDocument.body && open(html)) return false;
+  return !open(element);
+}
+
+const open = (element: Element): boolean => {
+  const style = getComputedStyle(element);
+  return [style.overflowX, style.overflowY].every(
+    (value) => value === "visible" || value === "clip",
+  );
+};
+
+// The tag, then `#` and the id if there is one, then `.` and each class
+function nameOf(element: Element): string {
+  const classes = (element.getAttribute("class") ?? "")
+    .split(/\s+/)
+    .filter(Boolean);
+  return [
+    element.localName,
+    element.id ? `#${element.id}` : "",
+    ...classes.map((name) => `.${name}`),
+  ].join("");
+}

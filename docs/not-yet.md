@@ -8,7 +8,7 @@ list (a feature tested in part is listed by hand).
 
 Planned, in this order:
 
-- **Focus kept clear of the sticky parts** (PRD-B14; [#704], [#173]): the sticky header and sticky columns are in
+- **Focus kept clear of the sticky parts** (PRD-B14; [#704]): the sticky header and sticky columns are in
   place; a focused control can still lie under them until [#704].
 - **Accessibility beyond the automated checks**: forced colours (PRD-A8), 200 % zoom, 320 px width and text spacing
   (PRD-A11), right-to-left (PRD-I3), the "Skip past table" link (PRD-A9), the contrast check over the token pairs
@@ -80,7 +80,6 @@ Not planned (owner's decisions; each may follow if adopters ask):
 [#118]: https://github.com/hniedner/sveltedt/issues/118
 [#120]: https://github.com/hniedner/sveltedt/issues/120
 [#172]: https://github.com/hniedner/sveltedt/issues/172
-[#173]: https://github.com/hniedner/sveltedt/issues/173
 [#181]: https://github.com/hniedner/sveltedt/issues/181
 [#248]: https://github.com/hniedner/sveltedt/issues/248
 [#250]: https://github.com/hniedner/sveltedt/issues/250
