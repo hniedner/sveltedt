@@ -23,11 +23,15 @@ if (
 )
   throw new Error(`could not check: no token table name (${String(names)})`);
 
+// A minified build writes a number without its leading zero (0.5rem as .5rem), diff-coverage's unminified copy with
+// it: the same value, so both sides are compared in the short form
+const minified = (value: string): string =>
+  value.replace(/(^|[^\d.])0\.(\d)/g, "$1.$2");
 const values = (set: "light" | "dark" | "none"): Record<string, string> =>
   Object.fromEntries(
     names.map((name) => [
       name,
-      set === "none" ? "" : (sets[set].get(name) ?? "(not defined)"),
+      set === "none" ? "" : minified(sets[set].get(name) ?? "(not defined)"),
     ]),
   );
 const TOKEN_ROWS = [
@@ -43,7 +47,7 @@ const UNKNOWN_ROWS = [
   { url: "/?tokens=sepia&density=dense", text: "Unknown tokens value: sepia" },
 ];
 
-// Each name's computed value on the element of role table, trimmed
+// Each name's computed value on the element of role table, trimmed, in the short form
 const tokensOn = (page: Page) =>
   page
     .getByRole("table")
@@ -56,6 +60,11 @@ const tokensOn = (page: Page) =>
           ]),
         ),
       names,
+    )
+    .then((read) =>
+      Object.fromEntries(
+        Object.entries(read).map(([name, value]) => [name, minified(value)]),
+      ),
     );
 
 // @spec("VIEW-01")
