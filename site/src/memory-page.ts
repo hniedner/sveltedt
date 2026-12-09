@@ -12,24 +12,6 @@ import { syntheticRows, type Person } from "./dataset.ts";
 // how many rows pass; `errors` holds what the source refused, which it would otherwise only log.
 const params = new URLSearchParams(location.search);
 export const rows = syntheticRows(Number(params.get("rows") ?? 10_000));
-export const KEYS: readonly (keyof Person)[] = [
-  "id",
-  "name",
-  "position",
-  "office",
-  "age",
-  "start",
-  "salary",
-  "email",
-  "department",
-  "status",
-  "team",
-  "region",
-  "rating",
-  "extension",
-  "note",
-  "label",
-];
 
 // A name as the source's search reads it, its fold steps written out: line breaks to spaces, decomposed, without
 // combining marks, the dotless i as i. For this dataset's text that is the name itself
