@@ -45,11 +45,12 @@ Unthrottled (PRD-P2's conditions), medians over the engines: part 100: first fra
 a 70 to 73 ms long task in Chromium. No part of 250 or fewer gave a long task unthrottled.
 
 At 4x CPU throttle (Chromium) no part size kept every task under 50 ms: each part's task grows with the rows already
-drawn (part 50: 51 to 64 ms; part 100: 50 to 78 ms; part 250: 61 to 98 ms), so the cost is the table's layout of
-every drawn row, not the part. **Chosen: 250**, the same number as PRD-P6's threshold: the fewest parts (four for
-1000 rows), the earliest end, no long task unthrottled, a first frame at about a third of all at once. Since #709 the
-first part is 100 and the later parts stay 250 (below), so 1000 rows come in five parts. The final mechanism, five runs per engine, mount and swap: the frames held exactly 250, 500, 750 and
-1000 rows; all rows in 151 to 183 ms unthrottled, 497 to 518 ms at 4x in Chromium, longest task 110 ms.
+drawn (part 50: 51 to 64 ms; part 100: 50 to 78 ms; part 250: 61 to 98 ms), so the cost is the table's layout of every
+drawn row, not the part. **Chosen: 250**, the same number as PRD-P6's threshold: the fewest parts (four for 1000 rows),
+the earliest end, no long task unthrottled, a first frame at about a third of all at once. Since #709 the first part is
+100 and the later parts stay 250 (below), so 1000 rows come in five parts. The final mechanism, five runs per engine,
+mount and swap: the frames held exactly 250, 500, 750 and 1000 rows; all rows in 151 to 183 ms unthrottled, 497 to 518
+ms at 4x in Chromium, longest task 110 ms.
 
 ## The first part made smaller (#709, 2026-12-08)
 

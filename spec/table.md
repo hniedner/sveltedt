@@ -6648,16 +6648,16 @@ default, `true`.
 
 ## 19. Large pages: every row, added in parts (ROWS, milestone 10)
 
-These statements add no prop. A row is **drawn** when its `tr` is in the document. The **new rows** of a change are
-the given rows whose ids no drawn row has; at a mount every given row is new. A **frame** is one update of the
-rendering, read by a test in a `ResizeObserver` on the body, installed before the change: it runs after layout and
-before paint, once per frame in which the body's size changed. More than 250 new rows (PRD-P6's threshold) are added
-**in parts**: a first part of 100 rows, then parts of 250, so the rows drawn grow by 100, 350, 600, 850 and so on;
-the first frame that shows any new row shows only some of them, the first 100 + k × 250 new rows in the given order,
-fewer than the number of new rows, and later frames add more. The parts and the wait for a frame between them were
-chosen by probes in Chromium, Firefox and WebKit, the first part's 100 by PRD-P2's page swap (decision record 015).
-The application's `rows` stays the data throughout: the row count, the select-page box and the detail rows speak for every given row. ROWS-03 to ROWS-09 hold
-with Svelte's `experimental.async` compile option on or off, and their simulated-DOM rows run in both compiles (the
+These statements add no prop. A row is **drawn** when its `tr` is in the document. The **new rows** of a change are the
+given rows whose ids no drawn row has; at a mount every given row is new. A **frame** is one update of the rendering,
+read by a test in a `ResizeObserver` on the body, installed before the change: it runs after layout and before paint,
+once per frame in which the body's size changed. More than 250 new rows (PRD-P6's threshold) are added **in parts**: a
+first part of 100 rows, then parts of 250, so the rows drawn grow by 100, 350, 600, 850 and so on; the first frame that
+shows any new row shows only some of them, the first 100 + k × 250 new rows in the given order, fewer than the number of
+new rows, and later frames add more. The parts and the wait for a frame between them were chosen by probes in Chromium,
+Firefox and WebKit, the first part's 100 by PRD-P2's page swap (decision record 015). The application's `rows` stays the
+data throughout: the row count, the select-page box and the detail rows speak for every given row. ROWS-03 to ROWS-09
+hold with Svelte's `experimental.async` compile option on or off, and their simulated-DOM rows run in both compiles (the
 gate's async unit run, #688); ROWS-01, ROWS-02 and the browser row of ROWS-04 run without the option.
 
 **ROWS-01** Once its rows are all added, a table MUST draw every given row, up to 1000, in the order given.
