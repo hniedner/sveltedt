@@ -332,6 +332,22 @@ test("CHILD-07, focus stays on a pressed details button", async ({ page }) => {
   await expect(button).toBeFocused();
 });
 
+const threeRows = [
+  { id: "r1", name: "Beta", code: "C-1", date: "2026-01-01" },
+  { id: "r2", name: "alpha", code: "C-2", date: "2026-01-02" },
+  { id: "r3", name: "Gamma", code: "C-3", date: "2026-01-03" },
+];
+const [r1, r2, r3] = threeRows;
+const r4 = { id: "r4", name: "delta", code: "C-4", date: "2026-01-04" };
+// The position of Beta's row among the data rows, to prove the row really moved
+const betaAt = (page: Page) =>
+  page
+    .getByRole("table")
+    .locator("tbody tr.sdt-row")
+    .evaluateAll((trs) =>
+      trs.findIndex((tr) => tr.textContent?.includes("Beta")),
+    );
+
 // @spec("CHILD-13")
 test.describe("CHILD-13, a closing detail row that holds focus hands it to its row's details button", () => {
   test('expanded [\'r1\']; focus the link "Open Beta"; expanded []: focus on "Details for Beta"', async ({
@@ -347,6 +363,67 @@ test.describe("CHILD-13, a closing detail row that holds focus hands it to its r
       page.getByRole("button", { name: "Details for Beta", exact: true }),
     ).toBeFocused();
   });
+  for (const [moved, before, after, at] of [
+    ["moved later", [r1, r2], [r2, r1], 1],
+    ["moved earlier", [r2, r3, r1], [r1, r2, r3], 0],
+    ["moved, a row added", [r1, r2], [r2, r4, r1], 2],
+  ] as const)
+    test(`r1's link focused; rows and expanded [] at once, r1 ${moved}: focus on "Details for Beta"`, async ({
+      page,
+    }) => {
+      await page.goto("/select.html");
+      await set(page, { rows: before, expanded: ["r1"] });
+      const link = page.getByRole("link", { name: "Open Beta", exact: true });
+      await link.focus();
+      await expect(link).toBeFocused();
+      await set(page, { rows: after, expanded: [] });
+      expect(
+        await betaAt(page),
+        "could not check: Beta's row is not where the change puts it",
+      ).toBe(at);
+      await expect(
+        page.getByRole("button", { name: "Details for Beta", exact: true }),
+      ).toBeFocused();
+    });
+});
+
+// @spec("A11Y-51")
+test.describe("A11Y-51, focus on an element of a row that stays drawn stays there as the row moves", () => {
+  for (const [name, find, expanded] of [
+    [
+      '"Details for Beta"',
+      (page: Page) =>
+        page.getByRole("button", { name: "Details for Beta", exact: true }),
+      [],
+    ],
+    [
+      'the box "Select row Beta"',
+      (page: Page) =>
+        page.getByRole("checkbox", { name: "Select row Beta", exact: true }),
+      [],
+    ],
+    [
+      '"Open Beta" in r1\'s open detail row',
+      (page: Page) =>
+        page.getByRole("link", { name: "Open Beta", exact: true }),
+      ["r1"],
+    ],
+  ] as const)
+    test(`focus ${name}; rows [r1, r2, r3] become [r2, r3, r1]: focus stays on it`, async ({
+      page,
+    }) => {
+      await page.goto("/select.html");
+      await set(page, { rows: threeRows, expanded: [...expanded] });
+      const inside = find(page);
+      await inside.focus();
+      await expect(inside).toBeFocused();
+      await set(page, { rows: [r2, r3, r1], expanded: [...expanded] });
+      expect(
+        await betaAt(page),
+        "could not check: Beta's row is not last",
+      ).toBe(2);
+      await expect(inside).toBeFocused();
+    });
 });
 
 // @spec("THEME-20")

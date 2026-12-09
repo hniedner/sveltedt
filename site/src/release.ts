@@ -20,17 +20,17 @@ export interface Release {
 
 // Each sentence is true of the views it links: where a test page only records a press, the sentence says so.
 export const release: Release = {
-  version: "0.8.2",
+  version: "0.8.3",
   features: [
     {
-      name: "Large pages in parts, also under experimental.async",
+      name: "Focus stays inside a row that moves",
       sentence:
-        "When rows changes to more than 250 rows not drawn yet, the table draws the first 250 at once and the rest 250 after each frame, now also when the application compiles with Svelte's experimental.async, where every new row was drawn and all but 250 removed again in one long update: the table page with 1,000 rows adds them in parts and ends with Item 1000. This site is compiled without that option, so it shows the parts as before; the unit tests cover the option.",
+        "When rows changes while focus is on an element inside a row that stays, focus now stays on that element wherever the row moves, and a closing detail row that holds focus hands it to its row's details button also when the row moves in the same change; until now the move dropped focus to the page body. The selection page holds the rows and detail rows the browser tests move; it has no control of its own that moves rows.",
       views: [
         {
-          label: "The table page with 1,000 rows",
-          href: "/table.html?rows=1000",
-          shows: "Item 1000",
+          label: "The selection page",
+          href: "/select.html",
+          shows: "Go Beta",
         },
       ],
     },
