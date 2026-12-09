@@ -55,3 +55,9 @@ export const words = (phrase: string): RegExp =>
     `(?<![\\p{L}\\p{N}])${phrase.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}(?![\\p{L}\\p{N}])`,
     "u",
   );
+
+/** Whether a capture heard one announcement: Guidepup joins the phrases of one capture with ". " (NVDA's own pieces of
+ * a phrase are joined with ", "). Not for every phrase: a description NVDA speaks as sentences holds ". " too, as the
+ * sort button's does; the focus step's Ctrl+Home reads a heading or a button, which never did (#738). */
+export const oneAnnouncement = (said: string): boolean =>
+  said.length > 0 && !said.includes(". ");

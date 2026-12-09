@@ -11,7 +11,12 @@ import { readFileSync } from "node:fs";
 import { writeFile } from "node:fs/promises";
 import { release } from "node:os";
 import { fileURLToPath } from "node:url";
-import { DRIVEN, readTasks, words } from "../scripts/screen-reader-tasks.ts";
+import {
+  DRIVEN,
+  oneAnnouncement,
+  readTasks,
+  words,
+} from "../scripts/screen-reader-tasks.ts";
 
 // The task script of PRD-A5 with NVDA (docs/screen-reader-tasks.md). The table there holds every expected phrase,
 // read by scripts/screen-reader-tasks.ts; this file holds the keys. Each row is checked on the one announcement its
@@ -231,6 +236,22 @@ async function open(
     throw error;
   }
   requireFront(rows, "after the focus step", testInfo, await settled());
+  // The focus step ends with a captured Ctrl+Home. A freeze in NVDA can hold the step's earlier keys until after it,
+  // and the late Tab's focus then moves the reading cursor into the page (#738): its phrase joins Ctrl+Home's in the
+  // capture. Ctrl+Home is pressed once more, shown as a repair; a second late phrase fails the test. A late phrase
+  // after the capture's 1 s of silence is not caught here (none in 270 focus steps of the #730 runs); it would join
+  // the test's first capture, and that row fails.
+  let said = await nvda.lastSpokenPhrase();
+  if (oneAnnouncement(said)) return;
+  const description = `the focus step's keys ran late ("${said}"): Ctrl+Home again`;
+  testInfo.annotations.push({ type: "repaired", description });
+  console.warn(`${testInfo.title}: ${description}`);
+  await nvda.press("Control+Home");
+  said = await nvda.lastSpokenPhrase();
+  if (!oneAnnouncement(said))
+    throw new Error(
+      `Could not check: the focus step's keys ran late, and Ctrl+Home again heard "${said}"`,
+    );
 }
 
 test("the table, its rows and a cell with its header", async ({
