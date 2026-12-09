@@ -1,6 +1,6 @@
 # 015: Adding a large page's rows in parts (PRD-P1, PRD-P6)
 
-How the table adds more than 250 new rows: the part size, the wait between parts, and how a server-rendered table is
+How the table adds more than 250 new rows: the part sizes, the wait between parts, and how a server-rendered table is
 told apart from a browser mount (#604; statements ROWS-01 to ROWS-06 of `spec/table.md`, section 19). Figures were
 measured on 2026-12-07 by a probe that was never merged: the site's `table.html?cols=15` with 1000 rows and the shipped
 stylesheet, at 1280 by 720 CSS px, on the maintainer's Mac, in Playwright 1.65.2's Chromium 159.0.8154.6, Firefox 159.0
@@ -46,10 +46,33 @@ a 70 to 73 ms long task in Chromium. No part of 250 or fewer gave a long task un
 
 At 4x CPU throttle (Chromium) no part size kept every task under 50 ms: each part's task grows with the rows already
 drawn (part 50: 51 to 64 ms; part 100: 50 to 78 ms; part 250: 61 to 98 ms), so the cost is the table's layout of
-every drawn row, not the part. **Chosen: 250**, the same number as PRD-P6's threshold: the fewest parts (four for
+every drawn row, not the part. **Chosen: 250** (the first part is 100 since #709, below), the same number as PRD-P6's
+threshold: the fewest parts (four for
 1000 rows), the earliest end, no long task unthrottled, a first frame at about a third of all at once, and one number
 instead of two. The final mechanism, five runs per engine, mount and swap: the frames held exactly 250, 500, 750 and
 1000 rows; all rows in 151 to 183 ms unthrottled, 497 to 518 ms at 4x in Chromium, longest task 110 ms.
+
+## The first part made smaller (#709, 2026-12-08)
+
+PRD-P2's first measurement on CI (pull request #707: GitHub's standard Linux runner, Playwright 1.65.2's Chromium 159,
+the reference page of 1000 rows by 15 columns with selection) put the page swap's median at 198 ms, a budget of 300 ms
+over its 200 ms target. A profile of the swap's first frame on the maintainer's Mac (62.5 ms) gave the script 36.5 ms,
+about 60 % of it creating the 250 new rows and 40 % removing the 1000 old ones, and layout, paint and layerize most of
+the rest; removing the old rows in one step (a new body for a list that keeps no drawn row) saved nothing measurable,
+as the cost is the subtree, not the number of removals (MEASURED; #709). So the first part is now 100 rows and the
+later parts stay 250; PRD-P6's threshold stays 250. Measured on the Mac, page swap 1000 to 1000 new ids, 30 runs each,
+medians in ms, the first part confirmed in each run:
+
+| Parts                  | First frame | All 1000 rows | First frame, 4x throttle | All rows, 4x throttle |
+| ---------------------- | ----------- | ------------- | ------------------------ | --------------------- |
+| 250 each (until now)   | 62.4        | 197.2         | 252.0                    | 819.7                 |
+| 100, then 250 (chosen) | 39.3        | 213.5         | 165.4                    | 858.5                 |
+| 100 each               | 40.0        | 264.3         | 164.6                    | 1088.3                |
+
+The two with a first part of 100 have the same first frame; parts of 100 throughout take a quarter longer to draw all
+the rows, since each part costs more with every row already drawn (above), so the later parts stay 250. Against
+250 each, all the rows take 5 to 8 % longer, published here and in the release summary, not budgeted. 1000 rows now
+come in five parts, not four: an application that waits for every row waits for one more frame.
 
 ## A page rendered on the server
 
