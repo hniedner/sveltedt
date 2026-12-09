@@ -453,20 +453,24 @@ export function floorOf(
   }
 }
 
-/** What CON-14 reads from src/lib/faults.ts: each fault code with its English text, and the entries it could not read. */
+/** What CON-14 reads from src/lib/faults.ts: each fault code with its English text, the fixed parts of STK-10's
+ * development warning, and the entries it could not read. */
 export interface FaultTexts {
   texts: Map<string, string>;
+  /** The literal parts of the template `stickyWarning` returns, around the name it is given. */
+  warning: string[];
   /** Properties of `texts` that are not a plain name with a plain printable-ASCII string without `"` or `\`: such a
    * text could reach the bundle escaped or split, where a substring search would not see it. */
   unread: string[];
 }
 
 /**
- * CON-14's texts: the `texts` object inside `faultLine` of src/lib/faults.ts, read with TypeScript's parser, so a new
- * fault is covered without a copied list. Nothing read when `faultLine` holds no such object.
+ * CON-14's texts: the `texts` object inside `faultLine` of src/lib/faults.ts, and the template `stickyWarning`
+ * returns, read with TypeScript's parser, so a new fault is covered without a copied list. Nothing read when
+ * `faultLine` holds no such object or `stickyWarning` returns no template.
  */
 export function faultTexts(source: string): FaultTexts {
-  const read: FaultTexts = { texts: new Map(), unread: [] };
+  const read: FaultTexts = { texts: new Map(), warning: [], unread: [] };
   const plain = (text: string) =>
     /^[\x20-\x7e]+$/.test(text) && !/["\\]/.test(text);
   const unwrap = (e: ts.Expression): ts.Expression =>
@@ -486,7 +490,27 @@ export function faultTexts(source: string): FaultTexts {
       else read.unread.push(p.getText());
     }
   };
+  // The template's literal parts, each one the search must find as written
+  const readWarning = (template: ts.TemplateExpression): void => {
+    for (const part of [
+      template.head,
+      ...template.templateSpans.map((span) => span.literal),
+    ])
+      if (!part.text) continue;
+      else if (plain(part.text)) read.warning.push(part.text);
+      else read.unread.push(part.getText());
+  };
   const visit = (node: ts.Node, inFaultLine: boolean): void => {
+    if (ts.isFunctionDeclaration(node) && node.name?.text === "stickyWarning") {
+      node.body?.statements.forEach((statement) => {
+        const value =
+          ts.isReturnStatement(statement) && statement.expression
+            ? unwrap(statement.expression)
+            : undefined;
+        if (value && ts.isTemplateExpression(value)) readWarning(value);
+      });
+      return;
+    }
     const here =
       inFaultLine ||
       (ts.isFunctionDeclaration(node) && node.name?.text === "faultLine");
@@ -514,13 +538,18 @@ export function faultTexts(source: string): FaultTexts {
 // faultLine's production line starts with this; its presence shows the line, with its code, reached the bundle
 const PRODUCTION_LINE = "SvelteDT: ";
 
-/** CON-14: the production client build holds no fault text, faultLine's production line, and every code as a string. */
+/** CON-14: the production client build holds no fault text and no part of the warning's, faultLine's production line,
+ * and every code as a string. */
 function production(s: State): Finding[] {
   const { files, texts } = s.client;
   const bodies = [...files.values()];
   const found: string[] = [];
   if (!bodies.some((body) => body.includes(PRODUCTION_LINE)))
     found.push(`no file of the client build holds "${PRODUCTION_LINE}"`);
+  for (const [path, body] of files)
+    for (const part of s.client.warning)
+      if (body.includes(part))
+        found.push(`${path} holds the development text "${part}"`);
   for (const [code, text] of texts) {
     for (const [path, body] of files)
       if (body.includes(text))
@@ -1240,10 +1269,14 @@ export function verdict(s: State): Result {
     );
   if (!s.types.real.files || !s.types.planted.files)
     return result(CANNOT, "the type check read no file of the consumer copy");
-  if (!s.client.texts.size || s.client.unread.length)
+  if (
+    !s.client.texts.size ||
+    !s.client.warning.length ||
+    s.client.unread.length
+  )
     return result(
       CANNOT,
-      "src/lib/faults.ts: faultLine's texts could not be read in full",
+      "src/lib/faults.ts: faultLine's texts or stickyWarning's template could not be read in full",
       s.client.unread,
     );
   if (!s.client.files.size)

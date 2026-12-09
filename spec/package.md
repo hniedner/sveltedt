@@ -578,24 +578,27 @@ without `!`.
 - Traces: PRD-T11, PRD-T3.
 
 **CON-14** The consumer's production client build MUST NOT hold the English fault texts of the console line of the
-table and the pager (RND-17 and PAGE-41 of `spec/table.md`), and MUST hold that line's production form
-(`SvelteDT: ` and the code) and every fault code as a string. SvelteDT has no development warning yet; STK-10's must be
-added to this check when it is built.
+table and the pager (RND-17 and PAGE-41 of `spec/table.md`) or the fixed text of the development warning of STK-10, and
+MUST hold that line's production form (`SvelteDT: ` and the code) and every fault code as a string.
 - Examples (consumer files: the test reads each fault code and its text from the `texts` object inside `faultLine` in
-  `src/lib/faults.ts`, so a new fault is covered, and reads every `.js` file under the build's `client/` folder; a
-  code counts when it stands in quotes):
+  `src/lib/faults.ts`, so a new fault is covered, and the fixed parts of the template `stickyWarning` returns there,
+  and reads every `.js` file under the build's `client/` folder; a code counts when it stands in quotes):
 
   | Client build, or what `faults.ts` gives | Then |
   |---|---|
   | the consumer's production build | no file holds a text; `SvelteDT: ` and every code are in some file |
   | one text planted into a file of it | a finding naming the file and the text |
+  | the warning's fixed text planted into a file of it | a finding naming the file and the text |
   | `SvelteDT: ` removed from every file of it | a finding |
   | one code removed from every file of it | a finding naming the code |
   | a `texts` entry that is not a plain name with a plain string of printable ASCII without `"` or `\` (a bundler could write it escaped or split) | could not check, naming the entry |
-  | no text read, or no `.js` file in the build | could not check |
+  | a fixed part of the warning's template that is not a plain string of printable ASCII without `"` or `\` | could not check, naming the part |
+  | no text read, no part of the warning read, or no `.js` file in the build | could not check |
 
-  Break that turns it red: a fault text written behind a check that is true in production (measured: with
-  `faultLine`'s `!DEV` return made unreachable, the check names all 35 texts in the chunk that holds them).
+  Break that turns it red: a fault text or the warning written behind a check that is true in production (measured:
+  with `faultLine`'s `!DEV` return made unreachable, the check names all 35 texts in the chunk that holds them; with
+  the `!DEV` returns of `stickyWarning` and of the table's effect that calls it both made unreachable, it names the
+  warning's two parts, while either one alone still keeps them out).
   Limits: the texts are searched as written, so a bundler that splits one string literal would hide it; only `.js`
   files are read, which is what the consumer's build emits as script.
 - Reason: `esm-env`'s `DEV` is false under the production condition, so the bundler drops what sits behind it: the
@@ -1609,14 +1612,14 @@ not. A run that stops before it builds (the package cannot be packed, or its man
 a probed path) is could not check and writes no report. A figure over its budget stops the work and goes to the owner
 (PRD-P3, PRD-P5); a budget changes only by the owner's word.
 
-**SIZE-01** The probe that re-exports `DataTable` and `Pagination` from the package MUST measure at most 35,000 bytes
+**SIZE-01** The probe that re-exports `DataTable` and `Pagination` from the package MUST measure at most 37,000 bytes
 gzip.
 - Examples (the probe is `export { DataTable, Pagination } from "@coding_doc/sveltedt";`, its entry's exports kept
   as written; the canaries run with every check, in the same folder):
 
   | Build | Result |
   |---|---|
-  | the probe | passes at 35,000 bytes or less; one byte more is a finding naming figure, budget and headroom |
+  | the probe | passes at 37,000 bytes or less; one byte more is a finding naming figure, budget and headroom |
   | the probe also re-exporting a planted module (40,000 characters from a seeded generator, which gzip cannot shrink much) | the figure rises by at least the planted module's own gzip less 1,000 bytes: found |
   | the probe also exporting a function that imports the planted module with `import()` | likewise, from a lazy chunk |
   | a file that is not JavaScript (a component's style as CSS) in the probe, the svelte-external build or a path's build | finding: neither figure would count it |

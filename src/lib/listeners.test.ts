@@ -1,13 +1,19 @@
-import { fireEvent, render, screen } from "@testing-library/svelte";
+import { act, fireEvent, render, screen } from "@testing-library/svelte";
 import { describe, expect, it, vi } from "vitest";
 import {
   footprintProps,
   footprintStates,
   type FootprintRow,
+  recordMediaLists,
   slowLoadRun,
   watchListeners,
 } from "../../test/footprint.ts";
 import DataTable from "./DataTable.svelte";
+import type { DataTableProps } from "./types.ts";
+
+const sticky = (on: boolean): Partial<DataTableProps<FootprintRow>> => ({
+  stickyHeader: on,
+});
 
 // @spec("FOOT-02")
 describe("FOOT-02", () => {
@@ -68,6 +74,90 @@ describe("FOOT-02", () => {
     } finally {
       vi.useRealTimers();
       vi.restoreAllMocks();
+    }
+  });
+
+  it("holds a change listener on a media query list while stickyHeader is on, and none on any list after unmount", async () => {
+    try {
+      const { lists, report } = recordMediaLists();
+      const { rerender, unmount } = render(
+        DataTable<FootprintRow>,
+        footprintProps(sticky(true)),
+      );
+      // The positive state first: a list was watched, so "none held" below cannot pass for want of a watcher
+      expect(lists.some((list) => list.added.has("change"))).toBe(true);
+      // The header's height changes: the observer reports again, and the table releases the first list before it
+      // watches the second (the release is the line under test: the first list ends with no listener)
+      await act(report);
+      expect(lists).toHaveLength(2);
+      expect(lists.map((list) => list.held())).toEqual([[], ["change"]]);
+      await rerender(footprintProps(sticky(false)));
+      await rerender(footprintProps(sticky(true)));
+      unmount();
+      expect(lists.map((list) => list.held())).toEqual(lists.map(() => []));
+    } finally {
+      vi.unstubAllGlobals();
+    }
+  });
+
+  it("observes the sticky columns' cells while they are sticky, clears a column's offset on every cell when it is not, and no observer observes after unmount", async () => {
+    try {
+      const { observing } = recordMediaLists();
+      const columns = (nameSticky: boolean): DataTableProps<FootprintRow> =>
+        footprintProps({
+          rows: [
+            { id: "r1", name: "Beta" },
+            { id: "r2", name: "Gamma" },
+          ],
+          columns: [
+            {
+              id: "name",
+              label: "Name",
+              value: ({ row }) => row.name,
+              footer: "Total",
+              sticky: nameSticky,
+            },
+            {
+              id: "code",
+              label: "Code",
+              value: ({ row }) => row.id,
+              sticky: true,
+            },
+          ],
+        });
+      const { container, rerender, unmount } = render(
+        DataTable<FootprintRow>,
+        columns(true),
+      );
+      // The offsets on a column's header, body and footer cells, found by the header cell's place in its row
+      const offsets = (id: string): string[] => {
+        const head = container.querySelector(
+          `th[data-sdt-column="${id}"]`,
+        ) as HTMLTableCellElement;
+        const place = [...head.parentElement!.children].indexOf(head);
+        return [
+          ...container.querySelectorAll("thead tr, tbody tr, tfoot tr"),
+        ].map((row) =>
+          (row.children[place] as HTMLElement).style.getPropertyValue(
+            "inset-inline-start",
+          ),
+        );
+      };
+      // The positive state first: an observer reported, so the cells got their offsets (jsdom's widths are 0), and
+      // "none observes" below cannot pass for want of an observer
+      expect(offsets("name")).toEqual(["0px", "0px", "0px", "0px"]);
+      expect(offsets("code")).toEqual(["0px", "0px", "0px", "0px"]);
+      expect(observing()).toBeGreaterThan(0);
+      await rerender(columns(false));
+      expect(offsets("name")).toEqual(["", "", "", ""]);
+      expect(offsets("code")).toEqual(["0px", "0px", "0px", "0px"]);
+      expect(observing()).toBeGreaterThan(0);
+      await rerender(columns(true));
+      expect(offsets("name")).toEqual(["0px", "0px", "0px", "0px"]);
+      unmount();
+      expect(observing()).toBe(0);
+    } finally {
+      vi.unstubAllGlobals();
     }
   });
 });

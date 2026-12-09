@@ -4,4 +4,6 @@
   // DataTable.svelte gains an event handler, add one of the same type here.
 </script>
 
-<button type="button" onclick={() => undefined}>Control</button>
+<button type="button" onclick={() => undefined} onfocusin={() => undefined}>
+  Control
+</button>

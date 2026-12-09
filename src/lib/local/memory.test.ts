@@ -72,10 +72,10 @@ const STEPS = [
   ).flat(),
 ];
 
-// The live Int32Arrays and the bytes of array buffers, after a turn of the event loop and a full collection. Without
-// the turn, 10,000 more bytes were at times still counted under load, gone after one turn (cause unknown, #728)
-const held = async (): Promise<{ lists: number; bytes: number }> => {
-  await new Promise((resolve) => setTimeout(resolve, 0));
+// The live Int32Arrays and the bytes of array buffers, after a full collection, read at once: no turn of the event
+// loop first, so a buffer kept past its query is counted. One such was the 10,000-byte mask of the kept positions,
+// at times still alive under load while they were reordered with order.filter (#728, #737)
+const held = (): { lists: number; bytes: number } => {
   gc();
   return {
     lists: queryObjects(Int32Array, { format: "count" }),
@@ -90,8 +90,8 @@ vi.setConfig({ testTimeout: 30_000 });
 
 // @spec("LOCAL-51")
 describe("LOCAL-51, the kept lists are Int32Arrays, one per sorted column, the order and the positions", () => {
-  it("after each step of LOCAL-49's sequence, the counts and bytes are those of its Int32Arrays alone", async () => {
-    const before = await held();
+  it("after each step of LOCAL-49's sequence, the counts and bytes are those of its Int32Arrays alone", () => {
+    const before = held();
     const query = createLocalQuery({
       rows,
       locale: "en",
@@ -99,7 +99,7 @@ describe("LOCAL-51, the kept lists are Int32Arrays, one per sorted column, the o
     });
     for (const { sort, filters, sorted } of STEPS) {
       const { total } = query({ sort, filters, limit: 1000 });
-      const now = await held();
+      const now = held();
       // Positions of their own only while a filter leaves rows out, which every filtered step does; otherwise they are
       // the order itself
       const filtered = Object.keys(filters).length > 0;

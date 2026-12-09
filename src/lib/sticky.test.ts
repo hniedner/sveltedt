@@ -1,0 +1,259 @@
+import { fireEvent, render, screen } from "@testing-library/svelte";
+import { describe, expect, it, onTestFinished, vi } from "vitest";
+import { useConsoleErrors } from "../../test/console-spy.ts";
+import DataTable from "./DataTable.svelte";
+import { clearance } from "./sticky.ts";
+import type { DataTableColumn, DataTableProps } from "./types.ts";
+
+// Section 14's examples at the component layer: r1 Beta and r2 alpha, the columns Name, Code and Date
+interface Item {
+  id: string;
+  name: string;
+  code: string;
+  date: string;
+}
+const r1: Item = { id: "r1", name: "Beta", code: "B-2", date: "2026-01-02" };
+const r2: Item = { id: "r2", name: "alpha", code: "A-1", date: "2026-01-01" };
+type Id = "name" | "code" | "date";
+const column = (id: Id, label: string): DataTableColumn<Item> => ({
+  id,
+  label,
+  value: ({ row }) => row[id],
+});
+const columns = [
+  column("name", "Name"),
+  column("code", "Code"),
+  column("date", "Date"),
+];
+
+type Props = Partial<DataTableProps<Item>>;
+// A value the types do not allow: a cast, so the run, not the compiler, is the proof
+const cast = (value: unknown): never => value as never;
+
+function mount(props: Props = {}) {
+  return render(DataTable<Item>, {
+    rows: [r1, r2],
+    columns,
+    getRowId: ({ row }: { row: Item }) => row.id,
+    caption: "Orders",
+    regionLabel: "Orders table",
+    ...props,
+  });
+}
+
+const errors = useConsoleErrors();
+const LINE =
+  "SvelteDT: stickyTopInvalid: The sticky top offset is not a valid number.";
+
+// @spec("STK-11")
+describe("STK-11", () => {
+  describe.each([
+    ["stickyHeader left out", {}],
+    ["stickyHeader on", { stickyHeader: true }],
+  ] as const)("%s", (_, sticky) => {
+    it.each([
+      ["-1", -1],
+      ["NaN", Number.NaN],
+      ["Infinity", Infinity],
+    ])(
+      "stickyTop %s shows only the fixed alert, no table, and logs the code",
+      (_, stickyTop) => {
+        const { container } = mount({ ...sticky, stickyTop });
+        expect(
+          screen.getAllByRole("alert").map((alert) => alert.textContent),
+        ).toEqual(["This table cannot be shown."]);
+        expect(container.querySelector("table")).toBeNull();
+        expect(errors()).toEqual([LINE]);
+      },
+    );
+  });
+
+  it.each([
+    ['the text "true"', "true"],
+    ["the number 1", 1],
+  ])(
+    "stickyHeader %s shows only the fixed alert, no table, and logs variantInvalid",
+    (_, stickyHeader) => {
+      const { container } = mount({ stickyHeader: cast(stickyHeader) });
+      expect(
+        screen.getAllByRole("alert").map((alert) => alert.textContent),
+      ).toEqual(["This table cannot be shown."]);
+      expect(container.querySelector("table")).toBeNull();
+      expect(errors()).toEqual([
+        "SvelteDT: variantInvalid: A table variant setting is not valid.",
+      ]);
+    },
+  );
+
+  // The refusal alone passes when the feature is broken: a valid offset still shows the table
+  it.each([0, 48, 48.5])(
+    "stickyTop %s with stickyHeader shows the table",
+    (stickyTop) => {
+      mount({ stickyHeader: true, stickyTop });
+      expect(screen.getByRole("table")).toBeTruthy();
+      expect(screen.queryByRole("alert")).toBeNull();
+      expect(errors()).toEqual([]);
+    },
+  );
+
+  // With several faults at once the faults of RND-05, SORT-15, FILT-32, COL-25, SEL-10 and CHILD-09 come first
+  it.each<[string, Props, string]>([
+    [
+      "an empty caption",
+      { caption: "" },
+      "SvelteDT: captionEmpty: Table caption must not be empty.",
+    ],
+    [
+      "a sort that names an unknown column",
+      {
+        columns: [{ ...columns[0], sortable: ["asc"] }, columns[1], columns[2]],
+        onsort: () => {},
+        sort: [{ id: "gone", direction: "asc" }],
+      },
+      "SvelteDT: sortColumnUnknown: The sort names an unknown column.",
+    ],
+    [
+      "a column filter with no kind",
+      {
+        columns: [{ ...columns[0], filter: cast({}) }, columns[1], columns[2]],
+        onfilters: () => {},
+      },
+      "SvelteDT: filterInvalid: A column filter is not valid: columns[0].",
+    ],
+    [
+      "a column state that is a text",
+      { columnState: cast("x") },
+      "SvelteDT: columnStateInvalid: The column state is not valid.",
+    ],
+    [
+      "a selection of 5",
+      { selection: cast(5) },
+      "SvelteDT: selectionInvalid: The row selection is not valid.",
+    ],
+    [
+      "a detail of 5",
+      { detail: cast(5) },
+      "SvelteDT: detailInvalid: The row details are not valid.",
+    ],
+  ])("with %s, the line names the first fault", (_, props, line) => {
+    mount({ ...props, stickyHeader: true, stickyTop: -1 });
+    expect(errors()).toEqual([line]);
+  });
+});
+
+// STK-08's distance for scrollBy: the room a control must lie in is the band (physical px); the start side wins where
+// the control is larger than the room. The browser rows of STK-08 own the behaviour; these rows state the arithmetic
+// on both axes and both directions
+describe("clearance", () => {
+  const band = { top: 48, bottom: 800, left: 300, right: 1280 };
+  const box = (top: number, bottom: number, left: number, right: number) => ({
+    top,
+    bottom,
+    left,
+    right,
+  });
+
+  it("is nothing for a box inside the band", () => {
+    expect(clearance(box(100, 140, 400, 500), band, false)).toEqual({
+      x: 0,
+      y: 0,
+    });
+    expect(clearance(box(100, 140, 400, 500), band, true)).toEqual({
+      x: 0,
+      y: 0,
+    });
+  });
+
+  it.each([
+    ["under the top", box(20, 60, 400, 500), -28],
+    ["past the bottom", box(780, 830, 400, 500), 30],
+    [
+      "taller than the band with its top inside: the top wins",
+      box(100, 900, 400, 500),
+      52,
+    ],
+    [
+      "taller than the band with its top under the top: the top wins",
+      box(0, 900, 400, 500),
+      -48,
+    ],
+  ])("moves a box %s on the block axis, whatever the direction", (_, at, y) => {
+    expect(clearance(at, band, false)).toEqual({ x: 0, y });
+    expect(clearance(at, band, true)).toEqual({ x: 0, y });
+  });
+
+  it.each([
+    ["before the left edge", box(100, 140, 250, 350), -50],
+    ["past the right edge", box(100, 140, 1200, 1330), 50],
+    [
+      "wider than the band with its left inside: the left wins",
+      box(100, 140, 400, 1500),
+      100,
+    ],
+    [
+      "wider than the band with its left before the edge: the left wins",
+      box(100, 140, 100, 1500),
+      -200,
+    ],
+  ])("moves a box %s on the inline axis, left to right", (_, at, x) => {
+    expect(clearance(at, band, false)).toEqual({ x, y: 0 });
+  });
+
+  it.each([
+    ["past the right edge", box(100, 140, 1000, 1300), 20],
+    ["before the left edge", box(100, 140, 250, 900), -50],
+    [
+      "wider than the band with its right inside: the right wins",
+      box(100, 140, 100, 1200),
+      -80,
+    ],
+    [
+      "wider than the band with its right past the edge: the right wins",
+      box(100, 140, 100, 1500),
+      220,
+    ],
+  ])("moves a box %s on the inline axis, right to left", (_, at, x) => {
+    expect(clearance(at, band, true)).toEqual({ x, y: 0 });
+  });
+
+  it("works out the two axes apart", () => {
+    expect(clearance(box(20, 60, 250, 350), band, false)).toEqual({
+      x: -50,
+      y: -28,
+    });
+  });
+});
+
+// @spec("STK-08")
+describe("STK-08 in a simulated DOM without layout (jsdom, where an adopter's unit tests run)", () => {
+  it("a key, then Name's sort button focused, then two frames: no error is reported and nothing scrolls", async () => {
+    // jsdom has scrollBy on the window only, as a stub that reports "not implemented"; one recorder stands in for both,
+    // so a scroll of the region (the path without `stickyHeader`) is read too
+    const scrollBy = vi.fn();
+    vi.spyOn(window, "scrollBy").mockImplementation(scrollBy);
+    Object.defineProperty(Element.prototype, "scrollBy", {
+      value: scrollBy,
+      configurable: true,
+    });
+    onTestFinished(() => {
+      Reflect.deleteProperty(Element.prototype, "scrollBy");
+      vi.restoreAllMocks();
+    });
+    mount({
+      columns: [
+        { ...column("name", "Name"), sticky: true, sortable: ["asc"] },
+        column("code", "Code"),
+      ],
+      onsort: () => undefined,
+    });
+    const button = screen.getByRole("button", { name: /^Name/ });
+    await fireEvent.keyDown(button, { key: "Shift" });
+    button.focus();
+    expect(document.activeElement).toBe(button);
+    await new Promise((done) =>
+      requestAnimationFrame(() => requestAnimationFrame(done)),
+    );
+    expect(errors()).toEqual([]);
+    expect(scrollBy).not.toHaveBeenCalled();
+  });
+});

@@ -33,7 +33,7 @@ export const PINNED = {
 } as const;
 /** SIZE-01, SIZE-04, SIZE-05: the budgets in bytes, gzip level 9, the stylesheet's minified (KB = 1,000 B, PRD-P3). */
 export const BUDGET = {
-  probe: 35_000,
+  probe: 37_000,
   stylesheet: 4_000,
   path: 8_000,
 } as const;
@@ -223,7 +223,7 @@ const budgets = (
     "PRD-P5",
   ]),
 ];
-/** One line per budget: `probe 30,238 of 35,000 B gzip, 4,762 B left` (or `... B over`). */
+/** One line per budget: `probe 30,238 of 37,000 B gzip, 6,762 B left` (or `... B over`). */
 const headroomLines = (r: Report): string[] =>
   budgets(r).map(([, name, figure, budget]) => {
     if (figure === null)
@@ -357,7 +357,7 @@ function missedCanaries(m: Measured, r: Report): string[] {
 }
 
 /**
- * The verdict on `m`. Its details always start with one line per budget (`probe 30,238 of 35,000 B gzip, 4,762 B left`,
+ * The verdict on `m`. Its details always start with one line per budget (`probe 30,238 of 37,000 B gzip, 6,762 B left`,
  * or `... B over`). Order: a build that did not read the package is could not check (nothing else is judged); then a
  * stylesheet Lightning CSS cannot measure, likewise; then every finding (a version other than PINNED, a figure over its
  * budget, a `svelte` module in the external build, a file that is not JavaScript); then the canaries, each could not

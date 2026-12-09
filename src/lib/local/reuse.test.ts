@@ -359,6 +359,32 @@ describe("LOCAL-31", () => {
       expect(take()).toBe(0);
     },
   );
+
+  // Over more rows: after a sort change under the same filter, the kept rows come in the new sort's order, the page
+  // that the same query asked first would give, whether the filter passes some rows, all or none (#737)
+  const eight: Row[] = [5, 2, 7, 1, 8, 3, 6, 4].map((v, i) => ({
+    id: String.fromCharCode(97 + i),
+    v,
+    w: ["x", "y", "z"][v % 3],
+  }));
+  const fresh = (query: DataTableQuery) =>
+    ids(counted(eight).query(query).rows);
+  it.each([
+    ["some", selection("w", ["x", "y"]), 5],
+    ["all", selection("w", ["x", "y", "z"]), 8],
+    ["none", text("v", "9"), 0],
+  ])(
+    "after a sort change under a filter that passes %s, the page is that of the same query asked first",
+    (_, filters, total) => {
+      const { query } = counted(eight);
+      for (const sort of [[asc("v")], [desc("v")], [], [desc("w"), asc("v")]]) {
+        const ask = q({ sort, filters, limit: 8 });
+        const page = query(ask);
+        expect(page.total).toBe(total);
+        expect(ids(page.rows)).toEqual(fresh(ask));
+      }
+    },
+  );
 });
 
 // @spec("LOCAL-32")
