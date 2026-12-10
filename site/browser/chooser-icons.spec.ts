@@ -312,10 +312,8 @@ test.describe("COL-43, the chooser's buttons show a glyph and no words, in a 24 
   test("forced colours, Code moved first, focus on the dialog: Move earlier Code is GrayText, Move later Code is not, every button has a border that is not transparent", async ({
     page,
   }, testInfo) => {
-    test.skip(
-      testInfo.project.name !== "chromium",
-      "Chromium's emulation only",
-    );
+    // Chromium's emulation only (A11Y-11's stated limits)
+    if (testInfo.project.name !== "chromium") return;
     await start(page);
     await (await lineButton(page, "Move to start Code")).click();
     await expect(
