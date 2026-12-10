@@ -21,9 +21,10 @@ const move = (page: Page, name: string) =>
   chooser(page).getByRole("button", { name, exact: true });
 // The status region of A11Y-14: outside the filter dialogs, which hold their own
 const status = (page: Page) => page.locator('[role="status"]:not([popover] *)');
-// The chooser's entries have no role: the class marks each one, so a row can name the entry a button sits in
+// The chooser's entries have no role: the class of an entry's move line marks it, so a row can name the entry a move
+// button sits in (the page has no sticky column, so every entry has one)
 const entry = (page: Page, index: number) =>
-  chooser(page).locator(".sdt-option").nth(index);
+  chooser(page).locator(".sdt-moves").nth(index);
 
 // The two rows of the page, by column
 const cell = {

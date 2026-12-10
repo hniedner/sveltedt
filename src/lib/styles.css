@@ -1022,7 +1022,16 @@
   font-size: 0.875em;
 }
 
-/* While the columns are resizable, a chooser entry's second line holds its width buttons at the dialog's inline end
+/* A chooser entry's move line: its four buttons two to a line, start and earlier over later and end, at the dialog's
+   inline end (COL-40) */
+/* @spec("COL-40") */
+.sdt-moves {
+  display: grid;
+  grid-template-columns: repeat(2, auto);
+  justify-content: end;
+}
+
+/* While the columns are resizable, a chooser entry's last line holds its width buttons at the dialog's inline end
    (COL-40) */
 /* @spec("COL-40") */
 .sdt-sizes {

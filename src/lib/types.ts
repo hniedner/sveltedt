@@ -224,6 +224,17 @@ export interface DataTableMessages {
   /** The visible words of a chooser entry's button that moves its column one place later; its name adds the label. */
   readonly moveLater: string;
   /**
+   * The visible words of a chooser entry's button that moves its column to the start in one press; its name adds the
+   * label. The start is that of the columns that can move: the sticky columns and the box column stay in front, so the
+   * column comes first after them. The move is announced with `columnMoved`, as a step is.
+   */
+  readonly moveToStart: string;
+  /**
+   * The visible words of a chooser entry's button that moves its column to the end in one press, last among the columns
+   * that can move; its name adds the label. The move is announced with `columnMoved`, as a step is.
+   */
+  readonly moveToEnd: string;
+  /**
    * The words the status region adds once a move, by the chooser or a grip, shows in `columnState`, called with the
    * moved column's label, its new position (from 1) among all given columns, hidden ones included, as the chooser
    * lists them, and their count.

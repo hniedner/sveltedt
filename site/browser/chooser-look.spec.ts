@@ -246,8 +246,10 @@ test.describe("COL-40, the chooser's look and its entries", () => {
       return [...dialog.children].map((line) => {
         const box = line.getBoundingClientRect();
         const buttons = [...line.querySelectorAll(":scope > button")];
-        const last = buttons.at(-1);
-        if (last === undefined) throw new Error("could not check: no button");
+        // The box's line holds no button since the move buttons have a line of their own: it ends at its label
+        const last = buttons.at(-1) ?? line.querySelector(":scope > label");
+        if (last === null)
+          throw new Error("could not check: no button or label");
         const label = line.querySelector(":scope > label");
         // The width of the label's content, which the free width would not change
         const range = document.createRange();
@@ -289,11 +291,12 @@ test.describe("COL-40, the chooser's look and its entries", () => {
     }) => {
       await openOn(page, widths);
       const found = await linesOf(page);
-      // Three entries; with widths each has a second line, its two buttons and no label
+      // Three entries, each a line of its box and label and a move line; with widths each has a last line of two
+      // buttons too. The lines with buttons hold no label
       expect(
         found.map((line) => (line.label === null ? 2 : 1)),
         "could not check: the chooser has not the lines it should",
-      ).toEqual(widths ? [1, 2, 1, 2, 1, 2] : [1, 1, 1]);
+      ).toEqual(widths ? [1, 2, 2, 1, 2, 2, 1, 2, 2] : [1, 2, 1, 2, 1, 2]);
       // Labels of one width would end their buttons alike without the free width: the row needs them apart
       const texts = found.flatMap((line) =>
         line.label === null ? [] : [line.label],
@@ -352,7 +355,7 @@ test.describe("COL-40, the chooser's look and its entries", () => {
     ).toHaveCount(1);
   });
 
-  test("widths given: each entry's first line is laid out as with no widths", async ({
+  test("widths given: each entry's box, label and move buttons are laid out as with no widths", async ({
     page,
   }) => {
     await openOn(page, false);
@@ -362,8 +365,9 @@ test.describe("COL-40, the chooser's look and its entries", () => {
     await set(page, { columnState: { hidden: [], widths: {} } });
     await columnsButton(page).click();
     await expect(chooser(page).getByRole("checkbox").first()).toBeFocused();
-    const firsts = (await linesOf(page)).filter((line) => line.label !== null);
-    expect(firsts.map((line) => line.places)).toEqual(
+    // Each entry's lines are its box's, its move line and its widths' line: all but each third
+    const others = (await linesOf(page)).filter((_, index) => index % 3 !== 2);
+    expect(others.map((line) => line.places)).toEqual(
       without.map((line) => line.places),
     );
   });

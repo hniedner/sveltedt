@@ -4335,7 +4335,7 @@ has room for it, and be shown whole and next to the button where it has not; it 
 (THEME-52), and in each of its entries the label MUST take the free width, with the buttons of each of the entry's
 lines at the dialog's inline end, each at least 24 by 24 CSS px and its words on one line. An entry's first line
 holds its box and label; the entry of a column that is not `sticky` has a line of its own for its four move buttons
-(COL-08), two to a line where the four do not fit beside each other. While the columns are resizable, every entry, a
+(COL-08), two to a line. While the columns are resizable, every entry, a
 hidden column's too, has a last line holding "Narrower" and "Wider" (COL-32), and its other lines are laid out as
 without it.
 - Examples (the columns page; the test runs every row; positions within 1 px; "whole" is FILT-34's check of the four
