@@ -9,6 +9,7 @@
   <label>
     Colour scheme
     <select
+      class="scheme-select"
       value={scheme}
       onchange={(event) => {
         scheme = event.currentTarget.value as Scheme;

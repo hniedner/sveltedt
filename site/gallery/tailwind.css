@@ -1,0 +1,106 @@
+/* SvelteDT styling example: Tailwind 4. The page's one stylesheet, the CSS file Tailwind compiles.
+
+   The table is styled by Tailwind utilities the component gives through the class hooks (a column's class and
+   headerClass, cellClass) and on the page's own markup, and by the stylesheet's colour tokens set from Tailwind's
+   palette below. The package's stylesheet is imported into the components layer, so a utility beats it. A few
+   rules name the public classes (sdt-pager) and state attributes (aria-current); no other sdt- class, since those can
+   change in any release.
+
+   The dark set follows the user's preference or the page's data-scheme attribute (the gallery's scheme switch), and
+   the dark variant of the utilities follows the same two. The browser floor is Tailwind 4's (Safari 16.4, Chrome 111,
+   Firefox 128), above the table's own Baseline 2022: an application on Tailwind 4 has that floor already.
+
+   source(none) and the two @source lines keep Tailwind to this page's files inside the gallery; an application
+   imports "tailwindcss" alone and lets Tailwind find its sources. */
+
+@import "tailwindcss" source(none);
+@import "@coding_doc/sveltedt/styles.css" layer(components);
+
+@source "./TailwindExample.svelte";
+@source "./TailwindPage.svelte";
+
+@custom-variant dark {
+  @media (prefers-color-scheme: dark) {
+    &:where(:root:not([data-scheme="light"]) *) {
+      @slot;
+    }
+  }
+  &:where([data-scheme="dark"] *) {
+    @slot;
+  }
+}
+
+@layer base {
+  :root {
+    color-scheme: light;
+    --sdt-surface: var(--color-white);
+    --sdt-text: var(--color-zinc-800);
+    --sdt-stripe: var(--color-zinc-50);
+    --sdt-hover: var(--color-sky-50);
+    --sdt-border: var(--color-zinc-200);
+    --sdt-header-border: var(--color-zinc-300);
+    --sdt-progress: var(--color-sky-600);
+    --sdt-control-border: var(--color-zinc-500);
+    --sdt-control-disabled: var(--color-zinc-400);
+    --sdt-button-background: var(--color-zinc-100);
+    --sdt-button-text: var(--color-zinc-900);
+    --sdt-dialog-background: var(--color-white);
+    --sdt-dialog-text: var(--color-zinc-800);
+    --sdt-dialog-shadow: rgb(0 0 0 / 0.15);
+    --sdt-radius: var(--radius-md);
+    --sdt-cell-padding-inline: calc(var(--spacing) * 4);
+    --sdt-cell-padding-block: calc(var(--spacing) * 3);
+    --sdt-input-padding-inline: calc(var(--spacing) * 3);
+  }
+
+  /* The dark set, twice, as the plain CSS example explains: light-dark() is newer than the table's floor */
+  @media (prefers-color-scheme: dark) {
+    :root:not([data-scheme="light"]) {
+      color-scheme: dark;
+      --sdt-surface: var(--color-zinc-900);
+      --sdt-text: var(--color-zinc-200);
+      --sdt-stripe: var(--color-zinc-800);
+      --sdt-hover: var(--color-sky-950);
+      --sdt-border: var(--color-zinc-800);
+      --sdt-header-border: var(--color-zinc-700);
+      --sdt-progress: var(--color-sky-400);
+      --sdt-control-border: var(--color-zinc-400);
+      --sdt-control-disabled: var(--color-zinc-600);
+      --sdt-button-background: var(--color-zinc-800);
+      --sdt-button-text: var(--color-zinc-100);
+      --sdt-dialog-background: var(--color-zinc-800);
+      --sdt-dialog-text: var(--color-zinc-100);
+      --sdt-dialog-shadow: rgb(0 0 0 / 0.5);
+    }
+  }
+
+  :root[data-scheme="dark"] {
+    color-scheme: dark;
+    --sdt-surface: var(--color-zinc-900);
+    --sdt-text: var(--color-zinc-200);
+    --sdt-stripe: var(--color-zinc-800);
+    --sdt-hover: var(--color-sky-950);
+    --sdt-border: var(--color-zinc-800);
+    --sdt-header-border: var(--color-zinc-700);
+    --sdt-progress: var(--color-sky-400);
+    --sdt-control-border: var(--color-zinc-400);
+    --sdt-control-disabled: var(--color-zinc-600);
+    --sdt-button-background: var(--color-zinc-800);
+    --sdt-button-text: var(--color-zinc-100);
+    --sdt-dialog-background: var(--color-zinc-800);
+    --sdt-dialog-text: var(--color-zinc-100);
+    --sdt-dialog-shadow: rgb(0 0 0 / 0.5);
+  }
+}
+
+/* The page's own background, behind the card; outside the layers, so it wins over the gallery frame's */
+body {
+  @apply bg-zinc-100 dark:bg-zinc-950;
+}
+
+/* The pager's current page in the accent: the pager has no class hook, so its public class and state attribute */
+@layer components {
+  nav.sdt-pager button[aria-current="page"] {
+    @apply border-sky-600 bg-sky-600 text-white dark:border-sky-400 dark:bg-sky-400 dark:text-zinc-950;
+  }
+}
