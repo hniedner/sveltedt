@@ -6018,19 +6018,25 @@ target is the `label` that wraps it, which every checkbox of the component has.
 - Layer: real browser (Chromium, Firefox, WebKit).
 - Traces: PRD-A11, PRD-A1.
 
-**A11Y-52** The component MUST NOT widen the page: no element of it outside the region reaches past the viewport's
-inline end, and the page scrolls sideways no further than without the component's visually hidden elements.
-- Examples (the test runs every row, on the full page and the sort page, in the default view and the 320 view; the
-  page at a horizontal scroll of 0): the document's `scrollWidth` equals its `clientWidth`, and every element in the
-  component's root but outside the region, its live count and the hidden skip link included, has a box whose
-  inline-end edge is at most `clientWidth` (within 0.5 CSS px, for the engines' fractional layout). The test also runs
-  the check once on a planted break, the live count's inline-start and block-start insets set to `auto` through the
-  CSSOM, which the check must fail.
+**A11Y-52** The component MUST NOT widen the page: none of its elements outside the region, and none of its visually
+hidden elements wherever they are, reaches past the viewport's right edge in a left-to-right page.
+- Examples (the test runs every row, on the full page, the sort page and the full page stopped (`status=stopped`,
+  FULL-07), in the default view and the 320 view, the page at a horizontal scroll of 0; each as served and again with
+  `dir="rtl"` on the page's `main` element, a right-to-left table in a left-to-right page): the document's
+  `scrollWidth` equals its `clientWidth`, and every element in the component's root that lies outside the region or
+  is one of its visually hidden elements (the caption, the live count, the stopped words, the hidden skip link) has a
+  box whose right edge is at most `clientWidth` (within 0.5 CSS px, for the engines' fractional layout). The test also
+  runs the check on a planted break, on the live count and then on the skip link, which it must fail each time: as
+  served, the element's inline-start and block-start insets set to `auto` through the CSSOM; right to left, its
+  `margin-inline-start` set to -1px.
 - Reason: a column of sideways scroll in the 320 view is a reflow failure (WCAG 1.4.10, PRD-A11), and an application's
   page takes it over from the component. A visually hidden element with no inset sits where the flow would put it; the
   root lays out its line at its end, so a 1 by 1 element there reached 1 px past the viewport (MEASURED 2026-12-10,
   #793: `scrollWidth` 1281 at 1280 px and 321 at 320 px in Chromium and WebKit; Firefox laid the box out at the same
-  place but left it out of `scrollWidth`, so the box edges are read too).
+  place but left it out of `scrollWidth`, so the box edges are read too). Right to left, the inline start is the right
+  edge, where the hiding rule's -1 px margin alone would put the box 1 px outside. Stated limits: a right-to-left page
+  scrolls sideways towards the left, which the check does not read; the column-move words are shown only after a move
+  and are not read here.
 - Layer: real browser (Chromium, Firefox, WebKit).
 - Traces: PRD-A11, PRD-A1.
 
