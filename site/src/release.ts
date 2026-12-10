@@ -51,5 +51,13 @@ export const release: Release = {
         },
       ],
     },
+    {
+      name: "A readable and writable query for the local data source",
+      sentence:
+        "createLocalSource returns query too: reading it gives the query held, the same object until it changes, and writing a whole query answers it at once, in the component's script and on the server as well (an equal one does nothing, an offset at or past the total starts at the first page, and one the rows cannot answer, such as a sort direction other than asc and desc from a crafted link, is refused through onerror); no page of the site writes a query, so the local page shows the source this belongs to, and the local data guide shows how.",
+      views: [
+        { label: "The local page", href: "/local.html", shows: "Item 22" },
+      ],
+    },
   ],
 };

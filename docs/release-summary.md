@@ -25,6 +25,14 @@
   where the option leaves the table `'failed'`. "Reset table" restores no sort when the initial one was refused.
   Build a query read from the page's address field by field from your table's columns and page sizes, and never pass
   parsed JSON through: anyone can put text in a link.
+- A readable and writable query for the local data source: `createLocalSource` returns `query` as the connection
+  helper does, the query held with every field given, the same object until it changes. Writing
+  `source.query = { ... }` replaces the whole query and answers it at once, also in the component's script and during
+  a server render; a query equal to the one held does nothing, and one the rows cannot answer (one that breaks its
+  type, a column the map lacks, values no sort orders) calls `onerror` once and changes nothing. An offset at or past
+  the total starts at the first page, as at creation; the connection helper keeps a written offset as given, because
+  only its server knows the total. "Reset table" restores no sort when the initial one was refused. See "Reading and
+  writing the query" in https://github.com/hniedner/sveltedt/blob/main/docs/guides/local-rows.md.
 
 ## Upgrade impact
 
@@ -37,6 +45,8 @@ The connection helper's `query` is new and changes nothing for a page that does 
 `createConnectionRequest` now throws for a query that breaks its type instead of sending it, with the message `onerror`
 gets, which names the field; a `query` option that breaks its type is now refused at mount instead of sent. Neither is
 breaking for queries of the declared type.
+The local source's `query` is new and changes nothing for a page that does not use it; an initial `query` given as
+`null`, which made `createLocalSource` throw, is now reported through `onerror` like any query the rows cannot answer.
 
 ## Security
 
