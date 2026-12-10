@@ -25,12 +25,17 @@ export const release: Release = {
     {
       name: "A 24 px target for every selection box",
       sentence:
-        "Each row's box and the header box sit in a label (class sdt-box) across the selection cell's width and at least 24 px tall, so a press anywhere on that band selects, as WCAG 2.5.8 asks, while the box keeps its size (and, on a line of 24 px or more, its place); in a table without resizable columns the box column is wider by about a third of its old width (110 to 143 px in Chromium on the selection page) and the data columns that much narrower; in Firefox a Shift press on the band outside the box gives no range, so Shift-click the box itself: on the full page, a press beside a row's box selects the row.",
+        "Each row's box and the header box sit in a label (class sdt-box) across the selection cell's width and at least 24 px tall, so a press anywhere on that band selects, as WCAG 2.5.8 asks, while the box keeps its size (and, on a line of 24 px or more, its place); in a table without resizable columns the box column is wider by about 30 % (110 to 143 px in Chromium on the selection page) and the data columns that much narrower; in Firefox a Shift press on the band outside the box gives no range, so Shift-click the box itself: on the full page, a press beside a row's box selects the row.",
       views: [
         {
           label: "The full page",
           href: "/full.html",
           shows: "Full page",
+        },
+        {
+          label: "The selection page, without resizable columns",
+          href: "/select.html",
+          shows: "Selection and child rows",
         },
       ],
     },
