@@ -326,7 +326,12 @@ test.describe("COL-40, the chooser's look", () => {
           ...mine,
         ];
         const toggle = mine[2];
+        // The box, the label's text and the three buttons of the line: their vertical centres within 1 px of each other
+        const centres = [...sequence.slice(0, 2), ...mine.slice(0, 3)].map(
+          ({ top, bottom }) => (top + bottom) / 2,
+        );
         return {
+          oneLine: Math.max(...centres) - Math.min(...centres) <= 1,
           names: mine.map(({ name }) => name),
           unordered: sequence
             .slice(1)
@@ -371,8 +376,13 @@ test.describe("COL-40, the chooser's look", () => {
 
   // @spec("COL-42")
   test.describe("COL-42, an entry reads box, label and its buttons in order, the last button of each line at the inline end", () => {
-    const openPage = async (page: Page, rtl: boolean, widths = false) => {
-      await page.goto("/columns.html");
+    const openPage = async (
+      page: Page,
+      rtl: boolean,
+      widths = false,
+      query = "",
+    ) => {
+      await page.goto(`/columns.html${query}`);
       await expect(columnsButton(page)).toBeVisible();
       if (widths) await set(page, { columnState: { hidden: [], widths: {} } });
       if (rtl)
@@ -382,7 +392,7 @@ test.describe("COL-40, the chooser's look", () => {
       await columnsButton(page).click();
       await expect(chooser(page).getByRole("checkbox").first()).toBeFocused();
     };
-    // The entries read: three, each with the buttons it should hold (three, and with `opened` that entry's two line buttons below
+    // The entries read, each box, label and its three buttons on one line: three, each with the buttons it should hold (three, and with `opened` that entry's two line buttons below
     // "More actions" too), in reading order, each line's last button at the inline end
     const expectEntries = async (
       page: Page,
@@ -413,6 +423,10 @@ test.describe("COL-40, the chooser's look", () => {
         [],
         [],
       ]);
+      expect(
+        found.entries.map(({ oneLine }) => oneLine),
+        "the box, the label and the three buttons are not on one line",
+      ).toEqual([true, true, true]);
       expect(found.entries.every(({ below }) => below)).toBe(true);
       expect(found.ends.every(Boolean)).toBe(true);
     };
@@ -453,6 +467,55 @@ test.describe("COL-40, the chooser's look", () => {
         await openPage(page, false, true);
         await pressCode(page);
         await expectEntries(page, false, 1, 4);
+      });
+    });
+
+    // `?longlabel` gives Code the label of the row ("Code of the item as the supplier writes it on the delivery note")
+    test.describe("320 by 700, Code's long label", () => {
+      test.use({ viewport: { width: 320, height: 700 } });
+      test("the label's text wraps within its place between the box and Move earlier; the box and the three buttons on one line; the dialog does not scroll sideways", async ({
+        page,
+      }) => {
+        await openPage(page, false, false, "?longlabel");
+        const found = await chooser(page).evaluate((dialog) => {
+          const boxes = [...dialog.querySelectorAll('input[type="checkbox"]')];
+          const mine = [...dialog.querySelectorAll("button")].filter(
+            (el) =>
+              boxes[1].compareDocumentPosition(el) &
+                Node.DOCUMENT_POSITION_FOLLOWING &&
+              boxes[2].compareDocumentPosition(el) &
+                Node.DOCUMENT_POSITION_PRECEDING,
+          );
+          const label = boxes[1].closest("label") as Element;
+          const walker = document.createTreeWalker(label, NodeFilter.SHOW_TEXT);
+          let text: Node | null = null;
+          for (let node = walker.nextNode(); node; node = walker.nextNode())
+            if ((node.textContent ?? "").trim() !== "") text = node;
+          if (text === null) throw new Error("could not check: no label text");
+          const range = document.createRange();
+          range.selectNodeContents(text);
+          const rects = [...range.getClientRects()];
+          const first = (mine[0] as Element).getBoundingClientRect();
+          const check = boxes[1].getBoundingClientRect();
+          const text0 = range.getBoundingClientRect();
+          const centres = [
+            check,
+            ...mine.slice(0, 3).map((el) => el.getBoundingClientRect()),
+          ].map(({ top, bottom }) => (top + bottom) / 2);
+          return {
+            lines: new Set(rects.map((rect) => Math.round(rect.top))).size,
+            between:
+              text0.left >= check.right - 1 && text0.right <= first.left + 1,
+            oneLine: Math.max(...centres) - Math.min(...centres) <= 1,
+            scroll: dialog.scrollWidth <= dialog.clientWidth,
+          };
+        });
+        expect(found.lines, "the label text is on one line").toBeGreaterThan(1);
+        expect(found.between, "the label is not between box and button").toBe(
+          true,
+        );
+        expect(found.oneLine, "box and buttons are not on one line").toBe(true);
+        expect(found.scroll, "the dialog scrolls sideways").toBe(true);
       });
     });
 
