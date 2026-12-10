@@ -16,6 +16,16 @@ export const hasDuplicate = (values: readonly unknown[]): boolean =>
 export const isEmpty = (text: unknown): boolean =>
   typeof text !== "string" || text.trim() === "";
 
+// A plain object, not null and not a list
+export const isObject = (value: unknown): value is Record<string, unknown> =>
+  typeof value === "object" && value !== null && !Array.isArray(value);
+
+// An entry of the order as its type says: an object with a string id and a direction, asc or desc (SORT-15)
+export const isSortEntry = (entry: unknown): boolean =>
+  isObject(entry) &&
+  typeof entry["id"] === "string" &&
+  (entry["direction"] === "asc" || entry["direction"] === "desc");
+
 // A row id as RND-05 allows it: a string or a finite number
 export const isRowId = (id: unknown): id is string | number =>
   typeof id === "string" || Number.isFinite(id);

@@ -30,8 +30,8 @@ export interface ConnectionColumn {
 }
 
 /**
- * The query. The helper reads the whole query once, at creation, and then holds the live query: read it back from
- * `table.sort`, `table.filters`, `table.search` and `pager` (`pager` is `undefined` before the first answer).
+ * The query. The helper reads the whole query once, at creation, and then holds the live query: read it back, and
+ * write a new one, through the returned object's `query`.
  */
 export type ConnectionQuery = DataTableQuery;
 
@@ -93,7 +93,10 @@ export interface ConnectionRequest {
 interface ConnectionBaseOptions {
   /** The column map: entry `i` describes the backend's column `i`. */
   readonly columns: readonly ConnectionColumn[];
-  /** The initial query, read once, at creation. */
+  /**
+   * The initial query, read once, at creation. Unlike a written `query`, it is not checked against its type: build one
+   * read from the page's address field by field, as the returned `query`'s setter says.
+   */
   readonly query: ConnectionQuery;
   /**
    * The answer body your backend gave for `query`, loaded on the server (in a SvelteKit `load`, for example): the
@@ -216,4 +219,37 @@ export interface Connection<Row> {
   readonly pager: PaginationQueryProps | undefined;
   /** Sends the current query again, the page included; `table.onretry` is the same function. */
   readonly reload: () => void;
+  /**
+   * The current query, every field given, with the props' own values (`query.sort` is `table.sort`; `offset` and
+   * `limit` are the pager's, and are given before the first answer too). The same object while the query is
+   * unchanged. Read it from the returned object, never destructured: it is a getter. The helper keeps the lists and
+   * objects it was given: replace them, never change them in place.
+   */
+  get query(): Required<DataTableQuery>;
+  /**
+   * Writes a whole query: a field left out takes its default, not its current value, so change one field with
+   * `connection.query = { ...connection.query, offset: 20 }`. Reading `query` afterwards gives the query held, with its
+   * defaults filled. A query equal in value to the current one does nothing (`reload()` sends it again). A query whose
+   * fields break its type (plain JavaScript, or text parsed from the address) is refused, naming the field: `onerror`
+   * once, nothing changes, nothing is sent; so is a sort or filter on a column id no map entry serves, as
+   * `table.onsort` refuses it. Otherwise the query becomes the one written and one request is sent for it, aborting a
+   * running one; the offset is taken as given. "Reset table" still restores the sort of `options.query`.
+   *
+   * A query read from the page's address is text anyone can put in a link: build it field by field from what you
+   * parsed (sort ids of the table's sortable columns, each once, with their allowed directions; filters of the kinds
+   * and options each column's filter has; a limit from your page sizes), never pass parsed JSON through. A query the
+   * table cannot show makes it show its invalid-input alert, and your backend checks every request in any case.
+   *
+   * Before mount (in the component's script, or during a server render) a write only sets the query: the mount sends
+   * it, or reports its refusal then, so a server render never calls `onerror`. A different query written then drops a
+   * given `answer`, which no longer answers it: the table starts loading and the mount sends the query (an `answer`
+   * that could not be read is still reported at mount). After unmount a write only sets the query, and a refused one
+   * changes nothing. A query known only in the browser (saved in `localStorage`) is written in an `$effect`, so the
+   * server's HTML and the hydrated page agree, and that write, after the mount's own request, aborts it and sends the
+   * query written. A write never makes an `$effect` depend on the helper's state; read
+   * `query` inside `untrack` when the effect spreads it, or the effect runs again on each change the user makes.
+   *
+   * @param query The whole query to hold; a field left out takes its default.
+   */
+  set query(query: DataTableQuery);
 }
