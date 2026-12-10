@@ -39,5 +39,17 @@ export const release: Release = {
         },
       ],
     },
+    {
+      name: "Sorted columns painted by rank, and selected rows painted",
+      sentence:
+        "With orderColumn the body cells of each sorted column show the surface of its rank, --sdt-sorted-1 for the lead, --sdt-sorted-2 for the second, --sdt-sorted-3 for the third and later, and a selected row now shows --sdt-selected with its text in --sdt-selected-text; each cell shows one opaque surface, the first of selected, hover, sorted column, stripe and surface, and the ranks lie between the stripe and the hover surface, so the pointer never lightens a sorted cell: on the full page with orderColumn, press Name, then Code and Date with Shift, and select a row.",
+      views: [
+        {
+          label: "The full page with orderColumn",
+          href: "/full.html?orderColumn",
+          shows: "Full page",
+        },
+      ],
+    },
   ],
 };

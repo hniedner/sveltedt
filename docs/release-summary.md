@@ -7,12 +7,24 @@
   resizable columns the box column is wider by about 30 % (110 to 143 px in Chromium on the test site's selection
   page), and the data columns are that much narrower. In Firefox, Shift-click the box itself for a range: Firefox
   does not forward a Shift-click on the area around it.
+- Sorted columns painted by rank, and selected rows painted: with the new prop `orderColumn` the body cells of each
+  sorted column show `--sdt-sorted-1` (the lead), `--sdt-sorted-2` (the second) or `--sdt-sorted-3` (the third and
+  later); the header cells are not painted. A selected row now shows `--sdt-selected`, with its text in
+  `--sdt-selected-text`, with or without `orderColumn`. Each body cell shows one opaque surface, the first that
+  applies of the selected surface, the hover surface, the sorted column, the stripe and the surface, so a sorted
+  column shows no stripe and the row under the pointer no sorted column. With no token the ranks are `CanvasText`
+  mixed into `Canvas` at 7 %, 6.5 % and 6 %, between the stripe (4 %) and the hover surface (8 %), and the selected
+  surface at 10 %, light enough that the browser's checked box keeps 3:1 against it.
 
 ## Upgrade impact
 
 Not breaking. The row boxes are now inside `td > label.sdt-box` and the header box inside `th > label.sdt-box`,
 instead of directly in their cell: a selector of yours that expects the checkbox as the cell's child (for example
 `td > input[type="checkbox"]` or `th > input[type="checkbox"]`) needs `.sdt-box > input` instead.
+
+Selected rows look different: they now show the selected surface, where before they showed the row's own. An
+application's row class with a background still wins over it, and a cell of a sorted column keeps its rank's surface
+over an application's row colour; set the five new tokens with the example set's others (`docs/styling.md`).
 
 ## Security
 
