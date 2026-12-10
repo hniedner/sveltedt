@@ -958,16 +958,16 @@ test.describe("THEME-16", () => {
       );
       // Each label's text 0.5rem after its box, as in the filter dialog (THEME-52)
       expect(await textAfterBox(dialog)).toEqual(["8.0", "8.0", "8.0"]);
-      // Move earlier, Move later, Narrower and Wider of each of the three entries
+      // Move to start, Move earlier, Move later, Move to end, Narrower and Wider of each of the three entries
       const buttons = dialog.getByRole("button");
       await expectEach(
         buttons,
         box("block", ["0px"], ["2px", "8px"], LINE, { appearance: "none" }),
-        12,
+        18,
         [],
       );
       expect(await scaledFont(buttons)).toEqual(
-        Array(12).fill({ family: true, size: "0.875", lineHeight: true }),
+        Array(18).fill({ family: true, size: "0.875", lineHeight: true }),
       );
     });
     test(`on the ${host.name} host: the label of the chooser's aria-disabled box is grey, from the token when it is set`, async ({
