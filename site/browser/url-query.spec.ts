@@ -1,10 +1,18 @@
 // The consumer's address page keeps the connection helper's query in its address (spec/package.md CON-52, unit part):
 // `format` writes a query as address parameters and `parse` reads them back, as untrusted text. No page: Playwright's
 // loader runs the consumer's module, which Vitest cannot (its transform reads consumer/tsconfig.json, whose base
-// SvelteKit writes only in the consumer's install).
+// SvelteKit writes only in the consumer's install). The module is typed by the consumer's own check (CON-09), where
+// its import of the package resolves; here it is loaded by a computed path, with the types its exports promise.
 import type { ConnectionQuery } from "@coding_doc/sveltedt/connection";
-import { format, LIMIT, parse } from "../../consumer/src/lib/url-query.ts";
 import { expect, test } from "./fixture.ts";
+
+const { format, LIMIT, parse } = (await import(
+  new URL("../../consumer/src/lib/url-query.ts", import.meta.url).href
+)) as {
+  format: (query: ConnectionQuery) => string;
+  LIMIT: number;
+  parse: (params: URLSearchParams) => ConnectionQuery;
+};
 
 const SORTS: ConnectionQuery["sort"][] = [
   [],

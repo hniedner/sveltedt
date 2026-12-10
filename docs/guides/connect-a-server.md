@@ -75,8 +75,9 @@ The route, `src/routes/connection/orders/+server.ts`, stands in for your backend
 
 ```ts
 // A DataTables server-side route over the 20 example orders: it reads the request the connection helper sends,
-// matches the global search and the Order column's search as text that the name contains, ignoring case, and answers
-// one page of the matching rows. Your route queries your own data store instead.
+// matches the global search and the Order column's search as text that the name contains, ignoring case, sorts by the
+// name when the first order entry names its column, and answers one page of the matching rows. Your route queries your
+// own data store instead.
 import { error, json } from "@sveltejs/kit";
 import type { RequestHandler } from "@sveltejs/kit";
 import { orders } from "../../../lib/orders.ts";
@@ -100,6 +101,10 @@ export const GET: RequestHandler = ({ url }) => {
     const text = order.name.toLowerCase();
     return text.includes(search) && text.includes(name);
   });
+  if (query.get("order[0][column]") === "1") {
+    const sign = query.get("order[0][dir]") === "desc" ? -1 : 1;
+    matching.sort((a, b) => sign * a.name.localeCompare(b.name, "en"));
+  }
   return json({
     draw,
     recordsTotal: orders.length,
@@ -230,3 +235,168 @@ an `$effect`, so the server's HTML and the hydrated page agree; that write comes
 it aborts. A write in an `$effect` never makes that effect depend on the helper; read `connection.query` inside
 `untrack` when the effect spreads it, or the effect runs again on each change the user makes. "Reset table" still
 restores the sort of the query you created the helper with.
+
+## Keeping the query in the address
+
+The consumer project's page `src/routes/url-query/+page.svelte` keeps the query in the page's address, so a link or a
+reload shows the same page of rows, and Back and Forward step through the pages the reader saw. One module writes the
+query as the address's parameters and reads it back:
+
+<!-- quick start: consumer/src/lib/url-query.ts -->
+
+```ts
+// The address page's query in the page's address, and back: the column map its server load and page share, and
+// `parse` and `format`. The address is text anyone can put in a link, so `parse` builds the query field by field and a
+// value the page could not have written gives that field's default. `format` writes every field the page's table can
+// change, so `parse(format(query))` is the same query: a field it dropped would be lost on the next page press.
+import type {
+  ConnectionColumn,
+  ConnectionQuery,
+} from "@coding_doc/sveltedt/connection";
+
+export const map: ConnectionColumn[] = [
+  { data: "id", name: "id" },
+  { data: "name", name: "name", id: "name" },
+];
+
+// The page size; the page offers no other, so the address does not carry it
+export const LIMIT = 5;
+
+// What `parse` reads: the address's parameters, `page.url.searchParams` among them (read-only there)
+type Params = Pick<URLSearchParams, "get">;
+
+// The longest text the table's filter and search fields accept, in code points (its `maxLength` default)
+const MAX = 255;
+
+// The text at `key`, or "" when it is absent or longer than the table accepts
+function text(params: Params, key: string): string {
+  const value = params.get(key) ?? "";
+  return [...value].length > MAX ? "" : value;
+}
+
+export function parse(params: Params): ConnectionQuery {
+  const sort = params.get("sort");
+  const name = text(params, "name");
+  const offset = params.get("offset") ?? "";
+  return {
+    sort:
+      sort === "name" || sort === "-name"
+        ? [{ id: "name", direction: sort === "name" ? "asc" : "desc" }]
+        : [],
+    filters: name === "" ? {} : { name: { kind: "text", text: name } },
+    search: text(params, "search"),
+    offset: /^\d{1,9}$/.test(offset) ? Number(offset) : 0,
+    limit: LIMIT,
+  };
+}
+
+export function format(query: ConnectionQuery): string {
+  const params = new URLSearchParams();
+  const lead = query.sort?.[0];
+  if (lead) params.set("sort", lead.direction === "desc" ? "-name" : "name");
+  const name = query.filters?.name;
+  if (name?.kind === "text" && name.text !== "") params.set("name", name.text);
+  if (query.search) params.set("search", query.search);
+  if (query.offset) params.set("offset", String(query.offset));
+  return params.toString();
+}
+```
+
+`format` must write every field the table can change: a field it drops is lost on the next page press, because the
+page writes the address's query back to the helper. `parse` reads the address as untrusted text and builds the query
+field by field, as the section above asks, so the query it gives is one the helper accepts.
+
+The server load is the first-page load with two changes: it reads the query with `parse` inside the load's
+`untrack`, as `untrack(() => parse(url.searchParams))`, and it returns nothing else. Reading every field inside the
+callback matters: SvelteKit's `url` tracks each read, so a read outside it would run the load again, with a request
+for the page's data, on each page press, and the helper already asks for that page itself. The page:
+
+<!-- quick start: consumer/src/routes/url-query/+page.svelte -->
+
+```svelte
+<script lang="ts">
+  import { untrack } from "svelte";
+  import { goto } from "$app/navigation";
+  import { page } from "$app/state";
+  import { DataTable, Pagination } from "@coding_doc/sveltedt";
+  import type { DataTableColumn } from "@coding_doc/sveltedt";
+  import { createConnection } from "@coding_doc/sveltedt/connection";
+  import { format, map, parse } from "../../lib/url-query.ts";
+  import type { Order } from "../../lib/orders.ts";
+  import type { PageProps } from "./$types";
+
+  const { data }: PageProps = $props();
+
+  const columns: DataTableColumn<Order>[] = [
+    {
+      id: "name",
+      label: "Order",
+      value: ({ row }) => row.name,
+      sortable: ["asc", "desc"],
+      filter: { kind: "text" },
+    },
+  ];
+
+  async function send({
+    request,
+    signal,
+  }: {
+    request: URLSearchParams;
+    signal: AbortSignal;
+  }): Promise<unknown> {
+    const answer = await fetch(`/connection/orders?${request}`, { signal });
+    if (!answer.ok) throw new Error(`The route answered ${answer.status}.`);
+    return answer.json();
+  }
+
+  // The helper starts with the address's query and the first page the server loaded for it
+  const connection = createConnection<Order>({
+    send,
+    columns: map,
+    query: parse(page.url.searchParams),
+    answer: data.answer,
+    onerror: (error) => console.error(error),
+  });
+
+  // The address to the helper: on Back and Forward, the query of the address reached. After the page's own
+  // navigation the query is the helper's own, and an equal query does nothing.
+  $effect(() => {
+    const query = parse(page.url.searchParams);
+    untrack(() => (connection.query = query));
+  });
+
+  // The helper to the address: compared as `format` writes them, so an address written otherwise (`+` or `%20`,
+  // other keys) is not rewritten while it holds the same query. A search replaces the history entry rather than
+  // add one per word; `reset: false` keeps focus and scroll where they are.
+  $effect(() => {
+    const query = connection.query;
+    untrack(() => {
+      const shown = parse(page.url.searchParams);
+      const next = format(query);
+      if (next === format(shown)) return;
+      void goto(next === "" ? page.url.pathname : `?${next}`, {
+        reset: false,
+        replace: query.search !== shown.search,
+      });
+    });
+  });
+</script>
+
+<DataTable
+  {...connection.table}
+  {columns}
+  getRowId={({ row }) => row.id}
+  caption="Orders"
+  regionLabel="Orders"
+/>
+{#if connection.pager}
+  <Pagination {...connection.pager} label="Orders pages" />
+{/if}
+```
+
+Two effects keep the two in step. The first writes the address's query to the helper, which on Back and Forward asks
+for that page; after the page's own navigation the query is the helper's own, and an equal query does nothing. The
+second writes the helper's query to the address with `goto`. It compares the two as `format` writes them, not as
+text: an address that writes a space as `%20`, or carries a key of its own, is not rewritten while it holds the same
+query. `reset: false` keeps focus on the control the reader pressed and the page where it was scrolled. A changed
+search replaces the history entry, so Back does not step through each word typed; any other change adds one.

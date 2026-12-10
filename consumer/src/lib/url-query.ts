@@ -15,16 +15,19 @@ export const map: ConnectionColumn[] = [
 // The page size; the page offers no other, so the address does not carry it
 export const LIMIT = 5;
 
+// What `parse` reads: the address's parameters, `page.url.searchParams` among them (read-only there)
+type Params = Pick<URLSearchParams, "get">;
+
 // The longest text the table's filter and search fields accept, in code points (its `maxLength` default)
 const MAX = 255;
 
 // The text at `key`, or "" when it is absent or longer than the table accepts
-function text(params: URLSearchParams, key: string): string {
+function text(params: Params, key: string): string {
   const value = params.get(key) ?? "";
   return [...value].length > MAX ? "" : value;
 }
 
-export function parse(params: URLSearchParams): ConnectionQuery {
+export function parse(params: Params): ConnectionQuery {
   const sort = params.get("sort");
   const name = text(params, "name");
   const offset = params.get("offset") ?? "";
