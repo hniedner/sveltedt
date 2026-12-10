@@ -21,7 +21,7 @@ const table = (bend: Record<string, string> = {}): string =>
     "\n",
   );
 
-test("the task table of docs/screen-reader-tasks.md reads: every driven row, each with a phrase, none marked", () => {
+test("the task table of docs/screen-reader-tasks.md reads: every driven row, each with a phrase, only N15 marked (#753)", () => {
   const tasks = readTasks(DOC);
   assert.deepEqual([...tasks.keys()], IDS);
   assert.deepEqual(tasks.get("N2"), {
@@ -30,7 +30,7 @@ test("the task table of docs/screen-reader-tasks.md reads: every driven row, eac
   });
   for (const [id, task] of tasks) {
     assert.ok(task.phrases.length, id);
-    assert.equal(task.skip, null, id);
+    assert.equal(task.skip, id === "N15" ? "not run: #753" : null, id);
   }
 });
 test("a row may be marked not run with its issue; every other mark, and every row marked, throws", () => {
@@ -74,12 +74,12 @@ test("a row without a phrase, with text outside backticks, with another cell cou
     /N5: a second row/,
   );
   assert.throws(
-    () => readTasks(`${table()}\n| N12 | p | t | k | \`y\` | s |  |`),
-    /the table has N1,.*N12, the test drives/,
+    () => readTasks(`${table()}\n| N99 | p | t | k | \`y\` | s |  |`),
+    /the table has N1,.*N99, the test drives/,
   );
   assert.throws(
-    () => readTasks(table({ N11: "" })),
-    /the table has N1,.*N10, the test drives/,
+    () => readTasks(table({ N19: "" })),
+    /the table has N1,.*N18, the test drives/,
   );
 });
 test("a phrase matches on word boundaries only, with its punctuation as written", () => {
