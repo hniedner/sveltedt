@@ -54,12 +54,18 @@ const colours = (page: Page) =>
         read[name] = getComputedStyle(probe).color;
       }
       probe.remove();
-      const transparent = (element: Element) => {
+      // A background's alpha: the fourth number of rgb(), rgba() or color(srgb ...), 1 when it has none
+      const alpha = (element: Element) => {
         const colour = getComputedStyle(element).backgroundColor;
-        return colour === "transparent" || /,\s*0\)$/.test(colour);
+        if (colour === "transparent") return 0;
+        const numbers =
+          colour.replace(/^color\(srgb/, "(").match(/[\d.]+%?/g) ?? [];
+        const last = numbers[3];
+        if (last === undefined) return 1;
+        return last.endsWith("%") ? parseFloat(last) / 100 : parseFloat(last);
       };
       let under = root.parentElement;
-      while (under !== null && transparent(under)) under = under.parentElement;
+      while (under !== null && alpha(under) < 1) under = under.parentElement;
       if (under === null)
         throw new Error("could not check: nothing paints the page");
       read.page = getComputedStyle(under).backgroundColor;

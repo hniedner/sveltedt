@@ -1639,6 +1639,8 @@ and `site/src/people.ts`.
   | the first body cell's background | relative luminance above 0.5 in the light scheme and below 0.1 in the dark |
   | the policy's violations | none |
 
+  A token that is not set or is no colour, no opaque background behind the table, or a body cell that is not opaque
+  is "could not check"; a pair below its ratio is reported by its row's role.
   - Break that turns it red: the dark set's `--sdt-text` given the light set's value.
 - Reason: the styling examples are the look adopters copy (PRD-W10); each must be accessible in both schemes (PRD-A1)
   and run under the strict policy (PRD-S1). The luminance row keeps a page that ignores the scheme from passing.
