@@ -272,8 +272,9 @@
           {#if size}
             {#each STEPS as step (step)}
               {@const glyph =
-                // `<=` is equivalent, a step is -1 or 1, never 0 (STEPS); the disable stills `>=` too, which swaps the two
-                // buttons and the COL-32 rows of column-chooser.test.ts kill
+                // `<=` is equivalent: a step is -1 or 1, never 0 (STEPS). Stryker has no disable per operator, so this one
+                // also covers `>=`, already killed: it swaps the two buttons, which the COL-32 rows "200, Wider Name" and
+                // "200, Narrower Name" of column-chooser.test.ts catch
                 // Stryker disable next-line EqualityOperator: `<=` equivalent, see above
                 step < 0 ? "narrower" : "wider"}
               <button

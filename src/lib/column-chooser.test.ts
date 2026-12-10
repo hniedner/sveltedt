@@ -814,7 +814,7 @@ describe("COL-10, the move buttons at the ends in the simulated DOM", () => {
   });
 });
 
-describe("COL-10 and COL-32, a press on a move or width button focuses it without scrolling, in the simulated DOM", () => {
+describe("COL-10, COL-32 and COL-41, a press on a move, width or More actions button focuses it without scrolling, in the simulated DOM", () => {
   // The focus that stays on the button is a browser row; here the call that keeps the page from scrolling to it
   it.each([
     "Move later Name",
@@ -1069,7 +1069,11 @@ describe("COL-36, the width buttons' words in the simulated DOM", () => {
 // COL-41 and COL-43 are real-browser statements (site/browser/columns-more.spec.ts, chooser-icons.spec.ts); these rows
 // pin what the simulated DOM can see of an entry's buttons and its line, where the mutation run can see them (#828)
 describe("COL-41 and COL-43, an entry's glyphs, titles and line in the simulated DOM", () => {
-  const sized = () => mount({ columnState: { hidden: [], widths: {} } });
+  const mountResizable = () =>
+    mount({ columnState: { hidden: [], widths: {} } });
+  // A button of an entry's open line, by its name, or null while that line is closed
+  const lineOf = (table: Table, name: string) =>
+    within(dialogOf(table)).queryByRole("button", { name, hidden: true });
   // Code's buttons, its line open: Move earlier, Move later, More actions, Move to start, Move to end, Narrower, Wider
   async function codeButtons(table: Table) {
     await beforeToggle(table, "open");
@@ -1083,18 +1087,20 @@ describe("COL-41 and COL-43, an entry's glyphs, titles and line in the simulated
     return buttons;
   }
 
-  it("each of Code's seven buttons draws its own glyph, with a stroke width", async () => {
-    const buttons = await codeButtons(sized());
+  it("each of Code's seven buttons draws a glyph, and no two alike", async () => {
+    const buttons = await codeButtons(mountResizable());
     const paths = buttons.map((el) => el.querySelector("svg path"));
     for (const path of paths) {
       expect(path?.getAttribute("d")).toBeTruthy();
+      // The width is the glyph's look, left to the eye (COL-43); the row asks only that the component sets one, as the
+      // engine's default of 1 would draw it thinner: the mutation run's check of the default, not a look check
       expect(path?.getAttribute("stroke-width")).toBeTruthy();
     }
     expect(new Set(paths.map((path) => path?.getAttribute("d"))).size).toBe(7);
   });
 
   it("each of Code's seven buttons has its name as its title", async () => {
-    const buttons = await codeButtons(sized());
+    const buttons = await codeButtons(mountResizable());
     for (const el of buttons)
       expect(el.getAttribute("title")).toBe(
         (el.textContent ?? "").replace(/\s+/g, " ").trim(),
@@ -1102,7 +1108,7 @@ describe("COL-41 and COL-43, an entry's glyphs, titles and line in the simulated
   });
 
   it("More actions controls its line by an id the document finds", async () => {
-    const table = sized();
+    const table = mountResizable();
     await beforeToggle(table, "open");
     await lineButton(table, "Move to start Code");
     const id = moreOf(table, "Code").getAttribute("aria-controls") ?? "";
@@ -1114,7 +1120,7 @@ describe("COL-41 and COL-43, an entry's glyphs, titles and line in the simulated
   });
 
   it("a second press on More actions closes its line", async () => {
-    const table = sized();
+    const table = mountResizable();
     await beforeToggle(table, "open");
     moreOf(table, "Code").click();
     await tick();
@@ -1125,18 +1131,22 @@ describe("COL-41 and COL-43, an entry's glyphs, titles and line in the simulated
     moreOf(table, "Code").click();
     await tick();
     expect(moreOf(table, "Code").getAttribute("aria-expanded")).toBe("false");
-    expect(dialogOf(table).querySelector(".sdt-sizes")).toBeNull();
+    expect(lineOf(table, "Move to start Code")).toBeNull();
   });
 
   it("a chooser opened again shows every line closed", async () => {
-    const table = sized();
+    const table = mountResizable();
     await beforeToggle(table, "open");
     moreOf(table, "Code").click();
     await tick();
+    expect(
+      moreOf(table, "Code").getAttribute("aria-expanded"),
+      "could not check: the line did not open",
+    ).toBe("true");
     await beforeToggle(table, "closed");
     await beforeToggle(table, "open");
     expect(moreOf(table, "Code").getAttribute("aria-expanded")).toBe("false");
-    expect(dialogOf(table).querySelector(".sdt-sizes")).toBeNull();
+    expect(lineOf(table, "Move to start Code")).toBeNull();
   });
 
   it("a sticky column's line opens while the columns are resizable and closes when they stop being", async () => {
@@ -1158,6 +1168,7 @@ describe("COL-41 and COL-43, an entry's glyphs, titles and line in the simulated
         hidden: true,
       }),
     ).toBeNull();
+    // No line is left open, not even an empty one: its class is the line's styling hook (docs/styling.md)
     expect(dialogOf(table).querySelector(".sdt-sizes")).toBeNull();
   });
 });
