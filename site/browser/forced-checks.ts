@@ -1,8 +1,8 @@
 // The forced-colours checks of A11Y-11 (spec/table.md) that site/browser/forced.ts (Chromium's emulation) and
 // windows/contrast.ts (a real Windows contrast theme) both run, written once. The two runs load @playwright/test from
 // different installs (the root's, and windows/'s own, which has no root beside it on the Windows runner), so this
-// module imports nothing at run time: only types, erased; the run's `expect` and the way it reports two shots come in
-// as arguments of `forcedChecks`. Node's own modules are imported, which both installs resolve.
+// module imports no package at run time, only types (erased) and Node's own modules, which both installs resolve; the
+// run's `expect` and the way it reports two shots come in as arguments of `forcedChecks`.
 //   "drawn": a shot of the element's box differs from a shot of the same box with the element `visibility: hidden`
 //   a focus row's box: the control's box grown by 8 CSS px on each side
 import type { ElementHandle, Expect, Locator, Page } from "@playwright/test";
@@ -18,15 +18,16 @@ export type Shots = (
 ) => Promise<void>;
 
 // The most two shots of one state may differ by in any channel of any pixel and still count as alike: a redraw of the
-// same glyph edge (MEASURED: 1 level in 2 pixels, runs 48477575915 Chrome and 48479038610 Edge); a ring differs by tens
+// same glyph edge (MEASURED: 1 level in 2 pixels, runs 48477575915 Chrome and 48479038610 Edge); a ring differs by
+// tens. So a focus indicator or mark within 2 levels of what lies under it would count as not drawn
 const ALIKE_LEVELS = 2;
 
 const refuse = (why: string): never => {
   throw new Error(`could not check: ${why}`);
 };
 
-// A PNG shot's header and its inflated data. Playwright's shots are 8-bit RGB or RGBA PNGs, not interlaced (colour types
-// 2 and 6); any other PNG cannot be checked rather than be compared wrongly
+// A PNG shot's header and its inflated data. Playwright's shots are 8-bit RGB or RGBA PNGs, not interlaced (colour
+// types 2 and 6); any other PNG, or one whose data is not whole, cannot be checked rather than be compared wrongly
 function chunks(png: Buffer) {
   if (
     !png.subarray(0, 8).equals(Buffer.from([137, 80, 78, 71, 13, 10, 26, 10]))
@@ -42,19 +43,28 @@ function chunks(png: Buffer) {
     else if (name === "IDAT") data.push(body);
     at += 12 + length;
   }
-  if (header === undefined || data.length === 0)
+  if (header?.length !== 13 || data.length === 0)
     return refuse("a PNG shot without its header or data");
   const [depth, type, , , interlace] = header.subarray(8, 13);
   if (depth !== 8 || (type !== 2 && type !== 6) || interlace !== 0)
     refuse(
       `a PNG shot of bit depth ${depth}, colour type ${type}, interlace ${interlace} (only 8-bit RGB or RGBA)`,
     );
-  return {
-    width: header.readUInt32BE(0),
-    height: header.readUInt32BE(4),
-    channels: type === 6 ? 4 : 3,
-    raw: inflateSync(Buffer.concat(data)),
-  };
+  const width = header.readUInt32BE(0);
+  const height = header.readUInt32BE(4);
+  if (width === 0 || height === 0)
+    refuse(`a PNG shot of size ${width} by ${height}`);
+  const channels = type === 6 ? 4 : 3;
+  let raw = Buffer.alloc(0);
+  try {
+    raw = inflateSync(Buffer.concat(data));
+  } catch (error) {
+    refuse(`a PNG shot whose data does not inflate (${String(error)})`);
+  }
+  const size = height * (width * channels + 1);
+  if (raw.length !== size)
+    refuse(`a PNG shot whose data holds ${raw.length} bytes, not ${size}`);
+  return { width, height, channels, raw };
 }
 
 // The byte a filtered PNG byte stands for, from its left, upper and upper-left neighbours (PNG specification, 9.2)
