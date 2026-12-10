@@ -23,12 +23,15 @@ const PAIRS: [string, string, string, number][] = [
   ["the placeholder", "--sdt-control-border", "page", 4.5],
 ];
 
-// Opens an example page and waits for its first ten rows
+// Opens an example page and waits for its first ten rows and the pager's current page
 export async function startExample(page: Page, path: string): Promise<void> {
   await open(page, path);
   await expect(
     page.getByRole("table", { name: "Staff" }).locator("tbody tr"),
   ).toHaveCount(10);
+  await expect(
+    page.locator('nav.sdt-pager button[aria-current="page"]'),
+  ).toBeVisible();
 }
 
 // Each token as the table's root computes it; "page", the background of the table root's nearest ancestor that paints
@@ -89,10 +92,9 @@ const colours = (page: Page) =>
       const current = document.querySelector(
         'nav.sdt-pager button[aria-current="page"]',
       );
-      if (current === null)
-        throw new Error("could not check: no current page in the pager");
-      read.current = rgb(getComputedStyle(current).color);
-      read.currentBackground = background(current);
+      read.current =
+        current === null ? "" : rgb(getComputedStyle(current).color);
+      read.currentBackground = current === null ? "" : background(current);
       return read;
     },
     [...new Set(PAIRS.flatMap(([, one, two]) => [one, two]))].filter(
@@ -114,10 +116,10 @@ export const luminance = (colour: string) => {
   expect(a, `could not check: ${colour} is not opaque`).toBe(1);
   return 0.2126 * linear(r) + 0.7152 * linear(g) + 0.0722 * linear(b);
 };
-//  The rows of GAL-08, GAL-12, GAL-14, GAL-16 and GAL-18 for the example page at `path`, each a test body (the scheme
-// is the test's); the statement's spec file declares the tests itself, under its marker (the trace counts a test by the
-// line
-// of its own call)
+
+// The rows of GAL-08, GAL-12, GAL-14, GAL-16 and GAL-18 for the example page at `path`, each a test body (the scheme
+// is the test's); the statement's spec file declares the tests itself, under its marker (the trace counts a test by
+// the line of its own call)
 export const lookAxe = async (page: Page, testInfo: TestInfo, path: string) => {
   await startExample(page, path);
   await axeClean(page, testInfo, "color-contrast");
@@ -149,6 +151,15 @@ async function expectPairs(
   scheme: "light" | "dark",
 ): Promise<void> {
   const read = await colours(page);
+  for (const name of ["current", "currentBackground"]) {
+    const colour = read[name] ?? "";
+    if (colour === "")
+      throw new Error("could not check: no current page in the pager");
+    if (!colour.endsWith(", 1)"))
+      throw new Error(
+        `could not check: the pager's current page is not opaque (${colour})`,
+      );
+  }
   const low = [
     ...PAIRS,
     ["the pager's current page", "current", "currentBackground", 4.5] as const,
