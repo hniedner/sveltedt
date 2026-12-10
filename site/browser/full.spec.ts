@@ -193,7 +193,9 @@ test.describe("FULL-07, the full page takes its direction from its URL", () => {
     ["/full.html?dir=rtl", "rtl"],
     ["/full.html", null],
   ] as const)
-    test(`${url}: the table, and dir ${String(dir)}`, async ({ page }) => {
+    test(`${url}: the table, and ${dir === null ? "no dir attribute" : `dir ${dir}`}`, async ({
+      page,
+    }) => {
       await page.goto(url);
       await drawn(page, "table");
       expect(await dirOf(page)).toBe(dir);

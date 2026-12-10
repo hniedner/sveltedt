@@ -37,7 +37,8 @@ async function walk(
   );
   const stops = await page.evaluateHandle(() => [] as Element[]);
   let entered = false;
-  for (let step = 0; step < 200; step += 1) {
+  let ended = false;
+  for (let step = 0; step < 200 && !ended; step += 1) {
     const inside = await root.evaluate((element, list) => {
       const focused = document.activeElement;
       if (focused === null || !element.contains(focused)) return false;
@@ -46,16 +47,17 @@ async function walk(
       return true;
     }, stops);
     if (inside) entered = true;
-    else if (entered) break;
+    else ended = entered;
     if (
       stay &&
       entered &&
       (await stops.evaluate((list) => list.length)) >= count
     )
-      break;
-    await page.keyboard.press(tab);
+      ended = true;
+    if (!ended) await page.keyboard.press(tab);
   }
   expect(entered, "could not check: focus never entered the scope").toBe(true);
+  expect(ended, "could not check: more than 200 Tab stops").toBe(true);
   return stops.evaluate((list) =>
     list.map((element) => {
       const { top, bottom, right } = element.getBoundingClientRect();
@@ -93,10 +95,19 @@ test.describe("I18N-02: under dir=rtl the reading order is the document order an
   }) => {
     await start(page);
     await page.locator("h1").click();
-    const pairs = pairsOf(
-      await walk(page, page.locator("main"), tabKey(browserName), false),
+    const stops = await walk(
+      page,
+      page.locator("main"),
+      tabKey(browserName),
+      false,
     );
-    // Every body row holds its box and its details button in one line
+    const pairs = pairsOf(stops);
+    // The walk reached every body row, each holding its box and its details button in one line
+    const rows = Array.from({ length: 30 }, (_, k) => `Details for r${k + 1}`);
+    expect(
+      rows.filter((name) => !stops.some((stop) => stop.name === name)),
+      "could not check: body rows the walk did not reach",
+    ).toEqual([]);
     expect(
       pairs.length,
       "could not check: fewer pairs in a line than body rows",
@@ -111,7 +122,9 @@ test.describe("I18N-02: under dir=rtl the reading order is the document order an
     const [cell, edge] = await page
       .getByRole("region", { name: "Trees table" })
       .evaluate((region) => {
-        const header = region.querySelector("thead th");
+        const header = region.querySelector(
+          'thead th:has(input[type="checkbox"])',
+        );
         if (header === null) return [NaN, NaN];
         const box = region.getBoundingClientRect();
         return [
@@ -156,27 +169,25 @@ test.describe("I18N-02: under dir=rtl the reading order is the document order an
       .toBe(true);
     const pairs = pairsOf(await walk(page, dialog, tabKey(browserName), true));
     await expect(dialog, "could not check: the dialog closed").toBeVisible();
-    // An entry is a column's: its box, its move buttons and its width buttons, each named with the column's label last
-    const entry = (stop: Stop) => stop.name.split(" ").at(-1);
     const columns = ["Name", "Code", "Date"];
-    const inEntry = pairs.filter(
-      ({ earlier, later }) => entry(earlier) === entry(later),
-    );
+    // Each entry's width buttons form a pair in a line, and so do the move buttons of each column but the sticky Name
+    const found = (column: string, first: string, second: string) =>
+      pairs.some(
+        ({ earlier, later }) =>
+          earlier.name === `${first} ${column}` &&
+          later.name === `${second} ${column}`,
+      );
     expect(
-      columns.filter(
-        (column) => !inEntry.some(({ earlier }) => entry(earlier) === column),
-      ),
-      "entries with no pair of controls in a line",
+      [
+        ...columns
+          .filter((column) => !found(column, "Narrower", "Wider"))
+          .map((column) => `Narrower then Wider ${column}`),
+        ...["Code", "Date"]
+          .filter((column) => !found(column, "Move earlier", "Move later"))
+          .map((column) => `Move earlier then Move later ${column}`),
+      ],
+      "entries without the pair in a line",
     ).toEqual([]);
     expect(named(pairs)).toEqual([]);
-    const moves = inEntry.find(
-      ({ earlier, later }) =>
-        earlier.name.startsWith("Move earlier") &&
-        later.name.startsWith("Move later"),
-    );
-    expect(
-      moves,
-      'could not check: no "Move earlier" before "Move later"',
-    ).toBeDefined();
   });
 });

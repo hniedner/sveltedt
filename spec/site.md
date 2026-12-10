@@ -2,7 +2,7 @@
 
 - **Name:** the test site in `site/`, a private package that shows SvelteDT on pages a real browser can open. It is
   served by a TypeScript server on Node that uses only `node:http` (PRD section 5.3).
-- **Status:** parts 1 to 12 of the site spec. Later parts add their statements to this file; the trace at the end says
+- **Status:** parts 1 to 13 of the site spec. Later parts add their statements to this file; the trace at the end says
   which requirements the statements so far cover.
 - **Scope:** part 1: serving the built site to `GET` requests, the site's imports of SvelteDT, and the list page that
   shows the table with a fixed list of rows. Part 2: the strict policy on the site (the header, SRV-02; the listener,
@@ -15,7 +15,7 @@
   local data source's query function behind the route (section 7) and the local page (section 11). Part 10: the
   example page (section 12), the table the README shows. Part 11: the list page's long list and its page of 1000 rows
   (LIST-05). Part 12: PRD-W3's dataset (section 13), the people route over it (section 7) and the gallery's build and
-  its index page (section 14). Other request methods (beyond the header SRV-02 puts on every response), the rest of the
+  its index page (section 14). Part 13: the full page's `dir=rtl` view (FULL-07). Other request methods (beyond the header SRV-02 puts on every response), the rest of the
   JSON endpoint (its column filters and test-mode switches) and the other views of PRD-W7 come with later parts.
 
 ## Conventions
@@ -507,8 +507,8 @@ given, an empty value or `1` is `true`, `0` is `false`, and any other value is p
 
 The full page is page "full" of PRD-W6, the build's `full.html`, served at `/full.html`. This part gives it the table
 that `spec/table.md` section 16 (milestone 7: FULL-01, FULL-02; milestone 9: FULL-07) and section 18 (milestone 8:
-FULL-03 to FULL-06) run on; the rest of PRD-W6 comes later. "The second fixed list" is the site's list of 30 rows r1 to r30 (rk is its k-th
-row) with the columns Name, Code and Date, sorted by no column; Name holds 10 values three times each; each row has
+FULL-03 to FULL-06) run on; the rest of PRD-W6 comes later. "The second fixed list" is the site's list of 30 rows r1 to
+r30 (rk is its k-th row) with the columns Name, Code and Date, sorted by no column; Name holds 10 values three times each; each row has
 details (CHILD-01), r1 and r2 hold the smallest Name (so a sort by Name keeps them first, THEME-41), and r2's Code cell
 holds five lines of text.
 
@@ -611,8 +611,8 @@ URL as VIEW-01 to VIEW-03 state them for the list page.
   | `/full.html` | the table, and no `dir` attribute |
   | `/full.html?dir=rlt` | "Unknown dir value: rlt", no `table` element, and no `dir` attribute |
 
-  `dir` takes only `rtl`: the table follows the direction the page gives it, so a typo would show the left-to-right
-  view under the right-to-left name, and the page shows it instead (as VIEW-03).
+  `dir` takes only `rtl` (left to right is the page's default): the table follows the direction the page gives it, so
+  a typo would show the left-to-right view under the right-to-left name, and the page shows it instead (as VIEW-03).
 
 - Reason: the right-to-left statements of `spec/table.md` (I18N-02) run on this page in the `dir=rtl` view of
   PRD-W7; a URL reaches it in one step.
