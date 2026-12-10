@@ -106,7 +106,7 @@ export const luminance = (colour: string) => {
   return 0.2126 * linear(r) + 0.7152 * linear(g) + 0.0722 * linear(b);
 };
 
-// The rows of GAL-08 and GAL-12 for the example page at `path` in `scheme`, each a test body; the statement's spec file
+// The rows of GAL-08, GAL-12 and GAL-14 for the example page at `path`, each a test body (the scheme is the test's); the statement's spec file
 // declares the tests itself, under its marker (the trace counts a test by the line of its own call)
 export const lookAxe = async (page: Page, testInfo: TestInfo, path: string) => {
   await startExample(page, path);
