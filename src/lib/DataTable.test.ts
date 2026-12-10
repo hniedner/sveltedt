@@ -8,6 +8,7 @@ import DataTable from "./DataTable.svelte";
 import type {
   DataTableColumn,
   DataTableMessages,
+  DataTablePageInfo,
   DataTableProps,
   DataTableStatus,
   PageSizeProps,
@@ -95,6 +96,7 @@ const FAULT_TEXTS = {
   columnContentMissing: "A column has no value and no cell",
   statusUnknown: "Table status is not known",
   rowsNotList: "Table has no list of rows",
+  pageInfoInvalid: "The page position is not valid",
   rowIdEmpty: "A row id is empty",
   rowIdDuplicate: "Two rows share an id",
   rowIdUnreadable: "A row id could not be read",
@@ -835,6 +837,18 @@ const rnd05Rows: [string, Partial<DataTableProps<Item>>, FaultCode, string][] =
       "rowsNotList",
       "",
     ],
+    [
+      "rows is not an array and pageInfo is not valid: the rows' fault first",
+      { rows: undefined, pageInfo: { offset: 0, limit: 0, total: 57 } },
+      "rowsNotList",
+      "",
+    ],
+    [
+      "pageInfo is not valid and a row id is empty: the page position's fault first",
+      { getRowId: () => "", pageInfo: { offset: 0, limit: 0, total: 57 } },
+      "pageInfoInvalid",
+      "",
+    ],
     // The places of RND-05: the first pair is the first index whose id an earlier one has, with that earlier one; a
     // row's index counts the rows whose id cannot be read
     [
@@ -913,6 +927,13 @@ const rnd05Rows: [string, Partial<DataTableProps<Item>>, FaultCode, string][] =
     ],
   ];
 
+const info = (
+  offset: number,
+  limit: number,
+  total: number,
+  unfilteredTotal?: number,
+) => ({ offset, limit, total, unfilteredTotal });
+
 // @spec("RND-05")
 describe("RND-05", () => {
   it.each(rnd05Rows)(
@@ -926,6 +947,53 @@ describe("RND-05", () => {
       expect(errors()).toEqual([line(code, place)]);
     },
   );
+
+  it.each<[string, unknown]>([
+    ["total is not a count", info(0, 10, -1)],
+    ["offset is not a count", info(0.5, 10, 57)],
+    ["limit is 0", info(0, 0, 57)],
+    ["unfilteredTotal is not a count", info(0, 10, 57, -1)],
+    ["pageInfo is not an object", "Showing 1 to 10"],
+  ])(
+    "shows the one fixed alert, no table, and logs pageInfoInvalid, when pageInfo is given and %s",
+    (_name, pageInfo) => {
+      // Not of its type, as a plain JavaScript caller may give it
+      const component = show({
+        ...base,
+        pageInfo: pageInfo as DataTablePageInfo,
+      });
+      expect(
+        screen.getAllByRole("alert").map((alert) => alert.textContent),
+      ).toEqual([FIXED]);
+      expect(component.querySelector("table")).toBeNull();
+      expect(errors()).toEqual([
+        "SvelteDT: pageInfoInvalid: The page position is not valid.",
+      ]);
+    },
+  );
+
+  it.each<[string, unknown]>([
+    ["valid", info(10, 10, 57, 100)],
+    ["the first page of an empty answer", info(0, 10, 0)],
+    [
+      "valid with unfilteredTotal null",
+      { ...info(10, 10, 57), unfilteredTotal: null },
+    ],
+    [
+      "valid with the pager's other keys",
+      { ...info(10, 10, 57), onpage: () => {}, onsize: () => {}, sizes: [10] },
+    ],
+    ["null", null],
+    ["undefined", undefined],
+  ])("shows the table and no alert when pageInfo is %s", (_name, pageInfo) => {
+    const component = show({
+      ...base,
+      pageInfo: pageInfo as DataTablePageInfo | null | undefined,
+    });
+    expect(screen.queryAllByRole("alert")).toEqual([]);
+    expect(component.querySelector("table")).not.toBeNull();
+    expect(errors()).toEqual([]);
+  });
 
   it("takes finite numbers as row ids: the table and no alert", () => {
     show({ rows: twoRows, getRowId: ({ row }) => (row.id === "r1" ? 0 : 1) });

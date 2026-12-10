@@ -1,5 +1,5 @@
 import type { PageSizeProps, PaginationProps } from "./types.ts";
-import { firstFault, hasDuplicate, isEmpty } from "./checks.js";
+import { firstFault, hasDuplicate, isEmpty, isObject } from "./checks.js";
 
 // pageNumbers is adapted from vincjo/datatables' createPagesWithEllipsis (src/lib/src/server/
 // AbstractTableHandler.svelte.ts, commit fe6f7bb1), MIT License, Copyright (c) 2020 vincjo (full text in NOTICE).
@@ -96,6 +96,19 @@ export type PagerFault =
 export const isCount = (value: unknown): boolean =>
   Number.isSafeInteger(value) && (value as number) >= 0;
 const isSize = (value: unknown): boolean => isCount(value) && value !== 0;
+
+/**
+ * Whether `info`, given, holds the pager's four numbers as the pager checks them (PAGE-16): `total` and `offset` counts,
+ * `limit` a count above 0, `unfilteredTotal` a count or not given (null too); other keys are not read.
+ */
+export const pageInfoValid = (info: unknown): boolean =>
+  isObject(info) && PAGE_INFO.every(([key, valid]) => valid(info[key]));
+const PAGE_INFO: readonly [string, (value: unknown) => boolean][] = [
+  ["total", isCount],
+  ["offset", isCount],
+  ["limit", isSize],
+  ["unfilteredTotal", (value) => value == null || isCount(value)],
+];
 
 // The checks of the page-size select, in the order of PAGE-16's table, which the pager's validation interleaves with
 // its own and PageSize's runs alone (PAGE-43). sizes given as null is no sizes, as left out (PAGE-15). The cast holds

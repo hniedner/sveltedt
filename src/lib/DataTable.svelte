@@ -44,6 +44,7 @@ The data table. Its props are {@link DataTableProps}.
     regionLabel,
     status = "ready",
     busy = false,
+    pageInfo,
     messages,
     sort,
     onsort,
@@ -217,6 +218,7 @@ The data table. Its props are {@link DataTableProps}.
     stickyHeader,
     stickyTop,
     density,
+    pageInfo,
     emptyOption: words.emptyOption,
   });
   const fault = $derived(validateTable(checked));

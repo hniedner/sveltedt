@@ -505,6 +505,40 @@ The visible words of a chooser entry's button that makes its column one step wid
 
 ***
 
+### DataTablePageInfo
+
+Where the rows shown stand among all rows: the numbers of the pager's information line (`PaginationProps`), checked
+as the pager checks them. `offset`, `total` and `unfilteredTotal` are whole numbers of 0 or more, `limit` one of 1 or
+more (each a safe integer); an `offset` past `total` is allowed, as the pager allows it.
+
+#### Properties
+
+##### limit
+
+> `readonly` **limit**: `number`
+
+The page size.
+
+##### offset
+
+> `readonly` **offset**: `number`
+
+Where the shown page starts, a row index.
+
+##### total
+
+> `readonly` **total**: `number`
+
+The row count the pages cover.
+
+##### unfilteredTotal?
+
+> `readonly` `optional` **unfilteredTotal?**: `number`
+
+The row count before filtering; null (from a JSON answer) is taken as not given.
+
+***
+
 ### DataTableProps
 
 The props of `DataTable`. The table shows the rows, the order and the filters it is given and never sorts or
@@ -869,6 +903,14 @@ header cells are not painted. A column hidden from view keeps its place in the o
 may show rank 2. A selected row, and with `hover` the row under the pointer where the device can hover, shows
 its own surface over it.
 Default false; null or undefined is the default; any value but a boolean shows the invalid-input alert.
+
+##### pageInfo?
+
+> `optional` **pageInfo?**: [`DataTablePageInfo`](#datatablepageinfo) \| `null`
+
+Where the rows shown stand among all rows: the four numbers the pager is given. Null or undefined: not given. Not
+of its type: the fault `pageInfoInvalid` (RND-05). Other keys are not read, so the pager's own props object may be
+passed.
 
 ##### panels?
 

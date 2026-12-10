@@ -374,6 +374,12 @@ export interface DataTableProps<Row> {
    */
   busy?: boolean;
   /**
+   * Where the rows shown stand among all rows: the four numbers the pager is given. Null or undefined: not given. Not
+   * of its type: the fault `pageInfoInvalid` (RND-05). Other keys are not read, so the pager's own props object may be
+   * passed.
+   */
+  pageInfo?: DataTablePageInfo | null;
+  /**
    * Replaces any of the English defaults; an entry that is undefined, null, not of its default's type or a blank text
    * keeps the default.
    */
@@ -753,6 +759,22 @@ export interface PageSizeProps {
    * keeps the default.
    */
   messages?: Partial<PageSizeMessages>;
+}
+
+/**
+ * Where the rows shown stand among all rows: the numbers of the pager's information line (`PaginationProps`), checked
+ * as the pager checks them. `offset`, `total` and `unfilteredTotal` are whole numbers of 0 or more, `limit` one of 1 or
+ * more (each a safe integer); an `offset` past `total` is allowed, as the pager allows it.
+ */
+export interface DataTablePageInfo {
+  /** Where the shown page starts, a row index. */
+  readonly offset: number;
+  /** The page size. */
+  readonly limit: number;
+  /** The row count the pages cover. */
+  readonly total: number;
+  /** The row count before filtering; null (from a JSON answer) is taken as not given. */
+  readonly unfilteredTotal?: number;
 }
 
 /** The props of `Pagination`. */
