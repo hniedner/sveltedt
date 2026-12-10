@@ -126,6 +126,48 @@
   text-align: start;
 }
 
+/* The skip link: hidden as the caption is while it has no focus; focused, it lies over the root's first corner, so
+   the line above the region does not move, as large as a pointer target (A11Y-39). Its target draws nothing: it is
+   empty, and its focus is the end of a press, not a control's (A11Y-48) */
+/* @spec("A11Y-46") */
+.sdt {
+  position: relative;
+}
+
+/* @spec("A11Y-46") */
+.sdt-skip:where(:not(:focus)) {
+  position: absolute;
+  box-sizing: border-box;
+  width: 1px;
+  height: 1px;
+  margin: -1px;
+  padding: 0;
+  border: 0;
+  overflow: hidden;
+  clip: rect(0, 0, 0, 0);
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+/* @spec("A11Y-46") */
+.sdt-skip:where(:focus) {
+  position: absolute;
+  inset-block-start: 0;
+  inset-inline-start: 0;
+  z-index: 1;
+  box-sizing: border-box;
+  min-width: 24px;
+  min-height: 24px;
+  padding: 0.375em 0.625em;
+  background-color: var(--sdt-surface, Canvas);
+  color: var(--sdt-text, CanvasText);
+}
+
+/* @spec("A11Y-48") */
+.sdt-skip-target {
+  outline: none;
+}
+
 /* The rows are reached through the table's own children, so the empty message's row (no class) and no row of a table
    inside a cell is left out or caught; :where() keeps the specificity at one element */
 /* @spec("THEME-10") */

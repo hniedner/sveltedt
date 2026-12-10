@@ -855,6 +855,7 @@ The data table. Its props are {@link DataTableProps}.
     });
   }
   $effect(() => () => cancelAnimationFrame(focusFrame));
+  let skipTarget: HTMLDivElement | undefined = $state();
   // In development, a warning names the ancestor that keeps the sticky header from sticking (STK-10): checked when the
   // table mounts with `stickyHeader` and when it turns on, and at no other time (no observer, PRD-B19)
   $effect(() => {
@@ -867,6 +868,18 @@ The data table. Its props are {@link DataTableProps}.
 </script>
 
 <div class="sdt" id={rootId} {onfocusin}>
+  <!-- The way past the table, its first stop (A11Y-36). The href works before hydration; a press focuses the target
+       without a navigation, which would change the application's URL and history (A11Y-48) -->
+  <a
+    class="sdt-skip"
+    href="#{rootId}-end"
+    onclick={(event) => {
+      event.preventDefault();
+      skipTarget?.focus();
+    }}
+  >
+    {words.skipTable}
+  </a>
   {@render heading?.()}
   {@render actions?.()}
   {#if onsearch && fault === null}<Search
@@ -1167,4 +1180,11 @@ The data table. Its props are {@link DataTableProps}.
       {/each}
     </div>
   {/if}
+  <!-- The skip link's target: focusable by script only, and empty -->
+  <div
+    class="sdt-skip-target"
+    id="{rootId}-end"
+    tabindex="-1"
+    bind:this={skipTarget}
+  ></div>
 </div>
