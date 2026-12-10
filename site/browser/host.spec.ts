@@ -924,7 +924,8 @@ test.describe("THEME-16", () => {
       );
       await expectEach(
         page.locator("[data-sdt-grip]"),
-        box("inline-block", ["0px"], ["0px"], NONE),
+        // Floated at the cell's start, as the separator at its end (THEME-30), so computed `block`
+        box("block", ["0px"], ["0px"], NONE),
         3,
         FILLED_FONT,
       );

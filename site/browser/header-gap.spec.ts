@@ -3,7 +3,8 @@
 // sortable, with a filter), site/table.html (Name: its label alone) and site/host-none.html?align=end (Code: aligned
 // end, not sortable, with a filter; with &resizable, 200 px wide and resizable). A part is found by its place in the
 // cell, not by its class or text, so a later sort mark of another shape keeps these rows; a column's separator, found
-// by its role, is no part.
+// by its role, is no part. The sort button holds its label's text and its mark (THEME-30): the two are the parts, in
+// the button's place.
 import { expect, test, type Locator, type Page } from "./fixture.ts";
 import { headerOf, set } from "./columns-page.ts";
 
@@ -34,9 +35,25 @@ const measure = (cell: Locator): Promise<Measure> =>
         return null;
       const range = document.createRange();
       range.selectNodeContents(node);
-      return { rect: range.getBoundingClientRect(), of: th };
+      return {
+        rect: range.getBoundingClientRect(),
+        of: node.parentElement ?? th,
+      };
     };
-    const parts = [...th.childNodes].flatMap((node) => {
+    // The sort button: a button child holding its label's text and an element hidden from assistive technology, its
+    // mark (a filter button holds only its icon)
+    const holdsMark = (node: ChildNode) =>
+      node instanceof HTMLButtonElement &&
+      [...node.childNodes].some(
+        (child) =>
+          child.nodeType === Node.TEXT_NODE &&
+          /\S/.test(child.textContent ?? ""),
+      ) &&
+      node.querySelector(':scope > [aria-hidden="true"]') !== null;
+    const nodes = [...th.childNodes].flatMap((node) =>
+      holdsMark(node) ? [...node.childNodes] : [node],
+    );
+    const parts = nodes.flatMap((node) => {
       const box = boxOf(node);
       return box
         ? [
@@ -64,12 +81,14 @@ const measure = (cell: Locator): Promise<Measure> =>
     };
   });
 
-// The cell's height with every margin of every part of every header cell in its row set to 0, as element style, which
-// the page's policy allows: a row is as tall as its tallest cell, so the other cells' parts go too
+// The cell's height with every margin of every part of every header cell in its row set to 0 (a sort mark's inside its
+// button too), as element style, which the page's policy allows: a row is as tall as its tallest cell, so the other
+// cells' parts go too
 const heightWithoutMargins = (cell: Locator) =>
   cell.evaluate((th) => {
-    for (const part of th.parentElement?.querySelectorAll(":scope > th > *") ??
-      [])
+    for (const part of th.parentElement?.querySelectorAll(
+      ":scope > th > *, :scope > th > button > *",
+    ) ?? [])
       (part as HTMLElement).style.margin = "0";
     return th.getBoundingClientRect().height;
   });

@@ -66,6 +66,39 @@ test.describe("COL-13, each column that is not sticky has one grip: 24 by 24, hi
         .toBeGreaterThanOrEqual(24);
     });
 
+  // The grip floats at the cell's start (THEME-30), which drops `vertical-align`, so its line place is checked here
+  for (const density of ["normal", "compact"] as const)
+    test(`${density} density, one-line headers: each grip's centre is within 1.5 px of its sort button's`, async ({
+      page,
+    }) => {
+      await start(page);
+      await set(page, { density });
+      for (const label of LABELS) {
+        const { lines, offset } = await headerOf(page, label).evaluate((th) => {
+          const grip = th.querySelector("[data-sdt-grip]");
+          const button = th.querySelector("button");
+          if (grip === null || button?.firstChild == null)
+            throw new Error("could not check: no grip or sort button");
+          const range = document.createRange();
+          range.selectNodeContents(button.firstChild);
+          const centre = (rect: DOMRect) => (rect.top + rect.bottom) / 2;
+          return {
+            lines: range.getClientRects().length,
+            offset:
+              centre(grip.getBoundingClientRect()) -
+              centre(button.getBoundingClientRect()),
+          };
+        });
+        expect(lines, `could not check: ${label}'s label is not one line`).toBe(
+          1,
+        );
+        expect(
+          Math.abs(offset),
+          `${label}'s grip is ${offset} px off its sort button's centre`,
+        ).toBeLessThanOrEqual(1.5);
+      }
+    });
+
   test("Tab from the element before the table through the header row never lands on a grip", async ({
     page,
     browserName,

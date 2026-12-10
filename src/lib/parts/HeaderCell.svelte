@@ -162,7 +162,8 @@
       tabindex="-1"
       bind:this={gripElement}
     ></span>{/if}{#if column.sortable}
-    <!-- The table emits the next order and shows only the one it is given (SORT-12) -->
+    <!-- The table emits the next order and shows only the one it is given (SORT-12). The mark is inside the button, so
+    the button holds both and sits at the edge the column's align names (THEME-30) -->
     <button
       class="sdt-sort"
       type="button"
@@ -171,20 +172,20 @@
       {onblur}
       onclick={onpress}
     >
-      {column.label}
-    </button><span
-      class="sdt-order"
-      aria-hidden="true"
-      data-sdt-direction={sorting.direction ?? undefined}
-      data-sdt-ranked={sorting.rank === null
-        ? undefined
-        : // Stryker disable next-line StringLiteral: equivalent, SORT-05 and the stylesheet read only that it is present
-          ""}
-    >
-      {#if sorting.rank !== null}<span class="sdt-rank">
-          {words.sortRank(sorting.rank)}
-        </span>{/if}
-    </span>
+      {column.label}<span
+        class="sdt-order"
+        aria-hidden="true"
+        data-sdt-direction={sorting.direction ?? undefined}
+        data-sdt-ranked={sorting.rank === null
+          ? undefined
+          : // Stryker disable next-line StringLiteral: equivalent, SORT-05 and the stylesheet read only that it is present
+            ""}
+      >
+        {#if sorting.rank !== null}<span class="sdt-rank">
+            {words.sortRank(sorting.rank)}
+          </span>{/if}
+      </span>
+    </button>
   {:else}
     <!-- An element, so the stylesheet's gap reaches the part after it (THEME-58) -->
     <span>{column.label}</span>

@@ -628,6 +628,27 @@
   cursor: grab;
 }
 
+/* The grip stays at the header cell's start edge whatever the column's align, as the separator stays at its end, so
+   the sort button lines up with the edge the align names (THEME-30). The start edge is on the right in a right-to-left
+   table: as the separator's, `float: inline-start` says so where supported, and below it a `dir="rtl"` around the
+   table does */
+/* @spec("THEME-30") */
+.sdt-grip {
+  float: left;
+}
+
+/* @spec("THEME-30") */
+:where([dir="rtl"]) .sdt-grip {
+  float: right;
+}
+
+@supports (float: inline-start) {
+  /* @spec("THEME-30") */
+  .sdt-grip {
+    float: inline-start;
+  }
+}
+
 /* The grip takes touch drags for itself, so the page does not scroll instead */
 /* @spec("COL-19") */
 .sdt-grip {
@@ -660,7 +681,8 @@
    its button with a margin of its own, is no part; nor is the separator, whose start margin would only push it onto a
    line of its own */
 /* @spec("THEME-58") */
-.sdt-th > :where(* + :not(.sdt-dialog, .sdt-separator)) {
+.sdt-th > :where(* + :not(.sdt-dialog, .sdt-separator)),
+.sdt-sort > :where(.sdt-order) {
   margin-inline-start: 0.375em;
 }
 
