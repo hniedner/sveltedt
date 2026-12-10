@@ -472,10 +472,10 @@ test.describe("COL-40, the chooser's look", () => {
       });
     });
 
-    // `?longlabel` gives Code the label of the row ("Code of the item as the supplier writes it on the delivery note")
+    // `?longlabel` gives Code the label of the row, with a word longer than the label's room
     test.describe("320 by 700, Code's long label", () => {
       test.use({ viewport: { width: 320, height: 700 } });
-      test("the label's text wraps within its place between the box and Move earlier; the box and the three buttons on one line; the dialog does not scroll sideways", async ({
+      test("the label's text wraps within its place between the box and Move earlier; the box and the three buttons, 24 by 24, on one line; the dialog does not scroll sideways", async ({
         page,
       }) => {
         await openPage(page, false, false, "?longlabel");
@@ -509,6 +509,10 @@ test.describe("COL-40, the chooser's look", () => {
             between:
               text0.left >= check.right - 1 && text0.right <= first.left + 1,
             oneLine: Math.max(...centres) - Math.min(...centres) <= 1,
+            sizes: mine.slice(0, 3).map((el) => {
+              const { width, height } = el.getBoundingClientRect();
+              return [Math.round(width), Math.round(height)];
+            }),
             scroll: dialog.scrollWidth <= dialog.clientWidth,
           };
         });
@@ -517,6 +521,9 @@ test.describe("COL-40, the chooser's look", () => {
           true,
         );
         expect(found.oneLine, "box and buttons are not on one line").toBe(true);
+        expect(found.sizes, "a button is not 24 by 24").toEqual(
+          Array(3).fill([24, 24]),
+        );
         expect(found.scroll, "the dialog scrolls sideways").toBe(true);
       });
     });

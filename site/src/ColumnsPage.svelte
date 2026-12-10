@@ -27,7 +27,7 @@
   // default so the other specs keep their cells and rows: Name's footer is "2 items", Code has `align: 'end'` and the
   // footer "C", Date's footer is a snippet (the text "Latest" in an `em`); it combines with `?widths`. `?align=<value>`
   // gives Code that `align` (THEME-30). `?longlabel` gives Code the label "Code of the item as the supplier writes it
-  // on the delivery note" (COL-42).
+  // on the delivery note, SupplierItemCodeOnTheDeliveryNote", with a word longer than its room (COL-42).
   interface Item {
     id: string;
     name: string;
@@ -119,7 +119,7 @@
     {
       id: "code",
       label: query.has("longlabel")
-        ? "Code of the item as the supplier writes it on the delivery note"
+        ? "Code of the item as the supplier writes it on the delivery note, SupplierItemCodeOnTheDeliveryNote"
         : "Code",
       value: ({ row }) => row.code,
       sortable: ["asc", "desc"],

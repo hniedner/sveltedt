@@ -1030,11 +1030,13 @@
   inline-size: 100%;
 }
 
-/* In a chooser entry the box's label takes the free width, so the entry's buttons end at the dialog's end; they are
-   compact (PRD-T17) and still 24 px tall (A11Y-39). After the controls' rule, which the second ties with */
-/* @spec("COL-40") */
+/* In a chooser entry the box's label takes the free width, so the entry's buttons end at the dialog's end; a word
+   longer than that width breaks, so the buttons keep their size (COL-42, COL-43) */
+/* @spec("COL-42") */
 .sdt-option > :where(label) {
   flex: 1 1 auto;
+  min-inline-size: 0;
+  overflow-wrap: anywhere;
 }
 
 /* The chooser's label sets its box and text 0.5rem apart, as a filter dialog's option does, so the space between them
@@ -1071,6 +1073,7 @@
   box-sizing: border-box;
   inline-size: 24px;
   block-size: 24px;
+  flex: none;
   padding: 0;
   color: var(--sdt-control-border, color-mix(in srgb, CanvasText 55%, Canvas));
   border-color: transparent;
@@ -1106,11 +1109,16 @@
   );
 }
 
-/* One that cannot act: the disabled colour at half opacity, since the muted one is near it, and no border */
+/* One that cannot act: the disabled colour, its glyph at half opacity, since the muted one is near it, and no
+   border; the button keeps its own opacity, so the focus outline COL-10 leaves on it stays whole */
 /* @spec("COL-43") */
 :where(.sdt-option) > .sdt-button:where([aria-disabled="true"]) {
   color: var(--sdt-control-disabled, GrayText);
   border-color: transparent;
+}
+
+/* @spec("COL-43") */
+:where(.sdt-option > .sdt-button[aria-disabled="true"]) > svg {
   opacity: 0.5;
 }
 

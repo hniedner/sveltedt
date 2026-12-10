@@ -34,6 +34,13 @@ async function start(page: Page, scheme?: string) {
     await page.evaluate((value) => {
       document.documentElement.style.colorScheme = value;
     }, scheme);
+  if (scheme !== undefined)
+    expect(
+      await page.evaluate(
+        () => getComputedStyle(document.documentElement).colorScheme,
+      ),
+      "could not check: the colour scheme did not apply",
+    ).toBe(scheme);
   await openChooser(page);
   await pressMore(page, "Code");
   await outside(page);
@@ -52,10 +59,17 @@ async function outside(page: Page) {
     "could not check: the dialog has no focus",
   ).toBeFocused();
 }
+// The pointer is over the button: a row that expects its look at rest under the pointer reads it only then
+const expectOver = (button: Locator) =>
+  expect
+    .poll(() => button.evaluate((element) => element.matches(":hover")), {
+      message: "could not check: the pointer is not over the button",
+    })
+    .toBe(true);
 const canHover = (page: Page) =>
   page.evaluate(() => matchMedia("(hover: hover)").matches);
 
-// A button's colour, its four border colours and its opacity, as the page computes them
+// A button's colour, its four border colours, and its own and its glyph's opacity, as the page computes them
 const styleOf = (button: Locator) =>
   button.evaluate((element) => {
     const style = getComputedStyle(element);
@@ -67,14 +81,17 @@ const styleOf = (button: Locator) =>
         style.borderBottomColor,
         style.borderLeftColor,
       ],
-      opacity: style.opacity,
+      opacity: [
+        style.opacity,
+        getComputedStyle(element.querySelector("svg") as Element).opacity,
+      ],
     };
   });
 const sides = (colour: string): string[] => Array<string>(4).fill(colour);
 // The values retry until they hold: a state the press or the pointer set shows on the next frame
 const expectStyle = async (
   button: Locator,
-  expected: { color: string; border: string; opacity?: string },
+  expected: { color: string; border: string; opacity?: string }, // the glyph's
 ) => {
   const name = await button.getAttribute("title");
   await expect
@@ -82,7 +99,7 @@ const expectStyle = async (
     .toEqual({
       color: expected.color,
       border: sides(expected.border),
-      opacity: expected.opacity ?? "1",
+      opacity: ["1", expected.opacity ?? "1"],
     });
 };
 // The dialog's text colour, which a button in use takes (COL-13's full)
@@ -100,13 +117,17 @@ test.describe("COL-43, the chooser's buttons show a glyph and no words, in a 24 
         const svgs = button.querySelectorAll("svg");
         const own = button.getBoundingClientRect();
         const glyph = svgs[0]?.getBoundingClientRect();
-        // Each text node's element clipped to at most 1 by 1 CSS px
+        // Each text node's element clipped to at most 1 by 1 CSS px: that size, and its overflow cut
         const walker = document.createTreeWalker(button, NodeFilter.SHOW_TEXT);
         let wordsShow = false;
         for (let node = walker.nextNode(); node; node = walker.nextNode()) {
-          const at = node.parentElement?.getBoundingClientRect();
-          if ((node.textContent ?? "").trim() !== "" && at)
-            wordsShow ||= at.width > 1 || at.height > 1;
+          const parent = node.parentElement;
+          if ((node.textContent ?? "").trim() === "" || !parent) continue;
+          const at = parent.getBoundingClientRect();
+          wordsShow ||=
+            at.width > 1 ||
+            at.height > 1 ||
+            getComputedStyle(parent).overflow === "visible";
         }
         return [
           {
@@ -163,13 +184,18 @@ test.describe("COL-43, the chooser's buttons show a glyph and no words, in a 24 
   });
 
   for (const scheme of ["light", "dark"])
-    test(`Move later Code and Move to end Code, the pointer outside, the ${scheme} colour scheme: muted, at least 3:1 against the dialog, a transparent border`, async ({
+    test(`Move later Code, Move to end Code and the closed More actions Name, the pointer outside, the ${scheme} colour scheme: muted, at least 3:1 against the dialog, a transparent border`, async ({
       page,
     }) => {
       await start(page, scheme);
       const muted = await computed(page, EDGE);
-      for (const words of ["Move later", "Move to end"])
-        await expectStyle(await lineButton(page, `${words} Code`), {
+      // And a closed "More actions", Name's
+      for (const name of [
+        "Move later Code",
+        "Move to end Code",
+        "More actions Name",
+      ])
+        await expectStyle(await lineButton(page, name), {
           color: muted,
           border: TRANSPARENT,
         });
@@ -236,6 +262,7 @@ test.describe("COL-43, the chooser's buttons show a glyph and no words, in a 24 
       ).toBe(false);
       const button = await lineButton(page, "Move later Code");
       await button.hover();
+      await expectOver(button);
       await expect(
         chooser(page),
         "could not check: the dialog lost focus",
@@ -273,6 +300,7 @@ test.describe("COL-43, the chooser's buttons show a glyph and no words, in a 24 
     }) => {
       const first = await moveFirst(page);
       await first.hover();
+      await expectOver(first);
       await expectStyle(first, await disabled(page));
       const earlier = await lineButton(page, "Move earlier Code");
       await expect(earlier).toHaveAttribute("aria-disabled", "true");

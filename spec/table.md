@@ -4410,7 +4410,7 @@ MUST move nothing above that line.
   | 320 by 700 | with `widths` `{}`, Code's line open | the same, with the four buttons of Code's line |
   | 1280 by 800 | as served | press "More actions Code": every box, label and button above Code's open line at the place it had before |
   | 1280 by 800 | `dir="rtl"` on the page's `html` element | the rows above mirrored: reading order from the right, each line's last button at the content box's left edge |
-  | 320 by 700 | Code's label made "Code of the item as the supplier writes it on the delivery note" | Code's label text on more than one line, within its place between the box and "Move earlier Code"; the box and the three buttons on one line; the dialog's `scrollWidth` at most its `clientWidth` (WCAG 1.4.10) |
+  | 320 by 700 | Code's label made "Code of the item as the supplier writes it on the delivery note, SupplierItemCodeOnTheDeliveryNote" | Code's label text on more than one line, within its place between the box and "Move earlier Code", its long word broken; the box and the three buttons on one line, each button 24 by 24; the dialog's `scrollWidth` at most its `clientWidth` (WCAG 1.4.10) |
 
 - Reason: the entry reads as the controls of its column in order, the step buttons and the rarer actions at the edge
   the eye returns to (the owner's call on #816, 2026-12-10); an opened line pushes down only what follows it, so the
@@ -4426,8 +4426,8 @@ a glyph and no words, its words and the column's label being only its accessible
 to that name. Its box MUST be 24 by 24 CSS px with its glyph centred. While it can act, its glyph MUST be muted, at a
 contrast of at least 3 against the dialog, and full while the pointer is over it (on a device that can hover) or it
 has focus; its border MUST be transparent but then, and while it is "More actions" with `aria-expanded="true"`. A
-button with `aria-disabled="true"` (COL-10, COL-32) MUST have the disabled colour at half opacity and a transparent
-border, under the pointer and with focus too.
+button with `aria-disabled="true"` (COL-10, COL-32) MUST have the disabled colour, its glyph at half opacity and the
+button at full, and a transparent border, under the pointer and with focus too.
 - Examples (the columns page with `widths` `{}`, "Columns" pressed, then "More actions Code", so Code's entry shows
   seven buttons; the test runs every row; "muted" and "full" as COL-13 defines them, full being the dialog's text
   colour; "disabled colour" is `GrayText` by THEME-52's reference element, or `--sdt-control-disabled` where it is
@@ -4442,23 +4442,25 @@ border, under the pointer and with focus too.
   | the pointer over "Move later Code" | its `color` is full, its `border-color` the control border |
   | Tab moving focus to "Move later Code" | the same |
   | on a device that cannot hover (`hasTouch`), the pointer over "Move later Code", focus on the dialog | its `color` is muted |
-  | Code moved first ("Move to start Code" pressed): "Move to start Code" focused and `aria-disabled="true"`, the pointer over it | its `color` is the disabled colour, its `opacity` 0.5, its `border-color` transparent; "Move earlier Code" at rest the same |
+  | Code moved first ("Move to start Code" pressed): "Move to start Code" focused and `aria-disabled="true"`, the pointer over it | its `color` is the disabled colour, its `svg`'s `opacity` 0.5 and its own 1, its `border-color` transparent; "Move earlier Code" at rest the same |
   | `--sdt-control-border` set on the root element, focus on the dialog | "Move later Code"'s `color` is the token's value |
   | forced colours, under the bundled Chromium's emulation (`forcedColors: 'active'`), Code moved first, focus on the dialog | "Move earlier Code"'s `color` is `GrayText` and "Move later Code"'s is not; every one of Code's buttons has a `border-color` that is not transparent (forced colours paint the transparent border in a system colour, so each button shows its edge there) |
 
-- Reason: a glyph per button keeps the entry on one line (COL-42), as the column panels of the advisor's survey
-  (#816) draw their actions; the words stay the name for screen readers and speech input, and the `title` shows them
-  to a pointer user who hovers, so no custom tooltip adds an Escape that would collide with the dialog's. Muted as the
-  grip (COL-13), the buttons recede behind the labels until in use; the glyph is a graphical object, so it keeps 3:1
-  (WCAG 1.4.11) at rest (MEASURED 2026-12-10 against the dialog's `Canvas`: 4.74 light in all three engines; dark 6.18
-  in Chromium, 5.82 in Firefox, 5.92 in WebKit). A button that cannot act takes the disabled colour that every step button has (PAGE-36) and
-  half opacity, since the muted and the disabled colours are near each other; WCAG 1.4.11 does not apply to it. Its
-  border stays transparent with focus, so a button that cannot act never looks as one that can; the engine's focus
-  outline still shows where focus is. The border shows as a filter button's does (THEME-51). The open "More actions" keeps its border as its state beyond `aria-expanded`.
-  Stated limits: the engines show a `title` neither on touch nor on keyboard focus, so those users have the glyph and
-  the screen reader the name; whether a screen reader skips a description equal to the name is INFERRED, its check
-  deferred with NVDA's to PRD-A5's milestone. In forced colours the glyph follows the button's text colour and the
-  disabled one keeps `GrayText`; every button shows its border there, which is the mode's own repaint and stays.
+- Reason: a glyph per button keeps the entry on one line (COL-42), as the column panels of the advisor's survey (#816)
+  draw their actions; the words stay the name for screen readers and speech input, and the `title` shows them to a
+  pointer user who hovers, so no custom tooltip adds an Escape that would collide with the dialog's. Muted as the grip
+  (COL-13), the buttons recede behind the labels until in use; the glyph is a graphical object, so it keeps 3:1 (WCAG
+  1.4.11) at rest (MEASURED 2026-12-10 against the dialog's `Canvas`: 4.74 light in all three engines; dark 6.18 in
+  Chromium, 5.82 in Firefox, 5.92 in WebKit). A button that cannot act takes the disabled colour that every step button
+  has (PAGE-36) and its glyph at half opacity, since the muted and the disabled colours are near each other; the button
+  keeps full opacity, so its focus outline is not dimmed; WCAG 1.4.11 does not apply to it. Its border stays transparent
+  with focus, so a button that cannot act never looks as one that can; the engine's focus outline still shows where
+  focus is. The border shows as a filter button's does (THEME-51). The open "More actions" keeps its border as its state
+  beyond `aria-expanded`. Stated limits: the engines show a `title` neither on touch nor on keyboard focus, so those
+  users have the glyph and the screen reader the name; whether a screen reader skips a description equal to the name is
+  INFERRED, its check deferred with NVDA's to PRD-A5's milestone. In forced colours the glyph follows the button's text
+  colour and the disabled one keeps `GrayText`; every button shows its border there, which is the mode's own repaint and
+  stays.
 - Layer: real browser (Chromium, Firefox, WebKit). The forced-colours row runs in the bundled Chromium only (A11Y-11's
   stated limits, as COL-13's).
 - Traces: PRD-B10, PRD-B11, PRD-T17, PRD-A1, PRD-A2, PRD-A8.
