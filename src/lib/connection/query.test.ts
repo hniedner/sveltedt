@@ -772,6 +772,19 @@ describe("CONN-54", () => {
     other.connection.query = { limit: 10 };
     expect(other.connection.query).toEqual(full({ limit: 10 }));
     expect(sent(other)).toEqual([expect.objectContaining({ draw: "1" })]);
+    expect(probe.onerror).toHaveBeenCalledTimes(1);
+    expect(other.onerror).toHaveBeenCalledTimes(1);
+  });
+  it("restores no sort on a reset when the initial sort was refused", () => {
+    const probe = mount({
+      query: { sort: "name", limit: 10 } as unknown as DataTableQuery,
+    });
+    expect(probe.onerror).toHaveBeenCalledTimes(1);
+    probe.connection.table.onreset();
+    expect(probe.connection.query).toEqual(full({ limit: 10 }));
+    expect(sent(probe)).toEqual([expect.objectContaining({ draw: "1" })]);
+    expect(sent(probe)[0]).not.toHaveProperty(["order[0][column]"]);
+    expect(probe.onerror).toHaveBeenCalledTimes(1);
   });
   it("clears a refused filter on a reset, which sends the initial sort", () => {
     const probe = mount({

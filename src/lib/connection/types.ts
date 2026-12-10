@@ -98,7 +98,7 @@ interface ConnectionBaseOptions {
    * map entry serves is: the table is failed (from creation with `answer` given, else after mount) and sends nothing,
    * `onerror` is called once, at mount, and the returned `query` reads it as given (a value not to write back into
    * the page's address) until a valid query replaces it: one written, or one a sort, a search, a filter or "Reset table"
-   * asks for.
+   * asks for that changes the fields refused ("Reset table" restores no sort when the initial sort was refused).
    */
   readonly query: ConnectionQuery;
   /**

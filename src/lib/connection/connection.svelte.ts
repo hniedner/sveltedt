@@ -54,8 +54,10 @@ export function createConnection<Row = unknown>(
   let query = $state.raw<HeldQuery>(
     hold(Object(options.query) as DataTableQuery),
   );
-  // The sort of the query, which a reset restores (CONN-14)
-  const initialSort = query.sort;
+  // The sort of the query, which a reset restores (CONN-14); none when it breaks its type, so a reset can recover from
+  // an initial query CONN-54 refused
+  const initialSort =
+    misfit({ sort: query.sort, limit: 1 }) instanceof Error ? [] : query.sort;
   // Whether a first page was given and still answers the query: the mount below follows what creation did, unless a
   // different query written before it dropped the page (CONN-52)
   let given = options.answer !== undefined;
@@ -114,11 +116,11 @@ export function createConnection<Row = unknown>(
       fail(thrown);
     }
   }
-  // Applies an intent's rule to the query held here (the rules are shared with the other helpers) and sends it
   // Whether `next` is the query held in value; a held query whose fields break its type, an initial one refused
   // (CONN-54), is the same as no other, so a valid query written or asked for replaces it
   const unchanged = (next: HeldQuery): boolean =>
     !(misfit(query) instanceof Error) && sameQuery(next, query);
+  // Applies an intent's rule to the query held here (the rules are shared with the other helpers) and sends it
   function apply(intent: QueryIntent): void {
     const next = nextQuery(query, intent);
     // An intent that changes no field keeps the object, so a reader of `query` sees no change (CONN-46)

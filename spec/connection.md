@@ -1084,7 +1084,9 @@ at mount, with an `Error` naming the field, and `reload()` refuses it again.
   in the script with sort `'name'`, `{ limit: 25 }` gives one request at mount, `length=25`; with A1 given and search
   `{ $ne: '' }`, `{ limit: 10 }` in the script gives one request, `draw=2`; after mount, filters `{ name: null }`
   refused, `{ limit: 10 }` gives one request and a page change after it the next; without that write, `table.onreset()` clears
-  the filter and sends one request. `createConnectionRequest` throws the
+  the filter and sends one request; filters given as a list (`[]`) are taken over the same way. Created with sort
+  `'name'`, `table.onreset()` restores no sort: one request, no `order` key ("Reset table" restores the initial sort
+  only when its type holds). `createConnectionRequest` throws the
   same refusal (CONN-45).
 - Reason: a page that keeps its query in the address passes that text as the initial query and to
   `createConnectionRequest` too; refused there, a link cannot send a direction a backend writes into its SQL or an
