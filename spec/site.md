@@ -15,9 +15,9 @@
   query function behind the route (section 7) and the local page (section 11). Part 10: the example page (section 12),
   the table the README shows. Part 11: the list page's long list and its page of 1000 rows (LIST-05). Part 12: PRD-W3's
   dataset (section 13), the people route over it (section 7) and the gallery's build and its index page (section 14).
-  Part 13: the full page's `dir=rtl` view (FULL-08). Other request methods (beyond the header SRV-02 puts on every
-  response), the rest of the JSON endpoint (its column filters and test-mode switches) and the other views of PRD-W7
-  come with later parts.
+  Part 13: the full page's `dir=rtl` view (FULL-08). Part 14: the full page's spacing view (FULL-09). Other request
+  methods (beyond the header SRV-02 puts on every response), the rest of the JSON endpoint (its column filters and
+  test-mode switches) and the other views of PRD-W7 come with later parts.
 
 ## Conventions
 
@@ -415,8 +415,9 @@ set and the table's density and variants, each chosen by a URL parameter of the 
 `tokens` (`light`, the default, `dark` or `none`), `density` (passed as given) and the booleans `striped`, `hover`,
 `cellBorders` and `orderColumn` (present with no value or the value `1` means `true`; absent means not given; any
 other value is passed as the given text, so the table's own fault handling shows it).
-"The example token set" is that of `spec/table.md` section 18. The `dir=rtl` view is the full page's (FULL-08); the
-other views of PRD-W7 (spacing, the planted slowdowns, two tables on one page) come with the parts that need them.
+"The example token set" is that of `spec/table.md` section 18. The `dir=rtl` view and the spacing view are the full
+page's (FULL-08, FULL-09); the other views of PRD-W7 (the planted slowdowns, two tables on one page) come with the
+parts that need them.
 
 **VIEW-01** The list page MUST define the `--sdt-*` properties of the token set its `tokens` parameter names.
 - Examples (the test runs every row; it reads, for every name of the token table of `spec/table.md` THEME-02,
@@ -507,9 +508,9 @@ given, an empty value or `1` is `true`, `0` is `false`, and any other value is p
 ## 6. The full page, in part (FULL, milestones 7 to 9)
 
 The full page is page "full" of PRD-W6, the build's `full.html`, served at `/full.html`. This part gives it the table
-that `spec/table.md` section 16 (milestone 7: FULL-01, FULL-02; milestone 9: FULL-08) and section 18 (milestone 8:
-FULL-03 to FULL-06) run on; the rest of PRD-W6 comes later. "The second fixed list" is the site's list of 30 rows r1 to
-r30 (rk is its k-th row) with the columns Name, Code and Date, sorted by no column; Name holds 10 values three times
+that `spec/table.md` section 16 (milestone 7: FULL-01, FULL-02; milestone 9: FULL-08, FULL-09) and section 18 (milestone
+8: FULL-03 to FULL-06) run on; the rest of PRD-W6 comes later. "The second fixed list" is the site's list of 30 rows r1
+to r30 (rk is its k-th row) with the columns Name, Code and Date, sorted by no column; Name holds 10 values three times
 each; each row has details (CHILD-01), r1 and r2 hold the smallest Name (so a sort by Name keeps them first, THEME-41),
 and r2's Code cell holds five lines of text.
 
@@ -595,10 +596,10 @@ URL as VIEW-01 to VIEW-03 state them for the list page.
 - Layer: real browser.
 - Traces: PRD-W6.
 
-**FULL-06** Each URL in the examples of FULL-03, FULL-04 and FULL-08 MUST raise no policy violation.
+**FULL-06** Each URL in the examples of FULL-03, FULL-04, FULL-08 and FULL-09 MUST raise no policy violation.
 - Example: as VIEW-04, for each such URL, read after the row's last step. The list is empty for each.
-- Reason: the full page switches tokens, props, rows and direction without inline styles or scripts (PRD-W4,
-  PRD-S1).
+- Reason: the full page switches tokens, props, rows, direction and stylesheets without inline styles or scripts
+  (PRD-W4, PRD-S1).
 - Layer: real browser.
 - Traces: PRD-W6, PRD-S1, PRD-W4.
 
@@ -637,6 +638,27 @@ with "Try again" for `status=stopped`, and MUST raise no policy violation in eit
 
 - Reason: the right-to-left statements of `spec/table.md` (I18N-02) run on this page in the `dir=rtl` view of
   PRD-W7; a URL reaches it in one step.
+- Layer: real browser.
+- Traces: PRD-W7, PRD-W6.
+
+**FULL-09** The full page MUST link the spacing stylesheet while its URL has the parameter `spacing`, with any value
+or none.
+- Examples (the test runs every row; once the table is drawn it reads the page's style sheets, the computed style of
+  r1's Name cell, whose computed `font-size` is f, and of a `p` element it adds to the page's `main` with
+  `line-height` 1, `letter-spacing`, `word-spacing` and `margin-bottom` 0 set through the CSSOM without priority, so
+  only a rule with `!important` overrides them; +-0.5 px):
+
+  | URL | The page shows |
+  |---|---|
+  | `/full.html?spacing` | the spacing stylesheet linked from the page's origin; on the cell and on the `p`, each of its own `font-size`, `line-height` 1.5, `letter-spacing` 0.12 and `word-spacing` 0.16 times it; the `p`'s `margin-bottom` twice it |
+  | `/full.html` | no spacing stylesheet, and the cell's `letter-spacing` not 0.12 f |
+
+  "The spacing stylesheet" is the build's file `assets/spacing-<hash>.css`, linked from the page's origin, that sets the
+  WCAG 1.4.12 values on every element with `!important` (line height 1.5, letter spacing 0.12 em, word spacing 0.16 em)
+  and a bottom margin of 2 em on every paragraph, as the WCAG text-spacing bookmarklet does.
+
+- Reason: the spacing view of PRD-W7 and section 4.3 (A11Y-42, A11Y-49) runs on this page; a same-origin stylesheet
+  passes `style-src 'self'`, so the policy listener stays on (PRD section 4.3).
 - Layer: real browser.
 - Traces: PRD-W7, PRD-W6.
 
@@ -1853,6 +1875,7 @@ the seven public ones.
 | FULL-06 | PRD-W6, PRD-S1, PRD-W4 |
 | FULL-07 | PRD-W6, PRD-S1 |
 | FULL-08 | PRD-W7, PRD-W6 |
+| FULL-09 | PRD-W7, PRD-W6 |
 | API-01 | PRD-W2 |
 | API-02 | PRD-W2 |
 | API-03 | PRD-W2 |
@@ -1924,8 +1947,8 @@ the seven public ones.
 | PRD-W5 | SRV-01, SRV-03, SRV-04, LIST-01, LIST-02, LIST-03, LIST-04, LIST-05 | in part: sort by more than one column, both filter kinds, clear and reset and the fixed 48 px app bar come with later parts |
 | PRD-S1 | POL-01, POL-02, POL-04, VIEW-04, FULL-06, FULL-07, CPAGE-03, NEW-03, SWEEP-01, LPAGE-05, GAL-01, GAL-08, GAL-11, GAL-12, GAL-14, GAL-16, GAL-18 | in part: the client-rendered half, on every HTML page of the site's build; the server-rendered half comes with the consumer project (PRD-W8) |
 | PRD-S7 | NEW-01, NEW-02, NEW-03, PREV-01, PREV-02, SWEEP-01, LPAGE-06, LPAGE-07 | in part: the preview and its "New in this release" page; the workflow's statements are in `spec/release.md`, and the owner's acceptance is his step |
-| PRD-W6 | FULL-01, FULL-02, FULL-03, FULL-04, FULL-05, FULL-06, FULL-07, FULL-08 | in part: the table that `spec/table.md` sections 16 and 18 run on, with its loading and stopped states by URL (FULL-07); the page's answers to intents other than the sort come with the part that brings the JSON endpoint and the dataset; the rest of PRD-W6 comes later |
-| PRD-W7 | VIEW-01, VIEW-02, VIEW-03, VIEW-04, VIEW-05, FULL-03, FULL-08 | in part: the token set, the density, the variants and `dir=rtl`; the spacing view, the planted slowdowns and two tables on one page come with the parts that need them |
+| PRD-W6 | FULL-01, FULL-02, FULL-03, FULL-04, FULL-05, FULL-06, FULL-07, FULL-08, FULL-09 | in part: the table that `spec/table.md` sections 16 and 18 run on, with its loading and stopped states by URL (FULL-07); the page's answers to intents other than the sort come with the part that brings the JSON endpoint and the dataset; the rest of PRD-W6 comes later |
+| PRD-W7 | VIEW-01, VIEW-02, VIEW-03, VIEW-04, VIEW-05, FULL-03, FULL-08, FULL-09 | in part: the token set, the density, the variants, `dir=rtl` and the spacing view; the planted slowdowns and two tables on one page come with the parts that need them |
 | PRD-T4 | VIEW-01, EXPAGE-01 | in part: the site ships the set; its values and pairs are `spec/table.md`'s THEME-17, THEME-33 and THEME-34 |
 | PRD-W2 | API-01, API-02, API-03, API-04, API-05, API-06, API-07, API-08, API-09, API-10 | in part: the orders route answers the first part of the endpoint, with paging, one ordering column, a refusal of malformed requests and a fixed list; the people route adds multi-column sort and the global search over PRD-W3's rows (#596); column filters and the test-mode switches come with later parts; both order and page with PRD-B21's query function, as PRD 5.3 asks |
 | PRD-B20 | CPAGE-01, CPAGE-02, CPAGE-04, CPAGE-05, CPAGE-06 | in part: the connection page shows the helper loading, paging, sorting, changing the page size of a fixed list through the route and recovering from a failed load; filters on that page come with the helper's later parts |
