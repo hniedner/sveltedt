@@ -69,7 +69,13 @@ What the filter state holds while the option is selected.
 ### DataTableMessages
 
 Every fixed word of the table: the state messages, the live count, the sort words, the filter, search and column
-words and the alert texts. The `messages` prop replaces any of the English defaults.
+words and the alert texts. The `messages` prop replaces any of the English defaults. `info` and `infoFiltered` are
+the pager's keys: the live count says the pager's line with them where the table is given `pageInfo`, so give them
+to both components (one object passed to both says the same line in both).
+
+#### Extends
+
+- `Pick`\<[`PaginationMessages`](#paginationmessages), `"info"` \| `"infoFiltered"`\>
 
 #### Properties
 
@@ -287,6 +293,47 @@ label.
 ###### Returns
 
 `string`
+
+##### info
+
+> `readonly` **info**: (`range`) => `string`
+
+The information line, called with the first and the last row shown (both 0 when the page holds no row) and the
+total.
+
+###### Parameters
+
+###### range
+
+`Readonly`\<\{ `first`: `number`; `last`: `number`; `total`: `number`; \}\>
+
+###### Returns
+
+`string`
+
+###### Inherited from
+
+[`PaginationMessages`](#paginationmessages).[`info`](#info-1)
+
+##### infoFiltered
+
+> `readonly` **infoFiltered**: (`unfilteredTotal`) => `string`
+
+Added to the information line while the total differs from `unfilteredTotal`, called with `unfilteredTotal`.
+
+###### Parameters
+
+###### unfilteredTotal
+
+`number`
+
+###### Returns
+
+`string`
+
+###### Inherited from
+
+[`PaginationMessages`](#paginationmessages).[`infoFiltered`](#infofiltered-1)
 
 ##### invalidInput
 
@@ -915,7 +962,8 @@ Default false; null or undefined is the default; any value but a boolean shows t
 > `optional` **pageInfo?**: [`DataTablePageInfo`](#datatablepageinfo) \| `null`
 
 Where the rows shown stand among all rows: the four numbers the pager is given. The live count then speaks the
-pager's line in place of the row count, also after a change of the page or the page size (A11Y-53). Null or
+pager's line in place of the row count, also after a change of the page or the page size (A11Y-53); a new total
+with no change of the query empties it until the next one, so a total that changes by itself is not spoken. Null or
 undefined: not given. Not of its type: the fault `pageInfoInvalid` (RND-05). Other keys are not read, so the
 pager's own props object may be passed.
 

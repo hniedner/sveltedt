@@ -62,6 +62,9 @@ const pageButtons = (nav: HTMLElement): HTMLElement[] =>
   within(nav).getAllByRole("button").slice(2, -2);
 const nameButton = (): HTMLElement =>
   screen.getByRole("button", { name: "Name" });
+// The table's live count (A11Y-05, A11Y-53)
+const liveText = (): string =>
+  document.querySelector('[aria-live="polite"]:not([role])')?.textContent ?? "";
 const described = (element: HTMLElement): string =>
   (element.getAttribute("aria-describedby") ?? "")
     .split(" ")
@@ -83,10 +86,7 @@ const ROWS: Row[] = [
     "1,000 rows displayed",
     (messages) => {
       table({ rows: items(1000) }, messages);
-      return (
-        document.querySelector('[aria-live="polite"]:not([role])')
-          ?.textContent ?? ""
-      );
+      return liveText();
     },
   ],
   [
@@ -182,6 +182,36 @@ const ROWS: Row[] = [
     1,
     "(filtered from 1 total row)",
     (messages) => pager({ total: 0, unfilteredTotal: 1 }, messages).textContent,
+  ],
+  [
+    "info",
+    { first: 1001, last: 1010, total: 12345 },
+    "Showing 1,001 to 1,010 of 12,345 rows",
+    (messages) => {
+      table(
+        {
+          rows: items(10),
+          pageInfo: { offset: 1000, limit: 10, total: 12345 },
+        },
+        messages,
+      );
+      return liveText();
+    },
+  ],
+  [
+    "infoFiltered",
+    1000,
+    "(filtered from 1,000 total rows)",
+    (messages) => {
+      table(
+        {
+          rows: items(10),
+          pageInfo: { offset: 0, limit: 10, total: 57, unfilteredTotal: 1000 },
+        },
+        messages,
+      );
+      return liveText();
+    },
   ],
 ];
 

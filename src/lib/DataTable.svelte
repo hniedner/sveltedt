@@ -15,11 +15,7 @@ The data table. Its props are {@link DataTableProps}.
   import { appliedFilter, applies } from "./filters.js";
   import { nextExpanded, nextFilters, queryKey } from "./intents.js";
   import { infoLine } from "./pager.js";
-  import {
-    defaultMessages,
-    defaultPagerMessages,
-    mergeMessages,
-  } from "./messages.js";
+  import { defaultMessages, mergeMessages } from "./messages.js";
   import ColumnChooser from "./parts/ColumnChooser.svelte";
   import HeaderCell from "./parts/HeaderCell.svelte";
   import Search from "./parts/Search.svelte";
@@ -618,7 +614,7 @@ The data table. Its props are {@link DataTableProps}.
       ? ""
       : pageInfo == null
         ? words.rowCount(rows.length)
-        : infoLine(defaultPagerMessages, pageInfo),
+        : infoLine(words, pageInfo),
   );
   // The table's query by value, with the page's offset and limit where it is given its page (A11Y-53); read only with
   // valid input, which it needs
@@ -636,6 +632,7 @@ The data table. Its props are {@link DataTableProps}.
   const live = new LiveCount(
     () => (fault === null ? `${status === "ready" && !busy} ${asked}` : ""),
     () => count,
+    () => pageInfo != null,
   );
   // Loading or busy, with valid input: what the slow-load feedback waits on (STATE-09)
   const pending = $derived(fault === null && (status === "loading" || busy));

@@ -1716,6 +1716,81 @@ describe("A11Y-05", () => {
         expect(watch.texts()).toEqual(["", "Showing 1 to 10 of 57 rows"]);
         watch.stop();
       });
+
+      it("when rows and total change with no trigger, empties the line, stays empty, and speaks the new line at the next sort", async () => {
+        const { rerender } = render(DataTable<Item>, paged(info(0, 10, 57)));
+        expect(said()).toBe("Showing 1 to 10 of 57 rows");
+        await rerender(paged(info(0, 10, 58)));
+        expect(said()).toBe("");
+        await wait(2000);
+        expect(said()).toBe("");
+        await rerender(paged(info(0, 10, 58), { sort: byName("desc") }));
+        await wait(399);
+        expect(said()).toBe("");
+        await wait(1);
+        expect(said()).toBe("Showing 1 to 10 of 58 rows");
+      });
+
+      it("when the rows are replaced by another count with no trigger, starts no delay", async () => {
+        const { rerender } = render(DataTable<Item>, paged(info(0, 10, 57)));
+        expect(vi.getTimerCount()).toBe(0);
+        await rerender(paged(info(0, 10, 57), { rows: manyRows(12) }));
+        expect(vi.getTimerCount()).toBe(0);
+        await rerender(paged(info(0, 10, 58), { rows: manyRows(12) }));
+        expect(vi.getTimerCount()).toBe(0);
+      });
+
+      it("when a fault clears after a total change with no trigger, says the line at once", async () => {
+        const { rerender } = render(DataTable<Item>, paged(info(0, 10, 57)));
+        await rerender(paged(info(0, 10, 58)));
+        expect(said()).toBe("");
+        await rerender(paged(info(0, 10, 58), { columns: [] }));
+        await rerender(paged(info(0, 10, 58)));
+        expect(said()).toBe("Showing 1 to 10 of 58 rows");
+        expect(vi.getTimerCount()).toBe(0);
+      });
+    });
+
+    // @spec("I18N-04")
+    describe("I18N-04 (the live count's line)", () => {
+      const words: Partial<DataTableMessages> & Record<string, unknown> = {
+        info: ({
+          first,
+          last,
+          total,
+        }: {
+          first: number;
+          last: number;
+          total: number;
+        }) => `Zeilen ${first} bis ${last} von ${total}`,
+        infoFiltered: (total: number) => `(gefiltert aus ${total})`,
+      };
+
+      it("builds the line from messages.info and messages.infoFiltered", () => {
+        render(
+          DataTable<Item>,
+          paged(info(10, 10, 57, 100), {}, { messages: words }),
+        );
+        expect(said()).toBe("Zeilen 11 bis 20 von 57 (gefiltert aus 100)");
+      });
+
+      it("gives the same text as the pager when one messages object goes to both", () => {
+        render(
+          DataTable<Item>,
+          paged(info(10, 10, 57, 100), {}, { messages: words }),
+        );
+        const pager = pagerLine(
+          {
+            offset: 10,
+            total: 57,
+            unfilteredTotal: 100,
+            messages: words,
+          },
+          "Zeilen",
+        );
+        expect(pager).toBe("Zeilen 11 bis 20 von 57 (gefiltert aus 100)");
+        expect(said()).toBe(pager);
+      });
     });
   });
 });

@@ -152,9 +152,14 @@ export interface DataTableSortSummaryEntry extends DataTableSortEntry {
 
 /**
  * Every fixed word of the table: the state messages, the live count, the sort words, the filter, search and column
- * words and the alert texts. The `messages` prop replaces any of the English defaults.
+ * words and the alert texts. The `messages` prop replaces any of the English defaults. `info` and `infoFiltered` are
+ * the pager's keys: the live count says the pager's line with them where the table is given `pageInfo`, so give them
+ * to both components (one object passed to both says the same line in both).
  */
-export interface DataTableMessages {
+export interface DataTableMessages extends Pick<
+  PaginationMessages,
+  "info" | "infoFiltered"
+> {
   /** The status message while the rows load. */
   readonly loading: string;
   /** The alert when the rows could not be loaded (status `'failed'`). */
@@ -389,7 +394,8 @@ export interface DataTableProps<Row> {
   busy?: boolean;
   /**
    * Where the rows shown stand among all rows: the four numbers the pager is given. The live count then speaks the
-   * pager's line in place of the row count, also after a change of the page or the page size (A11Y-53). Null or
+   * pager's line in place of the row count, also after a change of the page or the page size (A11Y-53); a new total
+   * with no change of the query empties it until the next one, so a total that changes by itself is not spoken. Null or
    * undefined: not given. Not of its type: the fault `pageInfoInvalid` (RND-05). Other keys are not read, so the
    * pager's own props object may be passed.
    */
