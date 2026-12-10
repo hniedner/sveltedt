@@ -2196,11 +2196,12 @@ message `sortableHint`, in its own element after the caption text; with no sort 
 - Layer: component.
 - Traces: PRD-B5, PRD-A2.
 
-**SORT-13** The header cell of each sortable column MUST hold one mark right after its sort button, hidden from
-assistive technology, which states the column's direction: `data-sdt-direction` is `asc` or `desc` while the column is
+**SORT-13** The header cell of each sortable column MUST hold one mark inside its sort button, after the label, hidden
+from assistive technology, which states the column's direction: `data-sdt-direction` is `asc` or `desc` while the column is
 in the order and absent while it is not, and `data-sdt-ranked` is present exactly while the mark shows a rank (SORT-05).
 - Examples (the test runs every row on one mount whose `sort` prop changes; Name and Code sortable, Date not; "the
-  mark" is the sort button's next element sibling, and the header cell holds no other `aria-hidden="true"` element):
+  mark" is the sort button's one element child, after its label's text (THEME-30), and the header cell holds no other
+  `aria-hidden="true"` element):
 
   | Order | Name's mark |
   |---|---|
@@ -4679,6 +4680,7 @@ mark MUST be muted, at a contrast of at least 3 against the header, except while
   | Case | Check |
   |---|---|
   | each of Name, Code and Date | its header cell holds one grip; its box is at least 24 by 24 CSS px; it has `aria-hidden="true"` |
+  | each header with a grip, at the `density` `'normal'` and `'compact'`, each label on one line: Name and Date aligned start and Code aligned end, all sortable; and Name and Code not sortable, without filter, aligned start and again aligned end | the grip's centre is within 2 px of its sort button's, or of its label's, along the block axis (THEME-30 floats the grip in a column aligned center or end; its stated limit for a line taller than 24 px applies) |
   | Tab from the element before the table through the header row | never lands on a grip |
   | `oncolumnstate` not given | no header cell holds a grip |
   | forced colours | in every engine, Name's grip's mark is a border and the grip shows no background image, which forced colours would drop; under the bundled Chromium's forced-colours emulation (`forcedColors: 'active'`) Name's grip is drawn, as A11Y-11 defines it |
@@ -6367,7 +6369,16 @@ names.
   | `'end'` | `dir="rtl"` | left edges equal |
 
 - Reason: the mark sits at the same inline edge as the header text (PRD-T14), so a right-aligned number column keeps
-  its mark beside its label.
+  its mark beside its label. In a column aligned center or end the grip floats at the cell's start edge, as the
+  separator does at its end, so the free span is one span; a start column keeps its grip in the line. Stated limits: a
+  float takes no `vertical-align`, so where such a header's line is taller than 24 px (a larger header font, a filter
+  button taller than 24 px) the grip sits at the line's top, up to (line − 24 px) / 2 off its centre (MEASURED
+  2026-12-10: 4 px beside the 32 px filter button of `site/host-none.html`); the label of such a column that is no
+  sort button is one box of at least 24 px, as a sort button is, so a long label wraps inside its box and a filter
+  button follows the box, not its last line (INFERRED from the stylesheet, not measured); and where the header cell's
+  content box is narrower than the 24 px grip, Chromium sets the sort button beside the grip, outside the cell, where
+  Firefox and WebKit set it below (MEASURED 2026-12-10); the minimum column width of 50 px leaves a content box of at
+  least 30 px at the default padding, so only a cell padding above about 13 px a side at that width reaches it.
 - Layer: real browser (Chromium, Firefox, WebKit).
 - Traces: PRD-T14, PRD-I3.
 
@@ -6377,7 +6388,7 @@ MUST NOT make the header cell taller.
 - Examples (the test runs every row in each writing direction, `dir="rtl"` on the page's `html` element for the second,
   and at the page's font size and again with the header cell's `font-size` set to 24 px, where a gap is 9 px;
   a part is a rendered element child of the header cell or its label's text, the closed filter dialog and a column's
-  separator (COL-21) not one; the
+  separator (COL-21) not one, and the sort button's own label text and mark the parts in its place (THEME-30); the
   distance is the inline one between the border boxes of two neighbouring parts, 0.375 times the later part's computed
   `font-size`, within 0.5 px; "no taller": the header cell's height equals its height with every margin of every part
   of every header cell in its row set to 0, within 0.5 px; a part is the cell's child, so a wrapper around them fails
@@ -6402,8 +6413,7 @@ MUST NOT make the header cell taller.
 
   The 14 px is the separator's 24 px box less the cell's end padding it lies over: a stated limit, so an end-aligned
   header sits 14 px (a centred one 7 px) off its data in a resizable table, as DataTables' orderable headers sit off
-  theirs by the room their sort icons keep. The header's aligned edge is looked at again with the sort button's place
-  (#400).
+  theirs by the room their sort icons keep. The sort button's place at the aligned edge is THEME-30's.
 - Reason: a label flush against its sort mark or filter button reads as one word. Margins keep the parts in the cell's
   inline flow, so its height, its wrapping and its `align` (THEME-26) stay as they were: with the gap the header
   measured 41.7 px as without, where an inline-flex wrapper with `gap` made it 46 px and kept a narrow column from

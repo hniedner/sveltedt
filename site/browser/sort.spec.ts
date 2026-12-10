@@ -283,6 +283,10 @@ test.describe("SORT-19, a sort button focused by keyboard shows a visible focus 
     });
 });
 
+// The three sort buttons in the analysed HTML: each its label, then its mark, hidden from assistive technology
+const BUTTONS =
+  /Code<span[^>]*aria-hidden="true"[^>]*>.*?<\/span>\s*<\/button>.*Name<span[^>]*aria-hidden="true"[^>]*>.*?<\/span>\s*<\/button>.*Region<span[^>]*aria-hidden="true"[^>]*>.*?<\/span>\s*<\/button>/s;
+
 // @spec("SORT-20")
 test.describe("SORT-20, axe on the sort controls", () => {
   for (const order of axeOrders)
@@ -291,12 +295,10 @@ test.describe("SORT-20, axe on the sort controls", () => {
     }, testInfo) => {
       await start(page, order);
       const results = await axeClean(page, testInfo);
-      // Analysed, not skipped: button-name passed on the three sort buttons
+      // Analysed, not skipped: button-name passed on the three sort buttons, each its label and its mark (THEME-30)
       const named = results.passes.find((rule) => rule.id === "button-name");
       const html = named?.nodes.map((node) => node.html).join("");
-      expect(html).toMatch(
-        /Code\s*<\/button>.*Name\s*<\/button>.*Region\s*<\/button>/s,
-      );
+      expect(html).toMatch(BUTTONS);
       // The name is the content: an aria-label on a sort button would show in the analysed HTML (SORT-09)
       expect(html).not.toContain("aria-label");
     });
@@ -314,9 +316,7 @@ test.describe("SORT-21, axe on the sort controls with no --sdt-* property define
       // Checked on the sort buttons themselves, not only on other text of the table
       const contrast = results.passes.find((r) => r.id === "color-contrast");
       const html = contrast?.nodes.map((node) => node.html).join("");
-      expect(html).toMatch(
-        /Code\s*<\/button>.*Name\s*<\/button>.*Region\s*<\/button>/s,
-      );
+      expect(html).toMatch(BUTTONS);
     });
 });
 
