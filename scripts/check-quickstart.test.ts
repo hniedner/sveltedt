@@ -38,7 +38,6 @@ test("DOC-01: the table lists the quick start's files in README.md, the guides' 
       "docs/guides/connect-a-server.md",
       "consumer/src/routes/first-page/+page.server.ts",
     ],
-    ["docs/guides/connect-a-server.md", "consumer/src/lib/first-answer.ts"],
     ["docs/guides/connect-a-server.md", "consumer/src/lib/url-query.ts"],
     [
       "docs/guides/connect-a-server.md",

@@ -180,58 +180,9 @@ export const load: PageServerLoad = async ({ fetch }) => ({
 });
 ```
 
-`firstAnswer`, in `src/lib/first-answer.ts`, is the part that decides what reaches the page, and what happens when the
-route fails:
-
-<!-- quick start: consumer/src/lib/first-answer.ts -->
-
-```ts
-// The first page for a server load: the orders route's answer to the request, as the fields the connection helper
-// reads. When the route fails, one line goes to the server's log and the load gets no answer, so the page asks for its
-// first page in the browser and the table shows its own failed state, with "Try again", if that fails too. The line
-// names the kind of failure, never the answer's body: a backend's error text can carry its internals.
-export async function firstAnswer(
-  fetch: typeof globalThis.fetch,
-  request: URLSearchParams,
-) {
-  const fail = (why: string): undefined => {
-    console.error(`The first page was not loaded: ${why}.`);
-    return undefined;
-  };
-  let text: string;
-  try {
-    const answer = await fetch(`/connection/orders?${request}`);
-    if (!answer.ok) return fail(`the orders route answered ${answer.status}`);
-    text = await answer.text();
-  } catch (e) {
-    const { name, message } = e instanceof Error ? e : new Error(String(e));
-    return fail(`the request to the orders route failed (${name}: ${message})`);
-  }
-  let body: unknown;
-  try {
-    body = JSON.parse(text);
-  } catch {
-    // The parser's message quotes the body, so it is left out
-    return fail("the orders route's answer is not JSON");
-  }
-  if (typeof body !== "object" || body === null || Array.isArray(body))
-    return fail("the orders route's answer is not an object");
-  // What a load returns is written into the page's HTML: only the fields the helper reads, whether the answer
-  // reports an error and its code, never the backend's text
-  const { data, recordsTotal, recordsFiltered, error, errorCode } =
-    body as Record<string, unknown>;
-  return {
-    data,
-    recordsTotal,
-    recordsFiltered,
-    error: Boolean(error),
-    errorCode: typeof errorCode === "string" ? errorCode : undefined,
-  };
-}
-```
-
-When the route answers an error status, a body that is not JSON or one that is not an object, or the request itself
-fails, `firstAnswer` writes one line to the server's log and the page gets no `answer`: the helper then asks for the
+`firstAnswer`, in the consumer project's `src/lib/first-answer.ts`, decides what reaches the page and what happens when
+the route fails. When the route answers an error status, a body that is not JSON or one that is not an object, or the
+request itself fails, it writes one line to the server's log and the page gets no `answer`: the helper then asks for the
 first page in the browser, so a passing fault still shows rows, and a lasting one shows the table's failed state with
 "Try again", as any failed request does. The line names the kind of failure and never the body, since a backend's
 error text can carry its internals; a JSON parser's message quotes the body, so it is left out too.

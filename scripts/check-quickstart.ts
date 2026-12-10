@@ -22,7 +22,6 @@ export const DOC_01: Rows = [
     "docs/guides/connect-a-server.md",
     "consumer/src/routes/first-page/+page.server.ts",
   ],
-  ["docs/guides/connect-a-server.md", "consumer/src/lib/first-answer.ts"],
   ["docs/guides/connect-a-server.md", "consumer/src/lib/url-query.ts"],
   [
     "docs/guides/connect-a-server.md",
