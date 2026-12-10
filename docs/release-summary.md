@@ -8,7 +8,7 @@
 
 Not breaking. Every table has one more Tab stop, first: a test of yours that counts Tab presses from before the table, or expects the first stop inside it to be your `heading` or `actions` control, counts one more. The table's root element is now `position: relative`, so an absolutely positioned element of yours inside a snippet is placed against the root instead of a further ancestor.
 
-The column chooser grows: each movable entry has two more Tab stops (seven with resizable columns) and four lines where it had two. A test of yours that counts the chooser's stops, or finds a move button inside the entry's first line, needs the new layout.
+The column chooser grows: each movable entry has two more Tab stops (seven with resizable columns) and three lines where it had one (four where it had two with resizable columns). A test of yours that counts the chooser's stops, or finds a move button inside the entry's first line, needs the new layout.
 
 ## Security
 

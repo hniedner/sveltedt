@@ -4586,7 +4586,7 @@ columns that are not `sticky` and "Move to end" last, the others keeping their o
   column to the start or end with Alt+Home and Alt+End (FETCHED 2026-12-10, #460), which PRD-B11 rules out as a
   modifier key, so they are buttons of the chooser. Their cost: two Tab stops more per entry, seven with resizable
   columns, 210 in a 30-column table where it was 150 (MEASURED 2026-12-10, the full page's chooser), and an entry of
-  four lines where it had two (COL-40).
+  three lines where it had one, four with resizable columns where it had two (COL-40).
 - Layer: real browser (Chromium, Firefox, WebKit).
 - Traces: PRD-B11, PRD-B32, PRD-B2, PRD-A1, PRD-A7.
 
