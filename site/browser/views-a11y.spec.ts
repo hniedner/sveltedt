@@ -8,7 +8,7 @@ import {
   type Locator,
   type Page,
 } from "./fixture.ts";
-import { alphaOf } from "./reads.ts";
+import { alphaOf, tabKey } from "./reads.ts";
 
 const DEFAULT = { viewport: { width: 1280, height: 800 } };
 
@@ -32,10 +32,14 @@ type Indicator = {
 type Looks = {
   read: (element: Element) => Indicator;
   before: Map<Element, Indicator>;
+  expected: Element[];
+  reached: Set<Element>;
+  nameOf: (element: Element) => string;
 };
 
-// The reader of an indicator, and every element's indicator inside `root` but the focused one's, read now: a dialog
-// closes once Tab leaves it, so its last control's unfocused style is read before the walk
+// Read before the walk: every element's indicator inside `root` but the focused one's (a dialog closes once Tab leaves
+// it, so its last control's unfocused style is read now), and the controls the walk must reach: those inside `root`
+// that are shown, enabled and in the Tab order, the region left out
 const lookAll = (root: ElementHandle) =>
   root.evaluateHandle((scope: Element): Looks => {
     const read = (element: Element): Indicator => {
@@ -61,11 +65,28 @@ const lookAll = (root: ElementHandle) =>
         shadows,
       };
     };
+    const nameOf = (element: Element): string => {
+      const name =
+        element.getAttribute("aria-label") ??
+        element.closest("label")?.textContent?.trim() ??
+        element.textContent?.trim() ??
+        "";
+      return `${element.tagName.toLowerCase()} "${name.slice(0, 40)}"`;
+    };
     const before = new Map<Element, Indicator>();
     for (const element of scope.querySelectorAll("*"))
       if (element !== document.activeElement)
         before.set(element, read(element));
-    return { read, before };
+    const expected = [
+      ...scope.querySelectorAll<HTMLElement>(
+        'button, input, select, textarea, a[href], [role="separator"], [tabindex]',
+      ),
+    ].filter(
+      (element) =>
+        !element.matches(":disabled, .sdt-region, .sdt-grip") &&
+        element.checkVisibility(),
+    );
+    return { read, before, expected, reached: new Set(), nameOf };
   });
 
 // Drawn: an outline of at least 1 px that is not transparent, or such a box-shadow entry
@@ -94,11 +115,10 @@ async function focusedIn(page: Page, root: ElementHandle) {
     .then((read) => ({ ...read, element }));
 }
 
-// From where focus is, Tabs into `scope` and through every stop inside it until focus leaves it or comes back to the
-// first stop (a dialog keeps it). Each control but the region is read focused and compared with its unfocused style:
-// read before the walk, or, for the control focused then, once the next Tab has moved focus on. Returns the controls
-// that fail, by name
-async function walk(page: Page, scope: Locator): Promise<string[]> {
+// From where focus is, presses `tab` into `scope` and through every stop inside it until focus leaves it. Each
+// control but the region is read focused and compared with its unfocused style, read before the walk. Returns the
+// controls that fail, by name, and those that were in the Tab order before the walk but not reached
+async function walk(page: Page, scope: Locator, tab: string) {
   const root = await scope.elementHandle();
   if (root === null) throw new Error("could not check: no scope");
   const looks = await lookAll(root);
@@ -108,95 +128,105 @@ async function walk(page: Page, scope: Locator): Promise<string[]> {
     else if (JSON.stringify(focused) === JSON.stringify(unfocused))
       failures.push(`${name}: focused and unfocused alike`);
   };
-  let checked = 0;
-  let done = false;
-  let first: ElementHandle<Element> | undefined;
-  let pending:
-    | { name: string; element: ElementHandle<Element>; focused: Indicator }
-    | undefined;
-  for (let step = 0; step < 200; step += 1) {
+  let entered = false;
+  let left = false;
+  for (let step = 0; step < 200 && !left; step += 1) {
     const stop = await focusedIn(page, root);
-    if (pending !== undefined) {
-      judge(
-        pending.name,
-        pending.focused,
-        await looks.evaluate(
-          (all, element) => all.read(element),
-          pending.element,
-        ),
-      );
-      pending = undefined;
-    }
     if (stop?.inside) {
-      if (
-        first !== undefined &&
-        (await stop.element.evaluate(
-          (element, start) => element === start,
-          first,
-        ))
-      ) {
-        done = true;
-        break;
-      }
-      first ??= stop.element;
+      entered = true;
       if (!stop.region) {
         expect(
           stop.visible,
           `could not check: ${stop.name} does not match :focus-visible`,
         ).toBe(true);
-        const [focused, unfocused] = await looks.evaluate(
-          (all, element) =>
-            [all.read(element), all.before.get(element)] as const,
-          stop.element,
-        );
-        if (unfocused === undefined)
-          pending = { name: stop.name, element: stop.element, focused };
-        else judge(stop.name, focused, unfocused);
-        checked += 1;
+        // The control focused before the walk (a dialog's first) has no unfocused style read yet: focus leaves it for
+        // none (a dialog stays open while focus goes nowhere) and comes back by script, which keeps the keyboard's
+        // :focus-visible
+        const [focused, unfocused] = await looks.evaluate((all, element) => {
+          all.reached.add(element);
+          const now = all.read(element);
+          const unread = all.before.get(element);
+          if (unread !== undefined) return [now, unread] as const;
+          (element as HTMLElement).blur();
+          const away = all.read(element);
+          (element as HTMLElement).focus();
+          return [now, away] as const;
+        }, stop.element);
+        expect(
+          await stop.element.evaluate((element) =>
+            element.matches(":focus-visible"),
+          ),
+          `could not check: ${stop.name} lost :focus-visible`,
+        ).toBe(true);
+        judge(stop.name, focused, unfocused);
       }
-    } else if (first !== undefined) {
-      done = true;
-      break;
-    }
-    await page.keyboard.press("Tab");
+    } else left = entered;
+    if (!left) await page.keyboard.press(tab);
   }
-  expect(done, "could not check: more than 200 Tab stops").toBe(true);
-  expect(checked, "could not check: no control reached by Tab").toBeGreaterThan(
+  expect(entered, "could not check: focus never entered the scope").toBe(true);
+  expect(left, "could not check: more than 200 Tab stops").toBe(true);
+  const missed = await looks.evaluate((all) =>
+    all.expected.filter((element) => !all.reached.has(element)).map(all.nameOf),
+  );
+  const count = await looks.evaluate((all) => all.expected.length);
+  expect(count, "could not check: no control in the Tab order").toBeGreaterThan(
     0,
   );
-  return failures;
+  return { failures, missed };
 }
 
 // @spec("A11Y-45")
 test.describe("A11Y-45: every control but the region shows a visible focus indicator when focused by keyboard", () => {
   test.use(DEFAULT);
 
-  test("plain rows: Tab through every control", async ({ page }) => {
-    await start(page);
-    await page.locator("h1").click();
-    expect(await walk(page, page.locator(".sdt"))).toEqual([]);
-  });
-
-  test("the first row selected: Tab through every control", async ({
+  test("plain rows: Tab through every control", async ({
     page,
+    browserName,
   }) => {
     await start(page);
-    const box = page.locator("table tbody tr").first().getByRole("checkbox");
+    await page.locator("h1").click();
+    expect(await walk(page, page.locator(".sdt"), tabKey(browserName))).toEqual(
+      { failures: [], missed: [] },
+    );
+  });
+
+  // The walk's list of controls to reach holds the selected row's box and details button
+  test("the first row selected: Tab through every control", async ({
+    page,
+    browserName,
+  }) => {
+    await start(page);
+    const box = page.getByRole("checkbox", { name: "Select r1", exact: true });
     await box.check();
     await expect(box).toBeChecked();
     await page.locator("h1").click();
-    expect(await walk(page, page.locator(".sdt"))).toEqual([]);
+    expect(await walk(page, page.locator(".sdt"), tabKey(browserName))).toEqual(
+      { failures: [], missed: [] },
+    );
+    await expect(box).toBeChecked();
   });
 
   for (const name of DIALOGS)
     test(`the dialog of "${name}" open: Tab through its controls`, async ({
       page,
+      browserName,
     }) => {
       await start(page);
       await trigger(page, name).focus();
       await page.keyboard.press("Enter");
       const dialog = page.getByRole("dialog");
       await expect(dialog).toBeVisible();
-      expect(await walk(page, dialog)).toEqual([]);
+      // Opening moves focus into the dialog; a walk started before that would Tab away from the trigger
+      await expect
+        .poll(() =>
+          dialog.evaluate((element) =>
+            element.contains(document.activeElement),
+          ),
+        )
+        .toBe(true);
+      expect(await walk(page, dialog, tabKey(browserName))).toEqual({
+        failures: [],
+        missed: [],
+      });
     });
 });
