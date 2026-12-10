@@ -49,6 +49,18 @@ const FAILURES: [string, typeof globalThis.fetch, string][] = [
     answering(() => Response.json([SECRET])),
     "The first page was not loaded: the orders route's answer is not an object.",
   ],
+  [
+    "an object that is no page",
+    answering(() => Response.json({ message: SECRET })),
+    "The first page was not loaded: the orders route's answer is not a page of rows.",
+  ],
+  [
+    "a page whose count is no count",
+    answering(() =>
+      Response.json({ data: [], recordsTotal: -1, recordsFiltered: 0 }),
+    ),
+    "The first page was not loaded: the orders route's answer is not a page of rows.",
+  ],
 ];
 
 // @spec("CON-53")
@@ -66,7 +78,34 @@ test.describe("CON-53, firstAnswer", () => {
       expect(logged).toEqual([[line]]);
     });
 
-  test("an answer that is an object gives the fields the helper reads and logs nothing", async () => {
+  test("an error answer is the backend's own failure: it goes to the page, with one line and none of its text", async () => {
+    const logged: unknown[][] = [];
+    const error = console.error;
+    console.error = (...args: unknown[]) => void logged.push(args);
+    try {
+      expect(
+        await firstAnswer(
+          answering(() =>
+            Response.json({ error: SECRET, errorCode: "E_DOWN", data: [] }),
+          ),
+          new URLSearchParams(),
+        ),
+      ).toEqual({
+        data: [],
+        recordsTotal: undefined,
+        recordsFiltered: undefined,
+        error: true,
+        errorCode: "E_DOWN",
+      });
+    } finally {
+      console.error = error;
+    }
+    expect(logged).toEqual([
+      ["The first page is an error answer of the orders route."],
+    ]);
+  });
+
+  test("an answer that is a page gives the fields the helper reads and logs nothing", async () => {
     const logged: unknown[][] = [];
     const error = console.error;
     console.error = (...args: unknown[]) => void logged.push(args);

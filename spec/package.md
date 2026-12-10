@@ -1180,12 +1180,14 @@ table's own failed state, not an error page.
   `src/lib/first-answer.ts`, whose `firstAnswer(fetch, request)` fetches `/connection/orders` with the request and gives
   the fields CON-51's load returns, or `undefined` after one `console.error` line that names the failure: the status of
   an answer that is not OK, the name and the system's code of an error the fetch throws (its message can repeat the
-  address, a token included), or that the body is not JSON or not an object. The line never holds the body, a parser's
-  message about it or the address. In the copy the development server runs (not in its build, nor in the repository's
-  route), the orders route is planted to fail while the request carries the cookie `sdt-fail`; SvelteKit's server fetch
-  passes the page's cookies on, so the load and the browser's own request both meet the fault. Each faulty body holds
-  the text `sdt-secret-body`. For each page, `/first-page` and `/url-query`, and each fault, with the cookie set before
-  the page opens, in each engine:
+  address, a token included), or that the body is not JSON, not an object, or an object that is no page (a list `data`
+  and two counts). An answer that reports an `error` is the backend's own failure: it goes to the page, which starts
+  failed with "Try again" as CON-51's statement allows, after one line saying it was an error answer. The line never
+  holds the body, an error answer's text, a parser's message about the body or the address. In the copy the development
+  server runs (not in its build, nor in the repository's route), the orders route is planted to fail while the request
+  carries the cookie `sdt-fail`; SvelteKit's server fetch passes the page's cookies on, so the load and the browser's
+  own request both meet the fault. Each faulty body holds the text `sdt-secret-body`. For each page, `/first-page` and
+  `/url-query`, and each fault, with the cookie set before the page opens, in each engine:
 
   | `sdt-fail` | The route answers | The server's log, from the load | The page |
   |---|---|---|---|
@@ -1199,9 +1201,10 @@ table's own failed state, not an error page.
   the planted route answers as the repository's does, on both pages, and the production server's route answers a page
   with the cookie set (CON-15, CON-51 and CON-52 run on the production build, which has no plant).
 - Contract check, under this statement (no page): `firstAnswer` with a stub `fetch` gives no answer and exactly one
-  line, worded as above, for an error status, a thrown fetch whose message and cause hold a secret address, a body
-  that is not JSON, a JSON `null` and a JSON list, none of which the line repeats; for an object it gives the fields
-  and logs nothing.
+  line, worded as above, for an error status, a thrown fetch whose message holds a secret address, a body that is not
+  JSON, a JSON `null`, a JSON list, an object with no `data` and a page whose count is no count, none of which the line
+  repeats; for an error answer it gives the fields, `error` true, and one line without its text; for a page it gives the
+  fields and logs nothing.
 - Contract check, under this statement: the planted route exists only in the development server's copy:
   `consumer/src/routes/connection/orders/+server.ts` and the guide that shows it hold no `sdt-fail`, and the plant is
   written into the copy after the production build was made, so that build has none.
