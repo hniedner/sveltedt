@@ -33,9 +33,9 @@ const ROWS: [
     { kind: "categorical", selected: ["Tools", "Books"] },
   ],
   [
-    "drops '' without emptyOption",
+    "drops '' while emptyOption is false",
     ["", "Games"],
-    { kind: "categorical", options },
+    { kind: "categorical", options, emptyOption: false },
     { kind: "categorical", selected: ["Games"] },
   ],
   [
@@ -51,6 +51,18 @@ const ROWS: [
     undefined,
   ],
   [
+    "keeps a value once",
+    ["Tools", "Books", "Tools"],
+    { kind: "categorical", options },
+    { kind: "categorical", selected: ["Tools", "Books"] },
+  ],
+  [
+    "gives undefined while the options are empty, also with emptyOption",
+    [""],
+    { kind: "categorical", options: [], emptyOption: true },
+    undefined,
+  ],
+  [
     "gives undefined when it keeps none",
     ["Nope"],
     { kind: "categorical", options },
@@ -61,5 +73,5 @@ const ROWS: [
 // @spec("CON-54")
 for (const [name, restored, filter, expected] of ROWS)
   test(`CON-54 contract: restoredSelection ${name}`, () => {
-    expect(restoredSelection(restored, filter)).toEqual(expected);
+    expect(restoredSelection(restored, filter)).toStrictEqual(expected);
   });

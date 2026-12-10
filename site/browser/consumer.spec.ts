@@ -1313,7 +1313,7 @@ test("CON-54: the production cells page renders its cell, heading and actions sn
   });
   // The amounts are the order's number times 125, so the first ten sorted hold "$1,000.00" and "$1,250.00": the
   // collation compares digit groups by value, and the comma ends their first group, 1, so a sort by the shown text
-  // puts them before "$125.00". Amounts under $1,000 sort alike either way, and this step could not fail
+  // puts them before "$125.00". With amounts under $1,000 both sorts agree, and this step could not fail
   await test.step("a press of Amount's sort button", async () => {
     await page.getByRole("button", { name: "Amount", exact: true }).click();
     await expect(column(1)).toHaveText(

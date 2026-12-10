@@ -1242,16 +1242,19 @@ installed package, and answer the page size, the sort, both filters and the sear
   group, 1, which the collation puts before 125, so "Order 08" leads the sort); its
   `filterValue` left out (then the search finds no row); the Order cell's link replaced by the text.
 - Contract check, under this statement (no page): the guide's `restoredSelection(restored, filter)`, from
-  `src/lib/restored-selection.ts`, keeps the restored values that are options of the categorical filter, in their
-  restored order, and `''` only while `emptyOption` is true, and gives `undefined` when it keeps none (so the page
-  leaves the column's entry out of `filters`):
+  `src/lib/restored-selection.ts`, keeps the restored values that are options of the categorical filter, each once,
+  in their restored order, and `''` only while `emptyOption` is true, and gives `undefined` when it keeps none or the
+  options are empty (so the page leaves the column's entry out of `filters`): what it gives never shows FILT-32's
+  invalid-input alert of `spec/table.md`.
 
   | `restored` | The filter's options, `emptyOption` | The result |
   |---|---|---|
   | "Tools", "Nope", "Books" | Books, Games, Tools; absent | `{ kind: 'categorical', selected: ['Tools', 'Books'] }` |
-  | "", "Games" | Books, Games, Tools; absent | `{ kind: 'categorical', selected: ['Games'] }` |
+  | "", "Games" | Books, Games, Tools; false | `{ kind: 'categorical', selected: ['Games'] }` |
   | "", "Games" | Books, Games, Tools; true | `{ kind: 'categorical', selected: ['', 'Games'] }` |
+  | "Tools", "Books", "Tools" | Books, Games, Tools; absent | `{ kind: 'categorical', selected: ['Tools', 'Books'] }` |
   | "Tools" | none; absent | `undefined` |
+  | "" | none; true | `undefined` |
   | "Nope" | Books, Games, Tools; absent | `undefined` |
 
 - Reason: the guide shows the first things an adopter does after the quick start (a link and a formatted number in a
