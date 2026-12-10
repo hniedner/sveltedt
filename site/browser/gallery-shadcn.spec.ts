@@ -6,6 +6,7 @@ import {
   expectStylesheetTab,
   lookAxe,
   lookPairs,
+  lookPairsChosen,
   lookPolicy,
 } from "./gallery-look.ts";
 
@@ -22,6 +23,9 @@ test.describe("GAL-14: the shadcn-svelte page meets PRD-A1 in both schemes, with
       }) => lookPairs(page, SHADCN, scheme));
       test("the policy", ({ page }) => lookPolicy(page, SHADCN));
     });
+  test("a light browser with Dark chosen: each token pair at its ratio, and the body cells dark", ({
+    page,
+  }) => lookPairsChosen(page, SHADCN));
 });
 
 // @spec("GAL-15")

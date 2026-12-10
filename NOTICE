@@ -81,3 +81,7 @@ THE SOFTWARE.
 The test site's gallery, which is published on its own and is no part of this package, includes the "Neutral" theme
 values of shadcn-svelte (docs/content/theming.md, commit 7da90a37) in site/gallery/shadcn.css, under the MIT License,
 Copyright (c) 2023 Hunter Johnston, CokaKoala and shadcn; the file's header holds the licence's full text.
+
+The gallery also includes the "light" and "dark" theme values of daisyUI (packages/daisyui/src/themes, commit
+42c76795) in site/gallery/daisyui.css, under the MIT License, Copyright (c) 2020 Pouya Saadeghi; the file's header
+holds the licence's full text.
