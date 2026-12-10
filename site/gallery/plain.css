@@ -1,0 +1,120 @@
+/* SvelteDT styling example: plain CSS. Import it after "@coding_doc/sveltedt/styles.css".
+
+   It sets the stylesheet's tokens, in a light set and a dark set that follows the user's preference, and restyles a
+   few parts through the public classes (sdt, sdt-table, sdt-head-row, sdt-th, sdt-row, sdt-cell, sdt-pager) and the
+   state attributes (aria-sort, aria-current). It names no other sdt- class: those can change in any release.
+   Every colour pair keeps the contrast ratio of the styling guide's token-pair table. */
+
+:root {
+  color-scheme: light;
+  --page: #f1f5f9;
+  --card: #ffffff;
+  --card-border: #e2e8f0;
+  --card-shadow:
+    0 1px 2px rgb(15 23 42 / 0.06), 0 8px 24px rgb(15 23 42 / 0.06);
+  --heading: #475569;
+  --heading-surface: #f8fafc;
+  --accent: #4338ca;
+  --accent-surface: #4f46e5;
+  --accent-text: #ffffff;
+
+  --sdt-surface: #ffffff;
+  --sdt-text: #1e293b;
+  --sdt-stripe: #f8fafc;
+  --sdt-hover: #eef2ff;
+  --sdt-border: #e2e8f0;
+  --sdt-header-border: #cbd5e1;
+  --sdt-progress: #4f46e5;
+  --sdt-control-border: #5b6474;
+  --sdt-control-disabled: #94a3b8;
+  --sdt-button-background: #f1f5f9;
+  --sdt-button-text: #0f172a;
+  --sdt-dialog-background: #ffffff;
+  --sdt-dialog-text: #1e293b;
+  --sdt-dialog-shadow: rgb(15 23 42 / 0.16);
+  --sdt-radius: 0.5rem;
+  --sdt-cell-padding-inline: 1rem;
+  --sdt-cell-padding-block: 0.75rem;
+  --sdt-header-font-size: 0.75rem;
+  --sdt-body-font-size: 0.9375rem;
+  --sdt-input-padding-inline: 0.75rem;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root {
+    color-scheme: dark;
+    --page: #020617;
+    --card: #0f172a;
+    --card-border: #1e293b;
+    --card-shadow: 0 1px 2px rgb(0 0 0 / 0.4), 0 8px 24px rgb(0 0 0 / 0.3);
+    --heading: #94a3b8;
+    --heading-surface: #111a2e;
+    --accent: #a5b4fc;
+    --accent-surface: #818cf8;
+    --accent-text: #0f172a;
+
+    --sdt-surface: #0f172a;
+    --sdt-text: #e2e8f0;
+    --sdt-stripe: #131c31;
+    --sdt-hover: #1e1b4b;
+    --sdt-border: #1e293b;
+    --sdt-header-border: #334155;
+    --sdt-progress: #818cf8;
+    --sdt-control-border: #8b96a8;
+    --sdt-control-disabled: #64748b;
+    --sdt-button-background: #1e293b;
+    --sdt-button-text: #f1f5f9;
+    --sdt-dialog-background: #1e293b;
+    --sdt-dialog-text: #f1f5f9;
+    --sdt-dialog-shadow: rgb(0 0 0 / 0.5);
+  }
+}
+
+body {
+  background: var(--page);
+}
+
+/* The card around the table and its pager: the page's own markup */
+.example {
+  padding: 1.5rem;
+  border: 1px solid var(--card-border);
+  border-radius: 0.75rem;
+  background: var(--card);
+  box-shadow: var(--card-shadow);
+}
+
+.sdt-table {
+  font-variant-numeric: tabular-nums;
+}
+
+/* The header row: small capitals on a quiet surface */
+.sdt-head-row {
+  background: var(--heading-surface);
+}
+
+.sdt-th {
+  color: var(--heading);
+  font-weight: 600;
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
+}
+
+/* The lead sorted column's header in the accent */
+.sdt-th[aria-sort] button {
+  color: var(--accent);
+}
+
+.sdt-cell {
+  line-height: 1.4;
+}
+
+/* The pager: its current page in the accent */
+.sdt-pager {
+  margin-block-start: 1rem;
+}
+
+.sdt-pager button[aria-current="page"] {
+  border-color: var(--accent-surface);
+  background: var(--accent-surface);
+  color: var(--accent-text);
+}

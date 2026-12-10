@@ -1,5 +1,6 @@
 /* The gallery's frame (spec/site.md, section 14): the page around an example and its tabs, as plain CSS. It styles no
-   table element and no sdt- class: the table's look is the package's stylesheet and the example token set. */
+   table element and no sdt- class: the table's look is the package's stylesheet and the page's own styling (the
+   example token set, or a styling example's stylesheet such as plain.css). */
 body {
   margin: 2rem;
   font-family:

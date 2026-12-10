@@ -35,6 +35,7 @@ export default defineConfig({
       input: [
         join(import.meta.dirname, "index.html"),
         join(import.meta.dirname, "staff.html"),
+        join(import.meta.dirname, "plain.html"),
       ],
     },
   },
