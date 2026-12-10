@@ -1550,9 +1550,9 @@ counterpart, and it MUST report could not check for a file set it cannot fully c
   tokens from Tailwind's palette in the light and dark sets of the plain CSS page's two conditions, and gives the
   `dark` variant the same two.
 - "The shadcn-svelte page" is the gallery's `shadcn.html`, the third styling example (#599): laid out as the plain CSS
-  page, under the heading "shadcn-svelte", with the tab "Stylesheet" holding the text of `site/gallery/shadcn.css`.
-  The page loads the package's stylesheet, the gallery's frame and `shadcn.css`, no library code. `shadcn.css` holds
-  shadcn-svelte's "Neutral" theme (the variables the table uses, copied with its MIT notice) in the light and dark sets
+  page, under the heading "shadcn-svelte", with the tab "Stylesheet" holding the text of `site/gallery/shadcn.css`. The
+  page loads the package's stylesheet, the gallery's frame and `shadcn.css`, no library code. `shadcn.css` holds
+  shadcn-svelte's "Neutral" theme (the variables the map reads, copied with its MIT notice) in the light and dark sets
   of the plain CSS page's two conditions, and maps them onto the tokens.
 - "The token pairs" are the rows of the styling guide's token-pair table, each read as the two tokens' computed values
   on the table's root element; "the page" is the computed background colour of the table root's nearest ancestor
