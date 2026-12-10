@@ -89,20 +89,23 @@ async function keyFocus(page: Page, control: Locator): Promise<void> {
   await frames(page);
 }
 
-// The control's start side less the end side of `edge`: the left less the right, or the top less the bottom
+// The control's start side less the end side of `edge`: the left less the right (in right to left, the edge's left
+// less the control's right), or the top less the bottom
 async function startGap(
   control: Locator,
   edge: Locator,
   axis: "x" | "y",
 ): Promise<number> {
-  const [one, two] = await Promise.all([
+  const [one, two, rtl] = await Promise.all([
     control.boundingBox(),
     edge.boundingBox(),
+    control.evaluate(
+      (element) => getComputedStyle(element).direction === "rtl",
+    ),
   ]);
   if (!one || !two) throw new Error("could not check: no box");
-  return axis === "x"
-    ? one.x - (two.x + two.width)
-    : one.y - (two.y + two.height);
+  if (axis === "y") return one.y - (two.y + two.height);
+  return rtl ? two.x - (one.x + one.width) : one.x - (two.x + two.width);
 }
 
 // Scrolls the window, its row to the viewport's middle, or the region so that `control` lies half under Code's cell
@@ -116,7 +119,10 @@ async function halfUnderCode(
     const end = document
       .querySelectorAll("thead th")[2]
       .getBoundingClientRect();
-    const left = at.left - (end.right - at.width / 2);
+    const left =
+      getComputedStyle(element).direction === "rtl"
+        ? at.right - (end.left + at.width / 2)
+        : at.left - (end.right - at.width / 2);
     if (region) document.querySelector(".sdt-region")?.scrollBy({ left });
     else window.scrollBy({ left, top: at.top - innerHeight / 2 });
   }, by === "region");
@@ -560,15 +566,16 @@ test.describe("STK-08, a control that receives keyboard focus is not left hidden
   test.describe("the least distance", () => {
     test.use({ viewport: VIEW });
 
-    test("Go Row 020 half under Code: a key press, then that link focused, puts its inline start within 1 px of Code's end", async ({
-      page,
-    }) => {
-      await start(page, BAR);
-      const link = page.getByRole("link", { name: "Go Row 020" });
-      await halfUnderCode(page, link);
-      await keyFocus(page, link);
-      expect(Math.abs(await startGap(link, code(page), "x"))).toBeLessThan(1);
-    });
+    for (const rtl of [false, true])
+      test(`${rtl ? "dir=rtl on the page's html element, " : ""}Go Row 020 half under Code: a key press, then that link focused, puts its inline start within 1 px of Code's end`, async ({
+        page,
+      }) => {
+        await start(page, rtl ? `${BAR}&rtl` : BAR);
+        const link = page.getByRole("link", { name: "Go Row 020" });
+        await halfUnderCode(page, link);
+        await keyFocus(page, link);
+        expect(Math.abs(await startGap(link, code(page), "x"))).toBeLessThan(1);
+      });
 
     for (const [name, row] of [
       ["Go Row 020", "a body row"],
@@ -627,6 +634,49 @@ test.describe("STK-08, a control that receives keyboard focus is not left hidden
         expect(
           Math.abs(await startGap(link, page.locator(".bar"), "y")),
         ).toBeLessThan(1);
+      });
+
+      test("the header is not sticky, a text area 300 px high in row 1 starting below the header in view and ending past the viewport: a key press, then that text area focused, puts its block end within 1 px of the viewport's end", async ({
+        page,
+      }) => {
+        await start(
+          page,
+          `${BAR.replace("stickyTop=48", "stickyTop=100")}&tall`,
+        );
+        await expectNotStuck(page);
+        const area = page.getByRole("textbox", { name: "Tall Row 001" });
+        // The bar's and the header's block ends, the text area's start, and how far its end lies past the viewport's
+        const ends = () =>
+          area.evaluate((element) => ({
+            bar: document.querySelector(".bar")!.getBoundingClientRect().bottom,
+            head: document.querySelector("thead")!.getBoundingClientRect()
+              .bottom,
+            top: element.getBoundingClientRect().top,
+            bottom:
+              element.getBoundingClientRect().bottom -
+              document.documentElement.clientHeight,
+          }));
+        // Preconditions: the header's end lies below the bar's and above the text area, the room below the header is
+        // less than the text area, and bringing its end into view leaves its start below the bar
+        const at = await ends();
+        expect(
+          at.head,
+          "could not check: the header ends above the bar's end",
+        ).toBeGreaterThan(at.bar);
+        expect(
+          at.top,
+          "could not check: the text area starts above the header's end",
+        ).toBeGreaterThan(at.head);
+        expect(
+          at.top - at.head,
+          "could not check: the text area fits below the header",
+        ).toBeLessThan(at.bottom);
+        expect(
+          at.top - at.bar,
+          "could not check: its end in view would take its start under the bar",
+        ).toBeGreaterThanOrEqual(at.bottom);
+        await keyFocus(page, area);
+        expect(Math.abs((await ends()).bottom)).toBeLessThan(1);
       });
     });
   });
