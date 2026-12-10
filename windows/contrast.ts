@@ -9,6 +9,7 @@ import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { expect, test, type Locator, type Page } from "@playwright/test";
 import {
+  alike,
   clipOf,
   forcedChecks,
   shot,
@@ -60,14 +61,14 @@ async function open(page: Page, address: string, loading = 0): Promise<void> {
 
 // Two shots must look alike (`alike`) or differ; when they do not, both go into the report, since a Windows run is the
 // only place they can be seen. Soft: one run reports every row that fails, not only the first
-const expectShots: Shots = async (alike, [a, b], message) => {
-  const same = a[1].equals(b[1]);
-  if (same !== alike)
+const expectShots: Shots = async (wanted, [a, b], message) => {
+  const same = alike(a[1], b[1]);
+  if (same !== wanted)
     for (const [name, body] of [a, b])
       await test
         .info()
         .attach(`${message}: ${name}`, { body, contentType: "image/png" });
-  expect.soft(same, message).toBe(alike);
+  expect.soft(same, message).toBe(wanted);
 };
 
 const { expectDrawn, expectStatesDiffer, focusShots } = forcedChecks({
