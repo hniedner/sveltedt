@@ -3,6 +3,7 @@
 // table, for where its press leaves focus and how it shows.
 import { expect, test, type Page } from "./fixture.ts";
 import { open } from "./csp.ts";
+import { alike } from "./forced-checks.ts";
 import { tabKey } from "./reads.ts";
 
 const skip = (page: Page) =>
@@ -189,7 +190,7 @@ test.describe("A11Y-46, the skip link is visible exactly while it has focus", ()
         (el as HTMLElement).style.setProperty("display", "none"),
       );
       const gone = await page.screenshot({ animations: "disabled" });
-      expect(shown.equals(gone)).toBe(true);
+      expect(alike(shown, gone)).toBe(true);
       expect(wide).toBe(await width());
     });
 

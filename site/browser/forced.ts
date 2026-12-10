@@ -71,10 +71,10 @@ async function skipShown(
     element,
   );
   return [
-    ...(focused.equals(bare)
+    ...(alike(focused, bare)
       ? [`${name}: focused and focused without its outline look the same`]
       : []),
-    ...(planted && !brokenFocused.equals(brokenBare)
+    ...(planted && !alike(brokenFocused, brokenBare)
       ? [
           `${name}: the planted break (a focus ring drawn by box-shadow only) still differs, so the check cannot fail`,
         ]
