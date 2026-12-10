@@ -4363,8 +4363,8 @@ line holding those buttons (COL-08's "Move to start" and "Move to end", then COL
 pressed button; a press on the open one closes its line. A closed "More actions" has `aria-expanded="false"` and no
 `aria-controls`. The open line stays open on its column's entry across a move, focus on the pressed button (COL-11),
 and a chooser opened again shows every line closed. An entry whose line can no longer hold a button (its column made
-`sticky` while the columns are not resizable) has its line closed, and focus that was on its buttons goes to the
-dialog.
+`sticky` while the columns are not resizable, or the columns made not resizable while it is `sticky`) has its line
+closed, and focus that was on its buttons goes to the dialog.
 - Examples (the test runs every row; the columns page unless named; "Columns" pressed first):
 
   | Page | Steps | Then |
@@ -4379,6 +4379,7 @@ dialog.
   | sticky (Name and Code `sticky`) | none | no button "More actions Name" or "More actions Code"; "More actions Date" there |
   | sticky (Name and Code `sticky`), its columns resizable | press "More actions Name" | that line holds only "Narrower Name" and "Wider Name" |
   | sticky (Name and Code `sticky`), not resizable | press "More actions Date", then make Date `sticky` | no "More actions Date" and no open line; focus on the dialog |
+  | sticky (Name and Code `sticky`), its columns resizable | press "More actions Name", then make the columns not resizable | no "More actions Name" and no open line; focus on the dialog |
 
   Tab order (WCAG 2.4.3), with `widths` `{}`: from Code's box, Tab reaches "Move earlier Code", "Move later Code" and
   "More actions Code"; with Code's line open, then "Move to start Code", "Move to end Code", "Narrower Code" and

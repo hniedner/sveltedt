@@ -251,6 +251,25 @@ test.describe("COL-41, the entry's More actions opens the line of its rarer butt
       await expect(chooser(page)).toBeFocused();
     });
 
+    test("resizable: Name's line open, then the columns made not resizable: no More actions Name, no line, focus on the dialog", async ({
+      page,
+    }) => {
+      await start(page, "?stickyCols=name,code&widths");
+      await pressMore(page, "Name");
+      await expect(
+        more(page, "Name"),
+        "could not check: Name's line did not open",
+      ).toHaveAttribute("aria-expanded", "true");
+      await expect(more(page, "Name")).toBeFocused();
+      await set(page, { columnState: { hidden: [] } });
+      await expect(
+        more(page, "Name"),
+        "could not check: the columns are still resizable",
+      ).toHaveCount(0);
+      await expect(chooser(page).locator(".sdt-sizes")).toHaveCount(0);
+      await expect(chooser(page)).toBeFocused();
+    });
+
     test("resizable: press More actions Name, the line holds only Narrower Name and Wider Name", async ({
       page,
     }) => {
