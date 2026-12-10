@@ -34,7 +34,14 @@ export default defineConfig({
         ...devices["Desktop Firefox"],
         ...theme,
         launchOptions: {
-          firefoxUserPrefs: { "ui.use_standins_for_native_colors": false },
+          // A pair's crop can take in a scrolled region's scrollbar, whose thumb had another shade in each shot of a
+          // planted break (MEASURED, run 48623055934). Firefox is held to overlay scrollbars that never fade, whatever
+          // the runner's own setting, so the thumb looks the same in both shots (INFERRED: not yet run on the runner).
+          firefoxUserPrefs: {
+            "ui.use_standins_for_native_colors": false,
+            "ui.useOverlayScrollbars": 1,
+            "layout.testing.overlay-scrollbars.always-visible": true,
+          },
         },
       },
     },
