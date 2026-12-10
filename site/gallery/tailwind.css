@@ -8,7 +8,10 @@
 
    The dark set follows the user's preference or the page's data-scheme attribute (the gallery's scheme switch), and
    the dark variant of the utilities follows the same two. The browser floor is Tailwind 4's (Safari 16.4, Chrome 111,
-   Firefox 128), above the table's own Baseline 2022: an application on Tailwind 4 has that floor already. */
+   Firefox 128), above the table's own Baseline 2022: an application on Tailwind 4 has that floor already.
+
+   source(none) and the two @source lines keep Tailwind to this page's files inside the gallery; an application
+   imports "tailwindcss" alone and lets Tailwind find its sources. */
 
 @import "tailwindcss" source(none);
 @import "@coding_doc/sveltedt/styles.css" layer(components);
@@ -45,9 +48,9 @@
     --sdt-dialog-text: var(--color-zinc-800);
     --sdt-dialog-shadow: rgb(0 0 0 / 0.15);
     --sdt-radius: var(--radius-md);
-    --sdt-cell-padding-inline: var(--spacing-4);
-    --sdt-cell-padding-block: var(--spacing-3);
-    --sdt-input-padding-inline: var(--spacing-3);
+    --sdt-cell-padding-inline: calc(var(--spacing) * 4);
+    --sdt-cell-padding-block: calc(var(--spacing) * 3);
+    --sdt-input-padding-inline: calc(var(--spacing) * 3);
   }
 
   /* The dark set, twice, as the plain CSS example explains: light-dark() is newer than the table's floor */

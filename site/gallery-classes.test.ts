@@ -32,14 +32,14 @@ function internalClasses(css: string): string[] {
   return [...new Set(names.filter((name) => !PUBLIC.includes(name)))];
 }
 
-// The `sdt-` class names a component's markup and strings give that are not public: each word `sdt` or `sdt-...` outside
-// its comments (a token, `--sdt-...`, is no class); "could not check" when it gives none at all
+// The `sdt-` class names a component's markup and strings give that are not public: each word `sdt`, `sdt-...` or a
+// bare `sdt-` (the start of a class built from parts) outside its comments; a token, `--sdt-...`, is no class
 function internalInMarkup(source: string): string[] {
   const code = source
     .replace(/<!--[\s\S]*?-->/g, "")
     .replace(/\/\*[\s\S]*?\*\//g, "")
     .replace(/^\s*\/\/.*$/gm, "");
-  const names = [...code.matchAll(/(?<![\w-])(sdt(?:-[\w-]+)?)(?![\w-])/g)].map(
+  const names = [...code.matchAll(/(?<![\w-])(sdt(?:-[\w-]*)?)(?!\w)/g)].map(
     (m) => m[1] ?? "",
   );
   return [...new Set(names.filter((name) => !PUBLIC.includes(name)))];
@@ -88,9 +88,17 @@ describe("GAL-10: the styling examples name no sdt- class but the seven public o
       readFileSync(file, "utf8"),
     );
 
+    // The components name no sdt- word at all, so their row passes by finding none; the rows below prove the reader
     test("tailwind.css and the two components as they are pass", () => {
       expect(internalClasses(css)).toEqual([]);
       expect(components.flatMap(internalInMarkup)).toEqual([]);
+    });
+
+    test.each([
+      ["a class built from parts", "const c = `sdt-${part}`;", "sdt-"],
+      ["an arbitrary variant", 'class="[&_[class*=sdt-]]:p-0"', "sdt-"],
+    ])("%s is found", (_name, code, found) => {
+      expect(internalInMarkup(code)).toEqual([found]);
     });
 
     test('a class string with "sdt-region" added is found', () => {

@@ -1684,6 +1684,7 @@ the seven public ones.
   | `tailwind.css`, `TailwindExample.svelte` and `TailwindPage.svelte` as they are | passes |
   | a copy of `TailwindExample.svelte` with `sdt-region` added to a class string | found: `sdt-region` |
   | `var(--sdt-text)`, and `sdt-region` in a comment | passes |
+  | a class built as `` `sdt-${part}` ``, or an arbitrary variant `[&_[class*=sdt-]]:p-0` | found: `sdt-` |
 
 - Reason: PRD-W10's examples style the table through PRD-K3's surface only; an internal class can change in any
   release (the styling guide's "Classes"), and an example that names one teaches adopters to break.
@@ -1691,8 +1692,9 @@ the seven public ones.
 - Traces: PRD-W10, PRD-K3.
 
 **GAL-11** The scheme switch MUST set the scheme each example page's table is painted in, and keep it for the session.
-- Examples (the test runs every row on the staff page and on the plain CSS page; "light" and "dark" are read from the
-  first body cell's computed background, relative luminance above 0.5 and below 0.1, never from the attribute):
+- Examples (the test runs every row on each example page: the staff page, the plain CSS page and the Tailwind 4 page;
+  "light" and "dark" are read from the computed backgrounds of the first body cell and of what the table stands on
+  ("the page"), both of relative luminance above 0.5 or both below 0.1, never from the attribute):
 
   | The browser's `prefers-color-scheme`, then | The table |
   |---|---|
