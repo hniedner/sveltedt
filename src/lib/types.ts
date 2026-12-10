@@ -389,8 +389,10 @@ export interface DataTableProps<Row> {
    * categorical one whose options are not loaded yet included), or a selected value that is no option of the column,
    * shows the invalid-input alert. So a selection restored from a URL or from storage is checked against the current
    * options before it is passed: leave the entry out while the options are empty, and otherwise keep the values that
-   * are options, plus `''` while `emptyOption` is true, for example
-   * `restored.filter((v) => v === "" ? filter.emptyOption === true : filter.options.some((o) => o.value === v))`.
+   * are options, plus `''` while `emptyOption` is true, each once (a value twice also shows the alert). With
+   * `restored` the stored `selected` list and `filter` the column's categorical filter, the entry's `selected` is
+   * `[...new Set(restored)].filter((v) =>
+   * v === "" ? filter.emptyOption === true : filter.options.some((o) => o.value === v))`.
    */
   filters?: Readonly<Record<string, DataTableFilterState>> | null;
   /**
