@@ -926,9 +926,10 @@ role `grid`, `treegrid` or `gridcell`, and no row, header cell or cell is focusa
 snippet's controls, then the region while it is a stop, then the controls in the cells row by row, each row from its first column to its last.
 - Example: a table that fits its viewport, an `actions` snippet holding "Export", and a `cell` snippet holding a link
   "Open <name>" in the first of two columns and "Edit <name>" in the second, for rows Beta and Gamma: Tab from the
-  start reaches "Export", "Open Beta", "Edit Beta", "Open Gamma", "Edit Gamma". (Later groups state the order of
-  their own controls in their own statements.) Second example: the same with a `heading` snippet holding a link "All orders": Tab reaches "All
-  orders", "Export", "Open Beta", "Edit Beta", "Open Gamma", "Edit Gamma". Where the region is a stop needs layout,
+  start reaches "Skip past table" (A11Y-36), "Export", "Open Beta", "Edit Beta", "Open Gamma", "Edit Gamma". (Later
+  groups state the order of their own controls in their own statements.) Second example: the same with a `heading`
+  snippet holding a link "All orders": Tab reaches "Skip past table", "All orders", "Export", "Open Beta", "Edit Beta",
+  "Open Gamma", "Edit Gamma". Where the region is a stop needs layout,
   so A11Y-12 proves its place between the actions and the cells.
 - Reason: keyboard users meet the controls in the order they see them (WCAG 2.4.3).
 - Layer: real browser (Chromium, Firefox, WebKit).
@@ -2195,11 +2196,12 @@ message `sortableHint`, in its own element after the caption text; with no sort 
 - Layer: component.
 - Traces: PRD-B5, PRD-A2.
 
-**SORT-13** The header cell of each sortable column MUST hold one mark right after its sort button, hidden from
-assistive technology, which states the column's direction: `data-sdt-direction` is `asc` or `desc` while the column is
+**SORT-13** The header cell of each sortable column MUST hold one mark inside its sort button, after the label, hidden
+from assistive technology, which states the column's direction: `data-sdt-direction` is `asc` or `desc` while the column is
 in the order and absent while it is not, and `data-sdt-ranked` is present exactly while the mark shows a rank (SORT-05).
 - Examples (the test runs every row on one mount whose `sort` prop changes; Name and Code sortable, Date not; "the
-  mark" is the sort button's next element sibling, and the header cell holds no other `aria-hidden="true"` element):
+  mark" is the sort button's one element child, after its label's text (THEME-30), and the header cell holds no other
+  `aria-hidden="true"` element):
 
   | Order | Name's mark |
   |---|---|
@@ -4300,7 +4302,7 @@ FILT-63).
   |---|---|
   | press Escape | "Columns" |
   | press on the text of a body cell | not in the dialog and not on "Columns" |
-  | press Tab from the last control in the dialog (the checkbox "Date"; with the move buttons of COL-10 "Move later Date", `aria-disabled`, still focusable) | "Name", the next control |
+  | press Tab from the last control in the dialog (the checkbox "Date"; with the move buttons of COL-08 "More actions Date") | "Name", the next control |
   | press "Filter Name" (Name with a text filter) | "Filter Name text", in the open "Name filter" |
   | press "Columns" again | "Columns" |
   | Shift+Tab from "Name" to "Columns", press Enter | "Columns" |
@@ -4330,11 +4332,8 @@ FILT-63).
 - Traces: PRD-B19, PRD-B10.
 
 **COL-40** The open column chooser MUST lie under "Columns" with its inline-end edge at the button's where the viewport
-has room for it, and be shown whole and next to the button where it has not; it MUST have the filter dialog's look
-(THEME-52), and in each of its entries the label MUST take the free width, with the buttons of each of the entry's
-lines at the dialog's inline end, each at least 24 by 24 CSS px. While the columns are resizable, every entry, a
-hidden column's too, has a second line holding "Narrower" and "Wider" (COL-32), and its first line is laid out as
-without it.
+has room for it, and be shown whole and next to the button where it has not, and it MUST have the filter dialog's look
+(THEME-52). Its entries are laid out as COL-42 states.
 - Examples (the columns page; the test runs every row; positions within 1 px; "whole" is FILT-34's check of the four
   edges and "next to" FILT-69's; "inset" means the page's `main` element given a padding of 100 px at its inline end
   through the CSSOM, so "Columns" ends 100 px before the viewport's edge):
@@ -4346,22 +4345,126 @@ without it.
   | 1280 by 800 | inset, `dir="rtl"` on the page's `html` element | its top edge at the button's bottom edge, its left edge at the button's left edge, whole |
   | 320 by 700 | inset | next to the button, whole |
   | 1280 by 800 | as served | its `box-sizing`, `padding-*`, `border-*-width`, `border-*-style`, `border-*-color`, `border-*-radius`, `box-shadow`, `background-color` and `color` equal those of the open "Name filter" on the same page |
-  | 1280 by 800 | as served, and with `widths` `{}` | in each line of an entry, the last button's inline-end edge at the inline-end edge of the dialog's content box (its border box less its border and padding); each of the entry's buttons at least 24 by 24 CSS px, its `font-size` 0.875 times the dialog's |
-  | 1280 by 800 | with `widths` `{}` | each entry's first line: its box, label and buttons at the places they have without `widths` |
   | 320 by 700 | with `widths` `{}`, the page's 1000 columns (`?many`) | whole, its content scrolling inside it |
 
-  The placement rows run also with `widths` `{}`. With `widths` `{}`, Tab from an entry's box reaches "Move earlier",
-  "Move later", "Narrower" and "Wider" in that order, and a press on a box changes no entry's height. At 320 by 700
-  inset, the chooser is wider than the room before the button's end, so it takes FILT-69's fallbacks. A browser below
-  anchor positioning centres it as FILT-69 states, with FILT-69's stated limits.
-- Reason: a second line on every entry keeps the entries under the pointer in place when a box is pressed.
-  "Columns" sits at the end of the line above the table (THEME-60), so a chooser that opens from the button's
+  The placement rows run also with `widths` `{}`. At 320 by 700 inset, the chooser is wider than the room before the
+  button's end, so it takes FILT-69's fallbacks. A browser below anchor positioning centres it as FILT-69 states, with
+  FILT-69's stated limits.
+- Reason: "Columns" sits at the end of the line above the table (THEME-60), so a chooser that opens from the button's
   start runs past the viewport and its fallback leaves it at the viewport's edge, away from a button that is not
   (MEASURED 2026-12-05: 100 px apart at 1280 wide, inset, in all three engines). The look is the one the owner
-  approved on the mock of PRD-T17 (#452): one dialog look for the table, and compact buttons beside a label that takes
-  the free width, which keep the 24 by 24 target of WCAG 2.5.8 (A11Y-39).
+  approved on the mock of PRD-T17 (#452): one dialog look for the table.
 - Layer: real browser (Chromium, Firefox, WebKit).
 - Traces: PRD-B10, PRD-T17, PRD-A1.
+
+**COL-41** A chooser entry with a move or width button beyond "Move earlier" and "Move later" MUST hold the button
+"More actions", named by its words and the column's label, with `aria-expanded`. A press on it MUST open the entry's
+line holding those buttons (COL-08's "Move to start" and "Move to end", then COL-32's "Narrower" and "Wider"), set
+`aria-expanded="true"` and `aria-controls` to that line's id, close any other entry's line, and leave focus on the
+pressed button; a press on the open one closes its line. A closed "More actions" has `aria-expanded="false"` and no
+`aria-controls`. The open line stays open on its column's entry across a move, focus on the pressed button (COL-11),
+and a chooser opened again shows every line closed. An entry whose line can no longer hold a button (its column made
+`sticky` while the columns are not resizable, or the columns made not resizable while it is `sticky`) has its line
+closed, and focus that was on its buttons goes to the dialog.
+- Examples (the test runs every row; the columns page unless named; "Columns" pressed first):
+
+  | Page | Steps | Then |
+  |---|---|---|
+  | as served | none | "More actions Name", "More actions Code" and "More actions Date" each `aria-expanded="false"` with no `aria-controls`; no button "Move to start Code" |
+  | as served | press "More actions Code" | its `aria-expanded="true"`; the element its `aria-controls` names holds "Move to start Code" and "Move to end Code", in that order; focus on "More actions Code" |
+  | with `widths` `{}` | press "More actions Code" | that line holds "Move to start Code", "Move to end Code", "Narrower Code" and "Wider Code", in that order |
+  | as served | press "More actions Code", then "More actions Date" | Code's line gone and its button `aria-expanded="false"`; Date's line open |
+  | as served | press "More actions Code" twice | no line open; focus on "More actions Code" |
+  | as served | press "More actions Code", then "Move to end Code" | Code's entry last, its line open, focus on "Move to end Code" |
+  | as served | press "More actions Code", then Escape (the chooser closes), then "Columns" | no line open |
+  | sticky (Name and Code `sticky`) | none | no button "More actions Name" or "More actions Code"; "More actions Date" there |
+  | sticky (Name and Code `sticky`), its columns resizable | press "More actions Name" | that line holds only "Narrower Name" and "Wider Name" |
+  | sticky (Name and Code `sticky`), not resizable | press "More actions Date", then make Date `sticky` | no "More actions Date" and no open line; focus on the dialog |
+  | sticky (Name and Code `sticky`), its columns resizable | press "More actions Name", then make the columns not resizable | no "More actions Name" and no open line; focus on the dialog |
+
+  Tab order (WCAG 2.4.3), with `widths` `{}`: from Code's box, Tab reaches "Move earlier Code", "Move later Code" and
+  "More actions Code"; with Code's line open, then "Move to start Code", "Move to end Code", "Narrower Code" and
+  "Wider Code".
+
+- Reason: the rarer actions leave the entry's line, as the column panels of Material React Table, AG Grid, MUI X and
+  shadcn-style tables show a column as one line of controls (the advisor's survey, #816), while the moves stay
+  reachable by keyboard and a single pointer (WCAG 2.5.7, COL-08). A disclosure button, not a nested popover: an
+  `aria-expanded` on a `popovertarget` button is being retired from HTML-AAM (#753). One line open keeps the list
+  short; WebKit gives a pressed button no focus, so the press focuses it (as COL-10).
+- Layer: real browser (Chromium, Firefox, WebKit).
+- Traces: PRD-B10, PRD-B11, PRD-B12, PRD-B32, PRD-A1.
+
+**COL-42** In each entry of the open column chooser, its box, its label and those of "Move earlier", "Move later" and
+"More actions" it holds (COL-08, COL-41) MUST lie on one line in that reading order, and the buttons of the line "More
+actions" opens on a line below it in reading order, the last button of each line with its inline-end edge at the
+inline-end edge of the dialog's content box, with every entry's line closed and with one open; opening an entry's line
+MUST move nothing above that line.
+- Examples (the columns page; the test runs every row; positions within 1 px; "on one line" means the box's, the
+  label text's and each button's vertical centres within 1 px of each other; the content box is the dialog's border
+  box less its border and padding):
+
+  | Viewport | Page | Then |
+  |---|---|---|
+  | 1280 by 800, 320 by 700 | as served, every line closed | in each entry: the box, the label, "Move earlier", "Move later", "More actions" on one line, in reading order; each line's last button at the content box's inline end |
+  | 1280 by 800, 320 by 700 | as served, Code's line open | the same, and Code's open line below "More actions Code", its last button at the content box's inline end |
+  | 320 by 700 | with `widths` `{}`, Code's line open | the same, with the four buttons of Code's line |
+  | 1280 by 800 | as served | press "More actions Code": every box, label and button above Code's open line at the place it had before |
+  | 1280 by 800 | `dir="rtl"` on the page's `html` element | the rows above mirrored: reading order from the right, each line's last button at the content box's left edge |
+  | 320 by 700 | Code's label made "Code of the item as the supplier writes it on the delivery note, SupplierItemCodeOnTheDeliveryNote" | Code's label text on more than one line, within its place between the box and "Move earlier Code", its long word broken; the box and the three buttons on one line, each button 24 by 24; the dialog's `scrollWidth` at most its `clientWidth` (WCAG 1.4.10) |
+
+- Reason: the entry reads as the controls of its column in order, the step buttons and the rarer actions at the edge
+  the eye returns to (the owner's call on #816, 2026-12-10); an opened line pushes down only what follows it, so the
+  control under the pointer stays put. One line per entry keeps a long list short, as those panels do; icon buttons
+  (COL-43) leave the label the room. A label longer than the room left wraps within its own place. The CSS values
+  that draw it (gaps, glyph shapes) are left to the look, which the owner judges in the release preview; the
+  targets' size is A11Y-39's and COL-43's.
+- Layer: real browser (Chromium, Firefox, WebKit).
+- Traces: PRD-B10, PRD-T17, PRD-A1.
+
+**COL-43** Each button of a chooser entry and of the line its "More actions" opens (COL-08, COL-32, COL-41) MUST show
+a glyph and no words, its words and the column's label being only its accessible name, and MUST have a `title` equal
+to that name. Its box MUST be 24 by 24 CSS px with its glyph centred. While it can act, its glyph MUST be muted, at a
+contrast of at least 3 against the dialog, and full while the pointer is over it (on a device that can hover) or it
+has focus; its border MUST be transparent but then, and while it is "More actions" with `aria-expanded="true"`. A
+button with `aria-disabled="true"` (COL-10, COL-32) MUST have the disabled colour, its glyph at half opacity and the
+button at full, and a transparent border, under the pointer and with focus too.
+- Examples (the columns page with `widths` `{}`, "Columns" pressed, then "More actions Code", so Code's entry shows
+  seven buttons; the test runs every row; "muted" and "full" as COL-13 defines them, full being the dialog's text
+  colour; "disabled colour" is `GrayText` by THEME-52's reference element, or `--sdt-control-disabled` where it is
+  set; "control border" is the muted colour as a `border-color`):
+
+  | Case | Check |
+  |---|---|
+  | each of Code's seven buttons | it holds one `svg` with `aria-hidden="true"` and `focusable="false"`; each of its text nodes lies in an element clipped to at most 1 by 1 CSS px; its accessible name is its words and "Code" ("Move earlier Code"), and its `title` that same string |
+  | each of Code's seven buttons | its box is 24 by 24 CSS px; its `svg`'s centre is within 1 px of the button's (THEME-16 checks the box on every host page) |
+  | "Move later Code" and "Move to end Code", focus on the dialog, the pointer outside it, in the light and the dark `color-scheme` | the button's `color` is muted, its contrast against the dialog's `background-color` at least 3; its `border-color` transparent |
+  | "More actions Code", focus on the dialog, the pointer outside it | its `color` is muted; its `border-color` is the control border |
+  | the pointer over "Move later Code" | its `color` is full, its `border-color` the control border |
+  | Tab moving focus to "Move later Code" | the same |
+  | on a device that cannot hover (`hasTouch`), the pointer over "Move later Code", focus on the dialog | its `color` is muted |
+  | Code moved first ("Move to start Code" pressed): "Move to start Code" focused and `aria-disabled="true"`, the pointer over it | its `color` is the disabled colour, its `svg`'s `opacity` 0.5 and its own 1, its `border-color` transparent; "Move earlier Code" at rest the same |
+  | `--sdt-control-border` set on the root element, focus on the dialog | "Move later Code"'s `color` is the token's value |
+  | forced colours, under the bundled Chromium's emulation (`forcedColors: 'active'`), Code moved first, focus on the dialog | "Move earlier Code"'s `color` is `GrayText` and "Move later Code"'s is not; every one of Code's buttons has a `border-color` that is not transparent (forced colours paint the transparent border in a system colour, so each button shows its edge there) |
+
+- Reason: a glyph per button keeps the entry on one line (COL-42), as the column panels of the advisor's survey (#816)
+  draw their actions; the words stay the name for screen readers and speech input, and the `title` shows them to a
+  pointer user who hovers, so no custom tooltip adds an Escape that would collide with the dialog's. Muted as the grip
+  (COL-13), the buttons recede behind the labels until in use; the glyph is a graphical object, so it keeps 3:1 (WCAG
+  1.4.11) at rest (MEASURED 2026-12-10 against the dialog's `Canvas`: 4.74 light in all three engines; dark 6.18 in
+  Chromium, 5.82 in Firefox, 5.92 in WebKit). A button that cannot act takes the disabled colour that every step button
+  has (PAGE-36) and its glyph at half opacity, since the muted and the disabled colours are near each other; the button
+  keeps full opacity, so its focus outline is not dimmed; WCAG 1.4.11 does not apply to it. Its border stays transparent
+  with focus, so a button that cannot act never looks as one that can; the engine's focus outline still shows where
+  focus is. The border shows as a filter button's does (THEME-51). The open "More actions" keeps its border as its state
+  beyond `aria-expanded`. Stated limits: the engines show a `title` neither on touch nor on keyboard focus, so those
+  users have the glyph and the screen reader the name; whether a screen reader skips a description equal to the name is
+  INFERRED, its check deferred with NVDA's to PRD-A5's milestone. In forced colours the glyph is the button's text
+  colour at rest and with focus alike (MEASURED 2026-12-10: Firefox under a Windows contrast theme mixed the muted
+  colour into a grey that focus changed, which A11Y-11's focus row caught) and the disabled one keeps `GrayText`; every
+  button shows its border there, which is the mode's own repaint and stays.
+- Layer: real browser (Chromium, Firefox, WebKit). The forced-colours row runs in the bundled Chromium only (A11Y-11's
+  stated limits, as COL-13's).
+- Traces: PRD-B10, PRD-B11, PRD-T17, PRD-A1, PRD-A2, PRD-A8.
 
 **COL-02** The column chooser MUST hold one checkbox per given column, named by its label, in the columns' order,
 checked exactly while the column is shown.
@@ -4555,27 +4658,39 @@ same order.
 - Layer: real browser (Chromium, Firefox, WebKit), since the chooser is among the checks.
 - Traces: PRD-B11, PRD-B2.
 
-**COL-08** The chooser entry of each column that is not `sticky` (section 14) MUST hold the buttons "Move earlier" and "Move later", each named by its
-words and the column's label, and a press MUST emit `oncolumnstate` once with the whole next state.
+**COL-08** The chooser entry of each column that is not `sticky` (section 14) MUST hold the buttons "Move earlier" and
+"Move later", in that order, and in the line its "More actions" opens (COL-41) "Move to start" and "Move to end", in
+that order, each named by its words and the column's label, and a press MUST emit `oncolumnstate` once with the whole
+next state. "Move to start" puts the column first among the columns that are not `sticky` and "Move to end" last, the
+others keeping their order.
 - Examples (the test runs every row; `order` not given; one press, as "emits once" defines it):
 
   | Press | `oncolumnstate` receives |
   |---|---|
   | "Move later Name" | `{ hidden: [], order: ['code', 'name', 'date'] }` |
   | "Move earlier Date" | `{ hidden: [], order: ['name', 'date', 'code'] }` |
+  | "Move to start Date" | `{ hidden: [], order: ['date', 'name', 'code'] }` |
+  | "Move to end Name" | `{ hidden: [], order: ['code', 'date', 'name'] }` |
+  | Code hidden; "Move to end Name" | `{ hidden: ['code'], order: ['code', 'date', 'name'] }` |
 
   `order` in the emitted state lists every given column once, in the order shown, and no other id: with `order`
-  `['gone', 'date']`, "Move later Date" emits `order: ['name', 'date', 'code']`. The name of each button is its visible words followed by
-  the label, so the visible words stay in the name (WCAG 2.5.3).
+  `['gone', 'date']`, "Move later Date" emits `order: ['name', 'date', 'code']`. The name of each button is its words
+  followed by the label, so words that show stay in the name (WCAG 2.5.3).
 - Reason: the keyboard and single-pointer way to reorder (PRD-B11 (a), WCAG 2.5.7), so the grip's drag (COL-14) has
-  both (PRD-A7); one press is one change.
+  both (PRD-A7); one press is one change. "Move to start" and "Move to end" make a far move one press where the step
+  buttons take one per position, 29 from the last place to the first in a 30-column table (PRD-B32); MUI X moves a
+  column to the start or end with Alt+Home and Alt+End (FETCHED 2026-12-10, #460), which PRD-B11 rules out as a
+  modifier key, so they are buttons of the chooser. They wait behind "More actions" with the widths (COL-41), so a
+  movable entry has four Tab stops (box, "Move earlier", "Move later", "More actions") with or without resizable
+  columns, where it had five and seven.
 - Layer: real browser (Chromium, Firefox, WebKit).
-- Traces: PRD-B11, PRD-B2, PRD-A1, PRD-A7.
+- Traces: PRD-B11, PRD-B32, PRD-B2, PRD-A1, PRD-A7.
 
-**COL-10** "Move earlier" of the first column that is not `sticky` and "Move later" of the last MUST be `aria-disabled="true"`, and a press
-on either MUST emit nothing and leave focus on it.
-- Example: `order` not given: "Move earlier Name" and "Move later Date" have `aria-disabled="true"`; a press on each
-  calls no callback, and focus stays on the pressed button.
+**COL-10** "Move to start" and "Move earlier" of the first column that is not `sticky`, and "Move later" and "Move to
+end" of the last, MUST be `aria-disabled="true"`, and a press on any of them MUST emit nothing and leave focus on it.
+- Example: `order` not given: "Move to start Name", "Move earlier Name", "Move later Date" and "Move to end Date" have
+  `aria-disabled="true"`, and no other move button has; a press on each of the four calls no callback, and focus stays
+  on the pressed button.
 - Reason: a move that cannot happen does nothing, and a disabled control that dropped focus would lose the user's
   place (as PAGE-05 for the pager).
 - Layer: real browser (Chromium, Firefox, WebKit).
@@ -4584,7 +4699,9 @@ on either MUST emit nothing and leave focus on it.
 **COL-11** After a move, focus MUST stay on the pressed button of the moved column.
 - Example: focus "Move later Name" and press Enter; `columnState` becomes `{ hidden: [], order: ['code', 'name',
   'date'] }`: focus is on "Move later Name", now in the second entry; press Enter again and the next state: Name is
-  last, and focus stays on "Move later Name", now `aria-disabled`.
+  last, and focus stays on "Move later Name", now `aria-disabled`. Second example: focus "Move to end Name" and press
+  Enter; `columnState` becomes `{ hidden: [], order: ['code', 'date', 'name'] }`: focus is on "Move to end Name", now in
+  the last entry, whose line stays open (COL-41), and `aria-disabled`.
 - Reason: the keyboard user moves a column step by step without hunting for the button again (PRD-B2's pending focus
   target).
 - Layer: real browser (Chromium, Firefox, WebKit).
@@ -4600,6 +4717,7 @@ all given columns, when the first `columnState` after the press shows that move,
   | press "Move later Name"; `columnState` becomes the emitted state | "Name moved to position 2 of 3" | 1 |
   | press "Move later Name"; `columnState` stays as it was | no move words | 0 |
   | press "Move later Name", the state follows; press "Move later Name", the state follows | "Name moved to position 3 of 3", and not "position 2 of 3" | 1 |
+  | press "Move to start Date"; `columnState` becomes the emitted state | "Date moved to position 1 of 3" | 1 |
   | no press; the application sets `order` to `['code', 'name', 'date']` | no move words | 0 |
   | `status 'loading'`, at 6000 ms press "Move later Name", the state follows | "Still loading" and "Name moved to position 2 of 3", each in its own element | 1 |
 
@@ -4619,6 +4737,9 @@ all given columns, when the first `columnState` after the press shows that move,
   |---|---|---|
   | `moveEarlier` | "Move earlier" | COL-08 |
   | `moveLater` | "Move later" | COL-08 |
+  | `moveToStart` | "Move to start" | COL-08 |
+  | `moveToEnd` | "Move to end" | COL-08 |
+  | `columnMore` | "More actions" | COL-41 |
   | `columnMoved` (a function of `{ label, position, count }`) | "Name moved to position 2 of 3"; "Name moved to position 2 of 1,000" for a count of 1000 | COL-12 |
 
   The numbers go through `columnMoved`, which receives them. The 1000 case runs once more in a browser context with
@@ -4655,6 +4776,7 @@ mark MUST be muted, at a contrast of at least 3 against the header, except while
   | Case | Check |
   |---|---|
   | each of Name, Code and Date | its header cell holds one grip; its box is at least 24 by 24 CSS px; it has `aria-hidden="true"` |
+  | each header with a grip, at the `density` `'normal'` and `'compact'`, each label on one line: Name and Date aligned start and Code aligned end, all sortable; and Name and Code not sortable, without filter, aligned start and again aligned end | the grip's centre is within 2 px of its sort button's, or of its label's, along the block axis (THEME-30 floats the grip in a column aligned center or end; its stated limit for a line taller than 24 px applies) |
   | Tab from the element before the table through the header row | never lands on a grip |
   | `oncolumnstate` not given | no header cell holds a grip |
   | forced colours | in every engine, Name's grip's mark is a border and the grip shows no background image, which forced colours would drop; under the bundled Chromium's forced-colours emulation (`forcedColors: 'active'`) Name's grip is drawn, as A11Y-11 defines it |
@@ -4964,9 +5086,10 @@ the width `columnState` gives.
 - Layer: real browser (Chromium, Firefox, WebKit).
 - Traces: PRD-B12, PRD-B2.
 
-**COL-32** Each column's entry in the chooser MUST hold the buttons "Narrower" and "Wider", each named by its words and
-the column's label, and a press MUST emit `oncolumnstate` once with the width one step narrower or wider, and nothing,
-with the button `aria-disabled="true"` and keeping focus, at the bound it cannot pass.
+**COL-32** Each column's entry in the chooser MUST hold, in the line its "More actions" opens (COL-41), the buttons
+"Narrower" and "Wider", each named by its words and the column's label, and a press MUST emit `oncolumnstate` once
+with the width one step narrower or wider, and nothing, with the button `aria-disabled="true"` and keeping focus, at
+the bound it cannot pass.
 - Examples (the test runs every row; one press, as "emits once" defines it):
 
   | `widths.name` | Press | Result |
@@ -5037,9 +5160,9 @@ changes.
 **THEME-16** On each host page of THEME-10, the elements of the column statements MUST have, for each property listed
 for them below, the computed value that the literal table of its test states.
 - Example (as THEME-10, for the column controls: its host pages, its order check and its rule for the expected values;
-  the table has three sortable, resizable columns, `oncolumnstate` passed, and the chooser open, so the header holds
-  three grips and three separators and the chooser twelve buttons, "Move earlier", "Move later", "Narrower" and
-  "Wider" of each entry):
+  the table has three sortable, resizable columns, `oncolumnstate` passed, and the chooser open with Name's line open
+  (COL-41), so the header holds three grips and three separators and the chooser thirteen buttons, "Move earlier",
+  "Move later" and "More actions" of each entry and "Move to start", "Move to end", "Narrower" and "Wider" of Name's):
 
   | Element | Properties |
   |---|---|
@@ -5049,14 +5172,13 @@ for them below, the computed value that the literal table of its test states.
   | the label of the chooser's checkbox with `aria-disabled="true"` (COL-03), Name and Code hidden | `color` is `GrayText`, by THEME-52's reference element, and the other labels' the dialog's text colour; with `--sdt-control-disabled` set on the root element, `color` is the token's value |
   | each label of the chooser | `display` (`flex`) and `align-items` (`center`); its text starts 8px (0.5rem) after its box's inline end, as a filter dialog's option's (THEME-52) |
   | every element above but the chooser's buttons, and each label of the chooser | `font-family`, `font-size` and `line-height` equal those of its parent element |
-  | the chooser's buttons | `font-family` equals that of its parent element; `font-size` is 0.875 times its parent's (COL-40), and `line-height` stands in the same proportion to the font size as its parent's (`normal` where the parent's is) |
+  | the chooser's buttons | `display` (`flex`, as a flex item's), `align-items` and `justify-content` (`center`), `box-sizing` (`border-box`), `width` and `height` (`24px`) and each `padding-*` (`0px`) (COL-43) |
 
   A checkbox keeps the engine's margin and font where no reset reaches it (MEASURED 2026-12-05: margin 3px 3px 3px
   4px in Chromium and Firefox, 3px 2px in WebKit, and the engine's font; Bootstrap 5.3's reboot gives 0 and the
   parent's), so the stylesheet sets both for the boxes of its dialogs, the filter dialog's options' included, and
   sets the space after a box itself: a space character in the host's font gave 4 to 4.5px (MEASURED 2026-12-05). The
-  chooser's buttons are compact (COL-40): a host whose `line-height` is a number, as Bootstrap's 1.5, gives them a
-  line height in that number's proportion to their own font size.
+  chooser's buttons show a glyph (COL-43): their box is set whole, so a host's padding or line height cannot grow it.
 - Reason: the column controls must look the same whatever the application loaded first (PRD-T11 (a)); a box that
   cannot be cleared is greyed as a step button that cannot act is (PAGE-36).
 - Layer: real browser (Chromium, Firefox, WebKit).
@@ -5863,24 +5985,31 @@ page (`spec/site.md` FULL-01 and FULL-02).
 **A11Y-36** The "Skip past table" link MUST be the component's first focusable element.
 - Example: a `heading` snippet holding the link "All orders" and an `actions` snippet holding "Export": Tab from the
   element before the component lands first on "Skip past table", then on "All orders", then on "Export".
-- Reason: a keyboard user meets the way past the table before its other stops (PRD-A9). The Tab sequences of A11Y-10
-  and A11Y-12 gain it at their head with this milestone's build (an edit of their tests, travelling with that build).
+- Reason: a keyboard user meets the way past the table before its other stops (PRD-A9). A11Y-10's sequences start
+  with it; A11Y-12's starts at "Export", after it.
 - Layer: real browser (Chromium, Firefox, WebKit).
 - Traces: PRD-A9.
 
 **A11Y-48** Activating the skip link MUST move focus to a target at the end of the table that only script can focus.
 - Example: Enter on "Skip past table": focus is on an element after the region, inside the component, with
   `tabindex="-1"` and no control in it; the next Tab reaches the first focusable element after the component (a
-  `Pagination` the application places after the table included).
+  `Pagination` the application places after the table included); `location.hash` and `history.length` are unchanged;
+  in a viewport too short for the table, the target is in the viewport after the press. Second example: with
+  `status="stopped"` and `onretry`, the next Tab after the press does not reach "Try again".
+- Decided at plan review (2026-12-09): the link keeps its `href` to the target, so it works before hydration, and its
+  press does not navigate: a fragment navigation would change the application's URL and history and reach a hash
+  router as a route.
 - Reason: with selection a 1000-row page has over a thousand Tab stops; the link lets a keyboard user pass the table in
   one step (PRD-A9).
 - Layer: real browser (Chromium, Firefox, WebKit).
 - Traces: PRD-A9, PRD-A3.
 
 **A11Y-46** The skip link MUST be visible exactly while it has focus.
-- Examples (the test runs every row): not focused: its box lies outside the viewport or measures at most 1 by 1 CSS px;
-  focused: its box lies inside the viewport, at least 24 by 24 CSS px, and its text is drawn (its computed `clip` is
-  "auto", its `clip-path` "none", and its `opacity` not 0).
+- Examples (the test runs every row, on the full page and on a page whose region starts the component): not focused:
+  its box lies outside the viewport or measures at most 1 by 1 CSS px, and a shot of the viewport and the page's
+  scroll width are the same with the link `display: none`; focused: its box lies inside the viewport, at least 24 by
+  24 CSS px, its text is drawn (its computed `clip` is "auto", its `clip-path` "none", and its `opacity` not 0), the
+  element at its centre is the link, and no other child of the component has moved.
 - Reason: a sighted keyboard user sees where focus is; others are not shown a control they do not need (PRD-A9, PRD-A10,
   WCAG 2.4.7).
 - Layer: real browser (Chromium, Firefox, WebKit).
@@ -5978,6 +6107,7 @@ target is the `label` that wraps it, which every checkbox of the component has.
   |---|---|
   | default | at least 24 by 24 |
   | 320, no dialog open | at least 24 by 24 |
+  | default, the column chooser open with Code's line open (COL-41: its far moves and width buttons) | at least 24 by 24 |
 
   Spacing between targets is not relied on, which is stricter than PRD-A6 allows. A press on a box's label away
   from the box is the box's: on a row box's label it emits one `onselectrow`, on the header box's one `onselectpage`,
@@ -6021,9 +6151,31 @@ target is the `label` that wraps it, which every checkbox of the component has.
 - Layer: real browser (Chromium, Firefox, WebKit).
 - Traces: PRD-A11, PRD-A1.
 
+**A11Y-52** The component MUST NOT widen the page: none of its elements outside the region, and none of its visually
+hidden elements wherever they are, reaches past the viewport's right edge in a left-to-right page.
+- Examples (the test runs every row, on the full page, the sort page and the full page stopped (`status=stopped`,
+  FULL-07), in the default view and the 320 view, the page at a horizontal scroll of 0; each as served and again with
+  `dir="rtl"` on the page's `main` element, a right-to-left table in a left-to-right page): the document's
+  `scrollWidth` equals its `clientWidth`, and every element in the component's root that lies outside the region or
+  is one of its visually hidden elements (the caption, the live count, the stopped words, the hidden skip link) has a
+  box whose right edge is at most `clientWidth` (within 0.5 CSS px, for the engines' fractional layout). The test also
+  runs the check on a planted break, on the live count and then on the skip link, which it must fail each time: as
+  served, the element's inline-start and block-start insets set to `auto` through the CSSOM; right to left, its
+  `margin-inline-start` set to -1px.
+- Reason: a column of sideways scroll in the 320 view is a reflow failure (WCAG 1.4.10, PRD-A11), and an application's
+  page takes it over from the component. A visually hidden element with no inset sits where the flow would put it; the
+  root lays out its line at its end, so a 1 by 1 element there reached 1 px past the viewport (MEASURED 2026-12-10,
+  #793: `scrollWidth` 1281 at 1280 px and 321 at 320 px in Chromium and WebKit; Firefox laid the box out at the same
+  place but left it out of `scrollWidth`, so the box edges are read too). Right to left, the inline start is the right
+  edge, where the hiding rule's -1 px margin alone would put the box 1 px outside. Stated limits: a right-to-left page
+  scrolls sideways towards the left, which the check does not read; the column-move words are shown only after a move
+  and are not read here.
+- Layer: real browser (Chromium, Firefox, WebKit).
+- Traces: PRD-A11, PRD-A1.
+
 **A11Y-49** With each dialog open in turn, the clipping check MUST pass in the zoom, 320 and spacing views.
 - Examples (the test runs every row with each of the dialogs; a dialog is opened by its trigger and left open while
-  the check runs):
+  the check runs; the column chooser runs once more with Code's line open, COL-41):
 
   | View | Result |
   |---|---|
@@ -6314,7 +6466,16 @@ names.
   | `'end'` | `dir="rtl"` | left edges equal |
 
 - Reason: the mark sits at the same inline edge as the header text (PRD-T14), so a right-aligned number column keeps
-  its mark beside its label.
+  its mark beside its label. In a column aligned center or end the grip floats at the cell's start edge, as the
+  separator does at its end, so the free span is one span; a start column keeps its grip in the line. Stated limits: a
+  float takes no `vertical-align`, so where such a header's line is taller than 24 px (a larger header font, a filter
+  button taller than 24 px) the grip sits at the line's top, up to (line − 24 px) / 2 off its centre (MEASURED
+  2026-12-10: 4 px beside the 32 px filter button of `site/host-none.html`); the label of such a column that is no
+  sort button is one box of at least 24 px, as a sort button is, so a long label wraps inside its box and a filter
+  button follows the box, not its last line (INFERRED from the stylesheet, not measured); and where the header cell's
+  content box is narrower than the 24 px grip, Chromium sets the sort button beside the grip, outside the cell, where
+  Firefox and WebKit set it below (MEASURED 2026-12-10); the minimum column width of 50 px leaves a content box of at
+  least 30 px at the default padding, so only a cell padding above about 13 px a side at that width reaches it.
 - Layer: real browser (Chromium, Firefox, WebKit).
 - Traces: PRD-T14, PRD-I3.
 
@@ -6324,7 +6485,7 @@ MUST NOT make the header cell taller.
 - Examples (the test runs every row in each writing direction, `dir="rtl"` on the page's `html` element for the second,
   and at the page's font size and again with the header cell's `font-size` set to 24 px, where a gap is 9 px;
   a part is a rendered element child of the header cell or its label's text, the closed filter dialog and a column's
-  separator (COL-21) not one; the
+  separator (COL-21) not one, and the sort button's own label text and mark the parts in its place (THEME-30); the
   distance is the inline one between the border boxes of two neighbouring parts, 0.375 times the later part's computed
   `font-size`, within 0.5 px; "no taller": the header cell's height equals its height with every margin of every part
   of every header cell in its row set to 0, within 0.5 px; a part is the cell's child, so a wrapper around them fails
@@ -6349,8 +6510,7 @@ MUST NOT make the header cell taller.
 
   The 14 px is the separator's 24 px box less the cell's end padding it lies over: a stated limit, so an end-aligned
   header sits 14 px (a centred one 7 px) off its data in a resizable table, as DataTables' orderable headers sit off
-  theirs by the room their sort icons keep. The header's aligned edge is looked at again with the sort button's place
-  (#400).
+  theirs by the room their sort icons keep. The sort button's place at the aligned edge is THEME-30's.
 - Reason: a label flush against its sort mark or filter button reads as one word. Margins keep the parts in the cell's
   inline flow, so its height, its wrapping and its `align` (THEME-26) stay as they were: with the gap the header
   measured 41.7 px as without, where an inline-flex wrapper with `gap` made it 46 px and kept a narrow column from
@@ -7518,7 +7678,7 @@ records'.
 | COL-25 | PRD-B16, PRD-B10, PRD-B11, PRD-B12 |
 | COL-23 | PRD-I1 |
 | COL-09 | PRD-B11, PRD-B2 |
-| COL-08 | PRD-B11, PRD-B2, PRD-A1, PRD-A7 |
+| COL-08 | PRD-B11, PRD-B32, PRD-B2, PRD-A1, PRD-A7 |
 | COL-10 | PRD-B11, PRD-A1 |
 | COL-11 | PRD-B11, PRD-A3 |
 | COL-12 | PRD-A4, PRD-B11 |
@@ -7605,6 +7765,7 @@ records'.
 | I18N-02 | PRD-I3, PRD-A1 |
 | I18N-03 | PRD-I3, PRD-A3 |
 | A11Y-51 | PRD-A3, PRD-B27 |
+| A11Y-52 | PRD-A11, PRD-A1 |
 | THEME-23 | PRD-T7 |
 | THEME-27 | PRD-T14 |
 | THEME-24 | PRD-T8 |
@@ -7707,7 +7868,7 @@ state in their own statements.
 | PRD-B13 | SEL-01, SEL-06, SEL-02, SEL-03, SEL-07, SEL-08, SEL-04, SEL-05, SEL-09, SEL-10, SEL-12, SEL-13, SEL-14, ROWS-08 | in full |
 | PRD-B14 | STK-01, STK-04, STK-09, STK-10, STK-03, STK-05, STK-06, STK-07, STK-08, STK-11, STK-13, STK-16, STK-17, STK-18, STK-19 | in part: the warning's absence from a production build is CON-14 of `spec/package.md` |
 | PRD-D3 | STK-10 | in part: the warning for design D's layout duty; the accessibility statement itself comes with the documentation group |
-| PRD-A11 | STK-04, A11Y-40, A11Y-41, A11Y-42, A11Y-49, THEME-42 | in part, by the clipping check of PRD section 4.3, which tests overlap between controls only |
+| PRD-A11 | STK-04, A11Y-40, A11Y-41, A11Y-42, A11Y-49, A11Y-52, THEME-42 | in part, by the clipping check of PRD section 4.3, which tests overlap between controls only |
 | PRD-B28 | FTR-01, FTR-02, FTR-03, FTR-04, FTR-05, FTR-06, FTR-07, FTR-08, FTR-09, STK-19 | in full |
 | PRD-B27 | CHILD-01, CHILD-02, CHILD-03, CHILD-04, CHILD-05, CHILD-17, CHILD-14, CHILD-15, CHILD-11, CHILD-06, CHILD-07, CHILD-13, CHILD-08, CHILD-12, CHILD-20, CHILD-16, CHILD-18, CHILD-19, CHILD-09, CHILD-10, ROWS-08, A11Y-51 | in full |
 | PRD-B25 | FILT-40, FILT-41, FILT-42, FILT-48, FILT-43, FILT-44, FILT-49, FILT-57, FILT-58, FILT-45, FILT-46, FILT-32, FILT-55, FILT-54, FILT-71, THEME-66 | in full |
@@ -7719,12 +7880,13 @@ state in their own statements.
 | PRD-B16 | RND-05, RND-09, RND-10, RND-13, RND-14, RND-17, STATE-08, EXP-02, EXP-04, SORT-15, SORT-16, STATE-22, STATE-24, FILT-32, FILT-39, COL-25, SEL-10, CHILD-09, THEME-31, THEME-55, THEME-56, THEME-38, THEME-61, STK-11, FTR-06 | in full for the props so far; later groups state the faults of their own props in their own statements |
 | PRD-B17 | EXP-02, EXP-01, EXP-07 | in full |
 | PRD-B31 | EXP-04, EXP-06, EXP-05 | in full |
+| PRD-B32 | COL-08, COL-10, COL-11, COL-12, COL-30, COL-40 | in part: a move to the start or the end in one press (#798); the drop line while dragging (#799) and scrolling during a drag (#800) come later |
 | PRD-B18 | ID-01, ID-02, ID-03, CHILD-11 | in part: each later group that adds an id reference states its instances in its own statement |
 | PRD-B19 | FOOT-01, FOOT-02, FOOT-03, FOOT-04, SORT-24, PAGE-31, PAGE-32, PAGE-33, FOOT-05, FILT-19, FILT-36, COL-28, COL-16, COL-31 | in part: the filter dialog adds no listener on `document` or `window` (FILT-19 by the browser's light dismiss) and states the Escape rule (FILT-36); B19's oracle allows "at most one passive outside-press listener" for the open dialog, and the filter dialog adds none; the column chooser states its own |
 | PRD-B22 | STATE-09, STATE-10, STATE-11, STATE-12, STATE-13, STATE-14, STATE-15, STATE-29, STATE-16, STATE-26, FOOT-05, A11Y-25, A11Y-20, A11Y-32 | in part: never under the sticky header holds by the layout, the status line sitting above the table (section 14's set-up); colours from tokens: THEME-01, which reaches every colour of the stylesheet; hydration of a server-rendered loading or busy table: CON-17 of `spec/package.md` |
 | PRD-B23 | STATE-11, STATE-15, STATE-16, STATE-17, STATE-18, STATE-19, STATE-26, A11Y-25, A11Y-27, A11Y-28, A11Y-31 | in full |
 | PRD-B24 | STATE-18, STATE-19, STATE-20, STATE-21, STATE-22, STATE-23, STATE-24, STATE-25, STATE-26, STATE-28, A11Y-21, A11Y-23, A11Y-25, A11Y-26, A11Y-29, A11Y-30, A11Y-32 | in full |
-| PRD-A1 | A11Y-06, A11Y-07, A11Y-16, A11Y-18, THEME-03, THEME-06, SORT-09, SORT-13, SORT-29, SORT-18, SORT-19, SORT-20, SORT-21, SORT-22, PAGE-09, PAGE-11, PAGE-04, PAGE-24, PAGE-28, PAGE-29, PAGE-30, PAGE-34, PAGE-35, A11Y-25, THEME-15, FILT-13, FILT-15, FILT-02, FILT-34, FILT-69, FILT-11, FILT-12, FILT-07, FILT-20, FILT-21, FILT-63, FILT-08, FILT-48, COL-26, COL-27, COL-40, COL-08, COL-10, COL-13, COL-21, COL-32, SEL-01, SEL-06, CHILD-01, A11Y-43, A11Y-44, A11Y-39, A11Y-40, A11Y-41, A11Y-42, A11Y-45, A11Y-49, I18N-02, THEME-43, THEME-44, STK-08, FILT-56, FILT-64 | in part: "with none" (no tokens) is THEME-03, THEME-06, SORT-21, SORT-22, PAGE-34 and PAGE-35; "with the example tokens" is THEME-17 and THEME-33, the browser check a later theming branch's; target size is A11Y-39; the remaining criteria of PRD section 4.3 arrive with the controls they concern |
+| PRD-A1 | A11Y-06, A11Y-07, A11Y-16, A11Y-18, THEME-03, THEME-06, SORT-09, SORT-13, SORT-29, SORT-18, SORT-19, SORT-20, SORT-21, SORT-22, PAGE-09, PAGE-11, PAGE-04, PAGE-24, PAGE-28, PAGE-29, PAGE-30, PAGE-34, PAGE-35, A11Y-25, THEME-15, FILT-13, FILT-15, FILT-02, FILT-34, FILT-69, FILT-11, FILT-12, FILT-07, FILT-20, FILT-21, FILT-63, FILT-08, FILT-48, COL-26, COL-27, COL-40, COL-08, COL-10, COL-13, COL-21, COL-32, SEL-01, SEL-06, CHILD-01, A11Y-43, A11Y-44, A11Y-39, A11Y-40, A11Y-41, A11Y-42, A11Y-45, A11Y-49, I18N-02, THEME-43, THEME-44, STK-08, FILT-56, FILT-64, A11Y-52 | in part: "with none" (no tokens) is THEME-03, THEME-06, SORT-21, SORT-22, PAGE-34 and PAGE-35; "with the example tokens" is THEME-17 and THEME-33, the browser check a later theming branch's; target size is A11Y-39; the remaining criteria of PRD section 4.3 arrive with the controls they concern |
 | PRD-A2 | A11Y-01, A11Y-13, A11Y-09, A11Y-12, A11Y-08, A11Y-02, SEL-01, CHILD-01, A11Y-04, A11Y-03, SORT-06, SORT-08, A11Y-35, STK-09, SORT-28, FILT-56, THEME-67, THEME-68 | in full |
 | PRD-A3 | A11Y-12, A11Y-08, A11Y-10, FOOT-03, RND-14, SORT-11, PAGE-10, PAGE-05, PAGE-21, PAGE-06, PAGE-23, A11Y-17, A11Y-19, PAGE-33, STATE-25, A11Y-23, A11Y-24, A11Y-27, A11Y-28, A11Y-29, A11Y-30, A11Y-31, FILT-24, FILT-31, EXP-04, FILT-45, FILT-50, COL-29, COL-11, PAGE-40, CHILD-07, CHILD-13, CHILD-16, A11Y-37, A11Y-38, A11Y-48, I18N-03, A11Y-51 | in part: focus and no-scroll after the intents of later groups, and the place of the sort buttons and "Reset table" in the Tab order, arrive as the later groups' own statements |
 | PRD-A4 | A11Y-05, A11Y-14, A11Y-15, A11Y-22, A11Y-20, A11Y-26, COL-12, COL-18, PAGE-39, CHILD-15, FILT-64, ROWS-08 | in full |

@@ -9,8 +9,8 @@ list (a feature tested in part is listed by hand).
 Planned, in this order:
 
 - **Accessibility beyond the automated checks**: forced colours (PRD-A8), 200 % zoom, 320 px width and text spacing
-  (PRD-A11), right-to-left (PRD-I3), the "Skip past table" link (PRD-A9), the contrast check over the token pairs
-  (PRD-A12), the target size of every control (PRD-A6), and the criterion-by-criterion proof of PRD section 4.3
+  (PRD-A11), right-to-left (PRD-I3), the contrast check over the token pairs (PRD-A12), the target size of every
+  control (PRD-A6), and the criterion-by-criterion proof of PRD section 4.3
   ([#100], [#120], [#309]). SvelteDT claims that axe finds no serious or critical violation in Chromium, Firefox and
   WebKit, not that every WCAG 2.2 AA criterion is proved.
 - **Announcing a local page that keeps its row count** ([#414]): with the local data source, a page change, search
@@ -28,9 +28,8 @@ Planned, in this order:
 - **The browser floor and real Safari** (PRD-E1, [#181]): the tests run in the browsers' current versions, not in
   Chrome and Edge 114, Firefox 128 or Safari 17; those floor versions are covered only in part, by static checks of
   the JavaScript APIs and the stylesheet; WebKit stands for Safari, which Playwright cannot drive.
-- **Styling variants, and the sort mark at an aligned edge** (PRD-T13, PRD-T10, PRD-T14 in part; [#720], [#400]):
-  `orderColumn`, the proof that the compact view keeps the default view's accessibility, and the sort mark at the
-  edge a column's `align` names. Until then the public classes and the class hooks of the [styling guide](styling.md)
+- **Styling variants** (PRD-T13, PRD-T10; [#720]): `orderColumn` and the proof that the compact view keeps the
+  default view's accessibility. Until then the public classes and the class hooks of the [styling guide](styling.md)
   style the table.
 - **The test site's page with every feature** (PRD-W6, [#172]): the page needs the features above.
 - **The 50,000-row dataset on the site** (PRD-W3, [#596]): the generator and the synthetic-shape check of checked-in
@@ -79,7 +78,6 @@ Not planned (owner's decisions; each may follow if adopters ask):
 [#250]: https://github.com/hniedner/sveltedt/issues/250
 [#252]: https://github.com/hniedner/sveltedt/issues/252
 [#309]: https://github.com/hniedner/sveltedt/issues/309
-[#400]: https://github.com/hniedner/sveltedt/issues/400
 [#414]: https://github.com/hniedner/sveltedt/issues/414
 [#460]: https://github.com/hniedner/sveltedt/issues/460
 [#461]: https://github.com/hniedner/sveltedt/issues/461

@@ -261,6 +261,38 @@ export function forcedChecks({
     return { focused, unfocused, brokenFocused, brokenUnfocused };
   }
 
+  // The skip link's focus row (A11Y-11): unfocused it is hidden (A11Y-46), so its focused shot is held against the
+  // same, still focused, with `outline-style: none` and `box-shadow: none` set through the CSSOM ("bare"); then the same
+  // pair on the planted break, its outline and border taken away and a box-shadow ring in their place. It keeps focus.
+  async function skipShots(
+    page: Page,
+    element: ElementHandle,
+  ): Promise<{
+    focused: Buffer;
+    bare: Buffer;
+    brokenFocused: Buffer;
+    brokenBare: Buffer;
+  }> {
+    const clip = await clipOf(page, element, 8);
+    const bareOf = async () => {
+      await style(element, { "outline-style": "none", "box-shadow": "none" });
+      const taken = await shot(page, clip);
+      await style(element, { "outline-style": null, "box-shadow": null });
+      return taken;
+    };
+    const focused = await shot(page, clip);
+    const bare = await bareOf();
+    await style(element, {
+      "outline-style": "none",
+      "border-style": "none",
+      "box-shadow": "0 0 0 3px rgb(255, 0, 0)",
+    });
+    const brokenFocused = await shot(page, clip);
+    const brokenBare = await bareOf();
+    await style(element, { "border-style": null });
+    return { focused, bare, brokenFocused, brokenBare };
+  }
+
   // "drawn": the element's box differs from the same box with the element hidden. A handle, not a locator: a hidden
   // element leaves the accessibility tree a role locator reads.
   async function drawn(
@@ -412,5 +444,11 @@ export function forcedChecks({
       }
   }
 
-  return { expectDrawn, expectPainted, expectStatesDiffer, focusShots };
+  return {
+    expectDrawn,
+    expectPainted,
+    expectStatesDiffer,
+    focusShots,
+    skipShots,
+  };
 }

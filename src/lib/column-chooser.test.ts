@@ -279,6 +279,62 @@ const entryButton = (table: Table, name: string) =>
     hidden: true,
   });
 
+// An entry's "More actions" (COL-41)
+const moreOf = (table: Table, label: string) =>
+  entryButton(table, `More actions ${label}`);
+const LINE_WORDS = ["Move to start", "Move to end", "Narrower", "Wider"];
+// The button `name`: one of the line "More actions" opens has its entry's line opened first when it is absent; any
+// other button is found as it is
+async function lineButton(
+  table: Table,
+  name: string,
+): Promise<HTMLButtonElement> {
+  const words = LINE_WORDS.find((each) => name.startsWith(`${each} `));
+  if (words === undefined) return entryButton(table, name);
+  const found = () =>
+    within(dialogOf(table)).queryByRole<HTMLButtonElement>("button", {
+      name,
+      hidden: true,
+    });
+  if (found() === null) {
+    moreOf(table, name.slice(words.length + 1)).click();
+    await tick();
+  }
+  const opened = found();
+  if (opened === null)
+    throw new Error(`could not check: "More actions" opened no "${name}"`);
+  return opened;
+}
+// Opens each entry's line in turn (one at a time) and runs `check` with the line open, which is asserted first so a
+// check of what a line holds or lacks cannot pass on a closed one; a chooser without the entry's "More actions" fails
+async function eachLine(
+  table: Table,
+  labels: string[],
+  check: (label: string) => void | Promise<void>,
+) {
+  for (const label of labels) {
+    if (moreOf(table, label).getAttribute("aria-expanded") !== "true") {
+      moreOf(table, label).click();
+      await tick();
+    }
+    expect(
+      moreOf(table, label).getAttribute("aria-expanded"),
+      `could not check: the line of ${label} is not open`,
+    ).toBe("true");
+    await check(label);
+  }
+}
+
+// The names of the buttons the entry's "More actions" controls
+const lineNames = (table: Table, label: string) => {
+  const id = moreOf(table, label).getAttribute("aria-controls");
+  return [
+    ...(dialogOf(table)
+      .querySelector(`[id="${id ?? ""}"]`)
+      ?.querySelectorAll("button") ?? []),
+  ].map((el) => (el.textContent ?? "").replace(/\s+/g, " ").trim());
+};
+
 // What a browser sends just before and once it has shown or hidden the popover
 async function beforeToggle(table: Table, to: string) {
   dialogOf(table).dispatchEvent(
@@ -643,12 +699,16 @@ describe("COL-08, a press on a move button in the simulated DOM", () => {
     ["Move earlier Code", ["code", "name", "date"]],
     ["Move later Code", ["name", "date", "code"]],
     ["Move earlier Date", ["name", "date", "code"]],
+    ["Move to start Code", ["code", "name", "date"]],
+    ["Move to start Date", ["date", "name", "code"]],
+    ["Move to end Name", ["code", "date", "name"]],
+    ["Move to end Code", ["name", "date", "code"]],
   ])(
     "%s: not aria-disabled, emits once with the order",
     async (name, order) => {
       const table = mount();
       await beforeToggle(table, "open");
-      const target = entryButton(table, name);
+      const target = await lineButton(table, name);
       expect(target.hasAttribute("aria-disabled")).toBe(false);
       target.click();
       await tick();
@@ -657,38 +717,122 @@ describe("COL-08, a press on a move button in the simulated DOM", () => {
   );
 });
 
-describe("COL-10, the move buttons at the ends in the simulated DOM", () => {
-  it.each(["Move earlier Name", "Move later Date"])(
-    "%s: aria-disabled, a press emits nothing",
-    async (name) => {
-      const table = mount();
-      await beforeToggle(table, "open");
-      const target = entryButton(table, name);
-      expect(target.getAttribute("aria-disabled")).toBe("true");
-      expect(target.disabled).toBe(false);
-      target.click();
+describe("COL-08, the move buttons' order in each entry, in the simulated DOM", () => {
+  it("each entry holds Move earlier, Move later and More actions, in that order, and its line Move to start and Move to end", async () => {
+    const table = mount();
+    await beforeToggle(table, "open");
+    const names = within(dialogOf(table))
+      .getAllByRole("button", { hidden: true })
+      .map((el) => (el.textContent ?? "").replace(/\s+/g, " ").trim());
+    expect(names).toEqual(
+      ["Name", "Code", "Date"].flatMap((label) =>
+        ["Move earlier", "Move later", "More actions"].map(
+          (words) => `${words} ${label}`,
+        ),
+      ),
+    );
+    await eachLine(table, ["Name", "Code", "Date"], (label) => {
+      expect(lineNames(table, label)).toEqual([
+        `Move to start ${label}`,
+        `Move to end ${label}`,
+      ]);
+    });
+  });
+
+  // Sticky columns stay first and have no move buttons (STK-07); start and end are those of the columns that can move
+  it("with Name and Code sticky: no move button or More actions of theirs, Date's buttons all at their end and aria-disabled but More actions", async () => {
+    const table = mount({
+      columns: columns.map((column) =>
+        column.id === "date" ? column : { ...column, sticky: true },
+      ),
+    });
+    await beforeToggle(table, "open");
+    const dialog = dialogOf(table);
+    const states = () =>
+      within(dialog)
+        .getAllByRole("button", { hidden: true })
+        .map((el) => [
+          (el.textContent ?? "").replace(/\s+/g, " ").trim(),
+          el.getAttribute("aria-disabled"),
+        ]);
+    expect(states()).toEqual([
+      ["Move earlier Date", "true"],
+      ["Move later Date", "true"],
+      ["More actions Date", null],
+    ]);
+    await eachLine(table, ["Date"], () => {
+      expect(states().slice(3)).toEqual([
+        ["Move to start Date", "true"],
+        ["Move to end Date", "true"],
+      ]);
+    });
+    for (const words of ["Move to start", "Move to end"]) {
+      (await lineButton(table, `${words} Date`)).click();
       await tick();
-      expect(table.oncolumnstate).not.toHaveBeenCalled();
-    },
-  );
+    }
+    expect(table.oncolumnstate).not.toHaveBeenCalled();
+  });
+
+  it("with Name sticky, Move to start Date puts Date first after Name, and Move to end Code puts Code last", async () => {
+    const table = mount({
+      columns: columns.map((column) =>
+        column.id === "name" ? { ...column, sticky: true } : column,
+      ),
+    });
+    await beforeToggle(table, "open");
+    expect(
+      (await lineButton(table, "Move to start Code")).getAttribute(
+        "aria-disabled",
+      ),
+    ).toBe("true");
+    (await lineButton(table, "Move to start Date")).click();
+    await tick();
+    (await lineButton(table, "Move to end Code")).click();
+    await tick();
+    expect(table.oncolumnstate.mock.calls).toEqual([
+      [{ hidden: [], order: ["name", "date", "code"] }],
+      [{ hidden: [], order: ["name", "date", "code"] }],
+    ]);
+  });
+});
+
+describe("COL-10, the move buttons at the ends in the simulated DOM", () => {
+  it.each([
+    "Move to start Name",
+    "Move earlier Name",
+    "Move later Date",
+    "Move to end Date",
+  ])("%s: aria-disabled, a press emits nothing", async (name) => {
+    const table = mount();
+    await beforeToggle(table, "open");
+    const target = await lineButton(table, name);
+    expect(target.getAttribute("aria-disabled")).toBe("true");
+    expect(target.disabled).toBe(false);
+    target.click();
+    await tick();
+    expect(table.oncolumnstate).not.toHaveBeenCalled();
+  });
 });
 
 describe("COL-10 and COL-32, a press on a move or width button focuses it without scrolling, in the simulated DOM", () => {
   // The focus that stays on the button is a browser row; here the call that keeps the page from scrolling to it
-  it.each(["Move later Name", "Move earlier Name", "Wider Name"])(
-    "%s",
-    async (name) => {
-      const table = mount({
-        columnState: { hidden: [], widths: { name: 200 } },
-      });
-      await beforeToggle(table, "open");
-      const target = entryButton(table, name);
-      const focus = vi.spyOn(target, "focus");
-      target.click();
-      await tick();
-      expect(focus.mock.calls[0]).toEqual([{ preventScroll: true }]);
-    },
-  );
+  it.each([
+    "Move later Name",
+    "Move earlier Name",
+    "Move to start Code",
+    "Move to end Code",
+    "Wider Name",
+  ])("%s", async (name) => {
+    const table = mount({
+      columnState: { hidden: [], widths: { name: 200 } },
+    });
+    await beforeToggle(table, "open");
+    const target = await lineButton(table, name);
+    const focus = vi.spyOn(target, "focus");
+    target.click();
+    await tick();
+    expect(focus.mock.calls[0]).toEqual([{ preventScroll: true }]);
+  });
 });
 
 describe("COL-11, focus back on the moved column's button in the simulated DOM", () => {
@@ -754,9 +898,10 @@ const sized = (name: number, rest: object = {}): DataTableColumnState =>
 const widthButtons = (table: Table) =>
   within(dialogOf(table))
     .queryAllByRole("button", { hidden: true })
-    .filter((element) => /^(Narrower|Wider) /.test(element.textContent ?? ""));
-const sizeButton = (table: Table, name: string) =>
-  within(dialogOf(table)).getByRole("button", { name, hidden: true });
+    .filter((element) =>
+      /^(Narrower|Wider) /.test((element.textContent ?? "").trim()),
+    );
+const sizeButton = (table: Table, name: string) => lineButton(table, name);
 
 describe("COL-21, the chooser holds no Narrower or Wider while the columns are not resizable", () => {
   it.each<[string, DataTableColumnState]>([
@@ -769,9 +914,30 @@ describe("COL-21, the chooser holds no Narrower or Wider while the columns are n
       within(dialogOf(table)).getAllByRole("checkbox", { hidden: true }),
       "could not check: the chooser is not open",
     ).toHaveLength(3);
-    expect(widthButtons(table)).toEqual([]);
+    // Each line shown holds its move buttons (so an empty list is no hidden line) and no width button
+    await eachLine(table, ["Name", "Code", "Date"], (label) => {
+      expect(lineNames(table, label)).toEqual([
+        `Move to start ${label}`,
+        `Move to end ${label}`,
+      ]);
+      expect(widthButtons(table)).toEqual([]);
+    });
     await table.rerender({ columnState: sized(200) });
-    expect(widthButtons(table).map((element) => element.textContent)).toEqual(
+    const found: string[] = [];
+    await eachLine(table, ["Name", "Code", "Date"], (label) => {
+      found.push(
+        ...widthButtons(table).map((element) =>
+          (element.textContent ?? "").trim(),
+        ),
+      );
+      expect(lineNames(table, label)).toEqual([
+        `Move to start ${label}`,
+        `Move to end ${label}`,
+        `Narrower ${label}`,
+        `Wider ${label}`,
+      ]);
+    });
+    expect(found).toEqual(
       ["Name", "Code", "Date"].flatMap((label) => [
         `Narrower ${label}`,
         `Wider ${label}`,
@@ -789,7 +955,7 @@ describe("COL-32, a press on Narrower or Wider in the simulated DOM", () => {
   ])("%s: emits once, with the next width", async (_, from, name, next) => {
     const table = mount({ columnState: sized(from) });
     await beforeToggle(table, "open");
-    const target = sizeButton(table, name);
+    const target = await sizeButton(table, name);
     expect(target.hasAttribute("aria-disabled")).toBe(false);
     target.click();
     await tick();
@@ -804,14 +970,16 @@ describe("COL-32, a press on Narrower or Wider in the simulated DOM", () => {
   ])("%s: aria-disabled, no call", async (_, from, name, other) => {
     const table = mount({ columnState: sized(from) });
     await beforeToggle(table, "open");
-    const target = sizeButton(table, name);
+    const target = await sizeButton(table, name);
     expect(target.getAttribute("aria-disabled")).toBe("true");
-    expect((target as HTMLButtonElement).disabled).toBe(false);
+    expect(target.disabled).toBe(false);
     target.click();
     await tick();
     expect(table.oncolumnstate).not.toHaveBeenCalled();
     // The control: the other button of the entry is not at its bound
-    expect(sizeButton(table, other).hasAttribute("aria-disabled")).toBe(false);
+    expect((await sizeButton(table, other)).hasAttribute("aria-disabled")).toBe(
+      false,
+    );
   });
 });
 
@@ -827,7 +995,7 @@ describe("COL-32, a press from a column's default width in the simulated DOM", (
     } as unknown as DataTableColumnState;
     const table = mount({ columnState: given });
     await beforeToggle(table, "open");
-    sizeButton(table, name).click();
+    (await sizeButton(table, name)).click();
     await tick();
     expect(table.oncolumnstate.mock.calls).toEqual([
       [{ hidden: [], widths: { name: 200, date: "wide", ...change } }],
@@ -843,12 +1011,12 @@ describe("COL-34, a hidden column's width in the simulated DOM", () => {
     };
     const table = mount({ columnState: state });
     await beforeToggle(table, "open");
-    sizeButton(table, "Wider Name").click();
+    (await sizeButton(table, "Wider Name")).click();
     await tick();
     expect(table.oncolumnstate.mock.calls).toEqual([
       [{ hidden: ["code"], widths: { name: 210, code: 300 } }],
     ]);
-    sizeButton(table, "Wider Code").click();
+    (await sizeButton(table, "Wider Code")).click();
     await tick();
     expect(table.oncolumnstate.mock.calls[1]).toEqual([
       { hidden: ["code"], widths: { name: 200, code: 310 } },
@@ -863,16 +1031,16 @@ describe("COL-35, a press on Wider changes nothing until columnState does, in th
     const separator = within(table.container).getByRole("separator", {
       name: "Name width",
     });
-    sizeButton(table, "Wider Name").click();
+    (await sizeButton(table, "Wider Name")).click();
     await tick();
     expect(
       table.oncolumnstate,
       "could not check: the press emitted nothing",
     ).toHaveBeenCalledOnce();
     expect(separator.getAttribute("aria-valuenow")).toBe("995");
-    expect(sizeButton(table, "Wider Name").hasAttribute("aria-disabled")).toBe(
-      false,
-    );
+    expect(
+      (await sizeButton(table, "Wider Name")).hasAttribute("aria-disabled"),
+    ).toBe(false);
   });
 });
 
@@ -883,8 +1051,11 @@ describe("COL-36, the width buttons' words in the simulated DOM", () => {
       messages: { narrower: "Schmaler", wider: "Breiter" },
     });
     await beforeToggle(table, "open");
-    expect(sizeButton(table, "Schmaler Name")).toBeTruthy();
-    expect(sizeButton(table, "Breiter Name")).toBeTruthy();
+    // The line opens by "More actions", whose words the test leaves at their default
+    moreOf(table, "Name").click();
+    await tick();
+    expect(await sizeButton(table, "Schmaler Name")).toBeTruthy();
+    expect(await sizeButton(table, "Breiter Name")).toBeTruthy();
     expect(
       within(dialogOf(table)).queryAllByRole("button", {
         name: /^(Narrower|Wider) /,

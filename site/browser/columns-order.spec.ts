@@ -9,7 +9,10 @@ import {
   calls,
   chooser,
   columnsButton,
+  eachLine,
   emitted,
+  lineButton,
+  more,
   openChooser,
   set,
   settled,
@@ -21,9 +24,9 @@ const move = (page: Page, name: string) =>
   chooser(page).getByRole("button", { name, exact: true });
 // The status region of A11Y-14: outside the filter dialogs, which hold their own
 const status = (page: Page) => page.locator('[role="status"]:not([popover] *)');
-// The chooser's entries have no role: the class marks each one, so a row can name the entry a button sits in
-const entry = (page: Page, index: number) =>
-  chooser(page).locator(".sdt-option").nth(index);
+// The label of the chooser's box at `index`: the entry that holds a move button is the one whose box is there
+const boxAt = (page: Page, index: number) =>
+  chooser(page).getByRole("checkbox").nth(index);
 
 // The two rows of the page, by column
 const cell = {
@@ -105,6 +108,33 @@ test.describe("COL-08, a press on a move button emits oncolumnstate once with th
       press: "Move earlier Date",
       next: { hidden: [], order: ["name", "date", "code"] },
     },
+    // To an end in one press: first or last among the columns that are not sticky, the others in their order
+    {
+      from: null,
+      press: "Move to start Date",
+      next: { hidden: [], order: ["date", "name", "code"] },
+    },
+    {
+      from: null,
+      press: "Move to end Name",
+      next: { hidden: [], order: ["code", "date", "name"] },
+    },
+    {
+      from: { hidden: ["code"] },
+      press: "Move to end Name",
+      next: { hidden: ["code"], order: ["code", "date", "name"] },
+    },
+    {
+      from: { hidden: ["code"] },
+      press: "Move to start Date",
+      next: { hidden: ["code"], order: ["date", "name", "code"] },
+    },
+    // A hidden column's entry moves it too
+    {
+      from: { hidden: ["code"] },
+      press: "Move to start Code",
+      next: { hidden: ["code"], order: ["code", "name", "date"] },
+    },
     // The order lists every given column once, as shown, and no other id
     {
       from: { hidden: [], order: ["gone", "date"] },
@@ -133,61 +163,97 @@ test.describe("COL-08, a press on a move button emits oncolumnstate once with th
         chooser(page),
         "could not check: the chooser is not open",
       ).toHaveCount(1);
-      await move(page, row.press).click();
+      await (await lineButton(page, row.press)).click();
       await expectEmittedOnce(page, row.next);
     });
 
-  test("every chooser entry holds both buttons, each named by its words and the label", async ({
+  test("every chooser entry holds Move earlier, Move later and More actions after its box, in that order, each named by its words and the label", async ({
     page,
   }) => {
     await page.goto("/columns.html");
     await columnsButton(page).click();
-    for (const [index, label] of ["Name", "Code", "Date"].entries()) {
-      await expect(
-        entry(page, index).getByRole("checkbox"),
-      ).toHaveAccessibleName(label);
-      await expect(move(page, `Move earlier ${label}`)).toHaveCount(1);
-      await expect(move(page, `Move later ${label}`)).toHaveCount(1);
-      await expect(
-        entry(page, index).getByRole("button", {
-          name: `Move earlier ${label}`,
-        }),
-      ).toHaveCount(1);
-    }
+    // The chooser's boxes and buttons in document order, each by its accessible name
+    const names = await chooser(page)
+      .locator('input[type="checkbox"], button')
+      .evaluateAll((els) =>
+        els.map((el) =>
+          el instanceof HTMLInputElement
+            ? `box ${el.labels?.[0]?.textContent?.trim() ?? ""}`
+            : (el.textContent ?? "").replace(/\s+/g, " ").trim(),
+        ),
+      );
+    expect(names).toEqual(
+      ["Name", "Code", "Date"].flatMap((label) => [
+        `box ${label}`,
+        ...["Move earlier", "Move later", "More actions"].map(
+          (words) => `${words} ${label}`,
+        ),
+      ]),
+    );
+  });
+
+  test("in the line More actions opens, Move to start and Move to end follow, in that order, each named by its words and the label", async ({
+    page,
+  }) => {
+    await page.goto("/columns.html");
+    await columnsButton(page).click();
+    await expect(
+      chooser(page),
+      "could not check: the chooser is not open",
+    ).toHaveCount(1);
+    await eachLine(page, ["Name", "Code", "Date"], async (label) => {
+      const id = await more(page, label).getAttribute("aria-controls");
+      const names = await page
+        .locator(`[id="${id ?? ""}"]`)
+        .getByRole("button")
+        .evaluateAll((els) =>
+          els.map((el) => (el.textContent ?? "").replace(/\s+/g, " ").trim()),
+        );
+      expect(names).toEqual([`Move to start ${label}`, `Move to end ${label}`]);
+    });
   });
 });
 
 // @spec("COL-10")
-test.describe("COL-10, the first Move earlier and the last Move later are aria-disabled and do nothing", () => {
-  test("Move earlier Name and Move later Date have aria-disabled, the other buttons have none", async ({
+test.describe("COL-10, the first column's Move to start and Move earlier and the last's Move later and Move to end are aria-disabled and do nothing", () => {
+  const disabled = [
+    "Move to start Name",
+    "Move earlier Name",
+    "Move later Date",
+    "Move to end Date",
+  ];
+  test("those four have aria-disabled, the other move buttons have none", async ({
     page,
   }) => {
     await page.goto("/columns.html");
     await columnsButton(page).click();
-    await expect(move(page, "Move earlier Name")).toHaveAttribute(
-      "aria-disabled",
-      "true",
-    );
-    await expect(move(page, "Move later Date")).toHaveAttribute(
-      "aria-disabled",
-      "true",
-    );
+    for (const name of disabled)
+      await expect(await lineButton(page, name)).toHaveAttribute(
+        "aria-disabled",
+        "true",
+      );
     for (const name of [
       "Move later Name",
+      "Move to end Name",
+      "Move to start Code",
       "Move earlier Code",
       "Move later Code",
+      "Move to end Code",
+      "Move to start Date",
       "Move earlier Date",
     ])
-      await expect(move(page, name)).not.toHaveAttribute("aria-disabled");
+      await expect(await lineButton(page, name)).not.toHaveAttribute(
+        "aria-disabled",
+      );
   });
 
-  test("a press on either emits nothing and leaves focus on it", async ({
+  test("a press on any of them emits nothing and leaves focus on it", async ({
     page,
   }) => {
     await page.goto("/columns.html");
     await openChooser(page);
-    for (const name of ["Move earlier Name", "Move later Date"]) {
-      const button = move(page, name);
+    for (const name of disabled) {
+      const button = await lineButton(page, name);
       await expect(
         button,
         "could not check: the button has no aria-disabled before the press",
@@ -227,12 +293,8 @@ test.describe("COL-11, focus stays on the pressed button of the moved column", (
       .poll(() => emitted(page))
       .toEqual([{ hidden: [], order: ["code", "name", "date"] }]);
     await expect(chooser(page)).toHaveCount(1);
-    await expect(
-      entry(page, 1).getByRole("button", {
-        name: "Move later Name",
-        exact: true,
-      }),
-    ).toBeFocused();
+    await expect(boxAt(page, 1)).toHaveAccessibleName("Name");
+    await expect(button).toBeFocused();
     await page.keyboard.press("Enter");
     await expect
       .poll(() => emitted(page))
@@ -241,12 +303,49 @@ test.describe("COL-11, focus stays on the pressed button of the moved column", (
         { hidden: [], order: ["code", "date", "name"] },
       ]);
     await expect(chooser(page)).toHaveCount(1);
-    const last = entry(page, 2).getByRole("button", {
-      name: "Move later Name",
-      exact: true,
-    });
-    await expect(last).toBeFocused();
-    await expect(last).toHaveAttribute("aria-disabled", "true");
+    await expect(boxAt(page, 2)).toHaveAccessibleName("Name");
+    await expect(button).toBeFocused();
+    await expect(button).toHaveAttribute("aria-disabled", "true");
+  });
+
+  test("Enter on Move to end Name: focus stays on it, now the last column's and aria-disabled", async ({
+    page,
+  }) => {
+    await page.goto("/columns.html");
+    await openChooser(page);
+    const button = await lineButton(page, "Move to end Name");
+    await button.focus();
+    await expect(button, "could not check: no focus").toBeFocused();
+    await page.keyboard.press("Enter");
+    await expect
+      .poll(() => emitted(page))
+      .toEqual([{ hidden: [], order: ["code", "date", "name"] }]);
+    await expect(chooser(page)).toHaveCount(1);
+    // Name's entry is now the last, with its line still open (COL-41)
+    await expect(boxAt(page, 2)).toHaveAccessibleName("Name");
+    await expect(more(page, "Name")).toHaveAttribute("aria-expanded", "true");
+    await expect(button).toBeFocused();
+    await expect(button).toHaveAttribute("aria-disabled", "true");
+  });
+
+  test("Enter on Move to start Date: focus stays on it, now the first column's and aria-disabled", async ({
+    page,
+  }) => {
+    await page.goto("/columns.html");
+    await openChooser(page);
+    const button = await lineButton(page, "Move to start Date");
+    await button.focus();
+    await expect(button, "could not check: no focus").toBeFocused();
+    await page.keyboard.press("Enter");
+    await expect
+      .poll(() => emitted(page))
+      .toEqual([{ hidden: [], order: ["date", "name", "code"] }]);
+    await expect(chooser(page)).toHaveCount(1);
+    // Date's entry is now the first, with its line still open (COL-41)
+    await expect(boxAt(page, 0)).toHaveAccessibleName("Date");
+    await expect(more(page, "Date")).toHaveAttribute("aria-expanded", "true");
+    await expect(button).toBeFocused();
+    await expect(button).toHaveAttribute("aria-disabled", "true");
   });
 
   // The other direction, and a mouse press: WebKit does not focus a pressed button, so the table must
@@ -262,12 +361,8 @@ test.describe("COL-11, focus stays on the pressed button of the moved column", (
     await expect
       .poll(() => emitted(page))
       .toEqual([{ hidden: [], order: ["name", "date", "code"] }]);
-    await expect(
-      entry(page, 1).getByRole("button", {
-        name: "Move earlier Date",
-        exact: true,
-      }),
-    ).toBeFocused();
+    await expect(boxAt(page, 1)).toHaveAccessibleName("Date");
+    await expect(date).toBeFocused();
     await move(page, "Move earlier Code").click();
     await expect.poll(() => emitted(page)).toHaveLength(2);
     expect((await emitted(page))[1]).toEqual({
@@ -275,12 +370,8 @@ test.describe("COL-11, focus stays on the pressed button of the moved column", (
       order: ["name", "code", "date"],
     });
     await expect(chooser(page)).toHaveCount(1);
-    await expect(
-      entry(page, 1).getByRole("button", {
-        name: "Move earlier Code",
-        exact: true,
-      }),
-    ).toBeFocused();
+    await expect(boxAt(page, 1)).toHaveAccessibleName("Code");
+    await expect(move(page, "Move earlier Code")).toBeFocused();
   });
 
   // A move the application does not follow leaves no claim on focus: a later press on a box, which the application
@@ -395,6 +486,28 @@ test.describe("COL-12, a move is announced once in the status region, when colum
   });
 
   // The position and the count are among all given columns, the hidden Code included, as the chooser lists them
+  test("press Move to start Date, columnState follows: Date moved to position 1 of 3", async ({
+    page,
+  }) => {
+    await page.goto("/columns.html");
+    const region = status(page);
+    const seen = await watchAdditions(region, "Date moved to position 1 of 3");
+    await openChooser(page);
+    await (await lineButton(page, "Move to start Date")).click();
+    await expect(region).toContainText("Date moved to position 1 of 3");
+    await frames(page);
+    expect(await seen.added()).toBe(1);
+  });
+
+  test("press Move to end Name, columnState follows: Name moved to position 3 of 3", async ({
+    page,
+  }) => {
+    await page.goto("/columns.html");
+    await openChooser(page);
+    await (await lineButton(page, "Move to end Name")).click();
+    await expect(status(page)).toContainText("Name moved to position 3 of 3");
+  });
+
   test("Code hidden, press Move later Name, the state follows: Name moved to position 2 of 3", async ({
     page,
   }) => {
@@ -481,25 +594,33 @@ test.describe("COL-12, a move is announced once in the status region, when colum
 
 // @spec("COL-30")
 test.describe("COL-30, every fixed word of the column order comes from a prop with an English default", () => {
-  test("moveEarlier and moveLater: the buttons' words, in German", async ({
+  // The page's German words (site/src/ColumnsPage.svelte) give `columnMore` as "Weitere Aktionen"
+  test("moveToStart, moveEarlier, moveLater, moveToEnd and columnMore: the buttons' words, in German", async ({
     page,
   }) => {
     await page.goto("/columns.html?words");
     await page.getByRole("button", { name: "Spalten", exact: true }).click();
     const dialog = page.getByRole("dialog", { name: "Spalten", exact: true });
     await expect(dialog).toHaveCount(1);
+    const named = (name: string) =>
+      dialog.getByRole("button", { name, exact: true });
     for (const label of ["Name", "Code", "Date"]) {
+      await expect(named(`Nach vorn ${label}`)).toHaveCount(1);
+      await expect(named(`Nach hinten ${label}`)).toHaveCount(1);
       await expect(
-        dialog.getByRole("button", { name: `Nach vorn ${label}`, exact: true }),
-      ).toHaveCount(1);
-      await expect(
-        dialog.getByRole("button", {
-          name: `Nach hinten ${label}`,
-          exact: true,
-        }),
+        named(`Weitere Aktionen ${label}`),
+        "could not check: no More actions in German",
       ).toHaveCount(1);
     }
-    await expect(dialog.getByRole("button", { name: /Move/ })).toHaveCount(0);
+    // Each line opened by its German "More actions" (the helper's words are English)
+    for (const label of ["Name", "Code", "Date"]) {
+      await named(`Weitere Aktionen ${label}`).click();
+      for (const words of ["Ganz nach vorn", "Ganz nach hinten"])
+        await expect(named(`${words} ${label}`)).toHaveCount(1);
+    }
+    await expect(dialog.getByRole("button", { name: /Move|More/ })).toHaveCount(
+      0,
+    );
   });
 
   test("columnMoved: the announcement, in German", async ({ page }) => {

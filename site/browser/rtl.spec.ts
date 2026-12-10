@@ -1,6 +1,7 @@
 // Right to left on the full page (spec/table.md I18N-02), in the default view of section 16 with the page's `dir=rtl`
 // view (spec/site.md FULL-08): the reading order follows the document order and the layout mirrors.
 import { expect, test, type Locator, type Page } from "./fixture.ts";
+import { eachLine, more } from "./columns-page.ts";
 import { tabKey } from "./reads.ts";
 
 test.use({ viewport: { width: 1280, height: 800 } });
@@ -153,7 +154,7 @@ test.describe("I18N-02: under dir=rtl the reading order is the document order an
     expect(first.x).toBeGreaterThanOrEqual(last.x + last.width - 0.5);
   });
 
-  test("the column chooser open: each later control in a line lies left of the one before, in every entry", async ({
+  test("the column chooser open: each later control in a line lies left of the one before, in every entry and in each open line", async ({
     page,
     browserName,
   }) => {
@@ -167,27 +168,39 @@ test.describe("I18N-02: under dir=rtl the reading order is the document order an
         dialog.evaluate((element) => element.contains(document.activeElement)),
       )
       .toBe(true);
-    const pairs = pairsOf(await walk(page, dialog, tabKey(browserName), true));
+    const stops = await walk(page, dialog, tabKey(browserName), true);
     await expect(dialog, "could not check: the dialog closed").toBeVisible();
     const columns = ["Name", "Code", "Date"];
-    // Each entry's width buttons form a pair in a line, and so do the move buttons of each column but the sticky Name
-    const found = (column: string, first: string, second: string) =>
-      pairs.some(
-        ({ earlier, later }) =>
-          earlier.name === `${first} ${column}` &&
-          later.name === `${second} ${column}`,
-      );
+    // The walk reached each entry's "More actions" (COL-41), so its pairs are of the entries as drawn
     expect(
-      [
-        ...columns
-          .filter((column) => !found(column, "Narrower", "Wider"))
-          .map((column) => `Narrower then Wider ${column}`),
-        ...["Code", "Date"]
-          .filter((column) => !found(column, "Move earlier", "Move later"))
-          .map((column) => `Move earlier then Move later ${column}`),
-      ],
-      "entries without the pair in a line",
+      columns.filter(
+        (column) =>
+          !stops.some((stop) => stop.name === `More actions ${column}`),
+      ),
+      "could not check: entries without More actions in the walk",
     ).toEqual([]);
-    expect(named(pairs)).toEqual([]);
+    expect(named(pairsOf(stops))).toEqual([]);
+    // Each entry's open line, in turn: "More actions" and the line's buttons in their order, boxes read together
+    await eachLine(page, columns, async (column) => {
+      const toggle = more(page, column);
+      const id = await toggle.getAttribute("aria-controls");
+      const buttons = page.locator(`[id="${id ?? ""}"]`).getByRole("button");
+      expect(
+        await buttons.count(),
+        `could not check: ${column}'s line holds no two buttons`,
+      ).toBeGreaterThanOrEqual(2);
+      const line = await Promise.all(
+        [toggle, ...(await buttons.all())].map(async (button) =>
+          button.evaluate((element) => {
+            const { top, bottom, right } = element.getBoundingClientRect();
+            const name = (element.textContent ?? "")
+              .replace(/\s+/g, " ")
+              .trim();
+            return { name, top, bottom, right };
+          }),
+        ),
+      );
+      expect(named(pairsOf(line)), `${column}'s open line`).toEqual([]);
+    });
   });
 });

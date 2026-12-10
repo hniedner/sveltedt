@@ -65,6 +65,77 @@ export async function openChooser(page: Page) {
   ).toBeFocused();
 }
 
+// The words of the buttons in the line an entry's "More actions" opens (COL-41), in their order
+export const LINE_WORDS = [
+  "Move to start",
+  "Move to end",
+  "Narrower",
+  "Wider",
+] as const;
+// An entry's "More actions" (COL-41), named by its words and the column's label
+export const more = (page: Page, label: string) =>
+  chooser(page).getByRole("button", {
+    name: `More actions ${label}`,
+    exact: true,
+  });
+// The chooser's button `name`. A button of the line "More actions" opens ("Move to start Code", "Wider Name") has its
+// entry's line opened first when it is absent: the one helper through which a test finds or presses such a button
+// (the words are the English defaults; a test of other words opens the line by its own "More actions" press). Any
+// other button ("Move earlier Code") is found as it is, after asserting it exists
+export async function lineButton(page: Page, name: string): Promise<Locator> {
+  const target = chooser(page).getByRole("button", { name, exact: true });
+  const words = LINE_WORDS.find((each) => name.startsWith(`${each} `));
+  if (words === undefined) {
+    await expect(target, `could not check: no button "${name}"`).toHaveCount(1);
+    return target;
+  }
+  if ((await target.count()) === 0) {
+    const toggle = more(page, name.slice(words.length + 1));
+    await expect(
+      toggle,
+      `could not check: no "More actions" opens the line of "${name}"`,
+    ).toHaveCount(1);
+    await toggle.click();
+    await expect(
+      target,
+      `could not check: "More actions" opened no "${name}"`,
+    ).toHaveCount(1);
+  }
+  return target;
+}
+// A press on an entry's "More actions", after asserting that the entry has one, so a chooser without it fails with
+// that and not with a click that waits for it
+export async function pressMore(page: Page, label: string) {
+  await expect(
+    more(page, label),
+    `could not check: no "More actions ${label}"`,
+  ).toHaveCount(1);
+  await more(page, label).click();
+}
+// Opens each entry's line in turn (one line is open at a time, COL-41) and runs `check` for its label with the line
+// open. A chooser without the entry's "More actions", or a line that did not open, fails ("could not check"), so a
+// check of what the line holds or lacks cannot pass on a closed one
+export async function eachLine(
+  page: Page,
+  labels: readonly string[],
+  check: (label: string) => Promise<void>,
+) {
+  for (const label of labels) {
+    const toggle = more(page, label);
+    await expect(
+      toggle,
+      `could not check: no "More actions ${label}"`,
+    ).toHaveCount(1);
+    if ((await toggle.getAttribute("aria-expanded")) !== "true")
+      await toggle.click();
+    await expect(
+      toggle,
+      `could not check: the line of ${label} is not open`,
+    ).toHaveAttribute("aria-expanded", "true");
+    await check(label);
+  }
+}
+
 // The header cell of a column, found by role and name as the chooser specs find the columns; the label starts the name
 // because the cell's controls (the sort button, "Filter Name") follow it
 export const headerOf = (page: Page, label: string) =>

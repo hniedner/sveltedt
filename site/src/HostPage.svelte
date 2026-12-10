@@ -23,7 +23,8 @@
   // r2's Name cell, through rowClass and cellClass (THEME-11); ?resizable, the columns resizable (COL-21), Code 200 px
   // wide, each next column state applied (THEME-58); ?chooser, the columns Id, Name and Code, all sortable and
   // resizable, each next column state applied, so the chooser opens (THEME-16); ?placeholder, the message
-  // `searchPlaceholder` "Name or id", for the search field of ?controls (THEME-66)
+  // `searchPlaceholder` "Name or id", for the search field of ?controls (THEME-66); ?compact, the `density` `'compact'`
+  // (COL-13)
   interface Item {
     id: string;
     name: string;
@@ -175,6 +176,7 @@
       ? { searchPlaceholder: "Name or id" }
       : undefined}
     {columnState}
+    density={params.has("compact") ? "compact" : "normal"}
     oncolumnstate={resizable
       ? (next: DataTableColumnState) => (columnState = next)
       : undefined}

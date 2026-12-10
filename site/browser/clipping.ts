@@ -69,10 +69,13 @@ export async function clipping(page: Page): Promise<Clipping> {
     };
     const dialog = [...root.querySelectorAll(".sdt-dialog")].find(shown);
 
-    // The visually hidden parts: the caption, the live regions and texts the class hides. Each must be clipped to at
-    // most 1 by 1 px, so the class cannot hide a visible element from the check
+    // The visually hidden parts: the caption, the live regions, texts the class hides and the skip link while it is
+    // not focused (A11Y-46). Each must be clipped to at most 1 by 1 px, so the class cannot hide a visible element
+    // from the check
     const parts = [
-      ...root.querySelectorAll("caption, [aria-live], .sdt-sr-only"),
+      ...root.querySelectorAll(
+        "caption, [aria-live], .sdt-sr-only, .sdt-skip:not(:focus)",
+      ),
     ];
     const shownHidden = parts
       .filter((el) => {

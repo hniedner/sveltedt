@@ -28,6 +28,8 @@ const table = {
 const caption: Values = {
   ...box("block", "absolute", "border-box"),
   ...sides("margin-*", "-1px"),
+  // At the inline start no negative margin: its box stays inside its block in right to left too (A11Y-52)
+  "margin-left": "0px",
   "caption-side": "top",
   "text-align": "start",
   clip: "rect(0px, 0px, 0px, 0px)",

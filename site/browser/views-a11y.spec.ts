@@ -4,6 +4,7 @@
 // A11Y-49). Right to left is rtl.spec.ts's.
 import { expect, test, type Locator, type Page } from "./fixture.ts";
 import { clipping, type Clipping } from "./clipping.ts";
+import { more, pressMore } from "./columns-page.ts";
 import { expectSpacing } from "./spacing.ts";
 import { pressLabel, tabKey } from "./reads.ts";
 import { walk } from "./tab-walk.ts";
@@ -54,8 +55,11 @@ async function sizes(scope: Locator) {
       );
       return point !== null && label.contains(point);
     };
+    // The skip link is shown only while focused (A11Y-46, which also reads its focused size)
+    const hidden = (element: Element) =>
+      element.matches(".sdt-skip:not(:focus)");
     return [...root.querySelectorAll(selector)]
-      .filter((element) => element.checkVisibility())
+      .filter((element) => element.checkVisibility() && !hidden(element))
       .map((element) => {
         const label = element.closest("label");
         const box = !element.matches('input[type="checkbox"]')
@@ -98,6 +102,27 @@ test.describe("A11Y-39: every pointer target is at least 24 by 24 CSS px while i
         const dialog = await openDialog(page, name);
         expect(small(await sizes(dialog))).toEqual([]);
       });
+
+    // The chooser's line holds more buttons (COL-41)
+    // Code's, not Name's: Name is sticky on this page and its line holds only Narrower and Wider, while Code's holds the
+    // far moves as well
+    test("the dialog of Columns open with Code's line open: its controls", async ({
+      page,
+    }) => {
+      await start(page);
+      const dialog = await openDialog(page, "Columns");
+      await pressMore(page, "Code");
+      await expect(
+        more(page, "Code"),
+        "could not check: Code's line did not open",
+      ).toHaveAttribute("aria-expanded", "true");
+      for (const name of ["Move to start Code", "Narrower Code"])
+        await expect(
+          dialog.getByRole("button", { name, exact: true }),
+          `could not check: Code's line shows no ${name}`,
+        ).toHaveCount(1);
+      expect(small(await sizes(dialog))).toEqual([]);
+    });
 
     // A box's target is its label: a press in the label's corner, away from the box, toggles it
     const PRESSES = [
@@ -514,5 +539,25 @@ test.describe("A11Y-49: with each dialog open the clipping check passes and the 
           await openDialog(page, name);
           expectClear(await clipping(page), true);
         });
+      // The chooser with Code's line open (COL-41), which holds the far moves and the widths: its buttons are in the
+      // check too (Name is sticky on this page, its line holds Narrower and Wider only)
+      test('the dialog of "Columns" open with Code\'s line open', async ({
+        page,
+      }) => {
+        await start(page, query);
+        if (query !== "") await expectSpacing(page);
+        const dialog = await openDialog(page, "Columns");
+        await pressMore(page, "Code");
+        await expect(
+          more(page, "Code"),
+          "could not check: Code's line did not open",
+        ).toHaveAttribute("aria-expanded", "true");
+        for (const name of ["Move to start Code", "Narrower Code"])
+          await expect(
+            dialog.getByRole("button", { name, exact: true }),
+            `could not check: Code's line shows no ${name}`,
+          ).toHaveCount(1);
+        expectClear(await clipping(page), true);
+      });
     });
 });

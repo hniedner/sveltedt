@@ -16,7 +16,14 @@
     hidden: readonly string[];
     words: Pick<
       DataTableMessages,
-      "columns" | "moveEarlier" | "moveLater" | "narrower" | "wider"
+      | "columns"
+      | "moveToStart"
+      | "moveEarlier"
+      | "moveLater"
+      | "moveToEnd"
+      | "columnMore"
+      | "narrower"
+      | "wider"
     >;
     oncolumnstate: (next: DataTableColumnState) => void;
     // Emits the move of column `id` to index `to` of the display order (COL-08)
@@ -34,12 +41,31 @@
     onmove,
     widthOf,
   }: Props = $props();
-  // A button's visible words and the label are one name: Svelte trims a bare space beside a tag, so it is a value
+  // A button's words and the label are one name: Svelte trims a bare space beside a tag, so it is a value
   const SPACE = " ";
+  // Each button's glyph (COL-43), drawn in its colour on a 16 by 16 grid: a step move an arrow with a stem, a far move
+  // an arrow to a bar, "More actions" three dots, the widths two arrows in or out; the dots take a thicker stroke
+  type Glyph =
+    (typeof MOVES)[number]["words"] | "columnMore" | "narrower" | "wider";
+  const GLYPHS: Record<Glyph, { d: string; width?: number }> = {
+    moveEarlier: { d: "M8 13V3M4 7l4-4 4 4" },
+    moveLater: { d: "M8 3v10M4 9l4 4 4-4" },
+    moveToStart: { d: "M3 2.5h10M8 14V6M4.5 9.5 8 6l3.5 3.5" },
+    moveToEnd: { d: "M3 13.5h10M8 2v8M4.5 6.5 8 10l3.5-3.5" },
+    columnMore: { d: "M3 8h.01M8 8h.01M13 8h.01", width: 2.5 },
+    narrower: {
+      d: "M1 8h5M3.5 5.5 6 8l-2.5 2.5M15 8h-5M12.5 5.5 10 8l2.5 2.5",
+    },
+    wider: { d: "M6 8H1M3.5 5.5 1 8l2.5 2.5M10 8h5M12.5 5.5 15 8l-2.5 2.5" },
+  };
   // Ties the button to its dialog, unique per table on the page
   const dialogId = $props.id();
-  // The button and its dialog, and how they open and close, as a filter dialog's (COL-27, COL-28)
-  const pop = new Popover();
+  // The entry whose line of rarer actions is open, by its column's id so the line follows a move; one at a time
+  // (COL-41)
+  let openId = $state<string | null>(null);
+  // The button and its dialog, and how they open and close, as a filter dialog's (COL-27, COL-28); a chooser opened
+  // again shows every line closed (COL-41)
+  const pop = new Popover(() => (openId = null));
   const isShown = (id: string) => !hidden.includes(id);
   // The one column left shown cannot be hidden (COL-03)
   const lastShown = $derived(
@@ -56,13 +82,24 @@
     event.currentTarget.checked = isShown(id);
     if (!locked(id)) oncolumnstate(nextColumnState(columnState, hidden, id));
   };
-  // The sticky columns come first and have no move buttons (STK-07); the first entry after them cannot move earlier,
-  // the last cannot move later (COL-10)
+  // The sticky columns come first and have no move buttons (STK-07). The four moves of an entry, in their order
+  // (COL-08): each gives the index its column goes to, among all the columns
   const pinned = $derived(
     columns.filter((column) => column.sticky === true).length,
   );
-  const atEnd = (index: number, step: -1 | 1) =>
-    index + step < pinned || index + step >= columns.length;
+  const MOVES = [
+    { words: "moveToStart", to: () => pinned },
+    { words: "moveEarlier", to: (index: number) => index - 1 },
+    { words: "moveLater", to: (index: number) => index + 1 },
+    { words: "moveToEnd", to: () => columns.length - 1 },
+  ] as const;
+  // The step moves stay on the entry's line; the far ones wait in the line "More actions" opens (COL-08, COL-41)
+  const STEP_MOVES = [MOVES[1], MOVES[2]];
+  const FAR_MOVES = [MOVES[0], MOVES[3]];
+  // A move that leaves the column where it is, or puts it among the sticky ones or past the last, cannot happen: the
+  // first entry after the sticky ones cannot move to the start or earlier, the last later or to the end (COL-10)
+  const atEnd = (index: number, to: number) =>
+    to === index || to < pinned || to >= columns.length;
   // The move button whose move was emitted, until the next columns, for the focus of COL-11
   let pressed: HTMLButtonElement | null = null;
   // A press focuses the button, also where a click does not (WebKit), so focus stays on it (COL-10); a move is
@@ -70,15 +107,26 @@
   const move = (
     event: MouseEvent & { currentTarget: HTMLButtonElement },
     index: number,
-    step: -1 | 1,
+    to: number,
   ) => {
     event.currentTarget.focus({ preventScroll: true });
-    if (atEnd(index, step)) return;
+    if (atEnd(index, to)) return;
     pressed = event.currentTarget;
-    onmove(columns[index].id, index + step);
+    onmove(columns[index].id, to);
   };
   // "Narrower", then "Wider"
   const STEPS = [-1, 1] as const;
+  // The id of an entry's open line, which its "More actions" controls (COL-41)
+  const lineId = (index: number) => `${dialogId}-line-${String(index)}`;
+  // A press on "More actions" focuses it, as a move's does (WebKit focuses no pressed button), and opens its entry's
+  // line, closing any other, or closes its own (COL-41)
+  const toggleLine = (
+    event: MouseEvent & { currentTarget: HTMLButtonElement },
+    id: string,
+  ) => {
+    event.currentTarget.focus({ preventScroll: true });
+    openId = openId === id ? null : id;
+  };
   // A press on "Narrower" or "Wider" focuses the button, as a move's does, and emits the width one step on, unless the
   // column is at that bound (COL-32); the table shows it only once `columnState` does (COL-35)
   const resize = (
@@ -91,19 +139,61 @@
     if (next !== size.now) size.resize(next);
   };
   // The list moves an entry by taking it out of the document, which drops focus from its button: after the new order
-  // is drawn, focus goes back to the pressed button, the moved column's (COL-11), unless it has gone elsewhere since
+  // is drawn, focus goes back to the pressed button, the moved column's (COL-11), unless it has gone elsewhere since.
+  // Where the focused control itself is gone (its column's line can no longer exist), focus stays in the dialog
+  // (COL-41)
   $effect(() => {
     void columns;
     untrack(() => {
       const lost = [document.body, null, pop.dialog].includes(
         document.activeElement as HTMLElement | null,
       );
-      if (pressed?.isConnected && pop.open && lost)
-        pressed.focus({ preventScroll: true });
+      if (pop.open && lost)
+        (pressed?.isConnected ? pressed : pop.dialog).focus({
+          preventScroll: true,
+        });
       pressed = null;
     });
   });
 </script>
+
+{#snippet moveButton(
+  step: (typeof MOVES)[number],
+  index: number,
+  label: string,
+)}
+  {@const to = step.to(index)}
+  <button
+    class="sdt-button"
+    type="button"
+    title={`${words[step.words]} ${label}`}
+    aria-disabled={atEnd(index, to) ? "true" : undefined}
+    onclick={(event) => move(event, index, to)}
+  >
+    {@render face(step.words, label)}
+  </button>
+{/snippet}
+
+<!-- A button's glyph, and its words and the column's label as its name only, which its `title` repeats (COL-43) -->
+{#snippet face(glyph: Glyph, label: string)}
+  <svg
+    aria-hidden="true"
+    focusable="false"
+    viewBox="0 0 16 16"
+    width="16"
+    height="16"
+  >
+    <path
+      d={GLYPHS[glyph].d}
+      fill="none"
+      stroke="currentColor"
+      stroke-width={GLYPHS[glyph].width ?? 1.5}
+      stroke-linecap="round"
+      stroke-linejoin="round"
+    />
+  </svg>
+  <span class="sdt-sr-only">{words[glyph]}{SPACE}{label}</span>
+{/snippet}
 
 <!-- The button "Columns" and the column chooser, a popover dialog named "Columns" that follows it in the document
      (section 12 of spec/table.md): one box per given column, in the columns' order, checked while it is shown (COL-02).
@@ -137,6 +227,11 @@
   {#if pop.open}
     {#each columns as column, index (column.id)}
       {@const size = widthOf(column.id)}
+      {@const movable = column.sticky !== true}
+      <!-- Open only while the line can hold a button: a column made sticky with no widths leaves none (COL-41) -->
+      {@const open = openId === column.id && (movable || size !== undefined)}
+      <!-- The entry's line: its box and label, then a column that can move has its step buttons, and an entry with a
+           far move or a width has "More actions" (COL-08, COL-41, COL-42) -->
       <div class="sdt-option">
         <label class={[locked(column.id) && "sdt-locked"]}>
           <input
@@ -147,47 +242,49 @@
           />
           {column.label}
         </label>
-        {#if column.sticky !== true}<button
-            class="sdt-button"
-            type="button"
-            aria-disabled={atEnd(index, -1) ? "true" : undefined}
-            onclick={(event) => move(event, index, -1)}
-          >
-            {words.moveEarlier}{SPACE}<span class="sdt-sr-only">
-              {column.label}
-            </span>
-          </button>
+        {#if movable}
+          {#each STEP_MOVES as step (step.words)}
+            {@render moveButton(step, index, column.label)}
+          {/each}
+        {/if}
+        {#if movable || size}
           <button
             class="sdt-button"
             type="button"
-            aria-disabled={atEnd(index, 1) ? "true" : undefined}
-            onclick={(event) => move(event, index, 1)}
+            title={`${words.columnMore} ${column.label}`}
+            aria-expanded={open}
+            aria-controls={open ? lineId(index) : undefined}
+            onclick={(event) => toggleLine(event, column.id)}
           >
-            {words.moveLater}{SPACE}<span class="sdt-sr-only">
-              {column.label}
-            </span>
-          </button>{/if}
+            {@render face("columnMore", column.label)}
+          </button>
+        {/if}
       </div>
-      <!-- While the columns are resizable, the entry's second line: its width buttons at the dialog's inline end, on
-           every entry, so toggling a box never changes an entry's height (COL-40) -->
-      {#if size}
-        <div class="sdt-option sdt-sizes">
-          {#each STEPS as step (step)}
-            <button
-              class="sdt-button"
-              type="button"
-              aria-disabled={steppedWidth(size.now, step) === size.now
-                ? "true"
-                : undefined}
-              onclick={(event) => resize(event, size, step)}
-            >
-              {step < 0 ? words.narrower : words.wider}{SPACE}<span
-                class="sdt-sr-only"
+      <!-- The line "More actions" opened: the far moves, then the width buttons while the columns are resizable, at the
+           dialog's inline end (COL-41, COL-32) -->
+      {#if open}
+        <div class="sdt-option sdt-sizes" id={lineId(index)}>
+          {#if movable}
+            {#each FAR_MOVES as step (step.words)}
+              {@render moveButton(step, index, column.label)}
+            {/each}
+          {/if}
+          {#if size}
+            {#each STEPS as step (step)}
+              {@const glyph = step < 0 ? "narrower" : "wider"}
+              <button
+                class="sdt-button"
+                type="button"
+                title={`${words[glyph]} ${column.label}`}
+                aria-disabled={steppedWidth(size.now, step) === size.now
+                  ? "true"
+                  : undefined}
+                onclick={(event) => resize(event, size, step)}
               >
-                {column.label}
-              </span>
-            </button>
-          {/each}
+                {@render face(glyph, column.label)}
+              </button>
+            {/each}
+          {/if}
         </div>
       {/if}
     {/each}

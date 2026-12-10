@@ -14,6 +14,7 @@ import {
   emitted,
   gripOf,
   headerOf,
+  lineButton,
   openChooser,
   set,
   settled,
@@ -350,9 +351,9 @@ test.describe("COL-36, the width words come from the messages", () => {
   });
 });
 
-// The chooser's width buttons, found by name in the open chooser; a press is the test runner's click
-const sizeButton = (page: Page, name: string) =>
-  chooser(page).getByRole("button", { name, exact: true });
+// The chooser's width buttons, found by name in the open chooser, their entry's line opened where it is not always
+// shown (COL-41); a press is the test runner's click
+const sizeButton = (page: Page, name: string) => lineButton(page, name);
 
 // @spec("COL-32")
 test.describe("COL-32, a press on Narrower or Wider emits once with the next width, nothing at the bound", () => {
@@ -365,7 +366,7 @@ test.describe("COL-32, a press on Narrower or Wider emits once with the next wid
     }) => {
       await start(page, { ...WIDTHS, name: from });
       await openChooser(page);
-      await sizeButton(page, name).click();
+      await (await sizeButton(page, name)).click();
       expect(await settled(page)).toEqual([stateOf({ ...WIDTHS, name: next })]);
     });
   for (const [name, from] of [
@@ -377,7 +378,7 @@ test.describe("COL-32, a press on Narrower or Wider emits once with the next wid
     }) => {
       await start(page, { ...WIDTHS, name: from });
       await openChooser(page);
-      const target = sizeButton(page, name);
+      const target = await sizeButton(page, name);
       await expect(target).toHaveAttribute("aria-disabled", "true");
       // Playwright treats aria-disabled as not enabled and would wait for ever, but a user's press lands (as COL-10)
       await target.click({ force: true });
@@ -398,7 +399,7 @@ test.describe("COL-34, a hidden column's width is passed on and used again when 
     });
     await expect(headerOf(page, "Code")).toHaveCount(0);
     await openChooser(page);
-    await sizeButton(page, "Wider Name").click();
+    await (await sizeButton(page, "Wider Name")).click();
     expect(await settled(page)).toEqual([
       { hidden: ["code"], widths: { ...WIDTHS, name: 210, code: 300 } },
     ]);
@@ -416,7 +417,7 @@ test.describe("COL-35, a press on Wider changes nothing on screen until columnSt
   }) => {
     await start(page, WIDTHS, "&still");
     await openChooser(page);
-    await sizeButton(page, "Wider Name").click();
+    await (await sizeButton(page, "Wider Name")).click();
     expect(await settled(page)).toEqual([stateOf({ ...WIDTHS, name: 210 })]);
     await expect(separator(page, "Name")).toHaveAttribute(
       "aria-valuenow",
@@ -434,13 +435,26 @@ test.describe("COL-36, the width buttons' words come from the messages", () => {
     await start(page, WIDTHS, "&words");
     await page.getByRole("button", { name: "Spalten", exact: true }).click();
     const dialog = page.getByRole("dialog", { name: "Spalten", exact: true });
-    for (const name of ["Schmaler Name", "Breiter Name"])
+    // The line of each entry opened by its German "More actions" (the page's `columnMore` is "Weitere Aktionen"), so
+    // the absence of the English words is that of a line that shows
+    for (const label of ["Name", "Code", "Date"]) {
+      const toggle = dialog.getByRole("button", {
+        name: `Weitere Aktionen ${label}`,
+        exact: true,
+      });
       await expect(
-        dialog.getByRole("button", { name, exact: true }),
+        toggle,
+        "could not check: no More actions in German",
       ).toHaveCount(1);
-    await expect(
-      dialog.getByRole("button", { name: /^(Narrower|Wider) / }),
-    ).toHaveCount(0);
+      await toggle.click();
+      for (const name of [`Schmaler ${label}`, `Breiter ${label}`])
+        await expect(
+          dialog.getByRole("button", { name, exact: true }),
+        ).toHaveCount(1);
+      await expect(
+        dialog.getByRole("button", { name: /^(Narrower|Wider) / }),
+      ).toHaveCount(0);
+    }
   });
 });
 

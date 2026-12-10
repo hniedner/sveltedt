@@ -219,10 +219,34 @@ export interface DataTableMessages {
   readonly reset: string;
   /** The label of the button that opens the column chooser, and the name of the chooser's dialog. */
   readonly columns: string;
-  /** The visible words of a chooser entry's button that moves its column one place earlier; its name adds the label. */
+  /**
+   * The words of a chooser entry's icon button that moves its column one place earlier; with the label they are its
+   * name and `title`.
+   */
   readonly moveEarlier: string;
-  /** The visible words of a chooser entry's button that moves its column one place later; its name adds the label. */
+  /**
+   * The words of a chooser entry's icon button that moves its column one place later; with the label they are its name
+   * and `title`.
+   */
   readonly moveLater: string;
+  /**
+   * The words of a chooser entry's icon button that moves its column to the start in one press; with the label they
+   * are its name and `title`. The start is that of the columns that can move: the sticky columns and the box column
+   * stay in front, so the column comes first after them. The move is announced with `columnMoved`, as a step is.
+   */
+  readonly moveToStart: string;
+  /**
+   * The words of a chooser entry's icon button that moves its column to the end in one press, last among the
+   * columns that can move; with the label they are its name and `title`. The move is announced with `columnMoved`,
+   * as a step is.
+   */
+  readonly moveToEnd: string;
+  /**
+   * The words of a chooser entry's icon button that opens the entry's line of rarer actions (`moveToStart`,
+   * `moveToEnd`, and `narrower` and `wider` while the columns are resizable), one entry's line at a time; with the
+   * label they are its name and `title`.
+   */
+  readonly columnMore: string;
   /**
    * The words the status region adds once a move, by the chooser or a grip, shows in `columnState`, called with the
    * moved column's label, its new position (from 1) among all given columns, hidden ones included, as the chooser
@@ -233,9 +257,15 @@ export interface DataTableMessages {
   ) => string;
   /** The name of a column's separator, which resizes it, called with the column's label. */
   readonly columnWidth: (label: string) => string;
-  /** The visible words of a chooser entry's button that makes its column one step narrower; its name adds the label. */
+  /**
+   * The words of a chooser entry's icon button that makes its column one step narrower; with the label they are its
+   * name and `title`.
+   */
   readonly narrower: string;
-  /** The visible words of a chooser entry's button that makes its column one step wider; its name adds the label. */
+  /**
+   * The words of a chooser entry's icon button that makes its column one step wider; with the label they are its name
+   * and `title`.
+   */
   readonly wider: string;
   /** The visible label and the name of the global search field. */
   readonly searchLabel: string;
@@ -273,6 +303,8 @@ export interface DataTableMessages {
   readonly selectPage: string;
   /** The header of the details column (`detail`), hidden visually: the column holds each row's details button. */
   readonly detailsColumn: string;
+  /** The link before the table's other controls that moves focus past the table, shown only while focused. */
+  readonly skipTable: string;
 }
 
 /**
@@ -376,8 +408,10 @@ export interface DataTableProps<Row> {
    * categorical one whose options are not loaded yet included), or a selected value that is no option of the column,
    * shows the invalid-input alert. So a selection restored from a URL or from storage is checked against the current
    * options before it is passed: leave the entry out while the options are empty, and otherwise keep the values that
-   * are options, plus `''` while `emptyOption` is true, for example
-   * `restored.filter((v) => v === "" ? filter.emptyOption === true : filter.options.some((o) => o.value === v))`.
+   * are options, plus `''` while `emptyOption` is true, each once (a value twice also shows the alert). With
+   * `restored` the stored `selected` list and `filter` the column's categorical filter, the entry's `selected` is
+   * `[...new Set(restored)].filter((v) =>
+   * v === "" ? filter.emptyOption === true : filter.options.some((o) => o.value === v))`.
    */
   filters?: Readonly<Record<string, DataTableFilterState>> | null;
   /**

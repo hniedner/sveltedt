@@ -10,7 +10,7 @@ is in [What SvelteDT does not do yet](not-yet.md). SvelteDT holds:
 - the wide table: the region scrolls sideways when the table is wider than it, and only then is a Tab stop, so the
   arrow keys scroll it once it has focus; its focus indicator is the browser's own ring, the caption is hidden visually
   and still names the table, hovering or focusing shows nothing new, and Tab follows the reading order (heading
-  controls, actions, the region, then the cells row by row). Proved in Chromium, Firefox and WebKit on the test site's
+  controls, actions, the region, then the cells row by row, after the skip link). Proved in Chromium, Firefox and WebKit on the test site's
   table page (`/table.html`). axe finds no serious or critical violation in the loading, failed, empty, ready, busy,
   focused-region and invalid-input states, there and on `/table-plain.html` (the package stylesheet, the site's layout
   rules and no token), whose focus ring also shows; axe's incomplete (undecidable) items are left to manual review.
@@ -20,6 +20,12 @@ is in [What SvelteDT does not do yet](not-yet.md). SvelteDT holds:
   stylesheet (without the package stylesheet the region is no scroll container, yet a table wider than it still makes
   it a stop); a height cap on the region is not supported (the region
   would scroll vertically without a stop); without `ResizeObserver` (a jsdom test) the region is never a stop;
+- the "Skip past table" link: the component's first Tab stop, hidden until it has focus and then shown over the
+  table's first corner, at least 24 by 24 CSS px; a press moves focus to an empty element at the component's end that
+  only script can focus, so the next Tab reaches the first control after the table (a `Pagination` placed there
+  included), and leaves the URL and history alone. Its words come from `messages.skipTable`. Proved in Chromium,
+  Firefox and WebKit on the test site's table and full pages; in forced colours (Chromium's emulation) its focus ring
+  shows;
 - the alert for invalid input (an empty caption, missing or duplicate column ids and labels, columns, or rows while
   ready, that are not a list, empty, duplicate or unreadable row ids), shown instead of a wrong table;
 - row ids that are strings or finite numbers, as server JSON gives them;
@@ -145,11 +151,13 @@ is in [What SvelteDT does not do yet](not-yet.md). SvelteDT holds:
   engines);
 - the columns, driven by the application's `columnState` (`hidden`, `order`, `widths`), which it keeps and stores: with
   `oncolumnstate`, the button "Columns" opens the column chooser, a dialog with a checkbox per column (the last shown
-  column cannot be hidden) and "Move earlier" and "Move later" per entry; each header cell holds a grip that takes
-  mouse, pen and touch drags to reorder. With `widths` the columns are resizable: each header cell ends with a
-  separator, a Tab stop that Left and Right move in steps of 10 px, Home and End to the narrowest (50 px) and the widest
-  (1000 px), and that takes a drag; the chooser's "Narrower" and "Wider" resize with one pointer and no drag. Every drag
-  has a way with one press and a way by keyboard. Each change calls `oncolumnstate` once with the whole next column
+  column cannot be hidden) and, on each entry's line, icon buttons named "Move earlier", "Move later" and "More
+  actions", the last opening a line with "Move to start" and "Move to end" and, while the columns are resizable,
+  "Narrower" and "Wider"; each header cell holds a grip that takes mouse, pen and touch drags to reorder. With
+  `widths` the columns are resizable: each header cell ends with a separator, a Tab stop that Left and Right move in
+  steps of 10 px, Home and End to the narrowest (50 px) and the widest (1000 px), and that takes a drag; the
+  chooser's "Narrower" and "Wider" resize with one pointer and no drag. Every drag has a way with one press and a way
+  by keyboard. Each change calls `oncolumnstate` once with the whole next column
   state and shows on screen only once `columnState` does; a move is announced. A hidden column keeps its place in the
   sort, which the table then states in words before the table, and its filter, whose badge is marked as a hidden
   column's. An invalid column state gets the alert. Proved by component tests, and in Chromium, Firefox and WebKit on

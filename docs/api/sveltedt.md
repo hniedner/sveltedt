@@ -135,6 +135,14 @@ The name of a badge's button, called with the badge's words.
 
 The label of the button that clears every applied filter.
 
+##### columnMore
+
+> `readonly` **columnMore**: `string`
+
+The words of a chooser entry's icon button that opens the entry's line of rarer actions (`moveToStart`,
+`moveToEnd`, and `narrower` and `wider` while the columns are resizable), one entry's line at a time; with the
+label they are its name and `title`.
+
 ##### columnMoved
 
 > `readonly` **columnMoved**: (`move`) => `string`
@@ -296,19 +304,38 @@ The status message while the rows load.
 
 > `readonly` **moveEarlier**: `string`
 
-The visible words of a chooser entry's button that moves its column one place earlier; its name adds the label.
+The words of a chooser entry's icon button that moves its column one place earlier; with the label they are its
+name and `title`.
 
 ##### moveLater
 
 > `readonly` **moveLater**: `string`
 
-The visible words of a chooser entry's button that moves its column one place later; its name adds the label.
+The words of a chooser entry's icon button that moves its column one place later; with the label they are its name
+and `title`.
+
+##### moveToEnd
+
+> `readonly` **moveToEnd**: `string`
+
+The words of a chooser entry's icon button that moves its column to the end in one press, last among the
+columns that can move; with the label they are its name and `title`. The move is announced with `columnMoved`,
+as a step is.
+
+##### moveToStart
+
+> `readonly` **moveToStart**: `string`
+
+The words of a chooser entry's icon button that moves its column to the start in one press; with the label they
+are its name and `title`. The start is that of the columns that can move: the sticky columns and the box column
+stay in front, so the column comes first after them. The move is announced with `columnMoved`, as a step is.
 
 ##### narrower
 
 > `readonly` **narrower**: `string`
 
-The visible words of a chooser entry's button that makes its column one step narrower; its name adds the label.
+The words of a chooser entry's icon button that makes its column one step narrower; with the label they are its
+name and `title`.
 
 ##### noMatch
 
@@ -374,6 +401,12 @@ text filter's field never shows it.
 > `readonly` **selectPage**: `string`
 
 The name of the box in the box column's header, which selects or clears the rows on the page (`onselectpage`).
+
+##### skipTable
+
+> `readonly` **skipTable**: `string`
+
+The link before the table's other controls that moves focus past the table, shown only while focused.
 
 ##### sortableHint
 
@@ -473,7 +506,8 @@ The refusal of a search or filter text longer than `maxLength`, called with `max
 
 > `readonly` **wider**: `string`
 
-The visible words of a chooser entry's button that makes its column one step wider; its name adds the label.
+The words of a chooser entry's icon button that makes its column one step wider; with the label they are its name
+and `title`.
 
 ***
 
@@ -599,8 +633,10 @@ The filters the server applied, by column id; null or absent: none. An entry for
 categorical one whose options are not loaded yet included), or a selected value that is no option of the column,
 shows the invalid-input alert. So a selection restored from a URL or from storage is checked against the current
 options before it is passed: leave the entry out while the options are empty, and otherwise keep the values that
-are options, plus `''` while `emptyOption` is true, for example
-`restored.filter((v) => v === "" ? filter.emptyOption === true : filter.options.some((o) => o.value === v))`.
+are options, plus `''` while `emptyOption` is true, each once (a value twice also shows the alert). With
+`restored` the stored `selected` list and `filter` the column's categorical filter, the entry's `selected` is
+`[...new Set(restored)].filter((v) =>
+v === "" ? filter.emptyOption === true : filter.options.some((o) => o.value === v))`.
 
 ##### getRowId
 
