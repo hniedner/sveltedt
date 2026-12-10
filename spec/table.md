@@ -4425,27 +4425,77 @@ closed, and focus that was on its buttons goes to the dialog.
 - Layer: real browser (Chromium, Firefox, WebKit).
 - Traces: PRD-B10, PRD-B11, PRD-B12, PRD-B32, PRD-A1.
 
-**COL-42** In each entry of the open column chooser, its box, its label and the buttons of its line (COL-08, COL-41)
-MUST follow in reading order, the last button of each line with its inline-end edge at the inline-end edge of the
-dialog's content box, with every entry's line closed and with one open; opening an entry's line MUST move nothing
-above that line.
-- Examples (the columns page; the test runs every row; positions within 1 px; the content box is the dialog's border
+**COL-42** In each entry of the open column chooser, its box, its label and those of "Move earlier", "Move later" and
+"More actions" it holds (COL-08, COL-41) MUST lie on one line in that reading order, and the buttons of the line "More
+actions" opens on a line below it in reading order, the last button of each line with its inline-end edge at the
+inline-end edge of the dialog's content box, with every entry's line closed and with one open; opening an entry's line
+MUST move nothing above that line.
+- Examples (the columns page; the test runs every row; positions within 1 px; "on one line" means the box's, the
+  label text's and each button's vertical centres within 1 px of each other; the content box is the dialog's border
   box less its border and padding):
 
   | Viewport | Page | Then |
   |---|---|---|
-  | 1280 by 800, 320 by 700 | as served, every line closed | in each entry: the box, the label, "Move earlier", "Move later", "More actions" in reading order; each line's last button at the content box's inline end |
+  | 1280 by 800, 320 by 700 | as served, every line closed | in each entry: the box, the label, "Move earlier", "Move later", "More actions" on one line, in reading order; each line's last button at the content box's inline end |
   | 1280 by 800, 320 by 700 | as served, Code's line open | the same, and Code's open line below "More actions Code", its last button at the content box's inline end |
   | 320 by 700 | with `widths` `{}`, Code's line open | the same, with the four buttons of Code's line |
   | 1280 by 800 | as served | press "More actions Code": every box, label and button above Code's open line at the place it had before |
   | 1280 by 800 | `dir="rtl"` on the page's `html` element | the rows above mirrored: reading order from the right, each line's last button at the content box's left edge |
+  | 320 by 700 | Code's label made "Code of the item as the supplier writes it on the delivery note, SupplierItemCodeOnTheDeliveryNote" | Code's label text on more than one line, within its place between the box and "Move earlier Code", its long word broken; the box and the three buttons on one line, each button 24 by 24; the dialog's `scrollWidth` at most its `clientWidth` (WCAG 1.4.10) |
 
 - Reason: the entry reads as the controls of its column in order, the step buttons and the rarer actions at the edge
   the eye returns to (the owner's call on #816, 2026-12-10); an opened line pushes down only what follows it, so the
-  control under the pointer stays put. The CSS values that draw it (font size, gaps, line breaks) are left to the
-  look, which the owner judges in the release preview; the targets' size is A11Y-39's.
+  control under the pointer stays put. One line per entry keeps a long list short, as those panels do; icon buttons
+  (COL-43) leave the label the room. A label longer than the room left wraps within its own place. The CSS values
+  that draw it (gaps, glyph shapes) are left to the look, which the owner judges in the release preview; the
+  targets' size is A11Y-39's and COL-43's.
 - Layer: real browser (Chromium, Firefox, WebKit).
 - Traces: PRD-B10, PRD-T17, PRD-A1.
+
+**COL-43** Each button of a chooser entry and of the line its "More actions" opens (COL-08, COL-32, COL-41) MUST show
+a glyph and no words, its words and the column's label being only its accessible name, and MUST have a `title` equal
+to that name. Its box MUST be 24 by 24 CSS px with its glyph centred. While it can act, its glyph MUST be muted, at a
+contrast of at least 3 against the dialog, and full while the pointer is over it (on a device that can hover) or it
+has focus; its border MUST be transparent but then, and while it is "More actions" with `aria-expanded="true"`. A
+button with `aria-disabled="true"` (COL-10, COL-32) MUST have the disabled colour, its glyph at half opacity and the
+button at full, and a transparent border, under the pointer and with focus too.
+- Examples (the columns page with `widths` `{}`, "Columns" pressed, then "More actions Code", so Code's entry shows
+  seven buttons; the test runs every row; "muted" and "full" as COL-13 defines them, full being the dialog's text
+  colour; "disabled colour" is `GrayText` by THEME-52's reference element, or `--sdt-control-disabled` where it is
+  set; "control border" is the muted colour as a `border-color`):
+
+  | Case | Check |
+  |---|---|
+  | each of Code's seven buttons | it holds one `svg` with `aria-hidden="true"` and `focusable="false"`; each of its text nodes lies in an element clipped to at most 1 by 1 CSS px; its accessible name is its words and "Code" ("Move earlier Code"), and its `title` that same string |
+  | each of Code's seven buttons | its box is 24 by 24 CSS px; its `svg`'s centre is within 1 px of the button's (THEME-16 checks the box on every host page) |
+  | "Move later Code" and "Move to end Code", focus on the dialog, the pointer outside it, in the light and the dark `color-scheme` | the button's `color` is muted, its contrast against the dialog's `background-color` at least 3; its `border-color` transparent |
+  | "More actions Code", focus on the dialog, the pointer outside it | its `color` is muted; its `border-color` is the control border |
+  | the pointer over "Move later Code" | its `color` is full, its `border-color` the control border |
+  | Tab moving focus to "Move later Code" | the same |
+  | on a device that cannot hover (`hasTouch`), the pointer over "Move later Code", focus on the dialog | its `color` is muted |
+  | Code moved first ("Move to start Code" pressed): "Move to start Code" focused and `aria-disabled="true"`, the pointer over it | its `color` is the disabled colour, its `svg`'s `opacity` 0.5 and its own 1, its `border-color` transparent; "Move earlier Code" at rest the same |
+  | `--sdt-control-border` set on the root element, focus on the dialog | "Move later Code"'s `color` is the token's value |
+  | forced colours, under the bundled Chromium's emulation (`forcedColors: 'active'`), Code moved first, focus on the dialog | "Move earlier Code"'s `color` is `GrayText` and "Move later Code"'s is not; every one of Code's buttons has a `border-color` that is not transparent (forced colours paint the transparent border in a system colour, so each button shows its edge there) |
+
+- Reason: a glyph per button keeps the entry on one line (COL-42), as the column panels of the advisor's survey (#816)
+  draw their actions; the words stay the name for screen readers and speech input, and the `title` shows them to a
+  pointer user who hovers, so no custom tooltip adds an Escape that would collide with the dialog's. Muted as the grip
+  (COL-13), the buttons recede behind the labels until in use; the glyph is a graphical object, so it keeps 3:1 (WCAG
+  1.4.11) at rest (MEASURED 2026-12-10 against the dialog's `Canvas`: 4.74 light in all three engines; dark 6.18 in
+  Chromium, 5.82 in Firefox, 5.92 in WebKit). A button that cannot act takes the disabled colour that every step button
+  has (PAGE-36) and its glyph at half opacity, since the muted and the disabled colours are near each other; the button
+  keeps full opacity, so its focus outline is not dimmed; WCAG 1.4.11 does not apply to it. Its border stays transparent
+  with focus, so a button that cannot act never looks as one that can; the engine's focus outline still shows where
+  focus is. The border shows as a filter button's does (THEME-51). The open "More actions" keeps its border as its state
+  beyond `aria-expanded`. Stated limits: the engines show a `title` neither on touch nor on keyboard focus, so those
+  users have the glyph and the screen reader the name; whether a screen reader skips a description equal to the name is
+  INFERRED, its check deferred with NVDA's to PRD-A5's milestone. In forced colours the glyph is the button's text
+  colour at rest and with focus alike (MEASURED 2026-12-10: Firefox under a Windows contrast theme mixed the muted
+  colour into a grey that focus changed, which A11Y-11's focus row caught) and the disabled one keeps `GrayText`; every
+  button shows its border there, which is the mode's own repaint and stays.
+- Layer: real browser (Chromium, Firefox, WebKit). The forced-colours row runs in the bundled Chromium only (A11Y-11's
+  stated limits, as COL-13's).
+- Traces: PRD-B10, PRD-B11, PRD-T17, PRD-A1, PRD-A2, PRD-A8.
 
 **COL-02** The column chooser MUST hold one checkbox per given column, named by its label, in the columns' order,
 checked exactly while the column is shown.
@@ -5153,14 +5203,13 @@ for them below, the computed value that the literal table of its test states.
   | the label of the chooser's checkbox with `aria-disabled="true"` (COL-03), Name and Code hidden | `color` is `GrayText`, by THEME-52's reference element, and the other labels' the dialog's text colour; with `--sdt-control-disabled` set on the root element, `color` is the token's value |
   | each label of the chooser | `display` (`flex`) and `align-items` (`center`); its text starts 8px (0.5rem) after its box's inline end, as a filter dialog's option's (THEME-52) |
   | every element above but the chooser's buttons, and each label of the chooser | `font-family`, `font-size` and `line-height` equal those of its parent element |
-  | the chooser's buttons | `font-family` equals that of its parent element; `font-size` is 0.875 times its parent's (COL-40), and `line-height` stands in the same proportion to the font size as its parent's (`normal` where the parent's is) |
+  | the chooser's buttons | `display` (`flex`, as a flex item's), `align-items` and `justify-content` (`center`), `box-sizing` (`border-box`), `width` and `height` (`24px`) and each `padding-*` (`0px`) (COL-43) |
 
   A checkbox keeps the engine's margin and font where no reset reaches it (MEASURED 2026-12-05: margin 3px 3px 3px
   4px in Chromium and Firefox, 3px 2px in WebKit, and the engine's font; Bootstrap 5.3's reboot gives 0 and the
   parent's), so the stylesheet sets both for the boxes of its dialogs, the filter dialog's options' included, and
   sets the space after a box itself: a space character in the host's font gave 4 to 4.5px (MEASURED 2026-12-05). The
-  chooser's buttons are compact (COL-40): a host whose `line-height` is a number, as Bootstrap's 1.5, gives them a
-  line height in that number's proportion to their own font size.
+  chooser's buttons show a glyph (COL-43): their box is set whole, so a host's padding or line height cannot grow it.
 - Reason: the column controls must look the same whatever the application loaded first (PRD-T11 (a)); a box that
   cannot be cleared is greyed as a step button that cannot act is (PAGE-36).
 - Layer: real browser (Chromium, Firefox, WebKit).

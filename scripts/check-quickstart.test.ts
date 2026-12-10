@@ -44,6 +44,14 @@ test("DOC-01: the table lists the quick start's files in README.md, the guides' 
       "docs/guides/connect-a-server.md",
       "consumer/src/routes/url-query/+page.svelte",
     ],
+    [
+      "docs/guides/cells-and-filters.md",
+      "consumer/src/routes/cells/+page.svelte",
+    ],
+    [
+      "docs/guides/cells-and-filters.md",
+      "consumer/src/lib/restored-selection.ts",
+    ],
     ["docs/guides/local-rows.md", "consumer/src/routes/local/+page.svelte"],
     ["docs/guides/own-server.md", "consumer/src/routes/transport/+page.svelte"],
     [

@@ -883,26 +883,6 @@ test.describe("PAGE-36", () => {
   }
 });
 
-// A chooser button's font: its parent's family, 0.875 times its size (COL-40), and its line-height in the same
-// proportion to its size as its parent's, `normal` where the parent's is
-const scaledFont = (locator: Locator) =>
-  locator.evaluateAll((elements) =>
-    elements.map((element) => {
-      const own = getComputedStyle(element);
-      const parent = getComputedStyle(element.parentElement as Element);
-      const size = (style: CSSStyleDeclaration) => parseFloat(style.fontSize);
-      const ratio = (style: CSSStyleDeclaration) =>
-        style.lineHeight === "normal"
-          ? "normal"
-          : (parseFloat(style.lineHeight) / size(style)).toFixed(3);
-      return {
-        family: own.fontFamily === parent.fontFamily,
-        size: (size(own) / size(parent)).toFixed(3),
-        lineHeight: ratio(own) === ratio(parent),
-      };
-    }),
-  );
-
 // @spec("THEME-16")
 test.describe("THEME-16", () => {
   for (const host of HOSTS) {
@@ -969,12 +949,16 @@ test.describe("THEME-16", () => {
       const buttons = dialog.getByRole("button");
       await expectEach(
         buttons,
-        box("block", ["0px"], ["2px", "8px"], LINE, { appearance: "none" }),
+        // THEME-10's region values and `appearance`, with the box COL-43 sets whole in place of the font row
+        box("flex", ["0px"], ["0px"], LINE, {
+          appearance: "none",
+          "align-items": "center",
+          "justify-content": "center",
+          width: "24px",
+          height: "24px",
+        }),
         13,
         [],
-      );
-      expect(await scaledFont(buttons)).toEqual(
-        Array(13).fill({ family: true, size: "0.875", lineHeight: true }),
       );
     });
     test(`on the ${host.name} host: the label of the chooser's aria-disabled box is grey, from the token when it is set`, async ({

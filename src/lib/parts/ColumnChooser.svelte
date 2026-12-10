@@ -41,8 +41,23 @@
     onmove,
     widthOf,
   }: Props = $props();
-  // A button's visible words and the label are one name: Svelte trims a bare space beside a tag, so it is a value
+  // A button's words and the label are one name: Svelte trims a bare space beside a tag, so it is a value
   const SPACE = " ";
+  // Each button's glyph (COL-43), drawn in its colour on a 16 by 16 grid: a step move an arrow with a stem, a far move
+  // an arrow to a bar, "More actions" three dots, the widths two arrows in or out; the dots take a thicker stroke
+  type Glyph =
+    (typeof MOVES)[number]["words"] | "columnMore" | "narrower" | "wider";
+  const GLYPHS: Record<Glyph, { d: string; width?: number }> = {
+    moveEarlier: { d: "M8 13V3M4 7l4-4 4 4" },
+    moveLater: { d: "M8 3v10M4 9l4 4 4-4" },
+    moveToStart: { d: "M3 2.5h10M8 14V6M4.5 9.5 8 6l3.5 3.5" },
+    moveToEnd: { d: "M3 13.5h10M8 2v8M4.5 6.5 8 10l3.5-3.5" },
+    columnMore: { d: "M3 8h.01M8 8h.01M13 8h.01", width: 2.5 },
+    narrower: {
+      d: "M1 8h5M3.5 5.5 6 8l-2.5 2.5M15 8h-5M12.5 5.5 10 8l2.5 2.5",
+    },
+    wider: { d: "M6 8H1M3.5 5.5 1 8l2.5 2.5M10 8h5M12.5 5.5 15 8l-2.5 2.5" },
+  };
   // Ties the button to its dialog, unique per table on the page
   const dialogId = $props.id();
   // The entry whose line of rarer actions is open, by its column's id so the line follows a move; one at a time
@@ -151,13 +166,33 @@
   <button
     class="sdt-button"
     type="button"
+    title={`${words[step.words]} ${label}`}
     aria-disabled={atEnd(index, to) ? "true" : undefined}
     onclick={(event) => move(event, index, to)}
   >
-    {words[step.words]}{SPACE}<span class="sdt-sr-only">
-      {label}
-    </span>
+    {@render face(step.words, label)}
   </button>
+{/snippet}
+
+<!-- A button's glyph, and its words and the column's label as its name only, which its `title` repeats (COL-43) -->
+{#snippet face(glyph: Glyph, label: string)}
+  <svg
+    aria-hidden="true"
+    focusable="false"
+    viewBox="0 0 16 16"
+    width="16"
+    height="16"
+  >
+    <path
+      d={GLYPHS[glyph].d}
+      fill="none"
+      stroke="currentColor"
+      stroke-width={GLYPHS[glyph].width ?? 1.5}
+      stroke-linecap="round"
+      stroke-linejoin="round"
+    />
+  </svg>
+  <span class="sdt-sr-only">{words[glyph]}{SPACE}{label}</span>
 {/snippet}
 
 <!-- The button "Columns" and the column chooser, a popover dialog named "Columns" that follows it in the document
@@ -195,6 +230,8 @@
       {@const movable = column.sticky !== true}
       <!-- Open only while the line can hold a button: a column made sticky with no widths leaves none (COL-41) -->
       {@const open = openId === column.id && (movable || size !== undefined)}
+      <!-- The entry's line: its box and label, then a column that can move has its step buttons, and an entry with a
+           far move or a width has "More actions" (COL-08, COL-41, COL-42) -->
       <div class="sdt-option">
         <label class={[locked(column.id) && "sdt-locked"]}>
           <input
@@ -205,29 +242,24 @@
           />
           {column.label}
         </label>
-      </div>
-      <!-- The entry's line: a column that can move has its step buttons, and an entry with a far move or a width has
-           "More actions" (COL-08, COL-41) -->
-      {#if movable || size}
-        <div class="sdt-option sdt-moves">
-          {#if movable}
-            {#each STEP_MOVES as step (step.words)}
-              {@render moveButton(step, index, column.label)}
-            {/each}
-          {/if}
+        {#if movable}
+          {#each STEP_MOVES as step (step.words)}
+            {@render moveButton(step, index, column.label)}
+          {/each}
+        {/if}
+        {#if movable || size}
           <button
             class="sdt-button"
             type="button"
+            title={`${words.columnMore} ${column.label}`}
             aria-expanded={open}
             aria-controls={open ? lineId(index) : undefined}
             onclick={(event) => toggleLine(event, column.id)}
           >
-            {words.columnMore}{SPACE}<span class="sdt-sr-only">
-              {column.label}
-            </span>
+            {@render face("columnMore", column.label)}
           </button>
-        </div>
-      {/if}
+        {/if}
+      </div>
       <!-- The line "More actions" opened: the far moves, then the width buttons while the columns are resizable, at the
            dialog's inline end (COL-41, COL-32) -->
       {#if open}
@@ -239,19 +271,17 @@
           {/if}
           {#if size}
             {#each STEPS as step (step)}
+              {@const glyph = step < 0 ? "narrower" : "wider"}
               <button
                 class="sdt-button"
                 type="button"
+                title={`${words[glyph]} ${column.label}`}
                 aria-disabled={steppedWidth(size.now, step) === size.now
                   ? "true"
                   : undefined}
                 onclick={(event) => resize(event, size, step)}
               >
-                {step < 0 ? words.narrower : words.wider}{SPACE}<span
-                  class="sdt-sr-only"
-                >
-                  {column.label}
-                </span>
+                {@render face(glyph, column.label)}
               </button>
             {/each}
           {/if}

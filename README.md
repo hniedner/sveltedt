@@ -240,6 +240,8 @@ names the region by its caption, and its update of 5 October 2026 says a focusab
 
 - [Connect a server](docs/guides/connect-a-server.md): the connection helper and a DataTables server-side route.
 - [Rows the application holds](docs/guides/local-rows.md): the local data source, in the browser and on a server.
+- [Cells and filters](docs/guides/cells-and-filters.md): a link and a formatted number in a cell, a text and a
+  categorical filter, and the `heading` and `actions` snippets.
 - [Answer the table from your own server](docs/guides/own-server.md): the query each change sets, answers out of
   order, Cancel and Try again with your own transport.
 - [A button that opens a panel](docs/guides/panels.md): the application's own panel in the `panels` snippet.
