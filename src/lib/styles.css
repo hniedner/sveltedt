@@ -664,8 +664,8 @@
 }
 
 /* A row's box and the header box sit in a label that is their pointer target (A11Y-39): a band across the cell's
-   content width, at least 24 by 24 px. A block around the box's own line, so the box stays where it was drawn and a
-   one-line row keeps its height */
+   content width, at least 24 by 24 px. A block around the box's own line, so on a line of 24 px or more the box stays
+   where it was drawn and no row grows; on a shorter line the line sits at the label's top */
 /* @spec("A11Y-39") */
 .sdt-box {
   display: block;

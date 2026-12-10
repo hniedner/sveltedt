@@ -36,15 +36,28 @@ async function openDialog(page: Page, name: (typeof DIALOGS)[number]) {
 }
 
 // Each shown target's name and size inside `scope`, a box's from the label that wraps it (its target); a box with no
-// such label is listed at size 0. Could not check when no target is shown
+// such label, or whose label the pointer does not hit at its centre once scrolled into view, is listed at size 0.
+// Could not check when no target is shown
 async function sizes(scope: Locator) {
   const found = await scope.evaluate((root, selector) => {
+    const hit = (label: Element): boolean => {
+      label.scrollIntoView({ block: "center", inline: "center" });
+      const rect = label.getBoundingClientRect();
+      const point = document.elementFromPoint(
+        rect.x + rect.width / 2,
+        rect.y + rect.height / 2,
+      );
+      return point !== null && label.contains(point);
+    };
     return [...root.querySelectorAll(selector)]
       .filter((element) => element.checkVisibility())
       .map((element) => {
-        const box = element.matches('input[type="checkbox"]')
-          ? element.closest("label")?.getBoundingClientRect()
-          : element.getBoundingClientRect();
+        const label = element.closest("label");
+        const box = !element.matches('input[type="checkbox"]')
+          ? element.getBoundingClientRect()
+          : label && hit(label)
+            ? label.getBoundingClientRect()
+            : undefined;
         const name =
           element.getAttribute("aria-label") ??
           element.closest("label")?.textContent?.trim() ??
@@ -109,40 +122,59 @@ test.describe("A11Y-39: every pointer target is at least 24 by 24 CSS px while i
       });
   });
 
-  // The label changes the hit area only: each box of the header, r1 (one line) and r2 (five lines) is where it is
-  // drawn with the label unwrapped, and every row as tall; the label draws nothing of its own, also under the pointer
+  // The label changes the hit area only, on the full page (fixed 40 px box column, a line of 24 px or more): each box
+  // of the header, r1 (one line) and r2 (five lines) is where it is drawn with the label unwrapped, no row is taller,
+  // and each label fills its cell's content width. The header's and r1's labels draw nothing of their own, unfocused,
+  // under the pointer, focused by keyboard and checked
   for (const density of ["normal", "compact"] as const)
     test(`density ${density}: the labels move no box, grow no row and draw nothing`, async ({
       page,
+      browserName,
     }) => {
       await page.goto(
         density === "compact" ? "/full.html?density=compact" : "/full.html",
       );
       await expect(page.locator("table tbody tr")).toHaveCount(30);
       const names = ["Select all rows on this page", "Select r1", "Select r2"];
-      const label = page
-        .getByRole("checkbox", { name: "Select r1", exact: true })
-        .locator("xpath=ancestor::label[1]");
-      const own = () =>
-        label.evaluate((element) => {
-          const style = getComputedStyle(element);
-          return {
-            background: `${style.backgroundColor} ${style.backgroundImage}`,
-            border: style.borderWidth,
-            outline: style.outlineStyle,
-            shadow: style.boxShadow,
-          };
+      for (const name of names.slice(0, 2)) {
+        const box = page.getByRole("checkbox", { name, exact: true });
+        const label = box.locator("xpath=ancestor::label[1]");
+        const own = () =>
+          label.evaluate((element) => {
+            const style = getComputedStyle(element);
+            return {
+              background: `${style.backgroundColor} ${style.backgroundImage}`,
+              border: style.borderWidth,
+              outline: style.outlineStyle,
+              shadow: style.boxShadow,
+              opacity: style.opacity,
+              cursor: style.cursor,
+            };
+          });
+        const unfocused = await own();
+        expect(unfocused).toMatchObject({
+          background: "rgba(0, 0, 0, 0) none",
+          border: "0px",
+          outline: "none",
+          shadow: "none",
+          opacity: "1",
         });
-      const nothing = {
-        background: "rgba(0, 0, 0, 0) none",
-        border: "0px",
-        outline: "none",
-        shadow: "none",
-      };
-      expect(await own()).toEqual(nothing);
-      await label.hover();
-      expect(await own()).toEqual(nothing);
-      await page.mouse.move(0, 0);
+        await label.hover();
+        expect(await own(), `${name}, under the pointer`).toEqual(unfocused);
+        await page.mouse.move(0, 0);
+        await page.locator("h1").click();
+        await page.keyboard.press(tabKey(browserName));
+        await box.focus();
+        expect(
+          await box.evaluate((element) => element.matches(":focus-visible")),
+          "could not check: the box is not focused by keyboard",
+        ).toBe(true);
+        expect(await own(), `${name}, focused`).toEqual(unfocused);
+        await page.locator("h1").click();
+        await box.check();
+        expect(await own(), `${name}, checked`).toEqual(unfocused);
+        await box.uncheck();
+      }
       const geometry = await page.evaluate((labels) => {
         const read = () => ({
           boxes: labels.map((name) => {
@@ -155,11 +187,30 @@ test.describe("A11Y-39: every pointer target is at least 24 by 24 CSS px while i
             (row) => row.getBoundingClientRect().height,
           ),
         });
+        // Each label's width less its cell's content width (the cell's width without padding and borders)
+        const fill = labels.map((name) => {
+          const label = document.querySelector(
+            `input[aria-label="${name}"]`,
+          )?.parentElement;
+          const cell = label?.parentElement;
+          if (!label || !cell) return Number.NaN;
+          const style = getComputedStyle(cell);
+          const sides = [
+            style.paddingLeft,
+            style.paddingRight,
+            style.borderLeftWidth,
+            style.borderRightWidth,
+          ].reduce((sum, value) => sum + parseFloat(value), 0);
+          return (
+            label.getBoundingClientRect().width -
+            (cell.getBoundingClientRect().width - sides)
+          );
+        });
         const wrapped = read();
         const labelsShown = [...document.querySelectorAll(".sdt-box")];
         for (const element of labelsShown)
           element.replaceWith(...element.childNodes);
-        return { wrapped, unwrapped: read(), count: labelsShown.length };
+        return { wrapped, unwrapped: read(), count: labelsShown.length, fill };
       }, names);
       expect(geometry.count, "could not check: no label").toBe(31);
       for (const [index, [x, y]] of geometry.wrapped.boxes.entries()) {
@@ -173,9 +224,63 @@ test.describe("A11Y-39: every pointer target is at least 24 by 24 CSS px while i
           Math.abs((y ?? 0) - (uy ?? 0)),
           names[index],
         ).toBeLessThanOrEqual(1);
+        expect(
+          Math.abs(geometry.fill[index] ?? Number.NaN),
+          `${names[index]}: the label fills its cell's width`,
+        ).toBeLessThanOrEqual(0.5);
       }
-      expect(geometry.wrapped.rows).toEqual(geometry.unwrapped.rows);
+      for (const [index, height] of geometry.wrapped.rows.entries())
+        expect(height, `row ${index}`).toBeLessThanOrEqual(
+          (geometry.unwrapped.rows[index] ?? 0) + 0.5,
+        );
     });
+
+  // Below a line of 24 px the label is taller than the box's line, which sits at its top: the box is (24 - line) / 2
+  // px higher than unwrapped. The selection page (no resizable columns) with a 14 px font on a 20 px line: 2 px, and
+  // no row taller
+  test("a 20 px line: the box sits 2 px higher than unwrapped, no row taller", async ({
+    page,
+  }) => {
+    await page.route("**/assets/styles-*.css", async (route) => {
+      const answer = await route.fetch();
+      await route.fulfill({
+        response: answer,
+        body: `${await answer.text()}\n.sdt { font-size: 14px; line-height: 20px }`,
+      });
+    });
+    await page.goto("/select.html");
+    const box = page.getByRole("checkbox", {
+      name: "Select row Beta",
+      exact: true,
+    });
+    expect(
+      await box.evaluate((element) => getComputedStyle(element).lineHeight),
+      "could not check: the line is not 20 px",
+    ).toBe("20px");
+    const read = () =>
+      page.evaluate(() => ({
+        box:
+          document
+            .querySelector('input[aria-label="Select row Beta"]')
+            ?.getBoundingClientRect().y ?? Number.NaN,
+        rows: [...document.querySelectorAll(".sdt tr")].map(
+          (row) => row.getBoundingClientRect().height,
+        ),
+      }));
+    const wrapped = await read();
+    await page.evaluate(() => {
+      for (const label of document.querySelectorAll(".sdt-box"))
+        label.replaceWith(...label.childNodes);
+    });
+    const unwrapped = await read();
+    expect(Math.abs(unwrapped.box - wrapped.box - 2)).toBeLessThanOrEqual(0.5);
+    // On this page no row grows: its rows are taller than the label for other reasons (padding, the header's controls)
+    expect(wrapped.rows.length).toBeGreaterThan(0);
+    for (const [index, height] of wrapped.rows.entries())
+      expect(height, `row ${index}`).toBeLessThanOrEqual(
+        (unwrapped.rows[index] ?? 0) + 0.5,
+      );
+  });
 
   // A Shift press on a label away from its box selects no text: the label takes no part in the page's text selection,
   // so a press on r3's label and a Shift press on r8's highlight no band of rows (Firefox passes neither to its box)

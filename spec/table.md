@@ -5949,11 +5949,17 @@ target is the `label` that wraps it, which every checkbox of the component has.
   Spacing between targets is not relied on, which is stricter than PRD-A6 allows. A press on a box's label away
   from the box is the box's: on a row box's label it emits one `onselectrow`, on the header box's one `onselectpage`,
   and it toggles a filter option or a chooser entry. The label of a row box and of the header box (class `sdt-box`,
-  THEME-50) is a block across its cell's content width, at least 24 px tall, with no style a user sees: each box is
-  where it is drawn without the label, within 1 px, and no row is taller; a press on one label and a Shift press on
-  another select no text. Stated limit: Firefox passes no press with a
-  modifier from a label to its box, so a Shift press on a row box's label away from the box emits nothing there
-  (Chromium and WebKit emit SEL-04's range event); a Shift press on the box itself is a range in every engine.
+  THEME-50) is a block across its cell's content width, at least 24 by 24 px, with no style a user sees (unfocused,
+  under the pointer, focused and checked), and a press on one label and a Shift press on another select no text. On
+  a line of 24 px or more, as the full page's, each box is where it is drawn without the label, within 1 px, and no
+  row is taller; on a shorter line the box sits (24 - line) / 2 px higher (on the selection page with a 20 px line:
+  2 px, and no row taller there). Without resizable columns the box column is at least 24 px wide and takes its share
+  of the free width.
+  Stated limits: Firefox passes no press with a modifier from a label to its box, so a Shift press on a row box's
+  label away from the box emits nothing there (Chromium and WebKit emit SEL-04's range event); a Shift press on the
+  box itself is a range in every engine. A browser without the unprefixed `user-select` (the stylesheet sets it in an
+  `@supports` block, THEME-57) may extend the text selection on a Shift press on a label, as a press beside the box
+  always did.
 - Reason: WCAG 2.5.8 (PRD-A6, section 4.3); its Understanding document defines a target as the "region of the display
   that will accept a pointer action", and a label passes its press to its box.
 - Layer: real browser (Chromium, Firefox, WebKit).
