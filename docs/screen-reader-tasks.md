@@ -7,7 +7,7 @@ by Guidepup, on every push to main, on pull requests into main that change the c
 
 ## How to read a row
 
-- **Page** is a page of the test site (`?answer`: the page applies each filter at once, as an application does);
+- **Page** is a page of the test site (`?answer`: the page applies each filter change at once, as an application does);
   **Keys** are NVDA's keys in browse mode, pressed from where the row before left the reader. The test holds the keys
   in its code; this column describes them for a person and is not read by it.
 - **Phrases**: every phrase in backticks must be in the one announcement that row's last key produced, on word
@@ -16,10 +16,10 @@ by Guidepup, on every push to main, on pull requests into main that change the c
 - **Source** says why a phrase is right. Two kinds: the component's own text, from a statement of the
   [table specification](../spec/table.md) (a name, a message), and NVDA's own word for a role, state or position the
   statement requires ("button", "row 1", "current page"). NVDA's words in N1 to N3 were heard in the spike runs of
-  decisions 009 and 010; those of N4 to N10 are first heard by the Windows workflow's first run, and those of N12 to
-  N19 in two measuring runs in all three browsers (#638), which fixes a word NVDA says differently for the same role or
-  state. A newer NVDA that rewords one of its own words changes that phrase
-  here; that is not a defect.
+  decisions 009 and 010; those of N4 to N11 are first heard by the Windows workflow's first run, and those of N12 to
+  N19 in its runs 48436858650 and 48437625328 in all three browsers; a first hearing fixes a word NVDA says differently
+  for the same role or state. A newer NVDA that rewords one of its own words changes that phrase here; that is not a
+  defect.
 - **Mark** is empty, or `not run: #N` when the reader says the phrase wrongly or not at all. Such a row keeps its
   expected phrase, the test skips its check, and issue #N holds the fault. A phrase is never changed to match what a
   reader said wrongly.
@@ -42,14 +42,16 @@ by Guidepup, on every push to main, on pull requests into main that change the c
 | N12 | filter-dialog?answer | Find a filter button                    | Tab                                                                                                       | `Filter Name` `button` `collapsed`                                  | FILT-29 (the button's name), FILT-11 (`aria-expanded` false while closed); NVDA's words for a button and its state                                        |               |
 | N13 | filter-dialog?answer | Open its dialog                         | Enter                                                                                                     | `Name filter` `dialog` `Filter Name text` `edit`                    | FILT-02 (the dialog's name), FILT-12 (focus on its first field); NVDA's words for a dialog and a text field                                               |               |
 | N14 | filter-dialog?answer | Close it                                | Escape, twice: the first leaves NVDA's focus mode, which the field turned on, and does not reach the page | `Filter Name` `button`                                              | FILT-07 (Escape closes the dialog, focus back on its button)                                                                                              |               |
-| N15 | filter-dialog?answer | Hear that it is closed                  | None: N14's announcement                                                                                  | `collapsed`                                                         | FILT-11 (`aria-expanded` false once closed); NVDA's word for it                                                                                           | not run: #753 |
+| N15 | filter-dialog?answer | Hear that it is closed                  | None: N14's announcement                                                                                  | `collapsed`                                                         | FILT-11 (`aria-expanded` false once closed); NVDA's word for it. Not run in any browser, as a mark is per row; only Firefox says it wrongly               | not run: #753 |
 | N16 | filter-dialog?answer | Open a filter with options              | Tab, then Enter                                                                                           | `Status filter` `dialog` `Active` `check box` `not checked`         | FILT-02, FILT-12, FILT-17 (the options); NVDA's words for a check box and its state                                                                       |               |
 | N17 | filter-dialog?answer | Choose an option                        | Space                                                                                                     | `checked`                                                           | FILT-04; NVDA's word for the new state. The test also checks the announcement does not hold "not checked"                                                 |               |
 | N18 | filter-dialog?answer | Find the filter's badge                 | Escape, then Shift+Tab three times: Filter Name, Clear column filters, the badge                          | `Clear filter Status: Active` `button`                              | FILT-08 and FILT-22 (the badge's name), FILT-31 (the order)                                                                                               |               |
-| N19 | filter-dialog?answer | Remove the filter by its badge          | Enter                                                                                                     | `Filter Status` `button`                                            | FILT-09, FILT-24 (focus moves to the column's filter button)                                                                                              |               |
+| N19 | filter-dialog?answer | Remove the filter by its badge          | Enter                                                                                                     | `Filter Status` `button`                                            | FILT-24 (focus moves to the column's filter button); the test also checks that the badge is gone (FILT-09)                                                |               |
 
 ## Not in this script yet
 
-Loading, Cancel and Try again (#749); row selection (#750); moving a column (#751); the order of a sort button with two
-sorted columns (SORT-06's rank) and `aria-sort` on a sorted header heard through table navigation (A11Y-03) (#752).
+A filter's refused input and its alert, a find field's "No options match.", the description "Press Enter to apply.",
+the row count after a filter, and "Clear column filters" (#754); loading, Cancel and Try again (#749); row selection
+(#750); moving a column (#751); the order of a sort button with two sorted columns (SORT-06's rank) and `aria-sort` on
+a sorted header heard through table navigation (A11Y-03) (#752).
 VoiceOver is not driven in CI (PRD-A5); its keys differ, its tasks are these.

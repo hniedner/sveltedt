@@ -378,7 +378,8 @@ test("a filter: its button, its dialog, an option and its badge", async ({
     await nvda.press("Enter");
     check(rows, "N13", await nvda.lastSpokenPhrase());
     // The field put NVDA in focus mode; the first Escape only leaves it, says nothing and never reaches the page
-    // (measured in all three browsers, #638), so it is not captured: a capture that heard nothing would wait 15 s
+    // (measured in all three browsers, #638), so it is not captured: a capture that heard nothing would wait 15 s. Were
+    // a later NVDA to pass that key to the page, the dialog would close on it and N14 would fail as a silent key
     await nvda.press("Escape", { capture: false });
     await nvda.press("Escape");
     const closed = await nvda.lastSpokenPhrase();
@@ -400,6 +401,13 @@ test("a filter: its button, its dialog, an option and its badge", async ({
     check(rows, "N18", await nvda.lastSpokenPhrase());
     await nvda.press("Enter");
     check(rows, "N19", await nvda.lastSpokenPhrase());
+    // The press removed the filter (FILT-09): the page applied the emptied record, so the badge is gone
+    await expect
+      .soft(
+        page.getByRole("button", { name: "Clear filter Status: Active" }),
+        "N19: the badge is gone",
+      )
+      .toHaveCount(0);
     requireFront(rows, "after the last key", testInfo, await settled());
     handledAll(rows, DRIVEN.filters);
   } finally {
