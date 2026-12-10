@@ -43,12 +43,17 @@ export function refusal(
   );
 }
 
-// The refusal of a whole query: the first sort entry, then the first filter, whose column id no map entry serves
-export const refusalOf = (
+// The refusal of a whole query: a field that breaks its type (CONN-53, CONN-54), else the first sort entry, then the
+// first filter, whose column id no map entry serves
+export function refusalOf(
   columns: readonly ConnectionColumn[],
-  query: HeldQuery,
-): Error | undefined =>
-  refusal(columns, query.sort, Object.keys(query.filters));
+  query: unknown,
+): Error | undefined {
+  const held = misfit(query);
+  return held instanceof Error
+    ? held
+    : refusal(columns, held.sort, Object.keys(held.filters));
+}
 
 // A filter state as its type says: a text filter's text, or a categorical filter's selected values, each a string
 const isFilterState = (state: unknown): boolean =>
@@ -67,7 +72,7 @@ const isTexts = (values: unknown): boolean =>
 // A written query with its defaults filled, read once, or its refusal when it breaks its type, in plain JavaScript or
 // parsed from text (CONN-53): the refusal names the first field, in the query's order, that the type does not allow
 export function misfit(query: unknown): HeldQuery | Error {
-  if (!isObject(query)) return new Error("The query written is not an object.");
+  if (!isObject(query)) return new Error("The query is not an object.");
   const held = hold(query as unknown as DataTableQuery);
   const field = firstFault<string>([
     ["sort", () => !isListOf(held.sort, isSortEntry)],
@@ -83,7 +88,7 @@ export function misfit(query: unknown): HeldQuery | Error {
   ]);
   return field === null
     ? held
-    : new Error(`The query written has a ${field} its type does not allow.`);
+    : new Error(`The query has a ${field} its type does not allow.`);
 }
 
 // A new empty search for each use: in the JSON form the application holds the request, and an edit must reach no other
@@ -172,18 +177,17 @@ export function toParams(
  * reads only `columns` and `form`, so the helper's whole options object can be passed. A `URLSearchParams` in the
  * bracketed (default) or dotted form, the plain object for `form: "json"` ({@link ConnectionRequestFor}).
  *
- * Throws, with the message `onerror` would receive, when a sort entry or a filter names a column id that no map entry
- * serves. It does not check `query` against its type: build a query read from the page's address field by field, as
- * the connection guide's "Reading and writing the query" says. Exported from `./connection`, whose `svelte` condition a
- * SvelteKit server resolves; a server that is not built by a Svelte-aware bundler cannot import it.
+ * Throws, with the message `onerror` would receive, when a field of `query` breaks its type (as a written query is
+ * refused) or a sort entry or a filter names a column id that no map entry serves. Exported from `./connection`, whose
+ * `svelte` condition a SvelteKit server resolves; a server that is not built by a Svelte-aware bundler cannot import
+ * it.
  */
 export function createConnectionRequest<
   Options extends ConnectionRequestOptions,
 >(options: Options, query: ConnectionQuery): ConnectionRequestFor<Options> {
-  const held = hold(query);
-  const refused = refusalOf(options.columns, held);
+  const refused = refusalOf(options.columns, query);
   if (refused !== undefined) throw refused;
-  const request = buildRequest(options.columns, held, 1);
+  const request = buildRequest(options.columns, hold(query), 1);
   return (
     options.form === "json"
       ? request

@@ -216,10 +216,10 @@ give it, so replace them rather than change them in place.
 
 A query read from the page's address is text anyone can put in a link. Build it field by field from what you parsed:
 sort ids of the table's sortable columns, each once, with their allowed directions; filters of the kinds and options
-each column's filter has; a limit from your page sizes. Never pass parsed JSON through, neither as the helper's `query`
-option nor to `createConnectionRequest`: unlike a written query, those two are not checked against the query's type. A
-query the table cannot show makes it show its invalid-input alert, and your backend checks every request in any case,
-as the section above says.
+each column's filter has; a limit from your page sizes. Never pass parsed JSON through. The helper refuses a query
+whose fields break its type, written or given as its `query` option, and `createConnectionRequest` throws for one; a
+query of the right type that the table cannot show still makes it show its invalid-input alert, and your backend
+checks every request in any case, as the section above says.
 
 A write in the component's script, before mount, only sets the query: the mount sends it. With `answer` given, a
 different query written there drops that first page, because it no longer answers the query; the table starts loading

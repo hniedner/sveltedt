@@ -50,7 +50,10 @@ export function createConnection<Row = unknown>(
   // The current query, one object replaced as a whole, so a read gets the same object until it changes (CONN-46). Not
   // a `$derived` over five fields: on the server a derived created during the render is computed once, so a write in
   // the script would not reach it, and after unmount a derived is no longer recomputed
-  let query = $state.raw<HeldQuery>(hold(options.query));
+  // A query that is not an object is held as the empty one, whose missing limit refuses every load (CONN-54)
+  let query = $state.raw<HeldQuery>(
+    hold(Object(options.query) as DataTableQuery),
+  );
   // The sort of the query, which a reset restores (CONN-14)
   const initialSort = query.sort;
   // Whether a first page was given and still answers the query: the mount below follows what creation did, unless a

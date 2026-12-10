@@ -667,3 +667,79 @@ describe("CONN-53", () => {
     expect(onerror).not.toHaveBeenCalled();
   });
 });
+
+// @spec("CONN-54")
+describe("CONN-54", () => {
+  const rows: [string, unknown, string][] = [
+    [
+      "a direction other than asc and desc",
+      { sort: [{ id: "name", direction: "asc,(select 1)" }], limit: 10 },
+      "sort",
+    ],
+    [
+      "a search that is an object",
+      { search: { $ne: "" }, limit: 10 },
+      "search",
+    ],
+    ["a limit of 0", { limit: 0 }, "limit"],
+    ["null", null, "limit"],
+  ];
+  it.each(rows)(
+    "refuses an initial query with %s: nothing sent, failed, onerror once at mount, and again on reload()",
+    (_row, query, field) => {
+      const probe = mount({ query: query as DataTableQuery });
+      expect(probe.errorsAtConnect()).toBe(0);
+      expect(probe.onerror).toHaveBeenCalledTimes(1);
+      expect((probe.onerror.mock.calls[0]?.[0] as Error).message).toContain(
+        field,
+      );
+      expect(probe.send).not.toHaveBeenCalled();
+      expect(probe.connection.table.status).toBe("failed");
+      probe.connection.reload();
+      expect(probe.onerror).toHaveBeenCalledTimes(2);
+      expect(probe.send).not.toHaveBeenCalled();
+    },
+  );
+  it("starts failed with a given first page whose query breaks its type, and reports it at mount", () => {
+    let atScript: unknown;
+    const probe = mount(
+      {
+        ...withAnswer(A1()),
+        query: { search: { $ne: "" }, limit: 10 } as unknown as DataTableQuery,
+      },
+      undefined,
+      {
+        inScript: (connection) => {
+          atScript = connection.table.status;
+        },
+      },
+    );
+    expect(atScript).toBe("failed");
+    expect(probe.errorsAtConnect()).toBe(0);
+    expect(probe.onerror).toHaveBeenCalledTimes(1);
+    expect(probe.send).not.toHaveBeenCalled();
+    expect(document.querySelector('[role="alert"]')).not.toBeNull();
+    expect(document.body.textContent).not.toContain("Row 0");
+  });
+  it("renders an alert and no row on the server for such a query, calling neither send nor onerror", async () => {
+    const send = vi.fn<ConnectionParamsOptions["send"]>();
+    const onerror = vi.fn<ConnectionParamsOptions["onerror"]>();
+    const body = await serverBody("ConnectionProbe.svelte", {
+      options: {
+        send,
+        onerror,
+        columns: M,
+        query: { search: { $ne: "" }, limit: 10 },
+        answer: A1(),
+      },
+      onconnect: () => undefined,
+    });
+    const target = document.body.appendChild(document.createElement("div"));
+    plant(target, body);
+    expect(target.querySelector('[role="alert"]')).not.toBeNull();
+    expect(target.textContent).not.toContain("Row 0");
+    expect(send).not.toHaveBeenCalled();
+    expect(onerror).not.toHaveBeenCalled();
+    target.remove();
+  });
+});

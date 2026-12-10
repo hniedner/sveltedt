@@ -225,8 +225,9 @@ are synchronous recursion that ends in a stack overflow.
 
 > `readonly` **query**: [`DataTableQuery`](sveltedt.md#datatablequery)
 
-The initial query, read once, at creation. Unlike a written `query`, it is not checked against its type: build one
-read from the page's address field by field, as the returned `query`'s setter says.
+The initial query, read once, at creation. One whose fields break its type is refused as a sort on a column id no
+map entry serves is: the table starts failed (with `answer` given) or sends nothing at mount, and `onerror` is
+called once, at mount.
 
 ###### Inherited from
 
@@ -346,8 +347,9 @@ are synchronous recursion that ends in a stack overflow.
 
 > `readonly` **query**: [`DataTableQuery`](sveltedt.md#datatablequery)
 
-The initial query, read once, at creation. Unlike a written `query`, it is not checked against its type: build one
-read from the page's address field by field, as the returned `query`'s setter says.
+The initial query, read once, at creation. One whose fields break its type is refused as a sort on a column id no
+map entry serves is: the table starts failed (with `answer` given) or sends nothing at mount, and `onerror` is
+called once, at mount.
 
 ###### Inherited from
 
@@ -542,10 +544,10 @@ request a server sends its DataTables backend for the first page it passes to `c
 reads only `columns` and `form`, so the helper's whole options object can be passed. A `URLSearchParams` in the
 bracketed (default) or dotted form, the plain object for `form: "json"` ([ConnectionRequestFor](#connectionrequestfor)).
 
-Throws, with the message `onerror` would receive, when a sort entry or a filter names a column id that no map entry
-serves. It does not check `query` against its type: build a query read from the page's address field by field, as
-the connection guide's "Reading and writing the query" says. Exported from `./connection`, whose `svelte` condition a
-SvelteKit server resolves; a server that is not built by a Svelte-aware bundler cannot import it.
+Throws, with the message `onerror` would receive, when a field of `query` breaks its type (as a written query is
+refused) or a sort entry or a filter names a column id that no map entry serves. Exported from `./connection`, whose
+`svelte` condition a SvelteKit server resolves; a server that is not built by a Svelte-aware bundler cannot import
+it.
 
 #### Type Parameters
 

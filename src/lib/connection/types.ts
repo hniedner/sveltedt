@@ -94,8 +94,9 @@ interface ConnectionBaseOptions {
   /** The column map: entry `i` describes the backend's column `i`. */
   readonly columns: readonly ConnectionColumn[];
   /**
-   * The initial query, read once, at creation. Unlike a written `query`, it is not checked against its type: build one
-   * read from the page's address field by field, as the returned `query`'s setter says.
+   * The initial query, read once, at creation. One whose fields break its type is refused as a sort on a column id no
+   * map entry serves is: the table starts failed (with `answer` given) or sends nothing at mount, and `onerror` is
+   * called once, at mount.
    */
   readonly query: ConnectionQuery;
   /**
