@@ -9,8 +9,10 @@ import {
   calls,
   chooser,
   columnsButton,
+  eachLine,
   emitted,
   lineButton,
+  more,
   openChooser,
   set,
   settled,
@@ -165,7 +167,7 @@ test.describe("COL-08, a press on a move button emits oncolumnstate once with th
       await expectEmittedOnce(page, row.next);
     });
 
-  test("every chooser entry holds the four buttons after its box, in the order start, earlier, later, end, each named by its words and the label", async ({
+  test("every chooser entry holds Move earlier, Move later and More actions after its box, in that order, each named by its words and the label", async ({
     page,
   }) => {
     await page.goto("/columns.html");
@@ -183,19 +185,32 @@ test.describe("COL-08, a press on a move button emits oncolumnstate once with th
     expect(names).toEqual(
       ["Name", "Code", "Date"].flatMap((label) => [
         `box ${label}`,
-        ...["Move to start", "Move earlier", "Move later", "Move to end"].map(
+        ...["Move earlier", "Move later", "More actions"].map(
           (words) => `${words} ${label}`,
         ),
       ]),
     );
-    for (const label of ["Name", "Code", "Date"])
-      for (const words of [
-        "Move to start",
-        "Move earlier",
-        "Move later",
-        "Move to end",
-      ])
-        await expect(move(page, `${words} ${label}`)).toHaveCount(1);
+  });
+
+  test("in the line More actions opens, Move to start and Move to end follow, in that order, each named by its words and the label", async ({
+    page,
+  }) => {
+    await page.goto("/columns.html");
+    await columnsButton(page).click();
+    await expect(
+      chooser(page),
+      "could not check: the chooser is not open",
+    ).toHaveCount(1);
+    await eachLine(page, ["Name", "Code", "Date"], async (label) => {
+      const id = await more(page, label).getAttribute("aria-controls");
+      const names = await page
+        .locator(`[id="${id ?? ""}"]`)
+        .getByRole("button")
+        .evaluateAll((els) =>
+          els.map((el) => (el.textContent ?? "").replace(/\s+/g, " ").trim()),
+        );
+      expect(names).toEqual([`Move to start ${label}`, `Move to end ${label}`]);
+    });
   });
 });
 
@@ -306,6 +321,9 @@ test.describe("COL-11, focus stays on the pressed button of the moved column", (
       .poll(() => emitted(page))
       .toEqual([{ hidden: [], order: ["code", "date", "name"] }]);
     await expect(chooser(page)).toHaveCount(1);
+    // Name's entry is now the last, with its line still open (COL-41)
+    await expect(boxAt(page, 2)).toHaveAccessibleName("Name");
+    await expect(more(page, "Name")).toHaveAttribute("aria-expanded", "true");
     await expect(button).toBeFocused();
     await expect(button).toHaveAttribute("aria-disabled", "true");
   });
@@ -323,6 +341,9 @@ test.describe("COL-11, focus stays on the pressed button of the moved column", (
       .poll(() => emitted(page))
       .toEqual([{ hidden: [], order: ["date", "name", "code"] }]);
     await expect(chooser(page)).toHaveCount(1);
+    // Date's entry is now the first, with its line still open (COL-41)
+    await expect(boxAt(page, 0)).toHaveAccessibleName("Date");
+    await expect(more(page, "Date")).toHaveAttribute("aria-expanded", "true");
     await expect(button).toBeFocused();
     await expect(button).toHaveAttribute("aria-disabled", "true");
   });
@@ -573,32 +594,33 @@ test.describe("COL-12, a move is announced once in the status region, when colum
 
 // @spec("COL-30")
 test.describe("COL-30, every fixed word of the column order comes from a prop with an English default", () => {
-  test("moveToStart, moveEarlier, moveLater and moveToEnd: the buttons' words, in German", async ({
+  // The page's German words (site/src/ColumnsPage.svelte) give `columnMore` as "Weitere Aktionen"
+  test("moveToStart, moveEarlier, moveLater, moveToEnd and columnMore: the buttons' words, in German", async ({
     page,
   }) => {
     await page.goto("/columns.html?words");
     await page.getByRole("button", { name: "Spalten", exact: true }).click();
     const dialog = page.getByRole("dialog", { name: "Spalten", exact: true });
     await expect(dialog).toHaveCount(1);
+    const named = (name: string) =>
+      dialog.getByRole("button", { name, exact: true });
     for (const label of ["Name", "Code", "Date"]) {
+      await expect(named(`Nach vorn ${label}`)).toHaveCount(1);
+      await expect(named(`Nach hinten ${label}`)).toHaveCount(1);
       await expect(
-        dialog.getByRole("button", { name: `Nach vorn ${label}`, exact: true }),
+        named(`Weitere Aktionen ${label}`),
+        "could not check: no More actions in German",
       ).toHaveCount(1);
-      await expect(
-        dialog.getByRole("button", {
-          name: `Nach hinten ${label}`,
-          exact: true,
-        }),
-      ).toHaveCount(1);
-      for (const words of ["Ganz nach vorn", "Ganz nach hinten"])
-        await expect(
-          dialog.getByRole("button", {
-            name: `${words} ${label}`,
-            exact: true,
-          }),
-        ).toHaveCount(1);
     }
-    await expect(dialog.getByRole("button", { name: /Move/ })).toHaveCount(0);
+    // Each line opened by its German "More actions" (the helper's words are English)
+    for (const label of ["Name", "Code", "Date"]) {
+      await named(`Weitere Aktionen ${label}`).click();
+      for (const words of ["Ganz nach vorn", "Ganz nach hinten"])
+        await expect(named(`${words} ${label}`)).toHaveCount(1);
+    }
+    await expect(dialog.getByRole("button", { name: /Move|More/ })).toHaveCount(
+      0,
+    );
   });
 
   test("columnMoved: the announcement, in German", async ({ page }) => {

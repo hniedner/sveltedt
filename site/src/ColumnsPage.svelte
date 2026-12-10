@@ -154,6 +154,7 @@
     moveLater: "Nach hinten",
     moveToStart: "Ganz nach vorn",
     moveToEnd: "Ganz nach hinten",
+    columnMore: "Weitere Aktionen",
     columnMoved: ({ label, position, count }) =>
       `${label} steht jetzt an Position ${position} von ${count}`,
     columnWidth: (label) => `Breite ${label}`,

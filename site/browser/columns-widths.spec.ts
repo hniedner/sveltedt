@@ -435,13 +435,26 @@ test.describe("COL-36, the width buttons' words come from the messages", () => {
     await start(page, WIDTHS, "&words");
     await page.getByRole("button", { name: "Spalten", exact: true }).click();
     const dialog = page.getByRole("dialog", { name: "Spalten", exact: true });
-    for (const name of ["Schmaler Name", "Breiter Name"])
+    // The line of each entry opened by its German "More actions" (the page's `columnMore` is "Weitere Aktionen"), so
+    // the absence of the English words is that of a line that shows
+    for (const label of ["Name", "Code", "Date"]) {
+      const toggle = dialog.getByRole("button", {
+        name: `Weitere Aktionen ${label}`,
+        exact: true,
+      });
       await expect(
-        dialog.getByRole("button", { name, exact: true }),
+        toggle,
+        "could not check: no More actions in German",
       ).toHaveCount(1);
-    await expect(
-      dialog.getByRole("button", { name: /^(Narrower|Wider) / }),
-    ).toHaveCount(0);
+      await toggle.click();
+      for (const name of [`Schmaler ${label}`, `Breiter ${label}`])
+        await expect(
+          dialog.getByRole("button", { name, exact: true }),
+        ).toHaveCount(1);
+      await expect(
+        dialog.getByRole("button", { name: /^(Narrower|Wider) / }),
+      ).toHaveCount(0);
+    }
   });
 });
 

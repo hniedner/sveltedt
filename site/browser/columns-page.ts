@@ -79,9 +79,9 @@ export const more = (page: Page, label: string) =>
     exact: true,
   });
 // The chooser's button `name`. A button of the line "More actions" opens ("Move to start Code", "Wider Name") has its
-// entry's line opened first when it is absent: the one helper through which a test finds or presses such a button.
-// Where every entry's line is always shown (the layout before COL-41) it is there and no press is made. Any other
-// button ("Move earlier Code") is found as it is, after asserting it exists
+// entry's line opened first when it is absent: the one helper through which a test finds or presses such a button
+// (the words are the English defaults; a test of other words opens the line by its own "More actions" press). Any
+// other button ("Move earlier Code") is found as it is, after asserting it exists
 export async function lineButton(page: Page, name: string): Promise<Locator> {
   const target = chooser(page).getByRole("button", { name, exact: true });
   const words = LINE_WORDS.find((each) => name.startsWith(`${each} `));
@@ -103,30 +103,23 @@ export async function lineButton(page: Page, name: string): Promise<Locator> {
   }
   return target;
 }
+// A press on an entry's "More actions", after asserting that the entry has one, so a chooser without it fails with
+// that and not with a click that waits for it
+export async function pressMore(page: Page, label: string) {
+  await expect(
+    more(page, label),
+    `could not check: no "More actions ${label}"`,
+  ).toHaveCount(1);
+  await more(page, label).click();
+}
 // Opens each entry's line in turn (one line is open at a time, COL-41) and runs `check` for its label with the line
-// open. A line that did not open fails ("could not check"), so a check of what the line holds cannot pass on a closed
-// one. With no "More actions" in the chooser at all, the layout before COL-41, every line is always shown: `check` runs
-// once, with label null, on the chooser as it is
+// open. A chooser without the entry's "More actions", or a line that did not open, fails ("could not check"), so a
+// check of what the line holds or lacks cannot pass on a closed one
 export async function eachLine(
   page: Page,
   labels: readonly string[],
-  check: (label: string | null) => Promise<void>,
+  check: (label: string) => Promise<void>,
 ) {
-  // The chooser drawn first, so a count of no toggles is not a chooser still rendering
-  await expect(chooser(page).getByRole("checkbox").first()).toBeVisible();
-  if (
-    (await chooser(page)
-      .getByRole("button", { name: /^More actions / })
-      .count()) === 0
-  ) {
-    // Not a chooser that failed to draw its toggles: its lines' buttons are there
-    await expect(
-      chooser(page).getByRole("button", { name: /^Move to (start|end) / }),
-      "could not check: no More actions and no line buttons",
-    ).not.toHaveCount(0);
-    await check(null);
-    return;
-  }
   for (const label of labels) {
     const toggle = more(page, label);
     await expect(

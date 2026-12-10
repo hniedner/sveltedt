@@ -893,6 +893,8 @@ The data table. Its props are {@link DataTableProps}.
     href="#{rootId}-end"
     onclick={(event) => {
       event.preventDefault();
+      // The target is bound at mount, before a press can run this handler; a press before hydration follows the href
+      // Stryker disable next-line OptionalChaining: unreachable, see above
       skipTarget?.focus();
     }}
   >
