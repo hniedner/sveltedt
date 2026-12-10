@@ -578,8 +578,8 @@ source's (PRD-B21). A placeholder text for the field is a prop too, with none by
 The pager shows an information line from the offset, the number of rows given, the total (the filtered count) and, when
 given, the unfiltered total: "Showing 1 to 10 of 57 rows", "Showing 0 to 0 of 0 rows" for a total of 0, and, when the
 application also passes the unfiltered total and it differs, "(filtered from 1,000 total rows)" after it; its words are
-props (PRD-I1) and its numbers go through PRD-I2. It is visible text, not a status message: the row count of PRD-A4
-stays the announcement.
+props (PRD-I1) and its numbers go through PRD-I2. The pager's line is visible text and no live region; the table
+announces the same words (PRD-A4).
 
 - **Reason:** DataTables' default layout shows it (`info`, `language.info`; READ 2026-11-17); a user reads where they
   are and how many rows matched.
@@ -711,11 +711,12 @@ sets `overflow-anchor: none`.
 
 #### PRD-A4
 
-Status messages from inside the component: loading in a polite status, failure in an alert, the row count in a polite
-region whose node is empty while status is not ready or busy, each column move announced, the still-loading text once,
-when the progress indicator shows it (B22), the stopped text once when `status` becomes `stopped` (B24), and "No options
-match." in a polite status inside a filter dialog while its find field matches no option (B29); each change to `failed`
-is announced, a failure after a retry included.
+Status messages from inside the component: loading in a polite status, failure in an alert, the rows shown in a polite
+region whose node is empty while status is not ready or busy (the position and total of the rows shown ('Showing 11 to
+20 of 57 rows'), or the row count where the table is given no position), each column move announced, the still-loading
+text once, when the progress indicator shows it (B22), the stopped text once when `status` becomes `stopped` (B24),
+and "No options match." in a polite status inside a filter dialog while its find field matches no option (B29); each
+change to `failed` is announced, a failure after a retry included.
 
 - **Reason:** WCAG 4.1.3.
 - **Priority:** must
