@@ -22,9 +22,9 @@ None.
 
 ## Screen readers
 
-The versions come from Windows run https://github.com/hniedner/sveltedt/actions/runs/48479038610, the latest Windows run of the pull request that releases them.
+The versions come from Windows run https://github.com/hniedner/sveltedt/actions/runs/48480081913, a run of the pull request that releases them (on e2e3a86b), whose three `nvda` jobs passed.
 
-- NVDA with Firefox: run, NVDA 2026.3, Firefox 159.0, Windows 10.0.26100, image win25-vs2026 20261129.326.1, https://github.com/hniedner/sveltedt/actions/runs/48479038610; rows not run: N15 (#753).
-- NVDA with Chrome: run, NVDA 2026.3, Chrome 158.0.8127.89, Windows 10.0.26100, image win25-vs2026 20261129.326.1, https://github.com/hniedner/sveltedt/actions/runs/48479038610; rows not run: N15 (#753).
-- NVDA with Edge: run, NVDA 2026.3, Edge 158.0.4370.45, Windows 10.0.26100, image win25-vs2026 20261129.326.1, https://github.com/hniedner/sveltedt/actions/runs/48479038610; rows not run: N15 (#753).
+- NVDA with Firefox: run, NVDA 2026.3, Firefox 159.0, Windows 10.0.26100, image win25-vs2026 20261129.326.1, https://github.com/hniedner/sveltedt/actions/runs/48480081913; rows not run: N15 (#753).
+- NVDA with Chrome: run, NVDA 2026.3, Chrome 158.0.8127.89, Windows 10.0.26100, image win25-vs2026 20261129.326.1, https://github.com/hniedner/sveltedt/actions/runs/48480081913; rows not run: N15 (#753).
+- NVDA with Edge: run, NVDA 2026.3, Edge 158.0.4370.45, Windows 10.0.26100, image win25-vs2026 20261129.326.1, https://github.com/hniedner/sveltedt/actions/runs/48480081913; rows not run: N15 (#753).
 - VoiceOver with Safari: not run, VoiceOver is not driven in CI (decision 011).
