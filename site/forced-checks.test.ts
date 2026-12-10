@@ -3,7 +3,7 @@
 // levels apart is alike, a planted ring is not, and a PNG the comparison does not decode cannot be checked
 import { crc32, deflateSync } from "node:zlib";
 import { describe, expect, test } from "vitest";
-import { alike } from "./forced-checks.ts";
+import { alike } from "./browser/forced-checks.ts";
 
 type Options = {
   depth?: number;
