@@ -611,12 +611,12 @@ or none.
 
   | URL | The page shows |
   |---|---|
-  | `/full.html?spacing` | a style sheet of the build linked from the page's origin; on the cell and on the `p`, each of its own `font-size`, `line-height` 1.5, `letter-spacing` 0.12 and `word-spacing` 0.16 times it; the `p`'s `margin-bottom` twice it |
-  | `/full.html` | no such style sheet, and the cell's `letter-spacing` not 0.12 f |
+  | `/full.html?spacing` | the spacing stylesheet linked from the page's origin; on the cell and on the `p`, each of its own `font-size`, `line-height` 1.5, `letter-spacing` 0.12 and `word-spacing` 0.16 times it; the `p`'s `margin-bottom` twice it |
+  | `/full.html` | no spacing stylesheet, and the cell's `letter-spacing` not 0.12 f |
 
-  "The spacing stylesheet" is a file of the build, linked from the page's origin, that sets the WCAG 1.4.12 values on
-  every element with `!important` (line height 1.5, letter spacing 0.12 em, word spacing 0.16 em) and a bottom margin
-  of 2 em on every paragraph, as the WCAG text-spacing bookmarklet does.
+  "The spacing stylesheet" is the build's file `assets/spacing-<hash>.css`, linked from the page's origin, that sets the
+  WCAG 1.4.12 values on every element with `!important` (line height 1.5, letter spacing 0.12 em, word spacing 0.16 em)
+  and a bottom margin of 2 em on every paragraph, as the WCAG text-spacing bookmarklet does.
 
 - Reason: the spacing view of PRD-W7 and section 4.3 (A11Y-42, A11Y-49) runs on this page; a same-origin stylesheet
   passes `style-src 'self'`, so the policy listener stays on (PRD section 4.3).
