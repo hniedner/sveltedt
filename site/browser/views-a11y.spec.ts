@@ -175,6 +175,8 @@ async function walk(page: Page, scope: Locator, tab: string) {
   return { failures, missed };
 }
 
+// The page's walks run through the page's main element: the table and its pager (a `Pagination`, outside the table's
+// root), each control of the package
 // @spec("A11Y-45")
 test.describe("A11Y-45: every control but the region shows a visible focus indicator when focused by keyboard", () => {
   test.use(DEFAULT);
@@ -185,7 +187,7 @@ test.describe("A11Y-45: every control but the region shows a visible focus indic
   }) => {
     await start(page);
     await page.locator("h1").click();
-    expect(await walk(page, page.locator(".sdt"), tabKey(browserName))).toEqual(
+    expect(await walk(page, page.locator("main"), tabKey(browserName))).toEqual(
       { failures: [], missed: [] },
     );
   });
@@ -200,7 +202,7 @@ test.describe("A11Y-45: every control but the region shows a visible focus indic
     await box.check();
     await expect(box).toBeChecked();
     await page.locator("h1").click();
-    expect(await walk(page, page.locator(".sdt"), tabKey(browserName))).toEqual(
+    expect(await walk(page, page.locator("main"), tabKey(browserName))).toEqual(
       { failures: [], missed: [] },
     );
     await expect(box).toBeChecked();
