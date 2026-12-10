@@ -783,9 +783,11 @@ holding the first row shown; a reset restores the initial sort and clears the fi
   | reset | r0 to r24 | Showing 1 to 25 of 25 rows |
 
   Created sorted id descending: after a text filter, and the given query object's `sort` emptied, a reset shows r24
-  to r15 again ("Showing 1 to 10 of 25 rows"): the initial sort is read once, at creation. Created with sort `'name'`
-  (failed, LOCAL-37) and `{ limit: 10 }` written: a reset shows r0 to r9, with no `onerror` after creation's; the sort
-  a reset restores is none when the initial sort breaks its type, as the connection helper's (CONN-54).
+  to r15 again ("Showing 1 to 10 of 25 rows"): the initial sort is read once, at creation. Created with sort `'name'`,
+  and with a sort naming `id` twice (each failed, LOCAL-37), and `{ limit: 10 }` written: a reset shows r0 to r9,
+  with no `onerror` after creation's; the sort a reset restores is none when the initial sort breaks its type, as the
+  connection helper's (CONN-54). Stated limit, as the connection helper's: an initial sort of its type that the rows
+  cannot answer (an id the map lacks, a column no sort orders) is restored by a reset and refused again.
   On "page 2" the live count reads "10 rows displayed" before and after; so it does from R's first page, `{ limit: 10
   }`, for the search "r1" and for the text filter id "r1" (each: r1 and r10 to r18, "Showing 1 to 10 of 11 rows
   (filtered from 25 total rows)"). A page change, search or filter that keeps the count is not announced (A11Y-05
@@ -813,7 +815,7 @@ once, during creation, before the source is returned; without `onerror` it MUST 
   | locale `'x-invalid-tag-!!'` | an `Error` |
   | query `{ limit: 0 }` | an `Error` |
   | query `{ sort: [{ id: 'obj', direction: 'asc' }], limit: 10 }` | an `Error` |
-  | query `null`, held as `{}` (its limit missing) | an `Error` naming the limit |
+  | query `null`, held as `{}` (its limit missing; `query` reads it so) | an `Error` naming the limit |
   | `rows` throws the string `'down'` | `'down'`, as it is |
   | `rows` returns `'abc'` | an `Error` |
   | `rows` sets a `$state` value | Svelte's `state_unsafe_mutation` error |
@@ -947,6 +949,8 @@ is unchanged.
   | page 2 again | the same object, rows r10 to r19 |
   | sort by `obj` (refused) | the same object |
 
+  An `$effect` that reads `query` runs once at creation and once for page 2, and not again for the refused sort, a
+  written copy of the query held, or page 2 asked again.
 - Reason: a page keeps the query where it chooses (the address bar, a store) by reading it (PRD-B21: "the same
   table props, pager props and query as PRD-B20"); a reader that compares objects sees a change only when there is
   one, as with the connection helper's `query` (CONN-46).
@@ -963,11 +967,16 @@ then the page starts at the first page, as at creation (LOCAL-39).
   | `{ limit: 5, search: 'r1' }` | r1, r10 to r13 | Showing 1 to 5 of 11 rows (filtered from 25 total rows); `sort` `[]` |
   | `{ sort: [{ id: 'id', direction: 'desc' }], offset: 20, limit: 10 }` | r4 to r0 | Showing 21 to 25 of 25 rows |
   | `{ offset: 30, limit: 10 }` | r0 to r9 | Showing 1 to 10 of 25 rows; `offset` 0 |
+  | `{ offset: 25, limit: 10 }` | r0 to r9 | Showing 1 to 10 of 25 rows; `offset` 0 |
+  | `{ search: 'r1', offset: 11, limit: 5 }` | r1, r10 to r13 | Showing 1 to 5 of 11 rows (filtered from 25 total rows); `offset` 0 |
   | created sorted by `obj` (failed); `{ limit: 10 }` | r0 to r9 | `'ready'`, `onerror` once in all (creation's) |
   | created with filters `{ id: null }` (failed); `{ limit: 10 }` | r0 to r9 | `'ready'`, `onerror` once in all |
   | `{ limit: 5 }` in the probe's script, after creation | r0 to r4 | no `onerror` |
 
   The last row rendered on the server shows r0 to r4, and hydrating that body keeps the same rows, with no `onerror`.
+  From sort id descending and search `r1`, `{ limit: 10 }` gives sort `[]`, search `''` and r0 to r9: a field left out
+  takes its default, not its current value. Created sorted by `obj` (failed), `{ offset: 10, limit: 10 }` gives
+  `query`, `status` `'ready'`, rows r10 to r19 and the pager's offset 10 before the assignment returns.
 - Reason: a written query is a whole query, as the initial one is, so the same value always gives the same page. An
   offset at or past the total starts at the first page, as DataTables does with an initial `displayStart` at or past
   the rows (`draw.ts` of DataTablesSrc at c0349d443603, l.904-912; its `page(n)` past the end does the same,
@@ -990,7 +999,8 @@ refused intent does (LOCAL-36): the rows, `query` (the same object), the pager a
   | `{ sort: [{ id: 'obj', direction: 'asc' }], limit: 10 }` | an `Error` naming `obj` |
 
   Each: rows r10 to r19, "Showing 11 to 20 of 25 rows", `'ready'`. Written in the probe's script after creation, sort
-  `nope`: `onerror` once before the script ends, rows r0 to r9.
+  `nope`: `onerror` once before the script ends, rows r0 to r9. From R, `{ limit: 0 }` refused, then
+  `{ offset: 10, limit: 5 }` gives r10 to r14 with no further `onerror`.
 - Reason: the query function's checks (sections 1 and 2) hold for a written query as for every other, so a query
   parsed from the address bar that breaks its type is refused, never answered; a refused change leaves the table as
   the user saw it.
@@ -998,7 +1008,8 @@ refused intent does (LOCAL-36): the rows, `query` (the same object), the pager a
 - Traces: PRD-B21.
 
 **LOCAL-55** A written query equal in value to the query held MUST do nothing: no `onerror`, no value of any row read,
-`query` and `table.rows` the same objects. While the query held breaks its type, no query equals it.
+`query` and `table.rows` the same objects. While the query held breaks its type (the query function's type: a sort
+names each column at most once), no query equals it.
 - Examples (rows of a class whose getter `id` counts its reads, R's ids, `{ limit: 10 }`, unless a row says otherwise):
 
   | Query held; write | Then |
@@ -1007,6 +1018,7 @@ refused intent does (LOCAL-36): the rows, `query` (the same object), the pager a
   | filters `{ id: text 'r1', obj: categorical [] }`; the same filters in the other key order | the same |
   | created sorted by `obj` (failed); the same query | no `onerror` after creation's, `'failed'` |
   | created `{ limit: 0 }` (failed); the same query | `onerror` once more, `'failed'` |
+  | created with a sort naming `id` twice (failed); the same query | `onerror` once more, `'failed'` |
 
 - Reason: a page that writes the query it keeps at mount and after each of its own navigations would otherwise
   answer it again, and report a failure the user has already been told about (LOCAL-40: a failure is reported, not

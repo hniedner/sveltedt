@@ -61,9 +61,9 @@ A search applies as the user types.
 
 The query held, every field given, with the props' own values (`query.sort` is `table.sort`; `offset` and `limit`
 are the pager's). The same object while the query is unchanged. Read it from the returned object, never
-destructured: it is a getter. While an initial query that the rows cannot answer is held, it reads as given (a
-value not to write back into the page's address). The source keeps the lists and objects it was given: replace
-them, never change them in place.
+destructured: it is a getter. While an initial query that the rows cannot answer is held, it reads as given, or as
+the empty query when it is no object (a value not to write back into the page's address). The source keeps the
+lists and objects it was given: replace them, never change them in place.
 
 ###### Returns
 
@@ -75,10 +75,11 @@ them, never change them in place.
 
 Writes a whole query: a field left out takes its default, not its current value, so change one field with
 `source.query = { ...source.query, offset: 20 }`. It is answered at once: the rows, the pager and `status`
-`'ready'`, also after a failure. The offset is taken as given, unless it is at or past the total: then the page
-starts at the first page, as at creation (the connection helper keeps it as given: only its server knows the
-total). A query equal in value to the one held does nothing. A query the rows cannot answer (one that breaks its
-type, a column id the map lacks, a value no sort orders) calls `onerror` once and changes nothing. In the
+`'ready'`, also when it replaces a query that failed. The offset is taken as given, unless it is at or past the
+total: then the page starts at the first page, as at creation (the connection helper keeps it as given: only its
+server knows the total). A query equal in value to the one held does nothing, also while it is failed, unless it
+breaks its type. A query the rows cannot answer (one that breaks its type, a column id the map lacks, a value no
+sort orders) calls `onerror` once with an `Error` that names the field or the column, and changes nothing. In the
 component's script it is answered at once, as creation is, also during a server render. A write never makes an
 `$effect` depend on the source's state; read `query` inside `untrack` when the effect spreads it, or the effect
 runs again on each change the user makes.

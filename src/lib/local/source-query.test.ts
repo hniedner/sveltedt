@@ -87,6 +87,22 @@ describe("LOCAL-52", () => {
     expect(ids()).toEqual(range(10, 19));
     expect(probe.source().query).toBe(second);
   });
+  it("runs an effect that reads it once per change, not for a refused intent or an equal write", async () => {
+    const watch = vi.fn<(query: Required<DataTableQuery>) => void>();
+    const { probe, onerror } = mount({ watch });
+    await tick();
+    expect(watch).toHaveBeenCalledTimes(1);
+    expect(watch).toHaveBeenLastCalledWith(full({ limit: 10 }));
+    await page(2);
+    expect(watch).toHaveBeenCalledTimes(2);
+    expect(watch).toHaveBeenLastCalledWith(full({ limit: 10, offset: 10 }));
+    await click("Obj");
+    expect(onerror).toHaveBeenCalledTimes(1);
+    await write(probe, { offset: 10, limit: 10 });
+    probe.source().pager?.onpage(10);
+    await tick();
+    expect(watch).toHaveBeenCalledTimes(2);
+  });
   it("gives the same object after a refused intent", async () => {
     const { probe, onerror } = mount();
     const before = probe.source().query;
@@ -120,6 +136,20 @@ describe("LOCAL-53", () => {
       range(0, 9),
       "Showing 1 to 10 of 25 rows",
       { offset: 0, limit: 10 },
+    ],
+    [
+      "an offset at the total",
+      { offset: 25, limit: 10 },
+      range(0, 9),
+      "Showing 1 to 10 of 25 rows",
+      { offset: 0, limit: 10 },
+    ],
+    [
+      "an offset at the total of the rows the search keeps",
+      { search: "r1", offset: 11, limit: 5 },
+      ["r1", ...range(10, 13)],
+      "Showing 1 to 5 of 11 rows (filtered from 25 total rows)",
+      { search: "r1", offset: 0, limit: 5 },
     ],
   ];
   it.each(rows)(
@@ -195,6 +225,31 @@ describe("LOCAL-53", () => {
   });
 });
 
+describe("LOCAL-53, the whole query and its timing", () => {
+  it("gives each field left out its default, not its current value", async () => {
+    const { probe } = mount();
+    probe.source().table.onsort([idDesc]);
+    probe.source().table.onsearch("r1");
+    await tick();
+    expect(probe.source().query).toEqual(
+      full({ sort: [idDesc], search: "r1", limit: 10 }),
+    );
+    await write(probe, { limit: 10 });
+    expect(probe.source().query).toEqual(full({ limit: 10 }));
+    expect(ids()).toEqual(range(0, 9));
+  });
+  it("is answered before the assignment returns: the query, the status and the pager", () => {
+    const { probe } = mount({ query: { sort: [objAsc], limit: 10 } });
+    expect(probe.source().table.status).toBe("failed");
+    probe.source().query = { offset: 10, limit: 10 };
+    const { query, table, pager } = probe.source();
+    expect(query).toEqual(full({ offset: 10, limit: 10 }));
+    expect(table.status).toBe("ready");
+    expect(table.rows.map((row) => row.id)).toEqual(range(10, 19));
+    expect(pager?.offset).toBe(10);
+  });
+});
+
 // @spec("LOCAL-54")
 describe("LOCAL-54", () => {
   const rows: [string, unknown, RegExp][] = [
@@ -250,6 +305,19 @@ describe("LOCAL-54", () => {
   });
 });
 
+describe("LOCAL-54, a refusal leaves nothing behind", () => {
+  it("answers a valid query written after a refused one", async () => {
+    const { probe, onerror } = mount();
+    await write(probe, { limit: 0 });
+    expect(onerror).toHaveBeenCalledTimes(1);
+    expect(probe.source().query).toEqual(full({ limit: 10 }));
+    await write(probe, { offset: 10, limit: 5 });
+    expect(probe.source().query).toEqual(full({ offset: 10, limit: 5 }));
+    expect(ids()).toEqual(range(10, 14));
+    expect(onerror).toHaveBeenCalledTimes(1);
+  });
+});
+
 // @spec("LOCAL-55")
 describe("LOCAL-55", () => {
   // Rows whose `id` getter counts its reads
@@ -302,7 +370,7 @@ describe("LOCAL-55", () => {
     expect(probe.source().query).toBe(query);
     expect(probe.source().table.rows).toBe(rowsBefore);
   });
-  it("answers no query that equals one which breaks its type: the same query again is no change, reported once", async () => {
+  it("does nothing for the query held when it is of its type but failed: reported once", async () => {
     const created = { sort: [objAsc], limit: 10 };
     const { probe, onerror } = mount({ query: created });
     expect(probe.source().query).toEqual(full(created));
@@ -315,6 +383,18 @@ describe("LOCAL-55", () => {
     const created = { limit: 0 };
     const { probe, onerror } = mount({ query: created });
     expect(probe.source().query).toEqual(full(created));
+    expect(onerror).toHaveBeenCalledTimes(1);
+    await write(probe, created);
+    expect(onerror).toHaveBeenCalledTimes(2);
+    expect(probe.source().table.status).toBe("failed");
+  });
+  it("answers the query held when its sort names a column twice: reported once more", async () => {
+    const created = {
+      sort: [idDesc, { id: "id", direction: "asc" }],
+      limit: 10,
+    };
+    const { probe, onerror } = mount({ query: broken(created) });
+    expect(probe.source().query).toEqual(full(broken(created)));
     expect(onerror).toHaveBeenCalledTimes(1);
     await write(probe, created);
     expect(onerror).toHaveBeenCalledTimes(2);
@@ -345,21 +425,27 @@ describe("LOCAL-56", () => {
 
 // @spec("LOCAL-35")
 describe("LOCAL-35, a reset after a write over a failed creation", () => {
-  it("shows the first page, the sort restored being none, with no onerror after creation's", async () => {
-    const { probe, onerror } = mount({
-      query: broken({ sort: "name", limit: 10 }),
-    });
-    expect(probe.source().table.status).toBe("failed");
-    expect(onerror).toHaveBeenCalledTimes(1);
-    await write(probe, { limit: 10 });
-    expect(probe.source().query).toEqual(full({ limit: 10 }));
-    await page(2);
-    expect(ids()).toEqual(range(10, 19));
-    await click("Reset table");
-    expect(ids()).toEqual(range(0, 9));
-    expect(probe.source().query).toEqual(full({ limit: 10 }));
-    expect(onerror).toHaveBeenCalledTimes(1);
-  });
+  it.each([
+    ["a text", "name"],
+    ["one naming a column twice", [idDesc, { id: "id", direction: "asc" }]],
+  ])(
+    "shows the first page for an initial sort that is %s, the sort restored being none, with no onerror after creation's",
+    async (_sort, sort) => {
+      const { probe, onerror } = mount({
+        query: broken({ sort, limit: 10 }),
+      });
+      expect(probe.source().table.status).toBe("failed");
+      expect(onerror).toHaveBeenCalledTimes(1);
+      await write(probe, { limit: 10 });
+      expect(probe.source().query).toEqual(full({ limit: 10 }));
+      await page(2);
+      expect(ids()).toEqual(range(10, 19));
+      await click("Reset table");
+      expect(ids()).toEqual(range(0, 9));
+      expect(probe.source().query).toEqual(full({ limit: 10 }));
+      expect(onerror).toHaveBeenCalledTimes(1);
+    },
+  );
 });
 
 // @spec("LOCAL-37")
@@ -370,7 +456,8 @@ describe("LOCAL-37, a query that is null", () => {
     expect(() => {
       mounted = mount({ query: broken(null) });
     }).not.toThrow();
-    const { probe, onerror } = mounted ?? mount({ query: broken(null) });
+    const { probe, onerror } = mounted as ReturnType<typeof mount>;
+    expect(probe.source().query).toEqual(full(broken({ limit: undefined })));
     expect(onerror).toHaveBeenCalledTimes(1);
     expect(onerror.mock.calls[0]?.[0]).toBeInstanceOf(Error);
     expect(message(onerror.mock.calls[0]?.[0])).toMatch(/limit/);

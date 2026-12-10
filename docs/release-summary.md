@@ -22,7 +22,7 @@
   other than `asc` and `desc`, an object as the search, a negative offset, a limit of 0) is refused: the helper
   calls `onerror` once with an `Error` naming the field and nothing changes or is sent, and `createConnectionRequest`
   throws that `Error`. A written query refused before mount, and a refused `query` option, are reported at mount,
-  where the option leaves the table `'failed'`. "Reset table" restores no sort when the initial one was refused.
+  where the option leaves the table `'failed'`. "Reset table" restores no sort when the initial one breaks its type.
   Build a query read from the page's address field by field from your table's columns and page sizes, and never pass
   parsed JSON through: anyone can put text in a link.
 - A readable and writable query for the local data source: `createLocalSource` returns `query` as the connection
@@ -31,7 +31,7 @@
   a server render; a query equal to the one held does nothing, and one the rows cannot answer (one that breaks its
   type, a column the map lacks, values no sort orders) calls `onerror` once and changes nothing. An offset at or past
   the total starts at the first page, as at creation; the connection helper keeps a written offset as given, because
-  only its server knows the total. "Reset table" restores no sort when the initial one was refused. See "Reading and
+  only its server knows the total. "Reset table" restores no sort when the initial one breaks its type. See "Reading and
   writing the query" in https://github.com/hniedner/sveltedt/blob/main/docs/guides/local-rows.md.
 
 ## Upgrade impact
@@ -46,7 +46,8 @@ The connection helper's `query` is new and changes nothing for a page that does 
 gets, which names the field; a `query` option that breaks its type is now refused at mount instead of sent. Neither is
 breaking for queries of the declared type.
 The local source's `query` is new and changes nothing for a page that does not use it; an initial `query` given as
-`null`, which made `createLocalSource` throw, is now reported through `onerror` like any query the rows cannot answer.
+`null`, which made `createLocalSource` throw, is now reported through `onerror` like any query the rows cannot answer,
+and "Reset table" after an initial sort that breaks its type now shows the rows unsorted instead of being refused again.
 
 ## Security
 

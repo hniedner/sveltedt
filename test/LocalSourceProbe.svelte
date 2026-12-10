@@ -3,7 +3,8 @@
   // as an application's component does, with `rows` reading its own list, and renders DataTable with the table props
   // and, while the source gives a pager, Pagination with the pager props. The test replaces the list through
   // `setRows`, makes `rows` run again with the same list through `touch`, and reaches the source through `source`.
-  // `oncreate` writes a query in the script, after creation; `follow` gives the query an `$effect` writes.
+  // `oncreate` writes a query in the script, after creation; `follow` gives the query an `$effect` writes; `watch`
+  // is called by an `$effect` that reads the query.
   import { untrack } from "svelte";
   import DataTable from "../src/lib/DataTable.svelte";
   import Pagination from "../src/lib/Pagination.svelte";
@@ -57,9 +58,13 @@
   const callsAtCreation = calls;
   // A write in the script, after creation, and one in an effect (LOCAL-53 to LOCAL-56)
   untrack(() => given.options.oncreate?.(created));
-  const { follow } = given.options;
+  const { follow, watch } = given.options;
   $effect(() => {
     if (follow) created.query = follow();
+  });
+  // An effect that reads the query, as a page copying it to its address does
+  $effect(() => {
+    if (watch) watch(created.query);
   });
 
   export const source = (): LocalSource<Row> => created;
