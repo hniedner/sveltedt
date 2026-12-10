@@ -439,7 +439,10 @@ describe("SORT-08", () => {
   // text a summary would hold
   const beforeRegion = (container: HTMLElement): string => {
     const range = document.createRange();
-    range.setStart(container, 0);
+    // From after the skip link (A11Y-36), which comes first
+    range.setStartAfter(
+      within(container).getByRole("link", { name: "Skip past table" }),
+    );
     range.setEndBefore(within(container).getByRole("region"));
     return range.toString().replace(/\s+/g, " ").trim();
   };
