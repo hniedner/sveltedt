@@ -172,7 +172,7 @@ is in [What SvelteDT does not do yet](not-yet.md). SvelteDT holds:
   keeps "Reset table". Proved by component tests, and in Chromium, Firefox and WebKit on the test site's selection
   page: a box shows only what `isSelected` says, also after a press the application refuses, Shift+Space, the box
   column staying first when columns move, and the box column 40 px wide, counted in the table's width, while columns
-  are resizable;
+  are resizable; while they are not, the box and details columns as wide as their content;
 - child rows, driven by the application's `expanded` (the ids of the open rows; 1 and "1" are one id): with the
   `detail` snippet, a column after the box column whose header cell is a column header that says "Details" (the
   `detailsColumn` message) to assistive technology and shows no text, and in each row a disclosure button named by

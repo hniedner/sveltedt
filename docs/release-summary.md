@@ -4,15 +4,18 @@
   `sdt-box`, a band across the selection cell's width and at least 24 px tall, so a press anywhere on it is the box's
   press, as WCAG 2.5.8 asks. The label draws nothing and the box keeps its size. On a line of 24 px or more the box
   keeps its place and no row grows; on a shorter line the box sits (24 - line) / 2 px higher. In a table without
-  resizable columns the box column is wider by about 30 % (110 to 143 px in Chromium on the test site's selection
-  page), and the data columns are that much narrower. In Firefox, Shift-click the box itself for a range: Firefox
+  resizable columns, the box and details columns are now only as wide as their content (44 and 54 px on the test
+  site's selection page, where they were 111 and 181 px in Chromium), and the data columns get the space: Name, Code
+  and Date there are about 20 % wider. In Firefox, Shift-click the box itself for a range: Firefox
   does not forward a Shift-click on the area around it.
 
 ## Upgrade impact
 
 Not breaking. The row boxes are now inside `td > label.sdt-box` and the header box inside `th > label.sdt-box`,
 instead of directly in their cell: a selector of yours that expects the checkbox as the cell's child (for example
-`td > input[type="checkbox"]` or `th > input[type="checkbox"]`) needs `.sdt-box > input` instead.
+`td > input[type="checkbox"]` or `th > input[type="checkbox"]`) needs `.sdt-box > input` instead. Without resizable
+columns, the box and details columns no longer take a share of the free width; a layout of yours that relied on their
+width sets it with a rule such as `td.sdt-control, th.sdt-control { inline-size: 3rem }`.
 
 ## Security
 

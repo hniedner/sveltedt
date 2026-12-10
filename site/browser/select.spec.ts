@@ -510,6 +510,84 @@ test.describe("THEME-20, the stripe counts data rows only", () => {
   });
 });
 
+// Without resizable columns (auto layout), a control column is as wide as its content: each cell of row r1's box
+// and details columns is its control's width (the box's at least the label's 24 px) plus its paddings and borders,
+// within 1 px, at a 1280 px viewport
+async function controlFit(page: Page) {
+  return page.evaluate(() => {
+    const first = document.querySelector(".sdt tbody tr");
+    return [...(first?.querySelectorAll(":scope > .sdt-control") ?? [])].map(
+      (cell) => {
+        const style = getComputedStyle(cell);
+        const sides = [
+          style.paddingLeft,
+          style.paddingRight,
+          style.borderLeftWidth,
+          style.borderRightWidth,
+        ].reduce((sum, value) => sum + parseFloat(value), 0);
+        // The details button's width; the box's label fills its cell, so its content is the box's margin box or the
+        // label's 24 px minimum, whichever is wider
+        const control = cell.querySelector("button, input");
+        const box = control?.getBoundingClientRect().width;
+        const margins = control
+          ? parseFloat(getComputedStyle(control).marginLeft) +
+            parseFloat(getComputedStyle(control).marginRight)
+          : 0;
+        const content =
+          box === undefined
+            ? undefined
+            : control?.matches("input")
+              ? Math.max(24, box + margins)
+              : box + margins;
+        return {
+          cell: cell.getBoundingClientRect().width,
+          fit: content === undefined ? Number.NaN : content + sides,
+        };
+      },
+    );
+  });
+}
+
+// @spec("SEL-14")
+// @spec("CHILD-20")
+// At 1280 px and in the 320 view: each control cell fits its content, every box's label and details button lies inside
+// its cell with room for a 2 px focus outline, and each label keeps its 24 by 24 px target
+for (const view of [
+  { width: 1280, height: 800, scale: 1 },
+  { width: 320, height: 256, scale: 4 },
+])
+  test(`SEL-14 and CHILD-20, without resizable columns the box and details columns are as wide as their content, at ${view.width} px`, async ({
+    browser,
+  }) => {
+    const context = await browser.newContext({
+      viewport: { width: view.width, height: view.height },
+      deviceScaleFactor: view.scale,
+    });
+    const page = await context.newPage();
+    await page.goto("/select.html");
+    await expect(rowBox(page, "Beta")).toBeVisible();
+    const cells = await controlFit(page);
+    expect(cells, "could not check: not two control cells").toHaveLength(2);
+    for (const { cell, fit } of cells)
+      expect(
+        Math.abs(cell - fit),
+        `${cell} px for ${fit} px`,
+      ).toBeLessThanOrEqual(1);
+    expect(await spilled(page, ".sdt-box, .sdt-control > button")).toEqual({
+      measured: 5,
+      spilled: [],
+    });
+    const small = await page.evaluate(
+      () =>
+        [...document.querySelectorAll(".sdt-box")].filter((label) => {
+          const box = label.getBoundingClientRect();
+          return box.width < 24 || box.height < 24;
+        }).length,
+    );
+    expect(small).toBe(0);
+    await context.close();
+  });
+
 // @spec("CHILD-08")
 test.describe("CHILD-08, the details column stays directly after the box column", () => {
   test('press "Columns": the chooser holds no checkbox for the details column', async ({
