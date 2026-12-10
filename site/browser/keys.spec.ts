@@ -47,6 +47,10 @@ async function start(page: Page) {
     page.getByRole("button", { name: /^Clear filter Name/ }),
     "could not check: no badge",
   ).toHaveCount(1);
+  // The filter empties the live count for A11Y-05's 400 ms: wait for it, so the first reading is the settled page
+  await expect(page.locator('[aria-live="polite"]:not([role])')).toHaveText(
+    /rows? displayed$/,
+  );
   await settled(page);
 }
 
