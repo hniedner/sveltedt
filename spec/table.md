@@ -962,7 +962,8 @@ after mount, 400 ms have passed since the last change of the query or the end of
   load. After mount, each of these empties it at once and restarts a 400 ms delay, after which it shows the count of
   the rows then given: `sort`, `filters` or `search` changing in value (a new object with the same values is no
   change), `busy` turning false, `status` turning `ready`, and the count's own text changing while no delay runs (rows
-  given with another count; inside a delay the end of that delay shows it). Examples, from `status 'ready'` and two
+  given with another count; inside a delay the end of that delay shows it; where `pageInfo` is given, A11Y-53 holds
+  the count empty instead). Examples, from `status 'ready'` and two
   rows: a sort change empties the count, which is still empty at 399 ms and "2 rows displayed" at 400 ms; a sort,
   a filter and a search change 100 ms apart are spoken once, 400 ms after the search; `sort` rerendered as a new
   object with the same entries changes nothing in the region; rows replaced by three empty it and show "3 rows
@@ -974,7 +975,7 @@ after mount, 400 ms have passed since the last change of the query or the end of
   Stated limits: a consumer that loads without setting `busy` changes the query props at the press, so the delay may
   end before the answer: the old count is spoken and the new one, if its number is the same, never is (the `busy`
   doc says to set it while an answer is on its way). Rows that arrive later without `status 'loading'` are a change
-  of the count's text, spoken only when the number changes.
+  of the count's text, spoken only when the number changes (where `pageInfo` is given, not spoken: A11Y-53).
 - Reason: a count announced while the next answer is on its way, or after a failure, would be wrong. A change the
   user asked for is answered by the count again, even when the number stays the same (emptying the region, then
   filling it, makes the same text a new announcement), while a page load says nothing. 400 ms is the table's own
@@ -1006,11 +1007,16 @@ the count until the next change of the query or end of a load, with no delay of 
   changes nothing; a sort that keeps the line says it again. For the rows past the end and the empty filtered one, the line
   equals the one a `Pagination` with the default words shows for the same numbers. The total going from 57 to 58 with
   no change of the query empties the count, which is still empty 2 seconds later; a sort then says "Showing 1 to 10 of
-  58 rows" 400 ms after it. Twelve rows given in place of ten, then the total 58, start no timer. A fault that clears
-  after such a change says the line at once, with no timer.
-  Stated limit: a control the application keeps outside the table's query (a category select, a date range that
+  58 rows" 400 ms after it; a filter, a search, a page change, `busy` true then false, or `status` `loading` then
+  `ready` ends that hold the same way, `pageInfo` taken away gives "10 rows displayed" 400 ms later, and an unmount
+  inside it leaves no timer. Twelve rows given in place of ten, then the total 58, start no timer. A fault that clears
+  after such a change says the line at once, with no timer. The total going to 58 300 ms into a sort's delay is said
+  at the delay's end, "Showing 1 to 10 of 58 rows" at 400 ms.
+  Stated limits: a control the application keeps outside the table's query (a category select, a date range that
   narrows the rows before the source) changes the total with no change of the query, so nothing is spoken; writing it
   through the table's search or filters, or setting `busy` while its answer loads, makes it a change A11Y-05 counts.
+  A consumer that answers a query change later than 400 ms without setting `busy` has the old line spoken and the new
+  one held empty (the `busy` doc says to set it). New `messages` with no change of the query hold the count empty too.
 - Reason: PRD-A4 asks for the answer to the user's change: on a paged table, where the rows stand, as the pager's line
   shows it (one function builds both). Sources build a new `pageInfo` on each read, so values are compared. A total
   that changes by itself (rows pushed or polled) is no answer to the user, and speaking each tick would make the count

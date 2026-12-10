@@ -70,8 +70,8 @@ What the filter state holds while the option is selected.
 
 Every fixed word of the table: the state messages, the live count, the sort words, the filter, search and column
 words and the alert texts. The `messages` prop replaces any of the English defaults. `info` and `infoFiltered` are
-the pager's keys: the live count says the pager's line with them where the table is given `pageInfo`, so give them
-to both components (one object passed to both says the same line in both).
+the pager's keys: the live count says the pager's line with them where the table is given `pageInfo` (without it,
+`rowCount`), so give them to both components (one object passed to both says the same line in both).
 
 #### Extends
 
@@ -963,7 +963,8 @@ Default false; null or undefined is the default; any value but a boolean shows t
 
 Where the rows shown stand among all rows: the four numbers the pager is given. The live count then speaks the
 pager's line in place of the row count, also after a change of the page or the page size (A11Y-53); a new total
-with no change of the query empties it until the next one, so a total that changes by itself is not spoken. Null or
+with no change of the query empties it until the next one, so a total that changes by itself is not spoken (set
+`busy` while an answer is on its way, or its new total is held unspoken too). Null or
 undefined: not given. Not of its type: the fault `pageInfoInvalid` (RND-05). Other keys are not read, so the
 pager's own props object may be passed.
 
@@ -1503,8 +1504,9 @@ The page sizes offered; empty: no select (an invalid `limit` still shows the ale
 ### PaginationMessages
 
 Every fixed word of the pager: the step names, the page and size words, the information line and the alert text.
-The keys are the pager's own: `invalidInput` is also a key of [DataTableMessages](#datatablemessages), so one object passed to both
-components shows the same alert text in both; pass each its own text to tell them apart.
+The keys are the pager's own: `invalidInput`, `info` and `infoFiltered` are also keys of [DataTableMessages](#datatablemessages)
+(the table's live count says this line where it is given `pageInfo`), so one object passed to both components shows
+the same alert text and line in both; pass each its own `invalidInput` to tell the alerts apart.
 
 #### Properties
 

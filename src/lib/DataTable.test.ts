@@ -1722,6 +1722,7 @@ describe("A11Y-05", () => {
         expect(said()).toBe("Showing 1 to 10 of 57 rows");
         await rerender(paged(info(0, 10, 58)));
         expect(said()).toBe("");
+        expect(vi.getTimerCount()).toBe(0);
         await wait(2000);
         expect(said()).toBe("");
         await rerender(paged(info(0, 10, 58), { sort: byName("desc") }));
@@ -1731,12 +1732,94 @@ describe("A11Y-05", () => {
         expect(said()).toBe("Showing 1 to 10 of 58 rows");
       });
 
+      // Every way out of the hold the total change above starts: each speaks the line 400 ms after the trigger
+      it.each<[string, Partial<DataTableProps<Item>>[]]>([
+        ["a filter", [{ filters: textFilter("b") }]],
+        ["a search", [{ search: "b" }]],
+        ["a load", [{ busy: true }, { busy: false }]],
+        ["a status turning ready", [{ status: "loading" }, {}]],
+      ])("ends the hold at %s", async (_name, steps) => {
+        const { rerender } = render(DataTable<Item>, paged(info(0, 10, 57)));
+        await rerender(paged(info(0, 10, 58)));
+        await wait(2000);
+        for (const step of steps) await rerender(paged(info(0, 10, 58), step));
+        await wait(399);
+        expect(said()).toBe("");
+        await wait(1);
+        expect(said()).toBe("Showing 1 to 10 of 58 rows");
+      });
+
+      it("ends the hold at a page change", async () => {
+        const { rerender } = render(DataTable<Item>, paged(info(0, 10, 57)));
+        await rerender(paged(info(0, 10, 58)));
+        await rerender(paged(info(10, 10, 58)));
+        await wait(399);
+        expect(said()).toBe("");
+        await wait(1);
+        expect(said()).toBe("Showing 11 to 20 of 58 rows");
+      });
+
+      it("ends the hold when pageInfo is taken away: the row count 400 ms later", async () => {
+        const { rerender } = render(DataTable<Item>, paged(info(0, 10, 57)));
+        await rerender(paged(info(0, 10, 58)));
+        await rerender(paged(null));
+        await wait(399);
+        expect(said()).toBe("");
+        await wait(1);
+        expect(said()).toBe("10 rows displayed");
+      });
+
+      it("leaves no timer when unmounted inside the hold", async () => {
+        const { rerender, unmount } = render(
+          DataTable<Item>,
+          paged(info(0, 10, 57)),
+        );
+        await rerender(paged(info(0, 10, 58)));
+        expect(said()).toBe("");
+        unmount();
+        expect(vi.getTimerCount()).toBe(0);
+      });
+
       it("when the rows are replaced by another count with no trigger, starts no delay", async () => {
         const { rerender } = render(DataTable<Item>, paged(info(0, 10, 57)));
         expect(vi.getTimerCount()).toBe(0);
         await rerender(paged(info(0, 10, 57), { rows: manyRows(12) }));
         expect(vi.getTimerCount()).toBe(0);
         await rerender(paged(info(0, 10, 58), { rows: manyRows(12) }));
+        expect(vi.getTimerCount()).toBe(0);
+        expect(said()).toBe("");
+      });
+
+      it("given pageInfo where it had none, says the line 400 ms later", async () => {
+        const { rerender } = render(DataTable<Item>, paged(null));
+        await rerender(paged(info(0, 10, 57)));
+        await wait(399);
+        expect(said()).toBe("");
+        await wait(1);
+        expect(said()).toBe("Showing 1 to 10 of 57 rows");
+      });
+
+      it("a total changed inside a sort's delay is said at the delay's end", async () => {
+        const { rerender } = render(DataTable<Item>, paged(info(0, 10, 57)));
+        await rerender(paged(info(0, 10, 57), { sort: byName("desc") }));
+        await wait(300);
+        await rerender(paged(info(0, 10, 58), { sort: byName("desc") }));
+        await wait(99);
+        expect(said()).toBe("");
+        await wait(1);
+        expect(said()).toBe("Showing 1 to 10 of 58 rows");
+      });
+
+      it("a fault that begins inside a sort's delay ends it: the line at once when it clears", async () => {
+        const { rerender } = render(DataTable<Item>, paged(info(0, 10, 57)));
+        await rerender(paged(info(0, 10, 57), { sort: byName("desc") }));
+        await wait(100);
+        await rerender(
+          paged(info(0, 10, 57), { sort: byName("desc"), columns: [] }),
+        );
+        await wait(100);
+        await rerender(paged(info(0, 10, 57), { sort: byName("desc") }));
+        expect(said()).toBe("Showing 1 to 10 of 57 rows");
         expect(vi.getTimerCount()).toBe(0);
       });
 
