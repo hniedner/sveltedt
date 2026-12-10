@@ -16,9 +16,10 @@ Planned, in this order:
 - **Announcing a local page that keeps its row count** ([#414]): with the local data source, a page change, search
   or filter that leaves the number of rows on the page unchanged is not announced (LOCAL-35); the live count
   changes only with that number, as the source never sets `busy`.
-- **Screen-reader runs beyond the first task script** (PRD-A5, [#637], [#638]): NVDA runs the first part of the
-  [screen-reader task script](screen-reader-tasks.md) in Firefox, Chrome and Edge in the Windows workflow, which is
-  not a required check; filters, loading, selection and moving a column are not in the script yet, VoiceOver is not
+- **Screen-reader runs beyond the first task script** (PRD-A5, [#637], [#749], [#750], [#751], [#752], [#753]): NVDA
+  runs the first part of the [screen-reader task script](screen-reader-tasks.md) in Firefox, Chrome and Edge in the
+  Windows workflow, which is not a required check; loading, selection, moving a column and a sort's rank are not in
+  the script yet, one filter row is not run while Firefox calls a closed dialog's button "expanded", VoiceOver is not
   driven in CI, the release notes do not yet say which reader runs are not done, no record of the reader and browser
   versions is kept per release, and no screen reader is run by hand before the 1.0 release.
 - **The browser floor and real Safari** (PRD-E1, [#181]): the tests run in the browsers' current versions, not in
@@ -85,9 +86,13 @@ Not planned (owner's decisions; each may follow if adopters ask):
 [#596]: https://github.com/hniedner/sveltedt/issues/596
 [#611]: https://github.com/hniedner/sveltedt/issues/611
 [#637]: https://github.com/hniedner/sveltedt/issues/637
-[#638]: https://github.com/hniedner/sveltedt/issues/638
 [#645]: https://github.com/hniedner/sveltedt/issues/645
 [#647]: https://github.com/hniedner/sveltedt/issues/647
 [#675]: https://github.com/hniedner/sveltedt/issues/675
 [#711]: https://github.com/hniedner/sveltedt/issues/711
 [#720]: https://github.com/hniedner/sveltedt/issues/720
+[#749]: https://github.com/hniedner/sveltedt/issues/749
+[#750]: https://github.com/hniedner/sveltedt/issues/750
+[#751]: https://github.com/hniedner/sveltedt/issues/751
+[#752]: https://github.com/hniedner/sveltedt/issues/752
+[#753]: https://github.com/hniedner/sveltedt/issues/753

@@ -364,22 +364,6 @@ test("the pager, a blocked step and the current page", async ({
   }
 });
 
-// MEASURE (temporary, #638): where focus is and which dialog is open after each key, for agreeing the phrases
-const where = (page: Page, key: string) =>
-  page
-    .evaluate(() => {
-      const el = document.activeElement;
-      const open = document.querySelector(":popover-open");
-      const buttons = [...document.querySelectorAll("button[aria-expanded]")]
-        .map(
-          (b) =>
-            `${b.textContent?.trim() || b.getAttribute("aria-label")}=${b.getAttribute("aria-expanded")}`,
-        )
-        .join(" ");
-      return `${el?.tagName} ${el?.getAttribute("aria-label") ?? el?.textContent?.trim().slice(0, 40)} | open: ${open?.getAttribute("aria-label") ?? "none"} | ${buttons}`;
-    })
-    .then((at) => console.log(`MEASURE ${key}: ${at}`));
-
 test("a filter: its button, its dialog, an option and its badge", async ({
   page,
   nvda,
@@ -390,39 +374,32 @@ test("a filter: its button, its dialog, an option and its badge", async ({
     // ?answer: the page applies each onfilters record at once, as an application does, so the badge shows
     await open(page, nvda, "/filter-dialog.html?answer", rows, testInfo);
     await nvda.press("Tab");
-    await where(page, "N12");
     check(rows, "N12", await nvda.lastSpokenPhrase());
     await nvda.press("Enter");
-    await where(page, "N13");
     check(rows, "N13", await nvda.lastSpokenPhrase());
-    // The first Escape leaves NVDA's focus mode, which the field put it in; NVDA keeps that key from the page
+    // The field put NVDA in focus mode; the first Escape only leaves it, says nothing and never reaches the page
+    // (measured in all three browsers, #638), so it is not captured: a capture that heard nothing would wait 15 s
+    await nvda.press("Escape", { capture: false });
     await nvda.press("Escape");
-    await where(page, "N14 first Escape");
-    await nvda.press("Escape");
-    await where(page, "N14");
-    check(rows, "N14", await nvda.lastSpokenPhrase());
+    const closed = await nvda.lastSpokenPhrase();
+    check(rows, "N14", closed);
+    check(rows, "N15", closed);
     await nvda.press("Tab");
-    await where(page, "N15 Tab");
     await nvda.press("Enter");
-    await where(page, "N15");
-    check(rows, "N15", await nvda.lastSpokenPhrase());
-    await nvda.press("Space");
-    await where(page, "N16");
     check(rows, "N16", await nvda.lastSpokenPhrase());
+    await nvda.press("Space");
+    const toggled = await nvda.lastSpokenPhrase();
+    check(rows, "N17", toggled);
+    // "checked" is also inside "not checked", which a toggle that failed would say
+    expect
+      .soft(toggled, 'N17: not "not checked"')
+      .not.toMatch(words("not checked"));
+    // Escape on a check box reaches the page: NVDA stays in browse mode there
     await nvda.press("Escape");
-    await where(page, "N17 Escape");
-    for (let i = 0; i < 3; i++) {
-      await nvda.press("Shift+Tab");
-      await where(page, `N17 Shift+Tab ${i + 1}`);
-      if (i < 2)
-        console.log(
-          `MEASURE N17 Shift+Tab ${i + 1} said: ${await nvda.lastSpokenPhrase()}`,
-        );
-    }
-    check(rows, "N17", await nvda.lastSpokenPhrase());
-    await nvda.press("Enter");
-    await where(page, "N18");
+    for (let i = 0; i < 3; i++) await nvda.press("Shift+Tab");
     check(rows, "N18", await nvda.lastSpokenPhrase());
+    await nvda.press("Enter");
+    check(rows, "N19", await nvda.lastSpokenPhrase());
     requireFront(rows, "after the last key", testInfo, await settled());
     handledAll(rows, DRIVEN.filters);
   } finally {
