@@ -19,11 +19,13 @@ export type Spacing = {
   linked: boolean;
 };
 
-export const spacingOf = (page: Page): Promise<Spacing> =>
-  page.evaluate(() => {
-    // r1's Name cell: the box and details columns come first
-    const cell = document.querySelector("table tbody tr > :nth-child(3)");
-    if (cell === null) throw new Error("could not check: no body cell");
+// r1's Name cell: the box and details columns come first
+const R1_NAME = "table tbody tr > :nth-child(3)";
+
+export const spacingOf = (page: Page, at = R1_NAME): Promise<Spacing> =>
+  page.evaluate((selector) => {
+    const cell = document.querySelector(selector);
+    if (cell === null) throw new Error(`could not check: no ${selector}`);
     const style = getComputedStyle(cell);
     const px = (value: string) => (value === "normal" ? 0 : parseFloat(value));
     // The paragraph holds other values of its own, set through the CSSOM without priority: only rules set with
@@ -62,12 +64,12 @@ export const spacingOf = (page: Page): Promise<Spacing> =>
     };
     paragraph.remove();
     return read;
-  });
+  }, at);
 
 // The spacing view is on: the spacing stylesheet is linked from the page's origin, and the WCAG values (+-0.5 px) hold
-// on the cell and on the paragraph, whose own values only !important overrides
-export async function expectSpacing(page: Page): Promise<void> {
-  const read = await spacingOf(page);
+// on the cell `at` (r1's Name cell unless given) and on the paragraph, whose own values only !important overrides
+export async function expectSpacing(page: Page, at = R1_NAME): Promise<void> {
+  const read = await spacingOf(page, at);
   const near = (value: number, wanted: number) =>
     Math.abs(value - wanted) <= 0.5;
   const { paragraph } = read;
