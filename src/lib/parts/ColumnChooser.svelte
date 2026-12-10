@@ -271,7 +271,11 @@
           {/if}
           {#if size}
             {#each STEPS as step (step)}
-              {@const glyph = step < 0 ? "narrower" : "wider"}
+              {@const glyph =
+                // `<=` is equivalent, a step is -1 or 1, never 0 (STEPS); the disable stills `>=` too, which swaps the two
+                // buttons and the COL-32 rows of column-chooser.test.ts kill
+                // Stryker disable next-line EqualityOperator: `<=` equivalent, see above
+                step < 0 ? "narrower" : "wider"}
               <button
                 class="sdt-button"
                 type="button"

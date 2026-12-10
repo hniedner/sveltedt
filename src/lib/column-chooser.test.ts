@@ -822,6 +822,7 @@ describe("COL-10 and COL-32, a press on a move or width button focuses it withou
     "Move to start Code",
     "Move to end Code",
     "Wider Name",
+    "More actions Name",
   ])("%s", async (name) => {
     const table = mount({
       columnState: { hidden: [], widths: { name: 200 } },
@@ -1062,5 +1063,101 @@ describe("COL-36, the width buttons' words in the simulated DOM", () => {
         hidden: true,
       }),
     ).toEqual([]);
+  });
+});
+
+// COL-41 and COL-43 are real-browser statements (site/browser/columns-more.spec.ts, chooser-icons.spec.ts); these rows
+// pin what the simulated DOM can see of an entry's buttons and its line, where the mutation run can see them (#828)
+describe("COL-41 and COL-43, an entry's glyphs, titles and line in the simulated DOM", () => {
+  const sized = () => mount({ columnState: { hidden: [], widths: {} } });
+  // Code's buttons, its line open: Move earlier, Move later, More actions, Move to start, Move to end, Narrower, Wider
+  async function codeButtons(table: Table) {
+    await beforeToggle(table, "open");
+    await lineButton(table, "Move to start Code");
+    const buttons = within(dialogOf(table))
+      .getAllByRole("button", { hidden: true })
+      .filter((el) => (el.textContent ?? "").trim().endsWith(" Code"));
+    expect(buttons, "could not check: Code has not seven buttons").toHaveLength(
+      7,
+    );
+    return buttons;
+  }
+
+  it("each of Code's seven buttons draws its own glyph, with a stroke width", async () => {
+    const buttons = await codeButtons(sized());
+    const paths = buttons.map((el) => el.querySelector("svg path"));
+    for (const path of paths) {
+      expect(path?.getAttribute("d")).toBeTruthy();
+      expect(path?.getAttribute("stroke-width")).toBeTruthy();
+    }
+    expect(new Set(paths.map((path) => path?.getAttribute("d"))).size).toBe(7);
+  });
+
+  it("each of Code's seven buttons has its name as its title", async () => {
+    const buttons = await codeButtons(sized());
+    for (const el of buttons)
+      expect(el.getAttribute("title")).toBe(
+        (el.textContent ?? "").replace(/\s+/g, " ").trim(),
+      );
+  });
+
+  it("More actions controls its line by an id the document finds", async () => {
+    const table = sized();
+    await beforeToggle(table, "open");
+    await lineButton(table, "Move to start Code");
+    const id = moreOf(table, "Code").getAttribute("aria-controls") ?? "";
+    expect(
+      document
+        .getElementById(id)
+        ?.contains(entryButton(table, "Move to start Code")),
+    ).toBe(true);
+  });
+
+  it("a second press on More actions closes its line", async () => {
+    const table = sized();
+    await beforeToggle(table, "open");
+    moreOf(table, "Code").click();
+    await tick();
+    expect(
+      moreOf(table, "Code").getAttribute("aria-expanded"),
+      "could not check: the line did not open",
+    ).toBe("true");
+    moreOf(table, "Code").click();
+    await tick();
+    expect(moreOf(table, "Code").getAttribute("aria-expanded")).toBe("false");
+    expect(dialogOf(table).querySelector(".sdt-sizes")).toBeNull();
+  });
+
+  it("a chooser opened again shows every line closed", async () => {
+    const table = sized();
+    await beforeToggle(table, "open");
+    moreOf(table, "Code").click();
+    await tick();
+    await beforeToggle(table, "closed");
+    await beforeToggle(table, "open");
+    expect(moreOf(table, "Code").getAttribute("aria-expanded")).toBe("false");
+    expect(dialogOf(table).querySelector(".sdt-sizes")).toBeNull();
+  });
+
+  it("a sticky column's line opens while the columns are resizable and closes when they stop being", async () => {
+    const stickyName = columns.map((column) =>
+      column.id === "name" ? { ...column, sticky: true } : column,
+    );
+    const table = mount({
+      columns: stickyName,
+      columnState: { hidden: [], widths: {} },
+    });
+    await beforeToggle(table, "open");
+    moreOf(table, "Name").click();
+    await tick();
+    expect(moreOf(table, "Name").getAttribute("aria-expanded")).toBe("true");
+    await table.rerender({ columnState: { hidden: [] } });
+    expect(
+      within(dialogOf(table)).queryByRole("button", {
+        name: "More actions Name",
+        hidden: true,
+      }),
+    ).toBeNull();
+    expect(dialogOf(table).querySelector(".sdt-sizes")).toBeNull();
   });
 });
