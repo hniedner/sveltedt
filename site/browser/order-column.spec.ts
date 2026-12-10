@@ -27,7 +27,7 @@ const NO_TOKEN = {
   ranks: RANK_PERCENT.map(
     (percent) => `color-mix(in srgb, CanvasText ${percent}%, Canvas)`,
   ),
-  selected: "color-mix(in srgb, CanvasText 20%, Canvas)",
+  selected: "color-mix(in srgb, CanvasText 10%, Canvas)",
   text: "CanvasText",
   selectedText: "CanvasText",
 };

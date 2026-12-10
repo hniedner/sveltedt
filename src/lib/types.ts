@@ -459,7 +459,9 @@ export interface DataTableProps<Row> {
   /**
    * The body cells of each sorted column show the sorted-column surface of the column's rank in the order:
    * `--sdt-sorted-1` for the lead column, `--sdt-sorted-2` for the second, `--sdt-sorted-3` for the third and later;
-   * header cells are not painted. A selected row and the row under the pointer show their own surface over it.
+   * header cells are not painted. A column hidden from view keeps its place in the order, so the next shown column
+   * may show rank 2. A selected row, and with `hover` the row under the pointer where the device can hover, shows
+   * its own surface over it.
    * Default false; null or undefined is the default; any value but a boolean shows the invalid-input alert.
    */
   orderColumn?: boolean | null;

@@ -6438,6 +6438,9 @@ one).
   | the filter dialog's text | the filter dialog's background | 4.5 |
   | the filter dialog's border | the filter dialog's background | 3 |
 
+  A checked row box is the browser's native box, a filled accent square with no border of its own: on the selected
+  surface its pair is that square against the surface.
+
 - Reason: the PRD names these pairs for 1.4.3 and 1.4.11 (section 4.3); a table that drops one leaves a pair no check
   reads (PRD-T4, PRD-A12). Each cell shows one opaque surface (THEME-41), so "selected over stripe" is the selected
   surface's pair.
@@ -6466,7 +6469,7 @@ surface, the hover surface, the sorted-column surface of its rank, the stripe an
 
   In the no-token view, under a light and a dark `color-scheme`, sorted by Name, then Code, then Date, with r1
   selected and the pointer away: the cells of r5 show the sorted-column surfaces of rank 1, 2 and 3 as `CanvasText`
-  mixed into `Canvas` at 7 %, 6.5 % and 6 %, and r1's cells the selected surface at 20 %, with `CanvasText` text of
+  mixed into `Canvas` at 7 %, 6.5 % and 6 %, and r1's cells the selected surface at 10 %, with `CanvasText` text of
   at least 4.5 on each; the ranks, the stripe (4 %) and the hover surface (8 %) compute to five different colours.
   The ranks lie between the stripe and the hover surface, so the pointer never lightens a sorted cell, the outcome
   DataTables' added shades have (DEP-48).

@@ -34,14 +34,14 @@ export function nextOrder(
     : [...order, ...next];
 }
 
-// A column's rank class for `orderColumn` (THEME-25): its place in the order, the third and every later place one rank;
+// A column's rank for `orderColumn` (THEME-25): its place in the order, the third and every later place one rank;
 // null for a column not in the order
-export function sortedClass(
+export function sortedRank(
   order: readonly DataTableSortEntry[],
   id: string,
-): string | null {
+): 1 | 2 | 3 | null {
   const place = order.findIndex((entry) => entry.id === id);
-  return place < 0 ? null : `sdt-sorted-${Math.min(place + 1, 3)}`;
+  return place < 0 ? null : place === 0 ? 1 : place === 1 ? 2 : 3;
 }
 
 // A column's direction and rank in the order; the rank only while two or more columns are sorted (SORT-05, SORT-06)

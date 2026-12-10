@@ -138,6 +138,8 @@ describe("THEME-38", () => {
   it.each<[string, Record<string, unknown>]>([
     ["orderColumn 'yes'", { orderColumn: "yes" }],
     ["orderColumn 1", { orderColumn: 1 }],
+    ["orderColumn 0", { orderColumn: 0 }],
+    ["orderColumn ''", { orderColumn: "" }],
   ])(
     "%s: only the fixed alert, no table, the variantInvalid line",
     (_row, variants) => {
@@ -239,4 +241,54 @@ describe("THEME-38", () => {
       "SvelteDT: alignInvalid: A column alignment is not valid.",
     ]);
   });
+});
+
+// @spec("THEME-25")
+describe("THEME-25", () => {
+  // The class the browser rows of THEME-25 paint, for a fourth sorted column, which the full page cannot reach (it has
+  // three sortable columns): the third and every later place in the order is rank 3; false paints none
+  it.each<[string, unknown, (string | undefined)[]]>([
+    [
+      "true",
+      true,
+      [
+        "sdt-sorted-1",
+        "sdt-sorted-2",
+        "sdt-sorted-3",
+        "sdt-sorted-3",
+        undefined,
+      ],
+    ],
+    ["false", false, [undefined, undefined, undefined, undefined, undefined]],
+  ])(
+    "orderColumn %s, sorted by c1 to c4 of five columns: each body cell's rank class",
+    (_row, orderColumn, ranks) => {
+      const columns = ["c1", "c2", "c3", "c4", "c5"].map(
+        (id): DataTableColumn<Item> => ({
+          ...name,
+          id,
+          label: id,
+          sortable: ["asc", "desc"],
+        }),
+      );
+      mount(
+        {
+          orderColumn,
+          onsort: () => {},
+          sort: ["c1", "c2", "c3", "c4"].map((id) => ({
+            id,
+            direction: "asc",
+          })),
+        },
+        columns,
+      );
+      const cells = [...screen.getAllByRole("row")[1].children];
+      expect(
+        cells.map((cell) =>
+          [...cell.classList].find((token) => token.startsWith("sdt-sorted")),
+        ),
+      ).toEqual(ranks);
+      expect(errors()).toEqual([]);
+    },
+  );
 });
