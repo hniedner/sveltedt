@@ -7,7 +7,13 @@
 // <style>). Not linted: the root's ESLint ignores windows/ (as nvda-tasks.ts); `tsc -p windows` reads it in CI.
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
-import { expect, test, type Locator, type Page } from "@playwright/test";
+import {
+  expect,
+  test,
+  type ElementHandle,
+  type Locator,
+  type Page,
+} from "@playwright/test";
 import {
   clipOf,
   forcedChecks,
@@ -70,10 +76,12 @@ const expectShots: Shots = async (alike, [a, b], message) => {
   expect.soft(same, message).toBe(alike);
 };
 
-const { expectDrawn, expectStatesDiffer, focusShots } = forcedChecks({
-  expect,
-  shots: expectShots,
-});
+const { expectDrawn, expectStatesDiffer, focusShots, skipShots } = forcedChecks(
+  {
+    expect,
+    shots: expectShots,
+  },
+);
 
 // The focused element, as a list entry: its role or tag and its name
 const describe = (page: Page) =>
@@ -91,6 +99,35 @@ const describe = (page: Page) =>
     return `${el.getAttribute("role") ?? el.tagName.toLowerCase()} ${text}`;
   });
 
+// The skip link's focus row (A11Y-11): hidden while unfocused (A11Y-46), so focused and focused without its outline
+// and box-shadow differ, and on the planted break (a ring by box-shadow only) they do not. It keeps focus.
+async function expectSkipShown(
+  page: Page,
+  name: string,
+  element: ElementHandle,
+): Promise<void> {
+  const { focused, bare, brokenFocused, brokenBare } = await skipShots(
+    page,
+    element,
+  );
+  await expectShots(
+    false,
+    [
+      ["focused", focused],
+      ["focused without its outline", bare],
+    ],
+    `${name}: focused and focused without its outline look the same`,
+  );
+  await expectShots(
+    true,
+    [
+      ["the break focused", brokenFocused],
+      ["the break without its outline", brokenBare],
+    ],
+    `${name}: the planted break (a focus ring drawn by box-shadow only) still differs, so the check cannot fail`,
+  );
+}
+
 // One focus row on the element that holds the keyboard focus: focused and unfocused differ, and with its indicator
 // replaced by a box-shadow ring (the planted break) they do not. Focus is given back for the next Tab.
 async function expectFocusShown(page: Page, name: string): Promise<void> {
@@ -100,6 +137,8 @@ async function expectFocusShown(page: Page, name: string): Promise<void> {
     await element.evaluate((el) => el.matches(":focus-visible")),
     `could not check: ${name} does not match :focus-visible`,
   ).toBe(true);
+  if (await element.evaluate((el) => el.matches(".sdt-skip")))
+    return expectSkipShown(page, name, element);
   const { focused, unfocused, brokenFocused, brokenUnfocused } =
     await focusShots(page, name, element);
   await expectShots(
@@ -164,6 +203,9 @@ const links = (name: (n: string) => string, count: number) =>
     (_, i) => `a ${name(String(i + 1).padStart(2, "0"))}`,
   );
 
+// A table's first stop (A11Y-36)
+const SKIP = "a Skip past table";
+
 // The pages, their Tab stops in order. A new control on one of them is a new row here.
 // `ready` names the button the page must show before the first Tab.
 const PAGES: {
@@ -176,6 +218,7 @@ const PAGES: {
   {
     address: "/sort.html",
     stops: [
+      SKIP,
       ...["Code", "Name", "Region"].map((name) => `button ${name}`),
       ...links((n) => `Open C${n}`, 25),
     ],
@@ -193,6 +236,7 @@ const PAGES: {
   {
     address: "/filters.html",
     stops: [
+      SKIP,
       "button Name",
       "button Region",
       "button Filter Region",
@@ -205,6 +249,7 @@ const PAGES: {
   {
     address: "/filter-dialog.html?search",
     stops: [
+      SKIP,
       "input Search",
       "button Filter Name",
       "input Filter Name text",
@@ -223,16 +268,17 @@ const PAGES: {
     address: "/slow.html",
     loading: 6000,
     ready: "Cancel",
-    stops: ["a All orders", "button Export", "button Cancel"],
+    stops: [SKIP, "a All orders", "button Export", "button Cancel"],
   },
   {
     address: "/slow.html?status=stopped",
     ready: "Try again",
-    stops: ["a All orders", "button Export", "button Try again"],
+    stops: [SKIP, "a All orders", "button Export", "button Try again"],
   },
   {
     address: "/local.html",
     stops: [
+      SKIP,
       // PageSize, first on the line above the table (LPAGE-08)
       "select rows per page",
       "input Search",
@@ -262,6 +308,7 @@ const PAGES: {
   {
     address: "/full.html?pageSize=3",
     stops: [
+      SKIP,
       "input Search",
       "button Reset table",
       "button Columns",
@@ -301,7 +348,7 @@ const PAGES: {
   {
     address: "/table.html?cols=30",
     width: 600,
-    stops: ["button Export", "region Orders table", "a After the table"],
+    stops: [SKIP, "button Export", "region Orders table", "a After the table"],
   },
 ];
 
