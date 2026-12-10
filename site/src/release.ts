@@ -20,32 +20,8 @@ export interface Release {
 
 // Each sentence is true of the views it links: where a test page only records a press, the sentence says so.
 export const release: Release = {
-  version: "0.13.0",
+  version: "0.14.0",
   features: [
-    {
-      name: 'A "Skip past table" link',
-      sentence:
-        "Every table's first Tab stop is a link, hidden until it has focus and then shown over the table's first corner; a press moves focus to the end of the table without a navigation, so the next Tab reaches the first control after it: on the full page, press Tab once, then Enter, then Tab, and focus is on the pager after the table.",
-      views: [
-        {
-          label: "The full page",
-          href: "/full.html",
-          shows: "Full page",
-        },
-      ],
-    },
-    {
-      name: "Move a column to the start or the end in one press",
-      sentence:
-        "Each movable column's entry in the column chooser holds Move to start and Move to end, on the line its new More actions button opens, and every button of the chooser shows a glyph, its words as its tooltip; one press puts the column first or last among the columns that can move and is announced with its new position: on the columns page, open Columns, press More actions Name, then Move to end Name.",
-      views: [
-        {
-          label: "The columns page",
-          href: "/columns.html",
-          shows: "Columns",
-        },
-      ],
-    },
     {
       name: "The live row count answers each search, filter and sort",
       sentence:
