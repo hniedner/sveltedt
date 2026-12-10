@@ -1,4 +1,4 @@
-import { tick } from "svelte";
+import { hydrate, tick, unmount } from "svelte";
 import { describe, expect, it, vi } from "vitest";
 import {
   A1,
@@ -9,6 +9,7 @@ import {
   Q0,
 } from "../../../test/connection-harness.ts";
 import type { Row } from "../../../test/connection-harness.ts";
+import Probe from "../../../test/ConnectionProbe.svelte";
 import { plant, serverBody } from "../../../test/server-html.ts";
 import { failures, wanted } from "../../../test/wanted.svelte.ts";
 import type { DataTableQuery, DataTableSortEntry } from "../types.ts";
@@ -681,6 +682,12 @@ describe("CONN-54", () => {
       { search: { $ne: "" }, limit: 10 },
       "search",
     ],
+    ["a sort that is not a list", { sort: "name", limit: 10 }, "sort"],
+    [
+      "a filter given as null",
+      { filters: { name: null }, limit: 10 },
+      "filters",
+    ],
     ["a limit of 0", { limit: 0 }, "limit"],
     ["null", null, "limit"],
   ];
@@ -695,11 +702,75 @@ describe("CONN-54", () => {
       );
       expect(probe.send).not.toHaveBeenCalled();
       expect(probe.connection.table.status).toBe("failed");
+      expect(document.querySelector('[role="alert"]')).not.toBeNull();
       probe.connection.reload();
       expect(probe.onerror).toHaveBeenCalledTimes(2);
       expect(probe.send).not.toHaveBeenCalled();
     },
   );
+  it("takes a valid query written in the script over a refused initial one", () => {
+    const probe = mount(
+      { query: { sort: "name", limit: 10 } as unknown as DataTableQuery },
+      undefined,
+      {
+        inScript: (connection) => {
+          connection.query = { limit: 25 };
+        },
+      },
+    );
+    expect(probe.connection.query).toEqual(full({ limit: 25 }));
+    expect(probe.onerror).not.toHaveBeenCalled();
+    expect(sent(probe)).toEqual([
+      expect.objectContaining({ draw: "1", length: "25" }),
+    ]);
+  });
+  it("drops a given first page and its refused query for a valid query written in the script", () => {
+    const probe = mount(
+      {
+        ...withAnswer(A1()),
+        query: { search: { $ne: "" }, limit: 10 } as unknown as DataTableQuery,
+      },
+      undefined,
+      {
+        inScript: (connection) => {
+          connection.query = { limit: 10 };
+        },
+      },
+    );
+    expect(probe.onerror).not.toHaveBeenCalled();
+    expect(sent(probe)).toEqual([expect.objectContaining({ draw: "2" })]);
+  });
+  it("takes a valid query written after mount over a refused initial one, and a page change after it", async () => {
+    const probe = mount({
+      query: {
+        filters: { name: null },
+        limit: 10,
+      } as unknown as DataTableQuery,
+    });
+    expect(probe.onerror).toHaveBeenCalledTimes(1);
+    probe.connection.query = { limit: 10 };
+    expect(probe.connection.query).toEqual(full({ limit: 10 }));
+    expect(sent(probe)).toEqual([expect.objectContaining({ draw: "1" })]);
+    await probe.answer(0, A1());
+    probe.connection.pager?.onpage(10);
+    expect(sent(probe)[1]).toEqual(
+      expect.objectContaining({ draw: "2", start: "10" }),
+    );
+    expect(probe.onerror).toHaveBeenCalledTimes(1);
+  });
+  it("clears a refused filter on a reset, which sends the initial sort", () => {
+    const probe = mount({
+      query: {
+        filters: { name: null },
+        limit: 10,
+      } as unknown as DataTableQuery,
+    });
+    expect(probe.onerror).toHaveBeenCalledTimes(1);
+    probe.connection.table.onreset();
+    expect(probe.connection.query).toEqual(full({ limit: 10 }));
+    expect(sent(probe)).toEqual([expect.objectContaining({ draw: "1" })]);
+    expect(probe.onerror).toHaveBeenCalledTimes(1);
+  });
   it("starts failed with a given first page whose query breaks its type, and reports it at mount", () => {
     let atScript: unknown;
     const probe = mount(
@@ -720,26 +791,41 @@ describe("CONN-54", () => {
     expect(probe.send).not.toHaveBeenCalled();
     expect(document.querySelector('[role="alert"]')).not.toBeNull();
     expect(document.body.textContent).not.toContain("Row 0");
+    probe.connection.reload();
+    expect(probe.onerror).toHaveBeenCalledTimes(2);
+    expect(probe.send).not.toHaveBeenCalled();
+    expect(probe.connection.table.status).toBe("failed");
   });
-  it("renders an alert and no row on the server for such a query, calling neither send nor onerror", async () => {
-    const send = vi.fn<ConnectionParamsOptions["send"]>();
-    const onerror = vi.fn<ConnectionParamsOptions["onerror"]>();
+  it("keeps the server's alert through hydration for such a query with a first page, reporting it once in the browser", async () => {
+    const options = () => ({
+      send: vi.fn<ConnectionParamsOptions["send"]>(),
+      onerror: vi.fn<ConnectionParamsOptions["onerror"]>(),
+      columns: M,
+      query: { search: { $ne: "" }, limit: 10 } as unknown as DataTableQuery,
+      answer: A1(),
+    });
+    const server = options();
     const body = await serverBody("ConnectionProbe.svelte", {
-      options: {
-        send,
-        onerror,
-        columns: M,
-        query: { search: { $ne: "" }, limit: 10 },
-        answer: A1(),
-      },
+      options: server,
       onconnect: () => undefined,
     });
     const target = document.body.appendChild(document.createElement("div"));
     plant(target, body);
-    expect(target.querySelector('[role="alert"]')).not.toBeNull();
+    const kept = target.querySelector('[role="alert"]');
+    expect(kept).not.toBeNull();
     expect(target.textContent).not.toContain("Row 0");
-    expect(send).not.toHaveBeenCalled();
-    expect(onerror).not.toHaveBeenCalled();
+    const browser = options();
+    const app = hydrate(Probe, {
+      target,
+      props: { options: browser, onconnect: () => undefined },
+    });
+    await tick();
+    expect(target.querySelector('[role="alert"]')).toBe(kept);
+    expect(browser.onerror).toHaveBeenCalledTimes(1);
+    expect(browser.send).not.toHaveBeenCalled();
+    expect(server.onerror).not.toHaveBeenCalled();
+    expect(server.send).not.toHaveBeenCalled();
+    await unmount(app);
     target.remove();
   });
 });

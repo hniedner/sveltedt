@@ -226,8 +226,9 @@ are synchronous recursion that ends in a stack overflow.
 > `readonly` **query**: [`DataTableQuery`](sveltedt.md#datatablequery)
 
 The initial query, read once, at creation. One whose fields break its type is refused as a sort on a column id no
-map entry serves is: the table starts failed (with `answer` given) or sends nothing at mount, and `onerror` is
-called once, at mount.
+map entry serves is: the table is failed (from creation with `answer` given, else after mount) and sends nothing,
+`onerror` is called once, at mount, and the returned `query` reads it as given (a value not to write back into
+the page's address) until a valid query is written.
 
 ###### Inherited from
 
@@ -348,8 +349,9 @@ are synchronous recursion that ends in a stack overflow.
 > `readonly` **query**: [`DataTableQuery`](sveltedt.md#datatablequery)
 
 The initial query, read once, at creation. One whose fields break its type is refused as a sort on a column id no
-map entry serves is: the table starts failed (with `answer` given) or sends nothing at mount, and `onerror` is
-called once, at mount.
+map entry serves is: the table is failed (from creation with `answer` given, else after mount) and sends nothing,
+`onerror` is called once, at mount, and the returned `query` reads it as given (a value not to write back into
+the page's address) until a valid query is written.
 
 ###### Inherited from
 

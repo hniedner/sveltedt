@@ -1070,18 +1070,26 @@ at mount, with an `Error` naming the field, and `reload()` refuses it again.
   |---|---|
   | sort `[{ id: 'name', direction: 'asc,(select 1)' }]`, limit 10 | `sort` |
   | search `{ $ne: '' }`, limit 10 | `search` |
+  | sort `'name'`, limit 10 | `sort` |
+  | filters `{ name: null }`, limit 10 | `filters` |
   | `{ limit: 0 }` | `limit` |
   | `null` (held as `{}`, its limit missing) | `limit` |
 
   In every row `onerror` is not called in the probe's script, once after mount and once more after `reload()`, and
   `send` is never called. With A1 given and search `{ $ne: '' }`: `'failed'` in the script, `onerror` once at mount,
-  no `send` call, no row; rendered by `svelte/server`, no row, and neither `send` nor `onerror` called. The table
-  shows its invalid-input alert for the props of such a query (RND-05 of `spec/table.md`). `createConnectionRequest`
-  throws the same refusal (CONN-45).
+  no `send` call, no row, and `reload()` refuses it again; rendered by `svelte/server`, an alert and no row, neither
+  `send` nor `onerror` called, and hydrated, the same alert element (`===`), `onerror` once, no `send` call. The table
+  shows its invalid-input alert for the props of such a query (RND-05 of `spec/table.md`), and `query` reads it as given,
+  its defaults filled. A valid query written over it is taken, with no `onerror` for the replaced one (as CONN-52):
+  in the script with sort `'name'`, `{ limit: 25 }` gives one request at mount, `length=25`; with A1 given and search
+  `{ $ne: '' }`, `{ limit: 10 }` in the script gives one request, `draw=2`; after mount, filters `{ name: null }`
+  refused, `{ limit: 10 }` gives one request and a page change after it the next; without that write, `table.onreset()` clears
+  the filter and sends one request. `createConnectionRequest` throws the
+  same refusal (CONN-45).
 - Reason: a page that keeps its query in the address passes that text as the initial query and to
   `createConnectionRequest` too; refused there, a link cannot send a direction a backend writes into its SQL or an
   object as the search, and a malformed query never throws at creation, on the server or in the browser (PRD-B20).
-- Layer: component; the server render row server render.
+- Layer: component; the server render row server render, then hydration.
 - Traces: PRD-B20.
 
 ## Trace

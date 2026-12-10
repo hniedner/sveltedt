@@ -186,10 +186,11 @@ export const load: PageServerLoad = async ({ fetch }) => {
 ```
 
 `createConnectionRequest` takes the column map and `form` (the helper's whole options object will do) and returns the
-request in that form, as `draw=1`; it throws, with the message `onerror` would get, when the query sorts or filters by
-a column id that no map entry serves, which SvelteKit answers as an error 500 unless your load catches it. When the
-query comes from the page's address, the request is as untrusted as one from the browser: your backend checks it as
-the section above says. When your server reads its own data store instead of a DataTables backend, give the page the
+request in that form, as `draw=1`; it throws, with the message `onerror` would get, when a field of the query breaks
+its type or the query sorts or filters by a column id that no map entry serves, which SvelteKit answers as an error 500
+unless your load catches it. When the query comes from the page's address, anyone with a link can cause that throw:
+catch it and load the page without a first page, and the helper reports the same refusal in the browser. The request
+is as untrusted as one from the browser: your backend checks it as the section above says. When your server reads its own data store instead of a DataTables backend, give the page the
 same three fields, `data`, `recordsTotal` and `recordsFiltered`.
 
 Everything a load returns is written into the page's HTML, where anyone can read it: return only those fields and
