@@ -633,18 +633,18 @@
    centred by `vertical-align`. The start edge is on the right in a right-to-left table: as the separator's, `float:
    inline-start` says so where supported, and below it a `dir="rtl"` around the table does */
 /* @spec("THEME-30") */
-:is(.sdt-center, .sdt-end) > .sdt-grip {
+:where(.sdt-center, .sdt-end) > .sdt-grip {
   float: left;
 }
 
 /* @spec("THEME-30") */
-:where([dir="rtl"]) :is(.sdt-center, .sdt-end) > .sdt-grip {
+:where([dir="rtl"]) :where(.sdt-center, .sdt-end) > .sdt-grip {
   float: right;
 }
 
 @supports (float: inline-start) {
   /* @spec("THEME-30") */
-  :is(.sdt-center, .sdt-end) > .sdt-grip {
+  :where(.sdt-center, .sdt-end) > .sdt-grip {
     float: inline-start;
   }
 }
@@ -652,7 +652,7 @@
 /* The float drops the grip's `vertical-align`, so there a label that is no sort button takes the sort button's 24 px
    and centres its text in it, as a button does, and the grip and the label share their centre (COL-13) */
 /* @spec("COL-13") */
-:is(.sdt-center, .sdt-end) > .sdt-grip + span {
+:where(.sdt-center, .sdt-end) > :where(.sdt-grip) + span {
   display: inline-flex;
   align-items: center;
   min-block-size: 24px;
