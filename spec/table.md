@@ -996,7 +996,7 @@ MUST be a change of the query as A11Y-05 counts one.
   | 0, 10, 0, 25 | 0 | "Showing 0 to 0 of 0 rows (filtered from 25 total rows)" |
   | 60, 10, 57 (past the end, PAGE-25) | 0 | "Showing 0 to 0 of 57 rows" |
   | null or not given | 10 | "10 rows displayed" |
-  | 10, 10, 57, with the pager's other keys (`onpage`, `onsize`, `sizes`) | 10 | "Showing 11 to 20 of 57 rows", no fault |
+  | 10, 10, 57, with the pager's other keys (`onpage`, `onsize`, `sizes` [25], `label` "") | 10 | "Showing 11 to 20 of 57 rows", no fault |
 
   At mount the line is there at once, with no timer. The offset going from 60 to 70 (past the end, the same line)
   empties it until 400 ms, then "Showing 0 to 0 of 57 rows" again; the limit going from 10 to 25 with total 5

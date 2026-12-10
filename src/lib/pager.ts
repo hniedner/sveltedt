@@ -115,20 +115,32 @@ export const isCount = (value: unknown): boolean =>
   Number.isSafeInteger(value) && (value as number) >= 0;
 const isSize = (value: unknown): boolean => isCount(value) && value !== 0;
 
-/**
- * Whether `info`, given, holds the four numbers a pager accepts (PAGE-16): validatePager's own checks, run on a pager
- * with only those numbers; other keys are not read.
- */
+// The pager's checks of its four numbers (PAGE-16; unfilteredTotal given as null is not given), which the table's
+// pageInfo shares (RND-05)
+function numberChecks(input: {
+  total?: unknown;
+  offset?: unknown;
+  limit?: unknown;
+  unfilteredTotal?: unknown;
+}): Record<
+  "total" | "offset" | "limit" | "unfilteredTotal",
+  readonly [PagerFault, () => boolean]
+> {
+  const { total, offset, limit, unfilteredTotal } = input;
+  return {
+    total: ["totalInvalid", () => !isCount(total)],
+    offset: ["offsetInvalid", () => !isCount(offset)],
+    limit: ["limitInvalid", () => !isSize(limit)],
+    unfilteredTotal: [
+      "unfilteredTotalInvalid",
+      () => unfilteredTotal != null && !isCount(unfilteredTotal),
+    ],
+  };
+}
+
+/** Whether `info`, given, holds the four numbers as the pager checks them (PAGE-16); other keys are not read. */
 export const pageInfoValid = (info: unknown): boolean =>
-  isObject(info) &&
-  validatePager({
-    offset: info["offset"] as number,
-    limit: info["limit"] as number,
-    total: info["total"] as number,
-    unfilteredTotal: info["unfilteredTotal"] as number,
-    label: "Pages",
-    onpage: () => {},
-  }) === null;
+  isObject(info) && firstFault(Object.values(numberChecks(info))) === null;
 
 // The checks of the page-size select, in the order of PAGE-16's table, which the pager's validation interleaves with
 // its own and PageSize's runs alone (PAGE-43). sizes given as null is no sizes, as left out (PAGE-15). The cast holds
@@ -138,12 +150,11 @@ function sizeChecks(
   given: unknown,
   onsize: unknown,
 ): Record<
-  "limit" | "sizes" | "inSizes" | "handler",
+  "sizes" | "inSizes" | "handler",
   readonly [PagerFault, () => boolean]
 > {
   const sizes = (given ?? []) as readonly unknown[];
   return {
-    limit: ["limitInvalid", () => !isSize(limit)],
     sizes: [
       "sizesInvalid",
       () =>
@@ -165,22 +176,18 @@ function sizeChecks(
 
 // The code of the first fault, in the order of PAGE-16's table, or null when the input is valid
 export function validatePager(input: PaginationProps): PagerFault | null {
-  const { offset, total, label, onpage } = input;
+  const number = numberChecks(input);
   const size = sizeChecks(input.limit, input.sizes, input.onsize);
   return firstFault<PagerFault>([
-    ["totalInvalid", () => !isCount(total)],
-    ["offsetInvalid", () => !isCount(offset)],
-    size.limit,
-    ["labelEmpty", () => isEmpty(label)],
+    number.total,
+    number.offset,
+    number.limit,
+    ["labelEmpty", () => isEmpty(input.label)],
     size.sizes,
     size.inSizes,
-    ["pageHandlerMissing", () => typeof onpage !== "function"],
+    ["pageHandlerMissing", () => typeof input.onpage !== "function"],
     size.handler,
-    // unfilteredTotal given as null is not given (PAGE-16)
-    [
-      "unfilteredTotalInvalid",
-      () => input.unfilteredTotal != null && !isCount(input.unfilteredTotal),
-    ],
+    number.unfilteredTotal,
   ]);
 }
 
@@ -188,7 +195,7 @@ export function validatePager(input: PaginationProps): PagerFault | null {
 export function validatePageSize(input: PageSizeProps): PagerFault | null {
   const size = sizeChecks(input.limit, input.sizes, input.onsize);
   return firstFault<PagerFault>([
-    size.limit,
+    numberChecks(input).limit,
     size.sizes,
     size.inSizes,
     size.handler,
