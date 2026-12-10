@@ -1238,6 +1238,146 @@ test("CON-30: without the allowance, the plain app raises one style-src-attr vio
   ).toBe(1);
 });
 
+// @spec("CON-54")
+test("CON-54: the production cells page renders its cell, heading and actions snippets and two filters, and answers the page size, the sort, both filters and the search", async ({
+  page,
+}) => {
+  const table = page.getByRole("table", { name: "Orders" });
+  const rows = table.locator("tbody").getByRole("row");
+  // The n-th cell of each body row: one element per row, so a web-first assertion reads them all
+  const column = (n: number) => rows.locator(`:scope > :nth-child(${n})`);
+  const pager = page.getByRole("navigation", { name: "Orders pages" });
+  const size = page.getByRole("combobox", { name: "rows per page" });
+  const badges = page.getByRole("button", { name: /^Clear filter / });
+  const numbers = (list: number[]) =>
+    list.map((n) => `Order ${String(n).padStart(2, "0")}`);
+  // Closes the filter dialog that a step opened, so the next press reaches the page
+  const closeDialog = async () => {
+    await page.keyboard.press("Escape");
+    await expect(page.getByRole("dialog")).toHaveCount(0);
+  };
+  await test.step("once hydrated: the cells, the heading and the pager", async () => {
+    await page.goto(`${PROD}/cells`);
+    await hydrated(page);
+    await expect(column(1)).toHaveText(
+      ["07", "03", "15", "01", "20"].map((n) => `Order ${n}`),
+    );
+    const ids = ["o07", "o03", "o15", "o01", "o20"];
+    for (const [i, id] of ids.entries()) {
+      const links = column(1).nth(i).getByRole("link");
+      await expect(links).toHaveCount(1);
+      await expect(links).toHaveAttribute("href", `/orders/${id}`);
+      await expect(links).toHaveAccessibleName(`Order ${id.slice(1)}`);
+    }
+    await expect(column(2)).toHaveText([
+      "Games",
+      "Books",
+      "Books",
+      "Games",
+      "Tools",
+    ]);
+    await expect(column(3)).toHaveText([
+      "$875.00",
+      "$375.00",
+      "$1,875.00",
+      "$125.00",
+      "$2,500.00",
+    ]);
+    for (const [i, value] of ["875", "375", "1875", "125", "2500"].entries())
+      await expect(column(3).nth(i).locator("data")).toHaveAttribute(
+        "value",
+        value,
+      );
+    const heading = page.getByRole("heading", { level: 1, name: "Orders" });
+    await expect(heading).toBeVisible();
+    expect(
+      await heading.evaluate(
+        (element, other) =>
+          Boolean(
+            other &&
+            element.compareDocumentPosition(other) &
+              Node.DOCUMENT_POSITION_FOLLOWING,
+          ),
+        await table.elementHandle(),
+      ),
+      "the h1 comes before the table",
+    ).toBe(true);
+    await expect(pager).toContainText("Showing 1 to 5 of 20 rows");
+  });
+  await test.step("10 chosen in the rows-per-page select", async () => {
+    await size.selectOption("10");
+    await expect(column(1)).toHaveText(
+      "07 03 15 01 20 11 05 18 09 13".split(" ").map((n) => `Order ${n}`),
+    );
+    await expect(pager).toContainText("Showing 1 to 10 of 20 rows");
+  });
+  // The amounts are the order's number times 125, so the first ten sorted hold "$1,000.00" and "$1,250.00": the
+  // collation compares digit groups by value, and the comma ends their first group, 1, so a sort by the shown text
+  // puts them before "$125.00". With amounts under $1,000 both sorts agree, and this step could not fail
+  await test.step("a press of Amount's sort button", async () => {
+    await page.getByRole("button", { name: "Amount", exact: true }).click();
+    await expect(column(1)).toHaveText(
+      numbers([1, 2, 3, 4, 5, 6, 7, 8, 9, 10]),
+    );
+    await expect(column(3).first()).toHaveText("$125.00");
+  });
+  await test.step('"Tools" selected in Category\'s filter', async () => {
+    await page
+      .getByRole("button", { name: "Filter Category", exact: true })
+      .click();
+    await page
+      .getByRole("dialog", { name: "Category filter" })
+      .getByRole("checkbox", { name: "Tools", exact: true })
+      .click();
+    await closeDialog();
+    await expect(column(1)).toHaveText(numbers([2, 5, 8, 11, 14, 17, 20]));
+    await expect(badges).toHaveCount(1);
+    await expect(
+      page.getByRole("button", {
+        name: "Clear filter Category: Tools",
+        exact: true,
+      }),
+    ).toBeVisible();
+    await expect(pager).toContainText(
+      "Showing 1 to 7 of 7 rows (filtered from 20 total rows)",
+    );
+  });
+  await test.step('then "Order 1" applied in Order\'s filter', async () => {
+    await page
+      .getByRole("button", { name: "Filter Order", exact: true })
+      .click();
+    const field = page.getByLabel("Filter Order text");
+    await field.fill("Order 1");
+    await field.press("Enter");
+    await closeDialog();
+    await expect(column(1)).toHaveText(numbers([11, 14, 17]));
+    await expect(badges).toHaveCount(2);
+    await expect(
+      page.getByRole("button", {
+        name: "Clear filter Order: contains “Order 1”",
+        exact: true,
+      }),
+    ).toBeVisible();
+  });
+  await test.step('"Clear column filters", then the search "$1,000.00"', async () => {
+    await page
+      .getByRole("button", { name: "Clear column filters", exact: true })
+      .click();
+    await expect(badges).toHaveCount(0);
+    // Every row is back, still sorted by Amount ten to a page: the clear lifted both filters, not only their badges
+    await expect(column(1)).toHaveText(
+      numbers([1, 2, 3, 4, 5, 6, 7, 8, 9, 10]),
+    );
+    await expect(pager).toContainText("Showing 1 to 10 of 20 rows");
+    await expect(pager).not.toContainText("filtered from");
+    await page
+      .getByRole("searchbox", { name: "Search", exact: true })
+      .fill("$1,000.00");
+    await expect(column(1)).toHaveText(["Order 08"]);
+    await expect(badges).toHaveCount(0);
+  });
+});
+
 // CON-07: each app's production server, its pages, and the other route its list page navigates to
 const APPS = [
   {
@@ -1246,6 +1386,7 @@ const APPS = [
     other: "/theme",
     pages: [
       "/",
+      "/cells",
       "/connection",
       "/first-page",
       "/local",
