@@ -1,4 +1,4 @@
-// The spacing view's values as the page computes them (spec/site.md FULL-08; spec/table.md section 16's views): on
+// The spacing view's values as the page computes them (spec/site.md FULL-09; spec/table.md section 16's views): on
 // r1's Name cell, of font size f, its line height, letter spacing and word spacing; the same and the bottom margin on
 // a paragraph added to the page's main element; and whether a spacing stylesheet of the build is linked from the
 // page's origin. The paragraph is removed again before the read returns

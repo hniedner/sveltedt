@@ -16,8 +16,9 @@ concurrency:
 jobs:
   mutation:
     runs-on: ubuntu-latest
-    # The first run took 46 minutes (2026-12-06, #483), and the library is still growing
-    timeout-minutes: 90
+    # The first run took 46 minutes (2026-12-06, #483); the runs of 2026-12-07 and 12-08 took 54 to 72, and the run
+    # before 0.12.0 hit 90 minutes and was cancelled (run 48479039014), so the limit is twice the longest finished run
+    timeout-minutes: 150
     permissions:
       contents: read
     steps:

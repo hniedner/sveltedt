@@ -3,7 +3,7 @@
 - **Name:** `createConnection`, the connection helper of SvelteDT (`@coding_doc/sveltedt/connection`, PKG-01 of
   `spec/package.md`), which connects `DataTable` and `Pagination` to a server that speaks the DataTables
   server-side protocol (PRD-B20).
-- **Status:** parts 1 to 3 of the helper's spec. Later parts add their statements to this file; the trace at the end
+- **Status:** parts 1 to 4 of the helper's spec. Later parts add their statements to this file; the trace at the end
   says which requirements the statements so far cover.
 - **Scope:** part 1: the request the helper sends (its keys, its three forms, the query's sort, filters, search,
   offset and limit, `draw`), the return to the first page and "Reset table", the answer it maps and the answers it
@@ -11,9 +11,9 @@
   the pager props before the first answer, `reload()`, the empty option of a categorical filter (in CONN-10; the id
   CONN-11 stays unused), the checked-in set of the requests it sends (CONN-37) and datatables-backend's answers to
   them (CONN-38). Part 2 (section 3): cancel, the stopped state and `onretry` (PRD-B23, PRD-B24). Part 3 (section 4):
-  the first page loaded on the server and the request builder for it (PRD-B20). The text of the three parts holds 44
-  statements. Later parts: reading and writing the query (#711); and the contract tests against the recorded backends
-  (PRD-W11), which need recordings not yet made.
+  the first page loaded on the server and the request builder for it (PRD-B20). Part 4 (section 5): reading and
+  writing the query (PRD-B20). The text of the four parts holds 53 statements. A later part: the contract tests
+  against the recorded backends (PRD-W11), which need recordings not yet made.
 
 ## Conventions
 
@@ -319,7 +319,8 @@ the first row shown, and send one request for it.
   | `[]` | no `order` key; the rest as above | `sort` `[]`; the rest as above |
 
 - Reason: "Reset table" undoes what narrows and orders the rows (PRD-B8); the page size is the user's reading
-  preference, not a narrowing, and "Reset table" shows only for sort and filters (FILT-30).
+  preference, not a narrowing, and "Reset table" shows only for sort and filters (FILT-30). The initial order is the
+  one of `options.query`, also after a written query (CONN-47), or none when that sort breaks its type (CONN-54).
 - Layer: component.
 - Traces: PRD-B20, PRD-B8.
 
@@ -878,12 +879,219 @@ id that no map entry serves; the `Error`'s message is the helper's (CONN-16, CON
   | sort `[code asc]` | an `Error` whose message holds `code` |
   | filters `{ code: { kind: 'text', text: 'B' } }` | an `Error` whose message holds `code` |
   | sort `[{ direction: 'asc' }]` (no `id`; plain JavaScript) | an `Error` |
+  | the map M; sort `[{ id: 'name', direction: 'asc,(select 1)' }]`, search `{ $ne: '' }`, and `null`, in each form | an `Error` whose message holds `sort`, `search`, and `object` (CONN-54) |
 
-  In every row the message equals the one `onerror` receives from a probe mounted with the same map and query.
+  In every row but the last the message equals the one `onerror` receives from a probe mounted with the same map and
+  query.
 
 - Reason: the function has no `onerror`; a request without the column would show rows that do not match the marks,
   so it fails loudly with the message the helper gives for the same query, never skipping the entry (PRD-B20).
 - Layer: component.
+- Traces: PRD-B20.
+
+## 5. The query, read and written (CONN)
+
+These statements add `query`, a getter and a setter on the returned object (PRD-B20: "a readable and writable
+query"). A page reads it to keep the query where it chooses (the address bar, a store) and writes it to restore one.
+"Equal" queries are equal in value once their defaults are filled: the same sort entries (`id`, `direction`) in the
+same order, the same filters whatever their key order, each with the same text or the same selected values in the
+same order, and the same search, offset and limit. A write is "before mount" while the probe's script runs (the
+probe's `onconnect` writes it) or during a server render; the probe's `follow` option writes, in an `$effect` of the
+probe, the query it returns, as a page that keeps its query in the address bar does. DataTables has no query object:
+its API sets each part (`order()`, `search()`, `page()`, `page.len()`) and then `draw()` sends one request (FETCHED
+2026-12-09, datatables.net/reference/api/draw()); a write here is those calls and the `draw()` in one.
+
+**CONN-46** `query` MUST give the current query, every field given, with the props' own values, and the same object
+while the query is unchanged.
+- Examples (the test runs every row):
+
+  | After | `query` |
+  |---|---|
+  | mount with `{ limit: 10 }` | `sort` `[]`, `filters` `{}`, `search` `""`, `offset` 0, `limit` 10 |
+  | mount, nothing settled | Q0's fields; `query.sort === table.sort`, and so for `filters` and `search` |
+  | A1, then `pager.onpage(10)` | `offset` 10, the pager's `offset` and `limit` |
+  | mount, then A1 settled | the object read before it (`===`) |
+  | A1, then `pager.onpage(0)` (no field changes) | the object read before it; the request `draw=2` still sent |
+  | A1, `table.onsort([code desc])`, then `table.oncancel()` (CONN-33) | Q0's fields again, `query.sort === table.sort` |
+
+- Reason: a page that keeps the query elsewhere reads one value instead of five props (PRD-B20); the same object
+  while nothing changed keeps a `$derived` over it, and an effect that writes it elsewhere, from running for nothing.
+- Layer: component.
+- Traces: PRD-B20.
+
+**CONN-47** A written query MUST become the query, each field it leaves out taking its default, and the helper MUST
+send one request for it, aborting a running one; the offset is taken as given.
+- Examples (the test runs every row; A1 settled first):
+
+  | Write | `query`, the request |
+  |---|---|
+  | `{ limit: 25, search: 'b' }` | `sort` `[]` (not Q0's), `search` `'b'`, `limit` 25; `draw=2`, `start=0`, `length=25`, `search[value]=b`, no `order` key |
+  | `pager.onpage(10)`, then `{ sort: [code desc], offset: 7, limit: 10 }` | request 2's signal aborted; `draw=3`, `start=7`, `length=10`, `order[0][column]=1`, `order[0][dir]=desc` |
+  | `{ limit: 25, search: 'b' }` in the JSON form | the object with `draw` 2, `start` 0, `length` 25, `search` `{ value: 'b', regex: false }`, `order` `[]` |
+
+  After `{ sort: [code desc], limit: 10 }` is answered, `table.onreset()` sends `order[0][column]=0`,
+  `order[0][dir]=asc`: "Reset table" restores the sort of `options.query` (CONN-14), not the written one.
+- Reason: a written query is a whole query, as the initial one is, so the same value always gives the same request;
+  one write is one request, as DataTables' `draw()` after its setters (PRD-B20). A written offset is the page's
+  own: the page wrote it.
+- Layer: component.
+- Traces: PRD-B20.
+
+**CONN-48** A written query whose sort or filters name a column id that no map entry serves MUST send nothing, change
+nothing (`query` the same object, `table.status`, `table.busy`, a running request) and call `onerror` once with an
+`Error` naming that id.
+- Examples (the test runs every row; map M without entry 1's `id`; A1 settled first):
+
+  | Write | Then |
+  |---|---|
+  | sort `[code asc]` | `onerror` once, message holds `code`; one `send` call in all; `'ready'`, not busy |
+  | filters `{ code: { kind: 'text', text: 'B' } }` | the same |
+  | `pager.onpage(10)`, then sort `[code asc]` | `onerror` once; request 2 not aborted, still busy; `query` the object of offset 10 |
+
+- Reason: a write is refused as a sort or filter intent is (CONN-16, CONN-29): the request could not tell the backend
+  the column, and the rows on screen stay the ones the marks describe.
+- Layer: component.
+- Traces: PRD-B20.
+
+**CONN-49** A written query equal to the current one MUST do nothing: no request, no `onerror`, `query` the same
+object.
+- Examples (the test runs every row; A1 settled first unless a row says otherwise):
+
+  | Query, write | Then |
+  |---|---|
+  | Q0; Q0 with `offset: undefined` | one `send` call in all |
+  | Q0 with Name filtered by "a" and Code by "b"; the same filters in the other key order | one `send` call in all |
+  | Q0, `pager.onpage(10)`; Q0 with `offset: 10` | two `send` calls; request 2 not aborted |
+  | Q0, request 1 rejected (not A1); a copy of Q0 | one `send` call, `onerror` once (the rejection), `'failed'` |
+  | Q0 with A1 given, nothing settled; `follow` returning Q0, run at mount | no `send` call; `rows === D` |
+
+  A write that differs from the query in one field sends one request, for each of: a sort direction, the order of
+  the sort entries, the order of a categorical filter's selected values, a filter's kind, a filter's text, the
+  search, the offset and the limit (from sort `[name asc, code asc]`, Status selected `['active', 'inactive']`, Name
+  filtered by "a", search `x`, offset 10, limit 10).
+- Reason: `reload()` is the way to send the same query again (CONN-24); a page that writes its query from the address
+  bar at mount, and again after each navigation of its own, would otherwise send a request at mount though a first
+  page was given (CONN-39), and one more after each intent.
+- Layer: component.
+- Traces: PRD-B20.
+
+**CONN-50** A write inside an `$effect` MUST NOT make that effect depend on the helper's state.
+- Examples (the test runs every row):
+  - query `{ limit: 10 }`, `follow` returning `{ limit: 10, search }`, `search` a state of the test, `""`: A1, then
+    `table.onsort([code desc])`: `follow` has run once, `table.sort` is `[code desc]`, two `send` calls. Then the
+    test's `search` becomes `b`: `follow` runs again and request 3 holds `search[value]=b`.
+  - map M without entry 1's `id`, query `{ limit: 10 }`, `follow` returning sort `[code asc]`, an `onerror` that adds
+    the error to a list in state: `onerror` called once, the list holds one entry, one `send` call (the mount's).
+- Reason: without it the page's effect would run again on each change of the query, writing its own query back over
+  the user's sort or page, and an `onerror` that sets state would run the effect, and the refusal, again without end.
+- Layer: component.
+- Traces: PRD-B20.
+
+**CONN-51** A write while the probe is not mounted (before mount, or after unmount) that CONN-53 does not refuse MUST
+set the query, send nothing and call no `onerror`; the mount then sends that query, or refuses it there.
+- Examples (the test runs every row):
+
+  | Write | Then |
+  |---|---|
+  | `{ limit: 25 }` in the script | `query` read in the script has the defaults and `limit` 25; after mount one `send` call: `draw=1`, `start=0`, `length=25`, no `order` key; `onerror` not called |
+  | sort `[code asc]` in the script, map M without entry 1's `id` | `query` read in the script holds that sort; `onerror` not called in the script, then once at mount, message holds `code`; `'failed'`; no `send` call |
+  | `{ limit: 25 }` after A1 and an unmount | `query` has `limit` 25; one `send` call in all; `onerror` not called |
+  | `{ limit: -5 }` (refused, CONN-53) after A1 and an unmount | `query` the object read before it; `onerror` not called |
+
+- Reason: a page may restore its query in its script, on the server too, where no effect runs and no request can be
+  sent; the mount is where the browser takes over (CONN-41 reports a refused initial query the same way). After
+  unmount nothing is left to show an answer.
+- Layer: component.
+- Traces: PRD-B20.
+
+**CONN-52** With `answer` given, a different query written before mount MUST drop that first page: `table.status`
+`'loading'`, no rows and `pager` `undefined` from then on, and the mount sends the written query with `draw=2`; a
+first page that could not be read is still reported at mount, and the refusal of the replaced initial query
+(CONN-41) is not.
+- Examples (the test runs every row):
+
+  | `answer`; write in the script | Then |
+  |---|---|
+  | A1; `{ limit: 10, offset: 10 }` | in the script: `'loading'`, `rows` `[]`, `pager` `undefined`; after mount one request, `draw=2`, `start=10`, `length=10`; `onerror` not called |
+  | `null`; `{ limit: 5 }` | after mount one request, `draw=2`, `length=5`; `onerror` not called in the script, then once at mount (CONN-41's message) |
+  | A1; a copy of Q0 | the page kept: `rows === D`, no `send` call (CONN-49) |
+  | A1 with sort `[code asc]`, map M without entry 1's `id` (failed at creation, CONN-41); `{ limit: 10 }` | after mount one request, `draw=2`; `onerror` not called: the refused query is gone |
+  | A1, and `null`; `{ limit: 10, offset: 10 }`, rendered by `svelte/server` | the body holds the loading message (`messages.loading`), no row, no pager, not the failed message; `send` and `onerror` not called |
+
+  A query known only in the browser (one saved in `localStorage`) is written in an `$effect`, so the server's HTML
+  and the hydrated page show the same state.
+- Reason: the given page answers the initial query only (CONN-39); shown under a different query it would contradict
+  the marks, the boxes and the pager. The server sent draw 1 for it (CONN-40). A first page that could not be read
+  is a fault of the server's load, reported as CONN-41 reports it, whether or not it is shown.
+- Layer: component; the last row server render.
+- Traces: PRD-B20.
+
+**CONN-53** A written query whose fields break its type MUST be refused: nothing changes, nothing is sent, and
+`onerror` is called once with an `Error` naming the first such field (in the order sort, filters, search, offset,
+limit); before mount the query is kept and the refusal reported at mount, and a server render calls no `onerror`;
+after unmount a refused write changes nothing.
+- Examples (the test runs every row; A1 settled first; the write in plain JavaScript or as parsed text):
+
+  | Write | The message holds |
+  |---|---|
+  | sort `[{ id: 'name', direction: 'asc,(select 1)' }]` | `sort` |
+  | sort `'name'` | `sort` |
+  | search `{ $ne: '' }` | `search` |
+  | filters `{ name: null }` | `filters` |
+  | filters `{ status: { kind: 'categorical', selected: 'a' } }` | `filters` |
+  | filters `{ name: { kind: 'text', text: { $ne: '' } } }`; `{ name: { kind: 'regex', selected: [] } }`; `{ status: { kind: 'categorical', selected: ['a', 1] } }`; filters 5 | `filters` |
+  | sort a list with a hole (`new Array(1)`) | `sort` |
+  | offset -1; offset `'10'` | `offset` |
+  | limit 0; limit `NaN` | `limit` |
+  | `null` | `not an object` |
+
+  In every row `query` is the object read before it, one `send` call in all, `'ready'`. Not refused: every field at
+  its emptiest (sort `[]`, Status selected `[]`, Name's text `""`, search `""`, offset 0), and sort and search given
+  as `null`, which take their defaults as `undefined` does.
+
+  Written `{ limit: -5 }` in the script: `query` stays Q0's, `onerror` not called in the script, then once at mount,
+  message holds `limit`, and the mount sends Q0; with A1 given, the page kept and no `send` call. With `answer`
+  `null` and the script writing `{ limit: -5 }`, then `{ offset: -1, limit: 10 }`: at mount `onerror` three times, in
+  that order: the answer's failure (CONN-41), `limit`, `offset`. Rendered by `svelte/server` with a refused write:
+  `send` and `onerror` not called.
+- Reason: a query parsed from the page's address is text anyone can put in a link; without the check it would reach
+  the backend as typed by the link (a direction a backend writes into its SQL, an object in place of a search text),
+  or throw from the page's effect. The backend checks every request anyway (PRD-B20; the guide's server section); the
+  helper refuses what its type does not allow, as `DataTable` refuses props it cannot show.
+- Layer: component; the last example server render.
+- Traces: PRD-B20.
+
+**CONN-54** An initial query whose fields break its type (CONN-53's checks) MUST be refused as an initial query with
+an unserved column id is (CONN-16, CONN-41): nothing is sent, `table.status` is `'failed'`, `onerror` is called once,
+at mount, with an `Error` naming the field, and `reload()` refuses it again.
+- Examples (the test runs every row; without `answer` unless a row says otherwise):
+
+  | Initial query | The message holds |
+  |---|---|
+  | sort `[{ id: 'name', direction: 'asc,(select 1)' }]`, limit 10 | `sort` |
+  | search `{ $ne: '' }`, limit 10 | `search` |
+  | sort `'name'`, limit 10 | `sort` |
+  | filters `{ name: null }`, limit 10 | `filters` |
+  | `{ limit: 0 }` | `limit` |
+  | `null` (held as `{}`, its limit missing) | `limit` |
+
+  In every row `onerror` is not called in the probe's script, once after mount and once more after `reload()`, and
+  `send` is never called. With A1 given and search `{ $ne: '' }`: `'failed'` in the script, `onerror` once at mount,
+  no `send` call, no row, and `reload()` refuses it again; rendered by `svelte/server`, an alert and no row, neither
+  `send` nor `onerror` called, and hydrated, the same alert element (`===`), `onerror` once, no `send` call. The table
+  shows its invalid-input alert for the props of such a query (RND-05 of `spec/table.md`), and `query` reads it as given,
+  its defaults filled. A valid query written over it is taken, with no `onerror` for the replaced one (as CONN-52):
+  in the script with sort `'name'`, `{ limit: 25 }` gives one request at mount, `length=25`; with A1 given and search
+  `{ $ne: '' }`, `{ limit: 10 }` in the script gives one request, `draw=2`; after mount, filters `{ name: null }`
+  refused, `{ limit: 10 }` gives one request and a page change after it the next; without that write, `table.onreset()` clears
+  the filter and sends one request; filters given as a list (`[]`) are taken over the same way. Created with sort
+  `'name'`, `table.onreset()` restores no sort: one request, no `order` key ("Reset table" restores the initial sort
+  only when its type holds). `createConnectionRequest` throws the
+  same refusal (CONN-45).
+- Reason: a page that keeps its query in the address passes that text as the initial query and to
+  `createConnectionRequest` too; refused there, a link cannot send a direction a backend writes into its SQL or an
+  object as the search, and a malformed query never throws at creation, on the server or in the browser (PRD-B20).
+- Layer: component; the server render row server render, then hydration.
 - Traces: PRD-B20.
 
 ## Trace
@@ -936,12 +1144,21 @@ id that no map entry serves; the `Error`'s message is the helper's (CONN-16, CON
 | CONN-43 | PRD-B20 |
 | CONN-44 | PRD-B20 |
 | CONN-45 | PRD-B20 |
+| CONN-46 | PRD-B20 |
+| CONN-47 | PRD-B20 |
+| CONN-48 | PRD-B20 |
+| CONN-49 | PRD-B20 |
+| CONN-50 | PRD-B20 |
+| CONN-51 | PRD-B20 |
+| CONN-52 | PRD-B20 |
+| CONN-53 | PRD-B20 |
+| CONN-54 | PRD-B20 |
 
 ### PRD must -> statements
 
 | PRD id | Statements | Coverage |
 |---|---|---|
-| PRD-B20 | CONN-01 to CONN-10, CONN-12 to CONN-45 | in part: the export path is PKG-01 of `spec/package.md`; reading and writing the query comes with a later part (#711) |
+| PRD-B20 | CONN-01 to CONN-10, CONN-12 to CONN-54 | in part: the export path is PKG-01 of `spec/package.md` |
 | PRD-B4 | CONN-08, CONN-13 | in part: the rest is `spec/table.md`'s |
 | PRD-B6 | CONN-09 | in part: the rest is `spec/table.md`'s |
 | PRD-B7 | CONN-10 | in part: the rest is `spec/table.md`'s |

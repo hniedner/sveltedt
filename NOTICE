@@ -54,7 +54,8 @@ OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN
 THE SOFTWARE.
 
 The test site's pages (not the package) load the compiled CSS of Bootstrap 5.3.9 (site/public/vendor/bootstrap.min.css) as a
-fixture of the host-independence tests, under the MIT License:
+fixture of the host-independence tests, and its gallery copies values of its light and dark colour modes into
+site/gallery/bootstrap.css, under the MIT License:
 
 The MIT License (MIT)
 
@@ -77,3 +78,11 @@ AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
 LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
 OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN
 THE SOFTWARE.
+
+The test site's gallery, which is published on its own and is no part of this package, includes the "Neutral" theme
+values of shadcn-svelte (docs/content/theming.md, commit 7da90a37) in site/gallery/shadcn.css, under the MIT License,
+Copyright (c) 2023 Hunter Johnston, CokaKoala and shadcn; the file's header holds the licence's full text.
+
+The gallery also includes the "light" and "dark" theme values of daisyUI (packages/daisyui/src/themes, commit
+42c76795) in site/gallery/daisyui.css, under the MIT License, Copyright (c) 2020 Pouya Saadeghi; the file's header
+holds the licence's full text.

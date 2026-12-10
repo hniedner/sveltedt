@@ -314,4 +314,25 @@ describe("THEME-50", () => {
     render(DataTable<Item>, { ...base, ...controls });
     expect(withClass("sdt-size")).toEqual([]);
   });
+
+  it("puts sdt-box on the label around each box and nowhere else; none without selection", () => {
+    const without = render(DataTable<Item>, { ...base, ...controls });
+    expect(withClass("sdt-box")).toEqual([]);
+    without.unmount();
+    render(DataTable<Item>, {
+      ...base,
+      rows: rows(2),
+      selection: {
+        isSelected: () => false,
+        name: ({ row }: { row: Item }) => `Select ${row.id}`,
+      },
+      onselectrow: () => {},
+      onselectpage: () => {},
+    });
+    const boxes = screen.getAllByRole("checkbox");
+    expect(boxes).toHaveLength(3);
+    expect(withClass("sdt-box")).toEqual(boxes.map((box) => box.parentElement));
+    for (const label of withClass("sdt-box"))
+      expect(label.tagName).toBe("LABEL");
+  });
 });
