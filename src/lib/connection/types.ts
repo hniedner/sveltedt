@@ -236,7 +236,8 @@ export interface Connection<Row> {
    * fields break its type (plain JavaScript, or text parsed from the address) is refused, naming the field: `onerror`
    * once, nothing changes, nothing is sent; so is a sort or filter on a column id no map entry serves, as
    * `table.onsort` refuses it. Otherwise the query becomes the one written and one request is sent for it, aborting a
-   * running one; the offset is taken as given. "Reset table" still restores the sort of `options.query`.
+   * running one; the offset is taken as given. "Reset table" still restores the sort of `options.query`, or none if
+   * that sort was refused.
    *
    * A query read from the page's address is text anyone can put in a link: build it field by field from what you
    * parsed (sort ids of the table's sortable columns, each once, with their allowed directions; filters of the kinds

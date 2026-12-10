@@ -320,7 +320,7 @@ the first row shown, and send one request for it.
 
 - Reason: "Reset table" undoes what narrows and orders the rows (PRD-B8); the page size is the user's reading
   preference, not a narrowing, and "Reset table" shows only for sort and filters (FILT-30). The initial order is the
-  one of `options.query`, also after a written query (CONN-47).
+  one of `options.query`, also after a written query (CONN-47), or none when that sort breaks its type (CONN-54).
 - Layer: component.
 - Traces: PRD-B20, PRD-B8.
 
