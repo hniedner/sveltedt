@@ -170,7 +170,8 @@ test.describe("I18N-02: under dir=rtl the reading order is the document order an
     const pairs = pairsOf(await walk(page, dialog, tabKey(browserName), true));
     await expect(dialog, "could not check: the dialog closed").toBeVisible();
     const columns = ["Name", "Code", "Date"];
-    // Each entry's width buttons form a pair in a line, and so do the move buttons of each column but the sticky Name
+    // Each entry's width buttons form a pair in a line; the move buttons of each column but the sticky Name stand two
+    // to a line (COL-40), so "Move to start" pairs with "Move earlier" and "Move later" with "Move to end"
     const found = (column: string, first: string, second: string) =>
       pairs.some(
         ({ earlier, later }) =>
@@ -182,9 +183,14 @@ test.describe("I18N-02: under dir=rtl the reading order is the document order an
         ...columns
           .filter((column) => !found(column, "Narrower", "Wider"))
           .map((column) => `Narrower then Wider ${column}`),
-        ...["Code", "Date"]
-          .filter((column) => !found(column, "Move earlier", "Move later"))
-          .map((column) => `Move earlier then Move later ${column}`),
+        ...["Code", "Date"].flatMap((column) =>
+          [
+            ["Move to start", "Move earlier"],
+            ["Move later", "Move to end"],
+          ]
+            .filter(([first, second]) => !found(column, first, second))
+            .map(([first, second]) => `${first} then ${second} ${column}`),
+        ),
       ],
       "entries without the pair in a line",
     ).toEqual([]);
