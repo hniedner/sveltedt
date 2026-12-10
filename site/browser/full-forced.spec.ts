@@ -5,13 +5,14 @@
 //
 // Every test first reads, in each engine, the comparison its forced row is held to in the page's own colours (drawn;
 // focused and unfocused differ; states differ), with no planted break: a box-shadow is painted there, so the break
-// would pass too (the focus rows have a break of their own there: no outline, border or shadow). The focus walks read
+// would pass too (the focus rows have a break of their own there: no outline, border or shadow; the skip link, hidden
+// while unfocused, is held against itself focused without its outline, with no break there). The focus walks read
 // A11Y-45's property by paint, where A11Y-45 reads the computed style, so a ring styled but not drawn fails here. Then,
 // in Chromium alone, it turns forced colours on and reads the row with its planted break. Stated
 // limits: the rendered proof runs in the bundled Chromium only, whose emulation paints (MEASURED 2026-12-05, #441;
 // sort-mark.spec.ts); Firefox's emulation flips only the media query, headed Chrome's and Edge's paints nothing, and
 // WebKit has none (A11Y-11's reason). Under the Windows contrast theme windows/contrast.ts holds the rows the test
-// site serves. Not here: the skip link's row, since the skip link is not built yet (#100).
+// site serves.
 import { expect, test, type Page, type TestInfo } from "./fixture.ts";
 import { open } from "./csp.ts";
 import {

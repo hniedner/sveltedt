@@ -189,7 +189,8 @@ test.describe("A11Y-24", () => {
       await open(page, `/slow.html?status=${status}`);
       await drawn(page, status);
       await expect(named(page, "Try again")).toBeVisible();
-      expect(await tabFromStart(page, browserName, 3)).toEqual([
+      expect(await tabFromStart(page, browserName, 4)).toEqual([
+        "Skip past table",
         "All orders",
         "Export",
         "Try again",
@@ -214,7 +215,8 @@ test.describe("A11Y-31", () => {
     await setBusy(page, true);
     await page.clock.runFor(6000);
     await expect(named(page, "Cancel")).toBeVisible();
-    expect(await tabFromStart(page, browserName, 5)).toEqual([
+    expect(await tabFromStart(page, browserName, 6)).toEqual([
+      "Skip past table",
       "All orders",
       "Export",
       "Cancel",

@@ -926,9 +926,10 @@ role `grid`, `treegrid` or `gridcell`, and no row, header cell or cell is focusa
 snippet's controls, then the region while it is a stop, then the controls in the cells row by row, each row from its first column to its last.
 - Example: a table that fits its viewport, an `actions` snippet holding "Export", and a `cell` snippet holding a link
   "Open <name>" in the first of two columns and "Edit <name>" in the second, for rows Beta and Gamma: Tab from the
-  start reaches "Export", "Open Beta", "Edit Beta", "Open Gamma", "Edit Gamma". (Later groups state the order of
-  their own controls in their own statements.) Second example: the same with a `heading` snippet holding a link "All orders": Tab reaches "All
-  orders", "Export", "Open Beta", "Edit Beta", "Open Gamma", "Edit Gamma". Where the region is a stop needs layout,
+  start reaches "Skip past table" (A11Y-36), "Export", "Open Beta", "Edit Beta", "Open Gamma", "Edit Gamma". (Later
+  groups state the order of their own controls in their own statements.) Second example: the same with a `heading`
+  snippet holding a link "All orders": Tab reaches "Skip past table", "All orders", "Export", "Open Beta", "Edit Beta",
+  "Open Gamma", "Edit Gamma". Where the region is a stop needs layout,
   so A11Y-12 proves its place between the actions and the cells.
 - Reason: keyboard users meet the controls in the order they see them (WCAG 2.4.3).
 - Layer: real browser (Chromium, Firefox, WebKit).
@@ -3523,6 +3524,8 @@ viewport where it has not or where the browser lacks anchor positioning; it MUST
   | press "Filter Name"; Escape | "false" |
   | press "Filter Name"; press "Filter Name" | "false" |
   | press "Filter Name"; press "Filter Status" | "false" |
+  | press "Filter Name"; press the text of a body cell (FILT-19) | "false" |
+  | press "Filter Name"; Tab (FILT-20) | "false" |
 
 - Reason: assistive technology tells the user whether the dialog is open (PRD-A1).
 - Layer: real browser (Chromium, Firefox, WebKit).
@@ -5884,24 +5887,31 @@ page (`spec/site.md` FULL-01 and FULL-02).
 **A11Y-36** The "Skip past table" link MUST be the component's first focusable element.
 - Example: a `heading` snippet holding the link "All orders" and an `actions` snippet holding "Export": Tab from the
   element before the component lands first on "Skip past table", then on "All orders", then on "Export".
-- Reason: a keyboard user meets the way past the table before its other stops (PRD-A9). The Tab sequences of A11Y-10
-  and A11Y-12 gain it at their head with this milestone's build (an edit of their tests, travelling with that build).
+- Reason: a keyboard user meets the way past the table before its other stops (PRD-A9). A11Y-10's sequences start
+  with it; A11Y-12's starts at "Export", after it.
 - Layer: real browser (Chromium, Firefox, WebKit).
 - Traces: PRD-A9.
 
 **A11Y-48** Activating the skip link MUST move focus to a target at the end of the table that only script can focus.
 - Example: Enter on "Skip past table": focus is on an element after the region, inside the component, with
   `tabindex="-1"` and no control in it; the next Tab reaches the first focusable element after the component (a
-  `Pagination` the application places after the table included).
+  `Pagination` the application places after the table included); `location.hash` and `history.length` are unchanged;
+  in a viewport too short for the table, the target is in the viewport after the press. Second example: with
+  `status="stopped"` and `onretry`, the next Tab after the press does not reach "Try again".
+- Decided at plan review (2026-12-09): the link keeps its `href` to the target, so it works before hydration, and its
+  press does not navigate: a fragment navigation would change the application's URL and history and reach a hash
+  router as a route.
 - Reason: with selection a 1000-row page has over a thousand Tab stops; the link lets a keyboard user pass the table in
   one step (PRD-A9).
 - Layer: real browser (Chromium, Firefox, WebKit).
 - Traces: PRD-A9, PRD-A3.
 
 **A11Y-46** The skip link MUST be visible exactly while it has focus.
-- Examples (the test runs every row): not focused: its box lies outside the viewport or measures at most 1 by 1 CSS px;
-  focused: its box lies inside the viewport, at least 24 by 24 CSS px, and its text is drawn (its computed `clip` is
-  "auto", its `clip-path` "none", and its `opacity` not 0).
+- Examples (the test runs every row, on the full page and on a page whose region starts the component): not focused:
+  its box lies outside the viewport or measures at most 1 by 1 CSS px, and a shot of the viewport and the page's
+  scroll width are the same with the link `display: none`; focused: its box lies inside the viewport, at least 24 by
+  24 CSS px, its text is drawn (its computed `clip` is "auto", its `clip-path` "none", and its `opacity` not 0), the
+  element at its centre is the link, and no other child of the component has moved.
 - Reason: a sighted keyboard user sees where focus is; others are not shown a control they do not need (PRD-A9, PRD-A10,
   WCAG 2.4.7).
 - Layer: real browser (Chromium, Firefox, WebKit).
@@ -6028,6 +6038,28 @@ target is the `label` that wraps it, which every checkbox of the component has.
 **A11Y-42** In the spacing view, the clipping check MUST pass.
 - Example: the spacing view, as A11Y-40, after the test has asserted the spacing values on a body cell.
 - Reason: WCAG 1.4.12 (PRD-A11).
+- Layer: real browser (Chromium, Firefox, WebKit).
+- Traces: PRD-A11, PRD-A1.
+
+**A11Y-52** The component MUST NOT widen the page: none of its elements outside the region, and none of its visually
+hidden elements wherever they are, reaches past the viewport's right edge in a left-to-right page.
+- Examples (the test runs every row, on the full page, the sort page and the full page stopped (`status=stopped`,
+  FULL-07), in the default view and the 320 view, the page at a horizontal scroll of 0; each as served and again with
+  `dir="rtl"` on the page's `main` element, a right-to-left table in a left-to-right page): the document's
+  `scrollWidth` equals its `clientWidth`, and every element in the component's root that lies outside the region or
+  is one of its visually hidden elements (the caption, the live count, the stopped words, the hidden skip link) has a
+  box whose right edge is at most `clientWidth` (within 0.5 CSS px, for the engines' fractional layout). The test also
+  runs the check on a planted break, on the live count and then on the skip link, which it must fail each time: as
+  served, the element's inline-start and block-start insets set to `auto` through the CSSOM; right to left, its
+  `margin-inline-start` set to -1px.
+- Reason: a column of sideways scroll in the 320 view is a reflow failure (WCAG 1.4.10, PRD-A11), and an application's
+  page takes it over from the component. A visually hidden element with no inset sits where the flow would put it; the
+  root lays out its line at its end, so a 1 by 1 element there reached 1 px past the viewport (MEASURED 2026-12-10,
+  #793: `scrollWidth` 1281 at 1280 px and 321 at 320 px in Chromium and WebKit; Firefox laid the box out at the same
+  place but left it out of `scrollWidth`, so the box edges are read too). Right to left, the inline start is the right
+  edge, where the hiding rule's -1 px margin alone would put the box 1 px outside. Stated limits: a right-to-left page
+  scrolls sideways towards the left, which the check does not read; the column-move words are shown only after a move
+  and are not read here.
 - Layer: real browser (Chromium, Firefox, WebKit).
 - Traces: PRD-A11, PRD-A1.
 
@@ -7613,6 +7645,7 @@ records'.
 | I18N-02 | PRD-I3, PRD-A1 |
 | I18N-03 | PRD-I3, PRD-A3 |
 | A11Y-51 | PRD-A3, PRD-B27 |
+| A11Y-52 | PRD-A11, PRD-A1 |
 | THEME-23 | PRD-T7 |
 | THEME-27 | PRD-T14 |
 | THEME-24 | PRD-T8 |
@@ -7715,7 +7748,7 @@ state in their own statements.
 | PRD-B13 | SEL-01, SEL-06, SEL-02, SEL-03, SEL-07, SEL-08, SEL-04, SEL-05, SEL-09, SEL-10, SEL-12, SEL-13, SEL-14, ROWS-08 | in full |
 | PRD-B14 | STK-01, STK-04, STK-09, STK-10, STK-03, STK-05, STK-06, STK-07, STK-08, STK-11, STK-13, STK-16, STK-17, STK-18, STK-19 | in part: the warning's absence from a production build is CON-14 of `spec/package.md` |
 | PRD-D3 | STK-10 | in part: the warning for design D's layout duty; the accessibility statement itself comes with the documentation group |
-| PRD-A11 | STK-04, A11Y-40, A11Y-41, A11Y-42, A11Y-49, THEME-42 | in full, by the clipping check of PRD section 4.3, which tests overlap between controls only |
+| PRD-A11 | STK-04, A11Y-40, A11Y-41, A11Y-42, A11Y-49, A11Y-52, THEME-42 | in full, by the clipping check of PRD section 4.3, which tests overlap between controls only |
 | PRD-B28 | FTR-01, FTR-02, FTR-03, FTR-04, FTR-05, FTR-06, FTR-07, FTR-08, FTR-09, STK-19 | in full |
 | PRD-B27 | CHILD-01, CHILD-02, CHILD-03, CHILD-04, CHILD-05, CHILD-17, CHILD-14, CHILD-15, CHILD-11, CHILD-06, CHILD-07, CHILD-13, CHILD-08, CHILD-12, CHILD-20, CHILD-16, CHILD-18, CHILD-19, CHILD-09, CHILD-10, ROWS-08, A11Y-51 | in full |
 | PRD-B25 | FILT-40, FILT-41, FILT-42, FILT-48, FILT-43, FILT-44, FILT-49, FILT-57, FILT-58, FILT-45, FILT-46, FILT-32, FILT-55, FILT-54, FILT-71, THEME-66 | in full |
@@ -7733,7 +7766,7 @@ state in their own statements.
 | PRD-B22 | STATE-09, STATE-10, STATE-11, STATE-12, STATE-13, STATE-14, STATE-15, STATE-29, STATE-16, STATE-26, FOOT-05, A11Y-25, A11Y-20, A11Y-32 | in part: never under the sticky header holds by the layout, the status line sitting above the table (section 14's set-up); colours from tokens: THEME-01, which reaches every colour of the stylesheet; hydration of a server-rendered loading or busy table: CON-17 of `spec/package.md` |
 | PRD-B23 | STATE-11, STATE-15, STATE-16, STATE-17, STATE-18, STATE-19, STATE-26, A11Y-25, A11Y-27, A11Y-28, A11Y-31 | in full |
 | PRD-B24 | STATE-18, STATE-19, STATE-20, STATE-21, STATE-22, STATE-23, STATE-24, STATE-25, STATE-26, STATE-28, A11Y-21, A11Y-23, A11Y-25, A11Y-26, A11Y-29, A11Y-30, A11Y-32 | in full |
-| PRD-A1 | A11Y-06, A11Y-07, A11Y-16, A11Y-18, THEME-03, THEME-06, SORT-09, SORT-13, SORT-29, SORT-18, SORT-19, SORT-20, SORT-21, SORT-22, PAGE-09, PAGE-11, PAGE-04, PAGE-24, PAGE-28, PAGE-29, PAGE-30, PAGE-34, PAGE-35, A11Y-25, THEME-15, FILT-13, FILT-15, FILT-02, FILT-34, FILT-69, FILT-11, FILT-12, FILT-07, FILT-20, FILT-21, FILT-63, FILT-08, FILT-48, COL-26, COL-27, COL-40, COL-08, COL-10, COL-13, COL-21, COL-32, SEL-01, SEL-06, CHILD-01, A11Y-43, A11Y-44, A11Y-39, A11Y-40, A11Y-41, A11Y-42, A11Y-45, A11Y-49, I18N-02, THEME-43, THEME-44, STK-08, FILT-56, FILT-64 | in part: "with none" (no tokens) is THEME-03, THEME-06, SORT-21, SORT-22, PAGE-34 and PAGE-35; "with the example tokens" is THEME-17 and THEME-33, the browser check a later theming branch's; target size is A11Y-39; the remaining criteria of PRD section 4.3 arrive with the controls they concern |
+| PRD-A1 | A11Y-06, A11Y-07, A11Y-16, A11Y-18, THEME-03, THEME-06, SORT-09, SORT-13, SORT-29, SORT-18, SORT-19, SORT-20, SORT-21, SORT-22, PAGE-09, PAGE-11, PAGE-04, PAGE-24, PAGE-28, PAGE-29, PAGE-30, PAGE-34, PAGE-35, A11Y-25, THEME-15, FILT-13, FILT-15, FILT-02, FILT-34, FILT-69, FILT-11, FILT-12, FILT-07, FILT-20, FILT-21, FILT-63, FILT-08, FILT-48, COL-26, COL-27, COL-40, COL-08, COL-10, COL-13, COL-21, COL-32, SEL-01, SEL-06, CHILD-01, A11Y-43, A11Y-44, A11Y-39, A11Y-40, A11Y-41, A11Y-42, A11Y-45, A11Y-49, I18N-02, THEME-43, THEME-44, STK-08, FILT-56, FILT-64, A11Y-52 | in part: "with none" (no tokens) is THEME-03, THEME-06, SORT-21, SORT-22, PAGE-34 and PAGE-35; "with the example tokens" is THEME-17 and THEME-33, the browser check a later theming branch's; target size is A11Y-39; the remaining criteria of PRD section 4.3 arrive with the controls they concern |
 | PRD-A2 | A11Y-01, A11Y-13, A11Y-09, A11Y-12, A11Y-08, A11Y-02, SEL-01, CHILD-01, A11Y-04, A11Y-03, SORT-06, SORT-08, A11Y-35, STK-09, SORT-28, FILT-56, THEME-67, THEME-68 | in full |
 | PRD-A3 | A11Y-12, A11Y-08, A11Y-10, FOOT-03, RND-14, SORT-11, PAGE-10, PAGE-05, PAGE-21, PAGE-06, PAGE-23, A11Y-17, A11Y-19, PAGE-33, STATE-25, A11Y-23, A11Y-24, A11Y-27, A11Y-28, A11Y-29, A11Y-30, A11Y-31, FILT-24, FILT-31, EXP-04, FILT-45, FILT-50, COL-29, COL-11, PAGE-40, CHILD-07, CHILD-13, CHILD-16, A11Y-37, A11Y-38, A11Y-48, I18N-03, A11Y-51 | in part: focus and no-scroll after the intents of later groups, and the place of the sort buttons and "Reset table" in the Tab order, arrive as the later groups' own statements |
 | PRD-A4 | A11Y-05, A11Y-14, A11Y-15, A11Y-22, A11Y-20, A11Y-26, COL-12, COL-18, PAGE-39, CHILD-15, FILT-64, ROWS-08 | in full |

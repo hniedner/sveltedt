@@ -273,6 +273,8 @@ export interface DataTableMessages {
   readonly selectPage: string;
   /** The header of the details column (`detail`), hidden visually: the column holds each row's details button. */
   readonly detailsColumn: string;
+  /** The link before the table's other controls that moves focus past the table, shown only while focused. */
+  readonly skipTable: string;
 }
 
 /**

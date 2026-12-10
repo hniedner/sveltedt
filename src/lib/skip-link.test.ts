@@ -1,0 +1,60 @@
+import { fireEvent, render, screen } from "@testing-library/svelte";
+import { describe, expect, it } from "vitest";
+import DataTable from "./DataTable.svelte";
+import type { DataTableMessages, DataTableProps } from "./types.ts";
+
+type Item = { id: string; name: string };
+
+// Typed here, not inline: the type-aware lint reads an inline callback's row as any
+const getRowId = ({ row }: { row: Item }): string => row.id;
+
+function mount(
+  messages?: Partial<DataTableMessages>,
+  props: Partial<DataTableProps<Item>> = {},
+): void {
+  render(DataTable<Item>, {
+    rows: [{ id: "r1", name: "Beta" }],
+    columns: [{ id: "name", label: "Name", value: ({ row }) => row.name }],
+    getRowId,
+    caption: "Orders",
+    regionLabel: "Orders table",
+    messages,
+    ...props,
+  } satisfies DataTableProps<Item>);
+}
+
+// @spec("A11Y-47")
+describe("A11Y-47", () => {
+  it("messages.skipTable names the skip link, and the English default is gone", () => {
+    mount({ skipTable: "Tabelle überspringen" });
+    expect(
+      screen.getByRole("link", { name: "Tabelle überspringen" }),
+    ).toBeTruthy();
+    expect(screen.queryByRole("link", { name: "Skip past table" })).toBeNull();
+  });
+});
+
+// The press itself; the engines' focus, Tab and URL are site/browser/skip-link.spec.ts's
+// @spec("A11Y-48")
+describe("A11Y-48", () => {
+  it.each<[string, Partial<DataTableProps<Item>>]>([
+    ["rows shown", {}],
+    ["no rows", { rows: [] }],
+    ["the invalid-input alert in place of the table", { caption: "" }],
+  ])(
+    "%s: a press does not navigate and puts focus on the target its href names, inside the table, holding nothing",
+    async (_, props) => {
+      mount(undefined, props);
+      const link = screen.getByRole("link", { name: "Skip past table" });
+      const href = link.getAttribute("href") ?? "";
+      expect(href).toMatch(/^#./);
+      const target = document.getElementById(href.slice(1));
+      expect(target?.getAttribute("tabindex")).toBe("-1");
+      expect(target?.closest(".sdt")).toBe(link.closest(".sdt"));
+      expect(target?.childNodes).toHaveLength(0);
+      // fireEvent returns false when a handler called preventDefault
+      expect(await fireEvent.click(link)).toBe(false);
+      expect(document.activeElement).toBe(target);
+    },
+  );
+});

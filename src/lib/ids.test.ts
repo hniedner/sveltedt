@@ -30,16 +30,22 @@ function ids(element: Element): string[] {
   return [...element.querySelectorAll("[id]")].map((node) => node.id);
 }
 
-// Every id an element's references name, as "attribute=id", in document order
+// Every id an element's references name, as "attribute=id", in document order; then the skip link's fragment
+// (A11Y-48), as "href=id"
 function referenced(element: Element): string[] {
-  return references.flatMap((name) =>
-    [...element.querySelectorAll(`[${name}]`)].flatMap((node) =>
-      (node.getAttribute(name) ?? "")
-        .split(/\s+/)
-        .filter(Boolean)
-        .map((id) => `${name}=${id}`),
+  return [
+    ...references.flatMap((name) =>
+      [...element.querySelectorAll(`[${name}]`)].flatMap((node) =>
+        (node.getAttribute(name) ?? "")
+          .split(/\s+/)
+          .filter(Boolean)
+          .map((id) => `${name}=${id}`),
+      ),
     ),
-  );
+    ...[...element.querySelectorAll('a[href^="#"]')].map(
+      (node) => `href=${(node.getAttribute("href") ?? "").slice(1)}`,
+    ),
+  ];
 }
 
 // Each instance's ids and references, by instance name: the comparison of ID-03
@@ -101,10 +107,10 @@ describe("ID-01", () => {
       "pager-2",
     ]);
     // Each table's ids: its root (ROWS-04), the sort descriptions, the search field, its hint and both alerts, the
-    // filter dialog and the field inside it with its hint, the chooser's dialog, and the open detail row. The pager
-    // holds none today (the ID section allows that); one it gains is checked.
+    // filter dialog and the field inside it with its hint, the chooser's dialog, the open detail row, and the skip
+    // link's target (A11Y-48). The pager holds none today (the ID section allows that); one it gains is checked.
     for (const name of ["table-1", "table-2"])
-      expect(ids(byInstance.get(name) as Element).length).toBe(12);
+      expect(ids(byInstance.get(name) as Element).length).toBe(13);
     // Disjoint across the instances, and no id twice anywhere in the document
     expect(repeated([...byInstance.values()].flatMap(ids))).toEqual([]);
     expect(repeated(ids(document.body))).toEqual([]);

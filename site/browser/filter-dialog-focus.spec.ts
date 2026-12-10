@@ -28,7 +28,7 @@ const statusButton = (page: Page) =>
 test.describe("FILT-11, a filter button's aria-expanded is true exactly while its dialog is open", () => {
   const rows: {
     title: string;
-    steps: (page: Page) => Promise<void>;
+    steps: (page: Page, browserName: string) => Promise<void>;
     expanded: string;
   }[] = [
     { title: "none", steps: () => Promise.resolve(), expanded: "false" },
@@ -61,11 +61,34 @@ test.describe("FILT-11, a filter button's aria-expanded is true exactly while it
       },
       expanded: "false",
     },
+    // The other two closes: a press outside (FILT-19, the browser's light dismiss) and Tab out (FILT-20, the dialog's
+    // focusout handler)
+    {
+      title: 'press "Filter Name"; press the text of a body cell',
+      steps: async (page) => {
+        await openName(page);
+        await pressOutsideDialog(
+          page,
+          page.getByRole("cell", { name: "Item 1", exact: true }),
+        );
+        await expect(openDialogs(page)).toHaveCount(0);
+      },
+      expanded: "false",
+    },
+    {
+      title: 'press "Filter Name"; Tab',
+      steps: async (page, browserName) => {
+        await openName(page);
+        await page.keyboard.press(tabKey(browserName));
+        await expect(openDialogs(page)).toHaveCount(0);
+      },
+      expanded: "false",
+    },
   ];
   for (const row of rows)
-    test(row.title, async ({ page }) => {
+    test(row.title, async ({ page, browserName }) => {
       await page.goto("/filter-dialog.html");
-      await row.steps(page);
+      await row.steps(page, browserName);
       await expect(nameButton(page)).toHaveAttribute(
         "aria-expanded",
         row.expanded,

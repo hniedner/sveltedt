@@ -126,6 +126,57 @@
   text-align: start;
 }
 
+/* The skip link: hidden as the caption is while it has no focus; focused, it lies over the root's first corner, so
+   the line above the region does not move, as large as a pointer target (A11Y-39) */
+/* @spec("A11Y-46") */
+.sdt {
+  position: relative;
+}
+
+/* @spec("A11Y-46") */
+.sdt-skip:where(:not(:focus)) {
+  position: absolute;
+  box-sizing: border-box;
+  width: 1px;
+  height: 1px;
+  margin: -1px;
+  padding: 0;
+  border: 0;
+  overflow: hidden;
+  clip: rect(0, 0, 0, 0);
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+/* The caption, the live count, the stopped and move words and the unfocused skip link at their containing block's
+   inline start, inside its inline edges: with no inset an absolute box sits where the flow puts it, and the root lays
+   out its line at its end, so a 1 by 1 box there reached past the viewport and widened the page; and in right to left
+   the inline start is the right edge, where the -1 px margin above would put the box 1 px outside (A11Y-52). After
+   the rules above, which it overrides at the same specificity */
+/* @spec("A11Y-52") */
+.sdt-caption,
+.sdt-sr-only,
+.sdt-stopped,
+.sdt-skip:where(:not(:focus)) {
+  inset-block-start: 0;
+  inset-inline-start: 0;
+  margin-inline-start: 0;
+}
+
+/* @spec("A11Y-46") */
+.sdt-skip:where(:focus) {
+  position: absolute;
+  inset-block-start: 0;
+  inset-inline-start: 0;
+  z-index: 1;
+  box-sizing: border-box;
+  min-width: 24px;
+  min-height: 24px;
+  padding: 0.375em 0.625em;
+  background-color: var(--sdt-surface, Canvas);
+  color: var(--sdt-text, CanvasText);
+}
+
 /* The rows are reached through the table's own children, so the empty message's row (no class) and no row of a table
    inside a cell is left out or caught; :where() keeps the specificity at one element */
 /* @spec("THEME-10") */

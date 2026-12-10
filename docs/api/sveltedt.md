@@ -375,6 +375,12 @@ text filter's field never shows it.
 
 The name of the box in the box column's header, which selects or clears the rows on the page (`onselectpage`).
 
+##### skipTable
+
+> `readonly` **skipTable**: `string`
+
+The link before the table's other controls that moves focus past the table, shown only while focused.
+
 ##### sortableHint
 
 > `readonly` **sortableHint**: `string`

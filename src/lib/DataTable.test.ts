@@ -1759,7 +1759,9 @@ describe("A11Y-04", () => {
     expect(
       container.querySelectorAll("tr[tabindex], th[tabindex], td[tabindex]"),
     ).toHaveLength(0);
-    expect(screen.getAllByRole("link")).toHaveLength(25);
+    expect(within(screen.getByRole("table")).getAllByRole("link")).toHaveLength(
+      25,
+    );
   });
 });
 
