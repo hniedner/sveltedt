@@ -35,10 +35,15 @@ function internalClasses(css: string): string[] {
 // The `sdt-` class names a component's markup and strings give that are not public: each word `sdt`, `sdt-...` or a
 // bare `sdt-` (the start of a class built from parts) outside its comments; a token, `--sdt-...`, is no class
 function internalInMarkup(source: string): string[] {
-  const code = source
-    .replace(/<!--[\s\S]*?-->/g, "")
-    .replace(/\/\*[\s\S]*?\*\//g, "")
-    .replace(/^\s*\/\/.*$/gm, "");
+  // Each comment becomes a space, so text on its two sides never joins into a new word; repeated until none is left
+  let code = source;
+  for (let before = ""; before !== code;) {
+    before = code;
+    code = code
+      .replace(/<!--[\s\S]*?-->/g, " ")
+      .replace(/\/\*[\s\S]*?\*\//g, " ")
+      .replace(/^\s*\/\/.*$/gm, " ");
+  }
   const names = [...code.matchAll(/(?<![\w-])(sdt(?:-[\w-]*)?)(?!\w)/g)].map(
     (m) => m[1] ?? "",
   );

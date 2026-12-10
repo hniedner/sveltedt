@@ -2,7 +2,7 @@
 // tabs GAL-09 and GAL-13): axe, the styling guide's token pairs against their ratios, the body cells in the scheme's
 // lightness and the policy, in the light and the dark scheme; and a tab that holds a file's exact text.
 import { readFileSync } from "node:fs";
-import { expect, test, type Page } from "./fixture.ts";
+import { expect, type Page, type TestInfo } from "./fixture.ts";
 import { channels, contrast } from "./colours.ts";
 import { listOf, open } from "./csp.ts";
 import { axeClean } from "./reads.ts";
@@ -106,39 +106,35 @@ export const luminance = (colour: string) => {
   return 0.2126 * linear(r) + 0.7152 * linear(g) + 0.0722 * linear(b);
 };
 
-// The rows of GAL-08 and GAL-12 for the example page at `path`, in each scheme; called inside the statement's describe
-export function lookRows(path: string): void {
-  for (const scheme of ["light", "dark"] as const)
-    test.describe(`the ${scheme} scheme`, () => {
-      test.use({ colorScheme: scheme });
+// The rows of GAL-08 and GAL-12 for the example page at `path` in `scheme`, each a test body; the statement's spec file
+// declares the tests itself, under its marker (the trace counts a test by the line of its own call)
+export const lookAxe = async (page: Page, testInfo: TestInfo, path: string) => {
+  await startExample(page, path);
+  await axeClean(page, testInfo, "color-contrast");
+};
 
-      test("axe", async ({ page }, testInfo) => {
-        await startExample(page, path);
-        await axeClean(page, testInfo, "color-contrast");
-      });
-
-      test("each token pair at its ratio, and the body cells in the scheme's lightness", async ({
-        page,
-      }) => {
-        await startExample(page, path);
-        const read = await colours(page);
-        const low = PAIRS.map(([role, one, two, ratio]) => ({
-          pair: `${role}: ${one} on ${two}`,
-          ratio: contrast(read[one] ?? "", read[two] ?? ""),
-          wanted: ratio,
-        })).filter(({ ratio, wanted }) => ratio < wanted);
-        expect(low).toEqual([]);
-        const cell = luminance(read.cell ?? "");
-        if (scheme === "light") expect(cell).toBeGreaterThan(0.5);
-        else expect(cell).toBeLessThan(0.1);
-      });
-
-      test("the policy", async ({ page }) => {
-        await startExample(page, path);
-        expect(await listOf(page)).toEqual([]);
-      });
-    });
+export async function lookPairs(
+  page: Page,
+  path: string,
+  scheme: "light" | "dark",
+): Promise<void> {
+  await startExample(page, path);
+  const read = await colours(page);
+  const low = PAIRS.map(([role, one, two, ratio]) => ({
+    pair: `${role}: ${one} on ${two}`,
+    ratio: contrast(read[one] ?? "", read[two] ?? ""),
+    wanted: ratio,
+  })).filter(({ ratio, wanted }) => ratio < wanted);
+  expect(low).toEqual([]);
+  const cell = luminance(read.cell ?? "");
+  if (scheme === "light") expect(cell).toBeGreaterThan(0.5);
+  else expect(cell).toBeLessThan(0.1);
 }
+
+export const lookPolicy = async (page: Page, path: string) => {
+  await startExample(page, path);
+  expect(await listOf(page)).toEqual([]);
+};
 
 // The example page's "Stylesheet" tab holds exactly the text of `file`, read from disk
 export async function expectStylesheetTab(
