@@ -12,9 +12,10 @@
   the given locale and the column map's `value`, `type` and `sortValue`. Part 3: the text and categorical filters,
   the global search, the text they read and the map's `filterValue` and `searchable`. Part 4: which values of the rows
   a later query of the same function reads again. Part 5 (section 7): the reactive wrapper, which holds a query
-  for `DataTable` and `Pagination`. Part 6 (section 8): PRD-P4's time budgets at 10,000 rows. Part 7 (section 9):
-  PRD-P4's memory: what the source keeps between queries. The export paths, a plain Node import of the packed query
-  function and the wrapper in a consumer's build are PKG-01, PKG-11 and CON-48 of `spec/package.md`.
+  for `DataTable` and `Pagination`, and its readable and writable query. Part 6 (section 8): PRD-P4's time budgets
+  at 10,000 rows. Part 7 (section 9): PRD-P4's memory: what the source keeps between queries. The export paths, a
+  plain Node import of the packed query function and the wrapper in a consumer's build are PKG-01, PKG-11 and CON-48
+  of `spec/package.md`.
   The decision to build the source rather than adopt a library is `docs/decisions/008-local-data-source.md`.
 
 ## Conventions
@@ -724,12 +725,15 @@ the wrapper calls it at creation and again whenever what it reads changes, befor
 come from a `load` function or a prop passes `() => data.rows`. It returns `{ table, pager }`: `table` holds `rows`,
 `status`, `busy`, `searchDelay`, `sort`, `filters`, `search` and the intents `onsort`, `onfilters`, `onsearch` and
 `onreset`; `pager` holds `offset`, `limit`, `total`, `unfilteredTotal`, `onpage` and
-`onsize`, or is `undefined`. A **failure** is anything `createLocalQuery` or `rows` throws.
+`onsize`, or is `undefined`; and `query`, which reads the query held and takes a written one (LOCAL-52 to
+LOCAL-56). A **failure** is anything `createLocalQuery` or `rows` throws.
 
 - **Layer.** Every statement is tested at the component layer: a probe component, mounted in the simulated DOM, calls
   `createLocalSource` in its script with `rows` reading its own `$state.raw` list, and renders `DataTable` with the
   returned `table` props and, while `pager` is given, `Pagination` with the `pager` props and the sizes 5, 10, 25
   and 50. Its `onerror` records each call. LOCAL-34 renders the probe on the server first and hydrates that body.
+  For the query's statements the probe also takes `oncreate`, called with the source in its script after creation,
+  and `follow`, whose returned query an `$effect` of the probe writes.
 - **Examples.** R is the 25 rows `{ id: 'r0' }` to `{ id: 'r24' }`; the map `{ id: {}, obj: { value: () => ({}),
   searchable: false } }` (`obj` holds a value no sort orders, LOCAL-10, and the search skips it); the locale `'en'`; the
   initial query `{ limit: 10 }` unless a row gives another. The table's columns are `id` (sortable, a text filter) and
@@ -779,7 +783,12 @@ holding the first row shown; a reset restores the initial sort and clears the fi
   | reset | r0 to r24 | Showing 1 to 25 of 25 rows |
 
   Created sorted id descending: after a text filter, and the given query object's `sort` emptied, a reset shows r24
-  to r15 again ("Showing 1 to 10 of 25 rows"): the initial sort is read once, at creation.
+  to r15 again ("Showing 1 to 10 of 25 rows"): the initial sort is read once, at creation. Created with sort `'name'`,
+  and with a sort naming `id` twice (each failed, LOCAL-37), and `{ limit: 10 }` written: a reset shows r0 to r9,
+  with no `onerror` after creation's; the sort a reset restores is none when the initial sort breaks its type (here,
+  the query function's: each column at most once), as the connection helper's does for its own (CONN-54, which takes
+  a sort naming a column twice). Stated limit, as the connection helper's: an initial sort of its type that the rows
+  cannot answer (an id the map lacks, a column no sort orders) is restored by a reset and refused again.
   On "page 2" the live count reads "10 rows displayed" before and after; so it does from R's first page, `{ limit: 10
   }`, for the search "r1" and for the text filter id "r1" (each: r1 and r10 to r18, "Showing 1 to 10 of 11 rows
   (filtered from 25 total rows)"). A page change, search or filter that keeps the count is not announced (A11Y-05
@@ -807,6 +816,7 @@ once, during creation, before the source is returned; without `onerror` it MUST 
   | locale `'x-invalid-tag-!!'` | an `Error` |
   | query `{ limit: 0 }` | an `Error` |
   | query `{ sort: [{ id: 'obj', direction: 'asc' }], limit: 10 }` | an `Error` |
+  | query `null`, held as `{}` (its limit missing; `query` reads it so) | an `Error` naming the limit |
   | `rows` throws the string `'down'` | `'down'`, as it is |
   | `rows` returns `'abc'` | an `Error` |
   | `rows` sets a `$state` value | Svelte's `state_unsafe_mutation` error |
@@ -927,6 +937,104 @@ expressions cannot hold, with an `Error` that says it is too long to match and h
 - Layer: public interface, and in each browser of the site's browser tests, as LOCAL-42 loads the source, with the
   example's words at 1,100,000 characters, past every engine's limit. Break that turns it red: a planted source that
   tests no two-byte text (Chromium and Firefox) or lets the host's own error through (each engine).
+- Traces: PRD-B21.
+
+**LOCAL-52** `query` MUST give the query held, with every field given, as the props hold it, the same object while it
+is unchanged.
+- Examples (from R, `{ limit: 10 }`, each row in order):
+
+  | Then | `query` |
+  |---|---|
+  | created | `sort` `[]`, `filters` `{}`, `search` `''`, `offset` 0, `limit` 10; `query.sort === table.sort` |
+  | page 2 | `offset` 10, a new object |
+  | page 2 again | the same object, rows r10 to r19 |
+  | sort by `obj` (refused) | the same object |
+
+  An `$effect` that reads `query` runs once at creation and once for page 2, and not again for the refused sort, a
+  written copy of the query held, or page 2 asked again.
+- Reason: a page keeps the query where it chooses (the address bar, a store) by reading it (PRD-B21: "the same
+  table props, pager props and query as PRD-B20"); a reader that compares objects sees a change only when there is
+  one, as with the connection helper's `query` (CONN-46).
+- Layer: component.
+- Traces: PRD-B21.
+
+**LOCAL-53** A written query MUST become the query held, each field it leaves out taking its default, and be answered
+at once: the rows, the pager and `status` `'ready'`. Its offset is taken as given, unless it is at or past the total:
+then the page starts at the first page, as at creation (LOCAL-39).
+- Examples (from R, `{ limit: 10 }`, page 2 shown, unless a row says otherwise):
+
+  | Write | Rows | Pager line, `query` |
+  |---|---|---|
+  | `{ limit: 5, search: 'r1' }` | r1, r10 to r13 | Showing 1 to 5 of 11 rows (filtered from 25 total rows); `sort` `[]` |
+  | `{ sort: [{ id: 'id', direction: 'desc' }], offset: 20, limit: 10 }` | r4 to r0 | Showing 21 to 25 of 25 rows |
+  | `{ offset: 30, limit: 10 }` | r0 to r9 | Showing 1 to 10 of 25 rows; `offset` 0 |
+  | `{ offset: 25, limit: 10 }` | r0 to r9 | Showing 1 to 10 of 25 rows; `offset` 0 |
+  | `{ search: 'r1', offset: 11, limit: 5 }` | r1, r10 to r13 | Showing 1 to 5 of 11 rows (filtered from 25 total rows); `offset` 0 |
+  | created sorted by `obj` (failed); `{ limit: 10 }` | r0 to r9 | `'ready'`, `onerror` once in all (creation's) |
+  | created with filters `{ id: null }` (failed); `{ limit: 10 }` | r0 to r9 | `'ready'`, `onerror` once in all |
+  | `{ limit: 5 }` in the probe's script, after creation | r0 to r4 | no `onerror` |
+
+  The last row rendered on the server shows r0 to r4, and hydrating that body keeps the same rows, with no `onerror`.
+  From sort id descending and search `r1`, `{ limit: 10 }` gives sort `[]`, search `''` and r0 to r9: a field left out
+  takes its default, not its current value. Created sorted by `obj` (failed), `{ offset: 10, limit: 10 }` gives
+  `query`, `status` `'ready'`, rows r10 to r19 and the pager's offset 10 before the assignment returns.
+- Reason: a written query is a whole query, as the initial one is, so the same value always gives the same page. An
+  offset at or past the total starts at the first page, as DataTables does with an initial `displayStart` at or past
+  the rows (`draw.ts` of DataTablesSrc at c0349d443603, l.904-912; its `page(n)` past the end does the same,
+  `page.ts` l.27-30), so a query read from the address shows the same page whether the page is loaded or navigated to.
+  The connection helper keeps a written offset as given (CONN-47): only its server knows the total.
+- Layer: component; the script row server render, then hydration.
+- Traces: PRD-B21.
+
+**LOCAL-54** A written query the rows cannot answer MUST call `onerror` once with the failure and change nothing, as a
+refused intent does (LOCAL-36): the rows, `query` (the same object), the pager and `status` stay as they were.
+- Examples (from R, `{ limit: 10 }`, page 2 shown; each write alone):
+
+  | Write | The failure |
+  |---|---|
+  | `null` | an `Error`: the query must be an object |
+  | `{ filters: { id: null }, limit: 10 }` | an `Error` naming the filter |
+  | `{ sort: [{ id: 'id', direction: 'asc,(select 1)' }], limit: 10 }` | an `Error` naming the sort |
+  | `{ limit: 0 }` | an `Error` naming the limit |
+  | `{ sort: [{ id: 'nope', direction: 'asc' }], limit: 10 }` | an `Error` naming `nope` |
+  | `{ sort: [{ id: 'obj', direction: 'asc' }], limit: 10 }` | an `Error` naming `obj` |
+
+  Each: rows r10 to r19, "Showing 11 to 20 of 25 rows", `'ready'`. Written in the probe's script after creation, sort
+  `nope`: `onerror` once before the script ends, rows r0 to r9. From R, `{ limit: 0 }` refused, then
+  `{ offset: 10, limit: 5 }` gives r10 to r14 with no further `onerror`.
+- Reason: the query function's checks (sections 1 and 2) hold for a written query as for every other, so a query
+  parsed from the address bar that breaks its type is refused, never answered; a refused change leaves the table as
+  the user saw it.
+- Layer: component.
+- Traces: PRD-B21.
+
+**LOCAL-55** A written query equal in value to the query held MUST do nothing: no `onerror`, no value of any row read,
+`query` and `table.rows` the same objects. While the query held breaks its type (the query function's type: a sort
+names each column at most once), no query equals it.
+- Examples (rows of a class whose getter `id` counts its reads, R's ids, `{ limit: 10 }`, unless a row says otherwise):
+
+  | Query held; write | Then |
+  |---|---|
+  | page 2; `{ offset: 10, limit: 10, search: undefined }` | no `id` read, no `onerror`, the same objects |
+  | filters `{ id: text 'r1', obj: categorical [] }`; the same filters in the other key order | the same |
+  | created sorted by `obj` (failed); the same query | no `onerror` after creation's, `'failed'` |
+  | created `{ limit: 0 }` (failed); the same query | `onerror` once more, `'failed'` |
+  | created with a sort naming `id` twice (failed); the same query | `onerror` once more, `'failed'` |
+
+- Reason: a page that writes the query it keeps at mount and after each of its own navigations would otherwise
+  answer it again, and report a failure the user has already been told about (LOCAL-40: a failure is reported, not
+  retried), as the connection helper's (CONN-49). A held query that breaks its type equals no query, as the
+  connection's (CONN-54).
+- Layer: component.
+- Traces: PRD-B21.
+
+**LOCAL-56** A write inside an `$effect` MUST NOT make that effect depend on the source's state.
+- Example: the probe's effect writes `{ limit: 10, search: term }`, `term` a value of a test state module; after
+  `table.onsort([{ id: 'id', direction: 'desc' }])` the effect does not run again, `table.sort` stays that sort, rows
+  r24 to r15.
+- Reason: a page that writes its query from the address bar in an effect would otherwise write its stale query back
+  over each sort, filter or page the user asks for.
+- Layer: component.
 - Traces: PRD-B21.
 
 ## 8. Time budgets at 10,000 rows (LOCAL, milestone 10)
@@ -1101,12 +1209,17 @@ of those that pass.
 | LOCAL-49 | PRD-P4 |
 | LOCAL-50 | PRD-P4 |
 | LOCAL-51 | PRD-P4 |
+| LOCAL-52 | PRD-B21 |
+| LOCAL-53 | PRD-B21 |
+| LOCAL-54 | PRD-B21 |
+| LOCAL-55 | PRD-B21 |
+| LOCAL-56 | PRD-B21 |
 
 ### PRD must -> statements
 
 | PRD id | Statements | Coverage |
 |---|---|---|
-| PRD-B21 | LOCAL-01 to LOCAL-46 | in part: the export paths are PKG-01, PKG-11 and CON-48 of `spec/package.md`; the site's page is LPAGE-01 to LPAGE-05 of `spec/site.md`; the guide `docs/guides/local-rows.md` shows the consumer's local page (DOC-01) |
+| PRD-B21 | LOCAL-01 to LOCAL-46, LOCAL-52 to LOCAL-56 | in part: the export paths are PKG-01, PKG-11 and CON-48 of `spec/package.md`; the site's page is LPAGE-01 to LPAGE-05 of `spec/site.md`; the guide `docs/guides/local-rows.md` shows the consumer's local page (DOC-01) |
 | PRD-S4 | LOCAL-10, LOCAL-15, LOCAL-16, LOCAL-24, LOCAL-28 | in part: the table's refusals are `spec/table.md`'s |
 | PRD-B26 | LOCAL-01, LOCAL-23, LOCAL-33 | in part: the rest is `spec/table.md`'s |
 | PRD-B25 | LOCAL-23 | in part: the search field is `spec/table.md`'s |

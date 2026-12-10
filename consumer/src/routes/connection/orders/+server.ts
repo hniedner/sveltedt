@@ -1,6 +1,7 @@
 // A DataTables server-side route over the 20 example orders: it reads the request the connection helper sends,
-// matches the global search and the Order column's search as text that the name contains, ignoring case, and answers
-// one page of the matching rows. Your route queries your own data store instead.
+// matches the global search and the Order column's search as text that the name contains, ignoring case, sorts by the
+// name when the first order entry names its column, and answers one page of the matching rows. Your route queries your
+// own data store instead.
 import { error, json } from "@sveltejs/kit";
 import type { RequestHandler } from "@sveltejs/kit";
 import { orders } from "../../../lib/orders.ts";
@@ -24,6 +25,10 @@ export const GET: RequestHandler = ({ url }) => {
     const text = order.name.toLowerCase();
     return text.includes(search) && text.includes(name);
   });
+  if (query.get("order[0][column]") === "1") {
+    const sign = query.get("order[0][dir]") === "desc" ? -1 : 1;
+    matching.sort((a, b) => sign * a.name.localeCompare(b.name, "en"));
+  }
   return json({
     draw,
     recordsTotal: orders.length,

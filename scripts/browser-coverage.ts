@@ -119,10 +119,11 @@ export async function browserFigure(
 }
 
 /**
- * The scripts of a build folder that are not minified, and any `.map` file in it. A script over 2 KB whose lines
- * average under 120 characters is read as not minified: Vite's unminified output averages 17 to 40, a minified one
- * is a line or two, or some hundred lines when it keeps multi-line template strings (the gallery's: 267 lines over
- * 137 KB, MEASURED 2026-12-09).
+ * The scripts of a build folder that are not minified, and any `.map` file in it. A script whose code outside its
+ * template strings is over 2 KB and whose lines there average under 120 characters is read as not minified: Vite's
+ * unminified output averages 17 to 40, a minified one is a line or two. The template strings are left out, since a
+ * minified script keeps their line breaks: the gallery's bundle has 267 lines over 137 KB, and the plain CSS page's
+ * script, one template string of its stylesheet's text, 125 lines over 4 KB (MEASURED 2026-12-09).
  */
 export function notMinified(dist: string): string[] {
   const found: string[] = [];
@@ -134,9 +135,12 @@ export function notMinified(dist: string): string[] {
     const path = join(entry.parentPath, entry.name);
     if (entry.name.endsWith(".map")) found.push(relative(dist, path));
     else if (entry.name.endsWith(".js")) {
-      const bytes = readFileSync(path);
-      const size = bytes.length;
-      const lines = bytes.toString("utf8").split("\n").length;
+      const code = readFileSync(path, "utf8").replace(
+        /`(?:\\[\s\S]|[^`\\])*`/g,
+        "``",
+      );
+      const size = Buffer.byteLength(code);
+      const lines = code.split("\n").length;
       if (size > 2048 && size / lines < 120) found.push(relative(dist, path));
     }
   }

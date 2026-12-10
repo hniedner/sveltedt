@@ -117,7 +117,6 @@ const isCompact = (): boolean =>
   screen.getByRole("table").classList.contains("sdt-compact");
 const DENSITY_LINE = "SvelteDT: densityInvalid: The density is not valid.";
 
-// The rows of `cellBorders` and `density`; those with `orderColumn` come with that prop
 // @spec("THEME-38")
 describe("THEME-38", () => {
   it.each<[string, Record<string, unknown>]>([
@@ -125,6 +124,22 @@ describe("THEME-38", () => {
     ["cellBorders 1", { cellBorders: 1 }],
     ["cellBorders 0", { cellBorders: 0 }],
     ["cellBorders ''", { cellBorders: "" }],
+  ])(
+    "%s: only the fixed alert, no table, the variantInvalid line",
+    (_row, variants) => {
+      const { container } = mount(variants);
+      expect(
+        screen.getAllByRole("alert").map((alert) => alert.textContent),
+      ).toEqual([FIXED]);
+      expect(container.querySelector("table")).toBeNull();
+      expect(errors()).toEqual([VARIANT_LINE]);
+    },
+  );
+  it.each<[string, Record<string, unknown>]>([
+    ["orderColumn 'yes'", { orderColumn: "yes" }],
+    ["orderColumn 1", { orderColumn: 1 }],
+    ["orderColumn 0", { orderColumn: 0 }],
+    ["orderColumn ''", { orderColumn: "" }],
   ])(
     "%s: only the fixed alert, no table, the variantInvalid line",
     (_row, variants) => {
@@ -193,6 +208,13 @@ describe("THEME-38", () => {
       expect(errors()).toEqual([]);
     },
   );
+  // A guard: passes before the prop exists, and keeps null as not given once it does
+  it("orderColumn null with the other variants null: the table, no alert, no line", () => {
+    mount({ orderColumn: null, cellBorders: null, density: null });
+    expect(screen.queryByRole("alert")).toBeNull();
+    expect(screen.getByRole("table")).toBeTruthy();
+    expect(errors()).toEqual([]);
+  });
   it("density null and cellBorders null: no alert, the normal density and no cell borders", () => {
     mount({ density: null, cellBorders: null });
     expect(screen.queryByRole("alert")).toBeNull();
@@ -219,4 +241,54 @@ describe("THEME-38", () => {
       "SvelteDT: alignInvalid: A column alignment is not valid.",
     ]);
   });
+});
+
+// @spec("THEME-25")
+describe("THEME-25", () => {
+  // The class the browser rows of THEME-25 paint, for a fourth sorted column, which the full page cannot reach (it has
+  // three sortable columns): the third and every later place in the order is rank 3; false paints none
+  it.each<[string, unknown, (string | undefined)[]]>([
+    [
+      "true",
+      true,
+      [
+        "sdt-sorted-1",
+        "sdt-sorted-2",
+        "sdt-sorted-3",
+        "sdt-sorted-3",
+        undefined,
+      ],
+    ],
+    ["false", false, [undefined, undefined, undefined, undefined, undefined]],
+  ])(
+    "orderColumn %s, sorted by c1 to c4 of five columns: each body cell's rank class",
+    (_row, orderColumn, ranks) => {
+      const columns = ["c1", "c2", "c3", "c4", "c5"].map(
+        (id): DataTableColumn<Item> => ({
+          ...name,
+          id,
+          label: id,
+          sortable: ["asc", "desc"],
+        }),
+      );
+      mount(
+        {
+          orderColumn,
+          onsort: () => {},
+          sort: ["c1", "c2", "c3", "c4"].map((id) => ({
+            id,
+            direction: "asc",
+          })),
+        },
+        columns,
+      );
+      const cells = [...screen.getAllByRole("row")[1].children];
+      expect(
+        cells.map((cell) =>
+          [...cell.classList].find((token) => token.startsWith("sdt-sorted")),
+        ),
+      ).toEqual(ranks);
+      expect(errors()).toEqual([]);
+    },
+  );
 });
