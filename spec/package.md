@@ -1175,7 +1175,7 @@ for the page's server data.
 
 **CON-53** When the orders route fails, the consumer's first-page and address loads MUST log the failure on the server
 without the route's answer body and return no answer, so the page loads its first page in the browser and shows the
-table's own failed state, not an error page.
+table's own failed state, not an error page; an answer that reports an error goes to the page, as CON-51 allows.
 - Example (consumer browser, the development server): both loads get the answer through one module,
   `src/lib/first-answer.ts`, whose `firstAnswer(fetch, request)` fetches `/connection/orders` with the request and gives
   the fields CON-51's load returns, or `undefined` after one `console.error` line that names the failure: the status of

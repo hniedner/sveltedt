@@ -55,6 +55,17 @@ const FAILURES: [string, typeof globalThis.fetch, string][] = [
     "The first page was not loaded: the orders route's answer is not a page of rows.",
   ],
   [
+    "a page whose count, as text, is past a safe whole number",
+    answering(() =>
+      Response.json({
+        data: [],
+        recordsTotal: "99999999999999999999",
+        recordsFiltered: "0",
+      }),
+    ),
+    "The first page was not loaded: the orders route's answer is not a page of rows.",
+  ],
+  [
     "a page whose count is no count",
     answering(() =>
       Response.json({ data: [], recordsTotal: -1, recordsFiltered: 0 }),

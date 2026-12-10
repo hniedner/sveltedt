@@ -246,9 +246,11 @@ export async function firstAnswer(
 }
 
 // A count as the helper reads one: a whole number, 0 or more, or its digits as text
-const isCount = (value: unknown): boolean =>
-  (typeof value === "number" && Number.isSafeInteger(value) && value >= 0) ||
-  (typeof value === "string" && /^\d+$/.test(value));
+const isCount = (value: unknown): boolean => {
+  const count =
+    typeof value === "string" && /^\d+$/.test(value) ? Number(value) : value;
+  return typeof count === "number" && Number.isSafeInteger(count) && count >= 0;
+};
 ```
 
 When the route answers an error status, a body that is not JSON, not an object or no page of rows, or the request
