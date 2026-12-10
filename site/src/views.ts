@@ -12,6 +12,16 @@ export function tokensOf(params: URLSearchParams): string | undefined {
   return undefined;
 }
 
+// The direction by URL (FULL-07): `rtl` sets the root element right to left; absent, the page keeps its default.
+// Returns any other value, which the page shows instead of its table, or undefined for a known one
+export function directionOf(params: URLSearchParams): string | undefined {
+  const dir = params.get("dir");
+  if (dir === null) return undefined;
+  if (dir !== "rtl") return dir;
+  document.documentElement.dir = dir;
+  return undefined;
+}
+
 // A variant by URL (VIEW-05, VIEW-02): not in it, not given; empty or 1, true; 0, false; any other text passed as given
 export function variant(params: URLSearchParams, name: string): unknown {
   const value = params.get(name);

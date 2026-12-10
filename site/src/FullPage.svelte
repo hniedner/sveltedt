@@ -15,8 +15,8 @@
   // The full page (spec/site.md section 6): one table holding the second fixed list with every feature on, which
   // spec/table.md sections 16 and 18 run on. The page sorts, filters, searches and pages its own list through the
   // local data source: the site's server answers files only (FULL-02). Its props come from the URL (full.ts):
-  // `unknown` is the text shown instead of the table for a `tokens` or `rows` value the page does not know (FULL-03,
-  // FULL-04); the variants and the density as VIEW-02 and VIEW-05 read them; `empty` gives the table no rows;
+  // `unknown` is the text shown instead of the table for a `tokens`, `dir` or `rows` value the page does not know
+  // (FULL-03, FULL-07, FULL-04); the variants and the density as VIEW-02 and VIEW-05 read them; `empty` gives the table no rows;
   // `pageSize` and `page` reach the source and the pager unchecked, so a value they refuse shows by their own fault
   // handling (FULL-04)
   const {

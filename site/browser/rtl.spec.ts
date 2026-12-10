@@ -1,0 +1,182 @@
+// Right to left on the full page (spec/table.md I18N-02), in the default view of section 16 with the page's `dir=rtl`
+// view (spec/site.md FULL-07): the reading order follows the document order and the layout mirrors.
+import { expect, test, type Locator, type Page } from "./fixture.ts";
+import { tabKey } from "./reads.ts";
+
+test.use({ viewport: { width: 1280, height: 800 } });
+
+async function start(page: Page): Promise<void> {
+  await page.goto("/full.html?dir=rtl");
+  await expect(page.locator("table tbody tr")).toHaveCount(30);
+  expect(
+    await page.evaluate(() => document.documentElement.dir),
+    "could not check: the page is not right to left",
+  ).toBe("rtl");
+}
+
+// A control's box and name, read for every control of a walk at once, after it, so that no scroll between two Tabs
+// moves one box of a pair and not the other
+type Stop = { name: string; top: number; bottom: number; right: number };
+
+// From where focus is, presses Tab through every stop inside `scope`, the region left out, and returns the stops in
+// order. With `stay`, the walk ends on the last stop inside `scope` (a dialog closes once focus leaves it); without,
+// it ends once focus has left `scope`
+async function walk(
+  page: Page,
+  scope: Locator,
+  tab: string,
+  stay: boolean,
+): Promise<Stop[]> {
+  const root = await scope.elementHandle();
+  if (root === null) throw new Error("could not check: no scope");
+  const count = await root.evaluate(
+    (element) =>
+      element.querySelectorAll(
+        'button:not(:disabled), input:not(:disabled), a[href], [tabindex]:not([tabindex="-1"])',
+      ).length,
+  );
+  const stops = await page.evaluateHandle(() => [] as Element[]);
+  let entered = false;
+  for (let step = 0; step < 200; step += 1) {
+    const inside = await root.evaluate((element, list) => {
+      const focused = document.activeElement;
+      if (focused === null || !element.contains(focused)) return false;
+      if (!focused.matches(".sdt-region") && !list.includes(focused))
+        list.push(focused);
+      return true;
+    }, stops);
+    if (inside) entered = true;
+    else if (entered) break;
+    if (
+      stay &&
+      entered &&
+      (await stops.evaluate((list) => list.length)) >= count
+    )
+      break;
+    await page.keyboard.press(tab);
+  }
+  expect(entered, "could not check: focus never entered the scope").toBe(true);
+  return stops.evaluate((list) =>
+    list.map((element) => {
+      const { top, bottom, right } = element.getBoundingClientRect();
+      const name =
+        element.closest("label")?.textContent ??
+        element.getAttribute("aria-label") ??
+        element.textContent ??
+        "";
+      return { name: name.replace(/\s+/g, " ").trim(), top, bottom, right };
+    }),
+  );
+}
+
+// The pairs of stops in a row whose boxes overlap vertically, each with the later one's right edge left of the
+// earlier one's or not (0.5 px for subpixel rounding)
+const pairsOf = (stops: Stop[]) =>
+  stops.slice(1).flatMap((later, index) => {
+    const earlier = stops[index];
+    if (earlier === undefined) return [];
+    const overlap = later.top < earlier.bottom && earlier.top < later.bottom;
+    return overlap
+      ? [{ earlier, later, mirrored: later.right <= earlier.right + 0.5 }]
+      : [];
+  });
+const named = (pairs: ReturnType<typeof pairsOf>) =>
+  pairs
+    .filter(({ mirrored }) => !mirrored)
+    .map(({ earlier, later }) => `"${earlier.name}" then "${later.name}"`);
+
+// @spec("I18N-02")
+test.describe("I18N-02: under dir=rtl the reading order is the document order and the layout mirrors", () => {
+  test("Tab through the controls: each later control in a line lies left of the one before", async ({
+    page,
+    browserName,
+  }) => {
+    await start(page);
+    await page.locator("h1").click();
+    const pairs = pairsOf(
+      await walk(page, page.locator("main"), tabKey(browserName), false),
+    );
+    // Every body row holds its box and its details button in one line
+    expect(
+      pairs.length,
+      "could not check: fewer pairs in a line than body rows",
+    ).toBeGreaterThanOrEqual(30);
+    expect(named(pairs)).toEqual([]);
+  });
+
+  test("the box column's header cell lies at the region's inner right edge", async ({
+    page,
+  }) => {
+    await start(page);
+    const [cell, edge] = await page
+      .getByRole("region", { name: "Trees table" })
+      .evaluate((region) => {
+        const header = region.querySelector("thead th");
+        if (header === null) return [NaN, NaN];
+        const box = region.getBoundingClientRect();
+        return [
+          header.getBoundingClientRect().right,
+          box.left + region.clientLeft + region.clientWidth,
+        ];
+      });
+    expect(cell, "could not check: no header cell").not.toBeNaN();
+    expect(Math.abs(cell - edge)).toBeLessThanOrEqual(1);
+  });
+
+  test('the pager: "First page" lies right of "Last page"', async ({
+    page,
+  }) => {
+    await start(page);
+    const box = async (name: string) => {
+      const found = await page
+        .getByRole("button", { name, exact: true })
+        .boundingBox();
+      if (found === null)
+        throw new Error(`could not check: no box for ${name}`);
+      return found;
+    };
+    const first = await box("First page");
+    const last = await box("Last page");
+    expect(first.x).toBeGreaterThanOrEqual(last.x + last.width - 0.5);
+  });
+
+  test("the column chooser open: each later control in a line lies left of the one before, in every entry", async ({
+    page,
+    browserName,
+  }) => {
+    await start(page);
+    await page.getByRole("button", { name: "Columns", exact: true }).focus();
+    await page.keyboard.press("Enter");
+    const dialog = page.getByRole("dialog", { name: "Columns" });
+    await expect(dialog).toBeVisible();
+    await expect
+      .poll(() =>
+        dialog.evaluate((element) => element.contains(document.activeElement)),
+      )
+      .toBe(true);
+    const pairs = pairsOf(await walk(page, dialog, tabKey(browserName), true));
+    await expect(dialog, "could not check: the dialog closed").toBeVisible();
+    // An entry is a column's: its box, its move buttons and its width buttons, each named with the column's label last
+    const entry = (stop: Stop) => stop.name.split(" ").at(-1);
+    const columns = ["Name", "Code", "Date"];
+    const inEntry = pairs.filter(
+      ({ earlier, later }) => entry(earlier) === entry(later),
+    );
+    expect(
+      columns.filter(
+        (column) => !inEntry.some(({ earlier }) => entry(earlier) === column),
+      ),
+      "entries with no pair of controls in a line",
+    ).toEqual([]);
+    expect(named(pairs)).toEqual([]);
+    const moves = inEntry.find(
+      ({ earlier, later }) =>
+        earlier.name.startsWith("Move earlier") &&
+        later.name.startsWith("Move later"),
+    );
+    expect(
+      moves,
+      'could not check: no "Move earlier" before "Move later"',
+    ).toBeDefined();
+  });
+});
