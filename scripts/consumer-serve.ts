@@ -136,6 +136,52 @@ export const SECOND = "<h1>Second</h1>\n";
 export const CANARY =
   '<h1>Canary</h1>\n<p style="color: red">A planted inline style</p>\n';
 
+/** CON-53: the line of the orders route that the plant below follows, and the handler's head it rewrites. */
+export const ORDERS_HEAD =
+  "export const GET: RequestHandler = ({ url }) => {\n";
+
+/**
+ * CON-53's plant, in the development server's copy only: the orders route's text with a first branch that fails as
+ * the request cookie `sdt-fail` says (`status`: 500, `text`: 200 with text, `null`: 200 with the JSON null; each
+ * body `sdt-secret-body`), or undefined when the route holds no ORDERS_HEAD.
+ */
+export function withFailures(route: string): string | undefined {
+  if (!route.includes(ORDERS_HEAD)) return undefined;
+  return route.replace(
+    ORDERS_HEAD,
+    () => `export const GET: RequestHandler = ({ url, request }) => {
+  const fail = /(?:^|;\\s*)sdt-fail=(\\w+)/.exec(request.headers.get("cookie") ?? "")?.[1];
+  if (fail === "status") return new Response("sdt-secret-body", { status: 500 });
+  if (fail === "text")
+    return new Response("sdt-secret-body", { headers: { "content-type": "text/plain" } });
+  if (fail === "null") return json(null);
+`,
+  );
+}
+
+/** Plants withFailures into the copy's orders route, or says why it could not. */
+function plantFailures(copy: string): string | undefined {
+  const file = join(
+    copy,
+    "src",
+    "routes",
+    "connection",
+    "orders",
+    "+server.ts",
+  );
+  let route = "";
+  try {
+    route = readFileSync(file, "utf8");
+  } catch {
+    // no such file: the line below says the route is missing
+  }
+  const planted = withFailures(route);
+  if (planted === undefined)
+    return "the copy's orders route does not hold the handler head that the failure plant follows";
+  writeFileSync(file, planted);
+  return undefined;
+}
+
 /** A server process with the last lines it printed and why it could not be started, if it could not. */
 interface Server {
   name: string;
@@ -385,6 +431,8 @@ export async function start(
       "the plain app's root layout does not import the package's stylesheet",
     );
   if (planted) return planted;
+  const failing = plantFailures(copy);
+  if (failing) return failing;
   mkdirSync(join(copy, "src", "routes", "mismatch"), { recursive: true });
   writeFileSync(
     join(copy, "src", "routes", "mismatch", "+page.svelte"),

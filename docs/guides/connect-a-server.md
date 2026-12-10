@@ -158,37 +158,107 @@ export const query: ConnectionQuery = { limit: 5 };
 ```
 
 The server load, `src/routes/first-page/+page.server.ts`, builds the request the helper would send for that query
-with `createConnectionRequest`, sends it to the route, and returns the answer's fields the helper reads:
+with `createConnectionRequest` and passes it to `firstAnswer`, which sends it to the route and returns the answer's
+fields the helper reads:
 
 <!-- quick start: consumer/src/routes/first-page/+page.server.ts -->
 
 ```ts
-// The first page, loaded on the server: the request the connection helper would send for the page's query, sent to
-// the orders route; its answer goes to the page, which shows it without a request of its own.
-import { error } from "@sveltejs/kit";
+// The first page, loaded on the server: the request the connection helper would send for the page's query, answered
+// by the orders route; its answer goes to the page, which shows it without a request of its own. When the route
+// fails, the page gets no answer and asks for the first page itself.
 import type { PageServerLoad } from "./$types";
 import { createConnectionRequest } from "@coding_doc/sveltedt/connection";
+import { firstAnswer } from "../../lib/first-answer.ts";
 import { map, query } from "../../lib/first-page.ts";
 
-export const load: PageServerLoad = async ({ fetch }) => {
-  const request = createConnectionRequest({ columns: map }, query);
-  const answer = await fetch(`/connection/orders?${request}`);
-  if (!answer.ok) error(502, "The orders route did not answer.");
+export const load: PageServerLoad = async ({ fetch }) => ({
+  answer: await firstAnswer(
+    fetch,
+    createConnectionRequest({ columns: map }, query),
+  ),
+});
+```
+
+`firstAnswer`, in `src/lib/first-answer.ts`, decides what reaches the page and what happens when the route fails:
+
+<!-- quick start: consumer/src/lib/first-answer.ts -->
+
+```ts
+// The first page for a server load: the orders route's answer to the request, as the fields the connection helper
+// reads. When the route fails, one line goes to the server's log and the load gets no answer, so the page asks for its
+// first page in the browser and the table shows its own failed state, with "Try again", if that fails too. The line
+// names the kind of failure, never the answer's body: a backend's error text can carry its internals.
+export async function firstAnswer(
+  fetch: typeof globalThis.fetch,
+  request: URLSearchParams,
+) {
+  const fail = (why: string): undefined => {
+    console.error(`The first page was not loaded: ${why}.`);
+    return undefined;
+  };
+  let text: string;
+  try {
+    const answer = await fetch(`/connection/orders?${request}`);
+    if (!answer.ok) return fail(`the orders route answered ${answer.status}`);
+    text = await answer.text();
+  } catch (e) {
+    // The name and the system's code only: a fetch error's message can repeat the whole address, a token included
+    const name = e instanceof Error ? e.name : typeof e;
+    const code: unknown =
+      e instanceof Error
+        ? (e.cause as { code?: unknown } | undefined)?.code
+        : undefined;
+    return fail(
+      `the request to the orders route failed (${name}${typeof code === "string" ? ` ${code}` : ""})`,
+    );
+  }
+  let body: unknown;
+  try {
+    body = JSON.parse(text);
+  } catch {
+    // The parser's message quotes the body, so it is left out
+    return fail("the orders route's answer is not JSON");
+  }
+  if (typeof body !== "object" || body === null || Array.isArray(body))
+    return fail("the orders route's answer is not an object");
+  const { data, recordsTotal, recordsFiltered, error, errorCode } =
+    body as Record<string, unknown>;
+  // An answer that reports an error is the backend's own failure: the page shows it, with "Try again"
+  if (error)
+    console.error("The first page is an error answer of the orders route.");
+  // One that is no page (a list of rows and two counts) is malformed: the browser asks for the first page itself
+  else if (
+    !Array.isArray(data) ||
+    !isCount(recordsTotal) ||
+    !isCount(recordsFiltered)
+  )
+    return fail("the orders route's answer is not a page of rows");
   // What a load returns is written into the page's HTML: only the fields the helper reads, whether the answer
   // reports an error and its code, never the backend's text
-  const body = (await answer.json()) as Record<string, unknown>;
-  const { data, recordsTotal, recordsFiltered, errorCode } = body;
   return {
-    answer: {
-      data,
-      recordsTotal,
-      recordsFiltered,
-      error: Boolean(body.error),
-      errorCode: typeof errorCode === "string" ? errorCode : undefined,
-    },
+    data,
+    recordsTotal,
+    recordsFiltered,
+    error: Boolean(error),
+    errorCode: typeof errorCode === "string" ? errorCode : undefined,
   };
+}
+
+// A count as the helper reads one: a whole number, 0 or more, or its digits as text
+const isCount = (value: unknown): boolean => {
+  const count =
+    typeof value === "string" && /^\d+$/.test(value) ? Number(value) : value;
+  return typeof count === "number" && Number.isSafeInteger(count) && count >= 0;
 };
 ```
+
+When the route answers an error status, a body that is not JSON, not an object or no page of rows, or the request
+itself fails, `firstAnswer` writes one line to the server's log and the page gets no `answer`: the helper then asks for
+the first page in the browser, so a passing fault still shows rows, and a lasting one shows the table's failed state
+with "Try again", as any failed request does. An answer that reports an `error` is the backend's own failure: it goes
+to the page, which starts failed with "Try again", and the log gets one line saying so. No line holds the body, an
+error answer's text, or a fetch error's message, which can repeat the whole address, a token included.
 
 `createConnectionRequest` takes the column map and `form` (the helper's whole options object will do) and returns the
 request in that form, as `draw=1`; it throws, with the message `onerror` would get, when a field of the query breaks
