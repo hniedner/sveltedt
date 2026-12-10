@@ -212,13 +212,21 @@ export async function clipping(page: Page): Promise<Clipping> {
         ),
         ...[...passedUnder].filter((el) => !frame || beyond(centre(el), frame)),
       ];
-      const drawn = onTop.filter((el) => !beyond(centre(el), viewport));
+      // The centre is read at whole CSS px, without tolerance: elementFromPoint finds nothing past the viewport's edge,
+      // and Chromium rounds the point (MEASURED: nothing at y 254.84 in a viewport 255 px high)
+      const point = (el: Element) => {
+        const { x, y } = centre(el);
+        return { x: Math.floor(x), y: Math.floor(y) };
+      };
+      const inside = ({ x, y }: { x: number; y: number }) =>
+        x >= 0 && x < vw && y >= 0 && y < vh;
+      const drawn = onTop.filter((el) => inside(point(el)));
       for (const control of drawn) {
-        const { x, y } = centre(control);
+        const { x, y } = point(control);
         const top = document.elementFromPoint(x, y);
         if (!top || !control.contains(top))
           found.push(
-            `${label(control)} is under ${top ? label(top) : "nothing"}`,
+            `${label(control)} is under ${top ? label(top) : "nothing"} at ${x}, ${y} in ${vw} by ${vh}`,
           );
       }
       return [
