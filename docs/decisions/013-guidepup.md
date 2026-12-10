@@ -8,7 +8,7 @@ packages; each is marked. Versions are the ones `windows/`'s lockfile pins; the 
 not yet taken and not measured here.
 
 - **Need:** PRD-A5 (screen readers driven in CI against a written task script with expected key phrases); the task
-  script `docs/screen-reader-tasks.md`, run by `windows/nvda-tasks.ts` in Firefox, Chrome and Edge on a GitHub-hosted
+  script `docs/screen-reader-tasks.md`, run by `windows/nvda-tasks.ts` in Chrome and Edge (Firefox by hand, PRD-A5) on a GitHub-hosted
   Windows runner.
 - **Constraints:** a hosted runner, no Windows machine of the maintainer's (PRD question 6); Playwright, which the
   repository's browser tests already use; nothing installed on a maintainer's machine; no install script (PRD-S5);

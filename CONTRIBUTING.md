@@ -164,7 +164,9 @@ holds exactly four sections:
   Copy from each `nvda` job's log, which prints every test's record: `nvda` is `<Guidepup build>-<NVDA version>`, and
   the line takes the NVDA version after the hyphen; `browser`, `windows` and `image` as they are. `rows not run` names
   every row the [task script](docs/screen-reader-tasks.md) marks `not run: #N`, with its issue, in the table's order,
-  and is left out when none is. A pair whose job failed is `not run, the job failed in <run link>`.
+  and is left out when none is. A pair whose job failed is `not run, the job failed in <run link>`. Until the last
+  milestone before 1.0.0, NVDA with Firefox is `not run, deferred to the last milestone before 1.0.0 (PRD-A5)` unless
+  a run by hand with `firefox` ran it.
 
 **The mutation run.** Before the pull request whose merge tags the release merges, and after `main` was last merged
 into it, start the mutation run on its branch with `gh workflow run mutation.yml --ref <branch>`, then read the
