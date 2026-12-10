@@ -926,9 +926,10 @@ role `grid`, `treegrid` or `gridcell`, and no row, header cell or cell is focusa
 snippet's controls, then the region while it is a stop, then the controls in the cells row by row, each row from its first column to its last.
 - Example: a table that fits its viewport, an `actions` snippet holding "Export", and a `cell` snippet holding a link
   "Open <name>" in the first of two columns and "Edit <name>" in the second, for rows Beta and Gamma: Tab from the
-  start reaches "Export", "Open Beta", "Edit Beta", "Open Gamma", "Edit Gamma". (Later groups state the order of
-  their own controls in their own statements.) Second example: the same with a `heading` snippet holding a link "All orders": Tab reaches "All
-  orders", "Export", "Open Beta", "Edit Beta", "Open Gamma", "Edit Gamma". Where the region is a stop needs layout,
+  start reaches "Skip past table" (A11Y-36), "Export", "Open Beta", "Edit Beta", "Open Gamma", "Edit Gamma". (Later
+  groups state the order of their own controls in their own statements.) Second example: the same with a `heading`
+  snippet holding a link "All orders": Tab reaches "Skip past table", "All orders", "Export", "Open Beta", "Edit Beta",
+  "Open Gamma", "Edit Gamma". Where the region is a stop needs layout,
   so A11Y-12 proves its place between the actions and the cells.
 - Reason: keyboard users meet the controls in the order they see them (WCAG 2.4.3).
 - Layer: real browser (Chromium, Firefox, WebKit).
@@ -5836,15 +5837,18 @@ page (`spec/site.md` FULL-01 and FULL-02).
 **A11Y-36** The "Skip past table" link MUST be the component's first focusable element.
 - Example: a `heading` snippet holding the link "All orders" and an `actions` snippet holding "Export": Tab from the
   element before the component lands first on "Skip past table", then on "All orders", then on "Export".
-- Reason: a keyboard user meets the way past the table before its other stops (PRD-A9). The Tab sequences of A11Y-10
-  and A11Y-12 gain it at their head with this milestone's build (an edit of their tests, travelling with that build).
+- Reason: a keyboard user meets the way past the table before its other stops (PRD-A9). A11Y-10's sequences start
+  with it; A11Y-12's starts at "Export", after it.
 - Layer: real browser (Chromium, Firefox, WebKit).
 - Traces: PRD-A9.
 
 **A11Y-48** Activating the skip link MUST move focus to a target at the end of the table that only script can focus.
 - Example: Enter on "Skip past table": focus is on an element after the region, inside the component, with
   `tabindex="-1"` and no control in it; the next Tab reaches the first focusable element after the component (a
-  `Pagination` the application places after the table included).
+  `Pagination` the application places after the table included); `location.hash` and `history.length` are unchanged.
+- Decided at plan review (2026-12-09): the link keeps its `href` to the target, so it works before hydration, and its
+  press does not navigate: a fragment navigation would change the application's URL and history and reach a hash
+  router as a route.
 - Reason: with selection a 1000-row page has over a thousand Tab stops; the link lets a keyboard user pass the table in
   one step (PRD-A9).
 - Layer: real browser (Chromium, Firefox, WebKit).
