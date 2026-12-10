@@ -74,12 +74,12 @@ test("a row without a phrase, with text outside backticks, with another cell cou
     /N5: a second row/,
   );
   assert.throws(
-    () => readTasks(`${table()}\n| N12 | p | t | k | \`y\` | s |  |`),
-    /the table has N1,.*N12, the test drives/,
+    () => readTasks(`${table()}\n| N99 | p | t | k | \`y\` | s |  |`),
+    /the table has N1,.*N99, the test drives/,
   );
   assert.throws(
-    () => readTasks(table({ N11: "" })),
-    /the table has N1,.*N10, the test drives/,
+    () => readTasks(table({ N18: "" })),
+    /the table has N1,.*N17, the test drives/,
   );
 });
 test("a phrase matches on word boundaries only, with its punctuation as written", () => {

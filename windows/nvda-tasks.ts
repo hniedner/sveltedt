@@ -363,3 +363,62 @@ test("the pager, a blocked step and the current page", async ({
     await keepLog(nvda, browser, testInfo, rows);
   }
 });
+
+// MEASURE (temporary, #638): where focus is and which dialog is open after each key, for agreeing the phrases
+const where = (page: Page, key: string) =>
+  page
+    .evaluate(() => {
+      const el = document.activeElement;
+      const open = document.querySelector(":popover-open");
+      return `${el?.tagName} ${el?.getAttribute("aria-label") ?? el?.textContent?.trim().slice(0, 40)} | open: ${open?.getAttribute("aria-label") ?? "none"}`;
+    })
+    .then((at) => console.log(`MEASURE ${key}: ${at}`));
+
+test("a filter: its button, its dialog, an option and its badge", async ({
+  page,
+  nvda,
+  browser,
+}, testInfo) => {
+  const rows: Rows = { handled: [], skipped: [], front: {} };
+  try {
+    // ?answer: the page applies each onfilters record at once, as an application does, so the badge shows
+    await open(page, nvda, "/filter-dialog.html?answer", rows, testInfo);
+    await nvda.press("Tab");
+    await where(page, "N12");
+    check(rows, "N12", await nvda.lastSpokenPhrase());
+    await nvda.press("Enter");
+    await where(page, "N13");
+    check(rows, "N13", await nvda.lastSpokenPhrase());
+    await nvda.press("Escape");
+    await where(page, "N14");
+    check(rows, "N14", await nvda.lastSpokenPhrase());
+    await nvda.press("Tab");
+    await where(page, "N15 Tab");
+    console.log(`MEASURE N15 Tab said: ${await nvda.lastSpokenPhrase()}`);
+    await nvda.press("Enter");
+    await where(page, "N15");
+    check(rows, "N15", await nvda.lastSpokenPhrase());
+    await nvda.press("Space");
+    await where(page, "N16");
+    check(rows, "N16", await nvda.lastSpokenPhrase());
+    await nvda.press("Escape");
+    await where(page, "N17 Escape");
+    console.log(`MEASURE N17 Escape said: ${await nvda.lastSpokenPhrase()}`);
+    for (let i = 0; i < 3; i++) {
+      await nvda.press("Shift+Tab");
+      await where(page, `N17 Shift+Tab ${i + 1}`);
+      if (i < 2)
+        console.log(
+          `MEASURE N17 Shift+Tab ${i + 1} said: ${await nvda.lastSpokenPhrase()}`,
+        );
+    }
+    check(rows, "N17", await nvda.lastSpokenPhrase());
+    await nvda.press("Enter");
+    await where(page, "N18");
+    check(rows, "N18", await nvda.lastSpokenPhrase());
+    requireFront(rows, "after the last key", testInfo, await settled());
+    handledAll(rows, DRIVEN.filters);
+  } finally {
+    await keepLog(nvda, browser, testInfo, rows);
+  }
+});
