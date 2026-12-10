@@ -162,13 +162,17 @@ is in [What SvelteDT does not do yet](not-yet.md). SvelteDT holds:
   failed. A press on a row's box calls `onselectrow({ rowId, selected, range })` once, with the opposite of what
   `isSelected` says, `rowId` as `getRowId` gave it, and `range: true` only while Shift is held; a press on the header
   box calls `onselectpage(false)` while every row on the page is selected and `onselectpage(true)` otherwise, and
-  nothing with no rows; a press on the row outside its box calls nothing. The application keeps the selected set,
-  across pages, and the range's anchor. The empty and stopped cells span the box column. A `selection` that is not
-  an object with both functions, a missing callback, or a `name` that is empty, not a text or throws (or an
-  `isSelected` that throws) for a row given gets the alert, which keeps "Reset table". Proved by component tests, and
-  in Chromium, Firefox and WebKit on the test site's selection page: a box shows only what `isSelected` says, also
-  after a press the application refuses, Shift+Space, the box column staying first when columns move, and the box
-  column 40 px wide, counted in the table's width, while columns are resizable;
+  nothing with no rows; a press on the row outside its box calls nothing. Each box sits in a label (`sdt-box`) across
+  its cell's width and at least 24 px tall, so a press anywhere on that band is the box's (WCAG 2.5.8); on a line of
+  24 px or more the box keeps its place and no row grows, on a shorter line the box sits (24 - line) / 2 px higher.
+  In Firefox, Shift-click the box itself: Firefox does not forward a Shift-click on the area around it, so there it
+  gives no range. The application keeps the selected set, across pages, and the range's anchor. The empty and
+  stopped cells span the box column. A `selection` that is not an object with both functions, a missing callback, or
+  a `name` that is empty, not a text or throws (or an `isSelected` that throws) for a row given gets the alert, which
+  keeps "Reset table". Proved by component tests, and in Chromium, Firefox and WebKit on the test site's selection
+  page: a box shows only what `isSelected` says, also after a press the application refuses, Shift+Space, the box
+  column staying first when columns move, and the box column 40 px wide, counted in the table's width, while columns
+  are resizable;
 - child rows, driven by the application's `expanded` (the ids of the open rows; 1 and "1" are one id): with the
   `detail` snippet, a column after the box column whose header cell is a column header that says "Details" (the
   `detailsColumn` message) to assistive technology and shows no text, and in each row a disclosure button named by
