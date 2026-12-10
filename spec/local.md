@@ -785,8 +785,9 @@ holding the first row shown; a reset restores the initial sort and clears the fi
   Created sorted id descending: after a text filter, and the given query object's `sort` emptied, a reset shows r24
   to r15 again ("Showing 1 to 10 of 25 rows"): the initial sort is read once, at creation. Created with sort `'name'`,
   and with a sort naming `id` twice (each failed, LOCAL-37), and `{ limit: 10 }` written: a reset shows r0 to r9,
-  with no `onerror` after creation's; the sort a reset restores is none when the initial sort breaks its type, as the
-  connection helper's (CONN-54). Stated limit, as the connection helper's: an initial sort of its type that the rows
+  with no `onerror` after creation's; the sort a reset restores is none when the initial sort breaks its type (here,
+  the query function's: each column at most once), as the connection helper's does for its own (CONN-54, which takes
+  a sort naming a column twice). Stated limit, as the connection helper's: an initial sort of its type that the rows
   cannot answer (an id the map lacks, a column no sort orders) is restored by a reset and refused again.
   On "page 2" the live count reads "10 rows displayed" before and after; so it does from R's first page, `{ limit: 10
   }`, for the search "r1" and for the text filter id "r1" (each: r1 and r10 to r18, "Showing 1 to 10 of 11 rows
