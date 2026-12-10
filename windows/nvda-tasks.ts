@@ -370,7 +370,13 @@ const where = (page: Page, key: string) =>
     .evaluate(() => {
       const el = document.activeElement;
       const open = document.querySelector(":popover-open");
-      return `${el?.tagName} ${el?.getAttribute("aria-label") ?? el?.textContent?.trim().slice(0, 40)} | open: ${open?.getAttribute("aria-label") ?? "none"}`;
+      const buttons = [...document.querySelectorAll("button[aria-expanded]")]
+        .map(
+          (b) =>
+            `${b.textContent?.trim() || b.getAttribute("aria-label")}=${b.getAttribute("aria-expanded")}`,
+        )
+        .join(" ");
+      return `${el?.tagName} ${el?.getAttribute("aria-label") ?? el?.textContent?.trim().slice(0, 40)} | open: ${open?.getAttribute("aria-label") ?? "none"} | ${buttons}`;
     })
     .then((at) => console.log(`MEASURE ${key}: ${at}`));
 
@@ -389,12 +395,14 @@ test("a filter: its button, its dialog, an option and its badge", async ({
     await nvda.press("Enter");
     await where(page, "N13");
     check(rows, "N13", await nvda.lastSpokenPhrase());
+    // The first Escape leaves NVDA's focus mode, which the field put it in; NVDA keeps that key from the page
+    await nvda.press("Escape");
+    await where(page, "N14 first Escape");
     await nvda.press("Escape");
     await where(page, "N14");
     check(rows, "N14", await nvda.lastSpokenPhrase());
     await nvda.press("Tab");
     await where(page, "N15 Tab");
-    console.log(`MEASURE N15 Tab said: ${await nvda.lastSpokenPhrase()}`);
     await nvda.press("Enter");
     await where(page, "N15");
     check(rows, "N15", await nvda.lastSpokenPhrase());
@@ -403,7 +411,6 @@ test("a filter: its button, its dialog, an option and its badge", async ({
     check(rows, "N16", await nvda.lastSpokenPhrase());
     await nvda.press("Escape");
     await where(page, "N17 Escape");
-    console.log(`MEASURE N17 Escape said: ${await nvda.lastSpokenPhrase()}`);
     for (let i = 0; i < 3; i++) {
       await nvda.press("Shift+Tab");
       await where(page, `N17 Shift+Tab ${i + 1}`);
