@@ -151,11 +151,12 @@ is in [What SvelteDT does not do yet](not-yet.md). SvelteDT holds:
   engines);
 - the columns, driven by the application's `columnState` (`hidden`, `order`, `widths`), which it keeps and stores: with
   `oncolumnstate`, the button "Columns" opens the column chooser, a dialog with a checkbox per column (the last shown
-  column cannot be hidden) and "Move earlier" and "Move later" per entry; each header cell holds a grip that takes
-  mouse, pen and touch drags to reorder. With `widths` the columns are resizable: each header cell ends with a
-  separator, a Tab stop that Left and Right move in steps of 10 px, Home and End to the narrowest (50 px) and the widest
-  (1000 px), and that takes a drag; the chooser's "Narrower" and "Wider" resize with one pointer and no drag. Every drag
-  has a way with one press and a way by keyboard. Each change calls `oncolumnstate` once with the whole next column
+  column cannot be hidden) and "Move to start", "Move earlier", "Move later" and "Move to end" per entry, on lines of
+  their own, two to a line; each header cell holds a grip that takes mouse, pen and touch drags to reorder. With
+  `widths` the columns are resizable: each header cell ends with a separator, a Tab stop that Left and Right move in
+  steps of 10 px, Home and End to the narrowest (50 px) and the widest (1000 px), and that takes a drag; the
+  chooser's "Narrower" and "Wider" resize with one pointer and no drag. Every drag has a way with one press and a way
+  by keyboard. Each change calls `oncolumnstate` once with the whole next column
   state and shows on screen only once `columnState` does; a move is announced. A hidden column keeps its place in the
   sort, which the table then states in words before the table, and its filter, whose badge is marked as a hidden
   column's. An invalid column state gets the alert. Proved by component tests, and in Chromium, Firefox and WebKit on

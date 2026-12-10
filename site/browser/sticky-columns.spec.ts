@@ -738,29 +738,25 @@ test.describe("STK-07, sticky columns stay first, in their given order, when col
     await expect(gripOf(page, "Code")).toHaveCount(0);
   });
 
-  test("Columns: Name's and Code's entries hold no Move earlier or Move later, and Move earlier Date is aria-disabled", async ({
+  test("Columns: Name and Code have no move button, and Date's Move to start and Move earlier are aria-disabled", async ({
     page,
   }) => {
     await start(page, MOVING);
     await columnsButton(page).click();
     await expect(chooser(page)).toHaveCount(1);
-    for (const label of ["Name", "Code"]) {
-      const entry = chooser(page)
-        .locator(".sdt-option")
-        .filter({
-          has: page.getByRole("checkbox", { name: label, exact: true }),
-        });
-      await expect(entry, `could not check: no entry of ${label}`).toHaveCount(
-        1,
+    // The chooser's move buttons by name: Date's four, none of the sticky columns'
+    const names = await chooser(page)
+      .getByRole("button", { name: /^Move / })
+      .evaluateAll((els) =>
+        els.map((el) => (el.textContent ?? "").replace(/\s+/g, " ").trim()),
       );
-      await expect(
-        entry.getByRole("button", { name: /^Move (earlier|later)/ }),
-      ).toHaveCount(0);
-    }
-    await expect(move(page, "Move earlier Date")).toHaveAttribute(
-      "aria-disabled",
-      "true",
+    expect(names).toEqual(
+      ["Move to start", "Move earlier", "Move later", "Move to end"].map(
+        (words) => `${words} Date`,
+      ),
     );
+    for (const name of ["Move to start Date", "Move earlier Date"])
+      await expect(move(page, name)).toHaveAttribute("aria-disabled", "true");
   });
 
   test("Date's grip dragged over Column 04's header cell, then over Name's, not released: Column 04 shows a landing mark first, and then no landing mark on Name's header cell", async ({
@@ -833,4 +829,35 @@ test.describe("STK-07, sticky columns stay first, in their given order, when col
       "date",
     ]);
   });
+
+  // To the start and the end with sticky columns: first and last among the columns that can move, the sticky ones
+  // still first
+  for (const { press, starts, ends } of [
+    {
+      press: "Move to start Column 04",
+      starts: ["name", "code", "c4", "date"],
+      ends: undefined,
+    },
+    {
+      press: "Move to end Date",
+      starts: ["name", "code", "c4"],
+      ends: "date",
+    },
+  ])
+    test(`30 columns, ${press}: one call whose order starts ${starts.join(", ")}${ends ? `, ends ${ends}` : ""}`, async ({
+      page,
+    }) => {
+      await start(page, `${MOVING}&cols=30`);
+      await columnsButton(page).click();
+      await expect(chooser(page)).toHaveCount(1);
+      await move(page, press).click();
+      await expect.poll(() => emitted(page)).toHaveLength(1);
+      const calls = await settled(page);
+      expect(calls).toHaveLength(1);
+      const { order } = calls[0] as { order: string[] };
+      expect(order.slice(0, starts.length)).toEqual(starts);
+      expect(order).toHaveLength(30);
+      expect(new Set(order).size).toBe(30);
+      if (ends) expect(order.at(-1)).toBe(ends);
+    });
 });

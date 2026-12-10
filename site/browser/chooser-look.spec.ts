@@ -246,8 +246,10 @@ test.describe("COL-40, the chooser's look and its entries", () => {
       return [...dialog.children].map((line) => {
         const box = line.getBoundingClientRect();
         const buttons = [...line.querySelectorAll(":scope > button")];
-        const last = buttons.at(-1);
-        if (last === undefined) throw new Error("could not check: no button");
+        // The box's line holds no button since the move buttons have a line of their own: it ends at its label
+        const last = buttons.at(-1) ?? line.querySelector(":scope > label");
+        if (last === null)
+          throw new Error("could not check: no button or label");
         const label = line.querySelector(":scope > label");
         // The width of the label's content, which the free width would not change
         const range = document.createRange();
@@ -289,11 +291,12 @@ test.describe("COL-40, the chooser's look and its entries", () => {
     }) => {
       await openOn(page, widths);
       const found = await linesOf(page);
-      // Three entries; with widths each has a second line, its two buttons and no label
+      // Three entries, each a line of its box and label and a move line; with widths each has a last line of two
+      // buttons too. The lines with buttons hold no label
       expect(
         found.map((line) => (line.label === null ? 2 : 1)),
         "could not check: the chooser has not the lines it should",
-      ).toEqual(widths ? [1, 2, 1, 2, 1, 2] : [1, 1, 1]);
+      ).toEqual(widths ? [1, 2, 2, 1, 2, 2, 1, 2, 2] : [1, 2, 1, 2, 1, 2]);
       // Labels of one width would end their buttons alike without the free width: the row needs them apart
       const texts = found.flatMap((line) =>
         line.label === null ? [] : [line.label],
@@ -310,14 +313,16 @@ test.describe("COL-40, the chooser's look and its entries", () => {
         });
     });
 
-  test("widths given: Tab goes from a box through Move earlier, Move later, Narrower and Wider", async ({
+  test("widths given: Tab goes from a box through Move to start, Move earlier, Move later, Move to end, Narrower and Wider", async ({
     page,
     browserName,
   }) => {
     await openOn(page, true);
     const names = [
+      "Move to start Code",
       "Move earlier Code",
       "Move later Code",
+      "Move to end Code",
       "Narrower Code",
       "Wider Code",
     ];
@@ -350,7 +355,7 @@ test.describe("COL-40, the chooser's look and its entries", () => {
     ).toHaveCount(1);
   });
 
-  test("widths given: each entry's first line is laid out as with no widths", async ({
+  test("widths given: each entry's box, label and move buttons are laid out as with no widths", async ({
     page,
   }) => {
     await openOn(page, false);
@@ -360,9 +365,102 @@ test.describe("COL-40, the chooser's look and its entries", () => {
     await set(page, { columnState: { hidden: [], widths: {} } });
     await columnsButton(page).click();
     await expect(chooser(page).getByRole("checkbox").first()).toBeFocused();
-    const firsts = (await linesOf(page)).filter((line) => line.label !== null);
-    expect(firsts.map((line) => line.places)).toEqual(
+    // Each entry's lines are its box's, its move line and its widths' line: all but each third
+    const others = (await linesOf(page)).filter((_, index) => index % 3 !== 2);
+    expect(others.map((line) => line.places)).toEqual(
       without.map((line) => line.places),
     );
   });
+});
+
+// The move line of COL-40: in the entries of Code and Date, the box and the label on one line, and below it the four
+// move buttons in two lines of two, each button's words on one line
+// @spec("COL-40")
+test.describe("COL-40, each entry's move buttons on a line of their own, two by two", () => {
+  for (const { viewport, rtl } of [
+    { viewport: { width: 1280, height: 800 }, rtl: false },
+    { viewport: { width: 320, height: 700 }, rtl: false },
+    { viewport: { width: 1280, height: 800 }, rtl: true },
+  ])
+    test(`${String(viewport.width)} by ${String(viewport.height)}${rtl ? ', dir="rtl"' : ""}: the box and label above, start and earlier over later and end, at the dialog's inline end, no words wrapped`, async ({
+      page,
+    }) => {
+      await page.setViewportSize(viewport);
+      await page.goto("/columns.html");
+      if (rtl)
+        await page.evaluate(() => {
+          document.documentElement.dir = "rtl";
+        });
+      await columnsButton(page).click();
+      await expect(chooser(page).getByRole("checkbox").first()).toBeFocused();
+      // The dialog's content box: its border box less its border and padding
+      const content = await chooser(page).evaluate((dialog) => {
+        const style = getComputedStyle(dialog);
+        const at = dialog.getBoundingClientRect();
+        return {
+          left:
+            at.left +
+            parseFloat(style.borderLeftWidth) +
+            parseFloat(style.paddingLeft),
+          right:
+            at.right -
+            parseFloat(style.borderRightWidth) -
+            parseFloat(style.paddingRight),
+        };
+      });
+      for (const label of ["Code", "Date"]) {
+        const box = await chooser(page)
+          .getByRole("checkbox", { name: label })
+          .evaluate((el) => {
+            const at = (el.closest("label") ?? el).getBoundingClientRect();
+            return { top: at.top, bottom: at.bottom };
+          });
+        const buttons = await Promise.all(
+          ["Move to start", "Move earlier", "Move later", "Move to end"].map(
+            (words) =>
+              chooser(page)
+                .getByRole("button", { name: `${words} ${label}`, exact: true })
+                .evaluate((el) => {
+                  const at = el.getBoundingClientRect();
+                  const range = document.createRange();
+                  range.selectNodeContents(el.firstChild ?? el);
+                  return {
+                    top: Math.round(at.top),
+                    left: at.left,
+                    right: at.right,
+                    lines: new Set(
+                      [...range.getClientRects()].map((r) => Math.round(r.top)),
+                    ).size,
+                  };
+                }),
+          ),
+        );
+        const [start, earlier, later, end] = buttons;
+        expect(
+          buttons.every((button) => button.top >= box.bottom - 1),
+          `${label}: a move button beside or above its label`,
+        ).toBe(true);
+        // In reading order: start before earlier and later before end, to the right of them in right to left
+        const before = (a: typeof start, b: typeof start) =>
+          rtl ? a.left > b.left : a.left < b.left;
+        // Each line's last button in reading order ends at the content box's inline end
+        const atEnd = (button: typeof start) =>
+          Math.abs(
+            rtl ? button.left - content.left : button.right - content.right,
+          ) <= 1;
+        expect({
+          firstLine: start.top === earlier.top && before(start, earlier),
+          secondLine: later.top === end.top && before(later, end),
+          below: later.top > start.top,
+          atEnd: atEnd(earlier) && atEnd(end),
+          oneLineEach: buttons.map((button) => button.lines),
+        }).toEqual({
+          firstLine: true,
+          secondLine: true,
+          below: true,
+          atEnd: true,
+          oneLineEach: [1, 1, 1, 1],
+        });
+      }
+    });
 });
