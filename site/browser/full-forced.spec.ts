@@ -72,6 +72,8 @@ test.describe("A11Y-11: in forced colours, focus indicators, box states, sort ma
     page,
     browserName,
   }, testInfo) => {
+    // Two Tab walks of every control in Chromium (own colours, then forced): 22 s on a laptop, past 30 s in CI
+    test.setTimeout(90_000);
     await start(page);
     await inBoth(page, testInfo, async (forced) => {
       await page.locator("h1").click();
@@ -89,6 +91,7 @@ test.describe("A11Y-11: in forced colours, focus indicators, box states, sort ma
     page,
     browserName,
   }, testInfo) => {
+    test.setTimeout(90_000); // two walks, as above
     await start(page);
     const box = page.getByRole("checkbox", { name: "Select r1", exact: true });
     await box.check();
