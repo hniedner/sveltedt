@@ -5991,7 +5991,8 @@ views with density "compact" and the variants are section 18's (THEME-22, THEME-
 
 **A11Y-50** NVDA, driven by Guidepup, MUST say each phrase of every row of the screen-reader task script
 (`docs/screen-reader-tasks.md`) in Firefox, Chrome and Edge, in the one announcement that row's last key produced.
-- Examples: the task table's rows N1 to N11 on the test site's `table-plain`, `sort-plain` and `pager-plain` pages,
+- Examples: the task table's rows N1 to N19 on the test site's `table-plain`, `sort-plain`, `pager-plain` and
+  `filter-dialog` pages,
   for instance N10: from "Previous page", Down Arrow in browse mode says `Page 1` and `current page`. The test reads
   every expected phrase from the table, so the two cannot differ; a phrase matches on word boundaries only. A row
   whose reader fault has an issue is marked `not run: #N` and skipped, its phrase kept; each test ends by proving it
@@ -6028,7 +6029,7 @@ keyboard.
 the "Cancel" and "Try again" buttons MUST stay visible.
 - Examples (the test runs every row, the default view, in Chromium's forced-colours emulation (`forcedColors: 'active'`)
   in bundled headless Chromium; and, for the rows whose controls the test site serves (this file's coverage row of
-  PRD-A8; #494 for the rest), in Firefox, Chrome and Edge under a real Windows contrast theme (the Windows workflow,
+  PRD-A8; #747 for the rest), in Firefox, Chrome and Edge under a real Windows contrast theme (the Windows workflow,
   decision 012). That run checks before each test that the theme is on and, in a test of its own, that two author
   backgrounds paint alike, and runs each row's check also on a planted break of the same element, which the check must
   fail: its own marks taken away (a focus row's outline and border; a drawn row's text, border, background and outline)
@@ -7652,8 +7653,8 @@ state in their own statements.
 | PRD-A2 | A11Y-01, A11Y-13, A11Y-09, A11Y-12, A11Y-08, A11Y-02, SEL-01, CHILD-01, A11Y-04, A11Y-03, SORT-06, SORT-08, A11Y-35, STK-09, SORT-28, FILT-56, THEME-67, THEME-68 | in full |
 | PRD-A3 | A11Y-12, A11Y-08, A11Y-10, FOOT-03, RND-14, SORT-11, PAGE-10, PAGE-05, PAGE-21, PAGE-06, PAGE-23, A11Y-17, A11Y-19, PAGE-33, STATE-25, A11Y-23, A11Y-24, A11Y-27, A11Y-28, A11Y-29, A11Y-30, A11Y-31, FILT-24, FILT-31, EXP-04, FILT-45, FILT-50, COL-29, COL-11, PAGE-40, CHILD-07, CHILD-13, CHILD-16, A11Y-37, A11Y-38, A11Y-48, I18N-03, A11Y-51 | in part: focus and no-scroll after the intents of later groups, and the place of the sort buttons and "Reset table" in the Tab order, arrive as the later groups' own statements |
 | PRD-A4 | A11Y-05, A11Y-14, A11Y-15, A11Y-22, A11Y-20, A11Y-26, COL-12, COL-18, PAGE-39, CHILD-15, FILT-64, ROWS-08 | in full |
-| PRD-A5 | A11Y-50 | in part: NVDA in Firefox, Chrome and Edge runs the first task script (A11Y-50; the Playwright, axe and accessibility-tree half of the release gate is PRD-A1's statements); filters, loading, selection and moving a column are not in the script yet (#638), VoiceOver is not driven in CI (decision 011), and the release statement of the reader runs and the version records per release are #637; no reader is run by hand before 1.0 |
-| PRD-A8 | A11Y-11, THEME-45, COL-39, SORT-29 | in part: the Windows contrast-theme run holds A11Y-11's rows that the site's pages serve today (focus on the sort, pager, filter, local-data, slow-load and wide-table pages, the one-column and the rank-2 sort marks, the progress indicator, "Still loading", "Cancel" and "Try again"); the row boxes, the separators, the skip link and the full page come with their controls (#494); WebKit's limit is stated in PRD-D3 |
+| PRD-A5 | A11Y-50 | in part: NVDA in Firefox, Chrome and Edge runs the task script (A11Y-50; the Playwright, axe and accessibility-tree half of the release gate is PRD-A1's statements); loading, selection, moving a column, a sort's rank and `aria-sort` through table navigation, and a filter's alert, status, description, row count and "Clear column filters" are not in the script yet (#749 to #752, #754), the closed-dialog row N15 is not run while Firefox says "expanded" (#753), VoiceOver is not driven in CI (decision 011), and the trace does not read the Windows run (#759); the release statement of the reader runs and the versions per release are REL-09 of `spec/release.md`; no reader is run by hand before 1.0 |
+| PRD-A8 | A11Y-11, THEME-45, COL-39, SORT-29 | in part: the Windows contrast-theme run holds A11Y-11's rows that the site's pages serve today (focus on the sort, pager, filter, local-data, slow-load and wide-table pages, the one-column and the rank-2 sort marks, the progress indicator, "Still loading", "Cancel" and "Try again", the row boxes' states on the selection page and the column chooser, and the column separators); the skip link and the full page come with their controls (#747); WebKit's limit is stated in PRD-D3 |
 | PRD-A10 | A11Y-16, SORT-18, PAGE-28, A11Y-46 | in part: the skip-link and dialog groups state their own controls in their own statements |
 | PRD-I1 | RND-06, SORT-17, PAGE-19, I18N-01, STATE-26, FILT-33, FILT-55, FILT-47, COL-23, COL-30, COL-36, PAGE-37, PAGE-38, SEL-11, CHILD-10, A11Y-47, STATE-30, FILT-71 | in part: later groups state their own words in their own statements |
 | PRD-A9 | A11Y-36, A11Y-46, A11Y-48 | in full |
