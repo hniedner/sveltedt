@@ -91,42 +91,12 @@ const colours = (page: Page) =>
     ),
   );
 
-// As the browser paints them, read through a canvas as rgba() (GAL-11): the first body cell's background, and that of
-// the table root's nearest ancestor with an opaque one (the card a styling example's own markup or utilities paint)
-export const schemeColours = (page: Page): Promise<[string, string]> =>
-  page.evaluate(() => {
-    const canvas = document.createElement("canvas");
-    canvas.width = 1;
-    canvas.height = 1;
-    const context = canvas.getContext("2d", { willReadFrequently: true });
-    if (context === null) throw new Error("could not check: no canvas");
-    const rgb = (element: Element) => {
-      const colour = getComputedStyle(element).backgroundColor;
-      context.clearRect(0, 0, 1, 1);
-      context.fillStyle = "#010203";
-      context.fillStyle = colour;
-      if (context.fillStyle === "#010203")
-        throw new Error(`could not check: the canvas cannot draw ${colour}`);
-      context.fillRect(0, 0, 1, 1);
-      const [r = 0, g = 0, b = 0, a = 0] = context.getImageData(
-        0,
-        0,
-        1,
-        1,
-      ).data;
-      return `rgba(${r}, ${g}, ${b}, ${a / 255})`;
-    };
-    const cell = document.querySelector("tbody td");
-    const root = document.querySelector(".sdt");
-    if (cell === null || root === null)
-      throw new Error("could not check: no table");
-    let under = root.parentElement;
-    while (under !== null && !rgb(under).endsWith(", 1)"))
-      under = under.parentElement;
-    if (under === null)
-      throw new Error("could not check: nothing paints the page");
-    return [rgb(cell), rgb(under)];
-  });
+// As the browser paints them, read through the canvas as rgba() (GAL-11): the first body cell's background, and the
+// page's, the background of what the table stands on (the card a styling example's own markup or utilities paint)
+export const schemeColours = async (page: Page): Promise<[string, string]> => {
+  const read = await colours(page);
+  return [read.cell ?? "", read.page ?? ""];
+};
 
 export const luminance = (colour: string) => {
   const linear = (v: number) =>
