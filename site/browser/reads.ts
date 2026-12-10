@@ -1,5 +1,6 @@
 // What the real-browser specs share: the key that moves focus on, A11Y-16's read, the axe run, the focus ring's read,
-// the check that no token is defined, the wait for two frames, a paste and the dialog edge check.
+// the check that no token is defined, the wait for two frames, a paste, the dialog edge check and a press on a box's
+// label.
 import AxeBuilder from "@axe-core/playwright";
 import {
   expect,
@@ -248,4 +249,30 @@ export async function watchAdditions(target: Locator, words: string) {
         return read();
       }, key),
   };
+}
+
+// A11Y-39's press on a box's target, the label that wraps it: 2 px inside the label's bottom end corner, away from the
+// box, with Shift held when asked, once the test has asserted that the label is what the pointer hits there
+export async function pressLabel(
+  page: Page,
+  box: Locator,
+  shift = false,
+): Promise<void> {
+  const label = box.locator("xpath=ancestor::label[1]");
+  await expect(label, "the box has no label").toHaveCount(1);
+  const rect = await label.boundingBox();
+  const point = {
+    x: (rect?.x ?? 0) + (rect?.width ?? 0) - 2,
+    y: (rect?.y ?? 0) + (rect?.height ?? 0) - 2,
+  };
+  expect(
+    await label.evaluate(
+      (element, { x, y }) => document.elementFromPoint(x, y) === element,
+      point,
+    ),
+    "could not check: the corner is not the label's",
+  ).toBe(true);
+  if (shift) await page.keyboard.down("Shift");
+  await page.mouse.click(point.x, point.y);
+  if (shift) await page.keyboard.up("Shift");
 }
