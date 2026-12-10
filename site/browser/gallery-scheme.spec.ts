@@ -1,13 +1,14 @@
 // The gallery's scheme switch (spec/site.md, section 14, GAL-11) on each example page, in each engine of
 // playwright.config.ts. The scheme is read from the table's first body cell, as the browser paints it.
 import { expect, test, type Page } from "./fixture.ts";
-import { channels } from "./colours.ts";
 import { listOf, open } from "./csp.ts";
+import { luminance, schemeColours } from "./gallery-look.ts";
 import { axeClean } from "./reads.ts";
 
 const PAGES = [
   ["the staff page", "/gallery/staff.html"],
   ["the plain CSS page", "/gallery/plain.html"],
+  ["the Tailwind 4 page", "/gallery/tailwind.html"],
 ] as const;
 
 const control = (page: Page) =>
@@ -20,21 +21,15 @@ async function start(page: Page, path: string): Promise<void> {
   ).toHaveCount(10);
 }
 
-// "light" or "dark" by the first body cell's computed background: relative luminance above 0.5, below 0.1
+// "light" or "dark" when the first body cell and the card or page the table stands on are both of that lightness:
+// relative luminance above 0.5, below 0.1
 async function painted(page: Page): Promise<string> {
-  const colour = await page
-    .locator("tbody td")
-    .first()
-    .evaluate((cell) => getComputedStyle(cell).backgroundColor);
-  const [r = 0, g = 0, b = 0, a] = channels(colour);
-  expect(a, `could not check: ${colour} is not opaque`).toBe(1);
-  const linear = (v: number) =>
-    v <= 0.04045 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4;
-  const luminance =
-    0.2126 * linear(r) + 0.7152 * linear(g) + 0.0722 * linear(b);
-  if (luminance > 0.5) return "light";
-  if (luminance < 0.1) return "dark";
-  return `neither (${colour})`;
+  const colours = await schemeColours(page);
+  const [cell = "", under = ""] = colours.map((colour) => {
+    const value = luminance(colour);
+    return value > 0.5 ? "light" : value < 0.1 ? "dark" : `neither (${colour})`;
+  });
+  return cell === under ? cell : `${cell} cell, ${under} page`;
 }
 
 const choose = (page: Page, label: "System" | "Light" | "Dark") =>
