@@ -4458,9 +4458,10 @@ button at full, and a transparent border, under the pointer and with focus too.
   focus is. The border shows as a filter button's does (THEME-51). The open "More actions" keeps its border as its state
   beyond `aria-expanded`. Stated limits: the engines show a `title` neither on touch nor on keyboard focus, so those
   users have the glyph and the screen reader the name; whether a screen reader skips a description equal to the name is
-  INFERRED, its check deferred with NVDA's to PRD-A5's milestone. In forced colours the glyph follows the button's text
-  colour and the disabled one keeps `GrayText`; every button shows its border there, which is the mode's own repaint and
-  stays.
+  INFERRED, its check deferred with NVDA's to PRD-A5's milestone. In forced colours the glyph is the button's text
+  colour at rest and with focus alike (MEASURED 2026-12-10: Firefox under a Windows contrast theme mixed the muted
+  colour into a grey that focus changed, which A11Y-11's focus row caught) and the disabled one keeps `GrayText`; every
+  button shows its border there, which is the mode's own repaint and stays.
 - Layer: real browser (Chromium, Firefox, WebKit). The forced-colours row runs in the bundled Chromium only (A11Y-11's
   stated limits, as COL-13's).
 - Traces: PRD-B10, PRD-B11, PRD-T17, PRD-A1, PRD-A2, PRD-A8.

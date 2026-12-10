@@ -1122,6 +1122,15 @@
   opacity: 0.5;
 }
 
+/* In forced colours an enabled glyph is the button's text colour at rest and in use alike: muted, Firefox mixes the
+   theme's colours into a grey that focus would change, so focus showed by more than its outline (A11Y-11) */
+@media (forced-colors: active) {
+  /* @spec("COL-43") */
+  :where(.sdt-option) > .sdt-button:where(:not([aria-disabled="true"])) {
+    color: ButtonText;
+  }
+}
+
 /* The pager's line (PRD-T17): the page-size select and the information at its start, the buttons at its end, set
    apart by 2 px, of one minimum size, and with no border but the current page's, which is its mark beyond colour, and
    one under the pointer. After the rule above, so a step button that cannot move loses its border too */
