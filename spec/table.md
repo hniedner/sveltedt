@@ -1008,15 +1008,15 @@ the count until the next change of the query or end of a load, with no delay of 
   equals the one a `Pagination` with the default words shows for the same numbers. The total going from 57 to 58 with
   no change of the query empties the count, which is still empty 2 seconds later; a sort then says "Showing 1 to 10 of
   58 rows" 400 ms after it; a filter, a search, a page change, `busy` true then false, or `status` `loading` then
-  `ready` ends that hold the same way, `pageInfo` taken away gives "10 rows displayed" 400 ms later, and an unmount
-  inside it leaves no timer. Twelve rows given in place of ten, then the total 58, start no timer. A fault that clears
+  `ready` ends that hold the same way, `pageInfo` taken away gives "10 rows displayed" 400 ms later, and the hold
+  runs no timer, so an unmount inside it leaves none. Twelve rows given in place of ten, then the total 58, start no timer. A fault that clears
   after such a change says the line at once, with no timer. The total going to 58 300 ms into a sort's delay is said
   at the delay's end, "Showing 1 to 10 of 58 rows" at 400 ms.
   Stated limits: a control the application keeps outside the table's query (a category select, a date range that
   narrows the rows before the source) changes the total with no change of the query, so nothing is spoken; writing it
   through the table's search or filters, or setting `busy` while its answer loads, makes it a change A11Y-05 counts.
   A consumer that answers a query change later than 400 ms without setting `busy` has the old line spoken and the new
-  one held empty (the `busy` doc says to set it). New `messages` with no change of the query hold the count empty too.
+  one held empty (a sort, then the total 58 at 700 ms: "Showing 1 to 10 of 57 rows" at 400 ms, then empty) (the `busy` doc says to set it). `messages` that change the line's words with no change of the query hold it empty too.
 - Reason: PRD-A4 asks for the answer to the user's change: on a paged table, where the rows stand, as the pager's line
   shows it (one function builds both). Sources build a new `pageInfo` on each read, so values are compared. A total
   that changes by itself (rows pushed or polled) is no answer to the user, and speaking each tick would make the count

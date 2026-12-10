@@ -5,7 +5,7 @@
 
 ## Upgrade impact
 
-Not breaking at runtime: `pageInfo` is a new optional prop. For types, a complete `DataTableMessages` object of yours (typed so, not `Partial`) now needs `info` and `infoFiltered`: add the two or type it `Partial<DataTableMessages>`; the `messages` prop takes a partial object as before.
+The API is not breaking: `pageInfo` is a new optional prop. For types, a complete `DataTableMessages` object of yours (typed so, not `Partial`) now needs `info` and `infoFiltered`: add the two or type it `Partial<DataTableMessages>`; the `messages` prop takes a partial object as before.
 
 The live row count waits 400 ms after a change of `sort`, `filters` or `search`, the end of a load, or a new count: a test of yours that reads it right after such a change now finds it empty and needs to wait (with fake timers, advance 400 ms). A table that loads without setting `busy` may have its old count spoken; set `busy` while an answer is on its way.
 

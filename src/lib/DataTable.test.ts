@@ -1742,7 +1742,11 @@ describe("A11Y-05", () => {
         const { rerender } = render(DataTable<Item>, paged(info(0, 10, 57)));
         await rerender(paged(info(0, 10, 58)));
         await wait(2000);
-        for (const step of steps) await rerender(paged(info(0, 10, 58), step));
+        // 300 ms between steps, so the last step's restart of the delay is what the timing shows
+        for (const step of steps) {
+          await rerender(paged(info(0, 10, 58), step));
+          if (step !== steps.at(-1)) await wait(300);
+        }
         await wait(399);
         expect(said()).toBe("");
         await wait(1);
@@ -1769,13 +1773,15 @@ describe("A11Y-05", () => {
         expect(said()).toBe("10 rows displayed");
       });
 
-      it("leaves no timer when unmounted inside the hold", async () => {
+      // The hold runs no timer, so an unmount inside it has none to leave behind
+      it("holds no timer, so an unmount inside the hold leaves none", async () => {
         const { rerender, unmount } = render(
           DataTable<Item>,
           paged(info(0, 10, 57)),
         );
         await rerender(paged(info(0, 10, 58)));
         expect(said()).toBe("");
+        expect(vi.getTimerCount()).toBe(0);
         unmount();
         expect(vi.getTimerCount()).toBe(0);
       });
@@ -1787,6 +1793,18 @@ describe("A11Y-05", () => {
         expect(vi.getTimerCount()).toBe(0);
         await rerender(paged(info(0, 10, 58), { rows: manyRows(12) }));
         expect(vi.getTimerCount()).toBe(0);
+        expect(said()).toBe("");
+      });
+
+      it("an answer later than the delay without busy: the old line is said, the new one held empty", async () => {
+        const { rerender } = render(DataTable<Item>, paged(info(0, 10, 57)));
+        await rerender(paged(info(0, 10, 57), { sort: byName("desc") }));
+        await wait(400);
+        expect(said()).toBe("Showing 1 to 10 of 57 rows");
+        await wait(300);
+        await rerender(paged(info(0, 10, 58), { sort: byName("desc") }));
+        expect(said()).toBe("");
+        await wait(2000);
         expect(said()).toBe("");
       });
 
