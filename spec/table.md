@@ -238,6 +238,7 @@ cannot be shown.") instead of the table.
   | a column's `cell` is given and is not a snippet (the text "name"), and it has no `value` function | `columnContentMissing` | "A column has no value and no cell: columns[i]." |
   | `status` is a value outside its type (the text "done", `null`) | `statusUnknown` | "Table status is not known." |
   | `rows` is not an array (left out), with `status 'ready'` | `rowsNotList` | "Table has no list of rows." |
+  | `pageInfo` is given (neither `null` nor `undefined`) and is not an object, or its `total` or `offset` is not a count (a whole number of 0 or more), its `limit` is not a count above 0, or its `unfilteredTotal` is given and not a count | `pageInfoInvalid` | "The page position is not valid." |
   | a row id is empty | `rowIdEmpty` | "A row id is empty: rows[i]." |
   | two rows share an id | `rowIdDuplicate` | "Two rows share an id: rows[i] and rows[j]." |
   | two rows share an id in its text form (the number 1 and the string "1") | `rowIdDuplicate` | "Two rows share an id: rows[i] and rows[j]." |
@@ -254,6 +255,12 @@ cannot be shown.") instead of the table.
   STATE-22).
 
   `status` left out or given as `undefined` takes its default, `'ready'`, and is no fault.
+
+  `pageInfo` left out or given as `null` or `undefined` is no fault, and keys beside its four (the pager's `onpage`,
+  `onsize` and `sizes`) are not read: `{ offset: 10, limit: 10, total: 57, unfilteredTotal: 100 }`, the same with
+  those three keys, `null` and `undefined` each show the table and no alert. The checks are the pager's own (PAGE-16, whose rows
+  test each kind of value), so the test runs one row per check: `total` -1, `offset` 0.5, `limit` 0,
+  `unfilteredTotal` -1, and the text "Showing 1 to 10".
 
   A column with a `value` function or a `cell` snippet is valid when its other one is given and is not a function:
   it renders by RND-08 or RND-02 (a `value` function beside `cell` the text "name" shows the value's text; a `cell`

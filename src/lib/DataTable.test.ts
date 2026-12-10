@@ -8,6 +8,7 @@ import DataTable from "./DataTable.svelte";
 import type {
   DataTableColumn,
   DataTableMessages,
+  DataTablePageInfo,
   DataTableProps,
   DataTableStatus,
   PageSizeProps,
@@ -913,9 +914,6 @@ const rnd05Rows: [string, Partial<DataTableProps<Item>>, FaultCode, string][] =
     ],
   ];
 
-// The props with `pageInfo`, which DataTableProps does not carry yet: the one cast of these tests, to be dropped once
-// the prop is typed
-type WithPageInfo = DataTableProps<Item> & { pageInfo?: unknown };
 const info = (
   offset: number,
   limit: number,
@@ -946,15 +944,18 @@ describe("RND-05", () => {
   ])(
     "shows the one fixed alert, no table, and logs pageInfoInvalid, when pageInfo is given and %s",
     (_name, pageInfo) => {
-      const props: WithPageInfo = { ...base, pageInfo };
-      const component = show(props);
+      // Not of its type, as a plain JavaScript caller may give it
+      const component = show({
+        ...base,
+        pageInfo: pageInfo as DataTablePageInfo,
+      });
       expect(
         screen.getAllByRole("alert").map((alert) => alert.textContent),
       ).toEqual([FIXED]);
       expect(component.querySelector("table")).toBeNull();
-      // The cause text is the spec's to fix; the code opens the line (RND-17)
-      expect(errors()).toHaveLength(1);
-      expect(errors()[0]).toMatch(/^SvelteDT: pageInfoInvalid: /);
+      expect(errors()).toEqual([
+        "SvelteDT: pageInfoInvalid: The page position is not valid.",
+      ]);
     },
   );
 
@@ -967,8 +968,10 @@ describe("RND-05", () => {
     ["null", null],
     ["undefined", undefined],
   ])("shows the table and no alert when pageInfo is %s", (_name, pageInfo) => {
-    const props: WithPageInfo = { ...base, pageInfo };
-    const component = show(props);
+    const component = show({
+      ...base,
+      pageInfo: pageInfo as DataTablePageInfo | null | undefined,
+    });
     expect(screen.queryAllByRole("alert")).toEqual([]);
     expect(component.querySelector("table")).not.toBeNull();
     expect(errors()).toEqual([]);

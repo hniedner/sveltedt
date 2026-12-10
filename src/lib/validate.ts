@@ -9,6 +9,7 @@ import {
   rowKey,
 } from "./checks.js";
 import { faultLine, type TableFault } from "./faults.js";
+import { pageInfoValid } from "./pager.js";
 import { filterOf } from "./filters.js";
 import type { DataTableProps } from "./types.ts";
 
@@ -71,6 +72,7 @@ export function validateTable<Row>(
     | "stickyHeader"
     | "stickyTop"
     | "density"
+    | "pageInfo"
   > & { emptyOption: string },
 ): TableFault | null {
   const { rows, columns, getRowId, caption, regionLabel, status } = input;
@@ -96,6 +98,11 @@ export function validateTable<Row>(
       // Only with status ready are rows that are not a list a fault; with loading, failed or stopped they are not
       // (STATE-08, STATE-22), and a sort fault still counts
       ["rowsNotList", () => !isList(rows) && status === "ready"],
+      // Null or undefined is not given
+      [
+        "pageInfoInvalid",
+        () => input.pageInfo != null && !pageInfoValid(input.pageInfo),
+      ],
     ]) ??
     rowFault(rows, getRowId) ??
     propFault(input)

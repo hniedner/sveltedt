@@ -15,6 +15,7 @@ export type {
   DataTableFilterOption,
   DataTableFilterState,
   DataTableMessages,
+  DataTablePageInfo,
   DataTableProps,
   DataTableQuery,
   DataTableQueryProps,
