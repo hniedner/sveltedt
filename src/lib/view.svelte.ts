@@ -113,18 +113,24 @@ const SETTLE_MS = 400;
 
 // The live count's settle rule (A11Y-05), one per table: `quiet` empties the count. After mount, a new `asked` (the
 // query props by value and whether the table is ready, see DataTable.svelte) empties it until SETTLE_MS pass with no
-// newer one; a new `text` does the same only while no delay runs, whose end then shows the newer text. "" is no value:
-// after a fault, or the count's own empty states, the next value is no change, so a fault that clears restores the
-// count at once
+// newer one. A new `text` while no delay runs does the same, or, while `held` (the table is given its page, A11Y-53),
+// empties it until the next `asked`; inside a delay the delay's end shows the newer text. "" is no value: after a
+// fault, or the count's own empty states, the next value is no change; an `asked` of "" (a fault) ends any delay or
+// hold, so a fault that clears restores the count at once
 export class LiveCount {
   quiet = $state(false);
   #timer: ReturnType<typeof setTimeout> | undefined;
 
   // Built only while a component initialises (its effects need that context)
-  constructor(asked: () => string, text: () => string) {
+  constructor(asked: () => string, text: () => string, held: () => boolean) {
     onChange(asked, () => this.#hush());
     onChange(text, () => {
-      if (this.#timer === undefined) this.#hush();
+      if (this.#timer !== undefined) return;
+      if (held()) this.quiet = true;
+      else this.#hush();
+    });
+    $effect.pre(() => {
+      if (asked() === "") untrack(() => this.#speak());
     });
     // An unmount inside the delay ends it
     $effect(() => () => clearTimeout(this.#timer));
@@ -133,10 +139,13 @@ export class LiveCount {
   #hush(): void {
     clearTimeout(this.#timer);
     this.quiet = true;
-    this.#timer = setTimeout(() => {
-      this.quiet = false;
-      this.#timer = undefined;
-    }, SETTLE_MS);
+    this.#timer = setTimeout(() => this.#speak(), SETTLE_MS);
+  }
+
+  #speak(): void {
+    clearTimeout(this.#timer);
+    this.quiet = false;
+    this.#timer = undefined;
   }
 }
 

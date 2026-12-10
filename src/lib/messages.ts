@@ -7,6 +7,12 @@ import type {
 // Numbers group the English way whatever the runtime's locale (I18N-01)
 const number = new Intl.NumberFormat("en-US");
 
+// The pager's information line, which the table's live count also says (PAGE-37, PAGE-38, A11Y-53)
+const info: PaginationMessages["info"] = ({ first, last, total }) =>
+  `Showing ${number.format(first)} to ${number.format(last)} of ${number.format(total)} ${total === 1 ? "row" : "rows"}`;
+const infoFiltered: PaginationMessages["infoFiltered"] = (total) =>
+  `(filtered from ${number.format(total)} total ${total === 1 ? "row" : "rows"})`;
+
 // The English default of every fixed word the table shows or announces (RND-06, SORT-17). The alert texts hold no
 // value taken from the input (RND-09).
 export const defaultMessages: DataTableMessages = {
@@ -20,6 +26,8 @@ export const defaultMessages: DataTableMessages = {
   retry: "Try again",
   rowCount: (count) =>
     `${number.format(count)} ${count === 1 ? "row" : "rows"} displayed`,
+  info,
+  infoFiltered,
   invalidInput: "This table cannot be shown.",
   sortableHint: "Column names that are buttons sort the table.",
   emptyOption: "(empty)",
@@ -85,10 +93,8 @@ export const defaultPagerMessages: PaginationMessages = {
   pageNumber: (page) => number.format(page),
   sizeLabel: "rows per page",
   sizeOption: (size) => number.format(size),
-  info: ({ first, last, total }) =>
-    `Showing ${number.format(first)} to ${number.format(last)} of ${number.format(total)} ${total === 1 ? "row" : "rows"}`,
-  infoFiltered: (total) =>
-    `(filtered from ${number.format(total)} total ${total === 1 ? "row" : "rows"})`,
+  info,
+  infoFiltered,
   invalidInput: "Page navigation cannot be shown.",
 };
 

@@ -148,6 +148,7 @@
     <DataTable
       {...source.table}
       {...phase}
+      pageInfo={source.pager}
       onsort={logged("onsort", source.table.onsort)}
       onfilters={logged("onfilters", source.table.onfilters)}
       onsearch={logged("onsearch", source.table.onsearch)}

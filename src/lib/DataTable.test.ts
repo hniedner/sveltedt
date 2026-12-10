@@ -1716,6 +1716,182 @@ describe("A11Y-05", () => {
         expect(watch.texts()).toEqual(["", "Showing 1 to 10 of 57 rows"]);
         watch.stop();
       });
+
+      it("when rows and total change with no trigger, empties the line, stays empty, and speaks the new line at the next sort", async () => {
+        const { rerender } = render(DataTable<Item>, paged(info(0, 10, 57)));
+        expect(said()).toBe("Showing 1 to 10 of 57 rows");
+        await rerender(paged(info(0, 10, 58)));
+        expect(said()).toBe("");
+        expect(vi.getTimerCount()).toBe(0);
+        await wait(2000);
+        expect(said()).toBe("");
+        await rerender(paged(info(0, 10, 58), { sort: byName("desc") }));
+        await wait(399);
+        expect(said()).toBe("");
+        await wait(1);
+        expect(said()).toBe("Showing 1 to 10 of 58 rows");
+      });
+
+      // Every way out of the hold the total change above starts: each speaks the line 400 ms after the trigger
+      it.each<[string, Partial<DataTableProps<Item>>[]]>([
+        ["a filter", [{ filters: textFilter("b") }]],
+        ["a search", [{ search: "b" }]],
+        ["a load", [{ busy: true }, { busy: false }]],
+        ["a status turning ready", [{ status: "loading" }, {}]],
+      ])("ends the hold at %s", async (_name, steps) => {
+        const { rerender } = render(DataTable<Item>, paged(info(0, 10, 57)));
+        await rerender(paged(info(0, 10, 58)));
+        await wait(2000);
+        // 300 ms between steps, so the last step's restart of the delay is what the timing shows
+        for (const step of steps) {
+          await rerender(paged(info(0, 10, 58), step));
+          if (step !== steps.at(-1)) await wait(300);
+        }
+        await wait(399);
+        expect(said()).toBe("");
+        await wait(1);
+        expect(said()).toBe("Showing 1 to 10 of 58 rows");
+      });
+
+      it("ends the hold at a page change", async () => {
+        const { rerender } = render(DataTable<Item>, paged(info(0, 10, 57)));
+        await rerender(paged(info(0, 10, 58)));
+        await rerender(paged(info(10, 10, 58)));
+        await wait(399);
+        expect(said()).toBe("");
+        await wait(1);
+        expect(said()).toBe("Showing 11 to 20 of 58 rows");
+      });
+
+      it("ends the hold when pageInfo is taken away: the row count 400 ms later", async () => {
+        const { rerender } = render(DataTable<Item>, paged(info(0, 10, 57)));
+        await rerender(paged(info(0, 10, 58)));
+        await rerender(paged(null));
+        await wait(399);
+        expect(said()).toBe("");
+        await wait(1);
+        expect(said()).toBe("10 rows displayed");
+      });
+
+      // The hold runs no timer, so an unmount inside it has none to leave behind
+      it("holds no timer, so an unmount inside the hold leaves none", async () => {
+        const { rerender, unmount } = render(
+          DataTable<Item>,
+          paged(info(0, 10, 57)),
+        );
+        await rerender(paged(info(0, 10, 58)));
+        expect(said()).toBe("");
+        expect(vi.getTimerCount()).toBe(0);
+        unmount();
+        expect(vi.getTimerCount()).toBe(0);
+      });
+
+      it("when the rows are replaced by another count with no trigger, starts no delay", async () => {
+        const { rerender } = render(DataTable<Item>, paged(info(0, 10, 57)));
+        expect(vi.getTimerCount()).toBe(0);
+        await rerender(paged(info(0, 10, 57), { rows: manyRows(12) }));
+        expect(vi.getTimerCount()).toBe(0);
+        await rerender(paged(info(0, 10, 58), { rows: manyRows(12) }));
+        expect(vi.getTimerCount()).toBe(0);
+        expect(said()).toBe("");
+      });
+
+      it("an answer later than the delay without busy: the old line is said, the new one held empty", async () => {
+        const { rerender } = render(DataTable<Item>, paged(info(0, 10, 57)));
+        await rerender(paged(info(0, 10, 57), { sort: byName("desc") }));
+        await wait(400);
+        expect(said()).toBe("Showing 1 to 10 of 57 rows");
+        await wait(300);
+        await rerender(paged(info(0, 10, 58), { sort: byName("desc") }));
+        expect(said()).toBe("");
+        await wait(2000);
+        expect(said()).toBe("");
+      });
+
+      it("given pageInfo where it had none, says the line 400 ms later", async () => {
+        const { rerender } = render(DataTable<Item>, paged(null));
+        await rerender(paged(info(0, 10, 57)));
+        await wait(399);
+        expect(said()).toBe("");
+        await wait(1);
+        expect(said()).toBe("Showing 1 to 10 of 57 rows");
+      });
+
+      it("a total changed inside a sort's delay is said at the delay's end", async () => {
+        const { rerender } = render(DataTable<Item>, paged(info(0, 10, 57)));
+        await rerender(paged(info(0, 10, 57), { sort: byName("desc") }));
+        await wait(300);
+        await rerender(paged(info(0, 10, 58), { sort: byName("desc") }));
+        await wait(99);
+        expect(said()).toBe("");
+        await wait(1);
+        expect(said()).toBe("Showing 1 to 10 of 58 rows");
+      });
+
+      it("a fault that begins inside a sort's delay ends it: the line at once when it clears", async () => {
+        const { rerender } = render(DataTable<Item>, paged(info(0, 10, 57)));
+        await rerender(paged(info(0, 10, 57), { sort: byName("desc") }));
+        await wait(100);
+        await rerender(
+          paged(info(0, 10, 57), { sort: byName("desc"), columns: [] }),
+        );
+        await wait(100);
+        await rerender(paged(info(0, 10, 57), { sort: byName("desc") }));
+        expect(said()).toBe("Showing 1 to 10 of 57 rows");
+        expect(vi.getTimerCount()).toBe(0);
+      });
+
+      it("when a fault clears after a total change with no trigger, says the line at once", async () => {
+        const { rerender } = render(DataTable<Item>, paged(info(0, 10, 57)));
+        await rerender(paged(info(0, 10, 58)));
+        expect(said()).toBe("");
+        await rerender(paged(info(0, 10, 58), { columns: [] }));
+        await rerender(paged(info(0, 10, 58)));
+        expect(said()).toBe("Showing 1 to 10 of 58 rows");
+        expect(vi.getTimerCount()).toBe(0);
+      });
+    });
+
+    // @spec("I18N-04")
+    describe("I18N-04 (the live count's line)", () => {
+      const words: Partial<DataTableMessages> & Record<string, unknown> = {
+        info: ({
+          first,
+          last,
+          total,
+        }: {
+          first: number;
+          last: number;
+          total: number;
+        }) => `Zeilen ${first} bis ${last} von ${total}`,
+        infoFiltered: (total: number) => `(gefiltert aus ${total})`,
+      };
+
+      it("builds the line from messages.info and messages.infoFiltered", () => {
+        render(
+          DataTable<Item>,
+          paged(info(10, 10, 57, 100), {}, { messages: words }),
+        );
+        expect(said()).toBe("Zeilen 11 bis 20 von 57 (gefiltert aus 100)");
+      });
+
+      it("gives the same text as the pager when one messages object goes to both", () => {
+        render(
+          DataTable<Item>,
+          paged(info(10, 10, 57, 100), {}, { messages: words }),
+        );
+        const pager = pagerLine(
+          {
+            offset: 10,
+            total: 57,
+            unfilteredTotal: 100,
+            messages: words,
+          },
+          "Zeilen",
+        );
+        expect(pager).toBe("Zeilen 11 bis 20 von 57 (gefiltert aus 100)");
+        expect(said()).toBe(pager);
+      });
     });
   });
 });

@@ -35,6 +35,18 @@ export const release: Release = {
       ],
     },
     {
+      name: "The live count says where the rows shown stand",
+      sentence:
+        "A table given its page position through the new pageInfo prop speaks the pager's own line in place of the row count, 400 ms after a change of the page or the page size as after a search, a filter or a sort: on the full page with three rows per page, press Next page, and a screen reader says Showing 4 to 6 of 30 rows 400 ms later.",
+      views: [
+        {
+          label: "The full page, three rows per page",
+          href: "/full.html?pageSize=3",
+          shows: "Full page",
+        },
+      ],
+    },
+    {
       name: "A find field in the column chooser",
       sentence:
         "With more than 10 columns the column chooser opens with focus on a field Find columns above its entries (on the columns page with 11 columns, open Columns); typing narrows the entries shown to those whose label holds the text, and No columns match. is said when none does.",
