@@ -51,7 +51,7 @@ person follows the same rows by hand after the 1.0 release (PRD-A5).
 
 ## Not in this script yet
 
-A filter's refused input and its alert, a find field's "No options match.", the description "Press Enter to apply.",
+A filter's refused input and its alert, a find field's "No options match." and "No columns match.", the description "Press Enter to apply.",
 the row count after a filter, and "Clear column filters" (#754); loading, Cancel and Try again (#749); row selection
 (#750); moving a column (#751); the order of a sort button with two sorted columns (SORT-06's rank) and `aria-sort` on
 a sorted header heard through table navigation (A11Y-03) (#752).
