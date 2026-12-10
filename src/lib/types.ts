@@ -392,9 +392,10 @@ export interface DataTableProps<Row> {
    */
   busy?: boolean;
   /**
-   * Where the rows shown stand among all rows: the four numbers the pager is given. Null or undefined: not given. Not
-   * of its type: the fault `pageInfoInvalid` (RND-05). Other keys are not read, so the pager's own props object may be
-   * passed.
+   * Where the rows shown stand among all rows: the four numbers the pager is given. The live count then speaks the
+   * pager's line in place of the row count, also after a change of the page or the page size (A11Y-53). Null or
+   * undefined: not given. Not of its type: the fault `pageInfoInvalid` (RND-05). Other keys are not read, so the
+   * pager's own props object may be passed.
    */
   pageInfo?: DataTablePageInfo | null;
   /**

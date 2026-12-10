@@ -5,6 +5,7 @@ import CellSnippetTable from "../../test/CellSnippetTable.svelte";
 import { inProduction, useConsoleErrors } from "../../test/console-spy.ts";
 import SnippetsTable from "../../test/SnippetsTable.svelte";
 import DataTable from "./DataTable.svelte";
+import Pagination from "./Pagination.svelte";
 import type {
   DataTableColumn,
   DataTableMessages,
@@ -1489,6 +1490,232 @@ describe("A11Y-05", () => {
       await rerender(query({ sort: byName("desc"), rows: manyRows(3) }));
       expect(said()).toBe("3 rows displayed");
       expect(vi.getTimerCount()).toBe(0);
+    });
+
+    const paged = (
+      pageInfo: unknown,
+      props: Partial<DataTableProps<Item>> = {},
+      extra: Record<string, unknown> = {},
+    ): DataTableProps<Item> => ({
+      ...query({ rows: manyRows(10), ...props }),
+      // Given as an application past the types can: extra keys, null, invalid values
+      pageInfo: pageInfo as DataTablePageInfo,
+      ...extra,
+    });
+    const noop = () => {};
+    // The visible information line of a pager rendered beside the table: its one span that starts with `start`
+    function pagerLine(
+      props: Partial<PaginationProps>,
+      start = "Showing",
+    ): string | undefined {
+      const { container } = render(Pagination, {
+        offset: 0,
+        limit: 10,
+        total: 57,
+        label: "Pages",
+        onpage: noop,
+        ...props,
+      });
+      return [...container.querySelectorAll("span")]
+        .map((span) => span.textContent.trim())
+        .find((text) => text.startsWith(start));
+    }
+
+    // @spec("A11Y-53")
+    describe("A11Y-53", () => {
+      it("holds the pager's line at mount, at once and with no timer", () => {
+        render(DataTable<Item>, paged(info(0, 10, 57)));
+        expect(said()).toBe("Showing 1 to 10 of 57 rows");
+        expect(vi.getTimerCount()).toBe(0);
+      });
+
+      // Each change below keeps the line's text, so only the offset or limit trigger can empty it
+      it.each<
+        [
+          string,
+          ReturnType<typeof info>,
+          ReturnType<typeof info>,
+          number,
+          string,
+        ]
+      >([
+        [
+          "the offset changes past the end",
+          info(60, 10, 57),
+          info(70, 10, 57),
+          0,
+          "Showing 0 to 0 of 57 rows",
+        ],
+        [
+          "the limit changes",
+          info(0, 10, 5),
+          info(0, 25, 5),
+          5,
+          "Showing 1 to 5 of 5 rows",
+        ],
+      ])(
+        "after %s with the same line, empties it and speaks it again 400 ms later",
+        async (_name, before, after, rows, text) => {
+          const { rerender } = render(
+            DataTable<Item>,
+            paged(before, { rows: manyRows(rows) }),
+          );
+          expect(said()).toBe(text);
+          await rerender(paged(after, { rows: manyRows(rows) }));
+          expect(said()).toBe("");
+          await wait(399);
+          expect(said()).toBe("");
+          await wait(1);
+          expect(said()).toBe(text);
+        },
+      );
+
+      it("restarts the delay of a sort when the offset changes inside it", async () => {
+        const rows = { rows: manyRows(0) };
+        const { rerender } = render(
+          DataTable<Item>,
+          paged(info(60, 10, 57), rows),
+        );
+        await rerender(
+          paged(info(60, 10, 57), { ...rows, sort: byName("desc") }),
+        );
+        await wait(300);
+        await rerender(
+          paged(info(70, 10, 57), { ...rows, sort: byName("desc") }),
+        );
+        await wait(399);
+        expect(said()).toBe("");
+        await wait(1);
+        expect(said()).toBe("Showing 0 to 0 of 57 rows");
+      });
+
+      it("says nothing while loading or busy, and the line 400 ms after the answer", async () => {
+        const { rerender } = render(DataTable<Item>, paged(info(0, 10, 57)));
+        for (const waiting of [
+          { status: "loading" as const },
+          { busy: true },
+        ]) {
+          await rerender(paged(info(10, 10, 57), waiting));
+          await wait(1000);
+          expect(said()).toBe("");
+          await rerender(paged(info(10, 10, 57)));
+          await wait(399);
+          expect(said()).toBe("");
+          await wait(1);
+          expect(said()).toBe("Showing 11 to 20 of 57 rows");
+        }
+      });
+
+      it("after pageInfo is given as a new object with the same values, never empties the line", async () => {
+        const { rerender } = render(DataTable<Item>, paged(info(10, 10, 57)));
+        expect(said()).toBe("Showing 11 to 20 of 57 rows");
+        const watch = watchTexts();
+        await rerender(paged(info(10, 10, 57)));
+        await wait(1000);
+        expect(watch.texts()).toEqual([]);
+        expect(said()).toBe("Showing 11 to 20 of 57 rows");
+        watch.stop();
+      });
+
+      it.each<[string, number | undefined, string]>([
+        [
+          "names the unfiltered total when it differs",
+          100,
+          "Showing 1 to 10 of 57 rows (filtered from 100 total rows)",
+        ],
+        [
+          "names nothing when it equals the total",
+          57,
+          "Showing 1 to 10 of 57 rows",
+        ],
+        [
+          "names nothing when it is not given",
+          undefined,
+          "Showing 1 to 10 of 57 rows",
+        ],
+      ])("%s", (_name, unfilteredTotal, text) => {
+        render(DataTable<Item>, paged(info(0, 10, 57, unfilteredTotal)));
+        expect(said()).toBe(text);
+      });
+
+      it.each<[string, ReturnType<typeof info>, number, string]>([
+        ["an empty answer", info(0, 10, 0), 0, "Showing 0 to 0 of 0 rows"],
+        [
+          "an empty filtered answer",
+          info(0, 10, 0, 25),
+          0,
+          "Showing 0 to 0 of 0 rows (filtered from 25 total rows)",
+        ],
+        [
+          "a page past the end",
+          info(60, 10, 57),
+          0,
+          "Showing 0 to 0 of 57 rows",
+        ],
+      ])(
+        "with %s, says the pager's words and not '0 rows displayed'",
+        (_name, page, rows, text) => {
+          render(DataTable<Item>, paged(page, { rows: manyRows(rows) }));
+          expect(said()).toBe(text);
+        },
+      );
+
+      it("says what the pager shows for the same four numbers, also past the end", () => {
+        for (const [offset, total, unfiltered] of [
+          [10, 57, undefined],
+          [60, 57, undefined],
+          [0, 0, 25],
+        ] as const) {
+          const { unmount } = render(
+            DataTable<Item>,
+            paged(info(offset, 10, total, unfiltered), { rows: manyRows(0) }),
+          );
+          const table = said();
+          unmount();
+          const pager = pagerLine({
+            offset,
+            total,
+            unfilteredTotal: unfiltered,
+          });
+          expect(pager).toMatch(/^Showing \d+ to \d+ of \d+ rows/);
+          expect(table).toBe(pager);
+        }
+      });
+
+      it.each([null, undefined])(
+        "with pageInfo %s, says the row count",
+        (none) => {
+          render(DataTable<Item>, paged(none));
+          expect(said()).toBe("10 rows displayed");
+        },
+      );
+
+      it("ignores the pager's other keys: the line, and no fault", () => {
+        render(
+          DataTable<Item>,
+          paged({
+            ...info(10, 10, 57),
+            onpage: noop,
+            onsize: noop,
+            // Faults of a pager (a blank label, a limit not in sizes) are not the table's
+            sizes: [25],
+            label: "",
+          }),
+        );
+        expect(said()).toBe("Showing 11 to 20 of 57 rows");
+        expect(screen.queryByRole("alert")).toBeNull();
+      });
+
+      it("after a sort that keeps the line, empties it and speaks the same line again", async () => {
+        const { rerender } = render(DataTable<Item>, paged(info(0, 10, 57)));
+        const watch = watchTexts();
+        await rerender(paged(info(0, 10, 57), { sort: byName("desc") }));
+        expect(said()).toBe("");
+        await wait(400);
+        expect(said()).toBe("Showing 1 to 10 of 57 rows");
+        expect(watch.texts()).toEqual(["", "Showing 1 to 10 of 57 rows"]);
+        watch.stop();
+      });
     });
   });
 });

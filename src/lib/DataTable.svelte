@@ -14,7 +14,12 @@ The data table. Its props are {@link DataTableProps}.
   import { handOver } from "./hand-over.svelte.js";
   import { appliedFilter, applies } from "./filters.js";
   import { nextExpanded, nextFilters, queryKey } from "./intents.js";
-  import { defaultMessages, mergeMessages } from "./messages.js";
+  import { infoLine } from "./pager.js";
+  import {
+    defaultMessages,
+    defaultPagerMessages,
+    mergeMessages,
+  } from "./messages.js";
   import ColumnChooser from "./parts/ColumnChooser.svelte";
   import HeaderCell from "./parts/HeaderCell.svelte";
   import Search from "./parts/Search.svelte";
@@ -606,20 +611,24 @@ The data table. Its props are {@link DataTableProps}.
       clearTimeout(fallback);
     };
   });
-  // Counted only while the rows shown are the answer (A11Y-05)
+  // Counted only while the rows shown are the answer (A11Y-05): the pager's line where the table is given its page
+  // (A11Y-53), else the row count
   const count = $derived(
-    fault === null && status === "ready" && !busy
-      ? words.rowCount(rows.length)
-      : "",
+    fault !== null || status !== "ready" || busy
+      ? ""
+      : pageInfo == null
+        ? words.rowCount(rows.length)
+        : infoLine(defaultPagerMessages, pageInfo),
   );
-  // The table's query by value (offset and limit are not the table's); read only with valid input, which it needs
+  // The table's query by value, with the page's offset and limit where it is given its page (A11Y-53); read only with
+  // valid input, which it needs
   const asked = $derived(
     queryKey({
       sort: sort ?? [],
       filters: filters ?? {},
       search: search ?? "",
-      offset: 0,
-      limit: 0,
+      offset: pageInfo?.offset ?? 0,
+      limit: pageInfo?.limit ?? 0,
     }),
   );
   // Spoken after the settle delay that follows a change of the query or the end of a load (A11Y-05): the query with
