@@ -3520,6 +3520,8 @@ viewport where it has not or where the browser lacks anchor positioning; it MUST
   | press "Filter Name"; Escape | "false" |
   | press "Filter Name"; press "Filter Name" | "false" |
   | press "Filter Name"; press "Filter Status" | "false" |
+  | press "Filter Name"; press the text of a body cell (FILT-19) | "false" |
+  | press "Filter Name"; Tab (FILT-20) | "false" |
 
 - Reason: assistive technology tells the user whether the dialog is open (PRD-A1).
 - Layer: real browser (Chromium, Firefox, WebKit).
