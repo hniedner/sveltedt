@@ -166,6 +166,20 @@ The first sort of a column at 100,000 rows allocates up to about 12 MB while it 
 for Start, a date written as text), which the browser collects afterwards. These figures are for that dataset: your own
 rows' size as JSON is a guide to theirs, not a limit.
 
+**Reading and writing the query.** `source.query` is the query held, with every field given: `sort`, `filters`,
+`search`, `offset` and `limit`. It is the same object until the query changes, so an effect that copies it somewhere
+(the address bar, a store) runs once per change. Read it from `source`, never destructured: it is a getter. Writing
+`source.query = { ... }` replaces the whole query: a field you leave out takes its default, so change one field with
+`source.query = { ...source.query, offset: 20 }`. The source answers it at once, also in the component's script and
+during a server render. An offset at or past the total starts at the first page, as at creation; the connection
+helper keeps a written offset as given, because only its server knows the total. A query equal to the one held does
+nothing. A query the rows cannot answer (one that breaks its type, a column the map lacks, values no sort orders) goes
+to `onerror` and changes nothing. A query read from the page's address is text anyone can put in a link: build it
+field by field from the table's columns and page sizes, never pass parsed JSON through. A write in an `$effect` never
+makes that effect depend on the source; read `source.query` inside `untrack` when the effect spreads it. "Reset table"
+restores the sort of the query you created the source with, or none if that sort breaks its type; a sort of its type
+that the rows cannot answer (a column the map lacks, values no sort orders) is restored and refused again.
+
 **Failures.** A sort the values cannot order, a filter on a column the map lacks, a `rows` function that throws or new
 rows that fail go to `onerror`, or to the console without it. `onerror` is optional here and required in the connection
 helper: a failure here comes from your page's own rows, column map or query, which the console shows while you develop

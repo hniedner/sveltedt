@@ -6,7 +6,8 @@ import type {
   DataTableSortEntry,
   PaginationQueryProps,
 } from "../types.ts";
-import { nextQuery } from "../intents.js";
+import { isObject, isSortEntry } from "../checks.js";
+import { hold, misfit, nextQuery, sameQuery } from "../intents.js";
 import type { HeldQuery, QueryIntent } from "../intents.ts";
 import { createLocalQuery } from "./query.js";
 import type { LocalColumns, LocalPage } from "./query.ts";
@@ -56,6 +57,33 @@ export interface LocalSource<Row> {
    * connection helper's `pager` is `undefined` only before its first answer).
    */
   readonly pager: PaginationQueryProps | undefined;
+  /**
+   * The query held, every field given, with the props' own values (`query.sort` is `table.sort`; `offset` and `limit`
+   * are the pager's). The same object while the query is unchanged. Read it from the returned object, never
+   * destructured: it is a getter. While an initial query that the rows cannot answer is held, it reads as given, or as
+   * the empty query when it is no object (a value not to write back into the page's address). The source keeps the
+   * lists and objects it was given: replace them, never change them in place.
+   */
+  get query(): Required<DataTableQuery>;
+  /**
+   * Writes a whole query: a field left out takes its default, not its current value, so change one field with
+   * `source.query = { ...source.query, offset: 20 }`. It is answered at once: the rows, the pager and `status`
+   * `'ready'`, also when it replaces a query that failed. The offset is taken as given, unless it is at or past the
+   * total: then the page starts at the first page, as at creation (the connection helper keeps it as given: only its
+   * server knows the total). A query equal in value to the one held does nothing, also while it is failed, unless it
+   * breaks its type. A query the rows cannot answer (one that breaks its type, a column id the map lacks, a value no
+   * sort orders) calls `onerror` once with an `Error` that names the field or the column, and changes nothing. In the
+   * component's script it is answered at once, as creation is, also during a server render. A write never makes an
+   * `$effect` depend on the source's state; read `query` inside `untrack` when the effect spreads it, or the effect
+   * runs again on each change the user makes.
+   *
+   * A query read from the page's address is text anyone can put in a link: build it field by field from what you
+   * parsed (sort ids of the table's sortable columns, each once, with their allowed directions; filters of the kinds
+   * and options each column's filter has; a limit from your page sizes), never pass parsed JSON through.
+   *
+   * @param query The whole query to hold; a field left out takes its default.
+   */
+  set query(query: DataTableQuery);
 }
 
 // One read of the application's rows: the list, or what reading it threw
@@ -64,21 +92,18 @@ type Read<Row> =
 // Where the page starts once the answer's total is known
 type Place = (offset: number, total: number, limit: number) => number;
 
+// A sort as its type says: a list of sort entries, each column at most once (LOCAL-35)
+const isSortList = (sort: unknown): boolean =>
+  Array.isArray(sort) &&
+  sort.every(isSortEntry) &&
+  new Set(sort.map((entry: { id: string }) => entry.id)).size === sort.length;
+
 // An initial offset at or past the total starts at the first page (DataTables' setStartPosition)
 const atStart: Place = (offset, total) => (offset < total ? offset : 0);
 // New rows that leave the offset at or past the total show the last page
 const atLast: Place = (offset, total, limit) =>
   offset < total ? offset : Math.max(0, Math.ceil(total / limit) - 1) * limit;
 const asAsked: Place = (offset) => offset;
-
-// The query with each default applied, field by field (a field given as undefined takes its default too)
-const hold = (query: DataTableQuery): HeldQuery => ({
-  sort: query.sort ?? [],
-  filters: query.filters ?? {},
-  search: query.search ?? "",
-  offset: query.offset ?? 0,
-  limit: query.limit,
-});
 
 /**
  * Sorts, filters, searches and pages rows the application holds, for `DataTable` and `Pagination` (PRD-B21): the same
@@ -122,13 +147,24 @@ export function createLocalSource<Row = unknown>(
   let seen = untrack(() => got);
   let rows = "list" in seen ? seen.list : undefined;
   let run = untrack(() => open(seen));
-  let held = $state.raw(hold(query));
+  // A query that is no object is held as the empty one, whose missing limit the first answer refuses (LOCAL-37)
+  let held = $state.raw(hold(isObject(query) ? query : ({} as DataTableQuery)));
   // The answered page; none while the source has failed
   let page = $state.raw<LocalPage<Row>>();
-  const initialSort = held.sort;
+  // The sort a reset restores: none when the initial one breaks its type, so a reset can recover (LOCAL-35)
+  const initialSort = isSortList(held.sort) ? held.sort : [];
+  // Whether an answered query is the one held in value; a defined page means the held query was answered, so it is of
+  // its type and the compare cannot throw
+  const answered = (asked: HeldQuery): boolean =>
+    page !== undefined && sameQuery(asked, held);
   // Answers the query `ask` gives, at the offset `place` gives, and holds it; a failure is reported and `fail` says
-  // what it changes
-  function settle(ask: () => HeldQuery, place: Place, fail: () => void): void {
+  // what it changes. With `keep`, an answered query equal to the one held keeps both objects (LOCAL-52)
+  function settle(
+    ask: () => HeldQuery,
+    place: Place,
+    fail: () => void,
+    keep: boolean,
+  ): void {
     try {
       let asked = ask();
       let answer = run(asked);
@@ -136,6 +172,7 @@ export function createLocalSource<Row = unknown>(
       // The disable below hides `false` with `true`: LOCAL-39's tests kill `false`, which never moves the offset
       // Stryker disable next-line ConditionalExpression: `true` is equivalent, the same query again reads no row (LOCAL-30)
       if (offset !== asked.offset) answer = run((asked = { ...asked, offset }));
+      if (keep && answered(asked)) return;
       [held, page] = [asked, answer];
     } catch (failure) {
       fail();
@@ -145,14 +182,27 @@ export function createLocalSource<Row = unknown>(
   const failed = (): void => {
     page = undefined;
   };
-  untrack(() => settle(() => held, atStart, failed));
+  untrack(() => settle(() => held, atStart, failed, false));
   // An intent's failure changes nothing
   const apply = (intent: QueryIntent): void =>
     settle(
       () => nextQuery(held, intent),
       asAsked,
       () => {},
+      true,
     );
+  // Whether a written query is the one held in value; a held query that breaks its type (here a sort names each column
+  // at most once, as the query function's own check has it), an initial one refused, is the same as no other, so a
+  // query written is answered over it (LOCAL-55)
+  const unchanged = (written: DataTableQuery): boolean => {
+    const next = misfit(written);
+    return (
+      !(next instanceof Error) &&
+      !(misfit(held) instanceof Error) &&
+      isSortList(held.sort) &&
+      sameQuery(next, held)
+    );
+  };
   // Answers a new read: a new list, or a failure to read one; the same list again changes nothing
   function adopt(next: Read<Row>): void {
     if (next === seen) return;
@@ -160,7 +210,7 @@ export function createLocalSource<Row = unknown>(
     if ("list" in next && next.list === rows) return;
     rows = "list" in next ? next.list : undefined;
     run = open(next);
-    settle(() => held, atLast, failed);
+    settle(() => held, atLast, failed, false);
   }
   // Its first run, at once, finds creation's read, unless an `onerror` at creation changed what `rows` reads
   $effect.pre(() => {
@@ -192,6 +242,22 @@ export function createLocalSource<Row = unknown>(
       onsearch: (search: string) => apply({ kind: "search", search }),
       // Restores the initial sort and clears the filters and the search; the page size is kept
       onreset: () => apply({ kind: "reset", sort: initialSort }),
+    },
+    get query(): HeldQuery {
+      return held;
+    },
+    // Untracked, so a write in an effect never makes the effect depend on the source's state (LOCAL-56). A query that
+    // is no object goes to the query function as given, which refuses it (LOCAL-54)
+    set query(written: DataTableQuery) {
+      untrack(() => {
+        if (unchanged(written)) return;
+        settle(
+          () => (isObject(written) ? hold(written) : (written as HeldQuery)),
+          atStart,
+          () => {},
+          true,
+        );
+      });
     },
     get pager() {
       return (

@@ -5,13 +5,15 @@ import "./example-tokens.css";
 import FullPage from "./FullPage.svelte";
 import { directionOf, tokensOf, variant } from "./views.ts";
 
-// The full page's views by URL (spec/site.md FULL-03, FULL-04, FULL-07): the token set, the variants and the density
+// The full page's views by URL (spec/site.md FULL-03, FULL-04, FULL-08): the token set, the variants and the density
 // as the list page reads them; `dir` and `rows` take only `rtl` and `none` (the table is given no rows), any other
 // value is shown instead of the table; `pageSize` and `page`, numbers, reach the source and the pager unchecked
 const params = new URLSearchParams(location.search);
 const tokens = tokensOf(params);
 const dir = directionOf(params);
 const rows = params.get("rows");
+// `status` takes `loading` and `stopped` only (FULL-07); any other value is shown instead of the table, as `rows`
+const status = params.get("status");
 const number = (name: string): number | undefined =>
   params.has(name) ? Number(params.get(name)) : undefined;
 
@@ -24,13 +26,17 @@ mount(FullPage, {
         ? { unknown: `Unknown dir value: ${dir}` }
         : rows !== null && rows !== "none"
           ? { unknown: `Unknown rows value: ${rows}` }
-          : {
-              striped: variant(params, "striped"),
-              hover: variant(params, "hover"),
-              cellBorders: variant(params, "cellBorders"),
-              density: params.get("density") ?? undefined,
-              empty: rows === "none",
-              pageSize: number("pageSize"),
-              page: number("page"),
-            },
+          : status !== null && status !== "loading" && status !== "stopped"
+            ? { unknown: `Unknown status value: ${status}` }
+            : {
+                status: status ?? undefined,
+                striped: variant(params, "striped"),
+                hover: variant(params, "hover"),
+                cellBorders: variant(params, "cellBorders"),
+                orderColumn: variant(params, "orderColumn"),
+                density: params.get("density") ?? undefined,
+                empty: rows === "none",
+                pageSize: number("pageSize"),
+                page: number("page"),
+              },
 });

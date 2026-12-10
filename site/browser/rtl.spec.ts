@@ -1,5 +1,5 @@
 // Right to left on the full page (spec/table.md I18N-02), in the default view of section 16 with the page's `dir=rtl`
-// view (spec/site.md FULL-07): the reading order follows the document order and the layout mirrors.
+// view (spec/site.md FULL-08): the reading order follows the document order and the layout mirrors.
 import { expect, test, type Locator, type Page } from "./fixture.ts";
 import { tabKey } from "./reads.ts";
 

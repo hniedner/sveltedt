@@ -1,4 +1,5 @@
 import { svelte } from "@sveltejs/vite-plugin-svelte";
+import tailwindcss from "@tailwindcss/vite";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { defineConfig, type Plugin } from "vite";
@@ -27,7 +28,12 @@ export default defineConfig({
   base: "./",
   publicDir: false,
   // The Svelte options come from the repository's one svelte.config.js, as in the site's build
-  plugins: [svelte({ configFile: "../../svelte.config.js" }), listener()],
+  // Tailwind compiles only the stylesheets that import it (the Tailwind 4 example's)
+  plugins: [
+    tailwindcss(),
+    svelte({ configFile: "../../svelte.config.js" }),
+    listener(),
+  ],
   build: {
     outDir: join(import.meta.dirname, "..", "dist", "gallery"),
     emptyOutDir: true,
@@ -35,6 +41,11 @@ export default defineConfig({
       input: [
         join(import.meta.dirname, "index.html"),
         join(import.meta.dirname, "staff.html"),
+        join(import.meta.dirname, "plain.html"),
+        join(import.meta.dirname, "tailwind.html"),
+        join(import.meta.dirname, "shadcn.html"),
+        join(import.meta.dirname, "daisyui.html"),
+        join(import.meta.dirname, "bootstrap.html"),
       ],
     },
   },

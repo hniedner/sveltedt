@@ -1,9 +1,10 @@
 # Screen-reader task script
 
-The written task script of PRD-A5: what a screen-reader user does with SvelteDT, and the key phrases the reader must
-say for each task. The Windows workflow runs it with NVDA in Firefox, Chrome and Edge on a GitHub-hosted runner, driven
-by Guidepup, on every push to main, on pull requests into main that change the component or the test site, and weekly
-(`windows/nvda-tasks.ts`). A person follows the same rows by hand after the 1.0 release (PRD-A5).
+The written task script of PRD-A5: what a screen-reader user does with SvelteDT, and the key phrases the reader must say
+for each task. The Windows workflow runs it with NVDA in Chrome and Edge on a GitHub-hosted runner (Firefox, until the
+last milestone before 1.0.0, only on a workflow dispatch with `firefox`, PRD-A5), driven by Guidepup, on every push to
+main, on pull requests into main that change the component or the test site, and weekly (`windows/nvda-tasks.ts`). A
+person follows the same rows by hand after the 1.0 release (PRD-A5).
 
 ## How to read a row
 
