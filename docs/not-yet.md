@@ -53,9 +53,6 @@ Not yet scheduled:
 - **Easier column reordering, and the column state saved on the server** (PRD-B32, PRD-B33; [#460], [#461]): the
   reordering the columns group brings works but is awkward; the table emits its column state and the application keeps
   it where it chooses, with no help from the connection helper to load or save it on the server.
-- **The readable and writable query of the connection helper and the local data source** (PRD-B20, PRD-B21; [#711]):
-  both read the query once, when they are created; the application reads it back from the table's and the pager's
-  props and changes it only through them.
 - **The default words and the CSS names in the API report** (PRD-K1): the [API reference](api/README.md) is the
   report of the exported types and fails CI on an unreviewed change; the default-word map, the stylesheet's `--sdt-*`
   names and the public classes are not in it yet.
@@ -90,7 +87,6 @@ Not planned (owner's decisions; each may follow if adopters ask):
 [#645]: https://github.com/hniedner/sveltedt/issues/645
 [#647]: https://github.com/hniedner/sveltedt/issues/647
 [#675]: https://github.com/hniedner/sveltedt/issues/675
-[#711]: https://github.com/hniedner/sveltedt/issues/711
 [#720]: https://github.com/hniedner/sveltedt/issues/720
 [#749]: https://github.com/hniedner/sveltedt/issues/749
 [#750]: https://github.com/hniedner/sveltedt/issues/750

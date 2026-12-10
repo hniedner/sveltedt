@@ -186,11 +186,13 @@ export const load: PageServerLoad = async ({ fetch }) => {
 ```
 
 `createConnectionRequest` takes the column map and `form` (the helper's whole options object will do) and returns the
-request in that form, as `draw=1`; it throws, with the message `onerror` would get, when the query sorts or filters by
-a column id that no map entry serves, which SvelteKit answers as an error 500 unless your load catches it. When the
-query comes from the page's address, the request is as untrusted as one from the browser: your backend checks it as
-the section above says. When your server reads its own data store instead of a DataTables backend, give the page the
-same three fields, `data`, `recordsTotal` and `recordsFiltered`.
+request in that form, as `draw=1`; it throws, with the message `onerror` would get, when a field of the query breaks
+its type or the query sorts or filters by a column id that no map entry serves, which SvelteKit answers as an error 500
+unless your load catches it. When the query comes from the page's address, anyone with a link can cause that throw:
+catch it and load the page without a first page, and the helper reports the same refusal in the browser. The request
+is as untrusted as one from the browser: your backend checks it as the section above says. When your server reads its
+own data store instead of a DataTables backend, give the page the same three fields, `data`, `recordsTotal` and
+`recordsFiltered`.
 
 Everything a load returns is written into the page's HTML, where anyone can read it: return only those fields and
 whether the answer reports an `error`, never the backend's error text, and rows holding only what the page may show.
@@ -200,3 +202,31 @@ The helper shows that answer from the start, in the server's HTML too, and sends
 on a page, sort, filter or search change, sends `draw=2`, as DataTables does after `deferLoading`. An `answer` the
 helper cannot read, such as one with `error` set, is a failure like any other: the table starts in its failed state
 with "Try again", and `onerror` is called once, in the browser.
+
+## Reading and writing the query
+
+`connection.query` is the current query, with every field given: `sort`, `filters`, `search`, `offset` and `limit`.
+It is the same object until the query changes, so an effect that copies it somewhere (the address bar, a store) runs
+once per change. Read it from `connection`, never destructured: it is a getter.
+
+Writing `connection.query = { ... }` replaces the whole query. A field you leave out takes its default, not its
+current value: change one field with `connection.query = { ...connection.query, offset: 20 }`. The helper sends one
+request for the new query, aborting one still running. A query equal to the current one does nothing; `reload()`
+sends the same query again. A query whose fields break its type, or that sorts or filters by a column the map does
+not serve, is refused: `onerror` is called once, and nothing changes. The helper keeps the lists and objects you
+give it, so replace them rather than change them in place.
+
+A query read from the page's address is text anyone can put in a link. Build it field by field from what you parsed:
+sort ids of the table's sortable columns, each once, with their allowed directions; filters of the kinds and options
+each column's filter has; a limit from your page sizes. Never pass parsed JSON through. The helper refuses a query
+whose fields break its type, written or given as its `query` option, and `createConnectionRequest` throws for one; a
+query of the right type that the table cannot show still makes it show its invalid-input alert, and your backend
+checks every request in any case, as the section above says.
+
+A write in the component's script, before mount, only sets the query: the mount sends it. With `answer` given, a
+different query written there drops that first page, because it no longer answers the query; the table starts loading
+and the mount sends the new query. Write a query that only the browser knows, such as one saved in `localStorage`, in
+an `$effect`, so the server's HTML and the hydrated page agree; that write comes after the mount's own request, which
+it aborts. A write in an `$effect` never makes that effect depend on the helper; read `connection.query` inside
+`untrack` when the effect spreads it, or the effect runs again on each change the user makes. "Reset table" still
+restores the sort of the query you created the helper with.
