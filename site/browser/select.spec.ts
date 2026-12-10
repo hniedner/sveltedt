@@ -634,8 +634,9 @@ test("SEL-14 and CHILD-20, an open detail row wider than the table leaves the co
   await context.close();
 });
 
-// The upgrade note's rule, in an application's stylesheet loaded after the package's, gives the control columns a
-// width again: `td.sdt-control, th.sdt-control { inline-size: 4rem }` makes both 64 px
+// The upgrade note's rule gives the control columns a width again: `td.sdt-control, th.sdt-control { inline-size:
+// 4rem }` makes both 64 px. It is appended to the site's own stylesheet, which this page loads before the package's,
+// so it wins by its class and element over the package's one class, not by its place
 test("SEL-14 and CHILD-20, an application rule of a class and an element sets the control columns' width", async ({
   page,
 }) => {
