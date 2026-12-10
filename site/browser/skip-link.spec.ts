@@ -179,13 +179,18 @@ test.describe("A11Y-46, the skip link is visible exactly while it has focus", ()
         !seen.inside || (seen.width <= 1 && seen.height <= 1),
         JSON.stringify(seen),
       ).toBe(true);
-      // The viewport, which shows the component's start, with the link and without it
+      // The viewport, which shows the component's start, and the page's scroll width (text spilled past an edge would
+      // widen it), with the link and without it
+      const width = () =>
+        page.evaluate(() => document.documentElement.scrollWidth);
       const shown = await page.screenshot({ animations: "disabled" });
+      const wide = await width();
       await skip(page).evaluate((el) =>
         (el as HTMLElement).style.setProperty("display", "none"),
       );
       const gone = await page.screenshot({ animations: "disabled" });
       expect(shown.equals(gone)).toBe(true);
+      expect(wide).toBe(await width());
     });
 
     test(`${address}, focused: inside the viewport, at least 24 by 24 CSS px, its text drawn and on top, nothing else moved`, async ({

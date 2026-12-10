@@ -5883,10 +5883,10 @@ page (`spec/site.md` FULL-01 and FULL-02).
 
 **A11Y-46** The skip link MUST be visible exactly while it has focus.
 - Examples (the test runs every row, on the full page and on a page whose region starts the component): not focused:
-  its box lies outside the viewport or measures at most 1 by 1 CSS px, and a shot of the viewport is the same with
-  the link `display: none`; focused: its box lies inside the viewport, at least 24 by 24 CSS px, its text is drawn
-  (its computed `clip` is "auto", its `clip-path` "none", and its `opacity` not 0), the element at its centre is the
-  link, and no other child of the component has moved.
+  its box lies outside the viewport or measures at most 1 by 1 CSS px, and a shot of the viewport and the page's
+  scroll width are the same with the link `display: none`; focused: its box lies inside the viewport, at least 24 by
+  24 CSS px, its text is drawn (its computed `clip` is "auto", its `clip-path` "none", and its `opacity` not 0), the
+  element at its centre is the link, and no other child of the component has moved.
 - Reason: a sighted keyboard user sees where focus is; others are not shown a control they do not need (PRD-A9, PRD-A10,
   WCAG 2.4.7).
 - Layer: real browser (Chromium, Firefox, WebKit).
