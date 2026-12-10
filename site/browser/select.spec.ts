@@ -2,7 +2,13 @@
 // site/select.html: rows r1 "Beta" and r2 "alpha", the columns Name, Code and Date, a box column and a details column.
 // The page applies every callback as an application does, unless `?still` is given, where the selection callbacks
 // change nothing; `?nodetail` drops the details column. A test sets `rows`, `selected`, `expanded` and `columnState`.
-import { expect, test, type Locator, type Page } from "./fixture.ts";
+import {
+  expect,
+  test,
+  type Browser,
+  type Locator,
+  type Page,
+} from "./fixture.ts";
 import {
   beginDrag,
   centreOf,
@@ -548,45 +554,56 @@ async function controlFit(page: Page) {
   });
 }
 
-// @spec("SEL-14")
-// @spec("CHILD-20")
-// At 1280 px, where the table has free width, and in the 320 view; with both control columns and with the box column
-// alone (`?nodetail`): each control cell fits its content, at 1280 px the box cell 44 px and the details cell 54 px
-// (the spec's figures), every box's label and details button lies inside its cell with room for a 2 px focus outline,
-// and each label keeps its 24 by 24 px target
+/** The selection page at `view` (`?nodetail`: the box column alone) and its first row's control cells' fit. */
+async function fitAt(
+  browser: Browser,
+  view: { width: number; height: number; scale: number },
+  query: string,
+) {
+  const context = await browser.newContext({
+    viewport: { width: view.width, height: view.height },
+    deviceScaleFactor: view.scale,
+  });
+  const page = await context.newPage();
+  await page.goto(`/select.html${query}`);
+  await expect(rowBox(page, "Beta")).toBeVisible();
+  const cells = await controlFit(page);
+  expect(cells, "could not check: not the control cells expected").toHaveLength(
+    query ? 1 : 2,
+  );
+  return { context, page, cells };
+}
+
+/** The cell fits its content within 1 px; at 1280 px it is also the spec's figure. */
+function expectFit(
+  { cell, fit }: { cell: number; fit: number },
+  width: number,
+  figure: number,
+) {
+  expect(Math.abs(cell - fit), `${cell} px for ${fit} px`).toBeLessThanOrEqual(
+    1,
+  );
+  if (width === 1280)
+    expect(Math.abs(cell - figure), `${cell} px`).toBeLessThanOrEqual(1);
+}
+
+// At 1280 px, where the table has free width, and in the 320 view
 for (const view of [
   { width: 1280, height: 800, scale: 1 },
   { width: 320, height: 256, scale: 4 },
-])
+]) {
+  // @spec("SEL-14")
+  // With both control columns and with the box column alone (`?nodetail`): the box cell fits its content, 44 px at
+  // 1280 px (the spec's figure), every box's label lies inside its cell with room for a 2 px focus outline, and each
+  // label keeps its 24 by 24 px target
   for (const query of ["", "?nodetail"])
-    test(`SEL-14 and CHILD-20, without resizable columns the control columns are as wide as their content, at ${view.width} px${query}`, async ({
+    test(`SEL-14, without resizable columns the box column is as wide as its content, at ${view.width} px${query}`, async ({
       browser,
     }) => {
-      const context = await browser.newContext({
-        viewport: { width: view.width, height: view.height },
-        deviceScaleFactor: view.scale,
-      });
-      const page = await context.newPage();
-      await page.goto(`/select.html${query}`);
-      await expect(rowBox(page, "Beta")).toBeVisible();
-      const cells = await controlFit(page);
-      const expected = query ? [44] : [44, 54];
-      expect(
-        cells,
-        "could not check: not the control cells expected",
-      ).toHaveLength(expected.length);
-      for (const [index, { cell, fit }] of cells.entries()) {
-        expect(
-          Math.abs(cell - fit),
-          `${cell} px for ${fit} px`,
-        ).toBeLessThanOrEqual(1);
-        if (view.width === 1280)
-          expect(Math.abs(cell - (expected[index] ?? 0))).toBeLessThanOrEqual(
-            1,
-          );
-      }
-      expect(await spilled(page, ".sdt-box, .sdt-control > button")).toEqual({
-        measured: query ? 3 : 5,
+      const { context, page, cells } = await fitAt(browser, view, query);
+      expectFit(cells[0], view.width, 44);
+      expect(await spilled(page, ".sdt-box")).toEqual({
+        measured: 3,
         spilled: [],
       });
       const small = await page.evaluate(
@@ -599,6 +616,22 @@ for (const view of [
       expect(small).toBe(0);
       await context.close();
     });
+
+  // @spec("CHILD-20")
+  // The details cell fits its content, 54 px at 1280 px (the spec's figure), and every details button lies inside its
+  // cell with room for a 2 px focus outline
+  test(`CHILD-20, without resizable columns the details column is as wide as its content, at ${view.width} px`, async ({
+    browser,
+  }) => {
+    const { context, page, cells } = await fitAt(browser, view, "");
+    expectFit(cells[1], view.width, 54);
+    expect(await spilled(page, ".sdt-control > button")).toEqual({
+      measured: 2,
+      spilled: [],
+    });
+    await context.close();
+  });
+}
 
 // A spanning cell wider than the data columns gives its excess to them, not to the control columns: in the 320 view,
 // Beta's detail row open and its paragraph holding one unbreakable word wider than the page, each control cell still
