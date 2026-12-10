@@ -126,6 +126,18 @@
   text-align: start;
 }
 
+/* Each of them, and the unfocused skip link, at its containing block's start: with no inset an absolute box sits where
+   the flow puts it, and the root lays out its line at its end, so a 1 by 1 box there reached past the viewport and
+   widened the page (A11Y-52) */
+/* @spec("A11Y-52") */
+.sdt-caption,
+.sdt-sr-only,
+.sdt-stopped,
+.sdt-skip:where(:not(:focus)) {
+  inset-block-start: 0;
+  inset-inline-start: 0;
+}
+
 /* The skip link: hidden as the caption is while it has no focus; focused, it lies over the root's first corner, so
    the line above the region does not move, as large as a pointer target (A11Y-39) */
 /* @spec("A11Y-46") */
