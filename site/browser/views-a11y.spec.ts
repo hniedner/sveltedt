@@ -336,7 +336,7 @@ test.describe("A11Y-42: in the spacing view the clipping check passes", () => {
   test.use(SPACING);
   test("the full page with two filters applied", async ({ page }) => {
     await start(page, "?spacing");
-    await expect(() => expectSpacing(page)).toPass();
+    await expectSpacing(page);
     await withBadges(page);
     expectClear(await clipping(page));
   });
@@ -355,7 +355,7 @@ test.describe("A11Y-49: with each dialog open the clipping check passes and the 
       for (const name of DIALOGS)
         test(`the dialog of "${name}" open`, async ({ page }) => {
           await start(page, query);
-          if (query !== "") await expect(() => expectSpacing(page)).toPass();
+          if (query !== "") await expectSpacing(page);
           await openDialog(page, name);
           expectClear(await clipping(page), true);
         });

@@ -1,6 +1,7 @@
 // The full page's views by URL parameter, its rows, its sticky Name column, its policy and its spacing view
-// (spec/site.md section 6: FULL-03 to FULL-06, FULL-08), on site/full.html: the second fixed list (site/src/full-list.ts) with every feature on, a box
-// and a details column before Name. FULL-03's row `?orderColumn` comes with that prop (#720).
+// (spec/site.md section 6: FULL-03 to FULL-06, FULL-08), on site/full.html: the second fixed list
+// (site/src/full-list.ts) with every feature on, a box and a details column before Name. FULL-03's row `?orderColumn`
+// comes with that prop (#720).
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { expect, test, type Locator, type Page } from "./fixture.ts";
@@ -189,15 +190,15 @@ test.describe("FULL-08, the full page links the spacing stylesheet while its URL
   test("/full.html?spacing: the WCAG spacing values", async ({ page }) => {
     await page.goto("/full.html?spacing");
     await drawn(page, "table");
-    // The stylesheet loads after the table is drawn
-    await expect(() => expectSpacing(page)).toPass();
+    await expectSpacing(page);
   });
 
   test("/full.html: no spacing", async ({ page }) => {
     await page.goto("/full.html");
     await drawn(page, "table");
-    const { f, letter } = await spacingOf(page);
+    const { f, letter, linked } = await spacingOf(page);
     expect(Math.abs(letter - 0.12 * f)).toBeGreaterThan(0.5);
+    expect(linked).toBe(false);
   });
 });
 

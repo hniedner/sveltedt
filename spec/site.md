@@ -602,14 +602,17 @@ URL as VIEW-01 to VIEW-03 state them for the list page.
 - Layer: real browser.
 - Traces: PRD-W6, PRD-S1, PRD-W4.
 
-**FULL-08** The full page MUST link the spacing stylesheet while its URL has the parameter `spacing`.
-- Examples (the test runs every row; once the table is drawn it reads the computed style of r1's Name cell, whose
-  computed `font-size` is f, and of a `p` element it adds to the page's `main`; +-0.5 px):
+**FULL-08** The full page MUST link the spacing stylesheet while its URL has the parameter `spacing`, with any value
+or none.
+- Examples (the test runs every row; once the table is drawn it reads the page's style sheets, the computed style of
+  r1's Name cell, whose computed `font-size` is f, and of a `p` element it adds to the page's `main` with
+  `line-height` 1, `letter-spacing`, `word-spacing` and `margin-bottom` 0 set through the CSSOM without priority, so
+  only a rule with `!important` overrides them; +-0.5 px):
 
   | URL | The page shows |
   |---|---|
-  | `/full.html?spacing` | the cell's `line-height` 1.5 f, `letter-spacing` 0.12 f and `word-spacing` 0.16 f; the `p`'s `margin-bottom` twice its own `font-size` |
-  | `/full.html` | the cell's `letter-spacing` not 0.12 f |
+  | `/full.html?spacing` | a style sheet of the build linked from the page's origin; on the cell and on the `p`, each of its own `font-size`, `line-height` 1.5, `letter-spacing` 0.12 and `word-spacing` 0.16 times it; the `p`'s `margin-bottom` twice it |
+  | `/full.html` | no such style sheet, and the cell's `letter-spacing` not 0.12 f |
 
   "The spacing stylesheet" is a file of the build, linked from the page's origin, that sets the WCAG 1.4.12 values on
   every element with `!important` (line height 1.5, letter spacing 0.12 em, word spacing 0.16 em) and a bottom margin

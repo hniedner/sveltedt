@@ -5918,8 +5918,8 @@ page body.
 These statements run in the views of PRD section 4.3 on the test site's page with the table of section 16's set-up
 (every feature on), with no dialog open unless a statement opens one: the default view (1280 by 800 CSS px), the zoom
 view (640 by 400 at device scale factor 2, 200 % zoom), the 320 view (320 by 256 at factor 4) and the spacing view (a
-same-origin stylesheet setting the WCAG text-spacing values with `!important`, at the default view's size; the test
-first asserts that a body cell's computed `line-height` and `letter-spacing` equal them). "The clipping check" is the algorithm of PRD section
+same-origin stylesheet setting the WCAG text-spacing values with `!important`; the test first asserts that a body
+cell's computed `line-height` and `letter-spacing` equal them). "The clipping check" is the algorithm of PRD section
 4.3, in its words: (a) for every text-holding element and control in the component except the scroll region itself,
 where computed overflow is not `visible`, `scrollWidth <= clientWidth + 1` and `scrollHeight <= clientHeight + 1`;
 (b) for every header and body cell, the bounding box of a text range over its contents lies within the cell's border
@@ -5939,7 +5939,7 @@ such sticky control is that control or inside it, unless an open dialog covers t
 viewport is not drawn and is not read; each check reads at least one centre inside the viewport. A reading of (a)
 for a dialog that scrolls by design is A11Y-49's. "The dialogs" are the filter dialog of the text filter's column,
 the filter dialog of the categorical filter's column and the column chooser. The views with density "compact" and the
-variants are section 18's (THEME-22, THEME-42 to THEME-45).
+variants are section 18's (THEME-22, THEME-42 to THEME-45). The spacing view has the default view's size.
 
 **A11Y-39** Every pointer target of the component MUST be at least 24 by 24 CSS px while it is shown.
 - Examples (the test runs every row; every button, link, checkbox, field, separator and grip the component renders
