@@ -148,22 +148,23 @@ holds exactly four sections:
   "breaking" in a sentence that does not deny it ("not breaking", "non-breaking").
 - `## Security`: each fixed vulnerability with its `GHSA-` or `CVE-` id, or `None`.
 - `## Screen readers`: a sentence that says which Windows run the versions come from, then one line per reader and
-  browser pair, in this order and shape (the check holds the shape, not that the values are that run's):
+  browser pair, in this order and shape. The check holds the shape, not that the values are that run's. A made-up
+  example, while the task script marks N15 not run:
 
   ```markdown
-  - NVDA with Firefox: run, NVDA 2026.3, Firefox 159.0, Windows 10.0.26100, image win25-vs2026 20261129.326.1, https://github.com/hniedner/sveltedt/actions/runs/48439293789; rows not run: N15 (#753).
-  - NVDA with Chrome: run, NVDA 2026.3, Chrome 158.0.8127.108, Windows 10.0.26100, image win25-vs2026 20261129.326.1, https://github.com/hniedner/sveltedt/actions/runs/48439293789; rows not run: N15 (#753).
-  - NVDA with Edge: run, NVDA 2026.3, Edge 158.0.4370.61, Windows 10.0.26100, image win25-vs2026 20261129.326.1, https://github.com/hniedner/sveltedt/actions/runs/48439293789; rows not run: N15 (#753).
+  - NVDA with Firefox: run, NVDA 2026.3, Firefox 159.0, Windows 10.0.26100, image win25-vs2026 20261129.326.1, https://github.com/hniedner/sveltedt/actions/runs/<id>; rows not run: N15 (#753).
+  - NVDA with Chrome: run, NVDA 2026.3, Chrome 158.0.8127.108, Windows 10.0.26100, image win25-vs2026 20261129.326.1, https://github.com/hniedner/sveltedt/actions/runs/<id>; rows not run: N15 (#753).
+  - NVDA with Edge: run, NVDA 2026.3, Edge 158.0.4370.61, Windows 10.0.26100, image win25-vs2026 20261129.326.1, https://github.com/hniedner/sveltedt/actions/runs/<id>; rows not run: N15 (#753).
   - VoiceOver with Safari: not run, VoiceOver is not driven in CI (decision 011).
   ```
 
-  Take the run: the releasing pull request's own Windows run when it ran (it runs when the change touches the
-  component, the test site or the reader script; a later commit that changes only `docs/` does not run it again),
-  otherwise the last run on `main` whose three `nvda` jobs passed. Copy from each `nvda` job's log or its artifact's
-  `spoken.json`: `nvda` is `<Guidepup build>-<NVDA version>`, and the line takes the NVDA version after the hyphen;
-  `browser`, `windows` and `image` as they are. `rows not run` names every row the
-  [task script](docs/screen-reader-tasks.md) marks `not run: #N`, with its issue, and is left out when none is. A pair
-  whose job failed is `not run, the job failed in <run link>`.
+  Take the run: the releasing pull request's own Windows run when it ran (on a pull request into `main` or a `feat/`
+  branch whose change touches a path in the `paths` of `.github/workflows/windows.yml`; a later commit that changes
+  only the release summary does not run it again), otherwise the last run on `main` whose three `nvda` jobs passed.
+  Copy from each `nvda` job's log, which prints every test's record: `nvda` is `<Guidepup build>-<NVDA version>`, and
+  the line takes the NVDA version after the hyphen; `browser`, `windows` and `image` as they are. `rows not run` names
+  every row the [task script](docs/screen-reader-tasks.md) marks `not run: #N`, with its issue, in the table's order,
+  and is left out when none is. A pair whose job failed is `not run, the job failed in <run link>`.
 
 **The mutation run.** Before the pull request whose merge tags the release merges, and after `main` was last merged
 into it, start the mutation run on its branch with `gh workflow run mutation.yml --ref <branch>`, then read the

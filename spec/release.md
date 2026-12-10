@@ -493,23 +493,24 @@ and no `private` field.
 - Traces: PRD-S7.
 
 **REL-09** When there is a release, its notes MUST open with the text of `docs/release-summary.md` (the summary),
-followed by `## All changes` and the list of REL-02 one heading level down; the summary MUST hold exactly the
-sections `## What changed for adopters`, `## Upgrade impact`, `## Security` and `## Screen readers`, in that order,
-each with text; the Security section MUST name a `GHSA-` or `CVE-` id or say `None`; the Screen readers section MUST
-open with a sentence that says which run its versions come from, then hold one list line for each reader and browser
-pair of PRD-A5, in the order NVDA with Firefox, NVDA with Chrome, NVDA with Edge, VoiceOver with Safari, and no other
-list line (an indented line continues the item above it); a line MUST say either `not run, <reason>`, or, for an NVDA
-pair, `run, NVDA <version>, <browser> <version>, Windows <version>, image <name> <version>, <run link>` with the
-pair's own browser and a link `https://github.com/hniedner/sveltedt/actions/runs/<id>`, followed by
-`; rows not run: <id> (#N), ...` naming exactly the rows that `docs/screen-reader-tasks.md` marks `not run: #N`, or
-by nothing when it marks none; VoiceOver's line MUST say `not run` (decision 011); when a released commit is breaking and a stable
+followed by `## All changes` and the list of REL-02 one heading level down; the summary MUST hold exactly the sections
+`## What changed for adopters`, `## Upgrade impact`, `## Security` and `## Screen readers`, in that order, each with
+text; the Security section MUST name a `GHSA-` or `CVE-` id or say `None`; the Screen readers section MUST open with a
+sentence (by convention, which run its versions come from), then hold one list line for each reader and browser pair of
+PRD-A5, in the order NVDA with Firefox, NVDA with Chrome, NVDA with Edge, VoiceOver with Safari, and nothing else (an
+indented line continues the item above it); a line MUST say either `not run, <reason>`, or, for an NVDA pair, `run, NVDA
+<version>, <browser> <version>, Windows <version>, image <name> <version>, <run link>` with the pair's own browser and a
+link `https://github.com/hniedner/sveltedt/actions/runs/<id>`, followed by `; rows not run: <id> (#N), ...` naming
+exactly the rows that `docs/screen-reader-tasks.md` at the commit marks `not run: #N`, in the table's order, or by
+nothing when it marks none (a task script that is missing or cannot be read when a run line is checked is "could not
+check", exit 3); VoiceOver's line MUST say `not run` (decision 011); when a released commit is breaking and a stable
 version exists (the tag job: a base; the pull-request check: a stable `v*` tag on the history), the Upgrade impact
 section MUST have a sentence that says "breaking" without denying it ("not breaking", "non-breaking", "no breaking
-changes" deny it); and when there is a base, the file MUST differ between the
-base's tag and the commit. Otherwise the tag job MUST release nothing and fail (also an automatic run, the exception
-to REL-01's "passes"), with the reason in its log. The same rule MUST hold for every pull request and push to `main`
-over its own commits: when one of them would release (REL-02), the summary has the shape and differs between the
-range's base and its head, or the `static` job fails.
+changes" deny it); and when there is a base, the file MUST differ between the base's tag and the commit. Otherwise the
+tag job MUST release nothing and fail (also an automatic run, the exception to REL-01's "passes"), with the reason in
+its log. The same rule MUST hold for every pull request and push to `main` over its own commits: when one of them would
+release (REL-02), the summary has the shape and differs between the range's base and its head, or the `static` job
+fails.
 - Examples (the test builds each history in a scratch repository):
 
   | Range | Summary | Result |
@@ -527,22 +528,27 @@ range's base and its head, or the `static` job fails.
   | pull request with a `fix` | changed in its range | pass |
   | pull request with a `docs` commit only | unchanged | pass |
   | no base, `feat` | no `## Screen readers` section | finding |
-  | no base, `feat` | Screen readers without its opening sentence, without NVDA with Edge's line, with its pairs out of order or one twice, or with a fifth list line | finding |
+  | no base, `feat` | Screen readers empty, without its opening sentence, without NVDA with Edge's line, with its pairs out of order or one twice, with a fifth list line, or with any other line after the list | finding |
   | no base, `feat` | an NVDA line with a run's job link, with `NVDA 0.2.1-2026.3` (Guidepup's asset string), or naming another pair's browser | finding |
-  | no base, `feat` | VoiceOver's line `not run.` with no reason, or `run, ...` | finding |
+  | no base, `feat` | VoiceOver's line `not run.` with no reason, or `run, ...`; an NVDA line `not run.` with no reason | finding |
+  | no base, `feat` | NVDA with Edge `not run, the job failed in <run link>.` | `0.1.0` |
   | no base, `feat`, the task script marks N15 `not run: #753` | each NVDA line ends `; rows not run: N15 (#753).` | `0.1.0` |
-  | no base, `feat`, the task script marks N12 | the NVDA lines name N15, or N12 and N15 | finding |
+  | no base, `feat`, the task script marks N15 | the NVDA lines name no row, or one of them names N12 and N15 | finding |
+  | no base, `feat`, the task script marks no row | the NVDA lines name N15 | finding |
+  | no base, `feat`, the task script marks N12 and N15 | the NVDA lines name `N12 (#753), N15 (#753)` | `0.1.0`; in the other order, a finding |
+  | no base, `feat` | the task script removed, or unreadable | could not check (exit 3), naming the file |
   | no base, `feat` | an NVDA line wrapped onto an indented second line | `0.1.0` |
 - Reason: PRD-S7 and PRD-K3: a release's notes say in words what changed, what an upgrade costs and which
   vulnerabilities it fixes (OpenSSF `release_notes`, `release_notes_vulns`); a generated list alone does not. Checking
-  each pull request's own commits forces the change that ships to bring its words, and blames no pull request for
-  the state of `main`. PRD-D5: these notes are the changelog, and each one's Upgrade impact section is that release's
-  upgrade notes, so no `CHANGELOG.md` repeats them and none can drift from them. PRD-A5: the release statement says which reader runs
-  are not done, and the versions a release was checked with are recorded per release in the repository: the summary
-  at the release's tag is that record, and the notes carry it. The check holds the lines' shape and the task script's
-  marks, not that the versions and the link are those of the run the sentence names, that the run tested the released
-  code, or that it passed; the NVDA version is that of the build Guidepup installs (decision 010), not one read from
-  the running reader. The pull request's review reads them (#760 fills them from the run when a hand copy goes wrong).
+  each pull request's own commits forces the change that ships to bring its words, and blames no pull request for the
+  state of `main`. PRD-D5: these notes are the changelog, and each one's Upgrade impact section is that release's
+  upgrade notes, so no `CHANGELOG.md` repeats them and none can drift from them. PRD-A5: the release statement says
+  which reader runs are not done, and the versions a release was checked with are recorded per release in the
+  repository: the summary at the release's tag is that record, and the notes carry it. The check holds the lines' shape
+  and the task script's marks, not that the versions and the link are those of the run the sentence names, that the run
+  tested the released code, or that it passed; the NVDA version is that of the build Guidepup installs (decision 010),
+  not one read from the running reader. The pull request's review reads them (#760 fills them from the run when a hand
+  copy goes wrong).
 - Layer: behaviour test of `scripts/release-version.ts`; static check that the `static` job runs it on its range.
 - Traces: PRD-S7, PRD-K3, PRD-D5, PRD-A5.
 
