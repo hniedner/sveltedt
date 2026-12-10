@@ -10,6 +10,7 @@ import {
   chooser,
   columnsButton,
   emitted,
+  lineButton,
   openChooser,
   set,
   settled,
@@ -21,10 +22,9 @@ const move = (page: Page, name: string) =>
   chooser(page).getByRole("button", { name, exact: true });
 // The status region of A11Y-14: outside the filter dialogs, which hold their own
 const status = (page: Page) => page.locator('[role="status"]:not([popover] *)');
-// The chooser's entries have no role: the class of an entry's move line marks it, so a row can name the entry a move
-// button sits in (the page has no sticky column, so every entry has one)
-const entry = (page: Page, index: number) =>
-  chooser(page).locator(".sdt-moves").nth(index);
+// The label of the chooser's box at `index`: the entry that holds a move button is the one whose box is there
+const boxAt = (page: Page, index: number) =>
+  chooser(page).getByRole("checkbox").nth(index);
 
 // The two rows of the page, by column
 const cell = {
@@ -161,7 +161,7 @@ test.describe("COL-08, a press on a move button emits oncolumnstate once with th
         chooser(page),
         "could not check: the chooser is not open",
       ).toHaveCount(1);
-      await move(page, row.press).click();
+      await (await lineButton(page, row.press)).click();
       await expectEmittedOnce(page, row.next);
     });
 
@@ -213,7 +213,10 @@ test.describe("COL-10, the first column's Move to start and Move earlier and the
     await page.goto("/columns.html");
     await columnsButton(page).click();
     for (const name of disabled)
-      await expect(move(page, name)).toHaveAttribute("aria-disabled", "true");
+      await expect(await lineButton(page, name)).toHaveAttribute(
+        "aria-disabled",
+        "true",
+      );
     for (const name of [
       "Move later Name",
       "Move to end Name",
@@ -224,7 +227,9 @@ test.describe("COL-10, the first column's Move to start and Move earlier and the
       "Move to start Date",
       "Move earlier Date",
     ])
-      await expect(move(page, name)).not.toHaveAttribute("aria-disabled");
+      await expect(await lineButton(page, name)).not.toHaveAttribute(
+        "aria-disabled",
+      );
   });
 
   test("a press on any of them emits nothing and leaves focus on it", async ({
@@ -233,7 +238,7 @@ test.describe("COL-10, the first column's Move to start and Move earlier and the
     await page.goto("/columns.html");
     await openChooser(page);
     for (const name of disabled) {
-      const button = move(page, name);
+      const button = await lineButton(page, name);
       await expect(
         button,
         "could not check: the button has no aria-disabled before the press",
@@ -273,12 +278,8 @@ test.describe("COL-11, focus stays on the pressed button of the moved column", (
       .poll(() => emitted(page))
       .toEqual([{ hidden: [], order: ["code", "name", "date"] }]);
     await expect(chooser(page)).toHaveCount(1);
-    await expect(
-      entry(page, 1).getByRole("button", {
-        name: "Move later Name",
-        exact: true,
-      }),
-    ).toBeFocused();
+    await expect(boxAt(page, 1)).toHaveAccessibleName("Name");
+    await expect(button).toBeFocused();
     await page.keyboard.press("Enter");
     await expect
       .poll(() => emitted(page))
@@ -287,12 +288,9 @@ test.describe("COL-11, focus stays on the pressed button of the moved column", (
         { hidden: [], order: ["code", "date", "name"] },
       ]);
     await expect(chooser(page)).toHaveCount(1);
-    const last = entry(page, 2).getByRole("button", {
-      name: "Move later Name",
-      exact: true,
-    });
-    await expect(last).toBeFocused();
-    await expect(last).toHaveAttribute("aria-disabled", "true");
+    await expect(boxAt(page, 2)).toHaveAccessibleName("Name");
+    await expect(button).toBeFocused();
+    await expect(button).toHaveAttribute("aria-disabled", "true");
   });
 
   test("Enter on Move to end Name: focus stays on it, now the last column's and aria-disabled", async ({
@@ -300,7 +298,7 @@ test.describe("COL-11, focus stays on the pressed button of the moved column", (
   }) => {
     await page.goto("/columns.html");
     await openChooser(page);
-    const button = move(page, "Move to end Name");
+    const button = await lineButton(page, "Move to end Name");
     await button.focus();
     await expect(button, "could not check: no focus").toBeFocused();
     await page.keyboard.press("Enter");
@@ -317,7 +315,7 @@ test.describe("COL-11, focus stays on the pressed button of the moved column", (
   }) => {
     await page.goto("/columns.html");
     await openChooser(page);
-    const button = move(page, "Move to start Date");
+    const button = await lineButton(page, "Move to start Date");
     await button.focus();
     await expect(button, "could not check: no focus").toBeFocused();
     await page.keyboard.press("Enter");
@@ -342,12 +340,8 @@ test.describe("COL-11, focus stays on the pressed button of the moved column", (
     await expect
       .poll(() => emitted(page))
       .toEqual([{ hidden: [], order: ["name", "date", "code"] }]);
-    await expect(
-      entry(page, 1).getByRole("button", {
-        name: "Move earlier Date",
-        exact: true,
-      }),
-    ).toBeFocused();
+    await expect(boxAt(page, 1)).toHaveAccessibleName("Date");
+    await expect(date).toBeFocused();
     await move(page, "Move earlier Code").click();
     await expect.poll(() => emitted(page)).toHaveLength(2);
     expect((await emitted(page))[1]).toEqual({
@@ -355,12 +349,8 @@ test.describe("COL-11, focus stays on the pressed button of the moved column", (
       order: ["name", "code", "date"],
     });
     await expect(chooser(page)).toHaveCount(1);
-    await expect(
-      entry(page, 1).getByRole("button", {
-        name: "Move earlier Code",
-        exact: true,
-      }),
-    ).toBeFocused();
+    await expect(boxAt(page, 1)).toHaveAccessibleName("Code");
+    await expect(move(page, "Move earlier Code")).toBeFocused();
   });
 
   // A move the application does not follow leaves no claim on focus: a later press on a box, which the application
@@ -482,7 +472,7 @@ test.describe("COL-12, a move is announced once in the status region, when colum
     const region = status(page);
     const seen = await watchAdditions(region, "Date moved to position 1 of 3");
     await openChooser(page);
-    await move(page, "Move to start Date").click();
+    await (await lineButton(page, "Move to start Date")).click();
     await expect(region).toContainText("Date moved to position 1 of 3");
     await frames(page);
     expect(await seen.added()).toBe(1);
@@ -493,7 +483,7 @@ test.describe("COL-12, a move is announced once in the status region, when colum
   }) => {
     await page.goto("/columns.html");
     await openChooser(page);
-    await move(page, "Move to end Name").click();
+    await (await lineButton(page, "Move to end Name")).click();
     await expect(status(page)).toContainText("Name moved to position 3 of 3");
   });
 

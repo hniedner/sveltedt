@@ -14,6 +14,7 @@ import {
   emitted,
   gripOf,
   headerOf,
+  lineButton,
   set,
   settled,
 } from "./columns-page.ts";
@@ -756,7 +757,10 @@ test.describe("STK-07, sticky columns stay first, in their given order, when col
       ),
     );
     for (const name of ["Move to start Date", "Move earlier Date"])
-      await expect(move(page, name)).toHaveAttribute("aria-disabled", "true");
+      await expect(await lineButton(page, name)).toHaveAttribute(
+        "aria-disabled",
+        "true",
+      );
   });
 
   test("Date's grip dragged over Column 04's header cell, then over Name's, not released: Column 04 shows a landing mark first, and then no landing mark on Name's header cell", async ({
@@ -850,7 +854,7 @@ test.describe("STK-07, sticky columns stay first, in their given order, when col
       await start(page, `${MOVING}&cols=30`);
       await columnsButton(page).click();
       await expect(chooser(page)).toHaveCount(1);
-      await move(page, press).click();
+      await (await lineButton(page, press)).click();
       await expect.poll(() => emitted(page)).toHaveLength(1);
       const calls = await settled(page);
       expect(calls).toHaveLength(1);
