@@ -1,6 +1,6 @@
 // The views statements of spec/table.md section 16 on the full page (spec/site.md FULL-01): every feature on, 30 rows,
-// no dialog open unless a test opens one. This part: the focus indicator of every control (A11Y-45). The pointer
-// targets' size, the clipping check, the spacing view, right to left and the loading states come later.
+// no dialog open unless a test opens one. This part: the pointer targets' size (A11Y-39) and the focus indicator of
+// every control (A11Y-45). The clipping check, the spacing view, right to left and the loading states come later.
 import {
   expect,
   test,
@@ -8,9 +8,14 @@ import {
   type Locator,
   type Page,
 } from "./fixture.ts";
-import { alphaOf, tabKey } from "./reads.ts";
+import { alphaOf, pressLabel, tabKey } from "./reads.ts";
 
 const DEFAULT = { viewport: { width: 1280, height: 800 } };
+const NARROW = { viewport: { width: 320, height: 256 }, deviceScaleFactor: 4 };
+
+// What the component renders a pointer can hit: its buttons, links, fields, boxes, separators and grips. The full
+// page's own snippets hold no control, so everything in the root is the component's
+const TARGETS = 'button, a[href], input, select, [role="separator"], .sdt-grip';
 
 // The dialogs: the text filter's, the categorical filter's and the column chooser
 const DIALOGS = ["Filter Name", "Filter Code", "Columns"] as const;
@@ -22,6 +27,183 @@ async function start(page: Page): Promise<void> {
 
 const trigger = (page: Page, name: (typeof DIALOGS)[number]) =>
   page.getByRole("button", { name, exact: true });
+
+async function openDialog(page: Page, name: (typeof DIALOGS)[number]) {
+  await trigger(page, name).click();
+  const dialog = page.getByRole("dialog");
+  await expect(dialog).toBeVisible();
+  return dialog;
+}
+
+// Each shown target's name and size inside `scope`, a box's from the label that wraps it (its target); a box with no
+// such label is listed at size 0. Could not check when no target is shown
+async function sizes(scope: Locator) {
+  const found = await scope.evaluate((root, selector) => {
+    return [...root.querySelectorAll(selector)]
+      .filter((element) => element.checkVisibility())
+      .map((element) => {
+        const box = element.matches('input[type="checkbox"]')
+          ? element.closest("label")?.getBoundingClientRect()
+          : element.getBoundingClientRect();
+        const name =
+          element.getAttribute("aria-label") ??
+          element.closest("label")?.textContent?.trim() ??
+          element.textContent?.trim() ??
+          "";
+        return {
+          target: `${element.tagName.toLowerCase()} "${name}"`,
+          width: Math.round((box?.width ?? 0) * 100) / 100,
+          height: Math.round((box?.height ?? 0) * 100) / 100,
+        };
+      });
+  }, TARGETS);
+  expect(found.length, "could not check: no target shown").toBeGreaterThan(0);
+  return found;
+}
+
+const small = (found: Awaited<ReturnType<typeof sizes>>) =>
+  found.filter(({ width, height }) => width < 24 || height < 24);
+
+// @spec("A11Y-39")
+test.describe("A11Y-39: every pointer target is at least 24 by 24 CSS px while it is shown", () => {
+  test.describe("the default view", () => {
+    test.use(DEFAULT);
+
+    test("no dialog open", async ({ page }) => {
+      await start(page);
+      expect(small(await sizes(page.locator(".sdt")))).toEqual([]);
+    });
+
+    for (const name of DIALOGS)
+      test(`the dialog of "${name}" open: its controls`, async ({ page }) => {
+        await start(page);
+        const dialog = await openDialog(page, name);
+        expect(small(await sizes(dialog))).toEqual([]);
+      });
+
+    // A box's target is its label: a press in the label's corner, away from the box, toggles it
+    const PRESSES = [
+      { box: "Select r1", dialog: undefined, then: "the row selected" },
+      {
+        box: "Select all rows on this page",
+        dialog: undefined,
+        then: "the page selected",
+      },
+      { box: "K-1", dialog: "Filter Code", then: "the option checked" },
+      { box: "Code", dialog: "Columns", then: "Code hidden" },
+    ] as const;
+    for (const { box, dialog, then } of PRESSES)
+      test(`a press in the corner of the label of "${box}": ${then}`, async ({
+        page,
+      }) => {
+        await start(page);
+        const scope = dialog ? await openDialog(page, dialog) : page;
+        const target = scope.getByRole("checkbox", { name: box, exact: true });
+        const before = await target.isChecked();
+        await pressLabel(page, target);
+        await expect(target).toBeChecked({ checked: !before });
+        if (box === "Select all rows on this page")
+          await expect(
+            page.getByRole("checkbox", { name: "Select r30", exact: true }),
+          ).toBeChecked();
+      });
+  });
+
+  // The label changes the hit area only: each box of the header, r1 (one line) and r2 (five lines) is where it is
+  // drawn with the label unwrapped, and every row as tall; the label draws nothing of its own, also under the pointer
+  for (const density of ["normal", "compact"] as const)
+    test(`density ${density}: the labels move no box, grow no row and draw nothing`, async ({
+      page,
+    }) => {
+      await page.goto(
+        density === "compact" ? "/full.html?density=compact" : "/full.html",
+      );
+      await expect(page.locator("table tbody tr")).toHaveCount(30);
+      const names = ["Select all rows on this page", "Select r1", "Select r2"];
+      const label = page
+        .getByRole("checkbox", { name: "Select r1", exact: true })
+        .locator("xpath=ancestor::label[1]");
+      const own = () =>
+        label.evaluate((element) => {
+          const style = getComputedStyle(element);
+          return {
+            background: `${style.backgroundColor} ${style.backgroundImage}`,
+            border: style.borderWidth,
+            outline: style.outlineStyle,
+            shadow: style.boxShadow,
+          };
+        });
+      const nothing = {
+        background: "rgba(0, 0, 0, 0) none",
+        border: "0px",
+        outline: "none",
+        shadow: "none",
+      };
+      expect(await own()).toEqual(nothing);
+      await label.hover();
+      expect(await own()).toEqual(nothing);
+      await page.mouse.move(0, 0);
+      const geometry = await page.evaluate((labels) => {
+        const read = () => ({
+          boxes: labels.map((name) => {
+            const box = document
+              .querySelector(`input[aria-label="${name}"]`)
+              ?.getBoundingClientRect();
+            return [box?.x, box?.y];
+          }),
+          rows: [...document.querySelectorAll(".sdt tr")].map(
+            (row) => row.getBoundingClientRect().height,
+          ),
+        });
+        const wrapped = read();
+        const labelsShown = [...document.querySelectorAll(".sdt-box")];
+        for (const element of labelsShown)
+          element.replaceWith(...element.childNodes);
+        return { wrapped, unwrapped: read(), count: labelsShown.length };
+      }, names);
+      expect(geometry.count, "could not check: no label").toBe(31);
+      for (const [index, [x, y]] of geometry.wrapped.boxes.entries()) {
+        const [ux, uy] = geometry.unwrapped.boxes[index] ?? [];
+        expect(x, `could not check: no box ${names[index]}`).toBeDefined();
+        expect(
+          Math.abs((x ?? 0) - (ux ?? 0)),
+          names[index],
+        ).toBeLessThanOrEqual(1);
+        expect(
+          Math.abs((y ?? 0) - (uy ?? 0)),
+          names[index],
+        ).toBeLessThanOrEqual(1);
+      }
+      expect(geometry.wrapped.rows).toEqual(geometry.unwrapped.rows);
+    });
+
+  // A Shift press on a label away from its box selects no text: the label takes no part in the page's text selection,
+  // so a press on r3's label and a Shift press on r8's highlight no band of rows (Firefox passes neither to its box)
+  test("a press on one box's label, then Shift and a press on another's, selects no text", async ({
+    page,
+  }) => {
+    await start(page);
+    await pressLabel(
+      page,
+      page.getByRole("checkbox", { name: "Select r3", exact: true }),
+    );
+    await pressLabel(
+      page,
+      page.getByRole("checkbox", { name: "Select r8", exact: true }),
+      true,
+    );
+    expect(await page.evaluate(() => getSelection()?.toString())).toBe("");
+  });
+
+  test.describe("the 320 view", () => {
+    test.use(NARROW);
+
+    test("no dialog open", async ({ page }) => {
+      await start(page);
+      expect(small(await sizes(page.locator(".sdt")))).toEqual([]);
+    });
+  });
+});
 
 // A focus indicator as A11Y-45 reads it: the computed outline, and each box-shadow entry's colour and its largest
 // length (spread or blur; an offset alone draws no ring around the box)

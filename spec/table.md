@@ -1640,8 +1640,9 @@ THEME-09 requires of every body cell; this pins the stopped state's counts.
 `sdt-button` and `sdt-sort`, the sort button (SORT-10) `sdt-sort` and every other `sdt-button`; every `input` of type
 `search` and the page-size `select` MUST carry `sdt-field`, and the `label` around that `select`, the pager's or
 `PageSize`'s, `sdt-size`; each filter dialog (FILT-02) MUST carry `sdt-dialog`, and
-each option's `label` inside it (FILT-04) `sdt-option`; the element that holds the global search's label and field
-(FILT-01) MUST carry `sdt-search`, and no other element (a text filter's field in a dialog included).
+each option's `label` inside it (FILT-04) `sdt-option`; the `label` around each row box and around the header box
+(SEL-01, A11Y-39) MUST carry `sdt-box`; the element that holds the global search's label and field (FILT-01) MUST
+carry `sdt-search`, and no other element (a text filter's field in a dialog included).
 - Examples (the test runs every row and counts the elements carrying each class; it also checks that each element with
   `sdt-sort` is a sort button, that no element carries both button classes, and that the count of `button` elements
   equals the sum of the two; each element with `sdt-dialog` is a filter dialog, and each option's `label` inside one
@@ -1657,6 +1658,8 @@ each option's `label` inside it (FILT-04) `sdt-option`; the element that holds t
   | a `PageSize` with `limit 10, sizes [10, 25]` (the size `select`) | 0 | 0 | 1 | 0 | 0 |
 
   In the last two rows the select's `label` is the one element with `sdt-size`; in the others no element has it.
+  With `selection` and 2 rows, the three box labels are the elements with `sdt-box`; in the rows above, which have no
+  `selection`, no element has it.
 
 - Reason: a selector of the stylesheet has one class at most (THEME-12), so the controls need a class to be styled
   (THEME-51, THEME-52, SORT-25, PAGE-36, FILT-69, THEME-60, whose `sdt-size` rule places `PageSize` at the start of
@@ -5932,18 +5935,27 @@ px). A second reading of (a), for a dialog that scrolls by design, is A11Y-49's.
 dialog of the text filter's column, the filter dialog of the categorical filter's column and the column chooser. The
 views with density "compact" and the variants are section 18's (THEME-22, THEME-42 to THEME-45).
 
-**A11Y-39** Every pointer target of the component MUST be at least 24 by 24 CSS px while it is shown.
+**A11Y-39** Every pointer target of the component MUST be at least 24 by 24 CSS px while it is shown. A checkbox's
+target is the `label` that wraps it, which every checkbox of the component has.
 - Examples (the test runs every row; every button, link, checkbox, field, separator and grip the component renders
-  itself, not the application's snippets; each measured with `getBoundingClientRect` while shown: a dialog's controls
-  while it is open, the skip link while focused):
+  itself, not the application's snippets; each measured with `getBoundingClientRect` while shown, a checkbox by its
+  label: a dialog's controls while it is open, the skip link while focused):
 
   | View | Smallest width and height |
   |---|---|
   | default | at least 24 by 24 |
   | 320, no dialog open | at least 24 by 24 |
 
-  Spacing between targets is not relied on, which is stricter than PRD-A6 allows.
-- Reason: WCAG 2.5.8 (PRD-A6, section 4.3).
+  Spacing between targets is not relied on, which is stricter than PRD-A6 allows. A press on a box's label away
+  from the box is the box's: on a row box's label it emits one `onselectrow`, on the header box's one `onselectpage`,
+  and it toggles a filter option or a chooser entry. The label of a row box and of the header box (class `sdt-box`,
+  THEME-50) is a block across its cell's content width, at least 24 px tall, with no style a user sees: each box is
+  where it is drawn without the label, within 1 px, and no row is taller; a press on one label and a Shift press on
+  another select no text. Stated limit: Firefox passes no press with a
+  modifier from a label to its box, so a Shift press on a row box's label away from the box emits nothing there
+  (Chromium and WebKit emit SEL-04's range event); a Shift press on the box itself is a range in every engine.
+- Reason: WCAG 2.5.8 (PRD-A6, section 4.3); its Understanding document defines a target as the "region of the display
+  that will accept a pointer action", and a label passes its press to its box.
 - Layer: real browser (Chromium, Firefox, WebKit).
 - Traces: PRD-A6, PRD-A1.
 
