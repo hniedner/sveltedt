@@ -1,0 +1,380 @@
+import { fireEvent, render, screen } from "@testing-library/svelte";
+import { hydrate, tick, unmount } from "svelte";
+import { describe, expect, it, vi } from "vitest";
+import Probe from "../../../test/LocalSourceProbe.svelte";
+import type {
+  ProbeHandoff,
+  ProbeOptions as Options,
+  ProbeRow as Row,
+} from "../../../test/local-probe.ts";
+import { useConsoleErrors } from "../../../test/console-spy.ts";
+import { plant, serverBody } from "../../../test/server-html.ts";
+import { wanted } from "../../../test/wanted.svelte.ts";
+import type { DataTableQuery, DataTableSortEntry } from "../types.ts";
+
+// The tests of the local source's query, read and written (spec/local.md, section 7, LOCAL-52 to LOCAL-56), and the two
+// example rows of LOCAL-35 and LOCAL-37 that name it. Each row first asserts what only the source's own `query` gives
+// (its defaults filled, or the page a write shows), so it is red while `query` is a plain property of the source.
+const R = (n = 25): Row[] =>
+  Array.from({ length: n }, (_, i) => ({ id: `r${i}` }));
+useConsoleErrors();
+
+function mount(options: Options = {}, initial: Row[] = R()) {
+  const onerror = vi.fn<(error: unknown) => void>();
+  const view = render(Probe, {
+    initial,
+    options: { query: { limit: 10 }, onerror, ...options },
+  });
+  return { ...view, onerror, probe: view.component as unknown as ProbeHandoff };
+}
+
+// A query with every field, its defaults filled
+const full = (query: DataTableQuery): Required<DataTableQuery> => ({
+  sort: [],
+  filters: {},
+  search: "",
+  offset: 0,
+  ...query,
+});
+const idDesc: DataTableSortEntry = { id: "id", direction: "desc" };
+const objAsc: DataTableSortEntry = { id: "obj", direction: "asc" };
+// A query that breaks its type, as one parsed from an address would
+const broken = (query: unknown): DataTableQuery => query as DataTableQuery;
+
+// What the page shows: the ids of the rows and the pager's line
+const range = (from: number, to: number): string[] =>
+  Array.from({ length: Math.abs(to - from) + 1 }, (_, i) => {
+    return `r${from + (to < from ? -i : i)}`;
+  });
+const ids = (root: ParentNode = document.body): string[] =>
+  [...root.querySelectorAll("tbody tr")]
+    .map((tr) => tr.querySelector("td")?.textContent ?? "")
+    .filter((text) => /^r\d+$/.test(text));
+const line = (root: ParentNode = document.body): string =>
+  [...root.querySelectorAll("nav span")]
+    .map((span) => span.textContent.trim())
+    .filter((text) => text.startsWith("Showing"))
+    .join("");
+const click = (name: string | RegExp) =>
+  fireEvent.click(screen.getByRole("button", { name }));
+const page = (n: number) => click(`Page ${n}`);
+const message = (error: unknown): string => (error as Error).message;
+
+// Writes `query` to the source and lets the page update
+async function write(probe: ProbeHandoff, query: unknown): Promise<void> {
+  probe.source().query = broken(query);
+  await tick();
+}
+
+// @spec("LOCAL-52")
+describe("LOCAL-52", () => {
+  it("gives every field with its default, the sort being the table's own", () => {
+    const { probe } = mount();
+    const { query, table } = probe.source();
+    expect(query).toEqual(full({ limit: 10 }));
+    expect(query.sort).toBe(table.sort);
+  });
+  it("gives a new object with the page asked for, then the same object for the same page again", async () => {
+    const { probe } = mount();
+    const created = probe.source().query;
+    expect(created).toEqual(full({ limit: 10 }));
+    await page(2);
+    const second = probe.source().query;
+    expect(second).toEqual(full({ limit: 10, offset: 10 }));
+    expect(second).not.toBe(created);
+    probe.source().pager?.onpage(10);
+    await tick();
+    expect(ids()).toEqual(range(10, 19));
+    expect(probe.source().query).toBe(second);
+  });
+  it("gives the same object after a refused intent", async () => {
+    const { probe, onerror } = mount();
+    const before = probe.source().query;
+    expect(before).toEqual(full({ limit: 10 }));
+    await click("Obj");
+    expect(onerror).toHaveBeenCalledTimes(1);
+    expect(probe.source().query).toBe(before);
+  });
+});
+
+// @spec("LOCAL-53")
+describe("LOCAL-53", () => {
+  const rows: [string, unknown, string[], string, Partial<DataTableQuery>][] = [
+    [
+      "a limit and a search",
+      { limit: 5, search: "r1" },
+      ["r1", ...range(10, 13)],
+      "Showing 1 to 5 of 11 rows (filtered from 25 total rows)",
+      { limit: 5, search: "r1", sort: [] },
+    ],
+    [
+      "a sort and an offset",
+      { sort: [idDesc], offset: 20, limit: 10 },
+      range(4, 0),
+      "Showing 21 to 25 of 25 rows",
+      { sort: [idDesc], offset: 20, limit: 10 },
+    ],
+    [
+      "an offset past the total",
+      { offset: 30, limit: 10 },
+      range(0, 9),
+      "Showing 1 to 10 of 25 rows",
+      { offset: 0, limit: 10 },
+    ],
+  ];
+  it.each(rows)(
+    "answers %s at once, the page 2 shown before replaced",
+    async (_row, written, shown, info, held) => {
+      const { probe, onerror } = mount();
+      await page(2);
+      expect(ids()).toEqual(range(10, 19));
+      await write(probe, written);
+      expect(probe.source().query).toEqual(full(held as DataTableQuery));
+      expect(ids()).toEqual(shown);
+      expect(line()).toBe(info);
+      expect(probe.source().table.status).toBe("ready");
+      expect(onerror).not.toHaveBeenCalled();
+    },
+  );
+  it.each([
+    ["sorted by obj", { sort: [objAsc], limit: 10 }],
+    ["with the filters { id: null }", { filters: { id: null }, limit: 10 }],
+  ])(
+    "answers a query written after a creation failure that was created %s, with creation's onerror the only one",
+    async (_row, created) => {
+      const { probe, onerror } = mount({ query: broken(created) });
+      expect(probe.source().table.status).toBe("failed");
+      expect(onerror).toHaveBeenCalledTimes(1);
+      await write(probe, { limit: 10 });
+      expect(probe.source().query).toEqual(full({ limit: 10 }));
+      expect(ids()).toEqual(range(0, 9));
+      expect(probe.source().table.status).toBe("ready");
+      expect(onerror).toHaveBeenCalledTimes(1);
+    },
+  );
+  it("answers a query written in the probe's script at once, with no onerror", () => {
+    const { probe, onerror } = mount({
+      oncreate: (source) => {
+        source.query = { limit: 5 };
+      },
+    });
+    expect(probe.source().query).toEqual(full({ limit: 5 }));
+    expect(ids()).toEqual(range(0, 4));
+    expect(onerror).not.toHaveBeenCalled();
+  });
+  it("shows the script's query in the server render and keeps it through hydration, with no onerror", async () => {
+    const oncreate: Options["oncreate"] = (source) => {
+      source.query = { limit: 5 };
+    };
+    const body = await serverBody("LocalSourceProbe.svelte", {
+      initial: R(),
+      options: { query: { limit: 10 }, oncreate },
+    });
+    const target = document.body.appendChild(document.createElement("div"));
+    const onerror = vi.fn();
+    let app: ReturnType<typeof hydrate> | undefined;
+    try {
+      plant(target, body);
+      expect(ids(target)).toEqual(range(0, 4));
+      const kept = target.querySelector("tbody tr");
+      app = hydrate(Probe, {
+        target,
+        props: {
+          initial: R(),
+          options: { query: { limit: 10 }, onerror, oncreate },
+        },
+      });
+      await tick();
+      expect(ids(target)).toEqual(range(0, 4));
+      expect(target.querySelector("tbody tr")).toBe(kept);
+      expect(onerror).not.toHaveBeenCalled();
+    } finally {
+      if (app) await unmount(app);
+      target.remove();
+    }
+  });
+});
+
+// @spec("LOCAL-54")
+describe("LOCAL-54", () => {
+  const rows: [string, unknown, RegExp][] = [
+    ["null", null, /object/],
+    ["a null filter", { filters: { id: null }, limit: 10 }, /filter/],
+    [
+      "a sort direction that is no direction",
+      { sort: [{ id: "id", direction: "asc,(select 1)" }], limit: 10 },
+      /sort/,
+    ],
+    ["the limit 0", { limit: 0 }, /limit/],
+    [
+      "a sort on an id the map lacks",
+      { sort: [{ id: "nope", direction: "asc" }], limit: 10 },
+      /nope/,
+    ],
+    ["a sort no order covers", { sort: [objAsc], limit: 10 }, /obj/],
+  ];
+  it.each(rows)(
+    "calls onerror once for %s and changes nothing",
+    async (_row, written, named) => {
+      const { probe, onerror } = mount();
+      await page(2);
+      const before = probe.source().query;
+      expect(before).toEqual(full({ limit: 10, offset: 10 }));
+      await write(probe, written);
+      expect(onerror).toHaveBeenCalledTimes(1);
+      expect(onerror.mock.calls[0]?.[0]).toBeInstanceOf(Error);
+      expect(message(onerror.mock.calls[0]?.[0])).toMatch(named);
+      expect(probe.source().query).toBe(before);
+      expect(ids()).toEqual(range(10, 19));
+      expect(line()).toBe("Showing 11 to 20 of 25 rows");
+      expect(probe.source().table.status).toBe("ready");
+    },
+  );
+  it("calls onerror once before the script ends for a sort on an unknown id written there, and shows the first page", () => {
+    let atScript = -1;
+    const onerror = vi.fn<(error: unknown) => void>();
+    const { probe } = mount({
+      onerror,
+      oncreate: (source) => {
+        source.query = {
+          sort: [{ id: "nope", direction: "asc" }],
+          limit: 10,
+        };
+        atScript = onerror.mock.calls.length;
+      },
+    });
+    expect(probe.source().query).toEqual(full({ limit: 10 }));
+    expect(atScript).toBe(1);
+    expect(onerror).toHaveBeenCalledTimes(1);
+    expect(ids()).toEqual(range(0, 9));
+  });
+});
+
+// @spec("LOCAL-55")
+describe("LOCAL-55", () => {
+  // Rows whose `id` getter counts its reads
+  function counted() {
+    const state = { reads: 0 };
+    class Counted {
+      readonly name: string;
+      constructor(name: string) {
+        this.name = name;
+      }
+      get id(): string {
+        state.reads += 1;
+        return this.name;
+      }
+    }
+    return { state, list: R().map((row) => new Counted(row.id as string)) };
+  }
+  const text = { kind: "text", text: "r1" } as const;
+  const none = { kind: "categorical", selected: [] } as const;
+
+  it("does nothing for a copy of the query held, a default given as undefined: no row read, the same objects", async () => {
+    const { state, list } = counted();
+    const { probe, onerror } = mount({}, list);
+    await page(2);
+    const { query, table } = probe.source();
+    expect(query).toEqual(full({ limit: 10, offset: 10 }));
+    const rowsBefore = table.rows;
+    const reads = state.reads;
+    await write(probe, { offset: 10, limit: 10, search: undefined });
+    expect(state.reads).toBe(reads);
+    expect(onerror).not.toHaveBeenCalled();
+    expect(probe.source().query).toBe(query);
+    expect(probe.source().table.rows).toBe(rowsBefore);
+  });
+  it("does nothing for the same filters in another key order", async () => {
+    const { state, list } = counted();
+    const { probe, onerror } = mount(
+      { query: { filters: { id: text, obj: none }, limit: 10 } },
+      list,
+    );
+    const { query, table } = probe.source();
+    expect(query).toEqual(
+      full({ filters: { id: text, obj: none }, limit: 10 }),
+    );
+    const rowsBefore = table.rows;
+    const reads = state.reads;
+    await write(probe, { filters: { obj: none, id: text }, limit: 10 });
+    expect(state.reads).toBe(reads);
+    expect(onerror).not.toHaveBeenCalled();
+    expect(probe.source().query).toBe(query);
+    expect(probe.source().table.rows).toBe(rowsBefore);
+  });
+  it("answers no query that equals one which breaks its type: the same query again is no change, reported once", async () => {
+    const created = { sort: [objAsc], limit: 10 };
+    const { probe, onerror } = mount({ query: created });
+    expect(probe.source().query).toEqual(full(created));
+    expect(onerror).toHaveBeenCalledTimes(1);
+    await write(probe, created);
+    expect(onerror).toHaveBeenCalledTimes(1);
+    expect(probe.source().table.status).toBe("failed");
+  });
+  it("answers the query held when it fails again: the limit 0 is reported once more", async () => {
+    const created = { limit: 0 };
+    const { probe, onerror } = mount({ query: created });
+    expect(probe.source().query).toEqual(full(created));
+    expect(onerror).toHaveBeenCalledTimes(1);
+    await write(probe, created);
+    expect(onerror).toHaveBeenCalledTimes(2);
+    expect(probe.source().table.status).toBe("failed");
+  });
+});
+
+// @spec("LOCAL-56")
+describe("LOCAL-56", () => {
+  it("does not run the writing effect again on a sort, which stays, and still follows its own state", async () => {
+    wanted.search = "";
+    const follow = vi.fn(() => ({ limit: 10, search: wanted.search }));
+    const { probe } = mount({ follow });
+    await tick();
+    expect(probe.source().query).toEqual(full({ limit: 10 }));
+    expect(follow).toHaveBeenCalledTimes(1);
+    probe.source().table.onsort([idDesc]);
+    await tick();
+    expect(follow).toHaveBeenCalledTimes(1);
+    expect(probe.source().table.sort).toEqual([idDesc]);
+    expect(ids()).toEqual(range(24, 15));
+    wanted.search = "r1";
+    await tick();
+    expect(follow).toHaveBeenCalledTimes(2);
+    expect(probe.source().query).toEqual(full({ limit: 10, search: "r1" }));
+  });
+});
+
+// @spec("LOCAL-35")
+describe("LOCAL-35, a reset after a write over a failed creation", () => {
+  it("shows the first page, the sort restored being none, with no onerror after creation's", async () => {
+    const { probe, onerror } = mount({
+      query: broken({ sort: "name", limit: 10 }),
+    });
+    expect(probe.source().table.status).toBe("failed");
+    expect(onerror).toHaveBeenCalledTimes(1);
+    await write(probe, { limit: 10 });
+    expect(probe.source().query).toEqual(full({ limit: 10 }));
+    await page(2);
+    expect(ids()).toEqual(range(10, 19));
+    await click("Reset table");
+    expect(ids()).toEqual(range(0, 9));
+    expect(probe.source().query).toEqual(full({ limit: 10 }));
+    expect(onerror).toHaveBeenCalledTimes(1);
+  });
+});
+
+// @spec("LOCAL-37")
+describe("LOCAL-37, a query that is null", () => {
+  it("is held as {} and calls onerror once, before creation ends, with an Error naming the limit", () => {
+    // Creation must not throw: the failure goes to onerror
+    let mounted: ReturnType<typeof mount> | undefined;
+    expect(() => {
+      mounted = mount({ query: broken(null) });
+    }).not.toThrow();
+    const { probe, onerror } = mounted ?? mount({ query: broken(null) });
+    expect(onerror).toHaveBeenCalledTimes(1);
+    expect(onerror.mock.calls[0]?.[0]).toBeInstanceOf(Error);
+    expect(message(onerror.mock.calls[0]?.[0])).toMatch(/limit/);
+    expect(probe.afterCreation()).toBe(1);
+    expect(probe.source().table.status).toBe("failed");
+  });
+});

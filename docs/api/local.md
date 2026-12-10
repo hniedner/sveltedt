@@ -51,6 +51,54 @@ A search applies as the user types.
 
 `'ready'` while a page is answered, `'failed'` while none is: the source never loads, so never `'loading'`.
 
+#### Accessors
+
+##### query
+
+###### Get Signature
+
+> **get** **query**(): `Required`\<[`DataTableQuery`](sveltedt.md#datatablequery)\>
+
+The query held, every field given, with the props' own values (`query.sort` is `table.sort`; `offset` and `limit`
+are the pager's). The same object while the query is unchanged. Read it from the returned object, never
+destructured: it is a getter. While an initial query that the rows cannot answer is held, it reads as given (a
+value not to write back into the page's address). The source keeps the lists and objects it was given: replace
+them, never change them in place.
+
+###### Returns
+
+`Required`\<[`DataTableQuery`](sveltedt.md#datatablequery)\>
+
+###### Set Signature
+
+> **set** **query**(`query`): `void`
+
+Writes a whole query: a field left out takes its default, not its current value, so change one field with
+`source.query = { ...source.query, offset: 20 }`. It is answered at once: the rows, the pager and `status`
+`'ready'`, also after a failure. The offset is taken as given, unless it is at or past the total: then the page
+starts at the first page, as at creation (the connection helper keeps it as given: only its server knows the
+total). A query equal in value to the one held does nothing. A query the rows cannot answer (one that breaks its
+type, a column id the map lacks, a value no sort orders) calls `onerror` once and changes nothing. In the
+component's script it is answered at once, as creation is, also during a server render. A write never makes an
+`$effect` depend on the source's state; read `query` inside `untrack` when the effect spreads it, or the effect
+runs again on each change the user makes.
+
+A query read from the page's address is text anyone can put in a link: build it field by field from what you
+parsed (sort ids of the table's sortable columns, each once, with their allowed directions; filters of the kinds
+and options each column's filter has; a limit from your page sizes), never pass parsed JSON through.
+
+###### Parameters
+
+###### query
+
+[`DataTableQuery`](sveltedt.md#datatablequery)
+
+The whole query to hold; a field left out takes its default.
+
+###### Returns
+
+`void`
+
 ***
 
 ### LocalSourceOptions

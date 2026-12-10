@@ -16,6 +16,10 @@ export interface ProbeOptions {
   onerror?: LocalSourceOptions<ProbeRow>["onerror"];
   // What `rows` returns of the probe's list; it runs again whenever the list or `touch` changes
   rows?: (list: readonly ProbeRow[]) => readonly ProbeRow[];
+  // Called with the source in the probe's script, right after createLocalSource returns
+  oncreate?: (source: LocalSource<ProbeRow>) => void;
+  // An `$effect` of the probe writes the query it returns to `source.query`
+  follow?: () => DataTableQuery;
 }
 // What the probe exports: the test's handoff
 export interface ProbeHandoff {
