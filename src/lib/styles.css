@@ -127,8 +127,7 @@
 }
 
 /* The skip link: hidden as the caption is while it has no focus; focused, it lies over the root's first corner, so
-   the line above the region does not move, as large as a pointer target (A11Y-39). Its target draws nothing: it is
-   empty, and its focus is the end of a press, not a control's (A11Y-48) */
+   the line above the region does not move, as large as a pointer target (A11Y-39) */
 /* @spec("A11Y-46") */
 .sdt {
   position: relative;
@@ -161,11 +160,6 @@
   padding: 0.375em 0.625em;
   background-color: var(--sdt-surface, Canvas);
   color: var(--sdt-text, CanvasText);
-}
-
-/* @spec("A11Y-48") */
-.sdt-skip-target {
-  outline: none;
 }
 
 /* The rows are reached through the table's own children, so the empty message's row (no class) and no row of a table

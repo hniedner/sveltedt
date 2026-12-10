@@ -1181,10 +1181,5 @@ The data table. Its props are {@link DataTableProps}.
     </div>
   {/if}
   <!-- The skip link's target: focusable by script only, and empty -->
-  <div
-    class="sdt-skip-target"
-    id="{rootId}-end"
-    tabindex="-1"
-    bind:this={skipTarget}
-  ></div>
+  <div id="{rootId}-end" tabindex="-1" bind:this={skipTarget}></div>
 </div>
