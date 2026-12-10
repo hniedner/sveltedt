@@ -1016,7 +1016,8 @@ the count until the next change of the query or end of a load, with no delay of 
   narrows the rows before the source) changes the total with no change of the query, so nothing is spoken; writing it
   through the table's search or filters, or setting `busy` while its answer loads, makes it a change A11Y-05 counts.
   A consumer that answers a query change later than 400 ms without setting `busy` has the old line spoken and the new
-  one held empty (a sort, then the total 58 at 700 ms: "Showing 1 to 10 of 57 rows" at 400 ms, then empty) (the `busy` doc says to set it). `messages` that change the line's words with no change of the query hold it empty too.
+  one held empty, as the `busy` doc warns: a sort, then the total 58 at 700 ms, says "Showing 1 to 10 of 57 rows" at
+  400 ms and then nothing. `messages` that change the line's words with no change of the query hold it empty too.
 - Reason: PRD-A4 asks for the answer to the user's change: on a paged table, where the rows stand, as the pager's line
   shows it (one function builds both). Sources build a new `pageInfo` on each read, so values are compared. A total
   that changes by itself (rows pushed or polled) is no answer to the user, and speaking each tick would make the count
