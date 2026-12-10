@@ -16,11 +16,14 @@
   sends it; a different query written there drops a first page given as `answer`. A write in an `$effect` never makes
   that effect depend on the helper. See "Reading and writing the query" in
   https://github.com/hniedner/sveltedt/blob/main/docs/guides/connect-a-server.md.
-- A written query is checked against its type: one whose sort, filters, search, offset or limit the type does not allow
-  (a sort direction other than `asc` and `desc`, an object as the search, a negative offset, a limit of 0) is refused,
-  `onerror` is called once with an `Error` naming the field, and nothing changes or is sent; before mount the refusal is
-  reported at mount. Build a query read from the page's address field by field from your table's columns and page sizes,
-  and never pass parsed JSON through: anyone can put text in a link.
+- A query is checked against its type: a written one, the `query` option and the query given to
+  `createConnectionRequest`. One whose sort, filters, search, offset or limit the type does not allow (a sort direction
+  other than `asc` and `desc`, an object as the search, a negative offset, a limit of 0) is refused: the helper
+  calls `onerror` once with an `Error` naming the field and nothing changes or is sent, and `createConnectionRequest`
+  throws that `Error`. A written query refused before mount, and a refused `query` option, are reported at mount,
+  where the option leaves the table `'failed'`. "Reset table" restores no sort when the initial one was refused.
+  Build a query read from the page's address field by field from your table's columns and page sizes, and never pass
+  parsed JSON through: anyone can put text in a link.
 
 ## Upgrade impact
 
@@ -28,6 +31,9 @@ Not breaking. The row boxes are now inside `td > label.sdt-box` and the header b
 instead of directly in their cell: a selector of yours that expects the checkbox as the cell's child (for example
 `td > input[type="checkbox"]` or `th > input[type="checkbox"]`) needs `.sdt-box > input` instead.
 The connection helper's `query` is new and changes nothing for a page that does not use it.
+`createConnectionRequest` now throws for a query that breaks its type instead of sending it, with the message `onerror`
+gets, which names the field; a `query` option that breaks its type is now refused at mount instead of sent. Neither is
+breaking for queries of the declared type.
 
 ## Security
 

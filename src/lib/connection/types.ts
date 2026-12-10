@@ -94,8 +94,11 @@ interface ConnectionBaseOptions {
   /** The column map: entry `i` describes the backend's column `i`. */
   readonly columns: readonly ConnectionColumn[];
   /**
-   * The initial query, read once, at creation. Unlike a written `query`, it is not checked against its type: build one
-   * read from the page's address field by field, as the returned `query`'s setter says.
+   * The initial query, read once, at creation. One whose fields break its type is refused as a sort on a column id no
+   * map entry serves is: the table is failed (from creation with `answer` given, else after mount) and sends nothing,
+   * `onerror` is called once, at mount, and the returned `query` reads it as given (a value not to write back into
+   * the page's address) until a valid query replaces it: one written, or one a sort, a search, a filter or "Reset table"
+   * asks for that changes the fields refused ("Reset table" restores no sort when the initial sort was refused).
    */
   readonly query: ConnectionQuery;
   /**
@@ -233,7 +236,8 @@ export interface Connection<Row> {
    * fields break its type (plain JavaScript, or text parsed from the address) is refused, naming the field: `onerror`
    * once, nothing changes, nothing is sent; so is a sort or filter on a column id no map entry serves, as
    * `table.onsort` refuses it. Otherwise the query becomes the one written and one request is sent for it, aborting a
-   * running one; the offset is taken as given. "Reset table" still restores the sort of `options.query`.
+   * running one; the offset is taken as given. "Reset table" still restores the sort of `options.query`, or none if
+   * that sort was refused.
    *
    * A query read from the page's address is text anyone can put in a link: build it field by field from what you
    * parsed (sort ids of the table's sortable columns, each once, with their allowed directions; filters of the kinds

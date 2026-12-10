@@ -50,9 +50,14 @@ export function createConnection<Row = unknown>(
   // The current query, one object replaced as a whole, so a read gets the same object until it changes (CONN-46). Not
   // a `$derived` over five fields: on the server a derived created during the render is computed once, so a write in
   // the script would not reach it, and after unmount a derived is no longer recomputed
-  let query = $state.raw<HeldQuery>(hold(options.query));
-  // The sort of the query, which a reset restores (CONN-14)
-  const initialSort = query.sort;
+  // A query that is not an object is held as the empty one, whose missing limit refuses every load (CONN-54)
+  let query = $state.raw<HeldQuery>(
+    hold(Object(options.query) as DataTableQuery),
+  );
+  // The sort of the query, which a reset restores (CONN-14); none when it breaks its type, so a reset can recover from
+  // an initial query CONN-54 refused
+  const initialSort =
+    misfit({ sort: query.sort, limit: 1 }) instanceof Error ? [] : query.sort;
   // Whether a first page was given and still answers the query: the mount below follows what creation did, unless a
   // different query written before it dropped the page (CONN-52)
   let given = options.answer !== undefined;
@@ -111,11 +116,15 @@ export function createConnection<Row = unknown>(
       fail(thrown);
     }
   }
+  // Whether `next` is the query held in value; a held query whose fields break its type, an initial one refused
+  // (CONN-54), is the same as no other, so a valid query written or asked for replaces it
+  const unchanged = (next: HeldQuery): boolean =>
+    !(misfit(query) instanceof Error) && sameQuery(next, query);
   // Applies an intent's rule to the query held here (the rules are shared with the other helpers) and sends it
   function apply(intent: QueryIntent): void {
     const next = nextQuery(query, intent);
     // An intent that changes no field keeps the object, so a reader of `query` sees no change (CONN-46)
-    if (!sameQuery(next, query)) query = next;
+    if (!unchanged(next)) query = next;
     load();
   }
   const onpage = (next: number): void => apply({ kind: "page", offset: next });
@@ -264,7 +273,7 @@ export function createConnection<Row = unknown>(
       untrack(() => {
         const next = misfit(written);
         if (next instanceof Error) return refuse(next);
-        if (!sameQuery(next, query)) write(next);
+        if (!unchanged(next)) write(next);
       });
     },
     reload: load,
