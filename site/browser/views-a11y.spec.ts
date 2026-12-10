@@ -1,6 +1,7 @@
 // The views statements of spec/table.md section 16 on the full page (spec/site.md FULL-01): every feature on, 30 rows,
-// no dialog open unless a test opens one. This part: the focus indicator of every control (A11Y-45). The pointer
-// targets' size, the clipping check, the spacing view, right to left and the loading states come later.
+// no dialog open unless a test opens one. This part: the focus indicator of every control (A11Y-45) and the clipping
+// check in the zoom and 320 views (A11Y-40, A11Y-41, A11Y-49). The pointer targets' size, the spacing view, right to
+// left and the loading states come later.
 import {
   expect,
   test,
@@ -8,6 +9,7 @@ import {
   type Locator,
   type Page,
 } from "./fixture.ts";
+import { clipping, type Clipping } from "./clipping.ts";
 import { alphaOf, tabKey } from "./reads.ts";
 
 const DEFAULT = { viewport: { width: 1280, height: 800 } };
@@ -231,4 +233,86 @@ test.describe("A11Y-45: every control but the region shows a visible focus indic
         missed: [],
       });
     });
+});
+
+// The zoom view (200 %) and the 320 view of PRD section 4.3
+const ZOOM = { viewport: { width: 640, height: 400 }, deviceScaleFactor: 2 };
+const NARROW = { viewport: { width: 320, height: 256 }, deviceScaleFactor: 4 };
+
+// A pass: nothing found, and each part measured something, so a check that finds nothing to measure fails
+function expectClear(found: Clipping): void {
+  const { measured, skipped, ...lists } = found;
+  expect(lists).toEqual({
+    overflow: [],
+    spill: [],
+    overlap: [],
+    outside: [],
+    dialog: "",
+    shownHidden: [],
+  });
+  for (const [part, count] of Object.entries(measured))
+    expect(
+      count,
+      `could not check: part ${part} measured nothing`,
+    ).toBeGreaterThan(0);
+}
+
+// One text filter on Name and one option of Code's categorical filter, applied through their dialogs, so the badges
+// show for parts (c) and (d)
+async function withBadges(page: Page): Promise<void> {
+  await trigger(page, "Filter Name").click();
+  await page.getByLabel("Filter Name text").fill("a");
+  await page.keyboard.press("Escape");
+  await trigger(page, "Filter Code").click();
+  await page.getByRole("dialog").getByRole("checkbox", { name: "K-1" }).check();
+  await page.keyboard.press("Escape");
+  await expect(page.getByRole("dialog")).toHaveCount(0);
+  await expect(
+    page.getByRole("button", { name: /^Clear filter / }),
+    "could not check: the badges do not show",
+  ).toHaveCount(2);
+  await expect(page.locator("table tbody tr").first()).toBeVisible();
+}
+
+// The progress indicator half of A11Y-40's and A11Y-41's examples ("Still loading", "Cancel") needs the full page's
+// loading state and comes later: the spec's trace row gives PRD-A11 in part until then
+// @spec("A11Y-40")
+test.describe("A11Y-40: in the zoom view the clipping check passes", () => {
+  test.use(ZOOM);
+  test("the full page with two filters applied", async ({ page }) => {
+    await start(page);
+    await withBadges(page);
+    expectClear(await clipping(page));
+  });
+});
+
+// @spec("A11Y-41")
+test.describe("A11Y-41: in the 320 view the clipping check passes", () => {
+  test.use(NARROW);
+  test("the full page with two filters applied", async ({ page }) => {
+    await start(page);
+    await withBadges(page);
+    expectClear(await clipping(page));
+  });
+});
+
+// Each dialog opened by its trigger and left open while the check runs; the spacing view's row comes later
+// @spec("A11Y-49")
+test.describe("A11Y-49: with each dialog open the clipping check passes and the dialog lies within the viewport", () => {
+  for (const [view, use] of [
+    ["zoom", ZOOM],
+    ["320", NARROW],
+  ] as const)
+    for (const name of DIALOGS)
+      test(`the ${view} view, the dialog of "${name}" open`, async ({
+        browser,
+      }) => {
+        const context = await browser.newContext(use);
+        const page = await context.newPage();
+        await start(page);
+        await trigger(page, name).click();
+        await expect(page.getByRole("dialog")).toBeVisible();
+        expectClear(await clipping(page));
+        await context.close();
+      });
 });
