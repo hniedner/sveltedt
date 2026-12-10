@@ -5966,7 +5966,7 @@ such sticky control is that control or inside it, unless an open dialog covers t
 viewport is not drawn and is not read; each check reads at least one centre inside the viewport. A reading of (a)
 for a dialog that scrolls by design is A11Y-49's. "The dialogs" are the filter dialog of the text filter's column,
 the filter dialog of the categorical filter's column and the column chooser. The views with density "compact" and the
-variants are section 18's (THEME-22, THEME-42 to THEME-45).
+variants are section 18's (THEME-22, THEME-42 to THEME-45). The spacing view has the default view's size.
 
 **A11Y-39** Every pointer target of the component MUST be at least 24 by 24 CSS px while it is shown. A checkbox's
 target is the `label` that wraps it, which every checkbox of the component has.
@@ -6015,7 +6015,8 @@ target is the `label` that wraps it, which every checkbox of the component has.
 - Traces: PRD-A11, PRD-A1.
 
 **A11Y-42** In the spacing view, the clipping check MUST pass.
-- Example: the spacing view, as A11Y-40, after the test has asserted the spacing values on a body cell.
+- Example: the spacing view, as A11Y-40, after the test has asserted the spacing values on a body cell, or, in the
+  loading state, which shows no rows, on a header cell.
 - Reason: WCAG 1.4.12 (PRD-A11).
 - Layer: real browser (Chromium, Firefox, WebKit).
 - Traces: PRD-A11, PRD-A1.
@@ -7706,7 +7707,7 @@ state in their own statements.
 | PRD-B13 | SEL-01, SEL-06, SEL-02, SEL-03, SEL-07, SEL-08, SEL-04, SEL-05, SEL-09, SEL-10, SEL-12, SEL-13, SEL-14, ROWS-08 | in full |
 | PRD-B14 | STK-01, STK-04, STK-09, STK-10, STK-03, STK-05, STK-06, STK-07, STK-08, STK-11, STK-13, STK-16, STK-17, STK-18, STK-19 | in part: the warning's absence from a production build is CON-14 of `spec/package.md` |
 | PRD-D3 | STK-10 | in part: the warning for design D's layout duty; the accessibility statement itself comes with the documentation group |
-| PRD-A11 | STK-04, A11Y-40, A11Y-41, A11Y-42, A11Y-49, THEME-42 | in part, by the clipping check of PRD section 4.3, which tests overlap between controls only: the progress indicator examples of A11Y-40 and A11Y-41 come with a later part (#771) |
+| PRD-A11 | STK-04, A11Y-40, A11Y-41, A11Y-42, A11Y-49, THEME-42 | in part, by the clipping check of PRD section 4.3, which tests overlap between controls only |
 | PRD-B28 | FTR-01, FTR-02, FTR-03, FTR-04, FTR-05, FTR-06, FTR-07, FTR-08, FTR-09, STK-19 | in full |
 | PRD-B27 | CHILD-01, CHILD-02, CHILD-03, CHILD-04, CHILD-05, CHILD-17, CHILD-14, CHILD-15, CHILD-11, CHILD-06, CHILD-07, CHILD-13, CHILD-08, CHILD-12, CHILD-20, CHILD-16, CHILD-18, CHILD-19, CHILD-09, CHILD-10, ROWS-08, A11Y-51 | in full |
 | PRD-B25 | FILT-40, FILT-41, FILT-42, FILT-48, FILT-43, FILT-44, FILT-49, FILT-57, FILT-58, FILT-45, FILT-46, FILT-32, FILT-55, FILT-54, FILT-71, THEME-66 | in full |
