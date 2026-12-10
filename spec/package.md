@@ -1135,8 +1135,8 @@ for the page's server data.
   untrusted text: a `sort` other than those two, a `name` or `search` longer than 255 code points, or an `offset` that
   is not one to nine digits gives that field's default, and other keys are ignored. Its server load
   (`+page.server.ts`) reads the address inside `untrack`, builds the request of its query with
-  `createConnectionRequest`, fetches `/connection/orders` with it and returns of the answer what CON-51's load
-  returns, or no answer when the request cannot be built. The page creates the helper with that query and answer, and
+  `createConnectionRequest` (which cannot throw for a query `parse` built), fetches `/connection/orders` with it and
+  returns of the answer what CON-51's load returns. The page creates the helper with that query and answer, and
   renders `DataTable` (caption "Orders", the Order column sortable ascending and descending, with its text filter) and
   `Pagination` ("Orders pages"). One `$effect` writes the address's query to `connection.query` (an equal query does
   nothing); another writes the helper's query to the address with `goto` when its `format` differs from the
