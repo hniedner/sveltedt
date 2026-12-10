@@ -293,7 +293,7 @@ test.describe("FULL-07, the full page shows the table's loading and stopped stat
     await page.clock.runFor(1000);
     await expect(progress(page)).toHaveCount(1);
     await expect(page.locator("table tbody tr")).toHaveCount(0);
-    await expect(status(page)).not.toContainText("Still loading");
+    await expect(page.getByText("Still loading")).toHaveCount(0);
     await expectNoViolation(page);
   });
 

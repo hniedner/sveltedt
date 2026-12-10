@@ -31,12 +31,7 @@ test.describe("A11Y-11: in forced colours, focus indicators, box states, sort ma
     forcedColors: "active",
     viewport: { width: 1280, height: 800 },
   });
-  test.beforeEach(({ browserName }, testInfo) => {
-    test.skip(
-      browserName !== "chromium" || testInfo.project.name !== "chromium",
-      "stated limit: only the bundled Chromium's forced-colours emulation paints (A11Y-11's reason)",
-    );
-  });
+  // Chromium only: playwright.config.ts leaves this file out of the other projects (A11Y-11's stated limits)
 
   // The full page, 30 rows drawn, the pointer outside the component
   async function start(page: Page): Promise<void> {

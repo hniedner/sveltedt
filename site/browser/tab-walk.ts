@@ -9,11 +9,11 @@ import {
 } from "./fixture.ts";
 import { alphaOf } from "./reads.ts";
 
-// A focus indicator as A11Y-45 reads it: the computed outline, and each box-shadow entry's colour and its largest
-// length (spread or blur; an offset alone draws no ring around the box)
 // A further check of the focused control: its failures, by name. It gives focus back to the control before it returns
 export type Each = (name: string, element: ElementHandle) => Promise<string[]>;
 
+// A focus indicator as A11Y-45 reads it: the computed outline, and each box-shadow entry's colour and its largest
+// length (spread or blur; an offset alone draws no ring around the box)
 type Indicator = {
   outline: { style: string; width: number; color: string };
   shadows: { color: string; size: number }[];

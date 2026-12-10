@@ -107,8 +107,8 @@ export function forcedChecks({
   // so the break takes the border with the outline. Forced colours override caret-color, so Playwright's caret hiding
   // fails in a text field and the caret alone would make focused and unfocused differ (MEASURED in Chromium's
   // emulation): a text field's text start is moved out of its box for the shots. The shots must not scroll the page;
-  // the break comes last, since taking the border away may shrink the page (and clamp its scroll), and the scroll
-  // position is put back. The element ends unfocused; the caller gives focus back, for the next Tab.
+  // the break comes last, since taking the border away may shrink the page (and clamp its scroll), its box is measured
+  // again for its own shots, and the scroll position is put back. The element ends unfocused; the caller gives focus back, for the next Tab.
   async function focusShots(
     page: Page,
     name: string,
@@ -139,10 +139,12 @@ export function forcedChecks({
       "border-style": "none",
       "box-shadow": "0 0 0 3px rgb(255, 0, 0)",
     });
-    const brokenFocused = await shot(page, clip);
+    // Measured again: the break may have moved the element (a clamped scroll), and its shots must hold the element
+    const brokenClip = await clipOf(page, element, 8);
+    const brokenFocused = await shot(page, brokenClip);
     await element.evaluate((el) => (el as HTMLElement).blur());
     await style(element, { "box-shadow": null });
-    const brokenUnfocused = await shot(page, clip);
+    const brokenUnfocused = await shot(page, brokenClip);
     await style(element, { "outline-style": null, "border-style": null });
     if (typed) await style(element, { "text-indent": null });
     await page.evaluate(([x, y]) => window.scrollTo(x ?? 0, y ?? 0), before);
