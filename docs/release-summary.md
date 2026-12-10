@@ -4,9 +4,10 @@
   `sdt-box`, a band across the selection cell's width and at least 24 px tall, so a press anywhere on it is the box's
   press, as WCAG 2.5.8 asks. The label draws nothing and the box keeps its size. On a line of 24 px or more the box
   keeps its place and no row grows; on a shorter line the box sits (24 - line) / 2 px higher. In a table without
-  resizable columns the box column is wider by about 30 % (110 to 143 px in Chromium on the test site's selection
-  page), and the data columns are that much narrower. In Firefox, Shift-click the box itself for a range: Firefox
-  does not forward a Shift-click on the area around it.
+  resizable columns, the box and details columns are now only as wide as their content (44 and 54 px on the test
+  site's selection page, where Chromium drew them 111 and 181 px wide before), and the data columns get the space:
+  Name, Code and Date there are about 20 % wider. In Firefox, Shift-click the box itself for a range: Firefox does
+  not forward a Shift-click on the area around it.
 - A readable and writable query for the connection helper: `createConnection` returns `query`. Reading it gives the
   current query (`sort`, `filters`, `search`, `offset` and `limit`, every field given) as one object that stays the same
   until the query changes; read it from the returned object, not destructured. Writing `connection.query = { ... }`
@@ -29,7 +30,9 @@
 
 Not breaking. The row boxes are now inside `td > label.sdt-box` and the header box inside `th > label.sdt-box`,
 instead of directly in their cell: a selector of yours that expects the checkbox as the cell's child (for example
-`td > input[type="checkbox"]` or `th > input[type="checkbox"]`) needs `.sdt-box > input` instead.
+`td > input[type="checkbox"]` or `th > input[type="checkbox"]`) needs `.sdt-box > input` instead. Without resizable
+columns, the box and details columns no longer take a share of the free width; a layout of yours that relied on their
+width sets it with a rule such as `td.sdt-control, th.sdt-control { inline-size: 4rem }`.
 The connection helper's `query` is new and changes nothing for a page that does not use it.
 `createConnectionRequest` now throws for a query that breaks its type instead of sending it, with the message `onerror`
 gets, which names the field; a `query` option that breaks its type is now refused at mount instead of sent. Neither is

@@ -5206,6 +5206,19 @@ the table's width MUST count it.
 - Layer: real browser (Chromium, Firefox, WebKit).
 - Traces: PRD-B13, PRD-B12.
 
+**SEL-14** While columns are not resizable, the box column MUST be as wide as its content and take no share of the
+table's free width.
+- Examples (the test runs every row; the selection page, selection and row details, no `widths`): row r1's box cell
+  is as wide as its content, the box's label at its 24 px minimum, plus the cell's paddings and borders, within 1 px:
+  at a 1280 px viewport, where the table has free width, 44 px (MEASURED before this statement: 110.75, 113.85 and
+  107.7 px in Chromium, Firefox and WebKit, and 143.5 px with the 24 px label); in the 320 view; without the details
+  column (`?nodetail`); and in the 320 view with Beta's detail row open holding one word wider than the page.
+- Reason: the box column is no data, and a column of controls that takes a share of the free width narrows the data
+  columns for nothing; a narrow control column is what a user of a data table expects (PRD-B13). SEL-12's 40 px
+  stays while columns are resizable.
+- Layer: real browser (Chromium, Firefox, WebKit).
+- Traces: PRD-B13.
+
 **SEL-10** For invalid selection input the table MUST render the alert of RND-05 and write the console line of RND-17
 for the code below.
 - Examples (as RND-05, for the selection props; the test runs every row and every alternative in it: one element with
@@ -5751,6 +5764,15 @@ and the table's width MUST count it, as SEL-12 states for the box column.
 - Layer: real browser (Chromium, Firefox, WebKit).
 - Traces: PRD-B27, PRD-B12.
 
+**CHILD-20** While columns are not resizable, the details column MUST be as wide as its content and take no share of
+the table's free width, as SEL-14 states for the box column.
+- Examples (the test runs every row): SEL-14's views with the details column: row r1's details cell is as wide as its
+  details button plus the cell's paddings and borders, within 1 px, 54 px at 1280 px (MEASURED before this statement:
+  about 181 px).
+- Reason: as SEL-14's (PRD-B27); CHILD-12's 40 px stays while columns are resizable.
+- Layer: real browser (Chromium, Firefox, WebKit).
+- Traces: PRD-B27.
+
 **CHILD-16** The Tab order MUST reach, in each row, its box, its details button and its cells' controls, then the
 controls of its open detail row, before the next row.
 - Example: `selection` given, the Name cells hold a link "Go <name>", `expanded` `['r1']`: Tab from "Select all rows on
@@ -5953,8 +5975,8 @@ target is the `label` that wraps it, which every checkbox of the component has.
   under the pointer, focused and checked), and a press on one label and a Shift press on another select no text. On
   a line of 24 px or more, as the full page's, each box is where it is drawn without the label, within 1 px, and no
   row is taller; on a shorter line the box sits (24 - line) / 2 px higher (on the selection page with a 20 px line:
-  2 px, and no row taller there). Without resizable columns the box column is at least 24 px wide and takes its share
-  of the free width.
+  2 px, and no row taller there). Without resizable columns the box column is as wide as its content, the label's 24 px
+  and the cell's paddings (SEL-14).
   Stated limits: Firefox passes no press with a modifier from a label to its box, so a Shift press on a row box's
   label away from the box emits nothing there (Chromium and WebKit emit SEL-04's range event); a Shift press on the
   box itself is a range in every engine. A browser without the unprefixed `user-select` (the stylesheet sets it in an
@@ -7491,6 +7513,7 @@ records'.
 | SEL-05 | PRD-B13, PRD-B2 |
 | SEL-09 | PRD-B11, PRD-B13 |
 | SEL-12 | PRD-B13, PRD-B12 |
+| SEL-14 | PRD-B13 |
 | SEL-13 | PRD-B13, PRD-B15 |
 | SEL-10 | PRD-B16, PRD-B13 |
 | SEL-11 | PRD-I1 |
@@ -7523,6 +7546,7 @@ records'.
 | CHILD-13 | PRD-B27, PRD-A3 |
 | CHILD-08 | PRD-B27, PRD-B11 |
 | CHILD-12 | PRD-B27, PRD-B12 |
+| CHILD-20 | PRD-B27 |
 | CHILD-16 | PRD-B27, PRD-A3 |
 | CHILD-18 | PRD-B27 |
 | CHILD-19 | PRD-B27, PRD-T17 |
@@ -7640,12 +7664,12 @@ state in their own statements.
 | PRD-A6 | COL-33, A11Y-39, THEME-22 | in full |
 | PRD-A7 | COL-08, COL-22, COL-32 | in full: the two drags are the grip's (COL-14) and the separator's (COL-31); the chooser's buttons (COL-08, COL-32) are their single-pointer ways and, as buttons, their keyboard ways, and the separator's keys (COL-22) a second keyboard way for widths |
 | PRD-I3 | COL-22, I18N-02, I18N-03, THEME-30, STK-06 | in part: sticky columns at the inline start are the sticky group's |
-| PRD-B13 | SEL-01, SEL-06, SEL-02, SEL-03, SEL-07, SEL-08, SEL-04, SEL-05, SEL-09, SEL-10, SEL-12, SEL-13, ROWS-08 | in full |
+| PRD-B13 | SEL-01, SEL-06, SEL-02, SEL-03, SEL-07, SEL-08, SEL-04, SEL-05, SEL-09, SEL-10, SEL-12, SEL-13, SEL-14, ROWS-08 | in full |
 | PRD-B14 | STK-01, STK-04, STK-09, STK-10, STK-03, STK-05, STK-06, STK-07, STK-08, STK-11, STK-13, STK-16, STK-17, STK-18, STK-19 | in part: the warning's absence from a production build is CON-14 of `spec/package.md` |
 | PRD-D3 | STK-10 | in part: the warning for design D's layout duty; the accessibility statement itself comes with the documentation group |
 | PRD-A11 | STK-04, A11Y-40, A11Y-41, A11Y-42, A11Y-49, THEME-42 | in full, by the clipping check of PRD section 4.3, which tests overlap between controls only |
 | PRD-B28 | FTR-01, FTR-02, FTR-03, FTR-04, FTR-05, FTR-06, FTR-07, FTR-08, FTR-09, STK-19 | in full |
-| PRD-B27 | CHILD-01, CHILD-02, CHILD-03, CHILD-04, CHILD-05, CHILD-17, CHILD-14, CHILD-15, CHILD-11, CHILD-06, CHILD-07, CHILD-13, CHILD-08, CHILD-12, CHILD-16, CHILD-18, CHILD-19, CHILD-09, CHILD-10, ROWS-08, A11Y-51 | in full |
+| PRD-B27 | CHILD-01, CHILD-02, CHILD-03, CHILD-04, CHILD-05, CHILD-17, CHILD-14, CHILD-15, CHILD-11, CHILD-06, CHILD-07, CHILD-13, CHILD-08, CHILD-12, CHILD-20, CHILD-16, CHILD-18, CHILD-19, CHILD-09, CHILD-10, ROWS-08, A11Y-51 | in full |
 | PRD-B25 | FILT-40, FILT-41, FILT-42, FILT-48, FILT-43, FILT-44, FILT-49, FILT-57, FILT-58, FILT-45, FILT-46, FILT-32, FILT-55, FILT-54, FILT-71, THEME-66 | in full |
 | PRD-B29 | FILT-52, FILT-18, FILT-64, FILT-12, FILT-47 | in full |
 | PRD-B8 | RND-12, FILT-08, FILT-22, FILT-09, FILT-24, FILT-10, FILT-25, FILT-70, FILT-30, FILT-26, FILT-54, FILT-31, FILT-46, FILT-23, FILT-50, FILT-51, COL-38 | in full |

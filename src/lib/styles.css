@@ -653,6 +653,15 @@
   overflow-wrap: anywhere;
 }
 
+/* Without resizable columns the box column and the details column are as wide as their content and take no share of
+   the free width (SEL-14, CHILD-20): a cell's width of 1 px is its column's minimum, which the content raises. While
+   the columns are resizable the component's width of each header cell wins (SEL-12, CHILD-12) */
+/* @spec("SEL-14") */
+/* @spec("CHILD-20") */
+.sdt-control {
+  inline-size: 1px;
+}
+
 /* While the columns are resizable, the box column and the details column are 40 px wide (SEL-12, CHILD-12): their
    cells drop the inline padding and centre their control, so the details button, 34 px wide at the default font,
    keeps room on each side for its focus indicator; the box column's cells get the same rule. After the cells' paddings
