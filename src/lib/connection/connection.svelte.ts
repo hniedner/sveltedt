@@ -115,10 +115,14 @@ export function createConnection<Row = unknown>(
     }
   }
   // Applies an intent's rule to the query held here (the rules are shared with the other helpers) and sends it
+  // Whether `next` is the query held in value; a held query whose fields break its type, an initial one refused
+  // (CONN-54), is the same as no other, so a valid query written or asked for replaces it
+  const unchanged = (next: HeldQuery): boolean =>
+    !(misfit(query) instanceof Error) && sameQuery(next, query);
   function apply(intent: QueryIntent): void {
     const next = nextQuery(query, intent);
     // An intent that changes no field keeps the object, so a reader of `query` sees no change (CONN-46)
-    if (!sameQuery(next, query)) query = next;
+    if (!unchanged(next)) query = next;
     load();
   }
   const onpage = (next: number): void => apply({ kind: "page", offset: next });
@@ -267,7 +271,7 @@ export function createConnection<Row = unknown>(
       untrack(() => {
         const next = misfit(written);
         if (next instanceof Error) return refuse(next);
-        if (!sameQuery(next, query)) write(next);
+        if (!unchanged(next)) write(next);
       });
     },
     reload: load,

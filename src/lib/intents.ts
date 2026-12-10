@@ -41,17 +41,9 @@ const queryKey = (query: HeldQuery): string =>
     query.limit,
   ]);
 
-/**
- * Whether two held queries are the same in value: the same request, the same page (CONN-49). A query whose fields break
- * its type, which a helper holds after refusing it as its initial one (CONN-54), is the same as no other.
- */
-export function sameQuery(a: HeldQuery, b: HeldQuery): boolean {
-  try {
-    return queryKey(a) === queryKey(b);
-  } catch {
-    return false;
-  }
-}
+/** Whether two held queries are the same in value: the same request, the same page (CONN-49). */
+export const sameQuery = (a: HeldQuery, b: HeldQuery): boolean =>
+  queryKey(a) === queryKey(b);
 
 /** One change of the query, as the table's and the pager's callbacks ask for it. */
 export type QueryIntent =

@@ -758,6 +758,21 @@ describe("CONN-54", () => {
     );
     expect(probe.onerror).toHaveBeenCalledTimes(1);
   });
+  it("takes a Reset and a valid write over refused filters given as a list, whose text equals no filters", () => {
+    const probe = mount({
+      query: { filters: [], limit: 10 } as unknown as DataTableQuery,
+    });
+    expect(probe.onerror).toHaveBeenCalledTimes(1);
+    probe.connection.table.onreset();
+    expect(probe.connection.query).toEqual(full({ limit: 10 }));
+    expect(sent(probe)).toEqual([expect.objectContaining({ draw: "1" })]);
+    const other = mount({
+      query: { filters: [], limit: 10 } as unknown as DataTableQuery,
+    });
+    other.connection.query = { limit: 10 };
+    expect(other.connection.query).toEqual(full({ limit: 10 }));
+    expect(sent(other)).toEqual([expect.objectContaining({ draw: "1" })]);
+  });
   it("clears a refused filter on a reset, which sends the initial sort", () => {
     const probe = mount({
       query: {

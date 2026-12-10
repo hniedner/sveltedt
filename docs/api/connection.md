@@ -228,7 +228,8 @@ are synchronous recursion that ends in a stack overflow.
 The initial query, read once, at creation. One whose fields break its type is refused as a sort on a column id no
 map entry serves is: the table is failed (from creation with `answer` given, else after mount) and sends nothing,
 `onerror` is called once, at mount, and the returned `query` reads it as given (a value not to write back into
-the page's address) until a valid query is written.
+the page's address) until a valid query replaces it: one written, or one a sort, a search, a filter or "Reset table"
+asks for.
 
 ###### Inherited from
 
@@ -351,7 +352,8 @@ are synchronous recursion that ends in a stack overflow.
 The initial query, read once, at creation. One whose fields break its type is refused as a sort on a column id no
 map entry serves is: the table is failed (from creation with `answer` given, else after mount) and sends nothing,
 `onerror` is called once, at mount, and the returned `query` reads it as given (a value not to write back into
-the page's address) until a valid query is written.
+the page's address) until a valid query replaces it: one written, or one a sort, a search, a filter or "Reset table"
+asks for.
 
 ###### Inherited from
 
