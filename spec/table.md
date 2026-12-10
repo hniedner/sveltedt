@@ -4330,8 +4330,10 @@ FILT-63).
 **COL-40** The open column chooser MUST lie under "Columns" with its inline-end edge at the button's where the viewport
 has room for it, and be shown whole and next to the button where it has not; it MUST have the filter dialog's look
 (THEME-52), and in each of its entries the label MUST take the free width, with the buttons of each of the entry's
-lines at the dialog's inline end, each at least 24 by 24 CSS px. While the columns are resizable, every entry, a
-hidden column's too, has a second line holding "Narrower" and "Wider" (COL-32), and its first line is laid out as
+lines at the dialog's inline end, each at least 24 by 24 CSS px and its words on one line. An entry's first line
+holds its box and label; the entry of a column that is not `sticky` has a line of its own for its four move buttons
+(COL-08), two to a line where the four do not fit beside each other. While the columns are resizable, every entry, a
+hidden column's too, has a last line holding "Narrower" and "Wider" (COL-32), and its other lines are laid out as
 without it.
 - Examples (the columns page; the test runs every row; positions within 1 px; "whole" is FILT-34's check of the four
   edges and "next to" FILT-69's; "inset" means the page's `main` element given a padding of 100 px at its inline end
@@ -4345,14 +4347,19 @@ without it.
   | 320 by 700 | inset | next to the button, whole |
   | 1280 by 800 | as served | its `box-sizing`, `padding-*`, `border-*-width`, `border-*-style`, `border-*-color`, `border-*-radius`, `box-shadow`, `background-color` and `color` equal those of the open "Name filter" on the same page |
   | 1280 by 800 | as served, and with `widths` `{}` | in each line of an entry, the last button's inline-end edge at the inline-end edge of the dialog's content box (its border box less its border and padding); each of the entry's buttons at least 24 by 24 CSS px, its `font-size` 0.875 times the dialog's |
-  | 1280 by 800 | with `widths` `{}` | each entry's first line: its box, label and buttons at the places they have without `widths` |
+  | 1280 by 800 | with `widths` `{}` | each entry's box, label and move buttons at the places they have without `widths` |
+  | 1280 by 800, 320 by 700 | as served | in each entry of Code and Date, the box and the label on one line, and the four move buttons below it in two lines of two, "Move to start" and "Move earlier" above "Move later" and "Move to end"; each button one line of text high |
   | 320 by 700 | with `widths` `{}`, the page's 1000 columns (`?many`) | whole, its content scrolling inside it |
 
-  The placement rows run also with `widths` `{}`. With `widths` `{}`, Tab from an entry's box reaches "Move earlier",
-  "Move later", "Narrower" and "Wider" in that order, and a press on a box changes no entry's height. At 320 by 700
+  The placement rows run also with `widths` `{}`. With `widths` `{}`, Tab from an entry's box reaches "Move to start",
+  "Move earlier", "Move later", "Move to end", "Narrower" and "Wider" in that order, and a press on a box changes no
+  entry's height. At 320 by 700
   inset, the chooser is wider than the room before the button's end, so it takes FILT-69's fallbacks. A browser below
   anchor positioning centres it as FILT-69 states, with FILT-69's stated limits.
-- Reason: a second line on every entry keeps the entries under the pointer in place when a box is pressed.
+- Reason: a last line on every entry keeps the entries under the pointer in place when a box is pressed. The four
+  move buttons do not fit beside a label (two take 243 of the line's 258 CSS px beside "Code"; four squeezed in wrap
+  their words onto two lines) and fit two by two on a line of their own (MEASURED 2026-12-10, the full page's chooser
+  at 1280 and in the 320 view).
   "Columns" sits at the end of the line above the table (THEME-60), so a chooser that opens from the button's
   start runs past the viewport and its fallback leaves it at the viewport's edge, away from a button that is not
   (MEASURED 2026-12-05: 100 px apart at 1280 wide, inset, in all three engines). The look is the one the owner
@@ -4553,27 +4560,38 @@ same order.
 - Layer: real browser (Chromium, Firefox, WebKit), since the chooser is among the checks.
 - Traces: PRD-B11, PRD-B2.
 
-**COL-08** The chooser entry of each column that is not `sticky` (section 14) MUST hold the buttons "Move earlier" and "Move later", each named by its
-words and the column's label, and a press MUST emit `oncolumnstate` once with the whole next state.
+**COL-08** The chooser entry of each column that is not `sticky` (section 14) MUST hold the buttons "Move to start",
+"Move earlier", "Move later" and "Move to end", in that order, each named by its words and the column's label, and a
+press MUST emit `oncolumnstate` once with the whole next state. "Move to start" puts the column first among the
+columns that are not `sticky` and "Move to end" last, the others keeping their order.
 - Examples (the test runs every row; `order` not given; one press, as "emits once" defines it):
 
   | Press | `oncolumnstate` receives |
   |---|---|
   | "Move later Name" | `{ hidden: [], order: ['code', 'name', 'date'] }` |
   | "Move earlier Date" | `{ hidden: [], order: ['name', 'date', 'code'] }` |
+  | "Move to start Date" | `{ hidden: [], order: ['date', 'name', 'code'] }` |
+  | "Move to end Name" | `{ hidden: [], order: ['code', 'date', 'name'] }` |
+  | Code hidden; "Move to end Name" | `{ hidden: ['code'], order: ['code', 'date', 'name'] }` |
 
   `order` in the emitted state lists every given column once, in the order shown, and no other id: with `order`
   `['gone', 'date']`, "Move later Date" emits `order: ['name', 'date', 'code']`. The name of each button is its visible words followed by
   the label, so the visible words stay in the name (WCAG 2.5.3).
 - Reason: the keyboard and single-pointer way to reorder (PRD-B11 (a), WCAG 2.5.7), so the grip's drag (COL-14) has
-  both (PRD-A7); one press is one change.
+  both (PRD-A7); one press is one change. "Move to start" and "Move to end" make a far move one press where the step
+  buttons take one per position, 29 from the last place to the first in a 30-column table (PRD-B32); MUI X moves a
+  column to the start or end with Alt+Home and Alt+End (FETCHED 2026-12-10, #460), which PRD-B11 rules out as a
+  modifier key, so they are buttons of the chooser. Their cost: two Tab stops more per entry, seven with resizable
+  columns, 210 in a 30-column table where it was 150 (MEASURED 2026-12-10, the full page's chooser), and an entry of
+  four lines where it had two (COL-40).
 - Layer: real browser (Chromium, Firefox, WebKit).
-- Traces: PRD-B11, PRD-B2, PRD-A1, PRD-A7.
+- Traces: PRD-B11, PRD-B32, PRD-B2, PRD-A1, PRD-A7.
 
-**COL-10** "Move earlier" of the first column that is not `sticky` and "Move later" of the last MUST be `aria-disabled="true"`, and a press
-on either MUST emit nothing and leave focus on it.
-- Example: `order` not given: "Move earlier Name" and "Move later Date" have `aria-disabled="true"`; a press on each
-  calls no callback, and focus stays on the pressed button.
+**COL-10** "Move to start" and "Move earlier" of the first column that is not `sticky`, and "Move later" and "Move to
+end" of the last, MUST be `aria-disabled="true"`, and a press on any of them MUST emit nothing and leave focus on it.
+- Example: `order` not given: "Move to start Name", "Move earlier Name", "Move later Date" and "Move to end Date" have
+  `aria-disabled="true"`, and no other move button has; a press on each of the four calls no callback, and focus stays
+  on the pressed button.
 - Reason: a move that cannot happen does nothing, and a disabled control that dropped focus would lose the user's
   place (as PAGE-05 for the pager).
 - Layer: real browser (Chromium, Firefox, WebKit).
@@ -4582,7 +4600,9 @@ on either MUST emit nothing and leave focus on it.
 **COL-11** After a move, focus MUST stay on the pressed button of the moved column.
 - Example: focus "Move later Name" and press Enter; `columnState` becomes `{ hidden: [], order: ['code', 'name',
   'date'] }`: focus is on "Move later Name", now in the second entry; press Enter again and the next state: Name is
-  last, and focus stays on "Move later Name", now `aria-disabled`.
+  last, and focus stays on "Move later Name", now `aria-disabled`. Second example: focus "Move to end Name" and press
+  Enter; `columnState` becomes `{ hidden: [], order: ['code', 'date', 'name'] }`: focus is on "Move to end Name", now in
+  the last entry and `aria-disabled`.
 - Reason: the keyboard user moves a column step by step without hunting for the button again (PRD-B2's pending focus
   target).
 - Layer: real browser (Chromium, Firefox, WebKit).
@@ -4598,6 +4618,7 @@ all given columns, when the first `columnState` after the press shows that move,
   | press "Move later Name"; `columnState` becomes the emitted state | "Name moved to position 2 of 3" | 1 |
   | press "Move later Name"; `columnState` stays as it was | no move words | 0 |
   | press "Move later Name", the state follows; press "Move later Name", the state follows | "Name moved to position 3 of 3", and not "position 2 of 3" | 1 |
+  | press "Move to start Date"; `columnState` becomes the emitted state | "Date moved to position 1 of 3" | 1 |
   | no press; the application sets `order` to `['code', 'name', 'date']` | no move words | 0 |
   | `status 'loading'`, at 6000 ms press "Move later Name", the state follows | "Still loading" and "Name moved to position 2 of 3", each in its own element | 1 |
 
@@ -4617,6 +4638,8 @@ all given columns, when the first `columnState` after the press shows that move,
   |---|---|---|
   | `moveEarlier` | "Move earlier" | COL-08 |
   | `moveLater` | "Move later" | COL-08 |
+  | `moveToStart` | "Move to start" | COL-08 |
+  | `moveToEnd` | "Move to end" | COL-08 |
   | `columnMoved` (a function of `{ label, position, count }`) | "Name moved to position 2 of 3"; "Name moved to position 2 of 1,000" for a count of 1000 | COL-12 |
 
   The numbers go through `columnMoved`, which receives them. The 1000 case runs once more in a browser context with
@@ -7503,7 +7526,7 @@ records'.
 | COL-25 | PRD-B16, PRD-B10, PRD-B11, PRD-B12 |
 | COL-23 | PRD-I1 |
 | COL-09 | PRD-B11, PRD-B2 |
-| COL-08 | PRD-B11, PRD-B2, PRD-A1, PRD-A7 |
+| COL-08 | PRD-B11, PRD-B32, PRD-B2, PRD-A1, PRD-A7 |
 | COL-10 | PRD-B11, PRD-A1 |
 | COL-11 | PRD-B11, PRD-A3 |
 | COL-12 | PRD-A4, PRD-B11 |
@@ -7704,6 +7727,7 @@ state in their own statements.
 | PRD-B16 | RND-05, RND-09, RND-10, RND-13, RND-14, RND-17, STATE-08, EXP-02, EXP-04, SORT-15, SORT-16, STATE-22, STATE-24, FILT-32, FILT-39, COL-25, SEL-10, CHILD-09, THEME-31, THEME-55, THEME-56, THEME-38, THEME-61, STK-11, FTR-06 | in full for the props so far; later groups state the faults of their own props in their own statements |
 | PRD-B17 | EXP-02, EXP-01, EXP-07 | in full |
 | PRD-B31 | EXP-04, EXP-06, EXP-05 | in full |
+| PRD-B32 | COL-08, COL-10, COL-11, COL-12, COL-30, COL-40 | in part: a move to the start or the end in one press (#798); the drop line while dragging (#799) and scrolling during a drag (#800) come later |
 | PRD-B18 | ID-01, ID-02, ID-03, CHILD-11 | in part: each later group that adds an id reference states its instances in its own statement |
 | PRD-B19 | FOOT-01, FOOT-02, FOOT-03, FOOT-04, SORT-24, PAGE-31, PAGE-32, PAGE-33, FOOT-05, FILT-19, FILT-36, COL-28, COL-16, COL-31 | in part: the filter dialog adds no listener on `document` or `window` (FILT-19 by the browser's light dismiss) and states the Escape rule (FILT-36); B19's oracle allows "at most one passive outside-press listener" for the open dialog, and the filter dialog adds none; the column chooser states its own |
 | PRD-B22 | STATE-09, STATE-10, STATE-11, STATE-12, STATE-13, STATE-14, STATE-15, STATE-29, STATE-16, STATE-26, FOOT-05, A11Y-25, A11Y-20, A11Y-32 | in part: never under the sticky header holds by the layout, the status line sitting above the table (section 14's set-up); colours from tokens: THEME-01, which reaches every colour of the stylesheet; hydration of a server-rendered loading or busy table: CON-17 of `spec/package.md` |
