@@ -10,7 +10,7 @@ type Options = {
   type?: number;
   interlace?: number;
   // The image data as given (filter bytes included), instead of each pixel's row under filter type 0
-  data?: number[];
+  data?: readonly number[];
   // The deflated data split across this many IDAT chunks
   split?: number;
 };
@@ -236,7 +236,7 @@ describe("alike: two shots of the forced-colours checks", () => {
     [
       "a shot whose data ends a byte early",
       { data: [0, ...Array<number>(40 * 3 * 40 + 39 - 1).fill(230)] },
-      /data/,
+      /holds 4839 bytes, not 4840/,
     ],
     [
       "a row of filter type 5",
@@ -253,13 +253,15 @@ describe("alike: two shots of the forced-colours checks", () => {
     },
   );
 
-  test("an empty shot cannot be checked", () => {
-    expect(() =>
-      alike(
-        png(0, 0, () => []),
-        png(0, 0, () => []),
-      ),
-    ).toThrow(/^could not check: .*size/);
+  test.each([
+    [0, 0],
+    [0, 5],
+    [5, 0],
+  ])("an empty shot, %i by %i, cannot be checked", (width, height) => {
+    const empty = png(width, height, () => []);
+    expect(() => alike(empty, empty)).toThrow(
+      `could not check: a PNG shot of size ${width} by ${height}`,
+    );
   });
 
   test("bytes that are no PNG, or a PNG cut short, cannot be checked", () => {
