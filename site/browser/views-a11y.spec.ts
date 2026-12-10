@@ -1,7 +1,7 @@
 // The views statements of spec/table.md section 16 on the full page (spec/site.md FULL-01): every feature on, 30 rows,
 // no dialog open unless a test opens one. This part: the pointer targets' size (A11Y-39), the focus indicator of every
-// control (A11Y-45) and the clipping check in the zoom, 320 and spacing views (A11Y-40, A11Y-41, A11Y-42, A11Y-49).
-// Right to left is rtl.spec.ts's; the loading states come later.
+// control (A11Y-45) and the clipping check in the zoom, 320 and spacing views, loading too (A11Y-40, A11Y-41, A11Y-42,
+// A11Y-49). Right to left is rtl.spec.ts's.
 import { expect, test, type Locator, type Page } from "./fixture.ts";
 import { clipping, type Clipping } from "./clipping.ts";
 import { expectSpacing } from "./spacing.ts";
@@ -430,6 +430,8 @@ async function withBadges(page: Page): Promise<void> {
 async function loading(page: Page, query = ""): Promise<void> {
   await openPaused(page, `/full.html?status=loading${query}`);
   await page.clock.runFor(6000);
+  // The bar is 0 tall and animates its width in real time: attached, not visible
+  await expect(page.locator("[data-sdt-progress]")).toBeAttached();
   await expect(page.getByText("Still loading")).toBeVisible();
   await expect(
     page.getByRole("button", { name: "Cancel", exact: true }),
@@ -475,8 +477,8 @@ test.describe("A11Y-41: in the 320 view the clipping check passes", () => {
   });
 });
 
-// The spacing view, with its values asserted first: on r1's Name cell, and while loading, with no body row, on the
-// Name header cell
+// The spacing view, with its values asserted first. They are read on r1's Name cell; the loading state shows no body
+// row, so there they are read on the Name header cell (the box and details columns come first)
 // @spec("A11Y-42")
 test.describe("A11Y-42: in the spacing view the clipping check passes", () => {
   test.use(SPACING);
