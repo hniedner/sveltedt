@@ -3,17 +3,17 @@
    on shadcn-svelte already has, and this file maps them onto the --sdt-* tokens. It names no sdt- class but the public
    ones (sdt-pager) and the state attribute aria-current; the others can change in any release.
 
-   The theme below is shadcn-svelte's "Neutral" (docs/content/theming.md at commit 7da90a37), the variables the table
-   uses, unchanged; an application has them already and keeps only the map. In an application its dark set follows
+   The theme below is shadcn-svelte's "Neutral" (docs/content/theming.md at commit 7da90a37), the variables this file
+   reads, unchanged; an application has them already and keeps only the map. In an application its dark set follows
    the .dark class; here, as in the gallery's other examples, it follows the user's preference and the page's
    data-scheme attribute (the gallery's scheme switch), so it is written twice. The browser floor is shadcn-svelte's:
-   the theme is oklch(), and the stripe mixes two of its colours with color-mix(), both newer than the table's
-   Baseline 2022.
+   the theme is oklch(), and the hover and the card's edge mix its colours with color-mix(), both newer than the
+   table's Baseline 2022.
 
    Two places the map cannot follow the theme: shadcn-svelte draws a field's border in --input (1.26:1 on white) and
    its placeholder in --muted-foreground (4.73:1), while the table's --sdt-control-border paints both and must hold
    the placeholder's 4.5:1, so the borders here are --muted-foreground, heavier than shadcn-svelte's own; and the
-   theme has no stripe colour (--muted equals --accent, the hover surface), so the stripe is half of --muted.
+   theme's tables are not striped, so the stripe is the card itself and only the hover marks a row.
 
    The theme's values are from shadcn-svelte, under the MIT License:
 
@@ -53,11 +53,7 @@
   --secondary-foreground: oklch(0.205 0 0);
   --muted: oklch(0.97 0 0);
   --muted-foreground: oklch(0.556 0 0);
-  --accent: oklch(0.97 0 0);
-  --accent-foreground: oklch(0.205 0 0);
   --border: oklch(0.922 0 0);
-  --input: oklch(0.922 0 0);
-  --ring: oklch(0.708 0 0);
 }
 
 /* Its dark set, under the dark preference unless the switch chose light, and wherever it chose dark */
@@ -76,11 +72,7 @@
     --secondary-foreground: oklch(0.985 0 0);
     --muted: oklch(0.269 0 0);
     --muted-foreground: oklch(0.708 0 0);
-    --accent: oklch(0.269 0 0);
-    --accent-foreground: oklch(0.985 0 0);
     --border: oklch(1 0 0 / 10%);
-    --input: oklch(1 0 0 / 15%);
-    --ring: oklch(0.556 0 0);
   }
 }
 
@@ -98,19 +90,15 @@
   --secondary-foreground: oklch(0.985 0 0);
   --muted: oklch(0.269 0 0);
   --muted-foreground: oklch(0.708 0 0);
-  --accent: oklch(0.269 0 0);
-  --accent-foreground: oklch(0.985 0 0);
   --border: oklch(1 0 0 / 10%);
-  --input: oklch(1 0 0 / 15%);
-  --ring: oklch(0.556 0 0);
 }
 
 /* The map: the table's tokens from the theme's variables, written once, so both sets reach the table */
 :root {
   --sdt-surface: var(--card);
   --sdt-text: var(--card-foreground);
-  --sdt-stripe: color-mix(in oklab, var(--muted) 50%, var(--card));
-  --sdt-hover: var(--accent);
+  --sdt-stripe: var(--card);
+  --sdt-hover: color-mix(in oklab, var(--muted) 50%, var(--card));
   --sdt-border: var(--border);
   --sdt-header-border: var(--border);
   --sdt-progress: var(--primary);
@@ -122,8 +110,8 @@
   --sdt-dialog-text: var(--popover-foreground);
   --sdt-dialog-shadow: rgb(0 0 0 / 0.1);
   --sdt-radius: calc(var(--radius) - 2px);
-  --sdt-cell-padding-inline: 0.75rem;
-  --sdt-cell-padding-block: 0.625rem;
+  --sdt-cell-padding-inline: 0.5rem;
+  --sdt-cell-padding-block: 0.5rem;
   --sdt-header-font-size: 0.875rem;
 }
 
@@ -135,22 +123,17 @@ body {
 
 .card {
   padding: 1.5rem;
-  border: 1px solid var(--border);
+  border: 1px solid color-mix(in oklab, var(--foreground) 10%, transparent);
   border-radius: calc(var(--radius) + 4px);
   background: var(--card);
   color: var(--card-foreground);
   box-shadow: 0 1px 2px rgb(0 0 0 / 0.05);
 }
 
-/* The header in shadcn-svelte's table look: medium weight in the muted foreground, the lead sorted column in the
-   foreground */
+/* The header in shadcn-svelte's table look (its table head: the foreground at medium weight) */
 th.sdt-th {
-  color: var(--muted-foreground);
-  font-weight: 500;
-}
-
-th.sdt-th[aria-sort] {
   color: var(--foreground);
+  font-weight: 500;
 }
 
 /* The pager's current page as shadcn-svelte's primary button */

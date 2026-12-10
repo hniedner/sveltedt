@@ -1500,7 +1500,7 @@ counterpart, and it MUST report could not check for a file set it cannot fully c
   section's static check holds the meta element to the header's text.
 - "A gallery page" is an `.html` file of the build folder's `gallery/` folder.
 - Part one: the gallery's build and its index page (GAL-01). Part two: the static data mode, the page frame and the
-  staff example (GAL-02 to GAL-07). Part three: the plain CSS page (GAL-08 to GAL-10), the scheme switch (GAL-11, #792)
+  staff example (GAL-02 to GAL-07). Part three: the plain CSS page (GAL-08 to GAL-10), the scheme switch (GAL-11, #792),
   the Tailwind 4 page (GAL-12, GAL-13, #598) and the shadcn-svelte page (GAL-14, GAL-15, #599). The deploy comes with
   #681.
 - "The static data mode" is `createStaticSend(record)` of `site/src/static-send.ts`: it returns a `send` for
@@ -1530,7 +1530,7 @@ counterpart, and it MUST report could not check for a file set it cannot fully c
   and `aria-controls` naming its panel, and each panel (`role="tabpanel"`, named by its tab) is focusable, since it
   holds no focusable element.
 - The gallery's index lists the staff page in its navigation "Examples" as the link "Staff" (`staff.html`), and the
-  plain CSS page as the link "Plain CSS" (`plain.html`) the Tailwind 4 page as "Tailwind 4" (`tailwind.html`) and the
+  plain CSS page as the link "Plain CSS" (`plain.html`), the Tailwind 4 page as "Tailwind 4" (`tailwind.html`) and the
   shadcn-svelte page as "shadcn-svelte" (`shadcn.html`).
 - "The plain CSS page" is the gallery's `plain.html`, the first of PRD-W10's styling examples (#597): under the heading
   "Plain CSS" (`h1`) and a link "All examples" to `index.html`, the staff example given the static data mode's `send`,
@@ -1737,7 +1737,8 @@ the seven public ones.
 
 **GAL-14** The shadcn-svelte page MUST meet PRD-A1 in the light and in the dark scheme, with no policy violation.
 - Examples: GAL-08's rows, on the shadcn-svelte page.
-  - Break that turns it red: the dark set's `--card-foreground` given the light set's value.
+  - Break that turns it red: the dark set's `--card-foreground` given the light set's value, in both copies of the set
+    (the browser's scheme reads the media query's copy, the scheme switch the other, GAL-11).
 - Reason: as GAL-08; a library's theme mapped onto the tokens must keep the token pairs (what the map cannot express
   is #797).
 - Layer: real browser, in Chromium, Firefox and WebKit.
@@ -1861,7 +1862,7 @@ the seven public ones.
 | PRD-B21 | LPAGE-01, LPAGE-02, LPAGE-03, LPAGE-04 | in part: the local page shows the wrapper sorting, searching, filtering and paging the site's items; the source's own statements are `spec/local.md`'s |
 | PRD-T8 | LPAGE-06 | in part: the local page shows one rule of each hook; the hooks' own statements are `spec/table.md`'s (section 17) |
 | PRD-B10 | LPAGE-07 | in part: the local page shows the chooser hiding and showing a column; the columns' own statements are `spec/table.md`'s (section 12) |
-| PRD-A1 | EXPAGE-02, GAL-05, GAL-06, GAL-08, GAL-11, GAL-12, GAL-14 | in part: the example page and the gallery's pages hold no axe violation, the plain CSS page in both schemes with its token pairs at their ratios, and the gallery's tabs follow the tabs pattern; the criteria's own statements are `spec/table.md`'s |
+| PRD-A1 | EXPAGE-02, GAL-05, GAL-06, GAL-08, GAL-11, GAL-12, GAL-14 | in part: the example page and the gallery's pages hold no axe violation, the styling examples in both schemes with their token pairs at their ratios, and the gallery's tabs follow the tabs pattern; the criteria's own statements are `spec/table.md`'s |
 | PRD-T17 | EXPAGE-01, EXPAGE-02 | in part: the page the README's image is taken from shows the finished look with the stylesheet and the example token set; the look's own statements are `spec/table.md`'s |
 | PRD-D4 | PANEL-01, PANEL-02 | in part: the guide `docs/guides/panels.md` links the panels page's source; quoting the source waits for a check that holds a quote to its file |
 | PRD-K3 | GAL-10 | in part: the plain CSS example names only the public classes; the public surface itself is `spec/table.md`'s and `spec/package.md`'s |
