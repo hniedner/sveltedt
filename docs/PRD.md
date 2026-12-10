@@ -125,6 +125,9 @@
   Amended by the owner on 2026-12-09 ("as long as we get it done and not loose the exisitng work we can finsih testing
   later at the end"): PRD-A5's NVDA with Firefox is not driven in CI until the last milestone before 1.0.0; its job
   stays runnable by hand and nothing of it is removed.
+  Amended on 2026-12-10, carrying out the owner's direction on #816 ("a find field above the list from the same column
+  count as FILT-52"), its details agreed with the advisor: PRD-B10's chooser shows a find field over 10 entries, and
+  PRD-A4 names its "No columns match." status (#827).
   Order: PRD (approved) -> spec -> plan -> tests -> code. Order of work (owner): first perfect SvelteDT with its test
   site, only then move on; the first app starts on 1.0.
 - **Date:** 2026-11-17.
@@ -335,6 +338,8 @@ renders an alert instead.
 #### PRD-B10
 
 A built-in column chooser shows and hides columns, cannot hide the last one, and keeps hidden columns' sort and filter.
+With more than 10 columns it shows a find field above its list that narrows the columns shown, as a filter's find
+field narrows its options (B29).
 
 - **Reason:** A view change must not cost a query or drop criteria.
 - **Priority:** must
@@ -714,8 +719,9 @@ sets `overflow-anchor: none`.
 Status messages from inside the component: loading in a polite status, failure in an alert, the row count in a polite
 region whose node is empty while status is not ready or busy, each column move announced, the still-loading text once,
 when the progress indicator shows it (B22), the stopped text once when `status` becomes `stopped` (B24), and "No options
-match." in a polite status inside a filter dialog while its find field matches no option (B29); each change to `failed`
-is announced, a failure after a retry included.
+match." in a polite status inside a filter dialog while its find field matches no option (B29), and "No columns match."
+in one inside the column chooser while its find field matches no column (B10); each change to `failed` is announced,
+a failure after a retry included.
 
 - **Reason:** WCAG 4.1.3.
 - **Priority:** must
