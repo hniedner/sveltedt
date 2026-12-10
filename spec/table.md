@@ -983,6 +983,32 @@ after mount, 400 ms have passed since the last change of the query or the end of
 - Layer: component.
 - Traces: PRD-A4, PRD-B15.
 
+**A11Y-53** Where `pageInfo` is given, the live count of A11Y-05 MUST say the pager's information line for its four
+numbers (PAGE-37, PAGE-38) in place of the row count, and a change of `pageInfo.offset` or `pageInfo.limit` in value
+MUST be a change of the query as A11Y-05 counts one.
+- Examples (the test runs every row; `status 'ready'`, ten rows unless named):
+
+  | `pageInfo` (offset, limit, total, unfilteredTotal) | Rows | Live count |
+  |---|---|---|
+  | 0, 10, 57, and 57 or not given | 10 | "Showing 1 to 10 of 57 rows" |
+  | 0, 10, 57, 100 | 10 | "Showing 1 to 10 of 57 rows (filtered from 100 total rows)" |
+  | 0, 10, 0 | 0 | "Showing 0 to 0 of 0 rows" |
+  | 0, 10, 0, 25 | 0 | "Showing 0 to 0 of 0 rows (filtered from 25 total rows)" |
+  | 60, 10, 57 (past the end, PAGE-25) | 0 | "Showing 0 to 0 of 57 rows" |
+  | null or not given | 10 | "10 rows displayed" |
+  | 10, 10, 57, with the pager's other keys (`onpage`, `onsize`, `sizes` [25], `label` "") | 10 | "Showing 11 to 20 of 57 rows", no fault |
+
+  At mount the line is there at once, with no timer. The offset going from 60 to 70 (past the end, the same line)
+  empties it until 400 ms, then "Showing 0 to 0 of 57 rows" again; the limit going from 10 to 25 with total 5
+  likewise; the offset changing 300 ms into a sort's delay restarts it; while `status` is `loading` or `busy` is true
+  the region is empty, and the line comes 400 ms after the answer; a new `pageInfo` object with the same values
+  changes nothing; a sort that keeps the line says it again. For the rows past the end and the empty filtered one, the line
+  equals the one a `Pagination` with the default words shows for the same numbers.
+- Reason: PRD-A4 asks for the answer to the user's change: on a paged table, where the rows stand, as the pager's line
+  shows it (one function builds both). Sources build a new `pageInfo` on each read, so values are compared.
+- Layer: component.
+- Traces: PRD-A4, PRD-B26.
+
 **A11Y-14** The loading message MUST be inside a polite live region that was in the document before `status` became
 `loading`.
 - Example: rerender from `status 'ready'` to `status 'loading'`: "Loading data…" appears inside an element with
@@ -7797,6 +7823,7 @@ records'.
 | I18N-03 | PRD-I3, PRD-A3 |
 | A11Y-51 | PRD-A3, PRD-B27 |
 | A11Y-52 | PRD-A11, PRD-A1 |
+| A11Y-53 | PRD-A4, PRD-B26 |
 | THEME-23 | PRD-T7 |
 | THEME-27 | PRD-T14 |
 | THEME-24 | PRD-T8 |
@@ -7906,7 +7933,7 @@ state in their own statements.
 | PRD-B29 | FILT-52, FILT-18, FILT-64, FILT-12, FILT-47 | in full |
 | PRD-B8 | RND-12, FILT-08, FILT-22, FILT-09, FILT-24, FILT-10, FILT-25, FILT-70, FILT-30, FILT-26, FILT-54, FILT-31, FILT-46, FILT-23, FILT-50, FILT-51, COL-38 | in full |
 | PRD-B9 | PAGE-41, and PAGE-01 to PAGE-27 except PAGE-19 and PAGE-20 | in full |
-| PRD-B26 | PAGE-37, PAGE-38, PAGE-39, PAGE-40, PAGE-16, PAGE-19, I18N-01 | in full |
+| PRD-B26 | PAGE-37, PAGE-38, PAGE-39, PAGE-40, PAGE-16, PAGE-19, I18N-01, A11Y-53 | in full |
 | PRD-B15 | STATE-01, STATE-02, STATE-03, SEL-13, CHILD-17, STATE-04, STATE-06, STATE-07, STATE-08, A11Y-15, RND-13, A11Y-05, STATE-20, STATE-21, A11Y-21, STATE-28, STATE-30 | in full |
 | PRD-B16 | RND-05, RND-09, RND-10, RND-13, RND-14, RND-17, STATE-08, EXP-02, EXP-04, SORT-15, SORT-16, STATE-22, STATE-24, FILT-32, FILT-39, COL-25, SEL-10, CHILD-09, THEME-31, THEME-55, THEME-56, THEME-38, THEME-61, STK-11, FTR-06 | in full for the props so far; later groups state the faults of their own props in their own statements |
 | PRD-B17 | EXP-02, EXP-01, EXP-07 | in full |
@@ -7920,7 +7947,7 @@ state in their own statements.
 | PRD-A1 | A11Y-06, A11Y-07, A11Y-16, A11Y-18, THEME-03, THEME-06, SORT-09, SORT-13, SORT-29, SORT-18, SORT-19, SORT-20, SORT-21, SORT-22, PAGE-09, PAGE-11, PAGE-04, PAGE-24, PAGE-28, PAGE-29, PAGE-30, PAGE-34, PAGE-35, A11Y-25, THEME-15, FILT-13, FILT-15, FILT-02, FILT-34, FILT-69, FILT-11, FILT-12, FILT-07, FILT-20, FILT-21, FILT-63, FILT-08, FILT-48, COL-26, COL-27, COL-40, COL-08, COL-10, COL-13, COL-21, COL-32, SEL-01, SEL-06, CHILD-01, A11Y-43, A11Y-44, A11Y-39, A11Y-40, A11Y-41, A11Y-42, A11Y-45, A11Y-49, I18N-02, THEME-43, THEME-44, STK-08, FILT-56, FILT-64, A11Y-52 | in part: "with none" (no tokens) is THEME-03, THEME-06, SORT-21, SORT-22, PAGE-34 and PAGE-35; "with the example tokens" is THEME-17 and THEME-33, the browser check a later theming branch's; target size is A11Y-39; the remaining criteria of PRD section 4.3 arrive with the controls they concern |
 | PRD-A2 | A11Y-01, A11Y-13, A11Y-09, A11Y-12, A11Y-08, A11Y-02, SEL-01, CHILD-01, A11Y-04, A11Y-03, SORT-06, SORT-08, A11Y-35, STK-09, SORT-28, FILT-56, THEME-67, THEME-68 | in full |
 | PRD-A3 | A11Y-12, A11Y-08, A11Y-10, FOOT-03, RND-14, SORT-11, PAGE-10, PAGE-05, PAGE-21, PAGE-06, PAGE-23, A11Y-17, A11Y-19, PAGE-33, STATE-25, A11Y-23, A11Y-24, A11Y-27, A11Y-28, A11Y-29, A11Y-30, A11Y-31, FILT-24, FILT-31, EXP-04, FILT-45, FILT-50, COL-29, COL-11, PAGE-40, CHILD-07, CHILD-13, CHILD-16, A11Y-37, A11Y-38, A11Y-48, I18N-03, A11Y-51 | in part: focus and no-scroll after the intents of later groups, and the place of the sort buttons and "Reset table" in the Tab order, arrive as the later groups' own statements |
-| PRD-A4 | A11Y-05, A11Y-14, A11Y-15, A11Y-22, A11Y-20, A11Y-26, COL-12, COL-18, PAGE-39, CHILD-15, FILT-64, ROWS-08 | in full |
+| PRD-A4 | A11Y-05, A11Y-53, A11Y-14, A11Y-15, A11Y-22, A11Y-20, A11Y-26, COL-12, COL-18, PAGE-39, CHILD-15, FILT-64, ROWS-08 | in full |
 | PRD-A5 | A11Y-50 | in part: NVDA in Chrome and Edge runs the task script, and in Firefox until the last milestone before 1.0.0 only on a workflow dispatch with `firefox` (#789) (A11Y-50; the Playwright, axe and accessibility-tree half of the release gate is PRD-A1's statements); loading, selection, moving a column, a sort's rank and `aria-sort` through table navigation, and a filter's alert, status, description, row count and "Clear column filters" are not in the script yet (#749 to #752, #754), the closed-dialog row N15 is not run while Firefox says "expanded" (#753), VoiceOver is not driven in CI (decision 011), and the trace does not read the Windows run (#759); the release statement of the reader runs and the versions per release are REL-09 of `spec/release.md`; no reader is run by hand before 1.0 |
 | PRD-A8 | A11Y-11, THEME-45, COL-39, SORT-29 | in part: the Windows contrast-theme run holds A11Y-11's rows that the site's pages serve today (focus on the sort, pager, filter, local-data, slow-load and wide-table pages, the one-column and the rank-2 sort marks, the progress indicator, "Still loading", "Cancel" and "Try again", the row boxes' states on the selection page and the column chooser, the column separators, and every Tab stop of the full page with its dialogs opened); the skip link comes with its control (#747, #100); Chromium's emulation holds every row on the full page (its loading and stopped states by FULL-07) and A11Y-07's 30-column table but the skip link, which comes with it (#100); WebKit's limit is stated in PRD-D3 |
 | PRD-A10 | A11Y-16, SORT-18, PAGE-28, A11Y-46 | in part: the skip-link and dialog groups state their own controls in their own statements |
