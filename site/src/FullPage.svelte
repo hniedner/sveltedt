@@ -1,0 +1,143 @@
+<script lang="ts">
+  import {
+    DataTable,
+    Pagination,
+    type DataTableColumn,
+    type DataTableColumnState,
+    type DataTableDensity,
+    type DataTableSelectRowEvent,
+  } from "@coding_doc/sveltedt";
+  import { createLocalSource } from "@coding_doc/sveltedt/local";
+  import { untrack } from "svelte";
+  import { SvelteSet } from "svelte/reactivity";
+  import { CODES, fullList, type FullRow } from "./full-list.ts";
+
+  // The full page (spec/site.md section 6): one table holding the second fixed list with every feature on, which
+  // spec/table.md sections 16 and 18 run on. The page sorts, filters, searches and pages its own list through the
+  // local data source: the site's server answers files only (FULL-02). Its props come from the URL (full.ts):
+  // `unknown` is the text shown instead of the table for a `tokens` or `rows` value the page does not know (FULL-03,
+  // FULL-04); the variants and the density as VIEW-02 and VIEW-05 read them; `empty` gives the table no rows;
+  // `pageSize` and `page` reach the source and the pager unchecked, so a value they refuse shows by their own fault
+  // handling (FULL-04)
+  const {
+    unknown,
+    striped,
+    hover,
+    cellBorders,
+    density,
+    empty = false,
+    pageSize = 30,
+    page = 1,
+  }: {
+    unknown?: string;
+    striped?: unknown;
+    hover?: unknown;
+    cellBorders?: unknown;
+    density?: string;
+    empty?: boolean;
+    pageSize?: number;
+    page?: number;
+  } = $props();
+
+  const columns: DataTableColumn<FullRow>[] = [
+    {
+      id: "name",
+      label: "Name",
+      value: ({ row }) => row.name,
+      sortable: ["asc", "desc"],
+      filter: { kind: "text" },
+      // The sticky leading column (FULL-05)
+      sticky: true,
+    },
+    {
+      id: "code",
+      label: "Code",
+      cell: code,
+      sortable: ["asc", "desc"],
+      filter: {
+        kind: "categorical",
+        options: CODES.map((value) => ({ value, label: value })),
+      },
+    },
+    {
+      id: "date",
+      label: "Date",
+      value: ({ row }) => row.date,
+      sortable: ["asc", "desc"],
+    },
+  ];
+  // The initial query is read once, at creation: the page's props come from the URL and do not change after the mount
+  const source = createLocalSource<FullRow>({
+    rows: () => (empty ? [] : fullList),
+    columns: { name: {}, code: {}, date: { type: "date" } },
+    locale: "en",
+    query: untrack(() => ({ limit: pageSize, offset: (page - 1) * pageSize })),
+  });
+  const getRowId = ({ row }: { row: FullRow }): string => row.id;
+
+  // The application's state the table reports changes of: the column state (the chooser and the widths), the
+  // selected rows and the open details
+  let columnState = $state.raw<DataTableColumnState>({ hidden: [] });
+  const selected = new SvelteSet<string | number>();
+  let expanded = $state.raw<(string | number)[]>([]);
+  const selection = {
+    isSelected: ({ row }: { row: FullRow }) => selected.has(row.id),
+    name: ({ row }: { row: FullRow }) => `Select ${row.id}`,
+  };
+  function onselectrow({ rowId, selected: on }: DataTableSelectRowEvent): void {
+    if (on) selected.add(rowId);
+    else selected.delete(rowId);
+  }
+  // The header box selects or clears the rows on the page
+  function onselectpage(on: boolean): void {
+    for (const row of source.table.rows)
+      if (on) selected.add(row.id);
+      else selected.delete(row.id);
+  }
+  const detailName = ({ row }: { row: FullRow }): string =>
+    `Details for ${row.id}`;
+</script>
+
+<!-- The code, then the row's further lines, one per line (r2's five lines) -->
+{#snippet code({ row }: { readonly row: FullRow })}
+  {#each [row.code, ...row.lines] as line, index (index)}<span
+      class="line block"
+    >
+      {line}
+    </span>{/each}
+{/snippet}
+
+{#snippet detail({ row }: { readonly row: FullRow })}
+  <p>{row.name}, {row.code}, {row.date}</p>
+{/snippet}
+
+<main>
+  {#if unknown !== undefined}
+    <p>{unknown}</p>
+  {:else}
+    <h1>Full page</h1>
+    <DataTable
+      {...source.table}
+      {columns}
+      {getRowId}
+      caption="Trees"
+      regionLabel="Trees table"
+      {columnState}
+      oncolumnstate={(next: DataTableColumnState) => (columnState = next)}
+      {selection}
+      {onselectrow}
+      {onselectpage}
+      {detail}
+      {detailName}
+      {expanded}
+      onexpand={(next: (string | number)[]) => (expanded = next)}
+      striped={striped as boolean | undefined}
+      hover={hover as boolean | undefined}
+      cellBorders={cellBorders as boolean | undefined}
+      density={density as DataTableDensity | undefined}
+    />
+    {#if source.pager}
+      <Pagination {...source.pager} label="Trees pages" sizes={[3, 30]} />
+    {/if}
+  {/if}
+</main>

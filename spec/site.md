@@ -508,9 +508,9 @@ given, an empty value or `1` is `true`, `0` is `false`, and any other value is p
 The full page is page "full" of PRD-W6, the build's `full.html`, served at `/full.html`. This part gives it the table
 that `spec/table.md` section 16 (milestone 7: FULL-01, FULL-02) and section 18 (milestone 8: FULL-03 to FULL-06) run
 on; the rest of PRD-W6 comes later. "The second fixed list" is the site's list of 30 rows r1 to r30 (rk is its k-th
-row) with the columns Name, Code and Date, sorted by no column; Name holds 10 values three times each; r1 has a child
-row, r1 and r2 hold the smallest Name (so a sort by Name keeps them first, THEME-41), and r2's Code cell holds five
-lines of text.
+row) with the columns Name, Code and Date, sorted by no column; Name holds 10 values three times each; each row has
+details (CHILD-01), r1 and r2 hold the smallest Name (so a sort by Name keeps them first, THEME-41), and r2's Code cell
+holds five lines of text.
 
 **FULL-01** The full page MUST show one table holding the second fixed list, with every feature of `spec/table.md`
 section 16's list on.
@@ -524,7 +524,7 @@ section 16's list on.
   | filters | "Filter Name text", a categorical filter on Code and the search field |
   | reset and chooser | "Reset table" and "Columns" |
   | selection | a row box on each row and the header box |
-  | child rows | a details button on r1 only |
+  | child rows | a details button on each row, all closed |
 
 - Reason: section 16's examples assume one table with every feature on and 30 rows (PRD-W6); a fixed list makes them
   exact. `oncancel` and `onretry` show only in the loading and failed states, which the page reaches in a later part
@@ -533,7 +533,8 @@ section 16's list on.
 - Traces: PRD-W6.
 
 **FULL-02** The full page MUST sort its own list as the table's sort asks, by one column or more.
-- Examples (the test runs every row on the full page component mounted; rows with equal keys keep the list's order):
+- Examples (the test runs every row on the full page component mounted; rows with equal keys keep the list's order
+  ascending and its reverse descending (LOCAL-13)):
 
   | Presses | Body rows |
   |---|---|
