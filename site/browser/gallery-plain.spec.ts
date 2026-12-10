@@ -6,6 +6,7 @@ import {
   expectStylesheetTab,
   lookAxe,
   lookPairs,
+  lookPairsChosen,
   lookPolicy,
 } from "./gallery-look.ts";
 
@@ -22,6 +23,9 @@ test.describe("GAL-08: the plain CSS page meets PRD-A1 in both schemes, with no 
       }) => lookPairs(page, PLAIN, scheme));
       test("the policy", ({ page }) => lookPolicy(page, PLAIN));
     });
+  test("a light browser with Dark chosen: each token pair at its ratio, and the body cells dark", ({
+    page,
+  }) => lookPairsChosen(page, PLAIN));
 });
 
 // @spec("GAL-09")

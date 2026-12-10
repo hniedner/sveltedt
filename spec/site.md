@@ -1483,7 +1483,7 @@ counterpart, and it MUST report could not check for a file set it cannot fully c
 - Layer: unit.
 - Traces: PRD-W3.
 
-## 14. The gallery (GAL, #596, #597, #792, #598, #599)
+## 14. The gallery (GAL, #596, #597, #792, #598, #599, #600)
 
 - "The gallery" is the public site's examples gallery (PRD-W10): the pages under `site/gallery/`, built by their own
   Vite configuration, `site/gallery/vite.config.ts`, into the build folder's `gallery/` folder. The site's build runs
@@ -1501,8 +1501,8 @@ counterpart, and it MUST report could not check for a file set it cannot fully c
 - "A gallery page" is an `.html` file of the build folder's `gallery/` folder.
 - Part one: the gallery's build and its index page (GAL-01). Part two: the static data mode, the page frame and the
   staff example (GAL-02 to GAL-07). Part three: the plain CSS page (GAL-08 to GAL-10), the scheme switch (GAL-11, #792),
-  the Tailwind 4 page (GAL-12, GAL-13, #598) and the shadcn-svelte page (GAL-14, GAL-15, #599). The deploy comes with
-  #681.
+  the Tailwind 4 page (GAL-12, GAL-13, #598), the shadcn-svelte page (GAL-14, GAL-15, #599) and the daisyUI page
+  (GAL-16, GAL-17, #600). The deploy comes with #681.
 - "The static data mode" is `createStaticSend(record)` of `site/src/static-send.ts`: it returns a `send` for
   `createConnection` (bracketed form) that answers each request in the browser with `answerPeople` (section 7), so the
   handler a page shows is the one that answers, and sends no network request. It passes each exchange to `record`
@@ -1530,8 +1530,8 @@ counterpart, and it MUST report could not check for a file set it cannot fully c
   and `aria-controls` naming its panel, and each panel (`role="tabpanel"`, named by its tab) is focusable, since it
   holds no focusable element.
 - The gallery's index lists the staff page in its navigation "Examples" as the link "Staff" (`staff.html`), and the
-  plain CSS page as the link "Plain CSS" (`plain.html`), the Tailwind 4 page as "Tailwind 4" (`tailwind.html`) and the
-  shadcn-svelte page as "shadcn-svelte" (`shadcn.html`).
+  plain CSS page as the link "Plain CSS" (`plain.html`), the Tailwind 4 page as "Tailwind 4" (`tailwind.html`), the
+  shadcn-svelte page as "shadcn-svelte" (`shadcn.html`) and the daisyUI page as "daisyUI" (`daisyui.html`).
 - "The plain CSS page" is the gallery's `plain.html`, the first of PRD-W10's styling examples (#597): under the heading
   "Plain CSS" (`h1`) and a link "All examples" to `index.html`, the staff example given the static data mode's `send`,
   in a card of the page's own markup, then the heading "Source" (`h2`), which names a tab list of three tabs, in this
@@ -1554,16 +1554,21 @@ counterpart, and it MUST report could not check for a file set it cannot fully c
   page loads the package's stylesheet, the gallery's frame and `shadcn.css`, no library code. `shadcn.css` holds
   shadcn-svelte's "Neutral" theme (the variables the map reads, copied with its MIT notice) in the light and dark sets
   of the plain CSS page's two conditions, and maps them onto the tokens.
+- "The daisyUI page" is the gallery's `daisyui.html`, the fourth styling example (#600): laid out as the plain CSS
+  page, under the heading "daisyUI", with the tab "Stylesheet" holding the text of `site/gallery/daisyui.css`. The page
+  loads the package's stylesheet, the gallery's frame and `daisyui.css`, no library code. `daisyui.css` holds
+  daisyUI's "light" and "dark" themes (the variables the map reads, copied with its MIT notice) in the light and dark
+  sets of the plain CSS page's two conditions, and maps them onto the tokens.
 - "The token pairs" are the rows of the styling guide's token-pair table, each read as the two tokens' computed values
   on the table's root element; "the page" is the computed background colour of the table root's nearest ancestor
   that paints an opaque one (on the plain CSS page, the card around the table and its pager).
-- "The scheme switch" is the gallery frame's select "Colour scheme" on each example page (the staff page and the three
+- "The scheme switch" is the gallery frame's select "Colour scheme" on each example page (the staff page and the four
   styling examples), above the heading, with the options "System" (the default), "Light" and "Dark". "Light" and "Dark"
   set the root element's `data-scheme` to `light` or `dark`; "System" removes it. The choice is kept in the session's
   storage and read again when an example page loads. A styling example's stylesheet honours `data-scheme` beside its
   `prefers-color-scheme` query; the staff page, whose example token set reads `data-theme`, sets `data-theme` to the
   scheme in effect (for "System", the browser's `prefers-color-scheme`).
-- GAL-02 to GAL-06, GAL-08, GAL-09 and GAL-11 to GAL-15 run on the site's server (`/gallery/`).
+- GAL-02 to GAL-06, GAL-08, GAL-09 and GAL-11 to GAL-17 run on the site's server (`/gallery/`).
 
 **GAL-01** Each gallery page MUST have, as the first child of its `head`, a `meta` element whose `http-equiv` is
 `Content-Security-Policy` and whose `content` is exactly the strict policy, and MUST hold no `src` or `href` that
@@ -1652,7 +1657,8 @@ and `site/src/people.ts`.
 
 **GAL-08** The plain CSS page MUST meet PRD-A1 in the light and in the dark scheme, with no policy violation.
 - Examples (the test runs every row in each scheme, set by the browser's `prefers-color-scheme`, once the first rows
-  are drawn):
+  are drawn, and the token pairs and the luminance row once more in a light browser with "Dark" chosen in the scheme
+  switch, GAL-11, since the stylesheet writes the dark set a second time for it):
 
   | Check | Result |
   |---|---|
@@ -1664,6 +1670,7 @@ and `site/src/people.ts`.
   A token that is not set or is no colour, no opaque background behind the table, or a body cell that is not opaque
   is "could not check"; a pair below its ratio is reported by its row's role.
   - Break that turns it red: the dark set's `--sdt-text` given the light set's value.
+  - Break that turns it red: the same in the `data-scheme="dark"` copy of the dark set alone.
 - Reason: the styling examples are the look adopters copy (PRD-W10); each must be accessible in both schemes (PRD-A1)
   and run under the strict policy (PRD-S1). The luminance row keeps a page that ignores the scheme from passing.
 - Layer: real browser, in Chromium, Firefox and WebKit.
@@ -1690,6 +1697,7 @@ the seven public ones.
   | a copy with `.sdt-th` written `.sdt-th-x` | found: `sdt-th-x` |
   | a copy with a rule for `[class*="sdt-"]` added | found: `sdt-` |
   | `shadcn.css` as it is | passes |
+  | `daisyui.css` as it is | passes |
   | `tailwind.css`, `TailwindExample.svelte` and `TailwindPage.svelte` as they are | passes |
   | a copy of `TailwindExample.svelte` with `sdt-region` added to a class string | found: `sdt-region` |
   | `var(--sdt-text)`, and `sdt-region` in a comment | passes |
@@ -1701,7 +1709,7 @@ the seven public ones.
 - Traces: PRD-W10, PRD-K3.
 
 **GAL-11** The scheme switch MUST set the scheme each example page's table is painted in, and keep it for the session.
-- Examples (the test runs every row on each example page: the staff page and the three styling examples;
+- Examples (the test runs every row on each example page: the staff page and the four styling examples;
   "light" and "dark" are read from the computed backgrounds of the first body cell and of what the table stands on
   ("the page"), both of relative luminance above 0.5 or both below 0.1, never from the attribute):
 
@@ -1746,6 +1754,21 @@ the seven public ones.
 
 **GAL-15** The shadcn-svelte page's "Stylesheet" tab MUST hold exactly the text of `site/gallery/shadcn.css`.
 - Example: as GAL-09, on the shadcn-svelte page.
+- Reason: the map a visitor copies is the map the page runs.
+- Layer: real browser, in Chromium, Firefox and WebKit.
+- Traces: PRD-W10.
+
+**GAL-16** The daisyUI page MUST meet PRD-A1 in the light and in the dark scheme, with no policy violation.
+- Examples: GAL-08's rows, on the daisyUI page.
+  - Break that turns it red: the dark set's `--color-base-content` given the light set's value, in both copies of the
+    set (the browser's scheme reads the media query's copy, the scheme switch the other, GAL-11).
+- Reason: as GAL-14; daisyUI's dark primary button is 4.14:1, so the map draws the pager's current page as its neutral
+  button.
+- Layer: real browser, in Chromium, Firefox and WebKit.
+- Traces: PRD-W10, PRD-A1, PRD-S1.
+
+**GAL-17** The daisyUI page's "Stylesheet" tab MUST hold exactly the text of `site/gallery/daisyui.css`.
+- Example: as GAL-09, on the daisyUI page.
 - Reason: the map a visitor copies is the map the page runs.
 - Layer: real browser, in Chromium, Firefox and WebKit.
 - Traces: PRD-W10.
@@ -1841,6 +1864,8 @@ the seven public ones.
 | GAL-13 | PRD-W10 |
 | GAL-14 | PRD-W10, PRD-A1, PRD-S1 |
 | GAL-15 | PRD-W10 |
+| GAL-16 | PRD-W10, PRD-A1, PRD-S1 |
+| GAL-17 | PRD-W10 |
 
 ### PRD must -> statements
 
@@ -1848,9 +1873,9 @@ the seven public ones.
 |---|---|---|
 | PRD-W1 | IMP-01 | in full for static imports and exports; a dynamic `import()`, a CSS `@import` and a bundler alias are IMP-01's stated limits, held by review |
 | PRD-W4 | SRV-02, POL-01, POL-02, POL-03, POL-04, VIEW-04, FULL-06, API-05, API-10, CPAGE-03, LPAGE-05 | in part: SRV-02 binds every response, the JSON endpoint's included, but its examples show page paths only; API-05 and API-10 prove the header on the routes' responses |
-| PRD-W10 | GAL-01, GAL-02, GAL-03, GAL-04, GAL-05, GAL-06, GAL-07, GAL-08, GAL-09, GAL-10, GAL-11, GAL-12, GAL-13, GAL-14, GAL-15 | in part: the gallery's build, its policy as a meta element, its relative URLs, the static data mode, the staff example with its three tabs, the first three styling examples (plain CSS, Tailwind 4, shadcn-svelte) and the scheme switch; the deploy is `spec/release.md`'s REL-12, the documentation pages and the other styling examples with their issues |
+| PRD-W10 | GAL-01, GAL-02, GAL-03, GAL-04, GAL-05, GAL-06, GAL-07, GAL-08, GAL-09, GAL-10, GAL-11, GAL-12, GAL-13, GAL-14, GAL-15, GAL-16, GAL-17 | in part: the gallery's build, its policy as a meta element, its relative URLs, the static data mode, the staff example with its three tabs, the first four styling examples (plain CSS, Tailwind 4, shadcn-svelte, daisyUI) and the scheme switch; the deploy is `spec/release.md`'s REL-12, the documentation pages and the other styling examples with their issues |
 | PRD-W5 | SRV-01, SRV-03, SRV-04, LIST-01, LIST-02, LIST-03, LIST-04, LIST-05 | in part: sort by more than one column, both filter kinds, clear and reset and the fixed 48 px app bar come with later parts |
-| PRD-S1 | POL-01, POL-02, POL-04, VIEW-04, FULL-06, FULL-07, CPAGE-03, NEW-03, SWEEP-01, LPAGE-05, GAL-01, GAL-08, GAL-11, GAL-12, GAL-14 | in part: the client-rendered half, on every HTML page of the site's build; the server-rendered half comes with the consumer project (PRD-W8) |
+| PRD-S1 | POL-01, POL-02, POL-04, VIEW-04, FULL-06, FULL-07, CPAGE-03, NEW-03, SWEEP-01, LPAGE-05, GAL-01, GAL-08, GAL-11, GAL-12, GAL-14, GAL-16 | in part: the client-rendered half, on every HTML page of the site's build; the server-rendered half comes with the consumer project (PRD-W8) |
 | PRD-S7 | NEW-01, NEW-02, NEW-03, PREV-01, PREV-02, SWEEP-01, LPAGE-06, LPAGE-07 | in part: the preview and its "New in this release" page; the workflow's statements are in `spec/release.md`, and the owner's acceptance is his step |
 | PRD-W6 | FULL-01, FULL-02, FULL-03, FULL-04, FULL-05, FULL-06, FULL-07 | in part: the table that `spec/table.md` sections 16 and 18 run on, with its loading and stopped states by URL (FULL-07); the page's answers to intents other than the sort come with the part that brings the JSON endpoint and the dataset; the rest of PRD-W6 comes later |
 | PRD-W7 | VIEW-01, VIEW-02, VIEW-03, VIEW-04, VIEW-05, FULL-03 | in part: the token set, the density and the variants; `dir=rtl`, the spacing view, the planted slowdowns and two tables on one page come with the parts that need them |
@@ -1862,7 +1887,7 @@ the seven public ones.
 | PRD-B21 | LPAGE-01, LPAGE-02, LPAGE-03, LPAGE-04 | in part: the local page shows the wrapper sorting, searching, filtering and paging the site's items; the source's own statements are `spec/local.md`'s |
 | PRD-T8 | LPAGE-06 | in part: the local page shows one rule of each hook; the hooks' own statements are `spec/table.md`'s (section 17) |
 | PRD-B10 | LPAGE-07 | in part: the local page shows the chooser hiding and showing a column; the columns' own statements are `spec/table.md`'s (section 12) |
-| PRD-A1 | EXPAGE-02, GAL-05, GAL-06, GAL-08, GAL-11, GAL-12, GAL-14 | in part: the example page and the gallery's pages hold no axe violation, the styling examples in both schemes with their token pairs at their ratios, and the gallery's tabs follow the tabs pattern; the criteria's own statements are `spec/table.md`'s |
+| PRD-A1 | EXPAGE-02, GAL-05, GAL-06, GAL-08, GAL-11, GAL-12, GAL-14, GAL-16 | in part: the example page and the gallery's pages hold no axe violation, the styling examples in both schemes with their token pairs at their ratios, and the gallery's tabs follow the tabs pattern; the criteria's own statements are `spec/table.md`'s |
 | PRD-T17 | EXPAGE-01, EXPAGE-02 | in part: the page the README's image is taken from shows the finished look with the stylesheet and the example token set; the look's own statements are `spec/table.md`'s |
 | PRD-D4 | PANEL-01, PANEL-02 | in part: the guide `docs/guides/panels.md` links the panels page's source; quoting the source waits for a check that holds a quote to its file |
 | PRD-K3 | GAL-10 | in part: the plain CSS example names only the public classes; the public surface itself is `spec/table.md`'s and `spec/package.md`'s |

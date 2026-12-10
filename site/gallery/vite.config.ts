@@ -44,6 +44,7 @@ export default defineConfig({
         join(import.meta.dirname, "plain.html"),
         join(import.meta.dirname, "tailwind.html"),
         join(import.meta.dirname, "shadcn.html"),
+        join(import.meta.dirname, "daisyui.html"),
       ],
     },
   },

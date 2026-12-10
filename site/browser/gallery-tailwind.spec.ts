@@ -6,6 +6,7 @@ import {
   expectStylesheetTab,
   lookAxe,
   lookPairs,
+  lookPairsChosen,
   lookPolicy,
 } from "./gallery-look.ts";
 
@@ -22,6 +23,9 @@ test.describe("GAL-12: the Tailwind 4 page meets PRD-A1 in both schemes, with no
       }) => lookPairs(page, TAILWIND, scheme));
       test("the policy", ({ page }) => lookPolicy(page, TAILWIND));
     });
+  test("a light browser with Dark chosen: each token pair at its ratio, and the body cells dark", ({
+    page,
+  }) => lookPairsChosen(page, TAILWIND));
 });
 
 // @spec("GAL-13")
