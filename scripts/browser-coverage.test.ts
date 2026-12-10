@@ -138,6 +138,17 @@ test("browser figure: a minified script whose template strings keep their line b
   const dist = tempDir();
   put(dist, "assets/min.js", `${"x".repeat(500)}\n`.repeat(20));
   assert.deepEqual(notMinified(dist), []);
+  // The plain CSS page's script: a line of minified code and one template string of 125 short lines (MEASURED)
+  const text = "  --sdt-token: #ffffff;\n".repeat(125);
+  put(dist, "assets/plain.js", `var p=\`${text}\`;${"y".repeat(600)}`);
+  assert.deepEqual(notMinified(dist), []);
+  // Short lines outside a template string are still read as not minified
+  put(
+    dist,
+    "assets/loose.js",
+    `${"var a = 1;\n".repeat(250)}var t=\`${text}\`;`,
+  );
+  assert.deepEqual(notMinified(dist), ["assets/loose.js"]);
 });
 
 // The step's reading of its own run (figureFrom): the dump folder the fixture wrote, the copy's build, the figure
