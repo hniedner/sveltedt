@@ -1483,7 +1483,7 @@ counterpart, and it MUST report could not check for a file set it cannot fully c
 - Layer: unit.
 - Traces: PRD-W3.
 
-## 14. The gallery (GAL, #596, #597)
+## 14. The gallery (GAL, #596, #597, #792)
 
 - "The gallery" is the public site's examples gallery (PRD-W10): the pages under `site/gallery/`, built by their own
   Vite configuration, `site/gallery/vite.config.ts`, into the build folder's `gallery/` folder. The site's build runs
@@ -1500,7 +1500,8 @@ counterpart, and it MUST report could not check for a file set it cannot fully c
   section's static check holds the meta element to the header's text.
 - "A gallery page" is an `.html` file of the build folder's `gallery/` folder.
 - Part one: the gallery's build and its index page (GAL-01). Part two: the static data mode, the page frame and the
-  staff example (GAL-02 to GAL-07). Part three: the plain CSS page (GAL-08 to GAL-10). The deploy comes with #681.
+  staff example (GAL-02 to GAL-07). Part three: the plain CSS page (GAL-08 to GAL-10) and the scheme switch (GAL-11,
+  #792). The deploy comes with #681.
 - "The static data mode" is `createStaticSend(record)` of `site/src/static-send.ts`: it returns a `send` for
   `createConnection` (bracketed form) that answers each request in the browser with `answerPeople` (section 7), so the
   handler a page shows is the one that answers, and sends no network request. It passes each exchange to `record`
@@ -1534,14 +1535,20 @@ counterpart, and it MUST report could not check for a file set it cannot fully c
   in a card of the page's own markup, then the heading "Source" (`h2`), which names a tab list of three tabs, in this
   order: "Stylesheet" (the text of `site/gallery/plain.css`), "Component" and "Server handler" (as on the staff page).
   The page loads the package's stylesheet, the gallery's frame (`gallery.css`) and `plain.css`, no other styling.
-  `plain.css` gives the tokens a light set and, under `prefers-color-scheme: dark`, a dark set with
-  `color-scheme: dark`, so the page follows the user's scheme; its selectors name the public classes, the state
-  attributes and the controls' selectors of the styling guide (`docs/styling.md`, "Classes"), and elements of the
-  page's own markup.
+  `plain.css` gives the tokens a light set and, under `prefers-color-scheme: dark` unless `data-scheme` is `light`,
+  and under `data-scheme="dark"`, a dark set with `color-scheme: dark`, so the page follows the user's scheme and the
+  scheme switch; its selectors name the public classes, the state attributes and the controls' selectors of the
+  styling guide (`docs/styling.md`, "Classes"), and elements of the page's own markup.
 - "The token pairs" are the rows of the styling guide's token-pair table, each read as the two tokens' computed values
   on the table's root element; "the page" is the computed background colour of the table root's nearest ancestor
   that paints an opaque one (on the plain CSS page, the card around the table and its pager).
-- GAL-02 to GAL-06, GAL-08 and GAL-09 run on the site's server (`/gallery/`).
+- "The scheme switch" is the gallery frame's select "Colour scheme" on each example page (the staff page and the plain
+  CSS page), above the heading, with the options "System" (the default), "Light" and "Dark". "Light" and "Dark" set
+  the root element's `data-scheme` to `light` or `dark`; "System" removes it. The choice is kept in the session's
+  storage and read again when an example page loads. A styling example's stylesheet honours `data-scheme` beside
+  its `prefers-color-scheme` query; the staff page, whose example token set reads `data-theme`, sets `data-theme` to
+  the scheme in effect (for "System", the browser's `prefers-color-scheme`).
+- GAL-02 to GAL-06, GAL-08, GAL-09 and GAL-11 run on the site's server (`/gallery/`).
 
 **GAL-01** Each gallery page MUST have, as the first child of its `head`, a `meta` element whose `http-equiv` is
 `Content-Security-Policy` and whose `content` is exactly the strict policy, and MUST hold no `src` or `href` that
@@ -1671,6 +1678,27 @@ and `site/src/people.ts`.
 - Layer: static check (vitest, Node).
 - Traces: PRD-W10, PRD-K3.
 
+**GAL-11** The scheme switch MUST set the scheme each example page's table is painted in, and keep it for the session.
+- Examples (the test runs every row on the staff page and on the plain CSS page; "light" and "dark" are read from the
+  first body cell's computed background, relative luminance above 0.5 and below 0.1, never from the attribute):
+
+  | The browser's `prefers-color-scheme`, then | The table |
+  |---|---|
+  | `light`, "Dark" chosen | dark |
+  | `dark` (the table dark first), "Light" chosen | light |
+  | `dark`, "System" (the default), nothing chosen | dark |
+  | `light`, "Dark" chosen, then the page reloaded | dark, and the switch reads "Dark" |
+  | `light`, "Dark" chosen, then "System" chosen | light |
+  | `light`, "System", then the browser's scheme set to `dark` | dark |
+
+  With "Dark" chosen, axe reports no violation and the policy none.
+  - Breaks that turn it red: `plain.css`'s dark set under the media query only; the staff page's `data-theme` left as
+    its HTML gives it.
+- Reason: the owner judges each styling example in both schemes at the release preview (PRD-W10); a switch on the
+  page shows both without changing the operating system's setting.
+- Layer: real browser, in Chromium, Firefox and WebKit.
+- Traces: PRD-W10, PRD-A1, PRD-S1.
+
 ## Trace
 
 ### Statement -> PRD
@@ -1757,6 +1785,7 @@ and `site/src/people.ts`.
 | GAL-08 | PRD-W10, PRD-A1, PRD-S1 |
 | GAL-09 | PRD-W10 |
 | GAL-10 | PRD-W10, PRD-K3 |
+| GAL-11 | PRD-W10, PRD-A1, PRD-S1 |
 
 ### PRD must -> statements
 
@@ -1764,9 +1793,9 @@ and `site/src/people.ts`.
 |---|---|---|
 | PRD-W1 | IMP-01 | in full for static imports and exports; a dynamic `import()`, a CSS `@import` and a bundler alias are IMP-01's stated limits, held by review |
 | PRD-W4 | SRV-02, POL-01, POL-02, POL-03, POL-04, VIEW-04, FULL-06, API-05, API-10, CPAGE-03, LPAGE-05 | in part: SRV-02 binds every response, the JSON endpoint's included, but its examples show page paths only; API-05 and API-10 prove the header on the routes' responses |
-| PRD-W10 | GAL-01, GAL-02, GAL-03, GAL-04, GAL-05, GAL-06, GAL-07, GAL-08, GAL-09, GAL-10 | in part: the gallery's build, its policy as a meta element, its relative URLs, the static data mode, the staff example with its three tabs and the first styling example (plain CSS); the deploy is `spec/release.md`'s REL-12, the documentation pages and the other styling examples with their issues |
+| PRD-W10 | GAL-01, GAL-02, GAL-03, GAL-04, GAL-05, GAL-06, GAL-07, GAL-08, GAL-09, GAL-10, GAL-11 | in part: the gallery's build, its policy as a meta element, its relative URLs, the static data mode, the staff example with its three tabs, the first styling example (plain CSS) and the scheme switch; the deploy is `spec/release.md`'s REL-12, the documentation pages and the other styling examples with their issues |
 | PRD-W5 | SRV-01, SRV-03, SRV-04, LIST-01, LIST-02, LIST-03, LIST-04, LIST-05 | in part: sort by more than one column, both filter kinds, clear and reset and the fixed 48 px app bar come with later parts |
-| PRD-S1 | POL-01, POL-02, POL-04, VIEW-04, FULL-06, FULL-07, CPAGE-03, NEW-03, SWEEP-01, LPAGE-05, GAL-01, GAL-08 | in part: the client-rendered half, on every HTML page of the site's build; the server-rendered half comes with the consumer project (PRD-W8) |
+| PRD-S1 | POL-01, POL-02, POL-04, VIEW-04, FULL-06, FULL-07, CPAGE-03, NEW-03, SWEEP-01, LPAGE-05, GAL-01, GAL-08, GAL-11 | in part: the client-rendered half, on every HTML page of the site's build; the server-rendered half comes with the consumer project (PRD-W8) |
 | PRD-S7 | NEW-01, NEW-02, NEW-03, PREV-01, PREV-02, SWEEP-01, LPAGE-06, LPAGE-07 | in part: the preview and its "New in this release" page; the workflow's statements are in `spec/release.md`, and the owner's acceptance is his step |
 | PRD-W6 | FULL-01, FULL-02, FULL-03, FULL-04, FULL-05, FULL-06, FULL-07 | in part: the table that `spec/table.md` sections 16 and 18 run on, with its loading and stopped states by URL (FULL-07); the page's answers to intents other than the sort come with the part that brings the JSON endpoint and the dataset; the rest of PRD-W6 comes later |
 | PRD-W7 | VIEW-01, VIEW-02, VIEW-03, VIEW-04, VIEW-05, FULL-03 | in part: the token set, the density and the variants; `dir=rtl`, the spacing view, the planted slowdowns and two tables on one page come with the parts that need them |
@@ -1778,7 +1807,7 @@ and `site/src/people.ts`.
 | PRD-B21 | LPAGE-01, LPAGE-02, LPAGE-03, LPAGE-04 | in part: the local page shows the wrapper sorting, searching, filtering and paging the site's items; the source's own statements are `spec/local.md`'s |
 | PRD-T8 | LPAGE-06 | in part: the local page shows one rule of each hook; the hooks' own statements are `spec/table.md`'s (section 17) |
 | PRD-B10 | LPAGE-07 | in part: the local page shows the chooser hiding and showing a column; the columns' own statements are `spec/table.md`'s (section 12) |
-| PRD-A1 | EXPAGE-02, GAL-05, GAL-06, GAL-08 | in part: the example page and the gallery's pages hold no axe violation, the plain CSS page in both schemes with its token pairs at their ratios, and the gallery's tabs follow the tabs pattern; the criteria's own statements are `spec/table.md`'s |
+| PRD-A1 | EXPAGE-02, GAL-05, GAL-06, GAL-08, GAL-11 | in part: the example page and the gallery's pages hold no axe violation, the plain CSS page in both schemes with its token pairs at their ratios, and the gallery's tabs follow the tabs pattern; the criteria's own statements are `spec/table.md`'s |
 | PRD-T17 | EXPAGE-01, EXPAGE-02 | in part: the page the README's image is taken from shows the finished look with the stylesheet and the example token set; the look's own statements are `spec/table.md`'s |
 | PRD-D4 | PANEL-01, PANEL-02 | in part: the guide `docs/guides/panels.md` links the panels page's source; quoting the source waits for a check that holds a quote to its file |
 | PRD-K3 | GAL-10 | in part: the plain CSS example names only the public classes; the public surface itself is `spec/table.md`'s and `spec/package.md`'s |

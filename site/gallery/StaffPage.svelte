@@ -5,6 +5,7 @@
   import { createStaticSend, type Exchange } from "../src/static-send.ts";
   import StaffExample from "./StaffExample.svelte";
   import component from "./StaffExample.svelte?raw";
+  import SchemeSwitch from "./SchemeSwitch.svelte";
   import Tabs from "./Tabs.svelte";
 
   let last = $state.raw<Exchange>();
@@ -33,6 +34,7 @@
 </script>
 
 <main>
+  <SchemeSwitch />
   <h1>Staff</h1>
   <p><a href="index.html">All examples</a></p>
   <StaffExample {send} />
