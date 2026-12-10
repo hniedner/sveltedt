@@ -136,6 +136,7 @@
     <DataTable
       {...source.table}
       {...phase}
+      pageInfo={source.pager}
       {columns}
       {getRowId}
       caption="Trees"

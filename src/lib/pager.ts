@@ -1,4 +1,9 @@
-import type { PageSizeProps, PaginationProps } from "./types.ts";
+import type {
+  DataTablePageInfo,
+  PageSizeProps,
+  PaginationMessages,
+  PaginationProps,
+} from "./types.ts";
 import { firstFault, hasDuplicate, isEmpty, isObject } from "./checks.js";
 
 // pageNumbers is adapted from vincjo/datatables' createPagesWithEllipsis (src/lib/src/server/
@@ -81,6 +86,19 @@ export function pagerState(
   };
 }
 
+// The information line of the pager (PAGE-37), which the table's live count also says (A11Y-53): the unfiltered total
+// follows only when it differs (PAGE-38). Meaningful only for numbers validatePager accepts
+export function infoLine(
+  words: Pick<PaginationMessages, "info" | "infoFiltered">,
+  { offset, limit, total, unfilteredTotal }: DataTablePageInfo,
+): string {
+  const { firstRow, lastRow } = pagerState(offset, limit, total);
+  const line = words.info({ first: firstRow, last: lastRow, total });
+  return unfilteredTotal != null && unfilteredTotal !== total
+    ? `${line} ${words.infoFiltered(unfilteredTotal)}`
+    : line;
+}
+
 // The codes of PAGE-16, each the console line of PAGE-41
 export type PagerFault =
   | "totalInvalid"
@@ -98,17 +116,19 @@ export const isCount = (value: unknown): boolean =>
 const isSize = (value: unknown): boolean => isCount(value) && value !== 0;
 
 /**
- * Whether `info`, given, holds the pager's four numbers as the pager checks them (PAGE-16): `total` and `offset` counts,
- * `limit` a count above 0, `unfilteredTotal` a count or not given (null too); other keys are not read.
+ * Whether `info`, given, holds the four numbers a pager accepts (PAGE-16): validatePager's own checks, run on a pager
+ * with only those numbers; other keys are not read.
  */
 export const pageInfoValid = (info: unknown): boolean =>
-  isObject(info) && PAGE_INFO.every(([key, valid]) => valid(info[key]));
-const PAGE_INFO: readonly [string, (value: unknown) => boolean][] = [
-  ["total", isCount],
-  ["offset", isCount],
-  ["limit", isSize],
-  ["unfilteredTotal", (value) => value == null || isCount(value)],
-];
+  isObject(info) &&
+  validatePager({
+    offset: info["offset"] as number,
+    limit: info["limit"] as number,
+    total: info["total"] as number,
+    unfilteredTotal: info["unfilteredTotal"] as number,
+    label: "Pages",
+    onpage: () => {},
+  }) === null;
 
 // The checks of the page-size select, in the order of PAGE-16's table, which the pager's validation interleaves with
 // its own and PageSize's runs alone (PAGE-43). sizes given as null is no sizes, as left out (PAGE-15). The cast holds

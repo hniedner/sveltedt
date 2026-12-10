@@ -8,7 +8,7 @@ The pager. Its props are {@link PaginationProps}.
   import { faultLine } from "./faults.js";
   import { defaultPagerMessages, mergeMessages } from "./messages.js";
   import PageSize from "./PageSize.svelte";
-  import { pageNumbers, pagerState, validatePager } from "./pager.js";
+  import { infoLine, pageNumbers, pagerState, validatePager } from "./pager.js";
   import type { PageSizeProps, PaginationProps } from "./types.js";
 
   const props: PaginationProps = $props();
@@ -22,17 +22,7 @@ The pager. Its props are {@link PaginationProps}.
   const state = $derived(pagerState(props.offset, props.limit, props.total));
   const items = $derived(pageNumbers(state.page - 1, state.pages));
   const sizes = $derived(props.sizes ?? []);
-  // The information line; the unfiltered total follows only when it differs (PAGE-37, PAGE-38)
-  const info = $derived(
-    words.info({
-      first: state.firstRow,
-      last: state.lastRow,
-      total: props.total,
-    }) +
-      (props.unfilteredTotal != null && props.unfilteredTotal !== props.total
-        ? ` ${words.infoFiltered(props.unfilteredTotal)}`
-        : ""),
-  );
+  const info = $derived(infoLine(words, props));
 
   // A pressed button takes focus, without scrolling, also where a click does not give it (A11Y-19, A11Y-17), before the
   // callback so an application that moves focus itself keeps its choice. A step that cannot move stays a focusable
