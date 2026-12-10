@@ -731,11 +731,12 @@ run of three jobs each, NVDA agreed word for word with no retry, with Firefox (#
 Edge (#430, decision 010), each after the one fix of the test its spike allowed (MEASURED); whether these routes are
 reliable is decided by their CI job. NVDA with Firefox is not driven in CI from 2026-12-09 to the last milestone before
 1.0.0, by the owner's decision of that day: three different environment failures in 25 pull-request runs, none a
-SvelteDT defect (#581); it stays runnable by hand, and the release statement names its run as not yet done. VoiceOver
-with WebKit on a GitHub-hosted macOS runner started in one job of three (#429, decision 011, MEASURED), so it is not
-driven in CI, and the release statement names its run as not yet done. No screen reader is run by hand before 1.0; hand
-runs, with NVDA and with VoiceOver in Safari, come after the 1.0 release. Versions are recorded per release; records
-live in the repo. A blocker is a task that cannot be done or an AA failure.
+SvelteDT defect (#581); it stays runnable on a workflow dispatch with `firefox`, and the release statement names its run
+as not yet done unless such a dispatch ran it. VoiceOver with WebKit on a GitHub-hosted macOS runner started in one job
+of three (#429, decision 011, MEASURED), so it is not driven in CI, and the release statement names its run as not yet
+done. No screen reader is run by hand before 1.0; hand runs, with NVDA and with VoiceOver in Safari, come after the 1.0
+release. Versions are recorded per release; records live in the repo. A blocker is a task that cannot be done or an AA
+failure.
 
 - **Reason:** Automated accessibility checks cannot hear what is announced; CI-driven readers can, where they are
   reliable.

@@ -1,8 +1,8 @@
 # 009: NVDA with Firefox on a GitHub-hosted Windows runner
 
 Status (2026-12-09): suspended. The owner deferred NVDA with Firefox to the last milestone before 1.0.0 after three
-different environment failures in 25 pull-request runs (#581, #730); the job runs only by hand (`firefox` on the Windows
-workflow) and nothing of it is removed.
+different environment failures in 25 pull-request runs (#581, #730); the job runs only on a dispatch of the Windows
+workflow with `firefox` and nothing of it is removed.
 
 The spike of issue #179 for PRD-A5: can Guidepup drive NVDA with Firefox on a GitHub-hosted Windows runner, reliably
 enough to replace a hand run? Facts were MEASURED on 2026-12-05 (UTC) in two workflow runs, READ from Guidepup's
