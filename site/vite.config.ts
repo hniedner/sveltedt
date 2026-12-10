@@ -84,6 +84,7 @@ export default defineConfig({
         join(import.meta.dirname, "columns.html"),
         join(import.meta.dirname, "select.html"),
         join(import.meta.dirname, "sticky.html"),
+        join(import.meta.dirname, "full.html"),
         join(import.meta.dirname, "new.html"),
         join(import.meta.dirname, "budget.html"),
         join(import.meta.dirname, "budget-local.html"),
