@@ -310,14 +310,16 @@ test.describe("COL-40, the chooser's look and its entries", () => {
         });
     });
 
-  test("widths given: Tab goes from a box through Move earlier, Move later, Narrower and Wider", async ({
+  test("widths given: Tab goes from a box through Move to start, Move earlier, Move later, Move to end, Narrower and Wider", async ({
     page,
     browserName,
   }) => {
     await openOn(page, true);
     const names = [
+      "Move to start Code",
       "Move earlier Code",
       "Move later Code",
+      "Move to end Code",
       "Narrower Code",
       "Wider Code",
     ];
@@ -365,4 +367,65 @@ test.describe("COL-40, the chooser's look and its entries", () => {
       without.map((line) => line.places),
     );
   });
+});
+
+// The move line of COL-40: in the entries of Code and Date, the box and the label on one line, and below it the four
+// move buttons in two lines of two, each button's words on one line
+// @spec("COL-40")
+test.describe("COL-40, each entry's move buttons on a line of their own, two by two", () => {
+  for (const viewport of [
+    { width: 1280, height: 800 },
+    { width: 320, height: 700 },
+  ])
+    test(`${String(viewport.width)} by ${String(viewport.height)}: the box and label above, start and earlier over later and end, no words wrapped`, async ({
+      page,
+    }) => {
+      await page.setViewportSize(viewport);
+      await page.goto("/columns.html");
+      await columnsButton(page).click();
+      await expect(chooser(page).getByRole("checkbox").first()).toBeFocused();
+      for (const label of ["Code", "Date"]) {
+        const box = await chooser(page)
+          .getByRole("checkbox", { name: label })
+          .evaluate((el) => {
+            const at = (el.closest("label") ?? el).getBoundingClientRect();
+            return { top: at.top, bottom: at.bottom };
+          });
+        const buttons = await Promise.all(
+          ["Move to start", "Move earlier", "Move later", "Move to end"].map(
+            (words) =>
+              chooser(page)
+                .getByRole("button", { name: `${words} ${label}`, exact: true })
+                .evaluate((el) => {
+                  const at = el.getBoundingClientRect();
+                  const range = document.createRange();
+                  range.selectNodeContents(el.firstChild ?? el);
+                  return {
+                    top: Math.round(at.top),
+                    left: Math.round(at.left),
+                    lines: new Set(
+                      [...range.getClientRects()].map((r) => Math.round(r.top)),
+                    ).size,
+                  };
+                }),
+          ),
+        );
+        const [start, earlier, later, end] = buttons;
+        expect(
+          buttons.every((button) => button.top >= box.bottom - 1),
+          `${label}: a move button beside or above its label`,
+        ).toBe(true);
+        expect({
+          firstLine: start.top === earlier.top && start.left < earlier.left,
+          secondLine: later.top === end.top && later.left < end.left,
+          below: later.top > start.top,
+          oneLineEach: buttons.map((button) => button.lines),
+        }).toEqual({
+          firstLine: true,
+          secondLine: true,
+          below: true,
+          oneLineEach: [1, 1, 1, 1],
+        });
+      }
+    });
 });

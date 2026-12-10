@@ -149,6 +149,8 @@
         .join(", dann ")}`,
     moveEarlier: "Nach vorn",
     moveLater: "Nach hinten",
+    moveToStart: "Ganz nach vorn",
+    moveToEnd: "Ganz nach hinten",
     columnMoved: ({ label, position, count }) =>
       `${label} steht jetzt an Position ${position} von ${count}`,
     columnWidth: (label) => `Breite ${label}`,
