@@ -5,7 +5,9 @@
 //
 // Every test first reads, in each engine, the comparison its forced row is held to in the page's own colours (drawn;
 // focused and unfocused differ; states differ), with no planted break: a box-shadow is painted there, so the break
-// would pass too. Then, in Chromium alone, it turns forced colours on and reads the row with its planted break. Stated
+// would pass too (the focus rows have a break of their own there: no outline, border or shadow). The focus walks read
+// A11Y-45's property by paint, where A11Y-45 reads the computed style, so a ring styled but not drawn fails here. Then,
+// in Chromium alone, it turns forced colours on and reads the row with its planted break. Stated
 // limits: the rendered proof runs in the bundled Chromium only, whose emulation paints (MEASURED 2026-12-05, #441;
 // sort-mark.spec.ts); Firefox's emulation flips only the media query, headed Chrome's and Edge's paints nothing, and
 // WebKit has none (A11Y-11's reason). Under the Windows contrast theme windows/contrast.ts holds the rows the test
@@ -38,6 +40,10 @@ async function inBoth(
   testInfo: TestInfo,
   check: (forced: boolean) => Promise<void>,
 ): Promise<void> {
+  await expect(
+    page.evaluate(() => matchMedia("(forced-colors: active)").matches),
+    "could not check: forced colours are on before the page's own colours are read",
+  ).resolves.toBe(false);
   await check(false);
   if (testInfo.project.name !== "chromium") return;
   await page.emulateMedia({ forcedColors: "active" });
@@ -180,6 +186,8 @@ test.describe("A11Y-11: in forced colours, focus indicators, box states, sort ma
             ? page.getByText(name, { exact: true })
             : page.getByRole("button", { name, exact: true });
       await inBoth(page, testInfo, async (forced) => {
+        // The first reading leaves the button focused, whose ring alone would tell shown from hidden
+        await page.locator("h1").click();
         await page.mouse.move(0, 0);
         for (const name of drawn)
           if (forced) await expectDrawn(shown(name), name);
@@ -253,8 +261,8 @@ test.describe("A11Y-11: in forced colours, focus indicators, box states, sort ma
     });
   });
 
-  // The mark of a sort of one column, and the mark of a sort with rank "2": ascending and descending differ. The header
-  // cell's box is shot, which holds the mark and the planted break's shadow above or below it
+  // The mark of a sort of one column, and the mark of a sort with rank "2": ascending and descending differ. The mark's
+  // box grown by 8 CSS px is shot, which holds the mark and the planted break's shadow above or below it
   for (const { title, lead } of [
     { title: "the one-column sort mark", lead: [] },
     { title: "the rank-2 sort mark", lead: ["Name"] },
@@ -293,7 +301,7 @@ test.describe("A11Y-11: in forced colours, focus indicators, box states, sort ma
           mark,
           "could not check: the mark is not the expected one",
         ).toHaveText(lead.length ? "2" : "");
-        const clip = await clipOf(page, header);
+        const clip = await clipOf(page, mark, 8);
         const asc = await shot(page, clip);
         await press("desc");
         const desc = await shot(page, clip);

@@ -2,10 +2,19 @@
 // run also on a planted break of the same element, which they must fail (the statement's canary rule). The same
 // checks as windows/contrast.ts, which runs them under a real Windows contrast theme: the checks themselves are
 // written once, in forced-checks.ts, and this file gives them Chromium's `expect` and a plain comparison of two shots.
+// The specs also read some of them in the page's own colours in every engine, without the planted break
+// (`expectPainted`, `focusDiffers`, `expectStatesDiffer` with `planted` false); windows/contrast.ts does not.
 //   "differ": two shots of the same box differ
 import { expect, type ElementHandle, type Page } from "./fixture.ts";
 import { open } from "./csp.ts";
-import { clipOf, forcedChecks, shot, type Shots } from "./forced-checks.ts";
+import {
+  clipOf,
+  forcedChecks,
+  shot,
+  style,
+  type Clip,
+  type Shots,
+} from "./forced-checks.ts";
 
 export { clipOf, shot, style } from "./forced-checks.ts";
 
@@ -61,23 +70,53 @@ export async function focusShown(
   return failures;
 }
 
-// A focus row in the page's own colours, as failures by `name`: focused and unfocused differ. No planted break: a
-// box-shadow ring is painted there, so the break would differ too. Focus is given back, for the next Tab
+// A focus row in the page's own colours, as failures by `name`: focused and unfocused differ; and, with its outline,
+// border and box-shadow taken away and its colour held at the unfocused one (the planted break of these colours, where
+// a box-shadow is painted; a separator's line takes its colour on focus), they do not. Its box is measured again for
+// the break, which may shrink it. Focus is given back, for the next Tab
 export async function focusDiffers(
   page: Page,
   name: string,
   element: ElementHandle,
 ): Promise<string[]> {
-  const clip = await clipOf(page, element, 8);
-  const focused = await shot(page, clip);
+  const failures: string[] = [];
+  const pair = async (clip: Clip) => {
+    const focused = await shot(page, clip);
+    await element.evaluate((el) => (el as HTMLElement).blur());
+    const unfocused = await shot(page, clip);
+    await element.evaluate((el) =>
+      (el as HTMLElement).focus({ preventScroll: true }),
+    );
+    return focused.equals(unfocused);
+  };
+  if (await pair(await clipOf(page, element, 8)))
+    failures.push(
+      `${name}: focused and unfocused look the same in the page's own colours`,
+    );
   await element.evaluate((el) => (el as HTMLElement).blur());
-  const unfocused = await shot(page, clip);
+  const colour = await element.evaluate(
+    (el) => getComputedStyle(el as Element).color,
+  );
   await element.evaluate((el) =>
     (el as HTMLElement).focus({ preventScroll: true }),
   );
-  return focused.equals(unfocused)
-    ? [`${name}: focused and unfocused look the same in the page's own colours`]
-    : [];
+  await style(element, {
+    "outline-style": "none",
+    "border-style": "none",
+    "box-shadow": "none",
+    color: colour,
+  });
+  if (!(await pair(await clipOf(page, element, 8))))
+    failures.push(
+      `${name}: the planted break (no outline, border or shadow) still differs, so the check cannot fail`,
+    );
+  await style(element, {
+    "outline-style": null,
+    "border-style": null,
+    "box-shadow": null,
+    color: null,
+  });
+  return failures;
 }
 
 // Tab until the focused control is the one `named` (its accessible name by aria-label or text, or its role "region"

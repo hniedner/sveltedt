@@ -170,7 +170,7 @@ export function forcedChecks({
 
   // "Drawn", without the planted break: the reading in the page's own colours, where a box-shadow is painted and the
   // break would be drawn too. A finite animation (the progress indicator grows from its centre in 5 s of real time) is
-  // run to its end first, so the box measured is the box shot. The element's handle
+  // run to its end first, so the box measured is the box shot. Returns the element's handle
   async function expectPainted(
     found: Locator,
     name: string,
