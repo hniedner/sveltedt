@@ -49,6 +49,8 @@
   CON-52 states the connection helper's query kept in the page's address, with its first page loaded on the server
   (PRD-B20, in part).
   CON-53 states the first-page and address loads' fallback when the data route fails (PRD-B20, in part).
+  CON-54 states the cells page, which the guide "Cells and filters" shows: `cell`, `heading` and `actions` snippets
+  and a text and a categorical filter over the local data source (PRD-D4, in part).
   REF-01 to REF-03 state the API reference generated from the packed declarations and its descriptions, and REF-04
   the docs' links (PRD-D2, in part); REF-01 is also PRD-K1's report of the exports.
   SIZE-01 to SIZE-05 state the size budgets of the gate: the table and pager's probe, the pinned bundler, the
@@ -89,7 +91,7 @@
   "Bootstrap 5.3"); each member has its own manifest, configuration, page shell, listener, root layout and list page.
   "The consumer" in CON-01 to CON-19 is the Tailwind 4 app, except in CON-07, which names the three apps; CON-20 to
   CON-30 name the plain app, and CON-31 to CON-38, CON-42 and CON-43 the Bootstrap app; CON-44 and CON-47 read two
-  apps' builds; CON-45 and CON-46 open the plain app's hook page; CON-48 to CON-53 are the Tailwind 4 app's. Each
+  apps' builds; CON-45 and CON-46 open the plain app's hook page; CON-48 to CON-54 are the Tailwind 4 app's. Each
   member's list page is its page at `/`, as the list page.
   Limit: Node's lookup from a member reaches the Tailwind 4 app's install, so CON-27 and CON-38 hold that their builds
   have no Tailwind.
@@ -446,7 +448,7 @@ back to it.
 
   | App | Pages | Entries |
   |---|---|---|
-  | the Tailwind 4 app | `/`, `/connection`, `/first-page`, `/local`, `/slow`, `/status`, `/status?busy`, `/theme`, `/theme?rows=0`, `/theme?wrap`, `/url-query` | none |
+  | the Tailwind 4 app | `/`, `/cells`, `/connection`, `/first-page`, `/local`, `/slow`, `/status`, `/status?busy`, `/theme`, `/theme?rows=0`, `/theme?wrap`, `/url-query` | none |
   | the plain app | `/`, `/hook` | none |
   | the Bootstrap app | `/`, `/theme`, `/theme?rows=0`, `/theme?app` | none |
 
@@ -1214,6 +1216,36 @@ table's own failed state, not an error page; an answer that reports an error goe
 - Layer: consumer browser.
 - Traces: PRD-B20, PRD-W8.
 
+**CON-54** The consumer's cells page, built for production, MUST render its `cell` snippets (a link and a formatted
+amount), its `heading` and `actions` snippets, and a text and a categorical filter, over `createLocalSource` from the
+installed package, and answer the page size, the sort, both filters and the search.
+- Example (consumer browser): the cells page is the consumer's page at `/cells`, which the guide
+  `docs/guides/cells-and-filters.md` shows (DOC-01). Its rows are the list page's 20 orders, each with an amount of
+  its number times 125 and the category "Books", "Games" or "Tools" for its number modulo 3 being 0, 1 or 2. It
+  renders a `DataTable` with the caption "Orders" and three columns: Order (a `cell` snippet: a link named the order to
+  `/orders/<id>`; a text filter), Category (a categorical filter of the three categories) and Amount (a `cell` snippet:
+  a `data` element whose `value` is the number and whose text is the amount in US dollars, `en-US`), the last two
+  sortable; `heading` holds the `h1` "Orders" and `actions` the rows-per-page select, sizes 5 and 10. The source is
+  `createLocalSource` with `locale: 'en'`, the query `{ limit: 5 }`, and Amount's entry giving the shown text as
+  `filterValue`. The test opens `/cells` in each engine and reads it once hydrated:
+
+  | Step | The table's body rows (Order cells) | Also |
+  |---|---|---|
+  | once hydrated | "Order 07", "Order 03", "Order 15", "Order 01", "Order 20" | each Order cell holds one link, named the order, to `/orders/o07` and so on; the Amount cells read "$875.00", "$375.00", "$1,875.00", "$125.00", "$2,500.00" in `data` elements valued "875", "375", "1875", "125", "2500"; the Category cells "Games", "Books", "Books", "Games", "Tools"; the `h1` "Orders" precedes the table; the pager reads "Showing 1 to 5 of 20 rows" |
+  | 10 chosen in the rows-per-page select | the first ten in the list's order, "Order 07" first and "Order 13" last | "Showing 1 to 10 of 20 rows" |
+  | a press of Amount's sort button | "Order 01" to "Order 10" | the first Amount cell reads "$125.00" |
+  | "Tools" selected in Category's filter | "Order 02", "Order 05", "Order 08", "Order 11", "Order 14", "Order 17", "Order 20" | a badge for Category; the pager reads "Showing 1 to 7 of 7 rows (filtered from 20 total rows)" |
+  | then "Order 1" applied in Order's filter | "Order 11", "Order 14", "Order 17" | a badge for each filter |
+  | a press of "Clear column filters", then the search "$1,000.00" | "Order 08" | no badge |
+
+  Breaks that turn it red: Amount's map entry sorting by the shown text (the collation then reads "$1,000.00" as 1 before 125, so "Order 08" leads the sort); its
+  `filterValue` left out (then the search finds no row); the Order cell's link replaced by the text.
+- Reason: the guide shows the first things an adopter does after the quick start (a link and a formatted number in a
+  cell, a categorical filter, the heading and actions snippets); this test runs the page the guide shows, with the
+  installed package in a production build.
+- Layer: consumer browser.
+- Traces: PRD-D4, PRD-W8.
+
 **CON-49** In the consumer's slow page, built for production, when "Cancel" goes while it has focus, focus MUST move
 to the `table` element without scrolling, as A11Y-28 of `spec/table.md` states.
 - Examples (the slow page is the consumer's page at `/slow`; it renders a `DataTable` with the caption "Orders",
@@ -1319,6 +1351,7 @@ text and whose opening fence is the first non-blank line after the line `<!-- qu
   | `docs/guides/connect-a-server.md` | `consumer/src/routes/connection/orders/+server.ts` |
   | `docs/guides/connect-a-server.md` | `consumer/src/lib/first-page.ts` |
   | `docs/guides/connect-a-server.md` | `consumer/src/routes/first-page/+page.server.ts` |
+  | `docs/guides/cells-and-filters.md` | `consumer/src/routes/cells/+page.svelte` |
   | `docs/guides/local-rows.md` | `consumer/src/routes/local/+page.svelte` |
   | `docs/guides/own-server.md` | `consumer/src/routes/transport/+page.svelte` |
   | `docs/guides/own-server.md` | `consumer/src/routes/transport/orders/+server.ts` |
@@ -1342,11 +1375,11 @@ text and whose opening fence is the first non-blank line after the line `<!-- qu
 - Reason: setup is where adoption fails (PRD-D1); a quick start copied by hand drifts from the project the consumer
   tests run, and a reader then copies code nobody ran. The styling guide's Tailwind block is held too, so the two
   copies of the import lines cannot part; so are the page and route of the guide "Connect a server", which CON-19
-  runs, the page of the guide "Rows the application holds", and the page and route of the server implementer guide,
-  which CON-50 runs.
+  runs, the page of the guide "Rows the application holds", the page of the guide "Cells and filters", which CON-54
+  runs, and the page and route of the server implementer guide, which CON-50 runs.
 - Layer: static check (as `spec/release.md` defines it; the canary rows are its planted canaries, and a missing
   document or file stops the test with an error).
-- Traces: PRD-D1, PRD-W8, PRD-D6.
+- Traces: PRD-D1, PRD-W8, PRD-D6, PRD-D4.
 
 **DOC-02** Every PRD requirement whose priority is must and none of whose statements is named by a test MUST have its
 id on the page `docs/not-yet.md`, and every `#### PRD-` heading of `docs/PRD.md` MUST be a bare id whose section has
@@ -1877,7 +1910,8 @@ package.
 | CON-51 | PRD-B20, PRD-W8 |
 | CON-52 | PRD-B20, PRD-W8 |
 | CON-53 | PRD-B20, PRD-W8 |
-| DOC-01 | PRD-D1, PRD-W8, PRD-D6 |
+| CON-54 | PRD-D4, PRD-W8 |
+| DOC-01 | PRD-D1, PRD-W8, PRD-D6, PRD-D4 |
 | DOC-02 | none: PRD section 6.1, item 12 |
 | DOC-03 | PRD-D1, PRD-W8 |
 | DOC-04 | PRD-D1, PRD-W8 |
@@ -1903,7 +1937,7 @@ package.
 | PRD-K2 | PKG-01, PKG-02, PKG-03, PKG-04, PKG-07, PKG-08, PKG-11, PKG-12, CON-09, CON-11, CON-16, CON-25, CON-36, CON-49 | in part (as amended by the owner on 2026-11-17: the consumer's type check, CON-09, replaces the earlier third-party types check): PKG-03 holds the shape of what the build packs; CON-16 runs the consumer at the Svelte peer floor, and CON-49 holds A11Y-28 there; every `exports` path in PKG-01's table; built with `svelte-package` is shown by the tarball's shape, not stated |
 | PRD-K3 | PKG-01 | in part: removing an `exports` path or condition fails PKG-01's table; the rest of PRD-K3 is not this file's (`spec/table.md` states the public classes, the ARIA state selectors and the props' one-object arguments; REL-09 and REL-11 of `spec/release.md` the release notes, the mark of a breaking change, the deprecation rule and a token's fallback value) |
 | PRD-K4 | CON-02, CON-06, CON-08, CON-21, CON-28, CON-32, CON-39 | in full for what Svelte reports: server rendering without browser globals (CON-02, CON-21, CON-32), a re-render after a structural mismatch on the production build (CON-06, CON-28, CON-39), every hydration warning in development (CON-08, the Tailwind 4 app); a text that differs between server and browser is neither warned about nor re-rendered by Svelte, so no test can see it |
-| PRD-W8 | CON-01, CON-02, CON-03, CON-04, CON-05, CON-07, CON-09, CON-10, CON-11, CON-12, CON-15, CON-18, CON-19, CON-20, CON-21, CON-22, CON-23, CON-24, CON-25, CON-27, CON-29, CON-30, CON-31, CON-32, CON-33, CON-34, CON-35, CON-36, CON-38, CON-40, CON-41, CON-42, CON-43, CON-44, CON-47, CON-48, CON-50, CON-51, CON-52, CON-53, DOC-01, DOC-03, DOC-04, DOC-05, DOC-06 | in part: the three apps (none, Bootstrap 5.3, Tailwind 4), each with its install, server HTML, policy header, listener, hydration and type check; no policy violation on their pages (CON-07); the plain app's control run (CON-30); the README's blocks equal to the apps' files (DOC-01, DOC-03 to DOC-06); that the apps share no CSS is held for Tailwind's output (CON-27, CON-38), the Bootstrap app's own rules (CON-44) and the plain app's own rules (CON-47) |
+| PRD-W8 | CON-01, CON-02, CON-03, CON-04, CON-05, CON-07, CON-09, CON-10, CON-11, CON-12, CON-15, CON-18, CON-19, CON-20, CON-21, CON-22, CON-23, CON-24, CON-25, CON-27, CON-29, CON-30, CON-31, CON-32, CON-33, CON-34, CON-35, CON-36, CON-38, CON-40, CON-41, CON-42, CON-43, CON-44, CON-47, CON-48, CON-50, CON-51, CON-52, CON-53, CON-54, DOC-01, DOC-03, DOC-04, DOC-05, DOC-06 | in part: the three apps (none, Bootstrap 5.3, Tailwind 4), each with its install, server HTML, policy header, listener, hydration and type check; no policy violation on their pages (CON-07); the plain app's control run (CON-30); the README's blocks equal to the apps' files (DOC-01, DOC-03 to DOC-06); that the apps share no CSS is held for Tailwind's output (CON-27, CON-38), the Bootstrap app's own rules (CON-44) and the plain app's own rules (CON-47) |
 | PRD-D1 | DOC-01, DOC-03, DOC-04, DOC-05, DOC-06, CON-18, CON-19 | in part: the Tailwind lines, the three layouts, the list page and its data (the plain and Bootstrap apps' too, DOC-04 and DOC-06), and the connection page and its route |
 | PRD-K1 | REF-01 | in part: the report of the exported types, held to the packed declarations; the default words (not exported) and the CSS section (the `--sdt-*` names and the public classes, with its canary) are not in it yet, and REF-01's "file TypeDoc does not write" row changes when they join it; runes, generics and no `any` are not stated here |
 | PRD-D2 | REF-01, REF-02, REF-03, REF-04 | in part: the reference generated from the types and held to them, every export, prop, callback, snippet and message key described, and the docs' relative links resolved; the tokens are described in the styling guide's token table (THEME-47 of `spec/table.md`), not yet in the API report, which shows them when PRD-K1's CSS section joins it |
@@ -1915,6 +1949,7 @@ package.
 | PRD-T3 | PKG-01, CON-10, CON-13, CON-29, CON-40 | in part: the export (PKG-01), the Tailwind 4 app's layered import (CON-10), the plain app's import (CON-29) and the Bootstrap app's (CON-40); one static, unlayered stylesheet is THEME-04 of `spec/table.md` |
 | PRD-B22 | CON-17 | in part: hydration of a server-rendered loading or busy table; the rest is section 2 of `spec/table.md` |
 | PRD-B23 | CON-49 | in part: A11Y-28 at the Svelte peer floor; the rest is sections 2 and 3 of `spec/table.md` |
+| PRD-D4 | CON-54, DOC-01 | in part: the guide "Cells and filters" quotes the cells page (DOC-01), which CON-54 runs; the rest is PANEL-01 and PANEL-02 of `spec/site.md` |
 | PRD-D6 | CON-50, DOC-01 | in part: the guide's blocks held to the transport page and its route (DOC-01), which CON-50 runs; the section for projects leaving DataTables is a later part |
 | PRD-T11 | CON-12, CON-13, CON-40, CON-41, CON-42, CON-43 | in part: the Tailwind 4 host; the Bootstrap 5.3 host in a SvelteKit app (CON-40 to CON-43); the none and Bootstrap 5.3 hosts are THEME-10 and THEME-11 of `spec/table.md` |
 | PRD-D9 | CON-41, CON-45, CON-46 | in part: an application's rule of a class and an element on the Bootstrap host (CON-41), a single-class hook rule in both load orders (CON-45) and a hook rule in a component's `<style>` block, scoped and with `:global(...)` (CON-46); the rest is THEME-11 and THEME-47 of `spec/table.md` and the styling guide |
