@@ -1,5 +1,7 @@
 /* The gallery's frame (spec/site.md, section 14): the page around an example and its tabs, as plain CSS. It styles no
-   table element and no sdt- class: the table's look is the package's stylesheet and the example token set. */
+   table element and no sdt- class: the table's look is the package's stylesheet and the page's own styling (the
+   example token set, or a styling example's stylesheet such as plain.css), which sets at least --sdt-text and
+   --sdt-surface, the frame's text and background. */
 body {
   margin: 2rem;
   font-family:
@@ -18,8 +20,26 @@ main {
   max-inline-size: 64rem;
 }
 
+/* The headings and links as a browser draws them, also under a page whose stylesheet resets them (Tailwind's) */
+h1 {
+  margin-block: 0.67em;
+  font-size: 2em;
+  font-weight: 700;
+}
+
+h2 {
+  margin-block: 0.83em;
+  font-size: 1.5em;
+  font-weight: 700;
+}
+
+p {
+  margin-block: 1em;
+}
+
 a {
   color: inherit;
+  text-decoration: underline;
 }
 
 .tablist {
@@ -60,4 +80,23 @@ a {
   margin: 0;
   padding: 1rem;
   font-size: 0.875rem;
+}
+
+/* The browser's own controls (the scheme switch's select) follow the example token set's scheme on the staff page */
+[data-theme="light"] {
+  color-scheme: light;
+}
+
+[data-theme="dark"] {
+  color-scheme: dark;
+}
+
+/* The scheme switch's select, drawn alike on every page, also under a stylesheet that resets controls (Tailwind's) */
+.scheme-select {
+  padding: 0.125rem 0.25rem;
+  border: 1px solid currentColor;
+  border-radius: 0.25rem;
+  background: Canvas;
+  color: CanvasText;
+  font: inherit;
 }

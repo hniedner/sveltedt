@@ -160,11 +160,13 @@ holds exactly four sections:
 
   Take the run: the releasing pull request's latest Windows run when it has one (it runs on a pull request into `main`
   or a `feat/` branch whose change touches a path in the `paths` of `.github/workflows/windows.yml`, again on each
-  push), otherwise the last run on `main` whose three `nvda` jobs passed. Replace `<id>` with that run's id.
-  Copy from each `nvda` job's log, which prints every test's record: `nvda` is `<Guidepup build>-<NVDA version>`, and
-  the line takes the NVDA version after the hyphen; `browser`, `windows` and `image` as they are. `rows not run` names
-  every row the [task script](docs/screen-reader-tasks.md) marks `not run: #N`, with its issue, in the table's order,
-  and is left out when none is. A pair whose job failed is `not run, the job failed in <run link>`.
+  push), otherwise the last run on `main` whose three `nvda` jobs passed. Replace `<id>` with that run's id. Copy from
+  each `nvda` job's log, which prints every test's record: `nvda` is `<Guidepup build>-<NVDA version>`, and the line
+  takes the NVDA version after the hyphen; `browser`, `windows` and `image` as they are. `rows not run` names every row
+  the [task script](docs/screen-reader-tasks.md) marks `not run: #N`, with its issue, in the table's order, and is left
+  out when none is. A pair whose job failed is `not run, the job failed in <run link>`. Until the last milestone before
+  1.0.0, NVDA with Firefox is `not run, deferred to the last milestone before 1.0.0 (PRD-A5)` unless a workflow dispatch
+  with `firefox` ran it.
 
 **The mutation run.** Before the pull request whose merge tags the release merges, and after `main` was last merged
 into it, start the mutation run on its branch with `gh workflow run mutation.yml --ref <branch>`, then read the

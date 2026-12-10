@@ -1,12 +1,13 @@
 // The full page's views by URL parameter, its rows, its sticky Name column and its policy (spec/site.md section 6:
-// FULL-03 to FULL-06), on site/full.html: the second fixed list (site/src/full-list.ts) with every feature on, a box
-// and a details column before Name. FULL-03's row `?orderColumn` comes with that prop (#720).
+// FULL-03 to FULL-07), on site/full.html: the second fixed list (site/src/full-list.ts) with every feature on, a box
+// and a details column before Name.
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { expect, test, type Locator, type Page } from "./fixture.ts";
 import { exampleSets, TOKEN_SET } from "../../scripts/check-stylesheet.ts";
 import { computed } from "./colours.ts";
 import { listOf, open } from "./csp.ts";
+import { openPaused } from "./forced.ts";
 import { tokensOn, values } from "./tokens.ts";
 import { fullList } from "../src/full-list.ts";
 
@@ -79,6 +80,7 @@ const TOKEN_ROWS = [
   { url: "/full.html?tokens=dark", expected: values("dark") },
   { url: "/full.html?tokens=none", expected: values("none") },
 ];
+const ORDER_COLUMN = "/full.html?orderColumn";
 const VARIANTS = "/full.html?density=compact&striped&cellBorders";
 
 // @spec("FULL-03")
@@ -123,6 +125,28 @@ test.describe("FULL-03, the full page takes the tokens, the density and the vari
         parseFloat(await style(code[0], `border-${side}-width`)),
       ).toBeGreaterThanOrEqual(1);
     }
+  });
+
+  test("/full.html?orderColumn, then Name: the rank 1 surface on Name's body cells (THEME-25)", async ({
+    page,
+  }) => {
+    await page.goto(ORDER_COLUMN);
+    await drawn(page, "table");
+    const header = page.getByRole("columnheader", { name: /^Name/ });
+    await header.getByRole("button", { name: /^Name/ }).click();
+    await expect(header).toHaveAttribute("aria-sort", "ascending");
+    // The pointer rests outside the table: hover is on by default, and the rank outranks the stripe
+    await page.mouse.move(0, 0);
+    const rank1 = await computed(page, token("--sdt-sorted-1"));
+    expect(rank1).not.toBe(await computed(page, token("--sdt-surface")));
+    const names = bodyRows(page).evaluateAll((trs) =>
+      trs.map(
+        (tr) =>
+          getComputedStyle(tr.querySelectorAll(":scope > td, :scope > th")[2])
+            .backgroundColor,
+      ),
+    );
+    expect(new Set(await names)).toEqual(new Set([rank1]));
   });
 
   test("/full.html?hover=yes: the alert of THEME-61 (VIEW-05)", async ({
@@ -252,6 +276,7 @@ test.describe("FULL-06, no policy violation on the full page's URLs", () => {
   const ROWS: [string, Drawn][] = [
     ...TOKEN_ROWS.map(({ url }): [string, Drawn] => [url, "table"]),
     [VARIANTS, "table"],
+    [ORDER_COLUMN, "table"],
     ["/full.html?hover=yes", "alert"],
     ["/full.html?tokens=sepia", "text"],
     ["/full.html?rows=none", "empty"],
@@ -267,4 +292,63 @@ test.describe("FULL-06, no policy violation on the full page's URLs", () => {
       const list = await listOf(page);
       expect(list, `violations: ${JSON.stringify(list)}`).toEqual([]);
     });
+});
+
+// FULL-07: the page clock is installed and paused before the page loads, so "6 seconds" is exact (openPaused)
+const progress = (page: Page) => page.locator("[data-sdt-progress]");
+const status = (page: Page) => page.getByRole("status");
+const named = (page: Page, name: string) =>
+  page.getByRole("button", { name, exact: true });
+
+// The policy read after the row's last step: empty
+async function expectNoViolation(page: Page): Promise<void> {
+  const list = await listOf(page);
+  expect(list, `violations: ${JSON.stringify(list)}`).toEqual([]);
+}
+
+// @spec("FULL-07")
+test.describe("FULL-07, the full page shows the table's loading and stopped states by its status parameter", () => {
+  // The indicator appears once the table has been loading for 1 second (STATE-09), so the row's first view is read at
+  // 1 second of the page clock, 5 seconds before "Still loading" (STATE-12)
+  test("/full.html?status=loading, the clock run 1 second: the progress indicator and no body row; no Still loading yet", async ({
+    page,
+  }) => {
+    await openPaused(page, "/full.html?status=loading");
+    await page.clock.runFor(1000);
+    await expect(progress(page)).toHaveCount(1);
+    await expect(page.locator("table tbody tr")).toHaveCount(0);
+    await expect(page.getByText("Still loading")).toHaveCount(0);
+    await expectNoViolation(page);
+  });
+
+  test("/full.html?status=loading, then the clock run 6 seconds: the progress indicator, Still loading and Cancel", async ({
+    page,
+  }) => {
+    await openPaused(page, "/full.html?status=loading");
+    await page.clock.runFor(6000);
+    await expect(progress(page)).toHaveCount(1);
+    await expect(status(page)).toContainText("Still loading");
+    await expect(named(page, "Cancel")).toBeVisible();
+    await expectNoViolation(page);
+  });
+
+  test("/full.html?status=stopped: the stopped message and Try again", async ({
+    page,
+  }) => {
+    await openPaused(page, "/full.html?status=stopped");
+    await expect(
+      page.locator("table").getByText("Loading stopped"),
+    ).toBeVisible();
+    await expect(named(page, "Try again")).toBeVisible();
+    await expectNoViolation(page);
+  });
+
+  test('/full.html?status=ready: "Unknown status value: ready", and no table', async ({
+    page,
+  }) => {
+    await openPaused(page, "/full.html?status=ready");
+    await expect(unknownText(page)).toHaveText("Unknown status value: ready");
+    await expect(page.locator("table")).toHaveCount(0);
+    await expectNoViolation(page);
+  });
 });

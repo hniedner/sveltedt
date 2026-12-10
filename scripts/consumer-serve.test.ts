@@ -30,9 +30,11 @@ import {
   PLAIN_IMPORT,
   PORTS,
   SECOND,
+  ORDERS_HEAD,
   SOURCE_CONFIG,
   sourceAliases,
   start,
+  withFailures,
 } from "./consumer-serve.ts";
 import type { Ports } from "./consumer-serve.ts";
 
@@ -81,6 +83,10 @@ const LISTEN = (port: string, delay: number): string =>
 // The plain app's root layout and policy configuration as the fakes hold them: the import and the allowance in place
 const LAYOUT = `<script lang="ts">\n${PLAIN_IMPORT}</script>\n`;
 const CONFIG = `export default {\n  csp: {\n    "style-src": ["self"],\n    "style-src-attr": [\n      "unsafe-hashes",\n    ],\n  },\n};\n`;
+// The orders route as the fakes hold it: the handler head that CON-53's plant follows
+const ROUTE = `import { json } from "@sveltejs/kit";\n${ORDERS_HEAD}  return json({});\n};\n`;
+const ROUTE_FILE = (copy: string): string =>
+  join(copy, "src", "routes", "connection", "orders", "+server.ts");
 // A copy with the Tailwind 4 app at its root and the plain app in plain/; the plain app's fake vite also builds: with
 // `build` it writes build/index.js, which serves as `plain.prod` does (the control is built that way)
 function fake(opts: {
@@ -94,6 +100,10 @@ function fake(opts: {
   mkdirSync(join(copy, "build"));
   mkdirSync(join(copy, "src"));
   writeFileSync(join(copy, "src", "app.css"), `${TAILWIND}${IMPORT}`);
+  mkdirSync(join(copy, "src", "routes", "connection", "orders"), {
+    recursive: true,
+  });
+  writeFileSync(ROUTE_FILE(copy), ROUTE);
   const vite = join(copy, "node_modules", ".bin", "vite");
   writeFileSync(vite, `#!/usr/bin/env node\n${opts.dev}\n`);
   chmodSync(vite, 0o755);
@@ -290,6 +300,62 @@ test("the real consumer's app.css holds the line the development server's copy g
     "utf8",
   );
   assert.ok(css.includes(IMPORT));
+});
+test("CON-53: the failure plant puts a branch on the cookie sdt-fail before the route's own code, and refuses a route without the handler head", () => {
+  const planted = withFailures(ROUTE);
+  assert.ok(planted?.includes("sdt-fail="));
+  assert.ok(planted?.includes("sdt-secret-body"));
+  assert.ok(planted?.endsWith("  return json({});\n};\n"));
+  assert.ok(
+    planted !== undefined &&
+      planted.indexOf("sdt-fail=") > planted.indexOf("GET"),
+  );
+  assert.equal(withFailures("export const GET = () => json({});\n"), undefined);
+});
+test("CON-53: start plants the failure branch into the copy's orders route, and a copy whose route lacks the handler head starts no server", async () => {
+  const copy = fake(GOOD);
+  const ports = await freePorts();
+  const started = await start(copy, ports, 5000);
+  assert.ok(
+    typeof started !== "string",
+    typeof started === "string" ? started : "",
+  );
+  after(() => started.stop());
+  assert.equal(readFileSync(ROUTE_FILE(copy), "utf8"), withFailures(ROUTE));
+  const bare = fake(GOOD);
+  writeFileSync(ROUTE_FILE(bare), "export const GET = () => json({});\n");
+  const others = await freePorts();
+  assert.equal(
+    await start(bare, others, 5000),
+    "the copy's orders route does not hold the handler head that the failure plant follows",
+  );
+  assert.ok(await closed(others.dev), "a server was started");
+});
+test("CON-53: the repository's orders route and the guide hold no sdt-fail: the plant exists only in the development server's copy", () => {
+  for (const file of [
+    join("consumer", "src", "routes", "connection", "orders", "+server.ts"),
+    join("docs", "guides", "connect-a-server.md"),
+  ])
+    assert.ok(
+      !readFileSync(join(HERE, "..", file), "utf8").includes("sdt-fail"),
+      file,
+    );
+  assert.ok(
+    readFileSync(
+      join(
+        HERE,
+        "..",
+        "consumer",
+        "src",
+        "routes",
+        "connection",
+        "orders",
+        "+server.ts",
+      ),
+      "utf8",
+    ).includes(ORDERS_HEAD),
+    "the repository's route holds the handler head that the plant follows",
+  );
 });
 test("start: a copy whose app.css lacks the stylesheet import starts no server", async () => {
   const copy = fake(GOOD);

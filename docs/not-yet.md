@@ -16,14 +16,15 @@ Planned, in this order:
 - **Announcing a local page that keeps its row count** ([#414]): with the local data source, a page change, search
   or filter that leaves the number of rows on the page unchanged is not announced (LOCAL-35); the live count
   changes only with that number, as the source never sets `busy`.
-- **Screen-reader runs beyond the first task script** (PRD-A5, [#749], [#750], [#751], [#752], [#753], [#754],
-  [#759]): NVDA runs the first part of the [screen-reader task script](screen-reader-tasks.md) in Firefox, Chrome and
-  Edge in the Windows workflow, which is not a required check; a filter's alert, status, description and row count,
-  "Clear column filters", loading, selection, moving a column, a sort's rank and `aria-sort` heard through table
-  navigation are not in the script yet, one filter row (a closed dialog's button heard as collapsed) is not run in any
-  browser while Firefox says "expanded", VoiceOver is not driven in CI, the trace does not read the Windows run's
-  results, and no screen reader is run by hand before the 1.0 release. Each release's summary names the reader runs
-  and their versions; they are copied by hand, and the check holds their shape, not that they are the run's ([#760]).
+- **Screen-reader runs beyond the first task script** (PRD-A5, [#749], [#750], [#751], [#752], [#753], [#754], [#759]):
+  NVDA runs the first part of the [screen-reader task script](screen-reader-tasks.md) in Chrome and Edge in the Windows
+  workflow (Firefox, until the last milestone before 1.0.0, only on a workflow dispatch with `firefox`, #789), which is
+  not a required check; a filter's alert, status, description and row count, "Clear column filters", loading, selection,
+  moving a column, a sort's rank and `aria-sort` heard through table navigation are not in the script yet, one filter
+  row (a closed dialog's button heard as collapsed) is not run in any browser while Firefox says "expanded", VoiceOver
+  is not driven in CI, the trace does not read the Windows run's results, and no screen reader is run by hand before the
+  1.0 release. Each release's summary names the reader runs and their versions; they are copied by hand, and the check
+  holds their shape, not that they are the run's ([#760]).
 - **The browser floor and real Safari** (PRD-E1, [#181]): the tests run in the browsers' current versions, not in
   Chrome and Edge 114, Firefox 128 or Safari 17; those floor versions are covered only in part, by static checks of
   the JavaScript APIs and the stylesheet; WebKit stands for Safari, which Playwright cannot drive.
@@ -53,9 +54,6 @@ Not yet scheduled:
 - **Easier column reordering, and the column state saved on the server** (PRD-B32, PRD-B33; [#460], [#461]): the
   reordering the columns group brings works but is awkward; the table emits its column state and the application keeps
   it where it chooses, with no help from the connection helper to load or save it on the server.
-- **The readable and writable query of the connection helper and the local data source** (PRD-B20, PRD-B21; [#711]):
-  both read the query once, when they are created; the application reads it back from the table's and the pager's
-  props and changes it only through them.
 - **The default words and the CSS names in the API report** (PRD-K1): the [API reference](api/README.md) is the
   report of the exported types and fails CI on an unreviewed change; the default-word map, the stylesheet's `--sdt-*`
   names and the public classes are not in it yet.
@@ -90,7 +88,6 @@ Not planned (owner's decisions; each may follow if adopters ask):
 [#645]: https://github.com/hniedner/sveltedt/issues/645
 [#647]: https://github.com/hniedner/sveltedt/issues/647
 [#675]: https://github.com/hniedner/sveltedt/issues/675
-[#711]: https://github.com/hniedner/sveltedt/issues/711
 [#720]: https://github.com/hniedner/sveltedt/issues/720
 [#749]: https://github.com/hniedner/sveltedt/issues/749
 [#750]: https://github.com/hniedner/sveltedt/issues/750
