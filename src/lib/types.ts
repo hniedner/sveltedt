@@ -459,6 +459,15 @@ export interface DataTableProps<Row> {
    */
   cellBorders?: boolean | null;
   /**
+   * The body cells of each sorted column show the sorted-column surface of the column's rank in the order:
+   * `--sdt-sorted-1` for the lead column, `--sdt-sorted-2` for the second, `--sdt-sorted-3` for the third and later;
+   * header cells are not painted. A column hidden from view keeps its place in the order, so the next shown column
+   * may show rank 2. A selected row, and with `hover` the row under the pointer where the device can hover, shows
+   * its own surface over it.
+   * Default false; null or undefined is the default; any value but a boolean shows the invalid-input alert.
+   */
+  orderColumn?: boolean | null;
+  /**
    * The header row sticks below the top of the viewport while the document scrolls its rows under it (PRD section 5.1,
    * design D): the region then scrolls nothing itself, so a wide table scrolls the page sideways. It sticks only while
    * `stickyTop` plus its height is at most 30 % of the viewport's height. No ancestor of the table may set `overflow`

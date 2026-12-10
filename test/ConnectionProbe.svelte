@@ -2,7 +2,8 @@
   // The probe of the connection helper's tests (see Conventions, Layer, in spec/connection.md): it calls
   // createConnection in its script, as an application's component does, so the helper's onMount runs during this
   // component's initialisation; it hands what the helper returns to `onconnect` and renders DataTable with its table
-  // props and, once the pager props are given, Pagination with them.
+  // props and, once the pager props are given, Pagination with them. With `follow`, an effect writes the query it
+  // returns to the helper, as a page that keeps its query in the URL does (spec/connection.md, section 5).
   import { untrack } from "svelte";
   import DataTable from "../src/lib/DataTable.svelte";
   import Pagination from "../src/lib/Pagination.svelte";
@@ -11,7 +12,7 @@
     Connection,
     ConnectionOptions,
   } from "../src/lib/connection/index.ts";
-  import type { DataTableColumn } from "../src/lib/types.ts";
+  import type { DataTableColumn, DataTableQuery } from "../src/lib/types.ts";
 
   interface Row {
     id: string;
@@ -20,13 +21,18 @@
   const {
     options,
     onconnect,
+    follow,
   }: {
     options: ConnectionOptions;
     onconnect: (connection: Connection<Row>) => void;
+    follow?: () => DataTableQuery;
   } = $props();
   // The probe never changes its options, so what the helper reads of them at each request stays the same.
   const connection = untrack(() => createConnection<Row>(options));
   untrack(() => onconnect(connection));
+  $effect(() => {
+    if (follow) connection.query = follow();
+  });
   // Every value a test selects in Status, so no test mounts a table that DataTable refuses
   const statusOptions = [
     "active",

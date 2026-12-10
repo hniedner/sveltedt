@@ -1641,8 +1641,9 @@ THEME-09 requires of every body cell; this pins the stopped state's counts.
 `sdt-button` and `sdt-sort`, the sort button (SORT-10) `sdt-sort` and every other `sdt-button`; every `input` of type
 `search` and the page-size `select` MUST carry `sdt-field`, and the `label` around that `select`, the pager's or
 `PageSize`'s, `sdt-size`; each filter dialog (FILT-02) MUST carry `sdt-dialog`, and
-each option's `label` inside it (FILT-04) `sdt-option`; the element that holds the global search's label and field
-(FILT-01) MUST carry `sdt-search`, and no other element (a text filter's field in a dialog included).
+each option's `label` inside it (FILT-04) `sdt-option`; the `label` around each row box and around the header box
+(SEL-01, A11Y-39) MUST carry `sdt-box`; the element that holds the global search's label and field (FILT-01) MUST
+carry `sdt-search`, and no other element (a text filter's field in a dialog included).
 - Examples (the test runs every row and counts the elements carrying each class; it also checks that each element with
   `sdt-sort` is a sort button, that no element carries both button classes, and that the count of `button` elements
   equals the sum of the two; each element with `sdt-dialog` is a filter dialog, and each option's `label` inside one
@@ -1658,6 +1659,8 @@ each option's `label` inside it (FILT-04) `sdt-option`; the element that holds t
   | a `PageSize` with `limit 10, sizes [10, 25]` (the size `select`) | 0 | 0 | 1 | 0 | 0 |
 
   In the last two rows the select's `label` is the one element with `sdt-size`; in the others no element has it.
+  With `selection` and 2 rows, the three box labels are the elements with `sdt-box`; in the rows above, which have no
+  `selection`, no element has it.
 
 - Reason: a selector of the stylesheet has one class at most (THEME-12), so the controls need a class to be styled
   (THEME-51, THEME-52, SORT-25, PAGE-36, FILT-69, THEME-60, whose `sdt-size` rule places `PageSize` at the start of
@@ -5204,6 +5207,19 @@ the table's width MUST count it.
 - Layer: real browser (Chromium, Firefox, WebKit).
 - Traces: PRD-B13, PRD-B12.
 
+**SEL-14** While columns are not resizable, the box column MUST be as wide as its content and take no share of the
+table's free width.
+- Examples (the test runs every row; the selection page, selection and row details, no `widths`): row r1's box cell
+  is as wide as its content, the box's label at its 24 px minimum, plus the cell's paddings and borders, within 1 px:
+  at a 1280 px viewport, where the table has free width, 44 px (MEASURED before this statement: 110.75, 113.85 and
+  107.7 px in Chromium, Firefox and WebKit, and 143.5 px with the 24 px label); in the 320 view; without the details
+  column (`?nodetail`); and in the 320 view with Beta's detail row open holding one word wider than the page.
+- Reason: the box column is no data, and a column of controls that takes a share of the free width narrows the data
+  columns for nothing; a narrow control column is what a user of a data table expects (PRD-B13). SEL-12's 40 px
+  stays while columns are resizable.
+- Layer: real browser (Chromium, Firefox, WebKit).
+- Traces: PRD-B13.
+
 **SEL-10** For invalid selection input the table MUST render the alert of RND-05 and write the console line of RND-17
 for the code below.
 - Examples (as RND-05, for the selection props; the test runs every row and every alternative in it: one element with
@@ -5519,7 +5535,7 @@ sticky columns' body cells.
 - Traces: PRD-B14, PRD-T2.
 
 **STK-18** A sticky column's body cells MUST show their row's surface: the stripe of THEME-62 and the hover colour of
-THEME-63 as the row's other cells do.
+THEME-63 as the row's other cells do (a sorted sticky column shows its rank's surface, THEME-25 and THEME-41).
 - Examples (the test runs every row; `stickyHeader`, 30 columns, Name `sticky`, no token, the window scrolled right
   2000 px; the
   rows r1 to r4 are the page's first four; the test first asserts that the surface, the stripe and the hover colour
@@ -5749,6 +5765,15 @@ and the table's width MUST count it, as SEL-12 states for the box column.
 - Layer: real browser (Chromium, Firefox, WebKit).
 - Traces: PRD-B27, PRD-B12.
 
+**CHILD-20** While columns are not resizable, the details column MUST be as wide as its content and take no share of
+the table's free width, as SEL-14 states for the box column.
+- Examples (the test runs every row): SEL-14's views with the details column: row r1's details cell is as wide as its
+  details button plus the cell's paddings and borders, within 1 px, 54 px at 1280 px (MEASURED before this statement:
+  about 181 px).
+- Reason: as SEL-14's (PRD-B27); CHILD-12's 40 px stays while columns are resizable.
+- Layer: real browser (Chromium, Firefox, WebKit).
+- Traces: PRD-B27.
+
 **CHILD-16** The Tab order MUST reach, in each row, its box, its details button and its cells' controls, then the
 controls of its open detail row, before the next row.
 - Example: `selection` given, the Name cells hold a link "Go <name>", `expanded` `['r1']`: Tab from "Select all rows on
@@ -5936,18 +5961,33 @@ px). A second reading of (a), for a dialog that scrolls by design, is A11Y-49's.
 dialog of the text filter's column, the filter dialog of the categorical filter's column and the column chooser. The
 views with density "compact" and the variants are section 18's (THEME-22, THEME-42 to THEME-45).
 
-**A11Y-39** Every pointer target of the component MUST be at least 24 by 24 CSS px while it is shown.
+**A11Y-39** Every pointer target of the component MUST be at least 24 by 24 CSS px while it is shown. A checkbox's
+target is the `label` that wraps it, which every checkbox of the component has.
 - Examples (the test runs every row; every button, link, checkbox, field, separator and grip the component renders
-  itself, not the application's snippets; each measured with `getBoundingClientRect` while shown: a dialog's controls
-  while it is open, the skip link while focused):
+  itself, not the application's snippets; each measured with `getBoundingClientRect` while shown, a checkbox by its
+  label: a dialog's controls while it is open, the skip link while focused):
 
   | View | Smallest width and height |
   |---|---|
   | default | at least 24 by 24 |
   | 320, no dialog open | at least 24 by 24 |
 
-  Spacing between targets is not relied on, which is stricter than PRD-A6 allows.
-- Reason: WCAG 2.5.8 (PRD-A6, section 4.3).
+  Spacing between targets is not relied on, which is stricter than PRD-A6 allows. A press on a box's label away
+  from the box is the box's: on a row box's label it emits one `onselectrow`, on the header box's one `onselectpage`,
+  and it toggles a filter option or a chooser entry. The label of a row box and of the header box (class `sdt-box`,
+  THEME-50) is a block across its cell's content width, at least 24 by 24 px, with no style a user sees (unfocused,
+  under the pointer, focused and checked), and a press on one label and a Shift press on another select no text. On
+  a line of 24 px or more, as the full page's, each box is where it is drawn without the label, within 1 px, and no
+  row is taller; on a shorter line the box sits (24 - line) / 2 px higher (on the selection page with a 20 px line:
+  2 px, and no row taller there). Without resizable columns the box column is as wide as its content, the label's 24 px
+  and the cell's paddings (SEL-14).
+  Stated limits: Firefox passes no press with a modifier from a label to its box, so a Shift press on a row box's
+  label away from the box emits nothing there (Chromium and WebKit emit SEL-04's range event); a Shift press on the
+  box itself is a range in every engine. A browser without the unprefixed `user-select` (the stylesheet sets it in an
+  `@supports` block, THEME-57) may extend the text selection on a Shift press on a label, as a press beside the box
+  always did.
+- Reason: WCAG 2.5.8 (PRD-A6, section 4.3); its Understanding document defines a target as the "region of the display
+  that will accept a pointer action", and a label passes its press to its box.
 - Layer: real browser (Chromium, Firefox, WebKit).
 - Traces: PRD-A6, PRD-A1.
 
@@ -6442,6 +6482,10 @@ one).
   | the filter dialog's text | the filter dialog's background | 4.5 |
   | the filter dialog's border | the filter dialog's background | 3 |
 
+  A checked row box is the browser's native box, a filled accent square with no border of its own: on the selected
+  surface its pair is that square against the surface. The browser draws the box and the focus ring, so the check of
+  this table reads the row only; their ratios on each surface are measured by hand (stated limit).
+
 - Reason: the PRD names these pairs for 1.4.3 and 1.4.11 (section 4.3); a table that drops one leaves a pair no check
   reads (PRD-T4, PRD-A12). Each cell shows one opaque surface (THEME-41), so "selected over stripe" is the selected
   surface's pair.
@@ -6449,7 +6493,8 @@ one).
 - Traces: PRD-T4, PRD-A12.
 
 **THEME-41** Each body cell of a data row MUST show exactly one opaque surface: the first that applies of the selected
-surface, the hover surface, the sorted-column surface of its rank, the stripe and the surface.
+surface, the hover surface, the sorted-column surface of its rank, the stripe and the surface; under forced colours,
+`Canvas` with `CanvasText` text.
 - Examples (the test runs every row in the light view with `striped`, `hover` and `orderColumn` on, sorted by Name; in a
   desktop context without touch; r1 is on a striped place; the test first asserts that the values of the surface, the
   stripe, rank 1, hover, the selected surface, body text and selected text colours differ pairwise; each cell's computed
@@ -6467,9 +6512,29 @@ surface, the hover surface, the sorted-column surface of its rank, the stripe an
 
   THEME-64 states the order of the hover surface, the stripe and the surface alone; this statement adds the selected
   and the sorted-column surfaces (milestone 8).
+
+  In the no-token view, under a light and a dark `color-scheme`, sorted by Name, then Code, then Date, with r1
+  selected and the pointer away: the cells of r5 show the sorted-column surfaces of rank 1, 2 and 3 as `CanvasText`
+  mixed into `Canvas` at 7 %, 6.5 % and 6 %, and r1's cells the selected surface at 10 %, with `CanvasText` text of
+  at least 4.5 on each; the ranks, the stripe (4 %) and the hover surface (8 %) compute to five different colours.
+  The ranks lie between the stripe and the hover surface, so the pointer never weakens a sorted cell's tint, the outcome
+  DataTables' added shades have (DEP-48).
+
+  Under forced colours every body cell shows `Canvas` with `CanvasText` text: in the no-token view, sorted by Name,
+  with the second row selected and the pointer over the fourth, the first row's Code cell first shows the stripe, the
+  second's the selected surface, the third's Name cell rank 1 and the fourth's Code cell the hover surface, and under
+  forced colours each shows `Canvas` with `CanvasText`; the same with the example tokens and `forced-color-adjust:
+  none` on the page, so no token's text is left on the system's `Canvas`. Stated limits: the emulation flips the
+  media query in Chromium and Firefox, and WebKit has none. In the no-token view Chromium resets the surfaces without
+  the rule, so there only Firefox's run fails without it, and the text is `CanvasText` either way; the page opted out
+  of forced colours fails in both engines without the rule, on the surfaces and the text. Firefox's emulation proves
+  the cascade, not the paint; the paint under a real Windows contrast theme is proved by windows/contrast.ts, whose
+  row boxes' planted break sits on these surfaces.
 - Reason: DataTables paints the selected surface over hover, the sorted column and stripes (FETCHED 2026-11-19, the
   DataTables 2.3.2 stylesheet; the PRD's class names are those of 3.1.5), but as translucent tints that add up; one opaque token per cell lets the token pairs
-  decide contrast (PRD-A12, DEP-48).
+  decide contrast (PRD-A12, DEP-48). Under forced colours the engines differ without a rule (Firefox keeps the
+  mixes of system colours, Chrome and Edge reset them), and a surface left behind a row's box tells its states apart
+  where only the box should (A11Y-11, THEME-45).
 - Layer: real browser (Chromium, Firefox, WebKit).
 - Traces: PRD-T6, PRD-T13, PRD-A12.
 
@@ -6546,7 +6611,7 @@ open.
 **THEME-62** With `striped`, the first, third and every other odd data row MUST have the stripe surface on each of its
 body cells, counted from the first row of the page; a message row MUST keep the surface, also under the pointer; and
 every body cell's text MUST be `--sdt-text`'s value, or with no token `CanvasText`, whatever the page's own text
-colour.
+colour (a selected row's text is THEME-41's, a sorted cell's surface THEME-25's).
 - Examples (the test runs every row; the message rows in the no-token view, the others in the light view; each cell's
   computed background equals the value of `--sdt-surface` or `--sdt-stripe`, or with no token `Canvas` for the
   surface; the test first asserts that the surface and the stripe differ):
@@ -6599,7 +6664,8 @@ surface, the stripe and the surface, and each MUST be its token's value, or with
   | the no-token view, light `color-scheme` | `Canvas`, and `CanvasText` mixed into `Canvas` at 4% and at 8% |
   | the no-token view, dark `color-scheme` | the same expressions, which then compute to dark values |
 
-  The text of a data row's cells is `--sdt-text`'s value, or with no token `CanvasText`; in the no-token view, under
+  The text of a data row's cells is `--sdt-text`'s value, or with no token `CanvasText` (a selected row's: THEME-41);
+  in the no-token view, under
   either `color-scheme`, and on a page that sets a dark background and light text of its own without `color-scheme`,
   the cells' text has a contrast of at least 4.5 on each of the three surfaces. The table, its region and caption and
   the controls get no background or text colour from these rules.
@@ -6756,8 +6822,7 @@ for the code below.
   With several faults at once, the console line names the faults of RND-05, SORT-15, FILT-32, COL-25, SEL-10, CHILD-09,
   THEME-31 and THEME-56 first, in THEME-55's order, then the first two rows of this table in their order.
   `density null` with `cellBorders null` renders no alert, the normal density and no cell borders (as not given).
-  THEME-61 states the same fault for `striped` and `hover`. The rows of `cellBorders` and `density` are tested now,
-  `cellBorders` with `0` beside `'yes'` and 1; those with `orderColumn` come with that prop.
+  THEME-61 states the same fault for `striped` and `hover`. `cellBorders` is tested with `0` beside `'yes'` and 1.
 - Reason: a variant the application meant to set and the table silently dropped changes what users see (PRD-B16).
 - Layer: component.
 - Traces: PRD-B16, PRD-T5, PRD-T6, PRD-T13.
@@ -7477,6 +7542,7 @@ records'.
 | SEL-05 | PRD-B13, PRD-B2 |
 | SEL-09 | PRD-B11, PRD-B13 |
 | SEL-12 | PRD-B13, PRD-B12 |
+| SEL-14 | PRD-B13 |
 | SEL-13 | PRD-B13, PRD-B15 |
 | SEL-10 | PRD-B16, PRD-B13 |
 | SEL-11 | PRD-I1 |
@@ -7509,6 +7575,7 @@ records'.
 | CHILD-13 | PRD-B27, PRD-A3 |
 | CHILD-08 | PRD-B27, PRD-B11 |
 | CHILD-12 | PRD-B27, PRD-B12 |
+| CHILD-20 | PRD-B27 |
 | CHILD-16 | PRD-B27, PRD-A3 |
 | CHILD-18 | PRD-B27 |
 | CHILD-19 | PRD-B27, PRD-T17 |
@@ -7626,12 +7693,12 @@ state in their own statements.
 | PRD-A6 | COL-33, A11Y-39, THEME-22 | in full |
 | PRD-A7 | COL-08, COL-22, COL-32 | in full: the two drags are the grip's (COL-14) and the separator's (COL-31); the chooser's buttons (COL-08, COL-32) are their single-pointer ways and, as buttons, their keyboard ways, and the separator's keys (COL-22) a second keyboard way for widths |
 | PRD-I3 | COL-22, I18N-02, I18N-03, THEME-30, STK-06 | in part: sticky columns at the inline start are the sticky group's |
-| PRD-B13 | SEL-01, SEL-06, SEL-02, SEL-03, SEL-07, SEL-08, SEL-04, SEL-05, SEL-09, SEL-10, SEL-12, SEL-13, ROWS-08 | in full |
+| PRD-B13 | SEL-01, SEL-06, SEL-02, SEL-03, SEL-07, SEL-08, SEL-04, SEL-05, SEL-09, SEL-10, SEL-12, SEL-13, SEL-14, ROWS-08 | in full |
 | PRD-B14 | STK-01, STK-04, STK-09, STK-10, STK-03, STK-05, STK-06, STK-07, STK-08, STK-11, STK-13, STK-16, STK-17, STK-18, STK-19 | in part: the warning's absence from a production build is CON-14 of `spec/package.md` |
 | PRD-D3 | STK-10 | in part: the warning for design D's layout duty; the accessibility statement itself comes with the documentation group |
 | PRD-A11 | STK-04, A11Y-40, A11Y-41, A11Y-42, A11Y-49, THEME-42 | in full, by the clipping check of PRD section 4.3, which tests overlap between controls only |
 | PRD-B28 | FTR-01, FTR-02, FTR-03, FTR-04, FTR-05, FTR-06, FTR-07, FTR-08, FTR-09, STK-19 | in full |
-| PRD-B27 | CHILD-01, CHILD-02, CHILD-03, CHILD-04, CHILD-05, CHILD-17, CHILD-14, CHILD-15, CHILD-11, CHILD-06, CHILD-07, CHILD-13, CHILD-08, CHILD-12, CHILD-16, CHILD-18, CHILD-19, CHILD-09, CHILD-10, ROWS-08, A11Y-51 | in full |
+| PRD-B27 | CHILD-01, CHILD-02, CHILD-03, CHILD-04, CHILD-05, CHILD-17, CHILD-14, CHILD-15, CHILD-11, CHILD-06, CHILD-07, CHILD-13, CHILD-08, CHILD-12, CHILD-20, CHILD-16, CHILD-18, CHILD-19, CHILD-09, CHILD-10, ROWS-08, A11Y-51 | in full |
 | PRD-B25 | FILT-40, FILT-41, FILT-42, FILT-48, FILT-43, FILT-44, FILT-49, FILT-57, FILT-58, FILT-45, FILT-46, FILT-32, FILT-55, FILT-54, FILT-71, THEME-66 | in full |
 | PRD-B29 | FILT-52, FILT-18, FILT-64, FILT-12, FILT-47 | in full |
 | PRD-B8 | RND-12, FILT-08, FILT-22, FILT-09, FILT-24, FILT-10, FILT-25, FILT-70, FILT-30, FILT-26, FILT-54, FILT-31, FILT-46, FILT-23, FILT-50, FILT-51, COL-38 | in full |
@@ -7668,7 +7735,7 @@ state in their own statements.
 | PRD-D9 | THEME-11, THEME-47 | in part: the overrides (THEME-11) and the place and form of the token table and the token-pair table; the consumer project's hook tests are CON-41, CON-45 and CON-46 of `spec/package.md`; the rest of the guide comes with the docs |
 | PRD-A12 | THEME-33, THEME-17, THEME-41, THEME-64, THEME-66 | in part: the browser check of computed colours in each theme view is THEME-64's for the surface, the stripe and the hover surface; the other surfaces come with a later theming branch |
 | PRD-T10 | THEME-22, THEME-42, THEME-43, THEME-44, THEME-45 | in part: the P2 and P3 budgets of the variants are the performance group's |
-| PRD-T13 | THEME-25, THEME-38, THEME-41 | in part: the no-token view's sorted cells come with a later theming branch |
+| PRD-T13 | THEME-25, THEME-38, THEME-41 | in full |
 | PRD-T1 | THEME-01, THEME-02, THEME-46, THEME-64 | in part: the built-package half of each scan runs once the package is built (PRD-K2) |
 | PRD-T2 | THEME-03, THEME-06, SORT-21, SORT-22, PAGE-34, PAGE-35, THEME-15, STK-16, STK-17 | in full |
 | PRD-T3 | THEME-04, FOOT-04 | in part: the export path is PKG-01 and the consumer's layered import CON-10, both of `spec/package.md`; the documented import lines arrive with PRD-D1; the built-package half runs once the package is built (PRD-K2) |
