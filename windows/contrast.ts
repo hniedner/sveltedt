@@ -7,15 +7,15 @@
 // <style>). Not linted: the root's ESLint ignores windows/ (as nvda-tasks.ts); `tsc -p windows` reads it in CI.
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
+import { expect, test, type Locator, type Page } from "@playwright/test";
 import {
-  expect,
-  test,
-  type ElementHandle,
-  type Locator,
-  type Page,
-} from "@playwright/test";
+  clipOf,
+  forcedChecks,
+  shot,
+  style,
+  type Shots,
+} from "../site/browser/forced-checks.ts";
 
-type Clip = { x: number; y: number; width: number; height: number };
 type TableWindow = Window & { __table: { set(props: object): void } };
 
 const START = new Date("2026-01-01T00:00:00Z");
@@ -58,16 +58,9 @@ async function open(page: Page, address: string, loading = 0): Promise<void> {
   await page.mouse.move(0, 0);
 }
 
-const shot = (page: Page, clip: Clip) =>
-  page.screenshot({ clip, animations: "disabled", caret: "hide" });
-
 // Two shots must look alike (`alike`) or differ; when they do not, both go into the report, since a Windows run is the
 // only place they can be seen. Soft: one run reports every row that fails, not only the first
-async function expectShots(
-  alike: boolean,
-  [a, b]: [string, Buffer][],
-  message: string,
-): Promise<void> {
+const expectShots: Shots = async (alike, [a, b], message) => {
   const same = a[1].equals(b[1]);
   if (same !== alike)
     for (const [name, body] of [a, b])
@@ -75,213 +68,12 @@ async function expectShots(
         .info()
         .attach(`${message}: ${name}`, { body, contentType: "image/png" });
   expect.soft(same, message).toBe(alike);
-}
-
-// The element's box, grown by `grow` CSS px on each side and kept inside the viewport's client area: the window's
-// scroll bars are the engine's, not the component's, and Chrome and Edge redrew a pixel of one between two shots
-// (MEASURED, Export on /table.html?cols=30 in the run of #506)
-async function clipOf(
-  page: Page,
-  element: Locator | ElementHandle,
-  grow = 0,
-): Promise<Clip> {
-  const box = await element.boundingBox();
-  if (!box || !box.width || !box.height)
-    throw new Error("could not check: the element has no box");
-  const size = await page.evaluate(() => ({
-    width: document.documentElement.clientWidth,
-    height: document.documentElement.clientHeight,
-  }));
-  const x = Math.max(0, box.x - grow);
-  const y = Math.max(0, box.y - grow);
-  return {
-    x,
-    y,
-    width: Math.min(size.width, box.x + box.width + grow) - x,
-    height: Math.min(size.height, box.y + box.height + grow) - y,
-  };
-}
-
-// Inline style through the CSSOM; null removes the property
-const style = (element: ElementHandle, props: Record<string, string | null>) =>
-  element.evaluate((el, next) => {
-    for (const [name, value] of Object.entries(next))
-      if (value === null) (el as HTMLElement).style.removeProperty(name);
-      else (el as HTMLElement).style.setProperty(name, value, "important");
-  }, props);
-
-// The window's and every region's scroll positions, which a shot pair must share
-const scrolls = (page: Page) =>
-  page.evaluate(() => [
-    window.scrollX,
-    window.scrollY,
-    ...[...document.querySelectorAll('[role="region"]')].flatMap((r) => [
-      r.scrollLeft,
-      r.scrollTop,
-    ]),
-  ]);
-
-// "drawn": the element's box differs from the same box with the element hidden. A handle, not a locator: a hidden
-// element leaves the accessibility tree a role locator reads.
-async function drawn(
-  page: Page,
-  element: ElementHandle,
-): Promise<[string, Buffer][]> {
-  const clip = await clipOf(page, element);
-  const shown = await shot(page, clip);
-  await style(element, { visibility: "hidden" });
-  const hidden = await shot(page, clip);
-  await style(element, { visibility: null });
-  return [
-    ["shown", shown],
-    ["hidden", hidden],
-  ];
-}
-
-// The planted break of a drawn row: no text, border, background or outline, and a mark drawn by box-shadow only. The
-// background colour goes too: the theme keeps a button's, and Try again's rounded corners, since #452, came out one
-// step off the page's colour (MEASURED in the shots of Windows run 47569150313; that the colour is the cause, INFERRED,
-// and the plant fails since)
-const SHADOW_ONLY = {
-  appearance: "none",
-  display: "inline-block",
-  "font-size": "0",
-  "border-style": "none",
-  "background-color": "transparent",
-  "background-image": "none",
-  "outline-style": "none",
-  "min-block-size": "8px",
-  "min-inline-size": "8px",
-  "box-shadow": "inset 0 0 0 4px rgb(255, 0, 0)",
 };
 
-const NO_SHADOW_ONLY = Object.fromEntries(
-  Object.keys(SHADOW_ONLY).map((k) => [k, null]),
-);
-
-// A finite animation (the progress indicator grows from its centre in 5 s of real time) is run to its end first, so
-// the box measured is the box shot. `unclassed`: the element's mark is a pseudo-element, which the CSSOM cannot style,
-// so the planted break also takes the element's class away (a separator's line is its ::before's border); the box
-// the class gave it is kept inline, so the break is shot in the same box as the element
-async function expectDrawn(
-  found: Locator,
-  name: string,
-  unclassed = false,
-): Promise<void> {
-  await expect(found, `could not check: ${name} is not shown`).toBeVisible();
-  const page = found.page();
-  const element = await found.elementHandle();
-  if (!element) throw new Error(`could not check: no ${name}`);
-  await element.evaluate((el) => {
-    for (const animation of el.getAnimations()) animation.finish();
-  });
-  await expectShots(false, await drawn(page, element), `${name} is not drawn`);
-  const classes = await element.evaluate(
-    (el) => el.getAttribute("class") ?? "",
-  );
-  const clip = unclassed ? await clipOf(page, element) : null;
-  const kept = unclassed
-    ? await element.evaluate((el) => {
-        const computed = getComputedStyle(el);
-        const box = Object.fromEntries(
-          ["float", "width", "height", "margin-left", "margin-right"].map(
-            (name) => [name, computed.getPropertyValue(name)],
-          ),
-        );
-        el.removeAttribute("class");
-        return box;
-      })
-    : {};
-  await style(element, { ...SHADOW_ONLY, ...kept });
-  if (clip)
-    expect(
-      await clipOf(page, element),
-      `could not check: ${name}'s planted break moved its box`,
-    ).toEqual(clip);
-  await expectShots(
-    true,
-    await drawn(page, element),
-    `${name}: the planted break (a mark drawn by box-shadow only) is still drawn, so the check cannot fail`,
-  );
-  await style(element, {
-    ...NO_SHADOW_ONLY,
-    ...Object.fromEntries(Object.keys(kept).map((k) => [k, null])),
-  });
-  if (unclassed)
-    await element.evaluate(
-      (el, value) => el.setAttribute("class", value),
-      classes,
-    );
-}
-
-// The planted break of a box row: the box drawn by nothing but a box-shadow, one shadow per state, so its states differ
-// only where the shadow is painted
-const STATE_SHADOWS = [
-  "inset 0 0 0 1px rgb(255, 0, 0)",
-  "inset 0 0 0 4px rgb(255, 0, 0)",
-  "inset 0 -4px 0 0 rgb(255, 0, 0)",
-];
-
-// A box's states differ pairwise. `states` puts the box in each state, in order; the box is unfocused for each shot, and
-// every shot is of the box's box as found, once two reads a frame apart agree (an opened dialog may still be placed),
-// which every state must keep
-async function expectStatesDiffer(
-  found: Locator,
-  name: string,
-  states: [string, () => Promise<void>][],
-): Promise<void> {
-  if (states.length > STATE_SHADOWS.length)
-    throw new Error(`could not check: ${name} has more states than shadows`);
-  await expect(found, `could not check: ${name} is not shown`).toBeVisible();
-  const page = found.page();
-  const element = await found.elementHandle();
-  if (!element) throw new Error(`could not check: no ${name}`);
-  let clip = await clipOf(page, element);
-  await expect
-    .poll(async () => {
-      await page.evaluate(
-        () => new Promise((resolve) => requestAnimationFrame(resolve)),
-      );
-      const last = clip;
-      clip = await clipOf(page, element);
-      return JSON.stringify(clip) === JSON.stringify(last);
-    }, `could not check: ${name} does not keep still`)
-    .toBe(true);
-  const shots = async (broken: boolean) => {
-    const taken: [string, Buffer][] = [];
-    for (const [i, [state, enter]] of states.entries()) {
-      await enter();
-      await element.evaluate((el) => (el as HTMLElement).blur());
-      expect(
-        await clipOf(page, element),
-        `could not check: ${name} moved when ${state}`,
-      ).toEqual(clip);
-      if (broken)
-        await style(element, {
-          ...SHADOW_ONLY,
-          "box-shadow": STATE_SHADOWS[i],
-        });
-      taken.push([state, await shot(page, clip)]);
-      if (broken) await style(element, NO_SHADOW_ONLY);
-    }
-    return taken;
-  };
-  const real = await shots(false);
-  const broken = await shots(true);
-  for (let i = 0; i < states.length; i++)
-    for (let j = i + 1; j < states.length; j++) {
-      await expectShots(
-        false,
-        [real[i], real[j]],
-        `${name}: ${real[i][0]} and ${real[j][0]} look the same`,
-      );
-      await expectShots(
-        true,
-        [broken[i], broken[j]],
-        `${name}: the planted break (${broken[i][0]} and ${broken[j][0]} told apart by box-shadow only) still differs, so the check cannot fail`,
-      );
-    }
-}
+const { expectDrawn, expectStatesDiffer, focusShots } = forcedChecks({
+  expect,
+  shots: expectShots,
+});
 
 // The focused element, as a list entry: its role or tag and its name
 const describe = (page: Page) =>
@@ -300,10 +92,7 @@ const describe = (page: Page) =>
   });
 
 // One focus row on the element that holds the keyboard focus: focused and unfocused differ, and with its indicator
-// replaced by a box-shadow ring (the planted break) they do not. The break takes the border with the outline: Chrome
-// and Edge paint a focused field's border in the theme's Highlight colour (MEASURED, the fields and the select after
-// #452). The focused shots come first; the scroll positions must not move between the shots. Focus is given back for
-// the next Tab.
+// replaced by a box-shadow ring (the planted break) they do not. Focus is given back for the next Tab.
 async function expectFocusShown(page: Page, name: string): Promise<void> {
   const element = await page.locator(":focus").elementHandle();
   if (!element) throw new Error(`could not check: ${name} lost the focus`);
@@ -311,29 +100,8 @@ async function expectFocusShown(page: Page, name: string): Promise<void> {
     await element.evaluate((el) => el.matches(":focus-visible")),
     `could not check: ${name} does not match :focus-visible`,
   ).toBe(true);
-  const clip = await clipOf(page, element, 8);
-  // Forced colours override caret-color, so Playwright's caret hiding fails in a text field and the caret alone would
-  // make focused and unfocused differ (MEASURED in Chromium's emulation): the field's text start is moved out of its
-  // box for all four shots, which leaves its border and any ring where they are
-  const typed = await element.evaluate((el) => el.matches("input, textarea"));
-  if (typed) await style(element, { "text-indent": "-10000px" });
-  const before = await scrolls(page);
-  const focused = await shot(page, clip);
-  await style(element, {
-    "outline-style": "none",
-    "border-style": "none",
-    "box-shadow": "0 0 0 3px rgb(255, 0, 0)",
-  });
-  const brokenFocused = await shot(page, clip);
-  await element.evaluate((el) => (el as HTMLElement).blur());
-  await style(element, { "box-shadow": null });
-  const brokenUnfocused = await shot(page, clip);
-  await style(element, { "outline-style": null, "border-style": null });
-  const unfocused = await shot(page, clip);
-  if (typed) await style(element, { "text-indent": null });
-  expect(await scrolls(page), `${name}: a shot scrolled the page`).toEqual(
-    before,
-  );
+  const { focused, unfocused, brokenFocused, brokenUnfocused } =
+    await focusShots(page, name, element);
   await expectShots(
     false,
     [
@@ -485,6 +253,47 @@ const PAGES: {
       "button First page",
       "button Previous page",
       ...[1, 2, 3].map((n) => `button Page ${n}`),
+      "button Next page",
+      "button Last page",
+    ],
+  },
+  // The full page (FULL-01) with every feature on, three rows a page so the walk stays under 80 stops: each kind of
+  // control, the chooser's and the filters' dialogs opened in turn, the column separators included (#747's item 2)
+  {
+    address: "/full.html?pageSize=3",
+    stops: [
+      "input Search",
+      "button Reset table",
+      "button Columns",
+      "input Name",
+      "button Narrower Name",
+      "button Wider Name",
+      ...["Code", "Date"].flatMap((name) => [
+        `input ${name}`,
+        `button Move earlier ${name}`,
+        `button Move later ${name}`,
+        `button Narrower ${name}`,
+        `button Wider ${name}`,
+      ]),
+      "input Select all rows on this page",
+      "button Name",
+      "button Filter Name",
+      "input Filter Name text",
+      "separator Name width",
+      "button Code",
+      "button Filter Code",
+      ...[1, 2, 3, 4, 5].map((n) => `input K-${n}`),
+      "separator Code width",
+      "button Date",
+      "separator Date width",
+      ...["r1", "r2", "r3"].flatMap((id) => [
+        `input Select ${id}`,
+        `button Details for ${id}`,
+      ]),
+      "select rows per page",
+      "button First page",
+      "button Previous page",
+      ...[1, 2, 3, 4, 5, 10].map((n) => `button Page ${n}`),
       "button Next page",
       "button Last page",
     ],

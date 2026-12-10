@@ -607,7 +607,7 @@ with "Try again" for `status=stopped`, and MUST raise no policy violation in eit
 
   | URL, then | The page shows |
   |---|---|
-  | `/full.html?status=loading` | the progress indicator and no body row; no "Still loading" yet |
+  | `/full.html?status=loading`, then the clock run 1 second | the progress indicator (STATE-09) and no body row; no "Still loading" yet |
   | `/full.html?status=loading`, then the clock run 6 seconds | the progress indicator, "Still loading" and "Cancel" |
   | `/full.html?status=stopped` | the stopped message and "Try again" |
   | `/full.html?status=ready` | "Unknown status value: ready", and no `table` element (as VIEW-03) |
