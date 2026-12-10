@@ -1,12 +1,5 @@
-import { firstFault, isObject, isSortEntry } from "../checks.js";
-import { hold } from "../intents.js";
-import type { HeldQuery } from "../intents.ts";
-import { isCount } from "../pager.js";
-import type {
-  DataTableFilterState,
-  DataTableQuery,
-  DataTableSortEntry,
-} from "../types.ts";
+import { hold, misfit } from "../intents.js";
+import type { DataTableFilterState, DataTableSortEntry } from "../types.ts";
 import type {
   ConnectionColumn,
   ConnectionQuery,
@@ -53,42 +46,6 @@ export function refusalOf(
   return held instanceof Error
     ? held
     : refusal(columns, held.sort, Object.keys(held.filters));
-}
-
-// A filter state as its type says: a text filter's text, or a categorical filter's selected values, each a string
-const isFilterState = (state: unknown): boolean =>
-  isObject(state) &&
-  (state["kind"] === "text"
-    ? typeof state["text"] === "string"
-    : state["kind"] === "categorical" && isTexts(state["selected"]));
-// A list each of whose places holds a value `test` accepts: a hole is a place too, so a sparse list fails
-const isListOf = (
-  values: unknown,
-  test: (value: unknown) => boolean,
-): boolean => Array.isArray(values) && Array.from(values).every(test);
-const isTexts = (values: unknown): boolean =>
-  isListOf(values, (value) => typeof value === "string");
-
-// A written query with its defaults filled, read once, or its refusal when it breaks its type, in plain JavaScript or
-// parsed from text (CONN-53): the refusal names the first field, in the query's order, that the type does not allow
-export function misfit(query: unknown): HeldQuery | Error {
-  if (!isObject(query)) return new Error("The query is not an object.");
-  const held = hold(query as unknown as DataTableQuery);
-  const field = firstFault<string>([
-    ["sort", () => !isListOf(held.sort, isSortEntry)],
-    [
-      "filters",
-      () =>
-        !isObject(held.filters) ||
-        !Object.values(held.filters).every(isFilterState),
-    ],
-    ["search", () => typeof held.search !== "string"],
-    ["offset", () => !isCount(held.offset)],
-    ["limit", () => !isCount(held.limit) || held.limit === 0],
-  ]);
-  return field === null
-    ? held
-    : new Error(`The query has a ${field} its type does not allow.`);
 }
 
 // A new empty search for each use: in the JSON form the application holds the request, and an edit must reach no other

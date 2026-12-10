@@ -5,17 +5,11 @@ import type {
   DataTableSortEntry,
   DataTableStatus,
 } from "../types.ts";
-import { hold, nextQuery, sameQuery } from "../intents.js";
+import { hold, misfit, nextQuery, sameQuery } from "../intents.js";
 import type { HeldQuery, QueryIntent } from "../intents.ts";
 import { readAnswer } from "./answer.js";
 import type { Answer } from "./answer.ts";
-import {
-  buildRequest,
-  misfit,
-  refusal,
-  refusalOf,
-  toParams,
-} from "./request.js";
+import { buildRequest, refusal, refusalOf, toParams } from "./request.js";
 import type {
   Connection,
   ConnectionOptions,
