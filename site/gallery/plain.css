@@ -1,9 +1,13 @@
-/* SvelteDT styling example: plain CSS. Import it after "@coding_doc/sveltedt/styles.css".
+/* SvelteDT styling example: plain CSS, imported after "@coding_doc/sveltedt/styles.css".
 
-   It sets the stylesheet's tokens, in a light set and a dark set that follows the user's preference, and restyles a
-   few parts through the public classes (sdt, sdt-table, sdt-head-row, sdt-th, sdt-row, sdt-cell, sdt-pager) and the
-   state attributes (aria-sort, aria-current). It names no other sdt- class: those can change in any release.
-   Every colour pair keeps the contrast ratio of the styling guide's token-pair table. */
+   It sets the stylesheet's colour and size tokens, in a light set and a dark set that follows the user's preference,
+   and restyles a few parts through the public classes (sdt, sdt-table, sdt-head-row, sdt-th, sdt-row, sdt-cell,
+   sdt-pager) and the state attributes (aria-sort, aria-current). It names no other sdt- class: those can change in
+   any release. Each rule names an element with its class, so it beats the stylesheet's own in any load order. Every
+   token pair keeps the contrast ratio of the styling guide's token-pair table.
+
+   The properties without the sdt- prefix (--page, --card..., --heading..., --accent...) and the rules for body and
+   .card belong to this page's own markup: the page's background and the card around the table and its pager. */
 
 :root {
   color-scheme: light;
@@ -75,7 +79,7 @@ body {
 }
 
 /* The card around the table and its pager: the page's own markup */
-.example {
+.card {
   padding: 1.5rem;
   border: 1px solid var(--card-border);
   border-radius: 0.75rem;
@@ -83,33 +87,33 @@ body {
   box-shadow: var(--card-shadow);
 }
 
-.sdt-table {
+table.sdt-table {
   font-variant-numeric: tabular-nums;
 }
 
 /* The header row: small capitals on a quiet surface */
-.sdt-head-row {
+tr.sdt-head-row {
   background: var(--heading-surface);
 }
 
-.sdt-th {
+th.sdt-th {
   color: var(--heading);
   font-weight: 600;
   letter-spacing: 0.05em;
   text-transform: uppercase;
 }
 
-/* The lead sorted column's header in the accent */
-.sdt-th[aria-sort] button {
+/* The lead sorted column's header in the accent: its label and the buttons that inherit its colour */
+th.sdt-th[aria-sort] {
   color: var(--accent);
 }
 
-.sdt-cell {
+tr.sdt-row > .sdt-cell {
   line-height: 1.4;
 }
 
 /* The pager: its current page in the accent */
-.sdt-pager {
+nav.sdt-pager {
   margin-block-start: 1rem;
 }
 

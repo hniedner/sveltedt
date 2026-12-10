@@ -16,14 +16,16 @@ const PUBLIC = [
 ];
 const FILE = join(import.meta.dirname, "gallery", "plain.css");
 
-// The `sdt-` class names a stylesheet's selectors use that are not public; "could not check" when it uses no public one
+// The `sdt-` class names a stylesheet's selectors use that are not public, written as a class (`.sdt-x`) or as an
+// attribute selector on `class` (`[class*="sdt-x"]`); "could not check" when it uses no public class
 function internalClasses(css: string): string[] {
   const selectors = css
     .replace(/\/\*[\s\S]*?\*\//g, "")
     .replace(/\{[^{}]*\}/g, "{}");
-  const names = [...selectors.matchAll(/\.(sdt(?:-[\w-]+)?)/g)].map(
-    (m) => m[1] ?? "",
-  );
+  const names = [
+    ...selectors.matchAll(/\.(sdt(?:-[\w-]+)?)(?![\w-])/g),
+    ...selectors.matchAll(/\[class\s*[~|^$*]?=\s*["']?[^"'\]]*?(sdt[\w-]*)/g),
+  ].map((m) => m[1] ?? "");
   if (!names.some((name) => PUBLIC.includes(name)))
     throw new Error("could not check: the stylesheet names no public class");
   return [...new Set(names.filter((name) => !PUBLIC.includes(name)))];
@@ -41,6 +43,12 @@ describe("GAL-10: plain.css names no sdt- class but the seven public ones", () =
     expect(internalClasses(`${css}\n.sdt-region { color: red; }\n`)).toEqual([
       "sdt-region",
     ]);
+  });
+
+  test('a rule for [class*="sdt-"] is found', () => {
+    expect(
+      internalClasses(`${css}\n[class*="sdt-"] { color: red; }\n`),
+    ).toEqual(["sdt-"]);
   });
 
   test(".sdt-th written .sdt-th-x is found", () => {

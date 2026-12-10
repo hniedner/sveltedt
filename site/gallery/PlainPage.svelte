@@ -19,9 +19,9 @@
 <main>
   <h1>Plain CSS</h1>
   <p><a href="index.html">All examples</a></p>
-  <section class="example" aria-label="Example">
+  <div class="card">
     <StaffExample {send} />
-  </section>
+  </div>
   <h2 id="source">Source</h2>
   <Tabs labelledby="source" {tabs} />
 </main>

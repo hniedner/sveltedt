@@ -1531,14 +1531,16 @@ counterpart, and it MUST report could not check for a file set it cannot fully c
   plain CSS page as the link "Plain CSS" (`plain.html`).
 - "The plain CSS page" is the gallery's `plain.html`, the first of PRD-W10's styling examples (#597): under the heading
   "Plain CSS" (`h1`) and a link "All examples" to `index.html`, the staff example given the static data mode's `send`,
-  then the heading "Source" (`h2`), which names a tab list of three tabs, in this order: "Stylesheet" (the text of
-  `site/gallery/plain.css`), "Component" and "Server handler" (as on the staff page). The page loads the package's
-  stylesheet, the gallery's frame (`gallery.css`) and `plain.css`, no other styling. `plain.css` gives the tokens a
-  light set and, under `prefers-color-scheme: dark`, a dark set with `color-scheme: dark`, so the page follows the
-  user's scheme; its selectors name the public classes, the state attributes and the controls' selectors of the
-  styling guide (`docs/styling.md`, "Classes"), and elements of the page's own markup.
+  in a card of the page's own markup, then the heading "Source" (`h2`), which names a tab list of three tabs, in this
+  order: "Stylesheet" (the text of `site/gallery/plain.css`), "Component" and "Server handler" (as on the staff page).
+  The page loads the package's stylesheet, the gallery's frame (`gallery.css`) and `plain.css`, no other styling.
+  `plain.css` gives the tokens a light set and, under `prefers-color-scheme: dark`, a dark set with
+  `color-scheme: dark`, so the page follows the user's scheme; its selectors name the public classes, the state
+  attributes and the controls' selectors of the styling guide (`docs/styling.md`, "Classes"), and elements of the
+  page's own markup.
 - "The token pairs" are the rows of the styling guide's token-pair table, each read as the two tokens' computed values
-  on the table's root element; "the page" is the `body` element's computed background colour.
+  on the table's root element; "the page" is the computed background colour of the table root's nearest ancestor
+  that paints an opaque one (on the plain CSS page, the card around the table and its pager).
 - GAL-02 to GAL-06, GAL-08 and GAL-09 run on the site's server (`/gallery/`).
 
 **GAL-01** Each gallery page MUST have, as the first child of its `head`, a `meta` element whose `http-equiv` is
@@ -1651,14 +1653,16 @@ and `site/src/people.ts`.
 - Traces: PRD-W10.
 
 **GAL-10** `site/gallery/plain.css` MUST name no `sdt-` class but the seven public ones.
-- Examples (the test runs every row; it reads each class name of the file's selectors that starts with `sdt-`, and
-  reports "could not check" when the file names no public class):
+- Examples (the test runs every row; it reads each class name of the file's selectors that starts with `sdt`, written
+  as a class or as an attribute selector on `class`, and reports "could not check" when the file names no public
+  class):
 
   | The file | Result |
   |---|---|
   | `plain.css` as it is | passes |
   | a copy with a rule for `.sdt-region` added | found: `sdt-region` |
   | a copy with `.sdt-th` written `.sdt-th-x` | found: `sdt-th-x` |
+  | a copy with a rule for `[class*="sdt-"]` added | found: `sdt-` |
 
 - Reason: PRD-W10's examples style the table through PRD-K3's surface only; an internal class can change in any
   release (the styling guide's "Classes"), and an example that names one teaches adopters to break.
