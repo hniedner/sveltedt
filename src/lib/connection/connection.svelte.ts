@@ -9,7 +9,7 @@ import { hold, nextQuery, sameQuery } from "../intents.js";
 import type { HeldQuery, QueryIntent } from "../intents.ts";
 import { readAnswer } from "./answer.js";
 import type { Answer } from "./answer.ts";
-import { buildRequest, refusal, toParams } from "./request.js";
+import { buildRequest, misfit, refusal, toParams } from "./request.js";
 import type {
   Connection,
   ConnectionOptions,
@@ -47,10 +47,10 @@ export function createConnection<Row = unknown>(
   let query = $state.raw<HeldQuery>(hold(options.query));
   // The sort of the query, which a reset restores (CONN-14)
   const initialSort = query.sort;
-  // The draw of the last request sent, 0 before the first; a given answer counts as draw 1 (CONN-40)
   // Whether a first page was given and still answers the query: the mount below follows what creation did, unless a
   // different query written before it dropped the page (CONN-52)
   let given = options.answer !== undefined;
+  // The draw of the last request sent, 0 before the first; a given answer counts as draw 1 (CONN-40)
   let draw = given ? 1 : 0;
   // The controller of the request now running; none once it settled
   let controller: AbortController | undefined;
@@ -111,7 +111,9 @@ export function createConnection<Row = unknown>(
   }
   // Applies an intent's rule to the query held here (the rules are shared with the other helpers) and sends it
   function apply(intent: QueryIntent): void {
-    query = nextQuery(query, intent);
+    const next = nextQuery(query, intent);
+    // An intent that changes no field keeps the object, so a reader of `query` sees no change (CONN-46)
+    if (!sameQuery(next, query)) query = next;
     load();
   }
   const onpage = (next: number): void => apply({ kind: "page", offset: next });
@@ -175,7 +177,6 @@ export function createConnection<Row = unknown>(
     if (given) {
       given = false;
       answer = undefined;
-      unreported = undefined;
       status = "loading";
     }
     set(next);
@@ -191,10 +192,15 @@ export function createConnection<Row = unknown>(
     set(next);
     load();
   }
+  // A refused write is reported at once while mounted; before mount the first is kept for the mount (CONN-53)
+  let refuse = (error: Error): void => {
+    unreported ??= error;
+  };
   onMount(() => {
     write = submit;
+    refuse = options.onerror;
     if (!given) load();
-    else if (unreported !== undefined) options.onerror(unreported);
+    if (unreported !== undefined) options.onerror(unreported);
     return () => {
       // After unmount a write only sets the query
       write = set;
@@ -247,6 +253,8 @@ export function createConnection<Row = unknown>(
     // does nothing (CONN-49)
     set query(written: DataTableQuery) {
       untrack(() => {
+        const wrong = misfit(written);
+        if (wrong !== undefined) return refuse(wrong);
         const next = hold(written);
         if (!sameQuery(next, query)) write(next);
       });

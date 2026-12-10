@@ -51,7 +51,8 @@ application's own (columns, caption and the rest).
 
 The current query, every field given, with the props' own values (`query.sort` is `table.sort`; `offset` and
 `limit` are the pager's, and are given before the first answer too). The same object while the query is
-unchanged. Read it from the returned object, never destructured: it is a getter.
+unchanged. Read it from the returned object, never destructured: it is a getter. The helper keeps the lists and
+objects it was given: replace them, never change them in place.
 
 ###### Returns
 
@@ -61,23 +62,34 @@ unchanged. Read it from the returned object, never destructured: it is a getter.
 
 > **set** **query**(`query`): `void`
 
-Writes a whole query: a field left out takes its default, not its current value. A query equal in value to the
-current one does nothing (`reload()` sends it again). A sort or filter on a column id no map entry serves is
-refused as `table.onsort` refuses it: `onerror` once, nothing changes, nothing is sent. Otherwise the query becomes
-the one written and one request is sent for it, aborting a running one; the offset is taken as given. "Reset
-table" still restores the sort of `options.query`.
+Writes a whole query: a field left out takes its default, not its current value, so change one field with
+`connection.query = { ...connection.query, offset: 20 }`. Reading `query` afterwards gives the query held, with its
+defaults filled. A query equal in value to the current one does nothing (`reload()` sends it again). A query whose
+fields break its type (plain JavaScript, or text parsed from the address) is refused, naming the field: `onerror`
+once, nothing changes, nothing is sent; so is a sort or filter on a column id no map entry serves, as `table.onsort`
+refuses it. Otherwise the query becomes the one written and one request is sent for it, aborting a running one;
+the offset is taken as given. "Reset table" still restores the sort of `options.query`.
+
+A query read from the page's address is text anyone can put in a link: build it field by field from what you
+parsed (directions `asc` or `desc`, a limit from your page sizes), never pass parsed JSON through; your backend
+checks every request in any case.
 
 Before mount (in the component's script, or during a server render) a write only sets the query: the mount sends
-it, or refuses it then, so a server render never calls `onerror`. A different query written then drops a given
-`answer`, which no longer answers it: the table starts loading and the mount sends the query. Write a query known
-only in the browser (one saved in `localStorage`) in an `$effect`, so the server's HTML and the hydrated page
-agree. A write never makes an `$effect` depend on the helper's state.
+it, or reports its refusal then, so a server render never calls `onerror`. A different query written then drops a
+given `answer`, which no longer answers it: the table starts loading and the mount sends the query (an `answer`
+that could not be read is still reported at mount). After unmount a write only sets the query. A query known at
+creation belongs in `options.query`; one known only in the browser (saved in `localStorage`) is written in an
+`$effect`, so the server's HTML and the hydrated page agree, and that write, after the mount's own request,
+aborts it and sends the query written. A write never makes an `$effect` depend on the helper's state; read
+`query` inside `untrack` when the effect spreads it, or the effect runs again on each change the user makes.
 
 ###### Parameters
 
 ###### query
 
 [`DataTableQuery`](sveltedt.md#datatablequery)
+
+The whole query to hold; a field left out takes its default.
 
 ###### Returns
 

@@ -1,5 +1,11 @@
+import { firstFault, isObject, isSortEntry } from "../checks.js";
 import { hold } from "../intents.js";
-import type { DataTableFilterState, DataTableSortEntry } from "../types.ts";
+import { isCount } from "../pager.js";
+import type {
+  DataTableFilterState,
+  DataTableQuery,
+  DataTableSortEntry,
+} from "../types.ts";
 import type {
   ConnectionColumn,
   ConnectionQuery,
@@ -34,6 +40,37 @@ export function refusal(
   return new Error(
     `No column map entry serves the filter's column id ${JSON.stringify(id)}.`,
   );
+}
+
+// A filter state as its type says: a text filter's text, or a categorical filter's selected values, each a string
+const isFilterState = (state: unknown): boolean =>
+  isObject(state) &&
+  (state["kind"] === "text"
+    ? typeof state["text"] === "string"
+    : state["kind"] === "categorical" && isTexts(state["selected"]));
+const isTexts = (values: unknown): boolean =>
+  Array.isArray(values) && values.every((value) => typeof value === "string");
+
+// The refusal of a written query that breaks its type, in plain JavaScript or parsed from text (CONN-53): it names the
+// first field, in the query's order, that the type does not allow; none when every field is as typed
+export function misfit(query: unknown): Error | undefined {
+  if (!isObject(query)) return new Error("The query written is not an object.");
+  const held = hold(query as unknown as DataTableQuery);
+  const field = firstFault<string>([
+    ["sort", () => !Array.isArray(held.sort) || !held.sort.every(isSortEntry)],
+    [
+      "filters",
+      () =>
+        !isObject(held.filters) ||
+        !Object.values(held.filters).every(isFilterState),
+    ],
+    ["search", () => typeof held.search !== "string"],
+    ["offset", () => !isCount(held.offset)],
+    ["limit", () => !isCount(held.limit) || held.limit === 0],
+  ]);
+  return field === null
+    ? undefined
+    : new Error(`The query written has a ${field} its type does not allow.`);
 }
 
 // A new empty search for each use: in the JSON form the application holds the request, and an edit must reach no other

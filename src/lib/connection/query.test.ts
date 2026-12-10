@@ -67,7 +67,17 @@ describe("CONN-46", () => {
     expect(before).toEqual(full(Q0));
     await probe.answer(0, A1());
     expect(probe.connection.query).toBe(before);
-    expect(probe.connection.query).toBe(probe.connection.query);
+  });
+  it("gives the same object after an intent that changes no field, which still sends its request", async () => {
+    const probe = mount();
+    await probe.answer(0, A1());
+    const before = probe.connection.query;
+    expect(before).toEqual(full(Q0));
+    probe.connection.pager?.onpage(0);
+    expect(probe.connection.query).toBe(before);
+    expect(sent(probe)[1]).toEqual(
+      expect.objectContaining({ draw: "2", start: "0" }),
+    );
   });
   it("gives the answered query again after a cancel returns to it (CONN-33)", async () => {
     const probe = mount();
@@ -117,6 +127,24 @@ describe("CONN-47", () => {
         length: "10",
         "order[0][column]": "1",
         "order[0][dir]": "desc",
+      }),
+    );
+  });
+  it("restores the sort of the initial query on a reset after a write", async () => {
+    const probe = mount();
+    await probe.answer(0, A1());
+    probe.connection.query = { sort: [codeDesc], limit: 10 };
+    expect(probe.connection.query).toEqual(
+      full({ sort: [codeDesc], limit: 10 }),
+    );
+    await probe.answer(1, A1({ draw: 2 }));
+    probe.connection.table.onreset();
+    expect(probe.connection.query.sort).toEqual(Q0.sort);
+    expect(sent(probe)[2]).toEqual(
+      expect.objectContaining({
+        draw: "3",
+        "order[0][column]": "0",
+        "order[0][dir]": "asc",
       }),
     );
   });
@@ -232,6 +260,60 @@ describe("CONN-49", () => {
   });
 });
 
+// @spec("CONN-49")
+describe("CONN-49, a query that differs in one field", () => {
+  const status = {
+    kind: "categorical",
+    selected: ["active", "inactive"],
+  } as const;
+  const name = { kind: "text", text: "a" } as const;
+  const base: DataTableQuery = {
+    sort: [{ id: "name", direction: "asc" }, codeAsc],
+    filters: { status, name },
+    search: "x",
+    offset: 10,
+    limit: 10,
+  };
+  const rows: [string, Partial<DataTableQuery>][] = [
+    [
+      "a sort direction",
+      { sort: [{ id: "name", direction: "desc" }, codeAsc] },
+    ],
+    ["the sort's order", { sort: [codeAsc, { id: "name", direction: "asc" }] }],
+    [
+      "the selected values' order",
+      {
+        filters: {
+          status: { kind: "categorical", selected: ["inactive", "active"] },
+          name,
+        },
+      },
+    ],
+    [
+      "a filter's kind",
+      { filters: { status: { kind: "text", text: "active" }, name } },
+    ],
+    [
+      "a filter's text",
+      { filters: { status, name: { kind: "text", text: "b" } } },
+    ],
+    ["the search", { search: "y" }],
+    ["the offset", { offset: 20 }],
+    ["the limit", { limit: 25 }],
+  ];
+  it.each(rows)(
+    "sends a request for a write that differs in %s",
+    async (_row, change) => {
+      const probe = mount({ query: base });
+      await probe.answer(0, A1());
+      expect(probe.connection.query).toEqual(full(base));
+      probe.connection.query = { ...base, ...change };
+      expect(probe.connection.query).toEqual(full({ ...base, ...change }));
+      expect(probe.send).toHaveBeenCalledTimes(2);
+    },
+  );
+});
+
 // @spec("CONN-50")
 describe("CONN-50", () => {
   it("does not run the writing effect again on a sort, which stays", async () => {
@@ -317,6 +399,7 @@ describe("CONN-51", () => {
     probe.connection.query = { limit: 25 };
     expect(probe.connection.query).toEqual(full({ limit: 25 }));
     expect(probe.send).toHaveBeenCalledTimes(1);
+    expect(probe.onerror).not.toHaveBeenCalled();
   });
 });
 
@@ -340,7 +423,7 @@ describe("CONN-52", () => {
     ]);
     expect(probe.onerror).not.toHaveBeenCalled();
   });
-  it("drops a first page that cannot be read without reporting it, and mount sends the written query", () => {
+  it("drops a first page that cannot be read, reports it at mount, and mount sends the written query", () => {
     const probe = mount(withAnswer(null), undefined, {
       inScript: (connection) => {
         connection.query = { limit: 5 };
@@ -350,7 +433,11 @@ describe("CONN-52", () => {
     expect(sent(probe)).toEqual([
       expect.objectContaining({ draw: "2", length: "5" }),
     ]);
-    expect(probe.onerror).not.toHaveBeenCalled();
+    expect(probe.errorsAtConnect()).toBe(0);
+    expect(probe.onerror).toHaveBeenCalledTimes(1);
+    expect((probe.onerror.mock.calls[0]?.[0] as Error).message).toContain(
+      "not an object",
+    );
   });
   it("keeps the given page for a copy of its query written in the script", () => {
     const probe = mount(withAnswer(A1()), undefined, {
@@ -391,4 +478,89 @@ describe("CONN-52", () => {
       target.remove();
     },
   );
+});
+
+// @spec("CONN-53")
+describe("CONN-53", () => {
+  const rows: [string, unknown, string][] = [
+    [
+      "a direction other than asc and desc",
+      { sort: [{ id: "name", direction: "asc,(select 1)" }], limit: 10 },
+      "sort",
+    ],
+    ["a sort that is not a list", { sort: "name", limit: 10 }, "sort"],
+    [
+      "a search that is an object",
+      { search: { $ne: "" }, limit: 10 },
+      "search",
+    ],
+    [
+      "a filter given as null",
+      { filters: { name: null }, limit: 10 },
+      "filters",
+    ],
+    [
+      "selected values given as a text",
+      {
+        filters: { status: { kind: "categorical", selected: "a" } },
+        limit: 10,
+      },
+      "filters",
+    ],
+    ["an offset of -1", { offset: -1, limit: 10 }, "offset"],
+    ["an offset given as text", { offset: "10", limit: 10 }, "offset"],
+    ["a limit of 0", { limit: 0 }, "limit"],
+    ["a limit that is not a number", { limit: Number.NaN }, "limit"],
+    ["null", null, "not an object"],
+  ];
+  it.each(rows)(
+    "refuses %s: nothing sent, nothing changed, onerror once naming the field",
+    async (_row, written, field) => {
+      const probe = mount();
+      await probe.answer(0, A1());
+      const before = probe.connection.query;
+      expect(before).toEqual(full(Q0));
+      probe.connection.query = written as DataTableQuery;
+      expect(probe.onerror).toHaveBeenCalledTimes(1);
+      expect((probe.onerror.mock.calls[0]?.[0] as Error).message).toContain(
+        field,
+      );
+      expect(probe.connection.query).toBe(before);
+      expect(probe.send).toHaveBeenCalledTimes(1);
+      expect(probe.connection.table.status).toBe("ready");
+    },
+  );
+  it("reports a refusal written in the script at mount, keeping the query", () => {
+    let atScript: unknown;
+    const probe = mount({}, undefined, {
+      inScript: (connection) => {
+        connection.query = { limit: -5 };
+        atScript = connection.query;
+      },
+    });
+    expect(atScript).toEqual(full(Q0));
+    expect(probe.errorsAtConnect()).toBe(0);
+    expect(probe.onerror).toHaveBeenCalledTimes(1);
+    expect((probe.onerror.mock.calls[0]?.[0] as Error).message).toContain(
+      "limit",
+    );
+    expect(sent(probe)).toEqual([
+      expect.objectContaining({ draw: "1", length: "10" }),
+    ]);
+  });
+  it("calls no onerror for a refused write during a server render", async () => {
+    const send = vi.fn<ConnectionParamsOptions["send"]>();
+    const onerror = vi.fn<ConnectionParamsOptions["onerror"]>();
+    let read: unknown;
+    await serverBody("ConnectionProbe.svelte", {
+      options: { send, onerror, columns: M, query: Q0 },
+      onconnect: (connection: Connection<Row>) => {
+        connection.query = { limit: -5 };
+        read = { ...connection.query };
+      },
+    });
+    expect(read).toEqual(full(Q0));
+    expect(send).not.toHaveBeenCalled();
+    expect(onerror).not.toHaveBeenCalled();
+  });
 });

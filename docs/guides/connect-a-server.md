@@ -208,13 +208,21 @@ It is the same object until the query changes, so an effect that copies it somew
 once per change. Read it from `connection`, never destructured: it is a getter.
 
 Writing `connection.query = { ... }` replaces the whole query. A field you leave out takes its default, not its
-current value. The helper sends one request for the new query, aborting one still running. A query equal to the
-current one does nothing; `reload()` sends the same query again. A sort or filter on a column the map does not serve
-is refused as a click on it is: `onerror` is called once, and nothing changes.
+current value: change one field with `connection.query = { ...connection.query, offset: 20 }`. The helper sends one
+request for the new query, aborting one still running. A query equal to the current one does nothing; `reload()`
+sends the same query again. A query whose fields break its type, or that sorts or filters by a column the map does
+not serve, is refused: `onerror` is called once, and nothing changes. The helper keeps the lists and objects you
+give it, so replace them rather than change them in place.
 
-A write in the component's script, before mount, only sets the query: the mount sends it. With `answer` given, a
-different query written there drops that first page, because it no longer answers the query; the table starts loading
-and the mount sends the new query. Write a query that only the browser knows, such as one saved in `localStorage`,
-in an `$effect`, so the server's HTML and the hydrated page agree. A write in an `$effect` never makes that effect
-depend on the helper, so the effect runs only when what it reads itself changes. "Reset table" still restores the
-sort of the query you created the helper with.
+A query read from the page's address is text anyone can put in a link. Build it field by field from what you parsed,
+with the directions `asc` and `desc` and a limit from your page sizes, and never pass parsed JSON through; your
+backend checks every request in any case, as the section above says.
+
+Give a query you know when the component is created as the helper's `query` option. A write in the component's
+script, before mount, only sets the query: the mount sends it. With `answer` given, a different query written there
+drops that first page, because it no longer answers the query; the table starts loading and the mount sends the new
+query. Write a query that only the browser knows, such as one saved in `localStorage`, in an `$effect`, so the
+server's HTML and the hydrated page agree; that write comes after the mount's own request, which it aborts. A write
+in an `$effect` never makes that effect depend on the helper; read `connection.query` inside `untrack` when the
+effect spreads it, or the effect runs again on each change the user makes. "Reset table" still restores the sort of
+the query you created the helper with.
