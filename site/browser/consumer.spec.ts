@@ -1,5 +1,5 @@
 // The consumer project's statements in a real browser (spec/package.md CON-06 to CON-08, CON-10, CON-12, CON-13,
-// CON-15, CON-17, CON-18, CON-19, CON-28 to CON-30, CON-39 to CON-41, CON-45, CON-46, CON-48 to CON-51, and the
+// CON-15, CON-17, CON-18, CON-19, CON-28 to CON-30, CON-39 to CON-41, CON-45, CON-46, CON-48 to CON-52, and the
 // last row of ROWS-04 in spec/table.md), in each
 // engine of playwright.config.ts, from one copy that the packed package is installed into (scripts/consumer-serve.ts):
 // the Tailwind 4 app's production server on 4174 and its development server on 4175, which runs the copy without the
@@ -564,6 +564,185 @@ test("CON-51: the production first-page page shows the server load's first page,
   });
 });
 
+// @spec("CON-52")
+test("CON-52: the production address page keeps the helper's query in its address, and Back, Forward, the pager, the filter and the search each show and write it without a request for the page's server data", async ({
+  page,
+}) => {
+  const ADDRESS = `${PROD}/url-query`;
+  const rows = page
+    .getByRole("table", { name: "Orders" })
+    .locator("tbody")
+    .getByRole("row");
+  const historyLength = () => page.evaluate(() => history.length);
+  // Every request to the data route and every one for the page's server data, recorded from before the page opens
+  const sent: URL[] = [];
+  const data: string[] = [];
+  page.on("request", (request) => {
+    const url = new URL(request.url());
+    if (url.pathname === "/connection/orders") sent.push(url);
+    if (url.pathname.endsWith("__data.json")) data.push(request.url());
+  });
+  const alerts: string[] = [];
+  page.on("dialog", (dialog) => {
+    alerts.push(dialog.message());
+    void dialog.dismiss();
+  });
+  const params = (request: URL | undefined) =>
+    Object.fromEntries(request?.searchParams ?? []);
+  // Two frames: the effects a navigation or hydration scheduled have run and the page is laid out again
+  const frames = () =>
+    page.evaluate(
+      () =>
+        new Promise((done) =>
+          requestAnimationFrame(() => requestAnimationFrame(done)),
+        ),
+    );
+  const DESC = ["Order 14", "Order 13", "Order 12", "Order 11", "Order 10"];
+  const OPENED = `${ADDRESS}?sort=-name&name=1&offset=5`;
+  const LAST = `${ADDRESS}?sort=-name&name=1&offset=10`;
+  // The page's entry scripts are held, so the server's HTML is read with no script of the app run on it
+  const held: Route[] = [];
+  let hold = true;
+  await page.route("**/_app/immutable/entry/**", (route) =>
+    hold ? held.push(route) : route.continue(),
+  );
+  const handles =
+    await test.step("the server's HTML holds the first page of the address's query", async () => {
+      await page.goto(OPENED, { waitUntil: "domcontentloaded" });
+      await page.waitForFunction(() =>
+        [
+          ...document.querySelectorAll<HTMLLinkElement>(
+            'link[rel="stylesheet"]',
+          ),
+        ].every((link) => link.sheet !== null),
+      );
+      await expect.poll(() => held.length).toBeGreaterThan(0);
+      expect(await page.locator("#svelte-announcer").count()).toBe(0);
+      await expect(rows).toHaveText(DESC);
+      expect(sent).toEqual([]);
+      const found = await rows.elementHandles();
+      expect(found).toHaveLength(DESC.length);
+      return found;
+    });
+  await test.step("hydration keeps the same row elements, sends nothing and leaves the address as opened", async () => {
+    hold = false;
+    for (const route of held) await route.continue();
+    await hydrated(page);
+    await frames();
+    await expect(rows).toHaveText(DESC);
+    for (const [i, handle] of handles.entries())
+      expect(
+        await rows.nth(i).evaluate((row, held) => row === held, handle),
+        `row ${i} is the element the server's HTML held`,
+      ).toBe(true);
+    expect(sent).toEqual([]);
+    expect(data).toEqual([]);
+    expect(page.url()).toBe(OPENED);
+  });
+  await test.step("a press of Page 3 sends one request, pushes an entry and keeps focus on the button", async () => {
+    const before = await historyLength();
+    const button = page.getByRole("button", { name: "Page 3", exact: true });
+    await button.click();
+    await expect(rows).toHaveText(["Order 01"]);
+    await expect(page).toHaveURL(LAST);
+    await expect.poll(historyLength).toBe(before + 1);
+    await expect(button).toBeFocused();
+    await frames();
+    expect(sent).toHaveLength(1);
+    expect(params(sent[0])).toMatchObject({ draw: "2", start: "10" });
+  });
+  await test.step("Back shows the earlier address's page with one request", async () => {
+    await page.goBack();
+    await expect(rows).toHaveText(DESC);
+    await expect(page).toHaveURL(OPENED);
+    await frames();
+    expect(sent).toHaveLength(2);
+    expect(params(sent[1])).toMatchObject({ start: "5" });
+  });
+  await test.step("Forward shows the later address's page with one request", async () => {
+    await page.goForward();
+    await expect(rows).toHaveText(["Order 01"]);
+    await expect(page).toHaveURL(LAST);
+    await frames();
+    expect(sent).toHaveLength(3);
+    expect(params(sent[2])).toMatchObject({ start: "10" });
+  });
+  await test.step("a filter pushes an entry", async () => {
+    sent.length = 0;
+    await page.goto(ADDRESS);
+    await hydrated(page);
+    await expect(rows).toHaveCount(5);
+    const before = await historyLength();
+    await page
+      .getByRole("button", { name: "Filter Order", exact: true })
+      .click();
+    // No Enter: the field emits after the table's search delay
+    await page.getByLabel("Filter Order text").fill("1");
+    await expect(rows).toHaveText([
+      "Order 15",
+      "Order 01",
+      "Order 11",
+      "Order 18",
+      "Order 13",
+    ]);
+    await expect(page).toHaveURL(`${ADDRESS}?name=1`);
+    await expect.poll(historyLength).toBe(before + 1);
+    await frames();
+    expect(sent).toHaveLength(1);
+  });
+  await test.step("then Page 2 keeps the filter and pushes an entry", async () => {
+    const before = await historyLength();
+    await page.getByRole("button", { name: "Page 2", exact: true }).click();
+    await expect(rows).toHaveText([
+      "Order 17",
+      "Order 14",
+      "Order 10",
+      "Order 19",
+      "Order 12",
+    ]);
+    await expect(page).toHaveURL(`${ADDRESS}?name=1&offset=5`);
+    await expect.poll(historyLength).toBe(before + 1);
+    await frames();
+    expect(sent).toHaveLength(2);
+  });
+  await test.step("then a search starts at the first page and replaces the entry", async () => {
+    const before = await historyLength();
+    await page
+      .getByRole("searchbox", { name: "Search", exact: true })
+      .fill("Order 1");
+    await expect(rows).toHaveText([
+      "Order 15",
+      "Order 11",
+      "Order 18",
+      "Order 13",
+      "Order 17",
+    ]);
+    await expect(page).toHaveURL(`${ADDRESS}?name=1&search=Order+1`);
+    await frames();
+    expect(await historyLength()).toBe(before);
+    expect(sent).toHaveLength(3);
+  });
+  await test.step("an address with values the page cannot read shows the first page and stays as it is", async () => {
+    sent.length = 0;
+    const hostile = `${ADDRESS}?sort=up&offset=-3&x=1`;
+    await page.goto(hostile);
+    await hydrated(page);
+    await expect(rows).toHaveText([
+      "Order 07",
+      "Order 03",
+      "Order 15",
+      "Order 01",
+      "Order 20",
+    ]);
+    await expect(page.getByRole("alert")).toHaveCount(0);
+    await frames();
+    expect(page.url()).toBe(hostile);
+    expect(sent).toEqual([]);
+    expect(alerts).toEqual([]);
+  });
+  expect(data, "no step asks for the page's server data").toEqual([]);
+});
+
 // @spec("CON-49")
 test.describe("CON-49, A11Y-28 at the Svelte peer floor", () => {
   for (const [title, state, props] of CANCEL_GOES)
@@ -929,6 +1108,7 @@ const APPS = [
       "/theme",
       "/theme?rows=0",
       "/theme?wrap",
+      "/url-query",
     ],
   },
   { app: "the plain app", base: PLAIN, other: "/hook", pages: ["/", "/hook"] },
