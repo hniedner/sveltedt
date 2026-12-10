@@ -283,9 +283,8 @@ const entryButton = (table: Table, name: string) =>
 const moreOf = (table: Table, label: string) =>
   entryButton(table, `More actions ${label}`);
 const LINE_WORDS = ["Move to start", "Move to end", "Narrower", "Wider"];
-// The button `name`: one of the line "More actions" opens has its entry's line opened first when it is absent (where
-// every line is always shown, the layout before COL-41, it is there and no press is made); any other button is found
-// as it is
+// The button `name`: one of the line "More actions" opens has its entry's line opened first when it is absent; any
+// other button is found as it is
 async function lineButton(
   table: Table,
   name: string,
@@ -307,29 +306,12 @@ async function lineButton(
   return opened;
 }
 // Opens each entry's line in turn (one at a time) and runs `check` with the line open, which is asserted first so a
-// check of what a line holds or lacks cannot pass on a closed one. With no "More actions" in the chooser at all, the
-// layout before COL-41, every line is always shown: `check` runs once, with label null, on the chooser as it is
+// check of what a line holds or lacks cannot pass on a closed one; a chooser without the entry's "More actions" fails
 async function eachLine(
   table: Table,
   labels: string[],
-  check: (label: string | null) => void | Promise<void>,
+  check: (label: string) => void | Promise<void>,
 ) {
-  const none = within(dialogOf(table)).queryAllByRole("button", {
-    name: /^More actions /,
-    hidden: true,
-  });
-  if (none.length === 0) {
-    // Not a chooser that failed to draw its toggles: its lines' buttons are there
-    expect(
-      within(dialogOf(table)).queryAllByRole("button", {
-        name: /^Move to (start|end) /,
-        hidden: true,
-      }).length,
-      "could not check: no More actions and no line buttons",
-    ).toBeGreaterThan(0);
-    await check(null);
-    return;
-  }
   for (const label of labels) {
     if (moreOf(table, label).getAttribute("aria-expanded") !== "true") {
       moreOf(table, label).click();
@@ -342,6 +324,16 @@ async function eachLine(
     await check(label);
   }
 }
+
+// The names of the buttons the entry's "More actions" controls
+const lineNames = (table: Table, label: string) => {
+  const id = moreOf(table, label).getAttribute("aria-controls");
+  return [
+    ...(dialogOf(table)
+      .querySelector(`[id="${id ?? ""}"]`)
+      ?.querySelectorAll("button") ?? []),
+  ].map((el) => (el.textContent ?? "").replace(/\s+/g, " ").trim());
+};
 
 // What a browser sends just before and once it has shown or hidden the popover
 async function beforeToggle(table: Table, to: string) {
@@ -726,7 +718,7 @@ describe("COL-08, a press on a move button in the simulated DOM", () => {
 });
 
 describe("COL-08, the move buttons' order in each entry, in the simulated DOM", () => {
-  it("each entry holds Move to start, Move earlier, Move later and Move to end, in that order", async () => {
+  it("each entry holds Move earlier, Move later and More actions, in that order, and its line Move to start and Move to end", async () => {
     const table = mount();
     await beforeToggle(table, "open");
     const names = within(dialogOf(table))
@@ -734,15 +726,21 @@ describe("COL-08, the move buttons' order in each entry, in the simulated DOM", 
       .map((el) => (el.textContent ?? "").replace(/\s+/g, " ").trim());
     expect(names).toEqual(
       ["Name", "Code", "Date"].flatMap((label) =>
-        ["Move to start", "Move earlier", "Move later", "Move to end"].map(
+        ["Move earlier", "Move later", "More actions"].map(
           (words) => `${words} ${label}`,
         ),
       ),
     );
+    await eachLine(table, ["Name", "Code", "Date"], (label) => {
+      expect(lineNames(table, label)).toEqual([
+        `Move to start ${label}`,
+        `Move to end ${label}`,
+      ]);
+    });
   });
 
-  // Sticky columns stay first and have no move line (STK-07); start and end are those of the columns that can move
-  it("with Name and Code sticky: no move button of theirs, Date's start and earlier at the end, later and end too", async () => {
+  // Sticky columns stay first and have no move buttons (STK-07); start and end are those of the columns that can move
+  it("with Name and Code sticky: no move button or More actions of theirs, Date's buttons all at their end and aria-disabled but More actions", async () => {
     const table = mount({
       columns: columns.map((column) =>
         column.id === "date" ? column : { ...column, sticky: true },
@@ -750,19 +748,24 @@ describe("COL-08, the move buttons' order in each entry, in the simulated DOM", 
     });
     await beforeToggle(table, "open");
     const dialog = dialogOf(table);
-    expect(dialog.querySelectorAll(".sdt-moves")).toHaveLength(1);
-    expect(
+    const states = () =>
       within(dialog)
         .getAllByRole("button", { hidden: true })
         .map((el) => [
           (el.textContent ?? "").replace(/\s+/g, " ").trim(),
           el.getAttribute("aria-disabled"),
-        ]),
-    ).toEqual(
-      ["Move to start", "Move earlier", "Move later", "Move to end"].map(
-        (words) => [`${words} Date`, "true"],
-      ),
-    );
+        ]);
+    expect(states()).toEqual([
+      ["Move earlier Date", "true"],
+      ["Move later Date", "true"],
+      ["More actions Date", null],
+    ]);
+    await eachLine(table, ["Date"], () => {
+      expect(states().slice(3)).toEqual([
+        ["Move to start Date", "true"],
+        ["Move to end Date", "true"],
+      ]);
+    });
     for (const words of ["Move to start", "Move to end"]) {
       (await lineButton(table, `${words} Date`)).click();
       await tick();
@@ -911,11 +914,26 @@ describe("COL-21, the chooser holds no Narrower or Wider while the columns are n
     ).toHaveLength(3);
     // Each line shown holds its move buttons (so an empty list is no hidden line) and no width button
     await eachLine(table, ["Name", "Code", "Date"], (label) => {
-      expect(entryButton(table, `Move to end ${label ?? "Name"}`)).toBeTruthy();
+      expect(lineNames(table, label)).toEqual([
+        `Move to start ${label}`,
+        `Move to end ${label}`,
+      ]);
       expect(widthButtons(table)).toEqual([]);
     });
     await table.rerender({ columnState: sized(200) });
-    expect(widthButtons(table).map((element) => element.textContent)).toEqual(
+    const found: string[] = [];
+    await eachLine(table, ["Name", "Code", "Date"], (label) => {
+      found.push(
+        ...widthButtons(table).map((element) => element.textContent ?? ""),
+      );
+      expect(lineNames(table, label)).toEqual([
+        `Move to start ${label}`,
+        `Move to end ${label}`,
+        `Narrower ${label}`,
+        `Wider ${label}`,
+      ]);
+    });
+    expect(found).toEqual(
       ["Name", "Code", "Date"].flatMap((label) => [
         `Narrower ${label}`,
         `Wider ${label}`,
@@ -1029,6 +1047,9 @@ describe("COL-36, the width buttons' words in the simulated DOM", () => {
       messages: { narrower: "Schmaler", wider: "Breiter" },
     });
     await beforeToggle(table, "open");
+    // The line opens by "More actions", whose words the test leaves at their default
+    moreOf(table, "Name").click();
+    await tick();
     expect(await sizeButton(table, "Schmaler Name")).toBeTruthy();
     expect(await sizeButton(table, "Breiter Name")).toBeTruthy();
     expect(

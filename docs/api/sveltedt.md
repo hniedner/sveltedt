@@ -135,6 +135,13 @@ The name of a badge's button, called with the badge's words.
 
 The label of the button that clears every applied filter.
 
+##### columnMore
+
+> `readonly` **columnMore**: `string`
+
+The words of a chooser entry's button that opens the entry's line of rarer actions ("Move to start", "Move to end",
+and "Narrower" and "Wider" while the columns are resizable), one entry's line at a time; its name adds the label.
+
 ##### columnMoved
 
 > `readonly` **columnMoved**: (`move`) => `string`

@@ -2,6 +2,7 @@
 // same whatever the application loaded first (spec/table.md sections 6 to 8 and 12).
 // Each host is its own page load: the package's stylesheet alone, or Bootstrap 5.3's compiled CSS first.
 import { expect, test, type Locator, type Page } from "./fixture.ts";
+import { pressMore } from "./columns-page.ts";
 import { computed, STRIPE } from "./colours.ts";
 import { cellPadding, expectTheme10 } from "./theme-table.ts";
 
@@ -958,16 +959,22 @@ test.describe("THEME-16", () => {
       );
       // Each label's text 0.5rem after its box, as in the filter dialog (THEME-52)
       expect(await textAfterBox(dialog)).toEqual(["8.0", "8.0", "8.0"]);
-      // Move to start, Move earlier, Move later, Move to end, Narrower and Wider of each of the three entries
+      // Move earlier, Move later and More actions of each of the three entries, and with Name's line open (COL-41)
+      // Move to start, Move to end, Narrower and Wider of Name's
+      await pressMore(page, "Name");
+      await expect(
+        dialog.getByRole("button", { name: "Narrower Name", exact: true }),
+        "could not check: Name's line did not open",
+      ).toHaveCount(1);
       const buttons = dialog.getByRole("button");
       await expectEach(
         buttons,
         box("block", ["0px"], ["2px", "8px"], LINE, { appearance: "none" }),
-        18,
+        13,
         [],
       );
       expect(await scaledFont(buttons)).toEqual(
-        Array(18).fill({ family: true, size: "0.875", lineHeight: true }),
+        Array(13).fill({ family: true, size: "0.875", lineHeight: true }),
       );
     });
     test(`on the ${host.name} host: the label of the chooser's aria-disabled box is grey, from the token when it is set`, async ({
