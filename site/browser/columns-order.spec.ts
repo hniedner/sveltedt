@@ -122,6 +122,17 @@ test.describe("COL-08, a press on a move button emits oncolumnstate once with th
       press: "Move to end Name",
       next: { hidden: ["code"], order: ["code", "date", "name"] },
     },
+    {
+      from: { hidden: ["code"] },
+      press: "Move to start Date",
+      next: { hidden: ["code"], order: ["date", "name", "code"] },
+    },
+    // A hidden column's entry moves it too
+    {
+      from: { hidden: ["code"] },
+      press: "Move to start Code",
+      next: { hidden: ["code"], order: ["code", "name", "date"] },
+    },
     // The order lists every given column once, as shown, and no other id
     {
       from: { hidden: [], order: ["gone", "date"] },
@@ -301,6 +312,23 @@ test.describe("COL-11, focus stays on the pressed button of the moved column", (
     await expect(button).toHaveAttribute("aria-disabled", "true");
   });
 
+  test("Enter on Move to start Date: focus stays on it, now the first column's and aria-disabled", async ({
+    page,
+  }) => {
+    await page.goto("/columns.html");
+    await openChooser(page);
+    const button = move(page, "Move to start Date");
+    await button.focus();
+    await expect(button, "could not check: no focus").toBeFocused();
+    await page.keyboard.press("Enter");
+    await expect
+      .poll(() => emitted(page))
+      .toEqual([{ hidden: [], order: ["date", "name", "code"] }]);
+    await expect(chooser(page)).toHaveCount(1);
+    await expect(button).toBeFocused();
+    await expect(button).toHaveAttribute("aria-disabled", "true");
+  });
+
   // The other direction, and a mouse press: WebKit does not focus a pressed button, so the table must
   test("Enter on Move earlier Date, then a mouse press on Move earlier Code: focus on each pressed button", async ({
     page,
@@ -458,6 +486,15 @@ test.describe("COL-12, a move is announced once in the status region, when colum
     await expect(region).toContainText("Date moved to position 1 of 3");
     await frames(page);
     expect(await seen.added()).toBe(1);
+  });
+
+  test("press Move to end Name, columnState follows: Name moved to position 3 of 3", async ({
+    page,
+  }) => {
+    await page.goto("/columns.html");
+    await openChooser(page);
+    await move(page, "Move to end Name").click();
+    await expect(status(page)).toContainText("Name moved to position 3 of 3");
   });
 
   test("Code hidden, press Move later Name, the state follows: Name moved to position 2 of 3", async ({

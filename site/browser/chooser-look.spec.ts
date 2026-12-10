@@ -377,17 +377,37 @@ test.describe("COL-40, the chooser's look and its entries", () => {
 // move buttons in two lines of two, each button's words on one line
 // @spec("COL-40")
 test.describe("COL-40, each entry's move buttons on a line of their own, two by two", () => {
-  for (const viewport of [
-    { width: 1280, height: 800 },
-    { width: 320, height: 700 },
+  for (const { viewport, rtl } of [
+    { viewport: { width: 1280, height: 800 }, rtl: false },
+    { viewport: { width: 320, height: 700 }, rtl: false },
+    { viewport: { width: 1280, height: 800 }, rtl: true },
   ])
-    test(`${String(viewport.width)} by ${String(viewport.height)}: the box and label above, start and earlier over later and end, no words wrapped`, async ({
+    test(`${String(viewport.width)} by ${String(viewport.height)}${rtl ? ', dir="rtl"' : ""}: the box and label above, start and earlier over later and end, at the dialog's inline end, no words wrapped`, async ({
       page,
     }) => {
       await page.setViewportSize(viewport);
       await page.goto("/columns.html");
+      if (rtl)
+        await page.evaluate(() => {
+          document.documentElement.dir = "rtl";
+        });
       await columnsButton(page).click();
       await expect(chooser(page).getByRole("checkbox").first()).toBeFocused();
+      // The dialog's content box: its border box less its border and padding
+      const content = await chooser(page).evaluate((dialog) => {
+        const style = getComputedStyle(dialog);
+        const at = dialog.getBoundingClientRect();
+        return {
+          left:
+            at.left +
+            parseFloat(style.borderLeftWidth) +
+            parseFloat(style.paddingLeft),
+          right:
+            at.right -
+            parseFloat(style.borderRightWidth) -
+            parseFloat(style.paddingRight),
+        };
+      });
       for (const label of ["Code", "Date"]) {
         const box = await chooser(page)
           .getByRole("checkbox", { name: label })
@@ -406,7 +426,8 @@ test.describe("COL-40, each entry's move buttons on a line of their own, two by 
                   range.selectNodeContents(el.firstChild ?? el);
                   return {
                     top: Math.round(at.top),
-                    left: Math.round(at.left),
+                    left: at.left,
+                    right: at.right,
                     lines: new Set(
                       [...range.getClientRects()].map((r) => Math.round(r.top)),
                     ).size,
@@ -419,15 +440,25 @@ test.describe("COL-40, each entry's move buttons on a line of their own, two by 
           buttons.every((button) => button.top >= box.bottom - 1),
           `${label}: a move button beside or above its label`,
         ).toBe(true);
+        // In reading order: start before earlier and later before end, to the right of them in right to left
+        const before = (a: typeof start, b: typeof start) =>
+          rtl ? a.left > b.left : a.left < b.left;
+        // Each line's last button in reading order ends at the content box's inline end
+        const atEnd = (button: typeof start) =>
+          Math.abs(
+            rtl ? button.left - content.left : button.right - content.right,
+          ) <= 1;
         expect({
-          firstLine: start.top === earlier.top && start.left < earlier.left,
-          secondLine: later.top === end.top && later.left < end.left,
+          firstLine: start.top === earlier.top && before(start, earlier),
+          secondLine: later.top === end.top && before(later, end),
           below: later.top > start.top,
+          atEnd: atEnd(earlier) && atEnd(end),
           oneLineEach: buttons.map((button) => button.lines),
         }).toEqual({
           firstLine: true,
           secondLine: true,
           below: true,
+          atEnd: true,
           oneLineEach: [1, 1, 1, 1],
         });
       }

@@ -643,6 +643,10 @@ describe("COL-08, a press on a move button in the simulated DOM", () => {
     ["Move earlier Code", ["code", "name", "date"]],
     ["Move later Code", ["name", "date", "code"]],
     ["Move earlier Date", ["name", "date", "code"]],
+    ["Move to start Code", ["code", "name", "date"]],
+    ["Move to start Date", ["date", "name", "code"]],
+    ["Move to end Name", ["code", "date", "name"]],
+    ["Move to end Code", ["name", "date", "code"]],
   ])(
     "%s: not aria-disabled, emits once with the order",
     async (name, order) => {
@@ -657,38 +661,109 @@ describe("COL-08, a press on a move button in the simulated DOM", () => {
   );
 });
 
-describe("COL-10, the move buttons at the ends in the simulated DOM", () => {
-  it.each(["Move earlier Name", "Move later Date"])(
-    "%s: aria-disabled, a press emits nothing",
-    async (name) => {
-      const table = mount();
-      await beforeToggle(table, "open");
-      const target = entryButton(table, name);
-      expect(target.getAttribute("aria-disabled")).toBe("true");
-      expect(target.disabled).toBe(false);
-      target.click();
+describe("COL-08, the move buttons' order in each entry, in the simulated DOM", () => {
+  it("each entry holds Move to start, Move earlier, Move later and Move to end, in that order", async () => {
+    const table = mount();
+    await beforeToggle(table, "open");
+    const names = within(dialogOf(table))
+      .getAllByRole("button", { hidden: true })
+      .map((el) => (el.textContent ?? "").replace(/\s+/g, " ").trim());
+    expect(names).toEqual(
+      ["Name", "Code", "Date"].flatMap((label) =>
+        ["Move to start", "Move earlier", "Move later", "Move to end"].map(
+          (words) => `${words} ${label}`,
+        ),
+      ),
+    );
+  });
+
+  // Sticky columns stay first and have no move line (STK-07); start and end are those of the columns that can move
+  it("with Name and Code sticky: no move button of theirs, Date's start and earlier at the end, later and end too", async () => {
+    const table = mount({
+      columns: columns.map((column) =>
+        column.id === "date" ? column : { ...column, sticky: true },
+      ),
+    });
+    await beforeToggle(table, "open");
+    const dialog = dialogOf(table);
+    expect(dialog.querySelectorAll(".sdt-moves")).toHaveLength(1);
+    expect(
+      within(dialog)
+        .getAllByRole("button", { hidden: true })
+        .map((el) => [
+          (el.textContent ?? "").replace(/\s+/g, " ").trim(),
+          el.getAttribute("aria-disabled"),
+        ]),
+    ).toEqual(
+      ["Move to start", "Move earlier", "Move later", "Move to end"].map(
+        (words) => [`${words} Date`, "true"],
+      ),
+    );
+    for (const words of ["Move to start", "Move to end"]) {
+      entryButton(table, `${words} Date`).click();
       await tick();
-      expect(table.oncolumnstate).not.toHaveBeenCalled();
-    },
-  );
+    }
+    expect(table.oncolumnstate).not.toHaveBeenCalled();
+  });
+
+  it("with Name sticky, Move to start Date puts Date first after Name, and Move to end Code puts Code last", async () => {
+    const table = mount({
+      columns: columns.map((column) =>
+        column.id === "name" ? { ...column, sticky: true } : column,
+      ),
+    });
+    await beforeToggle(table, "open");
+    expect(
+      entryButton(table, "Move to start Code").getAttribute("aria-disabled"),
+    ).toBe("true");
+    entryButton(table, "Move to start Date").click();
+    await tick();
+    entryButton(table, "Move to end Code").click();
+    await tick();
+    expect(table.oncolumnstate.mock.calls).toEqual([
+      [{ hidden: [], order: ["name", "date", "code"] }],
+      [{ hidden: [], order: ["name", "date", "code"] }],
+    ]);
+  });
+});
+
+describe("COL-10, the move buttons at the ends in the simulated DOM", () => {
+  it.each([
+    "Move to start Name",
+    "Move earlier Name",
+    "Move later Date",
+    "Move to end Date",
+  ])("%s: aria-disabled, a press emits nothing", async (name) => {
+    const table = mount();
+    await beforeToggle(table, "open");
+    const target = entryButton(table, name);
+    expect(target.getAttribute("aria-disabled")).toBe("true");
+    expect(target.disabled).toBe(false);
+    target.click();
+    await tick();
+    expect(table.oncolumnstate).not.toHaveBeenCalled();
+  });
 });
 
 describe("COL-10 and COL-32, a press on a move or width button focuses it without scrolling, in the simulated DOM", () => {
   // The focus that stays on the button is a browser row; here the call that keeps the page from scrolling to it
-  it.each(["Move later Name", "Move earlier Name", "Wider Name"])(
-    "%s",
-    async (name) => {
-      const table = mount({
-        columnState: { hidden: [], widths: { name: 200 } },
-      });
-      await beforeToggle(table, "open");
-      const target = entryButton(table, name);
-      const focus = vi.spyOn(target, "focus");
-      target.click();
-      await tick();
-      expect(focus.mock.calls[0]).toEqual([{ preventScroll: true }]);
-    },
-  );
+  it.each([
+    "Move later Name",
+    "Move earlier Name",
+    "Move to start Code",
+    "Move to end Code",
+    "Wider Name",
+  ])("%s", async (name) => {
+    const table = mount({
+      columnState: { hidden: [], widths: { name: 200 } },
+    });
+    await beforeToggle(table, "open");
+    const target = entryButton(table, name);
+    const focus = vi.spyOn(target, "focus");
+    target.click();
+    await tick();
+    expect(focus.mock.calls[0]).toEqual([{ preventScroll: true }]);
+  });
 });
 
 describe("COL-11, focus back on the moved column's button in the simulated DOM", () => {
