@@ -11,7 +11,7 @@ Not breaking for the API; the header's markup changes once (below). Every table 
 
 A stylesheet of yours that reaches the sort mark as the sort button's sibling (`.sdt-sort + .sdt-order`) no longer matches it: the mark is now the sort button's child (`.sdt-sort > .sdt-order`).
 
-The column chooser's entries change: a movable entry has four Tab stops (its box, "Move earlier", "Move later" and "More actions") where it had three, or five with resizable columns, and "Narrower" and "Wider" are reached only after a press on "More actions", for a sticky column too. A test of yours that counts the chooser's stops, or presses a width button without opening its entry's line first, needs the new layout.
+The column chooser's entries change: a movable entry has four Tab stops (its box, "Move earlier", "Move later" and "More actions") with its line closed, with or without resizable columns, where 0.12.0 had three, or five with resizable columns; a sticky column's entry with resizable columns has two (its box and "More actions") where it had three. "Narrower" and "Wider" are reached only after a press on "More actions", which opens the line with its buttons. A test of yours that counts the chooser's stops, or presses a width button without opening its entry's line first, needs the new layout.
 
 ## Security
 
