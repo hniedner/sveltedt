@@ -1195,8 +1195,8 @@ table's own failed state, not an error page.
   In no row does the log hold `sdt-secret-body`. Without the cookie the planted route answers as the repository's
   does (CON-15, CON-51 and CON-52 run on the production build, which has no plant).
 - Contract check, under this statement: the planted route exists only in the development server's copy:
-  `consumer/src/routes/connection/orders/+server.ts`, the guide's block of it and the production build's server output
-  hold no `sdt-fail`.
+  `consumer/src/routes/connection/orders/+server.ts` and the guide that shows it hold no `sdt-fail`, and the plant is
+  written into the copy after the production build was made, so that build has none.
 - Reason: the loads are code adopters copy. A failure that becomes an error page with nothing logged leaves the reader
   with no table and the operator with no cause; a backend's error body can carry internals, so the line names only
   the kind of failure.
