@@ -976,14 +976,17 @@ The data table. Its props are {@link DataTableProps}.
                 scope="col"
                 bind:this={boxHead}
               >
-                <input
-                  type="checkbox"
-                  aria-label={words.selectPage}
-                  aria-disabled={pageRows.length === 0 ? "true" : undefined}
-                  checked={allSelected}
-                  indeterminate={mixed}
-                  onclick={selectPage}
-                />
+                <!-- The box's label is its pointer target (A11Y-39): the browser passes a press on it to the box -->
+                <label class="sdt-box">
+                  <input
+                    type="checkbox"
+                    aria-label={words.selectPage}
+                    aria-disabled={pageRows.length === 0 ? "true" : undefined}
+                    checked={allSelected}
+                    indeterminate={mixed}
+                    onclick={selectPage}
+                  />
+                </label>
               </th>{/if}
             {#if detail}<th
                 class={["sdt-th sdt-control", stickyCount > 0 && "sdt-sticky"]}
@@ -1040,14 +1043,16 @@ The data table. Its props are {@link DataTableProps}.
                       stickyCount > 0 && "sdt-sticky",
                     ]}
                   >
-                    <input
-                      type="checkbox"
-                      aria-label={selection.name({ row })}
-                      checked={shown}
-                      onkeydown={holdBoxShift}
-                      onblur={() => (keyShift = null)}
-                      onclick={(event) => selectRow(row, () => shown, event)}
-                    />
+                    <label class="sdt-box">
+                      <input
+                        type="checkbox"
+                        aria-label={selection.name({ row })}
+                        checked={shown}
+                        onkeydown={holdBoxShift}
+                        onblur={() => (keyShift = null)}
+                        onclick={(event) => selectRow(row, () => shown, event)}
+                      />
+                    </label>
                   </td>{/if}
                 {#if detail}<td
                     class={[

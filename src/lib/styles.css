@@ -663,6 +663,26 @@
   text-align: center;
 }
 
+/* A row's box and the header box sit in a label that is their pointer target (A11Y-39): a band across the cell's
+   content width, at least 24 by 24 px. A block around the box's own line, so on a line of 24 px or more the box stays
+   where it was drawn and no row grows; on a shorter line the line sits at the label's top */
+/* @spec("A11Y-39") */
+.sdt-box {
+  display: block;
+  min-inline-size: 24px;
+  min-block-size: 24px;
+}
+
+/* The box's label takes no part in text selection, so a Shift press on it highlights no rows (A11Y-39). In an
+   @supports block: user-select is newer than the stylesheet's baseline (THEME-57), and where it is missing a press
+   there selects text as a press beside the box always did */
+@supports (user-select: none) {
+  /* @spec("A11Y-39") */
+  .sdt-box {
+    user-select: none;
+  }
+}
+
 /* An open row's details icon points down where a closed one's points right, as DataTables' control does; at once,
    so there is no motion to reduce. Only a control cell's button: a filter button's aria-expanded leaves its icon */
 /* @spec("CHILD-18") */
