@@ -985,8 +985,8 @@ object.
 - Layer: component.
 - Traces: PRD-B20.
 
-**CONN-51** A write while the probe is not mounted (before mount, or after unmount) MUST set the query, send nothing
-and call no `onerror`; the mount then sends that query, or refuses it there.
+**CONN-51** A write while the probe is not mounted (before mount, or after unmount) that CONN-53 does not refuse MUST
+set the query, send nothing and call no `onerror`; the mount then sends that query, or refuses it there.
 - Examples (the test runs every row):
 
   | Write | Then |
@@ -1004,7 +1004,8 @@ and call no `onerror`; the mount then sends that query, or refuses it there.
 
 **CONN-52** With `answer` given, a different query written before mount MUST drop that first page: `table.status`
 `'loading'`, no rows and `pager` `undefined` from then on, and the mount sends the written query with `draw=2`; a
-first page that could not be read is still reported at mount.
+first page that could not be read is still reported at mount, and the refusal of the replaced initial query
+(CONN-41) is not.
 - Examples (the test runs every row):
 
   | `answer`; write in the script | Then |
@@ -1036,7 +1037,7 @@ after unmount a refused write changes nothing.
   | search `{ $ne: '' }` | `search` |
   | filters `{ name: null }` | `filters` |
   | filters `{ status: { kind: 'categorical', selected: 'a' } }` | `filters` |
-  | filters `{ name: { kind: 'text', text: { $ne: '' } } }`; `{ name: { kind: 'regex' } }`; `{ status: { kind: 'categorical', selected: ['a', 1] } }`; filters 5 | `filters` |
+  | filters `{ name: { kind: 'text', text: { $ne: '' } } }`; `{ name: { kind: 'regex', selected: [] } }`; `{ status: { kind: 'categorical', selected: ['a', 1] } }`; filters 5 | `filters` |
   | sort a list with a hole (`new Array(1)`) | `sort` |
   | offset -1; offset `'10'` | `offset` |
   | limit 0; limit `NaN` | `limit` |

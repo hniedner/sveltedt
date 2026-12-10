@@ -43,6 +43,13 @@ export function refusal(
   );
 }
 
+// The refusal of a whole query: the first sort entry, then the first filter, whose column id no map entry serves
+export const refusalOf = (
+  columns: readonly ConnectionColumn[],
+  query: HeldQuery,
+): Error | undefined =>
+  refusal(columns, query.sort, Object.keys(query.filters));
+
 // A filter state as its type says: a text filter's text, or a categorical filter's selected values, each a string
 const isFilterState = (state: unknown): boolean =>
   isObject(state) &&
@@ -53,8 +60,7 @@ const isFilterState = (state: unknown): boolean =>
 const isListOf = (
   values: unknown,
   test: (value: unknown) => boolean,
-): boolean =>
-  Array.isArray(values) && Array.from(values as unknown[]).every(test);
+): boolean => Array.isArray(values) && Array.from(values).every(test);
 const isTexts = (values: unknown): boolean =>
   isListOf(values, (value) => typeof value === "string");
 
@@ -167,18 +173,15 @@ export function toParams(
  * bracketed (default) or dotted form, the plain object for `form: "json"` ({@link ConnectionRequestFor}).
  *
  * Throws, with the message `onerror` would receive, when a sort entry or a filter names a column id that no map entry
- * serves. Exported from `./connection`, whose `svelte` condition a SvelteKit server resolves; a server that is not
- * built by a Svelte-aware bundler cannot import it.
+ * serves. It does not check `query` against its type: build a query read from the page's address field by field, as
+ * the connection guide's "Reading and writing the query" says. Exported from `./connection`, whose `svelte` condition a
+ * SvelteKit server resolves; a server that is not built by a Svelte-aware bundler cannot import it.
  */
 export function createConnectionRequest<
   Options extends ConnectionRequestOptions,
 >(options: Options, query: ConnectionQuery): ConnectionRequestFor<Options> {
   const held = hold(query);
-  const refused = refusal(
-    options.columns,
-    held.sort,
-    Object.keys(held.filters),
-  );
+  const refused = refusalOf(options.columns, held);
   if (refused !== undefined) throw refused;
   const request = buildRequest(options.columns, held, 1);
   return (

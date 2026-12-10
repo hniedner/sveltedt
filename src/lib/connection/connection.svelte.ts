@@ -9,7 +9,13 @@ import { hold, nextQuery, sameQuery } from "../intents.js";
 import type { HeldQuery, QueryIntent } from "../intents.ts";
 import { readAnswer } from "./answer.js";
 import type { Answer } from "./answer.ts";
-import { buildRequest, misfit, refusal, toParams } from "./request.js";
+import {
+  buildRequest,
+  misfit,
+  refusal,
+  refusalOf,
+  toParams,
+} from "./request.js";
 import type {
   Connection,
   ConnectionOptions,
@@ -64,11 +70,7 @@ export function createConnection<Row = unknown>(
           signal,
         });
   function load(): void {
-    const refused = refusal(
-      options.columns,
-      query.sort,
-      Object.keys(query.filters),
-    );
+    const refused = refusalOf(options.columns, query);
     if (refused !== undefined) {
       status = "failed";
       options.onerror(refused);
@@ -152,12 +154,11 @@ export function createConnection<Row = unknown>(
       query = answer.asked;
     } else status = "stopped";
   }
-  // The failures reported at mount, never on the server, in the order they arose: a given answer that cannot be read
-  // (CONN-41), and each write refused before mount (CONN-53)
+  // The failures reported at mount, never on the server, in this order: a given answer that cannot be read (CONN-41),
+  // then each write refused before mount (CONN-53); a refused initial query follows them
   const unreported: Error[] = [];
   // The refusal of a query a given answer cannot answer, reported at mount unless a write replaced the query (CONN-41)
-  const sendable = (): Error | undefined =>
-    refusal(options.columns, query.sort, Object.keys(query.filters));
+  const sendable = (): Error | undefined => refusalOf(options.columns, query);
   // Shows a given answer from creation, or the failed state when it cannot be read or its query cannot be sent
   function showGiven(): void {
     const asked = query;
@@ -189,11 +190,7 @@ export function createConnection<Row = unknown>(
   };
   // A write while mounted is refused as an intent is, or sets the query and sends it (CONN-47, CONN-48)
   function submit(next: HeldQuery): void {
-    const refused = refusal(
-      options.columns,
-      next.sort,
-      Object.keys(next.filters),
-    );
+    const refused = refusalOf(options.columns, next);
     if (refused !== undefined) return options.onerror(refused);
     set(next);
     load();
@@ -205,7 +202,7 @@ export function createConnection<Row = unknown>(
   };
   onMount(() => {
     write = submit;
-    refuse = options.onerror;
+    refuse = (error) => options.onerror(error);
     for (const error of unreported) options.onerror(error);
     if (!given) load();
     else {

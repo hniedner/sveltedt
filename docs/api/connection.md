@@ -66,9 +66,9 @@ Writes a whole query: a field left out takes its default, not its current value,
 `connection.query = { ...connection.query, offset: 20 }`. Reading `query` afterwards gives the query held, with its
 defaults filled. A query equal in value to the current one does nothing (`reload()` sends it again). A query whose
 fields break its type (plain JavaScript, or text parsed from the address) is refused, naming the field: `onerror`
-once, nothing changes, nothing is sent; so is a sort or filter on a column id no map entry serves, as `table.onsort`
-refuses it. Otherwise the query becomes the one written and one request is sent for it, aborting a running one;
-the offset is taken as given. "Reset table" still restores the sort of `options.query`.
+once, nothing changes, nothing is sent; so is a sort or filter on a column id no map entry serves, as
+`table.onsort` refuses it. Otherwise the query becomes the one written and one request is sent for it, aborting a
+running one; the offset is taken as given. "Reset table" still restores the sort of `options.query`.
 
 A query read from the page's address is text anyone can put in a link: build it field by field from what you
 parsed (sort ids of the table's sortable columns, each once, with their allowed directions; filters of the kinds
@@ -79,8 +79,9 @@ Before mount (in the component's script, or during a server render) a write only
 it, or reports its refusal then, so a server render never calls `onerror`. A different query written then drops a
 given `answer`, which no longer answers it: the table starts loading and the mount sends the query (an `answer`
 that could not be read is still reported at mount). After unmount a write only sets the query, and a refused one
-changes nothing. A query known only in the browser (saved in `localStorage`) is written in an `$effect`, so the server's HTML and the hydrated page agree, and that write, after the mount's own request,
-aborts it and sends the query written. A write never makes an `$effect` depend on the helper's state; read
+changes nothing. A query known only in the browser (saved in `localStorage`) is written in an `$effect`, so the
+server's HTML and the hydrated page agree, and that write, after the mount's own request, aborts it and sends the
+query written. A write never makes an `$effect` depend on the helper's state; read
 `query` inside `untrack` when the effect spreads it, or the effect runs again on each change the user makes.
 
 ###### Parameters
@@ -542,8 +543,9 @@ reads only `columns` and `form`, so the helper's whole options object can be pas
 bracketed (default) or dotted form, the plain object for `form: "json"` ([ConnectionRequestFor](#connectionrequestfor)).
 
 Throws, with the message `onerror` would receive, when a sort entry or a filter names a column id that no map entry
-serves. Exported from `./connection`, whose `svelte` condition a SvelteKit server resolves; a server that is not
-built by a Svelte-aware bundler cannot import it.
+serves. It does not check `query` against its type: build a query read from the page's address field by field, as
+the connection guide's "Reading and writing the query" says. Exported from `./connection`, whose `svelte` condition a
+SvelteKit server resolves; a server that is not built by a Svelte-aware bundler cannot import it.
 
 #### Type Parameters
 

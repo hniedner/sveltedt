@@ -216,15 +216,15 @@ give it, so replace them rather than change them in place.
 
 A query read from the page's address is text anyone can put in a link. Build it field by field from what you parsed:
 sort ids of the table's sortable columns, each once, with their allowed directions; filters of the kinds and options
-each column's filter has; a limit from your page sizes. Never pass parsed JSON through, also not as the helper's
-`query` option, which is not checked as a written query is. A query the table cannot show makes it show its
-invalid-input alert, and your backend checks every request in any case, as the section above says.
+each column's filter has; a limit from your page sizes. Never pass parsed JSON through, neither as the helper's `query`
+option nor to `createConnectionRequest`: unlike a written query, those two are not checked against the query's type. A
+query the table cannot show makes it show its invalid-input alert, and your backend checks every request in any case,
+as the section above says.
 
-A write in the component's
-script, before mount, only sets the query: the mount sends it. With `answer` given, a different query written there
-drops that first page, because it no longer answers the query; the table starts loading and the mount sends the new
-query. Write a query that only the browser knows, such as one saved in `localStorage`, in an `$effect`, so the
-server's HTML and the hydrated page agree; that write comes after the mount's own request, which it aborts. A write
-in an `$effect` never makes that effect depend on the helper; read `connection.query` inside `untrack` when the
-effect spreads it, or the effect runs again on each change the user makes. "Reset table" still restores the sort of
-the query you created the helper with.
+A write in the component's script, before mount, only sets the query: the mount sends it. With `answer` given, a
+different query written there drops that first page, because it no longer answers the query; the table starts loading
+and the mount sends the new query. Write a query that only the browser knows, such as one saved in `localStorage`, in
+an `$effect`, so the server's HTML and the hydrated page agree; that write comes after the mount's own request, which
+it aborts. A write in an `$effect` never makes that effect depend on the helper; read `connection.query` inside
+`untrack` when the effect spreads it, or the effect runs again on each change the user makes. "Reset table" still
+restores the sort of the query you created the helper with.

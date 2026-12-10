@@ -533,7 +533,7 @@ describe("CONN-53", () => {
     ],
     [
       "a filter of an unknown kind",
-      { filters: { name: { kind: "regex" } }, limit: 10 },
+      { filters: { name: { kind: "regex", selected: [] } }, limit: 10 },
       "filters",
     ],
     [
