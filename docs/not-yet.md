@@ -19,11 +19,11 @@ Planned, in this order:
 - **Screen-reader runs beyond the first task script** (PRD-A5, [#637], [#749], [#750], [#751], [#752], [#753],
   [#754]): NVDA runs the first part of the [screen-reader task script](screen-reader-tasks.md) in Firefox, Chrome and
   Edge in the Windows workflow, which is not a required check; a filter's alert, status, description and row count,
-  loading, selection, moving a column, a sort's rank and `aria-sort` heard through table navigation are not in the
-  script yet, one filter row (a closed dialog's button heard as collapsed) is not run in any browser while Firefox
-  says "expanded", VoiceOver is not
-  driven in CI, the release notes do not yet say which reader runs are not done, no record of the reader and browser
-  versions is kept per release, and no screen reader is run by hand before the 1.0 release.
+  "Clear column filters", loading, selection, moving a column, a sort's rank and `aria-sort` heard through table
+  navigation are not in the script yet, one filter row (a closed dialog's button heard as collapsed) is not run in any
+  browser while Firefox says "expanded", VoiceOver is not driven in CI, the release notes do not yet say which reader
+  runs are not done, no record of the reader and browser versions is kept per release, and no screen reader is run by
+  hand before the 1.0 release.
 - **The browser floor and real Safari** (PRD-E1, [#181]): the tests run in the browsers' current versions, not in
   Chrome and Edge 114, Firefox 128 or Safari 17; those floor versions are covered only in part, by static checks of
   the JavaScript APIs and the stylesheet; WebKit stands for Safari, which Playwright cannot drive.

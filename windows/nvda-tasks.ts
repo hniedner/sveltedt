@@ -401,7 +401,7 @@ test("a filter: its button, its dialog, an option and its badge", async ({
     check(rows, "N18", await nvda.lastSpokenPhrase());
     await nvda.press("Enter");
     check(rows, "N19", await nvda.lastSpokenPhrase());
-    // The press removed the filter (FILT-09): the page applied the emptied record, so the badge is gone
+    // The press removed the filter: the page applied the record the press emitted (FILT-09), so the badge is gone
     await expect
       .soft(
         page.getByRole("button", { name: "Clear filter Status: Active" }),
