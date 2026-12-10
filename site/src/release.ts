@@ -54,7 +54,7 @@ export const release: Release = {
         {
           label: "The local data page",
           href: "/local.html",
-          shows: "Local data",
+          shows: "Item 22",
         },
       ],
     },
