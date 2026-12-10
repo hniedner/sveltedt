@@ -117,7 +117,6 @@ const isCompact = (): boolean =>
   screen.getByRole("table").classList.contains("sdt-compact");
 const DENSITY_LINE = "SvelteDT: densityInvalid: The density is not valid.";
 
-// The rows of `cellBorders` and `density`; those with `orderColumn` come with that prop
 // @spec("THEME-38")
 describe("THEME-38", () => {
   it.each<[string, Record<string, unknown>]>([
@@ -125,6 +124,20 @@ describe("THEME-38", () => {
     ["cellBorders 1", { cellBorders: 1 }],
     ["cellBorders 0", { cellBorders: 0 }],
     ["cellBorders ''", { cellBorders: "" }],
+  ])(
+    "%s: only the fixed alert, no table, the variantInvalid line",
+    (_row, variants) => {
+      const { container } = mount(variants);
+      expect(
+        screen.getAllByRole("alert").map((alert) => alert.textContent),
+      ).toEqual([FIXED]);
+      expect(container.querySelector("table")).toBeNull();
+      expect(errors()).toEqual([VARIANT_LINE]);
+    },
+  );
+  it.each<[string, Record<string, unknown>]>([
+    ["orderColumn 'yes'", { orderColumn: "yes" }],
+    ["orderColumn 1", { orderColumn: 1 }],
   ])(
     "%s: only the fixed alert, no table, the variantInvalid line",
     (_row, variants) => {
@@ -193,6 +206,13 @@ describe("THEME-38", () => {
       expect(errors()).toEqual([]);
     },
   );
+  // A guard: passes before the prop exists, and keeps null as not given once it does
+  it("orderColumn null with the other variants null: the table, no alert, no line", () => {
+    mount({ orderColumn: null, cellBorders: null, density: null });
+    expect(screen.queryByRole("alert")).toBeNull();
+    expect(screen.getByRole("table")).toBeTruthy();
+    expect(errors()).toEqual([]);
+  });
   it("density null and cellBorders null: no alert, the normal density and no cell borders", () => {
     mount({ density: null, cellBorders: null });
     expect(screen.queryByRole("alert")).toBeNull();

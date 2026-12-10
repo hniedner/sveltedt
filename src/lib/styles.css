@@ -242,6 +242,62 @@
   }
 }
 
+/* A selected row's surface and text (THEME-41), after the hover rule, which it ties with, so it wins on the row under
+   the pointer. No-token: a mix of CanvasText into Canvas, as the stripe and the hover, so forced colours reset it;
+   not Highlight, which is translucent in Chromium and WebKit and in Firefox's dark scheme (MEASURED: a mix of it is
+   not opaque), and which colours the text the user selects in the row */
+/* @spec("THEME-41") */
+:where(.sdt-table > tbody) > tr:where(.sdt-selected) {
+  background-color: var(
+    --sdt-selected,
+    color-mix(in srgb, CanvasText 20%, Canvas)
+  );
+  color: var(--sdt-selected-text, CanvasText);
+}
+
+/* The sorted-column surface of each rank (THEME-25), the only surface set on a cell itself: one element, after the
+   cell rule above, which it ties with, so it wins over the row's surface and stripe, and over a sticky cell's
+   weightless inherit (STK-18). The ranks sit between the stripe and the hover surface, so the pointer never lightens
+   a sorted cell */
+/* @spec("THEME-25") */
+:where(.sdt-table > tbody > tr) > :is(td, th):where(.sdt-sorted-1) {
+  background-color: var(
+    --sdt-sorted-1,
+    color-mix(in srgb, CanvasText 7%, Canvas)
+  );
+}
+
+/* @spec("THEME-25") */
+:where(.sdt-table > tbody > tr) > :is(td, th):where(.sdt-sorted-2) {
+  background-color: var(
+    --sdt-sorted-2,
+    color-mix(in srgb, CanvasText 6.5%, Canvas)
+  );
+}
+
+/* @spec("THEME-25") */
+:where(.sdt-table > tbody > tr) > :is(td, th):where(.sdt-sorted-3) {
+  background-color: var(
+    --sdt-sorted-3,
+    color-mix(in srgb, CanvasText 6%, Canvas)
+  );
+}
+
+/* The hover and the selected surface win over the sorted column (THEME-41): the cells of such a row take the row's
+   surface again. One element each, after the sorted rules, which they tie with; hover only where the pointer can
+   hover, as above */
+@media (hover: hover) {
+  /* @spec("THEME-41") */
+  :where(.sdt-hover > tbody > tr.sdt-row:hover) > :is(td, th) {
+    background-color: inherit;
+  }
+}
+
+/* @spec("THEME-41") */
+:where(.sdt-table > tbody > tr.sdt-selected) > :is(td, th) {
+  background-color: inherit;
+}
+
 /* The edges between columns (THEME-36); those between rows are the divider and the header's rule. After the cell
    reset, which it ties with; the rows are the table's own children, as the reset reaches them */
 /* @spec("THEME-36") */

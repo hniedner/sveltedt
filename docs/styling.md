@@ -67,6 +67,11 @@ Set a token on any ancestor of the table and the pager (or on `:root`) to change
 | `--sdt-text`                        | the body rows' text, set with `--sdt-surface`                                                                                                                                                                                                                                                                                                                                                                                                      | `CanvasText`                                                  |
 | `--sdt-stripe`                      | the surface of every other data row, from the first, with `striped`                                                                                                                                                                                                                                                                                                                                                                                | `color-mix(in srgb, CanvasText 4%, Canvas)`                   |
 | `--sdt-hover`                       | the surface of the data row under the pointer, with `hover`                                                                                                                                                                                                                                                                                                                                                                                        | `color-mix(in srgb, CanvasText 8%, Canvas)`                   |
+| `--sdt-sorted-1`                    | the body cells of the lead sorted column, with `orderColumn`                                                                                                                                                                                                                                                                                                                                                                                       | `color-mix(in srgb, CanvasText 7%, Canvas)`                   |
+| `--sdt-sorted-2`                    | the body cells of the second sorted column, with `orderColumn`                                                                                                                                                                                                                                                                                                                                                                                     | `color-mix(in srgb, CanvasText 6.5%, Canvas)`                 |
+| `--sdt-sorted-3`                    | the body cells of the third and every later sorted column, with `orderColumn`                                                                                                                                                                                                                                                                                                                                                                      | `color-mix(in srgb, CanvasText 6%, Canvas)`                   |
+| `--sdt-selected`                    | the surface of a selected data row                                                                                                                                                                                                                                                                                                                                                                                                                 | `color-mix(in srgb, CanvasText 20%, Canvas)`                  |
+| `--sdt-selected-text`               | the text of a selected data row, set with `--sdt-selected`                                                                                                                                                                                                                                                                                                                                                                                         | `CanvasText`                                                  |
 | `--sdt-border`                      | the divider between two body rows, a row and its open detail row too, and the cell borders                                                                                                                                                                                                                                                                                                                                                         | `color-mix(in srgb, CanvasText 15%, Canvas)`                  |
 | `--sdt-header-border`               | the rule below the header cells and below the last body row                                                                                                                                                                                                                                                                                                                                                                                        | `color-mix(in srgb, CanvasText 30%, Canvas)`                  |
 | `--sdt-progress`                    | the progress indicator's bar                                                                                                                                                                                                                                                                                                                                                                                                                       | `CanvasText`                                                  |
@@ -93,8 +98,9 @@ Each colour token's fallback is a CSS system colour or a mix of two, which takes
 `color-scheme: light dark` to follow the user's light or dark preference) and the user's forced-colours palette, so the
 table is readable with no token set. The progress bar's default is the system text colour (`CanvasText`).
 
-Set the two dialog tokens together, the two button tokens, and `--sdt-text` with the three row surfaces: a dark
-background with the fallback text colour, which is dark under a light `color-scheme`, is unreadable. A bare name is
+Set the two dialog tokens together, the two button tokens, `--sdt-selected-text` with `--sdt-selected`, and
+`--sdt-text` with the surface, the stripe, the hover surface and the three sorted-column surfaces: a dark background
+with the fallback text colour, which is dark under a light `color-scheme`, is unreadable. A bare name is
 the body rows'; a part's token starts with the part's name (`--sdt-dialog-text`).
 
 The body rows paint their own surface. On a page that is dark by its own colours, without `color-scheme: dark`, the
@@ -118,6 +124,12 @@ A colour you set on a token should keep at least this contrast ratio against its
 | body text                                                                                     | `--sdt-text`           | the surface                    | `--sdt-surface`           | 4.5   |
 | body text                                                                                     | `--sdt-text`           | the stripe                     | `--sdt-stripe`            | 4.5   |
 | body text                                                                                     | `--sdt-text`           | the hover surface              | `--sdt-hover`             | 4.5   |
+| body text                                                                                     | `--sdt-text`           | the sorted column, rank 1      | `--sdt-sorted-1`          | 4.5   |
+| body text                                                                                     | `--sdt-text`           | the sorted column, rank 2      | `--sdt-sorted-2`          | 4.5   |
+| body text                                                                                     | `--sdt-text`           | the sorted column, rank 3      | `--sdt-sorted-3`          | 4.5   |
+| the selected text                                                                             | `--sdt-selected-text`  | the selected surface           | `--sdt-selected`          | 4.5   |
+| the focus ring, a row box's border and its checked mark (the browser's)                       | none                   | the selected surface           | `--sdt-selected`          | 3     |
+| the focus ring, a row box's border and its checked mark (the browser's)                       | none                   | the sorted column, rank 1 to 3 | `--sdt-sorted-1` to `-3`  | 3     |
 | the progress indicator                                                                        | `--sdt-progress`       | the page                       | none                      | 3     |
 | the border of a button or a field (not the sort buttons), "Cancel" and "Try again" among them | `--sdt-control-border` | the page                       | none                      | 3     |
 | a button's text, on the line above the region, "Try again" or the current page                | `--sdt-button-text`    | a button's surface             | `--sdt-button-background` | 4.5   |
@@ -145,6 +157,16 @@ Pass `false` to turn one off; `null` or leaving it out keeps the default.
 `cellBorders`, `false` by default as in DataTables, draws a border in `--sdt-border` on each side a header or body
 cell shares with another cell: between the columns, beside the dividers between rows and the rule below the header.
 Pass `true` to turn it on. Cell borders are decoration and are not held to a contrast ratio.
+
+`orderColumn`, `false` by default, paints the body cells of each sorted column by its rank in the order:
+`--sdt-sorted-1` for the lead column, `--sdt-sorted-2` for the second, `--sdt-sorted-3` for the third and later. The
+header cells are not painted.
+
+A selected row shows `--sdt-selected` with its text in `--sdt-selected-text`, with no prop. Each body cell shows one
+opaque surface, the first that applies of: the selected surface, the hover surface, the sorted-column surface, the
+stripe and the surface. So a sorted column shows no stripe, and the row under the pointer and a selected row show no
+sorted column. The sorted-column fallbacks lie between the stripe's and the hover surface's, so the pointer never
+lightens a sorted cell; keep that order when you set the tokens.
 
 ## Example token set
 
@@ -232,7 +254,9 @@ const cellClass = ({ row, column }) =>
   column.id === "total" && row.total < 0 ? "negative" : undefined;
 ```
 
-A background your row class sets reaches the row's cells, and replaces the stripe and the hover surface on that row.
+A background your row class sets reaches the row's cells, and replaces the stripe, the hover and the selected surface
+on that row (a selected row then shows its state by its box alone). It does not reach a cell of a sorted column with
+`orderColumn`, which keeps its sorted-column surface; a cell class of yours wins over both.
 Make it opaque (a translucent one will show what lies under a sticky cell), and set the text colour with it if it
 needs one. With Tailwind, import the stylesheet in the components layer (see "Import"), so the utility wins.
 

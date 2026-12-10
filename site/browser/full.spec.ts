@@ -1,6 +1,6 @@
 // The full page's views by URL parameter, its rows, its sticky Name column and its policy (spec/site.md section 6:
 // FULL-03 to FULL-06), on site/full.html: the second fixed list (site/src/full-list.ts) with every feature on, a box
-// and a details column before Name. FULL-03's row `?orderColumn` comes with that prop (#720).
+// and a details column before Name.
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { expect, test, type Locator, type Page } from "./fixture.ts";
@@ -79,6 +79,7 @@ const TOKEN_ROWS = [
   { url: "/full.html?tokens=dark", expected: values("dark") },
   { url: "/full.html?tokens=none", expected: values("none") },
 ];
+const ORDER_COLUMN = "/full.html?orderColumn";
 const VARIANTS = "/full.html?density=compact&striped&cellBorders";
 
 // @spec("FULL-03")
@@ -123,6 +124,28 @@ test.describe("FULL-03, the full page takes the tokens, the density and the vari
         parseFloat(await style(code[0], `border-${side}-width`)),
       ).toBeGreaterThanOrEqual(1);
     }
+  });
+
+  test("/full.html?orderColumn, then Name: the rank 1 surface on Name's body cells (THEME-25)", async ({
+    page,
+  }) => {
+    await page.goto(ORDER_COLUMN);
+    await drawn(page, "table");
+    const header = page.getByRole("columnheader", { name: /^Name/ });
+    await header.getByRole("button", { name: /^Name/ }).click();
+    await expect(header).toHaveAttribute("aria-sort", "ascending");
+    // The pointer rests outside the table: hover is on by default, and the rank outranks the stripe
+    await page.mouse.move(0, 0);
+    const rank1 = await computed(page, token("--sdt-sorted-1"));
+    expect(rank1).not.toBe(await computed(page, token("--sdt-surface")));
+    const names = bodyRows(page).evaluateAll((trs) =>
+      trs.map(
+        (tr) =>
+          getComputedStyle(tr.querySelectorAll(":scope > td, :scope > th")[2])
+            .backgroundColor,
+      ),
+    );
+    expect(new Set(await names)).toEqual(new Set([rank1]));
   });
 
   test("/full.html?hover=yes: the alert of THEME-61 (VIEW-05)", async ({
@@ -252,6 +275,7 @@ test.describe("FULL-06, no policy violation on the full page's URLs", () => {
   const ROWS: [string, Drawn][] = [
     ...TOKEN_ROWS.map(({ url }): [string, Drawn] => [url, "table"]),
     [VARIANTS, "table"],
+    [ORDER_COLUMN, "table"],
     ["/full.html?hover=yes", "alert"],
     ["/full.html?tokens=sepia", "text"],
     ["/full.html?rows=none", "empty"],

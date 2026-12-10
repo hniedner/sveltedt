@@ -5518,7 +5518,7 @@ sticky columns' body cells.
 - Traces: PRD-B14, PRD-T2.
 
 **STK-18** A sticky column's body cells MUST show their row's surface: the stripe of THEME-62 and the hover colour of
-THEME-63 as the row's other cells do.
+THEME-63 as the row's other cells do (a sorted sticky column shows its rank's surface, THEME-25 and THEME-41).
 - Examples (the test runs every row; `stickyHeader`, 30 columns, Name `sticky`, no token, the window scrolled right
   2000 px; the
   rows r1 to r4 are the page's first four; the test first asserts that the surface, the stripe and the hover colour
@@ -6462,6 +6462,13 @@ surface, the hover surface, the sorted-column surface of its rank, the stripe an
 
   THEME-64 states the order of the hover surface, the stripe and the surface alone; this statement adds the selected
   and the sorted-column surfaces (milestone 8).
+
+  In the no-token view, under a light and a dark `color-scheme`, sorted by Name, then Code, then Date, with r1
+  selected and the pointer away: the cells of r5 show the sorted-column surfaces of rank 1, 2 and 3 as `CanvasText`
+  mixed into `Canvas` at 7 %, 6.5 % and 6 %, and r1's cells the selected surface at 20 %, with `CanvasText` text of
+  at least 4.5 on each; the ranks, the stripe (4 %) and the hover surface (8 %) compute to five different colours.
+  The ranks lie between the stripe and the hover surface, so the pointer never lightens a sorted cell, the outcome
+  DataTables' added shades have (DEP-48).
 - Reason: DataTables paints the selected surface over hover, the sorted column and stripes (FETCHED 2026-11-19, the
   DataTables 2.3.2 stylesheet; the PRD's class names are those of 3.1.5), but as translucent tints that add up; one opaque token per cell lets the token pairs
   decide contrast (PRD-A12, DEP-48).
@@ -6541,7 +6548,7 @@ open.
 **THEME-62** With `striped`, the first, third and every other odd data row MUST have the stripe surface on each of its
 body cells, counted from the first row of the page; a message row MUST keep the surface, also under the pointer; and
 every body cell's text MUST be `--sdt-text`'s value, or with no token `CanvasText`, whatever the page's own text
-colour.
+colour (a selected row's text is THEME-41's, a sorted cell's surface THEME-25's).
 - Examples (the test runs every row; the message rows in the no-token view, the others in the light view; each cell's
   computed background equals the value of `--sdt-surface` or `--sdt-stripe`, or with no token `Canvas` for the
   surface; the test first asserts that the surface and the stripe differ):
@@ -6594,7 +6601,8 @@ surface, the stripe and the surface, and each MUST be its token's value, or with
   | the no-token view, light `color-scheme` | `Canvas`, and `CanvasText` mixed into `Canvas` at 4% and at 8% |
   | the no-token view, dark `color-scheme` | the same expressions, which then compute to dark values |
 
-  The text of a data row's cells is `--sdt-text`'s value, or with no token `CanvasText`; in the no-token view, under
+  The text of a data row's cells is `--sdt-text`'s value, or with no token `CanvasText` (a selected row's: THEME-41);
+  in the no-token view, under
   either `color-scheme`, and on a page that sets a dark background and light text of its own without `color-scheme`,
   the cells' text has a contrast of at least 4.5 on each of the three surfaces. The table, its region and caption and
   the controls get no background or text colour from these rules.
@@ -6751,8 +6759,7 @@ for the code below.
   With several faults at once, the console line names the faults of RND-05, SORT-15, FILT-32, COL-25, SEL-10, CHILD-09,
   THEME-31 and THEME-56 first, in THEME-55's order, then the first two rows of this table in their order.
   `density null` with `cellBorders null` renders no alert, the normal density and no cell borders (as not given).
-  THEME-61 states the same fault for `striped` and `hover`. The rows of `cellBorders` and `density` are tested now,
-  `cellBorders` with `0` beside `'yes'` and 1; those with `orderColumn` come with that prop.
+  THEME-61 states the same fault for `striped` and `hover`. `cellBorders` is tested with `0` beside `'yes'` and 1.
 - Reason: a variant the application meant to set and the table silently dropped changes what users see (PRD-B16).
 - Layer: component.
 - Traces: PRD-B16, PRD-T5, PRD-T6, PRD-T13.
@@ -7663,7 +7670,7 @@ state in their own statements.
 | PRD-D9 | THEME-11, THEME-47 | in part: the overrides (THEME-11) and the place and form of the token table and the token-pair table; the consumer project's hook tests are CON-41, CON-45 and CON-46 of `spec/package.md`; the rest of the guide comes with the docs |
 | PRD-A12 | THEME-33, THEME-17, THEME-41, THEME-64, THEME-66 | in part: the browser check of computed colours in each theme view is THEME-64's for the surface, the stripe and the hover surface; the other surfaces come with a later theming branch |
 | PRD-T10 | THEME-22, THEME-42, THEME-43, THEME-44, THEME-45 | in part: the P2 and P3 budgets of the variants are the performance group's |
-| PRD-T13 | THEME-25, THEME-38, THEME-41 | in part: the no-token view's sorted cells come with a later theming branch |
+| PRD-T13 | THEME-25, THEME-38, THEME-41 | in full |
 | PRD-T1 | THEME-01, THEME-02, THEME-46, THEME-64 | in part: the built-package half of each scan runs once the package is built (PRD-K2) |
 | PRD-T2 | THEME-03, THEME-06, SORT-21, SORT-22, PAGE-34, PAGE-35, THEME-15, STK-16, STK-17 | in full |
 | PRD-T3 | THEME-04, FOOT-04 | in part: the export path is PKG-01 and the consumer's layered import CON-10, both of `spec/package.md`; the documented import lines arrive with PRD-D1; the built-package half runs once the package is built (PRD-K2) |
