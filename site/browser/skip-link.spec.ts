@@ -16,13 +16,18 @@ const focused = (page: Page) =>
     return (element.textContent ?? "").trim();
   });
 
-// The full page with its 30 rows, focus on the heading before the table, the pointer outside the component
-async function full(page: Page): Promise<void> {
-  await open(page, "/full.html");
-  await expect(page.locator("table tbody tr")).toHaveCount(30);
-  await page.locator("h1").click();
+// A page with its rows drawn, focus on the body (the full page: on its heading before the table), the pointer outside
+// the component
+async function start(page: Page, address: string): Promise<void> {
+  await open(page, address);
+  await expect(page.locator("table tbody tr").first()).toBeVisible();
+  if (address === "/full.html") {
+    await expect(page.locator("table tbody tr")).toHaveCount(30);
+    await page.locator("h1").click();
+  }
   await page.mouse.move(0, 0);
 }
+const full = (page: Page) => start(page, "/full.html");
 
 // @spec("A11Y-36")
 test.describe("A11Y-36, the skip link is the component's first focusable element", () => {
@@ -47,9 +52,17 @@ test.describe("A11Y-36, the skip link is the component's first focusable element
 
 // @spec("A11Y-48")
 test.describe("A11Y-48, the skip link moves focus to a target at the end of the table that only script can focus", () => {
-  test.use({ viewport: { width: 1280, height: 800 } });
+  // Too short for the table, so the press has to bring its end into view
+  test.use({ viewport: { width: 1280, height: 400 } });
 
-  test("Enter: focus on the target after the region, then Tab to the first control after the component; the URL and history unchanged", async ({
+  // Whether the focused element's box lies in the viewport
+  const inView = (page: Page) =>
+    page.evaluate(() => {
+      const box = (document.activeElement as Element).getBoundingClientRect();
+      return box.top >= 0 && box.bottom <= innerHeight;
+    });
+
+  test("Enter: focus on the target after the region, in view, then Tab to the first control after the component; the URL and history unchanged", async ({
     page,
     browserName,
   }) => {
@@ -58,9 +71,18 @@ test.describe("A11Y-48, the skip link moves focus to a target at the end of the 
       hash: location.hash,
       length: history.length,
     }));
+    expect(
+      await page.evaluate(
+        () =>
+          document.querySelector(".sdt")!.getBoundingClientRect().bottom >
+          innerHeight,
+      ),
+      "could not check: the table's end is in view before the press",
+    ).toBe(true);
     await page.keyboard.press(tabKey(browserName));
     await expect(skip(page)).toBeFocused();
     await page.keyboard.press("Enter");
+    expect(await inView(page)).toBe(true);
     const target = await page.evaluate(() => {
       const element = document.activeElement as HTMLElement;
       const root = document.querySelector(".sdt");
@@ -102,6 +124,25 @@ test.describe("A11Y-48, the skip link moves focus to a target at the end of the 
     await page.keyboard.press(tabKey(browserName));
     await expect(first).toBeFocused();
   });
+
+  test('status "stopped" with onretry: the next Tab after the press does not reach "Try again"', async ({
+    page,
+    browserName,
+  }) => {
+    await open(page, "/slow.html?status=stopped");
+    await expect(
+      page.getByRole("button", { name: "Try again" }),
+      "could not check: no Try again",
+    ).toBeVisible();
+    await page.keyboard.press(tabKey(browserName));
+    await expect(skip(page)).toBeFocused();
+    await page.keyboard.press("Enter");
+    await page.keyboard.press(tabKey(browserName));
+    // Past the page's last stop the engines differ (the window's controls, or the page's first stop again)
+    await expect(
+      page.getByRole("button", { name: "Try again" }),
+    ).not.toBeFocused();
+  });
 });
 
 // The link's box and the computed properties A11Y-46 reads
@@ -127,32 +168,65 @@ const look = (page: Page) =>
 test.describe("A11Y-46, the skip link is visible exactly while it has focus", () => {
   test.use({ viewport: { width: 1280, height: 800 } });
 
-  test("not focused: outside the viewport or at most 1 by 1 CSS px", async ({
-    page,
-  }) => {
-    await full(page);
-    const seen = await look(page);
-    expect(
-      !seen.inside || (seen.width <= 1 && seen.height <= 1),
-      JSON.stringify(seen),
-    ).toBe(true);
-  });
-
-  test("focused: inside the viewport, at least 24 by 24 CSS px, its text drawn", async ({
-    page,
-    browserName,
-  }) => {
-    await full(page);
-    await page.keyboard.press(tabKey(browserName));
-    await expect(skip(page)).toBeFocused();
-    const seen = await look(page);
-    expect(seen, JSON.stringify(seen)).toMatchObject({
-      inside: true,
-      clip: "auto",
-      clipPath: "none",
+  // The full page, whose line above the region holds controls, and the sort page, whose region starts the component
+  for (const address of ["/full.html", "/sort.html"]) {
+    test(`${address}, not focused: outside the viewport or at most 1 by 1 CSS px, and nothing of it drawn`, async ({
+      page,
+    }) => {
+      await start(page, address);
+      const seen = await look(page);
+      expect(
+        !seen.inside || (seen.width <= 1 && seen.height <= 1),
+        JSON.stringify(seen),
+      ).toBe(true);
+      // The viewport, which shows the component's start, with the link and without it
+      const shown = await page.screenshot({ animations: "disabled" });
+      await skip(page).evaluate((el) =>
+        (el as HTMLElement).style.setProperty("display", "none"),
+      );
+      const gone = await page.screenshot({ animations: "disabled" });
+      expect(shown.equals(gone)).toBe(true);
     });
-    expect(seen.width).toBeGreaterThanOrEqual(24);
-    expect(seen.height).toBeGreaterThanOrEqual(24);
-    expect(seen.opacity).not.toBe("0");
-  });
+
+    test(`${address}, focused: inside the viewport, at least 24 by 24 CSS px, its text drawn and on top, nothing else moved`, async ({
+      page,
+      browserName,
+    }) => {
+      await start(page, address);
+      // The boxes of the root's other children
+      const boxes = () =>
+        page.evaluate(() =>
+          [...document.querySelector(".sdt")!.children]
+            .filter((el) => !el.matches(".sdt-skip"))
+            .map((el) => {
+              const { x, y, width, height } = el.getBoundingClientRect();
+              return [x, y, width, height];
+            }),
+        );
+      const before = await boxes();
+      await page.keyboard.press(tabKey(browserName));
+      await expect(skip(page)).toBeFocused();
+      expect(await boxes()).toEqual(before);
+      expect(
+        await skip(page).evaluate((el) => {
+          const box = el.getBoundingClientRect();
+          return (
+            document.elementFromPoint(
+              box.left + box.width / 2,
+              box.top + box.height / 2,
+            ) === el
+          );
+        }),
+      ).toBe(true);
+      const seen = await look(page);
+      expect(seen, JSON.stringify(seen)).toMatchObject({
+        inside: true,
+        clip: "auto",
+        clipPath: "none",
+      });
+      expect(seen.width).toBeGreaterThanOrEqual(24);
+      expect(seen.height).toBeGreaterThanOrEqual(24);
+      expect(seen.opacity).not.toBe("0");
+    });
+  }
 });

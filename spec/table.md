@@ -5870,7 +5870,9 @@ page (`spec/site.md` FULL-01 and FULL-02).
 **A11Y-48** Activating the skip link MUST move focus to a target at the end of the table that only script can focus.
 - Example: Enter on "Skip past table": focus is on an element after the region, inside the component, with
   `tabindex="-1"` and no control in it; the next Tab reaches the first focusable element after the component (a
-  `Pagination` the application places after the table included); `location.hash` and `history.length` are unchanged.
+  `Pagination` the application places after the table included); `location.hash` and `history.length` are unchanged;
+  in a viewport too short for the table, the target is in the viewport after the press. Second example: with
+  `status="stopped"` and `onretry`, the next Tab after the press does not reach "Try again".
 - Decided at plan review (2026-12-09): the link keeps its `href` to the target, so it works before hydration, and its
   press does not navigate: a fragment navigation would change the application's URL and history and reach a hash
   router as a route.
@@ -5880,9 +5882,11 @@ page (`spec/site.md` FULL-01 and FULL-02).
 - Traces: PRD-A9, PRD-A3.
 
 **A11Y-46** The skip link MUST be visible exactly while it has focus.
-- Examples (the test runs every row): not focused: its box lies outside the viewport or measures at most 1 by 1 CSS px;
-  focused: its box lies inside the viewport, at least 24 by 24 CSS px, and its text is drawn (its computed `clip` is
-  "auto", its `clip-path` "none", and its `opacity` not 0).
+- Examples (the test runs every row, on the full page and on a page whose region starts the component): not focused:
+  its box lies outside the viewport or measures at most 1 by 1 CSS px, and a shot of the viewport is the same with
+  the link `display: none`; focused: its box lies inside the viewport, at least 24 by 24 CSS px, its text is drawn
+  (its computed `clip` is "auto", its `clip-path` "none", and its `opacity` not 0), the element at its centre is the
+  link, and no other child of the component has moved.
 - Reason: a sighted keyboard user sees where focus is; others are not shown a control they do not need (PRD-A9, PRD-A10,
   WCAG 2.4.7).
 - Layer: real browser (Chromium, Firefox, WebKit).
