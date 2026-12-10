@@ -26,7 +26,8 @@
   // buttons ("Schmaler", "Breiter", COL-36). `?footer` is the page of the column footers (FTR-04, FTR-05, FTR-09), off by
   // default so the other specs keep their cells and rows: Name's footer is "2 items", Code has `align: 'end'` and the
   // footer "C", Date's footer is a snippet (the text "Latest" in an `em`); it combines with `?widths`. `?align=<value>`
-  // gives Code that `align` (THEME-30).
+  // gives Code that `align` (THEME-30). `?longlabel` gives Code the label "Code of the item as the supplier writes it
+  // on the delivery note, SupplierItemCodeOnTheDeliveryNote", with a word longer than its room (COL-42).
   interface Item {
     id: string;
     name: string;
@@ -117,7 +118,9 @@
     },
     {
       id: "code",
-      label: "Code",
+      label: query.has("longlabel")
+        ? "Code of the item as the supplier writes it on the delivery note, SupplierItemCodeOnTheDeliveryNote"
+        : "Code",
       value: ({ row }) => row.code,
       sortable: ["asc", "desc"],
       ...(footers ? { align: "end", footer: "C" } : {}),

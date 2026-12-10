@@ -1030,11 +1030,13 @@
   inline-size: 100%;
 }
 
-/* In a chooser entry the box's label takes the free width, so the entry's buttons end at the dialog's end; they are
-   compact (PRD-T17) and still 24 px tall (A11Y-39). After the controls' rule, which the second ties with */
-/* @spec("COL-40") */
+/* In a chooser entry the box's label takes the free width, so the entry's buttons end at the dialog's end; a word
+   longer than that width breaks, so the buttons keep their size (COL-42, COL-43) */
+/* @spec("COL-42") */
 .sdt-option > :where(label) {
   flex: 1 1 auto;
+  min-inline-size: 0;
+  overflow-wrap: anywhere;
 }
 
 /* The chooser's label sets its box and text 0.5rem apart, as a filter dialog's option does, so the space between them
@@ -1046,17 +1048,8 @@
   gap: 0.5rem;
 }
 
-/* @spec("COL-40") */
-:where(.sdt-option) > .sdt-button {
-  min-block-size: 24px;
-  padding: 0.125rem 0.5rem;
-  font-size: 0.875em;
-}
-
-/* A chooser entry's line of step buttons and "More actions", and the line that opens, each at the dialog's inline end,
-   wrapping where the dialog is narrow (COL-42) */
+/* The line "More actions" opens, at the dialog's inline end, wrapping where the dialog is narrow (COL-42) */
 /* @spec("COL-42") */
-.sdt-moves,
 .sdt-sizes {
   flex-wrap: wrap;
   justify-content: flex-end;
@@ -1067,6 +1060,75 @@
 .sdt-button:where([aria-disabled="true"]) {
   color: var(--sdt-control-disabled, GrayText);
   border-color: var(--sdt-control-disabled, GrayText);
+}
+
+/* A chooser button shows its glyph in a 24 px box, whole whatever a host's padding or line height (A11Y-39), muted
+   and with no border until in use, as a grip's mark (COL-13) and a filter button's border (THEME-51). After the rule
+   above, which these tie with */
+/* @spec("COL-43") */
+:where(.sdt-option) > .sdt-button {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  box-sizing: border-box;
+  inline-size: 24px;
+  block-size: 24px;
+  flex: none;
+  padding: 0;
+  color: var(--sdt-control-border, color-mix(in srgb, CanvasText 55%, Canvas));
+  border-color: transparent;
+}
+
+/* Full, with the controls' border, under the pointer where it can hover and with focus, unless it cannot act */
+@media (hover: hover) {
+  /* @spec("COL-43") */
+  :where(.sdt-option) > .sdt-button:where(:not([aria-disabled="true"]):hover) {
+    color: inherit;
+    border-color: var(
+      --sdt-control-border,
+      color-mix(in srgb, CanvasText 55%, Canvas)
+    );
+  }
+}
+
+/* @spec("COL-43") */
+:where(.sdt-option) > .sdt-button:where(:not([aria-disabled="true"]):focus) {
+  color: inherit;
+  border-color: var(
+    --sdt-control-border,
+    color-mix(in srgb, CanvasText 55%, Canvas)
+  );
+}
+
+/* The open "More actions" keeps its border, its state beyond aria-expanded */
+/* @spec("COL-43") */
+:where(.sdt-option) > .sdt-button:where([aria-expanded="true"]) {
+  border-color: var(
+    --sdt-control-border,
+    color-mix(in srgb, CanvasText 55%, Canvas)
+  );
+}
+
+/* One that cannot act: the disabled colour, its glyph at half opacity, since the muted one is near it, and no
+   border; the button keeps its own opacity, so the focus outline COL-10 leaves on it stays whole */
+/* @spec("COL-43") */
+:where(.sdt-option) > .sdt-button:where([aria-disabled="true"]) {
+  color: var(--sdt-control-disabled, GrayText);
+  border-color: transparent;
+}
+
+/* @spec("COL-43") */
+:where(.sdt-option > .sdt-button[aria-disabled="true"]) > svg {
+  opacity: 0.5;
+}
+
+/* In forced colours an enabled glyph is the button's text colour at rest and in use alike: muted, Firefox mixes the
+   theme's colours into a grey that focus would change, so focus showed by more than its outline (A11Y-11) */
+@media (forced-colors: active) {
+  /* @spec("COL-43") */
+  :where(.sdt-option) > .sdt-button:where(:not([aria-disabled="true"])) {
+    color: ButtonText;
+  }
 }
 
 /* The pager's line (PRD-T17): the page-size select and the information at its start, the buttons at its end, set

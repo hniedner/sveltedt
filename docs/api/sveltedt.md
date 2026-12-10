@@ -139,8 +139,9 @@ The label of the button that clears every applied filter.
 
 > `readonly` **columnMore**: `string`
 
-The words of a chooser entry's button that opens the entry's line of rarer actions ("Move to start", "Move to end",
-and "Narrower" and "Wider" while the columns are resizable), one entry's line at a time; its name adds the label.
+The words of a chooser entry's icon button that opens the entry's line of rarer actions (`moveToStart`,
+`moveToEnd`, and `narrower` and `wider` while the columns are resizable), one entry's line at a time; with the
+label they are its name and `title`.
 
 ##### columnMoved
 
@@ -303,34 +304,38 @@ The status message while the rows load.
 
 > `readonly` **moveEarlier**: `string`
 
-The visible words of a chooser entry's button that moves its column one place earlier; its name adds the label.
+The words of a chooser entry's icon button that moves its column one place earlier; with the label they are its
+name and `title`.
 
 ##### moveLater
 
 > `readonly` **moveLater**: `string`
 
-The visible words of a chooser entry's button that moves its column one place later; its name adds the label.
+The words of a chooser entry's icon button that moves its column one place later; with the label they are its name
+and `title`.
 
 ##### moveToEnd
 
 > `readonly` **moveToEnd**: `string`
 
-The visible words of a chooser entry's button that moves its column to the end in one press, last among the columns
-that can move; its name adds the label. The move is announced with `columnMoved`, as a step is.
+The words of a chooser entry's icon button that moves its column to the end in one press, last among the
+columns that can move; with the label they are its name and `title`. The move is announced with `columnMoved`,
+as a step is.
 
 ##### moveToStart
 
 > `readonly` **moveToStart**: `string`
 
-The visible words of a chooser entry's button that moves its column to the start in one press; its name adds the
-label. The start is that of the columns that can move: the sticky columns and the box column stay in front, so the
-column comes first after them. The move is announced with `columnMoved`, as a step is.
+The words of a chooser entry's icon button that moves its column to the start in one press; with the label they
+are its name and `title`. The start is that of the columns that can move: the sticky columns and the box column
+stay in front, so the column comes first after them. The move is announced with `columnMoved`, as a step is.
 
 ##### narrower
 
 > `readonly` **narrower**: `string`
 
-The visible words of a chooser entry's button that makes its column one step narrower; its name adds the label.
+The words of a chooser entry's icon button that makes its column one step narrower; with the label they are its
+name and `title`.
 
 ##### noMatch
 
@@ -501,7 +506,8 @@ The refusal of a search or filter text longer than `maxLength`, called with `max
 
 > `readonly` **wider**: `string`
 
-The visible words of a chooser entry's button that makes its column one step wider; its name adds the label.
+The words of a chooser entry's icon button that makes its column one step wider; with the label they are its name
+and `title`.
 
 ***
 

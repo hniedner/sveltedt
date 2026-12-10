@@ -37,7 +37,7 @@ export const release: Release = {
     {
       name: "Move a column to the start or the end in one press",
       sentence:
-        "Each movable column's entry in the column chooser holds Move to start and Move to end, on the line its new More actions button opens; one press puts the column first or last among the columns that can move and is announced with its new position: on the columns page, open Columns, press More actions Name, then Move to end Name.",
+        "Each movable column's entry in the column chooser holds Move to start and Move to end, on the line its new More actions button opens, and every button of the chooser shows a glyph, its words as its tooltip; one press puts the column first or last among the columns that can move and is announced with its new position: on the columns page, open Columns, press More actions Name, then Move to end Name.",
       views: [
         {
           label: "The columns page",
